@@ -108,6 +108,16 @@
 
 另将视野放大至 118°，14 型有内饰的机体共 28 个方向均为零。该项只检查正常机身在指定眼位对后部热端的遮挡。另存 737‑800、轰‑6N、B‑52H 八个非主驾驶席的正视、左后和右后视图，含 B‑52H 上层朝后的工作席。五型座舱操纵件回归覆盖中立、配平、灯光、踏板和回看。幻影 2000‑5 单独核对减速板杆运动并确认没有普通襟翼杆。
 
+## 侧窗、雨滴和窗框（U707、U938、U939）
+
+米格‑29A 和 F‑20 的旧内饰只有前风挡曲面。现在[侧窗和后罩](../tools/modeler/cockpit.ts)从座舱前弧框过渡到外形截面，与外形共用后铰轴。补上后隔框、支座和密封条。歼‑7G 与这两型的座椅后架收进侧窗下沿，头靠、支轨和后舱平台分离。仪表保护片、平显和准直光学件不接收水膜。
+
+水膜以闭合时的玻璃材料坐标为准。曲面沿弧长近似和前后方向排布水滴，平窗把来流投影到各自的平面。着色器按不透明表面的深度和座舱包围盒排除弧框、立柱、仪表台及镜架，折射取样也检查遮挡。座舱包围盒只是近似。水量和结冰沿用飞行状态，未增加新的储水或热量计算。雨刷只在有分区记录时读取刮扫量。
+
+[座舱台架](../native/tests/glazing.gd)覆盖 14 型、237 项装配检查，包括干湿切换、开盖、雨刷和倒放。原生 Vulkan 另在相同飞行帧分别转头 ±0.523 和 ±1.38 rad，视野 71°。为分开观察水膜和天气，测试固定水量 0.016 kg/m²、径流速度 0.209 m/s、横移 0.038 m/s，再仅将累计流动距离增加 20 mm。用同一机位生成不透明件轮廓，关闭镜头泛光，排除距轮廓边缘不足 2 个像素的点。按 3 像素间隔检查 RGB 差之和大于 0.14 的采样点。
+
+米格‑29A 左右正侧窗分别有 10 653、17 910 个点随径流变化。歼‑8I 左右前斜视的 50 332 个舱内实体采样点均未超过阈值。14 型 56 个视图的窗区都有响应，1 420 203 个不透明区采样点中剩 3 个孤立差值，分别在 737‑800 和轰‑6N 的右前斜视。此检查不代表所有日照角度、画质和分辨率。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -159,4 +169,9 @@ godot --headless --path native -s res://tests/mirror_visibility.gd -- MiG-29A F-
 godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- rear30 --check J-8I
 godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- wide30 --check --wide --crew
 godot --path native --audio-driver Dummy -s res://tests/cockpit_feedback.gd
+node tools/bake.mjs MiG-29A.pit F-20.pit J-7G.pit
+python tools/skin.py --rays 96 MiG-29A.pit F-20.pit J-7G.pit
+godot --headless --path native -s res://bake.gd -- MiG-29A.pit F-20.pit J-7G.pit
+godot --headless --path native -s res://tests/glazing.gd
+godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- rain30 --rain --mask --check --wide --crew
 ```

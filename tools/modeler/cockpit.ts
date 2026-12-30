@@ -2,7 +2,8 @@
 import * as T from "three";
 import {j7Glazing} from "./chengdu_glass";
 import {batch,box,bulb,canvas,clamp,color,disc,group,line,mesh,quad,randomSource,
-        rect,ring,rod,texture,unlit,type Paint,type V} from "./geometry";
+        rect,ring,rod,sectionPoint,surface,texture,unlit,type Paint,type Station,type V} from "./geometry";
+import {glazing as hoods,smoothLoft} from "./sections";
 import type {PlayerId} from "./livery";
 import {Instruments3D,text} from "./instruments";
 import {Sight} from "./sight";
@@ -187,6 +188,88 @@ function wiring(root:T.Group,p:Trim,side:number){
   }
 }
 
+// The early flight decks place their detailed inner windscreen bow a
+// little aft of the outer metalwork, immediately ahead of the mirrors.
+// Blend its inner seal into the exterior canopy sections. The last arc,
+// side rails and hinge meet the spine at the exterior hinge station.
+function slidingHood(root:T.Group,frame:T.Group,p:Trim,path:V[],glass:T.Material){
+  const id=p.mig?"MiG-29A":"F-20";
+  const [ez,ex,ey]=fleet[id].eye_m;
+  const rows=smoothLoft(hoods[id].slice(5),5);
+  const [zEnd,,yEnd]=rows.at(-1)!;
+  const pin:V=[-ex,yEnd-ey,zEnd-ez];
+  const axis=group(root,"canopy arch",pin);
+  const hood=group(axis,"sliding canopy",[-pin[0],-pin[1],-pin[2]]);
+  const jamb=(s:number):V=>[s*.418,-.27,-.466];
+  const edge:V[]=[jamb(-1),...path,jamb(1)];
+  const count=edge.length;
+  const arc=([z,w,sill,top]:Station,i:number)=>{
+    const shape:Station=[z-ez,w,2*sill-top-ey,top-ey,-ex,.927];
+    return sectionPoint(shape,(2*i/(count-1)-1)*1.549);
+  };
+  const sheets=rows.map(row=>{
+    const fade=((zEnd-row[0])/(zEnd-rows[0][0]))**2;
+    return edge.map(([x,y,z],i):V=>{
+      const ref=arc(rows[0],i),v=arc(row,i);
+      return [v[0]+fade*(x-ref[0]),v[1]+fade*(y-ref[1]),v[2]+fade*(z+.047-ref[2])];
+    });
+  });
+  const verts:number[]=[],uv:number[]=[],tri:number[]=[];
+  for(const [j,row] of sheets.entries()){
+    for(const [i,point] of row.entries()){
+      verts.push(...point);
+      uv.push(j/(sheets.length-1),1-i/(count-1));
+      if(!j||!i)continue;
+      const n=j*count+i,k=n-count;
+      tri.push(k-1,n-1,n,k-1,n,k);
+    }
+  }
+  mesh(hood,surface(verts,uv,tri),glass);
+  const first=sheets[0],rear=sheets.at(-1)!;
+  line(hood,p.rubber,first,.009,8,1);
+  line(hood,p.shell,rear,.017,10,1);
+  line(hood,p.rubber,rear.map(([x,y,z])=>[x*.984,y-.005,z-.018]),.011,8,1);
+  // Closed aft pressure frame and two friction pads sit on the fixed
+  // deck. The upper rim and both side seals move with the glass.
+  const back=group(root,"rear pressure frame");
+  const lid=rear.map(([x,y,z]):V=>[x,y,z+.019]);
+  line(back,p.panel,lid,.014,8,1);
+  for(let i=1;i<lid.length;i++){
+    const a=lid[i-1],b=lid[i];
+    quad(back,p.panel,[a,b,[b[0],-.337,b[2]],[a[0],-.337,a[2]]]);
+    if(i%4===2)screw(back,p,a[0]*.942,a[1]-.011,a[2]-.004,.004);
+  }
+  for(const side of signs){
+    const i=side<0?0:count-1;
+    const foot=sheets.map(row=>row[i]);
+    line(hood,p.shell,foot,.018,9,1);
+    line(hood,p.rubber,foot.map(([x,y,z])=>[x-side*.011,y+.013,z]),.009,8,1);
+    const sill=foot.map(([x,y,z]):V=>[x,y-.026,z]);
+    line(root,p.black,sill,.01,8,1);
+    for(let j=1;j<sill.length;j++){
+      const a=sill[j-1],b=sill[j];
+      const lower=(v:V):V=>[side*.43,-.344,v[2]];
+      quad(root,p.shell,side<0?[a,b,lower(b),lower(a)]:[b,a,lower(a),lower(b)]);
+      if(j%4===0){
+        const start:V=[b[0]-side*.004,b[1]-.01,b[2]];
+        rod(root,p.steel,start,[start[0]-side*.009,start[1],start[2]],.005,.004,8);
+      }
+    }
+    const last=sill.at(-1)!;
+    rod(back,p.steel,[side*.307,pin[1],pin[2]],[last[0],pin[1],pin[2]],.018,.018,14);
+    rod(back,p.black,[side*.313,-.301,.517],[side*.31,pin[1]-.042,pin[2]],.018,.016,12);
+    // The curved end post closes the lower corner left by the fan of
+    // triangles on the existing front pane.
+    const corner=path[side<0?0:path.length-1];
+    const sillFront:V[]=[[side*.13,-.208,-1.259],[side*.299,-.226,-.93],
+      [side*.377,-.26,-.664],jamb(side)];
+    const toe:V=[corner[0]*.28,-.203,-1.292+Math.abs(corner[0])*.246];
+    const face=[toe,...sillFront,corner];
+    mesh(frame,surface(face.flat(),[0,1,0,0,.4,0,.7,0,1,0,1,1],
+      [0,1,2,0,2,5,2,3,5,3,4,5]),glass);
+  }
+}
+
 // The eyebrow and forward windscreen surround are physical extrusions. Their
 // positions are relative to the eye; the cockpit camera may pan independently.
 function windshield(root:T.Group,p:Trim) {
@@ -328,6 +411,7 @@ function windshield(root:T.Group,p:Trim) {
     const x=(v:V):V=>[v[0]*.28,-.203,-1.292+Math.abs(v[0])*.246];
     quad(frame,glazing,[path[i],path[i+1],x(path[i+1]),x(path[i])]);
   }
+  slidingHood(root,frame,p,path,glazing);
 }
 
 // Paired hinge and captive lever. Store the switch key on the group
@@ -1095,6 +1179,46 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   return d;
 }
 
+function seatBack(root:T.Group,p:Trim){
+  // Terminate the rear deck inside the cockpit sill. The old full-width
+  // slab extended through the lower corners of the new side glass.
+  const deck=group(root,"rear shelf");
+  const width=p.chinese?.602:p.mig?.726:.81;
+  const length=p.chinese?.194:p.mig?.369:.522;
+  const high=p.chinese?-.248:p.mig?-.173:-.241;
+  box(deck,p.rubber,[0,high-.351,.46],[width,.697,.081],.012);
+  box(deck,p.panel,[0,high-.031,.416+length*.5],[width,.059,length],.013);
+  for(const s of signs){
+    const x=s*(width*.5-.059);
+    const conduit:V[]=[[x,high-.112,.389],[x,high-.009,.392],
+      [x*.977,high+.023,.476],[x*.87,high+.023,.37+length]];
+    line(deck,p.rubber,conduit,.012,9,4);
+    for(const k of [.36,.62,.87]){
+      const z=.42+k*length;
+      box(deck,p.knob,[x*.92,high+.017,z],[.057,.031,.014],.004);
+      rod(deck,p.steel,[x*.92,high+.033,z],[x*.92,high+.036,z],.006,.005,9);
+    }
+  }
+  const base=group(root,"ejection seat",[0,p.mig?-.053:-.047,0]);
+  const cloth=p.mig?p.leather:p.chinese?color("#40483a",.85,.036):p.rubber;
+  box(base,p.black,[0,-.389,.257],[.49,.706,.147],.052).rotation.x=.159;
+  box(base,cloth,[0,-.419,.165],[.431,.676,.092],.036).rotation.x=.159;
+  box(base,p.rubber,[0,-.018,.293],[.388,.381,.202],.052);
+  box(base,cloth,[0,.01,.192],[.361,.31,.087],.041);
+  for(const s of signs){
+    const rail:V=[s*.211,.109,.36];
+    rod(base,p.steel,[s*.211,-.674,.248],rail,.018,.018,14);
+    bulb(base,p.knob,rail,[.024,.021,.024],12);
+    box(base,p.black,[s*.193,.026,.278],[.055,.186,.107],.017);
+    for(const y of [-.04,.078]){
+      rod(base,p.steel,[s*.219,y,.255],[s*.226,y,.255],.011,.009,10);
+      box(base,p.black,[s*.227,y,.255],[.001,.012,.002]);
+    }
+    line(base,p.black,[[s*.138,.161,.177],[s*.169,.153,.174],[s*.177,.125,.174],
+      [s*.177,-.121,.174],[s*.17,-.135,.174],[s*.14,-.144,.174]],.0026,6,5);
+  }
+}
+
 export class Cockpit {
   readonly root=new T.Group();
   private readonly dials:Instruments3D;
@@ -1110,10 +1234,7 @@ export class Cockpit {
     if(mig)fulcrumTub(root,p);
     box(root,p.black,[0,-.679,-.757],[1.094,.694,.101]);
     box(root,p.rubber,[0,-.927,-.179],[1.076,.073,1.639]);
-    if(!p.eagle){
-      box(root,p.black,[0,-.514,.477],[1.1,.825,.12]);
-      box(root,p.leather,[0,-.317,.303],[.465,.87,.174],.085);
-    }
+    if(!p.eagle)seatBack(root,p);
     for(const s of signs) {
       leftConsole(root,p,s,this.moves);
       box(root,p.panel,[s*.47,-.622,-.053],[.071,.595,1.19],.014);

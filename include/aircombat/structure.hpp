@@ -435,6 +435,7 @@ private:
     double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr,
                        int bearing_cell=-1);
     void prune_span(int side,bool reload=false);
+    double bearing_capacity(int index)const;
     void check_saddle(int id);
     void shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,double spent,
                     double kg,double joules,Vec axis={},double cut=0.);

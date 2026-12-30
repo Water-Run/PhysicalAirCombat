@@ -4,6 +4,7 @@
 #include <aircombat/gear.hpp>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -1141,21 +1142,35 @@ void Structure::prune_span(int side,bool reload){
         }
         if(known && !bearing)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
     }
-    // A bending rupture can sever the wing inboard of an intact rack;
-    // release any pylon whose supporting bay or lugs no longer exist.
+    // Map each existing attachment into material coordinates. A cut
+    // through a lug removes its own ties. A hole elsewhere in the same
+    // rib does not. Brackets overhanging a tip or hinge bear against the
+    // nearest fixed part of their original bay, never an aileron.
     for(int rack=side;rack<max_stations;rack+=2){
         if(spec_.body_station(rack))continue;
         const int id=Pylon0+rack;
-        if(!parts_[id].active || parts_[id].detached)continue;
-        const Vec center=spec_.stations[rack];
-        const double r=index_at(plan,std::abs(center.x));
-        const int k=std::clamp(int(5.*r),0,span_cells-1);
-        int holes=0;
-        for(int j=0;j<depth_cells;++j)holes+=w.hole(k,j);
-        const auto rib=plan.at(std::abs(center.x));
-        const auto seat=std::clamp(int((center.z-rib.leading)/rib.chord()*depth_cells),1,depth_cells-2);
-        const bool cut_lugs=w.hole(k,seat-1)&&w.hole(k,seat)&&w.hole(k,seat+1);
-        if(holes>=8||cut_lugs)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
+        const auto& bracket=parts_[id];
+        if(!bracket.active || bracket.detached)continue;
+        const int begin=bracket.parent==WingL+side?span_cells/2:0;
+        const int end=begin+span_cells/2-1;
+        for(auto& c:links_){
+            if(c.broken || !c.joint || c.part!=id)continue;
+            const auto point=nodes_[c.a].base;
+            const double x=std::abs(point.x);
+            const int row=std::clamp(int(5.*index_at(plan,x)),begin,end);
+            const auto rib=plan.at(x);
+            const double chord=(point.z-rib.leading)/rib.chord()*depth_cells;
+            int seat=-1;
+            double gap=std::numeric_limits<double>::infinity();
+            for(int j=0;j<depth_cells;++j){
+                const int tile=row*depth_cells+j;
+                const double distance=std::abs(j+.5-chord);
+                if(device[tile] || distance>=gap)continue;
+                gap=distance;
+                seat=tile;
+            }
+            if(seat<0 || !reachable[seat])fracture(c);
+        }
     }
 }
 

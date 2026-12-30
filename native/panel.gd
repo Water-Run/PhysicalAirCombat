@@ -55,6 +55,10 @@ var drawn:=-1.
 var pointer_meshes:Array[ArrayMesh]=[]
 const GLASS=preload("res://shaders/glass.gdshader")
 const FILM=preload("res://shaders/laminate.gdshader")
+# The instrument team also builds protective glass for the gauges and
+# collimators. Only panes on the pressure boundary receive the water film.
+const WINDOWS:=["fixed windshield","windscreen","windscreen bow","glazing",
+    "bubble canopy","bubble shell","moving canopy","one-piece hood","hood frame","sliding canopy"]
 var glazing:Array[Dictionary]=[]
 var sweeps:Array[Dictionary]=[]
 var glazed:=false
@@ -97,6 +101,17 @@ func open(model:String) -> void:
     add_child(asset)
     pointer_meshes=[_build_needle(false),_build_needle(true)]
     _scan(asset)
+    var boundary:=AABB()
+    # The baked deck includes the lower coaming and the framing beyond
+    # the sill. Older packs without extents can still use the glass.
+    var extent:Array=asset.get_meta("extent",[])
+    if extent.size()==2:
+        for p in extent:boundary=boundary.expand(Vector3(p[0],p[1],p[2]))
+    else:
+        for pane in glazing:boundary=boundary.merge(pane.region)
+    for pane in glazing:
+        pane.shader.set_shader_parameter("cabin_centre",boundary.get_center())
+        pane.shader.set_shader_parameter("cabin_half",boundary.size*.5)
     if sweeps.size()==2:
         for pane in glazing:
             var m:ShaderMaterial=pane.shader
@@ -123,15 +138,25 @@ func _scan(node:Node3D) -> void:
             "side":float(node.get_meta("side",signf(node.position.x)))})
     if mat=="combiner" and node is MeshInstance3D:
         _install_combiner(node)
-    elif node is MeshInstance3D and node.mesh!=null and node.get_aabb().size.length()>.316:
+    elif node is MeshInstance3D and node.mesh!=null:
         var surface_material:=node.get_active_material(0) as ShaderMaterial
         if surface_material!=null and surface_material.shader==GLASS:
-            var film:=ShaderMaterial.new()
-            film.shader=FILM
-            film.render_priority=4
-            for prop in ["tint","weight"]:
-                film.set_shader_parameter(prop,surface_material.get_shader_parameter(prop))
-            glazing.append({"window":node,"shader":film})
+            var frame:=str(node.get_parent().get_meta("label",""))
+            if frame in WINDOWS or frame.begins_with("flat pane "):
+                var film:=ShaderMaterial.new()
+                film.shader=FILM
+                film.render_priority=4
+                for prop in ["tint","weight","polish"]:
+                    film.set_shader_parameter(prop,surface_material.get_shader_parameter(prop))
+                # Keep a material point fixed to the pane as it opens.
+                # A camera turn or a reverse seek cannot slide the film.
+                var rest:=global_transform.affine_inverse()*node.global_transform
+                var area:AABB=rest*node.get_aabb()
+                var centre:=area.get_center()
+                var cab:=frame=="glazing" or frame.begins_with("flat pane ")
+                film.set_shader_parameter("from_window",rest)
+                film.set_shader_parameter("section",Vector4(centre.x,area.position.y,area.size.x*.5,float(cab)))
+                glazing.append({"window":node,"shader":film,"region":area})
     if tag=="windshield wiper" and node.has_meta("motion"):
         sweeps.append({"node":node,"initial":node.transform,"motion":node.get_meta("motion"),
             "rest":global_transform.affine_inverse()*node.global_transform,
@@ -358,12 +383,11 @@ func _laminate(s:Dictionary,p:Dictionary)->void:
         for i in range(0,16,4):
             bands.append(Vector4(sectors.unicode_at(i)-33,sectors.unicode_at(i+1)-33,
                 sectors.unicode_at(i+2)-33,sectors.unicode_at(i+3)-33)/89.)
-    var local:=global_transform.affine_inverse()
     for pane in glazing:
         var m:ShaderMaterial=pane.shader
-        m.set_shader_parameter("from_window",local*pane.window.global_transform)
         m.set_shader_parameter("film",field)
         m.set_shader_parameter("slip",runoff)
+        if not sweeps.is_empty():m.set_shader_parameter("sweep_pattern",not bands.is_empty())
         if not bands.is_empty():m.set_shader_parameter("liquid",bands)
 
 func pose(s:Dictionary,p:Dictionary) -> void:

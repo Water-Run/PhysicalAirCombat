@@ -30,6 +30,100 @@ void balance(Structure& s,double initial){
     test(std::abs(initial-accounted)<1.e-6,"released stock counted twice or missing");
 }
 
+// Remove material at equal span and leave the same number of columns.
+// The surviving chord can carry loads only through its own fittings.
+void cut_rib(Structure& s,int id,const Rib& rib,int row,int start,int end,
+             double radius,double fraction){
+    const int side=(id-RootL)%2;
+    const auto& sheet=s.wing_state(side);
+    const double energy=fraction*s.part(id).mass*section_material(s.spec(),id).specific_work();
+    for(int j=0;j<depth_cells;++j){
+        if(j>=start && j<=end)continue;
+        for(int i=0;i<44 && !sheet.hole(row,j);++i)
+            s.crush(id,rib.point(side,(j+.5)/depth_cells),{},radius,energy,row/5);
+    }
+    for(int j=0;j<depth_cells;++j)
+        test(sheet.hole(row,j)==(j<start || j>end),"incorrect transverse damage profile");
+}
+
+void lug_support(){
+    const auto& a=airframe("F-15C");
+    const auto& plan=a.plan;
+    FlightState f;
+    f.mass_kg=a.dry_mass+.75*a.fuel_capacity_kg;
+    f.agl_m=f.altitude_m=2400.;
+    for(int side:{0,1}){
+        const int station=2+side,id=Pylon0+station;
+        const auto x=std::abs(a.stations[station].x);
+        const double lo=plan.ribs[0].span,hi=plan.ribs[plan.division].span;
+        const int row=int((x-lo)/(hi-lo)*(span_cells/2));
+        double reference=0.;
+        for(int first:{2,4,5}){
+            Structure s(a);
+            s.station(station,84.);
+            s.station(station^1,84.);
+            const double mass=attached_mass(s);
+            const auto& p=s.part(id);
+            cut_rib(s,RootL+side,plan.at(x),row,first,first+3,.09,.00032);
+            f.nz=0.;
+            s.update(f,{},{});
+            test(!s.part(RootL+side).detached && !s.part(WingL+side).detached &&
+                 !s.part(Pylon0+(station^1)).detached,"local cut released unrelated fitting");
+            test(p.detached==(first==5),"rack detached despite intact lugs or stayed without support");
+            if(!p.detached){
+                f.nz=1.;
+                s.update(f,{},{});
+                if(first==2){
+                    test(p.mount>.99,"damage away from the bearing affected it");
+                    reference=p.load_factor;
+                }else{
+                    test(p.mount>0. && p.mount<.5 && reference>0. &&
+                         p.load_factor>2.*reference,"partial bearing did not take greater stress");
+                }
+                Structure::Bearing bearing;
+                const Vec force{0.,.5*s.station_strength(station),0.};
+                const double share=s.contact_limit(id,a.stations[station],force,bearing);
+                test((first==2 && share==1. && !p.detached) ||
+                     (first==4 && share>0. && share<1. && p.detached),
+                     "reaction ignored the surviving lug area");
+            }
+            balance(s,mass);
+        }
+    }
+}
+
+void last_web(){
+    const auto& a=airframe("B737-800");
+    const auto& plan=a.plan;
+    const double lo=plan.ribs[plan.division].span,hi=plan.ribs[plan.count-1].span;
+    const auto rib=plan.at(std::lerp(lo,hi,7.5/(span_cells/2)));
+    for(int side:{0,1})for(int web:{2,3,11}){
+        const int id=WingL+side;
+        Structure s(a);
+        const double mass=attached_mass(s);
+        cut_rib(s,id,rib,span_cells/2+7,web,web,.08,.001);
+        for(double load:{0.,.02,.05,.3}){
+            Structure sample=s;
+            FlightState f;
+            f.agl_m=f.altitude_m=2000.;
+            f.mass_kg=a.dry_mass+.75*a.fuel_capacity_kg;
+            f.nz=load;f.acceleration.y=load*gravity;
+            f.aero_normal_n=load*gravity*f.mass_kg;
+            Structure::AirLoads flow;
+            flow.force[id].y=f.aero_normal_n;
+            sample.residual(f,{},flow);
+            const bool lost=sample.wing_state(side).hole(span_cells-1,3);
+            // A movable edge has no bending path. A face sheet and
+            // a spar possess different net sections under the same force.
+            const bool release=web==11 || (web==2 && load>=.05) || load>=.3;
+            test(lost==release,"surviving wing web ignored stock or applied load");
+            test(!sample.part(RootL+side).detached && !sample.part(id).detached &&
+                 !sample.wing_state(1-side).hole(span_cells-1,3),"rupture did not stay local");
+            balance(sample,mass);
+        }
+    }
+}
+
 // Feed the measured span loads back into the lattice. Keep incidence,
 // ground clearance and the original cut fixed while varying pressure.
 void wind(Structure& s,double q,double incidence=6.){
@@ -236,6 +330,8 @@ void residual_support(){
     residual_wing("MiG-29A",.165,2500.,8000.);
     residual_wing("B737-800",.097,2500.,8000.);
     retained_case();
+    lug_support();
+    last_web();
     wing_mounted_legs();
     trunnion();
     rear_saddle();

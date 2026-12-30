@@ -382,6 +382,11 @@ double Structure::station_strength(int index) const {
     return (index<2?272.:124.)*1.5*gravity*spec_.limit_g;
 }
 
+double Structure::bearing_capacity(int index)const{
+    const auto& p=parts_[Pylon0+index];
+    return station_strength(index)*p.integrity()*(1.-.78*p.fire);
+}
+
 double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     auto& p=parts_.at(id);
     if(!pylon(id) || !p.active || p.detached)return 0.;
@@ -394,7 +399,7 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     const auto equivalent=[&](double scale){
         return (carried.force+demand*scale).length()+(carried.moment+moment*scale).length()/.864;
     };
-    const double capacity=station_strength(i)*p.integrity()*(1.-.78*p.fire);
+    const double capacity=bearing_capacity(i);
     const double requested=equivalent(1.);
     const double ratio=requested/std::max(.01,capacity);
     double scale=1.;
@@ -1038,10 +1043,12 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             loads[RootL+i%2].y+=.59*store.payload*g;
             loads[WingL+i%2].y+=.41*store.payload*g;
         }
-        const double nominal=station_strength(i);
+        // The same remaining lugs carry steady inertia and contact.
+        // Keep the rated capacity separate for undamaged comparisons.
+        const double remaining=std::max(.01,bearing_capacity(i));
         const Vec eccentric=spec_.stations[i]-store.center;
         const double moment=eccentric.cross(reaction).length();
-        const double ratio=(reaction.length()+moment/.864)/nominal;
+        const double ratio=(reaction.length()+moment/.864)/remaining;
         store.load_factor=ratio;
         fatigue_load_[Pylon0+i]=std::max(0.,ratio-1.)*1.49;
     }

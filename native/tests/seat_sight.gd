@@ -19,6 +19,7 @@ var wet_scan:=false
 var proof:=false
 var crew_check:=false
 var wide:=false
+var inspect_frames:=false
 
 func _initialize()->void:
     var args:=OS.get_cmdline_user_args()
@@ -31,6 +32,7 @@ func _initialize()->void:
     proof=args.has("--check")
     crew_check=args.has("--crew")
     wide=args.has("--wide")
+    inspect_frames=args.has("--mask")
     if DirAccess.make_dir_recursive_absolute(folder)!=OK:quit(3);return
     logbook=FileAccess.open(folder+"poses.jsonl",FileAccess.WRITE)
     sim=ClassDB.instantiate("FlightRuntime")
@@ -46,10 +48,10 @@ func obtain(request:Dictionary)->bool:
         return false
     return true
 
-func paint(yaw:float,pitch:float,height:float,angle:float,film:float)->void:
+func paint(yaw:float,pitch:float,height:float,angle:float,film:float,travel:=.417)->void:
     var rig:=stage.rig
     var state:Dictionary=packet.state.duplicate()
-    state.windscreen={"water":film,"ice":0.,"rate":.209,"travel":.417,"lateral":.038}
+    state.windscreen={"water":film,"ice":0.,"rate":.209,"travel":travel,"lateral":.038}
     rig.inside(true)
     rig.pose(packet.own,state.time,state)
     var cam:=stage.camera
@@ -76,6 +78,66 @@ func snap(name:String)->Image:
         "panes":stage.rig.flight_deck.glazing.size()}))
     logbook.flush()
     return image
+
+# Isolate the real frame, posts, mirror shells and opaque coaming.
+# A mask from the production geometry follows different seat positions
+# and glass shapes without a hand-drawn screen-space exclusion stencil.
+func opaque_mask(key:String)->Image:
+    var pit:=stage.rig.flight_deck
+    var coat:=StandardMaterial3D.new()
+    coat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    coat.albedo_color=Color(1.,.0,1.)
+    coat.cull_mode=BaseMaterial3D.CULL_DISABLED
+    var previous:Dictionary[MeshInstance3D,Material]={}
+    for pane in pit.glazing:pane.window.hide()
+    for mesh:MeshInstance3D in pit.find_children("*","MeshInstance3D",true,false):
+        if mesh.mesh==null or not mesh.visible:continue
+        var m:=mesh.get_active_material(0)
+        if m is ShaderMaterial:
+            if m.shader==null or not m.shader.resource_path.get_file() in ["skin.gdshader","mirror.gdshader"]:continue
+        elif not m is StandardMaterial3D or m.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:continue
+        previous[mesh]=mesh.material_override
+        mesh.material_override=coat
+    stage.repaint()
+    var frame:=await snap(key+"-mask")
+    for mesh in previous:mesh.material_override=previous[mesh]
+    for pane in pit.glazing:pane.window.show()
+    return frame
+
+static func masked(c:Color)->bool:
+    return c.r>.55 and c.b>.55 and c.g<.25
+
+func check_wet(key:String,dry:Image,wet:Image,slip:Image)->void:
+    var frame:Image=await opaque_mask(key) if inspect_frames else null
+    var drops:=0
+    var fixed:=0
+    var spill:=0
+    var moving:=0
+    for y in range(3,dry.get_height()-3,3):
+        for x in range(3,dry.get_width()-3,3):
+            var p:=dry.get_pixel(x,y)
+            var q:=wet.get_pixel(x,y)
+            var r:=slip.get_pixel(x,y)
+            var delta:=absf(p.r-q.r)+absf(p.g-q.g)+absf(p.b-q.b)
+            var shifted:=absf(q.r-r.r)+absf(q.g-r.g)+absf(q.b-r.b)
+            if frame!=null and masked(frame.get_pixel(x,y)):
+                # Stay inside the silhouette to exclude MSAA boundary pixels.
+                if not (masked(frame.get_pixel(x-2,y)) and masked(frame.get_pixel(x+2,y))
+                    and masked(frame.get_pixel(x,y-2)) and masked(frame.get_pixel(x,y+2))):continue
+                fixed+=1
+                if shifted>.14:spill+=1
+            else:
+                if delta>.14:drops+=1
+                if shifted>.14:moving+=1
+    print(model," ",key," water pixels ",drops," mobile ",moving," opaque ",fixed," spill ",spill)
+    if proof and (drops<100 or moving<80):
+        push_error(model+" "+key+" missing rain on pane")
+        failed=true
+    # The deterministic CPU sample grid can contain isolated depth
+    # edges. A stripe of moving drops across a post must always fail.
+    if proof and spill>maxf(3.,fixed*.0001):
+        push_error(model+" "+key+" moving film on opaque cockpit")
+        failed=true
 
 func frame_checks()->void:
     var rig:=stage.rig
@@ -133,9 +195,14 @@ func frame_checks()->void:
             for a in [.523,1.38]:
                 var label:="sill" if a<1. else "side"
                 paint(a*side,.016,.014,71.,0.)
-                await snap(key+"-"+label+"-dry")
+                var dry:=await snap(key+"-"+label+"-dry")
                 paint(a*side,.016,.014,71.,.016)
-                await snap(key+"-"+label+"-wet")
+                var wet:=await snap(key+"-"+label+"-wet")
+                # Hold the view, mass and all lighting fixed, changing
+                # only the physical runoff distance by two centimetres.
+                paint(a*side,.016,.014,71.,.016,.437)
+                var slip:=await snap(key+"-"+label+"-shift")
+                if dry!=null and wet!=null and slip!=null:await check_wet(key+"-"+label,dry,wet,slip)
     mirrors.queue_free()
 
 func run(args:PackedStringArray)->void:
@@ -159,6 +226,9 @@ func run(args:PackedStringArray)->void:
         if not stage.inspect(sim,{"fuel":.75,"loadout":3},id,1,fleet[id],"guide"):quit(5);return
         lamp.position=stage.rig.eye+Vector3(.11,-.086,-.07)
         stage.studio.environment.tonemap_exposure=.755
+        # Pixel occupancy is measured before lens bloom spreads the
+        # reflected studio light into the opaque headrest silhouette.
+        if inspect_frames:stage.studio.environment.glow_enabled=false
         await frame_checks()
         await process_frame
     logbook.close()
