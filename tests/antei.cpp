@@ -83,6 +83,48 @@ FreeShaft free_shaft(Terrain& terrain,int hz,bool cutoff,bool dry=false){
     return r;
 }
 
+void shaft_reaction(){
+    const int old=physics_hz;
+    set_physics_hz(540);
+    for(const auto* name:{"An-22","C-130H"}){
+        const auto& a=airframe(name);
+        // Two signed test couples. A blade load imbalance can also
+        // produce a residual torque in a contra-rotating installation.
+        auto deflection=[&](bool free_body,bool telemetry){
+            Structure s(a);
+            FlightState f;
+            f.agl_m=f.altitude_m=2600.;
+            f.mass_kg=a.dry_mass+.75*a.fuel_capacity_kg;
+            f.nz=0.;
+            Structure::AirLoads flow;
+            std::array<Vec,2> stations{};
+            for(int side:{0,1}){
+                const int id=MotorL+side;
+                const double moment=side?15000.:-15000.;
+                flow.moment[id].z=moment;
+                f.engines[side].shaft_rpm=730.;
+                f.engines[side].torque_nm=telemetry?-moment:0.;
+                stations[side]=s.part(id).center+Vec{side?-.3:.3,0.,0.};
+            }
+            for(int k=0;k<36;++k){
+                if(free_body)s.residual(f,{},flow);
+                else s.update(f,{},{});
+            }
+            for(int i:{0,1})stations[i]=s.material_point(MotorL+i,stations[i])-stations[i];
+            return stations;
+        };
+        const auto direct=deflection(false,true);
+        const auto measured=deflection(true,false);
+        const auto combined=deflection(true,true);
+        for(int side:{0,1})
+            check(measured[side].length()>1.e-8 &&
+                  (direct[side]-measured[side]).length()<1.e-10 &&
+                  (combined[side]-measured[side]).length()<1.e-10,
+                  "shaft couple changed sign or reached a mount twice");
+    }
+    set_physics_hz(old);
+}
+
 void free_gearbox(Terrain& terrain,int hz){
     auto m=mission(hz);
     m.test.height=3300.;m.test.speed=135.;m.test.pitch=4.;
@@ -344,7 +386,7 @@ int main(int argc,char** argv){
     if(argc!=2)return 2;
     try{
         std::filesystem::current_path(argv[1]);
-        material();disk();
+        material();disk();shaft_reaction();
         const auto work=blade_test(360);
         check(std::abs(blade_test(480)/work-1.)<.001,"blade failure work depended on physics frequency");
         Terrain terrain("data/terrain/strait.acd");

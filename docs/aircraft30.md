@@ -1,5 +1,23 @@
 # 机体接缝、机构与受载复核
 
+## 机队联测
+
+12 月 30 日的候选资源包含 19 型，其中 14 型有可用驾驶席，另有 5 型 AI 机。逐一装载机体和驾驶席，核对 35 种独立挂载、当前涂装目录和 108 张场景照。飞行相册中的每个机型至少有四个不同场景。正式分发以导出包内的复验为准。
+
+| B‑52H 前斜视 | B‑52H 正侧 |
+| --- | --- |
+| ![风挡、鼻锥、下颌与侧面整流罩](media/dec30/b52-forward.webp) | ![侧窗和前机身](media/dec30/b52-side.webp) |
+
+![幻影 2000-5EI 的六处挂位](media/dec30/mirage-six.webp)
+
+- B‑52H 的 349 个采样包含 2,792 个轴角。三个有雨刷的机型又做了 594 个正反向姿态对照。幻影 2000‑5EI 正向采集 288 帧，逆向检查 41 帧，复核进气锥、翼面、座舱和六处挂位。
+- 苏‑15TM 新增五个场景。闪电 F.6 在原有四景基础上补充两景，可查看前机身两侧的训练展示件。展示件参与质量与阻力计算，暂无相应实弹能力。
+
+| 苏‑15TM | 闪电 F.6 |
+| --- | --- |
+| ![苏-15TM 机翼](../native/gallery/flagon-sweep.webp) | ![闪电的机身挂架](../native/gallery/lightning-cheeks.webp) |
+
+
 同一个飞行状态决定舵面、轮舱、机轮和外挂的位置。下面的尺寸来自模型，载荷与位移来自模拟，不用于实机判断。核对流程见[活动件、结构与穿模验收](model-verification.md)。机队范围以实际导出包为准。
 
 ## 苏‑15TM 的机翼与主轮舱
@@ -165,6 +183,18 @@
 
 以驾驶员设计眼位向四块显示器和平显各取 2 809 个视点，合计 14 045 条视线均通过。原生驾驶席另检查 10 根表针、25 个操作件、陀螺和大气数据失效及断电。平行移位后高位显示的公共发光点为 1 969 / 1 970。驾驶开放状态以发行包清单为准。
 
+## B‑52H 60‑0024（U751、U808、U864、U865）
+
+以[60‑0024 起飞照片](https://commons.wikimedia.org/wiki/File:B-52H_Stratofortress_60-0024_Oct._14,_2019.jpg)和[三视轮廓](https://commons.wikimedia.org/wiki/File:Boeing_B-52H_Stratofortress_3-view_line_drawing.png)核对 H 型机鼻与机身的关系。另对照[60‑0059 正视](https://commons.wikimedia.org/wiki/File:Boeing_B-52H_USAF_60-0059_front_ETNG.jpg)、[同机前斜近景](https://commons.wikimedia.org/wiki/File:60-0059-LA_B-52H_Stratofortress_96BS_AF_USA_cocokpit--Geilenkirchen_2007_P1010469_%2850852821197%29.jpg)和[另一架 H 型的近景](https://commons.wikimedia.org/wiki/File:Boeing_B-52H_nose_at_RIAT_1999.jpg)。机鼻曲率和舱侧标记取照片比例，细小开口及附件形状仍为外观拟合。
+
+旧机鼻向前下垂，分色形成一个单独的深色锥体，机腹有两排球形凸起。现在[机鼻截面](../data/shells/B-52H.json)与接触表一起修订，前端相对模型原点从 −0.30 m 抬到 +0.136 m。保留机长、两名驾驶员和其余三个工位的眼位、轮轴与发动机位置。两侧盖板随壳面收尖，机腹的两组整流罩沿多个截面过渡到下表面。
+
+[内外共用的十二块玻璃](../tools/modeler/strato_nose.ts)按各自平面重排。前风挡、转角窗、后段带圆角的小窗和顶窗分别与壳体开口相接。内外网格对应点误差小于 0.001 mm。两名驾驶员每一侧的视线在外模和内饰中分别合计 2 320 条，抽检均未被实体挡住。乘员、座椅和舱内设备共 20 276 个网格点对照接触截面，最小侧向余量约 31.7 mm。
+
+驾驶席上方的释放板曾绕整架飞机的原点转动，穿过两层乘员。现在从本地支座起算导向与转角。轮舱内门将铰轴移到实际三角面切口，左右间留固定龙骨。旧模型 6 224 帧查到 8 组干涉和 8 组待查。中间方案的两片内门越过垂直位置后互相扫到。修正支点和龙骨宽度后，同一批姿态余 20 组关节接合。另查 349 个姿态、2 792 个转子角度和六组轮载。机内三种工况记录 53 根表针、12 个显示面和 41 个活动件。五个工位另保留正视、左后和右后图像。
+
+两支前窗雨刷沿用[物理组的供电和停放状态](physics30.md)。在 450 m、170 m/s、每秒 540 步的阵雨试验中，关、低、高三档分别在第 81 步读取 0、0.09475、0.26604 的归一化行程。B‑52H、737‑800 与轰‑6N 每型取 99 次实时姿态再倒序重现，共 594 个姿态，内外轴线与输入相符。此轮玻璃装配复验更新至 240 项。B‑52H 的四组前斜和侧向遮挡复验在右侧有 1 个采样点超过阈值。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -245,4 +275,14 @@ godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation Mi
 python tools/crossing.py Mirage-2000-5 articulation
 godot --path native --audio-driver Dummy -s res://tests/mirage_views.gd -- delta30
 godot --path native --audio-driver Dummy -s res://tests/mirage_deck.gd -- delta30pit
+node tools/bake.mjs B-52H B-52H.pit
+python tools/skin.py --rays 96 B-52H B-52H.pit
+godot --headless --path native -s res://bake.gd -- B-52H B-52H.pit
+python tools/strato_guard.py
+godot --headless --path native -s res://tests/strato_motion.gd
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation B-52H
+python tools/crossing.py B-52H articulation
+godot --path native --audio-driver Dummy -s res://tests/strato_views.gd -- strato30
+godot --path native --audio-driver Dummy -s res://tests/deck_survey.gd -- strato30pit B-52H
+godot --path native --audio-driver Dummy -s res://tests/screen_wipers.gd -- wiper30
 ```

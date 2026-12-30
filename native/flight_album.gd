@@ -103,5 +103,12 @@ const PHOTOS:=[
     {"id":"tupolev-ridge","subject":"air:Tu-154","caption":"山脊上方  ·  爬升","scene":"tupolev-ridge","weather":1,"hour":5.738,"day":20633,"lat":26.002,"lon":119.301,"focus":Vector2(0.5,0.49)},
     {"id":"tupolev-wheels","subject":"air:Tu-154","caption":"轮影与跑道","scene":"tupolev-wheels","weather":1,"hour":11.73,"day":20633,"lat":25.060843,"lon":121.223488,"focus":Vector2(0.5,0.49)},
     {"id":"tupolev-cirrus","subject":"air:Tu-154","caption":"云间巡航","scene":"tupolev-cirrus","weather":1,"hour":15.84,"day":20633,"lat":24.421801,"lon":118.346001,"focus":Vector2(0.5,0.49)},
-    {"id":"tupolev-evening","subject":"air:Tu-154","caption":"城市灯海","scene":"tupolev-evening","weather":1,"hour":18.989,"day":20633,"lat":25.069901,"lon":121.540001,"focus":Vector2(0.5,0.49)}
+    {"id":"tupolev-evening","subject":"air:Tu-154","caption":"城市灯海","scene":"tupolev-evening","weather":1,"hour":18.989,"day":20633,"lat":25.069901,"lon":121.540001,"focus":Vector2(0.5,0.49)},
+    {"id":"flagon-sweep","subject":"air:Su-15TM","caption":"厦门湾上空，外翼前缘的后掠角小于内翼。","scene":"flagon-sweep","weather":1,"hour":15.288,"day":20633,"lat":24.534599,"lon":118.114998,"focus":Vector2(0.5,0.468)},
+    {"id":"flagon-final","subject":"air:Su-15TM","caption":"三条起落架放下，进近福州长乐。","scene":"flagon-final","weather":1,"hour":8.41,"day":20633,"lat":25.920385,"lon":119.655312,"focus":Vector2(0.5,0.468)},
+    {"id":"flagon-sunrise","subject":"air:Su-15TM","caption":"晨光下，机尾两个喷口同时出现亮焰。","scene":"flagon-sunrise","weather":1,"hour":6.671,"day":20633,"lat":23.555799,"lon":119.624001,"focus":Vector2(0.5,0.468)},
+    {"id":"flagon-cloud","subject":"air:Su-15TM","caption":"云层上方迎面看去，进气口分列雷达罩两侧。","scene":"flagon-cloud","weather":2,"hour":12.38,"day":20633,"lat":24.0126,"lon":121.611,"focus":Vector2(0.5,0.468)},
+    {"id":"flagon-lastlight","subject":"air:Su-15TM","caption":"黄昏转弯时的平尾与翼尖航灯。","scene":"flagon-lastlight","weather":1,"hour":17.934,"day":20633,"lat":24.0126,"lon":121.611,"focus":Vector2(0.5,0.47)},
+    {"id":"lightning-cheeks","subject":"air:Lightning-F6","caption":"金门上空，前机身两侧各挂一件红顶训练展示件。","scene":"lightning-cheeks","weather":1,"hour":10.316,"day":20633,"lat":24.421801,"lon":118.346001,"focus":Vector2(0.5,0.468)},
+    {"id":"lightning-lift","subject":"air:Lightning-F6","caption":"从左侧看放下的前轮和翼下主轮舱门。","scene":"lightning-lift","weather":1,"hour":16.6,"day":20633,"lat":25.072901,"lon":121.216003,"focus":Vector2(0.5,0.468)}
 ]

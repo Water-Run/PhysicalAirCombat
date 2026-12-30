@@ -1070,9 +1070,15 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const double remaining=std::max(.01,bearing_capacity(i));
         const Vec eccentric=spec_.stations[i]-store.center;
         const double moment=eccentric.cross(reaction).length();
-        const double ratio=(reaction.length()+moment/.864)/remaining;
-        store.load_factor=ratio;
-        fatigue_load_[Pylon0+i]=std::max(0.,ratio-1.)*1.49;
+        const double demand=reaction.length()+moment/.864;
+        store.load_factor=demand/remaining;
+        // The background overload curve is calibrated against the
+        // installed proof load. The constraint solver already loads
+        // the surviving ties and reduces each fatigued tie's strength.
+        // Feeding that reduction into its own fatigue input a second
+        // time creates a runaway loss of stiffness in the last cycle.
+        const double proof=station_strength(i);
+        fatigue_load_[Pylon0+i]=std::max(0.,demand/proof-1.)*1.49;
     }
     for(int i=0;i<spec_.engine_count;++i){
         loads[engine_part(i)].z=-f.engines[i].thrust_n;
@@ -1154,8 +1160,17 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             first[j].force=loaded(first[j])?loads[id]/count+seat.reaction(first[j].base):Vec{};
     }
     for(int id=0;id<part_count;++id){
-        if(!flow && id!=Keel && (id>=Pylon0 || wing(id) || openings_[id].empty()))continue;
-        if(!parts_[id].active || parts_[id].detached || parts_[id].air_moment.squared()<1.e-9)continue;
+        if(!parts_[id].active || parts_[id].detached)continue;
+        const bool pressure=flow || id==Keel || (id<Pylon0 && !wing(id) && !openings_[id].empty());
+        Vec moment=pressure?parts_[id].air_moment:Vec{};
+        // The propeller model already signs torque by shaft direction.
+        // A free body supplies the measured couple in its distributed
+        // loads, so only read the engine directly in normal flight.
+        if(!flow && engine(id) && spec_.shafts() && !parts_[id].contained){
+            for(int i=0;i<spec_.engine_count;++i)if(id==engine_part(i) && f.engines[i].shaft_rpm>=1.)
+                moment.z-=f.engines[i].torque_nm;
+        }
+        if(moment.squared()<1.e-9)continue;
         // Distribute the pressure couple as balanced forces on the frame
         // about the surviving node centroid. Principal-axis approximation.
         Vec centre{},inertia{};int count=0;
@@ -1167,7 +1182,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             auto r=first[j].base-centre;
             inertia+=Vec{r.y*r.y+r.z*r.z,r.x*r.x+r.z*r.z,r.x*r.x+r.y*r.y};
         }
-        Vec moment=parts_[id].air_moment+(parts_[id].center-centre).cross(parts_[id].air_force);
+        if(pressure)moment+=(parts_[id].center-centre).cross(parts_[id].air_force);
         Vec couple{moment.x/std::max(.001,inertia.x),moment.y/std::max(.001,inertia.y),
                    moment.z/std::max(.001,inertia.z)};
         for(int j=0;j<cell_nodes;++j)if(first[j].connected)
@@ -1241,15 +1256,6 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         // actual acceleration of the engine station in this time step.
         const double inertial=motor.mass*gravity*spec_.limit_g*motor.load_factor;
         fatigue_load_[engine_part(i)]=std::max(0.,std::min(radial,inertial)/capacity-1.);
-        if(f.engines[i].shaft_rpm<1. || f.engines[i].torque_nm==0.)continue;
-        const auto radius=motor.half.x;
-        const double twist=f.engines[i].torque_nm*(spec_.units[i].paired?1.:spec_.units[i].sense);
-        const double rate=twist/(cell_nodes*std::max(.04,2.*radius*radius));
-        for(int j=0;j<cell_nodes;++j){
-            auto& n=nodes_[begin_[engine_part(i)]+j];
-            const Vec lever_arm=n.base-motor.center;
-            n.force+=Vec{lever_arm.y,-lever_arm.x,0.}*rate;
-        }
     }
     for(int side=0;side<2;++side)
         if(lifting_[side].pierced && !parts_[RootL+side].detached)prune_span(side,true);

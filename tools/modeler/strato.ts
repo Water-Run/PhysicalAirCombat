@@ -6,7 +6,7 @@ import shape from "../../data/shells/B-52H.json";
 import fleet from "../../data/fleet.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,type V,type Rib,type Station} from "./geometry";
-import {glaze,type Window} from "./glazing";
+import {noseFit,stratoGlazing} from "./strato_nose";
 import {smoothLoft} from "./sections";
 import {wingBottomY} from "./bays";
 import {fitElevators,fitRudder} from "./liner_parts";
@@ -54,56 +54,15 @@ function blendNormals(panel:T.Mesh,side:number,cuts:number[]){
   }
 }
 
-function windows(){
-  const cuts:Window[]=[];
-  for(const s of [-1,1]){
-    const insert=(pairs:[number,number][],rim=.018)=>
-      cuts.push({outline:pairs.map(([z,u])=>[z,s*u]),rim});
-    insert([[-18.245,.026],[-17.819,.019],[-17.691,.568],[-18.12,.641]]);
-    insert([[-18.087,.689],[-17.652,.622],[-17.344,.863],[-17.753,1.055]]);
-    insert([[-17.678,1.075],[-17.294,.898],[-16.949,.92],[-16.942,1.14]]);
-    insert([[-16.865,1.145],[-16.862,.939],[-16.34,.948],[-16.348,1.155]]);
-    insert([[-16.264,1.162],[-16.267,.974],[-15.954,1.012],[-15.964,1.174]]);
-    insert([[-17.566,.076],[-17.23,.102],[-17.18,.527],[-17.523,.499]],.013);
-  }
-  return cuts;
-}
-// Use the same cut triangles on the flight deck as on the outside. The
-// left roof panel has an independent trajectory when the captain exits.
-export function upperWindows(skin:T.Mesh,nose:T.Group,p:StratofortressFinish,inside=false){
-  const panes=p.glass.clone();panes.opacity=inside?.052:.597;
-  glaze(skin,group(nose,"glazing"),bodyUV,windows(),panes,p.dark);
-  const hatch=group(nose,"canopy hinge");
-  hatch.userData.motion={release_guide:[-.154,.763,.135],tilt:-.194};
-  const patch:Window={outline:[[-17.135,-.082],[-16.158,-.082],[-16.158,-.667],[-17.135,-.681]],rim:.013};
-  glaze(skin,hatch,bodyUV,[patch],inside?p.wall:p.body,p.edge);
-  if(inside){
-    for(const sign of [-1,1]){
-      const frame=sign<0?hatch:nose;
-      for(const z of [-17.127,-16.18]){
-        const row=station(hull,z);
-        const path=Array.from({length:13},(_,i)=>sectionPoint(row,sign*(.081+.59*i/12)));
-        line(frame,p.pit,path.map(([x,y,z])=>[x,y-.021,z] as V),.029,8,2);
-      }
-      for(const u of [.081,.67]){
-        const pts=[-17.13,-16.97,-16.78,-16.56,-16.32,-16.17].map(z=>{
-          const [x,y]=sectionPoint(station(hull,z),sign*u);return [x,y-.028,z] as V;
-        });
-        line(frame,p.trim,pts,.028,8,2);
-      }
-    }
-  }
-}
-
 export function pressureHull(nose:T.Group,p:StratofortressFinish){
   const lining=loft(nose,p.wall,hull.filter(row=>row[0]<=noseBreak),96,[-Math.PI,Math.PI],[0,0,0],bodyUV);
-  upperWindows(lining,nose,p,true);
+  stratoGlazing(lining,nose,hull,p,true);
 }
 function crewDeck(nose:T.Group,p:StratofortressFinish){
   const [dy,dz]=shape.deckShiftYZ;
   const floor=group(nose,"flight deck",[0,dy,dz]);
   const datum=shape.eye[2];
-  box(floor,p.pit,[0,.278,datum+1.314],[2.385,.054,4.922],.018);
+  box(floor,p.pit,[0,.278,datum+1.314],[2.316,.054,4.922],.018);
   box(floor,p.pit,[0,-.919,datum+1.769],[2.012,.074,3.9],.016);
   box(floor,p.wall,[0,.17,datum+3.917],[2.314,2.131,.053],.012);
   box(floor,p.panel,[0,.679,datum-.89],[1.921,.596,.227],.047);
@@ -139,7 +98,13 @@ function crewDeck(nose:T.Group,p:StratofortressFinish){
     bulb(occupant,p.sand,[0,-.014,.007],[.093,.136,.11],14);
     bulb(occupant,p.pit,[0,.047,.036],[.114,.129,.149],16);
     bulb(occupant,p.dark,[0,.006,-.064],[.107,.041,.078],16);
+    bulb(occupant,p.panel,[0,-.068,-.087],[.068,.071,.074],15);
+    rod(occupant,p.trim,[0,-.087,-.144],[0,-.118,-.165],.027,.025,14);
+    line(occupant,p.dark,[[0,-.111,-.16],[.059,-.222,-.18],[.133,-.306,-.122],[.128,-.416,.01]],.016,8,4);
     for(const s of [-1,1]){
+      rod(occupant,p.dark,[s*.091,-.021,.009],[s*.128,-.021,.009],.043,.04,14);
+      rod(occupant,p.trim,[s*.122,-.021,.009],[s*.132,-.021,.009],.031,.024,14);
+      line(occupant,p.wall,[[s*.11,-.02,-.016],[s*.086,-.073,-.081],[s*.045,-.079,-.128]],.007,8,3);
       rod(occupant,p.olive,[s*.13,-.173,.039],[s*.196,-.322,-.046],.056,.061,14);
       rod(occupant,p.olive,[s*.196,-.322,-.046],[s*.136,-.386,-.326],.056,.04,14);
       bulb(occupant,p.trim,[s*.136,-.386,-.343],[.043,.044,.057],9);
@@ -286,20 +251,13 @@ export class Stratofortress {
     const p=this.paint;
     const [mid,nose,aft]=this.parts;
     const forward=body(nose,p,hull[0][0],noseBreak);
-    upperWindows(forward,nose,p);
+    stratoGlazing(forward,nose,hull,p,false);
     const centre=body(mid,p,noseBreak,tailBreak);
     body(aft,p,tailBreak,hull.at(-1)![0]);
-    disc(nose,p.trim,[0,-.3,hull[0][0]],.029,20).rotation.y=Math.PI;
+    noseFit(nose,hull,p);
     const closure=disc(aft,p.edge,[0,.926,hull.at(-1)![0]],.234,48);closure.scale.y=1.019;
-    for(const [part,z] of [[nose,-18.347],[mid,-4.316],[mid,3.218],[aft,26.759]] as const)hoop(part,p.edge,station(hull,z),.006,-Math.PI,Math.PI,66);
+    for(const [part,z] of [[mid,-4.316],[mid,3.218],[aft,26.759]] as const)hoop(part,p.edge,station(hull,z),.006,-Math.PI,Math.PI,66);
     for(const s of [-1,1]){
-      const chin=group(nose,"chin fairing",[s*.464,-.834,-18.923]);
-      bulb(chin,p.edge,[0,0,0],[.228,.312,.488],18);
-      const low=group(nose,"forward blister",[s*.632,-1.177,-17.457]);
-      bulb(low,p.stain,[0,.115,0],[.236,.342,.731],24);
-      bulb(low,p.dark,[.004,-.026,-.413],[.176,.181,.202],18);
-      bulb(nose,p.bare,[s*1.094,.05,-18.12],[.139,.177,.768],18);
-      rod(nose,p.rim,[s*1.103,-.098,-17.87],[s*1.189,-.108,-18.737],.016,.009,12);
       const aftBox=group(aft,"aft blister",[s*.948,.742,19.055]);
       bulb(aftBox,p.bare,[0,0,0],[.196,.362,.827],18);
       for(const z of [11.02,14.24,22.03]){

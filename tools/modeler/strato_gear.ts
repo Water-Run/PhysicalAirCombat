@@ -100,11 +100,20 @@ function mainBay(body:T.Group,skin:T.Mesh,hull:Station[],part:T.Group,p:Paint,n:
   for(const [j,row] of leaves.entries()){
     const z=row.hinge[2];
     const centre=station(hull,z);
-    const a0=Math.PI-.00117,edge=1.679,split=Math.PI-.26;
+    // Leave a narrow fixed keel web between the inboard door pins.
+    // At full extension the two leaves turn slightly past vertical.
+    const step=Math.PI/48;
+    const a0=Math.PI-step*.064/sectionPoint(centre,Math.PI-step)[0],edge=1.679,split=Math.PI-.26;
     for(const outer of [false,true]){
       const a=(outer?edge:split)*side;
       const b=(outer?split:a0)*side;
-      const hinge=sectionPoint(centre,side*(outer?edge:a0));
+      // The cut edge is a straight interpolation across the loft's
+      // last triangle. The analytic superellipse has a steep derivative
+      // at the keel and put the pin outboard of that actual edge.
+      const angle_=outer?edge:a0;
+      const first=Math.floor(angle_/step)*step;
+      const left=sectionPoint(centre,side*first),right=sectionPoint(centre,side*(first+step));
+      const hinge=left.map((v,i)=>lerp(v,right[i],(angle_-first)/step)) as V;
       const gate=join(part,j?"forward leaf":"hinged door",n,hinge);
       const sense=outer?1:-1;
       gate.userData.side=side*sense;
@@ -121,7 +130,10 @@ function mainBay(body:T.Group,skin:T.Mesh,hull:Station[],part:T.Group,p:Paint,n:
         const normal=child.geometry.attributes.normal;
         for(let k=0;k<pos.count;k++){
           const clearance=outer?.00068:.00039;
-          pos.setXYZ(k,pos.getX(k)+normal.getX(k)*clearance,pos.getY(k)+normal.getY(k)*clearance,pos.getZ(k));
+          const x=pos.getX(k),tip=outer?0.:.005*Math.max(0,1.-Math.abs(x)/.072);
+          const t=(pos.getZ(k)-z)/row.length;
+          pos.setXYZ(k,x+side*tip+normal.getX(k)*clearance,pos.getY(k)+normal.getY(k)*clearance,
+            pos.getZ(k)-t*.008);
         }
       }
       for(const u of [-.33,0,.33]){

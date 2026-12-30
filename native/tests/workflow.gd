@@ -2361,6 +2361,13 @@ func _delivery()->void:
         accepted[id+".scn"]=true
         accepted[id+".plan.res"]=true
         if id in PILOTS:accepted[id+".pit.scn"]=true
+    const PAINT=preload("res://liveries.gd")
+    for id in PAINT.TITLES:
+        if not ensure(id in models,"livery without a model "+id):return
+        for i in range(1,PAINT.TITLES[id].size()):
+            var resource:=PAINT.path(id,i)
+            if not ensure(ResourceLoader.exists(resource),"missing livery "+resource):return
+            accepted[resource.get_file()]=true
     for k in range(2,N.STORES.size()):
         var file:="store-%d.scn"%k
         accepted[file]=true
@@ -2416,8 +2423,8 @@ func _night_check()->void:
     var h=app.home
     if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","initial aircraft mismatch"):return
     await grab("night-default",6)
-    for withheld in ["B-52H","Mirage-2000-5"]:
-        if not ensure(withheld not in h.aircraft_options,"unreviewed player seat "+withheld):return
+    for reviewed in ["B-52H","Mirage-2000-5"]:
+        if not ensure(reviewed in h.aircraft_options,"missing reviewed player seat "+reviewed):return
     for model in h.aircraft_options:
         if not ensure(model in app.models,"missing airframe "+model):return
         var asset=preload("res://rig.gd").new()
@@ -2425,7 +2432,7 @@ func _night_check()->void:
         if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
         print("DECK OK ",model," ",asset.flight_deck.get_child_count())
         asset.free()
-    if not ensure(h.aircraft_options.size()==12,"wrong player count"):return
+    if not ensure(h.aircraft_options.size()==14,"wrong player count"):return
     h._navigate(1)
     if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
     h._navigate(0)

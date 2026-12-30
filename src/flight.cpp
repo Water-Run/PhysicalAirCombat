@@ -74,8 +74,8 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     if(model()=="H-6N")crew_count=4;
-    windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N";
-    windscreen.heat_available=windscreen.fitted || spec.id=="B-52H" || spec.id=="Su-15TM";
+    windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N" || spec.id=="B-52H";
+    windscreen.heat_available=windscreen.fitted || spec.id=="Su-15TM";
     windscreen.glass_c=flight.static_air_c;
     if(spec.crew_stations>0)crew_count=1+spec.crew_stations;
     ambient=mission.temperature;

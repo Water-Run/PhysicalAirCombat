@@ -36,7 +36,7 @@ func windows(id:String)->void:
         original[glass]=deck.global_transform.affine_inverse()*glass.global_transform
         require(glass.get_parent().get_meta("label","") not in ["instrument cluster","collimator"],id+" film on optics")
         require(pane.shader.get_shader_parameter("from_window").is_equal_approx(original[glass]),id+" unregistered pane")
-    var fitted:=id in ["B737-800","H-6N"]
+    var fitted:=id in ["B737-800","H-6N","B-52H"]
     require(deck.sweeps.size()==(2 if fitted else 0),id+" wiper count")
     var p:={"canopy":.0,"wipe":.57,"escape":{}}
     var wet:={"time":23.,"windscreen":{"water":.016,"travel":.417,"lateral":.038,"rate":.209}}

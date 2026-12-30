@@ -34,6 +34,31 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_b52_wiper(self):
+        cfg=dict(aircraft="B-52H",weather=0,sandbox=1,testHeight=1800,
+                 testSpeed=170,testPitch=1,loadout=3,physicsHz=540)
+        readings=[]
+        for speed in (0,1,2):
+            s=self.sim.start(**cfg)["state"]["windscreen"]
+            self.assertTrue(s["heatable"])
+            self.assertEqual(s["wipers"],0)
+            f=self.sim.frame(81,buttons=[["wipers",speed]])
+            state=f["state"]
+            pane=state["windscreen"]
+            readings.append((f["own"]["wipe"],state["electrical"]["loadW"]))
+            self.assertEqual(pane["wipers"],speed)
+            self.assertAlmostEqual(f["own"]["wipe"],.5-.5*math.cos(math.tau*pane.get("phase",0.)),delta=1.e-5)
+        for i,amps in enumerate((1.8,2.9),1):
+            self.assertGreater(readings[i][0],readings[i-1][0])
+            self.assertAlmostEqual(readings[i][1]-readings[0][1],28.*amps,places=5)
+        parked=self.sim.frame(900,buttons=[["wipers",0],["window_heat",1]])
+        self.assertTrue(parked["state"]["windscreen"]["heat"])
+        self.assertEqual(parked["own"]["wipe"],0.)
+        self.sim.start(**cfg,testCold=True)
+        off=self.sim.frame(54,buttons=[["power",0],["wipers",2]])
+        self.assertFalse(off["state"]["powered"])
+        self.assertEqual(off["own"]["wipe"],0.)
+
     def test_control_timeline(self):
         config=dict(aircraft="F-15C",weather=0,sandbox=1,testSpeed=190,
                     testHeight=1800,testPitch=1,loadout=0,assist=False,assistLevel=0)

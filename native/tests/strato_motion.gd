@@ -51,9 +51,11 @@ func run()->void:
         "scenario":0,"physicsHz":480,"seed":6024,"runway":2}
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     if not stage.inspect(sim,cfg,model,0,profiles[model],"plan"):quit(3);return
-    check(stage.rig.flight_deck==null,"AI model acquired a player deck")
+    var deck:=stage.rig.flight_deck
+    check(deck!=null and deck.strato_panel and not deck.visible,"missing or duplicated TF33 deck")
+    check(deck.sweeps.size()==2 and deck.glazing.size()==1,"windshield installation")
     var available:Array=request({"op":"info"}).aircraft.filter(func(a):return a.id==model)
-    check(available.size()==1 and not available[0].player,"AI registration")
+    check(available.size()==1 and available[0].player==profiles[model].player,"profile registration")
     motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
     var start:=request({"op":"stand","config":cfg,"steps":2})
     sample(start,"clean")
