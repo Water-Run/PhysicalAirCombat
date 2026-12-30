@@ -771,7 +771,8 @@ void Systems::StepMeter::collect(const SystemsState& s,double dt){
         line.leaked_j+=h.leak_w[i]*dt;
     }
     seconds+=dt;
-    ++samples;
+    // An input interval can already summarize several contact solves.
+    samples+=s.supply_samples;
 }
 
 void Systems::StepMeter::publish(Systems& systems)const{

@@ -452,6 +452,7 @@ void World::set_control(int id,Control driver){
     auto& a=at(id);
     if(driver!=Control::computer && !a.modes)throw std::invalid_argument("AI-only aircraft");
     a.control=driver;
+    std::erase_if(buttons_,[&](const auto& b){return b.slot==id;});
     a.input={}; a.input.touch.throttle=a.commands.stick.throttle;
     a.mobile=MobileControls{}; a.task.autopilot=false; a.avionics.trigger=false;
     record("ownership",a,-1,-1,int(driver));
@@ -464,6 +465,28 @@ void World::assign(int id,Intent intent,double seconds){
     a.task.intent_until=time()+std::clamp(seconds,.1,120.);
     record("order",a,-1,-1,static_cast<int>(intent));
 }
+void World::validate_button(int id,std::string_view key,double value){
+    auto& a=at(id);
+    if(!std::isfinite(value))throw std::invalid_argument("Invalid command value");
+    if(key=="eject" || key=="eject_hold" || key=="flare" || key=="chaff" ||
+       key=="home" || key=="waypoint" || key=="jettison" || key=="jettison_tanks")return;
+    a.command(key,value,false);
+}
+void World::schedule(int id,std::string_view key,double value,double fraction){
+    if(!(fraction>=0. && fraction<=1.) || !std::isfinite(value))
+        throw std::invalid_argument("Invalid control time or value");
+    if(fraction==0.){command(id,key,value);return;}
+    if(buttons_.size()>=1024)throw std::invalid_argument("Too many pending controls");
+    validate_button(id,key,value);
+    // Do not insert an effectively zero-duration solve solely because
+    // two clients represented the same button time differently.
+    for(const auto& b:buttons_)if(std::abs(b.fraction-fraction)<1.e-10){
+        fraction=b.fraction;
+        break;
+    }
+    buttons_.push_back({id,std::string(key),value,fraction});
+}
+
 void World::command(int id,std::string_view name,double value) {
     auto& a=at(id);
     if(name=="eject" || name=="eject_hold"){if(value>.5)trigger_escape(a,name=="eject_hold");return;}
@@ -1702,35 +1725,34 @@ void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
     }
 }
 
-void World::step(FrameJobs<3>* jobs){
+void World::advance_interval(FrameJobs<3>* jobs,bool last){
     // Material is published at the parent's integrated pose. Advancing
     // brand-new pieces again would give them an extra step of travel.
     const unsigned previous_serial=serial;
-    set_physics_hz(hz);
-    if (tick%std::max(1,hz/10)==0)for(auto& a:slots) if(a->alive())sense(*a);
-    if (tick%std::max(1,hz/20)==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer && mission.test.kind==TestConditions::Kind::off)decide(*a);
+    const double duration=fixed_dt;
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
         actor->previous_position=actor->geo();
         actor->previous_basis=actor->frame();
-        actor->contact_energy=0.;
-        actor->surface_work.peak_j=0.;
-        if(actor->end!=End::shattered)actor->entry_velocity=actor->velocity();
     }
     int intervals=1;
+    bool interacting=false;
     const auto pairs=slots.size()*slots.size();
     if(encounters_.size()!=pairs)encounters_.assign(pairs,0);
     for(unsigned i=0;i<slots.size();++i)for(unsigned j=i+1;j<slots.size();++j){
         const auto& a=*slots[i];
         const auto& b=*slots[j];
-        const int count=encounter_steps(a,b,step_dt);
+        const int count=encounter_steps(a,b,duration);
         auto& active=encounters_[i*slots.size()+j];
         // Only a real sweep starts an encounter. Once a sheet is pierced,
         // retain the common clock across the gap to the next frame or
         // spar until the bodies separate. Near misses keep their own dt.
         if(!count)active=0;
-        else if(!active)active=!crossings(a,b,step_dt).empty();
-        if(active)intervals=std::max(intervals,count);
+        else if(!active)active=!crossings(a,b,duration).empty();
+        if(active){
+            interacting=true;
+            intervals=std::max(intervals,count);
+        }
     }
     // During compaction, motion is integrated at the contact points.
     // Resolve connectivity and the change of mass centre on that same
@@ -1745,11 +1767,11 @@ void World::step(FrameJobs<3>* jobs){
             const auto& f=item->flight;
             const auto& spec=item->spec;
             const double extent=.5*std::max(spec.span_m,spec.length_m);
-            const double travel=step_dt*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
+            const double travel=duration*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
             const bool crossing=travel>.125*spec.reference_compression_m &&
                 f.agl_m+lowest_tyre(spec,item->frame())<=travel+spec.reference_compression_m;
             if(crossing || f.strut_overload())
-                intervals=std::max(intervals,int(std::ceil(480.*step_dt-1.e-9)));
+                intervals=std::max(intervals,int(std::ceil(480.*duration-1.e-9)));
         }
         if(item->end!=End::wreck || !item->flight.wow)continue;
         const auto body=Motion::flight(item->flight);
@@ -1758,9 +1780,11 @@ void World::step(FrameJobs<3>* jobs){
                                       size.z/MaterialGrid::length});
         const auto speed=body.velocity.length()+body.omega.length()*size.length();
         const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
-        intervals=std::max(intervals,std::clamp(int(std::ceil(step_dt*1440.*scale-1.e-9)),1,24));
+        intervals=std::max(intervals,std::clamp(int(std::ceil(duration*1440.*scale-1.e-9)),1,24));
     }
-    if(intervals==1)airframe_step(false,jobs);
+    // A short input interval can already fit a pressure step. One
+    // interval still needs its sweep when a crossing is active.
+    if(intervals==1)airframe_step(interacting,jobs);
     else{
         // Rebuild each material patch only after its kinematics, pressure
         // work, damage and loads have advanced by the same duration. A
@@ -1777,14 +1801,59 @@ void World::step(FrameJobs<3>* jobs){
             for(auto e=history.rbegin();e!=history.rend() && e->sequence>first_sequence;++e)
                 e->fraction=(i+e->fraction)/intervals;
         }
-        for(size_t k=0;k<slots.size();++k)flow[k].publish(*slots[k],step_dt);
+        for(size_t k=0;k<slots.size();++k)flow[k].publish(*slots[k],duration);
     }
-    if(!charge_.empty())weather_step();
+    if(last && !charge_.empty())weather_step();
     for(auto& a:slots)if(a->alive())avionics(*a);
     update_objects();
     if(intervals==1){
         update_debris(previous_serial);
         update_wreckage(previous_serial);
+    }
+}
+
+void World::step(FrameJobs<3>* jobs){
+    set_physics_hz(hz);
+    if (tick%std::max(1,hz/10)==0)for(auto& a:slots)if(a->alive())sense(*a);
+    if (tick%std::max(1,hz/20)==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer && mission.test.kind==TestConditions::Kind::off)decide(*a);
+    for(auto& actor:slots)if(actor->end!=End::shattered){
+        actor->contact_energy=0.;
+        actor->surface_work.peak_j=0.;
+        actor->entry_velocity=actor->velocity();
+    }
+    if(buttons_.empty())advance_interval(jobs,true);
+    else{
+        // Complete each piece of elapsed time under its own commands.
+        // Shared packet boundaries do not create extra sensor samples,
+        // reset flow totals or advance a freshly released part twice.
+        std::vector<Button> pending;
+        pending.swap(buttons_);
+        std::stable_sort(pending.begin(),pending.end(),[](const auto& a,const auto& b){
+            return a.fraction<b.fraction;
+        });
+        std::vector<StepFlows> totals(slots.size());
+        struct Reset {double& phase;~Reset(){phase=0.;}} reset{input_phase_};
+        const auto advance_to=[&](double end){
+            const auto span=end-input_phase_;
+            if(span<=0.)return;
+            const auto first=event_sequence;
+            LocalInterval guard(1);
+            fixed_dt=span*step_dt;
+            advance_interval(jobs,end==1.);
+            for(size_t k=0;k<slots.size();++k)totals[k].collect(*slots[k]);
+            for(auto e=history.rbegin();e!=history.rend() && e->sequence>first;++e)
+                e->fraction=std::lerp(input_phase_,end,e->fraction);
+            input_phase_=end;
+        };
+        for(const auto& button:pending){
+            advance_to(button.fraction);
+            const int first=event_sequence;
+            command(button.slot,button.key,button.value);
+            for(auto e=history.rbegin();e!=history.rend() && e->sequence>first;++e)
+                e->fraction=input_phase_;
+        }
+        advance_to(1.);
+        for(size_t k=0;k<slots.size();++k)totals[k].publish(*slots[k],step_dt);
     }
     update_objectives();
     // Phases run in solver order. Publish this step in physical-time

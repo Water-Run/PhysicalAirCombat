@@ -34,6 +34,77 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_control_timeline(self):
+        config=dict(aircraft="F-15C",weather=0,sandbox=1,testSpeed=190,
+                    testHeight=1800,testPitch=1,loadout=0,assist=False,assistLevel=0)
+        for hz in (30,60,120,240,360,480,540,720):
+            with self.subTest(hz=hz):
+                self.sim.start(**config,physicsHz=hz)
+                # Out of order, including two transitions at the same
+                # instant. A new body has only half a tick of flight.
+                f=self.sim.frame(1,buttons=[["nav_lights",1,1.],["flaps",.5,.5],
+                                            ["jettison",1,.5],["nav_lights",0]])
+                events=[(e["key"],e["fraction"]) for e in f["events"] if e["key"]!="spawn"]
+                self.assertEqual(events,[("nav_lights",0.),("flaps",.5),("jettison",.5),("nav_lights",1.)])
+                self.assertEqual(f["state"]["supplySamples"],2)
+                self.assertTrue(f["state"]["navigationLights"])
+                self.assertTrue(f["debris"])
+                for body in f["debris"]:
+                    self.assertAlmostEqual(body["age"],.5/hz,delta=.000051)
+                self.assertEqual(self.sim.frame()["state"]["supplySamples"],1)
+        for phase in (0.,1.):
+            self.sim.start(**config,physicsHz=540)
+            body=self.sim.frame(1,buttons=[["jettison",1,phase]])["debris"][0]
+            self.assertAlmostEqual(body["age"],(1.-phase)/540.,delta=.000051)
+        self.sim.start(**config,physicsHz=540)
+        self.sim.request("input",buttons=[["gear",1,.25]])
+        self.assertFalse(self.sim.request("observe")["state"]["gearDown"])
+        f=self.sim.frame()
+        self.assertTrue(f["state"]["gearDown"])
+        self.assertEqual(next(e["fraction"] for e in f["events"] if e["key"]=="gear"),.25)
+
+    def test_axis_and_button_batching(self):
+        cfg=dict(aircraft="F-15C",physicsHz=540,weather=0,sandbox=1,
+                 testSpeed=190,testHeight=1800,testPitch=1,loadout=0,assist=False)
+        previous=dict(roll=-.27,pitch=.4,yaw=-.2,throttle=.56,brake=.1,brake_left=.4,brake_right=0.,split=-.1)
+        current=dict(roll=.5,pitch=-.1,yaw=.3,throttle=.85,brake=.3,brake_left=.1,brake_right=.4,split=.25)
+        actions=[["gear",1,1.75],["flaps",.5,2.25],["jettison",1,3.5],["airbrake",1,6.]]
+        def run(sizes):
+            self.sim.start(**cfg)
+            offset=0
+            events=[]
+            for count in sizes:
+                buttons=[[key,value,(stamp-offset)/count] for key,value,stamp in actions
+                         if offset<=stamp<offset+count]
+                ramp=dict(axes=current,prevAxes=previous)
+                if count!=8:ramp["axisTicks"]=[offset,8]
+                f=self.sim.frame(count,buttons=buttons,**ramp)
+                events.extend(f["events"])
+                offset+=count
+            return events,f["tick"],f["own"],f["state"],f["debris"]
+        reference=run([8])
+        self.assertEqual(reference,run([2,3,3]))
+        self.assertEqual(reference,run([1]*8))
+        for invalid in ([-1,8],[2,2],[0,0],[0,8.5],[1]):
+            with self.assertRaises(Rejected):
+                self.sim.frame(1,axes=current,prevAxes=previous,axisTicks=invalid)
+        self.assertEqual(self.sim.request("observe")["tick"],8)
+        baseline=self.sim.request("observe")
+        for bad in (["bad_name",1,.5],["mode",8,.75],["wipers",4,1.]):
+            with self.assertRaises(Rejected):
+                self.sim.frame(4,buttons=[["gear",0],bad])
+            self.assertEqual(self.sim.request("observe"),baseline)
+        # Holding a control does not resend a new throttle setting after
+        # an engine start has returned the lever to idle.
+        held=dict(throttle=.7,roll=0.,pitch=0.,yaw=0.)
+        self.sim.start(**cfg)
+        batch=self.sim.frame(8,axes=held,prevAxes=held,buttons=[["start",1,.25]])
+        self.assertEqual(batch["state"]["throttle"],0.)
+        self.sim.start(**cfg)
+        for i in range(8):
+            single=self.sim.frame(1,axes=held if not i else None,buttons=[["start",1]] if i==2 else [])
+        self.assertEqual(batch["state"],single["state"])
+
     def test_parallel_tape_is_the_same_world(self):
         # Compare the entire decoded tree including optional groups.
         # Each session is single-owner and takes exactly the same steps.

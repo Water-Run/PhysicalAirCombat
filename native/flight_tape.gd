@@ -218,7 +218,7 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary,
             fields[int(peer.slot)]=physics.skin_field(int(peer.slot))
         if not frame.wreckage.is_empty() and shards.is_empty():shards=physics.fragments(int(frame.slot))
     var controls:={}
-    for k in ["axes","buttons","steps","slot","op","part","severity","fire"]:
+    for k in ["axes","prevAxes","axisTicks","buttons","steps","slot","op","part","severity","fire"]:
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
     if not members.is_empty():result["_members"]=members

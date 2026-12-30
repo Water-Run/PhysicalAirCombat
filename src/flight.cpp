@@ -118,13 +118,17 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     canopy_target=canopy=!start.hot&&!start.airborne?1:0;
 }
 
-void AircraftSlot::command(std::string_view key,double value) {
+void AircraftSlot::command(std::string_view key,double value,bool apply) {
     if(!std::isfinite(value))throw std::invalid_argument("Invalid command value");
     const bool on=value>.5;
     auto& f=commands;
     auto& v=avionics;
-    if(key=="power")f.battery=on;
+    // Validate an entire packet before a time-stamped command is allowed
+    // to advance the aircraft. Dispatch and validation share one vocabulary.
+    auto set=[&](auto& field,auto next){if(apply)field=next;};
+    if(key=="power")set(f.battery,on);
     else if(key=="start") {
+        if(!apply)return;
         if(on){
             f.battery=true;
             input.touch.throttle=0;
@@ -135,67 +139,69 @@ void AircraftSlot::command(std::string_view key,double value) {
         std::fill_n(f.run.begin(),spec.engine_count,on);
     }
     else if(key.starts_with("engine") && key.size()==7 && key[6]>='1' && key[6]<='9' &&
-            key[6]-'1'<spec.engine_count)f.run[key[6]-'1']=on;
-    else if(key=="engine10" && spec.engine_count==10)f.run[9]=on;
-    else if(key=="parking"){f.parking=on;manual_parking=true;}
-    else if(key=="canopy") {if(flight.wow && flight.tas_mps<15.)canopy_target=on?1.:0.;}
+            key[6]-'1'<spec.engine_count)set(f.run[key[6]-'1'],on);
+    else if(key=="engine10" && spec.engine_count==10)set(f.run[9],on);
+    else if(key=="parking"){set(f.parking,on);set(manual_parking,true);}
+    else if(key=="canopy") {if(flight.wow && flight.tas_mps<15.)set(canopy_target,on?1.:0.);}
     else if(key=="gear") {
-        if(on || (!flight.wow && flight.agl_m>spec.gear_height_m+.75))f.gear_down=on;
+        if(on || (!flight.wow && flight.agl_m>spec.gear_height_m+.75))set(f.gear_down,on);
     }
-    else if(key=="flaps")f.flaps=saturate(value);
-    else if(key=="airbrake")f.speed_brake=on?1.:0.;
-    else if(key=="trim")f.elevator_trim=sat(value);
-    else if(key=="roll_trim")f.aileron_trim=sat(value);
-    else if(key=="yaw_trim")f.rudder_trim=sat(value);
-    else if(key=="vent")f.ventilation=on;
-    else if(key=="silence")equipment.acknowledge();
-    else if(key=="nav_lights")nav_lights=on;
-    else if(key=="irst")v.irst=on && installation(spec.id,"irst")!=nullptr;
-    else if(key=="landing_lights"){landing_lights=on;if(on)taxi_lights=false;}
-    else if(key=="taxi_lights"){taxi_lights=on;if(on)landing_lights=false;}
-    else if(key=="panel_lights")panel_lights=on;
+    else if(key=="flaps")set(f.flaps,saturate(value));
+    else if(key=="airbrake")set(f.speed_brake,on?1.:0.);
+    else if(key=="trim")set(f.elevator_trim,sat(value));
+    else if(key=="roll_trim")set(f.aileron_trim,sat(value));
+    else if(key=="yaw_trim")set(f.rudder_trim,sat(value));
+    else if(key=="vent")set(f.ventilation,on);
+    else if(key=="silence"){if(apply)equipment.acknowledge();}
+    else if(key=="nav_lights")set(nav_lights,on);
+    else if(key=="irst")set(v.irst,on && installation(spec.id,"irst")!=nullptr);
+    else if(key=="landing_lights"){set(landing_lights,on);if(on)set(taxi_lights,false);}
+    else if(key=="taxi_lights"){set(taxi_lights,on);if(on)set(landing_lights,false);}
+    else if(key=="panel_lights")set(panel_lights,on);
     else if(key=="wipers"){
         if(!windscreen.fitted || value<0. || value>2. || value!=std::trunc(value))
             throw std::invalid_argument("No wipers or invalid wiper speed");
-        windscreen.speed=int(value);
+        set(windscreen.speed,int(value));
     }
     else if(key=="window_heat"){
         if(!windscreen.heat_available)throw std::invalid_argument("Window heat not fitted");
-        windscreen.heat=on;
+        set(windscreen.heat,on);
     }
-    else if(key=="lamp_test")equipment.lamp_test(on);
-    else if(key=="assist")f.assist=on;
-    else if(key=="split")f.split=sat(value);
-    else if(key=="radar")v.radar=on && installation(spec.id,"radar")!=nullptr;
-    else if(key=="arm")v.armed=on;
-    else if(key=="lock")v.lock_request=on;
+    else if(key=="lamp_test"){if(apply)equipment.lamp_test(on);}
+    else if(key=="assist")set(f.assist,on);
+    else if(key=="split")set(f.split,sat(value));
+    else if(key=="radar")set(v.radar,on && installation(spec.id,"radar")!=nullptr);
+    else if(key=="arm")set(v.armed,on);
+    else if(key=="lock")set(v.lock_request,on);
     else if(key=="mode") {
         if(value!=std::trunc(value) || value<1 || value>7) throw std::invalid_argument("Mode outside 1-7");
+        if(!apply)return;
         if (modes && !modes->select(static_cast<int>(value)))return;
         v.mode=static_cast<Mode>(static_cast<int>(value));
         if(v.mode==Mode::navigation || v.mode==Mode::ground) {
             v.selected=-1;v.lock_request=v.locked=false;v.quality=0;
         } else if(v.mode!=Mode::seeker) v.radar=installation(spec.id,"radar")!=nullptr;
     }
-    else if(key=="next_weapon")v.cycle_weapon();
-    else if(key=="next_track")v.cycle_track();
-    else if(key=="cursor_x")v.cursor_x=sat(value);
-    else if(key=="cursor_y")v.cursor_y=sat(value);
-    else if(key=="look_az")v.sight_azimuth=std::clamp(value,-150.,150.);
-    else if(key=="look_el")v.sight_elevation=std::clamp(value,-72.,85.);
-    else if(key=="level" && (!on || !flight.wow)){
+    else if(key=="next_weapon"){if(apply)v.cycle_weapon();}
+    else if(key=="next_track"){if(apply)v.cycle_track();}
+    else if(key=="cursor_x")set(v.cursor_x,sat(value));
+    else if(key=="cursor_y")set(v.cursor_y,sat(value));
+    else if(key=="look_az")set(v.sight_azimuth,std::clamp(value,-150.,150.));
+    else if(key=="look_el")set(v.sight_elevation,std::clamp(value,-72.,85.));
+    else if(key=="level"){
+        if(!apply || (on && flight.wow))return;
         task.autopilot=on;
         task.hold_height=flight.altitude_m;
         task.hold_heading=flight.heading_deg;
     }
-    else if(key=="level")return;
     else if(key=="extinguish") {
+        if(!apply)return;
         const int n=value<1.5?0:1;
         if(task.bottles[n] && n<spec.engine_count){
             task.bottles[n]=false; f.run[n]=false;structure.suppress(n);
         }
     }
-    else if(key=="center") mobile.recenter();
+    else if(key=="center"){if(apply)mobile.recenter();}
     else throw std::invalid_argument("Unknown aircraft command");
 }
 

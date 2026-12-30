@@ -82,6 +82,7 @@ var network_config:Dictionary={}
 var generation:=-1
 var accumulator:=.0
 var last_axes:Dictionary={}
+var recorded_axes_queue:Array[Dictionary]=[]
 var frozen:=false
 var pending_menu:=false
 var bay:=preload("res://bay.gd").new()
@@ -845,6 +846,7 @@ func _fly(remote:bool)->void:
     driver.preview(false)
     bay.suspend(true)
     last_axes.clear()
+    recorded_axes_queue.clear()
     Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
     # Keep Godot's wall-time clamp in step with the 160 ms accumulator.
     Engine.max_physics_steps_per_frame=ceili(Engine.physics_ticks_per_second*.16)
@@ -987,12 +989,18 @@ func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:in
     var tasks:=PackedInt64Array()
     var threaded:=count>1 and tape.parallel_pack
     var plain:='{"op":"frame","steps":1,"archive":true,"packedDebris":true}'
+    var first_tick:=int(frame.tick)
+    var fresh:=count-recorded_axes_queue.size()
+    for index in fresh:
+        recorded_axes_queue.append(DRIVER.recorded_axes(last_axes,axes,index,fresh))
     for sub in count:
         var req:={"op":"frame","steps":1,"archive":true,"packedDebris":true}
-        if sub==0:
-            req.axes=axes
-            req.buttons=buttons
-        var sample:Array=runtime.recorded_frame(plain if sub>0 else JSON.stringify(req,"",false,true))
+        var motion:=recorded_axes_queue[sub]
+        req.merge(motion)
+        var changes:=driver.drain(first_tick+sub)
+        if sub==0:changes.append_array(buttons)
+        if not changes.is_empty():req.buttons=changes
+        var sample:Array=runtime.recorded_frame(plain if motion.is_empty() and changes.is_empty() else JSON.stringify(req,"",false,true))
         sample.append(req)
         sample.append(null)
         frames.append(sample)
@@ -1003,6 +1011,7 @@ func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:in
         if task<0:_decode_tick(sample)
         tasks.append(task)
         if last:break
+    recorded_axes_queue=recorded_axes_queue.slice(frames.size())
     var crossed:Array=[]
     var failure:=""
     for i in frames.size():
@@ -1040,7 +1049,10 @@ func _local(dt:float)->void:
     # Cap the recovery interval after an OS sleep and keep whole physics
     # ticks at every speed. A visual frame still has a hard latency bound.
     var wanted:=maxf(0.,dt)*sim_hz
+    var prior:=float(frame.tick)+accumulator
+    var received:=Time.get_ticks_usec()
     accumulator=minf(accumulator+wanted*runtime_speed,ceil(.2*sim_hz))
+    driver.stamp_buttons(prior,float(frame.tick)+accumulator,received-roundi(dt*1000000.),received)
     var steps:=int(accumulator)
     if steps==0:
         # Even a 1/32-speed tick may span multiple display frames.
@@ -1056,8 +1068,12 @@ func _local(dt:float)->void:
     var budget:=int(clampf(maxf(LOCAL_BUDGET_US,dt*790000.)+catch_up*.45,
         LOCAL_BUDGET_US,36000.)*maxf(runtime_speed,1.))
     var started:=Time.get_ticks_usec()
-    var axes:=driver.sample(steps*inv_hz)
-    var buttons:=driver.drain()
+    # Previously scheduled samples survive a short recording budget.
+    # A held lever must not advance twice while the simulation catches up.
+    var fresh:=maxi(0,steps-recorded_axes_queue.size())
+    var axes:=driver.sample(fresh*inv_hz) if fresh else last_axes
+    driver.stamp_buttons(prior,float(frame.tick)+accumulator,received-roundi(dt*1000000.),received)
+    var buttons:=[] if tape.running else driver.drain(int(frame.tick),steps)
     if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
         buttons.append(["look_az",rad_to_deg(-flight.camera.azimuth)])
         buttons.append(["look_el",rad_to_deg(flight.camera.elevation)])
@@ -1432,7 +1448,6 @@ func _command(key:String,value:=1.) -> void:
         "time_down","time_up","time_normal":
             if mode==State.LOCAL:
                 runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),1./32.,2.)
-                accumulator=fmod(accumulator,1.)
                 hud.apps.rate_sample(0.,0.,runtime_speed)
                 _notice("实时模拟    "+("1/%d ×"%roundi(1./runtime_speed) if runtime_speed<1. else "%d ×"%int(runtime_speed)))
         "end_flight":_menu()

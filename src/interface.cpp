@@ -1495,9 +1495,22 @@ struct Session {
             const bool has_prev=has_axes && request.contains("prevAxes") && request.at("prevAxes").is_object();
             InputFrame curr_in=has_axes?parse_input(request.at("axes"),a):a.input;
             InputFrame prev_in=has_prev?parse_input(request.at("prevAxes"),a):curr_in;
-            struct PendingBtn { int sub; std::string name; double value; };
+            struct PendingBtn {int sub;double phase;std::string name;double value;};
             std::vector<PendingBtn> pending_btns;
             const int steps=op=="frame"?optional_index(request,"steps",1,7200):1;
+            // A recording requests one snapshot per tick. Carry the
+            // original ramp endpoints and integer cursor across packets
+            // to avoid repeatedly interpolating already-rounded samples.
+            int cursor=0,span=std::max(1,steps);
+            const bool sample=request.contains("axisTicks");
+            if(sample){
+                const auto& range=request.at("axisTicks");
+                if(!has_prev || op!="frame" || !steps || !range.is_array() || range.size()!=2)
+                    throw std::invalid_argument("Expected an axis ramp and [elapsed,total] ticks");
+                span=integer(range[1],1,7200);
+                if(steps>span)throw std::invalid_argument("Frame extends beyond axis ramp");
+                cursor=integer(range[0],0,span-steps);
+            }
             if(request.contains("buttons")){
                 const auto& buttons=request.at("buttons");
                 if(!buttons.is_array() || buttons.size()>32)throw std::invalid_argument("Invalid command list");
@@ -1505,26 +1518,36 @@ struct Session {
                     if(!payload.is_array() || (payload.size()!=2 && payload.size()!=3) || !payload[0].is_string())
                         throw std::invalid_argument("Expected [name,value] or [name,value,subtick]");
                     const double frac=payload.size()==3?scalar(payload[2],0.,1.):0.;
-                    const int at_sub=std::clamp(int(std::floor(frac*steps)),0,steps-1);
-                    pending_btns.push_back({at_sub,payload[0].get<std::string>(),scalar(payload[1],-180.,180.)});
+                    const int count=std::max(steps,1);
+                    const double stamp=frac*count;
+                    // Undo only floating-point noise at integral tick
+                    // boundaries. In particular, 1 is after the last step.
+                    const double nearest=std::round(stamp);
+                    const double at=std::abs(stamp-nearest)<1.e-10?nearest:stamp;
+                    const int sub=std::clamp(int(std::floor(at)),0,count-1);
+                    pending_btns.push_back({sub,at-sub,payload[0].get<std::string>(),scalar(payload[1],-180.,180.)});
+                    w.validate_button(id,pending_btns.back().name,pending_btns.back().value);
                 }
             }
             if(op=="input"){
                 if(has_axes)w.issue(id,curr_in);
-                for(const auto& b:pending_btns)w.command(id,b.name,b.value);
+                for(const auto& b:pending_btns)w.schedule(id,b.name,b.value,b.phase);
                 return {{"ok",true},{"tick",w.tick}};
             }
-            if(steps<=1 || (!has_prev && pending_btns.empty())){
+            if((steps<=1 && !sample) || (!has_prev && pending_btns.empty())){
                 if(has_axes)w.issue(id,curr_in);
-                for(const auto& b:pending_btns)w.command(id,b.name,b.value);
+                for(const auto& b:pending_btns)w.schedule(id,b.name,b.value,b.phase);
                 advance(steps);
             } else {
-                // Sub-tick batching: linearly interpolate continuous axes across
-                // substeps and dispatch stamped buttons at their exact intra-frame tick.
+                // Split only the ticks that contain a stamped transition.
+                // A held axis need not be resent. A command can move
+                // the lever itself, for instance on an engine start.
+                const bool changing=has_prev && request.at("axes")!=request.at("prevAxes");
                 for(int sub=0;sub<steps;++sub){
-                    if(has_axes){
-                        const double u=double(sub+1)/double(steps);
+                    if(has_axes && (!sub || changing || curr_in.pose)){
+                        const double u=double(cursor+sub+1)/span;
                         InputFrame step_in=curr_in;
+                        if(cursor+sub>0)step_in.center=false;
                         if(has_prev){
                             if(prev_in.touch.roll && curr_in.touch.roll)
                                 step_in.touch.roll=std::lerp(*prev_in.touch.roll,*curr_in.touch.roll,u);
@@ -1533,10 +1556,14 @@ struct Session {
                             step_in.touch.yaw=std::lerp(prev_in.touch.yaw,curr_in.touch.yaw,u);
                             step_in.touch.throttle=std::lerp(prev_in.touch.throttle,curr_in.touch.throttle,u);
                             step_in.brakes=std::lerp(prev_in.brakes,curr_in.brakes,u);
+                            step_in.brake_left=std::lerp(prev_in.brake_left,curr_in.brake_left,u);
+                            step_in.brake_right=std::lerp(prev_in.brake_right,curr_in.brake_right,u);
+                            if(prev_in.differential_levers && curr_in.differential_levers)
+                                step_in.lever_split=std::lerp(prev_in.lever_split,curr_in.lever_split,u);
                         }
                         w.issue(id,step_in);
                     }
-                    for(const auto& b:pending_btns)if(b.sub==sub)w.command(id,b.name,b.value);
+                    for(const auto& b:pending_btns)if(b.sub==sub)w.schedule(id,b.name,b.value,b.phase);
                     advance(1);
                 }
             }

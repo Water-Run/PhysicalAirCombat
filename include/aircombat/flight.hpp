@@ -416,7 +416,7 @@ struct AircraftSlot {
     void advance_free_body(Terrain&,const Mission&);
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     DamageEffects failures() const;
-    void command(std::string_view key,double value);
+    void command(std::string_view key,double value,bool apply=true);
 private:
     friend class World;
     void advance_motion(const Mission& mission,Terrain& atlas);
@@ -561,9 +561,13 @@ public:
     Geo practice{};
     bool practice_hit=false;
     int objective=0;
-    double time() const {return tick*step_dt;}
+    double time() const {return (tick+input_phase_)*step_dt;}
     AircraftSlot& at(int id);
     void command(int id,std::string_view key,double value=1);
+    // Fractions refer to the next outer step. The unstamped path is
+    // immediate, including network set-up commands issued before a step.
+    void schedule(int id,std::string_view key,double value,double fraction);
+    void validate_button(int id,std::string_view key,double value);
     void issue(int id,const InputFrame& frame);
     void set_control(int id,Control mode);
     void fault(int id,int part,double severity,bool fire=false);
@@ -581,6 +585,10 @@ private:
     void weather_step();
     std::vector<SkinCell> obstacles_;
     std::vector<unsigned char> encounters_;
+    struct Button {int slot;std::string key;double value,fraction;};
+    std::vector<Button> buttons_;
+    double input_phase_=0.;
+    void advance_interval(FrameJobs<3>* jobs,bool last);
     void static_contact(AircraftSlot&);
     struct LoadStep {
         FlightState previous;

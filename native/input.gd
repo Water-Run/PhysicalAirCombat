@@ -172,7 +172,7 @@ func stand_input(event:InputEvent)->bool:
 
 func order(key:String,value:float=1.) -> void:
     if requests.size()<24:
-        requests.append([key,value])
+        requests.append([key,value,Time.get_ticks_usec()])
 
 func button(key:String) -> void:
     if state.is_empty():return
@@ -520,18 +520,43 @@ func sample(dt:float) -> Dictionary:
     center_pending=false
     return axes
 
-func drain() -> Array:
-    # Input can deliver several distinct taps between physics steps.
-    # Preserve each edge. The escape handle accepts one press per tick.
+func stamp_buttons(first:float,last:float,earliest_usec:int,latest_usec:int)->void:
+    # Keep wall time local. Store a simulation tick just once, including
+    # when slow motion or a recording deadline defers this input.
+    for row in requests:
+        if row.size()!=3:continue
+        var portion:=clampf(float(int(row[2])-earliest_usec)/float(maxi(1,latest_usec-earliest_usec)),0.,1.)
+        row.append(lerpf(first,last,portion))
+
+func drain(tick:int=-1,count:int=1) -> Array:
+    # Stand and network messages retain the two-field format. A local
+    # frame gives both paths the same time, measured from its first tick.
     var events:=[]
     var pending:=[]
-    var handled:=false
+    var last_press:=tick-1
     for row in requests:
+        var at:=maxf(tick,float(row[3])) if tick>=0 and row.size()>3 else float(tick)
         if row[0]=="eject":
-            if handled:
-                pending.append(row)
-                continue
-            handled=true
-        events.append(row)
+            # The handle accepts one distinct press per simulated tick.
+            at=maxf(at,last_press+1)
+            last_press=floori(at)
+        if at>=tick+count:
+            pending.append(row)
+            continue
+        var command:=[row[0],row[1]]
+        if tick>=0:command.append((at-tick)/count)
+        events.append(command)
     requests=pending
     return events
+
+static func recorded_axes(previous:Dictionary,current:Dictionary,index:int,steps:int)->Dictionary:
+    var ramp:=steps>1 and not previous.is_empty() and current!=previous
+    if index>0 and not ramp and not current.has("pose"):return {}
+    var result:={"axes":current}
+    if index>0 and current.get("center",false):
+        result.axes=current.duplicate()
+        result.axes.center=false
+    if ramp:
+        result.prevAxes=previous
+        result.axisTicks=[index,steps]
+    return result
