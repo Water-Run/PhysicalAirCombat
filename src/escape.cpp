@@ -11,6 +11,9 @@ EscapeFit fit_for(const Airframe& spec){
     // righting, and the main bag needs relative airflow to extract.
     // These parameters describe a simulation class, not a certified fit.
     if(spec.id=="J-12")return {"早期弹道座椅 · 拟合",78.,87.,26.,13.6,0.,.66,40.,5.6,.18,.64,.84,1.35,.46,4600.,5400.,1,0.};
+    // Cartridge-driven seat family. The mass and drag are simulator
+    // proxies. A passive chute still needs flow across the pack.
+    if(spec.id=="Lightning-F6")return {"Martin-Baker Mk.4BS · 拟合",87.,89.,28.,14.7,0.,.94,41.,5.5,0.,.64,1.5,1.5,.46,4600.,5400.,2,0.,.5};
     if(spec.id=="Su-15TM")return {"KS-4 · 拟合",89.,87.,31.,14.15,6.8,.91,41.,5.2,.242,3.31};
     if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82,.39,.65,.15,4877.,5400.,2};
     if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64,.45,1.25,1.35,4572.,9900.,1};
@@ -96,9 +99,8 @@ void World::advance_escape(AircraftSlot& a){
     const auto fit=fit_for(a.spec);
     const auto frame=a.frame();
     const Vec spot=a.spec.eye+Vec{0.,-.37,.045};
-    const Vec omega{a.flight.q_rad_s,-a.flight.r_rad_s,-a.flight.p_rad_s};
+    const auto parent=Motion::flight(a.flight);
     auto at=[&](Vec point){return frame.world(point).added_to(a.geo());};
-    auto velocity=[&](Vec point){return a.velocity()+frame.world(omega.cross(point));};
     auto environment=[&](const EscapeBody& b){
         auto wind=wind_at(mission,b.point,time());
         return Vec{a.initial.wind_east_mps+wind.east,wind.up,-a.initial.wind_north_mps-wind.north};
@@ -121,18 +123,19 @@ void World::advance_escape(AircraftSlot& a){
         return acceleration.length()/gravity;
     };
     auto separate=[&](double mass,Vec where,Vec impulse,Vec half){
+        if(parent.mass<=mass+.001)return false;
         if(!a.structure.release_equipment(Nose,mass))return false;
         if(a.alive()){
             a.dynamics.shed(mass,where,half);
             a.dynamics.impulse(where,-impulse*mass);
-        }else{
-            // After structural loss the residual rigid body owns motion.
-            auto body=Motion::flight(a.flight);
-            body.remove_mass(mass,where,half);
-            body.apply(where,frame.world(-impulse*mass));
-            body.write_mass(a.flight);
         }
-        a.flight.mass_kg=std::max(1.,a.flight.mass_kg-mass);
+        // Publish the same recoil immediately, including the velocity
+        // shift from removing a mass away from the old centre of mass.
+        auto body=parent;
+        body.remove_mass(mass,where,half);
+        body.apply(where,frame.world(-impulse*mass));
+        body.write_mass(a.flight);
+        a.flight.mass_kg=body.mass;
         return true;
     };
     if(e.hood_lost && !e.hood.resting)
@@ -159,7 +162,7 @@ void World::advance_escape(AircraftSlot& a){
         e.hood_lost=true;
         e.angles={a.flight.roll_deg,a.flight.pitch_deg,a.flight.heading_deg};
         e.hood.point=at(pivot);
-        e.hood.velocity=velocity(pivot)+frame.world(impulse);
+        e.hood.velocity=parent.point_velocity(pivot)+frame.world(impulse);
         e.phase=EscapePhase::clearing;
         record("canopy_release",a,-1,Nose,fit.hood);
     }else if(e.phase==EscapePhase::clearing){
@@ -179,9 +182,11 @@ void World::advance_escape(AircraftSlot& a){
         e.axis=e.initial_up=frame.world(impulse).normalized();
         e.right=frame.right;
         e.seat.point=at(spot);
-        e.seat.velocity=velocity(spot)+frame.world(impulse);
+        e.seat.velocity=parent.point_velocity(spot)+frame.world(impulse);
         e.person=e.seat;
-        e.launched=true;e.phase=EscapePhase::riding;e.burn=1.;
+        e.crew=a.structure.pilot();
+        e.injury=e.crew.injury;
+        e.launched=true;e.phase=EscapePhase::riding;e.burn=fit.sustain>0.?1.:0.;
         a.input={};a.task.autopilot=false;
         a.avionics.power_down();
         const Vec relative=e.seat.velocity-environment(e.seat);
@@ -204,14 +209,15 @@ void World::advance_escape(AircraftSlot& a){
             // Integrate the triangular thrust curve exactly, including
             // the fractional final interval at different physics rates.
             const double prior=e.burn;
-            e.burn=saturate(1.-e.chair_time/fit.burn_time);
+            e.burn=fit.sustain>0.?saturate(1.-e.chair_time/fit.burn_time):0.;
             const double lift=fit.sustain*(prior*prior-e.burn*e.burn)/fixed_dt;
             e.stability=saturate(e.stability+fixed_dt*(1.71+speed*.006)*(.88+.12*e.axis.y));
             // Slow, low-level launches do not inherit the drag of an
             // inflated stabilizing chute. At speed the drag area grows
             // as the drogue fills. Pitch stabilization is independent.
-            if(e.stabilize && e.chair_time>fit.burn_time*.68){
-                const auto fill=std::clamp(speed*density/1.225/28.,.5,4.2);
+            const bool timed=fit.timed_drogue_s>=0.;
+            if(timed?e.chair_time>=fit.timed_drogue_s:(e.stabilize && e.chair_time>fit.burn_time*.68)){
+                const auto fill=std::clamp(speed*density/1.225/28.,timed?0.:.5,4.2);
                 e.drogue=saturate(e.drogue+fixed_dt*fill);
             }
             const double area=.486+fit.stabilizer*e.drogue*e.drogue;
@@ -263,6 +269,10 @@ void World::advance_escape(AircraftSlot& a){
             e.wet=height(e.person.point)<=0.;
             const double impact=.5*fit.pack*e.touchdown*e.touchdown;
             const double absorption=fit.pack*gravity*(e.wet?7.4:5.2)*std::max(.0,1.-e.injury);
+            // Recovery status and physical condition are separate. The
+            // restraint model already has its own energy allowance.
+            e.crew.trauma(impact/fit.pack);
+            e.injury=e.crew.injury;
             const bool survived=!e.crew.dead && e.separated && impact<absorption;
             e.phase=survived?EscapePhase::landed:EscapePhase::lost;
             e.person.velocity={};

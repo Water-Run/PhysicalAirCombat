@@ -297,6 +297,7 @@ struct EscapeFit {
     double low_release=.36,fast_release=.61,reef_delay=.0,barostat_m=6100.,switch_pa=7100.;
     int drogues=1;
     double extraction_speed=8.3; // Pilot chute extraction assist, m/s
+    double timed_drogue_s=-1.; // separate mechanical sequence, if fitted
 };
 EscapeFit fit_for(const Airframe&);
 

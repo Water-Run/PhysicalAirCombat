@@ -1047,6 +1047,54 @@ void escape_tests(){
     }
 }
 
+void escape_momentum(){
+    const int prior=physics_hz;
+    Terrain terrain("data/terrain/strait.acd");
+    for(int hz:{120,540})for(bool residual:{false,true}){
+        Mission m;
+        m.aircraft="Lightning-F6";m.weather=Weather::clear;m.loadout=3;
+        m.test={TestConditions::Kind::flight,1750.,122.,0.,16.,3.};
+        m.physics_hz=hz;
+        // Compare with two otherwise identical controls, one without
+        // either release, one with the canopy off but the seat held.
+        World launch("data/fdm",terrain,m),fixed("data/fdm",terrain,m),open("data/fdm",terrain,m);
+        auto& a=launch.at(0);
+        auto& e=a.escape;
+        const auto fit=fit_for(a.spec);
+        if(residual)for(auto* aircraft:{&a,&fixed.at(0),&open.at(0)}){
+            aircraft->enter_wreck(End::wreck);
+            aircraft->flight.p_rad_s=.61;
+            aircraft->flight.q_rad_s=.31;
+        }
+        launch.command(0,"eject_hold");
+        open.command(0,"eject_hold");
+        bool hood=false,seat=false;
+        for(int i=0;i<hz && !seat;++i){
+            fixed.step();
+            open.step();
+            launch.step();
+            if(!e.hood_lost || (hood && !e.launched))continue;
+            const auto mass=hood?fit.chair+fit.pack:fit.hood;
+            const Vec v=hood?e.seat.velocity:e.hood.velocity;
+            const auto& control=hood?open.at(0):fixed.at(0);
+            check(std::abs(a.flight.mass_kg+mass-control.flight.mass_kg)<1.e-6,"lost escape mass");
+            const auto dp=a.velocity()*a.flight.mass_kg+v*mass-control.velocity()*control.flight.mass_kg;
+            check(dp.length()<1.e-5,"escape impulse used the wrong centre or included its own recoil");
+            if(hood){
+                check(e.crew.injury>=.23 && e.burn==0.,"lost pre-launch injury or ballistic boost");
+                seat=true;
+            }else{
+                check(open.at(0).escape.hood_lost,"control canopy did not release");
+                open.at(0).escape.phase=EscapePhase::jammed;
+                open.at(0).structure.pilot().injury=a.structure.pilot().injury=.23;
+                hood=true;
+            }
+        }
+        check(hood && seat,"missing launch pulse");
+    }
+    set_physics_hz(prior);
+}
+
 void residual_escape(){
     const int original_rate=physics_hz;
     Terrain ground("data/terrain/strait.acd");
@@ -1118,6 +1166,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{escape_momentum();crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

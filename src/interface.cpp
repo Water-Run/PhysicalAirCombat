@@ -1363,7 +1363,7 @@ struct Session {
         }
         if(a.escape.fitted && request.contains("config")){
             const auto fit=fit_for(a.spec);
-            out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.burn_time},
+            out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.sustain>0.?fit.burn_time:0.},
                          {"rail",fit.rail_speed},{"canopy",fit.canopy},{"lines",fit.lines},
                          {"drogues",fit.drogues},{"crew",fit.pack},{"hood",fit.hood}};
         }

@@ -31,9 +31,11 @@ func _run()->void:
     var inventory:=preload("res://aircraft_inventory.gd").scan(info.aircraft,profiles,data)
     for plane in info.aircraft:
         if plane.id not in inventory.pilots:continue
+        var fitted:=str(profiles[plane.id].get("role","")) not in ["liner","transport"]
+        var ballistic:bool=plane.id in ["J-12","Lightning-F6"]
         for ctrl in [false,true]:
             var initial:=request({"op":"start","config":{"aircraft":plane.id,"scenario":0,"physicsHz":480}})
-            check(initial.own.escape.available,"missing seat "+plane.id)
+            check(initial.own.escape.available==fitted,"incorrect seat fit "+plane.id)
             input.start(initial.state)
             input.hotas.active=true
             var key:=InputEventKey.new()
@@ -49,7 +51,7 @@ func _run()->void:
                     var buttons:=input.drain()
                     check(buttons.size()==1 and buttons[0][0]=="eject","wrong action")
                     var frame:=request({"op":"frame","buttons":buttons,"steps":1})
-                    check(frame.own.escape.presses==(i+1)%3,"wrong trigger count")
+                    check(frame.own.escape.presses==((i+1)%3 if fitted else 0),"wrong trigger count")
             else:
                 for cancel in ["release","lost focus",""]:
                     key.pressed=true
@@ -74,9 +76,17 @@ func _run()->void:
                     input.key_event(key)
                     input.advance_escape_hold(start+6000,true)
             var seat:=request({"op":"frame","steps":143}).own.escape as Dictionary
-            check(seat.launched and float(seat.get("boost",0.))>0.,"seat launch/rocket")
             var end:=request({"op":"frame","steps":800}).own.escape as Dictionary
-            check(end.released and end.boost==0.,"seat release")
+            if fitted:
+                check(seat.launched and seat.hoodAway and seat.has("boost"),"seat never left rail "+plane.id)
+                if ballistic:
+                    check(float(seat.boost)==0.,"ballistic seat reported rocket thrust "+plane.id)
+                else:
+                    check(float(seat.boost)>0.,"missing sustained thrust "+plane.id)
+                check(end.released and end.boost==0.,"seat release "+plane.id)
+            else:
+                check(not seat.ready and not seat.launched and not end.launched and not end.hoodAway,
+                      "ordinary seat received a launch sequence "+plane.id)
             count+=1
     check(count>0 and count==2*inventory.pilots.size(),"missing flyable aircraft")
     print("Ejection controls ",count," verified at 480 Hz")

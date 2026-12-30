@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Offline initial-value test. No command or event is injected after t=0.
+#include <aircombat/flight.hpp>
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using namespace aircombat;
+namespace {
+void check(bool value,const char* text){if(!value)throw std::runtime_error(text);}
+constexpr double reference=10.93; // span station, not a failure threshold
+constexpr double height=11277.6;
+constexpr double speed=232.8;
+
+Mission cruise(int hz,double tas){
+    Mission m;
+    m.aircraft="B737-800";m.weather=Weather::clear;m.loadout=3;
+    m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;m.physics_hz=hz;
+    auto& start=m.airborne.emplace();
+    start.height=height-runways()[m.runway].threshold.alt;start.speed=tas;
+    return m;
+}
+
+// A measured transverse boundary is input to the experiment. Use the
+// ordinary material grid and connectivity pass to remove the strip,
+// without giving the rigid body an arbitrary collision impulse. Preparation
+// work is external to the free-flight energy ledger and is reported apart.
+double prepare(Structure& frame,int side,double station){
+    const auto& plan=frame.spec().plan;
+    const auto seam=plan.ribs[plan.division].span;
+    const auto tip=plan.ribs[plan.count-1].span;
+    check(station>seam && station<tip,"station outside the outer panel");
+    constexpr int count=span_cells/2;
+    const double spacing=(tip-seam)/count;
+    const int cut=std::clamp(int(std::round((station-seam)/spacing)),0,count-1);
+    const int row=count+cut;
+    const auto rib=plan.at(seam+(cut+.5)*spacing);
+    const auto& panel=frame.wing_state(side);
+    double supplied=0.;
+    for(int j=0;j<depth_cells;++j){
+        const auto at=rib.point(side,(j+.5)/depth_cells);
+        constexpr double pulse=14000.;
+        for(int pass=0;pass<180 && !panel.hole(row,j);++pass){
+            frame.crush(WingL+side,at,{},.081,pulse,row/5);
+            supplied+=pulse;
+        }
+        check(panel.hole(row,j),"incomplete initial material boundary");
+    }
+    int outer=-1;
+    for(int i=count;i<span_cells;++i)for(int j=0;j<depth_cells;++j)
+        if(!panel.hole(i,j))outer=i;
+    const double edge=seam+(outer+1-count)*spacing;
+    check(std::abs(edge-station)<=.5*spacing+1.e-6,"excess loss beyond the initial transverse strip");
+    std::cerr<<"initial edge "<<edge<<" m, spacing "<<spacing<<" m, preparation "<<supplied<<" J\n";
+    return edge;
+}
+
+struct Result {
+    double roll{},rate{},pressure{},height_m{},loss_kg{},mass_error{},momentum_error{},speed_error{};
+    double angular_error{},energy_error{};
+    unsigned cuts{};
+};
+
+// All velocities refer to the same integrated pose. External forces have
+// already acted during the step. Compare with the velocity of the old CG
+// at that pose, not the velocity before the force integration.
+void balance(const World& world,const Motion& original,double fuel,Result& result){
+    const auto& actor=*world.slots[0];
+    const auto body=Motion::flight(actor.flight);
+    const double burned=fuel-actor.flight.fuel_kg-actor.fuel_released_kg;
+    const auto reference_velocity=body.point_velocity(original.mass_center);
+    const double expected=original.mass-burned-actor.fuel_released_kg;
+    const auto spin=[&](Vec inertia,Vec omega){
+        return body.basis.world({inertia.x*omega.x,inertia.y*omega.y,inertia.z*omega.z});
+    };
+    const auto reference_spin=spin(original.inertia,body.omega);
+    const auto reference_energy=.5*expected*reference_velocity.squared()+
+        .5*reference_spin.dot(body.basis.world(body.omega));
+    const auto offset=body.basis.world(original.mass_center);
+    Vec momentum=body.velocity*body.mass;
+    Vec angular=spin(body.inertia,body.omega)+
+        (body.basis.world(body.mass_center)-offset).cross((body.velocity-reference_velocity)*body.mass);
+    double energy=body.kinetic_energy();
+    double loose=0.;
+    for(const auto& d:world.debris)if(d.owner==0){
+        loose+=d.mass;
+        momentum+=d.vel*d.mass;
+        const auto inertia=d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia;
+        const auto own_spin=spin(inertia,d.spin);
+        angular+=own_spin+(body.basis.world(d.source_center)-offset).cross((d.vel-reference_velocity)*d.mass);
+        energy+=.5*(d.mass*d.vel.squared()+own_spin.dot(body.basis.world(d.spin)));
+        if(d.cluster.empty())continue;
+        check(d.age==0.,"new wing island advanced twice");
+        result.speed_error=std::max(result.speed_error,(d.vel-body.point_velocity(d.source_center)).length());
+    }
+    for(const auto& cloud:world.wreckage)if(cloud.owner==0){
+        loose+=cloud.mass();
+        momentum+=cloud.momentum();
+        energy+=cloud.energy();
+        for(const auto& chip:cloud.shards)
+            angular+=chip.omega*chip.inertia()+
+                (chip.center-offset).cross((chip.velocity-reference_velocity)*chip.mass);
+    }
+    result.loss_kg=loose;
+    result.mass_error=std::abs(body.mass+loose-expected);
+    result.momentum_error=(momentum-reference_velocity*expected).length()/expected;
+    result.angular_error=(angular-reference_spin).length();
+    result.energy_error=std::abs(energy-reference_energy);
+    check(result.mass_error<.015 && result.momentum_error<.001 && result.speed_error<.01,
+          "unexplained mass or linear momentum at initial separation");
+    check(result.angular_error<1.e-5*original.inertia.z && result.energy_error<1.e-8*reference_energy,
+          "unexplained rotational or kinetic energy at initial separation");
+}
+
+void trace(const World& w,const AircraftSlot& a){
+    const auto& f=a.flight;
+    const auto& s=a.structure;
+    std::cout<<w.time()<<','<<a.id<<','<<int(a.end)<<','<<f.mass_kg<<','<<f.fuel_kg<<','<<a.fuel_released_kg
+             <<','<<f.altitude_m<<','<<f.tas_mps<<','<<f.climb_mps<<','<<f.east_mps<<','<<f.north_mps
+             <<','<<f.nz<<','<<f.roll_deg<<','<<f.pitch_deg<<','<<f.heading_deg
+             <<','<<f.p_rad_s/radians<<','<<f.q_rad_s/radians<<','<<f.r_rad_s/radians
+             <<','<<f.qbar_pa<<','<<f.aero_roll_nm<<','<<f.aero_pitch_nm<<','<<f.aero_yaw_nm
+             <<','<<f.mass_center.x<<','<<f.mass_center.y<<','<<f.mass_center.z<<','<<f.inertia_kg_m2[0]
+             <<','<<s.broken_links()<<','<<s.integrity();
+    for(int side=0;side<2;++side){
+        const auto& wing=s.wing_state(side);
+        const auto& pod=s.part(engine_part(side));
+        const auto& drive=f.engines[side];
+        const auto body=Motion::flight(f);
+        const auto r=pod.center-body.mass_center;
+        const auto rotation=f.angular_accel.cross(r)+body.omega.cross(body.omega.cross(r));
+        const double q=f.qbar_pa*pod.incident.squared()/std::max(1.,f.tas_mps*f.tas_mps);
+        std::cout<<','<<wing.fraction<<','<<wing.normal<<','<<s.missing(WingL+side)
+                 <<','<<q<<','<<pod.incident.x<<','<<pod.incident.y<<','<<pod.incident.z
+                 <<','<<rotation.length()<<','<<pod.applied_load.length()<<','<<pod.load_factor
+                 <<','<<pod.mount<<','<<s.effects().engine_health[side]<<','<<drive.thrust_n
+                 <<','<<drive.n2<<','<<pod.fire<<','<<pod.detached;
+    }
+    std::cout<<'\n';
+}
+
+Result run(Terrain& terrain,int hz,double tas,double station,double duration,bool log=false,bool paired=false){
+    auto m=cruise(hz,tas);
+    if(paired){
+        // Symmetric civilian surrogate. The second aircraft is deliberately
+        // the same airframe. There is no Legacy 600 model in this fleet.
+        auto& t=m.test;
+        t.kind=TestConditions::Kind::flight;t.crossing=true;
+        t.height=height-runways()[0].threshold.alt;t.speed=tas;t.sink=0.;t.pitch=2.5;
+        t.offset=station;t.power=.9;
+        t.peer=TestConditions::Peer{m.aircraft,tas,0.,180.,0.,t.pitch,.65};
+        m.airborne.reset();
+    }
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);const auto& f=a.flight;
+    const auto before=Motion::flight(f);
+    const double fuel=f.fuel_kg;
+    if(log){
+        std::cout<<std::setprecision(12)<<"s,actor,end,kg,fuel_kg,lost_kg,alt_m,tas_mps,climb_mps,east_mps,north_mps,"
+                 <<"nz,bank_deg,pitch_deg,heading_deg,p_dps,q_dps,r_dps,Pa,roll_Nm,pitch_Nm,yaw_Nm,"
+                 <<"cg_x,cg_y,cg_z,Ixx,breaks,integrity";
+        for(const char* side:{"L","R"})for(const char* key:{"area","lift_N","outer_loss","inlet_Pa","vx","vy","vz",
+            "rotation_mps2","force_N","load_ratio","mount","health","thrust_N","n2","fire","detached"})
+            std::cout<<','<<side<<'_'<<key;
+        std::cout<<'\n';
+        for(const auto& actor:w.slots)trace(w,*actor);
+    }
+    if(station!=0. && !paired)prepare(a.structure,station<0.,std::abs(station));
+    Result result;
+    for(int k=0;k<std::lround(hz*duration);++k){
+        const int prior=w.event_sequence;
+        w.step();
+        if(k==0 && !paired)balance(w,before,fuel,result);
+        bool changed=false;
+        if(log){
+            auto begin=w.history.end();
+            while(begin!=w.history.begin() && (begin-1)->sequence>prior)--begin;
+            for(auto e=begin;e!=w.history.end();++e){
+                if(e->name=="shedding" || e->name=="part_impact")continue;
+                const double stamp=(e->tick+e->fraction)*w.step_dt;
+                std::cerr<<stamp<<" s "<<e->name<<" actor "<<e->actor<<" part "<<e->part
+                         <<" received_J "<<e->deposited<<'\n';
+                changed=true;
+            }
+        }
+        if(log && (k<2 || (k+1)%std::max(1,hz/10)==0 || changed))
+            for(const auto& actor:w.slots)trace(w,*actor);
+        check(std::isfinite(f.altitude_m+f.tas_mps+f.roll_deg+f.p_rad_s),"invalid residual trajectory");
+        if(a.end==End::shattered)break;
+    }
+    result.roll=f.roll_deg;
+    result.rate=f.p_rad_s/radians;
+    result.pressure=f.qbar_pa;
+    result.height_m=f.altitude_m;
+    result.cuts=a.structure.broken_links();
+    std::cerr<<hz<<" Hz, "<<(paired?"offset ":"section ")<<station<<" m, roll "<<result.roll
+             <<" deg, p "<<result.rate<<" deg/s";
+    if(!paired)std::cerr<<", initial release "<<result.loss_kg<<" kg, balance "<<result.mass_error
+             <<" kg / "<<result.momentum_error<<" m/s, separation dv "<<result.speed_error
+             <<" m/s, angular residual "<<result.angular_error<<" N m s, energy residual "<<result.energy_error<<" J";
+    std::cerr<<'\n';
+    return result;
+}
+}
+
+int main(int argc,char** argv){
+    try{
+        if(argc>1)std::filesystem::current_path(argv[1]);
+        Terrain terrain("data/terrain/strait.acd");
+        if(argc>2){
+            const std::string mode=argv[2];
+            check(mode=="trace" || mode=="pair","expected trace or pair");
+            const int hz=argc>3?std::stoi(argv[3]):540;
+            const double at=argc>4?std::stod(argv[4]):(mode=="pair"?-28.:reference);
+            const double duration=argc>5?std::stod(argv[5]):12.;
+            const double tas=argc>6?std::stod(argv[6]):speed;
+            check(hz>=min_physics_hz && hz<=max_physics_hz && duration>0. && duration<=120. &&
+                  std::isfinite(at) && tas>0. && tas<300.,"invalid trace parameters");
+            run(terrain,hz,tas,at,duration,true,mode=="pair");
+            return 0;
+        }
+        const auto clean=run(terrain,540,speed,0.,1.);
+        const auto partial=run(terrain,540,speed,13.4,1.);
+        const auto left=run(terrain,540,speed,reference,1.);
+        const auto again=run(terrain,540,speed,reference,1.);
+        const auto right=run(terrain,540,speed,-reference,1.);
+        const auto slower=run(terrain,540,220.,reference,1.);
+        check(std::abs(clean.roll)<.2 && partial.rate<0. && left.rate<partial.rate &&
+              right.rate>0. && std::abs(left.rate+right.rate)<1.,"asymmetric lift or mirror response");
+        check(left.loss_kg>partial.loss_kg && partial.loss_kg>0. && left.cuts>clean.cuts,
+              "section boundary did not change released material");
+        check(left.rate==again.rate && left.height_m==again.height_m && left.cuts==again.cuts,
+              "same sample, different trajectory");
+        check(slower.pressure<left.pressure && slower.rate<0.,"dynamic pressure comparison");
+        for(int rate:{30,60,120,240,360,480,720}){
+            const auto other=run(terrain,rate,speed,reference,1.);
+            check(other.roll<0. && std::abs(other.rate-left.rate)<1.2 &&
+                  std::abs(other.loss_kg-left.loss_kg)<.01,"coarse clock changed the first response");
+            if(rate<360)continue;
+            check(std::abs(other.roll-left.roll)<.25 && std::abs(other.loss_kg-left.loss_kg)<.01,
+                  "wing departure diverged across integration rates");
+        }
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}
