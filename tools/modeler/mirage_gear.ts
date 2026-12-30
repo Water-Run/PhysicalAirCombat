@@ -3,7 +3,7 @@
 // occupies both the low wing and the side of the centre barrel.
 import * as T from "three";
 import {box,group,lerp,line,rod,type V,type Rib,type Station} from "./geometry";
-import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
+import {bayBearings,noseAxis,contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {carrier,cutDoor,doorBrace,fighterLeg,jamb} from "./airframe_gear";
 import {gearPose,type GearSet} from "./fleet/gear";
 import type {Animate} from "./mechanics";
@@ -24,8 +24,11 @@ export function mirageNose(nose:T.Group,skin:T.Mesh,stations:Station[],part:T.Gr
       const start=pocket?c:a,end=pocket?b:c;
       const bearing=pocket?leaf:door;
       const outline:XZ[]=[[s*.00048,start],[s*w,start],[s*w,end],[s*.00048,end]];
-      const gate=cutDoor(trucks,0,part,[skin],p.body,p,outline,[s*w,bearing.hinge[1],bearing.hinge[2]],
-        [0,(floor(s*w,b)-floor(s*w,a))/(b-a),1],pocket?s:-s,.054,actions,pocket);
+      const axis=noseAxis(s*w,(a+b)/2,b-a,floor);
+      const pin={y:axis.y+axis.slope*(bearing.hinge[2]-(a+b)/2),slope:axis.slope};
+      const gate=cutDoor(trucks,0,part,[skin],p.body,p,outline,[s*w,pin.y,bearing.hinge[2]],
+        [0,pin.slope,1],pocket?s:-s,.013,actions,pocket);
+      bayBearings(part,gate,p.belly,p.gear,floor,end-start,-s,pin.slope,pocket?[.13,.48,.86]:[.16,.81],.0035);
       for(const z of [start+.074,start+.326,end-.063])
         doorBrace(gate,p,floor,[s*.022,z],[s*(w-.022),z]);
       for(const x of [.052,.262])doorBrace(gate,p,floor,[s*x,start+.05],[s*x,end-.049]);
@@ -78,7 +81,9 @@ export function mirageMain(parent:T.Group,hull:T.Mesh,stations:Station[],panel:T
     line(close,p.light,path,.005,6,1);
   }
   const edge:XZ[]=[[middle*s,a],[out*s,a],[out*s,b],[middle*s,b]];
+  // Preserve the pocket clearance stroke against the inboard leaf.
   const leaf=cutDoor(trucks,n,part,[panel],p.wing[i],p,edge,outer.hinge as V,[0,0,1],1,.056,actions);
+  bayBearings(part,leaf,p.belly,p.gear,arc,outer.length,-s,0,[.145,.81],.0035);
   for(const z of [a+.046,b-.068])doorBrace(leaf,p,arc,[s*(middle+.039),z],[s*(out-.049),z],.007);
   for(const x of [middle+.036,out-.051])doorBrace(leaf,p,arc,[s*x,a+.044],[s*x,b-.068]);
   const cavity=group(parent,"well lining");

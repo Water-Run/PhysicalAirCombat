@@ -3,7 +3,7 @@
 // the FDM and the model. Door and yoke details are visual approximations.
 import * as T from "three";
 import truck from "../../data/gear/J-8I.json";
-import {box,bulb,clamp,disc,group,line,mesh,ring,rod,tau,type V} from "./geometry";
+import {box,bulb,clamp,disc,group,line,mesh,quad,ring,rod,tau,type V} from "./geometry";
 import {contourPanel} from "./bays";
 import {BODY_RANGE,type ShenyangFinish} from "./shenyang_finish";
 import type {Animate} from "./mechanics";
@@ -137,14 +137,45 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   const ceiling=(u:number)=>nose?.192:.507-.514*clamp((Math.abs(u)-.67)/.345)-.011*clamp((Math.abs(u)-1.89)/.2);
   throat(parent,p,Math.min(inner,outer),Math.max(inner,outer),front,back,lower,ceiling);
   const doors:T.Group[]=[];
-  for(const leaf of [plate,...leg.leaves]){
-    const [u,,v]=leaf.hinge;
-    const edge=u+(nose?1:leaf===plate?-s:s)*leaf.width;
-    const floor=Math.min(...Array.from({length:48},(_,j)=>lower(u,front+j*len/47)))-.002;
+  // The ventral aperture is the full width of both leaves. Model the
+  // visible near and far returns separately; the split is a visual fit.
+  const leaves=nose?[plate,plate]:[plate,...leg.leaves];
+  for(const [number,leaf] of leaves.entries()){
+    const sign=nose&&number===1?-1:1;
+    const u=leaf.hinge[0]*sign,v=leaf.hinge[2];
+    const edge=nose?0:u+(leaf===plate?-s:s)*leaf.width;
+    // Cant both nose hinges with the tapered sill. A horizontal axis
+    // below the forward lip sweeps the two leaves through each other.
+    const slope=nose?(lower(u,back)-lower(u,front))/len:0;
+    const floor=nose?.5*(lower(u,front)+lower(u,back))-.003:
+      Math.min(...Array.from({length:48},(_,j)=>lower(u,front+j*len/47)))-.002;
+    const axisY=(z:number)=>floor+slope*(z-v);
     const root:V=[u,floor,v];
     const moving=group(parent,leaf===plate?"hinged door":"inner leaf",root);
+    if(nose){
+      moving.userData.motion={door_sign:sign,sill_slope:slope};
+      // A straight hinge on a tapered barrel needs a fixed cheek.
+      // The short lug on each moving rib rotates about the same pin.
+      const cheek=group(parent,"bay lining");
+      const outer=u-sign*.009;
+      for(let n=0;n<32;n++){
+        const a=front+len*n/32,b=front+len*(n+1)/32;
+        const lip=(z:number):V=>[outer,lower(outer,z)+.013,z];
+        const sill=(z:number):V=>[outer,axisY(z)+.003,z];
+        const face:[V,V,V,V]=[lip(a),lip(b),sill(b),sill(a)];
+        quad(cheek,p.plain,sign>0?face:[face[3],face[2],face[1],face[0]]);
+        quad(cheek,p.cover,[sill(a),sill(b),[u,axisY(b)+.003,b],[u,axisY(a)+.003,a]]);
+      }
+      rod(cheek,p.steel,[u,axisY(front+.016),front+.016],[u,axisY(back-.016),back-.016],.003,.003,12);
+      for(const t of [-.367,0,.34]){
+        const zeta=t*len;
+        const rise=lower(u+.019*sign,zeta+v)-floor+.015;
+        rod(moving,p.strut,[0,slope*zeta,zeta],[.019*sign,rise,zeta],.009,.009,12);
+        rod(moving,p.steel,[0,slope*(zeta-.047),zeta-.047],[0,slope*(zeta+.047),zeta+.047],.011,.011,16);
+      }
+    }
     const slab=group(moving,"door plate");
-    const begin=u+Math.sign(edge-u)*.004,end=edge-Math.sign(edge-u)*.004;
+    const begin=u+Math.sign(edge-u)*(nose?.006:.004),end=edge-Math.sign(edge-u)*(nose?.0015:.004);
     // Map the closed wing door in airframe coordinates, so rivets and
     // service panels continue across the perimeter through a full cycle.
     if(!nose && Math.abs(u)>.8){
@@ -170,7 +201,11 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
     wheel.rotation.x=-state.wheel[index];
     const down=T.MathUtils.smoothstep(state.gear,0,.104);
     doors[0].rotation.z=plate.angle_deg*Math.PI/180*down;
-    if(doors.length>1){
+    if(nose)for(const door of doors){
+      const guide=door.userData.motion;
+      door.setRotationFromAxisAngle(new T.Vector3(0,guide.sill_slope,1).normalize(),guide.door_sign*plate.angle_deg*Math.PI/180*down);
+    }
+    else if(doors.length>1){
       const lead=leg.retract.leaf_start??0;
       const inner=T.MathUtils.smoothstep(travel,lead,.104)*T.MathUtils.smoothstep(1-travel,0,.143);
       doors[1].rotation.z=-s*leg.leaves[0].angle_deg*Math.PI/180*inner;

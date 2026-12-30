@@ -669,7 +669,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   return painted(c,shark?.425:mig?.551:.499,.074,belly);
 }
 
-function gearCover(base:string,nose:boolean,polished:boolean,serial=""){
+function gearCover(base:string,nose:boolean,polished:boolean,serial="",id=""){
   const w=nose?160:320,h=nose?640:416;
   const c=canvas(w,h);
   prime(c);
@@ -687,20 +687,26 @@ function gearCover(base:string,nose:boolean,polished:boolean,serial=""){
       c.fillStyle="#eef4f890";c.fillRect(x-1,j+1,2,1);
     }
   }
-  for(const z of [.18,.79]){
-    service(c,w*.375,z*h,w*.25,22);
+  // Inspection covers and fastener lines are a visual fit. Preserve
+  // the uninterrupted outer skins on the compact Chengdu door leaves.
+  const ports=id==="J-7G"?[]:id==="J-12"?(nose?[.7]:[.39]):id==="F-20"?(nose?[.2,.63]:[.34]):[.18,.79];
+  for(const z of ports){
+    const w0=id==="J-12"?w*.14:w*.24;
+    service(c,(w-w0)*.5,z*h,w0,id==="F-20"?16:24);
     for(const x of [.16,.84]){
       c.strokeStyle="#23314487";c.lineWidth=1.3;
       c.beginPath();c.arc(w*x,z*h+10,3.8,0,Math.PI*2);c.stroke();
       c.fillStyle="#24364194";c.fillRect(w*x-2,z*h+9.5,4,1);
     }
   }
-  seam(c,5,h*.67,w-5,h*.67);
+  if(id==="F-20")seam(c,5,h*.28,w-5,h*.28);
+  else if(id==="J-12")seam(c,w*.18,7,w*.18,h-7);
+  else if(id!=="J-7G")seam(c,5,h*.67,w-5,h*.67);
   if(nose&&serial){
     c.save();c.translate(w*.5,h*.481);c.rotate(-Math.PI*.5);c.scale(.875,1.);
     lettering(c,serial,0,0,74,"#233342");c.restore();
   }
-  if(!nose)service(c,w*.66,h*.45,64,45);
+  if(!nose&&id!=="J-7G")service(c,w*.66,h*.45,64,45);
   wear(c,random);
   return painted(c,polished?.434:.532,polished?.125:.086);
 }
@@ -755,7 +761,7 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
     this.covers=(id==="MiG-29A"||id==="J-7G"||id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C"||id==="B737-800")?
-      [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A",id==="B737-800"?"1348":"")):[this.belly,this.belly];
+      [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A",id==="B737-800"?"1348":"",id)):[this.belly,this.belly];
     this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":id==="J-7G"?"#32623a":"#30393f",.516,.24);
     if(id==="B737-800"||mig){
       this.body.userData.chart="body";

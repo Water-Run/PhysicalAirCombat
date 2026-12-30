@@ -456,7 +456,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
                 break
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","seated crew","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
-            "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
+            "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","door carriage","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","landing lamp","yoke grip"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
@@ -893,6 +893,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if node.has_meta("motion"):
                     var guide_:Dictionary=node.get_meta("motion")
                     node.rotation.z*=float(guide_.get("door_sign",1.))
+                    if guide_.has("sill_slope"):
+                        var pin_axis:=Vector3(0.,float(guide_.sill_slope),1.).normalized()
+                        node.basis=Basis(pin_axis,door_angle*float(guide_.get("door_sign",1.)))
                     if guide_.has("unseat_m"):
                         _seat_door(node,guide_,door_angle*float(guide_.get("door_sign",1.)),frozen)
             "inner leaf","forward leaf":
@@ -904,6 +907,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if guide.has("unseat_m"):_seat_door(node,guide,angle,frozen)
                 else:node.rotation.z=angle
                 node.visible=true
+            "door carriage":
+                node.basis=node.get_parent_node_3d().basis.transposed()
             "sliding door":
                 node.visible=true
                 # Linkage travel comes from the same hydraulic actuator as

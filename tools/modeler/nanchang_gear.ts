@@ -4,7 +4,7 @@
 // contact solver. The hydraulic details are indicative.
 import * as T from "three";
 import {box,bulb,clamp,disc,group,line,ring,rod,smooth,type V} from "./geometry";
-import {contourPanel} from "./bays";
+import {bayBearings,noseAxis,contourPanel} from "./bays";
 import {wheel,type Animate} from "./mechanics";
 import type {Paints} from "./livery";
 import truck from "../../data/gear/J-12.json";
@@ -88,11 +88,14 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   // entire length. A centre sample alone sweeps the ends into the hull.
   const tangent=(x:number,z:number,len:number)=>Math.min(...Array.from(
     {length:73},(_,j)=>lower(x,z+len*(j/72-.5))))-.014;
-  const [x,,z]=hinge.hinge,len=hinge.length,h=tangent(x,z,len);
+  const [x,,z]=hinge.hinge,len=hinge.length;
+  const doorPin=nose?noseAxis(x,z,len,lower):{y:tangent(x,z,len),slope:0};
+  const h=doorPin.y-(nose?.003:0);
   const door=group(parent,"hinged door",[x,h,z]);
   const finish=p.covers[nose?0:1],far=x+(nose?1:-side)*hinge.width;
   const dir=nose?1:-side;
   contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*.009,z-len*.5+.009,z+len*.5-.009,lower,.009,34,72);
+  bayBearings(parent,door,p.belly,p.strut,lower,len,dir,doorPin.slope,nose?[.115,.51,.9]:[.18,.78],nose?.0033:.008);
   if(!nose)door.userData.motion={closed_y:h,door_axis:[0,0,1],
     unseat_m:0.,open_rad:Math.abs(hinge.angle_deg)*Math.PI/180};
   const leaves:T.Group[]=[];
@@ -122,7 +125,7 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
     slider.rotation.y=nose?-(state.noseSteer??state.steer*.52*(1-f)):0;
     axle.rotation.x=-state.wheel[i];
     const open=smooth(state.gear/.104);
-    door.rotation.z=T.MathUtils.degToRad(hinge.angle_deg*open);
+    door.setRotationFromAxisAngle(new T.Vector3(0,doorPin.slope,1).normalize(),T.MathUtils.degToRad(hinge.angle_deg*open));
     const delay=leg.retract.leaf_start??0;
     const inner=smooth((state.gear-delay)/(.104-delay))*smooth((1-state.gear)/.143);
     leaves.forEach((leaf,k)=>{

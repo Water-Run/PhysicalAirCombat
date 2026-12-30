@@ -3,8 +3,46 @@
 // vertex normal along each new edge. Parts can move through a real opening
 // without disabling depth tests or masking an entire assembly.
 import * as T from "three";
-import {box,clamp,group,lerp,mesh,rod,sectionPoint,station,surface,tau,type Paint,type Rib,type Station,type V} from "./geometry";
+import {box,clamp,group,lerp,mesh,quad,rod,sectionPoint,station,surface,tau,type Paint,type Rib,type Station,type V} from "./geometry";
 import type {ExteriorId,Paints} from "./livery";
+
+// Place the axis against the entire curved lip, not one vertical sample.
+// The metal cheeks stay with the bay; the lugs turn with the leaf.
+type SeatSurface=(x:number,z:number)=>number;
+export function noseAxis(x:number,mid:number,length:number,skin:SeatSurface){
+  const front=mid-length*.5,back=mid+length*.5;
+  const slope=(skin(x,back)-skin(x,front))/length;
+  let y=Infinity;
+  for(let i=0;i<=52;i++){
+    const z=lerp(front,back,i/52);
+    y=Math.min(y,skin(x,z)-slope*(z-mid));
+  }
+  return {slope,y:y-.003};
+}
+
+export function bayBearings(parent:T.Object3D,door:T.Group,paint:Paint,metal:Paint,
+                            skin:SeatSurface,length:number,dir:number,slope:number,
+                            stations:number[],pinRadius=.008){
+  const {x,y,z}=door.position;
+  const cheek=group(parent,"bay lining");
+  const lip=pinRadius<.004?.012:.006;
+  const base=(u:number):V=>[x-dir*lip,y+slope*u,z+u];
+  const top=(u:number):V=>[x-dir*lip,skin(x,z+u)+.012,z+u];
+  const reach=length*.5-.012;
+  for(let i=0;i<34;i++){
+    const a=lerp(-reach,reach,i/34),b=lerp(-reach,reach,(i+1)/34);
+    quad(cheek,paint,dir>0?[base(a),base(b),top(b),top(a)]:[base(b),base(a),top(a),top(b)]);
+  }
+  rod(cheek,metal,base(-reach),base(reach),.004,.004,12);
+  for(const station of stations){
+    const u=(station-.5)*length;
+    const journal=(d:number):V=>[0,(u+d)*slope,u+d];
+    const depth=skin(x+dir*.028,z+u)-y+.006;
+    rod(door,metal,journal(-.039),journal(.039),pinRadius,pinRadius,14);
+    rod(door,metal,journal(0),[dir*.028,depth,u],pinRadius,.006,12);
+  }
+  if(slope)door.userData.motion={...door.userData.motion,sill_slope:slope};
+}
 
 export function stationBottomY(rows:Station[],x:number,z:number):number|null{
   if(z<rows[0][0]-.05||z>rows[rows.length-1][0]+.05)return null;

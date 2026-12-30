@@ -6,7 +6,7 @@ import freedomLegs from "../../data/gear/F-5A.json";
 import {bayForward,exhaust as fulcrumJet} from "./fulcrum";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {wellFront,wellBack,tigerFrames,tigerSeal} from "./tigershark_well";
-import {contourPanel} from "./bays";
+import {bayBearings,noseAxis,contourPanel} from "./bays";
 import {seatedFighter} from "./flight_crew";
 import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
@@ -243,7 +243,10 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const pinLevel=freedomMain?axisHeight(hx,hz-doorLength*.5,bayAft)-.009:
     nose&&compact?Math.min(...Array.from({length:33},(_,i)=>
     envelope(hx,hz+doorLength*(i/32-.5))))-.004:envelope(hx,hz);
-  panel.position.set(hx,pinLevel,hz);
+  const bearing=nose&&f20?noseAxis(hx,hz,doorLength,envelope):{y:pinLevel,slope:0};
+  panel.position.set(hx,bearing.y,hz);
+  if(f20)bayBearings(parent,panel,p.belly,p.strut,envelope,doorLength,doorSide,bearing.slope,
+                     nose?[.106,.449,.841]:[.42,.78],nose?.008:.0035);
   for(const entry of link.leaves){
     const [lx,,lz]=entry.hinge;
     const ly=freedomMain?axisHeight(lx,lz-entry.length*.5,bayAft)-.015:envelope(lx,lz);
@@ -304,7 +307,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const tuck=r.roll_start?smooth((lift-r.roll_start)/(1-r.roll_start)):lift;
     main.rotation.z=T.MathUtils.degToRad(r.roll_sine_deg*Math.sin(lift*Math.PI)+r.roll_deg*tuck);
     main.rotation.x=T.MathUtils.degToRad(r.pitch_deg*lift+(r.pitch_sine_deg??0)*Math.sin(lift*Math.PI));
-    panel.rotation.z=T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104);
+    panel.setRotationFromAxisAngle(new T.Vector3(0,bearing.slope,1).normalize(),T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104));
     slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/.82),0,l*.54);
     slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
     discSet.rotation.x=-s.wheel[index];

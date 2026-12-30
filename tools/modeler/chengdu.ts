@@ -5,7 +5,7 @@
 // single-piece windscreen + rear-hinged bubble canopy, single WP-13F turbojet.
 // All coordinates are metres relative to the project CG (right / up / aft).
 import * as T from "three";
-import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
+import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
@@ -131,11 +131,13 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
   // Contoured bay doors matched to the exact fuselage & wing underside skin.
   const doorW=leg.door.width,doorLen=leg.door.length;
   const [dx,,dz]=leg.door.hinge;
-  const dy=j7SkinY(dx,dz);
+  const pin=nose?noseAxis(dx,dz,doorLen,j7SkinY):{y:j7SkinY(dx,dz),slope:0};
+  const dy=pin.y;
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const dSide=nose?1:-side;
   const a=dz-doorLen*.5+.012,b=dz+doorLen*.5-.012;
   contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx+dSide*.009,dx+dSide*(doorW-.008),a,b,j7SkinY,.011,24,28);
+  bayBearings(parent,door,p.belly,p.strut,j7SkinY,doorLen,dSide,pin.slope,nose?[.16,.79]:[.14,.51,.88]);
   let innerLeaf:T.Group|undefined;
   if(!nose){
     const ix=side*.057,iy=j7SkinY(ix,pos[2]);
@@ -154,7 +156,7 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
     if(!nose)carrier.rotation.z=-swing.rotation.z;
-    door.rotation.z=T.MathUtils.degToRad(leg.door.angle_deg)*doorOpen;
+    door.setRotationFromAxisAngle(new T.Vector3(0,pin.slope,1).normalize(),T.MathUtils.degToRad(leg.door.angle_deg)*doorOpen);
     if(innerLeaf){
       const ratio=doorOpen*T.MathUtils.smoothstep(1-s.gear,0,.143);
       innerLeaf.position.y=innerLeaf.userData.motion.closed_y-.058*Math.min(1,ratio/.14);

@@ -59,15 +59,19 @@ export function shenyangInlet(parent:T.Group,p:ShenyangFinish){
     bulb(needle,p.steel,[.329*Math.sin(a),.002+.329*Math.cos(a),-8.745],[.004,.004,.006],7);
   }
   const boom=group(parent,"lower pitot");
-  box(boom,p.plain,[0,-.627,-9.234],[.092,.146,.585],.031);
-  for(const side of [-1,1]){
-    rod(boom,p.steel,[side*.035,-.647,-9.438],[side*.024,-.542,-9.14],.017,.013);
-    rod(boom,p.blueSteel,[side*.036,-.662,-9.205],[side*.038,-.574,-8.98],.008,.012);
-  }
-  rod(boom,p.plain,[0,-.665,-9.267],[0,-.672,-9.765],.046,.026,20);
-  rod(boom,p.bright,[0,-.672,-9.765],[0,-.68,-11.533],.026,.014,20);
-  rod(boom,p.warning,[0,-.68,-11.533],[0,-.681,-11.676],.014,.013,16);
-  rod(boom,p.bright,[0,-.681,-11.676],[0,-.682,spec.nose_m],.013,.0045,16);
+  // Low probe carried clear of the intake by a tapered fairing.
+  // Preserve the aircraft length datum. The mounting profile is fitted
+  // to the ventral bracket on the SAC museum aircraft.
+  loft(boom,p.plain,smoothLoft([
+    [-9.54,.026,-.765,-.686,0,.83],[-9.482,.054,-.769,-.551,0,.78],
+    [-9.293,.064,-.763,-.563,0,.79],[-9.063,.059,-.743,-.571,0,.83],
+    [-8.874,.041,-.683,-.583,0,.88],[-8.771,.011,-.628,-.59,0,.97]
+  ],4),28);
+  rod(boom,p.plain,[0,-.729,-9.316],[0,-.747,-9.879],.047,.037,24);
+  rod(boom,p.steel,[0,-.747,-9.86],[0,-.748,-9.919],.039,.036,24);
+  rod(boom,p.plain,[0,-.748,-9.913],[0,-.764,-11.348],.035,.022,24);
+  rod(boom,p.steel,[0,-.764,-11.348],[0,-.765,-11.53],.023,.014,20);
+  rod(boom,p.bright,[0,-.765,-11.53],[0,-.766,spec.nose_m],.014,.0055,16);
 }
 function rotor(parent:T.Group,p:ShenyangFinish,i:number,z:number,r:number,forward:boolean){
   const q=group(parent,"front fan",axis(i,z));

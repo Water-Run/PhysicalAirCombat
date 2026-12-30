@@ -49,6 +49,19 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
     }
   },edges);
   if(xyz.length<9)throw Error("empty bearing aperture "+set.id+" "+leg);
+  if(set.id==="Mirage-2000-5" && lift>0){
+    // The guide carriages move straight out of the sill, then the
+    // door rotates on the lower pins. The guide stays normal to the bay.
+    const slide=group(gate,"door carriage");
+    const inward=-Math.sign(hinge[0]);
+    for(const t of (leg===0?(inner?[.13,.86]:[.16,.81]):[.145,.81])){
+      const dz=(t-.5)*source.length;
+      // Keep the guide on the inner face. Stop above the rotating
+      // journal, so the shaft never cuts through the skin at closure.
+      const foot:V=[inward*.016,dir.y*dz/dir.z+.015,dz];
+      rod(slide,p.gear,foot,[inward*.027,foot[1]+lift+.045,dz],.007,.009,14);
+    }
+  }
   const surface=new T.BufferGeometry();
   surface.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
   surface.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
@@ -58,6 +71,7 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
   const ids:number[]=[];
   for(let j=0;j<xyz.length/3;j+=3)ids.push(j,j+2,j+1);
   inside.setIndex(ids);inside.computeVertexNormals();mesh(gate,inside,p.gear);
+  const slide=gate.children.find(c=>c.name==="door carriage");
   actions.push(state=>{
     const q0=gearPose(set,leg,state.gear);
     const travel=inner?q0.leaves:q0.door;
@@ -65,6 +79,7 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
     gate.position.y=hinge[1]-lift*Math.min(1,q/.14);
     const swing=lift>0?Math.max(0,(q-.14)/.86):q;
     gate.setRotationFromAxisAngle(dir,Math.sign(travel)*drive*aperture*swing);
+    if(slide)slide.quaternion.copy(gate.quaternion).invert();
   });
   return gate;
 }
