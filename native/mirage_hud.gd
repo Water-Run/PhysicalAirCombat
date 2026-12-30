@@ -38,10 +38,10 @@ func _delta_ladder()->void:
             if _clear(hook):_line(end,hook,1.)
             if _clear(label):_text(str(absi(mark)),label,15.)
     if has_path and not s.wow and _clear(velocity):
-        _ring(velocity,7.5*unit)
-        _line(velocity-Vector2(0,7.6)*unit,velocity-Vector2(0,16.5)*unit)
+        _ring(velocity,7.5*unit*GLYPH)
+        _line(velocity-Vector2(0,7.6)*unit*GLYPH,velocity-Vector2(0,16.5)*unit*GLYPH)
         for sign_ in [-1.,1.]:
-            _line(velocity+Vector2(sign_*7.6,0)*unit,velocity+Vector2(sign_*21.,0)*unit)
+            _line(velocity+Vector2(sign_*7.6,0)*unit*GLYPH,velocity+Vector2(sign_*21.,0)*unit*GLYPH)
 
 func _heading()->void:
     var top:=40.*unit

@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--combat-qa" in app.arguments:
+        await _combat()
+        return
     if "--planner-switch-qa" in app.arguments:
         await _planner_switch()
         return
@@ -2429,8 +2432,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","J-12","B737-800","Mirage-2000-5","Su-15TM"]
-    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","H-6N","B-52H","Lightning-F6"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","F-CK-1A","J-12","B737-800","Mirage-2000-5"]
+    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","H-6N","B-52H","Lightning-F6","Su-15TM","J-8I"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")
@@ -2523,7 +2526,7 @@ func _night_check()->void:
     var h=app.home
     if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","initial aircraft mismatch"):return
     await grab("night-default",6)
-    for reviewed in ["H-6N","B-52H","Lightning-F6"]:
+    for reviewed in ["H-6N","B-52H","Lightning-F6","Su-15TM","J-8I"]:
         if not ensure(reviewed in app.models and reviewed not in h.aircraft_options,"unexpected pilot seat "+reviewed):return
         h._select_model(reviewed)
         if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","AI-only plan "+reviewed):return
@@ -2535,11 +2538,11 @@ func _night_check()->void:
         if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
         print("DECK OK ",model," ",asset.flight_deck.get_child_count())
         asset.free()
-    if not ensure(h.aircraft_options.size()==11,"wrong player count"):return
+    if not ensure(h.aircraft_options.size()==9,"wrong player count"):return
     h._navigate(1)
     if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
     h._navigate(0)
-    h._select_model("Su-15TM")
+    h._select_model("MiG-29A")
     await grab("night-home",6)
     var fleet_card=h.page.get_node("FlightCover")
     if not ensure(fleet_card.has_node("AircraftStrip") and fleet_card.has_node("ManageFleet"),"shelf missing"):return
@@ -2549,7 +2552,7 @@ func _night_check()->void:
     for i in 3600:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
         await get_tree().process_frame
-    if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="Su-15TM","Su-15TM failed to start"):return
+    if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="MiG-29A","MiG-29A failed to start"):return
     app._command("camera",0.)
     await grab("night-pilot",12)
     if not ensure(app.flight.camera.inside(),"no F1"):return
@@ -3113,3 +3116,81 @@ func _airborne_map_starts()->void:
         picks+=1
     print("AIRBORNE MAP COMPLETE ",picks," chosen, 3 runway only")
     app._quit()
+
+
+func _combat()->void:
+    var h=app.home
+    h._navigate(0)
+    h._select_model("MiG-29A")
+    app.selection.scenario=8
+    app.selection.opponent="F-20"
+    app.selection.loadout=0
+    app.selection.weather=0
+    app.selection.hour=11.5
+    h.primary.pressed.emit()
+    for step in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"combat sortie launch"):return
+    var apps=app.hud.apps
+    var legacy:=ConfigFile.new()
+    var old:Dictionary=apps._initial(10)
+    old.title="old approach"
+    old.items.motors.anchor=Vector2(.73,.82)
+    legacy.set_value("panels","2",old)
+    apps._restore_panels(legacy,true)
+    if not ensure(apps.titles[10]==old.title and apps.panels[10].items.motors.anchor==Vector2(.73,.82) and
+            apps.titles[2]=="战斗","previous layout lost"):return
+    var tab:=InputEventKey.new()
+    tab.keycode=KEY_TAB
+    tab.pressed=true
+    app._input(tab)
+    var digit:=InputEventKey.new()
+    digit.keycode=KEY_2
+    digit.pressed=true
+    var throttle:float=app.driver.throttle
+    var previous:int=app.frame.state.mode
+    app._input(digit)
+    digit.pressed=false
+    app._input(digit)
+    tab.pressed=false
+    app._input(tab)
+    apps.advance_gestures(Time.get_ticks_msec())
+    await grab("combat-safe",8)
+    var stores=apps.applets.combat_stores
+    var tracks=apps.applets.combat_tracks
+    if not ensure(apps.active==2 and app.driver.throttle==throttle and int(app.frame.state.mode)==previous and
+            stores.visible and tracks.visible and not stores.get_global_rect().intersects(tracks.get_global_rect()),"Tab+2 placement or key leak"):return
+    var health=apps.applets.combat_health
+    if not ensure(health.visible and not apps.applets.view_strip.visible and not tracks.get_global_rect().intersects(health.get_global_rect()),"damage layout or bottom strip"):return
+    var attitude=apps.applets.attitude
+    if not ensure(attitude.visible and attitude.valid and not stores.get_global_rect().intersects(attitude.get_global_rect()),"attitude placement"):return
+    for roll in [0.,90.,180.,-90.]:
+        if not ensure(attitude.normal(roll).is_equal_approx(Vector2.DOWN.rotated(-deg_to_rad(roll))),"attitude roll"):return
+    if not ensure(stores.inhibit=="safe" and stores.number>0 and not app.frame.state.armed,"master safe on loaded aircraft"):return
+    app.driver.order("mode",2)
+    app.driver.order("arm",1)
+    app.driver.order("lock",1)
+    await grab("combat-acquire",5)
+    for k in 380:
+        if app.frame.state.locked and stores.inhibit=="":break
+        await get_tree().process_frame
+    await grab("combat-track",3)
+    print("COMBAT OBSERVE ",app.frame.state.mode," selected ",stores.selected," rails ",stores.number,
+        " tracks ",app.frame.state.tracks.size()," lock ",tracks.active_lock," release ",stores.inhibit)
+    if not ensure(app.frame.state.armed and stores.inhibit!="safe" and
+            tracks.active_lock==(app.frame.state.locked and not tracks.contact.is_empty()),"stale fire gate"):return
+    app.driver.order("arm",0)
+    app.driver.order("lock",0)
+    await grab("combat-reset",6)
+    if not ensure(stores.inhibit=="safe" and not tracks.active_lock,"stale armed or locked flag"):return
+    apps.activate(10)
+    await grab("combat-legacy",6)
+    if not ensure(apps.active==10 and apps.applets.landing_info.visible and not stores.visible,"legacy landing not selectable"):return
+    apps.activate(2)
+    apps.picker.press(0)
+    apps.picker.update(510,true)
+    await grab("combat-menu",4)
+    apps.picker.cancel()
+    print("COMBAT COMPLETE ",app.frame.own.id," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)

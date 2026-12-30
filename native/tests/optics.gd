@@ -56,14 +56,14 @@ func _initialize()->void:
             if node.get_meta("surface","")=="combiner":
                 lens=node
                 break
-        if model=="H-6N":
+        if model in ["H-6N","B737-800"]:
             # The current navigation-only glass deck has two banks of
             # LCDs and no verified optical combiner. Check that distinction.
-            check(lens==null,"unverified collimator on H-6N")
+            check(lens==null,"unverified collimator on "+model)
             var panels:=0
             for panel in plane.find_children("*","MeshInstance3D",true,false):
-                if panel.get_meta("surface","") in ["primary","rpm_pair","powerplant"]:panels+=1
-            check(panels==6,"missing H-6N flight instruments")
+                if panel.get_meta("surface","") in ["primary","rpm_pair","powerplant","alpha_g"]:panels+=1
+            check(panels==6,"missing flight instruments on "+model)
             plane.free()
             continue
         check(lens!=null,"missing lens "+model)
@@ -81,8 +81,8 @@ func _initialize()->void:
             for y in [-.042,.0,.042]:
                 for z in [-.05,.0,.075]:
                     var pupil:=Vector3(x,y,z)
-                    for bearing in [-6.,-3.,0.,3.,6.]:
-                        for altitude in [-5.,0.,5.]:
+                    for bearing in [-6.,-4.5,-3.,-1.5,0.,1.5,3.,4.5,6.]:
+                        for altitude in [-5.,-2.5,0.,2.5,5.]:
                             var ray:=DISPLAY.direction(bearing,altitude)
                             var normal:=combiner.basis.z
                             var distance:=normal.dot(combiner.origin-pupil)/normal.dot(ray)

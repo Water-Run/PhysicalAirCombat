@@ -3,9 +3,9 @@ extends RefCounted
 ## Availability is the intersection of runtime registration, the installed
 ## flight profile and real assets. The presence of a cockpit file alone does
 ## not grant pilot control. Historical F-5E ids remain decodable for old data.
-# The three airframes keep the same model, physics and replay identity.
+# The restricted airframes keep the same model, physics and replay identity.
 # Only the current playable release omits the pilot station packages.
-const AI_ONLY_RELEASE:=["H-6N","B-52H","Lightning-F6"]
+const AI_ONLY_RELEASE:=["H-6N","B-52H","Lightning-F6","Su-15TM","J-8I"]
 
 static func visible(id:String,profile:Dictionary,registered:bool,exterior:bool,flight_model:bool)->bool:
     return not id.is_empty() and id!="F-5E" and registered and exterior and flight_model and not profile.get("engines",[]).is_empty()

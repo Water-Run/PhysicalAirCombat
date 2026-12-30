@@ -565,7 +565,8 @@ func _fighter_route(ID:String)->void:
         var previous:bool=hud.clean
         hud.set_aids(true)
         hud.set_panel(true)
-        await _shot(prefix+"controls",8)
+        var starting_angle:=float(app.frame.own.tailIncidence)
+        await _shot(prefix+"ng-controls",8)
         if not qa.ensure(hud.panel.has_node("Wiper0") and hud.panel.has_node("StabilizerAngle"),"NG control layout"):return
         if not qa.ensure(int(app.frame.state.windscreen.wipers)==0,"dry start must park"):return
         for setting in [1,2,0]:
@@ -575,7 +576,7 @@ func _fighter_route(ID:String)->void:
             if not qa.ensure(int(app.frame.state.windscreen.wipers)==setting and control.get_meta("phase",-1)==1,"wiper selection "+str(setting)):return
         hud.buttons.trim_up.pressed.emit()
         await _shot(prefix+"stab",16)
-        if not qa.ensure(absf(float(app.frame.own.tailIncidence))>.00001,"stabilizer drive"):return
+        if not qa.ensure(float(app.frame.own.tailIncidence)<starting_angle-.00001,"stabilizer drive"):return
         hud.buttons.reset_pitch.pressed.emit()
         hud.set_panel(false)
         hud.set_aids(not previous)

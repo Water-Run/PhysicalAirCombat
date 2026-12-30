@@ -10,8 +10,9 @@ var dispatcher:Callable
 const MODEL=preload("res://rig.gd")
 const SELECTOR=preload("res://inspect_menu.gd")
 const EDITOR=preload("res://app_editor.gd")
-const FILE:="user://flight-panels.cfg"
-const ICONS:=["settings","activity","plane","game--console","pilot","power","location","chart--line","analytics","view"]
+const FILE:="user://flight-panels-v2.cfg"
+const LEGACY_FILE:="user://flight-panels.cfg"
+const ICONS:=["settings","activity","connection-signal","game--console","pilot","power","location","chart--line","analytics","view","plane"]
 var panels:Array[Dictionary]=[]
 var titles:Array=[]
 var active:=0
@@ -63,10 +64,20 @@ func _initial(index:int)->Dictionary:
 
 func _load()->void:
     var cfg:=ConfigFile.new()
-    if not testing:cfg.load(FILE)
+    var legacy:=false
+    if not testing and cfg.load(FILE)!=OK:
+        legacy=cfg.load(LEGACY_FILE)==OK
+    _restore_panels(cfg,legacy)
+
+func _restore_panels(cfg:ConfigFile,legacy:bool)->void:
+    panels.clear()
+    titles.clear()
     for i in SPEC.LAYOUTS.size():
         var p:=_initial(i)
-        var prev=cfg.get_value("panels",str(i),{})
+        # Old slot 2, including customized names, anchors and view masks,
+        # is available at the end of the long-press menu. Leave v1 intact.
+        var source:=2 if legacy and i==10 else i
+        var prev={} if legacy and i==2 else cfg.get_value("panels",str(source),{})
         if prev is Dictionary:
             p.title=str(prev.get("title",p.title)).strip_edges().left(16)
             if p.title.is_empty():p.title=SPEC.LAYOUTS[i][0]
@@ -110,6 +121,10 @@ func setup(owner_hud:Control)->void:
         match key:
             "meter_a","meter_b","meter_c","meter_d":
                 widget=GAUGE.new()
+                widget.kind=key
+            "attitude":widget=preload("res://attitude_widget.gd").new()
+            "combat_stores","combat_tracks","combat_health":
+                widget=preload("res://combat_widget.gd").new()
                 widget.kind=key
             "alerts":widget=preload("res://status_widget.gd").new()
             "axes":widget=preload("res://axis_widget.gd").new()
@@ -170,7 +185,7 @@ func describe(index:int,key:String="")->Dictionary:
 func panel_command(args:Dictionary,write:bool)->Dictionary:
     var index:=int(args.get("panel",active))
     var key:=str(args.get("item",""))
-    if index<0 or index>=panels.size():return {"ok":false,"error":"面板编号应为 0 至 9"}
+    if index<0 or index>=panels.size():return {"ok":false,"error":"面板编号应为 0 至 10"}
     if key!="" and not SPEC.ITEMS.has(key):return {"ok":false,"error":"未知小程序"}
     if not write:return describe(index,key)
     # Validate a complete copy before publication. Invalid combinations
@@ -299,6 +314,12 @@ func layout()->void:
         if key=="view_strip":
             node.size=Vector2(width,70.)
         var factor:=minf(spec.scale,minf(size.x/maxf(1.,node.size.x),size.y/maxf(1.,node.size.y)))
+        if key in ["combat_stores","combat_tracks","combat_health"]:
+            var vertical:=size.y-48.-(74. if bottom else 0.)-(78. if hud.on_glass and not hud.clean else 0.)
+            factor=minf(factor,maxf(.25,minf((size.x-60.)/(2.*node.size.x),vertical/node.size.y)))
+        if active==2 and key in ["attitude","combat_stores","combat_tracks","combat_health"] and enabled("attitude") and enabled("combat_stores"):
+            var room:=size.y-50.-(74. if bottom else 0.)-(78. if hud.on_glass and not hud.clean else 0.)
+            factor=minf(factor,maxf(.25,room/575.))
         node.scale=Vector2.ONE*factor
         var edge:=Vector2.ZERO if key=="view_strip" else Vector2(23.,22.)
         var span:Vector2=(size-node.size*factor-2.*edge).max(Vector2.ZERO)

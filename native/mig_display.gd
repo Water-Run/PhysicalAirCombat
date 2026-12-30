@@ -28,7 +28,7 @@ func text(value:String,x:float,y:float,height:=16.)->void:
 func draw(canvas:Control,s:Dictionary,p:Dictionary,mid:Vector2,units:float,crt:bool)->void:
     target=canvas
     origin=mid
-    factor=units
+    factor=units if crt else units*.9
     ink=Color("6ddf67") if crt else Color.WHITE
     var mode:=clampi(int(s.mode)-1,0,6)
     var bank:=deg_to_rad(s.roll)
@@ -107,6 +107,11 @@ func draw(canvas:Control,s:Dictionary,p:Dictionary,mid:Vector2,units:float,crt:b
         for contact in s.tracks:
             var yaw:=wrapf(contact.bearing-course,-180.,180.)
             var where_:=Vector2(yaw*3.1,(pitch-contact.elevation)*3.1).rotated(-bank)+datum
+            if not crt:
+                # The selected contact must stay on the projected ray
+                # when the reticle or the surrounding labels are smaller.
+                var point:Vector2=target._project(target.direction(contact.bearing,contact.elevation))
+                where_=(point-origin)/factor
             if absf(where_.x)>121. or absf(where_.y)>62.:continue
             if contact.selected:mark(where_,17.)
             stroke(where_-Vector2(9.,0.),where_+Vector2(9.,0.),2.)

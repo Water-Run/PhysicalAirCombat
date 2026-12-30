@@ -347,7 +347,7 @@ func _register_all(k: Node, scope) -> void:
 
 	const METER=preload("res://flight_gauge.gd")
 	const CATALOG=preload("res://app_catalog.gd")
-	var address:={"panel":{"type":"integer","minimum":0,"maximum":9},"item":{"type":"string","enum":CATALOG.ITEMS.keys()}}
+	var address:={"panel":{"type":"integer","minimum":0,"maximum":CATALOG.LAYOUTS.size()-1},"item":{"type":"string","enum":CATALOG.ITEMS.keys()}}
 	k.register_tool(scope,{
 		"name":"get_flight_panel","category":"query","description":"查询当前飞行面板、指定面板或单个仪表的选项和布局。",
 		"parameters":{"type":"object","properties":address.duplicate(true)},"handler":_panel.bind(false)})

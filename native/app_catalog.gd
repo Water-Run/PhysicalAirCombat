@@ -18,6 +18,10 @@ const ITEMS:={
     "aero_info":["气动与过载","","windy",Vector2(284,152),Vector2(1,.5)],
     "supply":["能源与液压","","layers",Vector2(284,152),Vector2(1,1)],
     "alerts":["系统状态","","warning--alt",Vector2(332,156),Vector2(0,.30)],
+    "attitude":["姿态仪","","compass",Vector2(188,192),Vector2(0,1)],
+    "combat_stores":["武器与保险","","layers",Vector2(300,295),Vector2(0,.19)],
+    "combat_health":["过载与损伤","","activity",Vector2(300,199),Vector2(1,1)],
+    "combat_tracks":["跟踪与锁定","","connection-signal",Vector2(300,295),Vector2(1,.19)],
     "avionics":["航电与挂载","","connection-signal",Vector2(284,152),Vector2(1,1)],
     "landing_info":["进近与起落架","","plane",Vector2(284,152),Vector2(0,0)],
 }
@@ -31,11 +35,12 @@ const COMMANDS:={
     "map":["航图","Ctrl+M"]
 }
 const LAYOUTS:=[
-    ["默认",[]],["基础飞行",["readings","view_strip"]],["起降",["landing_info","motors","view_strip"]],
+    ["默认",[]],["基础飞行",["readings","view_strip"]],
+    ["战斗",["combat_stores","combat_tracks","attitude","combat_health"]],
     ["操纵",["axes","aero_info","view_strip"]],["机体",["crew_status","supply","alerts"]],
     ["动力",["motors","aero_info"]],["导航",["position_info","view_strip"]],
     ["性能",["fps","view_strip"]],["试验",["axes","sim_rate","readings","motors","fps","aero_info"]],
-    ["纯景",[]]
+    ["纯景",[]],["起降",["landing_info","motors","view_strip"]]
 ]
 
 static func register(base:Dictionary,bindings:bool)->Dictionary:

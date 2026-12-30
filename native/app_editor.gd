@@ -59,7 +59,7 @@ func refresh()->void:
     C.label(rail,"飞行小程序",18.,11.,190.,41.,22,C.INK,1)
     C.button(rail,"换边",w-118.,9.,102.,40.,func():left=not left;refresh(),"dark","renew",15)
     var titles:=[]
-    for i in 10:titles.append("%d    %s"%[i,manager.titles[i]])
+    for i in manager.titles.size():titles.append("%d    %s"%[i,manager.titles[i]])
     var pick:=C.field(rail,titles,manager.active,17.,62.,170.,43.,func(i):_rename();manager.activate(i))
     pick.name="PanelNumber"
     rename=LineEdit.new()

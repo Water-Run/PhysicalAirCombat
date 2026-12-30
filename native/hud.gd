@@ -21,6 +21,9 @@ var chinese:=false
 var fulcrum:=preload("res://mig_display.gd").new()
 var focal:=510.
 var unit:=1.
+# Glyphs and cue outlines have a different scale from angular positions.
+# Keep all projected rays, the eye box and the glass aperture unchanged.
+const GLYPH:=.865
 var world:Basis
 var time:=0.
 var slopes:=Vector2(.208,.156)
@@ -67,8 +70,8 @@ func sync(pose:Dictionary,state:Dictionary) -> void:
     queue_redraw()
 
 func _line(a:Vector2,b:Vector2,weight:=1.0) -> void:
-    var stroke:=maxf(1.13,1.774*unit)*weight
-    draw_line(a,b,glow,stroke+2.66*unit,true)
+    var stroke:=maxf(1.13,1.56*unit)*weight
+    draw_line(a,b,glow,stroke+2.25*unit,true)
     draw_line(a,b,ink,stroke,true)
 
 func _symbol(points:Array,width:=1.) -> void:
@@ -81,7 +84,7 @@ func _ring(p:Vector2,r:float,shaded:=false) -> void:
     draw_arc(p,r,0,TAU,58,ink,maxf(1.17,unit*1.768),true)
 
 func _text(value:String,p:Vector2,h:=19.,align:=0) -> void:
-    var px:=maxi(11,roundi(h*unit))
+    var px:=maxi(11,roundi(h*unit*GLYPH))
     var font:Font=CJK if value.to_utf8_buffer().size()!=value.length() else FONT
     var w:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     var v:=p+Vector2(-w*.5*(align+1),px*.33)
@@ -98,7 +101,7 @@ func _pitch() -> void:
         var el:=clampf(float(mark),-89.5,89.5)
         var f:=maxf(.24,cos(deg_to_rad(el)))
         for side in [-1.,1.]:
-            var width:=6.21 if mark==0 else 4.23
+            var width:=5.55 if mark==0 else 3.76
             var start:=_project(direction(course+side*1.48/f,el))
             var stop:=_project(direction(course+side*width/f,el))
             if not start.is_finite() or not stop.is_finite():continue
@@ -116,13 +119,13 @@ func _pitch() -> void:
                 if label_pos.is_finite():_text(str(absi(mark)),label_pos,14.)
     var v:=velocity
     if has_path and not s.wow and absf(v.x-aperture.x*.5)<aperture.x*.45 and absf(v.y-aperture.y*.5)<aperture.y*.46:
-        _ring(v,8.61*unit)
+        _ring(v,8.61*unit*GLYPH)
         for side in [-1.,1.]:
-            _line(v+Vector2(side*8.8,0)*unit,v+Vector2(side*22.,0)*unit)
-        _line(v-Vector2(0,8.7)*unit,v-Vector2(0,17.)*unit)
+            _line(v+Vector2(side*8.8,0)*unit*GLYPH,v+Vector2(side*22.,0)*unit*GLYPH)
+        _line(v-Vector2(0,8.7)*unit*GLYPH,v-Vector2(0,17.)*unit*GLYPH)
     var marks:=[]
     for p in [Vector2(-25,0),Vector2(-11,0),Vector2(-6,5),Vector2(0,0),Vector2(6,5),Vector2(11,0),Vector2(25,0)]:
-        marks.append(center+p*unit)
+        marks.append(center+p*unit*GLYPH)
     _symbol(marks,1.06)
 
 func _tape() -> void:
@@ -174,14 +177,14 @@ func _tracking() -> void:
             var side:=arrow.orthogonal()
             _symbol([clamped+side*7.*unit,clamped+arrow*11.*unit,clamped-side*7.*unit])
         elif contact.locked:
-            _ring(q,19.*unit,true)
+            _ring(q,16.*unit,true)
         else:
-            var r:=11.*unit
+            var r:=9.5*unit
             _symbol([q+Vector2(0,-r),q+Vector2(r,0),q+Vector2(0,r),q+Vector2(-r,0),q+Vector2(0,-r)])
         _text("%.1f"%(contact.distance*(.001 if mig else 1./1852.)),clamped+Vector2(0.,31.)*unit,15.)
     if s.mode>=3 and s.mode<=6:
         var q:=center+Vector2(tan(deg_to_rad(s.cue[0])),-tan(deg_to_rad(s.cue[1])))*focal
-        _ring(q,45.*unit)
+        _ring(q,39.*unit)
     if int(s.mode)>1:
         _text(STORES[clampi(int(s.weapon),0,STORES.size()-1)],Vector2(208.,272.)*unit,17.)
         if not s.armed:_text("保险" if chinese else "SAFE",Vector2(208.,291.)*unit,15.)
@@ -191,7 +194,7 @@ func _tracking() -> void:
 # about the bore line. The glass shader handles head motion and cropping.
 func _reflector()->void:
     var o:=aperture*.5
-    var r:=focal*.044
+    var r:=focal*.038
     draw_circle(o,maxf(unit*1.65,1.3),ink)
     for i in 12:
         var a:=i*TAU/12.
