@@ -72,6 +72,18 @@
 | --- | --- |
 | ![办公楼日落后的分层窗光](media/scenery30/tower-pane-evening.jpg) | ![相同机位深夜剩余的局部照明](media/scenery30/tower-pane-night.jpg) |
 
+### 台南旧城的窄面住宅
+
+![赤崁楼两处主体和相邻的住宅](media/scenery30/chihkan.jpg)
+
+[赤崁文化园区](https://www.twtainan.net/zh-tw/attractions/detail/802/)周边原有一些不足 70 平方米的民居轮廓被推算成 25 层。[台南历史街区资料](https://oldisgood.tainan.gov.tw/index.php?i=1&id=9&lang=cht&option=module&task=dfile#page=75)说明了赤崁楼附近的街道尺度。楼层拟合只使用同日 OpenStreetMap 中有明确层数的住宅，未把景观规划当成实际房高。
+
+[样本表](../tools/tainan_homes.json)列出 132 个住宅轮廓，来自 128 个地图对象。取两阁中点外 300 至 1,650 米的标注样本，按 80 米网格每格选一个长宽相近的轮廓。每座参与估算的住宅有九个不同来源的邻近样本。按长宽差加权，修订中点 230 米内的 112 个旧估值。旧值为 11 至 25 层，修订后为 3 至 5 层，仍属估计。保留有高度或层数标签、来源不唯一、不同用途和较宽的楼体。庙后的狭长商铺及路口两座零售建筑仍用旧估高，不能据此判定实景中有同高楼房。
+
+[全图筛查表](scenery30-height-screen.csv)列出本次调整后 234 个分区的 58,720 个未核实候选。筛查条件为外接矩形面积不足 150 平方米、短边不足 9 米、高度至少 35 米且大于短边的 4.5 倍，数值符合旧估高公式。部分有标签的楼房也会命中，不能整表修改。只有台南这批核对过原始标签的目标进入修订。墙面和屋顶共检查 1,663 个顶点，112 栋建筑完成 448 次垂直接触查询。北纬 23° 两侧仅有 63 个夜光采样值变化，道路通道不变。
+
+用 [residential_screen.py](../tools/residential_screen.py) 的 `--city data/city --screen <输出表>` 重新统计。重建这批估值时，以修订前同一版地图为输入，指定 `--extract` 为校验表中的台湾提取文件、`--reference` 为本地中间文件、`--out` 为独立完整地图的城市目录、`--manifest` 为核对表。再从输出地图运行 [night_atlas.py](../tools/night_atlas.py)。照片机位为北纬 22.99743761°、东经 120.20312221°、高程 42 米，视场角 38°，模拟时刻为当地 10.74 小时。
+
 ### 体量和接触修正
 
 河源早期画面中，近处一块黑色矩形经投影核对对应华达·广晟城市广场的屋面。飞行高程与河道掩膜都指向干地。原有 WL01 三角化生成的平屋顶在双面渲染时被翻转法线。恢复朝上的表面法线后，同机位同一屋顶采样区域的 8 位亮度中值由 55.45 升至 145.08。
@@ -186,6 +198,7 @@ python -B tools/airfield_lights.py --check
 python -B tests/test_airfield_scenery.py
 python -B tests/test_apron_mesh.py
 python -B tests/test_regional_architecture.py
+python -B tests/test_residential_screen.py
 python -B tests/test_place_supplement.py
 python -B tests/test_final_start.py build-sim/libaircombat_host.dll
 python -B tests/airspace_scenery.py build-sim/libaircombat_host.dll --weather-out local/columns.json
