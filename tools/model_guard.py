@@ -144,6 +144,21 @@ def door_pins(key,nodes,samples):
             require(np.max(abs(matrices[:,3]-rest))<.0001,f"{key}: fixed door shaft translated")
 
 
+def carrier_displacement(mount, travel, compression, suspension):
+    """Convert the trunnion displacement to the recorded axle datum.
+
+    A loaded legacy leg reports the centre of the tyre relative to the
+    body. The housing follows the wing, but the contact solver has already
+    put the axle at its compressed height. A local piston instead reports
+    travel relative to the displaced housing. Neither can extend past the
+    free length.
+    """
+    displacement=np.array(mount,dtype=float,copy=True)
+    if not suspension and travel>.995 and compression>.0001:
+        displacement[1]=max(0.,displacement[1]-compression)
+    return displacement
+
+
 def axle_check(key, legs, nodes, samples):
     """The first axle is registered in body coordinates. Each following
     axle must have a separate spin centre aft of it, even when retracted."""
@@ -257,7 +272,7 @@ def axle_check(key, legs, nodes, samples):
                 if carriers:
                     carrier_id=carriers[0]
                     shift=np.asarray(sample["matrices"][str(carrier_id)][9:])-nodes[carrier_id]["absolute"][9:]
-                    expected+=shift
+                    expected+=carrier_displacement(shift,travel,compression,deflection)
                 matrix = sample["matrices"][str(wheel)]
                 if basis is not None:
                     actual = np.reshape(matrix[:9], (3, 3)).T

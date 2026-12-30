@@ -211,6 +211,18 @@
 
 在 281 个维护台与试飞姿态中，左右平尾分别扫过相反的偏角，轴心随结构上下位移 −76.1 至 76.8 mm。按实际位姿对尾翼和机体双向作边与面的相交检查，平尾外皮、根肋与机身之间的交点为零。轴套和芯轴仍相互咬合，另查芯轴位置和两侧蒙皮的包覆，不把整个支点区排除。原生维护台与试飞图包含正负行程、回中和两侧俯仰视角。1,250 m、198 m/s、初始俯仰 1°、540 Hz 下，各飞 432 步后法向载荷因数为 1.78、6.95 和 −2.05 g。4,795 帧收放与开合检查剩余 7 组连接副。
 
+## 轰‑6N 的顶舱盖和主轮架
+
+顶舱盖内外视图都保留原蒙皮的曲率和纹理，把密封条连同舱盖抬离切口 3.8 mm，原先闭合时与固定壳面重叠的圆边已分开。6,235 帧收放、转向、开合与压缩检查只余 18 组连接副。281 个综合姿态的轮轴和收放行程检查通过。驾驶席雨滴对照中，右窗台的 73,262 个固定像素有 1 个超过运动阈值，另外三个机位均为 0。
+
+落地时旧式轮架记录相对机体的总压缩量。例如复测中左主轮支座随翼下挠 55.97 mm，总压缩量 167.52 mm。若在总压缩上再加支座挠度，会把显示位置和预期轮心相差近 56 mm。检查器现在区分整机高度与支座相对行程。带活塞、轮胎、缓冲器分项的支柱保留局部行程和支座位移。另测了未接地、未放下、挠度超过压缩量以及独立支柱四种反例。
+
+## 机队动作和动力安装复核
+
+综合动作检查覆盖 19 型、4,930 个姿态。先核对每架飞机实装动力单元数，逐个计数排气通道和可调喷口，并检查固定喷口机型的风扇。当前机队的加力型动力单元各有一组活动喷口。轰‑6N 的 2 个 D‑30KP‑2 和 B‑52H 的 8 个 TF33 采用固定出口。安‑22 单独检查螺旋桨和变距动作。
+
+B‑52H 的综合扫描还要求两侧的每块滚转扰流板都实际抬起，机翼没有另加副翼。该机的 281 个综合姿态通过。独立机构检查在 349 个采样时刻逐台核对 2,792 个风扇相位，分别验证扰流板和六组起落架。机队综合扫描与密集收放相交检查各自保留原始记录。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -318,6 +330,18 @@ godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-15C
 python tools/model_guard.py F-15C
 python tools/tail_roots.py F-15C
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- eagle30 F-15C
+node tools/bake.mjs H-6N H-6N.pit
+python tools/skin.py --rays 96 H-6N H-6N.pit
+godot --headless --path native -s res://bake.gd -- H-6N H-6N.pit
+python tools/test_articulation.py
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation H-6N
+python tools/crossing.py H-6N articulation
+godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- badger30 --check --mask --rain H-6N
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-5A H-6N B-52H An-22
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-20 MiG-29A F-15C F-CK-1A
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- B737-800 Trident-1E Tu-154 A340-313
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- J-12 J-8I J-7G J-10A
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- Su-15TM Lightning-F6 Mirage-2000-5
 ```
 
 | 歼‑12 轮地位置 | 翼下安装与载荷 |

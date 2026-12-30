@@ -15,6 +15,7 @@ var frames:=0
 var motion:FileAccess
 var kinds:Dictionary={}
 var max_slip:=0.
+var raised_spoilers:Dictionary={}
 
 func _initialize()->void:
     DirAccess.make_dir_recursive_absolute(folder)
@@ -28,6 +29,37 @@ func check(ok:bool,what:String)->void:
     if ok:return
     if not failed:push_error(model+" "+what)
     failed=true
+
+func check_powerplant(profile:Dictionary)->void:
+    # For this fleet the exhaust arrangement is specified per engine.
+    # Check the fitted hardware, including the fixed outlets of the
+    # bombers, instead of assigning every military jet a moving nozzle.
+    var jets:=0
+    var augmented:=0
+    var propellers:=0
+    for unit in profile.engines:
+        if unit.drive=="jet":
+            jets+=1
+            if unit.aug:augmented+=1
+        elif unit.drive in ["piston","turboprop"]:
+            propellers+=1
+    check(jets+propellers==int(profile.engine_count),"incomplete powerplant profile")
+    var pipes:=0
+    var nozzles:=0
+    var fans:=0
+    for part in stage.rig.asset.find_children("*","Node3D",true,false):
+        match part.get_meta("label",""):
+            "jet pipe","mixed exhaust","bypass and exhaust":pipes+=1
+    for arm in stage.rig.actuators:
+        match arm.label:
+            "variable nozzle":nozzles+=1
+            "front fan":fans+=1
+    check(pipes==jets,"exhausts %d, installed jets %d"%[pipes,jets])
+    check(nozzles==augmented,"variable nozzles %d, augmented jets %d"%[nozzles,augmented])
+    if jets>0 and augmented==0:
+        check(fans>=jets and kinds.has("front fan"),"fan missing on fixed-exhaust jet")
+    if propellers:
+        check(kinds.has("propeller") and kinds.has("blade pitch"),"propeller or pitch control absent")
 
 func sample(packet:Dictionary,phase:="travel")->void:
     var rig:RIG=stage.rig
@@ -44,6 +76,8 @@ func sample(packet:Dictionary,phase:="travel")->void:
         var c:=m.basis.z
         transforms[str(n.name).get_slice("_",0).substr(1).to_int()]=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,m.origin.x,m.origin.y,m.origin.z]
         check(n.global_transform.is_finite(),"invalid pose "+str(action.label))
+        if action.label=="roll spoiler" and n.basis.get_rotation_quaternion().get_angle()>.04:
+            raised_spoilers[n.name]=true
         if action.label=="rudder":
             var axis:Array=n.get_meta("bearing",[])
             check(axis.size()==3,"missing upper bearing")
@@ -169,6 +203,7 @@ func run()->void:
     for id in models:
         model=id
         kinds.clear()
+        raised_spoilers.clear()
         max_slip=0.
         frames=0
         motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
@@ -264,6 +299,12 @@ func run()->void:
         check(max_gear>.99,"did not reach full gear extension: "+str(max_gear))
         check(yaw>.045,"pedal test did not move the rudder")
         var req_labels:=["rudder","stabilator","gear swing","wheel","flap","aileron"]
+        if profiles[model].plan.has("spoiler"):
+            var panels:Array=profiles[model].plan.spoiler.panels
+            req_labels.erase("aileron")
+            req_labels.append("roll spoiler")
+            check(not kinds.has("aileron") and raised_spoilers.size()==2*panels.size(),
+                "incomplete spoiler roll travel "+str(raised_spoilers.size()))
         if model=="Su-15TM":
             req_labels.append_array(["landing lamp","inlet cowl","intake ramp","canopy hinge",
                 "dorsal brake","brake cylinder","brake piston","front fan","variable nozzle"])
@@ -271,9 +312,7 @@ func run()->void:
             req_labels.erase("stabilator")
             req_labels.append("leading edge")
             check(not kinds.has("stabilator"),"tailless delta has a separate horizontal tail")
-        if profiles[model].get("role","")=="transport":
-            req_labels.append_array(["propeller","blade pitch"])
-        elif profiles[model].get("role","")!="liner":req_labels.append("variable nozzle")
+        check_powerplant(profiles[model])
         for label in req_labels:
             check(kinds.has(label),"actuator missing "+label)
         for sign_ in [-1.,1.]:

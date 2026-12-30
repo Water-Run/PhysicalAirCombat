@@ -96,7 +96,10 @@ export function badgerNose(root:T.Group,p:BadgerPaint,inside:boolean){
   // Retain the precise loft UVs on the removable hatch. In a release,
   // the same rendered part follows the detached body over the left seat.
   const [x,y,z]=shape.eye;
-  const hatch=group(root,"canopy hinge",[x,y+.42,z+.121]);
+  // The perimeter gasket sits on the roof. Its round section used to
+  // straddle both sides of the cut edge even with the hatch closed.
+  const sealHeight=.0038;
+  const hatch=group(root,"canopy hinge",[x,y+.42+sealHeight,z+.121]);
   // The hatch unseats above the roof on guides before it tilts.
   // Rotating around the centre alone pushed the aft lip into the skin.
   hatch.userData.motion={release_guide:[0,.49,0],tilt:.64};

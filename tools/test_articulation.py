@@ -85,6 +85,16 @@ class ArticulationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             model_guard.wing_bearing("Lightning-F6",leg,1,[cover],rows)
 
+    def test_legacy_axle_height_and_local_suspension(self):
+        shift=np.array([-.0001,-.05597,-.000156])
+        position=model_guard.carrier_displacement
+        np.testing.assert_allclose(position(shift,1.,.1675,[]),[-.0001,0.,-.000156])
+        np.testing.assert_allclose(position(shift,1.,.1675,[[.14,.0275,0.,.55]]),shift)
+        np.testing.assert_allclose(position(shift,.6,.1675,[]),shift)
+        np.testing.assert_allclose(position(shift,1.,0.,[]),shift)
+        np.testing.assert_allclose(position(-shift,1.,.02,[]),[.0001,.03597,.000156])
+        self.assertEqual(shift[1],-.05597)
+
     def test_legacy_visibility_path(self):
         entry, = fixture(False, legacy=True)
         self.assertEqual(entry["kind"], "forward")
