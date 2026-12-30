@@ -60,6 +60,12 @@ export function mirageMain(parent:T.Group,hull:T.Mesh,stations:Station[],panel:T
   // of both surfaces and fit the inboard leaf to the combined outer skin.
   openWell(hull,handed(s,[inside,-1.36,a],[middle,-.383,b]));
   openWell(panel,handed(s,[inside,-1.36,a],[middle,-.215,b]),true);
+  const innerSill=group(parent,"main bay reveal");
+  const seal=Array.from({length:29},(_,i):V=>{
+    const z=lerp(a,b,i/28),x=s*inside;
+    return [x,arc(x,z)+.023,z];
+  });
+  line(innerSill,p.gear,seal,.009,8,1);
   const close=carrier(part,"inner leaf",n,inner.hinge as V);
   contourPanel(close,p.belly,p.gear,inner.hinge as V,s*(inside+.001),s*(middle-.002),a+.001,b-.001,
     arc,.008,61,21);

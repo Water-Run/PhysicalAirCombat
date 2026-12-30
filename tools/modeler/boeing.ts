@@ -53,7 +53,8 @@ function b737SkinY(wx:number,wz:number):number{
 function shoulderY(x:number,z:number):number{
   const t=clamp((Math.abs(x)-1.82)/1.18);
   const v=clamp((Math.abs(z-1.872)-.22)/.65);
-  const a=b737SkinY(1.82,z),b=b737SkinY(3.,z);
+  const root=b737SkinY(1.82,z),b=b737SkinY(3.,z);
+  const a=lerp(root,Math.min(root,-2.037),1.-T.MathUtils.smoothstep(Math.abs(z-1.872),.36,.757));
   const u=1.-t;
   const curve=u*u*u*a+3*u*u*t*(a+.18)+3*u*t*t*(b-.278)+t*t*t*b;
   const crown=curve-(.107-.087*v*v)*Math.sin(Math.PI*t);
@@ -122,7 +123,8 @@ function dualWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number,spacing:num
   rod(parent,p.steel,[-spacing,0,0],[spacing,0,0],r*.16,r*.16,12);
 }
 
-function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):Animate {
+function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number,
+                      fixedShell:T.Group=parent):Animate {
   const nose=index===0,side=nose?0:index===1?-1:1;
   // Boeing 737-800: nose dual 27 in (r=0.343 m), main dual 44.5 in (r=0.560 m).
   const leg=linkage.legs[index];
@@ -181,13 +183,35 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     // return follows the moving door and wraps around the exposed tyre.
     const [wx,wz]=shape.openWells[index===1?"14":"15"];
     const flange=group(door,"outer axle return",[-dx,-dy,-dz]);
-    for(let k=0;k<36;++k){
-      const edge=(j:number,out:boolean):V=>{
-        const delta=-.593+1.186*j/36;
-        const x=out?1.829:Math.abs(wx)+Math.sqrt(.610**2-delta*delta);
-        return [x*side,b737SkinY(x,wz+delta)-.002,wz+delta];
-      };
-      quad(flange,p.belly,[edge(k,false),edge(k+1,false),edge(k+1,true),edge(k,true)]);
+    const xyz:number[]=[],uv:number[]=[],triangles:number[]=[];
+    const rim:V[]=[];
+    // Return the moving door to the flat outer sidewall of the folded
+    // tyre. A continuous curved skirt joins the strut panel to the seal.
+    for(let j=0;j<=52;j++){
+      const delta=.598*Math.sin(Math.PI*(j/52-.5)),z=wz+delta;
+      const inner=Math.abs(wx)+Math.sqrt(.6**2-delta*delta);
+      const y=Math.min(b737SkinY(inner,z)-.002,-2.101);
+      const outer=1.828,stop=shoulderY(outer,z)-.002;
+      rim.push([inner*side,y,z]);
+      for(let i=0;i<=9;i++){
+        const u=i/9,n=j*10+i;
+        xyz.push(lerp(inner,outer,u)*side,lerp(y,stop,u*u*(2-u)),z);
+        uv.push(u,j/52);
+        if(i&&j)triangles.push(n-11,n-10,n,n-11,n,n-1);
+      }
+    }
+    if(side<0)triangles.reverse();
+    mesh(flange,surface(xyz,uv,triangles),p.belly);
+    line(flange,p.rubber,rim,.009,8,1);
+    // Return the lip up the outside of the tyre, retaining the centre
+    // slot around the axle and the open circular face below the aircraft.
+    // The free edge also sweeps around the fully compressed outside
+    // tyre on landing. The higher fore/aft returns clear its shoulder
+    // while the centre recess still admits the offset wheel axle.
+    const upper=([x,_,z]:V):V=>[x,-1.847+.177*T.MathUtils.smoothstep(Math.abs(z-wz),.31,.534),z];
+    for(let i=1;i<rim.length;i++){
+      const [a,b]=side>0?[rim[i],rim[i-1]]:[rim[i-1],rim[i]];
+      quad(flange,p.rubber,[a,upper(a),upper(b),b]);
     }
   }
   const opposite=nose?group(parent,"hinged door",[-dx,dy,dz]):null;
@@ -198,7 +222,8 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     // the serial-number chart so both sides read from left to right.
     contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-start,-finish,front,back,panelY,.018,24,42,
       undefined,(x,z)=>[(-start-x)/(finish-start),(back-z)/(back-front)]);
-    const well=group(parent,"nose wheel well");
+    const reveal=group(fixedShell,"nose door reveal");
+    const well=group(reveal,"nose hinge bracket");
     for(const gate of [door,opposite]){
       const x=gate.position.x,side=gate.userData.side;
       gate.userData.motion={closed_y:dy,door_axis:axis.toArray(),unseat_m:0.,
@@ -217,14 +242,14 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
         }
         rod(gate,p.darkMetal,joint(t-.033),joint(t+.033),.013,.013,16);
       }
-      // Line the wedge between the straight journal and the curved
-      // pressure barrel. The lining stays on the airframe when opening.
+      // This outward painted return is part of the exterior skin.
+      // Keep it separate from the cavity lining and hinge fittings.
       for(let j=0;j<48;j++){
         const edge=(u:number,top:boolean):V=>{
           const z=lerp(front,back,u/48);
           return [x+side*.015,top?panelY(x,z)+.016:dy+slope*(z-dz)+.004,z];
         };
-        quad(well,p.belly,[edge(j,false),edge(j+1,false),edge(j+1,true),edge(j,true)]);
+        quad(reveal,p.belly,[edge(j,false),edge(j+1,false),edge(j+1,true),edge(j,true)]);
       }
     }
   }
@@ -259,7 +284,7 @@ export class Boeing {
     this.empennage();
     this.internals();
     const [h,nose,main,track]=spec.contact_m;
-    this.animate.push(airlinerGear(this.parts[13],this.paint,0,[0,0,nose],h));
+    this.animate.push(airlinerGear(this.parts[13],this.paint,0,[0,0,nose],h,this.parts[1]));
     this.animate.push(airlinerGear(this.parts[14],this.paint,1,[-track,0,main],h));
     this.animate.push(airlinerGear(this.parts[15],this.paint,2,[track,0,main],h));
     equipment(this.parts,this.paint,"B737-800");
@@ -437,9 +462,12 @@ export class Boeing {
       openWell(seal,slot);
 
     }
-    // APU exhaust at tailcone tip.
-    rod(aft,p.darkMetal,[0,.92,20.1],[0,.92,20.27],.19,.15,24);
-    disc(aft,p.cavity,[0,.92,20.275],.13,20);
+    // Bring the elliptical tailcone all the way to the circular APU
+    // outlet. The old open upper and lower crescents led into the cabin.
+    loft(aft,p.body,[fuselage.at(-1)!,[20.224,.126,.762,1.078],
+      [20.24,.108,.812,1.028]],96,undefined,undefined,limits);
+    rod(aft,p.darkMetal,[0,.92,20.162],[0,.92,20.27],.119,.102,36);
+    disc(aft,p.cavity,[0,.92,20.275],.094,32);
     // Anti-collision dorsal & ventral red beacons.
     const topB=bulb(center,p.port,[0,1.91,-1.8],[.08,.09,.13],10);topB.userData.live=true;
     const botB=bulb(center,p.port,[0,-2.19,.8],[.08,.09,.13],10);botB.userData.live=true;

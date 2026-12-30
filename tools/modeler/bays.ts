@@ -26,9 +26,10 @@ export function wheelRoofOffset(x:number,z:number,z0:number,rise:number){
 // Fair the top of a shallow wheel pocket into the neighbouring ribs.
 // Move the existing surface and transform its vertex normals with the
 // same local derivative. The opening below is cut separately.
-export function wheelRoof(panel:T.Mesh,z0:number,rise:number){
+export function wheelRoof(panel:T.Mesh,z0:number,rise:number,aft?:number){
   const {position,normal}=panel.geometry.attributes;
-  const offset=(x:number,z:number)=>wheelRoofOffset(x,z,z0,rise);
+  const offset=(x:number,z:number)=>wheelRoofOffset(x,z,z0,rise)*
+    (aft==null?1:1.-T.MathUtils.smoothstep(z,aft-.081,aft+.045));
   for(let i=0;i<position.count;++i){
     const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
     const dy=offset(x,z);
@@ -352,7 +353,8 @@ export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],l
 export function noseOpening(mig:boolean):Cut{
   return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.059],[.241,.121,-4.114]];
 }
-export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number){
+export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number,
+                         forwardDrop=0.){
   const [lo,hi]=opening??noseOpening(mig);
   const bottom=floorY??(mig?.031:-.552);
   // Inset bay sidewalls slightly inside the fuselage skin opening so they
@@ -360,12 +362,26 @@ export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening
   const inset=.018;
   const width=Math.max(.1,hi[0]-lo[0]-inset*2),depth=Math.max(.2,hi[2]-lo[2]-inset*2),height=hi[1]-bottom;
   const well=group(parent,"nose wheel well",[0,bottom,(hi[2]+lo[2])*.5]);
-  box(well,p.darkMetal,[0,height,0],[width,.021,depth]);
+  const ceiling=(z:number)=>height-forwardDrop*(.5-z/depth);
+  const top=box(well,p.darkMetal,[0,ceiling(0),0],[width,.021,Math.hypot(depth,forwardDrop)]);
+  top.rotation.x=-Math.atan2(forwardDrop,depth);
   for(const s of [-1,1]){
-    box(well,p.strut,[s*width*.5,height*.5,0],[.017,height,depth]);
-    box(well,p.frame,[0,height*.5,s*depth*.5],[width,height,.017]);
-    for(let j=0;j<5;j++)box(well,p.steel,[s*(width*.5-.008),height*.48,depth*(j*.21-.42)],[.014,height*.952,.024]);
+    const side=box(well,p.strut,[s*width*.5,height*.5,0],[.017,height,depth]);
+    if(forwardDrop){
+      const v=side.geometry.attributes.position;
+      for(let i=0;i<v.count;i++)if(v.getY(i)>0)v.setY(i,ceiling(v.getZ(i))-height*.5);
+      side.geometry.computeVertexNormals();
+    }
+    const h=ceiling(s*depth*.5);
+    box(well,p.frame,[0,h*.5,s*depth*.5],[width,h,.017]);
+    for(let j=0;j<5;j++){
+      const z=depth*(j*.21-.42),y=ceiling(z);
+      box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
+    }
     rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.4],[s*(width*.5-.026),height*.82,depth*.4],.01);
   }
-  for(let j=0;j<4;j++)box(well,p.steel,[0,height-.011,(j-1.5)*depth*.26],[width,.025,.033]);
+  for(let j=0;j<4;j++){
+    const z=(j-1.5)*depth*(forwardDrop?.307:.26);
+    box(well,p.steel,[0,ceiling(z)-.011,z],[width,.025,.033]);
+  }
 }

@@ -16,6 +16,22 @@ type Paints=Finish<ExteriorId>;
 // waist, duct and lower skin cuts together, just behind the folded tyre.
 export const freedomBayEnd=1.102;
 
+// Four corners in side view, from the forward root to the aft root
+// and back along the tip. Each face has its own outward normals.
+export function ventralStrake(parent:T.Group,paint:T.Material,a:V,b:V,c:V,d:V){
+  const part=group(parent,"ventral strake");
+  const point=(p:V,side:number,h:number):V=>[p[0]+side*h,p[1],p[2]];
+  const face=(s:number):[V,V,V,V]=>[
+    point(a,s,.009),point(b,s,.009),point(c,s,.0035),point(d,s,.0035)];
+  const u=face(1),v=face(-1);
+  quad(part,paint,u);
+  quad(part,paint,[v[0],v[3],v[2],v[1]]);
+  for(let k=0;k<4;k++){
+    const j=(k+1)%4;
+    quad(part,paint,[u[k],v[k],v[j],u[j]]);
+  }
+}
+
 export interface JetPose {
   gear:number;
   wheel:[number,number,number];
@@ -202,10 +218,22 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const front=hz-half;
     box(lip,p.frame,[side*u,(y0+y1)*.5,(front+bayAft)*.5],[.016,y1-y0,bayAft-front]);
     if(f20)tigerFrames(lip,side,envelope,p.frame,p.strut);
-    else for(const edge of [-1,1]){
-      const z=edge<0?front+.012:bayAft-.012;
-      const depth=-.319;
-      box(lip,p.frame,[side*(u+.175),(depth+y1)*.5,z],[.35,y1-depth,.018]);
+    else {
+      // Continue both end frames to the outer shoulder. A short
+      // inboard tab left a view of the tyre from the opposite quarter.
+      for(const end of [-1,1]){
+        const point=(i:number,k:number):V=>{
+          const x=side*lerp(.268,1.922,i/54);
+          const z=end<0?front+.021:bayAft-.011;
+          if(k===0)return [x,-.171,z];
+          if(k===1)return [x,envelope(x,end<0?front+.038:bayAft-.024)+.002,z];
+          return [x,envelope(x,z+end*.015)+.001,z+end*.015];
+        };
+        for(let i=0;i<54;i++)for(const j of [0,1]){
+          const [a,b]=side===end?[i,i+1]:[i+1,i];
+          quad(lip,j?p.strut:p.frame,[point(a,j),point(b,j),point(b,j+1),point(a,j+1)]);
+        }
+      }
     }
   }
   // A straight pin sits below the lowest point of its curved sill.
@@ -228,9 +256,20 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const seam=compact?.016:mig?.010:.006;
     const endGap=compact?.038:mig?.012:.006;
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*.006,
-                 lz-entry.length*.5+endGap,freedomMain?bayAft-.024:lz+entry.length*.5-endGap,
+                 lz-entry.length*.5+endGap,freedomMain?bayAft-.015:lz+entry.length*.5-endGap,
                  envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
     if(f20&&!nose)tigerSeal(leaf,[lx,ly,lz],side,envelope,p.strut,"inner");
+    if(freedomMain){
+      const flange=group(leaf,"meeting strip",[-lx,-ly,-lz]);
+      for(let j=0;j<32;j++){
+        const edge=(k:number,upper:boolean):V=>{
+          const z=lerp(lz-entry.length*.5+.043,bayAft-.03,k/32);
+          const x=upper?1.043:.993;
+          return [side*x,envelope(x,z)+(upper?.047:.008),z];
+        };
+        quad(flange,p.strut,[edge(j,false),edge(j,true),edge(j+1,true),edge(j+1,false)]);
+      }
+    }
     if(mig)for(const z of (entry.label==="forward leaf"?[-.126,.086,.53]:[-.53,0,.53])){
       // The outer hinge barrels follow the curved perimeter. Their
       // knuckles stay inside the skin, clear of the aerodynamic face.
@@ -250,7 +289,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // The forward outside corner of the F-20 door follows the sweep of
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
   const leading=f20&&!nose?wellFront:undefined;
-  const gap=compact&&!nose?.015:.006;
+  const gap=f20&&!nose?.008:compact&&!nose?.015:.006;
   const endGap=nose?.008:compact?.036:mig?.012:.006;
   const cut=nose&&freedom?.046:0.;
   contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-(mig&&!nose?.039:compact&&!nose?.018:.007)),

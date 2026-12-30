@@ -334,6 +334,30 @@ func wheel_bays()->void:
         cfg.physicsHz=540
         await canopy()
 
+func clean_shell()->void:
+    var clean:=cfg.duplicate(true)
+    clean.loadout=3
+    if not feed({"op":"stand","config":clean,"steps":6}):return
+    if not carry(0.):return
+    var previous:=cfg
+    cfg=clean
+    match model:
+        "F-20","F-5A":
+            await shot("shell-belly",Vector3(0,-.24,.76),Vector3(.005,-4.55,.015),36.)
+            for s in [-1,1]:
+                await shot("shell-aft-"+str(s),Vector3(s*1.23,-.256,.99),Vector3(s*2.63,-1.026,1.508),28.)
+        "J-7G":
+            await shot("shell-belly",Vector3(0,-.39,-4.03),Vector3(.0,-2.63,.01),36.)
+            await shot("shell-forward",Vector3(0,-.39,-4.03),Vector3(-1.29,-1.34,-2.41),27.)
+        "B737-800":
+            await shot("shell-belly",Vector3(0,-1.83,1.87),Vector3(.0,-6.71,.01),32.)
+            await shot("shell-profile",Vector3(0,-1.91,1.87),Vector3(9.71,.0,.0),-3.18)
+            await shot("shell-forward",Vector3(0,-1.98,-14.4),Vector3(-2.32,-1.42,-1.58),36.)
+        "Mirage-2000-5":
+            await shot("shell-inlets",Vector3(0,-.12,-2.08),Vector3(0.,.0,-9.52),-1.81)
+            await shot("shell-quarter",Vector3(.723,-.087,-2.33),Vector3(.537,-.031,-4.56),25.)
+    cfg=previous
+
 func airliner()->void:
     if not feed({"op":"stand","config":cfg,"steps":12}):return
     if not carry(0.):return
@@ -382,6 +406,7 @@ func run(models:PackedStringArray)->void:
             failed=true
             break
         bay.studio.environment.tonemap_exposure=.672
+        if id in ["F-20","F-5A","J-7G","B737-800","Mirage-2000-5"]:await clean_shell()
         if id in ["Lightning-F6","Su-15TM"]:await interceptors()
         elif id=="J-10A":await foreplane()
         elif id=="B737-800":await airliner()

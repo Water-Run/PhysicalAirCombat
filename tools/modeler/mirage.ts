@@ -108,6 +108,11 @@ function equipment(parts:T.Group[],p:MirageFinish){
       return [x*.891,y-.038,z] as V;
     }),.009,8,1);
   }
+  // The return of each intake passes through the first fuselage
+  // hoops. Leave exactly the same D-shaped passage through those
+  // frames as through the skin, including the longitudinal strips.
+  for(const member of frames.children)if(member instanceof T.Mesh)
+    for(const s of [-1,1])clearPassage(member,s);
 }
 
 function racks(parts:T.Group[],p:MirageFinish){

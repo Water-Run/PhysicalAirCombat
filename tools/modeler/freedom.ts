@@ -9,7 +9,7 @@ import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
-import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
+import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {crownGlazing,crownProfile} from "./crown";
 import {seatAperture,seatTub} from "./flight_crew";
 import fleet from "../../data/fleet.json";
@@ -117,8 +117,8 @@ export class Freedom {
       rod(brake,p.darkMetal,[-.11,.008,0],[.11,.008,0],.014);
       box(aft,p.frame,[side*.55,-.074,5.231],[.036,.124,.472],.012);
       for(let k=0;k<9;++k)box(aft,p.darkMetal,[side*(.648-k*.001),-.034,3.17+k*.066],[.009,.176,.021],.003);
-      const end:V=[side*.39,-.342,4.721];
-      quad(aft,p.plain,[end,[side*.39,-.374,3.364],[side*.46,-.59,4.366],[side*.46,-.583,4.75]]);
+      ventralStrake(aft,p.plain,[side*.39,-.333,3.364],[side*.39,-.309,4.721],
+                    [side*.46,-.583,4.75],[side*.46,-.59,4.366]);
     }
     // Raised cable spine follows the canopy fairing down to the fin.
     loft(center,p.body,smoothLoft([
@@ -171,6 +171,7 @@ export class Freedom {
           if(k&&i){const n=i*4+k;indices.push(n,n-4,n-5,n,n-5,n-1);}
         }
       }
+      if(side<0)indices.reverse();
       mesh(f,surface(points,uv,indices),p.body);
       line(f,p.frame,glass.slice(0,25).map(g=>sectionPoint(g,side*.79)),.014);
       const rail=group(moving,"sill handle",[side*.372,.572,-2.712]);
@@ -279,10 +280,15 @@ export class Freedom {
       if(!j){
         openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),true);
         openWell(skin,handed(side,[.48,-.39,.29],[.491,-.132,1.16]));
-        wheelRoof(skin,.748,.063);
+        wheelRoof(skin,.748,.063,freedomBayEnd);
       }
       panel("leading edge",0,.149,.15);
       panel(j?"aileron":"flap",hinge+.001,1.,hinge);
+      // Compression seals link the fixed box to each moving surface.
+      // Keep them recessed, visible through the hinge line only.
+      const sealed=rows.map(r=>[r[0],r[1],r[2],r[3],r[4]*.816] as Rib);
+      for(const t of [.15,hinge])
+        foil(carrier,p.frame,sealed,side,{front:t-.0016,rear:t+.0016,uvScale:4.046});
       const structure=group(carrier,"airframe frames");
       structure.userData.internals=true;
       for(let n=0;n<rows.length-1;n++){

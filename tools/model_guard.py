@@ -712,6 +712,10 @@ def check(key):
                     "exhaust axis displaced from engine")
     if key=="B737-800":
         winglet=vertices("tip")
+        reveal=vertices("nose door reveal")
+        require(np.ptp(reveal[:,0])>.84 and np.ptp(reveal[:,2])>2. and
+                all(nodes[i]["part"]==1 for i,chain in enumerate(names) if "nose door reveal" in chain),
+                "painted nose-door return must stay with the forward fuselage")
         outboard=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]["ribs"][-1]
         for sign in (-1,1):
             joint=winglet[np.abs(winglet[:,0]*sign-outboard[0])<.001]
@@ -809,6 +813,15 @@ def check(key):
             require(all(i<0 or "ventral keel" not in names[i] for i in hits),"fin fills trailing clearance")
     if key=="B737-800":
         for side in [-1,1]:
+            # The NG leaves the wheels exposed on the underside, but a
+            # side view should meet the outboard return before the tyre.
+            angles=np.arange(36)*np.pi/18
+            wheels=cast([[side*(1.10+.34*np.cos(a)),-3.2,1.872+.34*np.sin(a)]
+                         for a in angles],[0,1,0])
+            require(all(i>=0 and "hub" in names[i] for i in wheels),"main wheel hidden by a false belly cover")
+            lateral=cast([[side*3.36,y,z] for z in np.linspace(1.45,2.29,23)
+                          for y in np.linspace(-2.071,-1.97,6)],[-side,0,0])
+            require(all(i>=0 and "wheel" not in names[i] for i in lateral),"main tyre projects beyond the side return")
             hits=cast([[side*x,-3.3,z] for x in np.arange(2.1,2.81,.013)
                        for z in np.arange(1.3,2.43,.013)],[0,1,0])
             require(not any(i>=0 and "gear swing" in names[i] for i in hits),"strut through closed wing door")

@@ -60,8 +60,9 @@ export function tigerFrames(parent:T.Group,side:number,skin:Height,wall:Paint,fi
     };
     for(let k=0;k<cuts.length-1;++k){
       const a=cuts[k],b=cuts[k+1];
-      quad(structure,wall,[flange(a),flange(b),support(b),support(a)]);
-      quad(structure,finish,[sill(a),sill(b),flange(b),flange(a)]);
+      const [u,v]=fore===(side>0)?[a,b]:[b,a];
+      quad(structure,wall,[flange(u),flange(v),support(v),support(u)]);
+      quad(structure,finish,[sill(u),sill(v),flange(v),flange(u)]);
     }
   }
 }

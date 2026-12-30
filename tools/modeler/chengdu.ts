@@ -140,7 +140,9 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
   if(!nose){
     const ix=side*.057,iy=j7SkinY(ix,pos[2]);
     const inner=innerLeaf=group(parent,"inner leaf",[ix,iy,pos[2]]);
-    contourPanel(inner,p.covers[1],p.strut,[ix,iy,pos[2]],ix+side*.009,side*.583,a,b,j7SkinY,.011,22,28);
+    // Align the free edge with the outer panel's inner station. Keep
+    // the 8 mm running gap for the opposing doors clear of the flap.
+    contourPanel(inner,p.covers[1],p.strut,[ix,iy,pos[2]],ix+side*.009,side*.590,a,b,j7SkinY,.011,22,28);
     door.userData.motion={closed_y:dy,open_rad:Math.abs(leg.door.angle_deg)*Math.PI/180,door_axis:[0,0,1],unseat_m:0.};
     inner.userData.motion={closed_y:iy,open_rad:leg.leaves![0].angle_deg*Math.PI/180,
       door_axis:[0,0,1],unseat_m:.058,spans_root:true};
@@ -199,9 +201,28 @@ export class Chengdu {
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
     noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
+    // Return the upper sill over the lip of the closed panel. Keep
+    // the lower opening full size for the wheel and steering fork.
+    const lip=group(fore,"nose door reveal");
+    for(const side of [-1,1])for(let j=0;j<44;j++){
+      const edge=(k:number,outer:boolean):V=>{
+        const z=lerp(-4.701,-3.304,k/44);
+        const x=(outer?.184:.165)*side;
+        return [x,j7SkinY(x,z)+(outer?.002:.024),z];
+      };
+      quad(lip,p.frame,[edge(j,true),edge(j,false),edge(j+1,false),edge(j+1,true)]);
+    }
     // Keep the upper return down to the first full wing rib. Removing
     // the barrel to the top of the fork slot left a slit above the wing.
     for(const side of [-1,1])openWell(midSkin,handed(side,[.06,-.72,.26],[1.40,-.22,1.16]),true);
+    const jamb=group(center,"main bay reveal");
+    for(const s of [-1,1])for(let j=0;j<38;j++){
+      const edge=(i:number,x:number):V=>{
+        const z=lerp(.257,1.168,i/38);
+        return [s*x,j7SkinY(s*x,z)+.023,z];
+      };
+      quad(jamb,p.frame,[edge(j,.05),edge(j,.076),edge(j+1,.076),edge(j+1,.05)]);
+    }
     // Carry the inboard rolled lip past the door end frames. Matching
     // the last door cross section closes the notch below the wing root.
     for(const side of [-1,1])for(const end of [-1,1]){
@@ -309,8 +330,10 @@ export class Chengdu {
       [-6.66,.442,-.408,.438,0,.97],[-6.45,.418,-.384,.414,0,.97],
       [-5.65,.395,-.362,.392,0,.97],[-4.758,.37,-.337,.367,0,.97],
     ];
-    loft(fore,p.plain,lipRows.slice(0,3),44);
-    loft(fore,p.darkMetal,lipRows.slice(2),44);
+    // Trace the rolled leading lip from its throat outward, and the
+    // duct from the rear forward, so its normals face the open passage.
+    loft(fore,p.plain,lipRows.slice(0,3).reverse(),44);
+    loft(fore,p.darkMetal,lipRows.slice(2).reverse(),44);
     disc(fore,p.cavity,[0,.015,-4.758],.373,44).rotation.y=Math.PI;
     // Supersonic nose shock cone housing KLJ-6E radar — translates along Z with Mach!
     const cone=group(fore,"intake cone",[0,.015,-6.20]);

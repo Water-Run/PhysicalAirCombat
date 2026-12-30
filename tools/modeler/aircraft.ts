@@ -12,7 +12,7 @@ import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
-import {jetPipe,landingGear,parked,stores,type Animate,type JetPose} from "./mechanics";
+import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
 import profiles from "../../data/aircraft.json";
@@ -56,7 +56,9 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     }
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
     seatAperture([fore,barrel],eye);
-    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44);
+    // The pointed upper cheek reaches its lowest section at the
+    // forward end of the Tigershark bay. Retain the full tyre aperture.
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.);
     if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
@@ -102,8 +104,8 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     ring(tail,paint.frame,[0,-.297,4.69],.142,.012,36);
   }
   if(!mig)for(const s of [-1,1])
-    quad(tail,paint.plain,[[s*.185,-.392,3.146],[s*.205,-.407,4.79],
-                           [s*.218,-.702,4.683],[s*.213,-.71,4.46]]);
+    ventralStrake(tail,paint.plain,[s*.185,-.392,3.146],[s*.205,-.397,4.79],
+                  [s*.218,-.702,4.683],[s*.213,-.71,4.46]);
   if (!shark) {
     // Keep the ventral blade antenna clear of the aft-retracting nose gear bay.
     const az=mig?-3.8:-1.425;
@@ -346,6 +348,9 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     const end=hull[p.id].at(-1)!;
     loft(motor,p.darkMetal,[end,[5.364,.448,-.337,.559]],48);
     hoop(motor,p.darkMetal,end,.015);
+    // Roll the outer lip back to the inside of the liner. Keep the
+    // centre of the pipe and the moving nozzle entirely open.
+    rod(motor,p.heat,[0,.111,5.331],[0,.111,5.352],.463,.381,72,true);
   }
 }
 
@@ -646,8 +651,16 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
       const g=j<plan.division?roots:tips,a=plan.ribs[j],b=plan.ribs[j+1];
       const at=(f:number,q:number):V=>[s*lerp(a[0],b[0],f),lerp(a[3],b[3],f),
         lerp(lerp(a[1],a[2],q),lerp(b[1],b[2],q),f)];
-      for(const q of [.185,.419,.686])rod(g,p.steel,at(0,q),at(1,q),.022,.017,8);
-      for(const f of [0,.333,.667])rod(g,p.frame,at(f,.146),at(f,.725),.014,.014,6);
+      // A constant 22 mm flange used to emerge through the thin
+      // outboard sections of the F-20. Follow both terminal ribs.
+      const radius=(f:number,nominal:number,scale:number)=>id==="F-20"?
+        Math.min(nominal,scale*lerp(a[4],b[4],f)):nominal;
+      for(const q of [.185,.419,.686]){
+        const scale=q>.55?.164:.234;
+        rod(g,p.steel,at(0,q),at(1,q),radius(0,.022,scale),radius(1,.017,scale),8);
+      }
+      for(const f of [0,.333,.667])
+        rod(g,p.frame,at(f,.146),at(f,.725),radius(f,.014,.194),radius(f,.014,.143),6);
       if(wide){
         // Carry the spar webs into the root. The outboard flanges taper
         // with the thinning wing section, clear of the tip light.
@@ -781,7 +794,8 @@ export function equipment(parts:T.Group[],p:Paints<any>,id:AircraftId|"F-15C"|"J
       rod(unit,p.darkMetal,pickup,[pickup[0],0,pickup[2]],.052);
       line(unit,p.chrome,[pickup,[pickup[0],0,-d*.64],[-sign*w*1.13,0,-d*.7]],.013,6,4);
     }else if(key.startsWith("hydraulic")){
-      rod(unit,p.steel,[0,0,-d],[0,0,d*.66],h*.86,h*.86);
+      // The F-5A casing tapers below the rear constant-chord hinge.
+      rod(unit,p.steel,[0,0,-d],[0,0,d*.66],h*.86,h*(id==="F-5A"?.565:.86));
       for(const side of [-1,1]){
         const x=w*.53*side;
         line(unit,side<0?p.heat:p.chrome,[[x,0,-d],[x,0,d*.83],[0,0,d],[0,0,d*.56]],.011,7,4);
