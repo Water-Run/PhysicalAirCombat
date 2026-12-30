@@ -2,6 +2,7 @@
 #include <aircombat/flight.hpp>
 #include "aircraft/av90.inc"
 #include "frame_jobs.hpp"
+#include "participants.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -212,6 +213,7 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
+    mission.validate_participants();
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
         mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>unsigned(Weather::cyclone) || unsigned(mission.scenario)>unsigned(Scenario::acm))
@@ -235,20 +237,22 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(!first.allowed())throw std::invalid_argument("Insufficient clearance for selected flight path");
     const bool map_start=mission.airborne && mission.airborne->location.has_value();
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
-                      double right,double alt,double course,double tas,bool approach=false) -> AircraftSlot& {
+                      double right,double alt,double course,double tas,bool approach=false,
+                      const ParticipantStart* planned=nullptr) -> AircraftSlot& {
         const auto& spec=airframe(model);
         if(exercise && (spec.role==Role::liner || spec.role==Role::transport))
             throw std::invalid_argument("Passenger aircraft cannot occupy an air exercise slot");
         Start s;
         s.aircraft=model;
-        const auto g=mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
+        const auto g=planned?planned->point:mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
         s.latitude_deg=g.lat; s.longitude_deg=g.lon;
         s.ground_m=ground.surface(g.lat,g.lon);
         s.heading_deg=wrap_deg(course);
         s.airborne=alt>0; s.hot=scenario!=Scenario::cold || s.airborne;
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
-        if(slots.empty() && !from_ground && (mission.test.kind==TestConditions::Kind::off || runway_trial)){
+        if(planned)s.altitude_m=planned->point.alt;
+        else if(slots.empty() && !from_ground && (mission.test.kind==TestConditions::Kind::off || runway_trial)){
             s.latitude_deg=first.point.lat;s.longitude_deg=first.point.lon;
             s.altitude_m=first.point.alt;s.ground_m=first.ground;
             s.heading_deg=wrap_deg(first.heading);
@@ -264,7 +268,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.pressure_hpa=mission.pressure_msl;
         Avionics a;
         auto aircraft_mission=mission;
-        if(!slots.empty()){
+        if(planned){
+            const auto& member=mission.participants.at(slots.size());
+            member.configure(aircraft_mission);
+            s.fuel=member.fuel;
+            s.tas_mps=planned->speed;
+        }else if(!slots.empty()){
             // Trial targets, formation pilots and remote players retain
             // their own launch rules. The opposing AI uses its own fit.
             if(team==1 && control==Control::computer && air_encounter(scenario) &&
@@ -315,7 +324,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         }
         const int id=int(slots.size());
         auto obj=std::make_unique<AircraftSlot>(id,team,control,root_,s,aircraft_mission);
-        if (approach){
+        if(planned){
+            obj->task.leader=planned->leader;
+            if(planned->leader>=0)obj->task.formation_offset=planned->offset;
+            obj->task.planned_loadout=aircraft_mission.loadout;
+            obj->task.waypoint=Frame(planned->heading,0.,0.).world({0.,0.,-34000.}).added_to(g);
+        }else if(approach){
             obj->commands.gear_down=true;
             obj->commands.flaps=.5;
             obj->task.waypoint=runway.point(195.);
@@ -332,6 +346,20 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         slots.push_back(std::move(obj));
         return *slots.back();
     };
+    if(!mission.participants.empty()){
+        const auto starts=participant_starts(mission,first,ground,scenery_);
+        for(size_t i=0;i<starts.size();++i){
+            const auto& slot=mission.participants[i];
+            const auto& pose=starts[i];
+            add_slot(slot.aircraft,slot.control,slot.team,0.,0.,pose.point.alt,
+                     pose.heading,pose.speed,false,&pose);
+        }
+        check_spawn_clearance(slots);
+        practice=runway.point(12700.,-460.);
+        practice.alt=ground.surface(practice.lat,practice.lon);
+        for(const auto& slot:slots)record("spawn",*slot);
+        return;
+    }
     for(int i=0;i<mission.players;++i) {
         const bool opposing=scenario==Scenario::duel && (i%2);
         const bool landing=scenario==Scenario::approach;
@@ -450,6 +478,8 @@ void World::issue(int id,const InputFrame& input) {
 }
 void World::set_control(int id,Control driver){
     auto& a=at(id);
+    if(!mission.participants.empty() && driver!=Control::computer && (id || driver!=Control::pilot))
+        throw std::invalid_argument("Only slot 0 can be a local pilot");
     if(driver!=Control::computer && !a.modes)throw std::invalid_argument("AI-only aircraft");
     a.control=driver;
     std::erase_if(buttons_,[&](const auto& b){return b.slot==id;});
@@ -1589,6 +1619,19 @@ void World::static_contact(AircraftSlot& a){
 void World::update_objectives() {
     const auto& p=*slots.front();
     if(objective!=0)return;
+    if(!mission.participants.empty() && air_encounter(mission.scenario)){
+        // A camera anchor does not occupy a separate pilot seat. Losing
+        // slot zero does not retire the rest of the observed formation.
+        const AircraftSlot* present[2]{};
+        for(const auto& slot:slots)if(slot->alive() && !slot->escape.launched && !present[slot->team])
+            present[slot->team]=slot.get();
+        if(!present[0])objective=-1;
+        else if(!present[1]){
+            objective=1;
+            record("complete",*present[0]);
+        }
+        return;
+    }
     if(!p.alive()||p.escape.launched){objective=-1;return;}
     switch(mission.scenario){
     case Scenario::cold: case Scenario::runway:

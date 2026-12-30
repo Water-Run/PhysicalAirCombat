@@ -163,12 +163,14 @@ void World::decide(AircraftSlot& a){
             Vec right=forward.cross({0,1,0});
             const auto& start=mission.airborne;
             const double side=a.id%2?1.:-1.;
-            const Vec error=delta-forward*(start?start->trail:154.)+right*(side*(start?start->lateral:142.));
+            const auto station=task.formation_offset.value_or(Vec{
+                side*(start?start->lateral:142.),side*(start?start->step:9.),start?start->trail:154.});
+            const Vec error=delta-forward*station.z+right*station.x;
             const double cross=error.dot(right), along=error.dot(forward);
             desired_heading=std::atan2(forward.x,-forward.z)/radians+std::clamp(.093*cross,-32.,32.);
             desired_speed=std::clamp(leader->velocity.length()+along*.109,112.,
                                      start?std::max(268.,start->speed+18.):268.);
-            desired_height=std::max(peak+370.,leader->position.alt+side*(start?start->step:9.));
+            desired_height=std::max(peak+370.,leader->position.alt+station.y);
             task.waypoint=leader->position;
         } else {
             task.behavior="rejoin";

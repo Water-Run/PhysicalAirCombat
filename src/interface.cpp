@@ -44,6 +44,37 @@ int optional_index(const json& j,const char* key,int fallback,int hi) {
     return it==j.end()?fallback:integer(*it,0,hi);
 }
 
+template<class Configuration>
+void read_stations(const json& j,Configuration& m){
+    const auto& spec=airframe(m.aircraft);
+    if(auto it=j.find("stations");it!=j.end()){
+        if(!it->is_array() || (it->size()!=standard_stations && int(it->size())!=spec.station_count()))
+            throw std::invalid_argument("Station count incompatible with airframe");
+        auto& fit=m.fit.emplace();
+        fit.fill(Weapon::none);
+        for(int i=0;i<int(it->size());++i){
+            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            if(!Avionics::accepts(spec,i,w))
+                throw std::invalid_argument("Store incompatible with selected station");
+            fit[i]=w;
+        }
+    }
+    m.center_tank=Weapon(optional_index(j,"centerTank",0,int(Weapon::count)-1));
+    if(m.center_tank!=Weapon::none && !Avionics::accepts(spec,spec.center_index(),m.center_tank))
+        throw std::invalid_argument("Incompatible centreline tank");
+    if(auto it=j.find("wingTanks");it!=j.end()){
+        if(!it->is_array() || it->size()!=2)throw std::invalid_argument("Expected a left/right tank pair");
+        for(int i=0;i<2;++i){
+            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            if(w!=Weapon::none && (spec.center_index()==spec.station_count() ||
+                    !Avionics::accepts(spec,spec.station_count()+i,w)))
+                throw std::invalid_argument("Incompatible wing tank carrier");
+            m.wing_tanks[i]=w;
+        }
+    }
+    if(j.contains("externalFuel"))m.external_fuel=scalar(j.at("externalFuel"),0.,1.);
+}
+
 Mission parse_mission(const json& j) {
     if(!j.is_object()) throw std::invalid_argument("Expected mission settings");
     Mission m;
@@ -122,33 +153,24 @@ Mission parse_mission(const json& j) {
     }
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
-    const auto& spec=airframe(m.aircraft);
-    if(auto it=j.find("stations");it!=j.end()){
-        if(!it->is_array() || (it->size()!=standard_stations && int(it->size())!=spec.station_count()))
-            throw std::invalid_argument("Station count incompatible with airframe");
-        auto& fit=m.fit.emplace();
-        fit.fill(Weapon::none);
-        for(int i=0;i<int(it->size());++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
-            if(!Avionics::accepts(spec,i,w))
-                throw std::invalid_argument("Store incompatible with selected station");
-            fit[i]=w;
+    if(const auto it=j.find("participants");it!=j.end()){
+        if(!it->is_array() || it->size()<2 || it->size()>8)
+            throw std::invalid_argument("Expected 2 to 8 local participants");
+        for(const auto& row:*it){
+            if(!row.is_object())throw std::invalid_argument("Expected a participant object");
+            auto& member=m.participants.emplace_back();
+            member.aircraft=row.at("aircraft").get<std::string>();
+            member.team=integer(row.at("team"),0,1);
+            member.control=Control(optional_index(row,"control",int(Control::computer),int(Control::computer)));
+            member.loadout=optional_index(row,"loadout",0,3);
+            member.fuel=scalar(row.value("fuel",.75),0.,1.);
+            if(row.contains("rightM"))member.right_m=scalar(row.at("rightM"),-12500.,12500.);
+            if(row.contains("trailM"))member.trail_m=scalar(row.at("trailM"),-12500.,12500.);
+            if(row.contains("upM"))member.up_m=scalar(row.at("upM"),-3000.,3000.);
+            if(row.contains("speedMps"))member.speed_mps=scalar(row.at("speedMps"),105.,405.);
+            read_stations(row,member);
         }
-    }
-    m.center_tank=Weapon(optional_index(j,"centerTank",0,int(Weapon::count)-1));
-    if(m.center_tank!=Weapon::none && !Avionics::accepts(spec,spec.center_index(),m.center_tank))
-        throw std::invalid_argument("Incompatible centreline tank");
-    if(auto it=j.find("wingTanks");it!=j.end()){
-        if(!it->is_array() || it->size()!=2)throw std::invalid_argument("Expected a left/right tank pair");
-        for(int i=0;i<2;++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
-            if(w!=Weapon::none && (spec.center_index()==spec.station_count() ||
-                    !Avionics::accepts(spec,spec.station_count()+i,w)))
-                throw std::invalid_argument("Incompatible wing tank carrier");
-            m.wing_tanks[i]=w;
-        }
-    }
-    if(j.contains("externalFuel"))m.external_fuel=scalar(j.at("externalFuel"),0.,1.);
+    }else read_stations(j,m);
     m.opponent=j.value("opponent",m.opponent);
     m.wingman=j.value("wingman",m.wingman);
     m.opposing_wingman=j.value("opposingWingman",std::string{});
@@ -170,7 +192,8 @@ Mission parse_mission(const json& j) {
         start.separation=scalar(it->value("separation",5025.),600.,32000.);
         start.offset=scalar(it->value("offset",475.),-12500.,12500.);
         if(it->contains("latitude") || it->contains("longitude") || it->contains("heading")){
-            if(m.scenario!=Scenario::free || !it->contains("latitude") || !it->contains("longitude"))
+            if((m.scenario!=Scenario::free && m.participants.empty()) ||
+               !it->contains("latitude") || !it->contains("longitude"))
                 throw std::invalid_argument("A map start requires a complete free-flight position");
             // departure() tests the actual heading, speed and lateral clearance.
             // A fixed degree inset rejected inward flights near the chart edge.
@@ -201,6 +224,7 @@ Mission parse_mission(const json& j) {
         m.temperature=scalar(j.at("temperature"),-80.,65.);
         m.pressure_msl=scalar(j.at("pressure_msl"),820.,1100.);
     }
+    m.validate_participants();
     if(m.players==0 || m.hour>=24 || m.hour<0 || m.fuel<0 || m.fuel>1)
         throw std::invalid_argument("Invalid scenario options");
     return m;
@@ -469,6 +493,11 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
+    if(a.task.planned_loadout>=0){
+        result["control"]=int(a.control);
+        result["loadout"]=a.task.planned_loadout;
+        result["leader"]=a.task.leader;
+    }
     if(a.spec.id=="B737-800")result["tailIncidence"]=rounded(a.structure.tail_incidence(),1.e7);
     if(strut_instrumented(a.spec)){
         // The peer rig and ACR require the same piston, tyre and end-buffer
@@ -912,6 +941,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     const auto& a=w.at(id);
     json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
+    if(!w.mission.participants.empty()){
+        frame["allAI"]=w.observing();
+        director|=w.observing();
+    }
     if(!split){
         flight_readings(frame,w,id);
         flight_visuals(frame,w,id,remote);
@@ -1468,7 +1501,7 @@ struct Session {
             world=std::make_unique<World>(model_root,terrain,m);
             encoders.reset();
             stand.reset();
-            auto result=view(*world,0,false,0,visible);
+            auto result=view(*world,0,!m.participants.empty() && request.value("director",false),0,visible);
             if(request.value("archive",false))result["members"]=inspect_components(world->at(0));
             return result;
         }
@@ -1486,7 +1519,11 @@ struct Session {
             // sessions remain a single-threaded reference path.
             w.advance(count,recording && w.slots.size()>1?workers():nullptr);
         };
-        if(op=="frame" && id==0 && !a.modes && w.mission.test.kind!=TestConditions::Kind::off){
+        if(op=="frame" && w.observing()){
+            // The camera can follow any slot without becoming a pilot.
+            // Keep ordinary local frame and recording requests usable.
+            advance(optional_index(request,"steps",1,7200));
+        }else if(op=="frame" && id==0 && !a.modes && w.mission.test.kind!=TestConditions::Kind::off){
             // A laboratory subject has no pilot seat. Observe the solved
             // trajectory without applying live cockpit actions to an AI rig.
             advance(optional_index(request,"steps",1,7200));

@@ -28,7 +28,7 @@ if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
-    src/external_fuel.cpp src/propeller.cpp)
+    src/external_fuel.cpp src/propeller.cpp src/participants.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
   else()
@@ -231,6 +231,9 @@ if(BUILD_TESTING)
     if(TARGET aircombat_host AND NOT CMAKE_CROSSCOMPILING)
       add_test(NAME interface COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_interface.py $<TARGET_FILE:aircombat_host>)
+      add_test(NAME local_participants COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_participants.py $<TARGET_FILE:aircombat_host>)
+      set_tests_properties(local_participants PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     endif()
   endif()
   find_program(NODE_EXECUTABLE node)

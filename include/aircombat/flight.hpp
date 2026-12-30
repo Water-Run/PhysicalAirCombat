@@ -125,6 +125,21 @@ struct AirStart {
     bool sea_level=false;
     bool fixed_altitude=true; // Old recordings used an automatic rise.
 };
+
+struct Mission;
+// A local formation slot owns its fuel and installed load. Offsets are
+// relative to its own leader, in right/up/aft metres.
+struct Participant {
+    std::string aircraft;
+    int team=0,loadout=0;
+    Control control=Control::computer;
+    double fuel=.75,external_fuel=1.;
+    std::optional<std::array<Weapon,max_stations>> fit;
+    Weapon center_tank=Weapon::none;
+    std::array<Weapon,2> wing_tanks{};
+    std::optional<double> right_m,trail_m,up_m,speed_mps;
+    void configure(Mission&)const;
+};
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
@@ -155,6 +170,8 @@ struct Mission {
     TestConditions test{};
     std::optional<AirStart> airborne;
     double final_distance_m=6800.;
+    std::vector<Participant> participants;
+    void validate_participants();
 };
 
 struct Departure {
@@ -274,6 +291,8 @@ struct TaskState {
     std::string behavior="manual";
     double time_in_state=0;
     int leader=-1, waypoint_index=0;
+    int planned_loadout=-1;
+    std::optional<Vec> formation_offset;
     int hits=0, defeats=0, score=0;
     bool landed=false, assigned_target=false;
     double last_ground_speed=0;
@@ -562,6 +581,9 @@ public:
     bool practice_hit=false;
     int objective=0;
     double time() const {return (tick+input_phase_)*step_dt;}
+    bool observing()const{
+        return !mission.participants.empty() && !slots.empty() && slots.front()->control==Control::computer;
+    }
     AircraftSlot& at(int id);
     void command(int id,std::string_view key,double value=1);
     // Fractions refer to the next outer step. The unstamped path is
