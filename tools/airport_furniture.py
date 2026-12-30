@@ -78,6 +78,7 @@ def vehicle(site,x,z,turn=0.,*,coach=False,paint="edf0e8",deck=None):
         size=10.8 if coach else 4.2
         width=2.53 if coach else 1.87
         cap=3.2 if coach else 1.57
+        detailed=site.key in ("terminal_vhhh","terminal_zgsz")
         if deck is None:site.clearance(0.,0.,size,width)
         site.box(0.,cap*.35,0.,size,cap*.47,width,paint,PLAIN,solid=True)
         site.box(-size*.035,cap*.748,0.,size*(.94 if coach else .65),cap*.361,
@@ -87,8 +88,32 @@ def vehicle(site,x,z,turn=0.,*,coach=False,paint="edf0e8",deck=None):
         with site.detail():
             for side in (-1.,1.):
                 for axle in (-1.,1.):
-                    site.box(axle*size*.315,.32,side*width*.452,.671,.68,.248,"24282a",PLAIN)
+                    if detailed:
+                        radius=.431 if coach else .317
+                        x=axle*size*.315
+                        y=radius*cos(pi/10.)+.082
+                        def wheel(lip):
+                            return [(x+radius*cos(j*pi/5.),y+radius*sin(j*pi/5.),lip*width*side)
+                                    for j in range(10)]
+                        site.loft(wheel(.418),wheel(.511),"24282a",PLAIN)
+                        site.face(wheel(.418),"272928")
+                        site.face([(x+radius*.53*cos(j*pi/4.),y+radius*.53*sin(j*pi/4.),
+                                   width*.516*side)for j in range(8)],"a5aaa7")
+                    else:
+                        site.box(axle*size*.315,.32,side*width*.452,.671,.68,.248,"24282a",PLAIN)
                 site.box(size*.496,.62,side*width*.332,.082,.17,.284,"fff0bc",LAMP)
+                if detailed:
+                    site.box(-size*.501,.747,side*width*.395,.06,.151,.241,"c54237",PLAIN)
+                    if coach:
+                        for q in (.16,.345):
+                            site.box(q*size,1.497,side*width*.511,.158,2.16,.078,"bebfb8",PLAIN)
+                        if side>0.:site.box(-.06*size,3.282,0.,3.163,.222,1.747,"b8c5c6",LOUVRE)
+                        site.box(size*.439,2.063,side*width*.552,.181,.375,.274,"343f48",PLAIN)
+                        site.beam((size*.436,2.53,side*width*.472),
+                                  (size*.439,2.123,side*width*.55),.051,"58616a")
+                    else:
+                        site.box(-.22*size,1.159,side*width*.481,.11,.579,.036,"b6bbba",PLAIN)
+                        site.box(.09*size,1.159,side*width*.481,.11,.579,.036,"b6bbba",PLAIN)
                 if coach:
                     site.box(0.,1.14,side*width*.5,size*.98,.437,.063,"397393",PLAIN)
                     for j in range(6):
@@ -122,47 +147,50 @@ def apron_stand(site,x,z,side,reach,*,jetway=False,slot=0):
             from airport_ramp import reserve
             reserve(site,start+3.2,0.)
         if jetway:
-            hatched(site,11.6,12.,14.8,5.2)
+            # In the apron frame +X runs aft, so +Z is the left door side.
+            access=1. if site.key in ("terminal_vhhh","terminal_zgsz") else -1.
+            hatched(site,11.6,-12.*access,14.8,5.2)
             for sign in (-1.,1.):
                 # Keep the shoulder clear around wing tips and equipment.
                 with site.at(start+2.4,0.,sign*(width-2.81),sign*43.):
                     line(site,0.,0.,7.24,.44,"c94438")
             with site.detail():
                 for ax in (3.43,4.84):
-                    site.box(ax,site.earth(ax,4.2)+.296,4.2,.47,.52,.536,"db6133",PLAIN)
-                    site.box(ax,site.earth(ax,4.2)+.403,4.2,.481,.102,.55,"efe8c6",PLAIN)
+                    z=-4.2*access
+                    site.box(ax,site.earth(ax,z)+.296,z,.47,.52,.536,"db6133",PLAIN)
+                    site.box(ax,site.earth(ax,z)+.403,z,.481,.102,.55,"efe8c6",PLAIN)
         for offset in (3.5,6.1):
             line(site,start+offset,1.,.44,3.38,"e6e7db")
-        line(site,start+2.25,-width,9.5,.45,"d84d39")
+        line(site,start+2.25,width*(access if jetway else -1.),9.5,.45,"d84d39")
         for sign in (-1.,1.):
             offset=width*sign
             line(site,start+d*.53,offset,d*.78,.45,"c94e42")
             line(site,start+d*.134,offset-sign*.99,.44,2.21,"c94e42")
         if jetway:
             # Landside joint and the enclosed rotating gallery are static.
-            level0=site.earth(1.,-9.1)
-            level1=site.earth(16.,-8.3)
+            level0=site.earth(1.,9.1*access)
+            level1=site.earth(16.,8.3*access)
             bridge=max(level0,level1)+4.14
-            site.box(1.51,bridge+1.6,-9.1,6.1,4.43,5.32,"b7c1bc",LOUVRE,solid=True)
-            site.box(9.,bridge+1.61,-9.1,13.7,3.29,4.2,"809fa9",GLASS,roof="d4d9d2",
+            site.box(1.51,bridge+1.6,9.1*access,6.1,4.43,5.32,"b7c1bc",LOUVRE,solid=True)
+            site.box(9.,bridge+1.61,9.1*access,13.7,3.29,4.2,"809fa9",GLASS,roof="d4d9d2",
                      roof_style=CANOPY,solid=True,floor=True)
-            site.box(16.16,bridge+1.51,-9.1,4.15,3.91,5.11,"909991",LOUVRE,solid=True,floor=True)
-            site.tube(15.7,level1-.46,-9.1,.559,bridge-level1+.83,"5b6062",PLAIN,6,solid=True)
-            site.box(13.8,bridge+3.54,-9.1,1.19,.74,2.76,"f2bf56",SCREEN)
-            if slot%3==0:vehicle(site,9.,8.3,90.,coach=True)
+            site.box(16.16,bridge+1.51,9.1*access,4.15,3.91,5.11,"909991",LOUVRE,solid=True,floor=True)
+            site.tube(15.7,level1-.46,9.1*access,.559,bridge-level1+.83,"5b6062",PLAIN,6,solid=True)
+            site.box(13.8,bridge+3.54,9.1*access,1.19,.74,2.76,"f2bf56",SCREEN)
+            if slot%3==0:vehicle(site,9.,-8.3*access,90.,coach=True)
             elif slot%3==1:
-                vehicle(site,12.2,7.2,0.,paint="eac25d")
+                vehicle(site,12.2,-7.2*access,0.,paint="eac25d")
                 with site.detail():
                     for j in range(2):
                         xx=8.3-3.36*j
-                        y=site.earth(xx,7.2)
-                        site.box(xx,y+.44,7.2,2.98,.47,1.49,"506370",PLAIN,solid=True)
-                        site.box(xx,y+1.21,7.2,2.63,1.2,1.43,"9eaab0",LOUVRE,solid=True)
-                        site.box(xx,y+1.81,7.2,2.71,.141,1.53,"cecbc1",PLAIN)
+                        y=site.earth(xx,-7.2*access)
+                        site.box(xx,y+.44,-7.2*access,2.98,.47,1.49,"506370",PLAIN,solid=True)
+                        site.box(xx,y+1.21,-7.2*access,2.63,1.2,1.43,"9eaab0",LOUVRE,solid=True)
+                        site.box(xx,y+1.81,-7.2*access,2.71,.141,1.53,"cecbc1",PLAIN)
             with site.detail():
                 for sign in (-1,1):
-                    site.box(15.7,level1+.41,-9.1+1.2*sign,1.11,.89,.616,"292e35",PLAIN)
-                site.box(17.4,bridge+1.56,-7.,2.55,3.3,1.64,"42565f",PLAIN)
+                    site.box(15.7,level1+.41,9.1*access+1.2*sign,1.11,.89,.616,"292e35",PLAIN)
+                site.box(17.4,bridge+1.56,7.*access,2.55,3.3,1.64,"42565f",PLAIN)
         elif reach>28.:
             vehicle(site,6.2,-6.1,90.,paint="e5b14d")
 

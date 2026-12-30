@@ -68,6 +68,25 @@ class Architecture(unittest.TestCase):
                 self.assertLess(abs(top-r["height"]),1.5,key)
         print(len(SPECS),"public landmarks and",contacts,"contact cells verified")
 
+    def test_futian_landmarks(self):
+        towers=[r for r in SPECS if r["key"].startswith("shenzhen_plaza_")]
+        self.assertEqual(len(towers),6)
+        for tower in towers:
+            self.assertEqual((tower["height"],tower["osm_height"]),(25.,20.))
+            self.assertEqual(tower["height_source"],"published")
+        self.assertEqual(sum(r["lon"]<114.0545 for r in towers),3)
+        self.assertEqual(sum(r["lon"]>114.0545 for r in towers),3)
+        exhibition=SITES["shenzhen_exhibition"]
+        self.assertIn("w146862823",exhibition["source"])
+        self.assertAlmostEqual(float(solids(exhibition)[:,:,1].max()),60.,delta=.3)
+        # The park replaces only estimated infill and has no fictitious
+        # solid floor extending over the local lakes.
+        park=SITES["shenzhen_lianhua"]
+        self.assertEqual(park["solids"][1],0)
+        self.assertIn("w41281446",park["source"])
+        self.assertGreater(len(park["clear"]),0)
+        self.assertGreater(len(geometry(park,"low")),10000)
+
     def test_courtyards(self):
         totals=Counter()
         regions={}

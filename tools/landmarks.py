@@ -204,10 +204,14 @@ def bake(target:Path,selected=None):
         stream.write(b"LM01")
         housing.write(b"CH01")
         for site in sites:
-            separate=site.key.startswith("community_") or getattr(site,"community_mesh",False)
+            # The secondary CH01 stream also carries the two large
+            # passenger complexes. All solids stay in the LM01 stream.
+            separate=(site.key.startswith("community_") or getattr(site,"community_mesh",False) or
+                      site.key in ("terminal_zgsz","terminal_vhhh"))
             row=site.dump(stream,housing if separate else stream)
             if separate:row["housing"]=True
             if getattr(site,"parked",None):row["parked"]=site.parked
+            if getattr(site,"boarding",None):row["boarding"]=site.boarding
             if hasattr(site,"source_block"):row["source_block"]=site.source_block
             print(f"{site.key:24s} {len(site.high.indices)//3:7d} / {len(site.low.indices)//3:6d} triangles, "
                   f"{len(site.blocks):5d} solids, top {row['top']:4d} m")

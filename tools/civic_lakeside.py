@@ -216,6 +216,8 @@ def grove_tree(s,x,z,scale,seed):
     material as solitary park trees, at substantially lower vertex cost."""
     rng=Random(seed*13+491)
     palette=("416438","305a31","667e45","53743d","456434","728244")
+    if s.key=="shenzhen_lianhua":
+        palette=("294c3b","355636","335737","486749","335738","50653d")
     h=4.63*scale
     r=3.37*scale
     with s.at(x,s.earth(x,z),z,(seed*137.5)%360.):

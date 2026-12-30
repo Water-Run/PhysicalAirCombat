@@ -295,15 +295,28 @@ def cloister(s,r):
 
 
 def pod(s,r):
-    """Keep the mapped 20 m structural height on the civic plaza."""
+    """A pair of three glass lanterns brackets the Shenzhen civic axis."""
     w,d,h=r["w"],r["d"],r["height"]
     s.clearance(0.,0.,w,d)
-    s.box(0.,(h-7.)*.5,0.,w*.949,h+5.,d*.944,"77a9b7",GLASS,solid=True)
-    for sign in (-1.,1.):
-        s.box(sign*w*.458,h*.471,0.,.706,h*.994,d*.96,"cacabe",STONE,solid=True)
-        for j in range(6):
-            s.box(0.,1.2+j*3.21,sign*d*.481,w*.918,.198,.234,"638394",LOUVRE)
-    s.box(0.,h-.492,0.,w,1.04,d,"b2bfc1",CANOPY,solid=True,floor=True)
+    low=min(-1.61,min(s.earth(x,z) for x,z in rect(w,d))-.36)
+    podium=2.47
+    s.paving(0.,0.,w+4.6,d+4.4,.314,"a5a29e",PAVING,6.)
+    s.box(0.,(low+podium)*.5,0.,w,podium-low,d,"947666",GRANITE,solid=True)
+    # Opal glass and steel returns, with a narrow service door in the plinth.
+    s.box(0.,(h-.21+podium)*.5,0.,w*.953,h-.21-podium,d*.966,
+          "9bc9d2",42,solid=True)
+    for side in (-1.,1.):
+        s.box(side*w*.482,(h+podium)*.5,0.,.514,h-podium,d,"486a7c",LOUVRE,solid=True)
+        s.box(0.,1.26,side*d*.501,1.16,2.23,.139,"51595a",LOUVRE)
+        for k in (0,1,2,3):
+            s.box(0.,podium+(h-podium)*k*.25,side*d*.486,w*.951,.148,.209,"6a939e",PLAIN)
+        with s.detail():
+            for k in range(-4,5):
+                s.box(k*w*.106,(podium+h)*.5,side*d*.482,.058,h-podium,.146,"89a9ab",PLAIN)
+            for k in (-1.,1.):
+                s.box(side*w*.481,(podium+h)*.5,k*d*.49,.112,h-podium,.142,"e9daae",LAMP)
+    s.box(0.,h-.14,0.,w+.095,.284,d+.121,"879ba2",CANOPY,solid=True,floor=True)
+
 
 
 BUILDERS={"church":church,"arcade":villa,"villa":villa,"cloister":cloister,"pod":pod}

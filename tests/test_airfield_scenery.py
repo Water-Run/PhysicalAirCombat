@@ -95,6 +95,44 @@ class AirportScenery(unittest.TestCase):
                     self.assertEqual(frame.size,size)
                     frame.verify()
 
+    def test_hub_cameras(self):
+        """Keep the mapped primary roof and both HK halls in the frame."""
+        from PIL import Image
+        photos=read(BOOK/"photos.json")
+        def xyz(local):
+            u,v,y=local
+            return np.array([v,y,-u],dtype=float)
+        for key in ("VHHH-07C","ZGSZ-15"):
+            code,end=key.split("-")
+            camera=photos[code+"-model"]["capture"]
+            self.assertEqual(camera["runway"],end)
+            eye=xyz(camera["local_eye"])
+            look=xyz(camera["local_target"])-eye
+            look/=np.linalg.norm(look)
+            right=np.cross(look,[0.,1.,0.])
+            right/=np.linalg.norm(right)
+            up=np.cross(right,look)
+            f=math.tan(math.radians(camera["fov"])*.5)
+            halls=[(np.array(h["footprint"]).reshape(-1,2),h["height"])
+                   for h in PLANS[key]["halls"]]
+            main=max(halls,key=lambda item:np.ptp(item[0][:,0]))
+            include=[main]
+            if code=="VHHH":include.extend((p,h)for p,h in halls if p[:,0].min()>4200.)
+            self.assertEqual(len(include),2 if code=="VHHH" else 1)
+            local=np.array([xyz((u,v,y)) for p,h in include for u,v in p for y in (0,h+12.)])-eye
+            depth=local@look
+            self.assertGreater(float(depth.min()),0.,code)
+            points=(local@np.array([right*9./16.,up]).T)/(depth*f)[:,None]
+            self.assertLess(float(np.abs(points).max()),.945,code)
+            self.assertGreater(float(np.ptp(points[:,0])),1.55,code)
+            plate=photos[code+"-apron"]
+            self.assertEqual(plate["capture"]["runway"],end)
+            self.assertTrue(all(plate[k]for k in ("name","caption","source","license","terms","year","artist")))
+            self.assertLess(plate["capture"]["local_eye"][2],40.)
+            with Image.open(BOOK/(code+"-apron.jpg"))as frame:
+                self.assertEqual(frame.size,(1920,1080))
+                frame.verify()
+
     def test_catalog(self):
         from collections import Counter
         index=read(BOOK/"catalog.json")
@@ -198,6 +236,7 @@ class AirportScenery(unittest.TestCase):
         sites=read(CITY/"landmarks.json")["sites"]
         seen=set()
         total=0
+        boardings=0
         with (CITY/"landmarks.lmk").open("rb") as stream:
             for site in sites:
                 if not site.get("parked"):continue
@@ -212,6 +251,10 @@ class AirportScenery(unittest.TestCase):
                 tree=sp.STRtree(outlines)
                 used=np.zeros(n,dtype=bool)
                 east,north=scales(site["lat"])
+                access={k:(r,p,h) for k,r,p,h in site.get("boarding",[])}
+                if key in ("terminal_zgsz","terminal_vhhh"):
+                    self.assertGreaterEqual(len(access),19,key)
+                    self.assertTrue(site.get("housing"),key)
                 for start,count in site["parked"]:
                     self.assertGreater(count,30)
                     self.assertLessEqual(start+count,n)
@@ -220,7 +263,39 @@ class AirportScenery(unittest.TestCase):
                     q=corners[start:start+count]
                     bbox=sp.convex_hull(sp.multipoints(q[:,:,[0,2]].reshape(-1,2)))
                     conflict=tree.query(bbox,predicate="intersects")
-                    self.assertFalse(((conflict<start)|(conflict>=start+count)).any(),key)
+                    foreign=conflict[(conflict<start)|(conflict>=start+count)]
+                    if start in access:
+                        # The bridge head lies in the empty triangle between
+                        # nose and wing tip. Only the boarding assembly can
+                        # enter that triangle. Inspect every individual hull
+                        # in it and reject any penetration of actual solids.
+                        ramp,post,head=access[start]
+                        self.assertLess(ramp,post)
+                        self.assertLess(post,head)
+                        self.assertLess(head,n)
+                        self.assertGreaterEqual(ramp,start+count)
+                        self.assertTrue(((foreign>=ramp)&(foreign<=head)).all(),key)
+                        cells=outlines[start:start+count]
+                        for i in range(ramp,head+1):
+                            self.assertGreater(float(sp.distance(cells,outlines[i]).min()),.08,key)
+                        def section(i):
+                            return q[i:i+8][:,[0,1,4,5]].mean(axis=(0,1))[[0,2]]
+                        # The fuselage starts at the nose, +X toward
+                        # the tail, +Z toward the front left entry door.
+                        nose=section(0)
+                        aft=section(8)-nose
+                        aft/=np.linalg.norm(aft)
+                        headpoint=corners[head].mean(axis=0)[[0,2]]-nose
+                        self.assertAlmostEqual(float(headpoint@aft),5.45,delta=.025)
+                        self.assertAlmostEqual(float(headpoint@[-aft[1],aft[0]]),5.37,delta=.025)
+                        for foot in corners[post:head]:
+                            x,y,z=foot[foot[:,1].argmin()]
+                            ground=surface(site["lat"]-z/north,site["lon"]+x/east)-site["base"]
+                            self.assertTrue(-.44<y-ground<.012,key)
+                            self.assertGreater(float(foot[:,1].max()),ground+2.,key)
+                        boardings+=1
+                    else:
+                        self.assertEqual(len(foreign),0,key)
                     wheels=[]
                     for block in q:
                         i=block[:,1].argmin()
@@ -234,7 +309,8 @@ class AirportScenery(unittest.TestCase):
         self.assertTrue({"terminal_zssm","terminal_zsqz","terminal_zgsz",
                          "terminal_vhhh","terminal_rctp"}<=seen)
         self.assertGreaterEqual(total,10)
-        print(total,"illustrative passenger aircraft checked in",len(seen),"scenes")
+        print(total,"illustrative passenger aircraft checked in",len(seen),"scenes,",
+              boardings,"front-left bridge contacts")
 
     def test_field_clearance(self):
         zones=read(CITY/"landmarks.json")["zones"]

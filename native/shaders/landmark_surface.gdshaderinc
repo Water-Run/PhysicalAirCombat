@@ -164,6 +164,17 @@ void fragment(){
         float colour=room_seed(floor(courses),seed);
         c*=.683+.139*joint+.301*mix(.5,colour,fine)+.13*(dirt.a-.5);
         rough=.89;
+    }else if(mat==42){
+        // Continuous light diffusers, without floor or apartment masks.
+        vec2 cells=p/vec2(1.393,1.389);
+        float glass_strip=panels(cells,vec2(.486,.481));
+        float vertical=.5+.5*cos(6.2831853*cells.x);
+        float chamber=.5+.5*sin(6.2831853*cells.y*.25);
+        c*=.722+.183*glass_strip+.08*vertical;
+        vec3 lantern=mix(vec3(.35,.77,.96),vec3(1.,.878,.722),chamber*.704);
+        light=night*lantern*(.471+.319*glass_strip+.142*vertical);
+        rough=.294;
+        metal=.156;
     }else if(mat==2 || mat==8 || mat==19){
         vec2 size=mat==2?vec2(.211,.324):(mat==8?vec2(.565,.227):vec2(1.25,.587));
         vec2 rows=p/size;

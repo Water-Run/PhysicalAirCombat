@@ -34,7 +34,8 @@ def banyan(s,x,z,scale,seed=0):
 
 
 def tree(s,x,z,scale,seed):
-    if s.key in ("west_lake","gulou_housing","gulou_riverside","gulou_yijin","luoxing","kaiyuan","zhenhai","lulei"):
+    if s.key in ("west_lake","gulou_housing","gulou_riverside","gulou_yijin","luoxing","kaiyuan",
+                 "zhenhai","lulei","shenzhen_lianhua","shenzhen_centre"):
         return grove_tree(s,x,z,scale,seed)
     y=s.earth(x,z)
     h=4.35*scale

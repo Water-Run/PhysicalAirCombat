@@ -48,9 +48,19 @@ def tiled(s,w,d,y,rise,finish="476356",fascia="a84f34",n=6):
     s.box(0.,y+rise-.13,0.,w*.432,.45,d*.065,"a98958",TILE,solid=True,floor=True)
 
 
-def deck(s,w,d,y,height,wood="953e2d",stone="bba890",*,columns=5):
-    """Shadowed inset doors behind a walkable perimeter gallery."""
-    s.box(0.,y+height*.457,0.,w*.728,height*.946,d*.626,"7e5239",
+def deck(s,w,d,y,height,wood="953e2d",stone="bba890",*,columns=5,canopy=None):
+    """Meet the rising soffit without protruding from the roof tiles."""
+    def reach_roof(x,z):
+        if not canopy:return height
+        wide,deep,eave,rise=canopy
+        u=min(1.,abs(2.*x/wide))
+        v=min(1.,abs(2.*z/deep))
+        t=min(1.,(1.-u)/.59,(1.-v)/.944)
+        edge=u*v/((1.-.59*t)*(1.-.944*t))
+        tile=eave+rise*t*(.48+.52*t)+rise*.24*edge**4*(1.-t)**2
+        return tile-y-.134
+    if canopy:height=canopy[2]-y
+    s.box(0.,y+height*.5,0.,w*.728,height,d*.626,"7e5239",
           WINDOW,roof="444640",roof_style=ROOF,solid=True)
     for face in range(4):
         with s.at(angle=face*90.):
@@ -59,7 +69,8 @@ def deck(s,w,d,y,height,wood="953e2d",stone="bba890",*,columns=5):
             bays=columns if face%2==0 else max(2,round(columns*d/w))
             for j in range(bays+1):
                 x=reach*.842*(j/bays-.5)
-                s.box(x,y+height*.486,z,.495,height*.973,.498,wood,PLAIN,solid=True)
+                support=reach_roof(x,z) if face%2==0 else reach_roof(z,x)
+                s.box(x,y+support*.5,z,.495,support,.498,wood,PLAIN,solid=True)
                 s.box(x,y+height*.884,z,1.09,height*.094,.894,"baa05f",SCREEN)
                 if j<bays:
                     a=x+reach*.842/bays*.5
@@ -90,8 +101,9 @@ def gallery(s,r):
         width=w*(1.-.143*k)
         depth=d*(1.-.185*k)
         start=floor+span*k
-        deck(s,width*.958,depth*.94,start,span*.715,
-             "ac4a34" if temple else "843b36",columns=4 if width>16. else 3)
+        deck(s,width*.958,depth*.94,start,span*.657,
+             "ac4a34" if temple else "843b36",columns=4 if width>16. else 3,
+             canopy=(width,depth,start+span*.657,span*.335))
         tiled(s,width,depth,start+span*.657,span*.335,
               "ad5634" if temple else "667771","b56d44",5)
         if k+1<stage:
@@ -163,13 +175,13 @@ def tengwang(s,r):
         w=43.9-4.73*k
         d=w*.841
         s.box(0.,level-.38,0.,w,.76,d,"d4bc97",STONE,solid=True,floor=True)
-        deck(s,w,d,level,9.3,columns=7)
+        deck(s,w,d,level,7.88,columns=7,canopy=(w*1.071,d*1.091,level+7.88,3.73))
         tiled(s,w*1.071,d*1.091,level+7.88,3.73,"3a776f",n=7)
         s.box(0.,level+10.75,0.,w*.68,4.79,d*.658,"754535",WINDOW,solid=True)
         for side in (-1.,1.):
             s.box(0.,level+7.45,side*d*.439,5.14,1.61,.32,"33473c",LOUVRE)
             s.box(0.,level+7.46,side*d*.452,3.87,.655,.23,"e4be74",SCREEN)
-    deck(s,26.,22.,48.7,5.7,columns=5)
+    deck(s,26.,22.,48.7,3.4,columns=5,canopy=(29.5,26.2,52.1,5.28))
     tiled(s,29.5,26.2,52.1,5.28,"46827c",n=7)
 
 

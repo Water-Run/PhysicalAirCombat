@@ -132,8 +132,8 @@ def gate_rows(s,polygons):
             b/=length
             anchor=ring.interpolate(address)
             if poly.contains(sp.Point(anchor.x+a,anchor.y+b)):a,b=-a,-b
-            x=anchor.x-b*9.1
-            z=anchor.y+a*9.1
+            x=anchor.x+b*9.1
+            z=anchor.y-a*9.1
             # Keep the entire public approach and forecourt accessible.
             if z<(-3960. if hk else -2780.):continue
             def local(u,v):
@@ -145,10 +145,22 @@ def gate_rows(s,polygons):
             if not hard.covers(sp.Polygon([point(*p) for p in corners])):continue
             # Guard against a gallery reaching across a recess and
             # leaving a gap at the actual terminal wall.
-            if not poly.intersects(sp.Point(*local(-.8,-9.1))):continue
+            if not poly.intersects(sp.Point(*local(-.8,9.1))):continue
             with s.at(x,0.,z,degrees(atan2(b,a))):
+                # Preserve a few occupied bays on each side of the main
+                # passenger hall before allocating distant satellite bays.
+                s.stand_group=(0 if a>-.17 else 1) if poly is polygons[0] else 2
+                # Slightly lighter slabs near each bridge, with a dark
+                # utility kerb and striped walkway under the facade.
+                s.paving(38.51,0.,72.,42.,.054,"989b9a" if i%3 else "8c928f",APRON,18.)
+                s.paving(4.55,0.,5.79,43.3,.063,"697474",LANE,14.)
+                for off in (1.95,7.31):line(s,off,0.,.279,43.9,"e7e1bc")
+                with s.detail():
+                    for k in range(5):
+                        line(s,4.41,-4.41+k*1.108,5.04,.458,"efecd8")
                 apron_stand(s,0.,0.,-1.,87.,jetway=True,slot=i)
-                if i%3==0:light_mast(s,8.5,17.1,16.7)
+                s.stand_group=None
+                if i%2==0:light_mast(s,8.5,17.1,16.7)
             keep.append(area)
             u,v=local(83.,0.)
             goal=spines[0 if a<0 else 1]
@@ -157,6 +169,38 @@ def gate_rows(s,polygons):
             if hard.covers(sp.LineString([point(u,v),point(goal,v)])):
                 line(s,(u+goal)*.5,v,abs(u-goal)+.17,.766)
     print(s.key,"supported passenger galleries",len(keep),flush=True)
+
+
+def service_edges(s,hk):
+    """Keep service traffic near the outer apron edge, clear of stands."""
+    long0,long1=(1477.,3967.) if hk else (392.,2783.)
+    side_a,side_b=(197.,1329.) if hk else (246.,1343.)
+    centre=-(long0+long1)*.5
+    length=long1-long0
+    for sign,x in ((-1.,side_a),(1.,side_b)):
+        s.paving(x,centre,10.,length,.077,"5d6367",LANE,15.)
+        # An uninterrupted outer taxi strip and apron shoulders in
+        # contrasting weathered concrete. All below the painted lines.
+        taxi=(1268. if sign>0. else 256.) if hk else (1279. if sign>0. else 319.)
+        s.paving(taxi,centre,43.,length,.059,"787f80",APRON,19.)
+        s.paving(taxi,centre,24.,length,.067,"676f72",APRON,16.)
+        s.clearance(x,centre,13.,length)
+        with s.detail():
+            for j in range(int(length/15.)):
+                line(s,x,centre+length*.5-7.5-15.*j,.265,5.83,"dadad7")
+        for k in (-1.,1.):
+            line(s,x+k*4.46,centre,.52,length,"f0e6cb")
+        for k in range(9):
+            z=-(long0+119.+(length-238.)*k/8.)
+            # A single convoy leaves a clear service path on the
+            # opposite side. Groups use solid coaches and grounded masts.
+            vehicle(s,x+sign*2.23,z,90.*sign,coach=True,
+                    paint=["7d9a9b","aec0ca","e6d7bf"][k%3])
+            if k%3==1:vehicle(s,x+sign*2.23,z+22.,90.*sign,paint="d2ad56")
+            light_mast(s,x+sign*7.85,z-27.,15.46)
+            with s.detail():
+                for j in range(3):
+                    line(s,x,z-16.+1.31*j,8.5,.501,"eae0cc")
 
 
 def complex_apron(s,field,fields,outlines,cab):
@@ -237,6 +281,7 @@ def complex_apron(s,field,fields,outlines,cab):
                     s.clearance((x+q)*.5,-u,q-x,23.)
                     line(s,(x+q)*.5,-u,q-x,.8)
                 for x in (1546.,1653.):hold(s,x,-u,18.)
+    service_edges(s,hk)
     gate_rows(s,polygons)
     # Place each lane in the strip's own local basis. Even a tiny
     # difference in bearing matters over a three-kilometre runway.

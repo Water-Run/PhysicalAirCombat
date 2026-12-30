@@ -89,15 +89,23 @@ def vault(s,r):
 
 def centre(s,r):
     """A broad, shallow wing roof spans separate volumes and an open plaza."""
+    from civic_streets import clip_streets
     w,d=r["w"],r["d"]
+    # A coarse elevation cell underneath the portico is an isolated
+    # low spot. Reference the surveyed apron corners, and run all piers
+    # and side walls down to the lowest sample below their own footprint.
+    floors=sorted(s.earth(x,z) for x in (-205.,-138.,135.,210.)for z in (-60.,51.))
+    s.base=round(s.base+floors[len(floors)//2],3)
+    bottom=base(s,w,d)
+    bottom=min(bottom,min(s.earth(x,z) for x in (-160.,-63.,-39.,0.,41.,69.,164.)for z in (-57.,0.,57.))-1.1)
     s.clearance(0.,0.,w,d)
     s.paving(0.,0.,w+3.,d+3.,.111,"adb2ad",PAVING,17.)
     for q in (-1.,1.):
         with s.at(q*146.,0.,4.):
-            s.box(0.,11.3,0.,158.,31.2,106.,"7699a5",GLASS,roof="7b8c90",roof_style=ROOF,solid=True)
+            s.box(0.,(bottom+26.9)*.5,0.,158.,26.9-bottom,106.,"7699a5",GLASS,roof="7b8c90",roof_style=ROOF,solid=True)
             for j in range(8):
                 x=(j-3.5)*20.2
-                s.box(x,14.6,-54.7,1.61,30.1,4.4,"c7cbbe",STONE,solid=True)
+                s.box(x,(bottom+29.65)*.5,-54.7,1.61,29.65-bottom,4.4,"c7cbbe",STONE,solid=True)
                 s.box(x,22.,-56.2,4.,1.,3.1,"d5e9df",SCREEN)
             for y in (8.,15.,22.,27.):
                 s.box(0.,y,-53.3,158.,.64,2.93,"b2cac7",FRAME)
@@ -105,7 +113,7 @@ def centre(s,r):
         for z in (-57.,57.):
             for j in range(7):
                 x=q*(70.+j*27.4)
-                s.box(x,13.,z,1.77,33.1,2.1,"dedecf",STONE,solid=True)
+                s.box(x,(bottom+29.55)*.5,z,1.77,29.55-bottom,2.1,"dedecf",STONE,solid=True)
         s.paving(q*154.,-70.,116.,9.,.231,"7e925d",LAWN,13.)
     # Broad civic walkway and sheltered stairs extend south from the
     # portico. Two rows of lamps and planted strips border the centre.
@@ -120,10 +128,38 @@ def centre(s,r):
             s.box(x,ground+6.29,z,.43,.31,.65,"f9df98",LAMP)
     # The coloured volumes are separate from the roof and leave a
     # clear corridor from the entrance to the transverse public axis.
-    s.tube(-37.,-4.,8.,21.2,73.8,"e09637",PLAIN,20,21.,solid=True)
+    # The six light towers flank the pedestrian deck. Their own glass
+    # pedestals use separately mapped positions and local heights.
+    s.paving(0.,-207.,143.,206.,.17,"b8b4a8",PAVING,12.)
+    for side in (-1.,1.):
+        s.paving(side*92.,-209.,38.,205.,.137,"688851",LAWN,11.)
+        s.paving(side*83.,-214.,16.,202.,.188,"9c9b94",PAVING,12.)
+        # One outer return connects all cross-aisles to both entrances.
+        route=[(side*91.,-112.)]
+        for k,span in enumerate((138.,179.,208.,227.,239.)):
+            z=-137.-k*42.
+            route.append((side*span,z))
+            s.paving(side*(span+87.)*.5,z,span-86.,5.19,.196,"aaa493",PAVING,11.)
+        route.extend([(side*207.,-325.),(side*131.,-316.),(side*88.,-316.)])
+        s.path(route,5.6,.205,"b4aa94")
+        for x in (19.,41.,65.):
+            s.paving(x*side,-214.,1.14,184.,.218,"8b867e",PAVING,12.)
+        for k in range(7):
+            z=-153.-k*24.
+            x=side*72.
+            earth=s.earth(x,z)
+            base_y=min(s.earth(x,z+offset) for offset in (-5.13,0.,5.13))-.33
+            s.box(x,(base_y+earth+.636)*.5,z,1.31,earth+.636-base_y,10.23,"85887f",STONE,solid=True)
+            with s.detail():s.box(x,earth+.677,z,1.39,.142,10.45,"ccbd97",STONE)
+    for k in range(9):
+        z=-135.-k*20.5
+        s.paving(0.,z,140.,.817,.214,"878884",PAVING,12.)
+    s.paving(0.,-316.,186.,5.2,.195,"9f9283",PAVING,11.)
+    clip_streets(s,397.)
+    s.tube(-37.,bottom,8.,21.2,69.8-bottom,"e09637",PLAIN,20,21.,solid=True)
     for y in (14.,29.,48.,65.):
         s.tube(-37.,y,8.,21.36,1.5,"ab722f",LOUVRE,20)
-    s.box(38.,32.1,8.,39.5,75.,41.4,"bb4a39",BRICK,roof="c0694f",roof_style=ROOF,solid=True)
+    s.box(38.,(bottom+69.6)*.5,8.,39.5,69.6-bottom,41.4,"bb4a39",BRICK,roof="c0694f",roof_style=ROOF,solid=True)
     for y in (49.,57.,65.):
         s.box(38.,y,-12.83,34.,2.91,.52,"8f7772",LOUVRE)
     def arc(t,v):
@@ -142,6 +178,106 @@ def centre(s,r):
                 s.beam(*edge,.493,"acc8cb",FRAME)
                 with s.detail():
                     s.beam(*pts[:2],.16,"bbe7dd",LAMP)
+
+
+def exhibition(s,r):
+    """U-shaped Shenzhen exhibition halls and the east–west gallery.
+
+    The 60 m roof apex is published by the venue. Bay spacing, sections
+    and glass framing are fitted to its ground plan. The cut-out in the
+    north elevation leaves a public forecourt in front of the atrium.
+    """
+    from civic_streets import clip_streets
+    w,d,h=r["w"],r["d"],r["height"]
+    bottom=base(s,w,d)
+    # Leave the two mapped water cells on the forecourt unobstructed.
+    import shapely as sp
+    # Keep estimated residences off the forecourt. Surveyed structures
+    # survive outside the nine separately occupied exhibition bays.
+    s.sources.append("w780197214")
+    s.open_ground=[sp.Polygon([(a,b) for a,_,b in
+                    [s.point((x,0.,z+12.)) for x,z in rect(596.,377.)]])]
+    s.paving(0.,-39.5,w,199.,.126,"aba79e",PAVING,14.)
+    s.paving(-2.,133.,35.,143.,.127,"a09e93",PAVING,12.)
+    s.paving(0.,173.,534.,51.,.127,"a09e93",PAVING,13.)
+    for side in (-1.,1.):s.paving(side*168.,107.,209.,84.,.126,"aba79e",PAVING,14.)
+    def room(x,z,width,depth,y,rise):
+        with s.at(x,0.,z):
+            s.clearance(0.,0.,width,depth)
+            s.box(0.,(y+bottom)*.5,0.,width-.83,y-bottom,depth-.81,
+                  "6d96a3",GLASS,roof="97a8ae",roof_style=ROOF,solid=True)
+            # Four bowed roof strips per 120 m-wide pavilion with
+            # continuous ridge lights. Each ruled span also bears loads.
+            strips=max(1,round(width/31.))
+            spacing=width/strips
+            for i in range(strips):
+                for k in range(4):
+                    a,b=k*.5-1.,k*.5-.5
+                    def point(t,side):
+                        return ((i+.5+.5*t)*spacing-width*.5,
+                                y+.38+rise*(1.-t*t),depth*.5*side)
+                    roof=[point(a,-1.),point(b,-1.),point(b,1.),point(a,1.)]
+                    s.loft([(u,y-.36,v)for u,_,v in roof],roof,
+                           "87989e",LOUVRE,roof="90b4bc" if k==1 else "ccd2ce",
+                           roof_style=ROOF,solid=True)
+                with s.detail():
+                    for side in (-1.,1.):
+                        u=spacing*(i+.5)-width*.5
+                        s.box(u,y*.513,side*depth*.498,1.96,y*1.079,1.93,"d2d6d3",STONE)
+                        for j in range(1,4):
+                            s.box(u,j*6.,side*depth*.499,spacing,.518,1.23,"aac1c4",FRAME)
+    # Service gallery 480 m long, with nine adjoining exhibition halls.
+    room(0.,-80.1,240.,106.,26.3,5.05)
+    for side in (-1.,1.):
+        room(side*207.,-80.1,118.,106.,26.3,5.05)
+        room(side*207.,83.,118.,117.,26.3,5.05)
+        room(93.5 if side>0. else -91.,83.,64.,117.,26.3,5.05)
+        # Each access road ends at z=130 m. Stop the return wall
+        # behind it and fit a dark recessed loading gate to that opening.
+        x=135. if side>0. else -133.
+        room(x,77.7,19.,101.4,21.7,2.8)
+        s.box(x,5.75,128.45,13.9,12.34,.34,"354349",LOUVRE,solid=True)
+        s.box(x,12.05,129.,17.44,.739,4.91,"8d9fa2",CANOPY,solid=True,floor=True)
+        for j,centre in enumerate((63.,101.,168.,218.)):
+            s.paving(side*centre,169.,29.,12.,.202,"678567",LAWN,7.)
+            with s.detail():
+                for k in (-1.,1.):
+                    u=side*centre+k*7.2
+                    floor=s.earth(u,154.)
+                    s.tube(u,floor-.42,154.,.172,6.8,"6c757b",PLAIN,6)
+                    s.box(u,floor+6.29,154.,.757,.31,.68,"e4d3a2",LAMP)
+        room(side*134.,-70.5,28.,87.,22.,2.44)
+    s.clearance(0.,0.,528.,54.)
+    s.box(0.,(bottom+31.)*.5,0.,528.,31.-bottom,54.3,"849ba8",GLASS,solid=True)
+    s.box(0.,16.,0.,529.,3.14,59.,"c6c8c3",CANOPY,solid=True,floor=True)
+    # A higher barrel vault marks the north entrance. Its deep end
+    # returns follow the same rise as the contact prisms.
+    s.clearance(0.,43.,117.,35.)
+    s.box(0.,(bottom+31.)*.5,43.,117.,31.-bottom,36.,"6e95a2",GLASS,solid=True)
+    for i in range(30):
+        x,y=i/15.-1.,(i+1)/15.-1.
+        def shell(t,side):
+            width=36.+25.*max(0.,1.-abs(t)*3.4)
+            return (264.*t,33.+(h-33.)*max(0.,1.-t*t)**2,width*side)
+        roof=[shell(x,-1.),shell(y,-1.),shell(y,1.),shell(x,1.)]
+        s.loft([(u,30.8,v) for u,_,v in roof],roof,"688f9f",GLASS,
+               roof="9cb8c4" if i%3 else "c9d4d5",roof_style=GRID,solid=True)
+        s.beam(roof[0],roof[3],.421,"c9cdcd",FRAME)
+        for j in (0,2):
+            s.beam(roof[j],roof[j+1],.39,"8aa5b1",FRAME)
+            with s.detail():s.beam(roof[j],roof[j+1],.136,"daeaff",LAMP)
+    # Entrance canopy, separate piers, and a raised deck approached by
+    # stairs. The toe of every flight meets a real terrain sample.
+    s.box(0.,15.7,70.,98.,1.26,22.,"b1c8ca",CANOPY,solid=True,floor=True)
+    for x in (-47.93,-24.,-11.,0.,11.,18.64,46.82):
+        s.box(x,(bottom+15.8)*.5,76.,1.47,15.8-bottom,1.61,"b8bfc3",STONE,solid=True)
+    s.box(0.,(bottom+7.5)*.5,70.,34.,7.5-bottom,21.,"9a9b97",STONE,solid=True)
+    toe=max(s.earth(u,103.)for u in (-8.,0.,8.))+.1
+    for j in range(22):
+        step=7.5+(toe-7.5)*j/22.
+        s.box(0.,(bottom+step)*.5,81.+j,16.,step-bottom,1.02,"adaca6",STONE,solid=True)
+    with s.detail():s.sign(r["title"],0.,23.14,61.35,3.61,180.,"e8e6d3")
+    clip_streets(s,382.)
 
 
 def museum(s,r):
@@ -216,4 +352,5 @@ def theatre(s,r):
 
 
 BUILDERS={"arena":oval,"dome":oval,"wave":vault,"pool":vault,"port":vault,
-          "centre":centre,"museum":museum,"library":museum,"theatre":theatre}
+          "centre":centre,"museum":museum,"library":museum,"theatre":theatre,
+          "exhibition":exhibition}

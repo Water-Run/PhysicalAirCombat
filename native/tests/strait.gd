@@ -135,7 +135,21 @@ func railway_archive()->bool:
             if not head:return false
         gauges[Vector2i(main,inner)]=true
     print("Railway chart ",chart.cells.size()," pages ",chart.stops.size()," stations, rail pairs ",gauges.size())
-    return gauges.size()==6 and chart.stops.size()>1000
+    # Compare the built rail heads to the gauges in the matching
+    # archive. The wider map adds 1,372 and 1,432 mm profiles.
+    var report:Variant=JSON.parse_string(FileAccess.get_file_as_string(data+"/city/railways.json"))
+    if not report is Dictionary or int(report.get("station_labels",-1))!=chart.stops.size():return false
+    var expected_pairs:={}
+    for key:String in report:
+        if not key.begins_with("gauge_") or not key.ends_with("_m") or float(report[key])<=0.:continue
+        var widths:=key.trim_prefix("gauge_").trim_suffix("_m").split("_")
+        if widths.size()<1 or widths.size()>2:return false
+        var first:=int(widths[0])
+        var second:=int(widths[1]) if widths.size()==2 else 0
+        var pair:=Vector2i(maxi(first,second),mini(first,second))
+        if not gauges.has(pair):return false
+        expected_pairs[pair]=true
+    return gauges.size()>=6 and gauges.size()==expected_pairs.size() and chart.stops.size()>1000
 
 func tunnel_archive()->bool:
     var base:=data+"/city/"
