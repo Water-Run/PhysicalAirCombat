@@ -356,6 +356,14 @@ func clean_shell()->void:
         "Mirage-2000-5":
             await shot("shell-inlets",Vector3(0,-.12,-2.08),Vector3(0.,.0,-9.52),-1.81)
             await shot("shell-quarter",Vector3(.723,-.087,-2.33),Vector3(.537,-.031,-4.56),25.)
+        "F-CK-1A":
+            for s in [-1,1]:
+                var rib:=Vector3(s*chart.plan.flap_start_m,.115,.609)
+                await shot("shell-root-"+str(s),rib,Vector3(0.,3.79,.0),-3.74)
+                await shot("shell-root-below-"+str(s),rib,Vector3(.0,-3.92,.0),-3.74)
+        "MiG-29A","J-12","F-15C":
+            var centre:=Vector3(.0,-.39,.244 if model=="J-12" else -.682)
+            await shot("shell-belly",centre,Vector3(0.,-6.3,.0),-3.15 if model=="J-12" else -5.95)
     cfg=previous
 
 func airliner()->void:
@@ -406,7 +414,8 @@ func run(models:PackedStringArray)->void:
             failed=true
             break
         bay.studio.environment.tonemap_exposure=.672
-        if id in ["F-20","F-5A","J-7G","B737-800","Mirage-2000-5"]:await clean_shell()
+        if id in ["F-20","F-5A","J-7G","B737-800","Mirage-2000-5","F-CK-1A","MiG-29A","J-12","F-15C"]:
+            await clean_shell()
         if id in ["Lightning-F6","Su-15TM"]:await interceptors()
         elif id=="J-10A":await foreplane()
         elif id=="B737-800":await airliner()

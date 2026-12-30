@@ -292,7 +292,9 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const gap=f20&&!nose?.008:compact&&!nose?.015:.006;
   const endGap=nose?.008:compact?.036:mig?.012:.006;
   const cut=nose&&freedom?.046:0.;
-  contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-(mig&&!nose?.039:compact&&!nose?.018:.007)),
+  // Leave 9 mm between the Eagle's meeting edges when stowed.
+  const freeEdge=eagle&&!nose?.003:mig&&!nose?.039:compact&&!nose?.018:.007;
+  contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-freeEdge),
                pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:freedomMain?bayAft-.018:pz+doorLength*.5-endGap,
                envelope,.016,32,40,leading);
   if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");

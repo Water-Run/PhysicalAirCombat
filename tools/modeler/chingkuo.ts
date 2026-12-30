@@ -106,7 +106,9 @@ export class ChingKuo {
     if(start<1 || wing[start][0]!==plan.slat_start_m)throw Error("Ching-Kuo: missing movable surface datum");
     const uv={uvScale:4.67,depthUV:6};
     const joint=wing.slice(0,start+1).map(r=>r.slice() as Rib);
-    joint.at(-1)![0]-=.003;
+    // The middle skin is continuous across the first working rib.
+    // Keep the spanwise clearance only at the moving slat and flap
+    // endplates. A full-height cut here exposed the rib and manifold.
     const fixedRoot=foil(root,material,joint,s,uv);
     // No buried root panel through the intake or the folded wheel.
     openWell(fixedRoot,handed(s,[.65,-.416,-1.568],[1.247,.341,1.297]));
@@ -151,7 +153,8 @@ export class ChingKuo {
     for(const [part,ribs] of [[root,wing.slice(start,plan.division+1)],[tip,wing.slice(plan.division)]] as const){
       const inner=part===root;
       const fore=.135,aft=plan.hinge;
-      foil(part,material,ribs,s,{...uv,front:fore+.0015,rear:aft-.0015});
+      foil(part,material,ribs,s,{...uv,front:fore+.0015,rear:aft-.0015,
+        openSpan:inner?[true,false]:undefined});
       for(const u of [fore,aft]){
         const web=ribs.map(r=>[r[0],r[1],r[2],r[3],r[4]*.624] as Rib);
         foil(part,p.dark,web,s,{front:u-.00072,rear:u+.00072,uvScale:4.67});
@@ -168,7 +171,10 @@ export class ChingKuo {
           const t=dx/Math.abs(near[0]-first[0]);
           blade[which]=first.map((v,j)=>lerp(v,near[j],t)) as Rib;
         };
-        if(inner)trim(blade.length-1,blade.length-2,.002);else{
+        if(inner){
+          trim(0,1,.003);
+          trim(blade.length-1,blade.length-2,.002);
+        }else{
           trim(0,1,.002);trim(blade.length-1,blade.length-2,.013);
         }
         foil(q,material,blade,s,{...uv,pivot:pin,front,rear});

@@ -102,7 +102,9 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
     leaves.push(leaf);
     leaf.userData.motion={closed_y:hy,door_axis:[0,0,1],spans_root:true,
       unseat_m:.036,open_rad:Math.abs(entry.angle_deg)*Math.PI/180};
-    contourPanel(leaf,finish,p.strut,[u,hy,v],u+side*.009,u+side*(entry.width-.008),
+    // The return on the inboard leaf covers the wheel shoulder when
+    // closed. Leave a working gap to the outboard leaf through reversal.
+    contourPanel(leaf,finish,p.strut,[u,hy,v],u+side*.004,u+side*(entry.width-.0015),
       v-.5*entry.length+.01,v+.5*entry.length-.01,lower,.009,48,49);
   }
   const fix=group(parent,"trunnion support",pivot);

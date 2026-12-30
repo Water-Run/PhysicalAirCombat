@@ -615,6 +615,30 @@ def pressure_seal(key,doc,frames,xyz,names):
     print(" ",key,"windscreen",len(p),"covered points")
 
 
+def wing_join(plan,frames,xyz):
+    """Probe both wing skins, not the hardware behind the working rib."""
+    start=plan["flap_start_m"]
+    row=next(r for r in plan["ribs"] if abs(r[0]-start)<1.e-6)
+    _,front,rear,height,_=row
+    faces=[tri+off for node,_,tri,off in frames
+           if node["part"] in (3,4) and not node["props"].get("inside_part")]
+    scene=EmbreeScene()
+    skin=TriangleMesh(scene,np.ascontiguousarray(xyz,np.float32),
+                      np.ascontiguousarray(np.concatenate(faces),np.int32))
+    require(skin is not None,"missing fixed wing")
+    chord=np.linspace(.164,plan["hinge"]-.036,48)
+    span=np.linspace(start-.018,start+.018,19)
+    for direction in (-1.,1.):
+        p=np.array([[s*x,height-direction*.41,front+(rear-front)*u]
+                    for s in (-1.,1.) for x in span for u in chord],np.float32)
+        d=np.zeros_like(p)
+        d[:,1]=direction
+        dist=scene.run(p,d,query="DISTANCE")
+        bad=int((~np.isfinite(dist)|(dist>=.405)).sum())
+        require(not bad,f"open fixed panel at first working rib: {bad}/{len(p)}")
+    print("  first working rib",2*len(p),"profile samples")
+
+
 def check(key):
     model = BAKE / (key+".json")
     blob = BAKE / (key+".bin")
@@ -646,6 +670,8 @@ def check(key):
         require(pieces, f"{key}: missing {group}")
         return np.concatenate(pieces)
 
+    if key=="F-CK-1A":
+        wing_join(json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["plan"],frames,xyz)
     if key=="J-12":
         plan=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]
         fence=vertices("wing fence")
