@@ -149,6 +149,10 @@ if(AIRCOMBAT_SIM)
     add_executable(engine_samples EXCLUDE_FROM_ALL tools/engine_samples.cpp)
     target_include_directories(engine_samples PRIVATE tests third_party/json)
     target_link_libraries(engine_samples PRIVATE aircombat_sim aircombat_host)
+    add_executable(step_clock tests/step_clock.cpp)
+    target_link_libraries(step_clock PRIVATE aircombat_sim)
+    add_test(NAME step_clock COMMAND step_clock ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(step_clock PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     # Opt-in wall-time measurements. Correctness tests never depend
     # on a particular machine, CPU quota or instantaneous frame budget.
     add_executable(clock_profile EXCLUDE_FROM_ALL tests/clock_profile.cpp)

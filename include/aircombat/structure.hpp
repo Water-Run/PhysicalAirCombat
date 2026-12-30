@@ -373,6 +373,7 @@ public:
     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
     bool lost() const;
     double solve_rate()const{return solve_hz_;}
+    bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
     bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
     void water_impulse(int side,Vec point,Vec local);

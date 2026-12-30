@@ -119,6 +119,7 @@ struct SkinCell {
     int bearing_cell=-1;
     int chord_bit=0; // convex sheet only, bit mask of a chordwise edge
     int8_t rotor=-1,blade=-1,segment=-1;
+    uint8_t layers=1; // consecutive thickness slices backed by intact metal
     void fit(int id);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;

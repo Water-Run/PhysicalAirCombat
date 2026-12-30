@@ -179,6 +179,8 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
         for(int row=0;row<divisions;++row)for(int j=0;j<strips;++j){
             const bool leaf=span && j==strips-1;
             if(leaf && opening)continue;
+            const auto first=cells.size();
+            std::array<int,max_layers> layer_number{};
             for(int layer=0;layer<layers;++layer){
                 SkinCell cell;
                 Vec center{};
@@ -213,7 +215,19 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     cell.point[bit]=posed[key];
                 }
                 cell.fit(id);
+                layer_number[cells.size()-first]=layer;
                 cells.push_back(cell);
+            }
+            // Refinement of the damaged carrier adds internal faces.
+            // A hole elsewhere must not quarter the bearing thickness
+            // of an intact edge. Never bridge a missing layer.
+            if(layers>1 && shell.axis!=ShellProfile::Body){
+                for(size_t lo=first;lo<cells.size();){
+                    size_t hi=lo+1;
+                    while(hi<cells.size() && layer_number[hi-first]==layer_number[hi-first-1]+1)++hi;
+                    for(size_t k=lo;k<hi;++k)cells[k].layers=static_cast<uint8_t>(hi-lo);
+                    lo=hi;
+                }
             }
         }
     }
@@ -601,7 +615,7 @@ BearingFace bearing_face(const SkinCell& patch,const Motion& body,Vec point){
     const auto depth=[&](int i){
         return (v[i|2]-v[i])*(1.-s)+(v[i|2|span]-v[i|span])*s;
     };
-    result.thickness=body.basis.world(depth(0)*(1.-c)+depth(chord)*c)*.5;
+    result.thickness=body.basis.world(depth(0)*(1.-c)+depth(chord)*c)*(.5*patch.layers);
     return result;
 }
 }

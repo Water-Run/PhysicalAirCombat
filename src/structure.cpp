@@ -1901,9 +1901,9 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         urgent|=part.fire>.001 || part.stress>.58 || part.load_factor>.8;
     }
     refine_=urgent;
-    // Resolve every load step at both 480 Hz (archived) and 540 Hz. Retain the
-    // former cadence for offline comparisons and previous tape inputs.
-    const int desired=physics_hz>=480 || urgent || last_excitation_>.83 ? physics_hz :
+    // A coarse outer packet may contain high-rate physical intervals.
+    // Resolve those loads at the same cadence as a native fine step.
+    const int desired=fixed_dt<=1./480.+1.e-12 || urgent || last_excitation_>.83 ? physics_hz :
             last_excitation_>.31 ? 180 : last_excitation_>.047 ? 90 : 30;
     const int stride=std::max(1,physics_hz/desired);
     solve_hz_=1./(fixed_dt*stride);

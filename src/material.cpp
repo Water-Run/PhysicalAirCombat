@@ -796,7 +796,13 @@ void Structure::progress_crush(){
                 crush(wave.target,next,{},radius,wave.energy);
                 wave.energy=0.;
             }else{
-                wave.energy-=crush_solid(wave.target,next,radius,wave.energy);
+                // Plastic work can travel through bearing material only.
+                // Once the whole contact stencil is empty there is no
+                // remaining web to load the next frame. The original
+                // impact already paid for this local dissipation.
+                const double paid=crush_solid(wave.target,next,radius,wave.energy);
+                if(paid<=0.){wave.energy=0.;break;}
+                wave.energy-=paid;
             }
             if(wave.distance>spec_.length_m+spec_.span_m)wave.energy=0.;
         }

@@ -105,6 +105,22 @@ class Contract(unittest.TestCase):
         self.assertTrue(f["state"]["gearDown"])
         self.assertEqual(next(e["fraction"] for e in f["events"] if e["key"]=="gear"),.25)
 
+    def test_same_release_time_across_clocks(self):
+        # Two inert display stores. Their ages measure how much of a
+        # half-second request elapsed *after* the same absolute command.
+        for hz in (30,60,120,240,360,480,540,720):
+            with self.subTest(hz=hz):
+                start=self.sim.start(aircraft="Lightning-F6",weather=0,sandbox=1,testHeight=1800,
+                                     testSpeed=190,testPitch=1,loadout=0,assist=False,physicsHz=hz)
+                end=self.sim.frame(hz//2,buttons=[["jettison",1,.125]])
+                event=next(e for e in end["events"] if e["key"]=="jettison")
+                self.assertAlmostEqual((event["tick"]+event["fraction"])/hz,.0625,places=10)
+                self.assertEqual([d["store"] for d in end["debris"]],[36,36])
+                self.assertTrue(all(d["age"]==.4375 for d in end["debris"]))
+                initial=start["state"]["mass"]-start["state"]["fuel"]
+                remaining=end["state"]["mass"]-end["state"]["fuel"]
+                self.assertAlmostEqual(initial-remaining,sum(d["mass"] for d in end["debris"]),delta=.02)
+
     def test_axis_and_button_batching(self):
         cfg=dict(aircraft="F-15C",physicsHz=540,weather=0,sandbox=1,
                  testSpeed=190,testHeight=1800,testPitch=1,loadout=0,assist=False)

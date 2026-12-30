@@ -308,9 +308,26 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             s.climb_mps=-mission.test.sink;
             s.pitch_deg=mission.test.pitch;
             s.roll_deg=mission.test.bank;
+            if(!slots.empty() && mission.test.crossing && team==1){
+                // The trial editor gives a displacement in the lead
+                // aircraft's tangent plane. Runway offsets use metres on
+                // the ellipsoid, whereas the aircraft move at altitude.
+                const auto& lead=slots.front()->initial;
+                const Geo origin{lead.latitude_deg,lead.longitude_deg,lead.altitude_m};
+                const auto delta=Frame(lead.heading_deg,0.,0.).world(mission.test.path(slots.front()->spec).start);
+                const double phi=origin.lat*radians;
+                constexpr double eccentricity_sq=.00669437999014;
+                const double q=1.-eccentricity_sq*std::pow(std::sin(phi),2.);
+                const double east=6378137./std::sqrt(q),north=east*(1.-eccentricity_sq)/q;
+                const double height=origin.alt+.5*delta.y;
+                const auto position=Vec{delta.x*east/(east+height),delta.y,
+                                        delta.z*north/(north+height)}.added_to(origin);
+                s.latitude_deg=position.lat;s.longitude_deg=position.lon;
+                s.altitude_m=position.alt;s.ground_m=ground.surface(position.lat,position.lon);
+                s.heading_deg=wrap_deg(s.heading_deg+(position.lon-origin.lon)*std::sin(phi));
+            }
             if(!slots.empty() && mission.test.crossing && mission.test.peer){
                 const auto& peer=*mission.test.peer;
-                s.altitude_m=slots.front()->initial.altitude_m+mission.test.path(slots.front()->spec).start.y;
                 s.gear_down=mission.test.peer_gear.value_or(mission.test.gear);
                 s.initial_flaps=mission.test.peer_flaps.value_or(mission.test.flaps);
                 s.starting_power=mission.test.peer_power.value_or(mission.test.power);
@@ -1374,12 +1391,27 @@ std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,doub
                     Motion::flight(b.flight),collision_skin(b.structure,b.flight,b.systems.state().controls.gear),dt);
 }
 
-int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
+constexpr double pressure_hz=1440.;
+constexpr double approach_hz=.5*pressure_hz;
+constexpr double surface_travel_m=.31;
+double encounter_rate(const AircraftSlot& a,const AircraftSlot& b,double dt,bool* approaching=nullptr){
     if(a.end==End::shattered || b.end==End::shattered)return 0;
     const auto gap=Vec::between(a.geo(),b.geo());
-    const double speed=(a.velocity()-b.velocity()).length();
+    const auto relative=a.velocity()-b.velocity();
+    const double speed=relative.length();
     const double reach=.74*(std::hypot(a.spec.span_m,a.spec.length_m)+
                             std::hypot(b.spec.span_m,b.spec.length_m))+speed*dt;
+    // Before a rapid crossing, the velocities that enter the pressure
+    // solve must also resolve the approach. Limit extra integration to
+    // converging trajectories that pass within the swept envelopes and
+    // within a characteristic braking distance at the combined load
+    // scale. No pressure or damage is applied on this prediction.
+    if(approaching && a.alive() && b.alive() && speed*dt>surface_travel_m && dt>1./approach_hz){
+        const double along=gap.dot(relative)/speed;
+        const double acceleration=gravity*(a.spec.limit_g+b.spec.limit_g);
+        const double distance=reach+.5*speed*speed/std::max(1.,acceleration);
+        *approaching=along>0. && along<=distance && gap.squared()-along*along<=reach*reach;
+    }
     if(gap.squared()>reach*reach)return 0;
     if(a.flight.wow && b.flight.wow && speed<.004 &&
        (Motion::flight(a.flight).omega.length()+Motion::flight(b.flight).omega.length())*reach<.004)return 0;
@@ -1387,7 +1419,6 @@ int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
     // solves. Project the axial advance of each fuselage onto the other's
     // longitudinal axis and resolve at least twice per common station.
     // Transverse encounters remain bounded by total surface travel.
-    const auto relative=a.velocity()-b.velocity();
     const auto axis_a=a.frame().back,axis_b=b.frame().back;
     const auto stations=[&](const AircraftSlot& actor,Vec axis){
         const double dz=std::min({actor.structure.part(Nose).half.z,actor.structure.part(Keel).half.z,
@@ -1396,9 +1427,7 @@ int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
     };
     const double axial=std::abs(axis_a.dot(axis_b))*std::max(stations(a,axis_a),stations(b,axis_b));
     // Preserve the same pressure time scale across live and legacy clocks.
-    constexpr double quantum=1440.;
-    const double rate=quantum*std::ceil(std::max({1.,speed/(.31*quantum),axial/quantum}));
-    return std::clamp(int(std::ceil(dt*rate-1.e-9)),1,48);
+    return pressure_hz*std::ceil(std::max({1.,speed/(surface_travel_m*pressure_hz),axial/pressure_hz}));
 }
 
 // Published rates integrate back to the mass spent in the entire user
@@ -1440,7 +1469,7 @@ struct LocalInterval {
 } // namespace
 
 void World::contact(AircraftSlot& a,AircraftSlot& b) {
-    if(!encounter_steps(a,b,fixed_dt))return;
+    if(!encounter_rate(a,b,fixed_dt))return;
     auto body_a=Motion::flight(a.flight),body_b=Motion::flight(b.flight);
     const double h=fixed_dt;
     const auto contacts=crossings(a,b,h);
@@ -1511,7 +1540,11 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
                 // strength or charging for the time after the faces pass.
                 const double incidence=saturate(closing/approach.length());
                 const double reach=std::min(2.*radius*incidence,std::sqrt(half.x*half.y));
-                const double patch=reach*(std::numbers::pi*reach+2.*slip*dt);
+                // The same projected aspect ratio applies on both
+                // bodies. A thin edge cannot load a full circular disk
+                // on the opposite bulkhead before turning broadside.
+                const double transverse=reach*band.width/radius;
+                const double patch=transverse*(std::numbers::pi*reach+2.*slip*dt);
                 const double pressure=actor.structure.collapse_pressure(part)+density*closing*closing;
                 const double limit=std::min(p.mass*closing,patch*pressure*dt);
                 return std::max(0.,limit*std::sqrt(saturate(p.mount))-used);
@@ -1779,24 +1812,36 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
         actor->previous_basis=actor->frame();
     }
     int intervals=1;
+    double pair_rate=0.;
     bool interacting=false;
     const auto pairs=slots.size()*slots.size();
     if(encounters_.size()!=pairs)encounters_.assign(pairs,0);
     for(unsigned i=0;i<slots.size();++i)for(unsigned j=i+1;j<slots.size();++j){
         const auto& a=*slots[i];
         const auto& b=*slots[j];
-        const int count=encounter_steps(a,b,duration);
+        bool approaching=false;
+        const double rate=encounter_rate(a,b,duration,&approaching);
         auto& active=encounters_[i*slots.size()+j];
         // Only a real sweep starts an encounter. Once a sheet is pierced,
         // retain the common clock across the gap to the next frame or
-        // spar until the bodies separate. Near misses keep their own dt.
-        if(!count)active=0;
+        // spar until the bodies separate. A predicted approach alone
+        // never opens a pressure contact.
+        if(!rate)active=0;
         else if(!active)active=!crossings(a,b,duration).empty();
         if(active){
             interacting=true;
-            intervals=std::max(intervals,count);
-        }
+            pair_rate=std::max(pair_rate,rate);
+        }else if(approaching)pair_rate=std::max(pair_rate,approach_hz);
     }
+    // Do not return to a coarse packet while the transmitted load
+    // is still propagating inside either body. The reaction can
+    // outlast the overlap between their external surfaces.
+    if(duration>1./480. && std::any_of(slots.begin(),slots.end(),[](const auto& item){
+            return item->end!=End::shattered && item->last_collision>=0 && item->structure.transient_load();
+        }))
+        pair_rate=std::max(pair_rate,approach_hz);
+    const int requested=int(std::ceil(duration*pair_rate-1.e-9));
+    intervals=std::clamp(requested,1,48);
     // During compaction, motion is integrated at the contact points.
     // Resolve connectivity and the change of mass centre on that same
     // time scale, before a large spinning section can leave as one batch.
@@ -1816,6 +1861,24 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
             if(crossing || f.strut_overload())
                 intervals=std::max(intervals,int(std::ceil(480.*duration-1.e-9)));
         }
+        // Resolve the final unsupported approach to a hard surface on
+        // the contact clock. A rotating wing can travel much farther
+        // than the CG. The immersion solver instead integrates pressure
+        // over displacement and needs the surface travel bound alone.
+        if(item->alive() && item->flight.agl_m<item->spec.length_m &&
+           !rolling_support(*item,{0.,1.,0.})){
+            const double radius=.5*std::hypot(item->spec.length_m,item->spec.span_m);
+            const auto body=Motion::flight(item->flight);
+            const double rotation=body.omega.length()*radius;
+            const double travel=duration*(body.velocity.length()+rotation);
+            const double descent=duration*(rotation-body.velocity.y);
+            if(item->flight.agl_m<=radius+travel &&
+               (travel>surface_travel_m || descent>.125*item->spec.reference_compression_m)){
+                const double samples=Floor::sample(ground,item->geo()).water?
+                    travel/surface_travel_m:duration*pressure_hz;
+                intervals=std::max(intervals,std::clamp(int(std::ceil(samples-1.e-9)),1,24));
+            }
+        }
         if(item->end!=End::wreck || !item->flight.wow)continue;
         const auto body=Motion::flight(item->flight);
         const auto size=item->structure.part(Keel).half;
@@ -1834,7 +1897,14 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
         // predicted body must never run ahead of a frozen material grid.
         std::vector<StepFlows> flow(slots.size());
         LocalInterval local(intervals);
+        // Complete full pressure quanta, then the actual remainder of
+        // the enclosing step. Keep the existing cap and ground solver
+        // when they require a different subdivision.
+        const bool variable=intervals==requested;
+        const double quantum=variable?1./pair_rate:fixed_dt;
+        double elapsed=0.;
         for(int i=0;i<intervals;++i){
+            if(variable)fixed_dt=i+1==intervals?duration-elapsed:quantum;
             const auto first_sequence=event_sequence;
             const auto existing=serial;
             airframe_step(true);
@@ -1842,7 +1912,9 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
             update_debris(existing);
             update_wreckage(existing);
             for(auto e=history.rbegin();e!=history.rend() && e->sequence>first_sequence;++e)
-                e->fraction=(i+e->fraction)/intervals;
+                e->fraction=variable?saturate((elapsed+fixed_dt*e->fraction)/duration):
+                                     (i+e->fraction)/intervals;
+            elapsed+=fixed_dt;
         }
         for(size_t k=0;k<slots.size();++k)flow[k].publish(*slots[k],duration);
     }

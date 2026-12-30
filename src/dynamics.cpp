@@ -332,11 +332,28 @@ struct Dynamics::Impl {
             }
             if(setup.airborne && spec.shafts())settle_rotors(setup.starting_power);
         }
-        // Resolve the zero-time trim phase before accepting the pilot's
-        // first input. Otherwise that input can seed an instant full spool.
+        // The loaded tyres need a finite constraint solve to establish
+        // their normal reactions and the first hydraulic reading.
+        if(!setup.airborne){
+            if(!exec.Run())throw std::runtime_error("Ground support initialization failed");
+            exec.Setsim_time(0.);
+            read();
+            return;
+        }
+        // FGTurbine leaves its trim phase only for a positive dt. Take
+        // that limit with fuel frozen. A whole hidden step here would
+        // move every aircraft before t=0 by a rate-dependent distance.
+        prop->SetFuelFreeze(true);
+        exec.Setdt(DBL_EPSILON);
         if (!exec.Run()) throw std::runtime_error("Engine initialization failed");
+        exec.Setdt(fixed_dt);
+        prop->SetFuelFreeze(false);
+        auto* body=exec.GetPropagate();
+        body->in.vPQRidot=exec.GetAccelerations()->GetPQRidot();
+        body->in.vUVWidot=exec.GetAccelerations()->GetUVWidot();
+        body->InitializeDerivatives();
         exec.Setsim_time(0.);
-        read();
+        read(0.);
     }
 
     void set_stores(double left,double right,std::array<double,max_stations> weights,double drag){
@@ -494,11 +511,17 @@ struct Dynamics::Impl {
             }
         }
         set_aero(a.aero);
+        // JSBSim samples mass before the propulsion pass. The fuel
+        // inventory we publish below already includes this step's burn.
+        // Account for it exactly once at the same instant as a release.
+        double inlet_mass=0.;
+        for(int i=0;i<3;++i)inlet_mass+=exec.GetPropulsion()->GetTank(i)->GetContents()*pound;
         if (!exec.Run()) throw std::runtime_error("Flight integration ended");
         read();
+        s.mass_kg-=inlet_mass-s.fuel_kg;
     }
 
-    void read() {
+    void read(double elapsed=fixed_dt) {
         auto p = exec.GetPropagate();
         auto aux = exec.GetAuxiliary();
         auto prop = exec.GetPropulsion();
@@ -599,11 +622,11 @@ struct Dynamics::Impl {
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }
-        for(int i=0;i<engine_count;++i)read_engine(i,s.engines[i]);
+        for(int i=0;i<engine_count;++i)read_engine(i,s.engines[i],elapsed);
         if (!std::isfinite(s.altitude_m + s.tas_mps + s.pitch_deg + s.roll_deg + s.nz))
             throw std::runtime_error("Non-finite flight state");
     }
-    void read_engine(int i,EngineState& e){
+    void read_engine(int i,EngineState& e,double elapsed=fixed_dt){
         if(released[i]){e={};return;}
         if(auto* turbine=turbines[i]){
             e=turbine_state(*turbine,type->units[i]);
@@ -614,7 +637,7 @@ struct Dynamics::Impl {
         const auto* rotor=rotors[i];
         if(fit.paired && rotor->GetCtFactor()==0.){e={};return;}
         e.shaft_rpm=rotor->GetRPM();
-        e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*fixed_dt*std::numbers::pi/30.*fit.sense,
+        e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*elapsed*std::numbers::pi/30.*fit.sense,
                                     2.*std::numbers::pi);
         e.blade_deg=rotor->GetPitch();
         e.torque_nm=rotor->GetTorque()*force*foot;
@@ -916,7 +939,7 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
                 // Evaluate loaded equilibrium once after the rigid-body solve.
                 // Hold the resulting increments fixed while differentiating
                 // the same three equations again. No sortie time elapses.
-                probe.impl_->read();
+                probe.impl_->read(0.);
                 result.steady_air=profile(result,probe.impl_->s);
                 probe.impl_->set_aero(result.steady_air);
                 corrected=true;
