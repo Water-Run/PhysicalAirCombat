@@ -8,6 +8,7 @@ var spin_count:=0
 var nose_loaded:=false
 var reach:=0.
 var peak:=0.
+var stay_range:=Vector2(INF,0.)
 var worst:=0.
 var raised:=0.
 
@@ -45,6 +46,7 @@ func evaluate(packet:Dictionary,backward:=false)->Array:
                 worst=maxf(worst,absf(offset-expected))
                 peak=maxf(peak,absf(offset))
     var inlets:={}
+    var links:=0
     var wheels:=0
     var fan:=0
     for action in rig.actuators:
@@ -64,6 +66,21 @@ func evaluate(packet:Dictionary,backward:=false)->Array:
                 fan+=1
                 spin_count+=1
                 fingerprint.append(n.transform)
+            "hood stay":
+                var joint:Dictionary=n.get_meta("motion")
+                var frame:Transform3D=rig.global_transform.affine_inverse()*n.get_parent().global_transform
+                var low:=RIG.vec(joint.foot)
+                var high:=frame*RIG.vec(joint.eye)
+                var span:=low.distance_to(high)
+                var end:=rig.global_transform.affine_inverse()*n.global_transform
+                check(span>maxf(joint.piston_m,joint.sleeve_m)+.012,"stay bottomed")
+                check(span<joint.piston_m+joint.sleeve_m-.025,"stay came apart")
+                check(end.origin.distance_to(low if joint.sleeve else high)<.0001,"floating stay")
+                check(end.basis.y.dot(high.direction_to(low))>.9999,"stay axis")
+                stay_range.x=minf(stay_range.x,span)
+                stay_range.y=maxf(stay_range.y,span)
+                links+=1
+                fingerprint.append(n.transform)
             "wheel":
                 var index:int=n.get_meta("leg")
                 var tyre:Array=p.strutMotion[index]
@@ -77,7 +94,7 @@ func evaluate(packet:Dictionary,backward:=false)->Array:
                 raised=maxf(raised,n.basis.get_rotation_quaternion().get_angle())
             "stabilator":
                 check(false,"horizontal stabilizer on a tailless model")
-    check(fan==7 and inlets.size()==2 and wheels==3,"incomplete linkage")
+    check(fan==7 and inlets.size()==2 and wheels==3 and links==4,"incomplete linkage")
     return fingerprint
 
 func remember(result:Dictionary)->void:
@@ -113,8 +130,10 @@ func run()->void:
         check(replay==row[1],"same state produced a different pose after rewind")
     check(reach>.006 and nose_loaded and peak>.002 and raised>.5,"missing motion under load")
     check(worst<.00001,"span displacement mismatch")
+    check(stay_range.y-stay_range.x>.19,"hood stay did not extend")
     print(model," live ",direct," rewound ",frames-direct," pose transfers ",role_count,
-        " rotor samples ",spin_count," peak m ",peak," intake m ",reach," error m ",worst)
+        " rotor samples ",spin_count," peak m ",peak," intake m ",reach," error m ",worst,
+        " stay span ",stay_range)
     stage.free()
     sim.close()
     await process_frame

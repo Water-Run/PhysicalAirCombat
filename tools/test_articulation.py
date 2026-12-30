@@ -131,6 +131,33 @@ class ArticulationTests(unittest.TestCase):
                                  ([0., 0., .4], 0, "review")]:
             self.assertEqual(art.classify(cover, None, LEGS, False, frame, np.array([p]))[0], status)
 
+    def test_combined_release_and_tilt(self):
+        fraction=np.array([0.,.18,.59,1.,.59,.18,0.])
+        track=np.tile(REST.reshape(12),(len(fraction),1))
+        guide={"release_guide":[0.,.123,-.013],"tilt":.72}
+        track[:,9:]=fraction[:,None]*guide["release_guide"]
+        for i,angle in enumerate([0.,0.,.36,.72,.36,0.,0.]):
+            track[i,:9]=model_guard.rotation_matrix(0,angle).T.ravel()
+        model_guard.canopy_path(track,fraction,guide,[0.,.06,-1.11])
+        with self.assertRaisesRegex(ValueError,"did not clear"):
+            model_guard.canopy_path(track,fraction,guide,[0.,0.,0.])
+        for column,diagnosis in [(3,"tilt"),(11,"rail")]:
+            bad=track.copy()
+            bad[4,column]+=.003
+            with self.assertRaisesRegex(ValueError,diagnosis):
+                model_guard.canopy_path(bad,fraction,guide,[0.,.06,-1.11])
+
+    def test_slide_only_travel(self):
+        fraction=np.array([0.,1.,0.])
+        track=np.tile(REST.reshape(12),(3,1))
+        for travel in [.31,.14]:
+            guide={"release_guide":[0.,0.,travel],"tilt":0.}
+            track[1,11]=travel
+            if travel>.15:model_guard.canopy_path(track,fraction,guide)
+            else:
+                with self.assertRaisesRegex(ValueError,"did not clear"):
+                    model_guard.canopy_path(track,fraction,guide)
+
     def test_phase_restart_and_missing_delta(self):
         row = sample("extend", 0, [1])
         delta = {"phase": "extend", "matrices": {}, "delta": True}

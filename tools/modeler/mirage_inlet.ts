@@ -5,6 +5,7 @@ import * as T from "three";
 import {clamp,color,foil,group,lerp,line,mesh,quad,smooth,station,surface,
         type Paint,type Rib,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
+import {openWell,handed} from "./bays";
 import type {MirageFinish} from "./mirage_finish";
 import shell from "../../data/shells/Mirage-2000-5.json";
 
@@ -40,6 +41,50 @@ const sideAt=(z:number,y:number)=>{
   return q.x+q.w*Math.sqrt(Math.max(0,1-t*t));
 };
 
+export function inletFloor(x:number,z:number){
+  if(z<lip||z>.276)return null;
+  const r=boundary(z),d=(Math.abs(x)-r.x)/r.w;
+  if(d<0.||d>1.)return null;
+  return r.y-r.h*(1.-d*d)**(r.k*.5);
+}
+
+const mouth=boundary(lip,.025);
+const bend:Section[]=[mouth,{...boundary(-3.284,.037),x:edge},
+  {z:-3.04,x:edge,w:.439,y:-.223,h:.366,k:.976},
+  {z:-2.808,x:edge,w:.416,y:-.212,h:.351,k:.96},
+  {z:split,x:.544,w:.392,y:-.198,h:.328,k:.943}];
+const trunk:Section[]=[bend.at(-1)!,{z:-2.186,x:.462,w:.432,y:-.162,h:.314,k:.948},
+  {z:-1.728,x:.333,w:.479,y:-.099,h:.299,k:.976},
+  {z:-1.157,x:.202,w:.539,y:-.071,h:.299,k:1.},
+  {z:-.69,x:.108,w:.528,y:-.063,h:.315,k:1.},
+  {z:.28,x:.024,w:.476,y:-.041,h:.393,k:1.},
+  {z:1.21,x:0.,w:.453,y:-.017,h:.441,k:1.}];
+
+// The inboard wing closure and round pressure hull used to run straight
+// across the intake. Cut them back to the same sections as the duct.
+// Use separate half-planes so a long rib crossing the entire aperture
+// can be clipped even when neither end lies inside the opening.
+export function clearPassage(sheet:T.Mesh,s:number){
+  const wall=[...bend,...trunk.slice(1)];
+  const edges=Array.from({length:17},(_,i)=>{
+    const u=Math.sin(Math.PI*i/16),v=Math.cos(Math.PI*i/16);
+    return (x:number,z:number,y:number)=>{
+      let j=1;
+      while(j<wall.length-1&&wall[j].z<z)j++;
+      const a=wall[j-1],b=wall[j],q=clamp((z-a.z)/(b.z-a.z));
+      const w=lerp(a.w,b.w,q)+.022,h=lerp(a.h,b.h,q)+.022;
+      return u*(s*x-lerp(a.x,b.x,q))/w+v*(y-lerp(a.y,b.y,q))/h-1.;
+    };
+  });
+  edges.push((x,z)=>{
+    let j=1;
+    while(j<wall.length-1&&wall[j].z<z)j++;
+    const a=wall[j-1],b=wall[j],q=clamp((z-a.z)/(b.z-a.z));
+    return lerp(a.x,b.x,q)-.018-s*x;
+  });
+  openWell(sheet,handed(s,[.0,-.613,-3.01],[1.056,.309,.185]),false,undefined,undefined,edges);
+}
+
 function skin(parent:T.Group,paint:Paint,s:number,rows:Section[],name:string){
   const xyz:number[]=[],uv:number[]=[],tri:number[]=[];
   for(const [i,row] of rows.entries()){
@@ -67,8 +112,8 @@ function halfCone(parent:T.Group,p:MirageFinish,s:number){
   // of the fixed separator and stays in its channel over the full throw.
   const axis=edge+.006;
   const slice=(z:number,r:number):Section=>({x:axis,z,y:-.239,w:r,h:r,k:1});
-  const sections=[slice(-3.906,.0017),slice(-3.872,.012),slice(-3.56,.109),
-    slice(-3.531,.117),slice(-3.518,.121),slice(-3.331,.178),slice(-3.25,.1945),
+  const sections=[slice(-3.813,.0017),slice(-3.779,.012),slice(-3.521,.101),
+    slice(-3.493,.111),slice(-3.479,.117),slice(-3.331,.173),slice(-3.25,.1945),
     slice(-3.156,.201),slice(-3.012,.204),slice(-2.792,.202),slice(-2.609,.187)];
   skin(cone,nosePaint,s,sections.slice(0,4),"forebody tip");
   skin(cone,conePaint,s,sections.slice(3),"half cone skin");
@@ -123,7 +168,10 @@ export function mirageInlet(parts:T.Group[],p:MirageFinish,s:number){
         const turn=(r:Section):V=>{
           const [,y,z]=circle(r,endCap,s);
           const mix=smooth((z-lip)/.73);
-          return [s*lerp(r.x-.013,.023,mix),y+(endCap?1:-1)*(.014+.174*mix),z];
+          // Keep the lower return inside the body skin but outside
+          // the nose-tyre pocket as the leg folds aft.
+          const inward=endCap===1?.356-.302*smooth((z+2.5)/.85):.023;
+          return [s*lerp(r.x-.013,inward,mix),y+(endCap?1:-1)*(.014+.174*mix),z];
         };
         const v:[V,V,V,V]=[circle(a,endCap,s),circle(b,endCap,s),turn(b),turn(a)];
         if((endCap===1)===(s>0))v.reverse();
@@ -135,16 +183,11 @@ export function mirageInlet(parts:T.Group[],p:MirageFinish,s:number){
   const rolled=[boundary(lip),boundary(lip,.004),boundary(lip,.011),boundary(lip,.021),boundary(lip,.025)];
   [lip,lip-.012,lead,lip-.014,lip].forEach((z,i)=>rolled[i].z=z);
   skin(duct,p.alloy,s,rolled,"rolled lip");
-  const first=rolled.at(-1)!;
-  const bend:Section[]=[first,{...boundary(-3.284,.037),x:edge},
-    {z:-3.04,x:edge,w:.439,y:-.223,h:.366,k:.976},
-    {z:-2.808,x:edge,w:.416,y:-.212,h:.351,k:.96},
-    {z:split,x:.544,w:.392,y:-.198,h:.328,k:.943}];
   skin(duct,housing,s,bend.slice(0,2),"inner lip");
   skin(duct,recess,s,bend.slice(1,3),"diffuser entrance");
   skin(duct,throatPaint,s,bend.slice(2),"diffuser bend");
   const plate=group(parts[1],"splitter");
-  const widths:Section[]=[{...boundary(lip,.008),z:lead-.007},first,...bend.slice(1)];
+  const widths:Section[]=[{...boundary(lip,.008),z:lead-.007},...bend];
   for(let j=1;j<widths.length;j++){
     const a=widths[j-1],b=widths[j];
     const v:[V,V,V,V]=[circle(a,0,s),circle(b,0,s),circle(b,1,s),circle(a,1,s)];
@@ -162,12 +205,6 @@ export function mirageInlet(parts:T.Group[],p:MirageFinish,s:number){
   // Dark continuation curves around the central body and joins the core.
   // Its front and the last visible section use the very same vertices.
   const passage=group(parts[0],"intake duct");
-  const trunk:Section[]=[bend.at(-1)!,{z:-2.186,x:.462,w:.432,y:-.162,h:.314,k:.948},
-    {z:-1.728,x:.333,w:.479,y:-.099,h:.299,k:.976},
-    {z:-1.157,x:.202,w:.539,y:-.071,h:.299,k:1.},
-    {z:-.69,x:.108,w:.528,y:-.063,h:.315,k:1.},
-    {z:.28,x:.024,w:.476,y:-.041,h:.393,k:1.},
-    {z:1.21,x:0.,w:.453,y:-.017,h:.441,k:1.}];
   skin(passage,throatPaint,s,trunk,"duct to fan");
   for(let i=1;i<trunk.length-1;i++){
     const a=trunk[i-1],b=trunk[i];

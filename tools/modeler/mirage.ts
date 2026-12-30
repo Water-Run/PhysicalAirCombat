@@ -3,7 +3,7 @@
 // Both lower wing bays cross the chine. The diagonal intake strakes are fixed,
 // and all pitch control belongs to the two trailing surfaces on each wing.
 import * as T from "three";
-import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,
+import {batch,box,bulb,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,surface,
         station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {smoothLoft} from "./sections";
 import {openWell,handed,wingBottomY,stationBottomY} from "./bays";
@@ -11,7 +11,7 @@ import type {JetPose,Animate} from "./mechanics";
 import {axialCore,jetPipe} from "./axial";
 import {mirageGlass,mirageCrew} from "./mirage_glass";
 import {mirageCowl} from "./mirage_cockpit";
-import {mirageInlet} from "./mirage_inlet";
+import {mirageInlet,clearPassage,inletFloor} from "./mirage_inlet";
 import {mirageNose,mirageMain} from "./mirage_gear";
 import {MirageFinish,bodyUV,finUV,planDepth} from "./mirage_finish";
 import shell from "../../data/shells/Mirage-2000-5.json";
@@ -26,11 +26,10 @@ const partLabels=["centre barrel","forward body","aft fuselage","left delta root
   "left outer delta","right outer delta","M53-P2","unused engine","unused","unused","fin","unused",
   "nose strut","port strut","starboard strut"];
 const spine=smoothLoft(shell.spine as Station[],6);
-const inlet=smoothLoft(shell.intake as Station[],5);
 const stationY=(x:number,z:number)=>{
   const wing=wingBottomY(ribs,Math.abs(x),z);
   const body=stationBottomY(hull,Math.abs(x),z);
-  const duct=z<.31?stationBottomY(inlet,Math.abs(x),z):null;
+  const duct=inletFloor(x,z);
   return Math.min(body??Infinity,wing??Infinity,duct??Infinity);
 };
 
@@ -123,15 +122,32 @@ function racks(parts:T.Group[],p:MirageFinish){
     const height=stationY(x,z)-y;
     if(!Number.isFinite(height)||height<.143)throw Error("unsupported Mirage fitting "+slot);
     const scale=wing?1.032:.953;
-    const cap:Station[]=[[-.537*scale,.017,.129,height*.515],[-.406*scale,.046,.118,height*.992],
-      [-.166*scale,.056,.111,height+.061],[.297*scale,.053,.113,height+.041],
-      [.457*scale,.027,.132,height*.813]];
-    loft(base,p.upper,cap,26);
-    for(const row of [cap[0],cap.at(-1)!]){
-      const seal=disc(base,p.upper,[0,.5*(row[2]+row[3]),row[0]],1.,28);
-      seal.scale.set(row[1],.5*(row[3]-row[2]),1);
-      if(row[0]<0)seal.rotation.y=Math.PI;
+    // A flat-topped fairing either floated under the D-section inlet
+    // or cut into the wing. Trace the support at both edges and ease
+    // off before the two free ends of the removable outer skin.
+    const path:number[]=[],uv:number[]=[],faces:number[]=[];
+    const crossSection=[[-.84,.0],[-1.,.12],[-1.,.94],[-.93,.995],[-.8,1.],
+      [-.6,1.],[-.4,1.],[-.2,1.],[0.,1.],[.2,1.],[.4,1.],[.6,1.],[.8,1.],
+      [.93,.995],[1.,.94],[1.,.12],[.84,.0]];
+    const width=crossSection.length;
+    for(let j=0;j<=32;j++){
+      const t=j/32,d=lerp(-.519,.477,t)*scale;
+      const fullness=T.MathUtils.smoothstep(t,0.,.241)*(1.-T.MathUtils.smoothstep(t,.784,1.));
+      const b=lerp(.014,.053,fullness);
+      for(const [k,[u,v]] of crossSection.entries()){
+        const a=u*b;
+        const meet=stationY(x+a,z+d)-y+.0035;
+        if(!Number.isFinite(meet)||meet<.155)throw Error("Missing fairing contour "+slot);
+        const top=lerp(.143,meet,fullness);
+        path.push(a,lerp(.118,top,v),d);
+        uv.push(t,k/width);
+        const n=j*width+k,r=j*width+(k+1)%width;
+        if(j)faces.push(n-width,n,r,n-width,r,r-width);
+        if(k>=2&&j===0)faces.push(0,k-1,k);
+        if(k>=2&&j===32)faces.push(j*width,n,n-1);
+      }
     }
+    mesh(base,surface(path,uv,faces),p.upper);
     box(base,p.wall,[0,.112,0],[.093,.044,1.132*scale],.009);
     for(const at of [-.183,.213]){
       box(base,p.steel,[0,.099,at],[.143,.031,.071],.005);
@@ -199,14 +215,14 @@ export class Mirage{
     noseFittings(nose,p);
     for(const [a,b,id]of [[spine[0][0],front,1],[front,spine.at(-1)![0],0]]){
       const shell_=[station(spine,a),...spine.filter(r=>r[0]>a&&r[0]<b),station(spine,b)];
-      loft(this.parts[id],id===1?p.upper:p.slate,shell_,58);
-      for(let j=5;j<shell_.length;j+=9)hoop(this.parts[id],p.ink,shell_[j],.0027,-1.411,1.411);
+      loft(this.parts[id],p.spine,shell_,64,undefined,undefined,[spine[0][0],spine.at(-1)![0]]);
     }
     this.actions.push(mirageGlass(nose,p,false,fore));
     mirageCrew(nose,p);
     mirageCowl(nose,p,false);
     mirageNose(nose,fore,hull,this.parts[13],p,this.actions);
     for(const [i,s]of [-1,1].entries()){
+      clearPassage(barrel,s);
       mirageInlet(this.parts,p,s);
       this.delta(i,s,barrel);
     }
@@ -259,10 +275,17 @@ export class Mirage{
       };
       move("leading edge",inside?rows.slice(2):rows,0,.114,.115);
       move(inside?"flap":"aileron",inside?rows.slice(1):rows.slice(0,-1),h+.0013,1.,h);
-      if(inside)foil(owner,paint,rows.slice(0,3),s,{...uv,front:0,rear:.114});
+      if(inside){
+        clearPassage(skin,s);
+        const leading=foil(owner,paint,rows.slice(0,3),s,{...uv,front:0,rear:.114});
+        clearPassage(leading,s);
+      }
       foil(owner,paint,inside?rows.slice(0,2):rows.slice(-2),s,{...uv,front:h+.0013});
       const deeper=rows.map(row=>[row[0],row[1],row[2],row[3],row[4]*.721] as Rib);
-      for(const hinge of [.115,h])foil(owner,p.trim,deeper,s,{...uv,front:hinge-.0013,rear:hinge+.0013});
+      for(const hinge of [.115,h]){
+        const spar=foil(owner,p.trim,deeper,s,{...uv,front:hinge-.0013,rear:hinge+.0013});
+        if(inside&&hinge<h)clearPassage(spar,s);
+      }
       if(inside){
         for(const d of [-1,1])brake(inner,skin,p,s,d);
         mirageMain(inner,barrel,hull,skin,ribs,this.parts[14+i],p,this.actions,i);

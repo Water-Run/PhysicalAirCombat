@@ -348,9 +348,9 @@ function pressureShelf(deck:T.Group,p:MirageFinish,leading:V[]){
       quad(deck,shade,[a,b,c,d]);
       quad(deck,p.canopy,[d,c,outside(c),outside(d)]);
     }
-    const back=group(deck,"side mounting web",[s*.346,-.446,-.521]);
+    const back=group(deck,"side mounting web",[s*.308,-.478,-.521]);
     back.rotation.set(-.111,-s*.398,0,"YXZ");
-    box(back,charcoal,[0,0,-.043],[.118,.232,.116],.014);
+    box(back,charcoal,[0,0,-.029],[.086,.203,.074],.011);
     box(back,face,[s*.031,.005,.014],[.033,.164,.012],.006);
     for(let j=-2;j<=2;j++)fastener(back,[s*.031,.031*j,.021],.003,true);
   }

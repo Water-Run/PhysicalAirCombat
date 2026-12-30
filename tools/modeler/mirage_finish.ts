@@ -116,19 +116,15 @@ function fuselage(){
       for(let j=0;j<4;j++){c.fillStyle=ink;c.fillRect(at(z)+19,y(113)-7+j*3,18-(j%2)*5,1.08);}
     }
     c.save();c.translate(at(-4.818),y(43));c.scale(-side,side*.799);
-    c.fillStyle="#5b6771";c.font="italic bold 51px sans-serif";c.textAlign="center";
-    c.fillText("Mirage 2000-5",0,0,347);
+    c.fillStyle="#5b6771";c.font="italic 600 73px serif";c.textAlign="center";
+    c.fillText("Mirage 2000-5",0,0,382);
     c.strokeStyle=ink;c.lineWidth=2.25;c.beginPath();c.moveTo(-163,11);
     c.bezierCurveTo(-87,7,-70,17,46,5);c.stroke();c.restore();
-    c.save();c.translate(at(-4.374),y(-121));c.scale(-side,side);
+    c.save();c.translate(at(-4.047),y(-61));c.scale(-side,side);
     c.fillStyle=rust;c.strokeStyle="#e9ebe1";c.lineWidth=4;
     c.beginPath();c.moveTo(-37,-21);c.lineTo(37,-21);c.lineTo(0,41);c.closePath();c.fill();c.stroke();
     c.fillStyle="#f4e9c7";c.textAlign="center";c.font="bold 11px Arial";
     c.fillText("DANGER",0,-6,47);c.fillText("SEAT",0,9,22);c.restore();
-    c.save();c.translate(at(-3.074),y(-173));c.scale(-side,side);
-    c.fillStyle="#d5ab52";c.fillRect(-71,-8,103,16);c.beginPath();
-    c.moveTo(31,-15);c.lineTo(60,0);c.lineTo(31,15);c.fill();
-    c.fillStyle="#3f4952";c.font="bold 11px sans-serif";c.fillText("RESCUE",-51,4);c.restore();
     roundel(c,at(4.416),y(-10),72);
     c.save();c.translate(at(-6.011),y(25));c.scale(-side,side);
     c.font="bold 18px Arial";c.fillStyle=ink;c.fillText("R D Y",-27,7,57);c.restore();
@@ -139,6 +135,34 @@ function fuselage(){
     }
   }
   weather(c,71);return painted(c,.552,.204);
+}
+
+function dorsal(){
+  const w=2048,h=1024,c=sheet(w,h,grey);
+  const fore=shell.spine[0][0],length=shell.spine.at(-1)![0]-fore;
+  const x=(z:number)=>w*(z-fore)/length;
+  patch(c,x(-1.67),h*.47,439,413,.11,8);
+  patch(c,x(.296),h*.55,376,460,-.2,5);
+  for(const z of [-3.196,-2.496,-2.213,-1.654,-.916,-.38,.233,.922,1.257,1.787,2.019])
+    stroke(c,x(z),0,x(z),h,z===-3.196);
+  for(const side of [-1,1]){
+    const y=(v:number)=>h*(.5+v*side/tau);
+    stroke(c,0,y(1.345),w,y(1.345));
+    c.save();c.translate(x(-2.657),y(.894));c.scale(-side,side);
+    c.fillStyle="#e2b648";c.strokeStyle="#6e6044";c.lineWidth=1.4;
+    c.beginPath();c.moveTo(131,-17);c.lineTo(-83,-17);c.lineTo(-83,-33);
+    c.lineTo(-118,0);c.lineTo(-83,33);c.lineTo(-83,17);c.lineTo(131,17);
+    c.closePath();c.fill();c.stroke();c.restore();
+    c.save();c.translate(x(-2.644),y(.894));c.scale(-side,side);
+    c.fillStyle="#4a483b";c.font="bold 19px Arial";c.textAlign="center";
+    c.fillText("RESCUE",0,6);c.restore();
+    c.save();c.translate(x(-3.069),y(1.236));c.fillStyle="#323842";c.fillRect(-34,-24,68,48);
+    c.fillStyle="#ddae4e";
+    for(let j=0;j<3;j++)for(let k=0;k<6;k++)c.fillRect(-27+k*9,-17+j*13,6,5);
+    c.restore();
+  }
+  weather(c,610);
+  return painted(c,.545,.187);
 }
 function vertical(){
   const w=1392,h=3072,c=sheet(w,h,grey);
@@ -226,6 +250,7 @@ function diffuser(side:number){
 }
 export class MirageFinish extends LinerMaterials{
   readonly body=fuselage();
+  readonly spine=dorsal();
   readonly diffuser=[diffuser(-1),diffuser(1)];
   readonly fin=vertical();
   readonly wing=[wings(-1),wings(1)];

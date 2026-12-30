@@ -277,6 +277,46 @@ def axle_check(key, legs, nodes, samples):
     require(displacement*direction>.4, f"{key}: nose wheel retracts away from bay")
 
 
+def canopy_path(track,fraction,guide,point=None):
+    """Compare both the opening carrier and its hinged leaf. Coordinates
+    follow the column order exported by Godot. A short unseating stroke
+    can be followed by a much larger rotation of the actual front bow.
+    """
+    offset=np.asarray(guide["release_guide"])
+    hinge=track[:,9:]-track[0,9:]
+    error=np.max(np.abs(hinge-fraction[:,None]*offset))
+    require(np.linalg.norm(offset)>.0002 and error<.0002,
+            f"release rail position error {error*1000:.4f} mm")
+    u=np.clip((fraction-.18)/.82,0.,1.)
+    angle=u*u*(3.-2.*u)*float(guide["tilt"])
+    rotation=track[:,:9].reshape(-1,3,3)
+    expected=np.array([rotation_matrix(0,a).T for a in angle])
+    require(np.max(np.abs(rotation-expected))<.0002,"hinge tilt does not follow the guide")
+    travel=hinge
+    if point is not None:
+        travel=hinge+np.asarray(point)@(rotation-rotation[0])
+    require(np.linalg.norm(travel,axis=1).max()>.15,"front bow did not clear the sill")
+
+
+def canopy_bow(key,nodes,index):
+    """Locate the foremost point on the moving assembly from the export,
+    independently of any declared angle or cylinder travel."""
+    blob=(BAKE/f"{key}.bin").read_bytes()
+    candidate=[]
+    for i,n in enumerate(nodes):
+        if "mesh" not in n:continue
+        parent=n["parent"]
+        while parent>=0 and parent!=index:parent=nodes[parent]["parent"]
+        if parent!=index:continue
+        start,count,_,_=n["mesh"]
+        local=np.frombuffer(blob,"<f4",count*11,start).reshape(-1,11)[:,:3]
+        rest=np.asarray(n["absolute"]).reshape(4,3)
+        world=local@rest[:3]+rest[3]
+        candidate.append(world[np.argmin(world[:,2])])
+    require(candidate,"empty movable canopy")
+    return min(candidate,key=lambda p:p[2])-np.asarray(nodes[index]["absolute"][9:])
+
+
 def articulation_check(key, legs, nodes, samples):
     """Guard against a partial sweep, skipped ticks, frozen doors, or a
     steering input that never changed the loaded wheel's real transform."""
@@ -402,10 +442,11 @@ def articulation_check(key, legs, nodes, samples):
         guide=node["props"].get("motion")
         if name=="canopy hinge" and isinstance(guide,dict) and "release_guide" in guide:
             fraction=np.array([r["canopy"] for r in samples if r["phase"] in targets])
-            offset=np.array(guide["release_guide"])
-            require(np.linalg.norm(offset)>.15 and
-                    np.max(np.abs(track[:,9:]-track[0,9:]-fraction[:,None]*offset))<.0002,
-                    f"{key}: sliding canopy #{i} diverged from both rails")
+            bow=canopy_bow(key,nodes,i) if guide["tilt"] else None
+            try:
+                canopy_path(track,fraction,guide,bow)
+            except ValueError as exc:
+                raise ValueError(f"{key}: canopy #{i}: {exc}") from exc
         elif name == "sliding door":
             # First unseat vertically. Only then withdraw along the guide.
             _, drop_m, stroke_m = node["props"]["motion"]

@@ -7,6 +7,10 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 
 from check_external_stores import BAKE, meshes, combine
+from collections import Counter
+from model_guard import require
+from shell_audit import ancestor_names
+from skin import gather
 
 ROOT=Path(__file__).resolve().parents[1]
 KEY="Mirage-2000-5"
@@ -60,6 +64,64 @@ def aperture():
         assert visible.mean()>.985,key+" display obstructed"
 
 
+class Probe:
+    def __init__(self,doc,frames,xyz,accept):
+        self.ids=[]
+        self.names={}
+        faces=[]
+        nodes=doc["nodes"]
+        index={id(v):k for k,v in enumerate(nodes)}
+        for node,_,tri,off in frames:
+            k=index[id(node)]
+            labels=ancestor_names(nodes,k)
+            if node["props"].get("inside_part") or not accept(node["part"],labels):continue
+            self.names[k]=labels
+            faces.append(tri+off)
+            self.ids.extend([k]*len(tri))
+        require(faces,"no candidate geometry")
+        self.scene=EmbreeScene()
+        self.mesh=TriangleMesh(self.scene,np.ascontiguousarray(xyz,np.float32),
+                               np.ascontiguousarray(np.concatenate(faces),np.int32))
+
+    def cast(self,points,direction):
+        origins=np.ascontiguousarray(points,np.float32)
+        rays=np.broadcast_to(np.array(direction,np.float32),origins.shape).copy()
+        tri=self.scene.run(origins,rays)
+        require(np.min(tri)>=0,f"open ray {origins[np.argmin(tri)]}")
+        length=self.scene.run(origins,rays,query="DISTANCE")
+        names=[self.names[self.ids[i]] for i in tri]
+        return names,origins+rays*length[:,None]
+
+
+def surfaces():
+    model="Mirage-2000-5"
+    doc=json.loads((BAKE/(model+".json")).read_text("utf8"))
+    frames,xyz,_,_=gather(doc,(BAKE/(model+".bin")).read_bytes())
+    model_data=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[model]
+    skin=Probe(doc,frames,xyz,lambda part,_:0<=part<=7)
+    for side in (-1,1):
+        points=[[x*side,y,-4.4] for x in np.linspace(.566,.99,84) for y in np.linspace(-.6,.15,93)
+                if ((x-.546)/.433)**2+((y+.226)/.367)**2<.99]
+        names,_=skin.cast(points,[0,0,1])
+        kinds=Counter("duct" if "intake duct" in path else "cone" if "intake cone" in path
+                      else " / ".join(path) for path in names)
+        print("intake",side,len(points),dict(kinds))
+        require(set(kinds)=={"duct","cone"},"foreign surface in air duct")
+    require(len(model_data["stations"])==6,"station count")
+    for index,(x,y,z) in enumerate(model_data["stations"]):
+        bracket=Probe(doc,frames,xyz,lambda part,names:part==24+index and "store" not in names)
+        points=np.array([[x+dx,y+.075,z+dz] for dx in (-.014,.014) for dz in np.linspace(-.17,.21,12)])
+        labels,body=skin.cast(points,[0,1,0])
+        if index<2:
+            require(all(("left outer delta" if index==0 else "right outer delta") in k for k in labels),
+                    f"wrong wing mounting for {index}")
+        points[:,1]=y+.76
+        _,cap=bracket.cast(points,[0,-1,0])
+        gap=1000*(body[:,1]-cap[:,1])
+        require(np.min(gap)>-6. and np.max(gap)<0.,f"floating or deeply buried fairing {index}")
+        print(f"station {index} / {len(points)} samples / skin minus pad {gap.min():.2f} .. {gap.max():.2f} mm")
+
+
 def main():
     data=profile(BAKE/(KEY+".json"))
     cabin=profile(BAKE/(PIT+".json"))
@@ -99,6 +161,7 @@ def main():
         right=[n["absolute"][-3:] for n in cabin["nodes"] if n["name"]==k]
         np.testing.assert_allclose(np.asarray(left)-eye,right,atol=.00001)
     aperture()
+    surfaces()
 
 
 if __name__=="__main__":

@@ -72,6 +72,27 @@ func shoot()->void:
     if f.is_empty():quit(5);return
     pose(f)
     await snap("arrival-kit",Vector3(4.828,-4.283,5.336),Vector3(-.163,-1.091,.154),42.5)
+    # The standard four are on the fuselage. Exercise the outboard
+    # carrier meshes separately, including the mixed display set.
+    for preset in ["clean","training","six"]:
+        var test:=cfg.duplicate(true)
+        test.loadout=3 if preset=="clean" else 2
+        if preset=="six":test.stations=[9,8,35,35,35,35]
+        f=request({"op":"stand","config":test,"steps":12})
+        pose(f)
+        var count:=0
+        for slot in 6:
+            var present:bool=f.own.mounts[slot][0]>0
+            var rack:Node3D=rig.parts[24+slot]
+            var fixtures:=rack.get_children().filter(func(n):return n.get_meta("label","")=="store")
+            if present:count+=1
+            if fixtures.size()!=1 or fixtures[0].is_visible_in_tree()!=present:
+                push_error("Detached store "+str(slot));quit(6);return
+        var expected:int={"clean":0,"training":2,"six":6}[preset]
+        if count!=expected:push_error("Wrong carrier count "+preset);quit(7);return
+        await snap("carriage-"+preset,Vector3(-.17,-10.327,-3.98),Vector3(.0,-.61,.824),48.)
+        await snap("wing-"+preset,Vector3(4.759,-1.947,-.682),Vector3(2.734,-.957,2.216),29.)
+        print("Mirage ",preset," occupied ",count)
     rig.free()
     simulator.close()
     quit()

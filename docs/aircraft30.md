@@ -153,6 +153,18 @@
 
 换装复验先保留一架同型原机作对照，逐套切换透明结构、标准显示和分离件，最后输入负数及越界编号，再比较恢复后的原机图像。这两型共完成 2 040 项无窗口检查和 2 124 项原生图形检查。恢复后两型的侧视图与原图逐像素一致。相同机型进入另一场景时复用最近一套已解码图集。在本机 Vulkan 测量中，737 三套首次指定需 51 至 58 ms，米格约 159 ms。同一套再次指定均小于 0.2 ms。未包含读取机体、相机运动或场景加载。多人数据与存档另需整包联测。
 
+## 幻影 2000‑5EI（U746、U812、U864、U865）
+
+以[2046 号左侧实拍](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2046_Taxiing_at_Hsinchu_AFB_after_Flying_Past_20151121b.jpg)为整体参照，另对照[2035 号舱盖开启近景](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2035_Taxiing_at_Hsinchu_AFB_Runway_Head_Close_up_20120602.jpg)和[同批次右前斜视](https://commons.wikimedia.org/wiki/File:Mirage_2000-5EI_Front_View_20111015a.jpg)。按这些照片调整弧框、下缘金属带、舱内支架、机背色块、应急标记和半锥前端。照片中的中线油箱未加入本机的模拟配置。附装和连杆形状为拟合，设备版本仍见[机队审查](fleet-review29.md)。
+
+原前弧框碰到固定风挡，前轮收起时也穿过两侧进气道的下折边。旧自动检查还把组合开盖当作纯平移，规定导轨单独至少移动 150 mm。当前开盖保留约 143.6 mm 的短导向行程，随后绕轴转动。现在逐帧核对轨道、实际转角以及运动总成最前端的位移。纯滑动舱盖继续要求超过 150 mm。另加卡滞、错轴和行程不足的反例，12 项测试均通过。
+
+[座舱模型](../tools/modeler/mirage_glass.ts)的两根后支杆原先悬在玻璃下方。现有支承从固定平台连到后框，两端随记录的开度重新定位。套筒和内杆全程有搭接，支点间距约 349 至 572 mm。计入密封条和活动支撑，保持 5 069 帧的比较条件，从 5 组干涉、1 组待查降到仅余 6 组关节接合。飞行和台架测量另有 288 个连续姿态，按相反顺序重现其中 41 个。最大翼梁位移约 64.1 mm。2 303 次转子位置核对与 4 个支杆组件的往返验证均通过。
+
+[进气道和挂架复验](../tools/mirage_guard.py)从左右前方各投射 5 629 条直线。原模型每侧有 777 个采样点先遇到机身，331 个点遇到翼根。按进气道内轮廓切开重叠面后，每侧仅遇到 4 172 处管壁和 1 457 处半锥。六个安装面从统一高度改为随实际机翼、进气道和机身取形。144 个位置测得搭接约 3.02 至 3.53 mm。空载、练习、标准、混合展示的已用挂位分别为 0、2、4、6。机翼下两处可挂现有练习件，标准预设使用四个机腹位置。
+
+以驾驶员设计眼位向四块显示器和平显各取 2 809 个视点，合计 14 045 条视线均通过。原生驾驶席另检查 10 根表针、25 个操作件、陀螺和大气数据失效及断电。平行移位后高位显示的公共发光点为 1 969 / 1 970。驾驶开放状态以发行包清单为准。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -223,4 +235,14 @@ python tools/skin.py --rays 96 B737-800 MiG-29A
 godot --headless --path native -s res://bake.gd -- B737-800 MiG-29A
 godot --headless --path native -s res://tests/livery_check.gd
 godot --path native --audio-driver Dummy -s res://tests/livery_check.gd -- paint30
+node tools/bake.mjs Mirage-2000-5 Mirage-2000-5.pit
+python tools/skin.py --rays 96 Mirage-2000-5 Mirage-2000-5.pit
+godot --headless --path native -s res://bake.gd -- Mirage-2000-5 Mirage-2000-5.pit
+python tools/test_articulation.py
+python tools/mirage_guard.py
+godot --headless --path native -s res://tests/mirage_motion.gd
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation Mirage-2000-5
+python tools/crossing.py Mirage-2000-5 articulation
+godot --path native --audio-driver Dummy -s res://tests/mirage_views.gd -- delta30
+godot --path native --audio-driver Dummy -s res://tests/mirage_deck.gd -- delta30pit
 ```
