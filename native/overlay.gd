@@ -277,6 +277,7 @@ func sync(packet:Dictionary,dt:float) -> void:
     queue_redraw()
 
 func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
+    t=C.UI.text(t)
     var font:=C.font(weight)
     var width:=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     draw_string(font,at-Vector2(width*.5*align,0.),t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)

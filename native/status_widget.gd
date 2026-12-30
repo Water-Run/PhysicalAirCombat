@@ -49,4 +49,4 @@ func _draw()->void:
         var y:=39.*i
         draw_rect(Rect2(0.,y,size.x,37.),C.FLOATING)
         draw_rect(Rect2(0.,y,3.,37.),row[1])
-        draw_string(C.font(0),Vector2(13.,y+25.),row[0],HORIZONTAL_ALIGNMENT_LEFT,size.x-22.,16,row[1])
+        draw_string(C.font(0),Vector2(13.,y+25.),C.UI.text(row[0]),HORIZONTAL_ALIGNMENT_LEFT,size.x-22.,16,row[1])

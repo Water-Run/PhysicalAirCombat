@@ -42,6 +42,13 @@ func view(tag:String,span:float,frame_size:Vector2)->void:
 
 func run()->void:
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+    for label in LAYERS.PREVIEW:
+        var rows:Array=LAYERS.PREVIEW[label]
+        for locale in ["en","ja","ko","fr","es","de","ru"]:
+            NAMES.configure({"language":locale})
+            var variants:Dictionary=rows[0][2]
+            expect(LAYERS.display_name(label)==variants.get(locale,variants.get("en")),"early name preview "+label)
+    NAMES.configure({"language":"zh_CN"})
     var folder:="civil-lab/data" if OS.get_cmdline_user_args().has("candidate") else "data"
     source=ProjectSettings.globalize_path("res://../"+folder)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
@@ -56,9 +63,9 @@ func run()->void:
     chart.enable_overlays()
     LAYERS.configure({"places":true,"stations":true})
     chart.sync({"state":{},"atlas_only":true,"selected_runway":0})
-    for code in ["1729A","199","7","F109","GMB81","43M","QZJ2","JJG5","65-A"]:
+    for code in ["1729A","199","7","F109","GMB81","43M","QZJ2","JJG5","65-A","无名岛JJG5","無名島QZJ2","32A Green Minibus","route F512","Bus 52"]:
         expect(LAYERS.is_short_code(code),"bare route identifier "+code)
-    for label in ["3号航站楼","Taipei","虹桥2号航站楼","West Kowloon","南平北","出口 5A"]:
+    for label in ["3号航站楼","Taipei","虹桥2号航站楼","West Kowloon","D2 Place ONE","Terminal 2","南平北","出口 5A"]:
         expect(not LAYERS.is_short_code(label),"valid label "+label)
     if FileAccess.file_exists(source+"/city/place-supplement.json"):
         expect(LAYERS.display_name("綠島",22.660311,121.489805)=="绿岛","island script")

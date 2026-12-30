@@ -2030,21 +2030,23 @@
     "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
     "capture": {
       "local_eye": [
-        1415,
-        1391,
-        276
+        1390,
+        1258,
+        259
       ],
       "local_target": [
-        2325,
-        824,
-        14
+        2478.6,
+        649.2,
+        -128.3
       ],
-      "fov": 37.0,
-      "hour": 13.56,
+      "fov": 30.65,
+      "hour": 12.46,
       "day": 20817,
       "weather": 0,
       "seed": 7319,
-      "runway": "15"
+      "runway": "15",
+      "warmup": 140,
+      "samples": 25
     }
   },
   "ZGSZ-satellite": {
@@ -2075,21 +2077,23 @@
     "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
     "capture": {
       "local_eye": [
-        2531,
-        1651,
-        316
+        2343,
+        1387,
+        355
       ],
       "local_target": [
-        3218,
-        754,
-        16
+        3326.7,
+        657.2,
+        -98.2
       ],
-      "fov": 39.5,
-      "hour": 10.25,
+      "fov": 36.42,
+      "hour": 14.4,
       "day": 20817,
       "weather": 0,
       "seed": 7319,
-      "runway": "07C"
+      "runway": "07C",
+      "warmup": 140,
+      "samples": 25
     }
   },
   "VHHH-satellite": {
@@ -2153,5 +2157,63 @@
       "grid_per_degree": 12000
     },
     "prior_grid_cells": 226
+  },
+  "VHHH-apron": {
+    "caption": "香港國際機場 · 登机桥与站坪近景",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "香港國際機場 / 游戏内停机位与地勤模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        3247.93,
+        866.92,
+        38.0
+      ],
+      "local_target": [
+        3289.98,
+        837.0,
+        3.4
+      ],
+      "fov": 35.0,
+      "hour": 14.74,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07C",
+      "warmup": 140,
+      "samples": 25
+    }
+  },
+  "ZGSZ-apron": {
+    "caption": "深圳宝安国际机场 · 登机桥与站坪近景",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "深圳宝安国际机场 / 游戏内停机位与地勤模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2227.55,
+        908.68,
+        37.0
+      ],
+      "local_target": [
+        2262.9,
+        867.99,
+        3.4
+      ],
+      "fov": 31.5,
+      "hour": 12.05,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "15",
+      "warmup": 140,
+      "samples": 25
+    }
   }
 }

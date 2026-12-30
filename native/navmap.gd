@@ -133,12 +133,12 @@ func _border()->void:
     var y2:=corners.end.y
     var mid:=corners.get_center()
     for side in 2:
-        var text_:="北缘 29°N · %d km"%roundi(lengths.x) if side==0 else "南缘 21°N · %d km"%roundi(lengths.z)
+        var text_:="%s 29°N · %d km"%[tr("北缘"),roundi(lengths.x)] if side==0 else "%s 21°N · %d km"%[tr("南缘"),roundi(lengths.z)]
         var w:=font.get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
         var x:=clampf(mid.x-w*.5,3.,maxf(3.,size.x-w-3.))
         var y:=maxf(13.,y1-6.) if side==0 else minf(size.y-4.,y2+16.)
         _label(Vector2(x,y),text_,ink,px)
-    var height:="南北跨度 · %d km"%roundi(lengths.y)
+    var height:="%s · %d km"%[tr("南北跨度"),roundi(lengths.y)]
     var run:=font.get_string_size(height,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     canvas.draw_set_transform(Vector2(corners.position.x-10.,mid.y+run*.5),-PI*.5)
     _label(Vector2.ZERO,height,ink,px)
@@ -611,8 +611,8 @@ func _paint()->void:
     canvas.draw_colored_polygon(triangle,Color.WHITE)
     if not embedded:
         canvas.draw_rect(Rect2(0,0,size.x,64.),C.FLOATING)
-        canvas.draw_string(C.font(1),Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[preload("res://designations.gd").short_name(s.id),s.heading,s.altitude],HORIZONTAL_ALIGNMENT_LEFT,-1,21,C.INK)
-        canvas.draw_string(C.font(),Vector2(size.x-406.,40.),"滚轮缩放    左右键平移    Ctrl+M 关闭" if size.x>1170. else "",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
+        canvas.draw_string(C.font(1),Vector2(32,41),tr("导航地图")+"    /    %s    %03d°    %d m"%[preload("res://designations.gd").short_name(s.id),s.heading,s.altitude],HORIZONTAL_ALIGNMENT_LEFT,-1,21,C.INK)
+        canvas.draw_string(C.font(),Vector2(size.x-536.,40.),tr("滚轮缩放    左右键平移    Ctrl+M 关闭") if size.x>1170. else "",HORIZONTAL_ALIGNMENT_RIGHT,508.,15,C.MUTED)
     if layer_index==4:
         var line_y:=size.y-56.
         var from_x:=size.x-248.

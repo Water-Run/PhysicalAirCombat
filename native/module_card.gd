@@ -87,7 +87,7 @@ func _layout_display()->void:
     for m in HOME_MODES:
         var label:String="应力" if m==6 else RIG.MODES[m]
         titles.append(label)
-        var width:=maxf(86.,ceilf(C.font(0).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)+60.)
+        var width:=maxf(86.,ceilf(C.font(0).get_string_size(C.UI.text(label),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)+60.)
         widths.append(width)
         need+=width
     var show_text:=right-margin>=need
@@ -106,7 +106,7 @@ func _layout_display()->void:
     queue_redraw()
 
 func _text(t:String,v:Vector2,px:int,color:Color=C.INK,weight:=0)->void:
-    draw_string(C.font(weight),v,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+    draw_string(C.font(weight),v,C.UI.text(t),HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func _plot(base:Vector2,w:float,h:float)->void:
     var samples:Array=chart.get("lift",[])
@@ -197,7 +197,9 @@ func _draw()->void:
     if zone:_plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:
         _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
-        _text("拖动旋转     滚轮缩放     试舵  Q E  /  W S  /  A D",Vector2(width-394.,h+10.),14,C.MUTED)
+        var help:=C.UI.text("拖动旋转     滚轮缩放     试舵  Q E  /  W S  /  A D")
+        var begin:=maxf(112.,width-32.-C.font().get_string_size(help,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
+        draw_string(C.font(),Vector2(begin,h+10.),help,HORIZONTAL_ALIGNMENT_LEFT,width-begin-12.,14,C.MUTED)
     _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,C.MUTED,2)
 
 

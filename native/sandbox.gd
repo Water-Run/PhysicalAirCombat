@@ -575,7 +575,7 @@ func _build()->void:
     if draft.testSea:
         C.label(settings,"台湾海峡 · 海面",right,23.,half,38.,17,C.PALE,1)
     else:
-        C.field(settings,bases.map(func(r):return r.name+" "+str(r.end)),draft.runway,right,23.,half,38.,
+        C.field(settings,bases.map(func(r):return preload("res://airfield_guide.gd").field_name(r,true)+" "+str(r.end)),draft.runway,right,23.,half,38.,
             func(i):_value("runway",i))
     _phase_picker(false,0.,row,w)
     _number("离地高度  /  m","testHeight",0.,2.*row,half,4.,12000.,.01)
@@ -866,8 +866,8 @@ func _plot()->void:
         else:surface+="在视野下方"
         var gear:="放下" if initial.own.gear>.99 else "收起"
         var engine:="运转" if initial.state.engines[0].run else "关闭"
-        preview.draw_string(C.font(),Vector2(15,25),"初始姿态    /    起落架%s    /    发动机%s"%[gear,engine],HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
-        preview.draw_string(C.font(),Vector2(15,minf(h-15.,ground_y-9.)),"%s    ·    离地 %.1f m"%[surface,agl],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
+        preview.draw_string(C.font(),Vector2(15,25),"%s    /    %s %s    /    %s %s"%[tr("初始姿态"),tr("起落架"),tr(gear),tr("发动机"),tr(engine)],HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
+        preview.draw_string(C.font(),Vector2(15,minf(h-15.,ground_y-9.)),"%s    ·    %s %.1f m"%[tr(surface),tr("离地"),agl],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
 
 func _screen(p:Vector3)->Vector2:
     return studio.camera.unproject_position(p)*preview.size/Vector2(studio.size)

@@ -351,7 +351,10 @@ func _title(value:String,x:float,y:float,w:float) -> void:
     C.label(page,value,x,y,w,48,32,C.INK,1)
 
 func _field_title(value:String,x:float,y:float,w:float) -> void:
-    C.label(page,value,x,y,w,25,16,C.MUTED)
+    var width:=C.font().get_string_size(C.UI.text(value),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+    var px:=clampi(floori(16.*w/maxf(width,1.)),12,16)
+    var caption:=C.label(page,value,x,y,w,25,px,C.MUTED)
+    if width>w:caption.tooltip_text=C.UI.text(value)
 
 func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     var x:=60. if media else side+34.
@@ -1397,7 +1400,7 @@ func _bookmark()->void:
 
 func _bookmark_title()->void:
     var saved:=_canonical_entry() in book.starred
-    bookmarked.text=book.words("已收藏","已收藏","Saved") if saved else book.words("收藏","收藏","Save")
+    bookmarked.text=book.words("已收藏","已收藏","Saved") if saved else (book.words("收藏","收藏","Save") if LABELS.locale.begins_with("zh") else C.UI.text("加入收藏"))
     bookmarked.icon=C.icon("checkmark") if saved else null
     bookmarked.tooltip_text=book.words("从收藏移除","從收藏移除","Remove bookmark") if saved else book.words("加入手册收藏","加入手冊收藏","Bookmark")
     C.skin(bookmarked,"selected" if saved else "secondary")
@@ -1639,7 +1642,11 @@ func _hero()->void:
                 preferences.scene_location=0
                 settings_changed.emit(),"dark","renew",16)
         else:
-            var summary:=C.label(page,"%s    /    %s   %s"%[location,forecast,preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
+            var place:=location
+            var r:Dictionary=fields[int(config.runway)]
+            if place.begins_with(str(r.name)+"  "):
+                place=AIRFIELD_GUIDE.field_name(r,true)+place.trim_prefix(str(r.name))
+            var summary:=C.label(page,"%s    /    %s   %s"%[place,C.UI.text(forecast),preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
                 93.,144.,484.,36.,16,C.INK)
             summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
             var available:=484.
@@ -1678,6 +1685,9 @@ func _name_option(key:String,value:Variant)->void:
     preferences[key]=value
     LABELS.configure(preferences)
     settings_changed.emit()
+    if key=="language":
+        redraw_page()
+        return
     _content()
     page.move_child(pane_layer,0)
 
@@ -1719,7 +1729,10 @@ func _languages(x:float,w:float)->void:
     names.set_pressed_no_signal(local)
     names.tooltip_text="开启后，地名、站名和机场使用当地写法。关闭时跟随界面语言。"
     var places:=preload("res://chart_overlays.gd")
-    C.label(page,("当地名称" if local else "跟随界面语言")+"   ·   "+places.display_name("厦门市")+"   "+places.display_name("臺北市")+"   "+places.display_name("桃園市"),x+half+16.,place_y,half,46.,16,C.MUTED)
+    var label_source:=C.UI.text("当地名称" if local else "跟随界面语言")
+    var example:=C.label(page,label_source+"   ·   "+places.display_name("厦门市",24.480107,118.085348)+"   "+places.display_name("臺北市",25.03752,121.56368)+"   "+places.display_name("桃園市",24.992999,121.301),x+half+16.,place_y,half,46.,16,C.MUTED)
+    example.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+    example.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.divider(page,x,place_y+56.,w)
     C.label(page,"机型与挂载名称预览",x,preview-41.,w,39.,21,C.INK,1)
     var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
@@ -1866,7 +1879,7 @@ func redraw_page()->void:
         dx=brand_end+40.
         C.divider(page,brand_end+18.,18.,1.,27.,C.RULE)
     var w:=minf(117.,floorf((size.x-dx-15.)/10.))
-    var icons:=w>=108.
+    var icons:=w>=108. and LABELS.locale in ["zh_CN","zh_TW","ja","ko"]
     var right_x:=size.x-4.*w-15.
     for i in [0,6,5,9,1,2,4,3]:
         if i==4:
@@ -2359,7 +2372,7 @@ func _labels()->void:
         if int(preferences.label_view)==1:reasons.append("仅座舱显示")
         elif int(preferences.label_view)==2:reasons.append("仅机外显示")
         reasons.append("距离 ≤ %d km"%int(preferences.label_distance))
-        C.label(page,"过滤："+"  ·  ".join(reasons),x,y+(81. if columns==7 else 134.),w,30.,14,C.MUTED)
+        C.label(page,C.UI.text("过滤")+"    "+"  ·  ".join(reasons),x,y+(81. if columns==7 else 134.),w,30.,14,C.MUTED)
     else:
         _settings_line("命中与损伤提示","feedback",236.)
         var definitions:=[["提示内容","feedback_level",["简洁","含部件","时间与完整度"]],

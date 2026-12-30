@@ -98,11 +98,11 @@ func _draw()->void:
         var x:=66.+_fraction(event.tick+event.get("fraction",0.))*(width-1)
         draw_line(Vector2(x,23.),Vector2(x,size.y-6.),C.TRAJECTORY,1.5)
     var selected:=hover if hover>=0 else cursor
-    var title:String=TITLES[channel]+"   "
+    var title:String=C.UI.text(TITLES[channel])+"   "
     if selected<samples.size():
         var value:=_value(selected)
-        title+=("%.2f"%value+(" "+SPD.unit(aircraft_id) if channel==3 else UNITS[channel])) if is_finite(value) else "无读数"
-        if channel>=4 and is_finite(value):title+="    挂点 %02d"%(int(sensors[selected].w)+1)
+        title+=("%.2f"%value+(" "+SPD.unit(aircraft_id) if channel==3 else UNITS[channel])) if is_finite(value) else C.UI.text("无读数")
+        if channel>=4 and is_finite(value):title+="    "+C.UI.text("挂点")+" %02d"%(int(sensors[selected].w)+1)
     title+="      "+("Tick %d"%ticks[selected] if tick_mode else H.event_stamp({"tick":ticks[selected]},hz))
     if samples.size()<ticks.size():title+="      读取记录  %d %%"%roundi(100.*samples.size()/ticks.size())
     draw_string(C.font(2),Vector2(66.,16.),title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)

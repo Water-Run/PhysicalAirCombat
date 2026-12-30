@@ -59,7 +59,7 @@ func setup(book:B,plan:Dictionary,runway:Dictionary,catalog:RefCounted,bindings:
     open.name="PlannedAircraft"
     open.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     aux+=65.
-    aux=_links([[B.words("起降机场","起降機場","Airfield")+"     "+runway.name+"   "+str(runway.end),"map/"+str(plan.runway)]],
+    aux=_links([[B.words("起降机场","起降機場","Airfield")+"     "+preload("res://airfield_guide.gd").field_name(runway,true)+"   "+str(runway.end),"map/"+str(plan.runway)]],
         aside,aux,right)
     y=maxf(y,aux)+23.
     aux=y

@@ -107,8 +107,9 @@ func build()->void:
     var w:=size.x-2.*x
     C.divider(self,x,y,w,261.,C.FLOATING)
     C.divider(self,x,y,w,3.,C.BLUE)
-    C.label(self,"飞行回放",x+19.,y+9.,132.,37.,21,C.INK,1)
-    stamp=C.label(self,"",x+137.,y+9.,284.,37.,16,C.PALE,2)
+    var title_width:=clampf(ceilf(C.font(1).get_string_size(tr("飞行回放"),HORIZONTAL_ALIGNMENT_LEFT,-1,21).x)+6.,97.,154.)
+    C.label(self,"飞行回放",x+19.,y+9.,title_width,37.,21,C.INK,1)
+    stamp=C.label(self,"",x+title_width+35.,y+9.,400.-title_width,37.,16,C.PALE,2)
     info=C.label(self,"",x+441.,y+9.,w-802.,37.,15,C.INK,2)
     mode_buttons.append(C.button(self,"收起",x+w-344.,y+7.,88.,39.,_cycle_panel,"ghost","chevron--down",15))
     mode_buttons.append(C.button(self,"隐藏",x+w-251.,y+7.,88.,39.,_panel.bind(2),"ghost","view",15))

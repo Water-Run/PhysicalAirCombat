@@ -34,6 +34,12 @@ func run(subject:Node) -> void:
     if "--livery-plan-qa" in app.arguments:
         await _paint_check()
         return
+    if "--flight-language-qa" in app.arguments:
+        await _locale_flight()
+        return
+    if "--ui-language-qa" in app.arguments:
+        await _language_sweep()
+        return
     if "--mission-roster-qa" in app.arguments:
         await _roster_test()
         return
@@ -1027,6 +1033,12 @@ func _airfields()->void:
             if label.has_meta("body_copy"):
                 print("BODY ",tag," ",label.get_line_count()," / ",label.get_visible_line_count()," h ",label.size.y)
                 if not ensure(label.get_line_count()<=label.get_visible_line_count(),tag+" clipped paragraph"):return
+        if preload("res://airfield_guide.gd").photos.has(f.id+"-apron"):
+            if not ensure(pane.body.get_node("ApronView").texture!=null,"missing apron "+tag):return
+            pane.body.get_node("ApronViewZoom").pressed.emit()
+            if not ensure(pane.full_photo.visible and pane.selected_media==f.id+"-apron","apron zoom "+tag):return
+            await grab(tag+"-apron",3)
+            if not ensure(pane.step_back() and pane.readout.visible,"apron return "+tag):return
         if i in [0,4,9] or f.id=="XMAA":
             pane.body.get_node("AirportModelZoom").pressed.emit()
             if not ensure(pane.full_photo.visible,"model did not expand"):return
@@ -2572,6 +2584,130 @@ func _agent_reading()->void:
     await grab("agent-search",5)
     if not ensure(panel._sidebar_rows.get_child_count()>0 and panel._sidebar_rows.get_child_count()<sessions.list_sessions(0).size(),"session search"):return
     print("AGENT READING COMPLETE")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _locale_flight()->void:
+    var h=app.home
+    var language:="en"
+    for arg in app.arguments:
+        if arg.begins_with("--ui-language="):language=arg.trim_prefix("--ui-language=")
+    var file:="user://test-ui-language.cfg"
+    if "--load-locale" in app.arguments:
+        var ini:=ConfigFile.new()
+        if not ensure(ini.load(file)==OK and app._read_options(ini).language==language,"saved UI language missing"):return
+        app.preferences.language=app._read_options(ini).language
+    else:app.preferences.language=language
+    app.preferences.merge({"palette":0,"accent":0,"labels":true,"local_place_names":false},true)
+    app._save_settings()
+    if not ensure(app._write_options(file)==OK,"language persistence failed"):return
+    h._select_model("F-15C")
+    app.selection.merge({"aircraft":"F-15C","scenario":0,"weather":0,"hour":14.},true)
+    h.primary.pressed.emit()
+    for i in 3200:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>46:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and app.frame.hz==540,"language flight"):return
+    app.flight.switch(2)
+    var calls=app.dsh.commands
+    for k in ["readings","motors","aero_info","axes","sim_rate"]:
+        var result:Dictionary=await calls.dispatch("set_flight_panel",{"item":k,"enabled":true},"ui")
+        if not ensure(result.get("ok",false),"Panel unavailable "+k+" "+str(result.get("error",""))):return
+    await grab("ui-"+language+"-flight",13)
+    var gear:=InputEventKey.new()
+    gear.keycode=KEY_G
+    gear.pressed=true
+    app._input(gear)
+    gear.pressed=false
+    app._input(gear)
+    await grab("ui-"+language+"-gear",6)
+    var tick:int=app.frame.tick
+    var console=app.command_console
+    console.show_console()
+    console.command.text="Set"
+    console.command.caret_column=3
+    console._changed("Set")
+    await grab("ui-"+language+"-console",6)
+    if not ensure(console.offered.size()>8 and tick==int(app.frame.tick),"console focus or matches"):return
+    var before:String=console.command.text
+    for i in 8:
+        var key:=InputEventKey.new()
+        key.keycode=KEY_DOWN
+        key.pressed=true
+        console.receive(key)
+    if not ensure(before==console.command.text and console.cursor==8,"arrow key modified command"):return
+    await grab("ui-"+language+"-console-more",3)
+    console.hide_console()
+    app._toggle_pause()
+    await grab("ui-"+language+"-pause",6)
+    var sheet=app.hud.pause_sheet
+    sheet._layer(5)
+    if not await _routes_loaded(sheet.display):return
+    await grab("ui-"+language+"-transport",8)
+    for idx in [1,3,4,5]:
+        sheet._change(idx)
+        await grab("ui-"+language+"-sheet-"+str(idx),4)
+    app._replay()
+    await grab("ui-"+language+"-playback",13)
+    if not ensure(app.mode==app.State.REPLAY,"flight tape"):return
+    app._end_replay()
+    print("LOCALIZED FLIGHT COMPLETE ",language," tick ",tick)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _language_sweep()->void:
+    # This runs only on the isolated QA profile. Inspect captions, never
+    # the contents of user text inputs or connection parameters.
+    var h=app.home
+    var plan:Dictionary=app.selection.duplicate(true)
+    if mobile:get_window().content_scale_size=Vector2i(1300,740)
+    var key:="en"
+    for arg in app.arguments:
+        if arg.begins_with("--ui-language="):key=arg.trim_prefix("--ui-language=")
+    app.preferences.merge({"palette":0,"accent":0,"language":key,"naming":2,
+        "domestic_aliases":true,"localized_names":true,"local_place_names":false},true)
+    app._save_settings()
+    h.redraw_page()
+    var language:=preload("res://designations.gd").language(key)
+    var character:=RegEx.new()
+    character.compile("[一-龥]")
+    var report:={}
+    var shots:=[]
+    for id in ["start","loadout","missions","roster","test","network","parts","handbook","engine","airport","language","view","appearance","controls","sound","media","physics","crew","environment","labels"]:
+        match id:
+            "start":h._navigate(0)
+            "loadout":h._navigate(6)
+            "missions":h._navigate(5)
+            "roster":h._roster()
+            "test":h._navigate(9)
+            "network":h._navigate(1)
+            "parts":h._navigate(2)
+            "handbook":
+                h._navigate(4)
+                h._pick_entry("air/F-15C")
+            "engine":h._pick_entry("wiki/engine-RD-33")
+            "airport":h._pick_entry("map/4")
+            _:
+                h._navigate(3)
+                h._pick_entry(id)
+        await grab("ui-"+key+"-"+id,4)
+        shots.append(id)
+        var left:={}
+        var inspect:Node=h.get_node("MissionEditor") if id=="roster" else h.page
+        for child in inspect.find_children("*","Control",true,false):
+            if not child.is_visible_in_tree() or not (child is Button or child is Label):continue
+            var caption:String=child.text
+            if caption.is_empty():continue
+            var translated:String=child.tr(caption)
+            if character.search(translated)!=null and caption.length()<150:left[caption]=translated
+        report[id]=left
+        if id=="roster":
+            h.get_node("MissionEditor")._leave()
+            await get_tree().process_frame
+    var out:=FileAccess.open(folder+"/"+prefix+"ui-"+key+"-untranslated.json",FileAccess.WRITE)
+    out.store_string(JSON.stringify(report,"  "))
+    out.close()
+    if not ensure(app.selection==plan,"language route changed plan"):return
+    if not ensure(preload("res://ui_language.gd").language==language,"UI language mismatch"):return
+    print("LANGUAGE ROUTE COMPLETE ",language," pages ",shots.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
 
 func _roster_test()->void:

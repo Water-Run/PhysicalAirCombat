@@ -24,6 +24,23 @@ var typed_column:=-1
 var resizing_bar:=false
 var scroll_guard:=false
 var cleared:=0
+# Display-only summaries. Command names, argument schemas, examples,
+# saved input and actual tool responses remain unchanged.
+const CAPTIONS:={
+    "Get-SimContext":"读取模拟器上下文","Get-FlightTelemetry":"读取实时飞行遥测",
+    "Get-Frame":"查询同帧读数","Get-DamageReport":"生成逐部件受损报告",
+    "Get-Aircraft":"查询机队性能图鉴","Get-Runway":"查询机场与跑道",
+    "Get-Settings":"读取模拟器设置","Find-Manual":"检索飞行手册与键位",
+    "Get-Screenshot":"截取实时 3D 画面","Export-FlightDump":"导出飞行 Dump",
+    "Set-Settings":"修改模拟器设置","Set-ChartLayers":"设置航图图层","Set-FlightPlan":"修改飞行计划",
+    "Invoke-Sortie":"架次起飞 / 重开","Invoke-Aircraft":"操纵飞机","Set-FlightControl":"调整飞行操纵",
+    "Set-CameraView":"切换视角","Set-AIOrder":"编队指令","Set-Fault":"设置故障",
+    "Get-SimRate":"查询模拟倍率","Set-SimRate":"设置模拟倍率",
+    "Get-FlightPanel":"读取仪表面板","Set-FlightPanel":"设置仪表面板",
+    "Get-Trials":"查询试验条件","Set-Trial":"修改试验条件","Invoke-Trial":"启动试验"}
+var intro_locale:=""
+const INTRO:=["Get-Command    列出命令      Get-Help Set-FlightPlan    查看参数和示例",
+    "↑ ↓ 选择匹配或翻历史      Tab 补全      Enter 执行      Clear 清屏"]
 const AT_REST:="Tab 补全    ↑ ↓ 历史    Ctrl+L 清屏    Esc 退出"
 const PICK_HELP:="↑ ↓ 选择    Tab 接受    Shift+Tab 上一项    Esc 收起"
 var transcript:=RichTextLabel.new()
@@ -164,7 +181,7 @@ func setup(runtime:Node)->void:
     hide()
 
 func _badge()->void:
-    state.text="DSH    /    MCP  "+["关闭","仅查询","查询与控制"][int(host.config.mcp_mode)]
+    state.text="DSH    /    MCP  "+[C.UI.text("关"),C.UI.text("仅查询"),C.UI.text("查询与控制")][int(host.config.mcp_mode)]
 
 func _layout()->void:
     var span:=size
@@ -176,17 +193,21 @@ func _layout()->void:
     var erase:=sheet.get_node("ClearConsole") as Button
     copy.text="MCP" if compact else "复制 MCP 配置"
     copy.tooltip_text="复制本机 MCP 配置"
-    copy.size.x=95. if compact else 183.
-    erase.size.x=78. if compact else 86.
+    copy.size.x=95. if compact else 208.
+    erase.size.x=92. if compact else 128.
+    erase.icon=C.icon("renew") if not compact else null
+    erase.add_theme_font_size_override("font_size",14 if compact else 15)
     erase.position.x=w-erase.size.x-14.
     copy.position.x=erase.position.x-copy.size.x-8.
-    heading.size.x=minf(174.,maxf(68.,copy.position.x-30.))
+    heading.size.x=minf(189.,maxf(68.,copy.position.x-30.))
     heading.text="命令行" if w<435. else "飞行控制台"
     state.visible=copy.position.x>332.
     state.size.x=maxf(0.,copy.position.x-215.)
     var bottom:=h-67.
     command.position.y=bottom
     var action_w:=(112. if w<490. else 144.) if confirm.visible else (78. if w<490. else 108.)
+    var button_text:=tr(confirm.text if confirm.visible else execute.text)
+    action_w=clampf(maxf(action_w,C.font(1).get_string_size(button_text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+62.),68.,minf(216.,w*.36))
     execute.visible=not confirm.visible
     execute.disabled=busy or command.text.strip_edges().is_empty()
     for button in [execute,confirm]:
@@ -229,8 +250,9 @@ func _draw_matches()->void:
         button.size=Vector2(size.x-(98. if pick_bar.visible else 80.),33.)
         var info:=router.help_for(token) if not token.begins_with("-") else {}
         var desc:=str(info.get("description",""))
-        button.tooltip_text=desc
-        _row(button,token,desc,at)
+        var summary:String=C.UI.text(CAPTIONS[token]) if CAPTIONS.has(token) else desc
+        button.tooltip_text=desc if C.UI.language.begins_with("zh") else summary+"\n"+str(info.get("syntax",""))
+        _row(button,token,summary,at)
 
 func _scroll_matches(at:float)->void:
     if resizing_bar or offered.is_empty():return
@@ -396,7 +418,7 @@ func _out(text:String,ink:=C.INK)->void:
 
 func _invoked(name_:String,source:String,ok:bool)->void:
     if source=="player":return
-    _out("[%s]  %s    %s"%[source.to_upper(),name_,"完成" if ok else "未执行"],C.MUTED if ok else C.WARN)
+    _out("[%s]  %s    %s"%[source.to_upper(),name_,C.UI.text("完成" if ok else "未执行")],C.MUTED if ok else C.WARN)
 
 func clear()->void:
     cleared+=1
@@ -406,8 +428,9 @@ func clear()->void:
     latest.hide()
     transcript.clear()
     output_rows.clear()
-    _out("Get-Command    列出命令      Get-Help Set-FlightPlan    查看参数和示例",C.PALE)
-    _out("↑ ↓ 选择匹配或翻历史      Tab 补全      Enter 执行      Clear 清屏",C.MUTED)
+    intro_locale=C.UI.language
+    _out(C.UI.text(INTRO[0]),C.PALE)
+    _out(C.UI.text(INTRO[1]),C.MUTED)
 
 func _copy_mcp()->void:
     var server:=OS.get_executable_path().get_base_dir().path_join("pac_mcp"+(".exe" if OS.get_name()=="Windows" else ""))
@@ -436,6 +459,15 @@ func _restore_scroll()->void:
     latest.visible=not follow_tail and bar.value+bar.page<bar.max_value-3.
 
 func activate()->void:
+    if C.UI.language!=intro_locale and output_rows.size()>=2:
+        intro_locale=C.UI.language
+        # Translate only the two built-in hints. After scrollback was
+        # trimmed the first rows may be user input or historic responses.
+        if str(output_rows[0][0]).begins_with("Get-Command    "):
+            for i in INTRO.size():output_rows[i][0]=C.UI.text(INTRO[i])+"\n"
+            transcript.clear()
+            for row in output_rows:_write(row)
+        _changed(command.text)
     show()
     _layout()
     if not opened_once:
@@ -487,6 +519,8 @@ func _changed(value:String)->void:
     command.preview(typed,offered[0] if not offered.is_empty() else "")
     hint.text=help.get("syntax","")
     more.text=help.get("description",AT_REST)
+    if not C.UI.language.begins_with("zh") and not words.is_empty() and words[0] in CAPTIONS:
+        more.text=C.UI.text(CAPTIONS[words[0]])
     more.tooltip_text=more.text
     if words.size()>1 and help.get("parameters",{}).has(words[-1]):more.text=help.parameters[words[-1]]
     if not offered.is_empty():

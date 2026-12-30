@@ -650,6 +650,7 @@ func _history_items()->void:
 		_sidebar_rows.add_child(item)
 		var row:=Button.new()
 		row.set_meta("session_id",sid)
+		row.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
 		row.text=str(info.title)
 		row.icon=C.icon("checkmark") if active else null
 		row.custom_minimum_size=Vector2(0.,61.)

@@ -7,6 +7,7 @@ const GEO=preload("res://geo.gd")
 const CHART=preload("res://navmap.gd")
 static var folder:=""
 static var places:Dictionary={}
+static var english:Dictionary={}
 static var references:Dictionary={}
 static var alt_names:Dictionary={}
 var reference_only:=false
@@ -75,6 +76,10 @@ static func install(data:String)->void:
     folder=data+"/airfield-guide/"
     places=JSON.parse_string(FileAccess.get_file_as_string(folder+"places.json"))
     photos=JSON.parse_string(FileAccess.get_file_as_string(folder+"photos.json"))
+    english={}
+    if FileAccess.file_exists(folder+"places-en.json"):
+        var records:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"places-en.json"))
+        if records is Dictionary:english=records
     last_center=Vector2i(-1,-1)
     references.clear()
     alt_names.clear()
@@ -86,11 +91,16 @@ static func install(data:String)->void:
                     alt_names[row.scene_id]=reference_terms(row)
                 else:references[row.key]=row
 
+static func _record(f:Dictionary)->Dictionary:
+    var item:Dictionary=places.get(f.id,{})
+    if not NAMES.locale.begins_with("zh") and english.has(f.id):return item.merged(english[f.id],true)
+    return item
+
 static func article(f:Dictionary)->Dictionary:
-    var place:Dictionary=places.get(f.id,{})
+    var place:=_record(f)
     var runway:Dictionary=place.get("runways",{}).get(f.end,{})
     return {"place":place.get("place",f.name),"story":place.get("story",""),
-        "note":runway.get("note",""),"photo":runway.get("photo",""),
+        "note":place.get("notes",{}).get(f.end,runway.get("note","")),"photo":runway.get("photo",""),
         "reference":place.get("reference","")}
 
 static func field_name(f:Dictionary,short:=false)->String:
@@ -229,7 +239,7 @@ func _source(label:String,uri:String,parent:Control,x:float,y:float,w:float)->vo
 func setup(fields:Array,index:int,atlas:Texture2D)->void:
     name="AirfieldGuide"
     var f:Dictionary=fields[index]
-    var entry:Dictionary=places.get(f.id,{})
+    var entry:=_record(f)
     site_reference=entry
     var p:=article(f)
     var pad:=clampf(size.x*.035,20.,48.)
@@ -251,6 +261,7 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     var buttons_w:=(105. if compact else 130.)*(2 if has_photo else 1)
     var heading:=C.label(readout,name_,pad,40.,w-buttons_w-23.,50.,32,C.INK,1)
     heading.name="AirportTitle"
+    heading.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
     heading.add_theme_font_override("font",BOOK.serif(true))
     var fit:=clampi(floori(32.*heading.size.x/maxf(1.,BOOK.serif(true).get_string_size(name_,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x)),18,32)
     heading.add_theme_font_size_override("font_size",fit)
@@ -278,9 +289,8 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
         C.divider(body,x2,photo_h+40.,right)
         C.label(body,"Sentinel-2    ·    ESA WorldCover",x2,photo_h+49.,right,26.,14,C.MUTED)
         var label_en:=str(entry.get("english_name",""))
-        var label_local:=str(entry.get("local_name",""))
-        var other:=label_local if name_==label_en else label_en
-        if height-photo_h>=131.:_paragraph(other,x2,photo_h+80.,right-6.,16,C.INK)
+        var other:=label_en if name_!=label_en else str(entry.get("iata",""))
+        if height-photo_h>=131. and other!=iata:_paragraph(other,x2,photo_h+80.,right-6.,16,C.INK)
         C.label(body,code,x2,height-3.,right,29.,18,C.PALE,2)
     var y:=height+44.
     C.divider(body,0.,y,w,1.,C.RULE)
@@ -325,7 +335,14 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
         y=next_y
         C.divider(body,0.,y,w,1.,C.RULE)
         y+=4.
-    if not p.note.is_empty():y=_paragraph(p.note,0.,y+6.,w-15.,15,C.MUTED)+5.
+    if not p.note.is_empty() and p.note not in ["场景尺寸取自模拟器。公开数据按资料原值列出。","Published measurements are shown alongside the dimensions used in the simulation."]:
+        y=_paragraph(p.note,0.,y+6.,w-15.,15,C.MUTED)+5.
+    var apron:=str(f.id)+"-apron"
+    if photos.has(apron):
+        var apron_width:=minf(w,620.)
+        var apron_height:=apron_width*9./16.
+        _plate(TextureRect.new(),apron,C.UI.text("机坪近景"),Rect2(0.,y+10.,apron_width,apron_height),"ApronView")
+        y+=apron_height+55.
     var sources:Array=entry.get("sources",[p.reference])
     var x:=0.
     for j in sources.size():

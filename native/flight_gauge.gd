@@ -143,6 +143,7 @@ func read(hud:Control)->void:
     queue_redraw()
 
 func _label(value:String,center:Vector2,px:int,ink:Color,strong:=false,max_width:=165.)->void:
+    value=C.UI.text(value)
     var font:=C.font(1 if strong else 0)
     var w:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     while w>max_width and px>10:

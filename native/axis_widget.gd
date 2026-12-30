@@ -13,7 +13,10 @@ func _draw()->void:
     if not state.is_empty():_gauge(Vector2.ZERO)
 
 func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
+    t=C.UI.text(t)
     var font:=C.font(weight)
+    var room:=77. if at.x<80. else 45. if at.x<140. else 56.
+    if at.y<30.:px=clampi(floori(px*room/maxf(1.,font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)),10,px)
     var width:=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     draw_string(font,at-Vector2(width*.5*align,0.),t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 

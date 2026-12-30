@@ -53,6 +53,15 @@ class AirportScenery(unittest.TestCase):
         places=read(BOOK/"places.json")
         photos=read(BOOK/"photos.json")
         self.assertEqual(set(places),{f["id"] for f in FIELDS})
+        translated=read(BOOK/"places-en.json")
+        self.assertEqual(set(places),set(translated))
+        self.assertEqual(places["VHHH"]["standard"][:2],"4F")
+        self.assertIn("1989",places["ZGSZ"]["construction"])
+        for key,record in translated.items():
+            self.assertEqual(set(record["notes"]),set(places[key]["runways"]))
+            for field in ("construction","opened","history","story"):
+                self.assertEqual(bool(places[key][field]),bool(record[field]),(key,field))
+                self.assertNotRegex(record[field],r"[一-鿿]")
         self.assertIn("2027",places["XMAA"]["opened"])
         self.assertEqual(places["ZSQZ"]["runways"]["03"]["published"],"2,600 × 50 米")
         self.assertEqual(places["ZSSM"]["standard"],"4C")

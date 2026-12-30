@@ -95,6 +95,7 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
     queue_redraw()
 
 func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
+    text=C.UI.text(text)
     var font:=C.font(1)
     var width:=minf(size.x-18.,ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+26.)
     var height:=float(px+14)
@@ -159,6 +160,7 @@ func _track_symbol(at:Vector2,status:String)->void:
     elif status!="acquiring":draw_line(at-Vector2(3.,0.),at+Vector2(3.,0.),ink,1.6,true)
 
 func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2(),aircraft:Dictionary={})->void:
+    title=C.UI.text(title)
     var hue:=C.WARN if object_ else C.PALE if friend_ else C.DANGER
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
@@ -325,6 +327,7 @@ func _alerts(data:Dictionary)->void:
     critical=critical.filter(func(row):return row[0]>elapsed)
 
 func _toast(note:String,color:Color,bar:float=-1.)->void:
+    note=C.UI.text(note)
     var font:=C.font()
     var w:=minf(size.x-48.,ceilf(font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+34.)
     var rect:=Rect2(23.,top_line,w,33.)

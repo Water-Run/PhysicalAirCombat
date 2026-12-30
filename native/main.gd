@@ -269,7 +269,7 @@ func _loading(status:String) -> void:
         photo=gallery.choose(frame,field,run_config,not script_test)
         if not photo.is_empty():
             photo.title=gallery.title(photo,field,preferences.naming)
-            location=HOME.LABELS.short_name(frame.own.id)+"    /    "+str(field.name)+"    RWY "+str(field.end)
+            location=HOME.LABELS.short_name(frame.own.id)+"    /    "+HOME.AIRFIELD_GUIDE.field_name(field,true)+"    RWY "+str(field.end)
             if script_test:print("QA flight photograph ",photo.id,"  ",photo.subject)
     cover.open(photo,location,status,6)
 

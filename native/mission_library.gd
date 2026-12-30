@@ -146,7 +146,7 @@ func _available(plan:Dictionary)->bool:
 
 func _site(idx:int)->String:
     var f:Dictionary=fields[idx]
-    return str(f.name)+" "+str(f.end)
+    return preload("res://airfield_guide.gd").field_name(f,true)+" "+str(f.end)
 
 func _title(plan:Dictionary)->String:
     if plan.scenario==4 and (_airliner(plan.wingman) or _airliner(plan.opponent)):return TASK.text("客机伴飞","客機伴飛","Airliner escort")
@@ -331,7 +331,7 @@ func _brief()->void:
     if not selected.is_empty():
         var f:Dictionary=fields[selected.runway]
         C.label(body,_title(selected),x,92.,w,48.,26,C.PALE,1)
-        C.label(body,"%s    %s    %s / %s"%[LABELS.title(selected.aircraft),f.name,f.end,f.opposite],x,143.,w,41.,18,C.INK)
+        C.label(body,"%s    %s    %s / %s"%[LABELS.title(selected.aircraft),preload("res://airfield_guide.gd").field_name(f,true),f.end,f.opposite],x,143.,w,41.,18,C.INK)
         var detail:=TASK.brief(selected.scenario)
         if detail.is_empty():detail=BRIEFS[selected.scenario]
         var intro:=C.label(body,detail,x,193.,w,75.,17,C.MUTED)

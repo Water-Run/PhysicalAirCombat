@@ -173,7 +173,7 @@ func build()->void:
     C.label(ui,"初始点",x+26.,footer+8.,rail*.56,30.,15,C.MUTED)
     C.label(ui,"模拟时长",x+rail*.606,footer+8.,rail*.37,30.,15,C.MUTED)
     var custom:Dictionary=mission.get("airStart",{})
-    var location:="地图选点" if custom.has("latitude") else "%s  %s"%[runway.name,runway.end]
+    var location:="地图选点" if custom.has("latitude") else "%s  %s"%[preload("res://airfield_guide.gd").field_name(runway,true),runway.end]
     var site:=C.label(ui,location,x+26.,footer+40.,rail*.56,35.,17)
     if custom.has("latitude"):
         site.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -221,7 +221,9 @@ func build()->void:
             var factor:=.71 if i==0 else 1./.71
             C.button(ui,"+" if i==0 else "−",right+w-204.+i*53.,y+16.,51.,45.,
                 func():display.zoom_at(factor,display.size*.5),"default","",21)
-        C.button(ui,"本机",right+w-98.,y+16.,98.,45.,display.recenter,"default","center--circle",15)
+        var follow_title:="本机" if LABELS.locale.begins_with("zh") else C.UI.text("回中")
+        var recenter:=C.button(ui,follow_title,right+w-98.,y+16.,98.,45.,display.recenter,"default","center--circle",15)
+        recenter.tooltip_text=C.UI.text("本机")
         display.sync(packet)
     stats=Control.new()
     C.place(ui,stats,right,table_y,w,telemetry_h)

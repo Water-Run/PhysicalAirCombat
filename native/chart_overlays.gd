@@ -56,10 +56,13 @@ const GEOGRAPHY:={
     "赣南":["Gannan"],"赣东":["Gandong"],"浙南":["S Zhejiang"],"浙东南":["SE Zhejiang"],
     "北臺灣":["N Taiwan"],"中臺灣":["Central Taiwan"],"南臺灣":["S Taiwan"],"花東":["Huatung"],
     "澎湖群島":["Penghu"],"金門群島":["Kinmen"],"馬祖列島":["Matsu"],"八重山諸島":["Yaeyama"]}
+# Seed the language setting from the same OSM rows used by the full
+# atlas. This avoids a synchronous map load just to preview three names.
+const PREVIEW:={"厦门市":[[24.480107,118.085348,{"de":"Xiamen","en":"Xiamen","es":"Xiamen","fr":"Xiamen","ja":"廈門市","ko":"샤먼시","ru":"Сямынь","zh-Hant":"廈門市"}]],"臺北市":[[25.03752,121.56368,{"de":"Taipeh","en":"Taipei","es":"Taipéi","fr":"Taipei","ja":"台北市","ko":"타이베이시","ru":"Тайбэй","zh-Hans":"台北市"}]],"桃園市":[[24.992999,121.301,{"de":"Taoyuan","en":"Taoyuan","es":"Taoyuan","fr":"Taoyuan","ko":"타오위안시","ru":"Таоюань","zh-Hans":"桃园市"}]]}
 static var translations:={}
 
 static func display_name(label:String,lat:=0.,lon:=0.)->String:
-    var names:Array=translations.get(label,[])
+    var names:Array=translations.get(label,PREVIEW.get(label,[]))
     var local:=LABELS.local_place_names
     var language:=LABELS.locale
     if GEOGRAPHY.has(label):
@@ -92,8 +95,19 @@ static func configure(request:Dictionary)->Dictionary:
 # Route numbers, OSM placeholder references and platform codes should
 # never take the place of named settlements or stations on the map.
 static func is_short_code(label:String)->bool:
+    var token:=label.strip_edges()
+    for prefix in ["无名岛","無名島","無名島嶼"]:
+        if token.begins_with(prefix):token=token.trim_prefix(prefix).strip_edges()
+    # A route description alone (e.g. "Bus 52") is a code, but the
+    # digit in a proper name such as "D2 Place ONE" is significant.
+    if token.contains(" "):
+        var words:=token.to_lower().split(" ",false)
+        if words.size()>1:
+            if words[0] in ["bus","route","gmb","minibus"]:token=words[1]
+            elif words[-1] in ["minibus","bus"]:token=words[0]
+            elif Array(words).any(func(word):return word.length()>1 and word.is_valid_ascii_identifier() and word.to_upper()!=word):return false
     var has_digit:=false
-    for c in label:
+    for c in token:
         var v:=c.unicode_at(0)
         if v>=48 and v<=57:has_digit=true
         elif v>=65 and v<=90 or v>=97 and v<=122 or c in [" ","/","-","_","·"]:continue
@@ -146,7 +160,7 @@ static func prepare(root:String)->void:
         var kind:=int(row[0])
         if kind<0 or kind>7:continue
         var label:String=row[3]
-        if kind>=5 and is_short_code(label):continue
+        if (kind>=5 or label.begins_with("无名岛") or label.begins_with("無名島")) and is_short_code(label):continue
         var rank:=kind+2
         if kind==0:
             var meta:Array=levels.get(label,[])
@@ -294,7 +308,7 @@ static func key(canvas:Control,footer:=0.)->Rect2:
     var font:=C.font(0)
     for i in TAGS.size():
         if not flags[GROUPS[i]]:continue
-        var w:=40.+ceilf(font.get_string_size(TAGS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
+        var w:=40.+ceilf(font.get_string_size(canvas.tr(TAGS[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
         if x+w>canvas.size.x-9.:
             x=13.
             y+=26.
@@ -308,5 +322,5 @@ static func key(canvas:Control,footer:=0.)->Rect2:
     for item in items:
         var p:=Vector2(item[1],top+item[2])
         canvas.draw_line(p+Vector2(7.,13.),p+Vector2(23.,13.),COLORS[item[0]],2.4)
-        canvas.draw_string(font,p+Vector2(29.,18.),TAGS[item[0]],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.ON_MEDIA)
+        canvas.draw_string(font,p+Vector2(29.,18.),canvas.tr(TAGS[item[0]]),HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.ON_MEDIA)
     return bounds

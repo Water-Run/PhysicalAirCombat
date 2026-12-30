@@ -80,7 +80,7 @@ func _layout()->void:
         title.text="智能体" if i==0 else "控制台"
         if i==0 and (approval or running):
             title.text+=("   待确认" if approval else "   进行中") if width>218. else " ●"
-        var text_w:=ceilf(C.font(1).get_string_size(title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+2.
+        var text_w:=ceilf(C.font(1).get_string_size(C.UI.text(title.text),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+2.
         title.add_theme_font_size_override("font_size",px)
         title.add_theme_color_override("font_color",C.INK if active else C.MUTED)
         icon.visible=width>=141.
@@ -92,8 +92,8 @@ func _layout()->void:
         title.position=Vector2(start+icons,0.)
         title.size=Vector2(text_w,height)
         keys.visible=width>371.
-        keys.position=Vector2(width-122.,0.)
-        keys.size=Vector2(102.,height)
+        keys.position=Vector2(width-159.,0.)
+        keys.size=Vector2(139.,height)
         keys.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         keys.add_theme_color_override("font_color",C.PALE if active else C.MUTED)
     leave.position=Vector2(rect.x-height,0.)

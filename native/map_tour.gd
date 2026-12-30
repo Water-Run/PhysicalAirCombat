@@ -33,7 +33,7 @@ func setup(flight:Node3D,runways:Array,index:int,preview:Array=[])->void:
     var names:=[]
     for f in runways:
         places.append([f.lat,f.lon,f.alt+620.,f.heading])
-        names.append(f.name+"  "+str(f.end))
+        names.append(preload("res://airfield_guide.gd").field_name(f,true)+"  "+str(f.end))
     places.append_array([[24.4385,118.060,716.,13.],[26.057,119.31,1170.,130.],[23.47,120.96,5100.,345.],
         [25.103,121.532,1600.,210.],[24.55,119.62,1400.,92.]])
     names.append_array(["厦门 · 鼓浪屿","福州 · 闽江","台湾 · 玉山","台北 · 盆地","台湾海峡 · 海面"])

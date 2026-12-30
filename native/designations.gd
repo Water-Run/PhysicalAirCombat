@@ -34,6 +34,7 @@ static func configure(options:Dictionary)->void:
     local_place_names=options.get("local_place_names",false)
     domestic_aliases=options.get("domestic_aliases",true)
     locale=language(str(options.get("language","system")))
+    preload("res://ui_language.gd").install(locale)
     current_scheme=clampi(int(options.get("naming",Scheme.NATO)),Scheme.OFF,Scheme.CHINA) as Scheme
 
 # Manufacturer and series use distinct fields so an alias cannot repeat the

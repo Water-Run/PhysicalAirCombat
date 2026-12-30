@@ -63,7 +63,7 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
     if count<1:return false
     var warmup:=int(settings.get("warmup",105))
     var now:=ready
-    var archive:=label.ends_with("-model") or bool(settings.get("archive",false))
+    var archive:=label.ends_with("-model") or label.ends_with("-apron") or bool(settings.get("archive",false))
     var settle_budget:=480 if archive else 0
     var frame_wait:=0
     for i in warmup+count+settle_budget:
@@ -133,13 +133,16 @@ func _gallery(args:PackedStringArray)->bool:
         var span:=maxf(1230.,float(f.length))
         var defaults:={"local_eye":[span*.03,-span*.64,span*.33],
             "local_target":[span*.52,span*.06,5.],"hour":15.2,"fov":46.}
-        var info:Dictionary=photos.get(id+"-model",{})
-        var options:Dictionary=info.get("capture",defaults)
-        var e:Array=options.local_eye
-        var t:Array=options.local_target
-        var eye:=GEO.field_location(f,e[0],e[1],e[2])
-        var centre:=GEO.field_location(f,t[0],t[1],t[2])
-        if not await _shot(id+"-model",eye,centre,options):return false
+        for suffix:String in ["-model","-apron"]:
+            var label:=id+suffix
+            if suffix=="-apron" and not photos.has(label):continue
+            var info:Dictionary=photos.get(label,{})
+            var options:Dictionary=info.get("capture",defaults)
+            var e:Array=options.local_eye
+            var t:Array=options.local_target
+            var eye:=GEO.field_location(f,e[0],e[1],e[2])
+            var centre:=GEO.field_location(f,t[0],t[1],t[2])
+            if not await _shot(label,eye,centre,options):return false
     for item in wanted:
         if not done.has(item):return false
     return not done.is_empty()

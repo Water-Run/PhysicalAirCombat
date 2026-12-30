@@ -85,6 +85,7 @@ static func contrast(ink:Color)->Color:
 const IBM := preload("res://fonts/IBMPlexSans-Regular.ttf")
 const BOLD := preload("res://fonts/IBMPlexSans-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
+const UI=preload("res://ui_language.gd")
 const CN := preload("res://fonts/NotoSansSC.ttf")
 static var normal:FontVariation
 static var semibold:FontVariation
@@ -97,7 +98,10 @@ static func face(source:Font) -> FontVariation:
     var cjk:=FontVariation.new()
     cjk.base_font=CN
     cjk.variation_opentype={0x77676874:635.0 if source==BOLD else 455.0}
-    result.fallbacks=[cjk]
+    var east:=SystemFont.new()
+    east.font_names=PackedStringArray(["Malgun Gothic","Noto Sans KR","Apple SD Gothic Neo","Noto Sans CJK KR","Yu Gothic","Noto Sans JP"])
+    east.font_weight=600 if source==BOLD else 400
+    result.fallbacks=[cjk,east]
     return result
 
 static func font(weight:=0) -> Font:
@@ -388,6 +392,17 @@ static func button(parent:Control,value:String,x:float,y:float,w:float,h:float,
     b.clip_text=true
     skin(b,kind)
     if fn.is_valid():b.pressed.connect(fn)
+    if w>40. and not value.is_empty() and not UI.language.begins_with("zh"):
+        var caption:=UI.text(value)
+        var room:=w-26.-(31. if b.icon!=null else 0.)
+        var font_:Font=font(1 if kind=="primary" else 0)
+        if font_.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>room:
+            if b.icon!=null and room<95.:
+                b.icon=null
+                room+=31.
+            var target:=clampi(floori(px*room/maxf(1.,font_.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)),mini(12,px),px)
+            b.add_theme_font_size_override("font_size",target)
+            b.tooltip_text=caption
     place(parent,b,x,y,w,h)
     return b
 

@@ -64,7 +64,7 @@ func update_mass(ratio:float)->void:
     queue_redraw()
 
 func _ink(text:String,at:Vector2,px:int,col:Color,font:=0)->void:
-    draw_string(C.font(font),at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
+    draw_string(C.font(font),at,C.UI.text(text),HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
 
 func _draw()->void:
     if detail==0:return
@@ -85,6 +85,7 @@ func _draw()->void:
             var label_:String={2:"平飞估速",3:"爬升估计",5:"内油 / 外挂"}.get(i,entries[i][0])
             var text_:String=entries[i][1]
             var space:=size.x*.5-17.
+            label_=C.UI.text(label_)
             var span:=C.font().get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
             var digits:=clampi(floori(14.*(space-span-5.)/maxf(1.,C.font(2).get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),12,14)
             if i==5 and digits==12:text_=text_.replace(" / ","/")
@@ -96,7 +97,10 @@ func _draw()->void:
             if not icons.has(entries[i][2]):icons[entries[i][2]]=C.icon(entries[i][2])
             draw_texture_rect(icons[entries[i][2]],Rect2(x,y+5.,16.,16.),false,C.PALE)
             x+=22.
-        _ink(entries[i][0],Vector2(x,y+19.),14,C.MUTED)
+        var legend:=C.UI.text(entries[i][0])
+        var max_width:=size.x*.5-(38. if detail==2 else 18.)
+        var scale_px:=clampi(floori(14.*max_width/maxf(1.,C.font(0).get_string_size(legend,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),11,14)
+        draw_string(C.font(0),Vector2(x,y+19.),legend,HORIZONTAL_ALIGNMENT_LEFT,max_width,scale_px,C.MUTED)
         _ink(entries[i][1],Vector2(x,y+41.),17,C.INK,2)
     if detail!=2:return
     var perf:=estimate.point(sample_speed)

@@ -75,8 +75,7 @@ static var roman:Font
 static var roman_bold:Font
 
 static func words(cn:String,tw:String,en:String)->String:
-    var locale:=preload("res://designations.gd").locale
-    return en if locale=="en" else tw if locale=="zh_TW" else cn
+    return preload("res://ui_language.gd").choose(cn,tw,en)
 
 const SUBJECTS:={
     "四发涡桨重型运输机":["四發渦槳重型運輸機","Heavy turboprop freighter"],

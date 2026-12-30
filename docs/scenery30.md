@@ -39,6 +39,16 @@
 
 ![启德检索、别名、状态及原始出处](media/dec30/airport-history.webp)
 
+## 机坪近景
+
+香港、深圳的手册保留完整航站楼为主图和带年份的卫星图为副图。在跑道表下面可以点开机坪近景，观察空桥、机体左前门、地勤车辆和停机标线。场坪飞机为静态示意模型。
+
+| 香港赤鱲角 | 深圳宝安 |
+| --- | --- |
+| ![左前门与登机桥](media/dec30/field-VHHH-07C-apron.webp) | ![宝安机场机坪](media/dec30/field-ZGSZ-15-apron.webp) |
+
+建设、启用和改扩建分别登记，资料出处随场址存入 [places.json](../data/airfield-guide/places.json)。例如香港的[核心计划](https://www.hongkongairport.com/en/about-us/?section=future)与[场地工程](https://www.legco.gov.hk/yr11-12/english/brief/siclk12_20111024-e.pdf#page=42)属于不同时间节点。原设计等级、改造目标与已核准标准也分开标注。查不到可靠资料的栏位保留缺项。
+
 ## 机场内外
 
 [三明沙县机场](https://www.smsxairport.com/pages_19/)在 2016 年 3 月通航。从自由飞行的机场列表选三明沙县，可以从跑道开始，也可以从进近开始。原有的「三明沙县机场上空」仍是空中选点。场景将两处机坪接到航站区，从车道到登机桥分别安排了楼体、遮棚和支柱。沿跑道每 8 米取五处接触样本，检查轮胎下的标高和水面分类。

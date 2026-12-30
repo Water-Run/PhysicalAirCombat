@@ -1,0 +1,434 @@
+{
+  "YIXU": {
+    "construction": "",
+    "opened": "Civil service from 1 Dec 1974",
+    "story": "Yixu lies on the flat southern end of Nantai Island. The Min River divides into two channels around the island before flowing east towards the coast.",
+    "history": "Civil services moved from this site to Changle in 1997. The historic layout here is an interpretation for the simulator.",
+    "notes": {
+      "08": "YIXU is a simulator identifier. The runway, training hangars and tower illustrate a historic setting."
+    }
+  },
+  "ZSAM": {
+    "construction": "10 Jan 1982",
+    "opened": "22 Oct 1983",
+    "story": "Gaoqi occupies the northern tip of Xiamen Island. The city of Huli borders one side, while Jimei lies across the bay. Terminals 3 and 4 stand at opposite ends of the apron.",
+    "history": "The announced transition to Xiang’an links the closure of Gaoqi to civil traffic with the opening of the new airport.",
+    "notes": {
+      "05": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSFZ": {
+    "construction": "Jan 1993",
+    "opened": "23 Jun 1997",
+    "story": "Changle occupies the coastal plain south of the Min River estuary. The passenger complex lies between two runways. The sea is to the east, and the built-up area of Changle extends inland.",
+    "history": "The second runway entered use in June 2026, followed by Terminal 2 on 16 September.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation.",
+      "04": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSQZ": {
+    "construction": "Aug 1955",
+    "opened": "Civil flights from 12 Dec 1996",
+    "story": "Quanzhou Jinjiang is closely surrounded by the city of Jinjiang. The passenger building stretches along the apron, with a bent landside wing and brick-coloured columns that recall the surrounding houses of southern Fujian.",
+    "history": "A major expansion began in December 1993. Passenger services grew to connect cities across China and Southeast Asia.",
+    "notes": {
+      "03": "The simulation retains the save identifier ZSQZ. The model is 2,601 m long, compared with the published 2,600 m."
+    }
+  },
+  "RCBS": {
+    "construction": "Civil area established in 1994",
+    "opened": "Civil service resumed in Sep 1987",
+    "story": "Shangyi lies in southern Kinmen. Its runway runs obliquely to the south coast, with fields and low settlements between the pavement and the sea.",
+    "history": "Early passenger flights used Xihong. They moved to Shangyi, where a dedicated civil area was established in 1994.",
+    "notes": {
+      "06": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCQC": {
+    "construction": "Civil area extended in Sep 2002",
+    "opened": "Civil flights from 1957",
+    "story": "Penghu Airport, formerly Magong, is in Huxi. Shallow water and a deeply indented coast divide the low settlements around the airport.",
+    "history": "The airport took over administration of Qimei and Wang’an in 1991. The enlarged passenger area opened in 2002.",
+    "notes": {
+      "02": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCMQ": {
+    "construction": "International terminal opened in 2013",
+    "opened": "Current site from 6 Mar 2004",
+    "story": "The airport lies on the plateau at Ching Chuan Kang, northwest of Taichung. An extensive airfield separates the passenger terminal from the runway.",
+    "history": "Civil flights transferred from Shuinan to this site. A dedicated international terminal was added later.",
+    "notes": {
+      "18": "The apron and terminal are approximate. The satellite composite reflects the landscape of its survey year."
+    }
+  },
+  "RCTP": {
+    "construction": "Sep 1974",
+    "opened": "26 Feb 1979",
+    "story": "Taoyuan Airport occupies an expanse of coastal land in Dayuan in northwestern Taiwan. The passenger terminals sit between the two parallel runways.",
+    "history": "It opened as Chiang Kai-shek International Airport. International traffic transferred from Taipei Songshan and the terminal complex expanded between the runways.",
+    "standard": "4F project target (previously 4E)",
+    "notes": {
+      "05L": "Published measurements are shown alongside the dimensions used in the simulation.",
+      "05R": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCSS": {
+    "construction": "Airfield established in 1936. Expansion from 1962.",
+    "opened": "Civil station founded 16 Apr 1950",
+    "story": "Songshan lies inside the Taipei Basin. The runway follows a bend of the Keelung River, with densely developed city blocks immediately to its south.",
+    "history": "International traffic moved to Taoyuan in 1979. Some international and cross-strait services later returned.",
+    "standard": "4D design, some 4E aircraft approved",
+    "notes": {
+      "10": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCKH": {
+    "construction": "1940s",
+    "opened": "Civil use from 1965",
+    "story": "Kaohsiung Airport, also known as Xiaogang, is southeast of the city centre. To the west are the port basins, industrial districts and waterfront of Kaohsiung.",
+    "history": "The international terminal opened in 1997. The earlier terminal was reassigned to domestic services.",
+    "notes": {
+      "09": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCYU": {
+    "construction": "New terminal opened in Mar 2004",
+    "opened": "Civil station established in May 1962",
+    "story": "Hualien Airport sits on the narrow strip of land between the Pacific coast and the mountains. The abrupt rise of the terrain is particularly apparent from the sea.",
+    "history": "The present passenger terminal opened on 19 March 2004.",
+    "notes": {
+      "03": "Both surfaces retain their original simulator IDs. The actual use and size of the second surface remain unverified.",
+      "03R": "Both surfaces retain their original simulator IDs. The actual use and size of the second surface remain unverified."
+    }
+  },
+  "RCFN": {
+    "construction": "Expansion from Sep 2001",
+    "opened": "Civil station founded 1 Oct 1981",
+    "story": "Fengnian Airport lies west of Taitung. It connects eastern Taiwan with Green Island and Orchid Island, both a short distance offshore.",
+    "history": "The enlarged waiting area entered service in January 2004.",
+    "notes": {
+      "04": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSSM": {
+    "construction": "Main works from Oct 2011",
+    "opened": "7 Mar 2016",
+    "story": "The runway lies on a plateau in Shaxian, above the valley of the Shaxi River. The passenger terminal draws on regional Hakka architectural forms.",
+    "history": "Flight checks finished in October 2015 and the airport was licensed in February 2016.",
+    "notes": {
+      "06": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSWY": {
+    "construction": "1958",
+    "opened": "Opened to international traffic in Apr 1994",
+    "story": "Wuyishan Airport follows the valley of the Chongyang Stream, enclosed by rocky ridges and the lower slopes of the tea-growing region.",
+    "history": "Originally named Chong’an, the airport began an extension of its international terminal in June 2012.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSLO": {
+    "construction": "Modernisation from Aug 2024",
+    "opened": "25 Apr 2004",
+    "story": "This airport in Liancheng County serves the towns of western Fujian. Hills and branching river valleys surround the airfield.",
+    "history": "Flights were suspended during construction work. Longyan announced 29 March 2026 as the date for services to resume.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZGMX": {
+    "construction": "1985",
+    "opened": "Sep 1987",
+    "story": "Meixian Airport occupies the urban edge of the Meijiang valley. The river, bridges and housing define the lower ground, with hills to the east.",
+    "history": "Civil services for Meizhou formerly used Xingning before the move to Meixian.",
+    "notes": {
+      "04": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZGOW": {
+    "construction": "Jun 2009",
+    "opened": "15 Dec 2011",
+    "story": "Jieyang Chaoshan Airport serves Jieyang, Chaozhou and Shantou. Farm plots, factories and villages share the flat land of the Rong River plain.",
+    "history": "Passenger services moved here from Shantou Waisha. The runway was subsequently extended.",
+    "notes": {
+      "04": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSCN": {
+    "construction": "Runway extension flight tests in 2011",
+    "opened": "10 Sep 1999",
+    "story": "Nanchang Changbei lies north of the city. To the southeast the Gan River opens into the plains and waters of Poyang Lake.",
+    "history": "An expansion lengthened the original 2,800 m runway to 3,400 m.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSSR": {
+    "construction": "From 2013",
+    "opened": "28 May 2017",
+    "story": "Shangrao Airport follows a band of lower ground among the hills south of the city. The urban area lies to the north.",
+    "history": "The airport takes its name from Sanqing Mountain in northeastern Jiangxi. It gave Shangrao its own passenger airport.",
+    "notes": {
+      "06": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSRJ": {
+    "construction": "Dec 2020",
+    "opened": "28 Sep 2025",
+    "story": "Ruijin Airport serves eastern Ganzhou near the boundary between Jiangxi and Fujian. The terminal sits among the lowlands and hills of the border region.",
+    "history": "The project passed acceptance checks in August 2025. Licensing and the first services followed in September.",
+    "notes": {
+      "07": "The 2021 satellite image predates the opening of this airport."
+    }
+  },
+  "ZSYH": {
+    "construction": "Operating licence issued in 2018",
+    "opened": "",
+    "story": "East of Nanchang, the lake and low-lying land beside Yaohu form the setting for an airfield dedicated to flight testing and training.",
+    "history": "Research aircraft use the site, which was later assigned the code ZSYH.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSJU": {
+    "construction": "Civil facilities approved in 1991",
+    "opened": "26 Nov 1993",
+    "story": "Quzhou Airport is close to both the city and the Qu River. It lies near the northern edge of the chart, between uplands and the wider river plain.",
+    "history": "The site gained a civil passenger area. Further work subsequently expanded the apron and terminal.",
+    "notes": {
+      "06": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSLQ": {
+    "construction": "Joint use approved in Sep 1987",
+    "opened": "Dec 1987",
+    "story": "Luqiao Airport lies on the Wenhuang Plain. Canals and streams cross the industrial and residential districts between the airport and the sea.",
+    "history": "Passenger flights use this site in Luqiao. The general aviation airport in the Taizhou Bay New Area is a separate airfield.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ZSLI": {
+    "construction": "2018",
+    "opened": "18 Jul 2025",
+    "story": "Lishui Airport serves the mountains of southwestern Zhejiang from a plateau near Nanmingshan in Liandu. Deep valleys separate the runway from its surroundings.",
+    "history": "The airport was built on a plateau cut into rising terrain. Runway elevation is about 162 m.",
+    "notes": {
+      "06": "The satellite image dates from construction. The model depicts the airport after opening."
+    }
+  },
+  "ZSWZ": {
+    "construction": "1987",
+    "opened": "12 Jul 1990",
+    "story": "Wenzhou Airport occupies the south bank of the Ou River estuary. Seawalls and drainage channels divide the surrounding coastal plain.",
+    "history": "Originally known as Yongqiang Airport, it was later named Longwan after its district.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCNN": {
+    "construction": "An airfield was present by 1936",
+    "opened": "",
+    "story": "Tainan Airport is south of the city. Civil services include flights to Kinmen and Penghu. The simulation retains two strips within the airport area.",
+    "history": "In 1951 it was designated as a relief airport for Songshan. Its civil station was upgraded in September 1997.",
+    "notes": {
+      "18L": "The apron and terminal are approximate. The satellite composite reflects the landscape of its survey year.",
+      "18R": "The apron and terminal are approximate. The satellite composite reflects the landscape of its survey year."
+    }
+  },
+  "RCKU": {
+    "construction": "First passenger terminal from Jul 1977",
+    "opened": "Civil service from 19 May 1976",
+    "story": "Chiayi Airport is also known as Shuishang. The towns and farmland of the Chianan Plain extend west from its passenger facilities.",
+    "history": "Passengers initially waited in an existing building. A dedicated terminal was completed late in 1977 and opened on New Year’s Day 1978.",
+    "notes": {
+      "18R": "The apron and terminal are approximate. The satellite composite reflects the landscape of its survey year."
+    }
+  },
+  "RCKW": {
+    "construction": "Reconstruction from Mar 2000",
+    "opened": "12 Jan 2004",
+    "story": "Hengchun Airport occupies the western side of the peninsula, close to the coast and low hills. Its passenger service has varied with airline schedules.",
+    "history": "Reconstruction as a civil airport was completed in December 2003 for tourist and emergency transport.",
+    "notes": {
+      "14": "The runway is selectable in the simulator. Current scheduled service has not been verified."
+    }
+  },
+  "RCFG": {
+    "construction": "Jul 1998",
+    "opened": "23 Jan 2003",
+    "story": "Matsu Nangan sits well above sea level on the eastern side of the island. The runway shares its two numbers with nearby Beigan, but the two sites have different coastlines.",
+    "history": "Construction finished in December 2002. Since then both airports have served the Matsu islands.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCMT": {
+    "construction": "Redeveloped on an earlier site",
+    "opened": "17 Jan 1994",
+    "story": "The narrow Beigan airfield follows the shoreline between Tangqi and Houao. The position of the village relative to the runway helps distinguish it from Nangan.",
+    "history": "Civil service here began about nine years before the opening of Nangan Airport.",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCCM": {
+    "construction": "Jul 1977",
+    "opened": "",
+    "story": "Qimei Airport lies on the western side of an island in southern Penghu. Its apron and small terminal border a settlement beside a runway under a kilometre long.",
+    "history": "Civil aviation authorities took over in May 1991. Administration was consolidated with Wang’an and Penghu in 2023.",
+    "notes": {
+      "02": "Short island runways are unsuitable for some of the aircraft in the simulator."
+    }
+  },
+  "RCWA": {
+    "construction": "From 1978",
+    "opened": "",
+    "story": "Wang’an Airport is in Zhongshe. Small farm plots and low stone houses surround the short coastal runway.",
+    "history": "Civil aviation authorities took over the site in May 1991. Wang’an and Qimei later came under the Penghu station.",
+    "notes": {
+      "02": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCGI": {
+    "construction": "1972",
+    "opened": "",
+    "story": "The airport follows the northwest coast of Green Island. Steep slopes rise behind the runway and the small passenger station.",
+    "history": "Civil aviation authorities took over in July 1990. Work on the runway, apron and terminal was completed in October 1995.",
+    "notes": {
+      "17": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RCLY": {
+    "construction": "Completed in Nov 1964",
+    "opened": "",
+    "story": "Orchid Island Airport occupies a narrow strip of flat ground on the southwest coast between the sea and a steep hillside. The runway serves small aircraft.",
+    "history": "The new terminal opened in October 1995. The airport joined the Taitung administration in 2023.",
+    "notes": {
+      "13": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ROIG": {
+    "construction": "Detailed design completed in Mar 2006",
+    "opened": "7 Mar 2013",
+    "story": "Ishigaki is a transport hub in the Yaeyama Islands. The airport faces the sea to the east, separated from town by farms and low hills.",
+    "history": "The airport on the east side of the island replaced the older site close to the urban area.",
+    "standard": "Japanese landing strip class C",
+    "notes": {
+      "04": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "ROYN": {
+    "construction": "Runway extension from FY 2001",
+    "opened": "15 Mar 1975",
+    "story": "Yonaguni Airport follows the long axis of the island along the northern coast. Taiwan lies across the sea to the west.",
+    "history": "The extended 2,000 m runway entered service on 15 March 2007.",
+    "standard": "Japanese landing strip class C",
+    "notes": {
+      "08": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RORH": {
+    "construction": "Completed Mar 1972",
+    "opened": "Civil service from Sep 1972",
+    "story": "Hateruma Airport lies near the southern edge of the Yaeyama Islands. Flat fields extend close to its short, narrow runway.",
+    "history": "Early facilities supported medical transport. The new terminal was completed in November 2015.",
+    "standard": "Japanese landing strip class H",
+    "notes": {
+      "03": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "RORT": {
+    "construction": "Original site completed in 1971",
+    "opened": "Current site from 10 Oct 2003",
+    "story": "Tarama lies between Miyako and Ishigaki. Its north–south runway is close to the eastern side of the chart.",
+    "history": "The original airfield served emergency medical flights. The replacement airport was built on the western side of the island to accommodate newer aircraft.",
+    "standard": "Japanese landing strip class D",
+    "notes": {
+      "18": "Published measurements are shown alongside the dimensions used in the simulation."
+    }
+  },
+  "XMAA": {
+    "construction": "Main works from Jan 2022",
+    "opened": "Planned for 21 Jan 2027",
+    "story": "Xiang’an places the terminal between two runways. Its stepped roof draws on the architecture of southern Fujian, with four concourses extending from the central hall.",
+    "history": "The new airport occupies land around Dadeng Island. Under the published transition plan, Gaoqi will end civil operations when the new site opens.",
+    "standard": "North 4F, South 4E",
+    "notes": {
+      "07": "XMAA is a simulator ID. The model represents the completed project. The 2021 satellite image shows construction in progress.",
+      "06": "XMAA is a simulator ID. The model represents the completed project. The 2021 satellite image shows construction in progress."
+    }
+  },
+  "ZSGZ": {
+    "construction": "Relocation project in 2006",
+    "opened": "Current site from 26 Mar 2008",
+    "story": "Huangjin Airport lies west of Ganzhou. Its two terminals are offset along one side of the field, with the city to the east.",
+    "history": "A further expansion launched in November 2015 included Terminal 2.",
+    "notes": {
+      "07": "The site is the new Huangjin Airport. The model retains the original runway dimensions."
+    }
+  },
+  "ZSGS": {
+    "construction": "Expansion from Oct 2002",
+    "opened": "18 May 2004",
+    "story": "The airport in Taihe County serves Ji’an and the Jinggangshan region. Its runway follows the broader part of a river valley.",
+    "history": "An earlier airfield was built here in 1975. Passenger facilities were added when the site gained civil service.",
+    "notes": {
+      "08": "The outline is based on public maps. The façade and boarding bridges are estimates."
+    }
+  },
+  "ZSYC": {
+    "construction": "2009",
+    "opened": "26 Jun 2013",
+    "story": "Mingyueshan Airport is in the hills northwest of central Yichun. It takes its name from a nearby mountain landscape.",
+    "history": "Work finished in 2012, with operations beginning the following year. Further changes followed in the passenger building.",
+    "notes": {
+      "06": "The terminal area and sloping apron share the same elevation grid."
+    }
+  },
+  "ZGHZ": {
+    "construction": "Terminal expansion from 30 Oct 2018",
+    "opened": "Civil service resumed 5 Feb 2015",
+    "story": "Huizhou Airport lies east of the city in Pingtan, a town that shares its name with the island in Fujian. The Dong River runs to the west.",
+    "history": "The civil passenger area grew around an earlier airfield. Terminal and apron capacity expanded as passenger numbers rose.",
+    "notes": {
+      "09": "The model uses the 48 m width published by Guangdong Airport Authority."
+    }
+  },
+  "ZGSZ": {
+    "construction": "First phase from May 1989",
+    "opened": "Domestic service from Oct 1991",
+    "story": "Shenzhen Bao’an stretches along the eastern shore of the Pearl River estuary. The main hall and crossing concourses form Terminal 3, with a satellite concourse to the north.",
+    "history": "The airport grew from one runway to three. Terminal 3 and the satellite building were added as passenger traffic increased.",
+    "notes": {
+      "15": "The third runway follows published construction dimensions. The 2021 composite predates the expansion.",
+      "16L": "The third runway follows published construction dimensions. The 2021 composite predates the expansion.",
+      "16R": "The third runway follows published construction dimensions. The 2021 composite predates the expansion."
+    }
+  },
+  "VHHH": {
+    "construction": "Core programme in 1991. Site works from 1992.",
+    "opened": "6 Jul 1998",
+    "story": "North of Lantau, three parallel runways and the passenger concourses extend along the airport island. Terminal 1 has a long central spine with gates on either side.",
+    "history": "Chek Lap Kok replaced Kai Tak. The three-runway system entered use on 28 November 2024 and departures from Terminal 2 resumed in 2026.",
+    "standard": "4F from 2006",
+    "notes": {
+      "07C": "The satellite image shows the shoreline during construction of the three-runway system. The model shows the expanded airport.",
+      "07L": "The satellite image shows the shoreline during construction of the three-runway system. The model shows the expanded airport.",
+      "07R": "The satellite image shows the shoreline during construction of the three-runway system. The model shows the expanded airport."
+    }
+  },
+  "TZGA": {
+    "construction": "Construction accepted in 2025",
+    "opened": "",
+    "story": "Taizhou Bay New Area has a general aviation airport close to the Qinglongpu River. Passenger services for Taizhou use Luqiao, a different site.",
+    "history": "The short runway of about 800 m supports general aviation and the local aviation industry.",
+    "standard": "2B (proposed)",
+    "notes": {
+      "03": "TZGA is a simulator ID. The runway model follows published project dimensions and excludes the safety areas from usable length."
+    }
+  }
+}

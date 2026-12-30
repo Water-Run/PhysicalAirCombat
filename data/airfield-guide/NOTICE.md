@@ -2,6 +2,8 @@
 
 ## 游戏内模型与卫星合成
 
+香港和深圳另有 `VHHH-apron.jpg`、`ZGSZ-apron.jpg` 两张近景。由 PhysicalAirCombat 在游戏中拍摄，采用下述模型图的来源、许可和署名。站坪客机、地勤人员、车辆和廊桥是为场景制作的静态示意，数量、色带、停放和作业状态均为模拟设定。
+
 - `*-model.jpg` 为 PhysicalAirCombat 游戏内的 1920 × 1080 画面。由 `native/tests/scenery_review.gd` 离线拍摄，模拟时刻、天气种子和相对主跑道的机位保存在 [photos.json](photos.json) 的 `capture` 字段。模拟器代码使用 GPL-3.0-or-later。画面内地景和底层地理资料的署名同时适用。
 - `*-satellite.jpg` 取自 [ESA WorldCover 年度合成产品](https://esa-worldcover.org/en/data-access)。© ESA WorldCover project 2020 and 2021 / Contains modified Copernicus Sentinel data (2020, 2021) processed by ESA WorldCover consortium. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。取同一场址的 Sentinel-2 年度反射率中值，按米制图幅重采样，进行 RGB 显示转换和 JPEG 编码。图像朝北，中心与宽高见 `frame`。义序使用已有概览，其余采用约 10 米的公开合成网格。
 - 主要年度为 2021 年，仅在四波段共同缺测的网格中按原坐标查找 2020 年的有效像元。深圳、翔安、花莲、台州湾和高崎有此类补充，逐张列在 `year` 和 `prior_grid_cells`。其余年份信息逐图标注。合成图不表示单次拍摄，可能早于机场填海、新建和扩建工程。没有用模拟跑道或生成纹理填补影像。

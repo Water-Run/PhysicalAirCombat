@@ -57,12 +57,20 @@ func read(hud:Control)->void:
                 ["起落架","%.0f %%"%(p.gear*100.)],["襟翼","%.0f %%"%(s.flaps*100.)]]
     queue_redraw()
 
+func _fit(value:String,at:Vector2,width:float,font:Font,ink:Color,px:int,align:=HORIZONTAL_ALIGNMENT_LEFT)->void:
+    var text:=C.UI.text(value)
+    var length:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    var size_:=clampi(floori(px*width/maxf(length,1.)),10,px)
+    draw_string(font,at,text,align,width,size_,ink)
+
 func _draw()->void:
     draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     draw_rect(Rect2(0,0,3,size.y),C.PALE)
     draw_texture_rect(C.icon(REGISTRY.ITEMS[kind][2]),Rect2(16,10,18,18),false,C.PALE)
-    draw_string(C.font(1),Vector2(44,26),REGISTRY.ITEMS[kind][0],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.INK)
+    _fit(REGISTRY.ITEMS[kind][0],Vector2(44.,26.),size.x-56.,C.font(1),C.INK,16)
     draw_line(Vector2(16,37),Vector2(size.x-16,37),C.RULE)
     for i in rows.size():
-        draw_string(C.font(),Vector2(16,60+i*26),rows[i][0],HORIZONTAL_ALIGNMENT_LEFT,104,15,C.MUTED)
-        draw_string(C.font(2),Vector2(104,60+i*26),rows[i][1],HORIZONTAL_ALIGNMENT_RIGHT,size.x-120,15,C.INK)
+        var value:=C.UI.text(str(rows[i][1]))
+        var width:=clampf(C.font(2).get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+3.,70.,size.x*.59)
+        _fit(rows[i][0],Vector2(16.,60.+i*26.),size.x-40.-width,C.font(),C.MUTED,15)
+        _fit(value,Vector2(size.x-width-16.,60.+i*26.),width,C.font(2),C.INK,15,HORIZONTAL_ALIGNMENT_RIGHT)

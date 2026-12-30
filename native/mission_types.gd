@@ -20,7 +20,7 @@ const EN:=["Free flight","Cold start","Runway takeoff","Approach","Formation","I
     "Duel","BVR 1 vs 1","BVR 2 vs 2","ACM 1 vs 1"]
 
 static func text(cn:String,tw:String,en:String)->String:
-    return en if LABELS.locale=="en" else tw if LABELS.locale=="zh_TW" else cn
+    return preload("res://ui_language.gd").choose(cn,tw,en)
 
 static func names()->Array:
     return EN if LABELS.locale=="en" else TW if LABELS.locale=="zh_TW" else CN

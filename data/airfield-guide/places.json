@@ -41,14 +41,15 @@
     "iata": "XMN",
     "category": "国际运输机场",
     "standard": "4E",
-    "construction": "二期跑道于 2000 年投用",
+    "construction": "1982 年 1 月 10 日动工",
     "opened": "1983 年 10 月 22 日",
     "history": "T3、T4 分居机坪两端。民航转场与翔安机场启用计划同步进行。",
     "status": "民用场景",
     "sources": [
       "https://www.xiamenairport.com.cn/gywm/gywm.aspx",
       "https://www.xiamenairport.com.cn/gywm/gywm-fzjc.aspx",
-      "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm"
+      "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm",
+      "https://www.caac.gov.cn/PHONE/XWZX/MHYW/200812/t20081204_12165.html"
     ],
     "model": "ZSAM-model",
     "satellite": "ZSAM-satellite"
@@ -216,14 +217,16 @@
     "english_name": "Taiwan Taoyuan International Airport",
     "iata": "TPE",
     "category": "国际运输机场",
-    "standard": "",
-    "construction": "",
+    "standard": "道面整建目标为 4F（原 4E）",
+    "construction": "1974 年 9 月开工",
     "opened": "1979 年 2 月 26 日",
     "history": "初名中正国际机场。国际航班从台北松山迁到桃园，之后航站区向两条平行跑道之间扩展。",
     "status": "民用场景",
     "sources": [
       "https://www.taoyuan-airport.com/api/imagecrop/fileid/4724206C-336A-ED11-BBD6-005056BD475F#page=17",
-      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32"
+      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32",
+      "https://art.archives.gov.tw/tw/art/1198.html",
+      "https://www.taoyuan-airport.com/api/imagecrop/fileid/E218B624-6EC4-EC11-BBB9-005056BD475F#page=36"
     ],
     "model": "RCTP-model",
     "satellite": "RCTP-satellite"
@@ -243,15 +246,16 @@
     "english_name": "Taipei Songshan Airport",
     "iata": "TSA",
     "category": "城市运输机场",
-    "standard": "",
-    "construction": "1962 年起大规模扩建",
-    "opened": "",
+    "standard": "原设计 4D，另批准部分 4E 机型",
+    "construction": "1936 年设立台北飞行场，1962 年起扩建",
+    "opened": "航空站于 1950 年 4 月 16 日成立",
     "history": "1979 年桃园机场启用，松山的国际空运业务随之迁出。此后又恢复部分国际与两岸航线。",
     "status": "民用场景",
     "sources": [
       "https://www.tsa.gov.tw/layout2?culture=1&id=f1517fe9-7150-4aee-991f-e719ad93aea8",
       "https://art.archives.gov.tw/tw/art/1197.html",
-      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32"
+      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32",
+      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/71908bcd-f229-4728-9482-218f45abb558.pdf#page=11"
     ],
     "model": "RCSS-model",
     "satellite": "RCSS-satellite"
@@ -333,7 +337,7 @@
     "category": "民用运输机场",
     "standard": "",
     "construction": "2001 年 9 月开始扩建",
-    "opened": "",
+    "opened": "航空站于 1981 年 10 月 1 日成立",
     "history": "2004 年 1 月，扩建后的候机区投入使用。",
     "status": "民用场景",
     "sources": [
@@ -524,7 +528,7 @@
     "english_name": "Shangrao Sanqingshan Airport",
     "iata": "SQD",
     "category": "民用运输机场",
-    "standard": "",
+    "standard": "4C",
     "construction": "2013 年起建设",
     "opened": "2017 年 5 月 28 日",
     "history": "机场以赣东北的三清山命名。投入使用后，上饶有了本地的民用航空运输门户。",
@@ -532,7 +536,8 @@
     "sources": [
       "https://www.ndrc.gov.cn/fggz/zcssfz/zdgc/201303/t20130315_1145878.html",
       "https://www.caac.gov.cn/XWZX/DFDT/201612/t20161223_41328.html",
-      "https://www.cah.com.cn/content/2026/06-01/7467023388372897792.html"
+      "https://www.cah.com.cn/content/2026/06-01/7467023388372897792.html",
+      "https://www.xinhuanet.com/politics/2017-05/28/c_1121053052.htm"
     ],
     "model": "ZSSR-model",
     "satellite": "ZSSR-satellite"
@@ -553,14 +558,15 @@
     "iata": "JRJ",
     "category": "民用运输机场",
     "standard": "4C",
-    "construction": "",
+    "construction": "2020 年 12 月开工",
     "opened": "2025 年 9 月 28 日",
     "history": "2025 年 8 月通过行业验收，次月取得机场使用许可证并通航。",
     "status": "民用场景",
     "sources": [
       "https://www.ganzhou.gov.cn/gzszf/c100022/202509/a63c00a6c26c400e804a99d5b0254883.shtml",
       "https://dpc.ganzhou.gov.cn/gzsfgw/benwei/202603/b76d520ef0b64e4e811bdb526bf19036.shtml",
-      "https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=16660"
+      "https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=16660",
+      "https://www.ganzhou.gov.cn/gzszf/c100022/202509/cb0fdbdfb71c40aa97e9779fc34d21ca.shtml"
     ],
     "model": "ZSRJ-model",
     "satellite": "ZSRJ-satellite"
@@ -662,13 +668,14 @@
     "iata": "LIJ",
     "category": "军民合用 · 民航区",
     "standard": "4C",
-    "construction": "",
+    "construction": "2018 年开工",
     "opened": "2025 年 7 月 18 日",
     "history": "机场在山地上开辟场坪，跑道标高约 162 米。",
     "status": "民用场景",
     "sources": [
       "https://www.zjairports.com/newNewsinfor.html?id=2945&type=2",
-      "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/zwdt/202508/t20250813_6991078.htm"
+      "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/zwdt/202508/t20250813_6991078.htm",
+      "https://zj.people.com.cn/n2/2025/0720/c186327-41296873.html"
     ],
     "model": "ZSLI-model",
     "satellite": "ZSLI-satellite"
@@ -689,13 +696,14 @@
     "iata": "WNZ",
     "category": "国际运输机场",
     "standard": "4E",
-    "construction": "",
+    "construction": "1987 年开始机场建设",
     "opened": "1990 年 7 月 12 日",
     "history": "原名温州永强机场，后来以所在的龙湾区命名。",
     "status": "民用场景",
     "sources": [
       "https://www.wzair.cn/gywm/jcgk/index.html?_rand=1782196819795&rxLoad=1",
-      "https://www.wzair.cn/zygg/ztbgg/2022/03/02/297588.html"
+      "https://www.wzair.cn/zygg/ztbgg/2022/03/02/297588.html",
+      "https://www.wzair.cn/jtdt/mtbd/2021/06/22/273410.html"
     ],
     "model": "ZSWZ-model",
     "satellite": "ZSWZ-satellite"
@@ -721,13 +729,14 @@
     "iata": "TNN",
     "category": "军民合用 · 民航区",
     "standard": "",
-    "construction": "",
+    "construction": "1936 年已有飞行场",
     "opened": "",
     "history": "1951 年，台南被指定为松山机场的辅助机场。1997 年 9 月起升为乙种航空站。",
     "status": "民用场景",
     "sources": [
       "https://www.tna.gov.tw/StaticPage/AboutUs01",
-      "https://www.tna.gov.tw/StaticPage/Mechanism"
+      "https://www.tna.gov.tw/StaticPage/Mechanism",
+      "https://www.nlma.gov.tw/uploads/files/b0932b549beebf24278fd6c4374ae95e.pdf#page=184"
     ],
     "model": "RCNN-model",
     "satellite": "RCNN-satellite"
@@ -748,13 +757,14 @@
     "iata": "CYI",
     "category": "军民合用 · 民航区",
     "standard": "",
-    "construction": "",
-    "opened": "",
-    "history": "客运航站楼设在水上乡，为嘉义和附近城镇提供航空服务。",
+    "construction": "首期航站楼于 1977 年 7 月开工",
+    "opened": "1976 年 5 月 19 日开办民航服务",
+    "history": "最早的候机室借用既有房屋。随着旅客增多，专用航站楼于 1977 年底完工，1978 年元旦启用。",
     "status": "民用场景",
     "sources": [
       "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=310&pid=4334&rn=326&uid=4281",
-      "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=225&pid=4282&rn=-19229&uid=4282"
+      "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=225&pid=4282&rn=-19229&uid=4282",
+      "https://www.cya.gov.tw/main_child/about.aspx"
     ],
     "model": "RCKU-model",
     "satellite": "RCKU-satellite"
@@ -855,12 +865,13 @@
     "iata": "CMJ",
     "category": "离岛运输机场",
     "standard": "",
-    "construction": "",
+    "construction": "1977 年 7 月兴建",
     "opened": "",
     "history": "1991 年 5 月由民航主管部门接管，2023 年与望安、澎湖合并管理。",
     "status": "民用场景",
     "sources": [
-      "https://www.mkport.gov.tw/Qimei/Service/airport01.aspx"
+      "https://www.mkport.gov.tw/Qimei/Service/airport01.aspx",
+      "https://www.apb.npa.gov.tw/ch/app/artwebsite/view?id=1555&module=artwebsite&serno=2a336460-bc83-4959-b4bf-1c0f55a98a9a"
     ],
     "model": "RCCM-model",
     "satellite": "RCCM-satellite"
@@ -959,13 +970,14 @@
     "iata": "ISG",
     "category": "地方管理机场",
     "standard": "日本着陆带 C 级",
-    "construction": "",
+    "construction": "2006 年 3 月完成施工设计",
     "opened": "2013 年 3 月 7 日",
     "history": "新机场设在石垣岛东侧，接替靠近市区的旧机场。",
     "status": "民用场景",
     "sources": [
       "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
-      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_05ishigaki06-07.pdf#page=1"
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_05ishigaki06-07.pdf#page=1",
+      "https://www.pref.okinawa.jp/shin-ishigaki/newishigaki/pamphpdf/gaiyosetumeiH200126.pdf#page=16"
     ],
     "model": "ROIG-model",
     "satellite": "ROIG-satellite"
@@ -987,12 +999,13 @@
     "category": "地方管理机场",
     "standard": "日本着陆带 C 级",
     "construction": "2001 年度开始延长跑道",
-    "opened": "",
+    "opened": "1975 年 3 月 15 日",
     "history": "延长后的 2,000 米跑道于 2007 年 3 月 15 日投入使用。",
     "status": "民用场景",
     "sources": [
       "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
-      "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html"
+      "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html",
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/017/743/08r5dobokukenchikubuyouran.pdf#page=20"
     ],
     "model": "ROYN-model",
     "satellite": "ROYN-satellite"
@@ -1184,12 +1197,13 @@
     "iata": "HUZ",
     "category": "军民合用 · 民航区",
     "standard": "4C",
-    "construction": "",
+    "construction": "2018 年 10 月 30 日航站楼扩建开工",
     "opened": "2015 年 2 月 5 日恢复民航",
     "history": "客运区在原场址上发展，站房和机坪随旅客量增加而扩建。",
     "status": "民用场景",
     "sources": [
-      "https://www.gdairport.com/cyjc/content/post_460.html"
+      "https://www.gdairport.com/cyjc/content/post_460.html",
+      "https://www.caac.gov.cn/local/ZNGLJ/ZN_XXGK/ZN_HYDT/201811/t20181102_192641.html?COLLCC=1808629196&COLLCC=3469573580&COLLCC=3553459660&COLLCC=3771563468&COLLCC=4090330572"
     ],
     "model": "ZGHZ-model",
     "satellite": "ZGHZ-satellite"
@@ -1220,15 +1234,16 @@
     "iata": "SZX",
     "category": "国际运输机场",
     "standard": "4F",
-    "construction": "第二跑道于 2011 年投用",
-    "opened": "1991 年",
+    "construction": "一期于 1989 年 5 月动工",
+    "opened": "1991 年 10 月开通国内航线",
     "history": "从一条跑道起步，深圳机场先后启用了第二跑道、T3 航站楼、卫星厅和第三跑道。西侧新增跑道靠近沿江高速。",
     "status": "民用场景",
     "sources": [
       "https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml",
       "https://jtys.sz.gov.cn/zwgk/jtzx/cxtx/content/post_11016979.html",
       "https://www.szairport.com/app-editor/ewebeditor/uploadfile/20200909/1014983285CA81192C73DA77F0ECB8E9.PDF#page=1",
-      "https://news.sina.cn/sa/2012-12-27/detail-ikmxzfmk1676966.d.html"
+      "https://news.sina.cn/sa/2012-12-27/detail-ikmxzfmk1676966.d.html",
+      "https://ka.sz.gov.cn/bmfw/katgfw/content/post_2287694.html"
     ],
     "model": "ZGSZ-model",
     "satellite": "ZGSZ-satellite"
@@ -1258,8 +1273,8 @@
     "english_name": "Hong Kong International Airport",
     "iata": "HKG",
     "category": "国际运输机场",
-    "standard": "",
-    "construction": "",
+    "standard": "4F（2006 年升格）",
+    "construction": "1991 年核心计划启动，1992 年机场场地工程开始",
     "opened": "1998 年 7 月 6 日",
     "history": "赤鱲角机场接替启德机场。2024 年 11 月 28 日，三跑道系统启用。二号客运大楼于 2026 年恢复离港服务。",
     "status": "民用场景",
@@ -1268,7 +1283,10 @@
       "https://www.legco.gov.hk/yr2023/chinese/counmtg/papers/cm20230705-sp058-c.pdf#page=83",
       "https://www.hongkongairport.com/en/the-airport/hkia-at-a-glance/fact-figures.page?componentID=1502363717974&submit=true",
       "https://www.hongkongairport.com/iwov-resources/html/hkairportnews/2024issue199/hkairportnews2024issue199.pdf#page=5",
-      "https://www.hongkongairport.com/tc/media-centre/press-release/2026/pr_1868"
+      "https://www.hongkongairport.com/tc/media-centre/press-release/2026/pr_1868",
+      "https://www.hongkongairport.com/en/about-us/?section=future",
+      "https://www.cad.gov.hk/reports/an2006-2007/chapter8.pdf#page=6",
+      "https://www.legco.gov.hk/yr11-12/english/brief/siclk12_20111024-e.pdf#page=42"
     ],
     "model": "VHHH-model",
     "satellite": "VHHH-satellite"
