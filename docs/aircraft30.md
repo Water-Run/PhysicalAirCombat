@@ -203,6 +203,14 @@
 
 前窗框和移动前弓沿同一倾斜分缝收边，后部枢轴移至舱盖顶部，内外模型共用断面。根据压缩极限缩短固定支柱下端，并延长滑杆，给轮胎和轮叉留出空间。内舱门先离座再回转。4,842 帧双向收放、开合与压缩试验从 18 处干涉及 3 处待复核降到仅余 9 组连接副。另跑 281 个机构及受载姿态，法向载荷因数覆盖 −2.38 至 4.72 g。驾驶席雨滴试验左右两侧均无溢出。
 
+## F‑15C 全动平尾（U827）
+
+![F-15C 6.95 g 姿态下的平尾根部与转轴](media/dec30/eagle-axis.webp)
+
+上版已把粗黑固定轴换成随平尾运动的芯轴。重新以两侧网格逐帧互查，发现平尾首站仍埋在整流罩和垂尾根部。现在平尾根肋距对称面从 1.746 m 改为 1.862 m，物理接触剖面和显示用同一站点，转轴位置、尾翼外端、发动机与机鼻不变。尾部整流罩的外缘向内收，轴套与转动芯轴分开建模。这些是面向模拟接缝的拟合尺寸。
+
+在 281 个维护台与试飞姿态中，左右平尾分别扫过相反的偏角，轴心随结构上下位移 −76.1 至 76.8 mm。按实际位姿对尾翼和机体双向作边与面的相交检查，平尾外皮、根肋与机身之间的交点为零。轴套和芯轴仍相互咬合，另查芯轴位置和两侧蒙皮的包覆，不把整个支点区排除。原生维护台与试飞图包含正负行程、回中和两侧俯仰视角。1,250 m、198 m/s、初始俯仰 1°、540 Hz 下，各飞 432 步后法向载荷因数为 1.78、6.95 和 −2.05 g。4,795 帧收放与开合检查剩余 7 组连接副。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -303,6 +311,13 @@ godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-
 python tools/crossing.py J-12 articulation
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- nanchang30 J-12
 godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- nanchang30 --check --mask --rain J-12
+node tools/bake.mjs F-15C
+python tools/skin.py --rays 96 F-15C
+godot --headless --path native -s res://bake.gd -- F-15C
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-15C
+python tools/model_guard.py F-15C
+python tools/tail_roots.py F-15C
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- eagle30 F-15C
 ```
 
 | 歼‑12 轮地位置 | 翼下安装与载荷 |

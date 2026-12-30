@@ -253,7 +253,7 @@ export class Eagle {
       [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
       [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
       [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
-      [6.804,.112,.062,.188,s*1.669,.892],[7.245,.025,.059,.134,s*1.687]];
+      [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
     const bearing=strake.findIndex(r=>r[0]===2.785);
     loft(tower,p.shoulder,smoothLoft(strake.slice(0,bearing+1),4),32);
     loft(this.parts[2],p.plain,smoothLoft(strake.slice(bearing),4),32);
@@ -276,12 +276,14 @@ export class Eagle {
       [2.474,.234,-.083,.418,s*1.307,.57],
       [3.239,.401,-.189,.384,s*1.343,.547],
       [4.18,.419,-.226,.344,s*1.368,.55],
-      [5.138,.308,-.183,.286,s*1.454,.609],
-      [5.728,.235,-.102,.251,s*1.515,.59],
-      [6.164,.164,-.067,.214,s*1.588,.643],
-      [6.664,.137,-.039,.181,s*1.608,.713],
-      [7.11,.087,.032,.152,s*1.637,.749],
-      [7.241,.006,.081,.09,s*1.642]];
+      [5.138,.346,-.183,.286,s*1.481,.609],
+      [5.728,.273,-.127,.251,s*1.553,.59],
+      [6.164,.221,-.093,.236,s*1.611,.586],
+      [6.506,.201,-.069,.229,s*1.629,.524],
+      [6.818,.166,-.033,.216,s*1.657,.633],
+      [7.058,.129,.014,.211,s*1.675,.744],
+      [7.209,.058,.114,.196,s*1.694,.876],
+      [7.242,.012,.151,.163,s*1.703]];
     loft(this.parts[2],p.plain,smoothLoft(fairing,3),44);
     const light=group(tower,"lamp",[s*1.661,.491,-3.283]);
     bulb(light,i?p.starboard:p.port,[0,0,0],[.036,.027,.126],16);
@@ -424,15 +426,19 @@ export class Eagle {
     // spindle moves with the flexible panel and runs coaxially through
     // its root rib. A thick fixed shaft would cut through both skins.
     const root=tailplane[0][0];
-    rod(socket,p.plain,shaft(1.527),shaft(root-.053),.082,.067,28);
-    rod(socket,p.steel,shaft(root-.08),shaft(root-.046),.063,.057,24);
+    rod(socket,p.plain,shaft(1.527),shaft(root-.055),.096,.082,28);
+    rod(socket,p.steel,shaft(root-.08),shaft(root-.051),.074,.072,24);
     const axle=group(stabilator,"root spindle",[-pivot[0],-pivot[1],-pivot[2]]);
-    rod(axle,p.steel,shaft(root-.13),shaft(pin[0]+.058),.031,.027,24);
-    rod(axle,p.plain,shaft(root-.049),shaft(root+.015),.043,.041,24);
+    rod(axle,p.steel,shaft(root-.083),shaft(root+.046),.031,.027,24);
+    rod(axle,p.plain,shaft(root-.053),shaft(root+.015),.046,.043,28);
+    // The outboard edge of the fin saddle must remain inboard of the
+    // root rib through pitch, differential control and structural flex.
+    // Blend extra width into the nacelle, away from the turning panel.
     const support:Station[]=[[3.616,.031,.22,.296,s*1.699],
-      [4.45,.148,.138,.614,s*1.715],[5.531,.197,.11,.522,s*1.715],
-      [6.332,.146,.11,.421,s*1.715],[7.031,.12,.134,.373,s*1.715],
-      [7.248,.059,.178,.307,s*1.715],[7.35,.006,.194,.221,s*1.715]];
+      [4.45,.146,.138,.614,s*1.686],[5.531,.169,.068,.522,s*1.666],
+      [6.332,.146,.086,.421,s*1.686],[6.821,.128,.074,.395,s*1.701],
+      [7.031,.119,.067,.373,s*1.707],[7.248,.075,.119,.307,s*1.705],
+      [7.35,.008,.194,.221,s*1.715],[7.356,.0002,.207,.2074,s*1.715]];
     loft(base,p.plain,smoothLoft(support,4),36);
     const [fraction,bottom,top]=shape.rudder;
     verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71]);

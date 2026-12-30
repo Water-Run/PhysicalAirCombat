@@ -74,7 +74,7 @@ func shot(key:String,target:Vector3,delta:Vector3,fov:=30.)->void:
         return
     var stations:=[]
     for a in bay.rig.actuators:
-        if a.label not in ["station","store","hinged door","forward leaf","inner leaf","gear swing","canopy hinge"]:continue
+        if a.label not in ["station","store","hinged door","forward leaf","inner leaf","gear swing","canopy hinge","stabilator","rudder"]:continue
         var node:Node3D=a.node
         stations.append([a.label,a.part,node.is_visible_in_tree(),vec(node.global_position),vec(node.rotation),node.get_child_count()])
     logbook.store_line(JSON.stringify({"name":name,"config":cfg,"tick":current.tick,"time":current.state.time,
@@ -271,6 +271,30 @@ func pilot_runway()->void:
     cfg.stations=[0,0,0,0,0,0]
     await canopy()
 
+func tail_probe()->void:
+    var eagle:=model=="F-15C"
+    var bearing:=Vector3(1.842,.103,6.506) if eagle else Vector3(1.895,-.066,4.584)
+    if not feed({"op":"stand","config":cfg,"steps":5}):return
+    for target in [1.,-1.,.0]:
+        var title:="pull" if target>0. else "push" if target<0. else "centre"
+        for tick in 11:
+            if not feed({"op":"stand","steps":18,"axes":{"pitch":target,"yaw":target,"throttle":.7}}):return
+        refresh()
+        for s in [-1,1]:
+            var key:=title+("-left" if s<0 else "-right")
+            var point:=bearing*Vector3(s,1.,1.)
+            await shot(key+"-rear",point,Vector3(s*1.716,.566,2.177),29.)
+            await shot(key+"-above",point,Vector3(s*.769,2.257,.178),35.)
+            await shot(key+"-below",point,Vector3(s*1.678,-1.172,-.837),36.)
+        await shot(title+"-axis",Vector3(0.,.107,bearing.z),Vector3(.521,3.71,9.834),23.)
+        await shot(title+"-rudder",Vector3(-1.671,1.268,bearing.z),Vector3(-4.43,.9,3.136),36.)
+    for pitch in [.0,.31,-.22]:
+        if not flight(198.,1.,pitch,432):return
+        var label:="load-"+str(roundi(pitch*100.))
+        await shot(label+"-axis",Vector3(0.,.107,bearing.z),Vector3(.521,3.71,9.834),23.)
+        await shot(label+"-root",bearing,Vector3(1.74,.79,2.443),32.)
+        await shot(label+"-under",Vector3(0.,-.35,.98),Vector3(.02,-11.6,3.74),41.)
+
 func airliner()->void:
     if not feed({"op":"stand","config":cfg,"steps":12}):return
     if not carry(0.):return
@@ -323,6 +347,7 @@ func run(models:PackedStringArray)->void:
         elif id=="J-10A":await foreplane()
         elif id=="B737-800":await airliner()
         elif id=="J-12":await pilot_runway()
+        elif id in ["F-15C","MiG-29A"]:await tail_probe()
         else:await canopy()
     logbook.close()
     bay.free()
