@@ -104,7 +104,8 @@ export class Eagle {
     // The short turtledeck terminates ahead of the brake hinge.
     // The aft bow rotates over the hinge. Start the stationary fairing
     // below the crown, aft of that swept envelope, not inside the glazing.
-    const spine:Station[]=[[-4.106,.079,1.152,1.214],[-4.078,.18,1.036,1.258],
+    const spine:Station[]=[[-4.167,.067,1.169,1.228],[-4.132,.102,1.118,1.232],
+      [-4.106,.146,1.069,1.234],[-4.078,.18,1.036,1.246],
       [-4.015,.321,.955,1.286],[-3.827,.39,.956,1.271],[-3.2,.35,.883,1.19],
       [-2.82,.401,.807,1.127],[-2.68,.414,.803,1.092],[-2.655,.41,.792,1.074]];
     loft(keel,p.body,smoothLoft(spine,3),28,undefined,undefined,bodyRange);

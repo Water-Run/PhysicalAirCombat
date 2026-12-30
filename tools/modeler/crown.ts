@@ -68,6 +68,15 @@ export function crownGlazing(parent:T.Group,frame:T.Group,profile:ReturnType<typ
   const bulkhead=group(parent,"rear pressure frame");
   const end=hood.at(-1)!;
   const fixed=ring(end).map(([x,y,z]):V=>[x*.983,y-.009,z+.033]);
+  // A recessed return closes the full perimeter behind the removable
+  // bow. The standing lip terminates inside the moving rim at lock.
+  const forward=ring(end,-.026).map(([x,y,z]):V=>[x,y-.012,z-.014]);
+  const sealReturn=black.clone();
+  sealReturn.side=T.DoubleSide;
+  for(let i=1;i<fixed.length;++i){
+    quad(bulkhead,sealReturn,[forward[i-1],fixed[i-1],fixed[i],forward[i]]);
+  }
+  line(bulkhead,black,forward,.006,8,1);
   line(bulkhead,rim,fixed,.013,10,1);
   for(let i=1;i<fixed.length;++i){
     const a=fixed[i-1],b=fixed[i];

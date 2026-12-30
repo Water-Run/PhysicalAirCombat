@@ -152,6 +152,21 @@ export function canopy(parent:T.Group,paint:Paints,eye:V,
   }
   const spine=loft(group(tail,"dorsal fairing"),paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
     [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
+  if(crown){
+    // Continue the pressure frame to the upper spine, across the seam
+    // in the fuselage. Keep the turtledeck on the stationary member.
+    const row=crown.hood.at(-1)!;
+    const start=row[0]+.028;
+    const finish=mig?-3.964:-2.032;
+    const target=station(smoothLoft(fairing[paint.id],5),finish);
+    const support:Station[]=[
+      [start,row[1]*.97,row[2]-.131,row[3]-.014,0,.95],
+      [start+(finish-start)*.41,row[1]*.966,row[2]-.131,
+        row[3]*.73+target[3]*.27-.018,0,.95],
+      [finish,target[1]*.915,target[2]+.066,target[3]-.026,0,.98]
+    ];
+    loft(parent,paint.plain,smoothLoft(support,5),44);
+  }
   if(mig) {
     openWell(spine,noseOpening(true));
     const aft=rows.at(-1)!;
