@@ -138,6 +138,202 @@ void lightning_training_fit(Terrain& terrain){
     one.set_loadout(config,spec);
     require(one.weight()[0]==0. && one.weight()[1]==kg,"explicit asymmetric fit ignored");
 }
+void eagle_standard_loadout(Terrain& terrain){
+    const auto& spec=airframe("F-15C");
+    require(spec.station_count()==8 && spec.carrier_count()==11 && spec.center_index()==10,
+            "unexpected F-15C station layout");
+    const std::array<Weapon,8> standard{
+        Weapon::aim120,Weapon::aim120,Weapon::aim120,Weapon::aim120,
+        Weapon::aim7,Weapon::aim7,Weapon::aim120,Weapon::aim120
+    };
+    const double amraam=Avionics::weight_of(Weapon::aim120);
+    const double sparrow=Avionics::weight_of(Weapon::aim7);
+    const double side_mass=3.*amraam+sparrow;
+    require(spec.stations[4].x<0. && spec.stations[5].x>0. &&
+            spec.stations[4].z>0. && spec.stations[5].z>0. &&
+            spec.stations[6].z<0. && spec.stations[7].z<0.,
+            "F-15C body corner longitudinal positions changed");
+    for(int k=0;k<8;++k){
+        require(Avionics::accepts(spec,k,Weapon::aim120),"AIM-120 refused on combat station");
+        require(Avionics::accepts(spec,k,Weapon::aim7)==(k<2 || k>=4),"AIM-7 station compatibility changed");
+    }
+
+    Mission m;
+    m.aircraft="F-15C";m.scenario=Scenario::free;m.loadout=0;m.weather=Weather::clear;
+    Avionics v;
+    v.set_loadout(m,spec);
+    int amraams=0,sparrrows=0;
+    for(int k=0;k<spec.station_count();++k){
+        const auto& slot=v.mounts[k];
+        require(slot.store==standard[k] && slot.attached(),"standard preset station mismatch");
+        require(Avionics::accepts(spec,k,slot.store),"standard preset loaded incompatible store");
+        require((slot.location-spec.stations[k]).length()<1.e-12,"preset mount left its station");
+        near(slot.weight_kg,Avionics::weight_of(slot.store),1.e-10,"preset store weight");
+        amraams+=slot.store==Weapon::aim120?1:0;
+        sparrrows+=slot.store==Weapon::aim7?1:0;
+    }
+    require(amraams==6 && sparrrows==2,"standard preset is not six AIM-120 plus two AIM-7");
+    for(int k=8;k<spec.carrier_count();++k)
+        require(!v.mounts[k].attached() && v.mounts[k].store==Weapon::none,"unrequested tank fitted");
+    require(v.visible_count(spec)==spec.station_count(),"visible mounts differ from eight stations");
+    near(v.weight()[0],side_mass,1.e-9,"left standard store mass");
+    near(v.weight()[1],side_mass,1.e-9,"right standard store mass");
+    near(v.weight()[0]+v.weight()[1],6.*amraam+2.*sparrow,1.e-9,"total standard store mass");
+    require(v.drag(spec)>0.,"standard preset produced no drag");
+    require(v.gun_rounds==Avionics::gun_capacity(spec) && v.rack==0 &&
+            v.selected_weapon()==Weapon::aim120,"initial weapon selection not on AIM-120");
+    const int expected_rack[]={1,2,3,4,5,6,7,-1,0};
+    const Weapon expected_weapon[]={Weapon::aim120,Weapon::aim120,Weapon::aim120,Weapon::aim7,
+        Weapon::aim7,Weapon::aim120,Weapon::aim120,Weapon::gun,Weapon::aim120};
+    for(int step=0;step<9;++step){
+        v.cycle_weapon();
+        require(v.rack==expected_rack[step] && v.selected_weapon()==expected_weapon[step],
+                "weapon cycle order disagrees with loaded rails");
+    }
+
+    Mission wet=m;
+    wet.center_tank=Weapon::eagle_tank;
+    wet.wing_tanks={Weapon::eagle_tank,Weapon::eagle_tank};
+    wet.external_fuel=.5;
+    Avionics with_tanks;
+    with_tanks.set_loadout(wet,spec);
+    require(with_tanks.visible_count(spec)==spec.carrier_count(),"tank carriers not visible");
+    for(int k=0;k<8;++k)
+        require(with_tanks.mounts[k].store==standard[k],"tanks disturbed missile preset");
+    for(int k=8;k<spec.carrier_count();++k)
+        require(with_tanks.mounts[k].tank() && with_tanks.mounts[k].store==Weapon::eagle_tank &&
+                Avionics::accepts(spec,k,Weapon::eagle_tank),"eagle tank carrier incompatible");
+
+    struct PresetExpectation{int loadout;Scenario scenario;std::array<Weapon,8> stores;};
+    const std::array<Weapon,8> legacy_std{Weapon::aim9m,Weapon::aim9m,Weapon::aim9m,Weapon::aim9m,
+        Weapon::aim7,Weapon::aim7,Weapon::aim7,Weapon::aim7};
+    const std::array<Weapon,8> close_air{Weapon::aim9l,Weapon::aim9l,Weapon::aim9l,Weapon::aim9l,
+        Weapon::none,Weapon::none,Weapon::none,Weapon::none};
+    const std::array<Weapon,8> ground_wing{Weapon::aim9m,Weapon::aim9m,Weapon::aim9m,Weapon::aim9m,
+        Weapon::none,Weapon::none,Weapon::none,Weapon::none};
+    const std::array<Weapon,8> clean_fit{Weapon::none,Weapon::none,Weapon::none,Weapon::none,
+        Weapon::none,Weapon::none,Weapon::none,Weapon::none};
+    for(const auto& e:std::array<PresetExpectation,5>{{
+        {0,Scenario::range,legacy_std},
+        {1,Scenario::free,close_air},
+        {2,Scenario::free,ground_wing},
+        {2,Scenario::range,ground_wing},
+        {3,Scenario::free,clean_fit}}}){
+        Mission p;
+        p.aircraft="F-15C";p.loadout=e.loadout;p.scenario=e.scenario;
+        Avionics pv;
+        pv.set_loadout(p,spec);
+        for(int k=0;k<8;++k)
+            require(pv.mounts[k].store==e.stores[k] && !pv.mounts[k].tank(),
+                    "other F-15C preset changed");
+        if(e.loadout==3)near(pv.weight()[0]+pv.weight()[1],0.,1.e-12,"clean preset gained mass");
+    }
+
+    Mission snapshot=m;
+    snapshot.scenario=Scenario::range;
+    Avionics range_fit;
+    range_fit.set_loadout(snapshot,spec);
+    Mission ranged;
+    ranged.aircraft="F-15C";ranged.scenario=Scenario::free;ranged.loadout=0;
+    Avionics free_fit;
+    free_fit.set_loadout(ranged,spec);
+    auto ui_fit=std::array<Weapon,max_stations>{};
+    ui_fit.fill(Weapon::none);
+    for(int k=0;k<spec.station_count();++k)ui_fit[k]=free_fit.mounts[k].store;
+    Mission home_range=snapshot;
+    home_range.fit=ui_fit;
+    Avionics home_applied;
+    home_applied.set_loadout(home_range,spec);
+    for(int k=0;k<8;++k)
+        require(range_fit.mounts[k].store!=Weapon::none &&
+                home_applied.mounts[k].store==standard[k] &&
+                home_applied.mounts[k].store==free_fit.mounts[k].store,
+                "home.gd range preset snapshot diverged from standard fit");
+
+    std::array<Weapon,max_stations> custom{};
+    custom.fill(Weapon::none);
+    custom[0]=Weapon::aim9m;custom[1]=Weapon::aim120;custom[2]=Weapon::aim120;
+    custom[4]=Weapon::aim7;custom[5]=Weapon::aim120;custom[7]=Weapon::aim7;
+    for(int loadout:{0,1,2})for(Scenario scenario:{Scenario::free,Scenario::range}){
+        Mission cm;
+        cm.aircraft="F-15C";cm.loadout=loadout;cm.scenario=scenario;cm.fit=custom;
+        Avionics cv;
+        cv.set_loadout(cm,spec);
+        for(int k=0;k<8;++k)
+            require(cv.mounts[k].store==custom[k],"explicit custom fit overwritten by preset");
+        require(std::abs(cv.weight()[0]-cv.weight()[1])>1.,"asymmetric custom mass balanced away");
+    }
+
+    const struct{const char* id;int loadout;std::array<Weapon,8> expected;} other[]{
+        {"MiG-29A",0,{Weapon::r27,Weapon::r27,Weapon::r73,Weapon::r73,Weapon::r73,Weapon::r73,Weapon::none,Weapon::none}},
+        {"MiG-29A",1,{Weapon::r60,Weapon::r60,Weapon::r73,Weapon::r73,Weapon::r73,Weapon::r73,Weapon::none,Weapon::none}},
+        {"MiG-29A",2,{Weapon::practice,Weapon::pod,Weapon::r73,Weapon::r73,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+        {"J-10A",0,{Weapon::none,Weapon::none,Weapon::pl12,Weapon::pl12,Weapon::pl8,Weapon::pl8,Weapon::none,Weapon::none}},
+        {"J-10A",2,{Weapon::practice,Weapon::pod,Weapon::none,Weapon::none,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+        {"J-7G",0,{Weapon::pl8,Weapon::pl8,Weapon::pl5e,Weapon::pl5e,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+        {"J-7G",1,{Weapon::pl5e,Weapon::pl5e,Weapon::pl5e,Weapon::pl5e,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+        {"F-20",0,{Weapon::aim7,Weapon::aim7,Weapon::aim9m,Weapon::aim9m,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+    };
+    for(const auto& row:other){
+        Mission om;
+        om.aircraft=row.id;om.loadout=row.loadout;
+        om.scenario=row.loadout==2?Scenario::range:Scenario::free;
+        const auto& ospec=airframe(row.id);
+        Avionics ov;
+        ov.set_loadout(om,ospec);
+        for(int k=0;k<ospec.station_count();++k)
+            require(ov.mounts[k].store==row.expected[k],"other aircraft preset changed");
+    }
+
+    double clean_mass=0.;
+    for(Scenario scenario:{Scenario::free,Scenario::runway,Scenario::cold}){
+        Mission config;
+        config.aircraft="F-15C";config.scenario=scenario;config.loadout=0;
+        config.weather=Weather::clear;config.physics_hz=live_physics_hz;config.fuel=.75;
+        Mission clean=config;
+        clean.loadout=3;
+        World empty("data/fdm",terrain,clean);
+        const double baseline=empty.at(0).flight.mass_kg;
+        if(clean_mass==0.)clean_mass=baseline;
+        World w("data/fdm",terrain,config);
+        auto& a=w.at(0);
+        const auto& av=a.avionics;
+        require(std::string_view(a.spec.id)=="F-15C","spawned wrong aircraft");
+        require(av.visible_count(a.spec)==8,"spawned 3D mount count mismatch");
+        for(int k=0;k<8;++k){
+            const auto& mount=av.mounts[k];
+            const auto& support=a.structure.part(Pylon0+k);
+            require(mount.attached() && mount.store==standard[k],"spawned mount differs from preset");
+            require(support.active && !support.detached,"spawned station pylon missing");
+            if(k>=4)require(support.parent==Keel,"Sparrow station not carried by fuselage");
+            near(support.payload,mount.weight_kg,1.e-6,"structure payload missed store mass");
+            near(av.suspended()[k],mount.weight_kg,1.e-9,"FDM suspended mass differs from avionics");
+        }
+        near(av.weight()[0],side_mass,1.e-6,"spawned left mass summary");
+        near(av.weight()[1],side_mass,1.e-6,"spawned right mass summary");
+        near(a.flight.mass_kg-baseline,6.*amraam+2.*sparrow,.01,"aircraft mass omitted store change");
+        w.advance(120);
+        require(a.alive() && av.selected_weapon()==Weapon::aim120,"spawned aircraft failed after opening steps");
+        for(int k=0;k<8;++k){
+            require(av.mounts[k].attached() && av.mounts[k].store==standard[k],"mounts changed in opening");
+            near(a.structure.part(Pylon0+k).payload,av.mounts[k].weight_kg,1.e-6,"pylon load drifted");
+        }
+        std::cout<<"F-15C scenario "<<int(scenario)<<" standard carried "
+                 <<av.weight()[0]+av.weight()[1]<<" kg, airframe "<<a.flight.mass_kg<<" kg\n";
+    }
+
+    Mission custom_world;
+    custom_world.aircraft="F-15C";custom_world.scenario=Scenario::runway;custom_world.loadout=0;
+    custom_world.weather=Weather::clear;custom_world.physics_hz=live_physics_hz;
+    custom_world.fit=custom;
+    World cw("data/fdm",terrain,custom_world);
+    double custom_kg=0.;
+    for(int k=0;k<8;++k){
+        custom_kg+=cw.at(0).avionics.mounts[k].store==custom[k]?cw.at(0).avionics.mounts[k].weight_kg:0.;
+        require(cw.at(0).avionics.mounts[k].store==custom[k],"world start overwrote custom template");
+    }
+    near(cw.at(0).flight.mass_kg-clean_mass,custom_kg,.01,"world custom fit mass mismatch");
+}
 void fit_and_drop(Terrain& terrain){
     for(const auto& c:examples){
         if(!airframe(c.id).player)continue;
@@ -399,6 +595,7 @@ int main(int argc,char** argv){
         Terrain terrain("data/terrain/strait.acd");
         catalogue();
         lightning_training_fit(terrain);
+        eagle_standard_loadout(terrain);
         fit_and_drop(terrain);
         first_moment(terrain);
         residual_bearings(terrain);

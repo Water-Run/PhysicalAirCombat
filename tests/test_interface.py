@@ -527,7 +527,7 @@ class Contract(unittest.TestCase):
     def test_eagle_stations(self):
         cfg = dict(aircraft="F-15C", loadout=0)
         default = self.sim.request("loadout", config=cfg)
-        self.assertEqual(default["stations"], [3]*4+[6]*4)
+        self.assertEqual(default["stations"], [16]*4+[6,6]+[16]*2)
         old = self.sim.request("loadout", config=dict(cfg,stations=[6,6,3,3,6,6]))
         self.assertEqual(old["stations"], [6,6,3,3,6,6,0,0])
         for op in ("stand","start"):

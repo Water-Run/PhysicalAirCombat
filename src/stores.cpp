@@ -264,7 +264,9 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
                 else w=k<2?Weapon::pl8:k<4?Weapon::pl5e:Weapon::none;
             }
             else if(a.id=="F-15C"){
-                if(k<4)w=m.loadout==1?Weapon::aim9l:Weapon::aim9m;
+                if(m.loadout==0 && !preset_ground)
+                    w=(k==4 || k==5)?Weapon::aim7:Weapon::aim120;
+                else if(k<4)w=m.loadout==1?Weapon::aim9l:Weapon::aim9m;
                 else if(m.loadout==0)w=Weapon::aim7;
             }
             else if(k<2){
