@@ -34,6 +34,8 @@ var street_origin:=Vector2i(-500,-500)
 var street_request:=Vector2i.ZERO
 var street_worker:Thread
 var tree_clearance:Texture2D
+var airside:Array=[]
+var yard_origin:=Vector2.INF
 
 # The bit mask and the visual downsample are one grid. The NL01 light
 # atlas has no geographic header, so identify legacy footprints before LOD.
@@ -114,6 +116,11 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     var overview:=GEO.overview_image(array)
     if overview==null:return {}
     var result:={"atlas":provider,"coarse":overview}
+    if FileAccess.file_exists(root+"/terrain/approach.band"):
+        var horizon:PackedFloat32Array=provider.horizon()
+        var columns:=overview.get_width()
+        if horizon.size()%columns!=0 or horizon.size()<=array.size():return {}
+        result["horizon"]=Image.create_from_data(columns,horizon.size()/columns,false,Image.FORMAT_RF,horizon.to_byte_array())
     var raster:=load_map(root+"/surface/strait.webp")
     if raster!=null:
         if low:raster.shrink_x2()
@@ -189,7 +196,41 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         result["hydrology"]=hydrology
     return result
 
+func _yards(root:String)->void:
+    var profiles:=root+"/airfield-guide/approach.json"
+    if not FileAccess.file_exists(profiles):return
+    var layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(profiles))
+    var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(root+"/airfields.json"))
+    for r in fields:
+        var pair:Array=layout.get(str(r.id)+"-"+str(r.end),[])
+        if pair.is_empty():continue
+        var areas:Array=pair[0].get("grounds",[])
+        if not areas.is_empty():airside.append([r,GEO.bearing(r.heading),areas])
+
+func _yard_uniforms(geo:GEO)->void:
+    var centre:=Vector2(geo.lon,geo.lat)
+    if yard_origin==centre:return
+    yard_origin=centre
+    var axes:=PackedVector4Array()
+    var bounds:=PackedVector4Array()
+    for apron in airside:
+        var runway:Dictionary=apron[0]
+        if absf(geo.lon-runway.lon)>.16 or absf(geo.lat-runway.lat)>.15:continue
+        var start:=geo.delta(runway.lat,runway.lon,runway.alt,false)
+        var direction:Vector3=apron[1]
+        for rect in apron[2]:
+            if axes.size()>=12:break
+            axes.append(Vector4(start.x,start.z,direction.x,direction.z))
+            bounds.append(Vector4(rect[0],rect[1],rect[2],rect[3]))
+    ground_material.set_shader_parameter("yard_count",axes.size())
+    if not axes.is_empty():
+        axes.resize(12)
+        bounds.resize(12)
+        ground_material.set_shader_parameter("yard_axes",axes)
+        ground_material.set_shader_parameter("yard_bounds",bounds)
+
 func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture2D,low:bool,decoded:Dictionary={}) -> bool:
+    _yards(root)
     data_root=root
     compact=low
     size_m=48 if compact else 80
@@ -224,7 +265,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     ground_material.set_shader_parameter("district_mask",district_surface)
     ground_material.set_shader_parameter("streets",ImageTexture.create_from_image(pages.fuzhou_mask))
     ground_material.set_shader_parameter("downtown",city)
-    ground_material.set_shader_parameter("atlas",coarse)
+    ground_material.set_shader_parameter("atlas",ImageTexture.create_from_image(pages.horizon) if pages.has("horizon") else coarse)
     ground_material.set_shader_parameter("grain",noise)
     ground_material.set_shader_parameter("climate",weather)
     ground_material.set_shader_parameter("rim",float(size_m))
@@ -243,7 +284,9 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     return ready_for_draw
 
 func _key(geo:GEO) -> Vector2i:
-    return Vector2i(clampi(floori(geo.lon)-1,114,123),clampi(floori(geo.lat)-1,20,27))
+    # West approach pages start at 113 E, including the previous 115 E
+    # texture seam. Never pin western aircraft outside the detailed tiles.
+    return Vector2i(clampi(floori(geo.lon)-1,112,123),clampi(floori(geo.lat)-1,20,28))
 
 func _street_map()->void:
     var delta:=Vector2(origin)-Vector2(street_origin+Vector2i(0,3))/8.
@@ -428,6 +471,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("runway_origin",Vector2(origin_pt.x,origin_pt.z))
     m.set_shader_parameter("runway_axis",Vector2(direction.x,direction.z))
     m.set_shader_parameter("runway_dims",Vector3(field.length,field.width,field.alt))
+    _yard_uniforms(geo)
     if is_instance_valid(woodland):woodland.sync(self,geo)
 
 func _exit_tree() -> void:

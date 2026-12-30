@@ -351,7 +351,19 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     cloud.set_shader_parameter("haze",horizon)
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"clock_s":time,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
-        "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation}
+        "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
+        "room_use":occupancy(current_hour)}
+
+# Fitted daily occupancy, independent of the solar switch in the facade
+# shader. Wrapped civil time keeps the midnight boundary continuous.
+static func occupancy(civil_hour:float)->Vector3:
+    var evening:=wrapf(civil_hour-20.25,-12.,12.)
+    var morning:=wrapf(civil_hour-6.8,-12.,12.)
+    var work:=wrapf(civil_hour-14.1,-12.,12.)
+    var residents:=.26+.74*exp(-.5*evening*evening/6.8)+.43*exp(-.5*morning*morning/2.1)
+    var workplaces:=.24+.77*exp(-.5*work*work/28.)
+    var public_space:=.7+.3*exp(-.5*work*work/37.)
+    return Vector3(residents,workplaces,public_space)
 
 func adapt(delta:float)->void:
     if not adaptive or not shell.visible or delta<.001 or delta>.12:return

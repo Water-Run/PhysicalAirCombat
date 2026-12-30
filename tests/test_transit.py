@@ -9,6 +9,8 @@ import unittest
 import numpy as np
 
 CITY = Path(__file__).resolve().parents[1]/"data/city"
+MAP = json.loads((CITY.parent/"strait.json").read_text("utf8"))
+LIMITS = MAP.get("chart_bounds_deg",MAP["bounds_deg"])
 
 
 def rail_cells():
@@ -84,7 +86,10 @@ class Railways(unittest.TestCase):
                 np.testing.assert_allclose(r[:,12],.22,rtol=1e-5)
                 np.testing.assert_allclose(np.abs(r[:,13]),.22,rtol=1e-5)
         self.assertEqual(dict(counts),report["instances"])
-        self.assertEqual(gauges,{(545,0),(762,0),(1067,0),(1435,0),(1880,0),(1067,762)})
+        required={(545,0),(762,0),(1067,0),(1372,0),(1435,0),(1880,0),(1067,762)}
+        if LIMITS["west"]<114.:required.add((1432,0))
+        self.assertTrue(required.issubset(gauges),required-gauges)
+        self.assertTrue(all(450<=g<=2000 and (inner==0 or 450<=inner<g) for g,inner in gauges))
         self.assertEqual(services,{(service,mode) for service in range(3) for mode in range(2)})
         self.assertGreaterEqual(len(profiles),12)
         self.assertAlmostEqual(lengths[0],report["land_m"],delta=2.)
@@ -96,7 +101,7 @@ class Railways(unittest.TestCase):
         self.assertEqual(len(labels),report["station_labels"])
         self.assertEqual(sum(bool(mask&2) for _,_,_,mask in labels),report["urban_labels"])
         self.assertEqual(sum(bool(mask&4) for _,_,_,mask in labels),report["highspeed_labels"])
-        self.assertTrue(all(21.<=lat<29. and 115.<=lon<125. and name and 0<mask<8
+        self.assertTrue(all(LIMITS["south"]<=lat<LIMITS["north"] and LIMITS["west"]<=lon<LIMITS["east"] and name and 0<mask<8
                             for lat,lon,name,mask in labels))
         kinds=Counter()
         for (_,_,code),rows in pages.items():

@@ -13,6 +13,7 @@ from shapely.affinity import affine_transform
 from grounds import catalogue,ROOT,CITY
 from civic_geometry import scales,surface
 from housing import rail_index
+from map_edges import contains
 
 GROUPS={
     "train_station":"rail","station":"rail","bus_station":"bus","ferry_terminal":"port",
@@ -65,6 +66,7 @@ def plan(item):
     if section=="hall" and max(w,d)>152:return
     x+=u/e;y-=v/n
     extent=sp.Polygon(np.array(box.exterior.coords)*[1/e,-1/n]+[x-u/e,y+v/n])
+    if not all(contains(u,v) for u,v in extent.exterior.coords):return
     z=surface(y,x)
     if z<.7:return
     heights=[surface(t,s) for s,t in list(extent.exterior.coords)[:4]]
@@ -87,7 +89,8 @@ def plan(item):
 
 
 def main():
-    civic_geometry.tile=lru_cache(maxsize=80)(civic_geometry.tile.__wrapped__)
+    from map_edges import PROVINCES
+    civic_geometry.tile=lru_cache(maxsize=96)(civic_geometry.tile.__wrapped__)
     candidates=[]
     blocked=[sp.box(site["lon"]-.0008,site["lat"]-.0008,site["lon"]+.0008,site["lat"]+.0008)
              for site in json.loads((ROOT/"data/airfields.json").read_text("utf8"))]
@@ -96,29 +99,42 @@ def main():
         a=radians(runway["heading"]);e,n=scales(y)
         line=sp.LineString([(x+sin(a)*m/e,y+cos(a)*m/n)for m in (-2500,runway["length"]+2500)])
         blocked.append(line.buffer(.0048))
-    for item in catalogue():
-        fit=plan(item)
-        if fit is not None:candidates.append(fit)
+    # Preserve the existing Fujian and Taiwan pass. Give neighbouring
+    # cells a separate allowance, so a high concentration of stations
+    # in one new city cannot remove facilities elsewhere in the strait.
+    seen=set()
+    for batch,regions in enumerate((PROVINCES[:2],PROVINCES[2:])):
+        for item in catalogue(regions):
+            if item[1] in seen:continue
+            seen.add(item[1])
+            fit=plan(item)
+            if fit is not None:candidates.append((batch,*fit))
     print(len(candidates),"candidate footprints",flush=True)
     route=rail_index()
     limits=sp.STRtree(blocked)
     cells=Counter()
     totals=Counter()
     selected=[]
-    masks=[]
-    for site,shape in sorted(candidates,key=lambda r:-(r[0]["w"]*r[0]["d"])**.5):
+    counts=Counter()
+    bins={}
+    for batch,site,shape in sorted(candidates,key=lambda r:(r[0],-r[1]["w"]*r[1]["d"])):
         x,y=site["lon"],site["lat"]
         kind=site["group"]
-        if totals[kind]>=HIGHEST[kind]:continue
+        if counts[batch,kind]>=HIGHEST[kind]:continue
         key=kind, int(x*8),int(y*8)
         if cells[key]>=3:continue
         if len(limits.query(shape,predicate="intersects")):continue
         poly=affine_transform(shape,[100120.,0.,0.,-110790.,-119.*100120.,26.*110790.])
         if len(route.query(poly,predicate="dwithin",distance=4.)):continue
-        if masks and sp.intersects(np.asarray(masks,dtype=object),shape).any():continue
+        # A candidate is at most 274 m long. A 1/50-degree local
+        # neighbourhood is sufficient for every potential overlap.
+        i,j=int(50*x),int(50*y)
+        near=[a for u in range(i-1,i+2) for v in range(j-1,j+2) for a in bins.get((u,v),())]
+        if any(a.intersects(shape) for a in near):continue
         cells[key]+=1
         totals[kind]+=1
-        masks.append(shape)
+        counts[batch,kind]+=1
+        bins.setdefault((i,j),[]).append(shape)
         selected.append(site)
     data=sorted(selected,key=lambda r:(r["group"],r["id"]))
     print(len(data),totals,Counter(s["evidence"] for s in data),flush=True)

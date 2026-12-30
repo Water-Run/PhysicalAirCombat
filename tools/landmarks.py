@@ -25,7 +25,7 @@ from civic_sites import catalogue, tree
 from civic_clearance import planting, rectangles
 
 
-def excluded_faces(code,rows,removed):
+def excluded_faces(code,rows,removed,folder=CITY):
     """Resolve measured mesh triangles once offline, never per draw call.
 
     A seed is unique inside a wall page, not necessarily in the whole
@@ -39,7 +39,7 @@ def excluded_faces(code,rows,removed):
         by_tile.setdefault(tile,set()).add(float(a[8]))
     if not by_tile:return {}
     runs={}
-    with (CITY/f"{code}.walls").open('rb') as file:
+    with (folder/f"{code}.walls").open('rb') as file:
         magic,count=struct.unpack('<4sI',file.read(8))
         if magic!=b'WL01':raise ValueError(code+' wall header')
         for _ in range(count):
@@ -85,20 +85,27 @@ def bridge_masks():
 
 def exclusion(sites):
     sites=[*sites,*bridge_masks()]
+    from civic_terminals import runway_exclusions, strip_index
+    strips=strip_index()
     districts=json.loads((CITY/"districts.json").read_text('utf8'))
     out={}
+    # Some airport origins are a far runway end. A fixed 2.5 km radius
+    # can miss the terminal or pier across a sector boundary.
+    reach={s:max([2500.]+[max(abs(a) for a in mask.bounds)+220. for mask in s.mask])
+           for s in sites if s.mask}
     for row in districts:
         key=row["key"]
         e,n=scales(row["lat"])
         near=[s for s in sites if s.mask and
-              abs((s.lon-row["lon"])*e)<row["width"]*.5+2500 and
-              abs((s.lat-row["lat"])*n)<row["height"]*.5+2500]
-        if not near:continue
+              abs((s.lon-row["lon"])*e)<row["width"]*.5+reach[s] and
+              abs((s.lat-row["lat"])*n)<row["height"]*.5+reach[s]]
+        close_strips=strips.get(key,[])
+        if not near and not close_strips:continue
         with (CITY/(key+".blocks")).open('rb') as file:
             magic,count,lon,lat,e,n=struct.unpack("<4sI4d",file.read(40))
             if magic!=b'BL01':raise ValueError("Missing city block data")
             rows=np.frombuffer(file.read(),'<f4').reshape(count,10)
-        removed=set()
+        removed=runway_exclusions(rows,lon,lat,e,n,close_strips)
         for site in near:
             x=(site.lon-lon)*e
             z=(lat-site.lat)*n
@@ -161,6 +168,11 @@ def bake(target:Path,selected=None):
     if selected is None or "fuzhou_zhongzhou" in selected:
         from civic_zhongzhou import zhongzhou
         sites.append(zhongzhou())
+    if selected is None:
+        from civic_terminals import public_terminals
+        sites.extend(public_terminals())
+    from airport_ramp import ready
+    for site in sites:ready(site)
     combine_grounds(sites)
     if not sites or len({s.key for s in sites})!=len(sites):
         raise ValueError("Missing or duplicate landmarks")
@@ -177,6 +189,7 @@ def bake(target:Path,selected=None):
             separate=site.key.startswith("community_")
             row=site.dump(stream,housing if separate else stream)
             if separate:row["housing"]=True
+            if getattr(site,"parked",None):row["parked"]=site.parked
             print(f"{site.key:24s} {len(site.high.indices)//3:7d} / {len(site.low.indices)//3:6d} triangles, "
                   f"{len(site.blocks):5d} solids, top {row['top']:4d} m")
             manifest['sites'].append(row)

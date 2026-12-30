@@ -60,16 +60,21 @@ def save_overlay(path,pages):
 
 def ways(cache):
     import osmium
-    for area in ("fujian","taiwan"):
+    from map_edges import PROVINCES, contains
+    seen=set()
+    for area in PROVINCES:
         path=cache/(area+"-261225.osm.pbf")
         verify_source(path)
         chain=osmium.FileProcessor(str(path)).with_locations().with_filter(
             osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(
             osmium.filter.TagFilter(("landuse","residential")))
         for way in chain:
-            if len(way.nodes)<4 or not way.is_closed():continue
+            if len(way.nodes)<4 or not way.is_closed() or way.id in seen:continue
+            if way.tags.get("access")=="private" or way.tags.get("military"):continue
             outline=[(n.lon,n.lat) for n in way.nodes if n.location.valid()]
             if len(outline)<4 or outline[0]!=outline[-1]:continue
+            if not contains(*outline[0]):continue
+            seen.add(way.id)
             name=way.tags.get("name",way.tags.get("name:zh",""))
             yield int(way.id),name,outline
 
@@ -85,7 +90,7 @@ def allocate(footprints,book,fields,occupied):
     for ident,name,coords in footprints:
         if ident in occupied or AVOID.search(name):continue
         outline=sp.Polygon(coords)
-        if not outline.is_valid or not (115.<outline.centroid.x<125. and 21.<outline.centroid.y<29.):continue
+        if not outline.is_valid or not (WEST<outline.centroid.x<125. and 21.<outline.centroid.y<29.):continue
         lon=outline.centroid.x
         lat=outline.centroid.y
         hits=tree.query(outline,predicate="within")
@@ -94,7 +99,7 @@ def allocate(footprints,book,fields,occupied):
         e,n=scales(lat)
         m2=outline.area*e*n
         if m2<4100. or m2>192000.:continue
-        u,v=int((lon-115.)*300),int((lat-21.)*300)
+        u,v=int((lon-WEST)*300),int((lat-21.)*300)
         local,town,region=(g[v,u] for g in fields)
         density=.17*local+.44*town+.39*region
         strong=bool(name and FAMILY.search(name))

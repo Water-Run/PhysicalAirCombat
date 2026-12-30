@@ -113,7 +113,13 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 ## 开发实测
 
-[航图与地名](docs/chart30.md) · [当前边界与后续地图规划](docs/requirements/map-plan.md)
+[航图与地名](docs/chart30.md) · [机场图鉴](docs/scenery30.md) · [当前边界与后续地图规划](docs/requirements/map-plan.md)
+
+| 河源周边的跨省交通 | 翔安机场的游戏模型与卫星图 |
+| --- | --- |
+| ![河源周边铁路、公路与地名](docs/media/dec30/heyuan-transport.webp) | ![翔安机场模型、建设期影像与跑道资料](docs/media/dec30/guide-XMAA-07.webp) |
+
+开发中的航图向西覆盖整个河源市，最西端再留约 49 公里。图内 46 个场址的 55 条游戏跑道可从手册按机场查找，同场跑道在一页切换。卫星图标有年份，机场转场预览和历史资料另行注明。
 
 交通图可以分别选择高速公路、地铁、高铁等线路。默认使用界面语言显示地名，也可以选择保留当地写法。
 

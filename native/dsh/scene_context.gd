@@ -345,7 +345,7 @@ static func valid_route(uri:String)->bool:
     var key:=uri.trim_prefix(ROUTE)
     if TITLES.has(key):return true
     if key.begins_with("manual/"):
-        if key.get_slice_count("/")!=3 or key.get_slice("/",1) not in ["wiki","air","map","load"]:return false
+        if key.get_slice_count("/")!=3 or key.get_slice("/",1) not in ["wiki","air","map","load","site"]:return false
         var code:=key.get_slice("/",2)
         if key.get_slice("/",1) in ["map","load"]:return _index(code)
         if code.is_empty():return false
@@ -368,6 +368,8 @@ static func manual_link(app:Node,entry:String)->String:
             if code in app.home.catalog and app.home.charts.has(code):return uri
         "map":
             if int(code)<app.fields.size():return uri
+        "site":
+            if preload("res://airfield_guide.gd").references.has(code):return uri
         "load":
             if int(code) in preload("res://store_manual.gd").TYPES:return uri
     return ""

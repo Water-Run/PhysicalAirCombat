@@ -121,10 +121,21 @@ def finger(s,start,end,width,count,side,*,height=11.77,occupied=False):
                 for sign in [-1.,1.]:
                     s.box(u+sign*1.46,contact+.56,gate+side*19.4,.774,1.14,1.33,"353737")
                 s.box(u+3.,deck+3.4,gate+side*3.54,1.41,.623,.3,"ffc156",LAMP)
-                # Stand lead-in lines are visual details only.
-                s.paving(u+2.,gate+side*49.,.35,47.,.134,"c39a3e",MARK,3.9)
-                for v in [31.,42.,51.]:s.paving(u+2.,gate+side*v,5.6,.398,.161,"d1aa4d",MARK,2.)
-                for v in [-17.,17.]:s.paving(u+v,gate+side*44.,.26,39.,.133,"cab9ad",MARK,4.)
+            # Keep the parking line in both LODs. The bridge nose is
+            # offset from the centreline at the forward passenger door.
+            from airport_furniture import line,hatched,vehicle
+            from airport_ramp import reserve
+            lead=u+6.4*side
+            line(s,lead,gate+side*55.,.81,61.)
+            for v in [26.,31.,37.]:line(s,lead,gate+side*v,5.6,.54)
+            clear=min(17.2,length/count*.425)
+            for v in [-clear,clear]:
+                line(s,lead+v,gate+side*47.,.472,49.,"c94e42")
+            if clear>=16.6:
+                reserve(s,lead,gate+side*26.6,90.*side)
+            if i%3==1 and length/count>42.:
+                hatched(s,u+14.2,gate+side*12.,12.1,4.)
+                vehicle(s,u+14.,gate+side*17.,paint="d29c49" if i%2==0 else "4781a0")
 
 
 def garage(s,x,z,w,d,h):
@@ -133,15 +144,52 @@ def garage(s,x,z,w,d,h):
         s.box(0.,h*.5-4.,0.,w,h+8.,d,"8b8c80",LOUVRE,roof="8e9191",roof_style=ROOF,solid=True)
         for j in range(1,round(h/3.4)+1):
             s.box(0.,j*h/round(h/3.4),0.,w+.6,.39,d+.69,"b0b8b6",STONE)
-        with s.detail():
-            for i in [-1,1]:
-                s.box(i*(w*.5-7.95),h+1.41,d*.381,11.33,2.86,13.54,"85887d",LOUVRE,solid=True)
+        # A parapet and two stair towers remain at distance. The old
+        # low LOD omitted every rooftop feature, leaving a white block.
+        for i in [-1.,1.]:
+            s.box(i*(w*.5-7.95),h+1.41,d*.381,11.33,2.86,13.54,"85887d",LOUVRE,solid=True)
+            s.box(i*(w*.5-.64),h+.77,0.,.87,1.29,d,"a6afb1",STONE,solid=True)
+            s.box(0.,h+.77,i*(d*.5-.64),w-1.9,1.29,.87,"a6afb1",STONE,solid=True)
+        from airport_furniture import vehicle
+        # Covered photovoltaic parking rows have open ends and a break
+        # every fourth bay, with poles reaching the upper car deck.
+        rows=max(1,int((w-18.)/25.))
+        for i in range(rows):
+            x=(i-(rows-1)*.5)*(w-15.)/rows
+            for j in (-1.,1.):
+                z=j*d*.21
+                bay=d*.324
+                s.box(x,h+3.29,z,10.38,.378,bay,"3c5872",GRID,roof="526c82",
+                      roof_style=GRID,solid=True,floor=True)
+                for k in (-1,1):
+                    s.box(x,h+1.62,z+k*bay*.395,.46,3.27,.38,"79847e",PLAIN,solid=True)
+                    with s.detail():
+                        s.box(x+k*5.08,h+3.54,z,.19,.16,bay,"b4b7b2",PLAIN)
+            if w>120.:
+                vehicle(s,x+4.,0.,90.,paint=["c8bc9b","40708b","bf604a"][i%3],deck=h+.22)
 
 
 def fuzhou_airport(airport,banyan,post):
     s=Site("changle_terminals","福州长乐国际机场航站区",airport["lat"],airport["lon"],
            source=[208568024,1422594275],base=airport["alt"],near=2510.,far=19900.)
     with s.at(angle=airport["heading"]):
+        from terminal_hubs import taxiway
+        from airport_furniture import line
+        taxiway(s,airport,1.)
+        other=next(r for r in json.loads((ROOT/"data/airfields.json").read_text("utf8"))
+                   if r["id"]=="ZSFZ" and r["end"]=="04")
+        dx,dz=s.local(other["lat"],other["lon"])
+        transverse=dx*s.cs+dz*s.sn
+        with s.at(transverse,0.,dz*s.cs-dx*s.sn,other["heading"]-airport["heading"]):
+            taxiway(s,other,-1.)
+        for x,q,positions in [(131.,327.,(1374.,1827.,2267.)),
+                              (1493.,transverse-131.,(1531.,1867.,2104.))]:
+            for a in positions:
+                s.paving((x+q)*.5,-a,q-x+2.,23.,.081,"767d7f",APRON,19.)
+                s.clearance((x+q)*.5,-a,q-x+3.,25.)
+                line(s,(x+q)*.5,-a,q-x+.34,.84)
+            edge=q if x<200. else x
+            line(s,edge,-(positions[-1]+positions[0])*.5,.82,positions[-1]-positions[0]+.61)
         # T1's hall is behind its long coast-side pier. The terminal is
         # on the positive local X side of the original runway.
         s.clearance(472.,-1800.,374.,1482.)
@@ -189,6 +237,15 @@ def xiamen_airport(airport,banyan,post):
     s=Site("gaoqi_terminals","厦门高崎国际机场航站区",airport["lat"],airport["lon"],
            source=[164670546,326732171],base=airport["alt"],near=1800.,far=16200.)
     with s.at(angle=airport["heading"]):
+        from terminal_hubs import taxiway
+        from airport_furniture import line
+        taxiway(s,airport,1.)
+        for x,first,last in ((291.,773.,1406.),(338.,2984.,3220.)):
+            for a in (first,last):
+                s.paving((131.+x)*.5,-a,x-129.,23.,.074,"777c79",APRON,19.)
+                s.clearance((131.+x)*.5,-a,x-128.,24.)
+                line(s,(131.+x)*.5,-a,x-130.8,.84)
+            line(s,x,-(first+last)*.5,.88,last-first+.36)
         s.clearance(426.,-1097.,288.,855.)
         s.clearance(558.,-1108.,141.,428.)
         s.clearance(489.,-3047.,423.,480.)

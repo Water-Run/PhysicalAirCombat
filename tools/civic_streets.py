@@ -59,9 +59,9 @@ def shore_intervals():
     import struct
     with (CITY/"metro.water").open("rb") as stream:
         tag,w,h,west,north,step=struct.unpack("<4sII3d",stream.read(36))
-        if tag!=b"WT02":raise ValueError("Unexpected water contact format")
+        if tag not in (b"WT02",b"WT03"):raise ValueError("Unexpected water contact format")
         row=np.fromfile(stream,"<u4",h+1)
-        edge=np.fromfile(stream,"<u2")
+        edge=np.fromfile(stream,"<u4" if tag==b"WT03" else "<u2")
     if row[-1]!=len(edge) or (row%2).any():raise ValueError("Incomplete water contact cells")
     index=np.repeat(np.arange(h),np.diff(row).astype(int))*(w+1)+edge
     return index,w,h,west,north,step

@@ -61,9 +61,9 @@ def elevation(x,z):
 
 class Owners:
     step=3000.
-    def __init__(self):
+    def __init__(self,records=None):
         self.bins=defaultdict(list)
-        self.records=json.loads((CITY/"districts.json").read_text("utf8"))
+        self.records=records if records is not None else json.loads((CITY/"districts.json").read_text("utf8"))
         for i,r in enumerate(self.records):
             x,z=(r["lon"]-119.)*SX,(26.-r["lat"])*SZ
             u,v=metric(z)
@@ -79,9 +79,9 @@ class Owners:
 
 
 class Distribution:
-    def __init__(self):
+    def __init__(self,records=None):
         SPOOLS.mkdir(parents=True,exist_ok=True)
-        self.owners=Owners()
+        self.owners=Owners(records)
         self.streams=OrderedDict()
         self.fresh=set()
         self.stats=Counter()
@@ -187,7 +187,7 @@ def join_points(vectors):
     return out
 
 
-def prepare():
+def prepare(records=None):
     elevated=list(entries(STAGE/"decks.jsonl"))
     degree=defaultdict(list)
     anchors=set()
@@ -211,7 +211,7 @@ def prepare():
     del elevated
     bridges,degree,distance=roadways.landings(connected,anchors)
     del connected
-    result=Distribution()
+    result=Distribution(records)
     tier={}
     for points,_,_,(_,level) in bridges:
         for p in (points[0],points[-1]):
@@ -258,4 +258,11 @@ def prepare():
 
 
 if __name__=="__main__":
-    prepare()
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staged",action="store_true",help="Use outer_municipal's proposed ownership registry")
+    if parser.parse_args().staged:
+        from outer_municipal import registry
+        prepare(registry())
+    else:
+        prepare()

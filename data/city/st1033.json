@@ -19,7 +19,7 @@
     "piers": 325,
     "road_m": 217849.48,
     "bridge_runs": 106,
-    "infill": 882,
+    "infill": 880,
     "piers_omitted": 66,
     "transport_fittings": 441,
     "busway_m": 0.0
@@ -27,7 +27,7 @@
   "settlements": {
     "model": "settlement-2",
     "urban": 256,
-    "suburbs": 551,
+    "suburbs": 549,
     "rural": 36,
     "hills": 39
   }

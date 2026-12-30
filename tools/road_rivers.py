@@ -24,9 +24,9 @@ def wet_centres(city,xz):
     # once without wrapping a wet run from one scan line onto the next.
     with (city/"metro.water").open("rb") as stream:
         mark,w,h,west,north,step=struct.unpack("<4sII3d",stream.read(36))
-        if mark!=b"WT02":raise ValueError("Water contacts require WT02")
+        if mark not in (b"WT02",b"WT03"):raise ValueError("Water contacts require WT02 or WT03")
         rows=np.fromfile(stream,"<u4",h+1)
-        edge=np.fromfile(stream,"<u2")
+        edge=np.fromfile(stream,"<u4" if mark==b"WT03" else "<u2")
     if rows[-1]!=len(edge) or (rows%2).any():raise ValueError("Partial water runs")
     ids=np.repeat(np.arange(h),np.diff(rows).astype(int))
     index=ids*(w+1)+edge
@@ -57,12 +57,16 @@ def network(city,registry,prior,spans):
 
 def terrain(xz):
     from civic_geometry import tile
+    from strait_pages import WEST,EAST,SOUTH,NORTH
     points=xz.reshape(-1,2)
     lon,lat=119.+points[:,0]/GRID[0],26.-points[:,1]/GRID[1]
     address=lon.astype(int)*100+lat.astype(int)
-    result=np.empty(len(points))
+    # A centreline reaching the map perimeter can put one shoulder
+    # outside the elevation atlas. Match Terrain::surface there.
+    result=np.zeros(len(points))
     for where in np.unique(address):
         col,row=divmod(where,100)
+        if not (WEST<=col<EAST and SOUTH<=row<NORTH):continue
         f=tile(row,col)
         ids=address==where
         x=(lon[ids]-col)*(len(f)-1)
@@ -122,7 +126,8 @@ def overhead(city,mid,p,keys):
         if not len(stop):continue
         shift,scale=offsets(lon,lat,east,north)
         boxes.append(stop[:,:2]*scale+shift)
-    return np.concatenate(coordinates),np.concatenate(widths),np.vstack(boxes)
+    return (np.concatenate(coordinates), np.concatenate(widths),
+            np.vstack(boxes) if boxes else np.empty((0,2)))
 
 
 

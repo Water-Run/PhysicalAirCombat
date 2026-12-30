@@ -51,7 +51,7 @@ void vertex(){
     seed=UV2.y;
     pos=VERTEX;
     coating=pow(max(COLOR.rgb,vec3(.02)),vec3(2.2));
-    if((code>=10. && code<18.) || abs(code-34.)<.1){
+    if((code>=10. && code<18.) || abs(code-34.)<.1 || abs(code-36.)<.1 || abs(code-37.)<.1){
         // Ground paint follows the same LOD triangles as the road mesh.
         // Rigid roofs, bridges and buildings keep their surveyed datum.
         float distance_m=max(abs(world.x),abs(world.z));
@@ -108,7 +108,10 @@ void fragment(){
         metal=.23;
         shine=.434;
         vec3 fixture=mix(vec3(1.,.547,.216),vec3(.598,.789,1.),mix(.42,smoothstep(.62,.985,occupancy),resolution));
-        light+=glass*fixture*room_light(night,occupancy,resolution,hall?.636:.364,p,seed)*.271;
+        light+=glass*fixture*room_light(night,occupancy,resolution,hall?.636*room_use.z:
+                   ((mat==4 || mat==20)?.364*room_use.x:.364*room_use.y),p,seed)*.271;
+        float tenancy=hall?2.:(mat==4 || mat==20)?0.:1.;
+        room_section(c,light,grid,step_m,VIEW,NORMAL,VIEW_MATRIX[1].xyz,seed,tenancy,glass,range_m);
     }else if(mat==2 || mat==8 || mat==19){
         vec2 size=mat==2?vec2(.211,.324):(mat==8?vec2(.565,.227):vec2(1.25,.587));
         vec2 rows=p/size;
@@ -225,12 +228,37 @@ void fragment(){
                      vec3(.339,.253,.158)*band);
         rough=.531;
         metal=.128;
+    }else if(mat==36){
+        c*=.81+.29*dirt.r;
+        light+=night*c*.19;
+        rough=.64;
+    }else if(mat==37){
+        // The skirt around a solid stripe represents the darker worn
+        // pavement beneath it. Filter the true width against the pixel
+        // footprint so a far painted lane cannot blink in and out.
+        float dist=abs(p.x);
+        float filter_m=clamp(fwidth(p.x)*.49,.015,1.31);
+        float width=clamp(seed,.06,.87);
+        float stroke=1.-smoothstep(width-filter_m,width+filter_m,dist);
+        float shoulder=1.-smoothstep(width+.07-filter_m,width+.135+filter_m,dist);
+        vec3 base=mix(vec3(.152,.156,.15),vec3(.072,.067,.053),shoulder);
+        c=mix(base,c*(.862+.221*dirt.g),stroke);
+        light=night*c*(.08+.19*stroke);
+        rough=.732;
     }else if(mat==34){
-        float slab=panels(p/vec2(5.26,5.37),vec2(.487,.486));
+        vec2 panels_m=vec2(5.26,5.37);
+        vec2 bays=p/panels_m;
+        float slab=panels(bays,vec2(.489,.49));
         float taxi=panels(p/vec2(23.41,122.7),vec2(.416,.432));
-        c*=.766+.134*slab+.096*taxi;
-        light=night*vec3(.047,.039,.026)*(.57+.4*slab);
-        rough=.688;
+        float tyres=texture(grain,p/vec2(18.9,176.3)).a;
+        float age=room_seed(floor(bays),.676);
+        float res=1.-smoothstep(.26,1.17,max(fwidth(bays.x),fwidth(bays.y)));
+        vec2 service=p/vec2(76.3,124.8);
+        float stain=texture(grain,service).a;
+        float moisture=mix(.59+.24*slab,.675,res*.16)+.19*(dirt.g-.5);
+        c*=moisture+.126*(tyres-.5)+.108*(taxi-.5)+.148*(age-.5)*res+.162*(stain-.5);
+        light=night*vec3(.043,.036,.025)*(.53+.41*slab);
+        rough=.758-.162*stain;
     }else if(mat==33){
         vec2 aperture=p/vec2(1.55,1.48);
         float holes=panels(aperture,vec2(.182,.274));
@@ -248,7 +276,8 @@ void fragment(){
         float roll=room_seed(floor(grid*.5),seed);
         c=mix(c*.909,vec3(.054,.086,.106),framed*(1.-shade*.68));
         c*=1.-shade*.136;
-        light=framed*vec3(.144,.109,.071)*room_light(night,roll,dither,.26,p,seed);
+        light=framed*vec3(.144,.109,.071)*room_light(night,roll,dither,.26*room_use.x,p,seed);
+        room_section(c,light,grid,vec2(1.791,3.06),VIEW,NORMAL,VIEW_MATRIX[1].xyz,seed,.0,framed,range_m);
         rough=.46;
     }else if(mat==25){
         c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));

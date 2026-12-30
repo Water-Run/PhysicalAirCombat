@@ -348,7 +348,7 @@ struct Scenery::Impl {
             zone.lat=entry.at("lat");zone.lon=entry.at("lon");zone.path=directory+name;
             zone.lots=housing_index.find(name,entry.value("boxes",0u));
             zone.width=entry.at("width");zone.depth=entry.at("height");
-            if(!(zone.lon>=115. && zone.lon<125. && zone.lat>=21. && zone.lat<29. &&
+            if(!(zone.lon>=113.75 && zone.lon<125. && zone.lat>=21. && zone.lat<29. &&
                  zone.width>0. && zone.width<=100000. && zone.depth>0. && zone.depth<=100000.))
                 throw std::runtime_error("Invalid district extent");
             const double dx=(.5*zone.width+1500.)/96800.,dz=(.5*zone.depth+1500.)/110300.;
@@ -404,30 +404,35 @@ std::vector<SkinCell> Scenery::airport(const Runway& r){
         pieces.push_back(solid(heading.world(p),dimensions,Frame(r.heading_deg,pitch/radians,0.),id));
     };
     const auto length=r.length_m;
-    for(int i=-6;i<=6;++i)if(std::abs(i)>1){
-        const auto pos=Vec{239.,0.,-(length*.51+i*63.1)};
-        add(pos+Vec{0.,5.47,0.},{41.,11.,52.},SolidKind::hangar);
-        for(int side:{-1,1}){
-            add(pos+Vec{.18,12.314,13.15*side},{44.,.582,27.21},SolidKind::hangar,.112*side);
-            add(pos+Vec{-20.86,4.65,10.12*side},{.531,9.32,20.1},SolidKind::hangar);
+    // Only the original training yard uses this procedural row of hangars.
+    // Public terminal hulls and apron furniture are loaded by CivicSolids
+    // regardless of which runway was selected when the mission started.
+    if(r.airport=="YIXU"){
+        for(int i=-6;i<=6;++i)if(std::abs(i)>1){
+            const auto pos=Vec{239.,0.,-(length*.51+i*63.1)};
+            add(pos+Vec{0.,5.47,0.},{41.,11.,52.},SolidKind::hangar);
+            for(int side:{-1,1}){
+                add(pos+Vec{.18,12.314,13.15*side},{44.,.582,27.21},SolidKind::hangar,.112*side);
+                add(pos+Vec{-20.86,4.65,10.12*side},{.531,9.32,20.1},SolidKind::hangar);
+            }
         }
-    }
-    const Vec tower{220.,0.,-length*.5};
-    add(tower+Vec{10.,4.,0.},{23.,8.,46.},SolidKind::tower);
-    add(tower+Vec{0.,11.5,0.},{8.,23.,8.},SolidKind::tower);
-    add(tower+Vec{0.,25.,0.},{13.25,5.,13.25},SolidKind::tower);
-    add(tower+Vec{0.,27.67,0.},{16.32,.764,16.32},SolidKind::tower);
-    add(tower+Vec{0.,28.55,0.},{8.17,1.3,7.8},SolidKind::tower);
-    for(int j=-1;j<=1;++j)add(tower+Vec{2.42*j,31.92,1.},{.164,8.96,.16},SolidKind::light);
-    for(int i=0;i<12;++i){
-        const auto z=-length*(.32+i*.034);
-        add({153.,8.5,z},{.22,17.,.22},SolidKind::light);
-        add({153.,17.,z},{.61,.55,3.},SolidKind::light);
+        const Vec tower{220.,0.,-length*.5};
+        add(tower+Vec{10.,4.,0.},{23.,8.,46.},SolidKind::tower);
+        add(tower+Vec{0.,11.5,0.},{8.,23.,8.},SolidKind::tower);
+        add(tower+Vec{0.,25.,0.},{13.25,5.,13.25},SolidKind::tower);
+        add(tower+Vec{0.,27.67,0.},{16.32,.764,16.32},SolidKind::tower);
+        add(tower+Vec{0.,28.55,0.},{8.17,1.3,7.8},SolidKind::tower);
+        for(int j=-1;j<=1;++j)add(tower+Vec{2.42*j,31.92,1.},{.164,8.96,.16},SolidKind::light);
+        for(int i=0;i<12;++i){
+            const auto z=-length*(.32+i*.034);
+            add({153.,8.5,z},{.22,17.,.22},SolidKind::light);
+            add({153.,17.,z},{.61,.55,3.},SolidKind::light);
+        }
+        add({-62.,.83,43.},{1.61,1.66,19.91},SolidKind::sign);
     }
     const auto dist=std::clamp(length*.035,61.,93.);
     for(int j=0;j<5;++j)add({r.width_m*.5+9.,.94,-dist-(length-2.*dist)*.25*j+21.2},
                                 {4.09,1.05,.189},SolidKind::sign);
-    add({-62.,.83,43.},{1.61,1.66,19.91},SolidKind::sign);
     return pieces;
 }
 std::vector<SkinCell> Scenery::bridge(const std::array<Vec,8>& rows,double rail){

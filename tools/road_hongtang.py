@@ -296,7 +296,11 @@ def crossing(city,structure):
             for j,(x,y,z) in enumerate(edge):
                 outward=z+sign*max(.11,extra[j])
                 for level in [heights[j]-.893,heights[j]]:
-                    for side in [z-sign*.018,outward]:hull.append(b.xyz([x,level,side]))
+                    # Both carriageways run towards increasing station in
+                    # this frame. Keep the lateral axis right handed on
+                    # either side, including the tapered end panels.
+                    for side in sorted((z-sign*.018,outward),reverse=True):
+                        hull.append(b.xyz([x,level,side]))
                 rail.append(np.array([x,heights[j],outward]))
             b.result["hulls"].append(hull)
             b.result["paint"].append(16)

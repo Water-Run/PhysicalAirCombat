@@ -8,7 +8,7 @@ AirCombat uses sampled reflectance bands and derived land-use density grids for 
 strait.webp is a regional navigation mosaic. Outside sampled land it uses
 NASA Earth Observatory, Blue Marble: Next Generation with Topography and
 Bathymetry (Reto Stöckli, NASA GSFC), via NASA EOSDIS GIBS. Cropped to
-115–125 E, 21–29 N, resampled and colour adjusted. The ocean layer contains
+113–125 E, 21–29 N, resampled and colour adjusted. The ocean layer contains
 shaded bathymetry. It is not a contemporaneous orbital photograph.
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
 https://gibs.earthdata.nasa.gov/
@@ -17,3 +17,5 @@ landcover.bin is an additional derivative of the same ESA WorldCover 2021
 v200 data, under CC BY 4.0. Tree coverage, neighbourhood water fraction,
 exposed shore and settlement density are filtered estimates. The 750-square
 one-degree grids are not surveys of individual trees or water depth.
+
+N29E*.webp provide scenery beyond the northern chart edge during approaches and departures. Source and terms as above.

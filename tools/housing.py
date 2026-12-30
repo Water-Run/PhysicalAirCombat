@@ -14,7 +14,7 @@ import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
-from strait_pages import Reader
+from strait_pages import Reader, WEST, SOUTH, WIDTH, HEIGHT
 import struct
 import zlib
 
@@ -33,6 +33,7 @@ if PLACES.channels!=4 or PLACES.divisions!=8 or PLACES.tag!=b"FG01":
 
 @lru_cache(maxsize=32)
 def protected(i,j):
+    if not 0<=i<PLACES.columns or not 0<=j<PLACES.rows:return np.ones((1,1),bool)
     tile = PLACES.read(i,j)
     if tile is None:return np.zeros((1,1),bool)
     return (tile[:,:,3]>160)|(tile[:,:,0]>159)
@@ -40,8 +41,8 @@ def protected(i,j):
 
 def open_land(items,meta):
     lon,lat,e,n = meta
-    x = (lon-115.+items[:,0].astype(float)/e)*8.
-    y = (lat-21.-items[:,1].astype(float)/n)*8.
+    x = (lon-WEST+items[:,0].astype(float)/e)*8.
+    y = (lat-SOUTH-items[:,1].astype(float)/n)*8.
     page = np.floor(x).astype(int)+128*np.floor(y).astype(int)
     omit = np.zeros(len(items),bool)
     for key in np.unique(page):
@@ -71,8 +72,8 @@ def sample_elevation(x, y):
 
 
 def density():
-    raw = np.fromfile(ROOT/"data/surface/classes.bin", np.uint8).reshape(8,10,300,300)
-    area = (raw.transpose(0,2,1,3).reshape(2400,3000)&31).astype(np.float32)/25.
+    raw = np.fromfile(ROOT/"data/surface/classes.bin", np.uint8).reshape(HEIGHT,WIDTH,300,300)
+    area = (raw.transpose(0,2,1,3).reshape(HEIGHT*300,WIDTH*300)&31).astype(np.float32)/25.
     # A small cluster with one intensively built cell in a mountain
     # valley is different from the same cell in the middle of a city.
     return area, uniform_filter(area,5), uniform_filter(area,17)
@@ -111,8 +112,10 @@ def additions(items,side):
 
 
 def limits(data,fields,lon,lat,e,n):
-    u = ((lon+data[:,0].astype('f8')/e-115.)*300.).astype(int)
-    v = ((lat-data[:,1].astype('f8')/n-21.)*300.).astype(int)
+    u = ((lon+data[:,0].astype('f8')/e-WEST)*300.).astype(int)
+    v = ((lat-data[:,1].astype('f8')/n-SOUTH)*300.).astype(int)
+    u=np.clip(u,0,WIDTH*300-1)
+    v=np.clip(v,0,HEIGHT*300-1)
     local,town,region = [a[v,u] for a in fields]
     # The unit is one neighbourhood. Adjacent plots share a storey
     # distribution, without drawing administrative borders on terrain.
@@ -174,7 +177,10 @@ def approved_bounds(item,meta,plane,rails,places,fields):
             ix = np.flatnonzero(ok&(a0+i<=a1)&(b0+j<=b1))
             ok[ix] &= plane[b0[ix]+j,a0[ix]+i]==0
     ll,lt = lon+x/e,lat-z/n
-    ok &= fields[0][((lt-21.)*300).astype(int),((ll-115.)*300).astype(int)] > .035
+    ok &= (ll>=WEST+.001)&(ll<WEST+WIDTH-.001)&(lt>=SOUTH+.001)&(lt<SOUTH+HEIGHT-.001)
+    row=np.clip(((lt-SOUTH)*300).astype(int),0,HEIGHT*300-1)
+    col=np.clip(((ll-WEST)*300).astype(int),0,WIDTH*300-1)
+    ok &= fields[0][row,col] > .035
     for sx,sz in [(-1,-1),(1,-1),(-1,1),(1,1)]:
         ix = np.flatnonzero(ok)
         ground = sample_elevation(ll[ix]+sx*dx[ix]/e,lt[ix]-sz*dz[ix]/n)

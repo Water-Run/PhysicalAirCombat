@@ -16,6 +16,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from civic_geometry import tile
+from strait_pages import WEST, SOUTH, WIDTH, HEIGHT
 
 
 def series(city,key):
@@ -43,12 +44,20 @@ def pack(output):
     city=ROOT/"data/city"
     registry=json.loads((city/"districts.json").read_text("utf8"))
     with output.open("wb") as f:
-        f.write(struct.pack("<4sI",b"CR01",len(registry)))
+        f.write(struct.pack("<4sI4I",b"CR02",len(registry),WEST,SOUTH,WIDTH,HEIGHT))
         # The native atlas and clipmap use the same 900 intervals/degree.
-        height=np.zeros((7201,9001),dtype="<f4")
-        for z in range(8):
-            for x in range(10):
-                height[z*900:z*900+901,x*900:x*900+901]=tile(21+z,115+x)
+        height=np.zeros((HEIGHT*900+1,WIDTH*900+1),dtype="<f4")
+        for z in range(HEIGHT):
+            for x in range(WIDTH):
+                height[z*900:z*900+901,x*900:x*900+901]=tile(SOUTH+z,WEST+x)
+        # Include the same sparse shore supports used in flight.
+        grades=(city/"shore-grades.bin").read_bytes()
+        if struct.unpack_from("<4s5H",grades)!=(b"SG01",WEST,SOUTH,WIDTH,HEIGHT,900):
+            raise ValueError("Incompatible shore grid")
+        rows=np.frombuffer(grades,dtype=[("id","<u4"),("before","i1"),("after","u1")],offset=18)
+        if not np.all(height.ravel()[rows["id"]]==rows["before"]):
+            raise ValueError("Stale shore grade")
+        height.ravel()[rows["id"]]=rows["after"]
         height.tofile(f)
         del height
         count=0

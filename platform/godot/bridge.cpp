@@ -159,6 +159,7 @@ protected:
         ClassDB::bind_static_method("FlightAtlas",D_METHOD("chart_batch","cells"), &FlightAtlas::chart_batch);
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
+        ClassDB::bind_method(D_METHOD("horizon"), &FlightAtlas::horizon);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
         ClassDB::bind_method(D_METHOD("city_batch","data","roof_units","district","first","total","skip"), &FlightAtlas::city_batch);
     }
@@ -217,6 +218,7 @@ public:
         return {};
     }
     PackedFloat32Array overview(){return atlas?pack(atlas->coarse()):PackedFloat32Array{};}
+    PackedFloat32Array horizon(){return atlas?pack(atlas->coarse(true)):PackedFloat32Array{};}
     PackedFloat32Array city_batch(const PackedFloat32Array& rows,bool rooftop,const String& district,
                                   int first,int total,const PackedInt32Array& skip) const {
         // Expand only the visible page. Retain original indices until after

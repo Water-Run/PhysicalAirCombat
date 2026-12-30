@@ -16,9 +16,9 @@ from transport_source import STAGE, SX, SZ, project
 
 
 class Reservations:
-    def __init__(self):
+    def __init__(self,geography=None):
         regions=[]
-        for _,source in sources():
+        for source in geography if geography is not None else (f for _,f in sources()):
             with source.open("rb") as stream:
                 for raw in stream:
                     if not raw.startswith(b'["restricted"'):continue

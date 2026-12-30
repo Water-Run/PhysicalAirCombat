@@ -50,6 +50,7 @@ uniform float cloud_cover=.45;
 uniform float surface_wetness=0.;
 uniform float sim_clock=0.;
 uniform float night=0.;
+uniform vec3 room_use=vec3(1.);
 uniform float rim=80.;
 uniform vec3 haze=vec3(.51,.63,.73);
 uniform float extinction=.000026;
@@ -57,6 +58,10 @@ uniform float cloud_floor=2900.;
 uniform vec2 runway_origin;
 uniform vec2 runway_axis;
 uniform vec3 runway_dims;
+uniform int yard_count=0;
+uniform vec4 yard_axes[12];
+uniform vec4 yard_bounds[12];
+varying float airside;
 varying vec3 level_position;
 varying vec2 real_st;
 varying vec3 world_n;
@@ -68,8 +73,9 @@ varying float road;
 float height_at(vec2 geo,float blend) {
     vec2 f=(geo*900.+.5)/2701.;
     vec2 o=((geo+coarse_offset)*75.+.5)/vec2(textureSize(atlas,0));
-    vec2 bounds=abs(geo+coarse_offset-vec2(5.,4.));
-    if(bounds.x>5. || bounds.y>4.)return -6.;
+    vec2 grid_limit=(vec2(textureSize(atlas,0))-1.)/75.;
+    vec2 ll=geo+coarse_offset;
+    if(any(lessThan(ll,vec2(0.))) || any(greaterThan(ll,grid_limit)))return -6.;
     float raw=textureLod(atlas,o,0.).r;
     if(blend<.999)raw=mix(textureLod(detailed,f,0.).r,raw,blend);
     return raw;
@@ -96,6 +102,18 @@ void vertex(){
     float elevation=mix(max(source,0.),runway_dims.z,corridor);
     measured=mix(source,runway_dims.z,corridor);
     road=corridor;
+    // Resolve the nearest infields once per terrain vertex. The original
+    // sensor mosaic predates several runway and reclamation projects.
+    airside=0.;
+    for(int i=0;i<yard_count;i++){
+        vec4 site=yard_axes[i];
+        vec4 limits=yard_bounds[i];
+        vec2 delta=p-site.xy;
+        float along=dot(delta,site.zw);
+        float across=dot(delta,vec2(-site.w,site.z));
+        float margin=max(max(limits.x-along,along-limits.y),max(limits.z-across,across-limits.w));
+        airside=max(airside,1.-smoothstep(-28.,98.,margin));
+    }
     level_position=vec3(p.x,elevation,p.y);
     real_st=geo;
     VERTEX=vec3(p.x,elevation-origin_height-dot(p,p)/12742000.,p.y);
@@ -161,13 +179,33 @@ void fragment(){
         urban=max(urban,factor);
     }
     vec4 variation=texture(grain,tile/4096.);
-    vec4 detail=texture(grain,tile/128.);
+    // Two nonparallel octaves prevent a 128 m checkerboard from
+    // repeating over open fields. Integer scale ratios wrap on the
+    // same 65536 m phase as the floating world origin.
+    vec2 bend=(variation.gb-.5)*.72;
+    vec2 skew=vec2(2.*tile.x-tile.y,tile.x+2.*tile.y)/512.;
+    vec4 detail=mix(texture(grain,tile/128.+bend),texture(grain,skew-bend*.61),.43);
     vec4 grit=texture(grain,tile/8.);
     float small=1.-smoothstep(150.,2048.,d);
     float near=1.-smoothstep(240.,1150.,d);
     vec3 ground=vec3(.084,.121,.066);
-    float available=smoothstep(.0004,.016,dot(albedo,vec3(.2,.65,.15)));
+    // Wet pixels and missing samples in the older annual mosaic can be
+    // beneath a later graded surface. Separate optical confidence from
+    // water, which is determined below by the contact layers.
+    float brightness=dot(albedo,vec3(.2,.65,.15));
+    float available=smoothstep(.006,.056,brightness);
+    // At the overview scale a white roof or a bright dry crop can cover
+    // a whole 70 m footprint. Bound the diffuse reflectance of those
+    // mixed texels while retaining contrast in the finer urban survey.
+    float neutral=1.-smoothstep(.044,.204,max(abs(albedo.r-albedo.g),abs(albedo.b-albedo.g)));
+    float confidence=max(city,urban);
+    float glare=smoothstep(.111,.293,brightness)*(.69+.31*neutral);
+    float excess_brightness=max(0.,brightness-.115);
+    float tone=min(1.,(.115+excess_brightness/(1.+7.4*excess_brightness))/max(.001,brightness));
     albedo=mix(ground,albedo,available);
+    albedo*=mix(tone,1.,.51*confidence);
+    albedo=mix(albedo,vec3(.116,.122,.088)*(.783+.399*variation.r),
+               glare*neutral*(.66-.51*confidence));
     float vegetation=smoothstep(-.009,.049,albedo.g-albedo.r);
     vec3 rock=vec3(.169,.159,.131)*(variation.r*.62+.77);
     albedo=mix(albedo,rock,smoothstep(.25,.63,1.-world_n.y)*.7);
@@ -177,9 +215,18 @@ void fragment(){
     vec2 r=xz-runway_origin;
     float ax=dot(r,runway_axis), ay=abs(dot(r,vec2(-runway_axis.y,runway_axis.x)));
     float apron=1.-smoothstep(24.,217.,max(ay-runway_dims.y*1.1,abs(ax-runway_dims.x*.5)-runway_dims.x*.5));
-    vec3 greens=mix(vec3(.108,.136,.052),vec3(.18,.198,.104),detail.r*.58+variation.r*.41);
-    greens*=.92+.13*sin(ay*.547)+.088*detail.b;
-    albedo=mix(albedo,greens,max(apron,grass));
+    vec3 greens=mix(vec3(.068,.107,.046),vec3(.137,.166,.076),detail.r*.58+variation.r*.41);
+    float yard=airside*smoothstep(.35,2.1,measured);
+    // Mowing follows the active strip. Windrows die away before they
+    // become a moire pattern, leaving the same registered soil grain
+    // over a neighbouring runway and both sides of a terrain rebase.
+    float stripe=smoothstep(.27,.73,.5+.5*sin(ay*.445+detail.b*.35));
+    float ends=smoothstep(.12,.85,variation.b+.214*(detail.a-.5));
+    float cut=(1.-smoothstep(165.,1510.,d))*(stripe-.5)*.128*apron;
+    float roots=smoothstep(.23,.76,detail.g*.7+grit.a*.3);
+    greens=mix(greens,vec3(.153,.129,.073),.32*ends*(1.-roots));
+    greens*=.756+cut+.218*detail.b+.173*roots+.14*(variation.r-.5);
+    albedo=mix(albedo,greens,max(max(apron,grass),yard*.94));
     albedo*=.89+variation.r*.237+(detail.r-.5)*.49+small*(grit.a-.5)*.24;
     albedo*=mix(1.04,1.14,vegetation);
     vec3 relief=normalize(world_n+vec3(detail.g-.5,0.,detail.b-.5)*(.104+.192*small)
@@ -311,7 +358,7 @@ void fragment(){
     float washed=measured+(.49-detail.b)*.74+(.5-grit.r)*.19;
     float beach_edge=(1.-smoothstep(.84,1.46,washed))*(1.-hill);
     float shore_rock=max(stone,smoothstep(.019,.13,1.-world_n.y)*(1.-strand_map));
-    float tidal=coast_reach*(1.-smoothstep(.13,.51,settled))*(1.-street)*(1.-apron);
+    float tidal=coast_reach*(1.-smoothstep(.13,.51,settled))*(1.-street)*(1.-apron)*(1.-yard);
     float mapped=bank_mask*(1.-street)*(1.-apron);
     tidal=max(tidal,mapped*(1.-smoothstep(3.,15.,washed)));
     float runup=max(mapped,tidal*(1.-smoothstep(.45,1.8+sandy*4.5,washed)));
@@ -442,7 +489,8 @@ void fragment(){
         float texture_energy=.58+.71*detail.a+.29*variation.g;
         float scatter=blocks*(.029+.076*range_blend)*texture_energy;
         float pinpoints=blocks*pow(clamp(windows,0.,1.),3.)*(.14+range_blend*.44);
-        vec3 light=window*(scatter+pinpoints)+vec3(.87,.67,.404)*.113*junction;
+        float occupied=mix(room_use.x,room_use.y,.36+.26*settled);
+        vec3 light=window*(scatter+pinpoints)*occupied+vec3(.87,.67,.404)*.113*junction;
         // The road channel is an optical density, not a second set of
         // lamps. Blend to the corridor average once individual lamps
         // are sub-pixel. Rail ballast is dimmer than a divided highway.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the complete north-up offline navigation raster, 115-125 E / 21-29 N.
+"""Build the complete north-up offline navigation raster, 113-125 E / 21-29 N.
 
 Use the flight tiles for matching terrestrial colours. Their original black
 mask denotes pixels omitted from the albedo calculation, including ocean.
@@ -17,11 +17,11 @@ from rasterio.enums import Resampling
 from rasterio.windows import Window
 
 ROOT=Path(__file__).resolve().parents[1]
-CACHE=ROOT/"local/cache/strait-nasa-bmng.png"
+CACHE=ROOT/"local/cache/strait-nasa-113.png"
 SURFACE=ROOT/"data/surface"
 WMS=("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap"
      "&VERSION=1.3.0&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&CRS=EPSG:4326"
-     "&BBOX=21,115,29,125&WIDTH=2400&HEIGHT=1920&FORMAT=image/png")
+     "&BBOX=21,113,29,125&WIDTH=2880&HEIGHT=1920&FORMAT=image/png")
 EDGE=500
 
 def compose():
@@ -31,18 +31,18 @@ def compose():
         CACHE.parent.mkdir(parents=True,exist_ok=True)
         CACHE.write_bytes(source)
     print("GIBS source",sha256(CACHE.read_bytes()).hexdigest())
-    backdrop=np.empty((3,EDGE*8,EDGE*10),dtype=np.uint8)
+    backdrop=np.empty((3,EDGE*8,EDGE*12),dtype=np.uint8)
     tile_count=0
     no_data=set()
     with rio.open(CACHE) as world:
-        if (world.width,world.height)!=(2400,1920):raise ValueError("unexpected GIBS grid")
+        if (world.width,world.height)!=(2880,1920):raise ValueError("unexpected GIBS grid")
         for j in range(8):
             # Resample complete scanlines including oceans across 1° edges.
-            rgb=world.read((1,2,3),window=Window(0,j*240,2400,240),
-                           out_shape=(3,EDGE,10*EDGE),resampling=Resampling.bilinear)
+            rgb=world.read((1,2,3),window=Window(0,j*240,2880,240),
+                           out_shape=(3,EDGE,12*EDGE),resampling=Resampling.bilinear)
             rgb=(rgb.astype(np.float32)*.79+np.array([7,12,16])[:,None,None]).astype(np.uint8)
-            for i in range(10):
-                name=SURFACE/f"N{28-j:02d}E{115+i:03d}.webp"
+            for i in range(12):
+                name=SURFACE/f"N{28-j:02d}E{113+i:03d}.webp"
                 if not name.is_file():continue
                 with rio.open(name) as tile:data=tile.read()
                 if data.shape!=(3,1500,1500):raise ValueError(str(name))
@@ -52,7 +52,7 @@ def compose():
                 # Turbid coastal water can reflect more NIR than the
                 # reflectance threshold. Use WorldCover's independent
                 # shore, not the block boundary of the optical mosaic.
-                x,y=115+i,28-j
+                x,y=113+i,28-j
                 mask=CACHE.parent/f"N{y-y%3}E{x-x%3}-map.npy"
                 if not mask.exists():
                     no_data.add(name.name)
@@ -70,18 +70,18 @@ def compose():
             backdrop[:,j*EDGE:(j+1)*EDGE]=rgb
     if no_data:raise ValueError(f"missing WorldCover {no_data}")
     if tile_count<52 or backdrop.max(axis=0).min()<8:raise ValueError("incomplete strait composite")
-    print(tile_count,"land tiles over 80 cells")
+    print(tile_count,"land tiles over 96 cells")
     return backdrop
 
 def bake():
     warnings.filterwarnings("ignore",category=rio.errors.NotGeoreferencedWarning)
     with rio.Env(GDAL_PAM_ENABLED="NO",GDAL_CACHEMAX=32000000):
         rgb=compose()
-        temp=CACHE.parent/"strait-atlas.webp"
+        temp=CACHE.parent/"strait-atlas-113.webp"
         with rio.open(temp,"w",driver="WEBP",width=rgb.shape[2],height=rgb.shape[1],
                       count=3,dtype="uint8",quality=90) as f:f.write(rgb)
         with rio.open(temp) as test:
-            sample=test.read(out_shape=(3,800,1000),resampling=Resampling.average)
+            sample=test.read(out_shape=(3,800,1200),resampling=Resampling.average)
             if sample.max(axis=0).min()<8:raise ValueError("black region in compressed atlas")
         dest=SURFACE/"strait.webp"
         dest.write_bytes(temp.read_bytes())

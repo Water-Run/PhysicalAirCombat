@@ -1,146 +1,1303 @@
 {
   "YIXU": {
     "place": "福州 · 仓山",
-    "story": "闽江在福州分汊，绕过南台岛后再汇合。义序曾承担福州的民航运输，1997 年民航业务转到海边的长乐机场。",
+    "story": "义序在南台岛南部的平地上。闽江在福州分成南北两支，绕过这座江心岛后重新汇合。",
     "reference": "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml",
     "runways": {
       "08": {
-        "note": "在航图上找出环绕南台岛的两条水道，再缩小比例尺，向东对照海边的长乐机场。照片展示仓山区全景。",
-        "photo": "YIXU"
+        "note": "YIXU 为游戏代号。训练机库、塔台与跑道采用历史背景下的虚拟布局。",
+        "photo": "YIXU",
+        "published": ""
       }
-    }
+    },
+    "local_name": "福州义序机场",
+    "english_name": "Fuzhou Yixu Airport",
+    "iata": "",
+    "category": "历史民航场址",
+    "standard": "",
+    "construction": "",
+    "opened": "1974 年 12 月 1 日开通民航",
+    "history": "1997 年，福州的民航业务迁往长乐。",
+    "status": "历史民航场址",
+    "sources": [
+      "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml"
+    ],
+    "model": "YIXU-model",
+    "satellite": "YIXU-satellite"
   },
   "ZSAM": {
     "place": "厦门 · 湖里",
-    "story": "高崎位于厦门岛东北端。三号航站楼的一排白色斜撑在机坪另一侧清晰可见，跑道以北隔海相望的是大陆一侧的城区。",
+    "story": "高崎位于厦门岛北端，机场一侧是湖里城区，另一侧隔着海湾与集美相望。海湾、跨海桥和城市近景同时出现在起降视野中。",
     "reference": "https://www.xiamenairport.com.cn/gywm/gywm.aspx",
     "runways": {
       "05": {
-        "note": "场景中的跑道从西南伸向东北。平移航图，比较岛北的高崎与东南侧的金门尚义。",
-        "photo": "ZSAM"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSAM",
+        "published": "长 3,400 米"
       }
-    }
+    },
+    "local_name": "厦门高崎国际机场",
+    "english_name": "Xiamen Gaoqi International Airport",
+    "iata": "XMN",
+    "category": "国际运输机场",
+    "standard": "4E",
+    "construction": "二期跑道于 2000 年投用",
+    "opened": "1983 年 10 月 22 日",
+    "history": "T3、T4 分居机坪两端。民航转场与翔安机场启用计划同步进行。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.xiamenairport.com.cn/gywm/gywm.aspx",
+      "https://www.xiamenairport.com.cn/gywm/gywm-fzjc.aspx",
+      "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm"
+    ],
+    "model": "ZSAM-model",
+    "satellite": "ZSAM-satellite"
   },
   "ZSFZ": {
     "place": "福州 · 长乐",
-    "story": "长乐机场位于闽江口以南的沿海平地。往内陆看，田地和聚落沿山脚展开，向东则很快过渡到开阔海面。",
-    "reference": "https://fzxq.fuzhou.gov.cn/xxgk/xqyw/tpxw/202401/t20240125_4767008.htm",
+    "story": "机场建在闽江口南侧的滨海平地。两条跑道之间是航站区，向东是海岸，向内陆则逐渐进入长乐的村镇与丘陵。",
+    "reference": "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/flsxkmh/202606/t20260624_7166942.htm",
     "runways": {
       "03": {
-        "note": "这是场景中偏内陆的一条。切到 04，观察地图中心怎样移向海岸。两条跑道的场景航向很接近。",
-        "photo": "ZSFZ"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSFZ",
+        "published": "3,600 × 45 米"
       },
       "04": {
-        "note": "这条跑道更靠近海。与 03 相比，起点偏东南，场景标高低 3 米。照片记录了早年的航站楼外景。",
-        "photo": "ZSFZ-04"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSFZ-04",
+        "published": "3,600 × 45 米"
       }
-    }
+    },
+    "local_name": "福州长乐国际机场",
+    "english_name": "Fuzhou Changle International Airport",
+    "iata": "FOC",
+    "category": "国际运输机场",
+    "standard": "4F",
+    "construction": "1993 年 1 月开工奠基",
+    "opened": "1997 年 6 月 23 日",
+    "history": "2026 年 6 月第二跑道投用，同年 9 月 16 日 T2 启用。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/flsxkmh/202606/t20260624_7166942.htm",
+      "https://www.fujian.gov.cn/xwdt/tpxx/202609/t20260917_7214511.htm",
+      "https://fzxq.fuzhou.gov.cn/xxgk/xqyw/tpxw/202401/t20240125_4767008.htm",
+      "https://www.fzcl.gov.cn/xjwz/ztzl/clpfw/fzdt/202210/t20221011_4448982.htm",
+      "https://www.fzcl.gov.cn/xjwz/zwgk/zfxxgkzdgz/hjbh/jsxmhjyxpj/202007/P020200706631931168915.pdf#page=22"
+    ],
+    "model": "ZSFZ-model",
+    "satellite": "ZSFZ-satellite"
   },
   "ZSQZ": {
     "place": "泉州 · 晋江",
-    "story": "机场坐落在晋江市区，航站楼和周边街道紧挨着城市建成区。向北看是泉州城区，向东可以找到泉州湾。",
-    "reference": "https://www.jinjiang.gov.cn/xxgk/zfxxgkzl/ml/03/202507/t20250714_3189621.htm",
+    "story": "机场紧邻晋江市区。客运航站楼沿机坪展开，折向城市一侧的侧翼和红砖色立柱与周围的闽南住宅相呼应。",
+    "reference": "https://fgw.quanzhou.gov.cn/zwgk/zfxxgkzl/xxgkml/tajybl/202410/P020241111626290140454.pdf#page=2",
     "runways": {
       "03": {
-        "note": "放大航图看跑道轴线，再缩小看晋江下游怎样转向海湾。",
-        "photo": "ZSQZ"
+        "note": "游戏沿用 ZSQZ 存档代号，跑道场景长 2,601 米，公开资料长 2,600 米。",
+        "photo": "ZSQZ",
+        "published": "2,600 × 50 米"
       }
-    }
+    },
+    "local_name": "泉州晋江国际机场",
+    "english_name": "Quanzhou Jinjiang International Airport",
+    "iata": "JJN",
+    "category": "军民合用 · 民航区",
+    "standard": "4D",
+    "construction": "1955 年 8 月始建",
+    "opened": "1996 年 12 月 12 日开通民航",
+    "history": "1993 年 12 月启动大规模改扩建。民航客运逐步覆盖国内城市及东南亚。",
+    "status": "民用场景",
+    "sources": [
+      "https://fgw.quanzhou.gov.cn/zwgk/zfxxgkzl/xxgkml/tajybl/202410/P020241111626290140454.pdf#page=2",
+      "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/kagk/201508/t20150831_2444008.htm",
+      "https://www.jinjiang.gov.cn/xxgk/zfxxgkzl/bmzfxxgk/zrzyj/zfxxgkml/202211/P020221121615582389329.pdf#page=47",
+      "https://fgw.quanzhou.gov.cn/zwgk/gzdt/202112/t20211207_2666302.htm"
+    ],
+    "model": "ZSQZ-model",
+    "satellite": "ZSQZ-satellite"
   },
   "RCBS": {
     "place": "金门 · 金湖",
-    "story": "尚义机场位于金门岛南侧。低缓的丘陵、海湾和曲折的岸线围着机场。照片拍下了 2009 年的航站楼正面。",
-    "reference": "https://www.kma.gov.tw/Mobile/about/about.aspx",
+    "story": "尚义机场在金门本岛南部。跑道与南岸斜交，近处的田地、聚落和海湾都能用来判断视野方向。",
+    "reference": "https://www.kma.gov.tw/Child/About/3.htm",
     "runways": {
       "06": {
-        "note": "跑道与岛屿南岸大致同向。缩小航图可以同时看到金门岛和厦门岛。",
-        "photo": "RCBS"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCBS",
+        "published": "3,007 × 45 米"
       }
-    }
+    },
+    "local_name": "金門航空站",
+    "english_name": "Kinmen Shangyi Airport",
+    "iata": "KNH",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "民航专区于 1994 年成立",
+    "opened": "1987 年 9 月恢复民航",
+    "history": "早期客运使用西洪的场地，后来迁往尚义。1994 年成立独立民航站。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.kma.gov.tw/Child/About/3.htm",
+      "https://www.kma.gov.tw/Mobile/about/about.aspx"
+    ],
+    "model": "RCBS-model",
+    "satellite": "RCBS-satellite"
   },
   "RCQC": {
     "place": "澎湖 · 湖西",
-    "story": "澎湖机场旧称马公机场，位于湖西乡。机场西边是马公市区，向海上望去，许多小岛之间只有狭窄的水道。",
+    "story": "机场位于湖西，旧称马公机场。浅海、低矮聚落与曲折的岛岸共同构成澎湖上空的景观。",
     "reference": "https://www.mkport.gov.tw/DefPage/index.aspx?MenuID=7A216129C10C7C62",
     "runways": {
       "02": {
-        "note": "场景跑道接近南北向。用航图对比西边内湾和东侧开阔水域，还可以在飞行航图中切换到卫星影像查看岛形。",
-        "photo": "RCQC"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCQC",
+        "published": "3,000 × 45 米"
       }
-    }
+    },
+    "local_name": "澎湖機場",
+    "english_name": "Penghu Airport",
+    "iata": "MZG",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "2002 年 9 月民航区扩建完工",
+    "opened": "1957 年起有民航营运",
+    "history": "1991 年起兼管七美和望安。2002 年扩建后的航站区启用。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.mkport.gov.tw/DefPage/index.aspx?MenuID=7A216129C10C7C62"
+    ],
+    "model": "RCQC-model",
+    "satellite": "RCQC-satellite"
   },
   "RCMQ": {
     "place": "台中 · 清泉岗",
-    "story": "2004 年，台中的民航业务从水湳迁到清泉岗。机场在台中市区西北的台地上，沿海平地与东侧山地的高差很明显。",
+    "story": "清泉岗位于台中西北侧的台地。跑道与客运区之间隔着较宽的场地，向西可越过台地边缘望向海峡。",
     "reference": "https://www.tca.gov.tw/cht/index.php?code=list&ids=241",
     "runways": {
       "18": {
-        "note": "这是本组场景中标高最高的起点。放大后可看到跑道几乎沿正南方向延伸。",
-        "photo": "RCMQ"
+        "note": "场坪和客运设施为场景近似。光学合成影像保留当年地貌。",
+        "photo": "RCMQ",
+        "published": ""
       }
-    }
+    },
+    "local_name": "臺中國際機場",
+    "english_name": "Taichung International Airport",
+    "iata": "RMQ",
+    "category": "军民合用 · 民航区",
+    "standard": "",
+    "construction": "2013 年国际航站楼启用",
+    "opened": "2004 年 3 月 6 日迁至现址",
+    "history": "台中民航从水湳迁至清泉岗，后来增加了独立的国际航站楼。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tca.gov.tw/cht/index.php?code=list&ids=241"
+    ],
+    "model": "RCMQ-model",
+    "satellite": "RCMQ-satellite"
   },
   "RCTP": {
     "place": "桃园 · 大园",
-    "story": "机场位于台湾西北沿海。两条东北至西南走向的平行跑道夹着航站区，空中能看到机坪、滑行道和远处海岸。",
-    "reference": "https://www.taoyuan-airport.com/720view/vr.html",
+    "story": "桃园机场在台湾西北岸的大园区。两条平行跑道夹着客运区，长条形登机廊与中央航站楼是空中最容易辨认的部分。",
+    "reference": "https://www.taoyuan-airport.com/api/imagecrop/fileid/4724206C-336A-ED11-BBD6-005056BD475F#page=17",
     "runways": {
       "05L": {
-        "note": "场景中的北跑道位于航站区西北侧。切到 05R 后，比较起点位置、场景长度和标高。",
-        "photo": "RCTP"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCTP",
+        "published": "3,660 × 60 米"
       },
       "05R": {
-        "note": "场景中的南跑道位于航站区东南侧。两条跑道都向东北延伸，南跑道在场景中比北跑道长 151 米。",
-        "photo": "RCTP-05R"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCTP-05R",
+        "published": "3,800 × 60 米"
       }
-    }
+    },
+    "local_name": "臺灣桃園國際機場",
+    "english_name": "Taiwan Taoyuan International Airport",
+    "iata": "TPE",
+    "category": "国际运输机场",
+    "standard": "",
+    "construction": "",
+    "opened": "1979 年 2 月 26 日",
+    "history": "初名中正国际机场。国际航班从台北松山迁到桃园，之后航站区向两条平行跑道之间扩展。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.taoyuan-airport.com/api/imagecrop/fileid/4724206C-336A-ED11-BBD6-005056BD475F#page=17",
+      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32"
+    ],
+    "model": "RCTP-model",
+    "satellite": "RCTP-satellite"
   },
   "RCSS": {
     "place": "台北 · 松山",
-    "story": "松山机场嵌在台北盆地的街区之间。机场北面的基隆河蜿蜒穿城，从机坪向北可以看到内湖的楼群和背后的山。",
+    "story": "机场在台北盆地内，跑道与基隆河的一段河道大致平行。机场南面很快过渡到市区街道和密集楼房。",
     "reference": "https://www.tsa.gov.tw/layout2?culture=1&id=f1517fe9-7150-4aee-991f-e719ad93aea8",
     "runways": {
       "10": {
-        "note": "在飞行航图中切换地形和卫星影像，看近东西向的跑道、河湾与周边山地在同一比例尺下的距离。",
-        "photo": "RCSS"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCSS",
+        "published": "2,605 × 60 米"
       }
-    }
+    },
+    "local_name": "臺北松山機場",
+    "english_name": "Taipei Songshan Airport",
+    "iata": "TSA",
+    "category": "城市运输机场",
+    "standard": "",
+    "construction": "1962 年起大规模扩建",
+    "opened": "",
+    "history": "1979 年桃园机场启用，松山的国际空运业务随之迁出。此后又恢复部分国际与两岸航线。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tsa.gov.tw/layout2?culture=1&id=f1517fe9-7150-4aee-991f-e719ad93aea8",
+      "https://art.archives.gov.tw/tw/art/1197.html",
+      "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32"
+    ],
+    "model": "RCSS-model",
+    "satellite": "RCSS-satellite"
   },
   "RCKH": {
     "place": "高雄 · 小港",
-    "story": "高雄国际机场也称小港机场。机场在市区东南一侧，向西是港区和海岸。1997 年国际航站楼启用，原航站楼转供国内航线使用。",
+    "story": "高雄机场也称小港机场，位于市区东南侧。向西是高雄港，港池、工业区和沿海聚落在短距离内交替出现。",
     "reference": "https://www.kia.gov.tw/filearea/history.html",
     "runways": {
       "09": {
-        "note": "场景里的跑道略偏东南。把航图向西移动，可以辨认平行于海岸的港湾和外侧狭长陆地。",
-        "photo": "RCKH"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCKH",
+        "published": "3,150 × 60 米"
       }
-    }
+    },
+    "local_name": "高雄國際機場",
+    "english_name": "Kaohsiung International Airport",
+    "iata": "KHH",
+    "category": "国际运输机场",
+    "standard": "",
+    "construction": "1940 年代兴建",
+    "opened": "1965 年改为民用",
+    "history": "1997 年国际航站楼启用，原有航站楼转作国内线使用。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.kia.gov.tw/filearea/history.html",
+      "https://kianewterminal.kia.gov.tw/",
+      "https://cdprc.ey.gov.tw/File/6963143B5C92173B?A=C#page=139",
+      "https://www.kia.gov.tw/filearea/exhibition.html"
+    ],
+    "model": "RCKH-model",
+    "satellite": "RCKH-satellite"
   },
   "RCYU": {
     "place": "花莲 · 新城",
-    "story": "花莲机场坐落在花莲市以北的海岸平地，西侧山地陡然抬升，东侧面向太平洋。照片从机坪向西望，航站楼背后就是山脊。",
-    "reference": "https://www.hulairport.gov.tw/HualienAirport/HualienAirport?program=170",
+    "story": "花莲的机场夹在海岸与山脉之间。从空中可以分辨太平洋、狭窄的平原和西侧陡升的中央山脉。",
+    "reference": "https://www.hulairport.gov.tw/HualienAirport?program=170",
     "runways": {
       "03": {
-        "note": "选择西侧较宽的场景跑道。拉近航图，分辨两条相距很近的平行线。",
-        "photo": "RCYU"
+        "note": "两条道面沿用原有场景编号，第二条的实际用途和尺寸待核。",
+        "photo": "RCYU",
+        "published": ""
       },
       "03R": {
-        "note": "选择东侧的窄跑道。航向与 03 相近，场景宽度仅 23 米，两条记录共用机场全景照片。",
-        "photo": "RCYU"
+        "note": "两条道面沿用原有场景编号，第二条的实际用途和尺寸待核。",
+        "photo": "RCYU",
+        "published": ""
       }
-    }
+    },
+    "local_name": "花蓮航空站",
+    "english_name": "Hualien Airport",
+    "iata": "HUN",
+    "category": "军民合用 · 民航区",
+    "standard": "",
+    "construction": "2004 年 3 月新航站楼启用",
+    "opened": "1962 年 5 月成立航空站",
+    "history": "新航站楼于 2004 年 3 月 19 日营运。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.hulairport.gov.tw/HualienAirport?program=170"
+    ],
+    "model": "RCYU-model",
+    "satellite": "RCYU-satellite"
   },
   "RCFN": {
     "place": "台东 · 丰年",
-    "story": "丰年机场位于台东市区西侧，靠近花东纵谷南端。山麓的农田、台东市区与东边海岸构成几层清晰的地貌。",
+    "story": "丰年机场位于台东市西侧。它连接台湾东部和绿岛、兰屿，离岸不远就能从海上回望纵谷入口。",
     "reference": "https://www.tta.gov.tw/StaticPage/AboutAirport",
     "runways": {
       "04": {
-        "note": "在地形图上向东北沿跑道方向查看河口与山地，再缩小到能看见台东沿岸的范围。",
-        "photo": "RCFN"
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCFN",
+        "published": "2,438 × 45 米"
       }
-    }
+    },
+    "local_name": "臺東航空站",
+    "english_name": "Taitung Fengnian Airport",
+    "iata": "TTT",
+    "category": "民用运输机场",
+    "standard": "",
+    "construction": "2001 年 9 月开始扩建",
+    "opened": "",
+    "history": "2004 年 1 月，扩建后的候机区投入使用。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tta.gov.tw/StaticPage/AboutAirport",
+      "https://www.tta.gov.tw/Japan/StaticPage/AirportInfo"
+    ],
+    "model": "RCFN-model",
+    "satellite": "RCFN-satellite"
+  },
+  "ZSSM": {
+    "place": "福建 · 三明",
+    "story": "跑道铺在沙县区的丘陵台地上，远处是沙溪河谷。航站楼吸收了客家土堡的设计元素，两处机坪与山坡之间的高差在侧面更容易看清。",
+    "reference": "https://www.smsxairport.com/pages_19/",
+    "runways": {
+      "06": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSSM-satellite",
+        "published": "2,600 × 45 米"
+      }
+    },
+    "local_name": "三明沙县机场",
+    "english_name": "Sanming Shaxian Airport",
+    "iata": "SQJ",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "2011 年 10 月全面开工",
+    "opened": "2016 年 3 月 7 日",
+    "history": "2015 年 10 月完成试飞，次年 2 月取得使用许可证。投运后也承担过国产支线客机试飞。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.smsxairport.com/pages_19/",
+      "https://yjt.fujian.gov.cn/zwgk/zfxxgk/zfxxgkml/yjgl/202406/t20240617_6468552.htm",
+      "https://www.caac.gov.cn/PHONE/XWZX/HYDT/201603/t20160309_29573.html"
+    ],
+    "model": "ZSSM-model",
+    "satellite": "ZSSM-satellite"
+  },
+  "ZSWY": {
+    "place": "福建 · 南平",
+    "story": "机场设在崇阳溪谷地。跑道顺着谷地延伸，山脊和茶园所在的低丘环绕着机场与城区。",
+    "reference": "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/kagk/201508/t20150831_2444013.htm",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSWY-satellite",
+        "published": "长 2,400 米"
+      }
+    },
+    "local_name": "武夷山机场",
+    "english_name": "Wuyishan Airport",
+    "iata": "WUS",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "1958 年始建",
+    "opened": "1994 年 4 月对外开放",
+    "history": "早期名称为崇安机场。2012 年 6 月启动国际航站楼改扩建。",
+    "status": "民用场景",
+    "sources": [
+      "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/kagk/201508/t20150831_2444013.htm",
+      "https://ggzy.np.gov.cn/npztbold/AttachStorage/ZTBFileStorage/202109/ZBTuZhi/d7ba835b-0f76-4ebd-8e47-75093df0fc0b/ZJWJ/0%E5%88%9D%E6%AD%A5%E8%AE%BE%E8%AE%A1%E6%80%BB%E8%AF%B4%E6%98%8E.pdf#page=19"
+    ],
+    "model": "ZSWY-model",
+    "satellite": "ZSWY-satellite"
+  },
+  "ZSLO": {
+    "place": "福建 · 龙岩",
+    "story": "机场位于连城县，为闽西城镇提供民航服务。机场四周为丘陵与河谷，平地比沿海机场狭窄。",
+    "reference": "https://www.caac.gov.cn/XXGK/XXGK/JYTNDF/202201/t20220112_210864.html",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSLO-satellite",
+        "published": "长 2,400 米"
+      }
+    },
+    "local_name": "龙岩连城冠豸山机场",
+    "english_name": "Longyan Guanzhishan Airport",
+    "iata": "LCX",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "2024 年 8 月开始改扩建",
+    "opened": "2004 年 4 月 25 日",
+    "history": "机场因改扩建暂停运营，龙岩市公布的复航日期为 2026 年 3 月 29 日。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.caac.gov.cn/XXGK/XXGK/JYTNDF/202201/t20220112_210864.html",
+      "https://www.longyan.gov.cn/hd/hygq/202603/t20260325_2283344.htm",
+      "https://www.longyan.gov.cn/hd/zxft/wqhg/tjj_240919/"
+    ],
+    "model": "ZSLO-model",
+    "satellite": "ZSLO-satellite"
+  },
+  "ZGMX": {
+    "place": "广东 · 梅州",
+    "story": "梅县机场在梅江河谷的城区边缘。河流、大桥、密集住宅和东侧山地共同勾勒出这座粤东山城的轮廓。",
+    "reference": "https://www.gdairport.com/cyjc/content/post_486.html",
+    "runways": {
+      "04": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZGMX-satellite",
+        "published": "2,400 × 45 米"
+      }
+    },
+    "local_name": "梅州梅县机场",
+    "english_name": "Meizhou Meixian Airport",
+    "iata": "MXZ",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "1985 年",
+    "opened": "1987 年 9 月",
+    "history": "梅州的民航服务此前由兴宁站承担，后来迁至梅县。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.gdairport.com/cyjc/content/post_486.html"
+    ],
+    "model": "ZGMX-model",
+    "satellite": "ZGMX-satellite"
+  },
+  "ZGOW": {
+    "place": "广东 · 揭阳",
+    "story": "揭阳潮汕机场服务揭阳、潮州和汕头。榕江平原的农田、厂房和村落一直延伸到丘陵边缘。",
+    "reference": "https://gdee.gd.gov.cn/protect/P0201804/P020180412/P020180412345184364473.pdf#page=16",
+    "runways": {
+      "04": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZGOW-satellite",
+        "published": "长 3,200 米"
+      }
+    },
+    "local_name": "揭阳潮汕国际机场",
+    "english_name": "Jieyang Chaoshan International Airport",
+    "iata": "SWA",
+    "category": "国际运输机场",
+    "standard": "4E",
+    "construction": "2009 年 6 月",
+    "opened": "2011 年 12 月 15 日",
+    "history": "机场接替了汕头外砂的民航运输。2019 年 12 月，延长后的跑道投入使用。",
+    "status": "民用场景",
+    "sources": [
+      "https://gdee.gd.gov.cn/protect/P0201804/P020180412/P020180412345184364473.pdf#page=16",
+      "https://hmo.sz.gov.cn/yw/content/post_744494.html",
+      "https://gdee.gd.gov.cn/attachment/0/361/361357/2954341.pdf#page=74",
+      "https://www.caac.gov.cn/PHONE/GLJ_PHONE/ZNGLJ/ZN_XXGK/ZN_HYDT/201605/t20160530_37642.html"
+    ],
+    "model": "ZGOW-model",
+    "satellite": "ZGOW-satellite"
+  },
+  "ZSCN": {
+    "place": "江西 · 南昌",
+    "story": "昌北位于南昌市区以北。机场东南侧是赣江下游与鄱阳湖平原，水面和河汊在空中格外明显。",
+    "reference": "https://www.caac.gov.cn/XWZX/DFDT/201112/t20111216_22517.html",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSCN-satellite",
+        "published": "长 3,400 米"
+      }
+    },
+    "local_name": "南昌昌北国际机场",
+    "english_name": "Nanchang Changbei International Airport",
+    "iata": "KHN",
+    "category": "国际运输机场",
+    "standard": "4E",
+    "construction": "2011 年完成跑道延长试飞",
+    "opened": "1999 年 9 月 10 日",
+    "history": "扩建工程将原有的 2,800 米跑道延长至 3,400 米。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.caac.gov.cn/XWZX/DFDT/201112/t20111216_22517.html",
+      "https://www.caac.gov.cn/XWZX/DFDT/200902/t20090216_19673.html",
+      "https://www.caac.gov.cn/PHONE/XWZX/HYDT/200909/t20090915_17387.html"
+    ],
+    "model": "ZSCN-model",
+    "satellite": "ZSCN-satellite"
+  },
+  "ZSSR": {
+    "place": "江西 · 上饶",
+    "story": "机场在上饶城区以南。跑道沿丘陵之间较平缓的地带展开，可以对照北面的城镇和信江河谷。",
+    "reference": "https://www.ndrc.gov.cn/fggz/zcssfz/zdgc/201303/t20130315_1145878.html",
+    "runways": {
+      "06": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSSR-satellite",
+        "published": "长 2,400 米"
+      }
+    },
+    "local_name": "上饶三清山机场",
+    "english_name": "Shangrao Sanqingshan Airport",
+    "iata": "SQD",
+    "category": "民用运输机场",
+    "standard": "",
+    "construction": "2013 年起建设",
+    "opened": "2017 年 5 月 28 日",
+    "history": "机场以赣东北的三清山命名。投入使用后，上饶有了本地的民用航空运输门户。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.ndrc.gov.cn/fggz/zcssfz/zdgc/201303/t20130315_1145878.html",
+      "https://www.caac.gov.cn/XWZX/DFDT/201612/t20161223_41328.html",
+      "https://www.cah.com.cn/content/2026/06-01/7467023388372897792.html"
+    ],
+    "model": "ZSSR-model",
+    "satellite": "ZSSR-satellite"
+  },
+  "ZSRJ": {
+    "place": "江西 · 赣州",
+    "story": "瑞金机场服务赣南东部。场址周边是赣闽交界的丘陵与低地，客运航站楼集中在跑道一侧。",
+    "reference": "https://www.ganzhou.gov.cn/gzszf/c100022/202509/a63c00a6c26c400e804a99d5b0254883.shtml",
+    "runways": {
+      "07": {
+        "note": "卫星图是机场通航前的 2021 年场址。",
+        "photo": "ZSRJ-satellite",
+        "published": "2,600 × 45 米"
+      }
+    },
+    "local_name": "赣州瑞金机场",
+    "english_name": "Ganzhou Ruijin Airport",
+    "iata": "JRJ",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "",
+    "opened": "2025 年 9 月 28 日",
+    "history": "2025 年 8 月通过行业验收，次月取得机场使用许可证并通航。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.ganzhou.gov.cn/gzszf/c100022/202509/a63c00a6c26c400e804a99d5b0254883.shtml",
+      "https://dpc.ganzhou.gov.cn/gzsfgw/benwei/202603/b76d520ef0b64e4e811bdb526bf19036.shtml",
+      "https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=16660"
+    ],
+    "model": "ZSRJ-model",
+    "satellite": "ZSRJ-satellite"
+  },
+  "ZSYH": {
+    "place": "江西 · 南昌",
+    "story": "瑶湖机场在南昌城区以东。湖面、开阔低地与规模较大的试飞场地构成这座通用机场的环境。",
+    "reference": "https://nchdz.nc.gov.cn/ncgxq/tajybl/202504/fd35fc75cdc843bcabf74b64c426e7b3.shtml",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSYH-satellite",
+        "published": "3,600 × 60 米"
+      }
+    },
+    "local_name": "南昌瑶湖机场",
+    "english_name": "Nanchang Yaohu Airport",
+    "iata": "YHJ",
+    "category": "A 类通用机场",
+    "standard": "4D",
+    "construction": "2018 年取得使用许可证",
+    "opened": "",
+    "history": "机场面向科研试飞与飞行训练，后获四字代码 ZSYH。",
+    "status": "民用场景",
+    "sources": [
+      "https://nchdz.nc.gov.cn/ncgxq/tajybl/202504/fd35fc75cdc843bcabf74b64c426e7b3.shtml",
+      "https://www.caac.gov.cn/XWZX/DFDT/201812/t20181227_193684.html",
+      "https://jt.jxnews.com.cn/system/2026/04/29/031117881.shtml"
+    ],
+    "model": "ZSYH-model",
+    "satellite": "ZSYH-satellite"
+  },
+  "ZSJU": {
+    "place": "浙江 · 衢州",
+    "story": "机场紧邻衢州市区和衢江。这里接近图幅北缘，向南的丘陵地形与北面的盆地形成鲜明对照。",
+    "reference": "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3017/site/attach/0/4a5871b55cfe49ce845333a70aea9725.pdf#page=5",
+    "runways": {
+      "06": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSJU-satellite",
+        "published": "2,600 × 45 米"
+      }
+    },
+    "local_name": "衢州机场",
+    "english_name": "Quzhou Airport",
+    "iata": "JUZ",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "1991 年获批建设民航设施",
+    "opened": "1993 年 11 月 26 日",
+    "history": "机场在原场址上增加民航客运设施，后来又开展机坪和航站楼改扩建。",
+    "status": "民用场景",
+    "sources": [
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3017/site/attach/0/4a5871b55cfe49ce845333a70aea9725.pdf#page=5",
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3017/site/attach/0/4a5871b55cfe49ce845333a70aea9725.pdf#page=83"
+    ],
+    "model": "ZSJU-model",
+    "satellite": "ZSJU-satellite"
+  },
+  "ZSLQ": {
+    "place": "浙江 · 台州",
+    "story": "路桥机场位于温黄平原。密集的水网和厂房、住宅相间的平地从机场周边延伸到东海岸。",
+    "reference": "https://www.zjairports.com/newMemberInfo.html?id=30",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSLQ-satellite",
+        "published": "长 2,500 米"
+      }
+    },
+    "local_name": "台州路桥机场",
+    "english_name": "Taizhou Luqiao Airport",
+    "iata": "HYN",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "1987 年 9 月获批合用",
+    "opened": "1987 年 12 月",
+    "history": "民航运输设在路桥区。台州湾新区的通用机场是另一处场址。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.zjairports.com/newMemberInfo.html?id=30"
+    ],
+    "model": "ZSLQ-model",
+    "satellite": "ZSLQ-satellite"
+  },
+  "ZSLI": {
+    "place": "浙江 · 丽水",
+    "story": "机场位于莲都区南明山街道附近，服务浙西南山区。台地与周边谷地的高差决定了场地两侧不同的轮廓。",
+    "reference": "https://www.zjairports.com/newNewsinfor.html?id=2945&type=2",
+    "runways": {
+      "06": {
+        "note": "卫星图拍摄于建设期，场景展示通航后的机场。",
+        "photo": "ZSLI-satellite",
+        "published": "2,800 × 45 米"
+      }
+    },
+    "local_name": "丽水机场",
+    "english_name": "Lishui Airport",
+    "iata": "LIJ",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "",
+    "opened": "2025 年 7 月 18 日",
+    "history": "机场在山地上开辟场坪，跑道标高约 162 米。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.zjairports.com/newNewsinfor.html?id=2945&type=2",
+      "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/zwdt/202508/t20250813_6991078.htm"
+    ],
+    "model": "ZSLI-model",
+    "satellite": "ZSLI-satellite"
+  },
+  "ZSWZ": {
+    "place": "浙江 · 温州",
+    "story": "机场坐落在瓯江入海口南岸。平直的海堤和内侧河网把滨海平原划分成多个地块。",
+    "reference": "https://www.wzair.cn/gywm/jcgk/index.html?_rand=1782196819795&rxLoad=1",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ZSWZ-satellite",
+        "published": "3,200 × 45 米"
+      }
+    },
+    "local_name": "温州龙湾国际机场",
+    "english_name": "Wenzhou Longwan International Airport",
+    "iata": "WNZ",
+    "category": "国际运输机场",
+    "standard": "4E",
+    "construction": "",
+    "opened": "1990 年 7 月 12 日",
+    "history": "原名温州永强机场，后来以所在的龙湾区命名。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.wzair.cn/gywm/jcgk/index.html?_rand=1782196819795&rxLoad=1",
+      "https://www.wzair.cn/zygg/ztbgg/2022/03/02/297588.html"
+    ],
+    "model": "ZSWZ-model",
+    "satellite": "ZSWZ-satellite"
+  },
+  "RCNN": {
+    "place": "台湾 · 台南",
+    "story": "台南机场在市区南侧，民航服务包括通往金门和澎湖的航班。场景保留两条平行道面。",
+    "reference": "https://www.tna.gov.tw/StaticPage/AboutUs01",
+    "runways": {
+      "18L": {
+        "note": "场坪和客运设施为场景近似。光学合成影像保留当年地貌。",
+        "photo": "RCNN-satellite",
+        "published": ""
+      },
+      "18R": {
+        "note": "场坪和客运设施为场景近似。光学合成影像保留当年地貌。",
+        "photo": "RCNN-satellite",
+        "published": ""
+      }
+    },
+    "local_name": "臺南航空站",
+    "english_name": "Tainan Airport",
+    "iata": "TNN",
+    "category": "军民合用 · 民航区",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "1951 年，台南被指定为松山机场的辅助机场。1997 年 9 月起升为乙种航空站。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tna.gov.tw/StaticPage/AboutUs01",
+      "https://www.tna.gov.tw/StaticPage/Mechanism"
+    ],
+    "model": "RCNN-model",
+    "satellite": "RCNN-satellite"
+  },
+  "RCKU": {
+    "place": "台湾 · 嘉义",
+    "story": "嘉义机场又称水上机场。嘉南平原上的城镇和大片农地从机场周围向西延伸。",
+    "reference": "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=310&pid=4334&rn=326&uid=4281",
+    "runways": {
+      "18R": {
+        "note": "场坪和客运设施为场景近似。光学合成影像保留当年地貌。",
+        "photo": "RCKU-satellite",
+        "published": ""
+      }
+    },
+    "local_name": "嘉義航空站",
+    "english_name": "Chiayi Airport",
+    "iata": "CYI",
+    "category": "军民合用 · 民航区",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "客运航站楼设在水上乡，为嘉义和附近城镇提供航空服务。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=310&pid=4334&rn=326&uid=4281",
+      "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=225&pid=4282&rn=-19229&uid=4282"
+    ],
+    "model": "RCKU-model",
+    "satellite": "RCKU-satellite"
+  },
+  "RCKW": {
+    "place": "台湾 · 屏东",
+    "story": "机场位于恒春半岛西侧，靠近海岸与低丘。旅客使用机场的情况会随航线安排而变化。",
+    "reference": "https://www.hca.gov.tw/zh_tw/Airport/About",
+    "runways": {
+      "14": {
+        "note": "游戏场景可选跑道。现实定期航班状态待核。",
+        "photo": "RCKW-satellite",
+        "published": ""
+      }
+    },
+    "local_name": "恆春機場",
+    "english_name": "Hengchun Airport",
+    "iata": "HCN",
+    "category": "民用运输机场",
+    "standard": "",
+    "construction": "2000 年 3 月开始改建",
+    "opened": "2004 年 1 月 12 日",
+    "history": "民用机场改建工程于 2003 年 12 月竣工，为旅游和紧急医疗转运提供条件。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.hca.gov.tw/zh_tw/Airport/About"
+    ],
+    "model": "RCKW-model",
+    "satellite": "RCKW-satellite"
+  },
+  "RCFG": {
+    "place": "马祖 · 南竿",
+    "story": "南竿机场位于岛屿东侧，场坪明显高出海面。它与北竿机场的跑道编号相同，但两座机场的场地条件相差很大。",
+    "reference": "https://msa.gov.tw/airport-info/75",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCFG-satellite",
+        "published": "1,580 × 30 米"
+      }
+    },
+    "local_name": "馬祖南竿機場",
+    "english_name": "Matsu Nangan Airport",
+    "iata": "LZN",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "1998 年 7 月开工",
+    "opened": "2003 年 1 月 23 日",
+    "history": "新建工程于 2002 年 12 月竣工。此后南竿与北竿共同承担马祖的对外民航运输。",
+    "status": "民用场景",
+    "sources": [
+      "https://msa.gov.tw/airport-info/75",
+      "https://msa.gov.tw/airport-info/66"
+    ],
+    "model": "RCFG-model",
+    "satellite": "RCFG-satellite"
+  },
+  "RCMT": {
+    "place": "马祖 · 北竿",
+    "story": "机场在北竿塘岐与后澳之间，狭长场地紧邻岸线。岛上聚落与临海跑道的相对位置是辨认机场的线索。",
+    "reference": "https://msa.gov.tw/airport-info/75",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCMT-satellite",
+        "published": "1,150 × 30 米"
+      }
+    },
+    "local_name": "馬祖北竿機場",
+    "english_name": "Matsu Beigan Airport",
+    "iata": "MFK",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "原有场址整建",
+    "opened": "1994 年 1 月 17 日",
+    "history": "先有北竿机场的民航服务，约九年后南竿机场才投入运行。",
+    "status": "民用场景",
+    "sources": [
+      "https://msa.gov.tw/airport-info/75",
+      "https://msa.gov.tw/airport-info/66"
+    ],
+    "model": "RCMT-model",
+    "satellite": "RCMT-satellite"
+  },
+  "RCCM": {
+    "place": "澎湖 · 七美",
+    "story": "机场位于澎湖群岛南端的七美岛西部。这里的跑道不足一公里，机坪和小型候机楼紧靠村落。",
+    "reference": "https://www.mkport.gov.tw/Qimei/Service/airport01.aspx",
+    "runways": {
+      "02": {
+        "note": "短跑道场景不代表任意机型均有足够起降距离。",
+        "photo": "RCCM-satellite",
+        "published": "783 × 23 米"
+      }
+    },
+    "local_name": "七美機場",
+    "english_name": "Qimei Airport",
+    "iata": "CMJ",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "1991 年 5 月由民航主管部门接管，2023 年与望安、澎湖合并管理。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.mkport.gov.tw/Qimei/Service/airport01.aspx"
+    ],
+    "model": "RCCM-model",
+    "satellite": "RCCM-satellite"
+  },
+  "RCWA": {
+    "place": "澎湖 · 望安",
+    "story": "望安机场位于望安乡中社村。小块农地、低矮石屋和海岸围绕着短跑道。",
+    "reference": "https://www.mkport.gov.tw/Wangan/Service/airport01.aspx",
+    "runways": {
+      "02": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCWA-satellite",
+        "published": "822 × 23 米"
+      }
+    },
+    "local_name": "望安機場",
+    "english_name": "Wangan Airport",
+    "iata": "WOT",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "1978 年起建",
+    "opened": "",
+    "history": "1991 年 5 月转由民航主管部门管理，后与七美一同归入澎湖航空站。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.mkport.gov.tw/Wangan/Service/airport01.aspx"
+    ],
+    "model": "RCWA-model",
+    "satellite": "RCWA-satellite"
+  },
+  "RCGI": {
+    "place": "台湾 · 台东离岛",
+    "story": "机场设在绿岛西北岸，岛内山坡很快抬升。短跑道和场边的小型客运站是海上望向岛屿时的明显标志。",
+    "reference": "https://www.tta.gov.tw/Green/StaticPage/AirportInfo",
+    "runways": {
+      "17": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCGI-satellite",
+        "published": "917 × 23 米"
+      }
+    },
+    "local_name": "綠島機場",
+    "english_name": "Green Island Airport",
+    "iata": "GNI",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "1972 年兴建",
+    "opened": "",
+    "history": "1990 年 7 月由民航主管部门接管。1995 年 10 月完成跑道、机坪和候机楼扩建。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tta.gov.tw/Green/StaticPage/AirportInfo"
+    ],
+    "model": "RCGI-model",
+    "satellite": "RCGI-satellite"
+  },
+  "RCLY": {
+    "place": "台湾 · 台东离岛",
+    "story": "兰屿机场位于岛屿西南侧。狭长平地夹在海岸和陡峭山坡之间，跑道只能供小型飞机使用。",
+    "reference": "https://www.tta.gov.tw/Lanyu/StaticPage/AirportInfo",
+    "runways": {
+      "13": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RCLY-satellite",
+        "published": "1,132 × 30 米"
+      }
+    },
+    "local_name": "蘭嶼機場",
+    "english_name": "Lanyu Airport",
+    "iata": "KYD",
+    "category": "离岛运输机场",
+    "standard": "",
+    "construction": "1964 年 11 月建成",
+    "opened": "",
+    "history": "1995 年 10 月新航站大楼启用，2023 年并入台东航空站。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.tta.gov.tw/Lanyu/StaticPage/AirportInfo"
+    ],
+    "model": "RCLY-model",
+    "satellite": "RCLY-satellite"
+  },
+  "ROIG": {
+    "place": "八重山 · 石垣岛",
+    "story": "石垣岛是八重山群岛的交通中心。机场东侧临海，农田和低山把它与岛西南侧的市区分开。",
+    "reference": "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+    "runways": {
+      "04": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ROIG-satellite",
+        "published": "2,000 × 45 米"
+      }
+    },
+    "local_name": "新石垣空港",
+    "english_name": "New Ishigaki Airport",
+    "iata": "ISG",
+    "category": "地方管理机场",
+    "standard": "日本着陆带 C 级",
+    "construction": "",
+    "opened": "2013 年 3 月 7 日",
+    "history": "新机场设在石垣岛东侧，接替靠近市区的旧机场。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_05ishigaki06-07.pdf#page=1"
+    ],
+    "model": "ROIG-model",
+    "satellite": "ROIG-satellite"
+  },
+  "ROYN": {
+    "place": "八重山 · 与那国岛",
+    "story": "与那国机场位于岛屿北岸。跑道大致沿岛屿长轴延伸，向西隔海与台湾相望。",
+    "reference": "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+    "runways": {
+      "08": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "ROYN-satellite",
+        "published": "2,000 × 45 米"
+      }
+    },
+    "local_name": "与那国空港",
+    "english_name": "Yonaguni Airport",
+    "iata": "OGN",
+    "category": "地方管理机场",
+    "standard": "日本着陆带 C 级",
+    "construction": "2001 年度开始延长跑道",
+    "opened": "",
+    "history": "延长后的 2,000 米跑道于 2007 年 3 月 15 日投入使用。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+      "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html"
+    ],
+    "model": "ROYN-model",
+    "satellite": "ROYN-satellite"
+  },
+  "RORH": {
+    "place": "八重山 · 波照间岛",
+    "story": "波照间机场在八重山群岛南缘。跑道短而窄，岛内平缓的耕地直接延伸到海边。",
+    "reference": "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+    "runways": {
+      "03": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RORH-satellite",
+        "published": "800 × 25 米"
+      }
+    },
+    "local_name": "波照間空港",
+    "english_name": "Hateruma Airport",
+    "iata": "HTR",
+    "category": "地方管理机场",
+    "standard": "日本着陆带 H 级",
+    "construction": "1972 年 3 月建成",
+    "opened": "1972 年 9 月开通民航",
+    "history": "早期场地用于紧急医疗运输。新航站楼于 2015 年 11 月完工。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+      "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html",
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_15hateruma26-27.pdf#page=1"
+    ],
+    "model": "RORH-model",
+    "satellite": "RORH-satellite"
+  },
+  "RORT": {
+    "place": "宫古 · 多良间岛",
+    "story": "多良间岛位于宫古岛与石垣岛之间。这里接近图幅东缘，南北向跑道和规则田块在海面背景上十分清楚。",
+    "reference": "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_11tarama18-19.pdf#page=1",
+    "runways": {
+      "18": {
+        "note": "场景尺寸取自模拟器。公开数据按资料原值列出。",
+        "photo": "RORT-satellite",
+        "published": "1,500 × 45 米"
+      }
+    },
+    "local_name": "多良間空港",
+    "english_name": "Tarama Airport",
+    "iata": "TRA",
+    "category": "地方管理机场",
+    "standard": "日本着陆带 D 级",
+    "construction": "原场址于 1971 年建成",
+    "opened": "现址于 2003 年 10 月 10 日启用",
+    "history": "原场址曾承担紧急医疗运输。为适应机型变化，新机场建在岛屿西侧。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_11tarama18-19.pdf#page=1",
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+      "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/11_tarama.pdf#page=1"
+    ],
+    "model": "RORT-model",
+    "satellite": "RORT-satellite"
+  },
+  "XMAA": {
+    "place": "厦门 · 翔安",
+    "runways": {
+      "07": {
+        "published": "3,800 × 45 米",
+        "note": "XMAA 仅为游戏内码。场景按建成后的尺度拟合，卫星图展示 2021 年施工期场址。",
+        "photo": "XMAA-satellite"
+      },
+      "06": {
+        "published": "3,600 × 45 米",
+        "note": "XMAA 仅为游戏内码。场景按建成后的尺度拟合，卫星图展示 2021 年施工期场址。",
+        "photo": "XMAA-satellite"
+      }
+    },
+    "local_name": "厦门翔安国际机场",
+    "english_name": "Xiamen Xiang'an International Airport",
+    "iata": "",
+    "category": "国际运输机场 · 转场前预览",
+    "standard": "北一 4F，南一 4E",
+    "construction": "2022 年 1 月全面开工",
+    "opened": "计划于 2027 年 1 月 21 日投用",
+    "history": "新机场在大嶝岛一带建设。已公布的安排是新场启用时，高崎机场同步停止民航运营。",
+    "story": "翔安的客运航站区夹在两条跑道之间。主楼采用闽南大厝风格的三重檐，四条指廊向两侧伸展，整体轮廓取意于白鹭。",
+    "status": "转场前预览",
+    "sources": [
+      "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm",
+      "https://xxzx.fujian.gov.cn/jjxx/zdxm/202201/t20220105_5807254.htm",
+      "https://www.investxiamen.org.cn/detail/8832.html",
+      "https://www.fjdaily.com/app/content/2023-08/06/content_1996678.html"
+    ],
+    "reference": "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm",
+    "model": "XMAA-model",
+    "satellite": "XMAA-satellite"
+  },
+  "ZSGZ": {
+    "place": "江西 · 赣州",
+    "story": "黄金机场地处赣州城区以西。两座航站楼沿场地一侧错开，向东可以看到章江、贡江汇入赣江的河谷。",
+    "reference": "https://www.cah.com.cn/content/2023/01-30/7023159843468873728.html",
+    "runways": {
+      "07": {
+        "note": "资料采用新黄金机场场址，保留原有跑道规模。",
+        "published": "长 2,600 米",
+        "photo": "ZSGZ-satellite"
+      }
+    },
+    "local_name": "赣州黄金机场",
+    "english_name": "Ganzhou Huangjin Airport",
+    "iata": "KOW",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "2006 年迁建",
+    "opened": "2008 年 3 月 26 日迁至现址",
+    "history": "2015 年 11 月，机场启动新一轮改扩建，增加 T2 航站楼和第二机坪。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.cah.com.cn/content/2023/01-30/7023159843468873728.html",
+      "https://chinaairports.org.cn/ds/23065825ff.html"
+    ],
+    "model": "ZSGZ-model",
+    "satellite": "ZSGZ-satellite"
+  },
+  "ZSGS": {
+    "place": "江西 · 吉安",
+    "story": "机场位于泰和县，服务吉安和井冈山一带。跑道沿相对开阔的河谷平地延伸，四周散布着农田和小型聚落。",
+    "reference": "https://www.cah.com.cn/content/2023/01-29/7023160021185728512.html",
+    "runways": {
+      "08": {
+        "note": "客运站房轮廓来自公开地图，立面和廊桥为估算。",
+        "published": "长 2,600 米",
+        "photo": "ZSGS-satellite"
+      }
+    },
+    "local_name": "吉安井冈山机场",
+    "english_name": "Ji'an Jinggangshan Airport",
+    "iata": "JGS",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "2002 年 10 月开始扩建",
+    "opened": "2004 年 5 月 18 日",
+    "history": "机场早期场地建于 1975 年。在原场址增设民航服务后，客运航站区逐步扩建。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.cah.com.cn/content/2023/01-29/7023160021185728512.html",
+      "https://m.airchina.com.cn/c/invoke/bdgl/jgs%40pgzhcn"
+    ],
+    "model": "ZSGS-model",
+    "satellite": "ZSGS-satellite"
+  },
+  "ZSYC": {
+    "place": "江西 · 宜春",
+    "story": "明月山机场设在宜春中心城区西北的丘陵地带。机场以当地山岳景区命名，候机楼和机坪位于跑道中段一侧。",
+    "reference": "https://www.cah.com.cn/content/2023/01-26/7023160515631255552.html",
+    "runways": {
+      "06": {
+        "note": "坡地场坪与航站区在同一份高程网格上整平。",
+        "published": "长 2,400 米",
+        "photo": "ZSYC-satellite"
+      }
+    },
+    "local_name": "宜春明月山机场",
+    "english_name": "Yichun Mingyueshan Airport",
+    "iata": "YIC",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "2009 年开工",
+    "opened": "2013 年 6 月 26 日",
+    "history": "工程于 2012 年竣工，次年投入运营。2020 年，候机楼更新了室内设施和外檐照明。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.cah.com.cn/content/2023/01-26/7023160515631255552.html",
+      "https://www.cah.com.cn/content/2023/06-29/7079995565630558208.html"
+    ],
+    "model": "ZSYC-model",
+    "satellite": "ZSYC-satellite"
+  },
+  "ZGHZ": {
+    "place": "广东 · 惠州",
+    "story": "机场在惠州以东的平潭镇，与福建的平潭岛同名。由机场向西，东江水系和城区逐渐进入视野。",
+    "reference": "https://www.gdairport.com/cyjc/content/post_460.html",
+    "runways": {
+      "09": {
+        "note": "跑道宽度采用广东省机场管理集团公布的 48 米。",
+        "published": "2,400 × 48 米",
+        "photo": "ZGHZ-satellite"
+      }
+    },
+    "local_name": "惠州平潭机场",
+    "english_name": "Huizhou Pingtan Airport",
+    "iata": "HUZ",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "",
+    "opened": "2015 年 2 月 5 日恢复民航",
+    "history": "客运区在原场址上发展，站房和机坪随旅客量增加而扩建。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.gdairport.com/cyjc/content/post_460.html"
+    ],
+    "model": "ZGHZ-model",
+    "satellite": "ZGHZ-satellite"
+  },
+  "ZGSZ": {
+    "place": "广东 · 深圳",
+    "story": "机场沿珠江口东岸展开。白色航站楼与十字形指廊构成 T3，北侧为独立的卫星厅，三条跑道在两侧错位排列。",
+    "reference": "https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml",
+    "runways": {
+      "15": {
+        "note": "第三跑道按公开建设尺度绘制，2021 年合成影像仍是扩建前的样子。",
+        "published": "",
+        "photo": "ZGSZ-satellite"
+      },
+      "16L": {
+        "note": "第三跑道按公开建设尺度绘制，2021 年合成影像仍是扩建前的样子。",
+        "published": "",
+        "photo": "ZGSZ-satellite"
+      },
+      "16R": {
+        "note": "第三跑道按公开建设尺度绘制，2021 年合成影像仍是扩建前的样子。",
+        "published": "3,600 × 45 米",
+        "photo": "ZGSZ-satellite"
+      }
+    },
+    "local_name": "深圳宝安国际机场",
+    "english_name": "Shenzhen Bao'an International Airport",
+    "iata": "SZX",
+    "category": "国际运输机场",
+    "standard": "4F",
+    "construction": "第二跑道于 2011 年投用",
+    "opened": "1991 年",
+    "history": "从一条跑道起步，深圳机场先后启用了第二跑道、T3 航站楼、卫星厅和第三跑道。西侧新增跑道靠近沿江高速。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml",
+      "https://jtys.sz.gov.cn/zwgk/jtzx/cxtx/content/post_11016979.html",
+      "https://www.szairport.com/app-editor/ewebeditor/uploadfile/20200909/1014983285CA81192C73DA77F0ECB8E9.PDF#page=1",
+      "https://news.sina.cn/sa/2012-12-27/detail-ikmxzfmk1676966.d.html"
+    ],
+    "model": "ZGSZ-model",
+    "satellite": "ZGSZ-satellite"
+  },
+  "VHHH": {
+    "place": "香港 · 赤鱲角",
+    "story": "从大屿山北侧向海上望去，三条平行跑道和客运廊沿机场岛铺开。一号客运大楼分出的长廊，与中场客运廊隔着大片机坪相望。",
+    "reference": "https://www.hongkongairport.com/en/about-us/",
+    "runways": {
+      "07C": {
+        "note": "卫星图保留三跑道系统建设期的海岸线，机场模型表现扩建后的场地。",
+        "published": "3,800 × 60 米",
+        "photo": "VHHH-satellite"
+      },
+      "07L": {
+        "note": "卫星图保留三跑道系统建设期的海岸线，机场模型表现扩建后的场地。",
+        "published": "3,800 × 60 米",
+        "photo": "VHHH-satellite"
+      },
+      "07R": {
+        "note": "卫星图保留三跑道系统建设期的海岸线，机场模型表现扩建后的场地。",
+        "published": "3,800 × 60 米",
+        "photo": "VHHH-satellite"
+      }
+    },
+    "local_name": "香港國際機場",
+    "english_name": "Hong Kong International Airport",
+    "iata": "HKG",
+    "category": "国际运输机场",
+    "standard": "",
+    "construction": "",
+    "opened": "1998 年 7 月 6 日",
+    "history": "赤鱲角机场接替启德机场。2024 年 11 月 28 日，三跑道系统启用。二号客运大楼于 2026 年恢复离港服务。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.hongkongairport.com/en/about-us/",
+      "https://www.legco.gov.hk/yr2023/chinese/counmtg/papers/cm20230705-sp058-c.pdf#page=83",
+      "https://www.hongkongairport.com/en/the-airport/hkia-at-a-glance/fact-figures.page?componentID=1502363717974&submit=true",
+      "https://www.hongkongairport.com/iwov-resources/html/hkairportnews/2024issue199/hkairportnews2024issue199.pdf#page=5",
+      "https://www.hongkongairport.com/tc/media-centre/press-release/2026/pr_1868"
+    ],
+    "model": "VHHH-model",
+    "satellite": "VHHH-satellite"
+  },
+  "TZGA": {
+    "place": "浙江 · 台州湾",
+    "story": "台州湾新区机场靠近青龙浦河和沿海平地。它与承担定期客运的台州路桥机场是两处不同场地。",
+    "reference": "https://tz.zjol.com.cn/tzxw/202510/t20251012_31280326.shtml",
+    "runways": {
+      "03": {
+        "note": "TZGA 为游戏内码。场景按公开工程规模拟合，未把安全区计入可用长度。",
+        "published": "800 × 30 米",
+        "photo": "TZGA-satellite"
+      }
+    },
+    "local_name": "台州湾新区通用机场",
+    "english_name": "Taizhou Bay General Airport",
+    "iata": "",
+    "category": "A1 类通用机场",
+    "standard": "2B（选址阶段规划）",
+    "construction": "2025 年工程竣工验收",
+    "opened": "",
+    "history": "约 800 米的短跑道用于通用航空。场址服务当地航空产业，也具备开展公共服务飞行的条件。",
+    "status": "民用场景",
+    "sources": [
+      "https://tz.zjol.com.cn/tzxw/202510/t20251012_31280326.shtml",
+      "https://tidenews.com.cn/news.html?id=2725645"
+    ],
+    "model": "TZGA-model",
+    "satellite": "TZGA-satellite"
   }
 }

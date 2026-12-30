@@ -18,17 +18,19 @@ ROOT=Path(__file__).resolve().parents[1]
 REGIONS=json.loads((ROOT/"data/city/regions.json").read_text("utf8"))
 
 @lru_cache
-def metadata(key):
-    url=RGB+key[:3]+"/ESA_WorldCover_10m_2021_v200_"+key+"_S2RGBNIR.tif"
-    record=CACHE/(key+"-head.bin")
+def metadata(key,year=2021):
+    edition={2020:"v100",2021:"v200"}[year]
+    root=RGB.replace("/2021/","/%s/"%year)
+    url=root+key[:3]+f"/ESA_WorldCover_10m_{year}_{edition}_"+key+"_S2RGBNIR.tif"
+    record=CACHE/(key+("-2020" if year==2020 else "")+"-head.bin")
     if not record.exists():record.write_bytes(segment(url,0,65536))
     tif=tifffile.TiffFile(BytesIO(record.read_bytes()))
     return url,tif,tif.pages[0]
 
 
-def image(lat,lon,a,b,c,d):
+def image(lat,lon,a,b,c,d,*,workers=3,year=2021):
     key=f"N{lat}E{lon}"
-    url,tif,page=metadata(key)
+    url,tif,page=metadata(key,year)
     tile=page.tilewidth
     cols=math.ceil(page.imagewidth/tile)
     assert page.imagewidth==12000 and tile==page.tilelength
@@ -37,7 +39,7 @@ def image(lat,lon,a,b,c,d):
         k=i*cols+j
         pos=page.dataoffsets[k]
         end=pos+page.databytecounts[k]
-        f=CACHE/(key+"-city-"+str(k)+".bin")
+        f=CACHE/(key+("-2020" if year==2020 else "")+"-city-"+str(k)+".bin")
         if not f.is_file() or f.stat().st_size!=end-pos:
             data=bytearray()
             while pos+len(data)<end:
@@ -47,8 +49,8 @@ def image(lat,lon,a,b,c,d):
         return i*tile,j*tile,page.decode(f.read_bytes(),k)[0][0]
     cells=[(i,j) for i in range(a//tile,(b+tile-1)//tile) for j in range(c//tile,(d+tile-1)//tile)]
     result=np.zeros((b-a,d-c,4),np.uint16)
-    with ThreadPoolExecutor(4) as workers:
-        for y,x,pixels in workers.map(block,cells):
+    with ThreadPoolExecutor(workers) as pool:
+        for y,x,pixels in pool.map(block,cells):
             r=max(y,a);s=min(y+tile,b);u=max(x,c);v=min(x+tile,d)
             result[r-a:s-a,u-c:v-c,:]=pixels[r-y:s-y,u-x:v-x,:]
     return result

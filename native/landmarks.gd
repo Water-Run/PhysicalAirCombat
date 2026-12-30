@@ -257,6 +257,7 @@ func _sky(surface:ShaderMaterial,geo:GEO,air:Dictionary)->void:
     surface.set_shader_parameter("detailed",land.detailed)
     surface.set_shader_parameter("breeze",air.get("breeze",Vector2.ZERO))
     surface.set_shader_parameter("sim_clock",float(air.get("clock_s",0.)))
+    surface.set_shader_parameter("room_use",air.get("room_use",Vector3.ONE))
     surface.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
     surface.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
     for key in ["night","extinction","haze"]:surface.set_shader_parameter(key,air[key])

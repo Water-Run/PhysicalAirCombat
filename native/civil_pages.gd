@@ -12,7 +12,9 @@ static func read(path:String,tag:String,start:Vector2i,low:bool)->Image:
     var division:=stream.get_16()
     var size:=stream.get_16()
     var channels:=stream.get_32()
-    if left!=115 or bottom!=21 or width!=10 or height!=8:return null
+    # The original and extended archives use the same 3×3 camera
+    # window, regardless of how many whole-degree rows surround it.
+    if left not in [113,115] or left+width!=125 or bottom!=21 or height!=8:return null
     if division<1 or division>16 or size<8 or size>3072 or channels not in [1,2,4]:return null
     var columns:=width*division
     var rows:=height*division

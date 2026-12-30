@@ -1,5 +1,8 @@
 {
-  "extract": "fujian-261225.osm.pbf",
+  "extract": [
+    "fujian-261225.osm.pbf",
+    "zhejiang-261225.osm.pbf"
+  ],
   "origin": [
     28.06,
     118.7
@@ -13,12 +16,12 @@
   "height_m": 17736,
   "patch_m": 2000,
   "stats": {
-    "bridge_m": 550.66,
-    "decks": 42,
+    "infill": 57,
+    "road_m": 126550.93,
+    "bridge_m": 748.02,
+    "decks": 53,
     "piers": 1,
-    "road_m": 60139.82,
-    "bridge_runs": 7,
-    "infill": 59,
+    "bridge_runs": 14,
     "piers_omitted": 0,
     "transport_fittings": 0,
     "busway_m": 0.0
@@ -28,6 +31,6 @@
     "urban": 0,
     "suburbs": 49,
     "rural": 0,
-    "hills": 10
+    "hills": 8
   }
 }

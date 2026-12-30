@@ -23,6 +23,9 @@ var centre:Vector3
 var field_signs:Array[Label3D]=[]
 var direction:Vector3
 var active:=false
+var detailed:=false
+var training_yard:=false
+var parallel_lane:=false
 var rain:=0.
 var strip:MeshInstance3D
 
@@ -30,19 +33,26 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
     state=runway
     active=home
+    # Yixu retains the original training yard. Other terminals, their
+    # access roads and contact volumes are part of the civic archive.
+    training_yard=runway.id=="YIXU"
+    # Public parallel taxiways are carried by the same terrain-fitted
+    # meshes as their terminal aprons, including the opposite side of 04.
+    parallel_lane=training_yard
     direction=GEO.bearing(runway.heading)
     basis=Basis.looking_at(direction,Vector3.UP)
     rain=0.
     var ground:=PlaneMesh.new()
     var l:=float(state.length)
-    ground.size=Vector2(338.,l+104.)
-    ground.subdivide_width=22
+    ground.size=Vector2(338. if parallel_lane else float(state.width)+12.,l+104.)
+    ground.subdivide_width=22 if parallel_lane else 6
     ground.subdivide_depth=ceili(l/35.)
-    ground.center_offset=Vector3(101.,.022,-l*.5)
+    ground.center_offset=Vector3(101. if parallel_lane else 0.,.022,-l*.5)
     tarmac.shader=PAVEMENT
     tarmac.set_shader_parameter("grain",detail)
     tarmac.set_shader_parameter("rain",rain)
     tarmac.set_shader_parameter("runway_length",l)
+    tarmac.set_shader_parameter("parallel_lane",parallel_lane)
     tarmac.set_shader_parameter("width",float(state.width))
     var front:=str(state.end).pad_zeros(2)
     var back:=str(state.opposite).pad_zeros(2)
@@ -55,10 +65,14 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     strip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     strip.extra_cull_margin=180.
     add_child(strip)
-    if not active:
-        return
+    if active:_fit_out()
+
+func _fit_out()->void:
+    if detailed:return
+    detailed=true
+    var l:=float(state.length)
     structures.shader=STRUCTURES
-    structures.set_shader_parameter("grain",detail)
+    structures.set_shader_parameter("grain",tarmac.get_shader_parameter("grain"))
     structures.set_shader_parameter("wet",rain)
     lights.shader=BULBS
     lights.set_shader_parameter("runway_surface",true)
@@ -66,14 +80,16 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     # them into the scene before the volume pass integrates transmittance.
     lights.render_priority=-91
     _edge_lights(l,float(state.width))
-    _hangars(l)
-    _tower(l*.50)
-    _signs(l)
+    if active:
+        if training_yard:
+            _hangars(l)
+            _tower(l*.50)
+        _signs(l)
     blocks.compile(self,"Airport buildings",BoxMesh.new(),structures)
     lamps.compile(self,"Runway lighting",QuadMesh.new(),lights,false)
 
 func _designator(end:String) -> float:
-    return 1. if end.ends_with("L") else 2. if end.ends_with("R") else 0.
+    return 1. if end.ends_with("L") else 2. if end.ends_with("R") else 3. if end.ends_with("C") else 0.
 
 func _edge_lights(l:float,w:float) -> void:
     var white:=Color("ffecd2")
@@ -89,7 +105,7 @@ func _edge_lights(l:float,w:float) -> void:
             lamps.light(edge,.571,white if -z<l-600. else yellow,1.43)
             blocks.block(edge-Vector3.UP*.121,Vector3(.127,.209,.127),yellow)
             blocks.block(edge,Vector3(.121,.091,.121),Color("eeeade"))
-            if i>1 and i<count-1:
+            if parallel_lane and i>1 and i<count-1:
                 lamps.light(Vector3(133.+side*11.,.23,z),.44,blue,.826)
         for j in 3:
             var along:float=-z+j*l/(count*3.)
@@ -108,7 +124,7 @@ func _edge_lights(l:float,w:float) -> void:
             for row in profile.rows:
                 _rack(row,z+sign_*float(row[0]),white)
         for i in 4:
-            var at:=Vector3(-sign_*(w*.5+17.+i*7.9),.861,z-sign_*326.)
+            var at:=Vector3(-sign_*(w*.5+17.+i*7.9),.861,z-sign_*minf(326.,l*.21))
             blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
             lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
 
@@ -194,7 +210,10 @@ func _signs(l:float) -> void:
         letter.font=preload("res://fonts/IBMPlexSans-SemiBold.ttf")
         letter.font_size=104
         letter.pixel_size=.0061
-        letter.text="A%d   %s–%s"%[i+1,state.end,state.opposite]
+        if parallel_lane:
+            letter.text="A%d   %s–%s"%[i+1,state.end,state.opposite]
+        else:
+            letter.text="%d m"%int(round(l+z))
         letter.modulate=Color("ffce33")
         letter.position=point+Vector3(0.,0.,.114)
         letter.outline_size=0
@@ -205,20 +224,30 @@ func _signs(l:float) -> void:
         field_signs.append(letter)
 
 func sync(geo:GEO,atmosphere:Dictionary) -> void:
+    # Cheap geographic rejection avoids recomputing the basis and the
+    # complete material set for distant strips on every rendering frame.
+    if absf(geo.lat-state.lat)>.31 or absf(geo.lon-state.lon)>.35:
+        if visible:visible=false
+        return
     position=geo.delta(state.lat,state.lon,state.alt,false)
-    visible=position.length_squared()<pow(28500.,2)
+    var distance2:=position.length_squared()
+    visible=distance2<28500.*28500.
     if not visible:return
+    # Arrival lights also exist at destinations other than the departure
+    # site. Prepare their batches beyond the shader's 12.1 km fade-out.
+    if not detailed and distance2<16900.*16900.:_fit_out()
     if atmosphere.has("surface_wetness"):
         var next:float=atmosphere.surface_wetness.call(state.lon,state.lat)
         if absf(next-rain)>.001:
             rain=next
             tarmac.set_shader_parameter("rain",rain)
-            if active:structures.set_shader_parameter("wet",rain)
+            if detailed:structures.set_shader_parameter("wet",rain)
     for parameter in ["extinction","haze","night"]:
         tarmac.set_shader_parameter(parameter,atmosphere[parameter])
-        if active:
+        if detailed:
             structures.set_shader_parameter(parameter,atmosphere[parameter])
-    if active:
+    if detailed:
+        structures.set_shader_parameter("room_use",atmosphere.get("room_use",Vector3.ONE))
         lights.set_shader_parameter("darkness",atmosphere.night)
         lights.set_shader_parameter("extinction",atmosphere.extinction)
         lights.set_shader_parameter("cloud_base",atmosphere.cloud_floor)

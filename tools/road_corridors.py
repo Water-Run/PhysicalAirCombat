@@ -111,9 +111,13 @@ def mouths(city: Path, key: str):
         q = 1.-.00669437999014*sin(lat0)**2
         m = 6378137.*radians(1.)/sqrt(q)
         step = GRID/[m*cos(lat0), m*(1.-.00669437999014)/q]
-        support = face+right*step/scale*(depth*.5-.36)
+        # road_furniture adds 1.48 m to the roof span and sets each
+        # bearing 0.36 m beyond the clear opening. Model the same offset
+        # here: a neighbouring parallel bore can be just centimetres away.
+        support = face+right*step/scale*((depth-1.48)*.5+.36)
         delta = piers[:, :2]-support
         dist = np.einsum("ij,ij->i", delta, delta)
+        dist[np.abs(piers[:,2]+piers[:,4]-y)>.01]=np.inf
         idx = int(np.argmin(dist))
         if dist[idx] > .025**2 or abs(piers[idx, 2]+piers[idx, 4]-y) > .01:
             raise ValueError(f"Missing portal abutment at {key}, {face}")

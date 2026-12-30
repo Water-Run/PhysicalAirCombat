@@ -357,6 +357,21 @@ class Site:
                 start=len(lod.positions)
                 spacing=max(2.5,min(16.,step)) if lod is self.high else max(15.,step)
                 if style==WATER:spacing=min(spacing,6. if lod is self.high else 13.)
+                # The lane shader works in metres along and across a
+                # carriageway. Keep UVs in that original frame through
+                # clipping and both LOD tessellations. A global XY frame
+                # painted diagonal zebra stripes on every rotated street.
+                lane=None
+                if style==LANE:
+                    outline=np.asarray(polygons[i].minimum_rotated_rectangle.exterior.coords)
+                    sides=np.diff(outline,axis=0)
+                    lengths=np.linalg.norm(sides,axis=1)
+                    width=float(lengths.min())
+                    if width>1.:
+                        axis=sides[np.argmax(lengths)]/lengths.max()
+                        origin=outline[:4].mean(axis=0)
+                        n=max(1,round(width/3.62))
+                        lane=(*origin,*axis,2.79*n/width,n)
                 for piece in sp.get_parts(shape):
                     if piece.area<.001:continue
                     x0,z0,x1,z1=piece.bounds
@@ -372,7 +387,13 @@ class Site:
                           (len(poly.exterior.coords)==5 and poly.area>=poly.convex_hull.area-.00001)) else sp.get_parts(sp.constrained_delaunay_triangles(poly))
                         for patch in triangles:
                             p=[(x,.087,z) for x,z in list(patch.exterior.coords)[:-1]]
-                            self.face(p,color,style,up=True)
+                            uv=None
+                            if lane:
+                                ox,oz,c,s,k,n=lane
+                                phase=1.395 if n%2==0 else 0.
+                                uv=[((x-ox)*c+(z-oz)*s,((z-oz)*c-(x-ox)*s)*k+phase)
+                                    for x,_,z in p]
+                            self.face(p,color,style,up=True,uv=uv)
                 if style==WATER and start<len(lod.positions):
                     xy=np.asarray(lod.positions[start:])[:,[0,2]]
                     dist=np.minimum(1.,sp.distance(sp.points(xy),shore)/6.5)

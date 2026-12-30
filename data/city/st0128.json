@@ -1,5 +1,8 @@
 {
-  "extract": "fujian-261225.osm.pbf",
+  "extract": [
+    "fujian-261225.osm.pbf",
+    "jiangxi-261225.osm.pbf"
+  ],
   "origin": [
     25.66,
     116.1
@@ -13,12 +16,12 @@
   "height_m": 17728,
   "patch_m": 2000,
   "stats": {
+    "infill": 33,
+    "road_m": 33750.59,
     "bridge_m": 53.01,
     "decks": 4,
-    "road_m": 31267.95,
-    "bridge_runs": 1,
-    "infill": 33,
     "piers": 0,
+    "bridge_runs": 1,
     "piers_omitted": 0,
     "transport_fittings": 0,
     "busway_m": 0.0

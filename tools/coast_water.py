@@ -27,7 +27,7 @@ WINDOW = 7
 # Stop after about two kilometres instead of following river branches
 # indefinitely inland. This is a chart heuristic, not a tidal simulation.
 INLET_STEPS = 32
-SHEETS = [(lat, lon) for lat in range(21, 30, STEP) for lon in range(114, 126, STEP)
+SHEETS = [(lat, lon) for lat in range(21, 30, STEP) for lon in range(111, 126, STEP)
           if (lat, lon) != (27, 123)]  # No WorldCover sheet. All four HGTs lie below sea level.
 SEED = (22., 119.5)
 

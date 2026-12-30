@@ -16,7 +16,7 @@ public:
     explicit Terrain(std::vector<std::uint8_t> atlas);
     bool contains(double lat_deg, double lon_deg) const noexcept;
     // The first western degree is padded for terrain filtering.
-    double chart_west() const noexcept { return west_==113 ? 113.8 : double(west_); }
+    double chart_west() const noexcept { return west_==113 ? 113.75 : double(west_); }
     int west() const noexcept { return west_; }
     int columns() const noexcept { return nx_; }
     double elevation(double lat_deg, double lon_deg);
@@ -26,7 +26,8 @@ public:
     // Copy an exact grid for a renderer-owned region. Rows run south to
     // north and adjacent pages share the identical boundary sample.
     std::vector<float> region(int left,int bottom,int width,int height);
-    std::vector<float> coarse() const;
+    std::vector<float> coarse(bool include_margin=false) const;
+    double north_limit() const noexcept { return 29.+margin_rows_/900.; }
     unsigned resident() const noexcept;
 private:
     struct Page {
@@ -35,7 +36,8 @@ private:
         std::vector<std::int16_t> height;
     };
     int west_=115, nx_=10;
-    std::vector<std::uint8_t> atlas_;
+    std::vector<std::uint8_t> atlas_, margin_;
+    int margin_rows_=0;
     std::array<Page,4> pages_;
     std::vector<std::int16_t> coarse_;
     // WT01 keeps legacy bit rows. WT02/03 index the sorted wet intervals

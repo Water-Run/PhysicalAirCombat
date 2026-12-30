@@ -15,7 +15,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 
 from road_corridors import Coverage, EDGE
 from road_levels import SITES, far_points, json_at, nearby, spans
-from strait_pages import CITY
+from strait_pages import CITY, WEST, SOUTH, WIDTH, HEIGHT
 
 
 class Transport(unittest.TestCase):
@@ -33,7 +33,7 @@ class Transport(unittest.TestCase):
     def test_corridor_pages(self):
         with (CITY/"corridors.grid").open("rb") as f:
             mark,west,south,w,h,sub,edge,channels=struct.unpack("<4sHHHHHHI",f.read(20))
-            self.assertEqual((mark,west,south,w,h,sub,edge,channels),(b"TC01",115,21,10,8,4,EDGE,2))
+            self.assertEqual((mark,west,south,w,h,sub,edge,channels),(b"TC01",WEST,SOUTH,WIDTH,HEIGHT,4,EDGE,2))
             offsets=np.fromfile(f,"<u4",w*h*sub*sub+1)
             self.assertEqual(offsets[0],f.tell())
             self.assertTrue(np.all(offsets[1:]>=offsets[:-1]))
@@ -95,7 +95,12 @@ class Transport(unittest.TestCase):
         library=json_at(CITY/"bridge-markers.json")
         self.assertEqual(library["format"],1)
         from road_county import CROSSINGS
-        landmarks=[s for s in library["sites"] if not s.get("paired") and not s.get("regional")]
+        standalone=[s for s in library["sites"] if not s.get("paired") and not s.get("regional")]
+        hongtang=[s for s in standalone if s["key"]=="hongtang"]
+        self.assertEqual(len(hongtang),1)
+        self.assertEqual(hongtang[0]["system"],"self-anchored suspension")
+        self.assertGreaterEqual(len(hongtang[0]["hulls"]),400)
+        landmarks=[s for s in standalone if s["key"]!="hongtang"]
         county=[s for s in library["sites"] if s.get("regional")]
         self.assertEqual({s["key"] for s in county},{q[0] for q in CROSSINGS})
         self.assertEqual(len(landmarks),len(SITES))
@@ -242,7 +247,8 @@ class Transport(unittest.TestCase):
         self.assertEqual(len({item[0] for item in doc["nodes"]}),len(selected))
         self.assertEqual(block_ids(CITY,rows,selected),doc["zones"])
         active=rows[list(selected)]
-        self.assertEqual((int(np.sum(active[:,14]==0.)),int(np.sum(active[:,14]==1.))),(39,8))
+        expected=(63,18) if WEST==113 else (39,8)
+        self.assertEqual((int(np.sum(active[:,14]==0.)),int(np.sum(active[:,14]==1.))),expected)
         # Recheck two independent station cases. In the south forecourt
         # six junctions stay below grade. At the north station the road
         # really does return to the surface and both gates must remain.

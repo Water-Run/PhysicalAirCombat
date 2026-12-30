@@ -18,8 +18,9 @@ def hidden_nodes(cache):
     import osmium
     from transport_source import mode,UNDERGROUND
     result={}
-    for name in ("fujian-261225.osm.pbf","taiwan-261225.osm.pbf"):
-        file=cache/name
+    from map_edges import SOURCES, contains
+    for pbf in SOURCES:
+        file=cache/pbf.name
         verify_source(file)
         endings=defaultdict(list)
         interior={}
@@ -34,7 +35,7 @@ def hidden_nodes(cache):
                 attrs=mode(tags,False)
                 if not attrs or attrs[1]>=0 or tags.get("tunnel") not in UNDERGROUND:continue
             nodes=[(n.ref,n.lon,n.lat) for n in obj.nodes if n.location.valid()]
-            if len(nodes)<2:continue
+            if len(nodes)<2 or not any(contains(lon,lat) for _,lon,lat in nodes):continue
             for k in (0,-1):
                 ref,lon,lat=nodes[k]
                 endings[train,ref].append((obj.id,lon,lat))
@@ -55,7 +56,7 @@ def hidden_nodes(cache):
         for key in sorted(candidates-share):
             line,lon,lat=endings[key][0]
             result[f"{int(key[0])}.{key[1]}"]=[line,interior[key],lon,lat]
-        print(name,len(candidates),"inner junctions",len(share),"public surface ties",flush=True)
+        print(pbf.name,len(candidates),"inner junctions",len(share),"public surface ties",flush=True)
     return result
 
 

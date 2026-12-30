@@ -172,7 +172,7 @@ Mission parse_mission(const json& j) {
         if(it->contains("latitude") || it->contains("longitude") || it->contains("heading")){
             if(m.scenario!=Scenario::free || !it->contains("latitude") || !it->contains("longitude"))
                 throw std::invalid_argument("A map start requires a complete free-flight position");
-            start.location=Geo{scalar(it->at("latitude"),21.05,28.95),scalar(it->at("longitude"),113.85,124.95),0.};
+            start.location=Geo{scalar(it->at("latitude"),21.05,28.95),scalar(it->at("longitude"),113.75,124.95),0.};
             start.heading=scalar(it->value("heading",0.),0.,360.);
             start.sea_level=it->value("seaLevel",false);
             start.fixed_altitude=it->value("fixedAltitude",true);

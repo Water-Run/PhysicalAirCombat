@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/airfields.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
+#include <fstream>
+#include <filesystem>
 #include <stdexcept>
 
 using namespace aircombat;
@@ -13,10 +16,25 @@ int main(int argc,char** argv) {
     if (argc!=2) return 2;
     try {
         Terrain t(argv[1]);
-        require(!t.contains(29,121) && !t.contains(23,125) && t.contains(21,115),"edge bounds");
+        std::array<unsigned char,12> header{};
+        std::ifstream atlas(argv[1],std::ios::binary);
+        require(bool(atlas.read(reinterpret_cast<char*>(header.data()),header.size())),"atlas extent");
+        auto word=[&](int n){return int(header[n])+(int(header[n+1])<<8);};
+        const int west=word(4),south=word(6),nx=word(8),ny=word(10);
+        double north=south+ny;
+        std::ifstream band(std::filesystem::path(argv[1]).parent_path()/"approach.band",std::ios::binary);
+        if(band) {
+            require(bool(band.read(reinterpret_cast<char*>(header.data()),header.size())) &&
+                    word(4)==west && word(6)==south+ny && word(8)==nx &&
+                    word(10)>0 && word(10)<=900,"approach extent");
+            north+=word(10)/900.;
+        }
+        require((west==113 || west==115) && west+nx==125 && south==21 && south+ny==29 &&
+                !t.contains(north,121) && t.contains(north-.001,121) && !t.contains(23,125) &&
+                t.contains(south,west) && !t.contains(south,west-.001),"edge bounds");
         double seam=0, coarse_error=0, runway_error=0;
-        for (int i=0;i<8;++i) for (int j=0;j<10;++j) {
-            const double lat=21+i,lon=115+j;
+        for (int i=0;i<ny;++i) for (int j=0;j<nx;++j) {
+            const double lat=south+i,lon=west+j;
             for (int index=0;index<900;index+=12) {
                 const double u=index/900.;
                 const double v=t.elevation(lat+u,lon+u);
@@ -39,7 +57,21 @@ int main(int argc,char** argv) {
         }
         std::cout<<"runways="<<runways().size()<<" max deviation="<<runway_error
                  <<" seam="<<seam<<" overview="<<coarse_error<<'\n';
-        require(runways().size()==15 && runway_error < .001,"runway level");
+        require(runways().size()>=44 && runway_error < .001,"runway level");
+        for (const auto& site:runways()) {
+            // A newly built coastal strip may overlay both an old water
+            // mask and an island patch. Check the live contacts explicitly.
+            for (double along=0.;along<=site.length_m;along+=8.)
+                for (double side : {-1.,-.5,0.,.5,1.}) {
+                    auto g=site.point(along,side*site.width_m*.5);
+                    if (t.river(g.lat,g.lon) || std::abs(t.elevation(g.lat,g.lon)-g.alt)>.001) {
+                        std::cerr<<site.airport<<' '<<site.number<<" at "<<along
+                                 <<" m: elevation "<<t.elevation(g.lat,g.lon)
+                                 <<", water="<<t.river(g.lat,g.lon)<<'\n';
+                        throw std::runtime_error("runway contact mismatch");
+                    }
+                }
+        }
         require(runways().front().airport=="YIXU" && runways().front().length_m==2400,
                 "Fuzhou Yixu is the default");
         require(t.surface(23.47,120.956)>3300, "Yushan high ground");

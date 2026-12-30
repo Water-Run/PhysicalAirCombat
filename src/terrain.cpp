@@ -197,6 +197,25 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
         if(grades)layer->read_grades(grades,coarse_,west_,nx_);
         shoreline_=std::move(layer);
     }
+    const auto apron=path.substr(0,sep)+"/approach.band";
+    if(std::ifstream(apron,std::ios::binary)){
+        margin_=read_file(apron);
+        const auto* b=margin_.data();
+        const auto rows=int(read16(b+10));
+        if(std::memcmp(b,"NB01",4) || int(read16(b+4))!=west_ || read16(b+6)!=south+ny ||
+           int(read16(b+8))!=nx_ || rows<12 || rows>r || rows%(r/overview_r) ||
+           read16(b+12)!=r || read16(b+14)!=overview_r)
+            throw std::runtime_error("Invalid approach terrain header");
+        const auto offset=16+4*(nx_+1);
+        const auto length=(nx_*overview_r+1)*(rows/(r/overview_r));
+        if(margin_.size()<std::size_t(offset+2*length) || read32(b+16)!=unsigned(offset+2*length) ||
+           read32(b+offset-4)!=margin_.size())
+            throw std::runtime_error("Invalid approach terrain size");
+        for(int x=0;x<nx_;++x)if(read32(b+16+4*x)>=read32(b+20+4*x))
+            throw std::runtime_error("Invalid approach terrain directory");
+        for(int i=0;i<length;++i)coarse_.push_back(static_cast<std::int16_t>(read16(b+offset+i*2)));
+        margin_rows_=rows;
+    }
     const auto water=city+"metro.water";
     std::ifstream file(water,std::ios::binary|std::ios::ate);
     if(!file)return;
@@ -312,9 +331,13 @@ const Terrain::Page& Terrain::load(int tile) {
     }
     victim->key=-1;
     victim->height.resize(cells);
-    const auto* data=atlas_.data();
-    auto pos=read32(data+16+tile*4);
-    const auto end=read32(data+20+tile*4);
+    // Keep a single LRU for both the regular tiles and the northern
+    // approach apron. The chart and SG01 indices refer to regular tiles.
+    const bool beyond=tile>=nx_*ny;
+    const auto* data=beyond?margin_.data():atlas_.data();
+    const int index=beyond?tile-nx_*ny:tile;
+    auto pos=read32(data+16+index*4);
+    const auto end=read32(data+20+index*4);
     int value=0, idx=0;
     while (pos<end && idx<cells) {
         const int code=data[pos++];
@@ -337,7 +360,7 @@ const Terrain::Page& Terrain::load(int tile) {
         victim->height[idx++]=static_cast<std::int16_t>(value);
     }
     if(pos!=end || idx!=cells) throw std::runtime_error("Incomplete terrain tile");
-    if(shoreline_){
+    if(shoreline_ && !beyond){
         for(const auto& grade:shoreline_->grades[tile]){
             auto& h=victim->height[grade.offset];
             if(h!=grade.before)throw std::runtime_error("Shore grades do not match terrain page");
@@ -350,7 +373,7 @@ const Terrain::Page& Terrain::load(int tile) {
 }
 
 bool Terrain::contains(double lat, double lon) const noexcept {
-    return lat>=south && lat<south+ny && lon>=west_ && lon<west_+nx_;
+    return lat>=south && lat<north_limit() && lon>=west_ && lon<west_+nx_;
 }
 
 double Terrain::elevation(double lat,double lon) {
@@ -363,7 +386,7 @@ double Terrain::elevation(double lat,double lon) {
 double Terrain::surface(double lat,double lon) { return std::max(0.,elevation(lat,lon)); }
 double Terrain::overview(double lat,double lon) const {
     if(!contains(lat,lon)) return -6;
-    return interpolate(coarse_.data(),nx_*overview_r,ny*overview_r,(lon-west_)*overview_r,(lat-south)*overview_r);
+    return interpolate(coarse_.data(),nx_*overview_r,ny*overview_r+margin_rows_/(r/overview_r),(lon-west_)*overview_r,(lat-south)*overview_r);
 }
 std::vector<float> Terrain::region(int left,int bottom,int width,int height){
     if(width<1 || height<1 || width>4 || height>4 || left<west_-5 || left>west_+nx_+5 ||
@@ -373,7 +396,7 @@ std::vector<float> Terrain::region(int left,int bottom,int width,int height){
     std::vector<float> out(std::size_t(stride)*(r*height+1),-6.f);
     for(int j=0;j<height;++j)for(int i=0;i<width;++i) {
         const int x=left-west_+i,y=bottom-south+j;
-        if(x<0 || x>=nx_ || y<0 || y>=ny)continue;
+        if(x<0 || x>=nx_ || y<0 || y>=ny+(margin_rows_>0))continue;
         const auto& page=load(x+y*nx_);
         for(int k=0;k<=r;++k) {
             const auto* first=page.height.data()+k*(r+1);
@@ -382,8 +405,9 @@ std::vector<float> Terrain::region(int left,int bottom,int width,int height){
     }
     return out;
 }
-std::vector<float> Terrain::coarse()const{
-    return std::vector<float>(coarse_.begin(),coarse_.end());
+std::vector<float> Terrain::coarse(bool include_margin)const{
+    const auto count=include_margin?coarse_.size():std::size_t((nx_*overview_r+1)*(ny*overview_r+1));
+    return std::vector<float>(coarse_.begin(),coarse_.begin()+count);
 }
 
 unsigned Terrain::resident() const noexcept {

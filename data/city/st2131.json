@@ -25,10 +25,6 @@
     "busway_m": 0.0
   },
   "settlements": {
-    "model": "settlement-2",
-    "urban": 0,
-    "suburbs": 0,
-    "rural": 0,
-    "hills": 0
+    "model": "settlement-2"
   }
 }

@@ -494,7 +494,7 @@ func _flight() -> void:
         pin.tooltip_text="打开地图设置起点、离地高度、航向和速度"
     var names:=[]
     for r in fields:
-        names.append("%s     %s   /   %s"%[r.name,r.id,r.end])
+        names.append("%s     %s   /   %s"%[AIRFIELD_GUIDE.field_name(r,true),r.id,r.end])
     for place in places:names.append(START_PROFILE.caption(place))
     var airport:=C.field(page,names,int(config.runway),x,top+2.*interval+label_h,width_airfield,box,
         _set_location_choice.bind(places,current))
@@ -1310,9 +1310,18 @@ func _guide_index()->void:
             family="drop fuel "+LABELS.keywords(LABELS.TANK_TYPES[code])
         rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),
             family+" 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+aliases,aliases])
+    var airports:={}
     for i in fields.size():
         var airport:Dictionary=fields[i]
-        rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
+        if not airports.has(airport.id):
+            airports[airport.id]=["map/"+str(i),"机场",AIRFIELD_GUIDE.field_name(airport,true)+"   "+airport.id,
+                "机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)]
+        else:airports[airport.id][3]+=" "+airport.end+" "+airport.opposite
+    rows.append_array(airports.values())
+    for ident in AIRFIELD_GUIDE.references:
+        var reference:Dictionary=AIRFIELD_GUIDE.references[ident]
+        rows.append(["site/"+ident,"机场资料",AIRFIELD_GUIDE.reference_name(reference)+"   ·   "+reference.status,
+            "机场 场址 "+AIRFIELD_GUIDE.reference_terms(reference)])
     rows.append_array(wiki.rows())
     # The book opens on airframes. Group the full catalogue by subject,
     # keeping the original keys, aliases and order within each subject.
@@ -1367,13 +1376,21 @@ func manual_back()->bool:
     else:return false
     return true
 
+func _canonical_entry()->String:
+    if entry.begins_with("map/"):
+        var row:=int(entry.get_slice("/",1))
+        if row>=0 and row<fields.size():
+            for i in row:
+                if fields[i].id==fields[row].id:return "map/"+str(i)
+    return entry
+
 func _bookmark()->void:
-    book.toggle(entry)
+    book.toggle(_canonical_entry())
     _bookmark_title()
     if book.filter==book.Filter.SAVED:shelf.refresh_preserving_position()
 
 func _bookmark_title()->void:
-    var saved:=entry in book.starred
+    var saved:=_canonical_entry() in book.starred
     bookmarked.text=book.words("已收藏","已收藏","Saved") if saved else book.words("收藏","收藏","Save")
     bookmarked.icon=C.icon("checkmark") if saved else null
     bookmarked.tooltip_text=book.words("从收藏移除","從收藏移除","Remove bookmark") if saved else book.words("加入手册收藏","加入手冊收藏","Bookmark")
@@ -1382,7 +1399,7 @@ func _bookmark_title()->void:
 func _read_entry()->void:
     var code:=entry.get_slice("/",1)
     _index_stores()
-    book.visit(entry)
+    book.visit(_canonical_entry())
     if entry=="start":
         var start:=preload("res://handbook_start.gd").new()
         C.place(page,start,0.,64.,side,size.y-64.)
@@ -1411,6 +1428,10 @@ func _read_entry()->void:
         manual.follow.connect(_wiki_follow)
         manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),
             store_links.get(int(code),{}),store_dry,store_capacity,trial_stores.entries.get(int(code),{}))
+    elif entry.begins_with("site/") and AIRFIELD_GUIDE.references.has(code):
+        var ref:=AIRFIELD_GUIDE.new()
+        C.place(page,ref,0.,64.,side,size.y-64.)
+        ref.open_reference(AIRFIELD_GUIDE.references[code])
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)

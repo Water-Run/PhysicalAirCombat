@@ -122,7 +122,7 @@ def build_cover(pair):
     data=geotiff_layer(pair)
     if data is None:return
     for y in range(max(21,lat),min(29,lat+3)):
-        for x in range(max(115,lon),min(125,lon+3)):
+        for x in range(max(113,lon),min(125,lon+3)):
             row=(lat+2-y)*1500;col=(x-lon)*1500
             block=data[0,row:row+1500,col:col+1500]
             key=f"N{y:02}E{x:03}"
@@ -142,11 +142,11 @@ def main():
     args=cli.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
     CACHE.mkdir(parents=True,exist_ok=True)
-    sequence=[(n,e)for n in range(21,29)for e in range(115,125)]
+    sequence=[(n,e)for n in range(21,29)for e in range(113,125)]
     important=[(24,118),(24,119),(23,118),(23,119),(24,121),(24,120),(23,121),(23,120)]
     with ThreadPoolExecutor(max_workers=min(6,args.jobs)) as workers:
         list(workers.map(build_tile,important))
-        list(workers.map(build_cover,[(n,e)for n in [24,21,27]for e in [117,120,114,123]]))
+        list(workers.map(build_cover,[(n,e)for n in [24,21,27]for e in [117,120,114,123,111]]))
         list(workers.map(build_tile,[p for p in sequence if p not in important]))
     with (OUT/"classes.bin").open("wb") as stream:
         for lat,lon in sequence:

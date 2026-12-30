@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform float runway_length=2400.;
+uniform bool parallel_lane=true;
 uniform float width=50.;
 uniform vec4 numbers=vec4(0,8,2,6);
 uniform vec2 modifiers=vec2(0.);
@@ -74,7 +75,7 @@ void fragment(){
     float runway=step(x,h)*threshold;
     float joins=1.-smoothstep(16.,22.,length(vec2(max(0.,p.x-taxi+12.),max(0.,abs(trans)-9.))));
     float broad=step(0.,p.x)*step(p.x,taxi)*step(abs(trans),14.)*joins;
-    float paved=max(max(apron,link),max(parallel,broad));
+    float paved=parallel_lane ? max(max(apron,link),max(parallel,broad)) : 0.;
     if(shoulder>4.82 && paved<.01 && (x>h || u< -47.))discard;
     vec4 noisy=texture(grain,p/11.57);
     vec4 pores=texture(grain,p/1.07);
@@ -107,14 +108,25 @@ void fragment(){
             white=max(white,digit);
             float letter=front?modifiers.x:modifiers.y;
             if(letter>.5){
-                vec2 v=vec2((sign_x+1.45)/3.,(u-78.)/6.);
-                white=max(white,rect(v,vec2(.133,.76),aa/4.));
-                white=max(white,rect(v-vec2(.35,-.67),vec2(.429,.112),aa/4.));
-                if(letter>1.5)white=max(white,stencil(vec2(v.x-.48,v.y),9,factor));
+                vec2 v=vec2(sign_x/3.,(u-78.)/6.);
+                vec2 stroke=aa/vec2(3.,6.);
+                float shape=rect(v+vec2(.405,0.),vec2(.118,.766),stroke);
+                if(letter<1.5 || letter>2.5)
+                    shape=max(shape,rect(v+vec2(0.,.67),vec2(.51,.1),stroke));
+                if(letter>1.5)
+                    shape=max(shape,rect(v-vec2(0.,.67),vec2(.51,.1),stroke));
+                if(letter>1.5 && letter<2.5){
+                    shape=max(shape,rect(v-vec2(.396,.33),vec2(.118,.349),stroke));
+                    shape=max(shape,rect(v,vec2(.51,.086),stroke));
+                    float diagonal=distance_line(v,vec2(-.33,0.),vec2(.411,-.689));
+                    shape=max(shape,1.-smoothstep(.108-factor,.11+factor,diagonal));
+                }
+                white=max(white,shape);
             }
         }
-        white=max(white,rect(vec2(x-h*.523,u-318.),vec2(3.26,22.1),aa));
-        if(u>101. && u<817.){
+        float aim=min(318.,l*.21);
+        white=max(white,rect(vec2(x-h*.523,u-aim),vec2(min(3.26,h*.16),min(22.1,l*.016)),aa));
+        if(l>1350. && u>101. && u<817.){
             float band=round(u/150.);
             float bars=strip(mod(x-h*.409,3.)-1.5,.8,aa.x)*strip(u-150.*band,11.,aa.y);
             if(band!=2.)white=max(white,bars*step(h*.409,x)*step(x,h*.409+(band<2.?9.:band<4.?6.:3.)));
@@ -122,7 +134,7 @@ void fragment(){
         float tire0=texture(grain,vec2(p.x*.036,u*.000584)).a;
         float tire1=texture(grain,vec2(p.x*.37,u*.0039)).r;
         float track=exp(-pow(abs(x-2.37)/2.03,2.))*1.18+exp(-x*.76)*.36;
-        rubber=smoothstep(55.,312.,u)*(1.-smoothstep(358.,930.,u))*track*(.14+.51*tire0+.28*tire1);
+        rubber=smoothstep(55.,aim,u)*(1.-smoothstep(aim+40.,min(l*.49,930.),u))*track*(.14+.51*tire0+.28*tire1);
         color*=1.-clamp(rubber,.0,.766);
     }else if(u<0. && x<h){
         yellow=strip(mod(u-x+7.2,11.4)-5.7,.482,aa.y)*step(3.,-u);

@@ -51,7 +51,7 @@ func _initialize()->void:
     columns=file.get_16()
     if west+columns!=125 or west not in [113,115]:quit(2);return
     var points:=TESTS.duplicate()
-    if west==113:points.append_array([[113.8001,22.58],[114.695,23.746],[114.48,24.37],[123.6667,24.35],[124.16,24.398]])
+    if west==113:points.append_array([[113.7501,22.58],[114.695,23.746],[114.48,24.37],[123.6667,24.35],[124.16,24.398]])
     for ll in points:
         var tile:=Vector2i(floori(ll[0]*8.)-1,floori(ll[1]*8.)-1)
         if not compare(tile,file):quit(1);return

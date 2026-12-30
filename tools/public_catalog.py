@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Extract named public land uses and selected structures from area features.
-The source files are the two extracts listed in data/city/source.sha256.
+The source files are the public extracts listed in data/city/source.sha256.
 Intermediate geographic data remain separate from the program code.
 """
 from pathlib import Path
+import argparse
 import json
 from collections import Counter
 import osmium
 import shapely as sp
 from shapely.geometry import shape
 from strait_pages import ROOT,verify_source
+from map_edges import PROVINCES,contains
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--only",nargs="+",choices=PROVINCES)
+options=parser.parse_args()
 
 out=ROOT/"local/bake/facilities"
 out.mkdir(parents=True,exist_ok=True)
-for f in ['fujian','taiwan']:
+for f in options.only or PROVINCES:
     source=ROOT/'local/cache'/(f+'-261225.osm.pbf')
     verify_source(source)
     objreader=osmium.FileProcessor(str(source)).with_locations().with_areas()
@@ -46,7 +51,7 @@ for f in ['fujian','taiwan']:
                 x,y=obj.location.lon,obj.location.lat
                 g=None
                 id_='n'+str(obj.id)
-            if not 115.0<x<125 or not 21<y<29:continue
+            if not contains(x,y):continue
             area=g.area*100500*110700 if g else 0
             if k in ('pitch','track') and area<550:continue
             entry=[k,id_,name,round(x,7),round(y,7),round(area),{s:t.get(s) for s in ['building','height','building:levels','sport','tower:type','roof:shape','roof:colour','religion','building:colour','operator'] if t.get(s)}]

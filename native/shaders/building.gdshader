@@ -78,6 +78,9 @@ void fragment() {
     vec4 grime=texture(grain,metres/19.3);
     float fine=1.-smoothstep(245.,1490.,length(VERTEX));
     float pane=0.;
+    vec2 module=vec2(0.);
+    vec2 extent=vec2(3.,3.);
+    float tenancy=0.;
     vec3 light=vec3(0.);
     float rough=.747;
     float metal=.094;
@@ -140,10 +143,12 @@ void fragment() {
         float level=max(2.1,dimensions.y-3.2-ridge_height);
         vec2 facade=metres-vec2(0.,3.2);
         c=courtyard_wall(facade,width,level,finish,neighbourhood,pane);
-        vec2 cell=facade/vec2(3.5,3.25);
+        extent=vec2(width/clamp(floor(width/3.48+.5),2.,10.),level/max(1.,floor(level/3.27+.36)));
+        vec2 cell=facade/extent;
+        module=cell;
         float chance=room_seed(floor(cell),finish);
         float sharpness=1.-smoothstep(.32,1.04,max(fwidth(cell.x),fwidth(cell.y)));
-        light=vec3(1.,.478,.215)*pane*room_light(night,chance,sharpness,.25,facade,finish)*.185;
+        light=vec3(1.,.478,.215)*pane*room_light(night,chance,sharpness,.25*room_use.x,facade,finish)*.185;
     }else if(homes){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
         float h=max(3.,dimensions.y-3.2);
@@ -151,6 +156,8 @@ void fragment() {
         float storey=h/max(1.,floor(h/3.14+.5));
         vec2 facade=metres-vec2(0.,3.2);
         vec2 room=facade/vec2(bay,storey);
+        extent=vec2(bay,storey);
+        module=room;
         float chance=room_seed(floor(room),finish);
         c=estate_wall(facade,finish,bay,storey,chance,pane);
         if(style<-.5){
@@ -173,11 +180,14 @@ void fragment() {
         c=mix(c,c*vec3(1.09,.72,.59),terracotta*fine);
         float room_detail=1.-smoothstep(.32,1.07,max(fwidth(room.x),fwidth(room.y)));
         light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),mix(.269,smoothstep(.855,.98,chance),room_detail))*
-            pane*room_light(night,chance,room_detail,.348,facade,finish)*.182;
+            pane*room_light(night,chance,room_detail,.348*room_use.x,facade,finish)*.182;
     }else if(style<1.5){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
         float span=width/max(1.,floor(width/1.71+.5));
         vec2 grid=(metres-vec2(0.,3.2))/vec2(span,3.67);
+        module=vec2(grid.x*.5,grid.y);
+        extent=vec2(2.*span,3.67);
+        tenancy=1.;
         float floor_strip=frame_edge(grid,vec2(.5,.353));
         float post=frame_edge(grid,vec2(.468,.49));
         float leg=1.-smoothstep(.24,.62,min(metres.x,width-metres.x));
@@ -188,7 +198,7 @@ void fragment() {
         pane=mix(.65,post*floor_strip,detail)*(1.-mask);
         float office=room_seed(floor(grid*vec2(.33,1.)),finish);
         light=mix(vec3(.68,.859,1.),vec3(1.,.773,.532),finish)*pane*
-              room_light(night,office,detail,.259,metres,finish)*.132;
+              room_light(night,office,detail,.259*room_use.y,metres,finish)*.132;
         metal=.282;
     }else if(style<2.5){
         c*=.784+.216*frame_edge(metres/vec2(.296,3.15),vec2(.447,.469));
@@ -205,6 +215,10 @@ void fragment() {
     c*=.86+.195*grime.r+.048*(grime.a-.5)*fine;
     float sky=clamp(dot(normalize(mat3(INV_VIEW_MATRIX)*VIEW),vec3(0.,-1.,0.)),0.,1.);
     c=mix(c,mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky),pane);
+    if(!roof && !paved && style<1.5){
+        if((axis.x<-.45)||(axis.z>.45))module.x=-module.x;
+        room_section(c,light,module,extent,VIEW,NORMAL,VIEW_MATRIX[1].xyz,finish,tenancy,pane,length(VERTEX));
+    }
     float ao=paved?1.:smoothstep(.0,min(dimensions.y,5.1),local.y);
     float trans=exp(-length(VERTEX)*extinction);
     ALBEDO=c*trans*mix(.62,1.,ao);

@@ -22,6 +22,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 
 ROOT=Path(__file__).resolve().parents[1]
+MAP=json.loads((ROOT/"data/strait.json").read_text("utf8"))["bounds_deg"]
 SOURCE=ROOT/"local/cache/fujian-261225.osm.pbf"
 STAGE=ROOT/"local/bake/fuzhou.json"
 OUTPUT=ROOT/"data/city"
@@ -155,13 +156,14 @@ def surface(catalog):
     exclude=burn((polygon(p,holes),255) for p,holes in catalog["restricted"]) if catalog["restricted"] else np.zeros_like(urban)
     # A broad scenery cut-out reserves room for the original airfield layout.
     x,z=xy(119.301,26.002)
-    r=math.radians(80.)
-    ex,ez=np.arange(W,dtype=np.float32)*CELL-HALF_W-x,np.arange(H,dtype=np.float32)*CELL-HALF_H-z
-    for start in range(0,H,128):
-        v=ez[start:start+128,None]
-        along=ex*math.sin(r)-v*math.cos(r)
-        cross=ex*math.cos(r)+v*math.sin(r)
-        exclude[start:start+128][(np.abs(cross)<372.) & (along> -451.) & (along<2901.)]=255
+    if abs(x)<HALF_W+3400 and abs(z)<HALF_H+3400:
+        r=math.radians(80.)
+        ex,ez=np.arange(W,dtype=np.float32)*CELL-HALF_W-x,np.arange(H,dtype=np.float32)*CELL-HALF_H-z
+        for start in range(0,H,128):
+            v=ez[start:start+128,None]
+            along=ex*math.sin(r)-v*math.cos(r)
+            cross=ex*math.cos(r)+v*math.sin(r)
+            exclude[start:start+128][(np.abs(cross)<372.) & (along> -451.) & (along<2901.)]=255
     for site in json.loads((ROOT/"data/airfields.json").read_text("utf8")):
         x,z=xy(site["lon"],site["lat"])
         if abs(x)>HALF_W+6500 or abs(z)>HALF_H+6500:continue
@@ -208,6 +210,7 @@ def _page(i,j):
 class Ground:
     def height(self,x,z):
         lon,lat=LON+x/EAST,LAT-z/NORTH
+        if not (MAP["west"]<=lon<MAP["east"] and MAP["south"]<=lat<MAP["north"]):return 0.
         page=_page(math.floor(lon),math.floor(lat))
         a,b=(lon%1.)*900,(lat%1.)*900
         i,j=int(a),int(b)

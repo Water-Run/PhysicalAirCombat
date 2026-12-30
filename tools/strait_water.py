@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Rasterise the same full-resolution inland water grid for contact and display.
 
-WT02 uses a row directory and uint16 wet-run endpoints instead of reserving
-one bit per sample for nearly three billion mostly dry or open-sea cells.
+WT02 and WT03 share a row directory. Widths exceeding 65535 cells
+use WT03 and 32-bit wet-run endpoints, including the closing edge.
 """
 import argparse
 from pathlib import Path
@@ -15,7 +15,7 @@ import shapely
 from shapely.geometry import box, LineString
 import json
 
-from strait_pages import CITY, WEST, SOUTH, NORTH, WIDTH, HEIGHT, STEP, Pages, ROOT
+from strait_pages import CITY, WEST, SOUTH, NORTH, WIDTH, HEIGHT, STEP, Pages, ROOT, WATER_TAG, WATER_COLUMN
 
 
 def bodies(inputs):
@@ -39,17 +39,15 @@ def bodies(inputs):
 
 
 def transitions(row):
-    # Half-open [start, end) intervals. The width fits in one uint16,
-    # including a final wet cell at the east edge.
-    return np.flatnonzero(np.diff(row, prepend=np.uint8(0), append=np.uint8(0))).astype("<u2")
+    # Half-open [start, end) intervals, including the eastern edge.
+    return np.flatnonzero(np.diff(row, prepend=np.uint8(0), append=np.uint8(0))).astype(WATER_COLUMN)
 
 
 def build(inputs, out=CITY):
     table = shapely.STRtree(list(bodies(inputs)))
     pages = Pages(b"WG02", STEP//2, 1)
     width, height = WIDTH*STEP, HEIGHT*STEP
-    if width > 65535:
-        raise ValueError("Water extent exceeds uint16")
+    stride=np.dtype(WATER_COLUMN).itemsize
     offsets = [0]
     data = bytearray()
     wet = 0
@@ -78,17 +76,17 @@ def build(inputs, out=CITY):
         for packed in strip:
             if packed.any():
                 data.extend(transitions(np.unpackbits(packed, bitorder="little")).tobytes())
-            offsets.append(len(data)//2)
+            offsets.append(len(data)//stride)
         print("Latitude", SOUTH+j, "wet cells so far", wet, flush=True)
     out.mkdir(parents=True, exist_ok=True)
     path = out/"metro.water"
     with path.open("wb") as stream:
-        stream.write(struct.pack("<4sII3d", b"WT02", width, height, WEST, NORTH, STEP))
+        stream.write(struct.pack("<4sII3d", WATER_TAG, width, height, WEST, NORTH, STEP))
         stream.write(np.array(offsets, dtype="<u4").tobytes())
         stream.write(data)
     if path.stat().st_size >= 100_000_000:
         raise ValueError("Water file must be split")
-    print("Inland water", wet, "cells", len(data)//4, "runs", path.stat().st_size, "bytes", flush=True)
+    print("Inland water", wet, "cells", len(data)//(stride*2), "runs", path.stat().st_size, "bytes", flush=True)
     pages.save(out/"metro.grid")
 
 

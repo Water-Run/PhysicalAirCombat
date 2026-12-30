@@ -8,7 +8,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
 sys.path.insert(0,str(ROOT/"tools"))
-from strait_pages import WEST, SOUTH, NORTH, WIDTH, HEIGHT, STEP, Reader
+from strait_pages import WEST, SOUTH, NORTH, WIDTH, HEIGHT, STEP, Reader, WATER_TAG, WATER_COLUMN
 
 class Districts(unittest.TestCase):
     def test_water_visual_matches_contact_grid(self):
@@ -17,9 +17,9 @@ class Districts(unittest.TestCase):
         raw=(CITY/"metro.water").read_bytes()
         magic,w,h,west,north,scale=struct.unpack_from("<4sII3d",raw)
         self.assertEqual((magic,w,h,west,north,scale),
-                         (b"WT02",WIDTH*STEP,HEIGHT*STEP,WEST,NORTH,STEP))
+                         (WATER_TAG,WIDTH*STEP,HEIGHT*STEP,WEST,NORTH,STEP))
         offsets=np.frombuffer(raw,dtype="<u4",count=h+1,offset=36)
-        edges=np.frombuffer(raw,dtype="<u2",offset=36+(h+1)*4)
+        edges=np.frombuffer(raw,dtype=WATER_COLUMN,offset=36+(h+1)*4)
         self.assertEqual((offsets[0],offsets[-1]),(0,len(edges)))
         self.assertTrue((offsets[1:]>=offsets[:-1]).all())
         self.assertFalse((offsets%2).any())

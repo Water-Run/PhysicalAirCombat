@@ -19,6 +19,8 @@ WEST, SOUTH, EAST, NORTH = (MAP[k] for k in ("west", "south", "east", "north"))
 WIDTH, HEIGHT = EAST-WEST, NORTH-SOUTH
 HEADER = struct.Struct("<4sHHHHHHI")
 STEP = 6144
+WATER_TAG = b"WT03" if WIDTH*STEP>65535 else b"WT02"
+WATER_COLUMN = "<u4" if WATER_TAG==b"WT03" else "<u2"
 
 
 def verify_source(path):

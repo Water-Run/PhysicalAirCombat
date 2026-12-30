@@ -10,11 +10,15 @@ func _initialize()->void:
     var skipped:=0
     for file in FILES:
         var f:=FileAccess.open(folder+file,FileAccess.READ)
-        f.seek(12)
+        f.seek(4)
+        var west:=f.get_16()
+        var south:=f.get_16()
+        var width:=f.get_16()
+        var height:=f.get_16()
         var div:=f.get_16()
         var dim:=f.get_16()
         var channels:=f.get_32()
-        var pages:=10*8*div*div
+        var pages:=width*height*div*div
         var offsets:=f.get_buffer((pages+1)*4).to_int32_array()
         var count:=0
         var sample:=-1
@@ -25,9 +29,9 @@ func _initialize()->void:
         skipped+=count
         if sample<0:quit(3);return
         if file=="littoral.grid":
-            var at_lulei:=(int(25.986286*div)-21*div)*10*div+int(119.377978*div)-115*div
+            var at_lulei:=(int(25.986286*div)-south*div)*width*div+int(119.377978*div)-west*div
             if offsets[at_lulei]==offsets[at_lulei+1]:sample=at_lulei
-        var origin:=Vector2i(115*div+sample%(10*div)-1,21*div+sample/(10*div)-1)
+        var origin:=Vector2i(west*div+sample%(width*div)-1,south*div+sample/(width*div)-1)
         for low in [false,true]:
             var edge:=dim/2 if low else dim
             var image:=GRID.read(folder+file,FILES[file],origin,low)
@@ -37,7 +41,7 @@ func _initialize()->void:
             # level, requiring at least a complete base level.
             if pixels.size()<edge*edge*channels or pixels.count(0)!=pixels.size():failures+=1
             print(file," low ",low," empty ",count," / ",pages," selected ",sample," data ",pixels.slice(0,channels))
-            var outside:=GRID.read(folder+file,FILES[file],Vector2i(115*div-3,21*div-3),low)
+            var outside:=GRID.read(folder+file,FILES[file],Vector2i(west*div-3,south*div-3),low)
             var empty:=outside.get_data()
             if empty.count(0)!=empty.size():
                 failures+=1

@@ -124,5 +124,2034 @@
     "source": "https://commons.wikimedia.org/wiki/File:Taitung_Airport_Terminal_20120324a.JPG",
     "license": "CC BY-SA 3.0",
     "terms": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "YIXU-model": {
+    "caption": "福州义序机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "福州义序机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        310,
+        -746,
+        338
+      ],
+      "local_target": [
+        1215,
+        51,
+        8
+      ],
+      "fov": 39.0,
+      "hour": 15.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "08"
+    }
+  },
+  "YIXU-satellite": {
+    "caption": "福州义序机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "福州义序机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.312804,
+      "centre_lat": 26.00388087,
+      "width_m": 3876.14,
+      "height_m": 2180.33,
+      "north_up": true,
+      "grid_per_degree": 1500
+    }
+  },
+  "ZSAM-model": {
+    "caption": "厦门高崎国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "厦门高崎国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        369.0,
+        -412.0,
+        288.0
+      ],
+      "local_target": [
+        1303.0,
+        351.0,
+        17.0
+      ],
+      "fov": 38.2,
+      "hour": 14.95,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "05"
+    }
+  },
+  "ZSAM-satellite": {
+    "caption": "厦门高崎国际机场 · 场址与周边，北向上",
+    "year": "2021 年合成，局部缺测用 2020 年补足",
+    "artist": "© ESA WorldCover project 2020 / 2021 · Copernicus Sentinel-2",
+    "name": "厦门高崎国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.12798899,
+      "centre_lat": 24.54400124,
+      "width_m": 4873.98,
+      "height_m": 2741.62,
+      "north_up": true,
+      "grid_per_degree": 12000
+    },
+    "prior_grid_cells": 34
+  },
+  "ZSFZ-model": {
+    "caption": "福州长乐国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "福州长乐国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2686,
+        43,
+        341
+      ],
+      "local_target": [
+        1815,
+        815,
+        15
+      ],
+      "fov": 41.0,
+      "hour": 14.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSFZ-satellite": {
+    "caption": "福州长乐国际机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "福州长乐国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.65919897,
+      "centre_lat": 25.93051819,
+      "width_m": 9754.65,
+      "height_m": 5486.99,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSQZ-model": {
+    "caption": "泉州晋江国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "泉州晋江国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1311,
+        3,
+        126
+      ],
+      "local_target": [
+        1886,
+        -412,
+        8
+      ],
+      "fov": 31.6,
+      "hour": 16.31,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSQZ-satellite": {
+    "caption": "泉州晋江国际机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "泉州晋江国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.5892128,
+      "centre_lat": 24.79718337,
+      "width_m": 5249.02,
+      "height_m": 2952.57,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCBS-model": {
+    "caption": "金門航空站 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "金門航空站 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        3054,
+        331,
+        286
+      ],
+      "local_target": [
+        2137,
+        -240,
+        13
+      ],
+      "fov": 37.0,
+      "hour": 14.18,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "RCBS-satellite": {
+    "caption": "金門航空站 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "金門航空站 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.35899064,
+      "centre_lat": 24.42785059,
+      "width_m": 4320.79,
+      "height_m": 2430.44,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCQC-model": {
+    "caption": "澎湖機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "澎湖機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1092,
+        -133,
+        177
+      ],
+      "local_target": [
+        695,
+        283,
+        6.0
+      ],
+      "fov": 36.0,
+      "hour": 15.39,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "02"
+    }
+  },
+  "RCQC-satellite": {
+    "caption": "澎湖機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "澎湖機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.6284982,
+      "centre_lat": 23.56864998,
+      "width_m": 6660.91,
+      "height_m": 3746.76,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCMQ-model": {
+    "caption": "臺中國際機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "臺中國際機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2021,
+        1301,
+        312
+      ],
+      "local_target": [
+        2880,
+        2035,
+        8
+      ],
+      "fov": 40.0,
+      "hour": 10.23,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "18"
+    }
+  },
+  "RCMQ-satellite": {
+    "caption": "臺中國際機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "臺中國際機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.62100314,
+      "centre_lat": 24.26499907,
+      "width_m": 8553.53,
+      "height_m": 4811.36,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCTP-model": {
+    "caption": "臺灣桃園國際機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "臺灣桃園國際機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2813,
+        68,
+        322
+      ],
+      "local_target": [
+        1767,
+        727,
+        18
+      ],
+      "fov": 41.0,
+      "hour": 15.71,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "05L"
+    }
+  },
+  "RCTP-satellite": {
+    "caption": "臺灣桃園國際機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "臺灣桃園國際機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.23370821,
+      "centre_lat": 25.07788045,
+      "width_m": 8718.12,
+      "height_m": 4903.94,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCSS-model": {
+    "caption": "臺北松山機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "臺北松山機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        683,
+        -123,
+        215
+      ],
+      "local_target": [
+        1195,
+        460,
+        5
+      ],
+      "fov": 39.0,
+      "hour": 14.2,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "10"
+    }
+  },
+  "RCSS-satellite": {
+    "caption": "臺北松山機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "臺北松山機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.55299248,
+      "centre_lat": 25.0695002,
+      "width_m": 4299.27,
+      "height_m": 2418.34,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCKH-model": {
+    "caption": "高雄國際機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "高雄國際機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1564,
+        -125,
+        289
+      ],
+      "local_target": [
+        808,
+        494,
+        4
+      ],
+      "fov": 39.0,
+      "hour": 10.15,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "09"
+    }
+  },
+  "RCKH-satellite": {
+    "caption": "高雄國際機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "高雄國際機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.34998851,
+      "centre_lat": 22.5770993,
+      "width_m": 5056.15,
+      "height_m": 2844.08,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCYU-model": {
+    "caption": "花蓮航空站 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "花蓮航空站 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        899,
+        122,
+        183
+      ],
+      "local_target": [
+        1456,
+        -268,
+        4
+      ],
+      "fov": 35.0,
+      "hour": 14.13,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "RCYU-satellite": {
+    "caption": "花蓮航空站 · 场址与周边，北向上",
+    "year": "2021 年合成，局部缺测用 2020 年补足",
+    "artist": "© ESA WorldCover project 2020 / 2021 · Copernicus Sentinel-2",
+    "name": "花蓮航空站 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.60202202,
+      "centre_lat": 24.02292603,
+      "width_m": 5450.0,
+      "height_m": 3065.62,
+      "north_up": true,
+      "grid_per_degree": 12000
+    },
+    "prior_grid_cells": 382
+  },
+  "RCFN-model": {
+    "caption": "臺東航空站 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "臺東航空站 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1416,
+        -8,
+        120
+      ],
+      "local_target": [
+        1687,
+        275,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 15.39,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "04"
+    }
+  },
+  "RCFN-satellite": {
+    "caption": "臺東航空站 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "臺東航空站 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.10149478,
+      "centre_lat": 22.75500148,
+      "width_m": 4457.34,
+      "height_m": 2507.25,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSSM-model": {
+    "caption": "三明沙县机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "三明沙县机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1179,
+        -96,
+        156
+      ],
+      "local_target": [
+        1600,
+        334,
+        5
+      ],
+      "fov": 34.2,
+      "hour": 9.25,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "ZSSM-satellite": {
+    "caption": "三明沙县机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "三明沙县机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 117.8336815,
+      "centre_lat": 26.42626921,
+      "width_m": 3502.62,
+      "height_m": 1970.22,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSWY-model": {
+    "caption": "武夷山机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "武夷山机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1591,
+        95,
+        157
+      ],
+      "local_target": [
+        1944,
+        -275,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSWY-satellite": {
+    "caption": "武夷山机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "武夷山机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.0002911,
+      "centre_lat": 27.70083853,
+      "width_m": 5143.67,
+      "height_m": 2893.31,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSLO-model": {
+    "caption": "龙岩连城冠豸山机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "龙岩连城冠豸山机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1816,
+        134,
+        128
+      ],
+      "local_target": [
+        2103,
+        435,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 10.37,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSLO-satellite": {
+    "caption": "龙岩连城冠豸山机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "龙岩连城冠豸山机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 116.74629076,
+      "centre_lat": 25.67624287,
+      "width_m": 5189.04,
+      "height_m": 2918.83,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZGMX-model": {
+    "caption": "梅州梅县机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "梅州梅县机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1517,
+        -174,
+        166
+      ],
+      "local_target": [
+        1891,
+        218,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 14.7,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "04"
+    }
+  },
+  "ZGMX-satellite": {
+    "caption": "梅州梅县机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "梅州梅县机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 116.09797596,
+      "centre_lat": 24.26359673,
+      "width_m": 4218.85,
+      "height_m": 2373.1,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZGOW-model": {
+    "caption": "揭阳潮汕国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "揭阳潮汕国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        867,
+        -309,
+        296
+      ],
+      "local_target": [
+        1532,
+        387,
+        6.0
+      ],
+      "fov": 36.0,
+      "hour": 15.39,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "04"
+    }
+  },
+  "ZGOW-satellite": {
+    "caption": "揭阳潮汕国际机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "揭阳潮汕国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 116.50456341,
+      "centre_lat": 23.55337694,
+      "width_m": 5733.71,
+      "height_m": 3225.21,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSCN-model": {
+    "caption": "南昌昌北国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "南昌昌北国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        865.0,
+        346.0,
+        259.0
+      ],
+      "local_target": [
+        1755.0,
+        747.0,
+        25.0
+      ],
+      "fov": 42.0,
+      "hour": 11.24,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSCN-satellite": {
+    "caption": "南昌昌北国际机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "南昌昌北国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 115.90265672,
+      "centre_lat": 28.86485081,
+      "width_m": 7310.58,
+      "height_m": 4112.2,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSSR-model": {
+    "caption": "上饶三清山机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "上饶三清山机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1139,
+        27,
+        151
+      ],
+      "local_target": [
+        1478,
+        -328,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 10.37,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "ZSSR-satellite": {
+    "caption": "上饶三清山机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "上饶三清山机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 117.96427909,
+      "centre_lat": 28.37969056,
+      "width_m": 3397.04,
+      "height_m": 1910.84,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSRJ-model": {
+    "caption": "赣州瑞金机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "赣州瑞金机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1345,
+        96,
+        127
+      ],
+      "local_target": [
+        1630,
+        394,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07"
+    }
+  },
+  "ZSRJ-satellite": {
+    "caption": "赣州瑞金机场 · 通航前场址，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "赣州瑞金机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 116.07789612,
+      "centre_lat": 25.9607878,
+      "width_m": 3800.4,
+      "height_m": 2137.72,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSYH-model": {
+    "caption": "南昌瑶湖机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "南昌瑶湖机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1220,
+        -81,
+        123
+      ],
+      "local_target": [
+        944,
+        -370,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSYH-satellite": {
+    "caption": "南昌瑶湖机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "南昌瑶湖机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 116.10784013,
+      "centre_lat": 28.70118994,
+      "width_m": 7766.7,
+      "height_m": 4368.77,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSJU-model": {
+    "caption": "衢州机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "衢州机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        953.0,
+        -154.0,
+        167.0
+      ],
+      "local_target": [
+        1365.0,
+        -509.0,
+        6.0
+      ],
+      "fov": 39.0,
+      "hour": 10.23,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "ZSJU-satellite": {
+    "caption": "衢州机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "衢州机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.89927497,
+      "centre_lat": 28.96646634,
+      "width_m": 3537.41,
+      "height_m": 1989.79,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSLQ-model": {
+    "caption": "台州路桥机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "台州路桥机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1234,
+        -28,
+        181
+      ],
+      "local_target": [
+        1640,
+        397,
+        6.0
+      ],
+      "fov": 36.0,
+      "hour": 11.29,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSLQ-satellite": {
+    "caption": "台州路桥机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "台州路桥机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.42875008,
+      "centre_lat": 28.56251789,
+      "width_m": 5295.33,
+      "height_m": 2978.62,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSLI-model": {
+    "caption": "丽水机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "丽水机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1261,
+        22,
+        146
+      ],
+      "local_target": [
+        1589,
+        -322,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 15.39,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "ZSLI-satellite": {
+    "caption": "丽水机场 · 通航前场址，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "丽水机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.83534248,
+      "centre_lat": 28.37095135,
+      "width_m": 3768.37,
+      "height_m": 2119.71,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSWZ-model": {
+    "caption": "温州龙湾国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "温州龙湾国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1678.0,
+        396.0,
+        388.0
+      ],
+      "local_target": [
+        1602.0,
+        -525.0,
+        9.0
+      ],
+      "fov": 44.0,
+      "hour": 13.08,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "ZSWZ-satellite": {
+    "caption": "温州龙湾国际机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "温州龙湾国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.85218035,
+      "centre_lat": 27.90848993,
+      "width_m": 6598.47,
+      "height_m": 3711.64,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCNN-model": {
+    "caption": "臺南航空站 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "臺南航空站 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1569,
+        -449,
+        120
+      ],
+      "local_target": [
+        1839,
+        -732,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 11.29,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "18L"
+    }
+  },
+  "RCNN-satellite": {
+    "caption": "臺南航空站 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "臺南航空站 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.20580607,
+      "centre_lat": 22.95018784,
+      "width_m": 7305.91,
+      "height_m": 4109.58,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCKU-model": {
+    "caption": "嘉義航空站 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "嘉義航空站 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2262,
+        -1005,
+        120
+      ],
+      "local_target": [
+        2533,
+        -1288,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "18R"
+    }
+  },
+  "RCKU-satellite": {
+    "caption": "嘉義航空站 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "嘉義航空站 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.39057483,
+      "centre_lat": 23.46358446,
+      "width_m": 7136.56,
+      "height_m": 4014.32,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCKW-model": {
+    "caption": "恆春機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "恆春機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        872,
+        151,
+        120
+      ],
+      "local_target": [
+        1143,
+        -133,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 14.7,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "14"
+    }
+  },
+  "RCKW-satellite": {
+    "caption": "恆春機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "恆春機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.73014098,
+      "centre_lat": 22.04087332,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCFG-model": {
+    "caption": "馬祖南竿機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "馬祖南竿機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        965,
+        176,
+        174
+      ],
+      "local_target": [
+        455,
+        -66,
+        7
+      ],
+      "fov": 42.0,
+      "hour": 11.15,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "RCFG-satellite": {
+    "caption": "馬祖南竿機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "馬祖南竿機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.95849944,
+      "centre_lat": 26.15978926,
+      "width_m": 3314.69,
+      "height_m": 1864.51,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCMT-model": {
+    "caption": "馬祖北竿機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "馬祖北竿機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1068,
+        125,
+        236
+      ],
+      "local_target": [
+        489,
+        -106,
+        8
+      ],
+      "fov": 48.0,
+      "hour": 11.19,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "RCMT-satellite": {
+    "caption": "馬祖北竿機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "馬祖北竿機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.00275271,
+      "centre_lat": 26.22428584,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCCM-model": {
+    "caption": "七美機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "七美機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        31,
+        -550,
+        212
+      ],
+      "local_target": [
+        396,
+        27,
+        5
+      ],
+      "fov": 46.0,
+      "hour": 15.2,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "02"
+    }
+  },
+  "RCCM-satellite": {
+    "caption": "七美機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "七美機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.41757451,
+      "centre_lat": 23.21311363,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCWA-model": {
+    "caption": "望安機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "望安機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        722,
+        255,
+        197
+      ],
+      "local_target": [
+        311.0,
+        -40.0,
+        5.0
+      ],
+      "fov": 41.0,
+      "hour": 11.82,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "02"
+    }
+  },
+  "RCWA-satellite": {
+    "caption": "望安機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "望安機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 119.50360609,
+      "centre_lat": 23.36916415,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCGI-model": {
+    "caption": "綠島機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "綠島機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        -160,
+        266,
+        205
+      ],
+      "local_target": [
+        486.0,
+        -21,
+        6
+      ],
+      "fov": 45.0,
+      "hour": 14.2,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "17"
+    }
+  },
+  "RCGI-satellite": {
+    "caption": "綠島機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "綠島機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.46797032,
+      "centre_lat": 22.67323421,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RCLY-model": {
+    "caption": "蘭嶼機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "蘭嶼機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1362,
+        -309,
+        137
+      ],
+      "local_target": [
+        660,
+        -30,
+        13
+      ],
+      "fov": 31.8,
+      "hour": 13.51,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "13"
+    }
+  },
+  "RCLY-satellite": {
+    "caption": "蘭嶼機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "蘭嶼機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.53391122,
+      "centre_lat": 22.02855128,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ROIG-model": {
+    "caption": "新石垣空港 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "新石垣空港 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        145.0,
+        -30.0,
+        155.0
+      ],
+      "local_target": [
+        561.0,
+        343.0,
+        6.0
+      ],
+      "fov": 35.0,
+      "hour": 10.27,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "04"
+    }
+  },
+  "ROIG-satellite": {
+    "caption": "新石垣空港 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "新石垣空港 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 124.24510869,
+      "centre_lat": 24.39648328,
+      "width_m": 3792.58,
+      "height_m": 2133.33,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ROYN-model": {
+    "caption": "与那国空港 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "与那国空港 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        309,
+        -503,
+        259
+      ],
+      "local_target": [
+        1041,
+        149,
+        5
+      ],
+      "fov": 48.0,
+      "hour": 14.31,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "08"
+    }
+  },
+  "ROYN-satellite": {
+    "caption": "与那国空港 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "与那国空港 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 122.97977897,
+      "centre_lat": 24.4673967,
+      "width_m": 3172.32,
+      "height_m": 1784.43,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RORH-model": {
+    "caption": "波照間空港 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "波照間空港 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        871,
+        245,
+        171
+      ],
+      "local_target": [
+        317,
+        -20,
+        6
+      ],
+      "fov": 42.0,
+      "hour": 11.51,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "RORH-satellite": {
+    "caption": "波照間空港 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "波照間空港 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 123.80564409,
+      "centre_lat": 24.05968373,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "RORT-model": {
+    "caption": "多良間空港 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "多良間空港 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        115,
+        534,
+        253
+      ],
+      "local_target": [
+        733,
+        -43,
+        9
+      ],
+      "fov": 43.0,
+      "hour": 13.01,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "18"
+    }
+  },
+  "RORT-satellite": {
+    "caption": "多良間空港 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "多良間空港 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 124.67544082,
+      "centre_lat": 24.65379603,
+      "width_m": 3480.89,
+      "height_m": 1958.0,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "XMAA-model": {
+    "caption": "厦门翔安国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "厦门翔安国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        765,
+        793,
+        163
+      ],
+      "local_target": [
+        1560,
+        1129,
+        22
+      ],
+      "fov": 36.0,
+      "hour": 11.1,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07"
+    }
+  },
+  "XMAA-satellite": {
+    "caption": "厦门翔安国际机场 · 通航前场址，北向上",
+    "year": "2021 年合成，局部缺测用 2020 年补足",
+    "artist": "© ESA WorldCover project 2020 / 2021 · Copernicus Sentinel-2",
+    "name": "厦门翔安国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 118.35719668,
+      "centre_lat": 24.5438762,
+      "width_m": 9771.65,
+      "height_m": 5496.55,
+      "north_up": true,
+      "grid_per_degree": 12000
+    },
+    "prior_grid_cells": 345
+  },
+  "ZSGZ-model": {
+    "caption": "赣州黄金机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "赣州黄金机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        552,
+        -370,
+        284
+      ],
+      "local_target": [
+        1192,
+        300,
+        6.0
+      ],
+      "fov": 36.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07"
+    }
+  },
+  "ZSGZ-satellite": {
+    "caption": "赣州黄金机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "赣州黄金机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 114.77914641,
+      "centre_lat": 25.85345089,
+      "width_m": 3799.86,
+      "height_m": 2137.42,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSGS-model": {
+    "caption": "吉安井冈山机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "吉安井冈山机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1673,
+        -59,
+        155
+      ],
+      "local_target": [
+        2020,
+        305,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 15.39,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "08"
+    }
+  },
+  "ZSGS-satellite": {
+    "caption": "吉安井冈山机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "吉安井冈山机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 114.73534392,
+      "centre_lat": 26.85724127,
+      "width_m": 4208.91,
+      "height_m": 2367.51,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZSYC-model": {
+    "caption": "宜春明月山机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "宜春明月山机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1087,
+        -1,
+        139
+      ],
+      "local_target": [
+        1400,
+        327,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 12.9,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "06"
+    }
+  },
+  "ZSYC-satellite": {
+    "caption": "宜春明月山机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "宜春明月山机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 114.3063444,
+      "centre_lat": 27.80245808,
+      "width_m": 3314.23,
+      "height_m": 1864.26,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZGHZ-model": {
+    "caption": "惠州平潭机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "惠州平潭机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1040,
+        237,
+        231
+      ],
+      "local_target": [
+        1559,
+        -306,
+        6.0
+      ],
+      "fov": 36.0,
+      "hour": 10.37,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "09"
+    }
+  },
+  "ZGHZ-satellite": {
+    "caption": "惠州平潭机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "惠州平潭机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 114.6003816,
+      "centre_lat": 23.04854079,
+      "width_m": 3932.59,
+      "height_m": 2212.08,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "ZGSZ-model": {
+    "caption": "深圳宝安国际机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "深圳宝安国际机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        1415,
+        1391,
+        276
+      ],
+      "local_target": [
+        2325,
+        824,
+        14
+      ],
+      "fov": 37.0,
+      "hour": 13.56,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "15"
+    }
+  },
+  "ZGSZ-satellite": {
+    "caption": "深圳宝安国际机场 · 场址与周边，北向上",
+    "year": "2021 年合成，局部缺测用 2020 年补足",
+    "artist": "© ESA WorldCover project 2020 / 2021 · Copernicus Sentinel-2",
+    "name": "深圳宝安国际机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 113.78604302,
+      "centre_lat": 22.64099644,
+      "width_m": 7890.0,
+      "height_m": 4438.12,
+      "north_up": true,
+      "grid_per_degree": 12000
+    },
+    "prior_grid_cells": 2356
+  },
+  "VHHH-model": {
+    "caption": "香港國際機場 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "香港國際機場 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        2531,
+        1651,
+        316
+      ],
+      "local_target": [
+        3218,
+        754,
+        16
+      ],
+      "fov": 39.5,
+      "hour": 10.25,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07C"
+    }
+  },
+  "VHHH-satellite": {
+    "caption": "香港國際機場 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "香港國際機場 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 113.90899037,
+      "centre_lat": 22.31484111,
+      "width_m": 9356.11,
+      "height_m": 5262.81,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "TZGA-model": {
+    "caption": "台州湾新区通用机场 · 模拟器航拍",
+    "year": "2026.12",
+    "artist": "PhysicalAirCombat",
+    "name": "台州湾新区通用机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        161,
+        -196,
+        120
+      ],
+      "local_target": [
+        432,
+        87,
+        6.0
+      ],
+      "fov": 32.0,
+      "hour": 11.29,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "03"
+    }
+  },
+  "TZGA-satellite": {
+    "caption": "台州湾新区通用机场 · 通航前场址，北向上",
+    "year": "2021 年合成，局部缺测用 2020 年补足",
+    "artist": "© ESA WorldCover project 2020 / 2021 · Copernicus Sentinel-2",
+    "name": "台州湾新区通用机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 121.58013762,
+      "centre_lat": 28.57400747,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
+      "north_up": true,
+      "grid_per_degree": 12000
+    },
+    "prior_grid_cells": 226
   }
 }

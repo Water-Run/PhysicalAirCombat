@@ -12,7 +12,7 @@ static var chart_west:=115.
 static func use_grid(width:int)->void:
     if width==751 or width==901:
         atlas_west=113. if width==901 else 115.
-        chart_west=113.8 if width==901 else 115.
+        chart_west=113.75 if width==901 else 115.
 
 static func overview_image(values:PackedFloat32Array)->Image:
     var w:=values.size()/601

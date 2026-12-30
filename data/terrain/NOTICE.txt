@@ -5,8 +5,11 @@ https://registry.opendata.aws/terrain-tiles/
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 The native simulation uses an offline, resampled elevation field. Airport
-elevations have been levelled. Runways are based on OurAirports public data,
-with a historical, approximate Yixu layout and fictional service areas.
+elevations have been levelled. Runways use public-domain OurAirports data,
+published civil airport dimensions and public map outlines. Airport footprints
+and corrected airport grade regions are derived in part from © OpenStreetMap
+contributors (ODbL 1.0). The historical Yixu layout, platform grades and
+service areas are estimates. See ../city/NOTICE.txt and ../airfield-guide/NOTICE.md.
 https://ourairports.com/data/
 For simulated flight only. Unsuitable for navigation.
 
@@ -16,9 +19,11 @@ Coastal masks and corrected samples of strait.acd:
 https://esa-worldcover.org/en/data-access
 https://creativecommons.org/licenses/by/4.0/
 tools/bay_water.py retains the original Xiamen Bay survey in bay.sea.
-tools/coast_water.py derives strait.sea across the region from eleven Map
+tools/coast_water.py derives strait.sea across the region from fourteen Map
 overviews. coast.sha256 covers the 4,500 x 4,500 unsigned class values of
 each overview in row-major order, excluding the NumPy file header.
 tools/bake_terrain.py applies the masks before runway grading. A sparse list
 of prior shoreline foundations is credited separately in ../city/NOTICE.txt.
 The negative values encode water coverage, not surveyed bathymetry.
+
+approach.band is a reduced terrain strip for the northern airport approaches. The elevation tiles in approach.sha256 and the WorldCover sheets in coast.sha256 use the same credits as the main grid. The chart remains bounded by 21–29 N.

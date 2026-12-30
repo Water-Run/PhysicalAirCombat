@@ -67,7 +67,8 @@ struct Plane {
         return a>=0.&&b>=0.&&a+b<=1.;
     }
 };
-std::vector<float> raster(9001*7201);
+std::vector<float> raster;
+int west=115,south=21,columns=9001,rows=7201;
 struct Grid {
     double lat,lon,sx,sz,shift;
     XZ phase;
@@ -100,12 +101,12 @@ struct Grid {
         return p;
     }
     double height(XZ p)const{
-        const double x=std::clamp((lon-115.+p.x*(1.-p.z*shift)/sx)*900.,0.,8999.999);
-        const double z=std::clamp((lat-21.-p.z/sz)*900.,0.,7199.999);
+        const double x=std::clamp((lon-west+p.x*(1.-p.z*shift)/sx)*900.,0.,columns-1.001);
+        const double z=std::clamp((lat-south-p.z/sz)*900.,0.,rows-1.001);
         const int i=int(x),j=int(z);
-        const float* a=raster.data()+9001*j+i;
+        const float* a=raster.data()+columns*j+i;
         const double h0=a[0]+(x-i)*(a[1]-a[0]);
-        const double h1=a[9001]+(x-i)*(a[9002]-a[9001]);
+        const double h1=a[columns]+(x-i)*(a[columns+1]-a[columns]);
         return std::max(0.,h0+(z-j)*(h1-h0));
     }
     double level(XZ p)const{return height(p)-p.norm2()/12742000.;}
@@ -290,7 +291,14 @@ int main(int argc,char** argv){
     std::ifstream file(argv[1],std::ios::binary);
     std::ofstream out(argv[2]);
     uint32_t header[2];read(file,header,2);
-    if(std::memcmp(header,"CR01",4))return 2;
+    if(!std::memcmp(header,"CR02",4)){
+        uint32_t bounds[4];read(file,bounds,4);
+        if((bounds[0]!=113 && bounds[0]!=115) || bounds[1]!=21 ||
+           bounds[2]!=125-bounds[0] || bounds[3]!=8)return 2;
+        west=int(bounds[0]);south=int(bounds[1]);
+        columns=int(bounds[2])*900+1;rows=int(bounds[3])*900+1;
+    }else if(std::memcmp(header,"CR01",4))return 2;
+    raster.resize(std::size_t(columns)*rows);
     read(file,raster.data(),raster.size());
     const int first=std::stoi(argv[3]),last=std::stoi(argv[4]);
     if(first<0||first>last||last>=int(std::size(shots)))return 2;

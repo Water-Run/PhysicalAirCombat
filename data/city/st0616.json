@@ -1,5 +1,8 @@
 {
-  "extract": "fujian-261225.osm.pbf",
+  "extract": [
+    "fujian-261225.osm.pbf",
+    "guangdong-261225.osm.pbf"
+  ],
   "origin": [
     23.74,
     117.1
@@ -13,22 +16,23 @@
   "height_m": 17728,
   "patch_m": 2000,
   "stats": {
-    "buildings": 29,
-    "bridge_m": 7702.59,
-    "decks": 593,
+    "buildings": 2201,
+    "tagged": 279,
+    "infill": 8845,
+    "road_m": 838416.01,
+    "bridge_m": 8693.33,
+    "decks": 682,
     "piers": 110,
-    "road_m": 653020.98,
-    "bridge_runs": 66,
-    "infill": 10735,
+    "bridge_runs": 98,
     "piers_omitted": 4,
-    "transport_fittings": 112,
+    "transport_fittings": 196,
     "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 6650,
-    "suburbs": 3825,
-    "rural": 258,
+    "urban": 5101,
+    "suburbs": 3511,
+    "rural": 231,
     "hills": 2
   }
 }

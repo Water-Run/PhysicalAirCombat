@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Collect public road geometry and transport annotations in one reference frame.
 
-Inputs are the same two OSM extracts as the municipality and railway bakers.
+Inputs are the same OSM extracts as the municipality and railway bakers.
 A route relation can use ordinary streets. Only explicitly designated
 busways receive a dedicated surface. Never turn a ferry into a road.
 """
@@ -14,10 +14,10 @@ import numpy as np
 import osmium
 
 import city
-from strait_pages import ROOT, WEST, EAST, SOUTH, NORTH, verify_source
+from strait_pages import ROOT, verify_source
+from map_edges import SOURCES, contains, parts
 
 STAGE = ROOT/"local/bake/transport"
-SOURCES = (city.SOURCE, city.SOURCE.with_name("taiwan-261225.osm.pbf"))
 SX, SZ = 100120., 110790.
 LOCAL, MOTOR, TRUNK, BUS = range(4)
 UNDERGROUND = {"yes", "tunnel"}
@@ -133,7 +133,7 @@ def extract():
                 t=obj.tags
                 if t.get("access")=="private" or t.get("military"):continue
                 if obj.is_node():
-                    if not obj.location.valid():continue
+                    if not obj.location.valid() or not contains(obj.lon,obj.lat):continue
                     name=t.get("name:zh",t.get("name",t.get("ref","")))[:48]
                     if obj.id in stops:
                         halt.append([*project(obj.lon,obj.lat),name])
@@ -147,35 +147,35 @@ def extract():
                 attributes=mode(t,member)
                 station=obj.id in platforms
                 if not (attributes or rail or station):continue
-                seen.add(obj.id)
                 raw=[(n.lon,n.lat) for n in obj.nodes if n.location.valid()]
                 if len(raw)<2 or len(raw)!=len(obj.nodes):continue
-                if not all(WEST<=x<EAST and SOUTH<=y<NORTH for x,y in raw):continue
-                if station:
-                    name=t.get("name:zh",t.get("name",""))[:48]
-                    x,y=np.mean(raw,axis=0)
-                    halt.append([*project(x,y),name])
-                    if name:labels.add((round(y,6),round(x,6),name,4))
-                points=[project(x,y) for x,y in raw]
-                if rail:
-                    if t.get("railway")!="subway" and t.get("tunnel")=="yes" and not t.get("service"):
-                        endpoint(rail_ramps,points,5.4,True)
-                    continue
-                if not attributes:continue
-                family,level,width,lanes,one=attributes
-                if family!=LOCAL:chart_line(chart,family,level,points)
-                if member and family!=BUS:chart_line(chart,BUS,level,points)
-                if member:stats["brt_ways"]+=1
-                length=sum(hypot(x-u,z-v) for (x,z),(u,v) in zip(points,points[1:]))
-                if length<.5:continue
-                tag=("local","motorway","trunk","busway")[family]
-                height="tunnel" if level<0 else "bridge" if level>0 else "surface"
-                stats[f"{tag}_{height}_m"]+=length
-                if level<0:
-                    if t.get("tunnel") in UNDERGROUND:endpoint(ramps,points,width,False)
-                    continue
-                row=[family,level,width,lanes,int(one),points]
-                (decks if level else flat).write(json.dumps(row,separators=(",",":"))+"\n")
+                for raw in parts(raw):
+                    seen.add(obj.id)
+                    if station:
+                        name=t.get("name:zh",t.get("name",""))[:48]
+                        x,y=np.mean(raw,axis=0)
+                        halt.append([*project(x,y),name])
+                        if name:labels.add((round(y,6),round(x,6),name,4))
+                    points=[project(x,y) for x,y in raw]
+                    if rail:
+                        if t.get("railway")!="subway" and t.get("tunnel")=="yes" and not t.get("service"):
+                            endpoint(rail_ramps,points,5.4,True)
+                        continue
+                    if not attributes:continue
+                    family,level,width,lanes,one=attributes
+                    if family!=LOCAL:chart_line(chart,family,level,points)
+                    if member and family!=BUS:chart_line(chart,BUS,level,points)
+                    if member:stats["brt_ways"]+=1
+                    length=sum(hypot(x-u,z-v) for (x,z),(u,v) in zip(points,points[1:]))
+                    if length<.5:continue
+                    tag=("local","motorway","trunk","busway")[family]
+                    height="tunnel" if level<0 else "bridge" if level>0 else "surface"
+                    stats[f"{tag}_{height}_m"]+=length
+                    if level<0:
+                        if t.get("tunnel") in UNDERGROUND:endpoint(ramps,points,width,False)
+                        continue
+                    row=[family,level,width,lanes,int(one),points]
+                    (decks if level else flat).write(json.dumps(row,separators=(",",":"))+"\n")
             print(file.name,len(seen),"ways",flush=True)
     portals=[r for group in (ramps,rail_ramps) for r in group.values() if r]
     stats["road_openings"]=sum(not r[-1] for r in portals)

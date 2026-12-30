@@ -1,0 +1,2077 @@
+{
+  "format": 1,
+  "scope": "东经 113.75° 至 125°、北纬 21° 至 29°。公开机场名录中的大、中、小型机场记录及非直升机类停用记录。包含历史、专用和轻型航空活动场地。名称供检索，收录与现时开放状态分别核对。",
+  "source": "https://ourairports.com/data/",
+  "source_sha256": "dec57df9a642069587ceaee73da3db098f5c0b30dbe267453b1cd54fd8d03344",
+  "entries": [
+    {
+      "key": "oa-5514",
+      "name": "台东航空站",
+      "local_name": "臺東航空站",
+      "english_name": "Taitung Fengnian Airport",
+      "aliases": [
+        "RCFN",
+        "TTT"
+      ],
+      "region": "台东 · 丰年",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCFN",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.tta.gov.tw/StaticPage/AboutAirport",
+        "https://www.tta.gov.tw/Japan/StaticPage/AirportInfo",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5520",
+      "name": "台中国际机场",
+      "local_name": "臺中國際機場",
+      "english_name": "Taichung International Airport",
+      "aliases": [
+        "RCMQ",
+        "RMQ"
+      ],
+      "region": "台中 · 清泉岗",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "RCMQ",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.tca.gov.tw/cht/index.php?code=list&ids=241",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5527",
+      "name": "台北松山机场",
+      "local_name": "臺北松山機場",
+      "english_name": "Taipei Songshan Airport",
+      "aliases": [
+        "RCSS",
+        "TSA"
+      ],
+      "region": "台北 · 松山",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCSS",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.tsa.gov.tw/layout2?culture=1&id=f1517fe9-7150-4aee-991f-e719ad93aea8",
+        "https://art.archives.gov.tw/tw/art/1197.html",
+        "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5519",
+      "name": "兰屿机场",
+      "local_name": "蘭嶼機場",
+      "english_name": "Lanyu Airport",
+      "aliases": [
+        "RCLY",
+        "KYD"
+      ],
+      "region": "台湾 · 台东离岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCLY",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.tta.gov.tw/Lanyu/StaticPage/AirportInfo",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5515",
+      "name": "绿岛机场",
+      "local_name": "綠島機場",
+      "english_name": "Green Island Airport",
+      "aliases": [
+        "RCGI",
+        "GNI"
+      ],
+      "region": "台湾 · 台东离岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCGI",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.tta.gov.tw/Green/StaticPage/AirportInfo",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5522",
+      "name": "台南航空站",
+      "local_name": "臺南航空站",
+      "english_name": "Tainan Airport",
+      "aliases": [
+        "RCNN",
+        "TNN"
+      ],
+      "region": "台湾 · 台南",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "RCNN",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.tna.gov.tw/StaticPage/AboutUs01",
+        "https://www.tna.gov.tw/StaticPage/Mechanism",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5517",
+      "name": "嘉义航空站",
+      "local_name": "嘉義航空站",
+      "english_name": "Chiayi Airport",
+      "aliases": [
+        "RCKU",
+        "CYI"
+      ],
+      "region": "台湾 · 嘉义",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "RCKU",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=310&pid=4334&rn=326&uid=4281",
+        "https://www.cya.gov.tw/main_ch/docDetail.aspx?docid=225&pid=4282&rn=-19229&uid=4282",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5518",
+      "name": "恒春机场",
+      "local_name": "恆春機場",
+      "english_name": "Hengchun Airport",
+      "aliases": [
+        "RCKW",
+        "HCN"
+      ],
+      "region": "台湾 · 屏东",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCKW",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.hca.gov.tw/zh_tw/Airport/About",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44146",
+      "name": "惠州平潭机场",
+      "local_name": "惠州平潭机场",
+      "english_name": "Huizhou Pingtan Airport",
+      "aliases": [
+        "ZGHZ",
+        "HUZ"
+      ],
+      "region": "广东 · 惠州",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZGHZ",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.gdairport.com/cyjc/content/post_460.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-32400",
+      "name": "揭阳潮汕国际机场",
+      "local_name": "揭阳潮汕国际机场",
+      "english_name": "Jieyang Chaoshan International Airport",
+      "aliases": [
+        "ZGOW",
+        "SWA"
+      ],
+      "region": "广东 · 揭阳",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGOW",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://gdee.gd.gov.cn/protect/P0201804/P020180412/P020180412345184364473.pdf#page=16",
+        "https://hmo.sz.gov.cn/yw/content/post_744494.html",
+        "https://gdee.gd.gov.cn/attachment/0/361/361357/2954341.pdf#page=74",
+        "https://www.caac.gov.cn/PHONE/GLJ_PHONE/ZNGLJ/ZN_XXGK/ZN_HYDT/201605/t20160530_37642.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-35314",
+      "name": "梅州梅县机场",
+      "local_name": "梅州梅县机场",
+      "english_name": "Meizhou Meixian Airport",
+      "aliases": [
+        "ZGMX",
+        "MXZ"
+      ],
+      "region": "广东 · 梅州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGMX",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.gdairport.com/cyjc/content/post_486.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-27198",
+      "name": "深圳宝安国际机场",
+      "local_name": "深圳宝安国际机场",
+      "english_name": "Shenzhen Bao'an International Airport",
+      "aliases": [
+        "ZGSZ",
+        "SZX"
+      ],
+      "region": "广东 · 深圳",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGSZ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml",
+        "https://jtys.sz.gov.cn/zwgk/jtzx/cxtx/content/post_11016979.html",
+        "https://www.szairport.com/app-editor/ewebeditor/uploadfile/20200909/1014983285CA81192C73DA77F0ECB8E9.PDF#page=1",
+        "https://news.sina.cn/sa/2012-12-27/detail-ikmxzfmk1676966.d.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5684",
+      "name": "与那国空港",
+      "local_name": "与那国空港",
+      "english_name": "Yonaguni Airport",
+      "aliases": [
+        "ROYN",
+        "OGN"
+      ],
+      "region": "日本 · 冲绳 · 八重山 · 与那国岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ROYN",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+        "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-31644",
+      "name": "波照间空港",
+      "local_name": "波照間空港",
+      "english_name": "Hateruma Airport",
+      "aliases": [
+        "RORH",
+        "HTR"
+      ],
+      "region": "日本 · 冲绳 · 八重山 · 波照间岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RORH",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+        "https://www.pref.okinawa.jp/machizukuri/kowankuko/1012617/1012618.html",
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_15hateruma26-27.pdf#page=1",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-327608",
+      "name": "新石垣空港",
+      "local_name": "新石垣空港",
+      "english_name": "New Ishigaki Airport",
+      "aliases": [
+        "ROIG",
+        "ISG"
+      ],
+      "region": "日本 · 冲绳 · 八重山 · 石垣岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ROIG",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_05ishigaki06-07.pdf#page=1",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5681",
+      "name": "多良间空港",
+      "local_name": "多良間空港",
+      "english_name": "Tarama Airport",
+      "aliases": [
+        "RORT",
+        "TRA"
+      ],
+      "region": "日本 · 冲绳 · 宫古 · 多良间岛",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RORT",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/0603_11tarama18-19.pdf#page=1",
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/016/453/r2-3-sannsyou.pdf#page=3",
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/619/11_tarama.pdf#page=1",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5528",
+      "name": "台湾桃园国际机场",
+      "local_name": "臺灣桃園國際機場",
+      "english_name": "Taiwan Taoyuan International Airport",
+      "aliases": [
+        "RCTP",
+        "TPE"
+      ],
+      "region": "桃园 · 大园",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCTP",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.taoyuan-airport.com/api/imagecrop/fileid/4724206C-336A-ED11-BBD6-005056BD475F#page=17",
+        "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-316767",
+      "name": "上饶三清山机场",
+      "local_name": "上饶三清山机场",
+      "english_name": "Shangrao Sanqingshan Airport",
+      "aliases": [
+        "ZSSR",
+        "SQD"
+      ],
+      "region": "江西 · 上饶",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSSR",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.ndrc.gov.cn/fggz/zcssfz/zdgc/201303/t20130315_1145878.html",
+        "https://www.caac.gov.cn/XWZX/DFDT/201612/t20161223_41328.html",
+        "https://www.cah.com.cn/content/2026/06-01/7467023388372897792.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-27216",
+      "name": "南昌昌北国际机场",
+      "local_name": "南昌昌北国际机场",
+      "english_name": "Nanchang Changbei International Airport",
+      "aliases": [
+        "ZSCN",
+        "KHN"
+      ],
+      "region": "江西 · 南昌",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSCN",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.caac.gov.cn/XWZX/DFDT/201112/t20111216_22517.html",
+        "https://www.caac.gov.cn/XWZX/DFDT/200902/t20090216_19673.html",
+        "https://www.caac.gov.cn/PHONE/XWZX/HYDT/200909/t20090915_17387.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-525775",
+      "name": "南昌瑶湖机场",
+      "local_name": "南昌瑶湖机场",
+      "english_name": "Nanchang Yaohu Airport",
+      "aliases": [
+        "ZSYH",
+        "YHJ"
+      ],
+      "region": "江西 · 南昌",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "ZSYH",
+      "reason": "按通用航空场景收录。",
+      "sources": [
+        "https://nchdz.nc.gov.cn/ncgxq/tajybl/202504/fd35fc75cdc843bcabf74b64c426e7b3.shtml",
+        "https://www.caac.gov.cn/XWZX/DFDT/201812/t20181227_193684.html",
+        "https://jt.jxnews.com.cn/system/2026/04/29/031117881.shtml",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44159",
+      "name": "吉安井冈山机场",
+      "local_name": "吉安井冈山机场",
+      "english_name": "Ji'an Jinggangshan Airport",
+      "aliases": [
+        "ZSGS",
+        "JGS"
+      ],
+      "region": "江西 · 吉安",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSGS",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.cah.com.cn/content/2023/01-29/7023160021185728512.html",
+        "https://m.airchina.com.cn/c/invoke/bdgl/jgs%40pgzhcn",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-315853",
+      "name": "宜春明月山机场",
+      "local_name": "宜春明月山机场",
+      "english_name": "Yichun Mingyueshan Airport",
+      "aliases": [
+        "ZSYC",
+        "YIC"
+      ],
+      "region": "江西 · 宜春",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSYC",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.cah.com.cn/content/2023/01-26/7023160515631255552.html",
+        "https://www.cah.com.cn/content/2023/06-29/7079995565630558208.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-354722",
+      "name": "赣州瑞金机场",
+      "local_name": "赣州瑞金机场",
+      "english_name": "Ganzhou Ruijin Airport",
+      "aliases": [
+        "ZSRJ",
+        "JRJ"
+      ],
+      "region": "江西 · 赣州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSRJ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.ganzhou.gov.cn/gzszf/c100022/202509/a63c00a6c26c400e804a99d5b0254883.shtml",
+        "https://dpc.ganzhou.gov.cn/gzsfgw/benwei/202603/b76d520ef0b64e4e811bdb526bf19036.shtml",
+        "https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=16660",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-31769",
+      "name": "赣州黄金机场",
+      "local_name": "赣州黄金机场",
+      "english_name": "Ganzhou Huangjin Airport",
+      "aliases": [
+        "ZSGZ",
+        "KOW"
+      ],
+      "region": "江西 · 赣州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSGZ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.cah.com.cn/content/2023/01-30/7023159843468873728.html",
+        "https://chinaairports.org.cn/ds/23065825ff.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-525774",
+      "name": "丽水机场",
+      "local_name": "丽水机场",
+      "english_name": "Lishui Airport",
+      "aliases": [
+        "ZSLI",
+        "LIJ"
+      ],
+      "region": "浙江 · 丽水",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSLI",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.zjairports.com/newNewsinfor.html?id=2945&type=2",
+        "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/zwdt/202508/t20250813_6991078.htm",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-31658",
+      "name": "台州路桥机场",
+      "local_name": "台州路桥机场",
+      "english_name": "Taizhou Luqiao Airport",
+      "aliases": [
+        "ZSLQ",
+        "HYN"
+      ],
+      "region": "浙江 · 台州",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSLQ",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.zjairports.com/newMemberInfo.html?id=30",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-557189",
+      "name": "台州湾新区通用机场",
+      "local_name": "台州湾新区通用机场",
+      "english_name": "Taizhou Bay General Airport",
+      "aliases": [
+        "TZGA"
+      ],
+      "region": "浙江 · 台州湾",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "TZGA",
+      "reason": "台州湾通用机场。TZGA 是游戏内码，和台州路桥分列。",
+      "sources": [
+        "https://tz.zjol.com.cn/tzxw/202510/t20251012_31280326.shtml",
+        "https://tidenews.com.cn/news.html?id=2725645",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-32672",
+      "name": "温州龙湾国际机场",
+      "local_name": "温州龙湾国际机场",
+      "english_name": "Wenzhou Longwan International Airport",
+      "aliases": [
+        "ZSWZ",
+        "WNZ"
+      ],
+      "region": "浙江 · 温州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSWZ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.wzair.cn/gywm/jcgk/index.html?_rand=1782196819795&rxLoad=1",
+        "https://www.wzair.cn/zygg/ztbgg/2022/03/02/297588.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-31714",
+      "name": "衢州机场",
+      "local_name": "衢州机场",
+      "english_name": "Quzhou Airport",
+      "aliases": [
+        "ZSJU",
+        "JUZ"
+      ],
+      "region": "浙江 · 衢州",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSJU",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3017/site/attach/0/4a5871b55cfe49ce845333a70aea9725.pdf#page=5",
+        "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3017/site/attach/0/4a5871b55cfe49ce845333a70aea9725.pdf#page=83",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-30834",
+      "name": "七美机场",
+      "local_name": "七美機場",
+      "english_name": "Qimei Airport",
+      "aliases": [
+        "RCCM",
+        "CMJ"
+      ],
+      "region": "澎湖 · 七美",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCCM",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.mkport.gov.tw/Qimei/Service/airport01.aspx",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5529",
+      "name": "望安机场",
+      "local_name": "望安機場",
+      "english_name": "Wangan Airport",
+      "aliases": [
+        "RCWA",
+        "WOT"
+      ],
+      "region": "澎湖 · 望安",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCWA",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.mkport.gov.tw/Wangan/Service/airport01.aspx",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5524",
+      "name": "澎湖机场",
+      "local_name": "澎湖機場",
+      "english_name": "Penghu Airport",
+      "aliases": [
+        "RCQC",
+        "MZG"
+      ],
+      "region": "澎湖 · 湖西",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCQC",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.mkport.gov.tw/DefPage/index.aspx?MenuID=7A216129C10C7C62",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-316774",
+      "name": "三明沙县机场",
+      "local_name": "三明沙县机场",
+      "english_name": "Sanming Shaxian Airport",
+      "aliases": [
+        "ZSSM",
+        "SQJ"
+      ],
+      "region": "福建 · 三明",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSSM",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.smsxairport.com/pages_19/",
+        "https://yjt.fujian.gov.cn/zwgk/zfxxgk/zfxxgkml/yjgl/202406/t20240617_6468552.htm",
+        "https://www.caac.gov.cn/PHONE/XWZX/HYDT/201603/t20160309_29573.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-32683",
+      "name": "武夷山机场",
+      "local_name": "武夷山机场",
+      "english_name": "Wuyishan Airport",
+      "aliases": [
+        "ZSWY",
+        "WUS"
+      ],
+      "region": "福建 · 南平",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSWY",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/kagk/201508/t20150831_2444013.htm",
+        "https://ggzy.np.gov.cn/npztbold/AttachStorage/ZTBFileStorage/202109/ZBTuZhi/d7ba835b-0f76-4ebd-8e47-75093df0fc0b/ZJWJ/0%E5%88%9D%E6%AD%A5%E8%AE%BE%E8%AE%A1%E6%80%BB%E8%AF%B4%E6%98%8E.pdf#page=19",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-27215",
+      "name": "厦门高崎国际机场",
+      "local_name": "厦门高崎国际机场",
+      "english_name": "Xiamen Gaoqi International Airport",
+      "aliases": [
+        "ZSAM",
+        "XMN"
+      ],
+      "region": "福建 · 厦门 · 湖里",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSAM",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.xiamenairport.com.cn/gywm/gywm.aspx",
+        "https://www.xiamenairport.com.cn/gywm/gywm-fzjc.aspx",
+        "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-337834",
+      "name": "厦门翔安国际机场",
+      "local_name": "厦门翔安国际机场",
+      "english_name": "Xiamen Xiang'an International Airport",
+      "aliases": [
+        "XMAA"
+      ],
+      "region": "福建 · 厦门 · 翔安",
+      "category": "民用",
+      "status": "预览",
+      "scene_id": "XMAA",
+      "reason": "厦门转场前预览。XMAA 是游戏内码，旧影像记录建设期场址。",
+      "sources": [
+        "https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm",
+        "https://xxzx.fujian.gov.cn/jjxx/zdxm/202201/t20220105_5807254.htm",
+        "https://www.investxiamen.org.cn/detail/8832.html",
+        "https://www.fjdaily.com/app/content/2023-08/06/content_1996678.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-31705",
+      "name": "泉州晋江国际机场",
+      "local_name": "泉州晋江国际机场",
+      "english_name": "Quanzhou Jinjiang International Airport",
+      "aliases": [
+        "ZSQZ",
+        "JJN"
+      ],
+      "region": "福建 · 泉州 · 晋江",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSQZ",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://fgw.quanzhou.gov.cn/zwgk/zfxxgkzl/xxgkml/tajybl/202410/P020241111626290140454.pdf#page=2",
+        "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/kaglc/kagk/201508/t20150831_2444008.htm",
+        "https://www.jinjiang.gov.cn/xxgk/zfxxgkzl/bmzfxxgk/zrzyj/zfxxgkml/202211/P020221121615582389329.pdf#page=47",
+        "https://fgw.quanzhou.gov.cn/zwgk/gzdt/202112/t20211207_2666302.htm",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-44227",
+      "name": "福州义序机场",
+      "local_name": "福州义序机场",
+      "english_name": "Fuzhou Yixu Airport",
+      "aliases": [
+        "YIXU"
+      ],
+      "region": "福建 · 福州 · 仓山",
+      "category": "历史",
+      "status": "历史训练",
+      "scene_id": "YIXU",
+      "reason": "游戏保留历史训练布局，资料按旧民航场址收录。",
+      "sources": [
+        "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-27217",
+      "name": "福州长乐国际机场",
+      "local_name": "福州长乐国际机场",
+      "english_name": "Fuzhou Changle International Airport",
+      "aliases": [
+        "ZSFZ",
+        "FOC"
+      ],
+      "region": "福建 · 福州 · 长乐",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZSFZ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/flsxkmh/202606/t20260624_7166942.htm",
+        "https://www.fujian.gov.cn/xwdt/tpxx/202609/t20260917_7214511.htm",
+        "https://fzxq.fuzhou.gov.cn/xxgk/xqyw/tpxw/202401/t20240125_4767008.htm",
+        "https://www.fzcl.gov.cn/xjwz/ztzl/clpfw/fzdt/202210/t20221011_4448982.htm",
+        "https://www.fzcl.gov.cn/xjwz/zwgk/zfxxgkzdgz/hjbh/jsxmhjyxpj/202007/P020200706631931168915.pdf#page=22",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-44234",
+      "name": "龙岩连城冠豸山机场",
+      "local_name": "龙岩连城冠豸山机场",
+      "english_name": "Longyan Guanzhishan Airport",
+      "aliases": [
+        "ZSLO",
+        "LCX"
+      ],
+      "region": "福建 · 龙岩",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZSLO",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.caac.gov.cn/XXGK/XXGK/JYTNDF/202201/t20220112_210864.html",
+        "https://www.longyan.gov.cn/hd/hygq/202603/t20260325_2283344.htm",
+        "https://www.longyan.gov.cn/hd/zxft/wqhg/tjj_240919/",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5530",
+      "name": "花莲航空站",
+      "local_name": "花蓮航空站",
+      "english_name": "Hualien Airport",
+      "aliases": [
+        "RCYU",
+        "HUN"
+      ],
+      "region": "花莲 · 新城",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "RCYU",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://www.hulairport.gov.tw/HualienAirport?program=170",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5510",
+      "name": "金门航空站",
+      "local_name": "金門航空站",
+      "english_name": "Kinmen Shangyi Airport",
+      "aliases": [
+        "RCBS",
+        "KNH"
+      ],
+      "region": "金门 · 金湖",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCBS",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.kma.gov.tw/Child/About/3.htm",
+        "https://www.kma.gov.tw/Mobile/about/about.aspx",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-26535",
+      "name": "香港国际机场",
+      "local_name": "香港國際機場",
+      "english_name": "Hong Kong International Airport",
+      "aliases": [
+        "VHHH",
+        "HKG"
+      ],
+      "region": "香港 · 赤鱲角",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "VHHH",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.hongkongairport.com/en/about-us/",
+        "https://www.legco.gov.hk/yr2023/chinese/counmtg/papers/cm20230705-sp058-c.pdf#page=83",
+        "https://www.hongkongairport.com/en/the-airport/hkia-at-a-glance/fact-figures.page?componentID=1502363717974&submit=true",
+        "https://www.hongkongairport.com/iwov-resources/html/hkairportnews/2024issue199/hkairportnews2024issue199.pdf#page=5",
+        "https://www.hongkongairport.com/tc/media-centre/press-release/2026/pr_1868",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-5521",
+      "name": "马祖北竿机场",
+      "local_name": "馬祖北竿機場",
+      "english_name": "Matsu Beigan Airport",
+      "aliases": [
+        "RCMT",
+        "MFK"
+      ],
+      "region": "马祖 · 北竿",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCMT",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://msa.gov.tw/airport-info/75",
+        "https://msa.gov.tw/airport-info/66",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5513",
+      "name": "马祖南竿机场",
+      "local_name": "馬祖南竿機場",
+      "english_name": "Matsu Nangan Airport",
+      "aliases": [
+        "RCFG",
+        "LZN"
+      ],
+      "region": "马祖 · 南竿",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCFG",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://msa.gov.tw/airport-info/75",
+        "https://msa.gov.tw/airport-info/66",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5516",
+      "name": "高雄国际机场",
+      "local_name": "高雄國際機場",
+      "english_name": "Kaohsiung International Airport",
+      "aliases": [
+        "RCKH",
+        "KHH"
+      ],
+      "region": "高雄 · 小港",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "RCKH",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://www.kia.gov.tw/filearea/history.html",
+        "https://kianewterminal.kia.gov.tw/",
+        "https://cdprc.ey.gov.tw/File/6963143B5C92173B?A=C#page=139",
+        "https://www.kia.gov.tw/filearea/exhibition.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-507470",
+      "name": "虎尾无人机试验场",
+      "local_name": "虎尾無人機試驗場",
+      "english_name": "Taiwan Formosa UAV Association Testing Grounds",
+      "aliases": [],
+      "region": "台湾 · 云林",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "特种飞行活动场地，未核实常规固定翼机场条件。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-325220",
+      "name": "虎尾飞行场旧址",
+      "local_name": "虎尾飛行場舊址",
+      "english_name": "Huwei Airstrip",
+      "aliases": [],
+      "region": "台湾 · 云林",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-337840",
+      "name": "埔里虎头山滑翔场",
+      "local_name": "埔里虎頭山滑翔場",
+      "english_name": "Puli - Hutoushan Gliderport",
+      "aliases": [],
+      "region": "台湾 · 南投",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "特种飞行活动场地，未核实常规固定翼机场条件。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-429864",
+      "name": "关山飞行场",
+      "local_name": "關山飛行場",
+      "english_name": "Guanshan Airstrip",
+      "aliases": [],
+      "region": "台湾 · 台东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-326577",
+      "name": "太麻里场址",
+      "local_name": "太麻里場址",
+      "english_name": "Taimali Airport",
+      "aliases": [],
+      "region": "台湾 · 台东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5525",
+      "name": "志航机场",
+      "local_name": "志航機場",
+      "english_name": "Chihhang Air Base",
+      "aliases": [],
+      "region": "台湾 · 台东",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-338584",
+      "name": "乌日飞行场",
+      "local_name": "烏日飛行場",
+      "english_name": "Wuri Weihui Airfield",
+      "aliases": [],
+      "region": "台湾 · 台中",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "轻型航空活动场地，未设独立起降场景。",
+      "sources": [
+        "https://www.caa.gov.tw/NewsPublish-Content.aspx?a=381&lang=1&nid=2384",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-32487",
+      "name": "台中水湳机场",
+      "local_name": "臺中水湳機場",
+      "english_name": "Taichung Shuinan Airport",
+      "aliases": [],
+      "region": "台湾 · 台中",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-593418",
+      "name": "石冈 AsiaTec 场址",
+      "local_name": "石岡 AsiaTec 場址",
+      "english_name": "AsiaTec Airport",
+      "aliases": [],
+      "region": "台湾 · 台中",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-520332",
+      "name": "台南公路场地",
+      "local_name": "臺南公路場地",
+      "english_name": "Highway site · TW-TNQ",
+      "aliases": [],
+      "region": "台湾 · 台南",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "公路类名录记录，未核实独立民航场站。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-325271",
+      "name": "归仁机场",
+      "local_name": "歸仁機場",
+      "english_name": "Guiren Airport / Guiren Army Airfield",
+      "aliases": [],
+      "region": "台湾 · 台南",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-325266",
+      "name": "嘉义公路场地",
+      "local_name": "嘉義公路場地",
+      "english_name": "Highway site · TW-CYQ",
+      "aliases": [],
+      "region": "台湾 · 嘉义",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "公路类名录记录，未核实独立民航场站。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-325221",
+      "name": "宜兰飞行场旧址",
+      "local_name": "宜蘭飛行場舊址",
+      "english_name": "Ilan Airfield",
+      "aliases": [],
+      "region": "台湾 · 宜兰",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-340646",
+      "name": "东港水上飞行场旧址",
+      "local_name": "東港水上飛行場舊址",
+      "english_name": "Donggang Seaplane Base",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-337826",
+      "name": "大鹏湾轻航场",
+      "local_name": "大鵬灣輕航場",
+      "english_name": "Dapeng Bay Ultralightport",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "轻型航空活动场地，未设独立起降场景。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5511",
+      "name": "屏东机场",
+      "local_name": "屏東機場",
+      "english_name": "Pingtung Air Force Base",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-5526",
+      "name": "屏东航空站",
+      "local_name": "屏東航空站",
+      "english_name": "Pingtung Air Force Base North",
+      "aliases": [
+        "屏东民航站"
+      ],
+      "region": "台湾 · 屏东",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "屏东航空站已停止民航运营，保留原民航场站的历史条目。",
+      "sources": [
+        "https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-337831",
+      "name": "赛嘉皆豪轻航场",
+      "local_name": "賽嘉皆豪輕航場",
+      "english_name": "Saijia Jiehao Ultralightport",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "轻型航空活动场地，未设独立起降场景。",
+      "sources": [
+        "https://www.caa.gov.tw/NewsPublish-Content.aspx?a=381&lang=1&nid=2384",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-429861",
+      "name": "赛嘉飞行伞场",
+      "local_name": "賽嘉飛行傘場",
+      "english_name": "PIngtung Saijia Paragliding Field",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "特种飞行活动场地，未核实常规固定翼机场条件。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-594130",
+      "name": "里港东飞行场",
+      "local_name": "里港東飛行場",
+      "english_name": "Ligang East Airfield",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-594129",
+      "name": "里港西飞行场",
+      "local_name": "里港西飛行場",
+      "english_name": "Ligang West Airfield",
+      "aliases": [],
+      "region": "台湾 · 屏东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-520331",
+      "name": "彰化公路场地",
+      "local_name": "彰化公路場地",
+      "english_name": "Highway site · TW-CHA",
+      "aliases": [],
+      "region": "台湾 · 彰化",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "公路类名录记录，未核实独立民航场站。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-507469",
+      "name": "溪州飞行场",
+      "local_name": "溪州飛行場",
+      "english_name": "Xizhou Airfield",
+      "aliases": [],
+      "region": "台湾 · 彰化",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-507471",
+      "name": "王功飞行场",
+      "local_name": "王功飛行場",
+      "english_name": "Wanggong Airfield",
+      "aliases": [],
+      "region": "台湾 · 彰化",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-507434",
+      "name": "顺风飞行场",
+      "local_name": "順風飛行場",
+      "english_name": "Shunfeng Flying Club",
+      "aliases": [],
+      "region": "台湾 · 彰化",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "轻型航空活动场地，未设独立起降场景。",
+      "sources": [
+        "https://www.caa.gov.tw/NewsPublish-Content.aspx?a=381&lang=1&nid=2384",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5523",
+      "name": "新竹机场",
+      "local_name": "新竹機場",
+      "english_name": "Hsinchu Air Base",
+      "aliases": [],
+      "region": "台湾 · 新竹",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-42430",
+      "name": "八德怀生机场",
+      "local_name": "八德懷生機場",
+      "english_name": "Bade Huaisheng Airport",
+      "aliases": [],
+      "region": "台湾 · 桃园",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-42428",
+      "name": "桃园公路场地旧录",
+      "local_name": "桃園公路場地舊錄",
+      "english_name": "Highway site · TW-TAO",
+      "aliases": [],
+      "region": "台湾 · 桃园",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-32199",
+      "name": "桃园旧场址",
+      "local_name": "桃園舊場址",
+      "english_name": "Taoyuan Air Base",
+      "aliases": [],
+      "region": "台湾 · 桃园",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-337833",
+      "name": "万荣飞行伞场",
+      "local_name": "萬榮飛行傘場",
+      "english_name": "Wanrong Paraglider Base",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "特种飞行活动场地，未核实常规固定翼机场条件。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44574",
+      "name": "佳山机场",
+      "local_name": "佳山機場",
+      "english_name": "Hualien (Chiashan) Air Base",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-593420",
+      "name": "凤林 Palicanlian 场址",
+      "local_name": "鳳林 Palicanlian 場址",
+      "english_name": "Palicanlian Airstrip",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337830",
+      "name": "凤林飞行场",
+      "local_name": "鳳林飛行場",
+      "english_name": "Fenglin Airstrip",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-553655",
+      "name": "太鲁阁飞行伞场",
+      "local_name": "太魯閣飛行傘場",
+      "english_name": "Hualien Taroko Paraglider Field",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "特种飞行活动场地，未核实常规固定翼机场条件。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-355928",
+      "name": "寿丰北轻航场",
+      "local_name": "壽豐北輕航場",
+      "english_name": "Shoufeng North Ultralightport",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337828",
+      "name": "寿丰轻航场",
+      "local_name": "壽豐輕航場",
+      "english_name": "Shoufeng Ultralightport",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337832",
+      "name": "明里滑翔场",
+      "local_name": "明里滑翔場",
+      "english_name": "Mingli Gliderport",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-508550",
+      "name": "瑞穗飞行场",
+      "local_name": "瑞穗飛行場",
+      "english_name": "Ruisui Airfield",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337829",
+      "name": "花东飞行场",
+      "local_name": "花東飛行場",
+      "english_name": "Huadong Airfield",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "轻型航空活动场地，未设独立起降场景。",
+      "sources": [
+        "https://www.caa.gov.tw/NewsPublish-Content.aspx?a=381&lang=1&nid=2384",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-355926",
+      "name": "花莲白云飞行场",
+      "local_name": "花蓮白雲飛行場",
+      "english_name": "Hualien Baiyun Airfield",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-515348",
+      "name": "花莲轻航场",
+      "local_name": "花蓮輕航場",
+      "english_name": "Hualien Ultralight Airport",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-355927",
+      "name": "蓝蜻蜓轻航场",
+      "local_name": "藍蜻蜓輕航場",
+      "english_name": "Lanqingting Ultralightport",
+      "aliases": [],
+      "region": "台湾 · 花莲",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5509",
+      "name": "冈山机场",
+      "local_name": "岡山機場",
+      "english_name": "Gangshan Air Force Base",
+      "aliases": [],
+      "region": "台湾 · 高雄",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-42429",
+      "name": "左营飞行场",
+      "local_name": "左營飛行場",
+      "english_name": "Zuoying Naval Airfield",
+      "aliases": [],
+      "region": "台湾 · 高雄",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-510539",
+      "name": "East Red 场址",
+      "local_name": "East Red Airport",
+      "english_name": "East Red Airport",
+      "aliases": [],
+      "region": "广东",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-32701",
+      "name": "兴宁机场",
+      "local_name": "兴宁机场",
+      "english_name": "Xingning Air Base",
+      "aliases": [],
+      "region": "广东 · 梅州",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44153",
+      "name": "梅县旧场址",
+      "local_name": "梅县旧场址",
+      "english_name": "Meixian Air Base",
+      "aliases": [],
+      "region": "广东 · 梅州",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-315143",
+      "name": "汕头外砂机场",
+      "local_name": "汕头外砂机场",
+      "english_name": "Shantou Waisha Airport",
+      "aliases": [],
+      "region": "广东 · 汕头",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "汕头外砂的民航运输业务于 2011 年转至揭阳潮汕机场。",
+      "sources": [
+        "https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-5674",
+      "name": "旧石垣空港",
+      "local_name": "旧石垣空港",
+      "english_name": "Ishigaki Airport",
+      "aliases": [
+        "石垣旧机场",
+        "旧石垣机场"
+      ],
+      "region": "日本 · 冲绳",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "旧客运场址。新石垣机场于 2013 年 3 月启用。",
+      "sources": [
+        "https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/017/228/01setisyusi.pdf#page=1",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-340645",
+      "name": "石垣辅助飞行场旧址",
+      "local_name": "石垣辅助飞行场旧址",
+      "english_name": "Ishigaki Auxiliary Field #1",
+      "aliases": [],
+      "region": "日本 · 冲绳",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-44240",
+      "name": "南昌青云谱机场",
+      "local_name": "南昌青云谱机场",
+      "english_name": "Nanchang Qingyunpu Airport",
+      "aliases": [],
+      "region": "江西 · 南昌",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-44241",
+      "name": "向塘机场",
+      "local_name": "向塘机场",
+      "english_name": "Nanchang Xiangtang Air Base",
+      "aliases": [],
+      "region": "江西 · 南昌",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44260",
+      "name": "樟树机场",
+      "local_name": "樟树机场",
+      "english_name": "Zhangshu Air Base",
+      "aliases": [],
+      "region": "江西 · 宜春",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44216",
+      "name": "新城机场",
+      "local_name": "新城机场",
+      "english_name": "Xincheng Air Base",
+      "aliases": [],
+      "region": "江西 · 赣州",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44239",
+      "name": "赣州黄金机场旧址",
+      "local_name": "赣州黄金机场旧址",
+      "english_name": "Former Ganzhou Huangjin Airport",
+      "aliases": [],
+      "region": "江西 · 赣州",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-42426",
+      "name": "武德飞行场旧址",
+      "local_name": "武德飛行場舊址",
+      "english_name": "Wude Airfield",
+      "aliases": [],
+      "region": "澎湖 · 马公",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-595940",
+      "name": "水门机场",
+      "local_name": "水门机场",
+      "english_name": "Shuimen Airbase",
+      "aliases": [],
+      "region": "福建 · 宁德",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44230",
+      "name": "惠安机场",
+      "local_name": "惠安机场",
+      "english_name": "Huian Air Base",
+      "aliases": [],
+      "region": "福建 · 泉州",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44261",
+      "name": "漳州龙溪机场",
+      "local_name": "漳州龙溪机场",
+      "english_name": "Zhangzhou Longxi Airport",
+      "aliases": [],
+      "region": "福建 · 漳州",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-356102",
+      "name": "漳浦机场",
+      "local_name": "漳浦机场",
+      "english_name": "Zhangpu Air Base",
+      "aliases": [],
+      "region": "福建 · 漳州",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-354535",
+      "name": "马尾飞行场旧址",
+      "local_name": "马尾飞行场旧址",
+      "english_name": "Mawei Airfield",
+      "aliases": [],
+      "region": "福建 · 福州",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-44236",
+      "name": "龙田机场",
+      "local_name": "龙田机场",
+      "english_name": "Longtian Air Base",
+      "aliases": [
+        "福清",
+        "福清龙田"
+      ],
+      "region": "福建 · 福清",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-611478",
+      "name": "启德旧场址",
+      "local_name": "啟德舊場址",
+      "english_name": "RAF Kai Tak",
+      "aliases": [],
+      "region": "香港 · 九龙",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-28112",
+      "name": "启德机场",
+      "local_name": "啟德機場",
+      "english_name": "Hong Kong International Airport Kai Tak",
+      "aliases": [
+        "启德",
+        "香港旧机场",
+        "Kai Tak"
+      ],
+      "region": "香港 · 九龙",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "1998 年 7 月，启德机场关闭，民航服务迁往赤鱲角。",
+      "sources": [
+        "https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-43191",
+      "name": "沙田飞行场旧址",
+      "local_name": "沙田飛行場舊址",
+      "english_name": "Sha Tin Airfield",
+      "aliases": [],
+      "region": "香港 · 新界",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-26536",
+      "name": "石岗机场",
+      "local_name": "石崗機場",
+      "english_name": "Shek Kong Air Base",
+      "aliases": [],
+      "region": "香港 · 新界",
+      "category": "军用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-339142",
+      "name": "粉岭飞行场旧址",
+      "local_name": "粉嶺飛行場舊址",
+      "english_name": "Fanling Airstrip",
+      "aliases": [],
+      "region": "香港 · 新界",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    }
+  ]
+}

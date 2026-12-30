@@ -29,7 +29,7 @@ class CivicSolids {
     void add(const Json& entry,std::ifstream* binary){
         const Geo origin{entry.at("lat").get<double>(),entry.at("lon").get<double>(),
                          entry.at("base").get<double>()};
-        if(!(origin.lat>=21. && origin.lat<=29. && origin.lon>=115. && origin.lon<=125.
+        if(!(origin.lat>=21. && origin.lat<29. && origin.lon>=113.75 && origin.lon<125.
                 && origin.alt>=-100. && origin.alt<=6000.))
             throw std::runtime_error("Invalid landmark anchor");
         const auto n=binary?entry.at("solids").at(1).get<size_t>():entry.at("hulls").size();

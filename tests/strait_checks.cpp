@@ -51,6 +51,20 @@ void extent(const std::string& root){
     if(width==12){
         const auto margin=relative({24.4,t.chart_west(),0.},{24.4,114.+14./60.,0.}).horizontal();
         require(margin>30000. && margin<50000.,"Heyuan margin");
+        if(t.north_limit()>29.){
+            require(t.coarse(true).size()==901*639,"Approach overview height");
+            for(int lon=t.west();lon<125;++lon){
+                auto chart=t.region(lon,28,1,2);
+                for(unsigned sample=0;sample<900;sample+=12){
+                    const auto x=lon+sample/900.;
+                    const auto y=29.+(sample%456)/900.;
+                    require(std::abs(t.elevation(29.,x)-t.elevation(29.-1e-10,x))<.001,"North join");
+                    require(std::abs(t.overview(y,x)-t.elevation(y,x))<.001,"Approach far terrain");
+                    require(std::abs(t.elevation(y,x)-chart[(900+sample%456)*901+sample])<.001,"Near and physical terrain");
+                }
+            }
+            require(t.contains(29.5,118.) && !t.contains(29.51,118.),"Approach clipping");
+        }
         require(t.surface(23.746777,114.695448)>10. && t.surface(24.376142,114.488513)>50.,
                 "Missing elevation in western Guangdong");
         std::cout<<"Western chart margin "<<margin<<" m ";

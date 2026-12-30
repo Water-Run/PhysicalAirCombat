@@ -71,6 +71,7 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
+    terrain.ground_material.set_shader_parameter("room_use",air.get("room_use",Vector3.ONE))
     decks.sync(geo,air)
     landmarks.sync(geo,air)
     lamps.sync(geo,air,terrain)

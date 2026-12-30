@@ -70,7 +70,9 @@ def main():
     buckets = defaultdict(list)
     summary = Counter()
     seen = set()
-    for filename in ("fujian-261225.osm.pbf","taiwan-261225.osm.pbf"):
+    from map_edges import SOURCES
+    for pbf in SOURCES:
+        filename=pbf.name
         for code,geom in outlines(args.source/filename):
             if geom in seen:continue
             seen.add(geom)

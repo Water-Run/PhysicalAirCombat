@@ -18,11 +18,15 @@ class TerrainPlanTests(unittest.TestCase):
     def setUpClass(cls):
         cls.region = json.loads(plan_terrain.DEFAULT_REGION.read_text(encoding="utf-8"))
         cls.plan = plan_terrain.build_plan(cls.region)
+        cls.bounds = cls.region["bounds_deg"]
+        cls.width = cls.bounds["east"]-cls.bounds["west"]
+        cls.height = cls.bounds["north"]-cls.bounds["south"]
         cls.chunks = {c["base_path"]: c for c in cls.plan["chunks_1deg"]}
 
     def test_directory_split_and_width_transition(self):
         self.assertEqual(self.plan["directories_10deg"], ["e110n20", "e120n20"])
-        self.assertEqual(len(self.chunks), 80)
+        self.assertIn((self.width,self.height), ((10,8),(12,8)))
+        self.assertEqual(len(self.chunks), self.width*self.height)
         self.assertIn("e110n20/e119n22", self.chunks)
         south = self.chunks["e120n20/e120n21"]
         north = self.chunks["e120n20/e120n22"]
@@ -34,7 +38,8 @@ class TerrainPlanTests(unittest.TestCase):
 
     def test_decode_every_bucket_and_cover_each_eighth_degree_once(self):
         # Independently decode each ID. Split 1/4° buckets into two 1/8° cells.
-        self.assertEqual(self.plan["bucket_count"], 2880)
+        rows = sum(64 if y<22 else 32 for y in range(self.bounds["south"],self.bounds["north"]))
+        self.assertEqual(self.plan["bucket_count"], self.width*rows)
         self.assertEqual(self.plan["bucket_height_deg"], 0.125)
         cells = set()
         for chunk in self.plan["chunks_1deg"]:
@@ -50,12 +55,13 @@ class TerrainPlanTests(unittest.TestCase):
                     cell = (lon * 8 + x * width + dx, lat * 8 + y)
                     self.assertNotIn(cell, cells)
                     cells.add(cell)
-        expected = {(x, y) for x in range(115 * 8, 125 * 8) for y in range(21 * 8, 29 * 8)}
+        expected = {(x, y) for x in range(self.bounds["west"] * 8, self.bounds["east"] * 8)
+                    for y in range(self.bounds["south"] * 8, self.bounds["north"] * 8)}
         self.assertEqual(cells, expected)
 
     def test_unsupported_bounds_are_rejected(self):
-        for patch in ({"south": -1}, {"west": 115.5}, {"east": 115}, {"north": 63},
-                      {"west": True}, {"north": 21}, {"east": 181}):
+        for patch in ({"south": -1}, {"west": 115.5}, {"east": self.bounds["west"]}, {"north": 63},
+                      {"west": True}, {"north": self.bounds["south"]}, {"east": 181}):
             region = dict(self.region, bounds_deg={**self.region["bounds_deg"], **patch})
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 plan_terrain.build_plan(region)
@@ -65,7 +71,7 @@ class TerrainPlanTests(unittest.TestCase):
             cmd = [sys.executable, "-B", str(ROOT / "tools" / "plan_terrain.py"),
                    "--output", "nested/manifest.json"]
             run = subprocess.run(cmd, cwd=folder, check=True, capture_output=True, text=True)
-            self.assertIn("80 chunks | 2880 buckets", run.stdout)
+            self.assertIn(f"{len(self.chunks)} chunks | {self.plan['bucket_count']} buckets", run.stdout)
             output = Path(folder) / "nested" / "manifest.json"
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), self.plan)
 

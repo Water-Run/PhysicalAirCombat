@@ -109,3 +109,80 @@ vec3 estate_roof(vec2 metres,vec2 extent,float finish) {
     membrane*=1.+details*(.78*edge-.47*parapet-.18*seam);
     return mix(membrane,vec3(.386,.389,.366)-(.113+.18*grills)*vent,details*plant);
 }
+
+// The three factors describe expected occupancy in homes, workplaces
+// and public halls. Their day/night enable signal still comes from the sun.
+uniform vec3 room_use=vec3(1.);
+float suite_panel(vec2 p,vec2 half_extent,float blur){
+    vec2 panel=1.-smoothstep(half_extent-blur,half_extent+blur,abs(p));
+    return panel.x*panel.y;
+}
+
+// Intersect a sight line with a room in local facade metres. No atlas,
+// frame history or world-position hash is used. As one room approaches
+// a pixel, hand off to the same area-averaged glass used in the distance.
+// The virtual walls are visual details inside the exterior contact hull.
+void room_section(inout vec3 paint,inout vec3 watts,vec2 grid,vec2 metres,
+        vec3 eye,vec3 normal,vec3 vertical,float token,float kind,float glazing,float distance_m){
+    float front=abs(dot(eye,normal));
+    float mask=glazing*(1.-smoothstep(190.,670.,distance_m))*smoothstep(.09,.49,front);
+    if(mask>.006){
+        vec2 pixels=clamp(fwidth(grid),vec2(.002),vec2(1.));
+        float aa=max(pixels.x,pixels.y);
+        float weight=mask*(1.-smoothstep(.067,.225,aa));
+        vec3 horizontal=cross(vertical,normal);
+        if(weight>.003 && dot(horizontal,horizontal)>.53){
+            horizontal=normalize(horizontal);
+            vec2 slope=-vec2(dot(eye,horizontal),dot(eye,vertical))/max(front,.12);
+            float choice=room_seed(floor(grid),token);
+            float workplace=step(.5,kind);
+            float hall=step(1.5,kind);
+            float depth=mix(3.68+.93*choice,5.1+1.34*choice,workplace)+3.1*hall;
+            vec2 ray=slope*depth/max(metres,vec2(.81));
+            vec2 opening_uv=fract(grid);
+            vec2 reach=abs(step(vec2(0.),ray)-opening_uv)/max(abs(ray),vec2(.0001));
+            float t=min(1.,min(reach.x,reach.y));
+            vec2 hit=opening_uv+ray*t;
+            float rear=step(.9999,t);
+            float horizontal_wall=step(reach.y,reach.x)*(1.-rear);
+            float floor_part=horizontal_wall*step(hit.y,.5);
+            float ceiling=horizontal_wall-floor_part;
+            float side_part=(1.-rear)*(1.-horizontal_wall);
+            vec3 wall_tint=mix(vec3(.274,.205,.134),vec3(.17,.226,.264),choice);
+            vec3 rear_paint=mix(wall_tint,vec3(.227,.23,.196),workplace*.62);
+            float trim=1.-smoothstep(.017,.057+aa,min(hit.y,1.-hit.y));
+            vec3 room_colour=rear_paint*(1.-.54*trim)*(1.-.26*side_part);
+            float spill=1.-smoothstep(.01,.98,t);
+            vec2 deck=vec2(hit.x,t);
+            float seams=suite_panel(fract(deck*vec2(6.,3.))-.5,vec2(.475),min(.3,aa*1.9));
+            vec3 floor_paint=mix(vec3(.178,.113,.069),vec3(.105,.13,.149),workplace);
+            room_colour=mix(room_colour,floor_paint*(.78+.22*seams),floor_part);
+            float fixture=suite_panel(deck-vec2(.5,.61),vec2(.25,.05),aa);
+            room_colour=mix(room_colour,vec3(.339,.33,.307)*(.87+.14*seams+fixture*.6),ceiling);
+            // A rear partition, a picture frame and the storage panel
+            // behind it share the back plane. The desk stands in front.
+            float panel=suite_panel(hit-vec2(.65,.41),vec2(.148,.379),aa);
+            float frame=suite_panel(hit-vec2(.265,.602),vec2(.114,.098),aa);
+            room_colour=mix(room_colour,wall_tint*.47,rear*panel);
+            room_colour=mix(room_colour,vec3(.114,.143,.167),rear*frame);
+            float shelf_z=mix(.44,.7,choice);
+            vec2 shelf=opening_uv+shelf_z*ray;
+            float visible=step(shelf_z,t);
+            float top=suite_panel(shelf-vec2(.487,.267),vec2(.31,.028),aa);
+            float leg=suite_panel(vec2(abs(shelf.x-.487)-.278,shelf.y-.122),vec2(.018,.125),aa);
+            float monitor=suite_panel(shelf-vec2(.432,.39),vec2(.134,.087),aa);
+            float furniture=clamp(max(top,leg)+monitor*workplace,0.,1.)*visible;
+            room_colour=mix(room_colour,vec3(.059,.047,.036),furniture);
+            // Curtains are attached to the window, not to the viewer.
+            float curtain=(1.-workplace)*(1.-smoothstep(.057,.18+aa,min(opening_uv.x,1.-opening_uv.x)));
+            float shade=smoothstep(.58,.7,choice)*suite_panel(opening_uv-vec2(.5,.924),vec2(.49,.127),aa);
+            float blind=clamp(curtain+shade,0.,1.);
+            room_colour=mix(room_colour,vec3(.312,.303,.238),blind);
+            float response=(.57+.45*spill)*(1.-.48*furniture);
+            float lum=clamp((.36+dot(room_colour,vec3(1.36,1.83,.71)))*response,.16,1.63);
+            watts*=mix(1.,lum+ceiling*fixture*.59,weight);
+            vec3 transmitted=room_colour*(.32+.39*spill)*vec3(.75,.91,.96);
+            paint=mix(paint,transmitted,weight*(.54+.24*front));
+        }
+    }
+}

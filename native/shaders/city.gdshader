@@ -80,9 +80,11 @@ void fragment(){
         color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
         rough=mix(rough,.139+.086*stains.r,glass);
         metal=mix(metal,.036,glass);
-        float lit=room_light(night,occupied,room_detail,style<.5?.348:(style<1.5?.259:.118),UV,seed);
+        float lit=room_light(night,occupied,room_detail,style<.5?.348*room_use.x:(style<1.5?.259*room_use.y:.118*room_use.z),UV,seed);
         float tint=mix(.269,smoothstep(.86,.98,occupied),room_detail);
         bulb=glass*mix(vec3(1.,.447,.177),vec3(.618,.734,.963),tint)*lit*.162;
+        room_section(color,bulb,grid,vec2(2.67+seed*.924,3.17),VIEW,NORMAL,
+                     VIEW_MATRIX[1].xyz,seed,step(.5,style),glass,d);
         color*=.69+.31*smoothstep(-1.,4.1,UV.y);
     }
     color*=.846+.221*stains.r+.085*(stains.a-.5)*fine;

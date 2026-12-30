@@ -1011,25 +1011,28 @@ func _airfields()->void:
         var pane=app.home.reader.get_node("AirfieldGuide")
         var tag:="field-"+str(f.id)+"-"+str(f.end)
         if not ensure(pane.picture.texture!=null and pane.chart.packet.selected_runway==i,"missing airport "+tag):return
-        if not ensure(pane.chart_area.size.x>pane.picture.size.x and pane.chart_area.end.x<=pane.picture.position.x,"map must lead "+tag):return
+        if not ensure(pane.model_picture.texture!=null and pane.model_picture.size.x>pane.picture.size.x and pane.model_picture.get_rect().end.x<=pane.picture.position.x and not pane.chart.visible,"airport model must lead "+tag):return
         await grab(tag,3)
-        for label in pane.readout.get_children():
+        for label in pane.body.get_children():
             if label.has_meta("body_copy"):
                 print("BODY ",tag," ",label.get_line_count()," / ",label.get_visible_line_count()," h ",label.size.y)
                 if not ensure(label.get_line_count()<=label.get_visible_line_count(),tag+" clipped paragraph"):return
-        if i in [0,9]:
-            pane.readout.get_node("ViewPhoto").pressed.emit()
+        if i in [0,4,9] or f.id=="XMAA":
+            pane.body.get_node("AirportModelZoom").pressed.emit()
+            if not ensure(pane.full_photo.visible,"model did not expand"):return
+            pane._display(0)
+            pane.body.get_node("AirportSatelliteZoom").pressed.emit()
             await grab(tag+"-photo",3)
             pane._display(0)
             pane.readout.get_node("ViewChart").pressed.emit()
             await grab(tag+"-map",3)
-            pane.layer_buttons[1].pressed.emit()
+            pane.layer_buttons[0].pressed.emit()
             if not ensure(pane.chart.layer_index==0,"terrain toggle"):return
             pane._display(0)
             pane.layer_buttons[0].pressed.emit()
             if not ensure(pane.chart.layer_index==1,"aerial toggle"):return
-        if str(f.end)=="05R":
-            pane.readout.get_node("Runway05L").pressed.emit()
+        if str(f.end)=="05R" and f.id=="RCTP":
+            pane.body.get_node("Runway05L").pressed.emit()
             await get_tree().process_frame
             if not ensure(app.home.entry=="map/8","neighbouring runway not selected"):return
     if not ensure(app.selection==plan,"viewing an airport changed the flight plan"):return
@@ -1826,6 +1829,7 @@ func _satellite()->void:
     app.home._pick_entry("map/0")
     await grab("satellite-inset",4)
     var gui=app.home.reader.get_node("AirfieldGuide")
+    gui._display(2)
     var chart=gui.chart
     chart.layer(1)
     if not ensure(chart.chart.get_shader_parameter("has_region"),"regional satellite missing"):return

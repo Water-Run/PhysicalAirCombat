@@ -82,7 +82,7 @@ def clear_housing(rows,buildings,fixtures,origin,report):
     return np.delete(buildings,ids[conflict],axis=0)
 
 
-def district(record, reserves, rails, pieces):
+def district(record, reserves, rails, pieces, *, source=CITY):
     key=record["key"]
     base=OUTPUT/key
     raw=(SPOOLS/(key+".bin")).read_bytes()
@@ -95,12 +95,12 @@ def district(record, reserves, rails, pieces):
     incoming=np.frombuffer(raw,FORMAT)
     selection=reserves.available(incoming["xy"])
     rows=incoming[selection]
-    with (CITY/(key+".blocks")).open("rb") as stream:
+    with (source/(key+".blocks")).open("rb") as stream:
         tag,count,*origin=struct.unpack("<4sI4d",stream.read(40))
         if tag!=b"BL01" or count!=record["boxes"]:raise ValueError(key)
         blocks=np.fromfile(stream,"<f4",10*count).reshape(count,10)
     buildings=blocks[blocks[:,9]<2.]
-    report=json.loads((CITY/(key+".json")).read_text("utf8"))
+    report=json.loads((source/(key+".json")).read_text("utf8"))
     stats=report["stats"]
     # Ground and raised rows already have a single physical owner. Check
     # pier candidates in the common frame before converting to district axes.

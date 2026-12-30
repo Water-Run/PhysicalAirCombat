@@ -15,6 +15,8 @@ import numpy as np
 from strait_pages import CITY, ROOT, WEST, NORTH, WIDTH, HEIGHT, STEP, Pages, Reader, verify_source
 
 
+from strait_pages import WATER_TAG, WATER_COLUMN
+
 W,H=WIDTH*STEP,HEIGHT*STEP
 
 
@@ -70,10 +72,10 @@ def evidence(cache):
 def intervals(path):
     with path.open("rb") as f:
         header=f.read(36)
-        if struct.unpack("<4sII3d",header)!=(b"WT02",W,H,WEST,NORTH,STEP):
+        if struct.unpack("<4sII3d",header)!=(WATER_TAG,W,H,WEST,NORTH,STEP):
             raise ValueError("Unsupported water archive")
         offsets=np.fromfile(f,"<u4",H+1)
-        edges=np.fromfile(f,"<u2")
+        edges=np.fromfile(f,WATER_COLUMN)
     if len(edges)!=offsets[-1] or np.any(offsets%2):raise ValueError("Broken wet interval")
     index=np.repeat(np.arange(H),np.diff(offsets).astype(int))*(W+1)+edges
     if np.any(np.diff(index)<=0):raise ValueError("Overlapping wet intervals")
@@ -139,15 +141,58 @@ def build(city,output,cells):
     dry=dry_only(cells,edges)
     selected=exclude_structures(dry,city) if len(dry) else dry
     if len(selected):selected=preserve_pavement(selected,city)
-    # The symmetric difference cancels touching boundaries. No selected
-    # cell is already wet, so no previous water can be removed.
+    total=update_cells(city,output,header,edges,selected,1)
+    print(len(cells),"surface river cells,",len(dry),"missing,",len(selected),"added,",total,"total")
+
+
+def dry_strips(city,output):
+    """Remove only wet cells overlapping a graded runway and its shoulder.
+
+    Test in metres at the centre of each cell, including its half diagonal
+    so oblique strips never get a wet corner. The small margin deliberately
+    excludes the approach corridor and does not fill offshore water.
+    """
+    from civic_geometry import scales
+    header,edges=intervals(city/"metro.water")
+    selected=[]
+    for field in json.loads((ROOT/"data/airfields.json").read_text("utf8")):
+        lat,lon=field["lat"],field["lon"]
+        east,north=scales(lat)
+        a=np.radians(field["heading"])
+        s,c=np.sin(a),np.cos(a)
+        u=field["length"]
+        margin=np.hypot(east,north)*.5/STEP+4.
+        x=(lon-WEST)*STEP
+        y=(NORTH-lat)*STEP
+        m=int(np.ceil((field["width"]*.5+margin)*STEP/min(east,north)))+2
+        dx=int(round(s*u/east*STEP))
+        dy=int(round(-c*u/north*STEP))
+        cols=np.arange(max(0,int(x)+min(dx,0)-m),min(W,int(x)+max(dx,0)+m+1))
+        rows=np.arange(max(0,int(y)+min(dy,0)-m),min(H,int(y)+max(dy,0)+m+1))
+        e=(cols+.5-x)*east/STEP
+        n=(y-.5-rows[:,None])*north/STEP
+        along=e*s+n*c
+        side=e*c-n*s
+        j,i=np.nonzero((along>=-margin)&(along<=u+margin)&(np.abs(side)<=field["width"]*.5+margin))
+        cells=rows[j]*(W+1)+cols[i]
+        wet=cells[np.searchsorted(edges,cells,side="right")%2==1]
+        if len(wet):print(field["id"],field["end"],len(wet),"overlapping water cells")
+        selected.extend(wet)
+    if selected:
+        update_cells(city,output,header,edges,np.unique(selected),-1)
+    return len(selected)
+
+
+def update_cells(city,output,header,edges,selected,sign):
+    # Symmetric difference cancels boundaries between adjacent cells.
+    # All additions are dry and all removals are wet on input.
     index,multiplicity=np.unique(np.r_[edges,selected,selected+1],return_counts=True)
     index=index[multiplicity%2==1]
     counts=np.bincount(index//(W+1),minlength=H)
     if np.any(counts%2) or len(counts)!=H:raise ValueError("Open water interval")
     column=index%(W+1)
     folded=column[1::2]-column[::2]
-    if folded.sum()!=len(selected)+(edges[1::2]-edges[::2]).sum():
+    if folded.sum()!=sign*len(selected)+(edges[1::2]-edges[::2]).sum():
         raise ValueError("Unexpected change in water area")
     output.mkdir(parents=True,exist_ok=True)
     offsets=np.r_[0,counts.cumsum()].astype("<u4")
@@ -164,11 +209,13 @@ def build(city,output,cells):
             if old is None and not hit.any():continue
             if old is not None:image=old.copy()
             else:image=np.zeros((STEP//2,STEP//2,1),np.uint8)
-            np.add.at(image[:,:,0],((v[hit]%STEP)//2,(u[hit]%STEP)//2),63)
+            op=np.add if sign>0 else np.subtract
+            op.at(image[:,:,0],((v[hit]%STEP)//2,(u[hit]%STEP)//2),63)
+            if image.max()>252:raise ValueError("Mismatched water atlas")
             pages.add(i,j,image)
     pages.save(output/"metro.grid")
-    (output/"metro.water").write_bytes(header+offsets.tobytes()+column.astype("<u2").tobytes())
-    print(len(cells),"surface river cells,",len(dry),"missing,",len(selected),"added,",folded.sum(),"total")
+    (output/"metro.water").write_bytes(header+offsets.tobytes()+column.astype(WATER_COLUMN).tobytes())
+    return int(folded.sum())
 
 
 if __name__=="__main__":
@@ -176,5 +223,9 @@ if __name__=="__main__":
     ap.add_argument("--city",type=Path,default=CITY)
     ap.add_argument("--output",type=Path,required=True)
     ap.add_argument("--cache",type=Path,default=ROOT/"local/cache")
+    ap.add_argument("--dry-strips",action="store_true",help="Remove wet runway cells in both simulation layers")
     args=ap.parse_args()
-    build(args.city,args.output,evidence(args.cache))
+    if args.dry_strips:
+        dry_strips(args.city,args.output)
+    else:
+        build(args.city,args.output,evidence(args.cache))

@@ -14,7 +14,8 @@ from metro_source import STAGE,admin_area
 BASE=city.ROOT
 OUTPUT=city.OUTPUT
 CENTRAL=[dict(key="fuzhou",lon=119.31,lat=26.057,width=32000,height=24000)]+city.REGIONS
-FIELDS=np.fromfile(BASE/"data/surface/classes.bin",np.uint8).reshape(8,10,300,300)
+from strait_pages import WEST,SOUTH,WIDTH,HEIGHT
+FIELDS=np.fromfile(BASE/"data/surface/classes.bin",np.uint8).reshape(HEIGHT,WIDTH,300,300)
 def extent(region):
     x,y=region["lon"],region["lat"]
     q=1.-.00669437999014*math.sin(math.radians(y))**2
@@ -63,8 +64,10 @@ def read_tile(key):
 def cover(xs,zs):
     lon=city.LON+(xs+.5-city.W*.5)*city.CELL/city.EAST
     lat=city.LAT-(zs+.5-city.H*.5)*city.CELL/city.NORTH
-    u=np.floor((lon-115.)*300.).astype(int)
-    v=np.floor((lat-21.)*300.).astype(int)
+    # Edge districts are rounded outward to a whole number of 4 m
+    # samples. Never wrap an outside column to the opposite map coast.
+    u=np.clip(np.floor((lon-WEST)*300.).astype(int),0,WIDTH*300-1)
+    v=np.clip(np.floor((lat-SOUTH)*300.).astype(int),0,HEIGHT*300-1)
     return FIELDS[v//300,u//300,v%300,u%300]
 
 def streets(catalog):

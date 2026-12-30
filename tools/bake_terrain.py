@@ -23,6 +23,7 @@ SEA = -6
 BOUNDS = json.loads((DATA/"strait.json").read_text("utf-8"))["bounds_deg"]
 WEST, SOUTH, EAST, NORTH = (BOUNDS[n] for n in ["west","south","east","north"])
 AIRFIELDS = json.loads((DATA/"airfields.json").read_text("utf-8"))
+PLANS = json.loads((ROOT/"tools/airfield_plans.json").read_text("utf-8"))["strips"]
 
 
 def fetch(block):
@@ -54,9 +55,25 @@ def flatten(h, lon, lat):
         forward = east*math.sin(theta)+north*math.cos(theta)
         right = east*math.cos(theta)-north*math.sin(theta)
         distance = np.hypot(np.maximum(0,np.maximum(-forward,forward-r["length"])), right)
-        t = np.clip((distance-320.)/440.,0,1)
-        t = t*t*(3.-2.*t)
+        # Cover the bilinear interpolation footprint of the wheels. The
+        # smallest strips have no parallel taxiway, and their shoulders
+        # must end before grading turns a nearby channel into dry land.
+        margin, blend = (195., 165.) if r["length"] < 1800 else (320., 440.)
+        plan = PLANS.get(r["id"]+"-"+r["end"], {})
+        blend = plan.get("blend",blend)
+        t = np.clip((distance-margin)/blend,0,1)
+        # Older elevation and water surveys predate some mountain cuttings
+        # and reclaimed aprons. Grade the whole fitted footprint. Inside
+        # both intervals the signed distances must be clamped to zero
+        # before taking their norm or a trough forms beneath the apron.
+        for start,end,left,side,apron_blend in plan.get("platforms",[]):
+            along = np.maximum(0,np.maximum(start-forward,forward-end))
+            across = np.maximum(0,np.maximum(left-right,right-side))
+            t = np.minimum(t,np.hypot(along,across)/apron_blend)
         window = h[y0:y1,x0:x1]
+        if r["length"] < 1800:
+            t[(window == SEA) & (distance > margin)] = 1.
+        t = t*t*(3.-2.*t)
         window[:] = np.rint(r["alt"]*(1-t)+window*t)
 
 
@@ -200,7 +217,7 @@ def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     DEST.mkdir(parents=True, exist_ok=True)
     pending = [(lon,lat) for lat in range(SOUTH,NORTH) for lon in range(WEST,EAST)]
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(3) as pool:
         files = list(pool.map(fetch,pending))
     manifest = DEST/"source.sha256"
     hashes = "".join(f"{digest}  {path.name}\n" for path,digest in files)

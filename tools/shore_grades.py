@@ -64,7 +64,8 @@ def land(source):
     """
     shapes=[]
     seen=set()
-    for key in ("fujian","taiwan"):
+    from map_edges import PROVINCES
+    for key in PROVINCES:
         path=source/(key+"-261225.osm.pbf")
         verify_source(path)
         reader=osmium.FileProcessor(str(path)).with_locations()

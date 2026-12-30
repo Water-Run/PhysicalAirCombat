@@ -41,4 +41,5 @@ func sample(convergence:float,air:Dictionary,wet:float)->void:
     if bands.is_empty():return
     set_shared(&"convergence",convergence)
     set_shared(&"wet",wet)
+    set_shared(&"room_use",air.get("room_use",Vector3.ONE))
     for key in [&"night",&"extinction",&"haze"]:set_shared(key,air[key])

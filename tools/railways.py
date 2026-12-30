@@ -18,6 +18,7 @@ import shapely
 from shapely import Polygon
 from bake_terrain import CACHE, DATA, R, foundation_grid, grid
 from strait_pages import verify_source
+from map_edges import SOURCES, contains, railway
 
 SOURCE = CACHE/"fujian-261225.osm.pbf"
 ISLAND = CACHE/"taiwan-261225.osm.pbf"
@@ -31,7 +32,7 @@ TRAIN,URBAN,FAST = range(3)
 
 
 def features(source):
-    """The two extracts overlap at the islands. OSM object IDs are global."""
+    """Neighbouring extracts share complete ways. OSM object IDs are global."""
     sources = [source] if isinstance(source, (str,Path)) else source
     seen=set()
     for path in sources:
@@ -39,6 +40,7 @@ def features(source):
                                     ("building","train_station"),("building","transportation"),("building","roof"))
         for entity in osmium.FileProcessor(str(path)).with_locations().with_filter(how):
             if not (entity.is_node() or entity.is_way()):continue
+            if entity.is_node() and (not entity.location.valid() or not contains(entity.lon,entity.lat)):continue
             key=(entity.is_node(),entity.id)
             if key in seen:continue
             seen.add(key)
@@ -114,7 +116,7 @@ def collect(source):
             continue
         if not way.is_way():continue
         if t.get("building") in ("train_station","transportation","roof") and way.is_closed():
-            vertices=[((p.lon-119.)*EAST,(26.-p.lat)*NORTH) for p in way.nodes if p.location.valid()]
+            vertices=[((p.lon-119.)*EAST,(26.-p.lat)*NORTH) for p in way.nodes if p.location.valid() and contains(p.lon,p.lat)]
             if len(vertices)>3:
                 poly=Polygon(vertices)
                 if poly.is_valid and poly.area>250.:sheds.append(poly)
@@ -135,7 +137,7 @@ def collect(source):
         points=list(way.nodes)
         if len(points)<2 or not all(n.location.valid() for n in points):continue
         if platform:
-            if not way.is_closed() or tunnel:continue
+            if not way.is_closed() or tunnel or any(not contains(p.lon,p.lat) for p in points):continue
             shape=Polygon([((p.lon-119.)*EAST,(26.-p.lat)*NORTH) for p in points])
             if not shape.is_valid or shape.area<4.:continue
             fit=shape.minimum_rotated_rectangle
@@ -151,6 +153,9 @@ def collect(source):
         gauge=rail_gauge(t)
         electric=not platform and t.get("electrified","no") in ("yes","contact_line")
         for a,b in zip(points,points[1:]):
+            clipped=railway(a,b)
+            if not clipped:continue
+            a,b=clipped
             length=hypot((a.lon-b.lon)*111320.*cos(radians((a.lat+b.lat)*.5)),(a.lat-b.lat)*NORTH)
             if length<.15:continue
             x,z=(a.lon-119.)*EAST,(26.-a.lat)*NORTH
@@ -524,6 +529,5 @@ if __name__=="__main__":
     cli.add_argument("--out",type=Path,default=OUT)
     args=cli.parse_args()
     if not args.source:
-        verify_source(SOURCE)
-        verify_source(ISLAND)
-    generate(args.source or [SOURCE,ISLAND],args.out)
+        for file in SOURCES:verify_source(file)
+    generate(args.source or SOURCES,args.out)

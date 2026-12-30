@@ -23,8 +23,9 @@ GROUPS=(("park","garden"),("university","school","college"),("hospital",),
 TYPE={kind:i for i,group in enumerate(GROUPS) for kind in group}
 
 
-def catalogue():
-    for region in ("fujian","taiwan"):
+def catalogue(regions=None):
+    from map_edges import PROVINCES
+    for region in PROVINCES if regions is None else regions:
         with (CACHE/f"campuses-{region}.jsonl").open(encoding="utf8") as f:
             for line in f:yield json.loads(line)
 

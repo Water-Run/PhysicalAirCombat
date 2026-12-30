@@ -14,7 +14,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from strait_pages import CITY, Pages, WEST, SOUTH, HEIGHT
+from strait_pages import CITY, Pages, WEST, SOUTH, WIDTH, HEIGHT
 
 DIV = 8
 EDGE = 1024
@@ -34,8 +34,8 @@ def bounds(city, record):
 
 def cells(rect):
     x0, y0, x1, y1 = rect
-    for y in range(y0//EDGE, (y1-1)//EDGE+1):
-        for x in range(x0//EDGE, (x1-1)//EDGE+1):
+    for y in range(max(0,y0//EDGE), min(HEIGHT*DIV,(y1-1)//EDGE+1)):
+        for x in range(max(0,x0//EDGE), min(WIDTH*DIV,(x1-1)//EDGE+1)):
             yield x, y
 
 
