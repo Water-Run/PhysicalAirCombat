@@ -362,6 +362,13 @@ static func keywords(code:String)->String:
     return "历史 歷史 沿革 history "+" ".join(words)
 
 static func equipment(code:String,lang:String)->Array:
+    if code=="seat-Lightning-F6":
+        if lang=="zh_CN":return [["闪电单座舱","座椅和舱盖在模型中分别运动。与带火箭助推的座椅相比，离轨后不再有持续推力。"],
+            ["资料","本项目闪电 F.6 座椅和机体资料。展品为模拟近似，未核实 XR728 各批次内构。"]]
+        if lang=="zh_TW":return [["閃電單座艙","座椅和艙蓋分開運動。模擬座椅離軌後沒有持續推力。"],
+            ["資料","本項目閃電 F.6 座椅與機體資料。展品為模擬近似。"]]
+        return [["A single-seat cockpit","The model separates the canopy before the seat. After it leaves the rails the seat coasts until the drogue opens."],
+            ["Sources","Lightning F.6 airframe and seat records in this simulator. The internal geometry is approximate."]]
     var reference:=preload("res://equipment_stories.gd").history(code,lang)
     if not reference.is_empty():return reference
     if lang=="en" and code=="seat-Su-15TM":return [

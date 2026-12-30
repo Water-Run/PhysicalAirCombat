@@ -87,13 +87,20 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         values.append_array([["layers","空箱质量","%.1f kg"%dry[code] if code<dry.size() else "暂无数据"],
             ["opacity","可用外油","%.1f kg"%capacity[code] if code<capacity.size() else "暂无数据"],
             ["link","供油原理","燃油、油箱与供油","wiki/fuel"]])
+    elif code==36:
+        values.append_array([["layers",BOOK.words("安装位置","安裝位置","Mounting"),BOOK.words("前机身两侧","前機身兩側","Forward fuselage")],
+            ["plane",BOOK.words("装机参考","裝機參考","Installed on"),NAMES.title("Lightning-F6"),"air/Lightning-F6"],
+            ["activity",BOOK.words("模拟用途","模擬用途","In simulation"),BOOK.words("训练展示","訓練展示","Inert display")]])
     elif lab.enabled:
         values.append_array([["connection-signal","探测演示",LAB.MODELS[code][0]],["settings--adjust","信号示意",LAB.PATTERNS[lab.pattern]],
             ["windy","散热演示",LAB.COOLING[lab.cooling]]])
     else:
         values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
     var detail:="标称容积与模拟燃油质量的单位不同。空箱质量只含副油箱结构，满油质量还包含外油。" if tank else "质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。"
-    if not trial_store.is_empty() and trial_store.id==code:
+    if code==36:
+        detail=BOOK.words("展示件参与质量与阻力计算，不能发射。","展示件參與質量與阻力計算，不能發射。",
+            "The display store adds mass and drag. It cannot be launched.")
+    elif not trial_store.is_empty() and trial_store.id==code:
         var kind:String=trial_store.kind
         var status:="已核实" if trial_store.massVerified else "模拟拟合" if trial_store.massKg>0. else "未核实"
         values.append_array([["layers","战斗部类别",STORES.LABELS[kind]],

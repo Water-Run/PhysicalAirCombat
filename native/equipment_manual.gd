@@ -83,6 +83,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
     var record:Dictionary=catalog.articles[id]
     var code:String=record.aircraft[0]
     var equipment:Node3D
+    var boosted:=false
     var specs:=[]
     var caveat:String
     var view:Vector2
@@ -128,21 +129,23 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
             caveat="尺寸取自机内设备包围盒。方位范围与周期取自模拟器的通用显示模型，不能据此推算实机探测能力。"
         else:
             var fit:Dictionary=data.seat
+            boosted=float(fit.boost)>0.
             var seat:=SEAT.new()
             seat.build(code,fit)
             equipment=seat
             view=seat.home
             specs=[["cube","座椅质量","%.0f kg"%fit.mass],["arrow--up-right","离轨速度","%.1f m/s"%fit.rail],
-                ["power","助推时长","%.3f s"%fit.boost],["layers","主伞面积","%.1f m²"%fit.canopy],
+                ["power","助推时长","%.3f s"%fit.boost if boosted else BOOK.words("无","無","None")],["layers","主伞面积","%.1f m²"%fit.canopy],
                 ["expand-all","伞绳长度","%.1f m"%fit.lines],["plane","装机参考",LABELS.title(code),"air/"+code],
                 ["pilot","人员及随身装备","%.0f kg"%fit.crew],["cube","舱盖质量","%.0f kg"%fit.hood],
-                ["windy","稳定伞","%d 具"%fit.drogues]]
+                ["windy","稳定伞",BOOK.words("%d 具","%d 具","%d")%fit.drogues]]
             test_rows=record.get("bench",[])
             caveat="当前模拟采用的拟合值。试验结果仅适用于模拟器内对应的初始条件。"
     photo_subject=id
     bind_model(equipment,[["外观","color-palette"],["内构","layers"]],view)
     if record.model=="engine":_more_audio(root,id.trim_prefix("engine-"),code,level)
-    add_tab("参数","analytics",record.lead,specs,caveat)
+    var overview:=preload("res://equipment_stories.gd").fit_text(id,LABELS.locale,record.lead)
+    add_tab("参数","analytics",overview,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
     if rotor!=null:custom[add_tab("转子","renew","")]=_rotor_panel
     if scanner!=null:custom[add_tab("扫描","compass","")]=_scanner_panel
@@ -152,9 +155,25 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
         related.append(["plane","机体图鉴",LABELS.full_name(aircraft),"air/"+aircraft])
     for target in record.links:
         var info:Dictionary=catalog.articles[target]
-        related.append([catalog.GROUPS[info.group],info.group,info.title,"wiki/"+target])
-    add_tab("相关","link","选择型号查看装机位置，或打开相关原理图。",related)
-    if id=="engine-NK12MA" and LABELS.locale in ["en","zh_TW"]:
+        related.append([catalog.GROUPS[info.group],info.group,catalog.title_for(target),"wiki/"+target])
+    add_tab("相关","link",BOOK.words("选择机型查看安装位置，或打开相关原理图。","選擇機型查看安裝位置，或開啟相關原理圖。",
+        "Choose an aircraft to see where the equipment is fitted, or open a related diagram."),related)
+    if LABELS.locale not in ["zh_CN","zh_TW"]:
+        match record.model:
+            "seat":
+                sections[0][2]="The figures are simulation estimates for the stated test conditions."
+                sections[1][0]="The canopy and seat move separately. Rail exit speed sets the initial motion of the seat. " + (
+                    "A short booster burn follows rail exit." if boosted else "After rail exit the seat coasts without additional thrust.")
+                sections[1][2]="The simulation does not establish a real seat’s escape envelope."
+            "scanner":
+                sections[0][2]="The dimensions describe the equipment box in the model. The sweep angles and period are simulated."
+                sections[1][0]="The antenna sits on a rotating mount. The display shows the contacts produced by signal processing."
+                sections[1][2]="Power and equipment damage affect the device. The simulator uses a common display model."
+            "engine":
+                sections[0][2]="Thrust and shaft speeds come from the simulator’s sea-level table. Blade counts and accessory positions are illustrative."
+                sections[1][0]="The aircraft page lists the number of engines and their combined thrust. The cutaway shows the shafts linking the compressor and turbine."
+                sections[1][2]="In flight, altitude, airspeed and engine state change the available thrust."
+    if id=="engine-NK12MA" and LABELS.locale!="zh_CN":
         for section in sections:
             for row in section[1]:
                 row[1]=ARTICLE.term(row[1])
@@ -166,9 +185,6 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
         sections[1][0]=BOOK.words("","前後兩排螺旋槳共用一股氣流。試飛時可對照各臺發動機的轉速、槳距及燃油流量。",
             "The two rows share a stream of air. Compare individual propeller speeds, blade pitch and fuel flow during flight.")
         sections[1][2]=BOOK.words("","飛行推力會隨高度、速度及發動機狀態變化。","Altitude, airspeed and engine condition affect thrust in flight.")
-        sections.back()[0]=BOOK.words("","選擇機型或閱讀相關原理。","Choose an aircraft or explore a related topic.")
-    if record.model=="engine":
-        sections[0][0]=preload("res://equipment_stories.gd").intro(id,LABELS.locale,record.lead)
     finish(ARCHIVE.equipment(id,LABELS.locale))
 
 func _missing(record:Dictionary,id:String,code:String)->void:
@@ -213,7 +229,9 @@ func _rotor_panel()->float:
         return _paragraph(BOOK.words("前后桨沿相反方向转动。展台使用慢速示意，两排桨的实际转速取决于飞行中的减速器状态。",
             "前後槳沿相反方向轉動。展臺使用慢速示意，兩排槳的實際轉速取決於飛行中的減速器狀態。",
             "The rows turn in opposite directions. The exhibit runs slowly. In flight, the gearbox sets the speed of both rows."),y+118.,true)+9.
-    return _paragraph("慢转只用于展示相对位置。为了便于观察，各转子组按同一角度移动，转速与真实 N1、N2 无关。",y+118.,true)+9.
+    return _paragraph(BOOK.words("展台让各转子组转过相同角度，方便比较叶片位置。飞行中的 N1 和 N2 分别反映不同轴的转速。",
+        "展臺讓各轉子組轉過相同角度，方便比較葉片位置。飛行中的 N1 和 N2 分別反映不同軸的轉速。",
+        "The exhibit turns each rotor through the same angle to compare blade positions. In flight, N1 and N2 refer to different shaft speeds."),y+118.,true)+9.
 
 func _turn_label()->String:
     return BOOK.words("停止慢转","停止慢轉","Stop") if turning else BOOK.words("慢速转动","慢速轉動","Slow turn")
@@ -244,17 +262,28 @@ func _bench()->float:
     for i in items.size():
         C.divider(panel,20.,y,w,29.,C.TINT if i==0 else C.LAYER if i%2==0 else C.BASE)
         for j in 6:
-            var txt:=C.label(panel,items[i][j],28.+w*j/6.,y,w/6.-16.,29.,14 if span<890. else 15,
-                C.PALE if i==0 else C.MUTED if items[i][j]=="—" else C.INK,0 if i==0 or j==0 else 2)
+            var face:=0 if i==0 or j==0 else 2
+            var px:=BOOK.point_size(items[i][j],C.font(face),w/6.-17.,14 if span<890. else 15,11)
+            var txt:=C.label(panel,items[i][j],28.+w*j/6.,y,w/6.-16.,29.,px,
+                C.PALE if i==0 else C.MUTED if items[i][j]=="—" else C.INK,face)
+            txt.name="SpecBench%d_%d"%[i,j]
             if j!=0:txt.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         y+=29.
-    var note:="模拟器实测，540 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
+    var note:=BOOK.words(
+        "模拟器实测，540 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。",
+        "模擬器實測，540 Hz，晴空，半油，無外掛。離軌時間從觸發起算，分離與主傘時間從離軌起算。主傘充氣至 96% 記為張開。橫線表示在記錄期內未發生。",
+        "Simulator test at 540 Hz, clear skies, half fuel and no stores. Rail exit is timed from activation. Separation and main opening (96% inflation) are timed from rail exit. A dash indicates no event during the test.")
     y=_paragraph(note,y+7.,true)
-    y=_paragraph("平飞组离地 750 m，真空速分别为 77.17 和 215 m/s。高空组离地 8450 m，只记录首秒。近地组离地 20 m、坡度 160°，可对照开伞时间与地面净空。",y+6.,true)
+    y=_paragraph(BOOK.words(
+        "平飞组离地 750 m，真空速分别为 77.17 和 215 m/s。高空组离地 8450 m，只记录首秒。近地组离地 20 m、坡度 160°，可对照开伞时间与地面净空。",
+        "平飛組離地 750 m，真空速分別為 77.17 和 215 m/s。高空組離地 8450 m，只記錄首秒。近地組離地 20 m、坡度 160°。",
+        "Level runs start 750 m above the ground at 77.17 or 215 m/s true airspeed. The high run at 8,450 m records only the first second. The low run starts at 20 m with 160° of bank."),y+6.,true)
     return y+8.
 
 func _scanner_panel()->float:
-    var y:=_paragraph("拖动方位滑块，对照转台、支架和天线面的相对位置。自动扫描沿用座舱显示的运动周期。",16.)
+    var y:=_paragraph(BOOK.words("拖动方位滑块，对照转台、支架和天线面的相对位置。自动扫描沿用座舱显示的运动周期。",
+        "拖動方位滑桿，對照轉臺、支架和天線面的位置。自動掃描沿用座艙顯示的運動週期。",
+        "Use the slider to compare the antenna and its mount. Auto scan follows the cycle shown in the cockpit."),16.)
     sweep_button=C.button(panel,"暂停扫描" if sweep_active else "自动扫描",20.,y,125.,40.,_toggle_scan,"secondary","",16)
     radar_control=HSlider.new()
     radar_control.name="SweepAngle"
@@ -277,12 +306,14 @@ func _scanner_panel()->float:
             _aim(angle),"default","",15)
         btn.name="ScannerPose"+str(i)
     C.divider(panel,20.,y+105.,span-65.)
-    return _paragraph("演示只驱动展台上的转台。画面中的摆角和周期为模拟值，不能据此推断实机探测性能。",y+119.,true)+12.
+    return _paragraph(BOOK.words("演示只驱动展台上的转台。摆角和周期为模拟值。",
+        "演示只驅動展臺上的轉臺。擺角和週期為模擬值。",
+        "The controls move only the exhibit. The sweep angle and period come from the simulator."),y+119.,true)+12.
 
 func _aim(value:float)->void:
     scanner.aim(value)
     radar_control.set_value_no_signal(value)
-    angle_text.text="%+.1f°"%value
+    angle_text.text="0.0°" if absf(value)<.05 else "%+.1f°"%value
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _toggle_scan()->void:

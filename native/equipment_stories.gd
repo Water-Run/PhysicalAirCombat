@@ -328,3 +328,49 @@ static func keywords(key:String)->String:
         for i in 5:
             for text in ITEMS[key][i]:terms.append(text)
     return " ".join(terms)
+
+# The airframe and its corresponding equipment entry describe the same fit.
+# Keep the original catalogue text available for search in every language.
+const SENSORS_EN:={
+    "F-20":"The nose houses a compact radar. The exhibit represents the later prototype configuration.",
+    "F-15C":"The APG-63 family changed during service. The exhibit uses a mechanically scanned antenna and shows its sweep in the cockpit.",
+    "MiG-29A":"The radar sits inside the nose. A separate optical unit occupies the small rounded window ahead of the cockpit.",
+    "J-7G":"The centre cone limits the space available to the antenna. The cockpit displays radar information on the right.",
+    "J-8I":"The antenna sits inside the green centre cone between the intake passages. Later versions with side intakes had a different nose.",
+    "J-10A":"The underside intake leaves the nose free for avionics. The mount follows the available space in the model. The exact radar variant is unconfirmed.",
+    "F-CK-1A":"The nose radar sits between the two side intakes. This exhibit represents the early A model.",
+    "J-12":"The round nose opening feeds the engine. The probe ahead of it measures airflow. This prototype has no radar display.",
+    "H-6N":"The antenna inside the nose is illustrative. The specific equipment fit is unconfirmed. The cockpit represents a navigation configuration.",
+    "B-52H":"The nose equipment changed over the service life of the aircraft. This exhibit illustrates its location on a TF33-powered airframe.",
+    "Mirage-2000-5":"The upper display shows tracks. The lower displays show attitude, heading and engine data. The simulation uses a shared radar model.",
+    "Lightning-F6":"The annular intake surrounds the nose cone. The optical hood and the nose shape are modelled. The precise electronics fit remains unconfirmed.",
+    "Su-15TM":"The circular display sits above the instrument panel. The reflector glass carries the optical reticle.",
+    "An-22":"The navigation fit of UR-09307 remains unconfirmed. This simulator does not fit a fire-control radar to the transport.",
+    "F-5A":"The early F-5A did not carry the fire-control radar introduced on later members of the family.",
+    "B737-800":"Weather radar in the nose shows precipitation. The exact equipment fit varies by airline.",
+    "A340-313":"The nose houses weather radar. The model shows the radome externally and has no separate cockpit display.",
+    "Tu-154":"A radome covers the weather radar in the nose. This AI model has no separate weather display.",
+    "Trident-1E":"The weather radar sits behind the nose radome. The exact fit of this airframe is unconfirmed."
+}
+const SEATS_EN:={
+    "F-20":"The Stencel seat represents one fit used during development. Individual Tigershark prototypes carried different equipment.",
+    "F-15C":"The simulated ACES II changes its sequence with speed and altitude. At higher speeds the drogue slows the seat before the main canopy opens.",
+    "MiG-29A":"The K-36DM combines a twin catapult and a booster. Two stabilising drogues help control the seat after it leaves the cockpit.",
+    "J-7G":"The simulator uses a zero-zero seat profile. The particular production batch is unconfirmed.",
+    "J-8I":"The windscreen stays fixed while the movable canopy separates. The simulated seat then travels up its guide rails.",
+    "J-10A":"The seat represents a domestic zero-zero design. Its individual timing and mass values are simulation estimates.",
+    "F-CK-1A":"The A model has a reclined seat with the control stick on the right. The canopy clears the space above the pilot first.",
+    "J-12":"The seat fits the narrow space between the fixed windscreen and the rear-hinged canopy. A ballistic catapult provides the initial impulse.",
+    "H-6N":"The captain sits at the front left of a four-person crew. Only this seat and its overhead hatch can separate in the simulator.",
+    "B-52H":"Five crew positions are spread over two decks. The simulation models independent escape for the captain only.",
+    "Mirage-2000-5":"The single-seat canopy hinges behind the pilot. Its normal opening motion differs from the separate canopy release during escape.",
+    "Lightning-F6":"The parachute pack, headrest and shoulder harness occupy the upper part of the narrow seat. The rails run up the rear cockpit wall.",
+    "Su-15TM":"The canopy slides aft for normal access. During escape, the movable hood separates before the seat leaves the rails."
+}
+
+static func fit_text(key:String,language:String,fallback:String)->String:
+    if language=="zh_CN":return fallback
+    if language=="zh_TW":return SCRIPT.convert(fallback,language)
+    if key.begins_with("sensor-"):return SENSORS_EN.get(key.trim_prefix("sensor-"),fallback)
+    if key.begins_with("seat-"):return SEATS_EN.get(key.trim_prefix("seat-"),fallback)
+    return intro(key,language,fallback)

@@ -3,6 +3,7 @@ extends "res://equipment_model.gd"
 ## A fitted exterior and a second, uncovered view of the guide frame.
 ## Padding, fittings and colours are visual approximations.
 const STYLE:={
+    "Lightning-F6":["526045","404952",.218,.151,.432,.292],
     "Su-15TM":["666651","526467",.196,.159,.442,.274],
     "F-15C":["585f42","515b62",.188,.155,.421,.304],
     "MiG-29A":["343937","4d565a",.226,.126,.49,.351],
@@ -59,7 +60,7 @@ func build(code:String,fit:Dictionary)->void:
     var stencel:=code=="F-20"
     var aces:=code=="F-15C"
     name=code+" seat"
-    labels=["头靠与伞包","约束带与椅盆","导轨与助推筒"]
+    labels=["头靠与伞包","约束带与椅盆","导轨与弹射筒" if float(fit.boost)==0. else "导轨与助推筒"]
     home=Vector2(-.72,.174)
     var rear:=.225+slope
     _box(chassis,frame,Vector3(0,.578,.224+.57*slope),Vector3(2.*x+.029,1.09,.057),Vector3(slope,0,0))
@@ -85,8 +86,9 @@ func build(code:String,fit:Dictionary)->void:
         var b:=Vector3(s*.093,.964,.216+slope)
         _rod(chassis,LIGHT,a,b,.043,.035,24)
         for k in 5:_rod(chassis,DARK,a.lerp(b,.2*k),a.lerp(b,.2*k+.032),.047)
-        _rod(chassis,BLACK,a,a+Vector3.DOWN*.063,.037,.055)
-        _rod(chassis,STEEL,a+Vector3.DOWN*.061,a+Vector3.DOWN*.073,.055)
+        if float(fit.boost)>0.:
+            _rod(chassis,BLACK,a,a+Vector3.DOWN*.063,.037,.055)
+            _rod(chassis,STEEL,a+Vector3.DOWN*.061,a+Vector3.DOWN*.073,.055)
         _box(chassis,frame,Vector3(s*(width*.5+.024),.21,-.016),Vector3(.045,.192,.483),Vector3(-.145,0,0))
         _box(chassis,BLACK,Vector3(s*(width*.5+.024),.304,-.018),Vector3(.049,.024,.487),Vector3(-.145,0,0))
         for k in 5:

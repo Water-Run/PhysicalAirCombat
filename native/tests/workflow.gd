@@ -287,6 +287,8 @@ func run(subject:Node) -> void:
         app.home.shelf.query.text="DSH"
         app.home.shelf.render()
         ensure(app.home.shelf.first=="mcp:mcp_mode","deep setting search DSH console")
+        app.home._pick_entry(app.home.shelf.first)
+        if not ensure(app.home.focused_setting=="mcp_mode","DSH search opened wrong control"):return
         app.home.searches[3]=""
         app.home.focused_setting=""
         app.home._pick_entry("agent")
@@ -1073,11 +1075,16 @@ func _missions()->void:
     if not ensure(lib.filters.models==[before.aircraft] and lib.filters.bases==[before.runway],"mission defaults"):return
     lib.body.get_node("AircraftFilter").pressed.emit()
     lib._all("models",false)
-    lib.body.find_child("PickB737-800",true,false).pressed.emit()
+    # The 737 now has a flight deck. Use an actual AI-only airframe for
+    # the negative control, then exercise the 737 as a player choice.
+    lib.body.find_child("PickA340-313",true,false).pressed.emit()
     lib.body.get_node("ShowTasks").pressed.emit()
     await grab("missions-closed",3)
     if not ensure(lib.primary.disabled and lib.choices.is_empty(),"AI-only pilot"):return
     lib._choose("models")
+    lib._toggle("models","A340-313")
+    lib._toggle("models","B737-800")
+    if not ensure("B737-800" in lib.pilots and not lib.choices.is_empty(),"737 has no playable missions"):return
     for id in ["J-7G","F-20","MiG-29A","F-5A"]:lib._toggle("models",id)
     await grab("missions-fleet",3)
     lib.body.get_node("AirportFilter").pressed.emit()
@@ -1138,6 +1145,14 @@ func _exhibits()->void:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "展品说明" in exhibit.titles,
                 "ground test item missing its static exhibit"):return
             exhibit.show_section(exhibit.titles.find("展品说明"))
+        elif code==36:
+            # Red Top is a non-launchable Lightning exhibit. The live
+            # detector controls would be misleading for a display store.
+            var fits:int=exhibit.titles.find("适用机型")
+            if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "演示" not in exhibit.titles and
+                    fits>=0 and exhibit.sections[fits][1].size()==1 and exhibit.sections[fits][1][0][3]=="air/Lightning-F6" and
+                    exhibit.sections[0][1][4][3]=="air/Lightning-F6","missing Lightning display or active detector"):return
+            exhibit.show_section(fits)
         elif code in [8,9] or code in preload("res://designations.gd").TANK_TYPES:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
             if code in preload("res://designations.gd").TANK_TYPES:
@@ -1314,6 +1329,10 @@ func _guide_check()->void:
                 var silhouette:=pixels.get_used_rect()
                 if not ensure(silhouette.size.x>pixels.get_width()*.38 and silhouette.size.x>silhouette.size.y*1.35,
                         "unsettled or head-on opening view "+model):return
+        if model in app.home.aircraft_options:
+            if not ensure(guide.interior and not guide.get_node("Display5").visible,"cockpit display leak "+model):return
+            guide.show_section(0)
+        if not ensure(guide.get_node("Display5").is_visible_in_tree(),"cutaway inaccessible "+model):return
         guide.get_node("Display5").pressed.emit()
         if not ensure(stage.rig.mode==5,"guide cutaway switch"):return
         guide.show_section(0)
@@ -1414,8 +1433,21 @@ func _heading_drag()->void:
         if not ensure(dialog.draft.latitude==before.latitude and dialog.draft.longitude==before.longitude and dialog.chart.offset==Vector2.ZERO,"heading moved geolocation"):return
     var scroll:=InputEventMouseMotion.new()
     scroll.position=Vector2(90.,80.);scroll.relative=Vector2(30.,21.);scroll.button_mask=MOUSE_BUTTON_MASK_LEFT
+    # U908 permits either mouse button to pan empty map space. A
+    # completed drag must not silently pick a new start on release.
+    var left:=InputEventMouseButton.new()
+    left.button_index=MOUSE_BUTTON_LEFT
+    left.pressed=true
+    left.position=scroll.position-scroll.relative
+    dialog.chart._gui_input(left)
     dialog.chart._gui_input(scroll)
-    if not ensure(dialog.chart.offset==Vector2.ZERO,"left drag panned chart"):return
+    left.position=scroll.position
+    left.pressed=false
+    dialog.chart._gui_input(left)
+    if not ensure(dialog.chart.offset==scroll.relative and dialog.draft.latitude==before.latitude and
+            dialog.draft.longitude==before.longitude and dialog.draft.heading==38.,"left drag changed course or start"):return
+    dialog.chart.recenter()
+    if not ensure(dialog.chart.offset==Vector2.ZERO,"map did not recenter after left drag"):return
     var mouse:=InputEventMouseButton.new()
     mouse.button_index=MOUSE_BUTTON_RIGHT
     mouse.pressed=true
@@ -1682,6 +1714,11 @@ func _wiki()->void:
             seen[family]=int(seen.get(family,0))+1
             if not ensure(article.specimen.parts>20 and article.tabs.size()>=4 and article.history.size()>=2,"incomplete exhibit "+id):return
             if not ensure(article.sections[0][1].size()>=6 and article.camera.size>0.,"missing exhibit values"):return
+            if id in ["seat-Lightning-F6","seat-J-12","seat-F-15C"]:
+                var time_label:String=article.sections[0][1][2][2]
+                var powered:bool=id=="seat-F-15C"
+                if not ensure(time_label.ends_with(" s")==powered and ("助推筒" in str(article.specimen.labels))==powered,
+                        "seat booster display disagrees with seat model "+id):return
             await grab("device-"+id,4)
             var origin:Transform3D=article.camera.transform
             var drag:=InputEventMouseMotion.new()
@@ -1998,7 +2035,7 @@ func _inspect_test()->void:
     key.pressed=false
     app._input(key)
     menu.update(menu.start+50,false)
-    if not ensure(menu.choice==4 and app.flight.ownship.mode==4,"tap failed"):return
+    if not ensure(menu.choice==6 and app.flight.ownship.mode==6,"first tap must show material stress"):return
     var t:int=menu.last
     menu.press(t+70)
     menu.update(t+120,false)
@@ -2671,7 +2708,7 @@ func _language_sweep()->void:
     character.compile("[一-龥]")
     var report:={}
     var shots:=[]
-    for id in ["start","loadout","missions","roster","test","network","parts","handbook","engine","airport","language","view","appearance","controls","sound","media","physics","crew","environment","labels"]:
+    for id in ["start","loadout","missions","roster","test","network","parts","handbook","interior","engine","sensor","seat","bench","airport","language","view","appearance","controls","sound","media","physics","crew","environment","labels"]:
         match id:
             "start":h._navigate(0)
             "loadout":h._navigate(6)
@@ -2683,7 +2720,25 @@ func _language_sweep()->void:
             "handbook":
                 h._navigate(4)
                 h._pick_entry("air/F-15C")
+            "interior":
+                var page=h.reader.get_node("AircraftGuide")
+                if not ensure(page.interior_index>=0,"missing flight deck"):return
+                page.tabs[page.interior_index].pressed.emit()
             "engine":h._pick_entry("wiki/engine-RD-33")
+            "sensor":
+                h._pick_entry("wiki/sensor-F-15C")
+                var scanner=h.reader.get_node("WikiPage")
+                scanner.show_section(scanner.titles.find("扫描"))
+                if not ensure(is_instance_valid(scanner.radar_control),"missing scanner"):return
+            "seat":
+                h._pick_entry("wiki/seat-Lightning-F6")
+                var chair=h.reader.get_node("WikiPage")
+                if not ensure(chair.sections[0][1][2][2]==preload("res://handbook.gd").words("无","無","None"),
+                        "ballistic seat with boost"):return
+            "bench":
+                var chair=h.reader.get_node("WikiPage")
+                if not ensure(chair.test_rows.size()==5 and "试验" in chair.titles,"incomplete seat data"):return
+                chair.show_section(chair.titles.find("试验"))
             "airport":h._pick_entry("map/4")
             _:
                 h._navigate(3)
@@ -2697,6 +2752,9 @@ func _language_sweep()->void:
             var caption:String=child.text
             if caption.is_empty():continue
             var translated:String=child.tr(caption)
+            if child is Label and str(child.name).begins_with("Spec"):
+                var measured:float=child.get_theme_font("font").get_string_size(translated,HORIZONTAL_ALIGNMENT_LEFT,-1,child.get_theme_font_size("font_size")).x
+                if not ensure(measured<=child.size.x+1.,"clipped "+language+" "+id+" "+translated):return
             if character.search(translated)!=null and caption.length()<150:left[caption]=translated
         report[id]=left
         if id=="roster":

@@ -200,11 +200,15 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         sections[3][1][2][2]="具体布置待核实"
     if not seat.is_empty():
         var detail:="按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。"
+        if float(seat.boost)<=0.:detail=BOOK.words(
+            "座舱盖先离开座椅上方。模拟座椅沿导轨弹出，离轨后依靠已有速度运动，随后稳定伞和主伞依次展开。",
+            "座艙蓋先離開座椅上方。模擬座椅沿導軌彈出，離軌後依靠已有速度運動，隨後穩定傘和主傘依次展開。",
+            "The canopy separates first. The simulated seat travels along the rails, then coasts after leaving them. Drogues precede the main parachute.")
         if code=="B-52H":detail="五名成员分处上下两层。模拟机长独立顶盖和座椅离机，未接入其余四席独立离机及下层向下座椅。按 Shift + F1 可在各工作席间切换观察。"
         if code=="H-6N":detail="前排两个驾驶席，后排两个工作席，按同系列公开布局推定。当前仅机长席接入独立弹射和顶盖分离，另三名成员仍留在机内，各自记录载荷。"
         sections.append([detail,[
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],
-            ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost],
+            ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost if seat.boost>0. else BOOK.words("无","無","None")],
             ["layers","伞面面积","%.1f m²"%seat.canopy],["expand-all","伞绳长度","%.1f m"%seat.lines]],
             "数值均为模拟拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
     elif a.has("crew_eyes"):
@@ -213,6 +217,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     else:
         sections.append(["客机通过舱门和应急出口组织撤离，驾驶舱使用固定座椅。" if a.role=="liner" else "该机型当前作为 AI 机展示，未接入独立的座椅弹射过程。",[
             ["pilot","机组控制","飞行员" if pilot else "AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
+    _translated_sections(code,a,count,e.id,seat)
     if code=="An-22":_antei_text()
     if code=="Su-15TM":_flagon_text(count)
     titles.assign(TITLES)
@@ -223,17 +228,43 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             var slots:=LABELS.station_list(stores[kind])
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
             choices.append(["cube",mass+"    /    挂点 "+slots,LABELS.store_title(kind,true),"load/"+str(kind)])
-        add_tab("挂载","grid","点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",choices,
-            "这里仅展示兼容站位，实际可用组合还受左右联动与对称安装限制。")
+        add_tab("挂载","grid",BOOK.words("点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",
+            "點選型號查看單件展臺。掛點編號和單件質量取自本機型的配置表。","Choose an item to inspect it. Station numbers and masses come from this aircraft’s configuration."),choices,
+            BOOK.words("可用组合还受左右联动与对称安装限制。","可用組合還受左右聯動與對稱安裝限制。","Some stations must be used in pairs."))
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
         custom[add_tab("接地","activity","")]=_landing_panel
     if pilot and is_instance_valid(stage.rig) and is_instance_valid(stage.rig.flight_deck):
-        var detail:="从驾驶员视点观察仪表和座舱周围的结构。选择仪表可看清中央面板，拖动视线可以检查两侧控制台和向后视野。"
-        if a.role=="liner":detail="从机长视点观察主飞行仪表和中央操纵台。两侧窗框之间的位置决定了转头时能够看到的范围。"
+        var detail:=BOOK.words("点「仪表」看中央面板，或拖动视线检查侧台和后方视野。","點「儀表」看中央面板，或拖動視線查看側臺和後方視野。",
+            "Select the instrument view for the main panel. Drag to look along the consoles and behind the seat.")
+        if a.role=="liner":detail=BOOK.words("从机长席查看主飞行仪表和中央操纵台。","從機長席查看主飛行儀表和中央操縱臺。","The captain’s seat faces the primary flight instruments, with the centre pedestal on the right.")
         interior_index=add_tab("内饰","view",detail,[["pilot","驾驶席",LABELS.title(code)],["view","观察角度","前方 · 仪表 · 左右侧"]])
     _finish_aircraft(code)
+
+func _translated_sections(code:String,a:Dictionary,count:int,engine_id:String,seat:Dictionary)->void:
+    if LABELS.locale=="zh_CN":return
+    for section in sections:
+        for row in section[1]:
+            row[1]=ARTICLE.term(row[1])
+            row[2]=BOOK.subject(ARTICLE.term(row[2]))
+    if LABELS.locale=="zh_TW":return
+    var stories=preload("res://equipment_stories.gd")
+    sections[1][0]="Wing loading and thrust-to-weight ratio use equipped empty mass plus full internal fuel, without external stores."
+    sections[2][0]=stories.intro("engine-"+engine_id,LABELS.locale,sections[2][0])
+    sections[2][1][2][2]=str(count)
+    sections[2][2]="The table gives static thrust at sea level. Airspeed, density, inlet flow and rotor speed affect thrust in flight."
+    sections[3][0]=stories.fit_text("sensor-"+code,LABELS.locale,sections[3][0])
+    sections[3][2]="The simulator uses a shared display model. Available power and equipment damage affect its operation."
+    if a.role=="liner":sections[3][2]="Weather and light follow the flight environment."
+    elif code in ["J-12","F-5A","An-22"]:sections[3][2]=""
+    if not seat.is_empty():
+        if float(seat.boost)>0.:sections[4][0]=stories.fit_text("seat-"+code,LABELS.locale,sections[4][0])
+        sections[4][2]="Seat and parachute values are simulation estimates. Clearance, attitude, airflow and damage affect the outcome."
+    elif a.role=="liner":
+        sections[4][0]="The flight deck has fixed seats. Airliners use doors and emergency exits for evacuation."
+    elif code!="An-22":
+        sections[4][0]="The simulator does not model independent seat ejection on this AI aircraft."
 
 func _flagon_text(count:int)->void:
     sections[1][1].append_array([
@@ -245,11 +276,7 @@ func _flagon_text(count:int)->void:
     sections[0][2]=BOOK.words(str(sections[0][2])+" 模拟内油取 5,010 kg。红 16 号的仪表批次和后视装置缺少完整记录，按同型资料拟合。",
         "模擬內油取 5,010 kg。紅 16 號的儀表批次和後視裝置缺少完整記錄，按同型資料擬合。",
         "The model carries 5,010 kg of internal fuel. The panel and rear-view assembly use type references where individual records are missing.")
-    if LABELS.locale not in ["zh_TW","en"]:return
-    for section in sections:
-        for row in section[1]:
-            row[1]=ARTICLE.term(row[1])
-            row[2]=BOOK.subject(ARTICLE.term(row[2]))
+    if LABELS.locale=="zh_CN":return
     sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。前支柱比主支柱長，停放時機鼻略微抬起。",
         "Full fuel mass includes the equipped aircraft and its internal fuel. The long nose leg gives a slight nose-up stance on the ground.")
     sections[2][0]=BOOK.words("","兩臺 R-13-300 並排安裝。襟翼放下時，壓氣機可向同側翼面供氣。",
@@ -262,11 +289,7 @@ func _flagon_text(count:int)->void:
     sections[4][2]=BOOK.words("","座椅和傘具資料均為遊戲擬合。","Seat and parachute values are simulation estimates.")
 
 func _antei_text()->void:
-    if LABELS.locale not in ["zh_TW","en"]:return
-    for section in sections:
-        for row in section[1]:
-            row[1]=ARTICLE.term(row[1])
-            row[2]=BOOK.subject(ARTICLE.term(row[2]))
+    if LABELS.locale=="zh_CN":return
     sections[0][2]=BOOK.words("","數值來自模擬機。展品未加掛外物。","The figures describe the unloaded simulator model.")
     sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。翼載和推重比都以此計算。",
         "Wing loading and thrust-to-weight ratio use equipped empty mass plus full internal fuel.")

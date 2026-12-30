@@ -45,7 +45,7 @@ def validate(name, log):
         return {"flight": "F-15C", "wingman": "J-12"}
     if name.startswith("exhibits"):
         done = re.search(r"^EXHIBIT COMPLETE (\d+) errors 0$", log, re.MULTILINE)
-        if not done or int(done[1]) < 14:
+        if not done or int(done[1]) != 35:
             raise RuntimeError("store exhibit checks incomplete")
         return {"exhibits": int(done[1])}
     if name.startswith("missions"):

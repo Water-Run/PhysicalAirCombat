@@ -84,7 +84,7 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     data_h=default_height
     data_y=size.y-data_h
     var count:=4 if scene_aircraft else 3
-    var available:=span-C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x-35.
+    var available:=span-BOOK.text_width(title,C.font(1),27)-35.
     controls_span=126.*count if available>=126.*count else 46.*count
     C.divider(self,0.,0.,size.x,size.y,C.CANVAS)
     var grid:=Control.new()
@@ -178,7 +178,7 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
 func _place_hint()->void:
     if not is_instance_valid(hint_plate):return
     hint.text=BOOK.words("拖动环视    滚轮缩放    双击复位","拖曳環視    滾輪縮放    按兩下復位","Drag to look around    Scroll to zoom    Double-click to reset") if interior else _gesture_help()
-    var w:=minf(model_view.size.x-24.,ceilf(C.font().get_string_size(hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)+23.)
+    var w:=minf(model_view.size.x-24.,ceilf(BOOK.text_width(hint.text,C.font(),13))+23.)
     hint_plate.size=Vector2(w,28.)
     hint_plate.position=(model_view.size-hint_plate.size-Vector2(14.,10.)).round()
     hint.size.x=maxf(1.,w-20.)
@@ -462,7 +462,7 @@ func finish(story:Array)->void:
     for i in titles.size():
         var text_:String=ARTICLE.term(titles[i])
         if is_instance_valid(specimen) and i==0:text_=BOOK.words("简介","簡介","Overview")
-        var text_w:=C.font().get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+        var text_w:=BOOK.text_width(text_,C.font(),15)
         var width:=maxf(w,text_w+28.)
         var button:=C.button(section_body,text_,0.,0.,width,42.,_select_tab.bind(i),"secondary",symbols[i] if width>text_w+62. else "",15)
         button.custom_minimum_size=Vector2(width,42.)
@@ -631,6 +631,14 @@ func _section(which:int,y:float)->float:
     var page:Array=sections[which]
     y=_paragraph(page[0],y)+7.
     var cols:=3 if span>=760. else 2
+    var minimum:=0.
+    for i in page[1].size():
+        var entry:Array=page[1][i]
+        var linked:bool=entry.size()>3 or (i==0 and links.has(which))
+        var key_w:=BOOK.text_width(entry[1],C.font(),12)+36.
+        var val_w:=BOOK.text_width(str(entry[2]),C.font(0 if linked else 2),13)+(62. if linked else 10.)
+        minimum=maxf(minimum,maxf(key_w,val_w))
+    while cols>1 and (span-53.)/cols<minimum:cols-=1
     var w:=(span-53.)/cols
     var row_h:=68. if page[1].size()<=6 else 60.
     for i:int in range(page[1].size()):
@@ -643,20 +651,26 @@ func _section(which:int,y:float)->float:
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         C.place(panel,icon,x,y+10.,18.,18.)
-        var key_size:=clampi(floori(14.*(w-34.)/maxf(1.,C.font().get_string_size(row[1],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),12,14)
+        var key_size:=BOOK.point_size(row[1],C.font(),w-36.,14,12)
         var title:=C.label(panel,row[1],x+26.,y+3.,w-34.,30.,key_size,C.MUTED)
-        title.tooltip_text=row[1]
+        title.name="SpecKey"+str(i)
+        title.tooltip_text=C.UI.text(row[1])
         title.mouse_filter=MOUSE_FILTER_PASS
         var val:=str(row[2])
-        var px:=clampi(floori(18.*(w-10.)/maxf(1.,C.font(2).get_string_size(val,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)),13,18)
         var to:String=row[3] if row.size()>3 else ("wiki/"+links[which] if i==0 and links.has(which) else "")
         if not to.is_empty():
-            var cap:=clampi(floori(16.*(w-62.)/maxf(1.,C.font().get_string_size(val,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)),13,16)
+            var cap:=BOOK.point_size(val,C.font(),w-62.,16,13)
             var item:=C.button(panel,val,x,y+28.,w-12.,33.,follow.emit.bind(to),"inline","arrow--up-right",cap)
             item.alignment=HORIZONTAL_ALIGNMENT_LEFT
             item.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             item.tooltip_text=BOOK.words("查看独立词条","查看獨立條目","View article")+"    "+val
-        else:C.label(panel,val,x,y+27.,w-7.,32.,px,C.INK,2)
+        else:
+            var px:=BOOK.point_size(val,C.font(2),w-10.,18,13)
+            var value:=C.label(panel,val,x,y+27.,w-7.,32.,px,C.INK,2)
+            value.name="SpecValue"+str(i)
+            if BOOK.text_width(val,C.font(2),px)>w-7.:
+                value.tooltip_text=C.UI.text(val)
+                value.mouse_filter=MOUSE_FILTER_PASS
         if (i+1)%cols==0 or i==page[1].size()-1:y+=row_h
     if page.size()>2 and not page[2].is_empty():
         C.divider(panel,20.,y,span-53.)

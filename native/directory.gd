@@ -7,6 +7,7 @@ const BOOK=preload("res://handbook.gd")
 var book:BOOK
 var filters:Array[Button]=[]
 var normalized:Dictionary={}
+var indexed_language:=""
 signal picked(key:String)
 signal query_changed(value:String)
 var entries:Array=[]
@@ -90,7 +91,18 @@ static func _words(text:String)->PackedStringArray:
 
 static func _search_fields(row:Array)->Array:
     var aliases:=_words(row[4]) if row.size()>4 else PackedStringArray()
-    return [folded(row[2]),folded(row[1]+" "+row[3]),aliases]
+    var title:=folded(row[2])
+    var visible_title:=folded(C.UI.text(row[2]))
+    var terms:=folded(row[1]+" "+row[3])
+    if visible_title!=title:
+        # Let either spelling find the row, with a direct match on the
+        # displayed caption taking precedence over a mention in the text.
+        aliases.append(title)
+        terms+=title
+        title=visible_title
+    var category:=folded(C.UI.text(row[1]))
+    if category!=folded(row[1]):terms+=category
+    return [title,terms,aliases]
 
 static func score(entry:Array,query_:String)->int:
     var fields:=_search_fields(entry)
@@ -182,6 +194,9 @@ func render()->void:
     var filtered:=[]
     var words:=_words(query.text)
     var searching:=not words.is_empty()
+    if indexed_language!=C.UI.language:
+        normalized.clear()
+        indexed_language=C.UI.language
     var source:=entries+deep_rows if searching else entries
     var grouped:=not searching
     if book!=null:

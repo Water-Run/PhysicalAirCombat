@@ -162,18 +162,18 @@ static func restore_scroll(scroll:ScrollContainer,offset:int)->void:
 
 static func header(page:Control,title:String,category:String,description:String,back:bool,
         pad:float,width:float,tools:float=0.)->void:
-    var text_width:=maxf(180.,width-tools)
-    var px:=clampi(floori(35.*text_width/maxf(1.,serif(true).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x)),17,35)
+    var heading_span:=maxf(180.,width-tools)
+    var px:=point_size(title,serif(true),heading_span,35,17)
     C.divider(page,0.,0.,page.size.x,119.,paper())
     C.divider(page,pad,118.,width,1.,C.RULE)
     var path:=words("飞行手册","飛行手冊","FLIGHT MANUAL")+"     /     "+subject(category)
     C.label(page,path,pad,7.,maxf(150.,width-260.),30.,14,C.PALE,1).name="ArticlePath"
-    var heading:=C.label(page,title,pad-1.,33.,text_width,47.,px,C.INK)
+    var heading:=C.label(page,title,pad-1.,33.,heading_span,47.,px,C.INK)
     heading.add_theme_font_override("font",serif(true))
     heading.name="ArticleTitle"
     heading.tooltip_text=title
     heading.mouse_filter=Control.MOUSE_FILTER_PASS
-    C.label(page,subject(description),pad,79.,text_width,29.,15,C.MUTED).name="ArticleSubtitle"
+    C.label(page,subject(description),pad,79.,heading_span,29.,15,C.MUTED).name="ArticleSubtitle"
     if back:
         var btn:=C.button(page,words("返回上页","返回上頁","Back"),page.size.x-pad-245.,6.,132.,34.,
             page.follow.emit.bind("back"),"ghost","arrow--left",15)
@@ -191,12 +191,22 @@ static func paragraph(parent:Control,note:String,x:float,y:float,w:float,px:int,
     heights.append(text)
     return y+text.size.y
 
+# The catalogue stores a stable source string. TextServer shapes the
+# translated caption, which can be much wider than its source.
+static func text_width(caption:String,font:Font,px:int)->float:
+    return font.get_string_size(C.UI.text(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+
+static func point_size(caption:String,font:Font,width:float,px:int,smallest:int)->int:
+    var size:=px
+    while size>smallest and text_width(caption,font,size)>width:size-=1
+    return size
+
 static func fit(button:Button,width:float,px:int,min_px:=13)->void:
-    var length:=C.font(0).get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    var length:=text_width(button.text,C.font(),px)
     var available:=width-(58. if button.icon!=null else 27.)
     var adjusted:=clampi(floori(px*available/maxf(1.,length)),min_px,px)
     button.add_theme_font_size_override("font_size",adjusted)
-    if C.font().get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,adjusted).x>available:
+    if text_width(button.text,C.font(),adjusted)>available:
         button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.custom_minimum_size.y=maxf(button.custom_minimum_size.y,53.)
         button.size.y=maxf(button.size.y,53.)

@@ -177,8 +177,7 @@ func _actions(titles:Array)->void:
             _action.bind(i),"ghost","",16)
         button.name="OpenSection"+str(i)
         button.tooltip_text=label
-        button.add_theme_font_size_override("font_size",clampi(floori(16.*(width-12.)/
-            maxf(1.,C.font().get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)),12,16))
+        button.add_theme_font_size_override("font_size",B.point_size(label,C.font(),width-12.,16,12))
         for state in ["normal","pressed","hover","disabled"]:
             var box:=button.get_theme_stylebox(state).duplicate()
             box.content_margin_left=3.

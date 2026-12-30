@@ -686,7 +686,7 @@ const SETTING_ITEMS:=[
     ["agent:api_key","智能体","LLM 连接 · API 密钥","API Key token 凭证 密钥 sk-"],
     ["agent:model","智能体","LLM 连接 · 模型名称","model deepseek-flash gpt qwen claude gemini 模型"],
     ["agent:supports_vision","智能体","LLM 连接 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
-    ["mcp:mcp_mode","智能体","MCP · 控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent"],
+    ["mcp:mcp_mode","智能体","MCP · 控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent","DSH Cordis 控制台 console"],
     ["assistant:temperature","智能体","内置智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
     ["assistant:approval_mode","智能体","内置智能体 · 操作审批","逐次 手动 自动 审批 审查 高危 安全 弹射 抛挂 确认 approval"],
     ["assistant:system_prompt","智能体","内置智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]

@@ -387,7 +387,7 @@ func _fighter_route(ID:String)->void:
     if not _select(pilot,ID):return
     if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text==("歼-10A 猛龙" if firebird else N.title(ID)),"pilot/model title mismatch"):return
     var current:Button=h.page.find_child(ID,true,false)
-    if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
+    if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID)+"    右键管理机型",ID+" aircraft tooltip or management action missing"):return
     if ID in ["H-6N","B737-800","B-52H"] and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
     await _shot(prefix+"home",15)
     var eye:Camera3D=app.flight.camera
@@ -421,10 +421,14 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
         if not qa.ensure(field.position.y>last_y,ID+" incorrect position of station "+str(k)):return
         last_y=field.position.y
+    if ID=="Lightning-F6":
+        var display:=N.STORES.find("Red Top")
+        if not qa.ensure(display>0 and fit.stations==[display,display,0,0,0,0],"Lightning cheek displays"):return
     if ID=="Su-15TM":
-        if not qa.ensure(fit.stations==[7,7,0,0,0,0],"Su-15TM inboard pair"):return
+        var inboard:=N.STORES.find("R-60M")
+        if not qa.ensure(inboard>0 and fit.stations==[inboard,inboard,0,0,0,0],"Su-15TM inboard pair"):return
         if not _select(h.page.get_node("station_2"),9):return
-        if not qa.ensure(app.selection.stations==[7,7,9,9,0,0],"Su-15TM training stations"):return
+        if not qa.ensure(app.selection.stations==[inboard,inboard,9,9,0,0],"Su-15TM training stations"):return
         if not _select(h.page.get_node("station_2"),0):return
     if mirage:
         if not qa.ensure(fit.stations==[0,0,35,35,35,35],"MICA front and rear presets"):return
@@ -514,7 +518,7 @@ func _fighter_route(ID:String)->void:
     for i in 3800:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
         await app.get_tree().process_frame
-    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,ID+" flight unavailable"):return
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==540,ID+" flight unavailable"):return
     var deck=app.flight.ownship.flight_deck
     if not qa.ensure(deck!=null,"missing cockpit"):return
     if mirage:
