@@ -15,11 +15,11 @@ const AIR:={
     "note": "试验机批次细节和轮舱密封边待逐面复看",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2.1e-05,
+      "peakPressureError": 1.9e-05,
       "relativeBendingDifference": 1.1e-05,
-      "clPerDegree": 0.067335,
-      "gearDragIncrement": 0.025864,
-      "flapLiftIncrement": 0.009329
+      "clPerDegree": 0.067336,
+      "gearDragIncrement": 0.025867,
+      "flapLiftIncrement": 0.009331
     }
   },
   "MiG-29A": {
@@ -35,11 +35,11 @@ const AIR:={
     "note": "双发推力过渡、进气门与座舱按 9.12 参照，失速后偏航仍属拟合",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 1.8e-05,
+      "peakPressureError": 1.9e-05,
       "relativeBendingDifference": 1.2e-05,
-      "clPerDegree": 0.064799,
-      "gearDragIncrement": 0.025936,
-      "flapLiftIncrement": 0.012939
+      "clPerDegree": 0.06481,
+      "gearDragIncrement": 0.025937,
+      "flapLiftIncrement": 0.012937
     }
   },
   "F-5A": {
@@ -57,11 +57,11 @@ const AIR:={
       "人工杆量未取样"
     ],
     "metrics": {
-      "peakPressureError": 2.1e-05,
+      "peakPressureError": 1.9e-05,
       "relativeBendingDifference": 1.3e-05,
-      "clPerDegree": 0.086089,
-      "gearDragIncrement": 0.025896,
-      "flapLiftIncrement": 0.012864
+      "clPerDegree": 0.086102,
+      "gearDragIncrement": 0.025899,
+      "flapLiftIncrement": 0.012866
     }
   },
   "J-7G": {
@@ -77,10 +77,10 @@ const AIR:={
     "note": "晚期型；具体仪表批次和挂载适配待查",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 1.8e-05,
-      "relativeBendingDifference": 2e-05,
-      "clPerDegree": 0.06062,
-      "gearDragIncrement": 0.026064,
+      "peakPressureError": 2.2e-05,
+      "relativeBendingDifference": 1e-05,
+      "clPerDegree": 0.060624,
+      "gearDragIncrement": 0.026065,
       "flapLiftIncrement": 0.009981
     }
   },
@@ -97,9 +97,9 @@ const AIR:={
     "note": "双驾驶席与客舱压力；控制显示组件仅复示已有航段",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 1.7e-05,
+      "peakPressureError": 1.9e-05,
       "relativeBendingDifference": 1.5e-05,
-      "clPerDegree": 0.086048,
+      "clPerDegree": 0.086046,
       "gearDragIncrement": 0.025791,
       "flapLiftIncrement": 0.007726
     }
@@ -119,9 +119,9 @@ const AIR:={
     "metrics": {
       "peakPressureError": 2e-05,
       "relativeBendingDifference": 1.2e-05,
-      "clPerDegree": 0.076065,
+      "clPerDegree": 0.076067,
       "gearDragIncrement": 0.025995,
-      "flapLiftIncrement": 0.009838
+      "flapLiftIncrement": 0.009841
     }
   },
   "J-12": {
@@ -138,10 +138,10 @@ const AIR:={
     "gaps": [],
     "metrics": {
       "peakPressureError": 2e-05,
-      "relativeBendingDifference": 4.2e-05,
-      "clPerDegree": 0.079598,
-      "gearDragIncrement": 0.026041,
-      "flapLiftIncrement": 0.009536
+      "relativeBendingDifference": 4.1e-05,
+      "clPerDegree": 0.079605,
+      "gearDragIncrement": 0.026042,
+      "flapLiftIncrement": 0.009531
     }
   },
   "J-10A": {
@@ -157,11 +157,11 @@ const AIR:={
     "note": "鸭翼与主翼分别受载，驾驶侧台标识为近似",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2.1e-05,
+      "peakPressureError": 2.3e-05,
       "relativeBendingDifference": 1.2e-05,
-      "clPerDegree": 0.072243,
-      "gearDragIncrement": 0.026035,
-      "flapLiftIncrement": 0.010047
+      "clPerDegree": 0.072252,
+      "gearDragIncrement": 0.02616,
+      "flapLiftIncrement": 0.010045
     }
   },
   "Tu-154": {
@@ -179,11 +179,11 @@ const AIR:={
       "人工杆量未取样"
     ],
     "metrics": {
-      "peakPressureError": 1.9e-05,
+      "peakPressureError": 1.8e-05,
       "relativeBendingDifference": 9e-06,
-      "clPerDegree": 0.08254,
+      "clPerDegree": 0.082541,
       "gearDragIncrement": 0.026051,
-      "flapLiftIncrement": 0.006759
+      "flapLiftIncrement": 0.006756
     }
   },
   "J-8I": {
@@ -199,9 +199,9 @@ const AIR:={
     "note": "光学瞄准与分立仪表，未核实完整仪表批次",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2.4e-05,
+      "peakPressureError": 2.2e-05,
       "relativeBendingDifference": 1.1e-05,
-      "clPerDegree": 0.066297,
+      "clPerDegree": 0.066309,
       "gearDragIncrement": 0.02603,
       "flapLiftIncrement": 0.009978
     }
@@ -219,11 +219,11 @@ const AIR:={
     "note": "导轨与小轮距实装，屏幕按公开构型简化",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 1.9e-05,
+      "peakPressureError": 2.2e-05,
       "relativeBendingDifference": 1.6e-05,
-      "clPerDegree": 0.070445,
-      "gearDragIncrement": 0.026431,
-      "flapLiftIncrement": 0.017458
+      "clPerDegree": 0.070451,
+      "gearDragIncrement": 0.026436,
+      "flapLiftIncrement": 0.017455
     }
   },
   "Trident-1E": {
@@ -241,11 +241,11 @@ const AIR:={
       "人工杆量未取样"
     ],
     "metrics": {
-      "peakPressureError": 2.1e-05,
+      "peakPressureError": 2e-05,
       "relativeBendingDifference": 2.6e-05,
-      "clPerDegree": 0.084425,
-      "gearDragIncrement": 0.026049,
-      "flapLiftIncrement": 0.007655
+      "clPerDegree": 0.084424,
+      "gearDragIncrement": 0.026048,
+      "flapLiftIncrement": 0.007657
     }
   },
   "A340-313": {
@@ -263,11 +263,11 @@ const AIR:={
       "人工杆量未取样"
     ],
     "metrics": {
-      "peakPressureError": 1.9e-05,
+      "peakPressureError": 1.8e-05,
       "relativeBendingDifference": 9e-06,
-      "clPerDegree": 0.100022,
+      "clPerDegree": 0.100019,
       "gearDragIncrement": 0.02592,
-      "flapLiftIncrement": 0.008326
+      "flapLiftIncrement": 0.00833
     }
   },
   "H-6N": {
@@ -283,11 +283,11 @@ const AIR:={
     "note": "四个机组位置；航电布局部分参照轰-6K",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2.2e-05,
+      "peakPressureError": 1.8e-05,
       "relativeBendingDifference": 1.7e-05,
-      "clPerDegree": 0.071427,
-      "gearDragIncrement": 0.025994,
-      "flapLiftIncrement": 0.007719
+      "clPerDegree": 0.071431,
+      "gearDragIncrement": 0.025995,
+      "flapLiftIncrement": 0.007718
     }
   },
   "B-52H": {
@@ -303,33 +303,31 @@ const AIR:={
     "note": "上下两层五个工作席，机长可单独离机，其他席仍简化",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2e-05,
+      "peakPressureError": 2.2e-05,
       "relativeBendingDifference": 1.9e-05,
-      "clPerDegree": 0.093067,
+      "clPerDegree": 0.093068,
       "gearDragIncrement": 0.02605,
       "flapLiftIncrement": 0.007981
     }
   },
   "Lightning-F6": {
-    "grade": 27,
+    "grade": 29,
     "base": [
       4,
-      2,
+      3,
       4,
       4,
       4
     ],
-    "bench": 9,
-    "note": "上下双发、薄翼收轮和表针已建，未提供可驾驶仪表",
-    "gaps": [
-      "人工杆量未取样"
-    ],
+    "bench": 10,
+    "note": "单座舱与上下双发分列仪表已接入，红顶仅作训练展示件，部分仪表布局为拟合",
+    "gaps": [],
     "metrics": {
       "peakPressureError": 2.1e-05,
       "relativeBendingDifference": 1.3e-05,
-      "clPerDegree": 0.069145,
-      "gearDragIncrement": 0.026113,
-      "flapLiftIncrement": 0.011626
+      "clPerDegree": 0.068562,
+      "gearDragIncrement": 0.026115,
+      "flapLiftIncrement": 0.011556
     }
   },
   "Mirage-2000-5": {
@@ -345,10 +343,10 @@ const AIR:={
     "note": "单轴、升降副翼、五显示面；部分布局参考法国同系列飞机",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2.1e-05,
-      "relativeBendingDifference": 6e-06,
-      "clPerDegree": 0.065829,
-      "gearDragIncrement": 0.026139,
+      "peakPressureError": 1.9e-05,
+      "relativeBendingDifference": 1.2e-05,
+      "clPerDegree": 0.065841,
+      "gearDragIncrement": 0.02614,
       "flapLiftIncrement": 0.0
     }
   },
@@ -367,9 +365,9 @@ const AIR:={
       "人工杆量未取样"
     ],
     "metrics": {
-      "peakPressureError": 1.8e-05,
+      "peakPressureError": 1.5e-05,
       "relativeBendingDifference": 6e-06,
-      "clPerDegree": 0.096024,
+      "clPerDegree": 0.096025,
       "gearDragIncrement": 0.025998,
       "flapLiftIncrement": 0.016771
     }
@@ -387,11 +385,11 @@ const AIR:={
     "note": "单座截击型，进气调节板和副翼独立作动，部分仪表取同代配置近似",
     "gaps": [],
     "metrics": {
-      "peakPressureError": 2e-05,
-      "relativeBendingDifference": 2e-05,
-      "clPerDegree": 0.060829,
-      "gearDragIncrement": 0.026121,
-      "flapLiftIncrement": 0.005151
+      "peakPressureError": 2.3e-05,
+      "relativeBendingDifference": 6e-06,
+      "clPerDegree": 0.064092,
+      "gearDragIncrement": 0.026125,
+      "flapLiftIncrement": 0.006167
     }
   }
 }
