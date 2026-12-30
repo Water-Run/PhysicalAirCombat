@@ -1,5 +1,9 @@
 # 接手 PhysicalAirCombat
 
+## 交付与主线请分开看
+
+当前交付是 [2026.12.30.3](requirements/delivery-2026.12.30.3.md)，9 型有驾驶席。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。下一版按 U1134 和 U1138 再收回幻影、737 驾驶席，剩 7 型。尚未签发下一包。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
+
 ## 2026.12.30.2
 
 先看[试飞说明](2026.12.30.2.md)和[本轮验收](requirements/delivery-2026.12.30.2.md)。输入索引到 U1103。重点复查测试页环境、737‑800 主轮整流罩与安定面、米格‑29A 重刹。此前[29 组反馈](requirements/handoff-2026.12.30.md)保留原条件，按本轮实测结果更新进度。

@@ -35,7 +35,7 @@
 
 [安-22A 运输机](antei.md)　从双排桨、七条支柱和两层机组舱，检查单发关车、单轮组离地和桨叶擦地。
 
-[苏-15TM 截击机](flagon.md)　从红 16 号的驾驶席查看双转子表针和引气指示，再用机翼载荷核对吹气襟翼。
+[苏-15TM 截击机](flagon.md)　本版为 AI。可查红 16 号的机体与既往驾驶席开发记录。
 
 **03　[物理世界](simulation/physics.md)**　一秒钟里，力、力矩和位置如何变化。
 
@@ -101,6 +101,6 @@
 
 ## 版本与历史
 
-[本版试飞说明](2026.12.30.2.md)　·　[夜间版导出检查](requirements/delivery-2026.12.30.2.md)　·　[晚间版导出检查](requirements/delivery-2026.12.30.1.md)　·　[傍晚版导出检查](requirements/delivery-2026.12.30.0.md)　·　[12 月 29 日晚间实测](requirements/delivery-2026.12.29.1.md)　·　[12 月 29 日午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
+[本版试飞说明](2026.12.30.3.md)　·　[最终包验收](requirements/delivery-2026.12.30.3.md)　·　[核对与未完项](requirements/audit-2026.12.30.md)　·　[夜间版导出检查](requirements/delivery-2026.12.30.2.md)　·　[晚间版导出检查](requirements/delivery-2026.12.30.1.md)　·　[傍晚版导出检查](requirements/delivery-2026.12.30.0.md)　·　[12 月 29 日晚间实测](requirements/delivery-2026.12.29.1.md)　·　[12 月 29 日午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
 
 按收到的程序目录核对版本。开发提交可能先于试玩版，旧版的交付记录和原始条件均独立保留。
