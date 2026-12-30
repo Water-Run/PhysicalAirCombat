@@ -567,6 +567,7 @@ func _pick_view()->void:
     preview_air.hour=selection.hour
     preview_choice=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]
     home.location=site[0]
+    home.origin_point=[float(preview_point[0]),float(preview_point[1])]
     home.forecast=HOME.WEATHER[preview_air.weather]
     home.time_of_day=float(preview_air.hour)
     home.site_index=loc
@@ -612,10 +613,10 @@ func _station_view()->void:
         preview_ground=origin.ground
     else:
         preview_point=[r.lat,r.lon,float(r.alt)+390.]
+    home.origin_point=[float(preview_point[0]),float(preview_point[1])]
     home.location=r.name+"  "+r.id+" / "+r.end
     if preview_approach and origin.get("ok",false):home.location+="    ·    入口前 %.1f km"%(absf(origin.along)*.001)
-    if preset in HOME.START_PROFILE.STARTS and HOME.START_PROFILE.STARTS[preset].has("latitude"):
-        home.location=("" if preset=="map" else HOME.START_PROFILE.caption(preset)+"    ·    ")+"N %.4f°    E %.4f°"%[preview_point[0],preview_point[1]]
+    if preset!="standard":home.location=HOME.START_PROFILE.caption(preset)+"    ·    "+home.location
     home.site_index=-1
 
 func _plan_changed(reason:String)->void:

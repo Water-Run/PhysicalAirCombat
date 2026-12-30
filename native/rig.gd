@@ -11,6 +11,9 @@ const SKIN=preload("res://shaders/skin.gdshader")
 const TAIL_PROFILES=preload("res://tail_profiles.gd")
 const STATIC_MODES:=[0,5,6,4]
 const STATIC_ICONS:=["color-palette","layers","pressure","windy"]
+const WIKI_MODES:=[0,5,1,2]
+const HANGAR_MODES:=[0,1,2,3,4,5,6]
+const MODE_ICONS:=["color-palette","cube","grid","temperature","windy","layers","pressure"]
 const MODES:=["标准","白模","几何面","热分布","气动载荷","透明结构","材料应力"]
 static var transparent_skin:Shader
 static var components:Dictionary={}

@@ -7,7 +7,7 @@ var angle:=0.
 func _ready()->void:
     name="FieldLoading"
     mouse_filter=MOUSE_FILTER_IGNORE
-    position=Vector2(24.,147.)
+    position=Vector2(24.,192.)
     size=Vector2(maxf(288.,C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+135.),50.)
 
 func _process(delta:float)->void:

@@ -222,7 +222,7 @@ func _inside(enable:bool)->void:
     else:
         inside_orbit=Vector3(stage.camera.azimuth,stage.camera.elevation,stage.camera.fov_target)
         inside_preset=preset_index
-        stage.rig.inspect(RIG.STATIC_MODES[mode])
+        stage.rig.inspect(RIG.WIKI_MODES[clampi(mode,0,RIG.WIKI_MODES.size()-1)])
     interior=enable
     stage.view=1 if interior else 0
     stage.camera.switch(0 if interior else 2)
@@ -316,7 +316,7 @@ func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
         var item:Array=buttons[i]
         var label:=ARTICLE.term(item[0])
         var b:=C.button(self,"" if w<50. else label,x+w*i,55.,w-3.,42.,_set_view.bind(i),"selected" if i==0 else "dark",item[1],15)
-        b.name="Display"+str(RIG.STATIC_MODES[i]) if scene_aircraft else item[0]
+        b.name="Display"+str(RIG.WIKI_MODES[i]) if scene_aircraft else item[0]
         b.tooltip_text=label
         if w<50.:b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         controls.append(b)
@@ -349,7 +349,7 @@ func _set_view(which:int)->void:
     for i in controls.size():C.skin(controls[i],"selected" if i==which else "dark")
     if scene_aircraft:
         if interior:return
-        var display:int=RIG.STATIC_MODES[which]
+        var display:int=RIG.WIKI_MODES[which]
         stage.rig.inspect(display)
         display_changed.emit(display)
     elif specimen.has_method("display_mode"):

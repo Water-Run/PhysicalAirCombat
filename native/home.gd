@@ -38,6 +38,7 @@ signal plan_changed(field:String)
 signal navigated
 var bay:SubViewport
 var location:=""
+var origin_point:Array=[]
 var forecast:=""
 var time_of_day:=12.
 var site_index:=0
@@ -270,8 +271,10 @@ func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
     mode_buttons.clear()
     for i in names.size():
-        var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])
-        btn.tooltip_text=RIG.MODES[RIG.STATIC_MODES[i]]
+        var m:int=RIG.STATIC_MODES[i]
+        var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(m),"selected" if inspection==m else "dark",names[i])
+        btn.tooltip_text=RIG.MODES[m]
+        btn.set_meta("mode_id",m)
         btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         mode_buttons.append(btn)
 
@@ -1249,8 +1252,19 @@ func _hangar()->void:
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
              (w-6.)/3.,48.,_select_view.bind(i),"active" if i==display else "default","",17)
         btn.disabled=i in [1,2] and model not in aircraft_options
-    C.field(page,RIG.STATIC_MODES.map(func(m):return RIG.MODES[m]),RIG.STATIC_MODES.find(inspection),
-        x,size.y-132.,w,43.,func(i):_inspection(RIG.STATIC_MODES[i]))
+    mode_buttons.clear()
+    var pitch:=w/RIG.HANGAR_MODES.size()
+    var mode_w:=minf(46.,pitch-6.)
+    for i in RIG.HANGAR_MODES.size():
+        var m:int=RIG.HANGAR_MODES[i]
+        var btn:=C.button(page,"",x+i*pitch+(pitch-mode_w)*.5,size.y-132.,mode_w,43.,_inspection.bind(m),"selected" if inspection==m else "dark",RIG.MODE_ICONS[m],15)
+        btn.name="ModelMode"+str(m)
+        btn.accessibility_name=RIG.MODES[m]
+        btn.tooltip_text=RIG.MODES[m]
+        btn.set_meta("mode_id",m)
+        btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        btn.alignment=HORIZONTAL_ALIGNMENT_CENTER
+        mode_buttons.append(btn)
     primary=C.button(page,"选择这架飞机" if model in aircraft_options else "返回飞行计划",side,size.y-76.,width_,76.,
         func():
             if model in aircraft_options and config.aircraft!=model:
@@ -1646,13 +1660,20 @@ func _hero()->void:
             var r:Dictionary=fields[int(config.runway)]
             if place.begins_with(str(r.name)+"  "):
                 place=AIRFIELD_GUIDE.field_name(r,true)+place.trim_prefix(str(r.name))
-            var summary:=C.label(page,"%s    /    %s   %s"%[place,C.UI.text(forecast),preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
-                93.,144.,484.,36.,16,C.INK)
+            var lat:=float(origin_point[0]) if origin_point.size()>=2 else float(r.lat)
+            var lon:=float(origin_point[1]) if origin_point.size()>=2 else float(r.lon)
+            var coords:="%s %.4f°  %s %.4f°"%["N" if lat>=0. else "S",absf(lat),"E" if lon>=0. else "W",absf(lon)]
+            var summary_text:="%s    /    %s    /    %s   %s"%[place,coords,C.UI.text(forecast),preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))]
+            var right_limit:=minf(side-20.,size.x-20.)
+            if is_instance_valid(performance) and performance.position.y<190.:
+                right_limit=minf(right_limit,performance.position.x-12.)
+            var available:=maxf(220.,right_limit-93.)
+            var summary:=C.label(page,summary_text,93.,144.,minf(available,420.),36.,16,C.INK)
+            summary.name="OriginSummary"
+            summary.clip_text=true
+            summary.tooltip_text=summary_text
             summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
-            var available:=484.
-            if is_instance_valid(performance) and performance.detail==2 and performance.position.y<190.:
-                available=minf(available,performance.position.x-104.)
-            var text_w:=C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x
+            var text_w:=C.font().get_string_size(summary_text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x
             summary.size.x=minf(available,text_w+26.)
             if text_w+26.>available:
                 summary.add_theme_font_size_override("font_size",clampi(floori(16.*(available-25.)/text_w),12,16))
@@ -1955,9 +1976,9 @@ func clear_connection()->void:
     if section==1:redraw_page()
 
 func _inspection(index:int)->void:
-    if index not in RIG.STATIC_MODES:return
+    if index not in RIG.HANGAR_MODES:return
     inspection=index
-    for i in mode_buttons.size():C.skin(mode_buttons[i],"selected" if RIG.STATIC_MODES[i]==index else "dark")
+    for btn in mode_buttons:C.skin(btn,"selected" if int(btn.get_meta("mode_id",-1))==index else "dark")
     if bay!=null and bay.awake and is_instance_valid(bay.rig):
         bay.rig.inspect(inspection)
         bay.repaint()
@@ -2054,16 +2075,24 @@ func _configure()->void:
     var half:=(w-12.)*.5
     var paint=preload("res://liveries.gd")
     var colors:=paint.choices(model)
-    var aircraft_width:=clampf(roundf(w*.34),132.,178.) if colors.size()>1 else 205.
-    if colors.size()>1:
-        C.label(page,"涂装",x,81.,44.,45.,16,C.MUTED)
-        var picker:=C.field(page,colors,paint.active(model,preferences),x+44.,81.,w-aircraft_width-52.,45.,_set_livery)
-        var longest:=0.
-        for color in colors:longest=maxf(longest,C.font().get_string_size(color,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
-        picker.add_theme_font_size_override("font_size",clampi(floori(16.*(picker.size.x-48.)/maxf(1.,longest)),12,16))
-        picker.name="AirframeLivery"
-        picker.tooltip_text="涂装按机型保存，机库和飞行使用同一选择。"
-    else:_title("挂载与燃油",x,79.,w)
+    var font_:Font=C.font()
+    var ac_lw:=maxf(44.,ceilf(font_.get_string_size(tr("机型"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
+    var lv_lw:=maxf(44.,ceilf(font_.get_string_size(tr("涂装"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
+    var remaining:=maxf(220.,w-ac_lw-lv_lw-18.)
+    var aircraft_width:=clampf(roundf(remaining*.44),96.,158.)
+    C.label(page,"机型",x,81.,ac_lw,45.,16,C.MUTED)
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+ac_lw,81.,aircraft_width,45.,func(i):_select_model(aircraft_options[i]))
+    pilot_choice.name="LoadoutAircraft"
+    pilot_choice.tooltip_text=LABELS.full_name(config.aircraft)
+    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
+    var lx:=x+ac_lw+aircraft_width+18.
+    C.label(page,"涂装",lx,81.,lv_lw,45.,16,C.MUTED)
+    var picker:=C.field(page,colors,paint.active(model,preferences),lx+lv_lw,81.,maxf(1.,x+w-(lx+lv_lw)),45.,_set_livery)
+    var longest:=0.
+    for color in colors:longest=maxf(longest,C.font().get_string_size(color,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+    picker.add_theme_font_size_override("font_size",clampi(floori(16.*(picker.size.x-48.)/maxf(1.,longest)),12,16))
+    picker.name="AirframeLivery"
+    picker.tooltip_text="涂装按机型保存，机库和飞行使用同一选择。" if colors.size()>1 else "当前机型仅一套涂装 · "+str(colors[0])
     var data:=_stores_for(config)
     if data.is_empty() and FIT.KEYS.any(func(key):return config.has(key)):
         FIT.clear(config)
@@ -2072,10 +2101,6 @@ func _configure()->void:
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-aircraft_width,81.,aircraft_width,45.,func(i):_select_model(aircraft_options[i]))
-    pilot_choice.name="LoadoutAircraft"
-    pilot_choice.tooltip_text=LABELS.full_name(config.aircraft)
-    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     _fuel_control(x,w)
     var summary:=FIT.summary(data)
     var compact:=size.y<820.

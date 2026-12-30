@@ -140,9 +140,9 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if stage.inspect(runtime,{"loadout":3},code,0,a,"guide"):
         seat=stage.frame.get("seat",{})
         var modes:=[]
-        for i in RIG.STATIC_MODES.size():modes.append([RIG.MODES[RIG.STATIC_MODES[i]],RIG.STATIC_ICONS[i]])
+        for id in RIG.WIKI_MODES:modes.append([RIG.MODES[id],RIG.MODE_ICONS[id]])
         bind_model(stage.rig,modes,Vector2(-1.21,.29))
-        _set_view(maxi(0,RIG.STATIC_MODES.find(display)))
+        _set_view(maxi(0,RIG.WIKI_MODES.find(display)))
     else:hint.text="模型载入失败"
     var e:Dictionary=a.engines[0]
     var map:Dictionary=PERFORMANCE.maps.get(e.id,{})

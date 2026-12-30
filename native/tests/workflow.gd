@@ -40,6 +40,9 @@ func run(subject:Node) -> void:
     if "--livery-plan-qa" in app.arguments:
         await _paint_check()
         return
+    if "--ui-batch-qa" in app.arguments:
+        await _ui_batch_qa()
+        return
     if "--flight-language-qa" in app.arguments:
         await _locale_flight()
         return
@@ -3041,40 +3044,264 @@ func _manual_journey()->void:
     print("HANDBOOK JOURNEY COMPLETE")
     app._quit(0 if app.error_count==0 else 1)
 
+func _ui_batch_qa()->void:
+    var h=app.home
+    var C=preload("res://carbon.gd")
+    var RIG=preload("res://rig.gd")
+    var paint=preload("res://liveries.gd")
+    var LABELS=preload("res://designations.gd")
+    var ARTICLE=preload("res://handbook_model.gd")
+    var coord_fmt := func(p:Array)->String:
+        var lat:=float(p[0])
+        var lon:=float(p[1])
+        return "%s %.4f°  %s %.4f°"%["N" if lat>=0. else "S",absf(lat),"E" if lon>=0. else "W",absf(lon)]
+    var check_summary := func(tag:String)->bool:
+        var s:=h.page.get_node_or_null("OriginSummary") as Label
+        if not ensure(s!=null,"summary missing "+tag):return false
+        var expected:String=coord_fmt.call(app.preview_point)
+        if not ensure(expected in s.text,"summary coords "+tag+" got "+s.text+" expected "+expected):return false
+        var r:Dictionary=app.fields[int(app.selection.runway)]
+        if not ensure(str(r.end) in s.text,"runway end in summary "+tag+" "+s.text):return false
+        if not ensure(s.text.contains(C.UI.text(h.forecast)),"weather in summary "+tag):return false
+        if not ensure(s.position.x>=0. and s.position.x+s.size.x<=h.side+1.,"summary beyond left pane "+tag):return false
+        if is_instance_valid(h.performance) and h.performance.visible:
+            if not ensure(not s.get_rect().intersects(h.performance.get_rect()),"summary overlaps performance "+tag):return false
+        return true
+
+    # U1142: Wiki keeps its own four modes; start page and flight selectors stay unchanged.
+    h._navigate(4)
+    h._pick_entry("air/F-15C")
+    await grab("u-batch-wiki-open",4)
+    var guide=h.reader.get_node("AircraftGuide")
+    var expected_modes:=[0,5,1,2]
+    var expected_titles:=["标准","透明结构","白模","几何面"]
+    if not ensure(guide.controls.size()==4,"wiki mode count"):return
+    for i in 4:
+        var b:Button=guide.controls[i]
+        if not ensure(b.name=="Display"+str(expected_modes[i]),"wiki mode name "+b.name):return
+        if not ensure(b.tooltip_text==ARTICLE.term(expected_titles[i]),"wiki tooltip "+b.tooltip_text):return
+        if i>0 and not ensure(b.position.x>=guide.controls[i-1].position.x+guide.controls[i-1].size.x,"wiki mode overlap"):return
+        guide.get_node("Display"+str(expected_modes[i])).pressed.emit()
+        if not ensure(guide.mode==i and guide.stage.rig.mode==expected_modes[i] and h.guide_display==expected_modes[i],"wiki display switch "+str(i)):return
+    if not ensure(guide.get_node_or_null("Display6")==null and guide.get_node_or_null("Display4")==null,"wiki kept removed modes"):return
+    guide.controls[3].pressed.emit()
+    h._wiki_follow("wiki/fuel")
+    h._wiki_follow("back")
+    guide=h.reader.get_node("AircraftGuide")
+    if not ensure(guide.mode==3 and guide.stage.rig.mode==2 and h.guide_display==2,"wiki back lost geometry mode"):return
+    await grab("u-batch-wiki-geometry",5)
+    h._wiki_follow("air/J-7G")
+    guide=h.reader.get_node("AircraftGuide")
+    if not ensure(guide.controls.size()==4 and guide.controls[1].name=="Display5","related guide buttons"):return
+    h._wiki_follow("back")
+    guide=h.reader.get_node("AircraftGuide")
+    if not ensure(guide.stage.rig.mode==2,"related roundtrip lost display"):return
+    guide.get_node("Display0").pressed.emit()
+    if not ensure(guide.stage.rig.mode==0,"wiki reset to standard failed"):return
+    h._navigate(0)
+    if not ensure(RIG.STATIC_MODES==[0,5,6,4],"STATIC_MODES mutated"):return
+    var cover=h.page.get_node_or_null("FlightCover")
+    if cover!=null and not ensure(cover.display_buttons.keys()==[0,5,6,4],"home cover modes changed"):return
+
+    # U1148: hangar row has seven single-row mode icons independent of Wiki.
+    h._navigate(2)
+    h._select_model("F-15C")
+    for i in 4:await app.get_tree().process_frame
+    var row_y:=-1.
+    var prev_right:=-1.
+    for m in RIG.HANGAR_MODES:
+        var b:=h.page.get_node_or_null("ModelMode"+str(m)) as Button
+        if not ensure(b!=null and b.icon!=null and b.text.is_empty(),"hangar icon "+str(m)):return
+        if not ensure(b.tooltip_text==RIG.MODES[m] and b.accessibility_name==RIG.MODES[m],"hangar tooltip "+str(m)):return
+        var rect:=b.get_rect()
+        if not ensure(prev_right<=rect.position.x+.01 and rect.end.y<=h.primary.position.y,"hangar row spacing "+str(m)):return
+        prev_right=rect.end.x
+        if row_y<0.:row_y=rect.position.y
+        elif not ensure(is_equal_approx(row_y,rect.position.y),"hangar row not single line"):return
+        b.pressed.emit()
+        if not ensure(h.inspection==m,"hangar inspection state "+str(m)):return
+        if app.bay.awake and is_instance_valid(app.bay.rig):
+            if not ensure(app.bay.rig.mode==m,"bay rig did not switch mode "+str(m)):return
+    await grab("u-batch-hangar-icons",6)
+    h._inspection(0)
+    var saved_home_size:Vector2=h.size
+    h.size=Vector2(1120.,700.)
+    h.redraw_page()
+    for i in 7:
+        var b:=h.page.get_node_or_null("ModelMode"+str(i)) as Button
+        if not ensure(b!=null and b.position.x>=0. and b.get_rect().end.x<=h.primary.get_rect().end.x,"narrow hangar icon "+str(i)):return
+        if i>0 and not ensure(not b.get_rect().intersects(h.page.get_node("ModelMode"+str(i-1)).get_rect()),"narrow hangar icon overlap"):return
+    h.size=saved_home_size
+    h.redraw_page()
+
+    # U1144: left aircraft, right livery; single-livery dropdown stays present with one item.
+    h._navigate(6)
+    h._select_model("MiG-29A")
+    var lv:OptionButton=h.page.get_node_or_null("AirframeLivery")
+    var ac:OptionButton=h.page.get_node_or_null("LoadoutAircraft")
+    if not ensure(lv!=null and ac!=null,"configure selectors missing"):return
+    var header_row:=func()->Array:
+        var items:=[]
+        for child in h.page.get_children():
+            if child is Control and is_equal_approx((child as Control).position.y,81.) and (child as Control).size.x>2.:
+                items.append(child)
+        return items
+    var header_clean := func(tag:String)->bool:
+        var items:Array=header_row.call()
+        for i in items.size():
+            for j in range(i+1,items.size()):
+                if not ensure(not (items[i] as Control).get_rect().intersects((items[j] as Control).get_rect()),"header row overlap "+tag+" "+items[i].get_class()+" "+str((items[i] as Control).get_rect())+" vs "+str((items[j] as Control).get_rect())):return false
+        return true
+    if not ensure(ac.position.x<lv.position.x,"aircraft/livery order"):return
+    if not header_clean.call("zh"):return
+    if not ensure(ac.item_count==h.aircraft_options.size(),"AI-only aircraft leaked into LoadoutAircraft"):return
+    for i in ac.item_count:
+        if not ensure(ac.get_item_metadata(i) in h.aircraft_options,"non-pilot option in LoadoutAircraft"):return
+    var single_id:=""
+    for id in h.aircraft_options:
+        if paint.choices(id).size()==1:
+            single_id=id
+            break
+    if not ensure(not single_id.is_empty(),"expected a single-livery pilot aircraft"):return
+    h._select_model(single_id)
+    lv=h.page.get_node("AirframeLivery")
+    ac=h.page.get_node("LoadoutAircraft")
+    if not ensure(lv.item_count==1 and not lv.disabled and lv.selected==paint.active(single_id,h.preferences),"single livery state"):return
+    if not ensure(ac.position.x<lv.position.x and not ac.get_rect().intersects(lv.get_rect()),"single livery left/right order"):return
+    lv.get_popup().popup()
+    await app.get_tree().process_frame
+    var popup_ok:bool=lv.get_popup().item_count==1 and lv.get_popup().visible
+    lv.get_popup().hide()
+    if not ensure(popup_ok,"single livery popup not openable with one item"):return
+    await grab("u-batch-single-livery",5)
+    h._select_model("MiG-29A")
+    lv=h.page.get_node("AirframeLivery")
+    if not ensure(lv.item_count==2,"MiG two liveries expected"):return
+    lv.item_selected.emit(1)
+    h._template(true)
+    lv.item_selected.emit(0)
+    h._template(false)
+    if not ensure(paint.active("MiG-29A",h.preferences)==1 and h.page.get_node("AirframeLivery").selected==1,"template livery restore"):return
+    h._select_model(single_id)
+    h._select_model("MiG-29A")
+    if not ensure(h.page.get_node("AirframeLivery").selected==1 and int(app._normalize(app.selection).livery)==1,"per-model livery memory"):return
+    h._set_livery(0)
+    await grab("u-batch-livery-layout",4)
+    h._select_model("F-15C")
+    h._preset(0)
+    var eagle_fit:Dictionary=h._stores_for(h.config)
+    var eagle_expected:=[16,16,16,16,6,6,16,16]
+    var eagle_stations:Array=eagle_fit.get("stations",[])
+    if not ensure(eagle_stations==eagle_expected,"F-15C standard loadout stations "+str(eagle_stations)):return
+    var eagle_total:float=float(eagle_fit.mass[0])+float(eagle_fit.mass[1])
+    if not ensure(h.page.get_node("ExternalMass").text=="%.1f kg"%eagle_total and eagle_total>0.,"F-15C loadout mass summary"):return
+    await grab("u-batch-eagle-standard",5)
+
+    # U1147: start summary shows actual start coordinates on runway, map pick and cancel.
+    h._navigate(0)
+    for i in 200:
+        if not app.field_wait:break
+        await app.get_tree().process_frame
+    await grab("u-batch-origin-runway",6)
+    if not check_summary.call("initial"):return
+    var base_runway:=int(app.selection.runway)
+    var next_runway:=base_runway
+    for i in app.fields.size():
+        var j:int=(base_runway+1+i)%int(app.fields.size())
+        if str(app.fields[j].end)!=str(app.fields[base_runway].end) and int(j)!=base_runway:
+            next_runway=j
+            break
+    h._set_location_choice(next_runway,[],"standard")
+    for i in 3:await app.get_tree().process_frame
+    if not check_summary.call("runway-switch"):return
+    if not ensure(h.origin_point.size()>=2 and is_equal_approx(float(h.origin_point[0]),float(app.preview_point[0])),"origin_point stale on runway"):return
+    var target_lat:float=minf(25.1234,float(app.fields[next_runway].lat)+2.5)
+    var target_lon:float=float(app.fields[next_runway].lon)+1.75
+    await h._apply_departure({"latitude":target_lat,"longitude":target_lon,"height":1800.,"heading":95.,"speed":220.})
+    for i in 4:await app.get_tree().process_frame
+    if not ensure(str(app.selection.get("startPreset",""))=="map","map point preset not applied"):return
+    if not ensure(absf(float(app.preview_point[0])-target_lat)<.01 and absf(float(app.preview_point[1])-target_lon)<.01,"map departure point mismatch "+str(app.preview_point)):return
+    if not check_summary.call("map-pick"):return
+    for i in 4:await app.get_tree().process_frame
+    for i in 200:
+        if not app.field_wait:break
+        await app.get_tree().process_frame
+    await grab("u-batch-origin-map",5)
+    h._set_location_choice(next_runway,[],"standard")
+    for i in 3:await app.get_tree().process_frame
+    if not ensure(app.selection.get("startPreset","standard")!="map" and not app.selection.has("startPoint"),"map selection not cancelled"):return
+    if not check_summary.call("map-cancel"):return
+    var map_coord_text:String=coord_fmt.call([target_lat,target_lon])
+    if not ensure(not (map_coord_text in h.page.get_node("OriginSummary").text),"cancelled map point still shown"):return
+    app.preferences.language="en"
+    LABELS.configure(app.preferences)
+    h.redraw_page()
+    if not check_summary.call("english"):return
+    await grab("u-batch-origin-en",5)
+    app.preferences.language="ru"
+    LABELS.configure(app.preferences)
+    h.redraw_page()
+    if not check_summary.call("russian"):return
+    h._navigate(2)
+    for i in 7:
+        var mb:=h.page.get_node_or_null("ModelMode"+str(i)) as Button
+        if not ensure(mb!=null,"russian hangar icon "+str(i)):return
+        if i>0 and not ensure(not mb.get_rect().intersects(h.page.get_node("ModelMode"+str(i-1)).get_rect()),"russian icon overlap"):return
+    h._navigate(6)
+    var rlv:OptionButton=h.page.get_node("AirframeLivery")
+    var rac:OptionButton=h.page.get_node("LoadoutAircraft")
+    if not ensure(not rac.get_rect().intersects(rlv.get_rect()),"russian livery selectors overlap"):return
+    if not header_clean.call("ru"):return
+    await grab("u-batch-livery-ru",5)
+    app.preferences.language="zh_CN"
+    LABELS.configure(app.preferences)
+    h.redraw_page()
+    h._navigate(0)
+    if not check_summary.call("restored-zh"):return
+    print("UI BATCH QA COMPLETE")
+    app._quit(0 if app.error_count==0 else 1)
+
 func _paint_check()->void:
     var home=app.home
+    var paint=preload("res://liveries.gd")
     home._navigate(6)
-    home._select_model("B737-800")
-    await grab("737-paints",8)
-    var field:OptionButton=home.page.get_node("AirframeLivery")
-    if not ensure(field.item_count==4,"no four B737 liveries"):return
-    field.select(2)
-    field.item_selected.emit(2)
-    await grab("737-shandong",9)
-    if not ensure(app.bay.rig.livery==2 and app.selection.livery==2,"737 preview mismatch"):return
-    home._template(true)
-    field.item_selected.emit(1)
-    home._template(false)
-    if not ensure(app.bay.rig.livery==2,"template lost paint"):return
     home._select_model("MiG-29A")
-    if not ensure(app.bay.rig.livery==0,"paint leaked to MiG"):return
-    home.page.get_node("AirframeLivery").item_selected.emit(1)
-    await grab("mig-555",7)
-    if not ensure(app.bay.rig.livery==1,"MiG preview"):return
-    home._select_model("B737-800")
-    if not ensure(app.bay.rig.livery==2 and home.page.get_node("AirframeLivery").selected==2,"model memory"):return
+    await grab("mig-liveries",8)
+    var field:OptionButton=home.page.get_node("AirframeLivery")
+    var expected:int=paint.choices("MiG-29A").size()
+    if not ensure(field.item_count==expected and expected>=2,"MiG liveries unavailable (bake packs first)"):return
+    field.select(1)
+    field.item_selected.emit(1)
+    await grab("mig-livery-1",9)
+    if not ensure(app.bay.rig.livery==1 and paint.active("MiG-29A",app.preferences)==1,"MiG preview mismatch"):return
+    home._template(true)
+    field.item_selected.emit(0)
+    home._template(false)
+    if not ensure(app.bay.rig.livery==1,"template lost paint"):return
+    var single_id:=""
+    for id in home.aircraft_options:
+        if paint.choices(id).size()==1:
+            single_id=id
+            break
+    if not ensure(single_id!="","no single-livery pilot aircraft"):return
+    home._select_model(single_id)
+    if not ensure(app.bay.rig.livery==0 and home.page.get_node("AirframeLivery").item_count==1,"paint leaked to other model"):return
+    home._select_model("MiG-29A")
+    if not ensure(app.bay.rig.livery==1 and home.page.get_node("AirframeLivery").selected==1,"model memory"):return
+    home._select_model("MiG-29A")
     var path:="user://qa-paints.ini"
     var settings:=ConfigFile.new()
-    if not ensure(app._write_options(path)==OK and settings.load(path)==OK and app._read_options(settings).liveries["B737-800"]==2,"paint save"):return
+    if not ensure(app._write_options(path)==OK and settings.load(path)==OK and app._read_options(settings).liveries["MiG-29A"]==1,"paint save"):return
     home._navigate(0)
-    await grab("737-in-plan",23)
-    if not ensure(app.flight.ownship.livery==2,"live preview lost skin"):return
+    await grab("mig-livery-in-plan",23)
+    if not ensure(app.flight.ownship.livery==1,"live preview lost skin"):return
     var draft:Dictionary=app._normalize(app.selection)
     var first:Dictionary=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"start","config":draft})))
-    if not ensure(first.get("ok",false) and first.own.livery==2,"snapshot paint"):return
+    if not ensure(first.get("ok",false) and first.own.livery==1,"snapshot paint"):return
     var tape=preload("res://flight_tape.gd").new()
     tape.header={"config":draft.duplicate(true),"hz":540}
-    if not ensure(tape.rerun_config().get("livery",0)==2,"rerun changed livery"):return
+    if not ensure(tape.rerun_config().get("livery",0)==1,"rerun changed livery"):return
+    home._set_livery(0)
     print("PAINT PLAN COMPLETE")
     app._quit(0 if app.error_count==0 else 1)
 
