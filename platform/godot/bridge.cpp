@@ -259,9 +259,9 @@ public:
             const auto c=std::cos(item[6]),s=std::sin(item[6]),r=item[8];
             const int style=int(item[7]);
             const float below=type==1?3.2f:0.f;
-            const auto emit=[&](float elevation,float width,float height,float depth,int paint,float red,float green,float blue){
+            const auto emit=[&](float elevation,float width,float height,float depth,float material,float red,float green,float blue){
                 const float values[]={c*width,0,s*depth,x,0,height,0,elevation,-s*width,0,c*depth,z,
-                    red,green,blue,r,width,height,depth,float(paint)};
+                    red,green,blue,r,width,height,depth,material};
                 std::copy_n(values,20,v);v+=20;
             };
             const float k=.829f+.267f*r;
@@ -270,9 +270,14 @@ public:
             if(style==1){red=.559f*k;green=.653f*k;blue=.723f*k;}
             if(style==2){red=.486f*k;green=.546f*k;blue=.584f*k;}
             if(type==3){red=.58f;green=.548f;blue=.494f;}
-            emit(item[2]+.5f*(h-below),w,h+below,d,style,red,green,blue);
-            if(rooftop && type==1 && h>34.f)
-                emit(item[2]+h+1.13f,w*.369f,2.39f,d*.54f,5,.717f,.702f,.663f);
+            emit(item[2]+.5f*(h-below),w,h+below,d,float(style),red,green,blue);
+            if(rooftop && type==1 && h>34.f){
+                // The fourth custom element of a rooftop carries its host
+                // mesh height, including the buried skirt. Negative values
+                // below -34 cannot overlap a material or HP01 style code.
+                // Keep the normal width, height and depth of the roof unit.
+                emit(item[2]+h+1.13f,w*.369f,2.39f,d*.54f,-(h+below),.717f,.702f,.663f);
+            }
         }
         return out;
     }

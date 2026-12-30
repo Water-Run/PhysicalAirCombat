@@ -32,7 +32,12 @@ float frame_edge(vec2 p,vec2 width) {
 void vertex() {
     dimensions=max(vec3(.001),INSTANCE_CUSTOM.rgb);
     axis=NORMAL;
-    style=INSTANCE_CUSTOM.a;
+    // The roof and its host share the same LOD displacement. Style
+    // -1 is reserved for housing rows. Old positive codes remain valid.
+    float material_or_height=INSTANCE_CUSTOM.a;
+    bool rooftop=material_or_height< -34.;
+    style=rooftop?5.:material_or_height;
+    float host_height=rooftop?-material_or_height:dimensions.y;
     neighbourhood=settlement(MODEL_MATRIX[3].xz);
     float h=dimensions.y-3.2;
     float finish=COLOR.a;
@@ -67,7 +72,7 @@ void vertex() {
         world.y=floor_m-datum+bias-1.5*smoothstep(1610.,2350.,d);
     }
     float drop=smoothstep(fade_start,fade_end,d);
-    world.y-=dot(world.xz,world.xz)/12742000.+drop*(dimensions.y+8.);
+    world.y-=dot(world.xz,world.xz)/12742000.+drop*(host_height+8.);
     VERTEX=(inverse(MODEL_MATRIX)*vec4(world,1.)).xyz;
 }
 
