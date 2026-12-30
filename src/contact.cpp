@@ -359,7 +359,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         const auto leg=wheel?gear_index(id):0;
         const double travel=wheel&&f.leg_fraction[leg]>=0.?f.leg_fraction[leg]:gear;
         if(wheel && travel<.105)continue;
-        const auto hinge=wheel?gear_pose(spec,leg,travel,f.wheels[leg].compression_m):GearPose{};
+        double stroke=wheel?f.wheels[leg].compression_m:0.;
+        const auto hinge=wheel?gear_pose(spec,leg,travel,stroke):GearPose{};
         const bool fuselage=id==Nose||id==Keel||id==Tail;
         const int count=fuselage?4:1;
         Vec load{};
@@ -371,6 +372,13 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             else if(!support || !support->support.active())
                 load=pylon(id)?structure.station_point(id-Pylon0)-spec.stations[id-Pylon0]:
                     structure.wing_state(side).offset(plan,p.center);
+            // A deployed legacy truck reports the total compression in
+            // body axes. Convert it to travel relative to its moving
+            // bearing, as in the rig. Leave the unloaded wheel hanging
+            // from the wing. A split suspension already measures locally.
+            if(support && support->transverse_count && !support->support.active() &&
+               travel>.995 && stroke>.0001)
+                stroke=std::max(0.,stroke-load.y);
         }
         if(pylon(id) && p.payload>0. && p.payload_half.z>0.){
             // Tapered store envelope under the rail. It shares its carrier's
@@ -407,7 +415,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                             const Vec q{x+((bit&1)?.5:-.5)*set->width,
                                 (bit&2?1.:-1.)*set->radius*std::cos(a),set->radius*std::sin(a)};
                             const auto rest=hinge.axle(*set,row)+rotate(q,{0.,1.,0.},steering);
-                            cell.point[bit]=hinge.point(structure.material_point(id,rest),f.wheels[leg].compression_m)+load;
+                            cell.point[bit]=hinge.point(structure.material_point(id,rest),stroke)+load;
                         }
                         cell.fit(id);
                     }
@@ -475,7 +483,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                         location.x*=scale;
                         location.y=p.center.y+(location.y-p.center.y)*scale;
                     }
-                    if(wheel)location=hinge.point(location,f.wheels[leg].compression_m*saturate(-q.y/spec.gear_height_m));
+                    if(wheel)location=hinge.point(location,stroke*saturate(-q.y/spec.gear_height_m));
                     if(id==StabL||id==StabR)location=p.center+rotate(location-p.center,{1.,0.,0.},structure.wing_state(id-StabL).elevator.angle);
                     if(id==FinL||id==FinR){
                         const Vec pin=p.center+Vec{0.,0.,.38*p.half.z};
@@ -500,7 +508,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     point.x*=scale;
                     point.y=p.center.y+(point.y-p.center.y)*scale;
                 }
-                if(wheel)point=hinge.point(point,f.wheels[leg].compression_m*saturate(-point.y/spec.gear_height_m));
+                if(wheel)point=hinge.point(point,stroke*saturate(-point.y/spec.gear_height_m));
                 if(id==StabL || id==StabR){
                     const auto& surface=structure.wing_state(id-StabL);
                     point=p.center+rotate(point-p.center,{1.,0.,0.},surface.elevator.angle);

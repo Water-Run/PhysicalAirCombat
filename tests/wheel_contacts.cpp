@@ -82,6 +82,44 @@ Run execute(Terrain& terrain,const Mission& m,double seconds){
     return r;
 }
 
+// A legacy truck has a single reaction in body coordinates. Its local
+// strut stroke must make up the change in height of a bending carrier.
+// In contrast, a clearance-sensitive outrigger already solves in that
+// carrier frame and must keep the motion of the wing as well.
+void bearing_motion(){
+    for(auto id:{"H-6N","Tu-154","Trident-1E","B-52H"}){
+        const auto& spec=airframe(id);
+        Structure s(spec);
+        const bool outrigger=spec.id=="B-52H";
+        const int leg=outrigger?4:1;
+        const auto& fit=*gear_leg(id,leg);
+        const auto& mount=s.part(gear_part(leg));
+        check(fit.transverse_count && fit.support.active()==outrigger,"missing wheel group");
+        for(double bend:{-.35,0.,.35}){
+            FlightState f;
+            f.leg_fraction.fill(1.);
+            ElasticState e;
+            e.wing[0].bend_m=bend;
+            e.wing[0].twist_rad=bend*.03;
+            Actuators a;
+            s.aerodynamics(f,{},e,a,{},0.);
+            const auto offset=s.wing_state(0).offset(spec.plan,outrigger?fit.pivot:mount.center);
+            if(bend!=0.)check(std::abs(offset.y)>.005,"missing support displacement");
+            for(double measured:{0.,.1675}){
+                f.wheels[leg].compression_m=measured;
+                double low=1.e3;
+                for(const auto& cell:collision_skin(s,f,1.))if(cell.bounds.part==gear_part(leg))
+                    for(auto point:cell.point)low=std::min(low,point.y);
+                const double rise=(outrigger || !measured)?offset.y+measured:std::max(measured,offset.y);
+                const auto pose=gear_pose(spec,leg,1.,measured);
+                double rest=1.e3;
+                for(int row=0;row<fit.axles;++row)rest=std::min(rest,pose.axle(fit,row).y-fit.radius);
+                check(std::abs(low-rest-rise)<1.e-6,"support motion counted twice at tyre");
+            }
+        }
+    }
+}
+
 void neighbouring_sinks(Terrain& terrain){
     for(int hz:{30,60,120,240,360,480,540,720}){
         auto m=approach("H-6N",hz);
@@ -266,6 +304,6 @@ int main(int argc,char** argv){
         if(argc>2 && std::string_view(argv[2])=="fleet")fleet(terrain,argc>3?std::stoi(argv[3]):540);
         else if(argc>2 && std::string_view(argv[2])=="cut")
             for(int row:{1,3,6,8})aft_section(terrain,argc>3?std::stoi(argv[3]):540,row);
-        else{neighbouring_sinks(terrain);scrape(terrain);released_fittings(terrain);}
+        else{bearing_motion();neighbouring_sinks(terrain);scrape(terrain);released_fittings(terrain);}
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }

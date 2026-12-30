@@ -338,6 +338,89 @@ void local_hydraulics(){
           one.pump_l_s[0]<1.e-6 && one.hydraulic[1]>.99,"pump drew from an empty reservoir");
 }
 
+// Separate loss of a centre drive from loss of the pressure feeds.
+// These two three-engine airframes are held in a common airflow. No
+// trajectory, accident sequence or actuator response is prescribed.
+void tail_engine_and_lines(){
+    const int previous=physics_hz;
+    struct Result {
+        std::array<double,2> pressure{},loss{};
+        double low=-1.,stroke=0.,joules=0.;
+    };
+    for(auto name:{"Trident-1E","Tu-154"}){
+        auto run=[&](int hz,bool centre,int openings){
+            set_physics_hz(hz);
+            Bench b(name);
+            const auto& a=airframe(name);
+            Structure frame(a);
+            check(a.engine_count==3 && std::abs(a.units[2].point.x)<.01,
+                  "tail drive comparison needs a centre unit");
+            if(!centre){
+                b.flight.engines[2]={};
+                b.command.run[2]=false;
+                b.damage.engine_health[2]=0.;
+            }
+            for(const auto& run:frame.hydraulic_runs())if(run.circuit<openings)
+                b.damage.hydraulic_opening_m2[run.circuit]=run.section();
+            for(int i=0;i<openings;++i)
+                check(b.damage.hydraulic_opening_m2[i]>0.,"missing hydraulic circuit");
+            const auto inventory=b.system.state().hydraulics.inventory_l;
+            double demand=0.;
+            Result result;
+            for(int k=0;k<hz*5;++k){
+                if(k==4*hz){
+                    b.command.stick.pitch=.43;
+                    b.command.stick.roll=.32;
+                    b.command.stick.yaw=.25;
+                }
+                const auto& s=b.step(demand,0.);
+                auto controls=s.controls;
+                frame.aerodynamics(b.flight,s,{},controls,{},0.);
+                demand=0.;
+                for(int i:{0,1}){
+                    const auto& wing=frame.wing_state(i);
+                    demand+=.079*std::abs(wing.aileron.rate)+.124*std::abs(wing.elevator.rate)+
+                            .0345*std::abs(wing.rudder.rate)+.127*std::abs(wing.flap.rate)+
+                            .046*std::abs(wing.slat.rate);
+                    result.loss[i]+=s.hydraulics.leak_l_s[i]*fixed_dt;
+                    if(k>=4*hz)result.joules+=s.hydraulics.actuator_w[i]*fixed_dt;
+                    near(inventory[i]-s.hydraulics.inventory_l[i],result.loss[i],1.e-8,
+                         "drained pressure line lost its inventory");
+                }
+                if(result.low<0. && std::max(s.hydraulic[0],s.hydraulic[1])<.14)
+                    result.low=(k+1)*fixed_dt;
+                if(k>=4*hz)result.stroke=std::max(result.stroke,std::abs(frame.wing_state(0).elevator.angle));
+                check(s.powered,"loss of a hydraulic feed also opened the independent bus");
+                result.pressure=s.hydraulic;
+            }
+            std::cout<<name<<" "<<hz<<" Hz centre drive "<<centre<<" openings "<<openings
+                     <<" low "<<result.low<<" losses L "<<result.loss[0]<<"/"<<result.loss[1]
+                     <<" pressure "<<result.pressure[0]<<"/"<<result.pressure[1]
+                     <<" elevator rad "<<result.stroke<<" cylinder J "<<result.joules<<'\n';
+            return result;
+        };
+        Result slow;
+        for(int hz:{120,540}){
+            const auto intact=run(hz,true,0),off=run(hz,false,0);
+            const auto one=run(hz,false,1),both=run(hz,false,2);
+            check(intact.stroke>.1 && off.stroke>.1 && off.low<0. && off.joules>0.,
+                  "centre drive alone disabled the other feeds");
+            check(one.pressure[0]<.14 && one.pressure[1]>.9 && one.loss[0]>0. &&
+                  !one.loss[1] && one.stroke>.1 && one.joules>0.,
+                  "single circuit loss disabled the independent control path");
+            check(both.low>0. && both.loss[0]>0. && both.loss[1]>0. &&
+                  both.stroke<.01*off.stroke && both.joules<.01*off.joules,
+                  "depressurised control surfaces supplied work without oil");
+            if(hz==120)slow=both;
+            else{
+                near(both.low,slow.low,1./120.,"line decay did not converge");
+                near(both.loss[0],slow.loss[0],.01,"released hydraulic volume depends on rate");
+            }
+        }
+    }
+    set_physics_hz(previous);
+}
+
 void moving_line(){
     constexpr auto id="A340-313";
     Bench bench(id);
@@ -529,6 +612,7 @@ int main(){
         electrical_loads();
         separate_circuits();
         local_hydraulics();
+        tail_engine_and_lines();
         moving_line();
         flow_rates();
         generator_branches();
