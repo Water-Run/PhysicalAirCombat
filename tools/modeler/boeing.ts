@@ -158,11 +158,9 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     disc(lamp,p.light,[0,0,0],.055,18).rotation.y=Math.PI;
     lamp.visible=false;
   }
-  // Authentic 737NG gear doors:
-  // - Nose gear: contoured belly door matched to the lower forward fuselage.
-  // - Main gear: contoured wing-underside strut-slot door ONLY (real 737s have
-  //   NO inner belly doors covering the tires; the tires nest flush into the
-  //   recessed circular belly rubber wheel-well seals!).
+  // 737NG ATA 32-10-00. The outer leaf pivots on the wing, the centre
+  // panel rides the shock strut and the crescent hinges on that panel.
+  // In the closed pose the outer tyre face completes the belly contour.
   const {width:doorW,length:doorLen,hinge,angle_deg:angle}=leg.door;
   const [dx,heightAtPin,dz]=hinge;
   const dSide=nose?1:-side;
@@ -177,12 +175,36 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   const dy=nose?Math.min(heightAtPin,low-.014):low-.018;
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const start=dx+dSide*.006,finish=dx+dSide*(doorW-.006);
-  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],start,finish,front,back,panelY,.018,nose?24:84,42);
+  let crescent:T.Group|undefined;
+  // Link angle is fitted to the shoulder, not a maintenance setting.
+  const innerRatio=-.087;
+  if(nose)contourPanel(door,p.covers[0],p.strut,[dx,dy,dz],start,finish,front,back,panelY,.018,24,42);
   if(!nose){
-    // The recess must open outboard for the axle to pass. The narrow
-    // return follows the moving door and wraps around the exposed tyre.
+    const seam=2.435;
+    contourPanel(door,p.belly,p.strut,[dx,dy,dz],start,side*(seam+.003),front,back,panelY,.018,42,42);
+    // Author all three edges in the same folded frame. The inverse
+    // trunnion turn places the centre skin on the fixed upper cylinder,
+    // leaving the oleo, wheels and axle free to compress underneath.
+    const unroll=-T.MathUtils.degToRad(leg.retract.roll_deg);
+    const centre=group(swing,"door plate");
+    centre.rotation.z=unroll;
+    contourPanel(centre,p.covers[1],p.strut,pivot,side*(seam-.003),finish,front,back,panelY,.018,42,42);
+    // The two panels sweep apart. Back the closed joint with a thin
+    // flexible strip on the recess side, clear of the outer leaf.
+    contourPanel(centre,p.rubber,p.rubber,pivot,side*(seam-.012),side*(seam+.009),front,back,
+      (x,z)=>panelY(x,z)+.019+.005*T.MathUtils.smoothstep(Math.abs(x),seam-.011,seam),.003,5,42);
+    for(const sign of [-1,1]){
+      const seat=(x:number,z:number):V=>[side*x-pivot[0],panelY(side*x,dz+z)+.012-pivot[1],z];
+      // Fixed cylinder brackets and the two upper stays move with the
+      // centre section; none is coupled to the sliding axle carrier.
+      rod(centre,p.steel,[-side*.24,-.174,sign*.059],seat(2.324,sign*.38),.014,.017,12);
+      rod(centre,p.strut,[-side*.531,-Math.abs(cx),sign*.061],seat(1.994,sign*.245),.025,.033,14);
+    }
+    const hingeX=1.8228*side,hingeY=shoulderY(hingeX,dz);
+    crescent=group(centre,"inner leaf",[hingeX-pivot[0],hingeY-pivot[1],dz-pivot[2]]);
+    crescent.userData.motion={door_ratio:innerRatio,curved:true};
     const [wx,wz]=shape.openWells[index===1?"14":"15"];
-    const flange=group(door,"outer axle return",[-dx,-dy,-dz]);
+    const flange=group(crescent,"outer axle return",[-hingeX,-hingeY,-dz]);
     const xyz:number[]=[],uv:number[]=[],triangles:number[]=[];
     const rim:V[]=[];
     // Return the moving door to the flat outer sidewall of the folded
@@ -191,7 +213,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
       const delta=.598*Math.sin(Math.PI*(j/52-.5)),z=wz+delta;
       const inner=Math.abs(wx)+Math.sqrt(.6**2-delta*delta);
       const y=Math.min(b737SkinY(inner,z)-.002,-2.101);
-      const outer=1.828,stop=shoulderY(outer,z)-.002;
+      const outer=Math.abs(hingeX),stop=shoulderY(outer,z)-.002;
       rim.push([inner*side,y,z]);
       for(let i=0;i<=9;i++){
         const u=i/9,n=j*10+i;
@@ -260,6 +282,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
     door.setRotationFromAxisAngle(axis,T.MathUtils.degToRad(angle)*open);
+    if(crescent)crescent.rotation.z=-T.MathUtils.degToRad(angle)*open*innerRatio;
     if(opposite)opposite.setRotationFromAxisAngle(axis,-T.MathUtils.degToRad(angle)*open);
     const shortening=leg.retract.shorten_m*T.MathUtils.smoothstep(lift,.055,.875);
     oleo.position.y=-l+clamp(s.compression[index]+shortening,0,l*.54);

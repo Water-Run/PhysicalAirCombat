@@ -772,6 +772,32 @@ def check(key):
             require(np.max(abs((ring.min(0)+ring.max(0))[:2]*.5-[exit_x*side,exit_y]))<.002,
                     "exhaust axis displaced from engine")
     if key=="B737-800":
+        require(sum(n["part"]==13 and n["name"]=="hinged door" for n in nodes)==2,
+                "both nose doors must be present")
+        # The exposed crescent is carried by the fixed cylinder, not by
+        # the upper wing hinge or the sliding piston. Check the loaded
+        # side elevation, then recover its local pivot through the cycle.
+        nominal=json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["reference_compression_m"]
+        trim=vertices("outer axle return")
+        for k,side in enumerate((-1,1),1):
+            leg=legs[k]
+            _,y,z=leg["axle"]
+            radius=leg["wheel"]["radius"]
+            rim=trim[side*trim[:,0]>0.]
+            centre=rim[np.abs(rim[:,2]-z)<.04]
+            clearance=rim[:,1].min()-(y+nominal-radius)
+            gap=centre[:,1].min()-(y+nominal+radius)
+            require(clearance>radius and .025<gap<.20,"main door hides the loaded tyre or leaves an oversized arch")
+            def track(label):
+                i,=[i for i,n in enumerate(nodes) if n["part"]==13+k and n["name"]==label]
+                return np.asarray([row["matrices"][str(i)] for row in poses]).reshape(-1,4,3)
+            arm,leaf=track("gear swing"),track("inner leaf")
+            inverse=arm[:,:3].transpose(0,2,1)
+            pin=np.einsum("ij,ijk->ik",leaf[:,3]-arm[:,3],inverse)
+            turn=leaf[:,:3]@inverse
+            require(np.max(np.ptp(pin,axis=0))<.0001 and np.max(np.ptp(turn,axis=0))>.04,
+                    "crescent hinge drifted on the strut or failed to articulate")
+            print(f"  main door {k} reference clearance {clearance:.4f} m, tyre crown gap {gap:.4f} m")
         winglet=vertices("tip")
         reveal=vertices("nose door reveal")
         require(np.ptp(reveal[:,0])>.84 and np.ptp(reveal[:,2])>2. and
@@ -885,7 +911,8 @@ def check(key):
             require(all(i>=0 and "wheel" not in names[i] for i in lateral),"main tyre projects beyond the side return")
             hits=cast([[side*x,-3.3,z] for x in np.arange(2.1,2.81,.013)
                        for z in np.arange(1.3,2.43,.013)],[0,1,0])
-            require(not any(i>=0 and "gear swing" in names[i] for i in hits),"strut through closed wing door")
+            require(all(i>=0 and ("hinged door" in names[i] or "door plate" in names[i])
+                        for i in hits),"missing wing door or exposed strut through closed door")
     return len(poses)
 
 

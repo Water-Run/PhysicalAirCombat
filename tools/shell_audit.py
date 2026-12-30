@@ -67,8 +67,14 @@ def classify_node(nodes, mats, idx):
         return "propulsion"
     if any(tok in joined for tok in ("cockpit", "ejection seat", "crew member", "pilot tub")):
         return "cockpit"
-    if any(name.lower() in GEAR_MOVING_LABELS for name in names):
-        return "gear_moving"
+    # A cover can ride a strut or have a second hinge on a moving
+    # cover. Resolve the nearest boundary so the exposed panel is
+    # checked as a door and the cylinder under it is still hardware.
+    for name in names:
+        if name.lower() in GEAR_MOVING_LABELS:
+            return "gear_moving"
+        if name.lower() in (*DOOR_LABELS, "door plate"):
+            return "door"
     if any(tok in joined for tok in DOOR_LABELS):
         return "door"
     return "skin"
