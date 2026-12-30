@@ -471,7 +471,9 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
            std::abs(center.lat-zone.lat)>(.5*zone.depth+range+500.)/110300.)return;
         zone.collect(center,range,out,scene.stamp);
     };
-    if(range<=1000. && center.lon>=114. && center.lon<=126. && center.lat>=20. && center.lat<=30.){
+    // Use the quarter-degree lookup along the western runway approaches
+    // as well. Its margins are computed from each loaded district.
+    if(range<=1000. && center.lon>=113. && center.lon<=126. && center.lat>=20. && center.lat<=30.){
         const int key=int(std::floor(center.lon*4))*4096+int(std::floor(center.lat*4));
         const auto it=scene.nearby_zones.find(key);
         if(it!=scene.nearby_zones.end())for(auto i:it->second)collect(scene.zones[i]);

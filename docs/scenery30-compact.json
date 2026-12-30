@@ -1,0 +1,16 @@
+[
+  {"file":"VHHH-model","runway":51,"local_eye":[2343,1387,355],"local_target":[3326.7,657.2,-98.2],"fov":36.42,"hour":14.4,"day":20817,"weather":0,"seed":7319,"warmup":148,"samples":90,"width":960,"height":540,"archive":true},
+  {"file":"VHHH-apron","runway":51,"local_eye":[3247.93,866.92,38.0],"local_target":[3289.98,837.0,3.4],"fov":35.0,"hour":14.74,"day":20817,"weather":0,"seed":7319,"warmup":148,"samples":90,"width":960,"height":540,"archive":true},
+  {"file":"VHHH-approach","runway":51,"local_eye":[-2850,1713,1760],"local_target":[2448,338,8],"fov":38.0,"hour":15.31,"width":960,"height":540,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319},
+  {"file":"VHHH-cruise","runway":51,"local_eye":[-8183,3461,3620],"local_target":[2448,338,8],"fov":34.0,"hour":18.21,"width":960,"height":540,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319},
+  {"file":"ZGSZ-model","runway":48,"local_eye":[1390,1258,259],"local_target":[2478.6,649.2,-128.3],"fov":30.65,"hour":12.46,"day":20817,"weather":0,"seed":7319,"warmup":148,"samples":90,"width":960,"height":540,"archive":true},
+  {"file":"ZGSZ-apron","runway":48,"local_eye":[2227.55,908.68,37.0],"local_target":[2262.9,867.99,3.4],"fov":31.5,"hour":12.05,"day":20817,"weather":0,"seed":7319,"warmup":148,"samples":90,"width":960,"height":540,"archive":true},
+  {"file":"ZGSZ-approach","runway":48,"local_eye":[6023,-1872,1660],"local_target":[1712,809,5],"fov":38.0,"hour":15.31,"width":960,"height":540,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319},
+  {"file":"ZGSZ-cruise","runway":48,"local_eye":[9742,-3201,3215],"local_target":[1712,809,5],"fov":34.0,"hour":18.21,"width":960,"height":540,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319},
+  {"file":"futian","point":[22.538,114.05563,301],"target":[22.546,114.0542,43],"hour":15.5,"fov":35.0,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319,"width":960,"height":540},
+  {"file":"lianhua","point":[22.5497,114.05671,210],"target":[22.5562,114.0535,58],"hour":10.61,"fov":51.0,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319,"width":960,"height":540},
+  {"file":"stone-new","point":[26.0466072,119.30672,53.0],"target":[26.0461847,119.307068,45.0],"hour":15.96,"fov":34.0,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319,"width":960,"height":540},
+  {"file":"taipei101","point":[25.02376,121.55484,314],"target":[25.03365,121.56481,243],"hour":15.32,"fov":33.0,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319,"width":960,"height":540},
+  {"file":"hk-evening","point":[22.2989,114.1744,341],"target":[22.28391,114.1603,127],"hour":18.27,"fov":32.0,"archive":true,"warmup":148,"samples":90,"day":20817,"seed":7319,"width":960,"height":540},
+  {"file":"heyuan-rain","point":[23.746777,114.695448,340],"target":[23.75747,114.7141,65],"hour":15.74,"weather":4,"fov":42.0,"seed":7319,"archive":true,"warmup":148,"samples":90,"day":20817,"width":960,"height":540}
+]

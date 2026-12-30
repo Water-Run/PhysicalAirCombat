@@ -14,10 +14,15 @@ namespace aircombat::detail {
 // origins once per dataset. Keep every hull in its local tangent frame.
 class CivicSolids {
     using Json=nlohmann::json;
+    struct Chunk {
+        Vec center,half;
+    };
+    static constexpr size_t hulls_per_chunk=24;
     struct Cluster {
         Geo origin;
         Vec offset{},half{};
         std::vector<SkinCell> solids;
+        std::vector<Chunk> chunks;
     };
     std::unordered_map<int,std::vector<size_t>> lookup_;
     std::vector<Cluster> groups_;
@@ -63,6 +68,24 @@ class CivicSolids {
                 hi.x=std::max(hi.x,v.x);hi.y=std::max(hi.y,v.y);hi.z=std::max(hi.z,v.z);
             }
             box.fit(int(binary?SolidKind::footprint:SolidKind::pier));
+        }
+        // Consecutive cells generally belong to one wing, platform or
+        // bay. Bound short spans in archive order so that every contact
+        // seen by the solver still arrives in exactly the same order.
+        if(n>=4*hulls_per_chunk){
+            group.chunks.reserve((n+hulls_per_chunk-1)/hulls_per_chunk);
+            for(size_t i=0;i<n;i+=hulls_per_chunk){
+                Vec lower=hi,upper=lo;
+                const size_t end=std::min(i+hulls_per_chunk,n);
+                for(size_t j=i;j<end;++j){
+                    const auto& box=group.solids[j].bounds;
+                    const auto a=box.center-box.half,b=box.center+box.half;
+                    lower={std::min(lower.x,a.x),std::min(lower.y,a.y),std::min(lower.z,a.z)};
+                    upper={std::max(upper.x,b.x),std::max(upper.y,b.y),std::max(upper.z,b.z)};
+                }
+                // Only the coarse reject gets a rounding allowance.
+                group.chunks.push_back({(upper+lower)*.5,(upper-lower)*.5+Vec{1.e-7,1.e-7,1.e-7}});
+            }
         }
         group.offset=(hi+lo)*.5;
         group.half=(hi-lo)*.5;
@@ -112,10 +135,24 @@ public:
                     && std::abs(d.z)<=extent.z+range;
             };
             if(!touches(site.offset,site.half))return;
-            for(const auto& hull:site.solids)if(touches(hull.bounds.center,hull.bounds.half)){
-                auto& item=out.emplace_back(hull);
-                item.bounds.center-=eye;
-                for(auto& p:item.point)p-=eye;
+            auto collect_range=[&](size_t first,size_t end){
+                for(size_t i=first;i<end;++i){
+                    const auto& hull=site.solids[i];
+                    if(!touches(hull.bounds.center,hull.bounds.half))continue;
+                    auto& item=out.emplace_back(hull);
+                    item.bounds.center-=eye;
+                    for(auto& p:item.point)p-=eye;
+                }
+            };
+            if(site.chunks.empty()){
+                collect_range(0,site.solids.size());
+                return;
+            }
+            size_t first=0;
+            for(const auto& chunk:site.chunks){
+                if(touches(chunk.center,chunk.half))
+                    collect_range(first,std::min(first+hulls_per_chunk,site.solids.size()));
+                first+=hulls_per_chunk;
             }
         };
         if(range>1000.){for(const auto& site:groups_)query(site);return;}

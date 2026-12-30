@@ -1,31 +1,94 @@
-# 从航站楼到海峡两岸
+# 海峡两岸、香港与河源
 
-手册中的机场主图来自模拟器，旁边的卫星图显示同一地点在 2021 年的样子。先沿跑道找航站楼，再对照河道、岛岸和城区。卫星图北向上，模型图采用斜视机位。旧场址、在建场地和已经改扩建的机场要分开看。
+从河源市区沿东江向南飞，能看到沿江街区、桥面与山地之间的过渡。现在的航图覆盖东经 113.75° 至 125°、北纬 21° 至 29°。广东、江西、浙江等省份只取图幅内的区域。飞到省界时，道路、铁路和聚落继续沿同一组地理坐标加载。
 
-| 三明沙县 | 厦门翔安 |
+![河源城区与东江，下午侧光](media/scenery30/heyuan-light.jpg)
+
+| 同一位置的阵雨 | 龟峰塔和河源市博物馆 |
 | --- | --- |
-| ![三明机场机坪与航站楼](../data/airfield-guide/ZSSM-model.jpg) | ![翔安航站楼、指廊和站前车道](../data/airfield-guide/XMAA-model.jpg) |
-| ![三明场址 2021 年合成](../data/airfield-guide/ZSSM-satellite.jpg) | ![大嶝岛建设期 2021 年合成](../data/airfield-guide/XMAA-satellite.jpg) |
+| ![河源同一机位在降雨时的能见度变化](media/scenery30/heyuan-rain.jpg) | ![河源塔院和博物馆的市区位置](media/scenery30/guifeng.jpg) |
 
-卫星图取自 [ESA WorldCover 年度合成](https://esa-worldcover.org/en/data-access)，含经处理的 2021 年 Copernicus Sentinel 数据，[署名和许可](../data/airfield-guide/NOTICE.md)。城市、道路和航站区地理资料包括 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)。图中可见的场坪、建筑高度、风格、车辆和灯光存在估算，不供导航。
+[逐区核查表](scenery30-sectors.csv)列出 1,589 个分区的原始提取源、经纬度、覆盖尺寸、房屋、屋顶组团、墙面、道路和桥跨。[公开地图数据与归属](../data/city/NOTICE.txt)包含七份截至 2026 年 12 月 25 日 21 时 21 分 35 秒（UTC）的 OpenStreetMap 提取文件，校验值见 [source.sha256](../data/city/source.sha256)。© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，地理数据库采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。
 
-## 跨区飞行
+[补充地名](../data/city/place-supplement.json)按四级比例尺补入 1,433 处岛、礁、群岛和本地行政地名。岛名优先采用同名陆地轮廓，县名优先采用公开标注点。金门本岛与烈屿的显示位置依据地形另选，名称参考[烈屿乡公所](https://lieyu.kinmen.gov.tw/cp.aspx?Create=1&n=286CA93BF7AB1C6F)。地名锚点用于文字避让，不代表法定行政边界。
 
-在地图上选深圳、香港、台北、南昌或福州上空。把视角从城市天际线移向沿江低空，可看到地标分层、屋面退台、庭院和沿街立面。图中建筑取自模拟器。依据公开建筑轮廓和高度记录，缺失的层高、内饰和建筑细节按对应类型估算。
+## 沿路看城市
 
-| 深圳福田 | 台北信义 |
+| 深圳福田 | 维多利亚港 |
 | --- | --- |
-| ![平安金融中心和塔冠](media/dec30/district-pingan.webp) | ![台北 101 及附近街区](media/dec30/district-taipei101.webp) |
-| **香港日间** | **维港入夜** |
-| ![香港岛建筑群](media/dec30/district-hongkong.webp) | ![维多利亚港夜景](media/dec30/district-hk-evening.webp) |
-| **南昌沿江** | **深圳中轴** |
-| ![滕王阁与赣江](media/dec30/district-nanchang.webp) | ![福田片区](media/dec30/district-futian.webp) |
-| **石厝教堂外部** | **室内陈设估算** |
-| ![福州石厝教堂](media/dec30/district-stone-new.webp) | ![模拟屋架与彩窗](media/dec30/district-stone-nave.webp) |
+| ![福田高楼、平安金融中心和周边道路](media/scenery30/pingan.jpg) | ![傍晚从九龙望香港岛](media/scenery30/hk-evening.jpg) |
+| ![市民中心的长翼屋面和中央广场](media/scenery30/futian.jpg) | ![中银大厦的三角棱面和外框架](media/scenery30/hk-key.jpg) |
+| ![夜间的六座灯光塔](media/scenery30/futian-dusk.jpg) | ![九龙半岛和维港两侧](media/scenery30/kowloon.jpg) |
 
-九个场景分两档记录[道路与楼宇加载数据](scenery30-stream.csv)。全画质下各处首次加载的第 95 百分位帧耗时中位数从 12.82 降至 7.98 毫秒，精简画质从 7.88 降至 6.40 毫秒。分帧上传让单帧更平稳，全画质最慢场景等到全部就绪需要 282 帧，调整前为 235 帧。这里统计场景提交工作，实际飞行还包含物理、音频和渲染。
+深圳平安金融中心的外侧竖肋从主体连续收至塔冠，市民中心的长屋顶横跨两翼。[平安金融中心建筑介绍](https://www.kpf.com/news/kpf-completes-landmark-office-tower-in-shenzhen)和[深圳市地名资料](https://pnr.sz.gov.cn/attachment/1/1285/1285348/10537364.pdf#page=198)用于核对体量和位置。维港两岸可见[国际金融中心与环球贸易广场](https://www.shkp.com/Content/Uploads/SHKPQuarterly/2020q3/sc/ebook/9/)。[中银大厦](https://www.bochk.com/tc/aboutus/corpprofile/boctower.html)的折面和顶杆分开建模。
 
-## 查一座机场
+深圳市民中心前方的六座玻璃构筑物是灯光塔。[深圳市地名志](https://pnr.sz.gov.cn/attachment/1/1285/1285348/10537364.pdf#page=199)记载广场东西两侧各有三座，高 25 米。地图原标注为 20 米。保留原位置和原始标注，按志书记载的高度制作玻璃发光面、金属框架与接触体。市民中心中央门廊下方的高程网格存在孤立低点。两翼共用场地边缘采样的中位高程，墙基和柱脚下延至较低地面。广场两侧的步道围成环路。市民中心背后的莲花山公园在高程网格上按公园边界补植，树冠密度、分布和树形均为模拟估计。
+
+| 福田会展中心 | 莲花山公园 |
+| --- | --- |
+| ![主展馆的连续屋盖、南北展厅与入口](media/scenery30/futian-expo.jpg) | ![湖边和坡地植被](media/scenery30/lianhua.jpg) |
+
+[深圳会展中心](https://www.szcec.com/szcec/cn-brief/about/)的一层九个展厅呈 U 形。普通楼体提取原先跳过了这处超过 14 万平方米的外轮廓。新的展馆保留地图所列的 35 米主体记录，中央屋面最高点按场馆介绍和 [60 米屋顶分部](https://www.openstreetmap.org/way/780197214)制作。两个北侧入口的装卸门分别接到原有道路末端。门前只移除估算住宅，保留道路与水面。
+
+| 台北信义区 | 高雄港 |
+| --- | --- |
+| ![101 大楼层叠的八组塔身](media/scenery30/taipei101.jpg) | ![85 大楼的下部双翼和中央开口](media/scenery30/kaohsiung.jpg) |
+| ![大巨蛋穹顶及周边街区](media/scenery30/dome.jpg) | ![高雄展览馆和港区朝向](media/scenery30/kaohsiung-pier.jpg) |
+
+[台北 101](https://www.taipei-101.com.tw/tw/concept/structure)的裙楼和上部塔身采用不同的平面方向。近处能看到塔身退台，远处保留主要轮廓。附近的[台北大巨蛋](https://www.farglorydome.com.tw/park-detail/Introduction__1/)使用独立的屋盖分段。[高雄 85 大楼](https://south.taiwan.net.tw/pwa/zh-tw/attraction/1066/)下方的缺口在碰撞几何中同样保留。台南的[赤崁楼](https://www.twtainan.net/zh-tw/attractions/detail/802/)区分文昌阁和海神庙两处主体。
+
+南昌的[滕王阁](https://www.eco.gov.cn/news_info/40348.html)、[红谷滩双塔](https://hgt.nc.gov.cn/hgtqrmzf/hgtfm/202604/e790f46d8a8341b58b45cd0441473bcb.shtml)、温州的[世贸中心](https://news.66wz.com/system/2021/01/05/105337064.shtml)和河源的[龟峰塔](https://www.heyuan.gov.cn/bmjy/hysdfzbgs/tzgg/content/post_630658.html)均保留位置与高度来源。[建筑清单](../tools/public_architecture.json)中的 `height_source` 区分公开介绍、地图标签和估计。灯光、门窗分格、台阶、塔刹和室内布置均含创作性简化。
+
+| 南昌赣江东岸 | 温州城区 |
+| --- | --- |
+| ![滕王阁沿江的檐口和基座](media/scenery30/nanchang-near.jpg) | ![温州世贸中心与周边街区](media/scenery30/wz-centre.jpg) |
+
+### 街道、住宅和室内
+
+地图包含 1,052,231 个有地图轮廓的楼体和 5,061,874 个按聚落估算的楼体，均为替换前统计。有轮廓的楼体仍可能缺少层数资料。9,931 个住宅组团分布在 352 个分区，原始估算和组团重排的数量分列在 `retired_infill`、`estate_roofs`。40 个分区没有原始楼体记录，35 个分区没有独立道路页。逐区检查覆盖 11,123 个文件。建筑的内部细节按用途模拟。
+
+分区按实际读取的地图提取文件分组。一个分区若合并相邻地区的数据，只在最后一行统计一次。广东提取包括香港，湖南和九州只覆盖图幅内的小部分。表格反映地图原料和页面归属，不能据此推算行政区内的真实建筑总量。
+
+| 提取文件 | 分区 | 有轮廓的楼体 | 估算楼体 | 道路页 |
+| --- | ---: | ---: | ---: | ---: |
+| 福建 | 371 | 47,772 | 802,034 | 18,408 |
+| 江西 | 331 | 60,037 | 924,619 | 20,780 |
+| 台湾 | 248 | 573,950 | 496,319 | 8,608 |
+| 广东 | 217 | 266,661 | 1,438,540 | 15,389 |
+| 浙江 | 142 | 42,393 | 671,491 | 8,042 |
+| 湖南 | 20 | 125 | 5,612 | 439 |
+| 九州 | 16 | 27,134 | 647 | 225 |
+| 多份合并 | 244 | 34,159 | 722,612 | 13,912 |
+
+- `mapped_window_sites` 和 `infill_window_candidates` 分别记录可使用窗内视差的楼体和估算候选，按区域排除标记筛选。靠近有窗的立面时，根据观察方向求出室内侧墙、地板与后壁的位置，绘制窗帘、桌面和照明。估算窗景没有逐户可进入的空间。
+- 普通住宅、办公楼和公共场所使用不同的每日点灯曲线。光照同时受当地太阳高度影响。视距增加后，近景逐窗灯光逐渐过渡到城市光密度，坡地、林地与海边的光晕单独衰减。
+- [旧仓山烟台山](https://glq.fuzhou.gov.cn/zwgk/gzdt/rcyw/202610/t20261008_5378705.htm)的石厝教堂、周围旧楼与[泛船浦天主教堂](https://zx.fuzhou.gov.cn/zz/gzwh/wszlhxxxcwyh/fzws/201505/P020171013361263014904.pdf#page=45)用于近距离核对。几何室内保留了中间过道，侧墙、屋架、长椅、窗格与门扇可从不同视角查看。室内为模拟器自制示意，不能据此推断建筑内部实况或开放条件。
+
+| 坡地庭院 | 估算的室内陈设 |
+| --- | --- |
+| ![石厝教堂外墙的灰石砌缝与庭院](media/scenery30/stone-new.jpg) | ![侧窗、座椅和木屋架在黄昏的室内效果](media/scenery30/stone-vespers.jpg) |
+
+| 同一立面，傍晚七点 | 同一立面，凌晨两点半 |
+| --- | --- |
+| ![办公楼日落后的分层窗光](media/scenery30/tower-pane-evening.jpg) | ![相同机位深夜剩余的局部照明](media/scenery30/tower-pane-night.jpg) |
+
+### 体量和接触修正
+
+河源早期画面中，近处一块黑色矩形经投影核对对应华达·广晟城市广场的屋面。飞行高程与河道掩膜都指向干地。原有 WL01 三角化生成的平屋顶在双面渲染时被翻转法线。恢复朝上的表面法线后，同机位同一屋顶采样区域的 8 位亮度中值由 55.45 升至 145.08。
+
+图内筛查了高度超过 35 米，且跨度超过 220 米或外接矩形大于 32,000 平方米的楼体，共有 112 处。其中 24 处有原始高度或层数，88 处由旧生成器估高。保留现有专门建模和有依据的高度，对符合条件的楼体与几处商场共 [90 个轮廓](../tools/public_complexes.json)重建屋面和首层接触面。凹角和内院按实际多边形划分，住宅裙楼上的分栋高度仍是估计。公共交通站厅单独检查地下位置和地上层数，防止地下轮廓在广场上生成整层建筑。
+
+早期的估算程序以楼体轮廓推断层数，遗漏了部分地铁站注明的地下位置。深圳市民中心站一个标为零地上层数的站厅因此伸出广场 13.96 米。[站厅清单](../tools/below_grade_stations.json)另列地下位置或零地上层数的公共站厅，400 个候选中有 399 个地上楼体被排除，另 1 个已标定的轨道顶盖保留。实际交通线和站名沿用各自的原始资料。
+
+屋顶设备在远近切换时需要跟随宿主建筑同步下降。过去设备用自己的高度计算消隐，个别视距上会与主楼分离。现在从原生渲染数据读取主楼和地基的总高度，两者使用同一个垂直位移。[过渡测试](../native/tests/roof_coupling.gd)在固定机位扫描 21,816 组参数，并用真实着色器比较两个版本。合成对照场景中的最大可见空隙从 112 像素降至 0。
+
+## 机场和图鉴
+
+[资料索引](../data/airfield-guide/catalog.json)共 113 条，46 条连到游戏场景，另有 67 条仅供查阅或仍待核实。来源包括 [OurAirports](https://ourairports.com/data/) 公共快照，其中图幅内有 372 条记录。筛选出 94 条大、中、小型机场记录与 19 条非直升机类的停用记录。原始的停用、定期服务和起降点类别有时滞，需要逐条核对。例如[屏东航空站](https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183)已停止民航运营。[中国民航局公布的汕头外砂转场](https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html)与揭阳潮汕分列，香港[启德旧址](https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm)与现今的赤鱲角分列。
+
+55 条场景跑道保留前 15 个选择索引以兼容旧存档。42 个客运场景、2 个通用航空场景、1 个转场预览和 1 个历史训练场景由[机场详情](../data/airfield-guide/places.json)标注。军民合用机场仅描绘民用客运区。专用及缺少可靠资料的场址保留名称、地区和核查状态。在手册中查到场址名称并不能据此选择跑道起飞。
+
+### 查一座机场
 
 在手册中搜机场名、别名、场景编号或代码。目录把同一机场的各条跑道收在一起。点跑道行能切换，点主图或卫星图可放大，点右上方「查看航图」可对照跑道方向和周边地形。查阅不修改飞行计划。资料目录包括只有公开摘要的场址，未配置场景的记录没有起飞入口。
 
@@ -39,58 +102,103 @@
 
 ![启德检索、别名、状态及原始出处](media/dec30/airport-history.webp)
 
-## 机坪近景
-
-香港、深圳的手册保留完整航站楼为主图和带年份的卫星图为副图。在跑道表下面可以点开机坪近景，观察空桥、机体左前门、地勤车辆和停机标线。场坪飞机为静态示意模型。
-
-| 香港赤鱲角 | 深圳宝安 |
-| --- | --- |
-| ![左前门与登机桥](media/dec30/field-VHHH-07C-apron.webp) | ![宝安机场机坪](media/dec30/field-ZGSZ-15-apron.webp) |
-
 建设、启用和改扩建分别登记，资料出处随场址存入 [places.json](../data/airfield-guide/places.json)。例如香港的[核心计划](https://www.hongkongairport.com/en/about-us/?section=future)与[场地工程](https://www.legco.gov.hk/yr11-12/english/brief/siclk12_20111024-e.pdf#page=42)属于不同时间节点。原设计等级、改造目标与已核准标准也分开标注。查不到可靠资料的栏位保留缺项。
 
-## 机场内外
+| 三明沙县 | 厦门翔安 |
+| --- | --- |
+| ![三明机场机坪、廊桥及航站楼](../data/airfield-guide/ZSSM-model.jpg) | ![翔安航站楼、指廊及车库](../data/airfield-guide/XMAA-model.jpg) |
+| ![三明场址年度合成](../data/airfield-guide/ZSSM-satellite.jpg) | ![大嶝岛在转场前的样子](../data/airfield-guide/XMAA-satellite.jpg) |
 
-[三明沙县机场](https://www.smsxairport.com/pages_19/)在 2016 年 3 月通航。从自由飞行的机场列表选三明沙县，可以从跑道开始，也可以从进近开始。原有的「三明沙县机场上空」仍是空中选点。场景将两处机坪接到航站区，从车道到登机桥分别安排了楼体、遮棚和支柱。沿跑道每 8 米取五处接触样本，检查轮胎下的标高和水面分类。
+[三明沙县机场](https://www.smsxairport.com/pages_19/)在 2016 年 3 月通航，原有的上空参考点与跑道入口分别保留。泉州晋江沿用旧存档的 ZSQZ 标记，详情分列公布长度 2,600 米和游戏长度 2,601 米。[厦门翔安机场](https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm)按 2027 年 1 月 21 日转场前的预览处理，XMAA 为内部代号。两条场景跑道分别长 3,800 米和 3,600 米，三重檐与四向指廊参考[航站楼工程介绍](https://www.investxiamen.org.cn/detail/8832.html)。修复两跑道之间的旧海面穿过站坪问题后，平行重叠段内横断面取样最低 7 米。
 
-[厦门翔安机场](https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm)与高崎分列。公告中的投用时间为 2027 年 1 月 21 日，游戏提供建成规模的提前预览。XMAA 是模拟器内部代号。北一和南一分别长 3,800 米、3,600 米。主楼三重檐和四向指廊参考[航站楼工程介绍](https://www.investxiamen.org.cn/detail/8832.html)，体量和结构做了简化。
+### 到机坪近看
 
-![泉州晋江机场的起伏檐口和客运机坪](../data/airfield-guide/ZSQZ-model.jpg)
+点击跑道表下方的机坪近景，能放大查看客机左前门、登机桥和地勤车辆。
 
-泉州晋江保留旧存档的 ZSQZ 标识。公开资料中跑道长 2,600 米，旧场景记录为 2,601 米。图鉴把这两项分开，并保留[场站资料](../data/airfield-guide/places.json)的出处。机场的开工、航站楼启用和民航开航可能分属不同年份。缺少依据的字段留空。
+| [深圳宝安](https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml) | [香港国际机场](https://www.hongkongairport.com/en/about-us/) |
+| --- | --- |
+| ![宝安机场主楼和十字指廊](../data/airfield-guide/ZGSZ-model.jpg) | ![赤鱲角一号和二号客运大楼](../data/airfield-guide/VHHH-model.jpg) |
+| ![深圳宝安前左舱门、伸缩廊桥和地勤车](../data/airfield-guide/ZGSZ-apron.jpg) | ![赤鱲角廊桥和摆渡车](../data/airfield-guide/VHHH-apron.jpg) |
 
-## 资料分级与复核
+两场各有三条跑道。主图将香港一号和二号客运大楼、深圳宝安 T3 主体分别完整纳入画面，近景从登机桥一侧俯视。站坪位置由客运楼外缘和硬化地面限定，避开端部车道。香港和深圳各有 22 架静态客机。登机桥从航站楼向前左舱门下降，转接头前方的软连接随舱门定位。机身和机翼之间留出的机位空间逐块检查，桥头和支座不得穿入机身、发动机或机翼。软连接、地勤人员和部分车轮仅供观察。
 
-- 最初 15 个跑道索引保持不变，首批扩展后共有 39 个场址、44 条跑道。原 115° 至 125° 图幅内，既有 [OurAirports 公共数据](https://ourairports.com/data/)快照共有 178 条记录，包括直升机场、停用场址和其他设施。30 条标有定期服务的固定翼机场记录均能对应场景。该字段不能判定现时航班状态。
-- 客运区优先使用有公开轮廓的楼体。没有独立轮廓的站房依据公开场坪估算。义序保留历史训练布局，军民合用机场只表现民用客运和游戏设施。福清等缺少公开民航起降依据的地点仍可用地图空中选点。没有把专用场地、已关闭旧址和直升机坪当作可起降的民用跑道。
-- 在翔安，旧海面资料早于填筑工程。初测发现两条跑道标高一致，夹在中间的部分场坪却落在海面。修正了矩形内部的距离计算后，两跑道平行重叠段内的横向抽样最低为场景标高 7 米，跑道外保留海湾。候机楼、机坪和跑道都读取同一份修正地形。
-- 进近灯架按地面重新取样。跨街道时留出间隔，遇水面或过陡边坡时停止。没有可靠海上支架资料的地点不向海上延展灯列。灯架、护栏和地面标线没有逐件碰撞面。城市地标接触以简化的外形包络计算，门窗及室内陈设不会单独阻挡飞机。
+[站坪模型检查](../tests/test_apron_mesh.py)读取实际压缩网格，比对 264 条飞机轮胎、304 条地勤车轮胎、240 条行李车轮胎和 176 只工作鞋。以机坪高程和网格设计偏移为基准，最低点的最大绝对偏差约 5 毫米。这个数值只表示模型与游戏地表的一致性，不表示航测精度。
 
-## 可重复检查
+全图 12 个客运场景共有 60 架静态民航客机，跟可驾驶机队分别统计。机身、机翼和轮组使用各自的接触包络。标线、泊机数量、车辆、任务状态与登机桥布置均为场景设计。进近灯架按地面取样，跨道路时留空，遇水面或过陡坡面时截断。灯具、标线和装饰栏杆没有逐件碰撞体。
 
-在独立的 Godot 配置中运行以下检查。卫星合成需要对应的公开影像缓存或网络连接，飞行时不访问该服务。
+卫星副图与模型使用同一场址，卫星图北向上。主要来源为 [ESA WorldCover 年度合成](https://esa-worldcover.org/en/data-access)，包含经处理的 Copernicus Sentinel-2 数据。2021 年合成早于部分场站建设。在五幅图的四波段缺测位置使用相同网格的 2020 年有效观测。[来源与许可](../data/airfield-guide/NOTICE.md)及[逐图元数据](../data/airfield-guide/photos.json)记录年份、网格范围和模型复拍机位。
 
-```text
-python -B tools/airfield_lights.py --check
-python -B tests/test_airfield_scenery.py
-python -B tests/test_final_start.py build-sim/libaircombat_host.dll
-ctest --test-dir build-sim -R "terrain_atlas|landmark_contacts" --output-on-failure
-godot --headless --path native -s res://tests/approach_racks.gd
-godot --path native -s res://tests/scenery_review.gd -- 2 gallery ZSSM ZSQZ XMAA
-```
+在翔安，旧海面资料早于填筑工程。初测发现两条跑道标高一致，夹在中间的部分场坪却落在海面。修正了矩形内部的距离计算后，两跑道平行重叠段内的横向抽样最低为场景标高 7 米，跑道外保留海湾。候机楼、机坪和跑道都读取同一份修正地形。
 
-首轮 44 条跑道的游戏标高误差为 0 米，整度接缝采样最大差约 0.000014 米。88 个定距进近和 108 个跑道相对起始状态通过。88 端灯光配置包含 942 组支架和 3,722 枚灯具。场地接触回归覆盖 1,009 个模型组与 10,545 个局部包络样本。
+### 跑道边缘余量
 
-这些结果验证了起始条件、数据一致性和部分几何。离岛短跑道可能不足以让某些重型飞机起降。完整起飞滑跑、逐型着陆距离和所有建筑内部尚未逐场验收。
+[逐方向距离表](scenery30-margins.csv)从场景跑道末端沿轴线外推，同时计算航图边缘和实际加载的地形边缘。两者用途不同。航图以 113.75° 为西界。底层高程向西保留到 113°，向北另有 456 行接近地形。衢州 06 跑道距图面北缘约 5.09 公里，距地形边缘约 101.68 公里。计入余量后，110 个方向中最短的方向是南昌昌北 03，约 75.72 公里。余量带只用于保持进近、起飞和远景的地形连续，不计入同级城市和路网覆盖。距离为游戏地图的轴线量测，未计实际转弯、障碍物和气象。
 
-## 机场外缘与夜间可见度
+## 岛岸和交通接缝
 
-[两端余量表](scenery30-margins.csv)分别列出 55 条跑道、110 个方向的航图距离和地形余量。航图内最靠近图框的方向是衢州 06，约 5.09 公里。底层地形在西、北两侧继续延伸，按跑道方向量至地形边缘，最短的是南昌昌北 03，约 75.72 公里。外圈只为飞行过渡留出空间，不具备图内同等的建筑密度。自由选点仍要通过图框和前方航迹检查。
+金门、马祖、澎湖、绿岛、兰屿和西南诸岛的旧楼体存在无依据的十几层塔楼。用轮廓位置、长宽及来源标签重新配对，跳过有高度、层数或匹配不唯一的轮廓。38 个区域的 15,231 个估算屋顶完成下调，301,291 个对应顶点与碰撞外形和剔除高度同步检查。
+
+| 绿岛 | 江心屿 |
+| --- | --- |
+| ![绿岛沿海聚落与机场](media/scenery30/green.jpg) | ![温州江心屿与瓯江两岸](media/scenery30/jiangxin.jpg) |
+
+高程网格可能漏掉窄岛或河心岛的局部岸线。补充的 SI01 地表按原轮廓和可用高程恢复，缺少正高程采样时使用保守的估计。共 447,048 个三角面分布在 370 页，保留原有 110,160 个面。温州江心屿在内的 14 处干地缺口和 3 处公共建筑基座单列，后者只在公开轮廓以内提供薄支承。接触、图像与海岸资料仍存在分辨率差异。
+
+[全区加载检查](../native/tests/strait.gd)读取 85,803 个道路页和 17,190 个墙面页。轨道截面由对应的轨距表校验，共有 8 种组合，含不同轨距共用线路的情况。航图和地景分别保存线路显示资料与接触数据。
+
+公路接触检查遍历 347,196 根桥柱，脚部与地面的最大正间隙约 0.87 毫米。铁路有 209,399 个支承基点和 1,532,316 个端点样本。河谷桥面测得 97 个跨区接点、11,002 个端头，接点最大缝隙约 0.94 毫米。另按[道路复测方法](roads-review29.md)检查 40,324,893 个路面四边形、11 组视角。低空的 2 个下穿采样均在地形遮挡处，最大下穿 0.203 米。这组有限采样不能排除其他视角的缺口。
+
+## 云层下的路灯和桥灯
+
+原画面把带透明光晕的路灯和桥缆排在云层之后绘制。现在先绘制地面的灯具，再按视线上的云层消光。用[十二个对照机位](scenery30-lights.json)复拍。以洪塘大桥为例，在云层内俯视时，满足红通道大于 99、同时大于绿通道的 1.067 倍和蓝通道的 1.32 倍的像素由 512 降至 0。晴天低空对照为 20,143 和 20,136。这个指标仅用于发现孤立暖色漏光，不等同于灯具数量或能见度。
 
 ![模拟器中的台北市夜景](media/dec30/district-taipei-dusk.webp)
 
-桥梁和道路灯光跟随云层遮蔽。[同机位对照](scenery30-lights.json)分别留有晴空和浓云条件。清理 399 处有地下或零地上楼层标记的地铁建筑轮廓后，地标和远近地景继续使用同一套地面接触数据。屋面设备和楼体在远近切换时一起移动。
+## 支承、碰撞和飞行复核
 
-## 河心岛和水岸建筑
+场景中共有 1,882 组地标和公共设施，地标碰撞由 65,943 个简化接触体构成。专项核对了 67 个手工场址、90 个大轮廓的首层碰撞投影、4 座教堂的中间过道以及地铁站地上部分的排除标记。原生接触检查完成 15,376 次局部查询。近景和远景使用相同的建筑原点。[地标切换检查](../native/tests/landmark_stream.gd)逐一到达每个场址，切换两档细节并反复跨区。一次完整复测装入 56,309 组网格，未发现残留或解码失败。地标可能共用一组场地，场址数不等于独立建筑数量。
 
-原海峡小岛面保留，图内另复核 14 处河心岛和 3 处临水建筑基座。深圳市民中心、温州江心屿、高雄展览馆的原海陆遮罩与负高程会造成局部矛盾。基座修订只用于模拟地表和接触连续性，边缘标高为保守估计。复建入口为 [strait_islets.py](../tools/strait_islets.py) 和 [river_islets.py](../tools/river_islets.py)。
+西侧机场在图幅内使用与其余地区相同的四分之一度分区索引。大型场址的接触块按文件顺序每 24 个编为一组，先用整组包围盒排除远处的物件，再逐块检查。这个步骤保留接触次序和表面几何。[原生对照测试](../tests/landmark_checks.cpp)把分组查询和逐块扫描对照，另在西缘比较邻区查询和整图查询。独立前后对照覆盖 21,222 次查询和 480,994 个返回值，逐字段与顺序一致。
+
+- 读取原生 96 个高程块，55 条跑道中心和边缘抽样的最大标高误差为 0 米，整度接缝误差约 0.000014 米。110 个跑道端共计 1,208 组支架、4,800 枚灯具。独立主机完成 110 次进近及共 130 个跑道相对起始状态检查，737-800 测试时主轮离地 0.5479 米。测试使用开发用配置，运行次数不能换算为试玩版的机型数量。起始检查不能代替逐机型完整着陆测试。
+- 河源行政范围在图幅内。按公开市域轮廓每 10 公里取样，网格和边界共 262 处。另在 26 处按六种天气复测，包括河源、源城、东源、龙川、和平、连平、紫金、深圳、香港、衢州、台湾地区和离岛。418 次均用 F-15C、初始离地 1,350 米、速度 184 米/秒，各运行 120 个 480 Hz 物理步。首帧与计划位置最大水平差 0.40 米，最大高度差 0.008 米。
+- 同一机位对照原生物理天气与渲染侧天气。156 组采样的云底、云顶最大误差分别为 0.0033 和 0.0216 米，雨强最大差小于 0.00009 毫米/小时。测量采用同一观察高度。地表湿度、空中降水、夜间灯火与云的可见度分别计算。
+- [九个机位的分页测量](scenery30-stream.csv)使用同一组原始地图，比较场景线程提交时间。全画质下，各地冷加载 P95 的中位值由 12.82 降至 7.98 毫秒，低画质由 7.88 降至 6.40 毫秒。全画质下最慢一次全部驻留需要 282 帧，原为 235 帧。已驻留后的移动耗时均值由 0.88 变为 0.92 毫秒。九处统计的道路页数分别保持在 1,404 和 324。测量没有计入整机物理、GPU 绘制或跨区地形准备时间。机器负载也会影响结果。
+
+### 实拍与视口开销
+
+以下为同一台 Windows 电脑、Godot 4.8 Forward+、NVIDIA GeForce RTX 4060 Laptop GPU 的实拍结果。每个机位等待地标、道路和地图目录读取完毕，再收集画面。GPU 和渲染提交时间先在每个机位取指定分位数，再取各机位的中位数。显存取整轮峰值。两组采用不同镜头，不能仅凭两行时间推算分辨率的加速比。
+
+| 视口 | 机位数 | 计时帧 | GPU 中位数（毫秒） | GPU P95（毫秒） | 提交 P95（毫秒） | 显存峰值（MiB） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1920 × 1080，全画质 | 30 | 1,350 | 6.99 | 8.01 | 2.96 | 2,441 |
+| 960 × 540，低画质 | 14 | 1,260 | 1.69 | 2.56 | 1.20 | 686 |
+
+[全画质明细](scenery30-render.csv)和[小视口明细](scenery30-compact.csv)另外记录了地形准备时间、预热后的额外等待帧数及各机位的帧耗时。小视口检查覆盖两场的登机桥、航站楼、进近和高空远景，以及福田、莲花山、旧仓山、台北、维港与河源。它使用桌面显卡的低画质设置，不能代替手机实机测试。计时仅涵盖该场景视口，未计入完整机队物理、网络和飞行界面。
+
+### 复拍和复测
+
+场景照片由 Windows 原生 Godot 渲染器拍摄。用同一配置的原生插件和整套地图执行以下命令。图鉴复拍的相机与 [photos.json](../data/airfield-guide/photos.json) 相同。详见[全画质机位](scenery30-views.json)和[小视口机位](scenery30-compact.json)。游戏运行不读取开发缓存或在线资料。
+
+```text
+python -B tools/scenery_audit.py --deep
+python -B tools/airfield_lights.py --check
+python -B tests/test_airfield_scenery.py
+python -B tests/test_apron_mesh.py
+python -B tests/test_regional_architecture.py
+python -B tests/test_place_supplement.py
+python -B tests/test_final_start.py build-sim/libaircombat_host.dll
+python -B tests/airspace_scenery.py build-sim/libaircombat_host.dll --weather-out local/columns.json
+godot --headless --path native -s res://tests/civic_bases.gd
+godot --headless --path native -s res://tests/landmark_stream.gd
+godot --headless --path native -s res://tests/strait.gd
+godot --path native -s res://tests/roof_coupling.gd -- render
+ctest --test-dir build-sim -R "terrain_atlas|landmark_contacts|strait_contacts" --output-on-failure
+godot --headless --path native -s res://tests/airspace_weather.gd -- res://../local/columns.json
+godot --headless --path native -s res://tests/road_stream_check.gd -- res://../data wide
+godot --path native -s res://tests/scenery_review.gd -- 2 gallery
+godot --path native -s res://tests/scenery_review.gd -- 2 region res://../docs/scenery30-views.json
+godot --path native -s res://tests/scenery_review.gd -- 0 region res://../docs/scenery30-compact.json
+```
+
+额外的河源网格检查需要在 `tests/airspace_scenery.py` 命令后附加 `--cache` 和存放同日广东提取文件的目录。逐区地理数据为游戏素材，不供实际飞行导航。
