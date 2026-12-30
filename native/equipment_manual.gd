@@ -19,8 +19,66 @@ var turning:=false
 var angle:Label
 var rotor_control:HSlider
 var turn_btn:Button
+var sample_player:AudioStreamPlayer
+var audition:Button
+var sample_name:=""
+var sample_condition:=""
+var sample_label:Label
 
-func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
+func _more_audio(root:String,model:String,aircraft:String,level:float)->void:
+    if root.is_empty() or not model.is_valid_filename():return
+    var path:=root.path_join("engine-samples").path_join(model+".ogg")
+    if not FileAccess.file_exists(path):return
+    var clip:=AudioStreamOggVorbis.load_from_file(path)
+    if clip==null:return
+    sample_player=AudioStreamPlayer.new()
+    sample_player.name="EngineAudio"
+    sample_player.stream=clip
+    sample_player.volume_db=linear_to_db(maxf(level*.85,.00001))
+    sample_player.max_polyphony=1
+    sample_name=model
+    sample_condition=BOOK.words("定功率 70% · 单台机外声场","定功率 70% · 單臺機外聲場","70% power · single engine, exterior") if aircraft in ["An-22","Tu-154","Trident-1E","A340-313","F-5A"] else BOOK.words("慢车 → 82% 油门 → 回收 · 单台机外声场","慢車 → 82% 油門 → 回收 · 單臺機外聲場","Idle → 82% throttle → idle · exterior")
+    sample_condition=BOOK.words("模拟试听","模擬試聽","Simulated audio")+"    "+sample_condition
+    add_child(sample_player)
+    sample_player.finished.connect(_end_audio)
+    var width:=floorf(controls_span/3.)
+    audition=C.button(self,"",size.x-inset-controls_span,55.,width-3.,42.,_play_audio,"secondary","volume--up",15)
+    audition.name="Audition"
+    audition.focus_mode=Control.FOCUS_ALL
+    audition.tooltip_text=sample_condition
+    extra_action=audition
+    sample_label=C.label(model_view,"",16.,10.,model_view.size.x-32.,30.,14,C.INK)
+    sample_label.mouse_filter=MOUSE_FILTER_IGNORE
+    sample_label.name="AuditionCondition"
+    _end_audio()
+
+func _play_audio()->void:
+    if sample_player.playing:
+        _end_audio()
+        return
+    sample_player.play(0.)
+    C.skin(audition,"selected")
+    audition.text=BOOK.words("停止","停止","Stop") if audition.size.x>72. else ""
+    audition.icon=C.icon("pause")
+    sample_label.text=sample_condition
+    sample_label.show()
+    if not is_in_group("engine_audition"):add_to_group("engine_audition")
+
+func _end_audio()->void:
+    if is_in_group("engine_audition"):remove_from_group("engine_audition")
+    if not is_instance_valid(sample_player):return
+    sample_player.stop()
+    if not is_instance_valid(audition):return
+    C.skin(audition,"secondary")
+    audition.text=BOOK.words("试听","試聽","Listen") if audition.size.x>72. else ""
+    audition.icon=C.icon("volume--up")
+    if is_instance_valid(sample_label):sample_label.hide()
+
+func _exit_tree()->void:
+    _end_audio()
+
+
+func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",level:=.75)->void:
     name="WikiPage"
     var record:Dictionary=catalog.articles[id]
     var code:String=record.aircraft[0]
@@ -81,7 +139,9 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
                 ["windy","稳定伞","%d 具"%fit.drogues]]
             test_rows=record.get("bench",[])
             caveat="当前模拟采用的拟合值。试验结果仅适用于模拟器内对应的初始条件。"
-    bind_model(equipment,[["外观","color-palette"],["内构","layers"],["白模","cube"]],view)
+    photo_subject=id
+    bind_model(equipment,[["外观","color-palette"],["内构","layers"]],view)
+    if record.model=="engine":_more_audio(root,id.trim_prefix("engine-"),code,level)
     add_tab("参数","analytics",record.lead,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
     if rotor!=null:custom[add_tab("转子","renew","")]=_rotor_panel
@@ -107,6 +167,8 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             "The two rows share a stream of air. Compare individual propeller speeds, blade pitch and fuel flow during flight.")
         sections[1][2]=BOOK.words("","飛行推力會隨高度、速度及發動機狀態變化。","Altitude, airspeed and engine condition affect thrust in flight.")
         sections.back()[0]=BOOK.words("","選擇機型或閱讀相關原理。","Choose an aircraft or explore a related topic.")
+    if record.model=="engine":
+        sections[0][0]=preload("res://equipment_stories.gd").intro(id,LABELS.locale,record.lead)
     finish(ARCHIVE.equipment(id,LABELS.locale))
 
 func _missing(record:Dictionary,id:String,code:String)->void:
@@ -116,6 +178,8 @@ func _missing(record:Dictionary,id:String,code:String)->void:
     C.label(self,"这件设备的独立展台暂不可用。",inset,150.,span,48.,20,C.MUTED)
     add_tab("说明","information",record.lead,[],record.limits)
     add_tab("机型","plane","", [["plane","所属机型",LABELS.title(code),"air/"+code]])
+    if record.model=="engine":
+        sections[0][0]=preload("res://equipment_stories.gd").intro(id,LABELS.locale,record.lead)
     finish(ARCHIVE.equipment(id,LABELS.locale))
 
 func _rotor_panel()->float:
@@ -249,6 +313,8 @@ func restore_reader(saved:Dictionary)->void:
     super.restore_reader(saved)
 
 func _process(delta:float)->void:
+    if is_instance_valid(sample_player) and sample_player.playing and (not is_visible_in_tree() or not model_view.visible):
+        _end_audio()
     if turning and is_instance_valid(rotor_control) and rotor_control.is_inside_tree():
         _turn(fposmod(rotor_angle+delta*45.,360.))
     if not sweep_active or not is_instance_valid(radar_control) or not radar_control.is_inside_tree():return

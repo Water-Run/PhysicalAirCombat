@@ -113,7 +113,7 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 ## 开发实测
 
-[航图与地名](docs/chart30.md) · [机场图鉴](docs/scenery30.md) · [当前边界与后续地图规划](docs/requirements/map-plan.md)
+[航图与地名](docs/chart30.md) · [机体图鉴与发动机试听](docs/handbook30.md) · [机场图鉴](docs/scenery30.md) · [当前边界与后续地图规划](docs/requirements/map-plan.md)
 
 | 河源周边的跨省交通 | 翔安机场的游戏模型与卫星图 |
 | --- | --- |

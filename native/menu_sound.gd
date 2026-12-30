@@ -151,6 +151,7 @@ func _process(dt:float)->void:
         if i!=primary and levels[i]<=0.:
             decks[i].stop()
     var master:=current_music*duck*.77/sqrt(maxf(1.,energy))
+    if get_tree().get_first_node_in_group("engine_audition")!=null:master*=.07
     for i in decks.size():
         if decks[i].playing:
             var strength:=sin(float(levels[i])*PI*.5)*master

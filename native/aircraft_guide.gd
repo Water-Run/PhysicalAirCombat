@@ -121,7 +121,11 @@ static func description(code:String,info:Dictionary)->Array:
 
 static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
-    return "发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
+    var photo:=PHOTO.description(code)
+    var terms:=PackedStringArray()
+    for lang in ["caption","caption_tw","caption_en"]:terms.append(photo.get(lang,""))
+    for text in ARTICLE.FORM.get(code,[]):terms.append(text)
+    return " ".join(terms)+" 发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
 
 func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
     name="AircraftGuide"
@@ -129,7 +133,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     experiment_root=data_root
     var d:=description(code,a)
     performance.setup(a,0.)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+preload("res://simulation_grade.gd").level(code)+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related
@@ -157,18 +161,18 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     var related_power:=["power","发动机","%d × %s"%[count,LABELS.engine_name(e.id)]]
     if links.has(2):related_power.append("wiki/"+links[2])
     var grade=preload("res://simulation_grade.gd")
-    var boundary:=str(grade.level(code))+"    ·    "+str(grade.detail(code))+" 机体展台采用无外挂状态。"
-    if not stores.is_empty():boundary+=" 可在挂载页查看本机型的 %d 种可选挂载。"%stores.size()
+    var intro:=ARTICLE.recognition(code)
     sections=[
-        [d[2],[
+        [intro if not intro.is_empty() else d[2],[
             ["expand-all","机长","%.2f m"%a.length_m],["plane","翼展","%.2f m"%wing_span],["layers","翼面积","%.2f m²"%area],
-            related_power,["opacity","机内燃油","%d kg"%a.fuel_capacity_kg,"wiki/fuel"],["activity","设计正过载","%.1f g"%a.limit_g,"wiki/load"],["analytics","仿真基线",grade.level(code).trim_prefix("仿真基线 ")]],boundary],
+            related_power,["opacity","机内燃油","%d kg"%a.fuel_capacity_kg,"wiki/fuel"],["activity","设计正过载","%.1f g"%a.limit_g,"wiki/load"]],""],
         ["满内油质量按装备空重加机内燃油计算，不含外挂。翼载和推重比都使用这一质量。",[
             ["cube","装备空重","%d kg"%a.mass_empty_equipped_kg],["opacity","满内油质量","%d kg"%fueled],
             ["layers","满油翼载","%.1f kg/m²"%(fueled/area),"wiki/mass"],["plane","展弦比","%.2f"%(wing_span*wing_span/area)],
             ["windy","参考弦长","%.2f m"%a.chord_m],["activity","临界迎角","%.1f°"%a.critical_aoa_deg,"wiki/aoa"],
             ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s,"wiki/gear"],
-            ["power","满油静推重比",load_ratio]]],
+            ["power","满油静推重比",load_ratio]],
+            str(grade.level(code))+"    ·    "+str(grade.detail(code))],
         [d[4],[
             ["power","发动机型号",LABELS.engine_name(e.id)],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
             ["activity","单台"+power_note+"推力",unit],["analytics","全机静推力",total],["chart--line","满油静推重比",load_ratio]],
@@ -225,6 +229,10 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
         custom[add_tab("接地","activity","")]=_landing_panel
+    if pilot and is_instance_valid(stage.rig) and is_instance_valid(stage.rig.flight_deck):
+        var detail:="从驾驶员视点观察仪表和座舱周围的结构。选择仪表可看清中央面板，拖动视线可以检查两侧控制台和向后视野。"
+        if a.role=="liner":detail="从机长视点观察主飞行仪表和中央操纵台。两侧窗框之间的位置决定了转头时能够看到的范围。"
+        interior_index=add_tab("内饰","view",detail,[["pilot","驾驶席",LABELS.title(code)],["view","观察角度","前方 · 仪表 · 左右侧"]])
     _finish_aircraft(code)
 
 func _flagon_text(count:int)->void:
@@ -242,7 +250,6 @@ func _flagon_text(count:int)->void:
         for row in section[1]:
             row[1]=ARTICLE.term(row[1])
             row[2]=BOOK.subject(ARTICLE.term(row[2]))
-    sections[0][0]=ARTICLE.recognition("Su-15TM")
     sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。前支柱比主支柱長，停放時機鼻略微抬起。",
         "Full fuel mass includes the equipped aircraft and its internal fuel. The long nose leg gives a slight nose-up stance on the ground.")
     sections[2][0]=BOOK.words("","兩臺 R-13-300 並排安裝。襟翼放下時，壓氣機可向同側翼面供氣。",
@@ -260,7 +267,6 @@ func _antei_text()->void:
         for row in section[1]:
             row[1]=ARTICLE.term(row[1])
             row[2]=BOOK.subject(ARTICLE.term(row[2]))
-    sections[0][0]=ARTICLE.recognition("An-22")
     sections[0][2]=BOOK.words("","數值來自模擬機。展品未加掛外物。","The figures describe the unloaded simulator model.")
     sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。翼載和推重比都以此計算。",
         "Wing loading and thrust-to-weight ratio use equipped empty mass plus full internal fuel.")

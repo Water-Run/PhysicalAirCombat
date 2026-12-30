@@ -37,6 +37,9 @@ func run(subject:Node) -> void:
     if "--airport-catalog-qa" in app.arguments:
         await _airport_catalog()
         return
+    if "--manual-journey-qa" in app.arguments:
+        await _manual_journey()
+        return
     if "--agent-reading-qa" in app.arguments:
         await _agent_reading()
         return
@@ -1694,7 +1697,7 @@ func _wiki()->void:
                     article._process(.12)
                     if not ensure(absf(article.radar_control.value)<article.scanner.sweep,"stalled scanner"):return
                 if article.titles[i]=="试验":await grab("bench-"+id,3)
-            article.get_node("白模").pressed.emit()
+            article.get_node("外观").pressed.emit()
             if not ensure(article.specimen.cover.visible,"model shell not restored "+id):return
             continue
         var fig=article.find_child("DiagramPosition",true,false)
@@ -2378,6 +2381,18 @@ func _delivery()->void:
     for file in directory.get_files():
         var path:=file.trim_suffix(".remap")
         if path.get_extension() in ["scn","res"] and not ensure(accepted.has(path),"unreviewed asset "+path):return
+    const COMPONENTS=preload("res://component_photos.gd")
+    const STORIES=preload("res://equipment_stories.gd")
+    for key in COMPONENTS.DATA:
+        var plate:Dictionary=COMPONENTS.DATA[key]
+        if not ensure(ResourceLoader.exists(plate.path) and not plate.credit.is_empty() and
+                plate.license_url.begins_with("https://") and plate.source.begins_with("https://"),"component licence "+key):return
+    for aircraft in models:
+        var id:String=app.home.charts[aircraft].engines[0].id
+        var sample:=AudioStreamOggVorbis.load_from_file(str(app.data_root).path_join("engine-samples").path_join(id+".ogg"))
+        if not ensure(sample!=null and absf(sample.get_length()-9.)<.08 and STORIES.ITEMS.has("engine-"+id),"engine sample "+id):return
+    for code in range(2,N.STORES.size()):
+        if code not in N.TANK_TYPES and not ensure(STORIES.ITEMS.has("store-"+str(code)),"store history "+str(code)):return
     var photos:={}
     for p in ALBUM.PHOTOS:
         var file:="res://gallery/"+str(p.id)+".webp"
@@ -2591,6 +2606,74 @@ func _airport_catalog()->void:
     await get_tree().process_frame
     if not ensure(h.entry==record and plan==app.selection and h.shelf.query.text=="启德","reference back navigation"):return
     print("AIRPORT CATALOG COMPLETE ",seen.size()," + ",guide.references.size())
+    app._quit(0 if app.error_count==0 else 1)
+
+func _manual_journey()->void:
+    var h=app.home
+    app.preferences.language="zh_CN"
+    app.preferences.localized_names=true
+    app.preferences.palette=0
+    app.preferences.accent=0
+    app.preferences.volume=.05
+    app.preferences.bgm=0.
+    app._save_settings()
+    var plan:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    await get_tree().process_frame
+    h._pick_entry("air/J-7G")
+    await grab("book-j7",10)
+    var page=h.reader.get_node("AircraftGuide")
+    if not ensure("歼" in page.get_node("ArticleTitle").text and "Chengdu" not in page.get_node("ArticleTitle").text,"J7 language"):return
+    if not ensure(page.interior_index>=0 and page.has_node("ModelView/GestureHint"),"no interior access"):return
+    if not ensure(page.hint_plate.mouse_filter==Control.MOUSE_FILTER_IGNORE and page.hint_plate.position.y>page.model_view.size.y*.65,"gesture help overlaps actions"):return
+    page._snap(2)
+    page._zoom(.86)
+    var anchor:Vector3=Vector3(page.yaw,page.tilt,page.scale_view)
+    page.tabs[page.interior_index].pressed.emit()
+    await grab("book-j7-interior",8)
+    if not ensure(page.stage.camera.inside() and page.interior and not page.controls[0].visible,"outside camera remained"):return
+    page._snap(2)
+    page._zoom(.85)
+    await grab("book-j7-instruments",5)
+    page._reset_view()
+    page.tabs[0].pressed.emit()
+    if not ensure(not page.interior and anchor.is_equal_approx(Vector3(page.yaw,page.tilt,page.scale_view)),"lost exterior framing"):return
+    h._pick_entry("air/F-15C")
+    page=h.reader.get_node("AircraftGuide")
+    page.return_book.pressed.emit()
+    await grab("book-eagle-history",5)
+    var reader=page.article
+    var second=reader.find_child("PeriodPhoto0View",true,false)
+    if not ensure(second!=null,"missing inline photograph"):return
+    reader.scroll.scroll_vertical=490
+    await grab("book-eagle-period",5)
+    var scroll_y:int=reader.scroll.scroll_vertical
+    second.pressed.emit()
+    await grab("book-eagle-detail",3)
+    if not ensure(reader.close_photo() and reader.scroll.scroll_vertical==scroll_y,"photo back changed reading position"):return
+    h._pick_entry("wiki/engine-RD-33")
+    page=h.reader.get_node("WikiPage")
+    if not ensure(is_instance_valid(page.sample_player),"missing engine sound"):return
+    page.audition.pressed.emit()
+    await grab("book-engine-audio",9)
+    if not ensure(page.sample_player.playing and page.sample_player.stream.get_length()>8.9,"playback unavailable"):return
+    page.audition.pressed.emit()
+    if not ensure(not page.sample_player.playing,"stop failed"):return
+    page.audition.pressed.emit()
+    page.return_book.pressed.emit()
+    await grab("book-engine-history",4)
+    if not ensure(not page.sample_player.playing and page.article.find_child("ReferencePhoto",true,false)!=null,"engine history"):return
+    h._pick_entry("load/11")
+    page=h.reader.get_node("StoreManual")
+    await grab("book-r3s",6)
+    page.return_book.pressed.emit()
+    await grab("book-r3s-history",5)
+    if not ensure(page.article.find_child("ReferencePhoto",true,false)!=null and get_tree().get_first_node_in_group("engine_audition")==null,"store history or sound"):return
+    h._pick_entry("air/An-22")
+    page=h.reader.get_node("AircraftGuide")
+    if not ensure(page.interior_index==-1,"AI model showed a pilot tab"):return
+    if not ensure(plan==app.selection,"handbook changed sortie"):return
+    print("HANDBOOK JOURNEY COMPLETE")
     app._quit(0 if app.error_count==0 else 1)
 
 func _paint_check()->void:

@@ -146,6 +146,9 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(wing_departure PRIVATE aircombat_sim)
     add_test(NAME wing_departure COMMAND wing_departure ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(wing_departure PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(engine_samples EXCLUDE_FROM_ALL tools/engine_samples.cpp)
+    target_include_directories(engine_samples PRIVATE tests third_party/json)
+    target_link_libraries(engine_samples PRIVATE aircombat_sim aircombat_host)
     # Opt-in wall-time measurements. Correctness tests never depend
     # on a particular machine, CPU quota or instantaneous frame budget.
     add_executable(clock_profile EXCLUDE_FROM_ALL tests/clock_profile.cpp)

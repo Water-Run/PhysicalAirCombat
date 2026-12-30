@@ -18,6 +18,7 @@ BUNDLE = ROOT/"native/generated/data.bundle"
 LICENSES = ["LICENSE","third_party/Godot-LICENSE.txt","third_party/Godot-COPYRIGHT.txt",
     "third_party/godot-cpp-LICENSE.md","third_party/simgear-COPYING","third_party/simgear-xml-COPYING",
     "third_party/AUTHORS","third_party/json/LICENSE.MIT","third_party/Three-LICENSE",
+    "docs/component-photographs.md","docs/aircraft-photographs.md",
     "native/fonts/OFL-IBM-Plex.txt","native/fonts/OFL-NotoSC.txt","native/icons/Carbon-LICENSE.txt","native/icons/LobeIcons-LICENSE.txt"]
 
 

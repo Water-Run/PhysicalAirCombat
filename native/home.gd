@@ -1309,7 +1309,7 @@ func _guide_index()->void:
             aliases+=" "+volume+" 油箱 副油箱 外油 tank tanks タンク 탱크 бак réservoir Tank depósito"
             family="drop fuel "+LABELS.keywords(LABELS.TANK_TYPES[code])
         rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),
-            family+" 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+aliases,aliases])
+            family+" 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+aliases+" "+EXHIBIT.STORIES.keywords("store-"+str(code)),aliases])
     var airports:={}
     for i in fields.size():
         var airport:Dictionary=fields[i]
@@ -1410,7 +1410,7 @@ func _read_entry()->void:
         var model_page:=preload("res://equipment_manual.gd").new()
         C.place(page,model_page,0.,64.,side,size.y-64.)
         model_page.follow.connect(_wiki_follow)
-        model_page.setup(wiki,code,runtime,not wiki_history.is_empty())
+        model_page.setup(wiki,code,runtime,not wiki_history.is_empty(),bay.data_root,preferences.get("volume",.75))
     elif entry.begins_with("wiki/"):
         var article:=preload("res://wiki_page.gd").new()
         C.place(page,article,0.,64.,side,size.y-64.)

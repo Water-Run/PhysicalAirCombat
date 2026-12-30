@@ -14,35 +14,39 @@ static func description(code:String)->Dictionary:
         checked=true
         if ResourceLoader.exists(INDEX):
             var metadata:=load(INDEX) as Script
-            if metadata!=null:entries=metadata.get_script_constant_map().get("DATA",{})
+            if metadata!=null:entries=metadata.get_script_constant_map().get("DATA",{}).duplicate()
+        entries.merge(preload("res://component_photos.gd").DATA)
     return entries.get(code,{})
 
 static func texture(code:String)->Texture2D:
     var data:=description(code)
     var path:String=data.get("path","")
-    if not path.begins_with("res://reference_aircraft/") or not ResourceLoader.exists(path):return null
+    if not (path.begins_with("res://reference_aircraft/") or path.begins_with("res://reference_components/")) or not ResourceLoader.exists(path):return null
     if str(data.get("credit","")).is_empty() or str(data.get("license","")).is_empty():return null
     return load(path) as Texture2D
 
 static func caption(code:String)->String:
     var data:=description(code)
-    var key:="caption_en" if LABELS.locale=="en" else "caption_tw" if LABELS.locale=="zh_TW" else "caption"
+    var key:="caption_en" if not LABELS.locale.begins_with("zh") else "caption_tw" if LABELS.locale=="zh_TW" else "caption"
     var prefix:=BOOK.words("近型实拍","近型實拍","Related variant") if data.get("related",false) else BOOK.words("实拍","實拍","Photograph")
-    return prefix+"    "+str(data.get(key,data.get("caption","")))
+    var line:=str(data.get(key,data.get("caption","")))
+    if LABELS.locale=="zh_TW" and not data.has("caption_tw"):line=preload("res://zh_script.gd").convert(line,"zh_TW")
+    if data.get("related",false):
+        line=line.trim_prefix("近型参照 · ").trim_prefix("近型參照 · ").trim_prefix("Related variant · ")
+    return prefix+"    "+line
 
 static func unavailable()->String:
     return BOOK.words("暂无可用实拍，图为模拟机型俯视轮廓。","暫無可用實拍，圖為模擬機型俯視輪廓。","No photograph available. Simulator plan view.")
 
 static func credit(code:String)->String:
     var data:=description(code)
-    var note:=BOOK.words("等比缩放，转为 WebP","等比縮放，轉為 WebP","Resized and converted to WebP")
-    if not data.get("resized",false):note=BOOK.words("原尺寸转为 WebP","原尺寸轉為 WebP","Converted to WebP at original size")
-    return str(data.credit)+"   ·   "+str(data.license)+"   ·   "+note
+    return str(data.credit)+"   ·   "+str(data.license)
 
 static func citation(code:String)->String:
     var data:=description(code)
     if data.is_empty():return ""
-    return "\n".join([str(data.get("title",code)),credit(code),str(data.source),str(data.license_url)])
+    var note:="Wikimedia Commons · JPEG" if data.get("path","").ends_with(".jpg") else "Converted to WebP"+(" and resized" if data.get("resized",false) else "")
+    return "\n".join([str(data.get("title",code)),credit(code),str(data.source),str(data.license_url),note])
 
 static func _browse(url:String)->void:
     if url.begins_with("https://"):OS.shell_open(url)

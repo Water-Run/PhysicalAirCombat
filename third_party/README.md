@@ -19,3 +19,7 @@ Airport handbook photographs in `data/airfield-guide` retain their individual CC
 The An-22A handbook photograph by Vasiliy Koba is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The [photograph credits](../docs/aircraft-photographs.md) identify the original file and the WebP conversion. The [aircraft model, paint and simulator captures](../docs/antei.md) were generated separately in this project.
 
 Geromat photographed the Su-15TM at Kyiv Zhuliany on 16 September 2011. The [original photograph](https://commons.wikimedia.org/wiki/File:Su-15_Flagen-F.jpg) and the [WebP file](../native/reference_aircraft/Su-15TM.webp) are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The conversion uses Wikimedia's full-frame 1280 × 956 rendition. See the [image credits](../docs/aircraft-photographs.md).
+
+## 手册图像
+
+[实机照片](../docs/aircraft-photographs.md)与[发动机、挂载和历史照片](../docs/component-photographs.md)分别记录每张图片的摄影者、原始链接、使用许可和图像处理。照片遵循原作者列出的各自许可。机场卫星合成的归属见[机场图鉴](../data/airfield-guide/NOTICE.md)。游戏内的发动机试听由本项目的仿真和声学混音器生成。

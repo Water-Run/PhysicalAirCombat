@@ -362,7 +362,7 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
         var equipment_type:="turbojet" if "涡喷" in d[3] else "" if engine.get("paired",false) else "turbofan"
         var keys:={2:eid}
         if not articles.has(eid):
-            _add("发动机",eid,engine.id,str(d[3]),d[4],spec+"。装机数量、推力线位置和进气布置共同影响整机响应。推力数值取自模拟器当前的海平面静态性能表。",
+            _add("发动机",eid,engine.id,str(d[3]),preload("res://equipment_stories.gd").intro(eid,preload("res://designations.gd").locale,d[4]),spec+"。装机数量、推力线位置和进气布置共同影响整机响应。推力数值取自模拟器当前的海平面静态性能表。",
                 "进入机型页核对发动机数量、整机推力和满油推重比。再选择相同的飞行环境，对比油门变化前后的转速与燃油流量。",
                 "本页描述项目采用的发动机配置。实际飞行推力按高度、速度和发动机状态计算，不能把静推力直接当作空中读数。",
                 "thrust spool inlet "+equipment_type+(" burner" if engine.aug else ""),"turbojet" if "涡喷" in d[3] else "jet")

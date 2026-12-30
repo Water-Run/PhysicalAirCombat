@@ -36,6 +36,20 @@ var links:Dictionary={}
 var heights:Array[Label]=[]
 var history:Array=[]
 var hint:Label
+var hint_plate:ColorRect
+var presets_list:Array[Button]=[]
+var preset_choice:OptionButton
+var preset_index:=-1
+var interior_index:=-1
+var interior:=false
+var outside_orbit:=Vector3.ZERO
+var outside_preset:=-1
+var inside_orbit:=Vector3(0.,-.22,63.)
+var inside_preset:=-1
+var photo_subject:=""
+var section_bar:ScrollContainer
+var section_body:HBoxContainer
+var extra_action:Control
 var inset:=0.
 var span:=0.
 var data_y:=0.
@@ -112,17 +126,27 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     var compact:=span<920.
     if not compact:
         for i in presets.size():
-            var preset:=C.button(self,presets[i],x,data_y-42.,64.,37.,_snap.bind(i),"ghost","",15)
+            var preset:=C.button(self,presets[i],x,data_y-42.,73.,37.,_snap.bind(i),"secondary","",15)
             preset.name="ViewPreset"+str(i)
+            preset.focus_mode=Control.FOCUS_ALL
+            preset.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+            presets_list.append(preset)
             tools.append(preset)
-            x+=65.
+            x+=76.
     else:
         var menu:=C.field(self,[BOOK.words("观察角度","觀察角度","View")]+presets,0,x,data_y-42.,138.,37.,func(i):if i>0:_snap(i-1))
         menu.name="ViewPresets"
+        preset_choice=menu
         tools.append(menu)
         x+=150.
-    hint=C.label(self,_gesture_help(),x+10.,data_y-43.,maxf(0.,span-(x-inset)-(363. if compact else 474.)),38.,14,C.MUTED)
-    tools.append(hint)
+    hint_plate=C.divider(model_view,0.,0.,8.,8.,Color(C.CANVAS,.86))
+    hint_plate.name="GestureHint"
+    hint_plate.mouse_filter=MOUSE_FILTER_IGNORE
+    hint=C.label(hint_plate,"",10.,0.,50.,27.,13,C.MUTED)
+    hint.mouse_filter=MOUSE_FILTER_IGNORE
+    hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    model_view.resized.connect(_place_hint)
+    _place_hint()
     var right:=size.x-inset
     var cursor:=right-(346. if compact else 452.)
     for i in 2:
@@ -151,14 +175,70 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     reading_toggle.tooltip_text=BOOK.words("展开资料","展開資料","Expand article")
     tools.append(reading_toggle)
 
+func _place_hint()->void:
+    if not is_instance_valid(hint_plate):return
+    hint.text=BOOK.words("拖动环视    滚轮缩放    双击复位","拖曳環視    滾輪縮放    按兩下復位","Drag to look around    Scroll to zoom    Double-click to reset") if interior else _gesture_help()
+    var w:=minf(model_view.size.x-24.,ceilf(C.font().get_string_size(hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)+23.)
+    hint_plate.size=Vector2(w,28.)
+    hint_plate.position=(model_view.size-hint_plate.size-Vector2(14.,10.)).round()
+    hint.size.x=maxf(1.,w-20.)
+
+func _presets(index:int)->void:
+    preset_index=index
+    var names:=["左侧","前方","仪表","右侧"] if interior else ["正侧","正前","俯视","仰视"]
+    for i in presets_list.size():
+        var button:=presets_list[i]
+        button.text=ARTICLE.term(names[i])
+        button.tooltip_text=button.text
+        C.skin(button,"selected" if i==index else "secondary")
+        button.focus_mode=Control.FOCUS_ALL
+    if is_instance_valid(preset_choice):
+        for i in 4:preset_choice.set_item_text(i+1,ARTICLE.term(names[i]))
+        preset_choice.select(index+1)
+
 func _snap(index:int)->void:
-    yaw=[-PI*.5,0.,0.,0.][index]
-    tilt=[0.,0.,1.5706,-1.5706][index]
-    scale_view=1.
+    if interior:
+        stage.camera.azimuth=[-1.21,0.,0.,1.21][index]
+        stage.camera.elevation=[-.12,-.14,-.61,-.12][index]
+        stage.camera.fov_target=54. if index==2 else 69.
+    else:
+        yaw=[-PI*.5,0.,0.,0.][index]
+        tilt=[0.,0.,1.5706,-1.5706][index]
+        scale_view=1.
+    _presets(index)
     _position()
 
 func _zoom(factor:float)->void:
-    scale_view=clampf(scale_view*factor,.15,2.5)
+    if interior:stage.camera.fov_target=clampf(stage.camera.fov_target*factor,24.,99.)
+    else:scale_view=clampf(scale_view*factor,.15,2.5)
+    _position()
+
+func _inside(enable:bool)->void:
+    if not scene_aircraft or not is_instance_valid(stage.rig) or enable==interior:return
+    if enable:
+        outside_orbit=Vector3(yaw,tilt,scale_view)
+        outside_preset=preset_index
+        stage.rig.inspect(0)
+    else:
+        inside_orbit=Vector3(stage.camera.azimuth,stage.camera.elevation,stage.camera.fov_target)
+        inside_preset=preset_index
+        stage.rig.inspect(RIG.STATIC_MODES[mode])
+    interior=enable
+    stage.view=1 if interior else 0
+    stage.camera.switch(0 if interior else 2)
+    camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+    stage.rig.inside(interior)
+    if interior:
+        stage.camera.azimuth=inside_orbit.x
+        stage.camera.elevation=inside_orbit.y
+        stage.camera.fov_target=inside_orbit.z
+    else:
+        yaw=outside_orbit.x
+        tilt=outside_orbit.y
+        scale_view=outside_orbit.z
+    for button in controls:button.visible=not interior and pane_mode!=2
+    _presets(inside_preset if interior else outside_preset)
+    _place_hint()
     _position()
 
 func _layout(request:int)->void:
@@ -170,10 +250,10 @@ func _layout(request:int)->void:
     data_h=0. if pane_mode==1 else maxf(120.,size.y-165.) if pane_mode==2 else default_height
     data_y=size.y-data_h
     model_view.visible=pane_mode!=2
-    for button in controls:button.visible=pane_mode!=2
-    for button in tabs:
-        button.visible=pane_mode!=1
-        button.position.y=data_y
+    for button in controls:button.visible=pane_mode!=2 and not interior
+    if is_instance_valid(extra_action):extra_action.visible=pane_mode!=2
+    section_bar.visible=pane_mode!=1
+    section_bar.position.y=data_y
     table.visible=pane_mode!=1
     table.position.y=data_y
     table.size.y=data_h
@@ -250,6 +330,13 @@ func _loaded()->void:
     if is_inside_tree() and is_instance_valid(stage):_position()
 
 func _reset_view()->void:
+    _presets(-1)
+    if interior:
+        stage.camera.recenter()
+        stage.camera.elevation=-.22
+        stage.camera.fov_target=63.
+        _position()
+        return
     yaw=home_view.x
     tilt=home_view.y
     scale_view=1.
@@ -261,6 +348,7 @@ func _set_view(which:int)->void:
     mode=which
     for i in controls.size():C.skin(controls[i],"selected" if i==which else "dark")
     if scene_aircraft:
+        if interior:return
         var display:int=RIG.STATIC_MODES[which]
         stage.rig.inspect(display)
         display_changed.emit(display)
@@ -272,6 +360,13 @@ func _set_view(which:int)->void:
 
 func _position()->void:
     if not is_instance_valid(specimen):return
+    if interior:
+        stage.camera.force_sync=true
+        stage._position(0.)
+        stage.rig.pose(stage.frame.own,float(stage.frame.tick)/float(stage.frame.get("hz",120)),stage.frame.state)
+        magnification.text="%d°"%roundi(stage.camera.fov_target)
+        stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+        return
     magnification.text="%d%%"%roundi(100./scale_view)
     var arm:=Vector3(sin(yaw)*cos(tilt),sin(tilt),-cos(yaw)*cos(tilt))
     var distance:=maxf(2.,frame_half.length()*3.5)
@@ -308,9 +403,14 @@ func _input_model(e:InputEvent)->void:
         accept_event()
         return
     if e is InputEventMouseButton and e.pressed:
-        if e.double_click:_reset_view();return
+        if e.double_click:
+            _reset_view()
+            accept_event()
+            return
         if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            scale_view=clampf(scale_view*(.84 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.84),.15,2.5)
+            _zoom(.84 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.84)
+            accept_event()
+            return
         else:return
     elif e is InputEventMouseMotion and e.button_mask&(MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT):
         delta=e.relative
@@ -324,8 +424,17 @@ func _input_model(e:InputEvent)->void:
             accept_event()
             return
         delta=e.relative
-    elif e is InputEventMagnifyGesture:scale_view=clampf(scale_view/maxf(.01,e.factor),.15,2.5)
+    elif e is InputEventMagnifyGesture:
+        _zoom(1./maxf(.01,e.factor))
+        accept_event()
+        return
     else:return
+    _presets(-1)
+    if interior:
+        stage.camera.pan(delta)
+        _position()
+        accept_event()
+        return
     yaw=wrapf(yaw-delta.x*.008,-PI,PI)
     tilt=clampf(tilt+delta.y*.008,-1.532,1.532)
     _position()
@@ -340,15 +449,30 @@ func add_tab(title:String,symbol:String,text:String,values:Array=[],footnote:=""
 func finish(story:Array)->void:
     history=story
     table=C.divider(self,0.,data_y,size.x,data_h,C.PANEL)
-    var w:=span/float(titles.size())
+    section_bar=ScrollContainer.new()
+    section_bar.name="Chapters"
+    section_bar.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    section_bar.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
+    section_bar.mouse_force_pass_scroll_events=false
+    C.place(self,section_bar,inset,data_y,span,44.)
+    section_body=HBoxContainer.new()
+    section_body.add_theme_constant_override("separation",2)
+    section_bar.add_child(section_body)
+    var w:=floorf((span+2.)/maxi(1,titles.size()))-2.
     for i in titles.size():
-        var text_w:=C.font().get_string_size(titles[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-        var button:=C.button(self,ARTICLE.term(titles[i]),inset+i*w,data_y,w-2.,43.,_select_tab.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
-        if is_instance_valid(specimen) and i==0:
-            button.text=BOOK.words("模型","模型","Model")
-            button.name="ModelTab"
-            button.icon=C.icon("cube") if w>100. else null
+        var text_:String=ARTICLE.term(titles[i])
+        if is_instance_valid(specimen) and i==0:text_=BOOK.words("简介","簡介","Overview")
+        var text_w:=C.font().get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+        var width:=maxf(w,text_w+28.)
+        var button:=C.button(section_body,text_,0.,0.,width,42.,_select_tab.bind(i),"secondary",symbols[i] if width>text_w+62. else "",15)
+        button.custom_minimum_size=Vector2(width,42.)
+        button.focus_mode=Control.FOCUS_ALL
+        button.tooltip_text=text_
+        if i==0:button.name="ModelTab"
+        if i==interior_index:button.name="InteriorTab"
         tabs.append(button)
+    if interior_index>0:section_body.move_child(tabs[interior_index],1)
+    section_bar.gui_input.connect(_chapter_wheel)
     scroll=ScrollContainer.new()
     scroll.name="Specs"
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -360,7 +484,7 @@ func finish(story:Array)->void:
     if is_instance_valid(specimen):
         article=ARTICLE.new()
         C.place(self,article,0.,119.,size.x,size.y-119.)
-        article.setup(str(get("story_code")) if scene_aircraft else "",titles,sections,history,
+        article.setup(str(get("story_code")) if scene_aircraft else photo_subject,titles,sections,history,
             stage.get_texture(),_inspect_chapter,follow.emit)
         var action:=BOOK.words("查看历史","查看歷史","History") if not history.is_empty() else BOOK.words("查看资料","查看資料","Article")
         return_book=C.button(self,action,
@@ -368,6 +492,11 @@ func finish(story:Array)->void:
         return_book.name="ReturnArticle"
         bench_subtitle=get_node("ArticleSubtitle").text
         _bench_view()
+
+func _chapter_wheel(e:InputEvent)->void:
+    if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+        section_bar.scroll_horizontal+=95*(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
+        section_bar.accept_event()
 
 func _select_tab(index:int)->void:
     from_article=false
@@ -384,7 +513,8 @@ func _book()->void:
     if article==null:return
     if pane_mode!=0:_layout(0)
     if custom.has(current):show_section(0)
-    for child in [bar,scroll,model_view,table,reading_note,get_node("Blueprint")]+controls+tabs+tools:
+    if is_instance_valid(extra_action):extra_action.hide()
+    for child in [bar,scroll,model_view,table,reading_note,section_bar,get_node("Blueprint")]+controls+tools:
         child.hide()
     article.show()
     return_book.hide()
@@ -393,19 +523,18 @@ func _book()->void:
     var summary:=get_node("ArticleSubtitle") as Label
     summary.size.x=span
     summary.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    if scene_aircraft:
-        var line:=ARTICLE.recognition(article.id)
-        var stop:=". " if preload("res://designations.gd").locale=="en" else "。"
-        var first:=line.get_slice(stop,0)
-        if not first.is_empty():summary.text=bench_subtitle+"    ·    "+first
+    summary.text=bench_subtitle
 
 func _bench_view()->void:
     if article==null or not article.visible:return
     article.close_photo()
     article.hide()
     return_book.show()
-    for child in [bar,scroll,model_view,table,get_node("Blueprint")]+controls+tabs+tools:
+    if is_instance_valid(extra_action):extra_action.show()
+    for child in [bar,scroll,model_view,table,section_bar,get_node("Blueprint")]+controls+tools:
         child.show()
+    if interior:
+        for button in controls:button.hide()
     get_node("ArticlePath").size.x=maxf(120.,span-375.)
     get_node("ArticleTitle").size.x=span-controls_span-15.
     get_node("ArticleSubtitle").size.x=span-controls_span-15.
@@ -450,13 +579,17 @@ func _clear_table()->void:
 
 func _highlight(which:int)->void:
     current=which
-    for i in tabs.size():C.skin(tabs[i],"selected" if i==which else "secondary")
+    for i in tabs.size():
+        C.skin(tabs[i],"selected" if i==which else "secondary")
+        tabs[i].focus_mode=Control.FOCUS_ALL
+    section_bar.ensure_control_visible.call_deferred(tabs[which])
 
 func show_section(which:int)->void:
     if which<0 or which>=tabs.size():return
     _bench_view()
+    _inside(which==interior_index)
     if pane_mode==2:
-        if custom.has(which):
+        if custom.has(which) or which==interior_index:
             _layout(0)
             show_section(which)
         else:
@@ -532,14 +665,20 @@ func _section(which:int,y:float)->float:
 
 func save_reader()->Dictionary:
     return {"tab":current,"mode":mode,"rotation":Vector2(yaw,tilt),"zoom":scale_view,"scroll":scroll.scroll_vertical,
-        "offsets":section_offsets.duplicate(),"layout":pane_mode,"article":article!=null and article.visible,
+        "outside":outside_orbit,"preset":preset_index,"inside":Vector3(stage.camera.azimuth,stage.camera.elevation,stage.camera.fov_target) if interior else inside_orbit,
+        "last_outside":outside_preset,"last_inside":inside_preset,"offsets":section_offsets.duplicate(),"layout":pane_mode,"article":article!=null and article.visible,
         "direct":from_article,"article_y":article.scroll.scroll_vertical if article!=null else 0}
 
 func restore_reader(saved:Dictionary)->void:
     if saved.is_empty():return
     section_offsets=saved.get("offsets",{}).duplicate()
     var legacy:=int(saved.tab)==tabs.size() and not history.is_empty()
+    inside_orbit=saved.get("inside",inside_orbit)
+    inside_preset=int(saved.get("last_inside",-1))
     show_section(0 if legacy else int(saved.tab))
+    outside_orbit=saved.get("outside",outside_orbit)
+    outside_preset=int(saved.get("last_outside",-1))
+    _presets(int(saved.get("preset",-1)))
     if saved.get("layout",0)!=pane_mode:_layout(int(saved.get("layout",0)))
     _set_view(int(saved.mode))
     yaw=saved.rotation.x

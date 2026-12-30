@@ -42,30 +42,7 @@ const NOTES:={
     8:["训练器材","吊舱","训练吊舱与挂点刚性连接，可旋转查看外壳、端口和支架。","项目机队资料   /   训练吊舱"],
     9:["训练器材","练习弹","无动力训练模型。离架后保留原有速度，继续受重力作用。","项目机队资料   /   练习弹"],
     7:["苏联","半主动雷达","展品展示雷达整流罩和特征明显的中央翼面。","项目机队资料   /   R-27R"]}
-const ORIGINS:={
-    32:"三件地空展品只供试验选用。外形按公开资料概括，质量和效应采用同一重型试验体的模拟值。",
-    35:"外观、尺寸和质量采用模拟器的通用训练模型。设备、战斗部与控制方式未作实物还原。",
-    33:"本条为 PAC-2。PAC-3 属于另一代拦截弹。试验中的质量和效果均为通用模拟值。",
-    34:"试验只模拟一件无制导来弹与飞机的相对运动。展品的内部、质量与效应取通用模拟值。",
-    29:"早期经国号同时展示过天剑一型和翼下副油箱。这里的试装位置和载荷响应取自项目的机型表。",
-    30:"单座 A 型保留机腹两个前后串列挂位。后续提升项目的挂载布局另行核对。",
-    31:"公开资料将 AIM-9P4 列为经国号的兼容型号。展台仅表现外部辨识和模拟训练分类。",
-    26:"早期歼-10 公开影像中可以看到不同型号的翼下挂载。手册采用项目登记的训练组合，未逐批验证实机配置。",
-    16:"模拟采用统一的雷达训练类别。这里的外形和能量演示仅用于展台观察，不对现实装备的探测距离或飞行包线作判断。",
-    10:"响尾蛇系列的早期量产型之一。后续改型逐步采用不同的探测和冷却方式。",
-    11:"R-3S 属于 K-13 家族。保留下来的展品可以用来比较早期几种小型红外挂载的外形。",
-    12:"早期霹雳系列的一支。与 R-3S 对照，可以看到相近的总体布局。",
-    13:"霹雳-5 的后续型号。展台将 E 型与早期霹雳-2 分开陈列，保留了外形差别。",
-    14:"霹雳-8 沿着与霹雳-5 不同的技术路线发展，外形上也容易分辨。",
-    2:"美国空军资料记录，L 型于 1976 年开始交付。这是响尾蛇系列从早期型号向全向红外型号演进的一步。",
-    3:"M 型承接 L 型，1983 年开始交付。展台保留同一系列中两代型号以便对照观察。",
-    4:"R-60 系列发展出的改型。将模型转到侧面，可以观察这一系列较短的弹体。",
-    5:"R-73 作为后续一代红外挂载，与 R-60 系列长期出现在米格-29 的机型资料中。",
-    6:"M 型属于麻雀系列后续改型。美国空军的系列回顾将它与早期批次分开介绍。",
-    7:"R-27 家族包括采用不同探测方式的型号。R 型与 T 型保留了相似的中央翼面。",
-    15:"R-27T 与 R-27R 分属同一系列的不同支系。展台分别还原其光学窗口和整流罩。",
-    8:"模拟器中的通用训练载荷，用于观察挂点连接和机翼受载。没有指定现实厂商或服役年代。",
-    9:"模拟器中的通用无动力训练载荷，供离架和重力作用演示。没有指定现实服役型号。"}
+const STORIES=preload("res://equipment_stories.gd")
 var choice:=0
 const LAB=preload("res://detector_lab.gd")
 const GRAPH=preload("res://bench_graph.gd")
@@ -92,12 +69,12 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
+    photo_subject="store-"+str(code)
     var note:Array=NOTES[code]
     lab=LAB.new(code)
     var tank:=code in NAMES.TANK_TYPES
     var source:String=NAMES.title(note[0]) if tank else note[0]
-    var grade:=preload("res://simulation_grade.gd").accessory(tank,lab.enabled,code in [32,33,34])
-    open_view(NAMES.store_title(code),"挂载图鉴    /    "+grade+"    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    open_view(NAMES.store_title(code),"挂载图鉴    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
     bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
@@ -124,10 +101,10 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         detail="战斗部结构　%s。战斗部总质量包含壳体等构件，不等于装药量。整件挂载的质量已包含战斗部，损伤响应是模拟估算。"%trial_store.family
         if kind=="unknown":detail+="类别尚未核实，试验中只可选择未爆接触。"
         detail+="\n"+STORES.source_note(trial_store)
-    add_tab("参数","analytics",note[2],values,detail)
+    add_tab("参数","analytics",STORIES.intro(photo_subject,NAMES.locale,note[2]),values,detail)
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
     elif code in [32,33,34]:
-        add_tab("展品说明","activity","仅用于弹药毁伤试验，不提供空中挂点。",[],ORIGINS[code])
+        add_tab("展品说明","activity","仅用于弹药毁伤试验，不提供空中挂点。",[],STORIES.history(photo_subject,NAMES.locale)[1][1])
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     var fits:=[]
     for id in aircraft:
@@ -141,7 +118,7 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     if tank:
         finish([["用途","机内油箱容量有限时，外挂油箱可以增加燃油储量。满油、空箱和离架后的重量及阻力条件不同。"],
             ["模拟范围","手册说明采用模拟器配置。装机时外油按实际剩余量参与总重，抛掉油箱也会带走箱体及剩余燃油。"],["资料",note[3]]])
-    else:finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])
+    else:finish(STORIES.history(photo_subject,NAMES.locale))
 
 func _set_view(which:int)->void:
     super._set_view(which)

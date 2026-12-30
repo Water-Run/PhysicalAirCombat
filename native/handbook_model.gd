@@ -13,75 +13,93 @@ var zoom:Control
 var id:=""
 var open_section:Callable
 var go:Callable
-var date:=RegEx.new()
 var margin:=0.
 var span:=0.
 
-# Short recognition notes accompany the plate. A photograph documents its
-# individual airframe; the simulated livery and equipment can differ.
+# One introduction for the aircraft on the model bench and in its article.
+# Photographs are captioned separately, including other airframes of the type.
 const FORM:={
-    "Su-15TM":["两侧的进气口给机鼻让出了空间。红 16 号机有向下收尖的绿色雷达罩、并列的两台涡喷发动机和外段后掠角较小的双三角翼。长前支柱下并排装着两个轮子。",
-        "兩側的進氣口為機鼻讓出了空間。紅 16 號機有向下收尖的綠色雷達罩、並列的兩臺渦噴發動機和外段後掠角較小的雙三角翼。長前支柱下並排裝著兩個輪子。",
-        "Rectangular side intakes leave the nose free for a large green radome. Red 16 has side-by-side engines, a double-delta wing with less sweep outboard and a long nose leg with twin wheels."],
-    "An-22":["从机鼻往后看，四组对转桨各有前后两排。货舱的上方是高置机翼，下方两侧的整流罩各收起三组双轮。涂装参考 2016 年的 UR-09307。",
-        "從機鼻往後看，四組對轉槳各有前後兩排。貨艙的上方是高置機翼，下方兩側的整流罩各收起三組雙輪。塗裝參考 2016 年的 UR-09307。",
-        "Each of the four engines drives two rows of propellers. The high wing clears the cargo hold. Three pairs of wheels retract into each side fairing. The markings follow UR-09307 in 2016."],
-    "F-20":["虎鲨保留了 F-5 家族的细长机鼻和侧进气口。机翼内段前缘向座舱两侧延伸，后机身收束到一个大直径喷口。",
-        "虎鯊保留了 F-5 家族的細長機鼻和側進氣口。機翼內段前緣向座艙兩側延伸，後機身收束到一個大直徑噴口。",
-        "The Tigershark retains the slim nose and side intakes of the F-5 family. Its wing roots extend forward alongside the cockpit. The rear fuselage tapers to a single large exhaust."],
-    "MiG-29A":["翼根边条从座舱两侧延伸到主翼，机背与机翼连成一片。两台 RD-33 分置机身两侧，进气道之间留出宽阔的机腹。",
-        "翼根邊條從座艙兩側延伸到主翼，機背與機翼連成一片。兩臺 RD-33 分置機身兩側，進氣道之間留出寬闊的機腹。",
-        "Broad leading-edge extensions blend the fuselage into the wings. The two RD-33s lie well apart, leaving a wide channel between their intake ducts."],
-    "F-15C":["单座舱高出机身，两侧巨大的矩形进气口分别连通一台发动机。双垂尾分立在发动机舱外侧，全动平尾的后缘越过喷口。",
-        "單座艙高出機身，兩側巨大的矩形進氣口分別連通一臺發動機。雙垂尾分立在發動機艙外側，全動平尾的後緣越過噴口。",
-        "The single-seat cockpit sits high between two rectangular intakes. The fins stand outboard of the engine bays and the all-moving tailplanes extend beyond the nozzles."],
-    "J-7G":["歼-7G 的主翼前缘有一道明显的折角。外翼后掠角较小，机头仍保留环形进气口，后机身下方有一片腹鳍。",
-        "殲-7G 的主翼前緣有一道明顯的折角。外翼後掠角較小，機頭仍保留環形進氣口，後機身下方有一片腹鰭。",
-        "The leading edge of the J-7G changes sweep at mid-span. The outer panel is less swept. A ring-shaped intake surrounds the nose cone, and a single fin lies under the tail."],
-    "B737-800":["机翼下的两台 CFM56 通过短吊架连接机翼。为配合较短的起落架，短舱进气唇下缘较平。模型采用福州航空的红白涂装。",
-        "機翼下的兩臺 CFM56 透過短吊架連接機翼。為配合較短的起落架，短艙進氣唇下緣較平。模型採用福州航空的紅白塗裝。",
-        "Short pylons carry two CFM56 engines. The flattened lower inlet lips help provide clearance above the runway. The model wears the red and white colours of Fuzhou Airlines."],
-    "F-5A":["两台 J85 并列安装，两个小直径喷口紧靠机身中线。短翼与细长的机身相接，侧进气口位于座舱后方。",
-        "兩臺 J85 並列安裝，兩個小直徑噴口緊靠機身中線。短翼與細長的機身相接，側進氣口位於座艙後方。",
-        "Two J85 engines sit side by side, with small exhaust nozzles close to the centreline. Short wings meet a slender fuselage behind the cockpit and side intakes."],
-    "J-8I":["歼-8I 保留环形机头进气口，双发喷口之间有一段整流罩。机尾下方的两片腹鳍向外倾斜。后来的歼-8II 改用机身两侧进气。",
-        "殲-8I 保留環形機頭進氣口，雙發噴口之間有一段整流罩。機尾下方的兩片腹鰭向外傾斜。後來的殲-8II 改用機身兩側進氣。",
-        "The J-8I retained a circular nose intake. A fairing separates the two exhausts and a pair of ventral fins splay out beneath the tail. Side intakes came with the J-8II."],
-    "J-10A":["一对鸭翼装在三角翼前上方。机腹进气口与机身之间保留间隙，机鼻空间用于安装雷达。这里采用早期单座 A 型。",
-        "一對鴨翼裝在三角翼前上方。機腹進氣口與機身之間保留間隙，機鼻空間用於安裝雷達。這裡採用早期單座 A 型。",
-        "The canards sit ahead of and above the delta wing. A gap separates the intake from the fuselage. The nose houses the radar. The model depicts an early single-seat A."],
-    "F-CK-1A":["经国号的两个侧进气口紧靠翼根，一对喷口并列在单垂尾下方。模型采用单座 A 型的 1435 号涂装。",
-        "經國號的兩個側進氣口緊靠翼根，一對噴口並列在單垂尾下方。模型採用單座 A 型的 1435 號塗裝。",
-        "Two side inlets flank the wing roots and a single fin rises above the paired exhausts. The model represents single-seater 1435."],
-    "J-12":["歼-12 机身短，主翼后掠角大。改进型两侧上翼面各有一道短翼刀。模拟机身的银色涂装参照 145 号展机。",
-        "殲-12 機身短，主翼後掠角大。改進型兩側上翼面各有一道短翼刀。模擬機身的銀色塗裝參照 145 號展機。",
-        "The short fuselage meets sharply swept wings. A short fence runs across each wing of the revised prototype. The silver finish follows preserved aircraft 145."],
-    "Trident-1E":["三台斯贝发动机都在机尾。中间一台通过垂尾前方的弯曲进气道吸气。模拟机身参照 256 号机的涂装。",
-        "三臺斯貝發動機都在機尾。中間一臺透過垂尾前方的彎曲進氣道吸氣。模擬機身參照 256 號機的塗裝。",
-        "All three Spey engines are at the rear. A curved duct ahead of the fin supplies the centre engine. The simulator depicts aircraft 256."],
-    "Tu-154":["三台发动机集中在机尾，水平尾翼位于垂尾顶端。左右主轮架各有六条轮胎，分别收入机翼后缘的长整流罩。模型参照 RA-85684。",
-        "三臺發動機集中在機尾，水平尾翼位於垂尾頂端。左右主輪架各有六條輪胎，分別收入機翼後緣的長整流罩。模型參照 RA-85684。",
-        "Three engines sit below a high tailplane. The six wheels of each main bogie retract into a long fairing behind the wing. The model represents RA-85684."],
-    "Lightning-F6":["XR728 的机腹油箱向后收窄。主轮先转平，再藏进大后掠角机翼。两个圆形喷口上下排列。",
-        "XR728 的機腹油箱向後收窄。主輪先轉平，再藏進大後掠角機翼。兩個圓形噴口上下排列。",
-        "XR728 has a tapered belly tank and two stacked exhausts. Its main wheels turn almost flat to fit inside the swept wings."],
-    "B-52H":["B-52H 的长翼下面有四个双发吊舱。机身两侧各有前后两组双轮主架，外翼下的小轮随翼面挠度升降。模型参考编号 60-0024 的飞机。",
-        "B-52H 的長翼下面有四個雙發吊艙。機身兩側各有前後兩組雙輪主架，外翼下的小輪隨翼面撓度升降。模型參考編號 60-0024 的飛機。",
-        "Four twin-engine pods hang below the long wings. Each side of the fuselage carries a fore and an aft twin-wheel truck. The small outboard wheels follow wing flex. The markings follow 60-0024."],
-    "Mirage-2000-5":["这架单座 2000-5EI 的垂尾上写着 2046。三角翼的后缘兼管俯仰和滚转。驾驶席有一块平视显示器和四块独立显示面。",
-        "這架單座幻象 2000-5EI 的垂尾上寫著 2046。三角翼後緣的舵面同時控制俯仰和滾轉。駕駛席有一具抬頭顯示器和四面獨立螢幕。",
-        "Single-seat Mirage 2000-5EI 2046 has a delta wing with inboard and outboard elevons. The cockpit combines a head-up display with four separate instrument screens."],
-    "H-6N":["轰-6N 的受油管固定在机头上方，管端超出黑色雷达罩。两台发动机靠近机身，主轮舱整流罩从机翼后缘向后伸出。模型参照 55334 号机。",
-        "轟-6N 的受油管固定在機頭上方，管端超出黑色雷達罩。兩臺發動機靠近機身，主輪艙整流罩從機翼後緣向後伸出。模型參照 55334 號機。",
-        "The fixed probe projects past the black nose of H-6N 55334. The two engines sit close to the fuselage. Long fairings behind the wing house the main undercarriage."],
-    "A340-313":["四台 CFM56 分列两翼。左右主轮架之间还有一条装有双轮的中央支柱。模型参照汉莎航空 D-AIGO 的新版涂装。",
-        "四臺 CFM56 分列兩翼。左右主輪架之間還有一條裝有雙輪的中央支柱。模型參照漢莎航空 D-AIGO 的新版塗裝。",
-        "Four CFM56 engines hang beneath the wings. A two-wheel centre leg sits between the main bogies. The model follows Lufthansa’s revised colours on D-AIGO."]}
+    "Su-15TM":[
+        "苏‑15TM 是苏联国土防空部队使用的双发截击机。与苏霍伊早期的机头进气设计相比，侧面进气为机载雷达腾出了完整的机鼻空间。TM 型结合改进雷达、两台 R‑13‑300 发动机和外段后掠角较小的机翼，还能从发动机引气，帮助襟翼在进近时维持升力。",
+        "蘇‑15TM 是蘇聯國土防空部隊使用的雙發截擊機。與蘇霍伊早期的機頭進氣設計相比，側面進氣為機載雷達騰出了完整的機鼻空間。TM 型結合改進雷達、兩臺 R‑13‑300 發動機和外段後掠角較小的機翼，還能從發動機引氣，幫助襟翼在進近時維持升力。",
+        "The Su-15TM was a twin-engine interceptor for the Soviet air defence forces. Moving the intakes to the sides freed the entire nose for a radar. The TM combined revised radar equipment and R-13-300 engines with a wing of reduced outer sweep. Compressor air blown over the flaps helped maintain lift on approach."],
+    "An-22":[
+        "安东诺夫安‑22 安泰是为运送大型、重型货物研制的高翼运输机。高置机翼为宽敞货舱让出空间，尾部坡道允许车辆直接驶入。四台 NK‑12 系列涡桨发动机各带动两排反向旋转的螺旋桨，主轮分布在机身两侧。量产后期的安‑22A 改进了机载设备和运行可靠性。",
+        "安東諾夫安‑22 安泰是為運送大型、重型貨物研制的高翼運輸機。高置機翼為寬敞貨艙讓出空間，尾部坡道允許車輛直接駛入。四臺 NK‑12 系列渦槳發動機各帶動兩排反向旋轉的螺旋槳，主輪分布在機身兩側。量產後期的安‑22A 改進了機載設備和運行可靠性。",
+        "Antonov designed the An-22 Antei for outsized cargo. The high wing leaves a broad hold unobstructed and a rear ramp gives vehicles direct access. Four NK-12 turboprops each turn two rows of propellers in opposite directions. The later An-22A introduced equipment and reliability improvements."],
+    "F-20":[
+        "诺斯罗普把虎鲨设计成一种能接替 F‑5 的轻型战斗机。用户熟悉的双侧进气布局保留了下来，后机身却为一台 F404 重新设计。发动机的变化使飞机仍能保持小巧，同时有更多推力可供爬升和加速。新雷达和座舱也随试飞逐步完善，最终只有三架原型机进入飞行试验。",
+        "諾斯羅普把虎鯊設計成一種能接替 F‑5 的輕型戰斗機。用戶熟悉的雙側進氣布局保留了下來，後機身卻為一臺 F404 重新設計。發動機的變化使飛機仍能保持小巧，同時有更多推力可供爬升和加速。新雷達和座艙也隨試飛逐步完善，最終只有三架原型機進入飛行試驗。",
+        "Northrop designed the Tigershark as a light fighter for operators looking beyond the F-5. Its side intakes remained, but the rear fuselage was rebuilt around one F404 in place of two J85s. The new engine offered more thrust for climb and acceleration in an aircraft of similar size. Radar and cockpit equipment evolved across three flying prototypes."],
+    "MiG-29A":[
+        "米格‑29 是苏联为前线航空兵研制的双发战斗机。设计人员把两台发动机分开，在它们之间保留宽大的升力面，又把翼根前缘一直延伸到座舱两侧。早期单座型 9.12 还在进气道上方留有辅助进气口，地面滑行时可以减少跑道杂物被吸入发动机的机会。",
+        "米格‑29 是蘇聯為前線航空兵研制的雙發戰斗機。設計人員把兩臺發動機分開，在它們之間保留寬大的升力面，又把翼根前緣一直延伸到座艙兩側。早期單座型 9.12 還在進氣道上方留有輔助進氣口，地面滑行時可以減少跑道雜物被吸入發動機的機會。",
+        "The MiG-29 was designed for Soviet front-line aviation. Its widely spaced engines leave a broad lifting surface between them, and the wing roots extend forward alongside the cockpit. The early single-seat 9.12 also had auxiliary intakes above the main ducts to keep runway debris out of the engines during ground operation."],
+    "F-15C":[
+        "F‑15C 是鹰式家族的单座制空型。高置机翼与宽大的中央机身共同产生升力，两台发动机分别由可调进气道供气。与早期 A 型相比，C 型增加了内部燃油，起落架也为更大的起飞重量作了调整。这些改动让空军能为同一架飞机安排更长的巡逻任务。",
+        "F‑15C 是鷹式家族的單座制空型。高置機翼與寬大的中央機身共同產生升力，兩臺發動機分別由可調進氣道供氣。與早期 A 型相比，C 型增加了內部燃油，起落架也為更大的起飛重量作了調整。這些改動讓空軍能為同一架飛機安排更長的巡邏任務。",
+        "The F-15C is the single-seat air-superiority version of the Eagle. A broad centre fuselage contributes lift alongside the high-mounted wings, while each engine has its own variable intake. Compared with the F-15A, the C carried more fuel internally and had stronger landing gear for the higher take-off weight, giving operators more latitude to plan long patrols."],
+    "J-7G":[
+        "歼‑7G 是歼‑7 系列后期的单座轻型歼击机。早期歼‑7 的三角翼适合高速飞行，在低速转弯和进近时却需要较大的迎角。歼‑7E 改用内外段后掠角不同的双三角翼，G 型继承了这副机翼，并把改进重点放在雷达、平视显示器和驾驶员视野上。",
+        "殲‑7G 是殲‑7 系列後期的單座輕型殲擊機。早期殲‑7 的三角翼適合高速飛行，在低速轉彎和進近時卻需要較大的迎角。殲‑7E 改用內外段後掠角不同的雙三角翼，G 型繼承了這副機翼，并把改進重點放在雷達、平視顯示器和駕駛員視野上。",
+        "The J-7G was a late single-seat development of the J-7. The original delta favoured high speed but needed a high angle of attack in slow turns and on approach. The J-7E reduced the sweep of the outer wing panels. The G retained this double delta and concentrated on radar, the head-up display and the pilot’s field of view."],
+    "B737-800":[
+        "737‑800 是波音新一代 737 系列的加长型，面向客流量较大的中短程航线。它保留了单通道、每排六座的常见客舱布局，换用新机翼和 CFM56‑7B 发动机。较低的机身方便旅客和地勤接近舱门，也给翼下发动机留下了有限的离地空间，因而进气唇下缘较平。",
+        "737‑800 是波音新一代 737 系列的加長型，面向客流量較大的中短程航線。它保留了單通道、每排六座的常見客艙布局，換用新機翼和 CFM56‑7B 發動機。較低的機身方便旅客和地勤接近艙門，也給翼下發動機留下了有限的離地空間，因而進氣唇下緣較平。",
+        "The 737-800 is the stretched member of Boeing’s Next Generation 737 family for busy short and medium routes. It kept the familiar six-abreast, single-aisle cabin and introduced a revised wing and CFM56-7B engines. A low fuselage eases ground handling but leaves little space under the engines, giving the intake lip its flattened lower edge."],
+    "F-5A":[
+        "F‑5A 自由战士源于诺斯罗普的轻型飞机研究。两台小型 J85 发动机让设计人员能在紧凑机身中保留双发配置。简单的机载设备和较低的保障需求有利于出口，多个国家后来还建立了本地生产线。F‑5A 是早期单座型，与配有火控雷达、机体也有变化的 F‑5E 分属不同发展阶段。",
+        "F‑5A 自由戰士源于諾斯羅普的輕型飛機研究。兩臺小型 J85 發動機讓設計人員能在緊湊機身中保留雙發配置。簡單的機載設備和較低的保障需求有利于出口，多個國家後來還建立了本地生產線。F‑5A 是早期單座型，與配有火控雷達、機體也有變化的 F‑5E 分屬不同發展階段。",
+        "Northrop’s early single-seat F-5A Freedom Fighter grew from a study of lightweight aircraft. Two small J85s made twin-engine power possible in a compact airframe. Simple equipment and modest support requirements encouraged exports and local production. The later F-5E had a revised airframe and added a fire-control radar."],
+    "J-8I":[
+        "歼‑8I 在早期歼‑8 基础上增加了夜间和复杂天气条件下执行截击任务所需的设备。它保留机头进气、细长机身和两台涡喷发动机的布局。新雷达仍要装在进气锥内，这个空间限制也解释了后续歼‑8II 为什么改用机身两侧进气。",
+        "殲‑8I 在早期殲‑8 基礎上增加了夜間和複雜天氣條件下執行截擊任務所需的設備。它保留機頭進氣、細長機身和兩臺渦噴發動機的布局。新雷達仍要裝在進氣錐內，這個空間限制也解釋了後續殲‑8II 為什么改用機身兩側進氣。",
+        "The J-8I extended the earlier J-8’s interception role into darkness and poor weather. It retained the long fuselage, nose intake and twin turbojets. Its radar still had to fit inside the intake cone. The limited space there helps explain why the later J-8II moved its intakes to the sides of the fuselage."],
+    "J-10A":[
+        "歼‑10A 是成都研制的单座、单发多用途战斗机。主翼前方的一对全动鸭翼参与俯仰控制，也会改变流过主翼的气流。电传操纵系统协调鸭翼和主翼后缘舵面，让它们在巡航、转弯和进近时分担不同的工作。A 型代表这一系列早期投入使用的单座构型。",
+        "殲‑10A 是成都研制的單座、單發多用途戰斗機。主翼前方的一對全動鴨翼參與俯仰控制，也會改變流過主翼的氣流。電傳操縱系統協調鴨翼和主翼後緣舵面，讓它們在巡航、轉彎和進近時分擔不同的工作。A 型代表這一系列早期投入使用的單座構型。",
+        "The J-10A was an early operational single-seat version of Chengdu’s single-engine multirole fighter. Its all-moving foreplanes control pitch and alter the flow reaching the delta wing. Fly-by-wire controls coordinate them with the trailing-edge surfaces as the balance between lift and pitch control changes in cruise, turns and approach."],
+    "F-CK-1A":[
+        "经国号是台湾在 1980 年代启动的轻型战斗机项目，F‑CK‑1A 是单座生产型。研制单位同时推进机体、动力、航电和配套装备，最终采用两台小型加力涡扇、翼根边条和电传操纵。双座 B 型保留了主要布局，增加了后座以承担改装训练。",
+        "經國號是臺灣在 1980 年代啟動的輕型戰斗機項目，F‑CK‑1A 是單座生產型。研制單位同時推進機體、動力、航電和配套裝備，最終採用兩臺小型加力渦扇、翼根邊條和電傳操縱。雙座 B 型保留了主要布局，增加了後座以承擔改裝訓練。",
+        "The single-seat F-CK-1A was the production version of Taiwan’s Indigenous Defense Fighter project, launched in the 1980s. The airframe, powerplant, avionics and associated equipment were developed in parallel. Its two compact afterburning turbofans, leading-edge extensions and fly-by-wire controls were retained in the two-seat B model used for conversion training."],
+    "J-12":[
+        "南昌的歼‑12 是一次把战斗机尽量做轻、做小的试验。研制团队希望降低对长跑道和地面保障的依赖，因而选择单台涡喷发动机和简单的机头进气布局。飞行试验暴露出高速气动问题，改进型重新设计了部分外形。它停留在原型机阶段，留存飞机记录了这条不同于歼‑7 的设计路线。",
+        "南昌的殲‑12 是一次把戰斗機盡量做輕、做小的試驗。研制團隊希望降低對長跑道和地面保障的依賴，因而選擇單臺渦噴發動機和簡單的機頭進氣布局。飛行試驗暴露出高速氣動問題，改進型重新設計了部分外形。它停留在原型機階段，留存飛機記錄了這條不同于殲‑7 的設計路線。",
+        "Nanchang’s J-12 explored how small and light a jet fighter could be. A single turbojet and a simple nose intake suited a brief that emphasised short runways and modest ground support. Flight tests revealed high-speed aerodynamic problems and the later prototypes were reshaped. The programme ended before series production."],
+    "Trident-1E":[
+        "三叉戟最初为英国欧洲航空的中短程航线研制。三台发动机集中在机尾，机翼下方因此能留给增升装置。1E 是面向出口的改型，调整了座位和燃油容量。三叉戟也是最早把自动着陆用于定期客运的一批机型，这与英国机场常遇低能见度天气的运营需求密切相关。",
+        "三叉戟最初為英國歐洲航空的中短程航線研制。三臺發動機集中在機尾，機翼下方因此能留給增升裝置。1E 是面向出口的改型，調整了座位和燃油容量。三叉戟也是最早把自動著陸用于定期客運的一批機型，這與英國機場常遇低能見度天氣的運營需求密切相關。",
+        "The Trident was designed for British European Airways’ short and medium routes. Three rear engines left the wing free for high-lift devices. The export 1E revised cabin and fuel capacity. The family was also an early adopter of automatic landing in scheduled passenger service, an important development for operations in British fog."],
+    "Tu-154":[
+        "图‑154 是苏联为替换多种中程客机而研制的三发喷气客机。后置发动机使进气口远离地面，多轮主起落架把重量分散到较大的接地面积上。M 型换装 D‑30KU‑154 系列发动机，并调整了机身后段和机翼增升装置，以改善航线运营中的油耗和噪声表现。",
+        "圖‑154 是蘇聯為替換多種中程客機而研制的三發噴氣客機。後置發動機使進氣口遠離地面，多輪主起落架把重量分散到較大的接地面積上。M 型換裝 D‑30KU‑154 系列發動機，并調整了機身後段和機翼增升裝置，以改善航線運營中的油耗和噪聲表現。",
+        "The Tu-154 was intended to replace several Soviet medium-range airliners. Its three rear-mounted engines kept the intakes clear of the ground and the multi-wheel main gear distributed the load over a large area. The M adopted D-30KU-154 engines and revised the aft fuselage and high-lift devices to improve fuel economy and noise performance."],
+    "Lightning-F6":[
+        "英国电气闪电是为快速爬升而研制的超声速截击机。两台埃文发动机一上一下、前后错开，机身因此可以做得较窄，但进气道、喷管和油箱必须共享有限的内部空间。F.6 通过扩大的腹部油箱和新的机翼增加续航能力，是英国皇家空军最后使用的单座闪电改型之一。",
+        "英國電氣閃電是為快速爬升而研制的超聲速截擊機。兩臺埃文發動機一上一下、前後錯開，機身因此可以做得較窄，但進氣道、噴管和油箱必須共享有限的內部空間。F.6 通過擴大的腹部油箱和新的機翼增加續航能力，是英國皇家空軍最後使用的單座閃電改型之一。",
+        "The English Electric Lightning was designed to climb quickly. Staggering two Avon engines vertically kept the fuselage narrow, leaving a difficult packaging problem for the ducts, jet pipes and fuel tanks. The F.6 gained endurance through a larger ventral tank and a revised wing. It was among the last single-seat versions in RAF service."],
+    "B-52H":[
+        "B‑52H 是波音同系列远程轰炸机最后一个量产改型。它用八台 TF33 涡扇取代较早型号的涡喷，改善长途巡航时的燃油消耗。细长机翼在载荷下会明显弯曲，主起落架集中在机身下方，外翼另设小轮，在地面支撑低垂的翼尖。",
+        "B‑52H 是波音同系列遠程轟炸機最後一個量產改型。它用八臺 TF33 渦扇取代較早型號的渦噴，改善長途巡航時的燃油消耗。細長機翼在載荷下會明顯彎曲，主起落架集中在機身下方，外翼另設小輪，在地面支撐低垂的翼尖。",
+        "The B-52H was the last production version of Boeing’s long-range bomber. Eight TF33 turbofans replaced the turbojets of earlier models to reduce fuel use on long flights. The long, slender wings flex considerably under load. The main gear sits beneath the fuselage, while small outrigger wheels support the outboard wings on the ground."],
+    "Mirage-2000-5":[
+        "幻影 2000‑5 是达索在幻影 2000 基础上发展出的航电改进型。它保留单发无尾三角翼布局，通过升降副翼控制俯仰和滚转。主要变化集中在多功能雷达、任务计算机与座舱显示。台湾采用的单座版本称为 2000‑5EI，双座型称为 2000‑5DI。",
+        "幻影 2000‑5 是達索在幻影 2000 基礎上發展出的航電改進型。它保留單發無尾三角翼布局，通過升降副翼控制俯仰和滾轉。主要變化集中在多功能雷達、任務計算機與座艙顯示。臺灣採用的單座版本稱為 2000‑5EI，雙座型稱為 2000‑5DI。",
+        "Dassault developed the Mirage 2000-5 around a new avionics suite. The single-engine, tailless delta and its combined pitch and roll surfaces remained. The major changes came in the multimode radar, mission computers and cockpit displays. Taiwan’s single-seat aircraft were designated 2000-5EI and its two-seat aircraft 2000-5DI."],
+    "H-6N":[
+        "轰‑6N 属于轰‑6 家族的后期改型。轰‑6 系列从图‑16 的双发后掠翼布局发展而来，几代改进先后涉及动力、航电和任务设备。N 型在机头上方增加空中受油装置，改变了远距离飞行时补充燃油的方式。它与轰‑6K 都采用并列驾驶席，机组其他成员在后方工作。",
+        "轟‑6N 屬于轟‑6 家族的後期改型。轟‑6 系列從圖‑16 的雙發後掠翼布局發展而來，幾代改進先後涉及動力、航電和任務設備。N 型在機頭上方增加空中受油裝置，改變了遠距離飛行時補充燃油的方式。它與轟‑6K 都採用并列駕駛席，機組其他成員在後方工作。",
+        "The H-6N is a late version of the H-6, a family descended from the twin-engine, swept-wing Tu-16. Successive versions changed the engines, avionics and mission equipment. The N introduced a refuelling probe above the nose, giving the crew another way to take on fuel during long flights. As in the H-6K, the pilots sit side by side."],
+    "A340-313":[
+        "A340‑313 属于空客 A340‑300 远程宽体客机系列。它与双发 A330 共享许多机身、机翼和驾驶舱设计，却把推力分配给四台 CFM56‑5C。上世纪九十年代，四发方案让航空公司在远离备降机场的远洋航线上有更大的选线余地。机腹中央另有一组主轮，分摊重载时的地面载荷。",
+        "A340‑313 屬于空客 A340‑300 遠程寬體客機系列。它與雙發 A330 共享許多機身、機翼和駕駛艙設計，卻把推力分配給四臺 CFM56‑5C。上世紀九十年代，四發方案讓航空公司在遠離備降機場的遠洋航線上有更大的選線余地。機腹中央另有一組主輪，分攤重載時的地面載荷。",
+        "The A340-313 is a long-range member of the A340-300 family. It shared much of its fuselage, wing and cockpit design with the twin-engine A330, but used four CFM56-5Cs. In the 1990s this gave airlines greater freedom to plan oceanic routes far from diversion airports. A centre landing gear shares the weight on the ground."]}
 
 static func recognition(code:String)->String:
     if not FORM.has(code):return ""
     var notes:Array=FORM[code]
-    return B.words(notes[0],notes[1],notes[2])
+    return notes[0] if N.locale=="zh_CN" else notes[1] if N.locale=="zh_TW" else notes[2]
 
 const TERMS:={
     "仿真基线":["模擬基準","Simulation baseline"],"单台加力推力":["單臺後燃推力","Reheated thrust per engine"],
@@ -125,6 +143,8 @@ const TERMS:={
     "供电":["供電","Electrical supply"],"电源与母线":["電源與匯流排","Power and buses"],
     "推力与油门":["推力與油門","Thrust and throttle"],"进气道与进气畸变":["進氣道與進氣畸變","Inlet distortion"],
     "转子与发动机仪表":["轉子與發動機儀表","Rotors and instruments"],"机体图鉴":["機體圖鑑","Aircraft"],
+    "内饰":["內飾","Cockpit"],"正侧":["正側","Side"],"正前":["正前","Front"],"俯视":["俯視","Top"],"仰视":["仰視","Below"],
+    "左侧":["左側","Left"],"右侧":["右側","Right"],"前方":["前方","Ahead"],"仪表":["儀表","Panel"],
     "标准":["標準","Normal"],"材料应力":["材料應力","Stress"],"气动载荷":["氣動載荷","Aerodynamic loads"],
     "透明结构":["透明結構","X-ray"],"外观":["外觀","Exterior"],"内构":["內構","Cutaway"],
     "构造":["構造","Structure"],"相关":["相關","Related"],"扫描":["掃描","Scan"],"试验":["試驗","Test"],
@@ -140,14 +160,20 @@ func _action(i:int)->void:
 func _actions(titles:Array)->void:
     var total:=titles.size()
     var primary:=minf(168.,span*.25)
-    var open:=C.button(self,B.words("模型","模型","Model"),margin,8.,primary,42.,
+    var open:=C.button(self,B.words("查看模型","查看模型","View model"),margin,8.,primary,42.,
         _action.bind(-1),"primary","cube" if primary>146. else "",16)
     open.name="InspectModel"
     var width:=(span-primary-10.)/maxi(total,1)
-    for i in total:
+    var order:=range(total)
+    var inside:=titles.find("内饰")
+    if inside>0:
+        order.erase(inside)
+        order.insert(1,inside)
+    for slot in total:
+        var i:int=order[slot]
         var label:=term("参数" if i==0 else titles[i])
         if N.locale=="en" and width<99. and titles[i]=="试算":label="Calc."
-        var button:=C.button(self,label,margin+primary+10.+width*i,8.,width-2.,42.,
+        var button:=C.button(self,label,margin+primary+10.+width*slot,8.,width-2.,42.,
             _action.bind(i),"ghost","",16)
         button.name="OpenSection"+str(i)
         button.tooltip_text=label
@@ -160,7 +186,18 @@ func _actions(titles:Array)->void:
             button.add_theme_stylebox_override(state,box)
     C.divider(self,margin,57.,span,1.,C.RULE)
 
-func _open_photo()->void:
+# Additional photographs have their own captions, rights and enlargement
+# target. They can appear within an individual period of an article.
+const PLATES:={
+    "F-15C":["eagle-tail","engine-F100-PW-220"],"B737-800":["engine-CFM56-7B26"],
+    "MiG-29A":["engine-RD-33","store-7"],"An-22":["antei-props","engine-NK12MA"],
+    "Lightning-F6":["lightning-xr758","store-36"],"F-CK-1A":["idf-sword","store-30"],
+    "F-20":["engine-F404-GE-100"],"J-10A":["engine-AL31FN"],"Su-15TM":["engine-R13-300"],
+    "B-52H":["engine-TF33-P-3"],"Trident-1E":["engine-Spey511-5"],
+    "engine-NK12MA":["antei-props"],"store-11":["store-10"],"store-36":["lightning-xr758"],
+    "store-16":["amraam-b"],"store-30":["idf-sword"],"store-7":["store-15"]}
+
+func _open_photo(code:="")->void:
     if is_instance_valid(zoom):return
     zoom=Control.new()
     zoom.name="Photograph"
@@ -175,7 +212,7 @@ func _open_photo()->void:
     body.size_flags_horizontal=SIZE_EXPAND_FILL
     reader.add_child(body)
     var captions:Array[Label]=[]
-    body.custom_minimum_size.y=PHOTO.draw(body,id,0.,0.,span,maxf(size.y-199.,240.),captions,Callable(),"Full")
+    body.custom_minimum_size.y=PHOTO.draw(body,id if code.is_empty() else code,0.,0.,span,maxf(size.y-199.,240.),captions,Callable(),"Full")
 
 func close_photo()->bool:
     if not is_instance_valid(zoom):return false
@@ -188,6 +225,9 @@ func _timeline(history:Array,x:float,y:float,w:float)->float:
     y=B.chapter(sheet,B.words("历史沿革","歷史沿革","History"),x,y,w,heights)
     heights.back().name="Chronology"
     var n:=0
+    var plates:Array=PLATES.get(id,[])
+    var entries:=history.filter(func(row):return row[0] not in ["资料","資料","Sources"] and not row[1].is_empty()).size()
+    var placed:=0
     for row in history:
         var source:bool=row[0] in ["资料","資料","Sources"]
         var text:String=row[1]
@@ -196,13 +236,9 @@ func _timeline(history:Array,x:float,y:float,w:float)->float:
             C.divider(sheet,x,y,w,1.,C.RULE)
             y=B.paragraph(sheet,term(row[0])+"    "+text,x,y+11.,w,14,C.MUTED,heights)+12.
             continue
-        var marker:=date.search(str(row[0])+" "+text)
-        var year:=marker.get_string() if marker!=null else ""
         var dx:=x+22.
         var top:=y
         var heading:String=row[0]
-        if not year.is_empty() and not heading.contains(year):
-            heading=year+"    "+heading
         y=B.prose(sheet,heading,dx,y+2.,w-22.,heights,19,C.PALE,true,3)
         heights.back().name="Period"+str(n)
         y=B.prose(sheet,text,dx,y+3.,w-22.,heights,18,C.INK,false,7)+16.
@@ -210,6 +246,11 @@ func _timeline(history:Array,x:float,y:float,w:float)->float:
         C.divider(sheet,x+3.,top+12.,1.,y-top-6.,C.RULE)
         C.divider(sheet,x,top+10.,7.,7.,C.PALE)
         n+=1
+        while placed<plates.size() and n>=ceili(float(placed+1)*entries/(plates.size()+1.)):
+            var code:String=plates[placed]
+            if not PHOTO.description(code).is_empty():
+                y=PHOTO.draw(sheet,code,x+20.,y+6.,w-20.,minf(335.,w*.64),heights,_open_photo.bind(code),"PeriodPhoto"+str(placed))+15.
+            placed+=1
     return y
 
 func _facts(items:Array,x:float,y:float,w:float)->float:
@@ -252,7 +293,6 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     id=code
     open_section=inspect
     go=follow
-    date.compile("(?<![0-9])(?:19|20)[0-9]{2}(?![0-9])")
     margin=clampf(size.x*.036,26.,56.)
     span=size.x-2.*margin
     C.divider(self,0.,0.,size.x,size.y,B.paper())
@@ -268,7 +308,7 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     var right:=span-left-gutter if wide else span
     var column:=left+gutter if wide else 0.
     var y:=24.
-    if not code.is_empty():
+    if FORM.has(code) or not PHOTO.description(code).is_empty():
         y=PHOTO.draw(sheet,code,0.,y,left,clampf(size.y*.54,227.,440.),heights,_open_photo)
     elif preview!=null:
         var area:=minf(left*.58,clampf(size.y*.5,200.,394.))
@@ -281,8 +321,8 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
         model.mouse_filter=Control.MOUSE_FILTER_IGNORE
         C.place(sheet,model,0.,y,left,area)
         y=B.paragraph(sheet,B.words("图 1    模拟器三维模型","圖 1    模擬器三維模型","Fig. 1    Simulator model"),0.,y+area+9.,left,15,C.MUTED,heights)+14.
-    var lead:String=recognition(code) if FORM.has(code) else sections[0][0]
-    y=B.chapter(sheet,B.words("外形与构造","外形與構造","Design"),0.,y+4.,left,heights)
+    var lead:String=sections[0][0]
+    y=B.chapter(sheet,B.words("简介","簡介","Overview"),0.,y+4.,left,heights)
     y=B.prose(sheet,lead,0.,y,left,heights,18,C.INK)+12.
     var aux:=24. if wide else y+8.
     if not history.is_empty():
