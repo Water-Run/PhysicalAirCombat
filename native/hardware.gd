@@ -42,7 +42,25 @@ static var ACTIONS:=APPS.register({
     "capture":"保存截图","eject":"弹射 · 连按三次","eject_hold":"弹射 · 按住三秒","end_flight":"结束任务","reset_mirror":"展开后视镜","gyro":"陀螺仪开关",
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","camera_follow":"尾随滚转方式",
 },false)
-static var STICK_PRESET:=APPS.register({
+# These actions previously needed a throttle quadrant, extra mouse
+# buttons, a numeric keypad or an OS-reserved shortcut. Keep device
+# bindings alongside the keyboard alternatives.
+const FALLBACK_KEYS:={
+    "flaps_up":"Alt+1","flaps_mid":"Alt+2","flaps_down":"Alt+3",
+    "afcs_off":"Ctrl+A","unlock":"Shift+Enter","cannon":"Shift+Space",
+    "instrument":"Shift+5","reset_mirror":"Shift+M",
+    "mode_prev":"Shift+BracketLeft","mode_next":"Shift+BracketRight",
+    "look_left":"Alt+Left","look_right":"Alt+Right","look_up":"Alt+Up","look_down":"Alt+Down",
+    "center":"Shift+C","cursor":"Alt+C","pan_head":"Alt+V"}
+const LAYOUT_VERSION:=10
+
+static func _with_keyboard(defaults:Dictionary)->Dictionary:
+    for action in FALLBACK_KEYS:
+        defaults[action]=defaults[action].duplicate()
+        defaults[action].append(FALLBACK_KEYS[action])
+    return defaults
+
+static var STICK_PRESET:=_with_keyboard(APPS.register({
     "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
     "pitch_down":["W"],"pitch_up":["S"],"left":["Q"],"right":["E"],"yaw_l":["A"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
@@ -57,7 +75,7 @@ static var STICK_PRESET:=APPS.register({
     "trim_up":["Down","BracketRight","VKB:H1D"],"trim_down":["Up","BracketLeft","VKB:H1U"],"trim_reset":["Ctrl+Up","Backspace"],
     "reset_roll":["Ctrl+Down"],"reset_pitch":["Ctrl+PageUp"],"reset_yaw":["Ctrl+PageDown"],
     "trim_l":["Left","VKB:H1L"],"trim_r":["Right","VKB:H1R"],"rudder_l":["Ctrl+Left","VKB:B28","Shift+Left"],"rudder_r":["Ctrl+Right","VKB:B29","Shift+Right"],
-    "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":["Meta+M"],
+    "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":[],
     "wipers":["Shift+W"],"window_heat":["Alt+W"],
     "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"taxi_lights":["Ctrl+Alt+L"],"panel_lights":["Ctrl+Shift+L"],
     "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
@@ -74,7 +92,7 @@ static var STICK_PRESET:=APPS.register({
     "jettison_tanks":["Ctrl+Shift+J"],
     "eject":["Ctrl+E"],"eject_hold":["J"],"end_flight":["Shift+Escape"],"time_down":["Comma","Shift+Comma","Ctrl+Alt+Shift+Z"],
     "time_up":["Period","Shift+Period","Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
-},true)
+},true))
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
 const FULL_TRAVEL:=["throttle","brake","zoom","left_lever","right_lever","brake_left","brake_right"]
 const FILE:="user://controls.cfg"
@@ -213,6 +231,25 @@ static func migrate_camera_keys(keys:Dictionary,version:int)->void:
     if version<5 and keys.get("camera1",[])==["F2"] and keys.get("camera2",[])==["F3"]:
         for role in ["camera1","camera2"]:keys[role]=STICK_PRESET[role].duplicate()
 
+# Explicitly cleared rows and user remaps belong to the pilot. Add the
+# new alternative only on an unchanged row and never steal another key.
+static func migrate_keyboard(keys:Dictionary,cfg:ConfigFile)->void:
+    if int(cfg.get_value("controls","layout_version",0))>=LAYOUT_VERSION:return
+    for role in FALLBACK_KEYS:
+        var token:String=FALLBACK_KEYS[role]
+        var prior:Array=STICK_PRESET[role].duplicate()
+        prior.erase(token)
+        if role=="reset_mirror":prior=["Meta+M"]
+        if cfg.has_section_key("buttons",role) and keys.get(role,[])!=prior:continue
+        if keys.values().any(func(bound):return bound is Array and token in bound):
+            if not cfg.has_section_key("buttons",role):
+                for other in keys:
+                    if role!=other and token in keys[other]:
+                        keys[role].erase(token)
+                        break
+            continue
+        if keys.has(role):keys[role].append(token)
+
 func open(reset_local:=false)->void:
     clean_start=reset_local
     buttons=STICK_PRESET.duplicate(true)
@@ -246,6 +283,7 @@ func open(reset_local:=false)->void:
             if int(cfg.get_value("controls","layout_version",0))<4:
                 migrate_trim(cfg)
             migrate_camera_keys(buttons,int(cfg.get_value("controls","layout_version",0)))
+            migrate_keyboard(buttons,cfg)
     migrate_modifiers()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
@@ -303,7 +341,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
-    cfg.set_value("controls","layout_version",9)
+    cfg.set_value("controls","layout_version",LAYOUT_VERSION)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:
@@ -313,7 +351,7 @@ func reset_profile(wasd:=false)->void:
     if wasd:
         buttons.merge({"pitch_up":["S"],"pitch_down":["W"],"left":["A"],"yaw_l":["Q"],"yaw_r":["E"],
             "right":["D"],"level":["L","VKB:B4"],"brake":["V"],"visor":["Alt+S"],
-            "lamp":["Ctrl+L"],"flare":["Alt+D","TWCS:B7"]},true)
+            "lamp":["Shift+K"],"flare":["Alt+D","TWCS:B7"]},true)
     release()
     save()
 

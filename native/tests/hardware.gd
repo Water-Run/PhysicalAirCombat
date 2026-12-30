@@ -19,6 +19,49 @@ func key(router:DEVICES,code:Key,pressed:bool,control:=false,shift:=false)->void
 func state(name_:String)->Dictionary:
     return {"name":name_,"axes":[0.,0.,0.,0.,0.,0.,0.,0.],"pressed":[],"mask":255,"ready":true}
 
+func check_keyboard(r:DEVICES,events:Array)->void:
+    var defaults:Dictionary=r.buttons.duplicate(true)
+    for alternate in [true,false]:
+        r.reset_profile(alternate)
+        var seen:={}
+        for item in r.buttons:
+            for token in r.buttons[item]:
+                check(token not in seen,"competing actions "+token)
+                seen[token]=item
+        for role in DEVICES.FALLBACK_KEYS:
+            var token:String=DEVICES.FALLBACK_KEYS[role]
+            check(r.lookup.get(token)==role,"missing keyboard alternative "+token)
+        check(r.lookup["Ctrl+L"]=="toggle_labels" and r.lookup["Alt+J"]=="mouse_stick","label or mouse key overwritten")
+    check(defaults==r.buttons,"profile reset changed default")
+    key(r,KEY_SPACE,true,false,true)
+    check(r.down("cannon") and not r.down("trigger"),"modifier leaked to stores")
+    key(r,KEY_SHIFT,false)
+    key(r,KEY_SPACE,false)
+    check(not r.down("cannon") and not r.down("trigger"),"trigger stuck across modifier release")
+    events.clear()
+    key(r,KEY_ENTER,true,false,true)
+    key(r,KEY_ENTER,false)
+    key(r,KEY_M,true,false,true)
+    key(r,KEY_M,false)
+    check(events==["unlock","reset_mirror"],"keyboard-only shortcuts")
+    var cfg:=ConfigFile.new()
+    cfg.set_value("controls","layout_version",9)
+    var previous:={"afcs_off":["VKB:B5"],"reset_mirror":["Meta+M"],"cannon":["VKB:B2"],
+        "trigger":["Shift+Space"],"look_up":[],"mode_prev":["U"]}
+    for k in previous:cfg.set_value("buttons",k,previous[k].duplicate())
+    DEVICES.migrate_keyboard(previous,cfg)
+    check(previous.afcs_off==["VKB:B5","Ctrl+A"] and "Shift+M" in previous.reset_mirror,"default controls not extended")
+    check(previous.cannon==["VKB:B2"] and previous.trigger==["Shift+Space"] and previous.look_up.is_empty() and
+        previous.mode_prev==["U"],"pilot choices replaced")
+    var migrated:=previous.duplicate(true)
+    DEVICES.migrate_keyboard(previous,cfg)
+    check(previous==migrated,"additive migration repeated a binding")
+    r.assign("lock","Shift+Enter")
+    check(r.lookup["Shift+Enter"]=="lock" and "Shift+Enter" not in r.buttons.unlock,"collision on rebind")
+    r.unassign("lock","Shift+Enter")
+    r.reset_profile()
+    events.clear()
+
 func _initialize()->void:
     var r:=DEVICES.new()
     root.add_child(r)
@@ -26,6 +69,7 @@ func _initialize()->void:
     r.active=true
     var events:=[]
     r.operate.connect(func(action):events.append(action))
+    check_keyboard(r,events)
     for row in [[KEY_Q,"left"],[KEY_E,"right"],[KEY_W,"pitch_down"],[KEY_S,"pitch_up"],[KEY_A,"yaw_l"],[KEY_D,"yaw_r"]]:
         key(r,row[0],true)
         check(r.down(row[1]),"control "+str(row[1]))
