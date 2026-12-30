@@ -150,7 +150,8 @@ static func defaults() -> Dictionary:
 		"mcp_mode": 0,
 		"temperature": 0.3,
 		"max_tokens": 2048,
-		"max_steps": 8,
+		"max_steps": 0,
+		"step_budget_version": 2,
 		"timeout_sec": 90,
 		"approval_mode": "auto",
 		"auto_screenshot": false,
@@ -219,6 +220,10 @@ static func load_config(qa_mode: bool = false) -> Dictionary:
 				cfg[key] = float(loaded)
 			elif fallback is int and loaded is float:
 				cfg[key] = int(loaded)
+		# Previously every saved profile serialized the implicit eight-step
+		# default. Explicit non-default limits remain in force.
+		if not store.has_section_key("llm","step_budget_version") and cfg.max_steps==8:
+			cfg.max_steps=0
 	return sanitize(cfg)
 
 static func save_config(cfg: Dictionary, qa_mode: bool = false) -> int:
@@ -252,8 +257,9 @@ static func sanitize(cfg: Dictionary) -> Dictionary:
 	out.model = str(out.model).strip_edges()
 	out.api_key = str(out.api_key).strip_edges()
 	out.temperature = clampf(float(out.temperature), 0.0, 1.5)
-	out.max_tokens = clampi(int(out.max_tokens), 128, 16384)
-	out.max_steps = clampi(int(out.max_steps), 1, 16)
+	out.max_tokens = maxi(128, int(out.max_tokens))
+	out.max_steps = maxi(0, int(out.max_steps))
+	out.step_budget_version=2
 	out.timeout_sec = clampi(int(out.timeout_sec), 10, 300)
 	out.max_context_images = clampi(int(out.max_context_images), 1, 8)
 	return out

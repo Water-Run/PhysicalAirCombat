@@ -70,6 +70,15 @@ func _register_all(k: Node, scope) -> void:
 		"handler": Callable(self, "_tool_get_sim_context")
 	})
 	k.register_tool(scope, {
+		"name":"get_frame_fields",
+		"category":"query",
+		"description":"批量查询同一物理帧。无参数列出可用字段。点号展开字段与从零开始的下标，# 按可见对象编号或机位读取，如 state.tas、state.engines.0、peers#1.position、objects#2.loadG。旧记录缺项、未知、不可见与 0 分开返回。只读，不截屏，不移动光标。",
+		"parameters":{"type":"object","properties":{
+			"fields":{"type":"array","items":{"type":"string"},"description":"字段名列表，留空查看字段目录"},
+			"tick":{"type":"integer","description":"回放当前或已记录的更早物理步，省略则用当前帧"}}},
+		"handler":Callable(self,"_tool_frame_fields")
+	})
+	k.register_tool(scope, {
 		"name": "get_flight_telemetry",
 		"category": "query",
 		"description": "读取当前飞行、暂停或回放光标所在帧的遥测。包括空速、高度、姿态、过载、发动机阶段和当下重启受阻原因、油箱余量、集油和供压。apparentG 为各油箱按右、上、后顺序的局部表观重力分量。内油、在架外油和本帧可见的离架副油箱分开报告。对照仅计算同一残件序号的变化。另有供电、液压、实际作动量与仪表。区分当前启动条件与此前停车原因。",
@@ -597,6 +606,9 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 		}
 	}
 
+func _tool_frame_fields(args:Dictionary)->Dictionary:
+	return preload("res://dsh/frame_fields.gd").read(app,args)
+
 func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null or sample.is_empty() or not sample.has("state"):
@@ -1085,7 +1097,8 @@ func _capture_stamp() -> Dictionary:
 	return stamp
 
 func capture_console(args: Dictionary) -> Dictionary:
-	return await _capture_image(args, true)
+	var local_console:bool=is_instance_valid(app) and is_instance_valid(app.get("command_console")) and app.command_console.visible
+	return await _capture_image(args,local_console)
 
 func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
 	return await _capture_image(args, false)

@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--agent-reading-qa" in app.arguments:
+        await _agent_reading()
+        return
     if "--stand-modes-qa" in app.arguments:
         await _stand_modes()
         return
@@ -2189,6 +2192,10 @@ func _overlays()->void:
     agent._input.set_caret_column(2)
     await _key(KEY_QUOTELEFT,false,true)
     if not ensure(agent.visible and agent._input.text=="保留提问","agent repeat"):return
+    if agent.size.x>=1030.:
+        if not ensure(agent.has_node("AgentContent/Conversations"),"missing persistent conversation list"):return
+        agent._toggle_history()
+        if not ensure(not agent.has_node("AgentContent/Conversations"),"cannot collapse wide conversation list"):return
     agent._toggle_history()
     await _key(KEY_ESCAPE)
     if not ensure(agent.visible and not agent.history_open,"agent nested history"):return
@@ -2464,4 +2471,59 @@ func _stand_modes()->void:
         if not ensure(rig.mode==mode and app.flight.inspect_mode==mode and bar.display_mode==mode and h.preview_display==mode,"preview display out of sync"):return
         if mode in [4,6] and not ensure(rig.active_field,"stand mode missing loads"):return
     print("STAND MODES OK")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _agent_reading()->void:
+    if not ensure(app.dsh.qa_mode,"agent fixture is not isolated"):return
+    var service=app.dsh
+    var cfg:Dictionary=service.config.duplicate(true)
+    cfg.merge({"provider":"custom","base_url":"http://127.0.0.1:1","model":"离线界面验证","api_key":"qa-only","supports_vision":true},true)
+    service.update_config(cfg,false)
+    var sessions=service.session
+    var a:=""
+    var b:=""
+    var scope:=preload("res://dsh/dsh_config.gd").service_scope(cfg)
+    for title in ["座舱仪表与机外读数","检查起落架收放","机场与进近方向","回放的时间刻度","飞行计划与油量","航图图层为什么不同"]:
+        var sid:String=sessions.create_session(title)
+        if b=="":b=sid
+        a=sid
+        sessions.bind_service(scope,{})
+        sessions.append_event("user/message",{"content":[{"type":"text","text":title+"？"}]})
+        sessions.append_event("assistant/message",{"text":"打开航图，选择交通底图。公路、铁路和公交可以分开显示。"})
+    for i in 8:
+        sessions.append_event("user/message",{"content":[{"type":"text","text":"第 %d 段的路线怎么查看？"%(i+1)}]})
+        sessions.append_event("assistant/message",{"text":"可以把航图缩放到城市一级，再按需要选择图层。\n\n- 看山脉和河谷时选地形。\n- 看车站和道路时选交通。"})
+    sessions.append_event("user/message",{"content":[{"type":"text","text":"地名可以跟随语言切换吗？"}]})
+    sessions.append_event("assistant/message",{"text":"可以。在 **设置 → 界面 → 语言与命名** 里切换。\n\n| 显示地区本地语言名称 | 厦门 | 台北 |\n| --- | --- | --- |\n| 关闭，界面选简体 | 厦门市 | 台北市 |\n| 开启 | 厦门市 | 臺北市 |\n\n这项设置只影响地名。机型和厂商名称有独立选项。"})
+    await _key(KEY_QUOTELEFT)
+    var panel=app.agent_panel
+    await grab("agent-read-tail",12)
+    var bar:VScrollBar=panel._scroll.get_v_scroll_bar()
+    if not ensure(bar.max_value>bar.page and bar.value+bar.page>=bar.max_value-4.,"first open did not follow to bottom"):return
+    panel._input.text="这里还有哪些铁路？"
+    panel._input.set_caret_column(4)
+    bar.value=214.
+    var anchor:float=bar.value
+    sessions.append_event("assistant/message",{"text":"交通图的图例随已选线路变化。"})
+    panel._on_dsh_event("assistant/message",{})
+    await grab("agent-read-paused",7)
+    if not ensure(absf(panel._scroll.scroll_vertical-anchor)<3. and panel._latest.visible,"new message changed old reading position"):return
+    panel._visit_session(b)
+    for i in 6:await get_tree().process_frame
+    if not ensure(panel._input.text=="" and sessions.session_id==b,"draft moved to another conversation"):return
+    panel._input.text="另一份草稿"
+    panel._visit_session(a)
+    for i in 7:await get_tree().process_frame
+    if not ensure(panel._input.text=="这里还有哪些铁路？" and panel._input.get_caret_column()==4 and absf(panel._scroll.scroll_vertical-anchor)<3.,"return did not restore draft/position"):return
+    panel._jump_to_end()
+    for i in 3:await get_tree().process_frame
+    bar=panel._scroll.get_v_scroll_bar()
+    if not ensure(bar.value+bar.page>=bar.max_value-4. and not panel._latest.visible,"jump latest"):return
+    if not panel.has_node("AgentContent/Conversations"):panel._toggle_history()
+    var search:LineEdit=panel.get_node("AgentContent/Conversations/ConversationSearch")
+    search.text="机场"
+    search.text_changed.emit("机场")
+    await grab("agent-search",5)
+    if not ensure(panel._sidebar_rows.get_child_count()>0 and panel._sidebar_rows.get_child_count()<sessions.list_sessions(0).size(),"session search"):return
+    print("AGENT READING COMPLETE")
     app._quit(0 if app.error_count==0 else 1)

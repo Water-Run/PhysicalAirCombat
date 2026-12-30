@@ -85,11 +85,14 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 	# exhausted before any visible text, request one concise text-only reply
 	# from the already collected results, without raising the user's limit.
 	if response.get("truncated",false) and not cfg.get("_compact_reply",false):
-		var partial:=str(response.get("partial","")).strip_edges()
-		if not partial.is_empty():
-			response={"ok":true,"text":partial+"\n\n（已达到单次输出上限，仅显示已收到的内容。）",
+		var partial:=str(response.get("partial",""))
+		if not partial.strip_edges().is_empty():
+			# Only the conversation loop may resume a partial reply. A
+			# connection probe or approval must never authorize partial data.
+			if not cfg.get("_conversation",false):return response
+			response={"ok":true,"text":partial,"truncated":true,
 				"tool_calls":[],"stop_reason":"length","latency_ms":response.latency_ms,"usage":response.get("usage",{})}
-		elif not tools.is_empty():
+		elif not tools.is_empty() and not response.get("tool_fragment",false):
 			var retry:=cfg.duplicate(true)
 			retry["_compact_reply"]=true
 			var none:Array[Dictionary]=[]
@@ -394,7 +397,7 @@ static func _parse_response(result: int, code: int, body: PackedByteArray, cfg: 
 	var reason := str(out.get("stop_reason", "")).to_lower()
 	if reason in ["length", "max_tokens", "max_output_tokens"]:
 		var visible := str(out.get("text","")) if out.get("tool_calls",[]).is_empty() else ""
-		return {"ok": false, "truncated":true, "partial":CONFIG.redact(visible,cfg), "usage":out.get("usage",{}),
+		return {"ok": false, "truncated":true, "tool_fragment":not out.get("tool_calls",[]).is_empty(), "partial":CONFIG.redact(visible,cfg), "usage":out.get("usage",{}),
 			"error":"模型达到输出上限，未执行未完成的操作。可缩小问题范围或调高单次最大输出。"}
 	if str(out.text).strip_edges().is_empty() and out.tool_calls.is_empty():
 		return {"ok": false, "error": "模型没有返回有效答复或工具调用"}

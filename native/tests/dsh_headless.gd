@@ -148,6 +148,7 @@ func _run() -> void:
 	await _check_protocols()
 	await _check_cancel()
 	await _check_approval()
+	await _check_continuation()
 	await _check_panel()
 	await _check_replay()
 	await _check_recording()
@@ -342,6 +343,38 @@ func _check_cancel() -> void:
 	var ping := await dsh.test_connection()
 	check(ping.ok and ping.text == "OK", "retry after cancellation")
 
+func _check_continuation() -> void:
+	var previous:int=app.captures
+	for proto in ["openai","anthropic","gemini"]:
+		dsh.session.reset_session()
+		var cfg:=_config(proto,"story")
+		cfg.auto_screenshot=true
+		dsh.update_config(cfg,false)
+		var reply:=await dsh.loop.run_turn("LONG_STORY 查航图操作按键")
+		check(reply.ok and reply.text=="开头\n| 键 | 动作 |\n|---|---|\n| M | 航图 |\n结尾",proto+" overlap on truncation "+str(reply))
+		check(dsh.session.events.filter(func(e):return e.type=="assistant/message").size()==1,proto+" continuation split into turns")
+		check(dsh.session.events.filter(func(e):return e.type=="tool/call").is_empty(),"continuation executed a tool")
+	dsh.session.reset_session()
+	var cfg:=_config("openai","extended")
+	cfg.auto_screenshot=true
+	dsh.update_config(cfg,false)
+	var finish:=await dsh.loop.run_turn("LONG_TOOLS 逐项核对配置和按键，不要截图")
+	var calls:=dsh.session.events.filter(func(e):return e.type=="tool/result")
+	check(finish.ok and finish.text=="FINISHED" and calls.size()==18,"eighteen-step goal "+str(finish))
+	check(app.captures==previous,"text-only queries acquired a picture")
+	dsh.session.reset_session()
+	cfg.model="repeat"
+	dsh.update_config(cfg,false)
+	var converged:=await dsh.loop.run_turn("确认当前设置")
+	check(converged.ok and converged.text=="UNCHANGED","no progress guard")
+	dsh.session.reset_session()
+	cfg.model="fragment"
+	dsh.update_config(cfg,false)
+	var aborted:=await dsh.loop.run_turn("TRUNCATED_CALL")
+	check(not aborted.ok and dsh.session.events.filter(func(e):return e.type=="tool/call").is_empty(),"acted on cut-off arguments")
+	dsh.session.reset_session()
+	print("DSH continuation: 3 protocols, 18 tool steps, text captures ",app.captures-previous)
+
 func _check_approval() -> void:
 	var cfg := _config("openai", "limits")
 	cfg.max_steps = 1
@@ -422,10 +455,17 @@ func _check_replay() -> void:
 	check(CONTEXT.available_link(app, "pac://replay/150") and not CONTEXT.available_link(app, "pac://replay/149") and
 		not CONTEXT.available_link(app, "pac://replay/151"), "replay link accepted absent or future sample")
 	app.frame = {"tick": 9999}
+	app.playback.frame["objects"]=[{"id":72,"loadG":1.73,"trackState":"tracking"},{"id":88,"loadG":0.}]
+	var original_captures:int=app.captures
+	var query:Dictionary=await dsh.commands.line('Get-Frame -Fields ["state.tas","objects#88.loadG","objects#72.trackState","objects#71.position","state.absent"]')
+	check(query.ok and query.source=="replay" and int(query.tick)==150 and query.fields["state.tas"].value==100. and query.fields["objects#88.loadG"].value==0.,"source frame, measured zero")
+	check(query.fields["objects#72.trackState"].value=="tracking" and query.fields["objects#71.position"].status=="not_visible" and query.fields["state.absent"].status=="absent","object ownership")
+	var future_query:Dictionary=await dsh.commands.line("Get-Frame -Tick 151")
+	check(not future_query.ok and app.captures==original_captures and app.playback.cursor==0,"field lookup moved cursor or read pixels")
 	var cfg := _config("openai", "replay")
 	cfg.auto_screenshot = true
 	dsh.update_config(cfg, false)
-	var replay := await dsh.loop.run_turn("REPLAY", [], "replay")
+	var replay := await dsh.loop.run_turn("REPLAY 画面", [], "replay")
 	check(replay.ok and replay.text == "150/480", "wrong screenshot stamp or replay telemetry")
 	check(app.frame.tick == 9999 and app.playback.frame.tick == 150, "reading replay advanced a source")
 	var id := dsh.session.session_id
@@ -696,7 +736,7 @@ func _check_wet_archive() -> void:
 	var cfg := _config("openai","tank_replay")
 	cfg.auto_screenshot=true
 	dsh.update_config(cfg,false)
-	var response := await dsh.loop.run_turn("TANK_CASE",[],"replay")
+	var response := await dsh.loop.run_turn("TANK_CASE 截图",[],"replay")
 	check(response.ok and response.text=="TANK/40" and viewer.cursor==5,
 		"loopback screenshot, physical telemetry and damage cursor did not agree")
 	viewer.cursor=0

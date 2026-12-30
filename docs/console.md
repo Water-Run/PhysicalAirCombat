@@ -12,6 +12,18 @@
 
 输入 `Clear`、`clear`、`cls`、`Clear-Host`，按 **Ctrl + L** 或点击「清屏」都可清空输出。命令历史仍可用。输出区有独立滚动条，停在最下方时会自动跟随。往上翻看旧回执时，新消息不会抢走阅读位置，可点「回到底部」。
 
+## 查询同一帧的字段
+
+`Get-Frame` 列出当前记录里的分组和字段。用 `-Fields` 一次读取多项，编号前用 #，数组下标从零开始。
+
+```text
+Get-Frame -Fields ["state.tas","state.altitude","state.engines.0","objects"]
+Get-Frame -Fields ["objects#2.loadG","objects#2.trackState"]
+Get-Frame -Tick 150 -Fields ["own.nz","state.fuel"]
+```
+
+返回值包含来源、物理步与步率。数组或分组过大时先返回子项名称、数量和可用的编号。读数 0、原记录空值、字段缺失与对象不可见分别显示。回放只允许当前及更早的确切记录，不会移动光标。
+
 ## 查看截图
 
 输入 `Get-Screenshot -Label hangar` 抓取一次游戏画面。结果里点击缩略图或「查看大图」读取同一份本机附件，按 **Esc** 返回。连续截图各自跟随对应命令。此命令可离线使用，图片不作为提问发送给模型。切换场景、进入联机大厅或打开连接设置时会拒绝拍摄或丢弃失效的结果。

@@ -93,6 +93,41 @@ class Model(BaseHTTPRequestHandler):
         assert KEY not in self.path and KEY not in text and "filename.png" not in text
         images = list(observations(body))
         model = body.get("model", "observe")
+        if "LONG_STORY" in text:
+            assert not images
+            if "接着上一条" in text:
+                assert not body.get("tools")
+                return 200, answer(proto, "| M | 航图 |\n结尾")
+            data = answer(proto, "开头\n| 键 | 动作 |\n|---|---|\n| M | ")
+            if proto == "anthropic":
+                data["stop_reason"] = "max_tokens"
+            elif proto == "gemini":
+                data["candidates"][0]["finishReason"] = "MAX_TOKENS"
+            else:
+                data["choices"][0]["finish_reason"] = "length"
+            return 200, data
+        if model == "extended":
+            assert not images and "LONG_TOOLS" in text
+            n = sum(row.get("role")=="tool" for row in body["messages"])
+            if n == 18:
+                return 200, answer(proto, "FINISHED")
+            assert n < 18 and body.get("tools")
+            data=answer(proto,tools=["search_manual"])
+            tc=data["choices"][0]["message"]["tool_calls"][0]
+            tc["id"]=f"manual_{n}"
+            tc["function"]["arguments"]=json.dumps({"query":f"F-{n+1}"})
+            return 200,data
+        if model == "repeat":
+            assert not images
+            if not body.get("tools"):
+                assert "停止重复调用" in text
+                return 200,answer(proto,"UNCHANGED")
+            assert sum(row.get("role")=="tool" for row in body["messages"]) < 4
+            return 200,answer(proto,tools=["get_settings"])
+        if model == "fragment":
+            data=answer(proto,tools=["update_settings"])
+            data["choices"][0]["finish_reason"]="length"
+            return 200,data
         if model == "slow":
             time.sleep(0.3)
             return 200, answer(proto, "LATE")
@@ -186,7 +221,7 @@ def main():
                    "--max-fps", "60", "-s", "res://tests/dsh_headless.gd", "--", str(server.server_port)]
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
             proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  text=True, encoding="utf8", errors="replace", timeout=60, creationflags=flags)
+                                  text=True, encoding="utf8", errors="replace", timeout=180, creationflags=flags)
             print(proc.stdout.rstrip())
             assert not server.failures, server.failures
             assert proc.returncode == 0 and "ERROR:" not in proc.stdout and "failures=0" in proc.stdout

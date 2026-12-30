@@ -19,6 +19,7 @@ var events: Array[Dictionary] = []
 var next_seq: int = 1
 var kernel: Node
 var _thumbnails: Dictionary = {}
+var _metadata: Dictionary = {}
 
 func dsh_apply(k: Node, scope, options: Dictionary = {}) -> void:
 	kernel = k
@@ -230,7 +231,7 @@ func list_sessions(limit: int = 24) -> Array[Dictionary]:
 		fname = dir.get_next()
 	dir.list_dir_end()
 	out.sort_custom(func(a, b): return int(a.updated_ms) > int(b.updated_ms))
-	if out.size() > limit:
+	if limit>0 and out.size() > limit:
 		out.resize(limit)
 	return out
 
@@ -238,7 +239,14 @@ func _peek_session(sid: String) -> Dictionary:
 	var path := _session_path(sid)
 	if not FileAccess.file_exists(path):
 		return {}
-	var content := FileAccess.get_file_as_string(path)
+	var stamp:=FileAccess.get_modified_time(path)
+	var f:=FileAccess.open(path,FileAccess.READ)
+	if not f:return {}
+	var length:=f.get_length()
+	if _metadata.has(sid):
+		var prior:Array=_metadata[sid]
+		if prior[0]==stamp and prior[1]==length:return prior[2].duplicate()
+	var content:=f.get_as_text()
 	var lines := content.split("\n", false)
 	if lines.is_empty():
 		return {}
@@ -254,19 +262,16 @@ func _peek_session(sid: String) -> Dictionary:
 				sess_title = str(obj.get("title", sess_title))
 			elif et == "user/message":
 				turns += 1
-	return {
-		"id": sid,
-		"title": sess_title,
-		"updated_ms": updated,
-		"turns": turns,
-		"events": lines.size()
-	}
+	var summary:={"id":sid,"title":sess_title,"updated_ms":updated,"turns":turns,"events":lines.size()}
+	_metadata[sid]=[stamp,length,summary.duplicate()]
+	return summary
 
 func delete_session(sid: String) -> bool:
 	if not sid.is_valid_filename():
 		return false
 	var path := ProjectSettings.globalize_path(_session_path(sid))
 	if FileAccess.file_exists(path):
+		_metadata.erase(sid)
 		return DirAccess.remove_absolute(path) == OK
 	return false
 

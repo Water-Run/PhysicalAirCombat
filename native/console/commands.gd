@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared typed dispatcher for the player, built-in DSH and local MCP.
 ## Tokens are data. Never evaluate expressions, expand paths or start a shell.
 const NAMES:={
-    "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry",
+    "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry","get_frame_fields":"Get-Frame",
     "get_damage_report":"Get-DamageReport","get_aircraft_catalog":"Get-Aircraft",
     "get_runways":"Get-Runway","get_settings":"Get-Settings","search_manual":"Find-Manual",
     "capture_screenshot":"Get-Screenshot","update_settings":"Set-Settings","export_flight_dump":"Export-FlightDump","set_chart_layers":"Set-ChartLayers","update_flight_plan":"Set-FlightPlan",
@@ -15,6 +15,7 @@ const NAMES:={
     "get_trials":"Get-Trials","set_trial":"Set-Trial","launch_trial":"Invoke-Trial"}
 const EXAMPLES:={
     "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry -IncludePeers true",
+    "get_frame_fields":'Get-Frame -Fields ["state.tas","state.crew","objects"]',
     "get_damage_report":"Get-DamageReport -OnlyDamaged true -EventLimit 8",
     "get_aircraft_catalog":"Get-Aircraft -Aircraft F-15C","get_runways":"Get-Runway -Query 厦门",
     "get_settings":"Get-Settings","search_manual":"Find-Manual -Query 副翼",

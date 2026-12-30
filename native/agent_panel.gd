@@ -17,6 +17,7 @@ signal activity_changed(waiting:bool,running:bool)
 
 const TOOL_LABELS := {
 	"get_sim_context": "读取模拟器上下文",
+	"get_frame_fields": "查询同帧读数",
 	"get_flight_telemetry": "读取实时飞行遥测",
 	"get_damage_report": "生成逐部件受损报告",
 	"get_aircraft_catalog": "查询机队性能图鉴",
@@ -98,6 +99,17 @@ var _follow_tail := true
 var _input_state: Dictionary = {}
 var _scroll_generation := 0
 var _history_scroll := 0
+var _history_query:=""
+var _drafts:={}
+var _hide_sidebar:=false
+var _restoring:=false
+var _switching:=false
+var _latest:Button
+var _partial:=""
+var _pending_delete:=""
+var _new_content:=false
+var _sidebar_rows:VBoxContainer
+var _history_limit:=40
 var _turn_start := -1
 var _turn_elapsed:Label
 var _turn_pulse:ColorRect
@@ -139,7 +151,7 @@ func _turn_bar(top:float,width:float)->void:
 	_update_activity(Time.get_ticks_msec())
 
 func _remember_view() -> void:
-	if is_instance_valid(_scroll) and _scroll.is_inside_tree():
+	if is_instance_valid(_scroll) and _scroll.is_inside_tree() and _scroll.visible and not _restoring:
 		var bar := _scroll.get_v_scroll_bar()
 		_scroll_position = _scroll.scroll_vertical
 		_follow_tail = bar.value + bar.page >= bar.max_value - 4.
@@ -154,11 +166,38 @@ func _remember_view() -> void:
 
 func _restore_view(generation:int) -> void:
 	if generation!=_scroll_generation or not visible or not is_instance_valid(_scroll):return
+	_restoring=true
 	if _follow_tail and (not pending_approval.is_empty() or (dsh!=null and not dsh.session.events.is_empty())):
 		_scroll_to_bottom()
 	else:_scroll.scroll_vertical=_scroll_position
 	if is_instance_valid(_history_drawer) and _history_drawer.has_node("HistoryList"):
 		_history_drawer.get_node("HistoryList").scroll_vertical=_history_scroll
+	_restoring=false
+	_show_jump()
+
+func _scroll_moved(value:float)->void:
+	if _restoring or not visible or not is_instance_valid(_scroll):return
+	var bar:=_scroll.get_v_scroll_bar()
+	_scroll_position=roundi(value)
+	_follow_tail=value+bar.page>=bar.max_value-4.
+	if _follow_tail:_new_content=false
+	_show_jump()
+
+func _resized_messages()->void:
+	if _follow_tail and visible and not _restoring:
+		_restore_view.call_deferred(_scroll_generation)
+
+func _show_jump()->void:
+	if not is_instance_valid(_latest) or not is_instance_valid(_scroll):return
+	var bar:=_scroll.get_v_scroll_bar()
+	_latest.visible=not _follow_tail and _scroll.visible and bar.max_value>bar.page+4.
+	_latest.text="新消息" if _new_content else "回到最新"
+
+func _jump_to_end()->void:
+	_follow_tail=true
+	_new_content=false
+	_restore_view(_scroll_generation)
+	if is_instance_valid(_input):_input.grab_focus()
 
 func _restore_input() -> void:
 	if not is_instance_valid(_input) or _input_state.is_empty():return
@@ -247,6 +286,8 @@ func _on_config_changed(_cfg: Dictionary) -> void:
 	var scope_id := DSH_CFG.service_scope(dsh.config)
 	if scope_id != _draft_service:
 		_draft_service = scope_id
+		_drafts.clear()
+		_switching=true
 		_clear_draft()
 		status_text = "服务已切换，旧对话仅供查阅"
 	if visible:
@@ -256,6 +297,9 @@ func _clear_draft() -> void:
 	pending_images.clear()
 	_input_state.clear()
 	_follow_tail=true
+	_scroll_position=0
+	_new_content=false
+	_partial=""
 	_history_scroll=0
 	expanded_tools.clear()
 	expanded_reasoning.clear()
@@ -303,7 +347,9 @@ func _rebuild() -> void:
 	if not visible or size.x < 280. or size.y < 210.:return
 	var saved_text := _input.text if is_instance_valid(_input) else ""
 	var had_focus := is_instance_valid(_input) and _input.has_focus()
-	if is_instance_valid(_input) and _input.is_visible_in_tree():_remember_view()
+	if not _switching and is_instance_valid(_input) and _input.is_visible_in_tree():_remember_view()
+	_switching=false
+	_restoring=true
 	_built_size=size
 	_dirty=false
 	_scroll_generation+=1
@@ -339,10 +385,11 @@ func _rebuild() -> void:
 
 	var rx := pw - 16.
 	var busy: bool = dsh != null and bool(dsh.loop.is_running())
+	var sidebar:=history_open or (pw>=1030. and not _hide_sidebar)
 	var actions := [
 		["设置", 96., func(): open_settings.emit(), "default", "settings"],
 		["压缩", 76., _do_compact, "default", ""],
-		["历史", 96., _toggle_history, "selected" if history_open else "default", "layers"],
+		["历史", 96., _toggle_history, "selected" if sidebar else "default", "layers"],
 		["新对话", 112., _do_new_session, "default", "renew"]
 	]
 	if can_return:
@@ -371,8 +418,8 @@ func _rebuild() -> void:
 	# --- Optional left history drawer ---
 	var feed_x := 0.
 	var feed_w := pw
-	if history_open:
-		var hw := pw if pw<725. else clampf(pw * 0.29, 268., 348.)
+	if sidebar:
+		var hw := pw if pw<725. else clampf(pw * 0.235, 284., 346.)
 		feed_x = 0. if pw<725. else hw
 		feed_w = pw-feed_x
 		_build_history_drawer(0., feed_top, hw, feed_h)
@@ -387,7 +434,13 @@ func _rebuild() -> void:
 	_feed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_feed.add_theme_constant_override("separation", 10)
 	_scroll.add_child(_feed)
+	_scroll.get_v_scroll_bar().value_changed.connect(_scroll_moved)
+	_scroll.get_v_scroll_bar().changed.connect(_resized_messages)
+	_feed.resized.connect(_resized_messages)
 	_populate_transcript(feed_w - 48.)
+	_latest=C.button(_panel,"回到最新",feed_x+feed_w-152.,feed_top+feed_h-51.,114.,36.,_jump_to_end,"primary","chevron--down",14)
+	_latest.name="JumpToLatest"
+	_latest.hide()
 
 	# --- Composer dock ---
 	var cy := ph - composer_h
@@ -468,7 +521,12 @@ func _compact_btn_pad(b: Button) -> void:
 			b.add_theme_stylebox_override(st, dup)
 
 func _toggle_history() -> void:
-	history_open = not history_open
+	if size.x>=1030.:
+		_hide_sidebar=history_open or not _hide_sidebar
+		history_open=not _hide_sidebar
+	else:
+		history_open=not history_open
+	_pending_delete=""
 	_rebuild()
 
 func _small_btn(parent: Control, text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
@@ -476,77 +534,163 @@ func _small_btn(parent: Control, text_: String, x: float, y: float, w: float, h:
 	_compact_btn_pad(b)
 	return b
 
-func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
-	_history_drawer = Control.new()
-	C.place(_panel, _history_drawer, x, y, w, h)
-	C.divider(_history_drawer, 0., 0., w, h, _surface())
-	C.divider(_history_drawer, w - 1., 0., 1., h, _rule())
-	C.label(_history_drawer, "会话历史", 14., 10., w - 142., 30., 16, _ink(), 1)
-	_small_btn(_history_drawer, "导出", w - 128., 8., 58., 32., _do_export_md, "ghost", "")
-	_small_btn(_history_drawer, "分支", w - 66., 8., 58., 32., func():
-		if dsh != null and not dsh.loop.is_running() and not dsh.session.events.is_empty():
+func _stash_draft()->void:
+	if dsh==null or dsh.session.session_id.is_empty() or not is_instance_valid(_input):return
+	_remember_view()
+	_drafts[dsh.session.session_id]={"text":_input.text,"state":_input_state.duplicate(true),
+		"attachments":pending_images.duplicate(true),"follow":_follow_tail,"scroll":_scroll_position,
+		"tools":expanded_tools.duplicate(),"reasoning":expanded_reasoning.duplicate()}
+	if _drafts.size()>64:_drafts.erase(_drafts.keys()[0])
+
+func _visit_session(sid:String)->void:
+	if dsh==null or dsh.loop.is_running():return
+	if sid!=dsh.session.session_id:
+		_stash_draft()
+		if not dsh.session.load_session(sid):
+			status_text="无法读取会话"
+			_rebuild()
+			return
+		var keep:=_history_scroll
+		_clear_draft()
+		_history_scroll=keep
+		var draft:Dictionary=_drafts.get(sid,{})
+		if not draft.is_empty():
+			_input.text=draft.text
+			_input_state=draft.state.duplicate(true)
+			pending_images.assign(draft.attachments)
+			_follow_tail=draft.follow
+			_scroll_position=draft.scroll
+			expanded_tools=draft.tools.duplicate()
+			expanded_reasoning=draft.reasoning.duplicate()
+		_switching=true
+		status_text=""
+	if size.x<725.:history_open=false
+	_pending_delete=""
+	_rebuild()
+	_input.grab_focus()
+
+func _delete_session(sid:String)->void:
+	if dsh.loop.is_running():return
+	if _pending_delete!=sid:_pending_delete=sid
+	else:
+		if dsh.session.delete_session(sid):
+			_drafts.erase(sid)
+			if sid==dsh.session.session_id:
+				dsh.session.reset_session()
+				_switching=true
+				_clear_draft()
+		else:status_text="无法删除此记录"
+		_pending_delete=""
+	_rebuild()
+
+func _build_history_drawer(x:float,y:float,w:float,h:float)->void:
+	_history_drawer=Control.new()
+	_history_drawer.name="Conversations"
+	C.place(_panel,_history_drawer,x,y,w,h)
+	C.divider(_history_drawer,0.,0.,w,h,_surface())
+	C.divider(_history_drawer,w-1.,0.,1.,h,_rule())
+	C.label(_history_drawer,"会话",14.,8.,w-144.,30.,17,_ink(),1)
+	_small_btn(_history_drawer,"导出",w-128.,7.,58.,32.,_do_export_md,"ghost","")
+	var fork:=_small_btn(_history_drawer,"分支",w-66.,7.,58.,32.,func():
+		if dsh!=null and not dsh.loop.is_running() and not dsh.session.events.is_empty():
+			_stash_draft()
 			dsh.session.fork_session()
+			_switching=true
 			_clear_draft()
-			_rebuild(), "ghost", "")
-	var sc := ScrollContainer.new()
+			_rebuild(),"ghost","")
+	fork.disabled=dsh==null or dsh.loop.is_running() or dsh.session.events.is_empty()
+	var query:=LineEdit.new()
+	query.name="ConversationSearch"
+	query.placeholder_text="搜索会话标题"
+	query.text=_history_query
+	query.clear_button_enabled=true
+	query.add_theme_font_size_override("font_size",15)
+	C.place(_history_drawer,query,10.,46.,w-21.,37.)
+	var sc:=ScrollContainer.new()
 	sc.name="HistoryList"
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	C.place(_history_drawer, sc, 10., 46., w - 20., h - 56.)
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 4)
-	sc.add_child(vbox)
-	var sessions: Array = dsh.session.list_sessions(24) if dsh != null else []
-	if sessions.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.text = "暂无已保存会话"
-		empty_lbl.add_theme_color_override("font_color", _muted())
-		empty_lbl.add_theme_font_size_override("font_size", 14)
-		vbox.add_child(empty_lbl)
-		return
-	var cur_id := str(dsh.session.session_id) if dsh != null else ""
-	for s in sessions:
-		var sid := str(s.id)
-		var is_cur := sid == cur_id
-		var item_box := HBoxContainer.new()
-		item_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		item_box.add_theme_constant_override("separation", 4)
-		vbox.add_child(item_box)
-		var row := Button.new()
-		row.text = "%s (%d轮)" % [str(s.title), int(s.turns)]
-		row.icon = C.icon("checkmark") if is_cur else null
-		row.custom_minimum_size = Vector2(0., 42.)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.clip_text = true
-		row.add_theme_font_size_override("font_size", 14)
-		C.skin(row, "selected" if is_cur else "default")
+	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	C.place(_history_drawer,sc,7.,91.,w-13.,maxf(28.,h-99.))
+	_sidebar_rows=VBoxContainer.new()
+	_sidebar_rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_sidebar_rows.add_theme_constant_override("separation",3)
+	sc.add_child(_sidebar_rows)
+	query.text_changed.connect(func(value):
+		_history_query=value
+		_pending_delete=""
+		_history_scroll=0
+		sc.scroll_vertical=0
+		_history_limit=40
+		_history_items())
+	_history_items()
+
+func _history_items()->void:
+	for child in _sidebar_rows.get_children():
+		_sidebar_rows.remove_child(child)
+		child.queue_free()
+	var sessions:Array=dsh.session.list_sessions(0) if dsh!=null else []
+	var filter:=_history_query.strip_edges().to_lower()
+	var count:=0
+	for info in sessions:
+		var sid:=str(info.id)
+		if not filter.is_empty() and not str(info.title).to_lower().contains(filter):continue
+		if count>=_history_limit:
+			var more:=Button.new()
+			more.text="显示更多会话"
+			more.custom_minimum_size.y=39.
+			more.pressed.connect(func():
+				_history_limit+=40
+				_history_items())
+			_sidebar_rows.add_child(more)
+			return
+		count+=1
+		var active:=sid==str(dsh.session.session_id)
+		var item:=HBoxContainer.new()
+		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		item.add_theme_constant_override("separation",2)
+		_sidebar_rows.add_child(item)
+		var row:=Button.new()
+		row.set_meta("session_id",sid)
+		row.text=str(info.title)
+		row.icon=C.icon("checkmark") if active else null
+		row.custom_minimum_size=Vector2(0.,61.)
+		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		row.clip_text=true
+		row.tooltip_text=row.text
+		row.add_theme_font_size_override("font_size",15)
+		C.skin(row,"selected" if active else "ghost")
 		_compact_btn_pad(row)
-		row.pressed.connect(func():
-			if dsh != null and not dsh.loop.is_running() and sid != dsh.session.session_id:
-				if dsh.session.load_session(sid):
-					_clear_draft()
-					status_text = ""
-				else:
-					status_text = "无法读取此记录"
-				_rebuild())
-		item_box.add_child(row)
-		var del_b := Button.new()
-		del_b.text = "×"
-		del_b.tooltip_text = "删除此会话记录"
-		del_b.custom_minimum_size = Vector2(34., 42.)
-		del_b.add_theme_font_size_override("font_size", 15)
-		C.skin(del_b, "ghost")
-		_compact_btn_pad(del_b)
-		del_b.pressed.connect(func():
-			if dsh != null and not dsh.loop.is_running():
-				if not dsh.session.delete_session(sid):
-					status_text = "无法删除此记录"
-				elif sid == str(dsh.session.session_id):
-					dsh.session.reset_session()
-					_clear_draft()
-				_rebuild())
-		item_box.add_child(del_b)
+		for key in ["normal","hover","pressed","disabled"]:
+			var sb:=row.get_theme_stylebox(key).duplicate() as StyleBoxFlat
+			if sb!=null:
+				sb.content_margin_bottom=22.
+				row.add_theme_stylebox_override(key,sb)
+		var now:int=int(info.updated_ms)/1000+int(Time.get_time_zone_from_system().bias)*60
+		var stamp:=Time.get_datetime_string_from_unix_time(now,true).substr(5,11)
+		C.label(row,stamp+"   ·   "+str(info.turns)+" 轮",11.,31.,188.,23.,12,_muted(),2).mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.pressed.connect(_visit_session.bind(sid))
+		row.disabled=dsh.loop.is_running() and not active
+		if row.disabled:row.tooltip_text="答复完成或停止后可切换会话"
+		item.add_child(row)
+		var remove:=Button.new()
+		var confirm:=sid==_pending_delete
+		remove.text="删除" if confirm else "×"
+		remove.tooltip_text="再次点击确认删除" if confirm else "删除此会话"
+		remove.custom_minimum_size=Vector2(57. if confirm else 35.,39.)
+		remove.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		remove.add_theme_font_size_override("font_size",14)
+		C.skin(remove,"danger" if confirm else "ghost")
+		_compact_btn_pad(remove)
+		remove.disabled=dsh.loop.is_running()
+		remove.pressed.connect(_delete_session.bind(sid))
+		item.add_child(remove)
+	if count==0:
+		var empty:=Label.new()
+		empty.text="没有匹配的会话" if not filter.is_empty() else "发送消息后，会话会出现在这里"
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_theme_color_override("font_color",_muted())
+		empty.add_theme_font_size_override("font_size",14)
+		_sidebar_rows.add_child(empty)
 
 func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
 	var sc := ScrollContainer.new()
@@ -623,7 +767,9 @@ func _populate_transcript(w: float) -> void:
 			visible_count += 1
 			_add_error_card(w, str(ev.get("error", "请求失败")))
 
-	if visible_count == 0:
+	if not _partial.is_empty():
+		_add_assistant_card(w,{"text":_partial,"partial":true})
+	elif visible_count == 0:
 		_add_welcome_and_prompts(w)
 
 	if not pending_approval.is_empty():
@@ -760,7 +906,9 @@ func _add_assistant_card(_w: float, ev: Dictionary) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	card.add_child(vbox)
 
-	var meta := "智能体 · DSH"
+	var meta := "智能体"
+	if ev.get("incomplete",false):meta+="  ·  未完成"
+	elif ev.get("partial",false):meta+="  ·  续答中"
 	var lat := int(ev.get("latencyMs", 0))
 	if lat > 0:
 		meta += "   ·   %d ms" % lat
@@ -992,7 +1140,7 @@ func _scroll_to_bottom() -> void:
 # --- User actions ---
 
 func _paste_clipboard()->bool:
-	if dsh==null or history_open or is_dialog_open_for_paste():return false
+	if dsh==null or (history_open and size.x<725.) or is_dialog_open_for_paste():return false
 	var paths:=PackedStringArray()
 	if OS.get_name()=="Windows" and ClassDB.class_has_method("FlightRuntime","clipboard_files"):
 		var bridge:RefCounted=ClassDB.instantiate("FlightRuntime")
@@ -1082,6 +1230,12 @@ func _do_send() -> void:
 		_rebuild()
 		return
 	_last_error = ""
+	_partial=""
+	_switching=true
+	_follow_tail=true
+	_new_content=false
+	_input_state.clear()
+	if size.x<725.:history_open=false
 	var imgs: Array = pending_images.duplicate(true)
 	pending_images.clear()
 	if is_instance_valid(_input):
@@ -1091,6 +1245,12 @@ func _do_send() -> void:
 	var res: Dictionary = await dsh.loop.run_turn(text, imgs, context_tag)
 	if not bool(res.get("ok", false)) and not str(res.get("error", "")).is_empty():
 		_last_error = str(res.get("error", ""))
+		if is_instance_valid(_input) and _input.text.is_empty() and pending_images.is_empty():
+			_input.text=text
+			_input.set_caret_line(_input.get_line_count()-1)
+			_input.set_caret_column(_input.get_line(_input.get_caret_line()).length())
+			pending_images.assign(imgs)
+	_partial=""
 	status_text = ""
 	_dirty=true
 	_activity()
@@ -1107,7 +1267,11 @@ func _do_stop() -> void:
 func _do_new_session() -> void:
 	if dsh == null or dsh.loop.is_running():
 		return
+	_stash_draft()
 	dsh.session.reset_session()
+	_switching=true
+	_history_query=""
+	if size.x<725.:history_open=false
 	_clear_draft()
 	pending_approval.clear()
 	status_text = ""
@@ -1171,8 +1335,20 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 		_turn_start=Time.get_ticks_msec()
 		set_process(true)
 	match event_name:
+		"turn/start":
+			_partial=""
+			_follow_tail=true
+			_switching=true
 		"step/start":
-			status_text = "DSH 第 %d/%d 步思考中…" % [int(payload.get("stepIndex", 1)), int(payload.get("maxSteps", 8))]
+			var limit:=int(payload.get("maxSteps",0))
+			var step:=int(payload.get("stepIndex",1))
+			status_text="第 %d 步 · 整理现场信息"%step if limit==0 else "第 %d / %d 步"%[step,limit]
+			if payload.get("summary",false):status_text=str(payload.reason)+"，正在汇总"
+		"answer/partial":
+			_partial=str(payload.text)
+			status_text="正在继续生成 · 已收到 %d 字"%_partial.length()
+		"assistant/message":
+			_partial=""
 		"tool/review":
 			status_text="正在核对本轮授权…"
 		"tool/call":
@@ -1189,10 +1365,12 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 			pending_approval.clear()
 			status_text = "工具已完成，生成答复中…"
 		"turn/end", "turn/error":
+			_partial=""
 			_turn_start=-1
 			set_process(false)
 			pending_approval.clear()
 			status_text = ""
+	if not _follow_tail and event_name in ["answer/partial","assistant/message","tool/result","turn/error"]:_new_content=true
 	_dirty=true
 	_activity()
 	if visible and not _refresh_queued:

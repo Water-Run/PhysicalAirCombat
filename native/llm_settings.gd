@@ -335,8 +335,8 @@ func _assistant(body:Control, iw:float) -> float:
 	y += 38.
 	var fields := [
 		["temperature","温度",0.,1.5,.1,""],
-		["max_tokens","最大输出 Token",128.,16384.,128.,""],
-		["max_steps","每回合工具步数",1.,16.,1.," 步"]
+		["max_tokens","单次输出 Token",128.,65536.,128.,""],
+		["max_steps","工具步数 · 0 不限",0.,512.,1.," 步"]
 	]
 	var columns := 3 if iw >= 515. else 1
 	var width := (iw - (columns-1)*12.)/columns
@@ -368,14 +368,14 @@ func _assistant(body:Control, iw:float) -> float:
 	_note(body,DSH_CFG.APPROVAL_HELP[DSH_CFG.APPROVAL_MODES.find(active)],y,iw)
 	y+=48.
 
-	C.label(body, "提问时自动截屏", 0., y, iw - 140., 44., 17)
+	C.label(body, "问画面时附上现场截图", 0., y, iw - 140., 44., 17)
 	_focus_mark(body,"auto_screenshot",0.,y,iw,46.)
 	var auto_cap := bool(draft.get("auto_screenshot", false))
 	var auto_btn := C.button(body, "自动截屏" if auto_cap and vis_on else "手动附图" if vis_on else "仅文本", iw - 130., y + 3., 130., 38., func():
 		draft["auto_screenshot"] = not bool(draft.get("auto_screenshot", false))
 		_commit(true), "active" if auto_cap and vis_on else "default", "checkmark" if auto_cap and vis_on else "", 15)
 	auto_btn.disabled = not vis_on
-	auto_btn.tooltip_text = "本轮已有手动附图时，跳过自动截屏。" if vis_on else "先开启图片输入"
+	auto_btn.tooltip_text = "只在询问当前画面时附图。读仪表、查按键和已有附件时不自动拍摄。" if vis_on else "先开启图片输入"
 	y += 60.
 
 	_focus_mark(body,"max_context_images",0.,y,iw,47.)
@@ -425,6 +425,7 @@ func _spin(parent: Control, x: float, y: float, w: float, lo: float, hi: float, 
 	var box := SpinBox.new()
 	box.min_value = lo
 	box.max_value = hi
+	box.allow_greater = hi in [512.,65536.]
 	box.step = step_val
 	box.value = cur
 	box.suffix = suffix
