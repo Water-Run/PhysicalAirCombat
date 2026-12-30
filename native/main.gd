@@ -492,6 +492,7 @@ func _dispose_controls()->void:
     driver.flight_active=false
     if flight!=null:
         flight.pause(false)
+        flight.release_previews()
         flight.mirrors=null
         flight.handlight.visible=false
         flight.sunshield.visible=false
@@ -704,7 +705,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     preserve=preserve and is_instance_valid(active_scene) and active_scene==flight
     flight.reset_camera()
     flight.inspect_mode=home.preview_display
-    flight.ownship=flight._prepare(frame.own,true)
+    flight.ownship=flight._prepare(frame.own,true,true)
     flight.install_cockpit()
     if flight.ownship==null:
         _fail("找不到对应机型资源")
@@ -800,7 +801,7 @@ func _menu_frame(delta:float)->void:
     cam.preview_corner=home.preview_corner
     var center:=cam.preview_area.get_center()*2./layer.size-Vector2.ONE
     cam.composition=Vector2(center.x,-center.y)
-    flight.present(frame,delta,"",false)
+    flight.present(frame,delta,"",false,-1.,true)
     home.preview_axes=driver.desired
 
 func _normalize(config:Dictionary)->Dictionary:
@@ -877,6 +878,7 @@ func _fly(remote:bool)->void:
     # Keep Godot's wall-time clamp in step with the 160 ms accumulator.
     Engine.max_physics_steps_per_frame=ceili(Engine.physics_ticks_per_second*.16)
     if flight!=null:
+        flight.release_previews()
         flight.hide()
         flight.air.shell.visible=false
     menu_audio.enter_flight()

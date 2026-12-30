@@ -853,6 +853,64 @@ class Contract(unittest.TestCase):
         for group,model in [(3,10),(4,7)]:
             self.assertEqual(self.sim.start(sandbox=group)["objects"][0]["type"],model)
 
+    def test_trial_rehearsal(self):
+        # Virtual material samples only. Rehearsal never changes an ongoing
+        # session and must preserve the requested offset, including misses.
+        sim=self.sim
+        start=dict(aircraft="B737-800",weather=0,scenario=0,loadout=3,sandbox=1,
+                   testHeight=2400.,testSpeed=165.,testPitch=2.,physicsHz=480,
+                   assist=False,assistLevel=0)
+        sim.start(**start)
+        before=sim.frame(3)
+        cfg=dict(start,sandbox=2,testAzimuth=-90.,testElevation=0.,testRelative=200.,
+                 testRange=300.,testVertical=2.,physicsHz=540,testRoundCount=3)
+        def view(**kw):
+            return sim.request("trial_path",config={**cfg,**kw})
+        nominal=view()
+        self.assertEqual(nominal,view(testRunIn=False))
+        self.assertNotIn("samples",nominal)
+        cfg["testRunIn"]=True
+        run=view()
+        self.assertTrue(run["rehearsed"])
+        self.assertEqual(nominal["duration"],run["duration"])
+        self.assertEqual(nominal["offsets"],run["offsets"])
+        self.assertEqual(nominal["velocity"],run["velocity"])
+        self.assertGreater(math.dist(nominal["start"],run["start"]),1.)
+        self.assertEqual(run["samples"][0],run["start"])
+        self.assertEqual(run["samples"][-1],run["marker"])
+        mark=[x+v*nominal["duration"] for x,v in zip(nominal["start"],nominal["velocity"])]
+        self.assertLess(math.dist(run["marker"],mark),.001)
+        self.assertAlmostEqual(math.hypot(*mark),2.,places=3)
+        self.assertGreater(view(testRange=420.)["duration"],run["duration"])
+        self.assertEqual(view(),run)
+        raised=view(testVertical=45.)
+        for a,b in zip(raised["samples"],run["samples"]):
+            self.assertLess(math.dist([x-y for x,y in zip(a,b)],[21.5*z for z in mark]),.001)
+        self.assertNotEqual(view(testPitch=7.)["start"],run["start"])
+        self.assertEqual(view(),run)
+        after=sim.frame(3)
+        self.assertEqual([before["tick"],after["tick"],after["hz"]],[3,6,480])
+        sim.start(**start)
+        sim.frame(3)
+        reference=sim.frame(3)
+        self.assertEqual(after["own"]["position"],reference["own"]["position"])
+        self.assertEqual(after["own"]["angles"],reference["own"]["angles"])
+        # Check an actual pass with a single inert sample, and a control
+        # where the requested height clears the airframe by a wide margin.
+        for height,expected in ((0.,True),(45.,False)):
+            actual=dict(cfg,sandbox=5,testRoundCount=1,testWeapon=3,testVertical=height)
+            f=sim.start(**actual)
+            self.assertEqual(len(f["objects"]),1)
+            contact=[]
+            for _ in range(38):
+                f=sim.frame(24)
+                contact.extend(e for e in f["events"] if e["key"] in ("inert_contact","inert_exit","ricochet"))
+                if contact:break
+            self.assertEqual(bool(contact),expected)
+            if expected:
+                self.assertGreater(contact[0]["workJ"],0.)
+                self.assertEqual(contact[0]["target"],0)
+
     def test_trial_pattern(self):
         cfg=dict(aircraft="J-10A",sandbox=2,testAzimuth=-51.,testElevation=15.,testRange=82.,
                  testPitch=7.,testBank=39.,testRoundCount=24,testRoundDensity=3.)

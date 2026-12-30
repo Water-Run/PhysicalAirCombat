@@ -152,7 +152,6 @@ SurfaceStrip surface_strip(const Structure& structure,int side,int k,double span
     const auto run=plan.at(span_at(plan,k+1)).point(side,.285)+mix(hi.front,hi.rear,.285)-
                    plan.at(span_at(plan,k)).point(side,.285)-mix(lo.front,lo.rear,.285);
     const auto normal=(axis.cross(run)*(side?1.:-1.)).normalized();
-    const double loss=1.-.5*(lo.skin+hi.skin);
     // Adjacent holes vent pressure on the surviving chord.
     double pressure_area=1.,centre_shift=0.;
     if(wing.pierced){
@@ -192,9 +191,24 @@ SurfaceStrip surface_strip(const Structure& structure,int side,int k,double span
         };
         pressure_area=std::max(0.,pressure_area-(segment(hi_x)-segment(lo_x))/area);
     }
-    const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
-        std::sqrt((1.-wing.area_loss[k])*pressure_area);
-    return {rest,center,axis,normal,chord,loss,surviving,centre_shift};
+    // Without a through-cell the deformed frame is the pressure seal
+    // estimate. A dent can deform the frame before the skin tears.
+    const bool through=wing.pierced && std::any_of(wing.area_loss.begin(),wing.area_loss.end(),
+        [](double missing){return missing>0.;});
+    if(!through){
+        const double loss=1.-.5*(lo.skin+hi.skin);
+        const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
+            std::sqrt((1.-wing.area_loss[k])*pressure_area);
+        return {rest,center,axis,normal,chord,loss,surviving,centre_shift};
+    }
+    // The perforated grid and its neighbours already describe the
+    // leaking face. prune_span() removed disconnected cells as well.
+    // Keep the local bearing of the panel's own joints, but do not
+    // reduce pressure again for diagonal ties ending in absent cells.
+    const bool supported=part.active && !part.detached && (lo.skin>0. || hi.skin>0.);
+    const double seal=std::clamp(1.-1.12*(1.-part.mount),0.,1.);
+    const double surviving=supported?seal*std::sqrt((1.-wing.area_loss[k])*pressure_area):0.;
+    return {rest,center,axis,normal,chord,1.-surviving,surviving,centre_shift};
 }
 }
 

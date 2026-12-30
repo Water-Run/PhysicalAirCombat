@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include "wing_response.hpp"
 
 using namespace aircombat;
 namespace {
@@ -57,6 +58,88 @@ double prepare(Structure& frame,int side,double station){
     check(std::abs(edge-station)<=.5*spacing+1.e-6,"excess loss beyond the initial transverse strip");
     std::cerr<<"initial edge "<<edge<<" m, spacing "<<spacing<<" m, preparation "<<supplied<<" J\n";
     return edge;
+}
+
+// Pressure can change with an opening, a released surface or a deflection.
+// Losing long truss diagonals to an already missing tip does not pierce
+// the unbroken strips inboard of the cut.
+void residual_pressure(Terrain& terrain,int hz,int side){
+    World w("data/fdm",terrain,cruise(hz,speed));
+    auto& a=w.at(0);
+    const auto& wing=a.structure.wing_state(side);
+    const auto& opposite=a.structure.wing_state(1-side);
+    prepare(a.structure,side,reference);
+    const auto before=wing_response::area(a.structure,side);
+    const auto revision=wing.revision;
+    w.step();
+    const auto first=wing_response::area(a.structure,side);
+    w.step();
+    const auto second=wing_response::area(a.structure,side);
+    check(wing.revision==revision && before.holes==second.holes &&
+          first.material==second.material,"initial wing changed between pressure samples");
+    check(std::abs(first.effective-second.effective)<1.e-6 &&
+          second.effective>0. && second.effective<second.material,"lost pressure on intact residual wing");
+    int sealed=0,open=0,partial=0;
+    for(int k=0;k<section_count;++k){
+        const auto& force=wing.strip[k];
+        if(wing.area_loss[k]==0.){
+            check(force.fraction==1. && force.normal>0.,"intact inboard band lost pressure");
+            ++sealed;
+        }else if(wing.area_loss[k]>1.-1.e-8){
+            check(force.fraction==0. && force.normal==0.,"missing tip carried lift");
+            ++open;
+        }else{
+            check(force.fraction>0. && force.fraction<1.,"residual pressure at cut");
+            ++partial;
+        }
+        check(opposite.strip[k].fraction==1.,"transverse cut vented the other wing");
+    }
+    check(sealed && open && partial,"test needs sealed, cut and missing bands");
+    // A surviving patch of trailing edge can carry an aerodynamic load
+    // even if its hinge can no longer respond to a new control input.
+    check(wing.aileron.jammed && !opposite.aileron.jammed,"unexpected roll hinge support");
+    const auto angle=wing.aileron.angle;
+    a.input.touch.roll=side?-1.:1.;
+    for(int k=0;k<hz/5;++k)w.step();
+    check(wing.aileron.angle==angle && std::abs(opposite.aileron.angle)>radians,
+          "roll command did not distinguish surviving and lost hinges");
+}
+
+void material_paths(Terrain& terrain){
+    constexpr int outer=span_cells/2+7;
+    // The row and quantity of missing sheet are identical. The remaining
+    // chord station decides whether the outboard island can take load.
+    double same_stock=0.;
+    for(int web:{2,3}){
+        World w("data/fdm",terrain,cruise(540,speed));
+        auto& frame=w.at(0).structure;
+        wing_response::pierce(frame,0,outer,web,false);
+        const auto before=wing_response::area(frame,0);
+        if(web==2)same_stock=before.material;
+        check(before.holes==depth_cells-1 && before.material==same_stock,"different initial sheet area");
+        w.step();
+        w.step();
+        const auto& wing=frame.wing_state(0);
+        const auto after=wing_response::area(frame,0);
+        const auto& tip=wing.strip.back();
+        if(web==2)check(after.holes>before.holes && tip.fraction==0. && tip.normal==0.,
+                        "isolated sheet carried pressure");
+        else check(after.holes==before.holes && tip.fraction==1. && tip.normal>0.,
+                   "continuous spar lost its outboard load");
+    }
+    for(int row:{outer,span_cells/2-7}){
+        World w("data/fdm",terrain,cruise(540,speed));
+        auto& frame=w.at(0).structure;
+        wing_response::pierce(frame,0,row,6,true);
+        w.step();
+        w.step();
+        const auto& wing=frame.wing_state(0);
+        check(wing_response::area(frame,0).holes==1,"single-hole fixture propagated");
+        for(int k=0;k<section_count;++k){
+            const auto f=wing.strip[k].fraction;
+            check(k==row/5?f>0. && f<1.:f==1.,"local opening changed another strip's pressure");
+        }
+    }
 }
 
 struct Result {
@@ -373,6 +456,14 @@ int main(int argc,char** argv){
         Terrain terrain("data/terrain/strait.acd");
         if(argc>2){
             const std::string mode=argv[2];
+            if(mode=="response"){
+                const int hz=argc>3?std::stoi(argv[3]):540;
+                const auto duration=argc>5?std::stod(argv[5]):53.;
+                check(hz>=min_physics_hz && hz<=max_physics_hz && duration>0. && duration<=120.,
+                      "invalid response parameters");
+                wing_response::run(terrain,cruise(hz,speed),argc>4?argv[4]:"port",duration,reference,prepare);
+                return 0;
+            }
             check(mode=="trace" || mode=="pair","expected trace or pair");
             const int hz=argc>3?std::stoi(argv[3]):540;
             const double at=argc>4?std::stod(argv[4]):(mode=="pair"?-28.:reference);
@@ -383,6 +474,8 @@ int main(int argc,char** argv){
             run(terrain,hz,tas,at,duration,true,mode=="pair");
             return 0;
         }
+        for(int hz:{360,480,540,720})for(int side:{0,1})residual_pressure(terrain,hz,side);
+        material_paths(terrain);
         for(int side:{0,1})retained_tank(terrain,side);
         for(double spin:{-.7,.7})spinning_release(spin);
         for(int hz:{120,540})for(double fill:{0.,.75})for(int side:{0,1})

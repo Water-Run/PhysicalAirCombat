@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "frame_jobs.hpp"
+#include "trial_reference.hpp"
 #include "participants.hpp"
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
@@ -1454,19 +1455,50 @@ struct Session {
         return out;
     }
 
+    TrialReference reference;
+    bool rehearse(const Mission& m,const json& config){
+        // Timed test fixtures opt in. In-flight stores and legacy recordings
+        // never pass through this path. Key only on aircraft/environment:
+        // a new camera, slider, material sample or marker can reuse the run.
+        if(m.test.kind<TestConditions::Kind::cannon || !config.value("testRunIn",false))return false;
+        auto identity=config;
+        for(const auto key:{"trialSpeed","testRange","testOffset","testVertical","testAlong","testRelative",
+                "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon",
+                "testContact","trialPreset","sandbox"})identity.erase(key);
+        identity["physicsHz"]=m.physics_hz;
+        return reference.measure(identity.dump(),m,model_root,terrain,m.test.path(airframe(m.aircraft)).duration);
+    }
+
     json process(const json& request,bool recording) {
         encoded=false;
         visible.slot=-1;
         sites.clear();
         if(!request.is_object())throw std::invalid_argument("Expected request object");
         auto op=request.at("op").get<std::string>();
-        if(op=="stand")return exercise(request);
+        if(op=="stand"){reference.clear();return exercise(request);}
         if(op=="trial_path"){
             const auto m=parse_mission(request.at("config"));
             const auto path=m.test.path(airframe(m.aircraft));
             json result={{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
                          {"duration",path.duration},{"model",int(path.model)}};
             if(m.test.rounds>1)for(Vec v:m.test.pattern())result["offsets"].push_back(vector(v));
+            if(m.test.kind>=TestConditions::Kind::cannon && request.at("config").value("testRunIn",false)){
+                const bool measured=rehearse(m,request.at("config"));
+                result["rehearsed"]=measured;
+                if(measured){
+                    // The last sample is the operator's requested marker,
+                    // even for a deliberate miss. Keep the nominal line for
+                    // unambiguous editing in both orthographic projections.
+                    auto& samples=result["samples"]=json::array();
+                    const auto drift=reference.at(path.duration);
+                    result["start"]=vector(path.start+drift);
+                    result["marker"]=vector(path.start+path.velocity*path.duration);
+                    for(size_t i=0;i<=TrialReference::segments;++i){
+                        const double t=path.duration*(double(i)/TrialReference::segments);
+                        samples.push_back(vector(path.start+path.velocity*t+drift-reference.at(t)));
+                    }
+                }
+            }
             return result;
         }
         if(op=="loadout"){
@@ -1549,7 +1581,12 @@ struct Session {
         if(op=="start"){
             auto m=parse_mission(request.at("config"));
             set_physics_hz(m.physics_hz);
+            const bool measured=rehearse(m,request.at("config"));
+            if(!measured)reference.clear();
+            if(m.test.kind>=TestConditions::Kind::cannon && request.at("config").value("testRunIn",false) && !measured)
+                throw std::invalid_argument("Trial rehearsal unavailable for this starting state");
             world=std::make_unique<World>(model_root,terrain,m);
+            if(measured)reference.place(*world,m.test.path(world->at(0).spec).duration);
             encoders.reset();
             stand.reset();
             auto result=view(*world,0,!m.participants.empty() && request.value("director",false),0,visible);

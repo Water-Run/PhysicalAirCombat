@@ -151,6 +151,8 @@ var panel:Control
 var other:Node3D
 var other_id:=""
 var path:Dictionary={}
+var run_in:Button
+var rehearsal:=true
 var scrub:HSlider
 var readout:Label
 var side_view:=false
@@ -165,6 +167,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
         C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
         return
     draft=values
+    rehearsal=bool(draft.get("testRunIn",true))
     draft.physicsHz=540
     draft.testAlong=draft.get("testAlong",0.)
     draft.erase("peerPhase")
@@ -209,6 +212,9 @@ func snapshot()->Dictionary:
     for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer"]:
         if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
+    if draft.sandbox>1:
+        values["testRunIn"]=rehearsal
+        values["rehearsed"]=bool(path.get("rehearsed",false))
     return {"ok":true,"group":GROUPS[group_index][0],"preset":id,"name":PRESETS[id][0],
         "ready":not panel.get_node("LaunchTrial").disabled,"values":values,"status":summary.text}
 
@@ -226,8 +232,8 @@ func configure(args:Dictionary)->Dictionary:
             return {"ok":false,"error":"当前试验没有来弹相对速度"}
         if key in ["aircraft","testPeer"]:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
-        elif key in ["testGear","testCold"]:
-            if not v is bool:return {"ok":false,"error":"起落架和冷机状态应使用布尔值"}
+        elif key in ["testGear","testCold","testRunIn"]:
+            if not v is bool:return {"ok":false,"error":"开关应使用布尔值"}
         elif key=="trialSpeed":
             if not v in RATES:return {"ok":false,"error":"不支持的实时倍率"}
         elif key=="runway" or LIMITS.has(key):
@@ -240,6 +246,7 @@ func configure(args:Dictionary)->Dictionary:
         else:return {"ok":false,"error":"未识别的试验条件 "+str(key)}
     # Preserve the draft object shared with the menu, including on rejection.
     var prior:=draft.duplicate(true)
+    var prior_run_in:=rehearsal
     if changes.has("aircraft") and changes.aircraft!=draft.aircraft:
         _value("aircraft",changes.aircraft)
     if args.has("preset"):_apply(i)
@@ -249,6 +256,7 @@ func configure(args:Dictionary)->Dictionary:
     var result:=snapshot()
     if not result.ready:
         draft.assign(prior)
+        rehearsal=prior_run_in
         for g in GROUPS.size():
             if draft.trialPreset in GROUPS[g][1]:group_index=g
         _build()
@@ -323,6 +331,7 @@ func _gentle_entry()->void:
     draft.testPower=.16
 
 func _value(key:String,v:Variant)->void:
+    if key=="testRunIn":rehearsal=bool(v)
     if key=="testWeapon":
         if not stores.select(draft,int(v)):draft.erase("testWeapon")
         _refresh()
@@ -458,6 +467,7 @@ func _speed_number(key:String,x:float,y:float,w:float,step:float)->void:
 
 func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,step:float)->void:
     var heading:=C.label(settings,title,x,y,w,22.,15,C.MUTED)
+    if key=="testRange":heading.tooltip_text=tr("参考距离决定预演时长。图中相距为当前时刻的实际间距。")
     if SPEED_TITLES.has(key):speed_labels[key]=heading
     var b:=SpinBox.new()
     b.name=key
@@ -490,6 +500,7 @@ func _build()->void:
     other=null
     other_id=""
     scrub=null
+    run_in=null
     path.clear()
     panel=Control.new()
     C.full(self,panel)
@@ -543,6 +554,11 @@ func _build()->void:
             side_view=not side_view
             change.text="俯视" if side_view else "侧视"
             _place_pair())
+        if draft.sandbox>1:
+            run_in=C.button(panel,"轨迹预演",preview.position.x+preview.size.x-224.,above+9.,132.,32.,_toggle_rehearsal,"dark","",14)
+            run_in.name="Rehearsal"
+            run_in.toggle_mode=true
+            run_in.tooltip_text=tr("预演只校准试验初始位置。开始后按自由运动计算。")
         readout=C.label(preview,"",16.,preview.size.y-43.,230.,34.,15,C.PALE,2)
         scrub=HSlider.new()
         scrub.min_value=0.
@@ -625,7 +641,7 @@ func _build()->void:
         _number("高度差  /  m" if draft.testPair else "垂直偏移  /  m","testVertical",right,y,half,-60.,60.,.05)
         y+=row
         if draft.testPair:_number("交会前置时间  /  s","testLead",0.,y,half,.1,4.,.025)
-        else:_number("初始距离  /  m","testRange",0.,y,half,1.,1000.,.5)
+        else:_number("参考距离  /  m","testRange",0.,y,half,1.,1000.,.5)
         _number("沿航迹偏移  /  m","testAlong",right,y,half,-60.,60.,.05)
         y+=row
         right=0.
@@ -645,15 +661,33 @@ func _build()->void:
 func _settle_preview()->void:
     if is_inside_tree() and is_instance_valid(studio) and preview.visible:_redraw()
 
+func _toggle_rehearsal()->void:
+    rehearsal=not rehearsal
+    draft.testRunIn=rehearsal
+    _refresh()
+
+# Changing the sample position does not require a new aircraft or private
+# flight instance. Keep model and count in this key for the equipment view.
+func _aircraft_pose(cfg:Dictionary)->Dictionary:
+    var key:=cfg.duplicate()
+    if int(key.get("sandbox",0))>1:
+        for setting in ["testOffset","testVertical","testAlong","testRange","testAzimuth",
+                "testElevation","testDirection","testRunIn","testRelative","testRoundDensity"]:
+            key.erase(setting)
+    return key
+
 func _preview_frame()->bool:
     var cfg:=conditions()
     cfg.erase("trialSpeed")
-    if cfg!=pose_key:
-        var frame:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
+    if initial.is_empty() or _aircraft_pose(cfg)!=_aircraft_pose(pose_key):
+        # Only the initial aircraft pose is needed here. Rehearsal lives
+        # in trial_path, so an interrupted run still leaves an editable page.
+        var pose_config:=cfg.duplicate()
+        pose_config.erase("testRunIn")
+        var frame:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":pose_config})))
         if not frame.get("ok",false) or frame.get("tick",-1)!=0:return false
         if draft.testPair and frame.peers.is_empty():return false
         initial=frame
-        pose_key=cfg
         if number_boxes.has("testHeight"):
             var agl_box:SpinBox=number_boxes.testHeight
             var final_leg:bool=cfg.get("testTouchdown",false) or cfg.has("testFinalDistanceM")
@@ -661,6 +695,7 @@ func _preview_frame()->bool:
             agl_box.set_value_no_signal(float(frame.state.agl) if final_leg else draft.testHeight)
             agl_box.editable=not final_leg
             agl_box.tooltip_text="由跑道与飞机几何计算，选择自定义可修改高度" if final_leg else ""
+    pose_key=cfg
     var pose:Dictionary=initial.own
     if studio.subject!=pose.id:
         if is_instance_valid(studio.rig):
@@ -687,12 +722,18 @@ func _refresh()->void:
     elif draft.testPair and absf(draft.testPeerSink)>draft.testPeerSpeed*.97:
         issue="对象机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.sandbox>1 and draft.testRange>draft.testRelative*9.:
-        issue="初始距离过大，请缩短距离或提高相对速度。"
+        issue=tr("预演时长超过 9 秒，请缩短参考距离或提高相对速度。")
     if issue.is_empty() and not _preview_frame():issue="无法读取初始状态，请检查试验条件和挂载。"
+    if is_instance_valid(run_in):
+        run_in.text=tr("轨迹预演") if rehearsal else tr("匀速布置")
+        run_in.set_pressed_no_signal(rehearsal)
+        C.skin(run_in,"selected" if rehearsal else "dark")
     if is_instance_valid(scrub) and issue.is_empty():
         path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
         if not path.get("ok",false):
             issue="请检查试验条件和型号。"
+        elif draft.sandbox>1 and rehearsal and not path.get("rehearsed",false):
+            issue=tr("预演未完成，请检查飞行状态或关闭预演。")
         elif draft.sandbox>2 and int(path.get("model",-1))!=int(draft.testWeapon):
             issue="预览型号与所选型号不一致，试验未启动。"
         elif not _prepare_other():
@@ -778,14 +819,25 @@ func _redraw()->void:
     preview.queue_redraw()
     preview.get_meta("overlay").queue_redraw()
 
+func _fit_line(value:String,space:float)->int:
+    var px:=15
+    while px>11 and C.font(2).get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>space:px-=1
+    return px
+
+func _track_point(at:float)->Vector3:
+    var samples:Array=path.get("samples",[])
+    if samples.size()<2:return RIG.vec(path.start).lerp(relative_marker,at)
+    var frame:=clampf(at,0.,1.)*float(samples.size()-1)
+    var i:=mini(floori(frame),samples.size()-2)
+    return RIG.vec(samples[i]).lerp(RIG.vec(samples[i+1]),frame-float(i))
+
 func _place_pair()->void:
     if not path.get("ok",false) or not is_instance_valid(other):return
-    # The preview uses the initial velocities only. It never advances a
-    # running trial or predicts a contact, fracture or detonation.
     var line:=RIG.vec(path.velocity)
-    var start:=RIG.vec(path.start)
-    relative_marker=start+line*float(path.duration)
-    var point:=start.lerp(relative_marker,scrub.value)
+    relative_marker=RIG.vec(path.marker) if path.has("marker") else RIG.vec(path.start)+line*float(path.duration)
+    var point:=_track_point(scrub.value)
+    if path.get("rehearsed",false):
+        line=_track_point(scrub.value+.01)-_track_point(scrub.value-.01)
     var centre:=point*.5
     other.position=point
     if not draft.testPair:other.basis=Basis(Quaternion(Vector3.FORWARD,line.normalized()))
@@ -799,7 +851,9 @@ func _place_pair()->void:
     if drag_state.is_empty():
         studio.camera.look_at_from_position(centre+(Vector3.RIGHT if side_view else Vector3.UP)*height,centre,Vector3.UP if side_view else Vector3.LEFT)
         studio.camera.set_orthogonal(extent,.03,height*2.)
-    readout.text="匀速预览   %.2f / %.2f s"%[scrub.value*path.duration,path.duration]
+    var status:=tr("无接触预演") if path.get("rehearsed",false) else tr("匀速预览")
+    readout.text=status+"   %.2f / %.2f s"%[scrub.value*path.duration,path.duration]
+    readout.add_theme_font_size_override("font_size",_fit_line(readout.text,readout.size.x-3.))
     _redraw()
 
 func conditions()->Dictionary:
@@ -809,6 +863,8 @@ func conditions()->Dictionary:
     params.erase("startPreset")
     params.erase("airStart")
     params.players=1
+    if int(draft.sandbox)>1:params.testRunIn=rehearsal
+    else:params.erase("testRunIn")
     params.assistLevel=0
     params.assist=false
     params.wearMode=0
@@ -881,10 +937,16 @@ func _overlay(target:Control)->void:
     var bounds:=Rect2(10.,51.,target.size.x-20.,target.size.y-102.)
     var projection:="侧视" if side_view else "俯视"
     var label:=DESIGN.short_name(draft.testPeer) if draft.testPair else DESIGN.store_title(int(path.model))
-    var caption:=projection+"   /   本机 "+DESIGN.short_name(draft.aircraft)
-    var start:=maxf(227.,C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+37.)
-    target.draw_string(C.font(2),Vector2(15.,27.),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
-    target.draw_string(C.font(2),Vector2(start,27.),label+"   ·   相距 %.1f m"%other.position.length(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
+    var caption:=tr(projection)+"   /   "+tr("本机")+" "+DESIGN.short_name(draft.aircraft)
+    var separation:=tr("相距")+" %.1f m"%other.position.length()
+    var sample:=label+"   ·   "+separation
+    var text_space:=target.size.x-(255. if is_instance_valid(run_in) else 114.)
+    var px:=_fit_line(caption+"    "+sample,text_space)
+    var start:=C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+35.
+    if C.font(2).get_string_size(sample,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+start>text_space+15.:
+        sample=separation
+    target.draw_string(C.font(2),Vector2(15.,29.),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px,C.PALE)
+    target.draw_string(C.font(2),Vector2(start,29.),sample,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
     if not draft.testPair and (path.model==1 or studio.camera.size>90.):target.draw_circle(p,4.,color,false,1.5,true)
     for offset in path.get("offsets",[]):
         var shift:=RIG.vec(offset)
@@ -892,7 +954,27 @@ func _overlay(target:Control)->void:
         target.draw_circle(_screen(relative_marker+shift),1.6,Color(color,.76))
     var dir:=p.direction_to(t)
     var arrow:=minf(p.distance_to(t)-8.,124.)
-    if arrow>16.:
+    if path.get("rehearsed",false) and arrow>16.:
+        # Reserve the endpoint for the draggable marker. The large arrow
+        # follows the local tangent, the finer dashes continue to the mark.
+        var pts:=PackedVector2Array()
+        for j in 33:pts.append(_screen(_track_point(lerpf(scrub.value,1.,j/32.))))
+        for j in range(0,32,2):
+            target.draw_line(pts[j],pts[j+1],Color(color,.68),1.5,true)
+        var stem:=p
+        var left:=arrow
+        for j in range(1,33):
+            var d:=stem.distance_to(pts[j])
+            if d<.001:continue
+            dir=stem.direction_to(pts[j])
+            if d>=left:
+                var end:=stem+dir*left
+                for sign_ in [-1.,1.]:
+                    target.draw_line(end,end-dir*9.+dir.orthogonal()*sign_*5.,color,2.,true)
+                break
+            stem=pts[j]
+            left-=d
+    elif arrow>16.:
         var end:=p+dir*arrow
         target.draw_dashed_line(p,end,color,1.5,5.)
         for sign_ in [-1.,1.]:
@@ -961,6 +1043,8 @@ func _begin_shift(point:Vector2)->bool:
         "factor":camera.size/preview.size.y,"camera":camera.global_basis,"axes":_axes().transposed(),
         "rotate":handle!="target","start":other.position,"target":relative_marker,"center":center,
         "lever":clampf((point-t).dot(center-t)/maxf(.01,center.distance_squared_to(t)),.08,1.)}
+    if path.get("rehearsed",false) and handle=="rod":
+        drag_state.free_line=-RIG.vec(path.velocity)*float(path.duration)*(1.-scrub.value)
     preview.mouse_default_cursor_shape=Control.CURSOR_DRAG
     return true
 
@@ -979,6 +1063,7 @@ func _shift(point:Vector2)->void:
         # moved in the current projection. Undo the preview time fraction
         # and the grip's position along the stem, then invert the attitude.
         var ray:Vector3=drag_state.start-drag_state.target+world_delta/float(drag_state.lever)
+        if drag_state.has("free_line"):ray=drag_state.free_line+world_delta/float(drag_state.lever)
         if ray.length()<.001:return
         var local:=RIG.orientation([draft.testBank,draft.testPitch,0.]).transposed()*ray
         if Vector2(local.x,local.z).length()>.0001:

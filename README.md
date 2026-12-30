@@ -2,7 +2,7 @@
 
 PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
-[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[2026.12.30.0](docs/2026.12.30.0.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
+[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[2026.12.30.1](docs/2026.12.30.1.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 

@@ -212,8 +212,32 @@ func settings(preferences:Dictionary) -> void:
     get_viewport().use_taa=quality>=1 and preferences.get("taa",true)
     get_viewport().scaling_3d_scale=clampf(preferences.get("resolution",1.),.55,1.25)
 
-func _prepare(p:Dictionary,pilot:bool=false) -> RIG:
+# Only the planner can retain inactive display models. A sortie gets
+# a clean slot registry. Hidden models never participate in flight or replay.
+var _display_pool:Dictionary={}
+
+func release_previews()->void:
+    for item in _display_pool.values():item.queue_free()
+    _display_pool.clear()
+
+func _prepare(p:Dictionary,pilot:bool=false,planner:=false) -> RIG:
     var index:=int(p.slot)
+    if planner and index==slot and aircraft.has(index) and aircraft[index].id!=p.id:
+        var old:RIG=aircraft[index]
+        old.hide()
+        old.process_mode=Node.PROCESS_MODE_DISABLED
+        _display_pool[old.id]=old
+        aircraft.erase(index)
+        if _display_pool.has(p.id):
+            var cached:RIG=_display_pool[p.id]
+            _display_pool.erase(p.id)
+            cached.process_mode=Node.PROCESS_MODE_INHERIT
+            aircraft[index]=cached
+        # Bound GPU and scene memory even when scanning the whole fleet.
+        while _display_pool.size()>2:
+            var victim:String=_display_pool.keys()[0]
+            _display_pool[victim].queue_free()
+            _display_pool.erase(victim)
     if aircraft.has(index) and aircraft[index].id==p.id:
         var old:RIG=aircraft[index]
         var selected:=int(p.get("livery",0))
@@ -382,7 +406,7 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
         if not frame.get("lightning",[]).is_empty() or precipitation.rain.visible:
             precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
 
-func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.)->void:
+func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false)->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
     recorded_fields=frame.get("recorded_fields",{})
@@ -434,7 +458,10 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
         deck_fill.position=camera.optics_origin+ownship.basis*Vector3(-.089,.025,.027)
         deck_fill.light_color=Color("edede3") if air.day>.3 else Color("faa360")
         deck_fill.light_energy=.123*air.day+.021*float(p.get("panelLights",s.powered))
-    fx.sync(frame,geo,aircraft,ownship,camera,dt)
+    # Stand previews have airspeed but never translate through the air.
+    # Accumulating time samples here piles a flight trail onto a single spot.
+    fx.visible=not stationary_preview
+    if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
     precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
     if enable_audio and not packet.is_empty():

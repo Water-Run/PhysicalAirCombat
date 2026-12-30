@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--planner-switch-qa" in app.arguments:
+        await _planner_switch()
+        return
     if "--livery-plan-qa" in app.arguments:
         await _paint_check()
         return
@@ -747,6 +750,11 @@ func _rate_sample(hz:int,seconds:int)->void:
 
 func _trial(which:int)->void:
     if not ensure(which>=0 and which<preload("res://sandbox.gd").PRESETS.size(),"unknown trial"):return
+    for arg in app.arguments:
+        if arg.begins_with("--ui-language="):
+            app.preferences.language=arg.trim_prefix("--ui-language=")
+            app._save_settings()
+            app.home.redraw_page()
     var craft:="J-7G" if which in [1,4,5] else "F-20"
     app.home._select_model(craft)
     app.selection.loadout=3
@@ -765,6 +773,27 @@ func _trial(which:int)->void:
             editor._value("aircraft",model)
             editor._build()
     if not ensure(int(editor.draft.physicsHz)==540,"sandbox clock drift"):return
+    if "--trial-rehearsal-qa" in app.arguments:
+        var toggle:Button=editor.panel.get_node("Rehearsal")
+        if not ensure(toggle.button_pressed and editor.path.get("rehearsed",false),"missing rehearsal"):return
+        editor.number_boxes.testRange.value=300.
+        var marker:Vector3=editor.relative_marker
+        var velocity:Array=editor.path.velocity.duplicate()
+        editor.scrub.value=1.
+        if not ensure(editor.other.position.distance_to(marker)<.001,"end of path drift"):return
+        editor.scrub.value=.8
+        toggle.pressed.emit()
+        if not ensure(not editor.conditions().testRunIn and not editor.path.has("samples"),"linear trial"):return
+        toggle.pressed.emit()
+        if not ensure(editor.conditions().testRunIn and editor.path.velocity==velocity and
+                editor.relative_marker.distance_to(marker)<.001,"changed nominal setup"):return
+        editor.side_view=true
+        editor._place_pair()
+        await grab("trial-rehearsal-profile",8)
+        editor.side_view=false
+        editor._place_pair()
+        await grab("trial-rehearsal-plan",8)
+        print("PREVIEW REHEARSAL ",editor.draft.aircraft," ",editor.path.samples.size()," points, time ",editor.path.duration)
     await grab("trial-%d"%which,8)
     editor.panel.get_node("LaunchTrial").pressed.emit()
     for i in 3600:
@@ -841,7 +870,8 @@ func _trial(which:int)->void:
     viewer.control(key_mode)
     key_mode.pressed=false
     viewer.control(key_mode)
-    if not ensure(app.flight.ownship.mode==4 and viewer.frame.tick==pause_tick,"replay model key moved paused tick"):return
+    if not ensure(app.flight.ownship.mode==6,"replay first tap must show material stress"):return
+    if not ensure(viewer.frame.tick==pause_tick,"replay model key moved paused tick"):return
     key_mode.pressed=true
     viewer.control(key_mode)
     key_mode.pressed=false
@@ -3022,3 +3052,31 @@ func _paint_check()->void:
     if not ensure(tape.rerun_config().get("livery",0)==2,"rerun changed livery"):return
     print("PAINT PLAN COMPLETE")
     app._quit(0 if app.error_count==0 else 1)
+
+func _planner_switch()->void:
+    app.preferences.live_weather=false
+    app.live_weather=false
+    app.selection.merge({"scenario":0,"startPreset":"high","runway":0,"weather":1,"hour":16.5},true)
+    app.home._select_model("B737-800")
+    app._plan_changed("startPreset")
+    app.home.preview_display=5
+    app._preview_display(5)
+    var cam=app.flight.camera
+    cam.azimuth=-2.10
+    cam.elevation=.37
+    cam.force_sync=true
+    await grab("plan-xray",24)
+    print("PLANNER FX ",app.frame.state.get("contrails",[])," sources ",app.flight.fx.tracks.keys()," display ",app.flight.ownship.mode," altitude ",app.frame.own.position[2])
+    if not ensure(not app.flight.fx.visible and app.flight.fx.tracks.is_empty(),"stationary view left wake trails"):return
+    for id in ["J-10A","B737-800","J-10A","B737-800","F-20","J-10A","B737-800"]:
+        var begin:=Time.get_ticks_usec()
+        app.home._select_model(id)
+        var after:=Time.get_ticks_usec()
+        await RenderingServer.frame_post_draw
+        var drawn:=Time.get_ticks_usec()
+        if not ensure(app.flight.ownship.id==id and app.flight.ownship.mode==5,"preview mismatch "+id):return
+        print("PLANNER SWITCH ",id," cpu_ms ",(after-begin)/1000.," frame_ms ",(drawn-begin)/1000.)
+        for k in 3:await RenderingServer.frame_post_draw
+    if not ensure(app.flight._display_pool.size()<=2,"unbounded preview cache"):return
+    print("PLANNER SWITCH COMPLETE")
+    app._quit()
