@@ -11,6 +11,37 @@ using namespace aircombat;
 namespace {
 void check(bool ok, const char* msg) { if(!ok)throw std::runtime_error(msg); }
 
+void wing_box(){
+    const auto& spec=airframe("Su-15TM");
+    const auto& root=spec.plan.ribs[0];
+    const double span=spec.plan.ribs[spec.plan.count-1].span-root.span;
+    const auto alloy=section_material(spec,RootL);
+    auto measure=[&](double g,double fuel,double lift_scale){
+        FlightState f;
+        f.mass_kg=spec.dry_mass+.75*spec.fuel_capacity_kg;
+        f.tanks_kg={fuel,fuel,0.};
+        f.nz=g;
+        f.aero_normal_n=lift_scale*g*f.mass_kg*gravity;
+        ElasticAirframe model(spec);
+        model.equilibrate(f,{});
+        return model.state().wing[0];
+    };
+    const auto level=measure(1.,0.,1.);
+    const auto loaded=measure(3.,0.,1.);
+    const auto idle=measure(1.,0.,0.);
+    const auto wet=measure(1.,.225*spec.fuel_capacity_kg,0.);
+    const auto reverse=measure(-1.,0.,1.);
+    const auto strain=[&](const WingFlex& w){return 1.5*.79*root.depth*w.bend_m/(span*span);};
+    const double design=ElasticAirframe::design_moment(spec);
+    check(std::abs(level.root_moment_nm*spec.limit_g-design)<1.e-5,"lift moment changed with calibration");
+    check(level.bend_m>0. && strain(level)*alloy.young<alloy.yield,"level flight yielded an intact box");
+    check(std::abs(loaded.bend_m-3.*level.bend_m)<1.e-7,"pre-yield displacement saturated");
+    check(std::abs(reverse.bend_m+level.bend_m)<1.e-7,"linear response to reversed moment");
+    check(wet.bend_m<idle.bend_m && idle.bend_m<0.,"weight-only sag");
+    std::cout<<"Su-15TM static 1 g / 3 g deflection "<<level.bend_m<<" / "<<loaded.bend_m
+             <<" m, cap strain "<<strain(level)<<", static fuel increment "<<wet.bend_m-idle.bend_m<<" m\n";
+}
+
 void liner(){
     const auto& spec=airframe("B737-800");
     const auto& tip=spec.plan.ribs[spec.plan.count-1];
@@ -111,6 +142,6 @@ void run(const char* id) {
 
 int main(int argc, char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try {for(const char* id: {"F-20","MiG-29A","F-5E"})run(id);liner();}
+    try {for(const char* id: {"F-20","MiG-29A","F-5E"})run(id);liner();wing_box();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

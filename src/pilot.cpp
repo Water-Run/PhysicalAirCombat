@@ -215,7 +215,7 @@ void World::decide(AircraftSlot& a){
         // contact on the edge of the field of view.
         if(!chosen->visual || turn_error>14.)v.mode=Mode::search;
         if(v.selected_weapon()==Weapon::none || (v.selected_weapon()==Weapon::gun &&
-                std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded && !mount.tank();})))
+                std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded && mount.selectable();})))
             v.cycle_weapon();
         v.armed=practice && !chosen->shared;
         const Weapon selected_w=v.selected_weapon();

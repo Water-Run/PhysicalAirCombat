@@ -3,7 +3,7 @@
 // and switch layout is a period-informed interpretation, not a surveyed tub.
 import * as T from "three";
 import {flightCrew,retainers} from "./flight_crew";
-import {batch,box,bulb,canvas,color,disc,group,line,loft,quad,rect,ring,rod,sectionPoint,station,
+import {batch,box,bulb,canvas,color,disc,group,hoop,line,loft,quad,rect,ring,rod,sectionPoint,station,
         texture,type Station,type V} from "./geometry";
 import {screen,ShenyangFinish} from "./shenyang_finish";
 import {smoothLoft} from "./sections";
@@ -16,7 +16,11 @@ const pilot:V=[0,profile.eye_m[2],profile.eye_m[0]];
 const crown=smoothLoft(shell.hood as Station[],6);
 const rows:Station[]=crown.map(([z,w,lo,hi])=>[z,w,2*lo-hi,hi]);
 const bow=-6.694,rake=.267,frontEnd=bow-.028,hoodStart=bow+.028,hoodEnd=-5.371;
-const hingeAxis:V=[0,.98,-5.357];
+// The crown of the rear bow turns on a transverse journal. Setting it
+// below the seal would cause the top of the hood to sweep into the spine.
+const hingeAxis:V=[0,1.036,-5.327];
+const returnEnd=-5.343,sealStart=-5.340;
+const spineFront=shell.spine[0] as Station;
 const arc:[number,number]=[-Math.PI/2,Math.PI/2];
 
 function named(m:T.MeshStandardMaterial,name:string){
@@ -91,13 +95,13 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
       }
     }
     const support=group(shell,"hood bearing");
-    const trunnion=group(support,"trunnion",[s*.061,pin[1],pin[2]]);
-    rod(trunnion,p.blueSteel,[-.019,0,0],[.019,0,0],.019,.019,20,true);
-    rod(trunnion,p.steel,[-.019,0,0],[.019,0,0],.013,.013,20,true);
-    for(const x of [-.019,.019])
-      ring(trunnion,p.bright,[x,0,0],.016,.0028,20).rotation.y=Math.PI/2;
-    rod(support,p.steel,[s*.094,.825,-5.298],[s*.061,pin[1]-.016,pin[2]],.021,.011);
-    rod(hinge,p.steel,[s*.108,0,0],[s*.103,.043,-.022],.011,.013);
+    const trunnion=group(support,"trunnion",[s*.052,pin[1],pin[2]]);
+    rod(trunnion,p.blueSteel,[-.018,0,0],[.018,0,0],.014,.014,20,true);
+    for(const x of [-.016,.016])
+      ring(trunnion,p.bright,[x,0,0],.013,.0017,20).rotation.y=Math.PI/2;
+    rod(support,p.steel,[s*.062,.968,-5.296],[s*.052,pin[1]-.009,pin[2]],.019,.011);
+    rod(hinge,p.steel,[s*.086,0,0],[s*.097,-.005,-.044],.01,.012);
+    rod(hinge,p.steel,[s*.074,0,0],[s*.098,0,0],.013,.013,16);
     if(inside){
       // Both mirrors ride on the moving bow. Use the same raked
       // section as the hood frame, never a floating rectangle in eye space.
@@ -121,14 +125,42 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
   frame(front,frontEnd,.016);
   frame(hood,hoodStart,.018);
   frame(hood,hoodEnd,.023);
-  rod(hinge,p.steel,[-.123,0,0],[.123,0,0],.009,.009,24);
+  rod(hinge,p.steel,[-.101,0,0],[.101,0,0],.009,.009,24);
+  const trailing=station(rows,returnEnd);
+  const fair=(z:number):Station=>{
+    const [_,w,low,high]=station(rows,z);
+    return [z,w+.003,low-.002,high+.002];
+  };
+  // The movable return ends at the gasket. Follow the same sections in
+  // both cockpit models so the eye view sees the back of the real rim.
+  const surround=inside?p.cockpit:p.plain;
+  loft(hood,surround,[fair(hoodEnd-.013),fair(hoodEnd),fair(returnEnd)],48,arc);
+  hoop(hood,p.dark,trailing,.0026,...arc,48);
   const aft=group(shell,"rear bulkhead");
-  const cap=disc(aft,inside?p.cockpit:p.dark,[0,.78,-5.296],1.,58);
+  const mating:Station=[sealStart,trailing[1],trailing[2],trailing[3]];
+  const through:Station=[sealStart+.009,trailing[1],trailing[2],trailing[3]-.003];
+  loft(aft,p.dark,[mating,through],48,arc);
+  loft(aft,surround,[through,spineFront],48,arc);
+  const cap=disc(aft,inside?p.cockpit:p.dark,[0,(mating[2]+mating[3])*.5,sealStart+.002],1.,64);
   cap.rotation.y=Math.PI;
-  cap.scale.set(.348,.219,1.);
+  cap.scale.set(mating[1],(mating[3]-mating[2])*.5,1.);
   for(const s of [-1,1]){
-    box(aft,p.cockpit,[s*.19,.802,-5.305],[.122,.149,.017],.008);
-    for(let j=0;j<5;j++)box(aft,p.dark,[s*.19,.769+j*.017,-5.315],[.086,.008,.004]);
+    // Rounded feet close the junction between the transverse frame and
+    // the moving longitudinal seals. The stationary return starts aft
+    // of the split, preserving clearance as the canopy lifts.
+    const shoe=(z:number,w:number):Station=>{
+      const [_,x,lo,hi]=station(rows,z),y=(lo+hi)*.5;
+      return [z,w,y-.037,y+.008,s*(x+(inside?.02:.012)),.62];
+    };
+    loft(hood,surround,[shoe(hoodEnd-.02,.018),shoe(hoodEnd,.023),shoe(returnEnd,.021)],22);
+    loft(aft,p.dark,[shoe(sealStart,.02),shoe(through[0],.019)],22);
+    loft(aft,surround,[shoe(through[0],.019),shoe(spineFront[0],.007)],22);
+    const edge=(r:Station,d:number):V=>[s*r[1],(r[2]+r[3])*.5-d,r[0]];
+    const side=[edge(through,0),edge(spineFront,0),edge(spineFront,.121),edge(through,.095)] as [V,V,V,V];
+    if(s<0)side.reverse();
+    quad(aft,surround,side);
+    box(aft,p.cockpit,[s*.19,.802,sealStart-.007],[.122,.149,.017],.008);
+    for(let j=0;j<5;j++)box(aft,p.dark,[s*.19,.769+j*.017,sealStart-.017],[.086,.008,.004]);
   }
   return state=>{hinge.rotation.x=state.canopy*.72;};
 }

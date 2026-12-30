@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 using namespace aircombat;
@@ -538,6 +540,53 @@ void transverse_pass(Terrain& atlas){
       check(released,"no forward section released across the transverse sweep");
     }
 }
+// Optional CPU microbenchmark. Run the same two skins over 64 relative
+// positions, twice. Native frames, disk and graphics are outside the timer.
+void contact_cost(Terrain& terrain){
+    using Clock=std::chrono::steady_clock;
+    auto report=[](std::vector<double>& samples){
+        if(samples.empty()){std::cout<<" -";return;}
+        std::sort(samples.begin(),samples.end());
+        std::cout<<' '<<samples[samples.size()/2]<<'/'<<samples[95*samples.size()/100];
+    };
+    for(const auto& [first,second]:std::array<std::pair<const char*,const char*>,3>{{
+        {"F-15C","J-12"},{"B737-800","An-22"},{"MiG-29A","B737-800"}}}){
+        Mission m;
+        m.aircraft=first;m.loadout=3;m.weather=Weather::clear;m.physics_hz=540;
+        m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+        auto& t=m.test;
+        t.kind=TestConditions::Kind::flight;t.height=1250.;t.speed=230.;t.sink=0.;t.pitch=1.;t.offset=7.;
+        t.crossing=true;t.peer=TestConditions::Peer{second,276.,0.,90.,0.,1.,.09};
+        World w("data/fdm",terrain,m);
+        w.advance(12);
+        const auto& a=w.at(0);const auto& b=w.at(1);
+        auto p=Motion::flight(a.flight),q=Motion::flight(b.flight);
+        const auto origin=q.pos;
+        const auto path=q.velocity-p.velocity;
+        std::vector<double> skin,clear,touch;
+        double checksum=0.;
+        int count=0;
+        for(int i=0;i<128;++i){
+            q.pos=(path*(.035+.061*(i%64)/63.)).added_to(origin);
+            const auto before=Clock::now();
+            const auto x=collision_skin(a.structure,a.flight,0.);
+            const auto y=collision_skin(b.structure,b.flight,0.);
+            const auto middle=Clock::now();
+            const auto contacts=manifold(p,x,q,y,1./1440.);
+            const auto end=Clock::now();
+            skin.push_back(std::chrono::duration<double,std::micro>(middle-before).count());
+            (contacts.empty()?clear:touch).push_back(std::chrono::duration<double,std::micro>(end-middle).count());
+            for(const auto& e:contacts){
+                checksum+=e.arm_a.dot(e.arm_b)+e.fraction+e.duration_s+e.id_a+e.id_b+e.normal.z;
+                ++count;
+            }
+        }
+        std::cout<<first<<'/'<<second<<" contacts "<<count<<" checksum "<<std::setprecision(16)<<checksum
+                 <<std::setprecision(5)<<" median/p95 us (skin, miss, hit)";
+        report(skin);report(clear);report(touch);
+        std::cout<<'\n';
+    }
+}
 void midair(Terrain& atlas){
     auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
@@ -883,6 +932,10 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
+    if(argc>2 && std::string_view(argv[2])=="timing"){
+        contact_cost(t);
+        return 0;
+    }
     if(argc>2 && std::string_view(argv[2])=="encounters"){
         for(auto fun:{partition,local_response,liner_trial,pierced_frame,transverse_pass})try{fun(t);}
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}

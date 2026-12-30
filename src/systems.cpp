@@ -618,7 +618,7 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
     const double lower=std::min(rpm[0],rpm[1]);
     if(common)rpm.fill(std::max(rpm[0],rpm[1]));
     if(spec_.engine_count==1)rpm[1]=rpm[0];
-    const bool backup=common && lower>=85. && state_.hydraulic[0]<10./21. &&
+    const bool backup=!service_cart_ && common && lower>=85. && state_.hydraulic[0]<10./21. &&
         state_.hydraulic[1]<10./21. && state_.feed[0]>.5 && state_.feed[1]>.5;
     auto& ctrl=state_.controls;
     const Accumulator accumulator(spec_);
@@ -647,7 +647,12 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
         // A stalled accessory drive supplies nothing. A windmilling rotor
         // can still turn the pump, with poor low-speed volumetric efficiency.
         const double speed=std::clamp(rpm[i]/60.,0.,1.32);
-        const double volume=1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
+        // The stand disconnects the accessory drive and connects a
+        // regulated external pump to each circuit. Model the cart at
+        // nominal pump flow. It still draws from the finite reservoir
+        // and supplies only what the regulator and actuators admit.
+        const double volume=service_cart_?1.08*scale*health:
+            1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
         const double emergency=(backup && i==1)?.12*scale*health:0.;
         const double leak=scale*(.0048*pressure+1.65*(1.-health)*std::sqrt(pressure));
         // Internal bypass returns to the reservoir. Only an actual
@@ -831,7 +836,11 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         // engine map already accounts for inlet losses.
         constexpr double travel=.411,area=.207*.282,arm=.141;
         for(int i=0;i<2;++i){
-            const double draw=unit((f.engines[i].n2-20.)/72.)*unit(damage.engine_health[i]);
+            // The drive command and actual spool speed already reflect
+            // engine derating. A surviving compressor still draws through
+            // its duct. A failed drive can coast without useful suction.
+            const double draw=state_.engines[i].blocked==Inhibit::damaged?0.:
+                unit((f.engines[i].n2-20.)/72.);
             auto& inlet=state_.intake[i];
             const double deficit=unit(draw*draw/(1.+2.*inlet.ramp)-f.qbar_pa/1900.);
             inlet.depression+=(-std::expm1(-fixed_dt*18.))*(deficit-inlet.depression);

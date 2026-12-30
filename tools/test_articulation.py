@@ -10,6 +10,7 @@ import numpy as np
 
 import articulation as art
 import crossing
+import model_guard
 import verify_fleet
 
 
@@ -56,6 +57,25 @@ def fixture(moving, reverse=False, legacy=False):
 
 
 class ArticulationTests(unittest.TestCase):
+    def test_wing_bearing_uses_independent_rail_samples(self):
+        cover=node("hinged door",part=14)
+        cover["props"]["motion"]={"door_axis":[0,0,1]}
+        leg={"pivot":[-2,0,.8]}
+        # Uniform support shift. Body height, wheelbase and control
+        # commands are fixed. Only the recorded edge displacements vary.
+        curve=[0,375,0]*22
+        rows=[{"rails":[curve,[0]*66],"legs":[0,t,0]} for t in (0.,.5,1.)]
+        shift,turn=model_guard.wing_bearing("Lightning-F6",leg,1,[cover],rows)
+        np.testing.assert_allclose(shift[:,1],[.0375,.01875,0.])
+        np.testing.assert_allclose(turn,np.tile(np.eye(3),(3,1,1)),atol=1.e-8)
+        rows[0]["rails"][0]=[0,0,0,0,200,0]*11
+        _,turn=model_guard.wing_bearing("Lightning-F6",leg,1,[cover],rows)
+        self.assertGreater(turn[0,1,2],0)
+        np.testing.assert_allclose(np.linalg.det(turn),np.ones(3),atol=1.e-7)
+        rows[0]["rails"]=[]
+        with self.assertRaises(ValueError):
+            model_guard.wing_bearing("Lightning-F6",leg,1,[cover],rows)
+
     def test_legacy_visibility_path(self):
         entry, = fixture(False, legacy=True)
         self.assertEqual(entry["kind"], "forward")

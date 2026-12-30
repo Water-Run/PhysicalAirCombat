@@ -80,6 +80,67 @@ struct Bench {
     }
 };
 
+void service_cart(){
+    const int save=physics_hz;
+    for(const char* id:{"Lightning-F6","Su-15TM","MiG-29A"})for(int hz:{120,540}){
+        set_physics_hz(hz);
+        Bench b(id);
+        b.flight.engines={};
+        b.command.run.fill(false);
+        b.flight.tas_mps=b.flight.cas_mps=b.flight.qbar_pa=0.;
+        const auto& s=b.system.state();
+        const auto initial=s.hydraulics.inventory_l;
+        // Drain the accumulator first. Connecting the supply must not
+        // teleport the piston or refill a failed line through the bypass.
+        for(int i=0;i<4*hz;++i)b.step(.65,.2);
+        check(!s.generator && b.system.gear_pressure()<.01,"stopped engine invented ground pressure");
+        b.system.connect_service_cart(true);
+        check(b.system.gear_pressure()<.01,"connecting cart instantly reset pressure");
+        double delivered=0.;
+        for(int i=0;i<2*hz;++i){
+            b.step(.15,.1);
+            delivered+=s.hydraulics.pump_w[0]*fixed_dt;
+        }
+        check(delivered>0. && !s.generator && b.system.gear_pressure()>.99 &&
+              s.hydraulics.inventory_l==initial,"external pump volume, source or regulator");
+        b.damage.hydro_health[0]=0.;
+        for(int i=0;i<3*hz;++i)b.step(.1);
+        check(s.hydraulic[0]<.01 && s.hydraulic[1]>.99,"cart bypassed severed circuit");
+        b.system.connect_service_cart(false);
+        for(int i=0;i<4*hz;++i)b.step(.5);
+        check(s.pump_l_s[1]==0. && s.hydraulic[1]<.01,"cart pressure retained after disconnect");
+        std::cout<<id<<" "<<hz<<" Hz cart work "<<delivered<<" J, residual "
+                 <<b.fluid_error<<" J and "<<b.volume_error<<" L\n";
+    }
+    set_physics_hz(save);
+}
+
+void auxiliary_ducts(){
+    const int save=physics_hz;
+    for(int hz:{120,480,540}){
+        set_physics_hz(hz);
+        auto inlet=[&](double left,double right,double pressure){
+            Bench b("J-8I");
+            b.flight.qbar_pa=pressure;
+            for(auto& engine:b.flight.engines)engine.n2=74.52;
+            b.damage.engine_health[0]=left;
+            b.damage.engine_health[1]=right;
+            for(int i=0;i<hz;++i)b.step();
+            const auto& ducts=b.system.state().intake;
+            return std::array<double,2>{ducts[0].ramp,ducts[1].ramp};
+        };
+        const auto base=inlet(1.,1.,672.);
+        const auto left=inlet(0.,.658,672.);
+        const auto right=inlet(.658,0.,672.);
+        const auto high=inlet(1.,1.,6000.);
+        check(base[0]>.05 && base[1]==base[0],"no low-speed suction");
+        check(left[0]==0. && left[1]==base[1] && right[0]==base[0] && right[1]==0.,
+              "bracket health counted twice at fixed shaft speed");
+        check(high[0]==0. && high[1]==0.,"ram pressure did not close passive intake");
+    }
+    set_physics_hz(save);
+}
+
 void unequal_intervals(){
     const int save=physics_hz;
     Bench b("MiG-29A");
@@ -462,6 +523,8 @@ Trace loss(int hz){
 int main(){
     try{
         set_physics_hz(480);
+        service_cart();
+        auxiliary_ducts();
         unequal_intervals();
         electrical_loads();
         separate_circuits();

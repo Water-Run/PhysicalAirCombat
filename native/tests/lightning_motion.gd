@@ -69,7 +69,7 @@ func run()->void:
         "assistLevel":0,"runway":2,"seed":728,"fuel":.75}
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     if not stage.inspect(sim,cfg,model,0,profiles[model],"plan"):quit(3);return
-    check(stage.rig.flight_deck==null,"AI seat should not present a player deck")
+    check(stage.rig.flight_deck!=null,"missing Lightning flight deck")
     examine(request({"op":"stand","config":cfg,"steps":1}))
     for i in 172:
         var value:=1 if i<76 or (i>=118 and i<131) else 0

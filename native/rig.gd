@@ -244,7 +244,8 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     # but its contour shares the bending field of the surrounding skin.
     if label in ["hinged door","forward leaf","inner leaf"] and part in [14,15] and rib_stations.size()>1:
         var fitting:Dictionary=node.get_meta("motion",{})
-        if fitting.has("door_axis") and absf(node.position.x)>=float(rib_stations[0][0]) and not parts[part].get_meta("followsWing",false):
+        var on_wing:=absf(node.position.x)>=float(rib_stations[0][0]) or bool(fitting.get("spans_root",false))
+        if fitting.has("door_axis") and on_wing and not parts[part].get_meta("followsWing",false):
             fitting=fitting.duplicate()
             fitting.wing_pin=[node.position.x,float(fitting.get("closed_y",node.position.y)),node.position.z]
             node.set_meta("motion",fitting)
@@ -651,7 +652,9 @@ func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
     if guide.has("wing_pin"):node.position=vec(guide.wing_pin)
     var ratio:=clampf(absf(angle)/float(guide.open_rad),0.,1.)
     node.position.y=float(guide.closed_y)-float(guide.unseat_m)*minf(1.,ratio/.14)
-    var sweep:=signf(angle)*float(guide.open_rad)*maxf(0.,(ratio-.14)/.86)
+    # A fixed journal has no release carriage. Carry the measured angle
+    # straight through, including the first part of a partial reversal.
+    var sweep:=angle if is_zero_approx(guide.unseat_m) else signf(angle)*float(guide.open_rad)*maxf(0.,(ratio-.14)/.86)
     if guide.has("door_axis"):
         node.basis=Basis(vec(guide.door_axis).normalized(),sweep)
     else:node.rotation.z=sweep

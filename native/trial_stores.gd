@@ -13,7 +13,7 @@ var entries:Dictionary={}
 static func _id(value:Variant)->int:
     if not (value is int or value is float) or not is_finite(value):return -1
     if value<2 or value>=NAMES.STORES.size() or int(value)!=value:return -1
-    return -1 if int(value) in NAMES.TANK_TYPES else int(value)
+    return -1 if int(value) in NAMES.TANK_TYPES or int(value)==36 else int(value)
 
 static func _clean(row:Variant)->Dictionary:
     if not row is Dictionary:return {}

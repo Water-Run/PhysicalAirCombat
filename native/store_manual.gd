@@ -4,10 +4,11 @@ extends "res://wiki_model.gd"
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
-const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,35,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
+const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,35,36,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
 static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
 const NOTES:={
     32:["中国","地空导弹","红旗九号属于远程地面防空系统。公开照片中，发射筒按组装在轮式底盘上。","中国军网 · 红旗九号实拍"],
+    36:["英国","训练展示件","英国电气闪电 F.6 的两侧机身支架位于座舱后下方。展品采用 Red Top 外形，计入飞机质量和阻力，仅用于挂载展示。","闪电 F.6 机队图鉴和外观资料"],
     35:["法国","雷达训练挂载","幻影 2000-5 的 MICA 训练展品，用蓝色标带和细长边条标识。机腹前后两对安装座随各自的机身段运动。","空军 M2000-5 机型介绍与本项目挂载表"],
     33:["美国","地空导弹","爱国者系统的早期任务是防空。PAC-2 沿用了修长的弹体，尾段有四片三角形翼面。","美国导弹防御局 · PAC-2 影像资料"],
     34:["俄罗斯","地空导弹","48N6E 是 S-300PMU-1 系统使用的一种弹。系统名称还包括地面雷达、指挥和发射车辆。","S-300PMU-1 公开型号介绍"],

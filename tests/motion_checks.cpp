@@ -208,7 +208,7 @@ void split_interval(){
     for(double shift:{0.,.03125,.0925}){
         auto moving=probe;
         moving.pos.alt+=8.*shift;
-        for(int pieces:{1,2,4,8}){
+        for(int pieces:{1,2,4,8,16,32}){
             std::vector<SkinCell> panels;
             for(int i=0;i<pieces;++i)panels.push_back(slab(-.1+.2*i/pieces,-.1+.2*(i+1)/pieces,Tail));
             auto hits=manifold(moving,actor,target,panels,.33);
@@ -226,6 +226,38 @@ void split_interval(){
     const auto paths=manifold(probe,actor,target,{slab(-.1,-.05,Tail),adjacent},.33);
     check(!paths.empty() && std::abs(paths.front().duration_s-.03125)<1.e-8,
           "nearby parallel paths were mistaken for a subdivision seam");
+}
+
+void rolling_contact(){
+    // Both centres of mass are stationary. The off-axis material patch
+    // closes the gap through rotation during the sweep, not at either
+    // endpoint. Bounds must retain hits on either side of a group edge.
+    Motion a{{25.,119.,100.},Frame(41.,-13.,27.),{},{0.,0.,2.},{100.,100.,100.},120.};
+    auto b=a;
+    b.omega={};
+    b.pos=a.basis.world({0.,.24,0.}).added_to(a.pos);
+    const auto pad=[](double span,int id){
+        SkinCell cell;
+        Shape box{{span,0.,0.},{.055,.035,.09},id};
+        for(int k=0;k<8;++k)cell.point[k]=box.corner(k);
+        cell.fit(id);
+        return cell;
+    };
+    const auto wing=pad(2.,WingR),tail=pad(2.,StabR);
+    constexpr double dt=.1;
+    const auto exact=intersect(a,wing,b,tail,dt);
+    check(exact && exact->fraction>0. && exact->fraction+exact->duration_s/dt<1.,
+          "invalid moving test patch");
+    std::vector<SkinCell> panels(37,pad(20.,Nose));
+    for(int index:{0,11,12,23,24,36}){
+        panels[index]=tail;
+        const auto hits=manifold(a,{wing},b,panels,dt);
+        check(hits.size()==1 && hits[0].id_b==StabR && hits[0].fraction==exact->fraction &&
+              hits[0].duration_s==exact->duration_s,"swept bounds rejected or shifted a rotating face");
+        panels[index]=pad(20.,Nose);
+    }
+    a.omega={};
+    check(manifold(a,{wing},b,{tail},dt).empty(),"stationary gap closed without rotation");
 }
 
 void thin_edge(){
@@ -435,6 +467,6 @@ void slide(){
 }
 }
 int main(){
-    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();worn_face();slope_contact();slide();}
+    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();rolling_contact();worn_face();slope_contact();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

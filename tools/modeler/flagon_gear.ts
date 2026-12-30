@@ -21,7 +21,11 @@ const edge=gear.legs[2].door.hinge[0];
 const inner=.493,step=1.594;
 
 export function profile(x:number,z:number,y:number){
-  const fade=smooth((2.705-x)/.126)*smooth((.866-Math.abs(z-.877))/.274);
+  // Run out the pocket *past* the structural division at x=2.585. At the
+  // swept leading edge the lower lip rejoins the uninterrupted upper lip.
+  const a=ribs[plan.division-1],b=ribs[plan.division];
+  const leading=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  const fade=smooth((2.887-x)/.314)*smooth((.895-Math.abs(z-.877))/.311)*smooth((z-leading)/.343);
   const clearance=-.383+.114*smooth((x-1.57)/.616);
   return lerp(y,Math.min(y,clearance),fade);
 }
@@ -186,9 +190,10 @@ function door(parent:T.Group,p:FlagonFinish,i:number,s:number,leaf:boolean,actio
   if(nose)hinge.userData.motion={door_sign:sign};
   // Wheel doors nest back into the belly at downlock. Only the
   // outboard leg door remains open against the shock strut.
-  if(leaf)hinge.userData.motion={unseat_m:.064,closed_y:crown,open_rad:boxFit.angle_deg*deg};
+  if(!nose)hinge.userData.motion={unseat_m:leaf?.064:0,closed_y:crown,open_rad:Math.abs(boxFit.angle_deg)*deg,
+    door_axis:[0,0,1],spans_root:leaf};
   const inset=Math.sign(right-left)*(nose?.0032:.0026);
-  const plate=group(hinge,"door plate");
+  const plate=hinge;
   const finish=nose?p.body:p.wing[i-1];
   const floor=(x:number,z:number)=>{
     const base=bottom(x,z);

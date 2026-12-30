@@ -61,6 +61,58 @@ def gear_member(index):
     return 13+index if index<3 else 35+index-3
 
 
+def wing_bearing(key, leg, k, nodes, samples):
+    """Recover the carrier independently from the recorded edge displacements.
+
+    The trunnion of a folded main leg moves with its wing. Test the actual
+    pivot, axle and basis relative to that moving support, preserving the
+    closure tolerances used for a fixed bay.
+    """
+    if k not in (1, 2) or not any(n["part"]==gear_member(k) and
+            n["name"] in ("hinged door","inner leaf","forward leaf") and
+            "door_axis" in n["props"].get("motion",{}) for n in nodes):
+        return None
+    if any(n["part"]==gear_member(k) and n["props"].get("followsWing") for n in nodes):
+        return None
+    plan=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["plan"]
+    ribs=np.array(plan["ribs"],float)
+    first,seam,end=ribs[[0,plan["division"],-1],0]
+    x,y,z=leg["pivot"]
+    span=np.clip(abs(x),first,end)
+    pitch=((seam-first) if span<seam else (end-seam))/5
+    u=(span-first)/pitch if span<seam else 5+(span-seam)/pitch
+    i=min(int(u),9)
+    j=np.clip(np.searchsorted(ribs[:,0],span),1,len(ribs)-1)
+    r,t=ribs[j-1],ribs[j]
+    front,back=[np.interp(span,ribs[:,0],ribs[:,n]) for n in (1,2)]
+    v=np.clip((z-front)/(back-front),-.28,1.28)
+    slope=((1-v)*(t[1]-r[1])+v*(t[2]-r[2]))/(t[0]-r[0])
+    require(all(len(s.get("rails",[]))==2 and len(s["rails"][k-1])==66 for s in samples),
+            f"{key}: record both wing edges at every gear sample")
+    edges=np.array([s["rails"][k-1] for s in samples],float).reshape(-1,11,2,3)*.0001
+    a,b=edges[:,i],edges[:,i+1]
+    at=a+(b-a)*(u-i)
+    along=(at[:,1]-at[:,0])/(back-front)
+    lateral=np.sign(x)*(((1-v)*(b[:,0]-a[:,0])+v*(b[:,1]-a[:,1]))/pitch-slope*along)
+    def unit(a):
+        return a/np.linalg.norm(a,axis=1,keepdims=True)
+    right=unit(lateral+[1,0,0])
+    up=unit(np.cross(along+[0,0,1],right))
+    axes=np.stack([right,up,np.cross(right,up)],axis=2)
+    travel=np.array([s["legs"][k] for s in samples])
+    weight=np.where(travel<.999,1-travel**2*(3-2*travel),0)
+    shift=((1-v)*at[:,0]+v*at[:,1])*weight[:,None]
+    # Rodrigues form of the rigid rotation from unbent to loaded basis.
+    skew=(axes-axes.transpose(0,2,1))*.5
+    sine=np.linalg.norm(skew,axis=(1,2))/np.sqrt(2.)
+    theta=np.arctan2(sine,(np.trace(axes,axis1=1,axis2=2)-1)*.5)
+    require(np.max(theta)<np.pi-1.e-6,f"{key}: overturned support")
+    skew/=np.maximum(sine,1.e-14)[:,None,None]
+    phi=(theta*weight)[:,None,None]
+    rotation=np.eye(3)+np.sin(phi)*skew+(1-np.cos(phi))*(skew@skew)
+    return shift,rotation
+
+
 def axle_check(key, legs, nodes, samples):
     """The first axle is registered in body coordinates. Each following
     axle must have a separate spin centre aft of it, even when retracted."""
@@ -101,8 +153,11 @@ def axle_check(key, legs, nodes, samples):
         require(len(carriers)<=1,f"{key} leg {k}: duplicate support translations")
         link = np.array(leg.get("upright_link", [0., 0., 0.]))
         rotation = leg["retract"]
+        support = wing_bearing(key, leg, k, nodes, samples)
+        if support is not None:
+            arm=next(i for i,n in enumerate(nodes) if n["part"]==member and n["name"]=="gear swing")
         error = 0.
-        for sample in samples:
+        for frame,sample in enumerate(samples):
             if sample["phase"] == "flight" and "compression" not in sample:
                 continue
             travel = sample["legs"][k] if k < channels else sample["gear"]
@@ -142,6 +197,16 @@ def axle_check(key, legs, nodes, samples):
                 station[1]+=carrier["journal_height_m"]
                 station[2]+=.5*(tyre["axles"]-1)*tyre["axle_spacing"]
             basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link, basis_shift, squash)
+            if support is not None:
+                shift,turn=support[0][frame],support[1][frame]
+                observed=np.reshape(sample["matrices"][str(arm)],(4,3))
+                expected_pin=pivot+shift+[0.,buffer,0.]
+                expected_arm=turn@rotation_matrix(0,pitch)@rotation_matrix(2,roll)
+                require(np.linalg.norm(observed[3]-expected_pin)<.0001 and
+                        np.max(abs(observed[:3].T-expected_arm))<.0001,
+                        f"{key} leg {k}: trunnion slipped at frame {frame}")
+                if basis is not None:
+                    basis=turn@basis
             x, y, z = station-pivot-link
             u = np.clip((folded-.055)/.82, 0., 1.)
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
@@ -156,6 +221,8 @@ def axle_check(key, legs, nodes, samples):
                     dx,dy,dz=rotation_matrix(2,roll) @ offset
                     right+=dx;up+=dy;aft=z+dz
                 expected = pivot + [right, buffer+up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
+                if support is not None:
+                    expected=expected_pin+turn@(expected-pivot-[0.,buffer,0.])
                 if carriers:
                     carrier_id=carriers[0]
                     shift=np.asarray(sample["matrices"][str(carrier_id)][9:])-nodes[carrier_id]["absolute"][9:]
@@ -291,6 +358,14 @@ def articulation_check(key, legs, nodes, samples):
                 track[:, 9:]-=bearings[parent]
                 break
             parent=nodes[parent]["parent"]
+        if name=="gear swing" and node["part"] in (14,15):
+            k=node["part"]-13
+            sweep=[s for s in samples if s["phase"] in targets]
+            support=wing_bearing(key,legs[k],k,nodes,[sweep[0],sweep[-1]])
+            if support is not None:
+                for n in (0,-1):
+                    track[n,9:]-=support[0][n]
+                    track[n,:9]=(track[n,:9].reshape(3,3)@support[1][n]).ravel()
         require(np.allclose(track[-1], track[0], atol=.0001, rtol=0),
                 f"{key}: {name} #{i} closure drift")
         guide=node["props"].get("motion")

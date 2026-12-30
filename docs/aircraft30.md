@@ -1,0 +1,75 @@
+# 机体接缝、机构与受载复核
+
+同一个飞行状态决定舵面、轮舱、机轮和外挂的位置。下面的尺寸来自模型，载荷与位移来自模拟，不用于实机判断。核对流程见[活动件、结构与穿模验收](model-verification.md)。机队范围以实际导出包为准。
+
+## 苏‑15TM 的机翼与主轮舱
+
+[同系列实拍](https://www.flankers-site.co.uk/Su-15.htm)可以看到外翼前缘的弯度变化。[红 16 号资料](flagon.md)区分了襟翼末端和前缘折角。两处在模型中距中线分别为 2.585 m 和 3.072 m。翼刀附近保留前缘下偏。过渡范围和轮舱余量是形状拟合。
+
+在 2026.12.29.4 外形中，轮舱下方的鼓包停在内翼边缘。相邻外翼直接使用薄翼型，同一截面出现两个不同的下表面，还各有一块端板。飞行时，旧主轮舱盖从起落架取得开度，却没有取得周围翼面的挠度。即使三条支腿的开度都是零，也能从门缝看见舱内支柱。
+
+[翼面生成器](../tools/modeler/flagon.ts)现在沿用同一片下表面到外翼，在前缘和轮舱外侧逐渐收平。两块面板的公共边取消内封板。[机轮舱盖](../tools/modeler/flagon_gear.ts)的内外两片都用关门时的材料坐标，从[机体显示](../native/rig.gd)取得左右前、后梁各自的位移。外门在固定轴上旋转，内门仍有离开密封面的行程。转角和支柱行程来自模拟，图形层没有追加力或质量。翼盒刚度的改动和依据另见[结构复验](physics30.md)。
+
+### U905、U974 的同条件对照
+
+原生摄影台采用 1360 × 850，垂直视野 20°，相机在机体坐标 (0, 0, −25) m，朝向原点。初始高度 1 250 m，俯仰 1°，内油 75%，标准挂载，关闭辅助，动力指令 0.76。每秒 540 步，记录第 432 步。下表读取右翼端前后缘的竖直位移，单位为毫米。每种速度都只改变纵向杆量复试。
+
+| 初速 | 纵向杆量 | 旧版前缘 / 后缘 | 仅换几何和安装 | 新几何及翼盒 | 新版当帧法向过载 |
+| --- | --- | --- | --- | --- | --- |
+| 180 m/s | 0 | 598.0 / 656.1 | 598.0 / 656.1 | 14.9 / 16.5 | 0.94 g |
+| 180 m/s | 0.32 | 700.6 / 758.7 | 700.6 / 758.7 | 48.5 / 53.9 | 3.10 g |
+| 280 m/s | 0 | 692.7 / 750.8 | 692.7 / 750.8 | 32.3 / 35.9 | 2.06 g |
+| 280 m/s | 0.32 | 703.0 / 761.4 | 703.0 / 761.4 | 143.9 / 159.8 | 9.16 g |
+
+每行三次测量使用同一组输入。更换几何和安装后，原来的大挠度仍可复现，门缝已闭合。更换刚度后，翼端位移随载荷变化。这里比较的是固定时刻的响应，未用这四个点反推实机强度。最后一行是过载检查。
+
+### 机构复验
+
+内外翼公共截面左右各 128 个采样点，双向最大位置差均小于 0.1 mm。检修台每秒 120 步，完整收放、折返、再收起、开盖、静载转向，接地段每秒 240 步。苏‑15TM 一共 5 025 帧，双向边面检查归为 12 组关节接合，没有其余干涉候选。另有 486 个工作姿态，覆盖双侧进气、襟翼引气、升降、接地和减速板。48 帧录像按 8 个位置跳转，再从输入复算全部 48 帧。
+
+折叠状态下的轮轴随承力翼段移动，因此台架另存两侧前后梁的原始采样。[几何核对](../tools/model_guard.py)按机型肋站独立重算支点位移和转角，分别核对支点和轮轴，再在同一支承坐标系比对往返闭合。闭合误差门限维持 0.1 mm。三角面相交检查使用离散姿态，不能排除相邻步之间的短暂交叉，也不能单独判断着色器对翼面的弯曲。另需核对受载近景。
+
+## 歼‑8I 座舱盖（U987）
+
+按[早期型与改进型侧照](https://sinodefence.wordpress.com/2016/11/28/shenyang-j8/)区分前铰和后铰舱盖，再用[同系列馆藏机的侧后照](https://commons.wikimedia.org/wiki/File:J-8I_at_SAC_Aviation_Expo_Park_20260401123039.jpg)核对机背。照片用于辨认轮廓。具体轴位和橡胶密封条截面是拟合值。
+
+旧网格的玻璃后框中心与机背首截面沿纵向相差 77 mm。扣除圆框厚度后仍能从侧后方看到舱内支件。[内外共用的座舱结构](../tools/modeler/shenyang_cockpit.ts)现在包含随盖转动的后框折边、下角端头、固定密封唇和后隔板。两侧围绕同一根横轴转动。闭合时活动折边和固定密封唇的标称纵向距离是 3 mm。开盖后能看到固定轴座和机背端面。
+
+在同一眼位左右各拍摄闭合、部分开启、全开、回转及再次闭合。检修和接地共 4 788 帧，双向边面检查有 12 组关节接合，没有其余干涉候选。另从驾驶席检查了 16 根表针、3 个显示开口、23 项操作件。保持操纵中立，只将初始俯仰从 −8° 改为 +8°，第 36 步分别为 −2.40 g 和 +3.14 g。
+
+另一个回放案例暴露出辅助进气口对发动机损伤重复响应，详见[进气压差对照](physics30.md)。修订后用原有故障条件核对 49 帧、105 个部件和操作件变换、9 次跳转、392 步重算。中线油箱分离时系统记录质量 564.6 kg，扣除当步耗油后的机体减重约 564.64 kg。
+
+## 闪电 F.6 的侧挂演示件（U973）
+
+[XR728 在布伦廷索普的侧照](https://commons.wikimedia.org/wiki/File:XR728_at_Bruntingthorpe_(14276213334).jpg)和[另一场展演的照片](https://commons.wikimedia.org/wiki/File:English_Electric_Lightning_F6,_UK_-_Air_Force_AN1103896.jpg)用于比对前机身两侧的安装位置。机翼下方的活动板属于轮舱。本机的两个展示件由机身承载。其比例、表面装饰和支架剖面按照片拟合。
+
+早先的配置界面可以选标准预设，但运行层没有可接受的挂位，外模中也没有挂接节点。现在前两个槽位分别对应左、右机身。其余四槽保留原存档长度并保持空置。标准预设在两个支架上各挂一件，空载时支架和展示件一同卸下。Red Top 训练件使用新编号 36，沿用模拟器的练习件质量等级，每件 158 kg，只展示和随载，不具备发射能力。现有编号不变。
+
+在金门尚义 06 跑道上使用 75% 内油，对照空载和标准预设，检查预览与实际飞行第一帧。近景同时核对两侧训练标注的上下和阅读方向。机身位置表和飞行质量位置来自同一份安装数据。
+
+## 复现
+
+按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
+
+```sh
+node tools/bake.mjs Su-15TM Su-15TM.pit
+python tools/skin.py --rays 96 Su-15TM Su-15TM.pit
+godot --headless --path native -s res://bake.gd -- Su-15TM Su-15TM.pit
+python tools/check_flagon.py
+godot --headless --path native -s res://tests/flagon_motion.gd
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation Su-15TM
+python tools/crossing.py Su-15TM articulation
+python tools/test_articulation.py
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- sweep30 Su-15TM
+node tools/bake.mjs J-8I J-8I.pit
+python tools/skin.py --rays 96 J-8I J-8I.pit
+godot --headless --path native -s res://bake.gd -- J-8I J-8I.pit
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-8I
+python tools/crossing.py J-8I articulation
+godot --headless --path native -s res://tests/shenyang_tape.gd
+godot --path native --audio-driver Dummy -s res://tests/shenyang_review.gd -- --pit
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- hood30 J-8I
+godot --headless --path native -s res://tests/carried_stores.gd
+godot --headless --path native -s res://tests/lightning_motion.gd
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- cheeks30 Lightning-F6
+```

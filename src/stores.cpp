@@ -25,7 +25,8 @@ double store_mass(Weapon w){
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
     case Weapon::aim7:return 222.;
-    case Weapon::aim120:case Weapon::pl12:case Weapon::tc2:case Weapon::mica:return 158.; // common game training class
+    case Weapon::aim120:case Weapon::pl12:case Weapon::tc2:case Weapon::mica:
+    case Weapon::red_top_training:return 158.; // common game training class
     case Weapon::r27:return 249.;
     case Weapon::r27t:return 245.; // fitted training article
     case Weapon::pod:return 146.;
@@ -37,7 +38,7 @@ double store_mass(Weapon w){
 // its rendered mesh. Keep in persistent ID order, checked by the bake.
 constexpr std::array<double,int(Weapon::count)> nose_extent{
     0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759,1.755,
-    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419,3.30,2.65,3.70,1.755
+    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419,3.30,2.65,3.70,1.755,1.605
 };
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
@@ -77,7 +78,7 @@ const Payload* payload(Weapon model){
 
 Weapon Avionics::selected_weapon() const {
     if(rack<0)return gun_rounds>0?Weapon::gun:Weapon::none;
-    if (rack>=int(mounts.size()) || !mounts[rack].attached() || mounts[rack].tank())
+    if (rack>=int(mounts.size()) || !mounts[rack].selectable())
         return Weapon::none;
     return mounts[rack].store;
 }
@@ -88,7 +89,7 @@ const Contact* Avionics::target() const {
 void Avionics::cycle_weapon(){
     for(int i=0;i<=max_stations;++i){
         if(++rack>=max_stations)rack=-1;
-        if(rack<0 || (mounts[rack].state==Rack::loaded && !mounts[rack].tank()))break;
+        if(rack<0 || (mounts[rack].state==Rack::loaded && mounts[rack].selectable()))break;
     }
     seek_time=cooling=0;
     seeker=Seeker::standby;
@@ -113,7 +114,7 @@ Vec Avionics::envelope(Weapon w){
     // first contact of suspended loads, independently of their mass.
     constexpr std::array<double,int(Weapon::count)> span{
         0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343,.203,
-        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226,.41,.46,.39,.203
+        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226,.41,.46,.39,.203,.28355
     };
     const double r=span.at(int(w));
     return {r,r,nose_extent.at(int(w))};
@@ -135,6 +136,8 @@ int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(k<0 || k>=a.carrier_count())return false;
     if(w==Weapon::none)return true;
+    if(w==Weapon::red_top_training || a.id=="Lightning-F6")
+        return a.id=="Lightning-F6" && k<2 && w==Weapon::red_top_training;
     if(ground_exhibit(w))return false; // trial-only, no airborne stations
     if(const auto* tank=external_tank(w)){
         if(a.id!=tank->aircraft)return false;
@@ -201,6 +204,11 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         }else if(m.fit && a.id==m.aircraft)w=(*m.fit)[k];
         else if(m.loadout!=3){
             if(a.id=="F-5A")w=Weapon::aim9b;
+            else if(a.id=="Lightning-F6"){
+                // Inert exhibits. The unused entries remain empty so old
+                // six-position loadouts keep their original index order.
+                if(k<2 && !preset_ground)w=Weapon::red_top_training;
+            }
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
             // The two projected IR rounds use the same pair of stations
             // as the optional drop tanks. PL-2 is a game stand-in.
@@ -247,7 +255,7 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             slot.capacity_kg=tank->capacity();
             slot.fuel_kg=slot.capacity_kg*saturate(m.external_fuel);
             slot.weight_kg+=slot.fuel_kg;
-        }else if(rack<0)rack=k;
+        }else if(rack<0 && slot.selectable())rack=k;
     }
     gun_rounds=a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM"?0:mig?150:450;
 }

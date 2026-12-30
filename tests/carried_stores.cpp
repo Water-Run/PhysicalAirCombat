@@ -81,6 +81,63 @@ void catalogue(){
         require(v.visible_count(spec)==spec.station_count(),"optional carrier changed legacy shape");
     }
 }
+void lightning_training_fit(Terrain& terrain){
+    Mission config;
+    config.aircraft="Lightning-F6";config.scenario=Scenario::runway;
+    config.weather=Weather::clear;config.physics_hz=live_physics_hz;
+    config.fuel=.75;
+    const auto fields=runways();
+    const auto runway=std::find_if(fields.begin(),fields.end(),[](const auto& r){
+        return r.airport=="RCBS" && r.number=="06";
+    });
+    require(runway!=fields.end(),"missing RCBS 06");
+    config.runway=int(runway-fields.begin());
+    const auto& spec=airframe(config.aircraft);
+    constexpr auto exhibit=Weapon::red_top_training;
+    require(!payload(exhibit) && !external_tank(exhibit),"inert exhibit entered the trial catalogue");
+    for(int k=0;k<spec.station_count();++k){
+        require(Avionics::accepts(spec,k,exhibit)==(k<2),"display body on unused station");
+        require(!Avionics::accepts(airframe("F-15C"),k,exhibit),"aircraft accepted a foreign exhibit");
+        require(spec.body_station(k)==(k<2),"fuselage rail transferred mass to wing");
+    }
+    const auto kg=Avionics::weight_of(exhibit);
+    require(kg>0.,"missing inert mass");
+    double empty_mass=0.;
+    for(int preset:{3,0,1,2}){
+        config.loadout=preset;
+        World w("data/fdm",terrain,config);
+        auto& a=w.at(0);
+        auto& av=a.avionics;
+        const bool fitted=preset==0 || preset==1;
+        if(preset==3)empty_mass=a.flight.mass_kg;
+        near(a.flight.mass_kg-empty_mass,fitted?2.*kg:0.,.01,"ground start disagreed with suspended mass");
+        require((av.drag(spec)>0.)==fitted,"exhibit drag did not follow the fit");
+        for(int i=0;i<2;++i){
+            const auto& station=av.mounts[i];
+            require(station.attached()==fitted && station.store==(fitted?exhibit:Weapon::none),"preset not fitted");
+            near(av.weight()[i],fitted?kg:0.,1.e-8,"incorrect side mass");
+            if(!fitted)continue;
+            const auto& rail=a.structure.part(Pylon0+i);
+            require(rail.parent==Keel && rail.active && !rail.detached,"fuselage fitting unsupported");
+            near(rail.payload,kg,1.e-8,"suspension mass mismatch");
+            near((station.location-spec.stations[i]).length(),0.,1.e-8,"misplaced exhibit");
+            av.rack=i;
+            require(av.selected_weapon()==Weapon::none,"exhibit selectable by index");
+            av.cycle_weapon();
+            require(av.rack==-1,"inert attachment entered trigger cycle");
+        }
+        w.advance(54);
+        require(a.alive() && av.mounts[0].attached()==fitted && av.mounts[1].attached()==fitted,
+                "fit changed while parked");
+        std::cout<<"RCBS 06 preset "<<preset<<", carried "<<av.weight()[0]+av.weight()[1]
+                 <<" kg, airframe "<<a.flight.mass_kg<<" kg\n";
+    }
+    config.fit.emplace().fill(Weapon::none);
+    (*config.fit)[1]=exhibit;
+    Avionics one;
+    one.set_loadout(config,spec);
+    require(one.weight()[0]==0. && one.weight()[1]==kg,"explicit asymmetric fit ignored");
+}
 void fit_and_drop(Terrain& terrain){
     for(const auto& c:examples){
         if(!airframe(c.id).player)continue;
@@ -312,6 +369,7 @@ int main(int argc,char** argv){
         if(argc>1)std::filesystem::current_path(argv[1]);
         Terrain terrain("data/terrain/strait.acd");
         catalogue();
+        lightning_training_fit(terrain);
         fit_and_drop(terrain);
         first_moment(terrain);
         leak_and_fracture(terrain);

@@ -111,6 +111,14 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 单机与回放可以离线使用。反引号打开飞行智能体，`Alt` + 反引号直达控制台。两者在同一个全屏页面顶部切换。配置外部模型服务后，所选对话、遥测和允许发送的图片可能交给该服务。详见[问答与隐私](docs/flight-agent.md)。
 
+## 开发实测
+
+[对照苏‑15TM 的翼根、轮舱和歼‑8I 的座舱后框](docs/flight-review30.md) · [查看进气、供压和碰撞测试](docs/physics30.md)
+
+| 苏‑15TM 收轮平飞 | 歼‑8I 座舱后框闭合 |
+| --- | --- |
+| ![苏-15TM 全机正面](docs/media/dec30/flagon-trim.webp) | ![歼-8I 座舱后框与机背](docs/media/dec30/j8-closed.webp) |
+
 ## 从源码构建
 
 原生客户端使用 Godot 与 C++。物理核心直接编译 FlightGear 的 JSBSim，并扩展翼段气动、机载系统、结构连接、材料破坏和声场。TypeScript 与 Python 负责离线资产和测试。核心回归可独立运行。

@@ -57,7 +57,7 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
     const double length=a.plan.ribs[a.plan.count-1].span-inner;
     constexpr int n=24;
     const double dx=length/n;
-    double wall_area=0.;
+    double wall_area=0.,bending_per_gauge=0.;
     for(int j=0;j<n;++j){
         const double u=(j+.5)/n;
         const auto rib=a.plan.at(inner+u*length);
@@ -66,9 +66,28 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
         wall_area+=dx*perimeter;
         const double derivative=2.*u/length;
         torsional_stiffness_+=shear*4.*box*box/perimeter*derivative*derivative*dx;
+        // Same thin-walled section, flat caps and the two vertical webs.
+        // The primary shape used by frame_rails is u^2(3-u)/2. Integrate
+        // E I (d^2 shape/dx^2)^2 for its generalized tip stiffness.
+        const double second_per_gauge=height*height*(.5*width+height/6.);
+        const double curvature=3.*(1.-u)/(length*length);
+        bending_per_gauge+=alloy.young*second_per_gauge*curvature*curvature*dx;
     }
     const double thickness=.32*wing_mass_/(alloy.density*wall_area);
     torsional_stiffness_*=thickness;
+    if(a.plan.moment_per_bend_n>0.){
+        // A tank near the fuselage has very little leverage. Extrapolating
+        // an estimated fuel-only sag to a distributed flight load can make
+        // even the intact 1 g reference exceed the cap's elastic strain.
+        // Reject that calibration, not the applied moment. Convert the
+        // box's equivalent tip force back to a root moment with its arm.
+        const double nominal=design_moment(a)/a.limit_g;
+        const double travel=nominal/a.plan.moment_per_bend_n;
+        const double cap_distance=.5*.79*a.plan.ribs[0].depth;
+        const double root_strain=3.*travel*cap_distance/(length*length);
+        if(root_strain>alloy.yield/alloy.young)
+            bending_=bending_per_gauge*thickness*length/(.212*span_);
+    }
 }
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,

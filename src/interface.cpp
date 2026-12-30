@@ -113,7 +113,7 @@ Mission parse_mission(const json& j) {
             }
             if(test.kind!=TestConditions::Kind::cannon && j.contains("testWeapon")){
                 test.model=Weapon(integer(j.at("testWeapon"),2,int(Weapon::count)-1));
-                if(test.model==Weapon::pod || test.model==Weapon::practice || external_tank(test.model))
+                if(!payload(test.model))
                     throw std::invalid_argument("Invalid trial body");
             }
             test.contact_only=j.value("testContact",false);
@@ -1263,6 +1263,7 @@ struct Session {
             }
             if(service_bay){
                 next->commands.run.fill(false);
+                next->systems.connect_service_cart(true);
                 for(auto& engine:f.engines){engine={};engine.egt_c=f.static_air_c;}
             }
             reference_ground_speed=next->velocity();
@@ -1347,6 +1348,7 @@ struct Session {
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
         json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
+        if(service_bay)out["state"]["hydraulics"]["serviceCart"]=true;
         if(!a.initial.airborne)out["own"]["parkedSupport"]=true;
         if(in_scene){
             out["state"]["wind"]={-bench_wind.z,bench_wind.x,bench_wind.y};

@@ -120,6 +120,11 @@ def engine(name, spec):
 def racks(name, a):
     # Local aircraft coordinates shared by JSBSim, the truss and renderer.
     scale = a["span_m"]
+    if name=="Lightning-F6":
+        # The two removable training shapes sit on the cheeks below the
+        # wing roots. Keep six positions in the tape format. Four spare
+        # positions have no fittings and cannot be selected.
+        return [[s*1.016,-.705,-2.455] for s in (-1,1)] + [[0.,0.,0.] for _ in range(4)]
     rows = {
         "F-20": [[2.537,-.690,.963],[4.175,-.176,1.291]],
         "MiG-29A": [[2.876,-.527,.498],[3.867,-.419,1.207]],

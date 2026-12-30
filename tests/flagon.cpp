@@ -180,6 +180,38 @@ void power(){
           std::abs(free.engines[1].thrust_n-diverted.engines[1].thrust_n)<.05,
           "compressor debit not local to the supplying engine");
 }
+struct Tip {double height,load;};
+Tip airborne(Terrain& terrain,int hz,double speed){
+    Mission m;
+    m.aircraft=key;m.weather=Weather::clear;m.loadout=3;m.fuel=.75;
+    m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;m.physics_hz=hz;
+    m.test.kind=TestConditions::Kind::flight;
+    m.test.height=1250.;m.test.speed=speed;m.test.pitch=1.;m.test.sink=0.;
+    World world("data/fdm",terrain,m);
+    const auto& a=world.at(0);
+    double worst=0.;
+    for(int k=0;k<4*hz/5;++k){
+        world.step();
+        for(int leg=0;leg<a.spec.leg_count;++leg)
+            check(a.leg_travel[leg]==0. && a.flight.leg_fraction[leg]==0. &&
+                  !a.flight.wheels[leg].down,"stowed strut emerged in flight");
+        const auto& plan=a.spec.plan;
+        const double span=plan.ribs[plan.count-1].span-plan.ribs[0].span;
+        for(int side=0;side<2;++side){
+            const auto& edge=a.structure.wing_state(side).edge.back();
+            const auto y=std::lerp(edge.front.y,edge.rear.y,.383);
+            worst=std::max(worst,std::abs(y)/span);
+        }
+        check(a.alive() && !a.structure.broken_links(),"uncommanded airframe failure");
+    }
+    const auto& mode=a.elastic.state().wing[1];
+    // Slender-beam small-deflection consistency check, not a model of
+    // the maximum possible travel or a clamp in the flight solver.
+    check(worst<.10,"large rotation in moderate flight");
+    std::cout<<hz<<" Hz "<<speed<<" m/s, t=0.8 s, q="<<a.flight.qbar_pa<<" Pa, nz="<<a.flight.nz
+             <<", moment "<<mode.root_moment_nm<<" N m, tip "<<mode.bend_m<<" m\n";
+    return {mode.bend_m,mode.root_moment_nm};
+}
 struct Static {double load,travel,pitch;};
 Static park(Terrain& terrain,int frequency,double fraction){
     Mission mission;
@@ -230,6 +262,11 @@ int main(int argc,char** argv){
         check(std::abs(slow-fast)<.00001,"bleed depends on step size");
         wing();power();
         Terrain terrain("data/terrain/strait.acd");
+        for(int hz:{360,live_physics_hz,720}){
+            const auto medium=airborne(terrain,hz,180.),fast=airborne(terrain,hz,280.);
+            check(fast.load>medium.load && fast.height>medium.height && medium.height>0.,
+                  "airborne flex did not follow measured loading");
+        }
         const auto light=park(terrain,480,.15),full=park(terrain,480,1.),repeat=park(terrain,240,1.);
         check(full.load>light.load && full.travel>light.travel,"fuel mass and landing gear");
         check(std::abs(full.load/repeat.load-1.)<.004 && std::abs(full.pitch-repeat.pitch)<.05,

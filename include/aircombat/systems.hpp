@@ -153,6 +153,9 @@ public:
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
     void receive_surge(double joules);
+    // Isolated maintenance rig only. Never inferred from ground contact,
+    // electrical power or an engine stopping in flight.
+    void connect_service_cart(bool connected){service_cart_=connected;}
     void actuator_flow(double litres_per_s,double leg_rate=-1.) {
         actuator_flow_=litres_per_s;
         leg_rate_=leg_rate;
@@ -202,6 +205,7 @@ private:
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;
     bool pedal_coupling_=false;
+    bool service_cart_=false;
     double actuator_flow_=-1.,leg_rate_=-1.,last_gear_=0.,last_brake_=0.;
     std::array<double,3> last_axes_{};
     void hydraulics(const DamageEffects&,std::array<double,2> rpm);

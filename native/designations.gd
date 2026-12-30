@@ -6,7 +6,7 @@ const STRAIT_TITLE:="台湾海峡"
 const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
     "AIM-120","610 US gal 副油箱","1500 L 副油箱","275 US gal 副油箱","150 US gal 副油箱",
     "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱",
-    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA"]
+    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA","Red Top"]
 const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I",28:"F-CK-1A"}
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
@@ -212,6 +212,8 @@ static func engine_name(id:String)->String:
 
 static func store_title(code:int,compact:=false)->String:
     if code<0 or code>=STORES.size():return "—"
+    if code==36:
+        return "Red Top" if compact else "Red Top "+{"zh_CN":"训练展示件","zh_TW":"訓練展示件"}.get(locale,"(training display)")
     if code in TANK_TYPES:
         var capacity:=str(STORES[code]).trim_suffix(" 副油箱")
         var suffix:String={"zh_CN":"副油箱","zh_TW":"副油箱","ja":"増槽","ko":"보조 연료 탱크","ru":"ПТБ","de":"Zusatztank","fr":"réservoir","es":"depósito"}.get(locale,"tank")

@@ -23,6 +23,59 @@ const parts=["centre barrel","forward body","aft fuselage","left root","right ro
   "nose strut","port strut","starboard strut"];
 const unit=(i:number):V=>[0,spec.engines[i].point[2],spec.engines[i].point[0]];
 
+// The removable fittings sit on the lower fuselage, forward of the
+// main legs. Use the same aircraft datum as the mass and damage models.
+function cheekStations(body:T.Group,p:LightningFinish){
+  for(const [index,datum] of spec.stations.slice(0,2).entries()){
+    const [x,y,z]=datum,s=Math.sign(x);
+    const fit=group(body,"station",datum as V);
+    fit.userData.pylon=index;
+    fit.userData.side=s;
+    const rail=group(fit,"cheek fairing");
+    const rib=(u:number,w:number,h:number,m:number):Station=>[u,w,h-m,h+m];
+    loft(rail,p.belly,[
+      rib(-.826,.012,.178,.012),rib(-.758,.047,.178,.04),rib(-.621,.064,.178,.055),
+      rib(-.457,.066,.179,.059),rib(.433,.067,.179,.059),rib(.612,.057,.178,.051),
+      rib(.743,.029,.172,.029),rib(.774,.009,.169,.009)
+    ],24);
+    bulb(rail,p.belly,[0,.178,-.825],[.012,.012,.013],12);
+    bulb(rail,p.belly,[0,.169,.774],[.009,.009,.012],12);
+    for(const side of [-1,1]){
+      box(rail,p.steel,[side*.045,.134,-.019],[.019,.025,1.272],.004);
+      box(rail,p.alloy,[side*.037,.122,-.017],[.027,.008,1.276],.002);
+      for(const u of [-.12,.119]){
+        box(rail,p.steel,[side*.032,.121,u],[.024,.033,.071],.004);
+        rod(rail,p.silver,[side*.034,.118,u],[side*.051,.118,u],.011,.009,12);
+      }
+    }
+    // Face the saddle to the real (superelliptic) fuselage, so it
+    // remains in contact along both lips instead of meeting at one pin.
+    const point=(i:number,j:number,upper:boolean):V=>{
+      const u=i/12,t=j/8;
+      const stationZ=lerp(lerp(-.431,-.541,t),lerp(.596,.423,t),u);
+      const edge=sectionPoint(station(hull,z+stationZ),s*(upper?1.805:2.112));
+      const taper=.71+.29*Math.sin(u*Math.PI);
+      return [lerp(edge[0]-x-s*.012,-s*.017,t),lerp(edge[1]-y,.177+(upper?.052:-.021)*taper,t),stationZ];
+    };
+    const face=(a:V,b:V,c:V,d:V,reverse:boolean)=>
+      quad(rail,p.belly,reverse?[d,c,b,a]:[a,b,c,d]);
+    for(let i=0;i<12;i++){
+      for(const upper of [false,true]){
+        const q=(a:number,b:number)=>point(a,b,upper);
+        for(let j=0;j<8;j++)face(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),upper!==(s>0));
+      }
+      for(const j of [0,8])face(point(i,j,false),point(i,j,true),point(i+1,j,true),point(i+1,j,false),(j===8)!==(s>0));
+    }
+    for(const i of [0,12])for(let j=0;j<8;j++)
+      face(point(i,j,false),point(i,j+1,false),point(i,j+1,true),point(i,j,true),(i===12)!==(s>0));
+    for(const u of [-.401,.369]){
+      box(rail,p.edge,[s*.061,.177,u],[.015,.013,.137],.004);
+      for(const v of [-.045,.045])rod(rail,p.trim,[s*.064,.177,u+v],[s*.071,.177,u+v],.006,.006,8);
+    }
+    group(fit,"store").userData.slot=index;
+  }
+}
+
 function annularIntake(nose:T.Group,p:LightningFinish){
   const duct=group(nose,"intake duct");
   const lip:Station[]=[hull[0],[-6.78,.548,-.545,.548],[-6.788,.538,-.537,.539],
@@ -195,6 +248,7 @@ export class Lightning {
     const tail=paint(aft,rear,hull.at(-1)![0]);
     brakes(aft,tail,p,this.actions);
     annularIntake(nose,p);
+    cheekStations(body,p);
     lightningCabin(nose,fore,p,this.actions);
     noseGear(nose,fore,hull,this.parts[13],p,this.actions);
     const spine=smoothLoft(shell.spine as Station[],6);

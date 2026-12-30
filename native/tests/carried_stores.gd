@@ -5,7 +5,8 @@ const RIG=preload("res://rig.gd")
 const TAPE=preload("res://flight_tape.gd")
 const FX=preload("res://effects.gd")
 const FITS:={
-    "Su-15TM":[[7,7,9,9,8,8],0,[0,0]],
+    "Su-15TM":[[4,4,9,9,8,8],0,[0,0]],
+    "Lightning-F6":[[36,36,0,0,0,0],0,[0,0]],
     "Mirage-2000-5":[[8,9,35,35,35,35],0,[0,0]],
     "F-15C":[[16,16,16,16,16,16,16,16],17,[17,17]],
     "MiG-29A":[[7,7,5,5,5,5],18,[0,0]],
@@ -93,6 +94,14 @@ func _test()->void:
         elif model=="Su-15TM":
             check(wet_count==0 and packet.mounts.size()==6,"unexpected station on "+model)
             for k in 6:check(packet.mounts[k][0]==cfg.stations[k],"missing training fixture "+str(k))
+        elif model=="Lightning-F6":
+            check(wet_count==0 and packet.mounts.size()==6,"unexpected station on "+model)
+            for k in 6:
+                check(packet.mounts[k][0]==cfg.stations[k],"wrong cheek fitting "+str(k))
+                if k<2:
+                    var mount:Node3D=rig.parts[24+k]
+                    check(mount!=null and mount.get_parent()==rig.parts[0] and not mount.get_meta("followsWing",false),
+                        "Lightning cheek fitting attached to wing")
         else:check(wet_count>0,"missing wet support "+model)
         if OS.get_cmdline_user_args().has("--gear-motion"):
             _gear_motion(model,rig,packet)

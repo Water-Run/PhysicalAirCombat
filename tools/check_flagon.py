@@ -66,6 +66,31 @@ def outline():
           np.round(slopes[[0,-1]],4).tolist(),rows[split,0])
     require(abs(area-36.6)<.002 and abs(moment/area-plane["chord_m"])<.0001,"section areas")
     require(max(abs(slopes[:split]-60.))<.02 and max(abs(slopes[split:]-45.))<.02,"double delta")
+    # Match both sides of the actual mesh at the inner/outer wing seam,
+    # including the underside of the well. The reference ribs alone agree
+    # even if the fairing was only applied to one of the two pieces.
+    seam=rows[plane["plan"]["division"],0]
+    for side in (0,1):
+        sections=[]
+        for part in (3+side,5+side):
+            curves=[]
+            for node,vertices,_,start in frames:
+                if node["part"]!=part or not doc["materials"][node["mat"]]["map"]:
+                    continue
+                points=pos[start:start+len(vertices)]
+                border=points[np.abs(np.abs(points[:,0])-seam)<1.e-5]
+                if len(border)>4:
+                    curves.append(border)
+            require(len(curves)==1 and len(curves[0])>=100,f"wing {part}: missing shared section")
+            sections.append(curves[0])
+        gap=np.linalg.norm(sections[0][:,None,:]-sections[1][None,:,:],axis=2)
+        miss=max(gap.min(axis=0).max(),gap.min(axis=1).max())
+        require(miss<.0001,f"wing seam {side} differs by {miss} m")
+        print(f"Wing {side}: {len(sections[0])} seam samples, largest offset {miss*1000:.4f} mm")
+        covers=[n for n in nodes if n["part"]==14+side and n["name"] in ("hinged door","inner leaf")]
+        require(len(covers)==2 and all("door_axis" in n["props"]["motion"] for n in covers) and
+                any(n["props"]["motion"].get("spans_root",False) for n in covers),
+                "missing wing support on a main wheel cover")
     for name,n in {"intake ramp":6,"inlet cowl":2,"canopy hinge":1,"rudder":1,
                    "stabilator":2,"landing lamp":2,"flap":2,"aileron":2,
                    "dorsal brake":4,"brake piston":4,"brake cylinder":4,

@@ -153,22 +153,34 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                                      a.station>=std::abs(pin.x));
         const bool opening=fin && a.station>=shell.rudder_gap[0] && b.station<=shell.rudder_gap[1];
         const double cut_a=span?hinge_fraction(a):0.,cut_b=span?hinge_fraction(b):0.;
+        // Neighbouring cells share a material edge. Evaluate its shape
+        // once, before deciding if either side of a hinge has moved.
+        constexpr int max_edges=2*MaterialGrid::across+1;
+        constexpr int max_layers=4;
+        const int layers=damage.lost?max_layers:1;
+        struct Edge {Vec point,delta;};
+        std::array<Edge,max_edges*(max_layers+1)> edges_at_station;
+        for(int edge=0;edge<=strips;++edge){
+            const double u=-1.+2.*edge/strips;
+            const bool before_trailing=span && edge<strips;
+            for(int layer=0;layer<=layers;++layer){
+                const double v=-1.+2.*layer/layers;
+                const auto l=shell.point(a,before_trailing?-1.+edge*cut_a:u,v);
+                const auto r=shell.point(b,before_trailing?-1.+edge*cut_b:u,v);
+                edges_at_station[edge*(layers+1)+layer]={l,r-l};
+            }
+        }
         for(int row=0;row<divisions;++row)for(int j=0;j<strips;++j){
             const bool leaf=span && j==strips-1;
             if(leaf && opening)continue;
-            const int layers=damage.lost?4:1;
             for(int layer=0;layer<layers;++layer){
                 SkinCell cell;
                 Vec center{};
                 for(int bit=0;bit<8;++bit){
                     const int edge=j+(bit&1);
-                    const double u=-1.+2.*edge/strips;
-                    const double v=-1.+2.*(layer+((bit>>1)&1))/layers;
+                    const auto& p=edges_at_station[edge*(layers+1)+layer+((bit>>1)&1)];
                     const double t=(row+((bit>>2)&1))/double(divisions);
-                    const bool before_trailing=span && edge<strips;
-                    auto l=shell.point(a,before_trailing?-1.+edge*cut_a:u,v);
-                    auto r=shell.point(b,before_trailing?-1.+edge*cut_b:u,v);
-                    cell.point[bit]=l+(r-l)*t;
+                    cell.point[bit]=p.point+p.delta*t;
                     center+=cell.point[bit]*.125;
                 }
                 if(damage.lost){
@@ -239,7 +251,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
     const auto& spec=structure.spec();
     const auto& plan=spec.plan;
     std::vector<SkinCell> result,frame;
-    result.reserve(96);
+    result.reserve(576);
     for(int id=0;id<part_count;++id) {
         const auto& p=structure.part(id);
         if(!p.active || p.detached)continue;
@@ -671,20 +683,62 @@ std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion
                     bearing_face(x,a,arm_a),bearing_face(y,b,arm_b)};
 }
 
+namespace {
+struct SweptBounds {
+    Vec lo,hi;
+    static SweptBounds of(const Motion& body,const Shape& shape,Vec offset,double dt){
+        const auto& axes=body.basis;
+        const auto extent=[](Vec axis){return Vec{std::abs(axis.x),std::abs(axis.y),std::abs(axis.z)};};
+        const auto radius=extent(axes.right)*shape.half.x+extent(axes.up)*shape.half.y+
+                          extent(axes.back)*shape.half.z;
+        // intersect() uses a linear sweep at the same point velocity.
+        // Bound the full path, including rotation about an offset CG.
+        const auto travel=body.point_velocity(shape.center)*(.5*dt);
+        const auto center=offset+axes.world(shape.center)+travel;
+        const auto half=radius+extent(travel)+Vec{1.e-8,1.e-8,1.e-8};
+        return {center-half,center+half};
+    }
+    void include(const SweptBounds& b){
+        lo={std::min(lo.x,b.lo.x),std::min(lo.y,b.lo.y),std::min(lo.z,b.lo.z)};
+        hi={std::max(hi.x,b.hi.x),std::max(hi.y,b.hi.y),std::max(hi.z,b.hi.z)};
+    }
+    bool overlaps(const SweptBounds& b)const{
+        return hi.x>=b.lo.x && lo.x<=b.hi.x && hi.y>=b.lo.y && lo.y<=b.hi.y &&
+               hi.z>=b.lo.z && lo.z<=b.hi.z;
+    }
+};
+}
+
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
                               const Motion& b,const std::vector<SkinCell>& y,double dt){
     std::vector<Crossing> contacts;
+    if(x.empty() || y.empty())return contacts;
     const auto gap=Vec::between(a.pos,b.pos);
+    // Adjacent patches of the same loft are usually close in space.
+    // Keep the original traversal order for simultaneous hits and seam
+    // reduction. Every candidate still passes the exact face/edge sweep.
+    constexpr size_t group=12;
+    std::vector<SweptBounds> patches,groups;
+    patches.reserve(y.size());
+    groups.reserve((y.size()+group-1)/group);
+    for(const auto& pb:y){
+        const auto bounds=SweptBounds::of(b,pb.bounds,gap,dt);
+        if(patches.size()%group==0)groups.push_back(bounds);
+        else groups.back().include(bounds);
+        patches.push_back(bounds);
+    }
     for(const auto& pa:x){
-        const auto delta=gap-a.basis.world(pa.bounds.center);
-        const auto reach=pa.bounds.half.length()+a.point_velocity(pa.bounds.center).length()*dt;
-        for(const auto& pb:y){
-            const auto distance=reach+pb.bounds.half.length()+b.point_velocity(pb.bounds.center).length()*dt;
-            if((delta+b.basis.world(pb.bounds.center)).squared()>distance*distance)continue;
-            const auto hit=intersect(a,pa,b,pb,dt);
-            if(!hit)continue;
-            const auto closing=a.point_velocity(hit->arm_a)-b.point_velocity(hit->arm_b);
-            if(closing.dot(hit->normal)>.004)contacts.push_back(*hit);
+        const auto bounds=SweptBounds::of(a,pa.bounds,{},dt);
+        for(size_t j=0;j<groups.size();++j){
+            if(!bounds.overlaps(groups[j]))continue;
+            const auto last=std::min((j+1)*group,y.size());
+            for(size_t k=j*group;k<last;++k){
+                if(!bounds.overlaps(patches[k]))continue;
+                const auto hit=intersect(a,pa,b,y[k],dt);
+                if(!hit)continue;
+                const auto closing=a.point_velocity(hit->arm_a)-b.point_velocity(hit->arm_b);
+                if(closing.dot(hit->normal)>.004)contacts.push_back(*hit);
+            }
         }
     }
     std::stable_sort(contacts.begin(),contacts.end(),[](const Crossing& a,const Crossing& b){

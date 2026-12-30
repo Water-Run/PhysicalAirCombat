@@ -17,6 +17,7 @@ const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTI
 ids[26]="PL-12";
 ids[32]="HQ-9";ids[33]="PAC-2";ids[34]="48N6E";
 ids[35]="MICA";
+ids[36]="RED TOP";
 ids[29]="TC-1";ids[30]="TC-2";ids[31]="AIM-9P4";
 for(const id of tankIds){
   if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
@@ -31,7 +32,7 @@ export function component(id:number) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=id===35?.09:id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
+  const r=id===36?.109:id===35?.09:id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -115,7 +116,10 @@ export function component(id:number) {
       }
     }
     for(const o of [121,377]){
-      c.save();c.translate(512,o);if(o>200)c.scale(-1,-1);
+      c.save();c.translate(512,o);
+      // Loft UVs run nose to tail. The port side looks at increasing
+      // longitudinal coordinates, the starboard side at decreasing ones.
+      if(o>200)c.scale(-1,1);else c.scale(1,-1);
       c.fillStyle="#545956";c.font="bold 24px monospace";
       c.fillText(ids[id]+"   019  28",55,6);
       for(let i=0;i<4;i++)c.fillRect(56,14+i*5,96+((i*17)%41),2);
@@ -128,7 +132,22 @@ export function component(id:number) {
     const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id>=32&&id<=34){
+  if(id===36){
+    // Inert display shape on XR728. Scale and colour are photographic
+    // fits. Use the common training hanger, with no functional interior.
+    shell(lens,[[-1.605,.002],[-1.593,.049],[-1.568,.083],[-1.535,.102],[-1.508,.106]]);
+    shell(pewter,[[-1.508,.106],[-1.464,r],[-1.391,r]]);
+    tube(body,-1.391,1.482);
+    shell(pewter,[[1.482,r],[1.54,.102],[1.602,.095]]);
+    tube(graphite,1.602,1.605,.095);
+    stencils(-1.289,.537);
+    strip(-1.367,.051,blue);
+    strip(.973,.034,blue);
+    seams([-1.436,-.71,-.274,.069,.973,1.412]);
+    cruciform([[-.249,r-.003],[.261,.401],[.646,.401],[.738,r-.003]],body,.25,.014);
+    cruciform([[1.109,r-.004],[1.326,.241],[1.507,.241],[1.581,r-.004]],alloy,.25,.009);
+    for(const a of [0,Math.PI])spine(-.617,1.206,a,.12);
+  }else if(id>=32&&id<=34){
     // Three non-functional silhouettes for the trial editor. These are
     // separate from aircraft fittings and carry no guidance internals.
     const i=id-32, aft=[3.30,2.65,3.70][i],finish=[sand,paint,alloy][i];

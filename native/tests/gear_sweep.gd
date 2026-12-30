@@ -79,6 +79,10 @@ func sample(packet:Dictionary)->bool:
         "legSteer":packet.own.get("legSteer",[]),"carrierPitch":beam,
         "compression":packet.own.compression,"canopy":packet.own.canopy,"tick":packet.tick,
         "phase":"clean" if float(packet.own.gear)<=.0005 else "travel","nz":packet.state.nz,"frame":frames}
+    # The gear swing is measured in a moving wing frame. Preserve the raw
+    # two-edge measurements independently of the observed node transform.
+    if rig.parts[14]!=null and rig.parts[14].get_meta("wing_recess",false):
+        row.rails=packet.own.rails
     if articulation:
         row.phase=phase
         row.strutMotion=packet.own.get("strutMotion",[])

@@ -22,6 +22,7 @@ func _initialize()->void:
     check(N.full_name("B737-800")=="波音 737-800","airliner prefix")
     check(N.title("F-5A")=="F-5A 自由战士","international nickname")
     check(N.title("MiG-29A",0)=="米格-29 9.12","disabled nickname")
+    check(N.STORES[35]=="MICA" and N.STORES[36]=="Red Top" and N.store_title(36).contains("训练"),"display fits append to old ids")
     check(N.store_title(10)=="AIM-9B 响尾蛇" and N.STORES[10]=="AIM-9B","stable store index")
     check(N.title("UNKNOWN")=="UNKNOWN","missing name")
     check(N.station_list([1,2,3,4,5,6,7,8])=="01–08","eight contiguous rails")

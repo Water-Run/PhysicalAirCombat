@@ -5,7 +5,7 @@ import shell from "../../data/shells/Su-15TM.json";
 import fleet from "../../data/fleet.json";
 import kit from "../../data/installations.json";
 import {batch,box,bulb,clamp,deg,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,
-  station,tau,vec,verticalHinge,type Rib,type Station,type V} from "./geometry";
+  smooth,station,tau,vec,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
 import {openWell} from "./bays";
 import type {Animate,JetPose} from "./mechanics";
@@ -28,8 +28,11 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
   const uv={uvScale:4.67,depthUV:wingDepth};
   const hinge=plan.hinge;
   const first=ribs.slice(0,plan.division+1),second=ribs.slice(plan.division);
-  const fixed=foil(inner,material,first,s,{...uv,rear:hinge-.0016,underside:profile});
-  const tip=foil(outer,material,second,s,{...uv,rear:hinge-.0016});
+  // A structural boundary passes through the wheel fairing. Both panels
+  // must end on exactly the same section, without two opposing end caps.
+  const shell={...uv,rear:hinge-.0016,underside:profile};
+  const fixed=foil(inner,material,first,s,{...shell,openSpan:[false,true]});
+  const tip=foil(outer,material,second,s,{...shell,openSpan:[true,false]});
   // Drooped outer leading edge beyond the crank. The chord remains
   // continuous through the fixed fence, well ahead of either actuator.
   const r=ribs.find(v=>v[0]===plan.fence_m)!;
@@ -37,7 +40,7 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
   for(let j=0;j<pos.count;j++){
     const span=Math.abs(pos.getX(j));
     const lead=span<r[0]?lerp(second[0][1],r[1],(span-second[0][0])/(r[0]-second[0][0])):r[1]+span-r[0];
-    const scale=clamp((span-r[0]+.218)/.218);
+    const scale=smooth((span-second[0][0])/(r[0]-second[0][0]));
     const arm=Math.max(0.,.266*(r[2]-lead)+lead-pos.getZ(j));
     pos.setY(j,pos.getY(j)-arm*Math.sin(7*deg)*scale);
   }

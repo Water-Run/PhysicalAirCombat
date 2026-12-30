@@ -128,6 +128,11 @@ export function lightningCanopy(nose:T.Group,p:LightningFinish,actions:Animate[]
   };
   const forward=[...rows.filter(r=>r[0]<bow-.034),station(rows,bow-.034)];
   const aft=[station(rows,bow+.033),...rows.filter(r=>r[0]>bow+.033&&r[0]<ends),station(rows,ends)];
+  // Close the low, arched front foot around the first pane. The two
+  // longitudinal seals and the centre windshield struts end on this foot.
+  const toe=Array.from({length:25},(_,i)=>point(forward[0],Math.PI*(i/24-.5)));
+  line(fixed,p.canopy,toe,.022,9,1);
+  line(fixed,p.camo,toe.map(([x,y,z])=>[x,y+.005,z-.009]),.021,9,1);
   for(const [owner,range,mat] of [[fixed,forward,wind],[hood,aft,tint]] as const){
     const pane=loft(owner,mat,range,44,[-Math.PI/2,Math.PI/2]);
     const pos=pane.geometry.attributes.position;
@@ -137,6 +142,9 @@ export function lightningCanopy(nose:T.Group,p:LightningFinish,actions:Animate[]
       const rail=range.map(r=>point(r,s*1.571));
       line(owner,p.canopy,rail,.027,10,1);
       line(owner,p.camo,rail.map(([x,y,z])=>[x+s*.013,y+.011,z]),.021,8,1);
+      for(const [x,y,z] of [rail[0],rail.at(-1)!]){
+        bulb(owner,p.camo,[x+s*.011,y+.008,z],[.023,.024,.022],12);
+      }
       retainers(owner,rail,s,.031);
     }
   }
@@ -164,7 +172,7 @@ export function lightningCanopy(nose:T.Group,p:LightningFinish,actions:Animate[]
     for(let j=1;j<rows.length;j++){
       const strip=(r:Station,t:number):V=>{
         const [x,h,z]=point(r,s*Math.PI/2);
-        return [x*(.963+.084*t),h-.044-.206*t,z];
+        return [x*(1.003+.042*t),h-.03-.21*t,z];
       };
       const a=rows[j-1],b=rows[j];
       const piece:[V,V,V,V]=[strip(a,0),strip(a,1),strip(b,1),strip(b,0)];
