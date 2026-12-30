@@ -217,6 +217,12 @@
 
 落地时旧式轮架记录相对机体的总压缩量。例如复测中左主轮支座随翼下挠 55.97 mm，总压缩量 167.52 mm。若在总压缩上再加支座挠度，会把显示位置和预期轮心相差近 56 mm。检查器现在区分整机高度与支座相对行程。带活塞、轮胎、缓冲器分项的支柱保留局部行程和支座位移。另测了未接地、未放下、挠度超过压缩量以及独立支柱四种反例。
 
+## 安‑22 的前轮舱
+
+原先后半对舱门把两侧的驱动方向反用，轮子经过时自由边向上撞入舱壁。现在两段都从外侧铰接，后段依照自己的短行程信号打开，并在车轮通过后回到关闭位置。每块门布置三处沿斜铰轴分布的滑动轴套及固定导向座。舱门离座后，转轴仍可从下方追到舱壁。
+
+5,421 帧复查，7 组干涉清除，32 组连接副保留。另在 120 Hz 维护台从收上状态放轮，行程到达约 10.2% 时核对两块后门的自由边都在铰轴下方。初开、过中位、全放和返程各拍正面、下方或侧后视角，增加了 198 个综合机构姿态。该机仍按 AI 运输机验收。
+
 ## 机队动作和动力安装复核
 
 综合动作检查覆盖 19 型、4,930 个姿态。先核对每架飞机实装动力单元数，逐个计数排气通道和可调喷口，并检查固定喷口机型的风扇。当前机队的加力型动力单元各有一组活动喷口。轰‑6N 的 2 个 D‑30KP‑2 和 B‑52H 的 8 个 TF33 采用固定出口。安‑22 单独检查螺旋桨和变距动作。
@@ -342,6 +348,12 @@ godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-20 MiG-
 godot --path native --audio-driver Dummy -s res://tests/movement.gd -- B737-800 Trident-1E Tu-154 A340-313
 godot --path native --audio-driver Dummy -s res://tests/movement.gd -- J-12 J-8I J-7G J-10A
 godot --path native --audio-driver Dummy -s res://tests/movement.gd -- Su-15TM Lightning-F6 Mirage-2000-5
+node tools/bake.mjs An-22
+python tools/skin.py --rays 96 An-22
+godot --headless --path native -s res://bake.gd -- An-22
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation An-22
+python tools/crossing.py An-22 articulation
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- truck30 An-22 H-6N
 ```
 
 | 歼‑12 轮地位置 | 翼下安装与载荷 |

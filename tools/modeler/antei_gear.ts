@@ -139,11 +139,30 @@ function doors(parts:T.Group[],owner:T.Group,skin:T.Mesh[],rows:Station[],p:Ante
         const pivot:V=[x,floor(x,half),half];
         const axis:V=[0,(floor(x,b)-floor(x,a))/(b-a),1];
         const center=a===lo;
+        // Both leaves hang from the outboard wall. The inner pair
+        // follows the short stroke and closes again behind the wheels.
+        // Its channel is positive, opposite the main door channel.
+        const drop=.071;
         const gate=cutDoor(set,k,body,skin,p.body,p,path,pivot,axis,
-          Math.sign(source.door.angle_deg)*d,.071,center?actions:[]);
-        gate.userData.side=d;
+          center?Math.sign(source.door.angle_deg)*d:d,drop,actions,!center);
+        gate.userData.side=center?d:-d;
         clearance(gate,x,a,b,true);
         if(!center)gate.name="inner leaf";
+        // The barrel rides down the two cheeks of its guide before the
+        // leaf turns. Keep their centres on the inclined shaft at every
+        // station. The guide stays in the fuselage if the gate detaches.
+        for(const t of [.155,.5,.845]){
+          const along=(t-.5)*(b-a);
+          const point=(offset:number):V=>[0,(along+offset)*axis[1],along+offset];
+          rod(gate,p.rim,point(-.074),point(.074),.016,.016,16);
+          rod(gate,p.gear,point(-.046),point(.046),.021,.021,16);
+          for(const tip of [-.067,.067]){
+            const [,dy,dz]=point(tip);
+            const y=pivot[1]+dy,z=half+dz;
+            rod(owner,p.steel,[x,y+.005,z],[x,y-drop,z],.009,.009,10);
+            box(owner,p.bare,[x+d*.016,y-drop*.35,z],[.018,drop+.036,.028],.004);
+          }
+        }
         for(const t of [.219,.5,.781]){
           const h=a+(b-a)*t;
           doorBrace(gate,p,floor,[cx+d*.103,h],[cx+d*(span-.102),h],.009);

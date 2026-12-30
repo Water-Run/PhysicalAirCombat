@@ -171,6 +171,9 @@ func canopy()->void:
             var label:="%s-%03d-%s"%[prefix,roundi(100.*position),"left" if side<0 else "right"]
             await shot(label,eye+Vector3(0,-.023,.68),Vector3(side*2.04,.45,.831),26.)
         if position==0.:await shot(prefix+"-profile",eye,Vector3(-4.05,.36,.05),28.)
+        if position==1. and model in ["F-5A","F-20","MiG-29A","J-7G","J-12"]:
+            await shot("pilot-port",eye+Vector3(0,-.079,.006),Vector3(-1.175,.187,-.38),27.)
+            await shot("pilot-starboard",eye+Vector3(.05,-.106,.05),Vector3(.794,.26,-.94),26.)
 
 func foreplane()->void:
     if not feed({"op":"stand","config":cfg,"steps":4}):return
@@ -295,6 +298,42 @@ func tail_probe()->void:
         await shot(label+"-root",bearing,Vector3(1.74,.79,2.443),32.)
         await shot(label+"-under",Vector3(0.,-.35,.98),Vector3(.02,-11.6,3.74),41.)
 
+func wheel_bays()->void:
+    cfg.loadout=3
+    cfg.physicsHz=120
+    if not feed({"op":"stand","config":cfg,"steps":5}):return
+    var cargo:=model=="An-22"
+    var fighter:=model=="F-5A"
+    var centre:=Vector3(0.,-2.77,-13.435) if cargo else Vector3(.0,-.273,.724) if fighter else Vector3(-4.88,-1.62,2.193)
+    var radius:=3.964 if cargo else 2.726 if fighter else 4.42
+    var sequence:=[0.,.102,.503,1.,.498,.095,.0]
+    for i in sequence.size():
+        var step:=float(sequence[i])
+        var extending:=step>float(current.own.gear)
+        var label:="bay-"+("extend" if extending else "retract")+"-%03d"%roundi(step*100.)
+        if i==0:label="bay-closed"
+        if not carry(step):return
+        if cargo and step==.102:
+            var leaves:=0
+            for arm in bay.rig.actuators:
+                if arm.part!=13 or arm.label!="inner leaf":continue
+                # The free edge hangs below its pin on both sides. A wrong
+                # handedness can look plausible once the door closes again.
+                var width:=float(arm.base.origin.x)
+                var edge:Vector3=arm.node.global_basis*Vector3(-width,0.,0.)
+                if edge.y>-.82:
+                    push_error("Inverted nose door "+str(arm.side))
+                    failed=true
+                leaves+=1
+            if leaves!=2:failed=true
+        await shot(label+"-under",centre,Vector3(0.,-radius*1.928,.018),41.)
+        await shot(label+"-rear",centre,Vector3(-radius*.93,-radius*.769,radius*1.475),34.)
+        if step in [.102,1.,.095]:
+            await shot(label+"-front",centre,Vector3(radius*.303,-radius*.632,-radius*1.893),33.)
+    if fighter or model=="H-6N":
+        cfg.physicsHz=540
+        await canopy()
+
 func airliner()->void:
     if not feed({"op":"stand","config":cfg,"steps":12}):return
     if not carry(0.):return
@@ -347,7 +386,12 @@ func run(models:PackedStringArray)->void:
         elif id=="J-10A":await foreplane()
         elif id=="B737-800":await airliner()
         elif id=="J-12":await pilot_runway()
-        elif id in ["F-15C","MiG-29A"]:await tail_probe()
+        elif id in ["An-22","F-5A","H-6N"]:await wheel_bays()
+        elif id in ["F-15C","MiG-29A"]:
+            await tail_probe()
+            if id=="MiG-29A":
+                cfg.sandbox=0
+                await canopy()
         else:await canopy()
     logbook.close()
     bay.free()
