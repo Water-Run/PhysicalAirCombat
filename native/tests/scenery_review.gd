@@ -60,7 +60,8 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
     var count:=int(settings.get("samples",20))
     var warmup:=int(settings.get("warmup",105))
     var now:=ready
-    var settle_budget:=360 if label.ends_with("-model") else 0
+    var archive:=label.ends_with("-model") or bool(settings.get("archive",false))
+    var settle_budget:=480 if archive else 0
     var frame_wait:=0
     for i in warmup+count+settle_budget:
         var t:=float(settings.get("time",0.))
@@ -72,7 +73,8 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         now=Time.get_ticks_usec()
         if i>=warmup:
             if settle_budget and times.is_empty() and frame_wait<settle_budget and (
-                    not city.landmarks.settled or (city.loader!=null and not city.loader.queue.is_empty())):
+                    not city.landmarks.settled or not city.index_tasks.is_empty() or
+                    not city.indexes.is_empty() or (city.loader!=null and not city.loader.queue.is_empty())):
                 frame_wait+=1
             else:
                 times.append((now-sample_start)*.001)
@@ -81,7 +83,7 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
     times.sort()
     var frame:=scene.get_texture().get_image()
     if frame==null or frame.is_empty() or frame.save_png(snapshots+label+".png")!=OK:return false
-    if label.ends_with("-model"):
+    if archive:
         if frame.save_jpg(snapshots+label+".jpg",.947)!=OK:return false
     frame.resize(800,450,Image.INTERPOLATE_LANCZOS)
     if frame.save_jpg(snapshots+label+"-review.jpg",.91)!=OK:return false
@@ -89,6 +91,7 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         "heading":fposmod(-camera.rotation_degrees.y,360.),"fov":camera.fov,"size":[scene.size.x,scene.size.y],
         "hour":hour,"day":day,"seed":seed,"weather":weather,"runway":current,"warmup":warmup,
         "settle_frames":frame_wait,"settled_landmarks":city.landmarks.settled,
+        "directories":city.index_tasks.size()+city.indexes.size(),
         "page_ms":(ready-wait_start)*.001,"samples":count,"median_ms":times[count/2],
         "p95_ms":times[ceili(count*.95)-1],"max_ms":times[-1],
         "gpu":RenderingServer.get_video_adapter_name(),"districts":city.districts.size(),

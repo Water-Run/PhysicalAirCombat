@@ -9,6 +9,22 @@
 
 卫星图取自 [ESA WorldCover 年度合成](https://esa-worldcover.org/en/data-access)，含经处理的 2021 年 Copernicus Sentinel 数据，[署名和许可](../data/airfield-guide/NOTICE.md)。城市、道路和航站区地理资料包括 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)。图中可见的场坪、建筑高度、风格、车辆和灯光存在估算，不供导航。
 
+## 跨区飞行
+
+在地图上选深圳、香港、台北、南昌或福州上空。把视角从城市天际线移向沿江低空，可看到地标分层、屋面退台、庭院和沿街立面。图中建筑取自模拟器。依据公开建筑轮廓和高度记录，缺失的层高、内饰和建筑细节按对应类型估算。
+
+| 深圳福田 | 台北信义 |
+| --- | --- |
+| ![平安金融中心和塔冠](media/dec30/district-pingan.webp) | ![台北 101 及附近街区](media/dec30/district-taipei101.webp) |
+| **香港日间** | **维港入夜** |
+| ![香港岛建筑群](media/dec30/district-hongkong.webp) | ![维多利亚港夜景](media/dec30/district-hk-evening.webp) |
+| **南昌沿江** | **深圳中轴** |
+| ![滕王阁与赣江](media/dec30/district-nanchang.webp) | ![福田片区](media/dec30/district-futian.webp) |
+| **石厝教堂外部** | **室内陈设估算** |
+| ![福州石厝教堂](media/dec30/district-stone-new.webp) | ![模拟屋架与彩窗](media/dec30/district-stone-nave.webp) |
+
+九个场景分两档记录[道路与楼宇加载数据](scenery30-stream.csv)。全画质下各处首次加载的第 95 百分位帧耗时中位数从 12.82 降至 7.98 毫秒，精简画质从 7.88 降至 6.40 毫秒。分帧上传让单帧更平稳，全画质最慢场景等到全部就绪需要 282 帧，调整前为 235 帧。这里统计场景提交工作，实际飞行还包含物理、音频和渲染。
+
 ## 查一座机场
 
 在手册中搜机场名、别名、场景编号或代码。目录把同一机场的各条跑道收在一起。点跑道行能切换，点主图或卫星图可放大，点右上方「查看航图」可对照跑道方向和周边地形。查阅不修改飞行计划。资料目录包括只有公开摘要的场址，未配置场景的记录没有起飞入口。

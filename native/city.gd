@@ -10,7 +10,6 @@ var districts:Dictionary={}
 var path:=""
 var noise_tex:Texture2D
 var compact:=false
-var first:=true
 var terrain:MeshInstance3D
 var railway:=preload("res://railways.gd").new()
 var lamps:=preload("res://road_lights.gd").new()
@@ -20,6 +19,13 @@ var decks:=preload("res://bridges.gd").new()
 var islands:=preload("res://islets.gd").new()
 const STREAM=preload("res://road_stream.gd")
 var loader:STREAM
+const INDEX=preload("res://district_index.gd")
+# These jobs only read file headers. They never allocate graphics objects
+# and do not keep a district node alive when the camera teleports.
+var index_tasks:Dictionary={}
+var indexes:Dictionary={}
+var deferred_frames:=0
+var indexing:=true
 var materials:=preload("res://urban_materials.gd").new()
 var candidates:=[]
 var last_anchor:=Vector2.INF
@@ -69,8 +75,42 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
                 neighbours[key].append(entry)
     return not locations.is_empty() and FileAccess.file_exists(root+"/city/"+locations[0].key+".roads")
 
+func _directories()->void:
+    for key in index_tasks.keys():
+        var item:Dictionary=index_tasks[key]
+        if not WorkerThreadPool.is_task_completed(item.id):continue
+        var status:=WorkerThreadPool.wait_for_task_completion(item.id)
+        index_tasks.erase(key)
+        if status!=OK or not item.index.ready:
+            push_error("Could not read civil district directory "+str(key))
+            continue
+        indexes[key]=item.index
+    # Queue the nearest few metadata packets only. Stale packets contain
+    # plain arrays and are dropped here, before creating a scene node.
+    var needed:={}
+    var lanes:=2 if compact else 3
+    for entry in candidates:
+        var key:String=entry[1]
+        if districts.has(key):continue
+        needed[key]=true
+        if indexes.has(key) or index_tasks.has(key):continue
+        if index_tasks.size()+indexes.size()>=lanes:continue
+        var index:=INDEX.new(path,key,compact,railway.clearance.get(key,{}),
+                            landmarks.replacements.get(key,{}))
+        var id:=WorkerThreadPool.add_task(index.decode,false,"Civil district directory")
+        if id>=0:
+            index_tasks[key]={"id":id,"index":index}
+        else:
+            index.decode()
+            indexes[key]=index
+    for key in indexes.keys():
+        if needed.has(key):continue
+        indexes.erase(key)
+    indexing=not needed.is_empty() or not index_tasks.is_empty()
+
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
+    var start:=Time.get_ticks_usec()
     terrain.ground_material.set_shader_parameter("room_use",air.get("room_use",Vector3.ONE))
     decks.sync(geo,air)
     landmarks.sync(geo,air)
@@ -79,13 +119,14 @@ func sync(geo:GEO,air:Dictionary) -> void:
     mouths.sync(geo,air,terrain)
     islands.sync(geo,air)
     railway.sync(geo,air,terrain)
-    var batch_budget:=82 if first else (5 if compact else 14)
-    var budget:=13 if first else 1 if compact else 3
+    var batch_budget:=5 if compact else 14
+    var budget:=1 if compact else 3
     # Civil pages live in the same horizontal tangent frame as the
     # aircraft. A new camera angle alone cannot move any tile into range.
     var anchor:=Vector2(geo.lon,geo.lat)
     if anchor!=last_anchor:
         last_anchor=anchor
+        indexing=true
         candidates.clear()
         var retained:={}
         for entry in neighbours.get(Vector2i(floori(geo.lon*4.),floori(geo.lat*4.)),[]):
@@ -103,7 +144,15 @@ func sync(geo:GEO,air:Dictionary) -> void:
             elif not retained[key]:districts[key].visible=false
         candidates.sort_custom(func(a,b):return a[0]<b[0])
     if loader!=null:
-        loader.drain(3 if compact else 6)
+        if indexing:_directories()
+        # A large rail or landmark transition can consume the whole
+        # scene-thread slice. Retain the warm mesh and allow one deferred
+        # upload frame, then force the next packet to make progress.
+        var busy:=Time.get_ticks_usec()-start>5700
+        if not busy or deferred_frames>0:
+            loader.drain(3 if compact else 5,3350 if compact else 3020)
+            deferred_frames=0
+        else:deferred_frames+=1
         # Reading and inflating a page now uses idle CPU cores. Permit
         # two more requests ahead of the upload budget to hide I/O.
         budget+=1 if compact else 2
@@ -111,14 +160,16 @@ func sync(geo:GEO,air:Dictionary) -> void:
     var birth:=1
     for v in candidates:
         var key:String=v[1]
-        if not districts.has(key) and birth>0:
+        if not districts.has(key) and birth>0 and (loader==null or indexes.has(key)):
             var region:=DISTRICT.new()
             region.loader=loader
             region.materials=materials
             region.rail_clearance=railway.clearance.get(key,{})
             region.replaced=landmarks.replacements.get(key,{})
             add_child(region)
-            if region.open(path,noise_tex,compact,key,road,terrain.provider):
+            var index:INDEX=indexes.get(key)
+            indexes.erase(key)
+            if region.open(path,noise_tex,compact,key,road,terrain.provider,index):
                 districts[key]=region
             else:
                 region.queue_free()
@@ -129,6 +180,9 @@ func sync(geo:GEO,air:Dictionary) -> void:
             continue
         var zone:DISTRICT=districts[key]
         zone.sync(geo,air)
+        # Real page selection remains metric. Spreading a particularly
+        # costly submission over frames does not lower the visible range.
+        if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
         batch_budget-=zone.buildings(batch_budget)
         budget-=zone.stream(Vector3.ZERO,budget)
         if deck_cover>0.:deck_cover=minf(deck_cover,zone.deck_coverage())
@@ -157,7 +211,9 @@ func sync(geo:GEO,air:Dictionary) -> void:
             materials.set_shared(&"district_patch",Vector2(geo.lon-terrain.origin.x,geo.lat-terrain.origin.y))
             materials.set_shared(&"metres_per_degree",Vector2(geo.east_scale,geo.north_scale))
         materials.sample(tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale),air,wet)
-    first=false
 
 func _exit_tree()->void:
+    for packet in index_tasks.values():WorkerThreadPool.wait_for_task_completion(packet.id)
+    index_tasks.clear()
+    indexes.clear()
     if loader!=null:loader.close()

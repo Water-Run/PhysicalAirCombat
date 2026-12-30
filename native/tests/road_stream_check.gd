@@ -31,6 +31,9 @@ func _sample(mark:String,lat:float,lon:float,alt:float,seconds:float)->bool:
         if settled==0:
             cold.append(cost)
             var pending:=0
+            var directories:Variant=city.get("index_tasks")
+            if directories is Dictionary:
+                pending+=directories.size()+city.get("indexes").size()
             for region in city.districts.values():
                 if region.visible:pending+=region.need.size()+region.pending_blocks.size()
             var loader=city.get("loader")
@@ -87,8 +90,13 @@ func run()->void:
     if not city.open(data,grain,compact,ground):
         fail("Could not prepare city")
         return
-    for key in [["fuzhou",26.067,119.283,140.],["taipei",25.047,121.485,360.],
-                ["xiamen",24.49711,118.06855,265.],["cruise",26.022,119.297,13000.]]:
+    var places:=[["fuzhou",26.067,119.283,140.],["taipei",25.047,121.485,360.],
+                ["xiamen",24.49711,118.06855,265.],["cruise",26.022,119.297,13000.]]
+    if OS.get_cmdline_user_args().has("wide"):
+        places.append_array([["heyuan",23.746777,114.695448,340.],
+            ["shenzhen",22.53664,114.050355,688.],["hongkong",22.2989,114.1744,341.],
+            ["hill",26.046185,119.307068,96.],["kaohsiung",22.6116,120.30016,420.]])
+    for key in places:
         if not await _sample(key[0],key[1],key[2],key[3],4.):
             fail("Missing roads around "+str(key[0]))
             return

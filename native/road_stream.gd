@@ -11,6 +11,9 @@ var submitted:=0
 var installed:=0
 var cancelled:=0
 var peak_bytes:=0
+# Estimate the cost of uploading one MiB from recent frames. A single
+# large mesh is never starved. The estimate only limits additional pages.
+var upload_us_per_mib:=1450.
 var failures:=0
 
 class Packet extends RefCounted:
@@ -95,13 +98,16 @@ func issue(zone:Node,desc:Dictionary,path:String,covers:Array)->bool:
     peak_bytes=maxi(peak_bytes,reserved)
     return true
 
-func drain(limit:int)->void:
+func drain(limit:int,allowance_us:=3020)->void:
     var count:=0
     var clock:=Time.get_ticks_usec()
     # Preserve the same nearest-first order as the disk directory.
     while not queue.is_empty() and count<limit:
         var job:Dictionary=queue[0]
         if not WorkerThreadPool.is_task_completed(job.id):break
+        if count>0:
+            var expected:=float(job.page.size)*(upload_us_per_mib/1048576.)+83.
+            if Time.get_ticks_usec()-clock+expected>allowance_us:break
         queue.pop_front()
         var error:=WorkerThreadPool.wait_for_task_completion(job.id)
         var desc:Dictionary=job.page
@@ -121,10 +127,15 @@ func drain(limit:int)->void:
         if desc.distance>desc.range+3350.:
             cancelled+=1
             continue
+        var begin:=Time.get_ticks_usec()
         zone.install_page(packet.result,desc)
+        var finish:=Time.get_ticks_usec()
+        if desc.size>131072:
+            var rate:=clampf((finish-begin)*1048576./float(desc.size),120.,15000.)
+            upload_us_per_mib=lerpf(upload_us_per_mib,rate,.139)
         installed+=1
         count+=1+int(desc.size)/1048576
-        if Time.get_ticks_usec()-clock>=3550:break
+        if finish-clock>=allowance_us:break
 
 func close()->void:
     for job in queue:

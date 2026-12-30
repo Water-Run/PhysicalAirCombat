@@ -417,7 +417,7 @@ class Site:
         # Publish the same site-local exclusion to other terrain layers.
         # Polygon points are east/south metre pairs from this WGS84 datum.
         clearance=[]
-        for polygon in self.mask:
+        for polygon in [*self.mask,*getattr(self,"open_ground",[])]:
             for piece in sp.get_parts(polygon):
                 if isinstance(piece,sp.Polygon) and piece.area>.05:
                     clearance.append([[round(x,2),round(z,2)] for x,z in list(piece.exterior.coords)[:-1]])

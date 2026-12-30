@@ -478,7 +478,16 @@ void fragment(){
     // world-locked colour variation keeps clusters visible at altitude.
     if(night>.001){
         float land=(1.-sea)*(1.-apron);
-        float range_blend=smoothstep(450.,5500.,d);
+        // Night-atlas samples integrate a roughly sixty-metre footprint.
+        // Near the ground the illuminated facades and road fixtures are
+        // already present. Confine their spill to streets and developed
+        // land so it does not wash over the neighbouring wooded ridges.
+        float range_blend=smoothstep(950.,7800.,d);
+        float aerial=smoothstep(2600.,15900.,d);
+        float urban_fraction=smoothstep(.024,.41,ecology.a);
+        float terrain_loss=(1.-.71*trees)*(1.-.41*hill);
+        float occupied_land=mix(.137,1.,urban_fraction)*terrain_loss;
+        float spill=mix(.13,.82,aerial)*occupied_land;
         float blocks=city_energy.x;
         float line_energy=city_energy.y;
         float windows=texture(grain,tile/12288.).a;
@@ -490,13 +499,16 @@ void fragment(){
         float scatter=blocks*(.029+.076*range_blend)*texture_energy;
         float pinpoints=blocks*pow(clamp(windows,0.,1.),3.)*(.14+range_blend*.44);
         float occupied=mix(room_use.x,room_use.y,.36+.26*settled);
-        vec3 light=window*(scatter+pinpoints)*occupied+vec3(.87,.67,.404)*.113*junction;
+        vec3 light=window*(scatter+pinpoints)*occupied*spill;
+        light+=vec3(.87,.67,.404)*.084*junction*max(lane,spill);
         // The road channel is an optical density, not a second set of
         // lamps. Blend to the corridor average once individual lamps
         // are sub-pixel. Rail ballast is dimmer than a divided highway.
         float supply=smoothstep(.003,.116,blocks);
-        float city_light=(lane*(.036+.061*grit.a)+line_energy*(.011+.117*range_blend))*(.19+.81*supply);
-        float major_light=main_routes.g*range_blend*(.34+.36*smoothstep(.01,.28,blocks));
+        float city_light=(lane*(.027+.046*grit.a)+line_energy*spill*(.026+.12*range_blend))*
+                         (.14+.86*supply);
+        float major_light=main_routes.g*range_blend*(.133+.232*smoothstep(.01,.28,blocks))*
+                          mix(.37,1.,max(occupied_land,lane));
         vec3 lamp=mix(amber,cool,.31*range_blend*main_routes.g);
         light+=lamp*max(city_light,major_light);
         light+=vec3(.005,.007,.012)*(.39+.61*albedo.g);

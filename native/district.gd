@@ -4,6 +4,7 @@ extends Node3D
 ## shares a tangent frame with the streets in the satellite ground material.
 const GEO=preload("res://geo.gd")
 const STREAM=preload("res://road_stream.gd")
+const INDEX=preload("res://district_index.gd")
 var loader:STREAM
 const TILES=preload("res://instances.gd")
 const PALETTE=preload("res://urban_materials.gd")
@@ -41,53 +42,6 @@ var unit:BoxMesh
 var scan_blocks:=Vector2.INF
 var lod_distance:=[6450.,12500.,22700.,14100.]
 
-func _directory(path:String,network:bool)->bool:
-    var file:=FileAccess.open(path,FileAccess.READ)
-    if file==null or file.get_buffer(4).get_string_from_ascii()!="WL01":
-        return false
-    var n:=file.get_32()
-    if n>1000:return false
-    for k in n:
-        var x:=int(file.get_32())
-        var z:=int(file.get_32())
-        if x>=2147483648:x-=4294967296
-        if z>=2147483648:z-=4294967296
-        var nv:=file.get_32()
-        var ni:=file.get_32()
-        var size_bytes:=file.get_32()
-        var encoded:=file.get_32()
-        if nv<1 or ni<3 or size_bytes!=nv*40+ni*4 or size_bytes>64*1024*1024 or encoded>size_bytes+4128:
-            return false
-        var desc:={"point":Vector2((x+.5)*2000.,(z+.5)*2000.),"offset":file.get_position(),
-            "vertices":nv,"size":size_bytes,"encoded":encoded,"node":null,"distance":0.,
-            "network":network,"range":road_range if network else reach}
-        if desc.offset+encoded>file.get_length():return false
-        # A dense urban district can contain hundreds of thousands of
-        # facade triangles. Read its directory now, then stream both types
-        # of surface in order of proximity to the current camera.
-        if not network and not replaced.is_empty():
-            var lookup:Dictionary=replaced.walls
-            var cut:Array=lookup.get("%d,%d"%[x,z],[])
-            if not cut.is_empty():
-                if cut.size()!=4 or nv!=int(cut[0]) or ni!=int(cut[1]) or encoded!=int(cut[2]):return false
-                var last:=0
-                if cut[3].size()%2:return false
-                for stop in cut[3]:
-                    if stop<last or stop>ni or int(stop)%3:return false
-                    last=int(stop)
-                # A small facade page can be replaced in its entirety.
-                # It has no visible triangles, so do not enqueue an empty
-                # mesh or later request surface 0 on an empty resource.
-                var removed:=0
-                for j in range(0,cut[3].size(),2):
-                    removed+=int(cut[3][j+1])-int(cut[3][j])
-                if removed==ni:
-                    file.seek(desc.offset+desc.encoded)
-                    continue
-                desc["omit"]=cut[3]
-        pages.append(desc)
-        file.seek(desc.offset+desc.encoded)
-    return file.get_position()==file.get_length()
 
 func install_page(arrays:Array,desc:Dictionary)->void:
     var network:bool=desc.network
@@ -167,52 +121,6 @@ func deck_coverage()->float:
     if missing_roads.is_empty():return road_range
     return maxf(0.,float(missing_roads.back().distance)-1730.)
 
-func _blocks(path:String) -> bool:
-    block_path=path+"/city/"+code+".blocks"
-    var src:=FileAccess.open(block_path,FileAccess.READ)
-    if src==null or src.get_buffer(4).get_string_from_ascii()!="BL01":return false
-    var entries:=src.get_32()
-    if entries>2000000 or src.get_length()!=entries*40+40:return false
-    if int(replaced.get("count",entries))!=entries:
-        push_error("Stale landmark replacements for "+code)
-        return false
-    var exclude_blocks:Array=rail_clearance.get("skip",[]).duplicate()
-    for index in replaced.get("skip",[]):
-        if index<0 or index>=entries:return false
-        var k:=exclude_blocks.bsearch(int(index))
-        if k==exclude_blocks.size() or int(exclude_blocks[k])!=int(index):
-            exclude_blocks.insert(k,int(index))
-    omitted=PackedInt32Array(exclude_blocks)
-    block_count=entries
-    if rail_clearance.get("count",entries)!=entries:
-        push_error("Stale rail clearance index for "+code)
-        return false
-    var lon:=src.get_double()
-    var lat:=src.get_double()
-    origin=[lat,lon,0.]
-    east=src.get_double()
-    north=src.get_double()
-    var directory:=FileAccess.open(path+"/city/"+code+".cells",FileAccess.READ)
-    if directory==null or directory.get_buffer(4).get_string_from_ascii()!="CX01":return false
-    var stride:=float(directory.get_32())
-    var total:=directory.get_32()
-    if directory.get_length()!=12+28*total:return false
-    for j in total:
-        var x:=directory.get_32()
-        var z:=directory.get_32()
-        if x>=2147483648:x-=4294967296
-        if z>=2147483648:z-=4294967296
-        var tier:=directory.get_32()
-        var index:=directory.get_32()
-        var n:=directory.get_32()
-        directory.get_float()
-        directory.get_float()
-        if tier>=4 or index+n>entries:continue
-        var target:float=lod_distance[tier]
-        block_pages.append({"center":Vector2(x+.5,z+.5)*stride,"range":target,
-            "band":tier,"first":index,"n":n,"object":null,"distance":0.})
-        count+=n
-    return true
 
 func buildings(budget:int)->int:
     var current:=Vector2(-position.x/scale.x,-position.z/scale.z)
@@ -258,17 +166,31 @@ func buildings(budget:int)->int:
         used+=1+packed.size()/60000
     return used
 
-func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMaterial,factory:RefCounted) -> bool:
+func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMaterial,factory:RefCounted,
+          index:INDEX=null) -> bool:
+    if index==null:
+        index=INDEX.new(path,key_,low,rail_clearance,replaced)
+        index.decode()
+    if not index.ready or index.code!=key_ or index.base!=path:return false
     bridge=factory
     code=key_
     name="District_"+code
     road=surface_
-    road_path=path+"/city/"+code+".roads"
-    wall_path=path+"/city/"+code+".walls"
-    road_range=4510. if low else 11660.
     compact=low
-    reach=10280. if compact else 21200.
-    if compact:lod_distance=[3290.,6210.,10500.,5940.]
+    road_path=index.road_path
+    wall_path=index.wall_path
+    block_path=index.block_path
+    road_range=index.road_range
+    reach=index.reach
+    lod_distance=index.lod_distance
+    origin=index.origin
+    east=index.east
+    north=index.north
+    omitted=index.omitted
+    block_count=index.block_count
+    pages=index.pages
+    block_pages=index.block_pages
+    count=index.count
     if materials==null:
         local_palette=true
         materials=PALETTE.new()
@@ -276,8 +198,8 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
     facades=materials.wall
     unit=materials.unit
     lod_materials=materials.bands
-    started=_blocks(path) and _directory(wall_path,false) and _directory(road_path,true)
-    return started
+    started=true
+    return true
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if not started:

@@ -67,8 +67,12 @@ void fragment(){
             metal=.33;
         }else if(style>.5){
             glass=inside(grid*vec2(1.7,1.),vec2(.464,.433));
-            color=vec3(.254,.283,.319);
-            metal=.347;
+            vec3 cast=mix(vec3(.286,.368,.387),vec3(.438,.354,.279),smoothstep(.11,.78,seed));
+            float bay=inside(grid*vec2(.2,1.),vec2(.465,.476));
+            float service=inside(grid/vec2(1.,9.),vec2(.5,.045));
+            color=cast*(.8+.146*bay-.194*service);
+            glass*=1.-service*.724;
+            metal=.281;
         }
         float fold=inside(grid*vec2(2.,1.),vec2(.46,.49));
         glass*=mix(.87,fold,fine);
@@ -81,7 +85,14 @@ void fragment(){
             color*=mix(vec3(1.),vec3(1.12,.785,.63),region*seed);
         }
         color*=1.-ledge*.24;
-        color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
+        vec3 pane=mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting);
+        if(style>.5 && style<1.5){
+            float sky=smoothstep(-.25,.53,(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).y);
+            vec3 tint=mix(vec3(.06,.151,.159),vec3(.089,.134,.191),smoothstep(.14,.61,seed));
+            tint=mix(tint,vec3(.164,.164,.146),smoothstep(.71,.95,seed));
+            pane=mix(pane,tint*(.54+.93*sky),.79);
+        }
+        color=mix(color,pane,glass);
         rough=mix(rough,.139+.086*stains.r,glass);
         metal=mix(metal,.036,glass);
         float lit=room_light(night,occupied,room_detail,style<.5?.348*room_use.x:(style<1.5?.259*room_use.y:.118*room_use.z),UV,seed);

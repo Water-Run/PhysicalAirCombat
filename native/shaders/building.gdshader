@@ -214,7 +214,13 @@ void fragment() {
     }
     c*=.86+.195*grime.r+.048*(grime.a-.5)*fine;
     float sky=clamp(dot(normalize(mat3(INV_VIEW_MATRIX)*VIEW),vec3(0.,-1.,0.)),0.,1.);
-    c=mix(c,mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky),pane);
+    vec3 glass_colour=mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky);
+    if(tenancy>.5 && style>.5 && style<1.5){
+        vec3 tint=mix(vec3(.058,.156,.148),vec3(.086,.13,.188),smoothstep(.2,.68,finish));
+        tint=mix(tint,vec3(.152,.15,.146),smoothstep(.77,.95,finish));
+        glass_colour=mix(glass_colour,tint*(.68+.89*sky),.753);
+    }
+    c=mix(c,glass_colour,pane);
     if(!roof && !paved && style<1.5){
         if((axis.x<-.45)||(axis.z>.45))module.x=-module.x;
         room_section(c,light,module,extent,VIEW,NORMAL,VIEW_MATRIX[1].xyz,finish,tenancy,pane,length(VERTEX));

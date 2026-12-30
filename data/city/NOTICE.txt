@@ -81,7 +81,7 @@ It limits procedural vegetation only. See tools/tree_clearance.py.
 
 The FG01 grounds.grid map, civic-plans.json, site meshes, clearances and
 landmark building plans form part of the same ODbL municipal database.
-They use OpenStreetMap site boundaries from the two credited extracts.
+They use OpenStreetMap site boundaries from the listed extracts.
 The derivation is documented in tools/public_catalog.py, tools/grounds.py,
 tools/fit_public.py, tools/civic_region.py and tools/landmarks.py.
 Club, school and healthcare names may describe individual buildings.

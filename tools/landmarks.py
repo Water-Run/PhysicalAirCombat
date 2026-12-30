@@ -85,6 +85,12 @@ def bridge_masks():
 
 def exclusion(sites):
     sites=[*sites,*bridge_masks()]
+    for site in sites[:]:
+        if not getattr(site,"open_ground",None):continue
+        open_space=Site(site.key+"_park","",site.lat,site.lon,base=site.base)
+        open_space.mask=site.open_ground
+        open_space.only_infill=True
+        sites.append(open_space)
     from civic_terminals import runway_exclusions, strip_index
     strips=strip_index()
     districts=json.loads((CITY/"districts.json").read_text('utf8'))
@@ -107,6 +113,12 @@ def exclusion(sites):
             rows=np.frombuffer(file.read(),'<f4').reshape(count,10)
         removed=runway_exclusions(rows,lon,lat,e,n,close_strips)
         for site in near:
+            if hasattr(site,"source_block"):
+                source,index=site.source_block
+                if key==source:
+                    if not 0<=index<count or rows[index,9]!=0:raise ValueError("Stale footprint reference")
+                    removed.add(index)
+                continue
             x=(site.lon-lon)*e
             z=(lat-site.lat)*n
             masks=[]
@@ -159,18 +171,21 @@ def combine_grounds(sites):
 
 def bake(target:Path,selected=None):
     sites=catalogue(selected)
-    if selected is None and (CITY/"civic-plans.json").is_file():
-        from civic_region import region_sites
-        sites.extend(region_sites(sites))
+    if selected is None:
+        from regional_architecture import authored
+        from civic_terminals import public_terminals
+        terminals=public_terminals()
+        sites.extend(authored())
+        if (CITY/"civic-plans.json").is_file():
+            from civic_region import region_sites
+            sites.extend(region_sites(sites+terminals))
     if selected is None or "fuzhou_jinshan_temple" in selected:
         from civic_jinshan import jinshan
         sites.append(jinshan())
     if selected is None or "fuzhou_zhongzhou" in selected:
         from civic_zhongzhou import zhongzhou
         sites.append(zhongzhou())
-    if selected is None:
-        from civic_terminals import public_terminals
-        sites.extend(public_terminals())
+    if selected is None:sites.extend(terminals)
     from airport_ramp import ready
     for site in sites:ready(site)
     combine_grounds(sites)
@@ -186,10 +201,11 @@ def bake(target:Path,selected=None):
         stream.write(b"LM01")
         housing.write(b"CH01")
         for site in sites:
-            separate=site.key.startswith("community_")
+            separate=site.key.startswith("community_") or getattr(site,"community_mesh",False)
             row=site.dump(stream,housing if separate else stream)
             if separate:row["housing"]=True
             if getattr(site,"parked",None):row["parked"]=site.parked
+            if hasattr(site,"source_block"):row["source_block"]=site.source_block
             print(f"{site.key:24s} {len(site.high.indices)//3:7d} / {len(site.low.indices)//3:6d} triangles, "
                   f"{len(site.blocks):5d} solids, top {row['top']:4d} m")
             manifest['sites'].append(row)

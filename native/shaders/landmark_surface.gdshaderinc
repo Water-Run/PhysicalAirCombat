@@ -112,6 +112,58 @@ void fragment(){
                    ((mat==4 || mat==20)?.364*room_use.x:.364*room_use.y),p,seed)*.271;
         float tenancy=hall?2.:(mat==4 || mat==20)?0.:1.;
         room_section(c,light,grid,step_m,VIEW,NORMAL,VIEW_MATRIX[1].xyz,seed,tenancy,glass,range_m);
+    }else if(mat==38){
+        // Structural perimeter glazing. Large spandrels and horizontal
+        // fins survive the distance at which an individual room vanishes.
+        vec2 pitch=vec2(1.53,4.09);
+        vec2 grid=p/pitch;
+        vec2 footprint=fwidth(grid);
+        float resolved=1.-smoothstep(.48,1.7,max(footprint.x,footprint.y));
+        float panel=panels(grid,vec2(.479,.398));
+        float gasket=panels(grid+vec2(0.,.462),vec2(.5,.021));
+        vec3 reflected=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+        float skyline=smoothstep(-.36,.28,reflected.y+.018*(dirt.r-.5));
+        float fresnel=pow(clamp(1.-abs(dot(VIEW,NORMAL)),0.,1.),3.);
+        vec3 tint=mix(c*.356,c*.922+vec3(.034,.049,.076),skyline);
+        float offices=room_seed(floor(grid*vec2(.25,1.)),seed);
+        float bands=panels((p+vec2(0.,.74))/vec2(120.,32.7),vec2(.5,.019));
+        c=mix(c*.48,tint*(.893+.184*mix(.51,offices,resolved)),panel);
+        c+=vec3(.19,.23,.25)*gasket+fresnel*vec3(.027,.043,.068);
+        c*=1.-.35*bands;
+        rough=.255+.103*(1.-panel);
+        metal=.174;
+        shine=.216;
+        vec3 lamp=mix(vec3(1.,.666,.331),vec3(.561,.731,1.),smoothstep(.15,.84,offices));
+        light+=lamp*panel*room_light(night,offices,resolved,.407*room_use.y,p,seed)*.321;
+        light+=night*c*(.073+.414*bands);
+        room_section(c,light,grid,pitch,VIEW,NORMAL,VIEW_MATRIX[1].xyz,seed,1.,panel,range_m);
+    }else if(mat==39){
+        // Brushed metal mullions and parapets. Edge strip luminance
+        // softens with distance instead of turning a tower solid white.
+        c*=.788+.323*dirt.a;
+        rough=.423;
+        metal=.518;
+        light=night*c*mix(.241,.453,fine);
+    }else if(mat==40){
+        // Individual coloured panes inside an authored masonry arch.
+        vec2 glass_grid=p/vec2(.461,.717);
+        float panel=panels(glass_grid,vec2(.453,.464));
+        float shade=room_seed(floor(glass_grid),seed);
+        vec3 pane=mix(vec3(.053,.169,.258),vec3(.399,.133,.093),smoothstep(.4,.9,shade));
+        pane=mix(pane,vec3(.539,.409,.108),smoothstep(.9,.99,shade));
+        c=mix(vec3(.036),pane,panel);
+        light=night*c*panel*.91;
+        rough=.296;
+        metal=.152;
+    }else if(mat==41){
+        // Granite ashlar, with staggered vertical joints and a subtle
+        // mineral difference between adjacent blocks.
+        vec2 courses=p/vec2(.497,.239);
+        courses.x+=.5*mod(floor(courses.y),2.);
+        float joint=panels(courses,vec2(.484,.469));
+        float colour=room_seed(floor(courses),seed);
+        c*=.683+.139*joint+.301*mix(.5,colour,fine)+.13*(dirt.a-.5);
+        rough=.89;
     }else if(mat==2 || mat==8 || mat==19){
         vec2 size=mat==2?vec2(.211,.324):(mat==8?vec2(.565,.227):vec2(1.25,.587));
         vec2 rows=p/size;
