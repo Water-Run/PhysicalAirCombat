@@ -4,9 +4,11 @@
 
 ![河源城区与东江，下午侧光](media/scenery30/heyuan-light.jpg)
 
+*图 1　东江边的河源市区。午后斜光使楼顶与沿街立面容易分辨。*
+
 | 同一位置的阵雨 | 龟峰塔和河源市博物馆 |
 | --- | --- |
-| ![河源同一机位在降雨时的能见度变化](media/scenery30/heyuan-rain.jpg) | ![河源塔院和博物馆的市区位置](media/scenery30/guifeng.jpg) |
+| ![河源同一机位在降雨时的能见度变化](media/scenery30/heyuan-rain.jpg)<br>*图 2　同一机位改成阵雨，远山的轮廓先被雨幕遮住。* | ![河源塔院和博物馆的市区位置](media/scenery30/guifeng.jpg)<br>*图 3　龟峰塔和市博物馆在东江沿岸的相对位置。* |
 
 [逐区核查表](scenery30-sectors.csv)列出 1,589 个分区的原始提取源、经纬度、覆盖尺寸、房屋、屋顶组团、墙面、道路和桥跨。[公开地图数据与归属](../data/city/NOTICE.txt)包含七份截至 2026 年 12 月 25 日 21 时 21 分 35 秒（UTC）的 OpenStreetMap 提取文件，校验值见 [source.sha256](../data/city/source.sha256)。© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，地理数据库采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。
 
@@ -16,9 +18,9 @@
 
 | 深圳福田 | 维多利亚港 |
 | --- | --- |
-| ![福田高楼、平安金融中心和周边道路](media/scenery30/pingan.jpg) | ![傍晚从九龙望香港岛](media/scenery30/hk-evening.jpg) |
-| ![市民中心的长翼屋面和中央广场](media/scenery30/futian.jpg) | ![中银大厦的三角棱面和外框架](media/scenery30/hk-key.jpg) |
-| ![夜间的六座灯光塔](media/scenery30/futian-dusk.jpg) | ![九龙半岛和维港两侧](media/scenery30/kowloon.jpg) |
+| ![福田高楼、平安金融中心和周边道路](media/scenery30/pingan.jpg)<br>*图 4　从福田中轴辨认平安金融中心的竖肋与塔冠。* | ![傍晚从九龙望香港岛](media/scenery30/hk-evening.jpg)<br>*图 5　从九龙望向傍晚的香港岛，远处是山脊。* |
+| ![市民中心的长翼屋面和中央广场](media/scenery30/futian.jpg)<br>*图 6　深圳市民中心，起伏的长屋顶跨过中央广场。* | ![中银大厦的三角棱面和外框架](media/scenery30/hk-key.jpg)<br>*图 7　中银大厦上部逐段收窄，白色框架标出斜面。* |
+| ![夜间的六座灯光塔](media/scenery30/futian-dusk.jpg)<br>*图 8　深圳市民中心前的六座灯光塔，入夜后发光。* | ![九龙半岛和维港两侧](media/scenery30/kowloon.jpg)<br>*图 9　从港岛方向辨认九龙半岛的岸线。* |
 
 深圳平安金融中心的外侧竖肋从主体连续收至塔冠，市民中心的长屋顶横跨两翼。[平安金融中心建筑介绍](https://www.kpf.com/news/kpf-completes-landmark-office-tower-in-shenzhen)和[深圳市地名资料](https://pnr.sz.gov.cn/attachment/1/1285/1285348/10537364.pdf#page=198)用于核对体量和位置。维港两岸可见[国际金融中心与环球贸易广场](https://www.shkp.com/Content/Uploads/SHKPQuarterly/2020q3/sc/ebook/9/)。[中银大厦](https://www.bochk.com/tc/aboutus/corpprofile/boctower.html)的折面和顶杆分开建模。
 
@@ -26,14 +28,14 @@
 
 | 福田会展中心 | 莲花山公园 |
 | --- | --- |
-| ![主展馆的连续屋盖、南北展厅与入口](media/scenery30/futian-expo.jpg) | ![湖边和坡地植被](media/scenery30/lianhua.jpg) |
+| ![主展馆的连续屋盖、南北展厅与入口](media/scenery30/futian-expo.jpg)<br>*图 10　福田会展中心的拱顶展厅与高架连廊。* | ![湖边和坡地植被](media/scenery30/lianhua.jpg)<br>*图 11　莲花山一带的草地、树冠和城市边缘。* |
 
 [深圳会展中心](https://www.szcec.com/szcec/cn-brief/about/)的一层九个展厅呈 U 形。普通楼体提取原先跳过了这处超过 14 万平方米的外轮廓。新的展馆保留地图所列的 35 米主体记录，中央屋面最高点按场馆介绍和 [60 米屋顶分部](https://www.openstreetmap.org/way/780197214)制作。两个北侧入口的装卸门分别接到原有道路末端。门前只移除估算住宅，保留道路与水面。
 
 | 台北信义区 | 高雄港 |
 | --- | --- |
-| ![101 大楼层叠的八组塔身](media/scenery30/taipei101.jpg) | ![85 大楼的下部双翼和中央开口](media/scenery30/kaohsiung.jpg) |
-| ![大巨蛋穹顶及周边街区](media/scenery30/dome.jpg) | ![高雄展览馆和港区朝向](media/scenery30/kaohsiung-pier.jpg) |
+| ![101 大楼层叠的八组塔身](media/scenery30/taipei101.jpg)<br>*图 12　台北 101 八组退台与下方裙楼的衔接。* | ![85 大楼的下部双翼和中央开口](media/scenery30/kaohsiung.jpg)<br>*图 13　高雄 85 大楼下部两翼在中段汇合。* |
+| ![大巨蛋穹顶及周边街区](media/scenery30/dome.jpg)<br>*图 14　大巨蛋的穹顶在密集街区中形成清晰轮廓。* | ![高雄展览馆和港区朝向](media/scenery30/kaohsiung-pier.jpg)<br>*图 15　高雄展览馆靠港一侧与临水道路。* |
 
 [台北 101](https://www.taipei-101.com.tw/tw/concept/structure)的裙楼和上部塔身采用不同的平面方向。近处能看到塔身退台，远处保留主要轮廓。附近的[台北大巨蛋](https://www.farglorydome.com.tw/park-detail/Introduction__1/)使用独立的屋盖分段。[高雄 85 大楼](https://south.taiwan.net.tw/pwa/zh-tw/attraction/1066/)下方的缺口在碰撞几何中同样保留。台南的[赤崁楼](https://www.twtainan.net/zh-tw/attractions/detail/802/)区分文昌阁和海神庙两处主体。
 
@@ -41,7 +43,7 @@
 
 | 南昌赣江东岸 | 温州城区 |
 | --- | --- |
-| ![滕王阁沿江的檐口和基座](media/scenery30/nanchang-near.jpg) | ![温州世贸中心与周边街区](media/scenery30/wz-centre.jpg) |
+| ![滕王阁沿江的檐口和基座](media/scenery30/nanchang-near.jpg)<br>*图 16　滕王阁的多重檐口与赣江边的基座。* | ![温州世贸中心与周边街区](media/scenery30/wz-centre.jpg)<br>*图 17　温州世贸中心的椭圆形楼体与周边街道。* |
 
 ### 街道、住宅和室内
 
@@ -66,15 +68,17 @@
 
 | 坡地庭院 | 估算的室内陈设 |
 | --- | --- |
-| ![石厝教堂外墙的灰石砌缝与庭院](media/scenery30/stone-new.jpg) | ![侧窗、座椅和木屋架在黄昏的室内效果](media/scenery30/stone-vespers.jpg) |
+| ![石厝教堂外墙的灰石砌缝与庭院](media/scenery30/stone-new.jpg)<br>*图 18　从院内看石厝教堂的山墙、门窗和石砌立面。* | ![侧窗、座椅和木屋架在黄昏的室内效果](media/scenery30/stone-vespers.jpg)<br>*图 19　黄昏的室内光线透过侧窗。屋架和长椅位置按建筑类型估算。* |
 
 | 同一立面，傍晚七点 | 同一立面，凌晨两点半 |
 | --- | --- |
-| ![办公楼日落后的分层窗光](media/scenery30/tower-pane-evening.jpg) | ![相同机位深夜剩余的局部照明](media/scenery30/tower-pane-night.jpg) |
+| ![办公楼日落后的分层窗光](media/scenery30/tower-pane-evening.jpg)<br>*图 20　日落后，办公楼的不同楼层开始出现窗光。* | ![相同机位深夜剩余的局部照明](media/scenery30/tower-pane-night.jpg)<br>*图 21　保持观察位置，到深夜只剩局部照明。* |
 
 ### 台南旧城的窄面住宅
 
 ![赤崁楼两处主体和相邻的住宅](media/scenery30/chihkan.jpg)
+
+*图 22　赤崁楼两阁和周边街巷。新估高只应用于有同类样本的窄面住宅。*
 
 [赤崁文化园区](https://www.twtainan.net/zh-tw/attractions/detail/802/)周边原有一些不足 70 平方米的民居轮廓被推算成 25 层。[台南历史街区资料](https://oldisgood.tainan.gov.tw/index.php?i=1&id=9&lang=cht&option=module&task=dfile#page=75)说明了赤崁楼附近的街道尺度。楼层拟合只使用同日 OpenStreetMap 中有明确层数的住宅，未把景观规划当成实际房高。
 
@@ -106,20 +110,24 @@
 
 ![泉州晋江，场景长度与资料长度相差一米，表内分列](media/dec30/guide-ZSQZ-03.webp)
 
+*图 23　晋江机场的 03/21 跑道。公开长度与模拟长度分列。*
+
 | 厦门翔安，转场前预览 | 深圳宝安，多条场景跑道 |
 | --- | --- |
-| ![翔安](media/dec30/guide-XMAA-07.webp) | ![深圳宝安](media/dec30/guide-ZGSZ-15.webp) |
+| ![翔安](media/dec30/guide-XMAA-07.webp)<br>*图 24　厦门翔安按转场前状态展示，卫星图的年份早于场景。* | ![深圳宝安](media/dec30/guide-ZGSZ-15.webp)<br>*图 25　深圳宝安按机场归组，切换跑道时保留机场资料。* |
 
 像启德这样的历史记录也可以按旧名和外文名搜索。香港启德民航站与同地的历史飞行场在资料名录中分列，两条都不会加入起飞列表。
 
 ![启德检索、别名、状态及原始出处](media/dec30/airport-history.webp)
 
+*图 26　搜索历史场名启德，结果可查看出处和场址状态。*
+
 建设、启用和改扩建分别登记，资料出处随场址存入 [places.json](../data/airfield-guide/places.json)。例如香港的[核心计划](https://www.hongkongairport.com/en/about-us/?section=future)与[场地工程](https://www.legco.gov.hk/yr11-12/english/brief/siclk12_20111024-e.pdf#page=42)属于不同时间节点。原设计等级、改造目标与已核准标准也分开标注。查不到可靠资料的栏位保留缺项。
 
 | 三明沙县 | 厦门翔安 |
 | --- | --- |
-| ![三明机场机坪、廊桥及航站楼](../data/airfield-guide/ZSSM-model.jpg) | ![翔安航站楼、指廊及车库](../data/airfield-guide/XMAA-model.jpg) |
-| ![三明场址年度合成](../data/airfield-guide/ZSSM-satellite.jpg) | ![大嶝岛在转场前的样子](../data/airfield-guide/XMAA-satellite.jpg) |
+| ![三明机场机坪、廊桥及航站楼](../data/airfield-guide/ZSSM-model.jpg)<br>*图 27　三明沙县机场，航站楼、廊桥与机坪的模拟位置。* | ![翔安航站楼、指廊及车库](../data/airfield-guide/XMAA-model.jpg)<br>*图 28　厦门翔安，三重檐屋顶下展开多条指廊。* |
+| ![三明场址年度合成](../data/airfield-guide/ZSSM-satellite.jpg)<br>*图 29　三明场址的北向年度合成影像。* | ![大嶝岛在转场前的样子](../data/airfield-guide/XMAA-satellite.jpg)<br>*图 30　大嶝岛在机场建成前的岸线与地表。* |
 
 [三明沙县机场](https://www.smsxairport.com/pages_19/)在 2016 年 3 月通航，原有的上空参考点与跑道入口分别保留。泉州晋江沿用旧存档的 ZSQZ 标记，详情分列公布长度 2,600 米和游戏长度 2,601 米。[厦门翔安机场](https://jtyst.fj.gov.cn/zwgk/jtyw/mtsy/202612/t20261215_7267217.htm)按 2027 年 1 月 21 日转场前的预览处理，XMAA 为内部代号。两条场景跑道分别长 3,800 米和 3,600 米，三重檐与四向指廊参考[航站楼工程介绍](https://www.investxiamen.org.cn/detail/8832.html)。修复两跑道之间的旧海面穿过站坪问题后，平行重叠段内横断面取样最低 7 米。
 
@@ -129,8 +137,8 @@
 
 | [深圳宝安](https://www.szairport.com/szairport/kgxw/202603/26c482e167dc4bfba4197086f72a9319.shtml) | [香港国际机场](https://www.hongkongairport.com/en/about-us/) |
 | --- | --- |
-| ![宝安机场主楼和十字指廊](../data/airfield-guide/ZGSZ-model.jpg) | ![赤鱲角一号和二号客运大楼](../data/airfield-guide/VHHH-model.jpg) |
-| ![深圳宝安前左舱门、伸缩廊桥和地勤车](../data/airfield-guide/ZGSZ-apron.jpg) | ![赤鱲角廊桥和摆渡车](../data/airfield-guide/VHHH-apron.jpg) |
+| ![宝安机场主楼和十字指廊](../data/airfield-guide/ZGSZ-model.jpg)<br>*图 31　宝安 T3 主楼和十字指廊同框。* | ![赤鱲角一号和二号客运大楼](../data/airfield-guide/VHHH-model.jpg)<br>*图 32　赤鱲角的一号和二号客运大楼。* |
+| ![深圳宝安前左舱门、伸缩廊桥和地勤车](../data/airfield-guide/ZGSZ-apron.jpg)<br>*图 33　宝安机坪近景，登机桥末端与机身左前门相接。* | ![赤鱲角廊桥和摆渡车](../data/airfield-guide/VHHH-apron.jpg)<br>*图 34　香港机坪的摆渡车、地勤人员和登机桥支座。* |
 
 两场各有三条跑道。主图将香港一号和二号客运大楼、深圳宝安 T3 主体分别完整纳入画面，近景从登机桥一侧俯视。站坪位置由客运楼外缘和硬化地面限定，避开端部车道。香港和深圳各有 22 架静态客机。登机桥从航站楼向前左舱门下降，转接头前方的软连接随舱门定位。机身和机翼之间留出的机位空间逐块检查，桥头和支座不得穿入机身、发动机或机翼。软连接、地勤人员和部分车轮仅供观察。
 
@@ -152,7 +160,7 @@
 
 | 绿岛 | 江心屿 |
 | --- | --- |
-| ![绿岛沿海聚落与机场](media/scenery30/green.jpg) | ![温州江心屿与瓯江两岸](media/scenery30/jiangxin.jpg) |
+| ![绿岛沿海聚落与机场](media/scenery30/green.jpg)<br>*图 35　绿岛海岸的低层聚落和跑道。* | ![温州江心屿与瓯江两岸](media/scenery30/jiangxin.jpg)<br>*图 36　江心屿与瓯江两岸，岛上建筑由局部地基支承。* |
 
 高程网格可能漏掉窄岛或河心岛的局部岸线。补充的 SI01 地表按原轮廓和可用高程恢复，缺少正高程采样时使用保守的估计。共 447,048 个三角面分布在 370 页，保留原有 110,160 个面。温州江心屿在内的 14 处干地缺口和 3 处公共建筑基座单列，后者只在公开轮廓以内提供薄支承。接触、图像与海岸资料仍存在分辨率差异。
 
@@ -165,6 +173,8 @@
 原画面把带透明光晕的路灯和桥缆排在云层之后绘制。现在先绘制地面的灯具，再按视线上的云层消光。用[十二个对照机位](scenery30-lights.json)复拍。以洪塘大桥为例，在云层内俯视时，满足红通道大于 99、同时大于绿通道的 1.067 倍和蓝通道的 1.32 倍的像素由 512 降至 0。晴天低空对照为 20,143 和 20,136。这个指标仅用于发现孤立暖色漏光，不等同于灯具数量或能见度。
 
 ![模拟器中的台北市夜景](media/dec30/district-taipei-dusk.webp)
+
+*图 37　台北入夜后的道路与楼宇灯光。*
 
 ## 支承、碰撞和飞行复核
 

@@ -1,6 +1,8 @@
 # 台湾海峡地景
 
-模拟区域包括福建、台湾本岛、金门、马祖、澎湖、绿岛、兰屿、彭佳屿等海峡诸岛及邻近海面。[区域定义](../data/strait.json)采用 WGS84，经度范围为 `[115°E, 125°E)`，纬度为 `[21°N, 29°N)`。西、南边界计入，东、北边界排除。整度分块同时包含边缘附近的陆地和海面。
+[区域定义](../data/strait.json)采用 WGS84。航图覆盖东经 113°45′ 至 125°、北纬 21° 至 29°，包括福建、台湾本岛、海峡诸岛、河源及周边省份落在图内的部分。航图和 96 个高程分块的范围有差别。整度地形西界是东经 113°，北缘另保留进近用的高程采样。详见[航图范围](chart30.md)、[逐区清单](scenery30-sectors.csv)与[逐方向余量](scenery30-margins.csv)。
+
+下文保留早期图幅的生成与对照方法。扩区后应按[本轮地景复测](scenery30.md#复拍和复测)和各数据目录的来源清单复建。
 
 ## 地景由哪些数据构成
 
@@ -9,7 +11,7 @@
 | 数据 | 负责的内容 | 精度边界 |
 | --- | --- | --- |
 | ACD1 高程与 SG01 沿海修正 | 基础地形、地面接触、远景起伏及临海路基 | 高程格距约 110 至 123 米，局部修正为模拟估高 |
-| WT02 水域与 WG02 水面图页 | 内河、湖泊的接触查询与画面底图 | 约 16 至 18 米的格距无法表达所有小水沟和河岸折角 |
+| WT03 水域与 WG02 水面图页 | 内河、湖泊的接触查询与画面底图 | 约 16 至 18 米的格距无法表达所有小水沟和河岸折角 |
 | SI01 岛礁、道路桥面和地标实体 | 保留小岛、桥梁、楼体和场馆的局部高差与通道 | 细栏杆、灯线、门窗和植被并非逐件碰撞体 |
 | SC02 街道、SH01 岸型、FG01 公共用地、TF01 树位避让 | 道路覆盖、地表材质、校园和公园边界、树木退让 | 稀疏图页只记录有数据的部分，空白表示未标注 |
 
@@ -45,7 +47,7 @@ python -B tests/test_plan_terrain.py
 
 ## 离线高程包
 
-[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 80 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，15 条场景跑道记录分布于 12 座机场。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
+[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 96 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，55 条场景跑道记录分布于 46 个场址。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
 
 重建时在独立 Python 环境安装 NumPy，执行 `python tools/bake_terrain.py`。工具从公共数据源拉取缺少的原始块并缓存在 `local/cache/`，检验哈希后才重建。若修改[机场数据](../data/airfields.json)，还应执行 `python tools/aircraft.py` 以同步 C++ 跑道定义。
 

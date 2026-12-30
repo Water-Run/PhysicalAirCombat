@@ -12,9 +12,9 @@
 
 | 南昌赣江 | 同一机位的夜景 |
 | --- | --- |
-| ![赣江两岸日间](../media/dec30/ganjiang.webp) | ![赣江两岸夜间](../media/dec30/ganjiang-night.webp) |
+| ![赣江两岸日间](../media/dec30/ganjiang.webp)<br>*图 1　扩区联测时从南昌上空观察赣江和两岸街区。* | ![赣江两岸夜间](../media/dec30/ganjiang-night.webp)<br>*图 2　同一观察点入夜后的桥梁和楼宇灯光。* |
 | **丽水河谷** | **汕头港** |
-| ![丽水城区与山谷](../media/dec30/lishui.webp) | ![汕头港与周边](../media/dec30/shantou.webp) |
+| ![丽水城区与山谷](../media/dec30/lishui.webp)<br>*图 3　从丽水河谷观察聚落随河道转弯的分布。* | ![汕头港与周边](../media/dec30/shantou.webp)<br>*图 4　汕头港附近岸线和港区建筑的相对位置。* |
 
 开发画面取自 1,282 区的中间验证。地物来自 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，见[来源、版本和许可](../../data/city/NOTICE.txt)。地表使用 [ESA WorldCover 与 Copernicus 数据](../../data/surface/NOTICE.txt)。未测绘的楼体按地面覆盖估算，夜间窗灯为场景模拟。
 
