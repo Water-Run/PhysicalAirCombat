@@ -11,6 +11,7 @@
 #include <future>
 #include <iomanip>
 #include <iostream>
+#include <semaphore>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -142,9 +143,19 @@ void check(const std::string& root){
         {"Mirage-2000-5",0,{150.,2000.},.6,none},{"Mirage-2000-5",0,{230.,5000.},.6,none},
         {"Mirage-2000-5",0,{300.,3000.},.6,none},{"J-7G",0,{300.,3000.},.6,none},
         // Automatic trim fed the swing it should have let die out.
-        {"B737-800",3,{215.,8000.},.6,pitch},{"B737-800",4,{215.,8000.},.6,pitch},{"B-52H",1,{215.,8000.},.6,pitch}};
+        {"B737-800",3,{215.,8000.},.6,pitch},{"B737-800",4,{215.,8000.},.6,pitch},{"B-52H",1,{215.,8000.},.6,pitch},
+        {"F-20",3,{300.,3000.},.05,pitch}};
+    // Every terrain opens the shards of the map. All cases at once would
+    // exceed the 256 open files that macOS allows a process.
+    std::counting_semaphore<6> seats(6);
+    struct Seat {
+        std::counting_semaphore<6>& pool;
+        explicit Seat(std::counting_semaphore<6>& p):pool(p){pool.acquire();}
+        ~Seat(){pool.release();}
+    };
     std::vector<std::future<std::string>> jobs;
-    for(const auto& c:cases)jobs.push_back(std::async(std::launch::async,[&root,c]{
+    for(const auto& c:cases)jobs.push_back(std::async(std::launch::async,[&root,&seats,c]{
+        const Seat seat(seats);
         Terrain ground(root+"/data/terrain/strait.acd");
         const auto r=fly(root,ground,c.type,c.law,c.at,c.fuel,c.pulse);
         const auto title=std::string(c.type)+" law "+std::to_string(c.law)+" "+names[int(c.pulse)]+" at "+std::to_string(int(c.at.speed))+" m/s";
@@ -161,7 +172,8 @@ void check(const std::string& root){
         return line.str();
     }));
     // Assistance once asked every type for -3 g and pushed airliners apart.
-    for(const char* type:{"B737-800","B-52H","H-6N"})jobs.push_back(std::async(std::launch::async,[&root,type]{
+    for(const char* type:{"B737-800","B-52H","H-6N"})jobs.push_back(std::async(std::launch::async,[&root,&seats,type]{
+        const Seat seat(seats);
         Terrain ground(root+"/data/terrain/strait.acd");
         const auto [peak,broken]=pull(root,ground,type,1,{215.,8000.},.2,-1.,InputSource::keyboard);
         if(broken || peak<-1.5*airframe(type).push_limit())

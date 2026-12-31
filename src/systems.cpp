@@ -569,8 +569,10 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double neutral=unit(1.-std::abs(y)/.12);
         if(neutral>0. && actuation>.4 && std::abs(f.roll_deg)<30. && std::abs(f.q_rad_s)<.09)
             // Trim has to stay slower than the pitching motion it follows,
-            // otherwise it feeds the swing of a heavy aircraft.
+            // otherwise it feeds the swing of a heavy aircraft. The load
+            // from one unit of elevator grows with the dynamic pressure.
             pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*unit(.5/pitch_scale)*
+                unit(12200./std::max(12000.,f.qbar_pa))*
                 std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
         pitch+=pitch_integral_;
         if(in.augmentation_law==4){
