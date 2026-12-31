@@ -23,10 +23,13 @@ LICENSES = ["LICENSE","third_party/Godot-LICENSE.txt","third_party/Godot-COPYRIG
 
 
 NOTES = "更新说明.md"
+HISTORY = "更新记录"
+VERSION_NOTE = re.compile(r"(\d{4}\.\d{2}\.\d{2}\.\d+)\.md(#.*)?")
 
 
-def release_notes(version=None):
-    """Ship the same versioned text as the repository, with usable portable links."""
+def release_notes(version=None, folder=HISTORY+"/"):
+    """Ship the same versioned text as the repository, with usable portable links.
+    Notes of other versions are in `folder`, seen from the file being written."""
     version = version or (ROOT/"VERSION").read_text("utf8").strip()
     if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}\.\d+", version):
         raise ValueError("Invalid release number")
@@ -41,10 +44,21 @@ def release_notes(version=None):
             link = "Flight.md"
         elif link.startswith("file:///") and "/PhysicalAirCombat/" in link:
             link = "../"+link.split("/PhysicalAirCombat/",1)[1]
+        note = VERSION_NOTE.fullmatch(link)
+        if note and (ROOT/"docs"/f"{note[1]}.md").is_file():
+            return "]("+folder+link+")"
         if link != "Flight.md" and not link.startswith(("#", "https:", "http:")):
             link = urljoin(base, link)
         return "]("+link+")"
     return re.sub(r"\]\(([^)]+)\)", portable, text)
+
+
+def history():
+    """The notes of every version, so an offline player can read all changes."""
+    for path in sorted((ROOT/"docs").glob("20*.md")):
+        if VERSION_NOTE.fullmatch(path.name):
+            text = release_notes(path.stem, "").replace("](Flight.md)", "](../Flight.md)")
+            yield f"{HISTORY}/{path.name}", text
 
 
 def records():
@@ -125,6 +139,8 @@ def desktop(target,mcp=None):
     shutil.copy2(ROOT/"docs/quick-flight.md", root/"Flight.md")
     shutil.copy2(ROOT/"LICENSE",root/"LICENSE")
     (root/NOTES).write_text(release_notes(),encoding="utf8")
+    (root/HISTORY).mkdir(exist_ok=True)
+    for name,text in history():(root/name).write_text(text,encoding="utf8")
     write_build_info(root)
     if mcp:
         path=Path(mcp).resolve(strict=True)
@@ -144,6 +160,7 @@ def mac():
         result.write(ROOT/"docs/quick-flight.md","Flight.md")
         result.write(ROOT/"LICENSE","LICENSE")
         result.writestr(NOTES,release_notes().encode("utf8"))
+        for name,text in history():result.writestr(name,text.encode("utf8"))
     print(out)
 
 
