@@ -257,11 +257,12 @@ F-CK-1A,fuel,wing_tank_litres,,l,missing,,,
 F-CK-1A,fuel,body_tank_litres,,l,missing,,,
 F-CK-1A,fuel,mass_center_range_mac,,%,missing,,,
 J-7G,fuel,capacity_kg,2400.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
-J-7G,fuel,tank_share,"[0.15642, 0.15642, 0.68715]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-7G.share,左翼、右翼、机身占内油的比例
+J-7G,fuel,tank_share,"[0.15791, 0.15791, 0.68418]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-7G.share,左翼、右翼、机身占内油的比例
 J-7G,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-7G.order,左翼、右翼、机身。数字小的先用
 J-7G,fuel,wing_tank_litres,,l,missing,,,
 J-7G,fuel,body_tank_litres,,l,missing,,,
 J-7G,fuel,mass_center_range_mac,,%,missing,,,
+J-7G,fuel,short_litres,286,l,fitted,可用空间减去登记内油,data/fuel-tanks.json#aircraft.J-7G.short,翼盒和机身里装不下的容积，待核对内油或外形
 J-8I,fuel,capacity_kg,5250.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 J-8I,fuel,tank_share,"[0.10072, 0.10072, 0.79856]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-8I.share,左翼、右翼、机身占内油的比例
 J-8I,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-8I.order,左翼、右翼、机身。数字小的先用

@@ -31,7 +31,7 @@ CABIN = re.compile(r"cabin(?! ports)|cockpit (?!sill)|crew (?!ports)|(?<!door )\
 ENGINE = re.compile(r"duct|intake (?!strake|cone|brace|guides|shoulder)|inlet (?!guard|cowl)|\bfan\b|compressor|turbine|"
                     r"jet pipe|engine|combustor|afterburner|nozzle|flame ?holder|tailpipe|diffuser|centrebody|drive shaft")
 WELL = re.compile(r"wheel well|wheel bay|bay lining|well lining|well frames|main bay|bay return|bay reveal|"
-                  r"gear bay|wheel recess|wheel wells|forward wheel|bay sill")
+                  r"gear bay|wheel recess|wheel pocket|wheel wells|forward wheel|bay sill")
 GEAR = {13, 14, 15}
 # Share of a tank that may touch something, for the coarse grid of the fit.
 LIMIT = .02
@@ -435,11 +435,11 @@ def rows_of(root):
     return fleet, fits
 
 
-def wing_room(craft, count=3, nx=48, nu=32):
+def wing_room(craft, count=3, nx=48, nu=32, front=.10):
     """Free bays between the spars, the largest first: volume at full depth and limits."""
     ribs, hinge = craft.plan["ribs"], craft.plan["hinge"]
     xs = np.linspace(ribs[0][0], ribs[-1][0], nx+1)
-    us = np.linspace(.10, min(.70, hinge-.04), nu+1)
+    us = np.linspace(front, min(.70, hinge-.04), nu+1)
     points, volume, thin = [], np.zeros((nx, nu)), np.zeros((nx, nu), bool)
     for i in range(nx):
         x = .5*(xs[i]+xs[i+1])
@@ -659,12 +659,15 @@ def fit(root, folder, key, entry, craft=None):
     ribs = craft.plan["ribs"]
     big = spec["role"] in ("liner", "transport", "bomber")
     rated = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY*fuel_tanks.EXPANSION
-    room = wing_room(craft)
+    # The front spar stands behind the hinge of a leading edge flap.
+    room = wing_room(craft, front=entry.get("front", .10))
     print(f"{key}: {1000*rated:.0f} l wanted; wing " +
           ", ".join(f"{1000*v:.0f} l {[round(q, 2) for q in b.values()]}" for v, b in room))
     if "outer_m" in entry:
         # The tank is known to reach this far.
         room = [(size, dict(bay, outer_m=min(bay["outer_m"], entry["outer_m"]))) for size, bay in room]
+    if "inner_m" in entry:
+        room = [(size, dict(bay, inner_m=max(bay["inner_m"], entry["inner_m"]))) for size, bay in room]
     # Share of the depth between the skins that a bay may fill.
     ceiling = entry.get("wing_depth", .92)
 

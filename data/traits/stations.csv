@@ -61,9 +61,9 @@ F-CK-1A,stores,station_2_3,"[-3.218, -0.321, 0.804]",m,unsourced,,data/fleet.jso
 F-CK-1A,stores,station_4_5,"[-4.861, 0.048, 0.982]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
 F-CK-1A,stores,station_6_7,"[0.0, -0.868, -1.876]",m,unsourced,,data/fleet.json#stations.6,机身中线
 J-7G,stores,default_loadout,pl8 pl8 pl5e pl5e none none,,unsourced,,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
-J-7G,stores,station_0_1,"[-1.873, -0.748, 0.489]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
-J-7G,stores,station_2_3,"[-3.139, -0.704, 1.669]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
-J-7G,stores,station_4_5,"[-2.542, -0.656, 1.313]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+J-7G,stores,station_0_1,"[-1.873, -0.382, 0.489]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.0,左侧坐标，右侧对称
+J-7G,stores,station_2_3,"[-3.139, -0.338, 1.669]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.2,左侧坐标，右侧对称
+J-7G,stores,station_4_5,"[-2.542, -0.29, 1.313]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.4,左侧坐标，右侧对称
 J-8I,stores,default_loadout,pl2 pl2 pl2 pl2 none none,,unsourced,,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
 J-8I,stores,station_0_1,"[-2.548, -0.523, 1.592]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
 J-8I,stores,station_2_3,"[-3.561, -0.504, 2.6]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称

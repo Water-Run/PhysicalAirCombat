@@ -37,7 +37,7 @@ FULL_FLOW = 241.3  # choked corrected flow, kg/s per square metre, see inlet.hpp
 PASSAGES = {
     "F-20": {"seed": (.83, -.18), "range": (-2.05, -1.25), "mouth": -1.2, "count": 2},
     "F-CK-1A": {"seed": (.89, -.23), "range": (-2.05, 1.55), "mouth": -1.8, "count": 2, "engines": 2},
-    "J-7G": {"seed": (.33, 0.), "range": (-6.62, -4.8), "mouth": -5.8, "count": 1, "annular": True},
+    "J-7G": {"seed": (.33, 0.), "range": (-6.35, -1.5), "mouth": -5.9, "count": 1, "annular": True},
     "J-8I": {"seed": (.45, 0.), "range": (-9.32, -8.3), "mouth": -8.65, "count": 1, "engines": 2, "annular": True},
     "J-10A": {"seed": (0., -.45), "range": (-4.9, 1.95), "mouth": -4.8, "count": 1},
     "Mirage-2000-5": {"seed": (.9, -.35), "range": (-3.3, -.7), "mouth": -3.25, "count": 2},

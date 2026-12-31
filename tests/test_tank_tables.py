@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT/"tools"))
 import fuel_tanks
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
-SHORT = {"B707-320B": 16438, "F-16C": 215, "F-5A": 75, "A-7E": 551, "U-2S": 1566}
+# The rated fuel of the J-7G has no published source, and its photographed hull is slimmer than the old one.
+SHORT = {"B707-320B": 16438, "F-16C": 215, "F-5A": 75, "A-7E": 551, "U-2S": 1566, "J-7G": 286}
 # Share of a tank that tools/tank_bays.py check may find inside something else.
 LIMIT = .02
 

@@ -15,11 +15,11 @@
       "least_z": -0.8
     },
     "J-7G": {
-      "entry": 0.4974,
-      "mouth": 0.2549,
-      "mouth_z": -5.82,
-      "least": 0.2409,
-      "least_z": -5.42
+      "entry": 0.3183,
+      "mouth": 0.2942,
+      "mouth_z": -6.2,
+      "least": 0.2942,
+      "least_z": -6.2
     },
     "J-8I": {
       "entry": 0.4244,
@@ -45,7 +45,6 @@
   },
   "short": [
     "F-CK-1A",
-    "J-7G",
     "J-8I",
     "J-10A",
     "Mirage-2000-5"

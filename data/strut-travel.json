@@ -41,7 +41,7 @@
   "Tu-22M3": {"parked_m": 3.858, "static_m": 0.448, "box_m": 3.97, "source": "fitted"},
   "Mirage-2000C": {"parked_m": 1.664, "static_m": 0.259, "box_m": 1.776, "source": "fitted"},
   "F-CK-1A": {"parked_m": 1.602, "static_m": 0.252, "box_m": 1.689, "source": "fitted"},
-  "J-7G": {"parked_m": 1.478, "static_m": 0.254, "box_m": 1.59, "source": "fitted"},
+  "J-7G": {"parked_m": 1.478, "static_m": 0.249, "box_m": 1.59, "source": "fitted"},
   "J-8I": {"parked_m": 1.865, "static_m": 0.268, "box_m": 1.965, "source": "fitted"},
   "J-8II-PC": {"parked_m": 1.781, "static_m": 0.265, "box_m": 1.893, "source": "fitted"},
   "J-10A": {"parked_m": 1.833, "static_m": 0.26, "box_m": 1.94, "source": "fitted"},

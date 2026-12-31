@@ -23,7 +23,7 @@ const DAMAGED_RACK:=4
 const NO_READING:=[]
 const CORNERS:=[&"c0",&"c1",&"c2",&"c3",&"c4",&"c5",&"c6",&"c7"]
 const DOOR_PANELS:=["hinged door","inner leaf","forward leaf","sliding door","door plate","meeting strip"]
-const HARDWARE:=["gear swing","oleo","upright fork","wheel","bogie hinge","torque link","hub",
+const HARDWARE:=["gear swing","strut door","oleo","upright fork","wheel","bogie hinge","torque link","hub",
     "trunnion mount","landing fixture","actuator","hood stay","brake cylinder","brake piston","brake linkage",
     "engine core","compressor","front fan","propeller","blade pitch","flameholder","nozzle liner",
     "station","dry adapter","tank adapter","tank latch","crew member","seated crew","ejection seat",
@@ -328,6 +328,9 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             node.set_meta("motion",fitting)
             node.set_meta("wing_gate",true)
             parts[part].set_meta("wing_recess",true)
+    # A leg can turn in the wing while its wheel cover hangs on the fuselage.
+    if label=="gear swing" and part in [14,15] and rib_stations.size()>1 and node.get_meta("motion",{}).get("wing_bearing",false):
+        parts[part].set_meta("wing_recess",true)
     if node.get_meta("internals",false):internal.append(node)
     var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14] or (part>=24 and part%2==0) else 1))
     if node is MeshInstance3D:

@@ -11,7 +11,7 @@
   "H-6N": {"tanks": "5f99fee7328139b6", "faults": {}},
   "J-10A": {"tanks": "2c968ddb10085321", "faults": {}},
   "J-12": {"tanks": "14c45f2994dd0d44", "faults": {}},
-  "J-7G": {"tanks": "66ff9a10b03db748", "faults": {}},
+  "J-7G": {"tanks": "79acfd1b9d867d9e", "faults": {}},
   "J-8I": {"tanks": "69577413577fcb41", "faults": {"engine": 0.004}},
   "Lightning-F6": {"tanks": "be66cf3cca88eaa2", "faults": {}},
   "MiG-29A": {"tanks": "db7d7c830a010250", "faults": {}},
