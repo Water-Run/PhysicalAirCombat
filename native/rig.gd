@@ -483,6 +483,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             var axle:Vector3=TYRE.frame(node,face).affine_inverse().origin
             var rim:Array=node.get_meta("casing")
             coat.set_shader_parameter("casing",Vector4(axle.y,axle.z,rim[0],rim[1]))
+            coat.set_meta("axle",axle.x)
             wheel.tyres.append(coat)
 
 func load_field(values:PackedFloat32Array)->void:
@@ -999,9 +1000,12 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     # while the tread turns. Older poses have no deflection.
                     node.basis=Basis(Vector3.RIGHT,turn)
                     var loaded:=travel_parts.size()==4 and float(travel_parts[3])>0. and float(travel_parts[1])>0.
-                    var height:=float(travel_parts[3])-float(travel_parts[1]) if loaded else 0.
+                    # Compression is measured along the body axis. The ground is
+                    # level whatever the attitude, so the tread takes its slope.
+                    var frame:=node.global_basis.orthonormalized()
+                    var height:=(float(travel_parts[3])-float(travel_parts[1]))*global_basis.orthonormalized().y.y if loaded else 0.
                     for coat in action.tyres:
-                        coat.set_shader_parameter("footprint",Vector3(-cos(turn),sin(turn),height))
+                        coat.set_shader_parameter("footprint",TYRE.ground(frame.inverse()*Vector3.DOWN,height,coat.get_meta("axle",0.)))
                 else:node.rotation.x=turn
             "canopy hinge":PILOT_VIEW.cover_pose(node,base,p)
             "windshield wiper":PILOT_VIEW.wipe(node,base,p)

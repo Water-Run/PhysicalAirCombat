@@ -74,10 +74,17 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   // The Fulcrum's body closes under its two petal brakes, around the chute tube.
   const stern=mig?sections.filter((r,i)=>i>=aft*3&&r[0]<3.5):sections.slice(aft*3);
   loft(tail,paint.body,stern,48,undefined,undefined,uv);
+  if(!mig&&!shark){
+    // Firewall between the two jet pipes. The skin ends open behind it.
+    const [z,w,lo,hi,x,k]=station(sections,5.30);
+    loft(tail,paint.frame,[[z,w,lo,hi,x,k],[z+.002,.001,(lo+hi)*.5-.001,(lo+hi)*.5+.001,x,k]],48);
+  }
   hoop(nose,paint.black,rows[radome],.007);
   if(!shark){
     hoop(nose,paint.steel,rows[radome+1],.0035);
-    hoop(base,paint.frame,rows[split],.004);
+    // On the F-5E this joint runs across the open nose wheel bay.
+    const gap=mig?0:.53;
+    hoop(base,paint.frame,rows[split],.004,gap-Math.PI,Math.PI-gap);
   }
   if(!shark) {
     const pitotStart:V=mig?[0,-.194,-9.538]:[0,-.159,-8.41];
@@ -569,7 +576,15 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   else {
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
     if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
-    else openWell(filletSkin,mainBay(side,-.15));
+    else {
+      // Both faces go where the duct hides them, only the lower one outboard.
+      openWell(filletSkin,mainBay(side,.06,.722));
+      openWell(filletSkin,mainBay(side,-.15));
+      openWell(filletSkin,handed(side,[1.688,-.34,.337],[1.708,-.112,1.207]));
+      const roof:[V,V,V,V]=[[side*.262,.014,.252],[side*.83,.014,.252],[side*.83,.014,1.158],[side*.262,.014,1.158]];
+      if(side<0)roof.reverse();
+      quad(group(root,"well lining"),p.darkMetal,roof);
+    }
   }
   const plan=plans[p.id];
   const shape=plan.ribs as Rib[], split=plan.division;
@@ -588,7 +603,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     }
     if(!mig&&!shark&&g===root){
       openWell(mainSkin,mainBay(side,-.043,2.056),true);
-      openWell(mainSkin,handed(side,[.703,-.34,.337],[.724,-.082,1.207]));
+      openWell(mainSkin,handed(side,[.703,-.34,.337],[.724,-.052,1.207]));
       wheelRoof(mainSkin,.795,.063,1.149);
     }
     if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
@@ -1091,23 +1106,25 @@ export class Jet {
     };
     const [h,nose,main,track] = spec.contact_m;
     anim.push(landingGear(parts[Part.NoseGear],p,mig,0,[0,0,nose],h,skinY));
-    if(mig){
-      // Gaskets return inside the fixed skin, leaving the full moving
-      // leaf clearance at the inclined ducts and the rear of the nose bay.
-      const reveal=(owner:T.Group,x0:number,z0:number,x1:number,z1:number,rise:number)=>{
-        const trim=group(owner,"bay sill return");
-        const lengthwise=Math.abs(z1-z0)>Math.abs(x1-x0);
-        const point=(i:number,j:number):V=>{
-          const u=lengthwise?j:i/34,v=lengthwise?i/34:j;
-          const x=lerp(x0,x1,u),z=lerp(z0,z1,v);
-          return [x,skinY(x,z)+rise,z];
-        };
-        for(let i=0;i<34;i++){
-          const q:[V,V,V,V]=[point(i,0),point(i+1,0),point(i+1,1),point(i,1)];
-          if(lengthwise===(x1>x0))q.reverse();
-          quad(trim,p.strut,q);
-        }
+    // Gaskets return inside the fixed skin, leaving the full moving
+    // leaf clearance at the inclined ducts and the rear of the nose bay.
+    const reveal=(owner:T.Group,x0:number,z0:number,x1:number,z1:number,rise:number)=>{
+      const trim=group(owner,"bay sill return");
+      const lengthwise=Math.abs(z1-z0)>Math.abs(x1-x0);
+      const point=(i:number,j:number):V=>{
+        const u=lengthwise?j:i/34,v=lengthwise?i/34:j;
+        const x=lerp(x0,x1,u),z=lerp(z0,z1,v);
+        return [x,skinY(x,z)+rise,z];
       };
+      for(let i=0;i<34;i++){
+        const q:[V,V,V,V]=[point(i,0),point(i+1,0),point(i+1,1),point(i,1)];
+        if(lengthwise===(x1>x0))q.reverse();
+        quad(trim,p.strut,q);
+      }
+    };
+    if(id==="F-5E")for(const [i,side] of [-1,1].entries())
+      reveal(parts[Part.RootL+i],side*.93,1.133,side*1.94,1.151,-.002);
+    if(mig){
       const [lo,hi]=noseOpening(true);
       reveal(parts[Part.Center],lo[0]-.008,lo[2]-.013,hi[0]+.008,lo[2]+.021,.024);
       for(const x of [lo[0],hi[0]])

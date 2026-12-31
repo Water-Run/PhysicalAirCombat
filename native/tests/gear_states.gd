@@ -57,10 +57,12 @@ func collect()->void:
             "coats":action.tyres,"rim":node.get_meta("casing",[0.,0.]),"metal":metal})
 
 ## What the shader received. No height means an unloaded, round tyre.
-func footprint(tyre:Dictionary)->Vector3:
-    if tyre.coats.is_empty():return Vector3(0.,0.,INF)
+func footprint(tyre:Dictionary)->Vector4:
+    if tyre.coats.is_empty():return Vector4.ZERO
     var value=tyre.coats[0].get_shader_parameter("footprint")
-    return value if value!=null and value.z>0. else Vector3(0.,0.,INF)
+    if value==null or value.z<=0.:return Vector4.ZERO
+    # The test points are in the frame of the wheel, not of one tyre mesh.
+    return value-Vector4(0.,0.,float(tyre.coats[0].get_meta("axle",0.))*value.w,0.)
 
 ## Largest change of a rim radius in the airframe, and the least height of the
 ## rim over the plane. A squashed rim shows in the first, a flat tyre in the second.
@@ -84,7 +86,7 @@ func gaps(plane:float)->Array:
         var low:=INF
         var tread:=footprint(tyre)
         for p in tyre.points:
-            low=minf(low,(pose*TYRE.press(p,Vector3(0.,tread.x,tread.y),tread.z,tyre.rim[0],tyre.rim[1])).y)
+            low=minf(low,(pose*TYRE.press(p,tread,tyre.rim[0],tyre.rim[1])).y)
         out[tyre.leg]=minf(out[tyre.leg],low-plane)
     return out
 
@@ -155,8 +157,8 @@ func run()->void:
         # Rolling. Same body axes, with the attitude and height of the packet.
         var packet:=rolling(contact,charts)
         if packet.is_empty():quit(4);return
-        stage.rig.pose(packet.own,float(packet.state.time),packet.state)
         stage.rig.basis=RIG.orientation([packet.own.angles[0],packet.own.angles[1],0.])
+        stage.rig.pose(packet.own,float(packet.state.time),packet.state)
         stage.platform.position.y=-float(packet.state.agl)
         row.rolling={"gap":rounded(gaps(stage.platform.global_position.y)),"compression":rounded(packet.own.compression),
             "rim":rims(stage.platform.global_position.y),"agl":float(packet.state.agl),"pitch":float(packet.own.angles[1]),"mps":float(packet.state.get("tas",0.)),"load":packet.state.gearLoad}

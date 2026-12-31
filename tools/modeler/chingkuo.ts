@@ -2,7 +2,7 @@
 // Independent production A-series Ching-Kuo. Longitudinal coordinates are
 // measured positive aft in the same body frame used by the flight runtime.
 import * as T from "three";
-import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,ring,rod,sectionPoint,station,
+import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,station,
   verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {forwardSkin,handed,openWell,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
@@ -74,12 +74,37 @@ export class ChingKuo {
       openWell(i===0?nose:mid,cut,true);
     }
     for(const s of [-1,1]){
-      const jaw=group(front,"static probes");
-      const t=sectionPoint(station(skin,-5.89),s*1.62);
-      bulb(jaw,p.steel,t,[.038,.034,.089],16);
-      rod(jaw,p.chrome,[t[0]+s*.021,t[1],t[2]],[t[0]+s*.029,t[1]-.016,t[2]-.237],.013,.006,12);
-      const r=sectionPoint(station(skin,-5.694),s*.514);
-      rod(jaw,p.blueMetal,r,[r[0]+s*.071,r[1]+.057,r[2]-.023],.019,.014);
+      const jaw=group(front,"static probes"),front_=group(front,"interrogator aerials");
+      // Two short cones on each cheek right behind the radome.
+      for(const [at,angle] of [[-6.41,1.47],[-6.35,1.66]]){
+        const t=sectionPoint(station(skin,at),s*angle);
+        rod(jaw,p.steel,[t[0]-s*.004,t[1],t[2]],[t[0]+s*.012,t[1],t[2]],.021,.017,18);
+        rod(jaw,p.chrome,[t[0]+s*.012,t[1],t[2]],[t[0]+s*.095,t[1],t[2]],.013,.003,14);
+      }
+      // L-shaped air data probe, level with the blade aerials.
+      const r=sectionPoint(station(skin,-5.62),s*.98),elbow:V=[r[0]+s*.050,r[1]+.062,r[2]-.030];
+      rod(jaw,p.steel,[r[0]-s*.006,r[1]-.006,r[2]],elbow,.022,.013,16);
+      bulb(jaw,p.steel,elbow,[.013,.013,.013],14);
+      rod(jaw,p.blueMetal,elbow,[elbow[0],elbow[1]-.004,elbow[2]-.158],.012,.008,14);
+      // Interrogator aerials, four in a row ahead of the windscreen: sloping
+      // front, upright back. Positions from the head-on photograph of 1428.
+      for(const x of [.080,.266]){
+        const row=station(skin,-5.62),angle=Math.asin(x/row[1]),at=(z:number)=>sectionPoint(station(skin,z),s*angle);
+        const front=at(-5.710),back=at(-5.552);
+        const lean:V=[s*Math.sin(angle)*.30,Math.cos(angle),0];
+        const base=(v:V,side:number):V=>[v[0]+side*.010*Math.cos(angle)-lean[0]*.004,v[1]-side*.010*Math.sin(angle)*s-lean[1]*.004,v[2]];
+        const peak:V=[back[0]+lean[0]*.058,back[1]+lean[1]*.058,back[2]-.006];
+        const crest:V=[back[0]+lean[0]*.055,back[1]+lean[1]*.055,back[2]-.075];
+        const nose_=base(front,0);
+        for(const side of [-1,1]){
+          const foot=base(back,side),q:[V,V,V,V]=[nose_,foot,peak,crest];
+          if(side<0)q.reverse();
+          quad(front_,p.dark,q);
+        }
+        quad(front_,p.dark,[base(back,-1),base(back,1),peak,peak]);
+        const pad=at(-5.63);
+        bulb(front_,p.pale,[pad[0],pad[1]-.001,pad[2]],[.022,.005,.099],18).rotation.z=-s*angle*.82;
+      }
       const q=sectionPoint(station(skin,-4.882),s*1.132);
       box(jaw,p.belly,q,[.023,.058,.438],.007);
       for(let i=0;i<5;i++)box(jaw,p.harness,[q[0]+s*.013,q[1],q[2]+.073*(i-2)],[.005,.03,.068]);
@@ -90,6 +115,9 @@ export class ChingKuo {
       loft(part,p.upper,strip,38);
       for(const s of [-1,1])line(part,p.pale,strip.map(r=>sectionPoint(r,s*1.09)),.005,6,1);
     }
+    // Flat blade on the keel behind the nose wheel bay.
+    const keel=station(skin,-3.46)[2];
+    box(front,p.dark,[0,keel-.022,-3.46],[.105,.052,.31],.012);
     const aerial=group(centre,"radio aerial");
     foil(aerial,p.dark,[[.449,.864,1.164,0,.027],[.712,1.104,1.18,0,.015],
       [.73,1.139,1.176,0,.009]],1,{vertical:true,uvScale:1.});
@@ -292,7 +320,7 @@ export class ChingKuo {
     }
     const beam=group(tail,"tail cone");
     loft(beam,p.blueMetal,[[4.264,.13,-.415,.422],[4.984,.039,-.345,.455],
-      [5.432,.041,-.232,.361],[5.609,.031,-.123,.298]],24);
+      [5.432,.041,-.232,.361],[5.609,.031,-.123,.298],[5.616,.024,-.105,.280],[5.618,.0004,.087,.088]],24);
     const tailLight=group(tail,"beacon",[0,.512,5.452]);
     bulb(tailLight,p.white,[0,0,0],[.032,.028,.021],18);
     const hook=group(tail,"runway hook");
