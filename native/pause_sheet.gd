@@ -659,7 +659,7 @@ func _select_part(part:int,child:=-1)->void:
                 ["外载荷","%.2f kN"%(force*.001)],["峰值载荷","%.2f g"%data.get("peakG",0.)]])
             if data.has("stress") and not data.detached:
                 values.append(["应力 / 屈服","%.1f %%"%(100.*data.stress)])
-                values.append(["应力 / 瞬断","%.1f %%"%(100.*data.stress/3.62)])
+                values.append(["应力 / 瞬断","%.1f %%"%(100.*data.stress/1.15)])
         if data.get("plastic",0.)>0.:
             values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
         if data.get("openedM2",0.)>0.:
