@@ -43,6 +43,24 @@ function slant(m:T.Mesh,s:number,inner=false){
   }
   m.geometry.computeVertexNormals();
 }
+// Aft of the lip the boxy cowl turns into the round body over two metres
+// (72 at Kosice from above the wing). Its outside stays just proud of the
+// barrel until both have the same section, then runs under it.
+const hull=smoothLoft(shell.barrel as Station[],5);
+function fuse(m:T.Mesh,s:number,rows:Station[]){
+  const pos=m.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    if(z<-3.36)continue;
+    const [,w,lo,hi,,k=1]=station(hull,z),mid=(lo+hi)*.5,half=(hi-lo)*.5,e=2/k;
+    const r=Math.pow(Math.pow(Math.abs(x)/w,e)+Math.pow(Math.abs(y-mid)/half,e),1/e);
+    const own=station(rows,z),u=s*(x-own[4]!)/own[1];
+    const skin=1.+lerp(.012,-.010,smooth((z+1.6)/.9)),t=smooth((z+3.2)/2.2);
+    const f=lerp(r,Math.max(skin,lerp(r,skin,t)),clamp((u+.1)/.5))/r;
+    pos.setX(i,x*f);pos.setY(i,mid+(y-mid)*f);
+  }
+  m.geometry.computeVertexNormals();
+}
 function openDuct(wall:T.Mesh,s:number,rows:Station[]){
   // Cut the *intersection* of the shell and the inlet, not a projection
   // of the mouth onto the belly. The outer lip overlaps this cut edge.
@@ -205,7 +223,7 @@ export function propulsion(parts:T.Group[],p:FlagonFinish,actions:Animate[],wall
     for(const [owner,set] of [[nose,outer.filter(r=>r[0]<=shell.seams[0])],
       [body,outer.filter(r=>r[0]>=shell.seams[0])]] as const){
       const cowl=loft(owner,p.intake[i],set,84,undefined,undefined,intakeUV);
-      slant(cowl,s);
+      slant(cowl,s);fuse(cowl,s,outer);
       if(owner===body)auxiliary(owner,cowl,p,s,outer);
     }
     const path=smoothLoft(mirror(shell.duct,s),5);
