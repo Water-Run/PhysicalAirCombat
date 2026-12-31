@@ -22,7 +22,9 @@ func sweep()->void:
         for height in [34.125,38.75,51.,68.3,87.5,151.]:
             for base in [2.35,94.3,711.]:
                 var item:=packet(height,code,base)
-                if item.size()!=40 or item[19]!=code or item[39]>=-34.:
+                # Estimated works carry their own code, 2.25.
+                var expected:=2.25 if code==2. else float(code)
+                if item.size()!=40 or item[19]!=expected or item[39]>=-34.:
                     failed=true
                     return
                 if item[37]<2.38 or item[37]>2.40 or item[17]!=-item[39]:

@@ -85,6 +85,11 @@ struct Terrain::Shoreline {
     // grade table with the optional coastal data so legacy standalone
     // atlases need no side files and no extra storage per terrain page.
     struct Grade { std::uint32_t offset; std::int16_t before,after; };
+    // Contacts treat ground at or below zero as sea, so one metre is the
+    // lowest whole grade that is dry. Same value as LOWEST in
+    // tools/shore_grades.py. Reclaimed blocks whose floors are stored near
+    // sea level cannot take the usual 3 to 5 m.
+    static constexpr int lowest_grade=1;
     std::array<std::vector<Grade>,index_nx*ny> grades;
     Shoreline()=default;
     void read_grades(std::istream& source,std::vector<std::int16_t>& overview,int west_edge,int nx){
@@ -107,7 +112,7 @@ struct Terrain::Shoreline {
             const int before=raw[4]<128?raw[4]:int(raw[4])-256;
             const int after=raw[5];
             if(id>=width*rows || (i && id<=previous) || before< -6 || before>0 ||
-               after<3 || after>5)
+               after<lowest_grade || after>5)
                 throw std::runtime_error("Invalid shore grade record");
             previous=id;
             const int x=int(id%width),y=int(id/width);

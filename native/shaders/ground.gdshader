@@ -24,6 +24,10 @@ uniform vec4 corridor_map;
 uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform bool has_cover=false;
+// First and last range at which modelled crowns sink into this surface.
+uniform vec2 wood_range=vec2(2600.,3900.);
+uniform vec2 wood_shade=vec2(185.,285.);
+uniform vec3 canopy_tone=vec3(.0392,.075,.0273);
 uniform vec2 breeze;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
@@ -337,15 +341,26 @@ void fragment(){
     float settled=max(ecology.a,city_energy.x);
     float wooded=ecology.r*(1.-street)*(1.-apron)*(1.-smoothstep(.21,.7,settled));
     float mottling=mix(detail.g,grit.r,.48*small);
-    vec3 forest=mix(vec3(.021,.055,.019),vec3(.098,.151,.046),
-                    clamp(.8*mottling+.42*variation.b-.2*hill,0.,1.));
+    // Below the modelled crowns lies shaded litter. Where the last crowns
+    // sink away, the surface itself takes the tone of a closed canopy, so
+    // the stand has the same brightness on both sides of that range.
+    float stand=1.-smoothstep(wood_range.x,wood_range.y,d);
+    float clearing=smoothstep(.02,.07,cover.r);
+    vec3 litter=mix(vec3(.017,.030,.012),vec3(.036,.055,.021),mottling);
+    litter=mix(litter,vec3(.062,.101,.037)*(.77+.48*detail.r),clearing);
+    vec3 canopy=canopy_tone*(.71+.58*clamp(.8*mottling+.42*variation.b-.11,0.,1.));
+    // Rounded crowns still face a low sun when the slope below them does
+    // not. Fitted to renders of four stands at 9, 13 and 16:30 local time.
+    float low_sun=1./clamp(sunlight.y,.22,1.);
+    canopy*=(.5+.3*low_sun)*(1.-.078*low_sun);
+    // Beyond the range of cast shadows the floor would lie in full sun.
+    litter*=1.-.66*(1.-clearing)*smoothstep(wood_shade.x,wood_shade.y,d);
     float trees=smoothstep(.21,.79,wooded);
-    albedo=mix(albedo,forest,trees*(.48+.24*small));
+    albedo=mix(albedo,mix(canopy,litter,stand),trees*mix(.82,.93,stand));
     relief.xz+=trees*(grit.gr-.5)*.46*small;
-    // The last geometric crowns hand off to the same wooded cover and
-    // stable metre-scale grain. Keep distant hills textured well beyond
-    // the instance grids, including at lower graphics quality.
-    float upper_canopy=trees*smoothstep(165.,690.,d)*(1.-smoothstep(2050.,6150.,d));
+    // Keep distant hills textured well beyond the last crowns, including
+    // at lower graphics quality.
+    float upper_canopy=trees*(1.-stand)*(1.-smoothstep(9000.,21000.,d));
     float crown_tone=smoothstep(.26,.73,.62*detail.g+.38*grit.a);
     albedo*=1.+upper_canopy*(crown_tone-.53)*.37;
     relief.xz+=upper_canopy*(detail.br-.5)*.58;

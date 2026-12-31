@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/scenery.hpp>
 #include <aircombat/housing.hpp>
+#include <aircombat/motion.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <filesystem>
+#include <iterator>
+#include <utility>
+#include <vector>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -93,7 +99,7 @@ void shore_grades(const std::string& root){
         const auto id=get<unsigned>(file);
         const int before=get<std::int8_t>(file),after=get<std::int8_t>(file);
         require(id<stride*7201U && (i==0 || id>previous),"Shore grade index");
-        require(before<=0 && before>=-6 && after>=3 && after<=5,"Shore grade range");
+        require(before<=0 && before>=-6 && after>=1 && after<=5,"Shore grade range");
         previous=id;
         const int x=int(id%stride),y=int(id/stride);
         for(int ty=std::max(0,(y-1)/900);ty<=std::min(7,y/900);++ty)
@@ -120,6 +126,74 @@ void shore_grades(const std::string& root){
             !Floor::sample(ground,causeway).water,"Coastal road still submerged");
     require(Floor::sample(ground,inlet).water,"Retained inlet lost");
     std::cout<<"shore grades="<<count<<" shared="<<edges-count<<" overview="<<coarse<<'\n';
+}
+
+// The archive may only hold dry whole grades. Read copies of the published
+// table with one altered record through the ordinary constructor.
+void grade_limits(const std::string& root){
+    namespace fs=std::filesystem;
+    const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto base=fs::temp_directory_path()/("shore-grades-"+std::to_string(stamp));
+    fs::create_directories(base/"terrain");
+    fs::create_directories(base/"city");
+    struct Cleanup{fs::path path;~Cleanup(){std::error_code e;fs::remove_all(path,e);}} cleanup{base};
+    fs::copy_file(root+"/terrain/strait.acd",base/"terrain/strait.acd");
+    std::ifstream source(root+"/city/shore-grades.bin",std::ios::binary);
+    const std::vector<char> table{std::istreambuf_iterator<char>(source),{}};
+    require(table.size()>24,"Missing SG01");
+    for(const int height:{0,1,2,5,6}){
+        auto edited=table;
+        edited[18+5]=char(height);
+        std::ofstream(base/"city/shore-grades.bin",std::ios::binary|std::ios::trunc)
+            .write(edited.data(),std::streamsize(edited.size()));
+        bool accepted=true;
+        try{Terrain ground((base/"terrain/strait.acd").string());}
+        catch(const std::runtime_error&){accepted=false;}
+        require(accepted==(height>=1 && height<=5),"Shore grade limit "+std::to_string(height));
+    }
+    std::cout<<"shore grade limits 1 to 5 m checked\n";
+}
+
+// Reclaimed land raised by only a metre or two must still carry a wheel.
+void reclaimed(const std::string& root){
+    Terrain ground(root+"/terrain/strait.acd");
+    struct Place{const char* name;Geo at;bool water;};
+    const Place places[]{
+        // Each dry point is a node that buildings or decks hold at 1 or 2 m.
+        // The first choices, 22.5244444/113.8955556 in Qianhai and
+        // 22.5211111/113.9433333 and 22.5111111/113.9466667 in Houhai, now
+        // stand at 3 to 4 m, since every node rises to its own limit.
+        // If a later table lifts one of these too, take another low node.
+        {"Qianhai",{22.5200000,113.9000000,0.},false},
+        {"Houhai west",{22.5244444,113.9322222,0.},false},
+        {"Houhai",{22.5122222,113.9466667,0.},false},
+        {"West Kowloon",{22.3011111,114.1566667,0.},false},
+        {"Kowloon Bay",{22.3222222,114.1944444,0.},false},
+        {"Victoria Harbour",{22.2900000,114.1650000,0.},true},
+    };
+    for(const auto& place:places){
+        const auto floor=Floor::sample(ground,place.at);
+        require(floor.water==place.water,std::string(place.name)+" has the wrong contact surface");
+        if(place.water)continue;
+        require(floor.elevation>=.5 && floor.elevation<2.6 && floor.normal.y>.95,
+                std::string(place.name)+" is not low dry ground");
+        // A tyre footprint pressed two centimetres in while sinking at
+        // 1 m/s. Dry ground must stop it in one tick. Water only floats
+        // the immersed volume, far too little for this load.
+        const auto press=[&](const Floor& surface){
+            Motion body{{place.at.lat,place.at.lon,surface.elevation-.02},Frame(0,0,0),
+                        surface.normal*-1.,{},{400.,500.,450.},1000.};
+            const auto patch=strike_floor(body,surface,{},.08,.3,1./120.);
+            return std::pair{patch,body.velocity.dot(surface.normal)};
+        };
+        auto sea=floor;
+        sea.water=true;
+        const auto [solid,rebound]=press(floor);
+        const auto [wet,sink]=press(sea);
+        require(!solid.wet && rebound>=-1.e-9,std::string(place.name)+" does not carry a wheel");
+        require(wet.wet && sink<-.5,"Water contact sample no longer sinks");
+    }
+    std::cout<<"reclaimed ground and wheel samples checked\n";
 }
 
 void water(const std::string& root){
@@ -665,6 +739,8 @@ int main(int argc,char** argv){
         extent(argv[1]);
         if(argc==3)return 0;
         shore_grades(argv[1]);
+        grade_limits(argv[1]);
+        reclaimed(argv[1]);
         water(argv[1]);
         islands(argv[1]);
         railways(argv[1]);
