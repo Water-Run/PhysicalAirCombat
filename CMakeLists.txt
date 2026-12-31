@@ -318,6 +318,11 @@ if(BUILD_TESTING)
       add_test(NAME map_starts COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/map_starts.py $<TARGET_FILE:aircombat_host>)
       set_tests_properties(local_participants map_starts PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+      foreach(name IN ITEMS antei badger firebird flagon lightning mirage single_spool stratofortress trident tupolev)
+        add_test(NAME fleet_${name} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${name}.py $<TARGET_FILE:aircombat_host>)
+        set_tests_properties(fleet_${name} PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0" TIMEOUT 300)
+      endforeach()
     endif()
   endif()
   find_program(NODE_EXECUTABLE node)
