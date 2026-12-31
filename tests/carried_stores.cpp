@@ -275,7 +275,7 @@ void eagle_standard_loadout(Terrain& terrain){
         {"J-10A",2,{Weapon::practice,Weapon::pod,Weapon::none,Weapon::none,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
         {"J-7G",0,{Weapon::pl8,Weapon::pl8,Weapon::pl5e,Weapon::pl5e,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
         {"J-7G",1,{Weapon::pl5e,Weapon::pl5e,Weapon::pl5e,Weapon::pl5e,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
-        {"F-20",0,{Weapon::aim7,Weapon::aim7,Weapon::aim9m,Weapon::aim9m,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
+        {"F-20",0,{Weapon::aim7,Weapon::aim7,Weapon::aim9l,Weapon::aim9l,Weapon::none,Weapon::none,Weapon::none,Weapon::none}},
     };
     for(const auto& row:other){
         Mission om;

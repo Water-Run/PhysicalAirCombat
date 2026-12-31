@@ -10,7 +10,7 @@
 | MiG-29A | 三对翼下挂位，R-60M、R-73 及内侧 R-27R/T 等。机腹可另挂 1,500 L 油箱。 | [斯洛伐克国防部公开图表，第 21 页](https://www.mosr.sk/data/att/107034.pdf#page=21)列出机身下的油箱。其余批次的翼箱不套用到本型。 |
 | F-20 | 原翼下、翼尖训练挂位保留。第一对翼下可改挂 275 美制加仑级箱，机腹另有同级箱。 | [Air Force Magazine 1984 年 4 月机型资料](https://www.airandspaceforces.com/app/uploads/2024/09/AFmag_1984_04.pdf#page=114)列有三只同级外箱。 |
 | F-5A | 保留 AIM-9B 翼尖训练挂载。左右内侧和中线可各带一只 150 美制加仑级油箱。 | [公开机型沿革与照片说明](https://www.joebaugher.com/usaf_fighters/f5_2.html)列出翼下和机腹挂法。当前为计算机席位，可在模型检查台试装。 |
-| 歼-7G | 两对有效翼下训练挂位，支持 PL-2、PL-5E、PL-8。内侧一对可换 480 L 翼箱，中线可装 720 L 箱。 | [人民网歼-7系列回顾](https://military.people.com.cn/n/2014/1021/c1011-25874234-8.html)记述机腹箱变化。[系列资料汇编](https://migflug.com/aircraft/chengdu-j-7/)用于翼下位置对照。具体批次存在差异，内侧组合为游戏选择。 |
+| 歼-7G | 两对有效翼下训练挂位，支持 PL-5E、PL-8。内侧一对可换 480 L 翼箱，中线可装 720 L 箱。 | [人民网歼-7系列回顾](https://military.people.com.cn/n/2014/1021/c1011-25874234-8.html)记述机腹箱变化。[系列资料汇编](https://migflug.com/aircraft/chengdu-j-7/)用于翼下位置对照。具体批次存在差异，内侧组合为游戏选择。 |
 | 歼-12 | 一对翼下 400 L 箱。 | [南京航空航天大学航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)记录两只 400 L 箱。保留原型机与计算机席位范围。 |
 | 歼-10A | 第一对可装翼箱，第二对可选 PL-12 或 PL-8，第三对为 PL-8。混合预设为两件 PL-12 和两件 PL-8，中线另有 800 L 箱。 | [早期机型的翼下照片](https://www.twz.com/air/chinas-j-10c-fighter-separating-myth-from-reality)可辨识两类展品。[机型资料汇编](https://migflug.com/aircraft/j-10-vigorous-dragon/)与[国内报道](https://mil.sina.cn/sd/2018-07-26/detail-ihfvkitw7610333.d.html?wm=3049_0015)按 1,600 L 记载翼箱。另有 1,700 L 的说法，本项目采用前一拟合值。 |
 | [歼-8I](shenyang.md) | 四个翼下训练挂位可装 PL-2，另有一个 800 L 机腹箱位。保留六项挂载字段，最后两项留空。 | [早期挂载报道](https://mil.news.sina.com.cn/2004-08-02/1607214446.html?from=wap)和 [1985 年 4 月《Air Force Magazine》第 133 页](https://www.airandspaceforces.com/app/uploads/1985/04/April1985.pdf#page=133)用于型号和容量对照。外箱尺寸及质量按游戏拟合。 |

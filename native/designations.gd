@@ -8,6 +8,11 @@ const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R
     "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱",
     "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA","Red Top"]
 const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I",28:"F-CK-1A"}
+# Aircraft that never entered service. Their fits are inferred for the year
+# given: "tried" stores were fired in trials as a family, the variant and all
+# "inferred" stores follow from the date. tests/armament_checks.cpp compares
+# this line with data/traits/armament-era.csv and armament-service.csv.
+const TEST_FITS:={"F-20":{"year":1985,"tried":[2,6],"inferred":[3,31]},"J-12":{"year":1975,"tried":[],"inferred":[12]}}
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
 const LOCALES:=["system","zh_CN","zh_TW","en","fr","de","ja","ko","ru","es"]
@@ -222,6 +227,17 @@ static func engine_name(id:String)->String:
     var chinese:String={"M53P2":"斯奈克玛 M53-P2","Avon301R":"罗尔斯·罗伊斯 埃文 301R","WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
         "Spey511-5":"罗尔斯·罗伊斯 斯贝 511-5（RB.163-25）"}.get(id,english)
     return _translate(chinese,locale)
+
+static func fit_names(aircraft:String,names:Array)->Array:
+    var result:=names.duplicate()
+    if TEST_FITS.has(aircraft):
+        for i in mini(2,result.size()):result[i]="推断配置 · "+str(result[i])
+    return result
+
+static func store_basis(aircraft:String,code:int)->String:
+    var fit:Dictionary=TEST_FITS.get(aircraft,{})
+    if code in fit.get("tried",[]):return "试射过同系列弹"
+    return "按年代推断" if code in fit.get("inferred",[]) else ""
 
 static func store_title(code:int,compact:=false)->String:
     if code<0 or code>=STORES.size():return "—"

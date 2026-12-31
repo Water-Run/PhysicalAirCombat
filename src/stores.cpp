@@ -175,16 +175,19 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     }
     if(a.id=="J-7G"){
         if(w==Weapon::practice || w==Weapon::pod)return k<2;
-        return k<4 && (w==Weapon::pl5e || w==Weapon::pl8 || w==Weapon::pl2);
+        return k<4 && (w==Weapon::pl5e || w==Weapon::pl8);
     }
-    const bool tiger=a.id=="F-20" || a.id=="F-5E";
+    const bool shark=a.id=="F-20";
     const bool eagle=a.id=="F-15C";
-    if(!mig&&!tiger&&!eagle)return false;
+    if(!mig&&!shark&&!eagle&&a.id!="F-5E")return false;
     const bool center=k<2;
     if(w==Weapon::practice || w==Weapon::pod)return center&&!eagle;
+    if(a.id=="F-5E")return w==Weapon::aim9p4;
     if(mig)return w==Weapon::r73 || w==Weapon::r60 || (center && (w==Weapon::r27 || w==Weapon::r27t));
     if(eagle && k>=4)return w==Weapon::aim7;
-    return w==Weapon::aim9m || w==Weapon::aim9l || (center && w==Weapon::aim7 && a.id!="F-5E");
+    // The F-20 never entered service. What it fired and what is inferred
+    // from its test years is in data/traits/armament-service.csv.
+    return w==Weapon::aim9m || w==Weapon::aim9l || (shark && w==Weapon::aim9p4) || (center && w==Weapon::aim7);
 }
 int Avionics::gun_capacity(const Airframe& a){
     if(a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM")return 0;
@@ -236,8 +239,8 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
                 if(k<2 && !preset_ground)w=Weapon::red_top_training;
             }
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
-            // The two projected IR rounds use the same pair of stations
-            // as the optional drop tanks. PL-2 is a game stand-in.
+            // The IR rounds use the same pair of stations as the optional
+            // drop tanks. The prototype had provision for two PL-2.
             else if(a.id=="J-12")w=k<2 && !preset_ground?Weapon::pl2:Weapon::none;
             else if(a.id=="J-8I")w=Weapon::pl2;
             else if(a.id=="Su-15TM"){
@@ -269,11 +272,15 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
                 else if(k<4)w=m.loadout==1?Weapon::aim9l:Weapon::aim9m;
                 else if(m.loadout==0)w=Weapon::aim7;
             }
+            else if(a.id=="F-5E"){
+                if(k<2 && preset_ground)w=k==0?Weapon::practice:Weapon::pod;
+                else if(k==2 || k==3)w=Weapon::aim9p4;
+            }
             else if(k<2){
                 if(preset_ground)w=k==0?Weapon::practice:Weapon::pod;
-                else if(m.loadout==1 || a.id=="F-5E")w=mig?Weapon::r60:Weapon::aim9l;
+                else if(m.loadout==1)w=mig?Weapon::r60:Weapon::aim9l;
                 else w=mig?Weapon::r27:Weapon::aim7;
-            }else if(k<4 || (mig&&!preset_ground))w=mig?Weapon::r73:Weapon::aim9m;
+            }else if(k<4 || (mig&&!preset_ground))w=mig?Weapon::r73:Weapon::aim9l;
         }
         if(w==Weapon::none || !accepts(a,k,w))continue;
         slot.store=w;

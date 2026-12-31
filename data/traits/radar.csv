@@ -400,7 +400,7 @@ Su-22M4,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设�
 Su-22M4,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp#envelope=v.mode==Mode::vertical,
 Su-22M4,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp#range<47000.*strength,
 MiG-29M,radar,installed,有,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29M,data/installations.json,
-MiG-29M,radar,model,Zhuk-ME,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29M,,脉冲多普勒
+MiG-29M,radar,model,N010 Zhuk,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,,本项目登记的是 9-15。Zhuk-ME 属于后来的 9-41
 MiG-29M,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp#range>51500.,
 MiG-29M,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp#range<47000.*strength,
 MiG-29M,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp#envelope=v.mode==Mode::vertical,

@@ -1,127 +1,134 @@
-aircraft,operator,weapon,from,to,confidence,source,note
-F-CK-1A,台湾空军,天剑一型 TC-1,1993,现役,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,英文条目写 1991 年与 1993 年两种
-F-CK-1A,台湾空军,天剑二型 TC-2,1999,现役,中,https://zh.wikipedia.org/wiki/天劍二型飛彈,1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道
-F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,中,https://def.ltn.com.tw/article/breakingnews/5148437,2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体
-F-CK-1A,台湾空军,天剑二 A 型 TC-2A,未查到,未查到,低,https://zh.wikipedia.org/wiki/天劍二型飛彈,2014 年报道试射成功，是否列装未查到
-F-CK-1A,台湾空军,AIM-9P-4,未查到,未查到,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到
-F-CK-1A,台湾空军,AGM-65B,未查到,未查到,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
-F-CK-1A,台湾空军,万剑弹,2015,现役,中,https://zh.wikipedia.org/wiki/萬劍彈,英文条目写 2011 年服役，两处不一致。需升级后的机体
-F-CK-1A,台湾空军,Mk 82,未查到,未查到,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
-F-CK-1A,台湾空军,Mk 84,未查到,未查到,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
-F-CK-1A,台湾空军,雄风二型空射型,未服役,未服役,中,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只试验，不提供
-F-CK-1A,台湾空军,雄风三型空射型,未服役,未服役,低,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,2025 年 2 月拍到挂试验弹，列装时间未定
-F-15C,美国空军,AIM-7F,1979,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份，该弹 1976 年服役
-F-15C,美国空军,AIM-7M,1982,未查到,中,https://en.wikipedia.org/wiki/AIM-7_Sparrow,1982 为该弹服役年份。现行公开挂载已不列
-F-15C,美国空军,AIM-9L,1979,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份
-F-15C,美国空军,AIM-9M,1983,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,
-F-15C,美国空军,AIM-9X,2003,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,2003 年 11 月形成初始作战能力
-F-15C,美国空军,AIM-9X Block II,2016,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,2016 年 9 月形成初始作战能力
-F-15C,美国空军,AIM-120A,1991,未查到,高,https://www.airandspaceforces.com/weapons/aim-120/,1991 年 9 月由 F-15 中队首先装备。该页现役型号不列 A 型
-F-15C,美国空军,AIM-120B,1994,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,1994 为首批交付年份
-F-15C,美国空军,AIM-120C-5,2000,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2000 年 7 月开始交付。C 型首批 1996 年交付
-F-15C,美国空军,AIM-120C-7,2006,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2006 年初开始列装
-F-15C,美国空军,AIM-120D,2015,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 年 7 月形成初始作战能力。适配表列 F-15C，没有找到 F-15C 挂 D 型的实拍
-J-10A,中国空军,PL-12,2005,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2005 为该弹服役年份。该刊称 2023 年 7 月图片显示有改进型 PL-12A，机型未写明
-J-10A,中国空军,PL-8B,未查到,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,PL-10 装备后逐步替换
-J-10A,中国空军,PL-10,2018,现役,中,https://chinese-military-aviation.blogspot.com/p/fighters-ii.html,2018 年 9 月图片显示部分 J-10A 改装后可用。英文条目只写 J-10C
-J-10A,中国空军,LS-500J（JG-500）,未查到,未查到,中,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,该页写 J-10 系列可用，配 K/JDC01A 吊舱
-J-10A,中国空军,KD-88,未查到,未查到,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
-J-10A,中国空军,YJ-91,未查到,未查到,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
-J-7G,中国空军,PL-5E,2003,2023,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页只写 PL-5 系列，并写该机 2023 年已退役。2003 为该机服役年份
-J-7G,中国空军,PL-5EII,未查到,2023,低,https://en.wikipedia.org/wiki/PL-5,该弹 1990 年代初出现，配 J-7G 的直接出处未查到
-J-7G,中国空军,PL-8B,未查到,2023,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页写 PL-8，改型未写明
-MiG-29A,苏联与俄罗斯空军,R-27R,1987,未查到,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),正文写 1987 年可列装，信息栏写 1983 年
-MiG-29A,苏联与俄罗斯空军,R-27T,未查到,未查到,低,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),使用方名单有该弹，9.12 批次能否使用待核
-MiG-29A,苏联与俄罗斯空军,R-73,1984,未查到,中,https://en.wikipedia.org/wiki/R-73_(missile),1984 为该弹服役年份
-MiG-29A,苏联与俄罗斯空军,R-60M,1983,未查到,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,1983 为该机服役年份
-MiG-29A,苏联与俄罗斯空军,FAB-500,1983,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,该页只写无制导炸弹，具体型号未写
-MiG-29A,波兰空军,R-27R,1989,未查到,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),1989 为该机开始交付年份
-MiG-29A,乌克兰空军,AGM-88,2022,现役,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,2022 年 8 月公开。所用机体批次未核对，可能是 9.13
-Mirage-2000-5,台湾空军,MICA EM,1997,现役,中,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,报道只写 MICA，没有写雷达型还是红外型。2022 至 2026 年有技术支援合约
-Mirage-2000-5,台湾空军,Magic 2,1997,现役,高,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,该报道写 MICA 480 枚、Magic 2 960 枚，英文条目写的数目正好相反
-Mirage-2000-5,希腊空军,MICA IR,未查到,未查到,中,https://en.wikipedia.org/wiki/MICA_(missile),希腊同时使用雷达型与红外型。台湾是否采购红外型未查到
-Su-15TM,苏联国土防空军,R-98MR,1973,1996,中,https://en.wikipedia.org/wiki/K-8_(missile),俄文条目写 R-98M1 为 1975 年。俄罗斯 1994 年、乌克兰 1996 年退役
-Su-15TM,苏联国土防空军,R-98MT,1973,1996,中,https://en.wikipedia.org/wiki/K-8_(missile),同上，通常与雷达型各挂 1 枚
-Su-15TM,苏联国土防空军,R-60M,未查到,1996,中,https://ru.wikipedia.org/wiki/Су-15,2 枚 R-98M 加 2 枚 R-60M
-Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1996,中,https://ru.wikipedia.org/wiki/Су-15,两个，占用副油箱挂点
-Su-15TM,苏联国土防空军,FAB-500,未查到,1996,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,
-F-20,诺斯罗普试飞,AIM-9L,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,该页写试射过 AIM-9，没有写改型
-F-20,诺斯罗普试飞,AIM-7F,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,1985 年 2 月试射 AIM-7，没有写改型
-F-20,诺斯罗普试飞,AGM-65B,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过 AGM-65，没有写改型
-F-20,诺斯罗普试飞,Mk 82,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
-F-20,诺斯罗普试飞,70 mm 火箭弹,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
-F-20,诺斯罗普试飞,GPU-5/A 吊舱,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
-F-20,诺斯罗普试飞,AIM-120A,未服役,未服役,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,只有计划，不提供
-Su-30MKK,中国空军,R-77,2000,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2000 为该机开始交付年份
-Su-30MKK,中国空军,R-73,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页写 R-73E
-Su-30MKK,中国空军,R-27R,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页只写 R-27，改型未写明
-Su-30MKK,中国空军,PL-12,2019,现役,低,https://www.defensemirror.com/news/24207/China_Retro_fits_Home_made_Air_to_air_Missile_on_Su_30MKK_Fighter_Jet,2019 年 1 月图片。报道写的是海军飞机，可能是 Su-30MK2
-Su-30MKK,中国空军,Kh-59ME,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,配 APK-9E 吊舱
-Su-30MKK,中国空军,Kh-29T,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
-Su-30MKK,中国空军,Kh-31P,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
-Su-30MKK,中国空军,KAB-500L,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
-Su-30MKK,中国空军,KAB-1500L,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
-F-16C,美国空军,AIM-9L,未查到,未查到,低,https://en.wikipedia.org/wiki/General_Dynamics_F-16_Fighting_Falcon,该页只写 AIM-9，改型未分
-F-16C,美国空军,AIM-9M,未查到,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,适配表列 F-16C
-F-16C,美国空军,AIM-9X,未查到,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,该弹 2003 年形成初始作战能力，F-16C 的起始年份未查到
-F-16C,美国空军,AIM-9X Block II,未查到,现役,中,https://www.airandspaceforces.com/weapons/aim-9/,该弹 2016 年形成初始作战能力
-F-16C,美国空军,AIM-120A,未查到,未查到,中,https://www.airandspaceforces.com/weapons/aim-120/,适配表列 F-16C
-F-16C,美国空军,AIM-120B,1994,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,1994 为该弹首批交付年份
-F-16C,美国空军,AIM-120C-5,2000,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2000 为该弹开始交付年份
-F-16C,美国空军,AIM-120C-7,2006,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2006 为该弹开始列装年份
-F-16C,美国空军,AIM-120D,2015,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 为该弹形成初始作战能力的年份
-F-14B,美国海军,AIM-54C,未查到,2004,高,https://en.wikipedia.org/wiki/AIM-54_Phoenix,2004 年 9 月 30 日退役
-F-14B,美国海军,AIM-7M,未查到,2006,低,https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat,该页只写 AIM-7，改型未分。F-14 于 2006 年 9 月退役
-F-14B,美国海军,AIM-9M,未查到,2006,低,https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat,该页只写 AIM-9，改型未分
-F-4E,美国空军,AIM-7E,未查到,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页写 1972 年前后 AIM-7E-2 为主用型号，对象是 F-4D
-F-4E,美国空军,AIM-7F,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-7
-F-4E,美国空军,AIM-9E,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-9
-F-4E,美国空军,AIM-9J,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-9
-F-104G,西德空军,AIM-9B,未查到,未查到,中,https://en.wikipedia.org/wiki/Lockheed_F-104_Starfighter,该页写 F-104S 以 AIM-9L 取代较早的 AIM-9B
-F-100D,美国空军,AIM-9B,未查到,未查到,低,https://en.wikipedia.org/wiki/North_American_F-100_Super_Sabre,该页只写 AIM-9，最多 4 枚
-F-105D,美国空军,AIM-9B,未查到,未查到,低,https://en.wikipedia.org/wiki/Republic_F-105_Thunderchief,该页只写 AIM-9
-FA-18A,美国海军与海军陆战队,AIM-7F,未查到,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页写可用 7F、7M、7P
-FA-18A,美国海军与海军陆战队,AIM-7M,未查到,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页写可用 7F、7M、7P
-FA-18A,美国海军与海军陆战队,AIM-9L,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页只写 AIM-9
-FA-18A,美国海军与海军陆战队,AIM-9M,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页只写 AIM-9
-FA-18A,美国海军与海军陆战队,AIM-120C-5,未查到,未查到,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,只有升级为 F/A-18A+ 的飞机可用，改型未写明
-Su-27S,苏联与俄罗斯空军,R-27R,未查到,现役,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该机标准空空挂载为 R-27 与 R-73
-Su-27S,苏联与俄罗斯空军,R-27T,未查到,现役,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,
-Su-27S,苏联与俄罗斯空军,R-27ER,未查到,现役,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该页写含增程与红外型
-Su-27S,苏联与俄罗斯空军,R-27ET,未查到,现役,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该页写含增程与红外型
-Su-27S,苏联与俄罗斯空军,R-73,未查到,现役,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,
-MiG-23MLD,苏联与俄罗斯空军,R-24R,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,1981 年起先用于 MiG-23MLA
-MiG-23MLD,苏联与俄罗斯空军,R-24T,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,1981 年起先用于 MiG-23MLA
-MiG-23MLD,苏联与俄罗斯空军,R-60M,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,
-MiG-23MLD,苏联与俄罗斯空军,R-73,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,该页列出，批次待核
-MiG-25PD,苏联国土防空军,R-40RD,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,最多 4 枚
-MiG-25PD,苏联国土防空军,R-40TD,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,只挂内侧 2 枚
-MiG-25PD,苏联国土防空军,R-60M,未查到,未查到,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,
-MiG-31B,苏联与俄罗斯空军,R-33,1990,现役,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,1990 为 B 型投产年份。该页写 B 型可用改进的 R-33S
-MiG-31B,苏联与俄罗斯空军,R-40TD,1990,未查到,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,
-MiG-31B,苏联与俄罗斯空军,R-60M,1990,未查到,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,
-MiG-31B,苏联与俄罗斯空军,R-73,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,该页未写适用哪一批次。R-37M 只用于 MiG-31BM
-MiG-35S,俄罗斯空天军,R-77,未查到,现役,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-35,俄军少量装备，实际所用改型未写明
-MiG-35S,俄罗斯空天军,R-73,未查到,现役,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-35,
-MiG-29M,埃及空军,R-77,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29M,该页为机型能力清单，用户实际采购未核对
-MiG-29M,埃及空军,R-73,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29M,同上
-MiG-29M,埃及空军,R-27R,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29M,同上
-Mirage-2000C,法国空军,Super 530D,1988,未查到,中,https://en.wikipedia.org/wiki/Super_530,该页写 1988 年随幻影 2000 装备
-Mirage-2000C,法国空军,Magic 2,未查到,未查到,中,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,
-F-2A,日本航空自卫队,AAM-3,未查到,现役,中,https://en.wikipedia.org/wiki/AAM-3,该弹 1991 年服役
-F-2A,日本航空自卫队,AAM-4B,未查到,现役,中,https://en.wikipedia.org/wiki/AAM-4,雷达升级为 J/APG-2 后可用，该弹 2010 年投产
-F-2A,日本航空自卫队,AAM-5,未查到,现役,中,https://en.wikipedia.org/wiki/AAM-5_(Japanese_missile),该弹 2004 年服役，用于 F-2 的年份未查到
-F-2A,日本航空自卫队,AIM-7M,未查到,未查到,中,https://en.wikipedia.org/wiki/Mitsubishi_F-2,
-F-2A,日本航空自卫队,AIM-9L,未查到,未查到,中,https://en.wikipedia.org/wiki/Mitsubishi_F-2,
-JH-7A,中国空军与海军航空兵,PL-5E,未查到,未查到,低,https://en.wikipedia.org/wiki/Xian_JH-7,该页只写 PL-5
-JH-7A,中国空军与海军航空兵,PL-8B,未查到,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,
-MiG-21bis,苏联与俄罗斯空军,R-3S,未查到,未查到,低,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,该页只写 K-13
-MiG-21bis,东德空军,R-3R,未查到,1990,中,https://ru.wikipedia.org/wiki/МиГ-21,1990 为该空军并入联邦国防军的年份
-MiG-21bis,东德空军,R-13M,未查到,1990,低,https://en.wikipedia.org/wiki/K-13_(missile),俄文条目写 R-3M，疑为同一弹，待核
-MiG-21bis,东德空军,R-60M,未查到,1990,中,https://ru.wikipedia.org/wiki/МиГ-21,该页写 R-60
-F-5E,台湾空军,AIM-9P-4,未查到,未查到,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写随 F-5E/F 大量采购
-F-5E,台湾空军,AGM-65B,未查到,未查到,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
-F-5A,美国空军,AIM-9B,未查到,未查到,低,https://en.wikipedia.org/wiki/Northrop_F-5,该页只写 AIM-9
-Lightning-F6,英国皇家空军,Red Top,未查到,1988,中,https://en.wikipedia.org/wiki/Red_Top_(missile),1988 为该弹退役年份
-Lightning-F6,英国皇家空军,Firestreak,未查到,1988,中,https://en.wikipedia.org/wiki/Firestreak,与 Red Top 互换
-J-12,南昌试飞,PL-2,试飞,试飞,低,https://en.wikipedia.org/wiki/Nanchang_J-12,该页只写预留 2 枚 PL-2
+aircraft,operator,weapon,from,to,basis,confidence,source,note
+F-CK-1A,台湾空军,天剑一型 TC-1,1993,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,英文条目写 1991 年与 1993 年两种
+F-CK-1A,台湾空军,天剑二型 TC-2,1999,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍二型飛彈,1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道
+F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,有记录,中,https://def.ltn.com.tw/article/breakingnews/5148437,2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体
+F-CK-1A,台湾空军,天剑二 A 型 TC-2A,未查到,未查到,有记录,低,https://zh.wikipedia.org/wiki/天劍二型飛彈,2014 年报道试射成功，是否列装未查到
+F-CK-1A,台湾空军,AIM-9P-4,未查到,未查到,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到
+F-CK-1A,台湾空军,AGM-65B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
+F-CK-1A,台湾空军,万剑弹,2015,现役,有记录,中,https://zh.wikipedia.org/wiki/萬劍彈,英文条目写 2011 年服役，两处不一致。需升级后的机体
+F-CK-1A,台湾空军,Mk 82,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
+F-CK-1A,台湾空军,Mk 84,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
+F-CK-1A,台湾空军,雄风二型空射型,未服役,未服役,有记录,中,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只试验，不提供
+F-CK-1A,台湾空军,雄风三型空射型,未服役,未服役,有记录,低,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,2025 年 2 月拍到挂试验弹，列装时间未定
+F-15C,美国空军,AIM-7F,1979,未查到,有记录,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份，该弹 1976 年服役
+F-15C,美国空军,AIM-7M,1982,未查到,有记录,中,https://en.wikipedia.org/wiki/AIM-7_Sparrow,1982 为该弹服役年份。现行公开挂载已不列
+F-15C,美国空军,AIM-9L,1979,未查到,有记录,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份
+F-15C,美国空军,AIM-9M,1983,现役,有记录,高,https://www.airandspaceforces.com/weapons/aim-9/,
+F-15C,美国空军,AIM-9X,2003,现役,有记录,高,https://www.airandspaceforces.com/weapons/aim-9/,2003 年 11 月形成初始作战能力
+F-15C,美国空军,AIM-9X Block II,2016,现役,有记录,高,https://www.airandspaceforces.com/weapons/aim-9/,2016 年 9 月形成初始作战能力
+F-15C,美国空军,AIM-120A,1991,未查到,有记录,高,https://www.airandspaceforces.com/weapons/aim-120/,1991 年 9 月由 F-15 中队首先装备。该页现役型号不列 A 型
+F-15C,美国空军,AIM-120B,1994,现役,有记录,中,https://www.airandspaceforces.com/weapons/aim-120/,1994 为首批交付年份
+F-15C,美国空军,AIM-120C-5,2000,现役,有记录,中,https://www.designation-systems.net/dusrm/m-120.html,2000 年 7 月开始交付。C 型首批 1996 年交付
+F-15C,美国空军,AIM-120C-7,2006,现役,有记录,中,https://www.designation-systems.net/dusrm/m-120.html,2006 年初开始列装
+F-15C,美国空军,AIM-120D,2015,现役,有记录,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 年 7 月形成初始作战能力。适配表列 F-15C，没有找到 F-15C 挂 D 型的实拍
+J-10A,中国空军,PL-12,2005,现役,有记录,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2005 为该弹服役年份。该刊称 2023 年 7 月图片显示有改进型 PL-12A，机型未写明
+J-10A,中国空军,PL-8B,未查到,现役,有记录,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,PL-10 装备后逐步替换
+J-10A,中国空军,PL-10,2018,现役,有记录,中,https://chinese-military-aviation.blogspot.com/p/fighters-ii.html,2018 年 9 月图片显示部分 J-10A 改装后可用。英文条目只写 J-10C
+J-10A,中国空军,LS-500J（JG-500）,未查到,未查到,有记录,中,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,该页写 J-10 系列可用，配 K/JDC01A 吊舱
+J-10A,中国空军,KD-88,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
+J-10A,中国空军,YJ-91,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
+J-7G,中国空军,PL-5E,2003,2023,有记录,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页只写 PL-5 系列，并写该机 2023 年已退役。2003 为该机服役年份
+J-7G,中国空军,PL-5EII,未查到,2023,有记录,低,https://en.wikipedia.org/wiki/PL-5,该弹 1990 年代初出现，配 J-7G 的直接出处未查到
+J-7G,中国空军,PL-8B,未查到,2023,有记录,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页写 PL-8，改型未写明
+MiG-29A,苏联与俄罗斯空军,R-27R,1987,未查到,有记录,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),正文写 1987 年可列装，信息栏写 1983 年
+MiG-29A,苏联与俄罗斯空军,R-27T,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),使用方名单有该弹，9.12 批次能否使用待核
+MiG-29A,苏联与俄罗斯空军,R-73,1984,未查到,有记录,中,https://en.wikipedia.org/wiki/R-73_(missile),1984 为该弹服役年份
+MiG-29A,苏联与俄罗斯空军,R-60M,1983,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,1983 为该机服役年份
+MiG-29A,苏联与俄罗斯空军,FAB-500,1983,未查到,有记录,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,该页只写无制导炸弹，具体型号未写
+MiG-29A,波兰空军,R-27R,1989,未查到,有记录,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),1989 为该机开始交付年份
+MiG-29A,乌克兰空军,AGM-88,2022,现役,有记录,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,2022 年 8 月公开。所用机体批次未核对，可能是 9.13
+Mirage-2000-5,台湾空军,MICA EM,1997,现役,有记录,中,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,报道只写 MICA，没有写雷达型还是红外型。2022 至 2026 年有技术支援合约
+Mirage-2000-5,台湾空军,Magic 2,1997,现役,有记录,高,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,该报道写 MICA 480 枚、Magic 2 960 枚，英文条目写的数目正好相反
+Mirage-2000-5,希腊空军,MICA IR,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/MICA_(missile),希腊同时使用雷达型与红外型。台湾是否采购红外型未查到
+Su-15TM,苏联国土防空军,R-98MR,1973,1996,有记录,中,https://en.wikipedia.org/wiki/K-8_(missile),俄文条目写 R-98M1 为 1975 年。俄罗斯 1994 年、乌克兰 1996 年退役
+Su-15TM,苏联国土防空军,R-98MT,1973,1996,有记录,中,https://en.wikipedia.org/wiki/K-8_(missile),同上，通常与雷达型各挂 1 枚
+Su-15TM,苏联国土防空军,R-60M,未查到,1996,有记录,中,https://ru.wikipedia.org/wiki/Су-15,2 枚 R-98M 加 2 枚 R-60M
+Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1996,有记录,中,https://ru.wikipedia.org/wiki/Су-15,两个，占用副油箱挂点
+Su-15TM,苏联国土防空军,FAB-500,未查到,1996,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,
+F-20,诺斯罗普试飞,AIM-9L,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,该页写试射过 AIM-9，没有写改型。L 型 1978 年投产，按年代取用
+F-20,诺斯罗普试飞,AIM-7F,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,1985 年 2 月试射 AIM-7，没有写改型。F 型 1976 年服役、M 型 1982 年投产，都在试飞之前
+F-20,诺斯罗普试飞,AGM-65B,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过 AGM-65，没有写改型。B 型按年代取用
+F-20,诺斯罗普试飞,Mk 82,试飞,试飞,试射过,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试投过
+F-20,诺斯罗普试飞,70 mm 火箭弹,试飞,试飞,试射过,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过
+F-20,诺斯罗普试飞,GPU-5/A 吊舱,试飞,试飞,试射过,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过，机腹一具
+F-20,诺斯罗普试飞,AIM-9P-3,试飞,试飞,按年代推断,低,https://en.wikipedia.org/wiki/AIM-9_Sidewinder,美国空军主办的外销型，1978 年起交付，F-20 也以外销为主。未见配装记录
+F-20,诺斯罗普试飞,AIM-9P-4,试飞,试飞,按年代推断,低,https://www.secretprojects.co.uk/threads/the-aim-9-sidewinder-family.33436/,外销型，1986 年推出，同年 F-20 计划终止。只作可选，不作默认
+F-20,诺斯罗普试飞,AIM-9M,试飞,试飞,按年代推断,低,https://www.designation-systems.net/dusrm/m-9.html,1982 年投产，晚于首架原型机设计。只作可选，不作默认
+Su-30MKK,中国空军,R-77,2000,现役,有记录,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2000 为该机开始交付年份
+Su-30MKK,中国空军,R-73,2000,未查到,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页写 R-73E
+Su-30MKK,中国空军,R-27R,2000,未查到,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页只写 R-27，改型未写明
+Su-30MKK,中国空军,PL-12,2019,现役,有记录,低,https://www.defensemirror.com/news/24207/China_Retro_fits_Home_made_Air_to_air_Missile_on_Su_30MKK_Fighter_Jet,2019 年 1 月图片。报道写的是海军飞机，可能是 Su-30MK2
+Su-30MKK,中国空军,Kh-59ME,2000,未查到,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,配 APK-9E 吊舱
+Su-30MKK,中国空军,Kh-29T,2000,未查到,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,Kh-31P,2000,未查到,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,KAB-500L,2000,未查到,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,KAB-1500L,2000,未查到,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+F-16C,美国空军,AIM-9L,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/General_Dynamics_F-16_Fighting_Falcon,该页只写 AIM-9，改型未分
+F-16C,美国空军,AIM-9M,未查到,现役,有记录,高,https://www.airandspaceforces.com/weapons/aim-9/,适配表列 F-16C
+F-16C,美国空军,AIM-9X,未查到,现役,有记录,高,https://www.airandspaceforces.com/weapons/aim-9/,该弹 2003 年形成初始作战能力，F-16C 的起始年份未查到
+F-16C,美国空军,AIM-9X Block II,未查到,现役,有记录,中,https://www.airandspaceforces.com/weapons/aim-9/,该弹 2016 年形成初始作战能力
+F-16C,美国空军,AIM-120A,未查到,未查到,有记录,中,https://www.airandspaceforces.com/weapons/aim-120/,适配表列 F-16C
+F-16C,美国空军,AIM-120B,1994,现役,有记录,中,https://www.airandspaceforces.com/weapons/aim-120/,1994 为该弹首批交付年份
+F-16C,美国空军,AIM-120C-5,2000,现役,有记录,中,https://www.designation-systems.net/dusrm/m-120.html,2000 为该弹开始交付年份
+F-16C,美国空军,AIM-120C-7,2006,现役,有记录,中,https://www.designation-systems.net/dusrm/m-120.html,2006 为该弹开始列装年份
+F-16C,美国空军,AIM-120D,2015,现役,有记录,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 为该弹形成初始作战能力的年份
+F-14B,美国海军,AIM-54C,未查到,2004,有记录,高,https://en.wikipedia.org/wiki/AIM-54_Phoenix,2004 年 9 月 30 日退役
+F-14B,美国海军,AIM-7M,未查到,2006,有记录,低,https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat,该页只写 AIM-7，改型未分。F-14 于 2006 年 9 月退役
+F-14B,美国海军,AIM-9M,未查到,2006,有记录,低,https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat,该页只写 AIM-9，改型未分
+F-4E,美国空军,AIM-7E,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页写 1972 年前后 AIM-7E-2 为主用型号，对象是 F-4D
+F-4E,美国空军,AIM-7F,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-7
+F-4E,美国空军,AIM-9E,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-9
+F-4E,美国空军,AIM-9J,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-4_Phantom_II,该页只写 AIM-9
+F-104G,西德空军,AIM-9B,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Lockheed_F-104_Starfighter,该页写 F-104S 以 AIM-9L 取代较早的 AIM-9B
+F-100D,美国空军,AIM-9B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/North_American_F-100_Super_Sabre,该页只写 AIM-9，最多 4 枚
+F-105D,美国空军,AIM-9B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Republic_F-105_Thunderchief,该页只写 AIM-9
+FA-18A,美国海军与海军陆战队,AIM-7F,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页写可用 7F、7M、7P
+FA-18A,美国海军与海军陆战队,AIM-7M,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页写可用 7F、7M、7P
+FA-18A,美国海军与海军陆战队,AIM-9L,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页只写 AIM-9
+FA-18A,美国海军与海军陆战队,AIM-9M,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,该页只写 AIM-9
+FA-18A,美国海军与海军陆战队,AIM-120C-5,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet,只有升级为 F/A-18A+ 的飞机可用，改型未写明
+Su-27S,苏联与俄罗斯空军,R-27R,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该机标准空空挂载为 R-27 与 R-73
+Su-27S,苏联与俄罗斯空军,R-27T,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,
+Su-27S,苏联与俄罗斯空军,R-27ER,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该页写含增程与红外型
+Su-27S,苏联与俄罗斯空军,R-27ET,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,该页写含增程与红外型
+Su-27S,苏联与俄罗斯空军,R-73,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/Sukhoi_Su-27,
+MiG-23MLD,苏联与俄罗斯空军,R-24R,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,1981 年起先用于 MiG-23MLA
+MiG-23MLD,苏联与俄罗斯空军,R-24T,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,1981 年起先用于 MiG-23MLA
+MiG-23MLD,苏联与俄罗斯空军,R-60M,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,
+MiG-23MLD,苏联与俄罗斯空军,R-73,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,该页列出，批次待核
+MiG-25PD,苏联国土防空军,R-40RD,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,最多 4 枚
+MiG-25PD,苏联国土防空军,R-40TD,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,只挂内侧 2 枚
+MiG-25PD,苏联国土防空军,R-60M,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,
+MiG-31B,苏联与俄罗斯空军,R-33,1990,现役,有记录,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,1990 为 B 型投产年份。该页写 B 型可用改进的 R-33S
+MiG-31B,苏联与俄罗斯空军,R-40TD,1990,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,
+MiG-31B,苏联与俄罗斯空军,R-60M,1990,未查到,有记录,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,
+MiG-31B,苏联与俄罗斯空军,R-73,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-31,该页未写适用哪一批次。R-37M 只用于 MiG-31BM
+MiG-35S,俄罗斯空天军,R-77,未查到,现役,有记录,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-35,俄军少量装备，实际所用改型未写明
+MiG-35S,俄罗斯空天军,R-73,未查到,现役,有记录,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-35,
+Mirage-2000C,法国空军,Super 530D,1988,未查到,有记录,中,https://en.wikipedia.org/wiki/Super_530,该页写 1988 年随幻影 2000 装备
+Mirage-2000C,法国空军,Magic 2,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,
+F-2A,日本航空自卫队,AAM-3,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/AAM-3,该弹 1991 年服役
+F-2A,日本航空自卫队,AAM-4B,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/AAM-4,雷达升级为 J/APG-2 后可用，该弹 2010 年投产
+F-2A,日本航空自卫队,AAM-5,未查到,现役,有记录,中,https://en.wikipedia.org/wiki/AAM-5_(Japanese_missile),该弹 2004 年服役，用于 F-2 的年份未查到
+F-2A,日本航空自卫队,AIM-7M,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mitsubishi_F-2,
+F-2A,日本航空自卫队,AIM-9L,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/Mitsubishi_F-2,
+JH-7A,中国空军与海军航空兵,PL-5E,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Xian_JH-7,该页只写 PL-5
+JH-7A,中国空军与海军航空兵,PL-8B,未查到,现役,有记录,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,
+MiG-21bis,苏联与俄罗斯空军,R-3S,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,该页只写 K-13
+MiG-21bis,东德空军,R-3R,未查到,1990,有记录,中,https://ru.wikipedia.org/wiki/МиГ-21,1990 为该空军并入联邦国防军的年份
+MiG-21bis,东德空军,R-13M,未查到,1990,有记录,低,https://en.wikipedia.org/wiki/K-13_(missile),俄文条目写 R-3M，疑为同一弹，待核
+MiG-21bis,东德空军,R-60M,未查到,1990,有记录,中,https://ru.wikipedia.org/wiki/МиГ-21,该页写 R-60
+F-5E,台湾空军,AIM-9P-4,未查到,未查到,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写随 F-5E/F 大量采购
+F-5E,台湾空军,AGM-65B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
+F-5A,美国空军,AIM-9B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Northrop_F-5,该页只写 AIM-9
+Lightning-F6,英国皇家空军,Red Top,未查到,1988,有记录,中,https://en.wikipedia.org/wiki/Red_Top_(missile),1988 为该弹退役年份
+Lightning-F6,英国皇家空军,Firestreak,未查到,1988,有记录,中,https://en.wikipedia.org/wiki/Firestreak,与 Red Top 互换
+J-12,南昌试飞,PL-2,试飞,试飞,按年代推断,低,https://en.wikipedia.org/wiki/Nanchang_J-12,该页只写预留 2 枚 PL-2，未见试射记录。1970 年起成批生产，1975 年改进型试飞时已列装
+J-8I,中国空军,PL-2B,1985,未查到,有记录,中,https://en.wikipedia.org/wiki/Shenyang_J-8,PL-4 没有成功，改用 PL-2B 与 PL-5。1985 为该型批准投产年份，起始年份待核
+J-8I,中国空军,PL-5B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Shenyang_J-8,该页只写 PL-5，改型未写明
+J-8II-PC,和平典范评估,Aspide Mk 1,试飞,试飞,按年代推断,低,https://www.twz.com/40396/the-u-s-once-helped-china-develop-a-modern-jet-fighter,该文写航电由美方提供，武器计划用意大利 Aspide，1980 年代中期交付过一批。未见装机或试射记录
+J-8II-PC,和平典范评估,PL-5B,试飞,试飞,按年代推断,低,https://en.wikipedia.org/wiki/PL-5,1987 年小批生产，歼-8II 同期的近距弹
+J-8II-PC,和平典范评估,PL-8A,试飞,试飞,按年代推断,低,https://en.wikipedia.org/wiki/PL-8_(missile),1988 年投产，歼-8II 同期的近距弹
+MiG-29M,米高扬试飞,R-27R,试飞,试飞,按年代推断,低,https://military.wikireading.ru/3787,第六架原型机展示时挂有 R-27，未写改型，也未写试射
+MiG-29M,米高扬试飞,R-73,试飞,试飞,按年代推断,低,https://military.wikireading.ru/3787,第六架原型机展示时挂有 R-73，未写试射
+MiG-29M,米高扬试飞,Kh-31P,试飞,试飞,按年代推断,低,https://military.wikireading.ru/3787,第六架原型机展示时挂有 Kh-31，未写改型，也未写试射

@@ -307,7 +307,7 @@ static func _custom(p:Dictionary)->bool:
 func _loads(p:Dictionary,w:float)->void:
     var half:=floorf((w-12.)*.5)
     var data:Dictionary=source._stores_for(p)
-    var config:=FITS+["逐挂点"]
+    var config:=N.fit_names(p.aircraft,FITS)+["逐挂点"]
     C.label(panel,"挂载方案",0.,9.,half,27.,14,C.MUTED)
     C.label(panel,"内油  %",half+12.,9.,half,27.,14,C.MUTED)
     var preset:=C.field(panel,config,4 if _custom(p) else p.loadout,0.,39.,half,42.,_fit)

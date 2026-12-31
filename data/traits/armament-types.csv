@@ -1,73 +1,78 @@
-weapon,class,guidance,length_m,diameter_m,span_m,store,source,note
-AIM-7F,空空,半主动雷达,3.66,0.203,1.02,aim7,https://www.designation-systems.net/dusrm/m-7.html,程序里 aim7 按 AIM-7M 建模，本型借用
-AIM-7M,空空,半主动雷达,3.66,0.203,1.02,aim7,https://www.designation-systems.net/dusrm/m-7.html,
-AIM-9L,空空,红外,2.85,0.127,0.63,aim9l,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
-AIM-9M,空空,红外,2.85,0.127,0.63,aim9m,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
-AIM-9P-4,空空,红外,,0.127,,aim9p4,https://www.designation-systems.net/dusrm/m-9.html,该页没有单列 P-4 的长度与翼展
-AIM-9X,空空,红外成像,3.02,0.127,0.28,,https://www.designation-systems.net/dusrm/m-9.html,Block I。空军杂志写翼展 1.4 ft，两处不一致
-AIM-9X Block II,空空,红外成像，带数据链,3.02,0.127,,,https://www.airandspaceforces.com/weapons/aim-9/,长度 9.9 ft
-AIM-120A,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,aim120,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
-AIM-120B,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
-AIM-120C-5,空空,惯性、数据链加主动雷达,3.66,0.178,0.447,,https://www.designation-systems.net/dusrm/m-120.html,翼面与尾翼展同为 0.447 m
-AIM-120C-7,空空,惯性、数据链加主动雷达,3.66,0.178,,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
-AIM-120D,空空,惯性、卫星、双向数据链加主动雷达,3.66,0.178,,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
-天剑一型 TC-1,空空,红外,2.87,0.127,0.675,tc1,https://zh.wikipedia.org/wiki/天劍一型飛彈,
-天剑二型 TC-2,空空,惯性加主动雷达,3.593,0.19,,tc2,https://zh.wikipedia.org/wiki/天劍二型飛彈,英文条目写长 3.694 m、质量 184 kg，两处不一致
-天剑二型增程型 TC-2C,空空,惯性加主动雷达,,,,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到。可用滑轨发射
-天剑二 A 型 TC-2A,反辐射,被动雷达,,,,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到
-万剑弹,空地,卫星、惯性加红外成像,3.5,0.61,1.5,,https://en.wikipedia.org/wiki/Wan_Chien,中文条目写长 4.5 至 5.0 m，两处不一致
-AGM-65B,空地,电视,2.49,0.305,0.719,,https://www.designation-systems.net/dusrm/m-65.html,
-Mk 82,炸弹,无制导,2.21,0.273,,,https://en.wikipedia.org/wiki/Mark_82_bomb,长度随尾翼组件不同
-Mk 84,炸弹,无制导,3.84,0.46,,,https://en.wikipedia.org/wiki/Mark_84_bomb,长度随尾翼组件不同
-雄风二型空射型,反舰,主动雷达加红外,,,,,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只做过试验
-雄风三型空射型,反舰,未查到,,,,,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,试验中
-PL-12,空空,惯性、数据链加主动雷达,3.85,0.203,0.674,pl12,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,尺寸取自出口型 SD-10
-PL-8B,空空,红外,2.95,0.16,0.8,pl8,https://en.wikipedia.org/wiki/PL-8_(missile),程序里 pl8 未区分改型
-PL-10,空空,红外成像,3.05,0.16,,,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,英文条目写长 3.0 m
-PL-5E,空空,红外,2.893,0.127,0.617,pl5e,https://en.wikipedia.org/wiki/PL-5,
-PL-5EII,空空,红外双波段,,0.127,,,https://en.wikipedia.org/wiki/PL-5,尺寸未单列，外形与 PL-5E 是否相同待查
-LS-500J（JG-500）,炸弹,激光,3.53,0.377,,,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,
-KD-88,空地,电视或红外成像,4.7,0.36,,,https://en.wikipedia.org/wiki/KD-88,
-YJ-91,反辐射,被动雷达,,,,,https://en.wikipedia.org/wiki/YJ-91,尺寸未查到
-R-27R,空空,惯性、数据链加半主动雷达,4.08,0.23,0.772,r27,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),
-R-27T,空空,红外,,0.23,0.772,r27t,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),该页只给一种长度，没有写明红外型
-R-73,空空,红外,2.93,0.165,0.51,r73,https://en.wikipedia.org/wiki/R-73_(missile),
-R-60M,空空,红外,2.09,0.12,0.39,r60,https://en.wikipedia.org/wiki/R-60_(missile),尺寸按该页的 R-60 系列
-AGM-88,反辐射,被动雷达,4.17,0.254,,,https://en.wikipedia.org/wiki/AGM-88_HARM,
-FAB-500,炸弹,无制导,2.47,0.4,,,https://en.wikipedia.org/wiki/FAB-500,尺寸随型号不同
-MICA EM,空空,惯性、数据链加主动雷达,3.1,0.16,,mica,https://en.wikipedia.org/wiki/MICA_(missile),翼展各处不一致。程序的 mica 按 EM 处理
-MICA IR,空空,惯性、数据链加红外成像,3.1,0.16,,,https://en.wikipedia.org/wiki/MICA_(missile),
-Magic 2,空空,红外,2.72,0.157,0.66,,https://en.wikipedia.org/wiki/R.550_Magic,
-R-98MR,空空,半主动雷达,4.27,0.28,,,https://en.wikipedia.org/wiki/K-8_(missile),
-R-98MT,空空,红外,4,0.28,,,https://en.wikipedia.org/wiki/K-8_(missile),
-UPK-23-250 吊舱,机炮吊舱,无制导,,,,,https://ru.wikipedia.org/wiki/Су-15,GSh-23L，每个 250 发
-GPU-5/A 吊舱,机炮吊舱,无制导,,,,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,30 mm GAU-13/A
-70 mm 火箭弹,火箭弹,无制导,,0.07,,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
-R-77,空空,惯性、数据链加主动雷达,3.6,0.2,0.7,,https://en.wikipedia.org/wiki/R-77,
-Kh-59ME,空地,惯性加电视,5.7,0.38,1.3,,https://en.wikipedia.org/wiki/Kh-59,
-Kh-29T,空地,电视,3.9,0.38,1.1,,https://en.wikipedia.org/wiki/Kh-29,
-Kh-31P,反辐射,惯性加被动雷达,4.7,0.36,0.914,,https://en.wikipedia.org/wiki/Kh-31,
-KAB-500L,炸弹,激光,,,,,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,尺寸未查到
-KAB-1500L,炸弹,激光,4.28,0.58,1.3,,https://en.wikipedia.org/wiki/KAB-1500L,该页把 0.82 m 写成直径、0.58 m 写成收起时翼展，疑似对调，待用别的资料核对
-AIM-7E,空空,半主动雷达,3.66,0.203,1.02,,https://www.designation-systems.net/dusrm/m-7.html,
-AIM-9B,空空,红外,2.83,0.127,0.56,aim9b,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
-AIM-9E,空空,红外,3,0.127,0.56,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
-AIM-9J,空空,红外,3.05,0.127,0.58,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
-AIM-54C,空空,惯性、半主动加主动雷达,3.9,0.38,,,https://en.wikipedia.org/wiki/AIM-54_Phoenix,长 12 ft 9.5 in
-R-27ER,空空,惯性、数据链加半主动雷达,,,,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
-R-27ET,空空,红外,,,,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
-R-24R,空空,半主动雷达,4.5,0.223,,,https://en.wikipedia.org/wiki/R-23_(missile),尺寸按该页的 R-23 系列
-R-24T,空空,红外,,0.223,,,https://en.wikipedia.org/wiki/R-23_(missile),红外型长度未单列
-R-40RD,空空,半主动雷达,6.29,0.31,1.45,,https://en.wikipedia.org/wiki/R-40_(missile),
-R-40TD,空空,红外,5.91,0.31,1.45,,https://en.wikipedia.org/wiki/R-40_(missile),
-R-33,空空,惯性加半主动雷达,4.14,0.38,1.12,,https://en.wikipedia.org/wiki/R-33_(missile),
-Super 530D,空空,半主动雷达,3.8,0.263,0.62,,https://en.wikipedia.org/wiki/Super_530,
-AAM-3,空空,红外与紫外双波段,3.1,0.127,,,https://en.wikipedia.org/wiki/AAM-3,
-AAM-4B,空空,惯性、数据链加主动雷达,3.667,0.203,,,https://en.wikipedia.org/wiki/AAM-4,
-AAM-5,空空,红外,3.105,0.13,0.44,,https://en.wikipedia.org/wiki/AAM-5_(Japanese_missile),
-R-3S,空空,红外,,0.127,,r3s,https://en.wikipedia.org/wiki/K-13_(missile),长度未单列
-R-13M,空空,红外,2.83,0.127,0.631,,https://en.wikipedia.org/wiki/K-13_(missile),
-R-3R,空空,半主动雷达,3.48,0.127,,,https://en.wikipedia.org/wiki/K-13_(missile),
-Red Top,空空,红外,3.32,0.23,0.91,,https://en.wikipedia.org/wiki/Red_Top_(missile),程序只有训练弹 red_top_training
-Firestreak,空空,红外,3.19,0.223,0.75,,https://en.wikipedia.org/wiki/Firestreak,
-PL-2,空空,红外,,0.127,,pl2,https://en.wikipedia.org/wiki/PL-2,该页给出长 2.15 至 2.99 m，改型未分
+weapon,class,guidance,length_m,diameter_m,span_m,service_year,store,source,note
+AIM-7F,空空,半主动雷达,3.66,0.203,1.02,1976,aim7,https://www.designation-systems.net/dusrm/m-7.html,程序里 aim7 按 AIM-7M 建模，本型借用
+AIM-7M,空空,半主动雷达,3.66,0.203,1.02,1982,aim7,https://www.designation-systems.net/dusrm/m-7.html,年份取投产
+AIM-9L,空空,红外,2.85,0.127,0.63,1978,aim9l,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼。年份取投产
+AIM-9M,空空,红外,2.85,0.127,0.63,1982,aim9m,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼。年份取投产
+AIM-9P-4,空空,红外,,0.127,,1986,aim9p4,https://www.designation-systems.net/dusrm/m-9.html,该页没有单列 P-4 的长度与翼展。1986 年一说出自 https://www.secretprojects.co.uk/threads/the-aim-9-sidewinder-family.33436/，只有这一处
+AIM-9X,空空,红外成像,3.02,0.127,0.28,2003,,https://www.designation-systems.net/dusrm/m-9.html,Block I。空军杂志写翼展 1.4 ft，两处不一致
+AIM-9X Block II,空空,红外成像，带数据链,3.02,0.127,,2016,,https://www.airandspaceforces.com/weapons/aim-9/,长度 9.9 ft
+AIM-120A,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,1991,aim120,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
+AIM-120B,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,1994,,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
+AIM-120C-5,空空,惯性、数据链加主动雷达,3.66,0.178,0.447,2000,,https://www.designation-systems.net/dusrm/m-120.html,翼面与尾翼展同为 0.447 m
+AIM-120C-7,空空,惯性、数据链加主动雷达,3.66,0.178,,2006,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
+AIM-120D,空空,惯性、卫星、双向数据链加主动雷达,3.66,0.178,,2015,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
+天剑一型 TC-1,空空,红外,2.87,0.127,0.675,1993,tc1,https://zh.wikipedia.org/wiki/天劍一型飛彈,
+天剑二型 TC-2,空空,惯性加主动雷达,3.593,0.19,,1999,tc2,https://zh.wikipedia.org/wiki/天劍二型飛彈,英文条目写长 3.694 m、质量 184 kg，两处不一致
+天剑二型增程型 TC-2C,空空,惯性加主动雷达,,,,2021,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到。可用滑轨发射
+天剑二 A 型 TC-2A,反辐射,被动雷达,,,,未查到,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到
+万剑弹,空地,卫星、惯性加红外成像,3.5,0.61,1.5,2015,,https://en.wikipedia.org/wiki/Wan_Chien,中文条目写长 4.5 至 5.0 m，两处不一致
+AGM-65B,空地,电视,2.49,0.305,0.719,1978,,https://www.designation-systems.net/dusrm/m-65.html,1975 年开始研制，1970 年代后期交付，年份取停产的 1978 年
+Mk 82,炸弹,无制导,2.21,0.273,,未查到,,https://en.wikipedia.org/wiki/Mark_82_bomb,长度随尾翼组件不同
+Mk 84,炸弹,无制导,3.84,0.46,,未查到,,https://en.wikipedia.org/wiki/Mark_84_bomb,长度随尾翼组件不同
+雄风二型空射型,反舰,主动雷达加红外,,,,未查到,,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只做过试验
+雄风三型空射型,反舰,未查到,,,,未查到,,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,试验中
+PL-12,空空,惯性、数据链加主动雷达,3.85,0.203,0.674,2005,pl12,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,尺寸取自出口型 SD-10
+PL-8B,空空,红外,2.95,0.16,0.8,1989,pl8,https://en.wikipedia.org/wiki/PL-8_(missile),程序里 pl8 未区分改型。年份取研制完成
+PL-10,空空,红外成像,3.05,0.16,,2015,,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,英文条目写长 3.0 m
+PL-5E,空空,红外,2.893,0.127,0.617,1999,pl5e,https://en.wikipedia.org/wiki/PL-5,1999 年 11 月设计定型，见 https://zh.wikipedia.org/wiki/霹雳-5
+PL-5EII,空空,红外双波段,,0.127,,未查到,,https://en.wikipedia.org/wiki/PL-5,尺寸未单列，外形与 PL-5E 是否相同待查
+LS-500J（JG-500）,炸弹,激光,3.53,0.377,,未查到,,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,
+KD-88,空地,电视或红外成像,4.7,0.36,,2006,,https://en.wikipedia.org/wiki/KD-88,
+YJ-91,反辐射,被动雷达,,,,未查到,,https://en.wikipedia.org/wiki/YJ-91,尺寸未查到
+R-27R,空空,惯性、数据链加半主动雷达,4.08,0.23,0.772,1987,r27,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),
+R-27T,空空,红外,,0.23,0.772,1983,r27t,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),该页只给一种长度，没有写明红外型。年份取该系列服役
+R-73,空空,红外,2.93,0.165,0.51,1984,r73,https://en.wikipedia.org/wiki/R-73_(missile),
+R-60M,空空,红外,2.09,0.12,0.39,未查到,r60,https://en.wikipedia.org/wiki/R-60_(missile),尺寸按该页的 R-60 系列
+AGM-88,反辐射,被动雷达,4.17,0.254,,1985,,https://en.wikipedia.org/wiki/AGM-88_HARM,
+FAB-500,炸弹,无制导,2.47,0.4,,未查到,,https://en.wikipedia.org/wiki/FAB-500,尺寸随型号不同
+MICA EM,空空,惯性、数据链加主动雷达,3.1,0.16,,1996,mica,https://en.wikipedia.org/wiki/MICA_(missile),翼展各处不一致。程序的 mica 按 EM 处理
+MICA IR,空空,惯性、数据链加红外成像,3.1,0.16,,未查到,,https://en.wikipedia.org/wiki/MICA_(missile),
+Magic 2,空空,红外,2.72,0.157,0.66,1986,,https://en.wikipedia.org/wiki/R.550_Magic,
+R-98MR,空空,半主动雷达,4.27,0.28,,未查到,,https://en.wikipedia.org/wiki/K-8_(missile),
+R-98MT,空空,红外,4,0.28,,未查到,,https://en.wikipedia.org/wiki/K-8_(missile),
+UPK-23-250 吊舱,机炮吊舱,无制导,,,,未查到,,https://ru.wikipedia.org/wiki/Су-15,GSh-23L，每个 250 发
+GPU-5/A 吊舱,机炮吊舱,无制导,,,,未查到,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,30 mm GAU-13/A
+70 mm 火箭弹,火箭弹,无制导,,0.07,,未查到,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
+R-77,空空,惯性、数据链加主动雷达,3.6,0.2,0.7,1994,,https://en.wikipedia.org/wiki/R-77,
+Kh-59ME,空地,惯性加电视,5.7,0.38,1.3,未查到,,https://en.wikipedia.org/wiki/Kh-59,
+Kh-29T,空地,电视,3.9,0.38,1.1,1980,,https://en.wikipedia.org/wiki/Kh-29,年份取投产
+Kh-31P,反辐射,惯性加被动雷达,4.7,0.36,0.914,1988,,https://en.wikipedia.org/wiki/Kh-31,年份取该系列服役
+KAB-500L,炸弹,激光,,,,1975,,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,尺寸未查到
+KAB-1500L,炸弹,激光,4.28,0.58,1.3,1995,,https://en.wikipedia.org/wiki/KAB-1500L,该页把 0.82 m 写成直径、0.58 m 写成收起时翼展，疑似对调，待用别的资料核对。年份取投产
+AIM-7E,空空,半主动雷达,3.66,0.203,1.02,1963,,https://www.designation-systems.net/dusrm/m-7.html,年份取投产
+AIM-9B,空空,红外,2.83,0.127,0.56,1956,aim9b,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9E,空空,红外,3,0.127,0.56,未查到,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9J,空空,红外,3.05,0.127,0.58,1972,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼。年份取投产
+AIM-54C,空空,惯性、半主动加主动雷达,3.9,0.38,,1986,,https://en.wikipedia.org/wiki/AIM-54_Phoenix,长 12 ft 9.5 in
+R-27ER,空空,惯性、数据链加半主动雷达,,,,未查到,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
+R-27ET,空空,红外,,,,未查到,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
+R-24R,空空,半主动雷达,4.5,0.223,,未查到,,https://en.wikipedia.org/wiki/R-23_(missile),尺寸按该页的 R-23 系列
+R-24T,空空,红外,,0.223,,未查到,,https://en.wikipedia.org/wiki/R-23_(missile),红外型长度未单列
+R-40RD,空空,半主动雷达,6.29,0.31,1.45,未查到,,https://en.wikipedia.org/wiki/R-40_(missile),
+R-40TD,空空,红外,5.91,0.31,1.45,未查到,,https://en.wikipedia.org/wiki/R-40_(missile),
+R-33,空空,惯性加半主动雷达,4.14,0.38,1.12,未查到,,https://en.wikipedia.org/wiki/R-33_(missile),
+Super 530D,空空,半主动雷达,3.8,0.263,0.62,1988,,https://en.wikipedia.org/wiki/Super_530,
+AAM-3,空空,红外与紫外双波段,3.1,0.127,,1991,,https://en.wikipedia.org/wiki/AAM-3,
+AAM-4B,空空,惯性、数据链加主动雷达,3.667,0.203,,2010,,https://en.wikipedia.org/wiki/AAM-4,
+AAM-5,空空,红外,3.105,0.13,0.44,2004,,https://en.wikipedia.org/wiki/AAM-5_(Japanese_missile),
+R-3S,空空,红外,,0.127,,1961,r3s,https://en.wikipedia.org/wiki/K-13_(missile),长度未单列。年份取 K-13 系列服役
+R-13M,空空,红外,2.83,0.127,0.631,未查到,,https://en.wikipedia.org/wiki/K-13_(missile),
+R-3R,空空,半主动雷达,3.48,0.127,,未查到,,https://en.wikipedia.org/wiki/K-13_(missile),
+Red Top,空空,红外,3.32,0.23,0.91,1964,,https://en.wikipedia.org/wiki/Red_Top_(missile),程序只有训练弹 red_top_training
+Firestreak,空空,红外,3.19,0.223,0.75,1957,,https://en.wikipedia.org/wiki/Firestreak,
+PL-2,空空,红外,,0.127,,1970,pl2,https://en.wikipedia.org/wiki/PL-2,该页给出长 2.15 至 2.99 m，改型未分。1970 年起成批生产
+AIM-9P-3,空空,红外,,0.127,,1978,,https://en.wikipedia.org/wiki/AIM-9_Sidewinder,年份取 AIM-9P 系列开始交付。外形与 AIM-9J/N 几乎相同，见 https://www.designation-systems.net/dusrm/m-9.html
+PL-2B,空空,红外,,0.127,,1981,pl2,https://en.wikipedia.org/wiki/PL-2,年份取投产。程序的 pl2 不分改型
+PL-5B,空空,红外,3.128,0.127,0.657,1987,,https://en.wikipedia.org/wiki/PL-5,直径取该页 PL-5E 的数值。1986 年 9 月定型、1987 年小批生产，年份见 https://en.wikipedia.org/wiki/PL-2
+PL-8A,空空,红外,2.95,0.16,0.8,1988,,https://en.wikipedia.org/wiki/PL-8_(missile),年份取信息栏的投产年份，正文另写 1993 年服役
+Aspide Mk 1,空空,半主动雷达,3.7,0.203,1,1977,,https://en.wikipedia.org/wiki/Aspide,中国 1980 年代中期进口一小批

@@ -443,7 +443,7 @@ func _flight() -> void:
     if has_opponent:
         var fit_width:=w-pilot_w-14.
         _field_title("对方挂载",x+pilot_w+14.,top,fit_width)
-        var other_fit:=C.field(page,STORES,clampi(int(config.get("opponentLoadout",0)),0,3),
+        var other_fit:=C.field(page,LABELS.fit_names(config.get("opponent",""),STORES),clampi(int(config.get("opponentLoadout",0)),0,3),
             x+pilot_w+14.,top+label_h,fit_width,box,func(i):config.opponentLoadout=i)
         other_fit.name="OpponentLoadout"
         other_fit.tooltip_text="只用于电脑控制的对方飞机，按对应机型可用挂点安装。"
@@ -540,7 +540,7 @@ func _flight() -> void:
         C.button(page,"导航构型  ·  无外挂",x,top+4.*interval+label_h,w*.7-13.,box,
             _navigate.bind(6),"default","arrow--up-right",16).name="NavigationFit"
     else:
-        C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
+        C.field(page,LABELS.fit_names(model,STORES)+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
             if i==4:_navigate(6)
             else:_preset(i))
     C.button(page,"%.1f %%"%(config.fuel*100.),x+w*.7,top+4.*interval+label_h,w*.3,box,_navigate.bind(6),"default","",17).tooltip_text="内油 %.3f kg · 点击调整"%(config.fuel*charts[model].fuel_capacity_kg)
@@ -2418,7 +2418,7 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
         top+=28.
     var automatic:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
     var preset:=4 if config.has("stations") or config.has("centerTank") or config.has("wingTanks") else automatic
-    var presets:=STORES.duplicate()
+    var presets:=LABELS.fit_names(model,STORES)
     if preset==4:presets.append("自定义挂载")
     C.field(page,presets,preset,x,top,w-151.,41.,_preset).tooltip_text="选择挂载预设会同时清空已选副油箱。"
     var required:=model=="MiG-29A"
@@ -2476,7 +2476,8 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=paired and s==1
-            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
+            var basis:=LABELS.store_basis(model,opts[idx])
+            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])+("" if basis.is_empty() else " · "+basis)
 
 func _roster()->void:
     if is_instance_valid(get_node_or_null("MissionEditor")):return

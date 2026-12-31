@@ -1,0 +1,17 @@
+aircraft,status,first_flight,ended,fit_year,operator,source,note
+F-20,未服役,1982,1986,1985,诺斯罗普试飞,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,造出 3 架，1986 年底终止。AIM-120 只见模型弹，1991 年才服役，不列入
+J-12,未服役,1970,1977,1975,南昌试飞,https://zh.wikipedia.org/wiki/歼-12,外形按 1975 年 7 月试飞的改进型。没有机载雷达，不挂中距弹
+J-8II-PC,未服役,未查到,1990,1989,和平典范评估,https://www.twz.com/40396/the-u-s-once-helped-china-develop-a-modern-jet-fighter,两架送美国改装，1990 年取消。1990 年代的 PL-11 不列入
+MiG-29M,未服役,1986,1992,1991,米高扬试飞,https://ru.wikipedia.org/wiki/МиГ-29,本项目登记的是 9-15，造出 6 架，1992 年停止采购后国家试验中断。R-77 于 1994 年服役，只在展示时挂过，不列入。埃及等国的 9-41 是另一型
+MiG-35S,少量交付,2016,服役中,2019,俄罗斯空天军,https://en.wikipedia.org/wiki/Mikoyan_MiG-35,2019 年 6 月交付首批 2 架
+MiG-29A,服役,1977,服役中,1987,苏联与俄罗斯空军,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,默认按苏联空军。波兰、乌克兰另列，不与默认混挂
+F-15C,服役,未查到,服役中,1991,美国空军,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,默认按 AIM-120A 服役当年
+F-5E,服役,1972,未查到,1990,台湾空军,https://en.wikipedia.org/wiki/Northrop_F-5,只挂翼尖 2 枚
+F-5A,服役,1959,未查到,1966,美国空军,https://en.wikipedia.org/wiki/Northrop_F-5,
+F-CK-1A,服役,1989,服役中,1999,台湾空军,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,默认按 TC-2 服役当年
+J-7G,服役,未查到,2023,2004,中国空军,https://en.wikipedia.org/wiki/Chengdu_J-7,
+J-8I,服役,1981,未查到,1985,中国空军,https://en.wikipedia.org/wiki/Shenyang_J-8,
+J-10A,服役,1998,服役中,2005,中国空军,https://en.wikipedia.org/wiki/Chengdu_J-10,默认按 PL-12 服役当年
+Mirage-2000-5,服役,未查到,服役中,1997,台湾空军,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,
+MiG-21bis,服役,未查到,未查到,1975,苏联与俄罗斯空军,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,
+Su-15TM,服役,未查到,1996,1985,苏联国土防空军,https://ru.wikipedia.org/wiki/Су-15,R-98M 还没有外形

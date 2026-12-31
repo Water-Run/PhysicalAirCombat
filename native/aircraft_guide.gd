@@ -61,7 +61,7 @@ const MODELS:={
         "未装火控雷达","基础型","本条目对应早期 F-5A。后来的 F-5E 增加了火控雷达，机鼻外形和机内设备也随之改变。"],
     "J-12":[
         "南昌 · 歼-12","单发轻型战斗机原型机",
-        "从正前方看，中央锥和唇口围出一圈进气通道。转到前上方，两侧低置后掠翼各有一道短翼刀。改进原型采用 145 号展机的银色涂装。座舱仪表位置按同年代机型推定。翼下两处可选挂架上的 PL-2 是同时期模拟用替代件，具体实装弹型未证实。",
+        "从正前方看，中央锥和唇口围出一圈进气通道。转到前上方，两侧低置后掠翼各有一道短翼刀。改进原型采用 145 号展机的银色涂装。座舱仪表位置按同年代机型推定。翼下两处挂架按 1975 年的同期弹种配 PL-2。公开资料只写预留两枚，未见试射记录。",
         "加力涡喷","单台涡喷-6B 安装在后机身，空气经机头进气口进入。缩短进气道和减少设备是这架小型原型机的布局特点。",
         "未装火控雷达","原型机","机头的圆形开口用来进气。前伸的细长探管用于采集气流参数，没有为大型机载搜索天线预留雷达罩。"],
     "J-8I":[
@@ -227,10 +227,13 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         for kind in stores:
             var slots:=LABELS.station_list(stores[kind])
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
+            var basis:=LABELS.store_basis(code,kind)
+            if not basis.is_empty():mass+="    /    "+basis
             choices.append(["cube",mass+"    /    挂点 "+slots,LABELS.store_title(kind,true),"load/"+str(kind)])
         add_tab("挂载","grid",BOOK.words("点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",
             "點選型號查看單件展臺。掛點編號和單件質量取自本機型的配置表。","Choose an item to inspect it. Station numbers and masses come from this aircraft’s configuration."),choices,
-            BOOK.words("可用组合还受左右联动与对称安装限制。","可用組合還受左右聯動與對稱安裝限制。","Some stations must be used in pairs."))
+            BOOK.words("可用组合还受左右联动与对称安装限制。","可用組合還受左右聯動與對稱安裝限制。","Some stations must be used in pairs.") if not LABELS.TEST_FITS.has(code) else
+            preload("res://ui_language.gd").text("推断配置。这型飞机没有服役，挂载按 %d 年的同期弹种推断，不是实际装备记录。")%int(LABELS.TEST_FITS[code].year))
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
