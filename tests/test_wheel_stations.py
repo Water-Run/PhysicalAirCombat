@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The wheels stand where the published drawings put them."""
+"""The wheels and the wing tips stand where the published drawings put them."""
 import csv
 import json
 from pathlib import Path
@@ -13,19 +13,19 @@ import wheel_stations  # noqa: E402
 
 
 class WheelStations(unittest.TestCase):
-    fleet = {"A": {"contact_m": [2., -4., 1., 1.5], "nose_m": -9.}}
+    fleet = {"A": {"contact_m": [2., -4., 1., 1.5], "nose_m": -9., "plan": {"ribs": [[1., -2.], [8., 3.]]}}}
 
     def rows(self, **values):
         return [{"aircraft": "A", "system": "gear", "item": k, "value": v} for k, v in values.items()]
 
     def test_program_values(self):
         self.assertEqual(wheel_stations.used(self.fleet["A"]),
-                         {"wheelbase": 5., "wheel_track": 3., "nose_to_main": 10.})
+                         {"wheelbase": 5., "wheel_track": 3., "nose_to_main": 10., "nose_to_tip_leading": 12.})
 
     def test_every_item_needs_a_row(self):
         found, faults = wheel_stations.compare(self.fleet, self.rows(wheelbase="5", wheel_track=""))
         self.assertEqual(len(found), 2)
-        self.assertEqual(len(faults), 1)
+        self.assertEqual(len(faults), 2)
 
     def test_difference_is_reported_and_only_shrinks(self):
         found, _ = wheel_stations.compare(self.fleet, self.rows(wheelbase="5.5", wheel_track="", nose_to_main="10.05"))
@@ -37,10 +37,13 @@ class WheelStations(unittest.TestCase):
             (root/"data/traits").mkdir(parents=True)
             (root/"data/fleet.json").write_text(json.dumps(self.fleet), "utf8")
             store = root/"data/traits/wheel_stations.json"
-            with (root/"data/traits/gear.csv").open("w", encoding="utf8", newline="") as sink:
-                sheet = csv.DictWriter(sink, ("aircraft", "system", "item", "value"))
-                sheet.writeheader()
-                sheet.writerows(self.rows(wheelbase="5.5", wheel_track="", nose_to_main="10"))
+            wing = [{"aircraft": "A", "system": "wing", "item": "nose_to_tip_leading", "value": "12"}]
+            for name, rows in (("gear", self.rows(wheelbase="5.5", wheel_track="", nose_to_main="10")),
+                               ("surfaces", wing)):
+                with (root/"data/traits"/(name+".csv")).open("w", encoding="utf8", newline="") as sink:
+                    sheet = csv.DictWriter(sink, ("aircraft", "system", "item", "value"))
+                    sheet.writeheader()
+                    sheet.writerows(rows)
             store.write_text('{"A/wheelbase": 0.3}', "utf8")
             self.assertEqual(wheel_stations.main(["tighten", "--root", folder]), 1)
             self.assertEqual(json.loads(store.read_text("utf8")), {"A/wheelbase": .3})
