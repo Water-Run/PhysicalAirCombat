@@ -1,0 +1,33 @@
+# 逐型数据总表
+
+U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一张 CSV，写明数值、出处和程序在哪里读取它。根因见[根因总表](../../docs/requirements/roots.md)第 1、2 类。
+
+表头固定为：
+
+`aircraft,system,item,value,unit,kind,source,used_by,note`
+
+| 列 | 写法 |
+| --- | --- |
+| `aircraft` | `data/fleet.json` 的机型编号。导弹、炮和座椅可写自己的编号 |
+| `system`、`item` | 小写英文，同一含义在各型用同一个名称 |
+| `value`、`unit` | 国际单位。没有数据时 `value` 留空 |
+| `kind` | 见下表 |
+| `source` | 能复查的出处：书名和页码、报告号或网址。`fitted`、`shared` 写推算依据 |
+| `used_by` | 程序读取处，写 `文件:行号`。读取处是 JSON 时写 `文件#字段`，检查会比对两边数值 |
+
+| `kind` | 含义 |
+| --- | --- |
+| `published` | 同型号的公开资料 |
+| `photo` | 从同型号实拍量取 |
+| `fitted` | 按本型条件拟合或估算 |
+| `shared` | 多型共用的默认值，等待逐型核对 |
+| `unsourced` | 程序里有数值，但没有记录出处 |
+| `missing` | 还没有数据 |
+
+## 检查
+
+`python3 tools/traits.py check` 检查格式、出处、读取处和数值一致性，并统计两型以上数值相同又没有公开或实拍依据的项目。统计结果不得超过 `limits.json`。修好一批后运行 `python3 tools/traits.py tighten`，把上限降到当前值，之后不能再回升。
+
+`python3 tools/traits.py report` 列出全部共用值和涉及的机型。
+
+共用值只说明需要核对，不等于数值错误。同系列机型确实相同时，写明公开出处即可通过。
