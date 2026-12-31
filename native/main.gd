@@ -313,7 +313,7 @@ func _fail(message:String)->void:
     mode=State.STARTUP
     driver.flight_active=false
     _loading(message)
-    C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+112.,143.,51.,get_tree().quit,"secondary","close")
+    C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+142.,143.,51.,get_tree().quit,"secondary","close")
     if script_test:get_tree().quit(1)
 
 # Components are a choice of the player, not a fault of the program. Say
@@ -322,12 +322,25 @@ func _needs(lacks:PackedStringArray)->void:
     print("Components needed  "," ".join(lacks))
     mode=State.STARTUP
     driver.flight_active=false
-    _loading(NOTES.needs(lacks))
+    var reason:=NOTES.needs(lacks)
+    _loading(reason)
     cover.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
-    var left:=layer.size.x*.5-206.
-    var top:=layer.size.y*.5+112.
-    C.button(cover,NOTES.text("open_launcher"),left,top,240.,51.,_open_launcher,"primary","launch",17).grab_focus()
-    C.button(cover,NOTES.text("quit"),left+252.,top,160.,51.,get_tree().quit,"secondary","close",17)
+    var page:=ColorRect.new()
+    page.color=C.BASE
+    C.full(cover,page)
+    var column:=Control.new()
+    page.add_child(column)
+    column.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    var mark:=TextureRect.new()
+    mark.texture=preload("res://aircombat.svg")
+    mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    C.place(column,mark,-320.,-150.,72.,72.)
+    C.label(column,"PhysicalAirCombat",-320.,-62.,640.,52.,36,C.INK,1)
+    var words:=C.label(column,reason,-320.,4.,640.,92.,20,C.MUTED)
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    C.button(column,NOTES.text("open_launcher"),-320.,112.,300.,56.,_open_launcher,"primary","launch",18).grab_focus()
+    C.button(column,NOTES.text("quit"),-8.,112.,180.,56.,get_tree().quit,"secondary","close",18)
     if script_test:get_tree().quit(3)
 
 func _open_launcher()->void:
