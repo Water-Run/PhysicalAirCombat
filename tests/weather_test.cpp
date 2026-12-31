@@ -110,10 +110,43 @@ void compare(){
     std::cout<<"eye "<<centre.pressure_hpa<<" wall "<<east.pressure_hpa<<" cover "<<east.cover
         <<" optical "<<in.visible<<" infrared "<<in.infrared<<" radio "<<in.radio<<'\n';
 }
+// The shared column must equal the one the flight model integrates.
+void column(){
+    const auto near=[](double a,double b,double part){return std::abs(a-b)<=part*std::abs(b);};
+    // US Standard Atmosphere 1976, geometric altitude.
+    const double table[][3]={{0.,101325.,1.2250},{5000.,54048.,.73643},{11000.,22700.,.36480},
+                             {15000.,12111.,.19476},{20000.,5529.3,.088910}};
+    for(const auto& row:table){
+        const auto air=air_column(row[0],1013.25,15.,0.);
+        check(near(air.pressure_pa,row[1],.0006) && near(air.density,row[2],.0006),"standard atmosphere table");
+    }
+    const auto hot=air_column(3000.,1013.25,40.,0.),cold=air_column(3000.,1013.25,-10.,0.);
+    check(hot.density<cold.density && hot.pressure_pa>cold.pressure_pa,"temperature did not change the column");
+    Terrain terrain("data/terrain/strait.acd");
+    double worst=0.;
+    for(const auto weather:{Weather::clear,Weather::overcast,Weather::cyclone})
+        for(const double height:{900.,4200.,9000.,13500.}){
+            Mission m;
+            m.weather=weather;m.measured=true;m.seed=11;
+            m.temperature=weather==Weather::clear?36.:4.;m.pressure_msl=weather==Weather::clear?1021.:996.;
+            m.wind_east=7.;m.wind_north=-3.;
+            m.airborne.emplace();m.airborne->height=height;
+            World w("data/fdm",terrain,m);
+            w.advance(30);
+            const auto& a=*w.slots.front();
+            const auto air=air_at(w.mission,a.geo(),w.time(),a.initial.ground_m);
+            const auto& f=a.flight;
+            worst=std::max({worst,std::abs(air.pressure_pa/f.static_pressure_pa-1.),
+                            std::abs(air.temperature_c-f.static_air_c)/288.,std::abs(air.sound_mps/f.sound_mps-1.)});
+            check(a.equipment.instruments().static_pressure>0.,"static port reads nothing");
+        }
+    check(worst<.002,"shared air differs from the flight model");
+    std::cout<<"shared column error "<<worst<<'\n';
+}
 }
 int main(){
     try{
-        compare();span_gradient();discharge();
+        column();compare();span_gradient();discharge();
         Mission m;m.weather=Weather::clear;
         m.humidity=24.;
         const auto field=wind_at(m,point(0,0,600.),12.);

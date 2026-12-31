@@ -12,10 +12,6 @@ double angles(double v,double x,double time){return signed_deg(v+approach(0.,sig
 double gyro_drive(double speed,double electric){
     return approach(speed,electric,electric>.25?3.76:26.);
 }
-double static_air(double altitude){
-    const double h=std::clamp(altitude,-420.,40000.);
-    return h<11000.?101325.*std::pow(1.-h/44330.77,5.25588):22632.*std::exp((11000.-h)/6341.62);
-}
 constexpr unsigned alarm_mask=annunciation(Notice::fire_left)|annunciation(Notice::fire_right)|
     annunciation(Notice::stall)|annunciation(Notice::pull_up)|annunciation(Notice::limit);
 }
@@ -32,7 +28,7 @@ void Equipment::align(const FlightState& s,bool hot){
     d.climb=s.climb_mps;d.mach=s.mach;
     d.roll=s.roll_deg;d.pitch=s.pitch_deg;d.heading=s.heading_deg;
     d.alpha=s.alpha_deg;d.beta=s.beta_deg;d.dynamic_pressure=s.qbar_pa;
-    d.static_pressure=static_air(s.altitude_m);
+    d.static_pressure=s.static_pressure_pa;
     d.gyro_speed=d.warmup=hot?1.:0.;
     d.air_data=true;d.attitude_valid=hot;d.radar_valid=hot && s.agl_m<1550.;
     if(spec_.id=="B737-800")d.standby={d.roll,d.pitch,d.gyro_speed,true,hot};
@@ -75,7 +71,7 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
     if(permeability>.001){
         const double k=1./(permeability*permeability);
         d.dynamic_pressure=approach(d.dynamic_pressure,f.qbar_pa,.101*k);
-        d.static_pressure=approach(d.static_pressure,static_air(f.altitude_m),.121*k);
+        d.static_pressure=approach(d.static_pressure,f.static_pressure_pa,.121*k);
         d.airspeed=approach(d.airspeed,f.cas_mps,.115*k);
         d.mach=approach(d.mach,f.mach,.198*k);
         d.altitude=approach(d.altitude,f.altitude_m,.137*k);

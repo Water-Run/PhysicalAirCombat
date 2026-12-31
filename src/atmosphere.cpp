@@ -325,6 +325,42 @@ Transmission transmission(const Mission& m,Geo a,Geo b,double seconds){
             std::exp(-d/86000.-liquid*.00113-rain*.000003),
             std::exp(-liquid*.0000018-rain*.00000047)};
 }
+Air air_column(double altitude_m,double msl_hpa,double observed_c,double observed_at_m){
+    constexpr double earth=6356766.,gas=287.0529,g0=9.80665;
+    const auto geopotential=[&](double h){return h*earth/(earth+h);};
+    const auto standard=[](double h){return h<11000.?288.15-.0065*h:h<20000.?216.65:216.65+.001*(h-20000.);};
+    const double h=geopotential(std::clamp(altitude_m,-500.,31500.));
+    // An observation shifts the whole column. Lapse rates stay standard.
+    const double bias=observed_c+273.15-standard(geopotential(observed_at_m));
+    const auto climb=[&](double base,double top,double rate){
+        const double t=standard(base)+bias;
+        return rate==0.?std::exp(-g0*(top-base)/(gas*t)):std::pow(t/(t+rate*(top-base)),g0/(gas*rate));
+    };
+    double p=msl_hpa*100.*climb(0.,std::min(h,11000.),-.0065);
+    if(h>11000.)p*=climb(11000.,std::min(h,20000.),0.);
+    if(h>20000.)p*=climb(20000.,h,.001);
+    const double kelvin=standard(h)+bias;
+    Air air;
+    air.pressure_pa=p;
+    air.temperature_c=kelvin-273.15;
+    air.density=p/(gas*kelvin);
+    air.sound_mps=std::sqrt(1.4*gas*kelvin);
+    return air;
+}
+Vec prevailing_wind(const Mission& m){
+    const double breeze=prevailing_speed(m.weather);
+    const double north=m.measured?m.wind_north:-.741*breeze;
+    const double east=m.measured?m.wind_east:.671*breeze;
+    return {east,0.,-north};
+}
+Air air_at(const Mission& m,Geo pos,double seconds,double surface_m){
+    const auto local=wind_at(m,pos,seconds);
+    auto air=air_column(pos.alt,local.pressure_hpa,m.temperature_at(seconds)-local.cooling,surface_m);
+    air.humidity=moisture(m,local,pos.alt);
+    air.wind=prevailing_wind(m)+local.velocity();
+    air.weather=local;
+    return air;
+}
 double visibility(const Mission& m,Geo a,Geo b,double seconds){return transmission(m,a,b,seconds).visible;}
 // Discharges originate at convective peaks in the moving air mass.
 // A neighbouring aircraft does not attract a bolt. Only a channel that

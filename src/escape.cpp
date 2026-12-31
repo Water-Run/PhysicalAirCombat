@@ -101,16 +101,13 @@ void World::advance_escape(AircraftSlot& a){
     const Vec spot=a.spec.eye+Vec{0.,-.37,.045};
     const auto parent=Motion::flight(a.flight);
     auto at=[&](Vec point){return frame.world(point).added_to(a.geo());};
-    auto environment=[&](const EscapeBody& b){
-        auto wind=wind_at(mission,b.point,time());
-        return Vec{a.initial.wind_east_mps+wind.east,wind.up,-a.initial.wind_north_mps-wind.north};
-    };
+    auto environment=[&](const EscapeBody& b){return air_at(mission,b.point,time(),a.initial.ground_m);};
     auto height=[&](Geo p){return ground.contains(p.lat,p.lon)?ground.surface(p.lat,p.lon):0.;};
     auto move=[&](EscapeBody& body,double mass,double area,Vec extra,double margin){
         if(body.resting)return 0.;
-        const auto relative=body.velocity-environment(body);
-        const double rho=1.225*std::exp(-std::max(0.,body.point.alt)/8850.);
-        const double drag=.5*rho*area*relative.length()/mass;
+        const auto air=environment(body);
+        const auto relative=body.velocity-air.wind;
+        const double drag=.5*air.density*area*relative.length()/mass;
         // Implicit quadratic drag cannot reverse a fast opening canopy.
         const Vec acceleration=extra-relative*(drag/(1.+drag*fixed_dt));
         body.velocity+=(acceleration-Vec{0.,gravity,0.})*fixed_dt;
@@ -189,15 +186,15 @@ void World::advance_escape(AircraftSlot& a){
         e.launched=true;e.phase=EscapePhase::riding;e.burn=fit.sustain>0.?1.:0.;
         a.input={};a.task.autopilot=false;
         a.avionics.power_down();
-        const Vec relative=e.seat.velocity-environment(e.seat);
-        const double rho=1.225*std::exp(-std::max(0.,e.seat.point.alt)/8850.);
-        e.stabilize=.5*rho*relative.squared()>fit.switch_pa || e.seat.point.alt>fit.barostat_m;
+        const auto around=environment(e.seat);
+        const Vec relative=e.seat.velocity-around.wind;
+        e.stabilize=.5*around.density*relative.squared()>fit.switch_pa || e.seat.point.alt>fit.barostat_m;
         record("eject",a,-1,Nose,fit.chair+fit.pack,Weapon::none,e.seat.point);
     }else if(e.launched){
         e.chair_time+=fixed_dt;
-        const auto air=e.person.velocity-environment(e.person);
-        const double speed=air.length();
-        const double density=1.225*std::exp(-std::max(0.,e.person.point.alt)/8850.);
+        const auto around=environment(e.person);
+        const auto air=e.person.velocity-around.wind;
+        const double speed=air.length(),density=around.density;
         const double q=.5*density*speed*speed;
         const double clearance=e.person.point.alt-height(e.person.point);
         if(!e.separated){

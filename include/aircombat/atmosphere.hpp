@@ -23,6 +23,13 @@ struct WeatherSample {
     AirGradient gradient{};
     Vec velocity()const{return {east,up,-north};}
 };
+// State of the air at one point. Bodies outside the airframe, seats,
+// debris and sensors read this instead of fitting their own profile.
+struct Air {
+    double pressure_pa=101325.,temperature_c=15.,density=1.225,sound_mps=340.29,humidity=.5;
+    Vec wind{};
+    WeatherSample weather{};
+};
 struct Transmission {
     double visible=1.,infrared=1.,radio=1.;
 };
@@ -50,6 +57,11 @@ double prevailing_speed(Weather);
 double moisture(const Mission&,const WeatherSample&,double height_m);
 double condensate(double degrees_c,double pressure_pa,double relative_humidity,double pressure_drop_pa);
 double ice_saturation(double degrees_c,double relative_humidity);
+// Hydrostatic column through a sea-level pressure and one observed
+// temperature. Same layers and constants as the flight model's column.
+Air air_column(double altitude_m,double msl_hpa,double observed_c,double observed_at_m);
+Vec prevailing_wind(const Mission&);
+Air air_at(const Mission&,Geo,double seconds,double surface_m);
 WeatherSample wind_at(const Mission&,Geo,double seconds);
 WeatherSample wind_across(const Mission&,Geo,double seconds,const Frame&,double span,double length);
 Transmission transmission(const Mission&,Geo source,Geo dest,double seconds);
