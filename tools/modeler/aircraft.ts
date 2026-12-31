@@ -438,7 +438,8 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   }
   const last=rows[rows.length-1];
   if(!shark) animate.push(jetPipe(parent,p,side,
-    mig?[exhaust.x*side,exhaust.y,exhaust.z-exhaust.depth]:[last[4]!,-.033,last[0]-.063]));
+    mig?[exhaust.x*side,exhaust.y,exhaust.z-exhaust.depth]:[last[4]!,-.033,last[0]-.063],
+    mig?(z,r)=>station(shell,exhaust.z-exhaust.depth+z)[2]+.02+r-exhaust.y:undefined));
   if(shark && i===0) {
     const motor=parts[Part.MotorL];
     animate.push(jetPipe(motor,p,-1,[0,.111,5.28]));
@@ -785,6 +786,18 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
   const axis=new T.Vector3(...rudder.userData.axis);
   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
   if(mig){
+    // The shelf thins out ahead of the tailplane. A level foot came out
+    // through its underside, so the root ends inside the lower skin.
+    for(const part of parent.children)if(part instanceof T.Mesh){
+      const at=part.geometry.getAttribute("position");
+      let cut=false;
+      for(let i=0;i<at.count;i++){
+        const x=Math.abs(at.getX(i)+part.position.x),z=at.getZ(i)+part.position.z;
+        const floor=deck(z).at(x,false)+.012;
+        if(at.getY(i)+part.position.y<floor){at.setY(i,floor-part.position.y);cut=true;}
+      }
+      if(cut)at.needsUpdate=true;
+    }
     const light=bulb(parent,p.light,[1.881*side,2.49,5.142],[.029,.027,.052],10);
     light.userData.live=true;
     animate.push(s=>{light.visible=s.lamps && (s.time%1.25)<.095;});

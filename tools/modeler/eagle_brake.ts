@@ -62,16 +62,25 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
   // across the spine except for the piston slot, which has walls and a floor.
   openWell(body,[[-.563,.39,pivot[2]],[.563,1.31,pivot[2]+length]]);
   const bed=(x:number,z:number):V=>[x,crown(x,z)-.143,z];
-  const deck=patch(seat,p.plain,32,46,(u,v)=>bed((u*2-1)*(.724-.074*v),v*length));
+  // The floor stops just behind the side walls. A wider one came out
+  // through the shoulder where that sweeps down in front.
+  const deck=patch(seat,p.plain,32,46,(u,v)=>bed((u*2-1)*(width(v*length)+.02),v*length));
   openWell(deck,[[-.123,-.72,.54],[.123,.02,2.346]]);
   for(const s of [-1,1]){
     // Sweep the shoulder forward into the narrowing turtledeck. The
     // pressure shell at the front of the recess is much narrower than
     // the brake. A flat end wall here left two open triangular corners.
-    patch(seat,p.body,10,18,(u,v)=>{
+    const shoulder=(u:number,v:number):V=>{
       const t=v*v*(3-2*v),x=s*(width(0)+.011+u*(.866-width(0)));
       const y=crown(x,0)-.03-.236*u;
       return [x*(1-.45*t),lerp(y,-.55-.15*u,t),-.48*v];
+    };
+    patch(seat,p.body,10,18,shoulder,s>0);
+    // The front wall ends on the inner edge of the shoulder. A flat wall
+    // of full width came out through it at the corner of the recess.
+    patch(seat,p.body,18,18,(u,v)=>{
+      const [x,y,z]=shoulder(0,v),mid=crown(0,0)-.03-.295*v;
+      return [x*u,lerp(mid,y,u*u),lerp(-.15*v,z,u*u)];
     },s>0);
     patch(seat,p.body,10,46,(u,v)=>{
       const z=distance(v),x=s*(width(z)+.011+u*(.866-.071*v-width(z)));
@@ -95,13 +104,11 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
       const at=bed(x,z);
       rod(seat,p.steel,at,[x,at[1]+.015,z],.035,.031,16);
     }
-    for(const z of [0.,length]){
-      patch(seat,p.body,18,5,(u,v)=>{
-        const x=s*(.86*u),y=crown(x,z);
-        const edge=clamp((Math.abs(x)-width(z)+.05)/.27);
-        return [x,y-.036-.295*v-.23*edge,z+(z===0?-1.:1.)*v*.15];
-      },s>0);
-    }
+    patch(seat,p.body,18,5,(u,v)=>{
+      const x=s*(.86*u),y=crown(x,length);
+      const edge=clamp((Math.abs(x)-width(length)+.05)/.27);
+      return [x,y-.036-.295*v-.23*edge,length+v*.15];
+    },s>0);
   }
   box(seat,p.cavity,[0,-.711,1.443],[.248,.021,1.822]);
   // End walls of the actuator trough.

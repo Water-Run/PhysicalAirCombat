@@ -27,7 +27,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crossing import make_scene
 from shell_audit import ancestor_names, classify_node
-from skin import BAKE, gather, visibility
+from skin import BAKE, accessibility, gather
 
 REACH, SPACING, FLAT, STEP, DIM = .003, .006, 4., 7., .10
 
@@ -41,8 +41,7 @@ def survey(key):
     nodes = doc["nodes"]
     frames, xyz, normals, solid = gather(doc, (BAKE/f"{key}.bin").read_bytes())
     ids = {id(node): i for i, node in enumerate(nodes)}
-    points, shade, flat, owner, weight, sky = [], [], [], [], [], []
-    rim = []
+    points, shade, flat, owner, weight, ends, along = [], [], [], [], [], [], []
     for node, _, index, offset in frames:
         i = ids[id(node)]
         # Covers move, and their gaps are real. Only fixed or hinged skins count.
@@ -57,33 +56,43 @@ def survey(key):
         edges = np.concatenate([place[:, [k, (k+1) % 3]] for k in range(3)])
         corner = np.concatenate([face[:, [k, (k+1) % 3]] for k in range(3)])
         side = np.tile(np.arange(len(face)), 3)
-        _, first, count = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
-        for e in first[count == 1]:
-            p, q = xyz[corner[e]].astype(float)
-            m, n = normals[corner[e]].astype(float)
-            rim.append(corner[e])
-            length = np.linalg.norm(q-p)
-            steps = max(1, int(np.ceil(length/SPACING)))
-            t = ((np.arange(steps)+.5)/steps)[:, None]
-            points.append(p+(q-p)*t)
-            v = m+(n-m)*t
-            sky.append(np.column_stack((np.full(steps, len(rim)-1), t[:, 0])))
-            shade.append(v/np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1.e-9))
-            flat.append(np.tile(plane[side[e]], (steps, 1)))
-            owner.append(np.full(steps, i))
-            weight.append(np.full(steps, length/steps))
+        _, group, count = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True)
+        # A panel also ends where its own cap or web turns away.
+        order = np.argsort(group.ravel(), kind="stable")
+        start = np.concatenate(([0], np.cumsum(count)[:-1]))
+        twin = np.flatnonzero(count == 2)
+        first, second = order[start[twin]], order[start[twin]+1]
+        fold = np.abs((plane[side[first]]*plane[side[second]]).sum(1)) < .75
+        rim = np.concatenate((order[start[count == 1]], first[fold], second[fold]))
+        p, q = (xyz[corner[rim, k]].astype(float) for k in (0, 1))
+        length = np.linalg.norm(q-p, axis=1)
+        steps = np.maximum(1, np.ceil(length/SPACING).astype(int))
+        row = np.repeat(np.arange(len(rim)), steps)
+        t = ((np.arange(len(row))-np.repeat(np.cumsum(steps)-steps, steps)+.5)/steps[row])[:, None]
+        points.append(p[row]+(q-p)[row]*t)
+        m, n = (normals[corner[rim, k]].astype(float) for k in (0, 1))
+        v = m[row]+(n-m)[row]*t
+        shade.append(v/np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1.e-9))
+        flat.append(plane[side[rim]][row])
+        owner.append(np.full(len(row), i))
+        weight.append((length/steps)[row])
+        ends.append(corner[rim][row])
+        along.append(t[:, 0])
     if not points:
         return 0., []
     points, shade, flat = map(np.concatenate, (points, shade, flat))
-    owner, weight, sky = map(np.concatenate, (owner, weight, sky))
-    used, slot = np.unique(np.array(rim), return_inverse=True)
-    open_sky = visibility(xyz[used], normals[used], solid, 96, False)[slot.reshape(-1, 2)]
-    ends = open_sky[sky[:, 0].astype(int)]
-    lit = ends[:, 0]+(ends[:, 1]-ends[:, 0])*sky[:, 1]
+    owner, weight, ends, along = map(np.concatenate, (owner, weight, ends, along))
     # A panel may be wound either way. Its shading normal says which way is out.
     flat *= np.where((flat*shade).sum(1) < 0., -1., 1.)[:, None]
-    near, other = cKDTree(points).query(points, k=8, distance_upper_bound=REACH+SPACING*.5)
-    rows = np.repeat(np.arange(len(points)), 8)
+    scene = make_scene(xyz, solid)
+    seen = scene.run((points+flat*.004).astype(np.float32), flat.astype(np.float32), query="OCCLUDED") == 0
+    points, shade, flat, owner, weight, ends, along = (
+        a[seen] for a in (points, shade, flat, owner, weight, ends, along))
+    # Both sides of a joint repeat the same points, which a balanced tree
+    # sorts very slowly.
+    tree = cKDTree(points, balanced_tree=False, compact_nodes=False)
+    near, other = tree.query(points, k=12, distance_upper_bound=REACH+SPACING*.5)
+    rows = np.repeat(np.arange(len(points)), 12)
     near, other = near.ravel(), other.ravel()
     keep = np.isfinite(near)
     rows, other, near = rows[keep], other[keep], near[keep]
@@ -93,14 +102,20 @@ def survey(key):
     rows, other = rows[order], other[order]
     rows, first = np.unique(rows, return_index=True)
     other = other[first]
-    bad = (angle(flat[rows], flat[other]) < FLAT) & (
-        (angle(shade[rows], shade[other]) > STEP) | (np.abs(lit[rows]-lit[other]) > DIM))
+    level = angle(flat[rows], flat[other]) < FLAT
+    rows, other = rows[level], other[level]
+    if not len(rows):
+        return 0., []
+    used, slot = np.unique(ends[np.concatenate((rows, other))], return_inverse=True)
+    open_sky = accessibility(nodes, frames, xyz, normals, solid, 96, False, used)[slot.reshape(-1, 2)]
+    part = along[np.concatenate((rows, other))]
+    value = open_sky[:, 0]+(open_sky[:, 1]-open_sky[:, 0])*part
+    lit = np.zeros(len(points))
+    lit[np.concatenate((rows, other))] = value
+    bad = (angle(shade[rows], shade[other]) > STEP) | (np.abs(lit[rows]-lit[other]) > DIM)
     rows, other = rows[bad], other[bad]
     if not len(rows):
         return 0., []
-    scene = make_scene(xyz, solid)
-    out = scene.run((points[rows]+flat[rows]*.004).astype(np.float32), flat[rows].astype(np.float32), query="OCCLUDED")
-    rows, other = rows[out == 0], other[out == 0]
     found = collections.defaultdict(lambda: [0., 0., np.zeros(3), 0.])
     turn = angle(shade[rows], shade[other])
     for r, o, deg in zip(rows, other, turn):
