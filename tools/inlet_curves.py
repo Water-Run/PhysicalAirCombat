@@ -10,8 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INK, SOFT, GRID, PAPER = "#191919", "#666666", "#e4e4e4", "#ffffff"
-HUE = {"J-12": "#f47230", "F-15C": "#257de0", "third": "#00b894"}
-NAME = {"J-12": "歼‑12", "F-15C": "F‑15C"}
+HUE = {"J-12": "#f47230", "F-15C": "#257de0", "MiG-29A": "#1baf7a", "Su-15TM": "#4a3aa7"}
+NAME = {"J-12": "歼‑12", "F-15C": "F‑15C", "MiG-29A": "米格‑29A", "Su-15TM": "苏‑15TM"}
+ENGINE = {"J-12": "WP6B", "F-15C": "F100-PW-220", "MiG-29A": "RD-33", "Su-15TM": "R13-300"}
 W, H, LEFT, TOP, GAP_X, GAP_Y = 330, 190, 58, 96, 62, 92
 
 
@@ -84,24 +85,27 @@ def main():
 
     p = Panel(0, 0, "实测与计算的总压恢复", (.6, 1, .1), (.6, 1, .1), "公开测量值")
     p.line([(.6, .6), (1, 1)], SOFT, width=1)
-    group = lambda name: "F-15C" if name == "F-15C" else "nose" if name.startswith("nose") else "side"
-    hue = {"F-15C": HUE["F-15C"], "nose": HUE["J-12"], "side": HUE["third"]}
+    groups = {"F-15C": (HUE["F-15C"], "F‑15 试飞与风洞"), "nose": (HUE["J-12"], "机头进气，四种唇口"), "below": (HUE["MiG-29A"], "翼下进气"),
+              "side": (HUE["Su-15TM"], "侧置，尖唇与斜板"), "doors": (INK, "带辅助门")}
+    group = lambda name: next(g for g in groups if name.startswith(g)) if name != "sharp-side" else "side"
+    hue = {g: v[0] for g, v in groups.items()}
     for name, measured, solved, _ in trials: p.dot(measured, solved, hue[group(name)])
     count = lambda g: sum(group(t[0]) == g for t in trials)
-    p.key([(hue["F-15C"], f"F‑15 试飞与风洞，{count('F-15C')} 点", None), (hue["nose"], f"机头进气，四种唇口，{count('nose')} 点", None),
-           (hue["side"], f"侧置尖唇，{count('side')} 点", None)], x=p.x0 + 128, y=p.y0 + H - 44)
+    p.key([(colour, f"{label}，{count(g)} 点", None) for g, (colour, label) in groups.items()], x=p.x0 + 160, y=p.y0 + H - 74)
     panels.append(p)
 
     p = Panel(1, 0, "F‑15 斜板偏离程序时的总压恢复", (8, 28, 4), (.6, 1, .1), "第三斜板角（度），马赫 0.4、迎角 16.4 度、流量 104%")
     p.line([(float(r["x"]), float(r["recovery"])) for r in pick("F-15C", "ramp")], HUE["F-15C"])
     for r in csv.DictReader(open(ROOT / "data/inlet_trials.csv", encoding="utf-8")):
-        if "图 112" in r["figure"]: p.dot(float(r["ramp_deg"]), float(r["recovery"]), HUE["third"], 4.5)
-    p.key([(HUE["F-15C"], "计算", False), (HUE["third"], "CR‑144866 图 112", None)], y=p.y0 + H - 28)
+        if "图 112" in r["figure"]: p.dot(float(r["ramp_deg"]), float(r["recovery"]), INK, 4.5)
+    p.key([(HUE["F-15C"], "计算", False), (INK, "CR‑144866 图 112 实测", None)], y=p.y0 + H - 28)
     panels.append(p)
+
+    planes = lambda *names: [(HUE[n], NAME[n], False) for n in names or HUE]
 
     def factor(column, row, curve, title, x, label, y=(.4, 1, .2)):
         p = Panel(column, row, title, x, y, label)
-        for plane in ("J-12", "F-15C"):
+        for plane in HUE:
             got = pick(plane, curve)
             calm = [(float(r["x"]), float(r["factor"])) for r in got if r["stalls"] == "0"]
             p.line(calm, HUE[plane])
@@ -109,24 +113,38 @@ def main():
             if broken:
                 p.line([calm[-1]] + broken, HUE[plane], dash=True)
                 p.dot(*calm[-1], HUE[plane], 5)
-        p.key([(HUE["J-12"], "歼‑12", False), (HUE["F-15C"], "F‑15C", False), (SOFT, "喘振中的平均值", True)], y=p.y0 + H - 44)
+        p.key(planes() + [(SOFT, "喘振中的平均值", True)], y=p.y0 + H - 76)
         return p
     panels.append(factor(2, 0, "alpha", "推力系数随迎角", (-10, 40, 10), "迎角（度），马赫 0.6、9 km、全加力"))
-    panels.append(factor(0, 1, "beta", "推力系数随侧滑", (0, 40, 10), "侧滑（度），马赫 0.6、9 km、全加力"))
+    panels.append(factor(0, 1, "beta", "推力系数随侧滑", (0, 40, 10), "侧滑（度，左发背风），马赫 0.6、9 km、全加力"))
 
     p = Panel(1, 1, "总压恢复随马赫数", (0, 2.5, .5), (.6, 1, .1), "马赫数，11 km")
-    p.line([(float(r["x"]), float(r["recovery"])) for r in pick("J-12", "mach")], HUE["J-12"])
-    p.line([(float(r["x"]), float(r["recovery"])) for r in pick("F-15C", "mach")], HUE["F-15C"])
-    p.line([(float(r["x"]), float(r["recovery"])) for r in pick("F-15C", "stuck")], HUE["F-15C"], dash=True)
-    p.key([(HUE["J-12"], "歼‑12，固定", False), (HUE["F-15C"], "F‑15C，斜板按程序", False), (HUE["F-15C"], "F‑15C，斜板停在马赫 1.2 的位置", True)], y=p.y0 + H - 44)
+    for plane in HUE: p.line([(float(r["x"]), float(r["recovery"])) for r in pick(plane, "mach")], HUE[plane])
+    p.key(planes(), y=p.y0 + H - 60)
     panels.append(p)
 
     p = Panel(2, 1, "总压恢复随发动机转速（流量）", (50, 100, 10), (.94, 1, .02), "低压转速（%），马赫 0.9、9 km")
-    for plane in ("J-12", "F-15C"): p.line([(float(r["x"]), float(r["recovery"])) for r in pick(plane, "speed")], HUE[plane])
-    p.key([(HUE["J-12"], "歼‑12", False), (HUE["F-15C"], "F‑15C", False)], y=p.y0 + H - 28)
+    for plane in HUE: p.line([(float(r["x"]), float(r["recovery"])) for r in pick(plane, "speed")], HUE[plane])
+    p.key(planes(), y=p.y0 + H - 60)
     panels.append(p)
 
-    width, height = LEFT + 3 * W + 2 * GAP_X + 24, TOP + 2 * H + GAP_Y + 52
+    p = Panel(0, 2, "斜板停在马赫 1.2 位置时的推力系数", (.8, 2.4, .4), (.7, 1.1, .1), "马赫数，11 km")
+    for plane in ("F-15C", "MiG-29A", "Su-15TM"): p.line([(float(r["x"]), float(r["factor"])) for r in pick(plane, "stuck") if float(r["x"]) <= 2.4], HUE[plane])
+    p.key(planes("F-15C", "MiG-29A", "Su-15TM"), y=p.y0 + H - 44)
+    panels.append(p)
+
+    p = Panel(1, 2, "辅助进气门开度", (0, .5, .1), (0, 40, 10), "马赫数，海平面、全加力，主口打开；纵轴为度")
+    for plane in ("MiG-29A", "Su-15TM"): p.line([(float(r["x"]), float(r["factor"])) for r in pick(plane, "angle")], HUE[plane])
+    p.key(planes("MiG-29A", "Su-15TM"), x=p.x0 + 225, y=p.y0 + 16)
+    panels.append(p)
+
+    p = Panel(2, 2, "米格‑29A 滑跑时的总压恢复", (0, .2, .05), (.6, 1, .1), "马赫数，海平面、全加力")
+    p.line([(float(r["x"]), float(r["recovery"])) for r in pick("MiG-29A", "doors") if float(r["x"]) <= .2], HUE["MiG-29A"])
+    p.line([(float(r["x"]), float(r["recovery"])) for r in pick("MiG-29A", "ground")], HUE["MiG-29A"], dash=True)
+    p.key([(HUE["MiG-29A"], "主口打开", False), (HUE["MiG-29A"], "主口关闭，只有百叶窗进气", True)], y=p.y0 + H - 28)
+    panels.append(p)
+
+    width, height = LEFT + 3 * W + 2 * GAP_X + 24, TOP + 3 * H + 2 * GAP_Y + 52
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif">',
            '<title>进气道计算与公开数据的对照，以及各条件下的结果</title>', f'<rect width="{width}" height="{height}" fill="{PAPER}"/>',
            f'<text x="{LEFT}" y="34" fill="{INK}" font-size="17" font-weight="600">进气道总压恢复与推力系数</text>',
@@ -136,7 +154,7 @@ def main():
 
     maps = json.loads((ROOT / "data/thrust.json").read_text(encoding="utf-8"))
     print("| 机型 | 高度 | 马赫数 | 改前 | 迎角 0° | 10° | 20° | 30° |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for plane, engine in (("J-12", "WP6B"), ("F-15C", "F100-PW-220")):
+    for plane, engine in ENGINE.items():
         card, cells = maps[engine], {}
         for r in pick(plane, "table"): cells.setdefault((float(r["altitude_m"]), float(r["mach"])), []).append(r)
         for (h, m), got in cells.items():

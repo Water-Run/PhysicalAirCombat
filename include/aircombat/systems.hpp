@@ -89,8 +89,12 @@ struct TankFeed {
     bool open=false;
 };
 struct Inlet {
-    // Rear-facing pressure barrier is a hydraulic actuator. The five
-    // auxiliary leaves are passive, independently damped spring hinges.
+    // A row of auxiliary doors: passive spring hinges which duct pressure opens.
+    struct Hinges {
+        double suction=0.; // pressure deficit beside the doors, share of the outside pressure
+        std::array<double,5> angle{},rate{};
+        void step(const intake::Doors&,double outside_pa,double duct,double freedom);
+    };
     double ramp=0.,depression=0.,delivery=1.;
     std::array<double,5> angle{},rate{};
     double valve=0.,bleed_kg_s=0.,jet_speed_mps=0.,bleed_pa=0.;
@@ -101,9 +105,14 @@ struct Inlet {
     double margin=1.;     // share of the tolerated distortion still unused
     double surge=0.;      // 1 while the compressor flow has broken down
     bool stalled=false;
+    Hinges rated;         // the same doors in the nominal state
     void breathe(const intake::Fit&,const FlightState&,int side,double cowl_deg,double ramp_deg,
-                 double rated_cowl_deg,double rated_ramp_deg,Powerplant&,EngineCommand&);
-    void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
+                 double rated_cowl_deg,double rated_ramp_deg,Powerplant&,EngineCommand&,
+                 const intake::Doors* =nullptr,double door_freedom=1.);
+    // MiG-29A: hydraulic ramps, the shutter against debris and five louvres.
+    void shuttered(const FlightState&,int side,double gear,double hydraulic,double health,Powerplant&,EngineCommand&);
+    // Su-15TM: one vertical ramp and one auxiliary door on each side.
+    void side_ramp(const FlightState&,int side,double hydraulic,double health,Powerplant&,EngineCommand&);
     void powered_flap(const FlightState&,const EngineFit::Core&,int side,
                       double pressure,double health,double flaps,EngineCommand&);
 };
