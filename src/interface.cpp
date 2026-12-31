@@ -485,6 +485,13 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                         rounded(wing.actuator_watts,1.),rounded(wing.aileron.moment,10.),
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
+    // Read only: the solved duct of each engine, absent where no duct is solved.
+    json inlet_flow=json::array();
+    if(intake::fit(a.spec.id))for(int i=0;i<a.spec.engine_count;++i){
+        const auto& duct=s.intake[i];
+        inlet_flow.push_back({{"recovery",rounded(duct.recovery,1.e4)},{"distortion",rounded(duct.distortion,1.e3)},
+                              {"margin",rounded(duct.margin,1.e3)},{"surge",rounded(duct.surge,1.e3)}});
+    }
     const auto& floor=a.structure.volume(Nose);
     json result={
         {"nz",rounded(f.nz)},{"pilotState",a.escape.launched?a.escape.crew.condition():a.structure.pilot().condition()},
@@ -509,6 +516,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
         {"intake",{{rounded(s.intake[0].ramp),rounded(s.intake[0].depression),rounded(s.intake[0].delivery),s.intake[0].angle},
                     {rounded(s.intake[1].ramp),rounded(s.intake[1].depression),rounded(s.intake[1].delivery),s.intake[1].angle}}},
+        {"inletFlow",std::move(inlet_flow)},
         {"gear",rounded(ctrl.gear)},{"wheel",std::move(spin)},
         {"noseSteer",rounded(f.wheels[0].steer_rad,1.e6)},{"legSteer",std::move(steering)},
         {"compression",leg_series(a,a.strut_travel)},{"legs",leg_series(a,a.leg_travel)},
