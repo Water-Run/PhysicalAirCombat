@@ -126,7 +126,7 @@ void World::decide(AircraftSlot& a){
     const Runway& field=runways()[mission.runway];
     const double dt=double(std::max(1,hz/20))/double(std::max(1,hz));
     task.time_in_state+=dt;
-    bool gun_track=false;
+    bool gun_track=false, landing=false;
     double gun_az_deg=0., gun_el_deg=0.;
     if(now>=task.intent_until)task.assigned=Intent::automatic;
     const bool impaired=a.structure.effects().aero.lift<.87 || a.structure.effects().aero.tail<.81 ||
@@ -249,7 +249,11 @@ void World::decide(AircraftSlot& a){
         const double turn_error=std::abs(signed_deg(rel.bearing_deg()-f.heading_deg));
         const bool stale=chosen->age>.42 || chosen->shared;
         desired_height=std::max(peak+320.,chosen->position.alt+(stale?175.:.0));
-        desired_speed=std::clamp(chosen->velocity.length()+54.,170.,275.);
+        // Speed for the turn is limited. In a tail chase the engine and the
+        // drag set the limit, and the surplus grows with the gap to close.
+        const double lead_speed=chosen->velocity.length();
+        const double surplus=54.+(turn_error<30.?std::clamp((range-1500.)*.03,0.,75.):0.);
+        desired_speed=std::clamp(lead_speed+surplus,170.,turn_error<30.?std::max(275.,lead_speed+surplus):275.);
         bank_limit=range>8300.?49.:std::min(78.,48.+.38*std::max(0.,f.cas_mps-85.));
         if(turn_error>64. && range<4300.){
             task.behavior="turn";
@@ -288,7 +292,7 @@ void World::decide(AircraftSlot& a){
             gun_el_deg=aim_el;
             task.behavior="guns";
             if(range<1050.)
-                desired_speed=std::clamp(chosen->velocity.length()+std::clamp((range-420.)*.085,-24.,42.),145.,265.);
+                desired_speed=std::clamp(lead_speed+std::clamp((range-420.)*.085,-24.,42.),145.,std::max(265.,lead_speed+42.));
             if(range<1180. && aim_err<2.5 && v.gun_heat<.78 && std::fmod(task.time_in_state,.95)<.58)
                 v.cannon=true;
         }
@@ -340,6 +344,7 @@ void World::decide(AircraftSlot& a){
             desired_heading=field.heading_deg-std::clamp(.043*line.east,-23.,23.);
             desired_height=field.threshold.alt+std::max(1.,-line.north*.053+8.);
             desired_speed=97.;
+            landing=true;
             cmd.gear_down=true;
             cmd.flaps=1;
             bank_limit=22.;
@@ -420,7 +425,12 @@ void World::decide(AircraftSlot& a){
     }
     const double demand=std::clamp(cruise+.014*speed_error+climb*.0085,.045,1.);
     axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
-    if(speed_error< -25. && !f.wow)cmd.speed_brake=.72;
+    // Whatever slows the aircraft is put away again once it is not wanted.
+    // On the ground the brakes follow the wheel brakes.
+    if(f.wow)cmd.speed_brake=cmd.brake>.5?.72:0.;
+    else if(speed_error< -25.)cmd.speed_brake=.72;
+    else if(speed_error> -8.)cmd.speed_brake=0.;
+    if(!landing && !f.wow && f.agl_m>120.){cmd.gear_down=false;cmd.flaps=0.;}
     if(f.wow && cmd.brake>.5)axes.throttle=0;
     if(a.structure.pilot().incapacitated || a.water_contact)v.trigger=v.cannon=false;
 }

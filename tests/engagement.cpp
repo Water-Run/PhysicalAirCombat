@@ -6,12 +6,16 @@
 #include <aircombat/structure.hpp>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <fstream>
 #include <functional>
 #include <future>
 #include <iostream>
+#include <json.hpp>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 using namespace aircombat;
 
@@ -85,6 +89,32 @@ void print(const Case& c,const Outcome& o){
              <<" / "<<o.released[1]<<", return "<<o.returned[0]<<" / "<<o.returned[1]<<", lowest "<<o.lowest
              <<" m, remembered "<<o.ghosts<<"\n";
 }
+// The lead simply flies on. The opponent turns round after the first pass and
+// has to run it down again. Drag must be put away while it does.
+struct Pursuit {double nearest=1.e9,braked=0.,seconds=0.;bool downed=false,empty=false;};
+Pursuit pursue(const std::string& root,const std::string& lead,const std::string& opponent){
+    Terrain ground(root+"/data/terrain/strait.acd");
+    Mission m;m.aircraft=lead;m.opponent=opponent;m.scenario=Scenario::duel;m.weather=Weather::clear;m.physics_hz=120;
+    World w(root+"/data/fdm",ground,m);
+    Pursuit out;
+    const auto& target=w.at(0);
+    const auto& hunter=w.at(1);
+    double held=0.;
+    for(int i=0;i<w.hz*100 && target.alive() && hunter.alive();++i){
+        w.step();
+        out.seconds=w.time();
+        const auto& c=hunter.commands;
+        held=c.speed_brake>.1 && c.stick.throttle>.7?held+1./w.hz:0.;
+        out.braked=std::max(out.braked,held);
+        // Out of ammunition it may leave.
+        if(hunter.task.behavior=="return"){out.empty=true;break;}
+        if(w.time()<25.)continue;
+        out.nearest=std::min(out.nearest,Vec::between(target.geo(),hunter.geo()).length());
+        if(out.nearest<1000.)break;
+    }
+    out.downed=!target.alive();
+    return out;
+}
 void disarm(World& w,int id){
     auto& v=w.at(id).avionics;
     v.gun_rounds=0;
@@ -142,5 +172,35 @@ int main(int argc,char** argv)try{
     check(empty.returned[0] && empty.returned[1] && empty.fired[0]+empty.fired[1]+empty.released[0]+empty.released[1]==0,
           "aircraft without ammunition stayed in the fight");
     check(!result[6].armed && result[6].alive[0],"free flight armed its weapons");
+
+    std::vector<std::string> fighters;
+    std::ifstream file(root+"/data/fleet.json");
+    const auto fleet=nlohmann::json::parse(file);
+    for(const auto& [id,type]:fleet.items())if(type.value("role","fighter")=="fighter")fighters.push_back(id);
+    // One airliner lead for every fourth type: a slower, larger target.
+    std::vector<std::pair<std::string,std::string>> pairs;
+    for(size_t i=0;i<fighters.size();++i){
+        pairs.push_back({"F-15C",fighters[i]});
+        if(i%4==0)pairs.push_back({"B737-800",fighters[i]});
+    }
+    std::vector<Pursuit> chases(pairs.size());
+    std::atomic<size_t> next=0;
+    std::vector<std::thread> crew;
+    const size_t hands=std::min<size_t>(chases.size(),std::max(1u,std::thread::hardware_concurrency()/3));
+    std::vector<std::exception_ptr> faults(hands);
+    for(size_t n=0;n<hands;++n)crew.emplace_back([&,n]{
+        try{for(size_t i;(i=next++)<chases.size();)chases[i]=pursue(root,pairs[i].first,pairs[i].second);}
+        catch(...){faults[n]=std::current_exception();}
+    });
+    for(auto& hand:crew)hand.join();
+    for(const auto& fault:faults)if(fault)std::rethrow_exception(fault);
+    std::string late;
+    for(size_t i=0;i<chases.size();++i){
+        const auto& c=chases[i];
+        std::cout<<pairs[i].second<<" behind "<<pairs[i].first<<": nearest "<<c.nearest<<" m after "
+                 <<c.seconds<<" s, brakes against power "<<c.braked<<" s"<<(c.downed?", lead lost":c.empty?", spent":"")<<"\n";
+        if(c.braked>1.5 || (c.nearest>=1000. && !c.downed && !c.empty))late+=" "+pairs[i].second;
+    }
+    check(late.empty(),"cannot run down a target in straight flight:"+late);
     std::cout<<"engagement OK\n";
 }catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
