@@ -1306,6 +1306,7 @@ const WORDS:={
     "起始位置":["Initial position","Position initiale","Startposition","初期位置","초기 위치","Позиция старта","Posición inicial"],
     "起始地点":["Starting point","Lieu de départ","Startpunkt","開始地点","시작 지점","Точка старта","Punto inicial"],
     "起始状态":["Start profile","Départ","Startzustand","開始状態","시작 상태","Начало","Inicio"],
+    "起点与建筑、灯架或桥梁重叠，请调整位置或高度。":["The start point overlaps a building, light mast or bridge. Change its position or height.","Le point de départ touche un bâtiment, un mât ou un pont. Modifiez sa position ou sa hauteur.","Der Startpunkt liegt in einem Gebäude, Mast oder einer Brücke. Position oder Höhe ändern.","開始位置が建物・灯柱・橋と重なっています。位置か高度を変更してください。","시작 위치가 건물, 조명탑 또는 교량과 겹칩니다. 위치나 고도를 변경하십시오.","Точка начала пересекает здание, мачту или мост. Измените место или высоту.","El inicio coincide con un edificio, un mástil o un puente. Cambie la posición o la altura."],
     "起落架":["Gear","Train","Fahrwerk","脚","착륙 장치","Шасси","Tren"],
     "起落架与舱门":["Landing gear and doors","Train et trappes","Fahrwerk und Klappen","降着装置と扉","착륙 장치와 도어","Шасси и створки","Tren y compuertas"],
     "起降":["Landing","Atterrissage","Landung","離着陸","이착륙","Посадка","Aterrizaje"],
