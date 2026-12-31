@@ -281,20 +281,24 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
  * Each station is cut against one straight shaft instead. Keep the cap,
  * antennas and dorsal fillet on the fixed side of the joint. */
 export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[],side:number,
-                               fraction:number,bottom:number,top:number,uvRange?:[number,number]) {
-  const at=(height:number):Rib=>{
-    const i=rows.findIndex(v=>v[0]>=height);
-    if(i<=0)return rows[0];
-    const a=rows[i-1],b=rows[i];
+                               fraction:number,bottom:number,top:number,uvRange?:[number,number],
+                               outline:Rib[]=rows) {
+  // The shaft always follows the structural rows. An outline may add a
+  // root fillet ahead of them without moving the hinge.
+  const cut=(table:Rib[],height:number):Rib=>{
+    const i=table.findIndex(v=>v[0]>=height);
+    if(i<=0)return table[0];
+    const a=table[i-1],b=table[i];
     return a.map((v,j)=>lerp(v,b[j],(height-a[0])/(b[0]-a[0]))) as Rib;
   };
+  const at=(height:number)=>cut(rows,height);
   const pivot=(r:Rib):V=>[side*r[3],r[0],lerp(r[1],r[2],fraction)];
   const a=at(bottom),b=at(top),start=pivot(a),end=pivot(b);
   const axis:[V,V]=[start,end];
   const uvScale=rows.at(-1)![0];
   const uvMid=uvRange?.[0]??(uvScale>5?(rows[0][1]+rows[0][2])*.5:undefined);
   const uvSpan=uvRange?.[1]??(uvScale>5?Math.max(3.5,(rows[0][2]-rows[0][1])*1.15):undefined);
-  const strip=(lo:number,hi:number)=>[at(lo),...rows.filter(r=>r[0]>lo&&r[0]<hi),at(hi)];
+  const strip=(lo:number,hi:number)=>[cut(outline,lo),...outline.filter(r=>r[0]>lo&&r[0]<hi),cut(outline,hi)];
   if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale,uvMid,uvSpan});
   if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale,uvMid,uvSpan});
   foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,uvMid,uvSpan,axis});

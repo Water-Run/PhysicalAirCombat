@@ -564,30 +564,74 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
   ];
   const max=ribs.at(-1)![0];
   const [split,lower,upper]=tail?.rudder??[.752,ribs[0][0],max-.08];
+  let outline=ribs;
   if(!mig && p.id==="F-20"){
-    // 82-0062 has a narrow, open scoop at the front of the fin base.
-    // Return the rolled lip into the duct rather than leaving a view
-    // straight through the unclosed first ring of the loft.
+    // The slab-sided fairing under the fin of 82-0062, 82-0063 and 82-0064.
+    // Its thin upper lip overhangs a black, undercut bow, each cheek
+    // has one square louvre and the back ends in a cone above the
+    // nozzle. Stations were scaled against the fin root chord. See
+    // docs/model-verification.md for the photographs and the residuals.
     const fairing=group(parent,"fin-root scoop");
-    const mouth:Station=[1.504,.104,.588,.771,0,.77];
-    const contour:Station[]=[mouth,[1.536,.121,.557,.787,0,.78],
-      [1.652,.147,.473,.817,0,.81],[1.938,.152,.454,.826,0,.83],
-      [2.45,.148,.453,.819],[3.45,.129,.46,.789],[4.45,.107,.452,.737],
-      [4.923,.091,.421,.694],[5.17,.061,.445,.656],[5.299,.018,.502,.581],
-      [5.322,.002,.538,.542]];
-    loft(fairing,p.body,smoothLoft(contour,4),40,undefined,undefined,[hull["F-20"][0][0],hull["F-20"].at(-1)![0]]);
-    const throat:Station=[1.521,.089,.601,.757,0,.78];
-    loft(fairing,p.steel,[mouth,[1.502,.097,.594,.765,0,.773],throat],40);
-    loft(fairing,p.darkMetal,[throat,[1.579,.087,.604,.752,0,.8],[1.735,.082,.603,.74]],40);
-    const seal=disc(fairing,p.cavity,[0,.6715,1.734],.084,40);
-    seal.rotation.y=Math.PI;seal.scale.y=.843;
+    // Borrow the plain dorsal panels of the fuselage sheet at close to
+    // their true scale. The full wrap repeated the serial number here.
+    const skin=(m:T.Mesh)=>{
+      const {position,uv}=m.geometry.attributes;
+      for(let i=0;i<uv.count;i++)
+        uv.setXY(i,.745+(position.getZ(i)-2.118)*.0552,.5+(uv.getY(i)-.5)*.34);
+      return m;
+    };
+    const contour:Station[]=[[2.118,.121,.54,.88,0,.4],[2.3,.14,.53,.891,0,.4],
+      [2.62,.153,.5,.892,0,.42],[3.2,.15,.48,.882,0,.44],[4.1,.132,.46,.856,0,.5],
+      [4.75,.116,.46,.838,0,.64],[5.,.108,.5,.822,0,.82],[5.17,.1,.585,.806,0,.96],
+      [5.3,.089,.61,.79],[5.42,.064,.638,.765],[5.5,.038,.666,.738],
+      [5.545,.014,.689,.715],[5.556,.002,.7,.704]];
+    const shell=smoothLoft(contour,4);
+    const cheek=skin(loft(fairing,p.body,shell,56));
+    // Closed bow below the lip. It keeps the slow air next to the
+    // spine out of the scoop and is painted black on all three aircraft.
+    loft(fairing,p.black,smoothLoft([[1.95,.0004,.55,.812,0,.4],[1.957,.031,.55,.812,0,.4],
+      [1.985,.059,.55,.812,0,.4],[2.03,.086,.55,.812,0,.4],[2.08,.106,.55,.812,0,.4],
+      [2.122,.12,.545,.826,0,.4]],3),40);
+    const upper:Station[]=smoothLoft([[1.902,.105,.798,.865,0,.52],[1.915,.11,.796,.869,0,.5],
+      [1.972,.115,.795,.873,0,.46],[2.12,.119,.79,.8785,0,.4],[2.27,.134,.8,.888,0,.4]],4);
+    loft(fairing,p.black,upper.slice(0,9),40);
+    skin(loft(fairing,p.body,upper.slice(8),40));
+    const throat:Station=[1.911,.094,.808,.856,0,.55];
+    loft(fairing,p.black,[upper[0],[1.897,.0995,.803,.8605,0,.54]],40);
+    // The lining is seen from inside, so it runs forward.
+    loft(fairing,p.cavity,[[2.25,.002,.827,.829],[2.24,.082,.806,.85,0,.7],
+      [2.02,.09,.809,.854,0,.6],throat],40);
+    loft(fairing,p.black,[throat,[1.897,.0995,.803,.8605,0,.54]],40);
+    // Cheek louvres are deepest at the front and run out flush aft.
+    const wall=(z:number,y:number)=>{
+      const [,w,lo,hi,,k]=station(shell,z),t=Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5);
+      return w*Math.pow(Math.max(0,1-Math.pow(t,2/k)),k*.5);
+    };
+    const vent={a:2.71,b:2.885,lo:.712,hi:.85,depth:.074};
     for(const sign of [-1,1]){
-      rod(fairing,p.frame,[sign*.094,.67,1.552],[sign*.112,.592,1.613],.005,.007,8);
-      for(const z of [1.86,2.05,2.24]){
-        const tab=station(contour,z);
-        bulb(fairing,p.steel,[sign*tab[1],.646,z],[.003,.009,.009],8);
+      openWell(cheek,handed(sign,[.1,vent.lo,vent.a],[.2,vent.hi,vent.b]));
+      openWell(cheek,handed(sign,[.046,.846,2.682],[.134,.94,2.71]));
+      const inner=(y:number):V=>[sign*(wall(vent.a,y)-vent.depth),y,vent.a];
+      const outer=(z:number,y:number):V=>[sign*wall(z,y),y,z];
+      const rise=[0,.35,.7,1].map(t=>lerp(vent.lo,vent.hi,t));
+      for(let j=1;j<rise.length;j++){
+        const [a,b]=[rise[j-1],rise[j]];
+        const ramp:[V,V,V,V]=[inner(a),outer(vent.b,a),outer(vent.b,b),inner(b)];
+        const front:[V,V,V,V]=[inner(a),inner(b),outer(vent.a,b),outer(vent.a,a)];
+        if(sign>0){ramp.reverse();front.reverse();}
+        quad(fairing,p.plain,ramp);
+        quad(fairing,p.cavity,front);
       }
+      for(const [k,y] of [vent.lo,vent.hi].entries())
+        mesh(fairing,surface([...inner(y),...outer(vent.a,y),...outer(vent.b,y)],
+          [0,0,1,0,1,1],(sign>0)===(k===0)?[0,2,1]:[0,1,2]),p.darkMetal);
+      box(fairing,p.cavity,[sign*.088,.829,2.694],[.104,.012,.031]);
     }
+    // The leading edge flares forward into the crown of the fairing.
+    outline=[ribs[0],...[[.86,2.2],[.9,2.255],[.93,2.33],[.97,2.408],[1.03,2.475],[1.1,2.542]].map(([h,le])=>{
+      const n=ribs.findIndex(r=>r[0]>=h),q=(h-ribs[n-1][0])/(ribs[n][0]-ribs[n-1][0]);
+      return ribs[n].map((x,k)=>k===1?le:lerp(ribs[n-1][k],x,q)) as Rib;
+    }),...ribs.slice(2)];
   } else if(mig) {
     // Sloping tip cap. The pair of aerials sits on the fixed portion,
     // above the rudder and distinctly below the peak.
@@ -598,7 +642,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     }
   }
   const mat=p.fins[side>0 ? 1:0];
-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper);
+  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,undefined,outline);
   const axis=new T.Vector3(...rudder.userData.axis);
   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
   if(mig){
