@@ -7,6 +7,9 @@ const GEO=preload("res://geo.gd")
 const CIVIL=preload("res://civil_pages.gd")
 const WATER_WINDOW=preload("res://water_window.gd")
 var use_water_cells:=false
+var has_water_table:=false
+var sea:={}
+var sea_plan:={}
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
@@ -169,6 +172,8 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         result["strait"]=raster
     var water_file:=FileAccess.open(root+"/city/metro.water",FileAccess.READ)
     paged_civil=water_file!=null and water_file.get_buffer(4).get_string_from_ascii() in ["WT02","WT03"]
+    # The fallback material already fills the mobile sampler budget.
+    use_water_cells=paged_civil and RenderingServer.get_current_rendering_method()=="forward_plus"
     result["paged_civil"]=paged_civil
     var night_file:=root+"/city/night.atlas"
     if FileAccess.file_exists(night_file):
@@ -324,8 +329,6 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     woodland=WOODLAND.new()
     woodland.setup(compact)
     add_child(woodland)
-    # The fallback material already fills the mobile sampler budget.
-    use_water_cells=paged_civil and RenderingServer.get_current_rendering_method()=="forward_plus"
     _commit(pages.tiles)
     corridors.open(root,ground_material,compact)
     if corridors.poll(geo,origin,true)<0:return false
@@ -440,7 +443,13 @@ func _pages(start:Vector2i) -> Dictionary:
         images["water"]=water
         images["lights"]=lights
         images["glow"]=glow
-    return _textures(images,["map","height","landcover","water","lights"])
+    if use_water_cells:
+        var table:Array=provider.waters(start.x,start.y)
+        if table.size()==2:
+            var n:=roundi(sqrt(table[0].size()/4.))
+            images["flow"]=Image.create_from_data(n,n,false,Image.FORMAT_RGBA8,table[0])
+            images["mixture"]=Image.create_from_data(n,n,false,Image.FORMAT_RG8,table[1])
+    return _textures(images,["map","height","landcover","water","lights","flow","mixture"])
 
 func _commit(data:Dictionary) -> void:
     if data.is_empty():
@@ -465,6 +474,11 @@ func _commit(data:Dictionary) -> void:
         city_glow=data.glow
         ground_material.set_shader_parameter("rivers",data.water)
         ground_material.set_shader_parameter("night_atlas",data.lights)
+    if data.has("flow"):
+        ground_material.set_shader_parameter("water_flow",data.flow)
+        ground_material.set_shader_parameter("water_mix",data.mixture)
+    has_water_table=data.has("flow")
+    _place_sea()
     for layer in ["water","light"]:
         var area:=water_bounds if layer=="water" else light_bounds
         var delta:=Vector2(origin)-area.position
@@ -480,6 +494,45 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("district_count",regions.size())
     ground_material.set_shader_parameter("town_rows",float(maxi(1,ceili(float(regions.size())/4.))))
     ready_for_draw=true
+
+# The waves of this weather, as the contacts feel them. Heights live in a
+# coarse map of the chart, the wave trains are the same everywhere.
+func prepare_sea(plan:Dictionary)->void:
+    if not use_water_cells or plan==sea_plan:return
+    sea_plan=plan.duplicate()
+    sea=provider.sea_state(plan)
+    if sea.is_empty():return
+    var state:PackedFloat32Array=sea.state
+    var chart:=Image.create_from_data(sea.width,sea.height,false,Image.FORMAT_RGBAF,state.to_byte_array())
+    chart.convert(Image.FORMAT_RGBAH)
+    ground_material.set_shader_parameter("sea_state",ImageTexture.create_from_image(chart))
+    var share:=PackedVector4Array()
+    for i in sea.share.size()/4:
+        share.append(Vector4(sea.share[4*i],sea.share[4*i+1],sea.share[4*i+2],sea.share[4*i+3]))
+    ground_material.set_shader_parameter("wave_share",share)
+    _place_sea()
+
+func _place_sea()->void:
+    ground_material.set_shader_parameter("has_waters",has_water_table and not sea.is_empty())
+    if sea.is_empty():return
+    ground_material.set_shader_parameter("sea_map",Vector4(origin.x-sea.west,origin.y-sea.south,
+        float(sea.cells)/sea.width,float(sea.cells)/sea.height))
+
+# Phases are taken at the origin of the scene in double precision. Far from
+# the meridian of the scene the map scale differs by parts in a thousand.
+func _roll(geo:GEO,time:float)->void:
+    if sea.is_empty():return
+    var trains:PackedFloat64Array=sea.trains
+    var x:=(geo.lon-119.)*100120.
+    var z:=(26.-geo.lat)*110790.
+    var now:=PackedVector4Array()
+    # Every train is followed by its group pattern.
+    for i in trains.size()/4:
+        var e:=trains[4*i]
+        var s:=trains[4*i+1]
+        now.append(Vector4(e*100120./geo.east_scale,s*110790./geo.north_scale,
+            fposmod(e*x+s*z-trains[4*i+2]*time+trains[4*i+3],TAU),0.))
+    ground_material.set_shader_parameter("wave_train",now)
 
 # Poll from the main thread while leaving the displayed patch intact.
 # An obsolete producer must finish before this atlas cache can be reused.
@@ -526,6 +579,9 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
     m.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
     m.set_shader_parameter("sim_clock",time)
+    if atmosphere.has("sea_plan"):prepare_sea(atmosphere.sea_plan)
+    _roll(geo,time)
+    m.set_shader_parameter("rain_rate",atmosphere.get("rain_rate",0.))
     m.set_shader_parameter("breeze",atmosphere.get("breeze",Vector2.ZERO))
     for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
         m.set_shader_parameter(key,atmosphere[key])

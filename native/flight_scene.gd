@@ -128,6 +128,7 @@ func _open_frame(root:String,packet:Dictionary,options:Dictionary,preferences:Di
 func _open_ground(decoded:Dictionary)->bool:
     var field_index:=int(config.get("runway",0))
     if not ground.setup(map_folder,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
+    ground.prepare_sea(air.sea_plan)
     camera.atlas=ground.provider
     camera.runway=fields[field_index]
     return true

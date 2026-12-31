@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/water.hpp>
 #include <aircombat/terrain.hpp>
 #include <aircombat/airfields.hpp>
 #include <json.hpp>
@@ -217,6 +218,7 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
         if(grades)layer->read_grades(grades,coarse_);
         shoreline_=std::move(layer);
     }
+    waters_=Waters::open(path.substr(0,sep)+"/waters.bin");
     const auto kinds=path.substr(0,sep)+"/../surface/ground.bin";
     if(std::ifstream(kinds,std::ios::binary)){
         soils_=read_file(kinds);
@@ -348,6 +350,17 @@ Subsoil Subsoil::of(Soil soil){
         case Soil::field:break;
     }
     return {};
+}
+
+WaterBody Terrain::water(double lat,double lon)const{
+    if(waters_)return waters_->at(lat,lon);
+    // An atlas from memory has no table. Still water, two metres deep in a
+    // channel and thirty at sea.
+    WaterBody out;
+    out.fresh=river(lat,lon)?1.:0.;
+    out.depth_m=out.fresh>0.?2.:30.;
+    out.room_m=out.fresh>0.?100.:20000.;
+    return out;
 }
 
 Soil Terrain::soil(double lat,double lon)const{
