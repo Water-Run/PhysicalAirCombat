@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "J-7G",
+  "name": {
+    "zh_CN": "歼-7G",
+    "en": "J-7G"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "J-7G"
+  },
+  "roles": {
+    "exterior": "J-7G.scn",
+    "plan": "J-7G.plan.res",
+    "cockpit": "J-7G.pit.scn"
+  },
+  "bytes": 30866968,
+  "files": [
+    {"path": "J-7G.scn"},
+    {"path": "J-7G.plan.res"},
+    {"path": "J-7G.pit.scn"}
+  ]
+}

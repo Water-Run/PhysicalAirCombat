@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "MiG-29A",
+  "name": {
+    "zh_CN": "米格-29 9.12",
+    "en": "MiG-29A 9.12"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "MiG-29A"
+  },
+  "roles": {
+    "exterior": "MiG-29A.scn",
+    "plan": "MiG-29A.plan.res",
+    "cockpit": "MiG-29A.pit.scn",
+    "liveries": {
+      "1": "MiG-29A.livery-1.res"
+    }
+  },
+  "bytes": 70499919,
+  "files": [
+    {"path": "MiG-29A.scn"},
+    {"path": "MiG-29A.plan.res"},
+    {"path": "MiG-29A.pit.scn"},
+    {"path": "MiG-29A.livery-1.res", "optional": true}
+  ]
+}

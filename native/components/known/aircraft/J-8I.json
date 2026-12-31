@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "J-8I",
+  "name": {
+    "zh_CN": "歼-8I",
+    "en": "J-8I"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "J-8I"
+  },
+  "roles": {
+    "exterior": "J-8I.scn",
+    "plan": "J-8I.plan.res",
+    "cockpit": "J-8I.pit.scn"
+  },
+  "bytes": 15411962,
+  "files": [
+    {"path": "J-8I.scn"},
+    {"path": "J-8I.plan.res"},
+    {"path": "J-8I.pit.scn", "optional": true, "development": true}
+  ]
+}

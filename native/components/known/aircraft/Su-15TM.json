@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "Su-15TM",
+  "name": {
+    "zh_CN": "苏-15TM",
+    "en": "Su-15TM"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "Su-15TM"
+  },
+  "roles": {
+    "exterior": "Su-15TM.scn",
+    "plan": "Su-15TM.plan.res",
+    "cockpit": "Su-15TM.pit.scn"
+  },
+  "bytes": 24840172,
+  "files": [
+    {"path": "Su-15TM.scn"},
+    {"path": "Su-15TM.plan.res"},
+    {"path": "Su-15TM.pit.scn", "optional": true, "development": true}
+  ]
+}

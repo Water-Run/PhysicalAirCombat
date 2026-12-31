@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "kind": "landscape",
+  "id": "strait",
+  "name": {
+    "zh_CN": "台湾海峡",
+    "en": "Taiwan Strait"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "requires": {},
+  "roles": {
+    "about": "strait.json",
+    "terrain": "terrain/strait.acd",
+    "airfields": "airfields.json",
+    "preview": "surface/strait.webp"
+  },
+  "folders": [
+    "terrain",
+    "surface",
+    "airfield-guide",
+    "city"
+  ],
+  "pages": {
+    "index": "city/districts.json",
+    "key": "key",
+    "folder": "city",
+    "suffixes": [
+      ".roads",
+      ".sfc",
+      ".blocks",
+      ".cells",
+      ".walls",
+      ".spans"
+    ]
+  },
+  "bytes": 4233683062,
+  "files": [
+    {"path": "strait.json"},
+    {"path": "airfields.json"},
+    {"path": "terrain/strait.acd"},
+    {"path": "terrain/approach.band"},
+    {"path": "terrain/chart.relief"},
+    {"path": "surface/strait.webp"},
+    {"path": "surface/landcover.bin"},
+    {"path": "surface/NOTICE.txt"},
+    {"path": "terrain/NOTICE.txt"},
+    {"path": "airfield-guide/approach.json"},
+    {"path": "airfield-guide/places.json"},
+    {"path": "airfield-guide/photos.json"},
+    {"path": "airfield-guide/catalog.json"},
+    {"path": "city/NOTICE.txt"},
+    {"path": "city/districts.json"},
+    {"path": "city/regions.json"},
+    {"path": "city/landmarks.json"},
+    {"path": "city/landmarks.lmk"},
+    {"path": "city/communities.lmk"},
+    {"path": "city/bridges.batches"},
+    {"path": "city/portals.batches"},
+    {"path": "city/roadlights.batches"},
+    {"path": "city/railways.rls"},
+    {"path": "city/rail-clearance.json"},
+    {"path": "city/tunnel-junctions.json"},
+    {"path": "city/housing.bin"},
+    {"path": "city/islets.shore"},
+    {"path": "city/shore-grades.bin"},
+    {"path": "city/metro.water"},
+    {"path": "city/metro.grid"},
+    {"path": "city/night.atlas"},
+    {"path": "city/streets.grid"},
+    {"path": "city/towns.grid"},
+    {"path": "city/grounds.grid"},
+    {"path": "city/corridors.grid"},
+    {"path": "city/tree-clearance.grid"},
+    {"path": "city/roads-map.rlm"},
+    {"path": "city/railway-map.rlm"},
+    {"path": "city/public-map.rlm"},
+    {"path": "city/place-names.json"}
+  ]
+}

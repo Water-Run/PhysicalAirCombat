@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "J-10A",
+  "name": {
+    "zh_CN": "歼-10A",
+    "en": "J-10A"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "J-10A"
+  },
+  "roles": {
+    "exterior": "J-10A.scn",
+    "plan": "J-10A.plan.res",
+    "cockpit": "J-10A.pit.scn"
+  },
+  "bytes": 9968120,
+  "files": [
+    {"path": "J-10A.scn"},
+    {"path": "J-10A.plan.res"},
+    {"path": "J-10A.pit.scn"}
+  ]
+}

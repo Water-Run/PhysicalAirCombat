@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "F-20",
+  "name": {
+    "zh_CN": "F-20 虎鲨",
+    "en": "F-20 Tigershark"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "F-20"
+  },
+  "roles": {
+    "exterior": "F-20.scn",
+    "plan": "F-20.plan.res",
+    "cockpit": "F-20.pit.scn"
+  },
+  "bytes": 31554273,
+  "files": [
+    {"path": "F-20.scn"},
+    {"path": "F-20.plan.res"},
+    {"path": "F-20.pit.scn"}
+  ]
+}
