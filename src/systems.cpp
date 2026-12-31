@@ -594,7 +594,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
         const double g_span_pos = std::max(1., spec_.limit_g - 1.);
         const double g_hi = in.limit_g ? std::max(g_base, in.max_g) : spec_.limit_g;
-        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -3.0;
+        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -spec_.push_limit();
         const double target_g = y >= 0.
             ? g_base + y * std::max(0., g_hi - g_base)
             : g_base + y * std::max(0., g_base - g_lo);
@@ -1130,7 +1130,7 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         state_.lamp_amps=active*(2.42+wind*.316)*volts;
     }
     state_.stall = !f.wow && f.tas_mps>18 && f.alpha_deg>spec_.critical_aoa_deg-2.5;
-    state_.over_g = f.nz>spec_.limit_g || f.nz < -3.3;
+    state_.over_g = f.nz>spec_.limit_g || f.nz < -1.1*spec_.push_limit();
     state_.low_fuel = f.fuel_kg < spec_.fuel_capacity_kg*.135;
     return state_.controls;
 }

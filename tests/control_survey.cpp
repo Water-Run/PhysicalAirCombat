@@ -91,7 +91,9 @@ Result fly(const std::string& root,Terrain& ground,const std::string& type,int l
             shown=t;
             std::cout<<std::fixed<<std::setprecision(3)<<"t "<<t<<" h "<<f.altitude_m<<" V "<<f.tas_mps<<" M "<<f.mach<<" th "<<f.pitch_deg
                 <<" a "<<f.alpha_deg<<" b "<<f.beta_deg<<" ph "<<f.roll_deg<<" p "<<f.p_rad_s/radians<<" q "<<f.q_rad_s/radians<<" nz "<<f.nz
-                <<" de "<<c.pitch<<" da "<<c.roll<<" dr "<<c.yaw<<" trim "<<a.systems.state().trim<<" T "<<f.engines[0].thrust_n<<'\n';
+                <<" de "<<c.pitch<<" da "<<c.roll<<" dr "<<c.yaw<<" trim "<<a.systems.state().trim<<" T "<<f.engines[0].thrust_n<<" broken "<<a.structure.broken_links();
+            for(int k=0;k<16;++k)if(a.structure.part(k).stress>.5)std::cout<<" part "<<k<<' '<<a.structure.part(k).stress;
+            std::cout<<'\n';
         }
     });
     out.shake=(high-low)/2.;
@@ -99,6 +101,24 @@ Result fly(const std::string& root,Terrain& ground,const std::string& type,int l
     if(pulse!=Pulse::none && pulse!=Pulse::hold)out.damping=ratio(swing);
     out.intact=a.alive() && a.structure.broken_links()==0;
     return out;
+}
+
+// Full pull for four seconds, then full push. Peak loads and broken links.
+std::pair<double,int> pull(const std::string& root,Terrain& ground,const std::string& type,int law,Point at,double fuel,double stick,InputSource source){
+    Mission m;m.aircraft=type;m.weather=Weather::clear;m.physics_hz=540;m.fuel=fuel;
+    m.assist=law>0;m.assist_level=law;m.airborne=AirStart{};m.airborne->height=at.height;m.airborne->speed=at.speed;
+    World w(root+"/data/fdm",ground,m);
+    auto& a=w.at(0);
+    InputFrame in;in.source=source;in.touch.throttle=a.initial.starting_power*.84;in.touch.roll=0.;
+    double peak=1.,alpha=0.,limit=0.;
+    for(int i=0;i<w.hz*4;++i){
+        in.touch.pitch=stick;w.issue(0,in);w.step();
+        if(std::abs(a.flight.nz-1.)>std::abs(peak-1.))peak=a.flight.nz;
+        alpha=std::max(alpha,std::abs(a.flight.alpha_deg));limit=std::max(limit,stick>0.?a.positive_g_limit:-a.negative_g_limit);
+    }
+    std::cout<<std::fixed<<std::setprecision(2)<<type<<','<<law<<','<<int(source)<<','<<fuel<<','<<at.speed<<','<<stick<<','<<peak<<','<<limit
+        <<','<<airframe(type).limit_g<<','<<alpha<<','<<a.structure.broken_links()<<std::endl;
+    return {peak,a.structure.broken_links()};
 }
 
 std::vector<Point> points(const std::string& type){
@@ -114,6 +134,9 @@ void check(const std::string& root){
         // a fighter off its bank at 150 deg/s.
         {"B737-800",2,{215.,8000.},.6,hold},{"B737-800",0,{135.,2000.},.2,hold},{"B-52H",2,{215.,8000.},.6,hold},
         {"H-6N",2,{215.,8000.},1.,hold},{"F-20",2,{230.,5000.},.6,hold},{"J-7G",2,{230.,5000.},.6,hold},
+        // Without assistance the same stick leaves a fighter near 100 deg of
+        // bank. The turn back must not take longer at a higher speed.
+        {"J-7G",0,{300.,3000.},.05,hold},{"F-20",0,{300.,3000.},1.,hold},{"J-12",3,{300.,3000.},.05,hold},{"Mirage-2000-5",0,{300.,3000.},.05,hold},
         // Starts without a solved balance: a tailless wing, and a speed that
         // full dry thrust cannot hold.
         {"Mirage-2000-5",0,{150.,2000.},.6,none},{"Mirage-2000-5",0,{230.,5000.},.6,none},
@@ -137,6 +160,14 @@ void check(const std::string& root){
         else need(r.shake<.12,"swing does not die out");
         return line.str();
     }));
+    // Assistance once asked every type for -3 g and pushed airliners apart.
+    for(const char* type:{"B737-800","B-52H","H-6N"})jobs.push_back(std::async(std::launch::async,[&root,type]{
+        Terrain ground(root+"/data/terrain/strait.acd");
+        const auto [peak,broken]=pull(root,ground,type,1,{215.,8000.},.2,-1.,InputSource::keyboard);
+        if(broken || peak<-1.5*airframe(type).push_limit())
+            throw std::runtime_error(std::string(type)+" full push under assistance reaches "+std::to_string(peak)+" g, broken links "+std::to_string(broken));
+        return std::string(type)+" full push held";
+    }));
     std::string faults;
     for(auto& job:jobs)try{std::cout<<job.get()<<'\n';}catch(const std::exception& e){faults+=std::string("\n")+e.what();}
     if(!faults.empty())throw std::runtime_error(faults);
@@ -149,6 +180,12 @@ int main(int argc,char** argv){
         const std::string root=argv[1],type=argv[2];
         if(type=="check"){check(root);return 0;}
         Terrain ground(root+"/data/terrain/strait.acd");
+        if(argc>3 && std::string(argv[3])=="pull"){
+            for(int law=0;law<7;++law)for(double fuel:{.2,1.})for(const auto& p:points(type))for(double stick:{1.,-1.})
+                pull(root,ground,type,law,p,fuel,stick,InputSource::keyboard);
+            pull(root,ground,type,2,points(type)[1],.6,1.,InputSource::gamepad);
+            return 0;
+        }
         const double only=argc>4?std::atof(argv[4]):-1.;
         if(argc>7){
             trace=true;
