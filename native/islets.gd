@@ -18,11 +18,13 @@ func _pages(file:FileAccess)->int:
         if file.get_double()!=expected:return -1
     return cells
 
-func _load_tile(key:Vector2i)->void:
-    var entry:Array=directory[key]
-    var n:int=entry[1]
-    var file:=source.at(entry[2])
-    file.seek(entry[0])
+func _builder()->Callable:return _hull
+
+static func _hull(page:Array)->ArrayMesh:
+    var n:int=page[2]
+    var file:=FileAccess.open(page[0],FileAccess.READ)
+    if file==null:return null
+    file.seek(page[1])
     var raw:=var_to_bytes(PackedVector3Array())
     raw.encode_u32(4,n*3)
     raw.append_array(file.get_buffer(n*36))
@@ -31,6 +33,9 @@ func _load_tile(key:Vector2i)->void:
     arrays[Mesh.ARRAY_VERTEX]=bytes_to_var(raw)
     var hull:=ArrayMesh.new()
     hull.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+    return hull
+
+func _place(key:Vector2i,hull:ArrayMesh)->void:
     var node:=MeshInstance3D.new()
     node.position=Vector3((key.x+.5)*PITCH,0.,(key.y+.5)*PITCH)
     node.mesh=hull
@@ -39,7 +44,7 @@ func _load_tile(key:Vector2i)->void:
     node.visibility_range_end=distance+10500.
     node.extra_cull_margin=460.
     add_child(node)
-    count+=n
+    count+=int(directory[key][1])
     loaded[key]=node
 
 func sync(geo:RefCounted,air:Dictionary)->void:

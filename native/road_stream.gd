@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 ## A bounded CPU-only pipeline shared by the visible districts. Workers
-## own their input stream and their packed arrays. Only the scene thread
-## allocates render resources or touches a node.
+## own their input stream, their packed arrays and the mesh made from them.
+## Only the scene thread touches a node.
 const BYTE_LIMIT:=24*1024*1024
 var queue:Array[Dictionary]=[]
 var reserved:=0
@@ -20,11 +20,20 @@ class Packet extends RefCounted:
     var path:String
     var spec:Dictionary
     var covers:Array
-    var result:Array=[]
+    var mesh:ArrayMesh
 
+    # Packing the vertices of a large page takes the processor for several
+    # milliseconds, so the mesh is complete when it reaches the scene thread.
     func decode()->void:
         var file:=FileAccess.open(path,FileAccess.READ)
-        if file!=null:result=unpack(file,spec,covers)
+        if file!=null:mesh=build(unpack(file,spec,covers))
+
+    static func build(arrays:Array)->ArrayMesh:
+        if arrays.is_empty():return null
+        var geometry:=ArrayMesh.new()
+        if not arrays[Mesh.ARRAY_INDEX].is_empty():
+            geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        return geometry
 
     static func unpack(file:FileAccess,desc:Dictionary,covers:Array)->Array:
         file.seek(desc.offset)
@@ -85,11 +94,11 @@ func issue(zone:Node,desc:Dictionary,path:String,covers:Array)->bool:
     if id<0:
         # An unavailable worker pool must not strand the nearest page.
         packet.decode()
-        if packet.result.is_empty():
+        if packet.mesh==null:
             failures+=1
             push_error("Could not read a city mesh page")
         else:
-            zone.install_page(packet.result,desc)
+            zone.install_page(packet.mesh,desc)
         return true
     queue.append({"packet":packet,"zone":weakref(zone),"page":desc,"id":id})
     desc.pending=true
@@ -114,7 +123,7 @@ func drain(limit:int,allowance_us:=3020)->void:
         desc.erase("pending")
         reserved-=desc.size
         var packet:Packet=job.packet
-        if error!=OK or packet.result.is_empty():
+        if error!=OK or packet.mesh==null:
             failures+=1
             push_error("Could not decode a city mesh page")
             continue
@@ -128,7 +137,7 @@ func drain(limit:int,allowance_us:=3020)->void:
             cancelled+=1
             continue
         var begin:=Time.get_ticks_usec()
-        zone.install_page(packet.result,desc)
+        zone.install_page(packet.mesh,desc)
         var finish:=Time.get_ticks_usec()
         if desc.size>131072:
             var rate:=clampf((finish-begin)*1048576./float(desc.size),120.,15000.)

@@ -10,6 +10,8 @@ var directory:Dictionary={}
 var loaded:Dictionary={}
 var pending:Array=[]
 const SHARDS=preload("res://shards.gd")
+const READER=preload("res://page_reader.gd")
+var reader:=READER.new()
 var source:=SHARDS.new()
 var last:=Vector2.INF
 
@@ -38,8 +40,22 @@ func _directory(path:String,stride:int)->bool:
         if file.get_position()!=file.get_length():return false
     return true
 
-func _load_tile(_key:Vector2i)->void:
+## A static function that turns [path, offset, records] into a mesh.
+func _builder()->Callable:
     push_error("Unimplemented coastal geometry provider")
+    return Callable()
+
+func _place(_key:Vector2i,_mesh:ArrayMesh)->void:
+    push_error("Unimplemented coastal geometry provider")
+
+func _exit_tree()->void:reader.close()
+
+func _put(key:Vector2i,mesh:Variant)->void:
+    if mesh==null:
+        push_error("Could not read a coastal page")
+        return
+    if loaded.has(key):return
+    _place(key,mesh)
 
 func _stream(eye:Vector2)->void:
     var first:=not last.is_finite()
@@ -59,15 +75,24 @@ func _stream(eye:Vector2)->void:
         for i in range(lo.x,hi.x+1):
             for j in range(lo.y,hi.y+1):
                 var key:=Vector2i(i,j)
-                if not directory.has(key) or loaded.has(key):continue
+                if not directory.has(key) or loaded.has(key) or reader.holds(key):continue
                 var d:=eye.distance_to((Vector2(key)+Vector2(.5,.5))*PITCH)
                 if d<radius:pending.append([d,key])
         pending.sort_custom(func(a,b):return a[0]>b[0])
-    var budget:=6 if first else 2
-    while not pending.is_empty() and budget>0:
-        var entry:Array=pending.pop_back()
-        _load_tile(entry[1])
-        budget-=1
+    for page in reader.collect(2):_put(page[0],page[1])
+    var build:=_builder()
+    # The nearest pages belong to the opening and are complete at once.
+    for i in 6 if first else 0:
+        if pending.is_empty():break
+        var key:Vector2i=pending.pop_back()[1]
+        _put(key,build.call(_page(key)))
+    while not pending.is_empty() and not reader.full():
+        var key:Vector2i=pending.pop_back()[1]
+        reader.ask(key,build.bind(_page(key)))
+
+func _page(key:Vector2i)->Array:
+    var entry:Array=directory[key]
+    return [source.paths[entry[2]],entry[0],entry[1]]
 
 func sync(geo:RefCounted,air:Dictionary)->void:
     # Both formats span a whole region. Its storage origin can be hundreds of

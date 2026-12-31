@@ -353,6 +353,14 @@ static func _nearby(root:String,tile:Vector2i,low:bool,water_cells:=false)->Dict
         var coverage:=WATER_WINDOW.read(root+"/city/metro.water",tile)
         if coverage==null:return {}
         images["water_cells"]=coverage
+    return _textures(images,images.keys())
+
+# Converting and copying one large mosaic takes tens of milliseconds. The
+# engine accepts new textures from any thread, so the producer that decoded
+# the pages also uploads them. The scene thread only exchanges references.
+static func _textures(images:Dictionary,layers:Array)->Dictionary:
+    for key in layers:
+        if images.has(key):images[key]=ImageTexture.create_from_image(images[key])
     return images
 
 func _streets(geo:GEO,exact:bool)->int:
@@ -373,9 +381,8 @@ func _streets(geo:GEO,exact:bool)->int:
             ground_material.set_shader_parameter("has_grounds",mask.has("grounds"))
             if use_water_cells:ground_material.set_shader_parameter("has_water_cells",mask.has("water_cells"))
             for key in mask:
-                var tex:=ImageTexture.create_from_image(mask[key])
-                if key=="tree_clearance":tree_clearance=tex
-                else:ground_material.set_shader_parameter(key,tex)
+                if key=="tree_clearance":tree_clearance=mask[key]
+                else:ground_material.set_shader_parameter(key,mask[key])
             _street_map()
     if street_origin==target:return 1
     if not exact and absf(geo.lon*8.-street_origin.x-1.5)<.63 and absf(geo.lat*8.-street_origin.y-1.5)<.63:
@@ -389,9 +396,9 @@ func _streets(geo:GEO,exact:bool)->int:
     return 0
 
 func _pages(start:Vector2i) -> Dictionary:
-    # This runs on a producer thread after the initial synchronous load.
-    # Only CPU-side images are touched. region() leaves the page cache of
-    # the provider alone, which the main thread uses for single heights.
+    # This runs on a producer thread after the initial synchronous load. No
+    # node or material is touched. region() leaves the page cache of the
+    # provider alone, which the main thread uses for single heights.
     var heights: PackedFloat32Array=provider.region(start.x,start.y,3,3)
     if heights.size()!=2701*2701:
         return {}
@@ -426,7 +433,7 @@ func _pages(start:Vector2i) -> Dictionary:
         images["water"]=water
         images["lights"]=lights
         images["glow"]=glow
-    return images
+    return _textures(images,["map","height","landcover","water","lights"])
 
 func _commit(data:Dictionary) -> void:
     if data.is_empty():
@@ -435,15 +442,13 @@ func _commit(data:Dictionary) -> void:
     origin=data.origin
     if use_streets:_street_map()
     corridors.rebase(origin)
-    var a:Image=data.height
-    var b:Image=data.map
-    detailed=ImageTexture.create_from_image(a)
-    far_color=ImageTexture.create_from_image(b)
+    detailed=data.height
+    far_color=data.map
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
     cover_below=data.get("below")
     if data.has("landcover"):
-        landcover=ImageTexture.create_from_image(data.landcover)
+        landcover=data.landcover
         ground_material.set_shader_parameter("landcover",landcover)
     ground_material.set_shader_parameter("has_cover",data.has("landcover"))
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(int(GEO.atlas_west),int(GEO.south))))
@@ -451,8 +456,8 @@ func _commit(data:Dictionary) -> void:
         water_bounds=Rect2(origin.x,origin.y+3,3.,-3.)
         light_bounds=water_bounds
         city_glow=data.glow
-        ground_material.set_shader_parameter("rivers",ImageTexture.create_from_image(data.water))
-        ground_material.set_shader_parameter("night_atlas",ImageTexture.create_from_image(data.lights))
+        ground_material.set_shader_parameter("rivers",data.water)
+        ground_material.set_shader_parameter("night_atlas",data.lights)
     for layer in ["water","light"]:
         var area:=water_bounds if layer=="water" else light_bounds
         var delta:=Vector2(origin)-area.position

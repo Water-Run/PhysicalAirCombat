@@ -19,12 +19,20 @@ var decks:=preload("res://bridges.gd").new()
 var islands:=preload("res://islets.gd").new()
 const STREAM=preload("res://road_stream.gd")
 var loader:STREAM
+# Building pages come back several at a time and wait here for their turn.
+var block_reader:=preload("res://page_reader.gd").new(clampi(OS.get_processor_count()/3,1,4),true)
+var arrived:Array=[]
 const INDEX=preload("res://district_index.gd")
 # These jobs only read file headers. They never allocate graphics objects
 # and do not keep a district node alive when the camera teleports.
 var index_tasks:Dictionary={}
 var indexes:Dictionary={}
 var deferred_frames:=0
+# Time one frame may spend looking for pages that came into range, in
+# microseconds. Nearer districts go first, the others follow in the next
+# frames. Districts still waiting are counted in scans_due.
+const SCAN_US:=900
+var scans_due:=0
 var indexing:=true
 var materials:=preload("res://urban_materials.gd").new()
 var candidates:=[]
@@ -157,12 +165,23 @@ func sync(geo:GEO,air:Dictionary) -> void:
         # two more requests ahead of the upload budget to hide I/O.
         budget+=1 if compact else 2
     var deck_cover:=3180. if compact else 8380.
+    for job in block_reader.collect(4):
+        for i in job[0][1].size():arrived.append([job[0][0],job[0][1][i],job[1][i]])
+    while not arrived.is_empty() and batch_budget>0:
+        var item:Array=arrived.pop_front()
+        var owner_:Node=item[0].get_ref()
+        if not is_instance_valid(owner_) or owner_.is_queued_for_deletion():continue
+        batch_budget-=owner_.install_blocks(item[1],item[2])
+        if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
     var birth:=1
+    var scanning:=0
+    scans_due=0
     for v in candidates:
         var key:String=v[1]
         if not districts.has(key) and birth>0 and (loader==null or indexes.has(key)):
             var region:=DISTRICT.new()
             region.loader=loader
+            region.reader=block_reader if block_reader.threaded else null
             region.materials=materials
             region.rail_clearance=railway.clearance.get(key,{})
             region.replaced=landmarks.replacements.get(key,{})
@@ -183,8 +202,11 @@ func sync(geo:GEO,air:Dictionary) -> void:
         # Real page selection remains metric. Spreading a particularly
         # costly submission over frames does not lower the visible range.
         if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
-        batch_budget-=zone.buildings(batch_budget)
-        budget-=zone.stream(Vector3.ZERO,budget)
+        batch_budget-=zone.buildings(batch_budget,scanning<SCAN_US)
+        scanning+=zone.scan_us
+        budget-=zone.stream(Vector3.ZERO,budget,scanning<SCAN_US)
+        scanning+=zone.scan_us
+        if zone.overdue:scans_due+=1
         if deck_cover>0.:deck_cover=minf(deck_cover,zone.deck_coverage())
     decks.material.set_shader_parameter("filled",deck_cover)
     if not candidates.is_empty():
@@ -217,3 +239,14 @@ func _exit_tree()->void:
     index_tasks.clear()
     indexes.clear()
     if loader!=null:loader.close()
+    block_reader.close()
+    arrived.clear()
+
+## Pages asked for or read but not in the scene yet. Zero once a still view
+## is complete.
+func arriving()->int:
+    var n:=scans_due+block_reader.jobs.size()+arrived.size()
+    for layer in [railway,lamps,mouths,decks,islands]:n+=layer.reader.jobs.size()
+    for key in districts:
+        if districts[key].visible:n+=districts[key].pending_blocks.size()
+    return n

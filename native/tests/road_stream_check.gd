@@ -34,6 +34,7 @@ func _sample(mark:String,lat:float,lon:float,alt:float,seconds:float)->bool:
             var directories:Variant=city.get("index_tasks")
             if directories is Dictionary:
                 pending+=directories.size()+city.get("indexes").size()
+            pending+=city.arriving()
             for region in city.districts.values():
                 if region.visible:pending+=region.need.size()+region.pending_blocks.size()
             var loader=city.get("loader")

@@ -6,6 +6,8 @@ const GEO=preload("res://geo.gd")
 const STREAM=preload("res://road_stream.gd")
 const INDEX=preload("res://district_index.gd")
 var loader:STREAM
+## Shared by all districts. Without one, blocks are read on the scene thread.
+var reader:RefCounted
 const TILES=preload("res://instances.gd")
 const PALETTE=preload("res://urban_materials.gd")
 var materials:PALETTE
@@ -40,14 +42,14 @@ var block_path:=""
 var bridge:RefCounted
 var unit:BoxMesh
 var scan_blocks:=Vector2.INF
+## Whether a scan is overdue, and what the last call spent on scanning.
+var overdue:=false
+var scan_us:=0
 var lod_distance:=[6450.,12500.,22700.,14100.]
 
 
-func install_page(arrays:Array,desc:Dictionary)->void:
+func install_page(geometry:ArrayMesh,desc:Dictionary)->void:
     var network:bool=desc.network
-    var geometry:=ArrayMesh.new()
-    if not arrays[Mesh.ARRAY_INDEX].is_empty():
-        geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
     var item:=MeshInstance3D.new()
     item.name=("Road_" if network else "Footprint_")+str(chunks)
     item.mesh=geometry
@@ -72,10 +74,17 @@ func _road_visibility(item:MeshInstance3D,d:float,alt:float)->void:
     var shadow:=d<3350. and alt<3400.
     item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func stream(anchor:Vector3,budget:int)->int:
+# Every district becomes due after the same distance, so the caller spreads the
+# scans over a few frames. Seven frames at 300 m/s are 35 m, against 243 m
+# between two scans. The first scan of a district never waits.
+func stream(anchor:Vector3,budget:int,may_scan:=true)->int:
+    scan_us=0
     if not started:return 0
     var now:=(position-anchor)/scale
-    if not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>pow(243.,2):
+    var due:=not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>pow(243.,2)
+    if due and not may_scan and scanned_at.is_finite():overdue=true
+    elif due:
+        var began:=Time.get_ticks_usec()
         scanned_at=now
         need.clear()
         missing_roads.clear()
@@ -94,6 +103,7 @@ func stream(anchor:Vector3,budget:int)->int:
                 if not page.get("pending",false):need.append(page)
         missing_roads.sort_custom(func(a,b):return a.distance>b.distance)
         need.sort_custom(func(a,b):return a.distance>b.distance)
+        scan_us=Time.get_ticks_usec()-began
     var num:=0
     if not need.is_empty() and budget>0:
         while not need.is_empty() and num<budget:
@@ -104,10 +114,10 @@ func stream(anchor:Vector3,budget:int)->int:
                 if not loader.issue(self,entry,path,covers):break
             else:
                 var file:=FileAccess.open(path,FileAccess.READ)
-                var arrays:=STREAM.Packet.unpack(file,entry,covers) if file!=null else []
-                if arrays.is_empty():
+                var geometry:=STREAM.Packet.build(STREAM.Packet.unpack(file,entry,covers)) if file!=null else null
+                if geometry==null:
                     push_error("Truncated urban mesh in "+code)
-                else:install_page(arrays,entry)
+                else:install_page(geometry,entry)
             need.pop_back()
             num+=1+int(entry.size)/1048576
     return num
@@ -122,9 +132,14 @@ func deck_coverage()->float:
     return maxf(0.,float(missing_roads.back().distance)-1730.)
 
 
-func buildings(budget:int)->int:
+func buildings(budget:int,may_scan:=true)->int:
+    scan_us=0
+    overdue=false
     var current:=Vector2(-position.x/scale.x,-position.z/scale.z)
-    if not scan_blocks.is_finite() or current.distance_squared_to(scan_blocks)>153.*153.:
+    var due:=not scan_blocks.is_finite() or current.distance_squared_to(scan_blocks)>153.*153.
+    if due and not may_scan and scan_blocks.is_finite():overdue=true
+    elif due:
+        var began:=Time.get_ticks_usec()
         scan_blocks=current
         pending_blocks.clear()
         for page in block_pages:
@@ -133,38 +148,62 @@ func buildings(budget:int)->int:
                 if d>float(page.range)+2780.:
                     page.object.queue_free()
                     page.object=null
-            elif d<float(page.range)+1460.:
+            elif d<float(page.range)+1460. and not page.get("pending",false):
                 page.distance=d+float(page.band)*131.
                 pending_blocks.append(page)
         pending_blocks.sort_custom(func(a,b):return a.distance>b.distance)
-    if pending_blocks.is_empty() or budget<=0:return 0
-    var src:=FileAccess.open(block_path,FileAccess.READ)
-    var used:=0
-    while not pending_blocks.is_empty() and used<budget:
-        var page:Dictionary=pending_blocks.pop_back()
-        src.seek(40+int(page.first)*40)
-        var values:=src.get_buffer(int(page.n)*40).to_float32_array()
-        var packed:PackedFloat32Array=bridge.city_batch(values,not compact,code,int(page.first),block_count,omitted)
-        if packed.is_empty():continue
-        var batch:=MultiMesh.new()
-        batch.transform_format=MultiMesh.TRANSFORM_3D
-        batch.use_colors=true
-        batch.use_custom_data=true
-        batch.mesh=unit
-        batch.instance_count=packed.size()/20
-        batch.buffer=packed
-        var node:=MultiMeshInstance3D.new()
-        node.name="Structures_%d"%chunks
-        node.multimesh=batch
-        node.material_override=lod_materials[int(page.band)]
-        node.visibility_range_end=float(page.range)+1850.
-        node.extra_cull_margin=54.
-        node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(node)
-        page.object=node
-        chunks+=1
-        used+=1+packed.size()/60000
-    return used
+        scan_us=Time.get_ticks_usec()-began
+    if reader==null:
+        var used:=0
+        while not pending_blocks.is_empty() and used<budget:
+            var page:Dictionary=pending_blocks.pop_back()
+            used+=install_blocks(page,_pack(block_path,[[page.first,page.n]],not compact,code,block_count,omitted,bridge)[0])
+        return used
+    while not pending_blocks.is_empty() and not reader.full():
+        var pages_:=[]
+        var rows:=[]
+        while not pending_blocks.is_empty() and rows.size()<6:
+            var page:Dictionary=pending_blocks.pop_back()
+            page.pending=true
+            pages_.append(page)
+            rows.append([page.first,page.n])
+        reader.ask([weakref(self),pages_],_pack.bind(block_path,rows,not compact,code,block_count,omitted,bridge))
+    return 0
+
+# Expand the boxes of several pages. The factory only reads its index of
+# replacement housing, which never changes after opening.
+static func _pack(path:String,rows:Array,rooftop:bool,key_:String,total:int,skip:PackedInt32Array,factory:RefCounted)->Array:
+    var out:=[]
+    var src:=FileAccess.open(path,FileAccess.READ)
+    for row in rows:
+        var packed:=PackedFloat32Array()
+        if src!=null:
+            src.seek(40+int(row[0])*40)
+            packed=factory.city_batch(src.get_buffer(int(row[1])*40).to_float32_array(),rooftop,key_,int(row[0]),total,skip)
+        out.append(packed)
+    return out
+
+func install_blocks(page:Dictionary,packed:PackedFloat32Array)->int:
+    page.erase("pending")
+    if packed.is_empty() or page.object!=null:return 0
+    var batch:=MultiMesh.new()
+    batch.transform_format=MultiMesh.TRANSFORM_3D
+    batch.use_colors=true
+    batch.use_custom_data=true
+    batch.mesh=unit
+    batch.instance_count=packed.size()/20
+    batch.buffer=packed
+    var node:=MultiMeshInstance3D.new()
+    node.name="Structures_%d"%chunks
+    node.multimesh=batch
+    node.material_override=lod_materials[int(page.band)]
+    node.visibility_range_end=float(page.range)+1850.
+    node.extra_cull_margin=54.
+    node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(node)
+    page.object=node
+    chunks+=1
+    return 1+packed.size()/60000
 
 func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMaterial,factory:RefCounted,
           index:INDEX=null) -> bool:

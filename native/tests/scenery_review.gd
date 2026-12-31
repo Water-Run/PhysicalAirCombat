@@ -77,7 +77,7 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         if i>=warmup:
             if settle_budget and times.is_empty() and frame_wait<settle_budget and (
                     not city.landmarks.settled or not city.index_tasks.is_empty() or
-                    not city.indexes.is_empty() or (city.loader!=null and not city.loader.queue.is_empty())):
+                    not city.indexes.is_empty() or (city.loader!=null and not city.loader.queue.is_empty()) or city.arriving()>0):
                 frame_wait+=1
             else:
                 times.append((now-sample_start)*.001)

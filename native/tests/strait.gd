@@ -87,7 +87,11 @@ func probe(lon:float,lat:float,alt:float)->bool:
 
 func offshore(point:Array)->bool:
     geo.set_origin(point)
-    for frame in 8:city.islands.sync(geo,AIR)
+    # Pages are read by worker threads. Wait until none is on its way.
+    for frame in 4000:
+        city.islands.sync(geo,AIR)
+        if frame>=8 and city.islands.pending.is_empty() and city.islands.reader.jobs.is_empty():break
+        OS.delay_msec(1)
     if city.islands.count<=0 or city.islands.count>=city.islands.total:return false
     var hits:=0
     var worst:=0.
@@ -207,7 +211,7 @@ func run()->void:
     if decoded.is_empty() or not decoded.get("paged_civil",false):
         fail("No paged civil terrain")
         return
-    var water:Image=decoded.tiles.water
+    var water:Image=decoded.tiles.water.get_image()
     var cell:=Vector2(121.5058594-decoded.tiles.origin.x,decoded.tiles.origin.y+3.-25.06)/3.
     var wet:=water.get_pixel(int(cell.x*water.get_width()),int(cell.y*water.get_height())).r
     if wet<.7:

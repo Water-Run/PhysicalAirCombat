@@ -9,6 +9,8 @@ const EXTENT:=2400.
 const SCALE:=Vector2(100120.,110790.)
 const QUAD:=[Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
 const SHARDS=preload("res://shards.gd")
+const READER=preload("res://page_reader.gd")
+var reader:=READER.new()
 var source:=SHARDS.new()
 var directory:={}
 var loaded:={}
@@ -65,13 +67,22 @@ func open(root:String,compact:bool)->bool:
     shader.set_shader_parameter("reach",reach)
     return true
 
-func _upload(key:Vector2i)->void:
+func _exit_tree()->void:reader.close()
+
+func _page(key:Vector2i)->Array:
     var entry:Array=directory[key]
-    var file:=source.at(entry[3])
-    file.seek(entry[0])
-    var n:int=entry[1]
-    var raw:=file.get_buffer(entry[2]).decompress(n*64,FileAccess.COMPRESSION_DEFLATE)
-    if raw.size()!=n*64:
+    return [source.paths[entry[3]],entry[0],entry[1],entry[2]]
+
+static func _read(page:Array)->PackedFloat32Array:
+    var file:=FileAccess.open(page[0],FileAccess.READ)
+    if file==null:return PackedFloat32Array()
+    file.seek(page[1])
+    return file.get_buffer(page[3]).decompress(int(page[2])*64,FileAccess.COMPRESSION_DEFLATE).to_float32_array()
+
+func _place(key:Vector2i,values:PackedFloat32Array)->void:
+    if loaded.has(key):return
+    var n:int=directory[key][1]
+    if values.size()!=n*16:
         push_error("Damaged road-light page")
         return
     var batch:=MultiMesh.new()
@@ -79,7 +90,7 @@ func _upload(key:Vector2i)->void:
     batch.use_custom_data=true
     batch.mesh=fixture
     batch.instance_count=n
-    batch.buffer=raw.to_float32_array()
+    batch.buffer=values
     var item:=MultiMeshInstance3D.new()
     item.name="Kerb_%d_%d"%[key.x,key.y]
     item.multimesh=batch
@@ -107,9 +118,9 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
     shader.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
     shader.set_shader_parameter("altitude",geo.alt)
     for key in ["night","extinction","haze"]:shader.set_shader_parameter(key,air[key])
-    var allowance:=2
+    var opening:=0
     if last.distance_squared_to(eye)>400.*400.:
-        if not last.is_finite():allowance=6
+        if not last.is_finite():opening=6
         last=eye
         pending.clear()
         for key in loaded.keys():
@@ -121,10 +132,14 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
         for x in range(c.x-3,c.x+4):
             for z in range(c.y-3,c.y+4):
                 var key:=Vector2i(x,z)
-                if not directory.has(key) or loaded.has(key):continue
+                if not directory.has(key) or loaded.has(key) or reader.holds(key):continue
                 var d:=eye.distance_to((Vector2(key)+Vector2(.5,.5))*EXTENT)
                 if d<reach+2380.:pending.append([d,key])
         pending.sort_custom(func(a,b):return a[0]>b[0])
-    while not pending.is_empty() and allowance>0:
-        _upload(pending.pop_back()[1])
-        allowance-=1
+    for page in reader.collect(2):_place(page[0],page[1])
+    for i in mini(pending.size(),opening):
+        var key:Vector2i=pending.pop_back()[1]
+        _place(key,_read(_page(key)))
+    while not pending.is_empty() and not reader.full():
+        var key:Vector2i=pending.pop_back()[1]
+        reader.ask(key,_read.bind(_page(key)))

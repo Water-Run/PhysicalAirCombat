@@ -26,22 +26,25 @@ func rebase(origin:Vector2i)->void:
     var delta:=Vector2(origin)-Vector2(current+Vector2i(0,3))/DIV
     surface.set_shader_parameter("corridor_map",Vector4(delta.x,delta.y,DIV/3.,-DIV/3.))
 
+# The producer uploads its own page. See terrain.gd.
+static func _page(root:String,tile:Vector2i,low:bool)->ImageTexture:
+    var layer:Image=CIVIL.read(root,"TC01",tile,low)
+    return null if layer==null else ImageTexture.create_from_image(layer)
+
 func poll(geo:GEO,origin:Vector2i,exact:bool)->int:
     if not available:return 1
     var target:=Vector2i(floori(geo.lon*DIV)-1,floori(geo.lat*DIV)-1)
     if worker!=null:
         if worker.is_alive():return 0
-        var layer:Image=worker.wait_to_finish()
+        var layer:ImageTexture=worker.wait_to_finish()
         worker=null
         if layer==null:
             push_error("Corridor atlas is invalid")
             available=false
             return -1
         if requested==target:
-            if texture==null:
-                texture=ImageTexture.create_from_image(layer)
-                surface.set_shader_parameter("corridors",texture)
-            else:texture.update(layer)
+            texture=layer
+            surface.set_shader_parameter("corridors",texture)
             current=target
             rebase(origin)
     if current==target:return 1
@@ -50,7 +53,7 @@ func poll(geo:GEO,origin:Vector2i,exact:bool)->int:
         return 1
     requested=target
     worker=Thread.new()
-    var request:=CIVIL.read.bind(path,"TC01",target,compact)
+    var request:=_page.bind(path,target,compact)
     if worker.start(request,Thread.PRIORITY_LOW)!=OK:
         worker=null
         return -1

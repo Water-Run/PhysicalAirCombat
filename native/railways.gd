@@ -16,6 +16,8 @@ var catalog:={}
 var loaded:={}
 var todo:Array=[]
 const SHARDS=preload("res://shards.gd")
+const READER=preload("res://page_reader.gd")
+var reader:=READER.new()
 var source:=SHARDS.new()
 var materials:Dictionary={}
 var meshes:Dictionary={}
@@ -121,23 +123,42 @@ func _pages(file:FileAccess,shard:int)->bool:
         file.seek(file.get_position()+64*n)
     return file.get_position()==file.get_length()
 
-func _load_tile(key:Vector2i)->void:
+func _exit_tree()->void:reader.close()
+
+func _parts(key:Vector2i)->Array:
+    var out:=[]
+    for page in catalog[key]:out.append([source.paths[page[4]],page[0],page[1]])
+    return out
+
+static func _read(parts:Array)->Array:
+    var out:=[]
+    for part in parts:
+        var file:=FileAccess.open(part[0],FileAccess.READ)
+        if file==null:return []
+        file.seek(part[1])
+        out.append(file.get_buffer(64*int(part[2])).to_float32_array())
+    return out
+
+func _place(key:Vector2i,parts:Array)->void:
+    if loaded.has(key):return
+    if parts.size()!=catalog[key].size():
+        push_error("Could not read a railway page")
+        return
     var tile:=Node3D.new()
     tile.name="Track_%d_%d"%[key.x,key.y]
     tile.position=Vector3((key.x+.5)*PITCH,0.,(key.y+.5)*PITCH)
     add_child(tile)
     loaded[key]=tile
-    for page in catalog[key]:
+    for i in parts.size():
+        var page:Array=catalog[key][i]
         var profile:int=page[2]
         var kind:=profile&7
-        var file:=source.at(page[4])
-        file.seek(page[0])
         var mm:=MultiMesh.new()
         mm.transform_format=MultiMesh.TRANSFORM_3D
         mm.use_custom_data=true
         mm.mesh=meshes[profile]
         mm.instance_count=page[1]
-        mm.buffer=file.get_buffer(64*mm.instance_count).to_float32_array()
+        mm.buffer=parts[i]
         instances+=mm.instance_count
         var item:=MultiMeshInstance3D.new()
         item.multimesh=mm
@@ -152,9 +173,9 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
     var here:=Vector2(geo.world_x,geo.world_z)
     scale=Vector3(geo.east_scale/METRES.x,1.,geo.north_scale/METRES.y)
     position=Vector3(-here.x*scale.x,-geo.alt,-here.y*scale.z)
-    var budget:=3
+    var opening:=0
     if last.distance_to(here)>1350.:
-        if not last.is_finite():budget=18
+        if not last.is_finite():opening=18
         last=here
         todo.clear()
         for key in loaded.keys():
@@ -168,13 +189,17 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
         for i in range(-extent,extent+1):
             for j in range(-extent,extent+1):
                 var key:=origin+Vector2i(i,j)
-                if not catalog.has(key) or loaded.has(key):continue
+                if not catalog.has(key) or loaded.has(key) or reader.holds(key):continue
                 var d:=((Vector2(key)+Vector2(.5,.5))*PITCH-here).length()
                 if d<radius+4200.:todo.append([key,d])
         todo.sort_custom(func(a,b):return a[1]>b[1])
-    for i in mini(todo.size(),budget):
-        var entry:Array=todo.pop_back()
-        _load_tile(entry[0])
+    for page in reader.collect(3):_place(page[0],page[1])
+    for i in mini(todo.size(),opening):
+        var key:Vector2i=todo.pop_back()[0]
+        _place(key,_read(_parts(key)))
+    while not todo.is_empty() and not reader.full():
+        var key:Vector2i=todo.pop_back()[0]
+        reader.ask(key,_read.bind(_parts(key)))
     for mat in materials.values():
         mat.set_shader_parameter("terrain_grid",land.detailed)
         mat.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))

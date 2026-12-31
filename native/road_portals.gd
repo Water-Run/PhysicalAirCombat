@@ -8,6 +8,8 @@ const SURFACE=preload("res://shaders/road_portal.gdshader")
 const METRES=Vector2(100120.,110790.)
 const PITCH:=12000.
 var source:FileAccess
+const READER=preload("res://page_reader.gd")
+var reader:=READER.new()
 var directory:={}
 var loaded:={}
 var pending:Array=[]
@@ -122,14 +124,13 @@ func open(root:String,compact:bool,replacements:Dictionary)->bool:
     material.set_shader_parameter("reach",visible_range)
     return source.get_position()==source.get_length()
 
-func _load_tile(key:Vector2i)->void:
-    var entry:Array=directory[key]
-    source.seek(entry[0])
-    var batch:=MultiMesh.new()
-    batch.transform_format=MultiMesh.TRANSFORM_3D
-    batch.use_custom_data=true
-    batch.mesh=profile
-    var raw:=source.get_buffer(entry[1]*64)
+func _exit_tree()->void:reader.close()
+
+static func _read(path:String,entry:Array)->PackedFloat32Array:
+    var file:=FileAccess.open(path,FileAccess.READ)
+    if file==null:return PackedFloat32Array()
+    file.seek(entry[0])
+    var raw:=file.get_buffer(int(entry[1])*64)
     if entry.size()>2:
         # Skip only the identified interior records. Preserve the file
         # offsets and order of the remaining instances across all pages.
@@ -141,8 +142,16 @@ func _load_tile(key:Vector2i)->void:
             start=end+64
         packed.append_array(raw.slice(start))
         raw=packed
-    batch.instance_count=raw.size()/64
-    batch.buffer=raw.to_float32_array()
+    return raw.to_float32_array()
+
+func _place(key:Vector2i,values:PackedFloat32Array)->void:
+    if loaded.has(key):return
+    var batch:=MultiMesh.new()
+    batch.transform_format=MultiMesh.TRANSFORM_3D
+    batch.use_custom_data=true
+    batch.mesh=profile
+    batch.instance_count=values.size()/16
+    batch.buffer=values
     var node:=MultiMeshInstance3D.new()
     node.name="Tunnel_%d_%d"%[key.x,key.y]
     node.position=Vector3((key.x+.5)*PITCH,0.,(key.y+.5)*PITCH)
@@ -168,9 +177,9 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
     material.set_shader_parameter("altitude",geo.alt)
     material.set_shader_parameter("sun",air.get("sunlight",Vector3.UP))
     for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])
-    var budget:=2
+    var opening:=0
     if last.distance_to(here)>1600.:
-        if not last.is_finite():budget=8
+        if not last.is_finite():opening=8
         last=here
         pending.clear()
         for key in loaded.keys():
@@ -183,10 +192,14 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
         for i in range(center.x-radius,center.x+radius+1):
             for j in range(center.y-radius,center.y+radius+1):
                 var key:=Vector2i(i,j)
-                if loaded.has(key) or not directory.has(key):continue
+                if loaded.has(key) or not directory.has(key) or reader.holds(key):continue
                 var d:=here.distance_to((Vector2(key)+Vector2(.5,.5))*PITCH)
                 if d<visible_range+11000.:pending.append([d,key])
         pending.sort_custom(func(a,b):return a[0]>b[0])
-    while not pending.is_empty() and budget>0:
-        _load_tile(pending.pop_back()[1])
-        budget-=1
+    for page in reader.collect(2):_place(page[0],page[1])
+    for i in mini(pending.size(),opening):
+        var key:Vector2i=pending.pop_back()[1]
+        _place(key,_read(source.get_path(),directory[key]))
+    while not pending.is_empty() and not reader.full():
+        var key:Vector2i=pending.pop_back()[1]
+        reader.ask(key,_read.bind(source.get_path(),directory[key]))
