@@ -34,28 +34,8 @@ const EXAMPLES:={
     "launch_trial":"Invoke-Trial"}
 # Short forms of the same typed aircraft command. They have no handlers or
 # extra privileges of their own and are visible to both completion clients.
-const SWITCHES:={
-    "power":["Set-Power","主电源"], "start":["Set-EngineRun","启动或关闭发动机"],
-    "engine1":["Set-LeftEngine","左发开关"], "engine2":["Set-RightEngine","右发开关"],
-    "parking":["Set-ParkingBrake","驻车制动"], "canopy":["Set-Canopy","座舱盖"],
-    "gear":["Set-Gear","起落架"], "flaps":["Set-Flaps","襟翼","0 / 0.5 / 1"],
-    "airbrake":["Set-Airbrake","减速板"], "trim":["Set-PitchTrim","俯仰配平","-1 … 1"],
-    "roll_trim":["Set-RollTrim","横滚配平","-1 … 1"], "yaw_trim":["Set-YawTrim","方向舵配平","-1 … 1"],
-    "vent":["Set-Ventilation","座舱通风"], "silence":["Confirm-Alarm","确认当前告警",""],
-    "nav_lights":["Set-NavLights","航行灯"], "irst":["Set-IRST","红外搜索跟踪"],
-    "landing_lights":["Set-LandingLights","着陆灯"],"taxi_lights":["Set-TaxiLights","滑行灯"],
-    "wipers":["Set-Wipers","雨刷档位","0 / 1 / 2"],"window_heat":["Set-WindowHeat","风挡加温"],
-    "panel_lights":["Set-PanelLights","仪表照明"],"lamp_test":["Test-Lamps","告警灯测试",""],
-    "assist":["Set-Assist","增稳"], "split":["Set-ThrottleSplit","左右油门差","-1 … 1"],
-    "radar":["Set-Radar","雷达开关"], "arm":["Set-MasterArm","总保险"], "lock":["Set-TrackLock","目标锁定"],
-    "mode":["Set-AvionicsMode","航电主模式","1 … 7"], "next_weapon":["Select-NextStore","下一挂载",""],
-    "next_track":["Select-NextTrack","下一航迹",""], "cursor_x":["Set-CursorX","水平游标","-1 … 1"],
-    "cursor_y":["Set-CursorY","垂直游标","-1 … 1"],"level":["Set-LevelHold","保持平飞"],
-    "extinguish":["Invoke-Extinguisher","发动机灭火","1 / 2"], "center":["Reset-Cursor","游标回中",""],
-    "flare":["Invoke-Flare","释放热焰弹",""], "chaff":["Invoke-Chaff","释放箔条",""],
-    "home":["Select-Home","返航",""], "waypoint":["Select-Waypoint","下一航点",""],
-    "jettison":["Invoke-Jettison","抛弃全部外挂",""],"jettison_tanks":["Invoke-TankJettison","仅抛副油箱",""],
-    "eject":["Invoke-Ejection","请求弹射",""]}
+const OPERATIONS=preload("res://operations.gd")
+static var SWITCHES:=OPERATIONS.console()
 
 static func _switch(name_:String)->String:
     for key in SWITCHES:

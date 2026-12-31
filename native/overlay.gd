@@ -2,6 +2,7 @@
 extends Control
 const C=preload("res://carbon.gd")
 const DRIVER=preload("res://input.gd")
+const OPERATIONS=preload("res://operations.gd")
 const CAMERA=preload("res://camera.gd")
 const MODES:=["导航","搜索","垂扫","轴向","头瞄","导引","对地"]
 const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车，起飞并收轮","进近着陆并减速脱离",
@@ -78,6 +79,11 @@ func _dispatch(label:String) -> void:
     else:
         input.button(label)
 
+## Panel wording for controls that send no simulator command of their own.
+const PANEL_ONLY:={"stop":"停车","brake":"轮刹","trim_down":"低头配平","trim_up":"抬头配平","reset_pitch":"配平回中"}
+static func _caption(key:String)->String:
+    return PANEL_ONLY.get(key,"") if PANEL_ONLY.has(key) else OPERATIONS.short(key)
+
 func _key_button(text_:String,key:String,x:float,y:float,w:float,h:float,kind:="default") -> Button:
     var item:=C.button(panel,text_,x,y,w,h,_dispatch.bind(key),kind,"",17)
     buttons[key]=item
@@ -111,9 +117,9 @@ func layout()->void:
                 input.order.bind("mode",i+1),"dark","",17)
             b.focus_mode=Control.FOCUS_NONE
             nav.append(b)
-        for r in [["gear","起落架"],["flaps","襟翼"],["parking","驻车"],["brake","轮刹"],["center","回中"]]:
-            var index:=["gear","flaps","parking","brake","center"].find(r[0])
-            var btn:=C.button(above,r[1],148.,size.y-330.+index*58.,104.,51.,_dispatch.bind(r[0]),"dark","",19)
+        var quick:=["gear","flaps","parking","brake","center"]
+        for index in quick.size():
+            var btn:=C.button(above,_caption(quick[index]),148.,size.y-330.+index*58.,104.,51.,_dispatch.bind(quick[index]),"dark","",19)
             btn.focus_mode=Control.FOCUS_NONE
         var fire:=C.button(above,"发射",size.x-339.,size.y-325.,92.,67.,Callable(),"danger","",18)
         fire.button_down.connect(func():input.trigger_touch=true)
@@ -143,30 +149,25 @@ func _build_panel()->void:
             input.order.bind("mode",i+1),"default","",16)
         item.focus_mode=Control.FOCUS_NONE
         nav.append(item)
-    _key_button("回中","center",295.,158.,90.,47.)
+    _key_button(_caption("center"),"center",295.,158.,90.,47.)
     _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="按住 Ctrl 连按三次 E，或按住 J 三秒"
     var sections:=[
-        ["动力与地面", [["电源","power"],["启动","start"],["停车","stop"],
-            ["左发","engine1"],["右发","engine2"],["座舱盖","canopy"],
-            ["驻车","parking"],["起落架","gear"],["襟翼","flaps"]]],
-        ["飞行与航电", [["键鼠辅助","assist"],["平飞","level"],["减速板","airbrake"],
-            ["雷达","radar"],["航迹","track"],["锁定","lock"],
-            ["挂载","store"],["总保险","arm"],["热焰弹","flare"],
-            ["导航点","waypoint"],["返航","home"],["箔条","chaff"]]]]
+        ["动力与地面",["power","start","stop","engine1","engine2","canopy","parking","gear","flaps"]],
+        ["飞行与航电",["assist","level","airbrake","radar","track","lock","store","arm","flare","waypoint","home","chaff"]]]
     var y:=219.
     for group in sections:
         C.label(panel,group[0],22,y,320,29,15,C.MUTED)
         y+=35.
         for i in group[1].size():
-            var item:Array=group[1][i]
-            _key_button(item[0],item[1],19.+123.*(i%3),y+49.*(i/3),121.,47.)
+            var key:String=group[1][i]
+            _key_button(_caption(key),key,19.+123.*(i%3),y+49.*(i/3),121.,47.)
         y+=49.*ceilf(group[1].size()/3.)+11.
     var tanks:=DRIVER.HARDWARE.ACTIONS.has("jettison_tanks")
     var width:=92. if tanks else 123.
     _key_button("陀螺仪","gyro",19.,y,width-2.,51.)
-    _key_button("抛挂","jettison",19.+width,y,width-2.,51.).tooltip_text="抛弃全部外挂"
+    _key_button(_caption("jettison"),"jettison",19.+width,y,width-2.,51.).tooltip_text="抛弃全部外挂"
     if tanks:
-        var drop:=_key_button("抛副油箱","jettison_tanks",19.+width*2.,y,width-2.,51.)
+        var drop:=_key_button(_caption("jettison_tanks"),"jettison_tanks",19.+width*2.,y,width-2.,51.)
         drop.add_theme_font_size_override("font_size",15)
         drop.tooltip_text="只抛副油箱，保留其他外挂"
     var fire:=_key_button("按住发射","fire",19.+width*(3 if tanks else 2),y,width-2.,51.,"danger")
@@ -188,20 +189,16 @@ func _airliner_controls()->void:
     value.name="StabilizerAngle"
     value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     var groups:=[
-        [["低头配平","trim_down"],["配平回中","reset_pitch"],["抬头配平","trim_up"]],
-        [["电源","power"],["启动","start"],["停车","stop"]],
-        [["左发","engine1"],["右发","engine2"],["驻车","parking"]],
-        [["起落架","gear"],["襟翼","flaps"],["减速板","airbrake"]],
-        [["风挡加温","window_heat"],["滑行灯","taxi_lights"],["着陆灯","landing_lights"]],
-        [["仪表照明","panel_lights"],["航行灯","nav_lights"],["回中","center"]],
-        [["键鼠辅助","assist"],["平飞","level"],["导航点","waypoint"]]]
+        ["trim_down","reset_pitch","trim_up"],["power","start","stop"],["engine1","engine2","parking"],
+        ["gear","flaps","airbrake"],["window_heat","taxi_lights","landing_lights"],
+        ["panel_lights","nav_lights","center"],["assist","level","waypoint"]]
     C.label(panel,"动力与地面",20.,262.,360.,30.,16,C.MUTED)
     C.label(panel,"灯光与辅助",20.,462.,360.,30.,16,C.MUTED)
     for row in groups.size():
         var y:=204. if row==0 else 297.+(row-1)*49. if row<=3 else 497.+(row-4)*49.
         for col in 3:
-            var item:Array=groups[row][col]
-            _key_button(item[0],item[1],19.+123.*col,y,121.,46.)
+            var key:String=groups[row][col]
+            _key_button(_caption(key),key,19.+123.*col,y,121.,46.)
     C.divider(panel,19.,659.,366.,1.,C.RULE)
     C.label(panel,"转动配平轮可改变安定面安装角",19.,668.,366.,37.,14,C.MUTED)
 
@@ -302,7 +299,7 @@ func sync(packet:Dictionary,dt:float) -> void:
         var active:={"radar":state.radar,"arm":state.armed,"gear":state.gearDown,"power":state.battery,
             "parking":state.parking,"canopy":p.canopy>.5,"level":state.level,"assist":state.get("assistActive",false),
             "flaps":state.flaps>.3,"airbrake":state.airbrake,"lock":state.locked,"gyro":input.gyro,
-            "engine1":state.engines[0].run,"engine2":state.engines.size()>1 and state.engines[1].run}
+            "engine1":_side_running("engine1"),"engine2":_side_running("engine2")}
         if buttons.has("wipe0"):
             var screen:Dictionary=state.get("windscreen",{})
             var speed:=int(screen.get("wipers",-1))
@@ -325,6 +322,9 @@ func sync(packet:Dictionary,dt:float) -> void:
                 C.skin(btn,"active" if flag==1 else "default")
         buttons.engine2.disabled=state.engines.size()<2
     queue_redraw()
+
+func _side_running(key:String)->bool:
+    return OPERATIONS.engine_group(key,state.engines.size()).any(func(i):return state.engines[i].run)
 
 func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
     t=C.UI.text(t)

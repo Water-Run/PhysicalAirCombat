@@ -7,6 +7,7 @@ signal notice(message:String)
 
 const MODES:=["导航","对空搜索","垂直扫描","轴向截获","头盔瞄准","导引头","对地"]
 const HARDWARE=preload("res://hardware.gd")
+const OPERATIONS=preload("res://operations.gd")
 var hotas:=HARDWARE.new()
 var axis_source:=0
 var pad_owned:=false
@@ -261,9 +262,9 @@ func button(key:String) -> void:
             order("start")
         "stop":order("start",0.)
         "engine1","engine2":
-            var index:=0 if key=="engine1" else 1
-            if s.engines.size()>index:
-                order(key,float(not s.engines[index].run))
+            var side:=OPERATIONS.engine_group(key,s.engines.size())
+            var running:=side.any(func(i):return s.engines[i].run)
+            for i in side:order("engine%d"%(i+1),float(not running))
         "level": order("level",float(not s.level))
         "assist": order("assist",float(not s.assist))
         "irst":order("irst",float(not s.get("irst",false)))

@@ -18,15 +18,15 @@ const CONTINUOUS:=["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake
 const APPS=preload("res://app_catalog.gd")
 static var ACTIONS:=APPS.register({
     "increase":"油门增加","decrease":"油门减少","pitch_up":"拉杆","pitch_down":"推杆","left":"向左横滚","right":"向右横滚",
-    "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","parking":"驻车开关",
+    "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","parking":"驻车制动",
     "idle":"慢车","dry":"军用推力","wet":"加力","idle1":"左发慢车","idle2":"右发慢车",
-    "power":"电源","start":"启动","stop":"关车","engine1":"左发开关","engine2":"右发开关",
+    "power":"主电源","start":"启动发动机","stop":"停车","engine1":"左发开关","engine2":"右发开关",
     "gear":"收放起落架","gear_up":"收起落架","gear_down":"放起落架","flaps":"襟翼循环","flaps_up":"收襟翼",
     "flaps_less":"收起一级襟翼","flaps_more":"放下一级襟翼",
     "flaps_mid":"起飞襟翼","flaps_down":"着陆襟翼","canopy":"座舱盖","airbrake":"减速板",
     "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"全部配平回中","reset_roll":"仅横滚配平回中","reset_pitch":"仅俯仰配平回中","reset_yaw":"仅方向舵配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
     "rudder_l":"方向舵左配平","rudder_r":"方向舵右配平","level":"保持平飞","afcs_off":"断开自动驾驶",
-    "assist":"增稳系统","radar":"雷达开关","irst":"红外搜索跟踪","radar_off":"关闭雷达","lock":"锁定 / 解锁","unlock":"解除锁定",
+    "assist":"键鼠飞行辅助","radar":"雷达开关","irst":"红外搜索跟踪","radar_off":"关闭雷达","lock":"锁定 / 解锁","unlock":"解除锁定",
     "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
     "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
     "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",

@@ -1480,8 +1480,9 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 	for item in cmds:
 		var k := str(item.key)
 		var val := float(item.get("value", 1.0))
-		if not engines.is_empty() and (k=="engine2" or (k=="extinguish" and val==2.)) and engines.size()<2:
-			return {"ok": false, "error": "当前机型没有第二台发动机"}
+		var wanted := maxi(COMMANDS.OPERATIONS.engine_index(k)+1, int(val) if k=="extinguish" else 0)
+		if not engines.is_empty() and wanted > engines.size():
+			return {"ok": false, "error": "当前机型只有 %d 台发动机" % engines.size()}
 		buttons.append([k, val])
 
 	# In MENU hangar/preview stand, apply supported stand commands to preview aircraft.

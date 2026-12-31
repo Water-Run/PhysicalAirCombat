@@ -16,10 +16,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from host import Simulator, Rejected
 
 ROLES = ("pilot", "agent", "watch", "brain", "director")
-BUTTONS = frozenset(("power", "start", "engine1", "engine2", "parking", "gear", "flaps",
+# Same vocabulary as AircraftSlot::command. tests/test_operations.py compares them.
+BUTTONS = frozenset(("power", "start", *(f"engine{n}" for n in range(1, 11)), "parking", "gear", "flaps",
     "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "eject_hold", "canopy",
-    "flare", "chaff", "home", "waypoint", "jettison", "jettison_tanks", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights"))
+    "flare", "chaff", "home", "waypoint", "jettison", "jettison_tanks", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights",
+    "wipers", "window_heat"))
 AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","cannon","source"))
 INTENTS = ("auto", "join", "follow", "patrol", "observe", "evade", "return", "land")
 AGENT_LEASE_SECONDS = 5
@@ -249,8 +251,8 @@ class Room:
                 raise Rejected("unknown switch")
             if b[0]=="mode" and (int(b[1])!=b[1] or not 1<=b[1]<=7):raise Rejected("bad mode")
             if b[0] in ("jettison","jettison_tanks") and b[1]!=1:raise Rejected("bad release switch")
-            if b[0]=="engine2" and self.engine_counts[c.slot]<2:
-                raise Rejected("single engine")
+            if b[0].startswith("engine") and self.engine_counts[c.slot]<int(b[0][6:]):
+                raise Rejected("no such engine")
         payload={"buttons":buttons}
         if axes is not None:
             if c.role=="agent":axes={**axes,"source":6}
