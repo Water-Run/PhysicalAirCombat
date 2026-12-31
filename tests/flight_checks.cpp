@@ -54,10 +54,13 @@ void cold_launch(Start start) {
     r.tick(2*120);
     require(r.s.engines[0].n2>5 && r.s.engines[1].n2<.1 &&
             r.bus.engines[1].blocked==(twin?Inhibit::waiting:Inhibit::none), "starter ownership");
-    r.tick(21*120);
+    // How long a start takes follows from the engine. The second one waits.
+    int waited=0;
+    for(;waited<45*120 && !(r.s.engines[0].running && r.bus.generator);++waited)r.tick();
     r.report("starter");
-    require(r.s.engines[0].running && !r.s.engines[1].running && r.bus.generator,"left generator");
-    r.tick(21*120);
+    require(waited>5*120 && r.s.engines[0].running && !r.s.engines[1].running && r.s.engines[1].n2<25. &&
+            r.bus.generator,"left generator");
+    r.tick(32*120);
     require(r.s.engines[1].running==twin && r.bus.hydraulic[1]>.98,"online hydraulics");
     require(r.s.tas_mps<.05 && r.s.fuel_kg<airframe(start.aircraft).fuel_capacity_kg*start.fuel,
             "parked, fuel used");

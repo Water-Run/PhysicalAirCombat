@@ -63,3 +63,22 @@ float density(vec3 point,bool detail,float ray_m){
     }
     return smoothstep(.0,.302,broad)*liquid;
 }
+
+// Extinction of falling rain below the cloud, 1/m. Same column and same
+// losses as column_rain and evaporated in rain.hpp.
+uniform bool showers=false;
+uniform float dryness=.1;
+float shower(vec3 point){
+    vec4 cell=textureLod(climate,weather_uv+point.xz/WX_WIDTH,0.);
+    float cover=clamp(cell.b*coverage_scale,0.,1.);
+    float growth=.87+.13*sin(clock_s*.0033+cell.a*6.2+cell.b*4.7);
+    float floor_m=cell.r*5100.;
+    if(point.y>floor_m || cover<.2)return 0.;
+    float depth=max(80.,cell.g*15300.-floor_m)*(.8+.2*growth);
+    float lift=cell.a*growth;
+    float rate=cover*smoothstep(.2,.55,cover)*smoothstep(600.,2100.,depth)*(1.7+39.*lift*lift);
+    float fallen=floor_m-point.y;
+    float path=dryness*fallen*fallen/(2.*max(1.,floor_m));
+    float left_=pow(max(rate,1.e-6),.405)-.00117*path;
+    return left_>.24?.000337*pow(max(0.,left_),1.5556):0.;
+}

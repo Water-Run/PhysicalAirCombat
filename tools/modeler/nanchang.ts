@@ -129,6 +129,16 @@ export class Nanchang {
       const r=station(dorsal,z);
       hoop(center,anodized,r,.0032,-1.121,1.121,24);
     }
+    // Two cooling scoops on each flank of the rear body, ahead of and behind
+    // the insignia (photographs of 145 and 7112).
+    for(const s of [-1,1])for(const [z,part] of [[1.42,center],[3.02,aft]] as const){
+      const at=sectionPoint(station(rows,z),s*1.42);
+      const scoop=group(part,"cooling scoop");
+      loft(scoop,p.plain,[[z-.13,.050,at[1]-.056,at[1]+.056,at[0]+s*.012],[z-.02,.054,at[1]-.060,at[1]+.060,at[0]+s*.008],
+        [z+.12,.042,at[1]-.046,at[1]+.046,at[0]-s*.006],[z+.25,.012,at[1]-.014,at[1]+.014,at[0]-s*.028]],24);
+      const mouth=disc(scoop,p.cavity,[at[0]+s*.012,at[1],z-.122],1.,24);
+      mouth.scale.set(.044,.050,1.);mouth.rotation.y=Math.PI;
+    }
     const beacon=group(center,"beacon",[0,station(dorsal,.473)[3]-.007,.473]);
     bulb(beacon,alloyDark,[0,0,0],[.047,.021,.078],18);
     bulb(beacon,p.red,[0,.014,0],[.031,.021,.053],16);
@@ -412,10 +422,11 @@ export function nanchangGlazing(front:T.Group,p:Paints<"J-12">,internal:boolean)
       }
     }
     const back=group(sill,"rear pressure frame");
-    const face=disc(back,p.frame,[0,.6095,end[0]-.003],1.,52);
-    face.scale.set(.264,.274,1.);
+    const middle=(end[2]+end[3])*.5,high=(end[3]-end[2])*.5;
+    const face=disc(back,p.frame,[0,middle,end[0]-.003],1.,52);
+    face.scale.set(end[1]-.001,high-.001,1.);
     face.rotation.y=Math.PI;
-    hoop(back,jointSeal,[end[0]-.01,.267,.331,.884],.008,-Math.PI*.5,Math.PI*.5,48);
+    hoop(back,jointSeal,[end[0]-.01,end[1]+.002,end[2]-.003,end[3]-.001],.008,-Math.PI*.5,Math.PI*.5,48);
     const closure=[fixed,first].map(([z,w,b,t])=>[z,w-.026,b+.026,t-.026] as Station);
     const seam=loft(sill,jointSeal,closure,48,[-Math.PI*.5,Math.PI*.5]);
     const points=seam.geometry.attributes.position;
@@ -425,7 +436,7 @@ export function nanchangGlazing(front:T.Group,p:Paints<"J-12">,internal:boolean)
     }
     seam.geometry.computeVertexNormals();
     for(const s of [-1,1]){
-      rod(back,anodized,[s*.045,.801,end[0]-.011],[s*.046,.882,pivot[2]],.012,.007,14);
+      rod(back,anodized,[s*.045,end[3]-.084,end[0]-.011],[s*.046,end[3]-.003,pivot[2]],.012,.007,14);
       rod(canopy,p.steel,[s*.022,0,0],[s*.064,0,0],.009,.009,15);
     }
     // The outside sill skirt is a closed loft. Its hollow interior is

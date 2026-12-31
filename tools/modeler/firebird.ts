@@ -7,7 +7,7 @@ import planforms from "../../data/planforms.json";
 import shell from "../../data/shells/J-10A.json";
 import gear from "../../data/gear/J-10A.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
-  sectionPoint,station,verticalHinge,type Rib,type Station,type V} from "./geometry";
+  station,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottomY,wingBottomY,type PanelRow} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -40,6 +40,36 @@ const hull=smoothLoft(shells.slice(2,-1).map(row=>{
   return [z,w,lo,top,x,k] as Station;
 }),4);
 const intake=smoothLoft(shell.intake as Station[],4);
+// Crown of the body between the hood and the fin, from the side outlines of
+// three aircraft of the display team. The skin swells into it on both sides.
+const crest=smoothLoft([[-3.95,0,0,1.06],[-3.5,0,0,1.066],[-3.22,0,0,1.064],[-2.72,0,0,1.056],[-2.15,0,0,1.032],
+  [-1.73,0,0,1.004],[-1.19,0,0,.947],[-.77,0,0,.906],[-.16,0,0,.852],[.65,0,0,.795],
+  [1.28,0,0,.773],[1.82,0,0,.779]],4);
+const glass=smoothLoft(shell.hood as Station[],4);
+const flank=(z:number)=>lerp(.63,.42,smooth((z+1.2)/2.8));
+function swell(x:number,z:number){
+  const u=Math.abs(x)/flank(z);
+  if(u>=1||z<=-3.95||z>=1.82)return 0.;
+  const rise=Math.max(0.,station(crest,z)[3]-station(hull,z)[3]);
+  // Beside the hood only the shoulders rise, clear of the moving frame.
+  const beside=z< -3.44?smooth((Math.abs(x)-station(glass,Math.min(z,-3.52))[1]-.03)/.13):1.;
+  const free=lerp(beside,1.,smooth((z+3.5)/.4));
+  return rise*free*smooth((z+3.95)/1.07)*smooth((1.82-z)/.7)*Math.cos(u*Math.PI*.5)**2;
+}
+const ridge=(x:number,z:number)=>sectionY(loftSection(hull,steps,z,x<0?-1:1),x,true)+swell(x,z);
+function saddle(skin:T.Mesh){
+  const pos=skin.geometry.attributes.position,normal=skin.geometry.attributes.normal;
+  const n=new T.Vector3();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),y=pos.getY(i);
+    if(y<.3)continue;
+    const fx=(swell(x+.002,z)-swell(x-.002,z))/.004,fz=(swell(x,z+.002)-swell(x,z-.002))/.004;
+    pos.setY(i,y+swell(x,z));
+    n.fromBufferAttribute(normal,i);
+    n.set(n.x-fx*n.y,n.y,n.z-fz*n.y).normalize();
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
+}
 function ventral(x:number,z:number){
   const values=[stationBottomY(hull,x,z),stationBottomY(intake,x,z),wingBottomY(plan,Math.abs(x),z)]
     .filter((q):q is number=>q!==null);
@@ -206,7 +236,7 @@ export class Firebird {
     this.inlet();
     this.surfaces();
     this.tail();
-    this.motions.push(dragonCanopy(this.parts[1],this.finish,[0,0,0],false,hull));
+    this.motions.push(dragonCanopy(this.parts[1],this.finish,[0,0,0],false,hull,ridge));
     dragonSeat(this.parts[1],this.finish,this.eye);
     dragonNozzle(this.parts[7],this.finish);
     dragonInterior(this.parts,this.finish,hull,plan);
@@ -223,7 +253,13 @@ export class Firebird {
     segment(nose,hull[0][0],-6.91,p.radome);
     const front=segment(nose,-6.91,seam[0]);
     const centre=segment(body,seam[0],seam[1]);
-    const tail=segment(aft,seam[1],hull.at(-1)![0]);
+    // Paint ends .4 m ahead of the hinge ring. The bare engine casing behind
+    // it has the same contour (landing photographs of 01, 04 and 05).
+    const bare=hull.find(r=>r[0]>5.2)![0];
+    const tail=segment(aft,seam[1],bare);
+    segment(aft,bare,hull.at(-1)![0],p.casing);
+    hoop(aft,p.dark,station(hull,bare),.006);
+    saddle(front);saddle(centre);
     openWell(front,[[-.315,.526,-5.971],[.315,.936,-3.923]]);
     // The curved intake starts below the pressure cell. Trim the lower
     // return of the barrel where it would otherwise cross the flow path.
@@ -246,21 +282,24 @@ export class Firebird {
       rod(fair,p.steel,[0,0,0],[s*.047,0,-.074],.006,.003,8);
       bulb(nose,p.light,[s*.647,.284,-3.973],[.068,.053,.189]);
     }
-    const spine=smoothLoft([
-      [-3.498,.235,.545,1.12],[-3.22,.245,.547,1.104],
-      [-2.72,.256,.550,1.098],[-2.15,.259,.565,1.067],[-1.73,.231,.578,1.021],
-      [-1.19,.215,.615,.951],[-.77,.193,.655,.912],[-.16,.164,.708,.864],
-      [.65,.117,.715,.813],[1.28,.111,.734,.794],[1.82,.094,.729,.791]
-    ],4);
-    loft(nose,p.slate,spine.slice(0,5),32);
-    loft(body,p.slate,spine.slice(4),32);
+    // Pressure frame under the rear edge of the hood. It dives into the
+    // rising skin of the body a metre further aft.
+    loft(nose,p.slate,smoothLoft([[-3.498,.235,.545,1.066],[-3.22,.243,.547,1.062],
+      [-2.96,.244,.549,1.045],[-2.7,.231,.553,1.005],[-2.4,.19,.56,.93]],4),32);
     for(const s of [-1,1]){
-      line(body,p.light,spine.slice(4,-1).map(r=>sectionPoint(r,s*.74)),.0045,6,1);
+      line(body,p.light,Array.from({length:41},(_,i)=>{
+        const z=lerp(-2.35,1.1,i/40),x=s*lerp(.17,.11,i/40);
+        return [x,ridge(x,z)-.001,z] as V;
+      }),.0045,6,1);
       rod(nose,p.steel,[.278*s,.615,-3.473],[.279*s,.895,-3.60],.015,.012);
     }
-    box(body,p.slate,[0,1.053,-1.264],[.037,.271,.119],.008).rotation.x=-.104;
+    // Aerials along the crown in the order of the side photographs: satellite
+    // patch, small hook, tall swept blade and a stub.
+    bulb(nose,p.light,[0,1.066,-3.17],[.115,.024,.18],20);
+    foil(group(body,"dorsal hook"),p.dark,[[1.035,-2.93,-2.80,0,.10],[1.17,-2.86,-2.78,0,.08]],1,{vertical:true,uvScale:1.1});
     const aerial=group(body,"dorsal blade");
-    foil(aerial,p.light,[[.717,-.963,-.596,0,.049],[1.088,-.73,-.575,0,.016]],1,{vertical:true,uvScale:1.1});
+    foil(aerial,p.light,[[.945,-1.335,-1.125,0,.13],[1.306,-1.165,-1.062,0,.09]],1,{vertical:true,uvScale:1.1});
+    rod(body,p.light,[0,ridge(0,-.44)-.01,-.44],[0,ridge(0,-.44)+.05,-.43],.028,.012,14);
     for(const z of [seam[0],seam[1],5.465]){
       // The forward joint stops at the walls of the nose-wheel well.
       // A full hoop would saw through the strut as the leg moved aft.

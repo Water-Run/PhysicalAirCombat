@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 uniform float night;
 uniform float reach;
@@ -161,5 +162,5 @@ void fragment(){
     }
     float dist=length(eye-local);
     float trans=exp(-dist*extinction);
-    ALBEDO=mix(haze,ink,trans);
+    ALBEDO=mix(airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction),ink,trans);
 }

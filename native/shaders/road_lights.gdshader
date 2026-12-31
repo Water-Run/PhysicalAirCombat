@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float night;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 uniform float convergence;
 uniform float altitude;
@@ -69,7 +70,7 @@ void fragment(){
     }else{
         vec3 paint=vec3(.28,.303,.321)*(.68+.32*(1.-UV.x*UV.x));
         vec3 color=mix(paint,shape>1.5?bulb:.065*bulb,night);
-        ALBEDO=mix(haze,color,trans);
+        ALBEDO=mix(airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction),color,trans);
         ALPHA=width_weight;
     }
 }

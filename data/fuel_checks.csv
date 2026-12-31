@@ -1,0 +1,56 @@
+id,mach,altitude_m,power,lb_per_lbf_h,source,note
+CFM56-7B26,0,0,1,0.3685,ICAO engine emissions databank 8CM051 by way of a Hong Kong EIA appendix,1.221 kg/s at 117 kN
+CFM56-7B26,0,0,0.85,0.3547,same row,0.999 kg/s
+CFM56-7B26,0,0,0.3,0.34,same row,0.338 kg/s
+CFM56-7B26,0,0,0.07,0.4872,same row,0.113 kg/s
+CFM56-5B4,0,0,1,0.34,Wikipedia: CFM International CFM56,middle of the family range
+CFM56-5C4,0,0,1,0.331,Wikipedia: CFM International CFM56,middle of the family range
+CF6-80C2,0,0,1,0.326,Wikipedia: General Electric CF6,middle of the family range
+F101-GE-102,0,0,1,0.562,Wikipedia: General Electric F101,
+F404-GE-400,0,0,1,0.81,Wikipedia: General Electric F404,
+J47-GE-19,0,0,1,1.014,Wikipedia: General Electric J47,
+J79-GE-17,0,0,1,0.84,Wikipedia: General Electric J79,
+J85-21,0,0,1,1.24,Wikipedia: General Electric J85,doubtful: earlier J85s of a lower temperature are given as 0.96 to 0.97
+TFE1042-70,0,0,1,0.81,Wikipedia: Honeywell/ITEC F124,the unaugmented F124
+RD-33,0,0,1,0.77,Wikipedia: Klimov RD-33,
+WP5A,0,0,1,1.07,Wikipedia: Klimov VK-1,the engine it was copied from
+NK25,0,0,1,0.58,Wikipedia: Kuznetsov NK-25,doubtful: a later airliner fan reaches this only in cruise trim
+F100-PW-220,0,0,1,0.73,Wikipedia: Pratt & Whitney F100,
+J52-P-6A,0,0,1,0.79,Wikipedia: Pratt & Whitney J52,
+J57-P-21,0,0,1,0.785,Wikipedia: Pratt & Whitney J57,the unaugmented civil JT3C
+J75-P-19W,0,0,1,0.74,Wikipedia: Pratt & Whitney J75,maximum continuous
+Avon301R,0,0,1,0.932,Wikipedia: Rolls-Royce Avon,
+WS9,0,0,1,0.63,Wikipedia: Rolls-Royce Spey,Spey 202
+AL31F,0,0,1,0.78,Wikipedia: Saturn AL-31,
+AL-21F-3,0,0,1,0.86,Wikipedia: Lyulka AL-21,
+M53P2,0,0,1,0.883,Wikipedia: Snecma M53,
+R25-300,0,0,1,0.96,Wikipedia: Tumansky R-25,
+R29B-300,0,0,1,0.95,Wikipedia: Tumansky R-29,
+WP6A,0,0,1,0.96,Wikipedia: Tumansky RD-9,the engine it was copied from
+F101-GE-102,0,0,2,2.46,Wikipedia: General Electric F101,
+F404-GE-400,0,0,2,1.74,Wikipedia: General Electric F404,
+J79-GE-17,0,0,2,1.965,Wikipedia: General Electric J79,
+J85-21,0,0,2,2.13,Wikipedia: General Electric J85,
+RD-33,0,0,2,1.85,Wikipedia: Klimov RD-33,
+NK25,0,0,2,2.1,Wikipedia: Kuznetsov NK-25,
+F100-PW-220,0,0,2,1.94,Wikipedia: Pratt & Whitney F100,
+J57-P-21,0,0,2,2.1,Wikipedia: Pratt & Whitney J57,
+WS9,0,0,2,1.95,Wikipedia: Rolls-Royce Spey,Spey 202
+AL31F,0,0,2,1.96,Wikipedia: Saturn AL-31,
+AL-21F-3,0,0,2,1.86,Wikipedia: Lyulka AL-21,
+M53P2,0,0,2,2.06,Wikipedia: Snecma M53,
+WP7B,0,0,2,2.37,Wikipedia: Tumansky R-11,R-11F-300
+R13-300,0,0,2,2.09,Wikipedia: Tumansky R-13,
+R25-300,0,0,2,2.25,Wikipedia: Tumansky R-25,
+R29B-300,0,0,2,2.0,Wikipedia: Tumansky R-29,
+R15BD-300,0,0,2,2.7,Wikipedia: Tumansky R-15,
+WP6A,0,0,2,1.6,Wikipedia: Tumansky RD-9,the engine it was copied from
+CFM56-5B4,0.8,10668,1,0.545,Wikipedia: CFM International CFM56,cruise
+CFM56-5C4,0.8,10668,1,0.545,Wikipedia: CFM International CFM56,cruise
+Trent-970B-84,0.85,10668,1,0.56,Wikipedia: Rolls-Royce Trent 900,cruise
+JT3D-3B,0.82,10668,1,0.78,Wikipedia: Pratt & Whitney JT3D,4000 lbf
+J57-P-21,0.85,10668,1,0.909,Wikipedia: Pratt & Whitney J57,civil JT3C at maximum cruise
+D30KU154-II,0.8,11000,1,0.705,Wikipedia: Soloviev D-30,cruise
+D30KP2,0.8,11000,1,0.715,Wikipedia: Soloviev D-30,cruise
+JT8D-15A,0.8,9144,1,0.8,Wikipedia: Pratt & Whitney JT8D,"22.661 g/(kN s), cruise"
+RD36-51A,2.15,18000,1,1.23,Wikipedia: Kolesov RD-36,"supersonic cruise, condition assumed"

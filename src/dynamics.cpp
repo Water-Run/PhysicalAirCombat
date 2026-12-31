@@ -3,6 +3,7 @@
 #include <aircombat/dynamics.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/oleo.hpp>
+#include <aircombat/rotor.hpp>
 #include <aircombat/math.hpp>
 #include "aircraft/av90.inc"
 
@@ -108,6 +109,14 @@ struct Dynamics::Impl {
     FlightState s{};
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
     std::array<double, max_engines> inlet_factor{}; // read by the thrust maps
+    struct Shafts {
+        const rotor::Design* design=nullptr;
+        const cycle::Map* cycle=nullptr;
+        SGPropertyNode* n1=nullptr;
+        SGPropertyNode* n2=nullptr;
+        double gas_k=0.; // turbine exit, zero until the first step
+    };
+    std::array<Shafts,max_engines> shafts{};
     std::array<bool,max_engines> released{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
@@ -269,6 +278,13 @@ struct Dynamics::Impl {
                 rotors[i]->SetSense(0.);
                 if(i>=int(std::size(av90::initial_clock_deg)))throw std::runtime_error("Missing rotor clock");
                 s.engines[i].prop_angle=av90::initial_clock_deg[i]*radians;
+            }
+            if(turbines[i]){
+                const auto name="propulsion/engine["+std::to_string(i)+"]/n";
+                shafts[i]={rotor::design(spec.units[i].id),cycle::map(spec.units[i].id),exec.GetPropertyManager()->GetNode(name+"1"),
+                           exec.GetPropertyManager()->GetNode(name+"2")};
+                if(!shafts[i].design || !shafts[i].cycle || !shafts[i].n1 || !shafts[i].n2)
+                    throw std::runtime_error("No shaft data for "+std::string(spec.units[i].id));
             }
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
                 throw std::runtime_error("Unsupported propulsion coupling");
@@ -562,6 +578,7 @@ struct Dynamics::Impl {
             if(turbines[i]){
                 turbines[i]->SetCutoff(command.cutoff);
                 inlet_factor[i]=std::max(0.,command.inlet_factor);
+                turn(i,{s.static_pressure_pa,s.static_air_c+273.15,s.tas_mps,s.mach,std::min(1.2,inlet_factor[i])},command);
                 if(type->id=="Su-15TM")turbines[i]->SetBleedDemand(command.bleed_fraction);
             }
             else prepare_rotor(i,command.power,command.cutoff,s.tas_mps);
@@ -594,6 +611,44 @@ struct Dynamics::Impl {
         if (!run()) throw std::runtime_error("Flight integration ended");
         read();
         s.mass_kg-=inlet_mass-s.fuel_kg;
+    }
+
+    // Turn both shafts through one step. The turbine solver then reads thrust
+    // and fuel at the speeds found here.
+    void turn(int i,const rotor::Air& air,const EngineCommand& command){
+        auto& engine=*turbines[i];
+        auto& own=shafts[i];
+        using Phase=JSBSim::FGTurbine;
+        rotor::State now{engine.GetN1(),engine.GetN2(),own.gas_k>0.?own.gas_k:air.total_k()};
+        const auto phase=engine.GetPhase();
+        const bool fed=!command.cutoff && !engine.GetStarved();
+        bool lit=fed && (phase==Phase::tpRun || phase==Phase::tpStart || phase==Phase::tpTrim);
+        if(fed && !engine.GetRunning() && !rotor::lights(*own.design,air,now.n2*.01)){
+            // Fuel sprayed into air too thin or too fast does not catch.
+            engine.SetCutoff(true);
+            lit=false;
+        }
+        now=rotor::advance(*own.design,now,air,{lit,command.starter && !engine.GetRunning(),std::min(1.,command.power)},fixed_dt);
+        // The governor closes on idle from below. Its last 0.05 % ends the start.
+        const double idle=own.design->fit.idle_n2;
+        if(lit && phase==Phase::tpStart && now.n2>idle-.05)now.n2=std::max(now.n2,idle);
+        own.n1->setDoubleValue(now.n1);
+        own.n2->setDoubleValue(now.n2);
+        own.gas_k=now.egt_k;
+        // The cycle meters fuel for the thrust in use, the flight speed and
+        // the surplus that turns the shafts faster.
+        double flow=-1.;
+        if(phase==Phase::tpRun && engine.GetFullDryThrust()>0.){
+            const double dry=engine.GetDryThrust()*force,total=engine.GetThrust()*force;
+            const double bled=1.-std::clamp(engine.GetBleedDemand(),0.,.9);
+            const bool wet=engine.GetAugmentation();
+            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,engine.GetFullDryThrust()*force,dry,
+                                 wet?std::max(dry,total/bled):dry,now.fuelling);
+        }else if(lit && phase==Phase::tpStart){
+            const double rated=own.design->fit.dry_n*air.total_pa()/rotor::standard_pa;
+            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,rated,0.,0.,now.fuelling)*std::min(1.,now.n2/idle);
+        }
+        engine.SetMeteredFuel(flow<0.?-1.:flow*3600./pound);
     }
 
     void read(double elapsed=fixed_dt) {
@@ -714,6 +769,7 @@ struct Dynamics::Impl {
         if(released[i]){e={};return;}
         if(auto* turbine=turbines[i]){
             e=turbine_state(*turbine,type->units[i]);
+            if(shafts[i].gas_k>0.)e.egt_c=shafts[i].gas_k-273.15;
             return;
         }
         const auto& fit=type->units[i];
@@ -815,6 +871,10 @@ void Dynamics::residual_engine(int index,FlightState& f,const Actuators& control
     if(auto* turbine=d.turbines[index]){
         turbine->SetCutoff(cmd.cutoff);
         d.inlet_factor[index]=std::max(0.,cmd.inlet_factor);
+        // The air that reaches this engine, not the last speed of the airframe.
+        const double speed=air.length();
+        d.turn(index,{f.static_pressure_pa,f.static_air_c+273.15,speed,speed/std::max(1.,f.sound_mps),
+                      std::min(1.2,d.inlet_factor[index])},cmd);
         turbine->SetBleedDemand(cmd.bleed_fraction);
     }else{
         // The full flight-control model has stopped. Copy the actual

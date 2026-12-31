@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled,diffuse_burley,specular_schlick_ggx;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 uniform float night;
 uniform float view_range=21700.;
@@ -110,5 +111,5 @@ void fragment(){
     SPECULAR=.362*transmission;
     vec3 bounce=mix(vec3(.9,.54,.235),vec3(.37,.563,.925),stains.r);
     float skyglow=block_spill(d,(1.-up)*(1.-smoothstep(.0,6.,UV.y)));
-    EMISSION=haze*(1.-transmission)+transmission*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
+    EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-transmission)+transmission*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
 }

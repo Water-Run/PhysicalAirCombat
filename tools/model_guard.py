@@ -33,9 +33,10 @@ def swivel_angle(rotation, folded):
     return np.deg2rad(rotation["swivel_deg"])*u*u*(3-2*u)
 
 
-def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0., squash=1.):
+def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0.):
     """Godot serializes basis columns. Positive steering is right in the
-    aircraft frame (-Z forward), and forward wheel rotation is about -X."""
+    aircraft frame (-Z forward), and forward wheel rotation is about -X. The
+    rim is rigid. Radial deflection belongs to the rubber in skin.gdshader."""
     if "wheel" not in sample:
         return None  # Older motion records only support the axle check.
     individual = sample.get("legSteer") or []
@@ -56,9 +57,6 @@ def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0., squash
         basis = basis @ rotation_matrix(2, -roll)
     if bogie:
         basis = basis @ rotation_matrix(0, bogie)
-    if squash != 1.:
-        # Loaded radius is fixed to the axle frame, not the spinning tread.
-        basis = basis @ np.diag([1., squash, 1.])
     spin = -sample["wheel"][k] if k < len(sample["wheel"]) else 0.
     return basis @ rotation_matrix(0, spin)
 
@@ -224,13 +222,12 @@ def axle_check(key, legs, nodes, samples):
             pitch=np.deg2rad(rotation["pitch_deg"]*folded+rotation.get("pitch_sine_deg",0.)*np.sin(np.pi*folded))
             roll=np.deg2rad(rotation["roll_deg"])*tuck
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
-            piston, squash = compression, 1.
+            piston = compression
             deflection = sample.get("strutMotion", [])
             if deflection and deflection[k]:
                 piston, bulge, buffer, radius = deflection[k]
                 require(radius > bulge >= 0 and piston >= 0 and buffer >= 0 and
                         abs(radius-tyre["radius"]) < .0001, f"{key} leg {k}: invalid strut motion")
-                squash -= bulge/radius
                 piston += buffer
             carrier=leg.get("bogie")
             station=axle.copy()
@@ -249,7 +246,7 @@ def axle_check(key, legs, nodes, samples):
                             f"{key} leg {k}: bogie sensor disagrees with linkage")
                 station[1]+=carrier["journal_height_m"]
                 station[2]+=.5*(tyre["axles"]-1)*tyre["axle_spacing"]
-            basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link, basis_shift, squash)
+            basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link, basis_shift)
             if support is not None:
                 shift,turn=support[0][frame],support[1][frame]
                 observed=np.reshape(sample["matrices"][str(arm)],(4,3))

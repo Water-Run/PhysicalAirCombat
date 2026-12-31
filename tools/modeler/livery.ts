@@ -641,7 +641,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   }
   wear(c,r);
   let belly:Context|undefined;
-  if(type==="wing"&&!marks?.liner) {
+  if((type==="wing"||type==="shoulder")&&!marks?.liner) {
     // The mirrored upper stencil and walkway must not bleed through the
     // wing. Use a separate lower chart for wet bays and inspection plates.
     belly=canvas(w,h);prime(belly);
@@ -656,7 +656,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       }
     }
     for(let j=1;j<8;j++)seam(belly,0,j*h/8,w,j*h/8);
-    if(!wonsan&&(mig||id==="F-5A")) {
+    if(type==="wing"&&!wonsan&&(mig||id==="F-5A")) {
       belly.save();belly.translate(w*.716,h*(mig?.67:.702));
       belly.scale(-side,.946);mark(belly,0,0,128,palette[5]);belly.restore();
     }

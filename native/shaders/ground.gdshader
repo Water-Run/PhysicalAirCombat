@@ -70,6 +70,7 @@ uniform float night=0.;
 uniform vec3 room_use=vec3(1.);
 uniform float rim=80.;
 uniform vec3 haze=vec3(.51,.63,.73);
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction=.000026;
 uniform float cloud_floor=2900.;
 uniform vec2 runway_origin;
@@ -562,8 +563,7 @@ void fragment(){
     float high=max(0.,.55*origin_height+.45*level_position.y);
     float transmission=exp(-d*extinction*exp(-high*.000155));
     float toward=pow(max(0.,dot(-view_w,sunlight)),6.);
-    float angle=clamp(1.-abs(view_w.y)*1.25,0.,1.);
-    vec3 air=haze*(.63+.365*angle)+vec3(.14,.09,.055)*toward*(1.-night);
+    vec3 air=airlight(haze,view_w,extinction)+vec3(.14,.09,.055)*toward*(1.-night);
     float embers=0.;
     for(int j=0;j<burn_count;j++){
         vec4 burn=burns[j];

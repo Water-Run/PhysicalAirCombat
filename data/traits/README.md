@@ -40,6 +40,10 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 
 `nose_static_share` 是前轮承重比例，来自 `data/fleet.csv` 的 `nose_load` 列，它决定重心在前后轮之间的位置。美军道面设计表给的主轮承重通常取重心最靠后的情况；手册给出允许范围时取中点。
 
+## 进气道截面
+
+`inlet_sections.json` 记录模型进气道的净截面，由 `tools/inlet_sections.py write` 在烘焙后的模型上量得。`check` 不需要模型：喉道通不过发动机额定流量，或与模型入口段相差超过 3% 就报错。`short` 列出模型管道过窄的机型，只减不增。
+
 ## 检查
 
 `python3 tools/traits.py check` 检查格式、出处、读取处和数值一致性，并统计两型以上数值相同又没有公开或实拍依据的项目。统计结果不得超过 `limits.json`。修好一批后运行 `python3 tools/traits.py tighten`，把上限降到当前值，之后不能再回升。

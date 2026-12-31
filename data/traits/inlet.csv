@@ -1,10 +1,17 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
-F-20,inlet,type,,,missing,,,两侧固定进气口加附面层隔板的说法未查到可引用出处
-F-20,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
+F-20,inlet,type,两侧固定进气口，正激波，带附面层隔板,,fitted,本项目模型的外形,,
+F-20,inlet,moving_parts,两侧固定进气口，没有活动件,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#duct->passages==2,
+F-20,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+F-20,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，两侧流量各半,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+F-20,inlet,capture_area,0.6,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""F-20""",两侧之和，模型唇口外缘
+F-20,inlet,throat_area,0.387,m2,fitted,tools/inlet_sections.py 在模型上量得,"include/aircombat/inlet.hpp#Fit{""F-20""",模型入口段 0.3899，全程最窄 0.3899（z=-1.25），额定流量至少要 0.290
+F-20,inlet,design_airflow,70,kg/s,published,https://en.wikipedia.org/wiki/General_Electric_F404,"include/aircombat/inlet.hpp#Fit{""F-20""",二手汇编，两个改型中取接近本型推力的一项
+F-20,inlet,lip_suction,0.38,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,"include/aircombat/inlet.hpp#Fit{""F-20""",没有本型试验，借用相近唇口
+F-20,inlet,separation_angle,5,deg,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,"include/aircombat/inlet.hpp#Fit{""F-20""",没有本型试验，借用相近唇口
+F-20,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+F-20,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 F-20,inlet,installed_loss,随发动机表给出，含量未说明,,unsourced,,"data/engines.json#""F404-GE-100""",推力表没有记录来源，不能确认是否已扣进气损失
-F-20,inlet,engine_airflow_reference,70,kg/s,published,https://en.wikipedia.org/wiki/General_Electric_F404,,该页 F404 两个改型列 66.2 与 70 kg/s，取接近本型推力的一项。单台，二手汇编，未核对原厂资料
 F-20,inlet,pressure_recovery_reference,,,missing,,,
-F-20,inlet,capture_area,,m2,missing,,,
 F-20,inlet,thrust_map,F404-GE-100 手填的马赫数与高度表,,unsourced,,"data/engines.json#""F404-GE-100""",原值保留，出处待查。没有出处前不把它当作对照数据
 F-5E,inlet,type,,,missing,,,
 F-5E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
@@ -168,37 +175,71 @@ Tu-22M3,inlet,type,,,missing,,,
 Tu-22M3,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Tu-22M3,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 Mirage-2000C,inlet,type,,,missing,,,
-Mirage-2000C,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#target=unit((f.mach-.96)*.87),
-Mirage-2000C,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,target,1.21",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 Mirage-2000C,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Mirage-2000C,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
-F-CK-1A,inlet,type,,,missing,,,未查到可引用出处
-F-CK-1A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
+F-CK-1A,inlet,type,翼根边条下方的两侧固定进气口，正激波,,fitted,本项目模型的外形,,
+F-CK-1A,inlet,moving_parts,翼根边条下固定进气口，没有活动件,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#duct->passages==2,
+F-CK-1A,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+F-CK-1A,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，没有活动件,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+F-CK-1A,inlet,capture_area,0.3,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",单侧，模型唇口外缘
+F-CK-1A,inlet,throat_area,0.229,m2,fitted,tools/inlet_sections.py 在模型上量得,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",模型入口段 0.2312，全程最窄 0.0715（z=-0.8），额定流量至少要 0.176
+F-CK-1A,inlet,design_airflow,42.5,kg/s,fitted,由中间推力 26.8 kN 与 F404 的单位推力折算，再按涵道比 0.73 加大,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",没有查到 TFE1042-70 的公开流量
+F-CK-1A,inlet,lip_suction,0.38,,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",没有本型试验，借用相近唇口
+F-CK-1A,inlet,separation_angle,9,deg,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",没有本型试验，借用相近唇口
+F-CK-1A,inlet,sheltered_incidence,0.5,,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""F-CK-1A""",唇口在边条或机身下方，只感受一半正迎角。借用 F/A-18A 马赫 0.3–0.4 的数据
+F-CK-1A,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+F-CK-1A,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 F-CK-1A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 F-CK-1A,inlet,pressure_recovery_reference,,,missing,,,
-F-CK-1A,inlet,capture_area,,m2,missing,,,
-F-CK-1A,inlet,engine_airflow_reference,,kg/s,missing,,,
 J-7G,inlet,type,机头进气，中心锥,,published,https://en.wikipedia.org/wiki/List_of_Chengdu_J-7_variants,,该页写歼-7I 起改为可调锥，G 型锥位随马赫数的规律未查到
-J-7G,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
+J-7G,inlet,moving_parts,中心锥自马赫 1 起每马赫前移 0.16 m，行程 0.24 m。另有两扇吸力门，模型还没有做,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#target=unit((f.mach-1.)*.16,
+J-7G,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+J-7G,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，中心锥按程序，吸力门在自身平衡位置,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+J-7G,inlet,capture_area,0.68,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""J-7G""",模型唇口外缘
+J-7G,inlet,throat_area,0.304,m2,fitted,按额定流量占壅塞流量 90% 折算,"include/aircombat/inlet.hpp#Fit{""J-7G""",模型入口段 0.2549，全程最窄 0.2409（z=-5.42），额定流量至少要 0.274
+J-7G,inlet,design_airflow,66,kg/s,fitted,同族 R-11F2-300 的 66 kg/s，https://www.redstar.gr/en/russian-aerial-means/aero-engines/r11f2-300-turbojet-engine.html,"include/aircombat/inlet.hpp#Fit{""J-7G""",WP-13F 没有查到公开流量
+J-7G,inlet,lip_suction,0.17,,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-7G""",没有本型试验，借用相近唇口
+J-7G,inlet,separation_angle,4,deg,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-7G""",没有本型试验，借用相近唇口
+J-7G,inlet,cone,半锥角 18.9°，锥尖在唇口前 0.436 m，行程 0.24 m,,fitted,本项目模型的锥体截面,"include/aircombat/inlet.hpp#Fit{""J-7G""",锥形激波按 Taylor–Maccoll 方程积分，激波落在唇口以内时只有一部分来流经过它
+J-7G,inlet,door_size,2 扇，各 0.25 × 0.25 m，行程 0.6 rad,,fitted,同族米格-21 有这组门，尺寸为估计,"include/aircombat/inlet.hpp#Doors{""J-7G""",没有本型公开尺寸
+J-7G,inlet,door_spring,预紧 24 N·m，刚度 115 N·m/rad，阻尼 2.4，惯量 0.025,,fitted,使海平面全加力时在马赫 0.4–0.5 关闭,"include/aircombat/inlet.hpp#Doors{""J-7G""",没有本型资料。门旁管道截面取 0.38 m²，也是拟合
+J-7G,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+J-7G,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 J-7G,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 J-7G,inlet,pressure_recovery_reference,,,missing,,,
-J-7G,inlet,capture_area,,m2,missing,,,
-J-7G,inlet,engine_airflow_reference,,kg/s,missing,,,
-J-8I,inlet,type,,,missing,,,
-J-8I,inlet,moving_parts,肩部被动辅助门,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#travel=.411,
-J-8I,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
+J-8I,inlet,type,机头进气，固定中心锥,,fitted,本项目模型的外形,,
+J-8I,inlet,moving_parts,两侧肩部各一扇吸力门，由管内负压拉开,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#inlet.ramp=inlet.angle[0]/flap->travel,
+J-8I,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+J-8I,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，肩部吸力门在自身平衡位置,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+J-8I,inlet,capture_area,0.515,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""J-8I""",一个机头进气口供两台，这里是每台的一半
+J-8I,inlet,throat_area,0.304,m2,fitted,按额定流量占壅塞流量 90% 折算,"include/aircombat/inlet.hpp#Fit{""J-8I""",模型入口段 0.2967，全程最窄 0.1893（z=-8.32），额定流量至少要 0.274
+J-8I,inlet,design_airflow,66,kg/s,fitted,同族 R-11F2-300 的 66 kg/s，https://www.redstar.gr/en/russian-aerial-means/aero-engines/r11f2-300-turbojet-engine.html,"include/aircombat/inlet.hpp#Fit{""J-8I""",WP-7B 没有查到公开流量，单台
+J-8I,inlet,lip_suction,0.17,,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-8I""",没有本型试验，借用相近唇口
+J-8I,inlet,separation_angle,4,deg,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-8I""",没有本型试验，借用相近唇口
+J-8I,inlet,cone,半锥角 25°，锥尖在唇口前 0.136 m，行程 0 m,,fitted,本项目模型的锥体截面,"include/aircombat/inlet.hpp#Fit{""J-8I""",锥形激波按 Taylor–Maccoll 方程积分，激波落在唇口以内时只有一部分来流经过它
+J-8I,inlet,door_size,每侧 1 扇，宽 0.207、长 0.282，行程 0.411 rad,,fitted,本项目模型的部件尺寸,"include/aircombat/inlet.hpp#Doors{""J-8I""",没有本型公开尺寸
+J-8I,inlet,door_spring,预紧 24 N·m，刚度 115 N·m/rad，阻尼 2.4，惯量 0.025,,fitted,使海平面全加力时在马赫 0.4–0.5 关闭，收油时更早关闭,"include/aircombat/inlet.hpp#Doors{""J-8I""",没有本型资料。门旁管道截面取 0.38 m²，也是拟合
+J-8I,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+J-8I,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 J-8I,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 J-8II-PC,inlet,type,,,missing,,,
 J-8II-PC,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 J-8II-PC,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
-J-10A,inlet,type,,,missing,,,机腹矩形进气口加隔板的说法未查到可引用出处
-J-10A,inlet,moving_parts,隔板随动压与迎角移动,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#goal=unit(ram*(.83+.17,
+J-10A,inlet,type,机腹进气口，附面层隔板后有一段可动斜板,,fitted,本项目模型的外形,,
+J-10A,inlet,moving_parts,斜板随动压放下，静止时全开，满行程 6.3°,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#ram*(.83+.17,
+J-10A,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+J-10A,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，斜板按迎角 0 的程序,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+J-10A,inlet,capture_area,0.58,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""J-10A""",模型唇口外缘
+J-10A,inlet,throat_area,0.516,m2,fitted,按额定流量占壅塞流量 90% 折算,"include/aircombat/inlet.hpp#Fit{""J-10A""",模型入口段 0.477，全程最窄 0.0142（z=-4.1），额定流量至少要 0.464
+J-10A,inlet,design_airflow,112,kg/s,fitted,基本型 AL-31F 的 112 kg/s，https://en.wikipedia.org/wiki/Saturn_AL-31,"include/aircombat/inlet.hpp#Fit{""J-10A""",AL-31FN 的风扇流量更大，没有查到数值
+J-10A,inlet,lip_suction,0.38,,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""J-10A""",没有本型试验，借用相近唇口
+J-10A,inlet,separation_angle,9,deg,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""J-10A""",没有本型试验，借用相近唇口
+J-10A,inlet,sheltered_incidence,0.5,,shared,NASA TM-104329，https://ntrs.nasa.gov/citations/19970022131,"include/aircombat/inlet.hpp#Fit{""J-10A""",唇口在边条或机身下方，只感受一半正迎角。借用 F/A-18A 马赫 0.3–0.4 的数据
+J-10A,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+J-10A,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 J-10A,inlet,actuator_rate,1.31,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,goal,1.31",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
-J-10A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 J-10A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 J-10A,inlet,pressure_recovery_reference,,,missing,,,
-J-10A,inlet,capture_area,,m2,missing,,,
-J-10A,inlet,engine_airflow_reference,,kg/s,missing,,,
 J-12,inlet,type,机头皮托式，带中心体,,photo,中国航空博物馆展机照片，https://www.twz.com/37417/the-shenyang-j-12-is-the-lightweight-chinese-fighter-youve-probably-never-heard-of,,早期构型没有中心体，后期构型加装。模型按带中心体的展机
 J-12,inlet,moving_parts,无,,fitted,照片中未见可动件，没有文字资料,src/systems.cpp#breathe(*duct,
 J-12,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,src/systems.cpp#breathe(*duct,公式借自 F-15C。说明见 docs/catalog-gaps-inlet.md
@@ -260,13 +301,20 @@ Tu-154,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共�
 Lightning-F6,inlet,type,,,missing,,,
 Lightning-F6,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Lightning-F6,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
-Mirage-2000-5,inlet,type,,,missing,,,可动半锥与低速辅助门的说法未查到可引用出处
-Mirage-2000-5,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#target=unit((f.mach-.96)*.87),
+Mirage-2000-5,inlet,type,两侧半圆形进气口，可动半锥,,fitted,本项目模型的外形,,
+Mirage-2000-5,inlet,moving_parts,半锥自马赫 0.96 起前移，行程 0.181 m,,fitted,程序内的拟合运动，没有本型资料,src/systems.cpp#target=unit((f.mach-.96)*.87),
+Mirage-2000-5,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
+Mirage-2000-5,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，两侧流量各半，半锥按程序,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
+Mirage-2000-5,inlet,capture_area,0.63,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",两侧之和，模型唇口外缘
+Mirage-2000-5,inlet,throat_area,0.434,m2,fitted,tools/inlet_sections.py 在模型上量得,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",模型入口段 0.4338，全程最窄 0.3187（z=-2.7），额定流量至少要 0.381
+Mirage-2000-5,inlet,design_airflow,92,kg/s,published,https://en.wikipedia.org/wiki/Snecma_M53,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",二手汇编，未核对原厂资料
+Mirage-2000-5,inlet,lip_suction,0.38,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",没有本型试验，借用相近唇口
+Mirage-2000-5,inlet,separation_angle,5,deg,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",没有本型试验，借用相近唇口
+Mirage-2000-5,inlet,cone,半锥角 19.5°，锥尖在唇口前 0.449 m，行程 0.181 m,,fitted,本项目模型的锥体截面,"include/aircombat/inlet.hpp#Fit{""Mirage-2000-5""",锥形激波按 Taylor–Maccoll 方程积分，激波落在唇口以内时只有一部分来流经过它
+Mirage-2000-5,inlet,surge_line,流量 80% 时畸变系数 8，90% 时 2.3，100% 时 1.15，110% 时 0.70,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#surge_line,借用 F100，不能当本型结论
+Mirage-2000-5,inlet,corrected_flow_curve,换算转速 82% 时流量 71.5%，92.3% 时 85.5%，102.6% 时 102%,,shared,NASA TP-1228，https://ntrs.nasa.gov/citations/19780015152,include/aircombat/inlet.hpp#flow_line,借用 F100
 Mirage-2000-5,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,target,1.21",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
-Mirage-2000-5,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Mirage-2000-5,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
-Mirage-2000-5,inlet,engine_airflow_reference,92,kg/s,published,https://en.wikipedia.org/wiki/Snecma_M53,,单台，二手汇编，未核对原厂资料
 Mirage-2000-5,inlet,pressure_recovery_reference,,,missing,,,
-Mirage-2000-5,inlet,capture_area,,m2,missing,,,
 An-22,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
 F-15C,inlet,cowl_travel,0.225,rad,fitted,程序内拟合,src/aircraft/eagle.inc#cowl_travel,

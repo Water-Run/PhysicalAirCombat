@@ -110,7 +110,7 @@ void Inlet::side_ramp(const FlightState& f,int side,double pressure,double healt
     const double ram=unit(std::max(0.,f.qbar_pa)/(std::max(0.,f.qbar_pa)+9200.));
     const double goal=unit((f.mach-.81)*.789+ram*(1.-draw)*.041);
     ramp=ramp_jack(ramp,goal,1.17*unit(health),pressure,f.qbar_pa);
-    breathe(*intake::fit("Su-15TM"),f,side,0.,std::asin(lift*ramp)/rad,0.,std::asin(lift*goal)/rad,
+    breathe(*intake::fit("Su-15TM"),f,side,{0.,std::asin(lift*ramp)/rad},{0.,std::asin(lift*goal)/rad},
             plant,command,intake::door_set("Su-15TM"));
 }
 
@@ -122,7 +122,7 @@ void Inlet::shuttered(const FlightState& f,int side,double gear,double pressure,
     const double wedge=std::clamp((intake::lookup(intake::eagle_ramp_deg,f.mach)-rest_deg)/travel_deg,0.,.46);
     const double demand=guard?shut:wedge;
     ramp=ramp_jack(ramp,demand,.78*unit((health-.13)/.64),pressure,f.qbar_pa);
-    breathe(*intake::fit("MiG-29A"),f,side,0.,rest_deg+ramp*travel_deg,0.,rest_deg+wedge*travel_deg,
+    breathe(*intake::fit("MiG-29A"),f,side,{0.,rest_deg+ramp*travel_deg},{0.,rest_deg+wedge*travel_deg},
             plant,command,intake::door_set("MiG-29A"),unit((health-.11)/.38));
 }
 
@@ -156,9 +156,8 @@ void Inlet::powered_flap(const FlightState& f,const EngineFit::Core& core,int si
     command.bleed_fraction=bleed_kg_s/std::max(.001,air);
 }
 
-void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,double cowl_deg,double ramp_deg,
-                    double rated_cowl_deg,double rated_ramp_deg,Powerplant& plant,EngineCommand& command,
-                    const intake::Doors* doors,double door_freedom){
+void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,const intake::Pose& pose,const intake::Pose& rated_pose,
+                    Powerplant& plant,EngineCommand& command,const intake::Doors* doors,double door_freedom,Inlet* other){
     // The low spool draws the flow. In a stall most of it stops or reverses.
     const double kelvin=f.static_air_c+273.15,speed=std::clamp(f.engines[side].n1*.01,0.,1.1);
     const double calm=intake::lookup(intake::flow_line,intake::corrected_speed(speed,f.mach,kelvin));
@@ -172,13 +171,50 @@ void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,double 
     const auto [side_m2,head]=opening(angle);
     const auto [rated_m2,rated_head]=opening(rated.angle);
     const double lee=fit.side_ramp && side?-f.beta_deg:f.beta_deg;
-    const intake::Condition now{f.mach,f.alpha_deg,lee,fit.design_kg_s*draw,cowl_deg,ramp_deg,side_m2,head};
+    const auto condition=[&](double wind,double flow,double cone_m){
+        return intake::Condition{f.mach,f.alpha_deg,wind,fit.design_kg_s*flow,pose.cowl_deg,pose.ramp_deg,side_m2,head,cone_m};
+    };
+    const auto now=condition(lee,draw,pose.cone_out_m);
     // The engine map stands for the same spool speed in the same air, in
     // straight flow into the scheduled intake. That loss is not taken twice.
-    const intake::Condition straight{f.mach,0.,0.,fit.design_kg_s*calm,rated_cowl_deg,rated_ramp_deg,rated_m2,rated_head};
+    const intake::Condition straight{f.mach,0.,0.,fit.design_kg_s*calm,rated_pose.cowl_deg,rated_pose.ramp_deg,rated_m2,rated_head,rated_pose.cone_out_m};
     const double full=intake::corrected_speed(1.,f.mach,kelvin);
-    const auto live=intake::recover(fit,now);
-    const auto standard=now==straight?live:intake::recover(fit,straight);
+    // Air through the throat follows from its area, its Mach number and the
+    // pressure behind the shocks, not from what the engine asked for.
+    const double full_head=f.static_pressure_pa/intake::detail::static_ratio(f.mach);
+    const double unit_flow=full_head/101325.*std::sqrt(288.15/(kelvin*intake::detail::thermal(f.mach)));
+    const auto through=[&](const intake::Recovery& r,double part){
+        return part*intake::choked_flux*intake::lookup(fit.throat_m2,pose.ramp_deg)*r.throat*r.shock*unit_flow;
+    };
+    // Two passages join ahead of the engine. Areas in the fit are their sum,
+    // so a passage with half of the flow stands for the whole intake.
+    const auto joined=[&]{
+        const auto left=intake::recover(fit,condition(lee,2.*draw*share,pose.cone_out_m));
+        const auto right=intake::recover(fit,condition(-lee,2.*draw*other->share,other->ramp*fit.cone_travel_m));
+        other->recovery=right.total;other->distortion=right.distortion;
+        auto out=left;
+        out.total=share*left.total+other->share*right.total;
+        const double uneven=share*left.loss+other->share*right.loss+2.*share*other->share*std::abs(left.total-right.total);
+        out.loss=uneven;out.distortion=.47+uneven*(2.2+6.6*uneven);
+        out.throat=std::max(left.throat,right.throat);
+        // The column of air in the longer branch of pressure gains speed until
+        // both ends agree on the static pressure at the junction.
+        const double area=.5*intake::lookup(fit.throat_m2,pose.ramp_deg);
+        const auto junction=[&](const intake::Recovery& r){
+            return r.total*intake::detail::static_ratio(intake::detail::subsonic(std::min(.98,r.throat*r.shock/r.total)));
+        };
+        constexpr double column_m=4.5; // lip to junction, about the same in both built aircraft
+        throat_kg_s=through(left,.5)+through(right,.5);
+        const double mass=fit.design_kg_s*draw*out.total*unit_flow;
+        if(mass>.02*fit.design_kg_s)
+            share+=std::clamp(fixed_dt*area/(2.*column_m*mass)*full_head*(junction(left)-junction(right)),-.02,.02);
+        else share+=(.5-share)*-std::expm1(-fixed_dt*4.);
+        share=std::clamp(share,.05,.95);
+        other->share=1.-share;
+        return out;
+    };
+    const auto live=other?joined():intake::recover(fit,now);
+    const auto standard=!other && now==straight?live:intake::recover(fit,straight);
     if(doors){
         Hinges live_doors{depression,angle,rate};
         live_doors.step(*doors,f.static_pressure_pa,live.duct,door_freedom);
@@ -187,6 +223,9 @@ void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,double 
     }
     recovery=live.total;nominal=standard.total;distortion=live.distortion;
     delivery=recovery/nominal;
+    filling=live.throat;
+    if(!other)throat_kg_s=through(live,1.);
+    door_kg_s=throat_kg_s*live.side/std::max(1.e-9,1.-live.side);
     margin=1.-distortion/intake::lookup(intake::surge_line,100.*draw);
     // Distortion beyond the surge line breaks the flow down within a few
     // hundredths of a second. The duct empties, the blades reattach and the
@@ -465,7 +504,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
         // The FlightGear turbine integrates starter torque, N2, ignition,
         // temperature and fuel flow. These switches merely sequence it.
         enter(plant, turbine.n2 >= 18 ? ignition : cranking);
-        if (plant.time>32) {
+        if (plant.time>60) { // the slowest type, a J47, needs about 50 s
             enter(plant, failed);
             plant.blocked = Inhibit::timeout;
         } else {
@@ -958,50 +997,51 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             state_.intake[i].side_ramp(f,i,state_.hydraulic[i],damage.engine_health[i],state_.engines[i],state_.controls.engines[i]);
         }
     }else if(spec_.id=="J-8I"){
-        // One passive auxiliary shoulder flap per duct. A fitted pressure
-        // deficit acts against a preloaded, damped hinge. The installed
-        // engine map already accounts for inlet losses.
-        constexpr double travel=.411,area=.207*.282,arm=.141;
+        // A fixed cone and one passive shoulder flap on each duct. The duct
+        // pressure pulls the flap open.
+        const auto* flap=intake::door_set(spec_.id);
         for(int i=0;i<2;++i){
-            // The drive command and actual spool speed already reflect
-            // engine derating. A surviving compressor still draws through
-            // its duct. A failed drive can coast without useful suction.
-            const double draw=state_.engines[i].blocked==Inhibit::damaged?0.:
-                unit((f.engines[i].n2-20.)/72.);
             auto& inlet=state_.intake[i];
-            const double deficit=unit(draw*draw/(1.+2.*inlet.ramp)-f.qbar_pa/1900.);
-            inlet.depression+=(-std::expm1(-fixed_dt*18.))*(deficit-inlet.depression);
-            auto& theta=inlet.angle[0];
-            auto& rate=inlet.rate[0];
-            const double moment=1420.*inlet.depression*area*arm*std::cos(theta)-.64-13.5*theta-1.45*rate;
-            rate+=fixed_dt*moment/.043;
-            theta+=fixed_dt*rate;
-            if(theta<0. || theta>travel){
-                theta=std::clamp(theta,0.,travel);
-                rate=0.;
-            }
-            inlet.ramp=theta/travel;
+            if(state_.engines[i].blocked==Inhibit::damaged){
+                // A wrecked compressor may coast but draws nothing.
+                Inlet::Hinges leaf{inlet.depression,inlet.angle,inlet.rate};
+                leaf.step(*flap,f.static_pressure_pa,1.,1.);
+                inlet.depression=leaf.suction;inlet.angle=leaf.angle;inlet.rate=leaf.rate;
+            }else inlet.breathe(*intake::fit(spec_.id),f,i,{},{},state_.engines[i],state_.controls.engines[i],flap);
+            inlet.ramp=inlet.angle[0]/flap->travel;
         }
     }else if(spec_.elevons()){
-        // The -5 has one powerplant and two intake fairings. Reuse the
-        // flight-state inlet channels so each hydraulic stroke survives
-        // replay seeks. This visible travel is a simulation fit: inlet
-        // losses are already included in the installed engine map.
+        // Half cones on both cheeks, each with its own jack, ahead of one engine.
+        // The schedule is a fit.
         const double target=unit((f.mach-.96)*.87);
+        auto &left=state_.intake[0],&right=state_.intake[1];
         for(int side=0;side<2;++side){
             auto& inlet=state_.intake[side];
             inlet.ramp=ramp_jack(inlet.ramp,target,1.21,state_.hydraulic[side],f.qbar_pa);
         }
+        const auto& duct=*intake::fit(spec_.id);
+        left.breathe(duct,f,0,{0.,0.,left.ramp*duct.cone_travel_m},{0.,0.,target*duct.cone_travel_m},
+                     state_.engines[0],state_.controls.engines[0],nullptr,1.,&right);
     }else if(spec_.canard && spec_.engine_count==1){
-        // Fitted splitter motion. The inlet load follows dynamic pressure
-        // and core suction, with the hydraulic supply behind the jack.
-        // The engine map already contains its inlet losses.
+        // Upper ramp behind the splitter. The schedule is a fit: fully open at
+        // rest, where the engine needs the widest throat.
         auto& inlet=state_.intake[0];
         const double ram=unit(f.qbar_pa/(f.qbar_pa+16400.));
-        const double flow=unit((f.engines[0].n2-25.)/70.);
-        const double goal=unit(ram*(.83+.17*std::sin(f.alpha_deg*rad))+
-                               (1.-ram)*flow*flow*.34);
+        const auto schedule=[&](double alpha){return unit(ram*(.83+.17*std::sin(alpha*rad)));};
+        const double goal=schedule(f.alpha_deg),level=schedule(0.);
         inlet.ramp=ramp_jack(inlet.ramp,goal,1.31*unit(damage.engine_health[0]),state_.hydraulic[0],f.qbar_pa);
+        if(const auto* duct=intake::fit(spec_.id)){
+            const double travel=duct->throat_m2.back().at;
+            inlet.breathe(*duct,f,0,{0.,inlet.ramp*travel},{0.,level*travel},state_.engines[0],state_.controls.engines[0]);
+        }
+    }else if(spec_.id=="J-7G"){
+        // The cone moves forward from Mach 1, 0.16 m for each unit of Mach. A fit.
+        auto& inlet=state_.intake[0];
+        const auto& duct=*intake::fit(spec_.id);
+        const double target=unit((f.mach-1.)*.16/duct.cone_travel_m);
+        inlet.ramp=ramp_jack(inlet.ramp,target,1.2*unit(damage.engine_health[0]),state_.hydraulic[0],f.qbar_pa);
+        inlet.breathe(duct,f,0,{0.,0.,inlet.ramp*duct.cone_travel_m},{0.,0.,target*duct.cone_travel_m},
+                      state_.engines[0],state_.controls.engines[0],intake::door_set(spec_.id));
     }else if(spec_.id=="F-15C"){
         // Cowl and third ramp follow the positions recorded in NASA flights.
         // The cowl drops for a running engine at rest. Free jack speeds are
@@ -1022,13 +1062,14 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             auto& third=inlet.angle[0];
             if(third<=0.)third=wedge;
             third=jack(third,wedge,.26*sound,supply,load);
-            inlet.breathe(*intake::fit(spec_.id),f,i,top+inlet.ramp*eagle::cowl_travel/rad,third/rad,straight,wedge/rad,
+            inlet.breathe(*intake::fit(spec_.id),f,i,{top+inlet.ramp*eagle::cowl_travel/rad,third/rad},{straight,wedge/rad},
                           state_.engines[i],state_.controls.engines[i]);
         }
     }else if(const auto* duct=intake::fit(spec_.id)){
         // A fixed intake: no part to move, the same solution.
         for(int i=0;i<spec_.engine_count;++i)
-            state_.intake[i].breathe(*duct,f,i,0.,0.,0.,0.,state_.engines[i],state_.controls.engines[i]);
+            state_.intake[i].breathe(*duct,f,i,{},{},state_.engines[i],state_.controls.engines[i],nullptr,1.,
+                                     duct->passages==2?&state_.intake[1]:nullptr);
     }
     surfaces(f,in,damage);
     if(spec_.id=="Su-15TM"){

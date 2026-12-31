@@ -714,19 +714,28 @@ json instruments(const AircraftSlot& a) {
             {"wipers",pane.fitted?pane.speed:-1},{"heatable",pane.heat_available},{"heat",pane.heat}};
         if(pane.fitted && pane.phase!=0.)glass["phase"]=rounded(pane.phase,1.e6);
         if(pane.collected>0.){
-            glass["caughtKgM2S"]=rounded(pane.impingement,1.e7);
+            const auto& fore=pane.faces[Windscreen::Fore];
+            glass["caughtKgM2S"]=rounded(fore.caught,1.e7);
             glass["water"]=rounded(pane.pane[0].liquid,1.e6);
             glass["ice"]=rounded(pane.pane[0].ice,1.e6);
-            glass["travel"]=rounded(pane.runoff_m,1.e5);
-            glass["lateral"]=rounded(pane.drift,1.e5);
-            glass["rate"]=rounded(pane.rate,1.e5);
+            glass["travel"]=rounded(fore.run,1.e4);
+            glass["rate"]=rounded(fore.speed,1.e4);
+            glass["bead"]=rounded(fore.bead,1.e7);
+            glass["turns"]=rounded(fore.turns,1.e4);
+            // Left, right and roof: water, ice, bead, turns, travel, speed.
+            auto& rest=glass["panes"]=json::array();
+            for(int k=0;k<3;++k){
+                const auto& f=pane.faces[k+1];
+                rest.push_back({rounded(pane.rest[k].liquid,1.e6),rounded(pane.rest[k].ice,1.e6),
+                    rounded(f.bead,1.e7),rounded(f.turns,1.e4),rounded(f.run,1.e4),rounded(f.speed,1.e4)});
+            }
             if(pane.fitted){
                 // One byte per angular strip. Quantisation affects the
                 // appearance only. No visual history or GPU readback.
                 std::string mask;
                 for(int j=1;j<=Windscreen::strips;++j){
                     const double moisture=pane.pane[j].liquid;
-                    mask+=char('!'+std::lround(89.*moisture/(moisture+.004)));
+                    mask+=char('!'+std::lround(89.*moisture/(moisture+.05)));
                 }
                 glass["strips"]=mask;
             }

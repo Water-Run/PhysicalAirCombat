@@ -93,6 +93,7 @@ var last_axes:Dictionary={}
 var recorded_axes_queue:Array[Dictionary]=[]
 var frozen:=false
 var pending_menu:=false
+const REVEAL_GROUP:=6
 var bay:=preload("res://bay.gd").new()
 var preview_time:=0.
 var preview_distance:=22.8
@@ -516,8 +517,11 @@ func _boot()->void:
     elif quick:
         _start()
     else:
+        if not await _build_ahead():return
         cover.advance(5,"正在建立操纵与显示连接")
         _menu(true)
+        if mode!=State.MENU:return
+        await _reveal()
         if mode!=State.MENU:return
         cover.advance(6,"飞行计划已就绪")
         while is_instance_valid(cover) and not cover.can_close(.5 if script_test else 0.):
@@ -828,6 +832,54 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     preview_model=model
     driver.preview(true,frame.state)
     _menu_frame(0.)
+
+# Build the menu's scene a part per frame, so the loading mark keeps moving.
+# _menu() then finds it ready.
+func _build_ahead()->bool:
+    run_config=_normalize(selection)
+    run_config.livery=preload("res://liveries.gd").active(selection.aircraft,preferences)
+    run_config.scenario=0
+    if not _read({"op":"stand","config":run_config,"steps":3,"approach":false,
+            "site":{"lat":preview_point[0],"lon":preview_point[1],"altitude":preview_point[2],
+            "ground":preview_ground,"heading":preview_heading,"speed":preview_speed,"cold":false},"parked":false}):return false
+    _locate_preview()
+    var scene:=FLIGHT.new()
+    scene.hide()
+    scene.process_mode=Node.PROCESS_MODE_DISABLED
+    add_child(scene)
+    for step in scene.stages(data_root,frame,run_config,preferences,earth_cache):
+        var began:=Time.get_ticks_usec()
+        if not step.call():
+            scene.close()
+            _fail("原生场景初始化失败")
+            return false
+        scene.camera.current=false
+        if arguments.has("--boot-times"):print("Boot part  %6.0f ms"%((Time.get_ticks_usec()-began)*.001))
+        await get_tree().process_frame
+    scene.process_mode=Node.PROCESS_MODE_INHERIT
+    earth_cache={}
+    flight=scene
+    return true
+
+# The first drawing of a material builds its pipeline. Behind the cover, let
+# the parts of the scene in one after another instead of all in one frame.
+func _reveal()->void:
+    if not is_instance_valid(flight) or flight.ownship==null:return
+    var parts:Array[Node]=[]
+    for owner:Node in [flight.ownship,flight]:
+        for item in owner.get_children():
+            if item!=flight.ownship and item is VisualInstance3D or item.get_class()=="Node3D":
+                if item.visible and item!=flight.ownship:parts.append(item)
+    for item in parts:item.hide()
+    while not parts.is_empty():
+        await get_tree().process_frame
+        var began:=Time.get_ticks_usec()
+        while not parts.is_empty() and Time.get_ticks_usec()-began<2000:
+            # The scene may replace a part while it is being let in.
+            var item:Variant=parts.pop_back()
+            if is_instance_valid(item):item.show()
+            if parts.size()%REVEAL_GROUP==0:break
+    await get_tree().process_frame
 
 func _preview_display(index:int)->void:
     if home.section!=0 or not is_instance_valid(flight):return
