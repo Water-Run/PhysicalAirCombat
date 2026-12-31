@@ -4,7 +4,13 @@
   "id": "strait",
   "name": {
     "zh_CN": "台湾海峡",
-    "en": "Taiwan Strait"
+    "en": "Taiwan Strait",
+    "fr": "Détroit de Taïwan",
+    "de": "Taiwanstraße",
+    "ja": "台湾海峡",
+    "ko": "대만 해협",
+    "ru": "Тайваньский пролив",
+    "es": "Estrecho de Taiwán"
   },
   "version": "2026.12.30.3",
   "core": {"min": "2026.12.30.3", "max": ""},

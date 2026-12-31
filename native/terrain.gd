@@ -111,7 +111,7 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     data_root=root
     compact=low
     provider=ClassDB.instantiate("FlightAtlas")
-    if provider==null or not provider.open(root):return {}
+    if provider==null or not provider.open(root,preload("res://components/registry.gd").terrain_file(root)):return {}
     var array:PackedFloat32Array=provider.overview()
     var overview:=GEO.overview_image(array)
     if overview==null:return {}

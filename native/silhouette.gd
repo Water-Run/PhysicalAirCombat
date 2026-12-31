@@ -9,8 +9,8 @@ var active:=false
 func _draw()->void:
     if model.is_empty():return
     if not cache.has(model):
-        var path:="res://generated/"+model+".plan.res"
-        if not ResourceLoader.exists(path):return
+        var path:=preload("res://components/registry.gd").plan(model)
+        if path.is_empty():return
         cache[model]=load(path)
     var texture:Texture2D=cache[model]
     var extent:=texture.get_size()

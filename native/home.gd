@@ -421,7 +421,7 @@ func _pick_departure()->void:
     C.full(self,picker)
     picker.picked.connect(_apply_departure.bind(picker))
     if is_instance_valid(dsh):picker.chart.dispatcher=dsh.commands.dispatch
-    picker.chart.source_root=bay.data_root
+    picker.chart.source_root=REG.ground(bay.data_root)
     picker.open(config,fields,atlas_image,runtime)
 
 func _flight() -> void:
@@ -618,6 +618,7 @@ func _call_to_action(b:Button)->void:
 
 const DIR=preload("res://directory.gd")
 const EXHIBIT=preload("res://store_manual.gd")
+const REG=preload("res://components/registry.gd")
 const PREFS:=[
     ["view","界面","视角与界面","镜头 视野 摄影 单位 飞行信息条 主体 残件 观察 主页预览 camera view HUD"],
     ["language","界面","语言与命名","机型 型号 别名 代号 中文 英语 北约 华约 本国 猛龙 支点 language name NATO"],
@@ -1229,7 +1230,7 @@ func _component_kind(maps:bool)->void:
     preview.emit(model,display)
 
 func _component_tabs(x:float,w:float)->void:
-    var counts:=[catalog.size(),MAPS.installed(bay.data_root).size()]
+    var counts:=[catalog.size(),MAPS.installed(REG.ground(bay.data_root)).size()]
     var each:=minf(126.,(w-120.)*.5)
     for i in 2:
         var active:=showing_maps==(i==1)
@@ -1251,7 +1252,7 @@ func _map_place(runway:int)->void:
     map_view.recenter()
 
 func _map_choice()->Dictionary:
-    var maps:=MAPS.installed(bay.data_root)
+    var maps:=MAPS.installed(REG.ground(bay.data_root))
     return maps[clampi(map_index,0,maps.size()-1)] if not maps.is_empty() else {}
 
 # Airport rows start from the flight plan's strip and do not write to it.
@@ -1265,7 +1266,7 @@ func _map_runway(places:Array)->int:
 func _map_parts()->void:
     var x:=side+32.
     var w:=width_-64.
-    var maps:=MAPS.installed(bay.data_root)
+    var maps:=MAPS.installed(REG.ground(bay.data_root))
     _title("组件",x,88,w)
     _component_tabs(x,w)
     C.label(page,"%02d   /   已装载地图"%maps.size(),x,158,w,30,16,C.MUTED,2)
@@ -1339,7 +1340,7 @@ func _map_hero()->void:
     var chart:=preload("res://navmap.gd").new()
     chart.name="MapSheet"
     chart.embedded=true
-    chart.source_root=bay.data_root
+    chart.source_root=REG.ground(bay.data_root)
     C.place(page,chart,0.,64.,side,size.y-64.)
     var at:=preload("res://geo.gd").new()
     if chosen>=0:at.set_origin([fields[chosen].lat,fields[chosen].lon,0.])

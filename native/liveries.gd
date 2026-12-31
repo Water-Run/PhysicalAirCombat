@@ -17,20 +17,20 @@ static func active(id:String,settings:Dictionary)->int:
     return int(value) if int(value)>=0 and int(value)<choices(id).size() else 0
 
 static func path(id:String,index:int)->String:
-    return "res://generated/%s.livery-%d.res"%[id,index]
+    return preload("res://components/registry.gd").livery(id,index)
 
 static func choices(id:String)->Array[String]:
     var titles:Array=TITLES.get(id,["原机涂装"])
     var available:Array[String]=[titles[0]]
     for k in range(1,titles.size()):
-        if not ResourceLoader.exists(path(id,k)):break
+        if path(id,k).is_empty():break
         available.append(titles[k])
     return available
 
 static func sheets(id:String,index:int)->Dictionary:
     if index<=0 or index>=TITLES.get(id,[]).size():return {}
     var file:=path(id,index)
-    if not ResourceLoader.exists(file):return {}
+    if file.is_empty():return {}
     var pack:Resource=recent if recent!=null and recent.resource_path==file else load(file)
     if pack==null or pack.get_meta("model","")!=id or int(pack.get_meta("slot",-1))!=index:return {}
     recent=pack

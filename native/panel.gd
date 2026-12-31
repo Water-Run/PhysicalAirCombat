@@ -96,7 +96,7 @@ func open(model:String) -> void:
     if badger_panel:instrument.metric_fuel_scale_kg=39200.
     instrument.size=Vector2(sheet.size)
     sheet.add_child(instrument)
-    var pack:PackedScene=load("res://generated/"+model+".pit.scn")
+    var pack:PackedScene=load(preload("res://components/registry.gd").cockpit(model))
     asset=pack.instantiate()
     add_child(asset)
     pointer_meshes=[_build_needle(false),_build_needle(true)]

@@ -716,7 +716,7 @@ func _pick_point()->void:
     picker.picked.connect(func(point):
         plan.airStart=M.map_point(point)
         _change())
-    picker.chart.source_root=source.bay.data_root
+    picker.chart.source_root=preload("res://components/registry.gd").ground(source.bay.data_root)
     picker.open(config,source.fields,source.atlas_image,source.runtime)
 
 func _select_slot(i:int)->void:

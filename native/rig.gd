@@ -48,8 +48,8 @@ static func component(number:int)->Node3D:
         return round_
     if number<2:return Node3D.new()
     if not components.has(number):
-        var path:="res://generated/store-%d.scn"%number
-        if not ResourceLoader.exists(path):return Node3D.new()
+        var path:=preload("res://components/registry.gd").store(number)
+        if path.is_empty():return Node3D.new()
         components[number]=load(path)
     var packed:PackedScene=components[number]
     var sample:Node3D=packed.instantiate() if packed!=null else Node3D.new()
@@ -171,12 +171,15 @@ static func vec(v: Array) -> Vector3:
 static func orientation(v: Array) -> Basis:
     return Basis.from_euler(Vector3(deg_to_rad(v[1]),-deg_to_rad(v[2]),-deg_to_rad(v[0])))
 
+# A complete exterior that is switched off can still be shown.
+var source:=""
+
 func open(model: String, pilot := false) -> bool:
     id=model
     mig=id=="MiG-29A"
-    var filename:="res://generated/"+id+".scn"
-    if not ResourceLoader.exists(filename):
-        push_error("Missing native aircraft asset "+filename)
+    var filename:=source if not source.is_empty() else preload("res://components/registry.gd").exterior(id)
+    if filename.is_empty():
+        push_error("Missing native aircraft asset "+id)
         return false
     var packed: PackedScene=load(filename)
     asset=packed.instantiate()
@@ -237,7 +240,7 @@ func open(model: String, pilot := false) -> bool:
             for i in 8:framing_points.append(AABB(low,high-low).get_endpoint(i))
         for point in framing_points:framing_radius=maxf(framing_radius,(point-framing_center).length())
     for member in internal:member.visible=false
-    if pilot and id not in preload("res://aircraft_inventory.gd").AI_ONLY_RELEASE:
+    if pilot and not preload("res://components/registry.gd").ai_only(id):
         # A centre barrel entirely aft of the pilot is also the roof
         # over the engines. Keep that real surface in both views. Some
         # older keels enclose the pilot, so their exterior still needs

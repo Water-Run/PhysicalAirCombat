@@ -177,7 +177,7 @@ var preview_error:=""
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_light:bool)->void:
     runtime=ClassDB.instantiate("FlightRuntime")
-    if runtime==null or not runtime.open(data_root):
+    if runtime==null or not runtime.open(data_root,preload("res://components/registry.gd").terrain_file(data_root)):
         C.label(self,"无法读取试验数据，请检查安装目录。",32.,32.,size.x-64.,52.,20,C.DANGER)
         C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
         return
@@ -616,7 +616,7 @@ func _pick_location()->void:
     if ENVIRONMENT.runway_only(draft) or get_node_or_null("StartPointMap")!=null:return
     var picker:=preload("res://start_map.gd").new()
     C.full(self,picker)
-    picker.chart.source_root=data_root
+    picker.chart.source_root=preload("res://components/registry.gd").ground(data_root)
     picker.land_only=environment.land_only
     picker.picked.connect(func(point:Dictionary):_value("airStart",point))
     var cfg:=conditions()

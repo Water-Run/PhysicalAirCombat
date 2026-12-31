@@ -10,6 +10,8 @@ const LANDSCAPE:=MANIFEST.LANDSCAPE
 const KNOWN:="res://components/known"
 const BAKED:="res://generated"
 const CHOICES:="user://components.cfg"
+# Named, never loaded here. Callers may offer to go there.
+const LAUNCHER:="res://launcher/launcher.tscn"
 enum State { MISSING, DISABLED, ENABLED }
 
 static var known_folder:=KNOWN
@@ -23,6 +25,10 @@ static var rejected:Array[Dictionary]=[]
 static var profiles:Dictionary={}
 static var scanned:=false
 static var located:=false
+# Binary resources of installed components are read once per file version.
+# Someone may copy a folder here by hand and skip the import checks.
+static var seals_path:="user://component-seals.json"
+static var seals:Dictionary={}
 
 # Tests supply their own folders. An empty call restores the installation.
 static func configure(options:={})->void:
@@ -32,6 +38,8 @@ static func configure(options:={})->void:
     located=options.has("core")
     roots=PackedStringArray(options.get("roots",[]))
     choices_path=options.get("choices","")
+    seals_path=options.get("seals","user://component-seals.json")
+    seals.clear()
     choices.clear()
     profiles.clear()
     scanned=false
@@ -51,7 +59,7 @@ static func _load_choices()->void:
     if file.load(choices_path)!=OK:
         push_warning("Component choices are unreadable, using defaults")
         return
-    for kind in MANIFEST.KINDS:
+    for kind:String in MANIFEST.KINDS:
         if not file.has_section(kind):continue
         for id in file.get_section_keys(kind):
             var value:Variant=file.get_value(kind,id)
@@ -66,6 +74,13 @@ static func _save_choices()->Error:
     var error:=file.save(draft)
     if error!=OK:return error
     return DirAccess.rename_absolute(draft,choices_path)
+
+# The caller has already unpacked or found the core data.
+static func use_core(path:String)->void:
+    located=true
+    if core_root==path:return
+    core_root=path
+    scanned=false
 
 static func _home()->void:
     if not located:
@@ -109,8 +124,12 @@ static func refresh()->void:
     if profiles.is_empty() and FileAccess.file_exists(core_root+"/fleet.json"):
         var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(core_root+"/fleet.json"))
         if data is Dictionary:profiles=data
+    if seals.is_empty() and FileAccess.file_exists(seals_path):
+        var known:Variant=JSON.parse_string(FileAccess.get_file_as_string(seals_path))
+        if known is Dictionary:seals=known
+    var sealed:=seals.hash()
     var offers:Dictionary={}
-    for kind in MANIFEST.KINDS:
+    for kind:String in MANIFEST.KINDS:
         for file in DirAccess.get_files_at(known_folder+"/"+kind):
             if file.get_extension()!="json":continue
             var result:=MANIFEST.read(known_folder+"/"+kind+"/"+file,false)
@@ -121,7 +140,7 @@ static func refresh()->void:
             offers[kind+"/"+result.manifest.id]=[_offer(result.manifest,folder,"bundled")]
         for root in roots:
             if not DirAccess.dir_exists_absolute(root+"/"+kind):continue
-            for id in DirAccess.get_directories_at(root+"/"+kind):
+            for id:String in DirAccess.get_directories_at(root+"/"+kind):
                 if id.begins_with("."):continue
                 var folder:=root+"/"+kind+"/"+id
                 var result:=MANIFEST.read(folder+"/"+MANIFEST.FILE,true)
@@ -137,6 +156,9 @@ static func refresh()->void:
         var key:String=row.kind+"/"+row.id
         if table.has(key) and table[key].state==State.MISSING:table[key].problem="manifest"
     _resolve()
+    if seals.hash()!=sealed:
+        var file:=FileAccess.open(seals_path,FileAccess.WRITE)
+        if file!=null:file.store_string(JSON.stringify(seals))
 
 static func _offer(m:Dictionary,folder:String,origin:String)->Dictionary:
     var absent:=PackedStringArray()
@@ -144,6 +166,7 @@ static func _offer(m:Dictionary,folder:String,origin:String)->Dictionary:
     var held:=0
     var listing:Dictionary={}
     var measured:bool=m.files.size()<=600
+    var unsafe:=""
     for row in m.files:
         var there:=_present(folder,row.path,listing)
         # Thousands of map pages are checked by name on every start. Their
@@ -152,13 +175,14 @@ static func _offer(m:Dictionary,folder:String,origin:String)->Dictionary:
             var bytes:=_length(folder+"/"+row.path)
             held+=bytes
             if bytes<=0 or (row.has("bytes") and bytes!=int(row.bytes)):there=false
+        if there and origin=="installed" and row.path.get_extension().to_lower() in ["scn","res"] and not _sealed(folder+"/"+row.path):unsafe=row.path
         if there:continue
         if row.get("optional",false):
             if not row.get("development",false):lacking.append(row.path)
         else:absent.append(row.path)
     if absent.is_empty() and m.has("pages") and origin=="bundled":absent=_pages(m.pages,folder,listing)
-    return {"manifest":m,"folder":folder,"origin":origin,"missing":absent,"lacking":lacking,
-        "bytes":held if measured and origin=="bundled" and absent.is_empty() else int(m.bytes)}
+    return {"manifest":m,"folder":folder,"origin":origin,"missing":absent,"lacking":lacking,"unsafe":unsafe,
+        "bytes":held if measured and origin=="bundled" and absent.is_empty() and not m.has("folders") else int(m.bytes)}
 
 static func _present(folder:String,path:String,listing:Dictionary)->bool:
     var parent:=(folder+"/"+path).get_base_dir()
@@ -173,6 +197,14 @@ static func _present(folder:String,path:String,listing:Dictionary)->bool:
 static func _length(path:String)->int:
     var file:=FileAccess.open(path,FileAccess.READ)
     return file.get_length() if file!=null else 0
+
+static func _sealed(path:String)->bool:
+    var mark:="%d-%d"%[_length(path),FileAccess.get_modified_time(path)]
+    var known:Variant=seals.get(path)
+    if not known is Array or known.size()!=2 or known[0]!=mark:
+        known=[mark,preload("res://components/inspect.gd").scan(path).ok]
+        seals[path]=known
+    return known[1]==true
 
 static func _pages(rule:Dictionary,folder:String,listing:Dictionary)->PackedStringArray:
     var absent:=PackedStringArray()
@@ -200,7 +232,7 @@ static func _settle(key:String,offers:Array)->Dictionary:
     if not best.missing.is_empty():
         entry.problem="files" if best.origin=="installed" or best.missing.size()<m.files.size() else "absent"
         return entry
-    entry.problem=conflict(m)
+    entry.problem="unsafe" if not best.unsafe.is_empty() else conflict(m)
     entry.state=State.ENABLED if entry.problem.is_empty() and choices.get(key,true) else State.DISABLED
     return entry
 

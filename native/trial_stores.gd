@@ -42,7 +42,7 @@ func install(rows:Variant)->void:
             entries.erase(code)
             continue
         seen[code]=true
-        if ResourceLoader.exists("res://generated/store-%d.scn"%code,"PackedScene"):
+        if not preload("res://components/registry.gd").store(code).is_empty():
             entries[code]=row
 
 func choices(mode:int,contact:bool)->Array[int]:

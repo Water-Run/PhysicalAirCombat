@@ -23,8 +23,9 @@ var phase:=""
 var cancelled:=false
 var worker:Thread
 
-# What would happen, without writing anything.
+# What would happen. At most the empty components folder is created.
 static func plan(from:RefCounted,into:="")->Dictionary:
+    REGISTRY.ready()
     var result:Dictionary=from.prepare()
     if not result.ok:return result
     var m:Dictionary=from.manifest
@@ -33,8 +34,10 @@ static func plan(from:RefCounted,into:="")->Dictionary:
     for need in m.requires.get("components",[]):
         if REGISTRY.state(need.get_slice("/",0),need.get_slice("/",1))==REGISTRY.State.MISSING:return MANIFEST.failure("dependency",need)
     if into.is_empty():into=REGISTRY.install_root()
-    if into.is_empty():return MANIFEST.failure("folder")
-    var free:=DirAccess.open(into).get_space_left()
+    if not into.is_empty():DirAccess.make_dir_recursive_absolute(into)
+    var drive:=DirAccess.open(into) if not into.is_empty() else null
+    if drive==null:return MANIFEST.failure("folder")
+    var free:=drive.get_space_left()
     var needed:=int(m.bytes)+RESERVE
     if free<needed:return {"ok":false,"error":"space","detail":String.humanize_size(needed-free),"manifest":m}
     var current:=REGISTRY.entry(m.kind,m.id)
@@ -222,10 +225,10 @@ static func receipt(row:Dictionary)->Dictionary:
 static func recover(roots:PackedStringArray)->int:
     var restored:=0
     for into in roots:
-        for kind in MANIFEST.KINDS:
+        for kind:String in MANIFEST.KINDS:
             var shelf:=into+"/"+PREVIOUS+"/"+kind
             if not DirAccess.dir_exists_absolute(shelf):continue
-            for id in DirAccess.get_directories_at(shelf):
+            for id:String in DirAccess.get_directories_at(shelf):
                 if not DirAccess.dir_exists_absolute(into+"/"+kind+"/"+id):
                     if DirAccess.rename_absolute(shelf+"/"+id,into+"/"+kind+"/"+id)==OK:restored+=1
                 else:_retire(into,kind,id)

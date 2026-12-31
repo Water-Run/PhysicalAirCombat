@@ -104,7 +104,7 @@ func _start()->void:
         return
     last_error=""
     sim=ClassDB.instantiate("FlightRuntime")
-    if sim==null or not sim.open(root_path):
+    if sim==null or not sim.open(root_path,preload("res://components/registry.gd").terrain_file(root_path)):
         _failed("无法读取试验数据，请检查机型与飞行模型。")
         return
     var draft:Dictionary=store.draft.duplicate()
