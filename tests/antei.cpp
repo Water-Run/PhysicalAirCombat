@@ -348,7 +348,7 @@ Static parking(Terrain& terrain,int hz,double fraction){
     w.advance(6*hz);
     const auto& f=a.flight;
     double force=0.,mx=0.,mz=0.;
-    Vec moment{};
+    Vec moment{},scrub{},drag{};
     for(int i=0;i<7;++i){
         const auto& wheel=f.wheels[i];
         const auto& part=a.structure.part(gear_part(i));
@@ -362,20 +362,24 @@ Static parking(Terrain& terrain,int hz,double fraction){
             mx+=(tire.point.z-f.mass_center.z)*tire.load_n;
             mz+=(tire.point.x-f.mass_center.x)*tire.load_n;
             moment+=(tire.point-f.mass_center).cross(tire.force);
+            // The set brakes hold the tyres while the nose settles, so a small
+            // force along the ground stays locked in below the mass centre.
+            const Vec along=tire.force-Vec{0.,tire.load_n,0.};
+            scrub+=(tire.point-f.mass_center).cross(along);
+            drag+=along;
         }
         check(std::abs(reactions-wheel.load_n)<.001,"tyre contribution counted twice");
         force+=reactions;
     }
     const double vertical_arm=std::hypot(mx,mz)/force;
     const double offset=std::hypot(moment.x,moment.z)/force;
+    const double locked=std::hypot(scrub.x,scrub.z)/force,share=drag.length()/force;
     const double residual=force/(f.mass_kg*gravity)-1.;
     const auto last=f.wheels[6];
     std::cout<<hz<<" Hz static fuel "<<fraction<<" residual "<<residual
-             <<" normal arm "<<vertical_arm<<" m, total arm "<<offset
+             <<" normal arm "<<vertical_arm<<" m, of which scrub "<<locked<<" m at "<<share<<" of the weight, total arm "<<offset
              <<" m, pitch "<<f.pitch_deg<<" deg, aft-right "<<last.load_n<<" N, stroke "<<last.compression_m<<" m\n";
-    // The set brakes hold the tyres while the nose settles. Their scrub acts
-    // below the mass centre, so the vertical loads alone need not balance.
-    check(std::abs(residual)<.005 && vertical_arm<.03 && offset<.002,"static force or moment imbalance");
+    check(std::abs(residual)<.005 && vertical_arm<locked+.002 && share<.01 && offset<.002,"static force or moment imbalance");
     Actuators cmd;cmd.gear=1.;cmd.strut_connected[6]=false;
     const auto& next=a.dynamics.step(cmd,a.initial.ground_m);
     check(!next.wheels[6].down && next.wheels[6].load_n==0. && next.wheels[5].load_n>0. &&

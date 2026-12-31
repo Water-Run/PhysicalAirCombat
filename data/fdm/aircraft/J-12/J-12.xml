@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">13159.73138</izz>
     <emptywt unit="LBS">6993.062957</emptywt>
     <location name="CG" unit="IN">
-      <x>3.195275591</x>
+      <x>0.6602362205</x>
       <y>0</y>
-      <z>-0.5102362205</z>
+      <z>-0.275984252</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
@@ -182,13 +182,13 @@
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>-11.21775591</x>
+        <x>6.440826772</x>
         <y>0</y>
-        <z>3.963031496</z>
+        <z>5.845354331</z>
       </location>
       <capacity unit="LBS">1469.60144</capacity>
       <contents unit="LBS">1102.20108</contents>
-      <priority>2</priority>
+      <priority>1</priority>
     </tank>
   </propulsion>
   <flight_control name="AirCombat actuators">

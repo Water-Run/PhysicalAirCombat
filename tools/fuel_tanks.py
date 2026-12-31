@@ -49,7 +49,7 @@ def between(rows, x):
 
 def profile(u):
     """Depth of the wing section at a chord fraction, over the greatest depth. Same curve as foil() in geometry.ts."""
-    return 2.*(1.49*math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4)
+    return 2.*(1.49*u**.5-.63*u-1.758*u**2+1.421*u**3-.5075*u**4)
 
 
 def fullness(front, back):

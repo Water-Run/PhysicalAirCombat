@@ -22,7 +22,7 @@ namespace {
 // The rated fuel does not fit in the room that the data leave. All seven but
 // the F-5A have no mesh, only a round body and an estimated wing. The missing
 // volume is in data/fuel-tanks.json. Remove a type here when it fits.
-constexpr std::string_view tight[]={"A-7E","B707-320B","B737-200","F-16C","F-5A","MiG-27K","U-2S"};
+constexpr std::string_view tight[]={"A-7E","B707-320B","F-16C","F-5A","U-2S"};
 constexpr double litre=.001;
 
 void check(bool ok,const std::string& what){

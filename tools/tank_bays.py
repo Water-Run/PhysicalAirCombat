@@ -306,6 +306,12 @@ class Airframe:
             z = points[:, 2].reshape(shape)
             y = points[:, 1].reshape(shape)
             out["cabin"] |= (z < self.cabin[1][2]) | (y > floor)
+        elif self.spec["role"] == "liner":
+            # No fuel over the cabin floor. The space over the ceiling panels is empty, but not for this.
+            y = points[:, 1].reshape(shape)
+            for k in range(shape[2]):
+                if out["cabin"][:, :, k].any():
+                    out["cabin"][:, :, k] |= y[:, :, k] > y[:, :, k][out["cabin"][:, :, k]].min()
         out["gear"] = grid.stamp(self.gear, margin)
         units = np.zeros(shape, bool)
         p = points.reshape(*shape, 3)
@@ -357,7 +363,7 @@ class Plain(Airframe):
         x = np.abs(points[:, 0])
         lead, trail, height, thick = (np.interp(x, ribs[:, 0], ribs[:, k]) for k in range(1, 5))
         u = np.clip((points[:, 2]-lead)/(trail-lead), 0, 1)
-        inside = (x >= ribs[0, 0]) & (x <= ribs[-1, 0]) & (np.abs(points[:, 1]-height) <= 2*u*(1-u)*thick)
+        inside = (x >= ribs[0, 0]) & (x <= ribs[-1, 0]) & (np.abs(points[:, 1]-height) <= .5*fuel_tanks.profile(u)*thick)
         return out & ~inside
 
     def bounds(self):
@@ -658,7 +664,7 @@ def fit(root, folder, key, entry, craft=None):
           ", ".join(f"{1000*v:.0f} l {[round(q, 2) for q in b.values()]}" for v, b in room))
     if "outer_m" in entry:
         # The tank is known to reach this far.
-        room = [(room[0][0], dict(room[0][1], outer_m=entry["outer_m"]))]
+        room = [(size, dict(bay, outer_m=min(bay["outer_m"], entry["outer_m"]))) for size, bay in room]
     # Share of the depth between the skins that a bay may fill.
     ceiling = entry.get("wing_depth", .92)
 
@@ -821,6 +827,32 @@ def adopt(root, folder):
     table["aircraft"] = done
     write(path, table)
     place_pumps(root, fleet, done)
+    register(root, table["aircraft"])
+
+
+def register(root, table):
+    """Keep data/traits/fuel.csv in step with the tanks."""
+    import csv
+    import io
+    path = root/"data/traits/fuel.csv"
+    with path.open(encoding="utf8", newline="") as source:
+        head, *rows = csv.reader(source)
+    kept = []
+    for row in rows:
+        entry, item = table[row[0]], row[2]
+        value = {"tank_share": entry["share"], "feed_order": entry["order"], "short_litres": entry.get("short")}.get(item)
+        if item == "short_litres" and not value:
+            continue
+        kept.append(row if value is None else [*row[:3], json.dumps(value), *row[4:]])
+    known = {(r[0], r[2]) for r in kept}
+    for name, entry in table.items():
+        if entry.get("short") and (name, "short_litres") not in known:
+            last = max(i for i, r in enumerate(kept) if r[0] == name)
+            kept.insert(last+1, [name, "fuel", "short_litres", json.dumps(entry["short"]), "l", "fitted", "可用空间减去登记内油",
+                                 f"data/fuel-tanks.json#aircraft.{name}.short", "翼盒和机身里装不下的容积，待核对内油或外形"])
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows([head, *kept])
+    path.write_text(out.getvalue(), "utf8")
 
 
 def place_pumps(root, fleet, table):

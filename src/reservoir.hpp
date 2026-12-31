@@ -7,9 +7,10 @@
 
 namespace aircombat {
 // Share of the body tank that still has material of the airframe around it.
-// A cell whose shell is gone cannot hold its liquid, whatever the rest does.
-inline double held_share(const Structure& frame,std::span<const FuelCell> tank,
-                         std::span<const Debris> pieces,int owner){
+// Each block of the shell keeps the liquid within its own bounds. When it
+// goes, that liquid goes too, whatever the blocks beside it do. A block that
+// has torn off is open on the torn sides and holds nothing for the aircraft.
+inline double held_share(const Structure& frame,std::span<const FuelCell> tank){
     double all=0.,held=0.;
     for(const auto& c:tank){
         const double volume=c.half.x*c.half.y*c.half.z;
@@ -19,15 +20,15 @@ inline double held_share(const Structure& frame,std::span<const FuelCell> tank,
         const auto& grid=frame.volume(c.carrier);
         if(!grid.lost){held+=volume;continue;}
         const auto half=MaterialGrid::point(shell,6.5,2.5,2.5)-shell.center;
-        const auto near=[&](int i){
-            const auto d=MaterialGrid::point(shell,i/16+.5,i/4%4+.5,i%4+.5)-c.center,h=c.half+half;
-            return std::abs(d.x)<h.x && std::abs(d.y)<h.y && std::abs(d.z)<h.z;
-        };
-        bool kept=false;
-        for(int i=0;i<MaterialGrid::size && !kept;++i)kept=grid.strain[i]<1.f && near(i);
-        for(const auto& piece:pieces)if(!kept && piece.owner==owner && piece.part==c.carrier)
-            for(const auto& cell:piece.cluster)kept|=cell.tile>=0 && near(cell.tile);
-        if(kept)held+=volume;
+        const auto shared=[](double gap,double a,double b){return std::clamp(a+b-std::abs(gap),0.,2.*std::min(a,b));};
+        double within=0.,backed=0.;
+        for(int i=0;i<MaterialGrid::size;++i){
+            const auto d=MaterialGrid::point(shell,i/16+.5,i/4%4+.5,i%4+.5)-c.center;
+            const double part=shared(d.x,c.half.x,half.x)*shared(d.y,c.half.y,half.y)*shared(d.z,c.half.z,half.z);
+            within+=part;
+            if(grid.strain[i]<1.f)backed+=part;
+        }
+        if(within>0.)held+=volume*backed/within;
     }
     return all>0.?held/all:1.;
 }

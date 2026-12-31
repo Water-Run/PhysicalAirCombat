@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT/"tools"))
 import fuel_tanks
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
-SHORT = {"B707-320B": 24363, "F-16C": 519, "F-5A": 75, "A-7E": 855, "U-2S": 2626, "MiG-27K": 59, "B737-200": 402}
+SHORT = {"B707-320B": 16438, "F-16C": 215, "F-5A": 75, "A-7E": 551, "U-2S": 1566}
 # Share of a tank that tools/tank_bays.py check may find inside something else.
 LIMIT = .02
 
@@ -51,6 +51,13 @@ class FuelTanks(unittest.TestCase):
                         self.assertLess(min(a+b-abs(u-v) for u, v, a, b in zip(c, q, h, g)), 1e-3)
                     for key, q, g in units:
                         self.assertLess(min(a+b-abs(u-v) for u, v, a, b in zip(c, q, h, g)), 1e-3, key)
+
+    def test_cabin_floor(self):
+        """No fuel among or over the passengers. The floor of an airliner lies below the middle of its body."""
+        for name, spec in self.fleet.items():
+            if spec["role"] == "liner":
+                for _, centre, half in self.table[name].get("cells", []):
+                    self.assertLess(centre[1]+half[1], .1*spec["body_radius"], name)
 
     def test_round_body(self):
         """Types without a mesh: the cells stay in the body of revolution."""

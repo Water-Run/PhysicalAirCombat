@@ -5,8 +5,8 @@ import * as T from "three";
 import installations from "../../data/installations.json";
 import fit from "../../data/shells/An-22.json";
 import fleet from "../../data/fleet.json";
-import {box,bulb,canvas,disc,foil,group,hoop,lerp,line,quad,ring,rod,sectionPoint,
-  station,texture,type Rib,type Station,type V} from "./geometry";
+import {box,bulb,canvas,disc,group,hoop,lerp,line,quad,ring,rod,sectionPoint,
+  station,texture,type Station,type V} from "./geometry";
 import type {AnteiFinish} from "./antei_finish";
 
 const spec=fleet["An-22"];

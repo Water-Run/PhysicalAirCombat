@@ -388,7 +388,11 @@ public:
     double lattice_motion()const;
     double plastic_work(int id)const;
     bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
-    bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
+    // Nothing is left to carry a load: every block of the body has gone, or
+    // the last few have no sound tie between them. Those are loose chips.
+    bool exhausted() const {
+        return volumes_[Keel].lost==MaterialGrid::size || (volumes_[Keel].lost && parts_[Keel].integrity()<=0.);
+    }
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
     void water_impulse(int side,Vec point,Vec local);
     void suppress(int engine);

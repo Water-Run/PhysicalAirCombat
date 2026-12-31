@@ -996,7 +996,7 @@ void World::separate(AircraftSlot& a,double fraction) {
        empty_unbacked_tank(body,hull,a.structure.volume(Keel),cells,origin,liquid,debris,a.id):std::nullopt)
         velocity=*freed;
     else{
-        const double held=std::min(a.tank_support,held_share(a.structure,cells,debris,a.id));
+        const double held=std::min(a.tank_support,held_share(a.structure,cells));
         if(held>=a.tank_support)return;
         spilled=std::min(liquid*(1.-held/a.tank_support),body.mass-.01);
         a.tank_support=held;

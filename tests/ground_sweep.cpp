@@ -62,7 +62,9 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
             drift+=travel.y-vertical*world.step_dt;
             // Parting a tumbling wreck moves the mass centre along it, so
             // the reported point changes speed by omega times the shift.
-            split+=after.velocity.y-after.point_velocity(anchor).y;
+            // Only the spin from before the parting does that. A spin which the
+            // same step adds is a real change of motion, not of reference.
+            split+=before.point_velocity(after.mass_center).y-before.velocity.y;
             run.vertical_drift=std::max(run.vertical_drift,std::abs(drift));
         }
         const auto& f=aircraft.flight;
@@ -87,9 +89,7 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         }
         run.integral+=depth*fixed_dt;
         if(depth>.10)++run.deep;
-        // The sum goes stale as the remnant tumbles on, so it may only lower
-        // the reading. A remnant that still descends has not been thrown up.
-        if(run.peak>0.)run.up=std::max(run.up,std::min(f.climb_mps,f.climb_mps-split));
+        if(run.peak>0.)run.up=std::max(run.up,f.climb_mps-split);
     }
     return run;
 }
@@ -128,7 +128,7 @@ int main(int argc,char** argv){
                  <<" penetration_m_s "<<integral<<" vertical_drift_m "<<drift<<'\n';
         // Regression bounds for this test matrix, not input to the solver.
         // The former one-sided plateau produced 1.17 m and 454 deep steps.
-        passed &= worst<.60 && deep*360<350*hz && up<14. && integral<.34;
+        passed &= worst<.60 && deep*360<350*hz && up<12. && integral<.34;
         // A residual can compress a skin cell but cannot climb tens of
         // metres by repositioning its origin against the closing speed.
         passed &= drift<.30;
