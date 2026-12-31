@@ -1102,14 +1102,11 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
 
 void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
     if(a.end==End::shattered)return;
-    if(!a.alive()){
-        const bool on_surface=a.flight.wow;
-        const double sink=-a.flight.climb_mps;
-        const double before_work=a.contact_energy;
-        std::array<bool,max_engines> running{};
-        for(int i=0;i<a.spec.engine_count;++i)running[i]=a.flight.engines[i].running;
-        a.advance_free_body(ground,mission);
-        for(int i=0;i<a.spec.engine_count;++i)if(running[i]!=a.flight.engines[i].running)
+    const auto& previous=staged.previous;
+    if(staged.loose){
+        const bool on_surface=previous.wow;
+        const double sink=-previous.climb_mps;
+        for(int i=0;i<a.spec.engine_count;++i)if(previous.engines[i].running!=a.flight.engines[i].running)
             record(a.flight.engines[i].running?"engine_on":"engine_off",a,-1,i,0.,Weapon::none,{},1.);
         if(!on_surface && a.flight.wow && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.27*hz))))) {
             const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
@@ -1117,13 +1114,12 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
             const auto point=measured?a.surface_work.point:a.impact_site;
             record(a.water_contact?"water":"impact",a,-1,part,std::max(0.,sink),
                    Weapon::none,a.frame().world(point).added_to(a.geo()));
-            history.back().deposited=std::max(0.,a.contact_energy-before_work);
+            history.back().deposited=std::max(0.,a.contact_energy-staged.contact_work);
             a.last_scrape=tick;
         }
         separate(a,1.);
         return;
     }
-    const auto& previous=staged.previous;
     if(staged.failed){
         a.flight=previous;
         a.enter_wreck(End::invalid);
@@ -1789,9 +1785,9 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     for(auto& actor:slots)static_contact(*actor);
     // Contacts between bodies were settled above. From here on an aircraft
-    // reads only its own state, whether or not others are wrecks by now.
+    // or a wreck reads only its own state.
     const bool parallel=jobs && jobs->size() &&
-        std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->alive();})>1;
+        std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->end!=End::shattered;})>1;
     if(pending_.size()!=slots.size())pending_.resize(slots.size());
     auto prepare=[&](unsigned index){
         auto& a=*slots[index];
@@ -1799,8 +1795,15 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         for(int i=0;i<part_count;++i)p.fires[i]=a.structure.part(i).fire;
         p.masks=a.cabin.released;
         p.failed=false;
-        if(!a.alive())return;
+        p.loose=!a.alive();
+        if(a.end==End::shattered)return;
         p.previous=a.flight;
+        p.contact_work=a.contact_energy;
+        if(p.loose){
+            a.advance_free_body(ground,mission);
+            if(!parallel)a.resolve_free_body();
+            return;
+        }
         a.commands.stores_kg=a.avionics.weight();
         try {
             if(parallel)a.advance_motion(mission,ground);
@@ -1813,7 +1816,8 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         for(unsigned i=0;i<slots.size();++i)prepare(i);
         jobs->for_each(unsigned(slots.size()),[&](unsigned index){
             auto& state=pending_[index];
-            if(state.failed || !slots[index]->alive())return;
+            if(slots[index]->end==End::shattered || state.failed)return;
+            if(state.loose){slots[index]->resolve_free_body();return;}
             try {slots[index]->resolve_structure();}
             catch(const std::exception&){state.failed=true;}
         });

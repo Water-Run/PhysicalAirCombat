@@ -392,6 +392,7 @@ struct AircraftSlot {
     Vec impact_site{},impact_normal{},entry_velocity{};
     // Preserve the sample that acted over the last integration interval.
     std::optional<WeatherSample> air_sample;
+    Structure::AirLoads residual_flow{};
     Windscreen windscreen;
     int impact_part=-1;
     int last_scrape=-100, last_collision=-100;
@@ -450,7 +451,9 @@ struct AircraftSlot {
     void enter_wreck(End why);
     void absorb(int part,Vec point,Vec local_normal,double joules);
     void ground_load(int part,const Patch&,Vec local_impulse);
+    // Motion and contacts of a wreck, then its material and equipment.
     void advance_free_body(Terrain&,const Mission&);
+    void resolve_free_body();
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     DamageEffects failures() const;
     void command(std::string_view key,double value,bool apply=true);
@@ -639,7 +642,8 @@ private:
     struct LoadStep {
         FlightState previous;
         std::array<double,part_count> fires;
-        bool masks,failed;
+        double contact_work;
+        bool masks,failed,loose;
     };
     std::vector<LoadStep> pending_;
     void advance_actor(AircraftSlot&,const LoadStep&);

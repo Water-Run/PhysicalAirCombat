@@ -948,7 +948,14 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     // Transmit the shaft couple to the mounts once. The aerodynamic
     // instrument above reports airframe loads without engine reactions.
     for(int i=0;i<spec.engine_count;++i)flow.moment[engine_part(i)].z+=shaft_torque[i];
-    structure.residual(f,systems.state(),flow,&elastic);
+    residual_flow=flow;
+}
+
+// Reads and writes this aircraft alone, like resolve_structure().
+void AircraftSlot::resolve_free_body(){
+    auto& f=flight;
+    auto controls=systems.state().controls;
+    structure.residual(f,systems.state(),residual_flow,&elastic);
     // The residual solve has just rebuilt the deformed material rails.
     // Carry their actual positions into telemetry and the lever arm of
     // any subsequent release. No second FDM force is applied here.
