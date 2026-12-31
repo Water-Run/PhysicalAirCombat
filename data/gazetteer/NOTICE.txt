@@ -1,0 +1,19 @@
+Lists of airfields, bridges, landmarks, main roads and coast features.
+
+bridges.csv, landmarks.csv, roads.csv, coast.csv and the runway ends in
+airfields.csv contain information from OpenStreetMap, made available under the
+Open Database License 1.0. (c) OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+Provincial extracts of 2026-12-25 by Geofabrik, https://download.geofabrik.de/
+The boundaries of 28 coastal districts that these extracts cut off came from
+the Overpass API on 2026-12-31, under the same licence.
+
+Published runway sizes and airfield identifiers in airfields.csv: OurAirports,
+public domain, https://ourairports.com/data/
+
+Directions and sideways offsets quoted in runway-notes.json were measured on
+the ESA WorldCover 2021 composite of Copernicus Sentinel-2 data, CC BY 4.0.
+https://esa-worldcover.org/en/data-access
+
+Regional names follow the source and do not express a position on any boundary.
+The model column is measured from the scenery in this repository.
