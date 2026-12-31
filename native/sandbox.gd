@@ -2,6 +2,7 @@
 extends Control
 ## Local trial editor. It changes initial conditions only. Slots, structures
 ## and contacts are the same ones the free flight session uses.
+const ZONES=preload("res://ephemeris.gd")
 const C=preload("res://carbon.gd")
 const SPD=preload("res://airspeed_units.gd")
 const SPEED_TITLES:={"testSpeed":"真空速","testPeerSpeed":"对象机真空速","testRelative":"相对速度"}
@@ -568,7 +569,7 @@ func _environment_controls(w:float,half:float,right:float,row:float)->float:
     return 134.
 
 func _clock_value()->String:
-    var seconds:=clampi(roundi(draft.hour*3600.),0,86399)
+    var seconds:=ZONES.wall_seconds(draft.hour,bases[draft.runway])
     return "%02d:%02d:%02d"%[seconds/3600,seconds/60%60,seconds%60]
 
 func _change_clock(input:LineEdit)->void:
@@ -583,7 +584,7 @@ func _change_clock(input:LineEdit)->void:
         seconds+=int(parts[i])*[3600,60,1][i]
     if valid:
         settings.get_node("TrialTimeMode").text="时刻 · 自定"
-        _value("hour",seconds/3600.)
+        _value("hour",ZONES.civil_hour(seconds,bases[draft.runway]))
     input.text=_clock_value()
 
 func _follow_plan()->void:

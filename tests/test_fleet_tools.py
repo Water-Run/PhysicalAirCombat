@@ -24,6 +24,29 @@ def node(name, parent=-1, part=0):
     return dict(name=name, parent=parent, part=part, props={}, absolute=pose(), local=pose())
 
 
+class Planforms(unittest.TestCase):
+    def test_wing_area_matches_reference(self):
+        """Cross-check two independent columns of the table.
+
+        The rib stack comes from root chord, taper and sweep. The reference
+        area is entered separately. Swapped or mistyped columns show up as a
+        wing many times larger than its own reference.
+        """
+        for name, a in json.loads((ROOT/"data/fleet.json").read_text("utf8")).items():
+            ribs = a["plan"]["ribs"]
+            chord = [r[2]-r[1] for r in ribs]
+            exposed = sum((q[0]-p[0])*(c+d)/2. for p, q, c, d in zip(ribs, ribs[1:], chord, chord[1:]))
+            gross = 2.*(exposed+ribs[0][0]*chord[0])
+            with self.subTest(aircraft=name):
+                self.assertLess(chord[-1], chord[0]*1.001)
+                self.assertGreater(gross/a["area_m2"], .7)
+                # A variable wing is stored swept forward, and a glove or
+                # body section counts here but not in every reference.
+                self.assertLess(gross/a["area_m2"], 1.6)
+                if "taper" in a:
+                    self.assertTrue(.05 <= a["taper"] <= 1.01 and 0. <= a["wing_sweep"] <= 75., a["taper"])
+
+
 class Crossings(unittest.TestCase):
     def setUp(self):
         self.nodes = [node("skin"), node("wheel", part=14), node("tyre", 1, 14),

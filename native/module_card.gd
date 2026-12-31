@@ -177,6 +177,16 @@ func _title(designation:String,nickname:String,h:float)->void:
         Vector2(alias_width,secondary.get_height(small))))
     _text(nickname,point,small,C.INK)
 
+# One optical height for wide wordmarks and tall emblems, never stretched.
+# Drawing commands do not keep the texture alive, so the card holds it.
+var mark:Texture2D
+var mark_bounds:=Rect2()
+func _mark_rect()->Rect2:
+    var pixels:=mark.get_size()
+    var height:=minf(24. if pixels.x/pixels.y<5. else 19.,132.*pixels.y/pixels.x)
+    var width:=height*pixels.x/pixels.y
+    return Rect2(37.,35.5-height*.5,width,height)
+
 func _draw()->void:
     var h:=size.y-(138. if expanded else 46.)
     var width:=size.x
@@ -185,7 +195,16 @@ func _draw()->void:
     draw_texture_rect(shade,Rect2(0,fade_at,width,h-fade_at),false)
     draw_rect(Rect2(0,h,width,size.y-h),C.BASE)
     var maker:=NAMES.maker(choice) if not zone else str(MAKE.get(choice,choice))
-    if display_left>94.+C.font(1).get_string_size(maker,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x:
+    var maker_width:=C.font(1).get_string_size(C.UI.text(maker),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+    mark=NAMES.maker_mark(choice) if not zone else null
+    mark_bounds=_mark_rect() if mark!=null else Rect2()
+    if mark!=null and display_left<=mark_bounds.end.x+27.+maker_width:
+        mark=null
+        mark_bounds=Rect2()
+    if mark!=null:
+        draw_texture_rect(mark,mark_bounds,false,C.INK)
+        _text(maker,Vector2(mark_bounds.end.x+14.,41.),16,C.INK,1)
+    elif display_left>94.+maker_width:
         draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
         _text(maker,Vector2(81.,41.),16,C.INK,1)
     var title:=NAMES.STRAIT_TITLE if zone else NAMES.alias(choice,naming)

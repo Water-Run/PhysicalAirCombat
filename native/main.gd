@@ -165,8 +165,9 @@ func _ready()->void:
     add_child(forecast_service)
     forecast_service.received.connect(_forecast_arrived)
     live_weather=preferences.live_weather and (not script_test or arguments.has("--qa-weather")) and not quick and not arguments.has("--offline")
-    auto_hour=(not script_test or arguments.has("--qa-weather")) and not quick
-    if live_weather:_local_clock()
+    # An hour given on the command line is a chosen start, like a loaded plan.
+    auto_hour=(not script_test or arguments.has("--qa-weather")) and not quick and not Array(arguments).any(func(item):return item.begins_with("--hour="))
+    if auto_hour:_local_clock()
     _loading("正在加载飞行数据")
     if script_test and DisplayServer.get_name()!="headless":
         RenderingServer.frame_post_draw.connect(_loading_capture)
@@ -534,6 +535,10 @@ func _menu(booting:=false)->void:
     home.section=9 if not booting and run_config.get("sandbox",0)>0 and not home.trial.is_empty() else 0
     home.model=selection.aircraft
     home.display=0
+    if auto_hour:
+        _local_clock()
+        home.time_of_day=selection.hour
+        preview_air.merge({"hour":selection.hour,"day":selection.day},true)
     home.redraw_page()
     home.show()
     _preview(home.model,0)
@@ -574,8 +579,10 @@ func _pick_view()->void:
     if preferences.scene_location==0 or int(selection.scenario)==3 or HOME.START_PROFILE.selected(selection)!="standard":_station_view()
     preview_air=selection.duplicate(true)
 
-func _local_clock()->void:
-    var now:=Time.get_unix_time_from_system()+28800.
+func _local_clock(unix_seconds:float=-1.)->void:
+    # Every start on the chart keeps UTC+08 civil time. Weather may be manual
+    # while the clock still follows the present at the chosen place.
+    var now:=(Time.get_unix_time_from_system() if unix_seconds<0. else unix_seconds)+28800.
     selection.day=floori(now/86400.)
     selection.hour=float(floori(fposmod(now,86400.)))/3600.
 
@@ -626,18 +633,20 @@ func _plan_changed(reason:String)->void:
     if reason in ["runway","scenario","restore","startPreset"] or (reason in ["hour","weather","aircraft"] and (int(selection.scenario)==3 or selection.has("startPreset"))):_station_view()
     if reason=="environment":
         live_weather=not live_weather
-        auto_hour=live_weather
+        # Going online returns to the present. Going manual keeps the clock
+        # as it was, following now or fixed at an hour somebody picked.
+        if live_weather:auto_hour=true
         preferences.live_weather=live_weather
         _save_settings()
     if reason=="hour":auto_hour=false
+    if reason=="restore":auto_hour=false
     if reason=="weather" or reason=="restore":
-        auto_hour=false
         live_weather=false
         preferences.live_weather=false
         _save_settings()
     if not live_weather:
         forecast_service.cancel()
-        if reason!="restore":FORECAST.clear(selection)
+        if reason not in ["restore","plan","aircraft"]:FORECAST.clear(selection)
     elif reason in ["environment","runway"]:_lookup()
     home.live=live_weather
     preview_air=selection.duplicate(true)
@@ -677,7 +686,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     bay.suspend()
     driver.preview(false)
     preview_model=""
-    if home.section not in [0,2,6,7]:return
+    if not home.shows_airframe():return
     run_config=_normalize(selection)
     if model!=selection.aircraft:HOME.FIT.clear(run_config)
     run_config.aircraft=model
@@ -687,6 +696,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     if home.section!=0:
         var activity:="hangar" if home.section!=6 else "stores"
         if home.section==2 and home.exhibit_fill>=0.:run_config.fuel=home.exhibit_fill
+        bay.set_site(fields[int(selection.runway)])
         bay.choose_backdrop(preferences.backdrop if home.section!=7 else 2)
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
             _notice("无法加载机型  "+HOME.LABELS.title(model))
@@ -849,7 +859,7 @@ func _launch_roster(plan:Dictionary,editor:Control)->void:
 func _start(restarting:=false)->void:
     if mode==State.OPENING:return
     if not restarting:
-        if live_weather and auto_hour:_local_clock()
+        if auto_hour:_local_clock()
         run_config=_normalize(selection)
         HOME.START_PROFILE.apply(selection,run_config)
         if run_config.get("airStart",{}).has("latitude"):
