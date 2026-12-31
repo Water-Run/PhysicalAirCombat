@@ -2009,14 +2009,11 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // predicted body must never run ahead of a frozen material grid.
         std::vector<StepFlows> flow(slots.size());
         LocalInterval local(intervals);
-        // Complete full pressure quanta, then the actual remainder of
-        // the enclosing step. Keep the existing cap and ground solver
-        // when they require a different subdivision.
-        const bool variable=intervals==requested;
-        const double quantum=variable?1./pair_rate:fixed_dt;
-        double elapsed=0.;
+        // Equal parts of the enclosing step. The flight model extrapolates
+        // from its previous step and takes it to have been as long as this
+        // one. Whole pressure quanta and a short remainder in turn (1/720 s
+        // and 1/2160 s at 540 Hz) put a climbing 737 off by 5 cm in 0.9 s.
         for(int i=0;i<intervals;++i){
-            if(variable)fixed_dt=i+1==intervals?duration-elapsed:quantum;
             const auto first_sequence=event_sequence;
             const auto existing=serial;
             airframe_step(true,jobs);
@@ -2024,9 +2021,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
             update_debris(existing);
             update_wreckage(existing);
             for(auto e=history.rbegin();e!=history.rend() && e->sequence>first_sequence;++e)
-                e->fraction=variable?saturate((elapsed+fixed_dt*e->fraction)/duration):
-                                     (i+e->fraction)/intervals;
-            elapsed+=fixed_dt;
+                e->fraction=(i+e->fraction)/intervals;
         }
         for(size_t k=0;k<slots.size();++k)flow[k].publish(*slots[k],duration);
     }

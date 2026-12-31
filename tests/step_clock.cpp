@@ -81,6 +81,36 @@ void initial_pose(Terrain& terrain,int hz){
     std::cout<<hz<<" Hz, position error "<<placement_error<<" m, approach samples "<<samples<<'\n';
 }
 
+// An aircraft that is only passed, and not touched, must fly as if it were
+// alone. The approach refines the step to at least 720 Hz, so the reference
+// is a lone flight at that rate. A refined step may not alter the trajectory.
+struct Climb {double own,peer;int samples;};
+Climb climb(Terrain& terrain,int hz,double offset){
+    auto m=crossing(hz,offset,1.);
+    m.test.peer->aircraft="B737-800";
+    World w("data/fdm",terrain,m);
+    const double own=w.at(0).flight.altitude_m,peer=w.at(1).flight.altitude_m;
+    int samples=0;
+    for(int k=0;k<hz*9/10;++k){
+        w.step();
+        samples=std::max(samples,int(w.at(0).systems.state().supply_samples));
+    }
+    check(w.at(0).last_collision<0 && w.at(1).last_collision<0,"passing aircraft touched");
+    return {w.at(0).flight.altitude_m-own,w.at(1).flight.altitude_m-peer,samples};
+}
+void passed_by(Terrain& terrain){
+    const auto alone=climb(terrain,720,4000.);
+    check(alone.samples==1,"lone flight charged for an unrelated contact");
+    for(int hz:{240,360,480,540,600,660,720}){
+        const auto near=climb(terrain,hz,30.);
+        std::cout<<hz<<" Hz, passed by: F-15C "<<near.own-alone.own<<" m, B737-800 "
+                 <<near.peer-alone.peer<<" m, samples "<<near.samples<<'\n';
+        check(hz==720 || near.samples>1,"approach did not refine the step");
+        check(std::abs(near.own-alone.own)<.01 && std::abs(near.peer-alone.peer)<.01,
+              "a passing aircraft altered the climb");
+    }
+}
+
 void trace(Terrain& terrain,int hz,double offset,double phase,double lead){
     World w("data/fdm",terrain,crossing(hz,offset,lead));
     const auto& a=w.at(0);
@@ -131,6 +161,9 @@ int main(int argc,char** argv){
                         trace(terrain,hz,gap,phase,1.+phase/hz);
                 }
             }
-        }else for(int hz:clocks)initial_pose(terrain,hz);
+        }else{
+            for(int hz:clocks)initial_pose(terrain,hz);
+            passed_by(terrain);
+        }
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }
