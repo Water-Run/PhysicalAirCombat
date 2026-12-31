@@ -86,6 +86,7 @@
 | 逐机记录 | [歼-10A](firebird.md) · [三叉戟 1E](trident.md) · [歼-8I](shenyang.md) · [经国号](chingkuo.md) · [图-154M](tupolev.md) · [A340-313](a340-gear.md) · [米格、歼-12 与 F-15C 等机型](geometry.md) |
 | 地图、地物和机场 | [海峡地景](terrain.md) · [近岸水域与地基](coast.md) · [铁路、地铁与轻轨](railways.md) · [道路与桥隧](transport.md) · [机场和照片](airfields.md) |
 | 跨进程与协作 | [房间服务与角色](../server/README.md) · [命令和 MCP](console.md) · [飞行问答、附图与数据范围](flight-agent.md) |
+| 机模与地景组件 | [启动器、组件包与导入](modules.md) |
 | 参与开发 | [构建与复现](build.md) · [架构与目录](architecture.md) · [开源依赖](../third_party/README.md) · [开发记录](development-log.md) · [交接入口](HANDOFF.md) · [需求索引](requirements/inputs.md) |
 
 ## 地图、座舱与量测
