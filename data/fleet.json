@@ -928,7 +928,7 @@
     ],
     "nose_m": -21.90577,
     "contact_m": [
-      3.958,
+      3.959,
       -16.5955,
       1.3845,
       3.365
@@ -1147,7 +1147,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.46,
+    "reference_compression_m": 0.461,
     "box_height_m": 3.61,
     "plan": {
       "division": 4,
@@ -1599,7 +1599,7 @@
     ],
     "nose_m": -31.39656,
     "contact_m": [
-      5.582,
+      5.58,
       -23.6467,
       1.9533,
       5.5
@@ -1818,7 +1818,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.544,
+    "reference_compression_m": 0.542,
     "box_height_m": 5.15,
     "plan": {
       "division": 4,
@@ -6251,7 +6251,7 @@
     ],
     "nose_m": -7.85748,
     "contact_m": [
-      1.926,
+      1.928,
       -4.9155,
       0.4945,
       2.629
@@ -6438,7 +6438,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.318,
+    "reference_compression_m": 0.32,
     "box_height_m": 1.72,
     "plan": {
       "division": 3,
@@ -7854,7 +7854,7 @@
     ],
     "nose_m": -24.475,
     "contact_m": [
-      4.496,
+      4.498,
       -16.0109,
       1.2051,
       2.21
@@ -8073,7 +8073,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.478,
+    "reference_compression_m": 0.48,
     "box_height_m": 4.13,
     "plan": {
       "division": 4,

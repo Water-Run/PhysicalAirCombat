@@ -57,7 +57,7 @@ B707-320B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 B707-320B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B707-320B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B707-320B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
-B707-320B,gear,static_compression,0.46,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B707-320B,gear,static_compression,0.461,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 B707-320B,gear,wheelbase,17.98,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,
 B707-320B,gear,wheel_track,6.73,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,
 B707-320B,gear,nose_to_main,23.29,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,机头到前轮 5.31 加前后轮距 17.98
@@ -91,7 +91,7 @@ B747-400,gear,nose_wheel_radius,0.622,m,published,波音 D6-58326-1 Rev F 7.2 �
 B747-400,gear,main_wheel_radius,0.622,m,published,波音 D6-58326-1 Rev F 7.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,轮胎 H49×19.0-22，外径 49 英寸
 B747-400,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B747-400,gear,tyre_pressure,13.8,bar,published,波音 D6-58326-1 Rev F 7.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,前轮、主轮均为 200 psi
-B747-400,gear,static_compression,0.544,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B747-400,gear,static_compression,0.542,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 B747-400,gear,wheelbase,25.6,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,到四条主起的几何中心。到翼下主起 24.07，机身主起再靠后 3.07
 B747-400,gear,wheel_track,11,m,published,波音 D6-58326-1 Rev F 7.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,翼下主起。机身主起 3.84，程序每侧只有一个主轮触地点
 B747-400,gear,nose_to_main,33.35,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,机头到前轮 7.75
@@ -316,7 +316,7 @@ A-10A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 A-10A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
-A-10A,gear,static_compression,0.318,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A-10A,gear,static_compression,0.32,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 A-10A,gear,wheelbase,5.41,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,213 英寸
 A-10A,gear,wheel_track,5.258,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,207 英寸
 A-10A,gear,nose_to_main,8.352,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-40，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,27.4 英尺，全长与本型相同
@@ -374,7 +374,7 @@ B-1B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 B-1B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
-B-1B,gear,static_compression,0.478,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B-1B,gear,static_compression,0.48,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 B-1B,gear,wheelbase,17.216,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,677.8 英寸
 B-1B,gear,wheel_track,4.42,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,174 英寸；ETL 图 C-1 为 14.5 英尺
 B-1B,gear,nose_to_main,,m,missing,,,公开资料未查到
