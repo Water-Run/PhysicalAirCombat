@@ -1,0 +1,58 @@
+id,air_kg_s,pressure_ratio,turbine_k,dry_kg,spools,gas_probe,read_from,fitted
+JT3D-3B,226.8,13.6,1150,2089,2,exit,Wikipedia: Pratt & Whitney JT3D,pressure_ratio
+CFM56-7B26,340,32.7,1550,2366,2,between,Wikipedia: CFM International CFM56,air_kg_s turbine_k
+CF6-80C2,802,30.4,1590,4300,2,between,Wikipedia: General Electric CF6,turbine_k dry_kg
+CFM56-5B4,420,32.6,1550,2381,2,between,Wikipedia: CFM International CFM56,air_kg_s turbine_k
+CFM56-5C4,483,38.3,1580,2644,2,between,Wikipedia: CFM International CFM56,turbine_k
+J47-GE-19,41.7,5.35,1144,1158,1,exit,Wikipedia: General Electric J47,turbine_k
+J47-GE-25,45,5.5,1160,1202,1,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+TF33-P-3,204,13,1150,1770,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+F101-GE-102,,26.8,1672,1988,2,between,Wikipedia: General Electric F101,
+J57-P-21,74.8,11.5,1144,2347,2,exit,Wikipedia: Pratt & Whitney J57,
+J79-GE-11A,74,12.4,1205,1615,1,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+J75-P-19W,116.1,12.5,1160,2313,2,exit,Wikipedia: Pratt & Whitney J75,turbine_k
+TF30-P-100,117.9,20,1450,1808,2,exit,Wikipedia: Pratt & Whitney TF30,pressure_ratio turbine_k
+F100-PW-220,103.4,25,1672,1467,2,between,Wikipedia: Pratt & Whitney F100,turbine_k
+F110-GE-129,122.4,30.7,1783,1778,2,between,Wikipedia: General Electric F110,
+F110-GE-400,122.4,30.4,1700,1897,2,between,Wikipedia: General Electric F110,turbine_k
+J79-GE-17,77,13.5,1205,1740,1,exit,Wikipedia: General Electric J79,
+J85-GE-13,20,6.8,1200,271,1,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+J85-21,24,8.3,1250,310,1,exit,Wikipedia: General Electric J85,
+TF41-A-2,117,20,1450,1593,2,exit,Wikipedia: Allison TF41,turbine_k
+J52-P-6A,54,12.8,1120,933,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+TF34-GE-100,151,20,1498,670,2,between,Wikipedia: General Electric TF34,air_kg_s pressure_ratio turbine_k
+F118-GE-101,,35,1700,1452,2,between,Wikipedia: General Electric F118,turbine_k
+J58-P4,136.1,8.8,1366,2722,1,exit,Wikipedia: Pratt & Whitney J58,turbine_k
+F404-F1D2,66.2,26,1600,785,2,exit,Wikipedia: General Electric F404,turbine_k dry_kg
+F404-GE-100,70,26,1620,1035,2,exit,Wikipedia: General Electric F404,turbine_k dry_kg
+F404-GE-400,66.2,26,1600,1035,2,exit,Wikipedia: General Electric F404,turbine_k
+R25-300,67.9,9.5,1313,1212,2,exit,Wikipedia: Tumansky R-25,air_kg_s
+R13-300,66,8.9,1278,1205,2,exit,Wikipedia: Tumansky R-13,air_kg_s
+AL31F,112,23,1665,1520,2,exit,Wikipedia: Saturn AL-31,
+AL31FN,112,23,1665,1520,2,exit,Wikipedia: Saturn AL-31 (AL-31F),air_kg_s pressure_ratio turbine_k dry_kg
+R35-300,110,13,1450,1765,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+R15BD-300,144,4.75,1215,2454,1,exit,Wikipedia: Tumansky R-15,air_kg_s
+D30F6,150,21.2,1660,2416,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+R29B-300,105,12.9,1356,1880,2,exit,Wikipedia: Tumansky R-29,
+RD-33,75.5,21,1680,1055,2,exit,Wikipedia: Klimov RD-33,
+RD33MK,82,21.5,1720,1145,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+RD36-51A,274,16.1,1355,3900,1,exit,Wikipedia: Kolesov RD-36,air_kg_s turbine_k
+RD7M2,,11,1130,3750,1,exit,Wikipedia: Dobrynin RD-7,turbine_k
+NK25,343,25.9,1597,3575,3,exit,Wikipedia: Kuznetsov NK-25,air_kg_s
+M53P2,92,9.8,1600,1515,1,exit,Wikipedia: Snecma M53,
+TFE1042-70,,19.4,1617,617,2,exit,Wikipedia: Honeywell/ITEC F124,dry_kg
+WP13F,66,8.9,1278,1201,2,exit,Wikipedia: Tumansky R-13,air_kg_s pressure_ratio turbine_k dry_kg
+WP13A,66,8.9,1278,1211,2,exit,Wikipedia: Tumansky R-13,air_kg_s pressure_ratio turbine_k dry_kg
+WP7B,66,8.9,1228,1124,2,exit,Wikipedia: Tumansky R-11,pressure_ratio turbine_k dry_kg
+WP6A,,7.14,1133,725,1,exit,Wikipedia: Tumansky RD-9,pressure_ratio turbine_k dry_kg
+WP6B,,7.14,1133,725,1,exit,Wikipedia: Tumansky RD-9,pressure_ratio turbine_k dry_kg
+WS9,92.5,20,1440,1856,2,exit,Wikipedia: Rolls-Royce Spey,pressure_ratio turbine_k
+WP5A,48,4.5,1150,872,1,exit,Wikipedia: Klimov VK-1,air_kg_s pressure_ratio turbine_k
+D30KP2,269,20.1,1427,2305,2,exit,Wikipedia: Soloviev D-30,air_kg_s
+D30KU154-II,264,17.1,1336,2305,2,exit,Wikipedia: Soloviev D-30,air_kg_s
+Trent-970B-84,1220,38,1800,6246,3,between,Wikipedia: Rolls-Royce Trent 900,turbine_k
+JT8D-15A,146,16.5,1277,1549,2,exit,Wikipedia: Pratt & Whitney JT8D,air_kg_s pressure_ratio turbine_k dry_kg
+F110-IHI-129,122.4,30.7,1783,1778,2,between,Wikipedia: General Electric F110 (-129),
+AL-21F-3,104,14.75,1373,1700,1,exit,Wikipedia: Lyulka AL-21,air_kg_s
+Spey511-5,94,18.4,1300,1120,2,exit,,air_kg_s pressure_ratio turbine_k dry_kg
+Avon301R,,7.45,1200,1310,1,exit,Wikipedia: Rolls-Royce Avon,turbine_k

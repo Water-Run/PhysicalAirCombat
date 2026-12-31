@@ -6,6 +6,7 @@ CG (x aft, y right, z up). All table ordinates without published provenance
 are game model estimates. See docs/flight-model.md for the calibration plan.
 """
 import argparse
+import csv
 import math
 import fleet
 import gear as landing_gear
@@ -95,9 +96,10 @@ def engine(name, spec):
         ("bypassratio", spec["bypass"]), ("tsfc", spec["tsfc"]), ("atsfc", spec["atsfc"]),
         ("ignitionn1", 8), ("ignitionn2", 24),
         ("idlen1", spec["idle_n1"]), ("idlen2", spec["idle_n2"]),
-        ("maxn1", 100), ("maxn2", 100), ("n1spinup", 2.15),
-        ("n2spinup", spec["spinup_rate"]), ("n1startrate", 3.4),
-        ("n2startrate", spec["start_rate"]), ("n1spindown", 3.5), ("n2spindown", 4.5),
+        ("maxn1", 100), ("maxn2", 100),
+        # Dynamics turns both shafts from their power balance (rotor.hpp).
+        # The rates built into the turbine must not move them as well.
+        ("n1spinup", 0), ("n2spinup", 0), ("n1startrate", 0), ("n2startrate", 0),
         ("augmented", int(spec["wet_kn"]>spec["mil_kn"]+.01)), ("augmethod", 2), ("injected", 0),
     ]:
         child(e, tag, value)
@@ -105,6 +107,8 @@ def engine(name, spec):
             [.5, .009, .007, .006, .004, .003, .002, 0],
             [1, -.018, -.014, -.011, -.008, -.005, -.004, -.002],
             [2.5, -.043, -.038, -.026, -.016, -.012, -.007, -.003]]
+    for label in ("N1SpoolUp", "N1SpoolDown", "N2SpoolUp", "N2SpoolDown"):
+        child(child(e, "function", name=label), "value", 0)
     for label, table in [("IdleThrust", idle), ("MilThrust", spec["mil"]), ("AugThrust", spec["wet"])]:
         # The rating holds at the nominal installed intake. Dynamics writes
         # the live ratio to that state for each engine on every step.
@@ -497,6 +501,22 @@ def validate_service(profiles):
             raise ValueError(f"{name} needs positive flight hours, an estimate flag and a source in data/service.json")
 
 
+def rotor_fits(engines):
+    """The cycle point behind every jet engine's shaft dynamics."""
+    with (DATA/"rotors.csv").open(encoding="utf8",newline="") as source:
+        rows={r["id"]:r for r in csv.DictReader(source)}
+    out=["// SPDX-License-Identifier: GPL-3.0-or-later",
+         "// Generated from data/rotors.csv by tools/aircraft.py.","constexpr Fit fits[] = {"]
+    for name,spec in engines.items():
+        if spec["drive"]!="jet":continue
+        r=rows[name]
+        numbers=[float(r["air_kg_s"] or 0),float(r["pressure_ratio"]),float(r["turbine_k"]),float(r["dry_kg"]),
+                 int(r["spools"]),spec["bypass"],1000.*spec["mil_kn"],spec["tsfc"],spec["idle_n1"],spec["idle_n2"]]
+        out.append('    {"'+name+'", '+", ".join(map(val,numbers))+", "+
+                   str(spec["wet_kn"]>spec["mil_kn"]+.01).lower()+", "+str(r["gas_probe"]=="between").lower()+"},")
+    return "\n".join(out+["};",""])
+
+
 def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
@@ -553,6 +573,7 @@ def generate():
             if key != "hinge":
                 pivots.append(f"inline constexpr double {piece}_{key}={value};")
     yield ROOT/"src/aircraft/eagle.inc","\n".join(pivots+["}",""])
+    yield ROOT/"src/aircraft/rotors.inc",rotor_fits(engines)
     yield MODEL / "engine/axial.xml", xml(ET.Element("direct", name="Axial"))
     for name, spec in engines.items():
         if spec["drive"]!="jet":

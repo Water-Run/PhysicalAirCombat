@@ -150,8 +150,7 @@ def jet_maps(spec):
             out.append(row)
         return out
     spec.update(atsfc=round(1.68+.37*spec['tsfc'],4),idle_n1=27 if bypass>2 else 36,
-                idle_n2=58,spinup_rate=round(max(2.55,4.61-.194*bypass),3),
-                start_rate=3.09 if bypass<2 else 2.07,mil=table(False),wet=table(True))
+                idle_n2=58,mil=table(False),wet=table(True))
 
 
 def unit_fit(spec,point,index):
@@ -196,8 +195,8 @@ def generate(original,power):
             jet_maps(spec)
             if spec["id"]=="R13-300":
                 # Nominal dry/cruise and full wet consumption, kg/(kgf h).
-                # Run-up times and part-power slopes are fitted separately.
-                spec.update(atsfc=2.25,idle_n1=34.,idle_n2=57.5,spinup_rate=4.25,start_rate=2.96)
+                # Part-power slopes are fitted separately.
+                spec.update(atsfc=2.25,idle_n1=34.,idle_n2=57.5)
         power[spec["id"]]=spec
     rows=list(read("fleet.csv"))
     count_before=len(original)
