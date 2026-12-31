@@ -852,10 +852,10 @@ func _preview_frame()->bool:
         studio.subject=pose.id
     studio.frame=initial
     studio.rig.load_field(runtime.skin_field(0))
-    studio.rig.pose(pose,0.,initial.state)
     # Trial paths use the lead's horizontal frame. Keep the solved bank
     # and pitch and remove only the lead's heading from both aircraft.
     studio.rig.basis=RIG.orientation([pose.angles[0],pose.angles[1],0.])
+    studio.rig.pose(pose,0.,initial.state)
     return true
 
 # Which body starts inside a building, a mast or a bridge.

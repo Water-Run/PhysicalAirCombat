@@ -162,7 +162,8 @@ export class DragonFinish {
   readonly frame=color("#3d4a4f",.515,.434);
   readonly steel=color("#69757e",.38,.791);
   readonly chrome=color("#c7d1d8",.19,.851);
-  readonly hot=[color("#807b70",.368,.745),color("#625958",.414,.765),color("#82715b",.397,.746)];
+  readonly casing=color("#96897a",.39,.78);
+  readonly hot=[color("#625f5b",.4,.745),color("#4c4a4b",.43,.765),color("#6b6258",.41,.746)];
   readonly dark=color("#383d45",.339,.657);
   readonly strut=color("#c1c1ae",.522,.37);
   readonly hub=color("#6d8477",.448,.363);

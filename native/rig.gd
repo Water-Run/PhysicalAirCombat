@@ -9,6 +9,7 @@ const PILOT_VIEW = preload("res://panel.gd")
 const GLASS=preload("res://shaders/glass.gdshader")
 const SKIN=preload("res://shaders/skin.gdshader")
 const TAIL_PROFILES=preload("res://tail_profiles.gd")
+const TYRE=preload("res://tyre_shape.gd")
 const STATIC_MODES:=[0,5,6,4]
 const STATIC_ICONS:=["color-palette","layers","pressure","windy"]
 const WIKI_MODES:=[0,5,1,2]
@@ -465,13 +466,25 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","door carriage","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","landing lamp","yoke grip"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
-        actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
+        actuators.append({"tyres":[],"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
             "leg":int(node.get_meta("leg",part-32 if part>=35 else part-13)),
             "follow":node.get_meta("followsWing",false),"extension":float(node.get_meta("extension",0.))})
+    var wheel:Dictionary=actuators.back() if label=="wheel" else {}
     for child in node.get_children():
         if child is Node3D:
             _index(child,in_duct,occupant,mechanism)
+    if label=="wheel" and node.has_meta("casing"):
+        # The baker measured bead and outer radius. The coats exist only now.
+        for face in node.find_children("*","MeshInstance3D",true,false):
+            if not face.get_meta("rubber",false):continue
+            var coat:=face.get_surface_override_material(0) as ShaderMaterial
+            if coat==null:continue
+            var axle:Vector3=TYRE.frame(node,face).affine_inverse().origin
+            var rim:Array=node.get_meta("casing")
+            coat.set_shader_parameter("casing",Vector4(axle.y,axle.z,rim[0],rim[1]))
+            coat.set_meta("axle",axle.x)
+            wheel.tyres.append(coat)
 
 func load_field(values:PackedFloat32Array)->void:
     var valid:=values.size()==64*64*4
@@ -983,10 +996,16 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "wheel":
                 var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
                 if travel_parts.size()==4 or parts.size()>35 or node.has_meta("leg"):
-                    # Keep the loaded radius vertical in the axle frame while
-                    # the tread turns. Older poses have no radial deflection.
-                    var ratio:=1.-float(travel_parts[1])/float(travel_parts[3]) if travel_parts.size()==4 and float(travel_parts[3])>0. else 1.
-                    node.basis=Basis.from_scale(Vector3(1.,ratio,1.))*Basis(Vector3.RIGHT,turn)
+                    # Only the rubber yields. The ground stays below the axle
+                    # while the tread turns. Older poses have no deflection.
+                    node.basis=Basis(Vector3.RIGHT,turn)
+                    var loaded:=travel_parts.size()==4 and float(travel_parts[3])>0. and float(travel_parts[1])>0.
+                    # Compression is measured along the body axis. The ground is
+                    # level whatever the attitude, so the tread takes its slope.
+                    var frame:=node.global_basis.orthonormalized()
+                    var height:=(float(travel_parts[3])-float(travel_parts[1]))*global_basis.orthonormalized().y.y if loaded else 0.
+                    for coat in action.tyres:
+                        coat.set_shader_parameter("footprint",TYRE.ground(frame.inverse()*Vector3.DOWN,height,coat.get_meta("axle",0.)))
                 else:node.rotation.x=turn
             "canopy hinge":PILOT_VIEW.cover_pose(node,base,p)
             "windshield wiper":PILOT_VIEW.wipe(node,base,p)

@@ -529,13 +529,13 @@ void exercise(const char* id) {
         gravity*spec.limit_g*spec.span_m*.074;
     for(int k=0;k<32;k++)s.update(state,sys,rupture);
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
-    // F-20's main trunnion lies in the torn wing, outside the keel.
-    // The other two samples keep their inboard bearing. Count every
+    // The main trunnions of the F-20 and F-5E lie in the torn wing, outside
+    // the keel. The MiG-29 keeps its inboard bearing. Count every
     // released ID exactly once, including the wheel when it left.
     std::array<int,part_count> notifications{};
     for(const auto& event:s.take_detached())++notifications[event.part];
     for(int part=0;part<part_count;++part){
-        const bool released=part==RootL || part==WingL || (spec.id=="F-20" && part==GearL);
+        const bool released=part==RootL || part==WingL || ((spec.id=="F-20" || spec.id=="F-5E") && part==GearL);
         test(notifications[part]==int(released),"missing, extra or repeated separation notification");
     }
     test(s.take_detached().empty(),"separation queue not drained");

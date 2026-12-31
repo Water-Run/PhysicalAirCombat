@@ -1,6 +1,6 @@
 {
   "F-20": {"parked_m": 1.64, "static_m": 0.254, "box_m": 1.64, "source": "fitted"},
-  "F-5E": {"parked_m": 1.458, "static_m": 0.252, "box_m": 1.57, "source": "fitted"},
+  "F-5E": {"parked_m": 1.458, "static_m": 0.25, "box_m": 1.57, "source": "fitted"},
   "MiG-29A": {"parked_m": 1.958, "static_m": 0.31, "box_m": 2.07, "source": "fitted"},
   "B707-320B": {"parked_m": 3.498, "static_m": 0.461, "box_m": 3.61, "source": "fitted"},
   "B737-800": {"parked_m": 3.124, "static_m": 0.418, "box_m": 3.35, "source": "fitted"},
