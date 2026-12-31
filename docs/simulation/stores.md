@@ -15,7 +15,7 @@
 | AIM-9B | 高爆破片 | 4.5 kg | [Sidewinder 分型表](https://www.designation-systems.net/dusrm/m-9.html)，B 型 |
 | AIM-9L、AIM-9M | 环形破片 | 9.4 kg | [美国空军](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/)和[分型表](https://www.designation-systems.net/dusrm/m-9.html)，WDU-17/B |
 | AIM-7M | 环形破片 | 40 kg | [美国空军](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/)和[Sparrow 分型表](https://www.designation-systems.net/dusrm/m-7.html)，M 型采用 WDU-27/B，与早期杆式型号分开 |
-| AIM-120 | 高爆破片 | 待核 | [美国海军](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168352/aim-120-advanced-medium-range-air-to-air-missile-amraam/)和[各批次差别](https://www.designation-systems.net/dusrm/m-120.html)，展品未指定批次 |
+| AIM-120A 参照展品（编码 16，持久化枚举仍为 `aim120`） | 高爆破片 | 待核 | [美国海军](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168352/aim-120-advanced-medium-range-air-to-air-missile-amraam/)和[各批次差别](https://www.designation-systems.net/dusrm/m-120.html)。界面标 `AIM-120A AMRAAM`：外形参照取 AIM‑120A（主图为 AIM‑120A 馆藏照，A/B 未截尖布局相同），但三维模型是通用训练展品骨架拟合（模型烘焙全长 3.493 m 对比公开 3.66 m），158 kg 为训练质量拟合，发射后使用共用抽象雷达弹参数而非批次实物参数 |
 | R-3S | 高爆破片 | 11.3 kg | [R-3 系列资料](https://weaponsystems.net/system/1536-Vympel%20R-3)和[型号对照](https://www.redstar.gr/index.php?Itemid=536&catid=474&id=2740&lang=en&option=com_content&view=article) |
 | R-60M | 杆式 | 3.5 kg | [R-60M 改型资料](https://missilery.info/missile/r60)和[米格-29 模拟手册](https://www.digitalcombatsimulator.com/upload/iblock/07d/elvkcoejb1qtqxs6f8xcci26elz0rga0/DCS%20MIG-29%20Flight%20Manual%20RU.pdf)交叉比对 |
 | R-73 | 杆式 | 8 kg | 参照[出口型目录](https://roe.ru/pdfs/pdf_287.pdf)和[航空产品目录的 R-73E 条目](https://www.bulletpicker.com/pdf/Rosoboronexport-Aerospace-Catalogue-2003.pdf#page=118) |

@@ -30,7 +30,7 @@
 
 ## 专项保留
 
-- **U1146 · 图 5**　复核游戏挂载预设。F‑15C 标准制空以 AIM‑120 为主，保留两枚 AIM‑7。对照 `src/stores.cpp`、配置页、挂点校验、重量、渲染与实际开场。其他机型另核，不覆盖玩家自定义模板。
+- **U1146 · 图 5（挂载构成已被 U1153 替代）**　原要求 F‑15C 标准制空以 AIM‑120 为主、保留两枚 AIM‑7。后续更正（U1153）改为 **AIM‑120 ×6 + AIM‑9 ×2**，并要求列出 AIM‑120 具体型号而非统称。现按 U1153 执行：AIM‑9 用已有具体型号 **AIM‑9M**（编码 3），AIM‑120 标为 **AIM‑120A 参照展品**（编码 16 不变），并公开模型拟合差异。
 - **U1150 · 图 9**　联机强制绑定和验证 2FA。由联机负责人处理客户端与服务端。覆盖首次绑定、已绑定验证、失败、取消及重连。只做弹窗不能关闭此项。
 - **旧项**　U1093 义序的影像、类别和时间需要先核实资料，U1095 米卡分型需要独立数据。可先查页面呈现问题，不能用改名代替数据补齐。
 
@@ -51,4 +51,7 @@
   - **剩余与已知边界**：
     - U977（08）保持未勾选：本轮只覆盖上述页面在三种分辨率、中英俄及 `content_scale_factor` 模拟缩放下的回归，未做全页面九语、真实系统高 DPI 与全量改前改后同尺寸截图配对。已记录未修的 420px 超窄 Wiki 页眉旧控件互相重叠（面包屑与返回键、`观察角度` 与 100% 缩放值），与试听按钮无关。
     - 键盘焦点：各按钮保留 `FOCUS_ALL` 默认焦点，未做逐键 Tab 导航截图。
-- **附带的 U1146（F‑15C 标准制空预设，不属原八行勾选）**：改动 `src/stores.cpp`（`set_loadout` 非靶场 `loadout==0` 为 `[16,16,16,16,6,6,16,16]`，即翼内/翼外与前机身挂点 6×AIM‑120，后机身角挂点 k=4,5 保留 2×AIM‑7）与 `tests/carried_stores.cpp`、`tests/test_interface.py` 预设断言；在 `--ui-batch-qa` 加了配置页站位、重量摘要（1392.0 kg）与 3D 挂载核对。近距制空、对地挂载、无外挂、靶场预设与自定义 `m.fit` 模板不变。验证：`PATH` 前置 MinGW 编译器运行时目录后 CTest **39/39 通过**，`carried_stores.gd` 705 项 0 失败，`loadout_ui.gd -- --qa` 通过，`flight`/`world`/`carried_stores` 均通过；Python `test_room.py`（16 项）、`test_settlements.py`（8 项）与 `npm run check` 通过。历史遗留的 `native/tests/wiki_review.gd` 仍引用旧提交 `17ebecfa` 已删的 `HistoryTab` 节点，本次未改动该旧测试。
+- **U1146 及后续更正 U1153（F‑15C 标准制空预设与 AIM‑120 型号标识，不属原八行勾选）**：U1146 原“保留两枚 AIM‑7”已被 U1153 替代（`audit-inputs.csv` 中 U1146 标为 `已替代`），此前提交 `fe2e9ccd` 的 AIM‑7 方案未发布即被取代。最终按 U1153 实现：
+  - `src/stores.cpp` 非靶场 `loadout==0` 预设为 `[16,16,3,3,16,16,16,16]`：翼外轨 03/04（k=2,3）挂具体型号 **AIM‑9M**（编码 3），其余翼内轨与四个机身挂位挂 6 枚编码 16 展品，外挂总质量 **1120.0 kg**（左右各 560.0 kg）。`STORES[16]` 显示改为 `"AIM-120A"`，`store_title(16)` 为 `AIM-120A AMRAAM`；持久化枚举 `Weapon::aim120` 与编码 16 不变，旧存档/回放兼容。近距制空、对地挂载、无外挂、靶场预设和自定义 `m.fit` 模板不变。
+  - **AIM‑120 模型型号核查结论**：手册主图 `store-16.jpg` 为 **AIM‑120A** 馆藏照（相关配图 `amraam-b` 为 AIM‑120B），模型弹翼为 A/B 类未截尖布局而非 AIM‑120C 截尖翼（[Designation-Systems](https://www.designation-systems.net/dusrm/m-120.html) 给 A/B：长 3.66 m、弹径 0.178 m、翼展 0.533 m、尾展 0.635 m、质量约 157 kg；C‑5 翼展/尾展 0.447 m）。但 `tools/modeler/stores.ts` 中 `id===16` 与 PL‑12/TC‑2/MICA 共用训练展品骨架，官方烘焙包络全长 **3.493 m**、弹径 0.18 m、中弹翼对角跨距 0.564 m、尾翼对角跨距 0.533 m（45° 十字斜置轴向包络宽 0.399 m），挂点弹鼻距 `nose_extent[16]=1.755 m` 与该模型弹鼻位置一致。158 kg 是共用训练质量拟合值，战斗部总质量待核，发射后使用共用 `radio_store` 抽象弹参数并依赖本机雷达锁定，并非实物主动雷达末制导。已在 `store_manual.gd`、`equipment_stories.gd`、`src/stores.cpp` payload 来源注、`docs/external-stores.md`、`docs/simulation/stores.md` 统一写明型号参照与这些差异。
+  - 测试断言同步更新：`tests/carried_stores.cpp`、`tests/test_interface.py`、`workflow.gd --ui-batch-qa`（含挂点下拉具体型号文字与手册页标题/参照尺寸检查）。修改后已跑过 CTest **39/39 通过**、`carried_stores.gd` 705 项 0 失败、`--equipment-qa` 0 错误、`designations.gd` 通过、`--ui-batch-qa` 通过（截图 `build/qa-native/u-batch-eagle-standard.png`、`u-batch-amraam-manual*.png` 均为正式模型重烘后画面）。历史遗留的 `native/tests/wiki_review.gd`（引用已删 `HistoryTab`）与 `trial_selector.gd`（夹具缺 `scenario` 键在 `start_profile.gd:72` 报错）未改动。

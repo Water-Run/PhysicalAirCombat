@@ -62,7 +62,7 @@ const Payload* payload(Weapon model){
         {Weapon::pl5e,K::fragment,"破片式",0.,"霹雳-5E · 公开图文资料，破片杀伤式"},
         {Weapon::pl8,K::fragment,"高爆破片",11.,"GlobalSecurity · PL-8"},
         {Weapon::r27t,K::rod,"连续杆",39.,"Р-27Т1 · Рособоронэкспорт"},
-        {Weapon::aim120,K::fragment,"高爆破片",0.,"US Navy · AIM-120，批次未指定"},
+        {Weapon::aim120,K::fragment,"高爆破片",0.,"参照 AIM-120A 外形拟合 · US Navy / Designation-Systems（批次参数未实装）"},
         {Weapon::pl12,K::unknown,"分类待核",0.,"PL-12 · 缺少对应型号依据"},
         {Weapon::tc1,K::fragment,"高爆预成破片",0.,"中科院 · 天劍一型"},
         {Weapon::tc2,K::fragment,"高爆预成破片",0.,"中科院 · 天劍二型"},
@@ -265,7 +265,7 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             }
             else if(a.id=="F-15C"){
                 if(m.loadout==0 && !preset_ground)
-                    w=(k==4 || k==5)?Weapon::aim7:Weapon::aim120;
+                    w=(k==2 || k==3)?Weapon::aim9m:Weapon::aim120;
                 else if(k<4)w=m.loadout==1?Weapon::aim9l:Weapon::aim9m;
                 else if(m.loadout==0)w=Weapon::aim7;
             }

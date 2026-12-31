@@ -3190,12 +3190,33 @@ func _ui_batch_qa()->void:
     h._select_model("F-15C")
     h._preset(0)
     var eagle_fit:Dictionary=h._stores_for(h.config)
-    var eagle_expected:=[16,16,16,16,6,6,16,16]
+    var eagle_expected:=[16,16,3,3,16,16,16,16]
     var eagle_stations:Array=eagle_fit.get("stations",[])
     if not ensure(eagle_stations==eagle_expected,"F-15C standard loadout stations "+str(eagle_stations)):return
+    var st0:OptionButton=h.page.get_node_or_null("station_0")
+    var st2:OptionButton=h.page.get_node_or_null("station_2")
+    if not ensure(st0!=null and st2!=null and st0.text.contains("AIM-120A") and st2.text.contains("AIM-9M"),"specific subtype labels missing: "+(st0.text if st0!=null else "null")+" / "+(st2.text if st2!=null else "null")):return
+    if not ensure(LABELS.STORES[16]=="AIM-120A","STORES label missing AIM-120A subtype"):return
     var eagle_total:float=float(eagle_fit.mass[0])+float(eagle_fit.mass[1])
     if not ensure(h.page.get_node("ExternalMass").text=="%.1f kg"%eagle_total and eagle_total>0.,"F-15C loadout mass summary"):return
     await grab("u-batch-eagle-standard",5)
+    h._navigate(4)
+    h._pick_entry("load/16")
+    var manual=h.reader.find_child("StoreManual",true,false)
+    if not ensure(manual!=null,"AIM-120A store manual missing"):return
+    var title_label:=manual.get_node_or_null("ArticleTitle") as Label
+    if not ensure(title_label!=null and title_label.text.contains("AIM-120A"),"manual title missing AIM-120A subtype"):return
+    var found_ref_len:=false
+    var found_span:=false
+    for lbl in manual.find_children("*","Label",true,false):
+        if "3.66" in (lbl as Label).text:found_ref_len=true
+        if "0.564" in (lbl as Label).text:found_span=true
+    if not ensure(found_ref_len and found_span,"manual lacks AIM-120A reference numbers"):return
+    await grab("u-batch-amraam-manual",6)
+    manual.scroll.scroll_vertical=20000
+    await grab("u-batch-amraam-manual-detail",5)
+    manual.scroll.scroll_vertical=0
+    h._navigate(0)
 
     # U1147: start summary shows actual start coordinates on runway, map pick and cancel.
     h._navigate(0)

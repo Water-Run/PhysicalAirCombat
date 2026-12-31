@@ -20,7 +20,7 @@ const NOTES:={
     24:["J-10A","副油箱","机腹 800 L 副油箱独立于左右机翼的挂点。装到机腹后检查机体中线和两侧挂载的相对位置。","项目机队挂点与外置燃油表"],
     25:["J-10A","副油箱","翼下油箱在模拟器中采用 1600 L 的拟合值。不同资料对容量的记述有差异，展品数据只对应当前模拟器配置。","项目机队挂点与外置燃油表"],
     26:["中国","雷达训练挂载","用于歼-10A 的模拟雷达训练挂载。展品可与 PL-8 做外形对照，内部功能区和演示读数采用模拟器的通用模型。","项目机队挂点表与歼-10A 外观资料"],
-    16:["美国","雷达训练挂载","本展品用于 F-15C 的模拟雷达训练。外形和内部功能区域是模拟器近似，未复现实物制导算法或真实工作参数。","项目模拟训练挂载与配置表"],
+    16:["美国","雷达训练挂载","编码 16 标为 AIM-120A 参照构型：主图为 AIM-120A 馆藏照，A 与 B 外形布局相同，属未截尖大翼路线而非 AIM-120C 截尖翼。3D 模型实为与 PL-12、TC-2 共用的训练展品骨架拟合，158 kg 为拟合质量，战斗部质量待核，飞行与导引共用抽象雷达弹模型。","Designation-Systems AIM-120 分型表 · AIM-120A 馆藏参照照"],
     17:["F-15C","副油箱","610 美制加仑级副油箱。在中线和左右翼下可用的位置分别选择，观察重量和左右分配。","项目机队挂点与外置燃油表"],
     18:["MiG-29A","副油箱","1500 L 机身中线油箱，安装位置在两台发动机舱之间，翼下导轨保持独立。","项目机队挂点与外置燃油表"],
     19:["F-20","副油箱","275 美制加仑级副油箱。可在中心线或翼下兼容站位试装，外油滑块同时调整已装油箱的初始充填比例。","项目机队挂点与外置燃油表"],
@@ -108,6 +108,9 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         detail="战斗部结构　%s。战斗部总质量包含壳体等构件，不等于装药量。整件挂载的质量已包含战斗部，损伤响应是模拟估算。"%trial_store.family
         if kind=="unknown":detail+="类别尚未核实，试验中只可选择未爆接触。"
         detail+="\n"+STORES.source_note(trial_store)
+    if code==16:
+        values.append_array([["layers","参照公开弹长","3.66 m"],["windy","参照翼展/尾展","0.533 / 0.635 m"],["cube","参照公开质量","约 157 kg"]])
+        detail=BOOK.words("编码 16 按 AIM-120A 作外形参照标识（A 与 B 弹体外形相同，主图为 AIM-120A 馆藏照），编码不变以兼容旧存档与回放。当前模型实测全长见上表（3.49 m），弹径 0.18 m，45° 十字中弹翼对角跨距 0.564 m、尾翼对角跨距 0.533 m（公开 A 型分别为 0.533 m、0.635 m），并非批次测绘；158 kg 为通用训练质量类拟合（公开 A/B 约 157 kg），战斗部质量待核。发射后与 AIM-7、R-27、PL-12 等共用抽象雷达弹参数并依赖本机雷达锁定，并非 AIM-120A 实物主动雷达制导或动力模型。\n","編碼 16 按 AIM-120A 作外形參照標識（A 與 B 彈體外形相同，主圖為 AIM-120A 館藏照），編碼不變以相容舊存檔與回放。目前模型實測全長見上表（3.49 m），彈徑 0.18 m，45° 十字中彈翼對角跨距 0.564 m、尾翼對角跨距 0.533 m（公開 A 型分別為 0.533 m、0.635 m），並非批次測繪；158 kg 為通用訓練質量類擬合（公開 A/B 約 157 kg），戰鬥部質量待核。發射後與 AIM-7、R-27、PL-12 等共用抽象雷達彈參數並依賴本機雷達鎖定，並非 AIM-120A 實物主動雷達制導或動力模型。\n","Store code 16 is labelled with the AIM-120A external reference (A and B share the airframe layout; the main photo is an AIM-120A museum example), keeping code 16 unchanged for save and replay compatibility. Measured exhibit length is listed above (3.49 m), body diameter 0.18 m, 45-degree cruciform mid-wing tip-to-tip span 0.564 m and tail span 0.533 m (public AIM-120A figures: 0.533 m and 0.635 m); this is a fitted training exhibit, not a batch measurement. Mass uses the 158 kg common training class (public A/B figure about 157 kg), and warhead mass remains unverified. Flight and guidance use the shared abstract radar-weapon parameters requiring ownship radar lock, not the real AIM-120A active radar seeker or motor model.\n")+detail
     add_tab("参数","analytics",STORIES.intro(photo_subject,NAMES.locale,note[2]),values,detail)
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
     elif code in [32,33,34]:

@@ -227,7 +227,7 @@ const ITEMS:={
         ["1991 年 · 进入机队","1991 · Entry into service"],
         ["美国空军把首次部署时间列为 1991 年 9 月。最初的用户中包括 F‑15 机队。从麻雀过渡到 AMRAAM 也需要飞机上的电子设备和维护体系随之更新。","The US Air Force records initial deployment in September 1991. The F-15 fleet was among the early users. The move from Sparrow to AMRAAM also required changes to aircraft electronics and servicing arrangements."],
         ["从早期批次到型号家族","From early batches to a family"],
-        ["A、B 等早期型号之后还有多个后续分支。博物馆的展品往往保留明确的批次编号。游戏采用 AIM‑120 这个家族名称，配图的具体批次在图注中另列。","The early A and B versions were followed by several further branches. Museum exhibits often carry a specific suffix. The simulator uses the family designation AIM-120, with individual examples identified in their captions."],
+        ["A、B 早期型采用相同的未截尖大弹翼布局，C 系列起改为截尖翼。本模拟器把编码 16 标为 AIM‑120A 参照构型：主图是 AIM‑120A 馆藏照，三维展品却沿用通用训练骨架的拟合尺寸（比公开 3.66 m 弹长略短），质量、战斗部与导引也未按某一实物批次实装。","Early A and B variants share the same unclipped wing planform, whereas the C series introduced clipped fins. The simulator labels store code 16 with the AIM-120A external reference: its main photo is an AIM-120A museum example, while the 3D exhibit still uses fitted dimensions of the shared training skeleton (shorter than the published 3.66 m length). Mass, warhead and guidance are not modelled to a specific production batch."],
         "USAF · AIM-120 AMRAAM"],
     "store-26":[
         ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等新一代战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
