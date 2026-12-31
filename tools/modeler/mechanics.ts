@@ -198,7 +198,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   }
   const panel=group(parent,"hinged door",pivot);
   const w=link.door.width;
-  const doorSide=nose?1:-side;
+  // The plate lies on the side that a positive turn about +z lifts.
+  const doorSide=-Math.sign(link.door.angle_deg);
   let lamp:T.Group|undefined;
   const doorLength=link.door.length;
   const [hx,hy,hz]=link.door.hinge;
@@ -277,9 +278,9 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // middle of the curved rise, not at the outer edge of the duct.
     // This lets the inner leaf turn inward clear of the rotating tyre.
     const xB=lx+side*dir*entry.width;
-    const seam=compact?.016:mig?.010:.006;
-    const endGap=compact?.038:mig?.012:.006;
-    contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*.006,
+    const seam=compact?.016:mig?.010:.003,meeting=eagle?.002:.006;
+    const endGap=compact?.038:mig?.012:.003;
+    contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*meeting,
                  lz-entry.length*.5+endGap,freedomMain?bayAft-.015:lz+entry.length*.5-endGap,
                  envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
     if(f20&&!nose)tigerSeal(leaf,[lx,ly,lz],side,envelope,p.strut,"inner");
@@ -329,7 +330,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
   const leading=f20&&!nose?wellFront:undefined;
   const gap=f20&&!nose?.008:compact&&!nose?.015:.006;
-  const endGap=nose?.008:compact?.036:mig?.012:.006;
+  const endGap=nose?.008:compact?.036:mig?.012:.003;
   const cut=nose&&freedom?.046:0.;
   // Leave 9 mm between the Eagle's meeting edges when stowed.
   const freeEdge=eagle&&!nose?.003:mig&&!nose?.039:compact&&!nose?.018:.007;
