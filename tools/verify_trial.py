@@ -119,9 +119,11 @@ def run():
                "XDG_CONFIG_HOME":str(profile),"XDG_CACHE_HOME":str(profile),"JSBSIM_DEBUG":"0"}
         if sys.platform=="darwin":
             env["HOME"]=str(profile)
+        # A light loading screen can draw thousands of frames a second. The
+        # time limit ends a stuck run, so the frame limit only backs it up.
         # Only the child process uses this profile. Never read or mutate a player's save.
         cmd = command+["--audio-driver","Dummy","--position","-3200,-2000",
-                       "--quit-after","10000","--","--qa","--offline",*names[name]]
+                       "--quit-after","400000","--","--qa","--offline",*names[name]]
         try:
             with log.open("wb") as out:
                 child = subprocess.run(cmd,env=env,cwd=cwd,timeout=cfg.timeout,

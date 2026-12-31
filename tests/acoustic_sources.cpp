@@ -108,6 +108,24 @@ double duration90(const Recording& r){
     return 0.;
 }
 
+// The same recording without what the ground adds below the metal.
+Recording above(const Recording& r,double hz){
+    Recording out;
+    out.first=r.first;
+    out.samples=r.samples;
+    const float a=float(std::exp(-2.*std::numbers::pi*hz/sample_rate));
+    for(int pass=0;pass<6;++pass){
+        Stereo in{},last{};
+        for(auto& s:out.samples){
+            const Stereo x=s;
+            last={a*(last.left+x.left-in.left),a*(last.right+x.right-in.right)};
+            in=x;s=last;
+        }
+    }
+    for(const auto& s:out.samples){out.left+=s.left*s.left;out.right+=s.right*s.right;}
+    return out;
+}
+
 double coherent_share(const Recording& r,double hz){
     const auto begin=std::size_t(r.first);
     constexpr int n=sample_rate*15/100;
@@ -254,7 +272,7 @@ void bodies(Scene& scene){
         {"body-barrel",Keel,{1.9,2.,3.2},6300.,7.},
         {"body-barrel-fast",Keel,{1.9,2.,3.2},6300.,20.},
     };
-    std::array<double,std::size(list)> hz{},last{};
+    std::array<double,std::size(list)> hz{},last{},deep{},whole{};
     for(std::size_t k=0;k<std::size(list);++k){
         const auto& body=list[k];
         const auto metal=section_material(type,body.part);
@@ -268,12 +286,19 @@ void bodies(Scene& scene){
                 {"impact",{.4*body.half.x,-body.half.y,.3*body.half.z}}};
             packet["events"]=Json::array({e});
         });
-        hz[k]=pitch(sound);last[k]=duration90(sound);
-        std::cout<<body.name<<" pitch="<<hz[k]<<" Hz d90="<<1000.*last[k]<<" ms\n";
+        const auto metal_only=above(sound,700.),upper=above(sound,125.);
+        hz[k]=pitch(sound);last[k]=duration90(metal_only);
+        deep[k]=1.-(upper.left+upper.right)/(sound.left+sound.right);
+        whole[k]=duration90(sound);
+        std::cout<<body.name<<" pitch="<<hz[k]<<" Hz d90="<<1000.*last[k]<<" ms, with the ground "
+                 <<1000.*whole[k]<<" ms, low share "<<deep[k]<<"\n";
         require(sound.rms()>0. && last[k]<.2,"a struck body kept ringing like a bell");
     }
     require(hz[0]>1.35*hz[2] && hz[2]>1.35*hz[4] && hz[0]>2.2*hz[4],"different bodies share one pitch");
     require(last[4]>2.*last[0],"flake and barrel last equally long");
+    // Tonnes landing hard shake the ground. A flake or a door does not.
+    require(deep[4]>deep[0]+.3 && whole[4]>.25 && whole[0]<.2 && whole[1]<.2,
+            "a heavy fall sounded as hollow as a loose sheet");
     const auto metal=section_material(type,Keel);
     const auto share=[](const PanelSound& p){
         double alone=0.;

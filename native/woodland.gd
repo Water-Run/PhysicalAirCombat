@@ -4,8 +4,10 @@ extends Node3D
 ## cost. Every mesh evaluates the same cell, so a tree keeps its place, kind
 ## and size when it passes from one to the next. Full density continues until
 ## a crown is about a dozen pixels tall. Beyond that, groups of four merge
-## into one crown of equal footprint, and the last crowns sink into a ground
-## colour of the same tone.
+## into one crown of equal footprint. Farther out ground.gdshader paints the
+## same crowns, seen from above, on ground raised to their mean height. The
+## last crowns sink into that surface where they no longer stand out of it by
+## more than about two pixels.
 ##
 ## Each mesh is split into blocks fixed to the lattice, so the engine can
 ## cull what is behind the camera. Blocks are reassigned, never recreated.
@@ -18,6 +20,7 @@ class Tier:
     var nodes:Array[MultiMeshInstance3D]=[]
     var held:Array[Vector2i]=[]
     var middle:=PackedFloat32Array()
+    var reach:=PackedFloat32Array()
     var first:=Vector2i(1<<30,0)
     var spacing:=0.
     var cells:=0
@@ -29,6 +32,13 @@ var tiers:Array[Tier]=[]
 var surfaces:Array[ShaderMaterial]=[]
 var merge:=Vector2.ZERO
 var sink:=Vector2.ZERO
+var paint:=Vector2.ZERO
+# A tall crown stands six metres above the raised ground. It covers two pixels
+# at three times the focal length of the picture, counted in pixels.
+const FOCAL_LENGTHS:=3.
+var bounds:=Vector2.ZERO
+var fitted:=0.
+var painted:=false
 var shade:=Vector2.ZERO
 # Extra metres kept around every ring. Only comparison tests need it.
 var slack:=0.
@@ -95,7 +105,13 @@ func setup(low:bool)->void:
     name="Woodland"
     var cell:=CELL*(1.36 if low else 1.)
     merge=Vector2(560.,980.) if low else Vector2(800.,1380.)
+    # Without the painted canopy, on the mobile renderer, the range is fixed.
+    painted=RenderingServer.get_current_rendering_method()=="forward_plus"
+    bounds=Vector2(1500.,3600.) if low else Vector2(2400.,6200.)
     sink=Vector2(1080.,1720.) if low else Vector2(2600.,3900.)
+    if painted:sink=Vector2(.7,1.)*bounds.y
+    paint=Vector2(.6,.94)*sink.x
+    fitted=sink.y
     # First and last distance of each mesh, as centre and half-width of
     # the exchange. 1.06 covers the per-tree spread used by the shader.
     var turns:=[Vector2(190.,30.),Vector2(410.,70.),Vector2(1060.,55.)] if low else [
@@ -148,6 +164,7 @@ func setup(low:bool)->void:
             t.nodes.append(patch)
             t.held.append(Vector2i(1<<30,0))
             t.middle.append(0.)
+            t.reach.append(0.)
         surfaces.append(mat)
         tiers.append(t)
 
@@ -177,7 +194,29 @@ func _fit(t:Tier,n:int,ground:Vector2,altitude:float)->void:
     var reach:=Vector2((edge+48.)*.7072,depth*.5).length()+slack
     node.visibility_range_begin=maxf(0.,t.inner-reach)
     node.visibility_range_end=t.outer+reach
+    t.reach[n]=reach
     node.position.y=t.middle[n]-altitude
+
+## Range of the last crowns for the picture that is drawn now.
+func _range(eye:Camera3D,base:ShaderMaterial)->void:
+    if not painted or eye==null:return
+    var view:=eye.get_viewport()
+    var size:Vector2=view.get_visible_rect().size*view.scaling_3d_scale
+    var side:=size.y if eye.keep_aspect==Camera3D.KEEP_HEIGHT else size.x
+    var focal:=.5*side/tan(deg_to_rad(eye.fov*.5))
+    var far:=clampf(focal*FOCAL_LENGTHS,bounds.x,bounds.y)
+    if absf(far-sink.y)<1.:return
+    sink=Vector2(.7,1.)*far
+    paint=Vector2(.6,.94)*sink.x
+    base.set_shader_parameter("wood_range",sink)
+    base.set_shader_parameter("wood_paint",paint)
+    for mat in surfaces:mat.set_shader_parameter("sink",sink)
+    if far<=fitted and far>fitted*.88:return
+    # Blocks follow in steps, a little beyond the crowns.
+    fitted=minf(far*1.06,bounds.y)
+    var last:Tier=tiers[-1]
+    last.outer=fitted/.95
+    for n in last.nodes.size():last.nodes[n].visibility_range_end=last.outer+last.reach[n]
 
 func place(geo:RefCounted,eye:Vector3,provider:RefCounted)->void:
     var began:=Time.get_ticks_usec()
@@ -223,12 +262,18 @@ func sync(terrain:Node,geo:RefCounted)->void:
     if changed:
         previous_map=terrain.landcover
         base.set_shader_parameter("wood_range",sink)
+        base.set_shader_parameter("wood_paint",paint)
         base.set_shader_parameter("wood_shade",shade)
-    if moved:road_map=streets
+        base.set_shader_parameter("wood_cell",tiers[0].spacing)
+    if moved:
+        road_map=streets
+        base.set_shader_parameter("tree_clearance",terrain.tree_clearance)
+    base.set_shader_parameter("grid_origin",Vector2(geo.world_x,geo.world_z))
     var eye:=terrain.get_viewport().get_camera_3d() as Camera3D
+    _range(eye,base)
     for mat in surfaces:
         if changed:
-            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin"]:
+            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin","climate"]:
                 mat.set_shader_parameter(key,base.get_shader_parameter(key))
         if changed or moved:
             mat.set_shader_parameter("local_streets",streets)
@@ -237,7 +282,8 @@ func sync(terrain:Node,geo:RefCounted)->void:
             mat.set_shader_parameter("grounds",base.get_shader_parameter("grounds"))
             mat.set_shader_parameter("has_grounds",base.get_shader_parameter("has_grounds"))
         for key in ["street_map","patch","haze","extinction","origin_height","scales","latitude_factor",
-                    "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight"]:
+                    "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight",
+                    "weather_uv","coverage_scale","cloud_cover","surface_wetness"]:
             mat.set_shader_parameter(key,base.get_shader_parameter(key))
         mat.set_shader_parameter("grid_origin",Vector2(geo.world_x,geo.world_z))
     visible=previous_map!=null

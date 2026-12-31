@@ -22,6 +22,9 @@ const TITLES:={"F-20":"Pacific Run","MiG-29A":"Cold Ramp","F-15C":"High Sun","J-
 # The original lobby composition was also used for the H-6N.
 # Keep its own player selection even when sharing the encoded stream.
 const LOBBY:="lobby"
+# The theme that plays while the simulator opens. The launcher leaves its
+# player here, so the music does not break off between two scenes.
+static var handed:Node
 var decks:Array[AudioStreamPlayer]=[]
 var primary:=-1
 var selected:=""
@@ -53,6 +56,11 @@ func _ready()->void:
         samples[key]=load(ROOT+key+".wav")
     get_tree().node_added.connect(_attached)
     Input.joy_connection_changed.connect(_device)
+
+static func take()->Node:
+    var player:=handed
+    handed=null
+    return player if is_instance_valid(player) else new()
 
 func apply(options:Dictionary)->void:
     music_gain=clampf(options.get("bgm",.25),0.,1.)
@@ -125,6 +133,19 @@ func choose(key:String)->void:
     levels[next]=0.
     primary=next
     decks[next].play()
+
+# Fades the music out. Cues stay as they are.
+func rest()->void:
+    selected=""
+    primary=-1
+
+# Seconds until the current theme starts over.
+func remaining()->float:
+    if primary<0 or not decks[primary].playing:return INF
+    return decks[primary].stream.get_length()-decks[primary].get_playback_position()
+
+func route(bus:StringName)->void:
+    for player in decks:player.bus=bus
 
 func enter_flight()->void:
     in_menu=false

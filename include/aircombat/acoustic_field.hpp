@@ -312,6 +312,37 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     return {out,field,coherent,(1.+2.7*damage)/body};
 }
 
+// The ground under a heavy contact. The piece pushes a patch of its own size
+// into the soil, which radiates like a piston: below c/(2 pi a) as a whole,
+// above it hardly at all. Soil and small pieces leave at a fifth of the closing
+// speed and rain back for the time of that throw. The share of work, the fifth
+// and the levels are listening fits, not soil data. Light contacts, below
+// some hundred kilojoules, move no ground that could be heard.
+struct GroundResponse {
+    BurstField field;
+    double gain=0.,rain=0.,rain_s=0.,rain_hz=0.;
+};
+inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double work){
+    GroundResponse out;
+    if(!(work>0. && kg>0. && air.c>0.))return out;
+    std::array<double,3> d{2.*half.x,2.*half.y,2.*half.z};
+    std::sort(d.begin(),d.end());
+    if(!(d[0]>0.))return out;
+    const double heavy=work*work/(work*work+1.44e12); // half at 1.2 MJ
+    const double patch=std::sqrt(d[1]*d[2]/std::numbers::pi);
+    const double speed=std::sqrt(2.*work/kg);
+    const double fall=std::clamp(2.*.2*speed/gravity,.2,2.8);
+    const double band=std::clamp(air.c/(2.*std::numbers::pi*(.55+patch)),22.,74.);
+    const double push=std::clamp(d[0]*.5/std::max(1.,speed),.006,.045);
+    out.gain=1.45*std::sqrt(heavy)*std::min(2.4,std::pow(work/2.e6,.16));
+    out.field={push,std::clamp(.16+.02*std::cbrt(work/1.e5),.16,.5),
+               std::clamp(.34+.3*fall,.34,1.2),band,.62,.52,.0,.34};
+    out.rain=.5*out.gain*level_from_power(speed*speed,900.);
+    out.rain_s=.55*fall;
+    out.rain_hz=std::clamp(7.*band,180.,420.);
+    return out;
+}
+
 // The expansion time is tied to the volume released against ambient
 // pressure. A slower turbulent wake follows the radiating front. These
 // are effective timescales, not a prediction of real blast overpressure.
@@ -320,9 +351,9 @@ inline BurstField expansion(const Medium& air,double joules){
     if(!(w>0.))return {};
     const double radius=w*air.c;
     const double turnover=std::sqrt(radius/gravity);
-    const double band=std::clamp(1./(2.*std::numbers::pi*w),29.,124.);
-    return {w,std::clamp(7.8*w+.172*turnover,.05,.38),
-              std::clamp(14.*w+.62*turnover,.16,1.1),band,1.09,.27,.164,.228};
+    const double band=std::clamp(1./(2.*std::numbers::pi*w),24.,124.);
+    return {w,std::clamp(7.8*w+.172*turnover,.05,.62),
+              std::clamp(14.*w+.62*turnover,.16,2.4),band,1.09,.27,.164,.228};
 }
 
 // Characteristic fire diameter D* from NIST SP 1019 (plume length

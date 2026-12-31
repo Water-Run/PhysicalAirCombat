@@ -2,6 +2,7 @@
 extends RefCounted
 ## Small pieces shared by the launcher's pages.
 const C=preload("res://carbon.gd")
+const MOTION=preload("res://motion.gd")
 # Opacity of the water behind the land, so that the coast reads as a map.
 const SEA:=52
 static var outlines:Dictionary={}
@@ -13,7 +14,44 @@ static func action(parent:Control,text:String,x:float,y:float,w:float,h:float,fn
     var b:=C.button(parent,text,x,y,w,h,fn,kind,symbol,px)
     b.alignment=HORIZONTAL_ALIGNMENT_LEFT
     b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    soften(b)
     return b
+
+# The colour of a button moves to its next state instead of jumping. Call
+# again after replacing one of its style boxes.
+static func soften(b:Button)->void:
+    if not b.is_inside_tree():return
+    var rest:=b.get_theme_stylebox("normal") as StyleBoxFlat
+    var over:=b.get_theme_stylebox("hover") as StyleBoxFlat
+    if rest==null or over==null:return
+    var live:StyleBoxFlat=rest.duplicate()
+    var plain:=rest.bg_color if rest.bg_color.a>0. else Color(over.bg_color,0.)
+    live.bg_color=plain
+    b.add_theme_stylebox_override("normal",live)
+    b.add_theme_stylebox_override("hover",live)
+    var turn:=func(on:bool):
+        var from:=live.bg_color
+        var to:=over.bg_color if on else plain
+        MOTION.run(b,&"hover",func(t:float):live.bg_color=from.lerp(to,t),MOTION.FAST if on else MOTION.QUICK)
+    b.mouse_entered.connect(turn.bind(true))
+    b.mouse_exited.connect(turn.bind(false))
+
+# A switch between off (0) and on (1).
+static func pill(canvas:CanvasItem,place:Rect2,on:float)->void:
+    var off:=Color("8d8d8d") if C.LIGHT else Color("6f6f6f")
+    var box:=StyleBoxFlat.new()
+    box.bg_color=off.lerp(Color("24a148"),on)
+    box.set_corner_radius_all(12)
+    box.corner_detail=12
+    canvas.draw_style_box(box,place)
+    canvas.draw_circle(place.position+Vector2(lerpf(12.,36.,on),12.),9.,Color.WHITE,true,-1.,true)
+
+# Four bars that follow the level of the music in four octave groups.
+static func bars(canvas:CanvasItem,place:Rect2,levels:PackedFloat32Array,ink:Color)->void:
+    var step:=place.size.x/levels.size()
+    for i in levels.size():
+        var tall:=maxf(2.,place.size.y*clampf(levels[i],0.,1.))
+        canvas.draw_rect(Rect2(place.position.x+i*step,place.end.y-tall,step-2.,tall),ink)
 
 static func natural(text:String,px:int)->float:
     return ceilf(C.font().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+58.

@@ -3,6 +3,8 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "重伤":["Badly wounded","Blessé grave","Schwer verwundet","重傷","중상","Тяжело ранен","Herido grave"],
+    "受伤":["Wounded","Blessé","Verwundet","負傷","부상","Ранен","Herido"],
     "+ 1 帧":["+1 frame","+1 image","+1 Bild","+1 コマ","+1 프레임","+1 кадр","+1 cuadro"],
     "2021 年度合成":["2021 composite","Mosaïque 2021","Mosaik 2021","2021 年合成","2021년 합성","Мозаика 2021","Mosaico de 2021"],
     "3 发":["Eng 3","Mot. 3","Trw 3","3 発","3번","Дв. 3","Mot. 3"],

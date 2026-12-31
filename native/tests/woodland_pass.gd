@@ -5,6 +5,11 @@ extends "res://tests/land.gd"
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --cost
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --flight
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --parts
+##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --heights
+## "--heights" is the check for things that appear within sight: 300, 1500 and
+## 5000 m above the ground, straight on and in a turn, with the angle that one
+## pixel has on a 3200 x 2000 screen at 64 degrees. It fails above the limits
+## in HEIGHT_LIMITS.
 ## "--parts" lets one mechanism trail at a time to tell the causes apart.
 ## "--flight" is what a player sees: ordinary shaders, TAA, 150 m/s at 60
 ## frames a second. It counts pixels that leave both neighbours in time in
@@ -16,6 +21,7 @@ extends "res://tests/land.gd"
 ## true range. Results go to build/pictures/woodland/<label>/.
 const SITES:={
     "guling":[26.11105,119.40504,23.,95.],
+    "gushan":[26.0100,119.3970,350.,1479.],
     "foothill":[26.0622,119.3852,77.,80.],
     "daiyun":[25.6500,118.2000,40.,110.],
     "meihua":[25.3000,116.8500,130.,110.],
@@ -58,7 +64,7 @@ const PARTS:=["all","mesh exchange","merged crowns","shadow and its tone","leaf 
 static func _separate(code:String)->String:
     var pick:="(part==0||part==%d?lagged:still)"
     for name in ["dist","d"]:
-        for row in [["merge",2],["shade",3],["sink",5],["wood_shade",3],["wood_range",5]]:
+        for row in [["merge",2],["shade",3],["sink",5],["wood_shade",3],["wood_range",5],["wood_paint",5]]:
             code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],name],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%row[1]])
     var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
     code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
@@ -87,6 +93,7 @@ func _instrument()->void:
         var code:String=m.shader.code
         var at:=code.find(";",code.find("render_mode"))+1
         var copy:=Shader.new()
+        code=code.replace("float wood_range_m=length(p);","float wood_range_m=length(p-lod_shift.xz);")
         copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
         m.shader=copy
         originals[m]=true
@@ -203,6 +210,49 @@ func _parts(home:GEO,course:float,height:float,site:String,lag:float)->void:
     for k in PARTS.size():
         print("%s %s part %-20s coloured %.2f%%  net %.2f%%"%[label,site,PARTS[k],100.*totals[k],100.*tone[k]])
 
+## Largest accepted share of the picture, in per cent, that changes by more than
+## 24 of 255 in one frame at 200 m/s, and mean change of 12 px tiles in 75 m.
+const HEIGHT_LIMITS:=Vector2(.05,1.)
+
+func _heights(home:GEO,course:float,site:String,lag:float)->bool:
+    if "slack" in land.woodland:land.woodland.slack=lag+20.
+    scene.size=Vector2i(1600,1000)
+    camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(32.))*.5))
+    var good:=true
+    for view in [[300.,-4.],[1500.,-14.],[5000.,-38.]]:
+        for turn in [0.,20.]:
+            var sums:=PackedFloat64Array([0.,0.,0.,0.])
+            var peak:=0.
+            for n in 5:
+                var heading:float=course+turn*n
+                var at:=home.geo(GEO.bearing(course+turn*n*.5)*n*420.,false)
+                at[2]=maxf(0.,land.provider.elevation(at[0],at[1]))+float(view[0])
+                geo.set_origin(at)
+                camera.position=Vector3.ZERO
+                camera.rotation_degrees=Vector3(view[1],-heading,0.)
+                await _settle(2)
+                _instrument()
+                await _settle(90 if n==0 else 12)
+                var forward:=GEO.bearing(heading)
+                var here:=await _frame(Vector3.ZERO,false)
+                var next:=await _frame(-forward*200./60.,false)
+                var behind:=await _frame(-forward*lag,false)
+                var d:=_compare(here,behind)
+                var one:=_coloured(here,next)
+                sums[0]+=one*20.
+                sums[1]+=_coloured(here,behind)*20.
+                sums[2]+=d.net*20.
+                sums[3]+=d.mean/5.
+                peak=maxf(peak,one*100.)
+                if n==1:
+                    here.save_png(folder+"%s-%d-%d.png"%[site,view[0],turn])
+                    behind.save_png(folder+"%s-%d-%d-lagged.png"%[site,view[0],turn])
+            var passed:bool=peak<=HEIGHT_LIMITS.x and sums[3]<=HEIGHT_LIMITS.y
+            good=good and passed
+            print("%s %s %4.0f m turn %2.0f  one frame %.4f%% (peak %.4f%%)  in %.0f m: pixels %.2f%%  tone %.2f%%  mean %.2f/255  %s"%[
+                label,site,view[0],turn,sums[0],peak,lag,sums[1],sums[2],sums[3],"ok" if passed else "ABOVE LIMIT"])
+    return good
+
 func _flight(home:GEO,course:float,height:float,site:String)->void:
     scene.size=Vector2i(1280,720)
     scene.use_taa=true
@@ -299,7 +349,7 @@ func run()->void:
     DirAccess.make_dir_recursive_absolute(folder)
     # Only the lagged pass writes rows. Opening the file in another mode
     # would empty the results of an earlier run.
-    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost")):
+    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights")):
         report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
     scene.size=Vector2i(1280,720)
     scene.use_taa=false
@@ -323,6 +373,10 @@ func run()->void:
     if cli.has("--flight"):
         await _flight(home,row[2],row[3],site)
         quit()
+        return
+    if cli.has("--heights"):
+        var good:=await _heights(home,row[2],site,lag)
+        quit(0 if good else 1)
         return
     if cli.has("--parts"):
         await _parts(home,row[2],row[3],site,lag)
