@@ -35,8 +35,11 @@ ModePanel::ModePanel(const Aircraft& aircraft) : supported_(aircraft.modes) {
     if (!valid_player(aircraft)) throw std::invalid_argument("No player seat");
 }
 
+bool ModePanel::offers(int slot) const noexcept {
+    return slot >= 1 && slot <= 7 && (supported_ & bit(static_cast<Mode>(slot)));
+}
 bool ModePanel::select(int slot) noexcept {
-    if (slot < 1 || slot > 7 || !(supported_ & bit(static_cast<Mode>(slot)))) return false;
+    if (!offers(slot)) return false;
     selected_ = static_cast<Mode>(slot);
     return true;
 }

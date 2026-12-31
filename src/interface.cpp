@@ -849,6 +849,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
+    if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
     if(!e.received.empty()){
         auto& work=result["received"]=json::array();

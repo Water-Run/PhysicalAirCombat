@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
+const WORDS=preload("res://components/words.gd")
 ## Cockpit operations accepted by the simulator, listed once. The control
 ## panel, the console, the agent and the online room take names and allowed
 ## values from here. tests/test_operations.py compares every entry point.
@@ -63,6 +64,13 @@ const SENDS:={"store":"next_weapon","track":"next_track","suppress1":"extinguish
 static func short(key:String)->String:
     var id:String=SENDS.get(key,key)
     return LIST[id][1] if LIST.has(id) else key
+
+## Sentence for an operation the aircraft could not carry out.
+static func refusal(event:Dictionary)->String:
+    var row:Array=LIST.get(str(event.get("operation","")),[])
+    var key:="refused_"+str(event.get("cause",""))
+    if row.is_empty() or not WORDS.T.has(key):return ""
+    return WORDS.text(key,[WORDS.UI.text(row[0])])
 
 static func console()->Dictionary:
     var table:={}

@@ -126,6 +126,19 @@ class Operations(unittest.TestCase):
         self.assertIn("COMMANDS.SWITCHES.keys()", text)
         self.assertIn("OPERATIONS.console()", read("native/console/commands.gd"))
 
+    def test_refusals(self):
+        # Each reason the simulator gives has a sentence in every language.
+        body = block(read("src/flight.cpp"), "AircraftSlot::refusal(", "\n}\n")
+        named = set(re.findall(r'key\s*==\s*"(\w+)"', body))
+        self.assertEqual(named-set(self.list), set())
+        reasons = set(re.findall(r'"(\w+)"', re.sub(r'key\s*==\s*"\w+"', "", body)))
+        words = dict(re.findall(r'^    "refused_(\w+)":\[(.*)\],?$', read("native/components/words.gd"), re.M))
+        self.assertEqual(reasons, set(words))
+        for key, cells in words.items():
+            row = STRINGS.findall(cells)
+            self.assertEqual(len(row), 8, key)
+            self.assertTrue(all("{0}" in cell for cell in row), key)
+
     def test_languages(self):
         # Every operation reads in all interface languages, and no file gains untranslated text.
         words = ui_text.catalogue(ROOT)

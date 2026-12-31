@@ -212,6 +212,8 @@ struct FlightEvent {
     std::vector<ReceivedWork> received{};
     JointPulse sound{};
     ResonatorSample resonator{};
+    // An operation the aircraft could not carry out, and the reason.
+    std::string operation{},cause{};
     void account(int receiver_part,double joules,double opening);
 };
 
@@ -457,6 +459,8 @@ struct AircraftSlot {
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     DamageEffects failures() const;
     void command(std::string_view key,double value,bool apply=true);
+    // Why an operation would have no effect now, or an empty string.
+    std::string_view refusal(std::string_view key,double value) const;
 private:
     friend class World;
     std::array<const Installation*,2> scanners_{};

@@ -568,6 +568,13 @@ void World::command(int id,std::string_view name,double value) {
     auto& a=at(id);
     if(name=="eject" || name=="eject_hold"){if(value>.5)trigger_escape(a,name=="eject_hold");return;}
     if(!a.alive()||a.escape.launched)return;
+    if(const auto why=a.refusal(name,value);!why.empty()){
+        // The log must not show an operation that never happened.
+        record("refused",a,-1,-1,value);
+        history.back().operation=name;
+        history.back().cause=why;
+        return;
+    }
     if(name=="flare" || name=="chaff") {
         auto& v=a.avionics;
         if(time()-v.last_flare<.23 || a.flight.wow)return;

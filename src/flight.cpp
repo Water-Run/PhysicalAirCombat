@@ -125,6 +125,40 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     canopy_target=canopy=!start.hot&&!start.airborne?1:0;
 }
 
+std::string_view AircraftSlot::refusal(std::string_view key,double value) const {
+    const bool on=value>.5,ground=flight.wow;
+    const auto held=[&](auto test){
+        for(int i=0;i<spec.carrier_count();++i){
+            const auto& mount=avionics.mounts[i];
+            if(mount.attached() && !structure.part(Pylon0+i).detached && test(mount))return true;
+        }
+        return false;
+    };
+    if(key=="canopy")return !ground?"airborne":flight.tas_mps>=15.?"moving":"";
+    if(key=="gear")return on || (!ground && flight.agl_m>spec.gear_height_m+.75)?"":"on_ground";
+    if(key=="level")return on && ground?"on_ground":"";
+    if(key=="irst" || key=="radar")return on && !installation(spec.id,key)?"not_fitted":"";
+    if(key=="mode")return modes && value>=1. && value<=7. && !modes->offers(int(value))?"not_fitted":"";
+    if(key=="flare" || key=="chaff")
+        return ground?"on_ground":(key=="flare"?avionics.flares:avionics.chaff)<1?"used":"";
+    if(key=="jettison" || key=="jettison_tanks"){
+        if(value<=0.)return {};
+        if(ground)return "on_ground";
+        return held([&](const auto& m){return key=="jettison" || m.tank();})?"":"nothing";
+    }
+    if(key=="next_weapon")
+        return std::any_of(avionics.mounts.begin(),avionics.mounts.end(),
+            [](const auto& m){return m.state==Rack::loaded && m.selectable();})?"":"nothing";
+    if(key=="next_track")
+        return std::any_of(avionics.contacts.begin(),avionics.contacts.end(),
+            [](const auto& c){return !c.friendly;})?"":"nothing";
+    if(key=="extinguish"){
+        const int n=value<1.5?0:1;
+        return n>=spec.engine_count?"not_fitted":!task.bottles[n]?"used":"";
+    }
+    return {};
+}
+
 void AircraftSlot::command(std::string_view key,double value,bool apply) {
     if(!std::isfinite(value))throw std::invalid_argument("Invalid command value");
     const bool on=value>.5;

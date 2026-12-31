@@ -171,6 +171,41 @@ void wreck_air(Terrain& t) {
                  <<", part speed "<<drift[0]<<' '<<drift[1]<<'\n';
     }
 }
+// An operation without effect says why, and the log does not claim that it
+// happened. Allowed ones are recorded as before.
+void refused_operations(Terrain& t) {
+    Mission parked,flying;
+    parked.aircraft=flying.aircraft="F-20";parked.scenario=Scenario::runway;
+    World ground("data/fdm",t,parked),air("data/fdm",t,flying);
+    ground.advance(4);air.advance(4);
+    const auto ask=[&](World& w,const char* key,double value,std::string_view why){
+        const auto before=w.history.size();
+        const bool down=w.at(0).commands.gear_down;
+        w.command(0,key,value);
+        require(w.history.size()==before+1,"operation left no trace");
+        const auto& e=w.history.back();
+        require(why.empty()?e.name==key && e.cause.empty():
+                e.name=="refused" && e.operation==key && e.cause==why,"wrong answer to an operation");
+        if(!why.empty())require(w.at(0).commands.gear_down==down,"a refused operation took effect");
+    };
+    ask(ground,"gear",0.,"on_ground");
+    ask(ground,"flare",1.,"on_ground");
+    ask(ground,"jettison",1.,"on_ground");
+    ask(ground,"level",1.,"on_ground");
+    ask(ground,"canopy",1.,{});
+    ask(air,"canopy",1.,"airborne");
+    ask(air,"gear",1.,{});
+    ask(air,"level",1.,{});
+    air.at(0).avionics.flares=0;
+    ask(air,"flare",1.,"used");
+    ask(air,"extinguish",1.,{});
+    ask(air,"extinguish",1.,"used");
+    ask(air,"extinguish",2.,"not_fitted");
+    ask(air,"jettison",1.,air.at(0).avionics.weight()[0]>0.?"":"nothing");
+    air.advance(4);
+    ask(air,"jettison_tanks",1.,"nothing");
+    ask(air,"next_track",1.,"nothing");
+}
 void trimmed_transport(Terrain& terrain) {
     // Measure at the elastic axis so twist is not counted as heave.
     auto tip=[](const AircraftSlot& slot){
@@ -647,7 +682,7 @@ int main(int argc,char** argv) {
     // Without names every check runs. CTest starts the slow ones side by side.
     const std::pair<std::string_view,void(*)(Terrain&)> checks[]{
         {"parallel",parallel_loads},{"wrecks",parallel_wrecks},{"grid",scenario_grid},{"liner",trimmed_transport},
-        {"departure",departure},{"mixed",mixed_slots},{"air",wreck_air},{"formation",formation},{"sensors",sensors},{"impact",impact},
+        {"departure",departure},{"mixed",mixed_slots},{"air",wreck_air},{"refused",refused_operations},{"formation",formation},{"sensors",sensors},{"impact",impact},
         {"pedal",pedal_stability},{"duel",duel_response},{"rates",physics_rates_and_sas},
         {"tear",wing_tear_fire_and_rod},{"guns",ai_gun_lethality},{"dumps",dump_audit_regressions}};
     // A leading minus runs everything except the names that follow.

@@ -273,6 +273,9 @@ func announce(message:String,seconds:=3.) -> void:
 
 func sync(packet:Dictionary,dt:float) -> void:
     history.record(packet)
+    if not history.refused.is_empty():
+        announce(OPERATIONS.refusal(history.refused))
+        history.refused={}
     if is_instance_valid(scene):aids.sync(packet,scene,settings)
     state=packet.state
     p=packet.own

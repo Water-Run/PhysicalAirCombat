@@ -659,6 +659,7 @@ const WORDS:={
     "抖振与弹性响应":["Buffet and elasticity","Vibrations et élasticité","Schwingung und Elastizität","バフェットと弾性","진동과 탄성 반응","Тряска и упругость","Vibración y elasticidad"],
     "折叠或展开后视镜":["Fold or open mirrors","Rétroviseurs","Spiegel klappen","ミラー開閉","거울 접기·펴기","Сложить зеркала","Plegar espejos"],
     "抛副油箱":["Drop tanks","Bidons","Zusatztanks","増槽投棄","연료통 투하","Сброс ПТБ","Tanques"],
+    "指令未执行":["Not carried out","Non exécuté","Nicht ausgeführt","未実行","실행되지 않음","Не выполнено","No ejecutado"],
     "抛弃全部外挂":["Jettison all stores","Larguer tous les emports","Alle Lasten abwerfen","全搭載物投棄","모든 장착물 투하","Сбросить все подвески","Soltar todas las cargas"],
     "抛挂":["Jettison","Larguer","Abwurf","投棄","투하","Сброс","Soltar"],
     "抛盖与离轨":["Canopy and seat separation","Verrière et éjection","Haube und Ausschuss","キャノピーと射出","캐노피와 사출","Фонарь и катапульта","Cúpula y eyección"],

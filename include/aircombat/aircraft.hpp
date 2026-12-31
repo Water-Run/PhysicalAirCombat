@@ -43,6 +43,7 @@ void register_initial_aircraft(Registry& registry);
 class ModePanel {
 public:
     explicit ModePanel(const Aircraft& aircraft);
+    bool offers(int slot) const noexcept;
     bool select(int slot) noexcept;
     Mode selected() const noexcept { return selected_; }
 private:

@@ -18,13 +18,15 @@ const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","sp
     "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
     "jettison":"抛弃全部外挂","jettison_tanks":"抛弃副油箱",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
-    "decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
+    "refused":"指令未执行","decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
 var aircraft_id:=""
 var points:Array=[]
 var logs:Array=[]
 var last_sample:=-999.
 var event_tick:=-1
 var sequence:=-1
+## Latest operation of this seat without effect, taken by the overlay.
+var refused:={}
 
 func record(frame:Dictionary)->void:
     var s:Dictionary=frame.state
@@ -52,6 +54,7 @@ func record(frame:Dictionary)->void:
         elif int(event.tick)<=event_tick:continue
         latest=maxi(latest,int(event.tick))
         if event.actor!=frame.slot and event.target!=frame.slot:continue
+        if event.key=="refused":refused=event
         logs.push_front(event)
         if logs.size()>180:logs.pop_back()
     event_tick=latest
@@ -60,6 +63,9 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="refused":
+        var reason:=preload("res://operations.gd").refusal(event)
+        return title if reason.is_empty() else reason
     if event.key=="water" and event.has("value"):
         return "首次触水  ·  下沉 %.2f m/s"%maxf(0.,float(event.value))
     if event.key=="fuel_flash":
