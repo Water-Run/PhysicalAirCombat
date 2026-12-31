@@ -2,6 +2,8 @@
 #include <aircombat/interface.h>
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/rain.hpp>
+#include <aircombat/flight.hpp>
+#include <aircombat/water.hpp>
 #include <aircombat/housing.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
@@ -178,6 +180,10 @@ protected:
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
         ClassDB::bind_method(D_METHOD("horizon"), &FlightAtlas::horizon);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
+        ClassDB::bind_method(D_METHOD("waters","west","south"), &FlightAtlas::waters);
+        ClassDB::bind_static_method("FlightAtlas",D_METHOD("shore","heights","columns","rows","south"), &FlightAtlas::shore);
+        ClassDB::bind_method(D_METHOD("sea_state","plan"), &FlightAtlas::sea_state);
+        ClassDB::bind_method(D_METHOD("water_at","plan","latitude","longitude","seconds"), &FlightAtlas::water_at);
         ClassDB::bind_method(D_METHOD("city_batch","data","roof_units","district","first","total","skip"), &FlightAtlas::city_batch);
     }
 public:
@@ -234,6 +240,94 @@ public:
             if(atlas)return pack(atlas->region(left,bottom,width,height));
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());}
         return {};
+    }
+    // Distance to the coast for a page of heights, see water.hpp.
+    static PackedByteArray shore(const PackedFloat32Array& heights,int columns,int rows,double south){
+        PackedByteArray out;
+        if(columns<2 || rows<2 || heights.size()!=int64_t(columns)*rows)return out;
+        try{
+            const auto off=aircombat::shore_distance(heights.ptr(),columns,rows,south);
+            if(out.resize(int64_t(off.size()))==OK)std::copy(off.begin(),off.end(),out.ptrw());
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
+        return out;
+    }
+    // Three by three degrees of the water table, rows from the north: current,
+    // depth and room in the first image, salinity and silt in the second.
+    Array waters(int left,int bottom)const{
+        if(!atlas || !atlas->waters())return {};
+        const auto& table=*atlas->waters();
+        const int n=table.edge();
+        PackedByteArray flow,mixture;
+        if(flow.resize(int64_t(9)*n*n*4)!=OK || mixture.resize(int64_t(9)*n*n*2)!=OK)return {};
+        auto* a=flow.ptrw();
+        auto* b=mixture.ptrw();
+        try{
+            for(int j=0;j<3;++j)for(int i=0;i<3;++i){
+                const int x=left+i-table.west(),y=table.north()-(bottom+3-j);
+                const bool known=x>=0 && y>=0 && x<table.columns() && y<table.rows();
+                const auto* page=known?table.page(x,y).data():nullptr;
+                for(int r=0;r<n;++r)for(int c=0;c<n;++c){
+                    static constexpr std::uint8_t open_sea[6]{128,128,120,255,0,0};
+                    const auto* p=page?page+6*(r*n+c):open_sea;
+                    const auto at=int64_t(j*n+r)*3*n+i*n+c;
+                    std::copy_n(p,4,a+4*at);
+                    std::copy_n(p+4,2,b+2*at);
+                }
+            }
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
+        Array out;
+        out.push_back(flow);out.push_back(mixture);
+        return out;
+    }
+    static aircombat::Mission weather_of(const Dictionary& plan){
+        aircombat::Mission m;
+        m.weather=aircombat::Weather(int(plan.get("weather",1)));
+        m.seed=unsigned(int64_t(plan.get("seed",20)));
+        m.weather_seed=unsigned(int64_t(plan.get("weatherSeed",plan.get("seed",20))));
+        m.runway=int(plan.get("runway",0));
+        m.measured=plan.has("wind_east");
+        m.wind_east=double(plan.get("wind_east",0.));
+        m.wind_north=double(plan.get("wind_north",0.));
+        return m;
+    }
+    Dictionary sea_state(const Dictionary& plan)const{
+        Dictionary out;
+        if(!atlas)return out;
+        try{
+            const auto& sea=aircombat::sea_waves(weather_of(plan),*atlas);
+            using W=aircombat::Waves;
+            PackedFloat32Array state=pack(sea.state),share;
+            PackedFloat64Array exact;
+            exact.resize(W::trains*8);
+            for(int i=0;i<W::trains;++i){
+                const auto& t=sea.train[i];
+                const double v[8]{t.east,t.south,t.omega,t.phase,t.group_east,t.group_south,t.group_omega,t.group_phase};
+                std::copy_n(v,8,exact.ptrw()+8*i);
+            }
+            share.resize(W::trains*W::grades);
+            for(int g=0;g<W::grades;++g)std::copy_n(sea.share[g].data(),int(W::trains),share.ptrw()+g*W::trains);
+            out["width"]=sea.wide;out["height"]=sea.high;out["west"]=sea.west;out["south"]=sea.south;
+            out["cells"]=int(W::cells);out["state"]=state;out["trains"]=exact;out["share"]=share;
+            static const auto tile=aircombat::ripple_tile(256);
+            PackedByteArray ripples;
+            if(ripples.resize(int64_t(tile.size()))==OK)std::copy(tile.begin(),tile.end(),ripples.ptrw());
+            out["ripples"]=ripples;
+            out["shortest"]=W::shortest;out["longest"]=W::longest;
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
+        return out;
+    }
+    // Wet, still level, wave height, significant height, slope east and
+    // south, velocity east, up and south, depth, salinity, silt.
+    PackedFloat64Array water_at(const Dictionary& plan,double lat,double lon,double seconds){
+        PackedFloat64Array out;
+        if(!atlas || out.resize(12)!=OK)return out;
+        try{
+            const auto w=aircombat::water_surface(weather_of(plan),*atlas,{lat,lon,0.},seconds);
+            const double v[12]{double(w.water),w.level,w.height,w.significant,-w.normal.x/w.normal.y,-w.normal.z/w.normal.y,
+                               w.velocity.x,w.velocity.y,w.velocity.z,w.body.depth_m,w.body.fresh,w.body.silt};
+            std::copy_n(v,12,out.ptrw());
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
+        return out;
     }
     PackedFloat32Array overview(){return atlas?pack(atlas->coarse()):PackedFloat32Array{};}
     PackedFloat32Array horizon(){return atlas?pack(atlas->coarse(true)):PackedFloat32Array{};}

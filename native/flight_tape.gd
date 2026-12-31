@@ -15,7 +15,7 @@ const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","opponentLoadout","stations","fuel","assist","assistLevel",
     "centerTank","wingTanks","externalFuel","finalDistanceM",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
-    "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
+    "pilotTolerance","crewInjury","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect","testRunIn","trialPreset",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",

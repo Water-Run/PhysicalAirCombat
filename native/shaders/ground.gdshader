@@ -47,6 +47,7 @@ uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,r
 // At long range WG02 still supplies integrated coverage at lower cost.
 uniform sampler2D water_cells : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform bool has_water_cells=false;
+#include "res://shaders/water.gdshaderinc"
 #endif
 uniform vec4 water_map;
 uniform vec4 light_map;
@@ -151,6 +152,15 @@ void vertex(){
         float margin=max(max(limits.x-along,along-limits.y),max(limits.z-across,across-limits.w));
         airside=max(airside,1.-smoothstep(-28.,98.,margin));
     }
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+    // The long waves of the sea are part of its shape near the eye. The
+    // spacing follows the distance, not the ring, so neighbouring rings agree.
+    if(has_waters && source<-.5 && distance_m<9000.){
+        Water sea_here=water_at(geo);
+        water_limit(sea_here,min(sea_here.depth,beach_depth(offshore(geo))));
+        elevation+=wave_lift(p,sea_here,max(8.,distance_m/40.))*(1.-corridor)*(1.-smoothstep(5000.,9000.,distance_m));
+    }
+#endif
     level_position=vec3(p.x,elevation,p.y);
     real_st=geo;
     VERTEX=vec3(p.x,elevation-origin_height-dot(p,p)/12742000.,p.y);
@@ -510,7 +520,103 @@ void fragment(){
     float wave_energy=.22+.39*wind_strength+.27*open_water;
     float glancing=0.;
     float froth=0.;
-    if(sea>.0001){
+    float sea_rough=-1.;
+    float mirror=0.;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+    if(sea>.0001 && has_waters){
+        Water w=water_at(real_st);
+        // The table has cells of 200 m. Shoal towards the bank drawn here.
+        float off=offshore(real_st);
+        // Salt water that the grid of heights takes for land is a flat.
+        float bay=w.fresh<.5?min(w.depth,.35):w.depth;
+        float depth=max(.04,mix(bay*mix(.05,1.,smoothstep(threshold,.95,water_fraction)),
+            min(w.depth,beach_depth(off)),coast));
+        float offered=length(vec2(w.wind_height,w.swell));
+        float breaking=1.-water_limit(w,depth);
+        vec2 px=dFdx(xz),py=dFdy(xz);
+        vec4 waves=wave_slope(xz,px,py,w);
+        // What is shorter than the trains: ripples of the wind and the
+        // boils and seams of a current. They ride on the moving water.
+        // Sheltered water has little room to raise them.
+        float speed=length(w.current);
+        float variance=wave_variance(w.wind)*smoothstep(0.,.35,w.wind_height+.05*w.wind)*.62+.0011;
+        float eddies=.007*speed*speed;
+        const float beat=9.;
+        float turn=fract(sim_clock/beat);
+        float other=fract(turn+.5);
+        float blend=abs(2.*turn-1.);
+        vec2 downwind=breeze*.045;
+        vec2 ride=w.current;
+        vec2 p0=tile-ride*(turn-.5)*beat,p1=tile-ride*(other-.5)*beat+vec2(13.1,7.7);
+        float foot=max(length(px),length(py));
+        // Unit variance whatever the blend of the two phases.
+        float even=1./sqrt(blend*blend+(1.-blend)*(1.-blend));
+        // Gusts darken the water in patches of a hundred metres.
+        float grains=float(textureSize(grain,0).x);
+        // Two sizes at an odd angle, so that no pattern repeats in sight.
+        vec2 blown=tile-downwind*sim_clock*6.;
+        float gust=.5*textureLod(grain,blown/2711.,max(4.,log2(max(1.,foot*grains/2711.)))).r+
+            .5*textureLod(grain,vec2(blown.x*.8+blown.y*.6,blown.y*.8-blown.x*.6)/997.,max(4.,log2(max(1.,foot*grains/997.)))).g;
+        float lively=clamp(1.+2.6*(gust-.5),.4,1.7);
+        vec3 one=vec3(0.),two=vec3(0.);
+        if(foot<1.1){
+            one=wind_ripples(p0,ripple_axis,sim_clock,px,py,foot);
+            two=speed>.02?wind_ripples(p1,ripple_axis,sim_clock,px,py,foot):one;
+        }
+        vec2 slope=waves.xy+mix(one.xy,two.xy,blend)*(speed>.02?even:1.)*sqrt(variance*.5)*lively;
+        float rest=waves.w+variance*lively*lively*(1.-one.z);
+        // Boils of the current, never finer than a pixel or 40 cm.
+        float swirl=max(0.,log2(max(.4,foot*1.5)*grains/19.));
+        float held=1.-smoothstep(1.5,6.,foot);
+        if(eddies>1e-5 && held>0.){
+            vec2 boil=mix(textureLod(grain,p0/19.,swirl).gb,textureLod(grain,p1/19.,swirl).gb,blend)-.5;
+            slope+=boil*even*held*sqrt(eddies*.5)/.12;
+        }
+        rest+=eddies*(1.-held*held);
+        float drops=min(1.,rain_rate/16.);
+        if(rain_rate>.05){
+            float close=1.-smoothstep(9.,45.,d);
+            if(close>0.)slope+=rain_rings(tile,sim_clock,rain_rate)*close;
+            rest+=.011*drops*(1.-.7*close);
+        }
+        water_n=normalize(vec3(-slope.x,1.,-slope.y));
+        // Facets tilted towards the eye are the ones it sees at a low angle.
+        // They keep a rough sea darker than a mirror near the horizon.
+        float facing=clamp(dot(water_n,view_w),0.,1.);
+        mirror=.98*pow(clamp(1.-sqrt(facing*facing+.8*rest),0.,1.),5.);
+        sea_rough=clamp(pow(max(0.,rest*2.+.0002),.25),.09,.62);
+        vec3 bed=mix(mix(strand,gravel,.35),vec3(.115,.088,.058),clamp(w.silt*1.6+.5*w.fresh,0.,1.))*.58;
+        // Clouds of silt are drawn out along the current.
+        float plume=mix(textureLod(grain,p0/311.,clamp(log2(max(1.,foot*.8)),0.,7.)).r,
+            textureLod(grain,p1/311.,clamp(log2(max(1.,foot*.8)),0.,7.)).r,blend);
+        w.silt*=.72+.56*plume+.2*(variation.r-.5);
+        // Mapped mud flats cloud the water above them.
+        w.silt=max(w.silt,.16*flats*(1.-smoothstep(4.,12.,depth)));
+        bed=mix(bed,vec3(.17,.145,.105),flats);
+        // Broken water stirs the bed.
+        w.silt=min(1.,w.silt+.10*breaking*(1.-sandy*.6));
+        vec3 water_color=water_tone(w,depth,bed);
+        float caps=whitecap(w.wind)*smoothstep(.1,.8,w.wind_height);
+        float lump=.6*detail.b+.4*textureLod(grain,p0/23.,clamp(log2(max(1.,foot*11.)),0.,7.)).g;
+        float crest=waves.z*1.4+(lump-.5)*3.;
+        // The rarer the caps, the higher the crest has to be. Seen from far
+        // away only their share is left.
+        float bar=.55*(sqrt(max(0.,-2.*log(max(caps,1e-6))))-1.);
+        float foam=mix(smoothstep(-.12,.22,crest-bar),caps,smoothstep(.6,6.,foot));
+        float drift=textureLod(grain,tile/900.,max(0.,log2(max(45.,foot)*grains/900.))).g;
+        float lace=textureLod(grain,p0/9.,max(0.,log2(max(.2,foot)*grains/9.))).r;
+        float beat_s=w.swell>w.wind_height?9.:max(2.,w.period);
+        float broken=coast*(1.-w.fresh)*surf(tile,off,offered,beat_s,sim_clock,drift,lace,foot);
+        froth=clamp(max(foam*.9,broken),0.,1.);
+        water_color=mix(water_color,vec3(.62,.69,.68),froth*.8);
+        sea_rough=mix(sea_rough,.8,froth);
+        float margin=brook*(1.-coast);
+        water_color=mix(water_color,mix(albedo,gravel,.4),.85*margin);
+        water_n=normalize(mix(water_n,relief,.88*margin));
+        albedo=mix(albedo,water_color,sea);
+    }
+#endif
+    if(sea>.0001 && sea_rough<0.){
         vec2 flow=normalize(breeze+vec2(.241,-.719));
         vec2 side=vec2(-flow.y,flow.x);
         vec2 large_uv=(tile-flow*(1.86+wind_strength*2.4)*sim_clock)/256.;
@@ -576,12 +682,14 @@ void fragment(){
         embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
     }
     ALBEDO=albedo*transmission;
-    SPECULAR=mix(.238+.197*wet+.19*wet_sand,.28-.046*froth,sea)*transmission*(1.-crowned);
+    SPECULAR=mix(.238+.197*wet+.19*wet_sand,(sea_rough>=0.?.25:.28)-.046*froth,sea)*transmission*(1.-crowned);
     float sky_rough=.151+.123*wave_energy+.042*variation.r+.135*froth+.083*(1.-small);
+    if(sea_rough>=0.){sky_rough=sea_rough;glancing=0.;}
     ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street)-.28*wet_sand,sky_rough,sea);
     METALLIC=.008;
     EMISSION=air*(1.-transmission)+leaf*crowned*.12*(1.-night)*transmission;
     EMISSION+=air*sea*glancing*(.11+.15*(1.-shadow))*transmission;
+    EMISSION+=air*sea*mirror*(1.-froth)*.62*transmission;
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
     // Integrated window and road flux replaces sub-pixel geometry. Stable
     // world-locked colour variation keeps clusters visible at altitude.

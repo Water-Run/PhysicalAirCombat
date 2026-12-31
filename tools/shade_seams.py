@@ -27,7 +27,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crossing import make_scene
 from shell_audit import ancestor_names, classify_node
-from skin import BAKE, accessibility, gather
+from skin import BAKE, accessibility, gather, uncover
 
 REACH, SPACING, FLAT, STEP, DIM = .003, .006, 4., 7., .10
 
@@ -107,7 +107,8 @@ def survey(key):
     if not len(rows):
         return 0., []
     used, slot = np.unique(ends[np.concatenate((rows, other))], return_inverse=True)
-    open_sky = accessibility(nodes, frames, xyz, normals, solid, 96, False, used)[slot.reshape(-1, 2)]
+    sky = accessibility(nodes, frames, xyz, normals, solid, 96, False)
+    open_sky = uncover(sky, frames, xyz, normals, solid)[0][used][slot.reshape(-1, 2)]
     part = along[np.concatenate((rows, other))]
     value = open_sky[:, 0]+(open_sky[:, 1]-open_sky[:, 0])*part
     lit = np.zeros(len(points))

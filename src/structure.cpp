@@ -118,6 +118,7 @@ void Physiology::trauma(double work_per_kg){
     if(dead || !(work_per_kg>0.))return;
     const double prior=shock;
     shock+=work_per_kg;
+    if(!vulnerable)return;
     injury=saturate(injury+(std::max(0.,shock-39.)-std::max(0.,prior-39.))/370.);
     dead=injury>=1.;
     incapacitated|=dead || injury>=.72;
@@ -127,7 +128,7 @@ void Physiology::wound(double joules){
     // Loose material stops in the body, a restraint has no part in it. The
     // scale is a fit for the game, not medical data. It adds up linearly, so
     // that one piece and its fragments do the same harm.
-    if(dead || !(joules>0.))return;
+    if(dead || !vulnerable || !(joules>0.))return;
     injury=saturate(injury+joules/1900.);
     dead=injury>=1.;
     incapacitated|=dead || injury>=.72;
@@ -137,6 +138,7 @@ void Physiology::exposure_step(double obstruction,double heat){
     if(dead)return;
     shock*=std::exp(-fixed_dt/.079);
     slip*=std::exp(-fixed_dt/.046);
+    if(!vulnerable)obstruction=heat=0.;
     injury=saturate(injury+fixed_dt*saturate(heat)*.078);
     hypoxia=saturate(hypoxia+fixed_dt*(saturate(obstruction)/32.-(1.-saturate(obstruction))*.16));
     dead=injury>=1. || hypoxia>=1.;

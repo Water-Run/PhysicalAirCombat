@@ -36,7 +36,8 @@ func run()->void:
     editor.grab_focus()
     var key:=InputEventKey.new()
     key.keycode=KEY_V
-    key.ctrl_pressed=true
+    # Command on macOS, Control elsewhere.
+    key.command_or_control_autoremap=true
     key.pressed=true
     editor._input(key)
     check(intercepted,"paste before TextEdit")

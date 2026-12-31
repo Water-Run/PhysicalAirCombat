@@ -257,7 +257,7 @@ void World::advance_escape(AircraftSlot& a){
         e.peak=std::max(e.peak,e.load);
         e.crew.update(e.load);
         const double excess=std::max(0.,e.load-13.);
-        e.injury+=fixed_dt*excess*excess*.014;
+        if(e.crew.vulnerable)e.injury+=fixed_dt*excess*excess*.014;
         e.crew.injury=std::max(e.crew.injury,saturate(e.injury));
         e.crew.exposure_step(0.,0.);
         if(e.person.resting){
@@ -270,7 +270,7 @@ void World::advance_escape(AircraftSlot& a){
             // restraint model already has its own energy allowance.
             e.crew.trauma(impact/fit.pack);
             e.injury=e.crew.injury;
-            const bool survived=!e.crew.dead && e.separated && impact<absorption;
+            const bool survived=!e.crew.dead && e.separated && (impact<absorption || !e.crew.vulnerable);
             e.phase=survived?EscapePhase::landed:EscapePhase::lost;
             e.person.velocity={};
             record(survived?"crew_safe":"crew_lost",a,-1,Nose,e.touchdown,Weapon::none,e.person.point);

@@ -121,7 +121,7 @@ void parallel_wrecks(Terrain& t) {
         Mission m;
         m.aircraft="J-7G";m.physics_hz=540;m.weather=Weather::clear;
         m.test.kind=TestConditions::Kind::flight;
-        m.test.crossing=true;m.test.height=900.;m.test.speed=210.;m.test.offset=1.;
+        m.test.crossing=true;m.test.height=900.;m.test.speed=210.;m.test.offset=1.;m.test.vertical=.7;
         m.test.peer=TestConditions::Peer{"J-12",230.,0.,90.,0.,1.,1.};
         World serial("data/fdm",t,m),concurrent("data/fdm",t,m);
         for(int batch=0;batch<20;++batch){

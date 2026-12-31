@@ -3,7 +3,7 @@
 // a photograph of the type. The native skin shader hinges every moving petal
 // at 18% of the depth, so a longer petal also needs a deeper pipe.
 import * as T from "three";
-import {color,group,lerp,mesh,quad,ring,rod,surface,tau,type V} from "./geometry";
+import {color,group,lerp,loft,mesh,quad,ring,rod,surface,tau,type Station,type V} from "./geometry";
 
 export interface Shroud {
   exit:number;    // outer lip radius, share of the pipe radius
@@ -13,19 +13,36 @@ export interface Shroud {
   // Fixed metal rings ahead of the petals, as distances from the hinge plane.
   bands?:{from:number;to:number;start:number;end:number;tone:Tone}[];
 }
-export interface Nozzle {radius:number;depth:number;petals:number;shroud?:Shroud}
+// The sleeve is the fixed ring from inside the tail skin to the petals. Its
+// front and rear radii are shares of the pipe radius.
+export interface Nozzle {radius:number;depth:number;petals:number;shroud?:Shroud;sleeve?:[number,number]}
 export type Tone="burnt"|"straw"|"slate"|"bright";
 
 const hinge=.18;
 const plain=(radius:number,depth:number,petals=18):Nozzle=>({radius,depth,petals});
 const forms:Record<string,Nozzle>={
-  "F-15C":plain(.594,1.067,15),"F-20":plain(.446,.709),"F-5A":plain(.287,.618),
+  "F-15C":plain(.594,1.067,15),
+  // These tails close to within a few millimetres of the pipe, so the sleeve
+  // starts smaller and widens only once it is clear of the skin.
+  "F-20":{...plain(.446,.709),sleeve:[.915,.985]},"F-5A":{...plain(.287,.618),sleeve:[.955,.985]},
+  "F-5E":{...plain(.309,.644),sleeve:[.95,.985]},
   // Polish 105 in side view and N29UB from astern: sixteen broad petals over
   // a longer inner set, one metre from the last ring to the lip.
   "MiG-29A":{radius:.506,depth:1.224,petals:16,
     shroud:{exit:.93,overlap:.885,throat:.665,spokes:12}},
 };
 export const nozzleOf=(id:string):Nozzle=>forms[id]??plain(.309,.644);
+
+export const sleeveOf=(form:Nozzle,z:number)=>{
+  const [front,rear]=form.sleeve??[1.034,1];
+  return form.radius*lerp(front,rear,Math.min(1,Math.max(0,(z/form.depth+.22)/.375)));
+};
+// Turn the last skin ring inwards to just short of the sleeve. Steps must be
+// those of the skin, or the two outlines weave through each other.
+export function tailLip(parent:T.Object3D,paint:T.Material,end:Station,id:string,pos:V,steps:number){
+  const z=end[0]+.018,r=sleeveOf(nozzleOf(id),z-pos[2])+.002;
+  loft(parent,paint,[end,[z,r,pos[1]-r,pos[1]+r,pos[0]]],steps);
+}
 
 export function tones():Record<Tone,T.MeshStandardMaterial>{
   return {burnt:color("#3e3a37",.53,.58),straw:color("#514a40",.5,.6),
