@@ -15,6 +15,9 @@ uniform vec3 horizon=vec3(.523,.674,.79);
 uniform float daylight=1.;
 uniform float dusk=0.;
 uniform float altitude=0.;
+// Light leaving the ground below, and how much of it is land.
+uniform vec3 ground_light=vec3(0.);
+uniform float land_share=0.;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
 uniform float overcast=0.;
@@ -117,7 +120,15 @@ void sky(){
         color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.)*star_mask;
     } else {
         float down=smoothstep(.007,-.431,y);
-        color=mix(color,horizon*vec3(.164,.206,.276),down);
+        vec3 above=color;
+        color=mix(above,horizon*vec3(.164,.206,.276),down);
+        // Only light on objects changes. The visible dome stays as it was.
+        if(AT_CUBEMAP_PASS && land_share>0.){
+            // Haze between the ground and the observer, same as buildings.
+            float path=altitude/max(.02,-ray.y);
+            vec3 ground=mix(horizon,ground_light,exp(-path*.000025));
+            color=mix(color,mix(above,ground,down),land_share);
+        }
     }
     // The solar disk subtends about half a degree. Keep it out of the
     // radiance cache to avoid double lighting and sparkling specular dots.

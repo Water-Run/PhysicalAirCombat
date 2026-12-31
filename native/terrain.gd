@@ -64,6 +64,46 @@ func urban_light(at:GEO)->float:
     var color:=upper.lerp(lower,py-y)
     return minf(1.,color.r*3.3+color.g*1.7)*exp(-maxf(0.,at.alt)/4300.)
 
+## Median Sentinel-2 L2A reflectance of pure land cover cells in Fujian and
+## Jiangxi, six scenes, in linear red, green and blue.
+const FOREST:=Vector3(.034,.046,.028)
+const FIELDS:=Vector3(.079,.074,.049)
+const TOWN:=Vector3(.114,.102,.087)
+const BARE:=Vector3(.121,.107,.080)
+var cover_below:Image
+
+## Mean reflectance within about the height of the observer, at least 1.5 km,
+## so that crossing a shore is gradual. Alpha is the share of land.
+func ground_below(at:GEO)->Color:
+    if cover_below==null:return Color(0.,0.,0.,0.)
+    var edge:=cover_below.get_width()/3.
+    var reach:=clampf(at.alt*1.2,1500.,9000.)
+    var dx:=reach/(111320.*cos(deg_to_rad(at.lat)))
+    var dy:=reach/110790.
+    var sum:=Vector3.ZERO
+    var land:=0.
+    var total:=0.
+    for j in range(-2,3):
+        for i in range(-2,3):
+            var weight:=exp(-.5*(i*i+j*j)*.6)
+            var px:=clampf((at.lon+i*.5*dx-origin.x)*edge-.5,0.,cover_below.get_width()-1.001)
+            var py:=clampf((origin.y+3.-at.lat-j*.5*dy)*edge-.5,0.,cover_below.get_height()-1.001)
+            var x:=floori(px)
+            var y:=floori(py)
+            var c:=cover_below.get_pixel(x,y).lerp(cover_below.get_pixel(x+1,y),px-x).lerp(
+                cover_below.get_pixel(x,y+1).lerp(cover_below.get_pixel(x+1,y+1),px-x),py-y)
+            var dry:=clampf((.96-c.g)/.92,0.,1.)
+            var town:=smoothstep(.05,.7,c.a)
+            var trees:=c.r*(1.-town)
+            var sand:=smoothstep(.45,.95,c.b)*(1.-town)*(1.-c.r)
+            var open_:=maxf(0.,1.-town-trees-sand)
+            sum+=(FOREST*trees+FIELDS*open_+TOWN*town+BARE*sand)*dry*weight
+            land+=dry*weight
+            total+=weight
+    if land<=.0001:return Color(0.,0.,0.,0.)
+    sum/=land
+    return Color(sum.x,sum.y,sum.z,land/total)
+
 var field:Dictionary
 var compact:=false
 var size_m:=80
@@ -364,7 +404,12 @@ func _pages(start:Vector2i) -> Dictionary:
     tiles.generate_mipmaps()
     var images:={"map":tiles,"height":data,"origin":start}
     var ecology:=COVER.read(data_root,start,compact)
-    if ecology!=null:images["landcover"]=ecology
+    if ecology!=null:
+        images["landcover"]=ecology
+        var small:Image=ecology.duplicate()
+        small.resize(420,420,Image.INTERPOLATE_TRILINEAR)
+        if small.has_mipmaps():small.clear_mipmaps()
+        images["below"]=small
     if paged_civil:
         var water:=CIVIL.read(data_root+"/city/metro.grid","WG02",start,compact)
         var lights:=CIVIL.read(data_root+"/city/night.atlas","NL02",start,compact)
@@ -389,6 +434,7 @@ func _commit(data:Dictionary) -> void:
     far_color=ImageTexture.create_from_image(b)
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
+    cover_below=data.get("below")
     if data.has("landcover"):
         landcover=ImageTexture.create_from_image(data.landcover)
         ground_material.set_shader_parameter("landcover",landcover)

@@ -5,6 +5,9 @@ const EPHEMERIS=preload("res://ephemeris.gd")
 var date:=EPHEMERIS.today()
 var moonlight:=0.
 var urban_glow:=0.
+## Reflectance of the ground below in linear red, green and blue. Alpha is
+## the share of land. Zero leaves the open sea as the lower hemisphere.
+var ground_below:=Color(0.,0.,0.,0.)
 var phase:=0.
 var sun_direction:=Vector3.UP
 var moon_direction:=Vector3.UP
@@ -324,6 +327,13 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("sun_color",sun_ink)
         sky.set_shader_parameter("zenith",blue)
         sky.set_shader_parameter("horizon",horizon)
+        # Sunlight and skylight falling on level ground, in the units of the
+        # sky. The dome is close to horizon+(zenith-horizon)*y^0.411, whose
+        # cosine-weighted mean is 0.83 of the way to the zenith.
+        var falling:=sun_ink*sun.light_energy*maxf(0.,sy)+horizon.lerp(blue,.83)
+        var lit:=Vector3(ground_below.r,ground_below.g,ground_below.b)*falling
+        sky.set_shader_parameter("ground_light",lit)
+        sky.set_shader_parameter("land_share",ground_below.a*day)
         sky.set_shader_parameter("altitude",focus.alt)
         sky.set_shader_parameter("daylight",day)
         sky.set_shader_parameter("dusk",dusk)
