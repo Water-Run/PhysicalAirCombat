@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <aircombat/math.hpp>
+#include <aircombat/terrain.hpp>
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace aircombat {
+struct Mission;
+
+// Standing properties of the water at one place, from tools/water_body.py.
+// The renderer reads the same table, so what is seen is what is felt.
+struct WaterBody {
+    double depth_m=0.;
+    double east_mps=0.,north_mps=0.;  // current
+    double room_m=0.;                 // widest distance to a bank within 2 km
+    double fresh=0.,silt=0.;          // 1 is river water, 0 the open sea
+};
+// Safe on every thread. Each degree is unpacked on first use.
+class Waters {
+public:
+    static std::shared_ptr<const Waters> open(const std::string& path);
+    WaterBody at(double lat,double lon)const;
+    // One degree, six bytes per cell, rows from the north.
+    const std::vector<std::uint8_t>& page(int column,int row)const;
+    int west()const noexcept{return west_;}
+    int north()const noexcept{return north_;}
+    int columns()const noexcept{return nx_;}
+    int rows()const noexcept{return ny_;}
+    int edge()const noexcept{return n_;}
+    static constexpr int planes=6;
+private:
+    struct Page {std::once_flag once;std::vector<std::uint8_t> cells;};
+    std::vector<std::uint8_t> file_;
+    std::unique_ptr<Page[]> pages_;
+    int west_=0,north_=0,nx_=0,ny_=0,n_=0;
+};
+
+// Waves of one flight. A fixed set of wave trains covers the chart. How high
+// each one stands at a place follows from the wind, the distance it has blown
+// over water, the swell that gets there and the depth. Linear waves on deep
+// water: no refraction, no change of the sea while the flight lasts.
+struct Waves {
+    static constexpr int trains=32,winds=24,grades=24;
+    static constexpr double shortest=.8,longest=16.; // peak periods of the grades, s
+    // Two waves that cross at a small angle, written as their product. The
+    // first half is the wave, the second the slow pattern of its groups. Real
+    // crests are short in the same way.
+    struct Train {
+        double east,south,omega,phase;               // rad/m, rad/s, rad
+        double group_east,group_south,group_omega,group_phase;
+    };
+    std::array<Train,trains> train{};
+    // Amplitude of each train for a significant height of one metre. The
+    // first 24 depend on the peak period of the local wind sea.
+    std::array<std::array<float,trains>,grades> share{};
+    // Per cell: height and peak period of the wind sea, height of the swell,
+    // wind speed. Rows from the south, over the terrain atlas.
+    static constexpr int cells=75;
+    int wide=0,high=0;
+    double west=0.,south=0.,swell_period=9.;
+    std::vector<float> state;
+    struct Sea {double wind_height=0.,period=1.,swell=0.,wind=0.;};
+    // Significant heights after the size and depth of the water are known.
+    Sea at(double lat,double lon,const WaterBody&)const;
+    // Position used for the phase. A plain linear map, like the weather.
+    static double east_m(double lon){return (lon-119.)*100120.;}
+    static double south_m(double lat){return (26.-lat)*110790.;}
+};
+const Waves& sea_waves(const Mission&,const Terrain&);
+
+// Signed distance to the coast at the nodes of the terrain grid, positive at
+// sea, exact within four cells. Heights run in rows of 900 cells per degree;
+// south is the latitude of the first row and the rows go north. One byte per
+// node: metres = 2 b - 60.
+std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int rows,double south);
+// The sea floor rises to the beach at this slope. Within 300 m of the coast
+// it caps the depth of the 200 m table.
+inline constexpr double beach_slope=.022;
+inline double beach_depth(double off){return std::max(.05,beach_slope*off)+.5*std::max(0.,off-300.);}
+// Salt water that the terrain grid takes for land is a flat.
+inline constexpr double flat_depth=.35;
+
+// Slopes of 160 short waves on a square that repeats, 10 to 28 lengths across,
+// spread around the first axis. Two bytes per texel, 255 stands for +3
+// deviations. For the ripples of the renderer, which no hull can feel.
+std::vector<std::uint8_t> ripple_tile(int edge);
+
+struct WaterSurface {
+    bool water=false;
+    double level=0.;        // still water, metres above the sea
+    double height=0.;       // wave above that level
+    double significant=0.;  // significant wave height
+    double elevation()const{return level+height;}
+    Vec normal{0.,1.,0.};
+    Vec velocity{};         // of the water at the surface: current and orbits
+    WaterBody body{};
+};
+// Dry places return water=false and the level of the ground. The body in the
+// result has the depth of the beach; pass that one on to Waves::at.
+WaterSurface water_surface(const Mission&,Terrain&,Geo,double seconds);
+// The same for a place already known to be water. Rays and wetted panels ask
+// for many points of one body: look the body and the sea up once.
+void raise_waves(WaterSurface&,const Waves&,const Waves::Sea&,Geo,double seconds);
+} // namespace aircombat

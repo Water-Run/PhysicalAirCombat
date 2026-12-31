@@ -118,6 +118,7 @@ void Physiology::trauma(double work_per_kg){
     if(dead || !(work_per_kg>0.))return;
     const double prior=shock;
     shock+=work_per_kg;
+    if(!vulnerable)return;
     injury=saturate(injury+(std::max(0.,shock-39.)-std::max(0.,prior-39.))/370.);
     dead=injury>=1.;
     incapacitated|=dead || injury>=.72;
@@ -127,7 +128,7 @@ void Physiology::wound(double joules){
     // Loose material stops in the body, a restraint has no part in it. The
     // scale is a fit for the game, not medical data. It adds up linearly, so
     // that one piece and its fragments do the same harm.
-    if(dead || !(joules>0.))return;
+    if(dead || !vulnerable || !(joules>0.))return;
     injury=saturate(injury+joules/1900.);
     dead=injury>=1.;
     incapacitated|=dead || injury>=.72;
@@ -137,6 +138,7 @@ void Physiology::exposure_step(double obstruction,double heat){
     if(dead)return;
     shock*=std::exp(-fixed_dt/.079);
     slip*=std::exp(-fixed_dt/.046);
+    if(!vulnerable)obstruction=heat=0.;
     injury=saturate(injury+fixed_dt*saturate(heat)*.078);
     hypoxia=saturate(hypoxia+fixed_dt*(saturate(obstruction)/32.-(1.-saturate(obstruction))*.16));
     dead=injury>=1. || hypoxia>=1.;
@@ -1770,9 +1772,13 @@ void Structure::field(float* buffer,const FlightState& f)const{
 }
 
 int Structure::leak_carrier(int tank,Vec exit_point) const {
-    if(tank==2)return Keel;
-    const bool outer=spec_.plan.wet.outer>0. &&
-        std::abs(exit_point.x)>=spec_.plan.ribs[spec_.plan.division].span;
+    if(tank==2){
+        const int root=RootL+(exit_point.x>0.);
+        const bool wing=std::ranges::any_of(fuel_tanks(spec_).bays(),[](const FuelBay& b){return b.tank==2;}) &&
+            std::abs(exit_point.x)>=spec_.plan.ribs[0].span && !parts_[root].detached;
+        return wing?root:Keel;
+    }
+    const bool outer=std::abs(exit_point.x)>=spec_.plan.ribs[spec_.plan.division].span;
     return outer&&!parts_[WingL+tank].detached?WingL+tank:RootL+tank;
 }
 
@@ -2156,7 +2162,7 @@ void Structure::refresh() {
     }
     for(int i=0;i<2;++i) {
         effects_.hydro_health[i]=saturate(1.33*health(RootL+i)-.33);
-        effects_.leak_kg_s[i]=3.2*saturate((.812-health(RootL+i))*1.23);
+        effects_.leak_kg_s[i]=fuel_tanks(spec_).tank[i].share<=0.?0.:3.2*saturate((.812-health(RootL+i))*1.23);
     }
     effects_.leak_kg_s[2]=5.8*saturate(.79-health(Keel));
     effects_.bus_short=health(Keel)<.32 || health(Nose)<.11;

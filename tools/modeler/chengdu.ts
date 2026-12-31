@@ -691,13 +691,13 @@ export class Chengdu {
       const y=.025*j,w=Math.sqrt(.15**2-y*y);
       rod(dish,p.darkMetal,[-w,.015+y,-5.918],[w,.015+y,-5.918],.004,.004,6);
     }
-    // Registered installations (fuel tanks, hydraulics, battery, generator).
+    // Registered installations (hydraulics, battery, generator).
     const fit=installations["J-7G" as keyof typeof installations];
     if(fit)for(const row of fit){
       const [key,carrier,pos,sz]=row as [string,number,V,V];
-      if(key==="radar")continue;
+      if(key==="radar"||key.startsWith("tank"))continue;
       const u=group(this.parts[carrier],key,pos);u.userData.internals=true;
-      box(u,key.startsWith("tank")?p.harness:p.seat,[0,0,0],[sz[0]*1.8,sz[1]*1.8,sz[2]*1.8],.018);
+      box(u,p.seat,[0,0,0],[sz[0]*1.8,sz[1]*1.8,sz[2]*1.8],.018);
     }
   }
 }

@@ -99,6 +99,7 @@ func shoot()->void:
     if simulator==null or not simulator.open(ProjectSettings.globalize_path("res://../data")):quit(3);return
     rig=RIG.new()
     stage.add_child(rig)
+    preload("res://tests/every_seat.gd").unlock()
     if not rig.open(TYPE,true):quit(4);return
     stage.size=Vector2i(1920,1152)
     camera.cull_mask=1|4

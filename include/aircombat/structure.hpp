@@ -164,6 +164,9 @@ struct Physiology {
     // Persistent injury and breathing debt are independent of the
     // optional transient visual/acceleration response.
     double injury=0.,hypoxia=0.,shock=0.;
+    // Off, the body takes no harm. Load factor still acts through tolerance,
+    // and an occupant is still lost with the cabin around the seat.
+    bool vulnerable=true;
     Vec slip{};
     double authority()const;
     int condition()const;
@@ -376,7 +379,7 @@ public:
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
     Physiology& pilot(){return pilot_;}
-    void pilot_limit(double value){pilot_.tolerance=value;}
+    void pilot_limit(double value,bool vulnerable=true){pilot_.tolerance=value;pilot_.vulnerable=vulnerable;}
     std::vector<Separation> take_detached();
     unsigned broken_links() const;
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
@@ -388,7 +391,11 @@ public:
     double lattice_motion()const;
     double plastic_work(int id)const;
     bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
-    bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
+    // Nothing is left to carry a load: every block of the body has gone, or
+    // the last few have no sound tie between them. Those are loose chips.
+    bool exhausted() const {
+        return volumes_[Keel].lost==MaterialGrid::size || (volumes_[Keel].lost && parts_[Keel].integrity()<=0.);
+    }
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
     void water_impulse(int side,Vec point,Vec local);
     void suppress(int engine);
@@ -546,7 +553,8 @@ private:
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
-    void route_wet_box(int side);
+    void route_wet_box(int side,const FuelBay& box);
+    void route_body_tank();
     void module(int id,int parent,Vec center,Vec half,double installed_kg=0.);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);

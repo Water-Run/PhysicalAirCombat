@@ -223,7 +223,7 @@ struct Dynamics::Impl {
         const auto& spec = airframe(setup.aircraft);
         type=&spec;
         dry_mass = spec.dry_mass;
-        cg = {0.,0.,spec.mass_x_m};
+        cg = {0.,spec.mass_y_m,spec.mass_x_m};
         baseline = principal = spec.inertia;
         exec.SetDebugLevel(0);
         exec.SetRootDir(SGPath(root));
@@ -289,9 +289,10 @@ struct Dynamics::Impl {
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
                 throw std::runtime_error("Unsupported propulsion coupling");
         }
+        const auto level=fuel_tanks(spec).fill(unit(setup.fuel));
         for (int i=0; i<3; ++i) {
             auto tank = prop->GetTank(i);
-            tank->SetContents(tank->GetCapacity() * unit(setup.fuel));
+            tank->SetContents(tank->GetCapacity() * level[i]);
         }
         set_stores(setup.store_kg/2,setup.store_kg/2,setup.mounts_kg,setup.stores_cd);
         if(setup.observed_air){
@@ -303,7 +304,7 @@ struct Dynamics::Impl {
         // Resolve the same moment before RunIC so a full belly tank cannot
         // lift all tyres clear of the ground at a cold start.
         double mass=spec.dry_mass;
-        Vec first{};
+        Vec first=cg*mass;
         for(int i=0;i<3;++i){
             const auto* tank=prop->GetTank(i);
             const double kg=tank->GetContents()*pound;
@@ -1074,21 +1075,35 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
     // zero-step forces using FlightGear itself, including CG and propulsion.
     using Vector = std::array<double,3>;
     Vector x = {start.pitch_deg-gamma, start.starting_power, start.elevator_bias};
+    Start result=start;
+    bool corrected=false,short_of_thrust=false;
+    // On a tailless wing the pitch control is part of the loaded wing. Its
+    // effect on the balance exists only in the wing solution itself, so that
+    // solution has to follow every trial.
+    const bool elevons=airframe(start.aircraft).elevons();
     auto residual = [&](const Vector& v) -> Vector {
         exec.GetIC()->SetAlphaDegIC(v[0]);
         exec.GetFCS()->SetThrottleCmd(-1,v[1]);
         exec.GetFCS()->SetDeCmd(-v[2]);
+        if(corrected && elevons){
+            if (!exec.RunIC()) throw std::runtime_error("Trim evaluation failed");
+            probe.impl_->read(0.);
+            Start trial=start;
+            trial.pitch_deg=v[0]+gamma;trial.starting_power=v[1];trial.elevator_bias=v[2];
+            result.steady_air=profile(trial,probe.impl_->s);
+            probe.impl_->set_aero(result.steady_air);
+        }
         if (!exec.RunIC()) throw std::runtime_error("Trim evaluation failed");
         probe.impl_->settle_rotors(v[1]);
         auto accelerations = exec.GetAccelerations();
         return {accelerations->GetUVWdot(3)*foot, accelerations->GetUVWdot(1)*foot,
                 accelerations->GetPQRdot(2)};
     };
-    Start result=start;
-    bool corrected=false;
-    for (int iteration=0; iteration<(corrected?14:9); ++iteration) {
+    for (int iteration=0; iteration<(corrected?20:12); ++iteration) {
         auto error = residual(x);
-        if (std::abs(error[0])<.0005 && std::abs(error[1])<.0005 && std::abs(error[2])<.00005) {
+        if(short_of_thrust && error[1]>0.)short_of_thrust=false;
+        if (std::abs(error[0])<.0005 && (short_of_thrust || std::abs(error[1])<.0005) && std::abs(error[2])<.00005) {
+            result.unbalanced_mps2=short_of_thrust?error[1]:0.;
             result.pitch_deg = x[0]+gamma;
             result.starting_power = x[1];
             result.elevator_bias = x[2];
@@ -1119,6 +1134,13 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             for(int row=0;row<3;++row) m[row][col]=(diff[row]-error[row])/h;
             m[col][3] = -error[col];
         }
+        // Full dry thrust and still slowing down. Lift and pitch have a
+        // balance of their own. Hold the lever and solve those two, because
+        // a start without them would throw the aircraft into a pull.
+        if(short_of_thrust){
+            for(int col=0;col<4;++col)m[1][col]=0.;
+            m[1][1]=1.;
+        }
         for(int col=0;col<3;++col) {
             for(int row=col+1;row<3;++row)
                 if (std::abs(m[row][col])>std::abs(m[col][col])) std::swap(m[row],m[col]);
@@ -1131,6 +1153,7 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
                 for(int j=col;j<=3;++j) m[row][j] -= factor*m[col][j];
             }
         }
+        if(x[1]>=1. && m[1][3]>0.)short_of_thrust=true;
         for(int i=0;i<3;++i) x[i]+=m[i][3];
         if(!std::isfinite(x[0]+x[1]+x[2])) return std::nullopt;
         x[0] = std::clamp(x[0], -5., airframe(start.aircraft).critical_aoa_deg*.85);

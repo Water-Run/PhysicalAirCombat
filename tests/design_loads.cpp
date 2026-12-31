@@ -28,8 +28,8 @@ Outcome ramp(const Airframe& spec,const Case& load,int sign,int hz){
     FlightState state{};
     state.mass_kg=load.mass;
     state.fuel_kg=load.fuel;
-    // Same split as the flight model: 22.5% in each wing, rest in the body.
-    state.tanks_kg={.225*load.fuel,.225*load.fuel,.55*load.fuel};
+    // Same split as the flight model.
+    state.tanks_kg=fuel_load(spec,load.fuel);
     SystemsState sys;
     Actuators controls;
     Outcome out;

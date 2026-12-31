@@ -802,6 +802,11 @@ def check(key):
         require(sleeve[:,2].min()<collar<sleeve[:,2].max(),"collar does not bridge nacelle")
         for side in (-1,1):
             ring=sleeve[sleeve[:,0]*side>0.]
+            # The front of the sleeve rises with the casing. The petals hang
+            # on the seat at its rear end, and that ring must be concentric.
+            low=ring[ring[:,1]<ring[:,1].min()+.02]
+            ring=ring[abs(ring[:,2]-low[:,2].max())<.001]
+            require(len(ring)>=72 and np.ptp(ring[:,1])>.9,"open exhaust seat")
             require(np.max(abs((ring.min(0)+ring.max(0))[:2]*.5-[exit_x*side,exit_y]))<.002,
                     "exhaust axis displaced from engine")
     if key=="B737-800":

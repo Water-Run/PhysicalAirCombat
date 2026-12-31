@@ -165,6 +165,7 @@ struct Mission {
     int wear_mode=0;
     int reliability=0,assist_level=2;
     double environment_rate=1.,pilot_tolerance=1.;
+    bool crew_injury=true;
     double temperature_at(double seconds)const;
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
@@ -388,6 +389,8 @@ struct AircraftSlot {
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
     double fuel_released_kg=0.;
+    // Part of the body tank that a wreck still encloses.
+    double tank_support=1.;
     std::array<bool,3> venting{};
     std::array<unsigned,3> pool_serial{};
     double impact_kj_kg=0.;
@@ -422,7 +425,7 @@ struct AircraftSlot {
     int crew_count=1;
     Escape escape;
     double hours_at_start=0.,condition_at_start=1.;
-    double ambient=15.,pressure_msl=1013.25,prior_nz=1.,average_rate=0.;
+    double ambient=15.,pressure_msl=1013.25,prior_nz=1.,prior_dt=0.,average_rate=0.;
     void update_gear(Actuators& controls);
     void move_legs(Actuators& controls);
     std::array<LegJack,max_legs> leg_jacks{};

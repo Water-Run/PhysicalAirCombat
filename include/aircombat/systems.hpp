@@ -31,6 +31,8 @@ struct TankAperture {
     // A baffled wing bay has its own local level and exit location.
     // Empty extents retain the original single-cell model.
     Vec bay_center{},bay_half{};
+    // Cell of the body tank, which shares one liquid level with the others.
+    bool connected=false;
 };
 
 struct DamageEffects {
@@ -58,6 +60,8 @@ struct Commands {
     // autopilot controller, direct input is distinguished by assist=false.
     int augmentation_law=0;
     double nz_rate=0.;
+    // The roll demand comes from a loop that already holds a bank of its own.
+    bool steering=false;
     double max_g = 9., min_g = -3.;
     double brake = 0, flaps = 0, speed_brake = 0;
     double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;
@@ -236,7 +240,6 @@ private:
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;
-    std::array<const Installation*,3> fit_{};
     SystemsState state_;
     double pitch_integral_ = 0;
     double rudder_compensation_ = 0;

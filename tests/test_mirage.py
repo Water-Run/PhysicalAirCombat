@@ -72,11 +72,14 @@ class Mirage(unittest.TestCase):
 
     def test_elevons_in_roll(self):
         rates=[]
+        # Both elevons share the pitch trim. The roll demand moves them
+        # equally far to either side of it.
+        level=self.fly(axes={"throttle":.61})["own"]["servos"]
         for sign in (-1.,1.):
             f=self.fly(axes={"roll":sign*.5,"throttle":.61})
             left,right=f["own"]["servos"]
             for i in (0,1):
-                self.assertAlmostEqual(left[i],-right[i],places=4)
+                self.assertAlmostEqual(left[i]+right[i],level[0][i]+level[1][i],delta=.0006)
                 self.assertGreater(sign*left[i],.042)
             rate=f["state"]["pDegS"]
             self.assertGreater(rate*sign,70.)

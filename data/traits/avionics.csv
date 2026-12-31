@@ -1,6 +1,6 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
 F-20,avionics,displays_reference,大视场平视显示器，两台单色多功能显示器，握杆操纵,,published,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,,
-F-20,avionics,display_pages,英制单色双屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+F-20,avionics,display_pages,本型姿态仪与竖排发动机数字柱,,fitted,对照样机座舱照片绘制,native/screens.gd,导航页仍为共用画法
 F-20,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞行状态，随当天气压和气温变化,src/instruments.cpp#d.static_pressure=approach,各型同一物理量，共用是正确的
 F-20,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
 F-20,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,
@@ -23,7 +23,7 @@ B707-320B,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞
 B707-320B,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
 B707-320B,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,
 B707-320B,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp#d.warmup=approach,
-B737-800,avionics,displays_reference,,,missing,,,
+B737-800,avionics,displays_reference,主飞行显示的矩形姿态窗与速度、高度、升降率刻度,,photo,https://commons.wikimedia.org/wiki/File:Primary_Flight_Display_of_Boeing_737-800_aircraft.jpg,,
 B737-800,avionics,display_pages,本型主飞行与发动机显示,,fitted,按本型布置绘制，显示逻辑为拟合,native/ng_displays.gd,
 B737-800,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞行状态，随当天气压和气温变化,src/instruments.cpp#d.static_pressure=approach,各型同一物理量，共用是正确的
 B737-800,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
@@ -329,8 +329,8 @@ Tu-154,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞行
 Tu-154,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
 Tu-154,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,
 Tu-154,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp#d.warmup=approach,
-Lightning-F6,avionics,displays_reference,,,missing,,,
-Lightning-F6,avionics,display_pages,圆形显示器,,shared,同一套画法按国别和单位切换,native/screens.gd,
+Lightning-F6,avionics,displays_reference,灰黑两色姿态仪与 20、40、60 三道量程环的罗盘,,photo,https://commons.wikimedia.org/wiki/File:Cockpit_EE_Lightning_Man_9_7_11_-_T.A.S_Fair_weekend_(5919467648).jpg,,照片未写明批次
+Lightning-F6,avionics,display_pages,本型姿态仪与带量程环的罗盘,,fitted,对照座舱照片绘制,native/screens.gd,
 Lightning-F6,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞行状态，随当天气压和气温变化,src/instruments.cpp#d.static_pressure=approach,各型同一物理量，共用是正确的
 Lightning-F6,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
 Lightning-F6,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,

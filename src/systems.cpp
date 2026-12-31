@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <span>
 
 namespace aircombat {
 namespace {
@@ -254,7 +256,6 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     // Both cold and hot starts carry the same usable fluid. A hot
     // accumulator already contains part of this inventory.
     state_.hydraulics.inventory_l.fill(12.*hydraulic_scale(spec_));
-    fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
     state_.electrical.stored_j=stored_charge_j(state_.charge);
     state_.controls.gear = in.gear_down ? 1 : 0;
@@ -343,7 +344,32 @@ double surface_coordinate(Vec down,Vec half,double fill){
 }
 
 namespace {
-void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,Vec half,
+// The cells of a body tank are joined at each frame, so the liquid stands at
+// one level across and up the body. The bulkheads between them hold it back
+// along the body: there each cell sees only the slope of its own surface.
+double common_level(std::span<const FuelCell> cells,Vec down,double fill){
+    double low=1.e9,high=-1.e9,total=0.;
+    for(const auto& c:cells){
+        const double at=down.x*c.center.x+down.y*c.center.y;
+        const double reach=std::abs(down.x)*c.half.x+std::abs(down.y)*c.half.y+std::abs(down.z)*c.half.z;
+        low=std::min(low,at-reach);high=std::max(high,at+reach);
+        total+=c.half.x*c.half.y*c.half.z;
+    }
+    if(fill>=1.)return low;
+    for(int step=0;step<18;++step){
+        const double mid=.5*(low+high);
+        double held=0.;
+        for(const auto& c:cells){
+            const double rest=mid-down.x*c.center.x-down.y*c.center.y;
+            held+=c.half.x*c.half.y*c.half.z*tank_level_at(down,c.half,down*(rest/down.squared()));
+        }
+        if(held>fill*total)low=mid;
+        else high=mid;
+    }
+    return .5*(low+high);
+}
+
+void discharge(TankFeed& tank,const DamageEffects& damage,int index,std::span<const FuelCell> cells,Vec center,Vec half,
                double fuel,double capacity){
     tank.vent_m2=0.;
     tank.outflow_kg_s=0.;
@@ -354,6 +380,7 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
     Vec centroid{};
     double level=0.;
     bool sampled=false;
+    std::optional<double> joined;
     for(const auto& cut:damage.apertures){
         if(cut.tank!=index || cut.area_m2<=0.)continue;
         tank.vent_m2+=cut.area_m2;
@@ -363,8 +390,12 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
             level=surface_coordinate(down,half,saturate(fuel/capacity));
             sampled=true;
         }
-        const double local_level=compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level;
-        const double head=down.dot(cut.offset)-local_level;
+        double head=0.;
+        if(cut.connected){
+            if(!joined)joined=common_level(cells,down,saturate(fuel/capacity));
+            const Vec at=cut.bay_center+cut.offset;
+            head=down.x*at.x+down.y*at.y+down.z*cut.offset.z-*joined;
+        }else head=down.dot(cut.offset)-(compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level);
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
@@ -386,20 +417,24 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
     auto& supply=state_.feed;
     const bool agile=spec_.role==Role::fighter || spec_.role==Role::attack;
     const double flow_scale=std::clamp(spec_.fuel_capacity_kg*.00086,.27,6.);
+    const auto& layout=fuel_tanks(spec_);
+    const auto spread=fuel_load(spec_,f.fuel_kg);
     for(int i=0;i<3;++i){
         auto& tank=state_.tanks[i];
-        const double ratio=i==2?.55:.225,side=i==2?0.:i?1.:-1.;
-        const double capacity=spec_.fuel_capacity_kg*ratio;
-        const double fuel=aggregate_only?ratio*f.fuel_kg:tanks[i];
-        const Vec center=fit_[i]?fit_[i]->center:Vec{side*spec_.span_m*.171,-.024,i==2?-.09:.11};
-        const Vec half=fit_[i]?fit_[i]->half:Vec{i==2?.36:.093*spec_.span_m,i==2?.34:.094,i==2?.086*spec_.length_m:.42*spec_.plan.mean_chord};
+        const auto& store=layout.tank[i];
+        const double side=i==2?0.:i?1.:-1.;
+        const double capacity=spec_.fuel_capacity_kg*store.share;
+        const double fuel=aggregate_only?spread[i]:tanks[i];
+        // The installed box is the bay around the pump. The acceleration
+        // that moves the fuel belongs to the mass centre of the tank.
+        const Vec center=store.pump,mass=store.center,half=store.bay;
         const Vec pickup{-.53*side*half.x,-.991*half.y,.018*half.z};
-        const Vec local=-(load+f.angular_accel.cross(center)+omega.cross(omega.cross(center)))/gravity;
+        const Vec local=-(load+f.angular_accel.cross(mass)+omega.cross(omega.cross(mass)))/gravity;
         // Baffles delay migration. No change of Euler angle alone can
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
         const double prior_loss=tank.last_loss_kg;
-        discharge(tank,damage,i,center,half,fuel,capacity);
+        discharge(tank,damage,i,layout.cells(),center,half,fuel,capacity);
         state_.controls.leak_kg_s[i]=std::clamp(tank.outflow_kg_s+damage.leak_kg_s[i],0.,std::max(0.,fuel/fixed_dt));
         // The previous sample may have used a different integration
         // interval. Retain its true mass debit, not a rate at the new dt.
@@ -419,7 +454,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and
         // preferentially filled within, the lumped fuselage fuel mass.
-        const double fill=std::min(1.,fuel/(capacity*(dual?.42:1.)));
+        const double fill=capacity>0.?std::min(1.,fuel/(capacity*(dual?.42:1.))):0.;
         const double height=saturate(tank.apparent.length()*3.);
         tank.ports={height*saturate((fill-threshold)/.031),height*saturate((fill-other)/.031)};
         tank.wet=std::max(tank.ports[0],tank.ports[1]);
@@ -444,7 +479,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         tank.pressure+=(target-tank.pressure)*(-std::expm1(-fixed_dt*(target>tank.pressure?11.:18.)));
         const bool flowing=fuel>.001 && tank.pressure>(tank.open?.115:.22) && damage.fuel_path[i]>.04;
         tank.open=flowing;
-        state_.controls.tank_priority[i]=flowing?(i==2?2:1):0;
+        state_.controls.tank_priority[i]=flowing?store.order:0;
     }
     for(int i=0;i<spec_.engine_count;i++){
         const auto& left=state_.tanks[i%2];
@@ -524,16 +559,24 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
     const bool airborne = !f.wow && f.tas_mps>48;
+    // Pitch inertia against the moment the air can supply. A large value
+    // means a slow answer in pitch.
+    const double pitch_scale=f.inertia_kg_m2[1]/
+        std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
     if (in.assist && state_.powered && airborne && (in.augmentation_law==3 || in.augmentation_law==4)) {
         // Trim only when the pitch control has been released, never treat
         // a banked turn as a demand to level the wings.
         const double neutral=unit(1.-std::abs(y)/.12);
         if(neutral>0. && actuation>.4 && std::abs(f.roll_deg)<30. && std::abs(f.q_rad_s)<.09)
-            pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*
+            // Trim has to stay slower than the pitching motion it follows,
+            // otherwise it feeds the swing of a heavy aircraft. The load
+            // from one unit of elevator grows with the dynamic pressure.
+            pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*unit(.5/pitch_scale)*
+                unit(12200./std::max(12000.,f.qbar_pa))*
                 std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
         pitch+=pitch_integral_;
         if(in.augmentation_law==4){
-            pitch-=std::clamp(.29*f.q_rad_s,-.16,.16);
+            pitch-=std::clamp(std::max(.29,.29*std::min(pitch_scale/.5,8.))*f.q_rad_s,-.16,.16);
             yaw-=std::clamp(.22*f.r_rad_s,-.12,.12);
             roll-=std::clamp(.058*f.p_rad_s,-.12,.12);
         }
@@ -553,15 +596,17 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
         const double g_span_pos = std::max(1., spec_.limit_g - 1.);
         const double g_hi = in.limit_g ? std::max(g_base, in.max_g) : spec_.limit_g;
-        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -3.0;
+        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -spec_.push_limit();
         const double target_g = y >= 0.
             ? g_base + y * std::max(0., g_hi - g_base)
             : g_base + y * std::max(0., g_base - g_lo);
         const double y_eff = in.limit_g
             ? (y >= 0. ? (target_g - g_base) / g_span_pos : (target_g - g_base) / 3.5)
             : y;
-        const bool assisted_transport=in.augmentation_law!=0 &&
-            (spec_.role==Role::liner || spec_.role==Role::transport);
+        // An airframe built for small load factors. The level hold and the
+        // computer pilots fly the same law as the keyboard, and a bomber
+        // needs it as much as an airliner does.
+        const bool assisted_transport=spec_.limit_g<4.;
         const double horizon=assisted_transport?.40:in.limit_g?.135:0.;
         const double predicted=f.nz+horizon*in.nz_rate;
         const double error=std::clamp(target_g-predicted,-5.,6.);
@@ -580,14 +625,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double drive=assisted_transport?
             (.205*feel*(target_g-g_base)+.14*error)*arm:
             (y_eff*.53+.068*error)*arm;
-        const double pitch_scale=f.inertia_kg_m2[1]/
-            std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
         // The reaction time of a heavy aircraft at low dynamic head is
         // longer than that of the fighter reference. Request an opposing
         // *surface* deflection from pitch rate. The real servo limits,
         // load response and pilot-operated stabilizer remain in the loop.
         const double damping=assisted_transport?
-            std::clamp(pitch_scale/1.32,1.05*damp_q,5.0):.54*damp_q;
+            std::clamp(pitch_scale/1.32,1.05*damp_q,5.0):std::max(.54*damp_q,std::min(pitch_scale/1.32,5.));
         const double raw_pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Conditional anti-windup: freeze the integrator when saturated or rate-limited
         // in the same direction as the tracking error, or when approaching the AoA stop.
@@ -628,7 +671,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // attitude. Pilot roll and manual trim both release this loop.
         const double manual=std::abs(x)+std::abs(in.aileron_trim);
         const double neutral=unit(1.-manual/.055);
-        const double hold=std::max(commanded,.25*neutral);
+        const double hold=std::max(commanded,in.steering?0.:.25*neutral);
         if(hold>.1 && actuation>.52 && dmg.aero.roll>.76) {
             const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad;
             const double bank_rate=f.p_rad_s+std::tan(tilt)*
@@ -1089,7 +1132,7 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         state_.lamp_amps=active*(2.42+wind*.316)*volts;
     }
     state_.stall = !f.wow && f.tas_mps>18 && f.alpha_deg>spec_.critical_aoa_deg-2.5;
-    state_.over_g = f.nz>spec_.limit_g || f.nz < -3.3;
+    state_.over_g = f.nz>spec_.limit_g || f.nz < -1.1*spec_.push_limit();
     state_.low_fuel = f.fuel_kg < spec_.fuel_capacity_kg*.135;
     return state_.controls;
 }

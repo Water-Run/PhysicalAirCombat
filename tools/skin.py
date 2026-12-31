@@ -60,15 +60,18 @@ def gather(meta, stream):
             np.ascontiguousarray(np.concatenate(triangles), dtype=np.int32))
 
 
-def visibility(pos, normal, indices, rays, pit):
+def visibility(pos, normal, indices, rays, pit, chosen=None):
+    """Accessibility of every vertex, or only of the chosen ones."""
     if not rays:
-        return np.ones(len(pos),dtype=np.float32)
+        return np.ones(len(pos) if chosen is None else len(chosen),dtype=np.float32)
     scene = EmbreeScene()
     geo = TriangleMesh(scene, np.ascontiguousarray(pos), indices)
     assert geo is not None
     # Small origin bias avoids self-hits. Cockpit fittings are millimetric,
     # while the same bias in the exterior would mainly pick up surface noise.
     epsilon, radius = (.00024,.062) if pit else (.0018,.38)
+    if chosen is not None:
+        pos, normal = pos[chosen], normal[chosen]
     origin = np.ascontiguousarray(pos+normal*np.float32(epsilon),dtype=np.float32)
     side = np.zeros_like(normal)
     side[:,2]=1
@@ -86,6 +89,98 @@ def visibility(pos, normal, indices, rays, pit):
         distance=scene.run(origin,np.ascontiguousarray(direction,dtype=np.float32),query="DISTANCE")
         result += (1-np.minimum(distance/radius,1))**2
     return np.clip(1.-result/rays,.095,1.)
+
+
+def accessibility(nodes, frames, pos, normal, solid, rays, pit, chosen=None):
+    """Shade each part only by what is always there with it.
+
+    A pylon leaves with its store or is never fitted, and the plain and tank
+    adapters replace each other, so none of them may darken the bare skin."""
+    ids={id(node):i for i,node in enumerate(nodes)}
+    kind=np.zeros(len(pos),np.uint8)
+    for node,verts,_,start in frames:
+        i,names=ids[id(node)],set()
+        while i is not None and i>=0:
+            names.add(nodes[i]["name"])
+            i=nodes[i].get("parent")
+        if "station" in names:
+            kind[start:start+len(verts)]=2 if "tank adapter" in names else 3 if "dry adapter" in names else 1
+    chosen=np.arange(len(pos)) if chosen is None else np.asarray(chosen)
+    result=np.ones(len(chosen),np.float32)
+    owner=kind[solid[:,0]]
+    for wanted,around in (((0,),(0,)),((1,3),(0,1,3)),((2,),(0,1,2))):
+        here=np.isin(kind[chosen],wanted)
+        if here.any():
+            result[here]=visibility(pos,normal,solid[np.isin(owner,around)],rays,pit,chosen[here])
+    return result
+
+
+def uncover(samples, frames, pos, normal, solid):
+    """Give skin vertices that lie under a fitting the shade of the open skin
+    beside them.
+
+    A strap, probe foot or joint ring can sit right on one vertex of a coarse
+    panel. Its own accessibility is nil, and interpolation would carry that dark
+    value across the whole triangle. Vertices with no open neighbour in the same
+    smooth sheet stay as they are, so bays and gaps keep their shade."""
+    scene=EmbreeScene()
+    geo=TriangleMesh(scene,np.ascontiguousarray(pos),solid)
+    assert geo is not None
+    origin=np.ascontiguousarray(pos+normal*np.float32(.0004),dtype=np.float32)
+    # Covered means pressed against another surface: straight out and on a
+    # wide cone there is something within a few millimetres.
+    side=np.zeros_like(normal)
+    side[:,2]=1
+    side[np.abs(normal[:,2])>.91]=[0,1,0]
+    tangent=unit(np.cross(side,normal))
+    bitangent=np.cross(normal,tangent)
+    blocked=np.zeros(len(pos),np.uint8)
+    for k in range(9):
+        lean=.7071 if k else 0.
+        angle=(k-1)*np.pi/4
+        ray=(normal*np.float32((1-lean*lean)**.5)+tangent*np.float32(lean*np.cos(angle))+
+             bitangent*np.float32(lean*np.sin(angle)))
+        blocked+=scene.run(origin,np.ascontiguousarray(ray,dtype=np.float32),query="DISTANCE")<.03
+    covered=blocked>=6
+    result=samples.copy()
+    changed=0
+    for _,verts,idx,start in frames:
+        hidden=covered[start:start+len(verts)]
+        if not hidden.any() or hidden.all():
+            continue
+        p,n=pos[start:start+len(verts)],normal[start:start+len(verts)]
+        # Paint and texture seams split a vertex. The sheet runs on across them
+        # while position and normal agree.
+        key=np.column_stack((np.rint(p*2.e4),np.rint(n*12.))).astype(np.int32)
+        _,sheet=np.unique(key,axis=0,return_inverse=True)
+        sheet=sheet.ravel()
+        count=sheet.max()+1
+        closed=np.zeros(count,bool)
+        closed[sheet[hidden]]=True
+        shade=np.zeros(count)
+        shade[sheet]=result[start:start+len(verts)]
+        place=np.zeros((count,3))
+        place[sheet]=p
+        pair=np.sort(sheet[np.concatenate((idx[:,[0,1]],idx[:,[1,2]],idx[:,[2,0]]))],axis=1)
+        pair=np.unique(pair[pair[:,0]!=pair[:,1]],axis=0)
+        near=1./np.maximum(np.linalg.norm(place[pair[:,0]]-place[pair[:,1]],axis=1),1.e-4)
+        was=closed.copy()
+        for _ in range(12):
+            total,weight=np.zeros(count),np.zeros(count)
+            for a,b in ((0,1),(1,0)):
+                use=closed[pair[:,a]]&~closed[pair[:,b]]
+                np.add.at(total,pair[use,a],shade[pair[use,b]]*near[use])
+                np.add.at(weight,pair[use,a],near[use])
+            ready=weight>0
+            if not ready.any():
+                break
+            shade[ready]=np.maximum(shade[ready],total[ready]/weight[ready])
+            closed[ready]=False
+        fixed=was&~closed
+        changed+=int(fixed.sum())
+        pick=fixed[sheet]
+        result[start:start+len(verts)][pick]=shade[sheet[pick]]
+    return result,changed
 
 
 def optimize(index, count):
@@ -152,7 +247,10 @@ def bake(key, rays):
     meta = json.loads((BAKE/f"{key}.json").read_text(encoding='utf-8'))
     frames, p, n, triangles = gather(meta,(BAKE/f"{key}.bin").read_bytes())
     pit = key.endswith(".pit")
-    samples=visibility(p,n,triangles,rays,pit)
+    samples=accessibility(meta["nodes"],frames,p,n,triangles,rays,pit)
+    opened=0
+    if not pit and rays:
+        samples,opened=uncover(samples,frames,p,n,triangles)
     total=[0,0,0]
     with (BAKE/f"{key}.skin").open('wb') as out:
         def emit(values,dtype='<f4'):
@@ -186,7 +284,7 @@ def bake(key, rays):
                 total[level+1]+=count//3
     meta['extent']=[p.min(axis=0).tolist(),p.max(axis=0).tolist()]
     (BAKE/f"{key}.scene.json").write_text(json.dumps(meta,ensure_ascii=False,separators=(',',':')), encoding='utf-8')
-    print(key, f"{len(p):,} vertices, triangles {total}, mean visibility {samples.mean():.2f}, {perf_counter()-mark:.2f} s",flush=True)
+    print(key, f"{len(p):,} vertices, triangles {total}, mean visibility {samples.mean():.2f}, {opened} covered, {perf_counter()-mark:.2f} s",flush=True)
 
 
 if __name__=="__main__":

@@ -1,0 +1,22 @@
+{
+  "A340-313": {"tanks": "b2bfbf5d017620ee", "faults": {}},
+  "An-22": {"tanks": "d80da9983fe98bd7", "faults": {"engine": 0.003}},
+  "B-52H": {"tanks": "ddaf47ee368292b0", "faults": {"engine": 0.008}},
+  "B737-800": {"tanks": "80bded885f69475b", "faults": {}},
+  "F-15C": {"tanks": "3b641cf1ee49a340", "faults": {}},
+  "F-20": {"tanks": "21b86445cc1a6368", "faults": {}},
+  "F-5A": {"tanks": "4290ed9751349f2d", "faults": {}},
+  "F-5E": {"tanks": "135c58c6c78852dd", "faults": {}},
+  "F-CK-1A": {"tanks": "22d605d8b38cf431", "faults": {}},
+  "H-6N": {"tanks": "5f99fee7328139b6", "faults": {}},
+  "J-10A": {"tanks": "2c968ddb10085321", "faults": {}},
+  "J-12": {"tanks": "14c45f2994dd0d44", "faults": {}},
+  "J-7G": {"tanks": "66ff9a10b03db748", "faults": {}},
+  "J-8I": {"tanks": "69577413577fcb41", "faults": {"engine": 0.004}},
+  "Lightning-F6": {"tanks": "be66cf3cca88eaa2", "faults": {}},
+  "MiG-29A": {"tanks": "db7d7c830a010250", "faults": {}},
+  "Mirage-2000-5": {"tanks": "a1e02e378d28e1e2", "faults": {}},
+  "Su-15TM": {"tanks": "20642062d7a5115d", "faults": {}},
+  "Trident-1E": {"tanks": "f51aef50e33b2fbb", "faults": {}},
+  "Tu-154": {"tanks": "804ccd68af1de500", "faults": {"well": 0.003}}
+}

@@ -72,7 +72,7 @@ void wet_walls(){
     const auto& spec=airframe(start.aircraft);
     const auto* fit=installation(start.aircraft,"tank1");
     check(fit!=nullptr,"missing wet-wall envelope");
-    const double base=f.tanks_kg[0]=spec.fuel_capacity_kg*.225*.5;
+    const double base=f.tanks_kg[0]=fuel_tanks(spec).tank[0].share*spec.fuel_capacity_kg*.5;
     f.fuel_kg=f.tanks_kg[1]+f.tanks_kg[2]+base;
     const auto measure=[&](double y,double kg,double area,double load=1.){
         Systems sys(start);
@@ -98,21 +98,31 @@ void wet_walls(){
     // changing only the sheet position relative to the equipment envelope.
     for(auto id:{"MiG-29A","J-7G","F-20","F-15C","F-5A","J-12","B737-800"}){
         const auto& type=airframe(id);
-        const auto* wall=installation(id,"tank1");
-        check(wall!=nullptr,"unmapped tank in active roster");
+        // The F-20 has all its fuel in the body.
+        const bool wing=fuel_tanks(type).tank[0].share>0.;
+        const int tank=wing?0:2,part=wing?RootL:Keel;
+        const auto* wall=installation(id,wing?"tank1":"tank3");
+        check(wall!=nullptr && wall->carrier==part,"unmapped tank in active roster");
         Structure target(type),adjacent(type);
         const Vec site=wall->center-Vec{0.,wall->half.y,0.};
-        const auto offset=Vec{0.,0.,wall->half.z+.12};
-        target.crush(RootL,site,{0.,5.,0.},.044,800.);
-        adjacent.crush(RootL,site+offset,{0.,5.,0.},.044,800.);
+        // Beside the tank. Further cells or bays may stand fore and aft of the pump.
+        double clear=0.;
+        for(const auto& c:fuel_tanks(type).cells())clear=std::max(clear,c.center.z+c.half.z);
+        for(const auto& b:fuel_tanks(type).bays()){
+            const auto rib=type.plan.at(std::abs(wall->center.x));
+            if(b.tank==0)clear=std::max(clear,rib.leading+b.back*rib.chord());
+        }
+        const auto offset=Vec{0.,0.,clear-wall->center.z+.12};
+        target.crush(part,site,{0.,5.,0.},.044,800.);
+        adjacent.crush(part,site+offset,{0.,5.,0.},.044,800.);
         SystemsState state{};
         target.update(f,state,{});adjacent.update(f,state,{});
         check(!target.effects().apertures.empty() && adjacent.effects().apertures.empty(),"nonlocal tank rupture");
         const auto hole=target.effects().apertures.front();
-        check(hole.tank==0 && hole.area_m2>0. && hole.area_m2<=target.part(RootL).opened_m2+1.e-8,
+        check(hole.tank==tank && hole.area_m2>0. && hole.area_m2<=target.part(part).opened_m2+1.e-8,
               "allocated more wall than was removed");
-        check(!target.part(RootL).detached && !adjacent.part(RootL).detached,"coupon removed an assembly");
-        check(target.part(RootL).fire==0. && adjacent.part(RootL).fire==0.,"unheated spill ignited");
+        check(!target.part(part).detached && !adjacent.part(part).detached,"coupon removed an assembly");
+        check(target.part(part).fire==0. && adjacent.part(part).fire==0.,"unheated spill ignited");
         std::cout<<"wet wall "<<id<<" "<<hole.area_m2<<" m2 vs 0\n";
     }
     // The real FDM and the free wreck use separate integrators. Check
@@ -585,77 +595,86 @@ void separated_spray(){
 
 void wing_collision_fuel(){
     Terrain terrain("data/terrain/strait.acd");
+    // At about one offset in ten the aft body holds on with its section below
+    // yield, before and after any change of the masses. It must part at 5 m.
+    // The neighbours check the ledgers, and that what holds is not overloaded.
     for(double fuel:{.75,0.}){
-        Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
-        m.loadout=3;m.weather=Weather::clear;
-        auto& t=m.test;t.kind=TestConditions::Kind::flight;
-        t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;t.offset=-5.;
-        t.peer=TestConditions::Peer{"J-7G",176.,0.,90.,0.,1.,.675};
-        World w("data/fdm",terrain,m);
-        const auto& a=w.at(0);
-        const auto initial=a.flight.fuel_kg;
-        double debit=0.,released=0.,peak=0.;
-        double electric_error=0.,fluid_error=0.,volume_error=0.;
-        unsigned observed=0;
-        for(int i=0;i<540;++i){
-            const auto& s=a.systems.state();
-            const auto battery=s.electrical.stored_j;
-            const auto storage=s.hydraulics.stored_j;
-            const auto reserve=s.reserve_l;
-            w.step();
-            if(s.supply_samples>1 && a.end!=End::shattered){
-                const auto& e=s.electrical;
-                const auto& h=s.hydraulics;
-                const double power=e.generator_w-e.load_w-e.cell_heat_w-e.feeder_heat_w-e.fault_heat_w;
-                electric_error=std::max(electric_error,std::abs(e.stored_j-battery-power*w.step_dt));
-                for(int j=0;j<2;++j){
-                    const double net=h.pump_w[j]-h.actuator_w[j]-h.return_w[j];
-                    const double litres=s.pump_l_s[j]-h.actuator_l_s[j]-h.return_l_s[j];
-                    fluid_error=std::max(fluid_error,std::abs(h.stored_j[j]-storage[j]-net*w.step_dt));
-                    volume_error=std::max(volume_error,std::abs(s.reserve_l[j]-reserve[j]-litres*w.step_dt));
+        for(double offset:{-5.,-4.8,-4.6}){
+            Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
+            m.loadout=3;m.weather=Weather::clear;
+            auto& t=m.test;t.kind=TestConditions::Kind::flight;
+            t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;
+            t.offset=offset;
+            t.peer=TestConditions::Peer{"J-7G",176.,0.,90.,0.,1.,.675};
+            World w("data/fdm",terrain,m);
+            const auto& a=w.at(0);
+            const auto initial=a.flight.fuel_kg;
+            double debit=0.,released=0.,peak=0.;
+            double electric_error=0.,fluid_error=0.,volume_error=0.;
+            unsigned observed=0;
+            for(int i=0;i<540;++i){
+                const auto& s=a.systems.state();
+                const auto battery=s.electrical.stored_j;
+                const auto storage=s.hydraulics.stored_j;
+                const auto reserve=s.reserve_l;
+                w.step();
+                if(s.supply_samples>1 && a.end!=End::shattered){
+                    const auto& e=s.electrical;
+                    const auto& h=s.hydraulics;
+                    const double power=e.generator_w-e.load_w-e.cell_heat_w-e.feeder_heat_w-e.fault_heat_w;
+                    electric_error=std::max(electric_error,std::abs(e.stored_j-battery-power*w.step_dt));
+                    for(int j=0;j<2;++j){
+                        const double net=h.pump_w[j]-h.actuator_w[j]-h.return_w[j];
+                        const double litres=s.pump_l_s[j]-h.actuator_l_s[j]-h.return_l_s[j];
+                        fluid_error=std::max(fluid_error,std::abs(h.stored_j[j]-storage[j]-net*w.step_dt));
+                        volume_error=std::max(volume_error,std::abs(s.reserve_l[j]-reserve[j]-litres*w.step_dt));
+                    }
+                    ++observed;
                 }
-                ++observed;
+                for(int k=0;k<3;k++)debit+=a.systems.state().tanks[k].outflow_kg_s*fixed_dt;
+                const auto& wing=a.structure.part(WingL);
+                peak=std::max(peak,wing.burn_kg_s);
+                released=std::max(released,a.fuel_released_kg);
             }
-            for(int k=0;k<3;k++)debit+=a.systems.state().tanks[k].outflow_kg_s*fixed_dt;
-            const auto& wing=a.structure.part(WingL);
-            peak=std::max(peak,wing.burn_kg_s);
-            released=std::max(released,a.fuel_released_kg);
+            std::cout<<"subdivided supply steps "<<observed<<" errors "<<electric_error<<" J / "<<fluid_error
+                     <<" J / "<<volume_error<<" L\n";
+            check(observed>0 && electric_error<1.e-5 && fluid_error<1.e-5 && volume_error<1.e-8,
+                  "last substep was published as the entire accessory balance");
+            bool flash=false;
+            for(const auto& e:w.history)if(e.actor==0 && e.name=="fuel_flash"){
+                flash|=e.part==RootL || e.part==WingL;
+                check(e.part==RootL || e.part==WingL || e.part==MotorL,"flash on wrong side");
+                check(a.structure.part(e.part).burned_kg>=e.value,"event lacked a burning source");
+                check(e.value>0. && e.source_energy>0. &&
+                    std::abs(e.source_energy-e.value*jet_fuel_heat_j_kg)<.001,"invalid fuel flash energy");
+            }
+            check((debit>0.)==(fuel>0.) && flash==(fuel>0.),"wrong wet-wing response");
+            // Inspect separation in space. The winglet can occult the tail
+            // break in a chase camera for several tenths of a second.
+            const auto after=std::find_if(w.debris.begin(),w.debris.end(),[](const Debris& d){
+                return d.owner==0 && d.part==Tail && d.cluster.empty();
+            });
+            check(debit<=released+.001 && released<=initial+.005,"overdrawn wing fuel");
+            check(a.flight.fuel_kg+debit<=initial+.005,"lost mass debit");
+            check((after!=w.debris.end())==a.structure.part(Tail).detached,"aft body lost from the count");
+            const auto& tail=a.structure.part(Tail);
+            check(tail.detached || (offset!=-5. && tail.stress<1. && tail.integrity()>0.),"aft body still anchored");
+            if(!tail.detached)continue;
+            check(w.at(1).structure.part(Nose).detached,"crossing nose retained");
+            const Vec predicted=a.frame().world(after->source_center);
+            check((Vec::between(a.geo(),after->pos)-predicted).length()>.15,"aft part follows parent pose");
+            int carried=0;
+            for(const auto& loose:w.debris)if(loose.carrier==after->serial){
+                const auto offset=loose.source_center-loose.removed_center-after->source_center+after->removed_center;
+                const Frame basis(-after->attitude.y/radians,after->attitude.x/radians,-after->attitude.z/radians);
+                const double drift=(Vec::between(after->pos,loose.pos)-basis.world(offset)).length();
+                check(loose.joint_load>0. && !loose.fasteners.empty() && drift<.12,"detached fin drifts off bearing");
+                ++carried;
+            }
+            check(carried>0,"intact empennage attachments all released");
+            std::cout<<"independent aft body, attached members "<<carried<<'\n';
+            std::cout<<"wing collision, fuel "<<fuel<<" escaped "<<released<<" burning peak "<<peak<<'\n';
         }
-        std::cout<<"subdivided supply steps "<<observed<<" errors "<<electric_error<<" J / "<<fluid_error
-                 <<" J / "<<volume_error<<" L\n";
-        check(observed>0 && electric_error<1.e-5 && fluid_error<1.e-5 && volume_error<1.e-8,
-              "last substep was published as the entire accessory balance");
-        bool flash=false;
-        for(const auto& e:w.history)if(e.actor==0 && e.name=="fuel_flash"){
-            flash|=e.part==RootL || e.part==WingL;
-            check(e.part==RootL || e.part==WingL || e.part==MotorL,"flash on wrong side");
-            check(a.structure.part(e.part).burned_kg>=e.value,"event lacked a burning source");
-            check(e.value>0. && e.source_energy>0. &&
-                std::abs(e.source_energy-e.value*jet_fuel_heat_j_kg)<.001,"invalid fuel flash energy");
-        }
-        check((debit>0.)==(fuel>0.) && flash==(fuel>0.),"wrong wet-wing response");
-        // Inspect separation in space. The winglet can occult the tail
-        // break in a chase camera for several tenths of a second.
-        const auto after=std::find_if(w.debris.begin(),w.debris.end(),[](const Debris& d){
-            return d.owner==0 && d.part==Tail && d.cluster.empty();
-        });
-        check(after!=w.debris.end() && a.structure.part(Tail).detached,"aft body still anchored");
-        check(w.at(1).structure.part(Nose).detached,"crossing nose retained");
-        const Vec predicted=a.frame().world(after->source_center);
-        check((Vec::between(a.geo(),after->pos)-predicted).length()>.15,"aft part follows parent pose");
-        int carried=0;
-        for(const auto& loose:w.debris)if(loose.carrier==after->serial){
-            const auto offset=loose.source_center-loose.removed_center-after->source_center+after->removed_center;
-            const Frame basis(-after->attitude.y/radians,after->attitude.x/radians,-after->attitude.z/radians);
-            const double drift=(Vec::between(after->pos,loose.pos)-basis.world(offset)).length();
-            check(loose.joint_load>0. && !loose.fasteners.empty() && drift<.12,"detached fin drifts off bearing");
-            ++carried;
-        }
-        check(carried>0,"intact empennage attachments all released");
-        std::cout<<"independent aft body, attached members "<<carried<<'\n';
-        check(debit<=released+.001 && released<=initial+.005,"overdrawn wing fuel");
-        check(a.flight.fuel_kg+debit<=initial+.005,"lost mass debit");
-        std::cout<<"wing collision, fuel "<<fuel<<" escaped "<<released<<" burning peak "<<peak<<'\n';
     }
     set_physics_hz(120);
 }
@@ -759,7 +778,7 @@ void unsupported_tank(){
         --grid.lost;
     }
     const Vec centre{.75,0.,0.},half{.25,.5,.5};
-    const Installation unit{"test","tank3",Keel,{-.1,0.,0.},{.18,.24,.36}};
+    const FuelCell unit{Keel,{-.1,0.,0.},{.18,.24,.36},63};
     for(double fuel:{4.,400.})for(double sign:{-1.,1.}){
         const double total=fuel+shell.mass;
         const auto cg=(centre*shell.mass+unit.center*fuel)/total;
@@ -770,14 +789,14 @@ void unsupported_tank(){
         auto body=original;
         auto supported=unit;
         supported.center.x=.61;
-        check(!empty_unbacked_tank(body,shell,grid,supported,supported.center,fuel,{},0),
+        check(!empty_unbacked_tank(body,shell,grid,{&supported,1},supported.center,fuel,{},0),
               "supported tank emptied with a damaged shell");
         Debris plate{0,Keel,{},{},{},{}};
         plate.cluster.push_back({MaterialGrid::index(5,1,1),{},{},1.,1.});
-        check(!empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{&plate,1},0),
+        check(!empty_unbacked_tank(body,shell,grid,{&unit,1},unit.center,fuel,{&plate,1},0),
               "ignored supporting material in an independent island");
         check(body.mass==total && body.velocity.x==original.velocity.x,"retained branch changed motion");
-        const auto liquid=empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{},0);
+        const auto liquid=empty_unbacked_tank(body,shell,grid,{&unit,1},unit.center,fuel,{},0);
         check(liquid && body.mass==shell.mass && (body.mass_center-centre).length()<1.e-12 &&
               (body.inertia-dry).length()<1.e-10,"wrong free shell geometry");
         check((body.velocity*body.mass+*liquid*fuel-original.velocity*total).length()<1.e-8,
@@ -793,7 +812,7 @@ void unsupported_tank(){
         // remaining patch. Reconstruct it from the actual material.
         auto coarse=original;
         coarse.mass_center={0.,.41,-1.5};
-        check(empty_unbacked_tank(coarse,shell,grid,unit,unit.center,fuel,{},0).has_value() &&
+        check(empty_unbacked_tank(coarse,shell,grid,{&unit,1},unit.center,fuel,{},0).has_value() &&
               (coarse.mass_center-centre).length()<1.e-12,"orphan CG left the surviving material");
     }
 }
@@ -973,7 +992,7 @@ void recovered_airloads(){
             FlightState f;
             f.fuel_kg=.5*craft.fuel_capacity_kg;
             f.mass_kg=craft.dry_mass+f.fuel_kg;
-            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.tanks_kg=fuel_load(craft,f.fuel_kg);
             f.nz=.6*craft.limit_g;
             f.aero_normal_n=f.nz*f.mass_kg*gravity;
             f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
@@ -1007,7 +1026,7 @@ void recovered_airloads(){
             FlightState f;
             f.fuel_kg=.5*craft.fuel_capacity_kg;
             f.mass_kg=craft.dry_mass+f.fuel_kg;
-            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.tanks_kg=fuel_load(craft,f.fuel_kg);
             f.nz=1.;f.aero_normal_n=f.mass_kg*gravity;
             f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
             for(int i=0;i<hz/2;++i){flex.step(f,{});hull.update(f,{},flex.state());}
@@ -1108,6 +1127,15 @@ void pilot_injury(){
     p.trauma(121.);
     p.exposure_step(0.,0.);p.update(1.);
     check(p.condition()==3 && p.authority()==0.,"G option resurrected lost crew");
+    // No harm to the body leaves the response to load factor alone.
+    Physiology safe,plain;
+    safe.vulnerable=false;
+    safe.trauma(900.);safe.wound(9000.);
+    for(int i=0;i<35*physics_hz;++i)safe.exposure_step(1.,1.);
+    check(safe.injury==0. && safe.hypoxia==0. && safe.condition()==0,"protected crew was hurt");
+    for(int i=0;i<20*physics_hz;++i){safe.update(9.);plain.update(9.);}
+    check(plain.incapacitated && safe.incapacitated && safe.blackout==plain.blackout && !safe.dead,
+          "injury option changed the G response");
     Physiology wet;
     wet.tolerance=0.;
     for(int i=0;i<35*physics_hz;++i){wet.exposure_step(1.,0.);wet.update(1.);}

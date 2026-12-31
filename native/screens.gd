@@ -13,7 +13,7 @@ const MODES_ZH := ["导航","搜索","竖扫","格斗","头瞄","截获","对地
 var russian:=false
 var chinese:=false
 var metric:=false
-var metric_fuel_scale_kg:=2100.
+var metric_fuel_scale_kg:=2400.
 var paired_metric:=false
 var fulcrum:=preload("res://mig_display.gd").new()
 var s:Dictionary={}
@@ -32,6 +32,23 @@ func txt(t:String,q:Vector2,size_px:int,col:=PAPER,align:=0) -> void:
     var font:Font=CJK if (chinese and t.to_utf8_buffer().size()!=t.length()) else TYPE
     var width:=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
     draw_string(font,q+Vector2(-width*(align+1)*.5,size_px*.35),t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,col)
+
+## Balls of the electromechanical horizons, read off photographs. Types
+## without a photograph of their own keep the first entry.
+const BALLS:={"":[Color("265071"),Color("75422b"),false],
+    "F-20":[Color("8fa6ba"),Color("4c3022"),true],
+    "F-15C":[Color("7f95ab"),Color("191a1d"),false]}
+# Fuel flow at the end of the bar, near the full afterburner of the type.
+const FLOW_SPAN:={"J-10A":26000.,"J-7G":14000.}
+
+func gyro()->bool:
+    return s.get("gyroReady",true)
+
+func flag(at:Vector2,word:String)->void:
+    var font_px:=24
+    var wide:=maxf(74.,17.*word.length()+20.)
+    draw_rect(Rect2(at-Vector2(wide*.5,18.),Vector2(wide,36.)),Color("ba4428"))
+    txt(word,at,font_px)
 
 func needle(a:float,d:float) -> Vector2:
     return Vector2(sin(a),-cos(a))*d
@@ -71,13 +88,26 @@ func _draw() -> void:
 
 func _attitude() -> void:
     var origin:=Vector2(256,256)
+    var id:String=p.get("id","")
+    if id in ["J-10A","H-6N"] and s.powered and not gyro():
+        # A lit screen drops its horizon. It does not freeze the last one.
+        draw_set_transform(origin,0.)
+        ring(Vector2.ZERO,220.,FAINT,3.)
+        line(Vector2(-155,-155),Vector2(155,155),WARM,3.)
+        line(Vector2(155,-155),Vector2(-155,155),WARM,3.)
+        flag(Vector2.ZERO,"姿态")
+        return
+    if id=="Lightning-F6":
+        _attitude_rings()
+        return
+    var ball:Array=BALLS.get(id,BALLS[""])
     var bank:float=deg_to_rad(s.roll)
     var pitch:float=clampf(s.pitch,-85.,85.)
     var offset:=pitch*4.6
     # Project the plane onto a round instrument. Sample only the visible cap
     # to keep a large pitch excursion out of the adjacent atlas cells.
     draw_set_transform(origin,-bank)
-    draw_circle(Vector2.ZERO,220.,Color("265071") if not russian else Color("406586"))
+    draw_circle(Vector2.ZERO,220.,ball[0])
     var limit:=clampf(offset,-219.999,219.999)
     var over:=asin(limit/220.)
     var earth:=PackedVector2Array()
@@ -85,7 +115,7 @@ func _attitude() -> void:
         var h:=lerpf(over,PI-over,float(j)/64.)
         earth.append(Vector2(cos(h),sin(h))*220.)
     if earth.size()>2:
-        draw_colored_polygon(earth,Color("75422b") if not russian else Color("694736"))
+        draw_colored_polygon(earth,ball[1])
     if absf(offset)<220.:
         var r:=sqrt(220.*220.-offset*offset)
         line(Vector2(-r,offset),Vector2(r,offset),Color("ffead3"),5.)
@@ -96,6 +126,9 @@ func _attitude() -> void:
         if absf(y)>163.:
             continue
         var half:=74. if i%2==0 else 35.
+        if ball[2] and absi(i)==5:
+            txt("CLIMB" if i>0 else "DIVE",Vector2(0,y),24)
+            continue
         line(Vector2(-half,y),Vector2(half,y),PAPER,3.)
         if i%2==0:
             txt(str(abs(i*5)),Vector2(half+27.,y),25)
@@ -121,9 +154,41 @@ func _attitude() -> void:
             txt("千米/时" if side<0. else "米",Vector2(x,-23.),21,PAPER)
             var value:float=float(s.cas)*3.6 if side<0. else float(s.altitude)
             txt("%d"%roundi(value),Vector2(x,12.),36,GREEN)
-    if not s.powered:
-        draw_rect(Rect2(34,-153,83,33),Color("ba4428"))
-        txt("OFF",Vector2(75,-137),24)
+    if not s.powered or not gyro():flag(Vector2(75,-137),"OFF")
+
+# Lightning attitude dial: grey over black, two rings and a dot on the glass,
+# a bank scale round the lower edge and the slip ball above.
+func _attitude_rings()->void:
+    var origin:=Vector2(256,256)
+    var bank:=deg_to_rad(s.roll)
+    var offset:=clampf(clampf(s.pitch,-85.,85.)*3.85,-199.,199.)
+    draw_set_transform(origin,0.)
+    draw_circle(Vector2.ZERO,253.,Color("101112"))
+    draw_set_transform(origin,-bank)
+    draw_circle(Vector2.ZERO,204.,Color("757a71"))
+    var start:=asin(offset/204.)
+    var dark:=PackedVector2Array()
+    for j in 65:dark.append(Vector2.from_angle(lerpf(start,PI-start,j/64.))*204.)
+    draw_colored_polygon(dark,Color("17181c"))
+    for i in range(-8,9):
+        var y:=clampf(s.pitch,-85.,85.)*3.85-38.5*i
+        if i==0 or absf(y)>172.:continue
+        var ink:=Color("2b2d2c") if y<offset else PAPER
+        line(Vector2(-13,y),Vector2(13,y),ink,2.5)
+        if i%3==0:txt(str(absi(i*10)),Vector2(31,y),19,ink)
+    # The ball carries the bank mark at its lower edge.
+    draw_colored_polygon(PackedVector2Array([Vector2(0,203),Vector2(-9,187),Vector2(9,187)]),PAPER)
+    draw_set_transform(origin,0.)
+    for a in [77.,150.]:ring(Vector2.ZERO,a,Color("d5d0bd"),2.2)
+    ring(Vector2.ZERO,8.,Color("20262e"),5.)
+    ring(Vector2.ZERO,11.,Color("d5d0bd"),2.)
+    for d in [-90,-60,-45,-30,-20,-10,0,10,20,30,45,60,90]:
+        var u:=-needle(deg_to_rad(d),1.)
+        line(u*211.,u*(236. if d%30==0 else 225.),PAPER,9. if d%30==0 else 6.)
+    draw_rect(Rect2(-72,-247,144,30),Color("20221e"))
+    for x in [-13.,13.]:line(Vector2(x,-247),Vector2(x,-217),PAPER,2.)
+    draw_circle(Vector2(clampf(s.beta*4.5,-60.,60.),-232.),10.,Color("c4c9a4"))
+    if not s.powered or not gyro():flag(Vector2(118,-128),"OFF")
 
 func _compass() -> void:
     var o:=Vector2(768,256)
@@ -136,18 +201,40 @@ func _compass() -> void:
         line(needle(a,241.),needle(a,205. if step%6==0 else 220.),PAPER,6. if step%6==0 else 2.)
         if step%6==0:
             draw_set_transform(o,a)
-            txt(cardinal[step/6],Vector2(0,-170),37)
+            txt(cardinal[step/6],Vector2(0,-178),37)
             draw_set_transform(o,0.)
+    if not s.powered or not gyro():
+        flag(Vector2(-92,-78),"КУРС" if russian else "HDG")
+    if p.get("id","")=="Lightning-F6":
+        _range_rings(o,deg_to_rad(s.bearing)-heading)
+        return
     draw_set_transform(o,deg_to_rad(s.bearing)-heading)
-    poly([Vector2(-18,-155),Vector2(0,-203),Vector2(18,-155)],WARM,7.)
-    line(Vector2(0,-196),Vector2(0,-78),WARM,7.)
-    line(Vector2(0,73),Vector2(0,188),WARM,7.)
+    poly([Vector2(-15,-119),Vector2(0,-153),Vector2(15,-119)],WARM,7.)
+    line(Vector2(0,-146),Vector2(0,-78),WARM,7.)
+    line(Vector2(0,73),Vector2(0,152),WARM,7.)
     ring(Vector2.ZERO,106.,Color("8a928b"),2.)
     draw_set_transform(o,0.)
     line(Vector2(-54,0),Vector2(54,0),PAPER,8.)
     line(Vector2(0,-77),Vector2(0,68),PAPER,8.)
     line(Vector2(-21,52),Vector2(21,52),PAPER,8.)
     poly([Vector2(-14,-243),Vector2(0,-217),Vector2(14,-243)],WARM,6.)
+
+# The Lightning compass carries three rings at 20, 40 and 60 miles. A bar
+# across the bearing line gives the range on the same scale.
+func _range_rings(o:Vector2,bearing:float)->void:
+    draw_set_transform(o,0.)
+    for i in 3:
+        ring(Vector2.ZERO,47.*(i+1),Color("d5d0bd"),2.2)
+        draw_circle(Vector2(-47.*(i+1),0),15.,Color("0b1012"))
+        txt(str(20*(i+1)),Vector2(-47.*(i+1),0),22)
+    line(Vector2.ZERO,Vector2(0,-122),PAPER,3.5)
+    draw_set_transform(o,bearing)
+    line(Vector2(0,-148),Vector2(0,148),PAPER,4.)
+    var reach:=minf(float(s.range)/1852.,63.)*2.35
+    line(Vector2(-13,-reach),Vector2(13,-reach),WARM,7.)
+    draw_set_transform(o,0.)
+    draw_circle(Vector2.ZERO,7.,PAPER)
+    draw_colored_polygon(PackedVector2Array([Vector2(-15,-250),Vector2(15,-250),Vector2(0,-226)]),PAPER)
 
 # A circular tube shares the existing track set and electrical state.
 # A rectangular modern display cropped to a circle lost the near edge
@@ -235,16 +322,24 @@ func _map() -> void:
     draw_set_transform(Vector2(768,768),0.)
     draw_circle(Vector2.ZERO,203.,Color("091911"))
     ring(Vector2.ZERO,193.,GREEN,3.)
-    ring(Vector2.ZERO,98.,FAINT)
-    var bearing:float=deg_to_rad(s.bearing-s.heading)
-    for k in 36:
-        var a:float=deg_to_rad(10.*k-s.heading)
-        line(needle(a,192.),needle(a,176. if k%3==0 else 185.),GREEN,2.)
-        if k%3==0:
-            txt(str(k) if k else "N",needle(a,214.),23,GREEN)
-    line(Vector2.ZERO,needle(bearing,184.),GREEN)
-    var waypoint:=needle(bearing,clampf(s.range/42000.,.06,.82)*203.)
-    ring(waypoint,11.,GREEN)
+    ring(Vector2.ZERO,96.5,FAINT)
+    # The outer ring takes the first range that holds the waypoint.
+    var unit:=1000. if metric else 1852.
+    var span:=10.
+    while span*unit<float(s.range) and span<640.:span*=2.
+    if gyro():
+        var bearing:float=deg_to_rad(s.bearing-s.heading)
+        for k in 36:
+            var a:float=deg_to_rad(10.*k-s.heading)
+            line(needle(a,192.),needle(a,176. if k%3==0 else 185.),GREEN,2.)
+            if k%3==0:
+                txt(str(k) if k else "N",needle(a,214.),23,GREEN)
+        var waypoint:=needle(bearing,clampf(float(s.range)/(span*unit),.06,1.)*193.)
+        line(Vector2.ZERO,waypoint,GREEN)
+        ring(waypoint,11.,GREEN)
+    else:flag(Vector2(0,-60),"航向" if chinese else "HDG")
+    draw_rect(Rect2(76,49,52,28),Color("091911"))
+    txt(str(int(span*.5)),Vector2(102,63),21,GREEN)
     line(Vector2(-24,0),Vector2(24,0),PAPER,4.)
     line(Vector2(0,27),Vector2(0,-29),PAPER,4.)
     line(Vector2(-13,19),Vector2(13,19),PAPER,4.)
@@ -262,7 +357,9 @@ func _map() -> void:
     txt("导航" if chinese else "NAV",Vector2(-232,-224),27,GREEN,-1)
     txt("%4.1f KM"%(s.range/1000.) if metric else "%4.1f NM"%(s.range/1852.),Vector2(235,-224),25,GREEN,1)
     txt(("油量 %04d" if chinese else "FUEL %04d")%int(s.fuel if metric else s.fuel*2.20462),Vector2(-236,224),24,GREEN,-1)
-    txt("N2 %02d"%int(s.engines[0].n2),Vector2(229,224),24,GREEN,1)
+    var speeds:=PackedStringArray()
+    for engine in s.engines:speeds.append("%02d"%int(engine.n2))
+    txt("N2 "+" ".join(speeds),Vector2(235,224),24,GREEN,1)
 
 # Simplified stores page on the Eagle's own 512-square atlas tile.
 # Neither the weight readouts nor an empty station depend on a preset.
@@ -306,13 +403,16 @@ func _engine() -> void:
     if p.get("id","")=="F-15C":
         _eagle_load()
         return
+    if p.get("id","")=="F-20":
+        _engine_column()
+        return
     var a:Dictionary=s.engines[0]
     var b:Dictionary=s.engines[-1]
     var labels:=["ОБ","Т °","ГД","КГ","В"] if russian else ["转速","排温","耗油","滑油","油量"] if chinese else ["RPM","EGT","FF","OIL","FUEL"]
     var readings:Array=[a.n2,a.egt,s.pressure[0]*210.,s.fuel,s.volts] if russian else [
         a.n2,a.egt,a.flow,a.oil,s.fuel] if metric else [
         a.n2,a.egt,a.flow*2.20462,a.oil,s.fuel*2.20462]
-    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,4500.,82.,metric_fuel_scale_kg] if metric else [100.,990.,9200.,82.,4520.]
+    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,FLOW_SPAN.get(p.get("id",""),6000.),82.,metric_fuel_scale_kg] if metric else [100.,990.,9200.,82.,4520.]
     var right: Array=[b.n2,b.egt,b.flow,b.oil] if paired_metric else [b.n2,b.egt,s.pressure[1]*210.]
     for k in 5:
         var y:=52.+101.*k
@@ -327,6 +427,21 @@ func _engine() -> void:
             line(Vector2(315,y+43),Vector2(315.+184.*clampf(right[k]/maxima[k],0.,1.),y+43),GREEN,7.)
         else:
             line(Vector2(11,y+43),Vector2(11.+487.*clampf(readings[k]/maxima[k],0.,1.),y+43),GREEN,7.)
+
+# F-20 engine column right of the second display: a caption over red digits,
+# five times. Fuel has its own dial below.
+func _engine_column()->void:
+    var engine:Dictionary=s.engines[0]
+    var motors:Array=p.get("motors",[])
+    var nozzle:float=clampf(float(motors[0][1]),0.,1.)*100. if not motors.is_empty() else 0.
+    var rows:=[["RPM - %",engine.n2],["EGT - °C",engine.egt],["NOZZLE - %",nozzle],
+        ["FF - PPH",engine.flow*2.20462],["OIL - PSI",engine.oil]]
+    draw_rect(Rect2(0,0,512,512),Color("0a0b0c"))
+    for k in rows.size():
+        var y:=10.+100.*k
+        txt(rows[k][0],Vector2(256,y+16),27,PAPER)
+        draw_rect(Rect2(112,y+34,288,58),Color("160706"))
+        txt(str(roundi(rows[k][1])),Vector2(384,y+63),55,Color("ff5a34"),1)
 
 func _annunciators() -> void:
     draw_set_transform(Vector2(512,1024),0.)

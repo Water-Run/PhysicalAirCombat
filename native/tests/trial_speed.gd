@@ -37,7 +37,7 @@ func run()->void:
     page.theme=C.theme()
     page.size=Vector2(1312,685)
     page.run_trial.connect(func(cfg):launch=cfg)
-    page.setup({"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":14.},
+    page.setup({"scenario":0,"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":14.},
         ["J-7G","B737-800"],fields,fleet,false)
     var pair:=page.configure({"preset":23,"changes":{"testSpeed":149.413234,"testPeer":"J-7G","testPeerSpeed":179.859238}})
     check(pair.ok and not pair.values.has("testRelative") and "kt" in pair.status and "km/h" in pair.status,"mixed units in paired caption")

@@ -11,6 +11,8 @@ every cover closed this measures, for each type:
   overlap  length in metres over which one painted skin surfaces through
            another at less than SHALLOW degrees, where a viewer sees a
            wedge with a ragged edge instead of a joint;
+  bulge    length in metres over which an engine, a duct or the structure
+           comes out through the painted skin;
   leak     largest area in square centimetres, over VIEWS directions, through
            which the wheels, the legs or the bay lining can be seen.
 
@@ -38,7 +40,7 @@ from skin import BAKE, ROOT, gather
 MOTION = ROOT / "build/pictures/motion"
 LIMITS = ROOT / "data/skin-limits.json"
 CELL, SHALLOW, VIEWS, STEP = .02, 20., 96, .01
-SLACK = {"fitting": 0, "overlap": .06, "leak": 4.}
+SLACK = {"fitting": 0, "overlap": .06, "bulge": .06, "leak": 4.}
 
 
 def closed_pose(key):
@@ -99,8 +101,8 @@ class Closed:
         scene = make_scene(self.xyz, tri)
         edges = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
         source = np.tile(np.arange(len(tri)), 3)
-        edges, first = np.unique(np.sort(edges, axis=1), axis=0, return_index=True)
-        source = source[first]
+        # Every triangle walks its own edges. A shared edge would otherwise take
+        # the angle of just one of its faces, and hide a shallow crossing.
         start, stop = self.xyz[edges[:, 0]], self.xyz[edges[:, 1]]
         points, left, right = [], [], []
         # An edge can meet its own mesh first, so walk on through each wall.
@@ -167,6 +169,23 @@ class Closed:
         seen = self.exposed(p)
         return self.tally(p[seen], a[seen], b[seen])
 
+    def bulges(self):
+        """Engine, duct and structure parts that come out through the skin."""
+        def inner(i, kind):
+            if kind == "propulsion":
+                return True
+            return kind == "interior" and not any(
+                word in name.lower() for name in ancestor_names(self.nodes, i) for word in ("gear bay", "wheel well"))
+        inside = {i for i, kind in self.kind.items() if inner(i, kind)}
+        skin = {i for i, kind in self.kind.items() if kind == "skin"}
+        p, a, b = self.crossings(self.pick(inside | skin))
+        if not len(p):
+            return []
+        mixed = np.isin(self.owner[a], list(inside)) != np.isin(self.owner[b], list(inside))
+        p, a, b = p[mixed], a[mixed], b[mixed]
+        seen = self.exposed(p)
+        return self.tally(p[seen], a[seen], b[seen])
+
     def leaks(self):
         """Per leg: the worst view through a gap onto running gear or bay lining."""
         bay = {i for i, kind in self.kind.items() if kind == "gear_moving" or kind == "interior" and any(
@@ -209,12 +228,13 @@ class Closed:
 
 def survey(key, listing):
     shut = Closed(key)
-    fitting, overlap, leak = shut.fittings(), shut.overlaps(), shut.leaks()
+    fitting, overlap, bulge, leak = shut.fittings(), shut.overlaps(), shut.bulges(), shut.leaks()
     result = {"fitting": sum(n for n, *_ in fitting),
               "overlap": round(sum(n for n, *_ in overlap) * CELL, 2),
+              "bulge": round(sum(n for n, *_ in bulge) * CELL, 2),
               "leak": round(max((row[0] for row in leak), default=0.), 1)}
     print(key, *(f"{name} {value}" for name, value in result.items()), flush=True)
-    for title, rows in (("fitting", fitting), ("overlap", overlap)):
+    for title, rows in (("fitting", fitting), ("overlap", overlap), ("bulge", bulge)):
         for n, (a, b), at in rows[:listing]:
             print(f"  {title} {n:4d} {np.round(at, 2).tolist()}  {shut.name(a)}  |  {shut.name(b)}")
     for area, node, ray, at in leak[:listing]:
@@ -239,12 +259,12 @@ def main():
         found = survey(key, args.list)
         known = limits.get(key)
         if args.record:
-            limits[key] = {k: min(v, known[k]) if known else v for k, v in found.items()}
+            limits[key] = {k: min(v, known.get(k, v)) if known else v for k, v in found.items()}
         elif args.check:
             for k, v in found.items():
-                if known is None or v > known[k] + SLACK[k]:
+                if known is None or k not in known or v > known[k] + SLACK[k]:
                     faults += 1
-                    print(f"  FAULT {key} {k} {v}, limit {known[k] if known else 'missing'}")
+                    print(f"  FAULT {key} {k} {v}, limit {known.get(k, 'missing') if known else 'missing'}")
     if args.record:
         LIMITS.write_text(json.dumps(dict(sorted(limits.items())), indent=1) + "\n", encoding="utf8")
     if args.check:

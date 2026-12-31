@@ -101,6 +101,11 @@ func run(subject:Node) -> void:
     if app.arguments.has("--overlay-flight-qa"):
         await _command_flight()
         return
+    if app.arguments.has("--records-qa"):
+        var records:Node=preload("res://tests/records_shelf.gd").new()
+        add_child(records)
+        await records.run(self)
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return
@@ -682,8 +687,13 @@ func _presentation()->void:
     cards.search.text="帧率"
     cards.search.text_changed.emit("帧率")
     if not ensure(cards.controls_count==1,"search filter"):return
-    cards.list.get_child(0).get_node("Pin").grab_focus()
+    var pin_card:Control=cards.list.get_child(0)
+    var pin_button:Button=pin_card.get_node("Pin")
+    var beside:Rect2=pin_card.get_node("FrameLimit").get_global_rect()
+    if not ensure(pin_button.modulate.a==0.,"pin shown without hover or focus"):return
+    pin_button.grab_focus()
     await grab("pin-focus",3)
+    if not ensure(pin_button.modulate.a==1. and pin_card.get_node("FrameLimit").get_global_rect()==beside,"pin moved its neighbour"):return
     cards.list.get_child(0).get_node("Pin").pressed.emit()
     await grab("pause-pinned",4)
     if not ensure(app.preferences.flight_pins=="frame_limit","pin save"):return
@@ -2058,6 +2068,15 @@ func _inspect_test()->void:
         apps.advance_gestures(began+5800)
         if not ensure(not active_picker.opened and active_picker.choice==wanted,"release lost the hovered row"):return
         active_picker.select(0)
+        active_picker.press(began+9000)
+        active_picker.update(began+9500,true)
+        active_picker._highlight(3)
+        var leave:=InputEventKey.new()
+        leave.keycode=KEY_ESCAPE
+        leave.pressed=true
+        if not ensure(active_picker.opened and active_picker.receive(leave),"selector ignored Escape"):return
+        active_picker.update(began+9600,false)
+        if not ensure(not active_picker.opened and active_picker.choice==0,"Escape changed the choice"):return
     var opening:=Time.get_ticks_msec()
     apps.picker.press(opening)
     apps.picker.update(opening+500,true)
