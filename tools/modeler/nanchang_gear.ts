@@ -19,7 +19,7 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   const slider=group(moving,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
   const axle=group(slider,"wheel");
-  wheel(axle,p,r,t,0,false);
+  wheel(axle,p,r,t,0);
   // The trunnion yoke places the shock slider over the axle. Do not
   // extend a centre rod through the tyres. The nose fork straddles
   // the wheel, the main leg carries a stub axle on its inboard side.

@@ -246,7 +246,7 @@ export class Freedom {
     const end=sections.at(-1)!;
     hoop(duct,p.darkMetal,end,.012);
     hoop(duct,p.steel,sections.at(-2)!,.008);
-    this.animate.push(jetPipe(unit,p,false,side,[side*.311,-.057,5.50]));
+    this.animate.push(jetPipe(unit,p,side,[side*.311,-.057,5.50]));
   }
   surfaces(side:number,i:number){
     const p=this.paint;

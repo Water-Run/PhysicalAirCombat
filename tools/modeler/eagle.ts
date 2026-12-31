@@ -299,7 +299,7 @@ export class Eagle {
       const [q,w,l,h,x]=station(profile,z);
       hoop(m,j%3?p.frame:p.steel,[q,w+.002,l-.002,h+.002,x],.0052,-Math.PI,Math.PI,56);
     }
-    this.animate.push(jetPipe(m,p,false,s,nozzle));
+    this.animate.push(jetPipe(m,p,s,nozzle));
     const bay=group(this.parts[14+i],"gear bay");
     box(bay,p.darkMetal,[s*1.037,.163,.202],[1.048,.018,2.471]);
     for(const z of [-1.024,1.394]){

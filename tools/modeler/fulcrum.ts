@@ -7,9 +7,10 @@ import drawing from "../../data/shells/MiG-29A.json";
 import plan from "../../data/planforms.json";
 import {clamp,lerp,station,type Station} from "./geometry";
 import {hull,smoothLoft} from "./sections";
+import {nozzleOf} from "./nozzle";
 
 const [exitZ,exitX,exitY]=profiles["MiG-29A"].engine_offsets_m;
-export const exhaust={x:exitX,y:exitY,z:exitZ,depth:.927,
+export const exhaust={x:exitX,y:exitY,z:exitZ,depth:nozzleOf("MiG-29A").depth,
   pitch:profiles["MiG-29A"].engine_pitch_deg*Math.PI/180};
 export function intakeRows(side:number):Station[]{
   return drawing.fan.map(([z,w,lower,upper,x,k])=>
@@ -29,14 +30,18 @@ export const extension=smoothLoft([
   [-1.57,x0,h,.003,.599,-.112],[-.469,x0,h,.003,.583,-.14],
   [.426,x0,h,.003,.543,-.179],[1.54,x0,h,.003,.442,-.225],
   [te,x0,h,.003,.354,-.269],[2.77,1.712,.091,.042,.299,-.281],
-  [3.54,1.782,-.027,.064,.194,-.287],[4.23,1.816,-.126,.073,.052,-.324],
-  [4.6,1.77,-.16,.072,-.019,-.369],[5.19,1.698,-.214,.037,-.14,-.33],
-  [5.36,1.63,-.22,.004,-.199,-.26]
+  // The shelf below the fin is a thin, flat-bottomed blade cut off at the
+  // trailing edge of the fin. It has no pod behind the tailplane bearing.
+  [3.54,1.782,-.027,.064,.194,-.276],[4.23,1.822,-.106,.052,.052,-.238],
+  [4.6,1.824,-.121,.040,-.022,-.226],[4.98,1.812,-.135,.024,-.082,-.191],
+  [5.098,1.80,-.14,.010,-.117,-.163]
 ],5);
 
+// Inboard face of the tail blade, clear of the largest nozzle radius.
+export const shelf=exitX+.573;
 export function deck(z:number) {
   const [,w,edge,radius,crown,base]=station(extension,z);
-  const inner=z>4.21?lerp(.313,1.535,clamp((z-4.21)/.435)):station(body,z)[1]*.60;
+  const inner=z>4.21?lerp(.313,shelf,clamp((z-4.21)/.435)):station(body,z)[1]*.60;
   const u=clamp((z-le)/(te-le));
   const depth=z>=le&&z<=te?t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012):radius;
   function at(x:number,upper:boolean) {
@@ -65,9 +70,9 @@ export function deck(z:number) {
       const roof=(lo+hi)/2+(hi-lo)*.5*Math.sqrt(Math.max(0,1-(d/r)**2));
       const a=clamp((z-2.1)/.81);
       const level=roof+(upper?.042:.013);
-      const edge=clamp((z-3.422)/.484)*clamp((.53-Math.abs(d))/.124);
+      const edge=clamp((z-2.95)/.58)*clamp((.53-Math.abs(d))/.124);
       y=lerp(y,Math.max(y,level),a*a*(3-2*a));
-      y=lerp(y,roof-.015,edge*edge*(3-2*edge));
+      y=lerp(y,roof+(upper?.008:-.02),edge*edge*(3-2*edge));
     }
     return y;
   }
