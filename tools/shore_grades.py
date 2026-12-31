@@ -30,8 +30,8 @@ from strait_pages import verify_source
 HEADER=struct.Struct("<4s5HI")
 ENTRY=struct.Struct("<Ibb")
 DEFAULT=CITY/"shore-grades.bin"
-# The reader in src/terrain.cpp rejects a published grade outside 3 to 5 m.
-LOWEST=3
+# lowest_grade in src/terrain.cpp. Anything at or below zero is sea there.
+LOWEST=1
 
 
 def roads(city,key):
@@ -112,6 +112,25 @@ def land(source,keys=None):
         g=sp.Polygon(l.coords)
         if g.is_valid and g.area>=.0000002:shapes.append(g)
     return sp.STRtree(shapes)
+
+def mapped_water(source,keys):
+    """Water, ponds, salt pans, wetland and tidal flats drawn as areas.
+
+    The water atlas holds what the scenery paints. It misses many creeks,
+    fish ponds and flats, and those must not turn into building land.
+    """
+    writer=osmium.geom.WKBFactory()
+    shapes=[]
+    for key in keys:
+        areas=osmium.FileProcessor(str(source/(key+"-261225.osm.pbf"))).with_areas()
+        for area in areas.with_filter(osmium.filter.KeyFilter("natural","landuse","waterway")):
+            if not area.is_area():continue
+            t=area.tags
+            if (t.get("natural") in ("water","wetland","mud","shoal") or
+                t.get("landuse") in ("aquaculture","salt_pond","reservoir","basin") or
+                t.get("waterway") in ("riverbank","dock")):
+                shapes.append(bytes.fromhex(writer.create_multipolygon(area)))
+    return sp.STRtree(sp.from_wkb(shapes))
 
 def wet(lon,lat):
     index,w,h,west,north,step=shore_intervals()
@@ -314,20 +333,42 @@ def coast_supports(nodes):
         flags[order[where[unsafe][mask[unsafe]]]]|=1
     return flags,stats
 
-def lower_to_supports(nodes):
-    """Fit the fill under existing floors before giving a cell up.
+def lower_to_supports(nodes,fixed=0):
+    """Step the bank down around floors that the full height would bury.
 
-    Dense blocks on reclaimed land stand at sea level in the archive. A
-    full 5 m bank would bury some that a lower one leaves clear. Step the
-    bank down as far as the archive allows before leaving a cell out.
+    Dense blocks on reclaimed land stand at sea level in the archive. The
+    usual 3 to 5 m would cover them, yet leaving the cell at -3 m puts the
+    whole street in the sea.
     """
     nodes=nodes.copy()
-    for _ in range(4):
+    new=np.arange(len(nodes))>=fixed
+    while True:
         flags,stats=coast_supports(nodes)
-        lower=(flags>0)&(nodes[:,3]>LOWEST)
-        if not lower.any():break
+        lower=new&(flags>0)&(nodes[:,3]>LOWEST)
+        if not lower.any():return nodes,flags,stats
         nodes[lower,3]-=1
-    return nodes,flags,stats
+
+def raise_to_limit(nodes,wanted,fixed,refused):
+    """Lift every new node to the greatest whole grade its neighbours allow.
+
+    The passes above lower a whole group at once, often further than any
+    single member needs. refused(nodes) marks nodes under a violated floor
+    or deck. Raising a neighbour only tightens these limits, so one refusal
+    is final and the loop ends when no node is left to try.
+    """
+    nodes=nodes.copy()
+    open_=(np.arange(len(nodes))>=fixed)&(nodes[:,3]<wanted)
+    # Nodes of one colour never share a cell, so their trials are independent.
+    colour=nodes[:,0]%2+2*(nodes[:,1]%2)
+    while open_.any():
+        for c in range(4):
+            trial=open_&(colour==c)
+            if not trial.any():continue
+            nodes[trial,3]+=1
+            bad=trial&refused(nodes)
+            nodes[bad,3]-=1
+            open_&=~bad&(nodes[:,3]<wanted)
+    return nodes
 
 def along(first,last):
     """Points at most half a terrain cell apart on each segment."""
@@ -382,15 +423,14 @@ def deck_lines(nodes):
             places.append(q);lows.append(d[:,:,1].min(axis=1)[owner])
     return np.concatenate(places),np.concatenate(lows)
 
-def under_decks(nodes,fixed,places,lows):
-    """Lower new nodes until the interpolated ground clears every deck.
+def deck_clearance(nodes,fixed,places,lows):
+    """Return a test for new nodes that lift the ground into a deck.
 
     A cell can mix a published node with a new one. The published bank may
     stand above a low deck as long as its neighbours stay in the water, so
     a limit on single nodes is not enough. Decks that already rested on
     the ground keep that contact: only a rise is refused.
     """
-    nodes=nodes.copy()
     stride=EAST*R+1
     keys=nodes[:,1]*stride+nodes[:,0]
     order=np.argsort(keys);key=keys[order]
@@ -402,13 +442,23 @@ def under_decks(nodes,fixed,places,lows):
     at,hit,lows=order[at[use]],hit[use],lows[use]
     weight=np.column_stack(((1-u)*(1-v),u*(1-v),(1-u)*v,u*v))[use]
     base=altitude(places[use])
-    change=lambda:np.where(hit,nodes[at,3]-nodes[at,2],0)
-    old=base+np.where(hit&(at<fixed),change()*weight,0.).sum(axis=1)
+    change=lambda nodes:np.where(hit,nodes[at,3]-nodes[at,2],0)*weight
+    old=base+np.where(at<fixed,change(nodes),0.).sum(axis=1)
     limit=np.maximum(lows-.6,np.maximum(old,0.)+.001)
+    mine=hit&(at>=fixed)&(weight>0.)
+    def refused(nodes):
+        over=base+change(nodes).sum(axis=1)>limit
+        out=np.zeros(len(nodes),bool)
+        out[at[over][mine[over]]]=True
+        return out
+    return refused
+
+def under_decks(nodes,fixed,places,lows):
+    """Lower new nodes until the interpolated ground clears every deck."""
+    nodes=nodes.copy()
+    refused=deck_clearance(nodes,fixed,places,lows)
     while True:
-        over=base+(change()*weight).sum(axis=1)>limit
-        lower=np.unique(at[over][(hit&(at>=fixed)&(weight>0.))[over]])
-        lower=lower[nodes[lower,3]>nodes[lower,2]]
+        lower=np.flatnonzero(refused(nodes)&(nodes[:,3]>nodes[:,2]))
         if not len(lower):return nodes,nodes[:,3]>=LOWEST
         # Below the archive's range a node returns to the original terrain.
         step=nodes[lower,3]-1
@@ -440,7 +490,10 @@ def extend(source,keys,base):
     points,before,after=build(db,road_targets(db))
     known=np.isin((points[:,1]-SOUTH*R).astype(np.int64)*width+points[:,0]-WEST*R,rows["id"])
     new=np.column_stack((points,before,after)).astype(np.int64)[~known]
-    print("candidates",len(points),"already graded",int(known.sum()))
+    covered=np.zeros(len(new),bool)
+    covered[mapped_water(source,keys).query(sp.points(new[:,:2]/R),predicate="intersects")[0]]=True
+    new=new[~covered]
+    print("candidates",len(points),"already graded",int(known.sum()),"in mapped water",int(covered.sum()))
     rail=rail_cells(new)
     new=new[~rail]
     new,clear=landmark_caps(new)
@@ -448,18 +501,21 @@ def extend(source,keys,base):
     # Neighbouring published grades add to the same decks and floors.
     both=np.concatenate((kept,new[clear]))
     lines=deck_lines(new[clear])
+    wanted=both[:,3]
     both,clear=under_decks(both,len(kept),*lines)
     clear[:len(kept)]=True
-    print("low decks",int((~clear).sum()))
-    fitted,flags,_=lower_to_supports(both[clear])
-    both=both[clear]
-    fitted[:len(kept)]=kept
-    use=np.ones(len(both),bool)
-    use[len(kept):]=flags[len(kept):]==0
-    added=fitted[len(kept):][use[len(kept):]]
-    print("grade nodes",int(use.sum()),"added",len(added),"housing exclusions",int((~use).sum()),
-          "heights",dict(zip(*(v.tolist() for v in np.unique(added[:,3],return_counts=True)))))
-    return encode_grades(fitted[use])
+    both,wanted=both[clear],wanted[clear]
+    both,flags,_=lower_to_supports(both,len(kept))
+    use=(flags==0)|(np.arange(len(both))<len(kept))
+    print("low decks",int((~clear).sum()),"housing exclusions",int((~use).sum()))
+    both,wanted=both[use],wanted[use]
+    decks=deck_clearance(both,len(kept),*lines)
+    both=raise_to_limit(both,wanted,len(kept),lambda n:decks(n)|(coast_supports(n)[0]>0))
+    if not np.array_equal(both[:len(kept)],kept):raise ValueError("Published grade changed")
+    added=both[len(kept):,3]
+    print("grade nodes",len(both),"added",len(added),
+          "heights",dict(zip(*(v.tolist() for v in np.unique(added,return_counts=True)))))
+    return encode_grades(both)
 
 
 def encode_grades(nodes):

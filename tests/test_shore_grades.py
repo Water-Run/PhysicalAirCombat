@@ -44,6 +44,17 @@ class ShoreGrades(unittest.TestCase):
             self.assertTrue((fitted[keep,3]>=sg.LOWEST).all())
         self.assertTrue(keep.all())
 
+    def test_lowered_bank_rises_again_where_it_can(self):
+        # A group of nodes is lowered together. Only the member beside the
+        # obstacle may stay low; the others return to the wanted height.
+        grid=np.array([[x,y] for y in range(6) for x in range(6)])+[114*sg.R,22*sg.R]
+        nodes=np.column_stack((grid,np.full(36,-3),np.full(36,sg.LOWEST))).astype(np.int64)
+        wanted=np.where(np.arange(36)<3,5,4)
+        limit=np.full(36,9);limit[14]=2;limit[21]=3
+        out=sg.raise_to_limit(nodes,wanted,2,lambda n:n[:,3]>limit)
+        expected=np.minimum(wanted,limit);expected[:2]=sg.LOWEST
+        self.assertEqual(out[:,3].tolist(),expected.tolist())
+
     def test_published_range(self):
         raw=(sg.CITY/"shore-grades.bin").read_bytes()
         rows=np.frombuffer(raw,dtype=[("id","<u4"),("before","i1"),("after","u1")],offset=sg.HEADER.size)
