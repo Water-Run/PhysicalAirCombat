@@ -101,6 +101,11 @@ func run(subject:Node) -> void:
     if app.arguments.has("--overlay-flight-qa"):
         await _command_flight()
         return
+    if app.arguments.has("--records-qa"):
+        var records:Node=preload("res://tests/records_shelf.gd").new()
+        add_child(records)
+        await records.run(self)
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return

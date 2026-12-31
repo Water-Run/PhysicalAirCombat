@@ -1039,6 +1039,8 @@ const RECORD_PAGE:=24
 var record_scan:=Thread.new()
 var recent_records:Array=[]
 var record_result:=Callable()
+# The list that asked for the scan. It can be gone when the worker returns.
+var record_view:Control
 
 func _exit_tree()->void:
     record_result=Callable()
@@ -1047,7 +1049,7 @@ func _exit_tree()->void:
 func _collect_records()->void:
     if record_scan.is_started() and not record_scan.is_alive():
         recent_records=record_scan.wait_to_finish()
-        if record_result.is_valid():record_result.call()
+        if record_result.is_valid() and is_instance_valid(record_view) and record_view.is_inside_tree():record_result.call()
         record_result=Callable()
 
 func _data_settings(x:float,w:float,half:float)->void:
@@ -1121,8 +1123,8 @@ func _data_settings(x:float,w:float,half:float)->void:
         view.loading=true
         refresh.disabled=true
         search.call(query.text,true)
+        record_view=query
         record_result=func():
-            if not is_instance_valid(query) or not query.is_inside_tree():return
             entries.assign(recent_records)
             refresh.disabled=false
             view.loading=false

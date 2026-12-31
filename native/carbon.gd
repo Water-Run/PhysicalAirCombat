@@ -412,7 +412,7 @@ static func field(parent:Control,names:Array,selected:int,x:float,y:float,w:floa
     options.clip_text=true
     for value in names:options.add_item(str(value))
     options.select(clampi(selected,0,names.size()-1))
-    options.item_selected.connect(fn)
+    if fn.is_valid():options.item_selected.connect(fn)
     options.alignment=HORIZONTAL_ALIGNMENT_LEFT
     skin(options,"field")
     options.add_theme_icon_override("arrow",icon("chevron--down"))
