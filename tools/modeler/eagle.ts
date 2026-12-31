@@ -424,7 +424,10 @@ export class Eagle {
       return [c+dx*k-at[0],cy+dy*k-at[1],z];
     };
     const spread=[-.56,-.3,0,.3,.56],corner=s>0?Math.PI*.75:Math.PI*.25;
-    const length=[-.86,-.76,-.5,-.25,0,.25,.5,.76,.86];
+    // The main gear door reaches this corner. The aft launcher starts
+    // behind its rear edge.
+    const start=at[2]>0?-.16:-.86,feet=at[2]>0?[.02,.62]:[-.62,.62];
+    const length=[0,.07,.2,.35,.5,.65,.8,.93,1].map(k=>lerp(start,.86,k));
     const v:number[]=[],uv:number[]=[],index:number[]=[],wide=2*spread.length;
     length.forEach((z,k)=>{
       // Both ends run out into the skin.
@@ -443,7 +446,7 @@ export class Eagle {
     body.computeVertexNormals();
     mesh(rack,body,p.plain).name="corner launcher";
     const u=[Math.cos(corner),Math.sin(corner)],side=[-u[1],u[0]];
-    for(const z of [-.62,.62]){
+    for(const z of feet){
       // Ejector foot and its two sway pads.
       rod(rack,p.strut,[u[0]*(r-.012),u[1]*(r-.012),z],[u[0]*(r+.05),u[1]*(r+.05),z],.027,.036,14);
       for(const q of [-1,1]){

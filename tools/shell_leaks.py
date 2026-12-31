@@ -3,7 +3,8 @@
 
 native/tests/shell_leaks.gd paints the inner face of every skin sheet with its
 own number. A coloured pixel is a place open to view. Only patches at least two
-pixels wide and high count as open; thinner lines are listed as seams.
+pixels wide and high count as open; thinner lines are listed as seams. Duct
+linings, whose outer face shows from nowhere, do not count.
 
 usage: shell_leaks.py FOLDER [--limits data/shell_leaks.json] [--write]
 """
@@ -37,6 +38,16 @@ def patches(mask):
 def measure(folder, entry):
     labels, pipe = entry["labels"], np.array(entry["pipe"])
     unit = (entry["metre"] * 100.) ** 2
+    # A lining has its outer face buried between two walls. Whatever way it is
+    # wound, seeing it from inside a duct is not a hole in the aircraft.
+    faces = np.zeros((2, len(labels)))
+    for name in entry["views"]:
+        for k, f in enumerate((name, "outer-" + name)):
+            n = numbers(folder / f)
+            n[n >= len(labels)] = 0
+            faces[k] = np.maximum(faces[k], np.bincount(n.ravel(), minlength=len(labels)))
+    lining = faces[1] < .1 * faces[0]
+    pipe = pipe | lining
     parts, seams, worst, total = {}, 0., (0., ""), 0.
     for name in entry["views"]:
         n = numbers(folder / name)
@@ -50,11 +61,16 @@ def measure(folder, entry):
         worst = max(worst, (area, view))
         for k in np.unique(n[solid]):
             a = (n[solid] == k).sum() * unit
-            if a > parts.get(labels[k], (0., ""))[0]:
-                parts[labels[k]] = (a, view)
+            if a > parts.get(labels[k], (0.,))[0]:
+                y, x = np.nonzero(solid & (n == k))
+                mid = [(np.median(x) - n.shape[1] / 2 + .5) * entry["metre"], (n.shape[0] / 2 - .5 - np.median(y)) * entry["metre"]]
+                reach = max(np.ptp(x), np.ptp(y)) * entry["metre"]
+                parts[labels[k]] = (a, [int(v) for v in view.split("/")], mid, reach)
     rank = sorted(parts.items(), key=lambda x: -x[1][0])
     return dict(mean_cm2=round(total / len(entry["views"]), 1), worst_cm2=round(worst[0], 1), view=worst[1],
-                seams_cm2=round(seams, 1), parts={k: [round(a, 1), v] for k, (a, v) in rank[:16]})
+                seams_cm2=round(seams, 1), centre=entry["centre"],
+                parts={k: dict(cm2=round(a, 1), view=v, at_m=[round(q, 3) for q in m], reach_m=round(r, 3))
+                       for k, (a, v, m, r) in rank[:16]})
 
 
 def main():
