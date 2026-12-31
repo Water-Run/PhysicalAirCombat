@@ -83,6 +83,48 @@ function wear(c:Context,random:()=>number) {
   c.putImageData(image,0,0);
 }
 
+// Random lobes overlap into spikes, slits and scraps that no paint shop
+// would mask. Each pixel takes the colour that dominates its neighbourhood,
+// so features narrower than about two radii close and corners turn round.
+// The steep power leaves the narrow soft edge of a spray gun.
+function round(c:Context,colors:string[],radius:number) {
+  const w=c.canvas.width,h=c.canvas.height,n=w*h;
+  const image=c.getImageData(0,0,w,h),data=image.data;
+  const inks=colors.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));
+  const share=inks.map(()=>new Float32Array(n));
+  for(let i=0;i<n;i++){
+    let best=Infinity,own=0;
+    for(const [k,q] of inks.entries()){
+      const d=Math.abs(data[4*i]-q[0])+Math.abs(data[4*i+1]-q[1])+Math.abs(data[4*i+2]-q[2]);
+      if(d<best){best=d;own=k;}
+    }
+    share[own][i]=1;
+  }
+  // Three box passes per axis approximate a Gaussian. The sheet edge repeats.
+  const r=Math.max(1,Math.round(radius)),line=new Float32Array(Math.max(w,h));
+  const pass=(f:Float32Array,start:number,step:number,count:number)=>{
+    const at=(i:number)=>line[Math.min(count-1,Math.max(0,i))];
+    for(let i=0;i<count;i++)line[i]=f[start+i*step];
+    let sum=0;
+    for(let i=-r;i<=r;i++)sum+=at(i);
+    for(let i=0;i<count;i++){f[start+i*step]=sum/(2*r+1);sum+=at(i+r+1)-at(i-r);}
+  };
+  for(const f of share)for(let k=0;k<3;k++){
+    for(let y=0;y<h;y++)pass(f,y*w,1,w);
+    for(let x=0;x<w;x++)pass(f,x,w,h);
+  }
+  for(let i=0;i<n;i++){
+    const top=Math.max(...share.map(f=>f[i]));
+    let total=0,red=0,green=0,blue=0;
+    for(const [k,q] of inks.entries()){
+      const part=(share[k][i]/top)**24;
+      total+=part;red+=part*q[0];green+=part*q[1];blue+=part*q[2];
+    }
+    data[4*i]=red/total;data[4*i+1]=green/total;data[4*i+2]=blue/total;
+  }
+  c.putImageData(image,0,0);
+}
+
 function scheme(c:Context,colors:string[],random:()=>number,type:Sheet) {
   const w=c.canvas.width,h=c.canvas.height;
   c.fillStyle=colors[0]; c.fillRect(0,0,w,h);
@@ -101,6 +143,7 @@ function scheme(c:Context,colors:string[],random:()=>number,type:Sheet) {
       c.closePath(); c.fill();
     }
   }
+  round(c,colors.slice(0,3),.045*h);
   if(type==="body" || type==="intake"){
     const grad=c.createLinearGradient(0,0,0,h);
     grad.addColorStop(0, colors[3]);
