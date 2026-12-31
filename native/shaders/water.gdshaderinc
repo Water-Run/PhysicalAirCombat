@@ -9,6 +9,9 @@ uniform bool has_waters=false;
 uniform sampler2D water_flow:filter_linear,repeat_disable;  // current, depth, room
 uniform sampler2D water_mix:filter_linear,repeat_disable;   // fresh, silt
 uniform sampler2D sea_state:filter_linear,repeat_disable;   // wind sea, period, swell, wind
+uniform sampler2D shore_map:filter_linear,repeat_disable;   // metres to the coast
+uniform sampler2D ripple_map:filter_linear_mipmap_anisotropic,repeat_enable;  // slopes
+uniform vec2 ripple_axis=vec2(1.,0.);    // downwind
 uniform vec4 sea_map;                    // local degrees to the state of the sea
 uniform vec4 wave_train[64];             // wave number east and south, phase now; then its groups
 uniform vec4 wave_share[192];            // amplitudes per metre, 24 periods by 32 trains
@@ -52,6 +55,10 @@ Water water_at(vec2 st){
     w.swell=c.b*open;
     return w;
 }
+// Distance to the coast, positive at sea, and the depth of the beach there.
+const float BEACH_SLOPE=.022;
+float offshore(vec2 st){return textureLod(shore_map,(st*900.+.5)/2701.,0.).r*510.-60.;}
+float beach_depth(float off){return max(.05,BEACH_SLOPE*off)+.5*max(0.,off-300.);}
 // Waves break where they stand higher than .6 of the depth.
 float water_limit(inout Water w,float depth){
     float limit=.6*depth,all=length(vec2(w.wind_height,w.swell));
@@ -80,12 +87,9 @@ float wave_lift(vec2 p,Water w,float spacing){
     }
     return lift;
 }
-// Eight slow patterns let the short trains come and go in groups and bend
-// their crests. Their energy stays the same on average. Waves too short to
-// matter for a hull are the only ones that differ from the contacts.
 // Slope east and south, height over the significant height, and the slope
 // variance of everything too small for this pixel.
-vec4 wave_slope(vec2 p,vec2 px,vec2 py,Water w,vec4 group_a,vec4 group_b){
+vec4 wave_slope(vec2 p,vec2 px,vec2 py,Water w){
     float grade=wave_grade(w.period);
     int g=min(int(grade),WAVE_GRADES-2);
     vec2 slope=vec2(0.);
@@ -96,31 +100,78 @@ vec4 wave_slope(vec2 p,vec2 px,vec2 py,Water w,vec4 group_a,vec4 group_b){
         if(a<1e-4)continue;
         float k=length(t.xy);
         float shown=1.-smoothstep(1.,2.6,abs(dot(t.xy,px))+abs(dot(t.xy,py)));
+        rest+=.5*a*a*k*k*(1.-shown*shown);
+        if(shown<=0.)continue;
         float angle=dot(t.xy,p)+t.z;
-        float loose=smoothstep(.18,.6,k);
-        float group=i%8<4?group_a[i%4]:group_b[i%4];
-        float other=i%8<4?group_b[(i+1)%4]:group_a[(i+1)%4];
-        // The patterns have a mean of one half and a deviation near .17.
-        a*=mix(1.,clamp(.25+1.5*smoothstep(.25,.75,group),0.,1.75),loose);
-        angle+=loose*9.*(other-.5);
         float bunch=dot(h.xy,p)+h.z;
         float crest=1.4142136*shown*a*cos(bunch);
         slope-=crest*sin(angle)*t.xy+1.4142136*shown*a*sin(bunch)*cos(angle)*h.xy;
         lift+=crest*cos(angle);
-        rest+=.5*a*a*k*k*(1.-shown*shown);
     }
     return vec4(slope,lift/max(.05,length(vec2(w.wind_height,w.swell))),rest);
+}
+// Ripples of the wind between 3 m and 16 cm, too short for the trains and for
+// any hull. Three sizes of one tile of many waves, each running at the speed
+// of its length, with a second copy at an angle so that no tile shows.
+// Returns a slope of unit variance and the share that this pixel resolves.
+const vec3 RIPPLE_TILE=vec3(31.,11.7,4.5);
+const vec3 RIPPLE_SPEED=vec3(1.64,1.01,.67);
+vec2 ripple_read(vec2 p,vec2 axis,float tile,float run,vec2 dx,vec2 dy){
+    vec2 side=vec2(-axis.y,axis.x);
+    vec2 q=vec2(dot(p,axis)-run,dot(p,side))/tile;
+    vec2 g=textureGrad(ripple_map,q,vec2(dot(dx,axis),dot(dx,side))/tile,vec2(dot(dy,axis),dot(dy,side))/tile).rg-.5;
+    return 6.*(g.x*axis+g.y*side);
+}
+vec3 wind_ripples(vec2 p,vec2 axis,float clock,vec2 dx,vec2 dy,float foot){
+    vec2 slope=vec2(0.);
+    float seen=0.;
+    vec2 other=vec2(.921*axis.x-.389*axis.y,.921*axis.y+.389*axis.x);
+    for(int i=0;i<3;++i){
+        float tile=RIPPLE_TILE[i];
+        float shown=1.-smoothstep(.2,.65,foot*17./tile);
+        if(shown<=0.)break;
+        float run=RIPPLE_SPEED[i]*clock;
+        slope+=ripple_read(p,axis,tile,run,dx,dy)+ripple_read(p+71.3,other,tile*.83,run*.91,dx,dy);
+        seen+=shown/3.;
+    }
+    return vec3(slope/sqrt(6.),seen);
+}
+float ring_hash(vec3 p){
+    p=fract(p*.1031);
+    p+=dot(p,p.zyx+31.32);
+    return fract((p.x+p.y)*p.z);
+}
+// Broken waves run up the beach as bores at the speed of a shallow wave,
+// sqrt(g depth), one per period. Returns the share of foam: a front with a
+// trail behind it on the seaward side. lift is the height of the waves that
+// arrive, drift and lace are noise.
+float surf(vec2 p,float off,float lift,float period,float clock,float drift,float lace,float foot){
+    // They break at .6 of the depth.
+    float edge=lift/(.6*BEACH_SLOPE);
+    float x=max(off,.05);
+    float zone=(1.-smoothstep(.7*edge,1.2*edge,x*(1.+.8*(drift-.5))))*smoothstep(.03,.14,lift);
+    if(zone<=0.)return 0.;
+    float turn=(clock+2.*sqrt(x/(9.80665*BEACH_SLOPE)))/period+4.*(drift-.5);
+    float behind=fract(turn);
+    float apart=period*sqrt(9.80665*BEACH_SLOPE*x);
+    // Crests are short. Each wave breaks along other stretches of the beach.
+    vec2 q=p/vec2(38.);
+    vec2 cell=floor(q),t=smoothstep(vec2(0.),vec2(1.),fract(q));
+    float wave=mod(floor(turn),61.);
+    float stretch=mix(mix(ring_hash(vec3(cell,wave)),ring_hash(vec3(cell+vec2(1.,0.),wave)),t.x),
+        mix(ring_hash(vec3(cell+vec2(0.,1.),wave)),ring_hash(vec3(cell+1.,wave)),t.x),t.y);
+    float front=exp(-(3.5+5.*stretch)*behind)*smoothstep(0.,.04+foot/max(apart,.1),behind)*smoothstep(.28,.62,stretch)*1.25;
+    float bore=clamp(front*(.5+1.1*lace)+.25*smoothstep(.45,.8,lace)*(1.-behind),0.,1.);
+    // Too narrow for a pixel: their mean.
+    bore=mix(bore,.24,smoothstep(.12,.45,foot/max(apart,.1)));
+    float edge_foam=(1.-smoothstep(1.,6.,x))*(.35+.6*lace);
+    return zone*max(bore,edge_foam);
 }
 // Slope variance of a clean sea, Cox and Munk.
 float wave_variance(float wind){return .003+.00512*wind;}
 // Share of the sea covered by whitecaps, Monahan and O'Muircheartaigh.
 float whitecap(float wind){return min(.3,3.84e-6*pow(max(0.,wind),3.41));}
 
-float ring_hash(vec3 p){
-    p=fract(p*.1031);
-    p+=dot(p,p.zyx+31.32);
-    return fract((p.x+p.y)*p.z);
-}
 // Rings of raindrops, one per cell and life. Slopes of a short wave packet
 // that runs out at 0.25 m/s and dies in half a second.
 vec2 rain_rings(vec2 p,float clock,float rate){

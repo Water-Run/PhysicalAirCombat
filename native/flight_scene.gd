@@ -143,6 +143,7 @@ func _open_fields(first:int,last:int)->bool:
     return true
 
 func _open_finish(preferences:Dictionary)->bool:
+    ground.settle_sea()
     fx.open(air.surface,quality,air.volume)
     add_child(precipitation)
     precipitation.surface=ground.provider.elevation

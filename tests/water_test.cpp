@@ -89,6 +89,35 @@ int main()try{
     }
     check(!water_surface(m,land,{26.05,118.4,0.},0.).water,"hill counted as water");
 
+    // The beach: the page the renderer reads and the single lookup agree, the
+    // floor falls away from the coast, and no wave stands higher than it can.
+    {
+        const auto heights=land.region(119,25,1,1);
+        const auto start=std::chrono::steady_clock::now();
+        const auto page=shore_distance(heights.data(),901,901,25.);
+        const double page_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        double worst=0.;
+        int wet=0,shallow=0;
+        for(int k=0;k<4000;++k){
+            const Geo p{25.49+.03*((k*7919)%4000)/4000.,119.79+.04*k/4000.,0.};
+            const auto s=water_surface(m,land,p,1.);
+            if(!s.water || s.level>0. || land.elevation(p.lat,p.lon)>0.)continue;
+            ++wet;
+            const double x=(p.lon-119.)*900.,y=(p.lat-25.)*900.;
+            const int i=int(x),j=int(y);
+            double off=0.;
+            for(int q=0;q<4;++q)off+=((q&1)?x-i:1.-x+i)*((q>>1)?y-j:1.-y+j)*(2.*page[std::size_t(j+(q>>1))*901+i+(q&1)]-60.);
+            const double drawn=std::min(land.water(p.lat,p.lon).depth_m,beach_depth(off));
+            // One byte resolves 2 m. Past 300 m the cap opens at one in two.
+            if(off<295.)worst=std::max(worst,std::abs(drawn-s.body.depth_m));
+            else check(std::abs(drawn-s.body.depth_m)<.6,"depth beyond the beach differs");
+            check(s.significant<=.6*s.body.depth_m+1.e-6,"wave higher than the water carries");
+            shallow+=s.body.depth_m<1.;
+        }
+        std::cout<<"Beach, "<<wet<<" wet points, "<<shallow<<" below 1 m, depth drawn against felt "<<worst<<" m, page "<<page_ms<<" ms\n";
+        check(wet>400 && shallow>10 && worst<.06,"drawn beach differs from the felt one");
+    }
+
     Mission storm;storm.weather=Weather::cyclone;
     const auto began=std::chrono::steady_clock::now();
     const auto& typhoon=sea_waves(storm,land);

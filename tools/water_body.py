@@ -388,7 +388,9 @@ def main():
     for plane in (0, 1, 4, 5):
         planes[plane][spread] = planes[plane][near[0][spread], near[1][spread]]
     depth[spread] = depth[near[0][spread], near[1][spread]]
-    room = nd.maximum_filter(np.where(domain | sea, reach, 0.), 5)
+    # The widest open water within 2 km. Waves reach an open beach from there,
+    # while a pond or a dock stays as small as it is.
+    room = nd.maximum_filter(np.where(domain | sea, reach, 0.), 21)
     room[spread] = room[near[0][spread], near[1][spread]]
     planes[5] = np.maximum(planes[5], .12*np.exp(-depth/4.)*(sea | (planes[4] < .5)))
     dry = (far >= 7)

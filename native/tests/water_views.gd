@@ -3,6 +3,8 @@ extends "res://tests/land.gd"
 ## Rivers, lakes, estuaries, harbours and the sea under chosen winds, and a
 ## check that the drawn waves are the ones the contacts feel.
 ## -- <quality> <series> [name ...]
+## WATER_TIME=1 also times the picture on the GPU, with the surface of the
+## fallback material and with this one in turn, twice each. Tenth percentile.
 const NORTHEASTER:={"weather":0,"weatherSeed":20,"day":20706,"wind_east":-8.5,"wind_north":-8.5}
 const BREEZE:={"weather":0,"weatherSeed":20,"day":20706,"wind_east":2.4,"wind_north":-1.8}
 const CALM:={"weather":0,"weatherSeed":20,"day":20706,"wind_east":0.,"wind_north":0.}
@@ -60,6 +62,19 @@ func _agree(plan:Dictionary,at:Array,seconds:float)->float:
         worst=maxf(worst,absf(height-solid[2]))
     return worst
 
+func _gpu(on:bool,seconds:float)->float:
+    land.ground_material.set_shader_parameter("has_waters",on)
+    var view:=scene.get_viewport_rid()
+    RenderingServer.viewport_set_measure_render_time(view,true)
+    var all:=PackedFloat64Array()
+    for k in 90:
+        await process_frame
+        _place(seconds+k/60.)
+        if k>=30:all.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+    all.sort()
+    # Other work on the machine only ever adds time.
+    return all[all.size()/10]
+
 func run()->void:
     var cli:=OS.get_cmdline_user_args()
     var series:="water" if cli.size()<2 else cli[1]
@@ -90,6 +105,8 @@ func run()->void:
             await process_frame
             result=land.prepare_position(at)
         if result<=0:push_error("Water pages "+key);quit(3);return
+        _place(0.)
+        land.settle_sea()
         var samples:=PackedFloat64Array()
         for k in 60:
             await process_frame
@@ -103,6 +120,11 @@ func run()->void:
         var state:PackedFloat64Array=land.provider.water_at(plan,at[0],at[1],1.)
         print("Water ",key," wet ",state[0]," wave ",snappedf(state[2],.01)," of ",snappedf(state[3],.01)," m, depth ",snappedf(state[9],.1),
             ", current ",Vector2(state[6],-state[8]).snapped(Vector2(.01,.01)),", fresh ",snappedf(state[10],.01),", silt ",snappedf(state[11],.01)," sync ms ",snappedf(samples[30],.01))
+        if OS.get_environment("WATER_TIME")=="1":
+            var times:=PackedStringArray()
+            for k in 4:times.append("%s %.2f"%["new" if k&1 else "old",await _gpu(k&1==1,2.+k)])
+            print("  GPU ms at ",scene.size,": ",", ".join(times))
+            _place(59./60.)
         if key.begins_with("strait"):
             var error:=_agree(plan,at,59./60.)
             print("  drawn against felt, worst ",snappedf(error,.0001)," m")

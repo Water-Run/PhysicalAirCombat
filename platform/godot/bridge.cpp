@@ -181,6 +181,7 @@ protected:
         ClassDB::bind_method(D_METHOD("horizon"), &FlightAtlas::horizon);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
         ClassDB::bind_method(D_METHOD("waters","west","south"), &FlightAtlas::waters);
+        ClassDB::bind_static_method("FlightAtlas",D_METHOD("shore","heights","columns","rows","south"), &FlightAtlas::shore);
         ClassDB::bind_method(D_METHOD("sea_state","plan"), &FlightAtlas::sea_state);
         ClassDB::bind_method(D_METHOD("water_at","plan","latitude","longitude","seconds"), &FlightAtlas::water_at);
         ClassDB::bind_method(D_METHOD("city_batch","data","roof_units","district","first","total","skip"), &FlightAtlas::city_batch);
@@ -240,6 +241,16 @@ public:
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());}
         return {};
     }
+    // Distance to the coast for a page of heights, see water.hpp.
+    static PackedByteArray shore(const PackedFloat32Array& heights,int columns,int rows,double south){
+        PackedByteArray out;
+        if(columns<2 || rows<2 || heights.size()!=int64_t(columns)*rows)return out;
+        try{
+            const auto off=aircombat::shore_distance(heights.ptr(),columns,rows,south);
+            if(out.resize(int64_t(off.size()))==OK)std::copy(off.begin(),off.end(),out.ptrw());
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
+        return out;
+    }
     // Three by three degrees of the water table, rows from the north: current,
     // depth and room in the first image, salinity and silt in the second.
     Array waters(int left,int bottom)const{
@@ -297,6 +308,10 @@ public:
             for(int g=0;g<W::grades;++g)std::copy_n(sea.share[g].data(),int(W::trains),share.ptrw()+g*W::trains);
             out["width"]=sea.wide;out["height"]=sea.high;out["west"]=sea.west;out["south"]=sea.south;
             out["cells"]=int(W::cells);out["state"]=state;out["trains"]=exact;out["share"]=share;
+            static const auto tile=aircombat::ripple_tile(256);
+            PackedByteArray ripples;
+            if(ripples.resize(int64_t(tile.size()))==OK)std::copy(tile.begin(),tile.end(),ripples.ptrw());
+            out["ripples"]=ripples;
             out["shortest"]=W::shortest;out["longest"]=W::longest;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
         return out;

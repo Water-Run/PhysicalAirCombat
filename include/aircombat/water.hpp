@@ -2,6 +2,7 @@
 #pragma once
 #include <aircombat/math.hpp>
 #include <aircombat/terrain.hpp>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -17,7 +18,7 @@ struct Mission;
 struct WaterBody {
     double depth_m=0.;
     double east_mps=0.,north_mps=0.;  // current
-    double room_m=0.;                 // open water to the nearest bank
+    double room_m=0.;                 // widest distance to a bank within 2 km
     double fresh=0.,silt=0.;          // 1 is river water, 0 the open sea
 };
 // Safe on every thread. Each degree is unpacked on first use.
@@ -73,6 +74,23 @@ struct Waves {
 };
 const Waves& sea_waves(const Mission&,const Terrain&);
 
+// Signed distance to the coast at the nodes of the terrain grid, positive at
+// sea, exact within four cells. Heights run in rows of 900 cells per degree;
+// south is the latitude of the first row and the rows go north. One byte per
+// node: metres = 2 b - 60.
+std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int rows,double south);
+// The sea floor rises to the beach at this slope. Within 300 m of the coast
+// it caps the depth of the 200 m table.
+inline constexpr double beach_slope=.022;
+inline double beach_depth(double off){return std::max(.05,beach_slope*off)+.5*std::max(0.,off-300.);}
+// Salt water that the terrain grid takes for land is a flat.
+inline constexpr double flat_depth=.35;
+
+// Slopes of 160 short waves on a square that repeats, 10 to 28 lengths across,
+// spread around the first axis. Two bytes per texel, 255 stands for +3
+// deviations. For the ripples of the renderer, which no hull can feel.
+std::vector<std::uint8_t> ripple_tile(int edge);
+
 struct WaterSurface {
     bool water=false;
     double level=0.;        // still water, metres above the sea
@@ -83,7 +101,8 @@ struct WaterSurface {
     Vec velocity{};         // of the water at the surface: current and orbits
     WaterBody body{};
 };
-// Dry places return water=false and the level of the ground.
+// Dry places return water=false and the level of the ground. The body in the
+// result has the depth of the beach; pass that one on to Waves::at.
 WaterSurface water_surface(const Mission&,Terrain&,Geo,double seconds);
 // The same for a place already known to be water. Rays and wetted panels ask
 // for many points of one body: look the body and the sea up once.

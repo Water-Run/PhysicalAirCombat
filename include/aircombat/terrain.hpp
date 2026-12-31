@@ -51,6 +51,9 @@ public:
     int rows() const noexcept { return ny_; }
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
+    // Height of a node of the 900 per degree grid, as region() gives it,
+    // without the finer islets of the shoreline edition.
+    double node(int east,int north);
     bool river(double lat_deg,double lon_deg) const;
     // Depth, current and make-up of the water at a wet place. Safe on every
     // thread. See water.hpp, which adds the waves.

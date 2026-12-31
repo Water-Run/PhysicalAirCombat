@@ -10,6 +10,7 @@ var use_water_cells:=false
 var has_water_table:=false
 var sea:={}
 var sea_plan:={}
+var sea_worker:Thread
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
@@ -449,7 +450,10 @@ func _pages(start:Vector2i) -> Dictionary:
             var n:=roundi(sqrt(table[0].size()/4.))
             images["flow"]=Image.create_from_data(n,n,false,Image.FORMAT_RGBA8,table[0])
             images["mixture"]=Image.create_from_data(n,n,false,Image.FORMAT_RG8,table[1])
-    return _textures(images,["map","height","landcover","water","lights","flow","mixture"])
+            var shore:PackedByteArray=FlightAtlas.shore(heights,2701,2701,start.y)
+            if shore.size()!=2701*2701:return {}
+            images["shore"]=Image.create_from_data(2701,2701,false,Image.FORMAT_R8,shore)
+    return _textures(images,["map","height","landcover","water","lights","flow","mixture","shore"])
 
 func _commit(data:Dictionary) -> void:
     if data.is_empty():
@@ -477,6 +481,7 @@ func _commit(data:Dictionary) -> void:
     if data.has("flow"):
         ground_material.set_shader_parameter("water_flow",data.flow)
         ground_material.set_shader_parameter("water_mix",data.mixture)
+        ground_material.set_shader_parameter("shore_map",data.shore)
     has_water_table=data.has("flow")
     _place_sea()
     for layer in ["water","light"]:
@@ -497,11 +502,26 @@ func _commit(data:Dictionary) -> void:
 
 # The waves of this weather, as the contacts feel them. Heights live in a
 # coarse map of the chart, the wave trains are the same everywhere.
+# They take a tenth of a second or more, so a worker raises them. The old
+# waves stay until the new ones are there.
 func prepare_sea(plan:Dictionary)->void:
-    if not use_water_cells or plan==sea_plan:return
+    if sea_worker!=null and not sea_worker.is_alive():_take_sea()
+    if not use_water_cells or plan==sea_plan or sea_worker!=null:return
     sea_plan=plan.duplicate()
-    sea=provider.sea_state(plan)
-    if sea.is_empty():return
+    sea_worker=Thread.new()
+    if sea_worker.start(provider.sea_state.bind(sea_plan))!=OK:
+        sea_worker=null
+        sea_plan={}
+
+# For the end of loading and for tests: wait until the waves are in place.
+func settle_sea()->void:
+    if sea_worker!=null:_take_sea()
+
+func _take_sea()->void:
+    var raised:Dictionary=sea_worker.wait_to_finish()
+    sea_worker=null
+    if raised.is_empty():return
+    sea=raised
     var state:PackedFloat32Array=sea.state
     var chart:=Image.create_from_data(sea.width,sea.height,false,Image.FORMAT_RGBAF,state.to_byte_array())
     chart.convert(Image.FORMAT_RGBAH)
@@ -510,6 +530,14 @@ func prepare_sea(plan:Dictionary)->void:
     for i in sea.share.size()/4:
         share.append(Vector4(sea.share[4*i],sea.share[4*i+1],sea.share[4*i+2],sea.share[4*i+3]))
     ground_material.set_shader_parameter("wave_share",share)
+    var ripples:=Image.create_from_data(256,256,false,Image.FORMAT_RG8,sea.ripples)
+    ripples.generate_mipmaps()
+    ground_material.set_shader_parameter("ripple_map",ImageTexture.create_from_image(ripples))
+    # One heading for the whole flight. Turning with each gust, the pattern
+    # would swing around a far origin.
+    var heading:=Vector2.ZERO
+    for i in 24:heading+=Vector2(sea.trains[8*i],sea.trains[8*i+1]).normalized()
+    ground_material.set_shader_parameter("ripple_axis",heading.normalized())
     _place_sea()
 
 func _place_sea()->void:
@@ -597,6 +625,9 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
 
 func _exit_tree() -> void:
     corridors.close()
+    if sea_worker!=null:
+        sea_worker.wait_to_finish()
+        sea_worker=null
     if street_worker!=null:
         street_worker.wait_to_finish()
         street_worker=null

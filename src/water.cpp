@@ -358,12 +358,116 @@ void raise_waves(WaterSurface& out,const Waves& waves,const Waves::Sea& sea,Geo 
     out.velocity=Vec{out.body.east_mps+along_e,up,-out.body.north_mps+along_s};
 }
 
+namespace {
+constexpr int shore_reach=4,shore_grid=900;
+constexpr double node_north=110790./shore_grid;
+// Distance from a node to the coast on the line to a node of the other kind.
+double coast_between(double mine,double other,int di,int dj,double node_east){
+    const double way=std::hypot(di*node_east,dj*node_north);
+    const double step=way/std::max(std::abs(di),std::abs(dj));
+    // The surface between the last two nodes is a straight line.
+    const double land=std::max(mine,other),sea=std::min(mine,other);
+    const double share=land-sea>1.e-6?land/(land-sea):.5;
+    return way-step*(mine>0.?1.-share:share);
+}
+double node_width(double lat){return 111320.*std::cos(lat*std::numbers::pi/180.)/shore_grid;}
+}
+std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int rows,double south){
+    const auto at=[&](int x,int y){return heights[std::size_t(y)*columns+x];};
+    std::vector<float> off(std::size_t(columns)*rows);
+    for(std::size_t i=0;i<off.size();++i)off[i]=heights[i]>0.f?-1.e6f:1.e6f;
+    for(int y=0;y<rows;++y){
+        const double wide=node_width(south+double(y)/shore_grid);
+        for(int x=0;x<columns;++x){
+            const bool land=at(x,y)>0.f;
+            // Only nodes on either side of the coast can be the nearest.
+            const bool edge=(x>0 && (at(x-1,y)>0.f)!=land) || (x+1<columns && (at(x+1,y)>0.f)!=land) ||
+                (y>0 && (at(x,y-1)>0.f)!=land) || (y+1<rows && (at(x,y+1)>0.f)!=land);
+            if(!edge)continue;
+            for(int dj=-shore_reach;dj<=shore_reach;++dj)for(int di=-shore_reach;di<=shore_reach;++di){
+                const int i=x+di,j=y+dj;
+                if(i<0 || j<0 || i>=columns || j>=rows)continue;
+                const float other=at(i,j);
+                if((other>0.f)==land)continue;
+                const auto d=float(coast_between(other,at(x,y),di,dj,wide));
+                auto& mine=off[std::size_t(j)*columns+i];
+                if(other>0.f)mine=std::max(mine,-d);else mine=std::min(mine,d);
+            }
+        }
+    }
+    std::vector<std::uint8_t> out(off.size());
+    for(std::size_t i=0;i<off.size();++i)out[i]=std::uint8_t(std::clamp(std::lround((off[i]+60.f)*.5f),0L,255L));
+    return out;
+}
+namespace {
+// The same for one place.
+double offshore(Terrain& land,Geo at){
+    const double x=at.lon*shore_grid,y=at.lat*shore_grid;
+    const int ix=int(std::floor(x)),iy=int(std::floor(y));
+    // One ring more than the reach, to know the nodes next to the coast.
+    constexpr int side=2*shore_reach+4,middle=shore_reach+1;
+    std::array<float,side*side> h;
+    for(int j=0;j<side;++j)for(int i=0;i<side;++i)h[j*side+i]=float(land.node(ix+i-middle,iy+j-middle));
+    const auto edge=[&](int i,int j){
+        const bool dry=h[j*side+i]>0.f;
+        return (h[j*side+i-1]>0.f)!=dry || (h[j*side+i+1]>0.f)!=dry || (h[(j-1)*side+i]>0.f)!=dry || (h[(j+1)*side+i]>0.f)!=dry;
+    };
+    const double u=x-ix,v=y-iy;
+    double out=0.;
+    for(int k=0;k<4;++k){
+        const int a=middle+(k&1),b=middle+(k>>1);
+        const double mine=h[b*side+a],wide=node_width(double(iy+(k>>1))/shore_grid);
+        double d=1.e6;
+        for(int j=b-shore_reach;j<=b+shore_reach;++j)for(int i=a-shore_reach;i<=a+shore_reach;++i)
+            if((h[j*side+i]>0.f)!=(mine>0.) && edge(i,j))d=std::min(d,coast_between(mine,h[j*side+i],i-a,j-b,wide));
+        d=std::clamp(mine>0.?-d:d,-60.,450.);
+        out+=(k&1?u:1.-u)*(k>>1?v:1.-v)*d;
+    }
+    return out;
+}
+}
+
+std::vector<std::uint8_t> ripple_tile(int edge){
+    const auto cells=std::size_t(edge)*edge;
+    std::vector<float> x(cells),y(cells);
+    std::uint32_t state=0x9e3779b9u;
+    const auto draw=[&]{state^=state<<13;state^=state>>17;state^=state<<5;return state/4294967296.;};
+    std::vector<std::array<float,2>> along(edge);
+    for(int n=0;n<160;){
+        const double length=10.*std::pow(2.8,draw()),angle=(draw()+draw()+draw()-1.5)*1.1;
+        const int kx=int(std::lround(length*std::cos(angle))),ky=int(std::lround(length*std::sin(angle)));
+        if(kx<=0)continue;
+        ++n;
+        const double phase=2.*std::numbers::pi*draw(),size=std::hypot(kx,ky),turn=2.*std::numbers::pi/edge;
+        const float ux=float(kx/size),uy=float(ky/size);
+        for(int i=0;i<edge;++i)along[i]={float(std::cos(turn*kx*i)),float(std::sin(turn*kx*i))};
+        for(int j=0;j<edge;++j){
+            const float c=float(std::cos(turn*ky*j+phase)),s=float(std::sin(turn*ky*j+phase));
+            for(int i=0;i<edge;++i){
+                const float wave=along[i][1]*c+along[i][0]*s;
+                x[std::size_t(j)*edge+i]+=ux*wave;y[std::size_t(j)*edge+i]+=uy*wave;
+            }
+        }
+    }
+    double energy=0.;
+    for(std::size_t i=0;i<cells;++i)energy+=x[i]*x[i]+y[i]*y[i];
+    const double scale=127.5/3./std::sqrt(energy/cells);
+    std::vector<std::uint8_t> out(2*cells);
+    for(std::size_t i=0;i<cells;++i){
+        out[2*i]=std::uint8_t(std::clamp(std::lround(127.5+scale*x[i]),0L,255L));
+        out[2*i+1]=std::uint8_t(std::clamp(std::lround(127.5+scale*y[i]),0L,255L));
+    }
+    return out;
+}
+
 WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double seconds){
     WaterSurface out;
     out.level=land.surface(at.lat,at.lon);
     out.water=out.level<=0. || land.river(at.lat,at.lon);
     if(!out.water)return out;
     out.body=land.water(at.lat,at.lon);
+    if(out.level<=0.)out.body.depth_m=std::min(out.body.depth_m,beach_depth(offshore(land,at)));
+    else if(out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
     const auto& waves=sea_waves(mission,land);
     raise_waves(out,waves,waves.at(at.lat,at.lon,out.body),at,seconds);
     return out;

@@ -157,7 +157,7 @@ void vertex(){
     // spacing follows the distance, not the ring, so neighbouring rings agree.
     if(has_waters && source<-.5 && distance_m<9000.){
         Water sea_here=water_at(geo);
-        water_limit(sea_here,sea_here.depth*smoothstep(-.5,-5.,source));
+        water_limit(sea_here,min(sea_here.depth,beach_depth(offshore(geo))));
         elevation+=wave_lift(p,sea_here,max(8.,distance_m/40.))*(1.-corridor)*(1.-smoothstep(5000.,9000.,distance_m));
     }
 #endif
@@ -526,43 +526,53 @@ void fragment(){
     if(sea>.0001 && has_waters){
         Water w=water_at(real_st);
         // The table has cells of 200 m. Shoal towards the bank drawn here.
-        float shelf=max(river>.01?smoothstep(threshold,.95,water_fraction):0.,clamp(-measured/5.5,0.,1.));
-        float depth=max(.04,w.depth*mix(.05,1.,shelf));
+        float off=offshore(real_st);
+        // Salt water that the grid of heights takes for land is a flat.
+        float bay=w.fresh<.5?min(w.depth,.35):w.depth;
+        float depth=max(.04,mix(bay*mix(.05,1.,smoothstep(threshold,.95,water_fraction)),
+            min(w.depth,beach_depth(off)),coast));
         float offered=length(vec2(w.wind_height,w.swell));
         float breaking=1.-water_limit(w,depth);
         vec2 px=dFdx(xz),py=dFdy(xz);
-        float broad_lod=clamp(log2(max(1.,max(length(px),length(py))*2.)),0.,7.);
-        vec4 waves=wave_slope(xz,px,py,w,textureLod(grain,tile/131.,broad_lod),
-            textureLod(grain,vec2(tile.y,-tile.x)/173.+.37,broad_lod));
+        vec4 waves=wave_slope(xz,px,py,w);
         // What is shorter than the trains: ripples of the wind and the
         // boils and seams of a current. They ride on the moving water.
         // Sheltered water has little room to raise them.
         float speed=length(w.current);
-        float variance=wave_variance(w.wind)*smoothstep(0.,.35,w.wind_height+.05*w.wind)*.62+.0011+.007*speed*speed;
+        float variance=wave_variance(w.wind)*smoothstep(0.,.35,w.wind_height+.05*w.wind)*.62+.0011;
+        float eddies=.007*speed*speed;
         const float beat=9.;
         float turn=fract(sim_clock/beat);
         float other=fract(turn+.5);
         float blend=abs(2.*turn-1.);
         vec2 downwind=breeze*.045;
-        vec2 ride=w.current+vec2(downwind.x,downwind.y);
+        vec2 ride=w.current;
         vec2 p0=tile-ride*(turn-.5)*beat,p1=tile-ride*(other-.5)*beat+vec2(13.1,7.7);
         float foot=max(length(px),length(py));
-        vec2 ripple=vec2(0.);
-        float seen=0.;
-        for(int k=0;k<3;++k){
-            float span=k==0?37.:(k==1?9.3:2.7);
-            float share=k==0?.22:(k==1?.36:.42);
-            float shown=1.-smoothstep(.02,.16,foot/span);
-            if(shown<=0.)continue;
-            vec2 one=textureLod(grain,p0/span,0.).gb-.5,two=textureLod(grain,p1/span,0.).gb-.5;
-            // Unit variance whatever the blend of the two phases.
-            vec2 g=mix(one,two,blend)/sqrt(blend*blend+(1.-blend)*(1.-blend));
-            ripple+=g*shown*sqrt(share);
-            seen+=share*shown*shown;
+        // Unit variance whatever the blend of the two phases.
+        float even=1./sqrt(blend*blend+(1.-blend)*(1.-blend));
+        // Gusts darken the water in patches of a hundred metres.
+        float grains=float(textureSize(grain,0).x);
+        // Two sizes at an odd angle, so that no pattern repeats in sight.
+        vec2 blown=tile-downwind*sim_clock*6.;
+        float gust=.5*textureLod(grain,blown/2711.,max(4.,log2(max(1.,foot*grains/2711.)))).r+
+            .5*textureLod(grain,vec2(blown.x*.8+blown.y*.6,blown.y*.8-blown.x*.6)/997.,max(4.,log2(max(1.,foot*grains/997.)))).g;
+        float lively=clamp(1.+2.6*(gust-.5),.4,1.7);
+        vec3 one=vec3(0.),two=vec3(0.);
+        if(foot<1.1){
+            one=wind_ripples(p0,ripple_axis,sim_clock,px,py,foot);
+            two=speed>.02?wind_ripples(p1,ripple_axis,sim_clock,px,py,foot):one;
         }
-        // The grain channels have a standard deviation near .17.
-        vec2 slope=waves.xy+ripple*sqrt(variance*.5)/.17;
-        float rest=waves.w+variance*(1.-seen);
+        vec2 slope=waves.xy+mix(one.xy,two.xy,blend)*(speed>.02?even:1.)*sqrt(variance*.5)*lively;
+        float rest=waves.w+variance*lively*lively*(1.-one.z);
+        // Boils of the current, never finer than a pixel or 40 cm.
+        float swirl=max(0.,log2(max(.4,foot*1.5)*grains/19.));
+        float held=1.-smoothstep(1.5,6.,foot);
+        if(eddies>1e-5 && held>0.){
+            vec2 boil=mix(textureLod(grain,p0/19.,swirl).gb,textureLod(grain,p1/19.,swirl).gb,blend)-.5;
+            slope+=boil*even*held*sqrt(eddies*.5)/.12;
+        }
+        rest+=eddies*(1.-held*held);
         float drops=min(1.,rain_rate/16.);
         if(rain_rate>.05){
             float close=1.-smoothstep(9.,45.,d);
@@ -575,11 +585,14 @@ void fragment(){
         float facing=clamp(dot(water_n,view_w),0.,1.);
         mirror=.98*pow(clamp(1.-sqrt(facing*facing+.8*rest),0.,1.),5.);
         sea_rough=clamp(pow(max(0.,rest*2.+.0002),.25),.09,.62);
-        vec3 bed=mix(mix(strand,gravel,.35),vec3(.115,.088,.058),clamp(w.silt*1.6+.5*w.fresh,0.,1.))*.8;
+        vec3 bed=mix(mix(strand,gravel,.35),vec3(.115,.088,.058),clamp(w.silt*1.6+.5*w.fresh,0.,1.))*.58;
         // Clouds of silt are drawn out along the current.
         float plume=mix(textureLod(grain,p0/311.,clamp(log2(max(1.,foot*.8)),0.,7.)).r,
             textureLod(grain,p1/311.,clamp(log2(max(1.,foot*.8)),0.,7.)).r,blend);
         w.silt*=.72+.56*plume+.2*(variation.r-.5);
+        // Mapped mud flats cloud the water above them.
+        w.silt=max(w.silt,.16*flats*(1.-smoothstep(4.,12.,depth)));
+        bed=mix(bed,vec3(.17,.145,.105),flats);
         // Broken water stirs the bed.
         w.silt=min(1.,w.silt+.10*breaking*(1.-sandy*.6));
         vec3 water_color=water_tone(w,depth,bed);
@@ -590,12 +603,11 @@ void fragment(){
         // away only their share is left.
         float bar=.55*(sqrt(max(0.,-2.*log(max(caps,1e-6))))-1.);
         float foam=mix(smoothstep(-.12,.22,crest-bar),caps,smoothstep(.6,6.,foot));
-        // Surf: crests come in with the period of the sea and end as bores.
-        float reef=(1.-smoothstep(.02,.95,shelf))*smoothstep(.12,.7,offered)*(1.-w.fresh);
-        float bore=sin(16.*shelf+6.2831853*sim_clock/max(3.,mix(w.period,8.,.5))+4.5*detail.r+2.*lump);
-        float surf=reef*smoothstep(.15,.9,bore+.55*(grit.r-.5))*(.35+.65*lump);
-        surf=max(surf,reef*.30*(1.-smoothstep(.0,.35,shelf)));
-        froth=clamp(max(foam*.9,surf*min(1.,offered)),0.,1.);
+        float drift=textureLod(grain,tile/900.,max(0.,log2(max(45.,foot)*grains/900.))).g;
+        float lace=textureLod(grain,p0/9.,max(0.,log2(max(.2,foot)*grains/9.))).r;
+        float beat_s=w.swell>w.wind_height?9.:max(2.,w.period);
+        float broken=coast*(1.-w.fresh)*surf(tile,off,offered,beat_s,sim_clock,drift,lace,foot);
+        froth=clamp(max(foam*.9,broken),0.,1.);
         water_color=mix(water_color,vec3(.62,.69,.68),froth*.8);
         sea_rough=mix(sea_rough,.8,froth);
         float margin=brook*(1.-coast);
