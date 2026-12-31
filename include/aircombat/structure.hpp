@@ -147,6 +147,7 @@ struct Fastener {
     Vec anchor{};
     double stiffness=0.,limit=0.,stroke=0.;
     int tile=-1; // material under the fitting on a released cluster
+    Vec set{};   // stretch that yielding has made permanent, in the axes of the support
 };
 
 struct Separation {

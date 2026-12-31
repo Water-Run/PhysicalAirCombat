@@ -74,7 +74,7 @@ JointPulse Debris::constrain(Debris& support,double h){
     auto a=motion(*this),b=motion(support);
     const double reduced=mass*support.mass/(mass+support.mass);
     const Vec base=Vec::between(pos,support.pos);
-    struct Row {Vec r,s,bias,impulse{}; double soft=0.;};
+    struct Row {Vec r,s,stretch,bias,impulse{}; double soft=0.;};
     // Up to five independent locations on a joint. An implicit damped
     // spring acts at a common world point, with equal opposite impulses.
     // Use the current mass centres, including shifts from local erosion.
@@ -103,7 +103,8 @@ JointPulse Debris::constrain(Debris& support,double h){
         row.s=b.basis.body(common-base);
         const double damping=std::sqrt(link.stiffness*reduced);
         row.soft=1./(h*(damping+h*link.stiffness));
-        row.bias=(p-q)*(h*link.stiffness*row.soft);
+        row.stretch=p-q-b.basis.world(link.set);
+        row.bias=row.stretch*(h*link.stiffness*row.soft);
     }
     const auto relative=[&](const Row& r){return a.point_velocity(r.r)-b.point_velocity(r.s);};
     for(int pass=0;pass<8;++pass){
@@ -130,6 +131,12 @@ JointPulse Debris::constrain(Debris& support,double h){
         const auto& row=rows[i++];
         const double force=row.impulse.length()/h;
         joint_load+=force;
+        // A bolt that has yielded gives back what it stores up to its limit
+        // and no more. Without a permanent set it pulled at full load over
+        // the whole stretch and threw a hanging wing into the air.
+        const Vec stretch=row.stretch+relative(row)*h;
+        const double excess=stretch.length()-pad.limit/pad.stiffness;
+        if(excess>0.)pad.set+=b.basis.body(stretch.normalized()*excess);
         if(force<pad.limit*(1.-1.e-7))continue;
         // Beyond yield, irreversible slip consumes the remaining
         // ductile stroke. Solver passes themselves cause no fatigue.
@@ -312,6 +319,13 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     if(available<=0)return chips;
     const double kg=body.mass/available;
     const double cost=work_capacity/available;
+    // The cells put the centre of mass near the measured one, not on it. Only
+    // the step from one estimate to the next is a shift of the piece. Taking
+    // the measured centre as the start threw the whole difference on the few
+    // cells that left: 19 kg at 295 m/s from an engine that fell at 60 m/s.
+    Vec metal{};
+    for(int i=0;i<count;++i)if(material.strain[i]<1.f)metal+=center(half,i);
+    const Vec estimate=(metal*((body.mass-fuel)/available)+tank_center*fuel)/body.mass;
     const Vec cell=cell_half(half);
     const Vec contact=point+removed_center;
     const double scale=std::max(.0025,cell.squared());
@@ -410,7 +424,7 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     Vec left{};
     if(kept){
         const double after=kg*kept;
-        const auto delta=(solid*((after-fuel)/kept)+tank_center*fuel)/after-removed_center;
+        const auto delta=(solid*((after-fuel)/kept)+tank_center*fuel)/after-estimate;
         left=delta*after;
         body.velocity=body.point_velocity(delta);
         body.pos=body.basis.world(delta).added_to(body.pos);
