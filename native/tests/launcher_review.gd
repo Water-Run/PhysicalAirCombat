@@ -68,9 +68,11 @@ func run()->void:
     package=args[1] if args.size()>1 else ""
     DirAccess.make_dir_recursive_absolute(folder)
     preload("res://launcher/launcher.gd").staged=true
+    preload("res://motion.gd").frozen=true
     var stamp:=ProjectSettings.globalize_path("user://launcher-review-%d"%Time.get_ticks_usec())
     var base:={"roots":[stamp],"choices":stamp+"/choices.cfg","seals":stamp+"/seals.json"}
     DirAccess.make_dir_recursive_absolute(stamp)
+    preload("res://launcher/playlist.gd").path=stamp+"/launcher.cfg"
     REG.configure(base)
     REG.ready()
     var sizes:={"720":Vector2i(1280,720),"900":Vector2i(1600,900),"1080":Vector2i(1920,1080)}
@@ -79,6 +81,13 @@ func run()->void:
             await _open(language,1 if language=="en" else 0,sizes[size])
             view._choose("aircraft/F-15C")
             await _shot("list-%s-%s"%[size,language])
+    # The choice of music, open over the list.
+    for language in ["zh_CN","en","ru"]:
+        await _open(language,1 if language=="en" else 0,sizes["720"])
+        view._choose("aircraft/F-15C")
+        view._open_music()
+        await _shot("music-"+language)
+        view.panel.close()
     # Landscape page and mixed states.
     for id in ["J-12","Su-15TM"]:REG.set_enabled("aircraft",id,false)
     var lost:=REG.entry("aircraft","J-7G")

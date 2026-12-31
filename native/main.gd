@@ -59,7 +59,12 @@ var preferences:Dictionary={}
 var run_config:Dictionary={}
 var fields:Array
 var models:Array=[]
-var menu_audio:=preload("res://menu_sound.gd").new()
+const SOUND=preload("res://menu_sound.gd")
+const GLASS=preload("res://glass.gd")
+# Still open when it comes from the launcher, with the theme playing.
+var menu_audio:SOUND=SOUND.take()
+# The window shows the desktop around the emblem until the menu is ready.
+var glass:=false
 var shell:=CanvasLayer.new()
 var layer:=Control.new()
 var home:HOME
@@ -149,9 +154,13 @@ func _ready()->void:
             quick=true
     if not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed"):
         get_window().mode=Window.MODE_MAXIMIZED
+    glass=not script_test and GLASS.available()
+    if glass:GLASS.clear(get_window())
+    else:GLASS.solid(get_window())
+    OS.low_processor_usage_mode=false
     if not script_test:INSTALL.upgrade_profile()
     get_tree().auto_accept_quit=false
-    add_child(menu_audio)
+    if menu_audio.get_parent()==null:add_child(menu_audio)
     add_child(shell)
     C.full(shell,layer)
     layer.theme=C.theme()
@@ -276,9 +285,16 @@ func _loading(status:String) -> void:
             photo.title=gallery.title(photo,field,preferences.naming)
             location=HOME.LABELS.short_name(frame.own.id)+"    /    "+HOME.AIRFIELD_GUIDE.field_name(field,true)+"    RWY "+str(field.end)
             if script_test:print("QA flight photograph ",photo.id,"  ",photo.subject)
-    cover.open(photo,location,status,6)
+    if not photo.is_empty():_close_glass()
+    cover.open(photo,location,status,6,glass)
+
+func _close_glass()->void:
+    if not glass:return
+    glass=false
+    GLASS.solid(get_window())
 
 func _clear_cover()->void:
+    _close_glass()
     if cover!=null:
         cover.hide()
         cover.queue_free()
@@ -314,7 +330,11 @@ func _fail(message:String)->void:
     error_count+=1
     mode=State.STARTUP
     driver.flight_active=false
+    _close_glass()
     _loading(message)
+    var words:=C.label(cover,message,layer.size.x*.5-360.,layer.size.y*.5+56.,720.,72.,18,C.INK)
+    words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+142.,143.,51.,get_tree().quit,"secondary","close")
     if script_test:get_tree().quit(1)
 
@@ -324,6 +344,7 @@ func _needs(lacks:PackedStringArray)->void:
     print("Components needed  "," ".join(lacks))
     mode=State.STARTUP
     driver.flight_active=false
+    _close_glass()
     var reason:=NOTES.needs(lacks)
     _loading(reason)
     cover.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -352,6 +373,7 @@ func _needs(lacks:PackedStringArray)->void:
 func _open_launcher()->void:
     frozen=true
     get_tree().auto_accept_quit=true
+    if menu_audio.get_parent()!=self:menu_audio.queue_free()
     get_tree().change_scene_to_file.call_deferred(REG.LAUNCHER)
 
 # Every aircraft in a frame that has no usable exterior here.
@@ -452,7 +474,6 @@ func _boot()->void:
     preload("res://airfield_guide.gd").install(map_root)
     if FileAccess.file_exists(data_root+"/escape_trials.json"):
         home.wiki.trials=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/escape_trials.json"))
-    if is_instance_valid(cover):cover.tips(home.charts,fields,selection.aircraft)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if atlas!=null and atlas.open(map_root,REG.terrain_file(data_root)):
         var ridge:=[]
@@ -494,7 +515,7 @@ func _boot()->void:
         _menu(true)
         if mode!=State.MENU:return
         cover.advance(6,"飞行计划已就绪")
-        while is_instance_valid(cover) and not cover.can_close(1.68):
+        while is_instance_valid(cover) and not cover.can_close(.5 if script_test else 0.):
             await get_tree().process_frame
         if mode!=State.MENU:return
         await _fade_cover()
@@ -1057,6 +1078,12 @@ func _fly(remote:bool)->void:
 func _fade_cover()->void:
     var loading:=cover
     if not is_instance_valid(loading):return
+    if glass:
+        # First the page colour, then the frame of the window, then the menu.
+        await loading.mark.fade_ground(1.)
+        _close_glass()
+        for i in 2:await get_tree().process_frame
+        if not is_instance_valid(loading):return
     var fade:=loading.create_tween()
     fade.tween_property(loading,"modulate:a",0.,.34)
     fade.tween_callback(_finish_loading.bind(loading.get_instance_id()))
