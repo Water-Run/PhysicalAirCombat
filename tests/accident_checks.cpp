@@ -34,7 +34,7 @@ Upset upset(double fuel,double scale,int hz){
     ElasticAirframe flex(sp);
     FlightState f{};
     f.mass_kg=199580.;f.fuel_kg=fuel;
-    f.tanks_kg={.225*fuel,.225*fuel,.55*fuel};
+    f.tanks_kg=fuel_load(sp,fuel);
     Actuators controls;SystemsState sys;
     Upset out;
     // The report gives the two peaks. The shape between them is assumed.

@@ -4,6 +4,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -88,8 +89,6 @@ struct Planform {
     int samples=0;
     std::array<Point,32> polar{};
     double moment_per_bend_n=0.; // fitted root N m per metre of wing-tip travel
-    // Game fit of a baffled integral tank, in rib coordinates.
-    struct WetBox { double inner=0.,outer=0.,front=0.,back=0.,depth=0.; } wet{};
     // Equivalent gauge, unsupported width (m), fraction carried by frames.
     struct Support { double gauge=0.,width=0.,framed=1.; };
     Support hull_support{},wing_support{};
@@ -170,8 +169,8 @@ struct Airframe {
     double pressure_volume_m3=0.;
     // Certified masses that size the wing. Zero keeps the older reference.
     double design_mass_kg=0.,zero_fuel_kg=0.;
-    // Empty mass centre, metres aft of the model origin.
-    double mass_x_m=0.;
+    // Empty mass centre, metres aft of and above the model origin.
+    double mass_x_m=0.,mass_y_m=0.;
     // Published travel of the struts from full extension to full compression,
     // for a type without its own leg table. Zero leaves it to strut_stroke().
     double nose_stroke_m=0.,main_stroke_m=0.;
@@ -198,6 +197,44 @@ struct Installation {
     Vec center,half;
 };
 const Installation* installation(std::string_view model,std::string_view key);
+
+// Internal tanks 0 left wing, 1 right wing, 2 body. The flight model, the
+// feed system, the drain walls and the wing bending all read this table. It
+// is generated from data/fuel-tanks.json by tools/fuel_tanks.py.
+struct FuelCell {
+    enum Wall : unsigned {left=1,right=2,below=4,above=8,front=16,back=32};
+    int carrier;
+    Vec center,half;
+    unsigned walls; // the other faces open into the next cell
+};
+// Integral tank between two spars, in rib coordinates. The left wing mirrors it.
+struct FuelBay {
+    int tank;           // 0 for the tank of each wing, 2 for a part of the body tank
+    double inner,outer,front,back,depth;
+};
+struct FuelTanks {
+    struct Tank {
+        double share;   // of the internal fuel mass
+        Vec center;     // mass centre of the full tank
+        Vec half;       // box with the same inertia as the full tank
+        int order;      // 1 feeds first, equal numbers feed together
+        Vec pump,bay;   // centre and half size of the bay around the pickup
+    };
+    std::string_view model;
+    std::array<Tank,3> tank;
+    int first,count;    // body cells
+    int first_bay,bay_count;
+    std::span<const FuelCell> cells() const;
+    std::span<const FuelBay> bays() const;
+    // Filled fraction of each tank for a part load of the whole aircraft.
+    // The tanks that feed last are filled first.
+    std::array<double,3> fill(double fraction) const;
+};
+const FuelTanks& fuel_tanks(const Airframe&);
+// Mass in each tank when the aircraft carries this much internal fuel.
+std::array<double,3> fuel_load(const Airframe&,double fuel_kg);
+// Mass centre along the body with this internal fuel, before stores and gear.
+double loaded_center(const Airframe&,double fuel_kg);
 
 struct AeroCondition {
     double lift = 1, roll = 1, tail = 1, fin = 1;

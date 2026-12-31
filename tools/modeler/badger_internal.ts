@@ -160,6 +160,7 @@ export function badgerInterior(parts:T.Group[],p:BadgerPaint,hull:Station[],wing
   rod(fin,p.wall,[0,1.091,13.465],[0,6.359,16.483],.089,.051,16);
   for(const [name,id,point,half] of equipment["H-6N"]){
     const v=half as V,key=String(name);
+    if(key.startsWith("tank"))continue;
     const carrier=group(inside(Number(id)),key,point as V);
     if(key==="radar"){
       // A generic powered scanner in the game equipment volume. The
@@ -177,7 +178,7 @@ export function badgerInterior(parts:T.Group[],p:BadgerPaint,hull:Station[],wing
       rod(carrier,p.steel,[0,r,0],[0,v[1],0],.041,.04,18);
       continue;
     }
-    box(carrier,key.startsWith("tank")?p.cream:key.includes("hydraulic")?p.brass:p.steel,
+    box(carrier,key.includes("hydraulic")?p.brass:p.steel,
       [0,0,0],v.map(x=>2*x) as V,.026);
     for(const sign of [-1,1]){
       box(carrier,p.wall,[sign*.713*v[0],0,0],[.017,2*v[1]+.013,2*v[2]+.011],.005);

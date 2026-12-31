@@ -134,7 +134,8 @@ double ground(Terrain& terrain,double fuel,int rate){
     const auto& f=a.flight;
     check(f.wow && a.structure.integrity()>.999,"static support caused damage");
     constexpr int tyres[]{2,4,4,2};
-    double sum=0.,pitch=0.,roll=0.;
+    double sum=0.;
+    Vec moment{};
     for(int i=0;i<4;++i){
         const auto& wheel=f.wheels[i];
         const auto& part=a.structure.part(gear_part(i));
@@ -143,8 +144,8 @@ double ground(Terrain& terrain,double fuel,int rate){
         for(int j=0;j<wheel.count;++j){
             const auto& patch=wheel.tyres[j];
             check(patch.load_n>0. && patch.compression_m>0.,"missing tyre reaction");
-            pitch+=(patch.point.z-f.mass_center.z)*patch.load_n;
-            roll+=(patch.point.x-f.mass_center.x)*patch.load_n;
+            // With the scrub of the braked tyres, which acts below the mass centre.
+            moment+=(patch.point-f.mass_center).cross(patch.force);
             patches+=patch.load_n;
         }
         check(std::abs(patches-wheel.load_n)<.001,"tyre sum differs from leg reaction");
@@ -153,13 +154,13 @@ double ground(Terrain& terrain,double fuel,int rate){
     }
     const auto& centre=f.wheels[3];
     check(std::abs(sum/(f.mass_kg*gravity)-1.)<.005,"vertical force imbalance");
-    check(std::hypot(pitch,roll)/sum<.005,"unbalanced resultant");
+    check(std::hypot(moment.x,moment.z)/sum<.005,"unbalanced resultant");
     check(std::abs(centre.load_n/f.wheels[1].load_n-41990./109460.)<.002,"centre load split");
     // The published ground clearances are checked in tests/strut_travel.cpp.
     const double ratio=centre.load_n/centre.count/(contact_share(a.spec,3)*gravity);
     check(std::abs(centre.compression_m-strut(a.spec,3).settled(ratio))<.002,"centre leg off its gas curve");
     std::cout<<rate<<" Hz fuel "<<fuel<<" centre N "<<centre.load_n
-             <<" stroke m "<<centre.compression_m<<" reaction arm m "<<std::hypot(pitch,roll)/sum<<"\n";
+             <<" stroke m "<<centre.compression_m<<" reaction arm m "<<std::hypot(moment.x,moment.z)/sum<<"\n";
     // A disconnection removes both patches of this support only.
     Actuators controls;
     controls.gear=1.;controls.strut_connected[3]=false;

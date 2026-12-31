@@ -388,6 +388,8 @@ struct AircraftSlot {
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
     double fuel_released_kg=0.;
+    // Part of the body tank that a wreck still encloses.
+    double tank_support=1.;
     std::array<bool,3> venting{};
     std::array<unsigned,3> pool_serial{};
     double impact_kj_kg=0.;

@@ -1770,9 +1770,13 @@ void Structure::field(float* buffer,const FlightState& f)const{
 }
 
 int Structure::leak_carrier(int tank,Vec exit_point) const {
-    if(tank==2)return Keel;
-    const bool outer=spec_.plan.wet.outer>0. &&
-        std::abs(exit_point.x)>=spec_.plan.ribs[spec_.plan.division].span;
+    if(tank==2){
+        const int root=RootL+(exit_point.x>0.);
+        const bool wing=std::ranges::any_of(fuel_tanks(spec_).bays(),[](const FuelBay& b){return b.tank==2;}) &&
+            std::abs(exit_point.x)>=spec_.plan.ribs[0].span && !parts_[root].detached;
+        return wing?root:Keel;
+    }
+    const bool outer=std::abs(exit_point.x)>=spec_.plan.ribs[spec_.plan.division].span;
     return outer&&!parts_[WingL+tank].detached?WingL+tank:RootL+tank;
 }
 
@@ -2156,7 +2160,7 @@ void Structure::refresh() {
     }
     for(int i=0;i<2;++i) {
         effects_.hydro_health[i]=saturate(1.33*health(RootL+i)-.33);
-        effects_.leak_kg_s[i]=3.2*saturate((.812-health(RootL+i))*1.23);
+        effects_.leak_kg_s[i]=fuel_tanks(spec_).tank[i].share<=0.?0.:3.2*saturate((.812-health(RootL+i))*1.23);
     }
     effects_.leak_kg_s[2]=5.8*saturate(.79-health(Keel));
     effects_.bus_short=health(Keel)<.32 || health(Nose)<.11;

@@ -26,7 +26,7 @@ public:
     }
     // Spanwise arm of the wing fuel about the root cut.
     static double tank_arm(const Airframe& spec){
-        return spec.plan.moment_per_bend_n>0.?.171*spec.span_m-spec.plan.ribs[0].span:.1185*spec.span_m;
+        return std::max(0.,fuel_tanks(spec).tank[1].center.x-spec.plan.ribs[0].span);
     }
     // Root moment of one wing in steady 1 g flight. Same arms as the
     // distributed lift and structural relief below.
@@ -51,7 +51,7 @@ public:
         const double dry=spec.zero_fuel_kg>0.?spec.zero_fuel_kg:spec.dry_mass;
         const double fuel=std::min(spec.fuel_capacity_kg,spec.design_mass_kg-dry);
         return spec.limit_g*(std::max(level_moment(spec,dry,0.),
-                                      level_moment(spec,spec.design_mass_kg,.225*fuel))-
+                                      level_moment(spec,spec.design_mass_kg,fuel_load(spec,fuel)[1]))-
                              gravity*pod_moment(spec));
     }
     // Step once per fixed flight integration interval, never at graphics rate.

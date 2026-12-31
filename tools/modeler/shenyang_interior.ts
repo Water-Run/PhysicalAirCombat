@@ -221,6 +221,7 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
   }
   for(const [tag_,part_,pos_,half_] of equipment["J-8I"]){
     const tag=String(tag_),half=half_ as V;
+    if(tag.startsWith("tank"))continue;
     const node=group(structure(Number(part_)),tag,pos_ as V);
     if(tag==="radar"){
       const dish=group(node,"antenna");
@@ -228,7 +229,7 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
       disc(dish,p.brass,[0,0,-.018],.201,40).rotation.y=Math.PI;
       for(const r of [.061,.128,.185])ring(dish,p.steel,[0,0,-.023],r,.005,36);
     }else{
-      box(node,tag.startsWith("tank")?p.seat:tag.startsWith("hydraulic")?p.brass:p.steel,
+      box(node,tag.startsWith("hydraulic")?p.brass:p.steel,
         [0,0,0],half.map(x=>x*2) as V,Math.min(.026,half[1]*.305));
       for(const side of [-1,1])box(node,p.blueSteel,[side*half[0]*.646,0,0],
         [.014,half[1]*2+.006,half[2]*2+.006]);

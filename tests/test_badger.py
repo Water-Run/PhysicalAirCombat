@@ -136,8 +136,14 @@ class Badger(unittest.TestCase):
         self.sim.request("fault",part=part,severity=severity)
         after=self.sim.frame(12,archive=True)
         # Snapshots round masses and omit small released particles.
-        self.assertAlmostEqual(after["state"]["mass"]+sum(r["mass"] for r in after["debris"]),
-                               before["state"]["mass"],delta=5.)
+        old,new,loose=before["state"],after["state"],after["debris"]
+        dry=new["mass"]-new["fuel"]+sum(r["mass"]-r.get("fuelKg",0.) for r in loose)
+        self.assertAlmostEqual(dry,old["mass"]-old["fuel"],delta=5.)
+        # Fuel leaves the count through the aircraft's own ledger, or through
+        # the torn end of a tank that has gone with the wing.
+        gone=old["fuel"]-new["fuel"]-sum(r.get("fuelKg",0.) for r in loose)-new["fuelReleasedKg"]+old["fuelReleasedKg"]
+        self.assertGreater(gone,-.1)
+        if not any("vent" in r for r in loose):self.assertLess(gone,5.)
         return after,{q["part"]:q for q in after["debris"]}
 
     def test_engine_blow_loads_the_root_until_the_mounting_shears(self):

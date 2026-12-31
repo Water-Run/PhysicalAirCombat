@@ -366,22 +366,34 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   };
 }
 
-export function jetPipe(parent:Parent,p:Paints,side:number,pos:V):Animate {
+// `rise` lifts the front of the fixed sleeve at a station and radius, for a
+// casing that slopes into a nozzle whose own axis is level.
+export function jetPipe(parent:Parent,p:Paints,side:number,pos:V,rise?:(z:number,r:number)=>number):Animate {
   const eagle=p.id==="F-15C",form=nozzleOf(p.id);
   const i=side<0?0:1, {radius:r,depth}=form;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
+  let lift=(_z:number)=>0;
   const pt=(a:number,rad:number,z:number):V=>[Math.cos(a)*r*rad,Math.sin(a)*r*rad,z*depth];
   if(form.shroud){
     // Seat the fixed sleeve inside the nacelle, with a rolled outer lip.
     const collar=group(base,"exhaust collar"),hinge=depth*.18;
-    rod(collar,p.darkMetal,[0,0,-.12],[0,0,hinge-.055],r*.946,r*.961,72,true);
+    const front=-depth*.19,seat=hinge-.055;
+    // Straight generators from the seat clear the casing at every station.
+    let slope=0;
+    for(let k=1;rise&&k<=24;k++){
+      const z=lerp(seat,front,k/24);
+      slope=Math.max(slope,rise(z,z>=-.12?r*.961:r*.89)/(seat-z+.02));
+    }
+    lift=(z:number)=>slope*Math.max(0,seat-z);
+    rod(collar,p.darkMetal,[0,lift(-.12),-.12],[0,0,seat],r*.946,r*.961,72,true);
     rod(collar,p.steel,[0,0,hinge-.055],[0,0,hinge-.041],r*.961,r*1.004,72,true);
     rod(collar,p.darkMetal,[0,0,hinge-.041],[0,0,hinge+.012],r*1.004,r*.99,72,true);
     // Firewall ring between the liner and the collar.
     rod(collar,p.darkMetal,[0,0,hinge-.004],[0,0,hinge],r*.842,r*.99,72,true);
     const liner=group(base,"nozzle liner");
-    rod(liner,p.cavity,[0,0,-depth*.19],[0,0,hinge],r*.89,r*.842,72,true);
+    rod(liner,p.cavity,[0,lift(front),front],[0,0,seat],r*.89,r*.85,72,true);
+    rod(liner,p.cavity,[0,0,seat],[0,0,hinge],r*.85,r*.842,72,true);
     outside.userData.extension=depth;
     shroud(base,outside,form,tones(),p.darkMetal,p.cavity);
   }else{
@@ -423,7 +435,7 @@ export function jetPipe(parent:Parent,p:Paints,side:number,pos:V):Animate {
   const core=color("#211f1d",.65,.38);
   core.userData.dynamic=true;
   core.name="exhaust";
-  disc(base,core,[0,0,-depth*.091],r*.888,72);
+  disc(base,core,[0,lift(-depth*.091),-depth*.091],r*.888,72);
   if(eagle){
     for(let j=0;j<36;j++){
       const a=tau*j/36,s=tau/36;

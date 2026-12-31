@@ -60,15 +60,18 @@ def gather(meta, stream):
             np.ascontiguousarray(np.concatenate(triangles), dtype=np.int32))
 
 
-def visibility(pos, normal, indices, rays, pit):
+def visibility(pos, normal, indices, rays, pit, chosen=None):
+    """Accessibility of every vertex, or only of the chosen ones."""
     if not rays:
-        return np.ones(len(pos),dtype=np.float32)
+        return np.ones(len(pos) if chosen is None else len(chosen),dtype=np.float32)
     scene = EmbreeScene()
     geo = TriangleMesh(scene, np.ascontiguousarray(pos), indices)
     assert geo is not None
     # Small origin bias avoids self-hits. Cockpit fittings are millimetric,
     # while the same bias in the exterior would mainly pick up surface noise.
     epsilon, radius = (.00024,.062) if pit else (.0018,.38)
+    if chosen is not None:
+        pos, normal = pos[chosen], normal[chosen]
     origin = np.ascontiguousarray(pos+normal*np.float32(epsilon),dtype=np.float32)
     side = np.zeros_like(normal)
     side[:,2]=1
@@ -86,6 +89,30 @@ def visibility(pos, normal, indices, rays, pit):
         distance=scene.run(origin,np.ascontiguousarray(direction,dtype=np.float32),query="DISTANCE")
         result += (1-np.minimum(distance/radius,1))**2
     return np.clip(1.-result/rays,.095,1.)
+
+
+def accessibility(nodes, frames, pos, normal, solid, rays, pit, chosen=None):
+    """Shade each part only by what is always there with it.
+
+    A pylon leaves with its store or is never fitted, and the plain and tank
+    adapters replace each other, so none of them may darken the bare skin."""
+    ids={id(node):i for i,node in enumerate(nodes)}
+    kind=np.zeros(len(pos),np.uint8)
+    for node,verts,_,start in frames:
+        i,names=ids[id(node)],set()
+        while i is not None and i>=0:
+            names.add(nodes[i]["name"])
+            i=nodes[i].get("parent")
+        if "station" in names:
+            kind[start:start+len(verts)]=2 if "tank adapter" in names else 3 if "dry adapter" in names else 1
+    chosen=np.arange(len(pos)) if chosen is None else np.asarray(chosen)
+    result=np.ones(len(chosen),np.float32)
+    owner=kind[solid[:,0]]
+    for wanted,around in (((0,),(0,)),((1,3),(0,1,3)),((2,),(0,1,2))):
+        here=np.isin(kind[chosen],wanted)
+        if here.any():
+            result[here]=visibility(pos,normal,solid[np.isin(owner,around)],rays,pit,chosen[here])
+    return result
 
 
 def optimize(index, count):
@@ -152,7 +179,7 @@ def bake(key, rays):
     meta = json.loads((BAKE/f"{key}.json").read_text(encoding='utf-8'))
     frames, p, n, triangles = gather(meta,(BAKE/f"{key}.bin").read_bytes())
     pit = key.endswith(".pit")
-    samples=visibility(p,n,triangles,rays,pit)
+    samples=accessibility(meta["nodes"],frames,p,n,triangles,rays,pit)
     total=[0,0,0]
     with (BAKE/f"{key}.skin").open('wb') as out:
         def emit(values,dtype='<f4'):

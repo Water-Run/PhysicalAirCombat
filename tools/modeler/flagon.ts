@@ -280,6 +280,7 @@ function structure(parts:T.Group[],p:FlagonFinish){
     }
   }
   for(const [type,id,position,extents] of kit["Su-15TM"]){
+    if(String(type).startsWith("tank"))continue;
     const element=group(parts[id as number],type as string,position as V);
     element.userData.internals=true;
     const [x,y,z]=extents as V;
@@ -289,8 +290,7 @@ function structure(parts:T.Group[],p:FlagonFinish){
       bulb(dish,p.brass,[0,0,.018],[x,y,.075],24);
       ring(dish,p.steel,[0,0,.017],y,.009,36);
     }else{
-      const tank=String(type).startsWith("tank");
-      box(element,tank?p.jade:p.blue,[0,0,0],[x*2,y*2,z*2],Math.min(.026,x*.25));
+      box(element,p.blue,[0,0,0],[x*2,y*2,z*2],Math.min(.026,x*.25));
       for(const d of [-.6,.6]){
         box(element,p.nickel,[0,0,z*d],[x*2+.009,y*2+.009,.016],.003);
       }
