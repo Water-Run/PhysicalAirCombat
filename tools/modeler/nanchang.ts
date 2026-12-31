@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,color,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
         sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
-import {handed,noseWell,openWell,stationBottomY,wingBottomY} from "./bays";
+import {handed,noseWell,openWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {equipment} from "./aircraft";
 import {prototypeLeg} from "./nanchang_gear";
 import {ejectionSeat,jetPipe,type Animate,type JetPose} from "./mechanics";
@@ -82,7 +82,7 @@ export class Nanchang {
     const mid=loft(center,p.body,rows.slice(a,b+1),56,undefined,undefined,limits);
     loft(aft,p.body,rows.slice(b),56,undefined,undefined,limits);
     openWell(front,[[-.183,-.765,-4.066],[.183,-.141,-2.274]],true);
-    noseWell(this.parts[13],p,false,[[-.182,-.393,-4.062],[.182,.019,-2.28]],-.404);
+    noseWell(this.parts[13],p,false,[[-.183,-.393,-4.066],[.183,.019,-2.274]],-.404,0.,underside);
     openWell(front,[[-.269,.145,-3.791],[.269,.726,-2.411]]);
     for(const s of [-1,1]){
       // Stop below the wing's upper skin, which falls towards the rear of the
@@ -255,6 +255,8 @@ export class Nanchang {
     openWell(fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),true);
     // Trim the buried endplate where the wing root and fuselage bays meet.
     openWell(fillet,handed(s,[.157,-.718,.096],[.47,.074,1.014]));
+    wingBayRoof(root,fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),p.strut);
+    wingBayWalls(root,fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),p.strut);
     for(const k of [0,1]){
       const part=k?tip:root,ribs=k?wing.slice(seam):wing.slice(fixed,seam+1);
       foil(part,mat,ribs,s,{front:0,rear:plan.hinge-.002,uvScale:3.596,depthUV:5.2});

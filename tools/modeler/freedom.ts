@@ -3,7 +3,7 @@
 // the NASA test aircraft, NTRS 19750004862, figure 1. Coordinates in metres
 // from the project mass reference, right / up / aft. No Tiger II meshes.
 import * as T from "three";
-import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wheelRoof} from "./bays";
+import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
@@ -90,7 +90,7 @@ export class Freedom {
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.41],[.22,.139,-3.52]],true);
     seatAperture([fore,waist],this.eye);
-    noseWell(this.parts[13],p,false,[[-.22,-.46,-5.41],[.22,.139,-3.52]],-.326);
+    noseWell(this.parts[13],p,false,[[-.22,-.46,-5.41],[.22,.139,-3.52]],-.326,0.,f5aSkinY);
     for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,freedomBayEnd]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
@@ -281,6 +281,8 @@ export class Freedom {
         openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),true);
         openWell(skin,handed(side,[.48,-.39,.29],[.491,-.132,1.16]));
         wheelRoof(skin,.748,.063,freedomBayEnd);
+        wingBayRoof(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
+        wingBayWalls(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
       }
       panel("leading edge",0,.149,.15);
       panel(j?"aileron":"flap",hinge+.001,1.,hinge);

@@ -109,7 +109,7 @@ function suspension(part:T.Group,p:FlagonFinish,i:number,actions:Animate[]){
   const attach:V=[dx+offset,0,dz-(nose?.184:.201)];
   const a=(y:number):V=>[attach[0],-y,attach[2]];
   const b=(y:number):V=>[offset,y,nose?-.184:-.201];
-  const radius=nose?.048:.053,stop=nose?.947:.595;
+  const radius=nose?.048:.053,stop=nose?1.075:.77;
   rod(link,p.steel,trunnion(-.141),trunnion(.141),radius*1.02,radius,24);
   for(const side of [-1,1]){
     rod(link,p.nickel,trunnion(.101*side),trunnion(.123*side),radius*1.27,radius*1.27,21);

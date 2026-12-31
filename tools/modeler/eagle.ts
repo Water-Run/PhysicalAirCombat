@@ -2,7 +2,7 @@
 // Original single-seat Eagle exterior. Stations in metres, right/up/aft.
 // Station choices and registration to the simulation are in docs/geometry.md.
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,type Paint,
         sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
@@ -44,6 +44,48 @@ function nacelle(side:number):Station[]{
 // the leg is down. The narrow rear part takes the strut, and its one door
 // stays open on an inboard hinge.
 const mainWell=[[.463,1.462,-1.071,.29],[.721,1.269,.29,1.05]];
+const wellRoof=.13;
+
+// Closed walls and roof around both parts of the well. The walls stand 18 mm
+// outside the opening, clear of the door roots as they turn.
+function wellLining(parent:T.Group,p:Paints<"F-15C">,s:number,floor:(x:number,z:number)=>number){
+  const bay=group(parent,"bay lining"),gap=.018;
+  const [[a,b,front,step],[c,d,,rear]]=mainWell;
+  // The outline runs once around the bay, seen from below on the right side.
+  const outline:[number,number][]=[[a-gap,front-gap],[b+gap,front-gap],[b+gap,step+gap],[d+gap,step+gap],
+    [d+gap,rear+gap],[c-gap,rear+gap],[c-gap,step+gap],[a-gap,step+gap]];
+  const face=(m:Paint,f:[V,V,V,V],inward:V)=>{
+    const u=f[1].map((v,k)=>v-f[0][k]),w=f[3].map((v,k)=>v-f[0][k]);
+    const n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+    quad(bay,m,n[0]*inward[0]+n[1]*inward[1]+n[2]*inward[2]>0?f:[f[3],f[2],f[1],f[0]]);
+  };
+  for(let i=0;i<outline.length;i++){
+    const [x0,z0]=outline[i],[x1,z1]=outline[(i+1)%outline.length];
+    // Turning left along the outline, the bay lies on the right hand.
+    const run=Math.hypot(x1-x0,z1-z0),inward:V=[-s*(z1-z0)/run,0,(x1-x0)/run];
+    const n=Math.max(2,Math.ceil(run/.09));
+    for(let j=0;j<n;j++){
+      const at=(t:number,top:boolean):V=>{
+        const x=s*lerp(x0,x1,t),z=lerp(z0,z1,t);
+        return [x,top?wellRoof:Math.min(wellRoof-.01,floor(x,z)+.006),z];
+      };
+      face(p.strut,[at(j/n,false),at((j+1)/n,false),at((j+1)/n,true),at(j/n,true)],inward);
+      // Every other panel edge carries a frame flange.
+      if(j%2){
+        const foot=at(j/n,false),head=at(j/n,true);
+        foot[1]+=.05;
+        const off=(v:V):V=>[v[0]+inward[0]*.004,v[1],v[2]+inward[2]*.004];
+        if(head[1]-foot[1]>.03)rod(bay,p.frame,off(foot),off(head),.007,.007,6);
+      }
+    }
+  }
+  for(const [x0,x1,z0,z1] of [[a-gap,b+gap,front-gap,step+gap],[c-gap,d+gap,step+gap,rear+gap]]){
+    face(p.strut,[[s*x0,wellRoof,z0],[s*x1,wellRoof,z0],[s*x1,wellRoof,z1],[s*x0,wellRoof,z1]],[0,-1,0]);
+    for(let z=z0+.12;z<z1-.05;z+=.19)rod(bay,p.frame,[s*(x0+.004),wellRoof-.005,z],[s*(x1-.004),wellRoof-.005,z],.008,.008,6);
+  }
+  for(const [k,m] of [p.steel,p.black,p.chrome].entries())
+    rod(bay,m,[s*(a+.03+k*.021),wellRoof-.018,front+.02],[s*(a+.03+k*.021),wellRoof-.018,step-.01],.006,.006,8);
+}
 
 export class Eagle {
   readonly root=new T.Group();
@@ -69,6 +111,7 @@ export class Eagle {
         const a=stationBottomY(duct,x,z),b=stationBottomY(rows,x,z);
         return Math.min(a??.1,b??.1);
       };
+      wellLining(this.parts[14+i],this.p,s,underside);
       this.animate.push(landingGear(this.parts[14+i],this.p,false,1+i,[s*track,0,main],h,underside));
     }
     equipment(this.parts,this.p,"F-15C");
@@ -88,7 +131,7 @@ export class Eagle {
     openWell(deck,[[-.361,.332,-7.434],[.361,1.44,-5.629]]);
     openWell(deck,[[-.338,.701,-5.629],[.338,1.44,-4.771]]);
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
-    noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.379,-4.463]],-.315);
+    noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.379,-4.463]],-.315,0.,(x,z)=>stationBottomY(rows,x,z)??-.397);
     for(const side of [-1,1])for(const [a,b,from,to] of mainWell)
       openWell(shell,handed(side,[a,-1.,from],[b,.06,to]),true);
     for(const z of [-8.995,-8.962,-7.81,-4.106,.369,2.31])
@@ -306,14 +349,6 @@ export class Eagle {
       hoop(m,j%3?p.frame:p.steel,[q,w+.002,l-.002,h+.002,x],.0052,-Math.PI,Math.PI,56);
     }
     this.animate.push(jetPipe(m,p,s,nozzle));
-    const bay=group(this.parts[14+i],"gear bay");
-    box(bay,p.darkMetal,[s*1.037,.163,.202],[1.048,.018,2.471]);
-    for(const z of [-1.024,1.394]){
-      box(bay,p.strut,[s*1.016,-.121,z],[.924,.48,.021]);
-      for(const x of [.671,.904,1.137,1.37])
-        rod(bay,p.frame,[s*x,-.29,z],[s*x,.112,z],.016);
-    }
-    rod(bay,p.steel,[s*.553,.093,-.969],[s*.553,.093,1.398],.021);
   }
 
   wings(i:number,s:number){

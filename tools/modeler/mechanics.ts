@@ -344,7 +344,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
   const leading=f20&&!nose?wellFront:undefined;
   const gap=f20&&!nose?.008:compact&&!nose?.015:.006;
-  const endGap=nose?.008:compact?.036:mig?.012:.003;
+  const endGap=nose?(freedom?.008:f20?.006:.004):compact?.036:mig?.012:.003;
   const cut=nose&&freedom?.046:0.;
   // Leave 9 mm between the Eagle's meeting edges when stowed.
   const freeEdge=eagle&&!nose?.003:mig&&!nose?.039:compact&&!nose?.018:.007;

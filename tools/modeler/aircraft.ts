@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
-import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof} from "./bays";
+import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
 import {tigerWell} from "./tigershark_well";
 import {hull,smoothLoft,tigerDuct} from "./sections";
@@ -63,7 +63,8 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     seatAperture([fore,barrel],eye);
     // The pointed upper cheek reaches its lowest section at the
     // forward end of the Tigershark bay. Retain the full tyre aperture.
-    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.);
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.,
+      shark?(x,z)=>stationBottomY(sections,x,z)??-.44:undefined);
     if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }else{
     const bay:Cut=[[-.22,-.771,-5.842],[.22,.139,-3.952]];
@@ -600,6 +601,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       // Open the internal rib end cap without cutting through the upper shell.
       wheelRoof(mainSkin,.624,.067);
       openWell(mainSkin,handed(side,[.84,-.411,.243],[.858,-.198,1.011]));
+      wingBayRoof(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
+      wingBayWalls(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
     }
     if(!mig&&!shark&&g===root){
       openWell(mainSkin,mainBay(side,-.043,2.056),true);
