@@ -600,7 +600,7 @@ func _settings_pages()->void:
         if not ensure(h.section==3 and h._active_settings()==row[0],"setting detail "+str(row)):return
     if not ensure(groups==["界面","控制","视听","模拟","智能体","通用"],"settings groups"):return
     h._navigate(0)
-    var plan:Dictionary=await app.dsh.commands.line("Set-FlightPlan -Scenario 0 -Aircraft B737-800 -Latitude 25.986286 -Longitude 119.377978 -StartHeading 125 -HeightPreset cruise -SpeedPreset cruise")
+    var plan:Dictionary=await app.dsh.commands.line("Set-FlightPlan -Scenario 0 -Aircraft F-15C -Latitude 25.986286 -Longitude 119.377978 -StartHeading 125 -HeightPreset cruise -SpeedPreset cruise")
     if not ensure(plan.ok,"map profile  "+str(plan)):return
     h.primary.pressed.emit()
     for i in 3600:
@@ -1470,7 +1470,7 @@ func _drag_course(dialog,angle:float)->void:
 
 func _heading_drag()->void:
     var bus=app.dsh.commands
-    var result:Dictionary=await bus.line("Set-FlightPlan -Aircraft B737-800 -Scenario 0 -Latitude 26.13270 -Longitude 119.16438 -StartHeight 650 -StartSpeed 153 -StartHeading 80")
+    var result:Dictionary=await bus.line("Set-FlightPlan -Aircraft F-15C -Scenario 0 -Latitude 26.13270 -Longitude 119.16438 -StartHeight 650 -StartSpeed 153 -StartHeading 80")
     if not ensure(result.ok,"low cruise user position"):return
     app.home.page.get_node("MapStart").pressed.emit()
     await grab("heading-initial",5)
@@ -1643,8 +1643,10 @@ func _start_profiles()->void:
     if not ensure(opposite.ok and app.preview_point[2]<3000.,"safe reverse bearing was changed"):return
     var via_cruise:Dictionary=await commands.line("Set-FlightPlan -HeightPreset cruise -SpeedPreset cruise")
     if not ensure(via_cruise.ok and absf(app.preview_point[2]-10973.)<1.,"command cruise above mountainous terrain"):return
-    var change_model:Dictionary=await commands.line("Set-FlightPlan -Aircraft B737-800")
-    if not ensure(change_model.ok and app.selection.startPoint.height==10668. and absf(app.selection.startPoint.speed-233.)<2.,"aircraft change did not update cruise"):return
+    var change_model:Dictionary=await commands.line("Set-FlightPlan -Aircraft J-12")
+    var fitted:Vector2=preload("res://start_profile.gd").cruise("J-12")
+    if not ensure(change_model.ok and fitted!=preload("res://start_profile.gd").cruise("F-15C") and absf(app.selection.startPoint.height-fitted.x)<1. and
+        absf(app.selection.startPoint.speed-fitted.y)<2.,"aircraft change did not update cruise  "+str(app.selection.startPoint)+str(fitted)):return
     await commands.line("Set-FlightPlan -Aircraft F-15C")
     for task in [0,3,4,8]:
         for key in preload("res://start_profile.gd").choices(task):
@@ -3340,7 +3342,7 @@ func _planner_switch()->void:
     app.preferences.live_weather=false
     app.live_weather=false
     app.selection.merge({"scenario":0,"startPreset":"high","runway":0,"weather":1,"hour":16.5},true)
-    app.home._select_model("B737-800")
+    app.home._select_model("F-15C")
     app._plan_changed("startPreset")
     app.home.preview_display=5
     app._preview_display(5)
@@ -3351,7 +3353,7 @@ func _planner_switch()->void:
     await grab("plan-xray",24)
     print("PLANNER FX ",app.frame.state.get("contrails",[])," sources ",app.flight.fx.tracks.keys()," display ",app.flight.ownship.mode," altitude ",app.frame.own.position[2])
     if not ensure(not app.flight.fx.visible and app.flight.fx.tracks.is_empty(),"stationary view left wake trails"):return
-    for id in ["J-10A","B737-800","J-10A","B737-800","F-20","J-10A","B737-800"]:
+    for id in ["J-10A","F-15C","J-10A","F-15C","F-20","J-10A","F-15C"]:
         var begin:=Time.get_ticks_usec()
         app.home._select_model(id)
         var after:=Time.get_ticks_usec()

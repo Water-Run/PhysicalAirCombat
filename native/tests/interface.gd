@@ -756,7 +756,7 @@ func _tank_route(eagle:bool)->void:
             if not qa.ensure(child.size.y>40.,"overlapping station label"):return
     pause.battle.get_node("FuelTab").pressed.emit()
     var kg:String=pause.battle.get_node("ExternalReading").text
-    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch"):return
+    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch  %s  %.3f / %.3f, plan %.3f / %.3f"%[kg,own.externalFuelKg,own.externalCapacityKg,loaded.fuel,loaded.capacity]):return
     await _shot(prefix+"fuel",5)
     app._command("replay")
     if not qa.ensure(app.mode==app.State.REPLAY,"missing tank replay"):return
