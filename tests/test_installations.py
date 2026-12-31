@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 KEEL, NOSE, TAIL = 0, 1, 2
+WINGS = 3, 4, 5, 6
 # The AI.23 sits in the centre body of the intake, ahead of the shell.
 # Stations copied from tools/modeler/lightning.ts.
 CENTRE_BODY = {"Lightning-F6": [[-7.394, .004, -.012, -.004], [-7.091, .155, -.163, .147], [-6.828, .269, -.277, .261],
@@ -15,10 +16,6 @@ CENTRE_BODY = {"Lightning-F6": [[-7.394, .004, -.012, -.004], [-7.091, .155, -.1
 # Still to be fitted: share of the section now used. These may only fall.
 KNOWN = {("Mirage-2000-5", "radar"): 1.044, ("MiG-29A", "radar"): 1.276,
          ("MiG-29A", "battery"): 1.008, ("F-15C", "radar"): 1.004}
-# Hydraulic units drawn into the wing tanks, depth in metres. These may only fall.
-SHARED = {("F-15C", "hydraulic1", "tank1"): .0991, ("F-15C", "hydraulic2", "tank2"): .0991,
-          ("J-7G", "hydraulic1", "tank1"): .0701, ("J-7G", "hydraulic2", "tank2"): .0701,
-          ("F-5E", "hydraulic1", "tank1"): .0971, ("F-5E", "hydraulic2", "tank2"): .0971}
 
 
 def read(name):
@@ -73,6 +70,15 @@ class Outline:
         return worst**.5
 
 
+def wing_section(plan, x):
+    """Leading edge, trailing edge, mid height and thickness at a span station."""
+    for a, b in zip(plan["ribs"], plan["ribs"][1:]):
+        if a[0] <= x <= b[0]:
+            u = (x-a[0])/(b[0]-a[0])
+            return [p+(q-p)*u for p, q in zip(a[1:5], b[1:5])]
+    return None
+
+
 def overlap(a, b):
     """Depth to which two boxes run into each other, metres."""
     return min(p+q-abs(u-v) for u, v, p, q in zip(a[2], b[2], a[3], b[3]))
@@ -95,6 +101,24 @@ class Installations(unittest.TestCase):
                         used = outline.share(key, center, half)
                         self.assertLessEqual(used, KNOWN.get((name, key), 1.))
 
+    def test_wing(self):
+        """Boxes in the wing stay ahead of the hinge line and inside a biconvex section."""
+        for name, fit in self.fits.items():
+            plan = self.fleet[name].get("plan", {})
+            for key, part, center, half in fit:
+                if part not in WINGS or key.startswith("tank"):
+                    continue
+                with self.subTest(aircraft=name, item=key):
+                    for side in (-1, 1):
+                        section = wing_section(plan, abs(center[0])+side*half[0])
+                        self.assertIsNotNone(section)
+                        lead, trail, middle, depth = section
+                        for end in (-1, 1):
+                            u = (center[2]+end*half[2]-lead)/(trail-lead)
+                            self.assertGreater(u, 0)
+                            self.assertLess(u, plan["hinge"])
+                            self.assertLess(abs(center[1]-middle)+half[1], 2*u*(1-u)*depth)
+
     def test_clear(self):
         for name, fit in self.fits.items():
             for i, a in enumerate(fit):
@@ -102,7 +126,7 @@ class Installations(unittest.TestCase):
                     if a[0].startswith("tank") and b[0].startswith("tank"):
                         continue
                     with self.subTest(aircraft=name, items=(b[0], a[0])):
-                        self.assertLessEqual(overlap(a, b), SHARED.get((name, b[0], a[0]), 1e-9))
+                        self.assertLessEqual(overlap(a, b), 1e-9)
 
     def test_radar_table(self):
         with (ROOT/"data/traits/radar.csv").open(encoding="utf8", newline="") as source:
@@ -112,6 +136,16 @@ class Installations(unittest.TestCase):
             fitted = any(row[0] == "radar" for row in self.fits.get(name, []))
             with self.subTest(aircraft=name):
                 self.assertEqual(listed[name], "有" if fitted else "无")
+
+    def test_equipment_table(self):
+        """equipment.csv repeats the boxes in use, row for row."""
+        with (ROOT/"data/traits/equipment.csv").open(encoding="utf8", newline="") as source:
+            for row in csv.DictReader(source):
+                if not row["used_by"]:
+                    continue
+                with self.subTest(aircraft=row["aircraft"], item=row["item"]):
+                    index = int(row["used_by"].split("#")[1])
+                    self.assertEqual(json.loads(row["value"]), self.fits[row["aircraft"]][index])
 
 
 if __name__ == "__main__":
