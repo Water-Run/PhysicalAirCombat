@@ -65,6 +65,7 @@ const GLASS=preload("res://glass.gd")
 var menu_audio:SOUND=SOUND.take()
 # The window shows the desktop around the emblem until the menu is ready.
 var glass:=false
+const LOADING_RATE:=120
 var shell:=CanvasLayer.new()
 var layer:=Control.new()
 var home:HOME
@@ -192,7 +193,10 @@ func _presentation_settings()->void:
     var cap:=int(preferences.frame_limit)
     if cap!=0 and (cap<20 or cap>500):cap=0
     preferences.frame_limit=cap
-    if Engine.max_fps!=cap:Engine.max_fps=cap
+    # The emblem needs few frames. The rest of the machine is for loading.
+    var rate:=mini(cap,LOADING_RATE) if cap>0 else LOADING_RATE
+    if not glass:rate=cap
+    if Engine.max_fps!=rate:Engine.max_fps=rate
     if DisplayServer.get_name()=="headless":return
     var desired:=DisplayServer.VSYNC_ENABLED if preferences.vsync else DisplayServer.VSYNC_DISABLED
     if DisplayServer.window_get_vsync_mode()!=desired:
@@ -292,6 +296,7 @@ func _close_glass()->void:
     if not glass:return
     glass=false
     GLASS.solid(get_window())
+    _presentation_settings()
 
 func _clear_cover()->void:
     _close_glass()
