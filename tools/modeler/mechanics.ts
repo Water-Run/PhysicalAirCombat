@@ -107,12 +107,14 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // static travel hangs above or below it.
   const raised=(link as {clearance_m?:number}).clearance_m??0;
   const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height-raised+pivot[1]-r;
-  const slider=group(main,"oleo",[cx,-l,cz]);
+  // An upright strut carries the wheel on a stub axle outboard of it.
+  const swing=side*((link.retract as {swing_m?:number}).swing_m??0),sx=cx-swing;
+  const slider=group(main,"oleo",[sx,-l,cz]);
   slider.userData.extension=l;
   // Rotate the complete lower fork about the axle centre. Its chrome
   // piston is coaxial with the sleeve even when folded through 90 deg.
   if(mig&&!nose)slider.userData.origin=[0,0,0];
-  const discSet=group(slider,"wheel");
+  const discSet=group(slider,"wheel",[swing,0,0]);
   if(mig){
     const seat={side,length:l,x:cx,z:cz,radius:r,width:t,shorten:link.retract.shorten_m,pivot};
     for(const x of nose?[-t*.82,t*.82]:[0])fulcrumWheel(discSet,p,r,t,x,nose);
@@ -123,7 +125,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const stroke=Math.max(link.retract.shorten_m,Math.min(.345,.328*l));
     const crown=r+fat*1.39;
     const cuff=l-stroke-crown-.018;
-    const axis=(f:number):V=>[cx*clamp(f/.63),-cuff*f,cz*clamp(f/.63)];
+    const axis=(f:number):V=>[sx*clamp(f/.63),-cuff*f,cz*clamp(f/.63)];
     rod(main,p.strut,axis(0),axis(.63),fat*1.19,fat,20);
     rod(main,p.strut,axis(.60),axis(1.),fat,fat*1.05,20);
     rod(main,p.darkMetal,axis(.915),axis(1.),fat*1.15,fat*1.15,21);
@@ -135,7 +137,19 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     rod(slider,p.strut,neck,[0,crown+.054,0],fat*.92,fat*.96,21);
     wheel(discSet,p,r,t,0);
     const arm=nose?.018:compact?.023:.033;
-    for(const sign of nose?[-1,1]:[-side]){
+    if(swing){
+      // Lower leg, stub axle and brake housing beside the tyre, with the
+      // torque links ahead of the piston.
+      rod(slider,p.strut,neck,[0,-.035,0],fat*.86,fat*.78,22);
+      rod(slider,p.strut,[-.3*swing,0,0],[swing,0,0],fat*.74,fat*.66,22);
+      rod(slider,p.darkMetal,[.31*swing,0,0],[.62*swing,0,0],r*.2,r*.31,26);
+      for(const x of [-.021,.021]){
+        rod(slider,p.steel,[x,crown+.03,-fat*.8],[x,crown+.135,-.142],.013,.012,10);
+        rod(slider,p.steel,[x,crown+.135,-.142],[x,crown+.235,-fat*.95],.012,.013,10);
+      }
+      line(slider,p.black,[[-.3*swing,.05,.03],[-.34*swing,crown*.5,.05],[-.3*swing,crown+.04,.052]],.0054,7,3);
+    }
+    else for(const sign of nose?[-1,1]:[-side]){
       const x=sign*(t*.513+arm+.009);
       const bend:V=[x,crown-arm*.76,.017],end:V=[x,.083,.014];
       rod(slider,p.strut,neck,bend,arm*1.11,arm,18);
@@ -146,12 +160,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     }
     const pin=nose?.14:compact?.053:.074;
     rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.94,fat*.94,20);
-    const aft=nose?-.185:compact?.158:.226;
+    const aft=nose?-.185:compact?.158:swing?-.226:.226;
     for(const sign of [-1,1]){
       const x=sign*fat*.84;
-      const brace:V=[cx*.62+x,-cuff*.48,cz+aft*.54];
+      const brace:V=[sx*.62+x,-cuff*.48,cz+aft*.54];
       rod(main,p.strut,[sign*pin*.79,0,aft*.27],brace,fat*.29,fat*.38,13);
-      rod(main,p.chrome,brace,[cx+x,-cuff*.78,cz],fat*.37,fat*.31,13);
+      rod(main,p.chrome,brace,[sx+x,-cuff*.78,cz],fat*.37,fat*.31,13);
       rod(main,p.steel,[brace[0]-.018,brace[1],brace[2]],[brace[0]+.018,brace[1],brace[2]],.017,.017,12);
     }
     const hose:V[]=[.083,.39,.63,.83,.968].map(f=>{
@@ -340,13 +354,13 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");
   return s=>{
     const lift=1-smooth((s.gear-.105)/.796);
-    const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number,draw_lead?:number};
+    const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number,draw_lead?:number,swivel_start?:number,swivel_end?:number};
     const tuck=r.roll_start?smooth((lift-r.roll_start)/(1-r.roll_start)):lift;
     main.rotation.z=T.MathUtils.degToRad(r.roll_sine_deg*Math.sin(lift*Math.PI)+r.roll_deg*tuck);
     main.rotation.x=T.MathUtils.degToRad(r.pitch_deg*lift+(r.pitch_sine_deg??0)*Math.sin(lift*Math.PI));
     panel.setRotationFromAxisAngle(new T.Vector3(0,bearing.slope,1).normalize(),T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104));
     slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/(.82-(r.draw_lead??0))),0,l*.54);
-    slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
+    slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-(r.swivel_start??.08))/((r.swivel_end??.82)-(r.swivel_start??.08)));
     discSet.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
   };

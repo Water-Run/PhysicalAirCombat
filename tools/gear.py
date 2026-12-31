@@ -40,7 +40,13 @@ mass centre) with angles in degrees:
            A telescoping extension uses extend_m with zero shorten_m.
            draw_lead ends the draw-up earlier, as a part of the folding.
            leaf_start sets the travel at which the inboard linkage
-           unlocks, after the outside door starts to clear the seal
+           unlocks, after the outside door starts to clear the seal.
+           swivel_start and swivel_end bound the part of the folding in
+           which the wheel turns, .08 to .82 unless given.
+           swing_m sets the wheel that far outboard of an upright strut,
+           so it circles the strut as it swivels. The model and its checks
+           use it. The flight model leaves out the shift of the wheel mass,
+           about 4 mm of centre of gravity on the F-15C.
   door     one hinged door: hinge is the hinge-line midpoint, the plate
            extends along x toward -sign(angle_deg), and angle_deg is the
            signed rotation about +Z
@@ -236,7 +242,12 @@ def leg(source, name, data, height):
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
            ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m",
-            "pitch_sine_deg", "roll_start", "leaf_start", "draw_lead"))
+            "pitch_sine_deg", "roll_start", "leaf_start", "draw_lead", "swing_m",
+            "swivel_start", "swivel_end"))
+    turn = [number(source, r.get(k, v), f"{name}.retract.{k}", 0, 1) for k, v in (("swivel_start", .08), ("swivel_end", .82))]
+    if turn[1] - turn[0] < .2:
+        fail(source, f"{name}.retract turns the wheel too quickly")
+    number(source, r.get("swing_m", 0.), f"{name}.retract.swing_m", 0, .6)
     pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
     roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
     roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
@@ -302,7 +313,7 @@ def leg(source, name, data, height):
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
-                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start, "draw_lead":draw_lead},
+                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start, "draw_lead":draw_lead, "turn":turn},
               "door": door, "leaves": leaves, "bogie":carrier, "support":support_data, "oleo":oleo, "clearance_m":raised}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
@@ -422,6 +433,7 @@ def generate(source):
            "    double trail_pitch{};",
            "    GearSupport support{};",
            "    double stroke{},tyre_pa{},raised{};",
+           "    double turn_start=.08,turn_end=.82;",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -442,6 +454,8 @@ def generate(source):
                 # The three-component fork offset has a fixed position
                 # even when a trailing scalar is omitted on older gear.
                 extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
+                if transverse and record["retract"]["turn"]!=[.08,.82]:
+                    raise SystemExit(f"{name}: a separate swivel range needs a single aggregate wheel")
                 if transverse:
                     controls=row[14:]+[0.]*(18-len(row))
                     extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
@@ -463,7 +477,7 @@ def generate(source):
                         extra+="}"
                         if (oleo:=record["oleo"]):
                             extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"]))
-                elif record["oleo"] or record["clearance_m"]:
+                elif record["oleo"] or record["clearance_m"] or record["retract"]["turn"]!=[.08,.82]:
                     # An aggregate contact represents all tyres on the
                     # same axle. Their load is spread over their summed
                     # tread width and each wheel has the same sagitta.
@@ -471,7 +485,9 @@ def generate(source):
                     controls=row[14:]+[0.]*(18-len(row))
                     extra=", {"+fmt(row[11:14])+"}, "+fmt(controls)+", {}, "
                     extra+=fmt([wheel["width"]*wheel["count"] if record["oleo"] else 0.])+", 0., 0, 0., 1, 0., 0., 0., 0., 1., 0., {}, "
-                    extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"]))
+                    turn=record["retract"]["turn"]
+                    turned=turn!=[.08,.82]
+                    extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"] or turned)+turn*turned)
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")
