@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Keep the published project register independent from private chat exports."""
-import json,re,unittest
+import csv,json,re,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 DOC=ROOT/'docs/requirements'
@@ -12,6 +12,14 @@ class Coverage(unittest.TestCase):
         self.assertGreaterEqual(len(ids),360)
         self.assertNotIn('codex-clipboard-',txt)
         self.assertNotIn('C:\\Users\\',txt)
+    def test_roots(self):
+        # Every request belongs to one underlying cause, listed in roots.md.
+        txt=(DOC/'inputs.md').read_text('utf8')
+        ids=[int(n) for n in re.findall(r'^\| U(\d+)',txt,re.M)]
+        with (DOC/'roots.csv').open(encoding='utf8',newline='') as f:rows=list(csv.reader(f))[1:]
+        self.assertEqual([int(r[0][1:]) for r in rows],ids)
+        causes=re.findall(r'^\| (\d+) \| \*\*',(DOC/'roots.md').read_text('utf8'),re.M)
+        self.assertEqual({r[1] for r in rows},set(causes))
     def test_fleet(self):
         doc=(DOC/'aircraft.md').read_text('utf8')
         ids=re.findall(r'^\| ([A-Za-z][A-Za-z0-9-]*) \|',doc,re.M)
