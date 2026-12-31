@@ -3,6 +3,11 @@
 #if defined(__APPLE__)
 #include <pthread/qos.h>
 #elif defined(_WIN32)
+// MinGW hides SetThreadInformation below Windows 8. Godot needs Windows 10.
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT<0x0A00
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

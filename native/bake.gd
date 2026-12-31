@@ -235,7 +235,8 @@ func _paint_sets(key:String,packs:Array)->void:
         push_error("Incomplete livery source for "+key+"; run the model generator again")
         failed=true
     for slot in range(1,5):
-        var destination:=LIVERIES.path(key,slot)
+        # The registry names only files that exist, which a first bake lacks.
+        var destination:="res://generated/%s.livery-%d.res"%[key,slot]
         if slot>packs.size() or slot>=titles.size():
             if FileAccess.file_exists(destination):
                 # Remove obsolete compiler output only, including when

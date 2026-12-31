@@ -2,7 +2,7 @@
 
 PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
-[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2026.12.30.3](docs/2026.12.30.3.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2026.12.30.3.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
+[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2026.12.31.0](docs/2026.12.31.0.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2026.12.31.0.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
@@ -133,7 +133,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 ## 机体
 
-试玩版 2026.12.30.3 有 **19 型飞机，9 型可驾驶，10 型由 AI 驾驶**。主线已把幻影 2000‑5EI 和 737‑800 转为 AI，下一版剩 7 型可驾驶。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
+试玩版 2026.12.31.0 有 **19 型飞机，7 型可驾驶，12 型由 AI 驾驶**。幻影 2000‑5EI 和 737‑800 从这一版起转为 AI。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
 
 | 米格‑29A 9.12 | 歼‑10A |
 | --- | --- |
@@ -241,11 +241,11 @@ Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。
 
 *图 54　米格‑29A 驾驶席。试飞后进入「模拟 → 回放」，用同一段记录对照机外动作和舱内仪表。*
 
-从源码运行主线时会先进入[启动器](docs/modules.md)，在这里选择参与模拟的机模和地景。试玩版 2026.12.30.3 还没有启动器。
+打开程序会先进入[启动器](docs/modules.md)，在这里选择参与模拟的机模和地景。启动器从试玩版 2026.12.31.0 开始提供。
 
 ![启动器左侧列出地景和机模，右侧显示 F‑15C 的状态](docs/media/dec31/launcher.webp)
 
-*图 55　主线的启动器。至少启用一处地景和一架可驾驶的飞机才能进入。*
+*图 55　启动器。至少启用一处地景和一架可驾驶的飞机才能进入。*
 
 | 要做什么 | 从哪里开始 |
 | --- | --- |

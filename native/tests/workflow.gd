@@ -1123,8 +1123,7 @@ func _missions()->void:
     if not ensure(lib.filters.models==[before.aircraft] and lib.filters.bases==[before.runway],"mission defaults"):return
     lib.body.get_node("AircraftFilter").pressed.emit()
     lib._all("models",false)
-    # The 737 now has a flight deck. Use an actual AI-only airframe for
-    # the negative control, then exercise the 737 as a player choice.
+    # Two airliners without a seat for the player are the negative control.
     lib.body.find_child("PickA340-313",true,false).pressed.emit()
     lib.body.get_node("ShowTasks").pressed.emit()
     await grab("missions-closed",3)
@@ -1132,7 +1131,10 @@ func _missions()->void:
     lib._choose("models")
     lib._toggle("models","A340-313")
     lib._toggle("models","B737-800")
-    if not ensure("B737-800" in lib.pilots and not lib.choices.is_empty(),"737 has no playable missions"):return
+    if not ensure(not "B737-800" in lib.pilots and lib.choices.is_empty(),"AI airliner offered to the player"):return
+    lib._toggle("models","F-15C")
+    if not ensure("F-15C" in lib.pilots and not lib.choices.is_empty(),"F-15C has no playable missions"):return
+    lib._toggle("models","F-15C")
     for id in ["J-7G","F-20","MiG-29A","F-5A"]:lib._toggle("models",id)
     await grab("missions-fleet",3)
     lib.body.get_node("AirportFilter").pressed.emit()
