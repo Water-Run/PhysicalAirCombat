@@ -45,7 +45,8 @@ const CAPTIONS:=["正常","轻损","受损","重损","失效","进水","起火",
 const CREW:=1000
 const CHILD:=2000
 const EQUIPMENT:={"radar":"机首雷达","irst":"红外搜索与跟踪","power":"配电母线","battery":"蓄电池",
-    "generator1":"左路发电机","generator2":"右路发电机","tank1":"左翼油箱","tank2":"右翼油箱",
+    "generator1":"左路发电机","generator2":"右路发电机","generator3":"三号发电机","generator4":"四号发电机",
+    "weather_radar":"气象雷达","tank1":"左翼油箱","tank2":"右翼油箱",
     "tank3":"中央油箱","hydraulic1":"一号液压管路","hydraulic2":"二号液压管路"}
 const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
     "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","canard":"鸭翼","foreplane":"前翼","intake ramp":"进气调节板",
