@@ -229,7 +229,7 @@ void World::decide(AircraftSlot& a){
         task.behavior=chosen->shared?"shared":range>8300.?"bvr":"acm";
         v.selected=chosen->id;
         v.mode=range>8300.?Mode::search:Mode::boresight;
-        v.radar=true;v.lock_request=true;
+        v.radar=installation(a.model(),"radar")!=nullptr;v.lock_request=true;
         // Two-iteration ballistic lead solution using only the pilot-observable
         // contact position/velocity and the aircraft's own gun muzzle speed.
         constexpr double gun_muzzle_mps=641.;
@@ -326,7 +326,7 @@ void World::decide(AircraftSlot& a){
         task.behavior="search";
         task.waypoint=expected;
         v.mode=Mode::search;
-        v.radar=true;v.lock_request=true;
+        v.radar=installation(a.model(),"radar")!=nullptr;v.lock_request=true;
         const Vec line=Vec::between(pos,expected);
         desired_heading=relative(pos,expected).bearing_deg();
         desired_height=std::max(peak+320.,task.sighting->position.alt);

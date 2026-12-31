@@ -1,0 +1,19 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-104G,equipment,radar,"[""radar"",1,[0,0,-8.432],[0.27,0.27,0.297]]",m,fitted,近型 AN/ASG-14 天线 0.61 m，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-105D,equipment,radar,"[""radar"",1,[0,0,-10.119],[0.3,0.3,0.33]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-16C,equipment,radar,"[""radar"",1,[0,0,-7.001],[0.368,0.241,0.405]]",m,fitted,借用 AN/APG-66 的天线尺寸，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-14B,equipment,radar,"[""radar"",1,[0,0,-8.618],[0.455,0.455,0.501]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-4E,equipment,radar,"[""radar"",1,[0,0,-9.369],[0.33,0.31,0.363]]",m,fitted,AN/APQ-50 天线 0.61 m，本型未查到，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-21bis,equipment,radar,"[""radar"",1,[0,0,-7.2],[0.22,0.22,0.3]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+Su-27S,equipment,radar,"[""radar"",1,[0,0,-10.755],[0.537,0.537,0.55]]",m,fitted,天线直径按 https://en.wikipedia.org/wiki/N001_Myech，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-23MLD,equipment,radar,"[""radar"",1,[0,0,-7.77],[0.38,0.38,0.418]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-25PD,equipment,radar,"[""radar"",1,[0,0,-11.437],[0.5,0.5,0.55]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-31B,equipment,radar,"[""radar"",1,[0,0,-10.753],[0.55,0.55,0.55]]",m,fitted,天线直径按 https://en.wikipedia.org/wiki/Zaslon，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-35S,equipment,radar,"[""radar"",1,[0,0,-9.196],[0.34,0.34,0.374]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+MiG-29M,equipment,radar,"[""radar"",1,[0,0,-9.196],[0.34,0.34,0.374]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+Mirage-2000C,equipment,radar,"[""radar"",1,[0,0,-7.277],[0.328,0.328,0.36]]",m,fitted,天线大小借用 RDM 的 0.655 m，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+J-8II-PC,equipment,radar,"[""radar"",1,[0,0,-10.651],[0.368,0.241,0.405]]",m,fitted,天线直径按 https://en.wikipedia.org/wiki/AN/APG-66，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+JH-7A,equipment,radar,"[""radar"",1,[0,0,-11.12],[0.36,0.36,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-2A,equipment,radar,"[""radar"",1,[0,0,-6.598],[0.36,0.33,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+FA-18A,equipment,radar,"[""radar"",1,[0,0,-7.837],[0.34,0.34,0.374]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+Lightning-F6,equipment,radar,"[""radar"",1,[0,-0.008,-6.64],[0.235,0.235,0.22]]",m,fitted,按本项目进气口中心锥的内部尺寸推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸

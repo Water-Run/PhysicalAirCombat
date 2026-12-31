@@ -33,7 +33,7 @@ struct Outcome {
     int passes=0,ghosts=0;
     std::array<double,2> load{},fighting{};
     std::array<int,2> fired{},released{};
-    std::array<bool,2> alive{true,true},returned{};
+    std::array<bool,2> alive{true,true},returned{},switched{},echoes{};
     bool armed=false;
 };
 Outcome fly(const std::string& root,const Case& c){
@@ -60,6 +60,9 @@ Outcome fly(const std::string& root,const Case& c){
             out.lowest=std::min(out.lowest,a.flight.agl_m);
             out.armed=out.armed || a.avionics.armed;
             out.returned[k]=out.returned[k] || a.task.behavior=="return";
+            // Own radar echoes only. The formation link carries no signal.
+            out.switched[k]=out.switched[k] || a.avionics.radar;
+            for(const auto& contact:a.avionics.contacts)out.echoes[k]=out.echoes[k] || contact.signal>0.;
             blind[k]=a.avionics.target()?0.:blind[k]+1./w.hz;
             if(met)out.longest_blind=std::max(out.longest_blind,blind[k]);
             if(a.task.behavior=="turn"){out.load[k]+=a.flight.nz/w.hz;out.fighting[k]+=1./w.hz;}
@@ -159,6 +162,10 @@ int main(int argc,char** argv)try{
     // Neither type carries a radar. Both must fly towards each other until
     // they can see one another.
     check(result[1].closest<2000.,"opponents without radar flew apart");
+    // A computer pilot has the sensors of its aircraft and no others.
+    for(int i:{0,1,3})for(int k=0;k<2;++k)
+        check(!result[i].switched[k] && !result[i].echoes[k],"radar contact without a radar");
+    for(int k=0;k<2;++k)check(result[2].switched[k] && result[2].echoes[k],"fitted radar left unused");
     check(result[2].passes>=3 && result[2].longest_blind<30.,"interceptor pair stopped fighting");
     // The low start leaves no room below. Nobody may dive into the ground.
     check(result[3].alive[0] && result[3].alive[1] && result[3].lowest>80. && result[3].passes>=2,"low fight");
