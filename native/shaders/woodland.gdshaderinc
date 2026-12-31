@@ -37,9 +37,14 @@ uniform int cells;
 // next coarser mesh.
 uniform vec2 arrive=vec2(-1.,1.);
 uniform vec2 depart=vec2(1e6,1.);
+// Contraction at either end of the range. It must hide one mesh inside the
+// next, and no more: every bit of it moves outlines in every frame.
+uniform vec2 tuck=vec2(.10);
 uniform vec2 sink=vec2(2600.,3900.);
-uniform vec2 shade=vec2(185.,285.);
-uniform vec2 openings=vec2(102.,204.);
+uniform vec2 shade=vec2(60.,560.);
+// Casters contract over this range. By then the crowns no longer show it.
+uniform vec2 cast=vec2(380.,770.);
+uniform vec2 openings=vec2(20.,272.);
 // The deck of cloud, so that its shadow falls on trees and ground alike.
 #include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate:filter_linear,repeat_enable;
@@ -52,6 +57,7 @@ varying vec3 leaf_color;
 varying vec3 foliage_coord;
 varying float overcast;
 varying float ground_level;
+varying float unshaded;
 
 #include "res://shaders/canopy.gdshaderinc"
 
@@ -89,11 +95,11 @@ void vertex(){
     // Only then does the old one contract into it. Neither is ever thin.
     float incoming=(dist-arrive.x)/arrive.y;
     float outgoing=(dist-depart.x)/depart.y;
-    float fit=1.-.10*clamp(-incoming,0.,1.)-.10*clamp(outgoing,0.,1.);
+    float fit=1.-tuck.x*clamp(-incoming,0.,1.)-tuck.y*clamp(outgoing,0.,1.);
     float lift=1.-smoothstep(sink.x,sink.y,dist);
     // Casters contract with range too. Otherwise the shadows of a whole
     // stand would switch off at the ring where the next mesh takes over.
-    if(IN_SHADOW_PASS)fit*=1.-smoothstep(shade.x,shade.y,dist);
+    if(IN_SHADOW_PASS)fit*=1.-clamp((dist-cast.x)/(cast.y-cast.x),0.,1.);
     bool alive=surface>1.15 && fit>.03 && incoming>-1. && outgoing<1. && lift>.03 && inside_map(uv)>.5;
     float wooded=0.;
     if(alive){
@@ -139,6 +145,9 @@ void vertex(){
         v.xz*=1.+crown*slender*(.42-v.y);
         v.y+=crown*(lobe.y-.5)*.12;
         v.y+=slender*crown*max(0.,v.y-.5)*.48;
+        // The next mesh has no side limbs. Draw them into the main crown
+        // before this one is dropped, or they would go all at once.
+        v.xz*=1.-.10*UV2.x*clamp((dist-130.)/(depart.x+depart.y-130.),0.,1.);
         v.xz=spin*v.xz;
         NORMAL.xz=spin*NORMAL.xz;
         float strength=clamp(length(breeze)*.064,0.,1.);
@@ -194,7 +203,7 @@ void fragment(){
     // handed to the opaque mesh, so the exchange leaves no thin stage.
     float silhouette=clamp(1.-abs(dot(normalize(NORMAL),VIEW)),0.,1.);
     float edge=pow(silhouette,1.65);
-    float gap=(.14+.095*detail+edge*(.17+.16*detail))*(1.-smoothstep(openings.x,openings.y,d));
+    float gap=(.14+.095*detail+edge*(.17+.16*detail))*(1.-clamp((d-openings.x)/(openings.y-openings.x),0.,1.));
     if(UV.x<.5 && fronds<gap)discard;
 #endif
     float local=.38+1.02*smoothstep(.23,.74,fronds);
@@ -202,9 +211,26 @@ void fragment(){
     // A stand loses light to its own shadows, more under a low sun. Keep
     // that loss where the casters have faded, or the wood would brighten
     // with range. Fitted to paired renders at 9, 13 and 16:30 local time.
-    local*=1.-.078/clamp(sunlight.y,.22,1.)*smoothstep(shade.x,shade.y,d);
+    // Below some 30 degrees a hill throws a shadow of its own over the wood,
+    // and that must stay. Low quality has no crown shadows to thin.
+    float high=smoothstep(.45,.65,sunlight.y)*step(0.,shade.y);
+    unshaded=clamp((d-shade.x)/(shade.y-shade.x),0.,1.)*high;
+    local*=1.-.078/clamp(sunlight.y,.22,1.)*max(unshaded,clamp((d-cast.x)/(cast.y-cast.x),0.,1.));
     NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-UV.x));
     ALBEDO=leaf_color*local*overcast*trans;
     ROUGHNESS=.91;
     EMISSION=air*(1.-trans)+leaf_color*.12*(1.-night)*trans;
+}
+
+void light(){
+    // The built-in Burley term. Only the shadow of a high sun differs: it
+    // thins with range in every pixel, so that no outline of it has to move.
+    float seen=ATTENUATION;
+    if(LIGHT_IS_DIRECTIONAL)seen=mix(seen,1.,unshaded);
+    float lit=clamp(dot(NORMAL,LIGHT),0.,1.);
+    float facing=clamp(dot(NORMAL,VIEW),1e-4,1.);
+    float half_way=clamp(dot(LIGHT,normalize(VIEW+LIGHT)),0.,1.);
+    float bend=2.*half_way*half_way*ROUGHNESS-.5;
+    float burley=(1.+bend*pow(max(0.,1.-facing),5.))*(1.+bend*pow(max(0.,1.-lit),5.));
+    DIFFUSE_LIGHT+=LIGHT_COLOR*seen*burley*lit/PI;
 }

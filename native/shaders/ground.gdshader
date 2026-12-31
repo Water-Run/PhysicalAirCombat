@@ -26,7 +26,7 @@ uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disab
 uniform bool has_cover=false;
 // First and last range at which modelled crowns sink into this surface.
 uniform vec2 wood_range=vec2(2600.,3900.);
-uniform vec2 wood_shade=vec2(185.,285.);
+uniform vec2 wood_shade=vec2(380.,770.);
 uniform vec3 canopy_tone=vec3(.0392,.075,.0273);
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 // The crowns of the last mesh seen from above, from tools/canopy.py. They are
@@ -416,7 +416,7 @@ void fragment(){
     float low_sun=1./clamp(sunlight.y,.22,1.);
     canopy*=(.5+.3*low_sun)*(1.-.078*low_sun);
     // Beyond the range of cast shadows the floor would lie in full sun.
-    litter*=1.-.66*(1.-clearing)*smoothstep(wood_shade.x,wood_shade.y,d);
+    litter*=1.-.66*(1.-clearing)*clamp((d-wood_shade.x)/(wood_shade.y-wood_shade.x),0.,1.);
     float trees=smoothstep(.21,.79,wooded);
     float crowned=0.;
     vec3 leaf=vec3(0.);
@@ -453,7 +453,9 @@ void fragment(){
         // Crowns overlap: 79 % of the ground lies under one in a full stand.
         crowned=mix(clamp((share-crown.a)/.07+.5,0.,1.),1.-exp(-1.56*share),blur)*painted*step(.004,share);
         float height=clamp(sunlight.y,.1,1.);
-        float tone=crown.b*.16;
+        // Single painted crowns came out a tenth darker than the meshes and
+        // than the average further out. Fitted to one dive over the same hill.
+        float tone=crown.b*.16*mix(1.09,1.,blur);
         leaf=mix(vec3(.45,1.21,.49),vec3(.57,1.19,.36),smoothstep(.035,.11,tone))*tone;
         float hillside=slope_light(world_n,sunlight,night);
         vec2 slope=crown.rg*2.-1.;
