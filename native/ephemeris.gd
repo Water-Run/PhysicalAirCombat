@@ -5,6 +5,18 @@ extends RefCounted
 const RAD:=PI/180.
 const OFFSET:=8.*3600.
 
+# The simulation keeps one civil clock, UTC+08, for light, tasks and replays.
+# Pages show the wall clock of the airport. Japanese fields (ICAO RO) are the
+# only ones on the chart in another zone.
+static func zone_shift(field:Dictionary)->int:
+    return 3600 if str(field.get("id","")).begins_with("RO") else 0
+
+static func wall_seconds(hour:float,field:Dictionary)->int:
+    return posmod(roundi(hour*3600.)+zone_shift(field),86400)
+
+static func civil_hour(seconds:int,field:Dictionary)->float:
+    return posmod(seconds-zone_shift(field),86400)/3600.
+
 static func today()->int:
     return floori((Time.get_unix_time_from_system()+OFFSET)/86400.)
 

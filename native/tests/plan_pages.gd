@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## Production pages driven through the real application. Each route is
+## independent, so they can run side by side in separate profiles.
+var probe:Node
+var app:Node
+
+func run(host:Node)->void:
+    probe=host
+    app=host.app
+    var routes:={"--plan-clock-qa":_clock,"--stand-light-qa":_stand,"--component-maps-qa":_maps,"--maker-marks-qa":_marks}
+    for flag in routes:
+        if flag in app.arguments:await routes[flag].call()
+    app._quit(0 if app.error_count==0 else 1)
+
+func _ok(value:bool,why:String)->bool:
+    return probe.ensure(value,why)
+
+func _present()->float:
+    return fposmod(Time.get_unix_time_from_system()+28800.,86400.)/3600.
+
+func _apart(a:float,b:float)->float:
+    return absf(wrapf(a-b,-12.,12.))*3600.
+
+func _clock()->void:
+    # Civil dates around midnight, with a UTC day that is still yesterday.
+    app._local_clock(1798732799.)
+    var late:=[app.selection.day,app.selection.hour]
+    app._local_clock(1798732800.)
+    var early:=[app.selection.day,app.selection.hour]
+    if not _ok(int(early[0])==int(late[0])+1 and absf(late[1]-86399./3600.)<.0001 and early[1]==0.,"midnight in UTC+08 "+str([late,early])):return
+    # Offline start with manual weather still opens at the present hour.
+    app.live_weather=false
+    app.auto_hour=true
+    app.selection.hour=3.25
+    app._menu()
+    if not _ok(_apart(app.selection.hour,_present())<20.,"menu clock"):return
+    if not _ok(_apart(app.home.time_of_day,_present())<20. and app.preview_air.day==app.selection.day,"summary clock"):return
+    await probe.grab("plan-clock-now",6)
+    var shown:String=app.home.page.get_node("LocalClock").text
+    if not _ok(app.home.page.get_node("OriginSummary").text.ends_with(shown),"summary and field disagree"):return
+    # Manual weather, start profile and airport leave the clock running.
+    app.selection.weather=3
+    app._plan_changed("weather")
+    app.selection.runway=4
+    app._plan_changed("runway")
+    if not _ok(app.auto_hour and not app.live_weather and _apart(app.selection.hour,_present())<20.,"weather stopped the clock"):return
+    # Going online restores the present, going manual keeps it.
+    app._plan_changed("environment")
+    if not _ok(app.live_weather and app.auto_hour,"live clock"):return
+    app._plan_changed("environment")
+    if not _ok(not app.live_weather and app.auto_hour,"manual weather froze time"):return
+    # A typed hour stays through weather, airport, menu and start.
+    app.home._set_clock(6*3600+7*60+8)
+    app.selection.weather=1
+    app._plan_changed("weather")
+    app.selection.runway=0
+    app._plan_changed("runway")
+    app._menu()
+    if not _ok(not app.auto_hour and roundi(app.selection.hour*3600.)==22028,"typed hour lost"):return
+    await probe.grab("plan-clock-typed",6)
+    # Okinawan fields are one hour ahead on every page, on the same sun.
+    var okinawa:int=app.fields.find_custom(func(field):return field.id=="ROYN")
+    app.selection.runway=okinawa
+    app._plan_changed("runway")
+    app._menu()
+    if not _ok(app.home.page.get_node("LocalClock").text=="07:07:08" and app.home.page.get_node("OriginSummary").text.ends_with("07:07:08"),"clock at ROYN "+app.home.page.get_node("OriginSummary").text):return
+    await probe.grab("plan-clock-royn",6)
+    app.home._set_clock(30*60)
+    if not _ok(is_equal_approx(app.selection.hour,23.5),"typed past midnight at ROYN"):return
+    app.home._set_clock(7*3600+7*60+8)
+    app.selection.runway=0
+    app._plan_changed("runway")
+    app._menu()
+    if not _ok(app.home.page.get_node("LocalClock").text=="06:07:08","clock back at UTC+08"):return
+    # A mission copied from the current plan keeps the clock. A stored plan
+    # with an hour of its own fixes it, also at another airport.
+    app.auto_hour=true
+    app._local_clock()
+    var mission:Dictionary=app.selection.duplicate(true)
+    mission.scenario=0
+    app.home._use_plan(mission)
+    if not _ok(app.auto_hour,"library mission froze the clock"):return
+    var stored:Dictionary=app.selection.duplicate(true)
+    stored.hour=fposmod(float(stored.hour)+5.,24.)
+    stored.runway=4
+    var kept:float=stored.hour
+    app.home._use_plan(stored)
+    app._menu()
+    if not _ok(not app.auto_hour and app.selection.hour==kept and int(app.selection.runway)==4,"stored hour lost"):return
+    # The agent and console share one command. Fuel alone changes neither
+    # the clock nor live weather, an hour with a new airport is kept.
+    app._plan_changed("environment")
+    if not _ok(app.live_weather and app.auto_hour,"live again"):return
+    var tools=app.dsh.commands
+    var reply:Dictionary=await tools.dispatch("update_flight_plan",{"fuel":.5},"ui")
+    if not _ok(reply.get("ok",false) and app.live_weather and app.auto_hour,"fuel changed the environment "+str(reply)):return
+    reply=await tools.dispatch("update_flight_plan",{"runway":0,"hour":21.5},"ui")
+    if not _ok(reply.get("ok",false) and not app.auto_hour and app.selection.hour==21.5,"command hour "+str(reply)):return
+    # What the simulator receives at take-off.
+    app.live_weather=false
+    app._start()
+    await probe.get_tree().create_timer(1.).timeout
+    if not _ok(absf(float(app.run_config.hour)-21.5)<.0001,"start changed a chosen hour"):return
+    app._menu()
+    app.auto_hour=true
+    app.selection.hour=2.
+    app._start()
+    if not _ok(_apart(float(app.run_config.hour),_present())<20. and int(app.run_config.day)==int(app.selection.day),"start clock"):return
+    print("Plan clock verified ",app.run_config.day,"  ",app.run_config.hour)
+
+func _stand()->void:
+    app.preferences.backdrop=1
+    var plan:float=app.selection.hour
+    app.home._navigate(2)
+    app.home._select_model("F-15C")
+    await probe.grab("stand-plan",8)
+    var bay=app.bay
+    var bar=app.home.page.find_child("SkyTime",true,false)
+    if not _ok(bar!=null and bay.lighting!=null and bay.lighting.visible,"stand sky"):return
+    if not _ok(bay.sky_hour<0. and absf(bay.lighting.current_hour-plan)<.0001,"plan hour not followed"):return
+    var others:Array=[app.home.page.get_node("ExhibitFuel"),app.home.page.get_node("WingOffsets"),app.home.page.get_node("Backdrop")]
+    for item in others:
+        if not _ok(not item.get_global_rect().intersects(bar.get_global_rect()),"overlap "+item.name):return
+    var eph=preload("res://ephemeris.gd")
+    var field:Dictionary=app.fields[int(app.selection.runway)]
+    var seen:Array=[]
+    for minutes in [390,720,1050,1320]:
+        bay.reset_view()
+        bar.value=minutes
+        await probe.grab("stand-"+str(minutes),14)
+        # From near the ground the rim of the concrete meets the sky.
+        bay.elevation=.02
+        bay._position(0.)
+        bay.repaint()
+        await probe.grab("stand-low-"+str(minutes),6)
+        print("haze ",minutes," ",bay.lighting.parameters.haze," ",bay.lighting.environment.fog_light_color," ",bay.lighting.environment.tonemap_exposure," cam ",bay.camera.global_position," ",bay.platform.position)
+        var truth:Dictionary=eph.solve(bay.stage_day(),minutes/60.,field.lat,field.lon)
+        var light=bay.lighting
+        var key:Vector3=truth.sun if truth.sun.y>0. else truth.moon
+        var angle:=rad_to_deg((light.sun.global_basis.z).angle_to(key)) if key.y>0. else 0.
+        seen.append([minutes,rad_to_deg(asin(truth.sun.y)),fposmod(rad_to_deg(atan2(truth.sun.x,-truth.sun.z)),360.),light.sun.light_energy,angle])
+        if not _ok(angle<.05,"light direction "+str(seen.back())):return
+        if not _ok(app.selection.hour==plan,"stand clock leaked into the plan"):return
+        for source in bay._lights:
+            if not _ok(not source.visible,"hall lamp left on"):return
+    if not _ok(seen[1][3]>seen[0][3] and seen[1][3]>seen[2][3] and seen[3][3]<.2,"daylight order "+str(seen)):return
+    print("Stand sun  minute, altitude, azimuth, energy, error  ",seen)
+    # The hall keeps its own lamps, and coming back restores the same hour.
+    var hour:float=bay.sky_hour
+    for backdrop in [0,3]:
+        bay.choose_backdrop(backdrop)
+        if not _ok(not bay.lighting.visible and bay.studio.environment==bay._sky and bay._lights[0].visible and absf(bay._lights[0].light_energy-1.56)<.001,"hall lamps"):return
+    for backdrop in [2,1]:
+        bay.choose_backdrop(backdrop)
+        if not _ok(bay.lighting.visible and bay.lighting.sky.get_shader_parameter("offshore")==(backdrop==2) and bay.lighting.environment.fog_enabled==(backdrop==1) and absf(bay.lighting.current_hour-hour)<.0001,"return to daylight"):return
+    app.preferences.backdrop=0
+    app.home.redraw_page()
+    app.home.preview.emit(app.home.model,app.home.display)
+    if not _ok(app.home.page.find_child("SkyTime",true,false)==null,"hall offers a sky clock"):return
+    await probe.grab("stand-hall",8)
+    app.preferences.backdrop=1
+    app.home._select_view(1)
+    bay.set_sky_hour(12.)
+    app.home._select_model("MiG-29A")
+    app.home._select_view(1)
+    await probe.grab("stand-cockpit",12)
+
+func _maps()->void:
+    app.home._navigate(2)
+    app.home._select_model("F-15C")
+    app.home._select_view(4)
+    app.home._inspection(1)
+    await probe.grab("parts-aircraft",8)
+    var page=app.home.page
+    var packages:Array=app.home.MAPS.installed(app.data_root)
+    var atlases:=Array(DirAccess.get_files_at(app.data_root+"/terrain")).filter(func(f):return f.ends_with(".acd"))
+    if not _ok(packages.size()==atlases.size() and packages.size()==1 and packages[0].id=="strait","installed maps "+str(packages)):return
+    if not _ok(page.get_node("AircraftParts").get_meta("count")==app.home.catalog.size() and page.get_node("MapParts").get_meta("count")==packages.size(),"counts"):return
+    var plan:Dictionary=app.selection.duplicate(true)
+    page.get_node("MapParts").pressed.emit()
+    await probe.grab("parts-map",24)
+    page=app.home.page
+    if not _ok(app.home.showing_maps and page.has_node("Map_strait") and page.has_node("MapSheet"),"map page"):return
+    if not _ok(not app.bay.awake and app.preview_model.is_empty(),"airframe stage still running"):return
+    for name in ["Backdrop","ExhibitFuel","SkyTime","ModelMode0","WingOffsets"]:
+        if not _ok(page.find_child(name,true,false)==null,"airframe control on the map "+name):return
+    for text in app.home.VIEW:
+        if not _ok(page.find_child(text,true,false)==null,"cockpit view on the map "+text):return
+    var ids:Dictionary={}
+    for f in app.fields:ids[f.id]=true
+    var rows:Array=page.get_node("MapPlaces").get_child(0).get_children()
+    if not _ok(rows.size()==ids.size(),"airport rows %d of %d"%[rows.size(),ids.size()]):return
+    var other:Button=rows[rows.size()-1]
+    other.pressed.emit()
+    await probe.grab("parts-map-field",24)
+    if not _ok(other.get_meta("variant")=="selected" and app.selection==plan,"map selection changed the plan"):return
+    var target:Dictionary=app.fields[app.home.map_field]
+    var centre:Array=app.home.map_view.location_at(app.home.map_view.size*.5)
+    if not _ok(absf(centre[0]-target.lat)<.01 and absf(centre[1]-target.lon)<.01,"chart centre "+str(centre)):return
+    if not _ok(absf(app.home.map_view.span-118000.)<1.,"chart scale %.0f"%app.home.map_view.span):return
+    page.get_node("AircraftParts").pressed.emit()
+    await probe.grab("parts-back",8)
+    if not _ok(app.home.model=="F-15C" and app.home.display==4 and app.home.inspection==1 and app.bay.awake and app.bay.rig.mode==1 and app.selection==plan,"airframe selection not restored"):return
+    # Leave through the tour and come back to the same map page.
+    app.home._component_kind(true)
+    app.home.page.get_node("MapPartTour").pressed.emit()
+    await probe.get_tree().create_timer(1.).timeout
+    if not _ok(app.mode==app.State.TOUR,"tour"):return
+    app._tour_close()
+    await probe.get_tree().process_frame
+    if not _ok(app.home.section==2 and app.home.showing_maps and not app.bay.awake,"tour return"):return
+    app.home._navigate(0)
+    await probe.get_tree().process_frame
+    if not _ok(app.home.section==0 and app.home.model==app.selection.aircraft,"flight plan return"):return
+    for tag in ["en","ru"]:
+        app.preferences.language=tag
+        app._save_settings()
+        app.home.LABELS.configure(app.preferences)
+        app.home._navigate(2)
+        await probe.grab("parts-map-"+tag,18)
+        app.home._navigate(0)
+
+# Every builder with a file shows it undistorted, clear of the display
+# buttons. Every other builder keeps the written name. The start page lists
+# aircraft with a cockpit, so the others are put on its card directly.
+func _marks()->void:
+    var names:=preload("res://designations.gd")
+    var shown:={}
+    var written:={}
+    var wide:bool=probe.get_window().size.x>=1500
+    app.home._navigate(0)
+    for id in app.home.aircraft_options:
+        app.home._select_model(id)
+        if not await _mark(names,id,wide,shown,written):return
+        if wide and id in ["F-20","F-15C","MiG-29A"]:await probe.grab("maker-"+str(id),6)
+    app.home._select_model("F-15C")
+    for builder in names.BUILDERS:
+        var id:String=names.BUILDERS[builder][0]
+        var card:Control=app.home.page.get_node("FlightCover")
+        card.choice=id
+        card.queue_redraw()
+        if not await _mark(names,id,wide,shown,written):return
+        if wide and names.MARKS.has(builder):await probe.grab("maker-card-"+names.MARKS[builder].get_basename(),4)
+    if not _ok(shown.size()==(names.MARKS.size() if wide else shown.size()) and shown.size()+written.size()>=names.BUILDERS.size(),"makers "+str(shown.keys())+str(written.keys())):return
+    print("Maker marks ",shown," written ",written.keys())
+
+func _mark(names:GDScript,id:String,wide:bool,shown:Dictionary,written:Dictionary)->bool:
+    for i in 4:await RenderingServer.frame_post_draw
+    var card:Control=app.home.page.get_node_or_null("FlightCover")
+    if not _ok(card!=null and card.choice==id,"card for "+id):return false
+    var file:Texture2D=names.maker_mark(id)
+    var maker:String=names.maker(id)
+    var box:Rect2=card.mark_bounds
+    if file==null:
+        written[maker]=true
+        return _ok(not box.has_area(),"unexpected mark "+id)
+    if not box.has_area():
+        written[maker]=true
+        return _ok(not wide,"no room for "+maker)
+    var pixels:=file.get_size()
+    if not _ok(absf(box.size.x/box.size.y-pixels.x/pixels.y)<.01 and box.end.x<card.display_left,"mark of "+maker+str(box)):return false
+    # Read the frame. The inked share has to match the outline of the file,
+    # which a solid block or an empty box does not.
+    var source:=file.get_image()
+    if source.is_compressed():source.decompress()
+    var wanted:=0.
+    for y in source.get_height():
+        for x in source.get_width():wanted+=source.get_pixel(x,y).a
+    wanted/=source.get_width()*source.get_height()
+    var frame:=probe.get_viewport().get_texture().get_image()
+    var pixel:=Vector2(frame.get_size())/probe.get_viewport().get_visible_rect().size
+    var area:=Rect2i(Transform2D.IDENTITY.scaled(pixel)*(card.get_global_transform_with_canvas()*box))
+    var paper:Color=frame.get_pixel(area.position.x-6,area.get_center().y)
+    var ink:=0.
+    for y in range(area.position.y,area.end.y):
+        for x in range(area.position.x,area.end.x):
+            ink+=clampf((paper.get_luminance()-frame.get_pixel(x,y).get_luminance())/maxf(.05,paper.get_luminance()-.08),0.,1.)
+    ink/=area.get_area()
+    shown[maker]=[snappedf(wanted,.001),snappedf(ink,.001)]
+    return _ok(absf(ink-wanted)<.12,"%s ink %.3f, file %.3f"%[maker,ink,wanted])

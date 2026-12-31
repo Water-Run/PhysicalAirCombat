@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa"].any(func(flag):return flag in app.arguments):
+        await preload("res://tests/plan_pages.gd").new().run(self)
+        return
     if "--combat-qa" in app.arguments:
         await _combat()
         return
@@ -1404,7 +1407,7 @@ func _offshore()->void:
         if not btn.disabled:
             btn.pressed.emit()
             await grab("light-"+str(t),13)
-    for backdrop in [0,1,3]:
+    for backdrop in [0,3]:
         app.bay.choose_backdrop(backdrop)
         if not ensure(not app.bay.lighting.visible and app.bay.studio.environment==app.bay._sky,"lingering sky"):return
     app._quit(0 if app.error_count==0 else 1)
