@@ -854,7 +854,7 @@ func _build_ahead()->bool:
             _fail("原生场景初始化失败")
             return false
         scene.camera.current=false
-        if script_test or arguments.has("--boot-times"):print("Boot part  %6.0f ms"%((Time.get_ticks_usec()-began)*.001))
+        if arguments.has("--boot-times"):print("Boot part  %6.0f ms"%((Time.get_ticks_usec()-began)*.001))
         await get_tree().process_frame
     scene.process_mode=Node.PROCESS_MODE_INHERIT
     earth_cache={}

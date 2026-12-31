@@ -601,7 +601,7 @@ func _settings_pages()->void:
     if not ensure(groups==["界面","控制","视听","模拟","智能体","通用"],"settings groups"):return
     h._navigate(0)
     var plan:Dictionary=await app.dsh.commands.line("Set-FlightPlan -Scenario 0 -Aircraft B737-800 -Latitude 25.986286 -Longitude 119.377978 -StartHeading 125 -HeightPreset cruise -SpeedPreset cruise")
-    if not ensure(plan.ok,"map profile"):return
+    if not ensure(plan.ok,"map profile  "+str(plan)):return
     h.primary.pressed.emit()
     for i in 3600:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
