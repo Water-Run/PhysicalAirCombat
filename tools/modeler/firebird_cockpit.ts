@@ -15,7 +15,8 @@ const hood=smoothLoft(shell.hood as Station[],5);
 const bow=5*shell.hoodBow;
 const arc:[number,number]=[-Math.PI*.5,Math.PI*.5];
 
-export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,hull?:Station[]):Animate{
+export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,hull?:Station[],
+    skin?:(x:number,z:number)=>number):Animate{
   const base=group(parent,"pressure rail",[-eye[0],-eye[1],-eye[2]]);
   const wind=group(base,"fixed windshield");
   const end=hood.at(-1)!;
@@ -51,17 +52,27 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
       const xyz:number[]=[],uv:number[]=[],indices:number[]=[];
       // A rolled sill connects each station of the pressure hoop to the
       // curved fuselage flank. The return flange drops inside the tub.
-      for(const [j,[x,y,z]] of edge.entries()){
+      // Behind the hood the strip runs on until the swelling skin covers it.
+      const [ex,ey,ez]=edge.at(-1)!;
+      const run=[...edge,...[.09,.19,.31].map(d=>[ex*1.02,ey-.05*d,ez+d] as V)];
+      for(const [j,[x,y,z]] of run.entries()){
         const section=station(hull,z);
-        const flare=smooth((z-edge[0][2])/.49)*smooth((edge.at(-1)![2]-z)/.221);
-        const angle=.197+1.019*flare;
+        const flare=smooth((z-edge[0][2])/.49)*smooth((edge.at(-1)![2]-z)/.85);
+        let angle=.197+1.019*flare;
+        // The foot always lands outboard of the rail, on the finished skin.
+        const reach=Math.abs(x)+.13*smooth((z+4.4)/.6);
+        while(angle<1.2&&Math.abs(sectionPoint(section,angle)[0])<reach)angle+=.01;
         const foot=sectionPoint(section,side*angle);
+        if(skin)foot[1]=skin(foot[0],z);
+        const mid:V=[lerp(x,foot[0],.61)+side*.015,lerp(y,foot[1],.493),z];
+        if(skin)mid[1]=Math.max(mid[1],skin(mid[0],z)+.006);
         const row:V[]=[[side*Math.min(.306,Math.abs(x)*.92),y-.206,z],
           [x*.968,y-.032,z],[x+side*.019,y-.024,z],
-          [lerp(x,foot[0],.61)+side*.015,lerp(y,foot[1],.493),z],
+          mid,
           [foot[0]+side*.003,foot[1],z],[foot[0]*.978,foot[1]-.018,z]];
+        const sink=.42*Math.max(0.,z-ez);
         for(const [i,pt] of row.entries()){
-          xyz.push(...pt);
+          xyz.push(pt[0],pt[1]-sink,pt[2]);
           uv.push((z+8.43)/14.,.5-side*angle*(.376+i*.156)/(2.*Math.PI));
           const a=j*row.length+i;
           if(i&&j)indices.push(a-7,a-1,a,a-7,a,a-6);
@@ -104,7 +115,7 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
   // support the centre journal instead of reaching through the glazing.
   box(base,p.frame,[0,.808,-3.562],[.334,.244,.075],.035);
   for(const side of [-1,1]){
-    rod(base,p.steel,[side*.117,.859,-3.584],[side*.043,1.117,-3.521],.014,.011);
+    rod(base,p.steel,[side*.117,.859,-3.584],[side*.043,1.062,-3.521],.014,.011);
   }
   return state=>{bearing.rotation.x=.72*state.canopy;};
 }
