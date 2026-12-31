@@ -44,17 +44,21 @@ function lower(x:number,z:number){
   return Math.min(body??Infinity,glove(x,z,y));
 }
 
-function fishtail(parent:T.Group,p:ShenyangFinish,side:number,crest:[number,number][]){
-  const x0=.54,y0=.017,wall=EXHAUST.radius+.006,from=crest[0][0],tip=crest.at(-1)![0],lip=EXHAUST.exit-.03;
+function fishtail(parent:T.Group,p:ShenyangFinish,side:number,hull:Station,crest:[number,number][]){
+  const x0=.54,y0=.017,wall=EXHAUST.radius+.006,from=hull[0]-.012,tip=crest.at(-1)![0],lip=EXHAUST.exit-.03;
   const height=(z:number)=>{
-    const k=Math.max(1,crest.findIndex(q=>q[0]>=z)),[a,b]=[crest[k-1],crest[k]];
+    const n=Math.max(1,crest.findIndex(q=>q[0]>=z)),[a,b]=[crest[n-1],crest[n]];
     return lerp(a[1],b[1],clamp((z-a[0])/(b[0]-a[0])));
   };
-  const across=20,along=30,points:number[]=[],uv:number[]=[],index:number[]=[];
+  // The plate leaves the hull skin at the last frame and flattens over 0.38 m.
+  const [,w,low,high,,k=1]=hull;
+  const frame=(x:number)=>(low+high)*.5+side*(high-low)*.5*Math.pow(Math.sqrt(1-Math.pow(Math.abs(x)/w,2/k)),k)-side*.004;
+  const across=20,along=36,points:number[]=[],uv:number[]=[],index:number[]=[];
   for(const inner of [0,1])for(let i=0;i<=along;i++)for(let j=0;j<=across;j++){
     const z=lerp(from,tip,i/along),q=clamp((z-lip)/(tip-lip));
     const x=lerp(-1,1,j/across)*x0*Math.max(.006,(1-q)**.82);
-    const outer=height(z),d=x0-Math.abs(x);
+    const run=clamp((z-from)/.38),blend=run*run*(3-2*run);
+    const outer=lerp(frame(x),height(z),blend),d=x0-Math.abs(x);
     const pipe=y0+side*Math.sqrt(Math.max(0.,wall*wall-d*d));
     const thin=outer-side*.011;
     const y=inner?thin+(pipe-thin)*(1-q)**1.75:outer;
@@ -349,7 +353,7 @@ export class Shenyang {
     // Two fishtails close the space between the exhausts. Each has a flat
     // outer skin and a scalloped inner face around the two pipes, and runs out
     // to a point on the centreline (69705 and 20255 from the rear quarter).
-    fishtail(aft,p,1,[[6.86,.56],[7.3,.503],[7.7,.483],[8.119,.464]]);
-    fishtail(aft,p,-1,[[6.86,-.527],[7.3,-.47],[7.6,-.452],[7.867,-.438]]);
+    fishtail(aft,p,1,skin.at(-1)!,[[6.86,.56],[7.3,.503],[7.7,.483],[8.119,.464]]);
+    fishtail(aft,p,-1,skin.at(-1)!,[[6.86,-.527],[7.3,-.47],[7.6,-.452],[7.867,-.438]]);
   }
 }

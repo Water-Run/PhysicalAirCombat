@@ -118,7 +118,8 @@ function shoulder(parent:T.Group,p:ShenyangFinish,edge:Station,i:number){
   // Rolled lip and the open annulus ahead of it, down to the petal ring.
   const {radius,exit}=EXHAUST;
   ring(parent,p.steel,axis(i,exit),radius-.004,.0055,72);
-  rod(parent,p.dark,axis(i,exit),axis(i,6.80),radius-.009,.472,72,true);
+  // The inner wall of that shell belongs to the exhaust, not to the hull skin.
+  rod(group(parent,"exhaust"),p.dark,axis(i,exit),axis(i,6.80),radius-.009,.472,72,true);
 }
 
 function nozzle(parent:T.Group,p:ShenyangFinish,i:number){
