@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
-## One geographic lattice of trees, drawn by four meshes of decreasing
+## One geographic lattice of trees, drawn by three meshes of decreasing
 ## cost. Every mesh evaluates the same cell, so a tree keeps its place, kind
-## and size when it passes from one to the next. Full density continues until
-## a crown is about a dozen pixels tall. Beyond that, groups of four merge
-## into one crown of equal footprint. Farther out ground.gdshader paints the
-## same crowns, seen from above, on ground raised to their mean height. The
-## last crowns sink into that surface where they no longer stand out of it by
-## more than about two pixels.
+## and size when it passes from one to the next, and no tree is ever left out
+## or joined with its neighbours: at the range where that saves much, a crown
+## still covers a dozen pixels. Farther out ground.gdshader paints the same
+## crowns, seen from above, on ground raised to their mean height. The last
+## crowns sink into that surface where they no longer stand out of it by more
+## than about two pixels.
 ##
 ## Each mesh is split into blocks fixed to the lattice, so the engine can
 ## cull what is behind the camera. Blocks are reassigned, never recreated.
@@ -30,7 +30,6 @@ class Tier:
     var samples:=3
 var tiers:Array[Tier]=[]
 var surfaces:Array[ShaderMaterial]=[]
-var merge:=Vector2.ZERO
 var sink:=Vector2.ZERO
 var paint:=Vector2.ZERO
 # A tall crown stands six metres above the raised ground. It covers two pixels
@@ -76,7 +75,7 @@ func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,
                 builder.add_vertex(vertices[slot])
 
 func _tree(detail:int)->ArrayMesh:
-    # Outer girth and height agree between all four. Handover would
+    # Outer girth and height agree between all three. Handover would
     # otherwise show as a step in the silhouette of the whole stand.
     var builder:=SurfaceTool.new()
     builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -94,38 +93,36 @@ func _tree(detail:int)->ArrayMesh:
             # The same main crown, vertex for vertex. Only side limbs go.
             _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
                 Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
-        2:
-            _form(builder,[Vector2(.235,.31),Vector2(.388,.6),Vector2(.02,1.)],5,false,Vector2.ZERO,.031)
         _:
-            _form(builder,[Vector2(.25,.27),Vector2(.41,.6),Vector2(.02,1.)],4,false,Vector2.ZERO,.031)
+            _form(builder,[Vector2(.235,.31),Vector2(.388,.6),Vector2(.02,1.)],5,false,Vector2.ZERO,.031)
     builder.index()
     return builder.commit()
 
 func setup(low:bool)->void:
     name="Woodland"
     var cell:=CELL*(1.36 if low else 1.)
-    merge=Vector2(560.,980.) if low else Vector2(800.,1380.)
     # Without the painted canopy, on the mobile renderer, the range is fixed.
     painted=RenderingServer.get_current_rendering_method()=="forward_plus"
     bounds=Vector2(1500.,3600.) if low else Vector2(2400.,6200.)
     sink=Vector2(1080.,1720.) if low else Vector2(2600.,3900.)
-    if painted:sink=Vector2(.7,1.)*bounds.y
-    paint=Vector2(.6,.94)*sink.x
+    if painted:sink=Vector2(.65,1.)*bounds.y
+    paint=Vector2(.35,.94)*sink.x
     fitted=sink.y
     # First and last distance of each mesh, as centre and half-width of
-    # the exchange. 1.06 covers the per-tree spread used by the shader.
-    var turns:=[Vector2(190.,30.),Vector2(410.,70.),Vector2(1060.,55.)] if low else [
-        Vector2(255.,40.),Vector2(620.,100.),Vector2(1480.,70.)]
+    # the exchange. 1.06 covers the per-tree spread used by the shader. The
+    # length of an exchange sets how many trees change in one frame.
+    var turns:=[Vector2(210.,70.),Vector2(700.,260.)] if low else [
+        Vector2(520.,240.),Vector2(1700.,650.)]
     # Low quality casts no crown shadows, so their loss applies from zero.
-    shade=Vector2(-2.,-1.) if low else Vector2(.73,1.12)*turns[0].x
-    var names:=["Grove","Stand","Canopy","Ridge"]
-    var blocks:=[20,28,40,40]
-    for i in 4:
+    shade=Vector2(-2.,-1.) if low else Vector2(186.,286.)
+    var names:=["Grove","Stand","Canopy"]
+    var blocks:=[20,28,80]
+    for i in 3:
         var t:=Tier.new()
-        t.spacing=cell*(2. if i==3 else 1.)
+        t.spacing=cell
         t.cells=blocks[i]
         t.inner=0. if i==0 else (turns[i-1].x-turns[i-1].y)/1.05
-        t.outer=(turns[i].x+turns[i].y)/.95 if i<3 else sink.y/.95
+        t.outer=(turns[i].x+turns[i].y)/.95 if i<2 else sink.y/.95
         var edge:=t.spacing*t.cells
         t.across=ceili(2.*t.outer/edge)+1
         t.samples=ceili(edge/125.)+1
@@ -144,13 +141,11 @@ func setup(low:bool)->void:
         mat.shader=LEAVES if i==0 else CANOPY
         mat.set_shader_parameter("cells",t.cells)
         mat.set_shader_parameter("spacing",cell)
-        mat.set_shader_parameter("level",1 if i==3 else 0)
         if i>0:mat.set_shader_parameter("arrive",turns[i-1])
-        if i<3:mat.set_shader_parameter("depart",turns[i])
-        mat.set_shader_parameter("merge",merge)
+        if i<2:mat.set_shader_parameter("depart",turns[i])
         mat.set_shader_parameter("sink",sink)
         mat.set_shader_parameter("shade",shade)
-        mat.set_shader_parameter("openings",Vector2(.4,.8)*turns[0].x)
+        mat.set_shader_parameter("openings",Vector2(102.,204.))
         t.material=mat
         t.root=Node3D.new()
         t.root.name=names[i]
@@ -206,8 +201,8 @@ func _range(eye:Camera3D,base:ShaderMaterial)->void:
     var focal:=.5*side/tan(deg_to_rad(eye.fov*.5))
     var far:=clampf(focal*FOCAL_LENGTHS,bounds.x,bounds.y)
     if absf(far-sink.y)<1.:return
-    sink=Vector2(.7,1.)*far
-    paint=Vector2(.6,.94)*sink.x
+    sink=Vector2(.65,1.)*far
+    paint=Vector2(.35,.94)*sink.x
     base.set_shader_parameter("wood_range",sink)
     base.set_shader_parameter("wood_paint",paint)
     for mat in surfaces:mat.set_shader_parameter("sink",sink)
