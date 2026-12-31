@@ -404,8 +404,15 @@ private:
         double capacity(double fire)const{
             return strength*(1.-.79*fire)*std::max(.13,1.-.68*fatigue-1.16*plastic);
         }
-        double reversal=0.,extreme=0.,cycles=0.,cap_strain=0.;
-        int trend=0;
+        // Load on the tie relative to its capacity, tension positive. The
+        // magnitude is the equivalent stress used for yield. Cycles are
+        // ranges between two of these states, not between signed scalars.
+        struct Stress {
+            double normal=0.;Vec shear{};
+            double range(const Stress& b)const{return std::hypot(normal-b.normal,(shear-b.shear).length());}
+        };
+        Stress reversal{},extreme{};
+        double excursion=0.,cycles=0.,cap_strain=0.;
     };
     static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
@@ -448,7 +455,7 @@ private:
     void shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,double spent,
                     double kg,double joules,Vec axis={},double cut=0.);
     void load_damaged_sections();
-    void count_cycle(Link& link,double signed_ratio);
+    void count_cycle(Link& link,const Link::Stress& now);
     std::vector<SkinLoss> skin_loss_;
     AirGradient wind_gradient_{};
     std::array<double,part_count> gust_normal_{};
@@ -491,7 +498,7 @@ private:
     void module(int id,int parent,Vec center,Vec half,double installed_kg=0.);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);
-    void solve(double elapsed,bool free_body,const FlightState&);
+    double solve(double elapsed,bool free_body,const FlightState&);
     bool project_batches(double inv_h2,int iterations,bool awake);
     bool project_four(double inv_h2,int iterations,bool awake);
     void fracture(Link&);

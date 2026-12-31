@@ -1264,7 +1264,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     connectivity();
 }
 
-void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
+double Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
     // compliance jump back and forth in steady flight.
@@ -1278,10 +1278,18 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Resolve a concentrated strut impulse before plastic slip destroys
     // its remaining ties. This changes the time resolution only, never
     // the load, the joint capacity or the energy available to the impact.
-    const double rate=rapid_rotation || flight.strut_overload()?1440.:awake?480.:stressed?360.:180.;
-    const int substeps=std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
+    // The interval is a property of the lattice. A 540 Hz flight clock
+    // is no divisor of it: return the remainder with its impulse to the
+    // next packet instead of fitting the interval to the clock.
+    const bool transient=rapid_rotation || flight.strut_overload();
+    constexpr double fine_hz=1440.;
+    const double rate=awake?480.:stressed?360.:180.;
+    const int substeps=transient?std::clamp(int(fine_hz*elapsed+1.e-6),1,48):
+                                 std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     const int iterations=awake?8:4;
-    const double h=elapsed/substeps,inv_h2=1./(h*h);
+    const double h=transient?1./fine_hz:elapsed/substeps,inv_h2=1./(h*h);
+    const double rest=transient?elapsed-substeps*h:0.;
+    const double left=rest>1.e-9?rest:0.;
     const double damping=std::exp(-h*(awake?8.5:16.));
     for(int sub=0;sub<substeps;++sub){
         for(auto& n:nodes_){
@@ -1388,7 +1396,8 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
             const double compression=axial>0?.81:1.;
             const double resolved=force/(capacity*compression);
             double level=resolved;
-            double signed_load=std::copysign(level,-axial-.68*(transverse.x+transverse.y+transverse.z));
+            const double scale=inv_h2/(capacity*compression);
+            Link::Stress signed_load{-axial*scale,transverse*(std::sqrt(1.4)*scale)};
             if(c.joint && (c.part==RootL || c.part==RootR)){
                 // The modal root moment is distributed over cap/skin ties.
                 // Take the larger of resolved and modal stress: the two
@@ -1416,7 +1425,7 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
                     // while the bending moment is strictly monotone.
                     const double direction=std::abs(axial)>=std::sqrt(3.)*std::abs(shear)?
                         -moment*(pad.y-rib.height):shear;
-                    signed_load=std::copysign(level,direction);
+                    signed_load={std::copysign(level,direction),{}};
                 }
                 if(stress>1.){
                     // A held deflection has a finite permanent set. Only
@@ -1473,9 +1482,10 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
         }
         connectivity();
     }
-    awake_s_=std::max(0.,awake_s_-elapsed);
+    awake_s_=std::max(0.,awake_s_-(elapsed-left));
     recover_shape();
     connectivity();
+    return left;
 }
 
 void Structure::recover_shape() {
@@ -1917,8 +1927,8 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         }
     }
     if(due){
-        solve(pending_s_,flow!=nullptr,f);
-        pending_s_=0.;
+        pending_s_=solve(pending_s_,flow!=nullptr,f);
+        if(pending_s_>0.)for(auto& n:nodes_)n.accumulated_load=n.force*pending_s_;
     }
     age_equipment(f);
     refresh();
