@@ -1140,7 +1140,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if action.extension>0. and p.get("intake",[]).size()>=2:
                     node.position.z=base.origin.z-action.extension*float(p.intake[0 if side<0 else 1][0])
                 else:
-                    var mach_val:=float(telemetry.get("mach",0.))
+                    # Every aircraft reports its own Mach number. Only the
+                    # pilot's instruments were recorded in older tapes.
+                    var mach_val:=float(p.get("mach",telemetry.get("mach",0.)))
                     node.position.z=base.origin.z-clampf((mach_val-1.0)*.16,0.,.24)
             "droop nose": node.rotation.x=-.196*gear
     for entry in nozzles:

@@ -492,6 +492,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             seat_attachments(a,[&](int tile){return floor.strain[tile]<1.f;})},
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
+        {"mach",rounded(f.mach)},
         {"finSupport",{rounded(a.structure.fin_support(FinL)),
                        a.spec.twin_fin?rounded(a.structure.fin_support(FinR)):-1.}},
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
