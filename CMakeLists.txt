@@ -27,7 +27,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp
-    src/structure.cpp src/brace_batch.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
+    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/external_fuel.cpp src/propeller.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
@@ -207,8 +207,16 @@ if(AIRCOMBAT_SIM)
     set_tests_properties(accidents PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(world_checks tests/world_checks.cpp)
     target_link_libraries(world_checks PRIVATE aircombat_sim)
-    add_test(NAME world COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR})
-    set_tests_properties(world PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    # One program, split so that its slow checks run side by side. The first
+    # entry takes whatever the others do not name.
+    add_test(NAME world COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR}
+             - departure grid parallel wrecks formation pedal sensors impact)
+    add_test(NAME world_departure COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR} departure)
+    add_test(NAME world_grid COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR} grid)
+    add_test(NAME world_threads COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR} parallel wrecks)
+    add_test(NAME world_flight COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR} formation pedal sensors impact)
+    set_tests_properties(world world_departure world_grid world_threads world_flight
+                         PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(physical_checks tests/physical_checks.cpp)
     target_link_libraries(physical_checks PRIVATE aircombat_sim)
     add_test(NAME physical_systems COMMAND physical_checks ${CMAKE_CURRENT_SOURCE_DIR})

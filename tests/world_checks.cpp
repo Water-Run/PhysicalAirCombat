@@ -3,10 +3,14 @@
 #include "../src/frame_jobs.hpp"
 #include <atomic>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace aircombat;
 namespace {
@@ -27,13 +31,38 @@ void trace(World& w) {
             <<" brain="<<p.task.behavior<<" alive="<<p.alive()<<'\n';
     }
 }
+void same(World& serial,World& concurrent){
+    constexpr int n=Structure::surface_width*Structure::surface_height*4;
+    std::vector<float> ref(n),sample(n);
+    require(serial.tick==concurrent.tick && serial.serial==concurrent.serial &&
+            serial.history.size()==concurrent.history.size(),"ordered publication changed");
+    for(unsigned j=0;j<serial.history.size();++j){
+        const auto& a=serial.history[j];const auto& b=concurrent.history[j];
+        require(a.name==b.name && a.sequence==b.sequence && a.actor==b.actor &&
+                a.tick==b.tick && a.fraction==b.fraction && a.value==b.value,
+                "event order changed");
+    }
+    require(serial.slots.size()==concurrent.slots.size() && serial.debris.size()==concurrent.debris.size(),
+            "different bodies");
+    for(int i=0;i<int(serial.slots.size());++i){
+        const auto& a=serial.at(i);const auto& b=concurrent.at(i);
+        require(a.flight.latitude_deg==b.flight.latitude_deg &&
+                a.flight.longitude_deg==b.flight.longitude_deg &&
+                a.flight.altitude_m==b.flight.altitude_m &&
+                a.flight.mass_kg==b.flight.mass_kg && a.end==b.end &&
+                a.contact_energy==b.contact_energy &&
+                a.structure.broken_links()==b.structure.broken_links(),
+                "flight state changed with concurrent loads");
+        a.structure.field(ref.data(),a.flight);
+        b.structure.field(sample.data(),b.flight);
+        require(ref==sample,"material snapshot mismatch");
+    }
+}
 // The encoder pool can serve several phases of the same tick. Check
 // re-use after a callback fails and compare ordered material snapshots
 // against a second world without a pool.
 void parallel_loads(Terrain& t) {
-    constexpr int n=Structure::surface_width*Structure::surface_height*4;
-    std::vector<float> ref(n),sample(n);
-    for(unsigned workers:{0u,1u,3u}){
+    for(unsigned workers:{0u,1u,3u,max_frame_workers}){
         FrameWorkers jobs(workers);
         std::array<std::atomic<unsigned>,9> calls{};
         bool failed=false;
@@ -61,26 +90,46 @@ void parallel_loads(Terrain& t) {
             }
             serial.advance(12);
             concurrent.advance(12,&jobs);
-            require(serial.tick==concurrent.tick && serial.serial==concurrent.serial &&
-                    serial.history.size()==concurrent.history.size(),"ordered publication changed");
-            for(unsigned j=0;j<serial.history.size();++j){
-                const auto& a=serial.history[j];const auto& b=concurrent.history[j];
-                require(a.name==b.name && a.sequence==b.sequence && a.actor==b.actor &&
-                        a.tick==b.tick && a.fraction==b.fraction && a.value==b.value,
-                        "event order changed");
-            }
-            for(int i=0;i<3;++i){
-                const auto& a=serial.at(i);const auto& b=concurrent.at(i);
-                require(a.flight.latitude_deg==b.flight.latitude_deg &&
-                        a.flight.longitude_deg==b.flight.longitude_deg &&
-                        a.flight.altitude_m==b.flight.altitude_m &&
-                        a.flight.mass_kg==b.flight.mass_kg && a.end==b.end,
-                        "flight state changed with concurrent loads");
-                a.structure.field(ref.data(),a.flight);
-                b.structure.field(sample.data(),b.flight);
-                require(ref==sample,"material snapshot mismatch");
-            }
+            same(serial,concurrent);
         }
+    }
+}
+// One aircraft hits the ground while the others fly on, and two aircraft
+// collide. Both shorten the step for everyone, and neither may depend on
+// the number of threads.
+void parallel_wrecks(Terrain& t) {
+    FrameWorkers jobs(max_frame_workers);
+    {
+        Mission m;
+        m.aircraft="F-20";m.scenario=Scenario::formation;m.physics_hz=540;m.weather=Weather::thunder;
+        World serial("data/fdm",t,m),concurrent("data/fdm",t,m);
+        for(auto* w:{&serial,&concurrent}){
+            auto& a=w->at(1);
+            a.flight.altitude_m-=a.flight.agl_m-22.;a.flight.agl_m=22.;
+            a.enter_wreck(End::wreck);
+            w->fault(1,RootL,1.7);
+        }
+        for(int batch=0;batch<24;++batch){
+            serial.advance(30);
+            concurrent.advance(30,&jobs);
+            same(serial,concurrent);
+        }
+        require(serial.at(1).contact_energy>0. || serial.at(1).structure.broken_links()>0,"wreck met no ground");
+    }
+    {
+        Mission m;
+        m.aircraft="J-7G";m.physics_hz=540;m.weather=Weather::clear;
+        m.test.kind=TestConditions::Kind::flight;
+        m.test.crossing=true;m.test.height=900.;m.test.speed=210.;m.test.offset=1.;
+        m.test.peer=TestConditions::Peer{"J-12",230.,0.,90.,0.,1.,1.};
+        World serial("data/fdm",t,m),concurrent("data/fdm",t,m);
+        for(int batch=0;batch<20;++batch){
+            serial.advance(27);
+            concurrent.advance(27,&jobs);
+            same(serial,concurrent);
+        }
+        require(std::any_of(serial.history.begin(),serial.history.end(),
+            [](const auto& e){return e.name=="collision";}),"pair did not meet");
     }
 }
 void trimmed_transport(Terrain& terrain) {
@@ -556,23 +605,25 @@ void dump_audit_regressions(Terrain& t){
 int main(int argc,char** argv) {
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
-    if(argc>2 && std::string_view(argv[2])=="pedal"){
-        try{pedal_stability(t);return 0;}
-        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
-    }
-    if(argc>2 && std::string_view(argv[2])=="parallel"){
-        try{parallel_loads(t);return 0;}
-        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
-    }
-    if(argc>2 && std::string_view(argv[2])=="liner"){
-        try{trimmed_transport(t);return 0;}
-        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    // Without names every check runs. CTest starts the slow ones side by side.
+    const std::pair<std::string_view,void(*)(Terrain&)> checks[]{
+        {"parallel",parallel_loads},{"wrecks",parallel_wrecks},{"grid",scenario_grid},{"liner",trimmed_transport},
+        {"departure",departure},{"mixed",mixed_slots},{"formation",formation},{"sensors",sensors},{"impact",impact},
+        {"pedal",pedal_stability},{"duel",duel_response},{"rates",physics_rates_and_sas},
+        {"tear",wing_tear_fire_and_rod},{"guns",ai_gun_lethality},{"dumps",dump_audit_regressions}};
+    // A leading minus runs everything except the names that follow.
+    const bool all=argc<3,except=!all && std::string_view(argv[2])=="-";
+    std::vector<std::string_view> named(argv+std::min(argc,except?3:2),argv+argc);
+    for(auto name:named)if(std::none_of(std::begin(checks),std::end(checks),[&](const auto& c){return c.first==name;})){
+        std::cerr<<"Unknown check "<<name<<'\n';return 2;
     }
     int failures=0;
-    for(auto check : {parallel_loads,scenario_grid,trimmed_transport,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
-                      physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
+    for(const auto& [name,check]:checks){
+        if(!all && (std::find(named.begin(),named.end(),name)!=named.end())==except)continue;
+        const auto began=std::chrono::steady_clock::now();
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}
+        std::cout<<name<<" took "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count()<<" s\n";
     }
     return failures;
 }

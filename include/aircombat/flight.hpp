@@ -582,11 +582,12 @@ struct FuelWake {
 };
 
 template<unsigned Count> class FrameJobs;
+inline constexpr unsigned max_frame_workers=7;
 class World {
 public:
     World(std::string model_root,Terrain& terrain,const Mission& mission);
-    void step(FrameJobs<3>* jobs=nullptr);
-    void advance(unsigned steps,FrameJobs<3>* jobs=nullptr);
+    void step(FrameJobs<max_frame_workers>* jobs=nullptr);
+    void advance(unsigned steps,FrameJobs<max_frame_workers>* jobs=nullptr);
     Mission mission;
     Terrain& ground;
     int tick=0,serial=0,event_sequence=0;
@@ -633,7 +634,7 @@ private:
     struct Button {int slot;std::string key;double value,fraction;};
     std::vector<Button> buttons_;
     double input_phase_=0.;
-    void advance_interval(FrameJobs<3>* jobs,bool last);
+    void advance_interval(FrameJobs<max_frame_workers>* jobs,bool last);
     void static_contact(AircraftSlot&);
     struct LoadStep {
         FlightState previous;
@@ -642,7 +643,7 @@ private:
     };
     std::vector<LoadStep> pending_;
     void advance_actor(AircraftSlot&,const LoadStep&);
-    void airframe_step(bool interacting,FrameJobs<3>* jobs=nullptr);
+    void airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs=nullptr);
     void examine_ground(AircraftSlot&, const FlightState& before);
     void update_debris(unsigned previous_serial);
     void finish_wreck(AircraftSlot&,double fraction);

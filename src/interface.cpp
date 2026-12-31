@@ -1286,16 +1286,19 @@ struct Session {
             // A single aircraft benefits most from one independent
             // component writer. Let the Godot pool handle decoding and
             // compression. More actors add separate pose and state jobs.
-            unsigned count=cores>=8 && world && world->slots.size()>1?3:cores>=4?1:0;
+            // Leave half of the processor to rendering, streaming and
+            // compression.
+            const unsigned actors=world?unsigned(world->slots.size()):1u;
+            unsigned count=cores>=8 && actors>1?std::clamp(std::min(actors-1,cores/2-1),3u,max_frame_workers):cores>=4?1:0;
             if(const char* mode=std::getenv("PAC_FRAME_WORKERS"))
-                if(mode[0]>='0' && mode[0]<='3' && !mode[1])count=unsigned(mode[0]-'0');
+                if(mode[0]>='0' && mode[0]<=char('0'+max_frame_workers) && !mode[1])count=unsigned(mode[0]-'0');
             encoders=std::make_unique<FrameWorkers>(count);
         }
         return encoders.get();
     }
     void encode_frame(World& w,int id,bool director,int since,bool pack){
         std::string measurements,visuals;
-        workers()->run([&](unsigned lane){
+        workers()->run<4>([&](unsigned lane){
             if(lane==0){
                 encode_components(w.at(id),record_members);
             }else if(lane==1){

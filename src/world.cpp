@@ -1782,7 +1782,7 @@ void World::update_objectives() {
     if(objective==1)record("complete",p);
 }
 
-void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
+void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
     wake.advance(fixed_dt,ground);
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
@@ -1793,8 +1793,10 @@ void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
     if(interacting)for(unsigned i=0;i<slots.size();++i)
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     for(auto& actor:slots)static_contact(*actor);
-    const bool parallel=jobs && jobs->size() && slots.size()>1 && !interacting &&
-        std::all_of(slots.begin(),slots.end(),[](const auto& actor){return actor->alive();});
+    // Contacts between bodies were settled above. From here on an aircraft
+    // reads only its own state, whether or not others are wrecks by now.
+    const bool parallel=jobs && jobs->size() &&
+        std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->alive();})>1;
     if(pending_.size()!=slots.size())pending_.resize(slots.size());
     auto prepare=[&](unsigned index){
         auto& a=*slots[index];
@@ -1816,7 +1818,7 @@ void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
         for(unsigned i=0;i<slots.size();++i)prepare(i);
         jobs->for_each(unsigned(slots.size()),[&](unsigned index){
             auto& state=pending_[index];
-            if(state.failed)return;
+            if(state.failed || !slots[index]->alive())return;
             try {slots[index]->resolve_structure();}
             catch(const std::exception&){state.failed=true;}
         });
@@ -1896,7 +1898,7 @@ void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
     }
 }
 
-void World::advance_interval(FrameJobs<3>* jobs,bool last){
+void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
     // Material is published at the parent's integrated pose. Advancing
     // brand-new pieces again would give them an extra step of travel.
     const unsigned previous_serial=serial;
@@ -2002,7 +2004,7 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
             if(variable)fixed_dt=i+1==intervals?duration-elapsed:quantum;
             const auto first_sequence=event_sequence;
             const auto existing=serial;
-            airframe_step(true);
+            airframe_step(true,jobs);
             for(size_t k=0;k<slots.size();++k)flow[k].collect(*slots[k]);
             update_debris(existing);
             update_wreckage(existing);
@@ -2022,7 +2024,7 @@ void World::advance_interval(FrameJobs<3>* jobs,bool last){
     }
 }
 
-void World::step(FrameJobs<3>* jobs){
+void World::step(FrameJobs<max_frame_workers>* jobs){
     set_physics_hz(hz);
     if (tick%std::max(1,hz/10)==0)for(auto& a:slots)if(a->alive())sense(*a);
     if (tick%std::max(1,hz/20)==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer && mission.test.kind==TestConditions::Kind::off)decide(*a);
@@ -2080,5 +2082,5 @@ void World::step(FrameJobs<3>* jobs){
     }
     ++tick;
 }
-void World::advance(unsigned steps,FrameJobs<3>* jobs){ for(unsigned i=0;i<steps;++i)step(jobs); }
+void World::advance(unsigned steps,FrameJobs<max_frame_workers>* jobs){ for(unsigned i=0;i<steps;++i)step(jobs); }
 } // namespace aircombat
