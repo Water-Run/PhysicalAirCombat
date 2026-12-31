@@ -152,7 +152,9 @@ void neighbouring_sinks(Terrain& terrain){
         for(const double rate:{limit,reserve,held}){
             const auto lower=drop(rate),higher=drop(rate+.01);
             for(const auto& r:{lower,higher}){
-                // The first leg down carries more than the whole aircraft.
+                // The first leg down carries more than the whole aircraft. The gas
+                // strut peaks at 0.87 MN at 3.05 m/s and 0.97 MN at 3.66, so the
+                // 1 MN of the stiffer linear spring is kept for the hard cases.
                 const double weight=(spec.dry_mass+.75*spec.fuel_capacity_kg)*gravity;
                 check(r.peak>(rate<held?weight:1.e6) && r.stroke>.35,"wheel failed to absorb landing");
                 check(r.end==End::flying && r.skin<0. && std::abs(r.loss)<.01,"spurious single-wheel collapse");
