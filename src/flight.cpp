@@ -696,9 +696,20 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // The airframe, instruments and map sample the same advected column.
     const double next_temperature=mission.temperature_at(life)-gust.cooling;
     if(spec.player){
-        windscreen.advance(fixed_dt,gust.rain,before.static_air_c,before.tas_mps,
-            before.roll_deg*radians,before.beta_deg*radians,systems.state().powered?systems.state().bus_volts:0.,
-            systems.state().powered?19.:before.static_air_c,moisture(mission,gust,before.altitude_m));
+        const double alpha=before.alpha_deg*radians,beta=before.beta_deg*radians,tas=before.tas_mps;
+        Shower wet;
+        wet.rain=gust.rain;
+        // Up to 0.4 g/m3, a typical mean for layer cloud.
+        wet.droplets=.0004*gust.condensate;
+        wet.air_c=before.static_air_c;
+        wet.density=before.static_pressure_pa/(287.05*(before.static_air_c+273.15));
+        wet.humidity=moisture(mission,gust,before.altitude_m);
+        wet.stream=Vec{-std::sin(beta),std::sin(alpha)*std::cos(beta),std::cos(alpha)*std::cos(beta)}*tas;
+        wet.down=frame().body({0.,-1.,0.});
+        const bool live=systems.state().powered;
+        wet.volts=live?systems.state().bus_volts:0.;
+        wet.cabin_c=live?19.:before.static_air_c;
+        windscreen.advance(fixed_dt,wet);
     }
     if(std::abs(pressure_msl-gust.pressure_hpa)>.03){
         pressure_msl=gust.pressure_hpa;

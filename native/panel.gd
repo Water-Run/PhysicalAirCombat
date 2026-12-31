@@ -62,6 +62,7 @@ const WINDOWS:=["fixed windshield","windscreen","windscreen bow","glazing",
 var glazing:Array[Dictionary]=[]
 var sweeps:Array[Dictionary]=[]
 var glazed:=false
+var rain_table:RefCounted
 var power:=false
 var lighting:=false
 var displays:Array[ShaderMaterial]=[]
@@ -375,8 +376,28 @@ func _laminate(s:Dictionary,p:Dictionary)->void:
             entry.window.set_surface_override_material(0,entry.shader if wet else null)
         glazed=wet
     if not wet:return
-    var runoff:=Vector2(state.get("lateral",0.),state.get("rate",0.))
     var field:=Vector4(water,ice,state.get("travel",0.),s.time)
+    # Forward pane, then left, right and roof. Recordings made before the
+    # panes were told apart have one film for the whole canopy.
+    var fore:=[water,ice,state.get("bead",.0004),state.get("turns",state.get("travel",0.)*4.),state.get("travel",0.),state.get("rate",0.)]
+    var faces:Array=[fore]
+    faces.append_array(state.get("panes",[fore,fore,fore]))
+    var film_state:=PackedVector4Array()
+    var runs:=PackedVector2Array()
+    for f in faces:
+        film_state.append(Vector4(f[0],f[1],f[2],f[3]))
+        runs.append(Vector2(f[4],f[5]))
+    var alpha:=deg_to_rad(float(s.get("alpha",0.)))
+    var beta:=deg_to_rad(float(s.get("beta",0.)))
+    var stream:=Vector3(-sin(beta),sin(alpha)*cos(beta),cos(alpha)*cos(beta))*float(s.get("tas",0.))
+    var down:=(global_basis.orthonormalized().inverse()*Vector3.DOWN) if is_inside_tree() else Vector3.DOWN
+    var rate:=float(s.get("atmosphere",{}).get("rain",0.))
+    if rain_table==null:rain_table=ClassDB.instantiate("FlightRuntime")
+    # Dynamic pressure over speed squared is the density that the model used.
+    var tas:=float(s.get("tas",0.))
+    var density:=clampf(2.*float(s.get("qbar",0.))/(tas*tas),.2,1.4) if tas>25. else 1.225
+    var drops:Dictionary=rain_table.drops(rate,density)
+    var shower:=Vector4(drops.slope,drops.water,drops.number,drops.fall)
     var sectors:String=state.get("strips","")
     var bands:=PackedVector4Array()
     if sectors.length()==16:
@@ -386,7 +407,12 @@ func _laminate(s:Dictionary,p:Dictionary)->void:
     for pane in glazing:
         var m:ShaderMaterial=pane.shader
         m.set_shader_parameter("film",field)
-        m.set_shader_parameter("slip",runoff)
+        m.set_shader_parameter("face_state",film_state)
+        m.set_shader_parameter("face_run",runs)
+        m.set_shader_parameter("stream",stream)
+        m.set_shader_parameter("down",down)
+        m.set_shader_parameter("rainfall",shower)
+        m.set_shader_parameter("air_density",density)
         if not sweeps.is_empty():m.set_shader_parameter("sweep_pattern",not bands.is_empty())
         if not bands.is_empty():m.set_shader_parameter("liquid",bands)
 

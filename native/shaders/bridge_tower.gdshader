@@ -5,6 +5,7 @@ uniform float convergence;
 uniform float night;
 uniform float extinction;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 varying flat float paint;
 varying float elevation;
 void vertex(){
@@ -17,7 +18,7 @@ void fragment(){
     float d=length(VERTEX);
     float trans=exp(-d*extinction*exp(-max(0.,elevation-.55*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y)*.000155));
     vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
-    vec3 air=haze*(.63+.365*clamp(1.-abs(ray.y)*1.25,0.,1.));
+    vec3 air=airlight(haze,ray,extinction);
     float seam=1.-smoothstep(.008,.029,abs(fract(elevation/3.42)-.5));
     float detail=1.-smoothstep(80.,830.,d);
     bool steel=paint>4.5;

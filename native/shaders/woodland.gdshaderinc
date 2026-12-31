@@ -28,6 +28,7 @@ uniform vec3 sunlight;
 uniform float night;
 uniform float sim_clock;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 uniform float spacing;
 uniform int cells;
@@ -181,7 +182,7 @@ void fragment(){
     // The air of ground.gdshader, or a wood would stand out from its hill.
     float trans=exp(-d*extinction*exp(-max(0.,.55*origin_height+.45*ground_level)*.000155));
     vec3 view_w=mat3(INV_VIEW_MATRIX)*VIEW;
-    vec3 air=haze*(.63+.365*clamp(1.-abs(view_w.y)*1.25,0.,1.))
+    vec3 air=airlight(haze,view_w,extinction)
         +vec3(.14,.09,.055)*pow(max(0.,dot(-view_w,sunlight)),6.)*(1.-night);
     vec2 branch=vec2(foliage_coord.x+.21*foliage_coord.z,foliage_coord.y+.41*foliage_coord.z);
     vec3 fine=texture(grain,branch*1.89+leaves.rb*.11).rgb;

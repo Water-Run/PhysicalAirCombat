@@ -5,6 +5,7 @@ uniform float convergence;
 uniform float night;
 uniform float extinction;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 varying flat float finish;
 varying flat float beacon;
 varying float coverage;
@@ -33,7 +34,7 @@ void fragment(){
     float d=length(VERTEX);
     float trans=exp(-d*extinction*exp(-max(0.,height-.55*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y)*.000155));
     vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
-    vec3 air=haze*(.63+.365*clamp(1.-abs(ray.y)*1.25,0.,1.));
+    vec3 air=airlight(haze,ray,extinction);
     vec3 amber=vec3(1.,.52,.144);
     vec3 blue=vec3(.181,.539,1.);
     vec3 red=vec3(1.,.082,.022);

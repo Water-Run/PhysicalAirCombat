@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include <aircombat/rain.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,6 +12,11 @@ namespace {
 constexpr int size=WeatherGrid::edge;
 constexpr double scale=WeatherGrid::metres;
 constexpr double width=WeatherGrid::period;
+// Relative humidity near the ground, observed or typical of the preset.
+double surface_humidity(const Mission& m){
+    constexpr std::array<double,6> typical{.39,.59,.73,.84,.88,.93};
+    return m.humidity<0.?typical.at(int(m.weather)):saturate(m.humidity*.01);
+}
 double curve(double t){return t*t*(3.-2.*t);}
 double smooth(double a,double b,double x){return curve(saturate((x-a)/(b-a)));}
 double wrap(double x){return std::remainder(x,width);}
@@ -101,8 +107,8 @@ struct Field {
         const double cirrus=anvil*smooth(head-1420.,head-200.,pos.alt)*(1.-smooth(head,head+490.,pos.alt));
         const double inside=smooth(0.,.125,h)*(1.-smooth(.69,1.,h));
         out.condensate=saturate(inside*out.cover+.52*cirrus);
-        out.rain=mission.weather<Weather::squall?0.:
-            (1.-smooth(.06,.72,h))*out.cover*(1.7+39.*activity*activity);
+        if(mission.weather>=Weather::squall)
+            out.rain=column_rain(out.base,out.top,out.cover,activity,pos.alt,1.-surface_humidity(mission));
         if(!dynamics)return out;
         const double strength=gusts[int(mission.weather)];
         // Shear and heating stir the air up to the cloud tops. Above them
@@ -140,9 +146,7 @@ double prevailing_speed(Weather w){return winds.at(int(w));}
 double moisture(const Mission& m,const WeatherSample& local,double height_m){
     // Surface observations are percentages. Aloft, blend the observation
     // into a fitted vertical profile and the current advected cloud.
-    constexpr std::array<double,6> fraction{.39,.59,.73,.84,.88,.93};
-    const double base=m.humidity<0.?fraction.at(int(m.weather)):saturate(m.humidity*.01);
-    const double background=std::lerp(base,.32,smooth(1350.,11600.,height_m));
+    const double background=std::lerp(surface_humidity(m),.32,smooth(1350.,11600.,height_m));
     const double moisture=saturate(local.condensate*1.14+.24*local.cover+.033*local.rain);
     return std::lerp(background,1.,moisture);
 }
@@ -218,17 +222,19 @@ Transmission transmission(const Mission& m,Geo a,Geo b,double seconds){
     if(m.weather==Weather::clear)return {std::exp(-d/84000.),std::exp(-d/96000.),1.};
     const Field flow(m,seconds);
     const int n=std::clamp(int(std::ceil(d/650.)),2,56);
-    double liquid=0.,rain=0.;
+    double liquid=0.,rain=0.,drops=0.;
     for(int i=0;i<n;++i){
         const double t=(i+.5)/n;
         auto q=flow.at({std::lerp(a.lat,b.lat,t),std::lerp(a.lon,b.lon,t),std::lerp(a.alt,b.alt,t)},false);
         liquid+=q.condensate;
         rain+=q.rain;
+        drops+=rain_extinction(q.rain);
     }
-    liquid*=d/n;rain*=d/n;
-    // Beer-Lambert extinction in three broad game bands. Coefficients
-    // are illustrative, with no sensor- or frequency-specific calibration.
-    return {std::exp(-d/58500.-liquid*.00184-rain*.000006),
+    liquid*=d/n;rain*=d/n;drops*=d/n;
+    // Beer-Lambert extinction in three broad game bands. Rain in the visible
+    // band is measured visibility. The other coefficients are illustrative,
+    // with no sensor- or frequency-specific calibration.
+    return {std::exp(-d/58500.-liquid*.00184-drops),
             std::exp(-d/86000.-liquid*.00113-rain*.000003),
             std::exp(-liquid*.0000018-rain*.00000047)};
 }
