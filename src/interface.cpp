@@ -1892,8 +1892,10 @@ static const char* dispatch_frame(void* opaque,const char* input,const char** me
 }
 
 extern "C" AC_API const char* ac_request(void* opaque,const char* input){
+    aircombat::prefer_fast_core();
     return dispatch_frame(opaque,input,nullptr);
 }
 extern "C" AC_API const char* ac_recorded_frame(void* opaque,const char* input,const char** members){
+    aircombat::prefer_fast_core();
     return dispatch_frame(opaque,input,members);
 }

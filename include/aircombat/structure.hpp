@@ -435,10 +435,11 @@ private:
             const double axial=accumulated+dl+pull;
             const Vec side=shear+turn+web;
             const double limit=capacity(fire)*(axial>0.?.81:1.)*h2;
-            const double size=std::sqrt(axial*axial+1.4*side.squared());
-            yielding=size>limit;
+            // Compare squares. Most ties stay elastic and need no root.
+            const double load=axial*axial+1.4*side.squared();
+            yielding=load>limit*limit;
             if(!yielding)return;
-            const double keep=limit/size;
+            const double keep=limit/std::sqrt(load);
             dl=axial*keep-pull-accumulated;
             turn=side*keep-web-shear;
         }
@@ -447,7 +448,10 @@ private:
         // ranges between two of these states, not between signed scalars.
         struct Stress {
             double normal=0.;Vec shear{};
-            double range(const Stress& b)const{return std::hypot(normal-b.normal,(shear-b.shear).length());}
+            double range(const Stress& b)const{
+                const double along=normal-b.normal;
+                return std::sqrt(along*along+(shear-b.shear).squared());
+            }
         };
         Stress reversal{},extreme{};
         double excursion=0.,cycles=0.,cap_strain=0.;

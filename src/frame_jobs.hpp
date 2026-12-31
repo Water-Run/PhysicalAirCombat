@@ -12,8 +12,8 @@
 #include <system_error>
 
 namespace aircombat {
-// The caller waits for these threads within the same display frame. Ask the
-// system for a fast core, on processors that have two kinds.
+// The picture waits for the calling thread. Ask the system for a fast core,
+// on processors that have two kinds. Cheap to call again.
 void prefer_fast_core() noexcept;
 
 // A batch borrows the session until every callback has joined. Jobs

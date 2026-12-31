@@ -1289,11 +1289,13 @@ void Structure::project_tie(Link& c,double inv_h2,double h2){
     if(length<1.e-9)return;
     const double softening=c.softening();
     const double alpha=c.compliance*inv_h2*softening;
-    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)/(w+alpha);
     const double shear_alpha=c.transverse*inv_h2*softening;
+    // The grouped projections prepare both reciprocals once per substep.
+    const double give=1./(w+alpha),slide=1./(w+shear_alpha);
+    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)*give;
     const Vec relative=d-(c.set+c.drift);
     const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-    Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+    Vec shear=-(transverse+c.shear*shear_alpha)*slide;
     c.bound(dl,shear,h2,parts_[c.part].fire);
     c.accumulated+=dl;
     c.shear+=shear;
