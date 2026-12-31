@@ -24,6 +24,27 @@ Vec crew_eye(const Airframe& type,int seat){
     }
     return point;
 }
+// Chest and belt of an occupant, below the eye.
+constexpr Vec torso{0.,-.37,.045};
+// Share of a straight path through a section that still has material on it.
+// A hole elsewhere in the same section does not remove cover.
+double cover(const Structure& structure,int part,Vec point,Vec arm){
+    const auto& stock=structure.volume(part);
+    const auto& carrier=structure.part(part);
+    double shield=0.;
+    for(int j=0;j<MaterialGrid::length;++j){
+        const double t=(j+.5)/MaterialGrid::length;
+        const Vec x=point+arm*t;
+        const Vec local=x-(structure.material_point(part,x)-x);
+        const auto cell=MaterialGrid::at(carrier,local);
+        double solid=1.-saturate(stock.strain[cell]);
+        for(const auto& cut:structure.openings(part)){
+            if((local-cut.center).squared()<cut.radius*cut.radius){solid=0.;break;}
+        }
+        shield+=solid/MaterialGrid::length;
+    }
+    return shield;
+}
 double sat(double v) {return std::clamp(v,-1.,1.);}
 double move(double x,double target,double speed) {
     return x+std::clamp(target-x,-speed*fixed_dt,speed*fixed_dt);
@@ -769,29 +790,14 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
         if(i==0 && escape.launched)continue;
         auto& person=i?additional_crew[i-1]:structure.pilot();
         const auto eye=seat_eye(i);
-        const Vec seat=eye+Vec{0.,-.37,.045};
+        const Vec seat=eye+torso;
         const double distance=(point-eye).length()/extent;
         const double chassis=(part==Nose?1.:path)/(1.+distance*distance);
         double response=chassis/mass;
         if((part==Nose || part==Keel) && !bay.detached && width>0.){
             const Vec arm=structure.material_point(Nose,seat)-point;
             const double approach=saturate(normal.normalized().dot(arm.normalized()));
-            // Integrate surviving structure only along this seat's load
-            // path. A remote hole in the same nose does not remove cover.
-            const auto& stock=structure.volume(part);
-            const auto& carrier=structure.part(part);
-            double shield=0.;
-            for(int j=0;j<MaterialGrid::length;++j){
-                const double t=(j+.5)/MaterialGrid::length;
-                const Vec x=point+arm*t;
-                const Vec local=x-(structure.material_point(part,x)-x);
-                const auto cell=MaterialGrid::at(carrier,local);
-                double solid=1.-saturate(stock.strain[cell]);
-                for(const auto& cut:structure.openings(part)){
-                    if((local-cut.center).squared()<cut.radius*cut.radius){solid=0.;break;}
-                }
-                shield+=solid/MaterialGrid::length;
-            }
+            const double shield=cover(structure,part,point,arm);
             const double span=arm.length()/width;
             const double reach=(.5+.5*approach*approach)/(1.+span*span);
             const double coupled=reach*std::exp(-shield*span);
@@ -806,6 +812,29 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     if(part>=0 && part<part_count)contact_work[part]+=joules;
     contact_energy+=joules;
     crush_joules+=joules*path;
+}
+void AircraftSlot::enter_cabin(const ContactSample& hit){
+    if(!(hit.opening>0.) || !(hit.work>0.) || (hit.part!=Nose && hit.part!=Keel))return;
+    if(structure.part(hit.part).detached)return;
+    const auto heading=hit.impulse.normalized();
+    const auto& bay=structure.part(Nose);
+    const double width=2.*std::min(bay.half.x,bay.half.y);
+    if(!(width>0.))return;
+    // crush() leaves a fifth of the work at a patch as motion. That share
+    // goes on inwards from the hole. It spreads with the square of the cosine
+    // over the half space ahead, and a seated body takes what crosses it.
+    constexpr double moving=.20,body=.42;
+    for(int i=0;i<crew_count;++i){
+        if(i==0 && escape.launched)continue;
+        const Vec arm=structure.material_point(Nose,seat_eye(i)+torso)-hit.point;
+        const double range2=arm.squared();
+        const double ahead=std::max(0.,heading.dot(arm.normalized()));
+        const double share=std::min(1.,1.5*ahead*ahead*body/(std::numbers::pi*(range2+body)));
+        if(share<=0.)continue;
+        const double shield=cover(structure,hit.part,hit.point,arm)*std::sqrt(range2)/width;
+        auto& person=i?additional_crew[i-1]:structure.pilot();
+        person.wound(moving*hit.work*share*std::exp(-shield));
+    }
 }
 void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;

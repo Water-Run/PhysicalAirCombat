@@ -13,6 +13,15 @@ const PARTS=preload("res://launcher/parts.gd")
 const ROW=preload("res://launcher/row.gd")
 const PREVIEW=preload("res://launcher/preview.gd")
 const SHEET=preload("res://launcher/sheet.gd")
+const TABS=preload("res://launcher/tabs.gd")
+const NOW=preload("res://launcher/now_playing.gd")
+const MUSIC=preload("res://launcher/music_panel.gd")
+const LIST=preload("res://launcher/playlist.gd")
+const SOUND=preload("res://menu_sound.gd")
+const MOTION=preload("res://motion.gd")
+const MARK=preload("res://startup_mark.gd")
+const GLASS=preload("res://glass.gd")
+const TIPS=preload("res://flight_tips.gd")
 const INSTALL=preload("res://installation.gd")
 const SIMULATOR:="res://main.tscn"
 # These only describe the window. Every other argument asks for something
@@ -21,6 +30,12 @@ const WINDOW_FLAGS:=["--windowed","--mobile","--offline","--launcher"]
 const HEAD:=57.
 const FOOT:=76.
 const EDGE:=32.
+const FACTS:=300.
+const SECTION:=48.
+const BUS:=&"LauncherMusic"
+const STATES:=[-1,REG.State.ENABLED,REG.State.DISABLED,REG.State.MISSING]
+# Octave groups of the four bars, in hertz.
+const BANDS:=[[45.,170.],[170.,640.],[640.,2400.],[2400.,9000.]]
 # Set by tests, which bring their own components and never leave the scene.
 static var staged:=false
 static var remembered:=""
@@ -28,17 +43,37 @@ var filter:=-1
 var chosen:=""
 var preferences:Dictionary={"palette":2,"accent":0}
 var preview:PREVIEW
+var backdrop:ColorRect
 var body:Control
 var list:ScrollContainer
 var detail:Control
 var footer:Control
-var filters:Control
+var filters:TABS
+var rows:Array[ROW]=[]
+var sections:Dictionary={}
+var content:Control
+var nothing:Label
+var crest:Array[Control]=[]
+var now:NOW
+var panel:MUSIC
+var tip:Control
 var enter_button:Button
 var sheet:SHEET
 var scroll:=0
 var remark:=""
 var checking:Thread
 var system_light:=false
+# The page is there and takes input.
+var opened:=false
+var entering:=false
+var mark:MARK
+var music:SOUND
+var playlist:LIST
+var analyser:AudioEffectSpectrumAnalyzerInstance
+var levels:=PackedFloat32Array([.1,.1,.1,.1])
+var rng:=RandomNumberGenerator.new()
+var tips:RefCounted
+var tip_clock:=0.
 
 static func passes(arguments:PackedStringArray,display:String)->bool:
     if arguments.has("--launcher"):return false
@@ -55,24 +90,147 @@ func _ready()->void:
             PACK.recover(REG.search_roots())
             REG.follow_choices()
         if passes(arguments,DisplayServer.get_name()):
+            GLASS.solid(get_window())
             _open_simulator()
             return
         if OS.has_feature("mobile"):REG.use_core(INSTALL.locate())
-        _window(arguments)
-        REG.refresh()
-    _read_preferences()
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    if not OS.has_feature("mobile"):get_window().size_changed.connect(_density,CONNECT_DEFERRED)
+    rng.randomize()
+    if staged:
+        _read_preferences()
+        playlist=LIST.new()
+        _compose()
+        opened=true
+        return
+    _begin(arguments)
+
+# Emblem and name on the bare desktop while the components are read, then
+# the page unfolds from them.
+func _begin(arguments:PackedStringArray)->void:
+    var window:=get_window()
+    var clear:=GLASS.available()
+    _density()
+    if clear:GLASS.clear(window)
+    else:_window(arguments)
+    mark=MARK.new()
+    mark.ground=0. if clear else 1.
+    mark.progress=.35
+    mark.z_index=200
+    add_child(mark)
+    # Drawn before the first long step, not after it.
+    for i in 2:await get_tree().process_frame
+    REG.refresh()
+    _read_preferences()
+    # A window that follows the display needs no more frames than it shows.
+    if DisplayServer.get_name()!="headless":DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+    playlist=LIST.new()
+    playlist.next(rng)
+    if remembered.is_empty() and playlist.on and not playlist.playing.is_empty():remembered=REG.AIRCRAFT+"/"+playlist.playing
+    music=SOUND.new()
+    music.name="MenuSound"
+    get_tree().root.add_child(music)
+    mark.progress=1.
+    while not mark.filled and not MOTION.still():await get_tree().process_frame
+    if clear:
+        # The small window goes away empty and comes back in full size.
+        await _dim_mark(0.)
+        _window(arguments)
+        for i in 2:await get_tree().process_frame
+        _dim_mark(1.)
+        await mark.fade_ground(1.)
+        GLASS.solid(window)
+        for i in 2:await get_tree().process_frame
+    _compose()
+    _listen()
+    _hear()
+    await _unfold()
+    opened=true
+    OS.low_processor_usage_mode=true
+    # The simulator's scripts and textures load while the player looks
+    # around, so entering does not have to wait for all of them.
+    ResourceLoader.load_threaded_request(SIMULATOR)
+
+func _dim_mark(to:float)->Signal:
+    var from:=mark.modulate.a if to<1. else 0.
+    MOTION.run(mark,&"dim",func(t:float):
+        for item:Control in [mark.emblem,mark.word,mark.halo]:item.modulate.a=lerpf(from,to,t),MOTION.QUICK)
+    return get_tree().create_timer(0. if MOTION.still() else MOTION.QUICK+.02).timeout
+
+func _compose()->void:
+    backdrop=ColorRect.new()
+    C.full(self,backdrop)
+    move_child(backdrop,0)
     get_window().files_dropped.connect(_dropped)
     preview=PREVIEW.new()
     chosen=remembered
     build()
     resized.connect(build,CONNECT_DEFERRED)
 
+# The mark travels to its place in the header while the page arrives:
+# list from the left, aircraft from the right, the way in from below.
+func _unfold()->void:
+    if MOTION.still():
+        _drop_mark()
+        return
+    for item in crest:item.modulate.a=0.
+    mark.lifted=true
+    preview.held_still=true
+    var top:=list.scroll_vertical
+    var line:=0
+    for item:Control in content.get_children():
+        if not item.visible or item.position.y+item.size.y<top or item.position.y>top+list.size.y:continue
+        _arrive(item,Vector2(-18.,0.),.03*line)
+        line+=1
+    _arrive(filters,Vector2(-18.,0.),0.)
+    _arrive(preview,Vector2(26.,0.),.06)
+    _arrive(detail,Vector2(0.,14.),.14)
+    _arrive(footer,Vector2(0.,FOOT*.5),.10)
+    await mark.travel(1.)
+    _drop_mark()
+    preview.held_still=false
+
+func _arrive(item:Control,from:Vector2,delay:float)->void:
+    var home:=item.position
+    item.modulate.a=0.
+    item.position=home+from
+    MOTION.run(item,&"arrive",func(t:float):
+        item.modulate.a=t
+        item.position=home+from*(1.-t),MOTION.LONG,MOTION.ENTRANCE,delay)
+
+func _drop_mark()->void:
+    for item in crest:item.modulate.a=1.
+    if is_instance_valid(mark):mark.queue_free()
+    mark=null
+
+# The way back: everything but the mark goes, then the window as well.
+func _fold()->void:
+    if is_instance_valid(panel):panel.close()
+    OS.low_processor_usage_mode=false
+    if ResourceLoader.load_threaded_get_status(SIMULATOR)==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:ResourceLoader.load_threaded_request(SIMULATOR)
+    mark=MARK.new()
+    mark.docked=1.
+    mark.lifted=true
+    mark.z_index=200
+    add_child(mark)
+    for item in crest:item.modulate.a=0.
+    preview.held_still=true
+    MOTION.run(body,&"leave",func(t:float):body.modulate.a=1.-t,MOTION.SHORT,MOTION.EXIT)
+    await mark.travel(0.)
+    mark.lifted=false
+    body.hide()
+    var window:=get_window()
+    if GLASS.available():
+        GLASS.clear(window)
+        for i in 2:await get_tree().process_frame
+        await mark.fade_ground(0.)
+        GLASS.pass_clicks(window,mark.area())
+    while ResourceLoader.load_threaded_get_status(SIMULATOR)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await get_tree().process_frame
+
 func _window(arguments:PackedStringArray)->void:
     if OS.has_feature("mobile") or arguments.has("--mobile"):return
     var window:=get_window()
     _density()
-    window.size_changed.connect(_density,CONNECT_DEFERRED)
     if not arguments.has("--windowed"):window.mode=Window.MODE_MAXIMIZED
 
 # The same design size as the simulator, so nothing jumps when it opens.
@@ -87,12 +245,108 @@ func _density()->void:
 func _read_preferences()->void:
     var store:=ConfigFile.new()
     if not staged and store.load("user://display.ini")==OK:
-        for key in ["palette","accent","naming","language","localized_names","domestic_aliases","local_place_names"]:
+        for key in ["palette","accent","naming","language","localized_names","domestic_aliases","local_place_names","ui_gain"]:
             if store.has_section_key("flight",key):preferences[key]=store.get_value("flight",key)
     NAMES.configure(preferences)
     system_light=_light()
     C.apply_palette(system_light,int(preferences.accent))
     theme=C.theme()
+
+# Music has its own bus while the launcher is open. The bars in the header
+# read it, and nothing of this stays behind in the simulator.
+func _listen()->void:
+    if DisplayServer.get_name()=="headless" or AudioServer.get_bus_index(BUS)>=0:return
+    AudioServer.add_bus()
+    var at:=AudioServer.bus_count-1
+    AudioServer.set_bus_name(at,BUS)
+    var meter:=AudioEffectSpectrumAnalyzer.new()
+    meter.buffer_length=.1
+    meter.fft_size=AudioEffectSpectrumAnalyzer.FFT_SIZE_1024
+    AudioServer.add_bus_effect(at,meter)
+    analyser=AudioServer.get_bus_effect_instance(at,0) as AudioEffectSpectrumAnalyzerInstance
+    music.route(BUS)
+
+func _stop_listening()->void:
+    analyser=null
+    if is_instance_valid(music):music.route(&"Master")
+    var at:=AudioServer.get_bus_index(BUS)
+    if at>0:AudioServer.remove_bus(at)
+
+# Brings what is heard and what is shown in line with the choice.
+func _hear()->void:
+    var asked:=playlist.aircraft if not playlist.random() else ""
+    if playlist.playing.is_empty() or playlist.playing not in LIST.offered() or (not asked.is_empty() and playlist.playing!=asked):playlist.next(rng)
+    var id:=playlist.playing if playlist.on else ""
+    if is_instance_valid(music):
+        music.apply({"bgm":playlist.volume,"ui_gain":float(preferences.get("ui_gain",.5))})
+        if id.is_empty():music.rest()
+        else:music.choose(id)
+    if is_instance_valid(now):
+        var row:=REG.entry(REG.AIRCRAFT,id) if not id.is_empty() else {}
+        now.show_track(SOUND.TITLES.get(id,""),NAMES.short_name(id) if not row.is_empty() else "",WORDS.say("music_off"))
+    if is_instance_valid(panel):panel._show()
+
+func _skip()->void:
+    playlist.next(rng)
+    _hear()
+
+func _follow_music(dt:float)->void:
+    if not is_instance_valid(music) or entering:return
+    var away:=get_window().mode==Window.MODE_MINIMIZED
+    music.music_gain=0. if away or not playlist.on else playlist.volume
+    # By lot, a theme gives way to the next one just before it starts over.
+    if playlist.on and playlist.random() and music.remaining()<1.3 and LIST.offered().size()>1:_skip()
+    if analyser==null or away or not get_window().has_focus():return
+    var gain:=maxf(.01,music.current_music*.77)
+    for i in 4:
+        var heard:=analyser.get_magnitude_for_frequency_range(BANDS[i][0],BANDS[i][1]).length()/gain
+        var aim:=clampf(inverse_lerp(-58.,-16.,linear_to_db(maxf(1e-6,heard))),.1,1.)
+        levels[i]=lerpf(levels[i],aim,1.-exp(-dt*(26. if aim>levels[i] else 7.)))
+    if is_instance_valid(now) and not now.title.is_empty():now.follow(levels)
+    if is_instance_valid(panel):panel.follow(levels)
+
+func _open_music()->void:
+    if is_instance_valid(panel):
+        panel.close()
+        return
+    panel=MUSIC.new()
+    panel.name="Music"
+    panel.list=playlist
+    for id in LIST.offered():
+        var row:=REG.entry(REG.AIRCRAFT,id)
+        panel.fleet[id]=[title_of(row),PARTS.outline(row,400)]
+    add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    panel.changed.connect(func():
+        _hear()
+        _theme_mark())
+    panel.skipped.connect(_skip)
+    panel.closed.connect(_close_music)
+    panel.open(Vector2(now.position.x+now.size.x,HEAD),size.y-HEAD-FOOT-8.)
+    now.opened=true
+    now.queue_redraw()
+
+func _close_music()->void:
+    var old:=panel
+    panel=null
+    now.opened=false
+    now.queue_redraw()
+    now.grab_focus()
+    _dismiss(old)
+
+# Fades out what is already no longer part of the page.
+func _dismiss(item:Control)->void:
+    if MOTION.still():
+        item.queue_free()
+        return
+    item.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    item.set_process_unhandled_key_input(false)
+    for control:Control in item.find_children("*","Control",true,false):
+        control.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        control.focus_mode=Control.FOCUS_NONE
+    MOTION.run(item,&"dismiss",func(t:float):
+        item.modulate.a=1.-t
+        if t>=1.:item.queue_free(),MOTION.QUICK,MOTION.EXIT)
 
 func _light()->bool:
     match int(preferences.palette):
@@ -103,7 +357,10 @@ func _light()->bool:
             if rows is Array and not rows.is_empty():return preload("res://ephemeris.gd").daylight_now(rows[0].lat,rows[0].lon)
     return false
 
-func _process(_dt:float)->void:
+func _process(dt:float)->void:
+    if not opened:return
+    _follow_music(dt)
+    _next_tip(dt)
     if int(preferences.palette)>=2 and Engine.get_process_frames()%60==0 and _light()!=system_light:
         system_light=not system_light
         C.apply_palette(system_light,int(preferences.accent))
@@ -125,15 +382,21 @@ static func note_of(row:Dictionary)->String:
     return ""
 
 func ordered(kind:String)->Array:
-    var rows:=REG.entries(kind).filter(func(row):return filter<0 or row.state==filter)
+    var listed:=REG.entries(kind)
     # Flown types first, as they decide whether the simulator can start.
-    rows.sort_custom(func(a,b):
+    listed.sort_custom(func(a,b):
         if (a.seat=="pilot")!=(b.seat=="pilot"):return a.seat=="pilot"
         return title_of(a).naturalnocasecmp_to(title_of(b))<0)
-    return rows
+    return listed
 
+# Lays the whole page out: at the start, in another size or colour, and
+# after components came or went. Everything else changes in place.
 func build()->void:
-    if not is_inside_tree() or size.x<2.:return
+    if not is_inside_tree() or size.x<2. or entering:return
+    if is_instance_valid(panel):
+        panel.queue_free()
+        panel=null
+    backdrop.color=C.BASE
     if is_instance_valid(list):scroll=list.scroll_vertical
     var focus:=get_viewport().gui_get_focus_owner()
     var focus_name:=focus.name if focus!=null and is_ancestor_of(focus) else &""
@@ -143,9 +406,8 @@ func build()->void:
         body.queue_free()
     body=Control.new()
     add_child(body)
-    move_child(body,0)
+    move_child(body,1)
     body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    C.divider(body,0.,0.,size.x,size.y,C.BASE)
     if REG.entry(chosen.get_slice("/",0),chosen.get_slice("/",1)).is_empty():chosen=_first()
     _head()
     var split:=roundf(size.x*.55)
@@ -161,6 +423,7 @@ func build()->void:
     footer=Control.new()
     C.place(body,footer,0.,size.y-FOOT,size.x,FOOT)
     _entry(split)
+    _hear()
     var back:Control=body.find_child(focus_name,true,false) if not focus_name.is_empty() else null
     if is_instance_valid(sheet):return
     if back!=null and back.focus_mode!=Control.FOCUS_NONE:back.grab_focus()
@@ -177,16 +440,22 @@ func _first()->String:
 func _head()->void:
     C.divider(body,0.,0.,size.x,HEAD-1.,C.PANEL)
     C.divider(body,0.,HEAD-1.,size.x,PARTS.hair(self))
-    var mark:=TextureRect.new()
-    mark.texture=preload("res://aircombat.svg")
-    mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    C.place(body,mark,24.,11.,34.,34.)
-    C.label(body,"PhysicalAirCombat",70.,8.,280.,40.,23,C.INK,1)
+    var emblem:=TextureRect.new()
+    emblem.texture=preload("res://aircombat.svg")
+    emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    emblem.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    C.place(body,emblem,24.,11.,34.,34.)
+    crest.assign([emblem,C.label(body,"PhysicalAirCombat",70.,8.,280.,40.,23,C.INK,1)])
     var quit_width:=PARTS.natural(WORDS.text("quit"),17)
     var version:=C.label(body,str(ProjectSettings.get_setting("application/config/version")),size.x-quit_width-276.,8.,240.,40.,16,C.MUTED,2)
     version.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     PARTS.action(body,WORDS.text("quit"),size.x-quit_width-EDGE+13.,4.,0.,48.,_quit,"ghost","close").name="Quit"
+    now=NOW.new()
+    now.name="Now"
+    var right:=size.x-quit_width-36.-maxf(150.,C.font(2).get_string_size(version.text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+44.)
+    C.place(body,now,right-NOW.WIDE,4.,NOW.WIDE,48.)
+    now.pressed.connect(_open_music)
 
 func _columns(width:float)->Dictionary:
     var right:=width-EDGE
@@ -197,18 +466,11 @@ func _table(width:float)->void:
     C.label(body,WORDS.say("title"),EDGE,y,360.,48.,34,C.INK,1)
     PARTS.action(body,WORDS.say("import"),width-EDGE-196.,y,196.,48.,open_import.bind(""),"secondary","document--import").name="Import"
     y+=68.
-    filters=Control.new()
+    filters=TABS.new()
+    filters.name="Filters"
     C.place(body,filters,EDGE,y,width-EDGE*2.,44.)
-    var tally:={-1:0,REG.State.ENABLED:0,REG.State.DISABLED:0,REG.State.MISSING:0}
-    for row in REG.entries():
-        tally[-1]+=1
-        tally[row.state]+=1
-    var options:=[[-1,"all"],[REG.State.ENABLED,"enabled"],[REG.State.DISABLED,"disabled"],[REG.State.MISSING,"missing"]]
-    var part:=floorf((width-EDGE*2.-3.)/4.)
-    for i in 4:
-        var pick:=C.button(filters,"%s  %d"%[WORDS.say(options[i][1]),tally[options[i][0]]],i*(part+1.),0.,part,44.,_filter.bind(options[i][0]),"selected" if filter==options[i][0] else "secondary","",16)
-        pick.name="Filter%d"%i
-        pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    filters.fill([WORDS.say("all"),WORDS.say("enabled"),WORDS.say("disabled"),WORDS.say("missing")],STATES.find(filter))
+    filters.picked.connect(func(index:int):_filter(STATES[index]))
     y+=60.
     var at:=_columns(width)
     C.divider(body,0.,y,width,36.,C.LAYER)
@@ -223,65 +485,132 @@ func _table(width:float)->void:
     list.follow_focus=true
     list.focus_mode=Control.FOCUS_NONE
     C.place(body,list,0.,y,width,size.y-FOOT-y)
-    var content:=Control.new()
+    content=Control.new()
     content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     list.add_child(content)
-    var line:=0.
+    rows.clear()
+    sections.clear()
     for kind in [REG.LANDSCAPE,REG.AIRCRAFT]:
-        var rows:=ordered(kind)
-        if rows.is_empty():continue
-        C.label(content,WORDS.say(kind),EDGE,line,300.,48.,17,C.INK,1)
-        var active:=REG.enabled(kind).size()
-        var sum:=C.label(content,WORDS.say("group_"+kind,[active,REG.readiness().pilots]),EDGE+300.,line,width-EDGE*2.-300.,48.,15,C.MUTED)
+        var head:=Control.new()
+        head.name="Section_"+kind
+        head.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        C.place(content,head,0.,0.,width,SECTION)
+        C.label(head,WORDS.say(kind),EDGE,0.,300.,SECTION,17,C.INK,1)
+        var sum:=C.label(head,"",EDGE+300.,0.,width-EDGE*2.-300.,SECTION,15,C.MUTED)
+        sum.name="Sum"
         sum.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-        line+=48.
-        C.divider(content,0.,line-1.,width,PARTS.hair(self))
-        for row in rows:
+        C.divider(head,0.,SECTION-1.,width,PARTS.hair(self))
+        sections[kind]=head
+        for row in ordered(kind):
             var item:=ROW.new()
             item.setup(row,title_of(row),note_of(row),PARTS.outline(row,400),at)
-            C.place(content,item,0.,line,width,ROW.HEIGHT)
-            item.selected=row.key==chosen
+            C.place(content,item,0.,0.,width,ROW.HEIGHT)
+            item.mark(row.key==chosen,true)
             item.chosen.connect(_choose.bind(row.key))
             item.switched.connect(_switch.bind(row.key))
-            line+=ROW.HEIGHT
-    if line==0.:C.label(content,WORDS.say("nothing"),EDGE,24.,width-EDGE*2.,48.,17,C.MUTED)
-    content.custom_minimum_size.y=line+24.
+            rows.append(item)
+    nothing=C.label(content,WORDS.say("nothing"),EDGE,24.,width-EDGE*2.,48.,17,C.MUTED)
+    _tally(true)
+    _arrange(false)
     _restore_scroll.call_deferred(list)
 
 func _restore_scroll(view:ScrollContainer)->void:
-    if is_instance_valid(view) and view.is_inside_tree():view.scroll_vertical=scroll
+    if not is_instance_valid(view) or not view.is_inside_tree():return
+    view.scroll_vertical=scroll
+    if opened:return
+    # The first page may open on an aircraft further down.
+    for item in rows:
+        if item.selected and item.position.y+item.size.y>view.size.y:view.scroll_vertical=int(item.position.y-view.size.y*.5)
+
+func _tally(at_once:=false)->void:
+    var tally:={-1:0,REG.State.ENABLED:0,REG.State.DISABLED:0,REG.State.MISSING:0}
+    for row in REG.entries():
+        tally[-1]+=1
+        tally[row.state]+=1
+    filters.count(STATES.map(func(state):return tally[state]),at_once)
+    for kind in sections:
+        (sections[kind].get_node("Sum") as Label).text=WORDS.say("group_"+kind,[REG.enabled(kind).size(),REG.readiness().pilots])
+
+# Gives every row that passes the filter its place. The others leave.
+func _arrange(moving:=true)->void:
+    var line:=0.
+    for kind in sections:
+        var members:=rows.filter(func(item):return item.entry.kind==kind)
+        var kept:=members.filter(func(item):return filter<0 or item.entry.state==filter)
+        _shift(sections[kind],line,not kept.is_empty(),moving)
+        if not kept.is_empty():line+=SECTION
+        for item in members:
+            var seen:bool=item in kept
+            item.focus_mode=Control.FOCUS_ALL if seen else Control.FOCUS_NONE
+            item.mouse_filter=Control.MOUSE_FILTER_PASS if seen else Control.MOUSE_FILTER_IGNORE
+            _shift(item,line,seen,moving)
+            if seen:line+=ROW.HEIGHT
+    _shift(nothing,24.,line==0.,moving)
+    content.custom_minimum_size.y=line+24.
+
+func _shift(item:Control,y:float,seen:bool,moving:bool)->void:
+    if not moving or MOTION.still():
+        MOTION.stop(item,&"shift")
+        item.visible=seen
+        item.modulate.a=1.
+        item.position.y=y
+        return
+    if not seen and not item.visible:return
+    var from:=item.position.y if item.visible else y
+    var pale:=item.modulate.a if item.visible else 0.
+    item.show()
+    MOTION.run(item,&"shift",func(t:float):
+        if seen:item.position.y=lerpf(from,y,t)
+        item.modulate.a=lerpf(pale,1. if seen else 0.,t)
+        if t>=1. and not seen:item.hide(),MOTION.MEDIUM if seen else MOTION.QUICK)
 
 func _filter(value:int)->void:
     if filter==value:return
     filter=value
-    scroll=0
+    filters.choose(STATES.find(value))
     list.scroll_vertical=0
-    build()
+    _arrange()
 
 func _choose(key:String)->void:
     if key==chosen:return
     chosen=key
     remembered=key
     remark=""
-    for item in list.find_children("Row_*","Control",true,false):
-        var on:bool=item.entry.key==key
-        if item.selected!=on:
-            item.selected=on
-            item.queue_redraw()
-    _details()
+    for item in rows:item.mark(item.entry.key==key)
+    _details(true)
 
 func _switch(key:String)->void:
     var row:=REG.entry(key.get_slice("/",0),key.get_slice("/",1))
     remark="" if REG.set_enabled(row.kind,row.id,row.state!=REG.State.ENABLED)==OK else WORDS.say("save_failed")
-    build()
+    if is_instance_valid(music):music.cue("choose")
+    _update()
+
+# One switch can change other components that depend on it.
+func _update()->void:
+    var held:Control=get_viewport().gui_get_focus_owner()
+    var line:=rows.find(held)
+    for item in rows:item.sync()
+    _tally()
+    _arrange()
+    _details()
+    _verdict()
+    if line<0 or held.focus_mode!=Control.FOCUS_NONE:return
+    # The row has left the list. Its neighbour takes the focus.
+    var after:=rows.slice(line)+rows.slice(0,line)
+    for item:Control in after:
+        if item.focus_mode!=Control.FOCUS_NONE:
+            item.grab_focus()
+            return
+    filters.tabs[filters.chosen].grab_focus()
 
 func current()->Dictionary:
     return REG.entry(chosen.get_slice("/",0),chosen.get_slice("/",1))
 
 func _preview_height()->float:
-    return size.y-HEAD-FOOT-322.
+    return size.y-HEAD-FOOT-FACTS
 
-func _details()->void:
+func _details(turned:=false)->void:
+    tip=null
     for child in detail.get_children():
         detail.remove_child(child)
         child.queue_free()
@@ -295,11 +624,14 @@ func _details()->void:
     shade.stretch_mode=TextureRect.STRETCH_SCALE
     shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    # Terrain under the title is too busy to read against.
+    # Terrain under the title is too busy to read against. Below an
+    # aircraft only the marks on the floor have to stand back.
     if row.kind==REG.LANDSCAPE:
         C.place(detail,shade,0.,top-200.,width,92.)
         C.divider(detail,0.,top-108.,width,108.,Color(C.BASE,.94))
-    else:shade.free()
+    else:
+        shade.texture=preload("res://module_card.gd").gradient(Color(C.CANVAS,0.),Color(C.CANVAS,.9))
+        C.place(detail,shade,0.,top-150.,width,150.)
     var name_:=title_of(row)
     var px:=44
     while px>26 and C.font(1).get_string_size(name_,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width-EDGE*2.:px-=2
@@ -311,7 +643,8 @@ func _details()->void:
     if row.kind==REG.AIRCRAFT:facts.append([WORDS.say("seat"),WORDS.say("seat_pilot" if row.seat=="pilot" else "ai")])
     elif row.state!=REG.State.MISSING:facts.append([WORDS.say("airfields"),str(preview.map_fields.size())])
     var limit:String=row.manifest.core.get("max","")
-    facts.append([WORDS.say("core"),WORDS.say("core_from",[row.manifest.core.min]) if limit.is_empty() else WORDS.say("core_range",[row.manifest.core.min,limit])])
+    var core:=WORDS.say("core_from",[row.manifest.core.min]) if limit.is_empty() else WORDS.say("core_range",[row.manifest.core.min,limit])
+    if row.kind==REG.LANDSCAPE or row.state==REG.State.MISSING:facts.append([WORDS.say("core"),core])
     if row.state!=REG.State.MISSING:
         facts.append([WORDS.say("origin"),WORDS.say("bundled" if row.origin=="bundled" else "local")])
     var third:=floorf((width-EDGE*2.)/3.)
@@ -321,7 +654,7 @@ func _details()->void:
         C.label(detail,facts[i][0],x,y,third-16.,22.,15,C.MUTED)
         var value:=C.label(detail,facts[i][1],x,y+23.,third-16.,28.,18,ROW.state_ink(row) if i==0 else C.INK,1 if i==0 else 0)
         value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-        value.tooltip_text=facts[i][1]
+        value.tooltip_text=facts[i][1] if i!=1 else WORDS.say("core")+"  "+core
         value.mouse_filter=Control.MOUSE_FILTER_PASS
     var message:=remark if not remark.is_empty() else WORDS.problem(row) if not row.problem.is_empty() else WORDS.say("bundled_note") if row.origin=="bundled" else str(PACK.receipt(row).get("label",""))
     if not message.is_empty():
@@ -330,7 +663,8 @@ func _details()->void:
         words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
         words.max_lines_visible=3
-    var y:=top+238.
+    if row.kind==REG.AIRCRAFT and row.state!=REG.State.MISSING:_theme(row.id,EDGE+third*2.,top+86.,third)
+    var y:=top+230.
     if row.state==REG.State.MISSING or row.problem=="unsafe":
         PARTS.action(detail,WORDS.say("import"),EDGE,y,224.,48.,open_import.bind(""),"secondary","document--import").name="Repair"
     elif row.origin=="installed":
@@ -338,50 +672,157 @@ func _details()->void:
         verify.name="Verify"
         verify.disabled=checking!=null
     if row.removable:PARTS.action(detail,WORDS.say("remove"),EDGE+236.,y,0.,48.,_ask_remove,"ghost","trash-can").name="Remove"
+    if row.origin=="bundled" and row.state!=REG.State.MISSING:_tip()
+    if turned and opened:
+        for item:Control in detail.get_children():
+            if item!=shade:MOTION.appear(item,MOTION.SHORT)
+
+# The aircraft's own theme. One click makes it the launcher's.
+func _theme(id:String,x:float,y:float,width:float)->void:
+    C.label(detail,WORDS.say("theme"),x,y,width-16.,22.,15,C.MUTED)
+    if not SOUND.TITLES.has(id):
+        C.label(detail,WORDS.say("no_theme"),x,y+23.,width-16.,28.,18,C.MUTED)
+        return
+    var pick:=C.button(detail,SOUND.TITLES[id],x-7.,y+21.,minf(width+4.,C.font().get_string_size(SOUND.TITLES[id],HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+50.),32.,func():
+        playlist.aircraft="" if playlist.aircraft==id and playlist.on else id
+        playlist.on=true
+        playlist.save()
+        _hear()
+        _theme_mark(),"inline","volume--up",18)
+    pick.name="Theme"
+    pick.set_meta("id",id)
+    pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    pick.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    PARTS.soften(pick)
+    _theme_mark()
+
+func _theme_mark()->void:
+    var pick:=detail.get_node_or_null("Theme") as Button
+    if pick==null:return
+    var used:bool=playlist.on and playlist.aircraft==pick.get_meta("id")
+    pick.icon=C.icon("checkmark--filled" if used else "volume--up")
+    pick.tooltip_text=WORDS.say("theme_used" if used else "theme_use")
+
+# The thousand hints moved here from the loading screen, which shows only
+# the emblem now. They are written in Chinese.
+func _tip()->void:
+    if not WORDS.UI.language.begins_with("zh"):return
+    if tips==null:
+        var fields:Variant=JSON.parse_string(FileAccess.get_file_as_string(REG.ground()+"/airfields.json")) if not REG.ground().is_empty() else null
+        tips=TIPS.new()
+        tips.populate(REG.profiles,fields if fields is Array else [])
+    tip=Control.new()
+    tip.name="Tip"
+    tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    C.place(detail,tip,EDGE,detail.size.y-88.,detail.size.x-EDGE*2.,72.)
+    C.divider(tip,0.,2.,2.,68.,C.PALE)
+    var card:Array=tips.pick()
+    var head:=C.label(tip,"",16.,0.,tip.size.x-16.,22.,14,C.PALE,1)
+    head.name="Head"
+    var words:=C.label(tip,"",16.,23.,tip.size.x-16.,48.,16,C.MUTED)
+    words.name="Words"
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    words.max_lines_visible=2
+    words.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    _fill_tip(card)
+    tip_clock=0.
+
+func _fill_tip(card:Array)->void:
+    var convert:=func(text:String):return WORDS.UI.SCRIPT.convert(text,"zh_TW") if WORDS.UI.language=="zh_TW" else text
+    (tip.get_node("Head") as Label).text=convert.call(card[0])
+    (tip.get_node("Words") as Label).text=convert.call(card[1])
+
+func _next_tip(dt:float)->void:
+    if not is_instance_valid(tip) or MOTION.still() or not get_window().has_focus():return
+    tip_clock+=dt
+    if tip_clock<14.:return
+    tip_clock=0.
+    var held:=tip
+    MOTION.run(held,&"turn",func(t:float):
+        held.modulate.a=1.-t
+        if t<1.:return
+        _fill_tip(tips.pick())
+        MOTION.appear(held,MOTION.MEDIUM),MOTION.SHORT)
 
 func _entry(split:float)->void:
     C.divider(footer,0.,0.,size.x,FOOT,C.PANEL)
     C.divider(footer,0.,0.,size.x,PARTS.hair(self))
-    var verdict:=REG.readiness()
     var icon:=TextureRect.new()
-    icon.texture=C.icon("checkmark--filled" if verdict.ready else "warning--alt")
-    icon.modulate=C.GOOD if verdict.ready else C.WARN
+    icon.name="Sign"
     icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     C.place(footer,icon,EDGE,26.,24.,24.)
     var room:=split-EDGE*2.-40.
-    C.label(footer,WORDS.say("ready" if verdict.ready else "not_ready"),EDGE+40.,10.,room,28.,18,C.INK,1)
-    var text:String=WORDS.say("ready_counts",[verdict.landscapes,verdict.aircraft,verdict.pilots]) if verdict.ready else WORDS.needs(verdict.lacks).replace("\n","  ")
-    var reason:=C.label(footer,text,EDGE+40.,37.,room,28.,16,C.MUTED)
+    C.label(footer,"",EDGE+40.,10.,room,28.,18,C.INK,1).name="Verdict"
+    var reason:=C.label(footer,"",EDGE+40.,37.,room,28.,16,C.MUTED)
     reason.name="Reason"
     reason.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    reason.tooltip_text=text
     reason.mouse_filter=Control.MOUSE_FILTER_PASS
-    var px:=16
-    while px>13 and C.font().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>room:
-        px-=1
-        reason.add_theme_font_size_override("font_size",px)
-    enter_button=PARTS.action(footer,WORDS.say("enter"),split+1.,0.,size.x-split-1.,FOOT,enter,"primary","arrow--right",23)
+    enter_button=PARTS.action(footer,WORDS.say("enter"),split+1.,0.,size.x-split-1.,FOOT,enter,"primary","",23)
     enter_button.name="Enter"
-    enter_button.disabled=not verdict.ready
-    enter_button.focus_mode=Control.FOCUS_ALL if verdict.ready else Control.FOCUS_NONE
-    enter_button.tooltip_text="" if verdict.ready else text
+    enter_button.set_meta("cue","confirm")
     for state in ["normal","hover","pressed","disabled","focus"]:
         var box:=enter_button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
         box.content_margin_left=EDGE
         box.content_margin_right=EDGE
         enter_button.add_theme_stylebox_override(state,box)
+    var arrow:=TextureRect.new()
+    arrow.name="Arrow"
+    arrow.texture=C.icon("arrow--right")
+    arrow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    arrow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var rest:=enter_button.size.x-EDGE-24.
+    C.place(enter_button,arrow,rest,FOOT*.5-12.,24.,24.)
+    var lean:=func(on:bool):
+        if enter_button.disabled:return
+        var from:=arrow.position.x
+        MOTION.run(arrow,&"lean",func(t:float):arrow.position.x=lerpf(from,rest+(8. if on else 0.),t),MOTION.SHORT)
+    enter_button.mouse_entered.connect(lean.bind(true))
+    enter_button.mouse_exited.connect(lean.bind(false))
+    _verdict(true)
+
+func _verdict(at_once:=false)->void:
+    var verdict:=REG.readiness()
+    var sign_:=footer.get_node("Sign") as TextureRect
+    var title:=footer.get_node("Verdict") as Label
+    var reason:=footer.get_node("Reason") as Label
+    var turned:bool=enter_button.disabled==verdict.ready
+    sign_.texture=C.icon("checkmark--filled" if verdict.ready else "warning--alt")
+    sign_.modulate=C.GOOD if verdict.ready else C.WARN
+    title.text=WORDS.say("ready" if verdict.ready else "not_ready")
+    var text:String=WORDS.say("ready_counts",[verdict.landscapes,verdict.aircraft,verdict.pilots]) if verdict.ready else WORDS.needs(verdict.lacks).replace("\n","  ")
+    reason.text=text
+    reason.tooltip_text=text
+    var px:=16
+    while px>13 and C.font().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>reason.size.x:px-=1
+    reason.add_theme_font_size_override("font_size",px)
+    enter_button.disabled=not verdict.ready
+    enter_button.focus_mode=Control.FOCUS_ALL if verdict.ready else Control.FOCUS_NONE
+    enter_button.tooltip_text="" if verdict.ready else text
+    (enter_button.get_node("Arrow") as TextureRect).modulate=Color.WHITE if verdict.ready else enter_button.get_theme_color("font_disabled_color")
+    if turned and not at_once:
+        for item:CanvasItem in [title,reason]:MOTION.appear(item,MOTION.MEDIUM)
 
 func enter()->void:
+    if entering:return
     # Files may have gone since the list was drawn.
     REG.refresh()
     if not REG.readiness().ready:
         build()
         return
+    if staged:return
+    entering=true
+    await _fold()
+    _stop_listening()
+    if is_instance_valid(music):SOUND.handed=music
+    music=null
     _open_simulator()
 
 func _open_simulator()->void:
     if staged:return
-    get_tree().change_scene_to_file.call_deferred(SIMULATOR)
+    if ResourceLoader.load_threaded_get_status(SIMULATOR)==ResourceLoader.THREAD_LOAD_LOADED:
+        get_tree().change_scene_to_packed.call_deferred(ResourceLoader.load_threaded_get(SIMULATOR))
+    else:get_tree().change_scene_to_file.call_deferred(SIMULATOR)
 
 func _verify()->void:
     var row:=current()
@@ -412,9 +853,9 @@ func _open_sheet()->SHEET:
 func _sheet_closed(key:String)->void:
     var back:Control=sheet.origin
     var place:=back.name if is_instance_valid(back) else &""
-    sheet.hide()
-    sheet.queue_free()
+    var old:=sheet
     sheet=null
+    _dismiss(old)
     if not key.is_empty():
         chosen=key
         filter=-1
@@ -448,4 +889,8 @@ func _notification(what:int)->void:
 
 func _exit_tree()->void:
     if checking!=null:checking.wait_to_finish()
+    if not staged:OS.low_processor_usage_mode=false
+    if is_instance_valid(music):
+        _stop_listening()
+        music.queue_free()
     if is_instance_valid(preview) and preview.get_parent()==null:preview.free()

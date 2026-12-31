@@ -102,6 +102,6 @@
 
 ## 版本与历史
 
-[本版试飞说明](2026.12.31.1.md)　·　[最终包验收](requirements/delivery-2026.12.31.1.md)　·　[上一版](2026.12.31.0.md)　·　[上一版验收](requirements/delivery-2026.12.31.0.md)　·　[核对与未完项](requirements/audit-2026.12.30.md)　·　[夜间版导出检查](requirements/delivery-2026.12.30.2.md)　·　[晚间版导出检查](requirements/delivery-2026.12.30.1.md)　·　[傍晚版导出检查](requirements/delivery-2026.12.30.0.md)　·　[12 月 29 日晚间实测](requirements/delivery-2026.12.29.1.md)　·　[12 月 29 日午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
+[本版试飞说明](2027.01.01.0.md)　·　[最终包验收](requirements/delivery-2027.01.01.0.md)　·　[上一版](2026.12.31.1.md)　·　[上一版验收](requirements/delivery-2026.12.31.1.md)　·　[核对与未完项](requirements/audit-2026.12.30.md)　·　[夜间版导出检查](requirements/delivery-2026.12.30.2.md)　·　[晚间版导出检查](requirements/delivery-2026.12.30.1.md)　·　[傍晚版导出检查](requirements/delivery-2026.12.30.0.md)　·　[12 月 29 日晚间实测](requirements/delivery-2026.12.29.1.md)　·　[12 月 29 日午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
 
 按收到的程序目录核对版本。开发提交可能先于试玩版，旧版的交付记录和原始条件均独立保留。

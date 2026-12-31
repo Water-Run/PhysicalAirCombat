@@ -648,6 +648,7 @@ void World::update_objects(){
                 target->absorb(part,point,impulse,work);
             }
             const double initial_opening=std::max(0.,material.opened_m2-initial_sheet);
+            target->enter_cabin({part,point,impulse,work,initial_opening});
             if(shot.fault==3){
                 // Only a penetrated, still supported patch can retain an
                 // inert object. Spent and glancing objects remain ballistic.
@@ -699,6 +700,7 @@ void World::update_objects(){
                         if(target->alive())target->dynamics.impulse(hit.point,hit.impulse);
                         motion.apply(hit.point,frame.world(hit.impulse));
                         target->absorb(hit.part,hit.point,hit.impulse,hit.work);
+                        target->enter_cabin(hit);
                     }
                     auto& f=target->flight;
                     f.east_mps=motion.velocity.x;f.climb_mps=motion.velocity.y;f.north_mps=-motion.velocity.z;

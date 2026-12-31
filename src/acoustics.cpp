@@ -783,6 +783,8 @@ struct Scene::Impl {
     std::array<Clip,Count> bank;
     std::vector<Stream> streams;
     std::vector<Event> pending;
+    // The ground under a wreck answers once to pieces that land together.
+    double soil_at=-1.,soil_gain=0.;
     std::map<int,Emitter> emitters;
     struct FuelDrive {
         double fire=0.,mist=0.,burn_kg_s=0.,mist_kg=0.,escape_flow=0.,spray_w=0.,qbar=0.;
@@ -832,7 +834,7 @@ struct Scene::Impl {
     void reset(){
         emitters.clear();pending.clear();flybys.clear();slides.clear();patches.clear();plumes.clear();
         status={};before=now=-1;event_tick=event_sequence=-1;own=-1;
-        pass_channel=0;
+        pass_channel=0;soil_at=-1.;soil_gain=0.;
         staging.size=0;
         generation.fetch_add(1,std::memory_order_release);
     }
@@ -893,7 +895,7 @@ struct Scene::Impl {
         if(cmd.modes.field.width>0.)
             s.burst.begin(cmd.modes.field,++excitation*0x9e3779b9u,cmd.gain);
         for(unsigned i=0;i<s.partials;++i)s.modes[i].excite(cmd.modes.modes[i],cmd.gain);
-        if(cmd.loss>0.)s.decay=float(std::exp(-std::clamp(cmd.loss,4.,3500.)/sample_rate));
+        if(cmd.loss>0.)s.decay=float(std::exp(-std::clamp(cmd.loss,.4,3500.)/sample_rate));
         if(cmd.loss>0. && (cmd.clip==Fracture || cmd.clip==Turbulence || cmd.clip==Drops)){
             const auto phase=++excitation*0x9e3779b9u;
             s.phase=(bank[cmd.clip].wave.size()-1)*(double(phase)/4294967296.);
@@ -1709,6 +1711,15 @@ struct Scene::Impl {
         if(energy.gain<=0.)return;
         queue(ModeWave,pos,at,energy.gain,1.,0.,14500.,local,modes);
         ++status.contacts;
+        const auto& key=e.at("key").get_ref<const std::string&>();
+        if(key!="impact" && key!="scrape" && key!="part_impact")return;
+        const auto soil=ground_shock(air,half,kg+liquid,work);
+        if(soil.gain<.05 || (soil_at>=0. && std::abs(at-soil_at)<.11 && soil.gain<1.35*soil_gain))return;
+        soil_at=at;soil_gain=soil.gain;
+        Spectrum push;
+        push.field=soil.field;
+        queue(ModeWave,pos,at,soil.gain,1.,0.,soil.rain_hz,local,push);
+        queue(Turbulence,pos,at+.35*soil.rain_s,soil.rain,.62,1./soil.rain_s,soil.rain_hz,local);
     }
 
     void event(const Json& e,const Json& packet) {

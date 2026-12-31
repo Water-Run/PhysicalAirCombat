@@ -4,6 +4,7 @@ extends Control
 ## independent of that progress, so an expensive resource never fakes a tick.
 const C=preload("res://carbon.gd")
 const ART=preload("res://module_card.gd")
+const MARK=preload("res://startup_mark.gd")
 var picture:Texture2D
 var photo:Dictionary={}
 var shade:Texture2D
@@ -19,16 +20,10 @@ var visible_frames:=0
 var drawn_seconds:=0.
 var last_tick:=0
 var skip:=false
-var tip:Array=[]
+# Without a photograph there is only the emblem and the name.
+var mark:MARK
 
-func tips(fleet:Dictionary,fields:Array,id:String="")->void:
-    var library:=preload("res://flight_tips.gd").new()
-    library.populate(fleet,fields,id)
-    tip=library.pick()
-    if OS.get_cmdline_user_args().has("--qa"):print("QA launch tips ",library.seen.size())
-    queue_redraw()
-
-func open(selection:Dictionary,where_:String,phase:String,count:int)->void:
+func open(selection:Dictionary,where_:String,phase:String,count:int,clear:=false)->void:
     photo=selection
     picture=preload("res://aircombat.svg") if photo.is_empty() else photo.image
     shade=ART.gradient(Color("060e1700"),Color("030813f7"))
@@ -39,11 +34,16 @@ func open(selection:Dictionary,where_:String,phase:String,count:int)->void:
     mouse_filter=Control.MOUSE_FILTER_STOP
     z_index=2000
     last_tick=Time.get_ticks_msec()
+    if photo.is_empty():
+        mark=MARK.new()
+        mark.ground=0. if clear else 1.
+        add_child(mark)
     queue_redraw()
 
 func advance(step:int,label_:String)->void:
     stage=clampi(step,0,stages)
     status=label_
+    if mark!=null:mark.progress=float(stage)/maxi(stages,1)
     queue_redraw()
 
 func _process(dt:float)->void:
@@ -57,6 +57,7 @@ func _process(dt:float)->void:
     queue_redraw()
 
 func can_close(seconds:float)->bool:
+    if mark!=null:return DisplayServer.get_name()=="headless" or (mark.filled and elapsed>=seconds)
     return skip or DisplayServer.get_name()=="headless" or (drawn_seconds>=seconds and visible_frames>=10)
 
 func _gui_input(event:InputEvent)->void:
@@ -70,9 +71,7 @@ func _draw()->void:
     if picture==null:return
     visible_frames+=1
     drawn_seconds=elapsed
-    if photo.is_empty():
-        _brand()
-        return
+    if photo.is_empty():return
     var scale_:=maxf(size.x/picture.get_width(),size.y/picture.get_height())
     var pixels:=Vector2(picture.get_size())*scale_
     # Crop toward the point selected in the original still. At extreme
@@ -118,42 +117,3 @@ func _fitted(text:String,point:Vector2,width:float,px:int,weight:int,tone:Color)
     var font:=C.font(weight)
     while px>12 and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:px-=1
     draw_string(font,point,text,HORIZONTAL_ALIGNMENT_LEFT,width,px,tone)
-
-func _brand()->void:
-    draw_rect(Rect2(Vector2.ZERO,size),C.BASE)
-    var centre:=size*Vector2(.5,.42)
-    var span:=clampf(minf(size.x,size.y)*.22,104.,216.)
-    var t:=1.-exp(-elapsed*5.)
-    centre.y+=span*(1.-t)*.22
-    for sign_ in [-1.,1.]:
-        for lane in range(1,7):
-            var offset:=.10+.104*lane
-            var points:=PackedVector2Array()
-            var colors:=PackedColorArray()
-            for j in 81:
-                var u:=float(j)/80.
-                var v:=u*2.2-1.07
-                var widening:=smoothstep(-.59,.34,v)*(.42-.034*lane)
-                points.append(centre+span*Vector2(sign_*(offset+widening),v))
-                var pulse:=exp(-pow((u-fposmod(elapsed*.75+lane*.087,1.))/.115,2.))
-                colors.append(Color(C.PALE,t*sin(u*PI)*(.08+.52*pulse)))
-            draw_polyline_colors(points,colors,1.5,true)
-    draw_set_transform(centre,.045*sin(bearing*.65),Vector2.ONE*(.82+.18*t))
-    draw_texture_rect(picture,Rect2(Vector2.ONE*(-span*.5),Vector2.ONE*span),false)
-    draw_set_transform(Vector2.ZERO)
-    var y:=size.y*.42+span*.8
-    draw_string(C.font(1),Vector2(size.x*.5-325.,y),"PhysicalAirCombat",HORIZONTAL_ALIGNMENT_CENTER,650.,37,C.INK)
-    draw_string(C.font(0),Vector2(size.x*.5-325.,y+37.),info,HORIZONTAL_ALIGNMENT_CENTER,650.,16,C.MUTED)
-    var w:=minf(540.,size.x*.54)
-    var origin:=Vector2((size.x-w)*.5,size.y-93.)
-    if not tip.is_empty():
-        var card_width:=minf(1040.,size.x-60.)
-        var start:=Vector2((size.x-card_width)*.5,origin.y-85.)
-        draw_string(C.font(1),start,tip[0],HORIZONTAL_ALIGNMENT_CENTER,card_width,15,C.PALE)
-        draw_multiline_string(C.font(),start+Vector2(0,30),tip[1],HORIZONTAL_ALIGNMENT_CENTER,
-            card_width,17,2,C.INK,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
-
-    draw_rect(Rect2(origin,Vector2(w,3)),C.RULE)
-    draw_rect(Rect2(origin,Vector2(w*float(stage)/maxi(stages,1),3)),C.BLUE)
-    _text(status,origin+Vector2(0.,34.),15,0,C.MUTED)
-    _text("%02d / %02d"%[stage,stages],origin+Vector2(w-71.,34.),15,2,C.PALE)

@@ -207,6 +207,7 @@
     <property value="1">ac/roll-damp</property>
     <property value="1">ac/pitch-damp</property>
     <property value="1">ac/induced-scale</property>
+    <property value="1">ac/gear-out</property>
     <property value="0">ac/damage-drag</property>
     <property value="0">ac/stores-drag</property>
     <property value="0">ac/roll-bias</property>
@@ -372,7 +373,7 @@
           <sum>
             <product>
               <value>0.023</value>
-              <property>gear/gear-pos-norm</property>
+              <property>ac/gear-out</property>
             </product>
             <product>
               <value>0.057</value>

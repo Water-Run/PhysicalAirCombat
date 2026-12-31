@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="PhysicalAirCombat"
-config/version="2026.12.31.1"
+config/version="2027.01.01.0"
 config/build_id="physical-development"
 config/description="FlightGear-based air combat simulator"
 run/main_scene="res://launcher/launcher.tscn"
@@ -12,6 +12,9 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://aircombat.svg"
 boot_splash/bg_color=Color(0.028, 0.04, 0.06, 1)
 boot_splash/show_image=false
+boot_splash/bg_color.windows=Color(0, 0, 0, 0)
+boot_splash/bg_color.macos=Color(0, 0, 0, 0)
+boot_splash/bg_color.linuxbsd=Color(0, 0, 0, 0)
 
 [display]
 window/size/viewport_width=1600
@@ -24,6 +27,14 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 window/vsync/vsync_mode=0
+window/per_pixel_transparency/allowed=true
+window/per_pixel_transparency/allowed.mobile=false
+window/size/transparent.windows=true
+window/size/transparent.macos=true
+window/size/transparent.linuxbsd=true
+window/size/borderless.windows=true
+window/size/borderless.macos=true
+window/size/borderless.linuxbsd=true
 
 [input_devices]
 pointing/emulate_touch_from_mouse=false

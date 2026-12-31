@@ -2,7 +2,7 @@
 
 PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
-[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2026.12.31.1](docs/2026.12.31.1.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2026.12.31.1.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
+[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2027.01.01.0](docs/2027.01.01.0.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2027.01.01.0.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
@@ -133,7 +133,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 ## 机体
 
-试玩版 2026.12.31.1 有 **19 型飞机，7 型可驾驶，12 型由 AI 驾驶**。幻影 2000‑5EI 和 737‑800 从这一版起转为 AI。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
+试玩版 2027.01.01.0 有 **19 型飞机，7 型可驾驶，12 型由 AI 驾驶**。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
 
 | 米格‑29A 9.12 | 歼‑10A |
 | --- | --- |

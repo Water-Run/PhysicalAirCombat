@@ -42,10 +42,21 @@ uniform vec2 merge=vec2(900.,1600.);
 uniform vec2 sink=vec2(2600.,3900.);
 uniform vec2 shade=vec2(185.,285.);
 uniform vec2 openings=vec2(102.,204.);
+// The deck of cloud, so that its shadow falls on trees and ground alike.
+uniform sampler2D climate:filter_linear,repeat_enable;
+uniform vec2 weather_uv;
+uniform float coverage_scale=1.;
+uniform float cloud_cover=.45;
+uniform float surface_wetness=0.;
 instance uniform vec2 block=vec2(0.);
 varying vec3 leaf_color;
 varying vec3 foliage_coord;
+varying float overcast;
+varying float ground_level;
 
+#include "res://shaders/canopy.gdshaderinc"
+
+// The lattice repeats after 512 cells, so that tools/canopy.py can draw it once.
 vec3 variation(vec2 cell){
     vec3 t=fract(vec3(cell.xyx)*vec3(.13441,.19429,.15913));
     t+=dot(t,t.zxy+27.12);
@@ -57,7 +68,7 @@ float inside_map(vec2 p){
 }
 
 vec2 representative(vec2 parent){
-    return parent*2.+floor(variation(parent+vec2(2.17,10.36)).xy*2.);
+    return parent*2.+floor(variation(mod(parent,256.)+vec2(2.17,10.36)).xy*2.);
 }
 
 void vertex(){
@@ -65,7 +76,8 @@ void vertex(){
     bool kept=true;
     if(level>0)cell=representative(cell);
     else kept=all(equal(cell,representative(floor(cell*.5))));
-    vec3 rng=variation(cell);
+    vec2 known=mod(cell,512.);
+    vec3 rng=variation(known);
     vec2 plane=(cell*spacing-grid_origin)+(.06+.88*rng.xy)*spacing;
     vec2 delta=plane/vec2(100120.,-110790.);
     vec2 xz=delta*vec2(scales.x,-scales.y);
@@ -100,42 +112,30 @@ void vertex(){
         vec2 rel=xz-runway_origin;
         float runway=max(abs(dot(rel,runway_axis)-runway_dims.x*.5)-runway_dims.x*.5-305.,
                           abs(dot(rel,vec2(-runway_axis.y,runway_axis.x)))-runway_dims.y-94.);
-        // Class fractions prevent a 70 m sample from planting a whole
-        // suburban block. Higher resolution water and road masks win.
-        // A cell that is mostly trees keeps them beside a hamlet.
+        // Higher resolution water and road masks win over the land cover.
         vec4 land=textureLod(landcover,uv,0.);
-        float built=land.a*(1.-.86*smoothstep(.45,.82,land.r));
-        wooded=land.r*(1.-smoothstep(.038,.315,built));
+        wooded=wood_share(land);
         vec2 local_uv=(coords+street_map.xy)*street_map.zw;
         vec2 hydro=(coords+water_map.xy)*water_map.zw;
         vec2 town=(coords-city_origin-vec2(.1393333333,.1423333333))*vec2(100069.35/32000.,-110788.87/24000.)+.5;
         vec2 zones=textureLod(local_streets,local_uv,1.1).rg*inside_map(local_uv);
         if(inside_map(town)>.5)zones=max(zones,textureLod(streets,town,1.2).rg);
         float basin=textureLod(rivers,hydro,1.1).r*inside_map(hydro);
-        vec2 cove=textureLod(littoral,local_uv,.0).rg;
-        float reserved=textureLod(tree_clearance,local_uv,.0).r;
-        vec4 area=has_grounds?textureLod(grounds,local_uv,.0):vec4(0.);
-        // A missing page must not allow natural trees to grow through
-        // an authored building, viaduct or playing field.
-        alive=runway>0. && area.a<.043 && inside_map(local_uv)>.5 && reserved<.045 && max(cove.r,cove.g)<.11
+        // The street window follows the aircraft. Until it has moved after a
+        // jump, the land cover of the whole map decides alone: it leaves out
+        // towns and water, and no wood is empty first and full a second later.
+        float mapped=inside_map(local_uv);
+        vec2 cove=textureLod(littoral,local_uv,.0).rg*mapped;
+        float reserved=textureLod(tree_clearance,local_uv,.0).r*mapped;
+        vec4 area=has_grounds?textureLod(grounds,local_uv,.0)*mapped:vec4(0.);
+        alive=runway>0. && area.a<.043 && reserved<.045 && max(cove.r,cove.g)<.11
             && zones.r<.038 && zones.g<.61 && basin<.19;
         if(alive && rng.z>=wooded){
-            float grass=smoothstep(.18,.33,zones.g)*(1.-smoothstep(.49,.62,zones.g));
-            vec3 photo=textureLod(satellite,uv,0.).rgb;
-            float lush=smoothstep(.018,.083,photo.g-photo.r);
-            float odds=grass*.39*(1.-land.a);
-            float grove=.5+.5*sin(cell.x*.273+cell.y*.315);
-            odds=max(odds,.155*lush*(1.-smoothstep(.03,.14,land.a)));
-            // Non-built vegetation surrounded by water includes the parks on
-            // river islands. Use the local water mask only for exclusion.
-            float island=smoothstep(.14,.44,land.g)*lush*(1.-smoothstep(.04,.21,land.a));
-            odds=max(odds,island*(.57+.29*grove));
-            odds=max(odds,max(area.r*.68,grass*.29)*(.27+.73*grove));
-            alive=odds>.018 && rng.z<odds;
+            alive=rng.z<grove_share(land,zones.g,area.r,textureLod(satellite,uv,0.).rgb,cell);
         }
     }
     if(alive){
-        vec3 j=variation(cell+vec2(.649,87.02));
+        vec3 j=variation(known+vec2(.649,87.02));
         float height=(6.4+9.9*j.y)*mix(.62,1.,smoothstep(.04,.78,wooded));
         float radius=height*(.83+.43*j.z)*1.14;
         float slender=smoothstep(.67,.95,rng.x)*smoothstep(.14,.7,wooded);
@@ -146,7 +146,7 @@ void vertex(){
         mat2 spin=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
         vec3 v=VERTEX;
         float crown=1.-UV.x;
-        vec3 lobe=variation(floor(v.xy*97.+v.z*43.)+cell);
+        vec3 lobe=variation(floor(v.xy*97.+v.z*43.)+known);
         v.xz*=1.+crown*(lobe.x-.46)*.47;
         v.xz*=1.+crown*slender*(.42-v.y);
         v.y+=crown*(lobe.y-.5)*.12;
@@ -163,11 +163,27 @@ void vertex(){
         leaf_color=mix(green,vec3(.095,.055,.024),UV.x);
         leaf_color*=.48+smoothstep(.11,.95,UV.y)*.71;
         foliage_coord=v+vec3(j.x,0.,j.y);
+        // Shade of the clouds and rain, as in ground.gdshader.
+        vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);
+        float depth=max(0.,above.r*5100.-surface);
+        vec2 past=xz+sunlight.xz*depth/max(.14,sunlight.y);
+        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/640000.,0.).b*coverage_scale);
+        shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,depth);
+        overcast=(1.-.405*shadow)*mix(1.,.752,.79*surface_wetness);
+        // The slope of the terrain mesh under this tree.
+        vec2 post=(coords*900.+.5)/2701.;
+        const float NEXT=1./2701.;
+        float east=textureLod(detailed,post+vec2(NEXT,0.),0.).r-textureLod(detailed,post-vec2(NEXT,0.),0.).r;
+        float north=textureLod(detailed,post+vec2(0.,NEXT),0.).r-textureLod(detailed,post-vec2(0.,NEXT),0.).r;
+        overcast*=slope_light(normalize(vec3(-east*450./scales.x,1.,north*450./scales.y)),sunlight,night);
+        ground_level=surface;
     }else{
         // Collapse a rejected instance before rasterization.
         VERTEX=origin-base;
         leaf_color=vec3(0.);
         foliage_coord=vec3(0.);
+        overcast=1.;
+        ground_level=0.;
     }
 }
 
@@ -175,7 +191,11 @@ void fragment(){
     vec2 uv=foliage_coord.xz+foliage_coord.y*vec2(.49,.16);
     vec4 leaves=texture(grain,uv*.64);
     float d=length(VERTEX);
-    float trans=exp(-d*extinction*exp(-max(0.,origin_height)*.000155));
+    // The air of ground.gdshader, or a wood would stand out from its hill.
+    float trans=exp(-d*extinction*exp(-max(0.,.55*origin_height+.45*ground_level)*.000155));
+    vec3 view_w=mat3(INV_VIEW_MATRIX)*VIEW;
+    vec3 air=haze*(.63+.365*clamp(1.-abs(view_w.y)*1.25,0.,1.))
+        +vec3(.14,.09,.055)*pow(max(0.,dot(-view_w,sunlight)),6.)*(1.-night);
     vec2 branch=vec2(foliage_coord.x+.21*foliage_coord.z,foliage_coord.y+.41*foliage_coord.z);
     vec3 fine=texture(grain,branch*1.89+leaves.rb*.11).rgb;
     float clump=leaves.g*.53+leaves.r*.21+fine.x*.26;
@@ -196,7 +216,7 @@ void fragment(){
     // with range. Fitted to paired renders at 9, 13 and 16:30 local time.
     local*=1.-.078/clamp(sunlight.y,.22,1.)*smoothstep(shade.x,shade.y,d);
     NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-UV.x));
-    ALBEDO=leaf_color*local*trans;
+    ALBEDO=leaf_color*local*overcast*trans;
     ROUGHNESS=.91;
-    EMISSION=haze*(1.-trans)*mix(1.,.27,night)+leaf_color*.12*(1.-night);
+    EMISSION=air*(1.-trans)+leaf_color*.12*(1.-night)*trans;
 }

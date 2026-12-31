@@ -65,7 +65,9 @@ public:
         // The end stop is as stiff as the tyre in series with it.
         buffer_rate=tyre_;
         // Oil alone would stop the mass over 0.8 of the stroke at any speed.
-        // Rebound is throttled harder. Both and the friction are fitted.
+        // Fitted, as is the friction. No source for the factor of four on
+        // rebound: after 3.1 m/s the airframe comes back up at 1.2 to 1.7 m/s
+        // and the main wheels are unloaded for up to 0.3 s.
         orifice=share_kg/(1.6*travel);
         rebound=4.*orifice;
         friction=.08*rest_n;
