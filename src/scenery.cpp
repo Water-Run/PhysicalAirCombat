@@ -319,11 +319,11 @@ struct Scenery::Impl {
     // Nearby shards share the same search. Cache only static solids.
     std::array<Neighbours,257> fragments{};
     unsigned long long stamp=0;
-    explicit Impl(const std::string& root,int runway) {
+    explicit Impl(const std::string& root,int runway,const std::string& city) {
         const auto& airfield=runways()[runway];
         threshold=airfield.threshold;
         fixtures=Scenery::airport(airfield);
-        const auto directory=root+"/../city/";
+        const auto directory=city.empty()?root+"/../city/":city;
         railway.open(directory+"railways.rls");
         const auto replaced=civic.open(directory);
         json tunnels=json::object();
@@ -392,7 +392,7 @@ struct Scenery::Impl {
     }
 };
 
-Scenery::Scenery(const std::string& root,int runway):impl_(std::make_unique<Impl>(root,runway)){}
+Scenery::Scenery(const std::string& root,int runway,const std::string& city):impl_(std::make_unique<Impl>(root,runway,city)){}
 Scenery::~Scenery()=default;
 Scenery::Scenery(Scenery&&)noexcept=default;
 Scenery& Scenery::operator=(Scenery&&)noexcept=default;

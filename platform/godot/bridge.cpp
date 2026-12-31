@@ -33,7 +33,7 @@ private:
     void* session = nullptr;
 protected:
     static void _bind_methods() {
-        ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
+        ClassDB::bind_method(D_METHOD("open","data_root","terrain_file"), &FlightRuntime::open,DEFVAL(String()));
         ClassDB::bind_method(D_METHOD("clipboard_has_bitmap"), &FlightRuntime::clipboard_has_bitmap);
         ClassDB::bind_method(D_METHOD("clipboard_bitmap"), &FlightRuntime::clipboard_bitmap);
         ClassDB::bind_method(D_METHOD("clipboard_files"), &FlightRuntime::clipboard_files);
@@ -46,9 +46,9 @@ protected:
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
     }
 public:
-    bool open(const String& root) {
+    bool open(const String& root,const String& terrain) {
         close();
-        session=ac_open(root.utf8().get_data());
+        session=ac_open_with(root.utf8().get_data(),terrain.utf8().get_data());
         return session!=nullptr;
     }
     String exchange(const String& message) {
@@ -159,7 +159,7 @@ class FlightAtlas final : public RefCounted {
     }
 protected:
     static void _bind_methods() {
-        ClassDB::bind_method(D_METHOD("open","data_root"), &FlightAtlas::open);
+        ClassDB::bind_method(D_METHOD("open","data_root","terrain_file"), &FlightAtlas::open,DEFVAL(String()));
         ClassDB::bind_static_method("FlightAtlas",D_METHOD("chart_batch","cells"), &FlightAtlas::chart_batch);
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
@@ -168,10 +168,11 @@ protected:
         ClassDB::bind_method(D_METHOD("city_batch","data","roof_units","district","first","total","skip"), &FlightAtlas::city_batch);
     }
 public:
-    bool open(const String& root){
+    bool open(const String& root,const String& terrain){
         try{
             housing.open(std::string(root.utf8().get_data())+"/city/housing.bin");
-            atlas=std::make_unique<aircombat::Terrain>(std::string(root.utf8().get_data())+"/terrain/strait.acd");
+            atlas=std::make_unique<aircombat::Terrain>(terrain.is_empty()?
+                std::string(root.utf8().get_data())+"/terrain/strait.acd":std::string(terrain.utf8().get_data()));
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
     }

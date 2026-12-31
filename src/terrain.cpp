@@ -189,7 +189,7 @@ struct Terrain::Shoreline {
 Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     const auto sep=path.find_last_of("/\\");
     if(sep==std::string::npos)return;
-    const auto city=path.substr(0,sep)+"/../city/";
+    const auto city=city_=path.substr(0,sep)+"/../city/";
     std::ifstream islands(city+"islets.shore",std::ios::binary);
     std::ifstream grades(city+"shore-grades.bin",std::ios::binary);
     if(islands || grades){

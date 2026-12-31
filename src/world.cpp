@@ -225,7 +225,7 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
 
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
-      scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
+      scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1),terrain.city()) {
     mission.validate_participants();
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||

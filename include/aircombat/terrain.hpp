@@ -29,7 +29,11 @@ public:
     std::vector<float> coarse(bool include_margin=false) const;
     double north_limit() const noexcept { return 29.+margin_rows_/900.; }
     unsigned resident() const noexcept;
+    // Scenery of the same map, next to the elevation file. Empty for an
+    // atlas that was read from memory.
+    const std::string& city() const noexcept { return city_; }
 private:
+    std::string city_;
     struct Page {
         int key = -1;
         std::uint64_t access = 0;

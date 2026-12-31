@@ -11,7 +11,8 @@ enum class SolidKind:int { footprint=100,infill,deck,pier,hangar,light,tower,rai
 // origin. The broad phase is independent of visibility and visual LOD.
 class Scenery {
 public:
-    Scenery(const std::string& model_root,int runway);
+    // An empty city folder selects the one beside the flight models.
+    Scenery(const std::string& model_root,int runway,const std::string& city={});
     ~Scenery();
     Scenery(Scenery&&)noexcept;
     Scenery& operator=(Scenery&&)noexcept;
