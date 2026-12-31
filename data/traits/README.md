@@ -30,6 +30,8 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 
 前三项由 `tools/wheel_stations.py` 与 `data/fleet.json` 比较。差值超过 0.06 米就登记在 `wheel_stations.json`，只减不增。`python3 tools/wheel_stations.py report` 逐型列出公开值、现值和差值。
 
+`nose_static_drop`、`main_static_drop` 是从支柱全伸、轮胎刚触地到停机时机身下降的距离，含轮胎下沉，取自手册的顶升表和地坑图。`nose_strut_shortening`、`main_strut_shortening` 由同一架飞机的滑行与进近照片量出，只含支柱。
+
 `nose_static_share` 是前轮承重比例，来自 `data/fleet.csv` 的 `nose_load` 列，它决定重心在前后轮之间的位置。美军道面设计表给的主轮承重通常取重心最靠后的情况；手册给出允许范围时取中点。
 
 ## 检查
