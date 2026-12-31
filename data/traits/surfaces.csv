@@ -11,7 +11,7 @@ F-20,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 F-20,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-20,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-20,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-F-20,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-20,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-5E,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg,公开值 20°，待改
 F-5E,flap,full_deflection_reference,20,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 81、363、386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,前缘 24°，后缘 20°
 F-5E,slat,full_deflection_reference,24,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,程序把 F-5E 设为没有活动前缘，待改
@@ -26,7 +26,7 @@ F-5E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 F-5E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-5E,slat,full_deflection,0,deg,unsourced,,"src/sections.cpp#slats=spec_.id!=""F-15C""",程序当作没有前缘襟翼，与手册不符
 F-5E,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-F-5E,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-5E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-29A,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg,
 MiG-29A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-29A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -39,7 +39,7 @@ MiG-29A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 MiG-29A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-29A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-29A,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=action.extension,两片行程相同
-MiG-29A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-29A,airbrake,hold_pressure,47270,Pa,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 7 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,include/aircombat/jack.hpp#constexpr double hold=47270.;,540 KIAS 对应的动压，超过后被气流推回
 B707-320B,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 B707-320B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 B707-320B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -96,7 +96,7 @@ A340-313,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 A340-313,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A340-313,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 A340-313,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-A340-313,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+A340-313,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 C-130H,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 C-130H,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 C-130H,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -120,7 +120,7 @@ F-100D,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 F-100D,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-100D,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-100D,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-100D,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-100D,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-104G,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-104G,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-104G,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -133,7 +133,7 @@ F-104G,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 F-104G,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-104G,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-104G,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-104G,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-104G,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-105D,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-105D,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-105D,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -146,7 +146,7 @@ F-105D,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 F-105D,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-105D,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-105D,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-105D,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-105D,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-111F,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-111F,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-111F,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -159,7 +159,7 @@ F-111F,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 F-111F,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-111F,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-111F,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-111F,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-111F,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-15C,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-15C,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-15C,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -172,7 +172,7 @@ F-15C,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 F-15C,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-15C,slat,full_deflection,0,deg,published,https://www.globalsecurity.org/military/systems/aircraft/f-15-design.htm,"src/sections.cpp#slats=spec_.id!=""F-15C""",没有活动前缘
 F-15C,airbrake,deflection,45.0,deg,unsourced,,native/rig.gd#sweep:float=action.extension,游戏拟合，手册角度未查到
-F-15C,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-15C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-16C,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-16C,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-16C,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -185,7 +185,7 @@ F-16C,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 F-16C,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-16C,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-16C,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-16C,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-16C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-14B,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-14B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-14B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -198,7 +198,7 @@ F-14B,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 F-14B,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-14B,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-14B,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-14B,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-14B,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-4E,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-4E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-4E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -211,7 +211,7 @@ F-4E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 F-4E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-4E,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-4E,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-4E,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-4E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-5A,flap,full_deflection,25.0,deg,fitted,NASA NTRS 19750004862 试验机三视图对应的拟合值,data/fleet.json#full_flap_deg,
 F-5A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-5A,aileron,up,35,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_up=linkage,沿用同系列 F-5E 数据
@@ -224,7 +224,7 @@ F-5A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 F-5A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-5A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-5A,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-F-5A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-5A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 A-7E,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 A-7E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 A-7E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -237,7 +237,7 @@ A-7E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 A-7E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A-7E,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 A-7E,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-A-7E,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+A-7E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 A-4E,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 A-4E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 A-4E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -250,7 +250,7 @@ A-4E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 A-4E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A-4E,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 A-4E,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-A-4E,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+A-4E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 A-10A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 A-10A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 A-10A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -263,7 +263,7 @@ A-10A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 A-10A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A-10A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 A-10A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-A-10A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+A-10A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 B-36J,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 B-36J,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 B-36J,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -320,7 +320,7 @@ U-2S,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 U-2S,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 U-2S,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 U-2S,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-U-2S,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+U-2S,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 SR-71A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 SR-71A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 SR-71A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -333,7 +333,7 @@ SR-71A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 SR-71A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 SR-71A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 SR-71A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-SR-71A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+SR-71A,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 F-117A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 F-117A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-117A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -346,7 +346,7 @@ F-117A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 F-117A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-117A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-117A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-117A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-117A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-21bis,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-21bis,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-21bis,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -359,7 +359,7 @@ MiG-21bis,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 
 MiG-21bis,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-21bis,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-21bis,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-21bis,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-21bis,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-15TM,flap,full_deflection,45.0,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst ，结构资料 https://wofmd.com/2018/08/02/suxoj-su-15/,data/fleet.json#full_flap_deg,
 Su-15TM,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Su-15TM,aileron,up,18.5,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst,src/sections.cpp#aileron_up=linkage,
@@ -372,7 +372,7 @@ Su-15TM,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 Su-15TM,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Su-15TM,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Su-15TM,airbrake,deflection,50.0,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Su-15TM,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Su-15TM,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-27S,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Su-27S,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Su-27S,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -385,7 +385,7 @@ Su-27S,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 Su-27S,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Su-27S,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Su-27S,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-Su-27S,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Su-27S,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-23MLD,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-23MLD,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-23MLD,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -398,7 +398,7 @@ MiG-23MLD,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 
 MiG-23MLD,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-23MLD,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-23MLD,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-23MLD,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-23MLD,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-25PD,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-25PD,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-25PD,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -411,7 +411,7 @@ MiG-25PD,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 MiG-25PD,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-25PD,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-25PD,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-25PD,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-25PD,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-31B,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-31B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-31B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -424,7 +424,7 @@ MiG-31B,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 MiG-31B,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-31B,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-31B,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-31B,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-31B,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-27K,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-27K,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-27K,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -437,7 +437,7 @@ MiG-27K,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 MiG-27K,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-27K,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-27K,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-27K,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-27K,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-35S,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-35S,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-35S,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -450,7 +450,7 @@ MiG-35S,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 MiG-35S,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-35S,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-35S,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-35S,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-35S,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Tu-144D,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Tu-144D,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Tu-144D,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -507,7 +507,7 @@ Mirage-2000C,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常�
 Mirage-2000C,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Mirage-2000C,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Mirage-2000C,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-Mirage-2000C,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Mirage-2000C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-CK-1A,flap,full_deflection,22.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 F-CK-1A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 F-CK-1A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -520,7 +520,7 @@ F-CK-1A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 F-CK-1A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-CK-1A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-CK-1A,airbrake,deflection,50.6495,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-F-CK-1A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-CK-1A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 J-7G,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-7G,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-7G,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -533,7 +533,7 @@ J-7G,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 J-7G,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 J-7G,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-7G,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-J-7G,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+J-7G,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 J-8I,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-8I,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-8I,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -546,7 +546,7 @@ J-8I,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 J-8I,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 J-8I,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-8I,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-J-8I,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+J-8I,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 J-8II-PC,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-8II-PC,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-8II-PC,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -559,7 +559,7 @@ J-8II-PC,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 J-8II-PC,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 J-8II-PC,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-8II-PC,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-J-8II-PC,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+J-8II-PC,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 J-10A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-10A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-10A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -572,7 +572,7 @@ J-10A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 J-10A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 J-10A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-10A,airbrake,deflection,"[50.65, 41.31]",deg,unsourced,,native/rig.gd#sweep:float=action.extension,依次为上、下两组
-J-10A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+J-10A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 J-12,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-12,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-12,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -585,7 +585,7 @@ J-12,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 J-12,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 J-12,slat,full_deflection,0,deg,unsourced,,"src/sections.cpp#slats=spec_.id!=""F-15C""",没有活动前缘
 J-12,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
-J-12,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+J-12,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Q-5A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Q-5A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Q-5A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -598,7 +598,7 @@ Q-5A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 Q-5A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Q-5A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Q-5A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-Q-5A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Q-5A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 JH-7A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 JH-7A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 JH-7A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -611,7 +611,7 @@ JH-7A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.41
 JH-7A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 JH-7A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 JH-7A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-JH-7A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+JH-7A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 H-5,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 H-5,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 H-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -690,7 +690,7 @@ F-2A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 F-2A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 F-2A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-2A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-F-2A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+F-2A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-17M4,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Su-17M4,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Su-17M4,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -703,7 +703,7 @@ Su-17M4,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 Su-17M4,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Su-17M4,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Su-17M4,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-Su-17M4,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Su-17M4,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-22M4,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Su-22M4,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Su-22M4,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -716,7 +716,7 @@ Su-22M4,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 Su-22M4,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Su-22M4,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Su-22M4,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-Su-22M4,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Su-22M4,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-29M,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 MiG-29M,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 MiG-29M,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -729,7 +729,7 @@ MiG-29M,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 MiG-29M,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 MiG-29M,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 MiG-29M,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-MiG-29M,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+MiG-29M,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 FA-18A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 FA-18A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 FA-18A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -742,7 +742,7 @@ FA-18A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 FA-18A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 FA-18A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 FA-18A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-FA-18A,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+FA-18A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Trident-1E,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Trident-1E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Trident-1E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -755,7 +755,7 @@ Trident-1E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数
 Trident-1E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Trident-1E,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Trident-1E,airbrake,deflection,35.8672,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Trident-1E,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Trident-1E,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 Tu-154,flap,full_deflection,45.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 Tu-154,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Tu-154,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -768,7 +768,7 @@ Tu-154,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.4
 Tu-154,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Tu-154,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Tu-154,airbrake,deflection,43.8313,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Tu-154,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Tu-154,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 Lightning-F6,flap,full_deflection,28.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 Lightning-F6,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Lightning-F6,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -781,7 +781,7 @@ Lightning-F6,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常�
 Lightning-F6,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Lightning-F6,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Lightning-F6,airbrake,deflection,47.3263,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Lightning-F6,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Lightning-F6,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Mirage-2000-5,flap,full_deflection,25.0,deg,unsourced,,data/fleet.json#full_flap_deg,幻影没有襟翼，这里是内侧升降副翼的行程
 Mirage-2000-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
 Mirage-2000-5,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
@@ -790,7 +790,7 @@ Mirage-2000-5,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常
 Mirage-2000-5,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Mirage-2000-5,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Mirage-2000-5,airbrake,deflection,45.3783,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Mirage-2000-5,airbrake,travel_rate,0.72,1/s,shared,程序常数，全开约 1.4 s,src/systems.cpp#a.speed_brake = approach,
+Mirage-2000-5,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 An-22,flap,full_deflection,35.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 An-22,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 An-22,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -816,7 +816,7 @@ MiG-29A,stabilator,differential_reference,5,deg,published,GAF T.O. 1F-MIG29-1 �
 MiG-29A,aileron,up_reference,25,deg,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 8 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,中立位上偏 5°
 MiG-29A,aileron,down_reference,15,deg,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 8 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,
 MiG-29A,rudder,deflection_reference,25,deg,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 8 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,
-MiG-29A,airbrake,extend_reference_s,3,s,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 7 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,原文「3 s 内全开」。放下起落架或挂机腹油箱时不能打开
+MiG-29A,airbrake,extend_reference_s,3,s,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 7 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,原文「3 s 内全开」。放下起落架或挂机腹油箱时不能打开。只作检验：程序算得静止 1.4 s、300 kt 1.5 s
 F-5E,stabilator,trailing_edge_up_reference,17,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 83 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 F-5E,stabilator,trailing_edge_down_reference,5,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 83 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 F-5E,rudder,deflection_reference,30,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 83 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,

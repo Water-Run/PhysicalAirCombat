@@ -31,7 +31,6 @@
       0.628,
       1.855
     ],
-    "gear_time_s": 4.3,
     "full_flap_deg": 35,
     "critical_aoa_deg": 22,
     "limit_g": 9,
@@ -320,7 +319,6 @@
       0.795,
       1.82
     ],
-    "gear_time_s": 4.6,
     "full_flap_deg": 40,
     "critical_aoa_deg": 17.5,
     "limit_g": 7.33,
@@ -606,7 +604,6 @@
       0.455,
       1.55
     ],
-    "gear_time_s": 5.7,
     "full_flap_deg": 25,
     "critical_aoa_deg": 25.5,
     "limit_g": 9,
@@ -936,7 +933,6 @@
       2.1576,
       3.35
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1272,7 +1268,6 @@
       1.872,
       2.85
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1609,7 +1604,6 @@
       3.072,
       5.52
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1945,7 +1939,6 @@
       1.5168,
       3.79
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -2253,7 +2246,6 @@
       3.0576,
       5.342
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -2594,7 +2586,6 @@
       1.1736,
       2.194
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -2930,7 +2921,6 @@
       0.8116,
       1.71
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -3218,7 +3208,6 @@
       0.7882,
       1.23
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -3506,7 +3495,6 @@
       1.0855,
       2.12
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 17.5,
     "inertia_kg_m2": [
@@ -3794,7 +3782,6 @@
       1.1323,
       1.71
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -4098,7 +4085,6 @@
       0.9218,
       1.373
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -4476,7 +4462,6 @@
       0.6663,
       1.181
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -4764,7 +4749,6 @@
       1.1723,
       2.487
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -5068,7 +5052,6 @@
       1.0377,
       2.76
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -5372,7 +5355,6 @@
       0.748,
       1.684
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -5700,7 +5682,6 @@
       0.7148,
       1.43
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -5988,7 +5969,6 @@
       0.5828,
       1.69
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -6276,7 +6256,6 @@
       0.903,
       2.62
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 19.0,
     "inertia_kg_m2": [
@@ -6580,7 +6559,6 @@
       2.1912,
       7.22
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.9,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -7012,7 +6990,6 @@
       1.0992,
       0.64
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.7,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -7380,7 +7357,6 @@
       7.127,
       1.38
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -7883,7 +7859,6 @@
       2.0743,
       2.857
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -8219,7 +8194,6 @@
       1.4947,
       0.42
     ],
-    "gear_time_s": 4.7,
     "limit_g": 2.5,
     "critical_aoa_deg": 14.0,
     "inertia_kg_m2": [
@@ -8507,7 +8481,6 @@
       1.8587,
       2.58
     ],
-    "gear_time_s": 4.7,
     "limit_g": 3.5,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -8811,7 +8784,6 @@
       0.9586,
       1.67
     ],
-    "gear_time_s": 4.7,
     "limit_g": 5.0,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -9115,7 +9087,6 @@
       0.689,
       1.337
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -9403,7 +9374,6 @@
       0.877,
       2.465
     ],
-    "gear_time_s": 5.15,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.6,
     "inertia_kg_m2": [
@@ -9826,7 +9796,6 @@
       1.1456,
       2.206
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -10130,7 +10099,6 @@
       0.9569,
       1.389
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -10418,7 +10386,6 @@
       1.2208,
       1.921
     ],
-    "gear_time_s": 4.7,
     "limit_g": 4.5,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -10722,7 +10689,6 @@
       1.189,
       1.885
     ],
-    "gear_time_s": 4.7,
     "limit_g": 5.0,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -11026,7 +10992,6 @@
       0.9569,
       1.389
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -11314,7 +11279,6 @@
       0.6363,
       1.557
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -11618,7 +11582,6 @@
       2.6622,
       3.641
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -11954,7 +11917,6 @@
       1.7916,
       4.71
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.0,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -12290,7 +12252,6 @@
       1.6992,
       4.829
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.4,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -12594,7 +12555,6 @@
       1.52,
       3.134
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -12898,7 +12858,6 @@
       0.8231,
       1.686
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -13186,7 +13145,6 @@
       0.802,
       0.986
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -13546,7 +13504,6 @@
       0.7126,
       1.345
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -13868,7 +13825,6 @@
       1.203,
       1.886
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -14205,7 +14161,6 @@
       1.0503,
       1.89
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -14509,7 +14464,6 @@
       0.7565,
       1.526
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -14844,7 +14798,6 @@
       0.5311,
       1.196
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -15165,7 +15118,6 @@
       0.6874,
       1.695
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -15469,7 +15421,6 @@
       1.0499,
       1.836
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 19.0,
     "inertia_kg_m2": [
@@ -15773,7 +15724,6 @@
       0.7116,
       3.19
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -16077,7 +16027,6 @@
       1.4143,
       3.817
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.3,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -16381,7 +16330,6 @@
       1.3092,
       4.885
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.3,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -16724,7 +16672,6 @@
       1.2565,
       3.32
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -17060,7 +17007,6 @@
       3.4332,
       7.17
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -17396,7 +17342,6 @@
       1.3656,
       2.615
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -17700,7 +17645,6 @@
       0.7181,
       1.18
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -17988,7 +17932,6 @@
       0.8951,
       1.33
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -18276,7 +18219,6 @@
       0.8951,
       1.33
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -18564,7 +18506,6 @@
       0.6363,
       1.557
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -18868,7 +18809,6 @@
       0.8684,
       1.55
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 27.0,
     "inertia_kg_m2": [
@@ -19172,7 +19112,6 @@
       1.6092,
       2.915
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -19530,7 +19469,6 @@
       2.2704,
       5.75
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.3,
     "inertia_kg_m2": [
@@ -19891,7 +19829,6 @@
       0.823,
       2.065
     ],
-    "gear_time_s": 5.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 19.2,
     "inertia_kg_m2": [
@@ -20241,7 +20178,6 @@
       0.811,
       1.735
     ],
-    "gear_time_s": 5.2,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.2,
     "inertia_kg_m2": [
@@ -20604,7 +20540,6 @@
       1.92,
       3.975
     ],
-    "gear_time_s": 8.6,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.7,
     "inertia_kg_m2": [

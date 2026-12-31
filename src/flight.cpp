@@ -113,6 +113,10 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         structure.settle_wings(flight,controls,elastic,sweep);
     }
     leg_travel.fill(commands.gear_down?1.:0.);
+    for(int i=0;i<spec.leg_count;++i){
+        const auto& strut=structure.part(gear_part(i));
+        leg_jacks[i]=leg_jack(spec,i,strut.center,strut.mass);
+    }
     flight.leg_fraction=leg_travel;
     for(int i=0;i<spec.leg_count;i++){
         strut_travel[i]=flight.wheels[i].compression_m;
@@ -319,6 +323,37 @@ void AircraftSlot::condition_crew(){
     }
 }
 
+// Each leg has its own jack on the common supply. Weight, wind and friction
+// are taken from its present position, so legs may part ways or stop.
+void AircraftSlot::move_legs(Actuators& a){
+    const auto& state=systems.state();
+    const double supply=systems.gear_pressure(),target=state.gear_selected;
+    double lowest=-1.,highest=2.,litres=0.;
+    bool stalled=false;
+    for(int i=0;i<spec.leg_count;++i){
+        const auto& strut=structure.part(gear_part(i));
+        auto& travel=leg_travel[i];
+        if(strut.detached){travel=0.;continue;}
+        const double before=travel;
+        if(before!=target && (before>0. || supply>=Systems::uplock_pressure)){
+            const auto& ram=leg_jacks[i];
+            const double way=target>before?1.:-1.;
+            // Damaged bearings bind. With no support left the leg is stuck.
+            const double binding=1.-saturate((strut.integrity()-.29)/.59);
+            const double load=leg_load_j(spec,i,strut.center,strut.mass,before,flight.nz,flight.qbar_pa)/ram.stall_j;
+            const double resist=way*load+seal_friction;
+            // An unlocked leg keeps falling when the pressure is gone.
+            travel=jack(before,target,ram.free_rate,std::max(supply,1.e-9),way*(resist+binding));
+            litres+=ram.litres()*std::abs(travel-before)/fixed_dt;
+            stalled|=travel==before && resist>=1.;
+        }
+        lowest=std::max(lowest,travel);highest=std::min(highest,travel);
+    }
+    if(lowest<0.)lowest=highest=target;
+    a.gear=lowest;
+    systems.report_legs(lowest,highest,litres,stalled);
+}
+
 void AircraftSlot::update_gear(Actuators& a){
     double drag=0.,yaw=0.;
     const double supply=systems.gear_pressure();
@@ -335,6 +370,7 @@ void AircraftSlot::update_gear(Actuators& a){
         const double demand=crab*saturate((ahead-9.)/21.)*saturate((a.gear-.86)/.14);
         truck_alignment_rad=move(truck_alignment_rad,demand,fixed_dt*.31*supply);
     }
+    move_legs(a);
     for(int i=0;i<spec.leg_count;++i){
         const auto& strut=structure.part(gear_part(i));
         const auto* geometry=gear_leg(spec.id,i);
@@ -350,17 +386,12 @@ void AircraftSlot::update_gear(Actuators& a){
             }
         }
         a.strut_compression_m[i]=strut_travel[i];
-        auto& travel=leg_travel[i];
+        const double travel=leg_travel[i];
         if(strut.detached){
             release_leg(i);
             a.strut_connected[i]=false;
-            travel=0.;
         }else{
-            const double speed=(i==0?1.17:1.04)*supply/gear_duration(spec,commands.gear_down);
-            // Independent cylinders follow the selector as long as their
-            // attachment and pressure can transmit load. A jam freezes one leg.
-            travel=move(travel,a.gear,speed*saturate((strut.integrity()-.29)/.59));
-            a.strut_connected[i]=travel>.99;
+            a.strut_connected[i]=travel>=1.; // the downlock engages at the end of the stroke
             if(channel>=0 && a.strut_connected[i])braking[channel]=true;
             const auto pose=gear_pose(spec,i,travel,strut_travel[i]);
             const auto nested=gear_pose(spec,i,0.);
@@ -620,6 +651,13 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.gradient,sweep);
+    if(spec.plan.spoiler.count){
+        // Drag follows the panels, not the lever.
+        double raised=1.;
+        for(int side=0;side<2;++side)
+            raised=std::min(raised,saturate(-structure.wing_state(side).aileron.angle/spec.plan.spoiler.stop));
+        a.speed_brake=raised;
+    }
     align_stores(a);
     // Displaced oil follows hinge travel. Holding a displaced stick
     // against a stationary servo consumes leakage only.
@@ -630,16 +668,9 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
             .069*std::abs(w.rudder.rate)*(spec.twin_fin?1.:.5)+
             .127*std::abs(w.flap.rate)+.046*std::abs(w.slat.rate);
     }
-    const auto previous_legs=leg_travel;
     if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);
-    double stroke=0.;
-    for(int i=0;i<spec.leg_count;++i)if(!structure.part(gear_part(i)).detached){
-        const auto* leg=gear_leg(spec.id,i);
-        const double share=leg && leg->support.active()?leg->support.mass_share/.047:(i==0?.2:.4);
-        stroke+=share*std::abs(leg_travel[i]-previous_legs[i]);
-    }
-    systems.actuator_flow(litres,stroke/fixed_dt);
+    systems.actuator_flow(litres);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
     // The airframe, instruments and map sample the same advected column.

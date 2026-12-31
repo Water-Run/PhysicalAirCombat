@@ -33,10 +33,6 @@ struct GearPose {
     }
 };
 
-inline double gear_duration(const Airframe& spec,bool extending) {
-    if(spec.id=="MiG-29A")return extending?7.5:9.5;
-    return spec.gear_seconds;
-}
 inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
     return i==0?.228:.33;

@@ -221,10 +221,9 @@ func run()->void:
         var range_:=Vector2(1.,1.)
         var min_gear:=1.
         var max_gear:=0.
-        # Full cycle scaled by aircraft gear_time_s so even MiG-29A (9.5s retract)
-        # reaches true gear=1.0 AND true gear=0.0 clean cruise.
-        var down_steps:=maxi(84,int(ceil(float(profiles[model].get("gear_time_s",6.))*10.5)))
-        if model=="MiG-29A":down_steps=115
+        # The gear time is a result of the jacks. Leave every type room to
+        # reach true gear=1.0 AND true gear=0.0 clean cruise.
+        var down_steps:=115
         var up_steps:=down_steps+15
         var total:=down_steps+up_steps
         var mid_down:=down_steps/2

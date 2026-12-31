@@ -11,6 +11,7 @@ inline constexpr double military_detent=.84;
 
 inline constexpr double fuel_density_kg_m3=790.;
 // Equivalent pump flow, tube area and inventory use the same size fit.
+constexpr double rated_pump_l_s=1.08; // one circuit at scale 1, fitted
 inline double hydraulic_scale(const Airframe& spec){
     return std::clamp(std::sqrt(spec.area_m2/38.),.45,3.8);
 }
@@ -161,6 +162,7 @@ struct SystemsState {
     Vec manual_trim{},trim_hat{}; // manual setting and spring-loaded switch deflection
     Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
     GearLock gear_lock = GearLock::none;
+    double gear_selected = 1, gear_least = 1; // selector valve, highest leg
     bool powered = false;
     bool generator = false;
     bool stall = false;
@@ -177,10 +179,20 @@ public:
     // Isolated maintenance rig only. Never inferred from ground contact,
     // electrical power or an engine stopping in flight.
     void connect_service_cart(bool connected){service_cart_=connected;}
+    // leg_rate stands for gear travel per second when no leg is simulated.
     void actuator_flow(double litres_per_s,double leg_rate=-1.) {
         actuator_flow_=litres_per_s;
-        leg_rate_=leg_rate;
+        if(leg_rate>=0.)leg_flow_=1.9*hydraulic_scale(spec_)*leg_rate;
     }
+    // Position of the lowest and the highest leg, oil taken by all jacks
+    // (L/s) and whether a leg is held by its load at full pressure.
+    void report_legs(double lowest,double highest,double litres_per_s,bool stalled){
+        state_.controls.gear=lowest;
+        state_.gear_least=highest;
+        leg_flow_=litres_per_s;
+        if(stalled && state_.gear_lock==GearLock::none)state_.gear_lock=GearLock::speed;
+    }
+    static constexpr double uplock_pressure=.14; // share of full supply, fitted
     double gear_pressure() const noexcept;
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
@@ -227,7 +239,7 @@ private:
     double roll_hold_ = 0;
     bool pedal_coupling_=false;
     bool service_cart_=false;
-    double actuator_flow_=-1.,leg_rate_=-1.,last_gear_=0.,last_brake_=0.;
+    double actuator_flow_=-1.,leg_flow_=-1.,brake_flow_=0.,last_gear_=0.,last_brake_=0.;
     std::array<double,3> last_axes_{};
     void hydraulics(const DamageEffects&,std::array<double,2> rpm);
     void electrical(const Commands&,const DamageEffects&,double capacity_a,bool starter);

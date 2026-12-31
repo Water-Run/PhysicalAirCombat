@@ -241,7 +241,7 @@ def generate(original,power):
             length_m=length,span_m=span,area_m2=area,chord_m=round(chord,4),engine_count=count,
             mass_empty_equipped_kg=dry,fuel_capacity_kg=r["fuel"],eye_m=eye,nose_m=round(nose,5),
             contact_m=[r["gear"],round(main-r["wheelbase"],4),round(main,4),r["track"]],
-            gear_time_s=7.4 if big else 4.7,limit_g=r["g"],critical_aoa_deg=crit,
+            limit_g=r["g"],critical_aoa_deg=crit,
             inertia_kg_m2=[round(n,1) for n in (jx,jy,jz)],engines=engines,speed=r["speed"],
             full_flap_deg=39 if big else 32,roll_power=.043 if big else .075,
             pitch_power=.291 if big else .22 if delta else .257,yaw_power=.051 if big else .044,
@@ -264,16 +264,16 @@ def generate(original,power):
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
         if name=="Mirage-2000-5":
-            profile.update(contact_m=[2.157,-4.229,.811,1.735],nose_m=-8.155,gear_time_s=5.2)
+            profile.update(contact_m=[2.157,-4.229,.811,1.735],nose_m=-8.155)
         if name=="Lightning-F6":
             # The long forward pressure head sets the nominal overall length.
             # The nose gear is a free caster and both mains fold aft and out.
             profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
-                           chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
+                           chord_m=4.159,full_flap_deg=28.,
                            inertia_kg_m2=[16412.,112620.,121980.])
         if name=="Su-15TM":
             profile.update(contact_m=[2.085884,-4.983,.877,2.465],nose_m=-13.592,
-                           pressure_volume_m3=1.824,gear_time_s=5.15)
+                           pressure_volume_m3=1.824)
         if name in ("Lightning-F6","Mirage-2000-5","Su-15TM"):
             shell=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
             for engine,case in zip(engines,shell["engineCases"],strict=True):
@@ -288,7 +288,7 @@ def generate(original,power):
             # wing mesh. The static polar targets a clean L/D around 13.
             cabin=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
             profile.update(nose_m=-23.07,contact_m=[4.675,-15.35,1.92,3.975],
-                           chord_m=5.93473,gear_time_s=8.6,full_flap_deg=35.,
+                           chord_m=5.93473,full_flap_deg=35.,
                            pitch_power=.268,roll_power=.039,yaw_power=.058,
                            induced_factor=.0441,crew_eyes=cabin["crewEyes"],
                            tailplane_fins=cabin["tailplaneFins"],fixed_landing_lights=cabin["fixedLandingLights"],

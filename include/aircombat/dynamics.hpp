@@ -147,7 +147,7 @@ struct Airframe {
     }
     std::string_view id;
     int engine_count;
-    double length_m, span_m, area_m2, fuel_capacity_kg, gear_seconds;
+    double length_m, span_m, area_m2, fuel_capacity_kg;
     double critical_aoa_deg, limit_g;
     // Coordinates of tyre contact at full strut extension. X aft, Y right.
     double gear_height_m, nose_x_m, main_x_m, main_y_m;

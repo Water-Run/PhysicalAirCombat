@@ -9,6 +9,7 @@
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
 #include <aircombat/instruments.hpp>
+#include <aircombat/jack.hpp>
 #include <functional>
 #include <optional>
 
@@ -423,6 +424,8 @@ struct AircraftSlot {
     double hours_at_start=0.,condition_at_start=1.;
     double ambient=15.,pressure_msl=1013.25,prior_nz=1.,average_rate=0.;
     void update_gear(Actuators& controls);
+    void move_legs(Actuators& controls);
+    std::array<LegJack,max_legs> leg_jacks{};
     void external_fuel(const DamageEffects&);
     void align_stores(Actuators&);
     std::array<double,max_engines> fan_phase{};
