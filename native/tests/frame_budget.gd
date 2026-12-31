@@ -12,6 +12,8 @@ extends SceneTree
 ##   BUDGET_VIEW      camera view passed to the scene, -1 keeps the default
 ##   BUDGET_HOLD      seconds to keep flying after the figures, for a profiler
 ##   BUDGET_OUT       optional picture at the end
+##   BUDGET_LIGHT     1 leaves the render server alone. With a render thread
+##                    every question to it waits for the picture in progress.
 const REG=preload("res://components/registry.gd")
 var rows:Array[PackedFloat64Array]=[]
 const NAMES:=["interval","simulate","wait","present","scripts","draw","submit","gpu","ratio"]
@@ -46,7 +48,8 @@ func run()->void:
     var plan:Dictionary=game.selection.duplicate(true)
     var type:=OS.get_environment("BUDGET_AIRCRAFT")
     plan.aircraft=type if not type.is_empty() else "B737-800"
-    var extra:Variant=JSON.parse_string(OS.get_environment("BUDGET_PLAN"))
+    var wish:=OS.get_environment("BUDGET_PLAN")
+    var extra:Variant=null if wish.is_empty() else JSON.parse_string(wish)
     if extra is Dictionary:plan.merge(extra,true)
     game.run_config=game._normalize(plan)
     game._start(true)
@@ -61,6 +64,8 @@ func run()->void:
     while Time.get_ticks_msec()<settle:await process_frame
     var targets:=[]
     _viewports(root,targets)
+    var light:=OS.get_environment("BUDGET_LIGHT")=="1"
+    if light:targets=[]
     for rid in targets:RenderingServer.viewport_set_measure_render_time(rid,true)
     var length:=float(OS.get_environment("BUDGET_SECONDS"))
     if length<=0.:length=12.
@@ -79,7 +84,7 @@ func run()->void:
         await process_frame
         var now:=Time.get_ticks_usec()
         var gpu:=0.
-        var submit:=RenderingServer.get_frame_setup_time_cpu()
+        var submit:=0. if light else RenderingServer.get_frame_setup_time_cpu()
         for rid in targets:
             gpu+=RenderingServer.viewport_get_measured_render_time_gpu(rid)
             submit+=RenderingServer.viewport_get_measured_render_time_cpu(rid)
