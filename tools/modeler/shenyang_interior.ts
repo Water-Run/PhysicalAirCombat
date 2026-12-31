@@ -87,6 +87,9 @@ function rotor(parent:T.Group,p:ShenyangFinish,i:number,z:number,r:number,forwar
   for(const d of [.132,r])ring(q,p.steel,[0,0,0],d,.009,48);
 }
 
+// Bare steel shells around the two exhausts. The petals sit inside them.
+export const EXHAUST={radius:.479,exit:7.372};
+
 // A superellipse transitions to two round shoulders, without a cap
 // cutting through either outlet. The aft halves share a centre seam.
 function shoulder(parent:T.Group,p:ShenyangFinish,edge:Station,i:number){
@@ -97,12 +100,12 @@ function shoulder(parent:T.Group,p:ShenyangFinish,edge:Station,i:number){
   for(let q=1;q<24;q++)start.push([0,lerp(edge[2],edge[3],q/24),edge[0]]);
   const points:number[]=[],uv:number[]=[],indices:number[]=[];
   const n=start.length;
-  for(let row=0;row<=12;row++){
-    const t=row/12,k=t*t*(3-2*t);
+  for(let row=0;row<=18;row++){
+    const t=row/18,k=t*t*(3-2*t);
     for(let j=0;j<n;j++){
       const [x,y,z]=start[j];
       const a=Math.atan2(s*(x-x0),y-.017);
-      const v:V=[x0+s*.473*Math.sin(a),.017+.473*Math.cos(a),6.927];
+      const v:V=[x0+s*EXHAUST.radius*Math.sin(a),.017+EXHAUST.radius*Math.cos(a),EXHAUST.exit];
       points.push(lerp(x,v[0],k),lerp(y,v[1],k),lerp(z,v[2],t));
       uv.push(t,j/n);
       if(!row)continue;
@@ -111,11 +114,15 @@ function shoulder(parent:T.Group,p:ShenyangFinish,edge:Station,i:number){
       else indices.push(b-n,c,b,c,b-n,c-n);
     }
   }
-  mesh(parent,surface(points,uv,indices),p.oxide);
+  mesh(parent,surface(points,uv,indices),p.casing);
+  // Rolled lip and the open annulus ahead of it, down to the petal ring.
+  const {radius,exit}=EXHAUST;
+  ring(parent,p.steel,axis(i,exit),radius-.004,.0055,72);
+  rod(parent,p.dark,axis(i,exit),axis(i,6.80),radius-.009,.472,72,true);
 }
 
 function nozzle(parent:T.Group,p:ShenyangFinish,i:number){
-  const base=group(parent,"jet pipe",axis(i,6.827)),depth=.657,hinge=.18*depth;
+  const base=group(parent,"jet pipe",axis(i,6.70)),depth=.657,hinge=.18*depth;
   const collar=group(base,"exhaust collar");
   const pt=(a:number,r:number,z:number):V=>[Math.sin(a)*r,Math.cos(a)*r,z];
   rod(collar,p.oxide,[0,0,.086],[0,0,hinge],.474,.468,72,true);
@@ -199,7 +206,7 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
     for(const [z0,z1,r0,r1,material] of [
       [2.571,3.604,.365,.333,p.steel],[3.604,4.077,.344,.374,p.blueSteel],
       [4.077,4.945,.382,.379,p.oxide],[4.945,5.391,.385,.411,p.steel],
-      [5.391,6.781,.409,.42,p.dark]] as const){
+      [5.391,6.654,.409,.42,p.dark]] as const){
       rod(engine,material,axis(i,z0),axis(i,z1),r0,r1,48,true);
       for(const z of [z0,z1-.048])ring(engine,p.bright,axis(i,z),lerp(r0,r1,(z-z0)/(z1-z0)),.009,48);
     }
