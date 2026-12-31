@@ -8,6 +8,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {
@@ -162,6 +163,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer asks for the full host name here. That lookup can take
+        # seconds on some machines, and a loopback server has no use for it.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def service_actions(self):
         self.lab.watchdog()
 
