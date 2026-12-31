@@ -48,7 +48,7 @@ inline int tyre_count(const Airframe& spec,int index){
 // Mass on one modelled contact with 75% fuel.
 inline double contact_share(const Airframe& a,int i){
     const auto* leg=gear_leg(a.id,i);
-    const double nose=a.nose_load(a.mass_x_m);
+    const double nose=a.nose_load(loaded_center(a,.75*a.fuel_capacity_kg));
     // A nose wheel set to one side takes weight off the main leg on that side.
     const auto* front=gear_leg(a.id,0);
     const double lean=front?.5*nose*front->axle.x/a.main_y_m:0.;

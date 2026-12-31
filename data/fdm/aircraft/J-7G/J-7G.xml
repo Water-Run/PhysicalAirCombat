@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">43228.51757</izz>
     <emptywt unit="LBS">11794.73103</emptywt>
     <location name="CG" unit="IN">
-      <x>0</x>
+      <x>2.750787402</x>
       <y>0</y>
-      <z>0</z>
+      <z>1.175984252</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
@@ -170,33 +170,33 @@
     </engine>
     <tank type="FUEL" number="0">
       <location unit="IN">
-        <x>4.330708661</x>
-        <y>-56.01259843</y>
-        <z>-0.9448818898</z>
+        <x>-3.384527559</x>
+        <y>-68.76015748</y>
+        <z>-13.38637795</z>
       </location>
-      <capacity unit="LBS">1190.496216</capacity>
-      <contents unit="LBS">892.8721618</contents>
-      <priority>1</priority>
+      <capacity unit="LBS">827.6412456</capacity>
+      <contents unit="LBS">620.7309342</contents>
+      <priority>2</priority>
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
-        <x>4.330708661</x>
-        <y>56.01259843</y>
-        <z>-0.9448818898</z>
+        <x>-3.384527559</x>
+        <y>68.76015748</y>
+        <z>-13.38637795</z>
       </location>
-      <capacity unit="LBS">1190.496216</capacity>
-      <contents unit="LBS">892.8721618</contents>
-      <priority>1</priority>
+      <capacity unit="LBS">827.6412456</capacity>
+      <contents unit="LBS">620.7309342</contents>
+      <priority>2</priority>
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>-3.543307087</x>
+        <x>-11.60397638</x>
         <y>0</y>
-        <z>-0.9448818898</z>
+        <z>3.583858268</z>
       </location>
-      <capacity unit="LBS">2910.101861</capacity>
-      <contents unit="LBS">2182.576396</contents>
-      <priority>2</priority>
+      <capacity unit="LBS">3635.811801</capacity>
+      <contents unit="LBS">2726.858851</contents>
+      <priority>1</priority>
     </tank>
   </propulsion>
   <flight_control name="AirCombat actuators">

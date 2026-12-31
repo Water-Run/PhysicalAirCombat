@@ -110,8 +110,9 @@ export function tridentInterior(parts:T.Group[],p:TridentPaint,hull:Station[],pl
   rod(fin,p.wall,[0,1.492,11.959],[0,4.37,13.183],.089,.052,16);
   for(const [name,index,center,half] of units["Trident-1E"]){
     const key=String(name),extent=half as V;
+    if(key.startsWith("tank"))continue;
     const holder=group(inside(Number(index)),key,center as V);
-    const paint=key.startsWith("tank")?p.cream:key.startsWith("hydraulic")?p.brass:p.steel;
+    const paint=key.startsWith("hydraulic")?p.brass:p.steel;
     box(holder,paint,[0,0,0],extent.map(v=>2*v) as V,.027);
     for(const phase of [-.614,.614]){
       box(holder,p.wall,[phase*extent[0],0,0],[.035,extent[1]*2+.012,extent[2]*2+.023],.009);

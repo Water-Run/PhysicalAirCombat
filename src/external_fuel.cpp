@@ -203,7 +203,7 @@ void AircraftSlot::external_fuel(const DamageEffects& damage){
     double room=0.;
     for(int i=0;i<3;++i){
         if(structure.part(i==2?Keel:RootL+i).detached)continue;
-        const double limit=spec.fuel_capacity_kg*(i==2?.55:.225);
+        const double limit=spec.fuel_capacity_kg*fuel_tanks(spec).tank[i].share;
         free[i]=std::max(0.,limit-f.tanks_kg[i])*saturate(damage.fuel_path[i]);
         room+=free[i];
     }
