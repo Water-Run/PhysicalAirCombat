@@ -59,7 +59,8 @@ void lug_support(){
         const double lo=plan.ribs[0].span,hi=plan.ribs[plan.division].span;
         const int row=int((x-lo)/(hi-lo)*(span_cells/2));
         double reference=0.;
-        for(int first:{2,4,5}){
+        // The pylon fittings cover chord cells 1 to 4. Keep all of them, one, none.
+        for(int first:{1,4,5}){
             Structure s(a);
             s.station(station,84.);
             s.station(station^1,84.);
@@ -74,7 +75,7 @@ void lug_support(){
             if(!p.detached){
                 f.nz=1.;
                 s.update(f,{},{});
-                if(first==2){
+                if(first==1){
                     test(p.mount>.99,"damage away from the bearing affected it");
                     reference=p.load_factor;
                 }else{
@@ -84,7 +85,7 @@ void lug_support(){
                 Structure::Bearing bearing;
                 const Vec force{0.,.5*s.station_strength(station),0.};
                 const double share=s.contact_limit(id,a.stations[station],force,bearing);
-                test((first==2 && share==1. && !p.detached) ||
+                test((first==1 && share==1. && !p.detached) ||
                      (first==4 && share>0. && share<1. && p.detached),
                      "reaction ignored the surviving lug area");
             }

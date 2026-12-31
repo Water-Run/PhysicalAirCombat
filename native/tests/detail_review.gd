@@ -85,6 +85,14 @@ func run(models:Array)->void:
                 await shoot("under",Vector3(0.,-.47,.38),Vector3(.01,-10.,-.35),38.)
                 await shoot("rack",Vector3(1.55,-.45,.52),Vector3(2.84,-3.2,-4.14),38.)
                 await shoot("belly",Vector3(0.,-.7,-.52),Vector3(-2.9,-1.31,-5.71),33.)
+                # Every mount, from the front quarter below and square from the side.
+                var seen:={}
+                for at in data.get("stations",[]):
+                    if at[0]<=0. or seen.has(snappedf(at[2],.4)):continue
+                    seen[snappedf(at[2],.4)]=true
+                    var hook:=Vector3(at[0],at[1],at[2])
+                    await shoot("mount%d"%seen.size(),hook,Vector3(2.9,-1.5,-3.6),42.)
+                    await shoot("mount%d-side"%seen.size(),hook,Vector3(6.4,-.7,.3),40.)
                 for side in [-1.,1.]:
                     var suffix:="-l" if side<0. else "-r"
                     await shoot("well"+suffix,Vector3(side*.73,-.07,.5),Vector3(side*3.45,.77,-1.62),29.)

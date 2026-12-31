@@ -154,9 +154,14 @@ def racks(name, a):
     if name=="F-15C":
         # Two launch rails under each wing plus the fore and aft
         # fuselage pairs. Preserve indices 0..5 of existing loadouts.
-        rows[0]=[2.871,-.629,.348]
-        rows[1]=[3.537,-.619,.348]
-        rows.append([2.042,-.951,-2.004])
+        # Read off in-flight photographs. One pylon at 3.204 m carries a
+        # rail on each cheek and the round reaches two metres ahead of the
+        # leading edge. The fuselage pairs lie nose to tail in the lower
+        # outer corner of the nacelle.
+        rows[0]=[2.871,-.24,-1.35]
+        rows[1]=[3.537,-.24,-1.35]
+        rows[2]=[1.765,-.785,1.63]
+        rows.append([1.765,-.785,-2.15])
     result = [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
     if name=="F-CK-1A":
         # The two belly rails are fore and aft, not a lateral pair.

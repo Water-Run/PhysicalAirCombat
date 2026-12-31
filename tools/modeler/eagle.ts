@@ -346,7 +346,7 @@ export class Eagle {
     bulb(tip,p.plain,[-s*.014,0,0],[.018,.025,.076],20);
     const l=group(tip,"lamp",[-s*.008,.005,-.018]);
     bulb(l,i?p.starboard:p.port,[0,0,0],[.016,.018,.054],16);
-    // A common wing pylon carries two outboard launch rails. The
+    // One pylon under each wing carries a launch rail on either cheek. The
     // fuselage launchers use their own body axes and never flex with a wing.
     for(let j=0;j<spec.stations.length/2;j++){
       const index=2*j+i,at=spec.stations[index] as V;
@@ -356,59 +356,100 @@ export class Eagle {
       rack.userData.followsWing=j<2;
       const store=group(rack,"store");
       store.userData.slot=index;
-      if(j<2){
-        const toward=s*(j?-.333:.333);
-        // Each half shares the centre shear web without duplicating the
-        // moving store or letting the outer rail hang from an empty slot.
-        const x=toward*.792;
-        const fairing:Station[]=[[-.988,.008,.084,.26,x],[-.625,.052,.063,.507,x],
-          [-.26,.064,.066,.587,x],[.54,.064,.086,.649,x],[1.075,.023,.329,.66,x]];
-        const half=loft(rack,p.plain,fairing,16);
-        half.name="pylon cheek";
-        // Both ends are exposed below the wing. Give the returns their
-        // own planar normals so the longitudinal coating stays smooth.
-        for(const aft of [false,true]){
-          const row=fairing[aft?fairing.length-1:0];
-          const v=[x,(row[2]+row[3])*.5,row[0]],uv=[.5,.5],index:number[]=[];
-          for(let i=0;i<16;i++){
-            const a=tau*(i/16-.5);
-            v.push(...sectionPoint(row,a));uv.push(.5+.5*Math.sin(a),.5+.5*Math.cos(a));
-            const next=1+(i+1)%16;
-            if(aft)index.push(0,next,i+1);else index.push(0,i+1,next);
-          }
-          mesh(rack,surface(v,uv,index),p.plain);
-        }
-        box(rack,p.steel,[toward*.415,.109,0],[.29,.091,1.162],.017);
-        for(const dz of [-.478,.383]){
-          rod(rack,p.darkMetal,[0,.097,dz],[x,.321,dz+.03],.032,.025,10);
-          box(rack,p.frame,[0,.079,dz],[.106,.044,.144],.008);
-        }
-        box(rack,p.strut,[0,.104,.005],[.094,.058,1.795],.009);
-      }else{
-        // The forward and aft conformal stations are offset differently.
-        // Intersect each shoe with its own installed nacelle section.
-        const datum=nacelle(s),inward=-s*.104;
-        const root=(z:number):V=>{
-          const [,w,b,t,c=0,n=1]=station(datum,at[2]+z);
-          const cy=.5*(t+b),r=.5*(t-b),dx=at[0]-c,dy=at[1]-cy;
-          const exponent=2/n;
-          const fraction=.96/Math.pow(Math.pow(Math.abs(dx/w),exponent)+Math.pow(Math.abs(dy/r),exponent),1/exponent);
-          return [(fraction-1)*dx,(fraction-1)*dy,z];
-        };
-        box(rack,p.steel,[inward,.074,.073],[.102,.077,1.634],.014);
-        for(const z of [-.523,.56]){
-          const a=root(z);
-          const foot:V=[inward,.096,z];
-          box(rack,p.frame,foot,[.156,.113,.21],.017);
-          rod(rack,p.plain,foot,a,.081,.103,16);
-          rod(rack,p.steel,[inward,.103,z-.117],root(z-.218),.023,.042,12);
-          rod(rack,p.darkMetal,[inward,.103,z+.088],root(z+.127),.029,.048,12);
-          rod(rack,p.strut,[0,.043,z],foot,.031,.036);
-        }
-        const lug=root(.02);
-        rod(rack,p.frame,[inward,.104,.02],lug,.056,.071,14);
+      if(j<2)this.wingPylon(rack,at,s*(Math.abs(spec.stations[0][0])+Math.abs(spec.stations[2][0]))*.5);
+      else{
+        // Fins stand clear of the nacelle floor and wall when they lie flat
+        // and upright, as on the aircraft.
+        store.rotation.z=Math.PI*.25;
+        this.cornerLauncher(rack,at,s);
       }
       this.animate.push(state=>{store.visible=!!(state.stores[i]&(1<<j));});
+    }
+  }
+
+  // Half of the pylon, cut on its centre plane. Both halves share the wing
+  // station of that plane, so they bend as one body, and each half stays
+  // with its own rail if the other is torn off.
+  wingPylon(rack:T.Group,at:V,centre:number){
+    const p=this.p,x=centre-at[0],away=Math.sign(-x);
+    rack.userData.pylon_station=centre;
+    const row=(z:number,w:number,b:number,t:number):Station=>[z-at[2],w,b-at[1],t-at[1],x,.42];
+    const body=[row(-1.95,.012,-.335,-.235),row(-1.83,.038,-.372,-.176),row(-1.52,.062,-.396,-.043),
+      row(-1.1,.076,-.402,.135),row(-.72,.081,-.402,.286),row(.4,.083,-.402,.282),
+      row(1.55,.08,-.396,.274),row(2.2,.06,-.368,.268),row(2.64,.026,-.33,.262)];
+    const range:[number,number]=away>0?[0,Math.PI]:[-Math.PI,0];
+    loft(rack,p.plain,body,28,range).name="pylon cheek";
+    const v:number[]=[],uv:number[]=[],index:number[]=[];
+    body.forEach(([z,,b,t],k)=>{
+      v.push(x,b,z,x,t,z);uv.push(k/8,0,k/8,1);
+      if(!k)return;
+      const n=2*k;
+      if(away>0)index.push(n-2,n-1,n,n-1,n+1,n);else index.push(n-2,n,n-1,n-1,n,n+1);
+    });
+    mesh(rack,surface(v,uv,index),p.plain);
+    for(const aft of [false,true]){
+      const edge=body[aft?body.length-1:0],mid=(edge[2]+edge[3])*.5;
+      const c:number[]=[x,mid,edge[0]],w=[.5,.5],f:number[]=[];
+      for(let k=0;k<=14;k++){
+        const a=lerp(...range,k/14);
+        c.push(...sectionPoint(edge,a));w.push(.5+.5*Math.sin(a),.5+.5*Math.cos(a));
+        if(k)f.push(...(aft?[0,k+1,k]:[0,k,k+1]));
+      }
+      mesh(rack,surface(c,w,f),p.plain);
+    }
+    // Adapter on the cheek, then the rail. Panel, bolts and hangers are
+    // placed from the photographs, their depth is fitted to the round.
+    const wall=Math.abs(x)-.078,to=Math.sign(x);
+    // The adapter grows out of the cheek and runs back into it.
+    const shoe=(z:number,inner:number,h:number):Station=>[z,(wall-inner)*.5,.012-h,.012+h,to*(wall+inner)*.5,.34];
+    loft(rack,p.plain,[shoe(-.5,wall-.004,.018),shoe(-.31,.2,.047),shoe(-.2,.162,.058),
+      shoe(.66,.162,.058),shoe(.8,.2,.047),shoe(1.02,wall-.004,.018)],24);
+    box(rack,p.plain,[to*.13,.004,.17],[.076,.086,2.42],.011);
+    box(rack,p.steel,[to*.0955,.004,.17],[.009,.052,2.36],.003);
+    bulb(rack,p.plain,[to*.13,.004,-1.04],[.037,.042,.15],16);
+    for(const z of [-.52,.61]){
+      box(rack,p.strut,[to*.08,.004,z],[.03,.026,.074],.004);
+      for(const y of [-.031,.055])rod(rack,p.steel,[to*(wall-.004),y,z+.16],[to*(wall-.016),y,z+.16],.011,.011,8);
+    }
+  }
+
+  // The launcher fills the space between the round and the rolled lower
+  // corner of the nacelle. Its inner edge follows the hull at every section.
+  cornerLauncher(rack:T.Group,at:V,s:number){
+    const p=this.p,datum=smoothLoft(nacelle(s),4),r=.104;
+    const hull=(x:number,y:number,z:number,sink:number):V=>{
+      const [,w,b,t,c=0,n=1]=station(datum,at[2]+z);
+      const cy=.5*(t+b),h=.5*(t-b),dx=at[0]+x-c,dy=at[1]+y-cy,e=2/n;
+      const k=sink/Math.pow(Math.pow(Math.abs(dx/w),e)+Math.pow(Math.abs(dy/h),e),1/e);
+      return [c+dx*k-at[0],cy+dy*k-at[1],z];
+    };
+    const spread=[-.56,-.3,0,.3,.56],corner=s>0?Math.PI*.75:Math.PI*.25;
+    const length=[-.86,-.76,-.5,-.25,0,.25,.5,.76,.86];
+    const v:number[]=[],uv:number[]=[],index:number[]=[],wide=2*spread.length;
+    length.forEach((z,k)=>{
+      // Both ends run out into the skin.
+      const lift=k===0||k===length.length-1?.12:1;
+      const outer=spread.map(a=>[Math.cos(corner+a)*r,Math.sin(corner+a)*r] as [number,number]);
+      const base=outer.map(([x,y])=>hull(x,y,z,.985));
+      const face=outer.map(([x,y],m):V=>[lerp(base[m][0],x,lift),lerp(base[m][1],y,lift),z]);
+      for(const q of [...face,...base.reverse()]){v.push(...q);uv.push(k/(length.length-1),q[1]);}
+      if(!k)return;
+      for(let m=0;m<wide;m++){
+        const n=(m+1)%wide,a=(k-1)*wide,b=k*wide;
+        index.push(a+m,b+m,a+n,a+n,b+m,b+n);
+      }
+    });
+    const body=surface(v,uv,index).toNonIndexed();
+    body.computeVertexNormals();
+    mesh(rack,body,p.plain).name="corner launcher";
+    const u=[Math.cos(corner),Math.sin(corner)],side=[-u[1],u[0]];
+    for(const z of [-.62,.62]){
+      // Ejector foot and its two sway pads.
+      rod(rack,p.strut,[u[0]*(r-.012),u[1]*(r-.012),z],[u[0]*(r+.05),u[1]*(r+.05),z],.027,.036,14);
+      for(const q of [-1,1]){
+        const pad=(d:number,l:number):V=>[u[0]*d+side[0]*q*l,u[1]*d+side[1]*q*l,z+.07];
+        rod(rack,p.steel,pad(r*.86,.056),pad(r+.055,.05),.012,.017,10);
+      }
     }
   }
 

@@ -305,6 +305,7 @@ public:
     void hit(int part, Impact impact);
     void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.);
     Vec station_point(int index) const;
+    double rack_setback(int index) const; // from a mount back to its fittings on the spar
     double cowl(int side) const {return intake_.at(side);}
     double brake() const {return speed_brake_;}
     double tail_displacement() const {return tail_displacement_m_;}
