@@ -89,7 +89,7 @@
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-338.8346457</x>
+        <x>-335.7165354</x>
         <y>0</y>
         <z>-122.519685</z>
       </location>
@@ -107,8 +107,8 @@
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>46.20472441</x>
-        <y>-86.37795276</y>
+        <x>45.77952756</x>
+        <y>-85.80708661</y>
         <z>-122.519685</z>
       </location>
       <static_friction>0.83</static_friction>
@@ -125,8 +125,8 @@
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>46.20472441</x>
-        <y>86.37795276</y>
+        <x>45.77952756</x>
+        <y>85.80708661</y>
         <z>-122.519685</z>
       </location>
       <static_friction>0.83</static_friction>

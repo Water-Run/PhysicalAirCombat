@@ -24,6 +24,14 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 | `unsourced` | 程序里有数值，但没有记录出处 |
 | `missing` | 还没有数据 |
 
+## 轮位
+
+`gear.csv` 给每型登记四项公开值：`wheelbase`（前后轮距）、`wheel_track`（主轮距，取支柱中心，不是最外侧机轮的总宽）、`nose_to_main`（机头到主轮）和 `parked_height`（停机总高）。查不到的写 `missing`。
+
+前三项由 `tools/wheel_stations.py` 与 `data/fleet.json` 比较。差值超过 0.06 米就登记在 `wheel_stations.json`，只减不增。`python3 tools/wheel_stations.py report` 逐型列出公开值、现值和差值。
+
+`nose_static_share` 是前轮承重比例，来自 `data/fleet.csv` 的 `nose_load` 列，它决定重心在前后轮之间的位置。美军道面设计表给的主轮承重通常取重心最靠后的情况；手册给出允许范围时取中点。
+
 ## 检查
 
 `python3 tools/traits.py check` 检查格式、出处、读取处和数值一致性，并统计两型以上数值相同又没有公开或实拍依据的项目。统计结果不得超过 `limits.json`。修好一批后运行 `python3 tools/traits.py tighten`，把上限降到当前值，之后不能再回升。

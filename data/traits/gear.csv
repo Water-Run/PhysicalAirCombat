@@ -12,6 +12,10 @@ F-20,gear,main_retract_deg,"[3.44, 88.2, 0]",deg,unsourced,,tools/gear.py#retrac
 F-20,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 F-20,gear,main_tyre_pressure,,bar,missing,,,
 F-20,gear,static_compression,0.254,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-20,gear,wheelbase,,m,missing,,,公开资料未查到
+F-20,gear,wheel_track,,m,missing,,,公开资料未查到
+F-20,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-20,gear,parked_height,,m,missing,,,公开资料未查到
 F-5E,gear,moving_speed_limit,133.8,m/s,published,T.O. 1F-5E-1，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,include/aircombat/jack.hpp#return 133.8;,260 KIAS，放起落架的最大表速。作动筒按 2 g 和此速度的风载定大小
 F-5E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-20,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -22,6 +26,10 @@ F-5E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 F-5E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-5E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-5E,gear,static_compression,0.252,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-5E,gear,wheelbase,5.182,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-44，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,E 型一行 17.0 英尺
+F-5E,gear,wheel_track,3.81,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-44，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,12.5 英尺；TSC 13-2 第 194 页 150 英寸。旧值缩短了 0.17 米
+F-5E,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-5E,gear,parked_height,4.084,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-44，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,13.4 英尺
 MiG-29A,gear,moving_speed_limit,190.3,m/s,published,GAF T.O. 1F-MIG29-1 第 5 章，转引自 https://forum.dcs.world/topic/379055-landing-gear-damage-model-too-weak/ ，未见原页,include/aircombat/jack.hpp#return 190.3;,370 KIAS，收放起落架的最大表速。作动筒按 2 g 和此速度的风载定大小
 MiG-29A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-5E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -37,6 +45,10 @@ MiG-29A,gear,main_wheel_width,0.29,m,unsourced,,data/gear/MiG-29A.json#legs.1.wh
 MiG-29A,gear,main_retract_deg,"[90.0, 17.72, -90]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 MiG-29A,gear,main_oleo_stroke,0.33,m,unsourced,,data/gear/MiG-29A.json#legs.1.oleo.stroke_m,
 MiG-29A,gear,main_tyre_pressure,11.5,bar,unsourced,,data/gear/MiG-29A.json#legs.1.oleo.tyre_bar,
+MiG-29A,gear,wheelbase,,m,missing,,,公开资料未查到
+MiG-29A,gear,wheel_track,,m,missing,,,公开资料未查到
+MiG-29A,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-29A,gear,parked_height,,m,missing,,,公开资料未查到
 B707-320B,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B707-320B,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-29A,gear,static_compression,0.31,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
@@ -46,6 +58,11 @@ B707-320B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 B707-320B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B707-320B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 B707-320B,gear,static_compression,0.46,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B707-320B,gear,wheelbase,17.98,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,
+B707-320B,gear,wheel_track,6.73,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,
+B707-320B,gear,nose_to_main,23.29,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,机头到前轮 5.31 加前后轮距 17.98
+B707-320B,gear,parked_height,12.83,m,published,波音 D6-58322 第 15 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,空重时；最大停机重量时 12.75
+B707-320B,gear,nose_static_share,0.077,1,published,波音 D6-58322 第 120 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,tools/fleet.py#nose_load,波音给的是允许重心范围，取两端的中点。主轮承重 88.7%–96%。TSC 13-3 第 108 页给 92.07%
 B737-800,gear,moving_speed_limit,120.9,m/s,published,http://www.b737.org.uk/limitations.htm,include/aircombat/jack.hpp#return 120.9;,235 kt，收起落架的最大表速；放起落架为 270 kt。作动筒按 2 g 和此速度的风载定大小
 B737-800,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B707-320B,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -60,6 +77,11 @@ B737-800,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract
 B737-800,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 B737-800,gear,main_tyre_pressure,,bar,missing,,,
 B737-800,gear,static_compression,0.418,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B737-800,gear,wheelbase,15.6,m,published,波音 D6-58325-6 第 38 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,
+B737-800,gear,wheel_track,5.72,m,published,波音 D6-58325-6 第 38 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,
+B737-800,gear,nose_to_main,19.69,m,published,波音 D6-58325-6 第 38 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,模型外形的机头尖在前轮前 4.09 米，与手册一致；fleet.json 的 nose_m 又多出 0.5 米
+B737-800,gear,parked_height,12.62,m,published,波音 D6-58325-6 第 45 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,空重时；最大滑行重量时 12.37
+B737-800,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,本型允许范围的中点是 0.076，出处同前后轮距所列手册 7.4 节，重导模型时改
 B747-400,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B747-400,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B737-800,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -68,6 +90,11 @@ B747-400,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 B747-400,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B747-400,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 B747-400,gear,static_compression,0.544,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B747-400,gear,wheelbase,25.6,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,到四条主起的几何中心。到翼下主起 24.07，机身主起再靠后 3.07
+B747-400,gear,wheel_track,11,m,published,波音 D6-58326-1 Rev F 7.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,翼下主起。机身主起 3.84，程序每侧只有一个主轮触地点
+B747-400,gear,nose_to_main,33.35,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,机头到前轮 7.75
+B747-400,gear,parked_height,19.51,m,published,波音 D6-58326-1 Rev F 2.3 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,最大值；最小值 18.80
+B747-400,gear,nose_static_share,0.0763,1,published,波音 D6-58326-1 Rev F 7.4 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,tools/fleet.py#nose_load,波音给的是允许重心范围，取两端的中点。主轮承重 88.4%–96.35%，道面计算用 93.33%
 A320-214,gear,moving_speed_limit,113.2,m/s,published,EASA.A.064 第 63 版 PDF 第 46 页，https://www.easa.europa.eu/en/downloads/16507/en,include/aircombat/jack.hpp#return 113.2;,220 kt，收起落架的最大表速；放起落架为 250 kt。作动筒按 2 g 和此速度的风载定大小
 A320-214,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B747-400,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -77,6 +104,11 @@ A320-214,gear,nose_oleo_stroke,0.43,m,published,空客 A320 AC，https://mediaas
 A320-214,gear,main_oleo_stroke,0.4699,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-9-0-991-011,data/fleet.json#strut_stroke_m.1,全伸到全压缩
 A320-214,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A320-214,gear,static_compression,0.464,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A320-214,gear,wheelbase,12.65,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-108，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表 41.5 英尺
+A320-214,gear,wheel_track,7.59,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-108，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表 24.9 英尺
+A320-214,gear,nose_to_main,17.71,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-108，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表 58.1 英尺
+A320-214,gear,parked_height,11.67,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-108，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表 38.3 英尺
+A320-214,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 A340-313,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 A340-313,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A320-214,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -90,6 +122,11 @@ A340-313,gear,main_wheel_width,0.53,m,unsourced,,data/gear/A340-313.json#legs.1.
 A340-313,gear,main_retract_deg,"[0, 76.5, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 A340-313,gear,main_oleo_stroke,0.62,m,unsourced,,data/gear/A340-313.json#legs.1.oleo.stroke_m,
 A340-313,gear,main_tyre_pressure,14.2,bar,unsourced,,data/gear/A340-313.json#legs.1.oleo.tyre_bar,
+A340-313,gear,wheelbase,25.375,m,published,TSC 13-3（2013-12）PDF 第 27 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf,,到翼下主起 83.25 英尺
+A340-313,gear,wheel_track,10.683,m,published,TSC 13-3（2013-12）PDF 第 27 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf,,35.05 英尺
+A340-313,gear,nose_to_main,,m,missing,,,公开资料未查到
+A340-313,gear,parked_height,17.04,m,published,TSC 13-3（2013-12）PDF 第 27 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf,,55.89 英尺
+A340-313,gear,nose_static_share,0.120497,1,unsourced,,tools/fleet.py#nose_load,由原有主起转轴位置换算
 C-130H,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 C-130H,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A340-313,gear,static_compression,0.572,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
@@ -99,6 +136,11 @@ C-130H,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 C-130H,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 C-130H,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 C-130H,gear,static_compression,0.414,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+C-130H,gear,wheelbase,9.69,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-13，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,31.8 英尺；TSC 13-2 第 180 页 381.6 英寸
+C-130H,gear,wheel_track,4.359,m,published,TSC 13-2（2013-12）PDF 第 180 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,171.6 英寸
+C-130H,gear,nose_to_main,13.29,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-13，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表全长 99.5 英尺，比本型 97.75 英尺多 0.53 米，差别在机头还是机尾未注明
+C-130H,gear,parked_height,11.67,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-13，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,38.3 英尺
+C-130H,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-100D,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-100D,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 C-130H,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -107,6 +149,11 @@ F-100D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-100D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-100D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-100D,gear,static_compression,0.263,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-100D,gear,wheelbase,4.48,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-47，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,14.7 英尺，图名为 F-100，未分改型
+F-100D,gear,wheel_track,3.871,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-47，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,12.7 英尺
+F-100D,gear,nose_to_main,8.5,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-47，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,27.9 英尺。原表全长 57.6 英尺，本型 54.2 英尺，起点在空速管尖还是机头未注明
+F-100D,gear,parked_height,4.94,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-47，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,16.2 英尺
+F-100D,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-104G,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-104G,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-100D,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -115,6 +162,11 @@ F-104G,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-104G,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-104G,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-104G,gear,static_compression,0.256,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-104G,gear,wheelbase,4.602,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-49，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,15.1 英尺
+F-104G,gear,wheel_track,2.682,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-49，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,8.8 英尺
+F-104G,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-104G,gear,parked_height,4.115,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-49，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,13.5 英尺
+F-104G,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-105D,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-105D,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-104G,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -123,6 +175,11 @@ F-105D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-105D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-105D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-105D,gear,static_compression,0.324,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+F-105D,gear,wheelbase,6.431,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-50，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,21.1 英尺，D 型一行
+F-105D,gear,wheel_track,5.273,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-50，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,17.3 英尺
+F-105D,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-105D,gear,parked_height,6.005,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-50，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,19.7 英尺
+F-105D,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-111F,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-111F,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-105D,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -131,6 +188,11 @@ F-111F,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-111F,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-111F,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-111F,gear,static_compression,0.373,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+F-111F,gear,wheelbase,7.315,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-52，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,24.0 英尺
+F-111F,gear,wheel_track,3.048,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-52，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,10.0 英尺
+F-111F,gear,nose_to_main,14.69,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-52，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,48.2 英尺。原表全长 75.5 英尺，比本型多 0.61 米，起点是否为空速管尖未注明
+F-111F,gear,parked_height,5.21,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-52，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,17.1 英尺
+F-111F,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-15C,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-15C,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-111F,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -150,6 +212,11 @@ F-15C,gear,nose_wheel_radius_reference,0.2794,m,published,Derco/Michelin F-15 �
 F-15C,gear,nose_wheel_width_reference,0.1676,m,published,Derco/Michelin F-15 轮胎页，https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/derco-aerospace/Michelin_Sell_Sheets.pdf#page=3,,程序现用 0.156
 F-15C,gear,static_compression,0.275,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推。照片平差的主轮轴落差 0.23–0.24 m（只含支柱）用于核对
 F-15C,gear,retract_reference_s,,s,missing,,,没有查到公开的收放时间，计算值无检验值
+F-15C,gear,wheelbase,5.425,m,published,TSC 13-2（2013-12）PDF 第 211 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,213.6 英寸；ETL 图 C-45 为 17.8 英尺
+F-15C,gear,wheel_track,2.743,m,published,TSC 13-2（2013-12）PDF 第 211 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,108 英寸
+F-15C,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-15C,gear,parked_height,5.73,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-45，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,18.8 英尺
+F-15C,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-16C,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-16C,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-15C,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -158,6 +225,11 @@ F-16C,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-16C,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-16C,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-16C,gear,static_compression,0.262,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-16C,gear,wheelbase,4.023,m,published,TSC 13-2（2013-12）PDF 第 225 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,158.4 英寸
+F-16C,gear,wheel_track,2.377,m,published,TSC 13-2（2013-12）PDF 第 225 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,93.6 英寸
+F-16C,gear,nose_to_main,9.39,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-46，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,30.8 英尺，原表全长比本型多 0.06 米
+F-16C,gear,parked_height,5.09,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-46，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,16.7 英尺
+F-16C,gear,nose_static_share,0.167,1,published,TSC 13-2（2013-12）PDF 第 225 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,tools/fleet.py#nose_load,主轮合计 83.30%
 F-14B,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-14B,gear,wheel_speed,0.31,m/s,fitted,用 F-14A 手册的 9 s 标定，NAVAIR 01-F14A-1（1972-06-01）第 1-173 页，转引自 https://forum.dcs.world/topic/377747-landing-gear-retractionextension-times-too-slow,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度
 F-16C,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -167,6 +239,11 @@ F-14B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用�
 F-14B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-14B,gear,static_compression,0.28,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
 F-14B,gear,retract_reference_s,9,s,published,NAVAIR 01-F14A-1（1972-06-01）第 1-173 页，转引自 https://forum.dcs.world/topic/377747-landing-gear-retractionextension-times-too-slow,,F-14A 的正常过渡时间，1995 年以后的版本已删去。全机队共用的机轮线速度 0.31 m/s 只用这一个数标定
+F-14B,gear,wheelbase,7.023,m,published,TSC 13-2（2013-12）PDF 第 200 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,276.5 英寸，原表只写 F-14
+F-14B,gear,wheel_track,5.004,m,published,TSC 13-2（2013-12）PDF 第 200 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,197.0 英寸
+F-14B,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-14B,gear,parked_height,4.88,m,published,TSC 13-2（2013-12）PDF 第 200 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,16.0 英尺
+F-14B,gear,nose_static_share,0.17,1,published,TSC 13-2（2013-12）PDF 第 200 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,tools/fleet.py#nose_load,主轮合计 83.0%
 F-4E,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-4E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-14B,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -175,6 +252,11 @@ F-4E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 F-4E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-4E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-4E,gear,static_compression,0.272,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-4E,gear,wheelbase,7.102,m,published,TSC 13-2（2013-12）PDF 第 188 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,279.6 英寸；ETL 图 C-43 为 23.3 英尺
+F-4E,gear,wheel_track,5.456,m,published,TSC 13-2（2013-12）PDF 第 188 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,214.8 英寸
+F-4E,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-4E,gear,parked_height,5,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-43，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,16.4 英尺
+F-4E,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,TSC 13-2 第 188 页给主轮 90%，整数且未说明重心，不采用
 F-5A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-5A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-4E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -189,6 +271,10 @@ F-5A,gear,main_retract_deg,"[3.44, 90, 0]",deg,unsourced,,tools/gear.py#retract.
 F-5A,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 F-5A,gear,main_tyre_pressure,,bar,missing,,,
 F-5A,gear,static_compression,0.253,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-5A,gear,wheelbase,4.67,m,published,俄文维基《Northrop F-5》版本 155209681，https://ru.wikipedia.org/w/index.php?oldid=155209681,,
+F-5A,gear,wheel_track,3.35,m,published,俄文维基《Northrop F-5》版本 155209681，https://ru.wikipedia.org/w/index.php?oldid=155209681,,
+F-5A,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-5A,gear,parked_height,,m,missing,,,公开资料未查到
 A-7E,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 A-7E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-5A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -197,6 +283,11 @@ A-7E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 A-7E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-7E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A-7E,gear,static_compression,0.304,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A-7E,gear,wheelbase,4.785,m,fitted,ETL 1110-3-394（1991-09）附录 C 图 C-39，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,原表为同机体的 A-7D/K，D 型 15.7 英尺，不是 E 型专值
+A-7E,gear,wheel_track,2.896,m,fitted,ETL 1110-3-394（1991-09）附录 C 图 C-39，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,同上，9.5 英尺
+A-7E,gear,nose_to_main,7.833,m,fitted,ETL 1110-3-394（1991-09）附录 C 图 C-39，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,同上，25.7 英尺，全长与本型相同
+A-7E,gear,parked_height,4.907,m,fitted,ETL 1110-3-394（1991-09）附录 C 图 C-39，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,同上，16.1 英尺
+A-7E,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 A-4E,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 A-4E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A-7E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -205,6 +296,11 @@ A-4E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 A-4E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-4E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A-4E,gear,static_compression,0.26,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A-4E,gear,wheelbase,,m,missing,,,公开资料未查到
+A-4E,gear,wheel_track,2.37,m,published,GlobalSecurity A-4 规格页，https://www.globalsecurity.org/military/systems/aircraft/a-4-specs.htm,,只读到搜索摘录，未打开原页，也未分改型
+A-4E,gear,nose_to_main,,m,missing,,,公开资料未查到
+A-4E,gear,parked_height,,m,missing,,,公开资料未查到
+A-4E,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 A-10A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 A-10A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A-4E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -213,6 +309,11 @@ A-10A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 A-10A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,static_compression,0.318,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A-10A,gear,wheelbase,5.41,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,213 英寸
+A-10A,gear,wheel_track,5.258,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,207 英寸
+A-10A,gear,nose_to_main,8.352,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-40，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,27.4 英尺，全长与本型相同
+A-10A,gear,parked_height,4.47,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-40，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,14.7 英尺
+A-10A,gear,nose_static_share,0.0914,1,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,tools/fleet.py#nose_load,主轮合计 90.86%
 B-36J,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B-36J,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A-10A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -221,6 +322,11 @@ B-36J,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 B-36J,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-36J,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 B-36J,gear,static_compression,0.476,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B-36J,gear,wheelbase,,m,missing,,,公开资料未查到
+B-36J,gear,wheel_track,,m,missing,,,公开资料未查到
+B-36J,gear,nose_to_main,,m,missing,,,公开资料未查到
+B-36J,gear,parked_height,,m,missing,,,公开资料未查到
+B-36J,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 B-47E,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B-47E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B-36J,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -229,6 +335,11 @@ B-47E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 B-47E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-47E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 B-47E,gear,static_compression,0.418,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B-47E,gear,wheelbase,,m,missing,,,公开资料未查到
+B-47E,gear,wheel_track,,m,missing,,,公开资料未查到
+B-47E,gear,nose_to_main,,m,missing,,,公开资料未查到
+B-47E,gear,parked_height,,m,missing,,,公开资料未查到
+B-47E,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 B-52H,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B-52H,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B-47E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -242,6 +353,11 @@ B-52H,gear,main_wheel_width,0.4064,m,unsourced,,data/gear/B-52H.json#legs.1.whee
 B-52H,gear,main_retract_deg,"[-89.5, 15.32, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 B-52H,gear,main_oleo_stroke,0.449,m,unsourced,,data/gear/B-52H.json#legs.1.oleo.stroke_m,
 B-52H,gear,main_tyre_pressure,17.24,bar,unsourced,,data/gear/B-52H.json#legs.1.oleo.tyre_bar,
+B-52H,gear,wheelbase,15.164,m,published,TSC 13-2（2013-12）PDF 第 52 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,前后两组主轮 597 英寸
+B-52H,gear,wheel_track,2.515,m,published,TSC 13-2（2013-12）PDF 第 52 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,99 英寸；ETL 图 C-2 为 8.3 英尺
+B-52H,gear,nose_to_main,28.042,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-2，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,92.0 英尺，原表全长 160.4 英尺，比本型长 0.38 米
+B-52H,gear,parked_height,,m,missing,,,公开资料未查到
+B-52H,gear,nose_static_share,0.469995,1,unsourced,,tools/fleet.py#nose_load,前后两组主轮跨在参考重心两侧，由原有轮位换算
 B-1B,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B-1B,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B-52H,gear,static_compression,0.437,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
@@ -251,6 +367,11 @@ B-1B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 B-1B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,static_compression,0.478,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B-1B,gear,wheelbase,17.216,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,677.8 英寸
+B-1B,gear,wheel_track,4.42,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,174 英寸；ETL 图 C-1 为 14.5 英尺
+B-1B,gear,nose_to_main,,m,missing,,,公开资料未查到
+B-1B,gear,parked_height,10.24,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,33.6 英尺
+B-1B,gear,nose_static_share,0.07,1,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,tools/fleet.py#nose_load,主轮合计 93.0%
 U-2S,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 U-2S,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B-1B,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -259,6 +380,11 @@ U-2S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 U-2S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 U-2S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 U-2S,gear,static_compression,0.307,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+U-2S,gear,wheelbase,6.655,m,published,TSC 13-2（2013-12）PDF 第 383 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,前面的主起到尾轮 262 英寸。实机是自行车式，主起在前并承重 92.8%，尾轮 7.2%。程序按前三点摆，前后承重正好相反，等接地模型支持主起在前再改
+U-2S,gear,wheel_track,,m,missing,,,公开资料未查到
+U-2S,gear,nose_to_main,,m,missing,,,公开资料未查到
+U-2S,gear,parked_height,5.08,m,published,TSC 13-2（2013-12）PDF 第 383 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,16.67 英尺
+U-2S,gear,nose_static_share,0.167,1,unsourced,,tools/fleet.py#nose_load,实机主起在前，承重 92.8%。程序只有前三点布置，待接地模型支持后改
 SR-71A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 SR-71A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 U-2S,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -267,6 +393,11 @@ SR-71A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 SR-71A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 SR-71A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 SR-71A,gear,static_compression,0.398,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+SR-71A,gear,wheelbase,11.552,m,published,TSC 13-2（2013-12）PDF 第 361 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,454.8 英寸；ETL 图 C-33 为 37.9 英尺
+SR-71A,gear,wheel_track,5.09,m,published,TSC 13-2（2013-12）PDF 第 361 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,200.4 英寸
+SR-71A,gear,nose_to_main,,m,missing,,,公开资料未查到
+SR-71A,gear,parked_height,5.64,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-33，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,18.5 英尺
+SR-71A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-117A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-117A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 SR-71A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -275,6 +406,11 @@ F-117A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 F-117A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-117A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-117A,gear,static_compression,0.334,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+F-117A,gear,wheelbase,5.461,m,published,TSC 13-2（2013-12）PDF 第 239 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,215 英寸
+F-117A,gear,wheel_track,4.343,m,published,TSC 13-2（2013-12）PDF 第 239 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,171 英寸
+F-117A,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-117A,gear,parked_height,3.91,m,published,TSC 13-2（2013-12）PDF 第 239 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,12.83 英尺
+F-117A,gear,nose_static_share,0.16,1,published,TSC 13-2（2013-12）PDF 第 239 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,tools/fleet.py#nose_load,主轮合计 84%
 MiG-21bis,gear,moving_speed_limit,166.7,m/s,published,米格-21bis 飞行手册（英译本，未记下可引用的网址）,include/aircombat/jack.hpp#return 166.7;,600 km/h，起落架收妥前不得超过。作动筒按 2 g 和此速度的风载定大小
 MiG-21bis,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-117A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -284,6 +420,11 @@ MiG-21bis,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通�
 MiG-21bis,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-21bis,gear,static_compression,0.254,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
 MiG-21bis,gear,retract_reference_s,7,s,published,米格-21bis 飞行手册（英译本，未记下可引用的网址）,,原文 6 至 8 s，600 km/h 以内；更快时变慢，可能收不到位。只作检验：程序算得 230 kt 时 6.7 s、324 kt 时 7.9 s，374 kt 以上收不到位
+MiG-21bis,gear,wheelbase,,m,missing,,,俄文维基总条目写 4.87，未分改型；现值明显偏短
+MiG-21bis,gear,wheel_track,,m,missing,,,俄文维基总条目写 2.692，未分改型
+MiG-21bis,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-21bis,gear,parked_height,,m,missing,,,公开资料未查到
+MiG-21bis,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Su-15TM,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Su-15TM,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-21bis,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -297,6 +438,10 @@ Su-15TM,gear,main_wheel_width,0.23,m,unsourced,,data/gear/Su-15TM.json#legs.1.wh
 Su-15TM,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 Su-15TM,gear,main_oleo_stroke,0.346,m,unsourced,,data/gear/Su-15TM.json#legs.1.oleo.stroke_m,
 Su-15TM,gear,main_tyre_pressure,9.9,bar,unsourced,,data/gear/Su-15TM.json#legs.1.oleo.tyre_bar,
+Su-15TM,gear,wheelbase,5.942,m,published,俄文维基《Су-15》版本 152258961，https://ru.wikipedia.org/w/index.php?oldid=152258961,,
+Su-15TM,gear,wheel_track,4.79,m,published,俄文维基《Су-15》版本 152258961，https://ru.wikipedia.org/w/index.php?oldid=152258961,,
+Su-15TM,gear,nose_to_main,,m,missing,,,公开资料未查到
+Su-15TM,gear,parked_height,4.843,m,published,俄文维基《Су-15》版本 152258961，https://ru.wikipedia.org/w/index.php?oldid=152258961,,
 Su-27S,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Su-27S,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Su-15TM,gear,static_compression,0.334,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
@@ -306,6 +451,11 @@ Su-27S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 Su-27S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-27S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-27S,gear,static_compression,0.276,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+Su-27S,gear,wheelbase,5.8,m,published,俄文维基《Су-27》版本 156404406，https://ru.wikipedia.org/w/index.php?oldid=156404406,,airwar.ru 的苏-27 页给同一数值
+Su-27S,gear,wheel_track,4.34,m,published,俄文维基《Су-27》版本 156404406，https://ru.wikipedia.org/w/index.php?oldid=156404406,,
+Su-27S,gear,nose_to_main,,m,missing,,,公开资料未查到
+Su-27S,gear,parked_height,5.932,m,published,俄文维基《Су-27》版本 156404406，https://ru.wikipedia.org/w/index.php?oldid=156404406,,
+Su-27S,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-23MLD,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-23MLD,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Su-27S,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -314,6 +464,11 @@ MiG-23MLD,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 MiG-23MLD,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-23MLD,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-23MLD,gear,static_compression,0.265,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+MiG-23MLD,gear,wheelbase,5.77,m,published,俄文维基《МиГ-23》版本 156814104，https://ru.wikipedia.org/w/index.php?oldid=156814104,,МЛ 型一列
+MiG-23MLD,gear,wheel_track,2.66,m,published,俄文维基《МиГ-23》版本 156814104，https://ru.wikipedia.org/w/index.php?oldid=156814104,,МЛ 型一列
+MiG-23MLD,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-23MLD,gear,parked_height,5,m,published,俄文维基《МиГ-23》版本 156814104，https://ru.wikipedia.org/w/index.php?oldid=156814104,,МЛ 型一列
+MiG-23MLD,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-25PD,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-25PD,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-23MLD,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -322,6 +477,11 @@ MiG-25PD,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 MiG-25PD,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-25PD,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-25PD,gear,static_compression,0.282,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+MiG-25PD,gear,wheelbase,5.144,m,published,乌克兰文维基《МіГ-25》版本 49025956，https://uk.wikipedia.org/w/index.php?oldid=49025956,,俄文维基正文给 5138.5 毫米
+MiG-25PD,gear,wheel_track,3.85,m,published,俄文维基《МиГ-25》版本 156170856，https://ru.wikipedia.org/w/index.php?oldid=156170856,,
+MiG-25PD,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-25PD,gear,parked_height,,m,missing,,,公开资料未查到
+MiG-25PD,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-31B,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-31B,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-25PD,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -330,6 +490,11 @@ MiG-31B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 MiG-31B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-31B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-31B,gear,static_compression,0.285,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+MiG-31B,gear,wheelbase,7.11,m,published,俄文维基《МиГ-31》版本 156928072，https://ru.wikipedia.org/w/index.php?oldid=156928072,,testpilot.ru 给 7.113
+MiG-31B,gear,wheel_track,3.64,m,published,俄文维基《МиГ-31》版本 156928072，https://ru.wikipedia.org/w/index.php?oldid=156928072,,testpilot.ru 给 3.638
+MiG-31B,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-31B,gear,parked_height,,m,missing,,,公开资料未查到
+MiG-31B,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-27K,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-27K,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-31B,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -338,6 +503,11 @@ MiG-27K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 MiG-27K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-27K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-27K,gear,static_compression,0.32,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+MiG-27K,gear,wheelbase,5.77,m,published,俄文维基《МиГ-27》版本 156815212，https://ru.wikipedia.org/w/index.php?oldid=156815212,,未分改型
+MiG-27K,gear,wheel_track,2.66,m,published,俄文维基《МиГ-27》版本 156815212，https://ru.wikipedia.org/w/index.php?oldid=156815212,,
+MiG-27K,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-27K,gear,parked_height,5,m,published,俄文维基《МиГ-27》版本 156815212，https://ru.wikipedia.org/w/index.php?oldid=156815212,,
+MiG-27K,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-35S,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-35S,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-27K,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -346,6 +516,11 @@ MiG-35S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 MiG-35S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-35S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-35S,gear,static_compression,0.267,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+MiG-35S,gear,wheelbase,,m,missing,,,公开资料未查到
+MiG-35S,gear,wheel_track,,m,missing,,,公开资料未查到
+MiG-35S,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-35S,gear,parked_height,4.44,m,published,俄文维基《МиГ-35》版本 156189138，https://ru.wikipedia.org/w/index.php?oldid=156189138,,
+MiG-35S,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Tu-144D,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Tu-144D,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-35S,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -354,6 +529,11 @@ Tu-144D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 Tu-144D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-144D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-144D,gear,static_compression,0.483,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Tu-144D,gear,wheelbase,19.63,m,published,俄文维基《Ту-144》版本 154664046，https://ru.wikipedia.org/w/index.php?oldid=154664046,,未分改型
+Tu-144D,gear,wheel_track,6.05,m,published,俄文维基《Ту-144》版本 154664046，https://ru.wikipedia.org/w/index.php?oldid=154664046,,正文与数据表一致
+Tu-144D,gear,nose_to_main,,m,missing,,,公开资料未查到
+Tu-144D,gear,parked_height,12.5,m,published,俄文维基《Ту-144》版本 154664046，https://ru.wikipedia.org/w/index.php?oldid=154664046,,
+Tu-144D,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Tu-95MS,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Tu-95MS,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Tu-144D,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -362,6 +542,11 @@ Tu-95MS,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 Tu-95MS,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-95MS,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-95MS,gear,static_compression,0.48,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Tu-95MS,gear,wheelbase,,m,missing,,,公开资料未查到
+Tu-95MS,gear,wheel_track,,m,missing,,,实机主起收进内侧发动机舱，轮距应与内侧发动机间距相同，现值 9.42 对 11.02，不一致
+Tu-95MS,gear,nose_to_main,,m,missing,,,公开资料未查到
+Tu-95MS,gear,parked_height,13.2,m,published,Уголок неба 图-95МС 页，http://www.airwar.ru/enc/bomber/tu95ms.html,,
+Tu-95MS,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Tu-22K,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Tu-22K,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Tu-95MS,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -370,6 +555,11 @@ Tu-22K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 Tu-22K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-22K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-22K,gear,static_compression,0.425,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Tu-22K,gear,wheelbase,14.465,m,published,俄文维基《Ту-22》版本 155419056，https://ru.wikipedia.org/w/index.php?oldid=155419056,,数据表的值；同页正文写 14.65，差 0.19 米
+Tu-22K,gear,wheel_track,9.12,m,published,俄文维基《Ту-22》版本 155419056，https://ru.wikipedia.org/w/index.php?oldid=155419056,,
+Tu-22K,gear,nose_to_main,,m,missing,,,公开资料未查到
+Tu-22K,gear,parked_height,10.4,m,published,Уголок неба 图-22К 页，http://www.airwar.ru/enc/bomber/tu22k.html,,
+Tu-22K,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Tu-22M3,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Tu-22M3,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Tu-22K,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -378,6 +568,11 @@ Tu-22M3,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 Tu-22M3,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-22M3,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Tu-22M3,gear,static_compression,0.448,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Tu-22M3,gear,wheelbase,,m,missing,,,公开资料未查到
+Tu-22M3,gear,wheel_track,,m,missing,,,公开资料未查到
+Tu-22M3,gear,nose_to_main,,m,missing,,,公开资料未查到
+Tu-22M3,gear,parked_height,11.05,m,published,俄文维基《Ту-22М》版本 156656364，https://ru.wikipedia.org/w/index.php?oldid=156656364,,未分改型
+Tu-22M3,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Mirage-2000C,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Mirage-2000C,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Tu-22M3,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -386,6 +581,11 @@ Mirage-2000C,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外�
 Mirage-2000C,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Mirage-2000C,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Mirage-2000C,gear,static_compression,0.259,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+Mirage-2000C,gear,wheelbase,5,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型，只给一位小数
+Mirage-2000C,gear,wheel_track,3.5,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型，只给一位小数
+Mirage-2000C,gear,nose_to_main,,m,missing,,,公开资料未查到
+Mirage-2000C,gear,parked_height,5.14,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型
+Mirage-2000C,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 F-CK-1A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-CK-1A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Mirage-2000C,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -400,6 +600,10 @@ F-CK-1A,gear,main_retract_deg,"[84, 5.2, 0]",deg,unsourced,,tools/gear.py#retrac
 F-CK-1A,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 F-CK-1A,gear,main_tyre_pressure,,bar,missing,,,
 F-CK-1A,gear,static_compression,0.252,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-CK-1A,gear,wheelbase,,m,missing,,,公开资料未查到
+F-CK-1A,gear,wheel_track,,m,missing,,,公开资料未查到
+F-CK-1A,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-CK-1A,gear,parked_height,,m,missing,,,公开资料未查到
 J-7G,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 J-7G,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-CK-1A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -414,6 +618,11 @@ J-7G,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract.swi
 J-7G,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-7G,gear,main_tyre_pressure,,bar,missing,,,
 J-7G,gear,static_compression,0.254,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-7G,gear,wheelbase,,m,missing,,,公开资料未查到
+J-7G,gear,wheel_track,,m,missing,,,公开资料未查到
+J-7G,gear,nose_to_main,,m,missing,,,公开资料未查到
+J-7G,gear,parked_height,,m,missing,,,公开资料未查到
+J-7G,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 J-8I,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 J-8I,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 J-7G,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -428,6 +637,11 @@ J-8I,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract.swi
 J-8I,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-8I,gear,main_tyre_pressure,,bar,missing,,,
 J-8I,gear,static_compression,0.268,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-8I,gear,wheelbase,,m,missing,,,公开资料未查到
+J-8I,gear,wheel_track,,m,missing,,,公开资料未查到
+J-8I,gear,nose_to_main,,m,missing,,,公开资料未查到
+J-8I,gear,parked_height,,m,missing,,,公开资料未查到
+J-8I,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 J-8II-PC,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 J-8II-PC,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 J-8I,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -436,6 +650,11 @@ J-8II-PC,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 J-8II-PC,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 J-8II-PC,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 J-8II-PC,gear,static_compression,0.265,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-8II-PC,gear,wheelbase,,m,missing,,,公开资料未查到
+J-8II-PC,gear,wheel_track,,m,missing,,,公开资料未查到
+J-8II-PC,gear,nose_to_main,,m,missing,,,公开资料未查到
+J-8II-PC,gear,parked_height,,m,missing,,,公开资料未查到
+J-8II-PC,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 J-10A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 J-10A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 J-8II-PC,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -450,6 +669,11 @@ J-10A,gear,main_retract_deg,"[83.5, 55, -90]",deg,unsourced,,tools/gear.py#retra
 J-10A,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-10A,gear,main_tyre_pressure,,bar,missing,,,
 J-10A,gear,static_compression,0.26,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-10A,gear,wheelbase,,m,missing,,,公开资料未查到
+J-10A,gear,wheel_track,,m,missing,,,公开资料未查到
+J-10A,gear,nose_to_main,,m,missing,,,公开资料未查到
+J-10A,gear,parked_height,5.43,m,published,俄文维基《Chengdu J-10》版本 155898106，https://ru.wikipedia.org/w/index.php?oldid=155898106,,未分改型
+J-10A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 J-12,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 J-12,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 J-10A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -464,6 +688,11 @@ J-12,gear,main_retract_deg,"[0.0, 90.0, 0.0]",deg,unsourced,,tools/gear.py#retra
 J-12,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-12,gear,main_tyre_pressure,,bar,missing,,,
 J-12,gear,static_compression,0.242,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-12,gear,wheelbase,,m,missing,,,公开资料未查到
+J-12,gear,wheel_track,,m,missing,,,公开资料未查到
+J-12,gear,nose_to_main,,m,missing,,,公开资料未查到
+J-12,gear,parked_height,,m,missing,,,公开资料未查到
+J-12,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Q-5A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Q-5A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 J-12,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -472,6 +701,11 @@ Q-5A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 Q-5A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Q-5A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Q-5A,gear,static_compression,0.282,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Q-5A,gear,wheelbase,,m,missing,,,公开资料未查到
+Q-5A,gear,wheel_track,,m,missing,,,公开资料未查到
+Q-5A,gear,nose_to_main,,m,missing,,,公开资料未查到
+Q-5A,gear,parked_height,4.33,m,published,俄文维基《Nanchang Q-5》版本 146486914，https://ru.wikipedia.org/w/index.php?oldid=146486914,,未分改型
+Q-5A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 JH-7A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 JH-7A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Q-5A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -480,6 +714,11 @@ JH-7A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 JH-7A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 JH-7A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 JH-7A,gear,static_compression,0.336,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+JH-7A,gear,wheelbase,,m,missing,,,公开资料未查到
+JH-7A,gear,wheel_track,,m,missing,,,公开资料未查到
+JH-7A,gear,nose_to_main,,m,missing,,,公开资料未查到
+JH-7A,gear,parked_height,6.58,m,published,俄文维基《Xian JH-7》版本 151675475，https://ru.wikipedia.org/w/index.php?oldid=151675475,,未分改型
+JH-7A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 H-5,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 H-5,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 JH-7A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -488,6 +727,11 @@ H-5,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通�
 H-5,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 H-5,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 H-5,gear,static_compression,0.33,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+H-5,gear,wheelbase,,m,missing,,,公开资料未查到
+H-5,gear,wheel_track,,m,missing,,,公开资料未查到
+H-5,gear,nose_to_main,,m,missing,,,公开资料未查到
+H-5,gear,parked_height,6.2,m,published,俄文维基《Ил-28》版本 156406970，https://ru.wikipedia.org/w/index.php?oldid=156406970,,未分改型
+H-5,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 H-6K,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 H-6K,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 H-5,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -496,6 +740,11 @@ H-6K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 H-6K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 H-6K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 H-6K,gear,static_compression,0.416,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+H-6K,gear,wheelbase,10.913,m,fitted,俄文维基《Ту-16》版本 156904488，https://ru.wikipedia.org/w/index.php?oldid=156904488,,原型机图-16 的数值，不是本型专值
+H-6K,gear,wheel_track,9.775,m,fitted,俄文维基《Ту-16》版本 156904488，https://ru.wikipedia.org/w/index.php?oldid=156904488,,同上
+H-6K,gear,nose_to_main,,m,missing,,,公开资料未查到
+H-6K,gear,parked_height,10.355,m,fitted,俄文维基《Ту-16》版本 156904488，https://ru.wikipedia.org/w/index.php?oldid=156904488,,原型机图-16 的数值
+H-6K,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 H-6N,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 H-6N,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 H-6K,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -510,6 +759,11 @@ H-6N,gear,main_retract_deg,"[-73.5, 0, 0]",deg,unsourced,,tools/gear.py#retract.
 H-6N,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 H-6N,gear,main_tyre_pressure,,bar,missing,,,
 H-6N,gear,static_compression,0.415,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+H-6N,gear,wheelbase,10.913,m,fitted,俄文维基《Ту-16》版本 156904488，https://ru.wikipedia.org/w/index.php?oldid=156904488,,原型机图-16 的数值，不是本型专值
+H-6N,gear,wheel_track,9.775,m,fitted,俄文维基《Ту-16》版本 156904488，https://ru.wikipedia.org/w/index.php?oldid=156904488,,同上
+H-6N,gear,nose_to_main,,m,missing,,,公开资料未查到
+H-6N,gear,parked_height,,m,missing,,,公开资料未查到
+H-6N,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 SH-5,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 SH-5,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 H-6N,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -518,6 +772,11 @@ SH-5,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 SH-5,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 SH-5,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 SH-5,gear,static_compression,0.387,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+SH-5,gear,wheelbase,,m,missing,,,公开资料未查到
+SH-5,gear,wheel_track,,m,missing,,,公开资料未查到
+SH-5,gear,nose_to_main,,m,missing,,,公开资料未查到
+SH-5,gear,parked_height,9.79,m,published,俄文维基《Harbin SH-5》版本 152329977，https://ru.wikipedia.org/w/index.php?oldid=152329977,,未分改型
+SH-5,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 A380-841,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 A380-841,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 SH-5,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -526,6 +785,11 @@ A380-841,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形�
 A380-841,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A380-841,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A380-841,gear,static_compression,0.584,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A380-841,gear,wheelbase,28.606,m,published,TSC 13-3（2013-12）PDF 第 34 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf（转载空客手册图 7-2-0-991-003-A01）,,到翼下主起；到机身主起 31.882
+A380-841,gear,wheel_track,12.456,m,published,TSC 13-3（2013-12）PDF 第 34 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf（转载空客手册图 7-2-0-991-003-A01）,,翼下主起。原来填的 14.34 是最外侧机轮的总宽 14.336，不是轮距；机身主起 5.264
+A380-841,gear,nose_to_main,,m,missing,,,公开资料未查到
+A380-841,gear,parked_height,24.41,m,published,TSC 13-3（2013-12）PDF 第 33 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf,,80.1 英尺
+A380-841,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 B737-200,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B737-200,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A380-841,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -540,6 +804,11 @@ B737-200,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract
 B737-200,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 B737-200,gear,main_tyre_pressure,,bar,missing,,,
 B737-200,gear,static_compression,0.386,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B737-200,gear,wheelbase,11.38,m,published,波音 D6-58325-6 第 29 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,
+B737-200,gear,wheel_track,5.23,m,published,波音 D6-58325-6 第 29 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,
+B737-200,gear,nose_to_main,15.34,m,published,波音 D6-58325-6 第 29 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,
+B737-200,gear,parked_height,11.23,m,published,波音 D6-58325-6 第 42 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,空重时；最大滑行重量时 11.35
+B737-200,gear,nose_static_share,0.1,1,published,波音 D6-58325-6 第 443 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,tools/fleet.py#nose_load,波音给的是允许重心范围，取两端的中点。主轮承重 85.25%–94.8%。TSC 13-3 第 136 页给 91.03%
 F-2A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 F-2A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 B737-200,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -548,6 +817,11 @@ F-2A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 F-2A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 F-2A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 F-2A,gear,static_compression,0.264,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+F-2A,gear,wheelbase,4.05,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
+F-2A,gear,wheel_track,2.36,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
+F-2A,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-2A,gear,parked_height,4.96,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
+F-2A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Su-17M4,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Su-17M4,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 F-2A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -556,6 +830,11 @@ Su-17M4,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 Su-17M4,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-17M4,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-17M4,gear,static_compression,0.32,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Su-17M4,gear,wheelbase,5.247,m,published,波兰文维基《Su-17》版本 80639658，https://pl.wikipedia.org/w/index.php?oldid=80639658,,原表未分改型
+Su-17M4,gear,wheel_track,3.83,m,published,波兰文维基《Su-17》版本 80639658，https://pl.wikipedia.org/w/index.php?oldid=80639658,,原表未分改型。旧值窄了 1.17 米
+Su-17M4,gear,nose_to_main,,m,missing,,,公开资料未查到
+Su-17M4,gear,parked_height,5.12,m,published,俄文维基《Су-17》版本 156815481，https://ru.wikipedia.org/w/index.php?oldid=156815481,,
+Su-17M4,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Su-22M4,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Su-22M4,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Su-17M4,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -564,6 +843,11 @@ Su-22M4,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 Su-22M4,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-22M4,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 Su-22M4,gear,static_compression,0.32,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Su-22M4,gear,wheelbase,5.247,m,published,波兰文维基《Su-17》版本 80639658，https://pl.wikipedia.org/w/index.php?oldid=80639658,,原表未分改型
+Su-22M4,gear,wheel_track,3.83,m,published,波兰文维基《Su-17》版本 80639658，https://pl.wikipedia.org/w/index.php?oldid=80639658,,原表未分改型。旧值窄了 1.17 米
+Su-22M4,gear,nose_to_main,,m,missing,,,公开资料未查到
+Su-22M4,gear,parked_height,5.12,m,published,俄文维基《Су-17》版本 156815481，https://ru.wikipedia.org/w/index.php?oldid=156815481,,
+Su-22M4,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 MiG-29M,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 MiG-29M,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Su-22M4,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -572,6 +856,11 @@ MiG-29M,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由
 MiG-29M,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-29M,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 MiG-29M,gear,static_compression,0.267,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+MiG-29M,gear,wheelbase,,m,missing,,,公开资料未查到
+MiG-29M,gear,wheel_track,,m,missing,,,公开资料未查到
+MiG-29M,gear,nose_to_main,,m,missing,,,公开资料未查到
+MiG-29M,gear,parked_height,4.73,m,published,俄文维基《МиГ-29М》版本 156172100，https://ru.wikipedia.org/w/index.php?oldid=156172100,,
+MiG-29M,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 FA-18A,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 FA-18A,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 MiG-29M,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -580,6 +869,11 @@ FA-18A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 FA-18A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 FA-18A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 FA-18A,gear,static_compression,0.27,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+FA-18A,gear,wheelbase,,m,missing,,,第三方数据库写 5.42，没有注明出处
+FA-18A,gear,wheel_track,,m,missing,,,第三方数据库写 3.11，没有注明出处
+FA-18A,gear,nose_to_main,,m,missing,,,公开资料未查到
+FA-18A,gear,parked_height,4.7,m,published,俄文维基《McDonnell Douglas F/A-18 Hornet》版本 155357927，https://ru.wikipedia.org/w/index.php?oldid=155357927,,未分改型
+FA-18A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Trident-1E,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Trident-1E,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 FA-18A,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -594,6 +888,11 @@ Trident-1E,gear,main_retract_deg,"[0, 90, -90]",deg,unsourced,,tools/gear.py#ret
 Trident-1E,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 Trident-1E,gear,main_tyre_pressure,,bar,missing,,,
 Trident-1E,gear,static_compression,0.382,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Trident-1E,gear,wheelbase,,m,missing,,,公开资料未查到
+Trident-1E,gear,wheel_track,,m,missing,,,公开资料未查到
+Trident-1E,gear,nose_to_main,,m,missing,,,公开资料未查到
+Trident-1E,gear,parked_height,8.3,m,published,俄文维基《Hawker Siddeley Trident》版本 155889879，https://ru.wikipedia.org/w/index.php?oldid=155889879,,未分改型
+Trident-1E,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Tu-154,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Tu-154,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Trident-1E,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -608,6 +907,11 @@ Tu-154,gear,main_retract_deg,"[-75.5, 0, 0]",deg,unsourced,,tools/gear.py#retrac
 Tu-154,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 Tu-154,gear,main_tyre_pressure,,bar,missing,,,
 Tu-154,gear,static_compression,0.415,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+Tu-154,gear,wheelbase,,m,missing,,,现值 18.92 没有记录出处
+Tu-154,gear,wheel_track,11.5,m,published,俄文维基《Ту-154》版本 156511153，https://ru.wikipedia.org/w/index.php?oldid=156511153,,
+Tu-154,gear,nose_to_main,,m,missing,,,公开资料未查到
+Tu-154,gear,parked_height,,m,missing,,,公开资料未查到
+Tu-154,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Lightning-F6,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Lightning-F6,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Tu-154,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
@@ -621,6 +925,10 @@ Lightning-F6,gear,main_wheel_width,0.159,m,unsourced,,data/gear/Lightning-F6.jso
 Lightning-F6,gear,main_retract_deg,"[-83.877, -36.64, 80.61]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 Lightning-F6,gear,main_oleo_stroke,0.279,m,unsourced,,data/gear/Lightning-F6.json#legs.1.oleo.stroke_m,
 Lightning-F6,gear,main_tyre_pressure,15.1,bar,unsourced,,data/gear/Lightning-F6.json#legs.1.oleo.tyre_bar,
+Lightning-F6,gear,wheelbase,,m,missing,,,公开资料未查到
+Lightning-F6,gear,wheel_track,,m,missing,,,公开资料未查到
+Lightning-F6,gear,nose_to_main,,m,missing,,,公开资料未查到
+Lightning-F6,gear,parked_height,5.97,m,published,俄文维基《English Electric Lightning》版本 148896826，https://ru.wikipedia.org/w/index.php?oldid=148896826,,未分改型
 Mirage-2000-5,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 Mirage-2000-5,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Lightning-F6,gear,static_compression,0.272,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
@@ -635,6 +943,10 @@ Mirage-2000-5,gear,main_wheel_width,0.191,m,unsourced,,data/gear/Mirage-2000-5.j
 Mirage-2000-5,gear,main_retract_deg,"[0, 87.31, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 Mirage-2000-5,gear,main_oleo_stroke,0.28,m,unsourced,,data/gear/Mirage-2000-5.json#legs.1.oleo.stroke_m,
 Mirage-2000-5,gear,main_tyre_pressure,12.6,bar,unsourced,,data/gear/Mirage-2000-5.json#legs.1.oleo.tyre_bar,
+Mirage-2000-5,gear,wheelbase,5,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型，只给一位小数
+Mirage-2000-5,gear,wheel_track,3.5,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型，只给一位小数
+Mirage-2000-5,gear,nose_to_main,,m,missing,,,公开资料未查到
+Mirage-2000-5,gear,parked_height,5.14,m,published,俄文维基《Dassault Mirage 2000》版本 155885883，https://ru.wikipedia.org/w/index.php?oldid=155885883,,未分改型
 An-22,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 An-22,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 Mirage-2000-5,gear,static_compression,0.264,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
@@ -649,5 +961,9 @@ An-22,gear,main_wheel_width,0.73,m,unsourced,,data/gear/An-22.json#legs.1.wheel.
 An-22,gear,main_retract_deg,"[95.4, 0, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 An-22,gear,main_oleo_stroke,0.561,m,unsourced,,data/gear/An-22.json#legs.1.oleo.stroke_m,
 An-22,gear,main_tyre_pressure,4.91,bar,unsourced,,data/gear/An-22.json#legs.1.oleo.tyre_bar,
+An-22,gear,wheelbase,17.27,m,published,俄文维基《Ан-22》版本 156339728，https://ru.wikipedia.org/w/index.php?oldid=156339728,,
+An-22,gear,wheel_track,6.7,m,published,俄文维基《Ан-22》版本 156339728，https://ru.wikipedia.org/w/index.php?oldid=156339728,,与模型的 7.95 差 1.25 米，要用同型号正面照片定
+An-22,gear,nose_to_main,,m,missing,,,公开资料未查到
+An-22,gear,parked_height,12.53,m,published,俄文维基《Ан-22》版本 156339728，https://ru.wikipedia.org/w/index.php?oldid=156339728,,
 An-22,gear,static_compression,0.551,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 An-22,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,

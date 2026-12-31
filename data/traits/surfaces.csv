@@ -12,6 +12,7 @@ F-20,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 F-20,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-20,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 F-20,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+F-20,fin,root_thickness_ratio,0.0569,1,unsourced,,"data/shells/F-20.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型。线索 NASA NTRS 19810006466，尚未打开。破损后的抗弯能力随厚度三次方变化，查到前不再调整
 F-5E,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg,公开值 20°，待改
 F-5E,flap,full_deflection_reference,20,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 81、363、386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,前缘 24°，后缘 20°
 F-5E,slat,full_deflection_reference,24,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,程序把 F-5E 设为没有活动前缘，待改
@@ -62,6 +63,7 @@ B737-800,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队�
 B737-800,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 B737-800,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B737-800,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
+B737-800,fin,root_thickness_ratio,0.1205,1,unsourced,,"data/shells/B737-800.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 B747-400,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 B747-400,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 B747-400,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -97,6 +99,7 @@ A340-313,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常�
 A340-313,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 A340-313,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
 A340-313,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
+A340-313,fin,root_thickness_ratio,0.0936,1,unsourced,,"data/shells/A340-313.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 C-130H,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 C-130H,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 C-130H,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -225,6 +228,7 @@ F-5A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 F-5A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-5A,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 F-5A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+F-5A,fin,root_thickness_ratio,0.0432,1,unsourced,,"data/shells/F-5A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型。线索 NASA NTRS 19810006466，尚未打开。破损后的抗弯能力随厚度三次方变化，查到前不再调整
 A-7E,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 A-7E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 A-7E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -297,6 +301,7 @@ B-52H,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常�
 B-52H,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 B-52H,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B-52H,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
+B-52H,fin,root_thickness_ratio,0.0785,1,unsourced,,"data/shells/B-52H.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 B-1B,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 B-1B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 B-1B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -521,6 +526,7 @@ F-CK-1A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数
 F-CK-1A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 F-CK-1A,airbrake,deflection,50.6495,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
 F-CK-1A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+F-CK-1A,fin,root_thickness_ratio,0.0551,1,unsourced,,"data/shells/F-CK-1A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 J-7G,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-7G,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-7G,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -534,6 +540,7 @@ J-7G,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 J-7G,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-7G,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 J-7G,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+J-7G,fin,root_thickness_ratio,0.0574,1,unsourced,,"data/shells/J-7G.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 J-8I,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-8I,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-8I,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -547,6 +554,7 @@ J-8I,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 J-8I,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-8I,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 J-8I,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+J-8I,fin,root_thickness_ratio,0.0653,1,unsourced,,"data/shells/J-8I.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 J-8II-PC,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-8II-PC,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-8II-PC,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -573,6 +581,7 @@ J-10A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,s
 J-10A,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 J-10A,airbrake,deflection,"[50.65, 41.31]",deg,unsourced,,native/rig.gd#sweep:float=action.extension,依次为上、下两组
 J-10A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+J-10A,fin,root_thickness_ratio,0.0712,1,unsourced,,"data/shells/J-10A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 J-12,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 J-12,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 J-12,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -586,6 +595,7 @@ J-12,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 J-12,slat,full_deflection,0,deg,unsourced,,"src/sections.cpp#slats=spec_.id!=""F-15C""",没有活动前缘
 J-12,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 J-12,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+J-12,fin,root_thickness_ratio,0.0548,1,unsourced,,"data/shells/J-12.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Q-5A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 Q-5A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Q-5A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -645,6 +655,7 @@ H-6N,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常�
 H-6N,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 H-6N,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 H-6N,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
+H-6N,fin,root_thickness_ratio,0.1058,1,unsourced,,"data/shells/H-6N.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 SH-5,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,
 SH-5,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 SH-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -756,6 +767,7 @@ Trident-1E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常
 Trident-1E,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Trident-1E,airbrake,deflection,35.8672,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
 Trident-1E,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
+Trident-1E,fin,root_thickness_ratio,0.2172,1,unsourced,,"data/shells/Trident-1E.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Tu-154,flap,full_deflection,45.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 Tu-154,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Tu-154,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -769,6 +781,7 @@ Tu-154,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,
 Tu-154,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Tu-154,airbrake,deflection,43.8313,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
 Tu-154,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
+Tu-154,fin,root_thickness_ratio,0.1684,1,unsourced,,"data/shells/Tu-154.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Lightning-F6,flap,full_deflection,28.0,deg,unsourced,,data/fleet.json#full_flap_deg,
 Lightning-F6,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
 Lightning-F6,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
@@ -782,6 +795,7 @@ Lightning-F6,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队�
 Lightning-F6,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
 Lightning-F6,airbrake,deflection,47.3263,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
 Lightning-F6,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
+Lightning-F6,fin,root_thickness_ratio,0.0510,1,unsourced,,"data/shells/Lightning-F6.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Mirage-2000-5,flap,full_deflection,25.0,deg,unsourced,,data/fleet.json#full_flap_deg,幻影没有襟翼，这里是内侧升降副翼的行程
 Mirage-2000-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
 Mirage-2000-5,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
@@ -802,6 +816,7 @@ An-22,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常�
 An-22,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 An-22,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 An-22,slat,full_deflection,14.0948,deg,shared,src/sections.cpp 全机队常数 0.246 rad,src/sections.cpp#drive(wing.slat,
+An-22,fin,root_thickness_ratio,0.0952,1,unsourced,,"data/shells/An-22.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 F-15C,stabilator,trailing_edge_up_reference,29,deg,fitted,Scalera 1999，弗吉尼亚理工硕士论文表 2.1，PDF 第 26 页，https://vtechworks.lib.vt.edu/server/api/core/bitstreams/cc4fb9b5-5f56-40ab-b8de-120f5573cf01/content,,机型为 F-15 ACTIVE，由 F-15B 改装，单座 C 型的直接出处尚缺
 F-15C,stabilator,trailing_edge_down_reference,15,deg,fitted,Scalera 1999，弗吉尼亚理工硕士论文表 2.1，PDF 第 26 页，https://vtechworks.lib.vt.edu/server/api/core/bitstreams/cc4fb9b5-5f56-40ab-b8de-120f5573cf01/content,,机型为 F-15 ACTIVE，由 F-15B 改装，单座 C 型的直接出处尚缺
 F-15C,aileron,up_reference,20,deg,fitted,Scalera 1999，弗吉尼亚理工硕士论文表 2.1，PDF 第 26 页，https://vtechworks.lib.vt.edu/server/api/core/bitstreams/cc4fb9b5-5f56-40ab-b8de-120f5573cf01/content,,机型为 F-15 ACTIVE，由 F-15B 改装，单座 C 型的直接出处尚缺
@@ -821,6 +836,7 @@ F-5E,stabilator,trailing_edge_up_reference,17,deg,published,T.O. 1F-5E-1（1978-
 F-5E,stabilator,trailing_edge_down_reference,5,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 83 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 F-5E,rudder,deflection_reference,30,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 83 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 F-5E,airbrake,deflection_reference,45,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 80 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,挂机腹副油箱时限 30°
+F-5E,fin,root_thickness_ratio,,1,missing,,,外形没有单独的垂尾站位表，借用同系列默认站位。线索 NASA NTRS 19810006466，尚未打开
 Mirage-2000-5,elevon,up_reference,25,deg,fitted,https://forum.dcs.world/topic/123652-m2000-control-surfaces-deflections,,网帖转述幻影 2000 飞行手册，只读到检索摘要，原页未能打开，待核
 Mirage-2000-5,elevon,down_reference,16,deg,fitted,https://forum.dcs.world/topic/123652-m2000-control-surfaces-deflections,,网帖转述幻影 2000 飞行手册，只读到检索摘要，原页未能打开，待核
 Mirage-2000-5,slat,inner_reference,17.5,deg,fitted,https://forum.dcs.world/topic/123652-m2000-control-surfaces-deflections,,网帖转述幻影 2000 飞行手册，只读到检索摘要，原页未能打开，待核
@@ -832,6 +848,10 @@ Mirage-2000-5,elevon,inner_pitch_share,0.788,1,unsourced,,src/sections.cpp#delta
 Mirage-2000-5,elevon,outer_pitch_share,0.585,1,unsourced,,src/sections.cpp#delta_inner_pitch=.788,
 Mirage-2000-5,elevon,inner_roll_share,0.282,1,unsourced,,src/sections.cpp#delta_inner_roll=.282,
 Mirage-2000-5,elevon,outer_roll_share,0.826,1,unsourced,,src/sections.cpp#delta_inner_roll=.282,
+Mirage-2000-5,fin,root_thickness_ratio,0.0340,1,unsourced,,"data/shells/Mirage-2000-5.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 F-15C,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#differential=flagon,
+F-15C,fin,root_thickness_ratio,0.0724,1,unsourced,,"data/shells/F-15C.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 MiG-29A,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#differential=flagon,
+MiG-29A,fin,root_thickness_ratio,0.0475,1,unsourced,,"data/shells/MiG-29A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Su-15TM,stabilator,differential,9.0527,deg,unsourced,,src/sections.cpp#differential=flagon,
+Su-15TM,fin,root_thickness_ratio,0.0641,1,unsourced,,"data/shells/Su-15TM.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型

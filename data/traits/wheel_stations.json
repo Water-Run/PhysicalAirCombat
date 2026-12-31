@@ -1,0 +1,14 @@
+{
+  "An-22/wheel_track": 1.25,
+  "B-52H/nose_to_main": 0.541,
+  "B-52H/wheel_track": 0.245,
+  "B737-800/nose_to_main": 0.496,
+  "C-130H/nose_to_main": 0.206,
+  "F-100D/nose_to_main": 1.362,
+  "F-111F/nose_to_main": 1.328,
+  "F-15C/wheelbase": 0.095,
+  "F-5E/wheel_track": 0.17,
+  "Su-15TM/wheel_track": 0.14,
+  "Su-15TM/wheelbase": 0.082,
+  "U-2S/wheelbase": 2.295
+}

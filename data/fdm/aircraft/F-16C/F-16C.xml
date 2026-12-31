@@ -17,7 +17,7 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-172.1940945</x>
+      <x>-182.2831299</x>
       <y>0</y>
       <z>33.94145669</z>
     </location>
@@ -89,7 +89,7 @@
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-130.8543307</x>
+        <x>-131.9370079</x>
         <y>0</y>
         <z>-74.01574803</z>
       </location>
@@ -107,8 +107,8 @@
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>26.23228346</x>
-        <y>-46.49606299</y>
+        <x>26.4488189</x>
+        <y>-46.79133858</y>
         <z>-74.01574803</z>
       </location>
       <static_friction>0.83</static_friction>
@@ -125,8 +125,8 @@
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>26.23228346</x>
-        <y>46.49606299</y>
+        <x>26.4488189</x>
+        <y>46.79133858</y>
         <z>-74.01574803</z>
       </location>
       <static_friction>0.83</static_friction>

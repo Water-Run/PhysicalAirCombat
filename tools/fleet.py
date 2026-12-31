@@ -229,12 +229,9 @@ def generate(original,power):
               (crit*.641,round(.774*clmax,5)),(crit*.863,round(.948*clmax,5)),(crit,clmax),
               (crit+4,round(.82*clmax,5)),(crit+10,round(.674*clmax,5)),(46,.817),(66,.53),(90,0),
               (133,-.561),(180,0)]
-        main=r["wheelbase"]*(.12 if big else .167)
-        # Keep the A340 wing trunnions in the existing fuselage datum.
-        if name=="A340-313":main=3.0576
-        # The B-52's two main pairs straddle the reference mass centre.
-        # The aft axle is not at the tricycle-layout station.
-        if name=="B-52H":main=7.127
+        # Level static balance about the reference mass centre. The B-52's two
+        # main pairs straddle it, so its forward pair carries almost half.
+        main=r["wheelbase"]*r["nose_load"]
         nose=-length*r["nose"]
         eye=PILOT_EYE.get(name,[nose+length*(.097 if big else .272),0.,r["body"]*(.39 if big else 1.281)])
         profile=dict(name=r["variant"],form=r["form"],role=r["role"],player=name in PLAYERS,

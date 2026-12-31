@@ -17,6 +17,9 @@ CENTRE_BODY = {"Lightning-F6": [[-7.394, .004, -.012, -.004], [-7.091, .155, -.1
 KNOWN = {("Mirage-2000-5", "radar"): 1.044, ("MiG-29A", "radar"): 1.276,
          ("MiG-29A", "battery"): 1.008, ("F-15C", "radar"): 1.004}
 
+# Boxes moved off the published panel station to stay ahead of the hinge line, metres.
+MOVED = {("A380-841", "hydraulic1"): .52, ("A380-841", "hydraulic2"): .52, ("B707-320B", "hydraulic1"): 1.5}
+
 
 def read(name):
     return json.loads((ROOT/name).read_text("utf8"))
@@ -146,6 +149,18 @@ class Installations(unittest.TestCase):
                 with self.subTest(aircraft=row["aircraft"], item=row["item"]):
                     index = int(row["used_by"].split("#")[1])
                     self.assertEqual(json.loads(row["value"]), self.fits[row["aircraft"]][index])
+
+    def test_panel_station(self):
+        """Service panels are published from the nose, so their boxes follow it when it is corrected."""
+        with (ROOT/"data/traits/equipment.csv").open(encoding="utf8", newline="") as source:
+            panels = {(r["aircraft"], r["item"][:-6]): json.loads(r["value"])[0]
+                      for r in csv.DictReader(source) if r["item"].endswith("_panel")}
+        for name, fit in self.fits.items():
+            for key, _, center, _ in fit:
+                if (name, key) in panels:
+                    with self.subTest(aircraft=name, item=key):
+                        station = center[2]-self.fleet[name]["nose_m"]
+                        self.assertLess(abs(station-panels[name, key]), MOVED.get((name, key), .02))
 
 
 if __name__ == "__main__":
