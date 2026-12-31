@@ -19,104 +19,12 @@ double rand01(int x,int z,unsigned seed){
     h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
     return double(h)/4294967296.;
 }
-double noise(double x,double z,int scale_cells,unsigned seed){
-    const double u=x/scale_cells,v=z/scale_cells;
-    const int ix=int(std::floor(u)),iz=int(std::floor(v)),mask=size/scale_cells-1;
-    auto row=[&](int y){
-        return std::lerp(rand01(ix&mask,y&mask,seed),rand01((ix+1)&mask,y&mask,seed),curve(u-ix));
-    };
-    return std::lerp(row(iz),row(iz+1),curve(v-iz));
-}
 struct Column { double base,top,cover,up; };
 constexpr std::array<double,6> covers={0.,.462,.935,1.,.76,.87};
 constexpr std::array<double,6> winds={0.,1.14,3.28,7.51,5.4,4.6};
 constexpr std::array<double,6> gusts={0.,.49,1.87,4.1,3.4,2.6};
 double east(Geo point){return (point.lon-119.)*100120.;}
 double south(Geo point){return (26.-point.lat)*110790.;}
-WeatherGrid generate(Weather preset,unsigned seed,int runway){
-    WeatherGrid grid;
-    grid.pixels.resize(size*size*4);
-    if(preset==Weather::clear)return grid;
-    const auto site=runways()[runway].threshold;
-    const auto bearing=2.*std::numbers::pi*rand01(23,13,seed);
-    const double shift=32000.+35000.*rand01(3,0,seed);
-    grid.eye_east=east(site)+std::cos(bearing)*shift;
-    grid.eye_south=south(site)+std::sin(bearing)*shift;
-    for(int j=0;j<size;++j)for(int i=0;i<size;++i){
-        const double x=i+.5,z=j+.5;
-        const double vapour=noise(x,z,16,seed);
-        const double front=noise(x+3.*vapour,z,8,seed+11);
-        const double humid=.24*vapour+.43*front+.33*noise(x,z,2,seed+20);
-        const double anomaly=2.*(humid-.5);
-        const double small=noise(x,z,1,seed+64);
-        const double growth=.69*noise(x,z,4,seed+47)+.31*small;
-        const double instability=smooth(.39,.78,growth+.22*anomaly);
-        double base=2370.+1840.*(1.-humid)+550.*(small-.5);
-        double top=base+370.+1770.*instability;
-        double cover=smooth(.31,.79,humid);
-        double uplift=.1*instability;
-        if(preset==Weather::overcast){
-            base=610.+980.*(1.-humid);
-            top=base+660.+1400.*growth;
-            cover=.6+.4*smooth(.25,.63,humid);
-        }else if(preset>=Weather::squall){
-            double wall=0.;
-            double eye=1.;
-            if(preset==Weather::cyclone){
-                const double e=wrap(x*scale-grid.eye_east);
-                const double s=wrap(z*scale-grid.eye_south);
-                const double r=std::hypot(e,s);
-                const double theta=std::atan2(s,e);
-                // Moisture gradients fragment bands and change the width
-                // of the eyewall. Reduce the tangential perturbation at
-                // radius zero and blend to the regional field at the edge.
-                const double eye_r=r*(1.+.085*std::sin(2.*theta+bearing)+.078*(front-.5));
-                eye=smooth(13800.,23500.,eye_r);
-                wall=std::exp(-std::pow((eye_r-26700.)/9400.,2));
-                const double phase=theta+bearing-3.15*std::log1p(r/27700.);
-                const double curl=(vapour-.5)*2.4+smooth(17000.,126000.,r)*
-                                  (3.21*(front-.5)+.76*(small-.5));
-                const double bands=.43+.31*std::sin(3.*phase+curl)+.185*std::sin(phase+curl*2.)+
-                                   .24*(growth-.5)+.13*std::sin(7.*phase+curl*1.42);
-                const double spiral=smooth(.16,.77,bands)*(1.-smooth(40000.,205000.,r));
-                const double arm=smooth(28000.,67000.,r);
-                uplift=eye*saturate(.84*wall+.68*spiral+.51*instability);
-                cover=eye*saturate(.11+.53*humid+.91*wall+.69*spiral+.32*instability+.12*arm*anomaly);
-            }else{
-                const double storm=preset==Weather::thunder?1.:.43;
-                uplift=storm*instability;
-                cover=saturate(.18+.72*cover+.47*uplift);
-            }
-            base=std::max(195.,450.+885.*(1.-humid)-410.*uplift);
-            top=base+840.+1810.*growth+10500.*uplift;
-        }
-        auto byte=[](double v){return std::uint8_t(std::clamp(std::round(v),0.,255.));};
-        const auto k=4*(j*size+i);
-        grid.pixels[k]=byte(base/20.);
-        grid.pixels[k+1]=byte(top/60.);
-        grid.pixels[k+2]=byte(255.*cover);
-        grid.pixels[k+3]=byte(255.*uplift);
-    }
-    // Distinct convective maxima, including peaks that straddle a tile edge.
-    if(preset>=Weather::thunder){
-        auto potential=[&](int i,int j){
-            const auto p=&grid.pixels[4*((j&(size-1))*size+(i&(size-1)))];
-            return double(p[2])*double(p[3])/(255.*255.);
-        };
-        for(int j=0;j<size;++j)for(int i=0;i<size;++i){
-            const double q=potential(i,j);
-            if(q<.44)continue;
-            bool peak=true;
-            for(int dz=-3;dz<=3 && peak;dz++)for(int dx=-3;dx<=3;dx++){
-                double p=potential(i+dx,j+dz);
-                if(p>q || (p==q && (dz<0 || (dz==0 && dx<0)))){peak=false;break;}
-            }
-            if(peak)grid.cells.push_back({(i+.5)*scale,(j+.5)*scale,rand01(i,j,seed+13),
-                                           seed+unsigned(j*size+i)});
-        }
-    }
-    return grid;
-}
 Column sample(const WeatherGrid& grid,double x,double z){
     const double u=x/scale-.5,v=z/scale-.5;
     const int ix=int(std::floor(u)),iz=int(std::floor(v));
@@ -140,7 +48,7 @@ Vec eddies(Vec pos,unsigned seed){
     // RMS gust speed (about .41 of the preset intensity per component).
     constexpr std::array<double,4> gains{1.,.629960525,.396850263,.25};
     for(int k=0;k<4;++k){
-        const int cells=500<<(2*k);
+        const int cells=1200<<(2*k);
         const unsigned band=seed+0x89f1bu*unsigned(k+1);
         const auto q=pos*(cells/width)+Vec{.331+.134*k,.597-.113*k,.174+.211*k};
         const int ix=int(std::floor(q.x)),iy=int(std::floor(q.y)),iz=int(std::floor(q.z));
@@ -197,7 +105,10 @@ struct Field {
             (1.-smooth(.06,.72,h))*out.cover*(1.7+39.*activity*activity);
         if(!dynamics)return out;
         const double strength=gusts[int(mission.weather)];
-        const double gust=strength*(.74+.44*out.condensate+.71*out.convection);
+        // Shear and heating stir the air up to the cloud tops. Above them
+        // the stable free atmosphere keeps a small remainder, a fit.
+        const double stirred=1.-.85*smooth(0.,900.,pos.alt-out.top);
+        const double gust=strength*(.74*stirred+.44*out.condensate+.71*out.convection);
         const Vec perturbation=eddies({wrap(x),pos.alt,wrap(z)},seed)*gust;
         out.north=-perturbation.z;
         out.east=perturbation.x;
@@ -267,16 +178,6 @@ double condensate(double t,double p,double humidity,double drop){
     }
     return lo;
 }
-const WeatherGrid& climate_grid(Weather preset,unsigned seed,int runway){
-    if(unsigned(preset)>unsigned(Weather::cyclone) || unsigned(runway)>=runways().size())
-        throw std::invalid_argument("Invalid weather grid");
-    struct Cache {Weather preset{};unsigned seed=0;int runway=-1;WeatherGrid data;};
-    static thread_local Cache cache;
-    if(cache.preset!=preset || cache.seed!=seed || cache.runway!=runway)
-        cache={preset,seed,runway,generate(preset,seed,runway)};
-    return cache.data;
-}
-
 WeatherSample wind_at(const Mission& mission,Geo pos,double time){
     if(mission.weather==Weather::clear){
         WeatherSample clear;clear.pressure_hpa=mission.pressure_msl;return clear;
@@ -300,6 +201,12 @@ WeatherSample wind_across(const Mission& m,Geo pos,double seconds,const Frame& b
     };
     sample.gradient={derivative(body.right,span),derivative(body.up,.17*span),
                      derivative(body.back,length)};
+    // The wing averages the air over its span. For elliptic lift three
+    // samples are exact to the fifth power of span (Chebyshev, second kind).
+    // An eddy smaller than the span cannot push the whole aircraft.
+    const auto arm=body.right*(.5*std::numbers::sqrt2*.5*std::max(.1,span));
+    sample.carried=sample.velocity()*.5+(field.at(arm.added_to(pos),true).velocity()+
+                                         field.at((-arm).added_to(pos),true).velocity())*.25;
     // Positive when the port wing sees an updraft relative to starboard.
     sample.shear=-.5*span*sample.gradient.lateral.y;
     return sample;

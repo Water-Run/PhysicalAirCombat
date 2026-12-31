@@ -1,13 +1,14 @@
 {
   "id": "Su-15TM",
-  "reference_compression_m": 0.112,
+  "reference_compression_m": 0.334,
   "wheel_plane_slope": 0.058020478,
   "legs": [
     {
       "wheel": {"radius": 0.31, "width": 0.18, "count": 2, "spacing": 0.266, "axles": 1, "axle_spacing": 0},
       "pivot": [0, -0.412, -5.365],
-      "axle": [0, -2.065, -4.983],
-      "retract": {"pitch_deg": 106.3, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.037},
+      "axle": [0, -2.254, -4.983],
+      "clearance_m": 0.033,
+      "retract": {"pitch_deg": 106.3, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.226},
       "door": {"hinge": [-0.288, -0.698, -6.239], "width": 0.288, "length": 2.594, "angle_deg": -97},
       "leaves": [],
       "support": {"share": 0.149658703, "mass_share": 0.0108, "steer_deg": 29, "brake": "NONE", "mount": "nose"},
@@ -16,8 +17,8 @@
     {
       "wheel": {"radius": 0.44, "width": 0.23, "count": 1, "spacing": 0, "axles": 1, "axle_spacing": 0},
       "pivot": [-2.478, -0.172, 0.636],
-      "axle": [-2.465, -1.595, 0.877],
-      "retract": {"pitch_deg": 0, "roll_deg": 90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.054},
+      "axle": [-2.465, -1.817, 0.877],
+      "retract": {"pitch_deg": 0, "roll_deg": 90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.276},
       "door": {"hinge": [-2.555, -0.247, 0.846], "width": 0.961, "length": 0.808, "angle_deg": -93},
       "leaves": [
         {"label": "inner leaf", "hinge": [-0.493, -0.738, 0.877], "width": 1.101, "length": 1.148, "angle_deg": 96}
@@ -28,8 +29,8 @@
     {
       "wheel": {"radius": 0.44, "width": 0.23, "count": 1, "spacing": 0, "axles": 1, "axle_spacing": 0},
       "pivot": [2.478, -0.172, 0.636],
-      "axle": [2.465, -1.595, 0.877],
-      "retract": {"pitch_deg": 0, "roll_deg": -90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.054},
+      "axle": [2.465, -1.817, 0.877],
+      "retract": {"pitch_deg": 0, "roll_deg": -90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.276},
       "door": {"hinge": [2.555, -0.247, 0.846], "width": 0.961, "length": 0.808, "angle_deg": 93},
       "leaves": [
         {"label": "inner leaf", "hinge": [0.493, -0.738, 0.877], "width": 1.101, "length": 1.148, "angle_deg": 96}

@@ -1,0 +1,21 @@
+{
+  "A320-214/nose_to_tip_leading": 0.847,
+  "A340-313/nose_to_tip_leading": 0.178,
+  "A380-841/nose_to_tip_leading": 5.271,
+  "An-22/wheel_track": 1.25,
+  "B-52H/nose_to_main": 0.541,
+  "B-52H/wheel_track": 0.245,
+  "B707-320B/nose_to_tip_leading": 1.038,
+  "B737-200/nose_to_tip_leading": 0.866,
+  "B737-800/nose_to_main": 0.496,
+  "B737-800/nose_to_tip_leading": 0.324,
+  "B747-400/nose_to_tip_leading": 1.715,
+  "C-130H/nose_to_main": 0.206,
+  "F-100D/nose_to_main": 1.362,
+  "F-111F/nose_to_main": 1.328,
+  "F-15C/wheelbase": 0.095,
+  "F-5E/wheel_track": 0.17,
+  "Su-15TM/wheel_track": 0.14,
+  "Su-15TM/wheelbase": 0.082,
+  "U-2S/wheelbase": 2.295
+}

@@ -1713,7 +1713,13 @@ struct Scene::Impl {
         ++status.contacts;
         const auto& key=e.at("key").get_ref<const std::string&>();
         if(key!="impact" && key!="scrape" && key!="part_impact")return;
-        const auto soil=ground_shock(air,half,kg+liquid,work);
+        Subsoil under;
+        if(e.contains("ground")){
+            const auto& row=e.at("ground");
+            under={std::clamp(row.value("shear",under.shear_mps),40.,3000.),
+                   std::clamp(row.value("density",under.density),900.,3000.),saturate(row.value("loose",under.loose))};
+        }
+        const auto soil=ground_shock(air,half,kg+liquid,work,under);
         if(soil.gain<.05 || (soil_at>=0. && std::abs(at-soil_at)<.11 && soil.gain<1.35*soil_gain))return;
         soil_at=at;soil_gain=soil.gain;
         Spectrum push;

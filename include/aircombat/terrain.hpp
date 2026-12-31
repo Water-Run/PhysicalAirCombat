@@ -19,6 +19,20 @@ struct Chart {
     static Chart read(const std::string& definition);
 };
 
+// What lies under a contact. The order matches tools/ground_kind.py.
+// Paved is added at run time from the airfield table.
+enum class Soil : std::uint8_t { field, forest, bare, marsh, built, paved };
+
+// Representative values for the upper two metres, taken from the middle of
+// the NEHRP site classes (E below 180 m/s, D to 360, C to 760). They are not
+// a survey of the place. "loose" is the share of the surface that a blow can
+// throw up.
+struct Subsoil {
+    double shear_mps=170.,density=1700.,loose=1.;
+    double stiffness_pa() const { return density*shear_mps*shear_mps; }
+    static Subsoil of(Soil soil);
+};
+
 // The atlas is immutable. elevation() and surface() share a four-page LRU
 // and belong to the one thread that owns this object. region() decodes into
 // its own buffer, so a loader thread may call it while the owner samples.
@@ -36,6 +50,8 @@ public:
     double surface(double lat_deg, double lon_deg);
     bool river(double lat_deg,double lon_deg) const;
     double overview(double lat_deg, double lon_deg) const;
+    // Safe on every thread. An atlas without ground data is open field.
+    Soil soil(double lat_deg,double lon_deg) const;
     // Copy an exact grid for a renderer-owned region. Rows run south to
     // north and adjacent pages share the identical boundary sample.
     std::vector<float> region(int left,int bottom,int width,int height) const;
@@ -65,6 +81,8 @@ private:
     std::vector<std::uint32_t> water_edges_;
     struct Shoreline;
     std::shared_ptr<const Shoreline> shoreline_;
+    // GK01: kinds of ground, run-length coded per row from the south.
+    std::vector<std::uint8_t> soils_;
     unsigned inland_w_ = 0;
     unsigned inland_h_ = 0;
     double inland_west_ = 0.;

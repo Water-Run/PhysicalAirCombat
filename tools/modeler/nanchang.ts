@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,color,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
         sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
-import {handed,noseWell,openWell,stationBottomY,wingBottomY} from "./bays";
+import {handed,noseWell,openWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {equipment} from "./aircraft";
 import {prototypeLeg} from "./nanchang_gear";
 import {ejectionSeat,jetPipe,type Animate,type JetPose} from "./mechanics";
@@ -82,10 +82,14 @@ export class Nanchang {
     const mid=loft(center,p.body,rows.slice(a,b+1),56,undefined,undefined,limits);
     loft(aft,p.body,rows.slice(b),56,undefined,undefined,limits);
     openWell(front,[[-.183,-.765,-4.066],[.183,-.141,-2.274]],true);
-    noseWell(this.parts[13],p,false,[[-.182,-.393,-4.062],[.182,.019,-2.28]],-.404);
+    noseWell(this.parts[13],p,false,[[-.183,-.393,-4.066],[.183,.019,-2.274]],-.404,0.,underside);
     openWell(front,[[-.269,.145,-3.791],[.269,.726,-2.411]]);
     for(const s of [-1,1]){
-      openWell(mid,handed(s,[.156,-.711,.093],[1.403,-.038,1.017]));
+      // Stop below the wing's upper skin, which falls towards the rear of the
+      // well. One high cut opened the fuselage side above the wing. The middle
+      // part leaves room for the wheel, with a slot where the strut crosses.
+      for(const [from,to,top] of [[.093,.3,-.105],[.3,.45,-.098],[.45,.62,-.062],[.62,.85,-.098],[.85,.95,-.14],[.95,1.017,-.16]])
+        openWell(mid,handed(s,[.156,-.711,from],[1.403,top,to]));
       const belly=sectionPoint(station(rows,-3.687),s*2.43);
       bulb(fore,p.plain,belly,[.075,.047,.409],18).rotation.z=-s*.526;
       const blade=sectionPoint(station(rows,-1.278),s*1.819);
@@ -241,6 +245,8 @@ export class Nanchang {
     openWell(fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),true);
     // Trim the buried endplate where the wing root and fuselage bays meet.
     openWell(fillet,handed(s,[.157,-.718,.096],[.47,.074,1.014]));
+    wingBayRoof(root,fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),p.strut);
+    wingBayWalls(root,fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),p.strut);
     for(const k of [0,1]){
       const part=k?tip:root,ribs=k?wing.slice(seam):wing.slice(fixed,seam+1);
       foil(part,mat,ribs,s,{front:0,rear:plan.hinge-.002,uvScale:3.596,depthUV:5.2});

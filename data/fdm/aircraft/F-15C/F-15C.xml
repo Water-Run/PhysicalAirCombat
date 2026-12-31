@@ -40,81 +40,81 @@
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.7007874</x>
+        <x>-53.1496063</x>
         <y>-113.0314961</y>
-        <z>-24.76377953</z>
+        <z>-9.448818898</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.7007874</x>
+        <x>-53.1496063</x>
         <y>113.0314961</y>
-        <z>-24.76377953</z>
+        <z>-9.448818898</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.7007874</x>
+        <x>-53.1496063</x>
         <y>-139.2519685</y>
-        <z>-24.37007874</z>
+        <z>-9.448818898</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.7007874</x>
+        <x>-53.1496063</x>
         <y>139.2519685</y>
-        <z>-24.37007874</z>
+        <z>-9.448818898</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>149.3700787</x>
-        <y>-57.4015748</y>
-        <z>-26.41732283</z>
+        <x>64.17322835</x>
+        <y>-69.48818898</y>
+        <z>-30.90551181</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>149.3700787</x>
-        <y>57.4015748</y>
-        <z>-26.41732283</z>
+        <x>64.17322835</x>
+        <y>69.48818898</y>
+        <z>-30.90551181</z>
       </location>
     </pointmass>
     <pointmass name="station-7">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>-78.8976378</x>
-        <y>-80.39370079</y>
-        <z>-37.44094488</z>
+        <x>-84.64566929</x>
+        <y>-69.48818898</y>
+        <z>-30.90551181</z>
       </location>
     </pointmass>
     <pointmass name="station-8">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>-78.8976378</x>
-        <y>80.39370079</y>
-        <z>-37.44094488</z>
+        <x>-84.64566929</x>
+        <y>69.48818898</y>
+        <z>-30.90551181</z>
       </location>
     </pointmass>
     <pointmass name="station-9">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.97637795</x>
+        <x>-11.81102362</x>
         <y>-126.1417323</y>
-        <z>-48.93700787</z>
+        <z>-34.33070866</z>
       </location>
     </pointmass>
     <pointmass name="station-10">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>13.97637795</x>
+        <x>-11.81102362</x>
         <y>126.1417323</y>
-        <z>-48.93700787</z>
+        <z>-34.33070866</z>
       </location>
     </pointmass>
     <pointmass name="station-11">
@@ -131,13 +131,16 @@
       <location unit="IN">
         <x>-181.0314961</x>
         <y>0</y>
-        <z>-80.31496063</z>
+        <z>-88.85826772</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">17310.2541</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2367.893068</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-0/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
@@ -146,13 +149,16 @@
       <location unit="IN">
         <x>36.29133858</x>
         <y>-54.05511811</y>
-        <z>-80.31496063</z>
+        <z>-86.73228346</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">43174.22998</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">5905.861308</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-1/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
@@ -161,13 +167,16 @@
       <location unit="IN">
         <x>36.29133858</x>
         <y>54.05511811</y>
-        <z>-80.31496063</z>
+        <z>-86.73228346</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">43174.22998</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">5905.861308</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-2/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>
@@ -245,6 +254,7 @@
     <property value="1">ac/roll-damp</property>
     <property value="1">ac/pitch-damp</property>
     <property value="1">ac/induced-scale</property>
+    <property value="1">ac/gear-out</property>
     <property value="0">ac/damage-drag</property>
     <property value="0">ac/stores-drag</property>
     <property value="0">ac/roll-bias</property>
@@ -414,7 +424,7 @@
           <sum>
             <product>
               <value>0.023</value>
-              <property>gear/gear-pos-norm</property>
+              <property>ac/gear-out</property>
             </product>
             <product>
               <value>0.057</value>

@@ -46,7 +46,8 @@ class Badger(unittest.TestCase):
         self.assertEqual(SPEC["eye_m"],[BODY["eye"][i] for i in (2,0,1)])
         self.assertAlmostEqual(BODY["barrel"][-1][0]-BODY["barrel"][0][0],34.8)
         self.assertAlmostEqual(BODY["barrel"][0][0]-BODY["receiver"][0][0],1.042)
-        self.assertAlmostEqual(BODY["fin"][-1][0]+SPEC["contact_m"][0],10.36)
+        # Height above the ground of the parked aircraft, on compressed struts.
+        self.assertAlmostEqual(BODY["fin"][-1][0]+SPEC["contact_m"][0]-SPEC["reference_compression_m"],10.36)
         self.assertEqual(SPEC["plan"]["slat_start_m"],SPEC["span_m"]*.5)
 
     def test_front_hatch_only(self):
@@ -127,26 +128,50 @@ class Badger(unittest.TestCase):
             for side in b["own"]["rails"]:
                 self.assertGreater(sign*side[13]*.0001,.025)
 
-    def test_mount_release_and_mass(self):
+    def strike(self,part,severity):
+        self.sim.start(**TRIAL)
+        before=self.sim.frame(144)
+        parents={r["id"]:r["parent"] for r in self.sim.request("inspection",slot=0)["members"]}
+        self.assertEqual([parents[i] for i in (7,8,13,14,15)],[3,4,1,3,4])
+        self.sim.request("fault",part=part,severity=severity)
+        after=self.sim.frame(12,archive=True)
+        # Snapshots round masses and omit small released particles.
+        self.assertAlmostEqual(after["state"]["mass"]+sum(r["mass"] for r in after["debris"]),
+                               before["state"]["mass"],delta=5.)
+        return after,{q["part"]:q for q in after["debris"]}
+
+    def test_engine_blow_loads_the_root_until_the_mounting_shears(self):
+        # The engine sits in the wing root. Its mounting passes the blow on to
+        # the root until it shears. A harder blow then leaves the root less.
         for side in (0,1):
-            self.sim.start(**TRIAL)
-            a=self.sim.frame(144)
-            parts={r["id"]:r for r in self.sim.request("inspection",slot=0)["members"]}
-            self.assertEqual([parts[i]["parent"] for i in (7,8,13,14,15)],[3,4,1,3,4])
-            self.sim.request("fault",part=7+side,severity=1.37)
-            b=self.sim.frame(12)
-            debris={q["part"]:q for q in b["debris"]}
-            self.assertIn(3+side,debris)
-            self.assertNotIn(4-side,debris)
-            for p in (5+side,7+side,14+side):
-                self.assertIn(p,debris)
-                self.assertEqual(debris[p]["carrier"],debris[3+side]["serial"])
-            self.assertNotIn(15-side,debris)
-            # Snapshots round masses and omit small released particles.
-            self.assertAlmostEqual(b["state"]["mass"]+sum(r["mass"] for r in b["debris"]),
-                                   a["state"]["mass"],delta=5.)
-            self.assertLess(b["state"]["tanks"][side]["kg"],.01)
-            self.assertGreater(b["state"]["tanks"][1-side]["kg"],6000.)
+            held,free=[],[]
+            for severity in (.8,1.,1.2,1.4,1.6,2.):
+                after,debris=self.strike(7+side,severity)
+                root=next(m["health"] for m in after["members"] if m["id"]==3+side)
+                self.assertIn(set(debris),(set(),{7+side}))
+                (free if debris else held).append((severity,root))
+                for tank in after["state"]["tanks"][:2]:self.assertGreater(tank["kg"],6000.)
+            self.assertTrue(held and free)
+            self.assertLess(max(held)[0],min(free)[0],"a harder blow spared the mounting")
+            self.assertEqual([h for _,h in held],sorted((h for _,h in held),reverse=True))
+            self.assertEqual([h for _,h in free],sorted(h for _,h in free))
+            self.assertLess(held[-1][1],free[0][1])
+
+    def test_broken_root_takes_what_hangs_from_it(self):
+        for side in (0,1):
+            lost=[]
+            for severity in (1.,1.2,1.4,1.7,2.):
+                after,debris=self.strike(3+side,severity)
+                self.assertIn(set(debris),(set(),{3+side,5+side,7+side,14+side}))
+                lost.append(bool(debris))
+                tanks=after["state"]["tanks"]
+                self.assertGreater(tanks[1-side]["kg"],6000.)
+                if debris:
+                    self.assertEqual(debris[7+side]["carrier"],debris[3+side]["serial"])
+                    self.assertLess(tanks[side]["kg"],.01)
+                else:self.assertGreater(tanks[side]["kg"],6000.)
+            self.assertEqual(lost,sorted(lost),"a harder blow spared the root")
+            self.assertEqual({lost[0],lost[-1]},{False,True})
 
 
 if __name__=="__main__":

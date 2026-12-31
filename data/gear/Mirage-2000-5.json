@@ -1,6 +1,6 @@
 {
   "id": "Mirage-2000-5",
-  "reference_compression_m": 0.11,
+  "reference_compression_m": 0.264,
   "legs": [
     {
       "wheel": {
@@ -18,15 +18,16 @@
       ],
       "axle": [
         0,
-        -1.952,
+        -2.061,
         -4.229
       ],
+      "clearance_m": 0.045,
       "retract": {
         "pitch_deg": -84.2,
         "roll_deg": 0.0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.118,
+        "shorten_m": 0.227,
         "leaf_start": 0.008
       },
       "door": {
@@ -79,7 +80,7 @@
       ],
       "axle": [
         -1.735,
-        -1.778,
+        -1.932,
         0.811
       ],
       "retract": {
@@ -87,7 +88,7 @@
         "roll_deg": 87.31,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.28,
         "leaf_start": 0.019
       },
       "door": {
@@ -140,7 +141,7 @@
       ],
       "axle": [
         1.735,
-        -1.778,
+        -1.932,
         0.811
       ],
       "retract": {
@@ -148,7 +149,7 @@
         "roll_deg": -87.31,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.28,
         "leaf_start": 0.019
       },
       "door": {

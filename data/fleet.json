@@ -26,12 +26,11 @@
     ],
     "nose_m": -8.18,
     "contact_m": [
-      1.64,
+      1.894,
       -4.536,
       0.628,
       1.855
     ],
-    "gear_time_s": 4.3,
     "full_flap_deg": 35,
     "critical_aoa_deg": 22,
     "limit_g": 9,
@@ -195,6 +194,8 @@
     "speed": 230.0,
     "player": true,
     "sweep_delta": 0.0,
+    "reference_compression_m": 0.254,
+    "box_height_m": 1.64,
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -313,12 +314,11 @@
     ],
     "nose_m": -8.57,
     "contact_m": [
-      1.57,
+      1.71,
       -4.37,
       0.795,
       1.82
     ],
-    "gear_time_s": 4.6,
     "full_flap_deg": 40,
     "critical_aoa_deg": 17.5,
     "limit_g": 7.33,
@@ -490,6 +490,8 @@
     "speed": 230.0,
     "player": false,
     "sweep_delta": 0.0,
+    "reference_compression_m": 0.252,
+    "box_height_m": 1.57,
     "service": {
       "hours": 4000,
       "estimated": false,
@@ -597,12 +599,11 @@
     ],
     "nose_m": -10.68,
     "contact_m": [
-      2.07,
+      2.268,
       -3.19,
       0.455,
       1.55
     ],
-    "gear_time_s": 5.7,
     "full_flap_deg": 25,
     "critical_aoa_deg": 25.5,
     "limit_g": 9,
@@ -782,6 +783,8 @@
     "speed": 230.0,
     "player": true,
     "sweep_delta": 0.0,
+    "reference_compression_m": 0.31,
+    "box_height_m": 2.07,
     "service": {
       "hours": 2500,
       "estimated": false,
@@ -868,7 +871,11 @@
         ]
       ]
     },
-    "aggregate_oleo": true,
+    "leg_clearance_m": [
+      0.089,
+      0.0,
+      0.0
+    ],
     "stations": [
       [
         -2.876,
@@ -915,18 +922,17 @@
     "mass_empty_equipped_kg": 66406.0,
     "fuel_capacity_kg": 72700.0,
     "eye_m": [
-      -18.877049999999997,
+      -17.3845978,
       0.0,
       0.7332
     ],
-    "nose_m": -23.39822,
+    "nose_m": -21.90577,
     "contact_m": [
-      3.61,
-      -15.8224,
-      2.1576,
-      3.35
+      3.959,
+      -16.5955,
+      1.3845,
+      3.365
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1141,6 +1147,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.461,
+    "box_height_m": 3.61,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -1255,12 +1263,11 @@
     ],
     "nose_m": -18.31408,
     "contact_m": [
-      3.35,
+      3.542,
       -13.728,
       1.872,
       2.85
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1444,6 +1451,8 @@
       ]
     ],
     "navigation_only": true,
+    "reference_compression_m": 0.418,
+    "box_height_m": 3.35,
     "service": {
       "hours": 66000,
       "estimated": true,
@@ -1538,7 +1547,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.226,
     "stations": [
       [
         -6.83589,
@@ -1585,18 +1593,17 @@
     "mass_empty_equipped_kg": 184570.0,
     "fuel_capacity_kg": 173900.0,
     "eye_m": [
-      -27.278619999999997,
+      -24.5415709,
       0.0,
       1.26594
     ],
-    "nose_m": -34.13361,
+    "nose_m": -31.39656,
     "contact_m": [
-      5.15,
-      -22.528,
-      3.072,
-      5.52
+      5.58,
+      -23.6467,
+      1.9533,
+      5.5
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -1811,6 +1818,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.542,
+    "box_height_m": 5.15,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -1919,18 +1928,17 @@
     "mass_empty_equipped_kg": 42600.0,
     "fuel_capacity_kg": 19045.0,
     "eye_m": [
-      -13.900900000000002,
+      -12.547628599999998,
       0.0,
       0.7702500000000001
     ],
-    "nose_m": -17.54519,
+    "nose_m": -16.19192,
     "contact_m": [
-      2.81,
-      -11.1232,
-      1.5168,
-      3.79
+      3.162,
+      -11.132,
+      1.518,
+      3.795
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -2113,6 +2121,12 @@
         0
       ]
     ],
+    "reference_compression_m": 0.464,
+    "box_height_m": 2.81,
+    "strut_stroke_m": [
+      0.43,
+      0.4699
+    ],
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -2227,12 +2241,11 @@
     ],
     "nose_m": -28.95984,
     "contact_m": [
-      4.72,
+      5.01,
       -22.3174,
       3.0576,
       5.342
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -2447,6 +2460,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.572,
+    "box_height_m": 4.72,
     "service": {
       "hours": 80000,
       "estimated": true,
@@ -2514,7 +2529,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.282,
     "stations": [
       [
         -11.517299999999999,
@@ -2567,12 +2581,11 @@
     ],
     "nose_m": -12.33306,
     "contact_m": [
-      2.81,
-      -8.6064,
-      1.1736,
-      2.194
+      3.112,
+      -8.5272,
+      1.1628,
+      2.1795
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -2787,6 +2800,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.414,
+    "box_height_m": 2.81,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -2901,12 +2916,11 @@
     ],
     "nose_m": -9.11352,
     "contact_m": [
-      1.72,
-      -4.0484,
-      0.8116,
-      1.71
+      1.871,
+      -3.7318,
+      0.7482,
+      1.9355
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -3073,6 +3087,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.263,
+    "box_height_m": 1.72,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3187,12 +3203,11 @@
     ],
     "nose_m": -9.44622,
     "contact_m": [
-      1.66,
-      -3.9318,
-      0.7882,
-      1.23
+      1.804,
+      -3.8335,
+      0.7685,
+      1.341
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -3359,6 +3374,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.256,
+    "box_height_m": 1.66,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3473,12 +3490,11 @@
     ],
     "nose_m": -11.22836,
     "contact_m": [
-      2.17,
-      -5.4145,
-      1.0855,
-      2.12
+      2.382,
+      -5.357,
+      1.074,
+      2.6365
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 17.5,
     "inertia_kg_m2": [
@@ -3645,6 +3661,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.324,
+    "box_height_m": 2.17,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3759,12 +3777,11 @@
     ],
     "nose_m": -12.1408,
     "contact_m": [
-      2.13,
-      -5.6477,
-      1.1323,
-      1.71
+      2.391,
+      -6.0934,
+      1.2216,
+      1.524
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -3947,6 +3964,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.373,
+    "box_height_m": 2.13,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -4061,12 +4080,11 @@
     ],
     "nose_m": -11.23632,
     "contact_m": [
-      2.04,
+      2.203,
       -4.5982,
       0.9218,
       1.373
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -4277,6 +4295,12 @@
         0
       ]
     ],
+    "reference_compression_m": 0.275,
+    "box_height_m": 2.04,
+    "strut_stroke_m": [
+      0.333,
+      0.0
+    ],
     "service": {
       "hours": 8000,
       "estimated": false,
@@ -4371,46 +4395,51 @@
         ]
       ]
     },
+    "leg_clearance_m": [
+      -0.054,
+      0.0,
+      0.0
+    ],
     "stations": [
       [
         -2.871,
-        -0.629,
-        0.348
+        -0.24,
+        -1.35
       ],
       [
         2.871,
-        -0.629,
-        0.348
+        -0.24,
+        -1.35
       ],
       [
         -3.537,
-        -0.619,
-        0.348
+        -0.24,
+        -1.35
       ],
       [
         3.537,
-        -0.619,
-        0.348
+        -0.24,
+        -1.35
       ],
       [
-        -1.458,
-        -0.671,
-        3.794
+        -1.765,
+        -0.785,
+        1.63
       ],
       [
-        1.458,
-        -0.671,
-        3.794
+        1.765,
+        -0.785,
+        1.63
       ],
       [
-        -2.042,
-        -0.951,
-        -2.004
+        -1.765,
+        -0.785,
+        -2.15
       ],
       [
-        2.042,
-        -0.951,
-        -2.004
+        1.765,
+        -0.785,
+        -2.15
       ]
     ]
   },
@@ -4427,18 +4456,17 @@
     "mass_empty_equipped_kg": 8573.0,
     "fuel_capacity_kg": 3249.0,
     "eye_m": [
-      -4.373729999999998,
+      -4.629991499999999,
       0.0,
       0.862113
     ],
-    "nose_m": -8.46189,
+    "nose_m": -8.71815,
     "contact_m": [
-      1.73,
-      -3.3237,
-      0.6663,
-      1.181
+      1.88,
+      -3.3512,
+      0.6718,
+      1.1885
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -4605,6 +4633,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.262,
+    "box_height_m": 1.73,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -4719,12 +4749,11 @@
     ],
     "nose_m": -10.38759,
     "contact_m": [
-      1.89,
-      -5.8477,
-      1.1723,
-      2.487
+      2.058,
+      -5.8291,
+      1.1939,
+      2.502
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -4907,6 +4936,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.28,
+    "box_height_m": 1.89,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -5021,12 +5052,11 @@
     ],
     "nose_m": -10.6176,
     "contact_m": [
-      1.94,
-      -5.1763,
-      1.0377,
-      2.76
+      2.1,
+      -5.916,
+      1.186,
+      2.728
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -5209,6 +5239,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.272,
+    "box_height_m": 1.94,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -5323,12 +5355,11 @@
     ],
     "nose_m": -8.342,
     "contact_m": [
-      1.596,
+      1.737,
       -3.938,
       0.748,
       1.684
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -5511,6 +5542,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.253,
+    "box_height_m": 1.596,
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -5643,18 +5676,17 @@
     "mass_empty_equipped_kg": 9000.0,
     "fuel_capacity_kg": 4680.0,
     "eye_m": [
-      -3.62748,
+      -3.2096167999999987,
       0.0,
       1.05042
     ],
-    "nose_m": -7.4518,
+    "nose_m": -7.03394,
     "contact_m": [
-      1.96,
-      -3.5652,
-      0.7148,
-      1.43
+      2.152,
+      -3.9859,
+      0.7991,
+      1.448
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -5821,6 +5853,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.304,
+    "box_height_m": 1.96,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -5935,12 +5969,11 @@
     ],
     "nose_m": -6.46438,
     "contact_m": [
-      2.14,
+      2.288,
       -2.9072,
       0.5828,
-      1.69
+      1.185
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -6107,6 +6140,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.26,
+    "box_height_m": 2.14,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -6215,18 +6250,17 @@
     "mass_empty_equipped_kg": 11321.0,
     "fuel_capacity_kg": 4853.0,
     "eye_m": [
-      -4.13004,
+      -3.4347624000000003,
       0.0,
       0.991494
     ],
-    "nose_m": -8.55276,
+    "nose_m": -7.85748,
     "contact_m": [
-      1.72,
-      -4.504,
-      0.903,
-      2.62
+      1.9275,
+      -4.9155,
+      0.4945,
+      2.629
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.33,
     "critical_aoa_deg": 19.0,
     "inertia_kg_m2": [
@@ -6409,6 +6443,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.3195,
+    "box_height_m": 1.72,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -6523,12 +6559,11 @@
     ],
     "nose_m": -21.5878,
     "contact_m": [
-      4.42,
+      4.784,
       -16.0688,
       2.1912,
       7.22
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.9,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -6839,6 +6874,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.476,
+    "box_height_m": 4.42,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -6953,12 +6990,11 @@
     ],
     "nose_m": -16.9572,
     "contact_m": [
-      3.04,
+      3.346,
       -8.0608,
       1.0992,
       0.64
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.7,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -7205,6 +7241,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.418,
+    "box_height_m": 3.04,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -7319,12 +7357,11 @@
     ],
     "nose_m": -20.3742,
     "contact_m": [
-      3.41,
+      3.847,
       -8.037,
       7.127,
       1.38
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -7626,6 +7663,8 @@
       ]
     ],
     "navigation_only": true,
+    "reference_compression_m": 0.437,
+    "box_height_m": 3.41,
     "service": {
       "hours": 27701,
       "estimated": true,
@@ -7768,7 +7807,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.24,
     "stations": [
       [
         -10.77049,
@@ -7821,12 +7859,11 @@
     ],
     "nose_m": -24.475,
     "contact_m": [
-      4.13,
-      -15.2117,
-      2.0743,
-      2.857
+      4.4977,
+      -16.0109,
+      1.2051,
+      2.21
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -8041,6 +8078,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.4797,
+    "box_height_m": 4.13,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -8155,12 +8194,11 @@
     ],
     "nose_m": -9.9072,
     "contact_m": [
-      1.31,
+      1.505,
       -7.4553,
       1.4947,
       0.42
     ],
-    "gear_time_s": 4.7,
     "limit_g": 2.5,
     "critical_aoa_deg": 14.0,
     "inertia_kg_m2": [
@@ -8327,6 +8365,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.307,
+    "box_height_m": 1.31,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -8441,12 +8481,11 @@
     ],
     "nose_m": -19.9714,
     "contact_m": [
-      2.362,
-      -9.2713,
-      1.8587,
-      2.58
+      2.648,
+      -9.6228,
+      1.9292,
+      2.545
     ],
-    "gear_time_s": 4.7,
     "limit_g": 3.5,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -8629,6 +8668,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.398,
+    "box_height_m": 2.362,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -8743,12 +8784,11 @@
     ],
     "nose_m": -11.8531,
     "contact_m": [
-      1.94,
-      -4.7814,
-      0.9586,
-      1.67
+      2.162,
+      -4.5872,
+      0.8738,
+      2.1715
     ],
-    "gear_time_s": 4.7,
     "limit_g": 5.0,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -8931,6 +8971,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.334,
+    "box_height_m": 1.94,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -9045,12 +9087,11 @@
     ],
     "nose_m": -8.085,
     "contact_m": [
-      1.58,
+      1.722,
       -3.437,
       0.689,
       1.337
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -9217,6 +9258,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.254,
+    "box_height_m": 1.58,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -9331,12 +9374,11 @@
     ],
     "nose_m": -13.592,
     "contact_m": [
-      2.085884,
+      2.307884,
       -4.983,
       0.877,
       2.465
     ],
-    "gear_time_s": 5.15,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.6,
     "inertia_kg_m2": [
@@ -9578,6 +9620,8 @@
       ]
     ],
     "pressure_volume_m3": 1.824,
+    "reference_compression_m": 0.334,
+    "box_height_m": 2.085884,
     "service": {
       "hours": 2300,
       "estimated": false,
@@ -9700,7 +9744,6 @@
         -1.764
       ]
     ],
-    "reference_compression_m": 0.112,
     "stations": [
       [
         -1.557,
@@ -9753,12 +9796,11 @@
     ],
     "nose_m": -12.87878,
     "contact_m": [
-      2.323,
-      -5.7144,
-      1.1456,
-      2.206
+      2.487,
+      -4.8314,
+      0.9686,
+      2.17
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -9941,6 +9983,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.276,
+    "box_height_m": 2.323,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10055,12 +10099,11 @@
     ],
     "nose_m": -9.2351,
     "contact_m": [
-      1.79,
-      -4.7731,
-      0.9569,
-      1.389
+      1.943,
+      -4.8064,
+      0.9636,
+      1.33
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -10227,6 +10270,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.265,
+    "box_height_m": 1.79,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10341,12 +10386,11 @@
     ],
     "nose_m": -13.3392,
     "contact_m": [
-      2.32,
-      -6.0892,
-      1.2208,
-      1.921
+      2.49,
+      -4.285,
+      0.859,
+      1.925
     ],
-    "gear_time_s": 4.7,
     "limit_g": 4.5,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -10529,6 +10573,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.282,
+    "box_height_m": 2.32,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10643,12 +10689,11 @@
     ],
     "nose_m": -12.81985,
     "contact_m": [
-      2.38,
-      -5.931,
-      1.189,
-      1.885
+      2.553,
+      -5.9226,
+      1.1874,
+      1.82
     ],
-    "gear_time_s": 4.7,
     "limit_g": 5.0,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -10831,6 +10876,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.285,
+    "box_height_m": 2.38,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10945,12 +10992,11 @@
     ],
     "nose_m": -9.5648,
     "contact_m": [
-      1.758,
-      -4.7731,
-      0.9569,
-      1.389
+      1.966,
+      -4.8064,
+      0.9636,
+      1.33
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -11117,6 +11163,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.32,
+    "box_height_m": 1.758,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -11231,12 +11279,11 @@
     ],
     "nose_m": -10.49592,
     "contact_m": [
-      2.19,
+      2.345,
       -3.1737,
       0.6363,
       1.557
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -11419,6 +11466,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.267,
+    "box_height_m": 2.19,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -11533,12 +11582,11 @@
     ],
     "nose_m": -38.3688,
     "contact_m": [
-      5.47,
-      -19.5228,
-      2.6622,
-      3.641
+      5.841,
+      -17.2744,
+      2.3556,
+      3.025
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -11753,6 +11801,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.483,
+    "box_height_m": 5.47,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -11867,12 +11917,11 @@
     ],
     "nose_m": -22.1085,
     "contact_m": [
-      5.2,
+      5.568,
       -13.1384,
       1.7916,
       4.71
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.0,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -12087,6 +12136,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.48,
+    "box_height_m": 5.2,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -12201,12 +12252,11 @@
     ],
     "nose_m": -22.0896,
     "contact_m": [
-      3.62,
-      -12.4608,
-      1.6992,
-      4.829
+      3.933,
+      -12.7292,
+      1.7358,
+      4.56
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.4,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -12389,6 +12439,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.425,
+    "box_height_m": 3.62,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -12503,12 +12555,11 @@
     ],
     "nose_m": -22.41888,
     "contact_m": [
-      3.97,
+      4.306,
       -11.147,
       1.52,
       3.134
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -12691,6 +12742,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.448,
+    "box_height_m": 3.97,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -12805,12 +12858,11 @@
     ],
     "nose_m": -8.52984,
     "contact_m": [
-      1.776,
-      -4.1059,
-      0.8231,
-      1.686
+      1.923,
+      -4.165,
+      0.835,
+      1.75
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -12977,6 +13029,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.259,
+    "box_height_m": 1.776,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -13091,12 +13145,11 @@
     ],
     "nose_m": -8.469,
     "contact_m": [
-      1.689,
+      1.854,
       -4.344,
       0.802,
       0.986
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 24.0,
     "inertia_kg_m2": [
@@ -13299,7 +13352,8 @@
         0
       ]
     ],
-    "reference_compression_m": 0.087,
+    "reference_compression_m": 0.252,
+    "box_height_m": 1.689,
     "service": {
       "hours": 8000,
       "estimated": true,
@@ -13450,12 +13504,11 @@
     ],
     "nose_m": -8.3356,
     "contact_m": [
-      1.59,
+      1.732,
       -3.5544,
       0.7126,
       1.345
     ],
-    "gear_time_s": 4.7,
     "limit_g": 8.5,
     "critical_aoa_deg": 23.0,
     "inertia_kg_m2": [
@@ -13646,6 +13699,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.254,
+    "box_height_m": 1.59,
     "service": {
       "hours": 3000,
       "estimated": true,
@@ -13770,12 +13825,11 @@
     ],
     "nose_m": -11.92208,
     "contact_m": [
-      1.965,
+      2.133,
       -6.057,
       1.203,
       1.886
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -13958,6 +14012,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.268,
+    "box_height_m": 1.965,
     "service": {
       "hours": 2000,
       "estimated": true,
@@ -14053,7 +14109,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.1,
     "stations": [
       [
         -2.548,
@@ -14106,12 +14161,11 @@
     ],
     "nose_m": -12.04722,
     "contact_m": [
-      1.893,
+      2.046,
       -5.2387,
       1.0503,
       1.89
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 21.0,
     "inertia_kg_m2": [
@@ -14294,6 +14348,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.265,
+    "box_height_m": 1.893,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -14408,12 +14464,11 @@
     ],
     "nose_m": -9.24188,
     "contact_m": [
-      1.94,
+      2.093,
       -3.7735,
       0.7565,
       1.526
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -14608,6 +14663,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.26,
+    "box_height_m": 1.94,
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -14689,7 +14746,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.107,
     "stations": [
       [
         -2.38,
@@ -14742,12 +14798,11 @@
     ],
     "nose_m": -5.67112,
     "contact_m": [
-      1.331,
+      1.461,
       -2.6489,
       0.5311,
       1.196
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 18.0,
     "inertia_kg_m2": [
@@ -14914,6 +14969,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.242,
+    "box_height_m": 1.331,
     "service": {
       "hours": 1800,
       "estimated": true,
@@ -15061,12 +15118,11 @@
     ],
     "nose_m": -8.6075,
     "contact_m": [
-      1.678,
+      1.848,
       -3.4286,
       0.6874,
       1.695
     ],
-    "gear_time_s": 4.7,
     "limit_g": 6.5,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -15249,6 +15305,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.282,
+    "box_height_m": 1.678,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -15363,12 +15421,11 @@
     ],
     "nose_m": -12.47688,
     "contact_m": [
-      2.118,
+      2.342,
       -5.2371,
       1.0499,
       1.836
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 19.0,
     "inertia_kg_m2": [
@@ -15551,6 +15608,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.336,
+    "box_height_m": 2.118,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -15665,12 +15724,11 @@
     ],
     "nose_m": -8.31315,
     "contact_m": [
-      2.318,
+      2.536,
       -5.2184,
       0.7116,
       3.19
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -15853,6 +15911,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.33,
+    "box_height_m": 2.318,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -15967,12 +16027,11 @@
     ],
     "nose_m": -16.356,
     "contact_m": [
-      3.987,
-      -10.3717,
-      1.4143,
-      3.817
+      4.291,
+      -9.6034,
+      1.3096,
+      4.8875
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.3,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -16155,6 +16214,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.416,
+    "box_height_m": 3.987,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -16269,12 +16330,11 @@
     ],
     "nose_m": -16.356,
     "contact_m": [
-      3.74,
+      4.155,
       -9.6008,
       1.3092,
       4.885
     ],
-    "gear_time_s": 7.4,
     "limit_g": 3.3,
     "critical_aoa_deg": 17.0,
     "inertia_kg_m2": [
@@ -16458,6 +16518,8 @@
       ]
     ],
     "navigation_only": true,
+    "reference_compression_m": 0.415,
+    "box_height_m": 3.74,
     "service": {
       "hours": 8000,
       "estimated": true,
@@ -16558,7 +16620,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.133,
     "stations": [
       [
         -6.303,
@@ -16611,12 +16672,11 @@
     ],
     "nose_m": -17.505,
     "contact_m": [
-      3.92,
+      4.195,
       -9.2145,
       1.2565,
       3.32
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 16.0,
     "inertia_kg_m2": [
@@ -16831,6 +16891,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.387,
+    "box_height_m": 3.92,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -16945,12 +17007,11 @@
     ],
     "nose_m": -30.15386,
     "contact_m": [
-      5.86,
-      -25.1768,
-      3.4332,
-      7.17
+      6.332,
+      -25.1733,
+      3.4327,
+      6.228
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -17165,6 +17226,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.584,
+    "box_height_m": 5.86,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -17273,18 +17336,17 @@
     "mass_empty_equipped_kg": 28033.0,
     "fuel_capacity_kg": 15750.0,
     "eye_m": [
-      -11.970813,
+      -11.240535399999999,
       0.0,
       0.7332
     ],
-    "nose_m": -14.93222,
+    "nose_m": -14.20195,
     "contact_m": [
-      2.8,
-      -10.0144,
-      1.3656,
+      3.074,
+      -10.242,
+      1.138,
       2.615
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -17467,6 +17529,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.386,
+    "box_height_m": 2.8,
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -17581,12 +17645,11 @@
     ],
     "nose_m": -7.98038,
     "contact_m": [
-      1.45,
-      -3.5819,
-      0.7181,
+      1.602,
+      -3.3736,
+      0.6764,
       1.18
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.0,
     "inertia_kg_m2": [
@@ -17753,6 +17816,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.264,
+    "box_height_m": 1.45,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -17867,12 +17932,11 @@
     ],
     "nose_m": -11.35091,
     "contact_m": [
-      1.85,
-      -4.4649,
-      0.8951,
-      1.33
+      2.058,
+      -4.3708,
+      0.8762,
+      1.915
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -18039,6 +18103,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.32,
+    "box_height_m": 1.85,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18153,12 +18219,11 @@
     ],
     "nose_m": -11.35091,
     "contact_m": [
-      1.85,
-      -4.4649,
-      0.8951,
-      1.33
+      2.058,
+      -4.3708,
+      0.8762,
+      1.915
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 20.0,
     "inertia_kg_m2": [
@@ -18325,6 +18390,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.32,
+    "box_height_m": 1.85,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18439,12 +18506,11 @@
     ],
     "nose_m": -10.49592,
     "contact_m": [
-      2.19,
+      2.345,
       -3.1737,
       0.6363,
       1.557
     ],
-    "gear_time_s": 4.7,
     "limit_g": 9.0,
     "critical_aoa_deg": 26.0,
     "inertia_kg_m2": [
@@ -18627,6 +18693,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.267,
+    "box_height_m": 2.19,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18741,12 +18809,11 @@
     ],
     "nose_m": -9.13245,
     "contact_m": [
-      1.9,
+      2.058,
       -4.3316,
       0.8684,
       1.55
     ],
-    "gear_time_s": 4.7,
     "limit_g": 7.5,
     "critical_aoa_deg": 27.0,
     "inertia_kg_m2": [
@@ -18929,6 +18996,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.27,
+    "box_height_m": 1.9,
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -19043,12 +19112,11 @@
     ],
     "nose_m": -17.90464,
     "contact_m": [
-      3.55,
+      3.776,
       -11.8008,
       1.6092,
       2.915
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.0,
     "inertia_kg_m2": [
@@ -19250,6 +19318,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.382,
+    "box_height_m": 3.55,
     "service": {
       "hours": 23000,
       "estimated": true,
@@ -19346,7 +19416,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.156,
     "nose_offset_m": -0.6096,
     "stations": [
       [
@@ -19400,12 +19469,11 @@
     ],
     "nose_m": -24.0458,
     "contact_m": [
-      4.16,
+      4.575,
       -16.6496,
       2.2704,
       5.75
     ],
-    "gear_time_s": 7.4,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.3,
     "inertia_kg_m2": [
@@ -19607,6 +19675,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.415,
+    "box_height_m": 4.16,
     "service": {
       "hours": 30000,
       "estimated": true,
@@ -19707,7 +19777,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.129,
     "stations": [
       [
         -7.17205,
@@ -19760,12 +19829,11 @@
     ],
     "nose_m": -9.129,
     "contact_m": [
-      2.328,
+      2.498,
       -4.412,
       0.823,
       2.065
     ],
-    "gear_time_s": 5.7,
     "limit_g": 7.0,
     "critical_aoa_deg": 19.2,
     "inertia_kg_m2": [
@@ -19960,6 +20028,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.272,
+    "box_height_m": 2.328,
     "service": {
       "hours": 4015,
       "estimated": true,
@@ -20056,7 +20126,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.102,
     "stations": [
       [
         -1.016,
@@ -20109,12 +20178,11 @@
     ],
     "nose_m": -8.155,
     "contact_m": [
-      2.157,
+      2.311,
       -4.229,
       0.811,
       1.735
     ],
-    "gear_time_s": 5.2,
     "limit_g": 9.0,
     "critical_aoa_deg": 25.2,
     "inertia_kg_m2": [
@@ -20322,6 +20390,8 @@
         0
       ]
     ],
+    "reference_compression_m": 0.264,
+    "box_height_m": 2.157,
     "service": {
       "hours": 7500,
       "estimated": true,
@@ -20418,7 +20488,6 @@
         ]
       ]
     },
-    "reference_compression_m": 0.11,
     "stations": [
       [
         -2.742,
@@ -20471,12 +20540,11 @@
     ],
     "nose_m": -23.07,
     "contact_m": [
-      4.675,
+      4.979,
       -15.35,
       1.92,
       3.975
     ],
-    "gear_time_s": 8.6,
     "limit_g": 2.5,
     "critical_aoa_deg": 15.7,
     "inertia_kg_m2": [
@@ -20753,6 +20821,8 @@
     "tailplane_fins": true,
     "fixed_landing_lights": true,
     "pressure_volume_m3": 550,
+    "reference_compression_m": 0.551,
+    "box_height_m": 4.675,
     "service": {
       "hours": 8000,
       "estimated": true,
@@ -20884,7 +20954,6 @@
         -0.733
       ]
     ],
-    "reference_compression_m": 0.247,
     "stations": [
       [
         -12.300400000000002,

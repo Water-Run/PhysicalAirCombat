@@ -1,5 +1,6 @@
 {
   "id": "F-20",
+  "reference_compression_m": 0.254,
   "legs": [
     {
       "wheel": {
@@ -17,7 +18,7 @@
       ],
       "axle": [
         0.0,
-        -1.412,
+        -1.666,
         -4.536
       ],
       "retract": {
@@ -25,7 +26,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.254
       },
       "door": {
         "hinge": [
@@ -55,7 +56,7 @@
       ],
       "axle": [
         -1.855,
-        -1.31,
+        -1.564,
         0.628
       ],
       "retract": {
@@ -63,7 +64,7 @@
         "roll_deg": 88.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.034
+        "shorten_m": 0.288
       },
       "door": {
         "hinge": [
@@ -105,7 +106,7 @@
       ],
       "axle": [
         1.855,
-        -1.31,
+        -1.564,
         0.628
       ],
       "retract": {
@@ -113,7 +114,7 @@
         "roll_deg": -88.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.034
+        "shorten_m": 0.288
       },
       "door": {
         "hinge": [

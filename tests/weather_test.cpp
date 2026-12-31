@@ -2,6 +2,8 @@
 #include <aircombat/flight.hpp>
 #include <cmath>
 #include <iostream>
+#include <algorithm>
+#include <chrono>
 #include <stdexcept>
 
 using namespace aircombat;
@@ -61,6 +63,22 @@ void span_gradient(){
     const auto forward=wind_across(m,p,0.,Frame(0.,0.,0.),spec.span_m,spec.length_m);
     check(std::abs(forward.shear)>.001 && std::abs(forward.shear+reverse.shear)<1.e-8,
           "reversing aircraft did not exchange updrafts");
+    // Along one track, a wide wing feels less of the small eddies than a
+    // probe does. A very short one feels the same. Above the clouds the air
+    // is much calmer than below.
+    const auto rough=[&](double span,double height){
+        double sum=0.;Vec last{};
+        for(int i=0;i<=4000;++i){
+            const auto air=wind_across(m,point(5342.,12571.-6.*i,height),0.,Frame(0.,0.,0.),span,spec.length_m).carried;
+            if(i)sum+=(air.y-last.y)*(air.y-last.y);
+            last=air;
+        }
+        return std::sqrt(sum/4000.);
+    };
+    const double probe=rough(.1,1480.),wide=rough(spec.span_m,1480.),aloft=rough(.1,9500.);
+    std::cout<<"updraft change per 6 m: probe "<<probe<<", span of "<<spec.span_m<<" m "<<wide<<", above the clouds "<<aloft<<" m/s\n";
+    check(wide<.8*probe && wide>.3*probe,"small eddies moved the whole wing");
+    check(aloft<.3*probe && aloft>0.,"air above the clouds as rough as below");
     m.environment_rate=0.;
     const auto frozen=wind_across(m,p,1600.,heading,spec.span_m,spec.length_m);
     check(sample.shear==frozen.shear && (sample.velocity()-frozen.velocity()).squared()==0.,"frozen gradient changed");
@@ -68,6 +86,51 @@ void span_gradient(){
     const auto calm=wind_across(m,p,16.,heading,spec.span_m,spec.length_m);
     check(calm.shear==0. && calm.gradient.at({13.,4.,-2.}).squared()==0.,"clear-air phantom gradient");
     std::cout<<"wingtip gust difference "<<2.*sample.shear<<" m/s, reversed "<<2.*reverse.shear<<'\n';
+}
+
+// Weather of different kinds, or of different days, must not be one picture
+// with other colours. Each airfield has to meet the weather it asked for.
+void organisation(){
+    const auto likeness=[](const WeatherGrid& a,const WeatherGrid& b){
+        const int n=int(a.pixels.size()/4);
+        double ma=0.,mb=0.,ab=0.,aa=0.,bb=0.;
+        for(int i=0;i<n;++i){ma+=a.pixels[4*i+2];mb+=b.pixels[4*i+2];}
+        ma/=n;mb/=n;
+        for(int i=0;i<n;++i){
+            const double x=a.pixels[4*i+2]-ma,y=b.pixels[4*i+2]-mb;
+            ab+=x*y;aa+=x*x;bb+=y*y;
+        }
+        return ab/std::sqrt(std::max(1.,aa*bb));
+    };
+    const std::array kinds{Weather::scattered,Weather::overcast,Weather::squall,Weather::thunder,Weather::cyclone};
+    std::vector<WeatherGrid> days;
+    const auto began=std::chrono::steady_clock::now();
+    for(const auto kind:kinds)for(unsigned seed:{20u,71u})days.push_back(climate_grid(kind,seed,0));
+    const double spent=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count()/double(days.size());
+    double alike=0.;
+    for(std::size_t i=0;i<days.size();++i)for(std::size_t j=0;j<i;++j)alike=std::max(alike,std::abs(likeness(days[i],days[j])));
+    std::cout<<"cloud fields: closest pair "<<alike<<", "<<spent<<" ms each\n";
+    check(alike<.4,"two kinds of weather share one cloud field");
+    check(WeatherGrid::period>=(125.-109.75)*100120.,"clouds repeat inside the chart");
+    for(int runway=0;runway<int(runways().size());runway+=9){
+        const auto site=runways()[runway].threshold;
+        const auto around=[&](Weather kind,double radius,auto read){
+            Mission m;m.weather=kind;m.runway=runway;m.seed=31;
+            double best=0.;
+            for(int j=-6;j<=6;++j)for(int i=-6;i<=6;++i){
+                const Geo p{site.lat+j*radius/6./110790.,site.lon+i*radius/6./100120.,site.alt+300.};
+                best=std::max(best,double(read(wind_at(m,p,0.))));
+            }
+            return best;
+        };
+        const auto cover=[](const WeatherSample& s){return s.cover;};
+        const auto rain=[](const WeatherSample& s){return s.rain;};
+        check(around(Weather::scattered,30000.,cover)>.3,"no cloud near the field in broken cloud");
+        check(around(Weather::overcast,8000.,cover)>.75,"no overcast at the field");
+        check(around(Weather::squall,25000.,rain)>8.,"no squall at the field");
+        check(around(Weather::thunder,40000.,rain)>15.,"no storm within reach of the field");
+        check(around(Weather::cyclone,90000.,rain)>15.,"no cyclone at the field");
+    }
 }
 
 void compare(){
@@ -146,7 +209,7 @@ void column(){
 }
 int main(){
     try{
-        column();compare();span_gradient();discharge();
+        column();compare();organisation();span_gradient();discharge();
         Mission m;m.weather=Weather::clear;
         m.humidity=24.;
         const auto field=wind_at(m,point(0,0,600.),12.);

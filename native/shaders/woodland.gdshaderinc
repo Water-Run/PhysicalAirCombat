@@ -31,18 +31,16 @@ uniform vec3 haze;
 uniform float extinction;
 uniform float spacing;
 uniform int cells;
-uniform int level;
 // Every range is in metres from the observer. "arrive" and "depart" hold
 // the centre and half-width of the exchange with the next finer and the
-// next coarser mesh. "merge" is where three trees of a 2 x 2 group shrink
-// away while the fourth takes over their ground area.
+// next coarser mesh.
 uniform vec2 arrive=vec2(-1.,1.);
 uniform vec2 depart=vec2(1e6,1.);
-uniform vec2 merge=vec2(900.,1600.);
 uniform vec2 sink=vec2(2600.,3900.);
 uniform vec2 shade=vec2(185.,285.);
 uniform vec2 openings=vec2(102.,204.);
 // The deck of cloud, so that its shadow falls on trees and ground alike.
+#include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate:filter_linear,repeat_enable;
 uniform vec2 weather_uv;
 uniform float coverage_scale=1.;
@@ -67,15 +65,8 @@ float inside_map(vec2 p){
     return 1.-step(.49999,max(abs(p.x-.5),abs(p.y-.5)));
 }
 
-vec2 representative(vec2 parent){
-    return parent*2.+floor(variation(mod(parent,256.)+vec2(2.17,10.36)).xy*2.);
-}
-
 void vertex(){
     vec2 cell=block+vec2(float(INSTANCE_ID%cells),float(INSTANCE_ID/cells));
-    bool kept=true;
-    if(level>0)cell=representative(cell);
-    else kept=all(equal(cell,representative(floor(cell*.5))));
     vec2 known=mod(cell,512.);
     vec3 rng=variation(known);
     vec2 plane=(cell*spacing-grid_origin)+(.06+.88*rng.xy)*spacing;
@@ -97,16 +88,12 @@ void vertex(){
     // Only then does the old one contract into it. Neither is ever thin.
     float incoming=(dist-arrive.x)/arrive.y;
     float outgoing=(dist-depart.x)/depart.y;
-    float fit=1.-.22*clamp(-incoming,0.,1.)-.22*clamp(outgoing,0.,1.);
-    // Four crowns become one of equal footprint over a long approach.
-    float joined=smoothstep(merge.x,merge.y,dist);
-    float small=1.-joined;
-    float spread=kept?sqrt(4.-3.*small*small):small;
-    float lift=(kept?1.+.24*joined:small)*(1.-smoothstep(sink.x,sink.y,dist));
+    float fit=1.-.10*clamp(-incoming,0.,1.)-.10*clamp(outgoing,0.,1.);
+    float lift=1.-smoothstep(sink.x,sink.y,dist);
     // Casters contract with range too. Otherwise the shadows of a whole
     // stand would switch off at the ring where the next mesh takes over.
     if(IN_SHADOW_PASS)fit*=1.-smoothstep(shade.x,shade.y,dist);
-    bool alive=surface>1.15 && fit>.03 && incoming>-1. && outgoing<1. && min(spread,lift)>.03 && inside_map(uv)>.5;
+    bool alive=surface>1.15 && fit>.03 && incoming>-1. && outgoing<1. && lift>.03 && inside_map(uv)>.5;
     float wooded=0.;
     if(alive){
         vec2 rel=xz-runway_origin;
@@ -155,7 +142,7 @@ void vertex(){
         NORMAL.xz=spin*NORMAL.xz;
         float strength=clamp(length(breeze)*.064,0.,1.);
         v.xz+=breeze*.0024*max(0.,v.y)*max(0.,v.y)*(.81+.46*sin(sim_clock*(1.18+strength)+a));
-        radius*=spread*fit;
+        radius*=fit;
         VERTEX=origin-base+v*vec3(radius,height*lift*fit,radius);
         vec3 green=mix(vec3(.017,.041,.015),vec3(.073,.143,.039),clamp(.64*rng.x+.41*j.z,0.,1.));
         green=mix(green,vec3(.013,.054,.039),.66*slender);
@@ -164,10 +151,10 @@ void vertex(){
         leaf_color*=.48+smoothstep(.11,.95,UV.y)*.71;
         foliage_coord=v+vec3(j.x,0.,j.y);
         // Shade of the clouds and rain, as in ground.gdshader.
-        vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);
+        vec4 above=textureLod(climate,weather_uv+xz/WX_WIDTH,0.);
         float depth=max(0.,above.r*5100.-surface);
         vec2 past=xz+sunlight.xz*depth/max(.14,sunlight.y);
-        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/640000.,0.).b*coverage_scale);
+        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/WX_WIDTH,0.).b*coverage_scale);
         shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,depth);
         overcast=(1.-.405*shadow)*mix(1.,.752,.79*surface_wetness);
         // The slope of the terrain mesh under this tree.

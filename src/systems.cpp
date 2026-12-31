@@ -3,6 +3,7 @@
 #include "aircraft/eagle.inc"
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/systems.hpp>
+#include <aircombat/jack.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -17,16 +18,13 @@ double norm(double x) { return std::clamp(x, -1., 1.); }
 double approach(double x, double target, double rate) {
     return x + std::clamp(target-x, -rate*fixed_dt, rate*fixed_dt);
 }
-// A hydraulic jack behind a control valve. Oil flow follows the root of the
-// pressure left after the load, so the speed is a result: it falls as the
-// supply sags or the air load grows and ends at zero when the jack stalls.
-// load is the share of the full stall force that opposes an increase of x.
-// Without supply the check valves hold the position.
-double jack(double x,double target,double free_rate,double supply,double load){
-    if(supply<=0.)return x;
-    const double left=std::max(0.,supply-(target>x?load:-load));
-    const double step=free_rate*std::sqrt(left)*fixed_dt;
-    return x+std::clamp(target-x,-step,step);
+// Compression ramps of every type share one jack size: 1.4 times the air
+// load at the 800 kt limit of the F-15C (104 kPa), a fit. Duct pressure
+// opposes lowering the ramp and helps to raise it. Free speeds are fits.
+double ramp_load(double qbar_pa){return std::max(0.,qbar_pa)/(1.4*103700.);}
+double ramp_supply(double pressure){return unit((pressure-.08)/.73);}
+double ramp_jack(double x,double target,double free_rate,double pressure,double qbar_pa){
+    return jack(x,target,free_rate,ramp_supply(pressure),ramp_load(qbar_pa));
 }
 void enter(Powerplant& plant, EngineStage next) {
     if (plant.stage==next) return;
@@ -109,10 +107,9 @@ void Inlet::side_ramp(const FlightState& f,int side,double pressure,double healt
     // schedule are fits.
     constexpr double lift=.087/.268; // hinge travel over the first panel length
     const double draw=unit((unit(f.engines[side].n2*.01)-.17)/.83);
-    const double drive=unit((pressure-.075)/.79)*unit(health);
     const double ram=unit(std::max(0.,f.qbar_pa)/(std::max(0.,f.qbar_pa)+9200.));
     const double goal=unit((f.mach-.81)*.789+ram*(1.-draw)*.041);
-    ramp=approach(ramp,goal,drive*1.17/(1.+std::max(0.,f.qbar_pa)*.0000104));
+    ramp=ramp_jack(ramp,goal,1.17*unit(health),pressure,f.qbar_pa);
     breathe(*intake::fit("Su-15TM"),f,side,0.,std::asin(lift*ramp)/rad,0.,std::asin(lift*goal)/rad,
             plant,command,intake::door_set("Su-15TM"));
 }
@@ -121,11 +118,10 @@ void Inlet::shuttered(const FlightState& f,int side,double gear,double pressure,
     // The mouth is shut on the ground from idle upwards and opens at 200 km/h.
     // Above it the ramps follow the F-15C schedule within their own travel.
     constexpr double shut=1.,travel_deg=.528/rad,rest_deg=10.5;
-    const double authority=unit((pressure-.09)/.71)*unit((health-.13)/.64);
     const bool guard=gear>.86 && f.cas_mps<55.56 && f.engines[side].n2>35.;
     const double wedge=std::clamp((intake::lookup(intake::eagle_ramp_deg,f.mach)-rest_deg)/travel_deg,0.,.46);
     const double demand=guard?shut:wedge;
-    ramp=approach(ramp,demand,(demand>ramp?.63:.96)*authority);
+    ramp=ramp_jack(ramp,demand,.78*unit((health-.13)/.64),pressure,f.qbar_pa);
     breathe(*intake::fit("MiG-29A"),f,side,0.,rest_deg+ramp*travel_deg,0.,rest_deg+wedge*travel_deg,
             plant,command,intake::door_set("MiG-29A"),unit((health-.11)/.38));
 }
@@ -223,6 +219,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     const auto in = initial(start);
     state_.electrical.stored_j=stored_charge_j(state_.charge);
     state_.controls.gear = in.gear_down ? 1 : 0;
+    state_.gear_selected=state_.gear_least=state_.controls.gear;
     state_.controls.flaps = in.flaps;
     // The trim solver returns one aerodynamic demand. Split it between
     // the jack and the residual elevator only once, before the first tick.
@@ -680,23 +677,46 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const double demand=grounded?rudder*travel:0.;
     a.yaw=approach(a.yaw,norm(yaw+trim.z),2.9*actuation+.03);
     a.steer=approach(a.steer,demand,grounded?2.8*actuation:3.6);
-    const double gear_drive=unit((gear_pressure()-.14)/.66);
+    const double gear_drive=unit((gear_pressure()-uplock_pressure)/.66);
     const double effectiveness=.2+.8*gear_drive;
     const double pressure_demand=in.runup && f.wow ? 1. : unit(in.brake);
     a.brake = approach(a.brake,in.parking?1.:pressure_demand*effectiveness,6.);
     for(int side=0;side<2;++side)
         a.pedal[side]=approach(a.pedal[side],unit(in.pedal[side])*effectiveness,7.6);
     a.flaps = approach(a.flaps,unit(in.flaps)*unit((160.-f.cas_mps)/30.),actuation/4.2);
-    a.speed_brake = approach(a.speed_brake,unit(in.speed_brake),actuation*.72);
+    const double utility=gear_pressure();
+    brake_flow_=0.;
+    if(spec_.plan.spoiler.count){
+        // Wing panels. The lever only sets the demand, the hinge solver in
+        // the wing section moves each panel against its own air load.
+        a.speed_brake=unit(in.speed_brake);
+    }else{
+        double demand=unit(in.speed_brake);
+        // MiG-29: the brake relay drops out with the gear selected down or
+        // with the booster circuit below 10 MPa (GAF T.O. 1F-MIG29-1).
+        if(spec_.id=="MiG-29A" && (in.gear_down || state_.hydraulic[1]<10./21.))demand=0.;
+        const auto panel=airbrake_jack(spec_);
+        const double pump=rated_pump_l_s*hydraulic_scale(spec_)*(spec_.id=="MiG-29A"?1.:2.);
+        const double before=a.speed_brake;
+        a.speed_brake=open_jack(before,demand,panel.free_rate(pump),utility,panel.load(before,f.qbar_pa));
+        brake_flow_=panel.litres()*std::abs(a.speed_brake-before)/fixed_dt;
+    }
 
-    const double requested = in.gear_down ? 1. : 0.;
+    // The selector valve and its two real interlocks: the weight switch
+    // keeps the lever down on the ground, and the uplocks open only with
+    // pressure. How far and how fast each leg moves is left to its jack.
     state_.gear_lock = GearLock::none;
-    if (a.gear!=requested) {
-        if (!in.gear_down && (f.wow || f.agl_m<spec_.gear_height_m+.75))
-            state_.gear_lock = GearLock::wheels;
-        else if (in.gear_down && f.cas_mps>155) state_.gear_lock = GearLock::speed;
-        else if (gear_drive==0) state_.gear_lock = GearLock::pressure;
-        else a.gear = approach(a.gear,requested,gear_drive/gear_duration(spec_,in.gear_down));
+    const double requested = in.gear_down ? 1. : 0.;
+    if (requested<state_.gear_selected && a.gear>=1. && (f.wow || f.agl_m<spec_.gear_height_m+.75)) {
+        state_.gear_lock = GearLock::wheels;
+    } else {
+        state_.gear_selected = requested;
+        if (a.gear!=requested && utility<uplock_pressure)state_.gear_lock = GearLock::pressure;
+    }
+    // Without an airframe that reports its legs, an unloaded jack stands in.
+    if (leg_flow_<0. && (a.gear>0. || utility>=uplock_pressure)) {
+        const double friction=state_.gear_selected>a.gear?seal_friction:-seal_friction;
+        a.gear=state_.gear_least=jack(a.gear,state_.gear_selected,wheel_speed/2.1,utility,friction);
     }
     if (dmg.gear_fault)state_.gear_lock=GearLock::broken;
     a.aero = dmg.aero;
@@ -726,7 +746,7 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
     auto& ctrl=state_.controls;
     const Accumulator accumulator(spec_);
     const double scale=accumulator.scale;
-    const double gear=leg_rate_>=0.?leg_rate_:std::abs(ctrl.gear-last_gear_)/fixed_dt;
+    const double utility=(leg_flow_>=0.?leg_flow_:1.9*scale*std::abs(ctrl.gear-last_gear_)/fixed_dt)+brake_flow_;
     const double brakes=std::max(0.,ctrl.brake-last_brake_)/fixed_dt;
     last_gear_=ctrl.gear;last_brake_=ctrl.brake;
     std::array<double,3> axes{ctrl.roll,ctrl.pitch,ctrl.yaw};
@@ -734,7 +754,7 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
     for(int i=0;i<3;++i)stroke+=std::abs(axes[i]-last_axes_[i])/fixed_dt;
     last_axes_=axes;
     const double flight_flow=actuator_flow_>=0.?actuator_flow_:.089*stroke;
-    actuator_flow_=leg_rate_=-1.;
+    actuator_flow_=leg_flow_=-1.;
     // The shuttle shares control-cylinder displacement between active
     // supplies. A depressurised line cannot do half the work for free.
     const double p0=state_.hydraulic[0],p1=state_.hydraulic[1];
@@ -746,7 +766,7 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
         const double before=state_.reserve_l[i];
         const double share=i==0?left:1.-left;
         const double cycle=common?(i==0?1.:0.):share;
-        const double work=scale*(share*std::max(0.,flight_flow)+cycle*(1.9*gear+.065*brakes));
+        const double work=scale*(share*std::max(0.,flight_flow)+cycle*.065*brakes)+cycle*utility;
         // A stalled accessory drive supplies nothing. A windmilling rotor
         // can still turn the pump, with poor low-speed volumetric efficiency.
         const double speed=std::clamp(rpm[i]/60.,0.,1.32);
@@ -754,8 +774,8 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
         // regulated external pump to each circuit. Model the cart at
         // nominal pump flow. It still draws from the finite reservoir
         // and supplies only what the regulator and actuators admit.
-        const double volume=service_cart_?1.08*scale*health:
-            1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
+        const double volume=service_cart_?rated_pump_l_s*scale*health:
+            rated_pump_l_s*scale*speed*unit((rpm[i]-6.)/19.)*health;
         const double emergency=(backup && i==1)?.12*scale*health:0.;
         const double leak=scale*(.0048*pressure+1.65*(1.-health)*std::sqrt(pressure));
         // Internal bypass returns to the reservoir. Only an actual
@@ -970,30 +990,25 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         const double target=unit((f.mach-.96)*.87);
         for(int side=0;side<2;++side){
             auto& inlet=state_.intake[side];
-            const double drive=unit((state_.hydraulic[side]-.08)/.84);
-            const double resistance=1.+std::max(0.,f.qbar_pa)*.000019;
-            const double demand=std::clamp((target-inlet.ramp)*5.1,-1.21,1.21);
-            inlet.ramp=unit(inlet.ramp+demand*drive*fixed_dt/resistance);
+            inlet.ramp=ramp_jack(inlet.ramp,target,1.21,state_.hydraulic[side],f.qbar_pa);
         }
     }else if(spec_.canard && spec_.engine_count==1){
         // Fitted splitter motion. The inlet load follows dynamic pressure
-        // and core suction, with the existing hydraulic supply limiting
-        // the actuator. The engine map already contains its inlet losses.
+        // and core suction, with the hydraulic supply behind the jack.
+        // The engine map already contains its inlet losses.
         auto& inlet=state_.intake[0];
         const double ram=unit(f.qbar_pa/(f.qbar_pa+16400.));
         const double flow=unit((f.engines[0].n2-25.)/70.);
         const double goal=unit(ram*(.83+.17*std::sin(f.alpha_deg*rad))+
                                (1.-ram)*flow*flow*.34);
-        const double drive=unit((state_.hydraulic[0]-.08)/.75)*unit(damage.engine_health[0]);
-        inlet.ramp=approach(inlet.ramp,goal,1.31*drive);
+        inlet.ramp=ramp_jack(inlet.ramp,goal,1.31*unit(damage.engine_health[0]),state_.hydraulic[0],f.qbar_pa);
     }else if(spec_.id=="F-15C"){
         // Cowl and third ramp follow the positions recorded in NASA flights.
         // The cowl drops for a running engine at rest. Free jack speeds are
-        // fits. The jacks are sized for 1.4 times the air load at the 800 kt
-        // limit (104 kPa), also a fit. Duct pressure lifts the third ramp
-        // and resists the cowl both ways.
+        // fits. Duct pressure lifts the third ramp and resists the cowl
+        // both ways.
         constexpr double top=-4.;
-        const double load=std::max(0.,f.qbar_pa)/(1.4*103700.);
+        const double load=ramp_load(f.qbar_pa);
         const double flight=unit(f.qbar_pa/(f.qbar_pa+2100.));
         const auto cowl=[&](double alpha){return std::lerp(7.,intake::eagle_cowl_deg(f.mach,alpha),flight);};
         const double level=cowl(f.alpha_deg),straight=cowl(0.);
@@ -1002,7 +1017,7 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             auto& inlet=state_.intake[i];
             const double draw=std::lerp(unit((f.engines[i].n2-20.)/42.),1.,flight);
             const double goal=unit(draw*(level-top)*rad/eagle::cowl_travel);
-            const double supply=unit((state_.hydraulic[i]-.08)/.73),sound=unit(damage.engine_health[i]);
+            const double supply=ramp_supply(state_.hydraulic[i]),sound=unit(damage.engine_health[i]);
             inlet.ramp=jack(inlet.ramp,goal,1.24*sound,supply,goal>inlet.ramp?load:-load);
             auto& third=inlet.angle[0];
             if(third<=0.)third=wedge;

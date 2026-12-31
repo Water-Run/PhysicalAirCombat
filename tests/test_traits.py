@@ -28,8 +28,8 @@ class Register(unittest.TestCase):
         (self.root/"data/traits").mkdir(parents=True)
         (self.root/"src").mkdir()
         (self.root/"src/a.cpp").write_text("one\ntwo\n", "utf8")
-        self.fleet = {"A": {"gear_time_s": 4.7, "span_m": 9.}, "B": {"gear_time_s": 4.7, "span_m": 11.},
-                      "C": {"gear_time_s": 6., "span_m": 13.}}
+        self.fleet = {"A": {"limit_g": 4.7, "span_m": 9.}, "B": {"limit_g": 4.7, "span_m": 11.},
+                      "C": {"limit_g": 6., "span_m": 13.}}
         self.save()
 
     def tearDown(self):
@@ -42,8 +42,8 @@ class Register(unittest.TestCase):
         with (self.root/"data/traits/gear.csv").open("w", encoding="utf8", newline="") as target:
             csv.writer(target).writerows([traits.HEADER, *rows])
 
-    def row(self, aircraft, value, kind="published", source="Manual p. 4", used="data/fleet.json#gear_time_s"):
-        return [aircraft, "gear", "travel_time", value, "s", kind, source, used, ""]
+    def row(self, aircraft, value, kind="published", source="Manual p. 4", used="data/fleet.json#limit_g"):
+        return [aircraft, "gear", "load_limit", value, "g", kind, source, used, ""]
 
     def test_repository(self):
         code, errors = run("check")
@@ -53,7 +53,7 @@ class Register(unittest.TestCase):
         self.table(self.row("A", "4.7"), self.row("C", "6"))
         self.assertEqual(run("tighten", self.root)[0], 0)
         self.assertEqual(run("check", self.root)[0], 0)
-        self.fleet["C"]["gear_time_s"] = 6.4
+        self.fleet["C"]["limit_g"] = 6.4
         self.save()
         code, errors = run("check", self.root)
         self.assertEqual(code, 1)
@@ -80,8 +80,8 @@ class Register(unittest.TestCase):
     def test_ratchet(self):
         self.assertEqual(run("tighten", self.root)[0], 0)
         limits = json.loads((self.root/"data/traits/limits.json").read_text("utf8"))
-        self.assertEqual(limits, {"fleet/gear_time_s": 2})
-        self.fleet["C"]["gear_time_s"] = 4.7
+        self.assertEqual(limits, {"fleet/limit_g": 2})
+        self.fleet["C"]["limit_g"] = 4.7
         self.save()
         self.assertIn("3 types share", run("check", self.root)[1])
         self.assertEqual(run("tighten", self.root)[0], 1)
@@ -89,7 +89,7 @@ class Register(unittest.TestCase):
         self.table(*(self.row(k, "4.7") for k in "ABC"))
         self.assertEqual(run("check", self.root)[0], 0)
         self.table(self.row("A", "4.7"), self.row("B", "4.7"), self.row("C", "4.7", kind="shared", source="default"))
-        self.assertIn("gear/travel_time: 3 types", run("check", self.root)[1])
+        self.assertIn("gear/load_limit: 3 types", run("check", self.root)[1])
 
 
 if __name__ == "__main__":

@@ -125,7 +125,7 @@ const TERMS:={
     "装备空重":["裝備空重","Equipped empty mass"],"满内油质量":["滿內油質量","Full-fuel mass"],
     "满油翼载":["滿油翼載","Wing loading, full fuel"],"展弦比":["展弦比","Aspect ratio"],
     "参考弦长":["參考弦長","Reference chord"],"临界迎角":["臨界迎角","Critical incidence"],
-    "襟翼最大偏角":["襟翼最大偏角","Full flap angle"],"起落架行程时间":["起落架行程時間","Gear travel time"],
+    "襟翼最大偏角":["襟翼最大偏角","Full flap angle"],
     "满油静推重比":["滿油靜推重比","Static T/W, full fuel"],"承重支柱":["承重支柱","Gear legs"],
     "发动机型号":["發動機型號","Engine model"],"动力类型":["動力類型","Engine type"],
     "装机数量":["裝機數量","Engines fitted"],"单台额定推力":["單臺額定推力","Rated thrust per engine"],

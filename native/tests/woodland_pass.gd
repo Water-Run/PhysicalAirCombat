@@ -10,7 +10,8 @@ extends "res://tests/land.gd"
 ## 5000 m above the ground, straight on and in a turn, with the angle that one
 ## pixel has on a 3200 x 2000 screen at 64 degrees. It fails above the limits
 ## in HEIGHT_LIMITS.
-## "--parts" lets one mechanism trail at a time to tell the causes apart.
+## "--parts" lets one mechanism trail at a time to tell the causes apart. With
+## "--single" it uses the 300 m view and the one-frame step of "--heights".
 ## "--flight" is what a player sees: ordinary shaders, TAA, 150 m/s at 60
 ## frames a second. It counts pixels that leave both neighbours in time in
 ## the same direction, and keeps a run of consecutive frames.
@@ -59,17 +60,17 @@ static func _behind(code:String)->String:
     return code.replace("exp(-d*extinction","exp(-length(VERTEX)*extinction")
 
 ## The separate causes of a change with range. --parts moves one at a time.
-const PARTS:=["all","mesh exchange","merged crowns","shadow and its tone","leaf detail","far sinking","ground detail"]
+const PARTS:=["all","mesh exchange","shadow and its tone","leaf detail","far sinking","ground detail"]
 
 static func _separate(code:String)->String:
     var pick:="(part==0||part==%d?lagged:still)"
     for name in ["dist","d"]:
-        for row in [["merge",2],["shade",3],["sink",5],["wood_shade",3],["wood_range",5],["wood_paint",5]]:
+        for row in [["shade",2],["sink",4],["wood_shade",2],["wood_range",4],["wood_paint",4]]:
             code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],name],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%row[1]])
     var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
     code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
     here="length(VERTEX-(VIEW_MATRIX*vec4(lod_shift,0.)).xyz);"
-    return code.replace("float d="+here,"float lagged="+here+"float still=length(VERTEX);float d="+pick%(6 if "wood_range" in code else 4)+";")
+    return code.replace("float d="+here,"float lagged="+here+"float still=length(VERTEX);float d="+pick%(5 if "wood_range" in code else 3)+";")
 
 func _instrument()->void:
     for mat:ShaderMaterial in land.woodland.surfaces:
@@ -183,8 +184,13 @@ static func _flips(a:Image,b:Image)->float:
         if (x[i]>128)!=(y[i]>128):n+=1
     return n*3./x.size()
 
-func _parts(home:GEO,course:float,height:float,site:String,lag:float)->void:
+func _parts(home:GEO,course:float,height:float,site:String,lag:float,single:bool)->void:
     if "slack" in land.woodland:land.woodland.slack=lag+20.
+    if single:
+        height=300.
+        lag=200./60.
+        scene.size=Vector2i(1600,1000)
+        camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(32.))*.5))
     var forward:=GEO.bearing(course)
     var totals:=PackedFloat64Array()
     var tone:=PackedFloat64Array()
@@ -195,10 +201,10 @@ func _parts(home:GEO,course:float,height:float,site:String,lag:float)->void:
         at[2]=maxf(0.,land.provider.elevation(at[0],at[1]))+height
         geo.set_origin(at)
         camera.position=Vector3.ZERO
-        camera.rotation_degrees=Vector3(-9.,-course,0.)
+        camera.rotation_degrees=Vector3(-4. if single else -9.,-course,0.)
         await _settle(2)
         _instrument()
-        if n==0:await _settle(90)
+        await _settle(90 if n==0 else 12)
         part=0
         var here:=await _frame(Vector3.ZERO,false)
         for k in PARTS.size():
@@ -208,7 +214,7 @@ func _parts(home:GEO,course:float,height:float,site:String,lag:float)->void:
             tone[k]+=_compare(here,behind).net/STATIONS
         part=0
     for k in PARTS.size():
-        print("%s %s part %-20s coloured %.2f%%  net %.2f%%"%[label,site,PARTS[k],100.*totals[k],100.*tone[k]])
+        print("%s %s part %-20s coloured %.4f%%  net %.3f%%"%[label,site,PARTS[k],100.*totals[k],100.*tone[k]])
 
 ## Largest accepted share of the picture, in per cent, that changes by more than
 ## 24 of 255 in one frame at 200 m/s, and mean change of 12 px tiles in 75 m.
@@ -379,7 +385,7 @@ func run()->void:
         quit(0 if good else 1)
         return
     if cli.has("--parts"):
-        await _parts(home,row[2],row[3],site,lag)
+        await _parts(home,row[2],row[3],site,lag,cli.has("--single"))
         quit()
         return
     if cli.has("--cost"):

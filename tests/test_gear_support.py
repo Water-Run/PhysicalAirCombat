@@ -87,15 +87,14 @@ class Supports(unittest.TestCase):
         xml=aircraft.airframe("A340-313",spec,rows)
         reactions=xml.findall("ground_reactions/contact")
         self.assertEqual(len(reactions),len(contacts))
-        for node, (_,point,fraction,angle,brake) in zip(reactions,contacts):
+        for index,(node, (_,point,fraction,angle,brake)) in enumerate(zip(reactions,contacts)):
             self.assertEqual(node.findtext("brake_group"),brake)
             self.assertEqual(float(node.findtext("max_steer")),angle)
-            gross=spec["mass_empty_equipped_kg"]+.75*spec["fuel_capacity_kg"]
-            mass=gross*fraction
-            stiffness=mass*9.80665/spec.get("reference_compression_m",.112)
-            scale=aircraft.LBF/aircraft.FT
-            self.assertAlmostEqual(float(node.findtext("spring_coeff"))/scale/stiffness,1.,places=8)
-            self.assertAlmostEqual(float(node.findtext("damping_coeff"))/scale/(1.28*math.sqrt(mass*stiffness)),1.,places=8)
+            # Each tyre has its own strut state. No fixed spring or damper is
+            # left beside it.
+            self.assertEqual(node.findtext("strut_force/function/property"),f"gear/oleo-{index}/reaction-lbf")
+            self.assertIsNone(node.find("spring_coeff"))
+            self.assertIsNone(node.find("damping_coeff"))
         legs[4]["support"]["spring_share"]=0.
         with self.assertRaises(SystemExit):self.load({"legs":legs})
         del legs[4]["support"]

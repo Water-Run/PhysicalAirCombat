@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
-import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY,wheelRoof} from "./bays";
+import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {tigerWell} from "./tigershark_well";
 import {hull,smoothLoft} from "./sections";
 import fulcrum from "../../data/shells/MiG-29A.json";
@@ -16,7 +16,6 @@ import {casing,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
-import profiles from "../../data/aircraft.json";
 
 // Right / up / aft in metres from the reference CG. The exterior and
 // aerodynamics use the same wheel positions, span and eye station.
@@ -59,7 +58,8 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     seatAperture([fore,barrel],eye);
     // The pointed upper cheek reaches its lowest section at the
     // forward end of the Tigershark bay. Retain the full tyre aperture.
-    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.);
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.,
+      shark?(x,z)=>stationBottomY(sections,x,z)??-.44:undefined);
     if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }
   // The Fulcrum's body closes under its two petal brakes, around the chute tube.
@@ -497,6 +497,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       // Open the internal rib end cap without cutting through the upper shell.
       wheelRoof(mainSkin,.624,.067);
       openWell(mainSkin,handed(side,[.84,-.411,.243],[.858,-.198,1.011]));
+      wingBayRoof(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
+      wingBayWalls(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
     }
     if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.116],[1.895,.179,.977]),true);
@@ -959,7 +961,7 @@ export class Jet {
     const mig=id==="MiG-29A";
     const p=this.paints=new Paints(id,style);
     this.root.name=id;
-    const spec=profiles[id];
+    const spec=fleet[id];
     this.eye=[spec.eye_m[1],spec.eye_m[2],spec.eye_m[0]];
     const parts=this.parts=groupNames.map(k=>group(this.root,k));
     const anim=this.animate;

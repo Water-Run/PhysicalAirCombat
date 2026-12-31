@@ -475,6 +475,19 @@ python tools/crossing.py F-15C hood --only "canopy hinge" --fail-exposed
 
 F-15C 的舱盖轨迹由 `native/tests/canopy.gd` 记录。歼-7G 的收放轨迹由 `native/tests/gear_sweep.gd` 记录。两者须与受检网格使用同一次构建。九型带挂载飞机还在 `native/tests/carried_stores.gd -- --gear-motion` 中走完 2,760 个采样姿态。用 `python tools/check_external_stores.py` 复核所选的机翼、支架、轮舱和挂载组合，保留各挂点的检查结果。
 
+### 各条腿静行程不同时的轮胎高度
+
+前腿静行程比主腿小时，全伸长时前轮高出主轮平面；比主腿大时，前轮更低。差值写在 `data/gear/*.json` 的 `clearance_m`，由 `tools/strut_travel.py` 按行程算出，不能手填。米格‑29A 前轮为 +89 mm，F‑15C 为 −54 mm。这两个数来自拟合的行程，没有实测图纸。
+
+外形、飞行模型的接地点、停放姿态和机库展示都要用这个差值。2026-12-31 查出四处漏用：共用起落架外形按主轮平面画前轮；飞行模型没有写入 F‑15C 的差值；停放姿态没有扣除差值，米格‑29A 被抬头 1.4°；机库里各条腿用同一压缩量。修正后 20 型有外形的飞机，停放和滑行时胎面离地误差都在 1.1 mm 以内。
+
+```sh
+godot --path native -s res://tests/gear_states.gd -- MiG-29A F-15C   # 承力轮胎离地超过 5 mm 即失败
+python tools/model_guard.py MiG-29A F-15C                            # 先跑 movement.gd，核对轮轴位置
+```
+
+`wheel_contacts` 另查全部三点式机型：停放开始时，每条支柱的压缩量与各自静行程相差不超过 20 mm。
+
 ### 737-800 水平安定面和升降舵
 
 主配平电机驱动安定面绕根部横轴转动，后缘舵再围绕随动铰线偏转。公开事故调查的系统说明可参阅 [A6-FDN](https://www.baaa-acro.com/sites/default/files/2021-11/A6-FDN.pdf#page=100) 和 [ET409](https://skybrary.aero/sites/default/files/bookshelf/1752.pdf#page=46)。轴位、行程、负载与配平速度为本模型拟合值，未复原整套配平保护逻辑。气动力仍按等效俯仰输入处理。
@@ -490,3 +503,19 @@ U1130–U1134。座舱盖与轮舱门分开检查。按真实改型记录活动�
 2. 按活动件跑双向相交和外壳检查。核对固定压边是否跟错门架，折叠、抛盖、破损后有无悬空件，重复播放同一帧是否积累偏移。数值检查通过后再人工对照轮廓、材质和接缝。
 3. 在驾驶员设计眼位、左右偏移和转头状态分别拍镜面。应能看见斜后方参照物，并检查镜框、座椅遮挡、左右关系和角度。只验证纹理、镜头或遮罩存在不能关闭此项。
 4. 从实际导出包复查每个开通的驾驶席。缺少整套证据时保留为未验收，并在交接里标记机型和视点。
+
+## 漏风与挂架间隙
+
+全机队每次精修后都跑这两项，数字只减不增（U1190、U1193、U1232、U1233）。
+
+```sh
+godot --path native -s res://tests/shell_leaks.gd -- LABEL          # 收轮。加 --down 放轮，加 --brake 张开减速板
+python tools/shell_leaks.py build/pictures/leaks/LABEL --limits data/validation/shell-leaks.json
+python tools/mount_gaps.py --verbose F-15C                          # 需先烘焙
+```
+
+- 漏风：从 36 个方向看整机，把蒙皮内表面涂成各自的编号，统计露出的面积。喷管、进气道内壁和外侧从哪里都看不到的内衬不计入。数字只用来找位置，加 `--zoom` 再跑一次，用正常材质近拍每一处，按实景判断。窄于两个像素的亮线另列为接缝。
+- 支柱：`tools/strut_fit.py` 量每条腿完全伸出时活塞杆插入外筒的深度，少于 30 毫米算不合格。改腿长、行程或悬垂高度后都要跑。
+- 挂载物与起落架：`tools/check_external_stores.py` 和 `tools/model_guard.py` 在收放全程逐帧求相交，挂架、挂载物、主轮、支柱和舱门都算。挂点旁边就是轮舱时，不能只比前后位置。
+- 挂架：量挂架与机体的间隙、挂架上的悬空件，以及两个挂架之间不该有的窄缝。
+- F‑15C 挂点按空中实拍量取，来源为 Wikimedia Commons 的 DF-ST-92-00196、020905-O-9999R-056 和 AIM-9X F-15C 2002，误差约 0.2 米。挂架截面和发射架厚度是拟合值。

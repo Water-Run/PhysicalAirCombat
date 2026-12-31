@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <aircombat/dynamics.hpp>
+#include <aircombat/oleo.hpp>
 #include <string_view>
 
 namespace aircombat {
@@ -32,13 +33,81 @@ struct GearPose {
     }
 };
 
-inline double gear_duration(const Airframe& spec,bool extending) {
-    if(spec.id=="MiG-29A")return extending?7.5:9.5;
-    return spec.gear_seconds;
-}
 inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
     return i==0?.228:.33;
+}
+// Landing masses of the tabulated airliners stand 6% above zero fuel.
+inline double landing_mass(const Airframe& a){
+    return a.zero_fuel_kg>0.?1.06*a.zero_fuel_kg:a.dry_mass+.35*a.fuel_capacity_kg;
+}
+inline int tyre_count(const Airframe& spec,int index){
+    const auto* leg=gear_leg(spec.id,index);
+    return leg && leg->support.active()?leg->transverse_count*leg->axles:1;
+}
+// Mass on one modelled contact with 75% fuel.
+inline double contact_share(const Airframe& a,int i){
+    const auto* leg=gear_leg(a.id,i);
+    const double nose=a.nose_load(a.mass_x_m);
+    // A nose wheel set to one side takes weight off the main leg on that side.
+    const auto* front=gear_leg(a.id,0);
+    const double lean=front?.5*nose*front->axle.x/a.main_y_m:0.;
+    const double fraction=leg && leg->support.active()?leg->support.spring_share:
+        i?.5*(1.-nose)+(i==1?lean:-lean):nose;
+    return (a.dry_mass+.75*a.fuel_capacity_kg)*fraction/tyre_count(a,i);
+}
+// Usable piston travel. Without a figure in data/gear: transports follow the
+// strokes of eight airliners by weight (NASA TM-110392, table 8), fighters
+// stop 10 ft/s at 2.5 g over 0.8 of the stroke. Fitted.
+inline double strut_stroke(const Airframe& a,int i){
+    const auto* leg=gear_leg(a.id,i);
+    if(leg && leg->stroke>0.)return leg->stroke;
+    if(const double known=i?a.main_stroke_m:a.nose_stroke_m;known>0.)return known;
+    return a.role==Role::fighter?.24:.42*std::pow(landing_mass(a)/70000.,.2);
+}
+inline double tyre_stiffness(const Airframe& a,int i){
+    const auto* leg=gear_leg(a.id,i);
+    if(leg && leg->tyre_pa>0.){
+        const int wheels=leg->support.active()?1:std::max(1,leg->transverse_count)*std::max(1,leg->axles);
+        return wheels*tyre_rate(leg->radius,leg->width,leg->tyre_pa);
+    }
+    // Tyres are rated at about a third of their section height, 0.17 of
+    // the radius. Wheel size by load, fitted to the types in data/gear.
+    const double reference=a.dry_mass+.75*a.fuel_capacity_kg;
+    const double full=contact_share(a,i)*(a.design_mass_kg>0.?a.design_mass_kg:a.dry_mass+a.fuel_capacity_kg)/reference;
+    const double wheels=std::ceil(full/25000.);
+    const double radius=leg?leg->radius:.026*std::pow(full/wheels,.315);
+    return full*gravity/(.17*radius);
+}
+inline bool outrigger(const GearLegData* leg){
+    return leg && leg->support.active() && leg->support.clearance>0. &&
+        (leg->support.mount==GearMount::wingL || leg->support.mount==GearMount::wingR);
+}
+// Tyre sag and piston travel under the reference load. Transports keep about
+// 16% of the stroke beyond the static position (Currey, quoted in chapter 5 of
+// archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf). A static to extended pressure
+// ratio of 4 with a tenth of the volume in reserve gives 0.825. No source for
+// fighters, where the figure is an extrapolation. Fitted. The heights of
+// tests/strut_travel.cpp hold it at ordinary loads, not at the heaviest.
+inline double static_travel(const Airframe& a,int i){
+    const double sag=contact_share(a,i)*gravity/tyre_stiffness(a,i),stroke=strut_stroke(a,i);
+    // An extra leg beside the main legs sinks as far as they do. It keeps its
+    // part of the load at every weight if the gas left in it is as long as theirs.
+    if(i>2 && !outrigger(gear_leg(a.id,i)))
+        return sag+Oleo::reserve*stroke-(Oleo::reserve-.84)*strut_stroke(a,1);
+    return sag+.84*stroke;
+}
+// Travel of one leg when the aircraft stands at its parked height. A leg with
+// less than the main legs hangs higher by the difference. Without a leg table
+// every wheel hangs level, and a nose strut of known stroke has its own travel.
+inline double parked_travel(const Airframe& a,int i){
+    const auto* leg=gear_leg(a.id,i);
+    if(outrigger(leg) || (!leg && !i && a.nose_stroke_m>0.))return static_travel(a,i);
+    return a.reference_compression_m-(leg?leg->raised:0.);
+}
+// One modelled contact.
+inline Oleo strut(const Airframe& a,int i){
+    return Oleo(contact_share(a,i),parked_travel(a,i),tyre_stiffness(a,i),strut_stroke(a,i));
 }
 inline bool strut_instrumented(const Airframe& spec){
     // Gear generation requires a full set of pressure-bearing legs.
@@ -46,9 +115,16 @@ inline bool strut_instrumented(const Airframe& spec){
     const auto* first=gear_leg(spec.id,0);
     return first && first->stroke>0.;
 }
-inline int tyre_count(const Airframe& spec,int index){
-    const auto* leg=gear_leg(spec.id,index);
-    return leg && leg->support.active()?leg->transverse_count*leg->axles:1;
+// A support at rest, pushed in by the given travel.
+inline void rest_on(const Airframe& a,int i,double travel,Wheel& wheel){
+    const auto r=strut(a,i).rest(travel);
+    wheel.compression_m=travel;
+    wheel.piston_m=r.piston_m;wheel.tyre_m=r.tyre_m;wheel.buffer_m=r.buffer_m;
+}
+// Piston, tyre and end buffer of one support, or nothing if they do not add up
+// to the travel of the contact.
+inline bool strut_divided(const Wheel& wheel){
+    return std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6;
 }
 inline int brake_channel(const Airframe& spec,int index){
     const auto* leg=gear_leg(spec.id,index);
@@ -79,7 +155,7 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel,double compre
             (1.-ramp(compression/free_stroke)):0.;
         const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
         return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
-                leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
+                leg->swivel*ramp((folded-leg->turn_start)/(leg->turn_end-leg->turn_start)),leg->shorten*ramp((folded-.055)/(.82-leg->draw_lead)),
                 leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link,
                 trail+leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
     }
@@ -98,7 +174,9 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel,double compre
                     nose?-.395:(f20?-.28:f5a?-.22:-.23),
                     nose?spec.nose_x_m-.11:spec.main_x_m+.066};
     const double roll=nose?0.:-side*folded*(f20?1.56:1.58);
-    return {pitch*folded,roll,0.,0.,
+    // These bays were cut for wheels hanging 0.112 m below the parked height.
+    const double drawn=(spec.reference_compression_m-.112)*ramp((folded-.055)/.82);
+    return {pitch*folded,roll,0.,drawn,
             (nose?-1.:side)*1.46*doors,1.51*leaves,std::cos(folded*std::numbers::pi*.5),pivot};
 }
 } // namespace aircombat

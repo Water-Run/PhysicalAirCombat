@@ -19,7 +19,7 @@ export interface GearLeg {
   oleo?:{stroke_m:number;tyre_bar:number};
   bogie?:{journal_height_m:number;pitch_deg:number;pitch_start:number;pitch_end:number;trail_deg?:number};
   upright_link?:V;
-  retract:{pitch_deg:number;roll_deg:number;roll_sine_deg:number;swivel_deg:number;shorten_m:number};
+  retract:{pitch_deg:number;roll_deg:number;roll_sine_deg:number;swivel_deg:number;shorten_m:number;swivel_start?:number;swivel_end?:number};
   door?:GearDoor;
   leaves?:GearLeaf[];
   // Modeler-only shaping, never written to data/gear: stay scales the fore-aft
@@ -52,7 +52,7 @@ export function gearPose(set:GearSet,leg:number,travel:number,compression=0){
     beam:hanging+(b?rad(b.pitch_deg)*ramp((folded-b.pitch_start)/(b.pitch_end-b.pitch_start)):0),
     pitch:rad(r.pitch_deg)*folded,
     roll:rad(r.roll_deg)*folded+rad(r.roll_sine_deg)*Math.sin(folded*Math.PI),
-    swivel:rad(r.swivel_deg)*ramp((folded-.08)/.74),
+    swivel:rad(r.swivel_deg)*ramp((folded-(r.swivel_start??.08))/((r.swivel_end??.82)-(r.swivel_start??.08))),
     shorten:r.shorten_m*ramp((folded-.055)/.82),
     door:rad(g.door?.angle_deg??0)*doors,
     leaves:rad(g.leaves?.[0]?.angle_deg??0)*leaves,

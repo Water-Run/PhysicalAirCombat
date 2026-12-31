@@ -95,6 +95,16 @@ export function wingBottomY(ribs:Rib[],xAbs:number,z:number):number|null{
   return y-thick*(profile+.012);
 }
 
+// The upper skin at the same place, mirrored about the chord line.
+export function wingTopY(ribs:Rib[],xAbs:number,z:number):number|null{
+  const low=wingBottomY(ribs,xAbs,z);
+  if(low===null)return null;
+  let j=0;
+  while(j<ribs.length-2&&ribs[j+1][0]<xAbs)++j;
+  const a=ribs[j],b=ribs[j+1];
+  return 2*lerp(a[3],b[3],clamp((xAbs-a[0])/Math.max(1e-5,b[0]-a[0])))-low;
+}
+
 // Build a watertight, curved structural door/airbrake panel that conforms
 // directly to the exact outer skin height surface yAt(wx, wz) in the closed
 // state, eliminating floating flat planks from rear/front/belly views.
@@ -321,6 +331,82 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:n
   skin.geometry=result;
   geo.dispose();
 }
+/** Ceiling of a bay that is open through the lower wing skin only. It is the
+ *  upper skin over the opening, turned over and set `drop` metres below, so
+ *  it follows the same airfoil and any local rise over the wheel. */
+export function wingBayRoof(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material,drop=.004){
+  const [lo,hi]=cut;
+  skin.updateMatrix();
+  const geo=skin.geometry.index?skin.geometry.toNonIndexed():skin.geometry.clone();
+  geo.applyMatrix4(skin.matrix);
+  const {position:v,normal:n,uv:t}=geo.attributes;
+  const xyz:number[]=[],normal:number[]=[],uv:number[]=[];
+  for(let j=0;j<v.count;j+=3){
+    let poly=[j,j+1,j+2].map((i):Vertex=>[v.getX(i),v.getY(i),v.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i)]);
+    if(poly[0][4]+poly[1][4]+poly[2][4]<=.3)continue;
+    for(const [dim,edge,dir] of [[0,lo[0],1],[0,hi[0],-1],[2,lo[2],1],[2,hi[2],-1]]){
+      if(poly.length<3)break;
+      poly=split(poly,dim,edge,dir).inside;
+    }
+    for(let i=2;i<poly.length;i++)for(const q of [poly[0],poly[i],poly[i-1]]){
+      xyz.push(q[0],q[1]-drop,q[2]);normal.push(-q[3],-q[4],-q[5]);uv.push(q[6],q[7]);
+    }
+  }
+  geo.dispose();
+  if(!xyz.length)throw new Error("Wing bay has no upper skin above it");
+  const sheet=new T.BufferGeometry();
+  sheet.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  sheet.setAttribute("normal",new T.Float32BufferAttribute(normal,3));
+  sheet.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  sheet.normalizeNormals();
+  mesh(group(parent,"bay lining"),sheet,paint);
+}
+
+/** Front, rear and outboard walls of the same bay. Their height is measured
+ *  on the finished skin 6 mm outside the opening. No wall is built where
+ *  there is no lower skin to carry it. */
+export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material){
+  const [lo,hi]=cut,out=.006,left=Math.abs(lo[0])>Math.abs(hi[0]);
+  skin.updateMatrix();
+  const geo=skin.geometry.index?skin.geometry.toNonIndexed():skin.geometry.clone();
+  geo.applyMatrix4(skin.matrix);
+  const v=geo.attributes.position;
+  const span=(x:number,z:number)=>{
+    let low=Infinity,high=-Infinity;
+    for(let j=0;j<v.count;j+=3){
+      const ax=v.getX(j),az=v.getZ(j),bx=v.getX(j+1)-ax,bz=v.getZ(j+1)-az,cx=v.getX(j+2)-ax,cz=v.getZ(j+2)-az;
+      const area=bx*cz-bz*cx;
+      if(Math.abs(area)<1e-10)continue;
+      const s=((x-ax)*cz-(z-az)*cx)/area,t=(bx*(z-az)-bz*(x-ax))/area;
+      if(s<-1e-6||t<-1e-6||s+t>1+1e-6)continue;
+      const y=v.getY(j)+s*(v.getY(j+1)-v.getY(j))+t*(v.getY(j+2)-v.getY(j));
+      low=Math.min(low,y);high=Math.max(high,y);
+    }
+    return high-low>.02?[low+.006,high-.004]:null;
+  };
+  const wall=group(parent,"bay lining");
+  const inboard=left?hi[0]:lo[0],outboard=left?lo[0]-out:hi[0]+out;
+  const front=lo[2]-out,rear=hi[2]+out;
+  for(const [a,b,inward] of [[[inboard,front],[outboard,front],[0,1]],[[outboard,front],[outboard,rear],[left?1:-1,0]],
+      [[outboard,rear],[inboard,rear],[0,-1]]] as [number[],number[],number[]][]){
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.04);
+    const row=Array.from({length:n+1},(_,i)=>{
+      const x=lerp(a[0],b[0],i/n),z=lerp(a[1],b[1],i/n);
+      return {x,z,h:span(x,z)};
+    });
+    for(let i=0;i<n;i++){
+      const p=row[i],q=row[i+1];
+      if(!p.h||!q.h)continue;
+      const f:[V,V,V,V]=[[p.x,p.h[0],p.z],[q.x,q.h[0],q.z],[q.x,q.h[1],q.z],[p.x,p.h[1],p.z]];
+      // Face the open bay: the upward edge crossed with the run points inward.
+      const nx=-(q.z-p.z),nz=q.x-p.x;
+      if(nx*inward[0]+nz*inward[1]<0)f.reverse();
+      quad(wall,paint,f);
+    }
+  }
+  geo.dispose();
+}
+
 // Fixed trim is authored as a continuous loft, but its triangles must
 // travel with the supporting sections after a break. Both sides of the
 // plane use the very same intersection vertices, normals and UVs.
@@ -421,10 +507,10 @@ export function openSlot(skin:T.Mesh,cut:Cut,side:number,xAt:(z:number)=>number)
 export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]];
 
 export function noseOpening(mig:boolean):Cut{
-  return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.059],[.241,.121,-4.114]];
+  return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.058],[.241,.121,-4.114]];
 }
 export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number,
-                         forwardDrop=0.){
+                         forwardDrop=0.,skin?:(x:number,z:number)=>number){
   const [lo,hi]=opening??noseOpening(mig);
   const bottom=floorY??(mig?.031:-.552);
   // Inset bay sidewalls slightly inside the fuselage skin opening so they
@@ -453,5 +539,23 @@ export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening
   for(let j=0;j<4;j++){
     const z=(j-1.5)*depth*(forwardDrop?.307:.26);
     box(well,p.steel,[0,ceiling(z)-.011,z],[width,.025,.033]);
+  }
+  if(!skin)return;
+  // The walls stop above the curved skin. A return runs from their lower
+  // edge out to the rim of the opening, so the bare skin does not show.
+  const centre=(hi[2]+lo[2])*.5,middle=(hi[0]+lo[0])*.5;
+  const ring=(t:number,wall:boolean):V=>{
+    const side=Math.floor(t)%4,f=t-Math.floor(t);
+    const [u,v]=[[f,0],[1,f],[1-f,1],[0,1-f]][side];
+    // End 8 mm behind the rim, clear of the closing door edge.
+    const x=lerp(lo[0]-.008,hi[0]+.008,u),z=lerp(lo[2]-.008,hi[2]+.008,v);
+    if(!wall)return [x,skin(x,z)-bottom+.02,z-centre];
+    // Start 12 mm up the wall, on its inner face.
+    return [middle+(u-.5)*(width-.018),.012,(v-.5)*(depth-.018)];
+  };
+  const steps=[10,40,10,40];
+  for(let side=0;side<4;side++)for(let j=0;j<steps[side];j++){
+    const a=side+j/steps[side],b=side+(j+1)/steps[side]-1.e-9;
+    quad(well,p.frame,[ring(a,false),ring(b,false),ring(b,true),ring(a,true)]);
   }
 }

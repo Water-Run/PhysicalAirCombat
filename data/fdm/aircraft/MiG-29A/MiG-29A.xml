@@ -99,7 +99,7 @@
       <location unit="IN">
         <x>-125.5905512</x>
         <y>0</y>
-        <z>-81.49606299</z>
+        <z>-85.78740157</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -117,7 +117,7 @@
       <location unit="IN">
         <x>17.91338583</x>
         <y>-61.02362205</y>
-        <z>-81.49606299</z>
+        <z>-89.29133858</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -135,7 +135,7 @@
       <location unit="IN">
         <x>17.91338583</x>
         <y>61.02362205</y>
-        <z>-81.49606299</z>
+        <z>-89.29133858</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -222,6 +222,7 @@
     <property value="1">ac/roll-damp</property>
     <property value="1">ac/pitch-damp</property>
     <property value="1">ac/induced-scale</property>
+    <property value="1">ac/gear-out</property>
     <property value="0">ac/damage-drag</property>
     <property value="0">ac/stores-drag</property>
     <property value="0">ac/roll-bias</property>
@@ -387,7 +388,7 @@
           <sum>
             <product>
               <value>0.023</value>
-              <property>gear/gear-pos-norm</property>
+              <property>ac/gear-out</property>
             </product>
             <product>
               <value>0.057</value>

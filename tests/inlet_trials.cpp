@@ -134,16 +134,24 @@ struct Rig{
 void nominal(){
     // The engine map keeps its value in straight flow on a standard day.
     double most=0.;
+    int held=0;
     for(const auto& fit:intake::fits)for(double mach:{0.,.1,.3,.6,.9,1.2,1.6,2.,2.2,2.4})for(double altitude:{0.,5000.,11000.,15000.}){
         const auto* id=fit.aircraft.data();
         if(fit.aircraft=="J-12" && mach>1.4)continue;
         Rig rig(id,mach,altitude);
+        const double before=rig.duct().ramp;
         const auto& a=rig.run(8.); // the Su-15TM ramp is slow against a high ram pressure
-        most=std::max(most,std::abs(a.engines[0].inlet_factor-1.));
+        // Ramp jacks are sized for 1.4 times the air load at 800 kt, 104 kPa.
+        // No type flies beyond that. A ramp asked down there has to stall.
+        if(rig.f.qbar_pa>1.4*103700. && (fit.aircraft=="MiG-29A" || fit.aircraft=="Su-15TM")){
+            check(rig.duct().ramp==before,std::string("ramp jack beyond its thrust ")+id);
+            ++held;
+        }else most=std::max(most,std::abs(a.engines[0].inlet_factor-1.));
         check(rig.burning && !rig.duct().stalled && rig.duct().surge==0.,std::string("steady nominal flow ")+id);
     }
     std::cout<<"largest departure from the map in the nominal state "<<std::scientific<<most<<std::fixed<<'\n';
     check(most<1.e-9,"nominal factor");
+    check(held>0,"no stalled ramp was tried");
 }
 void conditions(){
     const auto factor=[](Rig& rig,double seconds=4.){return rig.run(seconds).engines[0].inlet_factor;};

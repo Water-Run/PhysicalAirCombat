@@ -36,7 +36,7 @@ def outline():
     datum=plane["contact_m"][0]
     for i,leg in enumerate(foot["legs"]):
         x,y,z=leg["axle"]
-        require(abs(y-leg["wheel"]["radius"]+datum-z*slope)<1.e-5,"axle "+str(i))
+        require(abs(y-leg["wheel"]["radius"]-leg.get("clearance_m",0.)+datum-z*slope)<1.e-5,"axle "+str(i))
         require(leg["support"]["share"]>0.,"unloaded support")
     width,_,length=np.ptp(pos,axis=0)
     pitch=math.atan(slope)

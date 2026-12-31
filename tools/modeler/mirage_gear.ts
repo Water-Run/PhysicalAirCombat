@@ -3,7 +3,7 @@
 // occupies both the low wing and the side of the centre barrel.
 import * as T from "three";
 import {box,group,lerp,line,rod,type V,type Rib,type Station} from "./geometry";
-import {bayBearings,noseAxis,contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
+import {bayBearings,noseAxis,contourPanel,handed,openWell,stationBottomY,wingBottomY,wingBayRoof} from "./bays";
 import {carrier,cutDoor,doorBrace,fighterLeg,jamb} from "./airframe_gear";
 import {gearPose,type GearSet} from "./fleet/gear";
 import type {Animate} from "./mechanics";
@@ -94,6 +94,7 @@ export function mirageMain(parent:T.Group,hull:T.Mesh,stations:Station[],panel:T
   };
   const opening:XZ[]=[[inside*s,a],[out*s,a],[out*s,b],[inside*s,b]];
   const section=jamb(cavity,p,opening,arc,ceiling,.011);
+  wingBayRoof(parent,panel,handed(s,[inside,-1.36,a],[out,-.215,b]),p.gear);
   box(section,p.trim,[s*.461,-.278,.811],[.449,.022,b-a],.005);
   for(const z of [a+.037,b-.037]){
     const points:V[]=[];

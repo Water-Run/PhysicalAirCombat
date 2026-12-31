@@ -18,6 +18,7 @@ uniform float altitude=0.;
 // Light leaving the ground below, and how much of it is land.
 uniform vec3 ground_light=vec3(0.);
 uniform float land_share=0.;
+#include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
 uniform float overcast=0.;
@@ -38,9 +39,9 @@ vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
         (1.-smoothstep(reflection_top-max(slab*.2,1.),reflection_top,altitude));
     if(path<.0 && inside<.01)return clear_sky;
     float s=clamp(abs(path),90.,58000.);
-    vec2 st=origin_uv+ray.xz*s/640000.;
+    vec2 st=origin_uv+ray.xz*s/WX_WIDTH;
     vec4 cell=textureLod(climate,st,0.);
-    vec3 p=vec3(st.x,y/640000.,st.y)*82.;
+    vec3 p=vec3(st.x,y/WX_WIDTH,st.y)*WX_GRAIN;
     vec3 warp=textureLod(cloud_noise,p*.137+vec3(.013,.423,.17),0.).rgb;
     vec4 n=textureLod(cloud_noise,p+.65*(warp-.5),0.);
     float cover=clamp(cell.b*reflected_cover,0.,1.);

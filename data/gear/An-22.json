@@ -1,6 +1,6 @@
 {
   "id": "An-22",
-  "reference_compression_m": 0.247,
+  "reference_compression_m": 0.551,
   "legs": [
     {
       "wheel": {
@@ -18,15 +18,16 @@
       ],
       "axle": [
         0.0,
-        -3.95,
+        -4.219,
         -15.35
       ],
+      "clearance_m": 0.035,
       "retract": {
         "pitch_deg": -84.3,
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.734
+        "shorten_m": 1.003
       },
       "door": {
         "hinge": [
@@ -89,7 +90,7 @@
       ],
       "axle": [
         -3.975,
-        -3.8,
+        -4.104,
         -0.53
       ],
       "retract": {
@@ -97,7 +98,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [
@@ -139,7 +140,7 @@
       ],
       "axle": [
         3.975,
-        -3.8,
+        -4.104,
         -0.53
       ],
       "retract": {
@@ -147,7 +148,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [
@@ -189,7 +190,7 @@
       ],
       "axle": [
         -3.975,
-        -3.8,
+        -4.104,
         1.92
       ],
       "retract": {
@@ -197,7 +198,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [
@@ -240,7 +241,7 @@
       ],
       "axle": [
         3.975,
-        -3.8,
+        -4.104,
         1.92
       ],
       "retract": {
@@ -248,7 +249,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [
@@ -291,7 +292,7 @@
       ],
       "axle": [
         -3.975,
-        -3.8,
+        -4.104,
         4.37
       ],
       "retract": {
@@ -299,7 +300,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [
@@ -341,7 +342,7 @@
       ],
       "axle": [
         3.975,
-        -3.8,
+        -4.104,
         4.37
       ],
       "retract": {
@@ -349,7 +350,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 1.064
+        "shorten_m": 1.368
       },
       "door": {
         "hinge": [

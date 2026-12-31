@@ -126,7 +126,7 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
     }
     const bool air=!f.wow && f.agl_m>spec_.gear_height_m+.7;
     const bool established=bus.generator || air;
-    const bool safe_gear=bus.controls.gear>.994 && bus.gear_lock!=GearLock::broken;
+    const bool safe_gear=bus.gear_least>=1. && bus.gear_lock!=GearLock::broken;
     const bool approach_config=wheels && safe_gear && bus.controls.flaps>.21 && closure_<9.;
     const bool descent=closure_>8.7 && f.agl_m<closure_*4.4+12.;
     const double escape=std::max(.0,-f.climb_mps);

@@ -163,4 +163,5 @@ def main():
                   + " | ".join(f"{before*float(r['factor']):.1f}" + ("*" if r["stalls"] == "1" else "") for r in got) + " |")
 
 
-main()
+if __name__ == "__main__":
+    main()

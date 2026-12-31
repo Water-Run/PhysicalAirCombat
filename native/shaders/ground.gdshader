@@ -51,6 +51,7 @@ uniform bool has_water_cells=false;
 uniform vec4 water_map;
 uniform vec4 light_map;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
+#include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate:filter_linear,repeat_enable;
 uniform vec2 patch;
 uniform vec2 coarse_offset;
@@ -548,10 +549,10 @@ void fragment(){
         water_n=normalize(mix(water_n,relief,.88*margin));
         albedo=mix(albedo,water_color,sea);
     }
-    vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);
+    vec4 above=textureLod(climate,weather_uv+xz/WX_WIDTH,0.);
     float cloud_depth=max(0.,above.r*5100.-level_position.y);
     vec2 cloud_xz=xz+sunlight.xz*cloud_depth/max(.14,sunlight.y);
-    vec4 deck=textureLod(climate,weather_uv+cloud_xz/640000.,0.);
+    vec4 deck=textureLod(climate,weather_uv+cloud_xz/WX_WIDTH,0.);
     float shadow=smoothstep(.21,.94,deck.b*coverage_scale);
     shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,cloud_depth);
     float wet=surface_wetness*clamp(.79+.427*(grit.r-.5)+.134*(variation.g-.5),0.,1.)*(1.-sea);

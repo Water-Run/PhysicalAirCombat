@@ -5,7 +5,7 @@
 // single-piece windscreen + rear-hinged bubble canopy, single WP-13F turbojet.
 // All coordinates are metres relative to the project CG (right / up / aft).
 import * as T from "three";
-import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
+import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
@@ -94,7 +94,9 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     rod(oleo,p.strut,[-.055,crown,0],[.055,crown,0],.031,.031,16);
     rod(oleo,p.chrome,[0,crown,0],[0,.606,0],.027,.027,16);
     rod(swing,p.strut,[0,0,cz],[0,-.268,cz],.048,.044,18);
-    rod(swing,p.darkMetal,[0,-.23,cz],[0,-.268,cz],.052,.052,16);
+    // The sleeve still holds 59 mm of the piston with no load on the wheel.
+    rod(swing,p.strut,[0,-.25,cz],[0,-.48,cz],.041,.041,18);
+    rod(swing,p.darkMetal,[0,-.442,cz],[0,-.48,cz],.047,.047,16);
     rod(swing,p.steel,[0,0,0],[0,0,cz],.042,.042,18);
     // Keep the light and its support abaft the floor of the seat pan
     // when the leg turns up. Leave clearance in front of the glass.
@@ -119,9 +121,9 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     // A straight sleeve surrounds the piston, with a second bearing
     // ahead of the axle. Its centre stays on the upright's roll axis.
     rod(swing,p.strut,[0,0,lead],[cx,-l*.251,lead],.038,.031,16);
-    rod(swing,p.strut,[cx,-l*.251,lead],[cx,-l*.577,lead],.031,.031,16,true);
-    rod(swing,p.darkMetal,[cx,-l*.566,lead],[cx,-l*.617,lead],.036,.035,16,true);
-    ring(swing,p.steel,[cx,-l*.619,lead],.029,.005,20).rotation.x=Math.PI*.5;
+    rod(swing,p.strut,[cx,-l*.251,lead],[cx,-l*.61,lead],.031,.031,16,true);
+    rod(swing,p.darkMetal,[cx,-l*.599,lead],[cx,-l*.65,lead],.036,.035,16,true);
+    ring(swing,p.steel,[cx,-l*.652,lead],.029,.005,20).rotation.x=Math.PI*.5;
     rod(oleo,p.chrome,[0,.019,lead],[0,.491,lead],.021,.021,18);
     rod(oleo,p.strut,[0,.031,lead],[0,.092,lead],.027,.026,14);
     rod(oleo,p.steel,[0,0,lead-.032],[0,0,lead+.067],.017,.017,14);
@@ -162,7 +164,7 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
       innerLeaf.position.y=innerLeaf.userData.motion.closed_y-.058*Math.min(1,ratio/.14);
       innerLeaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves![0].angle_deg)*Math.max(0,(ratio-.14)/.86);
     }
-    oleo.position.y=-l+clamp(s.compression[index],0,l*.5);
+    oleo.position.y=-l+clamp(s.compression[index]+leg.retract.shorten_m*T.MathUtils.smoothstep(lift,.055,.875-(leg.retract.draw_lead??0)),0,l*.54);
     oleo.rotation.y=nose?-s.steer*.52*(1-lift):0;
     wheelGrp.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
@@ -202,7 +204,7 @@ export class Chengdu {
     const aftSkin=loft(aft,p.body,ribs.slice(40),52,arc,[0,0,0],limits);
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
-    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
+    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414,0.,j7SkinY);
     // Return the upper sill over the lip of the closed panel. Keep
     // the lower opening full size for the wheel and steering fork.
     const lip=group(fore,"nose door reveal");
@@ -506,6 +508,8 @@ export class Chengdu {
           // The retracted fork passes through the inboard rib inside the
           // fuselage. Remove its end cap without opening the upper airfoil.
           openWell(skin,handed(side,[.586,-.52,.26],[.604,-.214,1.16]));
+          wingBayRoof(carrier,skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),p.strut);
+          wingBayWalls(carrier,skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),p.strut);
         }
         panel("leading edge",0,.139,.140);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);

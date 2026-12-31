@@ -35,7 +35,8 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   const base=nose?.235:.104;
   // Leave room for the tyre and lower collar at the measured maximum
   // compression. A longer polished rod retains engagement at full droop.
-  const strokeEnd=nose?.304:.207;
+  // The lower lip still holds 60 mm of the piston with no load on the wheel.
+  const strokeEnd=nose?.44:.33;
   const fat=nose?.035:.032;
   const strut=(y:number,d=0.):V=>[cx,-y,cz+d];
   const fork=(y:number,z=0.):V=>[0,y,z];
@@ -94,7 +95,7 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   const door=group(parent,"hinged door",[x,h,z]);
   const finish=p.covers[nose?0:1],far=x+(nose?1:-side)*hinge.width;
   const dir=nose?1:-side;
-  contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*.009,z-len*.5+.009,z+len*.5-.009,lower,.009,34,72);
+  contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*.009,z-len*.5+(nose?.004:.009),z+len*.5-(nose?.004:.009),lower,.009,34,72);
   bayBearings(parent,door,p.belly,p.strut,lower,len,dir,doorPin.slope,nose?[.115,.51,.9]:[.18,.78],nose?.0033:.008);
   if(!nose)door.userData.motion={closed_y:h,door_axis:[0,0,1],
     unseat_m:0.,open_rad:Math.abs(hinge.angle_deg)*Math.PI/180};

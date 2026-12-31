@@ -1,0 +1,31 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+B747-400,engine,inner_span,11.68,m,published,波音 D6-58326-1 Rev F，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf 2.2 节,,与同页图上量得的 11.95 m 和 ETL 1110-3-394 附录 C 的 39.2 ft（11.95 m）冲突，建模时用照片定
+B747-400,engine,outer_span,21.0,m,published,波音 D6-58326-1 Rev F，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf 2.2 节,,与同页图上量得的 21.15 m 和 ETL 1110-3-394 附录 C 的 69.5 ft（21.18 m）冲突，建模时用照片定
+B747-400,photo,front_ground,,,missing,,,缺同机（B-18211）地面正前。现有正前照片注册号不明
+B747-400,photo,top_view,,,missing,,,缺整机俯视
+B747-400,photo,nose_gear_closeup,,,missing,,,缺前起近照
+Su-30MKK,airframe,length,,m,missing,,,苏霍伊官网存档 su30mk 页给 21.9 m，写的是苏-30MK 系列，没有单列本型，待核
+Su-30MKK,airframe,span,,m,missing,,,苏霍伊官网存档 su30mk 页给 14.7 m，写的是苏-30MK 系列，没有单列本型，待核
+Su-30MKK,airframe,height,,m,missing,,,苏霍伊官网存档 su30mk 页给 6.4 m，写的是苏-30MK 系列，没有单列本型，待核
+Su-30MKK,airframe,wing_area,,,missing,,,苏-27 系列资料为 62.04 m²，待找本型自己的出处
+Su-30MKK,airframe,empty_mass,,,missing,,,"MK2 资料为 18,800 kg，不能直接用"
+Su-30MKK,airframe,takeoff_mass,,,missing,,,"MK2 资料为正常 24,900、最大 34,500 kg，不能直接用"
+Su-30MKK,airframe,fuel_mass,,,missing,,,"MK2 资料为 9,720 kg，不能直接用"
+Su-30MKK,airframe,fin_height,,,missing,,,只能由照片解
+Su-30MKK,airframe,fin_thickness_ratio,,,missing,,,
+Su-30MKK,airframe,stabilator_span,,,missing,,,
+Su-30MKK,airframe,nose_to_tip_leading,,,missing,,,
+Su-30MKK,engine,model,,,missing,,,MK2 资料为 AL-31F，不能直接用
+Su-30MKK,engine,thrust,,,missing,,,"MK2 资料为每台 12,500 kgf，不能直接用"
+Su-30MKK,gear,wheelbase,,,missing,,,苏-27 为 5.80 m，78033 起飞照片量得约 6.0 m，未定
+Su-30MKK,gear,wheel_track,,,missing,,,苏-27 为 4.34 m，本型未查到
+Su-30MKK,gear,nose_wheel_size,,,missing,,,照片可见双前轮
+Su-30MKK,gear,main_wheel_size,,,missing,,,
+Su-30MKK,gear,main_oleo_stroke,,,missing,,,
+Su-30MKK,stores,stations,,,missing,,,MK2 资料为 12 个挂点，不能直接用
+Su-30MKK,photo,rear,,,missing,,,缺正后方。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张
+Su-30MKK,photo,top_view,,,missing,,,缺俯视。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张
+Su-30MKK,photo,belly,,,missing,,,缺机腹。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张
+Su-30MKK,photo,side_ground,,,missing,,,缺地面正侧。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张
+Su-30MKK,photo,gear_closeup,,,missing,,,缺前后起落架近照。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张
+Su-30MKK,photo,cockpit,,,missing,,,缺前后座舱。现有滑行前斜、起飞近正侧、空中侧视、地面正前各至少一张

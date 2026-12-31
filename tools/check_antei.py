@@ -63,7 +63,9 @@ def geometry():
                    [31.856,1.208,7.017],[37.669,1.998,7.203],[41.88,3.16,7.481],
                    [46.,4.414,7.76],[53.781,6.134,7.90],[54.696,6.227,7.76],
                    [56.069,6.506,7.574],[56.893,6.738,7.481]])
-    ordinates=projection(select((0,1,2)),body[:,0]+spec["nose_m"],2,1)+spec["contact_m"][0]
+    # The drawing shows the parked aircraft, its struts compressed by their own weight.
+    parked=spec["contact_m"][0]-spec["reference_compression_m"]
+    ordinates=projection(select((0,1,2)),body[:,0]+spec["nose_m"],2,1)+parked
     errors=np.abs(ordinates-body[:,1:])
     print("Side-view station errors, median / peak (m)",float(np.median(errors)),float(errors.max()))
     check(np.median(errors)<.25 and errors.max()<.59,"barrel overhang")

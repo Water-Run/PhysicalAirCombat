@@ -21,6 +21,9 @@ struct WeatherSample {
     double base=0.,top=0.,cover=0.,condensate=0.,rain=0.,convection=0.;
     double pressure_hpa=1013.25,cooling=0.;
     AirGradient gradient{};
+    // Lift-weighted mean over the span, set by wind_across. This moves the
+    // whole aircraft. velocity() is the air at the centre alone.
+    Vec carried{};
     Vec velocity()const{return {east,up,-north};}
 };
 // State of the air at one point. Bodies outside the airframe, seats,
@@ -44,8 +47,9 @@ struct Discharge {
     std::vector<Geo> channel;
 };
 struct WeatherGrid {
-    static constexpr int edge=256;
-    static constexpr double metres=2500.,period=edge*metres;
+    static constexpr int edge=512;
+    // Wider than the chart, so no cloud appears twice on it.
+    static constexpr double metres=3000.,period=edge*metres;
     // Four channels: base in 20 m units, top in 60 m units, opacity,
     // convective potential. Each value is at the centre of a texel.
     std::vector<std::uint8_t> pixels;
