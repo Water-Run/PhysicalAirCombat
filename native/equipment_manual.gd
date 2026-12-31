@@ -19,79 +19,45 @@ var turning:=false
 var angle:Label
 var rotor_control:HSlider
 var turn_btn:Button
-var sample_player:AudioStreamPlayer
-var audition:Button
-var sample_name:=""
-var sample_condition:=""
-var sample_label:Label
+const AUDITION=preload("res://engine_audition.gd")
 const AUDITION_SEP:=8
+var audition:Button
+var bench:AUDITION
+var bench_source:Dictionary={}
 
-func _more_audio(root:String,model:String,aircraft:String,level:float)->void:
-    if root.is_empty() or not model.is_valid_filename():return
-    var path:=root.path_join("engine-samples").path_join(model+".ogg")
-    if not FileAccess.file_exists(path):return
-    var clip:=AudioStreamOggVorbis.load_from_file(path)
-    if clip==null:return
-    sample_player=AudioStreamPlayer.new()
-    sample_player.name="EngineAudio"
-    sample_player.stream=clip
-    sample_player.volume_db=linear_to_db(maxf(level*.85,.00001))
-    sample_player.max_polyphony=1
-    sample_name=model
-    sample_condition=BOOK.words("定功率 70% · 单台机外声场","定功率 70% · 單臺機外聲場","70% power · single engine, exterior") if aircraft in ["An-22","Tu-154","Trident-1E","A340-313","F-5A"] else BOOK.words("慢车 → 82% 油门 → 回收 · 单台机外声场","慢車 → 82% 油門 → 回收 · 單臺機外聲場","Idle → 82% throttle → idle · exterior")
-    sample_condition=BOOK.words("模拟试听","模擬試聽","Simulated audio")+"    "+sample_condition
-    add_child(sample_player)
-    sample_player.finished.connect(_end_audio)
-    audition=C.button(self,"",size.x-inset-controls_span,55.,maxf(24.,floorf(controls_span/3.)-3.),42.,_play_audio,"secondary","volume--up",15)
+func _more_audio(runtime:RefCounted,root:String,aircraft:String,title:String,level:float)->void:
+    if runtime==null or root.is_empty():return
+    bench_source={"runtime":runtime,"root":root,"aircraft":aircraft,"title":title,"level":level}
+    audition=C.button(self,"",size.x-inset-controls_span,55.,maxf(24.,floorf(controls_span/3.)-3.),42.,open_bench,"secondary","volume--up",15)
     audition.name="Audition"
     audition.focus_mode=Control.FOCUS_ALL
     audition.clip_text=true
     audition.add_theme_constant_override("h_separation",AUDITION_SEP)
     extra_action=audition
-    sample_label=C.label(model_view,"",16.,8.,maxf(1.,model_view.size.x-32.),28.,14,C.INK)
-    sample_label.mouse_filter=MOUSE_FILTER_PASS
-    sample_label.clip_text=true
-    sample_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-    sample_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    sample_label.name="AuditionCondition"
-    if not resized.is_connected(_relayout_audio):resized.connect(_relayout_audio)
-    if not model_view.resized.is_connected(_place_sample_label):model_view.resized.connect(_place_sample_label)
-    _end_audio()
+    if not resized.is_connected(_style_audition):resized.connect(_style_audition)
+    _style_audition()
 
 func _position()->void:
     super._position()
-    _relayout_audio()
-
-func _relayout_audio()->void:
-    if not is_instance_valid(audition):return
-    var playing:=is_instance_valid(sample_player) and sample_player.playing
-    _style_audition(playing)
-    _place_sample_label()
-
-func _audition_texts()->Array[String]:
-    return [BOOK.words("试听","試聽","Listen"),BOOK.words("停止","停止","Stop")]
+    _style_audition()
 
 func _icon_draw_width(tex:Texture2D)->float:
     if tex==null:return 0.
     var cap:=audition.get_theme_constant("icon_max_width")
     return minf(tex.get_width(),float(cap)) if cap>0 else tex.get_width()
 
-func _audition_tip(playing:bool,texts:Array[String])->String:
-    var action:=texts[1] if playing else texts[0]
-    return action+("\n"+sample_condition if not sample_condition.is_empty() else "")
-
-func _style_audition(playing:bool)->void:
-    var texts:=_audition_texts()
-    var vol:=C.icon("volume--up")
-    var pause:=C.icon("pause")
+# A caption beside the icon where both fit, otherwise the icon alone.
+func _style_audition()->void:
+    if not is_instance_valid(audition):return
+    var caption:=BOOK.words("试听","試聽","Listen")
+    var symbol:=C.icon("volume--up")
     var font_:Font=audition.get_theme_font("font")
     if font_==null:font_=C.font()
     var px:=audition.get_theme_font_size("font_size")
     if px<=0:px=15
-    var label_w:=0.
-    for t in texts:
-        label_w=maxf(label_w,maxf(font_.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,font_.get_string_size(C.UI.text(t),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x))
-    var icon_w:=maxf(_icon_draw_width(vol),_icon_draw_width(pause))
+    var label_w:=maxf(font_.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,
+        font_.get_string_size(C.UI.text(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+    var icon_w:=_icon_draw_width(symbol)
     var sb:=audition.get_theme_stylebox("normal","Carbonsecondary")
     var margins:=sb.get_content_margin(SIDE_LEFT)+sb.get_content_margin(SIDE_RIGHT) if sb!=null else 24.
     var slot_left:=size.x-inset-controls_span
@@ -100,61 +66,31 @@ func _style_audition(playing:bool)->void:
     slot_left=maxf(slot_left,0.)
     var max_w:=maxf(1.,slot_right-slot_left)
     var need:=ceilf(icon_w+AUDITION_SEP+label_w+margins+4.)
-    if label_w>0. and need<=max_w:
-        audition.text=texts[1] if playing else texts[0]
-        C.skin(audition,"selected" if playing else "secondary")
-        audition.icon=pause if playing else vol
-        audition.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
-        audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
-        audition.add_theme_constant_override("h_separation",AUDITION_SEP)
-        audition.size.x=minf(max_w,maxf(need,64.))
-        audition.position=Vector2(slot_left,55.)
-    else:
-        audition.text=""
-        C.skin(audition,"selected" if playing else "secondary")
-        audition.icon=pause if playing else vol
-        audition.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
-        audition.add_theme_constant_override("h_separation",AUDITION_SEP)
-        audition.size.x=minf(max_w,maxf(42.,icon_w+24.))
-        audition.position=Vector2(slot_left+maxf(0.,(max_w-audition.size.x)*.5),55.)
-    audition.size.y=42.
-    audition.tooltip_text=_audition_tip(playing,texts)
+    var worded:=label_w>0. and need<=max_w
+    audition.text=caption if worded else ""
+    C.skin(audition,"secondary")
+    audition.icon=symbol
+    audition.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if worded else HORIZONTAL_ALIGNMENT_CENTER
+    audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
+    audition.add_theme_constant_override("h_separation",AUDITION_SEP)
+    audition.size=Vector2(minf(max_w,maxf(need,64.) if worded else maxf(42.,icon_w+24.)),42.)
+    audition.position=Vector2(slot_left if worded else slot_left+maxf(0.,(max_w-audition.size.x)*.5),55.)
+    audition.tooltip_text="发动机试听"
 
-func _place_sample_label()->void:
-    if not is_instance_valid(sample_label) or not is_instance_valid(model_view):return
-    var limit_y:=model_view.size.y-6.
-    if is_instance_valid(bar) and bar.visible and bar.is_inside_tree():
-        limit_y=minf(limit_y,bar.get_global_rect().position.y-model_view.get_global_rect().position.y-2.)
-    var h:=maxf(1.,minf(28.,limit_y-8.))
-    sample_label.position=Vector2(16.,minf(8.,maxf(0.,limit_y-h)))
-    sample_label.size=Vector2(maxf(1.,model_view.size.x-32.),h)
-    sample_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    sample_label.tooltip_text=sample_condition
-
-func _play_audio()->void:
-    if not is_instance_valid(sample_player) or not is_instance_valid(audition):return
-    if sample_player.playing:
-        _end_audio()
+# The dials open on a running engine, so one click is enough to hear it.
+func open_bench()->void:
+    if is_instance_valid(bench):return
+    bench=AUDITION.new()
+    C.place(self,bench,0.,0.,size.x,size.y)
+    if not bench.setup(bench_source.runtime,bench_source.root,bench_source.aircraft,bench_source.title,bench_source.level):
+        bench.queue_free()
+        bench=null
+        audition.disabled=true
         return
-    sample_player.play(0.)
-    _style_audition(true)
-    if is_instance_valid(sample_label):
-        sample_label.text=sample_condition
-        sample_label.tooltip_text=sample_condition
-        _place_sample_label()
-        sample_label.show()
-    if not is_in_group("engine_audition"):add_to_group("engine_audition")
-
-func _end_audio()->void:
-    if is_in_group("engine_audition"):remove_from_group("engine_audition")
-    if is_instance_valid(sample_player):sample_player.stop()
-    if is_instance_valid(audition):_style_audition(false)
-    if is_instance_valid(sample_label):sample_label.hide()
-
-func _exit_tree()->void:
-    _end_audio()
-
+    bench.closed.connect(func():
+        bench=null
+        if is_instance_valid(audition) and audition.is_visible_in_tree():audition.grab_focus())
+    bench.play()
 
 func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",level:=.75)->void:
     name="WikiPage"
@@ -221,7 +157,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
             caveat="当前模拟采用的拟合值。试验结果仅适用于模拟器内对应的初始条件。"
     photo_subject=id
     bind_model(equipment,[["外观","color-palette"],["内构","layers"]],view)
-    if record.model=="engine":_more_audio(root,id.trim_prefix("engine-"),code,level)
+    if record.model=="engine":_more_audio(runtime,root,code,catalog.title_for(id),level)
     var overview:=preload("res://equipment_stories.gd").fit_text(id,LABELS.locale,record.lead)
     add_tab("参数","analytics",overview,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
@@ -422,8 +358,6 @@ func restore_reader(saved:Dictionary)->void:
     super.restore_reader(saved)
 
 func _process(delta:float)->void:
-    if is_instance_valid(sample_player) and sample_player.playing and (not is_visible_in_tree() or not model_view.visible):
-        _end_audio()
     if turning and is_instance_valid(rotor_control) and rotor_control.is_inside_tree():
         _turn(fposmod(rotor_angle+delta*45.,360.))
     if not sweep_active or not is_instance_valid(radar_control) or not radar_control.is_inside_tree():return
