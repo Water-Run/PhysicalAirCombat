@@ -7,7 +7,7 @@ import shell from "../../data/shells/Su-15TM.json";
 import fleet from "../../data/fleet.json";
 import {box,bulb,clamp,deg,disc,group,lerp,line,quad,ring,rod,smooth,tau,
   type Rib,type Station,type V} from "./geometry";
-import {handed,contourPanel,openWell,stationBottomY,wingBottomY} from "./bays";
+import {handed,contourPanel,openWell,stationBottomY,wingBottomY,wingTopY} from "./bays";
 import {tyreRow} from "./liner_parts";
 import {gearPose,type GearSet} from "./fleet/gear";
 import type {Animate} from "./mechanics";
@@ -43,8 +43,14 @@ function helpers(parent:T.Group,name:string,i:number,v:V){
 
 function pocket(parent:T.Group,p:FlagonFinish,a:number,b:number,front:number,back:number,nose:boolean){
   const insert=group(parent,"bay lining");
-  const roof=(x:number)=>nose?.029:.079-.113*smooth((Math.abs(x)-1.49)/.989);
-  const at=(x:number,z:number,high:boolean):V=>[x,high?roof(x):bottom(x,z)+.016,z];
+  // The well is as deep as the wing allows: near the swept leading edge the
+  // roof follows the upper skin down instead of coming out through it.
+  const roof=(x:number,z:number)=>{
+    if(nose)return .029;
+    const y=.079-.113*smooth((Math.abs(x)-1.49)/.989),top=wingTopY(ribs,Math.abs(x),z);
+    return top===null?y:Math.max(bottom(x,z)+.018,Math.min(y,top-.016));
+  };
+  const at=(x:number,z:number,high:boolean):V=>[x,high?roof(x,z):bottom(x,z)+.016,z];
   const nx=nose?16:45,nz=15;
   for(let u=0;u<nx;u++){
     const l=lerp(a,b,u/nx),r=lerp(a,b,(u+1)/nx);
@@ -52,7 +58,10 @@ function pocket(parent:T.Group,p:FlagonFinish,a:number,b:number,front:number,bac
       const cut=nose?false:Math.abs(l)>1.593&&Math.abs(l)<1.613;
       if(!cut)quad(insert,p.gear,[at(l,z,false),at(r,z,false),at(r,z,true),at(l,z,true)]);
     }
-    quad(insert,p.wall,[at(l,front,true),at(l,back,true),at(r,back,true),at(r,front,true)]);
+    for(let k=0;k<(nose?1:nz);k++){
+      const n=nose?1:nz,lo=lerp(front,back,k/n),hi=lerp(front,back,(k+1)/n);
+      quad(insert,p.wall,[at(l,lo,true),at(l,hi,true),at(r,hi,true),at(r,lo,true)]);
+    }
   }
   for(const x of [a,b]){
     if(!nose && Math.abs(x)>.938 && Math.abs(x)<1.656)continue;
@@ -62,11 +71,12 @@ function pocket(parent:T.Group,p:FlagonFinish,a:number,b:number,front:number,bac
     }
   }
   for(const u of [.095,.874]){
-    const x=lerp(a,b,u),y=roof(x);
-    rod(insert,p.strut,[x,y-.004,front+.008],[x,y-.004,back-.008],.007,.008,7);
+    const x=lerp(a,b,u);
+    const run=(k:number):V=>{const z=lerp(front+.008,back-.008,k/8);return [x,roof(x,z)-.004,z];};
+    for(let k=0;k<8;k++)rod(insert,p.strut,run(k),run(k+1),.007,.007,7);
     for(let k=1;k<5;k++){
       const z=lerp(front,back,k/5);
-      box(insert,p.brass,[x,y-.004,z],[.028,.011,.009]);
+      box(insert,p.brass,[x,roof(x,z)-.004,z],[.028,.011,.009]);
     }
   }
 }

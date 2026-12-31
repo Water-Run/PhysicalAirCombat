@@ -85,7 +85,11 @@ export class Nanchang {
     noseWell(this.parts[13],p,false,[[-.182,-.393,-4.062],[.182,.019,-2.28]],-.404);
     openWell(front,[[-.269,.145,-3.791],[.269,.726,-2.411]]);
     for(const s of [-1,1]){
-      openWell(mid,handed(s,[.156,-.711,.093],[1.403,-.038,1.017]));
+      // Stop below the wing's upper skin, which falls towards the rear of the
+      // well. One high cut opened the fuselage side above the wing. The middle
+      // part leaves room for the wheel, with a slot where the strut crosses.
+      for(const [from,to,top] of [[.093,.3,-.105],[.3,.45,-.098],[.45,.62,-.062],[.62,.85,-.098],[.85,.95,-.14],[.95,1.017,-.16]])
+        openWell(mid,handed(s,[.156,-.711,from],[1.403,top,to]));
       const belly=sectionPoint(station(rows,-3.687),s*2.43);
       bulb(fore,p.plain,belly,[.075,.047,.409],18).rotation.z=-s*.526;
       const blade=sectionPoint(station(rows,-1.278),s*1.819);

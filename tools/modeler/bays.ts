@@ -95,6 +95,16 @@ export function wingBottomY(ribs:Rib[],xAbs:number,z:number):number|null{
   return y-thick*(profile+.012);
 }
 
+// The upper skin at the same place, mirrored about the chord line.
+export function wingTopY(ribs:Rib[],xAbs:number,z:number):number|null{
+  const low=wingBottomY(ribs,xAbs,z);
+  if(low===null)return null;
+  let j=0;
+  while(j<ribs.length-2&&ribs[j+1][0]<xAbs)++j;
+  const a=ribs[j],b=ribs[j+1];
+  return 2*lerp(a[3],b[3],clamp((xAbs-a[0])/Math.max(1e-5,b[0]-a[0])))-low;
+}
+
 // Build a watertight, curved structural door/airbrake panel that conforms
 // directly to the exact outer skin height surface yAt(wx, wz) in the closed
 // state, eliminating floating flat planks from rear/front/belly views.

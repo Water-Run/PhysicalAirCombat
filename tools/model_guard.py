@@ -9,6 +9,7 @@ import json
 import numpy as np
 from embreex.rtcore_scene import EmbreeScene
 from embreex.mesh_construction import TriangleMesh
+from scipy.spatial import cKDTree
 from skin import BAKE, ROOT, gather
 from shell_audit import ancestor_names, build_posed_scene, MOTION
 
@@ -502,28 +503,49 @@ def rack_clearance(doc, frames, poses):
 
 
 def aft_rack_clearance(doc, frames, poses):
-    """Check the most forward point of both loaded cheek racks during travel."""
+    """Cross the loaded aft racks with the gear and its doors at every pose.
+
+    The station stands beside the main wheel well, so the two overlap along
+    the fuselage. Only the surfaces themselves can tell whether they touch.
+    """
     key = "store-7"
     shape = json.loads((BAKE / (key+".json")).read_text("utf8"))
-    _, xyz, _, _ = gather(shape, (BAKE / (key+".bin")).read_bytes())
-    nodes = doc["nodes"]
-    ids = {n["part"]: str(i) for i,n in enumerate(nodes) if n["name"]=="store"}
-    limit = float("inf")
+    _, xyz, _, faces = gather(shape, (BAKE / (key+".bin")).read_bytes())
+    ids = {n["part"]: str(i) for i,n in enumerate(doc["nodes"]) if n["name"]=="store"}
     groups = None
+    nearest = float("inf")
     for row in poses:
         matrices = row["matrices"]
         v, triangles, meta = build_posed_scene(doc,frames,matrices)
         if groups is None:
             parts = np.array([p for _,p,_,_ in meta])
-            groups = {p:np.unique(triangles[parts==p]) for p in (14,15,28,29)}
+            groups = {p:np.flatnonzero(parts==p) for p in (14,15,28,29)}
+            require(all(len(g) for g in groups.values()), "no aft rack or main gear")
         for side in (0,1):
-            rack = 28+side
-            transform = np.array(matrices[ids[rack]]).reshape(4,3)
-            nose = (xyz @ transform[:3,2]).min()+transform[3,2]
-            closest = min(nose, v[groups[rack],2].min())
-            limit = min(limit, closest-v[groups[14+side],2].max())
-    print(f"  minimum longitudinal bay / loaded aft rack separation {limit:.4f} m")
-    require(limit > .01, "aft rack or load in gear sweep")
+            transform = np.array(matrices[ids[28+side]]).reshape(4,3)
+            load = xyz @ transform[:3]+transform[3]
+            loaded = np.concatenate((v[triangles[groups[28+side]]],load[faces]))
+            gear = v[triangles[groups[14+side]]]
+            # Only triangles near the other body can meet it.
+            low,high = loaded.min(axis=(0,1))-.05,loaded.max(axis=(0,1))+.05
+            gear = gear[((gear.max(axis=1)>=low)&(gear.min(axis=1)<=high)).all(axis=1)]
+            if not len(gear):continue
+            for left,right in ((gear,loaded),(loaded,gear)):
+                scene = EmbreeScene()
+                keep = TriangleMesh(scene,np.ascontiguousarray(right.reshape(-1,3),np.float32),
+                                    np.arange(3*len(right),dtype=np.int32).reshape(-1,3))
+                origin = left.reshape(-1,3).astype(np.float32)
+                delta = (np.roll(left,-1,axis=1)-left).reshape(-1,3)
+                length = np.linalg.norm(delta,axis=1)
+                rays = (delta/np.maximum(length[:,None],1.e-10)).astype(np.float32)
+                dist = scene.run(origin,rays,query="DISTANCE")
+                bad = np.flatnonzero((dist>.0001)&(dist<length-.0001))
+                if len(bad):
+                    point = origin[bad[0]]+dist[bad[0]]*rays[bad[0]]
+                    raise ValueError(f'loaded aft rack meets the main gear at frame {row["frame"]} '
+                                     f'travel {row["gear"]:.4f}, {point.round(4)}')
+            nearest = min(nearest,cKDTree(loaded.reshape(-1,3)).query(gear.reshape(-1,3))[0].min())
+    print(f"  loaded aft rack clear of the main gear, nearest vertices {nearest:.4f} m")
 
 
 def gear_clearance(doc, frames, poses):
