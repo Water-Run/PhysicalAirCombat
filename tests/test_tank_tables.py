@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT/"tools"))
 import fuel_tanks
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
-SHORT = {"B707-320B": 16438, "F-16C": 215, "F-5A": 75, "A-7E": 551, "U-2S": 1566}
+SHORT = {"B707-320B": 17040, "A340-313": 8215, "F-16C": 566, "F-5A": 535, "A-7E": 893, "U-2S": 1946, "MiG-27K": 90, "J-7G": 43}
 # Share of a tank that tools/tank_bays.py check may find inside something else.
 LIMIT = .02
 
@@ -83,6 +83,7 @@ class FuelTanks(unittest.TestCase):
                 self.assertEqual(row["tanks"], fuel_tanks.fingerprint(self.table[name]),
                                  "bake the model and run tools/tank_bays.py check")
                 self.assertLessEqual(max(row["faults"].values(), default=0.), LIMIT)
+                self.assertEqual(row["seen"], 0, "tank walls that can be seen from outside")
 
     def test_pumps(self):
         """The drawn and damaged pump bays are the ones that the feed system uses."""

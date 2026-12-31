@@ -12,6 +12,8 @@ The check needs a bake, so it is not part of CTest. tests/test_tank_tables.py
 repeats what the tables alone can show.
 """
 import argparse
+import contextlib
+import io
 import json
 import math
 from pathlib import Path
@@ -33,12 +35,28 @@ ENGINE = re.compile(r"duct|intake (?!strake|cone|brace|guides|shoulder)|inlet (?
 WELL = re.compile(r"wheel well|wheel bay|bay lining|well lining|well frames|main bay|bay return|bay reveal|"
                   r"gear bay|wheel recess|wheel wells|forward wheel|bay sill")
 GEAR = {13, 14, 15}
+DOOR = re.compile(r"^(hinged door|forward leaf|inner leaf|sliding door|door plate)$")
 # Share of a tank that may touch something, for the coarse grid of the fit.
 LIMIT = .02
 
 
+def clean_pose(folder, key):
+    """Matrices of the moving parts with the gear up and its doors shut, from
+    native/tests/movement.gd. The model at rest stands on its gear with the
+    wells open."""
+    path = folder.parents[1]/"build/pictures/motion"/(key+".jsonl")
+    best = None
+    if path.exists():
+        with path.open(encoding="utf8") as source:
+            for line in source:
+                sample = json.loads(line)
+                if sample.get("phase") == "clean" and max(sample.get("legs", [1.])) < .01 and sample.get("canopy", 1.) < .01:
+                    best = sample["matrices"]
+    return {int(k): np.asarray(v, float).reshape(4, 3) for k, v in best.items()} if best else {}
+
+
 def load(folder, key):
-    """Triangles of one type by role."""
+    """Triangles of one type by role, gear up when the poses are at hand."""
     from skin import gather
     meta = json.loads((folder/(key+".json")).read_text("utf8"))
     nodes = meta["nodes"]
@@ -53,12 +71,24 @@ def load(folder, key):
     frames, xyz, _, _ = gather(meta, (folder/(key+".bin")).read_bytes())
     groups = {k: [] for k in ("skin", "cabin", "engine", "well", "gear")}
     shells = {}
+    pose, order = clean_pose(folder, key), {id(node): i for i, node in enumerate(nodes)}
+    for node, vertices, _, offset in frames if pose else ():
+        j = order[id(node)]
+        while j >= 0 and j not in pose:
+            j = nodes[j]["parent"]
+        if j >= 0:
+            rest, now = np.asarray(nodes[j]["absolute"], float).reshape(4, 3), pose[j]
+            p = xyz[offset:offset+len(vertices)]
+            xyz[offset:offset+len(vertices)] = (p-rest[3])@np.linalg.inv(rest[:3])@now[:3]+now[3]
     for node, _, faces, offset in frames:
         chain, part = names[id(node)], node.get("part")
         if any(SOFT.search(n) for n in chain[:-1] or chain) or (part is not None and part >= 24):
             continue
         near = [n for n in chain if n != "airframe frames"][:1]
-        kind = ("well" if any(WELL.search(n) for n in near) else "gear" if part in GEAR or part in (17, 18, 19, 20)
+        if pose and any(DOOR.search(n) for n in chain):
+            groups["skin"].append(faces+offset)
+            continue
+        kind = ("well" if any(WELL.search(n) for n in near) else "gear" if part in GEAR
                 else "cabin" if any(CABIN.search(n) for n in near)
                 else "engine" if any(ENGINE.search(n) for n in near) else "skin")
         faces = faces+offset
@@ -104,7 +134,83 @@ def enclosed(craft, kind, points):
 
 
 def outside(craft, points):
-    return surrounded(craft.scene["all"], points) < .72 if craft.scene else craft.beyond(points)
+    """No skin around the point, or a clear line to it from one side."""
+    if not craft.scene:
+        return craft.beyond(points)
+    return (surrounded(craft.scene["all"], points) < .72) | exposed(craft, points)
+
+
+# The views of tools/shell_audit.py and their mirror images from below.
+VIEWS = np.array([v for axis in np.eye(3) for v in (axis, -axis)] +
+                 [[x, y, z] for x in (-.82, .82) for y in (-.32, .32) for z in (-.47, .47)], np.float32)
+
+
+def exposed(craft, points, chunk=20000, slit=.003):
+    """Points that can be seen from outside in one of the views. The share of
+    blocked directions misses a point under the belly between two nacelles.
+    A ray that slips through the hairline between two panels does not count:
+    three of four parallel rays beside it must get out as well."""
+    views = VIEWS/np.linalg.norm(VIEWS, axis=1, keepdims=True)
+    scene = craft.scene["all"]
+    out = np.zeros(len(points), bool)
+    for i in range(0, len(points), chunk):
+        p = points[i:i+chunk].astype(np.float32)
+        hit = scene.run(np.repeat(p, len(views), 0), np.tile(views, (len(p), 1)))
+        at, way = np.nonzero(np.asarray(hit).reshape(-1, len(views)) < 0)
+        if not len(at):
+            continue
+        d = views[way]
+        u = np.cross(d, np.eye(3, dtype=np.float32)[np.abs(d).argmin(1)])
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        beside = np.stack([u, -u, np.cross(d, u), -np.cross(d, u)], 1)*slit
+        hit = scene.run((p[at][:, None]+beside).reshape(-1, 3).astype(np.float32), np.repeat(d, 4, 0).astype(np.float32))
+        free = (np.asarray(hit).reshape(-1, 4) < 0).sum(1) >= 3
+        out[i+at[free]] = True
+    return out
+
+
+def faces_of(centre, half, step=.02):
+    """Points on the six faces of a box, edges and corners included."""
+    centre, half = np.array(centre, float), np.array(half, float)
+    out = []
+    for k in range(3):
+        a, b = (k+1) % 3, (k+2) % 3
+        u, v = (np.linspace(-half[q], half[q], max(3, int(np.ceil(2*half[q]/step))+1)) for q in (a, b))
+        u, v = (q.ravel() for q in np.meshgrid(u, v, indexing="ij"))
+        for side in (-half[k], half[k]):
+            p = np.empty((len(u), 3))
+            p[:, k], p[:, a], p[:, b] = side, u, v
+            out.append(centre+p)
+    return np.concatenate(out)
+
+
+def showing(craft, wing, root, cells):
+    """Points on the walls of a layout that can be seen from outside, as places
+    inside the tank next to them. Body cells are grown by the depth of the skin
+    and its frames. A wing bay has that depth in its section."""
+    if not craft.scene:
+        return [], []
+    depth = .012 if craft.step < .06 else .03
+    outer, inner = [], []
+    for c, h in cells:
+        c, h = np.array(c), np.array(h)
+        p = faces_of(c, h+depth, .012 if craft.step < .06 else .04)
+        p = p[exposed(craft, p)]
+        inner += list(np.clip(p, c-h+.4*craft.step, c+h-.4*craft.step))
+    for bay in (*wing, *root):
+        for side in (-1, 1):
+            p = wing_skins(craft.plan, bay, side)
+            for x, _, z in p[exposed(craft, p)]:
+                _, lead, trail = fuel_tanks.between(craft.plan["ribs"], abs(x))[:3]
+                outer.append((min(bay["outer_m"]-.005, max(bay["inner_m"]+.005, abs(x))),
+                              min(bay["back"]-.002, max(bay["front"]+.002, (z-lead)/(trail-lead)))))
+    return outer, inner
+
+
+def stands_out(craft, layout, n):
+    wing = [dict(b) for b in layout["wing"]] if n < 2 else []
+    root, cells = ([dict(b) for b in layout["root"]], [(c, h) for _, c, h, _ in layout["cells"]]) if n == 2 else ([], [])
+    return sum(map(len, showing(craft, wing, root, cells)))
 
 
 def in_voids(craft, points, margin=0.):
@@ -154,7 +260,7 @@ class Grid:
     def __init__(self, low, high, step):
         self.step = step
         self.low = np.asarray(low, float)
-        self.shape = tuple(np.maximum(1, np.ceil((np.asarray(high)-low)/step-1e-9)).astype(int))
+        self.shape = tuple(np.maximum(1, np.ceil((np.asarray(high)-low)/step-1e-6)).astype(int))
         self.axes = [self.low[k]+(np.arange(self.shape[k])+.5)*step for k in range(3)]
 
     def points(self):
@@ -168,7 +274,7 @@ class Grid:
         ok = ((at >= 0) & (at < self.shape)).all(1)
         at = np.unique(at[ok], axis=0)
         mask[tuple(at.T)] = True
-        n = int(round(reach/self.step))
+        n = int(reach/self.step+1e-6)
         for axis in range(3):
             grown = mask.copy()
             for k in range(1, n+1):
@@ -273,8 +379,10 @@ class Airframe:
         self.shell = json.loads(path.read_text("utf8")) if path.exists() else {}
         self.barrel = self.shell.get("barrel")
         big = spec["role"] in ("liner", "transport", "bomber")
-        self.step = step or (.08 if big else .04)
+        self.step = step or (.08 if big else .03)
         self.margin = .02 if not big else .08
+        # Places where an earlier layout could be seen from outside.
+        self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         self.xyz, self.group, shells = load(folder, key)
         self.shells = {k: (cast(self.xyz, v), self.xyz[np.unique(v)].min(0), self.xyz[np.unique(v)].max(0))
                        for k, v in shells.items()}
@@ -330,6 +438,7 @@ class Plain(Airframe):
     def __init__(self, root, key, spec, fits):
         self.key, self.spec, self.plan = key, spec, spec["plan"]
         self.shell, self.barrel, self.scene, self.shells = {}, None, None, {}
+        self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         big = spec["role"] in ("liner", "transport", "bomber")
         self.step, self.margin = (.08, .08) if big else (.04, .02)
         self.fine = {k: np.zeros((0, 3)) for k in ("cabin", "engine", "well")}
@@ -429,18 +538,57 @@ def wing_points(plan, bay, side, step=(24, 16, 5)):
     return np.array(out)
 
 
+def wing_skins(plan, bay, side, step=(60, 30)):
+    """Points on every wall of a spar bay: both skins, the end ribs and the spars."""
+    ribs, mean = plan["ribs"], fuel_tanks.fullness(bay["front"], bay["back"])
+    nx = max(step[0], int((bay["outer_m"]-bay["inner_m"])/.04))
+    out = []
+    for i in range(nx+1):
+        x = bay["inner_m"]+i/nx*(bay["outer_m"]-bay["inner_m"])
+        _, lead, trail, height, thick = fuel_tanks.between(ribs, x)[:5]
+        for j in range(step[1]+1):
+            u = bay["front"]+j/step[1]*(bay["back"]-bay["front"])
+            # The drawn cell stops 1.2% of its depth short of this on each side.
+            half = .488*thick*bay["depth_fraction"]*fuel_tanks.profile(u)/mean
+            for v in np.linspace(-1., 1., 7) if i in (0, nx) or j in (0, step[1]) else (-1., 1.):
+                out.append([side*x, height+v*half, lead+u*(trail-lead)])
+    return np.array(out)
+
+
 def rows_of(root):
     fleet = json.loads((root/"data/fleet.json").read_text("utf8"))
     fits = json.loads((root/"data/installations.json").read_text("utf8"))
     return fleet, fits
 
 
-def wing_room(craft, count=3, nx=48, nu=32):
-    """Free bays between the spars, the largest first: volume at full depth and limits."""
-    ribs, hinge = craft.plan["ribs"], craft.plan["hinge"]
-    xs = np.linspace(ribs[0][0], ribs[-1][0], nx+1)
-    us = np.linspace(.10, min(.70, hinge-.04), nu+1)
-    points, volume, thin = [], np.zeros((nx, nu)), np.zeros((nx, nu), bool)
+def slits(craft, xs, us, fine=(8, 24)):
+    """Cells of the wing table under an open joint: behind a slat, beside a
+    fold. A joint is a line of leaks, a single leak is a seam of the mesh."""
+    ribs, nx, nu = craft.plan["ribs"], len(xs)-1, len(us)-1
+    x = np.interp((np.arange(nx*fine[0])+.5)/fine[0], np.arange(nx+1), xs)
+    u = np.interp((np.arange(nu*fine[1])+.5)/fine[1], np.arange(nu+1), us)
+    rows = np.array([fuel_tanks.between(ribs, v)[:5] for v in x])
+    points = np.stack([np.repeat(x[:, None], len(u), 1), np.repeat(rows[:, 3:4], len(u), 1),
+                       rows[:, 1:2]+(rows[:, 2]-rows[:, 1])[:, None]*u[None]], 2).reshape(-1, 3)
+    leak = np.zeros(len(points), bool)
+    for side in (1., -1.):
+        p = (points*[side, 1., 1.]).astype(np.float32)
+        for up in (1., -1.):
+            leak |= np.asarray(craft.scene["all"].run(p, np.tile(np.float32([0., up, 0.]), (len(p), 1)))) < 0
+    leak = leak.reshape(len(x), len(u))
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    out = np.zeros((nx, nu), bool)
+    for axis, run in ((0, 3*fine[0]), (1, 4*fine[1])):
+        line = uniform_filter1d(maximum_filter1d(leak, 5, axis=1-axis).astype(float), run, axis=axis) > .6
+        line = maximum_filter1d(line & maximum_filter1d(leak, 5, axis=1-axis), (fine[1] if axis == 0 else fine[0])//3*2+1, axis=1-axis)
+        out |= line.reshape(nx, fine[0], nu, fine[1]).any((1, 3))
+    return out
+
+
+def spar_table(craft, xs, us):
+    """Volume of each cell of the wing table, and the cells that something closes."""
+    ribs, nx, nu = craft.plan["ribs"], len(xs)-1, len(us)-1
+    points, walls, volume, thin = [], [], np.zeros((nx, nu)), np.zeros((nx, nu), bool)
     for i in range(nx):
         x = .5*(xs[i]+xs[i+1])
         _, lead, trail, height, thick = fuel_tanks.between(ribs, x)[:5]
@@ -451,6 +599,9 @@ def wing_room(craft, count=3, nx=48, nu=32):
             thin[i, j] = thick < .055
             for v in (-.3, 0., .3):
                 points.append([x, height+v*thick, lead+u*(trail-lead)])
+            # The walls of a bay that fills the section, a little oversize.
+            for v in (-.466, .466):
+                walls.append([x, height+v*thick*fuel_tanks.profile(u), lead+u*(trail-lead)])
     points = np.array(points)
     from scipy.spatial import cKDTree
     bad = outside(craft, points)
@@ -464,6 +615,12 @@ def wing_room(craft, count=3, nx=48, nu=32):
         bad |= (np.abs(points-centre) < np.array(half)+.02).all(1)
     # The right wing stands for both. Require the mirrored point as well.
     bad = (bad.reshape(nx, nu, 3).any(2) | thin).astype(int)
+    if craft.scene:
+        walls = np.array(walls)
+        shown = exposed(craft, walls) | exposed(craft, walls*[-1., 1., 1.])
+        bad[shown.reshape(nx, nu, 2).any(2) | slits(craft, xs, us)] = 10**6
+        # The end rib of the wing is a wall of the airframe, not of a tank.
+        bad[-1] = 10**6
     # A unit smaller than one cell of this table still blocks the cell.
     for _, _, centre, half in craft.boxes:
         for i in range(nx):
@@ -473,6 +630,21 @@ def wing_room(craft, count=3, nx=48, nu=32):
                     low = min((centre[2]-half[2]-.02-r[1])/(r[2]-r[1]) for r in rows)
                     high = max((centre[2]+half[2]+.02-r[1])/(r[2]-r[1]) for r in rows)
                     bad[i, (us[1:] > low) & (us[:-1] < high)] = 10**6
+    return volume, bad
+
+
+def wing_room(craft, count=6, nx=48, nu=32):
+    """Free bays between the spars, the largest first: volume at full depth and limits.
+    The wells and nacelles in a wing leave several."""
+    ribs, hinge = craft.plan["ribs"], craft.plan["hinge"]
+    xs = np.linspace(ribs[0][0], ribs[-1][0], nx+1)
+    us = np.linspace(.10, min(.70, hinge-.04), nu+1)
+    if craft.spars is None:
+        craft.spars = spar_table(craft, xs, us)
+    volume, bad = craft.spars
+    bad = bad.copy()
+    for x, u in craft.leaks["wing"]:
+        bad[min(nx-1, max(0, int(np.searchsorted(xs, x))-1)), min(nu-1, max(0, int(np.searchsorted(us, u))-1))] = 10**6
     total = np.pad(volume.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     c, d = (q.ravel() for q in np.meshgrid(np.arange(nu), np.arange(1, nu+1), indexing="ij"))
     keep = d-c >= 4
@@ -514,25 +686,39 @@ def body_room(craft):
 
 
 def room_in(craft, low, high, root):
+    if craft.room is None:
+        craft.room = free_in(craft, low, high, root)
+    grid, free, hull, masks = craft.room
+    free = free.copy()
+    for point in craft.leaks["body"]:
+        free[tuple(min(n-1, max(0, int((v-o)/grid.step))) for n, v, o in zip(grid.shape, point, grid.low))] = False
+    free &= free[::-1]
+    return grid, free, hull, masks
+
+
+def free_in(craft, low, high, root):
+    # In double precision, or the grid gets an odd column and loses its symmetry.
+    low, high = np.array(low, float), np.array(high, float)
     half = max(1, int(round(root/craft.step)))
     low[0], high[0] = -half*craft.step, half*craft.step
     grid = Grid(low, high, craft.step)
     masks = craft.survey(grid)
     hull = ~masks["outside"]
-    # Leave the skin and its frames their depth.
+    # Leave the skin and its frames their depth, in every direction.
     edge = masks["outside"].copy()
-    for axis in (0, 1):
+    for axis in (0, 1, 2):
+        grown = edge.copy()
         for way in (1, -1):
-            moved = np.roll(masks["outside"], way, axis)
+            moved = np.roll(edge, way, axis)
             ends = [slice(None)]*3
             ends[axis] = 0 if way > 0 else -1
-            moved[tuple(ends)] = axis == 1
-            edge |= moved
+            moved[tuple(ends)] = True
+            grown |= moved
+        edge = grown
     masks["outside"] = edge
     free = np.ones(grid.shape, bool)
     for mask in masks.values():
         free &= ~mask
-    free &= free[::-1]
     return grid, free, hull, masks
 
 
@@ -562,6 +748,7 @@ def pack(free, grid, length, picks=3, least=.012):
     """Boxes that fill the free sections, frame bay by frame bay. Pairs are mirrored."""
     nx, ny, nz = free.shape
     half = nx//2
+    assert nx == 2*half
     n = max(1, int(round(length/grid.step)))
     x0, x1 = (q.ravel() for q in np.meshgrid(np.arange(half), np.arange(1, half+1), indexing="ij"))
     keep = x1-x0 >= 2
@@ -652,10 +839,26 @@ def joined(boxes, seams):
 
 
 def fit(root, folder, key, entry, craft=None):
-    """Body cells and wing bays that hold the rated fuel of one type."""
+    """Lay the tanks out, look at them from outside, and give up the places that show."""
     fleet, fits = rows_of(root)
     spec = fleet[key]
     craft = craft or open_craft(root, folder, key, spec, fits.get(key, []))
+    for turn in range(40):
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            made = lay_out(craft, spec, key, entry)
+        wing, body = showing(craft, made.get("wing", []), made.get("root", []), [c[1:] for c in made.get("cells", [])])
+        if not wing and not body:
+            break
+        craft.leaks["wing"] += wing
+        craft.leaks["body"] += body
+    print(text.getvalue(), end="")
+    print(f"   {turn+1} layouts"+(f", STILL SHOWS {len(wing)} wing and {len(body)} body points" if wing or body else ""))
+    return made
+
+
+def lay_out(craft, spec, key, entry):
+    """Body cells and wing bays that hold the rated fuel of one type."""
     ribs = craft.plan["ribs"]
     big = spec["role"] in ("liner", "transport", "bomber")
     rated = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY*fuel_tanks.EXPANSION
@@ -679,7 +882,7 @@ def fit(root, folder, key, entry, craft=None):
     else:
         # Unpublished split: bays in the wing filled to 0.7 of the profile depth.
         share = min(.5 if big else .2, limit*.8/rated)
-    wing, body = share*rated, (1.-2.*share)*rated
+    wing, body, lost = share*rated, (1.-2.*share)*rated, 0.
     cells, root_bays = [], []
     if body > 1e-6:
         grid, free, hull, masks = body_room(craft)
@@ -712,7 +915,11 @@ def fit(root, folder, key, entry, craft=None):
         if sum(sizes) < need*.9999:
             print("   SHORT in the body")
             need = sum(sizes)*.9999
-            wing = .5*(rated-need)
+            if "litres" in entry and not wing:
+                # Known to have no fuel in the wing.
+                lost, rated = rated-need, need
+            else:
+                wing = .5*(rated-need)
             share = wing/rated
     # The real bays run far out with a thin layer or stop short with a deep
     # one. Take the pair of bays and body cells that keeps the fuel nearest
@@ -739,7 +946,7 @@ def fit(root, folder, key, entry, craft=None):
     print(f"   {len(cells)} cells"+(f" {cells[0][0][2]-cells[0][1][2]:.2f}..{cells[-1][0][2]+cells[-1][1][2]:.2f}" if cells else "") +
           f", wing {[[round(b['outer_m'], 1), round(b['depth_fraction'], 2)] for b in bays]}, all fuel centred at {best[1]:.2f} m")
     seams = craft.shell.get("seams") or [-1e9, 1e9]
-    made = dict(short=max(0, round(2000*left-1000*rated*(1.-1./fuel_tanks.EXPANSION))), share=[round(share, 5), round(share, 5), round(1-2*share, 5)])
+    made = dict(short=max(0, round(1000*lost+2000*left-1000*(rated+lost)*(1.-1./fuel_tanks.EXPANSION))), share=[round(share, 5), round(share, 5), round(1-2*share, 5)])
     if bays:
         made["wing"] = [{k: round(v, 4) for k, v in b.items()} for b in bays]
     if root_bays:
@@ -769,13 +976,13 @@ def census(root, folder, keys):
                 continue
             points = np.concatenate(points)
             faults = {k: round(v, 3) for k, v in hits(craft, points).items() if v > .002}
-            rows.append(dict(aircraft=key, tank=n+1, litres=volume, need=share*need,
+            rows.append(dict(aircraft=key, seen=stands_out(craft, layout, n), tank=n+1, litres=volume, need=share*need,
                              at=[round(float(v), 2) for v in layout["tanks"][n]["center"]], faults=faults))
         ours = [r for r in rows if r["aircraft"] == key]
         held = sum(r["litres"] for r in ours)
         print(f"{key}: holds {held:.0f} of {need:.0f} l, {held/need:.0%}")
         for r in ours:
-            print(f"   tank {r['tank']} {r['litres']:.0f} l for {r['need']:.0f} l at {r.get('at')} {r['faults']}")
+            print(f"   tank {r['tank']} {r['litres']:.0f} l for {r['need']:.0f} l at {r.get('at')} {r['faults']}"+(f" {r['seen']} wall points seen from outside" if r["seen"] else ""))
         sys.stdout.flush()
     return rows
 
@@ -882,16 +1089,22 @@ def record(root, rows, keys):
     kept = json.loads(path.read_text("utf8")) if path.exists() else {}
     table = fuel_tanks.table(root/"data")
     baked = [k for k in keys if (root/"local/bake"/(k+".bin")).exists()]
+    loose = [k for k in baked if not clean_pose(root/"local/bake", k)]
+    if loose:
+        print("no gear-up pose, run native/tests/movement.gd:", " ".join(loose))
+        return 1
     for key in baked:
-        faults = {}
+        faults, seen = {}, 0
         for row in rows:
             if row["aircraft"] == key:
+                seen += row["seen"]
                 for what, share in row["faults"].items():
                     faults[what] = max(share, faults.get(what, 0.))
-        kept[key] = dict(tanks=fuel_tanks.fingerprint(table[key]), faults=faults)
+        kept[key] = dict(tanks=fuel_tanks.fingerprint(table[key]), seen=seen, faults=faults)
     out = [f"  {json.dumps(k)}: {json.dumps(kept[k])}" for k in sorted(kept)]
     path.write_text("{\n"+",\n".join(out)+"\n}\n", "utf8")
     bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items() if v > LIMIT]
+    bad += [f"{r['aircraft']} tank {r['tank']}: {r['seen']} wall points seen from outside" for r in rows if r["seen"]]
     print("\n".join(bad) or "every tank lies in free space")
     return int(bool(bad))
 

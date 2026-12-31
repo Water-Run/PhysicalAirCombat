@@ -648,6 +648,8 @@ class Contract(unittest.TestCase):
 
     def test_chingkuo_cold_ground_load(self):
         contacts = []
+        _, nose, main, _ = json.loads((ROOT/"data/fleet.json").read_text("utf8"))["F-CK-1A"]["contact_m"]
+        along = main/(main-nose)
         for fraction in (.25, .75, 1.):
             self.sim.start(aircraft="F-CK-1A", scenario=1, weather=0, weatherSeed=20,
                            seed=82, physicsHz=480, fuel=fraction, loadout=3)
@@ -658,11 +660,12 @@ class Contract(unittest.TestCase):
             compression = sample["own"]["compression"]
             self.assertAlmostEqual(compression[1], compression[2], delta=.0007)
             self.assertGreater(min(compression), 0.)
-            contacts.append((sample["state"]["agl"], compression[1]))
+            # The model origin sinks with both the nose and the main legs.
+            contacts.append((sample["state"]["agl"], compression[1], along*compression[0]+(1.-along)*compression[1]))
         for light, heavy in zip(contacts, contacts[1:]):
             self.assertLess(light[1], heavy[1])
             self.assertGreater(light[0], heavy[0])
-            self.assertAlmostEqual(light[0] - heavy[0], heavy[1] - light[1], delta=.0015)
+            self.assertAlmostEqual(light[0] - heavy[0], heavy[2] - light[2], delta=.0015)
 
     def test_finback_cowl_and_external_inventory(self):
         def sample(speed, cold):

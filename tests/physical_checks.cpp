@@ -104,7 +104,11 @@ void wet_walls(){
         const auto* wall=installation(id,wing?"tank1":"tank3");
         check(wall!=nullptr && wall->carrier==part,"unmapped tank in active roster");
         Structure target(type),adjacent(type);
-        const Vec site=wall->center-Vec{0.,wall->half.y,0.};
+        Vec site=wall->center-Vec{0.,wall->half.y,0.};
+        // Further cells may lie under the one with the pump. Open the bottom of the stack.
+        if(!wing)for(int pass=0;pass<4;++pass)for(const auto& c:fuel_tanks(type).cells())
+            if(std::abs(site.x-c.center.x)<c.half.x && std::abs(site.z-c.center.z)<c.half.z &&
+               std::abs(c.center.y+c.half.y-site.y)<.01)site.y=c.center.y-c.half.y;
         // Beside the tank. Further cells or bays may stand fore and aft of the pump.
         double clear=0.;
         for(const auto& c:fuel_tanks(type).cells())clear=std::max(clear,c.center.z+c.half.z);
