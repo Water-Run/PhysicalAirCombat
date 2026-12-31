@@ -7,7 +7,7 @@
 import * as T from "three";
 import {fitElevators} from "./liner_parts";
 import {wiper} from "./wipers";
-import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
+import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints,wingletPaint,nacellePaint} from "./livery";
@@ -71,6 +71,59 @@ function bellyY(x:number,z:number):number{
   if(x>=returnPin)return shoulderY(x,z)-.002;
   const t=(x-wheelRim)/(returnPin-wheelRim);
   return lerp(-2.101,-2.038,t*t*(2.-t));
+}
+// The main wheels fold into an unpressurized bay below the cabin floor. Close
+// its ceiling, both bulkheads and the beams that carry the cut barrel sides.
+function mainBay(owner:T.Group,p:Paints<any>,side:number,wz:number){
+  const bay=group(owner,"bay lining"),top=-.44,cut=-.85;
+  const front=wz-.80,rear=wz+.80,n=16;
+  // Half width of the pressure barrel at a height below its widest point.
+  const half=(y:number,z:number)=>{
+    let a=0,b=station(ribs,z)[1];
+    for(let i=0;i<40;i++){
+      const m=(a+b)*.5,h=stationBottomY(ribs,m,z);
+      if(h!==null&&h<y)a=m;else b=m;
+    }
+    return a;
+  };
+  const face=(f:[V,V,V,V],inward:V)=>{
+    const u=f[1].map((v,k)=>v-f[0][k]),w=f[3].map((v,k)=>v-f[0][k]);
+    const d=(u[1]*w[2]-u[2]*w[1])*inward[0]+(u[2]*w[0]-u[0]*w[2])*inward[1]+(u[0]*w[1]-u[1]*w[0])*inward[2];
+    quad(bay,p.strut,d>0?f:[f[3],f[2],f[1],f[0]]);
+  };
+  const z=(j:number)=>lerp(front,rear,j/n);
+  for(let j=0;j<n;j++){
+    const a=z(j),b=z(j+1);
+    face([[0,top,a],[side*half(top,a),top,a],[side*half(top,b),top,b],[0,top,b]],[0,-1,0]);
+    // Box beam 8 mm either side of the remaining barrel skin.
+    const levels=[cut-.012,(top+cut)*.5,top];
+    for(let k=0;k<2;k++)for(const out of [-1,1]){
+      const at=(y:number,q:number):V=>[side*(half(Math.max(y,cut),q)+out*.008),y,q];
+      face([at(levels[k],a),at(levels[k],b),at(levels[k+1],b),at(levels[k+1],a)],[side*out,0,0]);
+    }
+    const lip=(q:number,out:number):V=>[side*(half(cut,q)+out*.008),levels[0],q];
+    face([lip(a,-1),lip(b,-1),lip(b,1),lip(a,1)],[0,-1,0]);
+  }
+  for(const [q,inward] of [[front,1],[rear,-1]]){
+    const wide=half(top,q);
+    for(let i=0;i<20;i++){
+      const x0=wide*i/20,x1=wide*(i+1)/20;
+      face([[side*x0,bellyY(x0,q)+.015,q],[side*x1,bellyY(x1,q)+.015,q],[side*x1,top,q],[side*x0,top,q]],[0,0,inward]);
+    }
+    // Outboard of the barrel the bulkhead runs up to the lower wing skin.
+    const head=(x:number)=>Math.min(top,(wingBottomY(spec.plan.ribs as Rib[],x,q)??top-.012)+.012);
+    for(let i=0;i<14;i++){
+      const x0=lerp(wide,2.985,i/14),x1=lerp(wide,2.985,(i+1)/14);
+      const f:[V,V,V,V]=[[side*x0,bellyY(x0,q)+.015,q],[side*x1,bellyY(x1,q)+.015,q],[side*x1,head(x1),q],[side*x0,head(x0),q]];
+      if(f[3][1]-f[0][1]>.02&&f[2][1]-f[1][1]>.005)face(f,[0,0,inward]);
+    }
+    for(const x of [.42,.85,1.28,1.66])
+      rod(bay,p.frame,[side*x,bellyY(x,q)+.05,q+inward*.008],[side*x,top,q+inward*.008],.014,.014,6);
+  }
+  for(const t of [.17,.39,.61,.83]){
+    const q=lerp(front,rear,t);
+    rod(bay,p.frame,[side*.02,top-.008,q],[side*(half(top,q)-.03),top-.008,q],.016,.016,6);
+  }
 }
 function shoulderApron(owner:T.Group,paint:T.Material){
   const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
@@ -509,6 +562,7 @@ export class Boeing {
       // Continuous passage from the circular tyre recess into the
       // strut slot. There is no rigid plate between these openings.
       openWell(fair,handed(side,[1.824,-2.36,wz-.782],[3.005,-.793,wz+.782]),true);
+      mainBay(center,p,side,wz);
       const well=group(center,"main wheel recess");
       const pos:number[]=[],uv:number[]=[],idx:number[]=[];
       // Join the rectangular cutout to a circular rim on the curved belly.
@@ -667,10 +721,17 @@ export class Boeing {
             const [lo,hi]=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
             openWell(sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],
                             [hi[0]-at[0],hi[1]-at[1],hi[2]-at[2]]],true);
+            wingBayRoof(g,sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],
+                                 [hi[0]-at[0],hi[1]-at[1],hi[2]-at[2]]],p.strut);
           }
         };
         const fixed=foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
-        if(!j)openWell(fixed,handed(side,[1.88,-1.72,1.079],[3.009,-.793,2.665]));
+        if(!j){
+          const slot=handed(side,[1.88,-1.72,1.079],[3.009,-.793,2.665]);
+          openWell(fixed,slot);
+          wingBayRoof(carrier,fixed,slot,p.strut);
+          wingBayWalls(carrier,fixed,slot,p.strut);
+        }
         panel("leading edge",0,.122,.123);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
         // A hollow gap between flap and rear spar must not expose the

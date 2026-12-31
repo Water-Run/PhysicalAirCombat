@@ -104,6 +104,12 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
     }
   }
   box(seat,p.cavity,[0,-.711,1.443],[.248,.021,1.822]);
+  // End walls of the actuator trough.
+  for(const [z,back] of [[.54,true],[2.346,false]] as const)
+    patch(seat,gauge,8,1,(u,v)=>{
+      const x=.123*(2*u-1);
+      return [x,lerp(bed(x,z)[1],-.701,v),z];
+    },back);
   // Hat-section stringers and transverse webs share the inner contour.
   // No painted-on depth or copy of the outer face.
   function web(n:number,curve:(t:number)=>V,height:number,half:number){
