@@ -91,7 +91,7 @@ var drag_delta:=Vector2.ZERO
 var wheel:=0.
 var closing:=false
 
-const SIM_DEFAULTS:={"pilotTolerance":1.,"environmentRate":1.,"assistLevel":2,"initialHealth":1.,
+const SIM_DEFAULTS:={"pilotTolerance":1.,"crewInjury":1,"environmentRate":1.,"assistLevel":2,"initialHealth":1.,
     "lifeHours":0.,"wearMode":0,"reliability":0}
 const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
@@ -688,6 +688,7 @@ const SETTING_ITEMS:=[
     ["sound:bgm","视听","声音 · 主题音乐","音乐 bgm"],
     ["sound:ui_gain","视听","声音 · 界面提示音","提示音 UI音效"],
     ["crew:pilotTolerance","模拟","乘员 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
+    ["crew:crewInjury","模拟","乘员 · 乘员伤情","injury immortal invulnerable wound"],
     ["controls:assistLevel","控制","操纵与辅助 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
     ["physics:wearMode","模拟","机体 · 机体初始状态","手动 随机 临近退役 wear"],
     ["physics:initialHealth","模拟","机体 · 初始健康度","健康度 完好"],
@@ -977,8 +978,12 @@ func _extra_settings(group:String)->void:
             _field_title("红视和黑视",right,169.,half)
             _focus_mark("all_vision",right,169.,half,78.)
             C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),right,198.,half,44.,func(i):_timing("all_vision",bool(i)))
-            _settings_line("座舱振动与过载位移","head_motion",270.,true)
-            C.label(page,"过载耐受影响乘员意识。选择无限耐受时，机体仍承受实际载荷。",x,344.,w,54.,16,C.MUTED)
+            _field_title("乘员伤情",x,270.,half)
+            _focus_mark("crewInjury",x,270.,half,78.)
+            C.field(page,["免伤","实际伤情"],int(config.crewInjury),x,299.,half,44.,func(i):_value("crewInjury",i))
+            _settings_line("座舱振动与过载位移","head_motion",371.,true)
+            C.label(page,"过载耐受影响乘员意识。选择无限耐受时，机体仍承受实际载荷。",x,445.,w,28.,16,C.MUTED)
+            C.label(page,"免伤时撞击、火烧和缺氧不伤害乘员。座舱损毁仍判定遇难。",x,477.,w,54.,16,C.MUTED)
         "environment":
             _field_title("环境时间速率",x,169.,half)
             _focus_mark("environmentRate",x,169.,half,78.)

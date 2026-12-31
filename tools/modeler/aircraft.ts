@@ -13,7 +13,7 @@ import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
-import {casing,tones} from "./nozzle";
+import {casing,tailLip,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
@@ -437,6 +437,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     }
   }
   const last=rows[rows.length-1];
+  if(!mig&&!shark)tailLip(parent,p.darkMetal,last,p.id,[last[4]!,-.033,last[0]-.063],44);
   if(!shark) animate.push(jetPipe(parent,p,side,
     mig?[exhaust.x*side,exhaust.y,exhaust.z-exhaust.depth]:[last[4]!,-.033,last[0]-.063],
     mig?(z,r)=>station(shell,exhaust.z-exhaust.depth+z)[2]+.02+r-exhaust.y:undefined));
@@ -445,11 +446,10 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     animate.push(jetPipe(motor,p,-1,[0,.111,5.28]));
     // Taper from the elliptic tail station to the nozzle bearing.
     const end=hull[p.id].at(-1)!;
-    loft(motor,p.darkMetal,[end,[5.364,.448,-.337,.559]],48);
+    const seat:Station=[5.364,.448,-.337,.559];
+    loft(motor,p.darkMetal,[end,seat],48);
     hoop(motor,p.darkMetal,end,.015);
-    // Roll the outer lip back to the inside of the liner. Keep the
-    // centre of the pipe and the moving nozzle entirely open.
-    rod(motor,p.heat,[0,.111,5.331],[0,.111,5.352],.463,.381,72,true);
+    tailLip(motor,p.heat,seat,p.id,[0,.111,5.28],48);
   }
 }
 

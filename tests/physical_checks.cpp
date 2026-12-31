@@ -1127,6 +1127,15 @@ void pilot_injury(){
     p.trauma(121.);
     p.exposure_step(0.,0.);p.update(1.);
     check(p.condition()==3 && p.authority()==0.,"G option resurrected lost crew");
+    // No harm to the body leaves the response to load factor alone.
+    Physiology safe,plain;
+    safe.vulnerable=false;
+    safe.trauma(900.);safe.wound(9000.);
+    for(int i=0;i<35*physics_hz;++i)safe.exposure_step(1.,1.);
+    check(safe.injury==0. && safe.hypoxia==0. && safe.condition()==0,"protected crew was hurt");
+    for(int i=0;i<20*physics_hz;++i){safe.update(9.);plain.update(9.);}
+    check(plain.incapacitated && safe.incapacitated && safe.blackout==plain.blackout && !safe.dead,
+          "injury option changed the G response");
     Physiology wet;
     wet.tolerance=0.;
     for(int i=0;i<35*physics_hz;++i){wet.exposure_step(1.,0.);wet.update(1.);}

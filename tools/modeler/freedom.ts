@@ -9,6 +9,7 @@ import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
+import {tailLip} from "./nozzle";
 import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {crownGlazing,crownProfile} from "./crown";
 import {seatAperture,seatTub} from "./flight_crew";
@@ -244,7 +245,8 @@ export class Freedom {
       box(duct,p.darkMetal,point,[.019,.095,.027],.004).rotation.x=.323;
     }
     const end=sections.at(-1)!;
-    hoop(duct,p.darkMetal,end,.012);
+    hoop(duct,p.darkMetal,end,.005);
+    tailLip(duct,p.darkMetal,end,p.id,[side*.311,-.057,5.50],40);
     hoop(duct,p.steel,sections.at(-2)!,.008);
     this.animate.push(jetPipe(unit,p,side,[side*.311,-.057,5.50]));
   }
