@@ -21,3 +21,43 @@ F-15C,美国空军,AIM-120B,1994,现役,中,https://www.airandspaceforces.com/we
 F-15C,美国空军,AIM-120C-5,2000,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2000 年 7 月开始交付。C 型首批 1996 年交付
 F-15C,美国空军,AIM-120C-7,2006,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2006 年初开始列装
 F-15C,美国空军,AIM-120D,2015,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 年 7 月形成初始作战能力。适配表列 F-15C，没有找到 F-15C 挂 D 型的实拍
+J-10A,中国空军,PL-12,2005,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2005 为该弹服役年份。该刊称 2023 年 7 月图片显示有改进型 PL-12A，机型未写明
+J-10A,中国空军,PL-8B,未查到,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,PL-10 装备后逐步替换
+J-10A,中国空军,PL-10,2018,现役,中,https://chinese-military-aviation.blogspot.com/p/fighters-ii.html,2018 年 9 月图片显示部分 J-10A 改装后可用。英文条目只写 J-10C
+J-10A,中国空军,LS-500J（JG-500）,未查到,未查到,中,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,该页写 J-10 系列可用，配 K/JDC01A 吊舱
+J-10A,中国空军,KD-88,未查到,未查到,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
+J-10A,中国空军,YJ-91,未查到,未查到,低,https://en.wikipedia.org/wiki/Chengdu_J-10,该页没有区分 J-10 各型
+J-7G,中国空军,PL-5E,2003,2023,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页只写 PL-5 系列，并写该机 2023 年已退役。2003 为该机服役年份
+J-7G,中国空军,PL-5EII,未查到,2023,低,https://en.wikipedia.org/wiki/PL-5,该弹 1990 年代初出现，配 J-7G 的直接出处未查到
+J-7G,中国空军,PL-8B,未查到,2023,低,https://www.mitchellaerospacepower.org/weapons/j-7/,该页写 PL-8，改型未写明
+MiG-29A,苏联与俄罗斯空军,R-27R,1987,未查到,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),正文写 1987 年可列装，信息栏写 1983 年
+MiG-29A,苏联与俄罗斯空军,R-27T,未查到,未查到,低,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),使用方名单有该弹，9.12 批次能否使用待核
+MiG-29A,苏联与俄罗斯空军,R-73,1984,未查到,中,https://en.wikipedia.org/wiki/R-73_(missile),1984 为该弹服役年份
+MiG-29A,苏联与俄罗斯空军,R-60M,1983,未查到,中,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,1983 为该机服役年份
+MiG-29A,苏联与俄罗斯空军,FAB-500,1983,未查到,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,该页只写无制导炸弹，具体型号未写
+MiG-29A,波兰空军,R-27R,1989,未查到,中,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),1989 为该机开始交付年份
+MiG-29A,乌克兰空军,AGM-88,2022,现役,低,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,2022 年 8 月公开。所用机体批次未核对，可能是 9.13
+Mirage-2000-5,台湾空军,MICA EM,1997,现役,中,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,报道只写 MICA，没有写雷达型还是红外型。2022 至 2026 年有技术支援合约
+Mirage-2000-5,台湾空军,Magic 2,1997,现役,高,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,该报道写 MICA 480 枚、Magic 2 960 枚，英文条目写的数目正好相反
+Mirage-2000-5,希腊空军,MICA IR,未查到,未查到,中,https://en.wikipedia.org/wiki/MICA_(missile),希腊同时使用雷达型与红外型。台湾是否采购红外型未查到
+Su-15TM,苏联国土防空军,R-98MR,1973,1996,中,https://en.wikipedia.org/wiki/K-8_(missile),俄文条目写 R-98M1 为 1975 年。俄罗斯 1994 年、乌克兰 1996 年退役
+Su-15TM,苏联国土防空军,R-98MT,1973,1996,中,https://en.wikipedia.org/wiki/K-8_(missile),同上，通常与雷达型各挂 1 枚
+Su-15TM,苏联国土防空军,R-60M,未查到,1996,中,https://ru.wikipedia.org/wiki/Су-15,2 枚 R-98M 加 2 枚 R-60M
+Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1996,中,https://ru.wikipedia.org/wiki/Су-15,两个，占用副油箱挂点
+Su-15TM,苏联国土防空军,FAB-500,未查到,1996,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,
+F-20,诺斯罗普试飞,AIM-9L,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,该页写试射过 AIM-9，没有写改型
+F-20,诺斯罗普试飞,AIM-7F,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,1985 年 2 月试射 AIM-7，没有写改型
+F-20,诺斯罗普试飞,AGM-65B,试飞,试飞,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过 AGM-65，没有写改型
+F-20,诺斯罗普试飞,Mk 82,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
+F-20,诺斯罗普试飞,70 mm 火箭弹,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
+F-20,诺斯罗普试飞,GPU-5/A 吊舱,试飞,试飞,中,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
+F-20,诺斯罗普试飞,AIM-120A,未服役,未服役,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,只有计划，不提供
+Su-30MKK,中国空军,R-77,2000,现役,中,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,2000 为该机开始交付年份
+Su-30MKK,中国空军,R-73,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页写 R-73E
+Su-30MKK,中国空军,R-27R,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,该页只写 R-27，改型未写明
+Su-30MKK,中国空军,PL-12,2019,现役,低,https://www.defensemirror.com/news/24207/China_Retro_fits_Home_made_Air_to_air_Missile_on_Su_30MKK_Fighter_Jet,2019 年 1 月图片。报道写的是海军飞机，可能是 Su-30MK2
+Su-30MKK,中国空军,Kh-59ME,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,配 APK-9E 吊舱
+Su-30MKK,中国空军,Kh-29T,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,Kh-31P,2000,未查到,中,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,KAB-500L,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,
+Su-30MKK,中国空军,KAB-1500L,2000,未查到,低,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,

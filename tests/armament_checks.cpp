@@ -51,7 +51,7 @@ int main(int argc,char** argv)try{
         if(r[7].rfind("https://",0)!=0)faults.push_back("types: "+r[0]+" has no source");
         if(!types.emplace(r[0],r[6]).second)faults.push_back("types: "+r[0]+" repeated");
     }
-    const std::set<std::string> words{"现役","未查到","未服役"},trust{"高","中","低"};
+    const std::set<std::string> words{"现役","未查到","试飞","未服役"},trust{"高","中","低"};
     // Weapon that no station takes, with the reason.
     std::map<std::string,std::string> missing;
     std::set<std::string> seen;

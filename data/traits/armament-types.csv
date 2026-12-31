@@ -21,3 +21,31 @@ Mk 82,炸弹,无制导,2.21,0.273,,,https://en.wikipedia.org/wiki/Mark_82_bomb,�
 Mk 84,炸弹,无制导,3.84,0.46,,,https://en.wikipedia.org/wiki/Mark_84_bomb,长度随尾翼组件不同
 雄风二型空射型,反舰,主动雷达加红外,,,,,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只做过试验
 雄风三型空射型,反舰,未查到,,,,,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,试验中
+PL-12,空空,惯性、数据链加主动雷达,3.85,0.203,0.674,pl12,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,尺寸取自出口型 SD-10
+PL-8B,空空,红外,2.95,0.16,0.8,pl8,https://en.wikipedia.org/wiki/PL-8_(missile),程序里 pl8 未区分改型
+PL-10,空空,红外成像,3.05,0.16,,,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,英文条目写长 3.0 m
+PL-5E,空空,红外,2.893,0.127,0.617,pl5e,https://en.wikipedia.org/wiki/PL-5,
+PL-5EII,空空,红外双波段,,0.127,,,https://en.wikipedia.org/wiki/PL-5,尺寸未单列，外形与 PL-5E 是否相同待查
+LS-500J（JG-500）,炸弹,激光,3.53,0.377,,,https://chinese-military-aviation.blogspot.com/p/missiles-ii.html,
+KD-88,空地,电视或红外成像,4.7,0.36,,,https://en.wikipedia.org/wiki/KD-88,
+YJ-91,反辐射,被动雷达,,,,,https://en.wikipedia.org/wiki/YJ-91,尺寸未查到
+R-27R,空空,惯性、数据链加半主动雷达,4.08,0.23,0.772,r27,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),
+R-27T,空空,红外,,0.23,0.772,r27t,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),该页只给一种长度，没有写明红外型
+R-73,空空,红外,2.93,0.165,0.51,r73,https://en.wikipedia.org/wiki/R-73_(missile),
+R-60M,空空,红外,2.09,0.12,0.39,r60,https://en.wikipedia.org/wiki/R-60_(missile),尺寸按该页的 R-60 系列
+AGM-88,反辐射,被动雷达,4.17,0.254,,,https://en.wikipedia.org/wiki/AGM-88_HARM,
+FAB-500,炸弹,无制导,2.47,0.4,,,https://en.wikipedia.org/wiki/FAB-500,尺寸随型号不同
+MICA EM,空空,惯性、数据链加主动雷达,3.1,0.16,,mica,https://en.wikipedia.org/wiki/MICA_(missile),翼展各处不一致。程序的 mica 按 EM 处理
+MICA IR,空空,惯性、数据链加红外成像,3.1,0.16,,,https://en.wikipedia.org/wiki/MICA_(missile),
+Magic 2,空空,红外,2.72,0.157,0.66,,https://en.wikipedia.org/wiki/R.550_Magic,
+R-98MR,空空,半主动雷达,4.27,0.28,,,https://en.wikipedia.org/wiki/K-8_(missile),
+R-98MT,空空,红外,4,0.28,,,https://en.wikipedia.org/wiki/K-8_(missile),
+UPK-23-250 吊舱,机炮吊舱,无制导,,,,,https://ru.wikipedia.org/wiki/Су-15,GSh-23L，每个 250 发
+GPU-5/A 吊舱,机炮吊舱,无制导,,,,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,30 mm GAU-13/A
+70 mm 火箭弹,火箭弹,无制导,,0.07,,,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,
+R-77,空空,惯性、数据链加主动雷达,3.6,0.2,0.7,,https://en.wikipedia.org/wiki/R-77,
+Kh-59ME,空地,惯性加电视,5.7,0.38,1.3,,https://en.wikipedia.org/wiki/Kh-59,
+Kh-29T,空地,电视,3.9,0.38,1.1,,https://en.wikipedia.org/wiki/Kh-29,
+Kh-31P,反辐射,惯性加被动雷达,4.7,0.36,0.914,,https://en.wikipedia.org/wiki/Kh-31,
+KAB-500L,炸弹,激光,,,,,https://en.wikipedia.org/wiki/KAB-500L,没有独立条目，尺寸未查到
+KAB-1500L,炸弹,激光,4.28,0.58,1.3,,https://en.wikipedia.org/wiki/KAB-1500L,该页把 0.82 m 写成直径、0.58 m 写成收起时翼展，疑似对调，待用别的资料核对
