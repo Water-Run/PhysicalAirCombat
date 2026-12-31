@@ -812,7 +812,13 @@ void water(Terrain& atlas){
         }
         check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
-        check(a.water.displaced>0. && std::abs(a.flight.climb_mps)<1. && a.flight.tas_mps<18.,"unstable displacement");
+        check(a.flight.tas_mps<18.,"kept its way in the water");
+        // It still bobs. Four seconds later the swing must have died out with
+        // the weight carried by the water.
+        w.advance(480);
+        const double carried=a.water.displaced*1024./a.flight.mass_kg;
+        std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight\n";
+        check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1,"unstable displacement");
         if(profile==1 && m.aircraft=="MiG-29A")
             check(right>=0 && right<left,"banked entry flooded both engines at once");
     }

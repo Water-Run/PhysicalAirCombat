@@ -803,24 +803,29 @@ def seat_wings(craft, room, need, reach):
     return bays, left
 
 
-def windows(slices, sizes, need):
-    """Every run of frame bays that holds the fuel, with its volume and first moment."""
+def windows(slices, sizes, need, parts=4):
+    """Every run of frame bays that holds the fuel, with its volume and first
+    moment. The bulkheads at both ends may stand inside a frame bay."""
     for i in range(len(slices)):
-        if not sizes[i]:
-            continue
-        total, flat = 0., []
-        for boxes, size in zip(slices[i:], sizes[i:]):
-            if not size:
-                continue
-            part = min(1., (need-total)/size)
-            for c, h in boxes:
-                flat.append(([c[0], c[1], c[2]-h[2]+part*h[2]], [h[0], h[1], part*h[2]]))
-            total += part*size
-            if total >= need*(1-1e-9):
+        for cut in range(parts):
+            if not sizes[i]:
                 break
-        if total < need*(1-1e-6):
-            break
-        yield flat, total, sum(8*math.prod(h)*c[2] for c, h in flat)
+            total, flat = 0., []
+            for k, (boxes, size) in enumerate(zip(slices[i:], sizes[i:])):
+                if not size:
+                    continue
+                front = cut/parts if k == 0 else 0.
+                part = min(1.-front, (need-total)/size)
+                for c, h in boxes:
+                    flat.append(([c[0], c[1], c[2]+h[2]*(2.*front+part-1.)], [h[0], h[1], part*h[2]]))
+                total += part*size
+                if total >= need*(1-1e-9):
+                    break
+            if total < need*(1-1e-6):
+                if cut:
+                    break
+                return
+            yield flat, total, sum(8*math.prod(h)*c[2] for c, h in flat)
 
 
 def joined(boxes, seams):

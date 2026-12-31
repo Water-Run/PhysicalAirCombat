@@ -278,7 +278,7 @@ J-8II-PC,fuel,wing_tank_litres,,l,missing,,,
 J-8II-PC,fuel,body_tank_litres,,l,missing,,,
 J-8II-PC,fuel,mass_center_range_mac,,%,missing,,,
 J-10A,fuel,capacity_kg,3860.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
-J-10A,fuel,tank_share,"[0.15412, 0.15412, 0.69177]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-10A.share,左翼、右翼、机身占内油的比例
+J-10A,fuel,tank_share,"[0.11775, 0.11775, 0.7645]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-10A.share,左翼、右翼、机身占内油的比例
 J-10A,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-10A.order,左翼、右翼、机身。数字小的先用
 J-10A,fuel,wing_tank_litres,,l,missing,,,
 J-10A,fuel,body_tank_litres,,l,missing,,,
