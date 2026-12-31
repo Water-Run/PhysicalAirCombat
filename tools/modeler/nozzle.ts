@@ -32,13 +32,20 @@ export function tones():Record<Tone,T.MeshStandardMaterial>{
     slate:color("#36393b",.62,.48),bright:color("#7d7a72",.5,.58)};
 }
 
+// Bare outer rings are duller and lighter than the sooted petals. In open shade
+// the parked aircraft shows them at about 1.7 times the petal luminance.
+export function casing():Record<Tone,T.MeshStandardMaterial>{
+  return {burnt:color("#5d564f",.7,.2),straw:color("#6d614e",.68,.22),
+    slate:color("#54575a",.7,.2),bright:color("#7d7a72",.5,.58)};
+}
 export function shroud(fixed:T.Object3D,moving:T.Object3D,form:Nozzle,
                        metal:Record<Tone,T.Material>,dark:T.Material,bore:T.Material){
   const {radius:r,depth,petals,shroud:s}=form;
   if(!s)return;
   const seat=hinge*depth;
+  const rings=casing();
   for(const b of s.bands??[])
-    rod(fixed,metal[b.tone],[0,0,seat-b.from],[0,0,seat-b.to],b.start,b.end,72,true);
+    rod(fixed,rings[b.tone],[0,0,seat-b.from],[0,0,seat-b.to],b.start,b.end,72,true);
   const at=(a:number,rad:number,f:number):V=>[Math.cos(a)*rad,Math.sin(a)*rad,lerp(seat,depth,f)];
   const outer=(f:number)=>r*lerp(.998,s.exit,f)+r*.012*Math.sin(Math.PI*f);
   const step=tau/petals;

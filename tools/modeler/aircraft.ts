@@ -12,7 +12,7 @@ import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
-import {tones} from "./nozzle";
+import {casing,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
@@ -210,10 +210,10 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     const heatShield=group(parent,"exhaust heat shield");
     // Painted skin stops 1.7 m ahead of the lip. Bare rings of different
     // alloys follow, each closed by a riveted joint, up to the petals.
-    const metal=tones(),last=shell.findIndex(row=>row[0]>=exhaust.z-exhaust.depth*.82-.05);
+    const metal=tones(),rings=casing(),last=shell.findIndex(row=>row[0]>=exhaust.z-exhaust.depth*.82-.05);
     const joints=[0,.27,.68,1.].map(f=>Math.round(lerp(section,last,f)));
     for(const [j,tone] of (["slate","straw","burnt"] as const).entries())
-      sweep(shell.slice(joints[j],joints[j+1]+1),shell.map(()=>1),metal[tone],heatShield);
+      sweep(shell.slice(joints[j],joints[j+1]+1),shell.map(()=>1),rings[tone],heatShield);
     for(const k of joints)hoop(heatShield,k===section?p.darkMetal:metal.bright,shell[k],k===section?.0065:.004);
     // Turn the last ring inwards onto the fixed collar. An open slot here
     // shows the engine casing from dead astern.
