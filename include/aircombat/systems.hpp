@@ -107,9 +107,13 @@ struct Inlet {
     double surge=0.;      // 1 while the compressor flow has broken down
     bool stalled=false;
     Hinges rated;         // the same doors in the nominal state
-    void breathe(const intake::Fit&,const FlightState&,int side,double cowl_deg,double ramp_deg,
-                 double rated_cowl_deg,double rated_ramp_deg,Powerplant&,EngineCommand&,
-                 const intake::Doors* =nullptr,double door_freedom=1.);
+    double throat_kg_s=0.,door_kg_s=0.; // air through the main passage and the auxiliary doors
+    double filling=0.;    // flow through the throat over its choked flow
+    double share=.5;      // part of the engine flow through this one of two joined passages
+    // rated is the scheduled pose. With two passages to one engine, other is
+    // the right one and side is 0.
+    void breathe(const intake::Fit&,const FlightState&,int side,const intake::Pose& pose,const intake::Pose& rated_pose,
+                 Powerplant&,EngineCommand&,const intake::Doors* =nullptr,double door_freedom=1.,Inlet* other=nullptr);
     // MiG-29A: hydraulic ramps, the shutter against debris and five louvres.
     void shuttered(const FlightState&,int side,double gear,double hydraulic,double health,Powerplant&,EngineCommand&);
     // Su-15TM: one vertical ramp and one auxiliary door on each side.
