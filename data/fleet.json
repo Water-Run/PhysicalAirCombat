@@ -6256,7 +6256,7 @@
     ],
     "nose_m": -7.85748,
     "contact_m": [
-      1.928,
+      1.9275,
       -4.9155,
       0.4945,
       2.629
@@ -6443,7 +6443,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.32,
+    "reference_compression_m": 0.3195,
     "box_height_m": 1.72,
     "plan": {
       "division": 3,
@@ -7859,7 +7859,7 @@
     ],
     "nose_m": -24.475,
     "contact_m": [
-      4.498,
+      4.4977,
       -16.0109,
       1.2051,
       2.21
@@ -8078,7 +8078,7 @@
         0
       ]
     ],
-    "reference_compression_m": 0.48,
+    "reference_compression_m": 0.4797,
     "box_height_m": 4.13,
     "plan": {
       "division": 4,

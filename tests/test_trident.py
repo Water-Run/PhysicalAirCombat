@@ -109,7 +109,7 @@ class Trident(unittest.TestCase):
             self.assertEqual(values[1][14:],[math.radians(13.),.22,.012])
             line=gear.generate(base)
             axle=", ".join(str(v) for v in LEGS[1]["axle"])
-            self.assertIn("0.22, 0.012, {"+axle+"}, 0.267, 0.3, 4, 0.65",line)
+            self.assertIn("0.22, 0.012, 0.0, {"+axle+"}, 0.267, 0.3, 4, 0.65",line)
 
     def test_load_reversal(self):
         for sign,pitch in [(-1,-4.),(1,5.)]:

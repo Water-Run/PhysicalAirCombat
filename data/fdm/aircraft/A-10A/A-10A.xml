@@ -91,7 +91,7 @@
       <location unit="IN">
         <x>-193.523622</x>
         <y>0</y>
-        <z>-75.90551181</z>
+        <z>-75.88582677</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -109,7 +109,7 @@
       <location unit="IN">
         <x>19.46850394</x>
         <y>-103.503937</y>
-        <z>-75.90551181</z>
+        <z>-75.88582677</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -127,7 +127,7 @@
       <location unit="IN">
         <x>19.46850394</x>
         <y>103.503937</y>
-        <z>-75.90551181</z>
+        <z>-75.88582677</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>

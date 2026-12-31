@@ -316,7 +316,7 @@ A-10A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由�
 A-10A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 A-10A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
-A-10A,gear,static_compression,0.32,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A-10A,gear,static_compression,0.3195,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 A-10A,gear,wheelbase,5.41,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,213 英寸
 A-10A,gear,wheel_track,5.258,m,published,TSC 13-2（2013-12）PDF 第 15 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,207 英寸
 A-10A,gear,nose_to_main,8.352,m,published,ETL 1110-3-394（1991-09）附录 C 图 C-40，https://transportation.erdc.dren.mil/tsmcx/downloads/ETL%201110-3-394%20complete.pdf,,27.4 英尺，全长与本型相同
@@ -374,7 +374,7 @@ B-1B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通
 B-1B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 B-1B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
-B-1B,gear,static_compression,0.48,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+B-1B,gear,static_compression,0.4797,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 B-1B,gear,wheelbase,17.216,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,677.8 英寸
 B-1B,gear,wheel_track,4.42,m,published,TSC 13-2（2013-12）PDF 第 42 页，https://transportation.erdc.dren.mil/tsmcx/downloads/Military%20Aircraft%20Characteristics%20TSC%2013-2%20Dec%2013%20Rev%202.pdf,,174 英寸；ETL 图 C-1 为 14.5 英尺
 B-1B,gear,nose_to_main,,m,missing,,,公开资料未查到
