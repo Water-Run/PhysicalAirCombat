@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <numbers>
 #include <string_view>
 
 using namespace aircombat;
@@ -29,6 +30,7 @@ Mission approach(std::string_view type,int hz){
 }
 struct Run {
     double touchdown=-1.,skin=-1.,fracture=-1.,peak=0.,stroke=0.,work=0.,normal=0.,slide=0.;
+    double arrival=0.; // sink rate of the aircraft in the step before the first tyre load, m/s
     double mass=0.,loss=0.,ratio=0.,retained=1.,heat=0.;
     int part=-1,broken=0,hits=0;
     bool rolling=false;
@@ -46,12 +48,14 @@ Run execute(Terrain& terrain,const Mission& m,double seconds){
     for(int k=0;k<steps;++k){
         const auto life=a.life;
         const bool live=a.alive();
+        const double sinking=-a.velocity().y;
         w.step();
         if(live && a.alive())check(std::abs(a.life-life-w.step_dt)<1.e-10,"extra motion step");
         check(std::abs(fixed_dt-w.step_dt)<1.e-12,"substep escaped tick");
         r.work+=a.contact_energy;
         for(int i=0;i<a.spec.leg_count;++i){
             const auto& wheel=f.wheels[i];
+            if(wheel.load_n>0. && !r.arrival)r.arrival=sinking;
             r.peak=std::max(r.peak,wheel.load_n);
             r.stroke=std::max(r.stroke,wheel.compression_m);
             if(a.contact_energy>0. && wheel.load_n>0.)r.rolling=true;
@@ -74,7 +78,7 @@ Run execute(Terrain& terrain,const Mission& m,double seconds){
     check(r.heat>=0. && r.heat<=r.slide+.001,"thermal work outside sliding budget");
     check(std::isfinite(r.peak+r.loss+r.work+r.retained) && r.work>=0.,"nonfinite contact");
     check(r.normal+r.slide<=r.work+.01 && r.work<energy*1.1,"ground work ledger");
-    std::cout<<m.aircraft<<" hz "<<w.hz<<" pitch "<<m.test.pitch<<" sink "<<m.test.sink
+    std::cout<<m.aircraft<<" hz "<<w.hz<<" pitch "<<m.test.pitch<<" sink "<<m.test.sink<<" at contact "<<r.arrival
              <<" wheel "<<r.touchdown<<" skin "<<r.skin<<" part "<<r.part<<" n "<<r.hits
              <<" loaded "<<r.rolling<<" t_fail "<<r.fracture<<" peak "<<r.peak<<" stroke "<<r.stroke
              <<" normal "<<r.normal<<" slide "<<r.slide<<" heat "<<r.heat<<" loss "<<r.loss<<" links "<<r.broken
@@ -120,27 +124,44 @@ void bearing_motion(){
     }
 }
 
+// One main leg of the banked bomber takes the first contact alone, and part of
+// the weight is not carried by lift. Both are harder than 14 CFR 25.473, which
+// asks for no damage at 10 ft/s, and 25.723, no failure at 12 ft/s. The wheel
+// starts just above the runway, so the sink rate set is the one at contact.
 void neighbouring_sinks(Terrain& terrain){
+    constexpr double limit=3.048,reserve=3.6576;
+    // Computed with this model, not published. On every clock the leg is whole
+    // at 10.1 m/s and parts at 10.3. See docs/structural-validation.md.
+    constexpr double held=10.,parted=11.;
+    const auto& spec=airframe("H-6N");
     for(int hz:{30,60,120,240,360,480,540,720}){
         auto m=approach("H-6N",hz);
         m.runway=0;m.hour=14.4958333333333;
         auto& t=m.test;
-        t.speed=82.;t.height=9.;t.bank=-9.;t.pitch=3.;
-        t.sink=7.20;
-        const auto lower=execute(terrain,m,1.1);
-        t.sink=7.21;
-        const auto higher=execute(terrain,m,1.1);
-        for(const auto& r:{lower,higher}){
-            check(r.touchdown>0. && r.peak>1.e6 && r.stroke>.35,"wheel failed to absorb landing");
-            check(r.end==End::flying && r.skin<0. && std::abs(r.loss)<.01,"spurious single-wheel collapse");
+        t.speed=82.;t.bank=-9.;t.pitch=3.;
+        constexpr double radian=std::numbers::pi/180.;
+        const double roll=t.bank*radian,pitch=t.pitch*radian;
+        t.height=.02+(spec.gear_height_m*std::cos(pitch)+spec.main_x_m*std::sin(pitch))*std::cos(roll)+
+            spec.main_y_m*std::sin(std::abs(roll));
+        const auto drop=[&](double sink){
+            t.sink=sink;
+            const auto r=execute(terrain,m,1.1);
+            check(r.touchdown>0. && std::abs(r.arrival-sink)<.2,"tyre met the runway at another sink rate");
+            return r;
+        };
+        for(const double rate:{limit,reserve,held}){
+            const auto lower=drop(rate),higher=drop(rate+.01);
+            for(const auto& r:{lower,higher}){
+                // The first leg down carries more than the whole aircraft.
+                const double weight=(spec.dry_mass+.75*spec.fuel_capacity_kg)*gravity;
+                check(r.peak>(rate<held?weight:1.e6) && r.stroke>.35,"wheel failed to absorb landing");
+                check(r.end==End::flying && r.skin<0. && std::abs(r.loss)<.01,"spurious single-wheel collapse");
+                check(r.broken==0,"leg damaged below its limit");
+            }
+            check(std::abs(higher.peak/lower.peak-1.)<.05 && std::abs(higher.stroke-lower.stroke)<.01,
+                  "discontinuous response to small sink change");
         }
-        // One of the twenty fittings may differ. The leg as a whole must not.
-        check(std::abs(higher.broken-lower.broken)<=1 && std::abs(higher.peak/lower.peak-1.)<.05 &&
-              std::abs(higher.stroke-lower.stroke)<.01,"discontinuous response to small sink change");
-        // The leg parts between 7.6 and 7.8 m/s on every clock.
-        t.sink=8.;
-        const auto beyond=execute(terrain,m,1.1);
-        check(beyond.broken>100,"failure sink rate depends on the flight clock");
+        check(drop(parted).broken>100,"failure sink rate depends on the flight clock");
     }
 }
 
@@ -185,6 +206,9 @@ void brake_rollout(Terrain& terrain){
 void scrape(Terrain& terrain){
     for(int hz:{360,480,540,720}){
         auto m=approach("MiG-29A",hz);
+        // Hanging free the main wheels are 0.31 m below their parked height,
+        // so the tail needs 16 degrees to reach the runway with them.
+        m.test.pitch=16.;
         m.test.sink=.5;
         const auto wheels=execute(terrain,m,.7);
         m.test.sink=1.;

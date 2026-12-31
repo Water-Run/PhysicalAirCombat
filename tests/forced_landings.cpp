@@ -32,21 +32,29 @@ struct Entry {
 };
 struct Outcome {
     bool nose=false,tail=false,wing[2]{},engine[2]{},stab[2]{},leg[3]{},shattered=false;
-    double integrity=1.,peak_g=0.,peak_pa=0.,speed=0.,sections[3]{},missing[3]{},touch=0.,sink=0.;
+    double integrity=1.,peak_g=0.,peak_pa=0.,speed=0.,sections[3]{},missing[3]{},touch=0.,sink=0.,set=0.;
     double energy=0.,crush=0.,low_pitch=90.;
     std::string order; // what came off, and when after first contact
     int pieces()const{return shattered?9:1+nose+tail;}
 };
 
-// Lowest point of the outline below the reference point at this attitude.
+// Lowest point of the skin, or of the free wheels, below the reference point.
 double depth(const Airframe& type,const Entry& e){
-    const double pitch=e.pitch*radians,half=.5*type.length_m,r=type.plan.ribs[0].span;
-    double low=r+half*std::abs(std::sin(pitch));
-    if(e.gear)low=std::max(low,type.gear_height_m+std::abs(std::sin(pitch))*std::max(std::abs(type.nose_x_m),std::abs(type.main_x_m)));
+    const Frame pose(0.,e.pitch,e.bank);
+    double low=0.;
+    FlightState frame;
+    if(e.gear)frame.leg_fraction.fill(1.);
+    const Structure whole(type);
+    for(const auto& cell:collision_skin(whole,frame,e.gear?1.:0.))if(!gear_part_id(cell.bounds.part) && cell.rotor<0)
+        for(const auto& p:cell.point)low=std::max(low,-pose.world(p).y);
+    if(e.gear)for(int i:{0,1,2}){
+        const double side=i?(i==1?-1.:1.)*type.main_y_m:0.;
+        low=std::max(low,-pose.world({side,-type.gear_height_m,i?type.main_x_m:type.nose_x_m}).y);
+    }
     return low;
 }
 
-Outcome land(Terrain& atlas,const Entry& e){
+Mission entering(const Entry& e,double sink){
     const auto& type=airframe(e.aircraft);
     Mission m;
     m.aircraft=e.aircraft;m.weather=Weather::clear;m.physics_hz=e.hz;m.fuel=e.fuel;
@@ -54,13 +62,37 @@ Outcome land(Terrain& atlas,const Entry& e){
     auto& t=m.test;
     t.kind=TestConditions::Kind::flight;
     t.sea=e.sea;t.gear=e.gear;t.flaps=e.flaps;t.power=e.power;
-    t.speed=std::hypot(e.speed,e.sink);t.sink=e.sink;t.pitch=e.pitch;t.bank=e.bank;
-    t.height=depth(type,e)+.4;
-    World w("data/fdm",atlas,m);
+    t.speed=std::hypot(e.speed,sink);t.sink=sink;t.pitch=e.pitch;t.bank=e.bank;
+    t.height=depth(type,e)+.03;
+    return m;
+}
+bool touched(const AircraftSlot& a){return a.water_contact || a.wheels || a.last_scrape>=0;}
+// Lift and weight do not balance on the way down, so the sink rate at contact is
+// not the one set at the start. Start with the difference taken off.
+double starting_sink(Terrain& atlas,const Entry& e){
+    double set=e.sink;
+    for(int trial=0;trial<4;++trial){
+        World w("data/fdm",atlas,entering(e,set));
+        auto& a=w.at(0);
+        a.control=Control::pilot;
+        a.input.touch.throttle=e.power;
+        double sink=set;
+        for(int k=0;k<4*w.hz && !touched(a);++k){sink=-a.flight.climb_mps;w.step();}
+        const double excess=sink-e.sink;
+        if(std::abs(excess)<.02)break;
+        set-=excess;
+    }
+    return set;
+}
+
+Outcome land(Terrain& atlas,const Entry& e){
+    const double set=starting_sink(atlas,e);
+    World w("data/fdm",atlas,entering(e,set));
     auto& a=w.at(0);
     a.control=Control::pilot;
     a.input.touch.throttle=e.power;
     Outcome out;
+    out.set=set;
     const auto& body=a.structure;
     const auto parted=[&](int id){return body.part(id).detached;};
     bool down=false;
@@ -72,7 +104,7 @@ Outcome land(Terrain& atlas,const Entry& e){
     for(int k=0;k<int(e.seconds*w.hz) && a.end!=End::shattered;++k){
         const double sink=-a.flight.climb_mps;
         w.step();
-        if(!down && (a.water_contact || a.wheels || a.last_scrape>=0)){down=true;out.touch=double(k)/w.hz;out.sink=sink;}
+        if(!down && touched(a)){down=true;out.touch=double(k)/w.hz;out.sink=sink;}
         out.peak_g=std::max(out.peak_g,a.structure.pilot().peak_positive);
         if(down)out.low_pitch=std::min(out.low_pitch,a.flight.pitch_deg);
         for(size_t i=0;i<gone.size();++i)if(!gone[i] && parted(watched[i].first)){
@@ -82,6 +114,7 @@ Outcome land(Terrain& atlas,const Entry& e){
         }
     }
     check(down,e.aircraft+" never touched");
+    check(std::abs(out.sink-e.sink)<.1,e.aircraft+" met the surface at another sink rate");
     check(std::isfinite(a.flight.mass_kg) && a.flight.mass_kg<=mass*1.001+a.water.flooded+a.water.displaced,"mass appeared");
     out.shattered=a.end==End::shattered;
     out.nose=parted(Nose);out.tail=parted(Tail);
@@ -115,7 +148,7 @@ std::string text(const Outcome& r){
 void print(const std::string& what,const Outcome& r){
     std::cout<<"  "<<what<<": "<<text(r)<<"\n    section health "<<r.sections[0]<<'/'<<r.sections[1]<<'/'<<r.sections[2]
              <<", missing "<<r.missing[0]<<'/'<<r.missing[1]<<'/'<<r.missing[2]
-             <<", touch "<<r.touch<<" s at "<<r.sink<<" m/s, crew peak "<<r.peak_g<<" g, water "<<r.peak_pa/1000.
+             <<", touch "<<r.touch<<" s at "<<r.sink<<" m/s, set "<<r.set<<", crew peak "<<r.peak_g<<" g, water "<<r.peak_pa/1000.
              <<" kPa, crush "<<r.crush/std::max(1.,r.energy)<<" of entry energy, end speed "<<r.speed<<" m/s, lowest pitch "<<r.low_pitch<<" deg\n";
     if(!r.order.empty())std::cout<<"    seconds after contact: "<<r.order<<'\n';
 }

@@ -99,13 +99,16 @@
       <location unit="IN">
         <x>-139.9370079</x>
         <y>0</y>
-        <z>-62.5984252</z>
+        <z>-68.18897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">7164.079827</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">979.9841681</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-0/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
@@ -114,13 +117,16 @@
       <location unit="IN">
         <x>28.05511811</x>
         <y>-52.95275591</y>
-        <z>-62.5984252</z>
+        <z>-68.18897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">17866.96978</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2444.04696</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-1/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
@@ -129,13 +135,16 @@
       <location unit="IN">
         <x>28.05511811</x>
         <y>52.95275591</y>
-        <z>-62.5984252</z>
+        <z>-68.18897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">17866.96978</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2444.04696</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-2/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>

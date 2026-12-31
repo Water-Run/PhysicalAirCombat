@@ -22,6 +22,10 @@ mass centre) with angles in degrees:
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
            -contact_m[0] + radius + z * wheel_plane_slope + clearance_m
+  clearance_m  optional height of the wheel above the common plane at full
+           extension, for a leg with less static travel than the main legs.
+           Written by tools/strut_travel.py from the stroke under oleo or
+           strut_stroke_m in data/fleet.json
   oleo     optional pressure and usable piston travel. tyre_bar is
            gauge pressure in bar. stroke_m is mechanical travel before
            contact with the end buffer, excluding radial tyre deflection.
@@ -179,9 +183,10 @@ def tyre_contacts(legs):
 
 
 def leg(source, name, data, height):
-    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link", "bogie", "support", "oleo"))
+    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link", "bogie", "support", "oleo", "clearance_m"))
     support_data = support(source, name + ".support", data["support"]) if "support" in data else None
-    clearance = support_data["clearance_m"] if support_data else 0.
+    raised = number(source, data.get("clearance_m", 0.), name + ".clearance_m", -.3, 1.)
+    clearance = raised + (support_data["clearance_m"] if support_data else 0.)
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
            ("radius", "width", "count", "spacing", "centre_spacing", "axles", "axle_spacing"))
@@ -296,7 +301,7 @@ def leg(source, name, data, height):
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
                           "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
-              "door": door, "leaves": leaves, "bogie":carrier, "support":support_data, "oleo":oleo}
+              "door": door, "leaves": leaves, "bogie":carrier, "support":support_data, "oleo":oleo, "clearance_m":raised}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
@@ -313,7 +318,7 @@ def mirrored(record, flip):
         return [v[0] * s, v[1], v[2]]
 
     r, door = record["retract"], record["door"]
-    return {"wheel": record["wheel"], "bogie":record["bogie"], "oleo":record["oleo"], "pivot": point(record["pivot"]),
+    return {"wheel": record["wheel"], "bogie":record["bogie"], "oleo":record["oleo"], "clearance_m":record["clearance_m"], "pivot": point(record["pivot"]),
             "axle": point(record["axle"]), "upright_link":point(record["upright_link"]),
             "retract": {**r, "roll_deg": r["roll_deg"] * s,
                         "roll_sine_deg": r["roll_sine_deg"] * s,
@@ -373,8 +378,9 @@ def load(path, fleet, *, with_records=False):
                 any(r["bogie"] or r["wheel"]["axles"]!=1 for r in records)):
             fail(path, "aggregate struts require an ordinary three-leg layout")
         reference=data.get("reference_compression_m",.112)
-        if any(row["oleo"]["stroke_m"]<=reference for row in records):
-            fail(path, "usable oleo stroke must exceed reference compression")
+        for row in records:
+            if not (row["support"] and row["support"]["clearance_m"]) and row["oleo"]["stroke_m"]<=.9*(reference-row["clearance_m"]):
+                fail(path, "static compression leaves no oleo stroke")
     return list(zip(rows,records)) if with_records else rows
 
 
@@ -413,7 +419,7 @@ def generate(source):
            "    double axle_spacing{},journal_height{},bogie_pitch{},pitch_start{},pitch_end=1.;",
            "    double trail_pitch{};",
            "    GearSupport support{};",
-           "    double stroke{},tyre_pa{};",
+           "    double stroke{},tyre_pa{},raised{};",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -454,16 +460,16 @@ def generate(source):
                             extra+=", "+fmt([fit["caster_trail_m"]])
                         extra+="}"
                         if (oleo:=record["oleo"]):
-                            extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
-                elif record["oleo"]:
+                            extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"]))
+                elif record["oleo"] or record["clearance_m"]:
                     # An aggregate contact represents all tyres on the
                     # same axle. Their load is spread over their summed
                     # tread width and each wheel has the same sagitta.
-                    oleo=record["oleo"]
+                    oleo=record["oleo"] or {"stroke_m":0.,"tyre_bar":0.}
                     controls=row[14:]+[0.]*(17-len(row))
                     extra=", {"+fmt(row[11:14])+"}, "+fmt(controls)+", {}, "
-                    extra+=fmt([wheel["width"]*wheel["count"]])+", 0., 0, 0., 1, 0., 0., 0., 0., 1., 0., {}, "
-                    extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
+                    extra+=fmt([wheel["width"]*wheel["count"] if record["oleo"] else 0.])+", 0., 0, 0., 1, 0., 0., 0., 0., 1., 0., {}, "
+                    extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"]))
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")

@@ -18,6 +18,13 @@ PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.3
            "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
+# Nose and main strut from full extension to full compression, in metres.
+# Airbus, A320 Aircraft Characteristics, figures 2-9-0-991-015 and -011:
+# https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf
+# F-15C nose, fitted: ten photographs put the axle 0.32 m lower in flight than on
+# the ground, give or take 0.04. The lower limit is 84% of this stroke. None is
+# published. Zero leaves the leg to strut_stroke() in gear.hpp.
+STROKES={"A320-214":[.43,.4699],"F-15C":[.333,0.]}
 PLAYER_AERO={
  "Su-15TM":dict(
     # Late double delta. Integrate both panels through the buried centre
@@ -249,8 +256,7 @@ def generate(original,power):
         if name=="F-CK-1A":
             # Production A: twin side intakes and a close main-wheel track.
             # Coordinates measured from the in-game reference, in metres.
-            profile.update(contact_m=[1.689,-4.344,.802,.986],nose_m=-8.469,
-                           reference_compression_m=.087)
+            profile.update(contact_m=[1.689,-4.344,.802,.986],nose_m=-8.469)
         if name=="J-8I":
             # The stated overall length includes the low pitot boom. The
             # physical annular lip and the tail tip are separate stations.
@@ -308,6 +314,16 @@ def generate(original,power):
         if name in ("H-6N","B737-800","B-52H"):profile["navigation_only"]=True
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
+    # Heights over the ground were taken from parked aircraft. The struts hang
+    # lower by their static travel.
+    travel=json.loads((DATA/"strut-travel.json").read_text(encoding="utf8"))
+    assert set(travel)==set(original)
+    for name,a in original.items():
+        row=travel[name]
+        a["reference_compression_m"]=row["static_m"]
+        a["box_height_m"]=row["box_m"]
+        a["contact_m"]=[round(row["parked_m"]+row["static_m"],6),*a["contact_m"][1:]]
+        if name in STROKES:a["strut_stroke_m"]=STROKES[name]
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
     service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
     for name,a in original.items():

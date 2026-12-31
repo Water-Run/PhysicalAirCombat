@@ -1,5 +1,6 @@
 {
   "id": "MiG-29A",
+  "reference_compression_m": 0.31,
   "legs": [
     {
       "wheel": {
@@ -17,15 +18,16 @@
       ],
       "axle": [
         0.0,
-        -1.794,
+        -1.903,
         -3.19
       ],
+      "clearance_m": 0.089,
       "retract": {
         "pitch_deg": -88.63,
         "roll_deg": 0.0,
         "roll_sine_deg": 0.0,
         "swivel_deg": 0,
-        "shorten_m": 0.215
+        "shorten_m": 0.324
       },
       "door": {
         "hinge": [
@@ -59,7 +61,7 @@
       ],
       "axle": [
         -1.55,
-        -1.65,
+        -1.848,
         0.455
       ],
       "retract": {
@@ -67,7 +69,7 @@
         "roll_deg": 17.72,
         "roll_sine_deg": -18.5,
         "swivel_deg": -90,
-        "shorten_m": 0.478,
+        "shorten_m": 0.676,
         "pitch_sine_deg": 19.6,
         "roll_start": 0.69
       },
@@ -126,7 +128,7 @@
       ],
       "axle": [
         1.55,
-        -1.65,
+        -1.848,
         0.455
       ],
       "retract": {
@@ -134,7 +136,7 @@
         "roll_deg": -17.72,
         "roll_sine_deg": 18.5,
         "swivel_deg": 90,
-        "shorten_m": 0.478,
+        "shorten_m": 0.676,
         "pitch_sine_deg": 19.6,
         "roll_start": 0.69
       },

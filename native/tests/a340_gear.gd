@@ -29,7 +29,7 @@ func run()->void:
 
 func trial()->bool:
     var config:={"aircraft":ID,"runway":0,"scenario":0,"weather":0,"assist":false,"assistLevel":0,
-        "physicsHz":HZ,"loadout":3,"fuel":.75,"sandbox":1,"testHeight":4.84,"testGear":true,
+        "physicsHz":HZ,"loadout":3,"fuel":.75,"sandbox":1,"testHeight":5.13,"testGear":true,
         "testSpeed":38.,"testSink":.3,"testPitch":0.,"testBank":0.}
     if not tape.begin(config,"gear-test",false,"user://gear-test","",HZ):return false
     var snapshots:=[]

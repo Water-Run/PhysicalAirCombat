@@ -1,5 +1,6 @@
 {
   "id": "J-7G",
+  "reference_compression_m": 0.254,
   "legs": [
     {
       "wheel": {
@@ -17,7 +18,7 @@
       ],
       "axle": [
         0.0,
-        -1.345,
+        -1.487,
         -3.5544
       ],
       "retract": {
@@ -25,7 +26,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.142
       },
       "door": {
         "hinge": [
@@ -54,7 +55,7 @@
       ],
       "axle": [
         -1.345,
-        -1.255,
+        -1.397,
         0.7126
       ],
       "retract": {
@@ -62,7 +63,7 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.142
       },
       "upright_link": [
         -0.12,
@@ -109,7 +110,7 @@
       ],
       "axle": [
         1.345,
-        -1.255,
+        -1.397,
         0.7126
       ],
       "retract": {
@@ -117,7 +118,7 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.142
       },
       "upright_link": [
         0.12,

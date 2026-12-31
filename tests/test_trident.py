@@ -44,13 +44,9 @@ class Trident(unittest.TestCase):
             x,y,z=row["axle"]
             for expected,value in zip((z,x,y-row["wheel"]["radius"]),arm):
                 self.assertAlmostEqual(value,expected,places=5)
-        stroke=SPEC["reference_compression_m"]
-        load=[float(w.findtext("spring_coeff"))*stroke/.3048*4.44822161526 for w in stations]
-        self.assertLess(load[1],load[2])
-        gravity=(SPEC["mass_empty_equipped_kg"]+.75*SPEC["fuel_capacity_kg"])*9.80665
-        self.assertAlmostEqual(sum(load),gravity,delta=.1)
-        for axis in (0,1):
-            self.assertAlmostEqual(sum(p[axis]*force for p,force in zip(arms,load)),0.,delta=.1)
+        # The native strut carries the load, see contact_share() in gear.hpp.
+        for index,wheel in enumerate(stations):
+            self.assertEqual(wheel.findtext("strut_force/function/property"),f"gear/oleo-{index}/reaction-lbf")
 
     def test_retract_and_four_abreast(self):
         self.assertEqual([leg["wheel"]["count"] for leg in LEGS],[2,4,4])
@@ -65,7 +61,10 @@ class Trident(unittest.TestCase):
         for i,sign in ((1,-1),(2,1)):
             self.assertAlmostEqual(up[i][1],-sign*math.pi/2)
             self.assertAlmostEqual(up[i][2],sign*math.pi/2)
-            self.assertAlmostEqual(up[i][3],-.1524)
+            # Trunnion to axle in the bay. The strut shortens to this length
+            # from wherever its own full extension puts the axle.
+            leg=LEGS[i]
+            self.assertAlmostEqual(leg["pivot"][1]-leg["axle"][1]-up[i][3],2.3669,places=4)
         sample=copy.deepcopy(LEGS[1])
         sample["wheel"]["spacing"]=sample["wheel"]["width"]*.95
         with self.assertRaises(SystemExit):
@@ -75,7 +74,7 @@ class Trident(unittest.TestCase):
         with self.assertRaises(SystemExit):
             gear.leg(Path("clearance.json"),"main",sample,SPEC["contact_m"][0])
         sample=copy.deepcopy(LEGS[1])
-        sample["retract"]["shorten_m"]=.1
+        sample["retract"].update(shorten_m=.1,extend_m=.1)
         with self.assertRaises(SystemExit):
             gear.leg(Path("extension.json"),"main",sample,SPEC["contact_m"][0])
 
@@ -109,7 +108,8 @@ class Trident(unittest.TestCase):
             values=gear.load(source,FLEET)
             self.assertEqual(values[1][14:],[math.radians(13.),.22,.012])
             line=gear.generate(base)
-            self.assertIn("0.22, 0.012, {-2.915, -3.1055, 1.6092}, 0.267, 0.3, 4, 0.65",line)
+            axle=", ".join(str(v) for v in LEGS[1]["axle"])
+            self.assertIn("0.22, 0.012, {"+axle+"}, 0.267, 0.3, 4, 0.65",line)
 
     def test_load_reversal(self):
         for sign,pitch in [(-1,-4.),(1,5.)]:

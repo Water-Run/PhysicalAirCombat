@@ -46,7 +46,8 @@ class Badger(unittest.TestCase):
         self.assertEqual(SPEC["eye_m"],[BODY["eye"][i] for i in (2,0,1)])
         self.assertAlmostEqual(BODY["barrel"][-1][0]-BODY["barrel"][0][0],34.8)
         self.assertAlmostEqual(BODY["barrel"][0][0]-BODY["receiver"][0][0],1.042)
-        self.assertAlmostEqual(BODY["fin"][-1][0]+SPEC["contact_m"][0],10.36)
+        # Height above the ground of the parked aircraft, on compressed struts.
+        self.assertAlmostEqual(BODY["fin"][-1][0]+SPEC["contact_m"][0]-SPEC["reference_compression_m"],10.36)
         self.assertEqual(SPEC["plan"]["slat_start_m"],SPEC["span_m"]*.5)
 
     def test_front_hatch_only(self):

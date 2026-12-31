@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace aircombat {
 
@@ -161,6 +162,7 @@ struct Airframe {
     Planform plan{};
     double service_hours=0.; // uncalibrated models have no assigned life
     double reference_compression_m=.112;
+    double box_height_m=0.;
     int leg_count=3;
     int crew_stations=0; // additional occupied seats in model coordinates
     std::array<Vec,5> crew_eyes{};
@@ -170,11 +172,13 @@ struct Airframe {
     double design_mass_kg=0.,zero_fuel_kg=0.;
     // Empty mass centre, metres aft of the model origin.
     double mass_x_m=0.;
+    // Published travel of the struts from full extension to full compression,
+    // for a type without its own leg table. Zero leaves it to strut_stroke().
+    double nose_stroke_m=0.,main_stroke_m=0.;
     // Part of the weight on the nose leg when standing on three supports.
     double nose_load(double centre_m)const{return (main_x_m-centre_m)/(main_x_m-nose_x_m);}
-    double static_compression(double mass_kg)const{
-        return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
-    }
+    // Travel of tyre and strut of a main leg at rest under this mass.
+    double static_compression(double mass_kg)const;
     bool shafts() const {return units[0].type!=PropulsionType::jet;}
     // An engine carried by the wing outside the body cut.
     bool wing_pod(int i) const {
@@ -186,6 +190,7 @@ struct Airframe {
 };
 
 const Airframe& airframe(std::string_view id);
+std::vector<std::string_view> airframe_ids();
 
 struct Installation {
     std::string_view model,key;

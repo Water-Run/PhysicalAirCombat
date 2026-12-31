@@ -166,7 +166,9 @@ Structure::Structure(const Airframe& a):spec_(a) {
     links_.reserve(part_count*112);
     const double l=a.length_m, b=a.span_m*.5;
     const bool mig=a.id=="MiG-29A";
-    const double h=a.gear_height_m;
+    // The boxes of the airframe still scale with one height per type and not
+    // with its outline. The legs reach down to their own full extension.
+    const double h=a.box_height_m,drop=a.gear_height_m;
     const double cy=mig?.718:0;
     const auto* nose_leg=gear_leg(a.id,0);
     const bool detailed=nose_leg && nose_leg->support.active();
@@ -218,7 +220,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
                         carrier=(x>plan.ribs[plan.division].span?WingL:RootL)+i;
                 }
             }
-            module(GearL+i,carrier,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
+            module(GearL+i,carrier,{d*a.main_y_m,-drop*.65,a.main_x_m},{.152,drop*.341,.265});
         }
     }
     if(detailed){
@@ -247,7 +249,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         // nose station is additionally required in the release pass.
         // The short Freedom Fighter bay is wholly on the removable
         // forward barrel; the legacy central reaction ends aft of it.
-        module(NoseGear,separate_gear || a.id=="F-5A"?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+        module(NoseGear,separate_gear || a.id=="F-5A"?Nose:Keel,{offset,-drop*.52,a.nose_x_m},{.125,drop*.469,.22});
     }
     for (int i=0;i<a.engine_count;++i) {
         const auto& fit=a.units[i];

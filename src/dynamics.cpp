@@ -58,20 +58,50 @@ const Airframe& airframe(std::string_view id) {
     for (const auto& a : airframes) if (a.id == id) return a;
     throw std::invalid_argument("No flight model for " + std::string(id));
 }
+std::vector<std::string_view> airframe_ids() {
+    std::vector<std::string_view> ids;
+    for (const auto& a : airframes) ids.push_back(a.id);
+    return ids;
+}
+double Airframe::static_compression(double mass_kg)const{
+    return strut(*this,1).settled(mass_kg/(dry_mass+.75*fuel_capacity_kg));
+}
 
 struct Dynamics::Impl {
     // FGFunction invokes this getter in ComputeVerticalStrutForce, after
     // computing contact compression and before resolving normal friction.
-    // It is deliberately pure: reading a property twice cannot add energy.
+    // Reading it twice returns the same force. The piston moves in commit().
     struct OleoPatch {
         Oleo spring;
         JSBSim::FGLGear* contact=nullptr;
-        StrutResponse sample()const{
-            if(!contact)return {};
-            return spring.evaluate(contact->GetCompLen()*foot,contact->GetCompVel()*foot);
+        double piston=0.,step=0.; // state at the end of the last step in m, length of this one in s
+        bool parked=false;        // start at rest under the first load
+        mutable double moved=0.;
+        mutable bool pressed=false;
+        mutable StrutResponse last{};
+        double reaction()const{
+            if(!contact)return 0.;
+            const double x=contact->GetCompLen()*foot;
+            moved=spring.follow(x,piston,parked?INFINITY:step);
+            last=spring.at(x,moved,step>0. && !parked?(moved-piston)/step:0.);
+            pressed=true;
+            return -last.load_n/force;
         }
-        double reaction()const{return -sample().load_n/force;}
+        // Once per step. A wheel in the air lets the gas push the piston out.
+        void commit(){
+            if(!spring)return;
+            if(!pressed){last={};moved=spring.follow(0.,piston,step);}
+            else parked=false;
+            piston=moved;pressed=false;
+        }
     };
+    // One step of the flight model together with the pistons it moved.
+    bool run(){
+        for(auto& patch:suspension)patch.step=exec.GetDeltaT();
+        const bool going=exec.Run();
+        for(auto& patch:suspension)patch.commit();
+        return going;
+    }
     // The property manager unties the getters before their storage expires.
     std::array<OleoPatch,max_legs*max_tyres_per_leg> suspension{};
     JSBSim::FGFDMExec exec;
@@ -201,20 +231,12 @@ struct Dynamics::Impl {
             if((i>=3 && !detailed) || count<1 || count>max_tyres_per_leg)
                 throw std::runtime_error("Incomplete landing gear layout");
             supports[i]={detailed?leg:nullptr,contacts,count};
-            if(leg && leg->stroke>0.){
-                // Preserve the design load and contact arm of a single
-                // equivalent reaction on a conventional tricycle strut.
-                const double nose=spec.nose_load(spec.mass_x_m);
-                const double fraction=detailed?leg->support.spring_share:(i?.5*(1.-nose):nose);
-                const double share=(spec.dry_mass+.75*spec.fuel_capacity_kg)*fraction/count;
-                for(int k=0;k<count;++k){
-                    auto& patch=suspension[contacts+k];
-                    patch.spring=Oleo(share,spec.reference_compression_m,
-                        spec.static_compression(spec.dry_mass+spec.fuel_capacity_kg),
-                        leg->stroke,leg->radius,leg->width,leg->tyre_pa);
-                    exec.GetPropertyManager()->Tie("gear/oleo-"+std::to_string(contacts+k)+"/reaction-lbf",
-                                                   &patch,&OleoPatch::reaction);
-                }
+            for(int k=0;k<count;++k){
+                auto& patch=suspension[contacts+k];
+                patch.spring=strut(spec,i);
+                patch.parked=!setup.airborne;
+                exec.GetPropertyManager()->Tie("gear/oleo-"+std::to_string(contacts+k)+"/reaction-lbf",
+                                               &patch,&OleoPatch::reaction);
             }
             contacts+=count;
         }
@@ -231,7 +253,7 @@ struct Dynamics::Impl {
             int(exec.GetGroundReactions()->GetNumGearUnits())!=contacts)
             throw std::runtime_error("Unexpected powerplant or gear layout");
         for(int j=0;j<contacts;++j)
-            if(suspension[j].spring.bottom()>0.)
+            if(suspension[j].spring)
                 suspension[j].contact=exec.GetGroundReactions()->GetGearUnit(j);
         for (int i=0; i<engine_count; ++i) {
             auto* e=prop->GetEngine(i);
@@ -279,13 +301,17 @@ struct Dynamics::Impl {
         }
         // The longer nose strut on some tricycles raises the flight
         // datum on the ground. Derive the starting pitch from the actual
-        // tyre contacts. Subsequent attitude is free under ground loads.
+        // tyre contacts under the parked load, where each strut is short by
+        // its own travel. Subsequent attitude is free under ground loads.
         double stance=0.;
-        if(!setup.airborne && spec.leg_count==3 && supports[0].geometry && supports[1].geometry){
-            const auto& nose=*supports[0].geometry;
-            const auto& main=*supports[1].geometry;
-            const double rise=(main.axle.y-main.radius)-(nose.axle.y-nose.radius);
-            const double length=main.axle.z-nose.axle.z;
+        if(!setup.airborne && spec.leg_count==3){
+            const auto* nose=supports[0].geometry;
+            const auto* main=supports[1].geometry;
+            const auto low=[&](const GearLegData* leg,int i){
+                return (leg?leg->axle.y-leg->radius:-spec.gear_height_m)+parked_travel(spec,i);
+            };
+            const double rise=low(main,1)-low(nose,0);
+            const double length=(main?main->axle.z:spec.main_x_m)-(nose?nose->axle.z:spec.nose_x_m);
             if(length>0. && std::abs(rise)>1.e-6)stance=std::atan2(rise,length);
         }
         const Frame initial(setup.heading_deg,setup.airborne?setup.pitch_deg:stance*degrees,setup.airborne?setup.roll_deg:0.);
@@ -347,7 +373,7 @@ struct Dynamics::Impl {
         // The loaded tyres need a finite constraint solve to establish
         // their normal reactions and the first hydraulic reading.
         if(!setup.airborne){
-            if(!exec.Run())throw std::runtime_error("Ground support initialization failed");
+            if(!run())throw std::runtime_error("Ground support initialization failed");
             exec.Setsim_time(0.);
             read();
             return;
@@ -558,7 +584,7 @@ struct Dynamics::Impl {
         // Account for it exactly once at the same instant as a release.
         double inlet_mass=0.;
         for(int i=0;i<3;++i)inlet_mass+=exec.GetPropulsion()->GetTank(i)->GetContents()*pound;
-        if (!exec.Run()) throw std::runtime_error("Flight integration ended");
+        if (!run()) throw std::runtime_error("Flight integration ended");
         read();
         s.mass_kg-=inlet_mass-s.fuel_kg;
     }
@@ -625,8 +651,8 @@ struct Dynamics::Impl {
                 const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
                 leg={loaded?wheel->GetCompLen()*foot:0.,wheel->GetWheelRollVel()*foot,
                      loaded?std::abs(wheel->GetCompForce())*force:0.,loaded,wheel->GetSteerAngleDeg()*radians};
-                if(loaded && suspension[support.first].spring.bottom()>0.){
-                    const auto response=suspension[support.first].sample();
+                if(loaded){
+                    const auto& response=suspension[support.first].last;
                     leg.piston_m=response.piston_m;
                     leg.tyre_m=response.tyre_m;
                     leg.buffer_m=response.buffer_m;
@@ -648,8 +674,8 @@ struct Dynamics::Impl {
                 patch.compression_m=loaded?tyre->GetCompLen()*foot:0.;
                 patch.speed_mps=loaded?tyre->GetWheelRollVel()*foot:0.;
                 patch.load_n=loaded?std::abs(tyre->GetCompForce())*force:0.;
-                if(loaded && support.geometry->stroke>0.){
-                    const auto response=suspension[support.first+k].sample();
+                if(loaded){
+                    const auto& response=suspension[support.first+k].last;
                     leg.piston_m+=response.piston_m/support.count;
                     leg.tyre_m+=response.tyre_m/support.count;
                     leg.buffer_m+=response.buffer_m/support.count;

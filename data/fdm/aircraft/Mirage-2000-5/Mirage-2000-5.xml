@@ -91,7 +91,7 @@
       <location unit="IN">
         <x>-166.496063</x>
         <y>-4.291338583</y>
-        <z>-84.92125984</z>
+        <z>-89.21259843</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -109,7 +109,7 @@
       <location unit="IN">
         <x>-166.496063</x>
         <y>4.291338583</y>
-        <z>-84.92125984</z>
+        <z>-89.21259843</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -127,7 +127,7 @@
       <location unit="IN">
         <x>31.92913386</x>
         <y>-68.30708661</y>
-        <z>-84.92125984</z>
+        <z>-90.98425197</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -145,7 +145,7 @@
       <location unit="IN">
         <x>31.92913386</x>
         <y>68.30708661</y>
-        <z>-84.92125984</z>
+        <z>-90.98425197</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
