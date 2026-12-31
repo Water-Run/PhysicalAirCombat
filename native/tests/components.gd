@@ -25,10 +25,33 @@ func check(value:bool,why:String)->void:
     failed+=1
     push_error("Component check failed  "+why)
 
+# The launcher shows a mark per component. A shared placeholder tells
+# nothing apart, so every installed one needs its own shape.
+func _marks()->void:
+    # Loaded here: the launcher's scripts need the wording tables above first.
+    var parts:GDScript=load("res://launcher/parts.gd")
+    var seen:Dictionary={}
+    for row in REG.entries(REG.LANDSCAPE)+REG.entries(REG.AIRCRAFT):
+        if row.state==GONE:continue
+        var mark:Texture2D=parts.outline(row,400)
+        check(mark!=null,row.key+" has its own outline")
+        if mark==null:continue
+        var image:=mark.get_image()
+        image.clear_mipmaps()
+        var solid:=0
+        for y in range(0,image.get_height(),4):
+            for x in range(0,image.get_width(),4):solid+=int(image.get_pixel(x,y).a>.5)
+        var share:=solid*16./(image.get_width()*image.get_height())
+        check(share>.03 and share<.9,row.key+" outline is neither empty nor a filled box")
+        var print_:=hash(image.get_data())
+        check(not seen.has(print_),"%s looks like %s"%[row.key,seen.get(print_,"")])
+        seen[print_]=row.key
+
 func _initialize()->void:
     top=ProjectSettings.globalize_path("user://component-test-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()])
     _seats()
     _words()
+    _marks()
     _fixtures()
     _states()
     _gate()
