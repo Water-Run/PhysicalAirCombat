@@ -68,12 +68,13 @@ class Register(unittest.TestCase):
         self.assertIn("missing entry carries", errors)
 
     def test_locations(self):
-        self.table(self.row("A", "4.7", used="src/a.cpp:2"), self.row("B", "4.7", used="src/a.cpp:90"),
-                   self.row("C", "6", used="src/b.cpp:1"), self.row("C", "6"))
+        self.table(self.row("A", "4.7", used="src/a.cpp#two"), self.row("B", "4.7", used="src/a.cpp#tw"),
+                   self.row("C", "6", used="src/b.cpp#two"), self.row("C", "6", used="src/a.cpp:2"))
         errors = run("check", self.root)[1]
-        self.assertNotIn("a.cpp:2 is past", errors)
-        self.assertIn("a.cpp:90 is past", errors)
+        self.assertNotIn("contains 'two'", errors)
+        self.assertIn("a.cpp no longer contains 'tw'", errors)
         self.assertIn("src/b.cpp does not exist", errors)
+        self.assertIn("a.cpp:2 is a line number", errors)
         self.assertIn("already given", errors)
 
     def test_ratchet(self):

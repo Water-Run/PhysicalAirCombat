@@ -66,9 +66,18 @@ def field(document, path):
     return document
 
 
+def named(identifier, text):
+    """Whether the code holds this identifier, not merely as part of a longer word."""
+    if not identifier:
+        return False
+    before = r"(?<!\w)" if re.match(r"\w", identifier) else ""
+    after = r"(?!\w)" if re.search(r"\w$", identifier) else ""
+    return re.search(before+re.escape(identifier)+after, text) is not None
+
+
 def validate(rows, root):
     """Format, provenance, and agreement with the data the program reads."""
-    faults, seen, lines, documents = [], {}, {}, {}
+    faults, seen, texts, documents = [], {}, {}, {}
     for r in rows:
         where, key = r["where"], (r["aircraft"], r["system"], r["item"])
         if not all(key):
@@ -87,11 +96,13 @@ def validate(rows, root):
             if r["kind"] != "unsourced" and not r["source"]:
                 faults.append(f"{where}: {r['kind']} without a source")
         for use in filter(None, re.split(r"\s*;\s*", r["used_by"])):
-            name, mark, rest = use.partition("#") if "#" in use else use.partition(":")
+            name, mark, rest = use.partition("#")
             path = root/name
-            if not path.is_file():
+            if re.search(r":\d+$", name):
+                faults.append(f"{where}: {use} is a line number, which drifts. Write file#identifier")
+            elif not path.is_file():
                 faults.append(f"{where}: {name} does not exist")
-            elif mark == "#":
+            elif mark and path.suffix == ".json" and not rest.startswith('"'):
                 if name not in documents:
                     documents[name] = json.loads(path.read_text("utf8"))
                 document = documents[name]
@@ -103,11 +114,11 @@ def validate(rows, root):
                     continue
                 if r["value"] and not same(number(r["value"]), live):
                     faults.append(f"{where}: table says {r['value']}, {use} holds {json.dumps(live)[:80]}")
-            elif rest:
-                if name not in lines:
-                    lines[name] = path.read_text("utf8", errors="replace").count("\n")+1
-                if int(re.match(r"\d*", rest)[0] or 0) > lines[name]:
-                    faults.append(f"{where}: {use} is past the end of the file")
+            elif mark:
+                if name not in texts:
+                    texts[name] = path.read_text("utf8", errors="replace")
+                if not named(rest, texts[name]):
+                    faults.append(f"{where}: {name} no longer contains {rest!r}")
     return faults
 
 

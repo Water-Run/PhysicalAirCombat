@@ -1,313 +1,313 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
-F-20,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-20,gun,muzzle,"[0.193, 0.099, -5.6113]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-20,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-20,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-20,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-20,gun,muzzle,"[0.193, 0.099, -5.6113]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-20,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-20,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-20,gun,model,20 mm,,published,https://man.fas.org/dod-101/sys/ac/f-20.htm,,两门在机头，型号与备弹待查
 F-20,gun,count,2,门,published,https://man.fas.org/dod-101/sys/ac/f-20.htm,,
-F-5E,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-5E,gun,muzzle,"[0.193, 0.099, -5.8133]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-5E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-5E,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-5E,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-5E,gun,muzzle,"[0.193, 0.099, -5.8133]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-5E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-5E,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-5E,gun,model,M39A2 20 mm,,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 272、275 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,两门合计 560 发
 F-5E,gun,count,2,门,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 272、275 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 F-5E,gun,rounds_reference,560,发,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 272、275 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,程序现用 450，待改
-MiG-29A,gun,rounds,150,发,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,src/stores.cpp:191,
-MiG-29A,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-29A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-29A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-29A,gun,rounds,150,发,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-29A,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-29A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-29A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-29A,gun,model,GSh-301 30 mm,,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,,左翼根边条
 MiG-29A,gun,count,1,门,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,,
-F-100D,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-100D,gun,muzzle,"[0.193, 0.099, -6.538]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-100D,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-100D,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-100D,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-100D,gun,muzzle,"[0.193, 0.099, -6.538]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-100D,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-100D,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-100D,gun,model,,,missing,,,
 F-100D,gun,count,,门,missing,,,
-F-104G,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-104G,gun,muzzle,"[0.193, 0.099, -6.5974]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-104G,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-104G,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-104G,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-104G,gun,muzzle,"[0.193, 0.099, -6.5974]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-104G,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-104G,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-104G,gun,model,,,missing,,,
 F-104G,gun,count,,门,missing,,,
-F-105D,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-105D,gun,muzzle,"[0.193, 0.099, -7.7735]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-105D,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-105D,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-105D,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-105D,gun,muzzle,"[0.193, 0.099, -7.7735]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-105D,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-105D,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-105D,gun,model,,,missing,,,
 F-105D,gun,count,,门,missing,,,
-F-111F,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-111F,gun,muzzle,"[0.193, 0.099, -8.8704]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-111F,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-111F,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-111F,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-111F,gun,muzzle,"[0.193, 0.099, -8.8704]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-111F,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-111F,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-111F,gun,model,,,missing,,,
 F-111F,gun,count,,门,missing,,,
-F-15C,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-15C,gun,muzzle,"[0.193, 0.099, -7.6982]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-15C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-15C,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-15C,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-15C,gun,muzzle,"[0.193, 0.099, -7.6982]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-15C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-15C,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-15C,gun,model,M61A1 20 mm,,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,右翼根，进气口后方，见 https://www.gd-ots.com/wp-content/uploads/2017/11/F-15E.pdf 。射速可选 4000
 F-15C,gun,count,1,门,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,
 F-15C,gun,rounds_reference,940,发,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,程序现用 450，待改
 F-15C,gun,rate_reference,6000,发/min,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,
-F-16C,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-16C,gun,muzzle,"[0.193, 0.099, -5.9519]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-16C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-16C,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-16C,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-16C,gun,muzzle,"[0.193, 0.099, -5.9519]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-16C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-16C,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-16C,gun,model,,,missing,,,
 F-16C,gun,count,,门,missing,,,
-F-14B,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-14B,gun,muzzle,"[0.193, 0.099, -7.5755]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-14B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-14B,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-14B,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-14B,gun,muzzle,"[0.193, 0.099, -7.5755]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-14B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-14B,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-14B,gun,model,,,missing,,,
 F-14B,gun,count,,门,missing,,,
-F-4E,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-4E,gun,muzzle,"[0.193, 0.099, -7.6032]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-4E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-4E,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-4E,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-4E,gun,muzzle,"[0.193, 0.099, -7.6032]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-4E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-4E,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-4E,gun,model,,,missing,,,
 F-4E,gun,count,,门,missing,,,
-F-5A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-5A,gun,muzzle,"[0.193, 0.099, -5.666]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-5A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-5A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-5A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-5A,gun,muzzle,"[0.193, 0.099, -5.666]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-5A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-5A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-5A,gun,model,,,missing,,,
 F-5A,gun,count,,门,missing,,,
-A-7E,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-A-7E,gun,muzzle,"[0.193, 0.099, -5.5678]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-A-7E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-A-7E,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+A-7E,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+A-7E,gun,muzzle,"[0.193, 0.099, -5.5678]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+A-7E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+A-7E,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 A-7E,gun,model,,,missing,,,
 A-7E,gun,count,,门,missing,,,
-A-4E,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-A-4E,gun,muzzle,"[0.193, 0.099, -4.8391]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-A-4E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-A-4E,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+A-4E,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+A-4E,gun,muzzle,"[0.193, 0.099, -4.8391]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+A-4E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+A-4E,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 A-4E,gun,model,,,missing,,,
 A-4E,gun,count,,门,missing,,,
-A-10A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-A-10A,gun,muzzle,"[0.193, 0.099, -6.439]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-A-10A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-A-10A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+A-10A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+A-10A,gun,muzzle,"[0.193, 0.099, -6.439]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+A-10A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+A-10A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 A-10A,gun,model,,,missing,,,
 A-10A,gun,count,,门,missing,,,
-B-36J,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-B-36J,gun,muzzle,"[0.193, 0.099, -19.5624]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-B-36J,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-B-36J,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+B-36J,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+B-36J,gun,muzzle,"[0.193, 0.099, -19.5624]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+B-36J,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+B-36J,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 B-36J,gun,model,,,missing,,,
 B-36J,gun,count,,门,missing,,,
-B-47E,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-B-47E,gun,muzzle,"[0.193, 0.099, -12.9136]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-B-47E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-B-47E,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+B-47E,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+B-47E,gun,muzzle,"[0.193, 0.099, -12.9136]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+B-47E,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+B-47E,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 B-47E,gun,model,,,missing,,,
 B-47E,gun,count,,门,missing,,,
-B-52H,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-B-52H,gun,muzzle,"[0.193, 0.099, -19.21]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-B-52H,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-B-52H,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+B-52H,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+B-52H,gun,muzzle,"[0.193, 0.099, -19.21]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+B-52H,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+B-52H,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 B-52H,gun,model,,,missing,,,
 B-52H,gun,count,,门,missing,,,
-B-1B,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-B-1B,gun,muzzle,"[0.193, 0.099, -17.622]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-B-1B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-B-1B,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+B-1B,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+B-1B,gun,muzzle,"[0.193, 0.099, -17.622]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+B-1B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+B-1B,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 B-1B,gun,model,,,missing,,,
 B-1B,gun,count,,门,missing,,,
-U-2S,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-U-2S,gun,muzzle,"[0.193, 0.099, -7.6032]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-U-2S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-U-2S,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+U-2S,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+U-2S,gun,muzzle,"[0.193, 0.099, -7.6032]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+U-2S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+U-2S,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 U-2S,gun,model,,,missing,,,
 U-2S,gun,count,,门,missing,,,
-SR-71A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-SR-71A,gun,muzzle,"[0.193, 0.099, -12.965]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-SR-71A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-SR-71A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+SR-71A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+SR-71A,gun,muzzle,"[0.193, 0.099, -12.965]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+SR-71A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+SR-71A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 SR-71A,gun,model,,,missing,,,
 SR-71A,gun,count,,门,missing,,,
-F-117A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-117A,gun,muzzle,"[0.193, 0.099, -7.9556]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-117A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-117A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-117A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-117A,gun,muzzle,"[0.193, 0.099, -7.9556]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-117A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-117A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-117A,gun,model,,,missing,,,
 F-117A,gun,count,,门,missing,,,
-MiG-21bis,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-21bis,gun,muzzle,"[0.193, 0.099, -5.8212]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-21bis,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-21bis,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-21bis,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-21bis,gun,muzzle,"[0.193, 0.099, -5.8212]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-21bis,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-21bis,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-21bis,gun,model,,,missing,,,
 MiG-21bis,gun,count,,门,missing,,,
-Su-15TM,gun,rounds,0,发,unsourced,,src/stores.cpp:191,没有内置机炮
-Su-27S,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Su-27S,gun,muzzle,"[0.193, 0.099, -8.6882]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Su-27S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Su-27S,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Su-15TM,gun,rounds,0,发,unsourced,,"src/stores.cpp#a.id==""MiG-29A""?150:450",没有内置机炮
+Su-27S,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Su-27S,gun,muzzle,"[0.193, 0.099, -8.6882]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Su-27S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Su-27S,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Su-27S,gun,model,,,missing,,,
 Su-27S,gun,count,,门,missing,,,
-MiG-23MLD,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-23MLD,gun,muzzle,"[0.193, 0.099, -6.6132]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-23MLD,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-23MLD,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-23MLD,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-23MLD,gun,muzzle,"[0.193, 0.099, -6.6132]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-23MLD,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-23MLD,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-23MLD,gun,model,,,missing,,,
 MiG-23MLD,gun,count,,门,missing,,,
-MiG-25PD,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-25PD,gun,muzzle,"[0.193, 0.099, -9.4327]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-25PD,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-25PD,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-25PD,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-25PD,gun,muzzle,"[0.193, 0.099, -9.4327]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-25PD,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-25PD,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-25PD,gun,model,,,missing,,,
 MiG-25PD,gun,count,,门,missing,,,
-MiG-31B,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-31B,gun,muzzle,"[0.193, 0.099, -8.9852]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-31B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-31B,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-31B,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-31B,gun,muzzle,"[0.193, 0.099, -8.9852]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-31B,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-31B,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-31B,gun,model,,,missing,,,
 MiG-31B,gun,count,,门,missing,,,
-MiG-27K,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-27K,gun,muzzle,"[0.193, 0.099, -6.7637]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-27K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-27K,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-27K,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-27K,gun,muzzle,"[0.193, 0.099, -6.7637]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-27K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-27K,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-27K,gun,model,,,missing,,,
 MiG-27K,gun,count,,门,missing,,,
-MiG-35S,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-35S,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-35S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-35S,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-35S,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-35S,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-35S,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-35S,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-35S,gun,model,,,missing,,,
 MiG-35S,gun,count,,门,missing,,,
-Tu-95MS,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Tu-95MS,gun,muzzle,"[0.193, 0.099, -19.4555]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Tu-95MS,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Tu-95MS,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Tu-95MS,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Tu-95MS,gun,muzzle,"[0.193, 0.099, -19.4555]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Tu-95MS,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Tu-95MS,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Tu-95MS,gun,model,,,missing,,,
 Tu-95MS,gun,count,,门,missing,,,
-Tu-22K,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Tu-22K,gun,muzzle,"[0.193, 0.099, -16.4736]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Tu-22K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Tu-22K,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Tu-22K,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Tu-22K,gun,muzzle,"[0.193, 0.099, -16.4736]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Tu-22K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Tu-22K,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Tu-22K,gun,model,,,missing,,,
 Tu-22K,gun,count,,门,missing,,,
-Tu-22M3,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Tu-22M3,gun,muzzle,"[0.193, 0.099, -16.8142]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Tu-22M3,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Tu-22M3,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Tu-22M3,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Tu-22M3,gun,muzzle,"[0.193, 0.099, -16.8142]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Tu-22M3,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Tu-22M3,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Tu-22M3,gun,model,,,missing,,,
 Tu-22M3,gun,count,,门,missing,,,
-Mirage-2000C,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Mirage-2000C,gun,muzzle,"[0.193, 0.099, -5.6866]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Mirage-2000C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Mirage-2000C,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Mirage-2000C,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Mirage-2000C,gun,muzzle,"[0.193, 0.099, -5.6866]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Mirage-2000C,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Mirage-2000C,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Mirage-2000C,gun,model,,,missing,,,
 Mirage-2000C,gun,count,,门,missing,,,
-F-CK-1A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-CK-1A,gun,muzzle,"[0.193, 0.099, -5.6272]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-CK-1A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-CK-1A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-CK-1A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-CK-1A,gun,muzzle,"[0.193, 0.099, -5.6272]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-CK-1A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-CK-1A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-CK-1A,gun,model,M61A1 20 mm,,fitted,https://www.airvectors.net/avf16_4.html,,只读到检索摘要，原页已失效，备弹待核
 F-CK-1A,gun,count,1,门,fitted,https://www.airvectors.net/avf16_4.html,,
 F-CK-1A,gun,rounds_reference,515,发,fitted,https://www.airvectors.net/avf16_4.html,,程序现用 450，待改
-J-7G,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-J-7G,gun,muzzle,"[0.193, 0.099, -5.8945]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-J-7G,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-J-7G,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+J-7G,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+J-7G,gun,muzzle,"[0.193, 0.099, -5.8945]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+J-7G,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+J-7G,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 J-7G,gun,model,,,missing,,,
 J-7G,gun,count,,门,missing,,,
-J-8I,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-J-8I,gun,muzzle,"[0.193, 0.099, -8.5219]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-J-8I,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-J-8I,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+J-8I,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+J-8I,gun,muzzle,"[0.193, 0.099, -8.5219]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+J-8I,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+J-8I,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 J-8I,gun,model,,,missing,,,
 J-8I,gun,count,,门,missing,,,
-J-8II-PC,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-J-8II-PC,gun,muzzle,"[0.193, 0.099, -8.5496]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-J-8II-PC,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-J-8II-PC,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+J-8II-PC,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+J-8II-PC,gun,muzzle,"[0.193, 0.099, -8.5496]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+J-8II-PC,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+J-8II-PC,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 J-8II-PC,gun,model,,,missing,,,
 J-8II-PC,gun,count,,门,missing,,,
-J-10A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-J-10A,gun,muzzle,"[0.193, 0.099, -6.5063]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-J-10A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-J-10A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+J-10A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+J-10A,gun,muzzle,"[0.193, 0.099, -6.5063]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+J-10A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+J-10A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 J-10A,gun,model,,,missing,,,外形注释写 30-1 型 30 mm，与网上常见的 23-2 型说法不符，待查
 J-10A,gun,count,,门,missing,,,
-J-12,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-J-12,gun,muzzle,"[0.193, 0.099, -4.2214]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-J-12,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-J-12,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+J-12,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+J-12,gun,muzzle,"[0.193, 0.099, -4.2214]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+J-12,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+J-12,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 J-12,gun,model,,,missing,,,
 J-12,gun,count,,门,missing,,,
-Q-5A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Q-5A,gun,muzzle,"[0.193, 0.099, -6.1974]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Q-5A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Q-5A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Q-5A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Q-5A,gun,muzzle,"[0.193, 0.099, -6.1974]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Q-5A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Q-5A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Q-5A,gun,model,,,missing,,,
 Q-5A,gun,count,,门,missing,,,
-JH-7A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-JH-7A,gun,muzzle,"[0.193, 0.099, -8.8387]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-JH-7A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-JH-7A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+JH-7A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+JH-7A,gun,muzzle,"[0.193, 0.099, -8.8387]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+JH-7A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+JH-7A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 JH-7A,gun,model,,,missing,,,
 JH-7A,gun,count,,门,missing,,,
-H-5,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-H-5,gun,muzzle,"[0.193, 0.099, -6.9894]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-H-5,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-H-5,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+H-5,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+H-5,gun,muzzle,"[0.193, 0.099, -6.9894]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+H-5,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+H-5,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 H-5,gun,model,,,missing,,,
 H-5,gun,count,,门,missing,,,
-H-6K,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-H-6K,gun,muzzle,"[0.193, 0.099, -13.7808]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-H-6K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-H-6K,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+H-6K,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+H-6K,gun,muzzle,"[0.193, 0.099, -13.7808]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+H-6K,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+H-6K,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 H-6K,gun,model,,,missing,,,
 H-6K,gun,count,,门,missing,,,
-H-6N,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-H-6N,gun,muzzle,"[0.193, 0.099, -13.7808]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-H-6N,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-H-6N,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+H-6N,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+H-6N,gun,muzzle,"[0.193, 0.099, -13.7808]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+H-6N,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+H-6N,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 H-6N,gun,model,,,missing,,,
 H-6N,gun,count,,门,missing,,,
-F-2A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-F-2A,gun,muzzle,"[0.193, 0.099, -6.1459]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-F-2A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-F-2A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+F-2A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+F-2A,gun,muzzle,"[0.193, 0.099, -6.1459]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+F-2A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+F-2A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 F-2A,gun,model,,,missing,,,
 F-2A,gun,count,,门,missing,,,
-Su-17M4,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Su-17M4,gun,muzzle,"[0.193, 0.099, -7.5343]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Su-17M4,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Su-17M4,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Su-17M4,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Su-17M4,gun,muzzle,"[0.193, 0.099, -7.5343]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Su-17M4,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Su-17M4,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Su-17M4,gun,model,,,missing,,,
 Su-17M4,gun,count,,门,missing,,,
-Su-22M4,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Su-22M4,gun,muzzle,"[0.193, 0.099, -7.5343]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Su-22M4,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Su-22M4,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Su-22M4,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Su-22M4,gun,muzzle,"[0.193, 0.099, -7.5343]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Su-22M4,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Su-22M4,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Su-22M4,gun,model,,,missing,,,
 Su-22M4,gun,count,,门,missing,,,
-MiG-29M,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-MiG-29M,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-MiG-29M,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-MiG-29M,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+MiG-29M,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+MiG-29M,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+MiG-29M,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+MiG-29M,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 MiG-29M,gun,model,,,missing,,,
 MiG-29M,gun,count,,门,missing,,,
-FA-18A,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-FA-18A,gun,muzzle,"[0.193, 0.099, -6.7597]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-FA-18A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-FA-18A,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+FA-18A,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+FA-18A,gun,muzzle,"[0.193, 0.099, -6.7597]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+FA-18A,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+FA-18A,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 FA-18A,gun,model,,,missing,,,
 FA-18A,gun,count,,门,missing,,,
-Lightning-F6,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Lightning-F6,gun,muzzle,"[0.193, 0.099, -6.6686]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Lightning-F6,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Lightning-F6,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Lightning-F6,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Lightning-F6,gun,muzzle,"[0.193, 0.099, -6.6686]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Lightning-F6,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Lightning-F6,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Lightning-F6,gun,model,,,missing,,,
 Lightning-F6,gun,count,,门,missing,,,
-Mirage-2000-5,gun,rounds,450,发,shared,程序默认值,src/stores.cpp:191,
-Mirage-2000-5,gun,muzzle,"[0.193, 0.099, -5.6866]",m,shared,全机队同一公式，长度×0.396,src/stores.cpp:430,右、上、后，相对重心
-Mirage-2000-5,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp:434,
-Mirage-2000-5,gun,muzzle_speed,641,m/s,shared,程序常数,src/stores.cpp:430,
+Mirage-2000-5,gun,rounds,450,发,shared,程序默认值,"src/stores.cpp#a.id==""MiG-29A""?150:450",
+Mirage-2000-5,gun,muzzle,"[0.193, 0.099, -5.6866]",m,shared,全机队同一公式，长度×0.396,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",右、上、后，相对重心
+Mirage-2000-5,gun,rate,2118,发/min,shared,程序常数，每 0.085 s 三发,src/stores.cpp#v.release_wait=.085,
+Mirage-2000-5,gun,muzzle_speed,641,m/s,shared,程序常数,"src/stores.cpp#ori.world({.193,.099,-a.spec.length_m*.396})",
 Mirage-2000-5,gun,model,DEFA 554 30 mm,,published,https://en.wikipedia.org/wiki/DEFA_cannon,,每门 125 发。低速档 1100 或 1200，来源不一
 Mirage-2000-5,gun,count,2,门,published,https://en.wikipedia.org/wiki/DEFA_cannon,,
 Mirage-2000-5,gun,rounds_reference,250,发,published,https://en.wikipedia.org/wiki/DEFA_cannon,,程序现用 450，待改
