@@ -913,18 +913,23 @@ void recovered_airloads(){
     constexpr Turn cases[]={{0.,false},{8.,false},{18.,true},{-18.,true},{20.,true}};
     for(const auto [spin,released]:cases){
         double first=-1.;
-        for(int hz:{120,480,720}){
+        // 540 Hz is the live clock and no divisor of the lattice interval.
+        for(int hz:{120,480,540,720}){
             set_physics_hz(hz);
             auto f=steady();
             f.r_rad_s=spin;
             Structure hull(spec);
             Structure::AirLoads flow;
-            double when=-1.;
+            double when=-1.,worn=0.;
             for(int i=0;i<hz/2;++i){
                 hull.residual(f,{},flow);
                 const auto& fin=hull.part(FinL);
                 if(!i)check(std::abs(fin.applied_load.x-fin.mass*spin*spin*(fin.center.x-f.mass_center.x))<1.e-6,
                             "centripetal demand did not follow the mass centre");
+                // Past the loading transient the demand is constant. No
+                // turning point may be left to count at any tie.
+                if(i+1==hz/8)worn=hull.cycle_damage(Tail);
+                if(i+1==hz*3/8)check(hull.cycle_damage(Tail)-worn<.001,"steady rotation counted as reversed fatigue cycles");
                 if(fin.detached){when=(i+1.)/hz;break;}
             }
             check(hull.part(FinL).detached==released,"rotation load lost on residual body");

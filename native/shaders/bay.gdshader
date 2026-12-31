@@ -55,5 +55,6 @@ void fragment(){
     METALLIC=.168;
     ROUGHNESS=.68-.097*satin+.054*glare;
     SPECULAR=.173;
-    EMISSION=vec3(.005,.009,.016)+satin*vec3(.011,.013,.016)*(1.-shadow);
+    // Bounce from the lamps of the hall. Concrete outdoors only has the sky.
+    EMISSION=apron?vec3(0.):vec3(.005,.009,.016)+satin*vec3(.011,.013,.016)*(1.-shadow);
 }

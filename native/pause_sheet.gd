@@ -8,6 +8,7 @@ const PLAN=preload("res://home.gd")
 const VIEW=preload("res://inspection.gd")
 const PILOT_STATUS=preload("res://pilot_status.gd")
 const HISTORY=preload("res://flight_history.gd")
+const ZONES=preload("res://ephemeris.gd")
 const INTERESTS:=["自动","飞行","机体","动力","导航","天气","机组"]
 var history:HISTORY
 var scene:Node
@@ -262,7 +263,7 @@ func _telemetry()->void:
     var p:Dictionary=packet.state
     last_update=float(p.time)
     var w:=stats.size.x
-    var local:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(p.get("environmentTime",p.time)),86400.))
+    var local:=HISTORY.stamp(fposmod(ZONES.wall_seconds(float(mission.hour),model.fields[int(mission.runway)])+float(p.get("environmentTime",p.time)),86400.))
     var weather:=str(PLAN.WEATHER[int(mission.weather)])
     var quality:=float(p.get("integrity",packet.own.get("integrity",1.)))
     var damage:="结构完整" if int(p.broken)==0 and quality>.9999 else "%.1f %%  /  %d 断裂"%[quality*100.,int(p.broken)]
@@ -384,7 +385,7 @@ func _overview()->void:
         dot.add_theme_stylebox_override("normal",C.rect(Color.TRANSPARENT,0.))
         C.divider(dot,3.,5.,11.,4.,C.PALE if interest==i else C.RULE)
     var rows:Array=[]
-    var current:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(s.get("environmentTime",s.time)),86400.))
+    var current:=HISTORY.stamp(fposmod(ZONES.wall_seconds(float(mission.hour),model.fields[int(mission.runway)])+float(s.get("environmentTime",s.time)),86400.))
     if attention==2:
         var part:=int(verdict.get("primary",alert if alert>=0 and alert<VIEW.CREW else -1))
         var btn:=C.button(overview,"",0.,48.,w,h-54.,_jump_to.bind(part),"dark","")

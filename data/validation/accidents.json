@@ -1,0 +1,19 @@
+{
+  "about": "Recorded in-flight structural failures used by tests/accident_checks.cpp. 'input' is applied to the model, 'record' is compared with its output, 'gap' lists what the comparison leaves out. Values without a primary source are marked.",
+  "cases": {
+    "china-airlines-006": {
+      "aircraft": "Boeing 747SP-09 N4522V", "model": "B747-400 wing sized with the certified 747SP masses",
+      "source": "NTSB AAR-86/03", "url": "https://rvs-bi.de/publications/Incidents/DOCS/ComAndRep/ChinaAir/AAR8603.html",
+      "input": {"mass_kg": 199580, "peak_g": [4.8, 5.1]},
+      "record": {"wings_retained": true, "tip_set_in": [2, 3], "set_within_tolerance": true},
+      "gap": ["No 747SP in the fleet, so span and section are those of the 747-400.", "The report gives the peaks only. Pulse length and fuel on board are assumed and varied.", "Loss of the outer stabilisers and gear doors is not compared."]
+    },
+    "tu-154m-101": {
+      "aircraft": "Tu-154M 101", "model": "Tu-154",
+      "source": "Interstate Aviation Committee, final report", "url": "https://www.skybrary.aero/sites/default/files/bookshelf/1433.pdf",
+      "input": {"mass_kg": 78600, "tas_mps": 75.6, "flap_deg": 36, "gear_down": true, "lost_panel_m": 6.5},
+      "record": {"over_90_deg_by_m": 221, "ground_contact_m": 336, "bank_at_contact_deg": [200, 210], "seconds": [3, 6]},
+      "gap": ["Polish commissions dispute the cause of the wing loss. Only path and bank are used.", "Speed is the 145 kt (about 270 km/h) indicated value the report gives at about 15 m, before the wing loss.", "Ground effect, tree strikes and the later stabiliser damage are absent.", "Distances run from the birch at 244 m to 465 m and 580 m after the first impact."]
+    }
+  }
+}

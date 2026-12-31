@@ -81,4 +81,6 @@ func _draw()->void:
 
 func read(hud:Control)->void:
     fields_mask=int(hud.settings.strip_fields)
-    assign(hud.state,hud.p,hud.camera.view,hud.mission.hour,int(hud.settings.get("units",0)))
+    # Wall clock of the departure airport, as on the plan and pause pages.
+    var origin:Dictionary=hud.map.fields[int(hud.mission.runway)] if hud.map!=null else {}
+    assign(hud.state,hud.p,hud.camera.view,preload("res://ephemeris.gd").wall_seconds(hud.mission.hour,origin)/3600.,int(hud.settings.get("units",0)))

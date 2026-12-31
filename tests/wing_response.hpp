@@ -63,6 +63,42 @@ inline void pierce(Structure& frame,int side,int row,int kept,bool single){
     if(!single && sheet.hole(row,kept))throw std::runtime_error("missing prescribed ligament");
 }
 
+inline void check(bool value,const char* text){if(!value)throw std::runtime_error(text);}
+
+// A measured transverse boundary is input to the experiment. Use the
+// ordinary material grid and connectivity pass to remove the strip,
+// without giving the rigid body an arbitrary collision impulse. Preparation
+// work is external to the free-flight energy ledger and is reported apart.
+inline double prepare(Structure& frame,int side,double station){
+    const auto& plan=frame.spec().plan;
+    check(station>plan.ribs[0].span && station<plan.ribs[plan.count-1].span,"station outside the wing");
+    int row=1;
+    for(int i=2;i<span_cells;++i)
+        if(std::abs(edge(plan,i)-station)<std::abs(edge(plan,row)-station))row=i;
+    const int part=(row<span_cells/2?RootL:WingL)+side;
+    const double spacing=edge(plan,row+1)-edge(plan,row);
+    const auto rib=plan.at(edge(plan,row)+.5*spacing);
+    const auto& panel=frame.wing_state(side);
+    double supplied=0.;
+    for(int j=0;j<depth_cells;++j){
+        const auto rest=rib.point(side,(j+.5)/depth_cells);
+        const auto at=rest+panel.offset(plan,rest);
+        constexpr double pulse=14000.;
+        for(int pass=0;pass<180 && !panel.hole(row,j);++pass){
+            frame.crush(part,at,{},.081,pulse,row/5);
+            supplied+=pulse;
+        }
+        check(panel.hole(row,j),"incomplete initial material boundary");
+    }
+    int outer=-1;
+    for(int i=0;i<span_cells;++i)for(int j=0;j<depth_cells;++j)
+        if(!panel.hole(i,j))outer=i;
+    const double end=edge(plan,outer+1);
+    check(std::abs(end-station)<=.5*spacing+1.e-6,"excess loss beyond the initial transverse strip");
+    std::cerr<<"initial edge "<<end<<" m, spacing "<<spacing<<" m, preparation "<<supplied<<" J\n";
+    return end;
+}
+
 using Cut=double (*)(Structure&,int,double);
 
 inline void run(Terrain& terrain,const Mission& mission,std::string_view trial,double seconds,

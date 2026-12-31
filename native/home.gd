@@ -21,6 +21,8 @@ const PLACES:=[["福州 · 闽江",26.042,119.302,870.],["长乐 · 海岸",25.9
 const LABELS=preload("res://designations.gd")
 const RIG=preload("res://rig.gd")
 const FIT=preload("res://loadout.gd")
+const MAPS=preload("res://map_packages.gd")
+const ZONES=preload("res://ephemeris.gd")
 var runtime:RefCounted
 var manual_item:=0
 var inspection:=0
@@ -111,6 +113,14 @@ var language_open:=false
 const CARD_INFO=preload("res://performance_card.gd")
 var performance:CARD_INFO
 var mode_buttons:Array[Button]=[]
+# The components page shows either airframes or installed maps. The airframe,
+# its view and its display mode stay as they were while maps are open.
+var showing_maps:=false
+var map_index:=0
+var map_field:=-1
+var map_layer:=1
+var map_view:Control
+var map_rows:Dictionary={}
 var fuel_slider:HSlider
 var fuel_kg:LineEdit
 var fuel_caption:Label
@@ -334,6 +344,7 @@ func _select_model(id:String)->void:
     if map_selected:
         redraw_page()
         return
+    showing_maps=false
     model=id
     if section in [0,6] and config.aircraft!=id:
         config.aircraft=id
@@ -1208,10 +1219,154 @@ func update_stand(data:Dictionary)->void:
     var text_:="翼尖   左 %+.1f   右 %+.1f mm"%delta
     if tip_readout.text!=text_:tip_readout.text=text_
 
+func shows_airframe()->bool:
+    return section in [0,2,6,7] and not (section==2 and showing_maps)
+
+func _component_kind(maps:bool)->void:
+    if maps==showing_maps:return
+    showing_maps=maps
+    redraw_page()
+    preview.emit(model,display)
+
+func _component_tabs(x:float,w:float)->void:
+    var counts:=[catalog.size(),MAPS.installed(bay.data_root).size()]
+    var each:=minf(126.,(w-120.)*.5)
+    for i in 2:
+        var active:=showing_maps==(i==1)
+        var tab:=C.button(page,"%s  %d"%[["机型","地图"][i],counts[i]],x+w-(2-i)*(each+3.)+3.,92.,each,42.,
+            _component_kind.bind(i==1),"selected" if active else "default",["plane","map"][i],16)
+        tab.name=["AircraftParts","MapParts"][i]
+        tab.set_meta("count",counts[i])
+
+func _map_place(runway:int)->void:
+    # Move the open chart instead of rebuilding its transport and name layers.
+    map_field=runway
+    for id in map_rows:
+        if is_instance_valid(map_rows[id]):C.skin(map_rows[id],"selected" if id==fields[runway].id else "default")
+    if not is_instance_valid(map_view):return
+    map_view.geo.set_origin([fields[runway].lat,fields[runway].lon,0.])
+    map_view.overview=false
+    map_view.span=118000.
+    map_view.sync({"atlas_only":true,"state":{},"selected_runway":runway})
+    map_view.recenter()
+
+func _map_choice()->Dictionary:
+    var maps:=MAPS.installed(bay.data_root)
+    return maps[clampi(map_index,0,maps.size()-1)] if not maps.is_empty() else {}
+
+# Airport rows start from the flight plan's strip and do not write to it.
+func _map_runway(places:Array)->int:
+    for wanted in [map_field,int(config.runway)]:
+        if wanted<0 or wanted>=fields.size():continue
+        for row in places:
+            if row.id==fields[wanted].id:return wanted if wanted==int(config.runway) else int(row.runway)
+    return int(places[0].runway) if not places.is_empty() else -1
+
+func _map_parts()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    var maps:=MAPS.installed(bay.data_root)
+    _title("组件",x,88,w)
+    _component_tabs(x,w)
+    C.label(page,"%02d   /   已装载地图"%maps.size(),x,158,w,30,16,C.MUTED,2)
+    primary=C.button(page,"返回飞行计划",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+    if maps.is_empty():
+        var none:=C.label(page,"没有可用的地图数据",x,204.,w,60.,18,C.MUTED)
+        none.name="NoMaps"
+        return
+    var y:=204.
+    for i in maps.size():
+        var item:=C.button(page,maps[i].name,x,y,w,51.,func():
+            map_index=i
+            map_field=-1
+            redraw_page(),"selected" if i==map_index else "default","checkmark" if i==map_index else "map",17)
+        item.name="Map_"+str(maps[i].id)
+        item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        item.tooltip_text=MAPS.extent(maps[i])
+        y+=54.
+    var map:=_map_choice()
+    var places:=MAPS.airports(map,fields)
+    var strips:=0
+    for row in places:strips+=int(row.runways)
+    C.label(page,MAPS.extent(map),x,y+6.,w,26.,15,C.INK,2).name="MapExtent"
+    var facts:=["%d 个机场"%places.size(),"%d 条跑道"%strips]
+    if int(map.regions)>0:facts.append("%d 个地景分区"%int(map.regions))
+    var summary:=C.label(page,"  /  ".join(facts),x,y+31.,w,26.,15,C.MUTED)
+    summary.name="MapFacts"
+    summary.tooltip_text="另有 %d 处场址仅收录资料，不能起降"%AIRFIELD_GUIDE.references.size()
+    summary.mouse_filter=Control.MOUSE_FILTER_PASS
+    y+=70.
+    _field_title("图内机场",x,y,w)
+    var chosen:=_map_runway(places)
+    var scroll:=ScrollContainer.new()
+    scroll.name="MapPlaces"
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    C.place(page,scroll,x,y+29.,w,size.y-y-29.-150.)
+    var list:=VBoxContainer.new()
+    list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    list.add_theme_constant_override("separation",2)
+    scroll.add_child(list)
+    var current:Button
+    map_rows.clear()
+    for row in places:
+        var f:Dictionary=fields[row.runway]
+        var active:bool=chosen>=0 and fields[chosen].id==row.id
+        var b:=C.button(list,AIRFIELD_GUIDE.field_name(f,true)+"   "+str(row.id),0,0,w,43.,_map_place.bind(int(row.runway)),
+            "selected" if active else "default","",16)
+        b.custom_minimum_size.y=44.
+        b.name="Place_"+str(row.id)
+        b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        b.tooltip_text=AIRFIELD_GUIDE.field_name(f)
+        map_rows[row.id]=b
+        if active:current=b
+        if int(row.runways)>1:
+            var count:=C.label(b,"%d 条跑道"%int(row.runways),0.,0.,110.,43.,14,C.MUTED)
+            count.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+            count.offset_left=-126.
+            count.offset_right=-14.
+            count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    if current!=null:scroll.ensure_control_visible.call_deferred(current)
+    if chosen<0:return
+    var tour:=C.button(page,"巡游地图",x,size.y-136.,w,46.,func():tour_requested.emit(_map_runway(places)),"secondary","map",17)
+    tour.name="MapPartTour"
+    tour.tooltip_text="从选中的机场进入巡游"
+
+func _map_hero()->void:
+    var map:=_map_choice()
+    if map.is_empty() or atlas_image==null:return
+    var chosen:=_map_runway(MAPS.airports(map,fields))
+    var chart:=preload("res://navmap.gd").new()
+    chart.name="MapSheet"
+    chart.embedded=true
+    chart.source_root=bay.data_root
+    C.place(page,chart,0.,64.,side,size.y-64.)
+    var at:=preload("res://geo.gd").new()
+    if chosen>=0:at.set_origin([fields[chosen].lat,fields[chosen].lon,0.])
+    chart.open(atlas_image,fields,at)
+    chart.enable_overlays()
+    chart.layer([0,1,3,5][map_layer])
+    chart.sync({"atlas_only":true,"state":{},"selected_runway":maxi(0,chosen)})
+    if map_field>=0:
+        chart.span=118000.
+        chart.recenter()
+    else:chart.show_all()
+    map_view=chart
+    var layer_field:=C.field(page,["地形","卫星影像","分层设色","交通"],map_layer,28.,89.,170.,45.,func(i:int):
+        map_layer=i
+        chart.layer([0,1,3,5][i]))
+    layer_field.name="MapLayer"
+    layer_field.tooltip_text="地图图层"
+    C.button(page,"全图",206.,89.,96.,45.,chart.show_all,"dark","",16).name="MapFit"
+
 func _hangar()->void:
+    if showing_maps:
+        _map_parts()
+        return
     var x:=side+32.
     var w:=width_-64.
     _title("组件",x,88,w)
+    _component_tabs(x,w)
     C.label(page,"%02d   /   已装载机型"%catalog.size(),x,158,w*.56,30,16,C.MUTED,2)
     var standards=preload("res://simulation_grade.gd")
     var level:=C.label(page,standards.level(model),x+w*.54,158.,w*.46,30.,16,C.BLUE,1)
@@ -1481,37 +1636,41 @@ func _read_entry()->void:
                 C.button(page,"返回上页",side-pad-245.,70.,132.,34.,_wiki_follow.bind("back"),"ghost","arrow--left",15).name="ArticleBack"
     reader.set_meta("entry",entry)
 
-func _sea_controls(offset:float)->void:
-    var y:=89.
+func _sky_controls(offset:float,y:float=89.)->void:
     if offset+325.>side:
         offset=28.
         y+=51.
     var w:=minf(381.,side-offset-20.)
     C.divider(page,offset,y,w,45.,C.FLOATING)
     var label:=C.label(page,"",offset+12.,y,76.,45.,17,C.INK,2)
+    label.name="SkyClock"
     var bar:=HSlider.new()
     bar.name="SkyTime"
     bar.min_value=0.
     bar.max_value=1439.
     bar.step=1.
     bar.value=roundi((float(bay.sky_hour) if bay.sky_hour>=0. else float(config.get("hour",16.5)))*60.)
-    bar.tooltip_text="海上预览时间 · 不影响飞行计划"
+    bar.tooltip_text="海上预览时间 · 不影响飞行计划" if int(preferences.get("backdrop",0))==2 else "停机位预览时间 · 不影响飞行计划"
     C.place(page,bar,offset+84.,y+6.,w-152.,33.)
     var center:=C.button(page,"",offset+w-48.,y,48.,45.,bay.look_at_light,"dark","sun")
     center.name="SkyLook"
     center.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var change:=func(value:float):
-        var mins:=int(value)
-        label.text="%02d:%02d"%[mins/60,mins%60]
-        bay.set_sky_hour(value/60.)
-        if bay.lighting==null:return
-        var sun:bool=bay.lighting.sun_direction.y>-.012
+    var describe:=func():
+        var mins:=int(bar.value)
+        var wall:int=posmod(mins+(ZONES.zone_shift(fields[int(config.runway)])/60 if int(preferences.get("backdrop",0))==1 else 0),1440)
+        label.text="%02d:%02d"%[wall/60,wall%60]
+        var at:Dictionary=bay.sky_positions(mins/60.)
+        var sun:bool=at.sun.y>-.012
         center.icon=C.icon("sun" if sun else "moon")
-        center.disabled=display!=0 or (not sun and bay.lighting.moon_direction.y<-.012)
+        center.disabled=display!=0 or (not sun and at.moon.y<-.012)
         center.tooltip_text="环视模式下对准日月" if display!=0 else "太阳和月亮都在海平面下" if center.disabled else "朝向太阳" if sun else "朝向月亮"
-    bar.value_changed.connect(change)
-    change.call(bar.value)
-    center.mouse_entered.connect(func():change.call(bar.value))
+    # Opening the page only reads the clock. The stage follows the flight
+    # plan until this slider is moved.
+    bar.value_changed.connect(func(value:float):
+        bay.set_sky_hour(value/60.)
+        describe.call())
+    describe.call()
+    center.mouse_entered.connect(describe)
 
 func _view_input(event:InputEvent)->void:
     if (event is InputEventMouseButton and event.double_click and event.pressed) or (event is InputEventScreenTouch and event.double_tap and event.pressed):
@@ -1566,6 +1725,9 @@ func _store_summary(parts:PackedStringArray)->void:
     summary.mouse_filter=Control.MOUSE_FILTER_PASS
 
 func _hero()->void:
+    if section==2 and showing_maps:
+        _map_hero()
+        return
     if section in [2,6,7]:
         if section!=7 and int(preferences.get("backdrop",0))==3:
             _blueprint(page,side,size.y-64.)
@@ -1585,8 +1747,10 @@ func _hero()->void:
                     preview.emit(model,display))
             setting.name="Backdrop"
             setting.tooltip_text="预览场景"
-            if setting.selected==2:_sea_controls(416. if section==6 else 203.)
-            if section==2 and display not in [1,2] and setting.selected in [0,1]:_load_selector()
+            var loads:bool=section==2 and display not in [1,2] and setting.selected in [0,1]
+            if setting.selected==1 and loads:_sky_controls(28.,197. if side<764. else 143.)
+            elif setting.selected in [1,2]:_sky_controls(416. if section==6 else 203.)
+            if loads:_load_selector()
         if section==7:
             var sample:=preload("res://awareness.gd").new()
             sample.options=preferences
@@ -1663,7 +1827,7 @@ func _hero()->void:
             var lat:=float(origin_point[0]) if origin_point.size()>=2 else float(r.lat)
             var lon:=float(origin_point[1]) if origin_point.size()>=2 else float(r.lon)
             var coords:="%s %.4f°  %s %.4f°"%["N" if lat>=0. else "S",absf(lat),"E" if lon>=0. else "W",absf(lon)]
-            var summary_text:="%s    /    %s    /    %s   %s"%[place,coords,C.UI.text(forecast),preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))]
+            var summary_text:="%s    /    %s    /    %s   %s"%[place,coords,C.UI.text(forecast),preload("res://flight_history.gd").stamp(ZONES.wall_seconds(time_of_day,r if location.begins_with(str(r.name)+"  ") else {}))]
             var right_limit:=minf(side-20.,size.x-20.)
             if is_instance_valid(performance) and performance.position.y<190.:
                 right_limit=minf(right_limit,performance.position.x-12.)
@@ -2332,10 +2496,13 @@ func _scenarios()->void:
 
 func _use_plan(values:Dictionary)->void:
     if values.aircraft not in aircraft_options:return
-    var moved:=int(config.runway)!=int(values.runway)
     if not FIT.valid_fields(values) or not FIT.matches(values,_stores_for(values)):
         notice.emit("存档中的挂载或油量与当前机型不兼容，飞行计划未更改。")
         return
+    # A mission picked from the library copies the current conditions. Only a
+    # stored plan brings its own hour and weather, at a new airport as well.
+    var moved:=int(config.runway)!=int(values.runway)
+    var stored:=roundi(float(values.get("hour",config.hour))*3600.)!=roundi(float(config.hour)*3600.) or int(values.get("weather",config.weather))!=int(config.weather)
     FIT.clear(config)
     config.erase("opposingWingman")
     config.erase("startPreset")
@@ -2345,7 +2512,7 @@ func _use_plan(values:Dictionary)->void:
     model=config.aircraft
     map_selected=false
     _navigate(0)
-    plan_changed.emit("runway" if moved else "restore")
+    plan_changed.emit("restore" if stored else "runway" if moved else "scenario")
 
 func _options_row(key:String,labels:Array,x:float,y:float,w:float,columns:int)->void:
     for idx in labels.size():
@@ -2431,7 +2598,7 @@ func _local_time(x:float,y:float,w:float,h:float)->void:
     edit.add_theme_font_override("font",C.font(2))
     edit.add_theme_font_size_override("font_size",15)
     edit.tooltip_text="当地时间，可输入时分秒，例如 18:36:05"
-    var secs:=clampi(roundi(float(config.hour)*3600.),0,86399)
+    var secs:=ZONES.wall_seconds(float(config.hour),fields[int(config.runway)])
     edit.text=preload("res://flight_history.gd").stamp(secs)
     var slot:=minf(100.,w*.52)
     C.place(page,edit,x+w-slot,y,slot,h)
@@ -2456,7 +2623,7 @@ func _local_time(x:float,y:float,w:float,h:float)->void:
             var part:=parts[i] if i<parts.size() else "0"
             if not part.is_valid_int() or part.to_int()<0 or part.to_int()>(23 if i==0 else 59):valid=false
             n=60*n+part.to_int()
-        if not valid:n=roundi(float(config.hour)*3600.)
+        if not valid:n=ZONES.wall_seconds(float(config.hour),fields[int(config.runway)])
         slider.set_value_no_signal(n)
         edit.text=preload("res://flight_history.gd").stamp(n)
         if valid:_set_clock(n)
@@ -2464,6 +2631,8 @@ func _local_time(x:float,y:float,w:float,h:float)->void:
     edit.focus_exited.connect(submit)
 
 func _set_clock(seconds:int)->void:
-    if seconds==roundi(float(config.hour)*3600.):return
-    config.hour=seconds/3600.
+    # Wall clock at the airport, stored on the civil clock of the simulation.
+    var hour:=ZONES.civil_hour(seconds,fields[int(config.runway)])
+    if roundi(hour*3600.)==roundi(float(config.hour)*3600.):return
+    config.hour=hour
     plan_changed.emit("hour")

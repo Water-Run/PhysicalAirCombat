@@ -10,6 +10,7 @@ const G=preload("res://airfield_guide.gd")
 const INV=preload("res://aircraft_inventory.gd")
 const GEO=preload("res://geo.gd")
 const START=preload("res://start_map.gd")
+const ZONES=preload("res://ephemeris.gd")
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const FITS:=["标准制空","近距制空","对地挂载","无外挂"]
 const DIMS:=["向右  m","向后  m","高差  m","真空速  m/s"]
@@ -206,7 +207,7 @@ func _build()->void:
     clock.max_length=8
     clock.add_theme_font_override("font",C.font(2))
     clock.add_theme_font_size_override("font_size",16)
-    clock.text=preload("res://flight_history.gd").stamp(roundi(plan.hour*3600.))
+    clock.text=preload("res://flight_history.gd").stamp(ZONES.wall_seconds(plan.hour,source.fields[plan.runway]))
     C.place(body,clock,a2,118.,timew,42.)
     clock.text_submitted.connect(func(_v):clock.release_focus())
     clock.focus_exited.connect(_set_clock.bind(clock))
@@ -695,11 +696,12 @@ func _set_clock(edit:LineEdit)->void:
         if not part.is_valid_int() or int(part)<0 or int(part)>(23 if i==0 else 59):ok=false
         seconds=60*seconds+int(part)
     if ok:
-        if seconds!=roundi(plan.hour*3600.):
-            plan.hour=seconds/3600.
+        var hour:=ZONES.civil_hour(seconds,source.fields[plan.runway])
+        if roundi(hour*3600.)!=roundi(plan.hour*3600.):
+            plan.hour=hour
             _change(false)
     else:_note("请输入有效的当地时间，例如 16:30",true)
-    edit.text=preload("res://flight_history.gd").stamp(roundi(plan.hour*3600.))
+    edit.text=preload("res://flight_history.gd").stamp(ZONES.wall_seconds(plan.hour,source.fields[plan.runway]))
 
 func _pick_point()->void:
     if get_node_or_null("StartPointMap")!=null:return

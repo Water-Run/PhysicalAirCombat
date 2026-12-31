@@ -40,8 +40,13 @@ var data_root:=""
 var studio:=WorldEnvironment.new()
 const AIR=preload("res://atmosphere.gd")
 var lighting:AIR
+const EPHEMERIS=preload("res://ephemeris.gd")
+# Hour chosen on the stage. Negative follows the flight plan.
 var sky_hour:=-1.
 var sea_origin:=GEO.new()
+# The stand points due north, so chart bearings and stage axes agree.
+var apron_origin:=GEO.new()
+var apron_site:Array=[24.45,119.76,0.]
 
 var _last_screen:=Vector2.ZERO
 var _draws:=0
@@ -65,27 +70,61 @@ func choose_backdrop(index:int)->void:
         child.visible=backdrop<2 if child==platform else backdrop==0
     _lights[0].light_energy=2.06 if outside else 1.56
     _lights[2].light_energy=1.46 if backdrop>=2 else .39
-    if backdrop==2 and lighting==null and not data_root.is_empty():
+    if outside and lighting==null and not data_root.is_empty():
         lighting=AIR.new()
         add_child(lighting)
         if not lighting.open(data_root,1 if high_quality else 0,true):
             lighting.queue_free()
             lighting=null
         sea_origin.set_origin([24.45,119.76,620.])
-    var offshore:=backdrop==2 and lighting!=null
-    studio.environment=lighting.environment if offshore else _sky
-    for key in _lights:key.visible=not offshore
-    if lighting!=null:lighting.visible=offshore
-    if offshore:set_sky_hour(sky_hour if sky_hour>=0. else float(_config.get("hour",16.5)))
+    var daylit:=outside and lighting!=null
+    studio.environment=lighting.environment if daylit else _sky
+    for key in _lights:key.visible=not daylit
+    if lighting!=null:lighting.visible=daylit
+    if daylit:_light(stage_hour())
     if awake:
         _position(0.)
         repaint()
 
+func set_site(field:Dictionary)->void:
+    apron_site=[float(field.lat),float(field.lon),float(field.get("alt",0.))]
+
+func stage_hour()->float:
+    return sky_hour if sky_hour>=0. else fposmod(float(_config.get("hour",16.5)),24.)
+
+func stage_day()->int:
+    return int(_config.get("day",EPHEMERIS.today()))
+
+func sky_positions(value:float)->Dictionary:
+    var at:Array=apron_site if backdrop==1 else [24.45,119.76]
+    return EPHEMERIS.solve(stage_day(),value,at[0],at[1])
+
 func set_sky_hour(value:float)->void:
     sky_hour=fposmod(value,24.)
-    if lighting==null or backdrop!=2:return
-    lighting.setup({"weather":0,"hour":sky_hour,"day":_config.get("day",lighting.date)})
-    lighting.sync(sea_origin,0.)
+    _light(sky_hour)
+
+func _light(value:float)->void:
+    if lighting==null or backdrop not in [1,2]:return
+    var apron:=backdrop==1
+    var place:=apron_origin if apron else sea_origin
+    if apron:apron_origin.set_origin(apron_site)
+    lighting.sky.set_shader_parameter("offshore",not apron)
+    lighting.setup({"weather":0,"hour":value,"day":stage_day()})
+    lighting.sync(place,0.)
+    # The concrete ends at the edge of the stage. Aerial haze in the colour
+    # of the same sky closes the gap to the horizon at any hour.
+    lighting.environment.fog_enabled=apron
+    if apron:
+        var haze:Vector3=lighting.parameters.haze
+        lighting.environment.fog_light_color=Color(haze.x,haze.y,haze.z).linear_to_srgb()
+        lighting.environment.fog_light_energy=1.
+        # Clear air around the aircraft, full haze just before the rim.
+        lighting.environment.fog_mode=Environment.FOG_MODE_DEPTH
+        lighting.environment.fog_depth_begin=major*6.
+        lighting.environment.fog_depth_end=735.
+        lighting.environment.fog_depth_curve=.8
+        lighting.environment.fog_density=1.
+        lighting.environment.fog_sky_affect=0.
     # A photographic exposure for an observer adapted to the night sea.
     var dark:=1.-lighting.day
     lighting.environment.tonemap_exposure*=1.+2.24*dark
@@ -96,7 +135,7 @@ func set_sky_hour(value:float)->void:
     _draws=12
 
 func look_at_light()->void:
-    if lighting==null or backdrop!=2 or view!=0:return
+    if lighting==null or backdrop not in [1,2] or view!=0:return
     var source:=lighting.sun_direction if lighting.sun_direction.y>-.012 else lighting.moon_direction
     if source.y<-.012:return
     azimuth=atan2(-source.x,source.z)-.226
@@ -236,8 +275,11 @@ func _fit_shadow()->void:
     # A single key-light map used to span 4.2 aircraft lengths even with
     # the camera inside a wheel well. Project the actual bounds onto the
     # view axis and reserve room for loaded flex and the ground shadow.
-    if _lights.is_empty() or not _lights[0].visible or not is_instance_valid(rig) or rig.in_pit or not camera.is_inside_tree():return
+    if _lights.is_empty() or not is_instance_valid(rig) or rig.in_pit or not camera.is_inside_tree():return
     var sun:=_lights[0]
+    if not sun.visible:
+        if backdrop!=1:return
+        sun=lighting.sun
     var eye:=camera.get_camera_transform()
     var axis:=-eye.basis.z
     var depth:=(rig.global_transform*rig.framing_center-eye.origin).dot(axis)

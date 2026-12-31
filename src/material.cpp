@@ -96,15 +96,18 @@ double Structure::max_strain(int id)const{
     }
     return peak;
 }
-void Structure::count_cycle(Link& c,double stress){
+void Structure::count_cycle(Link& c,const Link::Stress& now){
     // Turning-point half cycles. The mean tension correction is applied
     // only at reversal, independent of the number of solver substeps.
-    double delta=stress-c.extreme;
-    if(std::abs(delta)<.003)return;
-    int sign=delta>0?1:-1;
-    if(c.trend!=0 && sign!=c.trend){
-        const double range=std::abs(c.extreme-c.reversal);
-        const double mean=.5*(c.reversal+c.extreme);
+    // The range is the distance between two load states. Assigning a sign
+    // to a combined stress turns a tie in steady shear into a fully
+    // reversed cycle each time its small axial force changes direction.
+    const double away=now.range(c.reversal);
+    if(away>=c.excursion){c.excursion=away;c.extreme=now;return;}
+    if(c.excursion-away<.003)return;
+    {
+        const double range=c.excursion;
+        const double mean=.5*(c.reversal.normal+c.extreme.normal);
         const double amplitude=.5*range/std::max(.35,1.-std::max(0.,mean)*.53);
         const auto mat=section_material(spec_,c.part);
         const double effective=std::clamp(amplitude*std::sqrt(72.e9/mat.young),0.,2.);
@@ -117,7 +120,7 @@ void Structure::count_cycle(Link& c,double stress){
             // Require actual yielding and opposite cap loads. Holding the
             // peak or unloading to zero does not consume a second cycle.
             if(c.joint && (c.part==RootL || c.part==RootR) && c.cap_strain>0.
-                    && c.reversal*c.extreme<0.){
+                    && c.reversal.normal*c.extreme.normal<0.){
                 const double cyclic_yield=.86;
                 const double range_plastic=mat.ductility*std::max(0.,range-2.*cyclic_yield)/.15;
                 const double amplitude_plastic=std::min(c.cap_strain,.5*range_plastic);
@@ -126,9 +129,10 @@ void Structure::count_cycle(Link& c,double stress){
             c.cycles+=damage;
             c.fatigue=std::min(1.,c.fatigue+damage);
         }
-        c.reversal=c.extreme;
     }
-    c.trend=sign;c.extreme=stress;
+    c.reversal=c.extreme;
+    c.extreme=now;
+    c.excursion=now.range(c.reversal);
 }
 double Structure::cycle_damage(int id)const{
     double maximum=0.;

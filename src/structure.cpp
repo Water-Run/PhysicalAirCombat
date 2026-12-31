@@ -253,7 +253,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const auto& fit=a.units[i];
         const Vec mount=fit.point;
         const double x=std::abs(mount.x);
-        const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
+        const bool pod=a.wing_pod(i);
         // The F-20 rear nozzle is attached to the aft engine cradle.
         // If this station is torn away the nozzle cannot hang off the nose.
         // The reference station is the exhaust/propeller for a buried unit
@@ -475,7 +475,7 @@ void Structure::module(int id,int parent,Vec center,Vec half,double installed_kg
     // The material mesh is lumped into frames with actual mass in kg.
     const double fraction=id==Keel?.38:id==Nose?.075:id==Tail?.049:
         (id==RootL||id==RootR)?.053:wing(id)?.023:gear(id)?(id==NoseGear?.011:.018):
-        engine(id)?.176/spec_.engine_count:(id==FinL||id==FinR)?.013:.014;
+        engine(id)?spec_.engine_mass()/spec_.dry_mass:(id==FinL||id==FinR)?.013:.014;
     const auto* leg=gear(id)?gear_leg(spec_.id,gear_index(id)):nullptr;
     const bool detailed=leg && leg->support.active();
     // A weighed installation displaces the same mass from the keel.
@@ -1264,7 +1264,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     connectivity();
 }
 
-void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
+double Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
     // compliance jump back and forth in steady flight.
@@ -1278,10 +1278,18 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Resolve a concentrated strut impulse before plastic slip destroys
     // its remaining ties. This changes the time resolution only, never
     // the load, the joint capacity or the energy available to the impact.
-    const double rate=rapid_rotation || flight.strut_overload()?1440.:awake?480.:stressed?360.:180.;
-    const int substeps=std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
+    // The interval is a property of the lattice. A 540 Hz flight clock
+    // is no divisor of it: return the remainder with its impulse to the
+    // next packet instead of fitting the interval to the clock.
+    const bool transient=rapid_rotation || flight.strut_overload();
+    constexpr double fine_hz=1440.;
+    const double rate=awake?480.:stressed?360.:180.;
+    const int substeps=transient?std::clamp(int(fine_hz*elapsed+1.e-6),1,48):
+                                 std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     const int iterations=awake?8:4;
-    const double h=elapsed/substeps,inv_h2=1./(h*h);
+    const double h=transient?1./fine_hz:elapsed/substeps,inv_h2=1./(h*h);
+    const double rest=transient?elapsed-substeps*h:0.;
+    const double left=rest>1.e-9?rest:0.;
     const double damping=std::exp(-h*(awake?8.5:16.));
     for(int sub=0;sub<substeps;++sub){
         for(auto& n:nodes_){
@@ -1388,7 +1396,8 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
             const double compression=axial>0?.81:1.;
             const double resolved=force/(capacity*compression);
             double level=resolved;
-            double signed_load=std::copysign(level,-axial-.68*(transverse.x+transverse.y+transverse.z));
+            const double scale=inv_h2/(capacity*compression);
+            Link::Stress signed_load{-axial*scale,transverse*(std::sqrt(1.4)*scale)};
             if(c.joint && (c.part==RootL || c.part==RootR)){
                 // The modal root moment is distributed over cap/skin ties.
                 // Take the larger of resolved and modal stress: the two
@@ -1416,7 +1425,7 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
                     // while the bending moment is strictly monotone.
                     const double direction=std::abs(axial)>=std::sqrt(3.)*std::abs(shear)?
                         -moment*(pad.y-rib.height):shear;
-                    signed_load=std::copysign(level,direction);
+                    signed_load={std::copysign(level,direction),{}};
                 }
                 if(stress>1.){
                     // A held deflection has a finite permanent set. Only
@@ -1473,9 +1482,10 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
         }
         connectivity();
     }
-    awake_s_=std::max(0.,awake_s_-elapsed);
+    awake_s_=std::max(0.,awake_s_-(elapsed-left));
     recover_shape();
     connectivity();
+    return left;
 }
 
 void Structure::recover_shape() {
@@ -1485,11 +1495,12 @@ void Structure::recover_shape() {
         const double reduction=c.broken?1.:std::min(1.,c.fatigue+3.56*c.plastic);
         if(c.joint){
             mounted[c.part]+=1.-reduction;
-            // Approximate incompressible thinning of a yielded cap by
-            // the exponential of its permanent tensile strain. A yielded
-            // attachment still carries load, with a smaller net section.
-            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue)*
-                (c.cap_strain>0.?std::exp(-c.cap_strain):1.);
+            // A yielded cap still carries load. Yield and the 1.15 terminal
+            // ratio are handbook engineering stresses on the original
+            // section (NIST lists 552/476 MPa for 7075-T651), so thinning
+            // under plastic strain is already inside that curve. Taking it
+            // off the section again released wings at 1.42 times limit.
+            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue);
         }
         else {damage[c.part]+=reduction;weight[c.part]+=1.;}
         {
@@ -1916,8 +1927,8 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         }
     }
     if(due){
-        solve(pending_s_,flow!=nullptr,f);
-        pending_s_=0.;
+        pending_s_=solve(pending_s_,flow!=nullptr,f);
+        if(pending_s_>0.)for(auto& n:nodes_)n.accumulated_load=n.force*pending_s_;
     }
     age_equipment(f);
     refresh();

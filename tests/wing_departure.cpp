@@ -26,40 +26,7 @@ Mission cruise(int hz,double tas){
     return m;
 }
 
-// A measured transverse boundary is input to the experiment. Use the
-// ordinary material grid and connectivity pass to remove the strip,
-// without giving the rigid body an arbitrary collision impulse. Preparation
-// work is external to the free-flight energy ledger and is reported apart.
-double prepare(Structure& frame,int side,double station){
-    const auto& plan=frame.spec().plan;
-    const auto seam=plan.ribs[plan.division].span;
-    const auto tip=plan.ribs[plan.count-1].span;
-    check(station>seam && station<tip,"station outside the outer panel");
-    constexpr int count=span_cells/2;
-    const double spacing=(tip-seam)/count;
-    const int cut=std::clamp(int(std::round((station-seam)/spacing)),0,count-1);
-    const int row=count+cut;
-    const auto rib=plan.at(seam+(cut+.5)*spacing);
-    const auto& panel=frame.wing_state(side);
-    double supplied=0.;
-    for(int j=0;j<depth_cells;++j){
-        const auto rest=rib.point(side,(j+.5)/depth_cells);
-        const auto at=rest+panel.offset(plan,rest);
-        constexpr double pulse=14000.;
-        for(int pass=0;pass<180 && !panel.hole(row,j);++pass){
-            frame.crush(WingL+side,at,{},.081,pulse,row/5);
-            supplied+=pulse;
-        }
-        check(panel.hole(row,j),"incomplete initial material boundary");
-    }
-    int outer=-1;
-    for(int i=count;i<span_cells;++i)for(int j=0;j<depth_cells;++j)
-        if(!panel.hole(i,j))outer=i;
-    const double edge=seam+(outer+1-count)*spacing;
-    check(std::abs(edge-station)<=.5*spacing+1.e-6,"excess loss beyond the initial transverse strip");
-    std::cerr<<"initial edge "<<edge<<" m, spacing "<<spacing<<" m, preparation "<<supplied<<" J\n";
-    return edge;
-}
+using wing_response::prepare;
 
 // Pressure can change with an opening, a released surface or a deflection.
 // Losing long truss diagonals to an already missing tip does not pierce

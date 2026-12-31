@@ -149,6 +149,16 @@ static func _translate(source:String,lang:String)->String:
         return result
     return LOCAL.get(lang,{}).get(source,source)
 
+# Marks with a documented public-domain source, see icons/makers/NOTICE.txt.
+# Every other builder keeps its written name until a usable file is found.
+const MARKS:={"Northrop":"northrop.png","McDonnell Douglas":"mcdonnell-douglas.svg","Boeing":"boeing.svg",
+    "Airbus":"airbus.svg","Dassault":"dassault.svg","Sukhoi":"sukhoi.svg","Antonov":"antonov.svg",
+    "Grumman":"grumman.svg"}
+
+static func maker_mark(id:String)->Texture2D:
+    var file:String=MARKS.get(_builder(id),"")
+    return load("res://icons/makers/"+file) if not file.is_empty() else null
+
 static func maker(id:String)->String:
     var source:=_builder(id)
     return _translate(source,locale) if localized else source

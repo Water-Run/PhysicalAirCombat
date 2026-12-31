@@ -13,7 +13,7 @@
 | [x] 03 | U1142　图 1，Wiki 机型页 | `native/aircraft_guide.gd`、`native/wiki_model.gd`。仅 Wiki 四个快捷项改成 **标准、透明结构、白模、几何面**，按当前模式 ID 对应 `0,5,1,2`。按钮、提示、选中与恢复用同一映射。 | 逐个切换看实际模型，进关联词条再返回。开始页原四项和飞行中 / 键菜单保持原有行为。 |
 | [x] 04 | U1144　图 3，配置 → 挂载与燃油 | `native/home.gd::_configure`、`native/liveries.gd::choices`。左边机型、右边涂装。取消单涂装时隐藏下拉框的分支，保留 `AirframeLivery` 和按机型保存的选择。 | 单涂装也能点开且只有一项。用多涂装机切换、换机再返回、读模板，核对实际涂装。保留 AI 驾驶限制。 |
 | [x] 05 | U1147　图 6，开始页左上摘要 | `native/home.gd` 中 `FlightCover` 旁的地点摘要，核对 `native/main.gd::_station_view`。显示当前计划起点的纬度、经度与方向，保留机场、跑道、天气和时间。 | 切机场、跑道、地图选点，再取消一次选点。对照航图读数，不能显示上一个点或观察相机的位置。 |
-| [ ] 06 | U1152　图 10，左上厂商标识 | `native/module_card.gd` 的 `NAMES.maker(choice)`、`native/designations.gd`。用制造商 Logo 替换厂商名前的短线，按飞机制造商匹配，保持比例。缺少可用素材时保留厂商名并列出缺图项。 | 波音机型、另一制造商、无图机型连续切换，不串图、不挤压工具栏。核对深浅背景。仅接入来源与使用权限明确的素材。 |
+| [x] 06 | U1152　图 10，左上厂商标识 | `native/module_card.gd` 的 `NAMES.maker(choice)`、`native/designations.gd`。用制造商 Logo 替换厂商名前的短线，按飞机制造商匹配，保持比例。缺少可用素材时保留厂商名并列出缺图项。 | 波音机型、另一制造商、无图机型连续切换，不串图、不挤压工具栏。核对深浅背景。仅接入来源与使用权限明确的素材。 |
 | [x] 07 | U1148　图 7，组件 → 查看视角下方 | `native/home.gd::_hangar` 与 `_inspection`。把四项下拉改成单行七个图标，覆盖标准、白模、几何面、热分布、气动载荷、透明结构、材料应力。保留上方外观、座舱、仪表与视角控制。 | 逐个点按，检查图标提示、选中态、键盘焦点和渲染结果。窄屏仍为单行，不盖住返回按钮。 |
 | [ ] 08 | U977　共用布局回归 | 对上述页面检查长译文、图标留白、点击区域、焦点、缩放和返回状态，复用 `native/carbon.gd` 与现有翻译表。 | 建议 1280 × 720、常用桌面宽度和高 DPI 各测一次，至少覆盖中文、英文和一种长译文。每项附改前、改后同尺寸截图。 |
 
@@ -24,9 +24,9 @@
 | 选择 | 对应需求 | 可以单做的界面 | 完整验收还需要 |
 | --- | --- | --- | --- |
 | [ ] 09 | U1091　独立发动机试听 | 独立弹窗，转速、进气等因子可拖动，有当前值、重置、播放、停止和关闭。 | 对接真实试听音源，单独改变每个因子验证声音变化。01 修好不等于本项完成。U1092 的 D‑30KU‑154‑II 模型仍另列。 |
-| [ ] 10 | U1143　图 2，当地时间 | 复查 `native/home.gd::_local_time` 的输入框、滑块与摘要同步。 | `native/main.gd::_local_clock` 已有取时逻辑。检查手动环境启动也默认取所选地点当前时间，跨日正确，保留用户改时、指定开场和回放。不能写死图中时间。 |
-| [ ] 11 | U1145　图 4，停机位 | 给停机位接入太阳角度入口，沿用已有天空光照控件与当前值显示。 | `native/bay.gd::set_sky_hour` 现有限制背景的判断。核对早中晚同机位照明、太阳方位和阴影，机库灯光不受影响。 |
-| [ ] 12 | U1149　图 8，组件分类 | 在组件入口切换机型和地图，各自列出已加载项、数量、选中项和空状态。 | 地图清单取自实际数据。区分可用地图与普通地点，切页还原原选择，地图不显示驾驶或舱内操作。先核实数据来源，不填假列表。 |
+| [x] 10 | U1143　图 2，当地时间 | 复查 `native/home.gd::_local_time` 的输入框、滑块与摘要同步。 | `native/main.gd::_local_clock` 已有取时逻辑。检查手动环境启动也默认取所选地点当前时间，跨日正确，保留用户改时、指定开场和回放。不能写死图中时间。 |
+| [x] 11 | U1145　图 4，停机位 | 给停机位接入太阳角度入口，沿用已有天空光照控件与当前值显示。 | `native/bay.gd::set_sky_hour` 现有限制背景的判断。核对早中晚同机位照明、太阳方位和阴影，机库灯光不受影响。 |
+| [x] 12 | U1149　图 8，组件分类 | 在组件入口切换机型和地图，各自列出已加载项、数量、选中项和空状态。 | 地图清单取自实际数据。区分可用地图与普通地点，切页还原原选择，地图不显示驾驶或舱内操作。先核实数据来源，不填假列表。 |
 
 ## 专项保留
 
@@ -55,3 +55,12 @@
   - `src/stores.cpp` 非靶场 `loadout==0` 预设为 `[16,16,3,3,16,16,16,16]`：翼外轨 03/04（k=2,3）挂具体型号 **AIM‑9M**（编码 3），其余翼内轨与四个机身挂位挂 6 枚编码 16 展品，外挂总质量 **1120.0 kg**（左右各 560.0 kg）。`STORES[16]` 显示改为 `"AIM-120A"`，`store_title(16)` 为 `AIM-120A AMRAAM`；持久化枚举 `Weapon::aim120` 与编码 16 不变，旧存档/回放兼容。近距制空、对地挂载、无外挂、靶场预设和自定义 `m.fit` 模板不变。
   - **AIM‑120 模型型号核查结论**：手册主图 `store-16.jpg` 为 **AIM‑120A** 馆藏照（相关配图 `amraam-b` 为 AIM‑120B），模型弹翼为 A/B 类未截尖布局而非 AIM‑120C 截尖翼（[Designation-Systems](https://www.designation-systems.net/dusrm/m-120.html) 给 A/B：长 3.66 m、弹径 0.178 m、翼展 0.533 m、尾展 0.635 m、质量约 157 kg；C‑5 翼展/尾展 0.447 m）。但 `tools/modeler/stores.ts` 中 `id===16` 与 PL‑12/TC‑2/MICA 共用训练展品骨架，官方烘焙包络全长 **3.493 m**、弹径 0.18 m、中弹翼对角跨距 0.564 m、尾翼对角跨距 0.533 m（45° 十字斜置轴向包络宽 0.399 m），挂点弹鼻距 `nose_extent[16]=1.755 m` 与该模型弹鼻位置一致。158 kg 是共用训练质量拟合值，战斗部总质量待核，发射后使用共用 `radio_store` 抽象弹参数并依赖本机雷达锁定，并非实物主动雷达末制导。已在 `store_manual.gd`、`equipment_stories.gd`、`src/stores.cpp` payload 来源注、`docs/external-stores.md`、`docs/simulation/stores.md` 统一写明型号参照与这些差异。
   - 测试断言同步更新：`tests/carried_stores.cpp`、`tests/test_interface.py`、`workflow.gd --ui-batch-qa`（含挂点下拉具体型号文字与手册页标题/参照尺寸检查）。修改后已跑过 CTest **39/39 通过**、`carried_stores.gd` 705 项 0 失败、`--equipment-qa` 0 错误、`designations.gd` 通过、`--ui-batch-qa` 通过（截图 `build/qa-native/u-batch-eagle-standard.png`、`u-batch-amraam-manual*.png` 均为正式模型重烘后画面）。历史遗留的 `native/tests/wiki_review.gd`（引用已删 `HistoryTab`）与 `trial_selector.gd`（夹具缺 `scenario` 键在 `start_profile.gd:72` 报错）未改动。
+
+## 12 月 31 日回填（macOS，未打包）
+
+在 M6 Mac 上用隔离的 `HOME` 和 `--offline` 实跑，机器上没有使用 Windows 复测。
+
+- **06（U1152）、10（U1143）、11（U1145）、12（U1149）** 完成主线开发。新增 `native/tests/plan_pages.gd`，四条路线可分开运行：`--plan-clock-qa`、`--stand-light-qa`、`--component-maps-qa`、`--maker-marks-qa`。命令为 `godot --path native --resolution 1600x900 --audio-driver Dummy -- --qa --offline <路线>`。
+- 看截图时发现并修正了断言没有覆盖的四处：停机位近处雾过浓、露天地面夜间自发光、点选机场后航图没有放大、标志贴图提前释放而画成黑块。后两项已补进检查。
+- 回归 `--ui-batch-qa`、`--offshore-qa`、`--livery-plan-qa`、`--guide-qa` 通过。
+- **未覆盖**：Windows 与 Android、标志在深色外观下的对比、飞行信息条的日本时间显示。二十家制造商仍无可用标志。

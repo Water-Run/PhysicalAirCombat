@@ -49,7 +49,7 @@
 
 **07　[起落架与接地](simulation/gear.md)**　在相同速度下改变下沉率，叠加两条轮载曲线。
 
-**08　[材料与断裂](simulation/damage.md)**　追踪一段客舱和一片机翼在脱离后的运动。
+**08　[材料与断裂](simulation/damage.md)**　追踪一段客舱和一片机翼在脱离后的运动。机翼强度与事故报告的比对见[结构强度与事故对照](structural-validation.md)。
 
 **09　[声音与传播](simulation/sound.md)**　试听材料、气流、压力波和九秒钟的擦地过程。
 

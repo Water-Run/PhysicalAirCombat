@@ -1272,7 +1272,8 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		return {"ok": false, "error": "内油比例和内油千克数只能指定一项"}
 	var next_plan:Dictionary=app.selection.duplicate(true)
 	var changed: Array[String] = []
-	var reason := "restore"
+	# Fuel, stores or opponents alone leave live weather and the clock running.
+	var reason := "plan"
 	if args.has("aircraft"):
 		var target := str(args.aircraft).strip_edges()
 		var playable: Array = app.home.aircraft_options if is_instance_valid(app.home) else []
@@ -1286,6 +1287,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		if next_plan.aircraft!=matched:
 			for field in ["stations","centerTank","wingTanks","externalFuel"]:next_plan.erase(field)
 		next_plan.aircraft = matched
+		reason = "aircraft"
 		changed.append("aircraft=" + matched)
 	if args.has("scenario"):
 		var idx := HOME.TASK.resolve_name(str(args.scenario))
@@ -1334,7 +1336,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		if not HOME.START_PROFILE.valid(int(next_plan.scenario),preset):
 			return {"ok":false,"error":"起始状态与当前任务不兼容","choices":HOME.START_PROFILE.choices(int(next_plan.scenario))}
 		next_plan.startPreset=preset
-		if reason=="restore":reason="startPreset"
+		if reason in ["plan","aircraft"]:reason="startPreset"
 		changed.append("startPreset="+preset)
 	if args.has("runway"):
 		var ridx := _resolve_runway(args.runway)
@@ -1352,7 +1354,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		changed.append("weather=" + HOME.WEATHER[widx])
 	if args.has("hour"):
 		next_plan.hour = clampf(float(args.hour), 0.0, 23.99)
-		if reason == "restore":
+		if reason in ["plan","aircraft"]:
 			reason = "hour"
 		changed.append("hour=%.2f" % float(next_plan.hour))
 	if args.has("fuel_kg"):
@@ -1428,6 +1430,9 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		next_plan.erase("startPoint")
 		app.selection.erase("startPoint")
 	app.selection.merge(next_plan,true)
+	# Set before the plan is published. A new airport looks up its weather
+	# and would otherwise write the present over the requested hour.
+	if args.has("hour") and "auto_hour" in app:app.auto_hour=false
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		if args.has("aircraft"):app.home.model=next_plan.aircraft
 		app._plan_changed(reason)
