@@ -62,6 +62,7 @@ const WINDOWS:=["fixed windshield","windscreen","windscreen bow","glazing",
 var glazing:Array[Dictionary]=[]
 var sweeps:Array[Dictionary]=[]
 var glazed:=false
+var rain_table:RefCounted
 var power:=false
 var lighting:=false
 var displays:Array[ShaderMaterial]=[]
@@ -307,6 +308,8 @@ func _needle(parent:Node3D,d:Dictionary,minor:bool) -> void:
     needle.mesh=pointer_meshes[int(minor)]
     needle.position=Vector3(d.x,d.y,d.z+(.00033 if minor else 0.))
     needle.scale=Vector3(d.r*(1.38 if minor else 1.),d.r*(.68 if minor else 1.),1.)
+    # The pointer of a vertical scale lies across the slot and slides along it.
+    if d.has("slide"):needle.scale=Vector3(d.r*3.,d.r,1.)
     needle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     needles.append({"node":needle,"dial":d,"minor":minor,"angle":0.})
 
@@ -356,6 +359,10 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if key.begins_with("egt"):return engine.egt*.01
     if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel or nanchang_panel else 1.)
     if key.begins_with("hyd"):return s.pressure[index]*(210. if metric else 30.)
+    if key.begins_with("noz"):
+        # The gauge follows the petals the rig draws.
+        var motors:Array=pose_.get("motors",[])
+        return clampf(float(motors[mini(index,motors.size()-1)][1]),0.,1.)*100. if not motors.is_empty() else d.lo
     if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo
 
@@ -375,8 +382,28 @@ func _laminate(s:Dictionary,p:Dictionary)->void:
             entry.window.set_surface_override_material(0,entry.shader if wet else null)
         glazed=wet
     if not wet:return
-    var runoff:=Vector2(state.get("lateral",0.),state.get("rate",0.))
     var field:=Vector4(water,ice,state.get("travel",0.),s.time)
+    # Forward pane, then left, right and roof. Recordings made before the
+    # panes were told apart have one film for the whole canopy.
+    var fore:=[water,ice,state.get("bead",.0004),state.get("turns",state.get("travel",0.)*4.),state.get("travel",0.),state.get("rate",0.)]
+    var faces:Array=[fore]
+    faces.append_array(state.get("panes",[fore,fore,fore]))
+    var film_state:=PackedVector4Array()
+    var runs:=PackedVector2Array()
+    for f in faces:
+        film_state.append(Vector4(f[0],f[1],f[2],f[3]))
+        runs.append(Vector2(f[4],f[5]))
+    var alpha:=deg_to_rad(float(s.get("alpha",0.)))
+    var beta:=deg_to_rad(float(s.get("beta",0.)))
+    var stream:=Vector3(-sin(beta),sin(alpha)*cos(beta),cos(alpha)*cos(beta))*float(s.get("tas",0.))
+    var down:=(global_basis.orthonormalized().inverse()*Vector3.DOWN) if is_inside_tree() else Vector3.DOWN
+    var rate:=float(s.get("atmosphere",{}).get("rain",0.))
+    if rain_table==null:rain_table=ClassDB.instantiate("FlightRuntime")
+    # Dynamic pressure over speed squared is the density that the model used.
+    var tas:=float(s.get("tas",0.))
+    var density:=clampf(2.*float(s.get("qbar",0.))/(tas*tas),.2,1.4) if tas>25. else 1.225
+    var drops:Dictionary=rain_table.drops(rate,density)
+    var shower:=Vector4(drops.slope,drops.water,drops.number,drops.fall)
     var sectors:String=state.get("strips","")
     var bands:=PackedVector4Array()
     if sectors.length()==16:
@@ -386,7 +413,12 @@ func _laminate(s:Dictionary,p:Dictionary)->void:
     for pane in glazing:
         var m:ShaderMaterial=pane.shader
         m.set_shader_parameter("film",field)
-        m.set_shader_parameter("slip",runoff)
+        m.set_shader_parameter("face_state",film_state)
+        m.set_shader_parameter("face_run",runs)
+        m.set_shader_parameter("stream",stream)
+        m.set_shader_parameter("down",down)
+        m.set_shader_parameter("rainfall",shower)
+        m.set_shader_parameter("air_density",density)
         if not sweeps.is_empty():m.set_shader_parameter("sweep_pattern",not bands.is_empty())
         if not bands.is_empty():m.set_shader_parameter("liquid",bands)
 
@@ -417,7 +449,12 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             hand.angle=lerp_angle(hand.angle,angle,ratio)
         else:
             hand.angle=lerpf(hand.angle,angle,ratio)
-        hand.node.rotation.z=hand.angle
+        if d.has("slide"):
+            var level:float=f if sync else lerpf(hand.get("level",f),f,ratio)
+            hand.level=level
+            hand.node.position.y=float(d.y)+(level-.5)*float(d.slide)
+            hand.node.rotation.z=PI*.5
+        else:hand.node.rotation.z=hand.angle
     clock=s.time
     var column:Array=s.get("column",s.axes)
     var hat:Array=s.get("trimHat",[0.,0.,0.])

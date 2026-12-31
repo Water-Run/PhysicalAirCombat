@@ -1,0 +1,53 @@
+{
+  "sections": {
+    "F-20": {
+      "entry": 0.5336,
+      "mouth": 0.3899,
+      "mouth_z": -1.25,
+      "least": 0.3899,
+      "least_z": -1.25
+    },
+    "F-CK-1A": {
+      "entry": 0.2363,
+      "mouth": 0.2312,
+      "mouth_z": -1.9,
+      "least": 0.0715,
+      "least_z": -0.8
+    },
+    "J-7G": {
+      "entry": 0.4974,
+      "mouth": 0.2549,
+      "mouth_z": -5.82,
+      "least": 0.2409,
+      "least_z": -5.42
+    },
+    "J-8I": {
+      "entry": 0.4244,
+      "mouth": 0.2967,
+      "mouth_z": -8.67,
+      "least": 0.1893,
+      "least_z": -8.32
+    },
+    "J-10A": {
+      "entry": 0.4855,
+      "mouth": 0.477,
+      "mouth_z": -4.8,
+      "least": 0.0142,
+      "least_z": -4.1
+    },
+    "Mirage-2000-5": {
+      "entry": 0.4338,
+      "mouth": 0.4338,
+      "mouth_z": -3.3,
+      "least": 0.3187,
+      "least_z": -2.7
+    }
+  },
+  "short": [
+    "F-CK-1A",
+    "J-7G",
+    "J-8I",
+    "J-10A",
+    "Mirage-2000-5"
+  ]
+}

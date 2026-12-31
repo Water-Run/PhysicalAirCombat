@@ -488,6 +488,7 @@ export class Chengdu {
             const cut=handed(side,[.58,-.52,.26],[1.46,-.22,1.16]);
             const local=(v:V):V=>[v[0]-at[0],v[1]-at[1],v[2]-at[2]];
             openWell(sheet,[local(cut[0]),local(cut[1])],true);
+            wingBayRoof(g,sheet,[local(cut[0]),local(cut[1])],p.strut);
           }
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});

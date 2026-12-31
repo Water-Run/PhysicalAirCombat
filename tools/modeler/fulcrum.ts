@@ -71,8 +71,11 @@ export function deck(z:number) {
       const a=clamp((z-2.1)/.81);
       const level=roof+(upper?.042:.013);
       const edge=clamp((z-2.95)/.58)*clamp((.53-Math.abs(d))/.124);
+      // Keep the lap clear of the round case along its normal. A constant
+      // height would let the flat facets sink into the steep flanks.
+      const lap=.016/Math.max(.42,Math.sqrt(Math.max(0,1-(d/r)**2)));
       y=lerp(y,Math.max(y,level),a*a*(3-2*a));
-      y=lerp(y,roof+(upper?.008:-.02),edge*edge*(3-2*edge));
+      y=lerp(y,roof+(upper?lap:-.02),edge*edge*(3-2*edge));
     }
     return y;
   }

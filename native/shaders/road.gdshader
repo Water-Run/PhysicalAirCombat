@@ -12,6 +12,7 @@ uniform float night;
 uniform float rain;
 uniform float extinction;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float range_m=10000.;
 uniform float rim=80.;
 uniform float stride=8.;
@@ -307,6 +308,6 @@ void fragment(){
     SPECULAR=.246+.256*rain;
     METALLIC=.044;
     vec3 outward=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
-    vec3 air=haze*(.63+.365*clamp(1.-abs(outward.y)*1.25,0.,1.));
+    vec3 air=airlight(haze,outward,extinction);
     EMISSION=air*(1.-trans)+bulb*trans;
 }

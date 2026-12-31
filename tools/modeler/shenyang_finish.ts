@@ -181,6 +181,7 @@ export class ShenyangFinish {
   readonly nose=color("#405e32",.55,.035);
   readonly steel=color("#778078",.395,.727);
   readonly bright=color("#c3c5bf",.236,.779);
+  readonly casing=color("#99938a",.43,.58);
   readonly blueSteel=color("#5e666b",.364,.731);
   readonly brass=color("#b18a55",.406,.612);
   readonly oxide=color("#75695e",.462,.637);

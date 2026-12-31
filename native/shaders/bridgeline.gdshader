@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,world_vertex_coords;
 uniform float convergence;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 uniform float night;
 uniform float start_lod=8000.;
@@ -40,6 +41,6 @@ void fragment(){
     base+=night*vec3(.96,.584,.261)*(.106+.138*edge);
     float height=max(0.,.45*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y-MODEL_MATRIX[3].y);
     vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
-    vec3 air=haze*(.63+.365*clamp(1.-abs(ray.y)*1.25,0.,1.));
+    vec3 air=airlight(haze,ray,extinction);
     ALBEDO=mix(air,base,exp(-beyond*extinction*exp(-height*.000155))*fade);
 }

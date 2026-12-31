@@ -245,25 +245,40 @@ export class Mirage{
     const rudder=verticalHinge(fin,p.fin,p.trim,shell.fin as Rib[],1,f,a,b,finUV);
     const axis=new T.Vector3(...rudder.userData.axis as V);
     this.actions.push(q=>rudder.setRotationFromAxisAngle(axis,q.yaw*.417));
+    // Fin fittings read off a side photograph of 2038 with the nose tip and
+    // the exhaust lip as the scale (Hsinchu, 5 March 2026), sides from 2006,
+    // 2013 and the rear view of 2023.
     const cap=group(fin,"fin fairing");
-    const rows:Station[]=[[4.487,.014,2.652,2.678],[4.814,.045,2.663,2.802],
-      [4.982,.069,2.701,3.031],[5.216,.066,2.703,3.072],[5.514,.041,2.683,3.064],[5.725,.019,2.702,2.843]];
-    loft(cap,p.upper,smoothLoft(rows,4),36);
-    rod(cap,p.slate,[0,2.555,4.183],[0,2.555,5.733],.057,.092,27);
-    rod(cap,p.canopy,[0,2.555,5.727],[0,2.555,5.834],.093,.085,24);
-    rod(cap,p.slate,[0,2.849,5.128],[0,2.879,5.804],.051,.025,20);
-    rod(cap,p.seal,[0,2.879,5.799],[0,2.879,5.847],.026,.022,16);
+    loft(cap,p.upper,smoothLoft([[5.02,.008,2.336,2.362],[5.15,.046,2.301,2.412],[5.32,.087,2.272,2.462],
+      [5.5,.098,2.262,2.472],[5.735,.099,2.262,2.472]],4),30);
+    loft(cap,p.canopy,smoothLoft([[5.735,.101,2.260,2.474],[5.9,.101,2.262,2.472],[5.95,.088,2.277,2.458],[5.956,.03,2.34,2.39]],3),30);
+    for(const s of [-1,1])foil(cap,p.upper,[[.035,4.47,5.45,2.318,.03],[.16,4.76,5.42,2.316,.018],[.188,5.0,5.40,2.315,.01]],s,{uvScale:1.2});
+    box(cap,p.upper,[0,2.355,4.29],[.105,.285,.35],.022);
+    box(cap,p.yellow,[0,2.355,4.088],[.112,.29,.052],.012);
+    const probe=(x:number,y:number,tip:number,root:number)=>{
+      const way=Math.sign(root-tip);
+      rod(cap,p.upper,[x,y,root],[x,y-.006,tip+way*.1],.036,.021,16);
+      rod(cap,p.yellow,[x,y-.006,tip+way*.1],[x,y-.009,tip],.021,.013,14);
+    };
     for(const s of [-1,1]){
-      const foot=group(fin,"fin base");
-      rod(foot,p.upper,[s*.109,.699,3.089],[s*.122,.694,5.897],.047,.069,22);
-      rod(foot,p.trim,[s*.122,.694,5.891],[s*.124,.694,5.947],.068,.052);
-      const bead=group(fin,"lamp");
-      bulb(bead,p.lamp,[s*.112,.718,5.946],[.015,.011,.031],12).userData.live=true;
+      probe(s*.061,2.135,3.765,4.2);probe(s*.055,2.722,4.598,4.93);probe(s*.05,2.722,5.918,5.5);
+      box(cap,p.canopy,[s*.047,2.54,5.575],[.016,.064,.2],.006);
+      bulb(cap,p.glass,[s*.052,2.54,5.55],[.012,.022,.05],12);
+      // Flush formation light on each side, parallel to the leading edge.
+      box(cap,p.rim,[s*.054,1.905,3.975],[.012,.045,.34],.005).rotation.x=-.80;
     }
+    // One broad flat housing under the fin, with a rounded end over the nozzle.
+    const housing=group(fin,"fin base");
+    const fairing:Station[]=[[2.2,.098,.60,.815],[2.45,.128,.60,.808],[3.1,.178,.585,.80],[3.9,.232,.58,.795],
+      [4.7,.262,.58,.79],[5.38,.268,.582,.785],[5.80,.262,.59,.775],[5.90,.243,.605,.755],[5.945,.19,.635,.72],[5.952,.05,.67,.69]];
+    const tube=smoothLoft(fairing.map(([z,w,lo,hi])=>[z,w,lo,hi,0,.62] as Station),3);
+    loft(housing,p.upper,tube,48);
+    for(const z of [3.06,4.86,5.4])hoop(housing,p.trim,station(tube,z),.003);
+    for(const s of [-1,1])bulb(group(fin,"lamp"),p.lamp,[s*.13,.675,5.95],[.015,.011,.016],12).userData.live=true;
     const dorsal=group(this.parts[0],"beacon");
     bulb(dorsal,p.beacon,[0,.634,.611],[.028,.027,.056],17).userData.live=true;
     rod(this.parts[0],p.slate,[0,.48,.611],[0,.613,.611],.064,.043,16);
-    loft(this.parts[0],p.ink,[[-1.641,.029,.592,.788],[-1.54,.023,.578,.795],[-1.503,.011,.574,.609]],26);
+    loft(this.parts[0],p.ink,[[-1.60,.030,.60,.65],[-1.52,.026,.60,.74],[-1.455,.022,.60,.835],[-1.415,.012,.60,.84]],26);
   }
   private delta(i:number,s:number,barrel:T.Mesh){
     const p=this.p,inner=this.parts[3+i],outer=this.parts[5+i],paint=p.wing[i];

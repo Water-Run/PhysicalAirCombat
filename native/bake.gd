@@ -4,6 +4,7 @@
 extends SceneTree
 
 const SKIN = preload("res://shaders/skin.gdshader")
+const TYRE = preload("res://tyre_shape.gd")
 const GLASS = preload("res://shaders/glass.gdshader")
 const DISPLAY = preload("res://shaders/display.gdshader")
 const LIVERIES = preload("res://liveries.gd")
@@ -198,6 +199,14 @@ func bake_model(key: String) -> void:
             nodes[int(desc.parent)].add_child(node)
             node.owner=nodes[0]
         nodes.append(node)
+    for node in nodes:
+        if pit or node.get_meta("label","")!="wheel":continue
+        var tyre:=TYRE.measure(node)
+        if tyre.bead<.3*tyre.radius or tyre.bead>.8*tyre.radius:
+            failed=true
+            push_error("%s wheel: no rim below the tyre, bead %.3f of %.3f m"%[key,tyre.bead,tyre.radius])
+        node.set_meta("casing",[tyre.bead,tyre.radius])
+        for face in tyre.rubber:face.set_meta("rubber",true)
     if doc.has("profiles"):
         var profiles:Array=[]
         for row in doc.profiles:

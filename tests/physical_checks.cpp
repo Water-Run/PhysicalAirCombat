@@ -1474,15 +1474,36 @@ void independent_scanners(){
           "unpowered mechanism moved");
 }
 
+void rain_drops(){
+    // Rate, content and speed must agree. Sizes and speeds against Marshall
+    // and Palmer and the Gunn and Kinzer (1949) measurements.
+    for(double rate:{.3,2.,10.,40.}){
+        const auto r=rain_spectrum(rate);
+        check(std::abs(r.water*r.fall*3600.-rate)<1.e-9,"rain rate lost between content and speed");
+    }
+    check(std::abs(drop_speed(.001)-4.03)<.2 && std::abs(drop_speed(.002)-6.49)<.2 && std::abs(drop_speed(.004)-8.83)<.2,"fall speed of drops");
+    check(rain_spectrum(40.).median>rain_spectrum(2.).median && rain_spectrum(10.).median>.0012 && rain_spectrum(10.).median<.0018,"drop size against rate");
+    check(rain_spectrum(10.,.7).fall>rain_spectrum(10.).fall,"drops do not fall faster in thin air");
+    // Drizzle dries up on a long fall. Heavy rain mostly arrives.
+    const double light=evaporated(.3,2000.,2000.,.6)/.3,heavy=evaporated(30.,2000.,2000.,.6)/30.;
+    check(light<.2 && heavy>.5 && heavy<.9 && evaporated(5.,900.,900.,0.)==5.,"evaporation below the cloud");
+    check(column_rain(500.,4000.,.1,.9,0.,.1)==0. && column_rain(500.,900.,1.,0.,0.,.1)==0.,"rain without a deep cloud");
+    check(column_rain(500.,4000.,1.,.5,4100.,.1)==0. && column_rain(500.,4000.,1.,.5,0.,.1)>8.,"rain column");
+    std::cout<<"Rain left after 2 km at 40 % humidity: 0.3 mm/h "<<light<<", 30 mm/h "<<heavy<<'\n';
+}
+Shower shower(double rain,double air_c,double airspeed,double humidity){
+    Shower w;
+    w.rain=rain;w.air_c=air_c;w.humidity=humidity;w.volts=28.;
+    w.stream={-.02*airspeed,0.,airspeed};
+    return w;
+}
 void wet_windscreen(){
     auto run=[](int hz,double outside,double airspeed,int wiper,bool heater){
         Windscreen f;
         f.fitted=f.heat_available=true;
         f.glass_c=outside;f.speed=wiper;f.heat=heater;
-        for(int i=0;i<8*hz;++i)
-            f.advance(1./hz,19.,outside,airspeed,0.,.02,28.,18.,.91);
-        const double balance=f.collected-f.drained-f.vapour-f.stored();
-        check(std::abs(balance)<1.e-9,"windshield water imbalance");
+        for(int i=0;i<30*hz;++i)f.advance(1./hz,shower(19.,outside,airspeed,.91));
+        check(std::abs(f.collected-f.drained-f.vapour-f.held())<1.e-9,"windshield water imbalance");
         check(f.stored()>=0. && f.drained>=0.,"negative windshield film");
         return f;
     };
@@ -1491,15 +1512,39 @@ void wet_windscreen(){
     const auto frozen=run(480,-16.,20.,1,false),slow=run(120,9.,20.,2,false);
     check(swept.stored()<wet.stored()*.72 && std::abs(swept.pane[0].liquid-wet.pane[0].liquid)<1.e-7,
           "wiper failed to distinguish the swept arc from the side pane");
-    check(std::abs(swept.stored()-slow.stored())<.00008,"wipe unstable with tick frequency");
+    check(std::abs(swept.stored()-slow.stored())<.002*wet.stored(),"wipe unstable with tick frequency");
     check(fast.drained>wet.drained && fast.glass_c>wet.glass_c,"wind effect on drainage or heating lost");
     check(frozen.pane[0].ice>0. && heated.glass_c>frozen.glass_c,"freezing/heat failed");
+    // On a parked aircraft drops of some millimetres hold on. The wind of
+    // flight strips all but the smallest and drives the rivulets faster.
+    const auto still=run(120,9.,0.,0,false);
+    check(still.faces[0].bead>.0012 && still.faces[0].bead<.002 && fast.faces[0].bead<.00025,"drop size against wind");
+    check(fast.pane[0].liquid<.3*still.pane[0].liquid && fast.faces[0].speed>5.*still.faces[0].speed,"wind left the glass wet");
+    // Rain reaches every pane of a parked canopy except by falling past the
+    // sides. In flight the sides are wetted mostly from the forward pane.
+    check(still.faces[Windscreen::Roof].caught>still.faces[Windscreen::Left].caught,"rain on a parked canopy");
+    check(fast.faces[0].caught>5.*fast.faces[Windscreen::Left].caught && fast.rest[0].liquid>.001,"side windows in flight");
+    auto slipped=shower(19.,9.,120.,.91);
+    slipped.stream=Vec{-.17,0.,.985}*120.;
+    Windscreen side;
+    for(int i=0;i<2400;++i)side.advance(1./480.,slipped);
+    check(side.faces[Windscreen::Right].caught>10.*side.faces[Windscreen::Left].caught,"wind from the right must wet the right side");
+    // Cloud wets the glass without rain. Clear dry air does not.
+    auto mist=shower(0.,9.,150.,1.),dry=shower(0.,9.,150.,.4);
+    mist.droplets=.0004;
+    Windscreen cloud,clear;
+    for(int i=0;i<2400;++i){cloud.advance(1./480.,mist);clear.advance(1./480.,dry);}
+    check(cloud.pane[0].liquid>.001 && clear.held()==0. && clear.collected==0.,"cloud water on the glass");
     const double prior=swept.sweep();
-    swept.advance(.25,0.,12.,25.,0.,0.,0.,18.,.2);
+    auto calm=shower(0.,12.,25.,.2);
+    calm.volts=0.;
+    swept.advance(.25,calm);
     check(swept.sweep()==prior,"wiper moved without power");
-    swept.speed=0;
-    for(int j=0;j<1200;++j)swept.advance(1./480.,0.,12.,25.,0.,0.,28.,18.,.2);
+    swept.speed=0;calm.volts=28.;
+    for(int j=0;j<1200;++j)swept.advance(1./480.,calm);
     check(!swept.turning() && swept.sweep()==0.,"wiper did not park");
+    std::cout<<"Drops held mm still "<<2000.*still.faces[0].bead<<", 20 m/s "<<2000.*wet.faces[0].bead<<", 185 m/s "<<2000.*fast.faces[0].bead
+        <<" side kg/m2 "<<fast.rest[0].liquid<<" cloud "<<cloud.pane[0].liquid<<'\n';
     std::cout<<"Film kg/m2 dry sector "<<wet.pane[0].liquid<<" wiped "<<swept.stored()
              <<" ice "<<frozen.pane[0].ice<<" flow "<<fast.drained<<"\n";
 }
@@ -1522,6 +1567,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{residual_horizons();residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();independent_scanners();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{residual_horizons();residual_propulsion();escape_momentum();crosswind_section();rain_drops();wet_windscreen();independent_scanners();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

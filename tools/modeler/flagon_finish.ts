@@ -206,8 +206,8 @@ export class FlagonPalette extends LinerMaterials {
   readonly skin=color(alloy,.427,.496);
   readonly nickel=color("#a8a9a6",.393,.681);
   readonly vane=color("#9b9c90",.416,.584);
-  readonly exhaust=color("#655d55",.51,.631);
-  readonly hot=color("#7a6351",.452,.66);
+  readonly exhaust=color("#6b6965",.51,.631);
+  readonly hot=color("#77726b",.452,.66);
   readonly face=color("#354347",.641,.399);
   readonly jade=color("#2a5a45",.545,.159);
   readonly green=color(green,.443,.104);

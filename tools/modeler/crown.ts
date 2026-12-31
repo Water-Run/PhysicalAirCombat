@@ -22,12 +22,18 @@ export function crownGlazing(parent:T.Group,frame:T.Group,profile:ReturnType<typ
   const nose=slice(glass[0][0],joint-.016);
   const black=color("#222629",.84,.093);
   const halfAngle=1.515;
+  // The bottom corner starts to move at right angles to its radius from the
+  // hinge. A split less inclined than that would catch the windscreen. The
+  // margin equals the running clearance of the two flat hoods.
+  const low=station(glass,joint),depth=low[3]-low[2];
+  const steep=(hinge[1]-low[2])/(hinge[2]-joint)-.034;
+  const curl=Math.max(0,steep-.326)/(2*depth);
   const point=(r:Station,t:number,lift=0):V=>{
     // Rake both faces of the split together. The bottom corners have
     // to pass the windscreen as they sweep forward and up.
     const [z,w,base,top]=r;
     const pt=sectionPoint([z,w+lift,2*base-top-lift,top+lift,0,.927],t);
-    pt[2]+=(.326*(top-pt[1])-.028)*smooth(1-Math.abs(z-joint)/.67);
+    pt[2]+=((.326+curl*(top-pt[1]))*(top-pt[1])-.028)*smooth(1-Math.abs(z-joint)/.67);
     return pt;
   };
   const ring=(row:Station,k=0):V[]=>Array.from({length:49},(_,i)=>point(row,(i/24-1)*halfAngle,k));

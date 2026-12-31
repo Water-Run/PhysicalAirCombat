@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode diffuse_burley,specular_schlick_ggx;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 haze=vec3(.54,.68,.75);
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction=.000025;
 uniform float night=0.;
 uniform float wet=0.;
@@ -266,5 +267,5 @@ void fragment() {
     vec3 indirect=city*night*room*block_spill(length(VERTEX),lobby)*(.65+.69*grime.g);
     if(roof)indirect*=.57;
     if(paved)indirect*=.29;
-    EMISSION=(light*1.81+indirect)*trans+haze*(1.-trans);
+    EMISSION=(light*1.81+indirect)*trans+airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-trans);
 }

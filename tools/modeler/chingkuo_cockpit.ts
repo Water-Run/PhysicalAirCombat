@@ -147,73 +147,231 @@ function indicator(parent:T.Group,p:ChingKuoFinish,key:string,at:V,r:number,text
   dial.userData.pointers=[{key,x:0,y:0,z:.011,r,lo:0,hi:limit,
     mech:["ias","alt","g"].includes(key),cyclic:false,sweep:270,dual:false}];
 }
+// Positions below were read off "AIDC F-CK-1A (cockpit).jpg" (Jozef Tóth, 2008,
+// Wikimedia Commons, CC BY-SA 3.0), a single-seat A model with its original
+// displays. 0.95 mm per pixel makes the round gauges three inches across.
+// The later upgraded cockpit replaced this whole wall and does not apply.
+const px=(x:number,y:number):[number,number]=>[(x-477)*.00095,.014+(293-y)*.00095];
+
 function display(parent:T.Group,p:ChingKuoFinish,key:string,at:V){
   const unit=group(parent,"multifunction "+key,at);
-  box(unit,p.black,[0,0,0],[.213,.213,.043],.009);
-  box(unit,p.cavity,[0,0,.022],[.168,.168,.009],.009);
+  box(unit,p.black,[0,0,0],[.150,.152,.043],.006);
+  box(unit,p.cavity,[0,0,.022],[.131,.131,.009],.009);
   const surface=live(color("#112824",.166,.216),key);
-  rect(unit,surface,[0,0,.027],.161,.161);
+  rect(unit,surface,[0,0,.027],.124,.124);
   const cover=p.canopy.clone();cover.opacity=.064;
-  rect(unit,cover,[0,0,.028],.162,.162);
+  rect(unit,cover,[0,0,.028],.125,.125);
+  // Five light keys on each edge with an arrow pointing at the screen.
   for(let side=0;side<4;side++){
     const bank=group(unit,"display edge");
     bank.rotation.z=side*Math.PI/2;
     for(let k=-2;k<3;k++){
-      const x=k*.03;
-      box(bank,p.cockpit,[x,.093,.024],[.018,.014,.01],.002);
-      box(bank,p.harness,[x,.093,.03],[.005,.003,.002]);
+      const x=k*.0212;
+      box(bank,p.pale,[x,.0692,.0235],[.0112,.0092,.006],.0014);
+      for(const d of [-1,1])box(bank,p.black,[x+d*.0014,.0688,.0268],[.0044,.0011,.0004]).rotation.z=d*.95;
+      if(k<2)box(bank,p.dark,[x+.0106,.0692,.0225],[.0016,.0104,.006]);
     }
-    rod(bank,p.blueMetal,[.093,.092,.019],[.093,.092,.025],.003,.003,8);
+    rod(bank,p.blueMetal,[.0692,.0702,.019],[.0692,.0702,.0235],.0024,.0024,8);
+  }
+}
+// Vertical scale with a pointer that slides, as on the AOA and climb strips.
+function strip(parent:T.Group,p:ChingKuoFinish,key:string,at:V,text:string,lo:number,hi:number,every:number){
+  const unit=group(parent,"instrument "+key,at);
+  box(unit,p.dark,[0,0,0],[.036,.088,.012],.003);
+  box(unit,p.black,[0,0,.006],[.028,.072,.003],.002);
+  const c=canvas(110,280);c.fillStyle="#0e1114";c.fillRect(0,0,110,280);
+  c.fillStyle="#e6e4da";c.textAlign="right";c.textBaseline="middle";c.font="bold 21px IBM Plex Sans, Noto Sans SC";
+  const n=Math.round((hi-lo)/every);
+  for(let i=0;i<=n;i++){
+    const y=266-252*i/n;
+    c.fillRect(66,y-1.2,18,2.4);
+    c.fillText(String(Math.abs(lo+every*i)),60,y);
+  }
+  for(const [i,q] of [...text].entries())c.fillText(q,24,58+i*24);
+  rect(unit,live(new T.MeshStandardMaterial({map:texture(c),roughness:.6}),"engraving"),[0,0,.0078],.0262,.0668);
+  unit.userData.pointers=[{key,x:.0088,y:0,z:.0084,r:.0085,lo,hi,mech:key==="vsi",cyclic:false,dual:false,sweep:0,slide:.0601}];
+  for(const s of [-1,1])rod(unit,p.blueMetal,[0,s*.0395,.005],[0,s*.0395,.0068],.0022,.0022,8);
+}
+function screws(parent:T.Group,p:ChingKuoFinish,w:number,h:number,z:number){
+  for(const x of [-w,w])for(const y of [-h,h]){
+    rod(parent,p.blueMetal,[x,y,z],[x,y,z+.0016],.0026,.0026,10);
+    box(parent,p.cavity,[x,y,z+.0017],[.0038,.0007,.0003]).rotation.z=x*40+y*17;
   }
 }
 
 function panel(root:T.Group,p:ChingKuoFinish){
   const backing=group(root,"instrument wall",[0,-.369,-.683]);
   backing.rotation.x=-.102;
-  box(backing,p.cockpit,[0,-.033,-.039],[.763,.344,.077],.023);
-  box(backing,p.black,[0,.172,-.032],[.519,.14,.105],.019);
+  const plate=color("#74777a",.63,.16);
+  // The gunmetal wall carries the displays. Knees fit on either side of the
+  // central pedestal, so nothing but the two display cases reaches below it.
+  box(backing,plate,[0,.105,-.047],[.560,.170,.047],.012);
+  box(backing,p.black,[0,-.012,-.057],[.540,.100,.040],.010);
   box(backing,p.black,[0,.233,-.089],[.42,.044,.231],.014);
   for(const s of [-1,1]){
-    const frame=group(backing,"panel cheek",[s*.292,.146,-.056]);
-    frame.rotation.z=-s*.77;
-    box(frame,p.black,[0,0,0],[.252,.05,.137],.015);
-    for(let j=0;j<5;j++)box(frame,p.cockpit,[(j-2)*.042,.026,.013],[.032,.004,.044],.002);
-    display(backing,p,s<0?"primary":"rpm_pair",[s*.223,.014,.018]);
-    for(let j=0;j<8;j++)box(backing,p.black,[s*.353,.082-j*.021,.008],[.031,.016,.016],.002);
-    const guard=group(backing,"warning lamp",[s*.188,.259,-.044]);
-    box(guard,p.black,[0,0,0],[.096,.081,.05],.011);
-    for(const k of [-1,1])rod(guard,k<0?p.orange:p.stripe,[k*.021,0,.023],[k*.021,0,.037],.009,.008,14);
-    placard(guard,s<0?"MASTER":"WARN",[0,.024,.026],.06,.012);
+    const [x]=px(s<0?288:655,293);
+    display(backing,p,s<0?"primary":"rpm_pair",[x,.014,.004]);
+    // Padded sill from the glare shield down to the side of the canopy.
+    const [ax,ay]=px(s<0?268:688,122),[bx,by]=px(s<0?92:856,306);
+    const frame=group(backing,"panel cheek",[(ax+bx)*.5,(ay+by)*.5,-.006]);
+    frame.rotation.z=Math.atan2(by-ay,bx-ax);
+    const span=Math.hypot(bx-ax,by-ay);
+    box(frame,p.black,[0,0,0],[span,.034,.062],.014);
+    for(let j=0;j<8;j++)box(frame,p.cavity,[(j-3.5)*span/9,0,.0305],[.0014,.026,.002]);
+    // Master caution box on the left coaming, lamp test box on the right.
+    const [gx,gy]=px(s<0?313:638,84);
+    const guard=group(backing,"warning lamp",[gx,gy,-.060]);
+    box(guard,p.dark,[0,0,0],[.077,.066,.05],.006);
+    screws(guard,p,.034,.029,.025);
+    rod(guard,p.steel,[-.016*-s,-.004,.025],[-.016*-s,-.004,.032],.009,.009,18);
+    rod(guard,p.chrome,[-.016*-s,-.004,.03],[-.016*-s,.004,.050],.0034,.0026,10);
+    bulb(guard,p.pale,[-.016*-s,.004,.052],[.005,.005,.005],12);
+    if(s>0){
+      rod(guard,p.steel,[.021,-.004,.025],[.021,-.004,.034],.0105,.0095,20);
+      disc(guard,p.orange,[.021,-.004,.0343],.0085,20);
+    }else{
+      box(guard,p.black,[.025,0,.027],[.020,.050,.006],.002);
+      for(const [i,ink] of [p.port,p.starboard,p.orange].entries()){
+        const y=.015-.015*i;
+        if(i===1)ring(guard,ink,[.025,y,.0304],.0036,.0007,20);
+        else for(const d of [-1,1])box(guard,ink,[.025+d*.0024,y,.0304],[.0062,.0012,.0004]).rotation.z=d*(i?.9:-.9);
+      }
+    }
   }
-  const data=group(backing,"keypad",[0,.138,.018]);
-  box(data,p.cockpit,[0,0,0],[.214,.206,.035],.009);
-  const keys=["A-A","A-G","NAV","COM","ILS","1","2","3","LIST","FIX","4","5","6","STPT","IFF",
-    "7","8","9","CRS","FLT","RCL","0","ENT","DAY","SET"];
-  for(const [j,txt] of keys.entries()){
-    const x=(j%5-2)*.035,y=(2-Math.floor(j/5))*.029+.014;
-    box(data,p.black,[x,y,.019],[.031,.024,.013],.003);
-    placard(data,txt,[x,y,.026],.025,.014);
-  }
-  placard(data,"V/H     FPM     AUTO     BRT",[0,-.077,.019],.169,.014);
-  indicator(backing,p,"fuel",[.159,.157,.029],.032,"100 LB",60,6);
-  indicator(backing,p,"g",[-.164,.157,.029],.032,"G",10);
-  const stack=group(backing,"standby stack",[0,-.132,.008]);
-  box(stack,p.cockpit,[0,-.018,0],[.218,.311,.052],.014);
-  indicator(stack,p,"ias",[-.052,.083,.028],.043,"100 KT",10);
-  indicator(stack,p,"alt",[.053,.083,.028],.043,"100 FT",650);
-  const round=(tag:string,y:number,r:number)=>{
-    const at:V=[0,y,.031];
-    rod(stack,p.black,[0,y,.019],at,r*1.147,r*1.103,38);
-    ring(stack,p.blueMetal,at,r*1.047,.002,40);
-    disc(stack,live(color("#10191f"),tag),[0,y,.033],r,48);
+  // Integrated control panel: five round mode keys, digits and ten functions.
+  const [kx,ky]=px(477,200);
+  const data=group(backing,"keypad",[kx,ky,-.001]);
+  box(data,p.black,[0,0,0],[.200,.140,.052],.005);
+  screws(data,p,.0935,.0635,.026);
+  const ink=(text:string,at:V,w:number,h:number,light=false)=>{
+    rect(data,label(text,Math.ceil(44*w/h),44,light?"#8d908c":"#191c1f",light?"#e9e8df":"#e6e4da",30),at,w,h);
   };
-  round("alpha_g",-.026,.049);
-  round("powerplant",-.123,.036);
-  for(const s of [-1,1]){
-    box(stack,p.black,[s*.083,-.026,.032],[.029,.079,.009],.004);
-    for(let j=0;j<9;j++)box(stack,p.pale,[s*.091,-.052+j*.007,.037],[.006,.001,.002]);
-    box(stack,p.orange,[s*.082,-.022,.039],[.014,.003,.001]);
+  const cols=[-.0510,-.0270,-.0030,.0290,.0530];
+  for(const [i,x] of cols.entries()){
+    rod(data,p.dark,[x,.0475,.025],[x,.0475,.0335],.0090,.0084,24);
+    ring(data,p.blueMetal,[x,.0475,.0338],.0082,.0008,24);
+    ink(["A-A","A-G","NAV","A-S","SJ"][i],[x,.0475,.0340],.0118,.0068);
+    if(i)box(data,p.dark,[(cols[i-1]+x)*.5,.0475,.029],[.0014,.0188,.007]);
   }
+  const grid=[["1","2","3","COMM","IFF"],["4","5","6","STPT","FIX"],["7","8","9","CRUS","FLT"],["CLR","0","ENTR","LIST","RTN"]];
+  for(const [j,row] of grid.entries())for(const [i,text] of row.entries()){
+    const at:V=[cols[i],.0240-.0225*j,.0290];
+    if(j===3&&(i===0||i===2))rod(data,p.steel,[at[0],at[1],.024],[at[0],at[1],.0322],.0086,.0082,22);
+    else box(data,p.steel,at,[.0176,.0172,.0072],.0022);
+    ink(text,[at[0],at[1],.0329],.0126,.0080,true);
+  }
+  // Rocker and three ribbed thumb wheels.
+  box(data,p.pale,[-.0805,.0240,.0275],[.0118,.0245,.006],.0016);
+  for(const [x,y] of [[-.0925,-.022],[.0890,.030],[.0890,-.022]]){
+    const drum=group(data,"thumb wheel",[x,y,.0215]);
+    rod(drum,p.well,[-.0052,0,0],[.0052,0,0],.0215,.0215,30);
+    for(let k=0;k<17;k++){
+      const a=-1.35+k*.169;
+      box(drum,p.steel,[0,Math.sin(a)*.0216,Math.cos(a)*.0216],[.0100,.0012,.0008]).rotation.x=-a;
+    }
+  }
+  ink("ICP",[-.0750,.0510,.0264],.0160,.0068);
+  ink("GAIN",[-.0735,-.0235,.0264],.0150,.0062);
+  ink("BRT",[.0745,.0300,.0264],.0125,.0062);ink("BRT",[.0745,-.0220,.0264],.0125,.0062);
+  // HUD row below the keypad: warning reset and six toggles.
+  const [hx,hy]=px(477,294);
+  const row=group(backing,"HUD controls",[hx,hy,-.001]);
+  box(row,p.black,[0,0,0],[.190,.0405,.052],.004);
+  box(row,p.dark,[-.0640,.002,.028],[.0225,.0225,.007],.002);
+  rect(row,label("WARN RESET",96,34,"#15181a","#8d8f88",16),[-.0640,.002,.0317],.0195,.0070);
+  const marks=[["VAH","OFF"],["FPM","OFF"],["NORM","DRIFT"],["CAS","GS"],["DAY","NIGHT"],["TEST","ON"]];
+  for(const [i,[top,low]] of marks.entries()){
+    const x=-.0365+i*.0238;
+    for(const [q,y] of [[top,.0118],[low,-.0112]] as const)
+      rect(row,label(q,80,30,"#191c1f","#e6e4da",24),[x,y,.0265],.0172,.0064);
+    ring(row,p.steel,[x,.0006,.0266],.0040,.0011,16);
+    const throwUp=i===5?-1:i>1?1:0;
+    rod(row,p.chrome,[x,.0006,.0262],[x,.0006+throwUp*.0045,.0390],.0014,.0021,9);
+  }
+  // Standby attitude and total fuel to the right, a blank plate to the left.
+  const aux=(x:number,y:number,w:number,h:number)=>{
+    const g=group(backing,"instrument plate",[...px(x,y),-.018]);
+    box(g,plate,[0,0,0],[w,h,.014],.004);screws(g,p,w*.5-.006,h*.5-.006,.007);
+    return g;
+  };
+  const right=aux(653,184,.124,.066);
+  const well=(parent:T.Group,x:number,y:number,r:number)=>{
+    rod(parent,p.black,[x,y,-.004],[x,y,.0125],r*1.13,r*1.10,36);
+    ring(parent,p.blueMetal,[x,y,.0126],r*1.05,.0016,38);
+  };
+  well(right,-.0340,0,.0275);
+  disc(right,live(color("#10191f"),"alpha_g"),[-.0340,0,.0135],.0275,44);
+  rod(right,p.steel,[-.0085,-.0235,.007],[-.0085,-.0235,.0190],.0056,.0050,18);
+  indicator(right,p,"fuel",[.0315,.002,.0045],.0275,"FUEL LBS",70,7);
+  const left=aux(323,184,.092,.066);
+  box(left,p.dark,[0,0,.0062],[.074,.050,.003],.002);
+  // Central pedestal between the knees, with a rounded foot.
+  const stack=group(backing,"standby stack",[0,0,.006]);
+  const post=(x0:number,y0:number,w:number,h:number)=>box(stack,plate,[x0,y0,0],[w,h,.040],.006);
+  post(0,-.128,.204,.242);
+  const foot=[[-.102,-.245],[-.094,-.274],[-.076,-.294],[-.050,-.303],[.050,-.303],[.076,-.294],[.094,-.274],[.102,-.245]];
+  for(let i=1;i<foot.length;i++){
+    const [a,b]=[foot[i-1],foot[i]];
+    if(i<foot.length)quad(stack,plate,[[a[0],a[1],.020],[b[0],b[1],.020],[b[0],-.244,.020],[a[0],-.244,.020]]);
+    quad(stack,plate,[[a[0],a[1],-.020],[b[0],b[1],-.020],[b[0],b[1],.020],[a[0],a[1],.020]]);
+  }
+  const bay=(x:number,y:number,w:number,h:number)=>{
+    const g=group(stack,"instrument case",[...px(x,y),.0215]);
+    box(g,p.dark,[0,0,0],[w,h,.007],.003);screws(g,p,w*.5-.005,h*.5-.005,.0035);
+    return g;
+  };
+  const speed=bay(427,374,.099,.098);indicator(speed,p,"ias",[0,0,.0045],.0405,"KT x100",10,10);
+  rod(speed,p.steel,[.036,-.040,.003],[.036,-.040,.012],.0056,.0052,18);
+  const height=bay(528,374,.099,.098);indicator(height,p,"alt",[0,0,.0045],.0405,"ALT 100 FT",600,6);
+  rod(height,p.black,[-.039,-.040,.003],[-.039,-.040,.012],.0068,.0062,18);
+  const round=(parent:T.Group,tag:string,r:number)=>{
+    disc(parent,live(color("#10191f"),tag),[0,0,.0050],r,52);
+    ring(parent,p.black,[0,0,.0048],r*1.03,.0022,48);
+  };
+  const ball=bay(477,470,.094,.094);round(ball,"alpha_g",.0395);
+  rod(ball,p.black,[.037,-.036,.003],[.037,-.036,.0125],.0066,.0062,18);
+  box(ball,p.pale,[.037,-.036,.0127],[.0016,.0080,.0004]);
+  strip(stack,p,"aoa",[...px(405,470),.0225],"AOA",-5,30,5);
+  strip(stack,p,"vsi",[...px(551,470),.0225],"VVI",-6,6,2);
+  const compass=bay(478,572,.096,.090);round(compass,"powerplant",.0400);
+  const [vx,vy]=px(399,573);
+  disc(stack,p.well,[vx,vy,.0212],.0215,32);
+  rod(stack,p.steel,[vx,vy,.021],[vx,vy,.029],.0095,.0085,18);
+  box(stack,p.steel,[vx,vy,.0335],[.0105,.0480,.0100],.005);
+  const mode=bay(554,570,.040,.080);
+  for(const [y,r,text] of [[.0145,.0100,"MODE"],[-.0190,.0070,"HDG"]] as const){
+    rod(mode,p.dark,[0,y,.003],[0,y,.0150],r,r*.86,22);
+    box(mode,p.pale,[0,y+r*.42,.0153],[.0013,r*.8,.0004]);
+    rect(mode,label(text,80,26,"#23282b","#e4e2d6",21),[0,y+r+.0060,.0038],.0190,.0056);
+  }
+  // Left auxiliary panel: engine masters, jettison and master arm.
+  const hazard=(parent:T.Group,x:number,y:number,w:number,h:number,z:number)=>{
+    const c=canvas(256,Math.round(256*h/w));c.fillStyle="#d9b820";c.fillRect(0,0,256,c.canvas.height);
+    c.strokeStyle="#17181a";c.lineWidth=17;
+    for(let i=-6;i<16;i++){c.beginPath();c.moveTo(i*37,c.canvas.height+9);c.lineTo(i*37+c.canvas.height+18,-9);c.stroke();}
+    rect(parent,new T.MeshStandardMaterial({map:texture(c),roughness:.6}),[x,y,z],w,h);
+  };
+  const arm=group(backing,"stores auxiliary panel",[-.290,-.006,.026]);arm.rotation.y=.42;
+  box(arm,p.black,[0,0,0],[.068,.168,.022],.005);screws(arm,p,.029,.079,.011);
+  for(const x of [-.0155,.0155])box(arm,p.dark,[x,.058,.011],[.0265,.021,.006],.002);
+  hazard(arm,0,.0145,.064,.043,.0113);
+  box(arm,p.black,[0,.0145,.0112],[.0555,.0345,.0009]);
+  hazard(arm,-.0110,-.0485,.043,.040,.0113);
+  const lever=(x:number,y:number)=>{
+    ring(arm,p.steel,[x,y,.0120],.0052,.0014,18);
+    rod(arm,p.chrome,[x,y,.0110],[x,y-.0080,.0270],.0018,.0026,10);
+    bulb(arm,p.steel,[x,y-.0085,.0285],[.0048,.0048,.0048],12);
+  };
+  lever(-.0155,.0180);lever(.0155,.0180);lever(.0190,-.0290);
+  rod(arm,p.stripe,[-.0140,-.0500,.0110],[-.0140,-.0500,.0170],.0138,.0132,24);
+  rod(arm,p.steel,[-.0140,-.0500,.0165],[-.0140,-.0500,.0225],.0085,.0070,20);
+  for(const [text,x,y] of [["L ENG",-.0155,.0310],["R ENG",.0155,.0310],["ARM",.0190,-.0170],["JETTISON",-.0110,-.0245]] as const)
+    rect(arm,label(text,92,24,"#191c1f","#dcd49a",19),[x,y,.0119],.0235,.0061);
+  // Right auxiliary panel: three columns of caution legends.
+  const lights=group(backing,"caution lights",[.300,-.004,.026]);lights.rotation.y=-.42;
+  box(lights,plate,[0,0,0],[.080,.176,.018],.005);
+  for(let i=0;i<3;i++)for(let j=0;j<9;j++)
+    box(lights,p.dark,[(i-1)*.0232,.0665-.0166*j,.0092],[.0219,.0153,.0044],.0009);
 }
 
 function optics(root:T.Group,p:ChingKuoFinish){
@@ -302,15 +460,20 @@ function controls(root:T.Group,p:ChingKuoFinish){
   box(root,p.black,[.334,-.466,.048],[.166,.059,.213],.021);
   const deck=group(root,"engine instruments",[.351,-.442,-.456]);
   deck.rotation.x=-.956;
-  box(deck,p.cockpit,[0,-.025,0],[.191,.364,.056],.018);
+  // Oil and hydraulic pressure above, then speed, turbine temperature, fuel
+  // flow windows and nozzle position, left engine beside the right one.
+  const face=color("#74777a",.63,.16);
+  box(deck,face,[0,-.018,0],[.158,.356,.056],.012);
   for(let i=0;i<2;i++){
-    const x=(i-.5)*.083;
-    indicator(deck,p,"rpm"+i,[x,.062,.031],.034,"N2 %",120,6);
-    indicator(deck,p,"egt"+i,[x,-.024,.031],.034,"100 C",12,6);
-    indicator(deck,p,"oil"+i,[x,-.104,.031],.027,"PSI",120,6);
-    indicator(deck,p,"hyd"+i,[x,.129,.031],.023,"100 PSI",40,4);
+    const x=(i-.5)*.067;
+    indicator(deck,p,"oil"+i,[x*.78,.139,.031],.0165,"OIL",120,4);
+    indicator(deck,p,"hyd"+i,[x*.78,.099,.031],.0165,"HYD",40,4);
+    indicator(deck,p,"rpm"+i,[x,.049,.031],.0285,"PERCENT",110,11);
+    indicator(deck,p,"egt"+i,[x,-.017,.031],.0285,"EGT x100",12,6);
+    box(deck,p.dark,[x,-.071,.030],[.049,.034,.008],.003);
+    box(deck,p.cavity,[x,-.071,.0342],[.030,.019,.0008]);
+    indicator(deck,p,"noz"+i,[x,-.122,.031],.0230,"NOZ POS",100,5);
   }
-  placard(deck,"ENGINE   L   /   R",[0,-.157,.03],.153,.015);
   const under=group(root,"gear console",[-.355,-.464,-.5]);
   under.rotation.x=-.892;
   box(under,p.cockpit,[0,-.019,0],[.181,.27,.057],.014);
