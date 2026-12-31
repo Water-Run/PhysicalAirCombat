@@ -6,7 +6,7 @@ import freedomLegs from "../../data/gear/F-5A.json";
 import tigerLegs from "../../data/gear/F-5E.json";
 import {bayForward} from "./fulcrum";
 import {fulcrumMain,fulcrumNose,fulcrumWheel} from "./fulcrum_gear";
-import {nozzleOf,shroud,tones} from "./nozzle";
+import {nozzleOf,shroud,sleeveOf,tones} from "./nozzle";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {wellFront,wellBack,tigerFrames,tigerSeal} from "./tigershark_well";
 import {bayBearings,noseAxis,contourPanel} from "./bays";
@@ -401,7 +401,8 @@ export function jetPipe(parent:Parent,p:Paints,side:number,pos:V,rise?:(z:number
       rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.205],r,r*.985,64,true);
       ring(base,p.steel,[0,0,.115],r,.007,64);
       rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);
-    }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
+    }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],
+      sleeveOf(form,-depth*.22),sleeveOf(form,depth*.155),72,true);
     // Close the annular gap all the way around the hinge. The moving
     // liner starts at the same 18% station as the fixed duct, with
     // identical segmentation. The rear return seals liner to petals.
