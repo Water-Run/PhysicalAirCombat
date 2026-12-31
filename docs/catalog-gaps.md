@@ -6,6 +6,7 @@
 - 机场对照 [OurAirports](https://ourairports.com/data/) 公开名录（SHA-256 `3d01d6ac5102e2e3…`），名录缺的通用机场按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 具名场址补列。直升机场不计。
 - 军用与军民合用机场的位置、跑道和公开历史见[机场名单](catalog-gaps-airfields.md)，只用公开地图和名录，不写驻场单位、装备和防护设施。
 - 各系统从哪里读取气温、气压、密度和风，见[环境数据的公共入口](catalog-gaps-environment.md)。
+- 进气道怎样影响推力，与公开数据差多少，见[进气道联动发动机](catalog-gaps-inlet.md)。
 - 手册内容取自 `native/tests/wiki_dump.gd` 的导出，与游戏内手册使用同一套条目、照片和展品。
 - 正文过短的界线（去空白字数）：机场 200，机型 450，设备 350，原理 260，挂载 200。同一句话出现在 3 个以上条目时计入雷同。
 

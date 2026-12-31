@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <aircombat/inlet.hpp>
 #include <aircombat/controls.hpp>
 #include <aircombat/dynamics.hpp>
 #include <vector>
@@ -93,6 +94,15 @@ struct Inlet {
     double ramp=0.,depression=0.,delivery=1.;
     std::array<double,5> angle{},rate{};
     double valve=0.,bleed_kg_s=0.,jet_speed_mps=0.,bleed_pa=0.;
+    // Compressor-face total pressure over free stream, and the same ratio in
+    // the nominal state on which the engine map stands.
+    double recovery=1.,nominal=1.;
+    double distortion=0.; // NASA CR-144866 fan distortion factor
+    double margin=1.;     // share of the tolerated distortion still unused
+    double surge=0.;      // 1 while the compressor flow has broken down
+    bool stalled=false;
+    void breathe(const intake::Fit&,const FlightState&,int side,double cowl_deg,double ramp_deg,
+                 double rated_cowl_deg,double rated_ramp_deg,Powerplant&,EngineCommand&);
     void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
     void powered_flap(const FlightState&,const EngineFit::Core&,int side,
                       double pressure,double health,double flaps,EngineCommand&);

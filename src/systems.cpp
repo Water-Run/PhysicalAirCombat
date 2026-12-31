@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
 #include "aircraft/eagle.inc"
+#include <aircombat/atmosphere.hpp>
 #include <aircombat/systems.hpp>
 
 #include <algorithm>
@@ -134,6 +135,44 @@ void Inlet::powered_flap(const FlightState& f,const EngineFit::Core& core,int si
     const double air=core.air_kg_s*draw*delivery*(ambient/101325.)*std::sqrt(288.15/kelvin);
     bleed_kg_s=std::min(.046*air,slot_area*valve*density*jet_speed_mps);
     command.bleed_fraction=bleed_kg_s/std::max(.001,air);
+}
+
+void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,double cowl_deg,double ramp_deg,
+                    double rated_cowl_deg,double rated_ramp_deg,Powerplant& plant,EngineCommand& command){
+    // The low spool draws the flow. In a stall most of it stops or reverses.
+    const double kelvin=f.static_air_c+273.15,speed=std::clamp(f.engines[side].n1*.01,0.,1.1);
+    const double calm=intake::lookup(intake::flow_line,intake::corrected_speed(speed,f.mach,kelvin));
+    const double draw=calm*(1.-.62*surge);
+    const intake::Condition now{f.mach,f.alpha_deg,f.beta_deg,fit.design_kg_s*draw,cowl_deg,ramp_deg};
+    // The engine map stands for the same spool speed in the same air, in
+    // straight flow into the scheduled intake. That loss is not taken twice.
+    const intake::Condition straight{f.mach,0.,0.,fit.design_kg_s*calm,rated_cowl_deg,rated_ramp_deg};
+    const double full=intake::corrected_speed(1.,f.mach,kelvin);
+    const auto live=intake::recover(fit,now);
+    const auto rated=now==straight?live:intake::recover(fit,straight);
+    recovery=live.total;nominal=rated.total;distortion=live.distortion;
+    margin=1.-distortion/intake::lookup(intake::surge_line,100.*draw);
+    // Distortion beyond the surge line breaks the flow down within a few
+    // hundredths of a second. The duct empties, the blades reattach and the
+    // flow returns, to stall again while the cause remains. Times are fits.
+    const bool burning=f.engines[side].running && !command.cutoff;
+    if(!burning)stalled=false;
+    else if(margin<0.)stalled=true;
+    if(stalled){
+        surge+=-std::expm1(-fixed_dt/.012)*(1.-surge);
+        if(surge>.93)stalled=false;
+    }else surge*=std::exp(-fixed_dt/.11);
+    if(surge<1.e-6)surge=0.;
+    if(surge>.5)plant.augmentation=0.; // the flame leaves the afterburner
+    if(surge>0.)command.power=std::min(command.power,surge>.05?1.:command.power)*(1.-.55*surge);
+    // Stream thrust follows face pressure. The ambient force on the nozzle
+    // exit does not, so net thrust falls faster than the recovery.
+    const double gain=1.+fit.nozzle_share*intake::detail::static_ratio(f.mach)/nominal;
+    // The map was drawn for a standard day at this height.
+    const auto day=air_column(f.altitude_m,1013.25,15.,0.);
+    const double air=f.static_pressure_pa/day.pressure_pa*
+        intake::speed_response(full,intake::corrected_speed(1.,f.mach,day.temperature_c+273.15),f.mach);
+    command.inlet_factor=std::max(0.,1.+gain*(recovery/nominal-1.))*(1.-.8*surge)*air;
 }
 
 void Inlet::step(const EngineState& engine,double cas,double gear,double pressure,double health){
@@ -929,18 +968,30 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         const double drive=unit((state_.hydraulic[0]-.08)/.75)*unit(damage.engine_health[0]);
         inlet.ramp=approach(inlet.ramp,goal,1.31*drive);
     }else if(spec_.id=="F-15C"){
-        // Fitted kinematics, not an inlet controller schedule. The lip
-        // follows local incidence as ram pressure replaces static suction.
-        // No extra thrust multiplier on top of the installed engine map.
+        // Cowl and third ramp follow the positions recorded in NASA flights.
+        // The cowl drops for a running engine at rest. Jack rates are fits.
+        // A lost supply leaves both where they are.
+        constexpr double top=-4.;
         const double flight=unit(f.qbar_pa/(f.qbar_pa+2100.));
-        const double incidence=unit(f.alpha_deg*rad/eagle::cowl_travel);
+        const auto cowl=[&](double alpha){return std::lerp(7.,intake::eagle_cowl_deg(f.mach,alpha),flight);};
+        const double level=cowl(f.alpha_deg),straight=cowl(0.);
+        const double wedge=intake::lookup(intake::eagle_ramp_deg,f.mach)*rad;
         for(int i=0;i<2;++i){
             auto& inlet=state_.intake[i];
-            const double draw=unit((f.engines[i].n2-20.)/42.);
-            const double goal=std::lerp(draw,incidence,flight);
+            const double draw=std::lerp(unit((f.engines[i].n2-20.)/42.),1.,flight);
+            const double goal=unit(draw*(level-top)*rad/eagle::cowl_travel);
             const double drive=unit((state_.hydraulic[i]-.08)/.73)*unit(damage.engine_health[i]);
             inlet.ramp=approach(inlet.ramp,goal,drive*1.24);
+            auto& third=inlet.angle[0];
+            if(third<=0.)third=wedge;
+            third=approach(third,wedge,drive*.26);
+            inlet.breathe(*intake::fit(spec_.id),f,i,top+inlet.ramp*eagle::cowl_travel/rad,third/rad,straight,wedge/rad,
+                          state_.engines[i],state_.controls.engines[i]);
         }
+    }else if(const auto* duct=intake::fit(spec_.id)){
+        // A fixed intake: no part to move, the same solution.
+        for(int i=0;i<spec_.engine_count;++i)
+            state_.intake[i].breathe(*duct,f,i,0.,0.,0.,0.,state_.engines[i],state_.controls.engines[i]);
     }
     surfaces(f,in,damage);
     if(spec_.id=="Su-15TM"){

@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1196 620" width="1196" height="620" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif">
+<title>进气道计算与公开数据的对照，以及各条件下的结果</title>
+<rect width="1196" height="620" fill="#ffffff"/>
+<text x="58" y="34" fill="#191919" font-size="17" font-weight="600">进气道总压恢复与推力系数</text>
+<text x="58" y="54" fill="#666666" font-size="12">推力系数 1 是推力表在标准日、直流、程序斜板下的数值。由 tools/inlet_curves.py 生成。</text>
+<text x="58.0" y="82.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">实测与计算的总压恢复</text>
+<line x1="58" x2="388" y1="286.0" y2="286.0" stroke="#e4e4e4"/>
+<text x="50.0" y="290.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.6</text>
+<line x1="58" x2="388" y1="238.5" y2="238.5" stroke="#e4e4e4"/>
+<text x="50.0" y="242.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.7</text>
+<line x1="58" x2="388" y1="191.0" y2="191.0" stroke="#e4e4e4"/>
+<text x="50.0" y="195.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.8</text>
+<line x1="58" x2="388" y1="143.5" y2="143.5" stroke="#e4e4e4"/>
+<text x="50.0" y="147.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.9</text>
+<line x1="58" x2="388" y1="96.0" y2="96.0" stroke="#e4e4e4"/>
+<text x="50.0" y="100.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="58.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0.6</text>
+<text x="140.5" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0.7</text>
+<text x="223.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0.8</text>
+<text x="305.5" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0.9</text>
+<text x="388.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="223.0" y="321.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">公开测量值</text>
+<polyline points="58.0,286.0 388.0,96.0" fill="none" stroke="#666666" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="388.0" cy="97.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="101.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="367.4" cy="110.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="313.8" cy="138.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="115.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="346.7" cy="128.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="272.5" cy="160.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="334.4" cy="129.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="297.2" cy="157.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="239.5" cy="183.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="190.0" cy="201.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="264.2" cy="163.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="198.3" cy="208.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="140.5" cy="243.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="107.5" cy="261.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="214.8" cy="182.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="140.5" cy="234.9" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="58.0" cy="289.1" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.0" cy="105.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="313.8" cy="116.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="268.4" cy="129.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="206.5" cy="162.9" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="367.4" cy="116.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="334.4" cy="121.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="305.5" cy="127.0" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="223.0" cy="167.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="118.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.0" cy="126.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="305.5" cy="134.1" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.3" cy="121.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="305.5" cy="126.1" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="268.4" cy="132.9" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="190.0" cy="169.9" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.3" cy="127.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="312.1" cy="138.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="289.0" cy="150.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="262.6" cy="164.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="227.1" cy="180.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="337.7" cy="126.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="307.1" cy="141.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="265.9" cy="164.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="239.5" cy="177.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="347.6" cy="118.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="327.8" cy="128.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="295.6" cy="144.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="274.1" cy="154.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="256.0" cy="160.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="362.4" cy="109.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.5" cy="116.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="337.7" cy="125.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="317.9" cy="135.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="305.5" cy="141.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="383.1" cy="98.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="374.8" cy="102.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="366.6" cy="104.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="350.9" cy="115.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.3" cy="132.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="388.0" cy="96.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="380.6" cy="99.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="377.3" cy="101.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="372.3" cy="103.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="361.6" cy="106.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.5" cy="117.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="101.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="374.8" cy="103.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="369.8" cy="106.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="364.1" cy="108.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.5" cy="113.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="334.4" cy="130.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="367.4" cy="107.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="359.1" cy="110.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="338.5" cy="132.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="363.2" cy="111.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="360.8" cy="112.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.0" cy="115.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="349.2" cy="117.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="340.1" cy="120.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.3" cy="129.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.5" cy="116.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="346.7" cy="118.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="341.0" cy="120.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="324.5" cy="139.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.3" cy="130.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="327.8" cy="131.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="322.8" cy="133.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="317.9" cy="135.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="308.8" cy="137.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="301.4" cy="141.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="313.8" cy="136.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="307.1" cy="138.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="284.0" cy="158.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="375.6" cy="103.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="373.1" cy="109.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="371.5" cy="105.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="360.8" cy="112.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="359.1" cy="108.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="341.0" cy="118.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="375.6" cy="104.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="363.2" cy="112.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="369.0" cy="107.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="346.7" cy="117.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="345.1" cy="118.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="318.7" cy="132.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="374.8" cy="103.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="369.8" cy="105.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="365.7" cy="104.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="358.3" cy="108.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="350.9" cy="112.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="337.7" cy="118.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="375.6" cy="105.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="365.7" cy="108.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.8" cy="107.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="346.7" cy="112.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="345.1" cy="120.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="326.1" cy="129.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="340.1" cy="121.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="374.0" cy="102.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="382.2" cy="99.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="311.3" cy="126.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="380.6" cy="101.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="102.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="383.9" cy="99.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="374.8" cy="104.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="386.3" cy="100.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="370.7" cy="104.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.5" cy="108.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="368.2" cy="109.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="341.0" cy="128.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="336.8" cy="136.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="319.5" cy="131.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="272.5" cy="155.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="379.8" cy="108.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="359.1" cy="117.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="322.0" cy="141.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="223.0" cy="194.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="124.0" cy="242.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="195" cy="238" r="4" fill="#257de0"/>
+<text x="211.0" y="242.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15 试飞与风洞，21 点</text>
+<circle cx="195" cy="254" r="4" fill="#f47230"/>
+<text x="211.0" y="258.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">机头进气，四种唇口，82 点</text>
+<circle cx="195" cy="270" r="4" fill="#00b894"/>
+<text x="211.0" y="274.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">侧置尖唇，33 点</text>
+<text x="450.0" y="82.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">F‑15 斜板偏离程序时的总压恢复</text>
+<line x1="450" x2="780" y1="286.0" y2="286.0" stroke="#e4e4e4"/>
+<text x="442.0" y="290.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.6</text>
+<line x1="450" x2="780" y1="238.5" y2="238.5" stroke="#e4e4e4"/>
+<text x="442.0" y="242.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.7</text>
+<line x1="450" x2="780" y1="191.0" y2="191.0" stroke="#e4e4e4"/>
+<text x="442.0" y="195.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.8</text>
+<line x1="450" x2="780" y1="143.5" y2="143.5" stroke="#e4e4e4"/>
+<text x="442.0" y="147.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.9</text>
+<line x1="450" x2="780" y1="96.0" y2="96.0" stroke="#e4e4e4"/>
+<text x="442.0" y="100.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="450.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="516.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">12</text>
+<text x="582.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">16</text>
+<text x="648.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">20</text>
+<text x="714.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">24</text>
+<text x="780.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">28</text>
+<text x="615.0" y="321.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">第三斜板角（度），马赫 0.4、迎角 16.4 度、流量 104%</text>
+<polyline points="450.0,107.2 461.6,107.6 473.1,108.1 484.6,108.6 496.2,109.2 507.8,110.0 519.3,110.9 530.9,111.9 542.4,113.0 554.0,114.2 565.5,115.5 577.0,117.0 588.6,119.0 600.2,122.0 611.7,125.9 623.2,130.4 634.8,135.4 646.3,140.7 657.9,148.5 669.5,157.1 681.0,166.1 692.5,175.6 704.1,185.5 715.7,196.0 727.2,209.1 738.8,222.6 750.3,236.5 761.8,250.9 773.4,266.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="491.2" cy="100.8" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="582.0" cy="112.6" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="648.0" cy="134.0" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="714.0" cy="191.0" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="755.2" cy="248.0" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="462" x2="480" y1="254" y2="254" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<text x="487.0" y="258.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">计算</text>
+<circle cx="471" cy="270" r="4" fill="#00b894"/>
+<text x="487.0" y="274.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">CR‑144866 图 112</text>
+<text x="842.0" y="82.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">推力系数随迎角</text>
+<line x1="842" x2="1172" y1="286.0" y2="286.0" stroke="#e4e4e4"/>
+<text x="834.0" y="290.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.4</text>
+<line x1="842" x2="1172" y1="222.7" y2="222.7" stroke="#e4e4e4"/>
+<text x="834.0" y="226.7" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.6</text>
+<line x1="842" x2="1172" y1="159.3" y2="159.3" stroke="#e4e4e4"/>
+<text x="834.0" y="163.3" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.8</text>
+<line x1="842" x2="1172" y1="96.0" y2="96.0" stroke="#e4e4e4"/>
+<text x="834.0" y="100.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="842.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">-10</text>
+<text x="908.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<text x="974.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">10</text>
+<text x="1040.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">20</text>
+<text x="1106.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">30</text>
+<text x="1172.0" y="303.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">40</text>
+<text x="1007.0" y="321.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">迎角（度），马赫 0.6、9 km、全加力</text>
+<polyline points="842.0,97.3 855.2,96.8 868.4,96.4 881.6,96.2 894.8,96.0 908.0,96.0 921.2,96.0 934.4,96.2 947.6,96.4 960.8,96.8 974.0,97.3 987.2,98.7 1000.4,101.3 1013.6,105.2 1026.8,111.1 1040.0,120.1 1053.2,123.8 1066.4,132.2" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1066.4,132.2 1079.6,187.5 1092.8,208.7 1106.0,218.9 1119.2,229.3 1132.4,241.8 1145.6,255.7 1158.8,262.7 1172.0,273.8" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 6"/>
+<circle cx="1066.4" cy="132.2" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<polyline points="842.0,100.5 855.2,97.9 868.4,96.4 881.6,96.0 894.8,96.0 908.0,96.0 921.2,96.0 934.4,96.0 947.6,96.0 960.8,96.0 974.0,96.0 987.2,96.0 1000.4,96.6 1013.6,98.3 1026.8,101.0 1040.0,104.8 1053.2,109.5 1066.4,115.1 1079.6,121.4 1092.8,128.4 1106.0,136.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1106.0,136.0 1119.2,190.9 1132.4,212.3 1145.6,218.8 1158.8,228.6 1172.0,246.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 6"/>
+<circle cx="1106.0" cy="136.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="854" x2="872" y1="238" y2="238" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<text x="879.0" y="242.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">歼‑12</text>
+<line x1="854" x2="872" y1="254" y2="254" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<text x="879.0" y="258.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15C</text>
+<line x1="854" x2="872" y1="270" y2="270" stroke="#666666" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 6"/>
+<text x="879.0" y="274.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">喘振中的平均值</text>
+<text x="58.0" y="364.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">推力系数随侧滑</text>
+<line x1="58" x2="388" y1="568.0" y2="568.0" stroke="#e4e4e4"/>
+<text x="50.0" y="572.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.4</text>
+<line x1="58" x2="388" y1="504.7" y2="504.7" stroke="#e4e4e4"/>
+<text x="50.0" y="508.7" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.6</text>
+<line x1="58" x2="388" y1="441.3" y2="441.3" stroke="#e4e4e4"/>
+<text x="50.0" y="445.3" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.8</text>
+<line x1="58" x2="388" y1="378.0" y2="378.0" stroke="#e4e4e4"/>
+<text x="50.0" y="382.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="58.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<text x="140.5" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">10</text>
+<text x="223.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">20</text>
+<text x="305.5" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">30</text>
+<text x="388.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">40</text>
+<text x="223.0" y="603.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">侧滑（度），马赫 0.6、9 km、全加力</text>
+<polyline points="58.0,378.0 74.5,378.0 91.0,378.2 107.5,378.4 124.0,378.8 140.5,379.3 157.0,380.7 173.5,383.3 190.0,387.2 206.5,393.1 223.0,402.1 239.5,405.8 256.0,414.2" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="256.0,414.2 272.5,469.5 289.0,490.7 305.5,500.9 322.0,511.3 338.5,523.8 355.0,537.7 371.5,544.7 388.0,555.8" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 6"/>
+<circle cx="256.0" cy="414.2" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<polyline points="58.0,378.0 74.5,378.0 91.0,378.1 107.5,378.8 124.0,380.3 140.5,382.7 157.0,386.1 173.5,390.5 190.0,395.6 206.5,401.6 223.0,408.2 239.5,415.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="239.5,415.4 256.0,450.8 272.5,484.6 289.0,488.2 305.5,507.9 322.0,517.9 338.5,529.1 355.0,538.6 371.5,544.3 388.0,554.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 6"/>
+<circle cx="239.5" cy="415.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="70" x2="88" y1="520" y2="520" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<text x="95.0" y="524.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">歼‑12</text>
+<line x1="70" x2="88" y1="536" y2="536" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<text x="95.0" y="540.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15C</text>
+<line x1="70" x2="88" y1="552" y2="552" stroke="#666666" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 6"/>
+<text x="95.0" y="556.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">喘振中的平均值</text>
+<text x="450.0" y="364.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">总压恢复随马赫数</text>
+<line x1="450" x2="780" y1="568.0" y2="568.0" stroke="#e4e4e4"/>
+<text x="442.0" y="572.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.6</text>
+<line x1="450" x2="780" y1="520.5" y2="520.5" stroke="#e4e4e4"/>
+<text x="442.0" y="524.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.7</text>
+<line x1="450" x2="780" y1="473.0" y2="473.0" stroke="#e4e4e4"/>
+<text x="442.0" y="477.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.8</text>
+<line x1="450" x2="780" y1="425.5" y2="425.5" stroke="#e4e4e4"/>
+<text x="442.0" y="429.5" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.9</text>
+<line x1="450" x2="780" y1="378.0" y2="378.0" stroke="#e4e4e4"/>
+<text x="442.0" y="382.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="450.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<text x="516.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0.5</text>
+<text x="582.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="648.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">1.5</text>
+<text x="714.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="780.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">2.5</text>
+<text x="615.0" y="603.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">马赫数，11 km</text>
+<polyline points="450.0,426.1 463.2,416.8 476.4,409.3 489.6,404.1 502.8,400.5 516.0,398.2 529.2,397.0 542.4,396.8 555.6,396.6 568.8,394.7 582.0,392.8 595.2,391.5 608.4,391.8 621.6,397.0 634.8,406.2" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="450.0,424.9 463.2,412.6 476.4,402.3 489.6,394.3 502.8,388.8 516.0,386.3 529.2,385.7 542.4,385.7 555.6,385.7 568.8,385.6 582.0,385.4 595.2,385.7 608.4,385.4 621.6,386.6 634.8,385.7 648.0,388.1 661.2,386.6 674.4,388.2 687.6,390.9 700.8,395.5 714.0,401.9 727.2,407.2 740.4,413.1 753.6,421.0 766.8,429.7 780.0,438.9" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="555.6,385.7 568.8,385.6 582.0,385.4 595.2,385.7 608.4,385.4 621.6,386.6 634.8,385.6 648.0,384.9 661.2,388.8 674.4,396.7 687.6,408.0 700.8,422.0 714.0,438.0 727.2,455.5 740.4,474.0 753.6,493.0 766.8,512.3 780.0,531.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 6"/>
+<line x1="462" x2="480" y1="520" y2="520" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<text x="487.0" y="524.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">歼‑12，固定</text>
+<line x1="462" x2="480" y1="536" y2="536" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<text x="487.0" y="540.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15C，斜板按程序</text>
+<line x1="462" x2="480" y1="552" y2="552" stroke="#257de0" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 6"/>
+<text x="487.0" y="556.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15C，斜板停在马赫 1.2 的位置</text>
+<text x="842.0" y="364.0" fill="#191919" font-size="13" font-weight="600" text-anchor="start">总压恢复随发动机转速（流量）</text>
+<line x1="842" x2="1172" y1="568.0" y2="568.0" stroke="#e4e4e4"/>
+<text x="834.0" y="572.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.94</text>
+<line x1="842" x2="1172" y1="504.7" y2="504.7" stroke="#e4e4e4"/>
+<text x="834.0" y="508.7" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.96</text>
+<line x1="842" x2="1172" y1="441.3" y2="441.3" stroke="#e4e4e4"/>
+<text x="834.0" y="445.3" fill="#666666" font-size="11" font-weight="400" text-anchor="end">0.98</text>
+<line x1="842" x2="1172" y1="378.0" y2="378.0" stroke="#e4e4e4"/>
+<text x="834.0" y="382.0" fill="#666666" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="842.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
+<text x="908.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">60</text>
+<text x="974.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">70</text>
+<text x="1040.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">80</text>
+<text x="1106.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">90</text>
+<text x="1172.0" y="585.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
+<text x="1007.0" y="603.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">低压转速（%），马赫 0.9、9 km</text>
+<polyline points="842.0,389.5 875.0,391.9 908.0,394.2 941.0,397.5 974.0,401.1 1007.0,405.6 1040.0,410.8 1073.0,418.0 1106.0,426.8 1139.0,438.6 1172.0,467.3" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="842.0,386.2 875.0,387.9 908.0,389.6 941.0,391.9 974.0,394.4 1007.0,397.5 1040.0,401.1 1073.0,406.0 1106.0,411.9 1139.0,419.5 1172.0,426.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="854" x2="872" y1="536" y2="536" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<text x="879.0" y="540.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">歼‑12</text>
+<line x1="854" x2="872" y1="552" y2="552" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<text x="879.0" y="556.0" fill="#191919" font-size="11" font-weight="400" text-anchor="start">F‑15C</text>
+</svg>
