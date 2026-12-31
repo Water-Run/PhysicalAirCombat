@@ -8,7 +8,7 @@ var app:Node
 func run(host:Node)->void:
     probe=host
     app=host.app
-    var routes:={"--plan-clock-qa":_clock,"--stand-light-qa":_stand,"--component-maps-qa":_maps,"--maker-marks-qa":_marks}
+    var routes:={"--plan-clock-qa":_clock,"--stand-light-qa":_stand,"--component-maps-qa":_maps,"--maker-marks-qa":_marks,"--trial-fits-qa":_fits}
     for flag in routes:
         if flag in app.arguments:await routes[flag].call()
     app._quit(0 if app.error_count==0 else 1)
@@ -279,3 +279,36 @@ func _mark(names:GDScript,id:String,wide:bool,shown:Dictionary,written:Dictionar
     ink/=area.get_area()
     shown[maker]=[snappedf(wanted,.001),snappedf(ink,.001)]
     return _ok(absf(ink-wanted)<.12,"%s ink %.3f, file %.3f"%[maker,ink,wanted])
+
+# Aircraft that never entered service say so wherever a fit is chosen or
+# explained. Types with a service record must not carry the words.
+func _fits()->void:
+    var names:=preload("res://designations.gd")
+    for id in ["F-20","J-12","F-15C"]:
+        var trial:bool=names.TEST_FITS.has(id)
+        app.home._navigate(0)
+        app.home._select_model(id)
+        await probe.grab("fit-plan-"+id,6)
+        if not _ok(_says(app.home.page,"推断配置")==trial,"flight plan label of "+id):return
+        app.home._navigate(6)
+        await probe.grab("fit-stations-"+id,8)
+        if not _ok(_says(app.home.page,"推断配置")==trial,"station page label of "+id):return
+        app.home._navigate(4)
+        app.home._pick_entry("air/"+id)
+        await probe.get_tree().process_frame
+        var guides:Array=app.home.page.find_children("*","",true,false).filter(func(n):return n.has_method("show_section") and n.has_method("add_tab"))
+        if not _ok(guides.size()==1,"handbook of "+id):return
+        var guide=guides[0]
+        guide._layout(2)
+        guide.show_section(guide.titles.find("挂载"))
+        await probe.grab("fit-manual-"+id,8)
+        if not _ok(_says(guide,"推断配置")==trial and _says(guide,"按年代推断")==trial,"handbook label of "+id):return
+    print("Trial fits verified ",names.TEST_FITS.keys())
+
+func _says(root:Node,words:String)->bool:
+    for item in root.find_children("*","Control",true,false):
+        if item is OptionButton:
+            for i in item.item_count:
+                if words in item.get_item_text(i):return true
+        elif "text" in item and words in str(item.text):return true
+    return false

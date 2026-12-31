@@ -524,7 +524,8 @@ class Contract(unittest.TestCase):
         fit=self.sim.request("loadout",config={"aircraft":"J-7G"})
         self.assertEqual(fit["stations"],[14,14,13,13,0,0])
         self.assertEqual(fit["mass"],[198,198])
-        self.assertTrue(all(set((12,13,14))<=set(opts) for opts in fit["options"][:4]))
+        # No public record shows the PL-2 on the J-7G, armament-service.csv.
+        self.assertTrue(all({13,14}<=set(opts) and 12 not in opts for opts in fit["options"][:4]))
         self.assertEqual(fit["options"][4:],[[0],[0]])
         for op in ("stand","start"):
             data=self.sim.request(op,config={"aircraft":"MiG-29A","stations":[15,15,4,4,5,5]})

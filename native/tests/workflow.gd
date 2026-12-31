@@ -31,7 +31,7 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
-    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa"].any(func(flag):return flag in app.arguments):
+    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa","--trial-fits-qa"].any(func(flag):return flag in app.arguments):
         await preload("res://tests/plan_pages.gd").new().run(self)
         return
     if "--condensation-qa" in app.arguments:

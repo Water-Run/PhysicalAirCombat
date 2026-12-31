@@ -189,9 +189,19 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     // from its test years is in data/traits/armament-service.csv.
     return w==Weapon::aim9m || w==Weapon::aim9l || (shark && w==Weapon::aim9p4) || (center && w==Weapon::aim7);
 }
+// Rounds of all forward firing guns together, data/traits/guns.csv. Types
+// that are not listed have none. Turrets and tail guns are not modelled.
 int Avionics::gun_capacity(const Airframe& a){
-    if(a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM")return 0;
-    return a.id=="MiG-29A"?150:450;
+    static constexpr std::pair<std::string_view,int> guns[]{
+        {"F-20",560},{"F-5E",560},{"MiG-29A",150},{"F-100D",800},{"F-104G",725},{"F-105D",1028},{"F-15C",940},
+        {"F-16C",500},{"F-14B",675},{"F-4E",640},{"F-5A",560},{"A-7E",1030},{"A-4E",200},{"A-10A",1174},
+        {"MiG-21bis",200},{"Su-27S",150},{"MiG-23MLD",200},{"MiG-31B",260},{"MiG-27K",300},{"MiG-35S",100},
+        {"Mirage-2000C",250},{"F-CK-1A",515},{"J-7G",120},{"J-8I",200},{"J-8II-PC",200},{"J-10A",200},{"J-12",200},
+        {"Q-5A",200},{"JH-7A",300},{"H-5",200},{"F-2A",500},{"Su-17M4",160},{"Su-22M4",160},{"MiG-29M",100},
+        {"FA-18A",578},{"Lightning-F6",240},{"Mirage-2000-5",250}
+    };
+    for(const auto& [id,rounds]:guns)if(id==a.id)return rounds;
+    return 0;
 }
 
 std::string_view Avionics::inhibit(bool powered,bool on_ground,bool gun_trigger) const {

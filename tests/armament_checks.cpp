@@ -188,6 +188,13 @@ int main(int argc,char** argv)try{
             }
         }
     }
+    // Rounds per type. An aircraft without a row must have no gun.
+    std::map<std::string,int> rounds;
+    for(const auto& r:read(traits+"guns.csv",number_table))if(r[2]=="rounds")rounds[r[0]]=std::stoi(r[3]);
+    for(const auto& id:models)if(built(id)){
+        const int now=Avionics::gun_capacity(airframe(id));
+        if(now!=rounds[id])faults.push_back(id+" carries "+std::to_string(now)+" rounds, guns.csv has "+std::to_string(rounds[id]));
+    }
     for(const auto& [id,e]:eras)if(e.status=="未服役" && names.find("\""+id+"\":{\"year\"")!=std::string::npos && !shown.count(id))
         faults.push_back("native/designations.gd TEST_FITS lists "+id+" without stores");
     if(list){
