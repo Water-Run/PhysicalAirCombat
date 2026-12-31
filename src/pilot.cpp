@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 namespace aircombat {
 namespace {
@@ -17,6 +18,23 @@ double terrain_ahead(Terrain& ground,const AircraftSlot& a){
         peak=std::max(peak,ground.surface(g.lat,g.lon));
     }
     return peak;
+}
+struct Pull {double bank=0.,load=1.;};
+// Bank and load factor that rotate the flight path at the given rate while
+// carrying the weight. Beyond the available load the turn becomes wider and
+// the vertical support is kept.
+Pull manoeuvre(const Vec& velocity,const Vec& rate,double available){
+    const double speed=std::max(1.,velocity.length());
+    const Vec path=velocity*(1./speed);
+    const Vec right=path.cross({0.,1.,0.}).normalized();
+    const Vec up=right.cross(path);
+    const Vec turn=rate.cross(velocity);
+    const Vec weight=up*(gravity*up.y);
+    const double a=turn.squared(),b=2.*turn.dot(weight);
+    const double c=weight.squared()-std::pow(available*gravity,2.);
+    const double share=a>1.e-6 && c<0.?std::min(1.,(-b+std::sqrt(b*b-4.*a*c))/(2.*a)):c<0.?1.:0.;
+    const Vec force=turn*share+weight;
+    return {std::atan2(force.dot(right),force.dot(up))/radians,force.length()/gravity};
 }
 bool airline(std::string_view id){
     return id.starts_with("B7") || id.starts_with("A3") || id.starts_with("Tu-144");
@@ -113,7 +131,12 @@ void World::decide(AircraftSlot& a){
     if(now>=task.intent_until)task.assigned=Intent::automatic;
     const bool impaired=a.structure.effects().aero.lift<.87 || a.structure.effects().aero.tail<.81 ||
                         a.structure.effects().engine_health[0]<.35;
-    const bool needs_home=impaired || a.systems.state().low_fuel;
+    const bool practice=air_encounter(mission.scenario);
+    // Without a live bus or anything left to fire the encounter is over.
+    const bool spent=v.gun_rounds<=0 && std::none_of(v.mounts.begin(),v.mounts.end(),
+        [](const auto& mount){return mount.attached() && mount.selectable();});
+    const bool needs_home=impaired || a.systems.state().low_fuel ||
+                          (practice && !civilian && !f.wow && (spent || !a.systems.state().powered));
     double closest=std::numeric_limits<double>::infinity();
     const Contact* chosen=nullptr;
     // Choose only among pilot-observable tracks. Distributed assignments
@@ -126,15 +149,24 @@ void World::decide(AircraftSlot& a){
         if(cost<closest){closest=cost;chosen=&c;}
     }
 
+    // Losing sight in a pass does not end the encounter. The pilot turns
+    // back towards where the last observed track leads, never towards the
+    // actual aircraft, and gives up after half a minute.
+    if(practice && chosen){task.sighting=*chosen;task.sighted=now-chosen->age;}
+    const double unseen=now-task.sighted;
+    if(task.sighting && unseen>30.)task.sighting.reset();
+    const Geo expected=task.sighting?(task.sighting->velocity*std::min(unseen,8.)).added_to(task.sighting->position):pos;
+    if(task.sighting && !chosen && unseen>8. && exp_range(pos,expected)<1500.)task.sighting.reset();
+    const bool search=!chosen && task.sighting && task.leader<0;
+
     const double peak=terrain_ahead(ground,a);
     const bool avoid=peak+std::max(126.,-f.climb_mps*6.)>f.altitude_m && !f.wow;
     const bool slow=f.cas_mps<85. || f.alpha_deg>a.spec.critical_aoa_deg-3;
-    const bool practice=air_encounter(mission.scenario);
     Intent next=task.assigned;
     if(next==Intent::automatic) {
         if(needs_home) next=Intent::return_home;
         else if(avoid || slow)next=Intent::evade;
-        else if(practice && !civilian && chosen)next=Intent::observe;
+        else if(practice && !civilian && (chosen || search))next=Intent::observe;
         else next=task.leader>=0?Intent::follow:Intent::patrol;
     }
     if(next!=task.intent) {task.intent=next;task.time_in_state=0;}
@@ -146,11 +178,21 @@ void World::decide(AircraftSlot& a){
     double desired_height=std::max(peak+460.,a.initial.altitude_m);
     double desired_heading=a.initial.heading_deg, desired_speed=a.initial.tas_mps;
     double bank_limit=civilian?23.:44.;
-    cmd.parking=false;
-    cmd.brake=0;
-    cmd.gear_down=false;
-    cmd.flaps=0;
-    cmd.speed_brake=0;
+    std::optional<Vec> path_rate;
+    // Heading and climb angle are closed separately. The shortest rotation
+    // onto an opponent behind leads over the top and spends the speed that
+    // the turn needs.
+    const auto steer=[&](const Vec& to){
+        const Vec v=a.velocity();
+        const Vec right=v.cross({0.,1.,0.}).normalized();
+        double turn=std::remainder(std::atan2(to.x,-to.z)-std::atan2(v.x,-v.z),2.*std::numbers::pi);
+        // Almost opposite: keep turning to the side already banked.
+        if(std::abs(turn)>2.6 && std::abs(f.roll_deg)>15. && turn*f.roll_deg<0.)
+            turn+=std::copysign(2.*std::numbers::pi,f.roll_deg);
+        const double steepest=std::clamp(.6*(f.cas_mps-95.),0.,35.)*radians;
+        const double climb=std::clamp(std::atan2(to.y,std::hypot(to.x,to.z)),-35.*radians,steepest);
+        return Vec{0.,-turn,0.}+right*(climb-std::atan2(v.y,std::hypot(v.x,v.z)));
+    };
     if(next==Intent::follow || next==Intent::join) {
         task.behavior="formation";
         const Contact* leader=nullptr;
@@ -250,14 +292,44 @@ void World::decide(AircraftSlot& a){
             if(range<1180. && aim_err<2.5 && v.gun_heat<.78 && std::fmod(task.time_in_state,.95)<.58)
                 v.cannon=true;
         }
-        if(!chosen->shared && (range<185. || (range<270. && closing>45.))){
-            // Minimum collision-avoidance separation without aborting gun runs prematurely.
+        // Inside visual range steer the flight path itself: turn the nose
+        // or the velocity onto the aim line and follow its rotation.
+        if(!chosen->shared && range<8300.){
+            const Vec aim=range<2400.?lead.normalized():los;
+            const Vec drift=los.cross(rel_vel)*(1./std::max(range,300.));
+            const Vec nose=a.frame().world({0.,0.,-1.});
+            path_rate=(gun_track?nose.cross(aim)*1.1:steer(aim)*.55)+drift;
+        }
+        // Closest approach if neither aircraft manoeuvres. A pass inside
+        // 150 m is broken off while there is still time to move aside.
+        const double until=std::clamp(-to_target.dot(rel_vel)/std::max(1.,rel_vel.squared()),0.,30.);
+        const Vec miss=to_target+rel_vel*until;
+        const bool conflict=closing>0. && until<3. && miss.length()<150.;
+        if(!chosen->shared && (conflict || range<185.)){
             gun_track=false;
             task.behavior="separate";
-            desired_heading=f.heading_deg+(a.id%2?64.:-64.);
-            desired_height+=115.;
             v.trigger=v.cannon=false;
+            // Move away from the point of closest approach. With no clear
+            // side both pilots give way to their own right.
+            const Vec path=a.velocity().normalized();
+            const Vec right=path.cross({0.,1.,0.}).normalized();
+            const Vec across=miss-path*miss.dot(path);
+            const Vec away=across.length()>30.?across.normalized()*-1.:right;
+            const double needed=2.*std::max(20.,150.-miss.length())/std::pow(std::max(.6,until),2.);
+            path_rate=path.cross(away)*(needed/std::max(1.,a.velocity().length()));
         }
+    } else if(next==Intent::observe && search && !civilian) {
+        task.behavior="search";
+        task.waypoint=expected;
+        v.mode=Mode::search;
+        v.radar=true;v.lock_request=true;
+        const Vec line=Vec::between(pos,expected);
+        desired_heading=relative(pos,expected).bearing_deg();
+        desired_height=std::max(peak+320.,task.sighting->position.alt);
+        desired_speed=std::clamp(task.sighting->velocity.length()+54.,170.,275.);
+        bank_limit=std::min(78.,48.+.38*std::max(0.,f.cas_mps-85.));
+        if(line.length()<8300.)
+            path_rate=steer(line)*.55;
     } else if(next==Intent::return_home || next==Intent::land) {
         task.behavior="return";
         const Geo gate=field.point(-5780.,0,360.);
@@ -321,6 +393,31 @@ void World::decide(AircraftSlot& a){
         axes.yaw=clamp_command(.043*turn);
     }
     const double cruise=a.initial.starting_power*.84;
+    if(path_rate && !avoid && !slow && !f.wow){
+        // What the wing, the airframe and the pilot can hold now. The
+        // square of the airspeed bounds the lift, the alpha margin keeps
+        // the pull clear of the stall and of the recovery above.
+        const double lift=.9*std::pow(f.cas_mps/85.,2.);
+        const double held=std::min({.8*a.spec.limit_g,a.positive_g_limit,std::max(1.2,lift)});
+        const double margin=saturate((a.spec.critical_aoa_deg-4.5-f.alpha_deg)/4.);
+        const double available=1.+(std::max(1.2,held)-1.)*margin;
+        const double floor=saturate((f.altitude_m-peak-300.+6.*std::min(0.,f.climb_mps))/600.);
+        Vec turn_rate=*path_rate;
+        const Vec pitching=turn_rate.cross(a.velocity());
+        // Close to the ground give up the part of the turn that dives.
+        if(pitching.y<0.){
+            const Vec level=pitching-Vec{0.,pitching.y*(1.-floor),0.};
+            turn_rate=a.velocity().cross(level)*(1./std::max(1.,a.velocity().squared()));
+        }
+        const auto pull=manoeuvre(a.velocity(),turn_rate,available);
+        const double error=signed_deg(pull.bank-f.roll_deg);
+        const double base=std::cos(f.pitch_deg*radians);
+        axes.roll=std::clamp(.0165*error-.21*f.p_rad_s,-.95,.95);
+        axes.pitch=std::clamp((base+(pull.load-base)*std::max(0.,std::cos(error*radians))-base)/
+                              std::max(1.,a.spec.limit_g-base)-
+                              .06*std::max(0.,f.alpha_deg-a.spec.critical_aoa_deg+4.5),-.51,.85);
+        axes.yaw=gun_track?clamp_command(.052*gun_az_deg):0.;
+    }
     const double demand=std::clamp(cruise+.014*speed_error+climb*.0085,.045,1.);
     axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
     if(speed_error< -25. && !f.wow)cmd.speed_brake=.72;

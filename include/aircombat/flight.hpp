@@ -296,6 +296,9 @@ struct TaskState {
     int leader=-1, waypoint_index=0;
     int planned_loadout=-1;
     std::optional<Vec> formation_offset;
+    // Last own observation of an opponent, kept after the track expires.
+    std::optional<Contact> sighting;
+    double sighted=0;
     int hits=0, defeats=0, score=0;
     bool landed=false, assigned_target=false;
     double last_ground_speed=0;

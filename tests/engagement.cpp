@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Computer pilots on both sides of an encounter, through the production
+// world. Hits are neither required nor forced. The checks separate a state
+// that stops the fight from the cases in which not fighting is correct.
+#include <aircombat/flight.hpp>
+#include <aircombat/structure.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <future>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace aircombat;
+
+namespace {
+void check(bool ok,const std::string& what){if(!ok)throw std::runtime_error(what);}
+struct Case {
+    std::string own,opponent;
+    Scenario scenario=Scenario::duel;
+    double seconds=120.,height=0.;
+    std::function<void(World&)> prepare;
+};
+struct Outcome {
+    double closest=1.e9,lowest=1.e9,longest_blind=0.,ghost_error=0.;
+    // Closest approaches inside 2 km, each after opening beyond 2.5 km.
+    int passes=0,ghosts=0;
+    std::array<double,2> load{},fighting{};
+    std::array<int,2> fired{},released{};
+    std::array<bool,2> alive{true,true},returned{};
+    bool armed=false;
+};
+Outcome fly(const std::string& root,const Case& c){
+    Terrain ground(root+"/data/terrain/strait.acd");
+    Mission m;m.aircraft=c.own;m.opponent=c.opponent;m.scenario=c.scenario;
+    m.weather=Weather::clear;m.physics_hz=120;
+    if(c.height>0.){m.airborne=AirStart{};m.airborne->height=c.height;m.airborne->speed=200.;}
+    World w(root+"/data/fdm",ground,m);
+    w.set_control(0,Control::computer);
+    if(c.prepare)c.prepare(w);
+    Outcome out;
+    bool open=true,met=false;
+    std::array<double,2> blind{};
+    size_t seen=0;
+    for(int i=0;i<w.hz*c.seconds && w.at(0).alive() && w.at(1).alive();++i){
+        w.step();
+        const double range=Vec::between(w.at(0).geo(),w.at(1).geo()).length();
+        out.closest=std::min(out.closest,range);
+        met=met || range<2000.;
+        if(open && range<2000.){++out.passes;open=false;}
+        if(range>2500.)open=true;
+        for(int k=0;k<2;++k){
+            const auto& a=w.at(k);
+            out.lowest=std::min(out.lowest,a.flight.agl_m);
+            out.armed=out.armed || a.avionics.armed;
+            out.returned[k]=out.returned[k] || a.task.behavior=="return";
+            blind[k]=a.avionics.target()?0.:blind[k]+1./w.hz;
+            if(met)out.longest_blind=std::max(out.longest_blind,blind[k]);
+            if(a.task.behavior=="turn"){out.load[k]+=a.flight.nz/w.hz;out.fighting[k]+=1./w.hz;}
+            if(a.task.behavior=="search" && a.task.sighting){
+                // The remembered track, never the actual aircraft. Decisions
+                // run at 20 Hz: the point may lag by one such interval.
+                const auto& s=*a.task.sighting;
+                const double age=std::min(w.time()-a.task.sighted,8.);
+                const Geo expected=(s.velocity*age).added_to(s.position);
+                out.ghost_error=std::max(out.ghost_error,Vec::between(expected,a.task.waypoint).length());
+                out.ghosts+=Vec::between(a.task.waypoint,w.at(1-k).geo()).length()>150.;
+            }
+        }
+        for(;seen<w.history.size();++seen){
+            const auto& e=w.history[seen];
+            if(e.actor<0 || e.actor>1)continue;
+            out.fired[e.actor]+=e.name=="gun";out.released[e.actor]+=e.name=="release";
+        }
+    }
+    for(int k=0;k<2;++k){out.alive[k]=w.at(k).alive();out.load[k]/=std::max(1.e-9,out.fighting[k]);}
+    return out;
+}
+void print(const Case& c,const Outcome& o){
+    std::cout<<c.own<<" / "<<c.opponent<<" scenario "<<int(c.scenario)<<" height "<<c.height<<": closest "<<o.closest
+             <<" m, passes "<<o.passes<<", longest without contact "<<o.longest_blind<<" s, load in turns "
+             <<o.load[0]<<" / "<<o.load[1]<<", gun "<<o.fired[0]<<" / "<<o.fired[1]<<", released "<<o.released[0]
+             <<" / "<<o.released[1]<<", return "<<o.returned[0]<<" / "<<o.returned[1]<<", lowest "<<o.lowest
+             <<" m, remembered "<<o.ghosts<<"\n";
+}
+void disarm(World& w,int id){
+    auto& v=w.at(id).avionics;
+    v.gun_rounds=0;
+    for(auto& mount:v.mounts)if(!mount.tank()){mount.store=Weapon::none;mount.state=Rack::empty;}
+}
+}
+
+int main(int argc,char** argv)try{
+    const std::string root=argc>1?argv[1]:".";
+    const std::vector<Case> cases{
+        {"J-12","F-5A",Scenario::duel,150.,0.,{}},
+        {"J-12","F-5A",Scenario::bvr,130.,0.,{}},
+        {"Lightning-F6","MiG-21bis",Scenario::duel,150.,0.,{}},
+        {"J-12","F-5A",Scenario::duel,100.,500.,{}},
+        {"J-7G","F-5A",Scenario::acm,60.,0.,{}},
+        // Valid reasons not to fight.
+        {"J-12","F-5A",Scenario::duel,45.,0.,[](World& w){disarm(w,0);disarm(w,1);}},
+        {"J-12","F-5A",Scenario::free,45.,0.,{}},
+    };
+    std::vector<std::future<Outcome>> jobs;
+    for(const auto& c:cases)jobs.push_back(std::async(std::launch::async,[&,c]{
+        if(c.scenario!=Scenario::free)return fly(root,c);
+        // Outside an encounter the computer pilot keeps its weapons safe.
+        Terrain ground(root+"/data/terrain/strait.acd");
+        Mission m;m.aircraft=c.own;m.weather=Weather::clear;m.physics_hz=120;
+        World w(root+"/data/fdm",ground,m);
+        w.set_control(0,Control::computer);
+        Outcome out;
+        for(int i=0;i<w.hz*c.seconds;++i){w.step();out.armed=out.armed||w.at(0).avionics.armed||w.at(0).avionics.trigger;}
+        out.alive[0]=w.at(0).alive();
+        return out;
+    }));
+    std::vector<Outcome> result;
+    for(auto& job:jobs)result.push_back(job.get());
+    for(size_t i=0;i<cases.size();++i)print(cases[i],result[i]);
+
+    const auto& duel=result[0];
+    check(duel.passes>=3,"a pass ended the encounter");
+    check(duel.longest_blind<30.,"computer pilot lost the opponent for good");
+    check(duel.load[0]>3.5 && duel.load[1]>3.5,"turning fight flown as a level cruise turn");
+    check(duel.ghosts>0 && duel.ghost_error<15.,"search does not follow the last own observation");
+    // Neither type carries a radar. Both must fly towards each other until
+    // they can see one another.
+    check(result[1].closest<2000.,"opponents without radar flew apart");
+    check(result[2].passes>=3 && result[2].longest_blind<30.,"interceptor pair stopped fighting");
+    // The low start leaves no room below. Nobody may dive into the ground.
+    check(result[3].alive[0] && result[3].alive[1] && result[3].lowest>80. && result[3].passes>=2,"low fight");
+    int events=0;
+    for(int i=0;i<5;++i){
+        events+=result[i].fired[0]+result[i].fired[1]+result[i].released[0]+result[i].released[1];
+        check(result[i].closest>10.,"computer pilots collided");
+    }
+    check(events>0,"no pair produced a weapon event");
+    const auto& empty=result[5];
+    check(empty.returned[0] && empty.returned[1] && empty.fired[0]+empty.fired[1]+empty.released[0]+empty.released[1]==0,
+          "aircraft without ammunition stayed in the fight");
+    check(!result[6].armed && result[6].alive[0],"free flight armed its weapons");
+    std::cout<<"engagement OK\n";
+}catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
