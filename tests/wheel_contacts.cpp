@@ -134,8 +134,13 @@ void neighbouring_sinks(Terrain& terrain){
             check(r.touchdown>0. && r.peak>1.e6 && r.stroke>.35,"wheel failed to absorb landing");
             check(r.end==End::flying && r.skin<0. && std::abs(r.loss)<.01,"spurious single-wheel collapse");
         }
-        check(higher.broken==lower.broken && std::abs(higher.peak/lower.peak-1.)<.05 &&
+        // One of the twenty fittings may differ. The leg as a whole must not.
+        check(std::abs(higher.broken-lower.broken)<=1 && std::abs(higher.peak/lower.peak-1.)<.05 &&
               std::abs(higher.stroke-lower.stroke)<.01,"discontinuous response to small sink change");
+        // The leg parts between 7.6 and 7.8 m/s on every clock.
+        t.sink=8.;
+        const auto beyond=execute(terrain,m,1.1);
+        check(beyond.broken>100,"failure sink rate depends on the flight clock");
     }
 }
 

@@ -293,6 +293,19 @@ double Structure::section_health(int id) const{
     return terminal_ || p.detached ? 0.:p.integrity()*std::max(0.,1.-missing(id)-p.plastic_loss);
 }
 
+double Structure::lattice_motion()const{
+    double joules=0.;
+    for(const auto& n:nodes_)if(n.inv_mass && n.connected && !parts_[n.part].detached)
+        joules+=.5*n.mass*n.velocity.squared();
+    return joules;
+}
+
+double Structure::plastic_work(int id)const{
+    double joules=0.;
+    for(const auto& c:links_)if(c.part==id)joules+=c.plastic*c.nominal*c.strength;
+    return joules;
+}
+
 double Structure::integrity()const{
     if(terminal_)return 0.;
     double installed=0.,retained=0.;
@@ -1269,7 +1282,11 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
     // compliance jump back and forth in steady flight.
     const bool awake=awake_s_>0.;
-    const bool stressed=refine_ || std::max(std::abs(bending_load_[0]),std::abs(bending_load_[1]))>.64;
+    // A loaded airframe takes the cadence of a fine flight clock on a
+    // coarse one too, so that both reach a transient from the same state.
+    // Decide on the applied load. The solved one depends on the cadence.
+    const bool stressed=refine_ ||
+        std::max(std::abs(bending_load_[0]),std::abs(bending_load_[1]))>.3;
     // When centripetal acceleration on the envelope exceeds design
     // load, resolve the short transient on a common internal clock.
     const double radius=.5*std::max(spec_.span_m,spec_.length_m);
@@ -1281,24 +1298,95 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     // The interval is a property of the lattice. A 540 Hz flight clock
     // is no divisor of it: return the remainder with its impulse to the
     // next packet instead of fitting the interval to the clock.
-    const bool transient=rapid_rotation || flight.strut_overload();
-    constexpr double fine_hz=1440.;
+    const bool strut=flight.strut_overload();
+    const bool transient=rapid_rotation || strut;
+    // With yield inside the solve, break loads at 2880 Hz agree with a
+    // step a quarter as long to about 5%. At 1440 Hz they are 15% off,
+    // which is enough only while every tie is clear of yielding. The
+    // first packet of a rotation has no such evidence, and a strut can
+    // reach its full load within one packet.
+    const bool close=strut || !transient_ || demand_>.6;
+    // An impact arrives as node velocity. A tie carries at most the speed
+    // F/sqrt(k m) without yielding, and the metal then stops the material
+    // within one or two milliseconds. Any longer substep loses the energy
+    // in the time integration: at 480 Hz only a quarter of it did plastic
+    // work. Resolve that interval, and not the vibration that follows.
+    double arrival=0.;
+    if(awake)for(const auto& c:links_){
+        if(c.broken || parts_[c.part].detached)continue;
+        const auto& a=nodes_[c.a];const auto& b=nodes_[c.b];
+        const double w=a.inv_mass+b.inv_mass;
+        if(!a.connected || !b.connected || w<=0.)continue;
+        const Vec closing=a.velocity-b.velocity;
+        const double along=closing.dot(c.tangent);
+        const double limit=c.capacity(parts_[c.part].fire);
+        arrival=std::max(arrival,(along*along/c.compliance+
+            1.4*(closing.squared()-along*along)/c.transverse)/(w*limit*limit));
+    }
+    const bool sharp=awake && std::max(arrival,demand_*demand_)>.36;
+    const bool split=sharp || transient;
+    const double fine=1./(sharp?3840.:close?2880.:1440.);
+    transient_=transient;
     const double rate=awake?480.:stressed?360.:180.;
-    const int substeps=transient?std::clamp(int(fine_hz*elapsed+1.e-6),1,48):
-                                 std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
-    const int iterations=awake?8:4;
-    const double h=transient?1./fine_hz:elapsed/substeps,inv_h2=1./(h*h);
-    const double rest=transient?elapsed-substeps*h:0.;
+    const int substeps=split?std::clamp(int(elapsed/fine+1.e-6),1,96):
+                             std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
+    // Two passes in opposite order are the least that leave no directional
+    // bias. More of them add less accuracy than shorter substeps do.
+    const int iterations=sharp?2:awake?8:4;
+    const double h=split?fine:elapsed/substeps,inv_h2=1./(h*h);
+    // Both projection paths derive the square from the same reciprocal, so
+    // that a yielding tie rounds alike on every platform.
+    const double h2=1./inv_h2;
+    const double rest=split?elapsed-substeps*h:0.;
     const double left=rest>1.e-9?rest:0.;
     const double damping=std::exp(-h*(awake?8.5:16.));
+    if((awake || split) && interval_>1.5*h){
+        // Start from the forces in balance, not from zero.
+        const double per=1./(interval_*interval_);
+        for(auto& c:links_){
+            if(c.broken || parts_[c.part].detached)continue;
+            const Vec d=nodes_[c.a].pos-nodes_[c.b].pos;
+            const Vec relative=d-c.set;
+            c.held+=c.accumulated*per;
+            c.grip+=c.shear*per;
+            c.lag=c.rest-d.length();
+            c.drift=relative-c.tangent*c.tangent.dot(relative);
+        }
+        keep_volume(per);
+        lag_=1.;
+    }
+    interval_=h;
+    // Slower than wing bending, or the release itself would shake it.
+    const double fade=std::exp(-h/.3);
+    demand_=0.;
     for(int sub=0;sub<substeps;++sub){
+        if(lag_>0.){
+            lag_*=fade;
+            const double keep=lag_>.002?fade:0.;
+            if(keep==0.)lag_=0.;
+            for(auto& c:links_){
+                c.held*=keep;c.grip*=keep;c.lag*=keep;c.drift*=keep;
+                if(c.broken || parts_[c.part].detached || keep==0.)continue;
+                auto& a=nodes_[c.a];auto& b=nodes_[c.b];
+                const Vec d=a.pos-b.pos;
+                const double length=d.length();
+                if(!a.connected || !b.connected || length<1.e-9)continue;
+                const Vec push=(d*(c.held/length)+c.grip)*h;
+                a.velocity+=push*a.inv_mass;
+                b.velocity-=push*b.inv_mass;
+            }
+            push_volume(keep,h);
+        }
         for(auto& n:nodes_){
             if(!n.inv_mass || !n.connected || parts_[n.part].detached)continue;
             n.previous=n.pos;
             n.velocity+=n.force*(n.inv_mass*h);
             n.pos+=n.velocity*h;
         }
-        for(auto& c:links_){c.accumulated=0;c.shear={};}
+        for(auto& c:links_){
+            c.accumulated=0;c.shear={};c.yielding=false;
+            if(!free_body)c.seat={};
+        }
         for(auto& solid:solids_)solid.lambda=0.;
         if(!project_batches(inv_h2,iterations,awake)){
             for(int pass=0;pass<iterations;++pass) {
@@ -1316,12 +1404,13 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                     if(length<1.e-9)continue;
                     const double softening=c.softening();
                     const double alpha=c.compliance*inv_h2*softening;
-                    const double dl=(c.rest-length-alpha*c.accumulated)/(w+alpha);
-                    c.accumulated+=dl;
+                    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)/(w+alpha);
                     const double shear_alpha=c.transverse*inv_h2*softening;
-                    const Vec relative=d-c.set;
+                    const Vec relative=d-(c.set+c.drift);
                     const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                    const Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+                    Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+                    c.bound(dl,shear,h2,parts_[c.part].fire);
+                    c.accumulated+=dl;
                     c.shear+=shear;
                     const Vec correction=d*(dl/length)+shear;
                     a.pos+=correction*a.inv_mass;
@@ -1352,7 +1441,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                 const auto& a=nodes_[c.a];
                 const auto& b=nodes_[c.b];
                 if(!a.connected || !b.connected)continue;
-                if(b.part!=Keel)couple[b.part]+=(a.pos-b.pos).cross(c.shear);
+                if(b.part!=Keel)couple[b.part]+=(a.pos-b.pos).cross(c.shear+c.grip*h2);
                 if(c.joint && (c.part==Nose || c.part==Tail))seats[c.part-Nose].anchor(a.base);
             }
             // Material groups are built parent first, unlike public
@@ -1381,11 +1470,13 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
             auto& cell=parts_[c.part];
-            double axial=c.accumulated;
-            Vec transverse=c.shear;
+            double axial=c.accumulated+c.held*h2;
+            Vec transverse=c.shear+c.grip*h2;
+            const double soft=c.softening();
             if(free_body && c.joint && (c.part==Nose || c.part==Tail)){
                 if(!nodes_[c.a].connected || !nodes_[c.b].connected)continue;
                 const auto reaction=seats[c.part-Nose].reaction(nodes_[c.a].base);
+                c.seat=reaction*inv_h2;
                 const auto normal=reaction.dot(c.tangent);
                 axial+=normal;
                 transverse+=reaction-c.tangent*normal;
@@ -1396,6 +1487,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
             const double compression=axial>0?.81:1.;
             const double resolved=force/(capacity*compression);
             double level=resolved;
+            demand_=std::max(demand_,resolved);
             const double scale=inv_h2/(capacity*compression);
             Link::Stress signed_load{-axial*scale,transverse*(std::sqrt(1.4)*scale)};
             if(c.joint && (c.part==RootL || c.part==RootR)){
@@ -1447,17 +1539,18 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
             count_cycle(c,signed_load);
             const double overload=engine(c.part) && (free_body || !c.joint)?0.:fatigue_load_[c.part];
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098);
-            if(resolved>1.){
+            if(c.yielding){
+                // The solve stopped at the yield load. What the tie moved
+                // beyond the elastic part of that load is permanent.
                 const auto d=nodes_[c.a].pos-nodes_[c.b].pos;
-                const double strain=d.length()-c.rest;
-                const Vec relative=d-c.set;
-                const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                const Vec shift=transverse*((1.-1./resolved)*.812);
+                const Vec relative=d-(c.set+c.drift);
+                const Vec across=relative-c.tangent*c.tangent.dot(relative);
+                const Vec shift=across+c.shear*(c.transverse*inv_h2*soft);
+                const double change=std::clamp(d.length()-c.rest+c.lag+c.accumulated*c.compliance*inv_h2*soft,
+                                               -.29*c.nominal,.29*c.nominal);
                 c.set+=shift;
-                const double change=std::clamp(strain*(1.-1./resolved)*.833,-.29*c.nominal,.29*c.nominal);
                 c.rest=std::clamp(c.rest+change,.37*c.nominal,1.61*c.nominal);
                 c.plastic+=(std::abs(change)+.87*shift.length())/std::max(.09,c.nominal);
-                c.fatigue+=h*std::min(57.6,5.4*(resolved-1.)*(resolved-1.));
                 if(c.plastic>.001)cell.bent=true;
             }
             // A fastener yields over its grip length. Do not use the full

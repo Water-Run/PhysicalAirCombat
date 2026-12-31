@@ -32,8 +32,8 @@ struct alignas(32) Triple {
 };
 struct alignas(32) Block {
     int a,b;
-    Four active,rest,alpha,beta,axial;
-    Triple tangent,set,shear;
+    Four active,rest,alpha,beta,axial,bound,yielding,held;
+    Triple tangent,set,shear,grip;
 };
 struct alignas(32) Point {
     Four inverse;
@@ -43,19 +43,33 @@ struct alignas(32) Point {
 // buffer from a non-AVX translation unit on Win64.
 static_assert(alignof(Block)>=32 && alignof(Point)>=32);
 inline Four mask(Four value,Four valid){return _mm256_and_pd(value,valid);}
-inline void apply(Block& link,Point* points){
+inline void apply(Block& link,Point* points,Four h2){
     auto& a=points[link.a];
     auto& b=points[link.b];
     const Triple d=a.pos-b.pos;
     const Four length=_mm256_sqrt_pd(d.dot(d));
     const Four valid=mask(link.active,_mm256_cmp_pd(length,_mm256_set1_pd(1.e-9),_CMP_GE_OQ));
     const Four w=a.inverse+b.inverse;
-    const Four dl=mask((link.rest-length-link.alpha*link.axial)/(w+link.alpha),valid);
-    link.axial+=dl;
+    Four dl=mask((link.rest-length-link.alpha*link.axial)/(w+link.alpha),valid);
     const Triple rel=d-link.set;
     const Triple transverse=rel-link.tangent*link.tangent.dot(rel);
     const Triple delta=(Triple{}-(transverse+link.shear*link.beta))/(w+link.beta);
-    const Triple shear{mask(delta.x,valid),mask(delta.y,valid),mask(delta.z,valid)};
+    Triple shear{mask(delta.x,valid),mask(delta.y,valid),mask(delta.z,valid)};
+    // Same radial return as Structure::Link::bound. Internal braces carry
+    // no seat reaction.
+    const Four total=link.axial+dl+link.held;
+    const Triple side=link.shear+shear+link.grip;
+    const Four limit=link.bound*_mm256_blendv_pd(_mm256_set1_pd(1.),_mm256_set1_pd(.81),
+        _mm256_cmp_pd(total,_mm256_setzero_pd(),_CMP_GT_OQ))*h2;
+    const Four size=_mm256_sqrt_pd(total*total+_mm256_set1_pd(1.4)*side.dot(side));
+    const Four over=mask(_mm256_cmp_pd(size,limit,_CMP_GT_OQ),valid);
+    const Four keep=limit/_mm256_max_pd(size,_mm256_set1_pd(1.e-300));
+    link.yielding=over;
+    dl=_mm256_blendv_pd(dl,total*keep-link.held-link.axial,over);
+    shear.x=_mm256_blendv_pd(shear.x,side.x*keep-link.grip.x-link.shear.x,over);
+    shear.y=_mm256_blendv_pd(shear.y,side.y*keep-link.grip.y-link.shear.y,over);
+    shear.z=_mm256_blendv_pd(shear.z,side.z*keep-link.grip.z-link.shear.z,over);
+    link.axial+=dl;
     link.shear=link.shear+shear;
     const Triple step=d*(dl/_mm256_max_pd(length,_mm256_set1_pd(1.e-9)))+shear;
     a.pos=a.pos+step*a.inverse;
@@ -81,6 +95,8 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
         runs[count++]=r;
     }
     if(count<4)return false;
+    const double h2=1./inv_h2;
+    const Four square=_mm256_set1_pd(h2);
     const auto length=runs[0].joint-runs[0].first;
     const auto groups=(count+3)/4;
     static thread_local std::vector<Block> buffer;
@@ -99,12 +115,18 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
                 const double soft=link.softening();
                 block.alpha[lane]=link.compliance*inv_h2*soft;
                 block.beta[lane]=link.transverse*inv_h2*soft;
-                block.rest[lane]=link.rest;
+                block.rest[lane]=link.rest-link.lag;
+                block.bound[lane]=link.capacity(parts_[run.part].fire);
+                // Same expressions as in Link::bound for a zero seat, so
+                // that both paths round alike.
+                block.held[lane]=(0.+link.held)*h2;
+                block.grip.insert(lane,(Vec{}+link.grip)*h2);
                 block.tangent.insert(lane,link.tangent);
-                block.set.insert(lane,link.set);
+                block.set.insert(lane,link.set+link.drift);
             }
             block.shear=Triple{};
             block.axial=_mm256_setzero_pd();
+            block.yielding=_mm256_setzero_pd();
             block.active=_mm256_cmp_pd(keep,_mm256_setzero_pd(),_CMP_GT_OQ);
         }
     }
@@ -127,12 +149,13 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
                     if(length<1.e-9)continue;
                     const double softening=c.softening();
                     const double alpha=c.compliance*inv_h2*softening;
-                    const double dl=(c.rest-length-alpha*c.accumulated)/(w+alpha);
-                    c.accumulated+=dl;
+                    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)/(w+alpha);
                     const double shear_alpha=c.transverse*inv_h2*softening;
-                    const Vec relative=d-c.set;
+                    const Vec relative=d-(c.set+c.drift);
                     const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                    const Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+                    Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+                    c.bound(dl,shear,h2,parts_[c.part].fire);
+                    c.accumulated+=dl;
                     c.shear+=shear;
                     const Vec correction=d*(dl/length)+shear;
                     a.pos+=correction*a.inv_mass;
@@ -151,8 +174,8 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
                 }
             }
             auto* block=buffer.data()+i*length;
-            if(reverse){for(unsigned j=length;j>0;--j)apply(block[j-1],points);}
-            else for(unsigned j=0;j<length;++j)apply(block[j],points);
+            if(reverse){for(unsigned j=length;j>0;--j)apply(block[j-1],points,square);}
+            else for(unsigned j=0;j<length;++j)apply(block[j],points,square);
             for(unsigned lane=0;lane<4 && 4*i+lane<count;++lane){
                 const auto& run=runs[4*i+lane];
                 const auto base=begin_[run.part];
@@ -161,6 +184,7 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
                     auto& link=links_[run.first+j];
                     link.accumulated=block[j].axial[lane];
                     link.shear=block[j].shear.get(lane);
+                    link.yielding=(_mm256_movemask_pd(block[j].yielding)>>lane)&1;
                 }
             }
         }

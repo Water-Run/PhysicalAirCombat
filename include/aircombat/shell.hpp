@@ -35,6 +35,11 @@ struct ShellProfile {
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;
+    // Chord fraction of the fixed fin at a station. The rudder behind it
+    // reacts through its bearings and is no part of the bending box.
+    double hinge(double station)const{
+        return axis==Upright && rudder.x>0. && station>rudder.y && station<rudder.z?rudder.x:1.;
+    }
     Vec point(const Section& row,double u,double v)const;
 };
 } // namespace aircombat

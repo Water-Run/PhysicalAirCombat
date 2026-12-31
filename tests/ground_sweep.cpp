@@ -28,7 +28,7 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
     World world("data/fdm",terrain,m);
     const auto& aircraft=world.at(0);
     Run run;
-    double drift=0.;
+    double drift=0.,split=0.;
     for(int tick=0;tick<(965*hz+359)/360;++tick){
         const Motion before=Motion::flight(aircraft.flight);
         const auto old=aircraft.end;
@@ -60,6 +60,9 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
             const Vec travel=Vec::between(before.pos,after.pos)+after.basis.world(anchor)-before.basis.world(anchor);
             const double vertical=.5*(before.velocity.y+after.point_velocity(anchor).y);
             drift+=travel.y-vertical*world.step_dt;
+            // Parting a tumbling wreck moves the mass centre along it, so
+            // the reported point changes speed by omega times the shift.
+            split+=after.velocity.y-after.point_velocity(anchor).y;
             run.vertical_drift=std::max(run.vertical_drift,std::abs(drift));
         }
         const auto& f=aircraft.flight;
@@ -84,7 +87,7 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         }
         run.integral+=depth*fixed_dt;
         if(depth>.10)++run.deep;
-        if(run.peak>0.)run.up=std::max(run.up,f.climb_mps);
+        if(run.peak>0.)run.up=std::max(run.up,f.climb_mps-split);
     }
     return run;
 }

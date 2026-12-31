@@ -474,10 +474,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     }
     // This exercise begins with the residual energy of a local overload.
     // Its direction and the surviving load paths determine what fails.
+    // Most of a blow used to vanish in the time integration. This severity
+    // leaves the plastic work of the exercise where it was.
     if(scenario==Scenario::damage){
         const int root=(mission.seed&1)?RootL:RootR;
         const double ratio=section_material(at(0).spec,root).specific_work()/15714.;
-        fault(0,root,(.789+.012*(mission.seed%7))*std::pow(ratio,.25));
+        fault(0,root,(.63+.0096*(mission.seed%7))*std::pow(ratio,.25));
     }
 }
 

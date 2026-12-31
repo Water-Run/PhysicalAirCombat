@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
 #include <aircombat/gear.hpp>
+#include <aircombat/shell.hpp>
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -353,6 +354,33 @@ void tapered_plate(){
              "plate island mass or count mismatch");
     }
 }
+// The hinge ends the box that carries fin bending. With the chord of the
+// rudder counted in, a hole at a rudder station cost the fin nothing.
+void rudder_cutout(){
+    const auto& spec=airframe("F-20");
+    const auto shell=ShellProfile::lookup(spec,FinL);
+    test(shell.rudder.x>0. && shell.hinge(.5*(shell.rudder.y+shell.rudder.z))==shell.rudder.x &&
+         shell.hinge(shell.rudder.z+.01)==1. && shell.hinge(shell.rudder.y-.01)==1. &&
+         ShellProfile::lookup(spec,StabL).hinge(1.)==1.,"fixed chord ignores the hinge");
+    double ratio[2]{};
+    for(int pierced=0;pierced<2;++pierced){
+        Structure s(spec);
+        const auto& p=s.part(FinL);
+        const Vec h=p.half;
+        if(pierced){
+            s.crush(FinL,p.center+Vec{-.8*h.x,-.3*h.y,0.},{},.3,.02*work(s,FinL));
+            test(s.volume(FinL).lost>0 && !p.detached,"cut-out test must start with a pierced fin");
+        }
+        Structure::AirLoads flow{};
+        FlightState f;
+        f.nz=1.;f.agl_m=f.altitude_m=1300.;
+        flow.force[FinL]={10000.*h.z*h.y,0.,0.};
+        s.update(f,{},{},&flow);
+        ratio[pierced]=s.part(FinL).bending_ratio;
+    }
+    std::cout<<"F-20 fin, demand over yield "<<ratio[0]<<" intact, "<<ratio[1]<<" pierced at the rudder\n";
+    test(ratio[0]>0. && ratio[1]>1.05*ratio[0],"hole at a rudder station cost no strength");
+}
 void residual_shell(const char* name,int id,double low,double high){
     Structure s(airframe(name));
     const auto& p=s.part(id);
@@ -433,6 +461,7 @@ void residual_support(){
     tapered_plate();
     residual_mount();
     severed_box();
+    rudder_cutout();
     residual_shell("MiG-29A",Nose,5000.,25000.);
     residual_shell("MiG-29A",FinL,3500.,25000.);
     residual_shell("MiG-29A",StabL,3500.,25000.);
@@ -450,7 +479,9 @@ void exercise(const char* id) {
     test(!s.lost() && s.effects().aero.lift==1 && s.broken_links()==0,"spurious damage");
     const auto& panel=s.part(WingL);
     const Vec impact=panel.center+panel.half;
-    s.hit(WingL,{impact,{0,1,.26},.91});
+    // Enough to bend the outer panel. At .91 the panel left with 139 kJ,
+    // far beyond what its joint can absorb, and the joint has to part.
+    s.hit(WingL,{impact,{0,1,.26},.55});
     for(int k=0;k<164;k++)s.update(state,sys,flex);
     double permanent=0;
     for(auto d:panel.delta) {

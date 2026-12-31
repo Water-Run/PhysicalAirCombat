@@ -374,6 +374,10 @@ public:
     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
     bool lost() const;
     double solve_rate()const{return solve_hz_;}
+    // Diagnostics in J: motion of the lattice relative to the airframe, and
+    // work done beyond yield in the ties of one part at their yield load.
+    double lattice_motion()const;
+    double plastic_work(int id)const;
     bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
     bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
@@ -393,16 +397,43 @@ private:
         int a,b,part;
         double nominal, rest, compliance, strength;
         double accumulated=0, plastic=0, fatigue=0;
-        bool joint=false,broken=false,releasing=false;
+        bool joint=false,broken=false,releasing=false,yielding=false;
         // A tie can leave the main graph without breaking within a
         // detached structure. Resolved and cleared by connectivity().
         int backing=-1;
         // Shear strain and plastic offset in the rotating material frame.
         Vec tangent{},set{},shear{};
         double transverse=0.;
+        // Reaction in N that the reference axes of the lattice cannot
+        // carry. It uses part of the section all the same.
+        Vec seat{};
+        // State kept across a change to a shorter substep: the force in N
+        // and the stretch that belonged to it. The few passes of a long
+        // substep leave far more stretch than the elastic law gives, which
+        // must not turn into stress. The solver adds its own answer to this
+        // force while both fade.
+        double held=0.,lag=0.;
+        Vec grip{},drift{};
         double softening()const{return 1.+plastic*8.+fatigue*3.;}
         double capacity(double fire)const{
             return strength*(1.-.79*fire)*std::max(.13,1.-.68*fatigue-1.16*plastic);
+        }
+        // Radial return of one solver correction to the yield surface.
+        // Releasing the excess after the solve instead lets a held load
+        // creep at a speed set by the length of the substep.
+        void bound(double& dl,Vec& turn,double h2,double fire){
+            const double along=seat.dot(tangent);
+            const double pull=(along+held)*h2;
+            const Vec web=(seat-tangent*along+grip)*h2;
+            const double axial=accumulated+dl+pull;
+            const Vec side=shear+turn+web;
+            const double limit=capacity(fire)*(axial>0.?.81:1.)*h2;
+            const double size=std::sqrt(axial*axial+1.4*side.squared());
+            yielding=size>limit;
+            if(!yielding)return;
+            const double keep=limit/size;
+            dl=axial*keep-pull-accumulated;
+            turn=side*keep-web-shear;
         }
         // Load on the tie relative to its capacity, tension positive. The
         // magnitude is the equivalent stress used for yield. Cycles are
@@ -434,15 +465,23 @@ private:
     // already present. [first, joint) is independent of every other range.
     struct LinkRange {unsigned first,joint,end;int part;};
     std::vector<LinkRange> ranges_;
+    // Largest tie load of the last solve relative to yield, and whether
+    // that solve resolved a transient.
+    double demand_=0.;
+    bool transient_=false;
+    double interval_=0.; // last substep, zero before the first solve
+    double lag_=0.; // share of the state above still present
     std::vector<Separation> debris_;
     std::array<LiftingSurface,2> lifting_{};
     std::array<std::array<double,cell_nodes>,part_count> continuity_{};
     std::array<double,part_count> removed_{};
     std::array<MaterialGrid,part_count> volumes_{};
-    struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; };
+    struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; double held=0.,lag=0.; };
     std::vector<Element> solids_;
     void solid_elements(int id);
     void volume_projection(double inverse_dt2,bool collapse=false);
+    void keep_volume(double inverse_dt2);
+    void push_volume(double keep,double dt);
     // Small openings are located in the reference configuration. Store the
     // exposed area independently of the deeper load-bearing volume.
     std::array<std::vector<Opening>,Pylon0> openings_;

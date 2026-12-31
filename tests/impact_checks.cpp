@@ -109,28 +109,32 @@ void connected_pieces(Terrain& atlas){
             check(d.contact_corner(corner).x+d.removed_center.x<.4,"lost tip retained a contact arm");
     }
     // Find the first connected material by state, not a particular tick.
-    Mission m;m.aircraft="J-12";m.physics_hz=360;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
-    m.test.kind=TestConditions::Kind::flight;
-    m.test.height=26.;m.test.speed=142.;m.test.sink=23.;m.test.bank=46.;m.test.pitch=-13.;
-    World w("data/fdm",atlas,m);
+    // Fly the mirror case too. Which wing keeps a sheet across the seam
+    // depends on the ribs that fail first.
     int largest=0;
     bool across=false;
-    for(int k=0;k<440;++k){
-        w.step();
-        for(const auto& d:w.debris)if(!d.cluster.empty()){
-            Vec moment{};
-            double mass=0.;
-            bool root=false,tip=false;
-            for(const auto& cell:d.cluster){
-                moment+=(cell.center-d.removed_center)*cell.mass;
-                mass+=cell.mass;
-                root|=cell.tile<patch_count/2;tip|=cell.tile>=patch_count/2;
-            }
-            check(moment.length()<1.e-6 && std::abs(mass-d.mass)<1.e-6,"wrong island mass centre");
-            if(!d.sheet_rails.empty()){
-                check(d.sheet_rails.size()==66,"missing frozen wing shape");
-                largest=std::max(largest,int(d.cluster.size()));
-                across|=root&&tip;
+    for(double bank:{46.,-46.}){
+        Mission m;m.aircraft="J-12";m.physics_hz=360;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
+        m.test.kind=TestConditions::Kind::flight;
+        m.test.height=26.;m.test.speed=142.;m.test.sink=23.;m.test.bank=bank;m.test.pitch=-13.;
+        World w("data/fdm",atlas,m);
+        for(int k=0;k<440;++k){
+            w.step();
+            for(const auto& d:w.debris)if(!d.cluster.empty()){
+                Vec moment{};
+                double mass=0.;
+                bool root=false,tip=false;
+                for(const auto& cell:d.cluster){
+                    moment+=(cell.center-d.removed_center)*cell.mass;
+                    mass+=cell.mass;
+                    root|=cell.tile<patch_count/2;tip|=cell.tile>=patch_count/2;
+                }
+                check(moment.length()<1.e-6 && std::abs(mass-d.mass)<1.e-6,"wrong island mass centre");
+                if(!d.sheet_rails.empty()){
+                    check(d.sheet_rails.size()==66,"missing frozen wing shape");
+                    largest=std::max(largest,int(d.cluster.size()));
+                    across|=root&&tip;
+                }
             }
         }
     }
@@ -488,7 +492,7 @@ void transverse_pass(Terrain& atlas){
         t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
-        double spin=0.,forward=1.,gap=0.,loss=0.,n=0.;
+        double spin=0.,forward=1.,gap=0.,loss=0.,n=0.,root=0.;
         Vec path{};
         bool initial=true;
         for(int i=0;i<w.hz*3/2;++i){
@@ -499,6 +503,7 @@ void transverse_pass(Terrain& atlas){
             check(std::abs(fixed_dt-w.step_dt)<1.e-12,"local contact clock escaped its step");
             if(live && a.alive())check(std::abs(a.life-start-w.step_dt)<1.e-10,
                                       "contact advanced the flight clock twice");
+            root=std::max(root,w.at(1).structure.part(FinL).stress);
             if(a.last_collision<0)continue;
             if(initial){path=before.velocity;initial=false;}
             const Motion after=Motion::flight(a.flight);
@@ -520,7 +525,7 @@ void transverse_pass(Terrain& atlas){
         }
         std::cout<<"oblique pass "<<opponent<<" offset "<<offset<<" nose_J "<<nose_work
                  <<" other_J "<<aft_work<<" spin "<<spin<<" retained "<<forward
-                 <<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
+                 <<" fin root "<<root<<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
                  <<" fins "<<a.structure.section_health(FinL)<<"/"<<a.structure.section_health(FinR)<<'\n';
         check(!initial && spin<35. && forward>.52,"transverse contact lost inertia");
         if(std::string_view(opponent)!="B737-800")
@@ -529,12 +534,15 @@ void transverse_pass(Terrain& atlas){
             check(nose_work>0. && loss>0.,"no local damage in oblique pass");
             if(offset==7.)
                 check(aft_work>nose_work && loss<.5 && !n,"aft deposit fractured an unloaded nose");
-            if(offset==8. && (rate==480 || rate==720))
-                check(loss>.5 && n>20.,"no forward section released on reference track");
-            if(n>20.){
-                check(loss>.5,"massive section released without local fracture");
-                released=true;
-            }
+            // The root of the striking fin yields within 4 ms and lets go.
+            // It once held 7.3 times its yield load, hit a second time and
+            // cut the nose. The free fin is not resolved against the nose.
+            check(root<=1.001,"striking fin carried more than its yield load");
+            if(offset==8.)check(w.at(1).structure.part(FinL).detached,"overloaded fin root held");
+        }
+        if(n>20.){
+            check(loss>.5,"massive section released without local fracture");
+            released=true;
         }
       }
       check(released,"no forward section released across the transverse sweep");

@@ -938,6 +938,89 @@ void recovered_airloads(){
             std::cout<<"residual yaw "<<spin<<" rad/s at "<<hz<<" Hz, release "<<when<<" s\n";
         }
     }
+    // A demand beyond the yield load parts the joint as fast as the inertia
+    // beyond it allows. One below it holds. A slow creep in between was the
+    // substep length of the solver, not a property of the metal.
+    for(const auto [spin,released]:{Turn{17.,false},Turn{18.,true}})for(int hz:{120,540}){
+        set_physics_hz(hz);
+        auto f=steady();
+        f.mass_kg=spec.dry_mass+.5*spec.fuel_capacity_kg;
+        Structure hull(spec);
+        Structure::AirLoads flow;
+        const double onset=spin/30.;
+        double when=-1.;
+        for(int i=0;i<int(hz*(onset+1.));++i){
+            f.r_rad_s=std::min(spin,30.*(i+1.)/hz);
+            hull.residual(f,{},flow);
+            if(when<0. && hull.part(Nose).detached)when=(i+1.)/hz-onset;
+        }
+        std::cout<<"held yaw "<<spin<<" rad/s at "<<hz<<" Hz, nose release "<<when<<" s after the ramp\n";
+        check(released?when>=0. && when<.1:when<0.,"held load crept instead of holding or parting");
+    }
+    // Crossing into the short substeps of a fast roll changes no force. The
+    // stretch left by a long substep once read as up to four times the
+    // stress, and bent wing roots at 60% of the limit load.
+    for(const char* id:{"J-12","Lightning-F6","F-15C","B737-800"}){
+        const auto& craft=airframe(id);
+        std::array<double,2> settled{};
+        for(int k=0;k<2;++k){
+            const int hz=k?540:120;
+            set_physics_hz(hz);
+            Structure hull(craft);
+            ElasticAirframe flex(craft);
+            FlightState f;
+            f.fuel_kg=.5*craft.fuel_capacity_kg;
+            f.mass_kg=craft.dry_mass+f.fuel_kg;
+            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.nz=.6*craft.limit_g;
+            f.aero_normal_n=f.nz*f.mass_kg*gravity;
+            f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
+            const double top=1.3*std::sqrt(craft.limit_g*gravity/(.5*std::max(craft.span_m,craft.length_m)));
+            double last=0.,rise=0.;
+            for(int i=0;i<hz*3;++i){
+                const double t=(i+1.)/hz;
+                f.p_rad_s=top*std::clamp(t-.5,0.,1.);
+                flex.step(f,{});
+                hull.update(f,{},flex.state());
+                const double now=std::max(hull.part(RootL).stress,hull.part(RootR).stress);
+                if(t>.5)rise=std::max(rise,now-last);
+                last=now;
+            }
+            settled[k]=last;
+            std::cout<<"roll onset "<<id<<" at "<<hz<<" Hz, largest rise "<<rise<<", settled "<<last<<'\n';
+            check(rise<.05 && !hull.part(RootL).bent && !hull.part(RootR).bent,"change of substep loaded the wing roots");
+        }
+        check(std::abs(settled[0]-settled[1])<.02,"root stress depends on the flight clock");
+    }
+    // The energy of a blow has to end in the metal, not in the time
+    // integration. At 480 Hz a quarter of it did plastic work.
+    for(const char* id:{"F-20","F-15C","B737-800"}){
+        const auto& craft=airframe(id);
+        std::array<double,2> health{};
+        for(int k=0;k<2;++k){
+            const int hz=k?540:120;
+            set_physics_hz(hz);
+            Structure hull(craft);
+            ElasticAirframe flex(craft);
+            FlightState f;
+            f.fuel_kg=.5*craft.fuel_capacity_kg;
+            f.mass_kg=craft.dry_mass+f.fuel_kg;
+            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.nz=1.;f.aero_normal_n=f.mass_kg*gravity;
+            f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
+            for(int i=0;i<hz/2;++i){flex.step(f,{});hull.update(f,{},flex.state());}
+            const auto& root=hull.part(RootR);
+            hull.hit(RootR,{root.center+root.half*.45,{-.41,-.74,.38},.7,false,.71*root.half.length()});
+            const double given=hull.lattice_motion();
+            for(int i=0;i<hz/2;++i){flex.step(f,{});hull.update(f,{},flex.state());}
+            const double share=hull.plastic_work(RootR)/given;
+            health[k]=hull.section_health(RootR);
+            std::cout<<"root blow "<<id<<" at "<<hz<<" Hz, "<<given<<" J, plastic share "<<share
+                     <<", health "<<health[k]<<'\n';
+            check(share>.4 && share<1.,"energy of a blow vanished in the integration");
+        }
+        check(std::abs(health[0]-health[1])<.05,"damage from one blow depends on the flight clock");
+    }
     set_physics_hz(save);
     for(bool ignition:{false,true}){
         Structure frame(spec);

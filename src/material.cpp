@@ -76,7 +76,7 @@ void Structure::volume_projection(double inv_h2,bool collapse){
             }
             continue;
         }
-        const double residual=det-1.;
+        const double residual=det-1.-t.lag;
         if(std::abs(residual)<.0001 && t.lambda==0.)continue;
         const auto g2=w.cross(u)/t.rest,g3=u.cross(v)/t.rest,g0=-(g1+g2+g3);
         const double weighted=a.inv_mass*g0.squared()+b.inv_mass*g1.squared()+c.inv_mass*g2.squared()+d.inv_mass*g3.squared();
@@ -85,6 +85,28 @@ void Structure::volume_projection(double inv_h2,bool collapse){
         t.lambda+=increment;
         a.pos+=g0*(increment*a.inv_mass);b.pos+=g1*(increment*b.inv_mass);
         c.pos+=g2*(increment*c.inv_mass);d.pos+=g3*(increment*d.inv_mass);
+    }
+}
+// Counterpart of Link::held and Link::lag for the volume of an element.
+void Structure::keep_volume(double inv_h2){
+    for(auto& t:solids_){
+        const auto* k=t.indices;
+        t.held+=t.lambda*inv_h2;
+        t.lag=six_volume(nodes_[k[0]].pos,nodes_[k[1]].pos,nodes_[k[2]].pos,nodes_[k[3]].pos)/t.rest-1.;
+    }
+}
+void Structure::push_volume(double keep,double h){
+    for(auto& t:solids_){
+        t.held*=keep;t.lag*=keep;
+        if(t.held==0. || parts_[t.part].detached)continue;
+        const auto* k=t.indices;
+        auto& a=nodes_[k[0]];auto& b=nodes_[k[1]];auto& c=nodes_[k[2]];auto& d=nodes_[k[3]];
+        if(!a.connected || !b.connected || !c.connected || !d.connected){t.held=0.;continue;}
+        const Vec u=b.pos-a.pos,v=c.pos-a.pos,w=d.pos-a.pos;
+        const double push=t.held*h/t.rest;
+        const Vec g1=v.cross(w)*push,g2=w.cross(u)*push,g3=u.cross(v)*push;
+        a.velocity-=(g1+g2+g3)*a.inv_mass;b.velocity+=g1*b.inv_mass;
+        c.velocity+=g2*c.inv_mass;d.velocity+=g3*d.inv_mass;
     }
 }
 double Structure::max_strain(int id)const{
@@ -744,6 +766,8 @@ void Structure::load_damaged_sections(){
             struct Fibre {Vec point;double share;};
             std::array<Fibre,24> section{};
             double width=0.,stock=0.;
+            int fixed=0;
+            const double hinge=fin && shell?shell.hinge(profile.station):1.;
             Vec neutral{};
             for(int j=0;j<24;++j){
                 const double x=(j/2+.5)/12.;
@@ -755,11 +779,11 @@ void Structure::load_damaged_sections(){
                 // The rudder and elevator react through bearings on the
                 // fixed structure. A remaining moving edge cannot act as
                 // a longitudinal spar. All-moving tails retain their box.
-                if(fin && profile.station>shell.rudder.y && profile.station<shell.rudder.z &&
-                   x>shell.rudder.x)continue;
+                if(fin && x>hinge)continue;
                 if(stab && shell.elevator_sweep!=0. && std::abs(point.x)>=std::abs(shell.tail_pin.x) &&
                    point.z>shell.tail_pin.z+(std::abs(point.x)-std::abs(shell.tail_pin.x))*shell.elevator_sweep)
                     continue;
+                ++fixed;
                 const auto delta=axis*(.25*span/bands);
                 const auto before=MaterialGrid::at(p,point-delta),after=MaterialGrid::at(p,point+delta);
                 const double solid=1.-std::max(grid.strain[before],grid.strain[after]);
@@ -797,7 +821,9 @@ void Structure::load_damaged_sections(){
             const double perimeter=shell?(plate?2.*(profile.high-profile.low):
                 std::numbers::pi*(profile.half+.5*(profile.high-profile.low))):
                 4.*(u.dot(p.half)+v.dot(p.half));
-            const double full=std::min(gross/(mat.density*span),gauge*perimeter);
+            // The share of the chord behind the hinge belongs to the moving
+            // surface. It must not thicken the box that is left.
+            const double full=std::min(gross/(mat.density*span),gauge*perimeter)*(fin?hinge:fixed/24.);
             const double area=full*(stock/width);
             neutral=stock>0.?neutral/stock:p.center;
             Vec shear{},moment{};
