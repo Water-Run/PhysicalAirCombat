@@ -376,7 +376,11 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             obj->task.waypoint=runway.point(195.);
         } else {
             obj->task.waypoint=runway.point(ahead+34000.,4500.,2100.);
-            if(map_start){
+            // The opposing side faces down the runway line. A patrol point
+            // beyond its own start turned it away before the first sighting.
+            if(team==1 && air_encounter(scenario))
+                obj->task.waypoint=Frame(s.heading_deg,0.,0.).world({0.,0.,-34000.}).added_to(g);
+            if(map_start && !(team==1 && air_encounter(scenario))){
                 const double angle=first.heading*radians;
                 obj->task.waypoint=offset(first.point,{34000.*std::sin(angle),34000.*std::cos(angle),0.});
             }

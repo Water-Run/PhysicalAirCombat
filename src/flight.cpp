@@ -550,8 +550,13 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
             physical.limit_g=true;
             physical.max_g=positive_g_limit;
             physical.min_g=negative_g_limit;
-            physical.stick.roll*=1.-.38*saturate((std::abs(before.nz)-.64*positive_g_limit)/
-                std::max(.5,.36*positive_g_limit));
+            // The spar sets how much roll it can carry on top of a pull,
+            // the pilot's endurance does not. Full lateral control is a
+            // design case up to 0.8 of the limit load factor (MIL-A-8861B
+            // 3.3.1.1), or two thirds of it for transports (14 CFR 25.349).
+            const double envelope=1.+(structural-1.)*weight;
+            const double rolling=(spec.role==Role::liner || spec.role==Role::transport?2./3.:.8)*envelope;
+            physical.stick.roll*=1.-.38*saturate((std::abs(before.nz)-rolling)/(envelope-rolling));
         }
     }
     physical.radar_load=avionics.radar && damage.radar_health>.2;
