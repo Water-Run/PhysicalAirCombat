@@ -74,7 +74,9 @@ void fragment(){
         float edge=(.97-.31*u-.137*core)*(1.+.044*sin(t*41.));
         float gas=1.-smoothstep(.15,.92,r/edge+ripple-.17);
         float tip=exp(-4.1*u)*(1.-smoothstep(.74,1.,u));
-        float cone=pow(core,2.73)*(1.-smoothstep(.06,.62,r/edge));
+        // Rounding can leave the trough of the cosine just below zero. A
+        // fractional power there is not a number and blacks out the pixel.
+        float cone=pow(max(core,0.),2.73)*(1.-smoothstep(.06,.62,r/edge));
         vec3 flame=mix(vec3(.32,.32,1.0),vec3(1.62,.553,.173),smoothstep(.12,.68,gas));
         flux+=h/rim*tip*(flame*gas+vec3(.74,.87,1.45)*cone*(.37+burn));
     }
