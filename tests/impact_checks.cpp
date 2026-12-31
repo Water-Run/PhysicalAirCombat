@@ -857,6 +857,10 @@ void ground(Terrain& atlas){
         World w("data/fdm",atlas,m);
         auto& p=w.at(0);
         auto& f=p.flight;
+        // Drop on the level runway. The ground under the default start lies
+        // outside the field, among houses, and moves whenever the runway does.
+        const auto level=runways().front().point(1200.,0.);
+        f.latitude_deg=level.lat;f.longitude_deg=level.lon;f.ground_m=atlas.elevation(level.lat,level.lon);
         f.altitude_m=f.ground_m+.8;f.agl_m=.8;
         f.north_mps=f.east_mps=0.;f.climb_mps=-speed;
         f.pitch_deg=0.;f.roll_deg=0.;f.wow=false;
