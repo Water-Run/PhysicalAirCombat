@@ -10,6 +10,7 @@ const BREAK_WING:=30
 const STORES:=[28,28,31,31,29,29,30,30]
 
 func exercise()->void:
+    preload("res://tests/every_seat.gd").unlock()
     if not require(rig.open(AIRFRAME,true),"cannot open "+AIRFRAME):return
     var cfg:={"aircraft":AIRFRAME,"scenario":0,"weather":0,"seed":82,"weatherSeed":20,
         "physicsHz":480,"fuel":.65,"assist":false,"stations":STORES,"externalFuel":.75}

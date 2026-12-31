@@ -49,6 +49,7 @@ func inspect(frame:Dictionary,field:PackedFloat32Array,expected:Dictionary)->voi
         if not require(result.has(key) and result[key].is_equal_approx(expected[key]),"pose mismatch "+str(key)):return
 
 func exercise()->void:
+    preload("res://tests/every_seat.gd").unlock()
     if not require(rig.open(MODEL,true),"cannot load "+MODEL):return
     var cfg:={"aircraft":MODEL,"scenario":0,"weather":0,"assist":false,"assistLevel":0,
              "loadout":3,"seed":26369,"physicsHz":480}

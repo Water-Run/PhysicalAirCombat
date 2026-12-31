@@ -1220,6 +1220,7 @@ const WORDS:={
     "自选仪表":["Gauge","Instrument","Anzeige","計器","계기","Прибор","Indicador"],
     "自选起点":["Custom start","Point choisi","Eigener Start","任意の起点","지정 시작점","Своя точка","Inicio propio"],
     "至航路点":["To waypoint","Vers le point","Zum Wegpunkt","次の地点まで","경유지까지","До точки","Al punto"],
+    "姿态":["Attitude","Assiette","Lage","姿勢","자세","Положение","Actitud"],
     "航向":["Heading","Cap","Kurs","方位","방위","Курс","Rumbo"],
     "航向、航迹与方位":["Heading, track and bearing","Cap, route et relèvement","Kurs, Spur und Peilung","方位・航跡・方位角","기수 방위·항적·방위각","Курс, путь и пеленг","Rumbo, trayectoria y marcación"],
     "航图":["Chart","Carte","Flugkarte","航空図","항공 지도","Карта","Carta"],

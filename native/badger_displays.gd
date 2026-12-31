@@ -64,7 +64,7 @@ func _engines()->void:
         for k in 2:
             var engine:Dictionary=s.engines[k]
             var value:float=[engine.n2,engine.egt,engine.flow,engine.oil*6.894757][i]
-            var limit:float=[110.,1000.,4500.,600.][i]
+            var limit:float=[110.,1000.,6000.,600.][i]
             var x:=171.+k*176.
             txt("%.0f"%value,Vector2(x+140.,h),36,WARM if engine.fire>.01 else MINT,1)
             line(Vector2(x,h+28.),Vector2(x+140.,h+28.),RULE,6.)
