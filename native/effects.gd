@@ -705,7 +705,8 @@ func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altit
     var relative:=velocity-drift
     var power:=plume_power(hit,relative.length())
     if mass<=0. or power<=0.:return 0.
-    var density:=1.225*exp(-maxf(0.,altitude)/8500.)
+    # Older tapes carry no density.
+    var density:=float(hit.get("airDensity",1.225*exp(-maxf(0.,altitude)/8500.)))
     # Thermal expansion of entrained air. An approximate visible shell,
     # cooled and carried downstream as burnt products leave the part.
     var volume:=mass*FUEL_HEAT*.56/(density*1050.*930.)*3.78
@@ -1018,7 +1019,7 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993,1.755]
             var kind:=int(entry.type)
             var length_:float=lengths[kind] if kind>=0 and kind<lengths.size() else {26:1.815,29:1.419,30:1.755,31:1.419}.get(kind,1.5)
-            var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.))
+            var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.)) # The fallback serves older tapes.
             var expansion:=clampf(pow(101325./maxf(1000.,pressure),.22),.95,1.85)
             var width:float=(.493+.19*smoke)*expansion*sqrt(power)
             var depth:float=(2.625+.305*sin(clock*161.+id))*power*sqrt(expansion)

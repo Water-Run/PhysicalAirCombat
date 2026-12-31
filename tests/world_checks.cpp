@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
 #include "../src/frame_jobs.hpp"
-#include <atomic>
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -130,6 +131,44 @@ void parallel_wrecks(Terrain& t) {
         }
         require(std::any_of(serial.history.begin(),serial.history.end(),
             [](const auto& e){return e.name=="collision";}),"pair did not meet");
+    }
+}
+// A wreck leaves the flight model but not the weather. Its pressure and
+// temperature continue from the last flying step. Heat thins the air near
+// the ground and lifts the column, so that it is denser far above. Loose
+// parts have to slow down accordingly.
+void wreck_air(Terrain& t) {
+    for(double height:{1600.,9600.}){
+        std::array<double,2> density{},drift{};
+        for(int hot:{0,1}){
+            Mission m;
+            m.aircraft="F-20";m.scenario=Scenario::free;m.physics_hz=360;m.weather=Weather::overcast;
+            m.measured=true;m.temperature=hot?38.:-12.;m.pressure_msl=1004.;
+            m.airborne.emplace();m.airborne->height=height;m.airborne->speed=210.;
+            World w("data/fdm",t,m);
+            w.advance(30);
+            auto& a=w.at(0);
+            const auto before=a.flight;
+            a.enter_wreck(End::wreck);
+            w.fault(0,RootL,1.7);
+            w.advance(1);
+            const auto& f=a.flight;
+            require(std::abs(f.static_pressure_pa/before.static_pressure_pa-1.)<.001 &&
+                    std::abs(f.static_air_c-before.static_air_c)<.1 &&
+                    std::abs(f.sound_mps/before.sound_mps-1.)<.001,"air jumps when the flight model ends");
+            w.advance(240);
+            const auto air=air_at(m,a.geo(),w.time(),a.initial.ground_m);
+            require(std::abs(f.static_pressure_pa/air.pressure_pa-1.)<.002 &&
+                    std::abs(f.static_air_c-air.temperature_c)<.3,"wreck and its surroundings read different air");
+            density[hot]=air.density;
+            require(!w.debris.empty(),"no loose part to compare");
+            drift[hot]=w.debris.front().vel.length();
+        }
+        const bool thinner=density[1]<density[0];
+        require(thinner==(height<5000.),"column does not follow the observed temperature");
+        require((drift[1]>drift[0])==thinner,"loose parts ignore the density of the day");
+        std::cout<<"air at "<<height<<" m, cold and hot: density "<<density[0]<<' '<<density[1]
+                 <<", part speed "<<drift[0]<<' '<<drift[1]<<'\n';
     }
 }
 void trimmed_transport(Terrain& terrain) {
@@ -608,7 +647,7 @@ int main(int argc,char** argv) {
     // Without names every check runs. CTest starts the slow ones side by side.
     const std::pair<std::string_view,void(*)(Terrain&)> checks[]{
         {"parallel",parallel_loads},{"wrecks",parallel_wrecks},{"grid",scenario_grid},{"liner",trimmed_transport},
-        {"departure",departure},{"mixed",mixed_slots},{"formation",formation},{"sensors",sensors},{"impact",impact},
+        {"departure",departure},{"mixed",mixed_slots},{"air",wreck_air},{"formation",formation},{"sensors",sensors},{"impact",impact},
         {"pedal",pedal_stability},{"duel",duel_response},{"rates",physics_rates_and_sas},
         {"tear",wing_tear_fire_and_rod},{"guns",ai_gun_lethality},{"dumps",dump_audit_regressions}};
     // A leading minus runs everything except the names that follow.

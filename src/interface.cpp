@@ -302,6 +302,9 @@ json escape_results(const AircraftSlot& a) {
     }
     return state;
 }
+double air_density(const FlightState& f){
+    return f.static_pressure_pa/(287.0529*std::max(150.,273.15+f.static_air_c));
+}
 // Inspection overlay only. Approximate air recovery heating on an unpowered
 // store, not an independent thermal solver or a measured surface temperature.
 double recovery_heat(double ambient_c,double airspeed_squared){
@@ -425,6 +428,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             section["burnW"]=rounded(p.burn_kg_s*jet_fuel_heat_j_kg,1.);
             section["plumeW"]=rounded(p.plume_w,1.);
             section["hotGasKg"]=rounded(p.hot_products_kg,1.e5);
+            section["airDensity"]=rounded(air_density(a.flight),1.e5);
             // The fire source can be inside the tube. Outside observers
             // see airborne products at an actual break or at the outlet.
             if(p.fire>.001 || p.plume_w>=.5){
@@ -1038,6 +1042,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         if(director)entry["state"]=instruments(*other);
         peers.push_back(std::move(entry));
     }
+    const auto around=[&](Geo place,int owner){return air_at(w.mission,place,w.time(),w.at(owner).initial.ground_m);};
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
@@ -1074,6 +1079,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["burnW"]=rounded(part.spray.burn_kg_s*jet_fuel_heat_j_kg,1.);
             item["plumeW"]=rounded(part.spray.plume_w,1.);
             item["hotGasKg"]=rounded(part.spray.hot_products_kg,1.e5);
+            item["airDensity"]=rounded(around(part.pos,part.owner).density,1.e5);
             item["mistKg"]=rounded(part.spray.mist_kg,1.e5);
         }
         if(part.store!=Weapon::none){
@@ -1082,13 +1088,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             debris.back()["station"]=part.station;
             if(const auto* fit=external_tank(part.store)){
                 auto& item=debris.back();
-                const auto& owner=w.at(part.owner);
-                const auto gust=wind_at(w.mission,part.pos,w.time());
-                const Vec wind{owner.initial.wind_east_mps+gust.east,gust.up,-owner.initial.wind_north_mps-gust.north};
-                const double v2=(part.vel-wind).squared();
-                const double rho=1.225*std::exp(-std::max(0.,part.pos.alt)/9200.);
-                item["qbar"]=rounded(.5*rho*v2,10.);
-                item["recoveryHeat"]=recovery_heat(owner.flight.static_air_c,v2);
+                const auto air=around(part.pos,part.owner);
+                const double v2=(part.vel-air.wind).squared();
+                item["qbar"]=rounded(.5*air.density*v2,10.);
+                item["recoveryHeat"]=recovery_heat(air.temperature_c,v2);
                 item["capacityKg"]=fit->capacity()*part.wall.remaining;
                 item["leakKgS"]=rounded(part.leak_kg_s,1.e5);
                 item["openingM2"]=rounded(part.wall.area_m2,1.e8);
@@ -1133,15 +1136,12 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         }
     }
     for(const auto& o:w.objects)if(can_see(o.pos)){
-        const auto& owner=w.at(o.owner);
-        const auto gust=wind_at(w.mission,o.pos,w.time());
-        const Vec wind{owner.initial.wind_east_mps+gust.east,gust.up,-owner.initial.wind_north_mps-gust.north};
-        const double v2=(o.vel-wind).squared();
-        const double density=1.225*std::exp(-std::max(0.,o.pos.alt)/9200.);
+        const auto air=around(o.pos,o.owner);
+        const double v2=(o.vel-air.wind).squared();
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
                           {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"fault",o.fault},{"remaining",rounded(o.reserve)},
-                          {"ambientPa",rounded(gust.pressure_hpa*100.*std::pow(std::max(.05,1.-o.pos.alt/44330.),5.2559),1.)},
-                          {"qbar",rounded(.5*density*v2,10.)},{"recoveryHeat",recovery_heat(owner.flight.static_air_c,v2)},
+                          {"ambientPa",rounded(air.pressure_pa,1.)},
+                          {"qbar",rounded(.5*air.density*v2,10.)},{"recoveryHeat",recovery_heat(air.temperature_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
         if(const auto* phase=o.observation()){
@@ -1244,7 +1244,7 @@ struct Session {
         f.tas_mps=air.length();
         f.alpha_deg=std::hypot(air.y,air.z)>.0001?std::atan2(-air.y,-air.z)/radians:0.;
         f.beta_deg=f.tas_mps>.0001?std::atan2(air.x,std::hypot(air.y,air.z))/radians:0.;
-        const double rho=f.static_pressure_pa/(287.05*std::max(150.,273.15+f.static_air_c));
+        const double rho=air_density(f);
         f.qbar_pa=.5*rho*air.squared();
         f.mach=f.tas_mps/std::max(1.,f.sound_mps);
         f.cas_mps=f.tas_mps*std::sqrt(rho/1.225);
@@ -1395,9 +1395,9 @@ struct Session {
                 s.temperature_c=m.temperature;
                 s.pressure_hpa=m.pressure_msl;
                 s.observed_air=m.measured;
-                const auto breeze=prevailing_speed(m.weather);
-                s.wind_north_mps=m.measured?m.wind_north:-.741*breeze;
-                s.wind_east_mps=m.measured?m.wind_east:.671*breeze;
+                const Vec breeze=prevailing_wind(m);
+                s.wind_north_mps=-breeze.z;
+                s.wind_east_mps=breeze.x;
                 s.hot=s.airborne || !site.value("cold",false);
                 if(s.airborne){
                     s.tas_mps=scalar(site.at("speed"),1.,600.);

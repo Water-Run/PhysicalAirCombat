@@ -747,8 +747,8 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
     const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
     const Vec wind{initial.wind_east_mps+gust.east,gust.up,-initial.wind_north_mps-gust.north};
-    const double density=1.225*std::exp(-std::max(0.,f.altitude_m)/9200.);
-    const double old_altitude=f.altitude_m;
+    const double observed_c=mission.temperature_at(life)-gust.cooling;
+    const double density=air_column(f.altitude_m,gust.pressure_hpa,observed_c,initial.ground_m).density;
     const auto damage=failures();
     auto controls=systems.update(f,commands,damage);
     external_fuel(damage);
@@ -909,11 +909,12 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.alpha_deg=std::atan2(-air.y,-air.z)/radians;
     f.beta_deg=std::atan2(air.x,std::hypot(air.y,air.z))/radians;
     f.tas_mps=(body.velocity-wind).length();
-    f.cas_mps=f.tas_mps*std::sqrt(density/1.225);
-    f.static_pressure_pa=gust.pressure_hpa*100.*std::pow(std::max(.05,1.-f.altitude_m/44330.),5.2559);
-    f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
-    f.static_air_c+=.0065*(std::min(old_altitude,11000.)-std::min(f.altitude_m,11000.));
-    f.sound_mps=std::sqrt(401.87*std::max(150.,273.15+f.static_air_c));
+    const auto column=air_column(f.altitude_m,gust.pressure_hpa,observed_c,initial.ground_m);
+    f.cas_mps=f.tas_mps*std::sqrt(column.density/1.225);
+    f.static_pressure_pa=column.pressure_pa;
+    f.qbar_pa=.5*column.density*f.tas_mps*f.tas_mps;
+    f.static_air_c=column.temperature_c;
+    f.sound_mps=column.sound_mps;
     f.mach=f.tas_mps/f.sound_mps;
     f.wow=grounded;f.wheels={};
     for(int i=0;i<spec.engine_count;++i) {

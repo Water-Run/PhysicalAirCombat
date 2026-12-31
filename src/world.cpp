@@ -281,9 +281,9 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.tas_mps=mission.airborne?std::min(tas,spec.reference_speed*1.48):
                                       std::min(tas,spec.reference_speed*1.058);
         if(pose)s.tas_mps=pose->speed;
-        const double breeze=prevailing_speed(mission.weather);
-        s.wind_north_mps=mission.measured?mission.wind_north:-.741*breeze;
-        s.wind_east_mps=mission.measured?mission.wind_east:.671*breeze;
+        const Vec breeze=prevailing_wind(mission);
+        s.wind_north_mps=-breeze.z;
+        s.wind_east_mps=breeze.x;
         s.observed_air=mission.measured;
         s.temperature_c=mission.temperature;
         s.pressure_hpa=mission.pressure_msl;
@@ -872,11 +872,9 @@ void World::separate(AircraftSlot& a,double fraction) {
             // Do not spawn a rigid, fuel-only duplicate of the wing.
             // The loose liquid inherits the velocity at its actual tank
             // station. Only the line charge above drains into the hull.
-            const auto gust=wind_at(mission,piece.pos,time());
-            const Vec wind{a.initial.wind_east_mps+gust.east,gust.up,-a.initial.wind_north_mps-gust.north};
-            const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,piece.pos.alt)/9200.);
+            const auto air=air_at(mission,piece.pos,time(),a.initial.ground_m);
             const double heat=a.water_contact?0.:std::max(piece.spray.heat,piece.spray.fire);
-            wake.release(a.id,event.part,piece.serial,piece.pos,piece.vel,wind,density,
+            wake.release(a.id,event.part,piece.serial,piece.pos,piece.vel,air.wind,air.density,
                          piece.fuel+piece.spray.mist_kg,heat,4.*part.half.y*part.half.z);
             a.fuel_released_kg+=piece.fuel;
             if(piece.fuel>0.)record("spill",a,-1,event.part,piece.fuel,Weapon::none,piece.pos,fraction);
@@ -968,10 +966,8 @@ void World::separate(AircraftSlot& a,double fraction) {
         a.dynamics.release_tank(2);
         a.fuel_released_kg+=liquid;
         const auto site=frame.world(origin).added_to(a.geo());
-        const auto gust=wind_at(mission,site,time());
-        const Vec wind{a.initial.wind_east_mps+gust.east,gust.up,-a.initial.wind_north_mps-gust.north};
-        const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,site.alt)/9200.);
-        wake.release(a.id,Keel,++serial,site,*velocity,wind,density,liquid,
+        const auto air=air_at(mission,site,time(),a.initial.ground_m);
+        wake.release(a.id,Keel,++serial,site,*velocity,air.wind,air.density,liquid,
                      a.water_contact?0.:std::max(hull.heat,hull.fire),4.*fit->half.x*fit->half.y);
         record("spill",a,-1,Keel,liquid,Weapon::none,site,fraction);
     }
@@ -1173,11 +1169,10 @@ void World::update_debris(unsigned previous_serial){
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
                     d.vel,d.spin,d.inertia(),d.mass};
         const Vec half=d.half;
-        const auto& start=at(d.owner).initial;
-        const auto gust=wind_at(mission,d.pos,time());
-        const Vec wind{start.wind_east_mps+gust.east,gust.up,-start.wind_north_mps-gust.north};
+        const auto air=air_at(mission,d.pos,time(),at(d.owner).initial.ground_m);
+        const Vec wind=air.wind;
         const Vec area{half.y*half.z*3.13,half.x*half.z*3.89,half.x*half.y*2.12};
-        const double density=1.225*std::exp(-std::max(0.,d.pos.alt)/9200.);
+        const double density=air.density;
         const double z=ground.surface(body.pos.lat,body.pos.lon);
         const bool close=body.pos.alt-z<half.length()+body.velocity.length()*fixed_dt+.75;
         const auto floor=close?Floor::sample(ground,body.pos):Floor{z,{0,1,0},false};
@@ -1189,7 +1184,7 @@ void World::update_debris(unsigned previous_serial){
         }
         if(d.stopped)d.settle_tank(body);
         if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>0. || d.fuel>0.){
-            const double pressure=gust.pressure_hpa/1013.25*std::exp(-std::max(0.,d.pos.alt)/8500.);
+            const double pressure=air.pressure_pa/101325.;
             const Vec point=d.leak_point-d.removed_center;
             const auto outlet=body.basis.world(point).added_to(d.pos);
             d.advance_spray(pressure,density,(body.point_velocity(point)-wind).length(),
@@ -1837,10 +1832,8 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
             if(kg>0. && !a->water_contact && a->end!=End::shattered){
                 const auto arm=p.breached?p.breach:p.center;
                 const auto site=a->frame().world(arm).added_to(a->geo());
-                const auto gust=wind_at(mission,site,time());
-                const Vec wind{a->initial.wind_east_mps+gust.east,gust.up,-a->initial.wind_north_mps-gust.north};
-                const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,site.alt)/9200.);
-                wake.release(a->id,i,0,site,Motion::flight(a->flight).point_velocity(arm),wind,density,
+                const auto air=air_at(mission,site,time(),a->initial.ground_m);
+                wake.release(a->id,i,0,site,Motion::flight(a->flight).point_velocity(arm),air.wind,air.density,
                     kg,std::max(p.heat,p.fire),std::max(p.vent_area,p.opened_m2));
             }
             if(p.fire>=.04 && before[i]<.04 && !p.detached){
