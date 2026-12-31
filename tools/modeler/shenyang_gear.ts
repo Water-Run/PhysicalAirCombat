@@ -89,7 +89,7 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   rod(swing,p.strut,[0,0,0],at(.364),fat*1.38,fat,22);
   // The upper cylinder ends above the fork at full compression.
   // A central post through the tyre would bind at the first turn.
-  const end=nose?.66:.842;
+  const end=nose?.78:.842;
   rod(swing,p.strut,at(.337),at(end),fat,fat,23);
   for(const d of [.341,.415,end-.116,end-.056,end-.012])
     rod(swing,p.blueSteel,at(d-.011),at(d+.011),fat*1.096,fat*1.096,24);
