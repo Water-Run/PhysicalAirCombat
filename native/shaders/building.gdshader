@@ -17,9 +17,14 @@ varying vec3 axis;
 varying float style;
 #include "res://shaders/residential.gdshaderinc"
 #include "res://shaders/settlement.gdshaderinc"
+#include "res://shaders/works.gdshaderinc"
 varying flat vec3 neighbourhood;
 varying flat float low_home;
 varying flat float ridge_height;
+varying flat float works;
+varying flat vec3 works_wall;
+varying flat vec3 works_roof;
+varying flat float works_mill;
 
 
 
@@ -37,6 +42,13 @@ void vertex() {
     float material_or_height=INSTANCE_CUSTOM.a;
     bool rooftop=material_or_height< -34.;
     style=rooftop?5.:material_or_height;
+    works=float(style>2.1 && style<2.4);
+    if(works>.5){
+        // Per building and flat, so no distance or page changes the colour.
+        works_wall=works_wall_colour(COLOR.a);
+        works_roof=works_roof_colour(COLOR.a);
+        works_mill=step(.45,works_hash(COLOR.a,3.));
+    }
     float host_height=rooftop?-material_or_height:dimensions.y;
     neighbourhood=settlement(MODEL_MATRIX[3].xz);
     float h=dimensions.y-3.2;
@@ -128,6 +140,17 @@ void fragment() {
             metal=.47;
             light=vec3(.96,.82,.62)*night*step(.2,dimensions.z)*(roof?0.:.60);
         }
+    }else if(works>.5){
+        if(roof){
+            c=works_roof_surface(works_roof,metres,dimensions.xz);
+        }else{
+            float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
+            c=works_facade(works_wall,metres-vec2(0.,3.2),width,dimensions.y-3.2,
+                works_mill,abs(axis.z)>.45?1.:0.,finish,pane);
+        }
+        rough=.66;
+        // Painted sheet and render are not bare metal.
+        metal=.03;
     }else if(roof){
         vec2 pat=metres/vec2(.613,8.414);
         float rib=1.-frame_edge(pat,vec2(.451,.489));

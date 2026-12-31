@@ -273,8 +273,11 @@ public:
             float red=wall+.043f,green=wall+.008f,blue=wall-.038f;
             if(style==1){red=.559f*k;green=.653f*k;blue=.723f*k;}
             if(style==2){red=.486f*k;green=.546f*k;blue=.584f*k;}
+            // Estimated works draw their own walls and roofs from the seed of
+            // the building. Airport structures keep the plain style 2 finish.
+            const float material=style==2 && type==1?2.25f:float(style);
             if(type==3){red=.58f;green=.548f;blue=.494f;}
-            emit(item[2]+.5f*(h-below),w,h+below,d,float(style),red,green,blue);
+            emit(item[2]+.5f*(h-below),w,h+below,d,material,red,green,blue);
             if(rooftop && type==1 && h>34.f){
                 // The fourth custom element of a rooftop carries its host
                 // mesh height, including the buried skirt. Negative values
