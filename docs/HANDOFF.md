@@ -2,7 +2,7 @@
 
 ## 2026‑12‑31 主线收束
 
-先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1213。
+先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1228。
 
 - GitHub 只保留 main。开发分支留在本机，验收并跑完整测试后合入，随即删除。提交署名统一为 Claude。
 - F‑20 新机尾没有合入。`damage` 测试的前提不成立，根源是方向舵高度有一处破口没有反映到受力占比。查清前不改测试。
