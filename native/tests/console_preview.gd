@@ -143,6 +143,17 @@ func run()->void:
         await pane._submit(value)
         await process_frame
         expect(pane.history[-1]==value and not "old transcript" in pane.transcript.get_parsed_text(),"clear or history")
+    pane._out("old transcript")
+    var wipe:=InputEventKey.new()
+    wipe.keycode=KEY_L
+    wipe.pressed=true
+    expect(not pane.receive(wipe),"plain L taken from typing")
+    wipe.ctrl_pressed=true
+    expect(pane.receive(wipe) and not "old transcript" in pane.transcript.get_parsed_text(),"Ctrl+L")
+    await show_text("Get-Help 起落架")
+    await pane._submit("Get-Help 起落架")
+    await process_frame
+    expect(pane.history[-1]=="Get-Help 起落架" and "起落架" in pane.transcript.get_parsed_text(),"Chinese input lost")
     for i in 200:pane._out("Get-Command   %03d"%i)
     for i in 4:await process_frame
     var bar:=pane.transcript.get_v_scroll_bar()
