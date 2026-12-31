@@ -2,7 +2,7 @@
 
 # 导弹外形与资料核对
 
-核对对象是 main 分支 `e5a35754` 的建模源码，对应 U1172 至 U1174。尺寸由 [`tools/modeler/stores.ts`](../../tools/modeler/stores.ts) 导出的网格直接量取，不是目测。
+核对对象是 main 分支 `e5a35754` 的建模源码，对应 U1172 至 U1175。尺寸由 [`tools/modeler/stores.ts`](../../tools/modeler/stores.ts) 导出的网格直接量取，不是目测。
 
 ![十四种空空导弹的模型侧视对照](../media/dec31/store-shapes.webp)
 
@@ -30,6 +30,19 @@
 | R‑98M | 无 | [雷达型约 4.2 至 4.3 m，红外型约 4.0 m，直径约 280 mm](https://en.wikipedia.org/wiki/K-8_(missile))，翼展 1.22 至 1.30 m | 新建两型，配苏‑15TM |
 
 表中的百科数据只用来判断差距大小。动手前仍要按[实拍验收](../model-verification.md#实拍对照是发布条件)找同型号照片和一手资料，数字冲突时写明范围。
+
+## 挂载选择初查
+
+以下从 [`src/stores.cpp`](../../src/stores.cpp) 的挂点和预设规则读出，只列已经看得出的问题。开工后逐型、逐挂点核对，本表不代表其余机型没有问题。
+
+| 机型 | 现在的规则 | 问题 |
+| --- | --- | --- |
+| F‑15C | 标准制空为 6 枚 AIM‑120A 加 2 枚 AIM‑9M | 数量与[第 104 战斗机联队资料](https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/)的 6 加 2 一致，型号应为 AIM‑120B 或 C，另核 AIM‑9X 是否适用所选年代 |
+| 机炮 | 除米格‑29A 为 150 发外，有机炮的战斗机一律 450 发 | 没有按机型设定。[F‑15C 为 940 发](https://www.airandspaceforces.com/weapons-platforms/f-15) |
+| 幻影 2000‑5EI | 只能挂四枚米卡，翼下只有练习弹和吊舱 | 缺 Magic 2。[台湾同批购入 Magic 2](https://www.taiwannews.com.tw/en/news/4393318) |
+| 苏‑15TM | 主挂点用练习弹代替，内侧为 R‑60M | 缺 R‑98M |
+| 歼‑12 | 用 PL‑2 代替 | 程序注释写明是游戏代用，需查原型机实际挂载 |
+| 米格‑29A | 内侧可选 R‑27T | 批次是否适配仍待核 |
 
 ## 后续顺序
 
