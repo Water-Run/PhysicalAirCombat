@@ -492,7 +492,7 @@ void transverse_pass(Terrain& atlas){
         t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
-        double spin=0.,forward=1.,gap=0.,loss=0.,n=0.,root=0.;
+        double spin=0.,forward=1.,gap=0.,loss=0.,n=0.,root=0.,carried=0.;
         Vec path{};
         bool initial=true;
         for(int i=0;i<w.hz*3/2;++i){
@@ -503,7 +503,10 @@ void transverse_pass(Terrain& atlas){
             check(std::abs(fixed_dt-w.step_dt)<1.e-12,"local contact clock escaped its step");
             if(live && a.alive())check(std::abs(a.life-start-w.step_dt)<1.e-10,
                                       "contact advanced the flight clock twice");
-            root=std::max(root,w.at(1).structure.part(FinL).stress);
+            const auto& fin=w.at(1).structure.part(FinL);
+            root=std::max(root,fin.tie_stress);
+            for(int k=0;k<2;++k)for(const auto& part:w.at(k).structure.parts())
+                carried=std::max(carried,part.stress);
             if(a.last_collision<0)continue;
             if(initial){path=before.velocity;initial=false;}
             const Motion after=Motion::flight(a.flight);
@@ -525,9 +528,12 @@ void transverse_pass(Terrain& atlas){
         }
         std::cout<<"oblique pass "<<opponent<<" offset "<<offset<<" nose_J "<<nose_work
                  <<" other_J "<<aft_work<<" spin "<<spin<<" retained "<<forward
-                 <<" fin root "<<root<<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
+                 <<" fin root "<<root<<" sections "<<carried<<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
                  <<" fins "<<a.structure.section_health(FinL)<<"/"<<a.structure.section_health(FinR)<<'\n';
         check(!initial && spin<35. && forward>.52,"transverse contact lost inertia");
+        // What a torn section was asked for can be twenty times its yield
+        // load. What it carried until it parted cannot.
+        check(carried<=rupture_ratio+1.e-9,"a section carried more than its breaking load");
         if(std::string_view(opponent)!="B737-800")
             check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
         if(std::string_view(opponent)=="J-12"){
@@ -537,7 +543,7 @@ void transverse_pass(Terrain& atlas){
             // The root of the striking fin yields within 4 ms and lets go.
             // It once held 7.3 times its yield load, hit a second time and
             // cut the nose. The free fin is not resolved against the nose.
-            check(root<=1.001,"striking fin carried more than its yield load");
+            check(root<=1.001,"striking fin was held by more than its yield load");
             if(offset==8.)check(w.at(1).structure.part(FinL).detached,"overloaded fin root held");
         }
         if(n>20.){

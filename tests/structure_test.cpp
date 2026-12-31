@@ -381,6 +381,32 @@ void rudder_cutout(){
     std::cout<<"F-20 fin, demand over yield "<<ratio[0]<<" intact, "<<ratio[1]<<" pierced at the rudder\n";
     test(ratio[0]>0. && ratio[1]>1.05*ratio[0],"hole at a rudder station cost no strength");
 }
+// A fin that tears off hands its carrier no more than the load at which it
+// tore. Only the stump below the tear still bears in full on the tail.
+void severed_load(){
+    const auto& spec=airframe("F-20");
+    double asked[2]{},carrier[2]{};
+    for(int torn=0;torn<2;++torn){
+        Structure s(spec);
+        const auto& p=s.part(FinL);const auto& t=s.part(Tail);
+        const Vec h=p.half;
+        if(torn)s.crush(FinL,p.center+Vec{-.8*h.x,-.3*h.y,0.},{},.3,.02*work(s,FinL));
+        s.crush(Tail,t.center+Vec{.4*t.half.x,.62*t.half.y,-.25*t.half.z},{},.37,.043*work(s,Tail));
+        const int before=s.volume(FinL).lost;
+        test((before>0)==bool(torn) && s.volume(Tail).lost>0 && !p.detached,"the tail must start pierced");
+        Structure::AirLoads flow{};
+        FlightState f;
+        f.nz=1.;f.agl_m=f.altitude_m=1300.;
+        flow.force[FinL]={8.e6*h.z*h.y,0.,0.};
+        s.update(f,{},{},&flow);
+        asked[torn]=s.part(FinL).bending_ratio;
+        carrier[torn]=s.part(Tail).bending_ratio;
+        test(!torn || s.volume(FinL).lost>before || s.part(FinL).detached,"the fin must tear in this step");
+        test(s.part(FinL).stress<=rupture_ratio+1.e-9,"a torn fin reported more than it could carry");
+    }
+    std::cout<<"F-20 tail, demand over yield "<<carrier[0]<<" under a whole fin, "<<carrier[1]<<" under one torn at "<<asked[1]<<'\n';
+    test(asked[1]>10. && carrier[1]<.5*carrier[0],"a torn fin loaded its carrier beyond its breaking load");
+}
 void residual_shell(const char* name,int id,double low,double high){
     Structure s(airframe(name));
     const auto& p=s.part(id);
@@ -462,6 +488,7 @@ void residual_support(){
     residual_mount();
     severed_box();
     rudder_cutout();
+    severed_load();
     residual_shell("MiG-29A",Nose,5000.,25000.);
     residual_shell("MiG-29A",FinL,3500.,25000.);
     residual_shell("MiG-29A",StabL,3500.,25000.);

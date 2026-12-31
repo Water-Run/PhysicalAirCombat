@@ -105,6 +105,9 @@ struct FuelSpray {
     FuelSpray take(double fraction);
 };
 
+// Hardened strength at terminal strain over yield. A fitted bilinear curve.
+inline constexpr double rupture_ratio=1.15;
+
 struct PartState : FuelSpray {
     Vec center{}, half{};
     int parent=-1;
@@ -112,8 +115,12 @@ struct PartState : FuelSpray {
     double payload=0, load_factor=0, payload_drag_m2=-1., lug_area_m2=0.;
     Vec applied_load{},payload_half{};
     Vec air_force{},air_moment{},incident{};
+    // Load asked of the weakest section over its yield load, as an elastic
+    // trial. It may exceed anything the metal could carry.
     double reference_area=0.,bending_ratio=0.;
-    double stress=0, fatigue=0, mount=1;
+    // Load carried over yield: by the part as a whole, up to rupture_ratio,
+    // and by the ties alone, which slip at 1.
+    double stress=0, tie_stress=0, fatigue=0, mount=1;
     Vec breach{};
     double local_work=0.;
     double frame_shear_j=0.; // cumulative share of contact work in pierced bulkheads

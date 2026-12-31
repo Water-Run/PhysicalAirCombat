@@ -358,7 +358,7 @@ void Structure::retire(){
     for(auto& link:links_)fracture(link);
     for(auto& item:parts_)if(item.active){
         item.detached=true;item.mass=0;item.payload=0;item.mount=0.;
-        item.applied_load={};item.load_factor=item.stress=item.fire=0.;
+        item.applied_load={};item.load_factor=item.stress=item.tie_stress=item.fire=0.;
     }
     for(auto& wing:lifting_){
         // A later replay seek may first encounter a detached object
@@ -1001,6 +1001,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     for(int i=0;i<part_count;++i) {
         auto& part=parts_[i];
         part.stress*=stress_decay;
+        part.tie_stress*=stress_decay;
         if(!part.active || part.detached)continue;
         const double accel=f.wow ? 0. : g;
         loads[i]={0,-part.mass*accel,0};
@@ -1514,6 +1515,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                 const double axial=moment*lever*working_strain*mat.young;
                 const double shear=torsional_shear_[c.part-RootL];
                 const double stress=std::sqrt(axial*axial+3.*shear*shear)/(support*mat.yield);
+                cell.bending_ratio=std::max(cell.bending_ratio,stress);
                 if(stress>level){
                     level=stress;
                     // Use the face of the loaded cap for cycle counting.
@@ -1528,7 +1530,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                     // the excess over existing plastic strain does work.
                     // Bilinear stress-strain curve. Hardening from yield to
                     // terminal strain is estimated at 15% of yield stress.
-                    const double target=mat.ductility*(stress-1.)/.15;
+                    const double target=mat.ductility*(stress-1.)/(rupture_ratio-1.);
                     const double transit=std::max(.14,spec_.span_m*.24)/std::sqrt(mat.young/mat.density);
                     const double increment=std::max(0.,target-c.cap_strain)*(-std::expm1(-h/transit));
                     c.cap_strain+=increment;
@@ -1538,7 +1540,10 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                     if(c.plastic>mat.ductility*(1.-.55*c.fatigue))fracture(c);
                 }
             }
-            cell.stress=std::max(cell.stress,level);
+            // A tie stops at its yield load. The modal moment is a demand;
+            // the caps hold no more than their hardened strength.
+            cell.tie_stress=std::max(cell.tie_stress,resolved);
+            cell.stress=std::max(cell.stress,std::min(level,rupture_ratio));
             for(int k:{c.a,c.b})nodes_[k].utilisation=std::max(nodes_[k].utilisation,level);
             count_cycle(c,signed_load);
             const double overload=engine(c.part) && (free_body || !c.joint)?0.:fatigue_load_[c.part];

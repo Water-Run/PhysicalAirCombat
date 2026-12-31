@@ -707,11 +707,24 @@ void Structure::check_saddle(int id){
 // its nodes. A tear first removes facing material. The frames and the two
 // spar caps have their own remaining stock until the volume is crushed.
 void Structure::load_damaged_sections(){
+    // From the tips inwards. A section that lets go hands on no more than it
+    // could bear, so what hangs from it must be settled before its carrier.
+    std::array<std::pair<int,int>,Pylon0> order{};
+    int damaged=0;
     for(int id=0;id<Pylon0;++id){
+        const auto& p=parts_[id];
+        if(!p.active || p.detached || p.mass<1.e-5 || (id>=RootL && id<=WingR)
+            || gear_part_id(id) || (!volumes_[id].changed && openings_[id].empty()))continue;
+        int depth=0;
+        for(int parent=p.parent;parent>=0;parent=parts_[parent].parent)++depth;
+        order[damaged++]={-depth,id};
+    }
+    std::sort(order.begin(),order.begin()+damaged);
+    std::vector<double> passed,handed;
+    for(int turn=0;turn<damaged;++turn){
+        const int id=order[turn].second;
         auto& p=parts_[id];
         const auto& grid=volumes_[id];
-        if(!p.active || p.detached || p.mass<1.e-5 || (id>=RootL && id<=WingR)
-            || gear_part_id(id) || (!grid.changed && openings_[id].empty()))continue;
         const bool stab=id==StabL||id==StabR;
         const bool fin=id==FinL||id==FinR;
         const bool plate=stab || fin;
@@ -746,6 +759,11 @@ void Structure::load_damaged_sections(){
         }
         double worst=0.,failed_cut=0.;
         bool no_path=false;
+        const auto limit=[&](Vec outward,double cut,double share){
+            if(handed.empty())handed.assign(nodes_.size(),1.);
+            for(std::size_t k=0;k<nodes_.size();++k)
+                if(carried[nodes_[k].part] && nodes_[k].base.dot(outward)>cut)handed[k]=std::min(handed[k],share);
+        };
         Vec failed_direction{};
         for(int plane=1;plane<bands;++plane){
             const double station=axis.dot(p.center)+span*(double(plane)/bands-.5);
@@ -829,9 +847,12 @@ void Structure::load_damaged_sections(){
             const double area=full*(stock/width);
             neutral=stock>0.?neutral/stock:p.center;
             Vec shear{},moment{};
-            for(const auto& n:nodes_)if(carried[n.part] && n.connected && n.base.dot(outward)>cut){
-                shear+=n.force;
-                moment+=(n.base-neutral).cross(n.force);
+            for(std::size_t k=0;k<nodes_.size();++k){
+                const auto& n=nodes_[k];
+                if(!carried[n.part] || !n.connected || n.base.dot(outward)<=cut)continue;
+                const auto force=passed.empty()?n.force:n.force*passed[k];
+                shear+=force;
+                moment+=(n.base-neutral).cross(force);
             }
             if(plate && stock<width && p.air_force.squared()>0. && p.reference_area>0.){
                 // Nodes isolated by a hole no longer get nodal forces.
@@ -846,6 +867,7 @@ void Structure::load_damaged_sections(){
             }
             if(shear.squared()+moment.squared()<1.e-8)continue;
             if(stock<=0.){
+                limit(outward,cut,0.);
                 no_path=true;
                 failed_cut=cut;
                 failed_direction=outward;
@@ -869,6 +891,7 @@ void Structure::load_damaged_sections(){
             const double concentration=plate?1.+2.*std::pow(1.-stock/width,4.):1.;
             const double demand=concentration*std::hypot(axial+bending,std::sqrt(3.)*(transverse+torsion));
             const double yield=mat.yield*(1.-.79*p.fire)*(1.-.68*p.fatigue);
+            if(demand>rupture_ratio*yield)limit(outward,cut,rupture_ratio*yield/demand);
             if(demand/yield>worst){
                 worst=demand/yield;
                 failed_cut=cut;
@@ -876,12 +899,15 @@ void Structure::load_damaged_sections(){
             }
         }
         p.bending_ratio=std::max(p.bending_ratio,worst);
-        p.stress=std::max(p.stress,worst);
-        if((no_path || worst>1.15) && grid.lost<MaterialGrid::size){
+        // The demand is an elastic trial. The metal itself carries no more
+        // than its hardened strength, and then parts.
+        p.stress=std::max(p.stress,std::min(worst,rupture_ratio));
+        if((no_path || worst>rupture_ratio) && grid.lost<MaterialGrid::size){
             const double kg=p.mass/(MaterialGrid::size-grid.lost);
             shed_solid(id,{},0.,kg,kg*mat.specific_work()*compressive_fraction(id),
                        failed_direction,failed_cut);
         }
+        passed=handed;
     }
 }
 

@@ -1050,10 +1050,10 @@ void Structure::prune_span(int side,bool reload){
         const double ratio=stress/yield;
         auto& part=parts_[id];
         part.bending_ratio=std::max(part.bending_ratio,ratio);
-        part.stress=std::max(part.stress,ratio);
+        part.stress=std::max(part.stress,std::min(ratio,rupture_ratio));
         // The existing bilinear fit hardens to 1.15 times yield at
         // terminal strain. Do not release merely because a hole exists.
-        if(ratio>1.15){
+        if(ratio>rupture_ratio){
             ruptured[row]=release=true;
             shear=couple={};
         }
