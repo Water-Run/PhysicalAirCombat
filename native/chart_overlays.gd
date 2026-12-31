@@ -228,8 +228,10 @@ func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],
                     box=Rect2()
                     break
     if not box.has_area():box=position_label(at,dims,room,avoid,7. if rank<3 else 4.)
-    if not box.has_area() and rank<3:box=position_label(at,dims,room,avoid,24.)
-    if not box.has_area() and rank<3:box=position_label(at,dims,room,avoid,39.)
+    # A longer leader may reach at most sixty kilometres over the ground. On a
+    # small sheet the full length would set a name down across the strait.
+    for reach:float in [24.,39.]:
+        if not box.has_area() and rank<3 and reach<=60000.*unit:box=position_label(at,dims,room,avoid,reach)
     if not box.has_area():return
     if recent_offsets.size()>3000:recent_offsets.clear()
     recent_offsets[key]=box.position-at
