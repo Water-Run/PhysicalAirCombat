@@ -311,6 +311,13 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     ground_material.set_shader_parameter("grain",noise)
     ground_material.set_shader_parameter("climate",weather)
     ground_material.set_shader_parameter("rim",float(size_m))
+    var crowns:=Image.new()
+    var tile:=root+"/surface/canopy.webp"
+    if FileAccess.file_exists(tile) and crowns.load_webp_from_buffer(FileAccess.get_file_as_bytes(tile))==OK:
+        crowns.convert(Image.FORMAT_RGBA8)
+        crowns.generate_mipmaps()
+        ground_material.set_shader_parameter("crown_map",ImageTexture.create_from_image(crowns))
+        ground_material.set_shader_parameter("has_canopy",true)
     mesh=_mesh(size_m)
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     material_override=ground_material
