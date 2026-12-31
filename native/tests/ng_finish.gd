@@ -8,6 +8,7 @@ func shoot()->void:
     if not simulator.open(ProjectSettings.globalize_path("res://../data")):quit(2);return
     rig=RIG.new()
     stage.add_child(rig)
+    preload("res://tests/every_seat.gd").unlock()
     if not rig.open(MODEL,true):quit(3);return
     var f:=request({"op":"stand","config":{"aircraft":MODEL,"loadout":3,"fuel":.75,"assist":false,"weather":0},"steps":16})
     pose(f)

@@ -8,6 +8,7 @@ const LEFT_INLET:=11
 const DETACH:=29
 
 func exercise()->void:
+    preload("res://tests/every_seat.gd").unlock()
     if not require(rig.open(AIRFRAME,true),"cannot load "+AIRFRAME):return
     var cfg:={"aircraft":AIRFRAME,"scenario":0,"sandbox":1,"testHeight":1500.,"testSpeed":35.,
         "testPitch":1.,"testGear":false,"testCold":false,"testSink":0.,"weather":0,

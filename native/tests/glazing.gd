@@ -27,6 +27,7 @@ static func seat(rig:Node3D,id:String)->void:
 func windows(id:String)->void:
     var rig:=RIG.new()
     root.add_child(rig)
+    preload("res://tests/every_seat.gd").unlock()
     var built:=rig.open(id,true)
     # Types flown by the computer have no deck in the game yet. Their glass
     # still has to be right for the day they get one.

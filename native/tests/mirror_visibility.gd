@@ -19,6 +19,7 @@ func check(ok:bool,message:String)->void:
 func test(id:String,camera:Camera3D)->void:
     var craft=RIG.new()
     root.add_child(craft)
+    preload("res://tests/every_seat.gd").unlock()
     if not craft.open(id,true):
         check(false,id+" failed loading")
         craft.free()
