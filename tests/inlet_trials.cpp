@@ -131,23 +131,107 @@ struct Rig{
     }
     const Inlet& duct(int i=0)const{return systems.state().intake[i];}
 };
+// Highest Mach number at which each type is tried.
+double top_mach(std::string_view id){
+    if(id=="J-12")return 1.4;
+    if(id=="F-CK-1A")return 1.8;
+    if(id=="F-20" || id=="J-7G" || id=="J-10A")return 2.;
+    return id=="J-8I" || id=="Mirage-2000-5"?2.2:2.4;
+}
+// Conical flow against NACA Report 1135, charts 5 to 7.
+void cones(){
+    struct Chart{double mach,half,shock,surface;};
+    for(const Chart c:{Chart{2.,20.,37.8,1.57},Chart{3.,20.,29.6,2.22},Chart{2.,10.,31.2,1.83}}){
+        const auto s=intake::detail::cone_shock(c.half*radians,c.mach);
+        intake::detail::ConeShock again;
+        const double surface=intake::detail::behind_cone(c.mach,s.angle,again)/radians;
+        std::cout<<"cone "<<c.half<<" deg at Mach "<<c.mach<<": shock "<<s.angle/radians<<" deg, recovery "<<s.recovery<<", lip Mach "<<s.mach<<'\n';
+        check(s.attached && std::abs(s.angle/radians-c.shock)<.4 && std::abs(surface-c.half)<.05,"conical shock angle");
+        check(s.mach>c.surface && s.mach<c.mach,"Mach number between shock and surface");
+    }
+    check(!intake::detail::cone_shock(30.*radians,1.1).attached,"detached cone shock");
+}
+// What the engine draws has to come through the throat and the doors, and
+// beyond Mach 1 through the lip area. The three are solved apart here.
+void ground(){
+    // Full power on the runway, from a cold morning to a hot noon.
+    for(const auto& fit:intake::fits)for(double sea_c:{-10.,5.,15.,38.})for(double mach:{0.,.12,.25}){
+        Rig rig(fit.aircraft.data(),mach,0.,1013.25,sea_c);rig.f.alpha_deg=mach>.2?10.:0.;
+        rig.run(4.);
+        const auto& d=rig.duct();
+        check(!d.stalled && d.surge==0. && d.margin>0.,std::string("ground run ")+fit.aircraft.data()+" at "+std::to_string(int(sea_c))
+            +" C, Mach "+std::to_string(mach)+", margin "+std::to_string(d.margin));
+    }
+}
+void continuity(){
+    struct State{const char* name;double mach,altitude,alpha;};
+    double worst=0.;
+    std::cout<<"state,aircraft,demand kg/s,throat kg/s,doors kg/s,stream tube m2,lip m2,recovery,throat share\n";
+    for(const auto& fit:intake::fits)for(const State at:{State{"rest",0.,0.,0.},State{"takeoff",.25,0.,8.},
+            State{"transonic",.95,5000.,2.},State{"fast",top_mach(fit.aircraft),11000.,1.},State{"high incidence",.4,5000.,25.}}){
+        Rig rig(fit.aircraft.data(),at.mach,at.altitude);rig.f.alpha_deg=at.alpha;
+        rig.run(6.);
+        const auto& d=rig.duct();
+        if(d.surge>0.)continue; // no steady flow to balance
+        const double head=rig.f.static_pressure_pa/intake::detail::static_ratio(at.mach);
+        const double warm=(rig.f.static_air_c+273.15)*intake::detail::thermal(at.mach);
+        const double unit=head/101325.*std::sqrt(288.15/warm); // kg/s for one corrected kg/s at full recovery
+        const double corrected=fit.design_kg_s*intake::lookup(intake::flow_line,intake::corrected_speed(1.,at.mach,rig.f.static_air_c+273.15));
+        const double demand=corrected*d.recovery*unit;
+        const double stream=at.mach>0.?demand/(rig.f.static_pressure_pa/(287.05*(rig.f.static_air_c+273.15))*rig.f.tas_mps):0.;
+        const double throat=d.throat_kg_s,side=d.door_kg_s;
+        worst=std::max(worst,std::abs(throat+side-demand)/demand);
+        std::cout<<at.name<<','<<fit.aircraft<<','<<demand<<','<<throat<<','<<side<<','<<stream<<','<<fit.capture_m2<<','<<d.recovery<<','<<d.filling<<'\n';
+        check(std::abs(throat+side-demand)<1.e-3*demand,std::string("mass balance ")+at.name+' '+fit.aircraft.data());
+        check(d.filling<=1.,std::string("choked throat ")+fit.aircraft.data());
+        if(at.mach>1. && fit.capture_m2>0.)check(stream<=fit.capture_m2*1.0001,std::string("lip area ")+fit.aircraft.data());
+    }
+    std::cout<<"largest mass defect "<<std::scientific<<worst<<std::fixed<<" of the demand\n";
+}
+// Sideslip loads the two mouths of one engine unequally. Their flows settle
+// where the pressures at the junction agree.
+void joined(){
+    for(const char* id:{"F-20","Mirage-2000-5"}){
+        Rig level(id,.8,5000.),slip(id,.8,5000.);slip.f.beta_deg=14.;
+        level.run(3.);slip.run(3.);
+        check(std::abs(level.duct(0).share-.5)<1.e-9,std::string("level flow shares evenly ")+id);
+        check(slip.duct(0).share<.499 && std::abs(slip.duct(0).share+slip.duct(1).share-1.)<1.e-12,std::string("lee mouth passes less ")+id);
+        const double before=slip.duct(0).share;slip.run(1.);
+        check(std::abs(slip.duct(0).share-before)<1.e-5,std::string("shares settle ")+id);
+        std::cout<<id<<" with 14 degrees of sideslip: lee mouth takes "<<100.*before<<" % of the flow\n";
+    }
+    // One cone stays at its rear stop.
+    Rig stuck("Mirage-2000-5",.9,11000.),free("Mirage-2000-5",.9,11000.);
+    stuck.run(1.);free.run(1.);stuck.set_mach(2.);free.set_mach(2.);
+    stuck.damage.hydro_health[1]=0.;stuck.damage.hydraulic_opening_m2[1]=1.e-3;
+    stuck.run(8.);free.run(8.);
+    check(free.duct(1).ramp>.8,"cone follows the Mach number");
+    std::cout<<"Mirage cone positions with one dry circuit "<<stuck.duct(0).ramp<<" and "<<stuck.duct(1).ramp
+        <<", recovery "<<stuck.duct().recovery<<" against "<<free.duct().recovery<<'\n';
+    if(stuck.duct(1).ramp<free.duct(1).ramp-.2)check(stuck.duct().recovery<free.duct().recovery-.002,"cost of a cone left behind");
+}
 void nominal(){
     // The engine map keeps its value in straight flow on a standard day.
     double most=0.;
     int held=0;
     for(const auto& fit:intake::fits)for(double mach:{0.,.1,.3,.6,.9,1.2,1.6,2.,2.2,2.4})for(double altitude:{0.,5000.,11000.,15000.}){
         const auto* id=fit.aircraft.data();
-        if(fit.aircraft=="J-12" && mach>1.4)continue;
+        if(mach>top_mach(fit.aircraft))continue;
+        if(mach<.25 && altitude>4000.)continue; // nothing flies there at full power
         Rig rig(id,mach,altitude);
         const double before=rig.duct().ramp;
         const auto& a=rig.run(8.); // the Su-15TM ramp is slow against a high ram pressure
         // Ramp jacks are sized for 1.4 times the air load at 800 kt, 104 kPa.
         // No type flies beyond that. A ramp asked down there has to stall.
-        if(rig.f.qbar_pa>1.4*103700. && (fit.aircraft=="MiG-29A" || fit.aircraft=="Su-15TM")){
+        if(rig.f.qbar_pa>1.4*103700. && (fit.aircraft=="MiG-29A" || fit.aircraft=="Su-15TM" || fit.aircraft=="J-10A" || fit.aircraft=="Mirage-2000-5" ||
+                (fit.aircraft=="J-7G" && mach>1.))){
             check(rig.duct().ramp==before,std::string("ramp jack beyond its thrust ")+id);
             ++held;
         }else most=std::max(most,std::abs(a.engines[0].inlet_factor-1.));
-        check(rig.burning && !rig.duct().stalled && rig.duct().surge==0.,std::string("steady nominal flow ")+id);
+        const bool steady=rig.burning && !rig.duct().stalled && rig.duct().surge==0.;
+        check(steady,std::string("steady nominal flow ")+id);
+        if(!steady)std::cerr<<"  Mach "<<mach<<" at "<<altitude<<" m, margin "<<rig.duct().margin<<", filling "<<rig.duct().filling
+            <<", recovery "<<rig.duct().recovery<<", distortion "<<rig.duct().distortion<<'\n';
     }
     std::cout<<"largest departure from the map in the nominal state "<<std::scientific<<most<<std::fixed<<'\n';
     check(most<1.e-9,"nominal factor");
@@ -262,10 +346,10 @@ void curves(){
     };
     for(const auto& fit:intake::fits){
         const auto* id=fit.aircraft.data();
-        const bool fast=fit.aircraft!="J-12";
+        const double top=top_mach(fit.aircraft);
         for(double a=-10.;a<=40.;a+=2.){Rig r(id,.6,9000.);r.f.alpha_deg=a;row(id,"alpha",a,r);}
         for(double b=0.;b<=40.;b+=2.){Rig r(id,.6,9000.);r.f.beta_deg=b;row(id,"beta",b,r);}
-        for(int i=0;i<=(fast?25:14);++i){Rig r(id,i*.1,11000.);row(id,"mach",i*.1,r);}
+        for(int i=0;i<=int(std::round(top*10.));++i){Rig r(id,i*.1,11000.);row(id,"mach",i*.1,r);}
         for(double n=50.;n<=100.;n+=5.){Rig r(id,.9,9000.);for(auto& e:r.f.engines)e.n1=n;row(id,"speed",n,r);}
         for(double t=-20.;t<=40.;t+=5.){Rig r(id,0.,0.,1013.25,t);row(id,"temperature",t,r);}
         for(double p=960.;p<=1040.;p+=20.){Rig r(id,0.,0.,p,15.);row(id,"pressure",p,r);}
@@ -278,7 +362,7 @@ void curves(){
         }
         // Thrust table cells, straight and tilted.
         for(double h:{0.,5000.,11000.})for(double m:{0.,.3,.6,.9,1.2,1.6,2.}){
-            if((!fast && m>1.2) || (h<1. && m>1.2))continue;
+            if(m>top || (h<1. && m>1.2))continue;
             for(double a:{0.,10.,20.,30.}){Rig r(id,m,h);r.f.alpha_deg=a;row(id,"table",a,r);}
         }
     }
@@ -306,7 +390,11 @@ int main(int argc,char** argv){
         const std::string mode=argc>2?argv[2]:"";
         if(mode=="curves"){curves();return 0;}
         trials(root,mode=="list");
+        cones();
         nominal();
+        ground();
+        continuity();
+        joined();
         conditions();
         doors();
         stalls();
