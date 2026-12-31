@@ -3,6 +3,7 @@ import * as T from "three";
 import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
+import tigerLegs from "../../data/gear/F-5E.json";
 import {bayForward} from "./fulcrum";
 import {fulcrumMain,fulcrumNose,fulcrumWheel} from "./fulcrum_gear";
 import {nozzleOf,shroud,tones} from "./nozzle";
@@ -97,8 +98,8 @@ export function wheel(parent:Parent,p:Paints,r:number,t:number,x:number) {
 export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
-  const f20=p.id==="F-20",eagle=p.id==="F-15C",freedom=p.id==="F-5A",compact=f20||freedom;
-  const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
+  const f20=p.id==="F-20",eagle=p.id==="F-15C",tiger=p.id==="F-5E",freedom=p.id==="F-5A"||tiger,compact=f20||freedom;
+  const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:tiger?tigerLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0],link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
@@ -161,9 +162,21 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   }
   // Shock strut / wheel yoke. The wheel bearings swivel with the
   // bogie, independently of rotation about the axle.
-  function fixture(parent:Parent,where:V,taxi=false){
+  // On a cover the lamp hangs from two arms riveted to the inner face, given
+  // by `sheet` in the same axes as `where`.
+  function fixture(parent:Parent,where:V,taxi=false,sheet?:(x:number,z:number)=>number){
     const body=group(parent,taxi?"taxi fixture":"landing fixture",where);
     const r=taxi?.059:.079;
+    if(sheet){
+      // Rest the lowest point of the housing and its pins above the sheet.
+      let y=-Infinity;
+      for(let i=-6;i<=6;i++)for(const dz of [-.067,-.041,0,.046]){
+        const dx=i/6*r*1.21,drum=r*1.13;
+        const depth=Math.abs(dx)<drum?Math.max(.013,Math.sqrt(drum*drum-dx*dx)):.013;
+        y=Math.max(y,sheet(where[0]+dx,where[2]+dz)+depth+.004);
+      }
+      body.position.y=y;
+    }
     rod(body,p.frame,[0,0,.046],[0,0,-.041],r*.89,r*1.13,28);
     ring(body,p.darkMetal,[0,0,-.041],r*1.03,.009,28);
     ring(body,p.chrome,[0,0,-.05],r*.92,.004,28);
@@ -173,7 +186,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     disc(source,p.light,[0,0,0],r*.835,32).rotation.y=Math.PI;
     source.visible=false;
     for(const dir of [-1,1]){
-      rod(body,p.steel,[dir*r*1.08,0,0],[dir*r*1.08,.067,.085],.008);
+      const x=dir*r*1.17,z=.085;
+      if(sheet){
+        const foot=sheet(where[0]+x,where[2]+z)-body.position.y;
+        rod(body,p.steel,[x,0,0],[x,foot+.004,z],.008);
+        box(body,p.steel,[x,foot+.004,z],[.034,.008,.052],.002);
+      }else rod(body,p.steel,[dir*r*1.08,0,0],[dir*r*1.08,.067,.085],.008);
       rod(body,p.black,[dir*r*1.08,0,0],[dir*r*1.21,0,0],.013);
     }
     return source;
@@ -185,7 +203,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const doorLength=link.door.length;
   const [hx,hy,hz]=link.door.hinge;
   const freedomMain=freedom&&!nose;
-  const bayAft=freedomMain?freedomBayEnd:hz+doorLength*.5;
+  const bayAft=freedomMain?hz+freedomBayEnd-.748:hz+doorLength*.5;
   // Both leaves meet on the same cross section. Blend the wheel bulge and
   // the torque-link fairing into the actual wing/duct surface at the lip.
   function envelope(wx:number,wz:number):number{
@@ -195,7 +213,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // Wheel and folding link share the same door outline, but sit at
     // different depths. Follow the strut line into the outer bearing and
     // preserve the continuous rolled lip around the two moving leaves.
-    const middle=f20?.786:.669,tyreDepth=f20?-.555:-.485;
+    const middle=f20?.786:.669,tyreDepth=f20?-.555:tiger?-.432:-.485;
     const rim=Math.hypot((x-middle)/.554,z/.532);
     const tyre=tyreDepth+.102*rim**2+.10*rim**4;
     const along=clamp((x-middle)/(Math.abs(hx)-middle));
@@ -203,7 +221,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // margin returns to the undisturbed contour at the door hinge.
     const dz=wz-hz-.076;
     const brace=f20?-.472+.097*along+1.32*dz*dz-.073*Math.exp(-((x-1.742)**2/.026+(dz-.247)**2/.015)):
-      -.438+.093*along+1.52*dz*dz-.085*Math.exp(-((x-1.58)**2/.025+(dz-.228)**2/.015));
+      (tiger?-.397:-.438)+.093*along+1.52*dz*dz-.085*Math.exp(-((x-Math.abs(pivot[0])+.044)**2/.025+(dz-.228)**2/.015));
     const crown=(a:number,b:number)=>.5*(a+b-Math.hypot(a-b,.039));
     const pocket=crown(tyre,brace);
     const outboard=smooth((Math.abs(hx)-x)/.177);
@@ -226,7 +244,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
       // inboard tab left a view of the tyre from the opposite quarter.
       for(const end of [-1,1]){
         const point=(i:number,k:number):V=>{
-          const x=side*lerp(.268,1.922,i/54);
+          const x=side*lerp(.268,Math.abs(hx)-.008,i/54);
           const z=end<0?front+.021:bayAft-.011;
           if(k===0)return [x,-.171,z];
           if(k===1)return [x,envelope(x,end<0?front+.038:bayAft-.024)+.002,z];
@@ -276,6 +294,20 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
         quad(flange,p.strut,[edge(j,false),edge(j,true),edge(j+1,true),edge(j+1,false)]);
       }
     }
+    if(mig&&entry.label==="inner leaf"){
+      // Seal along the butt line of the two forward covers, on the narrow one.
+      // Its edge moves less than that of the wide cover, so it never catches.
+      const seal=group(leaf,"meeting strip",[-lx,-ly,-lz]);
+      const row=(j:number):V[]=>[[.036,.015],[.010,.020],[-.019,.020]].map(([d,rise])=>{
+        const x=xB-side*dir*d,z=lerp(Math.max(lz-entry.length*.5+endGap,bayForward(x)+.018)+.004,lz+entry.length*.5-endGap-.004,j/40);
+        return [x,envelope(x,z)+rise,z];
+      });
+      for(let j=0;j<40;j++)for(const k of [0,1]){
+        const a=row(j),b=row(j+1),q:[V,V,V,V]=[a[k],a[k+1],b[k+1],b[k]];
+        if(side*dir<0)q.reverse();
+        quad(seal,p.strut,q);
+      }
+    }
     if(mig)for(const z of (entry.label==="forward leaf"?[-.126,.086,.53]:[-.53,0,.53])){
       // The outer hinge barrels follow the curved perimeter. Their
       // knuckles stay inside the skin, clear of the aerodynamic face.
@@ -283,7 +315,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
       rod(leaf,p.darkMetal,pin(z-.048),pin(z+.048),.010);
     }
   }
-  if(mig&&!nose)lamp=fixture(panel,[-side*.159,.041,.172]);
+  if(mig&&!nose)lamp=fixture(panel,[-side*.159,0,.172],false,
+    (x,z)=>envelope(hx+x,hz+z)-panel.position.y+.016);
   if(nose){
     // Mount to the strut below the fuselage, so it retracts with the leg.
     const y=mig?-.615:-.46;

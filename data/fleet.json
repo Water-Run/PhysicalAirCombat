@@ -314,7 +314,7 @@
     ],
     "nose_m": -8.57,
     "contact_m": [
-      1.71,
+      1.708,
       -4.37,
       0.795,
       1.82
@@ -490,7 +490,7 @@
     "speed": 230.0,
     "player": false,
     "sweep_delta": 0.0,
-    "reference_compression_m": 0.252,
+    "reference_compression_m": 0.25,
     "box_height_m": 1.57,
     "service": {
       "hours": 4000,

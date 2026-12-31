@@ -55,6 +55,16 @@ export const glazing:Record<AircraftId,Station[]>={
   ],
 };
 
+// Inlet to tailpipe of the F-5E. The gear doors are fitted to the same skin.
+export const tigerDuct=(side:number):Station[]=>[
+  [-2.844,.238,-.361,.264,side*.746,.633],[-2.616,.257,-.399,.288,side*.748,.737],
+  [-2.234,.281,-.421,.319,side*.726,.856],[-1.556,.291,-.448,.351,side*.683,.896],
+  [-.95,.271,-.439,.398,side*.643],[.12,.243,-.466,.388,side*.585],
+  [1.067,.228,-.447,.341,side*.574],[2.556,.331,-.422,.284,side*.462],
+  [3.84,.371,-.399,.343,side*.366],[4.985,.346,-.378,.31,side*.343],
+  [5.476,.314,-.341,.276,side*.343],
+];
+
 export const fairing:Record<AircraftId,Station[]>={
   "F-20":[
     [-2.297,.339,.18,.462],[-2.198,.363,.194,.607],

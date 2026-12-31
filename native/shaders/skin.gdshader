@@ -40,6 +40,9 @@ uniform bool under_skin=false;
 varying float local_damage;
 varying flat int opening_count;
 uniform float skin_temperature=0.;
+// Loaded tyre, see tyre_shape.gd. Both in the frame of this mesh.
+uniform vec4 casing=vec4(0.); // axle y and z, bead radius, outer radius
+uniform vec3 footprint=vec3(0.); // unit vector to the ground (y, z), axle height
 
 instance uniform vec3 modal : instance_index(0);
 instance uniform vec4 hot : instance_index(1);
@@ -180,6 +183,14 @@ float material_loss(vec3 p,int id){
 
 void vertex(){
     blade_coordinate=VERTEX.x;
+    if(casing.w>0. && footprint.z>0. && footprint.z<casing.w){
+        vec2 q=VERTEX.yz-casing.xy;
+        float rho=length(q),depth=dot(q,footprint.xy);
+        if(rho>casing.z && depth>0.){
+            float over=sqrt(max(casing.w*casing.w-rho*rho+depth*depth,0.))-footprint.z;
+            if(over>0.)VERTEX.yz-=footprint.xy*over*clamp((rho-casing.z)/(casing.w-casing.z),0.,1.);
+        }
+    }
     local_damage=0.;
     opening_count=0;
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
