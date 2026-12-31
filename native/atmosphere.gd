@@ -18,7 +18,8 @@ var sun:=DirectionalLight3D.new()
 var environment:=Environment.new()
 var volume:=ImageTexture3D.new()
 var surface:Texture2D
-const ATLAS_WIDTH:=640000.
+const ATLAS_WIDTH:=1536000. # as in weather_span.gdshaderinc
+const ATLAS_EDGE:=512
 var weather_map:ImageTexture
 var grid_image:Image
 var cloud_scale:=1.
@@ -91,7 +92,7 @@ func open(root:String,quality:int,offshore:=false) -> bool:
     fidelity=quality
     if not offshore and not _load_volume(root):
         return false
-    grid_image=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
+    grid_image=Image.create_empty(ATLAS_EDGE,ATLAS_EDGE,false,Image.FORMAT_RGBA8)
     weather_map=ImageTexture.create_from_image(grid_image)
     surface=field(root,"roughness.rgba",512,Image.FORMAT_RGBA8)
     moon_albedo=webp_texture(root,"moon_albedo.webp")
@@ -211,15 +212,15 @@ func setup(config:Dictionary) -> void:
     if grid_key!=[preset,seed,runway]:
         var source=ClassDB.instantiate("FlightRuntime")
         var pixels:PackedByteArray=source.weather_grid(preset,seed,runway)
-        if pixels.size()!=256*256*4:
+        if pixels.size()!=ATLAS_EDGE*ATLAS_EDGE*4:
             push_error("Missing weather field")
             return
-        grid_image=Image.create_from_data(256,256,false,Image.FORMAT_RGBA8,pixels)
+        grid_image=Image.create_from_data(ATLAS_EDGE,ATLAS_EDGE,false,Image.FORMAT_RGBA8,pixels)
         weather_map.update(grid_image)
         grid_key=[preset,seed,runway]
     # Global integration bounds. Local ceilings come from the shared atlas.
-    base_height=[7020.,2050.,570.,190.,170.,170.][preset]
-    top_height=[7830.,6800.,3750.,8850.,14900.,14900.][preset]
+    base_height=[7020.,600.,570.,190.,170.,170.][preset]
+    top_height=[7830.,5700.,3750.,8850.,14900.,14900.][preset]
     var nominal:float=[0.,.462,.935,1.,.76,.87][preset]
     weather_cover=clampf(float(config.get("cover",nominal)),0.,1.) if preset>0 else 0.
     cloud_scale=weather_cover/maxf(.01,nominal)
@@ -241,13 +242,14 @@ func setup(config:Dictionary) -> void:
 var weather_time:=0.
 
 func _column(wind_uv:Vector2)->Color:
-    var texel:=wind_uv*256.-Vector2(.5,.5)
+    var texel:=wind_uv*ATLAS_EDGE-Vector2(.5,.5)
     var start:=Vector2i(texel.floor())
     var t:=texel-Vector2(start)
-    var x0:=start.x&255
-    var z0:=start.y&255
-    var x1:=(start.x+1)&255
-    var z1:=(start.y+1)&255
+    var last:=ATLAS_EDGE-1
+    var x0:=start.x&last
+    var z0:=start.y&last
+    var x1:=(start.x+1)&last
+    var z1:=(start.y+1)&last
     return grid_image.get_pixel(x0,z0).lerp(grid_image.get_pixel(x1,z0),t.x).lerp(
         grid_image.get_pixel(x0,z1).lerp(grid_image.get_pixel(x1,z1),t.x),t.y)
 

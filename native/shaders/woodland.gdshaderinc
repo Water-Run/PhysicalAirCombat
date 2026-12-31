@@ -40,6 +40,7 @@ uniform vec2 sink=vec2(2600.,3900.);
 uniform vec2 shade=vec2(185.,285.);
 uniform vec2 openings=vec2(102.,204.);
 // The deck of cloud, so that its shadow falls on trees and ground alike.
+#include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate:filter_linear,repeat_enable;
 uniform vec2 weather_uv;
 uniform float coverage_scale=1.;
@@ -150,10 +151,10 @@ void vertex(){
         leaf_color*=.48+smoothstep(.11,.95,UV.y)*.71;
         foliage_coord=v+vec3(j.x,0.,j.y);
         // Shade of the clouds and rain, as in ground.gdshader.
-        vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);
+        vec4 above=textureLod(climate,weather_uv+xz/WX_WIDTH,0.);
         float depth=max(0.,above.r*5100.-surface);
         vec2 past=xz+sunlight.xz*depth/max(.14,sunlight.y);
-        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/640000.,0.).b*coverage_scale);
+        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/WX_WIDTH,0.).b*coverage_scale);
         shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,depth);
         overcast=(1.-.405*shadow)*mix(1.,.752,.79*surface_wetness);
         // The slope of the terrain mesh under this tree.

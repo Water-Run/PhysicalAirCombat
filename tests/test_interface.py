@@ -308,8 +308,9 @@ class Contract(unittest.TestCase):
                     self.assertTrue(any(t["friendly"] for t in frame["state"]["tracks"]))
 
     def test_air_exercise_compatibility(self):
-        legacy = self.sim.start(scenario=8, duelLayout=0)
-        current = self.sim.start(scenario=8)
+        # Clear air: a cloud between the two would hide the opponent.
+        legacy = self.sim.start(scenario=8, duelLayout=0, weather=0)
+        current = self.sim.start(scenario=8, weather=0)
         self.assertEqual(legacy["own"]["position"], current["own"]["position"])
         self.assertNotEqual(legacy["peers"][0]["position"], current["peers"][0]["position"])
         for wrong in (dict(scenario=12), dict(scenario=8, duelLayout=2), dict(scenario=9, players=2),

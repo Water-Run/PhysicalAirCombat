@@ -47,8 +47,9 @@ struct Discharge {
     std::vector<Geo> channel;
 };
 struct WeatherGrid {
-    static constexpr int edge=256;
-    static constexpr double metres=2500.,period=edge*metres;
+    static constexpr int edge=512;
+    // Wider than the chart, so no cloud appears twice on it.
+    static constexpr double metres=3000.,period=edge*metres;
     // Four channels: base in 20 m units, top in 60 m units, opacity,
     // convective potential. Each value is at the centre of a texel.
     std::vector<std::uint8_t> pixels;
