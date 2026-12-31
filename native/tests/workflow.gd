@@ -106,6 +106,11 @@ func run(subject:Node) -> void:
         add_child(records)
         await records.run(self)
         return
+    if app.arguments.has("--replay-desk-qa"):
+        var desk:Node=preload("res://tests/replay_desk.gd").new()
+        add_child(desk)
+        await desk.run(self)
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return
