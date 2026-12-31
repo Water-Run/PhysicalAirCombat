@@ -1,0 +1,35 @@
+{
+  "actuators_at_fixed_rate": {
+    "about": "舵面、襟翼、减速板、刹车、起落架、进气道和加力按固定速率走到目标",
+    "files": [
+      "src/systems.cpp",
+      "src/bench.cpp"
+    ],
+    "pattern": "= *approach\\(",
+    "most": 21
+  },
+  "function_by_health": {
+    "about": "完好度低于固定数值即失去功能",
+    "files": [
+      "src/systems.cpp",
+      "src/structure.cpp",
+      "src/flight.cpp",
+      "src/dynamics.cpp",
+      "src/installations.cpp",
+      "src/world.cpp"
+    ],
+    "pattern": "(?:health|integrity)(?:\\([^()\\n]*\\)|\\[[^\\]\\n]*\\]|_|\\w)* *(?:\\([^()\\n]*(?:\\([^()\\n]*\\))?[^()\\n]*\\))? *[<>]=? *\\.\\d+",
+    "most": 10
+  },
+  "motion_by_end_state": {
+    "about": "运动与接触的求解因坠毁标记而改变",
+    "files": [
+      "src/world.cpp",
+      "src/flight.cpp",
+      "src/dynamics.cpp",
+      "src/contact.cpp"
+    ],
+    "pattern": "[!=]= *End::(?:wreck|water|flying)",
+    "most": 7
+  }
+}
