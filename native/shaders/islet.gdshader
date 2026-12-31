@@ -7,6 +7,7 @@ uniform float convergence;
 uniform vec2 phase;
 uniform float night;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 varying vec2 shore;
 varying float relief;
@@ -30,7 +31,7 @@ void fragment(){
     base*=mix(.39,1.,dry)*(.63+rough.r*.46+fine.b*.28);
     float transmission=exp(-length(VERTEX)*extinction);
     ALBEDO=base*transmission;
-    EMISSION=haze*(1.-transmission)*mix(1.,.32,night);
+    EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-transmission)*mix(1.,.32,night);
     ROUGHNESS=mix(.27,.87,dry);
     SPECULAR=mix(.58,.25,dry);
 }

@@ -15,6 +15,7 @@ uniform float rim;
 uniform vec2 phase;
 uniform float night;
 uniform vec3 haze;
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction;
 varying float range_m;
 varying float chain;
@@ -91,7 +92,7 @@ void fragment(){
     float height=max(0.,altitude+.45*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y);
     float trans=exp(-range_m*extinction*exp(-height*.000155));
     vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
-    vec3 air=haze*(.63+.365*clamp(1.-abs(ray.y)*1.25,0.,1.));
+    vec3 air=airlight(haze,ray,extinction);
     float spill=feature==4?.163:(feature==1?.026:.008);
     ALBEDO=albedo*trans;
     EMISSION=air*(1.-trans)+night*trans*spill*vec3(1.,.766,.569);

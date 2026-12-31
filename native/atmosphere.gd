@@ -28,6 +28,9 @@ var local_base:=0.
 var local_top:=0.
 var local_storm:=0.
 var grid_key:=[]
+var physics:RefCounted
+var local_rain:=0.
+var dryness:=.3 # 1 less relative humidity at the surface
 var moon_albedo:Texture2D
 var moon_normal:Texture2D
 var sky:=ShaderMaterial.new()
@@ -206,12 +209,12 @@ func open(root:String,quality:int,offshore:=false) -> bool:
     return true
 
 func setup(config:Dictionary) -> void:
+    if physics==null:physics=ClassDB.instantiate("FlightRuntime")
     preset=clampi(int(config.get("weather",1)),0,5)
     var seed:=int(config.get("weatherSeed",config.get("seed",20)))
     var runway:=int(config.get("runway",0))
     if grid_key!=[preset,seed,runway]:
-        var source=ClassDB.instantiate("FlightRuntime")
-        var pixels:PackedByteArray=source.weather_grid(preset,seed,runway)
+        var pixels:PackedByteArray=physics.weather_grid(preset,seed,runway)
         if pixels.size()!=ATLAS_EDGE*ATLAS_EDGE*4:
             push_error("Missing weather field")
             return
@@ -221,6 +224,8 @@ func setup(config:Dictionary) -> void:
     # Global integration bounds. Local ceilings come from the shared atlas.
     base_height=[7020.,600.,570.,190.,170.,170.][preset]
     top_height=[7830.,5700.,3750.,8850.,14900.,14900.][preset]
+    var observed:=float(config.get("humidity",-1.))
+    dryness=1.-(clampf(observed*.01,0.,1.) if observed>=0. else [.39,.59,.73,.84,.88,.93][preset])
     var nominal:float=[0.,.462,.935,1.,.76,.87][preset]
     weather_cover=clampf(float(config.get("cover",nominal)),0.,1.) if preset>0 else 0.
     cloud_scale=weather_cover/maxf(.01,nominal)
@@ -261,11 +266,10 @@ func local_column(lon:float,lat:float,height_m:=0.)->Dictionary:
     var evolution:=.87+.13*sin(weather_time*.0033+cell.a*6.2+cell.b*4.7)
     var lift:=cell.a*evolution
     var top:=base+maxf(80.,cell.g*15300.-base)*(.8+.2*evolution) if preset>0 else 0.
-    # The physical column reduces precipitation as the aircraft climbs.
+    # The flight model computes the rain of a column with the same function.
     # A map colour defaults to the surface sample. An airport and a camera
     # supply their own height above mean sea level.
-    var layer:=(height_m-base)/maxf(.01,top-base)
-    var rain:=cover*(1.7+39.*lift*lift)*(1.-smoothstep(.06,.72,layer)) if preset>=3 else 0.
+    var rain:float=physics.column_rain(base,top,cover,lift,height_m,dryness) if preset>=3 else 0.
     return {"base":base,"top":top,"cover":cover,"convection":lift*cover,"uv":uv,"rain":rain}
 
 func surface_wetness(lon:float,lat:float,height_m:=0.)->float:
@@ -281,6 +285,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     local_base=column.base
     local_top=column.top
     local_storm=column.convection
+    local_rain=column.rain
     current_hour=fposmod(hour+time/3600.,24.)
     var positions:=EPHEMERIS.solve(date,hour+time/3600.,focus.lat,focus.lon)
     var sun_dir:Vector3=positions.sun
@@ -348,7 +353,12 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     # rain haze peaks below the local base, not in dry air above it.
     var showers:=smoothstep(.08,.68,local_storm)*local_cover
     var veil:=showers*(1.-smoothstep(local_base,local_base+.42*maxf(60.,local_top-local_base),focus.alt))
-    var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+veil*.00031
+    var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]
+    # Aircraft and effects are dimmed by the fog volume alone, which ends
+    # after 1.8 km. The ground shaders add their own share of the rain.
+    var curtain:=rain_extinction(local_rain)
+    var clean:=attenuation
+    attenuation+=.6*curtain
     var optical_depth:=smoothstep(.16,.97,local_cover)
     var lower_light:=1.-smoothstep(local_base-.12*(local_top-local_base),local_top,focus.alt)
     var rain_shadow:=clampf(.29*veil+.17*lower_light*optical_depth,0.,.58)
@@ -357,18 +367,37 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     environment.volumetric_fog_albedo=Color("ceddee").lerp(Color("96acbe"),veil)
     cloud.set_shader_parameter("storm",showers)
     cloud.set_shader_parameter("city_bounce",urban_glow)
-    environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,focus.alt)/5400.)
+    environment.volumetric_fog_density=clean*.59*exp(-maxf(0.,focus.alt)/5400.)+.4*curtain
+    # Light scattered many times in rain is as bright as the haze over the
+    # ground, whatever shadow the fog volume lies in.
+    var soaked:=curtain/(curtain+.00006)
+    environment.volumetric_fog_albedo=environment.volumetric_fog_albedo.lerp(Color.BLACK,soaked)
+    environment.volumetric_fog_emission=Color(horizon.x,horizon.y,horizon.z).linear_to_srgb()
+    environment.volumetric_fog_emission_energy=soaked
     cloud.set_shader_parameter("altitude",geo.alt)
     cloud.set_shader_parameter("sunlight",direction)
     cloud.set_shader_parameter("moonlight",moonlight)
     cloud.set_shader_parameter("sun_color",sun_ink)
     cloud.set_shader_parameter("daylight",day)
     cloud.set_shader_parameter("extinction",attenuation)
+    cloud.set_shader_parameter("showers",preset>=3)
+    cloud.set_shader_parameter("rain_haze",rain_extinction(local_rain))
+    cloud.set_shader_parameter("rain_base",local_base)
+    for solver in integrators:
+        solver.set_shader_parameter("showers",preset>=3)
+        solver.set_shader_parameter("dryness",dryness)
+        # Inverse of the diffuse colour ramp in clouds.gdshader.
+        solver.set_shader_parameter("rain_tone",clampf((horizon.y-.069)/.549,0.,1.))
+        solver.set_shader_parameter("near_rain",rain_extinction(local_rain))
     cloud.set_shader_parameter("haze",horizon)
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"clock_s":time,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
         "room_use":occupancy(current_hour)}
+
+# Visibility of 11.6 R^-0.63 km, as in rain.hpp.
+static func rain_extinction(rate:float)->float:
+    return .000337*pow(rate,.63) if rate>0. else 0.
 
 # Fitted daily occupancy, independent of the solar switch in the facade
 # shader. Wrapped civil time keeps the midnight boundary continuous.

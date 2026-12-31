@@ -10,6 +10,7 @@ uniform vec2 modifiers=vec2(0.);
 uniform float rain=0.;
 uniform float extinction=.000025;
 uniform vec3 haze=vec3(.57,.71,.85);
+#include "res://shaders/air.gdshaderinc"
 uniform float night=0.;
 varying vec2 plan;
 
@@ -160,7 +161,7 @@ void fragment(){
     float distance_m=length(VERTEX);
     float air=exp(-distance_m*extinction);
     ALBEDO=color*air*(1.-film*.36);
-    EMISSION=haze*(1.-air);
+    EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-air);
     ROUGHNESS=clamp(.824+aggregate*.33-.57*film-.09*white,.13,.96);
     METALLIC=.012;
     SPECULAR=.331+film*.149;

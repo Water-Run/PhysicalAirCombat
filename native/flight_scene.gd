@@ -64,6 +64,8 @@ func pin_replay(enable:bool)->void:
         fixed_view=false
         camera.force_sync=true
 var observer:=preload("res://observer.gd").new()
+const FIELD_BATCH:=12
+var map_folder:=""
 var data_root:=""
 var last_tick:=-1
 var physical:RefCounted
@@ -72,15 +74,45 @@ var recorded_fields:Dictionary={}
 var reviewing:=false
 
 func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary,decoded:Dictionary={})->bool:
+    for step in stages(root,packet,options,preferences,decoded):
+        if not step.call():return false
+    return true
+
+# The same construction in parts, for a caller that draws between them. Keep
+# the scene hidden and not processing until the last part has returned true.
+func stages(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary,decoded:Dictionary={})->Array[Callable]:
+    var list:Array[Callable]=[
+        _open_frame.bind(root,packet,options,preferences),
+        func()->bool:
+            if not air.open(root,quality):return false
+            air.setup(config)
+            return true,
+        _open_ground.bind(decoded),
+        func()->bool:return city.open(map_folder,air.surface,compact,ground),
+        func()->bool:return sound.open(root),
+    ]
+    var count:int=JSON.parse_string(FileAccess.get_file_as_string(preload("res://components/registry.gd").ground(root)+"/airfields.json")).size()
+    for first in range(0,count,FIELD_BATCH):
+        list.append(_open_fields.bind(first,mini(first+FIELD_BATCH,count)))
+    list.append(func()->bool:
+        camera.crew_offset=Vector3.ZERO
+        ownship=_prepare(packet.own,true)
+        if ownship==null:return false
+        install_cockpit()
+        return true)
+    list.append(_open_finish.bind(preferences))
+    return list
+
+func _open_frame(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary)->bool:
     data_root=root
     config=options
     quality=int(preferences.get("quality",2))
     compact=quality==0
     tracked.set_origin(packet.own.position)
     geo.anchor_cell(packet.own.position)
-    var map:=preload("res://components/registry.gd").ground(root)
-    fields=JSON.parse_string(FileAccess.get_file_as_string(map+"/airfields.json"))
-    FIELD.install_approaches(map)
+    map_folder=preload("res://components/registry.gd").ground(root)
+    fields=JSON.parse_string(FileAccess.get_file_as_string(map_folder+"/airfields.json"))
+    FIELD.install_approaches(map_folder)
     slot=int(packet.slot)
     add_child(air)
     add_child(ground)
@@ -91,25 +123,28 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     add_child(fx)
     _deck_lighting()
     _equipment()
-    if not air.open(root,quality):return false
-    air.setup(config)
+    return true
+
+func _open_ground(decoded:Dictionary)->bool:
     var field_index:=int(config.get("runway",0))
-    if not ground.setup(map,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
+    if not ground.setup(map_folder,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
     camera.atlas=ground.provider
     camera.runway=fields[field_index]
-    if not city.open(map,air.surface,compact,ground):return false
-    if not sound.open(root):return false
-    for i in fields.size():
+    return true
+
+func _open_fields(first:int,last:int)->bool:
+    var field_index:=int(config.get("runway",0))
+    for i in range(first,last):
         var airport:=FIELD.new()
         add_child(airport)
         airport.open(fields[i],air.surface,i==field_index,int(config.get("weather",1)))
         airports.append(airport)
-    camera.crew_offset=Vector3.ZERO
-    ownship=_prepare(packet.own,true)
-    if ownship==null:return false
-    install_cockpit()
+    return true
+
+func _open_finish(preferences:Dictionary)->bool:
     fx.open(air.surface,quality,air.volume)
     add_child(precipitation)
+    precipitation.surface=ground.provider.elevation
     add_child(burn_sites)
     burn_sites.setup(air.volume,ground.ground_material,quality)
     settings(preferences)
@@ -405,8 +440,8 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
     # Update view-facing strips only, without emitting another sample.
     if dt==0. and last_tick==int(frame.tick):
         if not fx.tracks.is_empty():fx.orient_trails(geo,camera)
-        if not frame.get("lightning",[]).is_empty() or precipitation.rain.visible:
-            precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
+        if not frame.get("lightning",[]).is_empty() or precipitation.active:
+            precipitation.update_weather(frame,geo,camera,air)
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false)->void:
     if not setup_ok:return
@@ -467,7 +502,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     fx.sunward=air.sun.basis.z
     if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
-    precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
+    precipitation.update_weather(frame,geo,camera,air)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)

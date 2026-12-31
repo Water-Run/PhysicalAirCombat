@@ -88,7 +88,7 @@ func walk()->void:
         check(await _until(func():return current_scene!=null and current_scene.scene_file_path.ends_with("launcher.tscn"),20.),"offers the launcher")
         _finish()
         return
-    check(await _until(func():return main.mode==main.State.MENU,70.),"reaches the menu")
+    check(await _until(func():return main.mode==main.State.MENU and not is_instance_valid(main.cover),70.),"reaches the menu")
     for i in 30:await process_frame
     await _shot("menu")
     print("Walk pilots  ",main.home.aircraft_options)

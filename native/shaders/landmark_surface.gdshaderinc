@@ -9,6 +9,7 @@ uniform float latitude_factor;
 uniform float rim=80.;
 uniform float stride=8.;
 uniform vec3 haze=vec3(.56,.65,.71);
+#include "res://shaders/air.gdshaderinc"
 uniform float extinction=.000025;
 uniform float night;
 uniform float wet;
@@ -348,7 +349,7 @@ void fragment(){
     c*=.91+.129*dirt.r+.04*fine*(dirt.a-.5);
     float trans=exp(-range_m*extinction);
     ALBEDO=c*trans*mix(1.,.831,wet);
-    EMISSION=trans*(light+c*night*.069)+(1.-trans)*haze;
+    EMISSION=trans*(light+c*night*.069)+(1.-trans)*airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction);
     ROUGHNESS=clamp(rough-.21*wet,.115,.995);
     METALLIC=metal;
     SPECULAR=.307+shine;

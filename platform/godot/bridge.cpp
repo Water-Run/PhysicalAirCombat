@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/interface.h>
 #include <aircombat/atmosphere.hpp>
+#include <aircombat/rain.hpp>
 #include <aircombat/housing.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
@@ -43,6 +44,8 @@ protected:
         ClassDB::bind_method(D_METHOD("burn_sites"),&FlightRuntime::burn_sites);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
         ClassDB::bind_method(D_METHOD("weather_grid","preset","seed","runway"),&FlightRuntime::weather_grid);
+        ClassDB::bind_method(D_METHOD("column_rain","base","top","cover","activity","height","deficit"),&FlightRuntime::column_rain);
+        ClassDB::bind_method(D_METHOD("drops","rate","density"),&FlightRuntime::drops);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
     }
 public:
@@ -97,6 +100,16 @@ public:
             if(result.resize(pixels.size())==OK)std::copy(pixels.begin(),pixels.end(),result.ptrw());
         }catch(const std::exception&){return {};}
         return result;
+    }
+    double column_rain(double base,double top,double cover,double activity,double height,double deficit)const{
+        return aircombat::column_rain(base,top,cover,activity,height,deficit);
+    }
+    Dictionary drops(double rate,double density)const{
+        const auto r=aircombat::rain_spectrum(rate,density);
+        Dictionary out;
+        out["slope"]=r.slope;out["water"]=r.water;out["number"]=r.number;
+        out["fall"]=r.fall;out["median"]=r.median;out["extinction"]=r.extinction;
+        return out;
     }
     PackedFloat32Array skin_field(int slot)const{
         PackedFloat32Array values;
