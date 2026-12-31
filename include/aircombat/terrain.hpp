@@ -8,8 +8,9 @@
 
 namespace aircombat {
 
-// The atlas is immutable. Plane and contact queries share a four-page LRU.
-// The owner is the simulation thread; no renderer access to mutable state.
+// The atlas is immutable. elevation() and surface() share a four-page LRU
+// and belong to the one thread that owns this object. region() decodes into
+// its own buffer, so a loader thread may call it while the owner samples.
 class Terrain {
 public:
     explicit Terrain(const std::string& path);
@@ -25,7 +26,7 @@ public:
     double overview(double lat_deg, double lon_deg) const;
     // Copy an exact grid for a renderer-owned region. Rows run south to
     // north and adjacent pages share the identical boundary sample.
-    std::vector<float> region(int left,int bottom,int width,int height);
+    std::vector<float> region(int left,int bottom,int width,int height) const;
     std::vector<float> coarse(bool include_margin=false) const;
     double north_limit() const noexcept { return 29.+margin_rows_/900.; }
     unsigned resident() const noexcept;
@@ -58,6 +59,7 @@ private:
     double inland_step_ = 0.;
     std::uint64_t tick_ = 0;
     const Page& load(int tile);
+    void decode(int tile,std::vector<std::int16_t>& height) const;
 };
 
 struct Geo {

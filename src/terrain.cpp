@@ -335,7 +335,14 @@ const Terrain::Page& Terrain::load(int tile) {
         if (page.access<victim->access) victim=&page;
     }
     victim->key=-1;
-    victim->height.resize(cells);
+    decode(tile,victim->height);
+    victim->key=tile;
+    victim->access=++tick_;
+    return *victim;
+}
+
+void Terrain::decode(int tile,std::vector<std::int16_t>& height) const {
+    height.resize(cells);
     // Keep a single LRU for both the regular tiles and the northern
     // approach apron. The chart and SG01 indices refer to regular tiles.
     const bool beyond=tile>=nx_*ny;
@@ -353,7 +360,7 @@ const Terrain::Page& Terrain::load(int tile) {
             if (code==128) {
                 if (literal==0 || literal>cells-idx) throw std::runtime_error("Invalid ocean span");
                 value=-6;
-                std::fill_n(victim->height.data()+idx, literal, value);
+                std::fill_n(height.data()+idx, literal, value);
                 idx+=literal;
                 continue;
             }
@@ -362,19 +369,16 @@ const Terrain::Page& Terrain::load(int tile) {
             value+=code>=128 ? code-256 : code;
         }
         if(value< -6 || value>6000) throw std::runtime_error("Invalid elevation sample");
-        victim->height[idx++]=static_cast<std::int16_t>(value);
+        height[idx++]=static_cast<std::int16_t>(value);
     }
     if(pos!=end || idx!=cells) throw std::runtime_error("Incomplete terrain tile");
     if(shoreline_ && !beyond){
         for(const auto& grade:shoreline_->grades[tile]){
-            auto& h=victim->height[grade.offset];
+            auto& h=height[grade.offset];
             if(h!=grade.before)throw std::runtime_error("Shore grades do not match terrain page");
             h=grade.after;
         }
     }
-    victim->key=tile;
-    victim->access=++tick_;
-    return *victim;
 }
 
 bool Terrain::contains(double lat, double lon) const noexcept {
@@ -393,18 +397,19 @@ double Terrain::overview(double lat,double lon) const {
     if(!contains(lat,lon)) return -6;
     return interpolate(coarse_.data(),nx_*overview_r,ny*overview_r+margin_rows_/(r/overview_r),(lon-west_)*overview_r,(lat-south)*overview_r);
 }
-std::vector<float> Terrain::region(int left,int bottom,int width,int height){
+std::vector<float> Terrain::region(int left,int bottom,int width,int height) const {
     if(width<1 || height<1 || width>4 || height>4 || left<west_-5 || left>west_+nx_+5 ||
             bottom<south-5 || bottom>south+ny+5)
         throw std::invalid_argument("Invalid terrain region");
     const int stride=r*width+1;
     std::vector<float> out(std::size_t(stride)*(r*height+1),-6.f);
+    std::vector<std::int16_t> page;
     for(int j=0;j<height;++j)for(int i=0;i<width;++i) {
         const int x=left-west_+i,y=bottom-south+j;
         if(x<0 || x>=nx_ || y<0 || y>=ny+(margin_rows_>0))continue;
-        const auto& page=load(x+y*nx_);
+        decode(x+y*nx_,page);
         for(int k=0;k<=r;++k) {
-            const auto* first=page.height.data()+k*(r+1);
+            const auto* first=page.data()+k*(r+1);
             std::copy_n(first,r+1,out.data()+(j*r+k)*stride+i*r);
         }
     }
