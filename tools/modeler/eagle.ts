@@ -40,6 +40,11 @@ function nacelle(side:number):Station[]{
   return stations.map(([q,w,b,t,c=0,n=1])=>[z+q,w,y+b,y+t,x+side*c,n]);
 }
 
+// The wheel passes through the front part, whose two doors shut again once
+// the leg is down. The narrow rear part takes the strut, and its one door
+// stays open on an inboard hinge.
+const mainWell=[[.463,1.457,-1.071,.29],[.721,1.449,.29,1.05]];
+
 export class Eagle {
   readonly root=new T.Group();
   readonly parts=labels.map(label=>group(this.root,label));
@@ -84,7 +89,8 @@ export class Eagle {
     openWell(deck,[[-.338,.701,-5.629],[.338,1.44,-4.771]]);
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
     noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.379,-4.463]],-.315);
-    for(const side of [-1,1])openWell(shell,handed(side,[.492,-1.,-1.071],[1.634,-.121,1.473]),true);
+    for(const side of [-1,1])for(const [a,b,from,to] of mainWell)
+      openWell(shell,handed(side,[a,-1.,from],[b,.06,to]),true);
     for(const z of [-8.995,-8.962,-7.81,-4.106,.369,2.31])
       hoop(z<shape.seams[0]?nose:keel,z===-8.995?p.black:p.steel,station(rows,z),.004);
     for(const side of [-1,1]){
@@ -222,7 +228,7 @@ export class Eagle {
     slopingIntake(hood);
     loft(moving,p.steel,[sleeve(-3.581,1.001),sleeve(-3.574,.951)],56);
     this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
-    openWell(skin,handed(s,[.492,-1.,-1.071],[1.634,-.104,1.473]),true);
+    for(const [a,b,from,to] of mainWell)openWell(skin,handed(s,[a,-1.,from],[b,-.104,to]),true);
     const lipSkin=loft(moving,p.steel,[lip(.013,.94),lip(-.015,.964),lip(-.012,.997),lip(0.,1)],56);
     slopingIntake(lipSkin);
     const channel=group(m,"intake duct");

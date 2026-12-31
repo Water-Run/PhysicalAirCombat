@@ -62,32 +62,43 @@
       ],
       "retract": {
         "pitch_deg": 86.15,
-        "roll_deg": 13.0,
-        "roll_sine_deg": 1.0,
+        "roll_deg": 17.0,
+        "roll_sine_deg": 6.0,
         "swivel_deg": -90.0,
         "shorten_m": 0.295
       },
       "door": {
         "hinge": [
-          -1.635,
-          -0.42,
-          0.201
+          -0.72,
+          -0.7,
+          0.67
         ],
-        "width": 0.564,
-        "length": 2.546,
-        "angle_deg": -86.0
+        "width": 0.73,
+        "length": 0.76,
+        "angle_deg": 88.0
       },
       "leaves": [
         {
           "label": "inner leaf",
           "hinge": [
-            -0.491,
-            -0.447,
-            0.201
+            -0.462,
+            -0.7,
+            -0.3905
           ],
-          "width": 0.58,
-          "length": 2.546,
-          "angle_deg": 85
+          "width": 0.496,
+          "length": 1.361,
+          "angle_deg": 88
+        },
+        {
+          "label": "forward leaf",
+          "hinge": [
+            -1.458,
+            -0.7,
+            -0.3905
+          ],
+          "width": 0.5,
+          "length": 1.361,
+          "angle_deg": 88
         }
       ]
     },
@@ -112,32 +123,43 @@
       ],
       "retract": {
         "pitch_deg": 86.15,
-        "roll_deg": -13.0,
-        "roll_sine_deg": -1.0,
+        "roll_deg": -17.0,
+        "roll_sine_deg": -6.0,
         "swivel_deg": 90.0,
         "shorten_m": 0.295
       },
       "door": {
         "hinge": [
-          1.635,
-          -0.42,
-          0.201
+          0.72,
+          -0.7,
+          0.67
         ],
-        "width": 0.564,
-        "length": 2.546,
-        "angle_deg": 86.0
+        "width": 0.73,
+        "length": 0.76,
+        "angle_deg": -88.0
       },
       "leaves": [
         {
           "label": "inner leaf",
           "hinge": [
-            0.491,
-            -0.447,
-            0.201
+            0.462,
+            -0.7,
+            -0.3905
           ],
-          "width": 0.58,
-          "length": 2.546,
-          "angle_deg": 85
+          "width": 0.496,
+          "length": 1.361,
+          "angle_deg": 88
+        },
+        {
+          "label": "forward leaf",
+          "hinge": [
+            1.458,
+            -0.7,
+            -0.3905
+          ],
+          "width": 0.5,
+          "length": 1.361,
+          "angle_deg": 88
         }
       ]
     }
