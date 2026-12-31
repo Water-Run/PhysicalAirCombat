@@ -45,6 +45,37 @@ void Motion::remove_mass(double kg,Vec local,Vec half){
     mass=remaining;
 }
 
+void MassSum::add(double mass,Vec c,Vec half){
+    if(!(mass>0.))return;
+    kg+=mass;
+    first+=c*mass;
+    second+=multiply(c,c)*mass;
+    own+=Motion::box_tensor(mass,half);
+}
+Vec MassSum::tensor()const{
+    const Vec c=center();
+    const Vec s=second-multiply(c,c)*kg;
+    return own+Vec{s.y+s.z,s.x+s.z,s.x+s.y};
+}
+
+Vec Motion::reduce(const MassSum& whole,const MassSum& rest,bool measured){
+    // The boxes give the measured centre and moments only roughly. Taking
+    // one part after another off the measured values collects that error:
+    // the last section ended with its centre outside the metal and hardly
+    // any inertia, and a small recoil spun it at 18 rad/s. Carry the offset
+    // and the ratio of the moments over to what remains.
+    const Vec bias=measured?Vec{}:mass_center-whole.center();
+    const double left=mass-(whole.kg-rest.kg);
+    if(rest.kg<=0. || left<=.001)return bias;
+    const Vec center=measured?(mass_center*mass-(whole.first-rest.first))/left:rest.center()+bias;
+    velocity+=basis.world(omega.cross(center-mass_center));
+    mass_center=center;
+    const Vec before=whole.tensor(),after=rest.tensor();
+    inertia={inertia.x*after.x/before.x,inertia.y*after.y/before.y,inertia.z*after.z/before.z};
+    mass=left;
+    return bias;
+}
+
 void Motion::write_mass(FlightState& f)const{
     f.mass_center=mass_center;
     f.inertia_kg_m2={inertia.z,inertia.x,inertia.y};

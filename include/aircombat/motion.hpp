@@ -5,6 +5,15 @@
 
 namespace aircombat {
 
+// Mass, centre and second moments of a set of material boxes.
+struct MassSum {
+    double kg=0.;
+    Vec first{},second{},own{};
+    void add(double mass,Vec center,Vec half);
+    Vec center()const{return kg>0.?first/kg:Vec{};}
+    Vec tensor()const; // about its own centre
+};
+
 // A body uses right/up/aft principal axes. Rates are relative to the moving
 // body. Linear velocity and impulses are in east/up/south coordinates.
 struct Motion {
@@ -14,6 +23,11 @@ struct Motion {
     double mass=1;
     Vec mass_center{}; // pos is the model origin, velocity is at the CG
     void remove_mass(double kg,Vec local,Vec half);
+    // Everything that leaves in one step leaves the same rigid motion.
+    // Returns the offset of the real centre from that of the boxes.
+    // A flight model that keeps its own mass table subtracts from the
+    // measured centre instead, and the offset is then zero.
+    Vec reduce(const MassSum& whole,const MassSum& rest,bool measured=false);
     void write_mass(FlightState&)const;
     Vec point_velocity(Vec local) const;
     double kinetic_energy() const;

@@ -654,31 +654,44 @@ void World::separate(AircraftSlot& a,double fraction) {
     const auto frame=a.frame();
     const bool fdm_active=a.alive() && !a.structure.exhausted() && !a.structure.lost() &&
                           !a.structure.part(Nose).detached;
-    // Use the surviving sections as a lower estimate of the second
-    // moment. A sequence of tapered boxes must not subtract the same
-    // inertia repeatedly and drive the angular mass to zero.
-    auto support_inertia=[&](Motion& body){
-        Vec inner{};
-        for(const auto& p:a.structure.parts()){
-            if(!p.active || p.detached || p.mass<=0.)continue;
-            const auto arm=p.center-body.mass_center;
-            inner+=Motion::box_tensor(p.mass,p.half)+Motion::box_tensor(3.*p.mass,arm);
-        }
-        // Limit by the calibrated principal moments. The section boxes
-        // include empty corners and overlap through the fillets.
-        const auto& nominal=a.spec.inertia;
-        body.inertia={std::max(body.inertia.x,std::min(nominal[1],inner.x)),
-                      std::max(body.inertia.y,std::min(nominal[2],inner.y)),
-                      std::max(body.inertia.z,std::min(nominal[0],inner.z))};
+    // One inventory for everything the aircraft still carries and all that
+    // leaves in this step. The boxes, tanks and stores add up to its mass.
+    const auto tank_box=[&](int i){
+        static constexpr std::string_view names[]{"tank1","tank2","tank3"};
+        const auto* fit=installation(a.spec.id,names[i]);
+        return fit?fit->half:Vec{};
     };
+    const auto released=a.structure.take_detached();
+    MassSum rest;
+    for(const auto& p:a.structure.parts()){
+        if(!p.active || p.detached)continue;
+        const int id=int(&p-a.structure.parts().data());
+        const double load=pylon(id)?p.payload:0.;
+        rest.add(p.mass-load,p.center,p.half);
+        if(load>0.)rest.add(load,a.avionics.mounts[id-Pylon0].location,{});
+    }
+    for(int i=0;i<3;++i){
+        const int root=i==0?RootL:i==1?RootR:Keel;
+        if(!a.structure.part(root).detached)rest.add(a.flight.tanks_kg[i],a.dynamics.tank_position(i),tank_box(i));
+    }
+    MassSum joined=rest;
+    for(const auto& event:released){
+        const auto& part=a.structure.part(event.part);
+        const int tank=event.part==RootL?0:event.part==RootR?1:-1;
+        const double load=pylon(event.part)?part.payload:0.;
+        joined.add(event.mass-load,tank>=0?event.offset:part.center,part.half);
+        if(load>0.)joined.add(load,a.avionics.mounts[event.part-Pylon0].location,{});
+        if(tank>=0)joined.add(a.flight.tanks_kg[tank],a.dynamics.tank_position(tank),tank_box(tank));
+    }
     std::vector<unsigned> sheet_serial;
     const auto losses=a.structure.take_skin();
     if(!losses.empty()){
         auto& f=a.flight;
         const auto motion=Motion::flight(f);
         auto remainder=motion;
-        for(const auto& loss:losses)remainder.remove_mass(loss.mass,loss.center,loss.half);
-        support_inertia(remainder);
+        MassSum whole=joined;
+        for(const auto& loss:losses)whole.add(loss.mass,loss.center,loss.half);
+        const Vec bias=remainder.reduce(whole,joined,fdm_active);
         FragmentSet cloud;
         cloud.serial=++serial;cloud.owner=a.id;
         cloud.origin=a.geo();cloud.wet=a.water_contact;
@@ -727,7 +740,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             auto& chip=cloud.shards.emplace_back();
             chip.part=loss.part;chip.mass=loss.mass;
             chip.center=frame.world(loss.center);chip.half=loss.half;
-            chip.velocity=motion.point_velocity(loss.center);
+            chip.velocity=motion.point_velocity(loss.center+bias);
             if(loss.impulse.squared()>0.){
                 // Solve the relative energy including rotational recoil.
                 // Later chips see all earlier impulses in this same batch.
@@ -751,7 +764,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             for(auto& cell:plate.cluster)cell.center-=plate.source_center;
             plate.measure_cluster();
             plate.pos=frame.world(plate.source_center).added_to(a.geo());
-            plate.vel=motion.point_velocity(plate.source_center);
+            plate.vel=motion.point_velocity(plate.source_center+bias);
             debris.push_back(std::move(plate));
         }
         if(!cloud.shards.empty())wreckage.push_back(std::move(cloud));
@@ -778,7 +791,14 @@ void World::separate(AircraftSlot& a,double fraction) {
         }
     }
     std::array<unsigned,part_count> departing{};
-    for(const auto& event:a.structure.take_detached()){
+    // A wing root and the outer wing on it let go together. Each piece keeps
+    // the motion all of them shared before the step. Taking them in turn
+    // gave the outer wing the spin which the root's recoil had just put on
+    // the hull, times its arm: up to 193 m/s at a B-52's wing tip.
+    const Motion shared=Motion::flight(a.flight);
+    Motion motion=shared;
+    const Vec bias=released.empty()?Vec{}:motion.reduce(joined,rest,fdm_active);
+    for(const auto& event:released){
         auto& f=a.flight;
         const auto& part=a.structure.part(event.part);
         const int tank=event.part==RootL?0:event.part==RootR?1:-1;
@@ -786,7 +806,6 @@ void World::separate(AircraftSlot& a,double fraction) {
         // A sheet cut may already have transferred every rib and web.
         // No dry carrier then remains to hold the tank's point mass.
         const bool uncontained=tank>=0 && event.mass<=1.e-6;
-        auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
         const auto fuel_at=tank>=0?a.dynamics.tank_position(tank):Vec{};
         double spray=0.;
@@ -801,15 +820,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         const auto shift=carried?(carried->location-part.center)*(part.payload/mass):
             fuel>spray?(fuel_at-event.offset)*((fuel-spray)/(mass-spray)):Vec{};
         const auto offset=uncontained?fuel_at:event.offset+shift;
-        const auto inherited=motion.point_velocity(offset);
-        if(carried){
-            motion.remove_mass(part.payload,carried->location,{});
-            motion.remove_mass(mass-part.payload,part.center,part.half);
-        }else if(tank>=0){
-            motion.remove_mass(fuel,fuel_at,{});
-            motion.remove_mass(event.mass,event.offset,part.half);
-        }else motion.remove_mass(mass,offset,part.half);
-        support_inertia(motion);
+        const auto inherited=shared.point_velocity(offset+bias);
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
         // parent used to create kinetic energy, especially at long arms.
@@ -817,16 +828,13 @@ void World::separate(AircraftSlot& a,double fraction) {
         const double recoil_ratio=mass*motion.inverse_mass(offset,kick.normalized());
         const auto separation=kick/std::sqrt(1.+recoil_ratio);
         Debris piece{a.id,event.part,frame.world(offset).added_to(a.geo()),
-                     inherited+separation,motion.attitude(),event.spin+motion.omega};
+                     inherited+separation,shared.attitude(),event.spin+shared.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
         if(gear_part_id(event.part))piece.wheel_rate=a.release_leg(gear_index(event.part)).rate;
         // The detachable tank and the inboard line share a single fuel
         // inventory. Only the charged, open side of a severed coupling
         // drains here. The remaining liquid travels with the loose tank.
-        if(tank>=0 && !uncontained){
-            piece.tank_center=fuel_at-part.center;
-            piece.removed_center=offset-part.center;
-        }
+        if(tank>=0 && !uncontained)piece.tank_center=fuel_at-part.center;
         a.fuel_released_kg+=spray;
         piece.fuel=fuel-spray;
         if(carried){
@@ -837,6 +845,10 @@ void World::separate(AircraftSlot& a,double fraction) {
                         std::max(part.half.y+std::abs(shift.y),h.y+std::abs(d.y)),
                         std::max(part.half.z+std::abs(shift.z),h.z+std::abs(d.z))};
         }
+        // The position above is that of the mass centre. Without this shift
+        // the ties between a wing and the engine on it start out of line,
+        // and pulling them straight released megajoules.
+        if(!uncontained)piece.removed_center=offset-piece.source_center;
         piece.mass-=spray;
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));

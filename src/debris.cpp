@@ -382,9 +382,13 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     }
     chips.ground_contact=true;
     chips.disperse(chips.spray.heat,chips.work,4.*cell.x*cell.z);
-    Vec displaced{};
+    Vec displaced{},solid{};
+    const auto first=chips.shards.size();
     for(int i=0;i<count;++i){
-        if(!torn[i]&&(!label[i]||label[i]==largest))continue;
+        if(!torn[i]&&(!label[i]||label[i]==largest)){
+            if(label[i])solid+=center(half,i);
+            continue;
+        }
         material.strain[i]=1.f;
         ++material.lost;
         const auto arm=center(half,i)-removed_center;
@@ -398,14 +402,24 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
         displaced+=arm;
     }
     // The contact impulse has already been integrated. Do not give the
-    // shed material an additional explosion velocity. Retain the first
-    // moment and linear momentum in the new mass-centred frame.
+    // shed material an additional explosion velocity. The liquid stays at
+    // its tank and the metal in its remaining cells. Find the new centre
+    // from both. Taking the liquid off evenly with the cells pushed the
+    // implied centre of the metal hundreds of metres out, and the moment of
+    // inertia of a broken wing rose as it lost weight.
+    Vec left{};
     if(kept){
-        const auto delta=displaced*(-1./kept);
+        const double after=kg*kept;
+        const auto delta=(solid*((after-fuel)/kept)+tank_center*fuel)/after-removed_center;
+        left=delta*after;
         body.velocity=body.point_velocity(delta);
         body.pos=body.basis.world(delta).added_to(body.pos);
         removed_center+=delta;
     }
+    // What left carries the rest of the momentum.
+    const auto shift=(left+displaced*kg)*(-1./(kg*(available-kept)));
+    const auto drift=body.basis.world(body.omega.cross(shift));
+    for(auto k=first;k<chips.shards.size();++k)chips.shards[k].velocity+=drift;
     mass=body.mass=kg*kept;
     work_capacity=cost*kept;
     body.inertia=inertia();
