@@ -399,6 +399,15 @@ Vec Structure::station_point(int index)const{
     return datum+lifting_[index%2].offset(spec_.plan,datum);
 }
 
+double Structure::rack_setback(int index)const{
+    // A round slung ahead of the wing is still held by the fittings of its
+    // pylon. Their centre is taken at a quarter of the chord.
+    if(spec_.body_station(index))return 0.;
+    const auto datum=spec_.stations.at(index);
+    const auto rib=spec_.plan.at(std::abs(datum.x));
+    return datum.z<rib.leading?rib.leading+.25*rib.chord()-datum.z:0.;
+}
+
 double Structure::station_strength(int index) const {
     // Same fitted limits for flight, runway and wreck contacts. Installed
     // mass changes the demand, never the strength of the support.
@@ -538,10 +547,11 @@ void Structure::module(int id,int parent,Vec center,Vec half,double installed_kg
     // At each inboard attachment, connect three non-collinear neighbours.
     // Their independent plastic elongation permits twisting before release.
     std::array<std::pair<double,int>,cell_nodes> candidates{};
+    const Vec seat{0.,0.,pylon(id)?rack_setback(id-Pylon0):0.};
     for(int k=0;k<cell_nodes;++k){
         const int index=begin_[id]+k;
         const Vec attachment=leg && (detailed || wing(parent))?leg->pivot:parts_[parent].center;
-        candidates[k]={(nodes_[index].base-attachment).squared(),index};
+        candidates[k]={(nodes_[index].base+seat-attachment).squared(),index};
     }
     std::sort(candidates.begin(),candidates.end());
     for(int k=0;k<5;++k){
@@ -549,7 +559,7 @@ void Structure::module(int id,int parent,Vec center,Vec half,double installed_kg
         std::array<std::pair<double,int>,cell_nodes> near{};
         for(int j=0;j<cell_nodes;++j) {
             const int other=begin_[parent]+j;
-            near[j]={(nodes_[node].base-nodes_[other].base).squared(),other};
+            near[j]={(nodes_[node].base+seat-nodes_[other].base).squared(),other};
         }
         std::sort(near.begin(),near.end());
         // Mix a local skin tie with two spanwise separated anchors. A row

@@ -1260,13 +1260,14 @@ void Structure::prune_span(int side,bool reload){
         if(!bracket.active || bracket.detached)continue;
         const int begin=bracket.parent==WingL+side?span_cells/2:0;
         const int end=begin+span_cells/2-1;
+        const double setback=rack_setback(rack);
         for(auto& c:links_){
             if(c.broken || !c.joint || c.part!=id)continue;
             const auto point=nodes_[c.a].base;
             const double x=std::abs(point.x);
             const int row=std::clamp(int(5.*index_at(plan,x)),begin,end);
             const auto rib=plan.at(x);
-            const double chord=(point.z-rib.leading)/rib.chord()*depth_cells;
+            const double chord=(point.z+setback-rib.leading)/rib.chord()*depth_cells;
             int seat=-1;
             double gap=std::numeric_limits<double>::infinity();
             for(int j=0;j<depth_cells;++j){
