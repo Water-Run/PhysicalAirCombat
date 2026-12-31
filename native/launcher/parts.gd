@@ -2,6 +2,8 @@
 extends RefCounted
 ## Small pieces shared by the launcher's pages.
 const C=preload("res://carbon.gd")
+# Opacity of the water behind the land, so that the coast reads as a map.
+const SEA:=52
 static var outlines:Dictionary={}
 
 # Carbon sets the label at the left edge and the symbol at the right. With
@@ -81,7 +83,8 @@ static func coastline(row:Dictionary,widest:int)->Texture2D:
             var at:=2*(line+clampi(roundi((area.position.x+(x+.5)/w*area.size.x-west)*step),0,wide-1))
             var dx:=maxf(0.,maxf(corner-x,x-w+1.+corner))
             var dy:=maxf(0.,maxf(corner-y,y-h+1.+corner))
-            if heights.decode_s16(at)<=0 or dx*dx+dy*dy>corner*corner:ink[4*(y*w+x)+3]=0
+            if dx*dx+dy*dy>corner*corner:ink[4*(y*w+x)+3]=0
+            elif heights.decode_s16(at)<=0:ink[4*(y*w+x)+3]=SEA
     var image:=Image.create_from_data(w,h,false,Image.FORMAT_RGBA8,ink)
     image.generate_mipmaps()
     outlines[key]=ImageTexture.create_from_image(image)
