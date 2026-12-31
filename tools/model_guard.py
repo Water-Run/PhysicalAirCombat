@@ -756,7 +756,9 @@ def check(key):
     if key=="MiG-29A":
         tips=vertices("tip")
         require(abs(np.ptp(tips[:,0])-11.36)<.025,"wrong wingtip station including lenses")
-        require(abs(np.ptp(vertices("rudder")[:,1])-1.603)<.036,"9.12 rudder height mismatch")
+        # Polish 105 in side view: 1.22 m between the two cuts, with fixed
+        # skin above. The earlier 1.60 m ran almost to the tip cap.
+        require(abs(np.ptp(vertices("rudder")[:,1])-1.22)<.036,"9.12 rudder height mismatch")
         sockets=vertices("tail socket")
         for side in [-1,1]:
             tail=vertices("stabilator")
@@ -879,7 +881,7 @@ def check(key):
             bad=[i for i in hits if i<0 or "jet pipe" not in names[i]]
             require(not bad,f"{side} blocked exhaust section, {len(bad)} rays")
             saddle=vertices("fin saddle")
-            contact=saddle[(saddle[:,0]*side>0)&(saddle[:,2]>5.15)&(saddle[:,2]<5.35)]
+            contact=saddle[(saddle[:,0]*side>0)&(saddle[:,2]>4.85)&(saddle[:,2]<5.09)]
             require(len(contact)>0 and np.min(contact[:,1])<0.<np.max(contact[:,1]),"fin root not enclosed")
     if key=="F-5A":
         for side in [-1,1]:

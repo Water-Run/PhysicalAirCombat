@@ -321,7 +321,7 @@ export class Chengdu {
       const a=tau*i/24;
       bulb(mount,p.steel,[.348*Math.cos(a),.087+.348*Math.sin(a),5.384],[.005,.005,.004],8);
     }
-    this.animate.push(jetPipe(this.parts[7],p,false,-1,[0,.087,5.28]));
+    this.animate.push(jetPipe(this.parts[7],p,-1,[0,.087,5.28]));
     void aftSkin;
   }
   intake(){

@@ -3,7 +3,8 @@ import * as T from "three";
 import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
-import {bayForward,exhaust as fulcrumJet} from "./fulcrum";
+import {bayForward} from "./fulcrum";
+import {nozzleOf,shroud,tones} from "./nozzle";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {wellFront,wellBack,tigerFrames,tigerSeal} from "./tigershark_well";
 import {bayBearings,noseAxis,contourPanel} from "./bays";
@@ -315,60 +316,65 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   };
 }
 
-export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
-  const shark=p.id==="F-20", eagle=p.id==="F-15C";
-  const i=side<0?0:1, r=eagle?.594:mig?.506:shark?.446:p.id==="F-5A"?.287:.309;
-  const depth=eagle?1.067:mig?fulcrumJet.depth:shark?.709:p.id==="F-5A"?.618:.644;
+export function jetPipe(parent:Parent,p:Paints,side:number,pos:V):Animate {
+  const eagle=p.id==="F-15C",form=nozzleOf(p.id);
+  const i=side<0?0:1, {radius:r,depth}=form;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
-  if(mig){
-    // The old tapered sleeve intersected the nacelle just ahead of its
-    // trailing edge. Seat the sleeve inside it, with a rolled outer lip.
-    const collar=group(base,"exhaust collar");
-    rod(collar,p.darkMetal,[0,0,-depth*.2],[0,0,.069],r*.946,r*.961,72,true);
-    rod(collar,p.steel,[0,0,.069],[0,0,.085],r*.961,r,72,true);
-    rod(collar,p.darkMetal,[0,0,.085],[0,0,depth*.202],r,r*.988,72,true);
-    for(const z of [.088,.144])ring(collar,p.heat,[0,0,z],r*.993,.0055,72);
-  }else if(p.id==="J-7G"||p.id==="J-12"){
-    rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.205],r,r*.985,64,true);
-    ring(base,p.steel,[0,0,.115],r,.007,64);
-    rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);
-  }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
-  // Close the annular gap all the way around the hinge. The moving
-  // liner starts at the same 18% station as the fixed duct, with
-  // identical segmentation. The rear return seals liner to petals.
-  const liner=group(base,"nozzle liner");
-  rod(liner,p.cavity,[0,0,-depth*.19],[0,0,depth*.18],r*.89,r*.837,72,true);
-  rod(outside,p.cavity,[0,0,depth*.18],[0,0,depth*.942],r*.837,r*.779,72,true);
-  rod(outside,p.darkMetal,[0,0,depth*.942],[0,0,depth*.994],r*.779,r*.797,72,true);
-  rod(outside,p.heat,[0,0,depth*.994],[0,0,depth],r*.797,r*.912,72,true);
-  rod(outside,p.darkMetal,[0,0,depth],[0,0,depth*.18],r*.90,r*.981,72,true);
-  outside.userData.extension=depth;
-  for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.075-depth*.17],r*(.845-j*.005),.011);
-  const count=eagle?15:mig?24:18;
-  // Circumferentially interleaved petals and darker inner liner.
   const pt=(a:number,rad:number,z:number):V=>[Math.cos(a)*r*rad,Math.sin(a)*r*rad,z*depth];
-  for(let j=0;j<count;++j) {
-    const a=tau*j/count, d=tau/count;
-    quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.18),pt(a+d*.956,.997,.18),
-      pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
-    quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
-    if(eagle){
-      // Exposed actuator links over the hot outer petals.
-      const angle=a+d*.49;
-      rod(outside,p.darkMetal,pt(angle,1.082,.187),pt(angle,1.047,.448),.027,.024,10);
-      rod(outside,p.chrome,pt(angle,1.049,.425),pt(angle,.97,.818),.015,.013,10);
-      for(const s of [-1,1])rod(outside,p.steel,pt(angle+s*d*.28,1.014,.614),pt(angle,.978,.828),.011,.016,8);
-      rod(outside,p.darkMetal,pt(a+.32*d,1.052,.442),pt(a+.68*d,1.052,.442),.025,.023,10);
-    }else rod(outside,p.darkMetal,pt(a+d*.46,.983,.34),pt(a+d*.46,.955,.64),.0065,.005,8);
-    quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
+  if(form.shroud){
+    // Seat the fixed sleeve inside the nacelle, with a rolled outer lip.
+    const collar=group(base,"exhaust collar"),hinge=depth*.18;
+    rod(collar,p.darkMetal,[0,0,-.12],[0,0,hinge-.055],r*.946,r*.961,72,true);
+    rod(collar,p.steel,[0,0,hinge-.055],[0,0,hinge-.041],r*.961,r*1.004,72,true);
+    rod(collar,p.darkMetal,[0,0,hinge-.041],[0,0,hinge+.012],r*1.004,r*.99,72,true);
+    // Firewall ring between the liner and the collar.
+    rod(collar,p.darkMetal,[0,0,hinge-.004],[0,0,hinge],r*.842,r*.99,72,true);
+    const liner=group(base,"nozzle liner");
+    rod(liner,p.cavity,[0,0,-depth*.19],[0,0,hinge],r*.89,r*.842,72,true);
+    outside.userData.extension=depth;
+    shroud(base,outside,form,tones(),p.darkMetal,p.cavity);
+  }else{
+    if(p.id==="J-7G"||p.id==="J-12"){
+      rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.205],r,r*.985,64,true);
+      ring(base,p.steel,[0,0,.115],r,.007,64);
+      rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);
+    }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
+    // Close the annular gap all the way around the hinge. The moving
+    // liner starts at the same 18% station as the fixed duct, with
+    // identical segmentation. The rear return seals liner to petals.
+    const liner=group(base,"nozzle liner");
+    rod(liner,p.cavity,[0,0,-depth*.19],[0,0,depth*.18],r*.89,r*.837,72,true);
+    rod(outside,p.cavity,[0,0,depth*.18],[0,0,depth*.942],r*.837,r*.779,72,true);
+    rod(outside,p.darkMetal,[0,0,depth*.942],[0,0,depth*.994],r*.779,r*.797,72,true);
+    rod(outside,p.heat,[0,0,depth*.994],[0,0,depth],r*.797,r*.912,72,true);
+    rod(outside,p.darkMetal,[0,0,depth],[0,0,depth*.18],r*.90,r*.981,72,true);
+    outside.userData.extension=depth;
+    for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.075-depth*.17],r*(.845-j*.005),.011);
+    const count=form.petals;
+    // Circumferentially interleaved petals and darker inner liner.
+    for(let j=0;j<count;++j) {
+      const a=tau*j/count, d=tau/count;
+      quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.18),pt(a+d*.956,.997,.18),
+        pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
+      quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
+      if(eagle){
+        // Exposed actuator links over the hot outer petals.
+        const angle=a+d*.49;
+        rod(outside,p.darkMetal,pt(angle,1.082,.187),pt(angle,1.047,.448),.027,.024,10);
+        rod(outside,p.chrome,pt(angle,1.049,.425),pt(angle,.97,.818),.015,.013,10);
+        for(const s of [-1,1])rod(outside,p.steel,pt(angle+s*d*.28,1.014,.614),pt(angle,.978,.828),.011,.016,8);
+        rod(outside,p.darkMetal,pt(a+.32*d,1.052,.442),pt(a+.68*d,1.052,.442),.025,.023,10);
+      }else rod(outside,p.darkMetal,pt(a+d*.46,.983,.34),pt(a+d*.46,.955,.64),.0065,.005,8);
+      quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
+    }
+    ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
   }
-  ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
   const core=color("#211f1d",.65,.38);
   core.userData.dynamic=true;
   core.name="exhaust";
   disc(base,core,[0,0,-depth*.091],r*.888,72);
-  if(mig||eagle){
+  if(eagle){
     for(let j=0;j<36;j++){
       const a=tau*j/36,s=tau/36;
       quad(base,j%2?p.darkMetal:p.heat,[pt(a,.198,-.087),pt(a+s*.75,.198,-.087),
@@ -376,10 +382,12 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     }
     for(const radius of [.24,.49,.81])ring(base,p.frame,[0,0,-depth*.056],r*radius,.0063,64);
   }
-  for(const q of [.411,.623,.78])ring(base,p.darkMetal,[0,0,depth*.03],r*q,.009);
-  for(let j=0;j<9;j++){
-    const a=tau*j/9;
-    rod(base,p.darkMetal,pt(a,.091,.04),pt(a,.853,.04),.009,.011,6);
+  if(!form.shroud){
+    for(const q of [.411,.623,.78])ring(base,p.darkMetal,[0,0,depth*.03],r*q,.009);
+    for(let j=0;j<9;j++){
+      const a=tau*j/9;
+      rod(base,p.darkMetal,pt(a,.091,.04),pt(a,.853,.04),.009,.011,6);
+    }
   }
   const plume=group(base,"plume",[0,0,depth*.84]);
   // Axial optical depth, shock cells and turbulent edges. A soft profile
@@ -422,7 +430,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   glow.userData.dynamic=true;
   glow.name="hot ring";
   ring(base,glow,[0,0,depth*.16],.68*r,.018);
-  rod(base,p.steel,[0,0,0],[0,0,depth*.224],.13*r,.025*r);
+  if(!form.shroud)rod(base,p.steel,[0,0,0],[0,0,depth*.224],.13*r,.025*r);
   return s=>{
     const wet=s.burner[i], hot=s.power[i];
     const open=.89+.13*clamp(s.nozzle[i]);

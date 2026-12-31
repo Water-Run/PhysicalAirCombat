@@ -353,7 +353,7 @@ export class Nanchang {
       [4.775,.337,-.275,.399],[4.506,.333,-.271,.395],[4.418,.311,-.249,.373]],72);
     for(const [z,r] of [[4.366,.392],[4.695,.367],[4.752,.359]])
       ring(sleeve,p.steel,[0,.062,z],r,.0038,64);
-    this.animate.push(jetPipe(motor,p,false,-1,[0,.062,4.343]));
+    this.animate.push(jetPipe(motor,p,-1,[0,.062,4.343]));
   }
 }
 
