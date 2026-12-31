@@ -155,18 +155,21 @@ void fragment(){
     vec3 albedo=texture(satellite,f).rgb;
     vec2 uv=(real_st-city_origin)*2.9296875;
     float city=1.-smoothstep(.424,.499,max(abs(uv.x-.5),abs(uv.y-.5)));
-    albedo=mix(albedo,texture(downtown,vec2(uv.x,1.-uv.y)).rgb,city);
+    // Outside its own window a map contributes nothing. Its anisotropic
+    // reads are skipped there, with derivatives taken before the branch.
+    vec2 a=dFdx(real_st);
+    vec2 b=dFdy(real_st);
+    if(city>0.)albedo=mix(albedo,textureGrad(downtown,vec2(uv.x,1.-uv.y),
+        a*vec2(2.9296875,-2.9296875),b*vec2(2.9296875,-2.9296875)).rgb,city);
     vec2 district_cover=vec2(0.);
     float measured_bank=0.;
     float urban=0.;
-    vec2 a=dFdx(real_st);
-    vec2 b=dFdy(real_st);
     vec2 ratio=vec2(.25,1./max(1.,town_rows));
     for(int i=0;i<district_count;i++){
         vec4 cell=districts[i];
         vec2 q=(real_st-cell.xy)*cell.zw;
         float edge=max(abs(q.x),abs(q.y));
-        if(edge>=.5 || cell.z<.001)continue;
+        if(edge>=.499 || cell.z<.001 || city>=1.)continue;
         vec2 city_pos=(q+.5+vec2(float(i%4),float(i/4)))*ratio;
         vec2 du=a*cell.zw*ratio;
         vec2 dv=b*cell.zw*ratio;
@@ -236,20 +239,25 @@ void fragment(){
     vec3 relief=normalize(world_n+vec3(detail.g-.5,0.,detail.b-.5)*(.104+.192*small)
                  +vec3(grit.g-.5,0.,grit.b-.5)*small*.217);
     vec2 map_delta=real_st-city_origin-vec2(.1393333333,.1423333333);
-    vec2 plot=map_delta*vec2(100069.35/32000.,-110788.87/24000.)+.5;
+    const vec2 plot_scale=vec2(100069.35/32000.,-110788.87/24000.);
+    vec2 plot=map_delta*plot_scale+.5;
     float in_core=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
-    vec2 cover=texture(streets,plot).rg*in_core;
+    vec2 cover=in_core>0.?textureGrad(streets,plot,a*plot_scale,b*plot_scale).rg*in_core:vec2(0.);
     cover=max(cover,district_cover);
     vec2 street_uv=(real_st+street_map.xy)*street_map.zw;
     float street_edge=max(abs(street_uv.x-.5),abs(street_uv.y-.5));
-    vec2 local_cover=texture(local_streets,street_uv).rg;
-    cover=max(cover,local_cover*(1.-smoothstep(.40,.49,street_edge)));
+    vec2 street_du=a*street_map.zw;
+    vec2 street_dv=b*street_map.zw;
+    if(street_edge<.49)cover=max(cover,textureGrad(local_streets,street_uv,street_du,street_dv).rg*
+        (1.-smoothstep(.40,.49,street_edge)));
     vec2 river_uv=(real_st+water_map.xy)*water_map.zw;
     vec2 light_uv=(real_st+light_map.xy)*light_map.zw;
-    vec2 city_energy=texture(night_atlas,light_uv).rg;
-    city_energy*=1.-step(.5,max(abs(light_uv.x-.5),abs(light_uv.y-.5)));
-    float basin=texture(rivers,river_uv).r;
-    basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
+    vec2 city_energy=vec2(0.);
+    if(max(abs(light_uv.x-.5),abs(light_uv.y-.5))<.5)
+        city_energy=textureGrad(night_atlas,light_uv,a*light_map.zw,b*light_map.zw).rg;
+    float basin=0.;
+    if(max(abs(river_uv.x-.5),abs(river_uv.y-.5))<.5)
+        basin=textureGrad(rivers,river_uv,a*water_map.zw,b*water_map.zw).r;
     // One wet sub-cell contributes 63/255 to WG02. Resolve its bank on
     // approach and integrate over the footprint of a distant pixel.
     float shelf_width=clamp(.038+.79*fwidth(basin),.038,.168);
@@ -301,7 +309,8 @@ void fragment(){
         river=mix(river,survey,fit);
         water_fraction=mix(water_fraction,survey,fit);
     }
-    vec2 bank=texture(littoral,street_uv).rg*(1.-smoothstep(.34,.48,street_edge));
+    vec2 bank=street_edge<.48?textureGrad(littoral,street_uv,street_du,street_dv).rg*
+        (1.-smoothstep(.34,.48,street_edge)):vec2(0.);
     float flats=min(bank.r,bank.g);
     float stone=max(0.,bank.g-bank.r);
     float strand_map=max(0.,bank.r-bank.g);
@@ -313,8 +322,9 @@ void fragment(){
     float border=max(abs(highway_uv.x-.5),abs(highway_uv.y-.5));
     // Integrate the same post-clearance pavement and surface railway
     // as the near meshes. No tunnel centre line is baked into the mask.
-    vec2 main_routes=texture(corridors,highway_uv).rg;
-    main_routes*=1.-smoothstep(.405,.495,border);
+    vec2 main_routes=vec2(0.);
+    if(border<.495)main_routes=textureGrad(corridors,highway_uv,a*corridor_map.zw,b*corridor_map.zw).rg*
+        (1.-smoothstep(.405,.495,border));
     float trunk=smoothstep(.015,.52,main_routes.r)*smoothstep(2400.,9400.,d);
     float street=max(max(lane,trunk),.145*city_energy.y*smoothstep(1200.,8500.,d));
     albedo=mix(albedo,vec3(.057,.103,.033)*(.77+.48*detail.r),grassland*.6);
@@ -322,7 +332,8 @@ void fragment(){
     albedo=mix(albedo,pavement*(.814+.35*grit.r),street*.879);
     // Public grounds use their mapped boundaries. Physical roads, water,
     // runway and authored paving remain independent of this colour layer.
-    vec4 parcel=(has_grounds?texture(grounds,street_uv):vec4(0.))*(1.-smoothstep(.37,.481,street_edge));
+    vec4 parcel=has_grounds && street_edge<.481?textureGrad(grounds,street_uv,street_du,street_dv)*
+        (1.-smoothstep(.37,.481,street_edge)):vec4(0.);
     float amenity=(1.-street)*(1.-apron)*(1.-river);
     float campus=max(parcel.g,parcel.b);
     float garden=smoothstep(.16,.62,parcel.r);
