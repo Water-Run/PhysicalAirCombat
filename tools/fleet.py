@@ -123,7 +123,7 @@ def read(file):
     with (DATA/file).open(encoding='utf8',newline='') as source:
         for values in csv.DictReader(source):
             for k,value in values.items():
-                if k not in ("id","drive","form","role","engines","variant"):values[k]=float(value)
+                if k not in ("id","drive","form","role","engines","variant"):values[k]=float(value or 0)
             yield values
 
 
@@ -149,7 +149,7 @@ def jet_maps(spec):
                 row.append(round(max(0.,intake*scale*ram),5))
             out.append(row)
         return out
-    spec.update(atsfc=round(1.68+.37*spec['tsfc'],4),idle_n1=27 if bypass>2 else 36,
+    spec.update(idle_n1=27 if bypass>2 else 36,
                 idle_n2=58,mil=table(False),wet=table(True))
 
 
@@ -194,9 +194,7 @@ def generate(original,power):
             spec["mil_kn"]=spec["dry_kn"]
             jet_maps(spec)
             if spec["id"]=="R13-300":
-                # Nominal dry/cruise and full wet consumption, kg/(kgf h).
-                # Part-power slopes are fitted separately.
-                spec.update(atsfc=2.25,idle_n1=34.,idle_n2=57.5)
+                spec.update(idle_n1=34.,idle_n2=57.5)
         power[spec["id"]]=spec
     rows=list(read("fleet.csv"))
     count_before=len(original)
