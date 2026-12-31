@@ -230,6 +230,9 @@ struct EngineCommand {
     double power = 0;
     // Fraction of compressor flow diverted into the flap manifold.
     double bleed_fraction = 0.;
+    // Thrust at the live compressor-face pressure and temperature over the
+    // engine map, which stands for the nominal intake on a standard day.
+    double inlet_factor = 1.;
 };
 
 struct Actuators {

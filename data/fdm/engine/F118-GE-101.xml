@@ -23,23 +23,28 @@
   <augmethod>2</augmethod>
   <injected>0</injected>
   <function name="IdleThrust">
-    <table>
-      <independentVar lookup="row">velocities/mach</independentVar>
-      <independentVar lookup="column">position/h-sl-ft</independentVar>
-      <tableData>
+    <product>
+      <property>propulsion/engine[#]/inlet-factor</property>
+      <table>
+        <independentVar lookup="row">velocities/mach</independentVar>
+        <independentVar lookup="column">position/h-sl-ft</independentVar>
+        <tableData>
         0 10000 20000 30000 40000 50000 65000
         0 0.035 0.027 0.021 0.015 0.009 0.006 0.002
         0.5 0.009 0.007 0.006 0.004 0.003 0.002 0
         1 -0.018 -0.014 -0.011 -0.008 -0.005 -0.004 -0.002
         2.5 -0.043 -0.038 -0.026 -0.016 -0.012 -0.007 -0.003
       </tableData>
-    </table>
+      </table>
+    </product>
   </function>
   <function name="MilThrust">
-    <table>
-      <independentVar lookup="row">velocities/mach</independentVar>
-      <independentVar lookup="column">position/h-sl-ft</independentVar>
-      <tableData>
+    <product>
+      <property>propulsion/engine[#]/inlet-factor</property>
+      <table>
+        <independentVar lookup="row">velocities/mach</independentVar>
+        <independentVar lookup="column">position/h-sl-ft</independentVar>
+        <tableData>
         0 10000 20000 30000 40000 50000 65000
         0 1 0.782 0.569 0.376 0.217 0.128 0.055
         0.31 0.93268 0.74977 0.5604 0.38013 0.22505 0.13609 0.05991
@@ -54,13 +59,16 @@
         3.1 0.51847 0.49695 0.42817 0.32694 0.21408 0.14126 0.06713
         3.5 0.47597 0.45621 0.39308 0.30014 0.19653 0.12968 0.06163
       </tableData>
-    </table>
+      </table>
+    </product>
   </function>
   <function name="AugThrust">
-    <table>
-      <independentVar lookup="row">velocities/mach</independentVar>
-      <independentVar lookup="column">position/h-sl-ft</independentVar>
-      <tableData>
+    <product>
+      <property>propulsion/engine[#]/inlet-factor</property>
+      <table>
+        <independentVar lookup="row">velocities/mach</independentVar>
+        <independentVar lookup="column">position/h-sl-ft</independentVar>
+        <tableData>
         0 10000 20000 30000 40000 50000 65000
         0 1 0.782 0.569 0.376 0.217 0.128 0.055
         0.31 0.93268 0.74977 0.5604 0.38013 0.22505 0.13609 0.05991
@@ -75,6 +83,7 @@
         3.1 0.51847 0.49695 0.42817 0.32694 0.21408 0.14126 0.06713
         3.5 0.47597 0.45621 0.39308 0.30014 0.19653 0.12968 0.06163
       </tableData>
-    </table>
+      </table>
+    </product>
   </function>
 </turbine_engine>

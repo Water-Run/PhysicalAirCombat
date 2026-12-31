@@ -106,7 +106,11 @@ def engine(name, spec):
             [1, -.018, -.014, -.011, -.008, -.005, -.004, -.002],
             [2.5, -.043, -.038, -.026, -.016, -.012, -.007, -.003]]
     for label, table in [("IdleThrust", idle), ("MilThrust", spec["mil"]), ("AugThrust", spec["wet"])]:
-        t = child(child(e, "function", name=label), "table")
+        # The rating holds at the nominal installed intake. Dynamics writes
+        # the live ratio to that state for each engine on every step.
+        installed = child(child(e, "function", name=label), "product")
+        child(installed, "property", "propulsion/engine[#]/inlet-factor")
+        t = child(installed, "table")
         child(t, "independentVar", MACH, lookup="row")
         child(t, "independentVar", ALT, lookup="column")
         rows = ["        0 10000 20000 30000 40000 50000 65000"]

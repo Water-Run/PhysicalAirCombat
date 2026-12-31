@@ -16,7 +16,9 @@ def read_engine(path):
     wet=e.findtext("augmented")=="1"
     name="AugThrust" if wet else "MilThrust"
     v=e.find("maxthrust" if wet else "milthrust")
-    table=e.findtext(f"function[@name='{name}']/table/tableData")
+    tables=e.findall(f"function[@name='{name}']//table/tableData")
+    if len(tables)>1:raise ValueError(f"{path}: {name} holds {len(tables)} tables")
+    table=tables[0].text if tables else None
     if not table or v is None:return None
     if v.get("unit")!="LBS":raise ValueError(path)
     lines=[list(map(float,row.split())) for row in table.splitlines() if row.strip()]

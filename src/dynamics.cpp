@@ -77,6 +77,7 @@ struct Dynamics::Impl {
     JSBSim::FGFDMExec exec;
     FlightState s{};
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
+    std::array<double, max_engines> inlet_factor{}; // read by the thrust maps
     std::array<bool,max_engines> released{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
@@ -216,6 +217,10 @@ struct Dynamics::Impl {
                 }
             }
             contacts+=count;
+        }
+        for(int i=0;i<spec.engine_count;++i){
+            inlet_factor[i]=1.;
+            exec.GetPropertyManager()->Tie("propulsion/engine["+std::to_string(i)+"]/inlet-factor",&inlet_factor[i]);
         }
         if (!exec.LoadModel(setup.aircraft))
             throw std::runtime_error("Loading flight model failed: " + setup.aircraft);
@@ -523,6 +528,7 @@ struct Dynamics::Impl {
             exec.GetPropulsion()->GetEngine(i)->SetStarter(command.starter);
             if(turbines[i]){
                 turbines[i]->SetCutoff(command.cutoff);
+                inlet_factor[i]=std::max(0.,command.inlet_factor);
                 if(type->id=="Su-15TM")turbines[i]->SetBleedDemand(command.bleed_fraction);
             }
             else prepare_rotor(i,command.power,command.cutoff,s.tas_mps);
@@ -775,6 +781,7 @@ void Dynamics::residual_engine(int index,FlightState& f,const Actuators& control
     engine->SetStarter(cmd.starter);
     if(auto* turbine=d.turbines[index]){
         turbine->SetCutoff(cmd.cutoff);
+        d.inlet_factor[index]=std::max(0.,cmd.inlet_factor);
         turbine->SetBleedDemand(cmd.bleed_fraction);
     }else{
         // The full flight-control model has stopped. Copy the actual
