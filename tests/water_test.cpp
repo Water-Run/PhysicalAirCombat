@@ -3,6 +3,8 @@
 #include <aircombat/water.hpp>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <numbers>
 #include <stdexcept>
@@ -58,6 +60,21 @@ int main()try{
         check(w.fresh<=before+.02,"estuary does not freshen upstream");before=w.fresh;
     }
 
+    // A table of an earlier version is refused by name, not read askew.
+    {
+        std::ifstream in("data/terrain/waters.bin",std::ios::binary);
+        std::vector<char> head(4096);
+        in.read(head.data(),std::streamsize(head.size()));
+        head[14]=6;
+        const auto old=std::filesystem::temp_directory_path()/"aircombat-old-waters.bin";
+        std::ofstream(old,std::ios::binary).write(head.data(),std::streamsize(head.size()));
+        std::string said;
+        try{Waters::open(old.string());}catch(const std::exception& e){said=e.what();}
+        std::filesystem::remove(old);
+        std::cout<<said<<'\n';
+        check(said.find("6 layers")!=std::string::npos && said.find("water_body.py")!=std::string::npos,"old water table not refused clearly");
+    }
+
     // Longer fetch and stronger wind raise higher and longer waves.
     const Geo west{24.3,118.6,0.},east{24.3,120.2,0.},open{23.6,118.9,0.};
     const auto look=[&](const Mission& m,Geo p){return sea_waves(m,land).at(p.lat,p.lon,land.water(p.lat,p.lon));};
@@ -107,7 +124,7 @@ int main()try{
             const int i=int(x),j=int(y);
             double off=0.;
             for(int q=0;q<4;++q)off+=((q&1)?x-i:1.-x+i)*((q>>1)?y-j:1.-y+j)*(2.*page[std::size_t(j+(q>>1))*901+i+(q&1)]-60.);
-            const double drawn=std::min(land.water(p.lat,p.lon).depth_m,beach_depth(off));
+            const double drawn=std::min(land.water(p.lat,p.lon).depth_m,beach_depth(off,s.body.bank));
             // One byte resolves 2 m. Past 300 m the cap opens at one in two.
             if(off<295.)worst=std::max(worst,std::abs(drawn-s.body.depth_m));
             else check(std::abs(drawn-s.body.depth_m)<.6,"depth beyond the beach differs");
@@ -117,6 +134,40 @@ int main()try{
         std::cout<<"Beach, "<<wet<<" wet points, "<<shallow<<" below 1 m, depth drawn against felt "<<worst<<" m, page "<<page_ms<<" ms\n";
         check(wet>400 && shallow>10 && worst<.06,"drawn beach differs from the felt one");
     }
+
+    // Each kind of coast has a floor of its own: a wall stands in deep water,
+    // a flat stays shallow far out, and a high sea reaches only the first.
+    {
+        struct Kind {const char* name;Geo at;double low,high;double depth=0.,sea=0.;int count=0;};
+        std::array<Kind,4> kinds{{{"wall",{24.4500,118.0200,0.},.15,.45},{"rock",{25.6084,119.8271,0.},.12,.35},
+            {"beach",{25.5060,119.8050,0.},.015,.04},{"flat",{24.4717,118.3799,0.},.004,.008}}};
+        const auto gale=breeze(45.,14.);
+        for(auto& k:kinds){
+            const int west=int(k.at.lon),south=int(k.at.lat);
+            const auto heights=land.region(west,south,1,1);
+            const auto page=shore_distance(heights.data(),901,901,south);
+            double bank=0.;
+            for(int j=-12;j<=12;++j)for(int i=-12;i<=12;++i){
+                const int x=int((k.at.lon-west)*900.)+i,y=int((k.at.lat-south)*900.)+j;
+                const double off=2.*page[std::size_t(y)*901+x]-60.;
+                if(off<20. || off>120.)continue;
+                const auto s=water_surface(gale,land,{south+y/900.,west+x/900.,0.},1.);
+                if(!s.water || s.level>0.)continue;
+                k.depth+=s.body.depth_m;k.sea+=s.significant;bank+=s.body.bank;++k.count;
+            }
+            check(k.count>8,"too few points off a coast");
+            k.depth/=k.count;k.sea/=k.count;bank/=k.count;
+            std::cout<<"Off a "<<k.name<<", 20 to 120 m, "<<k.count<<" points: slope "<<bank<<", depth "<<k.depth<<" m, waves "<<k.sea<<" m\n";
+            check(bank>k.low && bank<k.high,"slope does not fit the coast");
+        }
+        check(kinds[0].depth>2.5*kinds[2].depth && kinds[1].depth>1.5*kinds[2].depth && kinds[3].depth<.5*kinds[2].depth,"depths do not follow the coast");
+    }
+
+    // Rocks in deep water, too small for the terrain grid: the floor rises to
+    // them, and a few cells away the ocean is as deep as before.
+    const double foot=land.water(21.7549,120.8213).depth_m,ocean=land.water(21.70,120.75).depth_m;
+    std::cout<<"At the rocks off the southern cape "<<foot<<" m, outside "<<ocean<<" m\n";
+    check(foot<200. && ocean>3.*foot,"no shoal around small rocks");
 
     Mission storm;storm.weather=Weather::cyclone;
     const auto began=std::chrono::steady_clock::now();

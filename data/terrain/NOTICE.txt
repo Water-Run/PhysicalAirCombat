@@ -28,7 +28,7 @@ The negative values encode water coverage, not surveyed bathymetry.
 
 approach.band is a reduced terrain strip for the northern airport approaches. The elevation tiles in approach.sha256 and the WorldCover sheets in coast.sha256 use the same credits as the main grid. The chart remains bounded by 21–29 N.
 
-waters.bin holds the depth, current, salinity and silt of rivers, lakes and the
-coast. tools/water_body.py computes it from strait.acd and ../city/metro.water.
+waters.bin holds the depth, current, salinity, silt and shore slope of rivers,
+lakes and the coast. tools/water_body.py computes it from strait.acd and ../city/metro.water.
 Ocean depth comes from the ETOPO1 part of the same terrain tiles. Discharge,
 channel depth and mixing are estimates, not surveys.
