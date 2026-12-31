@@ -59,6 +59,15 @@ class Transport(unittest.TestCase):
         np.testing.assert_allclose(rise,[0.,-3.],atol=1e-9)
         np.testing.assert_allclose(longer,[3.,0.],atol=1e-9)
 
+    def test_estates_match_their_blocks(self):
+        """An estate whose copy of a block is stale silently falls back to loose houses."""
+        from neighbourhoods import NAME,load_overlay
+        for key,(total,plans) in load_overlay(CITY/NAME).items():
+            rows=np.fromfile(CITY/(key+".blocks"),"<f4",offset=40).reshape(-1,10)
+            self.assertEqual(len(rows),total)
+            ids=np.fromiter(plans,int)
+            np.testing.assert_array_equal(rows[ids],np.stack([p[0] for p in plans.values()]),key)
+
     def test_corridor_pages(self):
         with (CITY/"corridors.grid").open("rb") as f:
             mark,west,south,w,h,sub,edge,channels=struct.unpack("<4sHHHHHHI",f.read(20))

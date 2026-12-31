@@ -58,6 +58,53 @@ def save_overlay(path,pages):
                 f.write(np.asarray(rows,"<f4").tobytes())
 
 
+def load_overlay(path):
+    out={}
+    with path.open("rb") as f:
+        tag,n=struct.unpack("<4sI",f.read(8))
+        if tag!=b"HP01":raise ValueError("Expected housing overlay")
+        for _ in range(n):
+            key=f.read(f.read(1)[0]).decode("ascii")
+            total,count=struct.unpack("<II",f.read(8))
+            plans={}
+            for _ in range(count):
+                i,m=struct.unpack("<II",f.read(8))
+                plans[i]=(np.frombuffer(f.read(40),"<f4"),np.frombuffer(f.read(40*m),"<f4").reshape(m,10))
+            out[key]=(total,plans)
+        if f.read(1):raise ValueError("Unexpected overlay data")
+    return out
+
+
+def reseat(city):
+    """Follow a change of the ground. The estates keep their plans.
+
+    The game drops an estate when the stored copy of a displaced estimate
+    differs from its block, so both take the new height together.
+    """
+    pages=load_overlay(city/NAME)
+    codes=load_codes(city)
+    count=Counter()
+    for key,(total,plans) in pages.items():
+        with (city/(key+".blocks")).open("rb") as f:
+            _,n,lon,lat,east,north=struct.unpack("<4sI4d",f.read(40))
+            rows=np.fromfile(f,"<f4").reshape(n,10)
+        if n!=total:raise ValueError("Stale overlay: "+key)
+        for i,(source,layout) in plans.items():
+            if codes[key][i]==255:raise ValueError(f"An estate of {key} stands on a cleared strip. Run a full build")
+            if np.any(np.delete(source!=rows[i],2)):raise ValueError(f"Another block at {key} {i}")
+            if len(layout):
+                ground=housing.sample_elevation(lon+layout[:,0].astype(float)/east,lat-layout[:,1].astype(float)/north)
+                move=np.abs(ground-layout[:,2])>.002
+                if move.any():
+                    layout=layout.copy()
+                    layout[move,2]=ground[move]
+                    count["estate houses"]+=int(move.sum())
+            count["estate sources"]+=int(source[2]!=rows[i,2])
+            plans[i]=(rows[i],layout)
+    if count:save_overlay(city/NAME,pages)
+    return dict(count)
+
+
 def ways(cache):
     import osmium
     from map_edges import PROVINCES, contains
@@ -303,6 +350,11 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only",action="append")
     parser.add_argument("--cache",type=Path,default=ROOT/"local/cache")
-    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--out",type=Path)
+    parser.add_argument("--reseat",action="store_true",help="after city_regrade.py and housing.py: follow the new ground, no map cache needed")
     args=parser.parse_args()
+    if args.reseat:
+        print(json.dumps(reseat(args.out or CITY)))
+        raise SystemExit
+    if not args.out:parser.error("--out is needed for a build")
     cook(ways(args.cache),args.out,args.only)

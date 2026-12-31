@@ -16,7 +16,8 @@ After any change to a runway in airfields.json:
   2. Run this tool with --before and that copy. It is not repeatable: a second
      run would move everything twice, so it refuses ground that already fits.
      Landmarks are not moved. If it names any, add --refit and run landmarks.py
-     directly afterwards.
+     directly afterwards. Then run housing.py and neighbourhoods.py --reseat:
+     the estates keep a copy of the blocks they replace, with their height.
   3. Run it with --check. It lists the largest gap of every layer around each
      runway and fails when one is above its limit.
 """
