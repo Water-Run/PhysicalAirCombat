@@ -8,6 +8,11 @@ Provincial extracts of 2026-12-25 by Geofabrik, https://download.geofabrik.de/
 The boundaries of 28 coastal districts that these extracts cut off came from
 the Overpass API on 2026-12-31, under the same licence.
 
+prefectures.json holds simplified prefecture outlines from the same extracts.
+Eleven coastal outlines that the extracts cut off came from the Nominatim
+search service of OpenStreetMap on 2027-01-01, under the same licence. They
+sort scenery into regions and are no legal boundary.
+
 Published runway sizes and airfield identifiers in airfields.csv: OurAirports,
 public domain, https://ourairports.com/data/
 

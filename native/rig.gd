@@ -1147,6 +1147,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "intake cone":
                 if action.extension>0. and p.get("intake",[]).size()>=2:
                     node.position.z=base.origin.z-action.extension*float(p.intake[0 if side<0 else 1][0])
+                elif id=="J-7G" and p.get("inletFlow",[]).size()>0:
+                    # The jack position from the simulator, 0.24 m of travel.
+                    node.position.z=base.origin.z-.24*float(p.intake[0][0])
                 else:
                     # Every aircraft reports its own Mach number. Only the
                     # pilot's instruments were recorded in older tapes.

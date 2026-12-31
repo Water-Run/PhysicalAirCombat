@@ -5,7 +5,10 @@
 #include <array>
 #include <cmath>
 #include <span>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // Total pressure recovery, flow matching and distortion of an air intake.
 // One-dimensional: external shocks, then the lip, the throat and a subsonic
@@ -40,8 +43,16 @@ struct Fit {
     double duct_m2=0.;             // duct area beside the auxiliary doors
     double lip_ratio=1.;           // entry area over throat area
     double sheltered=1.;           // share of positive incidence which reaches a lip below the wing
-    bool side_ramp=false;          // mouth beside the fuselage with a vertical ramp
+    bool side_ramp=false;          // mouth beside the fuselage, open to its slow layer in the lee
+    int passages=1;                // separate intakes which join ahead of one engine
+    double capture_m2=0.;          // area inside the lip edge, all passages of one engine
+    // Centre body: half angle, tip ahead of the lip at the rear stop, travel
+    // of the jack and lip radius about the axis of the cone.
+    double cone_deg=0.,cone_ahead_m=0.,cone_travel_m=0.,lip_radius_m=0.;
 };
+constexpr std::array<Point,6> fixed_throat(double area){
+    return {{{0.,area},{1.,area},{2.,area},{3.,area},{4.,area},{5.,area}}};
+}
 
 // The J-12 throat is the annulus around the centre body of the built model,
 // and its lip compares with the blunt one of NACA RM A54B08.
@@ -49,11 +60,24 @@ struct Fit {
 // MiG-29A and Su-15TM areas are measured on the built ducts. The narrowing of
 // the MiG-29A throat with its ramps is borrowed from the F-15C, as are the
 // lips of both. The last MiG-29A points are the shutter which closes the mouth.
+//
+// F-20, F-CK-1A and Mirage throats are the built sections behind the lip. The
+// built ducts of J-7G, J-8I and J-10A are too narrow for their engines. Those
+// throats pass the rated flow at 90 % of choking, Mach .68, which is a fit.
+// data/traits/inlet_sections.json keeps the measured and the used areas.
+// Lips: F-20 and Mirage from the F-15C, F-CK-1A and J-10A from the shielded
+// intake of NASA TM-104329, J-7G and J-8I from the thin lip 2 of NACA RM A54B08.
 inline constexpr std::array fits{
     Fit{"J-12",47.1,.60,.60,9.,0,{{{0.,.2211},{1.,.2211},{2.,.2211},{3.,.2211},{4.,.2211},{5.,.2211}}}},
     Fit{"F-15C",98.43,.36,.38,5.,3,{{{8.,.570},{10.5,.545},{16.,.470},{20.,.420},{24.,.350},{27.6,.272}}}},
     Fit{"MiG-29A",75.5,.36,.38,9.,3,{{{10.5,.470},{16.,.405},{20.,.362},{24.4,.302},{40.75,.0094},{60.,.0094}}},.48,1.47,.5},
     Fit{"Su-15TM",66.,.61,.38,5.,1,{{{0.,.330},{4.65,.3115},{9.34,.293},{14.09,.2745},{18.94,.256},{25.,.256}}},.46,1.16,1.,true},
+    Fit{"F-20",70.,.36,.38,5.,0,fixed_throat(.387),0.,1.,1.,true,2,.60},
+    Fit{"F-CK-1A",42.5,.36,.38,9.,0,fixed_throat(.229),0.,1.,.5,true,1,.30},
+    Fit{"J-7G",66.,.61,.17,4.,0,fixed_throat(.304),.38,1.,1.,false,1,.68,18.9,.436,.24,.472},
+    Fit{"J-8I",66.,.61,.17,4.,0,fixed_throat(.304),.38,1.,1.,false,1,.515,25.,.136,0.,.566},
+    Fit{"J-10A",112.,.36,.38,9.,1,{{{0.,.516},{1.3,.505},{2.6,.493},{3.9,.482},{5.2,.470},{6.31,.460}}},0.,1.,.5,false,1,.58},
+    Fit{"Mirage-2000-5",92.,.36,.38,5.,0,fixed_throat(.434),0.,1.,1.,true,2,.63,19.5,.449,.181,.45},
 };
 constexpr const Fit* fit(std::string_view aircraft){
     for(const auto& f:fits)if(f.aircraft==aircraft)return &f;
@@ -61,7 +85,9 @@ constexpr const Fit* fit(std::string_view aircraft){
 }
 
 // Spring-loaded auxiliary doors which the duct pressure pulls open. Sizes and
-// travel follow the built parts, springs and masses are fits.
+// travel follow the built parts, springs and masses are fits. The J-7G model
+// has no doors yet: the pair ahead of the wing roots of the MiG-21 family is
+// taken over with a size which is a fit.
 struct Doors {
     std::string_view aircraft;
     int count;
@@ -76,6 +102,8 @@ inline constexpr double door_flow=.8; // discharge coefficient of a sharp-edged 
 inline constexpr std::array doors{
     Doors{"MiG-29A",5,.446,.18,.916,7.,50.,1.4,.013},
     Doors{"Su-15TM",1,.266,.232,.415,4.,115.,2.4,.025},
+    Doors{"J-7G",2,.25,.25,.6,24.,115.,2.4,.025},
+    Doors{"J-8I",1,.207,.282,.411,24.,115.,2.4,.025},
 };
 constexpr const Doors* door_set(std::string_view aircraft){
     for(const auto& d:doors)if(d.aircraft==aircraft)return &d;
@@ -92,12 +120,15 @@ inline double eagle_cowl_deg(double mach,double alpha_deg){
     return std::lerp(slow,fast,std::clamp((mach-1.25)/.25,0.,1.));
 }
 
+// Where the moving parts stand.
+struct Pose { double cowl_deg=0.,ramp_deg=0.,cone_out_m=0.; };
 struct Condition {
     double mach=0.,alpha_deg=0.,beta_deg=0.; // a side intake lies in the lee at positive beta
     double corrected_kg_s=0.; // W sqrt(theta)/delta at the compressor face
     double cowl_deg=0.,ramp_deg=0.;
     double side_m2=0.;   // effective area of the open auxiliary doors
     double side_head=.85; // share of the door jet's velocity head kept in the duct
+    double cone_out_m=0.;  // travel of the centre body ahead of its rear stop
     bool operator==(const Condition&) const=default;
 };
 struct Recovery {
@@ -108,6 +139,7 @@ struct Recovery {
     double distortion=0.; // fan distortion factor, NASA CR-144866 scale
     double side=0.;    // share of the flow which enters through the doors
     double duct=1.;    // static pressure beside the doors over the outside one
+    double inside=1.;  // share of the captured stream which crossed the shock of the cone
 };
 
 namespace detail {
@@ -146,13 +178,102 @@ inline void oblique(double turn,double& mach,double& recovery){
     recovery*=loss;
     mach=after;
 }
+// Flow about a cone at zero incidence (Taylor and Maccoll). The rays between
+// the shock and the surface are integrated once for each type.
+struct ConeShock { double angle=0.,recovery=1.,mach=1.;bool attached=false; };
+inline double behind_cone(double mach,double shock,ConeShock& out){
+    // Velocities over the maximum speed. Returns the angle of the ray where
+    // the flow runs along the surface.
+    const double sine=mach*std::sin(shock);
+    const auto [loss,after]=normal(sine);
+    const double density=1.2*sine*sine/(1.+.2*sine*sine);
+    const double turn=shock-std::atan(std::tan(shock)/density);
+    const double m2=after/std::sin(shock-turn);
+    const double speed=std::sqrt(.2*m2*m2/(1.+.2*m2*m2));
+    double along=speed*std::cos(shock-turn),across=-speed*std::sin(shock-turn),at=shock;
+    const auto slope=[](double t,double u,double v){
+        const double c=.2*(1.-u*u-v*v);
+        return (v*v*u-c*(2.*u+v/std::tan(t)))/(c-v*v);
+    };
+    const double h=-shock/400.;
+    while(at>.01 && across<0.){
+        const double k1=across,l1=slope(at,along,across);
+        const double k2=across+.5*h*l1,l2=slope(at+.5*h,along+.5*h*k1,across+.5*h*l1);
+        const double k3=across+.5*h*l2,l3=slope(at+.5*h,along+.5*h*k2,across+.5*h*l2);
+        const double k4=across+h*l3,l4=slope(at+h,along+h*k3,across+h*l3);
+        const double before=across;
+        along+=h/6.*(k1+2.*k2+2.*k3+k4);across+=h/6.*(l1+2.*l2+2.*l3+l4);at+=h;
+        if(across>=0.)at-=h*across/(across-before); // back to the ray along the surface
+    }
+    const double v2=along*along+across*across,surface=std::sqrt(5.*v2/(1.-v2));
+    out={shock,loss,.5*(m2+surface),true};
+    return at;
+}
+inline ConeShock cone_shock(double half_angle,double mach){
+    ConeShock out;
+    if(mach<=1.001)return out;
+    const double weakest=std::asin(1./mach);
+    // The surface angle grows with the shock angle up to detachment.
+    double low=weakest+1.e-5,high=low;
+    for(double b=weakest+.004;b<1.5;b+=.004){
+        high=b;
+        if(behind_cone(mach,b,out)>=half_angle)break;
+        low=b;
+    }
+    if(high>=1.496)return {};
+    for(int i=0;i<30;++i){
+        const double mid=.5*(low+high);
+        (behind_cone(mach,mid,out)<half_angle?low:high)=mid;
+    }
+    return out;
+}
+struct ConeTable {
+    static constexpr double step=.05;
+    std::array<ConeShock,41> rows{}; // Mach 1 to 3
+    explicit ConeTable(double degrees){
+        for(std::size_t i=0;i<rows.size();++i)rows[i]=cone_shock(degrees*radians,1.+step*double(i));
+    }
+    // Shock angle, total pressure and Mach number at the lip.
+    ConeShock at(double mach)const{
+        const double x=std::clamp((mach-1.)/step,0.,double(rows.size()-1)-1.e-9);
+        const auto i=std::size_t(x);
+        const auto &a=rows[i],&b=rows[i+1];
+        if(!a.attached)return {};
+        const double t=x-double(i);
+        return {std::lerp(a.angle,b.angle,t),std::lerp(a.recovery,b.recovery,t),std::lerp(a.mach,b.mach,t),true};
+    }
+};
+inline const ConeTable& cone_table(const Fit& fit){
+    static const auto tables=[]{
+        std::vector<std::pair<double,ConeTable>> out;
+        for(const auto& f:fits)if(f.cone_deg>0.)out.emplace_back(f.cone_deg,ConeTable(f.cone_deg));
+        return out;
+    }();
+    for(const auto& [angle,table]:tables)if(angle==fit.cone_deg)return table;
+    throw std::logic_error("Cone angle without a table");
+}
 } // namespace detail
 
 inline Recovery recover(const Fit& fit,const Condition& at){
     using namespace detail;
     Recovery out;
     double mach=std::max(0.,at.mach);
-    if(mach>1.){
+    if(mach>1. && fit.cone_deg>0.){
+        // The shock of the cone meets the lip plane at some radius. The stream
+        // outside of it reaches the lip undisturbed and crosses one normal shock.
+        const auto [blunt,slow]=normal(mach);
+        const auto cone=cone_table(fit).at(mach);
+        out.inside=0.;out.shock=blunt;
+        double after=slow;
+        if(cone.attached){
+            const double reach=(fit.cone_ahead_m+at.cone_out_m)*std::tan(cone.angle)/fit.lip_radius_m;
+            out.inside=std::min(1.,reach*reach);
+            const auto [loss,rest]=normal(cone.mach);
+            out.shock=std::lerp(blunt,cone.recovery*loss,out.inside);
+            after=std::lerp(slow,rest,out.inside);
+        }
+        mach=after;
+    }else if(mach>1.){
         for(int i=0;i<fit.turns;++i)oblique(at.ramp_deg*radians/fit.turns,mach,out.shock);
         const auto [loss,after]=normal(mach);
         out.shock*=loss;mach=after;
@@ -249,6 +370,11 @@ inline Recovery recover(const Fit& fit,const Condition& at){
             pass=out.throat/wanted;
         }
     }else pass=1.-loss(0.);
+    // Beyond Mach 1 no more air arrives than crosses the lip area.
+    if(at.mach>1. && fit.capture_m2>0. && wanted>1.e-9){
+        const double arrives=choked_flux*fit.capture_m2*flux(at.mach)/(at.corrected_kg_s*out.shock);
+        if(arrives<pass){pass=arrives;out.throat=wanted*pass;}
+    }
     pass=std::clamp(pass,.05,1.);
     out.loss=1.-pass;
     out.total=out.shock*pass;

@@ -122,7 +122,8 @@ void auxiliary_ducts(){
         auto inlet=[&](double left,double right,double pressure){
             Bench b("J-8I");
             b.flight.qbar_pa=pressure;
-            for(auto& engine:b.flight.engines)engine.n2=74.52;
+            b.flight.mach=std::sqrt(pressure/(.7*b.flight.static_pressure_pa));
+            for(auto& engine:b.flight.engines)engine.n1=engine.n2=74.52;
             b.damage.engine_health[0]=left;
             b.damage.engine_health[1]=right;
             for(int i=0;i<hz;++i)b.step();
