@@ -1,0 +1,570 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,gear,retract_s,4.3,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-20,gear,nose_wheel_radius,0.228,m,unsourced,,data/gear/F-20.json#legs.0.wheel.radius,
+F-20,gear,nose_wheel_width,0.12768,m,unsourced,,data/gear/F-20.json#legs.0.wheel.width,
+F-20,gear,nose_retract_deg,"[101.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-20,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-20,gear,nose_tyre_pressure,,bar,missing,,,
+F-20,gear,main_wheel_radius,0.33,m,unsourced,,data/gear/F-20.json#legs.1.wheel.radius,
+F-20,gear,main_wheel_width,0.2244,m,unsourced,,data/gear/F-20.json#legs.1.wheel.width,
+F-20,gear,main_retract_deg,"[3.44, 88.2, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-20,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-20,gear,main_tyre_pressure,,bar,missing,,,
+F-20,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-20,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-5E,gear,retract_s,4.6,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-5E,gear,retract_reference_s,6,s,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 77 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,前支柱未抬高时 6 s，抬高时 9 s。程序现用 4.6，待改
+F-5E,gear,extend_reference_s,6,s,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 77 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
+F-5E,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-5E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-5E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-5E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-5E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-5E,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-29A,gear,retract_s,5.7,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-29A,gear,retract_reference_s,9.5,s,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 1 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,原文 9 至 10 s，取中值。程序现用 5.7，待改
+MiG-29A,gear,extend_reference_s,7.5,s,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 1 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,原文 7 至 8 s，取中值
+MiG-29A,gear,nose_wheel_radius,0.276,m,unsourced,,data/gear/MiG-29A.json#legs.0.wheel.radius,
+MiG-29A,gear,nose_wheel_width,0.15456,m,unsourced,,data/gear/MiG-29A.json#legs.0.wheel.width,
+MiG-29A,gear,nose_retract_deg,"[-88.63, 0.0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+MiG-29A,gear,nose_oleo_stroke,0.245,m,unsourced,,data/gear/MiG-29A.json#legs.0.oleo.stroke_m,
+MiG-29A,gear,nose_tyre_pressure,8.5,bar,unsourced,,data/gear/MiG-29A.json#legs.0.oleo.tyre_bar,
+MiG-29A,gear,main_wheel_radius,0.42,m,unsourced,,data/gear/MiG-29A.json#legs.1.wheel.radius,
+MiG-29A,gear,main_wheel_width,0.29,m,unsourced,,data/gear/MiG-29A.json#legs.1.wheel.width,
+MiG-29A,gear,main_retract_deg,"[90.0, 17.72, -90]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+MiG-29A,gear,main_oleo_stroke,0.33,m,unsourced,,data/gear/MiG-29A.json#legs.1.oleo.stroke_m,
+MiG-29A,gear,main_tyre_pressure,11.5,bar,unsourced,,data/gear/MiG-29A.json#legs.1.oleo.tyre_bar,
+B707-320B,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B707-320B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B707-320B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B707-320B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B707-320B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+B707-320B,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B707-320B,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+B737-800,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B737-800,gear,nose_wheel_radius,0.343,m,unsourced,,data/gear/B737-800.json#legs.0.wheel.radius,
+B737-800,gear,nose_wheel_width,0.2,m,unsourced,,data/gear/B737-800.json#legs.0.wheel.width,
+B737-800,gear,nose_retract_deg,"[94.5, 0.0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B737-800,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+B737-800,gear,nose_tyre_pressure,,bar,missing,,,
+B737-800,gear,main_wheel_radius,0.56,m,unsourced,,data/gear/B737-800.json#legs.1.wheel.radius,
+B737-800,gear,main_wheel_width,0.41,m,unsourced,,data/gear/B737-800.json#legs.1.wheel.width,
+B737-800,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B737-800,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+B737-800,gear,main_tyre_pressure,,bar,missing,,,
+B737-800,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B737-800,gear,static_compression,0.226,m,unsourced,,tools/aircraft.py:209,
+B747-400,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B747-400,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B747-400,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B747-400,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B747-400,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+B747-400,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B747-400,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A320-214,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A320-214,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A320-214,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A320-214,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A320-214,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+A320-214,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+A320-214,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A340-313,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A340-313,gear,nose_wheel_radius,0.525,m,unsourced,,data/gear/A340-313.json#legs.0.wheel.radius,
+A340-313,gear,nose_wheel_width,0.395,m,unsourced,,data/gear/A340-313.json#legs.0.wheel.width,
+A340-313,gear,nose_retract_deg,"[90, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+A340-313,gear,nose_oleo_stroke,0.565,m,unsourced,,data/gear/A340-313.json#legs.0.oleo.stroke_m,
+A340-313,gear,nose_tyre_pressure,12.1,bar,unsourced,,data/gear/A340-313.json#legs.0.oleo.tyre_bar,
+A340-313,gear,main_wheel_radius,0.7,m,unsourced,,data/gear/A340-313.json#legs.1.wheel.radius,
+A340-313,gear,main_wheel_width,0.53,m,unsourced,,data/gear/A340-313.json#legs.1.wheel.width,
+A340-313,gear,main_retract_deg,"[0, 76.5, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+A340-313,gear,main_oleo_stroke,0.62,m,unsourced,,data/gear/A340-313.json#legs.1.oleo.stroke_m,
+A340-313,gear,main_tyre_pressure,14.2,bar,unsourced,,data/gear/A340-313.json#legs.1.oleo.tyre_bar,
+C-130H,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+C-130H,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+C-130H,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+C-130H,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+C-130H,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+C-130H,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+C-130H,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-100D,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-100D,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-100D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-100D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-100D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-100D,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-100D,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-104G,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-104G,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-104G,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-104G,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-104G,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-104G,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-104G,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-105D,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-105D,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-105D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-105D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-105D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-105D,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-105D,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-111F,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-111F,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-111F,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-111F,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-111F,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-111F,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-111F,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-15C,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-15C,gear,nose_wheel_radius,0.316,m,unsourced,,data/gear/F-15C.json#legs.0.wheel.radius,
+F-15C,gear,nose_wheel_width,0.156,m,unsourced,,data/gear/F-15C.json#legs.0.wheel.width,
+F-15C,gear,nose_retract_deg,"[92.5, -0.0, 0.0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-15C,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-15C,gear,nose_tyre_pressure,,bar,missing,,,
+F-15C,gear,main_wheel_radius,0.47,m,unsourced,,data/gear/F-15C.json#legs.1.wheel.radius,
+F-15C,gear,main_wheel_width,0.286,m,unsourced,,data/gear/F-15C.json#legs.1.wheel.width,
+F-15C,gear,main_retract_deg,"[86.15, 13.0, -90.0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-15C,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-15C,gear,main_tyre_pressure,,bar,missing,,,
+F-15C,gear,main_wheel_radius_reference,0.4381,m,published,Derco/Michelin F-15 轮胎页，https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/derco-aerospace/Michelin_Sell_Sheets.pdf#page=3,,F-15A/B/C/D 主轮 34.5×9.75-18，26 层级。程序现用 0.47，待改
+F-15C,gear,main_wheel_width_reference,0.2476,m,published,Derco/Michelin F-15 轮胎页，https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/derco-aerospace/Michelin_Sell_Sheets.pdf#page=3,,程序现用 0.286，待改
+F-15C,gear,nose_wheel_radius_reference,0.2794,m,published,Derco/Michelin F-15 轮胎页，https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/derco-aerospace/Michelin_Sell_Sheets.pdf#page=3,,前轮 22×6.6-10，表中列在 F-15 Desert 一栏。程序现用 0.316，待改
+F-15C,gear,nose_wheel_width_reference,0.1676,m,published,Derco/Michelin F-15 轮胎页，https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/derco-aerospace/Michelin_Sell_Sheets.pdf#page=3,,程序现用 0.156
+F-15C,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-15C,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-16C,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-16C,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-16C,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-16C,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-16C,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-16C,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-16C,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-14B,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-14B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-14B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-14B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-14B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-14B,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-14B,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-4E,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-4E,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-4E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-4E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-4E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-4E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-4E,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-5A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-5A,gear,nose_wheel_radius,0.228,m,unsourced,,data/gear/F-5A.json#legs.0.wheel.radius,
+F-5A,gear,nose_wheel_width,0.12768,m,unsourced,,data/gear/F-5A.json#legs.0.wheel.width,
+F-5A,gear,nose_retract_deg,"[101.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-5A,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-5A,gear,nose_tyre_pressure,,bar,missing,,,
+F-5A,gear,main_wheel_radius,0.33,m,unsourced,,data/gear/F-5A.json#legs.1.wheel.radius,
+F-5A,gear,main_wheel_width,0.2244,m,unsourced,,data/gear/F-5A.json#legs.1.wheel.width,
+F-5A,gear,main_retract_deg,"[3.44, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-5A,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-5A,gear,main_tyre_pressure,,bar,missing,,,
+F-5A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-5A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A-7E,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A-7E,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-7E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-7E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-7E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+A-7E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+A-7E,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A-4E,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A-4E,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-4E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-4E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-4E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+A-4E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+A-4E,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A-10A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A-10A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-10A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-10A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A-10A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+A-10A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+A-10A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+B-36J,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B-36J,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-36J,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-36J,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-36J,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+B-36J,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B-36J,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+B-47E,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B-47E,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-47E,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-47E,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-47E,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+B-47E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B-47E,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+B-52H,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B-52H,gear,nose_wheel_radius,0.7112,m,unsourced,,data/gear/B-52H.json#legs.0.wheel.radius,
+B-52H,gear,nose_wheel_width,0.4064,m,unsourced,,data/gear/B-52H.json#legs.0.wheel.width,
+B-52H,gear,nose_retract_deg,"[89.5, 15.32, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B-52H,gear,nose_oleo_stroke,0.449,m,unsourced,,data/gear/B-52H.json#legs.0.oleo.stroke_m,
+B-52H,gear,nose_tyre_pressure,17.24,bar,unsourced,,data/gear/B-52H.json#legs.0.oleo.tyre_bar,
+B-52H,gear,main_wheel_radius,0.7112,m,unsourced,,data/gear/B-52H.json#legs.1.wheel.radius,
+B-52H,gear,main_wheel_width,0.4064,m,unsourced,,data/gear/B-52H.json#legs.1.wheel.width,
+B-52H,gear,main_retract_deg,"[-89.5, 15.32, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B-52H,gear,main_oleo_stroke,0.449,m,unsourced,,data/gear/B-52H.json#legs.1.oleo.stroke_m,
+B-52H,gear,main_tyre_pressure,17.24,bar,unsourced,,data/gear/B-52H.json#legs.1.oleo.tyre_bar,
+B-1B,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B-1B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-1B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-1B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+B-1B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+B-1B,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B-1B,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+U-2S,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+U-2S,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+U-2S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+U-2S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+U-2S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+U-2S,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+U-2S,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+SR-71A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+SR-71A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SR-71A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SR-71A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SR-71A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+SR-71A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+SR-71A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-117A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-117A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-117A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-117A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-117A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-117A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-117A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-21bis,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-21bis,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-21bis,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-21bis,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-21bis,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-21bis,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-21bis,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Su-15TM,gear,retract_s,5.15,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Su-15TM,gear,nose_wheel_radius,0.31,m,unsourced,,data/gear/Su-15TM.json#legs.0.wheel.radius,
+Su-15TM,gear,nose_wheel_width,0.18,m,unsourced,,data/gear/Su-15TM.json#legs.0.wheel.width,
+Su-15TM,gear,nose_retract_deg,"[106.3, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Su-15TM,gear,nose_oleo_stroke,0.34,m,unsourced,,data/gear/Su-15TM.json#legs.0.oleo.stroke_m,
+Su-15TM,gear,nose_tyre_pressure,6.8,bar,unsourced,,data/gear/Su-15TM.json#legs.0.oleo.tyre_bar,
+Su-15TM,gear,main_wheel_radius,0.44,m,unsourced,,data/gear/Su-15TM.json#legs.1.wheel.radius,
+Su-15TM,gear,main_wheel_width,0.23,m,unsourced,,data/gear/Su-15TM.json#legs.1.wheel.width,
+Su-15TM,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Su-15TM,gear,main_oleo_stroke,0.346,m,unsourced,,data/gear/Su-15TM.json#legs.1.oleo.stroke_m,
+Su-15TM,gear,main_tyre_pressure,9.9,bar,unsourced,,data/gear/Su-15TM.json#legs.1.oleo.tyre_bar,
+Su-27S,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Su-27S,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-27S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-27S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-27S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-27S,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Su-27S,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-23MLD,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-23MLD,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-23MLD,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-23MLD,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-23MLD,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-23MLD,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-23MLD,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-25PD,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-25PD,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-25PD,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-25PD,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-25PD,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-25PD,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-25PD,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-31B,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-31B,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-31B,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-31B,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-31B,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-31B,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-31B,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-27K,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-27K,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-27K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-27K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-27K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-27K,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-27K,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-35S,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-35S,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-35S,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-35S,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-35S,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-35S,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-35S,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Tu-144D,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Tu-144D,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-144D,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-144D,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-144D,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-144D,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Tu-144D,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Tu-95MS,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Tu-95MS,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-95MS,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-95MS,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-95MS,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-95MS,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Tu-95MS,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Tu-22K,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Tu-22K,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22K,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Tu-22K,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Tu-22M3,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Tu-22M3,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22M3,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22M3,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22M3,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Tu-22M3,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Tu-22M3,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Mirage-2000C,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Mirage-2000C,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Mirage-2000C,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Mirage-2000C,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Mirage-2000C,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Mirage-2000C,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Mirage-2000C,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-CK-1A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-CK-1A,gear,nose_wheel_radius,0.203,m,unsourced,,data/gear/F-CK-1A.json#legs.0.wheel.radius,
+F-CK-1A,gear,nose_wheel_width,0.135,m,unsourced,,data/gear/F-CK-1A.json#legs.0.wheel.width,
+F-CK-1A,gear,nose_retract_deg,"[90, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-CK-1A,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-CK-1A,gear,nose_tyre_pressure,,bar,missing,,,
+F-CK-1A,gear,main_wheel_radius,0.317,m,unsourced,,data/gear/F-CK-1A.json#legs.1.wheel.radius,
+F-CK-1A,gear,main_wheel_width,0.191,m,unsourced,,data/gear/F-CK-1A.json#legs.1.wheel.width,
+F-CK-1A,gear,main_retract_deg,"[84, 5.2, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+F-CK-1A,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+F-CK-1A,gear,main_tyre_pressure,,bar,missing,,,
+F-CK-1A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-CK-1A,gear,static_compression,0.087,m,unsourced,,tools/aircraft.py:209,
+J-7G,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+J-7G,gear,nose_wheel_radius,0.245,m,unsourced,,data/gear/J-7G.json#legs.0.wheel.radius,
+J-7G,gear,nose_wheel_width,0.1372,m,unsourced,,data/gear/J-7G.json#legs.0.wheel.width,
+J-7G,gear,nose_retract_deg,"[94.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-7G,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-7G,gear,nose_tyre_pressure,,bar,missing,,,
+J-7G,gear,main_wheel_radius,0.335,m,unsourced,,data/gear/J-7G.json#legs.1.wheel.radius,
+J-7G,gear,main_wheel_width,0.21775,m,unsourced,,data/gear/J-7G.json#legs.1.wheel.width,
+J-7G,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-7G,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-7G,gear,main_tyre_pressure,,bar,missing,,,
+J-7G,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+J-7G,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+J-8I,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+J-8I,gear,nose_wheel_radius,0.259,m,unsourced,,data/gear/J-8I.json#legs.0.wheel.radius,
+J-8I,gear,nose_wheel_width,0.156,m,unsourced,,data/gear/J-8I.json#legs.0.wheel.width,
+J-8I,gear,nose_retract_deg,"[107, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-8I,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-8I,gear,nose_tyre_pressure,,bar,missing,,,
+J-8I,gear,main_wheel_radius,0.428,m,unsourced,,data/gear/J-8I.json#legs.1.wheel.radius,
+J-8I,gear,main_wheel_width,0.244,m,unsourced,,data/gear/J-8I.json#legs.1.wheel.width,
+J-8I,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-8I,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-8I,gear,main_tyre_pressure,,bar,missing,,,
+J-8I,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+J-8I,gear,static_compression,0.1,m,unsourced,,tools/aircraft.py:209,
+J-8II-PC,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+J-8II-PC,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+J-8II-PC,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+J-8II-PC,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+J-8II-PC,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+J-8II-PC,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+J-8II-PC,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+J-10A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+J-10A,gear,nose_wheel_radius,0.214,m,unsourced,,data/gear/J-10A.json#legs.0.wheel.radius,
+J-10A,gear,nose_wheel_width,0.112,m,unsourced,,data/gear/J-10A.json#legs.0.wheel.width,
+J-10A,gear,nose_retract_deg,"[-86.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-10A,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-10A,gear,nose_tyre_pressure,,bar,missing,,,
+J-10A,gear,main_wheel_radius,0.371,m,unsourced,,data/gear/J-10A.json#legs.1.wheel.radius,
+J-10A,gear,main_wheel_width,0.213,m,unsourced,,data/gear/J-10A.json#legs.1.wheel.width,
+J-10A,gear,main_retract_deg,"[83.5, 55, -90]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-10A,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-10A,gear,main_tyre_pressure,,bar,missing,,,
+J-10A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+J-10A,gear,static_compression,0.107,m,unsourced,,tools/aircraft.py:209,
+J-12,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+J-12,gear,nose_wheel_radius,0.202,m,unsourced,,data/gear/J-12.json#legs.0.wheel.radius,
+J-12,gear,nose_wheel_width,0.125,m,unsourced,,data/gear/J-12.json#legs.0.wheel.width,
+J-12,gear,nose_retract_deg,"[106.9, -0.0, 0.0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-12,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-12,gear,nose_tyre_pressure,,bar,missing,,,
+J-12,gear,main_wheel_radius,0.256,m,unsourced,,data/gear/J-12.json#legs.1.wheel.radius,
+J-12,gear,main_wheel_width,0.174,m,unsourced,,data/gear/J-12.json#legs.1.wheel.width,
+J-12,gear,main_retract_deg,"[0.0, 90.0, 0.0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+J-12,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+J-12,gear,main_tyre_pressure,,bar,missing,,,
+J-12,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+J-12,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Q-5A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Q-5A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Q-5A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Q-5A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Q-5A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Q-5A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Q-5A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+JH-7A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+JH-7A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+JH-7A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+JH-7A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+JH-7A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+JH-7A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+JH-7A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+H-5,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+H-5,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-5,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-5,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-5,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+H-5,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+H-5,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+H-6K,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+H-6K,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-6K,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-6K,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+H-6K,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+H-6K,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+H-6K,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+H-6N,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+H-6N,gear,nose_wheel_radius,0.45,m,unsourced,,data/gear/H-6N.json#legs.0.wheel.radius,
+H-6N,gear,nose_wheel_width,0.275,m,unsourced,,data/gear/H-6N.json#legs.0.wheel.width,
+H-6N,gear,nose_retract_deg,"[-82.6, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+H-6N,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+H-6N,gear,nose_tyre_pressure,,bar,missing,,,
+H-6N,gear,main_wheel_radius,0.55,m,unsourced,,data/gear/H-6N.json#legs.1.wheel.radius,
+H-6N,gear,main_wheel_width,0.33,m,unsourced,,data/gear/H-6N.json#legs.1.wheel.width,
+H-6N,gear,main_retract_deg,"[-73.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+H-6N,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+H-6N,gear,main_tyre_pressure,,bar,missing,,,
+H-6N,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+H-6N,gear,static_compression,0.133,m,unsourced,,tools/aircraft.py:209,
+SH-5,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+SH-5,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SH-5,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SH-5,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+SH-5,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+SH-5,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+SH-5,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+A380-841,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+A380-841,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A380-841,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A380-841,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+A380-841,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+A380-841,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+A380-841,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+B737-200,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+B737-200,gear,nose_wheel_radius,0.305,m,unsourced,,data/gear/B737-200.json#legs.0.wheel.radius,
+B737-200,gear,nose_wheel_width,0.197,m,unsourced,,data/gear/B737-200.json#legs.0.wheel.width,
+B737-200,gear,nose_retract_deg,"[90, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B737-200,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+B737-200,gear,nose_tyre_pressure,,bar,missing,,,
+B737-200,gear,main_wheel_radius,0.508,m,unsourced,,data/gear/B737-200.json#legs.1.wheel.radius,
+B737-200,gear,main_wheel_width,0.368,m,unsourced,,data/gear/B737-200.json#legs.1.wheel.width,
+B737-200,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+B737-200,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+B737-200,gear,main_tyre_pressure,,bar,missing,,,
+B737-200,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+B737-200,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+F-2A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+F-2A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-2A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-2A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+F-2A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+F-2A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+F-2A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Su-17M4,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Su-17M4,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-17M4,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-17M4,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-17M4,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-17M4,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Su-17M4,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Su-22M4,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Su-22M4,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-22M4,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-22M4,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-22M4,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+Su-22M4,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Su-22M4,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+MiG-29M,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+MiG-29M,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-29M,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-29M,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-29M,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+MiG-29M,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+MiG-29M,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+FA-18A,gear,retract_s,4.7,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+FA-18A,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+FA-18A,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+FA-18A,gear,oleo_stroke,,m,missing,,,没有逐型起落架表，外形由通用部件生成
+FA-18A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
+FA-18A,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+FA-18A,gear,static_compression,0.112,m,shared,tools/aircraft.py 默认值,tools/aircraft.py:209,
+Trident-1E,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Trident-1E,gear,nose_wheel_radius,0.344,m,unsourced,,data/gear/Trident-1E.json#legs.0.wheel.radius,
+Trident-1E,gear,nose_wheel_width,0.195,m,unsourced,,data/gear/Trident-1E.json#legs.0.wheel.width,
+Trident-1E,gear,nose_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Trident-1E,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+Trident-1E,gear,nose_tyre_pressure,,bar,missing,,,
+Trident-1E,gear,main_wheel_radius,0.4445,m,unsourced,,data/gear/Trident-1E.json#legs.1.wheel.radius,
+Trident-1E,gear,main_wheel_width,0.267,m,unsourced,,data/gear/Trident-1E.json#legs.1.wheel.width,
+Trident-1E,gear,main_retract_deg,"[0, 90, -90]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Trident-1E,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+Trident-1E,gear,main_tyre_pressure,,bar,missing,,,
+Trident-1E,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Trident-1E,gear,static_compression,0.156,m,unsourced,,tools/aircraft.py:209,
+Tu-154,gear,retract_s,7.4,s,shared,tools/fleet.py 默认值，战斗机 4.7，大型机 7.4,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Tu-154,gear,nose_wheel_radius,0.4,m,unsourced,,data/gear/Tu-154.json#legs.0.wheel.radius,
+Tu-154,gear,nose_wheel_width,0.225,m,unsourced,,data/gear/Tu-154.json#legs.0.wheel.width,
+Tu-154,gear,nose_retract_deg,"[-86.3, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Tu-154,gear,nose_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+Tu-154,gear,nose_tyre_pressure,,bar,missing,,,
+Tu-154,gear,main_wheel_radius,0.465,m,unsourced,,data/gear/Tu-154.json#legs.1.wheel.radius,
+Tu-154,gear,main_wheel_width,0.305,m,unsourced,,data/gear/Tu-154.json#legs.1.wheel.width,
+Tu-154,gear,main_retract_deg,"[-75.5, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Tu-154,gear,main_oleo_stroke,,m,missing,,,没有逐型缓冲支柱，用线性弹簧加固定阻尼系数
+Tu-154,gear,main_tyre_pressure,,bar,missing,,,
+Tu-154,gear,linear_damping_factor,1.28,1,shared,tools/aircraft.py 的线性支柱公式，阻尼等于 1.28√(质量×刚度),tools/aircraft.py:241,等效阻尼比 0.64
+Tu-154,gear,static_compression,0.129,m,unsourced,,tools/aircraft.py:209,
+Lightning-F6,gear,retract_s,5.7,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Lightning-F6,gear,nose_wheel_radius,0.273,m,unsourced,,data/gear/Lightning-F6.json#legs.0.wheel.radius,
+Lightning-F6,gear,nose_wheel_width,0.147,m,unsourced,,data/gear/Lightning-F6.json#legs.0.wheel.width,
+Lightning-F6,gear,nose_retract_deg,"[105.29, 0.0, 0.0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Lightning-F6,gear,nose_oleo_stroke,0.233,m,unsourced,,data/gear/Lightning-F6.json#legs.0.oleo.stroke_m,
+Lightning-F6,gear,nose_tyre_pressure,8.9,bar,unsourced,,data/gear/Lightning-F6.json#legs.0.oleo.tyre_bar,
+Lightning-F6,gear,main_wheel_radius,0.432,m,unsourced,,data/gear/Lightning-F6.json#legs.1.wheel.radius,
+Lightning-F6,gear,main_wheel_width,0.159,m,unsourced,,data/gear/Lightning-F6.json#legs.1.wheel.width,
+Lightning-F6,gear,main_retract_deg,"[-83.877, -36.64, 80.61]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Lightning-F6,gear,main_oleo_stroke,0.279,m,unsourced,,data/gear/Lightning-F6.json#legs.1.oleo.stroke_m,
+Lightning-F6,gear,main_tyre_pressure,15.1,bar,unsourced,,data/gear/Lightning-F6.json#legs.1.oleo.tyre_bar,
+Mirage-2000-5,gear,retract_s,5.2,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+Mirage-2000-5,gear,nose_wheel_radius,0.205,m,unsourced,,data/gear/Mirage-2000-5.json#legs.0.wheel.radius,
+Mirage-2000-5,gear,nose_wheel_width,0.127,m,unsourced,,data/gear/Mirage-2000-5.json#legs.0.wheel.width,
+Mirage-2000-5,gear,nose_retract_deg,"[-84.2, 0.0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Mirage-2000-5,gear,nose_oleo_stroke,0.243,m,unsourced,,data/gear/Mirage-2000-5.json#legs.0.oleo.stroke_m,
+Mirage-2000-5,gear,nose_tyre_pressure,7.5,bar,unsourced,,data/gear/Mirage-2000-5.json#legs.0.oleo.tyre_bar,
+Mirage-2000-5,gear,main_wheel_radius,0.379,m,unsourced,,data/gear/Mirage-2000-5.json#legs.1.wheel.radius,
+Mirage-2000-5,gear,main_wheel_width,0.191,m,unsourced,,data/gear/Mirage-2000-5.json#legs.1.wheel.width,
+Mirage-2000-5,gear,main_retract_deg,"[0, 87.31, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+Mirage-2000-5,gear,main_oleo_stroke,0.28,m,unsourced,,data/gear/Mirage-2000-5.json#legs.1.oleo.stroke_m,
+Mirage-2000-5,gear,main_tyre_pressure,12.6,bar,unsourced,,data/gear/Mirage-2000-5.json#legs.1.oleo.tyre_bar,
+An-22,gear,retract_s,8.6,s,unsourced,,data/fleet.json#gear_time_s,收起和放下共用一个时间
+An-22,gear,nose_wheel_radius,0.725,m,unsourced,,data/gear/An-22.json#legs.0.wheel.radius,
+An-22,gear,nose_wheel_width,0.58,m,unsourced,,data/gear/An-22.json#legs.0.wheel.width,
+An-22,gear,nose_retract_deg,"[-84.3, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+An-22,gear,nose_oleo_stroke,0.527,m,unsourced,,data/gear/An-22.json#legs.0.oleo.stroke_m,
+An-22,gear,nose_tyre_pressure,4.91,bar,unsourced,,data/gear/An-22.json#legs.0.oleo.tyre_bar,
+An-22,gear,main_wheel_radius,0.875,m,unsourced,,data/gear/An-22.json#legs.1.wheel.radius,
+An-22,gear,main_wheel_width,0.73,m,unsourced,,data/gear/An-22.json#legs.1.wheel.width,
+An-22,gear,main_retract_deg,"[95.4, 0, 0]",deg,unsourced,,tools/gear.py:241,依次为前后摆、侧摆、扭转
+An-22,gear,main_oleo_stroke,0.561,m,unsourced,,data/gear/An-22.json#legs.1.oleo.stroke_m,
+An-22,gear,main_tyre_pressure,4.91,bar,unsourced,,data/gear/An-22.json#legs.1.oleo.tyre_bar,

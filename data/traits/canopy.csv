@@ -1,0 +1,183 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+F-20,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+F-20,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+F-20,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+F-20,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+F-20,canopy,drive,,,missing,,,
+F-5E,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+F-5E,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+F-5E,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+F-5E,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+F-5E,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+F-5E,canopy,drive,,,missing,,,
+MiG-29A,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+MiG-29A,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+MiG-29A,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+MiG-29A,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+MiG-29A,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+MiG-29A,canopy,drive,pneumatic,,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 32 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,,后铰链，气动开合。滑行位抬起约 2 英寸，滑行位限速 16 kt
+F-100D,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-100D,canopy,motion,,,missing,,,
+F-100D,canopy,drive,,,missing,,,
+F-104G,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-104G,canopy,motion,,,missing,,,
+F-104G,canopy,drive,,,missing,,,
+F-105D,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-105D,canopy,motion,,,missing,,,
+F-105D,canopy,drive,,,missing,,,
+F-111F,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-111F,canopy,motion,,,missing,,,
+F-111F,canopy,drive,,,missing,,,
+F-15C,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+F-15C,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+F-15C,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+F-15C,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+F-15C,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+F-15C,canopy,drive,,,missing,,,
+F-16C,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-16C,canopy,motion,,,missing,,,
+F-16C,canopy,drive,,,missing,,,
+F-14B,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-14B,canopy,motion,,,missing,,,
+F-14B,canopy,drive,,,missing,,,
+F-4E,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-4E,canopy,motion,,,missing,,,
+F-4E,canopy,drive,,,missing,,,
+F-5A,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+F-5A,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+F-5A,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+F-5A,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+F-5A,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+F-5A,canopy,drive,,,missing,,,
+A-7E,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+A-7E,canopy,motion,,,missing,,,
+A-7E,canopy,drive,,,missing,,,
+A-4E,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+A-4E,canopy,motion,,,missing,,,
+A-4E,canopy,drive,,,missing,,,
+A-10A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+A-10A,canopy,motion,,,missing,,,
+A-10A,canopy,drive,,,missing,,,
+B-52H,canopy,motion,lift_then_tilt,,unsourced,,native/panel.gd:556,
+B-52H,canopy,guide_travel,"[-0.154, 0.763, 0.135]",m,unsourced,,native/panel.gd:556,右、上、后
+B-52H,canopy,open_angle,-11.1154,deg,unsourced,,native/panel.gd:556,
+B-52H,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+B-52H,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+B-52H,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+B-52H,canopy,drive,,,missing,,,
+U-2S,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+U-2S,canopy,motion,,,missing,,,
+U-2S,canopy,drive,,,missing,,,
+SR-71A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+SR-71A,canopy,motion,,,missing,,,
+SR-71A,canopy,drive,,,missing,,,
+F-117A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-117A,canopy,motion,,,missing,,,
+F-117A,canopy,drive,,,missing,,,
+MiG-21bis,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-21bis,canopy,motion,,,missing,,,
+MiG-21bis,canopy,drive,,,missing,,,
+Su-15TM,canopy,motion,slide,,unsourced,,native/panel.gd:556,
+Su-15TM,canopy,guide_travel,"[0, 0.168, 1.097]",m,unsourced,,native/panel.gd:556,右、上、后
+Su-15TM,canopy,open_angle,0.0,deg,unsourced,,native/panel.gd:556,
+Su-15TM,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+Su-15TM,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+Su-15TM,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+Su-15TM,canopy,drive,,,missing,,,
+Su-27S,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+Su-27S,canopy,motion,,,missing,,,
+Su-27S,canopy,drive,,,missing,,,
+MiG-23MLD,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-23MLD,canopy,motion,,,missing,,,
+MiG-23MLD,canopy,drive,,,missing,,,
+MiG-25PD,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-25PD,canopy,motion,,,missing,,,
+MiG-25PD,canopy,drive,,,missing,,,
+MiG-31B,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-31B,canopy,motion,,,missing,,,
+MiG-31B,canopy,drive,,,missing,,,
+MiG-27K,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-27K,canopy,motion,,,missing,,,
+MiG-27K,canopy,drive,,,missing,,,
+MiG-35S,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-35S,canopy,motion,,,missing,,,
+MiG-35S,canopy,drive,,,missing,,,
+Mirage-2000C,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+Mirage-2000C,canopy,motion,,,missing,,,
+Mirage-2000C,canopy,drive,,,missing,,,
+F-CK-1A,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+F-CK-1A,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+F-CK-1A,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+F-CK-1A,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+F-CK-1A,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+F-CK-1A,canopy,drive,,,missing,,,
+J-7G,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+J-7G,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+J-7G,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+J-7G,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+J-7G,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+J-7G,canopy,drive,,,missing,,,
+J-8I,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+J-8I,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+J-8I,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+J-8I,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+J-8I,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+J-8I,canopy,drive,,,missing,,,
+J-8II-PC,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+J-8II-PC,canopy,motion,,,missing,,,
+J-8II-PC,canopy,drive,,,missing,,,
+J-10A,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+J-10A,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+J-10A,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+J-10A,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+J-10A,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+J-10A,canopy,drive,,,missing,,,
+J-12,canopy,motion,aft_hinge,,shared,全部后铰链舱盖用同一段程序,native/panel.gd:561,
+J-12,canopy,open_angle,41.253,deg,shared,程序常数 0.72 rad,native/panel.gd:561,
+J-12,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+J-12,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+J-12,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+J-12,canopy,drive,,,missing,,,
+Q-5A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+Q-5A,canopy,motion,,,missing,,,
+Q-5A,canopy,drive,,,missing,,,
+JH-7A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+JH-7A,canopy,motion,,,missing,,,
+JH-7A,canopy,drive,,,missing,,,
+H-6N,canopy,motion,lift_then_tilt,,unsourced,,native/panel.gd:556,
+H-6N,canopy,guide_travel,"[0, 0.49, 0]",m,unsourced,,native/panel.gd:556,右、上、后
+H-6N,canopy,open_angle,36.6693,deg,unsourced,,native/panel.gd:556,
+H-6N,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+H-6N,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+H-6N,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+H-6N,canopy,drive,,,missing,,,
+F-2A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+F-2A,canopy,motion,,,missing,,,
+F-2A,canopy,drive,,,missing,,,
+Su-17M4,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+Su-17M4,canopy,motion,,,missing,,,
+Su-17M4,canopy,drive,,,missing,,,
+Su-22M4,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+Su-22M4,canopy,motion,,,missing,,,
+Su-22M4,canopy,drive,,,missing,,,
+MiG-29M,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+MiG-29M,canopy,motion,,,missing,,,
+MiG-29M,canopy,drive,,,missing,,,
+FA-18A,canopy,open_angle,,deg,missing,,,AI 机没有活动舱盖
+FA-18A,canopy,motion,,,missing,,,
+FA-18A,canopy,drive,,,missing,,,
+Lightning-F6,canopy,motion,lift_then_tilt,,unsourced,,native/panel.gd:556,
+Lightning-F6,canopy,guide_travel,"[0, 0.182, 0.008]",m,unsourced,,native/panel.gd:556,右、上、后
+Lightning-F6,canopy,open_angle,44.9199,deg,unsourced,,native/panel.gd:556,
+Lightning-F6,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+Lightning-F6,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+Lightning-F6,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+Lightning-F6,canopy,drive,,,missing,,,
+Mirage-2000-5,canopy,motion,lift_then_tilt,,unsourced,,native/panel.gd:556,
+Mirage-2000-5,canopy,guide_travel,"[0, 0.143, -0.013]",m,unsourced,,native/panel.gd:556,右、上、后
+Mirage-2000-5,canopy,open_angle,46.4669,deg,unsourced,,native/panel.gd:556,
+Mirage-2000-5,canopy,open_rate,0.224,1/s,shared,程序常数，全开约 4.5 s,src/flight.cpp:505,
+Mirage-2000-5,canopy,auto_close_speed,15,m/s,shared,程序常数,src/flight.cpp:506,
+Mirage-2000-5,canopy,jettison_velocity,"[0, 10.1, 3.03]",m/s,shared,程序常数,src/escape.cpp:154,右、上、后
+Mirage-2000-5,canopy,drive,,,missing,,,

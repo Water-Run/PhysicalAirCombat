@@ -1,0 +1,97 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,stores,default_loadout,aim7 aim7 aim9m aim9m none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+F-20,stores,station_0_1,"[-2.537, -0.69, 0.963]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+F-20,stores,station_2_3,"[-4.175, -0.176, 1.291]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+F-20,stores,station_4_5,"[-3.182, -0.535, 1.206]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+F-5E,stores,default_loadout,aim9l aim9l aim9m aim9m none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+F-5E,stores,station_0_1,"[-1.754, -0.535, 0.651]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+F-5E,stores,station_2_3,"[-4.201, -0.142, 1.022]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+F-5E,stores,station_4_5,"[-2.734, -0.486, 1.15]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+MiG-29A,stores,default_loadout,r27 r27 r73 r73 r73 r73,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+MiG-29A,stores,station_0_1,"[-2.876, -0.527, 0.498]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+MiG-29A,stores,station_2_3,"[-3.867, -0.419, 1.207]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+MiG-29A,stores,station_4_5,"[-4.794, -0.519, 1.774]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+F-100D,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-104G,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-105D,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-111F,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-15C,stores,default_loadout,aim120 aim120 aim9m aim9m aim120 aim120 aim120 aim120,,fitted,6 枚 AIM-120 加 2 枚 AIM-9，https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/,src/stores.cpp:215,按挂点编号 0 至 7。现为 AIM-120A，按 U1095 之后的要求改用 B/C
+F-15C,stores,station_0_1,"[-2.871, -0.629, 0.348]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+F-15C,stores,station_2_3,"[-3.537, -0.619, 0.348]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+F-15C,stores,station_4_5,"[-1.458, -0.671, 3.794]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+F-15C,stores,station_6_7,"[-2.042, -0.951, -2.004]",m,unsourced,,data/fleet.json#stations.6,左侧坐标，右侧对称
+F-16C,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-14B,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-4E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-5A,stores,default_loadout,none none aim9b aim9b none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+F-5A,stores,station_0_1,"[-2.306, -0.539, 0.677]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+F-5A,stores,station_2_3,"[-3.974, -0.191, 0.761]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+F-5A,stores,station_4_5,"[-3.012, -0.474, 0.968]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+A-7E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+A-4E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+A-10A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+B-36J,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+B-47E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+B-52H,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+B-1B,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+U-2S,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+SR-71A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-117A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-21bis,stores,default_loadout,r3s r3s none none none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+MiG-21bis,stores,station_0_1,"[-1.366414, -0.48, 0.36]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+MiG-21bis,stores,station_2_3,"[-2.410898, -0.38, 1.13]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+MiG-21bis,stores,station_4_5,"[-2.961756, -0.31, 1.66]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+Su-15TM,stores,default_loadout,r60 r60 none none none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+Su-15TM,stores,station_0_1,"[-1.557, -0.557, -0.826]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+Su-15TM,stores,station_2_3,"[-3.059, -0.497, 1.581]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+Su-15TM,stores,station_4_5,"[-0.312, -1.156, -0.408]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+Su-27S,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-23MLD,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-25PD,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-31B,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-27K,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-35S,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Tu-95MS,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Tu-22K,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Tu-22M3,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Mirage-2000C,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-CK-1A,stores,default_loadout,none none none none tc1 tc1 tc2 tc2,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 7。
+F-CK-1A,stores,station_0_1,"[-2.115, -0.678, 0.374]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+F-CK-1A,stores,station_2_3,"[-3.218, -0.321, 0.804]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+F-CK-1A,stores,station_4_5,"[-4.861, 0.048, 0.982]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+F-CK-1A,stores,station_6_7,"[0.0, -0.868, -1.876]",m,unsourced,,data/fleet.json#stations.6,机身中线
+J-7G,stores,default_loadout,pl8 pl8 pl5e pl5e none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+J-7G,stores,station_0_1,"[-1.873, -0.748, 0.489]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+J-7G,stores,station_2_3,"[-3.139, -0.704, 1.669]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+J-7G,stores,station_4_5,"[-2.542, -0.656, 1.313]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+J-8I,stores,default_loadout,pl2 pl2 pl2 pl2 none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+J-8I,stores,station_0_1,"[-2.548, -0.523, 1.592]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+J-8I,stores,station_2_3,"[-3.561, -0.504, 2.6]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+J-8I,stores,station_4_5,"[-4.22, -0.398, 3.391]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+J-8II-PC,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+J-10A,stores,default_loadout,none none pl12 pl12 pl8 pl8,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+J-10A,stores,station_0_1,"[-2.38, -0.947, 1.43]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+J-10A,stores,station_2_3,"[-3.56, -0.732, 2.16]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+J-10A,stores,station_4_5,"[-4.383, -0.731, 2.86]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+J-12,stores,default_loadout,pl2 pl2 none none none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。PL-2 为代用品
+J-12,stores,station_0_1,"[-1.978, -0.645, 0.903]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+J-12,stores,station_2_3,"[-2.4237040000000003, -0.38, 1.13]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+J-12,stores,station_4_5,"[-2.977488, -0.31, 1.66]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
+Q-5A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+JH-7A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+H-5,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+H-6K,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+H-6N,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+F-2A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Su-17M4,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Su-22M4,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+MiG-29M,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+FA-18A,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
+Lightning-F6,stores,default_loadout,red_top_training red_top_training none none none none,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。训练弹
+Lightning-F6,stores,station_0_1,"[-1.016, -0.705, -2.455]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+Lightning-F6,stores,station_2_3,"[0.0, 0.0, 0.0]",m,unsourced,,data/fleet.json#stations.2,机身中线
+Lightning-F6,stores,station_4_5,"[0.0, 0.0, 0.0]",m,unsourced,,data/fleet.json#stations.4,机身中线
+Mirage-2000-5,stores,default_loadout,none none mica mica mica mica,,unsourced,,src/stores.cpp:215,按挂点编号 0 至 5。
+Mirage-2000-5,stores,station_0_1,"[-2.742, -1.054, 2.331]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
+Mirage-2000-5,stores,station_2_3,"[-0.639, -1.119, -1.627]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
+Mirage-2000-5,stores,station_4_5,"[-0.588, -1.038, 3.292]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
