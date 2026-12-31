@@ -210,10 +210,59 @@ def encode(h):
     return payload.tobytes()
 
 
+def patch(keys):
+    """Rebuild the named tiles of the installed atlas and keep every other page.
+
+    A moved runway only changes the grading of the tiles around it. Pages
+    share their edges, and the tile to the west or south owns them.
+    """
+    from civic_geometry import tile
+    target = DEST/"strait.acd"
+    data = target.read_bytes()
+    nx,ny = EAST-WEST,NORTH-SOUTH
+    head = struct.pack("<4s6H",b"ACD1",WEST,SOUTH,nx,ny,R,L)
+    if not data.startswith(head):
+        raise ValueError("The installed atlas has another extent")
+    start = len(head)+4*(nx*ny+1)
+    offsets = np.frombuffer(data,"<u4",nx*ny+1,len(head))
+    overview = np.frombuffer(data,"<i2",(L*ny+1)*(L*nx+1),start).reshape(L*ny+1,L*nx+1).copy()
+    pages = [data[a:b] for a,b in zip(offsets,offsets[1:])]
+    known = {line.split()[1]:line.split()[0] for line in (DEST/"source.sha256").read_text("ascii").splitlines()}
+    rebuilt = {}
+    for lat,lon in sorted((int(k[1:3]),int(k[4:7])) for k in keys):
+        path,digest = fetch((lon,lat))
+        if known[path.name]!=digest:
+            raise ValueError("Upstream elevations changed "+path.name)
+        h = grid(path,lon,lat)
+        if lon>WEST: h[:,0] = rebuilt.get((lat,lon-1),tile(lat,lon-1))[:,-1]
+        if lat>SOUTH: h[0,:] = rebuilt.get((lat-1,lon),tile(lat-1,lon))[-1,:]
+        rebuilt[lat,lon] = h
+        x,y = L*(lon-WEST),L*(lat-SOUTH)
+        overview[y:y+L+1,x:x+L+1] = h[::R//L,::R//L]
+        i = (lat-SOUTH)*nx+lon-WEST
+        before = tile(lat,lon)
+        pages[i] = encode(h)
+        print(path.name,"samples changed",int((h!=before).sum()),"by",int((h.astype(int)-before).min()),"to",int((h.astype(int)-before).max()),"m")
+    # A neighbour to the east or north copies these edges. Refuse to leave a step.
+    for (lat,lon),h in rebuilt.items():
+        for key,mine,theirs in (((lat,lon+1),h[:,-1],0),((lat+1,lon),h[-1,:],1)):
+            if key in rebuilt or not (SOUTH<=key[0]<NORTH and WEST<=key[1]<EAST): continue
+            other = tile(*key)
+            if not np.array_equal(mine,other[:,0] if theirs==0 else other[0,:]):
+                raise ValueError(f"Also rebuild N{key[0]:02}E{key[1]:03}")
+    size = start+overview.nbytes+np.cumsum([0,*map(len,pages)])
+    target.write_bytes(head+np.asarray(size,dtype="<u4").tobytes()+overview.tobytes()+b"".join(pages))
+    print(target.stat().st_size,"bytes",sha256(target.read_bytes()).hexdigest())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--update-hashes",action="store_true",help="record a new upstream revision")
+    p.add_argument("--tiles",nargs="+",metavar="N26E119",help="rebuild only these tiles of the installed atlas")
     args = p.parse_args()
+    if args.tiles:
+        patch(args.tiles)
+        return
     CACHE.mkdir(parents=True, exist_ok=True)
     DEST.mkdir(parents=True, exist_ok=True)
     pending = [(lon,lat) for lat in range(SOUTH,NORTH) for lon in range(WEST,EAST)]

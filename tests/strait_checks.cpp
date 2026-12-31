@@ -318,6 +318,40 @@ void shoreline_tracks(Scenery& scene,Terrain& terrain){
     crossing(pier,SolidKind::rail_pier,{-3.,0.,0.},{3.,0.,0.});
 }
 
+// A new runway grade once left 730 houses floating or buried by up to two
+// metres. tools/city_regrade.py moves what stands on changed ground.
+void houses(const std::string& root){
+    Terrain terrain(root+"/terrain/strait.acd");
+    const auto index=Json::parse(std::ifstream(root+"/city/districts.json"));
+    unsigned total=0,above=0,below=0;
+    double highest=0.,lowest=0.;
+    for(const auto& district:index){
+        std::ifstream file(root+"/city/"+district.at("key").get<std::string>()+".blocks",std::ios::binary);
+        require(get<std::array<char,4>>(file)==std::array{'B','L','0','1'},"Invalid district blocks");
+        const auto n=get<unsigned>(file);
+        const auto [lon,lat,east,north]=get<std::array<double,4>>(file);
+        std::vector<std::array<float,10>> rows(n);
+        file.read(reinterpret_cast<char*>(rows.data()),std::streamsize(n*sizeof(rows[0])));
+        require(bool(file),"Truncated district blocks");
+        for(const auto& row:rows){
+            if(row[9]>=2.f)continue; // Road decks and piers.
+            const double gap=row[2]-terrain.surface(lat-row[1]/north,lon+row[0]/east);
+            ++total;
+            above+=gap>.11;
+            below+=gap< -.11;
+            highest=std::max(highest,gap);
+            lowest=std::min(lowest,gap);
+        }
+    }
+    std::cout<<"houses="<<total<<" above ground="<<above<<" up to "<<highest
+             <<" m, below="<<below<<" down to "<<lowest<<" m\n";
+    // Along the coast the sea mask and the shore grades were revised after the
+    // houses had been fitted: 3,969 stand too high and 24,039 too low. Both
+    // numbers may only fall. A forgotten runway grade adds several hundred.
+    require(total>6000000 && above<=4000 && highest<3.7,"Houses float above the ground");
+    require(below<=24100 && lowest> -3.6,"Houses are buried");
+}
+
 void railways(const std::string& root){
     auto file=undivided_rails(root+"/city/");
     const auto pages=records(file,"RR02");
@@ -744,6 +778,7 @@ int main(int argc,char** argv){
         reclaimed(argv[1]);
         water(argv[1]);
         islands(argv[1]);
+        houses(argv[1]);
         railways(argv[1]);
         road_fittings(argv[1]);
         bridge_profiles(argv[1]);

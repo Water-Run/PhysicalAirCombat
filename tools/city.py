@@ -155,9 +155,10 @@ def surface(catalog):
     occupied=burn((polygon(p,holes),255) for p,holes,*_ in catalog["buildings"])
     exclude=burn((polygon(p,holes),255) for p,holes in catalog["restricted"]) if catalog["restricted"] else np.zeros_like(urban)
     # A broad scenery cut-out reserves room for the original airfield layout.
-    x,z=xy(119.301,26.002)
+    home=next(f for f in json.loads((ROOT/"data/airfields.json").read_text("utf8")) if f["id"]=="YIXU")
+    x,z=xy(home["lon"],home["lat"])
     if abs(x)<HALF_W+3400 and abs(z)<HALF_H+3400:
-        r=math.radians(80.)
+        r=math.radians(home["heading"])
         ex,ez=np.arange(W,dtype=np.float32)*CELL-HALF_W-x,np.arange(H,dtype=np.float32)*CELL-HALF_H-z
         for start in range(0,H,128):
             v=ez[start:start+128,None]

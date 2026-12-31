@@ -19,7 +19,7 @@ from rasterio.transform import from_bounds
 
 from civic_geometry import scales
 from road_corridors import GRID, PITCH, rails, roads
-from strait_pages import WIDTH,HEIGHT,WEST,SOUTH,CITY,ROOT,Pages
+from strait_pages import WIDTH,HEIGHT,WEST,SOUTH,CITY,ROOT,Pages,Reader
 
 DIV,EDGE = 8,1024
 SX,SY = WIDTH*DIV,HEIGHT*DIV
@@ -133,16 +133,28 @@ def reserve(pieces, bounds):
                 pieces[i,j].append(np.clip(np.floor(local*EDGE),0,EDGE-1).astype(np.int16))
 
 
-def build(dst):
+def build(dst, only=None):
+    """All pages, or the pages in only on top of the installed archive."""
     pages = Pages(b"TF01",EDGE,1,DIV)
     masks = cutouts()
     registers = json.loads((CITY/"districts.json").read_text("utf8"))
+    if only:
+        present = Reader(CITY/"tree-clearance.grid")
+        pages.data = [present.data[a:b] for a,b in zip(present.offsets,present.offsets[1:])]
+        for i,j in only:pages.data[j*pages.columns+i] = b""
+        west,south = min(i for i,_ in only),min(j for _,j in only)
+        east,north = max(i for i,_ in only)+1,max(j for _,j in only)+1
+        # A mesh page can overhang its district by two kilometres.
+        registers = [r for r in registers if
+                     west-.1<(r["lon"]-WEST)*DIV+r["width"]/100000*DIV*.5 and (r["lon"]-WEST)*DIV-r["width"]/100000*DIV*.5<east+.1 and
+                     south-.1<(r["lat"]-SOUTH)*DIV+r["height"]/110000*DIV*.5 and (r["lat"]-SOUTH)*DIV-r["height"]/110000*DIV*.5<north+.1]
     pieces = defaultdict(list)
     for record in registers:
         reserve(pieces,lots(record))
     for chunks in transport(registers):
         reserve(pieces,chunks)
     for i,j in sorted(set(masks)|set(pieces)):
+        if only and (i,j) not in only:continue
         tile = np.zeros((EDGE,EDGE),np.uint8)
         if (i,j) in pieces:
             # Rectangle additions via the four corners of a difference
@@ -164,8 +176,12 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output",type=Path,default=CITY/"tree-clearance.grid")
     cli.add_argument("--check",action="store_true")
+    cli.add_argument("--around",type=float,nargs=2,metavar=("LON","LAT"),help="rebuild only the pages within 0.05 degrees")
     args = cli.parse_args()
-    if args.check:
+    if args.around:
+        lon,lat = args.around
+        build(args.output,{(floor((lon+a-WEST)*DIV),floor((lat+b-SOUTH)*DIV)) for a in (-.05,.05) for b in (-.05,.05)})
+    elif args.check:
         with tempfile.TemporaryDirectory() as folder:
             compare = Path(folder)/"tree-clearance.grid"
             build(compare)

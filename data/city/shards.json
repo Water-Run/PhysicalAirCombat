@@ -87,7 +87,7 @@
     {
      "bytes": 9914276,
      "file": "shards/bridges.E118N25.batches",
-     "sha256": "b9f4c013ea2cc696df9df1a04367aeb02b79482b7b705dd7632b32745541b390"
+     "sha256": "2501325d722d4b5342829d9749e6bdef5ce055b4a42cccef7f4c83b445bc1e16"
     },
     {
      "bytes": 3694004,
@@ -140,7 +140,7 @@
      "sha256": "72bbfa9c045f51196b2e93eb9a30f89c05a280e26c0700d6aaf5fa5252fcad3b"
     }
    ],
-   "sha256": "983d5f9a3686266b1b780f431752b128d7ba7a3d14e7d9f8e0de3d7fb7644b9f"
+   "sha256": "9f11c1e57af0d75b6763778a3abd09ad9628b8ed4d65015fcfbbfc89776ab0b1"
   },
   "communities.lmk": {
    "bytes": 56991311,
@@ -415,7 +415,7 @@
     {
      "bytes": 6690824,
      "file": "shards/railways.E118N25.rls",
-     "sha256": "c1173be7a9e7511ea0e93c9d841c590ad015f2abf20a720d204ea639490da41e"
+     "sha256": "0c2a54c5e6a4804d8b4ee36ea1f96befe7de9f534f4df9c31d70f780cbc7fea9"
     },
     {
      "bytes": 4493016,
@@ -453,10 +453,10 @@
      "sha256": "cbb7c299a4f4aa5d6820025df72062390cf7d3536e4de61f3e65fcea9c851dc6"
     }
    ],
-   "sha256": "66709d0a19bbe0c6cd572d2e31fbe4f2c587484577ecfd56db0f9b92103ccb9b"
+   "sha256": "5f866f90e3b82d107a74c158e0af74fcadae75ad7258250e861c68431b7adb06"
   },
   "roadlights.batches": {
-   "bytes": 59707732,
+   "bytes": 59706776,
    "files": [
     {
      "bytes": 2677990,
@@ -539,9 +539,9 @@
      "sha256": "c044e7054b97ca36a5cfd6b3ea0a3353ab20f450c811ba65b2151d43d9be5e25"
     },
     {
-     "bytes": 6234014,
+     "bytes": 6233058,
      "file": "shards/roadlights.E118N25.batches",
-     "sha256": "2d5cdbec6e51d5dac616e56fbd9774e1abf08acf59fb97932b0de169a896bb37"
+     "sha256": "4730047f6f0d9505f8a601d4c45d2c611626942629bc156acb1bec153dfc2508"
     },
     {
      "bytes": 2373667,
@@ -594,7 +594,7 @@
      "sha256": "db28fb5e42ef7215c30871e848826d65cc32a0f6f886fb00f1b3c6e18908d658"
     }
    ],
-   "sha256": "97cbdb5320cb149a242b36773128ca274af81cbbe39d255f674c9bd42ed84d5e"
+   "sha256": "0df8ea812a12b72aef599c2f79e9301371aab498f901763bd3a3ce20fb3b094c"
   },
   "streets.grid": {
    "bytes": 92985244,

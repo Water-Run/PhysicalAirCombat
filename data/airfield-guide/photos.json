@@ -161,10 +161,10 @@
     "license": "CC BY 4.0",
     "terms": "https://creativecommons.org/licenses/by/4.0/",
     "frame": {
-      "centre_lon": 119.312804,
-      "centre_lat": 26.00388087,
-      "width_m": 3876.14,
-      "height_m": 2180.33,
+      "centre_lon": 119.31288849,
+      "centre_lat": 26.00390354,
+      "width_m": 3819.17,
+      "height_m": 2148.28,
       "north_up": true,
       "grid_per_degree": 12000
     }
