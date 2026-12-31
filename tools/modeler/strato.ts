@@ -44,7 +44,7 @@ function blendNormals(panel:T.Mesh,side:number,cuts:number[]){
   };
   for(let i=0;i<v.count;i++){
     const x=Math.abs(v.getX(i));
-    if(!cuts.some(c=>Math.abs(x-c)<.001))continue;
+    if(!cuts.some(c=>Math.abs(x-c)<.001)||Math.abs(n.getX(i))>.9)continue; // not the end cap
     const rib=ribAt(x),face=Math.sign(v.getY(i)-rib[3])||1;
     const u=clamp((v.getZ(i)-rib[1])/(rib[2]-rib[1]));
     const dx=at(x+.01,u,face).sub(at(x-.01,u,face));

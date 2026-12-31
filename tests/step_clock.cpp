@@ -99,14 +99,21 @@ Climb climb(Terrain& terrain,int hz,double offset){
     return {w.at(0).flight.altitude_m-own,w.at(1).flight.altitude_m-peer,samples};
 }
 void passed_by(Terrain& terrain){
-    const auto alone=climb(terrain,720,4000.);
-    check(alone.samples==1,"lone flight charged for an unrelated contact");
+    const auto alone=climb(terrain,720,4000.),coarse=climb(terrain,540,4000.);
+    check(alone.samples==1 && coarse.samples==1,"lone flight charged for an unrelated contact");
+    // The refined step is shorter than the reference where the outer rate does
+    // not divide 720. Two lone flights give the first-order error of the step.
+    const auto expected=[&](double fine,double rough,int rate){
+        return fine+(rough-fine)*(1./rate-1./720.)/(1./540.-1./720.);
+    };
     for(int hz:{240,360,480,540,600,660,720}){
         const auto near=climb(terrain,hz,30.);
-        std::cout<<hz<<" Hz, passed by: F-15C "<<near.own-alone.own<<" m, B737-800 "
-                 <<near.peer-alone.peer<<" m, samples "<<near.samples<<'\n';
+        const double own=near.own-expected(alone.own,coarse.own,hz*near.samples);
+        const double peer=near.peer-expected(alone.peer,coarse.peer,hz*near.samples);
+        std::cout<<hz<<" Hz, passed by: F-15C "<<own<<" m, B737-800 "
+                 <<peer<<" m, samples "<<near.samples<<'\n';
         check(hz==720 || near.samples>1,"approach did not refine the step");
-        check(std::abs(near.own-alone.own)<.01 && std::abs(near.peer-alone.peer)<.01,
+        check(std::abs(own)<.002 && std::abs(peer)<.002,
               "a passing aircraft altered the climb");
     }
 }

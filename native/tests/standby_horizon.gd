@@ -3,11 +3,12 @@ extends "res://tests/firebird_tape.gd"
 ## The round standby instrument and the PFD must be independently
 ## addressable in the cockpit, in a recording and after a reverse seek.
 const SUBJECT:="B737-800"
-const MAIN:=Vector2i(244,248)
+const MAIN:=Vector2i(223,220)
 const BACKUP:=Vector2i(768,1268)
 var display_frame:={}
 
 func exercise()->void:
+    preload("res://tests/every_seat.gd").unlock()
     if not require(rig.open(SUBJECT,true),"missing cockpit"):return
     var deck=rig.flight_deck
     var regions:=[]
@@ -74,7 +75,7 @@ func capture_face(main:float,spare:float,live:bool,valid:bool)->Image:
     return deck.sheet.get_texture().get_image()
 
 func check_pixels()->void:
-    # At this point in each circular aperture a left bank shows sky
+    # At this point of each attitude window a left bank shows sky
     # and a right bank shows earth, away from the index and pitch marks.
     var probe:=Vector2i(90,-25)
     for sign_ in [-1.,1.]:

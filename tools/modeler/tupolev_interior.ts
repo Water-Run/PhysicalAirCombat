@@ -118,8 +118,9 @@ export function tupolevInterior(parts:T.Group[],p:TupolevPaint,hull:Station[],pl
   rod(fin,p.gear,[0,1.479,15.753],[0,6.792,18.489],.127,.077,18);
   for(const [label,id,x,h] of equipment["Tu-154"]){
     const key=String(label),half=h as V;
+    if(key.startsWith("tank"))continue;
     const carrier=group(inside(Number(id)),key,x as V);
-    box(carrier,key.startsWith("tank")?p.cream:key.startsWith("hydraulic")?p.brass:p.steel,
+    box(carrier,key.startsWith("hydraulic")?p.brass:p.steel,
       [0,0,0],half.map(r=>2.*r) as V,.026);
     for(const s of [-1,1]){
       box(carrier,p.wall,[s*.574*half[0],0,0],[.031,2.*half[1]+.014,2.*half[2]+.021]);

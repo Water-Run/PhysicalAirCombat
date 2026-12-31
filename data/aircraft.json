@@ -34,7 +34,7 @@
     "area_m2": 17.30,
     "chord_m": 2.4557,
     "mass_empty_equipped_kg": 4774.7,
-    "inertia_kg_m2": [3633, 52051, 54329],
+    "inertia_kg_m2": [4594, 51945, 55215],
     "fuel_capacity_kg": 2040,
     "engine_offsets_m": [4.96, 0.343, -0.032],
     "eye_m": [-3.48, 0, 0.908],

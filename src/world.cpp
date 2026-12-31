@@ -678,11 +678,7 @@ void World::separate(AircraftSlot& a,double fraction) {
                           !a.structure.part(Nose).detached;
     // One inventory for everything the aircraft still carries and all that
     // leaves in this step. The boxes, tanks and stores add up to its mass.
-    const auto tank_box=[&](int i){
-        static constexpr std::string_view names[]{"tank1","tank2","tank3"};
-        const auto* fit=installation(a.spec.id,names[i]);
-        return fit?fit->half:Vec{};
-    };
+    const auto tank_box=[&](int i){return fuel_tanks(a.spec).tank[i].half;};
     const auto released=a.structure.take_detached();
     MassSum rest;
     for(const auto& p:a.structure.parts()){
@@ -989,28 +985,41 @@ void World::separate(AircraftSlot& a,double fraction) {
     auto& state=a.flight;
     const auto& hull=a.structure.part(Keel);
     const double liquid=state.tanks_kg[2];
-    if((a.end==End::wreck || a.end==End::water) && liquid>0. &&
-       std::abs(state.mass_kg-liquid-hull.mass)<=1.e-6*state.mass_kg){
-        const auto* fit=installation(a.spec.id,"tank3");
-        if(!fit || fit->carrier!=Keel)return;
-        const auto origin=a.dynamics.tank_position(2);
-        auto body=Motion::flight(state);
-        const auto velocity=empty_unbacked_tank(body,hull,a.structure.volume(Keel),*fit,
-                                                origin,liquid,debris,a.id);
-        if(!velocity)return;
-        body.write_mass(state);
-        state.mass_kg=body.mass;
-        state.tanks_kg[2]=0.;
-        state.fuel_kg=state.tanks_kg[0]+state.tanks_kg[1];
-        a.systems.clamp_tank(2,0.);
-        a.dynamics.release_tank(2);
-        a.fuel_released_kg+=liquid;
-        const auto site=frame.world(origin).added_to(a.geo());
-        const auto air=air_at(mission,site,time(),a.initial.ground_m);
-        wake.release(a.id,Keel,++serial,site,*velocity,air.wind,air.density,liquid,
-                     a.water_contact?0.:std::max(hull.heat,hull.fire),4.*fit->half.x*fit->half.y);
-        record("spill",a,-1,Keel,liquid,Weapon::none,site,fraction);
+    const auto cells=fuel_tanks(a.spec).cells();
+    if((a.end!=End::wreck && a.end!=End::water) || liquid<=0. || cells.empty())return;
+    const auto origin=a.dynamics.tank_position(2);
+    auto body=Motion::flight(state);
+    double spilled=liquid;
+    Vec velocity;
+    const bool bare=std::abs(state.mass_kg-liquid-hull.mass)<=1.e-6*state.mass_kg;
+    if(const auto freed=bare?
+       empty_unbacked_tank(body,hull,a.structure.volume(Keel),cells,origin,liquid,debris,a.id):std::nullopt)
+        velocity=*freed;
+    else{
+        const double held=std::min(a.tank_support,held_share(a.structure,cells));
+        if(held>=a.tank_support)return;
+        spilled=std::min(liquid*(1.-held/a.tank_support),body.mass-.01);
+        a.tank_support=held;
+        if(spilled<=1.e-6)return;
+        if(bare && held<=0.)velocity=free_shell(body,hull,a.structure.volume(Keel),origin,spilled);
+        else{
+            velocity=body.point_velocity(origin);
+            body.remove_mass(spilled,origin,{});
+        }
     }
+    body.write_mass(state);
+    state.mass_kg=body.mass;
+    state.tanks_kg[2]=std::max(0.,liquid-spilled);
+    state.fuel_kg=state.tanks_kg[0]+state.tanks_kg[1]+state.tanks_kg[2];
+    a.systems.clamp_tank(2,state.tanks_kg[2]);
+    if(state.tanks_kg[2]<=0.)a.dynamics.release_tank(2);
+    a.fuel_released_kg+=spilled;
+    const auto site=frame.world(origin).added_to(a.geo());
+    const auto air=air_at(mission,site,time(),a.initial.ground_m);
+    const auto extent=fuel_tanks(a.spec).tank[2].half;
+    wake.release(a.id,Keel,++serial,site,velocity,air.wind,air.density,spilled,
+                 a.water_contact?0.:std::max(hull.heat,hull.fire),4.*extent.x*extent.y);
+    record("spill",a,-1,Keel,spilled,Weapon::none,site,fraction);
 }
 
 // A skin contact can precede main-wheel touchdown or coexist with a

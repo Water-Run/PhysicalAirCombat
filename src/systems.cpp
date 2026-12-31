@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <span>
 
 namespace aircombat {
 namespace {
@@ -254,7 +256,6 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     // Both cold and hot starts carry the same usable fluid. A hot
     // accumulator already contains part of this inventory.
     state_.hydraulics.inventory_l.fill(12.*hydraulic_scale(spec_));
-    fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
     state_.electrical.stored_j=stored_charge_j(state_.charge);
     state_.controls.gear = in.gear_down ? 1 : 0;
@@ -343,7 +344,32 @@ double surface_coordinate(Vec down,Vec half,double fill){
 }
 
 namespace {
-void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,Vec half,
+// The cells of a body tank are joined at each frame, so the liquid stands at
+// one level across and up the body. The bulkheads between them hold it back
+// along the body: there each cell sees only the slope of its own surface.
+double common_level(std::span<const FuelCell> cells,Vec down,double fill){
+    double low=1.e9,high=-1.e9,total=0.;
+    for(const auto& c:cells){
+        const double at=down.x*c.center.x+down.y*c.center.y;
+        const double reach=std::abs(down.x)*c.half.x+std::abs(down.y)*c.half.y+std::abs(down.z)*c.half.z;
+        low=std::min(low,at-reach);high=std::max(high,at+reach);
+        total+=c.half.x*c.half.y*c.half.z;
+    }
+    if(fill>=1.)return low;
+    for(int step=0;step<18;++step){
+        const double mid=.5*(low+high);
+        double held=0.;
+        for(const auto& c:cells){
+            const double rest=mid-down.x*c.center.x-down.y*c.center.y;
+            held+=c.half.x*c.half.y*c.half.z*tank_level_at(down,c.half,down*(rest/down.squared()));
+        }
+        if(held>fill*total)low=mid;
+        else high=mid;
+    }
+    return .5*(low+high);
+}
+
+void discharge(TankFeed& tank,const DamageEffects& damage,int index,std::span<const FuelCell> cells,Vec center,Vec half,
                double fuel,double capacity){
     tank.vent_m2=0.;
     tank.outflow_kg_s=0.;
@@ -354,6 +380,7 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
     Vec centroid{};
     double level=0.;
     bool sampled=false;
+    std::optional<double> joined;
     for(const auto& cut:damage.apertures){
         if(cut.tank!=index || cut.area_m2<=0.)continue;
         tank.vent_m2+=cut.area_m2;
@@ -363,8 +390,12 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
             level=surface_coordinate(down,half,saturate(fuel/capacity));
             sampled=true;
         }
-        const double local_level=compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level;
-        const double head=down.dot(cut.offset)-local_level;
+        double head=0.;
+        if(cut.connected){
+            if(!joined)joined=common_level(cells,down,saturate(fuel/capacity));
+            const Vec at=cut.bay_center+cut.offset;
+            head=down.x*at.x+down.y*at.y+down.z*cut.offset.z-*joined;
+        }else head=down.dot(cut.offset)-(compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level);
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
@@ -386,20 +417,24 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
     auto& supply=state_.feed;
     const bool agile=spec_.role==Role::fighter || spec_.role==Role::attack;
     const double flow_scale=std::clamp(spec_.fuel_capacity_kg*.00086,.27,6.);
+    const auto& layout=fuel_tanks(spec_);
+    const auto spread=fuel_load(spec_,f.fuel_kg);
     for(int i=0;i<3;++i){
         auto& tank=state_.tanks[i];
-        const double ratio=i==2?.55:.225,side=i==2?0.:i?1.:-1.;
-        const double capacity=spec_.fuel_capacity_kg*ratio;
-        const double fuel=aggregate_only?ratio*f.fuel_kg:tanks[i];
-        const Vec center=fit_[i]?fit_[i]->center:Vec{side*spec_.span_m*.171,-.024,i==2?-.09:.11};
-        const Vec half=fit_[i]?fit_[i]->half:Vec{i==2?.36:.093*spec_.span_m,i==2?.34:.094,i==2?.086*spec_.length_m:.42*spec_.plan.mean_chord};
+        const auto& store=layout.tank[i];
+        const double side=i==2?0.:i?1.:-1.;
+        const double capacity=spec_.fuel_capacity_kg*store.share;
+        const double fuel=aggregate_only?spread[i]:tanks[i];
+        // The installed box is the bay around the pump. The acceleration
+        // that moves the fuel belongs to the mass centre of the tank.
+        const Vec center=store.pump,mass=store.center,half=store.bay;
         const Vec pickup{-.53*side*half.x,-.991*half.y,.018*half.z};
-        const Vec local=-(load+f.angular_accel.cross(center)+omega.cross(omega.cross(center)))/gravity;
+        const Vec local=-(load+f.angular_accel.cross(mass)+omega.cross(omega.cross(mass)))/gravity;
         // Baffles delay migration. No change of Euler angle alone can
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
         const double prior_loss=tank.last_loss_kg;
-        discharge(tank,damage,i,center,half,fuel,capacity);
+        discharge(tank,damage,i,layout.cells(),center,half,fuel,capacity);
         state_.controls.leak_kg_s[i]=std::clamp(tank.outflow_kg_s+damage.leak_kg_s[i],0.,std::max(0.,fuel/fixed_dt));
         // The previous sample may have used a different integration
         // interval. Retain its true mass debit, not a rate at the new dt.
@@ -419,7 +454,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and
         // preferentially filled within, the lumped fuselage fuel mass.
-        const double fill=std::min(1.,fuel/(capacity*(dual?.42:1.)));
+        const double fill=capacity>0.?std::min(1.,fuel/(capacity*(dual?.42:1.))):0.;
         const double height=saturate(tank.apparent.length()*3.);
         tank.ports={height*saturate((fill-threshold)/.031),height*saturate((fill-other)/.031)};
         tank.wet=std::max(tank.ports[0],tank.ports[1]);
@@ -444,7 +479,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         tank.pressure+=(target-tank.pressure)*(-std::expm1(-fixed_dt*(target>tank.pressure?11.:18.)));
         const bool flowing=fuel>.001 && tank.pressure>(tank.open?.115:.22) && damage.fuel_path[i]>.04;
         tank.open=flowing;
-        state_.controls.tank_priority[i]=flowing?(i==2?2:1):0;
+        state_.controls.tank_priority[i]=flowing?store.order:0;
     }
     for(int i=0;i<spec_.engine_count;i++){
         const auto& left=state_.tanks[i%2];

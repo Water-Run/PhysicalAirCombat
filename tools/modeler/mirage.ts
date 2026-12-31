@@ -78,6 +78,7 @@ function powerplant(parts:T.Group[],p:MirageFinish){
 function equipment(parts:T.Group[],p:MirageFinish){
   for(const [tag_,id_,point_,half_]of layout["Mirage-2000-5"]){
     const id=Number(id_),tag=String(tag_),point=point_ as V,half=half_ as V;
+    if(tag.startsWith("tank"))continue;
     const fixture=group(parts[id],tag,point);fixture.userData.internals=true;
     if(tag==="radar"){
       const antenna=group(fixture,"antenna");
@@ -90,7 +91,7 @@ function equipment(parts:T.Group[],p:MirageFinish){
       }
       for(const s of [-1,1])box(fixture,p.ink,[s*.193,0,.124],[.059,.11,.202],.011);
     }else{
-      box(fixture,tag.startsWith("tank")?p.brass:p.cockpit,[0,0,0],half.map(v=>v*1.836) as V,.016);
+      box(fixture,p.cockpit,[0,0,0],half.map(v=>v*1.836) as V,.016);
       for(const s of [-1,1]){
         const x=half[0]*s*.569;
         box(fixture,p.steel,[x,0,0],[.022,half[1]*1.881,half[2]*1.875],.005);

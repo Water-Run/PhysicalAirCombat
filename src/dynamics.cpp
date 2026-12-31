@@ -223,7 +223,7 @@ struct Dynamics::Impl {
         const auto& spec = airframe(setup.aircraft);
         type=&spec;
         dry_mass = spec.dry_mass;
-        cg = {0.,0.,spec.mass_x_m};
+        cg = {0.,spec.mass_y_m,spec.mass_x_m};
         baseline = principal = spec.inertia;
         exec.SetDebugLevel(0);
         exec.SetRootDir(SGPath(root));
@@ -289,9 +289,10 @@ struct Dynamics::Impl {
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
                 throw std::runtime_error("Unsupported propulsion coupling");
         }
+        const auto level=fuel_tanks(spec).fill(unit(setup.fuel));
         for (int i=0; i<3; ++i) {
             auto tank = prop->GetTank(i);
-            tank->SetContents(tank->GetCapacity() * unit(setup.fuel));
+            tank->SetContents(tank->GetCapacity() * level[i]);
         }
         set_stores(setup.store_kg/2,setup.store_kg/2,setup.mounts_kg,setup.stores_cd);
         if(setup.observed_air){
@@ -303,7 +304,7 @@ struct Dynamics::Impl {
         // Resolve the same moment before RunIC so a full belly tank cannot
         // lift all tyres clear of the ground at a cold start.
         double mass=spec.dry_mass;
-        Vec first{};
+        Vec first=cg*mass;
         for(int i=0;i<3;++i){
             const auto* tank=prop->GetTank(i);
             const double kg=tank->GetContents()*pound;

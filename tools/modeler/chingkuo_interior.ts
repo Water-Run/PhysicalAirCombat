@@ -271,6 +271,7 @@ export function idfFrames(parts:T.Group[],p:ChingKuoFinish,skin:Station[]){
   }
   for(const [id_,slot,pos,vol] of installed["F-CK-1A"]){
     const id=String(id_),part=inner(Number(slot)),half=vol as V;
+    if(id.startsWith("tank"))continue;
     const bracket=group(part,id,pos as V);
     if(id==="radar"){
       const antenna=group(bracket,"antenna");
@@ -283,7 +284,7 @@ export function idfFrames(parts:T.Group[],p:ChingKuoFinish,skin:Station[]){
       }
       for(const s of [-1,1])box(bracket,p.blueMetal,[s*.199,0,.085],[.044,.127,.142],.011);
     }else{
-      box(bracket,id.startsWith("tank")?p.olive:id.startsWith("hydraulic")?p.bronze:p.steel,
+      box(bracket,id.startsWith("hydraulic")?p.bronze:p.steel,
         [0,0,0],half.map(d=>2*d) as V,Math.min(.024,half[1]*.522));
       for(const s of [-1,1]){
         box(bracket,p.blueMetal,[s*half[0]*.665,0,0],[.015,half[1]*2+.006,half[2]*2+.006]);

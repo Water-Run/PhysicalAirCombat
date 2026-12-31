@@ -206,7 +206,7 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],flatCaps?:boolean,underside?:(x:number,z:number,y:number)=>number}={}) {
+                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
   if(opts.underside) {
@@ -268,15 +268,17 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         const reverse=vertical ? true : side<0;
         if (i && j) face(a-1,a,n,n-1,reverse!==(sign<0));
         // The two cap edges must oppose the adjacent upper and lower
-        // faces. The leading cap points forward, the trailing cap aft.
-        if (sign<0 && j && (i===0 || i===cols-1))
-          face(a-cols,a,n,n-cols,reverse!==(i===0));
+        // faces. The leading cap points forward, the trailing cap aft. Only
+        // the nose of a whole section is round. A web at a cut is flat.
+        if (sign<0 && j && (i===0 || i===cols-1)){
+          const flip=reverse!==(i===0);
+          if(i===0 && front<=0 && !opts.moving)face(a-cols,a,n,n-cols,flip);
+          else caps.push([[a-cols,a,n,n-cols],flip]);
+        }
         if (sign<0 && i && ((j===0&&!opts.openSpan?.[0]) || (j===ribs.length-1&&!opts.openSpan?.[1]))){
-          const rim=[n-cols-1,n-cols,n,n-1],flip=reverse!==(j===0);
           // A cap sharing its rim with the skin bends the skin's normals and
           // draws a dark band along every joint between two spans.
-          if(opts.flatCaps)caps.push([rim,flip]);
-          else face(rim[0],rim[1],rim[2],rim[3],flip);
+          caps.push([[n-cols-1,n-cols,n,n-1],reverse!==(j===0)]);
         }
       }
     }
@@ -310,14 +312,14 @@ export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[
   const uvMid=uvRange?.[0]??(uvScale>5?(rows[0][1]+rows[0][2])*.5:undefined);
   const uvSpan=uvRange?.[1]??(uvScale>5?Math.max(3.5,(rows[0][2]-rows[0][1])*1.15):undefined);
   const strip=(lo:number,hi:number)=>[cut(outline,lo),...outline.filter(r=>r[0]>lo&&r[0]<hi),cut(outline,hi)];
-  if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,flatCaps:true,uvScale,uvMid,uvSpan});
-  if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,flatCaps:true,uvScale,uvMid,uvSpan});
-  foil(parent,skin,strip(bottom,top),side,{vertical:true,flatCaps:true,uvScale,uvMid,uvSpan,axis});
+  if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale,uvMid,uvSpan});
+  if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale,uvMid,uvSpan});
+  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,uvMid,uvSpan,axis});
   const rudder=group(parent,"rudder",start);
   rudder.userData.axis=new T.Vector3(...end).sub(new T.Vector3(...start)).normalize().toArray();
   rudder.userData.bearing=new T.Vector3(...end).sub(new T.Vector3(...start)).toArray();
   const span=strip(bottom+.012,top-.012);
-  foil(rudder,skin,span,side,{vertical:true,flatCaps:true,uvScale,uvMid,uvSpan,axis,moving:true,pivot:start});
+  foil(rudder,skin,span,side,{vertical:true,uvScale,uvMid,uvSpan,axis,moving:true,pivot:start});
   rod(parent,metal,start,end,a[4]*.116,b[4]*.116,16);
   return rudder;
 }

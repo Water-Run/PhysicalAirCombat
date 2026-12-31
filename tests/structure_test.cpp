@@ -539,7 +539,7 @@ void exercise(const char* id) {
         test(notifications[part]==int(released),"missing, extra or repeated separation notification");
     }
     test(s.take_detached().empty(),"separation queue not drained");
-    test(s.effects().fuel_path[0]==0. && s.effects().leak_kg_s[0]==0. &&
+    test((!installation(spec.id,"tank1") || s.effects().fuel_path[0]==0.) && s.effects().leak_kg_s[0]==0. &&
          s.effects().hydro_health[0]<.1,"detached tank pumping or bleeding from parent");
     // Apply a couple without changing measured normal acceleration. A
     // normal operating cycle and an extreme off-axis impulse must diverge.
