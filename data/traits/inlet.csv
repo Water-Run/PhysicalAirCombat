@@ -1,0 +1,227 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,inlet,type,,,missing,,,两侧固定进气口加附面层隔板的说法未查到可引用出处
+F-20,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-20,inlet,installed_loss,随发动机表给出，含量未说明,,unsourced,,data/engines.json:10,推力表没有记录来源，不能确认是否已扣进气损失
+F-20,inlet,engine_airflow_reference,70,kg/s,published,https://en.wikipedia.org/wiki/General_Electric_F404,,该页 F404 两个改型列 66.2 与 70 kg/s，取接近本型推力的一项。单台，二手汇编，未核对原厂资料
+F-20,inlet,pressure_recovery_reference,,,missing,,,
+F-20,inlet,capture_area,,m2,missing,,,
+F-5E,inlet,type,,,missing,,,
+F-5E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-5E,inlet,installed_loss,随发动机表给出，含量未说明,,unsourced,,data/engines.json:21,推力表没有记录来源，不能确认是否已扣进气损失
+MiG-29A,inlet,type,二元外压式，可调斜板，异物挡板关闭主口后由上表面百叶窗进气,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,,该页写明斜板可调、挡板与百叶窗
+MiG-29A,inlet,moving_parts,斜板与百叶窗，放下起落架且低速时关闭主口,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:143,
+MiG-29A,inlet,actuator_rate,开 0.63，关 0.96,行程/s,fitted,程序内拟合值,src/systems.cpp:146,
+MiG-29A,inlet,thrust_coupling,0.31+0.69×供气比,,fitted,程序内拟合，供气比由主口与百叶窗面积估算,src/systems.cpp:880,乘在油门指令上，不改变推力表
+MiG-29A,inlet,installed_loss,随发动机表给出，含量未说明,,unsourced,,data/engines.json:32,推力表没有记录来源，不能确认是否已扣进气损失
+MiG-29A,inlet,engine_airflow_reference,75.5,kg/s,published,https://en.wikipedia.org/wiki/Klimov_RD-33,,单台，二手汇编，未核对原厂资料
+MiG-29A,inlet,pressure_recovery_reference,,,missing,,,
+MiG-29A,inlet,capture_area,,m2,missing,,,
+B707-320B,inlet,type,,,missing,,,
+B707-320B,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B707-320B,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B737-800,inlet,type,,,missing,,,
+B737-800,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B737-800,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B747-400,inlet,type,,,missing,,,
+B747-400,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B747-400,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+A320-214,inlet,type,,,missing,,,
+A320-214,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A320-214,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+A340-313,inlet,type,,,missing,,,
+A340-313,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A340-313,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+C-130H,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
+F-100D,inlet,type,,,missing,,,
+F-100D,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-100D,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-104G,inlet,type,,,missing,,,
+F-104G,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-104G,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-105D,inlet,type,,,missing,,,
+F-105D,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-105D,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-111F,inlet,type,,,missing,,,
+F-111F,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-111F,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-15C,inlet,type,二元外压式，三段可调斜板，唇口绕下缘铰链转动,,published,NASA TP-2374，https://ntrs.nasa.gov/citations/19850004576；NASA TM-86811，https://ntrs.nasa.gov/citations/19860016805,,
+F-15C,inlet,moving_parts,唇口随迎角与转速转动,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:940,
+F-15C,inlet,actuator_rate,1.24,行程/s,fitted,程序内拟合值,src/systems.cpp:942,
+F-15C,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-15C,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-15C,inlet,engine_airflow_reference,103,kg/s,published,https://en.wikipedia.org/wiki/Pratt_%26_Whitney_F100,,该页 228 lb/s。单台，二手汇编，未核对原厂资料
+F-15C,inlet,pressure_recovery_reference,,,missing,,,NASA CR 编号 19780022180 有马赫 0.4–2.5 的曲线，只在图中，尚未读数
+F-15C,inlet,capture_area,,m2,missing,,,
+F-16C,inlet,type,,,missing,,,
+F-16C,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-16C,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-14B,inlet,type,,,missing,,,
+F-14B,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-14B,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-4E,inlet,type,,,missing,,,
+F-4E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-4E,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-5A,inlet,type,,,missing,,,
+F-5A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-5A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+A-7E,inlet,type,,,missing,,,
+A-7E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A-7E,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+A-4E,inlet,type,,,missing,,,
+A-4E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A-4E,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+A-10A,inlet,type,,,missing,,,
+A-10A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A-10A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B-36J,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
+B-47E,inlet,type,,,missing,,,
+B-47E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B-47E,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B-52H,inlet,type,,,missing,,,
+B-52H,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B-52H,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B-1B,inlet,type,,,missing,,,
+B-1B,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B-1B,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+U-2S,inlet,type,,,missing,,,
+U-2S,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+U-2S,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+SR-71A,inlet,type,,,missing,,,
+SR-71A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+SR-71A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-117A,inlet,type,,,missing,,,
+F-117A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-117A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-21bis,inlet,type,,,missing,,,
+MiG-21bis,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-21bis,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Su-15TM,inlet,type,两侧斜板式，带附面层隔板,,published,https://en.wikipedia.org/wiki/Sukhoi_Su-15,,
+Su-15TM,inlet,moving_parts,斜板、弹簧辅助门,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:94,
+Su-15TM,inlet,actuator_rate,1.17,行程/s,fitted,程序内拟合值,src/systems.cpp:96,
+Su-15TM,inlet,thrust_coupling,1−瞬态畸变,,fitted,程序内拟合，只计斜板滞后和背风侧分离,src/systems.cpp:112,乘在油门指令上，不改变推力表
+Su-15TM,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Su-15TM,inlet,pressure_recovery_reference,,,missing,,,
+Su-15TM,inlet,capture_area,,m2,missing,,,
+Su-15TM,inlet,engine_airflow_reference,,kg/s,missing,,,程序核心机空气流量 66 kg/s，来源未记录
+Su-27S,inlet,type,,,missing,,,
+Su-27S,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Su-27S,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-23MLD,inlet,type,,,missing,,,
+MiG-23MLD,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-23MLD,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-25PD,inlet,type,,,missing,,,
+MiG-25PD,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-25PD,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-31B,inlet,type,,,missing,,,
+MiG-31B,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-31B,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-27K,inlet,type,,,missing,,,
+MiG-27K,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-27K,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-35S,inlet,type,,,missing,,,
+MiG-35S,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-35S,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Tu-144D,inlet,type,,,missing,,,
+Tu-144D,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Tu-144D,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Tu-95MS,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
+Tu-22K,inlet,type,,,missing,,,
+Tu-22K,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Tu-22K,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Tu-22M3,inlet,type,,,missing,,,
+Tu-22M3,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Tu-22M3,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Mirage-2000C,inlet,type,,,missing,,,
+Mirage-2000C,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:912,
+Mirage-2000C,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,src/systems.cpp:917,
+Mirage-2000C,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Mirage-2000C,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-CK-1A,inlet,type,,,missing,,,未查到可引用出处
+F-CK-1A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-CK-1A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-CK-1A,inlet,pressure_recovery_reference,,,missing,,,
+F-CK-1A,inlet,capture_area,,m2,missing,,,
+F-CK-1A,inlet,engine_airflow_reference,,kg/s,missing,,,
+J-7G,inlet,type,机头进气，中心锥,,published,https://en.wikipedia.org/wiki/List_of_Chengdu_J-7_variants,,该页写歼-7I 起改为可调锥，G 型锥位随马赫数的规律未查到
+J-7G,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+J-7G,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+J-7G,inlet,pressure_recovery_reference,,,missing,,,
+J-7G,inlet,capture_area,,m2,missing,,,
+J-7G,inlet,engine_airflow_reference,,kg/s,missing,,,
+J-8I,inlet,type,,,missing,,,
+J-8I,inlet,moving_parts,肩部被动辅助门,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:886,
+J-8I,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+J-8I,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+J-8II-PC,inlet,type,,,missing,,,
+J-8II-PC,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+J-8II-PC,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+J-10A,inlet,type,,,missing,,,机腹矩形进气口加隔板的说法未查到可引用出处
+J-10A,inlet,moving_parts,隔板随动压与迎角移动,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:927,
+J-10A,inlet,actuator_rate,1.31,行程/s,fitted,程序内拟合值,src/systems.cpp:930,
+J-10A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+J-10A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+J-10A,inlet,pressure_recovery_reference,,,missing,,,
+J-10A,inlet,capture_area,,m2,missing,,,
+J-10A,inlet,engine_airflow_reference,,kg/s,missing,,,
+J-12,inlet,type,机头皮托式，中心锥很小或没有,,published,https://en.wikipedia.org/wiki/Nanchang_J-12,,
+J-12,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+J-12,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+J-12,inlet,pressure_recovery_reference,,,missing,,,
+J-12,inlet,capture_area,,m2,missing,,,
+J-12,inlet,engine_airflow_reference,,kg/s,missing,,,
+Q-5A,inlet,type,,,missing,,,
+Q-5A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Q-5A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+JH-7A,inlet,type,,,missing,,,
+JH-7A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+JH-7A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+H-5,inlet,type,,,missing,,,
+H-5,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+H-5,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+H-6K,inlet,type,,,missing,,,
+H-6K,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+H-6K,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+H-6N,inlet,type,,,missing,,,
+H-6N,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+H-6N,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+SH-5,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
+A380-841,inlet,type,,,missing,,,
+A380-841,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+A380-841,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+B737-200,inlet,type,,,missing,,,
+B737-200,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+B737-200,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+F-2A,inlet,type,,,missing,,,
+F-2A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+F-2A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Su-17M4,inlet,type,,,missing,,,
+Su-17M4,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Su-17M4,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Su-22M4,inlet,type,,,missing,,,
+Su-22M4,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Su-22M4,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+MiG-29M,inlet,type,,,missing,,,
+MiG-29M,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+MiG-29M,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+FA-18A,inlet,type,,,missing,,,
+FA-18A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+FA-18A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Trident-1E,inlet,type,,,missing,,,
+Trident-1E,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Trident-1E,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Tu-154,inlet,type,,,missing,,,
+Tu-154,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Tu-154,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Lightning-F6,inlet,type,,,missing,,,
+Lightning-F6,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Lightning-F6,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Mirage-2000-5,inlet,type,,,missing,,,可动半锥与低速辅助门的说法未查到可引用出处
+Mirage-2000-5,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp:912,
+Mirage-2000-5,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,src/systems.cpp:917,
+Mirage-2000-5,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp:876,根因 6
+Mirage-2000-5,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py:123,不分进气道形式
+Mirage-2000-5,inlet,engine_airflow_reference,92,kg/s,published,https://en.wikipedia.org/wiki/Snecma_M53,,单台，二手汇编，未核对原厂资料
+Mirage-2000-5,inlet,pressure_recovery_reference,,,missing,,,
+Mirage-2000-5,inlet,capture_area,,m2,missing,,,
+An-22,inlet,type,,,missing,,,螺旋桨动力，本表暂不展开
+F-15C,inlet,cowl_travel,0.225,rad,fitted,程序内拟合,src/aircraft/eagle.inc:7,

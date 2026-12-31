@@ -1,0 +1,433 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+F-20,radar,model,AN/APG-67,,published,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,,
+F-20,radar,detect_range_reference,89,km,published,https://aerocorner.com/aircraft/northrop-f-20-tigershark/,,上视 48 n mile，页内称引自厂家规格表。维基另写 80 n mile
+F-20,radar,lookdown_range_reference,57,km,published,https://aerocorner.com/aircraft/northrop-f-20-tigershark/,,下视 31 n mile
+F-20,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-20,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-20,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-20,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-20,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+F-20,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+F-20,radar,antenna_diameter,,m,missing,,,
+F-20,radar,peak_power,,W,missing,,,
+F-5E,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+F-5E,radar,model,,,missing,,,
+F-5E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-5E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-5E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-5E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-29A,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+MiG-29A,radar,model,N019,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,,卡塞格伦天线，脉冲多普勒
+MiG-29A,radar,detect_range_reference,85,km,published,Microwave Journal 文章 1805，https://www.microwavejournal.com/articles/1805,,目标尺寸未写明。另有 3 m² 目标 50–70 km 的说法
+MiG-29A,radar,azimuth_limit_reference,67,deg,published,Microwave Journal 文章 1805，https://www.microwavejournal.com/articles/1805,,俯仰 +60/−38°。另有 ±65° 的说法
+MiG-29A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-29A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-29A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-29A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-29A,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+MiG-29A,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+MiG-29A,radar,antenna_diameter,,m,missing,,,
+MiG-29A,radar,peak_power,,W,missing,,,
+B707-320B,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B707-320B,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+B707-320B,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B707-320B,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B707-320B,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B707-320B,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B737-800,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B737-800,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+B737-800,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B737-800,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B737-800,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B737-800,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B747-400,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B747-400,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+B747-400,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B747-400,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B747-400,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B747-400,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A320-214,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A320-214,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+A320-214,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A320-214,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A320-214,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A320-214,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A340-313,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A340-313,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+A340-313,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A340-313,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A340-313,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A340-313,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+C-130H,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+C-130H,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+C-130H,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+C-130H,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+C-130H,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+C-130H,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-100D,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-100D,radar,model,,,missing,,,
+F-100D,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-100D,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-100D,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-100D,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-104G,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-104G,radar,model,,,missing,,,
+F-104G,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-104G,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-104G,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-104G,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-105D,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-105D,radar,model,,,missing,,,
+F-105D,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-105D,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-105D,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-105D,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-111F,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-111F,radar,model,,,missing,,,
+F-111F,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-111F,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-111F,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-111F,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-15C,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+F-15C,radar,model,AN/APG-63,,published,https://www.globalsecurity.org/military/systems/aircraft/systems/an-apg-63.htm,,X 波段脉冲多普勒
+F-15C,radar,detect_range_reference,,km,missing,,,公开说法 90 km 至 90 n mile，口径不一，不采用
+F-15C,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-15C,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-15C,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-15C,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-15C,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+F-15C,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+F-15C,radar,antenna_diameter,,m,missing,,,
+F-15C,radar,peak_power,,W,missing,,,
+F-16C,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-16C,radar,model,,,missing,,,
+F-16C,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-16C,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-16C,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-16C,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-14B,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-14B,radar,model,,,missing,,,
+F-14B,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-14B,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-14B,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-14B,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-4E,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-4E,radar,model,,,missing,,,
+F-4E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-4E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-4E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-4E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-5A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-5A,radar,model,,,missing,,,
+F-5A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-5A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-5A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-5A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A-7E,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A-7E,radar,model,,,missing,,,
+A-7E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A-7E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A-7E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A-7E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A-4E,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A-4E,radar,model,,,missing,,,
+A-4E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A-4E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A-4E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A-4E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A-10A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A-10A,radar,model,,,missing,,,
+A-10A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A-10A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A-10A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A-10A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B-36J,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B-36J,radar,model,,,missing,,,
+B-36J,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B-36J,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B-36J,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B-36J,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B-47E,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B-47E,radar,model,,,missing,,,
+B-47E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B-47E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B-47E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B-47E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B-52H,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B-52H,radar,model,,,missing,,,
+B-52H,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B-52H,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B-52H,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B-52H,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B-1B,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B-1B,radar,model,,,missing,,,
+B-1B,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B-1B,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B-1B,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B-1B,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+U-2S,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+U-2S,radar,model,,,missing,,,
+U-2S,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+U-2S,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+U-2S,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+U-2S,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+SR-71A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+SR-71A,radar,model,,,missing,,,
+SR-71A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+SR-71A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+SR-71A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+SR-71A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-117A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-117A,radar,model,,,missing,,,
+F-117A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-117A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-117A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-117A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-21bis,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-21bis,radar,model,,,missing,,,
+MiG-21bis,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-21bis,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-21bis,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-21bis,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Su-15TM,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+Su-15TM,radar,model,Taifun-M,,published,https://en.wikipedia.org/wiki/Sukhoi_Su-15,,
+Su-15TM,radar,detect_range_reference,,km,missing,,,只查到论坛和转引值，战斗机目标 45–55 km，不采用
+Su-15TM,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Su-15TM,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Su-15TM,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Su-15TM,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Su-15TM,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+Su-15TM,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+Su-15TM,radar,antenna_diameter,,m,missing,,,
+Su-15TM,radar,peak_power,,W,missing,,,
+Su-27S,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Su-27S,radar,model,,,missing,,,
+Su-27S,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Su-27S,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Su-27S,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Su-27S,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-23MLD,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-23MLD,radar,model,,,missing,,,
+MiG-23MLD,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-23MLD,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-23MLD,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-23MLD,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-25PD,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-25PD,radar,model,,,missing,,,
+MiG-25PD,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-25PD,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-25PD,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-25PD,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-31B,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-31B,radar,model,,,missing,,,
+MiG-31B,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-31B,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-31B,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-31B,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-27K,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-27K,radar,model,,,missing,,,
+MiG-27K,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-27K,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-27K,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-27K,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-35S,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-35S,radar,model,,,missing,,,
+MiG-35S,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-35S,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-35S,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-35S,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Tu-144D,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Tu-144D,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+Tu-144D,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Tu-144D,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Tu-144D,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Tu-144D,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Tu-95MS,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Tu-95MS,radar,model,,,missing,,,
+Tu-95MS,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Tu-95MS,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Tu-95MS,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Tu-95MS,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Tu-22K,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Tu-22K,radar,model,,,missing,,,
+Tu-22K,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Tu-22K,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Tu-22K,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Tu-22K,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Tu-22M3,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Tu-22M3,radar,model,,,missing,,,
+Tu-22M3,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Tu-22M3,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Tu-22M3,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Tu-22M3,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Mirage-2000C,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Mirage-2000C,radar,model,,,missing,,,
+Mirage-2000C,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Mirage-2000C,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Mirage-2000C,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Mirage-2000C,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-CK-1A,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+F-CK-1A,radar,model,GD-53,,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,由 AN/APG-67 发展，X 波段
+F-CK-1A,radar,detect_range_reference,,km,missing,,,https://www.globalsecurity.org/military/world/taiwan/idf.htm 给出上视 57 km、下视 39 km，但那是 AN/APG-67 的数值，页面只说 GD-53 与它相近
+F-CK-1A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-CK-1A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-CK-1A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-CK-1A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-CK-1A,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+F-CK-1A,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+F-CK-1A,radar,antenna_diameter,,m,missing,,,
+F-CK-1A,radar,peak_power,,W,missing,,,
+J-7G,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+J-7G,radar,model,,,missing,,,SY-80 与 KLJ-6E 两说，未确认
+J-7G,radar,detect_range_reference,,km,missing,,,
+J-7G,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+J-7G,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+J-7G,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+J-7G,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+J-7G,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+J-7G,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+J-7G,radar,antenna_diameter,,m,missing,,,
+J-7G,radar,peak_power,,W,missing,,,
+J-8I,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+J-8I,radar,model,,,missing,,,
+J-8I,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+J-8I,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+J-8I,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+J-8I,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+J-8II-PC,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+J-8II-PC,radar,model,,,missing,,,
+J-8II-PC,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+J-8II-PC,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+J-8II-PC,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+J-8II-PC,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+J-10A,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+J-10A,radar,model,1473 型,,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,脉冲多普勒
+J-10A,radar,detect_range_reference,,km,missing,,,
+J-10A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+J-10A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+J-10A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+J-10A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+J-10A,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+J-10A,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+J-10A,radar,antenna_diameter,,m,missing,,,
+J-10A,radar,peak_power,,W,missing,,,
+J-12,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+J-12,radar,model,未装机载雷达,,published,https://en.wikipedia.org/wiki/Nanchang_J-12,,机头进气，条目未列雷达
+J-12,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+J-12,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+J-12,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+J-12,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Q-5A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Q-5A,radar,model,,,missing,,,
+Q-5A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Q-5A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Q-5A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Q-5A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+JH-7A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+JH-7A,radar,model,,,missing,,,
+JH-7A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+JH-7A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+JH-7A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+JH-7A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+H-5,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+H-5,radar,model,,,missing,,,
+H-5,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+H-5,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+H-5,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+H-5,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+H-6K,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+H-6K,radar,model,,,missing,,,
+H-6K,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+H-6K,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+H-6K,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+H-6K,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+H-6N,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+H-6N,radar,model,,,missing,,,
+H-6N,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+H-6N,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+H-6N,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+H-6N,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+SH-5,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+SH-5,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+SH-5,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+SH-5,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+SH-5,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+SH-5,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+A380-841,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+A380-841,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+A380-841,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+A380-841,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+A380-841,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+A380-841,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+B737-200,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+B737-200,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+B737-200,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+B737-200,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+B737-200,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+B737-200,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+F-2A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+F-2A,radar,model,,,missing,,,
+F-2A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+F-2A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+F-2A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+F-2A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Su-17M4,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Su-17M4,radar,model,,,missing,,,
+Su-17M4,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Su-17M4,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Su-17M4,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Su-17M4,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Su-22M4,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Su-22M4,radar,model,,,missing,,,
+Su-22M4,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Su-22M4,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Su-22M4,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Su-22M4,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+MiG-29M,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+MiG-29M,radar,model,,,missing,,,
+MiG-29M,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+MiG-29M,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+MiG-29M,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+MiG-29M,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+FA-18A,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+FA-18A,radar,model,,,missing,,,
+FA-18A,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+FA-18A,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+FA-18A,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+FA-18A,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Trident-1E,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Trident-1E,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+Trident-1E,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Trident-1E,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Trident-1E,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Trident-1E,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Tu-154,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Tu-154,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+Tu-154,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Tu-154,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Tu-154,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Tu-154,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Lightning-F6,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+Lightning-F6,radar,model,,,missing,,,
+Lightning-F6,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Lightning-F6,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Lightning-F6,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Lightning-F6,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Mirage-2000-5,radar,installed,有,,fitted,安装表是否列出雷达舱段,data/installations.json,
+Mirage-2000-5,radar,model,RDY,,published,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,,下视下射，多目标跟踪
+Mirage-2000-5,radar,detect_range_reference,,km,missing,,,只查到论坛转引的宣传值，不采用
+Mirage-2000-5,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+Mirage-2000-5,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+Mirage-2000-5,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+Mirage-2000-5,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,
+Mirage-2000-5,radar,sweep_display,58,deg,shared,程序常数,include/aircombat/flight.hpp:244,座舱扫描线与展台共用，和探测方位不一致
+Mirage-2000-5,radar,sweep_rate,2.126,rad/s,shared,程序常数,include/aircombat/flight.hpp:244,
+Mirage-2000-5,radar,antenna_diameter,,m,missing,,,
+Mirage-2000-5,radar,peak_power,,W,missing,,,
+An-22,radar,installed,无,,fitted,安装表是否列出雷达舱段,data/installations.json,玩家无法开机，但 src/pilot.cpp:232 的 AI 飞行员不查安装表就置为开机，仍会得到雷达探测，待改
+An-22,radar,model,,,missing,,,民航机为气象雷达，程序同样按火控雷达公式计算
+An-22,radar,range_cap,51500,m,shared,程序常数，超过此距离不计算任何传感器,src/pilot.cpp:60,
+An-22,radar,range_base,47000,m,shared,程序常数，再乘目标尺寸、设备状态和天气衰减,src/pilot.cpp:74,
+An-22,radar,azimuth_limit,65,deg,shared,程序常数，垂直扫描 17°，轴线 12°,src/pilot.cpp:73,
+An-22,radar,ground_clutter,无,,shared,只判断地形遮挡，不计地杂波、多普勒和下视损失,src/pilot.cpp:74,

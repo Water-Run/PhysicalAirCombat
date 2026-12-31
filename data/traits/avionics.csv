@@ -1,0 +1,349 @@
+aircraft,system,item,value,unit,kind,source,used_by,note
+F-20,avionics,displays_reference,大视场平视显示器，两台单色多功能显示器，握杆操纵,,published,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,,
+F-20,avionics,display_pages,英制单色双屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+F-20,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-20,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-20,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-20,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-20,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+F-5E,avionics,displays_reference,,,missing,,,
+F-5E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-5E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-5E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-5E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-29A,avionics,displays_reference,圆表，平视显示器，Shchel-3UM 头盔瞄准具,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,,9.12 批次，没有握杆操纵
+MiG-29A,avionics,display_pages,俄文圆表加单屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+MiG-29A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-29A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-29A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-29A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-29A,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+B707-320B,avionics,displays_reference,,,missing,,,
+B707-320B,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B707-320B,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B707-320B,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B707-320B,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B737-800,avionics,displays_reference,,,missing,,,
+B737-800,avionics,display_pages,本型主飞行与发动机显示,,fitted,按本型布置绘制，显示逻辑为拟合,native/ng_displays.gd,
+B737-800,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B737-800,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B737-800,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B737-800,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B747-400,avionics,displays_reference,,,missing,,,
+B747-400,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B747-400,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B747-400,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B747-400,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A320-214,avionics,displays_reference,,,missing,,,
+A320-214,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A320-214,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A320-214,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A320-214,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A340-313,avionics,displays_reference,,,missing,,,
+A340-313,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A340-313,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A340-313,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A340-313,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+C-130H,avionics,displays_reference,,,missing,,,
+C-130H,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+C-130H,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+C-130H,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+C-130H,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-100D,avionics,displays_reference,,,missing,,,
+F-100D,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-100D,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-100D,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-100D,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-104G,avionics,displays_reference,,,missing,,,
+F-104G,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-104G,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-104G,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-104G,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-105D,avionics,displays_reference,,,missing,,,
+F-105D,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-105D,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-105D,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-105D,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-111F,avionics,displays_reference,,,missing,,,
+F-111F,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-111F,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-111F,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-111F,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-15C,avionics,displays_reference,多功能彩色显示器（MSIP II）,,published,https://simulationdaily.com/news/dcs-world-f-15c-2-versions/,,该页说明早期 MSIP II 的彩色屏只有武器页，晚期另有情况页。首批换装批次、平视显示器和垂直情况显示器未查到可引用出处
+F-15C,avionics,display_pages,英制单色双屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+F-15C,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-15C,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-15C,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-15C,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-15C,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+F-16C,avionics,displays_reference,,,missing,,,
+F-16C,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-16C,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-16C,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-16C,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-14B,avionics,displays_reference,,,missing,,,
+F-14B,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-14B,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-14B,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-14B,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-4E,avionics,displays_reference,,,missing,,,
+F-4E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-4E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-4E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-4E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-5A,avionics,displays_reference,,,missing,,,
+F-5A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-5A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-5A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-5A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A-7E,avionics,displays_reference,,,missing,,,
+A-7E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A-7E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A-7E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A-7E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A-4E,avionics,displays_reference,,,missing,,,
+A-4E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A-4E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A-4E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A-4E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A-10A,avionics,displays_reference,,,missing,,,
+A-10A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A-10A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A-10A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A-10A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B-36J,avionics,displays_reference,,,missing,,,
+B-36J,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B-36J,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B-36J,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B-36J,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B-47E,avionics,displays_reference,,,missing,,,
+B-47E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B-47E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B-47E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B-47E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B-52H,avionics,displays_reference,,,missing,,,
+B-52H,avionics,display_pages,本型圆表与显示器,,fitted,按本型布置绘制，显示逻辑为拟合,native/strato_displays.gd,
+B-52H,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B-52H,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B-52H,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B-52H,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B-1B,avionics,displays_reference,,,missing,,,
+B-1B,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B-1B,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B-1B,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B-1B,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+U-2S,avionics,displays_reference,,,missing,,,
+U-2S,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+U-2S,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+U-2S,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+U-2S,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+SR-71A,avionics,displays_reference,,,missing,,,
+SR-71A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+SR-71A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+SR-71A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+SR-71A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-117A,avionics,displays_reference,,,missing,,,
+F-117A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-117A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-117A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-117A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-21bis,avionics,displays_reference,,,missing,,,
+MiG-21bis,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-21bis,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-21bis,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-21bis,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Su-15TM,avionics,displays_reference,,,missing,,,年代批次的座舱配置未查到
+Su-15TM,avionics,display_pages,俄文圆表加单屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+Su-15TM,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Su-15TM,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Su-15TM,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Su-15TM,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Su-15TM,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+Su-27S,avionics,displays_reference,,,missing,,,
+Su-27S,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Su-27S,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Su-27S,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Su-27S,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-23MLD,avionics,displays_reference,,,missing,,,
+MiG-23MLD,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-23MLD,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-23MLD,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-23MLD,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-25PD,avionics,displays_reference,,,missing,,,
+MiG-25PD,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-25PD,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-25PD,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-25PD,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-31B,avionics,displays_reference,,,missing,,,
+MiG-31B,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-31B,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-31B,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-31B,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-27K,avionics,displays_reference,,,missing,,,
+MiG-27K,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-27K,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-27K,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-27K,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-35S,avionics,displays_reference,,,missing,,,
+MiG-35S,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-35S,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-35S,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-35S,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Tu-144D,avionics,displays_reference,,,missing,,,
+Tu-144D,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Tu-144D,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Tu-144D,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Tu-144D,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Tu-95MS,avionics,displays_reference,,,missing,,,
+Tu-95MS,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Tu-95MS,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Tu-95MS,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Tu-95MS,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Tu-22K,avionics,displays_reference,,,missing,,,
+Tu-22K,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Tu-22K,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Tu-22K,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Tu-22K,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Tu-22M3,avionics,displays_reference,,,missing,,,
+Tu-22M3,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Tu-22M3,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Tu-22M3,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Tu-22M3,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Mirage-2000C,avionics,displays_reference,,,missing,,,
+Mirage-2000C,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Mirage-2000C,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Mirage-2000C,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Mirage-2000C,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-CK-1A,avionics,displays_reference,Bendix-King 平视显示器，H423 惯导,,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,下视显示器配置未查到
+F-CK-1A,avionics,display_pages,英制单色双屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+F-CK-1A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-CK-1A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-CK-1A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-CK-1A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-CK-1A,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+J-7G,avionics,displays_reference,,,missing,,,年代批次的座舱配置未查到
+J-7G,avionics,display_pages,中文公制,,shared,同一套画法按国别和单位切换,native/screens.gd,
+J-7G,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+J-7G,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+J-7G,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+J-7G,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+J-7G,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+J-8I,avionics,displays_reference,,,missing,,,
+J-8I,avionics,display_pages,中文公制圆形显示器,,shared,同一套画法按国别和单位切换,native/screens.gd,
+J-8I,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+J-8I,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+J-8I,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+J-8I,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+J-8I,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+J-8II-PC,avionics,displays_reference,,,missing,,,
+J-8II-PC,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+J-8II-PC,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+J-8II-PC,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+J-8II-PC,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+J-10A,avionics,displays_reference,三台液晶多功能显示器，全息平视显示器,,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,条目未按批次区分
+J-10A,avionics,display_pages,中文公制,,shared,同一套画法按国别和单位切换,native/screens.gd,
+J-10A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+J-10A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+J-10A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+J-10A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+J-10A,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+J-12,avionics,displays_reference,,,missing,,,年代批次的座舱配置未查到
+J-12,avionics,display_pages,中文公制,,shared,同一套画法按国别和单位切换,native/screens.gd,
+J-12,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+J-12,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+J-12,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+J-12,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Q-5A,avionics,displays_reference,,,missing,,,
+Q-5A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Q-5A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Q-5A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Q-5A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+JH-7A,avionics,displays_reference,,,missing,,,
+JH-7A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+JH-7A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+JH-7A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+JH-7A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+H-5,avionics,displays_reference,,,missing,,,
+H-5,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+H-5,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+H-5,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+H-5,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+H-6K,avionics,displays_reference,,,missing,,,
+H-6K,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+H-6K,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+H-6K,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+H-6K,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+H-6N,avionics,displays_reference,,,missing,,,
+H-6N,avionics,display_pages,本型圆表,,fitted,按本型布置绘制，显示逻辑为拟合,native/badger_displays.gd,
+H-6N,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+H-6N,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+H-6N,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+H-6N,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+SH-5,avionics,displays_reference,,,missing,,,
+SH-5,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+SH-5,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+SH-5,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+SH-5,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+A380-841,avionics,displays_reference,,,missing,,,
+A380-841,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+A380-841,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+A380-841,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+A380-841,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+B737-200,avionics,displays_reference,,,missing,,,
+B737-200,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+B737-200,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+B737-200,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+B737-200,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+F-2A,avionics,displays_reference,,,missing,,,
+F-2A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+F-2A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+F-2A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+F-2A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Su-17M4,avionics,displays_reference,,,missing,,,
+Su-17M4,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Su-17M4,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Su-17M4,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Su-17M4,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Su-22M4,avionics,displays_reference,,,missing,,,
+Su-22M4,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Su-22M4,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Su-22M4,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Su-22M4,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+MiG-29M,avionics,displays_reference,,,missing,,,
+MiG-29M,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+MiG-29M,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+MiG-29M,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+MiG-29M,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+FA-18A,avionics,displays_reference,,,missing,,,
+FA-18A,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+FA-18A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+FA-18A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+FA-18A,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Trident-1E,avionics,displays_reference,,,missing,,,
+Trident-1E,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Trident-1E,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Trident-1E,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Trident-1E,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Tu-154,avionics,displays_reference,,,missing,,,
+Tu-154,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Tu-154,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Tu-154,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Tu-154,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Lightning-F6,avionics,displays_reference,,,missing,,,
+Lightning-F6,avionics,display_pages,圆形显示器,,shared,同一套画法按国别和单位切换,native/screens.gd,
+Lightning-F6,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Lightning-F6,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Lightning-F6,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Lightning-F6,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+Lightning-F6,avionics,radar_page_range,60000,m,shared,程序常数，近距格 15 km,native/screens.gd:193,
+Mirage-2000-5,avionics,displays_reference,,,missing,,,年代批次的座舱配置未查到
+Mirage-2000-5,avionics,display_pages,本型显示页,,fitted,按本型布置绘制，显示逻辑为拟合,native/mirage_displays.gd,
+Mirage-2000-5,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+Mirage-2000-5,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+Mirage-2000-5,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+Mirage-2000-5,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
+An-22,avionics,displays_reference,,,missing,,,
+An-22,avionics,static_pressure_model,标准大气，不读天气,,shared,仪表自带一份大气公式,src/instruments.cpp:15,根因 6，应改读飞行状态中的静压
+An-22,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp:70,
+An-22,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp:13,
+An-22,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp:67,
