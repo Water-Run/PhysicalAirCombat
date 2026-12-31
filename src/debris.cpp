@@ -97,6 +97,14 @@ JointPulse Debris::constrain(Debris& support,double h){
         }
         const Vec p=a.basis.world(r-removed_center);
         const Vec q=base+b.basis.world(s-support.removed_center);
+        // The ground can shear a joint between two solutions of it. What goes
+        // past the elastic stretch there is slip as well, not a drawn spring.
+        const Vec drawn=p-q-b.basis.world(link.set);
+        const double slip=drawn.length()-link.limit/link.stiffness;
+        if(slip>0.){
+            link.set+=b.basis.body(drawn.normalized()*slip);
+            link.stroke-=slip;
+        }
         const Vec common=(p+q)*.5;
         auto& row=rows[n++];
         row.r=a.basis.body(common);
@@ -137,7 +145,7 @@ JointPulse Debris::constrain(Debris& support,double h){
         const Vec stretch=row.stretch+relative(row)*h;
         const double excess=stretch.length()-pad.limit/pad.stiffness;
         if(excess>0.)pad.set+=b.basis.body(stretch.normalized()*excess);
-        if(force<pad.limit*(1.-1.e-7))continue;
+        if(pad.stroke>0. && force<pad.limit*(1.-1.e-7))continue;
         // Beyond yield, irreversible slip consumes the remaining
         // ductile stroke. Solver passes themselves cause no fatigue.
         pad.stroke-=h*std::max(0.,-row.impulse.normalized().dot(relative(row)));
