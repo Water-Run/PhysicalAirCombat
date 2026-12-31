@@ -164,6 +164,9 @@ struct Physiology {
     // Persistent injury and breathing debt are independent of the
     // optional transient visual/acceleration response.
     double injury=0.,hypoxia=0.,shock=0.;
+    // Off, the body takes no harm. Load factor still acts through tolerance,
+    // and an occupant is still lost with the cabin around the seat.
+    bool vulnerable=true;
     Vec slip{};
     double authority()const;
     int condition()const;
@@ -376,7 +379,7 @@ public:
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
     Physiology& pilot(){return pilot_;}
-    void pilot_limit(double value){pilot_.tolerance=value;}
+    void pilot_limit(double value,bool vulnerable=true){pilot_.tolerance=value;pilot_.vulnerable=vulnerable;}
     std::vector<Separation> take_detached();
     unsigned broken_links() const;
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}

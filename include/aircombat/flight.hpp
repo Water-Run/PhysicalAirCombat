@@ -165,6 +165,7 @@ struct Mission {
     int wear_mode=0;
     int reliability=0,assist_level=2;
     double environment_rate=1.,pilot_tolerance=1.;
+    bool crew_injury=true;
     double temperature_at(double seconds)const;
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;

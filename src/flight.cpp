@@ -105,8 +105,11 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
     structure.reliability(mission.seed+static_cast<unsigned>(index)*3221U,mission.reliability);
-    structure.pilot_limit(mission.pilot_tolerance);
-    for(auto& person:additional_crew)person.tolerance=mission.pilot_tolerance;
+    structure.pilot_limit(mission.pilot_tolerance,mission.crew_injury);
+    for(auto& person:additional_crew){
+        person.tolerance=mission.pilot_tolerance;
+        person.vulnerable=mission.crew_injury;
+    }
     if(index==0){
         condition_at_start=mission.initial_health;
         hours_at_start=mission.life_hours;
