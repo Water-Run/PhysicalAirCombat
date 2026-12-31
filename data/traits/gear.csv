@@ -82,7 +82,7 @@ B737-800,gear,wheel_track,5.72,m,published,波音 D6-58325-6 第 38 页，https:
 B737-800,gear,nose_to_main,19.69,m,published,波音 D6-58325-6 第 38 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,模型外形的机头尖在前轮前 4.09 米，与手册一致；fleet.json 的 nose_m 又多出 0.5 米
 B737-800,gear,parked_height,12.62,m,published,波音 D6-58325-6 第 45 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,空重时；最大滑行重量时 12.37
 B737-800,gear,nose_static_share,0.12,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,本型允许范围的中点是 0.076，出处同前后轮距所列手册 7.4 节，重导模型时改
-B737-800,gear,nose_strut_shortening,0.31,m,photo,https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20180524081121).jpg 与 https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20200403140942).jpg,,同一架飞机滑行一张、进近三张联合解相机，误差 0.05 m。只含支柱，不含轮胎。重量不明
+B737-800,gear,nose_strut_shortening,0.31,m,photo,https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20180524081121).jpg 与 https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20200403140942).jpg,,同一架飞机滑行一张、进近三张联合解相机，误差 0.05 m。只含支柱，不含轮胎。重量不明。加轮胎约 0.38 m，84% 加轮胎算得 0.391 m。84% 按参考重量计（空重加 75% 油，前轮承重 12%）。前轮承重随重心变化远大于主轮，改按哪个载荷定待裁定
 B737-800,gear,main_strut_shortening,0.30,m,photo,https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20180524081121).jpg 与 https://commons.wikimedia.org/wiki/File:B-5497@PEK_(20200403140942).jpg,,误差 0.04 m，做法同上。波音 D6-58325-6 第 46 页给出空重到最大滑行重量机身下降 0.15 m
 B747-400,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 B747-400,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
@@ -97,7 +97,7 @@ B747-400,gear,wheel_track,11,m,published,波音 D6-58326-1 Rev F 7.2 节，https
 B747-400,gear,nose_to_main,33.35,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,机头到前轮 7.75
 B747-400,gear,parked_height,19.51,m,published,波音 D6-58326-1 Rev F 2.3 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,最大值；最小值 18.80
 B747-400,gear,nose_static_share,0.0763,1,published,波音 D6-58326-1 Rev F 7.4 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,tools/fleet.py#nose_load,波音给的是允许重心范围，取两端的中点。主轮承重 88.4%–96.35%，道面计算用 93.33%
-B747-400,gear,nose_strut_shortening,0.39,m,photo,https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20200108131911).jpg 与 https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20190714184604).jpg,,同一架飞机滑行与进近各量轮轴高度，两张地面、四张空中联合解相机，误差 0.05 m。只含支柱，不含轮胎。重量不明
+B747-400,gear,nose_strut_shortening,0.39,m,photo,https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20200108131911).jpg 与 https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20190714184604).jpg,,同一架飞机滑行与进近各量轮轴高度，两张地面、四张空中联合解相机，误差 0.05 m。只含支柱，不含轮胎。重量不明。加轮胎约 0.46 m，84% 加轮胎算得 0.532 m。84% 按参考重量计（空重加 75% 油，前轮承重 12%）。前轮承重随重心变化远大于主轮，改按哪个载荷定待裁定
 B747-400,gear,main_strut_shortening,0.53,m,photo,https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20200108131911).jpg 与 https://commons.wikimedia.org/wiki/File:B-18211@PEK_(20190714184604).jpg,,翼下主起，误差 0.07 m，做法同上。机身主起为 0.62±0.08 m
 A320-214,gear,moving_speed_limit,113.2,m/s,published,EASA.A.064 第 63 版 PDF 第 46 页，https://www.easa.europa.eu/en/downloads/16507/en,include/aircombat/jack.hpp#return 113.2;,220 kt，收起落架的最大表速；放起落架为 250 kt。作动筒按 2 g 和此速度的风载定大小
 A320-214,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
@@ -106,7 +106,7 @@ A320-214,gear,nose_wheel_radius,0.381,m,published,空客 A320 AC，https://media
 A320-214,gear,main_wheel_radius,0.584,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-14-0-991-067,,标准轮胎 1168.4×431.8 R20
 A320-214,gear,nose_oleo_stroke,0.43,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-9-0-991-015,data/fleet.json#strut_stroke_m.0,全伸到全压缩
 A320-214,gear,main_oleo_stroke,0.4699,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-9-0-991-011,data/fleet.json#strut_stroke_m.1,全伸到全压缩
-A320-214,gear,nose_static_drop,0.4,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-9-0-991-025,,支柱伸长时前轮低于停机地面的距离，含轮胎下沉
+A320-214,gear,nose_static_drop,0.4,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-9-0-991-025,,支柱伸长时前轮低于停机地面的距离，含轮胎下沉。84% 加轮胎算得 0.406 m。84% 按参考重量计（空重加 75% 油，前轮承重 12%）。前轮承重随重心变化远大于主轮，改按哪个载荷定待裁定
 A320-214,gear,main_static_drop,0.423,m,published,空客 A320 AC，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf 图 2-14-0-991-034,,由顶升点高度相减：全伸离地 0.12 m 时 3.655 m，停在轮上 3.112 m，含轮胎下沉。A320neo 表内空重为 0.42 m，59 吨为 0.46 至 0.48 m
 A320-214,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通用部件生成
 A320-214,gear,static_compression,0.464,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
@@ -134,7 +134,7 @@ A340-313,gear,nose_to_main,,m,missing,,,公开资料未查到
 A340-313,gear,parked_height,17.04,m,published,TSC 13-3（2013-12）PDF 第 27 页，https://transportation.erdc.dren.mil/TSMCX/downloads/TSC%2013-3%20Commercial%20Aircraft%20Characteristics%20Dec%202013.pdf,,55.89 英尺
 A340-313,gear,nose_static_share,0.120497,1,unsourced,,tools/fleet.py#nose_load,由原有主起转轴位置换算
 A340-313,gear,main_static_drop,0.635,m,published,空客 A340-200/-300 AC，https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf 图 2-14-0-991-012 与 2-9-0-991-003,,顶升 5.80 m 时最低机轮离地 0.20 m，停机 4.46 至 4.51 m，再扣小车倾斜约 0.48 m，得 0.61 至 0.66 m，取中点。含轮胎下沉
-A340-313,gear,nose_static_drop,0.235,m,published,空客 A340-200/-300 AC，https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf 图 2-14-0-991-012 与 2-9-0-991-003,,顶升后前轮离地 1.56 m，按同页高度换算到前轮站位得 0.21 至 0.26 m，取中点。对应空重到 152 吨，不是最大重量
+A340-313,gear,nose_static_drop,0.235,m,published,空客 A340-200/-300 AC，https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf 图 2-14-0-991-012 与 2-9-0-991-003,,顶升后前轮离地 1.56 m，按同页高度换算到前轮站位得 0.21 至 0.26 m，取中点。对应空重到 152 吨，不是最大重量。84% 加轮胎算得 0.53 m，停放时小得多。84% 按参考重量计（空重加 75% 油，前轮承重 12%）。前轮承重随重心变化远大于主轮，改按哪个载荷定待裁定
 C-130H,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 C-130H,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
 A340-313,gear,static_compression,0.572,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,

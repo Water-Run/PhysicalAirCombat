@@ -5,11 +5,15 @@ extends "res://tests/gear_sweep.gd"
 ## times and doors have to follow their own leg. Lowers and raises the gear in
 ## level flight and writes <model>-transit.jsonl for tools/crossing.py plus
 ## <model>-transit.csv with time, speed, supply and travel of every leg.
+## <model>-straight.jsonl holds the same frames without wing bending. Pylons and
+## adapters follow the bent wing as nodes, its skin bends in the shader, and
+## crossing.py sees only nodes. tools/transit_contacts.py compares the two.
 ## godot --path native -s res://tests/gear_transit.gd -- <ID>... [--shots seconds] [--speed m/s]
 ## Without --shots it runs headless.
 var every:=0.
 var speed:=105.
 var stills:=0
+var straight:FileAccess
 
 func still(label:String,eye:Vector3,aim:Vector3)->void:
     stage.camera.set_perspective(35.,.016,170.)
@@ -18,6 +22,20 @@ func still(label:String,eye:Vector3,aim:Vector3)->void:
     for i in 3:await RenderingServer.frame_post_draw
     if stage.get_texture().get_image().save_png(folder+model+"-transit-"+label+".png")!=OK:push_error("save "+label)
     stills+=1
+
+## The same frame twice: with the wing straight, then as flown. The flown pose
+## comes last, so the pictures show it.
+func record(packet:Dictionary)->bool:
+    var flown:=motion
+    var own:Dictionary=packet.own
+    var rigid:=packet.duplicate()
+    rigid.own=own.duplicate()
+    rigid.own.erase("rails")
+    motion=straight
+    var ok:=sample(rigid)
+    frames-=1
+    motion=flown
+    return ok and sample(packet)
 
 func run()->void:
     var models:=PackedStringArray()
@@ -43,6 +61,7 @@ func run()->void:
             "scenario":0,"weather":0,"physicsHz":120,"airStart":{"height":1500.,"speed":speed}}})))
         if not start.get("ok",false):push_error(str(start.get("error","")));quit(4);return
         motion=FileAccess.open(folder+model+"-transit.jsonl",FileAccess.WRITE)
+        straight=FileAccess.open(folder+model+"-straight.jsonl",FileAccess.WRITE)
         var log:=FileAccess.open(folder+model+"-transit.csv",FileAccess.WRITE)
         log.store_line("command,seconds,cas_mps,gear,legs")
         frames=0;stills=0
@@ -60,7 +79,7 @@ func run()->void:
                 var legs:Array=t.own.legs
                 spread=maxf(spread,float(legs.max())-float(legs.min()))
                 done=legs.min()>=1. if command>0. else legs.max()<=0.
-                if not sample(t):quit(4);return
+                if not record(t):quit(4);return
                 log.store_line("%d,%.4f,%.2f,%.5f,%s"%[int(command),clock,float(t.state.get("cas",t.state.get("casMps",0.))),float(t.own.gear)," ".join(legs.map(func(x):return "%.5f"%float(x)))])
                 if every>0. and (clock>=next or done):
                     next+=every
@@ -69,7 +88,7 @@ func run()->void:
                     await still(stem+"-main",main+Vector3(2.6,-1.5,-3.2),main)
             print(model," ","down" if command>0. else "up"," ","%.2f"%clock," s, complete ",done)
             if not done:quit(5);return
-        motion.close();log.close()
+        motion.close();straight.close();log.close()
         print(model," transit samples ",frames," largest gap between legs ","%.3f"%spread," stills ",stills)
         air.close()
     stage.free()
