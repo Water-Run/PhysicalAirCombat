@@ -94,7 +94,7 @@ def engine(name, spec):
     child(e, "milthrust", spec["mil_kn"] * 1000 * LBF, "LBS")
     child(e, "maxthrust", spec["wet_kn"] * 1000 * LBF, "LBS")
     for tag, value in [
-        ("bypassratio", spec["bypass"]), ("tsfc", spec["tsfc"]), ("atsfc", spec["atsfc"]),
+        ("bypassratio", spec["bypass"]),
         ("ignitionn1", 8), ("ignitionn2", 24),
         ("idlen1", spec["idle_n1"]), ("idlen2", spec["idle_n2"]),
         ("maxn1", 100), ("maxn2", 100),
@@ -513,7 +513,7 @@ def rotor_fits(engines):
         if spec["drive"]!="jet":continue
         r=rows[name]
         numbers=[float(r["air_kg_s"] or 0),float(r["pressure_ratio"]),float(r["turbine_k"]),float(r["dry_kg"]),
-                 int(r["spools"]),spec["bypass"],1000.*spec["mil_kn"],spec["tsfc"],spec["idle_n1"],spec["idle_n2"]]
+                 int(r["spools"]),spec["bypass"],1000.*spec["mil_kn"],1000.*spec["wet_kn"],int(r["year"]),spec["idle_n1"],spec["idle_n2"]]
         out.append('    {"'+name+'", '+", ".join(map(val,numbers))+", "+
                    str(spec["wet_kn"]>spec["mil_kn"]+.01).lower()+", "+str(r["gas_probe"]=="between").lower()+"},")
     return "\n".join(out+["};",""])

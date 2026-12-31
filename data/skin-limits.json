@@ -1,0 +1,62 @@
+{
+ "F-15C": {
+  "fitting": 0,
+  "overlap": 18.96,
+  "leak": 121.0
+ },
+ "F-20": {
+  "fitting": 53,
+  "overlap": 14.52,
+  "leak": 194.0
+ },
+ "F-5A": {
+  "fitting": 9,
+  "overlap": 4.48,
+  "leak": 205.0
+ },
+ "F-5E": {
+  "fitting": 6,
+  "overlap": 22.04,
+  "leak": 63.0
+ },
+ "F-CK-1A": {
+  "fitting": 0,
+  "overlap": 9.76,
+  "leak": 10.0
+ },
+ "J-10A": {
+  "fitting": 0,
+  "overlap": 7.06,
+  "leak": 103.0
+ },
+ "J-12": {
+  "fitting": 0,
+  "overlap": 12.68,
+  "leak": 363.0
+ },
+ "J-7G": {
+  "fitting": 0,
+  "overlap": 12.38,
+  "leak": 71.0
+ },
+ "J-8I": {
+  "fitting": 47,
+  "overlap": 7.68,
+  "leak": 88.0
+ },
+ "MiG-29A": {
+  "fitting": 0,
+  "overlap": 19.44,
+  "leak": 123.0
+ },
+ "Mirage-2000-5": {
+  "fitting": 0,
+  "overlap": 14.28,
+  "leak": 10.0
+ },
+ "Su-15TM": {
+  "fitting": 0,
+  "overlap": 14.3,
+  "leak": 90.0
+ }
+}

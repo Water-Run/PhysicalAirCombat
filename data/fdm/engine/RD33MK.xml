@@ -5,8 +5,6 @@
   <milthrust unit="LBS">11914.87398</milthrust>
   <maxthrust unit="LBS">19850.62968</maxthrust>
   <bypassratio>0.49</bypassratio>
-  <tsfc>0.771</tsfc>
-  <atsfc>1.9653</atsfc>
   <ignitionn1>8</ignitionn1>
   <ignitionn2>24</ignitionn2>
   <idlen1>36</idlen1>

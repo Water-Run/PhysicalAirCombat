@@ -111,6 +111,7 @@ struct Dynamics::Impl {
     std::array<double, max_engines> inlet_factor{}; // read by the thrust maps
     struct Shafts {
         const rotor::Design* design=nullptr;
+        const cycle::Map* cycle=nullptr;
         SGPropertyNode* n1=nullptr;
         SGPropertyNode* n2=nullptr;
         double gas_k=0.; // turbine exit, zero until the first step
@@ -280,9 +281,9 @@ struct Dynamics::Impl {
             }
             if(turbines[i]){
                 const auto name="propulsion/engine["+std::to_string(i)+"]/n";
-                shafts[i]={rotor::design(spec.units[i].id),exec.GetPropertyManager()->GetNode(name+"1"),
+                shafts[i]={rotor::design(spec.units[i].id),cycle::map(spec.units[i].id),exec.GetPropertyManager()->GetNode(name+"1"),
                            exec.GetPropertyManager()->GetNode(name+"2")};
-                if(!shafts[i].design || !shafts[i].n1 || !shafts[i].n2)
+                if(!shafts[i].design || !shafts[i].cycle || !shafts[i].n1 || !shafts[i].n2)
                     throw std::runtime_error("No shaft data for "+std::string(spec.units[i].id));
             }
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
@@ -635,6 +636,20 @@ struct Dynamics::Impl {
         own.n1->setDoubleValue(now.n1);
         own.n2->setDoubleValue(now.n2);
         own.gas_k=now.egt_k;
+        // The cycle meters fuel for the thrust in use, the flight speed and
+        // the surplus that turns the shafts faster.
+        double flow=-1.;
+        if(phase==Phase::tpRun && engine.GetFullDryThrust()>0.){
+            const double dry=engine.GetDryThrust()*force,total=engine.GetThrust()*force;
+            const double bled=1.-std::clamp(engine.GetBleedDemand(),0.,.9);
+            const bool wet=engine.GetAugmentation();
+            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,engine.GetFullDryThrust()*force,dry,
+                                 wet?std::max(dry,total/bled):dry,now.fuelling);
+        }else if(lit && phase==Phase::tpStart){
+            const double rated=own.design->fit.dry_n*air.total_pa()/rotor::standard_pa;
+            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,rated,0.,0.,now.fuelling)*std::min(1.,now.n2/idle);
+        }
+        engine.SetMeteredFuel(flow<0.?-1.:flow*3600./pound);
     }
 
     void read(double elapsed=fixed_dt) {
@@ -857,7 +872,10 @@ void Dynamics::residual_engine(int index,FlightState& f,const Actuators& control
     if(auto* turbine=d.turbines[index]){
         turbine->SetCutoff(cmd.cutoff);
         d.inlet_factor[index]=std::max(0.,cmd.inlet_factor);
-        d.turn(index,{f.static_pressure_pa,f.static_air_c+273.15,f.tas_mps,f.mach,std::min(1.2,d.inlet_factor[index])},cmd);
+        // The air that reaches this engine, not the last speed of the airframe.
+        const double speed=air.length();
+        d.turn(index,{f.static_pressure_pa,f.static_air_c+273.15,speed,speed/std::max(1.,f.sound_mps),
+                      std::min(1.2,d.inlet_factor[index])},cmd);
         turbine->SetBleedDemand(cmd.bleed_fraction);
     }else{
         // The full flight-control model has stopped. Copy the actual
