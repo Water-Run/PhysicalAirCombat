@@ -61,6 +61,22 @@ void span_gradient(){
     const auto forward=wind_across(m,p,0.,Frame(0.,0.,0.),spec.span_m,spec.length_m);
     check(std::abs(forward.shear)>.001 && std::abs(forward.shear+reverse.shear)<1.e-8,
           "reversing aircraft did not exchange updrafts");
+    // Along one track, a wide wing feels less of the small eddies than a
+    // probe does. A very short one feels the same. Above the clouds the air
+    // is much calmer than below.
+    const auto rough=[&](double span,double height){
+        double sum=0.;Vec last{};
+        for(int i=0;i<=4000;++i){
+            const auto air=wind_across(m,point(5342.,12571.-6.*i,height),0.,Frame(0.,0.,0.),span,spec.length_m).carried;
+            if(i)sum+=(air.y-last.y)*(air.y-last.y);
+            last=air;
+        }
+        return std::sqrt(sum/4000.);
+    };
+    const double probe=rough(.1,1480.),wide=rough(spec.span_m,1480.),aloft=rough(.1,9500.);
+    std::cout<<"updraft change per 6 m: probe "<<probe<<", span of "<<spec.span_m<<" m "<<wide<<", above the clouds "<<aloft<<" m/s\n";
+    check(wide<.8*probe && wide>.3*probe,"small eddies moved the whole wing");
+    check(aloft<.3*probe && aloft>0.,"air above the clouds as rough as below");
     m.environment_rate=0.;
     const auto frozen=wind_across(m,p,1600.,heading,spec.span_m,spec.length_m);
     check(sample.shear==frozen.shear && (sample.velocity()-frozen.velocity()).squared()==0.,"frozen gradient changed");

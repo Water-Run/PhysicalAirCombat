@@ -21,6 +21,9 @@ struct WeatherSample {
     double base=0.,top=0.,cover=0.,condensate=0.,rain=0.,convection=0.;
     double pressure_hpa=1013.25,cooling=0.;
     AirGradient gradient{};
+    // Lift-weighted mean over the span, set by wind_across. This moves the
+    // whole aircraft. velocity() is the air at the centre alone.
+    Vec carried{};
     Vec velocity()const{return {east,up,-north};}
 };
 // State of the air at one point. Bodies outside the airframe, seats,

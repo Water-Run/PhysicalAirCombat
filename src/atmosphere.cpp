@@ -197,7 +197,10 @@ struct Field {
             (1.-smooth(.06,.72,h))*out.cover*(1.7+39.*activity*activity);
         if(!dynamics)return out;
         const double strength=gusts[int(mission.weather)];
-        const double gust=strength*(.74+.44*out.condensate+.71*out.convection);
+        // Shear and heating stir the air up to the cloud tops. Above them
+        // the stable free atmosphere keeps a small remainder, a fit.
+        const double stirred=1.-.85*smooth(0.,900.,pos.alt-out.top);
+        const double gust=strength*(.74*stirred+.44*out.condensate+.71*out.convection);
         const Vec perturbation=eddies({wrap(x),pos.alt,wrap(z)},seed)*gust;
         out.north=-perturbation.z;
         out.east=perturbation.x;
@@ -300,6 +303,12 @@ WeatherSample wind_across(const Mission& m,Geo pos,double seconds,const Frame& b
     };
     sample.gradient={derivative(body.right,span),derivative(body.up,.17*span),
                      derivative(body.back,length)};
+    // The wing averages the air over its span. For elliptic lift three
+    // samples are exact to the fifth power of span (Chebyshev, second kind).
+    // An eddy smaller than the span cannot push the whole aircraft.
+    const auto arm=body.right*(.5*std::numbers::sqrt2*.5*std::max(.1,span));
+    sample.carried=sample.velocity()*.5+(field.at(arm.added_to(pos),true).velocity()+
+                                         field.at((-arm).added_to(pos),true).velocity())*.25;
     // Positive when the port wing sees an updraft relative to starboard.
     sample.shear=-.5*span*sample.gradient.lateral.y;
     return sample;

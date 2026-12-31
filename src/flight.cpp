@@ -661,7 +661,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         stroke+=share*std::abs(leg_travel[i]-previous_legs[i]);
     }
     systems.actuator_flow(litres,stroke/fixed_dt);
-    a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
+    a.gust_north=-gust.carried.z;a.gust_east=gust.carried.x;a.gust_up=gust.carried.y;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
     // The airframe, instruments and map sample the same advected column.
     const double next_temperature=mission.temperature_at(life)-gust.cooling;
