@@ -83,8 +83,9 @@ export function dragonGear(parent:T.Group,p:DragonFinish,index:number,skin:Skin)
   const r=nose?.047:.052;
   const fork=nose?0:-side*(w.width*.5+.057);
   // The static shell must clear the tread at full measured landing
-  // compression. The remaining length belongs to the sliding tube.
-  const socket=nose?.461:.307;
+  // compression, and the folded wheel. The rest belongs to the sliding tube,
+  // so the shell is sized by the length of the leg when drawn up.
+  const socket=(nose?.499:.343)*(l-leg.retract.shorten_m)/l;
   const axis:V=[cx,-l*socket,cz];
   rod(sway,p.strut,[0,0,0],axis,r*1.32,r,18);
   rod(sway,p.strut,axis,[cx,-l*(socket+.092),cz],r*1.01,r*1.104,18);
@@ -105,7 +106,8 @@ export function dragonGear(parent:T.Group,p:DragonFinish,index:number,skin:Skin)
   if(!nose){
     rod(slider,p.strut,[fork,crown,0],[0,crown,0],r*.88,r*.98,16);
     const caliper=group(slider,"disc brake",[fork,0.,0.]);
-    rod(caliper,p.steel,[0,0,0],[side*.053,0,0],w.radius*.346,w.radius*.405,28);
+    // Stops short of the rim ring, which closes in on it as the tyre flattens.
+    rod(caliper,p.steel,[0,0,0],[side*.046,0,0],w.radius*.346,w.radius*.405,28);
     for(const t of [-1,1]){
       const a:V=[0,.206,0],b:V=[0,.052,.091*t];
       rod(caliper,p.strut,a,b,.023,.034,12);

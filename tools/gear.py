@@ -38,6 +38,7 @@ mass centre) with angles in degrees:
            sin(pi * folded), swivel_deg turns a main wheel about the
            vertical axis while it retracts, shorten_m shortens the strut.
            A telescoping extension uses extend_m with zero shorten_m.
+           draw_lead ends the draw-up earlier, as a part of the folding.
            leaf_start sets the travel at which the inboard linkage
            unlocks, after the outside door starts to clear the seal
   door     one hinged door: hinge is the hinge-line midpoint, the plate
@@ -235,7 +236,7 @@ def leg(source, name, data, height):
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
            ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m",
-            "pitch_sine_deg", "roll_start", "leaf_start"))
+            "pitch_sine_deg", "roll_start", "leaf_start", "draw_lead"))
     pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
     roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
     roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
@@ -243,6 +244,7 @@ def leg(source, name, data, height):
     pitch_sine = number(source, r.get("pitch_sine_deg", 0.), f"{name}.retract.pitch_sine_deg", -45, 45)
     roll_start = number(source, r.get("roll_start", 0.), f"{name}.retract.roll_start", 0, .9)
     leaf_start = number(source, r.get("leaf_start", 0.), f"{name}.retract.leaf_start", 0, .09)
+    draw_lead = number(source, r.get("draw_lead", 0.), f"{name}.retract.draw_lead", 0, .6)
     swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
     if carrier and swivel:
         fail(source,f"{name}.bogie pitch and swivel cannot share an axis")
@@ -300,14 +302,14 @@ def leg(source, name, data, height):
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
-                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
+                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start, "draw_lead":draw_lead},
               "door": door, "leaves": leaves, "bogie":carrier, "support":support_data, "oleo":oleo, "clearance_m":raised}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
     if leaf_start and not leaves:
         fail(source, f"{name}: no inboard leaf for staggered opening")
-    return record, row + [radians(pitch_sine), roll_start] + ([leaf_start] if leaf_start else [])
+    return record, row + [radians(pitch_sine), roll_start] + ([leaf_start, draw_lead] if draw_lead else [leaf_start] if leaf_start else [])
 
 
 def mirrored(record, flip):
@@ -410,7 +412,7 @@ def generate(source):
            "    Vec pivot;",
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
            "    Vec upright_link{};",
-           "    double pitch_sine=0.,roll_start=0.,leaf_start=0.;",
+           "    double pitch_sine=0.,roll_start=0.,leaf_start=0.,draw_lead=0.;",
            "    Vec axle{};",
            "    double width{},spacing{};",
            "    int transverse_count{};",
@@ -441,7 +443,7 @@ def generate(source):
                 # even when a trailing scalar is omitted on older gear.
                 extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
                 if transverse:
-                    controls=row[14:]+[0.]*(17-len(row))
+                    controls=row[14:]+[0.]*(18-len(row))
                     extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
                     extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
                     b=record["bogie"] or {}
@@ -466,7 +468,7 @@ def generate(source):
                     # same axle. Their load is spread over their summed
                     # tread width and each wheel has the same sagitta.
                     oleo=record["oleo"] or {"stroke_m":0.,"tyre_bar":0.}
-                    controls=row[14:]+[0.]*(17-len(row))
+                    controls=row[14:]+[0.]*(18-len(row))
                     extra=", {"+fmt(row[11:14])+"}, "+fmt(controls)+", {}, "
                     extra+=fmt([wheel["width"]*wheel["count"] if record["oleo"] else 0.])+", 0., 0, 0., 1, 0., 0., 0., 0., 1., 0., {}, "
                     extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5]+[record["clearance_m"]]*bool(record["clearance_m"]))

@@ -125,7 +125,9 @@ export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Ani
   fork.userData.extension=length;
   tyreRow(roll,p,w);
   const girth=nose?.044:.061;
-  const start=length*.14,end=length*.48,ankle=r+(nose?.092:.1);
+  // The cylinder and the hoses below it clear the tyre when the leg is drawn up.
+  const start=length*.14,ankle=r+(nose?.092:.1);
+  const end=Math.min(length*.48,length-leg.retract.shorten_m-r-.14);
   const stub:V=[x,-start,z];
   rod(swivel,p.alloy,[0,0,0],stub,girth*1.12,girth,20);
   rod(swivel,p.gear,stub,[x,-end,z],girth*1.04,girth,24);

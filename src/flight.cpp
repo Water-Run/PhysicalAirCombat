@@ -470,8 +470,7 @@ const AircraftSlot::ReleasedLeg& AircraftSlot::release_leg(int i){
     last.rotation=rotation[i];
     last.rate=wheel_rate[i];
     const auto* fit=gear_leg(spec.id,i);
-    if(fit && fit->stroke>0. && wheel.count>0 &&
-       std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6)
+    if(fit && strut_divided(wheel))
         last.suspension={wheel.piston_m,wheel.tyre_m,wheel.buffer_m,fit->radius};
     const auto& leg=structure.part(gear_part(i));
     if(leg.parent>=RootL && leg.parent<=WingR){

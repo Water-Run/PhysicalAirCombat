@@ -63,7 +63,8 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.142
+        "shorten_m": 0.142,
+        "draw_lead": 0.35
       },
       "upright_link": [
         -0.12,
@@ -118,7 +119,8 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.142
+        "shorten_m": 0.142,
+        "draw_lead": 0.35
       },
       "upright_link": [
         0.12,

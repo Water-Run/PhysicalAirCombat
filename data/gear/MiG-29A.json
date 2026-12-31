@@ -70,6 +70,7 @@
         "roll_sine_deg": -18.5,
         "swivel_deg": -90,
         "shorten_m": 0.676,
+        "draw_lead": 0.2,
         "pitch_sine_deg": 19.6,
         "roll_start": 0.69
       },
@@ -137,6 +138,7 @@
         "roll_sine_deg": 18.5,
         "swivel_deg": 90,
         "shorten_m": 0.676,
+        "draw_lead": 0.2,
         "pitch_sine_deg": 19.6,
         "roll_start": 0.69
       },

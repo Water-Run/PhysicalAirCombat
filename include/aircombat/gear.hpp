@@ -115,6 +115,17 @@ inline bool strut_instrumented(const Airframe& spec){
     const auto* first=gear_leg(spec.id,0);
     return first && first->stroke>0.;
 }
+// A support at rest, pushed in by the given travel.
+inline void rest_on(const Airframe& a,int i,double travel,Wheel& wheel){
+    const auto r=strut(a,i).rest(travel);
+    wheel.compression_m=travel;
+    wheel.piston_m=r.piston_m;wheel.tyre_m=r.tyre_m;wheel.buffer_m=r.buffer_m;
+}
+// Piston, tyre and end buffer of one support, or nothing if they do not add up
+// to the travel of the contact.
+inline bool strut_divided(const Wheel& wheel){
+    return std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6;
+}
 inline int brake_channel(const Airframe& spec,int index){
     const auto* leg=gear_leg(spec.id,index);
     return leg && leg->support.active()?leg->support.brake:index==1?0:index==2?1:-1;
@@ -144,7 +155,7 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel,double compre
             (1.-ramp(compression/free_stroke)):0.;
         const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
         return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
-                leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
+                leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/(.82-leg->draw_lead)),
                 leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link,
                 trail+leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
     }

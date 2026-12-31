@@ -212,7 +212,8 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   dualWheel(wheels,p,r,t,span*.5);
   let lamp:T.Group|undefined;
   if(nose){
-    const fixture=group(swing,"taxi fixture",[0,-.42,-.18]);
+    // Ahead of the piston, which slides up past the lamp as the leg folds.
+    const fixture=group(swing,"taxi fixture",[0,-.42,-.225]);
     box(fixture,p.frame,[0,0,0],[.24,.10,.14],.02);
     lamp=group(fixture,"runway lens",[0,0,-.08]);
     disc(lamp,p.light,[0,0,0],.055,18).rotation.y=Math.PI;

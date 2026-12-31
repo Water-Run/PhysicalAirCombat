@@ -218,13 +218,14 @@ def axle_check(key, legs, nodes, samples):
             pitch=np.deg2rad(rotation["pitch_deg"]*folded+rotation.get("pitch_sine_deg",0.)*np.sin(np.pi*folded))
             roll=np.deg2rad(rotation["roll_deg"])*tuck
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
-            piston, buffer, squash = compression, 0., 1.
+            piston, squash = compression, 1.
             deflection = sample.get("strutMotion", [])
             if deflection and deflection[k]:
                 piston, bulge, buffer, radius = deflection[k]
                 require(radius > bulge >= 0 and piston >= 0 and buffer >= 0 and
                         abs(radius-tyre["radius"]) < .0001, f"{key} leg {k}: invalid strut motion")
                 squash -= bulge/radius
+                piston += buffer
             carrier=leg.get("bogie")
             station=axle.copy()
             basis_shift=0.
@@ -246,7 +247,7 @@ def axle_check(key, legs, nodes, samples):
             if support is not None:
                 shift,turn=support[0][frame],support[1][frame]
                 observed=np.reshape(sample["matrices"][str(arm)],(4,3))
-                expected_pin=pivot+shift+[0.,buffer,0.]
+                expected_pin=pivot+shift
                 expected_arm=turn@rotation_matrix(0,pitch)@rotation_matrix(2,roll)
                 require(np.linalg.norm(observed[3]-expected_pin)<.0001 and
                         np.max(abs(observed[:3].T-expected_arm))<.0001,
@@ -254,7 +255,7 @@ def axle_check(key, legs, nodes, samples):
                 if basis is not None:
                     basis=turn@basis
             x, y, z = station-pivot-link
-            u = np.clip((folded-.055)/.82, 0., 1.)
+            u = np.clip((folded-.055)/(.82-rotation.get("draw_lead",0.)), 0., 1.)
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
             y += np.clip(delta+piston, min(0.,delta), -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
@@ -266,13 +267,13 @@ def axle_check(key, legs, nodes, samples):
                             (j-.5*(tyre["axles"]-1))*tyre["axle_spacing"]]
                     dx,dy,dz=rotation_matrix(2,roll) @ offset
                     right+=dx;up+=dy;aft=z+dz
-                expected = pivot + [right, buffer+up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
+                expected = pivot + [right, up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
                 if support is not None:
-                    expected=expected_pin+turn@(expected-pivot-[0.,buffer,0.])
+                    expected=expected_pin+turn@(expected-pivot)
                 if carriers:
                     carrier_id=carriers[0]
                     shift=np.asarray(sample["matrices"][str(carrier_id)][9:])-nodes[carrier_id]["absolute"][9:]
-                    expected+=carrier_displacement(shift,travel,compression,deflection)
+                    expected+=carrier_displacement(shift,travel,piston,deflection and sample.get("strutDatum")!="body")
                 matrix = sample["matrices"][str(wheel)]
                 if basis is not None:
                     actual = np.reshape(matrix[:9], (3, 3)).T

@@ -87,7 +87,7 @@ func trial()->bool:
                 if absf(angle_difference(atan2(axis.y.z,axis.z.z),-float(packet.own.wheel[3])))>.00001:return false
                 var radius:float=packet.own.strutMotion[3][3]
                 if absf(radius*(1.-axis.determinant())-packet.state.struts[3].tyreM)>.000005:return false
-            if item.part==35 and item.label=="oleo" and absf(item.node.position.y+item.extension-packet.state.struts[3].pistonM)>.00001:
+            if item.part==35 and item.label=="oleo" and absf(item.node.position.y+item.extension-packet.state.struts[3].pistonM-packet.state.struts[3].bufferM)>.00001:
                 return false
         if centre_axles==0:return false
     # A pre-extension recording contains only the original three wheel arrays.
