@@ -289,9 +289,15 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:n
       xyz.push(o[0],o[1],o[2]);normal.push(o[3],o[4],o[5]);uv.push(o[6],o[7]);
     }
   };
+  // Slope of the flat triangle. An end web shares smoothed normals with the
+  // upper skin, and would otherwise be cut in one triangle and left in the next.
+  const upward=([a,b,c]:Vertex[])=>{
+    const n=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).cross(new T.Vector3(c[0]-a[0],c[1]-a[1],c[2]-a[2]));
+    return Math.abs(n.y)/Math.max(n.length(),1e-12);
+  };
   for(let j=0;j<v.count;j+=3){
     let poly=[vertex(j),vertex(j+1),vertex(j+2)];
-    if(lowerOnly && (poly[0][4]+poly[1][4]+poly[2][4])>0.3){
+    if(lowerOnly && (poly[0][4]+poly[1][4]+poly[2][4])>0.3 && upward(poly)>.05){
       add(poly[0],poly[1],poly[2]);continue;
     }
     if(lo.some((a,k)=>poly.every(p=>p[k]<=a)||poly.every(p=>p[k]>=hi[k]))){
