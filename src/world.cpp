@@ -223,6 +223,19 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
     return result;
 }
 
+// Target of the bombing range. On some fields a house stands at the nominal
+// place, so take the nearest open ground to either side of it.
+static Geo range_target(const Runway& runway,Terrain& ground,Scenery& scene){
+    std::vector<SkinCell> solids;
+    for(int i=0;i<=60;++i){
+        auto place=runway.point(12700.,-460.+(i%2?-10.:10.)*((i+1)/2)*2.);
+        place.alt=ground.surface(place.lat,place.lon);
+        scene.nearby(place,12.,solids);
+        if(solids.empty())return place;
+    }
+    throw std::runtime_error("No open ground for the range target");
+}
+
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1),terrain.city()) {
@@ -399,8 +412,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                      pose.heading,pose.speed,false,&pose);
         }
         check_spawn_clearance(slots);
-        practice=runway.point(12700.,-460.);
-        practice.alt=ground.surface(practice.lat,practice.lon);
+        practice=range_target(runway,ground,scenery_);
         for(const auto& slot:slots)record("spawn",*slot);
         return;
     }
@@ -425,8 +437,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,trial_along-path.start.z,
                  path.start.x,t.height,first.heading+(t.peer?t.peer->heading:180.),t.speed);
     }
-    practice=runway.point(12700.,-460.);
-    practice.alt=ground.surface(practice.lat,practice.lon)+2.;
+    practice=range_target(runway,ground,scenery_);
+    practice.alt+=2.;
     if(scenario==Scenario::range) slots.front()->task.waypoint=practice;
     if(scenario==Scenario::formation || paired_encounter(scenario)) {
         const auto& s=mission.airborne;

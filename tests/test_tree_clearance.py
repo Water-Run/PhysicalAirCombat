@@ -15,6 +15,24 @@ from strait_pages import CITY, SOUTH, WEST, Reader
 
 
 class TransportClearance(unittest.TestCase):
+    def test_runways(self):
+        """No tree on a runway or on the first 500 m beyond either end."""
+        mask=Reader(CITY/"tree-clearance.grid")
+        read=lru_cache(maxsize=32)(mask.read)
+        fields=json.loads((ROOT/"data/airfields.json").read_text("utf8"))
+        self.assertGreater(len(fields),50)
+        for f in fields:
+            a=np.radians(f["heading"])
+            along,across=(v.ravel() for v in np.meshgrid(np.arange(-500.,f["length"]+501.,20.),np.arange(-35.,36.,10.)))
+            lat=f["lat"]+(along*np.cos(a)-across*np.sin(a))/110790.
+            lon=f["lon"]+(along*np.sin(a)+across*np.cos(a))/(111320.*np.cos(np.radians(f["lat"])))
+            x,y=(np.floor(v*mask.divisions*mask.edge).astype(int) for v in (lon-WEST,lat-SOUTH))
+            for i,j in sorted(set(zip(x//mask.edge,y//mask.edge))):
+                page=read(int(i),int(j))
+                self.assertIsNotNone(page,(f["id"],f["end"]))
+                here=(x//mask.edge==i)&(y//mask.edge==j)
+                self.assertTrue(np.all(page[mask.edge-1-y[here]%mask.edge,x[here]%mask.edge,0]),(f["id"],f["end"]))
+
     def test_vegetation_pages(self):
         mask=Reader(CITY/"tree-clearance.grid")
         self.assertEqual((mask.tag,mask.divisions,mask.edge,mask.channels),(b"TF01",8,1024,1))
