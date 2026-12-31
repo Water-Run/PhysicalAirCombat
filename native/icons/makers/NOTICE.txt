@@ -1,0 +1,35 @@
+Aircraft builders' marks
+========================
+
+Shown beside the builder's name to identify the maker of the selected
+aircraft. Each file comes from Wikimedia Commons, where it is tagged
+PD-textlogo (public domain, below the threshold of originality). Colours are
+replaced by white so the interface palette can tint them, and empty margins
+are removed. Outlines and proportions are unchanged.
+
+The names and marks remain trademarks of their owners. No affiliation or
+endorsement is implied. Checked on 2026-12-31.
+
+northrop.png            File:Northrop wordmark (1960–1994).png
+                        Northrop Corporation
+                        sha1 of the original fcd577381f48e1dead6b73a25e8ad68eef7de478
+mcdonnell-douglas.svg   File:McDonnell Douglas logo.svg, vector by Great Brightstar
+                        sha1 of the original bfe4a64fc61901a3a556a360f6ae3f10e20f964b
+boeing.svg              File:Boeing full logo.svg, Boeing, Richard Burch Eiber
+                        sha1 of the original 831d98395605bee49e25e3314ea0526aba2015d9
+airbus.svg              File:Airbus Logo 2017.svg, Airbus SE, vector by BegbertBiggs
+                        sha1 of the original 0da218aaf4d0181434e9307a11d44eda26334598
+dassault.svg            File:Dassault Aviation logo.svg, Dassault Aviation
+                        sha1 of the original 763ed2442b96b9a802bad418d8cae8da1516ab17
+sukhoi.svg              File:Sukhoi logo.svg, vector by Marsupilami
+                        sha1 of the original 19690f339df40d50337470729b2179d5b012c6cc
+antonov.svg             File:ANTONOV logo.svg, Antonov
+                        sha1 of the original ded400aca5aa1b932a7a16194fa792500162bcb1
+grumman.svg             File:Grumman logo.svg, Grumman Aircraft Engineering Corporation
+                        sha1 of the original 0a0608d819dcc63f2b28d0949efd0eed2212ed4d
+
+No usable file with a clear licence was found in this search for Lockheed,
+North American, Republic, General Dynamics, LTV, Douglas, Fairchild, Convair,
+Rockwell, Mikoyan, Tupolev, Chengdu, Nanchang, Shenyang, Xi'an, Harbin, AIDC,
+Mitsubishi, Hawker Siddeley and English Electric. Those builders keep their
+written names.
