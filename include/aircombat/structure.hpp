@@ -168,6 +168,7 @@ struct Physiology {
     double authority()const;
     int condition()const;
     void trauma(double work_per_kg);
+    void wound(double joules);
     void exposure_step(double obstruction,double heat);
     double tolerance=1.,peak_positive=1.,peak_negative=1.,current=1.,exposure=0.;
     void update(double nz);

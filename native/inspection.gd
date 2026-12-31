@@ -201,6 +201,9 @@ static func status_text(status:Dictionary)->String:
     if status.has("verdict"):return status.verdict
     if status.has("seat"):
         if status.get("lost",false):return "死亡"
+        # A wound outlasts any load, so it is named before the strain of one.
+        var hurt:=float(status.get("injury",0.))
+        if int(status.get("condition",2))<2 and hurt>.05:return "重伤" if hurt>=.35 else "受伤"
         if status.has("condition"):return ["清醒","受迫","昏迷","死亡"][clampi(int(status.condition),0,3)]
         if status.get("incapacitated",false):return "昏迷"
         if float(status.get("reserve",1.))<.89:return "受迫"

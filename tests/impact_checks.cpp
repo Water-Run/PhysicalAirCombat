@@ -452,6 +452,57 @@ void liner_trial(Terrain& atlas){
         std::cout<<std::endl;
     }
 }
+// What comes through the skin beside a seat injures whoever sits there. The
+// same burst at the tail leaves the crew alone, and so does an intact skin.
+void cabin_fragments(Terrain& atlas){
+    using Kind=TestConditions::Kind;
+    const auto observe=[&](const char* id,Kind kind,int side,double height,double aft){
+        Mission m;m.aircraft=id;m.assist=false;m.assist_level=0;m.loadout=3;
+        m.weather=Weather::clear;m.physics_hz=live_physics_hz;m.pilot_tolerance=0.;
+        const auto& spec=airframe(id);
+        m.test={kind,1250.,179.,0.,0.,1.,spec.eye.z+aft,spec.eye.y+height,245.,side};
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        double opening=0.;
+        for(int n=0;n<2*w.hz && opening==0.;++n){
+            w.step();
+            for(const auto& e:w.history)if(e.name=="direct" || e.name=="proximity")
+                for(const auto& r:e.received)if(r.part==Nose || r.part==Keel)opening+=r.opening;
+        }
+        const auto person=a.structure.pilot();
+        std::cout<<"cabin "<<id<<" kind "<<int(kind)<<" side "<<side<<" up "<<height<<" aft "<<aft
+                 <<" m2 "<<opening<<" injury "<<person.injury<<" condition "<<person.condition()
+                 <<" authority "<<person.authority()<<" nose "<<a.structure.part(Nose).integrity()<<std::endl;
+        return person;
+    };
+    for(const auto* id:{"F-15C","J-7G","MiG-29A","B737-800"}){
+        const auto beside=observe(id,Kind::pressure,0,-.2,.1);
+        check(beside.condition()>=2,"a cabin opened beside the seat left its occupant fit");
+        const auto tail=observe(id,Kind::pressure,0,-.2,.55*airframe(id).length_m);
+        check(tail.injury<.2,"a burst at the tail reached the crew");
+    }
+    // A little farther aft the shock alone is survivable. The opening is not.
+    for(const auto* id:{"F-15C","J-7G","MiG-29A"})
+        check(observe(id,Kind::pressure,0,-.2,2.5).injury>=.35,"an open cabin did not injure the pilot");
+
+    Mission cfg;cfg.aircraft="J-7G";cfg.assist=false;
+    Start initial;initial.aircraft=cfg.aircraft;
+    auto rig=std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",initial,cfg);
+    const Vec chest=rig->structure.material_point(Nose,rig->seat_eye(0)+Vec{0.,-.37,.045});
+    const auto enter=[&](Vec heading,double work,double opening,int pieces){
+        auto& person=rig->structure.pilot();
+        person={};
+        for(int k=0;k<pieces;++k)rig->enter_cabin({Nose,chest+Vec{-.6,0.,0.},heading,work/pieces,opening});
+        return person.injury;
+    };
+    const double whole=enter({1.,0.,0.},9000.,.1,1);
+    check(whole>0. && whole<1.,"the sample must stay between unhurt and lost");
+    check(std::abs(enter({1.,0.,0.},9000.,.1,12)-whole)<1.e-12,"splitting a load changed the injury");
+    check(enter({1.,0.,0.},9000.,0.,1)==0.,"an unbroken skin let something through");
+    check(enter({-1.,0.,0.},9000.,.1,1)==0.,"material flying away from the seat injured its occupant");
+    rig->escape.launched=true;
+    check(enter({1.,0.,0.},9000.,.1,1)==0.,"a seat that has left was hit in the cabin");
+}
 void pierced_frame(Terrain&){
     // Fixed energy and impulse magnitude, changing only the direction.
     // Do not add the work transmitted through the shell to the contact.
@@ -954,6 +1005,11 @@ int main(int argc,char** argv){
     int fail=0;
     if(argc>2 && std::string_view(argv[2])=="timing"){
         contact_cost(t);
+        return 0;
+    }
+    if(argc>2 && std::string_view(argv[2])=="cabin"){
+        try{cabin_fragments(t);}
+        catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
         return 0;
     }
     if(argc>2 && std::string_view(argv[2])=="encounters"){

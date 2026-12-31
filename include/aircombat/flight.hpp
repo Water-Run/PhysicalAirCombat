@@ -452,6 +452,8 @@ struct AircraftSlot {
     void steer(const Mission& mission,Terrain& atlas);
     void enter_wreck(End why);
     void absorb(int part,Vec point,Vec local_normal,double joules);
+    // Loose material that a fresh opening lets into an occupied section.
+    void enter_cabin(const ContactSample& hit);
     void ground_load(int part,const Patch&,Vec local_impulse);
     // Motion and contacts of a wreck, then its material and equipment.
     void advance_free_body(Terrain&,const Mission&);
