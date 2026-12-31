@@ -157,7 +157,7 @@ void vertex(){
     // spacing follows the distance, not the ring, so neighbouring rings agree.
     if(has_waters && source<-.5 && distance_m<9000.){
         Water sea_here=water_at(geo);
-        water_limit(sea_here,min(sea_here.depth,beach_depth(offshore(geo))));
+        water_limit(sea_here,min(sea_here.depth,beach_depth(offshore(geo),sea_here.bank)));
         elevation+=wave_lift(p,sea_here,max(8.,distance_m/40.))*(1.-corridor)*(1.-smoothstep(5000.,9000.,distance_m));
     }
 #endif
@@ -532,7 +532,7 @@ void fragment(){
         // Salt water that the grid of heights takes for land is a flat.
         float bay=w.fresh<.5?min(w.depth,.35):w.depth;
         float depth=max(.04,mix(bay*mix(.05,1.,smoothstep(threshold,.95,water_fraction)),
-            min(w.depth,beach_depth(off)),coast));
+            min(w.depth,beach_depth(off,w.bank)),coast));
         float offered=length(vec2(w.wind_height,w.swell));
         float breaking=1.-water_limit(w,depth);
         vec2 px=dFdx(xz),py=dFdy(xz);
@@ -608,7 +608,7 @@ void fragment(){
         float drift=textureLod(grain,tile/900.,max(0.,log2(max(45.,foot)*grains/900.))).g;
         float lace=textureLod(grain,p0/9.,max(0.,log2(max(.2,foot)*grains/9.))).r;
         float beat_s=w.swell>w.wind_height?9.:max(2.,w.period);
-        float broken=coast*(1.-w.fresh)*surf(tile,off,offered,beat_s,sim_clock,drift,lace,foot);
+        float broken=coast*(1.-w.fresh)*surf(tile,off,offered,beat_s,sim_clock,drift,lace,foot,w.bank);
         froth=clamp(max(foam*.9,broken),0.,1.);
         water_color=mix(water_color,vec3(.62,.69,.68),froth*.8);
         sea_rough=mix(sea_rough,.8,froth);

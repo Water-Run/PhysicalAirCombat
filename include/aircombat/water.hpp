@@ -20,20 +20,21 @@ struct WaterBody {
     double east_mps=0.,north_mps=0.;  // current
     double room_m=0.;                 // widest distance to a bank within 2 km
     double fresh=0.,silt=0.;          // 1 is river water, 0 the open sea
+    double bank=.022;                 // slope of the floor at the nearest coast
 };
 // Safe on every thread. Each degree is unpacked on first use.
 class Waters {
 public:
     static std::shared_ptr<const Waters> open(const std::string& path);
     WaterBody at(double lat,double lon)const;
-    // One degree, six bytes per cell, rows from the north.
+    // One degree, seven bytes per cell, rows from the north.
     const std::vector<std::uint8_t>& page(int column,int row)const;
     int west()const noexcept{return west_;}
     int north()const noexcept{return north_;}
     int columns()const noexcept{return nx_;}
     int rows()const noexcept{return ny_;}
     int edge()const noexcept{return n_;}
-    static constexpr int planes=6;
+    static constexpr int planes=7;
 private:
     struct Page {std::once_flag once;std::vector<std::uint8_t> cells;};
     std::vector<std::uint8_t> file_;
@@ -79,10 +80,13 @@ const Waves& sea_waves(const Mission&,const Terrain&);
 // south is the latitude of the first row and the rows go north. One byte per
 // node: metres = 2 b - 60.
 std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int rows,double south);
-// The sea floor rises to the beach at this slope. Within 300 m of the coast
-// it caps the depth of the 200 m table.
+// The sea floor rises to the coast at the slope of the body there: a mud flat,
+// a beach, a rocky foot or a sea wall. Within 300 m of the coast this caps the
+// depth of the 200 m table. Without a slope it is a sandy beach.
 inline constexpr double beach_slope=.022;
-inline double beach_depth(double off){return std::max(.05,beach_slope*off)+.5*std::max(0.,off-300.);}
+inline double beach_depth(double off,double slope=beach_slope){
+    return std::max(.05,slope*off)+.5*std::max(0.,off-300.);
+}
 // Salt water that the terrain grid takes for land is a flat.
 inline constexpr double flat_depth=.35;
 

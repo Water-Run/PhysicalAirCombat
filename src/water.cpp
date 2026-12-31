@@ -55,12 +55,15 @@ std::shared_ptr<const Waters> Waters::open(const std::string& path){
     out->file_.assign(std::istreambuf_iterator<char>(in),{});
     const auto& f=out->file_;
     if(f.size()<24 || std::memcmp(f.data(),"WB01",4))throw std::runtime_error("Invalid water table");
+    if(const auto stored=word(f.data()+14,2);stored!=planes)
+        throw std::runtime_error("Water table "+path+" holds "+std::to_string(stored)+" layers and this version reads "+
+            std::to_string(planes)+". Use the data of the same release, or run tools/water_body.py");
     out->west_=int(word(f.data()+4,2));out->north_=int(word(f.data()+6,2));
     out->nx_=int(word(f.data()+8,2));out->ny_=int(word(f.data()+10,2));
     out->n_=int(word(f.data()+12,2));
     const auto count=std::size_t(out->nx_)*out->ny_;
     if(out->nx_<1 || out->nx_>24 || out->ny_<1 || out->ny_>16 || out->n_<16 || out->n_>2048 ||
-       word(f.data()+14,2)!=planes || f.size()<20+4*(count+1) || word(f.data()+20,4)!=20+4*(count+1) ||
+       f.size()<20+4*(count+1) || word(f.data()+20,4)!=20+4*(count+1) ||
        word(f.data()+20+4*count,4)!=f.size())throw std::runtime_error("Invalid water table header");
     for(std::size_t i=0;i<count;++i)if(word(f.data()+20+4*i,4)>word(f.data()+24+4*i,4))
         throw std::runtime_error("Invalid water table directory");
@@ -108,6 +111,7 @@ WaterBody Waters::at(double lat,double lon)const{
     out.depth_m=.5*std::expm1(c[2]/255.*std::log1p(6000./.5));
     out.room_m=10.*std::expm1(c[3]/255.*std::log1p(20000./10.));
     out.fresh=c[4]/255.;out.silt=c[5]*c[5]/65025.;
+    out.bank=.004*std::exp(c[6]/255.*std::log(.6/.004));
     return out;
 }
 
@@ -466,7 +470,7 @@ WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double se
     out.water=out.level<=0. || land.river(at.lat,at.lon);
     if(!out.water)return out;
     out.body=land.water(at.lat,at.lon);
-    if(out.level<=0.)out.body.depth_m=std::min(out.body.depth_m,beach_depth(offshore(land,at)));
+    if(out.level<=0.)out.body.depth_m=std::min(out.body.depth_m,beach_depth(offshore(land,at),out.body.bank));
     else if(out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
     const auto& waves=sea_waves(mission,land);
     raise_waves(out,waves,waves.at(at.lat,at.lon,out.body),at,seconds);

@@ -7,7 +7,7 @@ const int WAVE_WINDS=24;
 const int WAVE_GRADES=24;
 uniform bool has_waters=false;
 uniform sampler2D water_flow:filter_linear,repeat_disable;  // current, depth, room
-uniform sampler2D water_mix:filter_linear,repeat_disable;   // fresh, silt
+uniform sampler2D water_mix:filter_linear,repeat_disable;   // fresh, silt, bank
 uniform sampler2D sea_state:filter_linear,repeat_disable;   // wind sea, period, swell, wind
 uniform sampler2D shore_map:filter_linear,repeat_disable;   // metres to the coast
 uniform sampler2D ripple_map:filter_linear_mipmap_anisotropic,repeat_enable;  // slopes
@@ -26,6 +26,7 @@ struct Water {
     float room;
     float fresh;
     float silt;
+    float bank;                          // slope of the floor at the coast
 };
 float water_growth(float wind){return 2.56e-6*wind*wind/9.80665;}
 float water_developed(float wind){float h=.21*wind*wind/9.80665;return h*h;}
@@ -38,7 +39,7 @@ float water_period(float height,float wind){
 Water water_at(vec2 st){
     vec2 uv=vec2(st.x,3.-st.y)/3.;
     vec4 a=textureLod(water_flow,uv,0.);
-    vec2 b=textureLod(water_mix,uv,0.).rg;
+    vec3 b=textureLod(water_mix,uv,0.).rgb;
     vec4 c=textureLod(sea_state,(st+sea_map.xy)*sea_map.zw,0.);
     Water w;
     vec2 q=(a.rg*255.-128.)/127.;
@@ -47,6 +48,7 @@ Water water_at(vec2 st){
     w.room=10.*(exp(a.a*7.6014023)-1.);
     w.fresh=b.r;
     w.silt=b.g*b.g;
+    w.bank=.004*exp(b.b*5.0106353);
     w.wind=c.a;
     float near=sqrt(min(water_developed(w.wind),water_growth(w.wind)*2.5*w.room));
     float open=smoothstep(400.,2500.,w.room)*(1.-smoothstep(.75,.97,w.fresh));
@@ -55,10 +57,9 @@ Water water_at(vec2 st){
     w.swell=c.b*open;
     return w;
 }
-// Distance to the coast, positive at sea, and the depth of the beach there.
-const float BEACH_SLOPE=.022;
+// Distance to the coast, positive at sea, and the depth of the floor there.
 float offshore(vec2 st){return textureLod(shore_map,(st*900.+.5)/2701.,0.).r*510.-60.;}
-float beach_depth(float off){return max(.05,BEACH_SLOPE*off)+.5*max(0.,off-300.);}
+float beach_depth(float off,float bank){return max(.05,bank*off)+.5*max(0.,off-300.);}
 // Waves break where they stand higher than .6 of the depth.
 float water_limit(inout Water w,float depth){
     float limit=.6*depth,all=length(vec2(w.wind_height,w.swell));
@@ -145,15 +146,15 @@ float ring_hash(vec3 p){
 // sqrt(g depth), one per period. Returns the share of foam: a front with a
 // trail behind it on the seaward side. lift is the height of the waves that
 // arrive, drift and lace are noise.
-float surf(vec2 p,float off,float lift,float period,float clock,float drift,float lace,float foot){
+float surf(vec2 p,float off,float lift,float period,float clock,float drift,float lace,float foot,float bank){
     // They break at .6 of the depth.
-    float edge=lift/(.6*BEACH_SLOPE);
+    float edge=lift/(.6*bank);
     float x=max(off,.05);
     float zone=(1.-smoothstep(.7*edge,1.2*edge,x*(1.+.8*(drift-.5))))*smoothstep(.03,.14,lift);
     if(zone<=0.)return 0.;
-    float turn=(clock+2.*sqrt(x/(9.80665*BEACH_SLOPE)))/period+4.*(drift-.5);
+    float turn=(clock+2.*sqrt(x/(9.80665*bank)))/period+4.*(drift-.5);
     float behind=fract(turn);
-    float apart=period*sqrt(9.80665*BEACH_SLOPE*x);
+    float apart=period*sqrt(9.80665*bank*x);
     // Crests are short. Each wave breaks along other stretches of the beach.
     vec2 q=p/vec2(38.);
     vec2 cell=floor(q),t=smoothstep(vec2(0.),vec2(1.),fract(q));
@@ -165,6 +166,14 @@ float surf(vec2 p,float off,float lift,float period,float clock,float drift,floa
     // Too narrow for a pixel: their mean.
     bore=mix(bore,.24,smoothstep(.12,.45,foot/max(apart,.1)));
     float edge_foam=(1.-smoothstep(1.,6.,x))*(.35+.6*lace);
+    // A steep coast has no bores: where the slope is large against the
+    // steepness of the wave (Iribarren number above 3.3), the water only
+    // surges up and down and foams along the wall or the rock.
+    float steep=bank/sqrt(max(lift,.02)/(1.56*period*period));
+    bore*=1.-smoothstep(2.4,4.,steep);
+    // Waves that stay at .6 of the depth lose energy per area in proportion
+    // to the slope. Spread over a wide flat, little of it turns into foam.
+    bore*=min(1.,bank/.022);
     return zone*max(bore,edge_foam);
 }
 // Slope variance of a clean sea, Cox and Munk.

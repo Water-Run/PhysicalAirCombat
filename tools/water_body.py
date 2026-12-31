@@ -7,12 +7,18 @@ steady sheet of water: what enters leaves at the mouth, wide reaches are slow
 and narrow ones fast. Two tracers ride on that flow. Fresh water mixes with
 the sea around the mouths, silt settles where the water is slow.
 
-Sources: data/terrain/strait.acd, data/city/metro.water, and the ocean depth
+The last plane is the slope at which the sea floor leaves the coast: mapped
+sand, tidal flat, rock and sea walls first, then the land cover and the relief
+behind the water line. Around islets that the terrain grid has no node for,
+the depth falls off from their mapped outline.
+
+Sources: data/terrain/strait.acd, data/city/metro.water, littoral.grid,
+islets.shore and shore-grades.bin, data/surface/ground.bin, and the ocean depth
 of the same Mapzen terrain tiles that the elevation came from (ETOPO1), read
 once from the public tile store into --cache.
 
 Estimates, not surveys: long-term mean runoff, depth from discharge by
-hydraulic geometry, one mixing rate, no tide.
+hydraulic geometry, one mixing rate, no tide, one slope for each kind of coast.
 
 python tools/water_body.py --cache DIR [--jobs 6]
 """
@@ -48,6 +54,10 @@ SHELF = 15_000.          # how far off the coast the river water is followed
 MIXING = 150.            # m2/s, along a channel
 TIDAL_MIXING = 1500.     # m2/s, on a coast with four metres of tide
 SETTLING = 1.e-5         # m/s, fine silt
+# Slope of the floor at the water line. Representative values, not soundings.
+SAND, MUD, WALL, ROCK = .022, .005, .4, .15
+SLOPES = .004, .6        # range of the stored plane, logarithmic
+BERTH = 5.               # m of water kept in front of a wall
 
 
 def elevation_tile(key):
@@ -141,6 +151,157 @@ def wet_cells(land):
             south[j-1] = (before & wet[0]).reshape(W, SUB).sum(axis=1)
         before = wet[-1]
     return share, inland, east, south
+
+
+def graded(land):
+    """The terrain with the corrected shore nodes, as Terrain::region gives it."""
+    data = (ROOT/"data/city/shore-grades.bin").read_bytes()
+    magic, west, south, nx, ny, r, n = struct.unpack_from("<4s5HI", data)
+    if magic != b"SG01" or r != 900:
+        raise ValueError("Unsupported shore grades")
+    row = np.frombuffer(data, np.dtype([("id", "<u4"), ("before", "i1"), ("after", "u1")]), n, 18)
+    y, x = np.divmod(row["id"].astype(np.int64), nx*r+1)
+    j, i = (NORTH-south)*900-y, x+(west-WEST)*900
+    ok = (j >= 0) & (j < land.shape[0]) & (i >= 0) & (i < land.shape[1])
+    land = land.copy()
+    land[j[ok], i[ok]] = row["after"][ok]
+    return land
+
+
+def islets():
+    """Triangles of the fine islets, longitude and latitude of the corners."""
+    data = (ROOT/"data/city/islets.shore").read_bytes()
+    magic, pages, pitch, lon, lat, east, north = struct.unpack_from("<4s2I4d", data)
+    if magic != b"SI01":
+        raise ValueError("Unsupported islets")
+    at, out = 44, []
+    for _ in range(pages):
+        i, j, n = struct.unpack_from("<2iI", data, at)
+        v = np.frombuffer(data, "<f4", n*9, at+12).reshape(n, 3, 3).astype(float)
+        at += 12+36*n
+        out.append(np.stack((lon+(v[..., 0]+(i+.5)*pitch)/east, lat-(v[..., 2]+(j+.5)*pitch)/north), -1))
+    return np.concatenate(out)
+
+
+def around_islets(land, sea, depth, dx):
+    """Mean depth of the wet part of a cell where a rocky foot rises to an islet."""
+    fine = N*SUB
+    corner = islets()
+    x, y = (corner[..., 0]-WEST)*fine-.5, (NORTH-corner[..., 1])*fine-.5
+    mark = {}
+    for a, b in zip(x, y):
+        i0, i1 = math.ceil(a.min()), math.floor(a.max())
+        j0, j1 = math.ceil(b.min()), math.floor(b.max())
+        # A sliver between two samples still counts as one.
+        if i0 > i1 or j0 > j1:
+            hit = [(int(round(b.mean())), int(round(a.mean())))]
+        else:
+            gx, gy = np.meshgrid(np.arange(i0, i1+1), np.arange(j0, j1+1))
+            turn = [(a[(k+1) % 3]-a[k])*(gy-b[k])-(b[(k+1) % 3]-b[k])*(gx-a[k]) for k in range(3)]
+            inside = np.all(np.stack(turn) >= 0, 0) | np.all(np.stack(turn) <= 0, 0)
+            hit = zip(gy[inside].tolist(), gx[inside].tolist())
+        for j, i in hit:
+            mark.setdefault((j//(64*SUB), i//(64*SUB)), []).append((j, i))
+    out, changed = depth.copy(), 0
+    for (bj, bi), points in mark.items():
+        # Blocks of 64 cells with a rim of two.
+        j0, i0 = bj*64-2, bi*64-2
+        near = [p for dj in (-1, 0, 1) for di in (-1, 0, 1) for p in mark.get((bj+dj, bi+di), ())]
+        j, i = np.array(near).T
+        j, i = j-j0*SUB, i-i0*SUB
+        ok = (j >= 0) & (j < 68*SUB) & (i >= 0) & (i < 68*SUB)
+        dry = np.zeros((68*SUB, 68*SUB), bool)
+        dry[j[ok], i[ok]] = True
+        if not dry.any() or j0 < 0 or i0 < 0 or j0+68 > H or i0+68 > W:
+            continue
+        off = nd.distance_transform_edt(~dry, sampling=(DY/SUB, float(dx[j0+34, 0])/SUB))
+        foot = np.where(dry, 0., .05+ROCK*off).reshape(68, SUB, 68, SUB).sum((1, 3))
+        wet = (~dry).reshape(68, SUB, 68, SUB).sum((1, 3))
+        # Cells without any water keep a film, or their neighbours are cut off.
+        foot = np.maximum(.3, foot/np.maximum(wet, 1))[2:-2, 2:-2]
+        w = np.s_[j0+2:j0+66, i0+2:i0+66]
+        lower = sea[w] & (foot < out[w])
+        changed += int(lower.sum())
+        out[w] = np.where(lower, foot, out[w])
+    return out, changed
+
+
+def coast_slope(land, sea, dx):
+    """Slope of the floor at the nearest coast, and where that coast is close."""
+    from strait_pages import Reader, WEST as LEFT, SOUTH as BOTTOM
+    # Rise of the ground over the first 300 m behind the water.
+    dry = land > 0
+    beach = dry & nd.binary_dilation(~dry, np.ones((3, 3)))
+    rise = nd.maximum_filter(np.where(dry, land, 0), 7)
+    j, i = np.nonzero(beach)
+    keep = (j < NY*900) & (i < NX*900)
+    j, i = j[keep], i[keep]
+    grade = rise[j, i]/300.
+    # Kinds of ground on that strip.
+    data = (ROOT/"data/surface/ground.bin").read_bytes()
+    magic, edge, west, south, wide, high, _ = struct.unpack_from("<4s6H", data)
+    if magic != b"GK01":
+        raise ValueError("Unsupported ground table")
+    starts = np.frombuffer(data, "<u4", edge*high+1, 16)
+    kinds = np.empty((edge*high, edge*wide), np.uint8)
+    for k in range(edge*high):
+        run = np.frombuffer(data, np.uint8, starts[k+1]-starts[k], starts[k]).reshape(-1, 2)
+        kinds[k] = np.repeat(run[:, 0], run[:, 1].astype(int)+1)
+    lon, lat = WEST+i/900, NORTH-j/900
+    a = np.clip(((lat-south)*edge).astype(int), 0, edge*high-1)
+    b = np.clip(((lon-west)*edge).astype(int), 0, edge*wide-1)
+    field, forest, bare, marsh, built = range(5)
+    kind = kinds[a, b]
+    # A hill goes on below the water, less steep where sand and silt settle.
+    slope = np.clip(SAND+.6*np.maximum(0., grade-.05), SAND, .3)
+    slope[(kind == marsh) & (grade < .05)] = MUD
+    slope[(kind == bare) & (grade < .12)] = SAND
+    # Quays and reclaimed yards often count as bare ground. Along a built-up
+    # shore the water ends at a wall, unless a beach is mapped there.
+    town = nd.uniform_filter((kinds == built).astype(np.float32), 5)[a, b] > .3
+    slope[((kind == built) | town) & (grade < .12)] = WALL
+    total = np.zeros((H, W), np.float32)
+    weight = np.zeros((H, W), np.float32)
+    cell = (np.minimum(j*N//900, H-1), np.minimum(i*N//900, W-1))
+    np.add.at(total, cell, np.log(slope).astype(np.float32))
+    np.add.at(weight, cell, 1.)
+    houses = np.zeros((H, W), np.float32)
+    np.add.at(houses, cell, town.astype(np.float32))
+    houses = nd.uniform_filter(houses, 7) > .5*nd.uniform_filter(weight, 7)
+    say = {"land cover": len(slope)}
+    # Mapped materials of the shore count for more: a pixel is 17 m across.
+    pages = Reader(ROOT/"data/city/littoral.grid")
+    per = pages.edge*pages.divisions//N
+    n = pages.edge//per
+    for y in range(pages.rows):
+        for x in range(pages.columns):
+            at = y*pages.columns+x
+            if pages.offsets[at] == pages.offsets[at+1]:
+                continue
+            r = pages.read(x, y) > 127
+            left = round((LEFT+x/pages.divisions-WEST)*N)
+            top = round((NORTH-BOTTOM-(y+1)/pages.divisions)*N)
+            if left < 0 or top < 0 or left+n > W or top+n > H:
+                continue
+            box = np.s_[top:top+n, left:left+n]
+            count = lambda m: m.reshape(n, per, n, per).sum((1, 3)).astype(np.float32)
+            sand, stone, silt = count(r[..., 0] & ~r[..., 1]), count(r[..., 1] & ~r[..., 0]), count(r[..., 0] & r[..., 1])
+            # Stone is a mapped sea wall next to houses, and rock elsewhere.
+            town = houses[box]
+            for name, m, s in (("sand", sand, SAND), ("flat", silt, MUD), ("wall", stone*town, WALL), ("rock", stone*~town, ROCK)):
+                m = np.minimum(m, 24.)
+                total[box] += m*math.log(s)
+                weight[box] += m
+                say[name] = say.get(name, 0)+int((m > 0).sum())
+    known = weight > 0
+    # The coast lends its slope to the water in front of it, smoothly along
+    # the shore, and the open sea keeps the slope of sand.
+    soft = lambda v: nd.gaussian_filter(v, .8, mode="nearest")
+    total, weight = soft(total), soft(weight)
+    far, near = nd.distance_transform_edt(~known, return_indices=True)
+    log = (total/np.maximum(weight, 1e-6))[near[0], near[1]]
+    log = np.where(far < 6, log, math.log(SAND))
+    return np.exp(log), far, say
 
 
 def drainage(height, share, sea):
@@ -264,6 +425,15 @@ def main():
     salt = nd.uniform_filter(sea.astype(np.float32), 9)
     depth = np.where(share > .02, bed*(1-salt)+shelf*salt, shelf)
     depth = np.where(sea & (offshore > SHELF), np.maximum(ocean, 3.), depth)
+    shore = graded(land)
+    bank, coast, kinds = coast_slope(shore, sea, dx)
+    say("coast", kinds, "slope p5, 50, 95", np.round(np.percentile(bank[sea & (coast < 2)], [5, 50, 95]), 3))
+    # Ships lie at a wall, and a cliff goes on under water: the 200 m table
+    # must leave room for that next to the coast.
+    foot = np.minimum(BERTH, bank*.5*DY)*(bank > .05)
+    depth = np.where(sea & (coast < 2) & (salt > .3), np.maximum(depth, foot), depth)
+    depth, count = around_islets(shore, sea, depth, dx)
+    say("cells at islets", count)
 
     index = np.full(H*W, -1, np.int64)
     cells = np.flatnonzero(domain)
@@ -395,7 +565,7 @@ def main():
     planes[5] = np.maximum(planes[5], .12*np.exp(-depth/4.)*(sea | (planes[4] < .5)))
     dry = (far >= 7)
     depth[dry], room[dry] = 0., 0.
-    code = np.empty((6, H, W), np.uint8)
+    code = np.empty((7, H, W), np.uint8)
     for p in (0, 1):
         code[p] = np.rint(128+127*np.sign(planes[p])*np.sqrt(np.minimum(1., np.abs(planes[p])/SPEED)))
     code[2] = np.rint(255*np.log1p(np.clip(depth, 0, DEPTH)/.5)/math.log1p(DEPTH/.5))
@@ -404,6 +574,10 @@ def main():
     # Clear water needs the finer steps.
     code[5] = np.rint(255*np.sqrt(np.clip(planes[5], 0, 1)))
     code[5][dry] = 0
+    low, top = SLOPES
+    code[6] = np.rint(255*np.log(np.clip(bank, low, top)/low)/math.log(top/low))
+    code[6] = np.minimum(255, code[6].astype(int)//3*3+1)
+    code[6][dry | (coast >= 6)] = np.rint(255*math.log(SAND/low)/math.log(top/low))
     # Coarser steps where nobody can tell, for longer runs of equal values.
     for p in (0, 1):
         code[p][np.abs(planes[p]) < .012] = 128
@@ -414,7 +588,7 @@ def main():
     blobs = []
     for j in range(NY):
         for i in range(NX):
-            flat = code[:, j*N:(j+1)*N, i*N:(i+1)*N].reshape(6*N, N)
+            flat = code[:, j*N:(j+1)*N, i*N:(i+1)*N].reshape(7*N, N)
             out = bytearray()
             for row in flat:
                 cut = np.flatnonzero(np.r_[True, row[1:] != row[:-1]])
@@ -427,7 +601,7 @@ def main():
     base = 20+4*(len(blobs)+1)
     offsets = np.cumsum([base]+[len(b) for b in blobs])
     with TARGET.open("wb") as f:
-        f.write(struct.pack("<4s8H", b"WB01", WEST, NORTH, NX, NY, N, 6, 0, 0))
+        f.write(struct.pack("<4s8H", b"WB01", WEST, NORTH, NX, NY, N, 7, 0, 0))
         f.write(offsets.astype("<u4").tobytes())
         for b in blobs:
             f.write(b)

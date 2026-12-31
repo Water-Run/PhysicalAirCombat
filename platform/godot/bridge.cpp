@@ -252,13 +252,13 @@ public:
         return out;
     }
     // Three by three degrees of the water table, rows from the north: current,
-    // depth and room in the first image, salinity and silt in the second.
+    // depth and room in the first image, salinity, silt and bank in the second.
     Array waters(int left,int bottom)const{
         if(!atlas || !atlas->waters())return {};
         const auto& table=*atlas->waters();
         const int n=table.edge();
         PackedByteArray flow,mixture;
-        if(flow.resize(int64_t(9)*n*n*4)!=OK || mixture.resize(int64_t(9)*n*n*2)!=OK)return {};
+        if(flow.resize(int64_t(9)*n*n*4)!=OK || mixture.resize(int64_t(9)*n*n*3)!=OK)return {};
         auto* a=flow.ptrw();
         auto* b=mixture.ptrw();
         try{
@@ -267,11 +267,11 @@ public:
                 const bool known=x>=0 && y>=0 && x<table.columns() && y<table.rows();
                 const auto* page=known?table.page(x,y).data():nullptr;
                 for(int r=0;r<n;++r)for(int c=0;c<n;++c){
-                    static constexpr std::uint8_t open_sea[6]{128,128,120,255,0,0};
-                    const auto* p=page?page+6*(r*n+c):open_sea;
+                    static constexpr std::uint8_t open_sea[aircombat::Waters::planes]{128,128,120,255,0,0,87};
+                    const auto* p=page?page+aircombat::Waters::planes*(r*n+c):open_sea;
                     const auto at=int64_t(j*n+r)*3*n+i*n+c;
                     std::copy_n(p,4,a+4*at);
-                    std::copy_n(p+4,2,b+2*at);
+                    std::copy_n(p+4,3,b+3*at);
                 }
             }
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return {};}
