@@ -46,7 +46,7 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 
 没有公开分箱数据的机型，由 `tools/tank_bays.py fit` 在机体的可用空间里拟合，避开座舱、发动机、进气道、轮舱、起落架行程和其他设备。没有网格的机型用圆截面机身和按推力估的发动机代替，只够检查量级。`short` 是可用空间装不下的升数，只减不增。它表示登记内油、翼厚或机身截面至少有一项要核对。
 
-改机体外形或油箱后，烘焙模型，再运行 `tools/tank_bays.py check`。结果写入 `data/validation/tank-fit.json`，`tests/test_tank_tables.py` 核对它是否对应当前油箱，任何一项相交超过 2% 就报错。
+改机体外形或油箱后，烘焙模型，用 `native/tests/movement.gd` 录一次收起落架的姿态，再运行 `tools/tank_bays.py check`。结果写入 `data/validation/tank-fit.json`，`tests/test_tank_tables.py` 核对它是否对应当前油箱，任何一项相交超过 2% 就报错。油箱壁还要从外面逐点看不见：机身格向外放大 12 mm（大型机 30 mm，留给蒙皮和框），翼内舱取自身的上下壁，沿 14 个方向射线，有一点露出就报错。
 
 ## 进气道截面
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 using namespace aircombat;
 
 namespace {
@@ -117,6 +118,10 @@ void arrivals(Terrain& terrain){
     check(overload.integrity<hard.integrity && overload.centre_detached,"overload lost structural response");
 }
 
+// Pitch and the load of the centre leg over that of one main leg. The centre
+// leg stands a metre aft of the bogie pins, so a tenth of a degree moves .7%.
+std::vector<std::pair<double,double>> attitude;
+
 double ground(Terrain& terrain,double fuel,int rate){
     // Use the AI laboratory controller to hold a cold aircraft on the runway.
     Mission m;
@@ -155,7 +160,7 @@ double ground(Terrain& terrain,double fuel,int rate){
     const auto& centre=f.wheels[3];
     check(std::abs(sum/(f.mass_kg*gravity)-1.)<.005,"vertical force imbalance");
     check(std::hypot(moment.x,moment.z)/sum<.005,"unbalanced resultant");
-    check(std::abs(centre.load_n/f.wheels[1].load_n-41990./109460.)<.002,"centre load split");
+    attitude.push_back({f.pitch_deg,centre.load_n/f.wheels[1].load_n});
     // The published ground clearances are checked in tests/strut_travel.cpp.
     const double ratio=centre.load_n/centre.count/(contact_share(a.spec,3)*gravity);
     check(std::abs(centre.compression_m-strut(a.spec,3).settled(ratio))<.002,"centre leg off its gas curve");
@@ -236,6 +241,13 @@ int main(int argc,char** argv){
         const auto mid=ground(terrain,.75,120);
         const auto high=ground(terrain,1.,120);
         check(low<mid && mid<high,"mass did not change centre reaction");
+        // The published split belongs to one attitude. Compare the level aircraft.
+        double x=0.,y=0.,xx=0.,xy=0.;
+        for(auto [pitch,split]:attitude){x+=pitch/3.;y+=split/3.;}
+        for(auto [pitch,split]:attitude){xx+=(pitch-x)*(pitch-x);xy+=(pitch-x)*(split-y);}
+        const double level=y-x*xy/xx;
+        std::cout<<"centre leg carries "<<level<<" of a main leg when level, published "<<41990./109460.<<"\n";
+        check(attitude.size()==3 && std::abs(level-41990./109460.)<.0005,"centre load split");
         check(std::abs(ground(terrain,.75,480)/mid-1.)<.005,"static load depends on tick rate");
     }catch(const std::exception& error){
         std::cerr<<error.what()<<'\n';

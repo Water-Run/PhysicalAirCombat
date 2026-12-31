@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">432099.015</izz>
     <emptywt unit="LBS">47487.57127</emptywt>
     <location name="CG" unit="IN">
-      <x>-0.2141732283</x>
+      <x>2.073622047</x>
       <y>0</y>
-      <z>-2.883464567</z>
+      <z>-2.677952756</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
@@ -177,9 +177,9 @@
     </engine>
     <tank type="FUEL" number="0">
       <location unit="IN">
-        <x>12.94228346</x>
-        <y>-169.5652362</y>
-        <z>-2.133267717</z>
+        <x>15.49625984</x>
+        <y>-184.278189</y>
+        <z>-1.824291339</z>
       </location>
       <capacity unit="LBS">3308.22033</capacity>
       <contents unit="LBS">2481.165248</contents>
@@ -187,9 +187,9 @@
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
-        <x>12.94228346</x>
-        <y>169.5652362</y>
-        <z>-2.133267717</z>
+        <x>15.49625984</x>
+        <y>184.278189</y>
+        <z>-1.824291339</z>
       </location>
       <capacity unit="LBS">3308.22033</capacity>
       <contents unit="LBS">2481.165248</contents>
@@ -197,9 +197,9 @@
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>0.4186220472</x>
+        <x>-4.054409449</x>
         <y>0</y>
-        <z>5.637047244</z>
+        <z>5.235944882</z>
       </location>
       <capacity unit="LBS">25769.46565</capacity>
       <contents unit="LBS">19327.09924</contents>

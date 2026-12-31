@@ -906,10 +906,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         f.fuel_kg+=f.tanks_kg[i];
     }
     f.mass_kg=body.mass;
-    const int steps=std::clamp(int(std::ceil((body.omega.length()*spec.span_m+body.velocity.length())
-                                       *fixed_dt/.44)),2,12);
-    const double h=fixed_dt/steps;
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
+    // The skin meets the ground one corner after another. If a step takes a
+    // whole belly below the surface, the first corners stop the fall, the
+    // rest turn that into spin, and the next step throws the aircraft back.
+    const double travel=(body.omega.length()*spec.span_m+body.velocity.length())*fixed_dt;
+    const int steps=std::clamp(int(std::ceil(travel/(near?.12:.44))),2,near?40:12);
+    const double h=fixed_dt/steps;
     const Floor plane=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
     const Vec initial_vel=body.velocity,initial_omega=body.omega;
     bool grounded=false;

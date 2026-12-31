@@ -74,6 +74,107 @@ void erosion(Terrain&){
     check(!gentle.material.lost && bow.material.lost>0 && bow.material.lost<96,"partial erosion");
     check(bow.removed_center.z>0. && stern.removed_center.z<0.,"fracture follows contact");
 }
+void uneven_piece(Terrain&){
+    // The measured centre of mass of a broken part is not the middle of its
+    // cells. Tear a few cells off a turning piece. They leave with the speed
+    // that they had, whatever the offset.
+    for(double offset:{0.,-.3,.3})for(double fuel:{0.,60.})for(double work:{9000.,45000.}){
+        Debris d{0,Nose,{26,119,100},{0,-60,0},{4.,0.,1.},{0,0,2}};
+        d.half={.64,.62,2.4};d.mass=192.+fuel;d.fuel=fuel;d.work_capacity=192000.;
+        d.removed_center={0.,.1*offset,offset};
+        if(fuel>0.)d.tank_center={0.,.1,.4};
+        Motion body{d.pos,Frame(0,0,0),d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+        const Vec p=body.velocity*body.mass;
+        const double before=body.velocity.length(),reach=d.half.length()+d.removed_center.length();
+        const auto chips=d.erode(body,{0,-.62,-1.9},{0,1,0},work,false);
+        check(!chips.shards.empty(),"no cells left the piece");
+        check((p-body.velocity*body.mass-chips.momentum()).length()<1.e-6,"uneven piece lost momentum");
+        for(const auto& c:chips.shards)
+            check(c.velocity.length()<=before+d.spin.length()*reach+1.e-6,"torn cells were thrown by the offset of the centre of mass");
+    }
+}
+void yielded_joint(Terrain&){
+    // Pull a wing off its root until the bolts slip, short of breaking. They
+    // store limit^2/2k each and may give back no more than that.
+    for(int hz:{120,540})for(double speed:{3.,6.}){
+        const double h=1./hz;
+        const Geo origin{26.,119.,1250.};
+        Debris boom{0,Tail,origin,{},{},{}};
+        boom.serial=45;boom.half={.8,.8,2.};boom.mass=6300.;
+        Debris plane{0,StabR,Vec{2.,0.,0.}.added_to(origin),{0,speed,0.},{},{}};
+        plane.mass=132.;plane.half={1.2,.16,1.};
+        plane.source_center={2.,0.,0.};plane.carrier=boom.serial;
+        double stored=0.;
+        for(double z:{-.55,.55})for(double y:{-.09,.09}){
+            plane.fasteners.push_back({{.8,y,z},2.1e6,8500.,3.});
+            stored+=8500.*8500./(2.*2.1e6);
+        }
+        const auto energy=[&]{
+            double e=0.;
+            for(const auto* d:{&plane,&boom}){
+                const auto j=Motion::box_tensor(d->mass,d->half);
+                e+=.5*(d->mass*d->vel.squared()+j.x*d->spin.x*d->spin.x+j.y*d->spin.y*d->spin.y+j.z*d->spin.z*d->spin.z);
+            }
+            return e;
+        };
+        double least=energy(),returned=0.;
+        const double start=least;
+        for(int i=0;i<hz;++i){
+            plane.constrain(boom,h);
+            for(auto* d:{&plane,&boom}){
+                d->pos=(d->vel*h).added_to(d->pos);
+                Motion m{d->pos,Frame(-d->attitude.y/radians,d->attitude.x/radians,-d->attitude.z/radians),d->vel,d->spin,d->inertia(),d->mass};
+                m.integrate(h);
+                d->attitude=m.attitude();
+            }
+            const double now=energy();
+            least=std::min(least,now);returned=std::max(returned,now-least);
+        }
+        std::cout<<"yielded joint "<<hz<<" Hz "<<speed<<" m/s: "<<start<<" J, left "<<least<<" J, gave back "<<returned<<" J, can store "<<stored<<" J\n";
+        check(plane.carrier && least<.6*start,"joint did not hold and slip");
+        check(returned<1.5*stored,"a yielded joint returned more than it can store");
+    }
+}
+void flat_falls(Terrain& atlas){
+    // Ground does no work on what falls on it. Most of the motion must go
+    // into the metal, and no piece may leave much faster than it came.
+    struct Case{const char* id;double speed,pitch;int hz;};
+    for(const auto& c:{Case{"J-12",60.,8.,480},Case{"MiG-29A",115.,0.,540},Case{"MiG-29A",60.,0.,120},Case{"F-20",60.,0.,240},Case{"B737-800",60.,0.,540}}){
+        Mission m;m.aircraft=c.id;m.weather=Weather::clear;m.physics_hz=c.hz;
+        World w("data/fdm",atlas,m);
+        auto& p=w.at(0);auto& f=p.flight;
+        const auto level=runways().front().point(1200.,0.);
+        f.latitude_deg=level.lat;f.longitude_deg=level.lon;f.ground_m=atlas.elevation(level.lat,level.lon);
+        f.north_mps=f.east_mps=0.;f.climb_mps=-c.speed;
+        f.pitch_deg=c.pitch;f.roll_deg=0.;f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;f.wow=false;
+        f.altitude_m=f.ground_m+50.;f.agl_m=50.;
+        // Start with the lowest skin .3 m over the ground.
+        const auto q=Motion::flight(f);
+        double low=0.;
+        for(const auto& face:collision_skin(p.structure,f,0.))if(!gear_part_id(face.bounds.part))
+            for(const auto& v:face.point)low=std::min(low,q.basis.world(v).y);
+        f.agl_m=.3-low;f.altitude_m=f.ground_m+f.agl_m;
+        const double inbound=.5*f.mass_kg*c.speed*c.speed;
+        p.enter_wreck(End::wreck);
+        double rise=0.,fastest=0.;
+        for(int i=0;i<c.hz*3/4;++i){
+            w.advance(1);
+            double up=f.mass_kg>0. && f.climb_mps>0.?.5*f.mass_kg*f.climb_mps*f.climb_mps:0.;
+            auto add=[&](double mass,Vec v){
+                if(v.y>0.)up+=.5*mass*v.y*v.y;
+                if(mass>1.)fastest=std::max(fastest,v.length());
+            };
+            for(const auto& d:w.debris)add(d.mass,d.vel);
+            for(const auto& set:w.wreckage)for(const auto& s:set.shards)add(s.mass,s.velocity);
+            rise=std::max(rise,up);
+        }
+        std::cout<<"flat fall "<<c.id<<' '<<c.speed<<" m/s, "<<c.hz<<" Hz, pitch "<<c.pitch<<": "<<100.*rise/inbound
+                 <<"% of the energy turned upward, fastest piece "<<fastest<<" m/s\n";
+        check(rise<.03*inbound,"ground threw the wreck back up");
+        check(fastest<1.7*c.speed,"a piece left the ground much faster than the aircraft came");
+    }
+    set_physics_hz(120);
+}
 void connected_pieces(Terrain& atlas){
     std::array<bool,patch_count> mask{};
     mask[24*12+11]=mask[25*12]=mask[24*12+4]=mask[25*12+4]=true;
@@ -812,7 +913,13 @@ void water(Terrain& atlas){
         }
         check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
-        check(a.water.displaced>0. && std::abs(a.flight.climb_mps)<1. && a.flight.tas_mps<18.,"unstable displacement");
+        check(a.flight.tas_mps<18.,"kept its way in the water");
+        // It still bobs. Four seconds later the swing must have died out with
+        // the weight carried by the water.
+        w.advance(480);
+        const double carried=a.water.displaced*1024./a.flight.mass_kg;
+        std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight\n";
+        check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1,"unstable displacement");
         if(profile==1 && m.aircraft=="MiG-29A")
             check(right>=0 && right<left,"banked entry flooded both engines at once");
     }
@@ -1019,7 +1126,7 @@ int main(int argc,char** argv){
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
         return fail;
     }
-    for(auto fun:{coupled_debris,erosion,connected_pieces,fracture,railway,airliner_skin,widebody_surface,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{coupled_debris,erosion,uneven_piece,yielded_joint,flat_falls,connected_pieces,fracture,railway,airliner_skin,widebody_surface,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

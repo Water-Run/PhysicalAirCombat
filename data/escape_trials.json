@@ -21,7 +21,7 @@
       "peakG": 9.763,
       "phase": 5,
       "release": 0.361,
-      "rise": 13.45,
+      "rise": 13.445,
       "touchdown": 0.0
     },
     {
@@ -33,7 +33,7 @@
       "peakG": 15.144,
       "phase": 5,
       "release": 1.124,
-      "rise": 14.818,
+      "rise": 14.815,
       "touchdown": 0.0
     },
     {
@@ -45,7 +45,7 @@
       "peakG": 7.586,
       "phase": 3,
       "release": -1.0,
-      "rise": 12.991,
+      "rise": 12.992,
       "touchdown": 0.0
     },
     {
@@ -58,7 +58,7 @@
       "phase": 7,
       "release": 0.413,
       "rise": 0.0,
-      "touchdown": 29.152
+      "touchdown": 29.15
     }
   ],
   "F-15C": [
@@ -71,7 +71,7 @@
       "peakG": 6.791,
       "phase": 6,
       "release": 0.452,
-      "rise": 24.708,
+      "rise": 24.709,
       "touchdown": 5.732
     },
     {
@@ -83,7 +83,7 @@
       "peakG": 9.74,
       "phase": 5,
       "release": 0.452,
-      "rise": 16.03,
+      "rise": 16.026,
       "touchdown": 0.0
     },
     {
@@ -95,7 +95,7 @@
       "peakG": 15.618,
       "phase": 5,
       "release": 1.252,
-      "rise": 16.176,
+      "rise": 16.173,
       "touchdown": 0.0
     },
     {
@@ -107,7 +107,7 @@
       "peakG": 7.828,
       "phase": 3,
       "release": -1.0,
-      "rise": 14.019,
+      "rise": 14.018,
       "touchdown": 0.0
     },
     {
@@ -120,7 +120,7 @@
       "phase": 7,
       "release": 0.452,
       "rise": 0.0,
-      "touchdown": 34.515
+      "touchdown": 34.514
     }
   ],
   "F-20": [
@@ -182,7 +182,7 @@
       "phase": 7,
       "release": 0.413,
       "rise": 0.0,
-      "touchdown": 27.204
+      "touchdown": 27.203
     }
   ],
   "F-CK-1A": [
@@ -191,11 +191,11 @@
       "drogue": 0.0,
       "injury": 0.0,
       "launch": 0.202,
-      "open": 1.567,
+      "open": 1.569,
       "peakG": 6.523,
       "phase": 6,
       "release": 0.417,
-      "rise": 20.498,
+      "rise": 20.485,
       "touchdown": 5.907
     },
     {
@@ -207,7 +207,7 @@
       "peakG": 9.754,
       "phase": 5,
       "release": 0.417,
-      "rise": 13.163,
+      "rise": 13.161,
       "touchdown": 0.0
     },
     {
@@ -219,7 +219,7 @@
       "peakG": 15.078,
       "phase": 5,
       "release": 1.17,
-      "rise": 14.115,
+      "rise": 14.098,
       "touchdown": 0.0
     },
     {
@@ -228,10 +228,10 @@
       "injury": 0.0,
       "launch": 0.159,
       "open": -1.0,
-      "peakG": 7.545,
+      "peakG": 7.544,
       "phase": 3,
       "release": -1.0,
-      "rise": 12.434,
+      "rise": 12.428,
       "touchdown": 0.0
     },
     {
@@ -257,7 +257,7 @@
       "peakG": 6.233,
       "phase": 6,
       "release": 0.402,
-      "rise": 20.493,
+      "rise": 20.495,
       "touchdown": 5.868
     },
     {
@@ -269,7 +269,7 @@
       "peakG": 9.763,
       "phase": 5,
       "release": 0.361,
-      "rise": 13.249,
+      "rise": 13.25,
       "touchdown": 0.0
     },
     {
@@ -278,10 +278,10 @@
       "injury": 0.003,
       "launch": 0.135,
       "open": 2.252,
-      "peakG": 15.139,
+      "peakG": 15.14,
       "phase": 5,
       "release": 1.124,
-      "rise": 14.852,
+      "rise": 14.846,
       "touchdown": 0.0
     },
     {
@@ -293,7 +293,7 @@
       "peakG": 7.585,
       "phase": 3,
       "release": -1.0,
-      "rise": 12.952,
+      "rise": 12.95,
       "touchdown": 0.0
     },
     {
@@ -319,7 +319,7 @@
       "peakG": 6.672,
       "phase": 6,
       "release": 0.411,
-      "rise": 20.89,
+      "rise": 20.891,
       "touchdown": 5.981
     },
     {
@@ -331,7 +331,7 @@
       "peakG": 9.753,
       "phase": 5,
       "release": 0.411,
-      "rise": 13.522,
+      "rise": 13.524,
       "touchdown": 0.0
     },
     {
@@ -343,7 +343,7 @@
       "peakG": 14.953,
       "phase": 5,
       "release": 1.178,
-      "rise": 14.28,
+      "rise": 14.278,
       "touchdown": 0.0
     },
     {
@@ -375,14 +375,14 @@
     {
       "condition": 1,
       "drogue": 0.0,
-      "injury": 0.065,
+      "injury": 0.064,
       "launch": 0.2,
       "open": -1.0,
-      "peakG": 1.633,
+      "peakG": 1.643,
       "phase": 7,
       "release": 0.841,
-      "rise": 10.011,
-      "touchdown": 11.229
+      "rise": 10.038,
+      "touchdown": 11.2
     },
     {
       "condition": 0,
@@ -393,7 +393,7 @@
       "peakG": 9.563,
       "phase": 5,
       "release": 0.841,
-      "rise": 6.837,
+      "rise": 6.843,
       "touchdown": 0.0
     },
     {
@@ -402,10 +402,10 @@
       "injury": 0.0,
       "launch": 0.135,
       "open": 2.6,
-      "peakG": 13.391,
+      "peakG": 13.39,
       "phase": 5,
       "release": 1.574,
-      "rise": 7.03,
+      "rise": 7.053,
       "touchdown": 0.0
     },
     {
@@ -417,7 +417,7 @@
       "peakG": 6.647,
       "phase": 3,
       "release": -1.0,
-      "rise": 6.78,
+      "rise": 6.791,
       "touchdown": 0.0
     },
     {
@@ -443,7 +443,7 @@
       "peakG": 6.671,
       "phase": 6,
       "release": 0.411,
-      "rise": 20.823,
+      "rise": 20.832,
       "touchdown": 5.981
     },
     {
@@ -455,7 +455,7 @@
       "peakG": 9.753,
       "phase": 5,
       "release": 0.411,
-      "rise": 13.514,
+      "rise": 13.515,
       "touchdown": 0.0
     },
     {
@@ -467,7 +467,7 @@
       "peakG": 14.936,
       "phase": 5,
       "release": 1.176,
-      "rise": 14.566,
+      "rise": 14.574,
       "touchdown": 0.0
     },
     {
@@ -479,7 +479,7 @@
       "peakG": 7.689,
       "phase": 3,
       "release": -1.0,
-      "rise": 12.835,
+      "rise": 12.838,
       "touchdown": 0.0
     },
     {
@@ -529,7 +529,7 @@
       "peakG": 15.135,
       "phase": 5,
       "release": 1.124,
-      "rise": 14.007,
+      "rise": 14.006,
       "touchdown": 0.0
     },
     {
@@ -560,15 +560,15 @@
   "Lightning-F6": [
     {
       "condition": 1,
-      "drogue": 0.187,
+      "drogue": 0.186,
       "injury": 0.037,
       "launch": 0.202,
       "open": -1.0,
-      "peakG": 2.079,
+      "peakG": 2.077,
       "phase": 7,
       "release": 1.502,
-      "rise": 11.35,
-      "touchdown": 10.25
+      "rise": 11.342,
+      "touchdown": 10.27
     },
     {
       "condition": 0,
@@ -579,7 +579,7 @@
       "peakG": 9.043,
       "phase": 5,
       "release": 1.502,
-      "rise": 8.07,
+      "rise": 8.075,
       "touchdown": 0.0
     },
     {
@@ -591,7 +591,7 @@
       "peakG": 12.61,
       "phase": 5,
       "release": 1.644,
-      "rise": 8.508,
+      "rise": 8.501,
       "touchdown": 0.0
     },
     {
@@ -603,7 +603,7 @@
       "peakG": 6.511,
       "phase": 3,
       "release": -1.0,
-      "rise": 8.036,
+      "rise": 8.033,
       "touchdown": 0.0
     },
     {
@@ -616,7 +616,7 @@
       "phase": 7,
       "release": -1.0,
       "rise": 0.0,
-      "touchdown": 37.985
+      "touchdown": 37.987
     }
   ],
   "MiG-29A": [
@@ -629,7 +629,7 @@
       "peakG": 6.658,
       "phase": 6,
       "release": 0.4,
-      "rise": 23.04,
+      "rise": 23.039,
       "touchdown": 5.668
     },
     {
@@ -641,7 +641,7 @@
       "peakG": 9.755,
       "phase": 5,
       "release": 0.391,
-      "rise": 15.767,
+      "rise": 15.766,
       "touchdown": 0.0
     },
     {
@@ -653,7 +653,7 @@
       "peakG": 15.908,
       "phase": 5,
       "release": 1.381,
-      "rise": 17.789,
+      "rise": 17.788,
       "touchdown": 0.0
     },
     {
@@ -703,7 +703,7 @@
       "peakG": 9.765,
       "phase": 5,
       "release": 0.361,
-      "rise": 12.361,
+      "rise": 12.365,
       "touchdown": 0.0
     },
     {
@@ -712,10 +712,10 @@
       "injury": 0.003,
       "launch": 0.137,
       "open": 2.252,
-      "peakG": 15.123,
+      "peakG": 15.124,
       "phase": 5,
       "release": 1.124,
-      "rise": 13.714,
+      "rise": 13.705,
       "touchdown": 0.0
     },
     {
@@ -727,7 +727,7 @@
       "peakG": 7.582,
       "phase": 3,
       "release": -1.0,
-      "rise": 12.143,
+      "rise": 12.14,
       "touchdown": 0.0
     },
     {
@@ -765,7 +765,7 @@
       "peakG": 9.796,
       "phase": 5,
       "release": 0.361,
-      "rise": 11.849,
+      "rise": 11.848,
       "touchdown": 0.0
     },
     {
@@ -777,7 +777,7 @@
       "peakG": 14.809,
       "phase": 5,
       "release": 1.148,
-      "rise": 12.881,
+      "rise": 12.89,
       "touchdown": 0.0
     },
     {
@@ -789,7 +789,7 @@
       "peakG": 7.431,
       "phase": 3,
       "release": -1.0,
-      "rise": 11.63,
+      "rise": 11.633,
       "touchdown": 0.0
     },
     {
@@ -802,7 +802,7 @@
       "phase": 7,
       "release": 0.411,
       "rise": 0.0,
-      "touchdown": 27.11
+      "touchdown": 27.111
     }
   ]
 }

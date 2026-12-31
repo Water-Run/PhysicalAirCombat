@@ -229,9 +229,9 @@
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>-180.8149606</x>
+        <x>-179.5</x>
         <y>0</y>
-        <z>-70.1565748</z>
+        <z>-69.55877953</z>
       </location>
       <capacity unit="LBS">32081.56257</capacity>
       <contents unit="LBS">24061.17193</contents>
