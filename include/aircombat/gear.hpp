@@ -155,7 +155,7 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel,double compre
             (1.-ramp(compression/free_stroke)):0.;
         const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
         return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
-                leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/(.82-leg->draw_lead)),
+                leg->swivel*ramp((folded-leg->turn_start)/(leg->turn_end-leg->turn_start)),leg->shorten*ramp((folded-.055)/(.82-leg->draw_lead)),
                 leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link,
                 trail+leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
     }

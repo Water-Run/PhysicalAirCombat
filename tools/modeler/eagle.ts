@@ -43,7 +43,7 @@ function nacelle(side:number):Station[]{
 // The wheel passes through the front part, whose two doors shut again once
 // the leg is down. The narrow rear part takes the strut, and its one door
 // stays open on an inboard hinge.
-const mainWell=[[.463,1.457,-1.071,.29],[.721,1.449,.29,1.05]];
+const mainWell=[[.463,1.462,-1.071,.29],[.721,1.269,.29,1.05]];
 
 export class Eagle {
   readonly root=new T.Group();

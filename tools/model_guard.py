@@ -27,6 +27,12 @@ def rotation_matrix(axis, angle):
     return result
 
 
+def swivel_angle(rotation, folded):
+    start, end = rotation.get("swivel_start", .08), rotation.get("swivel_end", .82)
+    u = np.clip((folded-start)/(end-start), 0., 1.)
+    return np.deg2rad(rotation["swivel_deg"])*u*u*(3-2*u)
+
+
 def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0., squash=1.):
     """Godot serializes basis columns. Positive steering is right in the
     aircraft frame (-Z forward), and forward wheel rotation is about -X."""
@@ -41,8 +47,7 @@ def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0., squash
             steer = sample["steer"]*.52*(1.-folded)
         swivel = -steer
     else:
-        u = np.clip((folded-.08)/.74, 0., 1.)
-        swivel = np.deg2rad(rotation["swivel_deg"])*u*u*(3-2*u)
+        swivel = swivel_angle(rotation, folded)
         if individual:
             require(k<len(individual),f"missing steering channel for leg {k}")
             swivel -= individual[k]
@@ -256,6 +261,12 @@ def axle_check(key, legs, nodes, samples):
                 if basis is not None:
                     basis=turn@basis
             x, y, z = station-pivot-link
+            swing=rotation.get("swing_m",0.)
+            if swing:
+                # The wheel circles an upright strut that stands inboard of it.
+                turned=swivel_angle(rotation,folded)
+                arm_x=np.sign(axle[0])*swing
+                x+=arm_x*(np.cos(turned)-1.);z-=arm_x*np.sin(turned)
             u = np.clip((folded-.055)/(.82-rotation.get("draw_lead",0.)), 0., 1.)
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
             y += np.clip(delta+piston, min(0.,delta), -y*.54)
