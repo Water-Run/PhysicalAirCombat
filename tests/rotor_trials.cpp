@@ -96,7 +96,7 @@ int main(int argc,char** argv){
     // Adour of the T-45: a windmill start needs 13 % core speed below
     // 25 000 ft, and 250 kt is recommended to have it (Navy flight training
     // guide P-1240). Cycle data fitted.
-    const rotor::Design adour({"Adour",43.,11.,1430.,590.,2,.75,25000.,.77,30.,55.,false,false});
+    const rotor::Design adour({"Adour",43.,11.,1430.,590.,2,.75,25000.,25000.,1972,30.,55.,false,false});
     const auto cruise=standard(7620.,at_knots(7620.,250.));
     const auto wind=windmill(adour,cruise);
     std::cout<<std::setprecision(2)<<"Adour at 25 000 ft and 250 kt: "<<wind.n2<<" % core speed, loading "

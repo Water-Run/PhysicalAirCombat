@@ -121,7 +121,8 @@ int main(int argc,char** argv){
                                       {std::cos(a),0.,std::sin(a)},{},false};
             Take result;
             std::vector<audio::Stereo> block(audio::sample_rate/30);
-            for(int i=0;i<105;++i){
+            // Six seconds separate a steady tone from the noise beside it.
+            for(int i=0;i<225;++i){
                 packet=ask(setting);
                 mix.listen(packet.dump(),ear);
                 mix.mix(block);

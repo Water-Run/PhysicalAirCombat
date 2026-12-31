@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <aircombat/cycle.hpp>
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -23,9 +24,16 @@ struct Fit {
     double turbine_k;      // turbine entry temperature at the dry rating
     double dry_kg;
     int spools;
-    double bypass,dry_n,tsfc,idle_n1,idle_n2;
+    double bypass,dry_n,wet_n;
+    int year;
+    double idle_n1,idle_n2;
     bool augmented;
     bool probe_between; // gas temperature read between the turbines, not behind them
+    cycle::Plant plant()const{
+        cycle::Plant p{pressure_ratio,turbine_k,bypass,spools,year,augmented};
+        cycle::match(p);
+        return p;
+    }
 };
 const Fit* fit(std::string_view id);
 
@@ -43,6 +51,7 @@ struct Design {
     double drop{},lp_drop{};   // share of the turbine temperature taken
     double inertia{},lp_inertia{}; // I w^2 at 100 %, joules
     double delivery{},cooling{}; // compressor exit temperature, bled share
+    double lift{};             // compressor temperature rise over its inlet
     double passage{};          // unlit pressure loss of the core
     explicit Design(const Fit& f):fit(f){
         constexpr double k=.4/1.4,compressor=.85;
@@ -54,11 +63,11 @@ struct Design {
         const double root=single?1.:fan?1.65:std::min(3.2,front);
         const double middle=standard_k+rise(standard_k,front);
         delivery=middle+rise(middle,f.pressure_ratio/front);
+        lift=delivery/standard_k-1.;
         fuel_air=(hot*f.turbine_k-cold*delivery)/(fuel_heat-hot*f.turbine_k);
-        // Where the airflow is unpublished, the fuel burnt at the dry rating
-        // and the temperature it produces fix the air that carried it.
-        const double fuel=f.tsfc*f.dry_n/(3600.*9.80665);
-        core=f.air_kg_s>0.?f.air_kg_s/(1.+f.bypass):fuel/fuel_air;
+        // Where the airflow is unpublished, the thrust of each kilogram that
+        // passes through the cycle fixes the air that carried the rating.
+        core=f.air_kg_s>0.?f.air_kg_s/(1.+f.bypass):f.dry_n/cycle::solve(f.plant(),0.,standard_k).thrust;
         air=core*(1.+f.bypass);
         work=cold*(delivery-middle);
         lp_work=cold*(middle-standard_k)+f.bypass*cold*rise(standard_k,root);
@@ -92,6 +101,7 @@ struct Air {
 struct State {
     double n1{},n2{};  // percent
     double egt_k=standard_k;
+    double fuelling=1.; // fuel over the flow that holds this core speed
 };
 struct Drive {
     bool lit=false,starter=false;
@@ -99,12 +109,9 @@ struct Drive {
     double seized=0.;  // brake torque as a share of design torque
 };
 
-// Turbine temperature that holds a core speed, as a share of the rating.
-inline double holding(double n){return .5+.5*n*n*n;}
+using cycle::holding;
 // Overfuelling the compressor accepts before it surges, fitted.
 inline constexpr double surge_margin=.12;
-// Share of the design airflow at a corrected core speed.
-inline double breathing(double n){return std::pow(std::clamp(n,0.,1.15),2.2);}
 // The stage work falls in a straight line with axial velocity and vanishes at
 // 1.45 times the design ratio, beyond which the air drives the blades.
 inline constexpr double free_ratio=1.45,slope=1./(free_ratio-1.);
@@ -147,6 +154,7 @@ inline State advance(const Design& d,State s,const Air& a,const Drive& in,double
     const double thin=delta/std::sqrt(theta);
     const double crank=in.starter?starter_torque*d.core*d.work*std::max(0.,1.-n/starter_cutout):0.; // N m x design speed
     double torque=crank;
+    s.fuelling=1.;
     if(in.lit){
         const double hold=holding(n);
         const double steady=f.turbine_k*hold*theta;
@@ -157,7 +165,7 @@ inline State advance(const Design& d,State s,const Air& a,const Drive& in,double
         const double ceiling=std::max(1.04*steady,1.04*f.turbine_k);
         const double most=std::min(surge_margin*std::min(1.,n/idle)*steady,ceiling-steady),least=-.35*steady;
         const double extra=std::clamp(8.*f.turbine_k*(goal-n),least,most);
-        const double flow=d.core*thin*std::max(.03,breathing(n/std::sqrt(theta)));
+        const double flow=d.core*thin*std::max(.03,cycle::breathing(d.lift,n/std::sqrt(theta)));
         const double per_k=flow*(1.+d.fuel_air)*hot*drop;
         torque+=per_k*extra/std::max(.1,n);
         double next=n+torque/d.inertia*dt;
@@ -165,8 +173,9 @@ inline State advance(const Design& d,State s,const Air& a,const Drive& in,double
         if(extra!=0. && (next-goal)*(n-goal)<0.)next=goal;
         n=next;
         const double gas=(steady+extra)*(1.-drop-(f.probe_between?0.:d.lp_drop*std::max(.3,n*n/hold)));
-        const double bleed=a.total_k()+(d.delivery-standard_k)*n*n*theta;
-        s.egt_k=gas+d.cooling*(bleed-gas);
+        const double delivered=a.total_k()+(d.delivery-standard_k)*n*n*theta;
+        s.fuelling=std::clamp((steady+extra-delivered)/std::max(100.,steady-delivered),0.,2.5);
+        s.egt_k=gas+d.cooling*(delivered-gas);
     }else{
         const auto core=unlit(d,a,n);
         torque-=n>1.e-6?core.power/std::max(n,.02):-d.core*a.density()/1.225*core.axial/design_axial*
