@@ -425,7 +425,7 @@ struct AircraftSlot {
     int crew_count=1;
     Escape escape;
     double hours_at_start=0.,condition_at_start=1.;
-    double ambient=15.,pressure_msl=1013.25,prior_nz=1.,average_rate=0.;
+    double ambient=15.,pressure_msl=1013.25,prior_nz=1.,prior_dt=0.,average_rate=0.;
     void update_gear(Actuators& controls);
     void move_legs(Actuators& controls);
     std::array<LegJack,max_legs> leg_jacks{};

@@ -134,6 +134,9 @@ struct Planform {
 
 struct Airframe {
     constexpr bool elevons() const {return id=="Mirage-2000-5";}
+    // Push limit as a share of the pull limit, a fit. A fighter reaches the
+    // 3 g of its class, an airliner about 1 g.
+    constexpr double push_limit() const {return limit_g*.44<3.?limit_g*.44:3.;}
     constexpr int station_count() const {return id=="F-15C" || id=="F-CK-1A"?8:standard_stations;}
     constexpr int center_index() const {return station_count()+(id=="F-15C"?2:0);}
     constexpr bool has_center() const {return stations[center_index()].y<0.;}
@@ -264,6 +267,9 @@ struct Start {
     std::array<double,max_stations> mounts_kg{};
     double stores_cd=-1.; // mass-only callers retain their aggregate drag estimate
     double initial_flaps=0.;
+    // Along the flight path, negative when full dry thrust cannot hold the
+    // requested speed. Lift and pitch are balanced all the same.
+    double unbalanced_mps2=0.;
 };
 
 struct EngineCommand {
