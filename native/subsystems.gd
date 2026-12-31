@@ -64,7 +64,9 @@ func _draw()->void:
     if state.has("electrical"):
         var e:Dictionary=state.electrical
         var gen:=_cell(0,0,2,"发电机","%.2f kW"%(e.generatorW*.001),"源端 %.1f V"%e.sourceV,e.generatorW>1.)
-        var bat:=_cell(0,1,2,"蓄电池 · "+("放电" if e.batteryA>0. else "充电" if e.batteryA<0. else "待机"),"%+.2f A"%e.batteryA,
+        # Below the last digit shown there is no direction to report.
+        var amps:=0. if absf(e.batteryA)<.005 else float(e.batteryA)
+        var bat:=_cell(0,1,2,"蓄电池 · "+("放电" if amps>0. else "充电" if amps<0. else "待机"),("%+.2f A" if amps else "%.2f A")%amps,
             "荷电 %.1f %%    内耗 %.0f W"%[e.charge*100.,e.cellHeatW],state.battery)
         var bus:=_cell(1,0,1,"主母线","%.1f V"%state.volts,"馈线热耗 %.1f W"%e.feederHeatW,state.powered,not state.powered)
         var load_node:=_cell(2,0,2,"机载用电","%.1f W"%e.loadW,"负载 %.1f A"%state.current,e.loadW>0.)

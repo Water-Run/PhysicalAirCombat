@@ -170,9 +170,8 @@ function vertical(){
   const x=(n:number)=>n*w/scale;
   for(const s of [-1,1]){
     const y=(z:number)=>h*(.5+s*(z-finUV[0])/finUV[1]);
-    patch(c,x(2.41),y(3.188),359,386,s*.711,4);
-    patch(c,x(.447),y(4.741),559,151,-s*.318,5);
-    patch(c,x(1.298),y(3.341),356,191,s*.665,1.614);
+    patch(c,x(1.72),y(5.12),500,205,-s*.24,4);
+    patch(c,x(.5),y(1.72),130,175,s*.2,5);
     for(const t of [1.934,2.884,3.438,4.213,5.01,5.173])
       stroke(c,x(.61),y(t),x(2.85),y(t+.12));
     for(const v of [.817,1.254,1.623,1.943,2.22,2.361,2.496,2.734,2.883])
@@ -271,7 +270,7 @@ export class MirageFinish extends LinerMaterials{
   readonly cockpit=color("#4c585a",.675,.143);
   readonly button=color("#262c2c",.747,.139);
   readonly yellow=color("#dec062",.56,.138);
-  readonly hot=color("#63554e",.391,.593);
-  readonly exhaust=color("#676869",.324,.719);
+  readonly hot=color("#565656",.40,.62);
+  readonly exhaust=color("#7d7f81",.33,.70);
   readonly petal=color("#747675",.327,.763);
 }

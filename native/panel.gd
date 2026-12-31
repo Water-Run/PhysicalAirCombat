@@ -308,6 +308,8 @@ func _needle(parent:Node3D,d:Dictionary,minor:bool) -> void:
     needle.mesh=pointer_meshes[int(minor)]
     needle.position=Vector3(d.x,d.y,d.z+(.00033 if minor else 0.))
     needle.scale=Vector3(d.r*(1.38 if minor else 1.),d.r*(.68 if minor else 1.),1.)
+    # The pointer of a vertical scale lies across the slot and slides along it.
+    if d.has("slide"):needle.scale=Vector3(d.r*3.,d.r,1.)
     needle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     needles.append({"node":needle,"dial":d,"minor":minor,"angle":0.})
 
@@ -357,6 +359,10 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if key.begins_with("egt"):return engine.egt*.01
     if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel or nanchang_panel else 1.)
     if key.begins_with("hyd"):return s.pressure[index]*(210. if metric else 30.)
+    if key.begins_with("noz"):
+        # The gauge follows the petals the rig draws.
+        var motors:Array=pose_.get("motors",[])
+        return clampf(float(motors[mini(index,motors.size()-1)][1]),0.,1.)*100. if not motors.is_empty() else d.lo
     if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo
 
@@ -443,7 +449,12 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             hand.angle=lerp_angle(hand.angle,angle,ratio)
         else:
             hand.angle=lerpf(hand.angle,angle,ratio)
-        hand.node.rotation.z=hand.angle
+        if d.has("slide"):
+            var level:float=f if sync else lerpf(hand.get("level",f),f,ratio)
+            hand.level=level
+            hand.node.position.y=float(d.y)+(level-.5)*float(d.slide)
+            hand.node.rotation.z=PI*.5
+        else:hand.node.rotation.z=hand.angle
     clock=s.time
     var column:Array=s.get("column",s.axes)
     var hat:Array=s.get("trimHat",[0.,0.,0.])
