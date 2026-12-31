@@ -22,7 +22,7 @@ void fragment() {
     float grazing=1.0-abs(dot(NORMAL,v));
     vec2 n=texture(texture_air,local.xy*1.4+vec2(local.z*.75-clock*.74,clock*.15)).rg-.5;
     float radial=smoothstep(.075,.17,rho)*(1.-smoothstep(.48,.98,rho+n.r*.15));
-    float rim=pow(grazing,5.);
+    float rim=pow(max(grazing,0.),5.);
     float wave=radial*strength*(.17+.83*rim);
     vec2 offset=(NORMAL.xy+.33*n)*wave*.0052;
     vec3 behind=textureLod(scene,clamp(SCREEN_UV+offset,vec2(.001),vec2(.999)),0.).rgb;

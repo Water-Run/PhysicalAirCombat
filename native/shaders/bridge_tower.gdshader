@@ -24,7 +24,7 @@ void fragment(){
     bool truss=paint>5.5;
     vec3 base=truss?vec3(.241,.273,.285):(steel?vec3(.579,.049,.017):vec3(.531,.553,.565));
     base*=1.-detail*(seam*.116+sin(5.71*UV.x+.77*sin(UV.y))*.023);
-    float flood=.081+.072*pow(.5+.5*cos(elevation*.152),2.);
+    float flood=.081+.072*pow(max(.5+.5*cos(elevation*.152),0.),2.);
     vec3 light=truss?vec3(.252,.261,.278):(steel?vec3(1.,.121,.036):vec3(.77,.797,.904));
     ALBEDO=base*trans;
     METALLIC=steel?.39:.062;

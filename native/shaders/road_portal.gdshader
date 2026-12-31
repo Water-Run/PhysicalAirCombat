@@ -118,7 +118,7 @@ void fragment(){
         float row=abs(mark.x/span.y-.83);
         float glow=lamp*exp(-row*43.)*float(side);
         vec3 warm=vec3(.99,.61,.294);
-        float carpet=(.36+.64*pow(sin(3.141593*pitch),2.));
+        float carpet=(.36+.64*pow(max(sin(3.141593*pitch),0.),2.));
         float reflected=.013+.047*carpet;
         if(side)reflected*=.64+exp(-row*14.);
         if(ray.x<0. && !side){
