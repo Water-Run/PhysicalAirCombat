@@ -57,8 +57,18 @@ func run()->void:
         var middle:=Vector3(0.,-.4*float(contact[0]),.5*(float(contact[1])+float(contact[2])))
         var reach:=float(contact[2])-float(contact[1])
         var main:=Vector3(float(contact[3]),-.5*float(contact[0]),float(contact[2]))
-        var start:Dictionary=JSON.parse_string(air.exchange(JSON.stringify({"op":"start","config":{"aircraft":model,"loadout":0,
-            "scenario":0,"weather":0,"physicsHz":120,"airStart":{"height":1500.,"speed":speed}}})))
+        var config:={"aircraft":model,"loadout":0,"scenario":0,"weather":0,"physicsHz":120}
+        var trial:=config.merged({"sandbox":1,"testHeight":1500.,"testSpeed":speed,"testPower":.6,"testPitch":3.})
+        config.airStart={"height":1500.,"speed":speed}
+        var start:Dictionary=JSON.parse_string(air.exchange(JSON.stringify({"op":"start","config":config})))
+        # Nobody works the gear lever of a type without a player seat. It flies
+        # ten seconds with the gear up, for pylons, intakes and wing bending.
+        var steps:=[1.,0.]
+        var limit:=45.
+        if not start.get("ok",false):
+            steps=[-1.]
+            limit=10.
+            start=JSON.parse_string(air.exchange(JSON.stringify({"op":"start","config":trial})))
         if not start.get("ok",false):push_error(str(start.get("error","")));quit(4);return
         motion=FileAccess.open(folder+model+"-transit.jsonl",FileAccess.WRITE)
         straight=FileAccess.open(folder+model+"-straight.jsonl",FileAccess.WRITE)
@@ -66,19 +76,19 @@ func run()->void:
         log.store_line("command,seconds,cas_mps,gear,legs")
         frames=0;stills=0
         var spread:=0.
-        for command in [1.,0.]:
+        for command in steps:
             var clock:=0.
             var next:=0.
             var done:=false
-            while clock<45. and not done:
+            while clock<limit and not done:
                 var request:={"op":"frame","steps":2,"axes":{"throttle":.6}}
-                if clock==0.:request.buttons=[["gear",command]]
+                if clock==0. and command>=0.:request.buttons=[["gear",command]]
                 var t:Dictionary=JSON.parse_string(air.exchange(JSON.stringify(request)))
                 if not t.get("ok",false):push_error(str(t.get("error","")));quit(4);return
                 clock+=2./120.
                 var legs:Array=t.own.legs
                 spread=maxf(spread,float(legs.max())-float(legs.min()))
-                done=legs.min()>=1. if command>0. else legs.max()<=0.
+                done=command>=0. and (legs.min()>=1. if command>0. else legs.max()<=0.)
                 if not record(t):quit(4);return
                 log.store_line("%d,%.4f,%.2f,%.5f,%s"%[int(command),clock,float(t.state.get("cas",t.state.get("casMps",0.))),float(t.own.gear)," ".join(legs.map(func(x):return "%.5f"%float(x)))])
                 if every>0. and (clock>=next or done):
@@ -86,6 +96,9 @@ func run()->void:
                     var stem:="%s-%04d"%["down" if command>0. else "up",int(round(clock*100.))]
                     await still(stem+"-below",middle+Vector3(reach*.55,-reach*1.05,-reach*.55),middle)
                     await still(stem+"-main",main+Vector3(2.6,-1.5,-3.2),main)
+            if command<0.:
+                print(model," gear not cycled, flown ","%.2f"%clock," s")
+                continue
             print(model," ","down" if command>0. else "up"," ","%.2f"%clock," s, complete ",done)
             if not done:quit(5);return
         motion.close();straight.close();log.close()

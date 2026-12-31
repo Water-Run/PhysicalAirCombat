@@ -95,7 +95,7 @@ func sample(packet:Dictionary)->bool:
     # The gear swing is measured in a moving wing frame. Preserve the raw
     # two-edge measurements independently of the observed node transform.
     if rig.parts[14]!=null and rig.parts[14].get_meta("wing_recess",false):
-        row.rails=packet.own.rails
+        row.rails=packet.own.get("rails",[])
     if articulation:
         row.phase=phase
         if not mounted.is_empty():row.doorShifts=mounted

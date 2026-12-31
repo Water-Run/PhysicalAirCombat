@@ -48,6 +48,13 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 
 共用值只说明需要核对，不等于数值错误。同系列机型确实相同时，写明公开出处即可通过。
 
+## 设备露出与飞行中的接触
+
+这两份清单要先烘焙模型，再运行工具，不在 CTest 里自动比对。
+
+- `equipment_skin.json`：机载设备盒伸出外皮的比例，由 `tools/equipment_skin.py` 检查。
+- `transit_contacts.json`：只在飞行中出现、确有相对运动的接触，由 `tools/transit_contacts.py` 检查。先跑 `native/tests/gear_sweep.gd` 和 `gear_transit.gd`，再对 `sweep`、`transit`、`straight` 各跑一次 `tools/crossing.py`。挂架装在机翼上的座面，以及随机翼弯曲的部件与不弯的翼皮相比产生的假接触，工具会分开，不记入清单。
+
 ## 现役武器表
 
 `armament-` 开头的四张表用自己的表头，不经过 `tools/traits.py`，由 `tests/armament_checks.cpp` 检查。只收型号、年代、外形尺寸和制导类别。`armament-era.csv` 写明每型默认挂载代表的年份和使用方。没有服役的机型，每种弹都要写明是试射过还是按年代推断。同一个检查还核对 `guns.csv` 的备弹与程序是否一致。

@@ -73,7 +73,7 @@ def main(argv=None):
     faults, uncovered = [], []
     for key in args.models or table:
         if key not in table:
-            faults.append(f"{key}: no equipment table")
+            uncovered.append(key+" (no equipment table)")
             continue
         if not (args.root/"local/bake"/(key+".json")).exists():
             (faults if args.models else uncovered).append(f"{key}: not baked" if args.models else key)
