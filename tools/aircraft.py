@@ -266,7 +266,7 @@ def airframe(name, a, legs=None):
         child(tank, "contents", capacity * .75, "LBS")
         child(tank, "priority", 1 if side else 2)
     systems = child(root, "flight_control", name="AirCombat actuators")
-    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale"):
+    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale","gear-out"):
         child(systems, "property", "ac/"+key, value="1")
     for key in ("damage-drag", "stores-drag", "roll-bias", "yaw-bias", "pitch-bias",
                 "lift-increment","roll-increment","side-increment"):
@@ -308,7 +308,7 @@ def airframe(name, a, legs=None):
                                     (1.2,.023),(1.5,.018),(2,.015),(2.5,.018),(3,.048)])),
         ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
-        ("airframe", add(mul(.023, "gear/gear-pos-norm"), mul(.057, FLAPS, FLAPS),
+        ("airframe", add(mul(.023, "ac/gear-out"), mul(.057, FLAPS, FLAPS),
                          mul(.079, BRAKE), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
         ("separation", lookup(AOA,[(-180,.21),(-100,1.42),(-60,.96),(-30,.24),(-15,.032),
                                    (0,0),(12,.006),(19,.03),(26,.136),(38,.46),(60,1.05),

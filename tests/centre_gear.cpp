@@ -181,6 +181,46 @@ double ground(Terrain& terrain,double fuel,int rate){
           a.tire_wear[1]>0. && a.tire_wear[3]==0.,"centre borrowed main brake heat");
     return centre.load_n;
 }
+
+// Each leg stands on its own lock and position, not on those of the others.
+void separate_legs(){
+    for(const char* id:{"B737-800","A340-313"}){
+        const int legs=airframe(id).leg_count;
+        Start parked;
+        parked.aircraft=id;parked.airborne=parked.hot=false;parked.gear_down=true;parked.pitch_deg=0.;
+        for(int free=0;free<legs;++free)for(const bool unlocked:{true,false}){
+            Dynamics model("data/fdm",parked);
+            Actuators a;
+            a.gear=1.;
+            for(int n=0;n<20;++n)model.step(a,0.);
+            // Down but not locked, or still on its way.
+            if(unlocked)a.leg_locked[free]=false;else a.leg_position[free]=.6;
+            const auto& f=model.step(a,0.);
+            for(int i=0;i<legs;++i)
+                check(f.wheels[i].down==(i!=free) && (f.wheels[i].load_n>0.)==(i!=free),"leg took the state of another one");
+        }
+        Dynamics model("data/fdm",parked);
+        Actuators a;
+        a.gear=0.;
+        a.leg_position.fill(1.);
+        const auto& f=model.step(a,0.);
+        for(int i=0;i<legs;++i)check(f.wheels[i].down,"selector lifted a leg that is down");
+
+        // The first leg to lock must not bring the drag of the whole gear.
+        const auto drag=[&](double gear,bool locked){
+            Start cruise;
+            cruise.aircraft=id;cruise.gear_down=true;
+            Dynamics flight("data/fdm",cruise);
+            Actuators b;
+            b.gear=gear;
+            b.leg_position.fill(gear);
+            if(locked)b.leg_position[1]=1.;
+            return flight.step(b,0.).aero_drag_n;
+        };
+        check(drag(0.,false)<drag(.5,false) && drag(.5,false)<drag(1.,false) && drag(.5,true)==drag(.5,false),
+              "drag follows the lock of one leg");
+    }
+}
 }
 
 int main(int argc,char** argv){
@@ -188,6 +228,7 @@ int main(int argc,char** argv){
     try{
         std::filesystem::current_path(argv[1]);
         suspension();
+        separate_legs();
         Terrain terrain("data/terrain/strait.acd");
         arrivals(terrain);
         const auto low=ground(terrain,.25,120);

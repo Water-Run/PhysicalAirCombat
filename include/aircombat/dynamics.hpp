@@ -254,7 +254,12 @@ struct Actuators {
     std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
+    // One leg carries load while it is attached, its downlock is engaged and it
+    // is fully down. Position runs from 0 stowed to 1 down. At -1 the leg moves
+    // with `gear`, which otherwise only sets the drag shared by all legs.
     std::array<bool,max_legs> strut_connected{true,true,true,true,true,true,true};
+    std::array<bool,max_legs> leg_locked{true,true,true,true,true,true,true};
+    std::array<double,max_legs> leg_position{-1.,-1.,-1.,-1.,-1.,-1.,-1.};
     std::array<double,max_legs> strut_steer_rad{},strut_compression_m{-1.,-1.,-1.,-1.,-1.,-1.,-1.};
     std::array<Vec,max_legs> strut_shift_m{};
     Vec moving_cg{};

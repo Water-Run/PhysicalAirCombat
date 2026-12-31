@@ -352,6 +352,7 @@ struct Dynamics::Impl {
         fcs->SetDeCmd(-setup.elevator_bias);
         fcs->SetGearPos(setup.airborne && !setup.gear_down ? 0 : 1);
         fcs->SetGearCmd(setup.airborne && !setup.gear_down ? 0 : 1);
+        exec.SetPropertyValue("ac/gear-out",fcs->GetGearPos());
         fcs->SetLBrake(setup.airborne ? 0 : 1);
         fcs->SetRBrake(setup.airborne ? 0 : 1);
         set_aero(setup.steady_air);
@@ -496,13 +497,18 @@ struct Dynamics::Impl {
         fcs->SetLBrake(unit(std::max(a.brake,a.pedal[0])));
         fcs->SetRBrake(unit(std::max(a.brake,a.pedal[1])));
         fcs->SetGearCmd(unit(a.gear));
-        fcs->SetGearPos(unit(a.gear));
+        // Each wheel answers for its own leg below. JSBSim keeps one position for all.
+        fcs->SetGearPos(1.);
+        exec.SetPropertyValue("ac/gear-out",unit(a.gear));
+        std::array<bool,max_legs> carrying{};
         for(int i=0;i<type->leg_count;++i){
+            const double position=a.leg_position[i]<0.?a.gear:a.leg_position[i];
+            carrying[i]=a.strut_connected[i] && a.leg_locked[i] && position>.99;
             const auto& support=supports[i];
             const auto* leg=support.geometry;
             for(int k=0;k<support.count;++k){
                 auto wheel=exec.GetGroundReactions()->GetGearUnit(support.first+k);
-                wheel->SetStrutConnected(a.strut_connected[i]);
+                wheel->SetStrutConnected(carrying[i]);
                 if(!leg)continue;
                 const auto& fit=leg->support;
                 double steering=norm(a.steer)*fit.steer+
@@ -519,7 +525,7 @@ struct Dynamics::Impl {
                     const double forward=uvw(1)*foot-motion.z,lateral=uvw(2)*foot+motion.x;
                     const double speed=std::hypot(forward,lateral);
                     double target=0.;
-                    if(previous.down && a.strut_connected[i]){
+                    if(previous.down && carrying[i]){
                         const double track=std::atan2(lateral,forward);
                         const double slip=std::remainder(track-angle,2.*std::numbers::pi);
                         const double remaining=2.*std::atan(std::tan(.5*slip)*std::exp(-speed*fixed_dt/fit.caster_trail));
