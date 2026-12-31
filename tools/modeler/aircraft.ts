@@ -1123,7 +1123,7 @@ export class Jet {
       }
     };
     if(id==="F-5E")for(const [i,side] of [-1,1].entries())
-      reveal(parts[Part.RootL+i],side*.93,1.133,side*1.94,1.151,-.002);
+      reveal(parts[Part.RootL+i],side*.93,1.133,side*1.94,1.186,-.005);
     if(mig){
       const [lo,hi]=noseOpening(true);
       reveal(parts[Part.Center],lo[0]-.008,lo[2]-.013,hi[0]+.008,lo[2]+.021,.024);
