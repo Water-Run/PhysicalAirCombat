@@ -1,11 +1,38 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
-## Persistent, camera-centred instance grids. Each cell chooses its position
-## in a geographic plane, so changing the floating origin cannot move a tree.
+## One geographic lattice of trees, drawn by four meshes of decreasing
+## cost. Every mesh evaluates the same cell, so a tree keeps its place, kind
+## and size when it passes from one to the next. Full density continues until
+## a crown is about a dozen pixels tall. Beyond that, groups of four merge
+## into one crown of equal footprint, and the last crowns sink into a ground
+## colour of the same tone.
+##
+## Each mesh is split into blocks fixed to the lattice, so the engine can
+## cull what is behind the camera. Blocks are reassigned, never recreated.
 const LEAVES=preload("res://shaders/woodland.gdshader")
+const CANOPY=preload("res://shaders/woodland_far.gdshader")
+const CELL:=8.25
+class Tier:
+    var root:Node3D
+    var material:ShaderMaterial
+    var nodes:Array[MultiMeshInstance3D]=[]
+    var held:Array[Vector2i]=[]
+    var middle:=PackedFloat32Array()
+    var first:=Vector2i(1<<30,0)
+    var spacing:=0.
+    var cells:=0
+    var across:=0
+    var inner:=0.
+    var outer:=0.
+    var samples:=3
+var tiers:Array[Tier]=[]
 var surfaces:Array[ShaderMaterial]=[]
-var stands:Array[MultiMeshInstance3D]=[]
-var limits:=PackedFloat32Array()
+var merge:=Vector2.ZERO
+var sink:=Vector2.ZERO
+var shade:=Vector2.ZERO
+# Extra metres kept around every ring. Only comparison tests need it.
+var slack:=0.
+var placed:=Vector4.INF
 var previous_map:Texture2D
 var road_map:Texture2D
 
@@ -32,79 +59,155 @@ func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,
                 builder.set_uv(Vector2(1. if wood else 0.,vertices[slot].y))
                 builder.add_vertex(vertices[slot])
 
-func _tree(nearby:bool)->ArrayMesh:
+func _tree(detail:int)->ArrayMesh:
+    # Outer girth and height agree between all four. Handover would
+    # otherwise show as a step in the silhouette of the whole stand.
     var builder:=SurfaceTool.new()
     builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-    if nearby:
-        _form(builder,[Vector2(.022,-.182),Vector2(.009,.57)],5,true,Vector2.ZERO,.029)
-        _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
-            Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
-        _form(builder,[Vector2(.021,.31),Vector2(.219,.52),Vector2(.128,.713),Vector2(.002,.784)],
-            5,false,Vector2(-.163,.135),.003)
-        _form(builder,[Vector2(.039,.376),Vector2(.181,.54),Vector2(.128,.81),Vector2(.003,.87)],
-            5,false,Vector2(.183,-.119),-.017)
-    else:
-        _form(builder,[Vector2(.029,-.165),Vector2(.017,.533)],3,true,Vector2.ZERO,.013)
-        _form(builder,[Vector2(.05,.21),Vector2(.421,.51),Vector2(.331,.742),Vector2(.012,1.)],
-            5,false,Vector2.ZERO,.056)
-        _form(builder,[Vector2(.061,.24),Vector2(.199,.44),Vector2(.008,.72)],
-            4,false,Vector2(-.219,.10),.013)
+    match detail:
+        0:
+            _form(builder,[Vector2(.022,-.182),Vector2(.009,.57)],5,true,Vector2.ZERO,.029)
+            _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
+                Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
+            _form(builder,[Vector2(.021,.31),Vector2(.219,.52),Vector2(.128,.713),Vector2(.002,.784)],
+                5,false,Vector2(-.163,.135),.003)
+            _form(builder,[Vector2(.039,.376),Vector2(.181,.54),Vector2(.128,.81),Vector2(.003,.87)],
+                5,false,Vector2(.183,-.119),-.017)
+        1:
+            _form(builder,[Vector2(.026,-.165),Vector2(.013,.5)],3,true,Vector2.ZERO,.013)
+            # The same main crown, vertex for vertex. Only side limbs go.
+            _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
+                Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
+        2:
+            _form(builder,[Vector2(.235,.31),Vector2(.388,.6),Vector2(.02,1.)],5,false,Vector2.ZERO,.031)
+        _:
+            _form(builder,[Vector2(.25,.27),Vector2(.41,.6),Vector2(.02,1.)],4,false,Vector2.ZERO,.031)
     builder.index()
     return builder.commit()
 
 func setup(low:bool)->void:
     name="Woodland"
-    for layer in 2:
-        var close:=layer==0
-        # Exactly one of four children survives in the coarse lattice.
-        # Keep the number of submitted vertices bounded at both qualities.
-        var dim:=80 if close else 124
-        var spacing:=8.25 if close else 16.5
-        if low:
-            dim=58 if close else 80
-            spacing*=1.36
+    var cell:=CELL*(1.36 if low else 1.)
+    merge=Vector2(560.,980.) if low else Vector2(800.,1380.)
+    sink=Vector2(1080.,1720.) if low else Vector2(2600.,3900.)
+    # First and last distance of each mesh, as centre and half-width of
+    # the exchange. 1.06 covers the per-tree spread used by the shader.
+    var turns:=[Vector2(190.,30.),Vector2(410.,70.),Vector2(1060.,55.)] if low else [
+        Vector2(255.,40.),Vector2(620.,100.),Vector2(1480.,70.)]
+    # Low quality casts no crown shadows, so their loss applies from zero.
+    shade=Vector2(-2.,-1.) if low else Vector2(.73,1.12)*turns[0].x
+    var names:=["Grove","Stand","Canopy","Ridge"]
+    var blocks:=[20,28,40,40]
+    for i in 4:
+        var t:=Tier.new()
+        t.spacing=cell*(2. if i==3 else 1.)
+        t.cells=blocks[i]
+        t.inner=0. if i==0 else (turns[i-1].x-turns[i-1].y)/1.05
+        t.outer=(turns[i].x+turns[i].y)/.95 if i<3 else sink.y/.95
+        var edge:=t.spacing*t.cells
+        t.across=ceili(2.*t.outer/edge)+1
+        t.samples=ceili(edge/125.)+1
         var multimesh:=MultiMesh.new()
         multimesh.transform_format=MultiMesh.TRANSFORM_3D
-        multimesh.mesh=_tree(close)
-        multimesh.instance_count=dim*dim
+        multimesh.mesh=_tree(i)
+        multimesh.instance_count=t.cells*t.cells
         var ids:=PackedFloat32Array()
-        ids.resize(dim*dim*12)
-        for idx in dim*dim:
+        ids.resize(t.cells*t.cells*12)
+        for idx in t.cells*t.cells:
             ids[12*idx]=1.
             ids[12*idx+5]=1.
             ids[12*idx+10]=1.
         multimesh.buffer=ids
-        var patch:=MultiMeshInstance3D.new()
-        patch.name="Grove" if close else "Canopy"
-        patch.multimesh=multimesh
-        patch.custom_aabb=AABB(Vector3(-3800.,-5200.,-3800.),Vector3(7600.,10400.,7600.))
-        patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if close and not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         var mat:=ShaderMaterial.new()
-        mat.shader=LEAVES
-        mat.set_shader_parameter("cells",dim)
-        mat.set_shader_parameter("spacing",spacing)
-        mat.set_shader_parameter("nearby",close)
-        var limit:=(dim*.5-2.)*spacing
-        mat.set_shader_parameter("limit",limit)
-        mat.set_shader_parameter("seam",limit if close else limits[0])
-        limits.append(limit)
-        patch.material_override=mat
+        mat.shader=LEAVES if i==0 else CANOPY
+        mat.set_shader_parameter("cells",t.cells)
+        mat.set_shader_parameter("spacing",cell)
+        mat.set_shader_parameter("level",1 if i==3 else 0)
+        if i>0:mat.set_shader_parameter("arrive",turns[i-1])
+        if i<3:mat.set_shader_parameter("depart",turns[i])
+        mat.set_shader_parameter("merge",merge)
+        mat.set_shader_parameter("sink",sink)
+        mat.set_shader_parameter("shade",shade)
+        mat.set_shader_parameter("openings",Vector2(.4,.8)*turns[0].x)
+        t.material=mat
+        t.root=Node3D.new()
+        t.root.name=names[i]
+        add_child(t.root)
+        for n in t.across*t.across:
+            var patch:=MultiMeshInstance3D.new()
+            patch.multimesh=multimesh
+            patch.material_override=mat
+            patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i==0 and not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            t.root.add_child(patch)
+            t.nodes.append(patch)
+            t.held.append(Vector2i(1<<30,0))
+            t.middle.append(0.)
         surfaces.append(mat)
-        stands.append(patch)
-        add_child(patch)
+        tiers.append(t)
+
+func _bounds(t:Tier,index:Vector2i,provider:RefCounted)->Vector2:
+    # Lowest and highest ground of a block. A column as tall as the map
+    # would pass every tilted frustum plane, even behind the aircraft.
+    # Half the relief again covers a crest between two samples.
+    var lo:=1e9
+    var hi:=-1e9
+    var edge:=t.spacing*t.cells
+    for j in t.samples:
+        for i in t.samples:
+            var at:=(Vector2(index)+Vector2(i,j)/(t.samples-1.))*edge
+            var h:float=provider.elevation(26.-at.y/110790.,119.+at.x/100120.)
+            lo=minf(lo,h)
+            hi=maxf(hi,h)
+    var spare:=20.+.5*(hi-lo)
+    return Vector2(maxf(0.,lo)-spare,maxf(0.,hi)+spare+24.)
+
+func place(geo:RefCounted,eye:Vector3,provider:RefCounted)->void:
+    # Assign lattice blocks around the observer. A block is addressed by
+    # its index modulo the ring width, so moving one block only touches the
+    # row that wraps around. The nodes carry positions for culling alone.
+    var origin:=Vector2(geo.world_x,geo.world_z)
+    var metric:=Vector2(100120./geo.east_scale,110790./geo.north_scale)
+    var at:=origin+Vector2(eye.x,eye.z)*metric
+    var datum:=Vector4(origin.x,origin.y,metric.x,geo.alt)
+    var moved:=datum!=placed
+    placed=datum
+    for t in tiers:
+        var edge:=t.spacing*t.cells
+        var first:=Vector2i(floori(at.x/edge-t.across*.5+.5),floori(at.y/edge-t.across*.5+.5))
+        if first==t.first and not moved:continue
+        t.first=first
+        for n in t.nodes.size():
+            var slot:=Vector2i(n%t.across,n/t.across)
+            var index:=first+Vector2i(posmod(slot.x-first.x,t.across),posmod(slot.y-first.y,t.across))
+            var fresh:=t.held[n]!=index
+            if not fresh and not moved:continue
+            var node:=t.nodes[n]
+            if fresh:
+                t.held[n]=index
+                var range_:=_bounds(t,index,provider)
+                var depth:=range_.y-range_.x
+                t.middle[n]=(range_.x+range_.y)*.5
+                node.custom_aabb=AABB(Vector3(-edge*.5-24.,-depth*.5,-edge*.5-24.),Vector3(edge+48.,depth,edge+48.))
+                # Skip a block only when all of it lies outside the ring.
+                var reach:=Vector2((edge+48.)*.7072,depth*.5).length()+slack
+                node.visibility_range_begin=maxf(0.,t.inner-reach)
+                node.visibility_range_end=t.outer+reach
+                node.set_instance_shader_parameter("block",Vector2(index*t.cells))
+            var centre:=((Vector2(index)+Vector2(.5,.5))*edge-origin)/metric
+            node.position=Vector3(centre.x,t.middle[n]-geo.alt,centre.y)
 
 func sync(terrain:Node,geo:RefCounted)->void:
     var base:ShaderMaterial=terrain.ground_material
     var changed:bool=previous_map!=terrain.landcover
     var streets:Texture2D=base.get_shader_parameter("local_streets")
     var moved:=road_map!=streets
-    if changed:previous_map=terrain.landcover
+    if changed:
+        previous_map=terrain.landcover
+        base.set_shader_parameter("wood_range",sink)
+        base.set_shader_parameter("wood_shade",shade)
     if moved:road_map=streets
     var eye:=terrain.get_viewport().get_camera_3d() as Camera3D
-    var height:float=geo.alt+(eye.global_position.y if eye!=null else 0.)
-    var local_ground:float=terrain.provider.elevation(geo.lat,geo.lon)
-    for i in surfaces.size():
-        var mat:ShaderMaterial=surfaces[i]
+    for mat in surfaces:
         if changed:
             for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin"]:
                 mat.set_shader_parameter(key,base.get_shader_parameter(key))
@@ -118,6 +221,5 @@ func sync(terrain:Node,geo:RefCounted)->void:
                     "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight"]:
             mat.set_shader_parameter(key,base.get_shader_parameter(key))
         mat.set_shader_parameter("grid_origin",Vector2(geo.world_x,geo.world_z))
-        # Avoid submitting whole stands while well above the highest
-        # terrain. The shader fades the crowns into ground cover first.
-        stands[i].visible=previous_map!=null and height<local_ground+2.5*limits[i]+256.
+    visible=previous_map!=null
+    if visible:place(geo,eye.global_position if eye!=null else Vector3.ZERO,terrain.provider)

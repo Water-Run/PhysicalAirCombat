@@ -82,7 +82,7 @@ def right_of_way(xz, width, margin=3.5):
     step = delta/count[:,None]
     mid = xz[i,0]+(t[:,None]+.5)*step[i]
     # The mask also receives half a texel of conservative padding from
-    # bilinear filtering in woodland.gdshader. Keeping each subdivision
+    # bilinear filtering in woodland.gdshaderinc. Keeping each subdivision
     # shorter than a texel avoids boxing in whole diagonal bridge spans.
     half = radius[i,None]+np.abs(step[i])*.5
     centres = (mid/(GRID*[1.,-1.])+[119.-WEST,26.-SOUTH])*DIV
