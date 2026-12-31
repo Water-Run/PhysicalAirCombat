@@ -16,6 +16,10 @@ var motor_material:=ShaderMaterial.new()
 var cloud_material:=ShaderMaterial.new()
 var pressure_sheet:=MeshInstance3D.new()
 var pressure_mat:=ShaderMaterial.new()
+var mist:=MeshInstance3D.new()
+var mist_mat:=ShaderMaterial.new()
+var daylight:=1.
+var sunward:=Vector3.UP
 var ribbons:=ImmediateMesh.new()
 var strip_node:=MeshInstance3D.new()
 var clock:=-1.
@@ -55,6 +59,16 @@ func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     pressure_sheet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pressure_sheet.visible=false
     add_child(pressure_sheet)
+    mist_mat.shader=preload("res://shaders/condensation.gdshader")
+    mist_mat.set_shader_parameter("eddies",volume)
+    mist_mat.set_shader_parameter("samples",[14,22,30][clampi(performance,0,2)])
+    mist_mat.render_priority=-39
+    mist.name="Transonic condensation"
+    mist.mesh=BoxMesh.new()
+    mist.material_override=mist_mat
+    mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mist.visible=false
+    add_child(mist)
     wake_material.shader=WAKE
     wake_material.set_shader_parameter("noise_tex",noise_)
     wake_material.render_priority=-37
@@ -445,18 +459,94 @@ func _pressure_front(actor:RIG,s:Dictionary,pose:Dictionary)->void:
     var radius:=clampf(actor.framing_radius*.73,3.,15.)
     var gradient:=sqrt(maxf(.0,mach*mach-1.)+.14)
     var strength:=smoothstep(.8,1.04,mach)*smoothstep(2000.,36500.,float(s.qbar))
-    var water:=(1.-exp(-maxf(.0,s.get("expansionWater",0.))*1.65))*smoothstep(.8,.98,mach)*(1.-smoothstep(1.09,1.5,mach))
     # The expanding layer starts near the area change ahead of the wing.
     pressure_sheet.transform=Transform3D(Basis.looking_at(flow,actor.basis.y).scaled(Vector3.ONE*radius),
         actor.position-actor.basis.z*(.17*radius))
     pressure_mat.set_shader_parameter("clock",clock)
     pressure_mat.set_shader_parameter("strength",strength)
-    pressure_mat.set_shader_parameter("moisture",water)
     pressure_mat.set_shader_parameter("gradient",gradient)
 
-func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
-    var origin:=actor.position
-    var frame:=actor.basis
+# Droplets per cubic metre, the growth rate of a droplet's area per unit of
+# supersaturation [m2/s] and the extra dryness behind the shock, where the
+# air is warmer than the free stream. All three are fits.
+const NUCLEI:=3.e11
+const VAPOUR_TRANSFER:=8.e-11
+const RECOVERY_DEFICIT:=.18
+# Exposure of an outside camera. Fixed, so that one record is one picture.
+const SHUTTER:=1./250.
+
+# Radius [m], extinction [1/m] and drying time [s] of the largest droplets
+# after growing for a given time. Growth stops when the water runs out.
+static func droplets(grams:float,s:Dictionary,seconds:float)->Vector3:
+    if grams<=0. or seconds<=0.:return Vector3.ZERO
+    var celsius:=float(s.get("airC",15.))
+    var pascal:=float(s.get("staticPa",101325.))
+    var humid:=clampf(float(s.get("humidity",.58)),.01,1.)
+    var vapour:=humid*611.2*exp(17.67*celsius/(243.5+celsius))
+    var surplus:=grams*.001/(.622*vapour/maxf(1.,pascal-vapour))
+    var air:=pascal/(287.05*(celsius+273.15))
+    var enough:=pow(3.*grams*.001*air/(4.*PI*1000.*NUCLEI),1./3.)
+    var area:=minf(enough*enough,2.*VAPOUR_TRANSFER*surplus*seconds)
+    return Vector3(sqrt(area),TAU*NUCLEI*area,area/(2.*VAPOUR_TRANSFER*(1.-humid+RECOVERY_DEFICIT)))
+
+# Everything here follows from this record alone. Stepping back or seeking
+# to a frame gives the same cloud as playing up to it.
+func _condensation(actor:RIG,s:Dictionary,pose:Dictionary,view:Camera3D)->void:
+    var tas:=float(s.get("tas",0.))
+    var mach:=tas/maxf(1.,s.get("soundMps",340.))
+    var flow:=RIG.vec(pose.velocity)-drift
+    mist.visible=actor.visible and not actor.in_pit and actor.mode==0 and int(pose.end)==0 and not s.wow and \
+        mach>.8 and mach<1.5 and float(s.get("expansionWater",0.))>.0005 and flow.length_squared()>1.
+    if not mist.visible:return
+    var aft:=-flow.normalized()
+    var across:=(actor.basis.x-aft*actor.basis.x.dot(aft)).normalized()
+    var size:=clampf(actor.framing_radius*.73,3.,15.)
+    # The pocket of fast air ends in a shock that moves aft through Mach 1.
+    var shock:=lerpf(-.04,.46,smoothstep(.86,1.04,mach))
+    var zone:=Vector2(-.56,shock)
+    var sweep:=minf(1.1,sqrt(maxf(0.,mach*mach-1.)))
+    var state:=droplets(float(s.expansionWater),s,(zone.y-zone.x)*size/tas)
+    var tail:=clampf(tas*state.z,.05*size,3.*size)
+    var front:=zone.x*size
+    var back:=(shock+.52+sweep*1.2)*size+tail
+    var half:=1.5*size
+    var middle:=actor.position+aft*(front+back)*.5
+    mist.transform=Transform3D(Basis(across*half*2.,aft.cross(across)*half*2.,aft*(back-front)),middle)
+    mist_mat.set_shader_parameter("centre",actor.position)
+    mist_mat.set_shader_parameter("aft",aft)
+    mist_mat.set_shader_parameter("across",across)
+    mist_mat.set_shader_parameter("radius",size)
+    mist_mat.set_shader_parameter("zone",zone)
+    mist_mat.set_shader_parameter("sweep",sweep)
+    mist_mat.set_shader_parameter("recovery",lerpf(.52,.06,smoothstep(.88,1.,mach)))
+    mist_mat.set_shader_parameter("onset",clampf(float(s.get("expansionOnset",.5)),0.,.98))
+    mist_mat.set_shader_parameter("extinction",state.y*smoothstep(.8,.94,mach)*(1.-smoothstep(1.09,1.5,mach)))
+    mist_mat.set_shader_parameter("evaporation",tail)
+    mist_mat.set_shader_parameter("grain",TAU*state.x/.55e-6)
+    mist_mat.set_shader_parameter("sun",sunward)
+    mist_mat.set_shader_parameter("speed",tas)
+    mist_mat.set_shader_parameter("mixing",.004*tas*size)
+    mist_mat.set_shader_parameter("wind",drift)
+    var lens:=RIG.vec([view.receiver_velocity.x,view.receiver_velocity.y,view.receiver_velocity.z]) if "receiver_velocity" in view else Vector3.ZERO
+    mist_mat.set_shader_parameter("smear",(drift-lens)*SHUTTER)
+    mist_mat.set_shader_parameter("daylight",Vector3.ONE*lerpf(.05,1.,clampf(daylight,0.,1.)))
+
+# How far back a wake can still be seen, and how closely to read it there.
+# Sheets over the wing last a few hundredths of a second, tip cores up to
+# two seconds, ice twelve. [reach, spacing] in seconds.
+const RECALL:=[[.2,1./120.],[2.1,.07],[12.,.8]]
+
+# Lay the wakes that were shed before a record, oldest first. A tape opened
+# in the middle or stepped backwards has them in its earlier records.
+func recall(rows:Array,geo:GEO,actor:RIG)->void:
+    for row in rows:
+        clock=row.time
+        var breeze:Array=row.state.get("wind",[0.,0.,0.])
+        drift=Vector3(breeze[1],breeze[2],-breeze[0])
+        if int(row.own.end)==0:
+            _air(geo,actor,row.state,row.own,geo.local(row.own.position),RIG.orientation(row.own.angles))
+
+func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary,origin:Vector3,frame:Basis) -> void:
     if s.has("vapor"):
         for row in s.vapor:
             var local:=RIG.vec(row[2])
@@ -1011,8 +1101,9 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         fuel_volumes[key].queue_free()
         fuel_volumes.erase(key)
     _pressure_front(actor,packet.state,packet.own)
+    _condensation(actor,packet.state,packet.own,view)
     if int(packet.own.end)==0:
-        _air(geo,actor,packet.state,packet.own)
+        _air(geo,actor,packet.state,packet.own,actor.position,actor.basis)
     orient_trails(geo,view)
     _arcs(geo)
     _particles(geo)

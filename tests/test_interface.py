@@ -297,6 +297,12 @@ class Contract(unittest.TestCase):
                     self.assertFalse(any(p["team"] for p in player["peers"]))
                 frame = self.sim.frame(120)
                 self.assertEqual(frame["objective"], 0)
+                # At 32 km the opponent flies head-on and shows the radar
+                # its smallest echo. It comes into range within seconds.
+                for _ in range(7 if scenario in (9, 10) else 0):
+                    if any(not t["friendly"] for t in frame["state"]["tracks"]):
+                        break
+                    frame = self.sim.frame(120)
                 self.assertTrue(any(not t["friendly"] for t in frame["state"]["tracks"]))
                 if scenario == 10:
                     self.assertTrue(any(t["friendly"] for t in frame["state"]["tracks"]))

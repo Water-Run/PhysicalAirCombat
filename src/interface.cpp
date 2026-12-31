@@ -2,6 +2,7 @@
 #include "frame_jobs.hpp"
 #include "trial_reference.hpp"
 #include "participants.hpp"
+#include <aircombat/bench.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
@@ -953,8 +954,16 @@ void flight_readings(json& frame,World& w,int id){
     if(!flight.wow && a.end==End::flying && ratio>.76){
         const double peak=std::exp(-std::pow((ratio-1.)/.171,2.));
         const double drop=flight.qbar_pa*(.046+.157*peak);
-        state["expansionWater"]=rounded(1000.*condensate(flight.static_air_c,
-            flight.static_pressure_pa,rh,drop),1.e4);
+        const double water=condensate(flight.static_air_c,flight.static_pressure_pa,rh,drop);
+        state["expansionWater"]=rounded(1000.*water,1.e4);
+        // Share of the deficit at which this air first saturates. It sets
+        // how far from the wing the cloud can reach.
+        double dry=0.,wet=1.;
+        for(int i=0;water>0. && i<10;++i){
+            const double mid=.5*(dry+wet);
+            (condensate(flight.static_air_c,flight.static_pressure_pa,rh,mid*drop)>0.?wet:dry)=mid;
+        }
+        state["expansionOnset"]=rounded(wet);
     }
     const auto ice=ice_saturation(flight.static_air_c,rh);
     state["iceSaturation"]=rounded(ice);
@@ -1317,6 +1326,38 @@ struct Session {
 
     explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
 
+    // A single engine for the handbook. Leaves the world and the aircraft
+    // on the stand alone. The reply is also a complete acoustic packet.
+    std::unique_ptr<EngineBench> engine_rig;
+    json engine_bench(const json& request){
+        if(request.contains("aircraft"))
+            engine_rig=std::make_unique<EngineBench>(model_root,request.at("aircraft").get<std::string>());
+        if(!engine_rig)throw std::invalid_argument("Choose an engine first");
+        auto& rig=*engine_rig;
+        BenchSetting cell;
+        cell.speed=scalar(request.value("speed",0.),0.,1.);
+        cell.reheat=scalar(request.value("reheat",0.),0.,1.);
+        cell.altitude_m=scalar(request.value("altitude",0.),0.,12000.);
+        cell.warm_c=scalar(request.value("warm",0.),-50.,50.);
+        cell.mach=scalar(request.value("mach",0.),0.,2.);
+        cell.recovery=scalar(request.value("recovery",1.),.5,1.);
+        rig.run(cell,scalar(request.value("seconds",0.),0.,1.));
+        const auto& e=rig.engine();
+        const auto& air=rig.air();
+        const json motor={rounded(e.n1/100.),rounded(e.nozzle),rounded(e.afterburner?rig.reheat():0.),rounded(e.n2/100.),
+            int(EngineStage::running),rounded(e.fuel_kg_h,10.),1.,rounded(e.thrust_n,10.),rounded(e.shaft_rpm,10.),
+            rounded(e.blade_deg,10.),rounded(e.prop_angle),rounded(e.egt_c,10.),rounded(rig.casing_m()),false};
+        const json still=json::array({0.,0.,0.});
+        const json pose={{"id",rig.type().id},{"slot",0},{"position",still},{"velocity",still},{"angles",still},
+                         {"motors",json::array({motor})},{"canopy",0.}};
+        return {{"ok",true},{"hz",int(std::lround(1./fixed_dt))},{"tick",rig.ticks()},{"own",pose},
+                {"state",{{"airC",rounded(air.static_air_c)},{"staticPa",rounded(air.static_pressure_pa,1.)},
+                          {"soundMps",rounded(air.sound_mps)},{"tas",rounded(air.tas_mps)},{"qbar",0.},
+                          {"humidity",.5},{"agl",1.5},{"wind",still}}},
+                {"mount",vector(rig.type().units[0].point)},{"idle",rounded(rig.idle())},{"limit",rounded(rig.limit())},
+                {"augmented",rig.type().units[0].augmented},{"shaft",rig.type().shafts()},{"leastMach",rig.least_mach()},{"mostMach",rig.most_mach()},{"ceiling",rig.ceiling_m()}};
+    }
+
     json exercise(const json& request){
         if(request.contains("config")){
             const auto m=parse_mission(request.at("config"));
@@ -1504,6 +1545,7 @@ struct Session {
         if(!request.is_object())throw std::invalid_argument("Expected request object");
         auto op=request.at("op").get<std::string>();
         if(op=="stand"){reference.clear();return exercise(request);}
+        if(op=="engine_bench")return engine_bench(request);
         if(op=="trial_path"){
             const auto m=parse_mission(request.at("config"));
             const auto path=m.test.path(airframe(m.aircraft));

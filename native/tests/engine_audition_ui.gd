@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends SceneTree
+## Audition button and dialog in every language and at several sizes, with
+## the real simulator and mixer. Run with -s and any audio driver.
 const C=preload("res://carbon.gd")
 const PERF=preload("res://performance.gd")
 const WIKI=preload("res://wiki_catalog.gd")
 const EQUIPMENT=preload("res://equipment_manual.gd")
 const LABELS=preload("res://designations.gd")
 var errors:=0
-var shot_dir:=""
 var data_path:=""
 
 func _initialize()->void:
@@ -20,76 +21,6 @@ func check(ok:bool,text:String)->void:
         errors+=1
         push_error(text)
 
-func icon_name(b:Button)->String:
-    return b.icon.resource_path.get_file().get_basename() if b.icon!=null else ""
-
-func group_count(node:Node)->int:
-    var n:=0
-    for item in get_nodes_in_group("engine_audition"):
-        if item==node:n+=1
-    return n
-
-func verify(page:Control,playing:bool,wide_mode:bool,tag:String)->void:
-    var a:Button=page.audition
-    var lbl:Label=page.sample_label
-    check(is_instance_valid(a) and is_instance_valid(page.sample_player),"audition controls missing "+tag)
-    if not is_instance_valid(a) or not is_instance_valid(page.sample_player):return
-    check(page.sample_player.playing==playing,"player.playing mismatch "+tag+" got "+str(page.sample_player.playing))
-    check(page.is_in_group("engine_audition")==playing,"group membership mismatch "+tag)
-    check(group_count(page)==(1 if playing else 0),"group count mismatch "+tag)
-    check(icon_name(a)==("pause" if playing else "volume--up"),"icon mismatch "+tag+" "+icon_name(a))
-    var texts:Array=page._audition_texts()
-    check(a.tooltip_text.contains(page.sample_condition),"tooltip missing condition "+tag)
-    check(texts[0] in a.tooltip_text or texts[1] in a.tooltip_text,"tooltip missing action "+tag)
-    if wide_mode:
-        check(a.text==(texts[1] if playing else texts[0]),"button label mismatch "+tag+" '"+a.text+"'")
-        check(not a.theme_type_variation.ends_with("Icon"),"text state using icon-only variation "+tag+" "+a.theme_type_variation)
-        check(a.icon_alignment==HORIZONTAL_ALIGNMENT_LEFT,"icon alignment "+tag)
-        var f:Font=a.get_theme_font("font")
-        var px:int=a.get_theme_font_size("font_size")
-        var drawn:String=C.UI.text(a.text)
-        var tw:=maxf(f.get_string_size(a.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,f.get_string_size(drawn,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
-        var sb:=a.get_theme_stylebox("normal")
-        var ml:=sb.get_content_margin(SIDE_LEFT)
-        var mr:=sb.get_content_margin(SIDE_RIGHT)
-        var hsep:float=a.get_theme_constant("h_separation")
-        var iw:float=minf(a.icon.get_width(),float(a.get_theme_constant("icon_max_width")))
-        var ih:float=iw*a.icon.get_height()/maxf(1.,a.icon.get_width())
-        var group_w:=iw+hsep+tw
-        var content_w:=a.size.x-ml-mr
-        check(group_w<=content_w+.5,"icon+text exceeds content width "+tag+" group="+str(group_w)+" content="+str(content_w))
-        var start_x:=a.global_position.x+ml+maxf(0.,(content_w-group_w)*.5)
-        var icon_rect:=Rect2(start_x,a.global_position.y+(a.size.y-ih)*.5,iw,ih)
-        var text_rect:=Rect2(start_x+iw+hsep,a.global_position.y,tw,a.size.y)
-        check(not icon_rect.intersects(text_rect),"icon overlaps text "+tag+" "+str(icon_rect)+" vs "+str(text_rect))
-        check(text_rect.end.x<=a.global_position.x+a.size.x-mr+.6,"text overflows button "+tag+" "+str(text_rect))
-    else:
-        check(a.text.is_empty(),"narrow button should be icon-only "+tag+" '"+a.text+"'")
-        check(a.icon_alignment==HORIZONTAL_ALIGNMENT_CENTER and a.alignment==HORIZONTAL_ALIGNMENT_CENTER,"narrow icon not centered "+tag)
-        check(a.theme_type_variation.ends_with("Icon"),"narrow variation should be icon "+tag)
-    var r_a:Rect2=a.get_global_rect()
-    for c in page.controls:
-        check(not r_a.intersects(c.get_global_rect()),"audition overlaps mode button "+tag)
-    var title:Control=page.get_node_or_null("ArticleTitle")
-    if title!=null:check(not r_a.intersects(title.get_global_rect()),"audition overlaps title "+tag)
-    check(lbl.visible==playing and lbl.is_visible_in_tree()==playing,"condition label visibility "+tag+" "+str(lbl.visible))
-    if playing:
-        check(lbl.text==page.sample_condition and lbl.tooltip_text==page.sample_condition,"condition text/tooltip "+tag)
-    var r_l:Rect2=lbl.get_global_rect()
-    check(not r_l.intersects(r_a),"condition overlaps audition "+tag+" "+str(r_l)+" vs "+str(r_a))
-    for c in page.controls:
-        check(not r_l.intersects(c.get_global_rect()),"condition overlaps mode button "+tag)
-    if is_instance_valid(page.bar):check(not r_l.intersects(page.bar.get_global_rect()),"condition overlaps bar "+tag)
-    if is_instance_valid(page.section_bar):check(not r_l.intersects(page.section_bar.get_global_rect()),"condition overlaps section_bar "+tag)
-    check(lbl.clip_text,"condition label clip_text")
-
-func capture(name:String)->void:
-    if shot_dir.is_empty():return
-    for _i in 6:await process_frame
-    await RenderingServer.frame_post_draw
-    var img:=root.get_texture().get_image()
-    check(img.save_png(shot_dir+name+".png")==OK,"save screenshot "+name)
-
 func new_page(cat:RefCounted,sim:RefCounted,id:String,sz:Vector2,lang:String)->Control:
     LABELS.configure({"language":lang})
     var p:Control=EQUIPMENT.new()
@@ -99,158 +30,155 @@ func new_page(cat:RefCounted,sim:RefCounted,id:String,sz:Vector2,lang:String)->C
     p.setup(cat,id,sim,false,data_path,.75)
     return p
 
+func fits(line:Control,text:String,tag:String)->void:
+    var px:int=line.get_theme_font_size("font_size")
+    var need:float=line.get_theme_font("font").get_string_size(C.UI.text(text),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    var room:float=line.size.x
+    if line is Button:
+        var box:StyleBox=line.get_theme_stylebox("normal")
+        room-=box.get_content_margin(SIDE_LEFT)+box.get_content_margin(SIDE_RIGHT)
+        if line.icon!=null:room-=minf(line.icon.get_width(),line.get_theme_constant("icon_max_width"))+line.get_theme_constant("h_separation")
+    check(need<=room+1.,"text cut "+tag+" "+C.UI.text(text)+" %.0f in %.0f"%[need,room])
+
+# Icon and caption side by side where both fit, clear of the neighbours.
+func button(page:Control,tag:String)->void:
+    var a:Button=page.audition
+    check(is_instance_valid(a) and a.icon!=null,"audition button missing "+tag)
+    var area:=a.get_global_rect()
+    if a.text.is_empty():
+        check(a.icon_alignment==HORIZONTAL_ALIGNMENT_CENTER and a.theme_type_variation.ends_with("Icon"),"icon not centred "+tag)
+    else:fits(a,a.text,"button "+tag)
+    for c in page.controls:check(not area.intersects(c.get_global_rect()),"button over a mode tab "+tag)
+    var title:Control=page.get_node_or_null("ArticleTitle")
+    if title!=null:check(not area.intersects(title.get_global_rect()),"button over the title "+tag)
+
+func dialog(page:Control,tag:String)->void:
+    var bench:Control=page.bench
+    var sheet:Rect2=bench.sheet.get_global_rect()
+    check(page.get_global_rect().encloses(sheet),"sheet outside the page "+tag+str(sheet))
+    var blocks:Array[Control]=[bench.play_button,bench.reset_button,bench.close_button,bench.note,bench.sheet.get_node("Title"),bench.sheet.get_node("Path")]
+    for key in bench.readings:
+        blocks.append(bench.readings[key])
+        blocks.append(bench.sheet.get_node("Caption_"+key))
+        fits(bench.readings[key],bench.readings[key].text,"reading "+tag)
+        fits(bench.sheet.get_node("Caption_"+key),bench.sheet.get_node("Caption_"+key).text,"caption "+tag)
+    for i in blocks.size():
+        check(sheet.encloses(blocks[i].get_global_rect()),"outside the sheet "+tag+str(blocks[i].name))
+        for j in i:check(not blocks[i].get_global_rect().grow(-.5).intersects(blocks[j].get_global_rect().grow(-.5)),
+            "overlap "+tag+" "+str(blocks[i].name)+" "+str(blocks[j].name))
+    var last:=-1.
+    for key in bench.dials:
+        var name_:Label=bench.rows.get_node("Dial_"+key)
+        var slider:HSlider=bench.dials[key].slider
+        var value:Label=bench.dials[key].value
+        fits(name_,name_.text,"dial "+tag)
+        fits(value,value.text,"value "+tag)
+        check(name_.position.x+name_.size.x<=slider.position.x and slider.position.x+slider.size.x<=value.position.x and slider.size.x>=70.,
+            "dial columns "+tag+key+str(slider.size))
+        check(slider.position.y>=last,"dial rows "+tag+key)
+        last=slider.position.y+slider.size.y
+    check(bench.note.get_visible_line_count()==bench.note.get_line_count(),"note cut "+tag)
+    fits(bench.play_button,"播放","play "+tag)
+    fits(bench.play_button,"停止","stop "+tag)
+    fits(bench.reset_button,bench.reset_button.text,"reset "+tag)
+
+func silent(tag:String)->void:
+    check(get_nodes_in_group("engine_audition").is_empty(),"sound left over "+tag)
+
+func escape()->void:
+    var key:=InputEventKey.new()
+    key.keycode=KEY_ESCAPE
+    key.pressed=true
+    root.push_input(key)
+
 func run()->void:
     data_path=ProjectSettings.globalize_path("res://../data")
-    shot_dir=ProjectSettings.globalize_path("res://../local/ui-work/audio/") if DisplayServer.get_name()!="headless" else ""
-    if not shot_dir.is_empty():DirAccess.make_dir_recursive_absolute(shot_dir)
     var sim:RefCounted=ClassDB.instantiate("FlightRuntime")
     if sim==null or not sim.open(data_path):
-        errors+=1
         push_error("FlightRuntime open failed")
         quit(2)
         return
     PERF.install(data_path)
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data_path+"/fleet.json"))
     var cat:=WIKI.new()
-    cat.build(profiles,["F-20","J-10A","MiG-29A","An-22","F-15C"])
+    cat.build(profiles,profiles.keys())
     C.apply_palette(false,0)
-    var candidates:=["engine-F404-GE-100","engine-AL31FN","engine-RD-33"]
-    var engine_ids:Array[String]=[]
-    for id in candidates:
-        if cat.articles.has(id) and str(cat.articles[id].get("model",""))=="engine" and FileAccess.file_exists(data_path+"/engine-samples/"+id.trim_prefix("engine-")+".ogg"):
-            engine_ids.append(id)
-    if cat.articles.has("engine-NK12MA") and FileAccess.file_exists(data_path+"/engine-samples/NK12MA.ogg"):
-        engine_ids.append("engine-NK12MA")
-    check(engine_ids.size()>=2,"need at least two real engine entries with samples")
-    if engine_ids.size()<2:
-        quit(2)
-        return
-    var id_a:String=engine_ids[0]
-    var id_b:String=engine_ids[engine_ids.size()-1]
-    print("Audition engines: ",id_a," / ",id_b)
-
-    for lang in ["zh_CN","zh_TW","en","fr","ru"]:
-        for sz in [Vector2(1600.,900.),Vector2(1280.,720.),Vector2(1024.,720.)]:
-            var page:=new_page(cat,sim,id_a,sz,lang)
+    var engines:Array=cat.articles.keys().filter(func(id):return str(cat.articles[id].get("model",""))=="engine")
+    check(engines.size()>=18,"engine articles %d"%engines.size())
+    for lang in ["zh_CN","zh_TW","en","fr","de","ja","ko","ru","es"]:
+        for sz in [Vector2(1600.,836.),Vector2(1280.,656.),Vector2(1024.,656.),Vector2(480.,656.),Vector2(420.,560.)]:
+            var id:String="engine-NK12MA" if sz.x==1024. else "engine-RD-33"
+            var tag:String=lang+str(sz)
+            var page:=new_page(cat,sim,id,sz,lang)
             await process_frame
-            check(page.sample_player!=null,"sample player created "+lang+" "+str(sz))
-            verify(page,false,true,lang+" init "+str(sz))
+            button(page,tag)
             page.audition.pressed.emit()
             await process_frame
-            verify(page,true,true,lang+" play "+str(sz))
-            var w_play:float=page.audition.size.x
-            var x_play:float=page.audition.position.x
-            page.audition.pressed.emit()
-            await process_frame
-            verify(page,false,true,lang+" stop "+str(sz))
-            check(is_equal_approx(page.audition.size.x,w_play) and is_equal_approx(page.audition.position.x,x_play),"button jumped between stop/play "+lang)
-            page._play_audio()
-            await process_frame
-            verify(page,true,true,lang+" replay "+str(sz))
-            check(is_equal_approx(page.audition.size.x,w_play),"replay width changed "+lang)
-            page._book()
-            await process_frame
-            await process_frame
-            check(not page.sample_player.playing and not page.is_in_group("engine_audition") and not page.sample_label.visible,"audio kept playing in article view "+lang)
-            page._bench_view()
-            await process_frame
-            check(not page.sample_player.playing and not page.sample_label.visible,"stopped audio restarted on bench return "+lang)
-            page._play_audio()
-            await process_frame
-            verify(page,true,true,lang+" pre-layout "+str(sz))
-            page._layout(2)
-            await process_frame
-            await process_frame
-            check(not page.sample_player.playing and not page.is_in_group("engine_audition") and not page.extra_action.visible,"audio kept playing after reading layout "+lang)
-            page._layout(0)
-            await process_frame
-            verify(page,false,true,lang+" restored layout "+str(sz))
+            check(is_instance_valid(page.bench) and page.bench.playing and get_nodes_in_group("engine_audition").size()==1,"did not start "+tag)
+            dialog(page,tag)
+            page.bench._advance(1.)
+            page.bench.dials.speed.slider.value=100.
+            if page.bench.dials.has("reheat"):page.bench.dials.reheat.slider.value=100.
+            for i in 40:page.bench._advance(1.)
+            dialog(page,tag+" full")
             page.free()
-            check(get_nodes_in_group("engine_audition").is_empty(),"group leftover after free "+lang)
+            silent(tag)
 
-    for narrow_w in [480.,420.,360.]:
-        var narrow:=new_page(cat,sim,id_a,Vector2(narrow_w,720.),"zh_CN")
-        await process_frame
-        check(narrow.controls_span<378. and narrow.audition.text.is_empty(),"narrow setup should be icon-only width="+str(narrow_w)+" controls_span="+str(narrow.controls_span))
-        verify(narrow,false,false,"narrow init "+str(narrow_w))
-        narrow.audition.pressed.emit()
-        await process_frame
-        verify(narrow,true,false,"narrow play "+str(narrow_w))
-        var tip:String=narrow.audition.tooltip_text
-        check(tip.contains(narrow._audition_texts()[1]) and tip.contains(narrow.sample_condition),"narrow playing full tooltip "+str(narrow_w))
-        narrow.audition.pressed.emit()
-        await process_frame
-        verify(narrow,false,false,"narrow stop "+str(narrow_w))
-        narrow._play_audio()
-        narrow.size.x=1100.
-        narrow._relayout_audio()
-        await process_frame
-        narrow._end_audio()
-        narrow.size.x=narrow_w
-        narrow._relayout_audio()
-        await process_frame
-        verify(narrow,false,false,"narrow recompute "+str(narrow_w))
-        narrow.free()
-
-    var first:=new_page(cat,sim,id_a,Vector2(1280.,720.),"zh_CN")
-    await process_frame
-    first._play_audio()
-    await process_frame
-    verify(first,true,true,"switch-away source playing")
-    root.remove_child(first)
-    check(not first.sample_player.playing and not first.is_in_group("engine_audition"),"audio not stopped on remove_child")
-    check(get_nodes_in_group("engine_audition").is_empty(),"group not empty after remove_child")
-    first.free()
-    var second:=new_page(cat,sim,id_b,Vector2(1280.,720.),"zh_CN")
-    await process_frame
-    verify(second,false,true,"switched engine initial stopped")
-    check(second.sample_name==id_b.trim_prefix("engine-"),"second engine sample name")
-    second._play_audio()
-    await process_frame
-    verify(second,true,second.audition.text!="", "second engine play")
-    second.free()
-    check(get_nodes_in_group("engine_audition").is_empty(),"group non-empty at end of functional")
-
-    if not shot_dir.is_empty():
-        root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
-        root.content_scale_size=Vector2i.ZERO
-        root.content_scale_factor=1.
-        DisplayServer.window_set_size(Vector2i(1280,720))
-        for _i in 4:await process_frame
-        var p_wide:=new_page(cat,sim,id_a,Vector2(1280.,720.),"zh_CN")
-        p_wide.position=Vector2.ZERO
-        p_wide._play_audio()
-        await capture("engine-audition-wide-zh-playing")
-        verify(p_wide,true,true,"shot wide zh playing")
-        p_wide.audition.pressed.emit()
-        await capture("engine-audition-wide-zh-stopped")
-        verify(p_wide,false,true,"shot wide zh stopped")
-        p_wide.free()
-
-        var p_fr:=new_page(cat,sim,id_a,Vector2(1280.,720.),"fr")
-        p_fr.position=Vector2.ZERO
-        p_fr._play_audio()
-        await capture("engine-audition-fr-playing")
-        verify(p_fr,true,true,"shot fr playing")
-        p_fr.free()
-
-        var p_en:=new_page(cat,sim,id_a,Vector2(1280.,720.),"en")
-        p_en.position=Vector2.ZERO
-        p_en._play_audio()
-        await capture("engine-audition-en-playing")
-        verify(p_en,true,true,"shot en playing")
-        p_en.free()
-
-        DisplayServer.window_set_size(Vector2i(420,720))
-        for _i in 4:await process_frame
-        var p_narrow:=new_page(cat,sim,id_a,Vector2(420.,720.),"zh_CN")
-        p_narrow.position=Vector2.ZERO
-        p_narrow._play_audio()
-        await capture("engine-audition-narrow-icon-playing")
-        verify(p_narrow,true,false,"shot narrow playing")
-        p_narrow.free()
-
+    # Each article runs its own engine, not a neighbour's.
     LABELS.configure({"language":"zh_CN"})
-    sim.close()
-    print("Engine audition UI checks finished. Errors ",errors)
-    quit(1 if errors>0 else 0)
+    for id in engines:
+        var page:=new_page(cat,sim,id,Vector2(1280.,656.),"zh_CN")
+        page.open_bench()
+        check(is_instance_valid(page.bench) and profiles[page.bench.reply.own.id].engines[0].id==id.trim_prefix("engine-"),"wrong engine for "+id)
+        if is_instance_valid(page.bench):
+            for i in 3:page.bench._advance(1.)
+            check(float(page.bench.reply.own.motors[0][7])>0.,"no thrust "+id)
+        page.free()
+
+    var page:=new_page(cat,sim,"engine-RD-33",Vector2(1280.,656.),"zh_CN")
+    page.open_bench()
+    var bench:Control=page.bench
+    var first:Array=bench.reply.own.motors[0]
+    check(bench.dials.reheat.slider.editable==false,"reheat before full speed")
+    bench.dials.speed.slider.value=bench.dials.speed.slider.max_value
+    bench.dials.reheat.slider.value=100.
+    for i in 40:bench._advance(1.)
+    var full:Array=bench.reply.own.motors[0]
+    check(full[3]>.999 and full[2]>.99 and full[7]>first[7]*4.,"dials did not drive the engine "+str(full))
+    bench.dials.recovery.slider.value=60.
+    bench._advance(1.)
+    for i in 6:bench._advance(1.)
+    check(bench.reply.own.motors[0][7]<full[7]*.85,"intake pressure")
+    bench.dials.speed.slider.value=80.
+    check(bench.dials.reheat.slider.value==0. and not bench.dials.reheat.slider.editable,"reheat stayed on")
+    bench.restore()
+    for key in bench.dials:check(is_equal_approx(bench.dials[key].slider.value,bench.dials[key].initial),"reset "+key)
+    bench.toggle()
+    var stopped:=Time.get_ticks_msec()
+    while get_nodes_in_group("engine_audition").size()>0 and Time.get_ticks_msec()-stopped<1500:await process_frame
+    silent("after stop")
+    check(not bench.player.playing and not bench.player.active,"player after stop")
+    var tick:int=bench.reply.tick
+    for i in 5:await process_frame
+    check(int(bench.reply.tick)==tick,"engine kept running after stop")
+    bench.toggle()
+    var began:=Time.get_ticks_msec()
+    while Time.get_ticks_msec()-began<700:await process_frame
+    check(bench.player.playing and bench.player.delivered>9600 and bench.player.peak>.004,
+        "no sound delivered %d %.4f"%[bench.player.delivered,bench.player.peak])
+    check(int(bench.reply.tick)>tick,"engine did not resume")
+    escape()
+    await process_frame
+    await process_frame
+    check(not is_instance_valid(page.bench),"escape did not close")
+    silent("after escape")
+    page.open_bench()
+    page.bench.close_button.pressed.emit()
+    silent("after close")
+    await process_frame
+    page.open_bench()
+    root.remove_child(page)
+    silent("after leaving the page")
+    page.free()
+    print("Engine audition ",engines.size()," articles, errors ",errors)
+    quit(1 if errors else 0)

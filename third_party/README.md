@@ -23,3 +23,5 @@ Geromat photographed the Su-15TM at Kyiv Zhuliany on 16 September 2011. The [ori
 ## 手册图像
 
 [实机照片](../docs/aircraft-photographs.md)与[发动机、挂载和历史照片](../docs/component-photographs.md)分别记录每张图片的摄影者、原始链接、使用许可和图像处理。照片遵循原作者列出的各自许可。机场卫星合成的归属见[机场图鉴](../data/airfield-guide/NOTICE.md)。游戏内的发动机试听由本项目的仿真和声学混音器生成。
+
+The wrapper also fills the unit table in FGXMLElement.cpp exactly once. Upstream marks it ready before filling it, so models loaded on different threads could reject a valid unit.

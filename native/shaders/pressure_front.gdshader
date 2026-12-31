@@ -6,7 +6,6 @@ uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D texture_air : repeat_enable, filter_linear_mipmap;
 uniform float clock;
 uniform float strength;
-uniform float moisture;
 uniform float gradient;
 varying vec3 local;
 void vertex() {
@@ -27,7 +26,6 @@ void fragment() {
     float wave=radial*strength*(.17+.83*rim);
     vec2 offset=(NORMAL.xy+.33*n)*wave*.0052;
     vec3 behind=textureLod(scene,clamp(SCREEN_UV+offset,vec2(.001),vec2(.999)),0.).rgb;
-    float water=radial*moisture*smoothstep(.08,.84,.45+n.r+.18*n.g+rim*.34);
-    ALBEDO=mix(behind,vec3(.88,.927,.99),clamp(.054*wave+water*.84,0.,1.));
-    ALPHA=clamp(1.5*wave+water*.7,0.,.88);
+    ALBEDO=mix(behind,vec3(.88,.927,.99),clamp(.054*wave,0.,1.));
+    ALPHA=clamp(1.5*wave,0.,.88);
 }

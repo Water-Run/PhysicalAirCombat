@@ -102,14 +102,26 @@ struct PanelMode {
 struct PanelSound {
     std::array<PanelMode,5> modes{};
     double gauge_m{};
+    // Share of the radiated energy in modes too close together to be heard
+    // one by one, the band holding it and its mean decay rate.
+    double diffuse{},low_hz{},high_hz{},diffuse_loss{};
 };
+
+// Fraction of critical damping. A sheet inside one bay has only the loss of
+// its metal. Laps and rivet lines around further bays slip as they bend.
+// Their share is a listening fit in the usual range of built-up skins.
+inline double structural_damping(const SectionMaterial& mat,double damage,double area,double bay){
+    const double joints=bay>0.?1.-std::min(1.,bay*bay/std::max(1.e-9,area)):0.;
+    return .001+.014*mat.ductility+.031*damage+.0085*joints;
+}
 
 // Simply supported plate approximation on the two longest axes. Recover
 // an equivalent shell gauge from installed mass, density and actual area.
 // Frequencies are computed independently in both directions. In particular,
 // changing the material at constant gauge need not change pitch very much.
 inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
-                              double opening,double plastic,const Medium& air,double liquid_kg=0.) {
+                              double opening,double plastic,const Medium& air,double liquid_kg=0.,
+                              double bay=0.,double push_s=0.) {
     PanelSound result;
     if(!(mat.young>0. && mat.density>0. && kg>0.))return result;
     struct Axis{double length,offset;};
@@ -127,42 +139,67 @@ inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
     const double damage=saturate(plastic+std::max(0.,opening)/(a*b));
     constexpr double pi=std::numbers::pi,poisson=.31;
     const double bending=gauge*std::sqrt(mat.young*(1.-.84*damage)/(12.*mat.density*(1.-poisson*poisson)));
-    const double transit=.5*a*std::sqrt(mat.density/mat.young);
+    // The force lasts at least one crossing of the elastic wave.
+    const double transit=std::max(push_s/std::numbers::pi,.5*a*std::sqrt(mat.density/mat.young));
     const double contact=std::max(gauge,std::sqrt(std::max(0.,opening)/pi));
     const auto phase=[&](Axis axis){
         return pi*(.5+std::clamp(axis.offset,-.5*axis.length,.5*axis.length)/(axis.length+2.*contact));
     };
     const double u=phase(axes[0]),v=phase(axes[1]);
+    const double eta=structural_damping(mat,damage,a*b,bay);
+    // What a mode of wavenumber k returns for full participation, with
+    // internal losses and radiation into the surrounding medium.
+    const auto answer=[&](double k2)->PanelMode{
+        // A short wave entrains a shallower layer of liquid. Use a
+        // finite-depth, pressure-release layer as a modal approximation,
+        // with an oscillatory boundary-layer loss on the wet side.
+        const double k=std::sqrt(k2);
+        const double wet=wet_depth>0.?std::tanh(k*wet_depth):0.;
+        const double inertia=stock+fuel_density_kg_m3*wet/k;
+        const double omega=k2*bending*std::sqrt(stock/inertia);
+        const double ratio=omega*omega/(air.c*air.c*k2);
+        const double radiation=ratio/(1.+ratio);
+        const double spread=1.+k2*contact*contact;
+        const double bandwidth=1.+omega*omega*transit*transit;
+        constexpr double viscosity=.0014; // fitted effective dynamic viscosity [Pa s]
+        const double drag=wet*std::sqrt(.5*fuel_density_kg_m3*viscosity*omega);
+        return {omega/(2.*pi),omega*eta+(air.impedance*radiation+drag)/(2.*inertia),
+                radiation/(spread*spread*bandwidth*k)};
+    };
+    // Radiated energy, with its mean pitch, spread and loss.
+    double total=0.,pitch=0.,width=0.,loss=0.;
+    const auto count=[&](const PanelMode& mode,double energy){
+        const double octave=std::log2(mode.hz);
+        total+=energy;pitch+=energy*octave;width+=energy*octave*octave;loss+=energy*mode.loss_per_s;
+    };
+    // Every mode below the first one missing from the grid is counted by
+    // itself. Above it the number of modes per k^2 of a sheet is ab/4pi.
+    const double complete=pi*pi*std::min(169./(a*a)+1./(b*b),1./(a*a)+169./(b*b));
+    constexpr double step=1.12;
+    for(double k2=complete;;k2*=step){
+        const auto mode=answer(k2*std::sqrt(step));
+        if(mode.hz>11200.)break;
+        if(mode.hz>=65.)count(mode,.25*mode.weight*a*b*k2*(step-1.)/(4.*pi));
+    }
     std::array<double,12> shape{};
     for(int i=1;i<=12;++i)shape[i-1]=std::sin(u*i);
     for(int n=1;n<=12;++n){
         const double along=std::sin(v*n);
         for(int m=1;m<=12;++m){
             const double k2=pi*pi*(m*m/(a*a)+n*n/(b*b));
-            // A short wave entrains a shallower layer of liquid. Use a
-            // finite-depth, pressure-release layer as a modal approximation,
-            // with an oscillatory boundary-layer loss on the wet side.
-            const double k=std::sqrt(k2);
-            const double wet=wet_depth>0.?std::tanh(k*wet_depth):0.;
-            const double inertia=stock+fuel_density_kg_m3*wet/k;
-            const double omega=k2*bending*std::sqrt(stock/inertia);
-            const double hz=omega/(2.*pi);
-            if(hz<65.)continue;
-            if(hz>11200.)break;
+            if(k2>=complete)break;
+            auto candidate=answer(k2);
+            if(candidate.hz<65.)continue;
+            if(candidate.hz>11200.)break;
             const double participation=shape[m-1]*along;
-            const double ratio=omega*omega/(air.c*air.c*k2);
-            const double radiation=ratio/(1.+ratio);
-            const double spread=1.+k2*contact*contact;
-            const double bandwidth=1.+omega*omega*transit*transit;
-            const double score=participation*participation*radiation/(spread*spread*bandwidth*std::sqrt(k2));
-            if(score<1.e-10 || score<=result.modes.back().weight)continue;
-            // Internal losses and radiation into the surrounding medium
-            // damp each mode separately. Damaged edges shorten the ring.
-            const double eta=.001+.014*mat.ductility+.031*damage;
-            constexpr double viscosity=.0014; // fitted effective dynamic viscosity [Pa s]
-            const double drag=wet*std::sqrt(.5*fuel_density_kg_m3*viscosity*omega);
-            const double loss=omega*eta+(air.impedance*radiation+drag)/(2.*inertia);
-            PanelMode candidate{hz,loss,score};
+            const double score=candidate.weight*participation*participation;
+            count(candidate,score);
+            // Neighbours fall at random. A mode is heard alone if no other
+            // lies within its half-power band.
+            const double omega=2.*pi*candidate.hz;
+            const double density=.5*shell_area*k2/omega;
+            candidate.weight=score*std::exp(-density*candidate.loss_per_s/pi);
+            if(candidate.weight<1.e-10 || candidate.weight<=result.modes.back().weight)continue;
             for(auto& mode:result.modes){
                 if(mode.hz>0. && std::abs(mode.hz-candidate.hz)<std::max(mode.loss_per_s,candidate.loss_per_s)/pi){
                     if(candidate.weight>mode.weight)mode=candidate;
@@ -172,9 +209,19 @@ inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
             }
         }
     }
-    double total=0.;
-    for(auto m:result.modes)total+=m.weight;
-    for(auto& m:result.modes)if(m.weight>0.)m.weight=std::sqrt(m.weight/total);
+    if(!(total>0.)){result.modes={};return result;}
+    // The remaining energy must not be handed to the few modes kept.
+    double alone=0.;
+    for(auto& m:result.modes){
+        alone+=m.weight/total;
+        if(m.weight>0.)m.weight=std::sqrt(m.weight/total);
+    }
+    result.diffuse=std::sqrt(std::max(0.,1.-alone));
+    pitch/=total;
+    const double octaves=std::clamp(std::sqrt(std::max(0.,width/total-pitch*pitch)),.25,2.);
+    result.low_hz=std::max(65.,std::exp2(pitch-octaves));
+    result.high_hz=std::min(11200.,std::exp2(pitch+octaves));
+    result.diffuse_loss=loss/total;
     return result;
 }
 
@@ -195,11 +242,29 @@ inline double level_from_power(double value,double reference){
 struct BurstField {
     double width=0.,body_s=0.,tail_s=0.,band_hz=0.;
     double front=0.,body=0.,edge=0.,tail=0.,tearing=0.;
+    double tear_hz=0.; // upper edge of the tearing band, zero for a gas release
+    double rise_s=0.; // a blast front has none, a contact force builds up
+    // Panel modes too dense to separate, as one band with a common decay.
+    double ring=0.,ring_s=0.,ring_low=0.,ring_high=0.;
 };
 struct BreakResponse {
     BurstField field;
     double gain=0.,coherence=0.,loss=0.;
 };
+
+// Time for a folding wall to stop the piece. The mean crushing load of a
+// thin-walled box, 13.06 Y t^(5/3) b^(1/3) (Wierzbicki and Abramowicz),
+// carries the momentum. Gauge is the smeared installed mass, so frames and
+// equipment count as wall. Ground compliance is not included.
+inline double crush_seconds(const SectionMaterial& mat,Vec half,double kg,double liquid,double work){
+    std::array<double,3> d{2.*half.x,2.*half.y,2.*half.z};
+    std::sort(d.begin(),d.end());
+    if(!(d[0]>0. && kg>0. && work>0. && mat.density>0. && mat.yield>0.))return 0.;
+    const double skin=2.*(d[0]*d[1]+d[1]*d[2]+d[0]*d[2]);
+    const double gauge=std::min(.5*d[0],kg/(skin*mat.density));
+    const double load=13.06*mat.yield*std::pow(gauge,5./3.)*std::cbrt(d[1]);
+    return std::sqrt(2.*work*(kg+std::max(0.,liquid)))/load;
+}
 
 // Finite sheet or beam striking another surface. The section's acoustic
 // transit time broadens the leading edge. Larger spans and entrained mass
@@ -218,7 +283,8 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     const double damage=saturate(strain+plastic+opening/area);
     const double speed=std::sqrt(2.*work/mass);
     const double acoustic=std::sqrt(mat.young/mat.density);
-    const double width=std::clamp(1.65*span/acoustic+.00065,.00065,.018);
+    const double transit_s=1.65*span/acoustic+.00016;
+    const double width=std::clamp(std::max(transit_s,crush_seconds(mat,half,kg,liquid,work)),.0002,.045);
     const double radius=std::sqrt(area/std::numbers::pi);
     const double band=std::clamp(air.c/(2.*std::numbers::pi*(.29+.4*radius))*
                                  std::sqrt(kg/mass),26.,171.);
@@ -234,8 +300,16 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     const double level=level_from_power(work,4300.)*std::pow(work/62000.,.215);
     const double field=std::min(4.2,level*coupling)*(torn?elastic:1.);
     const double coherent=(1.-.88*damage)*std::min(1.,elastic/.18);
-    return {{width,body,tail,band,.79,.258,.111+.129*grain,.062+.042*damage,.36+.64*damage},
-            field,coherent,(1.+2.7*damage)/body};
+    // Rivets and skin tear where the metal at the contact yields. A piece
+    // that only rests or rocks on its corner tears nothing.
+    const double torn_share=std::max(plastic,level_from_power(work,.1*kg*mat.specific_work()));
+    // Air and loose ground are thrown out at the closing speed.
+    const double thrown=level_from_power(speed*speed,60.);
+    BurstField out{width,body,tail,band,.79*std::sqrt(std::min(1.,.0022/width)),.258*thrown,
+                   .43*grain*torn_share,(.062+.042*damage)*thrown,.36+.64*damage};
+    out.tear_hz=std::clamp(6.*band+2.4/width,420.,11700.);
+    out.rise_s=.3*width;
+    return {out,field,coherent,(1.+2.7*damage)/body};
 }
 
 // The expansion time is tied to the volume released against ambient

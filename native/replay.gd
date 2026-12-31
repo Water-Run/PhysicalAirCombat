@@ -394,6 +394,32 @@ func seek(i:int)->void:
     time_pos=float(ticks[i])
     _show(i,true)
 
+# Earlier records from which the wakes in record i were shed. The times lie
+# on a fixed grid, so stepping along the tape reads about one new record.
+var wake_rows:Dictionary={}
+func _wake(i:int)->Array:
+    var wanted:Dictionary={}
+    var near:=0.
+    for band in scene.VFX.RECALL:
+        var gap:float=maxf(1.,band[1]*hz_rate)
+        for k in range(ceili((ticks[i]-band[0]*hz_rate)/gap),ceili((ticks[i]-near*hz_rate)/gap)):
+            if k*gap<ticks[0]:continue
+            var j:=tape.at_tick(floori(k*gap))
+            if j<i:wanted[j]=true
+        near=band[0]
+    for j in wake_rows.keys():
+        if not wanted.has(j):wake_rows.erase(j)
+    var order:=wanted.keys()
+    order.sort()
+    var out:=[]
+    for j in order:
+        if not wake_rows.has(j):
+            var past:Dictionary=tape.result(j).get("frame",{})
+            if past.is_empty():continue
+            wake_rows[j]={"time":float(past.tick)/maxf(30.,float(past.get("hz",120.))),"state":past.state,"own":past.own}
+        out.append(wake_rows[j])
+    return out
+
 func _show(i:int,jump:bool,wall:float=0.)->void:
     var row:=tape.result(i)
     if row.is_empty():
@@ -408,6 +434,7 @@ func _show(i:int,jump:bool,wall:float=0.)->void:
             if scene.observer.current=="own":scene.reset_camera()
             else:scene.camera.force_sync=true
         scene.reset_effects()
+        scene.fx.recall(_wake(i),scene.geo,scene.ownship)
         scene.sound.reset()
         scene.sound.prime_clock(speed)
     elif cursor>=0:

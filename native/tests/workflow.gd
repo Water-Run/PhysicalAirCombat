@@ -34,6 +34,12 @@ func run(subject:Node) -> void:
     if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa"].any(func(flag):return flag in app.arguments):
         await preload("res://tests/plan_pages.gd").new().run(self)
         return
+    if "--condensation-qa" in app.arguments:
+        await preload("res://tests/condensation_replay.gd").new().run(self)
+        return
+    if "--engine-bench-qa" in app.arguments:
+        await preload("res://tests/engine_bench.gd").new().run(self)
+        return
     if "--combat-qa" in app.arguments:
         await _combat()
         return
@@ -3024,16 +3030,15 @@ func _manual_journey()->void:
     if not ensure(reader.close_photo() and reader.scroll.scroll_vertical==scroll_y,"photo back changed reading position"):return
     h._pick_entry("wiki/engine-RD-33")
     page=h.reader.get_node("WikiPage")
-    if not ensure(is_instance_valid(page.sample_player),"missing engine sound"):return
+    if not ensure(is_instance_valid(page.audition),"missing engine sound"):return
     page.audition.pressed.emit()
     await grab("book-engine-audio",9)
-    if not ensure(page.sample_player.playing and page.sample_player.stream.get_length()>8.9,"playback unavailable"):return
-    page.audition.pressed.emit()
-    if not ensure(not page.sample_player.playing,"stop failed"):return
-    page.audition.pressed.emit()
+    if not ensure(page.bench.playing and page.bench.player.playing,"playback unavailable"):return
+    page.bench.close()
+    if not ensure(get_tree().get_first_node_in_group("engine_audition")==null,"stop failed"):return
     page.return_book.pressed.emit()
     await grab("book-engine-history",4)
-    if not ensure(not page.sample_player.playing and page.article.find_child("ReferencePhoto",true,false)!=null,"engine history"):return
+    if not ensure(page.article.find_child("ReferencePhoto",true,false)!=null,"engine history"):return
     h._pick_entry("load/11")
     page=h.reader.get_node("StoreManual")
     await grab("book-r3s",6)
