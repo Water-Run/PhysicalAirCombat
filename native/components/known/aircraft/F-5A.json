@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "F-5A",
+  "name": {
+    "zh_CN": "F-5A 自由战士",
+    "en": "F-5A Freedom Fighter"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "F-5A"
+  },
+  "roles": {
+    "exterior": "F-5A.scn",
+    "plan": "F-5A.plan.res"
+  },
+  "bytes": 28201801,
+  "files": [
+    {"path": "F-5A.scn"},
+    {"path": "F-5A.plan.res"}
+  ]
+}

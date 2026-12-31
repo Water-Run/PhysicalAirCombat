@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "J-12",
+  "name": {
+    "zh_CN": "歼-12",
+    "en": "J-12"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "J-12"
+  },
+  "roles": {
+    "exterior": "J-12.scn",
+    "plan": "J-12.plan.res",
+    "cockpit": "J-12.pit.scn"
+  },
+  "bytes": 27175623,
+  "files": [
+    {"path": "J-12.scn"},
+    {"path": "J-12.plan.res"},
+    {"path": "J-12.pit.scn"}
+  ]
+}

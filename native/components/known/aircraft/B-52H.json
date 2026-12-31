@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "B-52H",
+  "name": {
+    "zh_CN": "B-52H 同温层堡垒",
+    "en": "B-52H Stratofortress"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "B-52H"
+  },
+  "roles": {
+    "exterior": "B-52H.scn",
+    "plan": "B-52H.plan.res",
+    "cockpit": "B-52H.pit.scn"
+  },
+  "bytes": 15465687,
+  "files": [
+    {"path": "B-52H.scn"},
+    {"path": "B-52H.plan.res"},
+    {"path": "B-52H.pit.scn", "optional": true, "development": true}
+  ]
+}

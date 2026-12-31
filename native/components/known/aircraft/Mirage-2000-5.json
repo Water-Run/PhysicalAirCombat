@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "Mirage-2000-5",
+  "name": {
+    "zh_CN": "幻影 2000-5",
+    "en": "Mirage 2000-5"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "Mirage-2000-5"
+  },
+  "roles": {
+    "exterior": "Mirage-2000-5.scn",
+    "plan": "Mirage-2000-5.plan.res",
+    "cockpit": "Mirage-2000-5.pit.scn"
+  },
+  "bytes": 25795483,
+  "files": [
+    {"path": "Mirage-2000-5.scn"},
+    {"path": "Mirage-2000-5.plan.res"},
+    {"path": "Mirage-2000-5.pit.scn", "optional": true, "development": true}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "F-CK-1A",
+  "name": {
+    "zh_CN": "F-CK-1A 经国号",
+    "en": "F-CK-1A Ching-kuo"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "F-CK-1A"
+  },
+  "roles": {
+    "exterior": "F-CK-1A.scn",
+    "plan": "F-CK-1A.plan.res",
+    "cockpit": "F-CK-1A.pit.scn"
+  },
+  "bytes": 15428599,
+  "files": [
+    {"path": "F-CK-1A.scn"},
+    {"path": "F-CK-1A.plan.res"},
+    {"path": "F-CK-1A.pit.scn"}
+  ]
+}

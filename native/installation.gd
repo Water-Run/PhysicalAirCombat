@@ -19,8 +19,9 @@ static func upgrade_profile(destination:="user://")->void:
             if DirAccess.copy_absolute(source,target)!=OK:
                 push_warning("无法迁移旧版设置  "+file)
 
+# Maps are components with their own check, see components/registry.gd.
 static func valid(root:String)->bool:
-    return FileAccess.file_exists(root+"/airfields.json") and FileAccess.file_exists(root+"/terrain/strait.acd") and FileAccess.file_exists(root+"/audio/cold.wav") and FileAccess.file_exists(root+"/fleet.json")
+    return FileAccess.file_exists(root+"/audio/cold.wav") and FileAccess.file_exists(root+"/fleet.json")
 
 static func locate()->String:
     if OS.has_feature("editor"):

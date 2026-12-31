@@ -309,7 +309,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     var options:=selection.duplicate(true)
     options.aircraft=model
     options.scenario=0
-    var pilot:=ResourceLoader.exists("res://generated/"+model+".pit.scn")
+    var pilot:=not preload("res://components/registry.gd").cockpit(model).is_empty()
     var new_model:=subject!=model or not is_instance_valid(rig)
     var parked:=backdrop<2 and section in ["hangar","stores"]
     var reset:=new_model or _config!=options or not awake or _parked!=parked

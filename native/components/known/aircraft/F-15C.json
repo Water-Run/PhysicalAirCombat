@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "F-15C",
+  "name": {
+    "zh_CN": "F-15C 鹰",
+    "en": "F-15C Eagle"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "pilot",
+  "requires": {
+    "profile": "F-15C"
+  },
+  "roles": {
+    "exterior": "F-15C.scn",
+    "plan": "F-15C.plan.res",
+    "cockpit": "F-15C.pit.scn"
+  },
+  "bytes": 44275747,
+  "files": [
+    {"path": "F-15C.scn"},
+    {"path": "F-15C.plan.res"},
+    {"path": "F-15C.pit.scn"}
+  ]
+}

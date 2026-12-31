@@ -4,8 +4,8 @@ extends RefCounted
 ## flight profile and real assets. The presence of a cockpit file alone does
 ## not grant pilot control. Historical F-5E ids remain decodable for old data.
 # The restricted airframes keep the same model, physics and replay identity.
-# Only the current playable release omits the pilot station packages.
-const AI_ONLY_RELEASE:=["H-6N","B-52H","Lightning-F6","Su-15TM","J-8I","Mirage-2000-5","B737-800"]
+# Which ones have no pilot seat is stated in components/known, field seat.
+const REG=preload("res://components/registry.gd")
 
 static func visible(id:String,profile:Dictionary,registered:bool,exterior:bool,flight_model:bool)->bool:
     return not id.is_empty() and id!="F-5E" and registered and exterior and flight_model and not profile.get("engines",[]).is_empty()
@@ -20,12 +20,12 @@ static func scan(records:Array,profiles:Dictionary,data_root:String)->Dictionary
     for row in records:
         var id:=str(row.get("id",""))
         var profile:Dictionary=profiles.get(id,{})
-        var exterior:=ResourceLoader.exists("res://generated/"+id+".scn","PackedScene")
+        var exterior:=not REG.exterior(id).is_empty()
         var flight_model:=FileAccess.file_exists(data_root+"/fdm/aircraft/"+id+"/"+id+".xml")
         if not visible(id,profile,true,exterior,flight_model) or id in models:continue
-        var cockpit:=ResourceLoader.exists("res://generated/"+id+".pit.scn","PackedScene")
+        var cockpit:=not REG.cockpit(id).is_empty()
         models.append(id)
-        slots[id]=id not in AI_ONLY_RELEASE and selectable(profile,true,row.get("player",false),cockpit)
+        slots[id]=not REG.ai_only(id) and selectable(profile,true,row.get("player",false),cockpit)
         if slots[id]:pilots.append(id)
     return {"models":models,"pilots":pilots,"slots":slots}
 

@@ -1324,7 +1324,8 @@ struct Session {
         encoded=true;
     }
 
-    explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
+    explicit Session(const std::string& root,const std::string& map={}):model_root(root+"/fdm"),
+        terrain(map.empty()?root+"/terrain/strait.acd":map){}
 
     // A single engine for the handbook. Leaves the world and the aircraft
     // on the stand alone. The reply is also a complete acoustic packet.
@@ -1609,7 +1610,7 @@ struct Session {
             const bool placed=!trial && m.airborne && m.airborne->location.has_value();
             const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
             if((roster || placed) && plan_runway!=m.runway){
-                plan_scene=std::make_unique<Scenery>(model_root,m.runway);
+                plan_scene=std::make_unique<Scenery>(model_root,m.runway,terrain.city());
                 plan_runway=m.runway;
             }
             const auto first=departure(m,terrain,plan_scene.get());
@@ -1795,14 +1796,15 @@ struct Session {
 } // namespace
 } // namespace aircombat
 
-extern "C" AC_API void* ac_open(const char* data_root) {
+extern "C" AC_API void* ac_open(const char* data_root) {return ac_open_with(data_root,nullptr);}
+extern "C" AC_API void* ac_open_with(const char* data_root,const char* terrain_file) {
     if(!data_root)return nullptr;
 #ifdef _WIN32
     _putenv_s("JSBSIM_DEBUG","0");
 #else
     setenv("JSBSIM_DEBUG","0",0);
 #endif
-    try {return new aircombat::Session(data_root);}
+    try {return new aircombat::Session(data_root,terrain_file?terrain_file:"");}
     catch(...){return nullptr;}
 }
 extern "C" AC_API void ac_close(void* session){delete static_cast<aircombat::Session*>(session);}

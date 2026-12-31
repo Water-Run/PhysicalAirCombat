@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "Tu-154",
+  "name": {
+    "zh_CN": "图-154M",
+    "en": "Tu-154M"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "Tu-154"
+  },
+  "roles": {
+    "exterior": "Tu-154.scn",
+    "plan": "Tu-154.plan.res"
+  },
+  "bytes": 18666107,
+  "files": [
+    {"path": "Tu-154.scn"},
+    {"path": "Tu-154.plan.res"}
+  ]
+}

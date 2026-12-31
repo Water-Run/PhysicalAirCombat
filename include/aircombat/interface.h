@@ -12,6 +12,8 @@ extern "C" {
 // One owner thread per session. UTF-8 strings. Returned data is valid until
 // the next call on the same instance. Network access is delegated to the host.
 AC_API void* ac_open(const char* data_root);
+// The map may live outside the core data. Null or empty keeps ac_open's.
+AC_API void* ac_open_with(const char* data_root,const char* terrain_file);
 AC_API const char* ac_request(void* session, const char* json);
 // Query with a null destination for the instance count. A populated buffer
 // contains sixteen floats per visible piece, all relative to the named seat.

@@ -78,8 +78,9 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     compact=quality==0
     tracked.set_origin(packet.own.position)
     geo.anchor_cell(packet.own.position)
-    fields=JSON.parse_string(FileAccess.get_file_as_string(root+"/airfields.json"))
-    FIELD.install_approaches(root)
+    var map:=preload("res://components/registry.gd").ground(root)
+    fields=JSON.parse_string(FileAccess.get_file_as_string(map+"/airfields.json"))
+    FIELD.install_approaches(map)
     slot=int(packet.slot)
     add_child(air)
     add_child(ground)
@@ -93,10 +94,10 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     if not air.open(root,quality):return false
     air.setup(config)
     var field_index:=int(config.get("runway",0))
-    if not ground.setup(root,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
+    if not ground.setup(map,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
     camera.atlas=ground.provider
     camera.runway=fields[field_index]
-    if not city.open(root,air.surface,compact,ground):return false
+    if not city.open(map,air.surface,compact,ground):return false
     if not sound.open(root):return false
     for i in fields.size():
         var airport:=FIELD.new()
@@ -252,7 +253,7 @@ func _prepare(p:Dictionary,pilot:bool=false,planner:=false) -> RIG:
     var rig:=RIG.new()
     rig.name="Flight_%02d"%index
     add_child(rig)
-    if not rig.open(p.id,pilot and ResourceLoader.exists("res://generated/"+p.id+".pit.scn")):
+    if not rig.open(p.id,pilot and not preload("res://components/registry.gd").cockpit(p.id).is_empty()):
         rig.queue_free()
         return null
     var selected:=int(p.get("livery",0))

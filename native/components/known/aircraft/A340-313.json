@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "A340-313",
+  "name": {
+    "zh_CN": "空中客车 A340-313",
+    "en": "Airbus A340-313"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "A340-313"
+  },
+  "roles": {
+    "exterior": "A340-313.scn",
+    "plan": "A340-313.plan.res"
+  },
+  "bytes": 24203072,
+  "files": [
+    {"path": "A340-313.scn"},
+    {"path": "A340-313.plan.res"}
+  ]
+}

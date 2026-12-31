@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "Lightning-F6",
+  "name": {
+    "zh_CN": "闪电 F.6",
+    "en": "Lightning F.6"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "Lightning-F6"
+  },
+  "roles": {
+    "exterior": "Lightning-F6.scn",
+    "plan": "Lightning-F6.plan.res",
+    "cockpit": "Lightning-F6.pit.scn"
+  },
+  "bytes": 22833348,
+  "files": [
+    {"path": "Lightning-F6.scn"},
+    {"path": "Lightning-F6.plan.res"},
+    {"path": "Lightning-F6.pit.scn", "optional": true, "development": true}
+  ]
+}

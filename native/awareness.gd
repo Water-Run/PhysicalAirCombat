@@ -180,8 +180,8 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
         if not object_ and (not aircraft.is_empty() or preview):
             var model:=str(aircraft.get("id",frame.get("id","")))
             if f&32 and not model.is_empty():
-                var path:="res://generated/"+model+".plan.res"
-                if not SILHOUETTE.cache.has(model) and ResourceLoader.exists(path):SILHOUETTE.cache[model]=load(path)
+                var path:=preload("res://components/registry.gd").plan(model)
+                if not SILHOUETTE.cache.has(model) and not path.is_empty():SILHOUETTE.cache[model]=load(path)
                 if SILHOUETTE.cache.has(model):
                     var status:={"health":aircraft.get("integrity",1.)}
                     if aircraft.has("end"):

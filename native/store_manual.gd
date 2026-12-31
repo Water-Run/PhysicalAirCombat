@@ -5,7 +5,7 @@ extends "res://wiki_model.gd"
 const NAMES=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
 const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,35,36,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
-static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
+static var TYPES:Array=CANDIDATES.filter(func(code):return not preload("res://components/registry.gd").store(code).is_empty())
 const NOTES:={
     32:["中国","地空导弹","红旗九号属于远程地面防空系统。公开照片中，发射筒按组装在轮式底盘上。","中国军网 · 红旗九号实拍"],
     36:["英国","训练展示件","英国电气闪电 F.6 的两侧机身支架位于座舱后下方。展品采用 Red Top 外形，计入飞机质量和阻力，仅用于挂载展示。","闪电 F.6 机队图鉴和外观资料"],

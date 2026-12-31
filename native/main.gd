@@ -22,6 +22,8 @@ var llm_modal:Control
 var live_weather:=false
 var auto_hour:=true
 const INSTALL=preload("res://installation.gd")
+const REG=preload("res://components/registry.gd")
+const NOTES=preload("res://components/words.gd")
 
 enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE, REPLAY, TOUR }
 const TOUR_VIEW=preload("res://map_tour.gd")
@@ -295,7 +297,7 @@ func _load_ground(point:Array)->void:
     if not earth_cache.is_empty():return
     decoder=FLIGHT.LAND.new()
     earth_thread=Thread.new()
-    var decode:Callable=decoder.prepare.bind(data_root,point,int(preferences.quality)==0)
+    var decode:Callable=decoder.prepare.bind(REG.ground(data_root),point,int(preferences.quality)==0)
     if earth_thread.start(decode,Thread.PRIORITY_LOW)==OK:
         while earth_thread.is_alive():
             await get_tree().process_frame
@@ -311,8 +313,54 @@ func _fail(message:String)->void:
     mode=State.STARTUP
     driver.flight_active=false
     _loading(message)
-    C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+112.,143.,51.,get_tree().quit,"secondary","close")
+    C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+142.,143.,51.,get_tree().quit,"secondary","close")
     if script_test:get_tree().quit(1)
+
+# Components are a choice of the player, not a fault of the program. Say
+# what is missing and offer the way to change it.
+func _needs(lacks:PackedStringArray)->void:
+    print("Components needed  "," ".join(lacks))
+    mode=State.STARTUP
+    driver.flight_active=false
+    var reason:=NOTES.needs(lacks)
+    _loading(reason)
+    cover.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+    var page:=ColorRect.new()
+    page.color=C.BASE
+    C.full(cover,page)
+    var column:=Control.new()
+    page.add_child(column)
+    column.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    var mark:=TextureRect.new()
+    mark.texture=preload("res://aircombat.svg")
+    mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    C.place(column,mark,-320.,-150.,72.,72.)
+    C.label(column,"PhysicalAirCombat",-320.,-62.,640.,52.,36,C.INK,1)
+    var words:=C.label(column,reason,-320.,4.,640.,92.,20,C.MUTED)
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    var choices:=[C.button(column,NOTES.text("open_launcher"),-320.,112.,300.,56.,_open_launcher,"primary","launch",18),
+        C.button(column,NOTES.text("quit"),-8.,112.,180.,56.,get_tree().quit,"secondary","close",18)]
+    for choice in choices:
+        choice.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        choice.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    choices[0].grab_focus()
+    if script_test:get_tree().quit(3)
+
+func _open_launcher()->void:
+    frozen=true
+    get_tree().auto_accept_quit=true
+    get_tree().change_scene_to_file.call_deferred(REG.LAUNCHER)
+
+# Every aircraft in a frame that has no usable exterior here.
+func _absent(value:Dictionary,extra:Array=[])->String:
+    var ids:=extra.duplicate()
+    ids.append(value.get("own",{}).get("id",""))
+    for peer in value.get("peers",[]):ids.append(peer.get("id",""))
+    var names:=PackedStringArray()
+    for id in ids:
+        if REG.exterior(str(id)).is_empty() and HOME.LABELS.short_name(str(id)) not in names:names.append(HOME.LABELS.short_name(str(id)))
+    return ", ".join(names)
 
 func _read(request:Dictionary)->bool:
     if request.get("op")=="frame":request["packedDebris"]=true
@@ -339,22 +387,28 @@ func _boot()->void:
     else:
         data_root=INSTALL.locate()
     if data_root.is_empty():
-        _fail("地景或飞行数据缺失，请检查安装目录")
+        _needs(PackedStringArray(["core"]))
         return
+    REG.use_core(data_root)
+    var ready:=REG.readiness()
+    if not ready.ready:
+        _needs(ready.lacks)
+        return
+    var map_root:=REG.ground(data_root)
     cover.advance(2,"正在初始化飞行与动力系统")
     await get_tree().process_frame
     runtime=ClassDB.instantiate("FlightRuntime")
-    if runtime==null or not runtime.open(data_root):
+    if runtime==null or not runtime.open(data_root,REG.terrain_file(data_root)):
         _fail("无法初始化本机飞行核心")
         return
-    fields=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/airfields.json"))
+    fields=JSON.parse_string(FileAccess.get_file_as_string(map_root+"/airfields.json"))
     selection.runway=clampi(selection.runway,0,fields.size()-1)
     var info:Dictionary=JSON.parse_string(runtime.exchange('{"op":"info"}'))
     var fleet:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
     var inventory:=HOME.INVENTORY.scan(info.aircraft,fleet,data_root)
     models.assign(inventory.models)
     if inventory.pilots.is_empty():
-        _fail("未找到已注册且装有外形、座舱和飞行数据的可驾驶机型。")
+        _needs(PackedStringArray(["pilot"]))
         return
     if selection.aircraft not in inventory.pilots:
         selection.aircraft=HOME.DEFAULT_AIRCRAFT if HOME.DEFAULT_AIRCRAFT in inventory.pilots else inventory.pilots[0]
@@ -393,12 +447,12 @@ func _boot()->void:
     C.full(layer,home)
     home.hide()
     preload("res://performance.gd").install(data_root)
-    preload("res://airfield_guide.gd").install(data_root)
+    preload("res://airfield_guide.gd").install(map_root)
     if FileAccess.file_exists(data_root+"/escape_trials.json"):
         home.wiki.trials=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/escape_trials.json"))
     if is_instance_valid(cover):cover.tips(home.charts,fields,selection.aircraft)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
-    if atlas!=null and atlas.open(data_root):
+    if atlas!=null and atlas.open(map_root,REG.terrain_file(data_root)):
         var ridge:=[]
         for i in 121:
             ridge.append([i/120.,maxf(0.,atlas.elevation(26.,118.+4.*i/120.))])
@@ -899,9 +953,9 @@ func _fly(remote:bool)->void:
     await get_tree().process_frame
     if mode!=State.OPENING:return
     cover.advance(1,"飞行模型已就绪")
-    var paths:=["res://generated/"+str(frame.own.id)+".scn"]
-    if frame.own.id in home.aircraft_options:paths.append("res://generated/"+str(frame.own.id)+".pit.scn")
-    for peer in frame.peers:paths.append("res://generated/"+str(peer.id)+".scn")
+    var paths:=[REG.exterior(str(frame.own.id))]
+    if frame.own.id in home.aircraft_options:paths.append(REG.cockpit(str(frame.own.id)))
+    for peer in frame.peers:paths.append(REG.exterior(str(peer.id)))
     var packs:=[]
     var unique:={}
     for path in paths:
@@ -1191,8 +1245,11 @@ func _load_replay(filename:String)->void:
         return
     run_config=_normalize(tape.rerun_config())
     run_config.physicsHz=int(tape.header.hz)
-    if not models.has(run_config.aircraft) or not models.has(first.frame.own.id):
-        _fail("缺少回放机型资源")
+    var lacks:=_absent(first.frame,[run_config.aircraft])
+    if not lacks.is_empty():
+        # The record is fine, so stay in the program and name the aircraft.
+        _menu()
+        _notice(NOTES.text("replay_lacks",[lacks]))
         return
     offline_playback=true
     packet=first.packet
@@ -1362,6 +1419,12 @@ func _joined(hello:Dictionary)->void:
 func _snapshot(value:Dictionary,raw:String)->void:
     if int(value.generation)!=generation:return
     if mode==State.MENU or not run_config.has("generation") or int(run_config.generation)!=generation:
+        var lacks:=_absent(value)
+        if not lacks.is_empty():
+            room.exit_room()
+            if mode!=State.MENU:_menu()
+            _notice(NOTES.text("room_lacks",[lacks]))
+            return
         run_config=network_config.duplicate(true)
         run_config.generation=generation
         frame=value
@@ -1987,10 +2050,17 @@ func _confirm_exit()->void:
     cancel.alignment=HORIZONTAL_ALIGNMENT_LEFT
     confirm.alignment=HORIZONTAL_ALIGNMENT_LEFT
     var buttons:=[cancel,confirm,dismiss]
+    if mode==State.MENU and not script_test:
+        var back:=C.button(card,NOTES.text("back_to_launcher"),13,101,300,38,_open_launcher,"inline","arrow--left",16)
+        back.name="Launcher"
+        back.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+        back.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        line.size.y=36
+        buttons.append(back)
     for i in buttons.size():
         var button:Button=buttons[i]
-        button.focus_next=button.get_path_to(buttons[(i+1)%3])
-        button.focus_previous=button.get_path_to(buttons[(i+2)%3])
+        button.focus_next=button.get_path_to(buttons[(i+1)%buttons.size()])
+        button.focus_previous=button.get_path_to(buttons[(i-1+buttons.size())%buttons.size()])
         button.focus_neighbor_left=button.focus_previous
         button.focus_neighbor_right=button.focus_next
         button.focus_neighbor_top=button.focus_previous

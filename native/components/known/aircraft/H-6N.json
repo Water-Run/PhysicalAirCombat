@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "aircraft",
+  "id": "H-6N",
+  "name": {
+    "zh_CN": "轰-6N",
+    "en": "H-6N"
+  },
+  "version": "2026.12.30.3",
+  "core": {"min": "2026.12.30.3", "max": ""},
+  "seat": "ai",
+  "requires": {
+    "profile": "H-6N"
+  },
+  "roles": {
+    "exterior": "H-6N.scn",
+    "plan": "H-6N.plan.res",
+    "cockpit": "H-6N.pit.scn"
+  },
+  "bytes": 16048255,
+  "files": [
+    {"path": "H-6N.scn"},
+    {"path": "H-6N.plan.res"},
+    {"path": "H-6N.pit.scn", "optional": true, "development": true}
+  ]
+}
