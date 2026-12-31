@@ -253,7 +253,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const auto& fit=a.units[i];
         const Vec mount=fit.point;
         const double x=std::abs(mount.x);
-        const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
+        const bool pod=a.wing_pod(i);
         // The F-20 rear nozzle is attached to the aft engine cradle.
         // If this station is torn away the nozzle cannot hang off the nose.
         // The reference station is the exhaust/propeller for a buried unit
@@ -475,7 +475,7 @@ void Structure::module(int id,int parent,Vec center,Vec half,double installed_kg
     // The material mesh is lumped into frames with actual mass in kg.
     const double fraction=id==Keel?.38:id==Nose?.075:id==Tail?.049:
         (id==RootL||id==RootR)?.053:wing(id)?.023:gear(id)?(id==NoseGear?.011:.018):
-        engine(id)?.176/spec_.engine_count:(id==FinL||id==FinR)?.013:.014;
+        engine(id)?spec_.engine_mass()/spec_.dry_mass:(id==FinL||id==FinR)?.013:.014;
     const auto* leg=gear(id)?gear_leg(spec_.id,gear_index(id)):nullptr;
     const bool detailed=leg && leg->support.active();
     // A weighed installation displaces the same mass from the keel.
@@ -1485,11 +1485,12 @@ void Structure::recover_shape() {
         const double reduction=c.broken?1.:std::min(1.,c.fatigue+3.56*c.plastic);
         if(c.joint){
             mounted[c.part]+=1.-reduction;
-            // Approximate incompressible thinning of a yielded cap by
-            // the exponential of its permanent tensile strain. A yielded
-            // attachment still carries load, with a smaller net section.
-            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue)*
-                (c.cap_strain>0.?std::exp(-c.cap_strain):1.);
+            // A yielded cap still carries load. Yield and the 1.15 terminal
+            // ratio are handbook engineering stresses on the original
+            // section (NIST lists 552/476 MPa for 7075-T651), so thinning
+            // under plastic strain is already inside that curve. Taking it
+            // off the section again released wings at 1.42 times limit.
+            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue);
         }
         else {damage[c.part]+=reduction;weight[c.part]+=1.;}
         {

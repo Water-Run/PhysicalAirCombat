@@ -166,10 +166,19 @@ struct Airframe {
     std::array<Vec,5> crew_eyes{};
     bool tailplane_fins=false,fixed_landing_lights=false;
     double pressure_volume_m3=0.;
+    // Certified masses that size the wing. Zero keeps the older reference.
+    double design_mass_kg=0.,zero_fuel_kg=0.;
     double static_compression(double mass_kg)const{
         return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
     }
     bool shafts() const {return units[0].type!=PropulsionType::jet;}
+    // An engine carried by the wing outside the body cut.
+    bool wing_pod(int i) const {
+        return role!=Role::fighter && std::abs(units[i].point.x)>plan.ribs[0].span+.02*span_m;
+    }
+    // Installed mass of one engine without its own weighed case. A share of
+    // empty mass, not a manufacturer figure.
+    double engine_mass() const {return .176*dry_mass/engine_count;}
 };
 
 const Airframe& airframe(std::string_view id);

@@ -24,10 +24,35 @@ public:
         // whole-aircraft polar, shared by strips, spars and body pressures.
         return std::clamp(.91-.71*spec.plan.ribs[0].span/spec.span_m,.673,.875);
     }
-    // Same arms as the distributed lift and structural relief below.
+    // Spanwise arm of the wing fuel about the root cut.
+    static double tank_arm(const Airframe& spec){
+        return spec.plan.moment_per_bend_n>0.?.171*spec.span_m-spec.plan.ribs[0].span:.1185*spec.span_m;
+    }
+    // Root moment of one wing in steady 1 g flight. Same arms as the
+    // distributed lift and structural relief below.
+    static double level_moment(const Airframe& spec,double mass,double wing_fuel){
+        return gravity*((.106*wing_fraction(spec)*mass-.172*.076*spec.dry_mass)*spec.span_m-
+                        tank_arm(spec)*wing_fuel);
+    }
+    // First mass moment of the engines on one wing about the root cut.
+    static double pod_moment(const Airframe& spec){
+        double first=0.;
+        for(int i=0;i<spec.engine_count;++i)if(spec.wing_pod(i))
+            first+=.5*spec.engine_mass()*(std::abs(spec.units[i].point.x)-spec.plan.ribs[0].span);
+        return first;
+    }
+    // Limit load of the root section. The certified case is the worse of
+    // full payload without fuel, which has no relief in the wings, and
+    // maximum takeoff mass. Aircraft without certified masses in the table
+    // use empty mass plus three quarters of internal fuel.
     static double design_moment(const Airframe& spec){
-        return (.106*wing_fraction(spec)*(spec.dry_mass+.75*spec.fuel_capacity_kg)-.172*.076*spec.dry_mass)
-               *gravity*spec.limit_g*spec.span_m;
+        if(spec.design_mass_kg<=0.)
+            return spec.limit_g*level_moment(spec,spec.dry_mass+.75*spec.fuel_capacity_kg,0.);
+        const double dry=spec.zero_fuel_kg>0.?spec.zero_fuel_kg:spec.dry_mass;
+        const double fuel=std::min(spec.fuel_capacity_kg,spec.design_mass_kg-dry);
+        return spec.limit_g*(std::max(level_moment(spec,dry,0.),
+                                      level_moment(spec,spec.design_mass_kg,.225*fuel))-
+                             gravity*pod_moment(spec));
     }
     // Step once per fixed flight integration interval, never at graphics rate.
     void step(const FlightState&, const Actuators&, std::array<double,2> integrity={1.,1.},

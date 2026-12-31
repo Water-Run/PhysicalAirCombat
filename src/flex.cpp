@@ -36,11 +36,8 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
     wing_share_=wing_fraction(a);
     // Legacy fits use an effective tank arm. A measured relative travel
     // supplies the moment compliance with the same tank station as JSB.
-    fuel_arm_=.1185*span_;
-    if(a.plan.moment_per_bend_n>0.){
-        bending_=a.plan.moment_per_bend_n/(.212*span_);
-        fuel_arm_=.171*span_-a.plan.ribs[0].span;
-    }
+    fuel_arm_=tank_arm(a);
+    if(a.plan.moment_per_bend_n>0.)bending_=a.plan.moment_per_bend_n/(.212*span_);
     // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
     // material stations as the lifting surface. Stock fraction, box
     // dimensions and Poisson ratio are estimates, not manufacturer data.

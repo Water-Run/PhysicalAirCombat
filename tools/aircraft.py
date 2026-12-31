@@ -559,6 +559,8 @@ def generate():
     for name, spec in profiles.items():
         yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name)))
 
+    weights = json.loads((DATA/"design-weights.json").read_text("utf8"))["aircraft"]
+    assert set(weights) <= set(profiles)
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
            "// Generated from data/aircraft.json by tools/aircraft.py.",
            "constexpr Airframe airframes[] = {"]
@@ -673,6 +675,15 @@ def generate():
         elif "pressure_volume_m3" in a:
             assert len(fit)==3 and a["pressure_volume_m3"]>0.
             fit.extend((0,"{}","false","false",val(a["pressure_volume_m3"])))
+        if name in weights:
+            # Certified masses follow every optional field of the struct.
+            mass=weights[name]
+            full=mass["takeoff_kg"]
+            dry=mass.get("zero_fuel_kg",0)
+            assert a["mass_empty_equipped_kg"]<(dry or full)<=full
+            blank=[0,.112,3,0,"{}","false","false",0]
+            fit+=blank[len(fit):]
+            fit+=[val(full),val(dry)]
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

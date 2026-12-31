@@ -1,0 +1,17 @@
+{
+  "about": "Certified masses that size the wing in FAR/CS 25.301-25.337 load cases. Aircraft without an entry keep the older reference of empty mass plus three quarters of internal fuel, which is a fit.",
+  "aircraft": {
+    "B737-800": {"takeoff_kg": 79015, "zero_fuel_kg": 62731,
+      "source": "EASA.IM.A.120 Boeing 737, section 4.1, III.13", "url": "https://www.easa.europa.eu/en/downloads/7297/en"},
+    "B737-200": {"takeoff_kg": 58105, "zero_fuel_kg": 44905,
+      "source": "EASA.IM.A.120 Boeing 737, 737-100/200 column of the certified masses", "url": "https://www.easa.europa.eu/en/downloads/7297/en"},
+    "B747-400": {"takeoff_kg": 396893, "zero_fuel_kg": 246754,
+      "source": "EASA.IM.A.196 Boeing 747, 747-400 passenger masses", "url": "https://www.easa.europa.eu/en/downloads/7250/en"},
+    "A320-214": {"takeoff_kg": 78000, "zero_fuel_kg": 62500,
+      "source": "EASA.A.064, A320-214/-232/-233 column of the maximum certified weights", "url": "https://www.easa.europa.eu/en/downloads/16507/en"},
+    "A340-313": {"takeoff_kg": 276500, "zero_fuel_kg": 183000,
+      "source": "EASA.A.015 Airbus A340-313", "url": "https://www.easa.europa.eu/en/downloads/19823/en"},
+    "Tu-154": {"takeoff_kg": 100000,
+      "source": "Interstate Aviation Committee, final report on Tu-154M 101, takeoff weight paragraph. Zero fuel mass not given there.", "url": "https://www.skybrary.aero/sites/default/files/bookshelf/1433.pdf"}
+  }
+}
