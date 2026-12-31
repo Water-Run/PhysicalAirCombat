@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## Where the time of one display frame goes during an ordinary local flight:
+## frame interval, simulator and recorder, scene update, render submission
+## and GPU. Opens the game itself with the default plan.
+##   BUDGET_AIRCRAFT  type to fly, B737-800 by default
+##   BUDGET_PLAN      further plan entries as a JSON object
+##   BUDGET_SECONDS   length of the measurement, 12 by default
+##   BUDGET_VIEW      camera view passed to the scene, -1 keeps the default
+##   BUDGET_OUT       optional picture at the end
+const REG=preload("res://components/registry.gd")
+var rows:Array[PackedFloat64Array]=[]
+const NAMES:=["interval","simulate","present","submit","gpu","ratio"]
+
+func _initialize()->void:run()
+
+func _until(test:Callable,seconds:float)->bool:
+    var limit:=Time.get_ticks_msec()+int(seconds*1000.)
+    while Time.get_ticks_msec()<limit:
+        if test.call():return true
+        await process_frame
+    return false
+
+func _viewports(node:Node,found:Array)->void:
+    if node is Viewport:found.append(node.get_viewport_rid())
+    for child in node.get_children():_viewports(child,found)
+
+func run()->void:
+    REG.follow_choices()
+    change_scene_to_file("res://main.tscn")
+    await process_frame
+    await process_frame
+    var game=current_scene
+    if not await _until(func():return game.mode==game.State.MENU,90.):
+        push_error("menu did not open")
+        quit(2)
+        return
+    var plan:Dictionary=game.selection.duplicate(true)
+    var type:=OS.get_environment("BUDGET_AIRCRAFT")
+    plan.aircraft=type if not type.is_empty() else "B737-800"
+    var extra:Variant=JSON.parse_string(OS.get_environment("BUDGET_PLAN"))
+    if extra is Dictionary:plan.merge(extra,true)
+    game.run_config=game._normalize(plan)
+    game._start(true)
+    if not await _until(func():return game.mode==game.State.LOCAL,120.):
+        push_error("flight did not start")
+        quit(2)
+        return
+    var view:=OS.get_environment("BUDGET_VIEW")
+    if view.is_valid_int() and int(view)>=0:game.flight.switch(int(view))
+    # Streaming and shader preparation belong to the opening, not to flight.
+    var settle:=Time.get_ticks_msec()+5000
+    while Time.get_ticks_msec()<settle:await process_frame
+    var targets:=[]
+    _viewports(root,targets)
+    for rid in targets:RenderingServer.viewport_set_measure_render_time(rid,true)
+    var length:=float(OS.get_environment("BUDGET_SECONDS"))
+    if length<=0.:length=12.
+    print("BUDGET start pid ",OS.get_process_id())
+    var from:=Time.get_ticks_usec()
+    var last:=from
+    var tick:=int(game.frame.tick)
+    while Time.get_ticks_usec()-from<length*1.e6:
+        await process_frame
+        var now:=Time.get_ticks_usec()
+        var gpu:=0.
+        var submit:=RenderingServer.get_frame_setup_time_cpu()
+        for rid in targets:
+            gpu+=RenderingServer.viewport_get_measured_render_time_gpu(rid)
+            submit+=RenderingServer.viewport_get_measured_render_time_cpu(rid)
+        var done:=int(game.frame.tick)-tick
+        tick=int(game.frame.tick)
+        rows.append(PackedFloat64Array([(now-last)*.001,game.spent.simulate*.001,game.spent.present*.001,submit,gpu,
+            done/float(game.frame.hz)/maxf(1.e-6,(now-last)*1.e-6)]))
+        last=now
+    var line:="BUDGET %s %dx%d frames %d"%[plan.aircraft,root.size.x,root.size.y,rows.size()]
+    for i in NAMES.size():
+        var column:=[]
+        var total:=0.
+        for row in rows:
+            column.append(row[i])
+            total+=row[i]
+        column.sort()
+        line+=" | %s mean %.2f p50 %.2f p95 %.2f p99 %.2f"%[NAMES[i],total/rows.size(),column[rows.size()/2],
+            column[int(rows.size()*.95)],column[int(rows.size()*.99)]]
+    print(line)
+    var out:=OS.get_environment("BUDGET_OUT")
+    if not out.is_empty():
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out)
+    game.tape.finish()
+    quit(0)

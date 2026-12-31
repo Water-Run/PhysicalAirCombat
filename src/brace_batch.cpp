@@ -195,6 +195,153 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
 }
 #pragma GCC pop_options
 }
+#elif defined(__aarch64__) && defined(__clang__)
+// The same projection on Arm. Written with the vector extension and with the
+// expressions of the scalar loop in Structure::solve, so that fused products
+// round alike and both paths return identical bits. Eight parts at a time
+// keep the pipes busy, since links within one part depend on each other.
+namespace aircombat {
+namespace {
+constexpr unsigned lanes=8;
+using Wide=double __attribute__((ext_vector_type(lanes)));
+using Mask=long long __attribute__((ext_vector_type(lanes)));
+inline Wide root(Wide v){return __builtin_elementwise_sqrt(v);}
+struct Triple {
+    Wide x,y,z;
+    Triple operator+(const Triple& v)const{return {x+v.x,y+v.y,z+v.z};}
+    Triple operator-(const Triple& v)const{return {x-v.x,y-v.y,z-v.z};}
+    Triple operator-()const{return {-x,-y,-z};}
+    Triple operator*(Wide a)const{return {x*a,y*a,z*a};}
+    Triple operator/(Wide a)const{return {x/a,y/a,z/a};}
+    Wide dot(const Triple& v)const{return x*v.x+y*v.y+z*v.z;}
+    void insert(unsigned k,Vec v){x[k]=v.x;y[k]=v.y;z[k]=v.z;}
+    Vec get(unsigned k)const{return {x[k],y[k],z[k]};}
+};
+inline Triple choose(Mask m,const Triple& a,const Triple& b){return {m?a.x:b.x,m?a.y:b.y,m?a.z:b.z};}
+struct Block {
+    int a,b;
+    Mask active,yielding;
+    Wide rest,alpha,beta,axial,bound,held;
+    Triple tangent,set,shear,grip;
+};
+struct Point {Wide inverse;Triple pos;};
+bool use_vectors(){
+    const auto* scalar=std::getenv("PAC_SCALAR_BRACES");
+    return !scalar || scalar[0]!='1';
+}
+inline void apply(Block& c,Point* points,Wide h2){
+    auto& a=points[c.a];
+    auto& b=points[c.b];
+    const Wide none=0.,w=a.inverse+b.inverse;
+    const Triple d=a.pos-b.pos;
+    const Wide length=root(d.dot(d));
+    const Mask valid=c.active & (length>=1.e-9);
+    const Wide safe=valid?length:Wide(1.);
+    Wide dl=(c.rest-length-c.alpha*c.axial)/(w+c.alpha);
+    const Triple relative=d-c.set;
+    const Triple transverse=relative-c.tangent*c.tangent.dot(relative);
+    Triple shear=-(transverse+c.shear*c.beta)/(w+c.beta);
+    const Wide axial=c.axial+dl+c.held;
+    const Triple side=c.shear+shear+c.grip;
+    const Wide limit=c.bound*((axial>none)?Wide(.81):Wide(1.))*h2;
+    const Wide size=root(axial*axial+1.4*side.dot(side));
+    const Mask over=valid & (size>limit);
+    const Wide keep=limit/(over?size:Wide(1.));
+    dl=over?axial*keep-c.held-c.axial:dl;
+    shear=choose(over,side*keep-c.grip-c.shear,shear);
+    c.yielding=over;
+    const Triple step=d*(dl/safe)+shear;
+    c.axial=valid?c.axial+dl:c.axial;
+    c.shear=choose(valid,c.shear+shear,c.shear);
+    a.pos=choose(valid,a.pos+step*a.inverse,a.pos);
+    b.pos=choose(valid,b.pos-step*b.inverse,b.pos);
+}
+}
+
+bool Structure::project_batches(double inv_h2,int iterations,bool awake){
+    static const bool enabled=use_vectors();
+    return enabled && project_four(inv_h2,iterations,awake);
+}
+
+bool Structure::project_four(double inv_h2,int iterations,bool awake){
+    std::array<LinkRange,part_count> runs;
+    unsigned count=0;
+    for(const auto& r:ranges_){
+        if(parts_[r.part].detached)continue;
+        if(count && r.joint-r.first!=runs[0].joint-runs[0].first)return false;
+        runs[count++]=r;
+    }
+    if(count<2)return false;
+    const double h2=1./inv_h2;
+    const unsigned length=runs[0].joint-runs[0].first,groups=(count+lanes-1)/lanes;
+    static thread_local std::vector<Block> buffer;
+    static thread_local std::vector<Point> cells;
+    if(buffer.size()<groups*length)buffer.resize(groups*length);
+    if(cells.size()<groups*cell_nodes)cells.resize(groups*cell_nodes);
+    for(unsigned i=0;i<groups;++i)for(unsigned j=0;j<length;++j){
+        auto& block=buffer[i*length+j];
+        for(unsigned lane=0;lane<lanes;++lane){
+            const auto& run=runs[std::min(count-1,lanes*i+lane)];
+            const auto& c=links_[run.first+j];
+            const int first=begin_[run.part];
+            if(lane==0){block.a=c.a-first;block.b=c.b-first;}
+            const auto& a=nodes_[c.a];const auto& b=nodes_[c.b];
+            block.active[lane]=!c.broken && a.connected && b.connected && a.inv_mass+b.inv_mass>0.?-1:0;
+            const double softening=c.softening();
+            block.alpha[lane]=c.compliance*inv_h2*softening;
+            block.beta[lane]=c.transverse*inv_h2*softening;
+            block.rest[lane]=c.rest-c.lag;
+            block.bound[lane]=c.capacity(parts_[run.part].fire);
+            // The expressions of Link::bound for a zero seat.
+            const double along=c.seat.dot(c.tangent);
+            block.held[lane]=(along+c.held)*h2;
+            block.grip.insert(lane,(c.seat-c.tangent*along+c.grip)*h2);
+            block.tangent.insert(lane,c.tangent);
+            block.set.insert(lane,c.set+c.drift);
+        }
+        block.shear=Triple{};
+        block.axial=0.;
+        block.yielding=0;
+    }
+    for(int pass=0;pass<iterations;++pass){
+        const bool reverse=pass%2!=0;
+        const auto joints=[&]{
+            for(unsigned n=0;n<count;++n){
+                const auto& r=runs[reverse?count-n-1:n];
+                for(unsigned j=0;j<r.end-r.joint;++j)project_tie(links_[reverse?r.end-1-j:r.joint+j],inv_h2,h2);
+            }
+        };
+        if(reverse)joints();
+        for(unsigned i=0;i<groups;++i){
+            Point* points=cells.data()+i*cell_nodes;
+            for(unsigned lane=0;lane<lanes;++lane){
+                const auto base=begin_[runs[std::min(count-1,lanes*i+lane)].part];
+                for(int j=0;j<cell_nodes;++j){
+                    points[j].pos.insert(lane,nodes_[base+j].pos);
+                    points[j].inverse[lane]=nodes_[base+j].inv_mass;
+                }
+            }
+            auto* block=buffer.data()+i*length;
+            if(reverse){for(unsigned j=length;j>0;--j)apply(block[j-1],points,h2);}
+            else for(unsigned j=0;j<length;++j)apply(block[j],points,h2);
+            for(unsigned lane=0;lane<lanes && lanes*i+lane<count;++lane){
+                const auto base=begin_[runs[lanes*i+lane].part];
+                for(int j=0;j<cell_nodes;++j)nodes_[base+j].pos=points[j].pos.get(lane);
+            }
+        }
+        if(!reverse)joints();
+        if(pass+1==iterations)for(unsigned n=0;n<count;++n)for(unsigned j=0;j<length;++j){
+            const auto& block=buffer[n/lanes*length+j];
+            auto& c=links_[runs[n].first+j];
+            c.accumulated=block.axial[n%lanes];
+            c.shear=block.shear.get(n%lanes);
+            c.yielding=block.yielding[n%lanes]!=0;
+        }
+        if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
+    }
+    return true;
+}
+}
 #else
 namespace aircombat {
 bool Structure::project_batches(double,int,bool){return false;}

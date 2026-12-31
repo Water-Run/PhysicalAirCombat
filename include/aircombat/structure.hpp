@@ -540,6 +540,7 @@ private:
     double solve(double elapsed,bool free_body,const FlightState&);
     bool project_batches(double inv_h2,int iterations,bool awake);
     bool project_four(double inv_h2,int iterations,bool awake);
+    void project_tie(Link& tie,double inv_h2,double h2);
     void fracture(Link&);
     void connectivity();
     void detach(int part);

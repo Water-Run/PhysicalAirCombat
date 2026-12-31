@@ -1085,6 +1085,8 @@ func _present(dt:float,wall:float=-1.)->void:
 # CPU time per visual frame, never the resolution of a step or the tape.
 const LOCAL_BUDGET_US:=16000
 var step_cost_us:=0.
+# Microseconds of the last display frame, read by tests/frame_budget.gd.
+var spent:={"simulate":0,"present":0}
 # Decoder tasks own no simulator or rendering objects. Exactly one
 # thread advances the world; while it does so the previous immutable
 # snapshot can already be decoded. Commit in tick order, including events.
@@ -1200,7 +1202,10 @@ func _local(dt:float)->void:
     step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
     last_axes=axes.duplicate()
     if is_instance_valid(monitor):monitor.sample_simulation(elapsed,steps,sim_hz,frame)
+    spent.simulate=elapsed
+    var shown:=Time.get_ticks_usec()
     _present(steps*inv_hz,dt)
+    spent.present=Time.get_ticks_usec()-shown
 
 func _roster_observer(group:Array)->void:
     var entries:=[]

@@ -158,7 +158,9 @@ void Structure::count_cycle(Link& c,const Link::Stress& now){
 }
 double Structure::cycle_damage(int id)const{
     double maximum=0.;
-    for(const auto& c:links_)if(c.part==id)maximum=std::max(maximum,c.cycles);
+    // Every tie of a part lies in the range opened by module().
+    for(const auto& r:ranges_)if(r.part==id)
+        for(unsigned k=r.first;k<r.end;++k)maximum=std::max(maximum,links_[k].cycles);
     return maximum;
 }
 

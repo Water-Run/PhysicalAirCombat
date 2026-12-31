@@ -1277,6 +1277,30 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     connectivity();
 }
 
+void Structure::project_tie(Link& c,double inv_h2,double h2){
+    if(c.broken)return;
+    auto& a=nodes_[c.a];auto& b=nodes_[c.b];
+    if(!a.connected || !b.connected)return;
+    const double w=a.inv_mass+b.inv_mass;
+    if(w<=0.)return;
+    const Vec d=a.pos-b.pos;
+    const double length=d.length();
+    if(length<1.e-9)return;
+    const double softening=c.softening();
+    const double alpha=c.compliance*inv_h2*softening;
+    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)/(w+alpha);
+    const double shear_alpha=c.transverse*inv_h2*softening;
+    const Vec relative=d-(c.set+c.drift);
+    const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
+    Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+    c.bound(dl,shear,h2,parts_[c.part].fire);
+    c.accumulated+=dl;
+    c.shear+=shear;
+    const Vec correction=d*(dl/length)+shear;
+    a.pos+=correction*a.inv_mass;
+    b.pos-=correction*b.inv_mass;
+}
+
 double Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
@@ -1394,27 +1418,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                 const bool reverse=pass%2!=0;
                 for(int index=0;index<int(links_.size());++index) {
                     auto& c=links_[reverse?int(links_.size())-index-1:index];
-                    if(c.broken || parts_[c.part].detached)continue;
-                    auto& a=nodes_[c.a];auto& b=nodes_[c.b];
-                    if(!a.connected || !b.connected)continue;
-                    const double w=a.inv_mass+b.inv_mass;
-                    if(w<=0.)continue;
-                    const Vec d=a.pos-b.pos;
-                    const double length=d.length();
-                    if(length<1.e-9)continue;
-                    const double softening=c.softening();
-                    const double alpha=c.compliance*inv_h2*softening;
-                    double dl=((c.rest-c.lag)-length-alpha*c.accumulated)/(w+alpha);
-                    const double shear_alpha=c.transverse*inv_h2*softening;
-                    const Vec relative=d-(c.set+c.drift);
-                    const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                    Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
-                    c.bound(dl,shear,h2,parts_[c.part].fire);
-                    c.accumulated+=dl;
-                    c.shear+=shear;
-                    const Vec correction=d*(dl/length)+shear;
-                    a.pos+=correction*a.inv_mass;
-                    b.pos-=correction*b.inv_mass;
+                    if(!parts_[c.part].detached)project_tie(c,inv_h2,h2);
                 }
                 if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
             }
