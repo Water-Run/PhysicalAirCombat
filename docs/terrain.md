@@ -77,6 +77,20 @@ SG01 使用小端序。表头 `<4s5HI` 依次保存标识、西南角经纬度�
 
 全域同口径初筛 92,101 个候选中点，其中 46,116 个达到 0.30 米以上。其余包括保护范围、证据不足的岸缘和仍然较低的陆地。这个统计只检查采样位置，尚不能保证每条道路的两侧路肩都高于水面。地景仅供模拟，不能用作航道、导航或工程测绘依据。
 
+### 珠江口东岸的填海区
+
+深圳前海、后海和香港部分填海区曾整片显示为海面，路网直接画在水上。原因不在高程资料本身：大陆岸线按省级提取包分段，每段都是开口线，旧脚本只闭合福建一段，广东没有陆侧，低地因此从未进入候选。直接把两段拼起来后，收口折线又从雷州半岛穿过岸线，多边形无效并被静默跳过。
+
+`tools/shore_grades.py` 现在先跨省拼接（两省端点重合于东经 117.149°、北纬 23.599°），从地图西界外最后一次向东的岸线交点起算，沿经线向北收口，仍无效时报错。`--extend` 只追加新格点，已发布的 38,666 条保持不变：
+
+```text
+python -B tools/shore_grades.py --source local/cache --base <原表> --extend fujian guangdong --output data/city/shore-grades.bin
+```
+
+本次追加 2,474 格，升到 3 至 5 米。轨道所在格不动，地标范围不高于原基座，每座桥面下方按插值后的实际地面逐点核对，楼体仍以抬高 1.9 米为限，超出的格点先降低再放弃。全图低于海面且不在已标注水域的地面道路由 1,716 千米降为 1,468 千米，其中深圳至香港由 529 千米降为 332 千米。前海、后海仍有未补的低洼，主要因为邻近楼体的基座烘焙在 0 米附近，不能再抬高。
+
+[巡查脚本](../native/tests/patrol_views.gd)在固定机位复拍，`python -B tests/test_shore_grades.py` 检查收口与桥下净空，`strait_checks` 复核发布文件。
+
 ### 数据署名
 
 Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. 另见 [Mapzen 各地区的数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。机场位置与跑道来自 OurAirports，公有领域。
