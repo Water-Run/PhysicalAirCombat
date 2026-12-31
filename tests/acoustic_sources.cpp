@@ -211,13 +211,104 @@ void impacts(Scene& scene){
     const auto other=plate_modes(steel,{.5,.12,.25},{},same_gauge,0.,0.,{});
     require(std::abs(plate.gauge_m-other.gauge_m)<1.e-9,"equal gauge control diverged");
     require(std::abs(gauge.metrics.mode_hz/hard.metrics.mode_hz-1.)<.05,"arbitrary material pitch shift");
-    double total=0.;
+    double total=plate.diffuse*plate.diffuse;
     for(const auto& mode:plate.modes)total+=mode.weight*mode.weight;
-    require(std::abs(total-1.)<1.e-6,"duplicated mode budget");
+    require(std::abs(total-1.)<1.e-6 && plate.diffuse>0.,"duplicated mode budget");
     require(std::abs(plate.modes[1].hz/plate.modes[0].hz-
             std::round(plate.modes[1].hz/plate.modes[0].hz))>.001,"plate collapsed to exact harmonics");
     const auto first=bending_mode(aluminium,{.5,.12,.25},24.,36000.);
     require(std::abs(first.elastic_j+first.friction_j-36000.)<1.e-8,"double-counted modal energy");
+}
+
+// Loudness-weighted mean pitch of the first 340 ms, on a scale of 24
+// frequencies per octave.
+double pitch(const Recording& r){
+    const auto begin=std::size_t(std::max(0L,r.first));
+    const int n=std::min<int>(sample_rate*34/100,int(r.samples.size()-begin));
+    double sum=0.,at=0.;
+    for(double hz=50.;hz<12000.;hz*=std::exp2(1./24.)){
+        const double a=2.*std::cos(2.*std::numbers::pi*hz/sample_rate);
+        double x=0.,y=0.;
+        for(int i=0;i<n;++i){
+            const double next=r.samples[begin+i].left+r.samples[begin+i].right+a*x-y;
+            y=x;x=next;
+        }
+        const double f2=hz*hz;
+        const double ear=148.6e6*f2*f2/((f2+424.4)*std::sqrt((f2+11599.)*(f2+544496.))*(f2+148.6e6));
+        const double energy=std::max(0.,x*x+y*y-a*x*y)*ear*ear*hz;
+        sum+=energy;at+=energy*std::log(hz);
+    }
+    return std::exp(at/std::max(1.e-30,sum));
+}
+
+// Wreckage of one crash is not a row of identical cans. The struck body
+// sets the pitch and how long it lasts, and only a small loose sheet has
+// single modes that stand clear of their neighbours.
+void bodies(Scene& scene){
+    const auto& type=airframe("B737-800");
+    struct Body{const char* name;int part;Vec half;double kg,speed;};
+    const Body list[]={
+        {"body-flake",RootL,{.21,.011,.16},2.1,9.},
+        {"body-door",Keel,{.6,.05,.9},38.,4.},
+        {"body-panel",WingL,{1.3,.17,2.3},420.,6.},
+        {"body-barrel",Keel,{1.9,2.,3.2},6300.,7.},
+        {"body-barrel-fast",Keel,{1.9,2.,3.2},6300.,20.},
+    };
+    std::array<double,std::size(list)> hz{},last{};
+    for(std::size_t k=0;k<std::size(list);++k){
+        const auto& body=list[k];
+        const auto metal=section_material(type,body.part);
+        const auto sound=render(scene,body.name,[&](int i,Json& packet,Observer&){
+            if(i!=16)return;
+            packet["own"]["id"]="B737-800";
+            auto e=event("part_impact");
+            e["part"]=body.part;e["workJ"]=.5*body.kg*body.speed*body.speed;
+            e["resonator"]={{"density",metal.density},{"youngPa",metal.young},{"yieldPa",metal.yield},
+                {"ductility",metal.ductility},{"half",{body.half.x,body.half.y,body.half.z}},{"massKg",body.kg},
+                {"impact",{.4*body.half.x,-body.half.y,.3*body.half.z}}};
+            packet["events"]=Json::array({e});
+        });
+        hz[k]=pitch(sound);last[k]=duration90(sound);
+        std::cout<<body.name<<" pitch="<<hz[k]<<" Hz d90="<<1000.*last[k]<<" ms\n";
+        require(sound.rms()>0. && last[k]<.2,"a struck body kept ringing like a bell");
+    }
+    require(hz[0]>1.35*hz[2] && hz[2]>1.35*hz[4] && hz[0]>2.2*hz[4],"different bodies share one pitch");
+    require(last[4]>2.*last[0],"flake and barrel last equally long");
+    const auto metal=section_material(type,Keel);
+    const auto share=[](const PanelSound& p){
+        double alone=0.;
+        for(const auto& mode:p.modes)alone+=mode.weight*mode.weight;
+        return alone;
+    };
+    const double bay=type.plan.hull_support.width;
+    const auto sheet=plate_modes(metal,{.21,.011,.16},{.08,0.,.05},2.1,0.,0.,{},0.,bay);
+    const auto barrel=plate_modes(metal,{1.9,2.,3.2},{.8,-2.,1.},6300.,0.,0.,{},0.,bay);
+    require(bay>0. && share(sheet)>8.*share(barrel) && share(barrel)<.05,
+            "a riveted barrel put its energy into a few pure tones");
+    require(structural_damping(metal,0.,20.,bay)>3.*structural_damping(metal,0.,.01,bay),"laps added no loss");
+    std::cout<<"Separate modes carry "<<share(sheet)<<" of a sheet, "<<share(barrel)<<" of a barrel\n";
+}
+
+// Locks, hooks and the hood used to play one recording.
+void latches(Scene& scene){
+    const auto gear=render(scene,"lock-gear",[](int i,Json& p,Observer& eye){
+        eye.inside=true;eye.offset={0.,.4,-2.};
+        p["own"]["legs"]={1.,i<16?.995:1.,1.};
+    });
+    const auto hood=render(scene,"lock-hood",[](int i,Json& p,Observer& eye){
+        eye.inside=true;eye.offset={0.,.4,-2.};
+        p["own"]["canopy"]=i<16?.005:0.;
+    });
+    const auto hook=render(scene,"lock-hook",[](int i,Json& p,Observer& eye){
+        eye.inside=true;eye.offset={0.,.4,-2.};
+        if(i==16)p["events"]=Json::array({event("release")});
+    });
+    const double a=pitch(gear),b=pitch(hood),c=pitch(hook);
+    std::cout<<"gear "<<a<<" Hz "<<1000.*duration90(gear)<<" ms, hood "<<b<<" Hz "<<1000.*duration90(hood)
+             <<" ms, hook "<<c<<" Hz "<<1000.*duration90(hook)<<" ms\n";
+    require(gear.rms()>0. && hood.rms()>0. && hook.rms()>0.,"a lock went silent");
+    require(std::max({a,b,c})>1.5*std::min({a,b,c}),"locks still share one sound");
+    require(duration90(gear)<.2 && duration90(hood)<.2 && duration90(hook)<.2,"a lock rings on");
 }
 
 void external_tanks(Scene& scene){
@@ -233,7 +324,8 @@ void external_tanks(Scene& scene){
             "liquid changed metal strength or impact budget");
     auto a=plate_modes(alloy,half,point,dry,0.,0.,{});
     auto b=plate_modes(alloy,half,point,dry,0.,0.,{},liquid);
-    require(a.gauge_m==b.gauge_m && a.modes[0].hz!=b.modes[0].hz,
+    std::cout<<"Tank skin band "<<a.low_hz<<"-"<<a.high_hz<<" Hz dry, "<<b.low_hz<<"-"<<b.high_hz<<" Hz with fuel\n";
+    require(a.gauge_m==b.gauge_m && std::abs(b.high_hz/a.high_hz-1.)>.05,
             "liquid was counted in the gauge or omitted from the modes");
     auto knock=[&](const char* name,double fuel){
         return render(scene,name,[&](int i,Json& packet,Observer&){
@@ -909,6 +1001,8 @@ int main(int argc,char** argv){
         single_spool_tones(scene);
         fan_tones(scene);
         impacts(scene);
+        bodies(scene);
+        latches(scene);
         plume_tests(scene);
         callback_timing(scene);
         external_tanks(scene);

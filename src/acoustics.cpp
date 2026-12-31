@@ -57,6 +57,8 @@ namespace {
 using Json=nlohmann::json;
 constexpr double tau=2.*std::numbers::pi;
 constexpr double retention=19.5;
+// Channel keys and start phases follow these numbers. Lock is no longer
+// played, its place is kept so that no other voice changes phase.
 enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
     Switch,Relay,Lock,Ignite,Burst,EscapeJet,
@@ -180,17 +182,24 @@ struct Spectrum {
 // Broad-band force fluctuations passing through two first-order poles.
 // Variance compensation keeps the drive comparable as geometry changes.
 struct TextureBand {
-    float fast=0.,slow=0.,a=0.,b=0.,scale=0.;
-    void open(double lo,double hi) {
+    float fast=0.,slow=0.,a=0.,b=0.,scale=0.,last=0.;
+    bool steep=false;
+    // A force that builds up and dies away has no 6 dB per octave tail. The
+    // second pole keeps small and large pieces apart above their own band.
+    void open(double lo,double hi,bool rounded=false) {
         const double l=1.-std::exp(-tau*lo/sample_rate);
         const double h=1.-std::exp(-tau*hi/sample_rate);
         const double variance=(h/(2.-h)+l/(2.-l)-2.*l*h/(h+l-h*l))/3.;
         a=float(h);b=float(l);
-        scale=float(1./std::sqrt(std::max(1.e-10,variance)));
+        steep=rounded;
+        const double kept=steep?(2.-2.*h+h*h)/((2.-h)*(2.-h)):1.;
+        scale=float(1./std::sqrt(std::max(1.e-10,variance*kept)));
     }
     float next(float x) {
         fast+=a*(x-fast);slow+=b*(x-slow);
-        return (fast-slow)*scale;
+        if(!steep)return (fast-slow)*scale;
+        last+=a*(fast-slow-last);
+        return last*scale;
     }
 };
 
@@ -198,17 +207,28 @@ struct TextureBand {
 // direction, travel time and priority. The random seed is reproducible
 // but independent across simultaneous contacts. No impact samples.
 struct BurstVoice {
-    TextureBand bulk,wake,cracks;
+    TextureBand bulk,wake,cracks,skin;
     unsigned noise=0;
     float phase=0.,step=0.,direct=0.,broad=0.,edge=0.,late=0.;
     float fast=0.,middle=0.,slow=0.,e=1.,m=1.,s=1.,floor=0.,tearing=0.;
+    float ring=0.,ringing=0.,rise=1.,push=0.;
     void begin(const BurstField& f,unsigned seed,double gain){
         if(f.width<=0. || gain<=0.)return;
         noise=seed|1u;
         tearing=float(f.tearing);
-        bulk.open(.74*f.band_hz,4.56*f.band_hz);
+        const bool contact=f.tear_hz>0.;
+        rise=f.rise_s>0.?float(1.-std::exp(-1./(f.rise_s*sample_rate))):1.f;
+        push=0.f;
+        bulk.open(.74*f.band_hz,4.56*f.band_hz,contact);
         wake.open(.44*f.band_hz,1.63*f.band_hz);
-        cracks.open(4.2*f.band_hz,std::clamp(16.*f.band_hz+1.4/f.width,1550.,11700.));
+        cracks.open(contact?std::min(4.2*f.band_hz,.3*f.tear_hz):4.2*f.band_hz,
+                    contact?f.tear_hz:std::clamp(16.*f.band_hz+1.4/f.width,1550.,11700.),contact);
+        ring=0.f;
+        if(f.ring>0. && f.ring_s>0.){
+            skin.open(f.ring_low,f.ring_high,true);
+            ring=float(f.ring);
+            ringing=float(std::exp(-1./(f.ring_s*sample_rate)));
+        }
         step=float(1./(f.width*sample_rate));
         fast=std::exp(-step);
         middle=float(std::exp(-1./(f.body_s*sample_rate)));
@@ -225,17 +245,23 @@ struct BurstVoice {
         // Sparse tearing of metal has a higher crest factor than a gas
         // jet of the same average intensity. Normalize E[(u^5)^2].
         const float z=cracks.next(std::lerp(u,1.9148542f*u*u*u*u*u,tearing));
-        const float wave=direct*(1.f-phase)*e;
+        push+=rise*(direct*(1.f-phase)*e-push);
+        const float wave=push;
         // The front outruns entrained gas and loose material. Allow the
         // coarse turbulence to build during compression then decay more
         // slowly than the high-frequency fracture/jet noise.
         const float rip=edge*(.51f+.49f*e)*m*z;
         const float moving=(1.f-e)*(broad*m*x+late*s*y*(.82f+.18f*std::abs(x)));
+        float shell=0.f;
+        if(ring>0.f){
+            shell=ring*(1.f-e)*skin.next(random());
+            ring=ring>1.e-6f?ring*ringing:0.f;
+        }
         e=e>1.e-8f?e*fast:0.f;
         m=m>1.e-8f?m*middle:0.f;
         s*=slow;phase+=step;
         if(s<floor)noise=0;
-        return wave+rip+moving;
+        return wave+rip+moving+shell;
     }
 };
 
@@ -975,6 +1001,19 @@ struct Scene::Impl {
             room.samples[i]=int(std::clamp(travel,1.,8191.));
         }
     }
+    // Blow between parts that stay whole: a lock, a hook or a hood on its
+    // sill. The moving part and the energy it brings set band and decay.
+    static constexpr SectionMaterial hood_stock{1190.,3.1e9,72.e6,.04};
+    static constexpr Vec hood_half{.36,.05,.72};
+    static constexpr double hood_kg=46.;
+    void knock(Vec at,double time,double gain,double work,const SectionMaterial& material,Vec half,
+               double kg,double bay,bool local){
+        if(!(work>0. && gain>0.))return;
+        BreakResponse energy;
+        const auto modes=ringing(material,half,{.31*half.x,0.,.42*half.z},kg,0.,work,0.,0.,bay,false,energy);
+        queue(ModeWave,at,time,gain,1.,0.,14500.,local,modes);
+    }
+
     void mechanical(const Source& prev,const Source& next,bool local,const Airframe* spec) {
         if(next.retired || !spec)return;
         for(int i=0;i<next.struts;++i){
@@ -987,13 +1026,19 @@ struct Scene::Impl {
             const double speed=stroke*spec->gear_height_m;
             const double mass=spec->dry_mass*(geometry && geometry->support.active()?geometry->support.mass_share:i==0?.004:.009);
             const double energy=.5*mass*speed*speed;
-            const double pitch=std::clamp(.44/gear_wheel_radius(*spec,i),.53,1.47);
-            queue(Lock,next.point(mount),now,.45*level_from_power(energy,1.8),pitch,0.,11200.,local);
+            // The leg stops against its lock. What radiates is the lightly
+            // skinned bay around it. Bay size and mass follow the leg, a fit.
+            const double h=spec->gear_height_m;
+            const double bay=spec->plan.hull_support.width>0.?spec->plan.hull_support.width:.15;
+            knock(next.point(mount),now,2.6*level_from_power(energy,1.8),energy,section_material(*spec,Keel),
+                  {.25*h,.3*h,.4*h},.5*mass,bay,local);
         }
         const double dt=next.time-prev.time;
         if((next.canopy==0. || next.canopy==1.) && next.canopy!=prev.canopy){
             const double speed=std::abs(next.canopy-prev.canopy)/dt;
-            queue(Lock,next.point(next.seat),now,.36*level_from_power(speed*speed,.19),1.18,0.,12200.,local);
+            // A plastic hood in a light frame lands on its seal.
+            knock(next.point(next.seat),now,1.3*level_from_power(speed*speed,.19),.5*hood_kg*speed*speed,
+                  hood_stock,hood_half,hood_kg,0.,local);
         }
         for(int i=0;i<std::min({next.count,prev.count,spec->engine_count});++i){
             const auto& x=prev.engine[i];const auto& y=next.engine[i];
@@ -1584,6 +1629,46 @@ struct Scene::Impl {
         }
     }
 
+    // Two bending modes, the panel modes that stand alone and the band that
+    // holds the rest of the panel energy, for one blow on one body.
+    Spectrum ringing(const SectionMaterial& material,Vec half,Vec impact,double kg,double liquid,double work,
+                     double area,double plastic,double bay,bool shedding,BreakResponse& energy){
+        Spectrum modes;
+        const auto response=bending_mode(material,half,kg,work,area,plastic,liquid);
+        if(response.hz<=0.)return modes;
+        energy=crushing(material,half,kg,liquid,work,area,plastic,air,response,shedding);
+        // Keep the structural fundamental even when it is sub-audible.
+        // Excite the first two radiating bending modes instead of forcing
+        // every large section to one arbitrary low frequency.
+        modes.field=energy.field;
+        double audible=0.;
+        for(int n=0;n<20;++n){
+            const double root=n==0?1.875104:n==1?4.694091:(n+.5)*std::numbers::pi;
+            const double ratio=(root/1.875104)*(root/1.875104);
+            const double hz=response.hz*ratio;
+            if(hz<24.)continue;
+            if(hz>7300.)break;
+            const double loss=std::max(4.,response.loss_per_s*ratio);
+            const double weight=(audible>0.?.33:.57)/std::sqrt(1.+.15*n);
+            modes.add(hz,loss+energy.loss,.17*weight*energy.coherence);
+            if(audible>0.)break;
+            audible=hz;
+        }
+        const auto panel=plate_modes(material,half,impact,kg,area,plastic,air,liquid,bay,modes.field.width);
+        for(const auto& m:panel.modes)
+            modes.add(m.hz,m.loss_per_s+energy.loss,.74*energy.coherence*m.weight);
+        // A decaying sine of unit amplitude carries half the power of the
+        // unit noise band.
+        modes.field.ring=.74*energy.coherence*panel.diffuse*std::numbers::sqrt2/2.;
+        modes.field.ring_s=1./std::max(1.,panel.diffuse_loss+energy.loss);
+        modes.field.ring_low=panel.low_hz;modes.field.ring_high=panel.high_hz;
+        status.mode_hz=audible;
+        const auto& first=panel.modes.front();
+        status.plate_hz=first.hz>0.?first.hz:std::sqrt(panel.low_hz*panel.high_hz);
+        status.plate_loss=(first.hz>0.?first.loss_per_s:panel.diffuse_loss)+energy.loss;
+        return modes;
+    }
+
     void resonance(const Json& e,const Airframe* spec,int part,Vec pos,double at,double work,bool local){
         if(!(work>0.))return;
         SectionMaterial material=spec?section_material(*spec,std::clamp(part,0,part_count-1)):
@@ -1609,35 +1694,20 @@ struct Scene::Impl {
         }
         if(e.contains("received"))for(const auto& item:e.at("received"))
             area+=std::max(0.,item.value("openingM2",0.));
-        const auto response=bending_mode(material,half,kg,work,area,plastic,liquid);
-        if(response.hz<=0.)return;
-        const bool shedding=e.at("key")=="shedding" && !e.contains("workJ");
-        const auto energy=crushing(material,half,kg,liquid,work,area,plastic,air,response,shedding);
-        // Keep the structural fundamental even when it is sub-audible.
-        // Excite the first two radiating bending modes instead of forcing
-        // every large section to one arbitrary low frequency.
-        Spectrum modes;
-        modes.field=energy.field;
-        double audible=0.;
-        for(int n=0;n<20;++n){
-            const double root=n==0?1.875104:n==1?4.694091:(n+.5)*std::numbers::pi;
-            const double ratio=(root/1.875104)*(root/1.875104);
-            const double hz=response.hz*ratio;
-            if(hz<24.)continue;
-            if(hz>7300.)break;
-            const double loss=std::max(4.,response.loss_per_s*ratio);
-            const double weight=(audible>0.?.33:.57)/std::sqrt(1.+.15*n);
-            modes.add(hz,loss+energy.loss,.17*weight*energy.coherence);
-            if(audible>0.)break;
-            audible=hz;
+        // Forged legs are one piece. Skins are laid over frames; the pitch
+        // of those frames is a fit where the model has none.
+        double bay=0.;
+        if(e.value("weapon",0)!=0 && part<0)bay=.5;
+        else if(!spec || !(gear_part_id(part) || pylon(part))){
+            const bool plane=part>=RootL && part<=WingR;
+            const auto fit=!spec?Planform::Support{}:plane?spec->plan.wing_support:spec->plan.hull_support;
+            bay=fit.width>0.?fit.width:.15;
         }
-        const auto panel=plate_modes(material,half,impact,kg,area,plastic,air,liquid);
-        for(const auto& m:panel.modes)
-            modes.add(m.hz,m.loss_per_s+energy.loss,.138*energy.coherence*m.weight);
+        BreakResponse energy;
+        const auto modes=ringing(material,half,impact,kg,liquid,work,area,plastic,bay,
+                                 e.at("key")=="shedding" && !e.contains("workJ"),energy);
+        if(energy.gain<=0.)return;
         queue(ModeWave,pos,at,energy.gain,1.,0.,14500.,local,modes);
-        status.mode_hz=audible;
-        status.plate_hz=panel.modes.front().hz;
-        status.plate_loss=panel.modes.front().loss_per_s+energy.loss;
         ++status.contacts;
     }
 
@@ -1695,7 +1765,12 @@ struct Scene::Impl {
         if(key=="lightning")discharge(packet,pos,t,val);
         else if(key=="lightning_contact")queue(Fracture,pos,t,level_from_power(val,16.),1.87,45.,13000.,connected);
         else if(key=="escape_handle")console_sound(Switch,.61,.74,0.);
-        else if(key=="canopy_release")effect(Lock,.26+.87*level_from_power(val,25.),.82);
+        else if(key=="canopy_release"){
+            // The sill takes the momentum given to the hood, 10.5 m/s in the
+            // escape model. The event carries the mass of the hood.
+            const double kg=std::max(5.,val);
+            knock(pos,t,.8+2.4*level_from_power(val,25.),55.6*kg,hood_stock,hood_half,kg,0.,connected);
+        }
         else if(key=="eject")effect(EscapeJet,1.44+.53*level_from_power(val,80.),std::sqrt(air.c/340.));
         else if(key=="seat_release")effect(Relay,.64*level_from_power(val,420.),.83);
         else if(key=="parachute")queue(Turbulence,pos,t,.73*level_from_power(val,2.),.69,6.,5900.,connected);
@@ -1734,7 +1809,11 @@ struct Scene::Impl {
             // A release of cold liquid has no combustion pulse.
             queue(Turbulence,pos,t,.28*level_from_power(val,.12),1.94,12.,6800.,false);
         }else if(key=="release" || key=="latch" || key=="jettison" || key=="jettison_tanks"){
-            effect(Lock,.32,.91+aircraft.gear*.12);
+            // The ejector foot and the hooks strike a light skinned pylon.
+            // Foot mass, stroke speed and pylon box are fits.
+            const auto shell=spec?section_material(*spec,WingL):SectionMaterial{2780.,72.4e9,325.e6,.109};
+            const double foot=key=="latch"?3.:19.;
+            knock(pos,t,1.25*level_from_power(foot,4.),foot,shell,{.055,.16,.85},38.,.15,connected);
         }else if(key=="gun"){
             effect(Burst,.52+.21*saturate(val),air.c/315.);
         }else if(mine && (key=="power" || key=="start" || key.starts_with("engine"))){
