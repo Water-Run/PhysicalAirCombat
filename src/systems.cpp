@@ -544,7 +544,9 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                 (f.q_rad_s*std::sin(f.roll_deg*rad)+f.r_rad_s*std::cos(f.roll_deg*rad));
             roll_hold_=std::clamp(roll_hold_-hold*bank_rate*1.06*fixed_dt,-.214,.214);
         } else roll_hold_=approach(roll_hold_,0.,.088);
-        roll = x*arm - (.115*damp_q)*f.p_rad_s+rudder_compensation_+roll_hold_;
+        // The damper opposes roll that nobody asked for. Against a held
+        // stick it would take back part of the commanded aileron.
+        roll = x*arm - (.115*damp_q)*(1.-std::abs(x))*f.p_rad_s+rudder_compensation_+roll_hold_;
     } else {
         // Keep the trim that was established at handover. Switching to
         // stick/gyro must not introduce a spurious nose-down transient.
