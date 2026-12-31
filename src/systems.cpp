@@ -524,16 +524,22 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
     const bool airborne = !f.wow && f.tas_mps>48;
+    // Pitch inertia against the moment the air can supply. A large value
+    // means a slow answer in pitch.
+    const double pitch_scale=f.inertia_kg_m2[1]/
+        std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
     if (in.assist && state_.powered && airborne && (in.augmentation_law==3 || in.augmentation_law==4)) {
         // Trim only when the pitch control has been released, never treat
         // a banked turn as a demand to level the wings.
         const double neutral=unit(1.-std::abs(y)/.12);
         if(neutral>0. && actuation>.4 && std::abs(f.roll_deg)<30. && std::abs(f.q_rad_s)<.09)
-            pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*
+            // Trim has to stay slower than the pitching motion it follows,
+            // otherwise it feeds the swing of a heavy aircraft.
+            pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*unit(.5/pitch_scale)*
                 std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
         pitch+=pitch_integral_;
         if(in.augmentation_law==4){
-            pitch-=std::clamp(.29*f.q_rad_s,-.16,.16);
+            pitch-=std::clamp(std::max(.29,.29*std::min(pitch_scale/.5,8.))*f.q_rad_s,-.16,.16);
             yaw-=std::clamp(.22*f.r_rad_s,-.12,.12);
             roll-=std::clamp(.058*f.p_rad_s,-.12,.12);
         }
@@ -560,8 +566,10 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double y_eff = in.limit_g
             ? (y >= 0. ? (target_g - g_base) / g_span_pos : (target_g - g_base) / 3.5)
             : y;
-        const bool assisted_transport=in.augmentation_law!=0 &&
-            (spec_.role==Role::liner || spec_.role==Role::transport);
+        // An airframe built for small load factors. The level hold and the
+        // computer pilots fly the same law as the keyboard, and a bomber
+        // needs it as much as an airliner does.
+        const bool assisted_transport=spec_.limit_g<4.;
         const double horizon=assisted_transport?.40:in.limit_g?.135:0.;
         const double predicted=f.nz+horizon*in.nz_rate;
         const double error=std::clamp(target_g-predicted,-5.,6.);
@@ -580,14 +588,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double drive=assisted_transport?
             (.205*feel*(target_g-g_base)+.14*error)*arm:
             (y_eff*.53+.068*error)*arm;
-        const double pitch_scale=f.inertia_kg_m2[1]/
-            std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
         // The reaction time of a heavy aircraft at low dynamic head is
         // longer than that of the fighter reference. Request an opposing
         // *surface* deflection from pitch rate. The real servo limits,
         // load response and pilot-operated stabilizer remain in the loop.
         const double damping=assisted_transport?
-            std::clamp(pitch_scale/1.32,1.05*damp_q,5.0):.54*damp_q;
+            std::clamp(pitch_scale/1.32,1.05*damp_q,5.0):std::max(.54*damp_q,std::min(pitch_scale/1.32,5.));
         const double raw_pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Conditional anti-windup: freeze the integrator when saturated or rate-limited
         // in the same direction as the tracking error, or when approaching the AoA stop.
@@ -628,7 +634,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // attitude. Pilot roll and manual trim both release this loop.
         const double manual=std::abs(x)+std::abs(in.aileron_trim);
         const double neutral=unit(1.-manual/.055);
-        const double hold=std::max(commanded,.25*neutral);
+        const double hold=std::max(commanded,in.steering?0.:.25*neutral);
         if(hold>.1 && actuation>.52 && dmg.aero.roll>.76) {
             const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad;
             const double bank_rate=f.p_rad_s+std::tan(tilt)*

@@ -577,10 +577,24 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         if(task.autopilot && (std::abs(a.roll)>.18 || std::abs(a.pitch)>.18 ||
             !systems.state().powered || before.wow))task.autopilot=false;
         if(task.autopilot) {
+            // Heading error asks for a bank, bank error for a roll rate. The
+            // aileron for that rate follows from the roll damping of this
+            // span at this speed. Rates and time constants are fits, scaled
+            // with the load range the airframe is built for.
+            const double range=std::max(1.,spec.limit_g-1.);
             const double roll_target=std::clamp(1.4*signed_deg(task.hold_heading-before.heading_deg),-24.,24.);
-            a.roll=sat(.018*(roll_target-before.roll_deg)-.158*before.p_rad_s);
+            const double fastest=std::min(15.,4.*range);
+            const double rate=std::clamp(.6*signed_deg(roll_target-before.roll_deg),-fastest,fastest)*radians;
+            const double arm=std::sqrt(12200./std::max(12000.,before.qbar_pa));
+            const double hold=.37*spec.span_m/(2.*std::max(45.,before.tas_mps)*spec.roll_power);
+            a.roll=sat(rate*(hold+.115)/arm+.3*(rate-before.p_rad_s));
+            // Height error asks for a climb rate, climb error for a load
+            // increment. The stick is a load demand under this law.
             const double climb_target=std::clamp((task.hold_height-before.altitude_m)*.095,-12.,12.);
-            a.pitch=sat(.011*(climb_target-before.climb_mps)-.22*before.q_rad_s);
+            const double most=std::min(.5,.12*range);
+            const double load=std::clamp(.45*(climb_target-before.climb_mps)/gravity,-most,most)
+                +1./std::max(.5,std::cos(before.roll_deg*radians))-1.;
+            a.pitch=sat(load/(load>0.?range:4.));
             a.yaw=0;
         }
     }
@@ -595,6 +609,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // stability derivatives, actuators and automatic-pilot control loop.
     auto physical=commands;
     physical.assist=keyboard_help() || control==Control::computer || task.autopilot;
+    physical.steering=task.autopilot;
     const auto& pilot=structure.pilot();
     const double response=pilot.authority();
     if(!task.autopilot || pilot.incapacitated){
@@ -615,9 +630,9 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // so there is no competing outer bang-bang override causing limit cycles.
     average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,-std::expm1(-fixed_dt/.10));
     prior_nz=before.nz;
+    physical.nz_rate=std::clamp(average_rate,-12.,12.);
     if(keyboard_help() && !task.autopilot){
         physical.augmentation_law=mission.assist_level;
-        physical.nz_rate=std::clamp(average_rate,-12.,12.);
         const int law=physical.augmentation_law;
         if((law==2 || law==5 || law==6) && before.tas_mps>48. && !before.wow){
             // Preserve legacy level 2 as the most conservative law. Limit

@@ -58,6 +58,8 @@ struct Commands {
     // autopilot controller, direct input is distinguished by assist=false.
     int augmentation_law=0;
     double nz_rate=0.;
+    // The roll demand comes from a loop that already holds a bank of its own.
+    bool steering=false;
     double max_g = 9., min_g = -3.;
     double brake = 0, flaps = 0, speed_brake = 0;
     double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;

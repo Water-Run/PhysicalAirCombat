@@ -227,6 +227,9 @@ struct Start {
     std::array<double,max_stations> mounts_kg{};
     double stores_cd=-1.; // mass-only callers retain their aggregate drag estimate
     double initial_flaps=0.;
+    // Along the flight path, negative when full dry thrust cannot hold the
+    // requested speed. Lift and pitch are balanced all the same.
+    double unbalanced_mps2=0.;
 };
 
 struct EngineCommand {
