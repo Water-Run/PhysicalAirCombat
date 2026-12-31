@@ -197,25 +197,31 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
         // actual contact hulls along the path. Bound each query to part
         // of the path so a long look-ahead never loads the entire city.
         const double radius=std::max(spec.span_m,spec.length_m)*.5+5.;
+        // The query is as deep as it is wide, so from a low start it misses
+        // the crown of a tower. Look again from each height that is asked
+        // for, until nothing taller turns up.
         std::vector<SkinCell> solids;
-        for(double first=0.;first<distance;first+=400.){
-            const double half=.5*std::min(400.,distance-first);
-            const double x=first+half;
-            const Geo origin=offset(p,{sn*x,cs*x,0.});
-            scene->nearby(origin,half+radius,solids);
-            for(const auto& cell:solids){
-                // Conservative projection of this convex hull onto the
-                // flight-aligned plan. A cell may span several segments.
-                double near=1.e9,far=-1.e9,left=1.e9,right=-1.e9,top=-1.e9;
-                for(const auto& v:cell.point){
-                    const double forward=v.x*sn-v.z*cs;
-                    const double across=v.x*cs+v.z*sn;
-                    near=std::min(near,forward);far=std::max(far,forward);
-                    left=std::min(left,across);right=std::max(right,across);
-                    top=std::max(top,v.y);
+        for(double level=p.alt,seen=-1.e9;level>seen;level=std::max(level,result.required_m)){
+            seen=level;
+            for(double first=0.;first<distance;first+=400.){
+                const double half=.5*std::min(400.,distance-first);
+                const double x=first+half;
+                const Geo origin=offset(p,{sn*x,cs*x,level-p.alt});
+                scene->nearby(origin,half+radius,solids);
+                for(const auto& cell:solids){
+                    // Conservative projection of this convex hull onto the
+                    // flight-aligned plan. A cell may span several segments.
+                    double near=1.e9,far=-1.e9,left=1.e9,right=-1.e9,top=-1.e9;
+                    for(const auto& v:cell.point){
+                        const double forward=v.x*sn-v.z*cs;
+                        const double across=v.x*cs+v.z*sn;
+                        near=std::min(near,forward);far=std::max(far,forward);
+                        left=std::min(left,across);right=std::max(right,across);
+                        top=std::max(top,v.y);
+                    }
+                    if(near>half+radius || far< -half-radius || left>radius || right< -radius)continue;
+                    require(origin.alt+top+radius,std::max(0.,x+near-radius),true);
                 }
-                if(near>half+radius || far< -half-radius || left>radius || right< -radius)continue;
-                require(origin.alt+top+radius,std::max(0.,x+near-radius),true);
             }
         }
     }
