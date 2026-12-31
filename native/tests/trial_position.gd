@@ -153,7 +153,7 @@ func run()->void:
     root.size=Vector2i(1430,836)
     page.size=Vector2(1430,836)
     page.run_trial.connect(func(values:Dictionary):launched=values)
-    var cfg:={"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
+    var cfg:={"aircraft":"B737-800","runway":0,"scenario":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
     var models:Array=info.aircraft.map(func(r):return r.id).filter(func(id):return id!="F-5E" and ResourceLoader.exists("res://generated/"+id+".scn"))
     page.setup(cfg,models,fields,profiles,false)
     for i in [7,23,5]:await zoom_check(i)
@@ -192,6 +192,25 @@ func run()->void:
     var radius:=Vector3(page.path.offsets[0][0],page.path.offsets[0][1],page.path.offsets[0][2]).length()
     page._value("testRoundDensity",4.)
     check(absf(Vector3(page.path.offsets[0][0],page.path.offsets[0][1],page.path.offsets[0][2]).length()-radius*.5)<.001,"density")
+    # A point picked on the map inside a tower: the page says so and the
+    # launch stays shut until the point or the height changes.
+    var warning:="起点与建筑、灯架或桥梁重叠"
+    var tower:={"latitude":25.033668,"longitude":121.56481,"heading":0.}
+    page._apply(5)
+    page._value("airStart",tower)
+    page._value("testHeight",200.)
+    check(warning in page.summary.text and page.panel.get_node("LaunchTrial").disabled,"start inside a tower: "+page.summary.text)
+    page._value("testHeight",700.)
+    check(warning not in page.summary.text and not page.panel.get_node("LaunchTrial").disabled,"start above a tower: "+page.summary.text)
+    # Only the body beside the aircraft is inside. Moving it is enough.
+    page._apply(3)
+    page._value("testHeight",200.)
+    var at:Array=page.path.start
+    var turn:=deg_to_rad(0.)
+    var east:float=-(at[0]*cos(turn)-at[2]*sin(turn))
+    var north:float=at[0]*sin(turn)+at[2]*cos(turn)
+    page._value("airStart",{"latitude":tower.latitude+north/110790.,"longitude":tower.longitude+east/(111320.*cos(deg_to_rad(tower.latitude))),"heading":0.})
+    check(warning in page.summary.text,"body inside a tower: "+str(page.path)+" "+page.summary.text)
     for id in models:
         for phase in range(1,PROFILE.LABELS.size()):
             var c:Dictionary={"aircraft":id,"testFuel":75.,"sandbox":1,"loadout":3,"physicsHz":480,"weather":0}

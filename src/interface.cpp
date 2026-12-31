@@ -1540,6 +1540,15 @@ struct Session {
     }
 
     TrialReference reference;
+    // Buildings around the runway of the plan being edited.
+    Scenery& planned_scene(int runway){
+        if(!plan_scene || plan_runway!=runway){
+            plan_scene=std::make_unique<Scenery>(model_root,runway,terrain.city());
+            plan_runway=runway;
+        }
+        return *plan_scene;
+    }
+
     bool rehearse(const Mission& m,const json& config){
         // Timed test fixtures opt in. In-flight stores and legacy recordings
         // never pass through this path. Key only on aircraft/environment:
@@ -1564,6 +1573,12 @@ struct Session {
         if(op=="trial_path"){
             const auto m=parse_mission(request.at("config"),terrain.chart());
             const auto path=m.test.path(airframe(m.aircraft));
+            // The aircraft was checked when its pose was solved. The editor
+            // moves the body beside it without solving that pose again.
+            if(m.test.kind>=TestConditions::Kind::cannon){
+                const auto lead=departure(m,terrain);
+                check_trial_bodies(m,lead.point,lead.heading,planned_scene(m.runway));
+            }
             json result={{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
                          {"duration",path.duration},{"model",int(path.model)}};
             if(m.test.rounds>1)for(Vec v:m.test.pattern())result["offsets"].push_back(vector(v));
@@ -1623,10 +1638,7 @@ struct Session {
             const bool trial=m.test.kind!=TestConditions::Kind::off;
             const bool placed=!trial && m.airborne && m.airborne->location.has_value();
             const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
-            if((roster || placed) && plan_runway!=m.runway){
-                plan_scene=std::make_unique<Scenery>(model_root,m.runway,terrain.city());
-                plan_runway=m.runway;
-            }
+            if(roster || placed)planned_scene(m.runway);
             const auto first=departure(m,terrain,plan_scene.get());
             const auto& model=airframe(m.aircraft);
             const double speed=trial?m.test.speed:

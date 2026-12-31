@@ -158,4 +158,62 @@ void check_spawn_clearance(const std::vector<std::unique_ptr<AircraftSlot>>& slo
         }
     }
 }
+
+namespace {
+const char* solid_name(int part){
+    switch(SolidKind(part)){
+    case SolidKind::deck:case SolidKind::pier:case SolidKind::rail:return "bridge";
+    case SolidKind::hangar:return "hangar";
+    case SolidKind::light:return "light mast";
+    case SolidKind::tower:return "tower";
+    case SolidKind::sign:return "sign";
+    case SolidKind::track:case SolidKind::rail_pier:case SolidKind::rail_post:case SolidKind::platform:return "railway";
+    default:return "building";
+    }
+}
+// Hulls from Scenery::nearby are upright and relative to the queried point.
+void reject_overlap(const Motion& body,const std::vector<SkinCell>& cells,const std::vector<SkinCell>& solids,
+                    const std::string& who){
+    const Motion fixed{body.pos,Frame(0.,0.,0.),{},{},{1.e30,1.e30,1.e30},1.e30};
+    for(const auto& x:cells)for(const auto& y:solids){
+        const auto hit=intersect(body,x,fixed,y,0.);
+        if(hit && hit->depth>1.e-6)
+            throw std::invalid_argument("Trial overlap of "+who+" with "+solid_name(y.bounds.part));
+    }
+}
+}
+
+void check_trial_clearance(const std::vector<std::unique_ptr<AircraftSlot>>& slots,Scenery& scene){
+    std::vector<SkinCell> solids;
+    for(size_t i=0;i<slots.size();++i){
+        const auto& a=*slots[i];
+        scene.nearby(a.geo(),std::hypot(a.spec.span_m,a.spec.length_m)*.751+.57,solids);
+        if(solids.empty())continue;
+        reject_overlap(Motion::flight(a.flight),collision_skin(a.structure,a.flight,a.systems.state().controls.gear),
+                       solids,"aircraft "+std::to_string(i));
+    }
+}
+
+void check_trial_bodies(const Mission& m,Geo lead,double heading,Scenery& scene){
+    if(m.test.kind<TestConditions::Kind::cannon)return;
+    const auto path=m.test.path(airframe(m.aircraft));
+    const Frame course(heading,0.,0.);
+    // The body flies nose first along its path relative to the aircraft.
+    const Vec ahead=course.world(path.velocity).normalized();
+    const Vec level=std::abs(ahead.y)>.99?Vec{1.,0.,0.}:Vec{0.,1.,0.};
+    const Vec right=ahead.cross(level).normalized(),up=right.cross(ahead);
+    auto half=Avionics::envelope(path.model);
+    half={std::max(half.x,.01),std::max(half.y,.01),std::max(half.z,.01)};
+    SkinCell cell;
+    for(int bit=0;bit<8;++bit)
+        cell.point[bit]=right*((bit&1)?half.x:-half.x)+up*((bit&2)?half.y:-half.y)+ahead*((bit&4)?-half.z:half.z);
+    cell.fit(0);
+    std::vector<SkinCell> solids;
+    for(const auto& shift:m.test.pattern()){
+        const auto start=course.world(path.start+shift).added_to(lead);
+        scene.nearby(start,half.length()+1.,solids);
+        if(!solids.empty())
+            reject_overlap({start,Frame(0.,0.,0.),{},{},{1.,1.,1.},1.},{cell},solids,"test body");
+    }
+}
 } // namespace aircombat

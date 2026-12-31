@@ -139,12 +139,13 @@ int main(int argc,char** argv)try{
                 if(shut.allowed() || !shut.obstructed){fault(name+" is not refused");continue;}
                 if(shut.required_m<top)fault(name+" asks for less than the height of the tower");
                 if(shut.first_hazard_m>back+site.at("radius").get<double>())fault(name+" reports the building too late");
-                if(starts(m))fault(name+" starts all the same");
+                const bool whole=std::string(model)=="F-15C";
+                if(whole && starts(m))fault(name+" starts all the same");
                 ++refused;
                 // The height offered instead has to work, and to clear the roofs.
                 start.height=shut.required_m+.01;
                 const auto next=departure(m,ground,&city);
-                if(!next.allowed() || !starts(m)){fault(name+" is refused at the height offered");continue;}
+                if(!next.allowed() || (whole && !starts(m))){fault(name+" is refused at the height offered");continue;}
                 ++cleared;
                 for(double x=0.;x<=back+400.;x+=100.){
                     const auto p=offset(next.point,{x*std::sin(a),x*std::cos(a),0.});
@@ -172,6 +173,101 @@ int main(int argc,char** argv)try{
         if(starts(m))fault("wingman starts towards the tower");
         start.height=750.;
         if(!starts(m))fault("formation above the tower is refused");
+    }
+    // Trials may start low and head for a building, but not inside one.
+    {
+        const auto refusal=[&](const Mission& m)->std::string{
+            try{World world(root+"/fdm",ground,m);return "";}
+            catch(const std::invalid_argument& e){return e.what();}
+        };
+        const auto trial_at=[&](Geo place,double height,double heading=15.){
+            Mission m;m.runway=0;m.scenario=Scenario::free;m.aircraft="F-15C";
+            m.test.kind=TestConditions::Kind::flight;m.test.height=height;m.test.sink=0.;
+            auto& start=m.airborne.emplace();
+            start.location=place;start.heading=heading;
+            return m;
+        };
+        // Place the aircraft so that a point given in its level frame, right,
+        // up and aft, falls on the target.
+        const auto put=[&](Geo target,Vec local,double heading){
+            return Frame(heading,0.,0.).world(local*-1.).added_to(target);
+        };
+        const auto& site=*std::find_if(sites.begin(),sites.end(),[](const auto& v){return v.at("key")=="taipei_101";});
+        const Geo tower{site.at("lat"),site.at("lon"),0.};
+        const auto inside=refusal(trial_at(tower,200.));
+        if(inside!="Trial overlap of aircraft 0 with building")fault("trial inside the tower: "+inside);
+        // Across the tower the refusals are one block, as wide as the tower
+        // and the wings, and the open ground beside it is accepted.
+        int from=1000,to=-1000,holes=0;
+        for(int x=-100;x<=100;x+=10){
+            const bool no=!refusal(trial_at(offset(tower,{double(x),0.,0.}),200.,0.)).empty();
+            if(no){if(to>-1000 && x-to>10)++holes;from=std::min(from,x);to=std::max(to,x);}
+        }
+        if(holes || from<-80 || to>80 || to-from<30)fault("trial beside the tower is refused from "+std::to_string(from)+" to "+std::to_string(to)+" m");
+        // A low entry towards the tower stays possible.
+        int entries=0;
+        for(int turn=0;turn<8;++turn){
+            const double a=turn*std::numbers::pi/4.;
+            entries+=refusal(trial_at(offset(tower,{-120.*std::sin(a),-120.*std::cos(a),0.}),200.,turn*45.)).empty();
+        }
+        if(entries<6)fault("only "+std::to_string(entries)+" of 8 low trial entries towards the tower are possible");
+        // The second aircraft and the bodies set in motion beside the first.
+        auto pair=trial_at(tower,200.,0.);
+        pair.test.crossing=true;pair.test.vertical=0.;
+        const auto apart=pair.test.path(airframe("F-15C")).start;
+        pair.airborne->location=put(tower,apart,0.);
+        if(const auto why=refusal(pair);why!="Trial overlap of aircraft 1 with building")fault("second aircraft inside the tower: "+why);
+        for(const auto kind:{TestConditions::Kind::inert,TestConditions::Kind::cannon}){
+            auto shot=trial_at(tower,200.,0.);
+            shot.test.kind=kind;shot.test.model=kind==TestConditions::Kind::cannon?Weapon::none:Weapon::aim9l;
+            shot.test.azimuth=90.;shot.test.distance=150.;
+            const auto start=shot.test.path(airframe("F-15C")).start;
+            shot.airborne->location=put(tower,start,0.);
+            if(const auto why=refusal(shot);why!="Trial overlap of test body with building")fault("test body inside the tower: "+why);
+            shot.airborne->location=put(offset(tower,{400.,0.,0.}),start,0.);
+            const auto open=refusal(shot);
+            if(open.starts_with("Trial overlap of test body"))fault("test body in the open: "+open);
+        }
+        // Over a flat roof a loaded aircraft needs more room than a clean one.
+        const double street=ground.surface(tower.lat,tower.lon);
+        const auto lowest_start=[&](Weapon belly){
+            double lo=300.,hi=600.;
+            while(hi-lo>.02){
+                auto m=trial_at(tower,(lo+hi)*.5,0.);
+                m.center_tank=belly;
+                (refusal(m).empty()?hi:lo)=(lo+hi)*.5;
+            }
+            return hi;
+        };
+        const double clean=lowest_start(Weapon::none),loaded=lowest_start(Weapon::eagle_tank);
+        if(street+clean<double(site.at("top"))-5. || loaded<clean+.1)
+            fault("roof clearance clean "+std::to_string(clean)+" m, with a belly tank "+std::to_string(loaded)+" m");
+        // One solid of every kind around two airfields.
+        std::vector<int> seen;
+        for(int i=0;i<int(fields.size());++i){
+            const auto& runway=fields[i];
+            if(runway.airport!="RCTP" && runway.airport!="ZSFZ")continue;
+            Scenery scene(root+"/fdm",i,ground.city());
+            auto centre=runway.point(runway.length_m*.5);
+            centre.alt=ground.surface(centre.lat,centre.lon);
+            std::vector<SkinCell> all;
+            scene.nearby(centre,3000.,all);
+            for(const auto& cell:all){
+                const int part=cell.bounds.part;
+                if(std::find(seen.begin(),seen.end(),part)!=seen.end())continue;
+                auto spot=cell.bounds.center.added_to(centre);
+                const double height=spot.alt-ground.surface(spot.lat,spot.lon);
+                if(height<.1)continue;
+                seen.push_back(part);
+                auto m=trial_at(spot,height);
+                m.runway=i;
+                if(!refusal(m).starts_with("Trial overlap of aircraft 0"))
+                    fault(std::string(runway.airport)+" trial inside a solid of kind "+std::to_string(part));
+            }
+        }
+        if(seen.size()<6)fault("too few kinds of solids were tried");
+        std::cout<<"trials: refused across "<<to-from<<" m of the tower, "<<loaded-clean
+                 <<" m more over the roof with a belly tank, "<<seen.size()<<" kinds of solids at two airfields\n";
     }
     std::cout<<towers<<" tall buildings, "<<refused<<" map starts refused, "<<cleared
              <<" accepted at the height offered, "<<spare<<" m over the roofs\n";

@@ -829,6 +829,7 @@ func _preview_frame()->bool:
         var frame:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":pose_config})))
         if not frame.get("ok",false) or frame.get("tick",-1)!=0:
             if "Trial peer outside map" in str(frame.get("error","")):preview_error="对象机超出图幅，请调整起点或航向。"
+            else:preview_error=_overlap(frame)
             return false
         if draft.testPair and frame.peers.is_empty():return false
         initial=frame
@@ -857,6 +858,15 @@ func _preview_frame()->bool:
     studio.rig.basis=RIG.orientation([pose.angles[0],pose.angles[1],0.])
     return true
 
+# Which body starts inside a building, a mast or a bridge.
+func _overlap(reply:Dictionary)->String:
+    var reason:=str(reply.get("error",""))
+    if not reason.begins_with("Trial overlap of "):return ""
+    var who:="本机"
+    if "aircraft 1" in reason:who=DESIGN.short_name(draft.testPeer)
+    elif "test body" in reason:who="机炮" if draft.sandbox==2 else DESIGN.store_title(draft.testWeapon)
+    return "  ·  ".join([who,"起点与建筑、灯架或桥梁重叠，请调整位置或高度。"])
+
 func _refresh()->void:
     _sync_environment()
     _show_environment()
@@ -870,7 +880,7 @@ func _refresh()->void:
         issue="对象机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.sandbox>1 and draft.testRange>draft.testRelative*9.:
         issue=tr("预演时长超过 9 秒，请缩短参考距离或提高相对速度。")
-    if issue.is_empty() and not _preview_frame():issue=preview_error if not preview_error.is_empty() else "无法读取初始状态，请检查试验条件和挂载。"
+    if issue.is_empty() and not _preview_frame():issue=preview_error if not preview_error.is_empty() else "请检查试验条件、型号和挂载。"
     if is_instance_valid(run_in):
         run_in.text=tr("轨迹预演") if rehearsal else tr("匀速布置")
         run_in.set_pressed_no_signal(rehearsal)
@@ -878,7 +888,8 @@ func _refresh()->void:
     if is_instance_valid(scrub) and issue.is_empty():
         path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
         if not path.get("ok",false):
-            issue="请检查试验条件和型号。"
+            issue=_overlap(path)
+            if issue.is_empty():issue="请检查试验条件、型号和挂载。"
         elif draft.sandbox>1 and rehearsal and not path.get("rehearsed",false):
             issue=tr("预演未完成，请检查飞行状态或关闭预演。")
         elif draft.sandbox>2 and int(path.get("model",-1))!=int(draft.testWeapon):

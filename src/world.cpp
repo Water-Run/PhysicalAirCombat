@@ -443,6 +443,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,trial_along-path.start.z,
                  path.start.x,t.height,first.heading+(t.peer?t.peer->heading:180.),t.speed);
     }
+    if(trial){
+        check_trial_clearance(slots,scenery_);
+        check_trial_bodies(mission,slots.front()->geo(),slots.front()->initial.heading_deg,scenery_);
+    }
     practice=range_target(runway,ground,scenery_);
     practice.alt+=2.;
     if(scenario==Scenario::range) slots.front()->task.waypoint=practice;
