@@ -139,7 +139,7 @@ void flat_falls(Terrain& atlas){
     // Ground does no work on what falls on it. Most of the motion must go
     // into the metal, and no piece may leave much faster than it came.
     struct Case{const char* id;double speed,pitch;int hz;};
-    for(const auto& c:{Case{"J-12",60.,8.,480},Case{"MiG-29A",115.,0.,540},Case{"MiG-29A",60.,0.,120},Case{"F-20",60.,0.,240},Case{"B737-800",60.,0.,540}}){
+    for(const auto& c:{Case{"J-12",60.,8.,480},Case{"MiG-29A",115.,0.,540},Case{"MiG-29A",60.,0.,120},Case{"F-20",60.,0.,240},Case{"B737-800",60.,0.,540},Case{"B-52H",115.,0.,540}}){
         Mission m;m.aircraft=c.id;m.weather=Weather::clear;m.physics_hz=c.hz;
         World w("data/fdm",atlas,m);
         auto& p=w.at(0);auto& f=p.flight;
