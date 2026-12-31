@@ -7,6 +7,8 @@ const C=preload("res://carbon.gd")
 const RIG=preload("res://rig.gd")
 const REG=preload("res://components/registry.gd")
 const MAPS=preload("res://map_packages.gd")
+const WORDS=preload("res://launcher/words.gd")
+const PARTS=preload("res://launcher/parts.gd")
 var stage:SubViewport
 var screen:=TextureRect.new()
 var camera:=Camera3D.new()
@@ -27,6 +29,7 @@ var decoder:Thread
 
 func _ready()->void:
     clip_contents=true
+    texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     focus_mode=Control.FOCUS_CLICK
     stage=SubViewport.new()
     stage.own_world_3d=true
@@ -114,7 +117,9 @@ func _process(_dt:float)->void:
         ResourceLoader.THREAD_LOAD_LOADED:
             held=ResourceLoader.load_threaded_get(waiting)
             _place()
-        ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:waiting=""
+        ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            waiting=""
+            queue_redraw()
 
 func _place()->void:
     rig=RIG.new()
@@ -186,8 +191,13 @@ static func _decode(path:String)->Image:
 
 func _draw()->void:
     draw_rect(Rect2(Vector2.ZERO,size),C.CANVAS)
-    if entry.is_empty() or entry.kind!=REG.LANDSCAPE or entry.state==REG.State.MISSING:return
-    if map_picture==null or map_about.is_empty():return
+    if entry.is_empty():return
+    if entry.kind!=REG.LANDSCAPE:
+        if rig==null and waiting.is_empty():_without()
+        return
+    if map_picture==null or map_about.is_empty() or entry.state==REG.State.MISSING:
+        if decoder==null:_without()
+        return
     # The picture covers bounds_deg. Fit the charted part to the panel.
     var whole:Dictionary=map_about.bounds_deg
     var chart:Dictionary=map_about.chart
@@ -207,6 +217,19 @@ func _draw()->void:
         if not Rect2(Vector2.ZERO,size).grow(-6.).has_point(at):continue
         draw_rect(Rect2(at-Vector2(4.,4.),Vector2(8.,8.)),Color("0f1419c0"))
         draw_rect(Rect2(at-Vector2(2.5,2.5),Vector2(5.,5.)),Color.WHITE)
+
+# The details below say why. The outline is a separate file and may be
+# here when the model is not.
+func _without()->void:
+    var room:=Rect2(0.,0.,size.x,size.y-112.)
+    var line:=room.get_center().y
+    var plan:=PARTS.outline(entry,1000)
+    if plan!=null:
+        var extent:=plan.get_size()
+        var fit:=extent*minf(room.size.x*.56/extent.x,room.size.y*.5/extent.y)
+        draw_texture_rect(plan,Rect2(room.get_center()-Vector2(fit.x*.5,fit.y*.5+18.),fit),false,C.RULE)
+        line+=fit.y*.5+22.
+    draw_multiline_string(C.font(),Vector2(32.,line),WORDS.say("no_preview"),HORIZONTAL_ALIGNMENT_CENTER,size.x-64.,17,2,C.MUTED)
 
 func _exit_tree()->void:
     if decoder!=null:

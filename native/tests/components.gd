@@ -41,9 +41,23 @@ func _initialize()->void:
     _inspection()
     REG.configure()
     _extent()
+    _entrances()
     _wipe(top)
     print("Components  ",count-failed," of ",count," checks passed")
     quit(1 if failed>0 else 0)
+
+# Scripts and shortcuts open the simulator directly. Only a plain start,
+# or one that merely describes the window, stops at the launcher.
+func _entrances()->void:
+    var launcher:=preload("res://launcher/launcher.gd")
+    check(ProjectSettings.get_setting("application/run/main_scene")==REG.LAUNCHER,"the program starts in the launcher")
+    check(ResourceLoader.exists(launcher.SIMULATOR),"the simulator scene is where the launcher expects it")
+    for line in ["","--windowed","--mobile","--offline","--windowed --offline","--launcher","--launcher --fly","--launcher --qa"]:
+        check(not launcher.passes(line.split(" ",false),"macos"),"stops at the launcher with "+line)
+    for line in ["--qa","--qa --offline","--qa --offline --ui-batch-qa","--qa --offline --trial-qa=1","--offline --qa --pilot-qa --pilot=Mirage-2000-5",
+            "--fly","--windowed --fly","--fly --mig --field=3 --hour=9 --view=1 --quality=0","--replay=/tmp/a.acr","--offline --replay=/tmp/a.acr","--mission=1","--dsh-test"]:
+        check(launcher.passes(line.split(" ",false),"macos"),"goes straight in with "+line)
+    check(launcher.passes(PackedStringArray(),"headless"),"a run without a display goes straight in")
 
 # The size on show covers every map page, not only the files named one by one.
 func _extent()->void:

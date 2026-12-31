@@ -113,7 +113,7 @@ func _fill(m:Dictionary,stage:String)->Dictionary:
         if digest.finish().hex_encode()!=row.sha256.to_lower():return MANIFEST.failure("mismatch",row.path)
         if row.path.get_extension().to_lower() in ["scn","res"]:
             var verdict:=INSPECT.scan(target)
-            if not verdict.ok:return MANIFEST.failure("unsafe",row.path+"  "+verdict.error)
+            if not verdict.ok:return MANIFEST.failure("unsafe",row.path+" "+verdict.error)
     var saved:=_store(stage+"/"+MANIFEST.FILE,m)
     var note:={"source":source.kind,"label":source.label,"version":m.version,"installed":Time.get_datetime_string_from_system(true)+"Z"}
     if not saved or not _store(stage+"/"+RECEIPT,note):return MANIFEST.failure("write",MANIFEST.FILE)

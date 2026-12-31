@@ -9,6 +9,7 @@ const PACK=preload("res://components/package.gd")
 const WORDS=preload("res://launcher/words.gd")
 const NAMES=preload("res://designations.gd")
 const MAPS=preload("res://map_packages.gd")
+const PARTS=preload("res://launcher/parts.gd")
 const ROW=preload("res://launcher/row.gd")
 const PREVIEW=preload("res://launcher/preview.gd")
 const SHEET=preload("res://launcher/sheet.gd")
@@ -23,7 +24,6 @@ const EDGE:=32.
 # Set by tests, which bring their own components and never leave the scene.
 static var staged:=false
 static var remembered:=""
-static var thumbnails:Dictionary={}
 var filter:=-1
 var chosen:=""
 var preferences:Dictionary={"palette":2,"accent":0}
@@ -153,7 +153,7 @@ func build()->void:
     preview.position=Vector2(split+1.,HEAD)
     preview.size=Vector2(size.x-split-1.,_preview_height())
     body.add_child(preview)
-    C.divider(body,split,HEAD,ROW.hair(self),size.y-HEAD-FOOT)
+    C.divider(body,split,HEAD,PARTS.hair(self),size.y-HEAD-FOOT)
     detail=Control.new()
     C.place(body,detail,split+1.,HEAD,size.x-split-1.,size.y-HEAD-FOOT)
     detail.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -176,17 +176,17 @@ func _first()->String:
 
 func _head()->void:
     C.divider(body,0.,0.,size.x,HEAD-1.,C.PANEL)
-    C.divider(body,0.,HEAD-1.,size.x,ROW.hair(self))
+    C.divider(body,0.,HEAD-1.,size.x,PARTS.hair(self))
     var mark:=TextureRect.new()
     mark.texture=preload("res://aircombat.svg")
     mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     C.place(body,mark,24.,11.,34.,34.)
     C.label(body,"PhysicalAirCombat",70.,8.,280.,40.,23,C.INK,1)
-    var version:=C.label(body,str(ProjectSettings.get_setting("application/config/version")),size.x-430.,8.,240.,40.,16,C.MUTED,2)
+    var quit_width:=PARTS.natural(WORDS.text("quit"),17)
+    var version:=C.label(body,str(ProjectSettings.get_setting("application/config/version")),size.x-quit_width-276.,8.,240.,40.,16,C.MUTED,2)
     version.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    var quit:=C.button(body,WORDS.text("quit"),size.x-166.,4.,142.,48.,_quit,"ghost","close",17)
-    quit.name="Quit"
+    PARTS.action(body,WORDS.text("quit"),size.x-quit_width-EDGE+13.,4.,0.,48.,_quit,"ghost","close").name="Quit"
 
 func _columns(width:float)->Dictionary:
     var right:=width-EDGE
@@ -195,8 +195,7 @@ func _columns(width:float)->Dictionary:
 func _table(width:float)->void:
     var y:=HEAD+24.
     C.label(body,WORDS.say("title"),EDGE,y,360.,48.,34,C.INK,1)
-    var add:=C.button(body,WORDS.say("import"),width-EDGE-196.,y,196.,48.,open_import.bind(""),"secondary","document--import",17)
-    add.name="Import"
+    PARTS.action(body,WORDS.say("import"),width-EDGE-196.,y,196.,48.,open_import.bind(""),"secondary","document--import").name="Import"
     y+=68.
     filters=Control.new()
     C.place(body,filters,EDGE,y,width-EDGE*2.,44.)
@@ -236,10 +235,10 @@ func _table(width:float)->void:
         var sum:=C.label(content,WORDS.say("group_"+kind,[active,REG.readiness().pilots]),EDGE+300.,line,width-EDGE*2.-300.,48.,15,C.MUTED)
         sum.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         line+=48.
-        C.divider(content,0.,line-1.,width,ROW.hair(self))
+        C.divider(content,0.,line-1.,width,PARTS.hair(self))
         for row in rows:
             var item:=ROW.new()
-            item.setup(row,title_of(row),note_of(row),_thumbnail(row),at)
+            item.setup(row,title_of(row),note_of(row),PARTS.outline(row,400),at)
             C.place(content,item,0.,line,width,ROW.HEIGHT)
             item.selected=row.key==chosen
             item.chosen.connect(_choose.bind(row.key))
@@ -251,21 +250,6 @@ func _table(width:float)->void:
 
 func _restore_scroll(view:ScrollContainer)->void:
     if is_instance_valid(view) and view.is_inside_tree():view.scroll_vertical=scroll
-
-func _thumbnail(row:Dictionary)->Texture2D:
-    if row.kind!=REG.AIRCRAFT or row.problem=="unsafe":return null
-    var path:String=row.folder+"/"+row.manifest.roles.plan
-    if thumbnails.has(path+row.version):return thumbnails[path+row.version]
-    if not ResourceLoader.exists(path):return null
-    # The drawing is many times larger than its place in a row.
-    var image:Image=(load(path) as Texture2D).get_image()
-    if image.is_compressed():image.decompress()
-    image.convert(Image.FORMAT_RGBA8)
-    image.clear_mipmaps()
-    while image.get_width()>400:image.resize(image.get_width()/2,maxi(1,image.get_height()/2),Image.INTERPOLATE_BILINEAR)
-    image.generate_mipmaps()
-    thumbnails[path+row.version]=ImageTexture.create_from_image(image)
-    return thumbnails[path+row.version]
 
 func _filter(value:int)->void:
     if filter==value:return
@@ -322,7 +306,7 @@ func _details()->void:
     var kind:=C.label(detail,WORDS.say("one_"+row.kind),EDGE,top-104.,width-EDGE*2.,28.,17,C.PALE,1)
     kind.name="Kind"
     C.label(detail,name_,EDGE,top-78.,width-EDGE*2.,60.,px,C.INK,1).name="Title"
-    C.divider(detail,0.,top,width,ROW.hair(self))
+    C.divider(detail,0.,top,width,PARTS.hair(self))
     var facts:=[[WORDS.say("state"),ROW.state_text(row)],[WORDS.say("version"),row.version],[WORDS.say("room"),String.humanize_size(row.bytes)]]
     if row.kind==REG.AIRCRAFT:facts.append([WORDS.say("seat"),WORDS.say("seat_pilot" if row.seat=="pilot" else "ai")])
     elif row.state!=REG.State.MISSING:facts.append([WORDS.say("airfields"),str(preview.map_fields.size())])
@@ -348,16 +332,16 @@ func _details()->void:
         words.max_lines_visible=3
     var y:=top+238.
     if row.state==REG.State.MISSING or row.problem=="unsafe":
-        C.button(detail,WORDS.say("import"),EDGE,y,224.,48.,open_import.bind(""),"secondary","document--import",17).name="Repair"
+        PARTS.action(detail,WORDS.say("import"),EDGE,y,224.,48.,open_import.bind(""),"secondary","document--import").name="Repair"
     elif row.origin=="installed":
-        var verify:=C.button(detail,WORDS.say("verify"),EDGE,y,224.,48.,_verify,"secondary","checkmark",17)
+        var verify:=PARTS.action(detail,WORDS.say("verify"),EDGE,y,224.,48.,_verify,"secondary","checkmark")
         verify.name="Verify"
         verify.disabled=checking!=null
-    if row.removable:C.button(detail,WORDS.say("remove"),EDGE+236.,y,190.,48.,_ask_remove,"ghost","trash-can",17).name="Remove"
+    if row.removable:PARTS.action(detail,WORDS.say("remove"),EDGE+236.,y,0.,48.,_ask_remove,"ghost","trash-can").name="Remove"
 
 func _entry(split:float)->void:
     C.divider(footer,0.,0.,size.x,FOOT,C.PANEL)
-    C.divider(footer,0.,0.,size.x,ROW.hair(self))
+    C.divider(footer,0.,0.,size.x,PARTS.hair(self))
     var verdict:=REG.readiness()
     var icon:=TextureRect.new()
     icon.texture=C.icon("checkmark--filled" if verdict.ready else "warning--alt")
@@ -376,10 +360,8 @@ func _entry(split:float)->void:
     while px>13 and C.font().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>room:
         px-=1
         reason.add_theme_font_size_override("font_size",px)
-    enter_button=C.button(footer,WORDS.say("enter"),split+1.,0.,size.x-split-1.,FOOT,enter,"primary","arrow--right",23)
+    enter_button=PARTS.action(footer,WORDS.say("enter"),split+1.,0.,size.x-split-1.,FOOT,enter,"primary","arrow--right",23)
     enter_button.name="Enter"
-    enter_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-    enter_button.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     enter_button.disabled=not verdict.ready
     enter_button.focus_mode=Control.FOCUS_ALL if verdict.ready else Control.FOCUS_NONE
     enter_button.tooltip_text="" if verdict.ready else text
@@ -414,7 +396,7 @@ func _verified(row:Dictionary,result:Dictionary)->void:
     checking.wait_to_finish()
     checking=null
     if chosen==row.key:
-        remark=WORDS.say("verify_ok",[row.manifest.files.size()]) if result.ok else WORDS.say("verify_bad",[result.damaged.size()])
+        remark=WORDS.say("verify_ok",[row.manifest.files.size()]) if result.ok else WORDS.count("verify_bad",result.damaged.size(),[result.damaged.size()])
     _details()
 
 func _open_sheet()->SHEET:

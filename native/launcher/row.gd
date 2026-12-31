@@ -5,6 +5,7 @@ extends Control
 const C=preload("res://carbon.gd")
 const REG=preload("res://components/registry.gd")
 const WORDS=preload("res://launcher/words.gd")
+const PARTS=preload("res://launcher/parts.gd")
 const HEIGHT:=64.
 const ICONS:={REG.State.ENABLED:"checkmark--filled",REG.State.DISABLED:"radio-button",REG.State.MISSING:"circle-dash"}
 const KEYS:={REG.State.ENABLED:"enabled",REG.State.DISABLED:"disabled",REG.State.MISSING:"missing"}
@@ -45,10 +46,6 @@ static func glyph(name_:String)->Texture2D:
     if not icons.has(name_):icons[name_]=C.icon(name_)
     return icons[name_]
 
-# One device pixel. A design pixel can vanish when the window is small.
-static func hair(item:CanvasItem)->float:
-    return maxf(1.,1./maxf(.1,item.get_viewport().get_final_transform().get_scale().y)) if item.is_inside_tree() else 1.
-
 func switchable()->bool:
     return entry.state!=REG.State.MISSING and entry.problem.is_empty()
 
@@ -85,7 +82,7 @@ func _draw()->void:
     var absent:bool=entry.state==REG.State.MISSING
     if selected:draw_rect(Rect2(Vector2.ZERO,size),C.TINT)
     elif hovered:draw_rect(Rect2(Vector2.ZERO,size),C.LAYER)
-    draw_rect(Rect2(0.,size.y-hair(self),size.x,hair(self)),C.RULE)
+    draw_rect(Rect2(0.,size.y-PARTS.hair(self),size.x,PARTS.hair(self)),C.RULE)
     if selected:draw_rect(Rect2(0.,0.,3.,size.y),C.PALE)
     var middle:=size.y*.5
     if picture!=null:

@@ -339,8 +339,12 @@ func _needs(lacks:PackedStringArray)->void:
     var words:=C.label(column,reason,-320.,4.,640.,92.,20,C.MUTED)
     words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-    C.button(column,NOTES.text("open_launcher"),-320.,112.,300.,56.,_open_launcher,"primary","launch",18).grab_focus()
-    C.button(column,NOTES.text("quit"),-8.,112.,180.,56.,get_tree().quit,"secondary","close",18)
+    var choices:=[C.button(column,NOTES.text("open_launcher"),-320.,112.,300.,56.,_open_launcher,"primary","launch",18),
+        C.button(column,NOTES.text("quit"),-8.,112.,180.,56.,get_tree().quit,"secondary","close",18)]
+    for choice in choices:
+        choice.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        choice.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    choices[0].grab_focus()
     if script_test:get_tree().quit(3)
 
 func _open_launcher()->void:

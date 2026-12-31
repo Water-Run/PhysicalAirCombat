@@ -88,6 +88,14 @@ func run()->void:
     var none:=REG.entry("aircraft","An-22")
     none.state=REG.State.MISSING
     none.problem="absent"
+    none.folder=stamp+"/nowhere"
+    var several:=REG.entry("aircraft","Tu-154")
+    several.state=REG.State.MISSING
+    several.problem="files"
+    several.missing=PackedStringArray(["Tu-154.scn","Tu-154.plan.res"])
+    await _open("en",1,sizes["900"])
+    view._choose("aircraft/Tu-154")
+    await _shot("several-en")
     for language in ["zh_CN","ru"]:
         for palette in [0,1]:
             await _open(language,palette,sizes["900"])
@@ -95,6 +103,8 @@ func run()->void:
             await _shot("landscape-%s-%d"%[language,palette])
             view._choose("aircraft/J-7G")
             await _shot("missing-%s-%d"%[language,palette])
+            view._choose("aircraft/An-22")
+            await _shot("absent-%s-%d"%[language,palette])
     # Palette that follows daylight at the first airfield of the landscape.
     await _open("zh_TW",3,sizes["900"])
     await _shot("daylight-zh_TW")
@@ -127,6 +137,8 @@ func _import(stamp:String,base:Dictionary)->void:
         view.open_import(stamp+"/none.zip")
         check(view.sheet.card.has_node("Error"),"missing package reported")
         await _shot("import-error-"+language)
+        view.sheet._stuck({"error":"busy","detail":"F-20.scn"})
+        await _shot("remove-stuck-"+language)
         view.sheet._close()
     await _open("zh_CN",0,Vector2i(1600,900))
     view.open_import(package)

@@ -7,6 +7,7 @@ const REG=preload("res://components/registry.gd")
 const PACK=preload("res://components/package.gd")
 const SOURCE=preload("res://components/source.gd")
 const WORDS=preload("res://launcher/words.gd")
+const PARTS=preload("res://launcher/parts.gd")
 const WIDE:=760.
 signal closed(key:String)
 var origin:Control
@@ -93,8 +94,8 @@ func choose(path:="")->void:
         return
     _page(WORDS.say("import"),318.)
     _text(WORDS.say("i_lead"),76.,84.)
-    C.button(card,WORDS.say("i_file"),EDGE,172.,240.,48.,_browse.bind(false),"secondary","document--import",17).name="File"
-    C.button(card,WORDS.say("i_folder"),EDGE+252.,172.,240.,48.,_browse.bind(true),"secondary","folder",17).name="Folder"
+    PARTS.action(card,WORDS.say("i_file"),EDGE,172.,240.,48.,_browse.bind(false),"secondary","document--import").name="File"
+    PARTS.action(card,WORDS.say("i_folder"),EDGE+252.,172.,240.,48.,_browse.bind(true),"secondary","folder").name="Folder"
     _buttons(WORDS.say("cancel"),_close)
     (card.get_node("File") as Control).grab_focus()
 
@@ -135,7 +136,7 @@ func offer(path:String)->void:
             while value.text.length()>8 and C.font().get_string_size(value.text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>value.size.x:value.text="…"+value.text.substr(2)
         value.tooltip_text=item[1]
         value.mouse_filter=Control.MOUSE_FILTER_PASS
-        C.divider(card,EDGE,y+41.,WIDE-EDGE*2.,preload("res://launcher/row.gd").hair(self))
+        C.divider(card,EDGE,y+41.,WIDE-EDGE*2.,PARTS.hair(self))
         y+=42.
     if not precedence.is_empty():_text(precedence,y+10.,50.,C.MUTED,16).name="Precedence"
     _buttons(WORDS.say("cancel"),_close,WORDS.say("install"),_install)
@@ -185,7 +186,14 @@ func _failure(result:Dictionary)->void:
     _page(WORDS.say("i_failed"),256.)
     _text(WORDS.error(result),76.,58.,C.INK).name="Error"
     _text(WORDS.say("i_kept"),142.,30.).name="Kept"
-    _buttons(WORDS.say("close"),_close,WORDS.say("back"),choose,"secondary")
+    _buttons(WORDS.say("i_list"),_close,WORDS.say("i_again"),choose,"secondary")
+
+# Files already removed stay removed, so this differs from a failed import.
+func _stuck(result:Dictionary)->void:
+    _page(WORDS.say("r_failed"),268.)
+    _text(WORDS.error(result),76.,58.,C.INK).name="Error"
+    _text(WORDS.say("r_rest"),138.,56.).name="Rest"
+    _buttons(WORDS.say("i_list"),_close)
 
 func confirm_removal(row:Dictionary,title:String)->void:
     _page(WORDS.say("remove_title",[title]),268.)
@@ -193,7 +201,7 @@ func confirm_removal(row:Dictionary,title:String)->void:
     _buttons(WORDS.say("cancel"),_close,WORDS.say("remove"),func():
         var result:=PACK.remove(row.kind,row.id)
         changed=row.key
-        if not result.ok:_failure(result)
+        if not result.ok:_stuck(result)
         elif result.kept.is_empty():_close()
         else:
             _page(title,256.)
