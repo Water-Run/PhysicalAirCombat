@@ -15,7 +15,7 @@ import shell from "../../data/shells/Mirage-2000-5.json";
 const barrel=smoothLoft(shell.barrel as Station[],5);
 const sill=(z:number)=>.061+.023*(z+5.611)+.027*smooth((z+4.42)/1.18);
 const crown=shell.hood.map(([z,w,,t])=>[z,w,2*sill(z)-t,t] as Station);
-crown.push([-3.267,.377,2*sill(-3.267)-.714,.714]);
+crown.push([-3.267,.377,2*sill(-3.267)-.708,.708]);
 const hood=smoothLoft(crown,7);
 const pivot:V=[0,.629,-3.236];
 const bow=-4.40;
@@ -194,7 +194,7 @@ export function mirageGlass(parent:T.Group,p:MirageFinish,inside:boolean,skin?:T
 export function mirageCrew(nose:T.Group,p:MirageFinish){
   const seat=group(nose,"cockpit bay",shell.eye as V);
   flightCrew(seat,"Mirage-2000-5");
-  box(seat,p.rubberBlack,[0,-.757,-.149],[.667,.061,1.451],.027);
+  box(seat,p.rubberBlack,[0,-.709,-.149],[.667,.061,1.451],.027);
   for(const s of [-1,1]){
     box(seat,p.canopy,[s*.292,-.619,-.125],[.096,.258,1.305],.018);
     box(seat,p.cockpit,[s*.282,-.532,-.099],[.089,.065,1.083],.016);
