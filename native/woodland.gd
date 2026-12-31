@@ -33,6 +33,12 @@ var shade:=Vector2.ZERO
 # Extra metres kept around every ring. Only comparison tests need it.
 var slack:=0.
 var placed:=Vector4.INF
+# A jump to another place renews all 400 blocks at once. Those that do not fit
+# in the time of one frame, in microseconds, wait here with a column as tall as
+# the map. Such a block is drawn when it need not be, and never the reverse.
+const SURVEY_US:=900
+const ANY_GROUND:=Vector2(-50.,4100.)
+var waiting:Array=[]
 var previous_map:Texture2D
 var road_map:Texture2D
 
@@ -161,7 +167,24 @@ func _bounds(t:Tier,index:Vector2i,provider:RefCounted)->Vector2:
     var spare:=20.+.5*(hi-lo)
     return Vector2(maxf(0.,lo)-spare,maxf(0.,hi)+spare+24.)
 
+func _fit(t:Tier,n:int,ground:Vector2,altitude:float)->void:
+    var node:=t.nodes[n]
+    var edge:=t.spacing*t.cells
+    var depth:=ground.y-ground.x
+    t.middle[n]=(ground.x+ground.y)*.5
+    node.custom_aabb=AABB(Vector3(-edge*.5-24.,-depth*.5,-edge*.5-24.),Vector3(edge+48.,depth,edge+48.))
+    # Skip a block only when all of it lies outside the ring.
+    var reach:=Vector2((edge+48.)*.7072,depth*.5).length()+slack
+    node.visibility_range_begin=maxf(0.,t.inner-reach)
+    node.visibility_range_end=t.outer+reach
+    node.position.y=t.middle[n]-altitude
+
 func place(geo:RefCounted,eye:Vector3,provider:RefCounted)->void:
+    var began:=Time.get_ticks_usec()
+    while not waiting.is_empty() and Time.get_ticks_usec()-began<SURVEY_US:
+        var job:Array=waiting.pop_front()
+        var tier:Tier=job[0]
+        if tier.held[job[1]]==job[2]:_fit(tier,job[1],_bounds(tier,job[2],provider),geo.alt)
     # Assign lattice blocks around the observer. A block is addressed by
     # its index modulo the ring width, so moving one block only touches the
     # row that wraps around. The nodes carry positions for culling alone.
@@ -184,14 +207,10 @@ func place(geo:RefCounted,eye:Vector3,provider:RefCounted)->void:
             var node:=t.nodes[n]
             if fresh:
                 t.held[n]=index
-                var range_:=_bounds(t,index,provider)
-                var depth:=range_.y-range_.x
-                t.middle[n]=(range_.x+range_.y)*.5
-                node.custom_aabb=AABB(Vector3(-edge*.5-24.,-depth*.5,-edge*.5-24.),Vector3(edge+48.,depth,edge+48.))
-                # Skip a block only when all of it lies outside the ring.
-                var reach:=Vector2((edge+48.)*.7072,depth*.5).length()+slack
-                node.visibility_range_begin=maxf(0.,t.inner-reach)
-                node.visibility_range_end=t.outer+reach
+                if Time.get_ticks_usec()-began<SURVEY_US:_fit(t,n,_bounds(t,index,provider),geo.alt)
+                else:
+                    waiting.append([t,n,index])
+                    _fit(t,n,ANY_GROUND,geo.alt)
                 node.set_instance_shader_parameter("block",Vector2(index*t.cells))
             var centre:=((Vector2(index)+Vector2(.5,.5))*edge-origin)/metric
             node.position=Vector3(centre.x,t.middle[n]-geo.alt,centre.y)
