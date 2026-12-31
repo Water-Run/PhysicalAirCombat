@@ -869,6 +869,10 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     const bool contact=e.name=="collision" || e.name=="scrape" || e.name=="impact" ||
         e.name=="bridge" || e.name=="structure" || e.name=="railway" ||
         e.name=="water" || e.name=="part_impact" || e.name=="water_fragment";
+    if(e.name=="impact" || e.name=="scrape" || e.name=="part_impact"){
+        const auto soil=Subsoil::of(world.ground.soil(e.point.lat,e.point.lon));
+        result["ground"]={{"shear",soil.shear_mps},{"density",soil.density},{"loose",soil.loose}};
+    }
     if(contact)result["workJ"]=rounded(e.deposited,100.);
     else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);

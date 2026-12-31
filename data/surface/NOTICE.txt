@@ -18,4 +18,7 @@ v200 data, under CC BY 4.0. Tree coverage, neighbourhood water fraction,
 exposed shore and settlement density are filtered estimates. The 750-square
 one-degree grids are not surveys of individual trees or water depth.
 
+ground.bin is derived from landcover.bin by tools/ground_kind.py under the
+same terms. One kind of ground per cell of about 440 m.
+
 N29E*.webp provide scenery beyond the northern chart edge during approaches and departures. Source and terms as above.

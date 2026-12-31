@@ -2,6 +2,7 @@
 #pragma once
 
 #include <aircombat/structure.hpp>
+#include <aircombat/terrain.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -313,8 +314,8 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
 }
 
 // The ground under a heavy contact. The piece pushes a patch of its own size
-// into the soil, which radiates like a piston: below c/(2 pi a) as a whole,
-// above it hardly at all. Soil and small pieces leave at a fifth of the closing
+// into the soil. The stiffness and density of that soil set how fast it gives
+// and how much it moves. Loose soil and small pieces leave at a fifth of the closing
 // speed and rain back for the time of that throw. The share of work, the fifth
 // and the levels are listening fits, not soil data. Light contacts, below
 // some hundred kilojoules, move no ground that could be heard.
@@ -322,7 +323,7 @@ struct GroundResponse {
     BurstField field;
     double gain=0.,rain=0.,rain_s=0.,rain_hz=0.;
 };
-inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double work){
+inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double work,const Subsoil& soil={}){
     GroundResponse out;
     if(!(work>0. && kg>0. && air.c>0.))return out;
     std::array<double,3> d{2.*half.x,2.*half.y,2.*half.z};
@@ -332,14 +333,33 @@ inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double w
     const double patch=std::sqrt(d[1]*d[2]/std::numbers::pi);
     const double speed=std::sqrt(2.*work/kg);
     const double fall=std::clamp(2.*.2*speed/gravity,.2,2.8);
-    const double band=std::clamp(air.c/(2.*std::numbers::pi*(.55+patch)),22.,74.);
-    const double push=std::clamp(d[0]*.5/std::max(1.,speed),.006,.045);
-    out.gain=1.45*std::sqrt(heavy)*std::min(2.4,std::pow(work/2.e6,.16));
-    out.field={push,std::clamp(.16+.02*std::cbrt(work/1.e5),.16,.5),
-               std::clamp(.34+.3*fall,.34,1.2),band,.62,.52,.0,.34};
-    out.rain=.5*out.gain*level_from_power(speed*speed,900.);
+    // The piece rests on an elastic half-space through its contact patch:
+    // K = 4 G a / (1 - nu), and radiated waves damp it by
+    // C = 3.4 a^2 sqrt(rho G) / (1 - nu) (Lysmer and Richart).
+    constexpr double poisson=.33;
+    const double stiff=4.*soil.stiffness_pa()*patch/(1.-poisson);
+    const double drain=3.4*patch*patch*soil.density*soil.shear_mps/(1.-poisson);
+    const double natural=std::sqrt(stiff/kg);
+    // The patch pushes the air with its acceleration. That is level from the
+    // natural frequency up to where the patch is as wide as the wave.
+    const double corner=air.c/(2.*std::numbers::pi*(.55+patch));
+    const double band=std::clamp(std::sqrt(corner*std::max(natural/(2.*std::numbers::pi),.3*corner)),18.,110.);
+    // The wreck folds while the ground gives way. The longer of both sets
+    // the length of the push.
+    const double push=std::clamp(std::hypot(d[0]*.5/std::max(1.,speed),.5/natural),.006,.06);
+    // A folding hull limits the force, so ground of low impedance moves more.
+    const Subsoil firm;
+    const double yielding=std::clamp(firm.density*firm.shear_mps/(soil.density*soil.shear_mps),.2,2.5);
+    const double ring=std::clamp(2.*kg/drain,.0,.3);
+    out.gain=1.45*yielding*std::sqrt(heavy)*std::min(2.4,std::pow(work/2.e6,.16));
+    out.field={push,std::clamp(.12+ring+.02*std::cbrt(work/1.e5),.12,.6),
+               std::clamp(.34+.3*fall*soil.loose,.34,1.2),band,.62,.52,.0,.34*soil.loose};
+    // Lifted soil falls back. Its level follows the impact speed and how
+    // much of the surface is loose, not how far the ground gives way.
+    out.rain=.5*soil.loose*out.gain/yielding*level_from_power(speed*speed,900.);
     out.rain_s=.55*fall;
-    out.rain_hz=std::clamp(7.*band,180.,420.);
+    // Wet clods land duller than dry crumbs.
+    out.rain_hz=std::clamp(7.*corner*std::min(1.,soil.shear_mps/firm.shear_mps),110.,420.);
     return out;
 }
 

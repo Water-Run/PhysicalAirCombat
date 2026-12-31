@@ -299,6 +299,29 @@ void bodies(Scene& scene){
     // Tonnes landing hard shake the ground. A flake or a door does not.
     require(deep[4]>deep[0]+.3 && whole[4]>.25 && whole[0]<.2 && whole[1]<.2,
             "a heavy fall sounded as hollow as a loose sheet");
+    // One barrel, one speed, three kinds of ground.
+    std::array<double,3> low{},span{};
+    const std::array<std::pair<const char*,Soil>,3> beds{{{"ground-paved",Soil::paved},{"ground-field",Soil::field},{"ground-marsh",Soil::marsh}}};
+    for(std::size_t k=0;k<beds.size();++k){
+        const auto metal=section_material(type,Keel);
+        const auto soil=Subsoil::of(beds[k].second);
+        const auto sound=render(scene,beds[k].first,[&](int i,Json& packet,Observer&){
+            if(i!=16)return;
+            packet["own"]["id"]="B737-800";
+            auto e=event("part_impact");
+            e["part"]=Keel;e["workJ"]=.5*6300.*20.*20.;
+            e["ground"]={{"shear",soil.shear_mps},{"density",soil.density},{"loose",soil.loose}};
+            e["resonator"]={{"density",metal.density},{"youngPa",metal.young},{"yieldPa",metal.yield},
+                {"ductility",metal.ductility},{"half",{1.9,2.,3.2}},{"massKg",6300.},{"impact",{.76,-2.,.96}}};
+            packet["events"]=Json::array({e});
+        });
+        const auto upper=above(sound,125.);
+        low[k]=sound.left+sound.right-upper.left-upper.right;span[k]=duration90(sound);
+        const auto answer=ground_shock({},{1.9,2.,3.2},6300.,.5*6300.*20.*20.,soil);
+        std::cout<<beds[k].first<<" low energy "<<low[k]<<" d90 "<<1000.*span[k]<<" ms, band "<<answer.field.band_hz
+                 <<" Hz push "<<1000.*answer.field.width<<" ms gain "<<answer.gain<<" rain "<<answer.rain<<"\n";
+    }
+    require(low[2]>1.5*low[1] && low[1]>1.5*low[0] && span[1]>span[0],"the ground under a wreck made no difference");
     const auto metal=section_material(type,Keel);
     const auto share=[](const PanelSound& p){
         double alone=0.;

@@ -217,6 +217,26 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
         if(grades)layer->read_grades(grades,coarse_);
         shoreline_=std::move(layer);
     }
+    const auto kinds=path.substr(0,sep)+"/../surface/ground.bin";
+    if(std::ifstream(kinds,std::ios::binary)){
+        soils_=read_file(kinds);
+        const auto* b=soils_.data();
+        const auto edge=read16(b+4),wide=read16(b+10),high=read16(b+12);
+        const std::size_t lines=std::size_t(edge)*high;
+        if(std::memcmp(b,"GK01",4) || edge<1 || edge>3600 || wide<1 || wide>24 || high<1 || high>16 ||
+           soils_.size()<16+4*(lines+1) || read32(b+16)!=16+4*(lines+1) || read32(b+16+4*lines)!=soils_.size())
+            throw std::runtime_error("Invalid ground table");
+        for(std::size_t y=0;y<lines;++y){
+            const auto first=read32(b+16+4*y),last=read32(b+20+4*y);
+            unsigned width=0;
+            if(first>last || last>soils_.size() || (last-first)%2)throw std::runtime_error("Invalid ground row");
+            for(auto at=first;at<last;at+=2){
+                if(b[at]>=unsigned(Soil::paved))throw std::runtime_error("Unknown ground kind");
+                width+=b[at+1]+1U;
+            }
+            if(width!=edge*wide)throw std::runtime_error("Invalid ground row length");
+        }
+    }
     const auto apron=path.substr(0,sep)+"/approach.band";
     if(std::ifstream(apron,std::ios::binary)){
         margin_=read_file(apron);
@@ -316,6 +336,37 @@ bool Terrain::river(double lat,double lon)const{
     const std::size_t row_bytes=(std::size_t(inland_w_)+7U)/8U;
     const std::size_t byte_idx=std::size_t(z)*row_bytes+(x>>3);
     return ((inland_[byte_idx]>>(x&7U))&1U) && (!shoreline_ || shoreline_->sample(lat,lon,0.)<=0.);
+}
+
+Subsoil Subsoil::of(Soil soil){
+    switch(soil){
+        case Soil::forest:return {220.,1750.,.8};
+        case Soil::bare:return {200.,1650.,1.};
+        case Soil::marsh:return {90.,1500.,.6};
+        case Soil::built:return {300.,1900.,.35};
+        case Soil::paved:return {450.,2200.,.06};
+        case Soil::field:break;
+    }
+    return {};
+}
+
+Soil Terrain::soil(double lat,double lon)const{
+    for(const auto& strip:runways()){
+        if(std::abs(lat-strip.threshold.lat)>.06 || std::abs(lon-strip.threshold.lon)>.06)continue;
+        const auto at=strip.position({lat,lon,0.});
+        if(std::abs(at.east)<=.5*strip.width_m && at.north>=0. && at.north<=strip.length_m)return Soil::paved;
+    }
+    if(soils_.empty())return Soil::field;
+    const auto* b=soils_.data();
+    const int edge=int(read16(b+4));
+    const double x=(lon-read16(b+6))*edge,y=(lat-read16(b+8))*edge;
+    if(!(x>=0. && y>=0. && x<edge*double(read16(b+10)) && y<edge*double(read16(b+12))))return Soil::field;
+    auto left=unsigned(x);
+    const auto row=std::size_t(y);
+    for(auto at=read32(b+16+4*row);;at+=2){
+        if(left<=b[at+1])return Soil(b[at]);
+        left-=b[at+1]+1U;
+    }
 }
 
 Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {

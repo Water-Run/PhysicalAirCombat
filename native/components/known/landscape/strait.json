@@ -49,6 +49,7 @@
     {"path": "terrain/chart.relief"},
     {"path": "surface/strait.webp"},
     {"path": "surface/landcover.bin"},
+    {"path": "surface/ground.bin"},
     {"path": "surface/NOTICE.txt"},
     {"path": "terrain/NOTICE.txt"},
     {"path": "airfield-guide/approach.json"},

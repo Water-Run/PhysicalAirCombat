@@ -86,6 +86,12 @@ int main(int argc,char** argv) {
         require(t.elevation(23.57,119.63)>0, "Penghu");
         require(t.elevation(22.047,121.548)>0, "Lanyu");
         require(t.elevation(27.84,117.73)>400, "Wuyi hills");
+        const auto& strip=runways().front();
+        const auto middle=strip.point(.5*strip.length_m),beside=strip.point(.5*strip.length_m,strip.width_m);
+        require(t.soil(middle.lat,middle.lon)==Soil::paved && t.soil(beside.lat,beside.lon)!=Soil::paved,"runway edge");
+        require(t.soil(27.84,117.73)==Soil::forest,"Wuyi woodland");
+        require(t.soil(25.047,121.517)==Soil::built,"Taipei streets");
+        require(t.soil(10.,100.)==Soil::field,"ground beyond the table");
         try { Terrain bad(std::vector<std::uint8_t>{1,2,3}); return 1; }
         catch (const std::runtime_error&) {}
     } catch (const std::exception& e) {
