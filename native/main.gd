@@ -171,6 +171,8 @@ func _ready()->void:
     auto_hour=(not script_test or arguments.has("--qa-weather")) and not quick and not Array(arguments).any(func(item):return item.begins_with("--hour="))
     if auto_hour:_local_clock()
     _loading("正在加载飞行数据")
+    RenderingServer.frame_pre_draw.connect(_step_ahead)
+    RenderingServer.frame_post_draw.connect(_collect_ahead)
     if script_test and DisplayServer.get_name()!="headless":
         RenderingServer.frame_post_draw.connect(_loading_capture)
     call_deferred("_boot")
@@ -1006,6 +1008,8 @@ func _fly(remote:bool)->void:
     flight.sound.prime_clock(runtime_speed)
     step_cost_us=0.
     accumulator=0.
+    frame_pace=0.
+    _reset_ahead()
     network_delta=0.
     network_clock=0.
     hud=OVERLAY.new()
@@ -1086,52 +1090,64 @@ func _present(dt:float,wall:float=-1.)->void:
 const LOCAL_BUDGET_US:=16000
 var step_cost_us:=0.
 # Microseconds of the last display frame, read by tests/frame_budget.gd.
-var spent:={"simulate":0,"present":0}
-# Decoder tasks own no simulator or rendering objects. Exactly one
-# thread advances the world; while it does so the previous immutable
-# snapshot can already be decoded. Commit in tick order, including events.
-static func _decode_tick(sample:Array)->void:
-    sample[6]=JSON.parse_string(sample[0])
+var spent:={"simulate":0,"present":0,"wait":0}
+# Steps for the coming frame are solved while this one is being drawn. ahead
+# counts those already in frame but not yet shown.
+const AHEAD=preload("res://step_ahead.gd")
+var stepper:=AHEAD.new()
+var ahead:=0
+var ahead_fresh:=0
+var ahead_ready:=false
+var ahead_events:Array=[]
+var frame_pace:=0.
+# Sampled axes which no step has carried yet.
+var held_axes:Dictionary={}
 
+func _reset_ahead()->void:
+    _collect_ahead()
+    ahead=0
+    ahead_fresh=0
+    ahead_ready=false
+    ahead_events=[]
+    held_axes={}
+
+# Exactly one thread advances the world. While it does so the previous
+# immutable snapshot can already be decoded. Commit in tick order, including
+# events.
 func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:int)->int:
     var frames:Array[Array]=[]
     var tasks:=PackedInt64Array()
     var threaded:=count>1 and tape.parallel_pack
-    var plain:='{"op":"frame","steps":1,"archive":true,"packedDebris":true}'
     var first_tick:=int(frame.tick)
     var fresh:=count-recorded_axes_queue.size()
     for index in fresh:
         recorded_axes_queue.append(DRIVER.recorded_axes(last_axes,axes,index,fresh))
     for sub in count:
-        var req:={"op":"frame","steps":1,"archive":true,"packedDebris":true}
-        var motion:=recorded_axes_queue[sub]
-        req.merge(motion)
         var changes:=driver.drain(first_tick+sub)
         if sub==0:changes.append_array(buttons)
-        if not changes.is_empty():req.buttons=changes
-        var sample:Array=runtime.recorded_frame(plain if motion.is_empty() and changes.is_empty() else JSON.stringify(req,"",false,true))
-        sample.append(req)
-        sample.append(null)
+        var sample:=AHEAD.solve(runtime,AHEAD.request(recorded_axes_queue[sub],changes))
         frames.append(sample)
         var last:bool=sub+1==count or Time.get_ticks_usec()-started>=budget or sample[1].is_empty()
-        var task:=-1
         if threaded and not last:
-            task=WorkerThreadPool.add_task(_decode_tick.bind(sample),true,"Flight readout")
-        if task<0:_decode_tick(sample)
-        tasks.append(task)
+            tasks.append(WorkerThreadPool.add_task(AHEAD.decode.bind(sample),true,"Flight readout"))
+        else:AHEAD.decode(sample)
         if last:break
     recorded_axes_queue=recorded_axes_queue.slice(frames.size())
-    var crossed:Array=[]
-    var failure:=""
-    for i in frames.size():
-        if tasks[i]>=0 and WorkerThreadPool.wait_for_task_completion(tasks[i])!=OK:
-            failure="记录帧解析线程异常"
-        if not failure.is_empty():continue
-        var row:Array=frames[i]
+    for task in tasks:WorkerThreadPool.wait_for_task_completion(task)
+    var crossed:=ahead_events
+    ahead_events=[]
+    var failure:=_commit_steps(frames,crossed)
+    if not failure.is_empty():
+        _fail("仿真请求失败  "+failure)
+        return 0
+    _publish_events(crossed)
+    return frames.size()
+
+func _commit_steps(frames:Array[Array],crossed:Array)->String:
+    for row in frames:
         var decoded:Variant=row[6]
         if not decoded is Dictionary or not decoded.get("ok",false) or row[2].is_empty():
-            failure=str(decoded.get("error","载荷数据不完整")) if decoded is Dictionary else "仿真响应不可读"
-            continue
+            return str(decoded.get("error","载荷数据不完整")) if decoded is Dictionary else "仿真响应不可读"
         frame=decoded
         packet=row[0]
         if frame.has("siteCount"):frame.burnSites=row[4]
@@ -1139,30 +1155,126 @@ func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:in
         meter.sample(frame)
         tape.capture(frame,packet,null,row[5],row[1],row[2])
         crossed.append_array(frame.events)
-    if not failure.is_empty():
-        _fail("仿真请求失败  "+failure)
-        return 0
-    if frames.size()>1 and crossed.size()!=frame.events.size():
-        frame.events=crossed
-        var audio_frame:=frame.duplicate()
-        audio_frame.erase("burnSites")
-        audio_frame.erase("shards")
-        packet=JSON.stringify(audio_frame,"",false,true)
-    return frames.size()
+    return ""
 
-func _local(dt:float)->void:
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
+# The picture and the sound need every event since the last frame shown.
+func _publish_events(crossed:Array)->void:
+    if crossed.size()==frame.events.size():return
+    frame.events=crossed
+    var audio_frame:=frame.duplicate()
+    audio_frame.erase("burnSites")
+    audio_frame.erase("shards")
+    packet=JSON.stringify(audio_frame,"",false,true)
+
+# Called when all scripts of this frame have finished and drawing begins.
+func _step_ahead()->void:
+    if not ahead_ready:return
+    ahead_ready=false
+    if mode!=State.LOCAL or frozen or not tape.running:return
+    # Stay short of the time the next frame will ask for. Whatever is
+    # missing then runs with the latest input.
+    var hz:=clampi(int(frame.get("hz",540)),30,720)
+    var count:=int(accumulator+.85*frame_pace*hz*runtime_speed)
+    count=mini(count,maxi(1,int(frame_pace*900000./maxf(step_cost_us,1.))))
+    if count<=0:return
+    var fresh:=maxi(0,count-recorded_axes_queue.size())
+    var axes:=held_axes if not held_axes.is_empty() else last_axes
+    for index in fresh:
+        recorded_axes_queue.append(DRIVER.recorded_axes(last_axes,axes,index,fresh))
+    var list:Array[Dictionary]=[]
+    var tick:=int(frame.tick)
+    for sub in count:list.append(AHEAD.request(recorded_axes_queue[sub],driver.drain(tick+sub)))
+    recorded_axes_queue=recorded_axes_queue.slice(count)
+    if fresh:
+        last_axes=axes
+        held_axes={}
+    ahead_fresh=fresh
+    if not stepper.launch(runtime,list):
+        # No thread to be had. Solve here, the inputs are already taken.
+        for req in list:
+            var sample:=AHEAD.solve(runtime,req)
+            AHEAD.decode(sample)
+            _take_ahead([sample])
+
+func _collect_ahead()->void:
+    spent.wait=0
+    if not stepper.out:return
+    var began:=Time.get_ticks_usec()
+    var rows:=stepper.collect()
+    spent.wait=Time.get_ticks_usec()-began
+    _take_ahead(rows)
+
+func _take_ahead(rows:Array[Array])->void:
+    ahead+=rows.size()
+    var failure:=_commit_steps(rows,ahead_events)
+    if not failure.is_empty():_fail.call_deferred("仿真请求失败  "+failure)
+
+# Bring the world up to this display frame. Returns the ticks to show, none
+# while slow motion spans several display frames, or -1 after a failure.
+func _advance(dt:float,sim_hz:int)->int:
     var inv_hz:=1./float(sim_hz)
     # Preserve short stalls as debt. Dropping everything over a 16 ms
     # estimate made 1x impossible at low display FPS, even with spare CPU.
     # Cap the recovery interval after an OS sleep and keep whole physics
     # ticks at every speed. A visual frame still has a hard latency bound.
     var wanted:=maxf(0.,dt)*sim_hz
-    var prior:=float(frame.tick)+accumulator
+    var shown_tick:=float(frame.tick)-ahead
+    var prior:=shown_tick+accumulator
     var received:=Time.get_ticks_usec()
     accumulator=minf(accumulator+wanted*runtime_speed,ceil(.2*sim_hz))
-    driver.stamp_buttons(prior,float(frame.tick)+accumulator,received-roundi(dt*1000000.),received)
-    var steps:=int(accumulator)
+    driver.stamp_buttons(prior,shown_tick+accumulator,received-roundi(dt*1000000.),received)
+    frame_pace=dt if frame_pace<=0. else minf(dt,lerpf(frame_pace,dt,.2))
+    ahead_ready=tape.running and tape.parallel_pack
+    # Steps solved during the last picture already belong to this frame.
+    var steps:=maxi(0,int(accumulator)-ahead)
+    if steps+ahead==0:return 0
+    var catch_up:=maxf(0.,(steps+ahead-wanted*runtime_speed)*step_cost_us)
+    var budget:=int(clampf(maxf(LOCAL_BUDGET_US,dt*790000.)+catch_up*.45,
+        LOCAL_BUDGET_US,36000.)*maxf(runtime_speed,1.))
+    var started:=Time.get_ticks_usec()
+    # Previously scheduled samples survive a short recording budget.
+    # A held lever must not advance twice while the simulation catches up.
+    var fresh:=maxi(0,steps-recorded_axes_queue.size())
+    var axes:=driver.sample((fresh+ahead_fresh)*inv_hz) if fresh+ahead_fresh else last_axes
+    # A short press must reach a step even if no step carried its sample.
+    for key in ["center","trigger","cannon"]:
+        if held_axes.get(key,false):axes[key]=true
+    driver.stamp_buttons(prior,shown_tick+accumulator,received-roundi(dt*1000000.),received)
+    var buttons:=[] if tape.running else driver.drain(int(frame.tick),steps)
+    if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
+        buttons.append(["look_az",rad_to_deg(-flight.camera.azimuth)])
+        buttons.append(["look_el",rad_to_deg(flight.camera.elevation)])
+    if not tape.running:
+        var req:={"op":"frame","steps":steps,"axes":axes,"buttons":buttons}
+        if not last_axes.is_empty():req["prevAxes"]=last_axes
+        if not _read(req):return -1
+        meter.sample(frame)
+        ahead_events=[]
+    elif steps>0:
+        steps=_record_steps(steps,axes,buttons,started,budget)
+        if steps==0:return -1
+    else:
+        _publish_events(ahead_events)
+        ahead_events=[]
+    var elapsed:=Time.get_ticks_usec()-started
+    var solved:=steps
+    steps+=ahead
+    accumulator-=steps
+    var cost:=float(elapsed+(stepper.elapsed_us if ahead else 0))/steps
+    step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
+    if fresh and solved:
+        last_axes=axes.duplicate()
+        held_axes={}
+    elif ahead_fresh:held_axes=axes.duplicate()
+    ahead=0
+    ahead_fresh=0
+    spent.simulate=elapsed
+    return steps
+
+func _local(dt:float)->void:
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
+    var steps:=_advance(dt,sim_hz)
+    if steps<0:return
     if steps==0:
         # Even a 1/32-speed tick may span multiple display frames.
         flight.camera.pan_head=driver.down("pan_head")
@@ -1173,38 +1285,12 @@ func _local(dt:float)->void:
         flight.sound.advance_clock(0.,dt,runtime_speed,sim_hz)
         hud.apps.rate_sample(dt,0.,runtime_speed)
         return
-    var catch_up:=maxf(0.,(steps-wanted*runtime_speed)*step_cost_us)
-    var budget:=int(clampf(maxf(LOCAL_BUDGET_US,dt*790000.)+catch_up*.45,
-        LOCAL_BUDGET_US,36000.)*maxf(runtime_speed,1.))
-    var started:=Time.get_ticks_usec()
-    # Previously scheduled samples survive a short recording budget.
-    # A held lever must not advance twice while the simulation catches up.
-    var fresh:=maxi(0,steps-recorded_axes_queue.size())
-    var axes:=driver.sample(fresh*inv_hz) if fresh else last_axes
-    driver.stamp_buttons(prior,float(frame.tick)+accumulator,received-roundi(dt*1000000.),received)
-    var buttons:=[] if tape.running else driver.drain(int(frame.tick),steps)
-    if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
-        buttons.append(["look_az",rad_to_deg(-flight.camera.azimuth)])
-        buttons.append(["look_el",rad_to_deg(flight.camera.elevation)])
-    if not tape.running:
-        var req:={"op":"frame","steps":steps,"axes":axes,"buttons":buttons}
-        if not last_axes.is_empty():req["prevAxes"]=last_axes
-        if not _read(req):return
-        meter.sample(frame)
-    else:
-        steps=_record_steps(steps,axes,buttons,started,budget)
-        if steps==0:return
-    accumulator-=steps
-    flight.sound.advance_clock(steps*inv_hz,dt,runtime_speed,sim_hz)
-    hud.apps.rate_sample(dt,steps*inv_hz,runtime_speed)
-    var elapsed:=Time.get_ticks_usec()-started
-    var cost:=float(elapsed)/steps
-    step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
-    last_axes=axes.duplicate()
-    if is_instance_valid(monitor):monitor.sample_simulation(elapsed,steps,sim_hz,frame)
-    spent.simulate=elapsed
+    var span:=steps/float(sim_hz)
+    flight.sound.advance_clock(span,dt,runtime_speed,sim_hz)
+    hud.apps.rate_sample(dt,span,runtime_speed)
+    if is_instance_valid(monitor):monitor.sample_simulation(spent.simulate+spent.wait,steps,sim_hz,frame)
     var shown:=Time.get_ticks_usec()
-    _present(steps*inv_hz,dt)
+    _present(span,dt)
     spent.present=Time.get_ticks_usec()-shown
 
 func _roster_observer(group:Array)->void:
@@ -2098,6 +2184,7 @@ func _quit(status:int=0)->void:
     get_tree().quit(status)
 
 func _exit_tree()->void:
+    stepper.close()
     tape.finish()
     if earth_thread!=null and earth_thread.is_started():earth_thread.wait_to_finish()
     if is_instance_valid(decoder):decoder.free()

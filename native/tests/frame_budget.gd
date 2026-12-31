@@ -1,16 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends SceneTree
 ## Where the time of one display frame goes during an ordinary local flight:
-## frame interval, simulator and recorder, scene update, render submission
-## and GPU. Opens the game itself with the default plan.
+## frame interval, simulator and recorder, scene update, all scripts and
+## canvas callbacks together, drawing on the main thread with the render
+## submission inside it, and GPU. What is left of the interval lies between
+## the end of drawing and the next frame. Opens the game itself with the
+## default plan.
 ##   BUDGET_AIRCRAFT  type to fly, B737-800 by default
 ##   BUDGET_PLAN      further plan entries as a JSON object
 ##   BUDGET_SECONDS   length of the measurement, 12 by default
 ##   BUDGET_VIEW      camera view passed to the scene, -1 keeps the default
+##   BUDGET_HOLD      seconds to keep flying after the figures, for a profiler
 ##   BUDGET_OUT       optional picture at the end
 const REG=preload("res://components/registry.gd")
 var rows:Array[PackedFloat64Array]=[]
-const NAMES:=["interval","simulate","present","submit","gpu","ratio"]
+const NAMES:=["interval","simulate","wait","present","scripts","draw","submit","gpu","ratio"]
+var began:=0
+var drawing:=0
+var scripts_us:=0
+var draw_us:=0
 
 func _initialize()->void:run()
 
@@ -56,6 +64,13 @@ func run()->void:
     for rid in targets:RenderingServer.viewport_set_measure_render_time(rid,true)
     var length:=float(OS.get_environment("BUDGET_SECONDS"))
     if length<=0.:length=12.
+    process_frame.connect(func()->void:began=Time.get_ticks_usec())
+    RenderingServer.frame_pre_draw.connect(func()->void:
+        drawing=Time.get_ticks_usec()
+        scripts_us=drawing-began)
+    RenderingServer.frame_post_draw.connect(func()->void:draw_us=Time.get_ticks_usec()-drawing)
+    await process_frame
+    await process_frame
     print("BUDGET start pid ",OS.get_process_id())
     var from:=Time.get_ticks_usec()
     var last:=from
@@ -70,7 +85,7 @@ func run()->void:
             submit+=RenderingServer.viewport_get_measured_render_time_cpu(rid)
         var done:=int(game.frame.tick)-tick
         tick=int(game.frame.tick)
-        rows.append(PackedFloat64Array([(now-last)*.001,game.spent.simulate*.001,game.spent.present*.001,submit,gpu,
+        rows.append(PackedFloat64Array([(now-last)*.001,game.spent.simulate*.001,game.spent.get("wait",0)*.001,game.spent.present*.001,scripts_us*.001,draw_us*.001,submit,gpu,
             done/float(game.frame.hz)/maxf(1.e-6,(now-last)*1.e-6)]))
         last=now
     var line:="BUDGET %s %dx%d frames %d"%[plan.aircraft,root.size.x,root.size.y,rows.size()]
@@ -84,6 +99,10 @@ func run()->void:
         line+=" | %s mean %.2f p50 %.2f p95 %.2f p99 %.2f"%[NAMES[i],total/rows.size(),column[rows.size()/2],
             column[int(rows.size()*.95)],column[int(rows.size()*.99)]]
     print(line)
+    # A sampling profiler stops the process again and again. Give it time of
+    # its own, after the figures above.
+    var hold:=Time.get_ticks_msec()+int(1000.*float(OS.get_environment("BUDGET_HOLD")))
+    while Time.get_ticks_msec()<hold:await process_frame
     var out:=OS.get_environment("BUDGET_OUT")
     if not out.is_empty():
         await RenderingServer.frame_post_draw

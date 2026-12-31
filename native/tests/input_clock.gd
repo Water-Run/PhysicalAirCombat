@@ -73,6 +73,73 @@ func verify(game:Node)->bool:
             return false
     return true
 
+# Steps solved during drawing alternate with steps on the main thread. The
+# tape must hold every tick once, every press once, and replay to the same
+# state. Uneven frame times and slow motion leave frames with no step of
+# their own.
+func verify_ahead(game:Node)->bool:
+    var tape=game.tape
+    var driver:Node=game.driver
+    if not tape.begin(CFG,"clock-check",false,"user://clock-validation","",HZ):return false
+    var begin:={"op":"start","config":CFG}
+    var text:String=game.runtime.exchange(JSON.stringify(begin))
+    game.frame=JSON.parse_string(text)
+    tape.capture(game.frame,text,game.runtime,begin)
+    tape.parallel_pack=true
+    game.mode=game.State.LOCAL
+    game.run_config=CFG.duplicate()
+    game.last_axes={}
+    game.recorded_axes_queue.clear()
+    game.accumulator=0.
+    game.frame_pace=0.
+    game._reset_ahead()
+    driver.start(game.frame.state)
+    var presses:=0
+    var early:=0
+    var alone:=0
+    var time:=0.
+    var last:=0
+    for i in 90:
+        var dt:float=[.0083,.0083,.0167,.0041,.031,.0083][i%6]*(1. if i<70 else .1)
+        game.runtime_speed=1. if i<60 or i>=70 else .125
+        time+=dt*game.runtime_speed
+        driver.hotas.normalized={"roll":.4*sin(i*.21),"pitch":.3*cos(i*.13),"throttle":.7}
+        if i%9==4:
+            driver.order("airbrake",float(presses%2==0))
+            presses+=1
+        var shown:int=game._advance(dt,HZ)
+        if shown<0:return false
+        if shown>0 and game.spent.simulate<0:return false
+        game._step_ahead()
+        game._collect_ahead()
+        if game.ahead>0:early+=1
+        if game.ahead>0 and int(game.accumulator)<game.ahead:alone+=1
+        var tick:=int(game.frame.tick)
+        if tick<last or absf(tick-time*HZ)>22.:
+            push_error("frame %d reached tick %d at %.4f s"%[i,tick,time])
+            return false
+        last=tick
+    game._reset_ahead()
+    tape.finish()
+    if early<40 or not tape.error.is_empty() or not tape.load_index(tape.path) or tape.index.size()!=last+1:
+        push_error("tape holds %d rows for tick %d, %d early batches %s"%[tape.index.size(),last,early,tape.error])
+        return false
+    var sent:=0
+    game.runtime.exchange(JSON.stringify({"op":"start","config":tape.rerun_config()}))
+    for i in range(1,last+1):
+        var row:Dictionary=tape.result(i)
+        if int(row.frame.tick)!=i:return false
+        sent+=row.input.get("buttons",[]).filter(func(item):return item[0]=="airbrake").size()
+        var fresh:=TAPE.rerun_step(game.runtime,row)
+        if not fresh.get("ok",false) or review(fresh)!=review(row.frame) or fresh.events!=row.frame.events:
+            push_error("early steps replay differently at %d"%i)
+            return false
+    if sent!=presses:
+        push_error("%d of %d presses recorded"%[sent,presses])
+        return false
+    print("Early steps ",early," batches, ",last," ticks, ",presses," presses replayed")
+    return true
+
 func adopt_children(node:Node)->void:
     # The disconnected test scene never calls _ready to parent its
     # controls. Give every owned child a lifetime before using the recorder.
@@ -88,7 +155,8 @@ func _initialize()->void:
     game.runtime=ClassDB.instantiate("FlightRuntime")
     adopt_children(game)
     var ok:=game.runtime!=null and bool(game.runtime.open(ProjectSettings.globalize_path("res://../data")))
-    if ok:ok=verify(game)
+    if ok:ok=verify(game) and verify_ahead(game)
+    game.stepper.close()
     game.tape.finish()
     if game.runtime!=null:game.runtime.close()
     game.free()
