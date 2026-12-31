@@ -62,8 +62,8 @@ F-15C,inlet,type,二元外压式，三段可调斜板，唇口绕下缘铰链转
 F-15C,inlet,moving_parts,唇口与第三斜板随马赫数和迎角转动,,published,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#level=cowl(f.alpha_deg); src/systems.cpp#wedge=intake::lookup(intake::eagle_ramp_deg,取试飞记录的自动位置，图上读数
 F-15C,inlet,ramp_schedule,马赫 1.25 时 10.5°，1.57 时 13.7°，1.8 时 17.4°，2.0 时 19°，2.2 时 22.5°，2.5 时 26°,,published,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#eagle_ramp_deg,第三斜板角，图 53–81 与试验点列表读数，中间线性
 F-15C,inlet,cowl_schedule,亚音速 3.5°+1.67×迎角，限于 −1°–7°。马赫 1.5 时 −1.4°，2.5 时 −4°,,fitted,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,include/aircombat/inlet.hpp#eagle_cowl_deg,按试验点列出的唇口角拟合
-F-15C,inlet,actuator_rate,1.24,行程/s,fitted,程序内拟合值,src/systems.cpp#drive*1.24,
-F-15C,inlet,ramp_rate,0.26,rad/s,fitted,程序内拟合值，没有本型资料,src/systems.cpp#drive*.26,失去液压后停在原位
+F-15C,inlet,actuator_rate,1.24,行程/s,fitted,程序内拟合值,src/systems.cpp#1.24*sound,无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
+F-15C,inlet,ramp_rate,0.26,rad/s,fitted,程序内拟合值，没有本型资料,src/systems.cpp#.26*sound,无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算。失去液压后停在原位
 F-15C,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#inlet.breathe(*intake::fit(spec_.id),四型共用的公式，由 F-15C 的试验资料导出。说明见 docs/catalog-gaps-inlet.md
 F-15C,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，换算流量取当时低压转速对应的流量，斜板与唇口按程序,,fitted,本项目约定,src/systems.cpp#inlet.breathe(*intake::fit(spec_.id),此状态系数为 1，推力表原值不变
 F-15C,inlet,design_airflow,98.43,kg/s,published,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,"include/aircombat/inlet.hpp#Fit{""F-15C""",单台海平面换算流量，217 lb/s

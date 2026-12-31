@@ -17,6 +17,17 @@ double norm(double x) { return std::clamp(x, -1., 1.); }
 double approach(double x, double target, double rate) {
     return x + std::clamp(target-x, -rate*fixed_dt, rate*fixed_dt);
 }
+// A hydraulic jack behind a control valve. Oil flow follows the root of the
+// pressure left after the load, so the speed is a result: it falls as the
+// supply sags or the air load grows and ends at zero when the jack stalls.
+// load is the share of the full stall force that opposes an increase of x.
+// Without supply the check valves hold the position.
+double jack(double x,double target,double free_rate,double supply,double load){
+    if(supply<=0.)return x;
+    const double left=std::max(0.,supply-(target>x?load:-load));
+    const double step=free_rate*std::sqrt(left)*fixed_dt;
+    return x+std::clamp(target-x,-step,step);
+}
 void enter(Powerplant& plant, EngineStage next) {
     if (plant.stage==next) return;
     plant.stage = next;
@@ -977,9 +988,12 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         inlet.ramp=approach(inlet.ramp,goal,1.31*drive);
     }else if(spec_.id=="F-15C"){
         // Cowl and third ramp follow the positions recorded in NASA flights.
-        // The cowl drops for a running engine at rest. Jack rates are fits.
-        // A lost supply leaves both where they are.
+        // The cowl drops for a running engine at rest. Free jack speeds are
+        // fits. The jacks are sized for 1.4 times the air load at the 800 kt
+        // limit (104 kPa), also a fit. Duct pressure lifts the third ramp
+        // and resists the cowl both ways.
         constexpr double top=-4.;
+        const double load=std::max(0.,f.qbar_pa)/(1.4*103700.);
         const double flight=unit(f.qbar_pa/(f.qbar_pa+2100.));
         const auto cowl=[&](double alpha){return std::lerp(7.,intake::eagle_cowl_deg(f.mach,alpha),flight);};
         const double level=cowl(f.alpha_deg),straight=cowl(0.);
@@ -988,11 +1002,11 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             auto& inlet=state_.intake[i];
             const double draw=std::lerp(unit((f.engines[i].n2-20.)/42.),1.,flight);
             const double goal=unit(draw*(level-top)*rad/eagle::cowl_travel);
-            const double drive=unit((state_.hydraulic[i]-.08)/.73)*unit(damage.engine_health[i]);
-            inlet.ramp=approach(inlet.ramp,goal,drive*1.24);
+            const double supply=unit((state_.hydraulic[i]-.08)/.73),sound=unit(damage.engine_health[i]);
+            inlet.ramp=jack(inlet.ramp,goal,1.24*sound,supply,goal>inlet.ramp?load:-load);
             auto& third=inlet.angle[0];
             if(third<=0.)third=wedge;
-            third=approach(third,wedge,drive*.26);
+            third=jack(third,wedge,.26*sound,supply,load);
             inlet.breathe(*intake::fit(spec_.id),f,i,top+inlet.ramp*eagle::cowl_travel/rad,third/rad,straight,wedge/rad,
                           state_.engines[i],state_.controls.engines[i]);
         }

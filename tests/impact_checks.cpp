@@ -110,10 +110,12 @@ void connected_pieces(Terrain& atlas){
     }
     // Find the first connected material by state, not a particular tick.
     // Fly the mirror case too. Which wing keeps a sheet across the seam
-    // depends on the ribs that fail first.
+    // depends on the ribs that fail first: about six crashes in ten leave
+    // one, so two crashes are too few to look at.
     int largest=0;
     bool across=false;
-    for(double bank:{46.,-46.}){
+    for(double bank:{46.,-46.,38.,-38.,30.,-30.}){
+        if(across)break;
         Mission m;m.aircraft="J-12";m.physics_hz=360;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
         m.test.kind=TestConditions::Kind::flight;
         m.test.height=26.;m.test.speed=142.;m.test.sink=23.;m.test.bank=bank;m.test.pitch=-13.;
