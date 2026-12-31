@@ -168,6 +168,10 @@ struct Airframe {
     double pressure_volume_m3=0.;
     // Certified masses that size the wing. Zero keeps the older reference.
     double design_mass_kg=0.,zero_fuel_kg=0.;
+    // Empty mass centre, metres aft of the model origin.
+    double mass_x_m=0.;
+    // Part of the weight on the nose leg when standing on three supports.
+    double nose_load(double centre_m)const{return (main_x_m-centre_m)/(main_x_m-nose_x_m);}
     double static_compression(double mass_kg)const{
         return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
     }

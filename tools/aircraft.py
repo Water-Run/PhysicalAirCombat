@@ -185,14 +185,17 @@ def airframe(name, a, legs=None):
     child(m, "wingspan", a["span_m"] * FT, "FT")
     child(m, "chord", a["chord_m"] * FT, "FT")
     child(m, "wing_incidence", 0, "DEG")
-    loc(m, (0, 0, 0), name="AERORP")
+    # The skin, stores, engines and gear share the model origin. The empty
+    # mass centre and the reference of the moment table may lie elsewhere.
+    centre = a.get("mass_x_m",0.)
+    loc(m, (a.get("aero_x_m",centre), 0, 0), name="AERORP")
     loc(m, a["eye_m"], name="EYEPOINT")
     loc(m, (0, 0, 0), name="VRP")
     balance = child(root, "mass_balance")
     for label, inertia in zip(("ixx", "iyy", "izz"), a["inertia_kg_m2"]):
         child(balance, label, inertia * FT * LBF, "SLUG*FT2")
     child(balance, "emptywt", a["mass_empty_equipped_kg"] * LB, "LBS")
-    loc(balance, (0, 0, 0), name="CG")
+    loc(balance, (centre, 0, 0), name="CG")
     # Independent station masses. Outer stations affect roll inertia more
     # strongly per kilogram and keep their own moment arm after a release.
     for i,(x,y,z) in enumerate(mass_stations(name,a)):
@@ -214,7 +217,7 @@ def airframe(name, a, legs=None):
         contacts = []
         for index,side in enumerate([0, -1, 1]):
             # A port nose contact carries part of the port-side weight.
-            share = (.5*(-nose-side*offset*main/track) if side else main)/(main-nose)
+            share = (.5*(centre-nose-side*offset*(main-centre)/track) if side else main-centre)/(main-nose)
             point = (main if side else nose, side*track if side else offset, -height)
             contacts.append((["Nose", "Left", "Right"][index],point,share,0 if side else 31,
                              ["NONE", "LEFT", "RIGHT"][index]))
@@ -684,6 +687,10 @@ def generate():
             blank=[0,.112,3,0,"{}","false","false",0]
             fit+=blank[len(fit):]
             fit+=[val(full),val(dry)]
+        if a.get("mass_x_m"):
+            blank=[0,.112,3,0,"{}","false","false",0,0,0]
+            fit+=blank[len(fit):]
+            fit.append(val(a["mass_x_m"]))
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

@@ -183,6 +183,7 @@ struct Dynamics::Impl {
         const auto& spec = airframe(setup.aircraft);
         type=&spec;
         dry_mass = spec.dry_mass;
+        cg = {0.,0.,spec.mass_x_m};
         baseline = principal = spec.inertia;
         exec.SetDebugLevel(0);
         exec.SetRootDir(SGPath(root));
@@ -202,7 +203,7 @@ struct Dynamics::Impl {
             if(leg && leg->stroke>0.){
                 // Preserve the design load and contact arm of a single
                 // equivalent reaction on a conventional tricycle strut.
-                const double nose=spec.main_x_m/(spec.main_x_m-spec.nose_x_m);
+                const double nose=spec.nose_load(spec.mass_x_m);
                 const double fraction=detailed?leg->support.spring_share:(i?.5*(1.-nose):nose);
                 const double share=(spec.dry_mass+.75*spec.fuel_capacity_kg)*fraction/count;
                 for(int k=0;k<count;++k){
