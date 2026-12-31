@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/terrain.hpp>
 #include <aircombat/airfields.hpp>
+#include <json.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,7 @@ std::span<const Runway> runways() {
 }
 
 namespace {
-constexpr int south=21, ny=8, r=900, overview_r=75;
+constexpr int r=900, overview_r=75;
 constexpr auto cells=(r+1)*(r+1);
 constexpr double rad=std::numbers::pi/180.;
 
@@ -59,19 +60,30 @@ struct Scale {
 };
 } // namespace
 
+Chart Chart::read(const std::string& definition){
+    std::ifstream file(definition);
+    if(!file)throw std::runtime_error("Missing map definition: "+definition);
+    const auto map=nlohmann::json::parse(file);
+    const auto& limits=map.contains("chart_bounds_deg")?map.at("chart_bounds_deg"):map.at("bounds_deg");
+    const Chart out{limits.at("west"),limits.at("south"),limits.at("east"),limits.at("north")};
+    if(!(out.west>=-180. && out.west<out.east && out.east<=180. &&
+         out.south>=-80. && out.south<out.north && out.north<=80.))
+        throw std::runtime_error("Invalid map limits");
+    return out;
+}
+
 // SI01 contains the same coastal triangles drawn by the client. A small
 // island can lie entirely between the samples of a 900-per-degree DEM.
 // Index each face in every 256 m cell that its projected bounds touch.
 struct Terrain::Shoreline {
-    // The islet spatial index uses a fixed 12 degree envelope. The
-    // calibration lattice follows the source ACD1 header independently.
-    static constexpr int index_west=113, index_nx=12;
+    // Both the islet index and the calibration lattice cover the atlas.
+    const int west,south,nx,ny;
     struct Face {
         std::array<float,9> v;
         std::int16_t i,j;
     };
     std::unordered_map<int,std::vector<Face>> cells;
-    std::array<bool,index_nx*ny*64> occupied{};
+    std::vector<std::uint8_t> occupied;
     double origin_lon=0.,origin_lat=0.,east=0.,north=0.,pitch=0.;
     static int key(int i,int j){return i*8192+j;}
     static int address(double x){return int(std::floor(x/256.));}
@@ -90,14 +102,15 @@ struct Terrain::Shoreline {
     // tools/shore_grades.py. Reclaimed blocks whose floors are stored near
     // sea level cannot take the usual 3 to 5 m.
     static constexpr int lowest_grade=1;
-    std::array<std::vector<Grade>,index_nx*ny> grades;
-    Shoreline()=default;
-    void read_grades(std::istream& source,std::vector<std::int16_t>& overview,int west_edge,int nx){
+    std::vector<std::vector<Grade>> grades;
+    Shoreline(int west_edge,int south_edge,int columns,int rows):west(west_edge),south(south_edge),
+        nx(columns),ny(rows),occupied(std::size_t(nx)*ny*64),grades(std::size_t(nx)*ny){}
+    void read_grades(std::istream& source,std::vector<std::int16_t>& overview){
         const auto header=read<std::array<std::uint8_t,18>>(source);
         const auto n=read32(header.data()+14);
-        if(std::memcmp(header.data(),"SG01",4) || int(read16(header.data()+4))!=west_edge ||
-           read16(header.data()+6)!=south || int(read16(header.data()+8))!=nx ||
-           read16(header.data()+10)!=ny || read16(header.data()+12)!=r ||
+        if(std::memcmp(header.data(),"SG01",4) || int(read16(header.data()+4))!=west ||
+           int(read16(header.data()+6))!=south || int(read16(header.data()+8))!=nx ||
+           int(read16(header.data()+10))!=ny || read16(header.data()+12)!=r ||
            n==0 || n>1000000)
             throw std::runtime_error("Invalid shore grade directory");
         const auto width=unsigned(nx*r+1),rows=unsigned(ny*r+1);
@@ -132,7 +145,7 @@ struct Terrain::Shoreline {
         if(source.peek()!=std::char_traits<char>::eof())
             throw std::runtime_error("Trailing shore grade data");
     }
-    explicit Shoreline(std::istream& source){
+    void read_islets(std::istream& source){
         const auto tag=read<std::array<char,4>>(source);
         const auto count=read<std::uint32_t>(source);
         pitch=read<std::uint32_t>(source);
@@ -157,10 +170,10 @@ struct Terrain::Shoreline {
                     throw std::runtime_error("Invalid island vertices");
                 const double x0=cx+std::min({v[0],v[3],v[6]}),x1=cx+std::max({v[0],v[3],v[6]});
                 const double z0=cz+std::min({v[2],v[5],v[8]}),z1=cz+std::max({v[2],v[5],v[8]});
-                auto longitude=[&](double x){return std::clamp(int((origin_lon+x/east-index_west)*8),0,index_nx*8-1);};
+                auto longitude=[&](double x){return std::clamp(int((origin_lon+x/east-west)*8),0,nx*8-1);};
                 auto latitude=[&](double z){return std::clamp(int((origin_lat-z/north-south)*8),0,ny*8-1);};
                 for(int y=latitude(z1);y<=latitude(z0);++y)
-                for(int x=longitude(x0);x<=longitude(x1);++x)occupied[y*index_nx*8+x]=true;
+                for(int x=longitude(x0);x<=longitude(x1);++x)occupied[y*nx*8+x]=1;
                 for(int x=address(x0);x<=address(x1);++x)
                 for(int z=address(z0);z<=address(z1);++z){
                     if(++inserts>2000000)throw std::runtime_error("Island index too large");
@@ -171,8 +184,8 @@ struct Terrain::Shoreline {
         if(source.peek()!=std::char_traits<char>::eof())throw std::runtime_error("Trailing island data");
     }
     double sample(double lat,double lon,double base)const{
-        if(!(lat>=south && lat<south+ny && lon>=index_west && lon<index_west+index_nx) ||
-           !occupied[int((lat-south)*8)*index_nx*8+int((lon-index_west)*8)])return base;
+        if(!(lat>=south && lat<south+ny && lon>=west && lon<west+nx) ||
+           !occupied[int((lat-south)*8)*nx*8+int((lon-west)*8)])return base;
         const double x=(lon-origin_lon)*east,z=(origin_lat-lat)*north;
         auto it=cells.find(key(address(x),address(z)));
         if(it==cells.end())return base;
@@ -194,12 +207,14 @@ struct Terrain::Shoreline {
 Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     const auto sep=path.find_last_of("/\\");
     if(sep==std::string::npos)return;
+    if(const auto map=path.substr(0,sep)+"/../strait.json";std::ifstream(map))chart_=Chart::read(map);
     const auto city=city_=path.substr(0,sep)+"/../city/";
     std::ifstream islands(city+"islets.shore",std::ios::binary);
     std::ifstream grades(city+"shore-grades.bin",std::ios::binary);
     if(islands || grades){
-        auto layer=islands?std::make_shared<Shoreline>(islands):std::make_shared<Shoreline>();
-        if(grades)layer->read_grades(grades,coarse_,west_,nx_);
+        auto layer=std::make_shared<Shoreline>(west_,south_,nx_,ny_);
+        if(islands)layer->read_islets(islands);
+        if(grades)layer->read_grades(grades,coarse_);
         shoreline_=std::move(layer);
     }
     const auto apron=path.substr(0,sep)+"/approach.band";
@@ -207,7 +222,7 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
         margin_=read_file(apron);
         const auto* b=margin_.data();
         const auto rows=int(read16(b+10));
-        if(std::memcmp(b,"NB01",4) || int(read16(b+4))!=west_ || read16(b+6)!=south+ny ||
+        if(std::memcmp(b,"NB01",4) || int(read16(b+4))!=west_ || int(read16(b+6))!=south_+ny_ ||
            int(read16(b+8))!=nx_ || rows<12 || rows>r || rows%(r/overview_r) ||
            read16(b+12)!=r || read16(b+14)!=overview_r)
             throw std::runtime_error("Invalid approach terrain header");
@@ -247,7 +262,7 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     inland_w_=w;inland_h_=h;
     inland_west_=west_deg;inland_north_=north_deg;inland_step_=step_deg;
     if(indexed){
-        if(w>(wide?73728U:65535U) || h>65535 || bytes<36+4*(h+1) || (bytes-36)%4)
+        if(w>(wide?131072U:65535U) || h>65535 || bytes<36+4*(h+1) || (bytes-36)%4)
             throw std::runtime_error("Invalid water interval directory");
         const auto directory_bytes=4*(h+1);
         const auto edge_bytes=bytes-36-directory_bytes;
@@ -307,17 +322,21 @@ Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {
     const auto* a = atlas_.data();
     if(atlas_.size()<16)throw std::runtime_error("Truncated ACD1 header");
     west_=int(read16(a+4));
+    south_=int(read16(a+6));
     nx_=int(read16(a+8));
-    if(!((west_==115 && nx_==10) || (west_==113 && nx_==12)))
+    ny_=int(read16(a+10));
+    if(west_>179 || south_>79 || nx_<1 || nx_>24 || ny_<1 || ny_>16)
         throw std::runtime_error("Unsupported ACD1 extent");
-    const unsigned grid_offset=16+4*(nx_*ny+1);
-    const int grid_length=(nx_*overview_r+1)*(ny*overview_r+1);
+    // An atlas without a map definition beside it is published in full,
+    // apart from the padded first degree of the 113 E edition.
+    chart_={west_==113?113.75:double(west_),double(south_),double(west_+nx_),double(south_+ny_)};
+    const unsigned grid_offset=16+4*(nx_*ny_+1);
+    const int grid_length=(nx_*overview_r+1)*(ny_*overview_r+1);
     if (atlas_.size()<grid_offset+grid_length*2 ||
-        std::memcmp(a,"ACD1",4) || read16(a+6)!=south ||
-        read16(a+10)!=ny || read16(a+12)!=r || read16(a+14)!=overview_r ||
+        std::memcmp(a,"ACD1",4) || read16(a+12)!=r || read16(a+14)!=overview_r ||
         read32(a+16)!=grid_offset+grid_length*2 || read32(a+grid_offset-4)!=atlas_.size())
         throw std::runtime_error("Invalid ACD1 atlas header");
-    for (int i=0; i<nx_*ny; ++i)
+    for (int i=0; i<nx_*ny_; ++i)
         if (read32(a+16+i*4) >= read32(a+20+i*4))
             throw std::runtime_error("Invalid terrain directory");
     coarse_.resize(grid_length);
@@ -345,9 +364,9 @@ void Terrain::decode(int tile,std::vector<std::int16_t>& height) const {
     height.resize(cells);
     // Keep a single LRU for both the regular tiles and the northern
     // approach apron. The chart and SG01 indices refer to regular tiles.
-    const bool beyond=tile>=nx_*ny;
+    const bool beyond=tile>=nx_*ny_;
     const auto* data=beyond?margin_.data():atlas_.data();
-    const int index=beyond?tile-nx_*ny:tile;
+    const int index=beyond?tile-nx_*ny_:tile;
     auto pos=read32(data+16+index*4);
     const auto end=read32(data+20+index*4);
     int value=0, idx=0;
@@ -382,12 +401,12 @@ void Terrain::decode(int tile,std::vector<std::int16_t>& height) const {
 }
 
 bool Terrain::contains(double lat, double lon) const noexcept {
-    return lat>=south && lat<north_limit() && lon>=west_ && lon<west_+nx_;
+    return lat>=south_ && lat<north_limit() && lon>=west_ && lon<west_+nx_;
 }
 
 double Terrain::elevation(double lat,double lon) {
     if(!contains(lat,lon)) return -6;
-    const double x=lon-west_, y=lat-south;
+    const double x=lon-west_, y=lat-south_;
     const int i=int(x), j=int(y);
     const double base=interpolate(load(j*nx_+i).height.data(), r,r,(x-i)*r,(y-j)*r);
     return shoreline_ ? shoreline_->sample(lat,lon,base) : base;
@@ -395,18 +414,18 @@ double Terrain::elevation(double lat,double lon) {
 double Terrain::surface(double lat,double lon) { return std::max(0.,elevation(lat,lon)); }
 double Terrain::overview(double lat,double lon) const {
     if(!contains(lat,lon)) return -6;
-    return interpolate(coarse_.data(),nx_*overview_r,ny*overview_r+margin_rows_/(r/overview_r),(lon-west_)*overview_r,(lat-south)*overview_r);
+    return interpolate(coarse_.data(),nx_*overview_r,ny_*overview_r+margin_rows_/(r/overview_r),(lon-west_)*overview_r,(lat-south_)*overview_r);
 }
 std::vector<float> Terrain::region(int left,int bottom,int width,int height) const {
     if(width<1 || height<1 || width>4 || height>4 || left<west_-5 || left>west_+nx_+5 ||
-            bottom<south-5 || bottom>south+ny+5)
+            bottom<south_-5 || bottom>south_+ny_+5)
         throw std::invalid_argument("Invalid terrain region");
     const int stride=r*width+1;
     std::vector<float> out(std::size_t(stride)*(r*height+1),-6.f);
     std::vector<std::int16_t> page;
     for(int j=0;j<height;++j)for(int i=0;i<width;++i) {
-        const int x=left-west_+i,y=bottom-south+j;
-        if(x<0 || x>=nx_ || y<0 || y>=ny+(margin_rows_>0))continue;
+        const int x=left-west_+i,y=bottom-south_+j;
+        if(x<0 || x>=nx_ || y<0 || y>=ny_+(margin_rows_>0))continue;
         decode(x+y*nx_,page);
         for(int k=0;k<=r;++k) {
             const auto* first=page.data()+k*(r+1);
@@ -416,7 +435,7 @@ std::vector<float> Terrain::region(int left,int bottom,int width,int height) con
     return out;
 }
 std::vector<float> Terrain::coarse(bool include_margin)const{
-    const auto count=include_margin?coarse_.size():std::size_t((nx_*overview_r+1)*(ny*overview_r+1));
+    const auto count=include_margin?coarse_.size():std::size_t((nx_*overview_r+1)*(ny_*overview_r+1));
     return std::vector<float>(coarse_.begin(),coarse_.begin()+count);
 }
 

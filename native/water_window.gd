@@ -3,12 +3,10 @@ extends RefCounted
 ## Full-resolution WT02/WT03 contact columns for the same 3 x 3 eighth-degree
 ## window as the street mask. Read only intersecting rows. A blank strip
 ## at an atlas edge is dry here; sea level is a separate terrain signal.
-const ROWS:=49152
 const RATE:=6144
 const EDGE:=RATE/8
 const WIDTH:=EDGE*3
 const HEADER:=36
-const TABLE_END:=HEADER+4*(ROWS+1)
 
 static func read(path:String,tile:Vector2i)->Image:
     var stream:=FileAccess.open(path,FileAccess.READ)
@@ -18,13 +16,16 @@ static func read(path:String,tile:Vector2i)->Image:
     var wide:=tag=="WT03"
     var stride:=4 if wide else 2
     var columns:=stream.get_32()
-    var west:=113 if wide else 115
-    if columns!=(125-west)*RATE or stream.get_32()!=ROWS:return null
-    if stream.get_double()!=float(west) or stream.get_double()!=29. or stream.get_double()!=float(RATE):return null
+    var rows:=stream.get_32()
+    var west:=roundi(stream.get_double())
+    var north:=roundi(stream.get_double())
+    if stream.get_double()!=float(RATE) or columns<RATE or columns%RATE or rows<RATE or rows%RATE:return null
+    if columns>24*RATE or rows>16*RATE:return null
+    var table_end:=HEADER+4*(rows+1)
     var x0:=(tile.x-west*8)*EDGE
-    var y0:=(29*8-tile.y-3)*EDGE
+    var y0:=(north*8-tile.y-3)*EDGE
     var top:=maxi(0,y0)
-    var end:=mini(ROWS,y0+WIDTH)
+    var end:=mini(rows,y0+WIDTH)
     var img:=Image.create_empty(WIDTH,WIDTH,false,Image.FORMAT_R8)
     img.fill(Color.BLACK)
     if top>=end or x0>=columns or x0+WIDTH<=0:return img
@@ -33,9 +34,9 @@ static func read(path:String,tile:Vector2i)->Image:
     if index.size()!=end-top+1:return null
     var first:=index[0]
     var last:=index[-1]
-    if first<0 or first%2 or last<first or TABLE_END+last*stride>stream.get_length():return null
+    if first<0 or first%2 or last<first or table_end+last*stride>stream.get_length():return null
     if last-first>columns*(end-top):return null
-    stream.seek(TABLE_END+first*stride)
+    stream.seek(table_end+first*stride)
     var spans:=stream.get_buffer((last-first)*stride)
     if spans.size()!=(last-first)*stride:return null
     for j in end-top:

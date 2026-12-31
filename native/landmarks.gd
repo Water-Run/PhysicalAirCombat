@@ -12,8 +12,11 @@ var crossfade:=ShaderMaterial.new()
 var handover:Dictionary={}
 var last_eye:=Vector3.INF
 var replacements:Dictionary={}
-var archive:=""
-var housing:=""
+const SHARDS=preload("res://shards.gd")
+# Model archives in shard order. Offsets in the index refer to one of them.
+var archive:=PackedStringArray()
+var housing:=PackedStringArray()
+var sizes:Dictionary={}
 var pending_jobs:Dictionary={}
 var rejected:Dictionary={}
 var nearby:Dictionary={}
@@ -32,14 +35,11 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     if not FileAccess.file_exists(path):return true
     var book:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
     if not book is Dictionary or book.get("format",0)!=1:return false
-    archive=root+"/city/landmarks.lmk"
-    var stream:=FileAccess.open(archive,FileAccess.READ)
-    if not stream or stream.get_length()!=int(book.bytes) or stream.get_buffer(4).get_string_from_ascii()!="LM01":return false
-    var housing_size:=int(book.get("housing_bytes",0))
-    if housing_size>0:
-        housing=root+"/city/communities.lmk"
-        var dwellings:=FileAccess.open(housing,FileAccess.READ)
-        if not dwellings or dwellings.get_length()!=housing_size or dwellings.get_buffer(4).get_string_from_ascii()!="CH01":return false
+    archive=_archives(root+"/city/landmarks.lmk","LM01",int(book.get("bytes",-1)))
+    if archive.is_empty():return false
+    if book.sites.any(func(site):return site.get("housing",false)):
+        housing=_archives(root+"/city/communities.lmk","CH01",int(book.get("housing_bytes",-1)))
+        if housing.is_empty():return false
     compact=low
     lanes=1 if compact or OS.get_processor_count()<5 else 3
     land=terrain
@@ -49,7 +49,7 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     crossfade.set_shader_parameter("grain",grain)
     replacements=book.zones
     for entry in book.sites:
-        var length:=housing_size if entry.get("housing",false) else stream.get_length()
+        var length:int=sizes.get(site_archive(entry),0)
         # The files store offsets rather than scene resource paths.
         # Reject malformed ranges before allocating decompression buffers.
         for level in ["low","high"]:
@@ -76,6 +76,21 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
                 nearby[k].append(entry)
         anchors+=1
     return true
+
+func _archives(path:String,tag:String,expected:int)->PackedStringArray:
+    var out:=PackedStringArray()
+    for row in SHARDS.list(path):
+        var stream:=FileAccess.open(row.path,FileAccess.READ)
+        var size_:int=row.bytes if row.bytes>=0 else expected
+        if stream==null or stream.get_length()!=size_ or stream.get_buffer(4).get_string_from_ascii()!=tag:return []
+        sizes[row.path]=size_
+        out.append(row.path)
+    return out
+
+func site_archive(site:Dictionary)->String:
+    var parts:=housing if site.get("housing",false) else archive
+    var index:=int(site.get("housing_part" if site.get("housing",false) else "part",0))
+    return parts[index] if index>=0 and index<parts.size() else ""
 
 static func _read_array(raw:PackedByteArray,offset:int,n:int,bytes:int,shape):
     var header:=var_to_bytes(shape)
@@ -110,7 +125,7 @@ static func _prepare(file_name:String,series:Array,result:Array)->void:
 func _request(site:Dictionary,close:bool)->void:
     var slot:=[null]
     var desc:Array=site.high if close else site.low
-    var path:=housing if site.get("housing",false) else archive
+    var path:=site_archive(site)
     var task:=WorkerThreadPool.add_task(_prepare.bind(path,desc,slot),false,"Decode landmark "+str(site.key))
     pending_jobs[site.key]={"slot":slot,"id":task,"close":close,"site":site}
 

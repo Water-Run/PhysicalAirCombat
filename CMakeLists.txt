@@ -252,6 +252,11 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(landmark_checks PRIVATE aircombat_sim)
     target_include_directories(landmark_checks SYSTEM PRIVATE third_party/json)
     add_test(NAME landmark_contacts COMMAND landmark_checks ${CMAKE_CURRENT_SOURCE_DIR})
+    # Digest of the installed map as the simulation reads it. Run by hand
+    # before and after a change of storage or extent.
+    add_executable(scene_digest EXCLUDE_FROM_ALL tests/scene_digest.cpp)
+    target_link_libraries(scene_digest PRIVATE aircombat_sim)
+    target_include_directories(scene_digest SYSTEM PRIVATE third_party/json)
   endif()
 endif()
 

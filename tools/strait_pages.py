@@ -12,6 +12,8 @@ import zlib
 
 import numpy as np
 
+import shards
+
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT/"data/city"
 MAP = json.loads((ROOT/"data/strait.json").read_text("utf8"))["bounds_deg"]
@@ -57,7 +59,7 @@ class Pages:
         for frame in self.data:
             offset += len(frame)
             offsets.append(offset)
-        if offset >= 100_000_000:
+        if offset >= 100_000_000 and path.name not in shards.GRIDS:
             raise ValueError(f"Split {path.name} before distribution")
         with path.open("wb") as out:
             out.write(self.header)
@@ -69,7 +71,7 @@ class Pages:
 
 class Reader:
     def __init__(self, path):
-        self.data = path.read_bytes()
+        self.data = shards.read(path.parent, path.name)
         tag, w, s, width, height, sub, edge, channels = HEADER.unpack_from(self.data)
         if (w, s, width, height) != (WEST, SOUTH, WIDTH, HEIGHT):
             raise ValueError("Unexpected geographic extent")

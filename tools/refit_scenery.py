@@ -14,6 +14,7 @@ import struct
 import tempfile
 
 import numpy as np
+import shards
 from scipy.sparse.csgraph import connected_components
 
 import metro_batches
@@ -127,6 +128,7 @@ def refit(city,indices):
         profile["rivers"]=merge_rivers(city,city,profile["rivers"],rivers,changed,stage)
         for path in stage.iterdir():
             if path.is_file():shutil.copyfile(path,city/path.name)
+    shards.settle(city)
     profile["districts"]=sorted(set(profile["districts"]).difference(changed).union(changes))
     dump(city/"bridge-profiles.json",profile)
     metro_batches.ROOT=city

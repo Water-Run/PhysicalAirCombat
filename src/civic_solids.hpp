@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <aircombat/scenery.hpp>
+#include <aircombat/terrain.hpp>
+#include "shards.hpp"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -31,11 +33,10 @@ class CivicSolids {
     static int cell(double component) { return int(std::floor(component*16.)); }
     static int address(int x,int z) { return x*4096+z; }
 
-    void add(const Json& entry,std::ifstream* binary){
+    void add(const Json& entry,std::ifstream* binary,const Chart& chart){
         const Geo origin{entry.at("lat").get<double>(),entry.at("lon").get<double>(),
                          entry.at("base").get<double>()};
-        if(!(origin.lat>=21. && origin.lat<29. && origin.lon>=113.75 && origin.lon<125.
-                && origin.alt>=-100. && origin.alt<=6000.))
+        if(!(chart.contains(origin.lat,origin.lon) && origin.alt>=-100. && origin.alt<=6000.))
             throw std::runtime_error("Invalid landmark anchor");
         const auto n=binary?entry.at("solids").at(1).get<size_t>():entry.at("hulls").size();
         if(n>20000 || total_+n>150000)throw std::runtime_error("Too many civic solids");
@@ -98,24 +99,28 @@ class CivicSolids {
     }
 
 public:
-    Json open(const std::string& directory){
+    Json open(const std::string& directory,const Chart& chart){
         Json zones=Json::object();
         std::ifstream catalogue(directory+"landmarks.json");
         if(catalogue){
             auto doc=Json::parse(catalogue);
-            std::ifstream stream(directory+"landmarks.lmk",std::ios::binary|std::ios::ate);
-            std::array<char,4> label{};
-            if(doc.at("format")!=1 || !stream || stream.tellg()!=doc.at("bytes").get<std::streamoff>() ||
-                !stream.seekg(0).read(label.data(),4) || std::string_view(label.data(),4)!="LM01")
-                throw std::runtime_error("Invalid landmark archive");
-            for(const auto& site:doc.at("sites"))add(site,&stream);
+            if(doc.at("format")!=1)throw std::runtime_error("Invalid landmark archive");
+            // A site names its shard. The undivided archive has no parts.
+            std::vector<std::ifstream> parts;
+            for(const auto& path:shard_paths(directory,"landmarks.lmk")){
+                auto& stream=parts.emplace_back(path,std::ios::binary);
+                std::array<char,4> label{};
+                if(!stream.read(label.data(),4) || std::string_view(label.data(),4)!="LM01")
+                    throw std::runtime_error("Invalid landmark archive");
+            }
+            for(const auto& site:doc.at("sites"))add(site,&parts.at(site.value("part",0U)),chart);
             zones=std::move(doc.at("zones"));
         }
         std::ifstream bridges(directory+"bridge-markers.json");
         if(bridges){
             const auto doc=Json::parse(bridges);
             if(doc.at("format")!=1)throw std::runtime_error("Invalid bridge frame inventory");
-            for(const auto& group:doc.at("sites"))add(group,nullptr);
+            for(const auto& group:doc.at("sites"))add(group,nullptr,chart);
         }
         return zones;
     }

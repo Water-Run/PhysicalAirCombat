@@ -10,6 +10,7 @@ from scipy.sparse.csgraph import connected_components
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
+import shards
 from road_levels import spans,json_at
 from road_corridors import GRID,offsets
 from road_rivers import terrain
@@ -45,7 +46,7 @@ def roads(windows):
 
 def rail(windows):
     groups=[]
-    with (CITY/"railways.rls").open("rb") as file:
+    with shards.stream(CITY,"railways.rls") as file:
         _,n=struct.unpack("<4sI",file.read(8))
         for k in range(n):
             x,z,flags,num=struct.unpack("<iiII",file.read(16))

@@ -78,7 +78,7 @@ void read_stations(const json& j,Configuration& m){
     if(j.contains("externalFuel"))m.external_fuel=scalar(j.at("externalFuel"),0.,1.);
 }
 
-Mission parse_mission(const json& j) {
+Mission parse_mission(const json& j,const Chart& chart) {
     if(!j.is_object()) throw std::invalid_argument("Expected mission settings");
     Mission m;
     m.scenario=Scenario(optional_index(j,"scenario",0,int(Scenario::acm)));
@@ -212,7 +212,8 @@ Mission parse_mission(const json& j) {
                 throw std::invalid_argument("A map start requires a complete position");
             // departure() tests the actual heading, speed and lateral clearance.
             // A fixed degree inset rejected inward flights near the chart edge.
-            start.location=Geo{scalar(it->at("latitude"),21.,29.),scalar(it->at("longitude"),113.75,125.),0.};
+            start.location=Geo{scalar(it->at("latitude"),chart.south,chart.north),
+                               scalar(it->at("longitude"),chart.west,chart.east),0.};
             start.heading=scalar(it->value("heading",0.),0.,360.);
             start.sea_level=it->value("seaLevel",false);
             start.fixed_altitude=it->value("fixedAltitude",true);
@@ -1365,7 +1366,7 @@ struct Session {
 
     json exercise(const json& request){
         if(request.contains("config")){
-            const auto m=parse_mission(request.at("config"));
+            const auto m=parse_mission(request.at("config"),terrain.chart());
             Start s;
             s.aircraft=m.aircraft;s.fuel=m.fuel;s.starting_power=0.;
             s.airborne=!request.value("parked",false);
@@ -1552,7 +1553,7 @@ struct Session {
         if(op=="stand"){reference.clear();return exercise(request);}
         if(op=="engine_bench")return engine_bench(request);
         if(op=="trial_path"){
-            const auto m=parse_mission(request.at("config"));
+            const auto m=parse_mission(request.at("config"),terrain.chart());
             const auto path=m.test.path(airframe(m.aircraft));
             json result={{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
                          {"duration",path.duration},{"model",int(path.model)}};
@@ -1577,7 +1578,7 @@ struct Session {
             return result;
         }
         if(op=="loadout"){
-            auto m=parse_mission(request.at("config"));
+            auto m=parse_mission(request.at("config"),terrain.chart());
             const auto& spec=airframe(m.aircraft);
             Avionics v;
             v.set_loadout(m,spec);
@@ -1609,7 +1610,7 @@ struct Session {
                     {"wingTanks",{int(m.wing_tanks[0]),int(m.wing_tanks[1])}},{"storesCd",v.drag(spec)}};
         }
         if(op=="departure"){
-            const auto m=parse_mission(request.at("config"));
+            const auto m=parse_mission(request.at("config"),terrain.chart());
             const bool trial=m.test.kind!=TestConditions::Kind::off;
             const bool placed=!trial && m.airborne && m.airborne->location.has_value();
             const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
@@ -1661,7 +1662,7 @@ struct Session {
                     {"trialStores",std::move(trial_stores)}};
         }
         if(op=="start"){
-            auto m=parse_mission(request.at("config"));
+            auto m=parse_mission(request.at("config"),terrain.chart());
             set_physics_hz(m.physics_hz);
             const bool measured=rehearse(m,request.at("config"));
             if(!measured)reference.clear();

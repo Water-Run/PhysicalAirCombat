@@ -131,7 +131,7 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
         // In a trial the map supplies origin and bearing only. Preserve the
         // requested AGL, including the low entries that intentionally touch.
         Geo p=placed?*m.airborne->location:m.test.sea?Geo{24.,120.,0.}:field.point(240.);
-        if(!ground.contains(p.lat,p.lon) || p.lon<ground.chart_west() || p.lat>=29.)
+        if(!ground.chart().contains(p.lat,p.lon))
             throw std::invalid_argument("Trial origin outside map");
         const double site=ground.surface(p.lat,p.lon);
         if(m.test.sea && site>0. && !ground.river(p.lat,p.lon))
@@ -179,7 +179,7 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
         for(int side=-n;side<=n;++side){
             const double y=radius*side/n;
             const auto q=offset(p,{sn*x+cs*y,cs*x-sn*y,0.});
-            if(placed && (q.lat<21. || q.lat>=29. || q.lon<ground.chart_west() || q.lon>=125.))
+            if(placed && !ground.chart().contains(q.lat,q.lon))
                 throw std::invalid_argument("Initial flight path leaves map");
             const double msl=ground.surface(q.lat,q.lon);
             if(landing){
@@ -343,8 +343,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                 const double height=origin.alt+.5*delta.y;
                 const auto position=Vec{delta.x*east/(east+height),delta.y,
                                         delta.z*north/(north+height)}.added_to(origin);
-                if(map_start && (!ground.contains(position.lat,position.lon) ||
-                   position.lon<ground.chart_west() || position.lat>=29.))
+                if(map_start && !ground.chart().contains(position.lat,position.lon))
                     throw std::invalid_argument("Trial peer outside map");
                 s.latitude_deg=position.lat;s.longitude_deg=position.lon;
                 s.altitude_m=position.alt;s.ground_m=ground.surface(position.lat,position.lon);

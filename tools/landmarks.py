@@ -20,6 +20,7 @@ import zlib
 import numpy as np
 import shapely as sp
 
+import shards
 from civic_geometry import CITY, Site, scales
 from civic_sites import catalogue, tree
 from civic_clearance import planting, rectangles
@@ -239,13 +240,17 @@ def main():
         dest=Path(root)
         bake(dest)
         if not args.check:args.out.mkdir(parents=True,exist_ok=True)
-        for name in ('landmarks.lmk','communities.lmk','landmarks.json'):
-            cooked=(dest/name).read_bytes()
-            path=args.out/name
-            if args.check:
-                if not path.is_file() or path.read_bytes()!=cooked:
+        if args.check:
+            blobs,index=shards.models(args.out)
+            installed={**blobs,"landmarks.json":shards.encode(index)}
+            for name,data in installed.items():
+                if data!=(dest/name).read_bytes():
                     raise SystemExit(f"{name} differs from the current cook")
-            else:path.write_bytes(cooked)
+        elif shards.book(args.out):
+            shards.split(args.out,dest,tuple(shards.MODELS))
+        else:
+            for name in (*shards.MODELS,"landmarks.json"):
+                (args.out/name).write_bytes((dest/name).read_bytes())
 
 
 if __name__=="__main__":

@@ -24,7 +24,7 @@ from civic_clearance import Municipal, rectangles
 from civic_geometry import CITY, ROOT, scales
 import housing
 from river_coverage import intervals, STEP, W, NORTH, WEST
-from strait_pages import verify_source
+from strait_pages import EAST, SOUTH, verify_source
 
 FAMILY=re.compile("小区|小區|大厦|大廈|公寓|社區|社区|别墅|花園|园|苑|宿舍|新村|府|里|郡|家|館|花庭|居|公馆|国际|一期|二期|三期|中心城|世紀|御景|城")
 OLD=re.compile("宿舍|家属|新村|舊村|旧村|新邨|小區|小区|安居|公寓|職工|职工|集資")
@@ -90,7 +90,7 @@ def allocate(footprints,book,fields,occupied):
     for ident,name,coords in footprints:
         if ident in occupied or AVOID.search(name):continue
         outline=sp.Polygon(coords)
-        if not outline.is_valid or not (WEST<outline.centroid.x<125. and 21.<outline.centroid.y<29.):continue
+        if not outline.is_valid or not (WEST<outline.centroid.x<EAST and SOUTH<outline.centroid.y<NORTH):continue
         lon=outline.centroid.x
         lat=outline.centroid.y
         hits=tree.query(outline,predicate="within")
@@ -99,7 +99,7 @@ def allocate(footprints,book,fields,occupied):
         e,n=scales(lat)
         m2=outline.area*e*n
         if m2<4100. or m2>192000.:continue
-        u,v=int((lon-WEST)*300),int((lat-21.)*300)
+        u,v=int((lon-WEST)*300),int((lat-SOUTH)*300)
         local,town,region=(g[v,u] for g in fields)
         density=.17*local+.44*town+.39*region
         strong=bool(name and FAMILY.search(name))

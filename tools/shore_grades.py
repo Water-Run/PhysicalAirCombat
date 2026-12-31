@@ -17,6 +17,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 import osmium
 import shapely as sp
 from scipy.spatial import cKDTree
@@ -257,7 +258,7 @@ def fixed_cells(city,candidates,rate=900):
             chosen.update(keys.intersection((b+offset).tolist()))
     # The RR02 solver stores platform/track endpoint rise, and pier feet,
     # relative to their original terrain. Keep their entire bilinear support.
-    with (city/'railways.rls').open('rb') as stream:
+    with shards.stream(city,'railways.rls') as stream:
         header,n=struct.unpack('<4sI',stream.read(8))
         if header!=b'RR02':raise ValueError(header)
         corners=[]
@@ -385,7 +386,7 @@ def rail_cells(nodes):
     """
     stride=EAST*R+1
     touched=[]
-    with (CITY/"railways.rls").open("rb") as stream:
+    with shards.stream(CITY,"railways.rls") as stream:
         tag,n=struct.unpack("<4sI",stream.read(8))
         if tag!=b"RR02":raise ValueError(tag)
         for _ in range(n):

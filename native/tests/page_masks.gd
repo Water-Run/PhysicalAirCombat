@@ -9,7 +9,8 @@ func _initialize()->void:
     var failures:=0
     var skipped:=0
     for file in FILES:
-        var f:=FileAccess.open(folder+file,FileAccess.READ)
+        # A shard is a complete archive, so its own directory names its gaps.
+        var f:=FileAccess.open(GRID.SHARDS.list(folder+file)[0].path,FileAccess.READ)
         f.seek(4)
         var west:=f.get_16()
         var south:=f.get_16()

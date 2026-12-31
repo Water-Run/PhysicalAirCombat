@@ -14,6 +14,7 @@ import json
 import struct
 import numpy as np
 import osmium
+import shards
 import shapely
 from shapely import Polygon
 from bake_terrain import CACHE, DATA, R, foundation_grid, grid
@@ -520,6 +521,7 @@ def generate(source,out,city=DATA/"city"):
             "batch_count":len(buckets),"instances":dict(counts),"size":out.stat().st_size}
     out.with_name("railways.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n",
                                               encoding="utf8",newline="\n")
+    if out.name in shards.LAYERS:shards.settle(out.parent)
     print(json.dumps(report),flush=True)
 
 

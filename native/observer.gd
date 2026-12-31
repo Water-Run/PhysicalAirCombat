@@ -344,8 +344,8 @@ func move(scene:Node,dt:float)->void:
     var geo:GEO=scene.geo
     geo.set_origin(anchor)
     var next:=geo.geo(velocity*dt,false)
-    next[0]=clampf(next[0],21.01,28.99)
-    next[1]=clampf(next[1],GEO.chart_west+.01,124.99)
+    next[0]=clampf(next[0],GEO.south+.01,GEO.north-.01)
+    next[1]=clampf(next[1],GEO.chart_west+.01,GEO.east-.01)
     geo.set_origin(next)
     next[2]=clampf(next[2],next[2]+cam._floor(geo,Vector3.ZERO,next[2])+1.47,48000.)
     anchor=next

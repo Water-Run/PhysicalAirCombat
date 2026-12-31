@@ -5,6 +5,7 @@ uniform sampler2D relief:filter_linear_mipmap,repeat_disable;
 uniform bool has_relief=false;
 uniform vec2 center;
 uniform vec2 longitude_grid=vec2(115.,10.);
+uniform vec2 latitude_grid=vec2(21.,8.);
 uniform float west_clip=0.;
 uniform vec2 extent;
 uniform int mode=0;
@@ -42,7 +43,7 @@ void fragment(){
     if(mode==1){
         // The regional map is north-up. It covers all degree cells,
         // independently of the terrain pages around the tracked aircraft.
-        vec2 ll=uv*vec2(longitude_grid.y,8.)+vec2(longitude_grid.x,21.);
+        vec2 ll=uv*vec2(longitude_grid.y,latitude_grid.y)+vec2(longitude_grid.x,latitude_grid.x);
         if(has_region)result=texture(regional,vec2(uv.x,1.-uv.y)).rgb;
         float zoom=1.-smoothstep(.0012,.0035,length(fwidth(ll)));
         if(inset_bounds.z>0. || has_image){

@@ -11,6 +11,7 @@ import shapely as sp
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
+import shards
 from civic_geometry import CITY, TRACK, scales
 from civic_gulou import schools
 from civic_gulou_map import GULOU
@@ -49,16 +50,14 @@ class GulouTests(unittest.TestCase):
         book=json.loads((CITY/"landmarks.json").read_text("utf8"))
         rail={"fuzhou_south","xiamen_station","xiamen_north"}
         seen=set()
-        with (CITY/"landmarks.lmk").open("rb") as stream:
+        if True:
             for site in book["sites"]:
                 key=site["key"]
                 if key not in rail and key!="sanfang" and not key.startswith("gulou_"):continue
                 seen.add(key)
                 roads,_=local_obstacles(site["lat"],site["lon"],715 if key in rail else 980)
                 self.assertGreater(roads.area,100.)
-                start,count=site["solids"]
-                stream.seek(start)
-                hulls=np.fromfile(stream,"<f4",count*24).reshape(-1,8,3)
+                hulls=shards.solids(CITY,site)
                 for hull in hulls:
                     if hull[:,1].min()>3.:continue
                     plan=sp.MultiPoint(hull[:,[0,2]]).convex_hull
@@ -74,10 +73,7 @@ class GulouTests(unittest.TestCase):
         site=next(q for q in record["sites"] if q["key"]=="lulei")
         self.assertEqual((site["lat"],site["lon"]),(data["lat"],data["lon"]))
         source=set(site["source"])
-        with (CITY/"landmarks.lmk").open("rb") as stream:
-            start,count=site["solids"]
-            stream.seek(start)
-            corners=np.fromfile(stream,"<f4",count*24).reshape(-1,8,3)
+        corners=shards.solids(CITY,site)
         plans=sp.convex_hull(sp.multipoints(corners[:,:,[0,2]].astype(float)))
         footprints=sp.union_all(plans,grid_size=.005)
         ways=set()

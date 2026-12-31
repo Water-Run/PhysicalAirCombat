@@ -2,6 +2,8 @@
 #include <aircombat/scenery.hpp>
 #include <aircombat/housing.hpp>
 #include "civic_solids.hpp"
+#include "shards.hpp"
+#include <aircombat/terrain.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <bit>
@@ -206,6 +208,7 @@ struct Sector {
 struct RailIndex {
     using Segment=std::array<float,16>;
     struct Page {
+        std::size_t file=0;
         std::streamoff offset;
         unsigned kind,count;
         double half_gauge=.7175,inner_gauge=0.;
@@ -213,12 +216,12 @@ struct RailIndex {
         std::vector<Segment> rows;
     };
     static constexpr double pitch=4000.,east=100120.,north=110790.;
-    std::string file;
+    std::vector<std::string> files;
     std::unordered_map<int,std::vector<Page>> pages;
     void open(const std::string& path){
-        file=path;
-        std::ifstream input(file,std::ios::binary);
+        std::ifstream input(path,std::ios::binary);
         if(!input)return;
+        files.push_back(path);
         const auto tag=get<std::array<char,4>>(input);
         const bool measured=std::memcmp(tag.data(),"RR02",4)==0;
         if(!measured && std::memcmp(tag.data(),"RR01",4))
@@ -232,7 +235,7 @@ struct RailIndex {
             if(x< -900 || x>900 || z< -900 || z>900 || kind>4 || n>250000 || n==0)
                 throw std::runtime_error("Invalid rail page");
             auto& page=pages[grid((x+.5)*pitch,(z+.5)*pitch,pitch)].emplace_back();
-            page.offset=input.tellg();page.kind=kind;page.count=n;
+            page.file=files.size()-1;page.offset=input.tellg();page.kind=kind;page.count=n;
             if(measured && kind<2){
                 const auto gauge=(flags>>8)&4095U,inner=flags>>20;
                 if(gauge<450 || gauge>2000 || (inner && (inner<450 || inner>=gauge)))
@@ -256,7 +259,7 @@ struct RailIndex {
             if(it==pages.end())continue;
             for(auto& page:it->second){
                 if(page.rows.empty()){
-                    std::ifstream input(file,std::ios::binary);
+                    std::ifstream input(files[page.file],std::ios::binary);
                     input.seekg(page.offset);
                     page.rows.resize(page.count);
                     if(!input.read(reinterpret_cast<char*>(page.rows.data()),page.count*sizeof(Segment)))
@@ -311,6 +314,7 @@ struct Scenery::Impl {
     housing::Index housing_index;
     std::vector<SkinCell> fixtures;
     Geo threshold;
+    Chart chart;
     struct Neighbours {
         Geo origin{};
         double range=0.;
@@ -324,8 +328,9 @@ struct Scenery::Impl {
         threshold=airfield.threshold;
         fixtures=Scenery::airport(airfield);
         const auto directory=city.empty()?root+"/../city/":city;
-        railway.open(directory+"railways.rls");
-        const auto replaced=civic.open(directory);
+        for(const auto& path:detail::shard_paths(directory,"railways.rls"))railway.open(path);
+        if(const auto map=directory+"../strait.json";std::ifstream(map))chart=Chart::read(map);
+        const auto replaced=civic.open(directory,chart);
         json tunnels=json::object();
         if(std::ifstream mask(directory+"tunnel-junctions.json");mask){
             const auto table=json::parse(mask);
@@ -348,8 +353,7 @@ struct Scenery::Impl {
             zone.lat=entry.at("lat");zone.lon=entry.at("lon");zone.path=directory+name;
             zone.lots=housing_index.find(name,entry.value("boxes",0u));
             zone.width=entry.at("width");zone.depth=entry.at("height");
-            if(!(zone.lon>=113.75 && zone.lon<125. && zone.lat>=21. && zone.lat<29. &&
-                 zone.width>0. && zone.width<=100000. && zone.depth>0. && zone.depth<=100000.))
+            if(!(chart.contains(zone.lat,zone.lon) && zone.width>0. && zone.width<=100000. && zone.depth>0. && zone.depth<=100000.))
                 throw std::runtime_error("Invalid district extent");
             const double dx=(.5*zone.width+1500.)/96800.,dz=(.5*zone.depth+1500.)/110300.;
             for(int i=int(std::floor((zone.lon-dx)*4));i<=std::floor((zone.lon+dx)*4);++i)
@@ -471,9 +475,10 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
            std::abs(center.lat-zone.lat)>(.5*zone.depth+range+500.)/110300.)return;
         zone.collect(center,range,out,scene.stamp);
     };
-    // Use the quarter-degree lookup along the western runway approaches
-    // as well. Its margins are computed from each loaded district.
-    if(range<=1000. && center.lon>=113. && center.lon<=126. && center.lat>=20. && center.lat<=30.){
+    // Use the quarter-degree lookup along the runway approaches beyond the
+    // chart as well. Its margins are computed from each loaded district.
+    if(range<=1000. && center.lon>=std::floor(scene.chart.west) && center.lon<=scene.chart.east+1. &&
+       center.lat>=scene.chart.south-1. && center.lat<=scene.chart.north+1.){
         const int key=int(std::floor(center.lon*4))*4096+int(std::floor(center.lat*4));
         const auto it=scene.nearby_zones.find(key);
         if(it!=scene.nearby_zones.end())for(auto i:it->second)collect(scene.zones[i]);

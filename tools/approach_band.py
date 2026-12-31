@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Northern approach terrain for airfields close to the 29 N chart edge.
+"""Northern approach terrain for airfields close to the northern chart edge.
 
 The survey is independent of the selectable chart. Each NB01 page starts
 with the exact boundary of the ordinary grid. No new departures, roads or
@@ -19,8 +19,6 @@ STRIDE=bt.R//bt.L
 
 
 def build(update):
-    if bt.NORTH!=29 or bt.SOUTH!=21 or bt.WEST!=113 or bt.EAST!=125:
-        raise ValueError("Expected the Heyuan/Strait chart")
     sources=[bt.fetch((lon,bt.NORTH)) for lon in range(bt.WEST,bt.EAST)]
     record="".join(f"{digest}  {path.name}\n" for path,digest in sources)
     manifest=bt.DEST/"approach.sha256"

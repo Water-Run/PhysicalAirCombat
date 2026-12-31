@@ -8,6 +8,17 @@
 
 namespace aircombat {
 
+// Published limits of the map in degrees. The stored terrain may be wider,
+// so that filters and distant relief have data beyond the edge.
+struct Chart {
+    double west=113.75,south=21.,east=125.,north=29.;
+    bool contains(double lat,double lon) const noexcept {
+        return lat>=south && lat<north && lon>=west && lon<east;
+    }
+    // The single definition of the map is data/strait.json.
+    static Chart read(const std::string& definition);
+};
+
 // The atlas is immutable. elevation() and surface() share a four-page LRU
 // and belong to the one thread that owns this object. region() decodes into
 // its own buffer, so a loader thread may call it while the owner samples.
@@ -16,10 +27,11 @@ public:
     explicit Terrain(const std::string& path);
     explicit Terrain(std::vector<std::uint8_t> atlas);
     bool contains(double lat_deg, double lon_deg) const noexcept;
-    // The first western degree is padded for terrain filtering.
-    double chart_west() const noexcept { return west_==113 ? 113.75 : double(west_); }
+    const Chart& chart() const noexcept { return chart_; }
     int west() const noexcept { return west_; }
+    int south() const noexcept { return south_; }
     int columns() const noexcept { return nx_; }
+    int rows() const noexcept { return ny_; }
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
     bool river(double lat_deg,double lon_deg) const;
@@ -28,7 +40,7 @@ public:
     // north and adjacent pages share the identical boundary sample.
     std::vector<float> region(int left,int bottom,int width,int height) const;
     std::vector<float> coarse(bool include_margin=false) const;
-    double north_limit() const noexcept { return 29.+margin_rows_/900.; }
+    double north_limit() const noexcept { return south_+ny_+margin_rows_/900.; }
     unsigned resident() const noexcept;
     // Scenery of the same map, next to the elevation file. Empty for an
     // atlas that was read from memory.
@@ -40,7 +52,8 @@ private:
         std::uint64_t access = 0;
         std::vector<std::int16_t> height;
     };
-    int west_=115, nx_=10;
+    int west_=115, south_=21, nx_=10, ny_=8;
+    Chart chart_;
     std::vector<std::uint8_t> atlas_, margin_;
     int margin_rows_=0;
     std::array<Page,4> pages_;

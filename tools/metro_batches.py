@@ -3,6 +3,7 @@
 from pathlib import Path
 import struct,json,math
 import numpy as np
+import shards
 ROOT=Path(__file__).resolve().parents[1]/"data/city"
 PITCH=1600
 def compile_tile(key):
@@ -57,6 +58,7 @@ def far(spans):
             start+=count
             file.write(struct.pack("<iiI",x,z,len(batch)))
             file.write(np.ascontiguousarray(batch).tobytes())
+    shards.settle(ROOT)
     print("Distant decks",len(spans),"groups",len(tiles),flush=True)
 
 def rebuild_far():

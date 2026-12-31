@@ -153,7 +153,8 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     provider=ClassDB.instantiate("FlightAtlas")
     if provider==null or not provider.open(root,preload("res://components/registry.gd").terrain_file(root)):return {}
     var array:PackedFloat32Array=provider.overview()
-    var overview:=GEO.overview_image(array)
+    var cells:=GEO.atlas_cells(root)
+    var overview:=GEO.overview_image(array,cells)
     if overview==null:return {}
     var result:={"atlas":provider,"coarse":overview}
     if FileAccess.file_exists(root+"/terrain/approach.band"):
@@ -219,7 +220,8 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         result[region+"_mask"]=mask
     var location:=GEO.new()
     location.set_origin(point)
-    result["tiles"]=_pages(_key(location))
+    # The shared map limits are set later, on the main thread.
+    result["tiles"]=_pages(_window(location,cells))
     if result.tiles.is_empty():return {}
     if not paged_civil and FileAccess.file_exists(root+"/city/metro.grid"):
         var compressed:=FileAccess.get_file_as_bytes(root+"/city/metro.grid")
@@ -279,12 +281,12 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     if pages.is_empty():return false
     provider=pages.atlas
     paged_civil=pages.get("paged_civil",false)
-    use_streets=FileAccess.file_exists(root+"/city/streets.grid")
+    use_streets=CIVIL.SHARDS.installed(root+"/city/streets.grid")
     if pages.has("strait"):
         preload("res://navmap.gd").install_satellite(pages.strait)
         pages.erase("strait")
     coarse=ImageTexture.create_from_image(pages.coarse)
-    GEO.use_grid(coarse.get_width())
+    GEO.use_map(root)
     city=ImageTexture.create_from_image(pages.fuzhou)
     district_texture=ImageTexture.create_from_image(pages.towns)
     district_surface=ImageTexture.create_from_image(pages.towns_mask)
@@ -324,9 +326,13 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     return ready_for_draw
 
 func _key(geo:GEO) -> Vector2i:
-    # West approach pages start at 113 E, including the previous 115 E
-    # texture seam. Never pin western aircraft outside the detailed tiles.
-    return Vector2i(clampi(floori(geo.lon)-1,112,123),clampi(floori(geo.lat)-1,20,28))
+    return _window(geo,Rect2i(int(GEO.atlas_west),int(GEO.south),int(GEO.east-GEO.atlas_west),int(GEO.north-GEO.south)))
+
+func _window(geo:GEO,cells:Rect2i) -> Vector2i:
+    # Approach pages start one degree outside the atlas. Never pin an
+    # aircraft near the edge outside the detailed tiles.
+    return Vector2i(clampi(floori(geo.lon)-1,cells.position.x-1,cells.end.x-2),
+        clampi(floori(geo.lat)-1,cells.position.y-1,cells.end.y-1))
 
 func _street_map()->void:
     var delta:=Vector2(origin)-Vector2(street_origin+Vector2i(0,3))/8.
@@ -384,7 +390,8 @@ func _streets(geo:GEO,exact:bool)->int:
 
 func _pages(start:Vector2i) -> Dictionary:
     # This runs on a producer thread after the initial synchronous load.
-    # Only CPU-side images and this provider's private page cache are touched.
+    # Only CPU-side images are touched. region() leaves the page cache of
+    # the provider alone, which the main thread uses for single heights.
     var heights: PackedFloat32Array=provider.region(start.x,start.y,3,3)
     if heights.size()!=2701*2701:
         return {}
@@ -439,7 +446,7 @@ func _commit(data:Dictionary) -> void:
         landcover=ImageTexture.create_from_image(data.landcover)
         ground_material.set_shader_parameter("landcover",landcover)
     ground_material.set_shader_parameter("has_cover",data.has("landcover"))
-    ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(int(GEO.atlas_west),21)))
+    ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(int(GEO.atlas_west),int(GEO.south))))
     if paged_civil:
         water_bounds=Rect2(origin.x,origin.y+3,3.,-3.)
         light_bounds=water_bounds

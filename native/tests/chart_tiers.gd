@@ -53,7 +53,7 @@ func run()->void:
     source=ProjectSettings.globalize_path("res://../"+folder)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if not atlas.open(source):quit(2);return
-    var image:=GEO.overview_image(atlas.overview())
+    var image:=GEO.overview_image(atlas.overview(),GEO.atlas_cells(source))
     root.add_child(chart)
     chart.embedded=true
     chart.size=Vector2(1120.,680.)
@@ -130,7 +130,7 @@ func run()->void:
     chart._gui_input(pan)
     expect(chart.offset==pan.relative*2.,"left map pan")
     chart.zoom_at(200.,Vector2(24.,32.))
-    expect(chart.overview and absf(chart.location_at(chart._paper().get_center())[1]-(GEO.chart_west+VIEW.EAST)*.5)<.0001,"zoom did not fit")
+    expect(chart.overview and absf(chart.location_at(chart._paper().get_center())[1]-(GEO.chart_west+GEO.east)*.5)<.0001,"zoom did not fit")
     if GEO.chart_west<115.:
         var width:float=(114.+14./60.-GEO.chart_west)*geo.east_scale
         expect(width>30000. and width<50000.,"western margin")

@@ -6,6 +6,8 @@ from pathlib import Path
 import unittest
 
 CITY=Path(__file__).resolve().parents[1]/"data/city"
+MAP=json.loads((CITY.parent/"strait.json").read_text("utf8"))
+LIMITS=MAP.get("chart_bounds_deg",MAP["bounds_deg"])
 
 
 class IslandGeography(unittest.TestCase):
@@ -28,7 +30,7 @@ class IslandGeography(unittest.TestCase):
         self.assertTrue(counties and max(counties.values())==1)
         self.assertFalse(set(counties)&seats)
         for rank,y,x,name,variants,kind,ref in rows:
-            self.assertTrue(113.75<=x<125 and 21<=y<29)
+            self.assertTrue(LIMITS["west"]<=x<LIMITS["east"] and LIMITS["south"]<=y<LIMITS["north"])
             self.assertIn(rank,(3,4,5,6))
             self.assertIn(kind,("county","district","island","islet","archipelago"))
             self.assertNotRegex(name,r"无名|無名|^未命名|[-－]\d+$|^\d+$")

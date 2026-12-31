@@ -9,6 +9,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 
 from strait_pages import ROOT, Reader, verify_source
 
@@ -93,7 +94,7 @@ def verify(city):
     require(sum(k.startswith("tw") for k in keys) == 233, "Missing Taiwan main grid")
     for record in registry:
         verify_district(city, record, summary)
-    with (city/"bridges.batches").open("rb") as f:
+    with shards.stream(city,"bridges.batches") as f:
         tag, count = struct.unpack("<4sI", f.read(8))
         require(tag == b"BR01", tag)
         seen = set()

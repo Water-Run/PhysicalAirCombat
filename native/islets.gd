@@ -4,25 +4,28 @@ const ROCK=preload("res://shaders/islet.gdshader")
 
 func open(root:String,low:bool,detail:Texture2D)->bool:
     var path:=root+"/city/islets.shore"
-    if not FileAccess.file_exists(path):return true
-    source=FileAccess.open(path,FileAccess.READ)
-    if source==null or source.get_buffer(4).get_string_from_ascii()!="SI01":return false
-    var cells:=source.get_32()
-    if source.get_32()!=int(PITCH):return false
-    for expected in [119.31,26.057,100069.349705,110788.866478]:
-        if source.get_double()!=expected:return false
+    if not SHARDS.installed(path):return true
     distance=25500. if low else 51200.
     material.shader=ROCK
     material.set_shader_parameter("grain",detail)
-    return _directory(cells,36)
+    return _directory(path,36)
+
+func _pages(file:FileAccess)->int:
+    if file.get_buffer(4).get_string_from_ascii()!="SI01":return -1
+    var cells:=int(file.get_32())
+    if file.get_32()!=int(PITCH):return -1
+    for expected in [119.31,26.057,100069.349705,110788.866478]:
+        if file.get_double()!=expected:return -1
+    return cells
 
 func _load_tile(key:Vector2i)->void:
     var entry:Array=directory[key]
     var n:int=entry[1]
-    source.seek(entry[0])
+    var file:=source.at(entry[2])
+    file.seek(entry[0])
     var raw:=var_to_bytes(PackedVector3Array())
     raw.encode_u32(4,n*3)
-    raw.append_array(source.get_buffer(n*36))
+    raw.append_array(file.get_buffer(n*36))
     var arrays:=[]
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX]=bytes_to_var(raw)

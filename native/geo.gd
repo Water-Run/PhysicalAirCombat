@@ -6,18 +6,34 @@ const DEG := PI/180.
 const RADIUS := 6371000.
 # ACD1 is stored in full degree cells. The western fringe is needed by the
 # filter when looking west at the published chart boundary.
+# Stored terrain and published chart have the same north, south and east edge.
 static var atlas_west:=115.
 static var chart_west:=115.
+static var south:=21.
+static var east:=125.
+static var north:=29.
 
-static func use_grid(width:int)->void:
-    if width==751 or width==901:
-        atlas_west=113. if width==901 else 115.
-        chart_west=113.75 if width==901 else 115.
+## Whole degree cells of the stored terrain, from the map definition.
+static func atlas_cells(root:String)->Rect2i:
+    var map:Variant=JSON.parse_string(FileAccess.get_file_as_string(root+"/strait.json"))
+    if not map is Dictionary or not map.get("bounds_deg") is Dictionary:return Rect2i(113,21,12,8)
+    var edge:Dictionary=map.bounds_deg
+    return Rect2i(int(edge.west),int(edge.south),int(edge.east)-int(edge.west),int(edge.north)-int(edge.south))
 
-static func overview_image(values:PackedFloat32Array)->Image:
-    var w:=values.size()/601
-    if w not in [751,901] or w*601!=values.size():return null
-    return Image.create_from_data(w,601,false,Image.FORMAT_RF,values.to_byte_array())
+static func use_map(root:String)->void:
+    var cells:=atlas_cells(root)
+    atlas_west=cells.position.x
+    south=cells.position.y
+    east=cells.end.x
+    north=cells.end.y
+    var map:Variant=JSON.parse_string(FileAccess.get_file_as_string(root+"/strait.json"))
+    chart_west=float(map.get("chart_bounds_deg",map.bounds_deg).west) if map is Dictionary else 113.75
+
+static func overview_image(values:PackedFloat32Array,cells:Rect2i)->Image:
+    var w:=cells.size.x*75+1
+    var h:=cells.size.y*75+1
+    if w*h!=values.size():return null
+    return Image.create_from_data(w,h,false,Image.FORMAT_RF,values.to_byte_array())
 
 var lat:=26.0
 var lon:=119.0

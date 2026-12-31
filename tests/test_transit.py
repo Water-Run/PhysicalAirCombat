@@ -4,6 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import struct
+import sys
 import unittest
 
 import numpy as np
@@ -11,10 +12,12 @@ import numpy as np
 CITY = Path(__file__).resolve().parents[1]/"data/city"
 MAP = json.loads((CITY.parent/"strait.json").read_text("utf8"))
 LIMITS = MAP.get("chart_bounds_deg",MAP["bounds_deg"])
+sys.path.insert(0,str(CITY.parents[1]/"tools"))
+import shards
 
 
 def rail_cells():
-    with (CITY/"railways.rls").open("rb") as stream:
+    with shards.stream(CITY,"railways.rls") as stream:
         tag,n = struct.unpack("<4sI",stream.read(8))
         if tag != b"RR02" or not 0 < n <= 120000:
             raise ValueError("Invalid rail directory")

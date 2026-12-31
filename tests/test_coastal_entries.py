@@ -12,6 +12,7 @@ import shapely as sp
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
+import shards
 from civic_geometry import scales
 from coastal_entries import (
     METRES,ORIGIN,axis,dry_streams,elevation,grades,islands_at,land_roads,read,
@@ -75,7 +76,7 @@ class Entries(unittest.TestCase):
 
     def test_open_inlets(self):
         seen=set()
-        with (CITY/"landmarks.lmk").open("rb")as file:
+        if True:
             for site in AREAS:
                 self.assertEqual(len(site["entries"]),6 if site["site"]=="east" else 2)
                 for record in site["entries"]:
@@ -93,9 +94,7 @@ class Entries(unittest.TestCase):
                     surface=max(float(elevation(heights,self.posts)[0]),float(islands_at(heights,self.pages)[0]))
                     self.assertGreater(surface,0.,key)
                     self.assertAlmostEqual(base,surface,delta=.01,msg=key)
-                    start,n=arch["solids"]
-                    file.seek(start)
-                    boxes=np.fromfile(file,"<f4",n*24).reshape(-1,8,3).astype(float)
+                    boxes=shards.solids(CITY,arch).astype(float)
                     self.assertTrue(np.isfinite(boxes).all())
                     a,b=axis(record)
                     u=boxes[:,:,0]*a-boxes[:,:,2]*b

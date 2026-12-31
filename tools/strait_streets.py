@@ -12,6 +12,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 from PIL import Image
 
 from strait_pages import CITY, Pages, WEST, SOUTH, WIDTH, HEIGHT
@@ -84,6 +85,7 @@ def bake(city, out):
     if active or not any(pages.data):
         raise ValueError("Incomplete street atlas")
     pages.save(out/"streets.grid")
+    shards.settle(out)
 
 
 if __name__ == "__main__":

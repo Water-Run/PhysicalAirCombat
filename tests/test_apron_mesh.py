@@ -16,6 +16,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
 sys.path.insert(0,str(ROOT/"tools"))
+import shards
 from civic_geometry import scales,surface
 
 # Paint is part of each generated part, not a sampled output pixel.
@@ -29,10 +30,9 @@ PARTS={
 
 
 def parts(site,level):
-    library="communities.lmk" if site.get("housing") else "landmarks.lmk"
     result={label:[]for label in PARTS}
     if not 0<len(site[level])<=128:raise ValueError("Runtime batch limit")
-    with (CITY/library).open("rb")as file:
+    with shards.model_stream(CITY,site)as file:
         for start,size,nv,ni in site[level]:
             file.seek(start)
             raw=zlib.decompress(file.read(size))
@@ -67,10 +67,7 @@ class BoardingMesh(unittest.TestCase):
             east,north=scales(site["lat"])
             # Use the exported nose sections to select the relevant
             # ground-service vehicles. Roof parking is a different deck.
-            start,n=site["solids"]
-            with (CITY/"landmarks.lmk").open("rb")as file:
-                file.seek(start)
-                blocks=np.fromfile(file,"<f4",n*24).reshape(-1,8,3).astype(float)
+            blocks=shards.solids(CITY,site).astype(float)
             noses=np.array([blocks[i:i+8][:,[0,1,4,5]].mean(axis=(0,1))
                             for i,_ in site["parked"]])[:,[0,2]]
             high=parts(site,"high")

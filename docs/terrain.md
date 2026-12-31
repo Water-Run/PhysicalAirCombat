@@ -265,6 +265,33 @@ godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/wi
 
 近景使用 `streets.grid`，将分区的 4 米道路、绿地掩膜重采样为 1,138 个 1/8 度页。像素间距约 12 至 14 米，每次按观察位置读入 3 × 3 页，跨街区不必重读整度高程。水体用同一份 WT02 数据。原有 32 页城镇细图和福州中心高分辨率图继续叠加。此处的绿地是地表着色，后续仍需校核树种及植被分布。
 
+### 全图文件的分片
+
+六种覆盖全图的大文件按 2° × 2° 方格分片，放在 `data/city/shards`，由 [`shards.json`](../data/city/shards.json) 列出文件名、大小和 SHA‑256。
+
+| 图层 | 归档 | 片数 | 最大一片 |
+| --- | --- | ---: | ---: |
+| 地标与承载体 | LM01 · `landmarks.lmk` | 20 | 42.3 MB |
+| 居住区网格 | CH01 · `communities.lmk` | 16 | 25.3 MB |
+| 远景桥面 | BR01 · `bridges.batches` | 27 | 11.0 MB |
+| 铁路 | RR02 · `railways.rls` | 23 | 12.0 MB |
+| 路灯 | RL01 · `roadlights.batches` | 27 | 7.0 MB |
+| 街道覆盖 | SC02 · `streets.grid` | 23 | 13.6 MB |
+
+- 代码托管的单文件上限是 100 MB。扩图后这些文件都会超出，而且改动任何一处都要重传整份。
+- 方格接缝取偶数经度和奇数纬度，与扩容各期的边界重合。后一期只新增或改写相关方格，不必重做全图。
+- 每一片都是同一格式的完整小文件，记录逐字节保留。`landmarks.json` 的每个站点另记所在片号。
+- 烘焙脚本仍写整份文件，写完由 `shards.settle` 拆开。Python 统一从 [`tools/shards.py`](../tools/shards.py) 读取，C++ 用 `src/shards.hpp`，Godot 用 `native/shards.gd`。整份与分片同时存在时会报错，避免误读旧数据。
+
+```sh
+python -B tools/shards.py check
+python -B tools/shards.py join /绝对路径/合并目录
+```
+
+第一条核对每片摘要，并确认合并后与拆分前的整份文件相同。与旧版的比较用两个程序，`scene_digest` 读取全图高程、水面和概览，并在每个整度格取 40 个固定点，比较周围的全部接触体。`native/tests/archive_pages.gd` 读取显示端的全部桥面、路灯、铁路和地标网格，细图页每 9 页取 1 页。街道是唯一分片的图页，另把 6,144 页全部读过一遍。
+
+地图范围的唯一来源是 [`data/strait.json`](../data/strait.json)，`bounds_deg` 是地形分块范围，`chart_bounds_deg` 是可飞行的航图范围。C++、Godot 和烘焙脚本都从这里读取。
+
 ### 可复现的核对
 
 按上节准备全岛地景和两份校验通过的源数据。重建外圈还需原福州烘焙保留的 `local/bake/metro/boundary.geojson`。街道重采样另用 Pillow。运行以下命令时，先核对候选清单再执行安装。

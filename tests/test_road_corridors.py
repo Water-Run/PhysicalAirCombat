@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 
+import shards
 from road_corridors import Coverage, EDGE
 from road_levels import SITES, far_points, json_at, nearby, spans
 from strait_pages import CITY, WEST, SOUTH, WIDTH, HEIGHT
@@ -72,7 +73,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(counts,[features["road_portals"],features["rail_portals"]])
 
     def test_lamp_buffers(self):
-        with (CITY/"roadlights.batches").open("rb") as f:
+        with shards.stream(CITY,"roadlights.batches") as f:
             tag,n=struct.unpack("<4sI",f.read(8))
             self.assertEqual(tag,b"RL01")
             count=0
@@ -202,7 +203,7 @@ class Transport(unittest.TestCase):
         site=next(r for r in SITES if r.key=="xinglin")
         tracks=[]
         piers=[]
-        with (CITY/"railways.rls").open("rb") as f:
+        with shards.stream(CITY,"railways.rls") as f:
             label,pages=struct.unpack("<4sI",f.read(8))
             self.assertEqual(label,b"RR02")
             for _ in range(pages):
@@ -308,7 +309,7 @@ class Transport(unittest.TestCase):
         report=json_at(CITY/"bridge-profiles.json")
         directory={x["key"]:x for x in json_at(CITY/"districts.json")}
         far=[]
-        with (CITY/"bridges.batches").open("rb") as f:
+        with shards.stream(CITY,"bridges.batches") as f:
             tag,n=struct.unpack("<4sI",f.read(8))
             self.assertEqual(tag,b"BR01")
             for _ in range(n):

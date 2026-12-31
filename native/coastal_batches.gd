@@ -9,21 +9,34 @@ var distance:=68100.
 var directory:Dictionary={}
 var loaded:Dictionary={}
 var pending:Array=[]
-var source:FileAccess
+const SHARDS=preload("res://shards.gd")
+var source:=SHARDS.new()
 var last:=Vector2.INF
 
-func _directory(cells:int,stride:int)->bool:
-    if cells>120000:return false
-    for i in cells:
-        var key:=Vector2i(source.get_32(),source.get_32())
-        var n:=source.get_32()
-        if n>300000 or n<1 or directory.has(key):return false
-        var offset:=source.get_position()
-        if offset+n*stride>source.get_length():return false
-        directory[key]=[offset,n]
-        total+=n
-        source.seek(offset+n*stride)
-    return source.get_position()==source.get_length()
+## Number of pages behind the header, or -1 for an unexpected format.
+func _pages(file:FileAccess)->int:
+    push_error("Unimplemented coastal header")
+    return -1
+
+func _directory(path:String,stride:int)->bool:
+    if not source.open(path):return false
+    for shard in source.paths.size():
+        var file:=source.at(shard)
+        if file==null:return false
+        file.seek(0)
+        var cells:=_pages(file)
+        if cells<0 or cells>120000:return false
+        for i in cells:
+            var key:=Vector2i(file.get_32(),file.get_32())
+            var n:=file.get_32()
+            if n>300000 or n<1 or directory.has(key):return false
+            var offset:=file.get_position()
+            if offset+n*stride>file.get_length():return false
+            directory[key]=[offset,n,shard]
+            total+=n
+            file.seek(offset+n*stride)
+        if file.get_position()!=file.get_length():return false
+    return true
 
 func _load_tile(_key:Vector2i)->void:
     push_error("Unimplemented coastal geometry provider")

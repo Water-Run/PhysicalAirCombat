@@ -3,6 +3,7 @@
 #include <aircombat/housing.hpp>
 #include <aircombat/motion.hpp>
 #include <json.hpp>
+#include "undivided.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -55,7 +56,7 @@ void extent(const std::string& root){
     }
     require(seam<.001 && overview<.001 && t.resident()==4,"Terrain seams or eviction");
     if(width==12){
-        const auto margin=relative({24.4,t.chart_west(),0.},{24.4,114.+14./60.,0.}).horizontal();
+        const auto margin=relative({24.4,t.chart().west,0.},{24.4,114.+14./60.,0.}).horizontal();
         require(margin>30000. && margin<50000.,"Heyuan margin");
         if(t.north_limit()>29.){
             require(t.coarse(true).size()==901*639,"Approach overview height");
@@ -318,7 +319,7 @@ void shoreline_tracks(Scenery& scene,Terrain& terrain){
 }
 
 void railways(const std::string& root){
-    std::ifstream file(root+"/city/railways.rls",std::ios::binary);
+    auto file=undivided_rails(root+"/city/");
     const auto pages=records(file,"RR02");
     std::unordered_set<unsigned> tested;
     Scenery scene(root+"/fdm",0);
@@ -574,7 +575,7 @@ void bridge_ground(const std::string& root){
     require(shafts==profile.at("footings").at("inspected") && shafts>160000,
             "Road pier inventory does not match the contact table");
     require(worst<.002,"Road pier foot suspended above surface");
-    std::ifstream tracks(city+"railways.rls",std::ios::binary);
+    auto tracks=undivided_rails(city);
     const auto pages=records(tracks,"RR02");
     for(unsigned page=0;page<pages;++page){
         const double cx=(get<std::int32_t>(tracks)+.5)*4000.;

@@ -13,6 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
 BOOK=ROOT/"data/airfield-guide"
 sys.path.insert(0,str(ROOT/"tools"))
+import shards
 from civic_geometry import scales,surface
 from map_edges import contains
 
@@ -199,7 +200,7 @@ class AirportScenery(unittest.TestCase):
     def test_hall_geometry(self):
         sites={s["key"]:s for s in read(CITY/"landmarks.json")["sites"]}
         count=0
-        with (CITY/"landmarks.lmk").open("rb") as stream:
+        if True:
             for field,key in zip(FIELDS,KEYS):
                 ident=field["id"]
                 hall_name={"XMAA":"xiangan_terminals","ZSFZ":"changle_terminals",
@@ -212,9 +213,8 @@ class AirportScenery(unittest.TestCase):
                 theta=math.radians(field["heading"])
                 # The same projected civic geometry is loaded no matter
                 # which runway is active. Include secondary parallel strips.
-                addr,blocks=s["solids"]
-                stream.seek(addr)
-                q=np.fromfile(stream,"<f4",blocks*24).reshape((-1,8,3)).astype(float)
+                q=shards.solids(CITY,s).astype(float)
+                blocks=len(q)
                 dx=q[:,:,0]+(s["lon"]-field["lon"])*e
                 dz=q[:,:,2]+(field["lat"]-s["lat"])*n
                 u=dx*math.sin(theta)-dz*math.cos(theta)
@@ -237,16 +237,15 @@ class AirportScenery(unittest.TestCase):
         seen=set()
         total=0
         boardings=0
-        with (CITY/"landmarks.lmk").open("rb") as stream:
+        if True:
             for site in sites:
                 if not site.get("parked"):continue
                 key=site["key"]
                 self.assertNotIn(key,seen)
                 self.assertNotEqual(key,"xiangan_terminals")
                 seen.add(key)
-                addr,n=site["solids"]
-                stream.seek(addr)
-                corners=np.fromfile(stream,"<f4",n*24).reshape((-1,8,3)).astype(float)
+                corners=shards.solids(CITY,site).astype(float)
+                n=len(corners)
                 outlines=sp.convex_hull(sp.multipoints(corners[:,:,[0,2]]))
                 tree=sp.STRtree(outlines)
                 used=np.zeros(n,dtype=bool)

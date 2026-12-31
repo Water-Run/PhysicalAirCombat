@@ -15,6 +15,7 @@ import shutil
 import struct
 
 import numpy as np
+import shards
 from scipy.spatial import cKDTree
 
 from road_levels import Crossing, far_points, json_at, patch_roads, rebuild_far, spans
@@ -216,8 +217,8 @@ def cook(city:Path,dest:Path):
     print(measure)
     dest.mkdir(parents=True,exist_ok=True)
     (dest/(CODE+".spans")).write_bytes(struct.pack("<4sI",b"SP01",len(raw))+raw.tobytes())
-    for fn in (CODE+".roads","bridges.batches"):
-        shutil.copyfile(city/fn,dest/fn)
+    shutil.copyfile(city/(CODE+".roads"),dest/(CODE+".roads"))
+    (dest/"bridges.batches").write_bytes(shards.read(city,"bridges.batches"))
     patch_roads(dest/(CODE+".roads"),old,changed,lanes=4,openings=np.isin(target_ids,opened))
     patch_roads(dest/(CODE+".roads"),ramp_before,ramp_after,openings=np.isin(ramps,opened))
     rebuild_far(dest,[far_points(old,info),far_points(ramp_before,info)],

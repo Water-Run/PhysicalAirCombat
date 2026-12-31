@@ -13,6 +13,7 @@ import shutil
 import struct
 
 import numpy as np
+import shards
 import shapely
 
 import filter_estates
@@ -187,8 +188,12 @@ def install():
         if not 0<(OUTPUT/name).stat().st_size<100_000_000:raise ValueError(name)
     for name in files:
         src,dst=OUTPUT/name,CITY/name
+        if name in shards.LAYERS and shards.book(CITY):
+            # Compare with the installed shards rather than a missing file.
+            if shards.digest(src.read_bytes())==shards.book(CITY)["layers"][name]["sha256"]:continue
         if not dst.is_file() or dst.read_bytes()!=src.read_bytes():
             shutil.copyfile(src,dst)
+    shards.settle(CITY)
 
 
 if __name__=="__main__":

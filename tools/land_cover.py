@@ -14,14 +14,15 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.ndimage import uniform_filter, maximum_filter
+from strait_pages import EAST, NORTH, SOUTH, WEST
 
 ROOT = Path(__file__).resolve().parents[1]
 PIXELS = 1500
 EDGE = PIXELS // 2
 PAD = 64
-TILES = [(x, y) for y in range(21, 29) for x in range(113, 125)]
+TILES = [(x, y) for y in range(SOUTH, NORTH) for x in range(WEST, EAST)]
 TARGET = ROOT/"data/surface/landcover.bin"
-MAGIC = struct.pack("<4s4H", b"LC01", EDGE, 113, 21, len(TILES))
+MAGIC = struct.pack("<4s4H", b"LC01", EDGE, WEST, SOUTH, len(TILES))
 
 def sheets(folder: Path):
     result = {}

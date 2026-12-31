@@ -14,6 +14,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 from scipy.spatial import cKDTree
 
 from road_corridors import CITY, GRID, SX, SZ, offsets
@@ -261,6 +262,7 @@ def write(lights,output):
             f.write(struct.pack("<iiII",*cell,n,len(packed)))
             f.write(packed)
             start+=n
+    shards.settle(output)
     print(len(lights),"lamps in",len(keys),"pages")
 
 

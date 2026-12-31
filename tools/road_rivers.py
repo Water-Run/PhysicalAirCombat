@@ -12,6 +12,7 @@ import json
 import struct
 
 import numpy as np
+import shards
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
@@ -104,7 +105,7 @@ def overhead(city,mid,p,keys):
     # shade canopy or through a crossing at another elevation.
     coordinates=[mid]
     widths=[np.max(np.linalg.norm(p[:,:,0,::2]-p[:,:,1,::2],axis=2),axis=1)]
-    with (city/"railways.rls").open("rb") as f:
+    with shards.stream(city,"railways.rls") as f:
         mark,n=struct.unpack("<4sI",f.read(8))
         if mark!=b"RR02":raise ValueError("Missing tracks")
         for _ in range(n):

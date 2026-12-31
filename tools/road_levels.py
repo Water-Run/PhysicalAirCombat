@@ -18,6 +18,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
@@ -591,7 +592,7 @@ def contact_windows(city,dest,changed):
         ids=np.flatnonzero((before!=after).any(axis=1))
         roads[key]=intervals(ids)
     rails={}
-    with (city/"railways.rls").open("rb") as a,(dest/"railways.rls").open("rb") as b:
+    with shards.stream(city,"railways.rls") as a,shards.stream(dest,"railways.rls") as b:
         header=a.read(8)
         if b.read(8)!=header:raise ValueError("Changed railway directory")
         mark,n=struct.unpack("<4sI",header)
@@ -717,7 +718,7 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
         summary["bank_grade"]=np.round(np.quantile(grade,[.5,.97,1.]),4).tolist()
     transport["piers"] -= removed
     transport["piers_omitted"] += removed
-    shutil.copyfile(city/"bridges.batches",dest/"bridges.batches")
+    (dest/"bridges.batches").write_bytes(shards.read(city,"bridges.batches"))
     rebuild_far(dest, old_rows, new_rows)
     dump(dest/"rail-clearance.json",clearance,indent=None)
     dump(dest/"transport.json",transport)

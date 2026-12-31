@@ -15,7 +15,8 @@ var clearance:Dictionary={}
 var catalog:={}
 var loaded:={}
 var todo:Array=[]
-var source:FileAccess
+const SHARDS=preload("res://shards.gd")
+var source:=SHARDS.new()
 var materials:Dictionary={}
 var meshes:Dictionary={}
 var low:=false
@@ -76,26 +77,32 @@ func _shape(mode:int,gauge:float,inner:float)->ArrayMesh:
 
 func open(root:String,compact:bool)->bool:
     var path:=root+"/city/railways.rls"
-    if not FileAccess.file_exists(path):return true
+    if not SHARDS.installed(path):return true
     var margins:=root+"/city/rail-clearance.json"
     if FileAccess.file_exists(margins):
         var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(margins))
         if not parsed is Dictionary:return false
         clearance=parsed
-    source=FileAccess.open(path,FileAccess.READ)
-    if source==null:return false
-    var tag:=source.get_buffer(4).get_string_from_ascii()
-    if tag not in ["RR01","RR02"]:return false
+    if not source.open(path):return false
     low=compact
     radius=14900. if low else 31500.
-    var size_:=source.get_32()
+    for shard in source.paths.size():
+        var file:=source.at(shard)
+        if file==null or not _pages(file,shard):return false
+    return true
+
+func _pages(file:FileAccess,shard:int)->bool:
+    file.seek(0)
+    var tag:=file.get_buffer(4).get_string_from_ascii()
+    if tag not in ["RR01","RR02"]:return false
+    var size_:=file.get_32()
     if size_>120000:return false
     for i in size_:
-        var key:=Vector2i(source.get_32(),source.get_32())
-        var flags:=int(source.get_32())
+        var key:=Vector2i(file.get_32(),file.get_32())
+        var flags:=int(file.get_32())
         var kind:=(flags&7) if tag=="RR02" else flags
-        var n:=int(source.get_32())
-        if kind>4 or n<1 or n>250000 or source.get_position()+64*n>source.get_length():return false
+        var n:=int(file.get_32())
+        if kind>4 or n<1 or n>250000 or file.get_position()+64*n>file.get_length():return false
         var profile:=flags&~24
         var gauge:=((flags>>8)&4095) if tag=="RR02" else 1435
         var inner:=flags>>20
@@ -110,9 +117,9 @@ func open(root:String,compact:bool)->bool:
             materials[profile]=material
             meshes[profile]=_shape(kind,gauge*.001,inner*.001)
         if not catalog.has(key):catalog[key]=[]
-        catalog[key].append([source.get_position(),n,profile,(flags>>3)&3])
-        source.seek(source.get_position()+64*n)
-    return source.get_position()==source.get_length()
+        catalog[key].append([file.get_position(),n,profile,(flags>>3)&3,shard])
+        file.seek(file.get_position()+64*n)
+    return file.get_position()==file.get_length()
 
 func _load_tile(key:Vector2i)->void:
     var tile:=Node3D.new()
@@ -123,13 +130,14 @@ func _load_tile(key:Vector2i)->void:
     for page in catalog[key]:
         var profile:int=page[2]
         var kind:=profile&7
-        source.seek(page[0])
+        var file:=source.at(page[4])
+        file.seek(page[0])
         var mm:=MultiMesh.new()
         mm.transform_format=MultiMesh.TRANSFORM_3D
         mm.use_custom_data=true
         mm.mesh=meshes[profile]
         mm.instance_count=page[1]
-        mm.buffer=source.get_buffer(64*mm.instance_count).to_float32_array()
+        mm.buffer=file.get_buffer(64*mm.instance_count).to_float32_array()
         instances+=mm.instance_count
         var item:=MultiMeshInstance3D.new()
         item.multimesh=mm
@@ -140,7 +148,7 @@ func _load_tile(key:Vector2i)->void:
         tile.add_child(item)
 
 func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
-    if source==null:return
+    if catalog.is_empty():return
     var here:=Vector2(geo.world_x,geo.world_z)
     scale=Vector3(geo.east_scale/METRES.x,1.,geo.north_scale/METRES.y)
     position=Vector3(-here.x*scale.x,-geo.alt,-here.y*scale.z)

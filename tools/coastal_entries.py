@@ -15,6 +15,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 from scipy.spatial import cKDTree
 import shapely as sp
 
@@ -110,7 +111,7 @@ def nearby_rail(city,sites):
     lows=np.min([np.min(s["outline"],axis=0) for s in sites],axis=0)
     highs=np.max([np.max(s["outline"],axis=0) for s in sites],axis=0)
     scale=GRID*np.array([1.,-1.])
-    with (city/"railways.rls").open("rb")as f:
+    with shards.stream(city,"railways.rls")as f:
         magic,n=struct.unpack("<4sI",f.read(8))
         if magic!=b"RR02":raise ValueError("Unexpected railway format")
         for _ in range(n):
@@ -145,7 +146,7 @@ def rebase_rail(city,out,ledger):
     old_g=grades(city/"shore-grades.bin");new_g=grades(out/"shore-grades.bin")
     path=out/"railways.rls"
     temp=path.with_suffix(".rls.stage")
-    shutil.copyfile(city/"railways.rls",temp)
+    temp.write_bytes(shards.read(city,"railways.rls"))
     changed=[0,0]
     with temp.open("r+b")as stream:
         for kind,start,xy,r in nearby_rail(city,sites):
@@ -623,14 +624,13 @@ def authored(ledger=None):
 
 def attach(city,out,ledger):
     """Append only the new groups. Preserve all prior bytes and offsets."""
-    import shutil
-    binary=city/"landmarks.lmk"
-    info=read(city/"landmarks.json")
+    blobs,info=shards.models(city)
     if any(v["key"].startswith("shore_entry_")for v in info["sites"]):
         raise ValueError("A pre-repair map is required")
     target=out/"landmarks.lmk"
     tmp=target.with_suffix(".lmk.stage")
-    shutil.copyfile(binary,tmp)
+    tmp.write_bytes(blobs["landmarks.lmk"])
+    (out/"communities.lmk").write_bytes(blobs["communities.lmk"])
     with tmp.open("ab")as data:
         for s in authored(ledger):
             entry=s.dump(data,data)

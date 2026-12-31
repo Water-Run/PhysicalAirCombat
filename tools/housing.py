@@ -19,6 +19,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 from scipy.ndimage import uniform_filter
 import shapely as sp
 
@@ -81,7 +82,7 @@ def density():
 
 def rail_index():
     segments = []
-    with (CITY/"railways.rls").open("rb") as stream:
+    with shards.stream(CITY,"railways.rls") as stream:
         magic,n = struct.unpack("<4sI",stream.read(8))
         if magic!=b"RR02":raise ValueError("Missing rail geometry")
         for _ in range(n):

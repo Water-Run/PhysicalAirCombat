@@ -8,7 +8,8 @@ const SURFACE=preload("res://shaders/road_lights.gdshader")
 const EXTENT:=2400.
 const SCALE:=Vector2(100120.,110790.)
 const QUAD:=[Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
-var source:FileAccess
+const SHARDS=preload("res://shards.gd")
+var source:=SHARDS.new()
 var directory:={}
 var loaded:={}
 var pending:Array=[]
@@ -29,20 +30,24 @@ func _beam(st:SurfaceTool,a:Vector3,b:Vector3,radius:float,kind:int)->void:
 
 func open(root:String,compact:bool)->bool:
     var path:=root+"/city/roadlights.batches"
-    if not FileAccess.file_exists(path):return true
-    source=FileAccess.open(path,FileAccess.READ)
-    if source==null or source.get_buffer(4).get_string_from_ascii()!="RL01":return false
-    var n:=int(source.get_32())
-    if n<1 or n>150000:return false
-    for i in n:
-        var key:=Vector2i(source.get_32(),source.get_32())
-        var count_:=int(source.get_32())
-        var bytes:=int(source.get_32())
-        if count_<1 or count_>24000 or directory.has(key) or bytes>count_*64+2048:return false
-        directory[key]=[source.get_position(),count_,bytes]
-        total+=count_
-        source.seek(source.get_position()+bytes)
-    if source.get_position()!=source.get_length():return false
+    if not SHARDS.installed(path):return true
+    if not source.open(path):return false
+    for shard in source.paths.size():
+        var file:=source.at(shard)
+        if file==null:return false
+        file.seek(0)
+        if file.get_buffer(4).get_string_from_ascii()!="RL01":return false
+        var n:=int(file.get_32())
+        if n<1 or n>150000:return false
+        for i in n:
+            var key:=Vector2i(file.get_32(),file.get_32())
+            var count_:=int(file.get_32())
+            var bytes:=int(file.get_32())
+            if count_<1 or count_>24000 or directory.has(key) or bytes>count_*64+2048:return false
+            directory[key]=[file.get_position(),count_,bytes,shard]
+            total+=count_
+            file.seek(file.get_position()+bytes)
+        if file.get_position()!=file.get_length():return false
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     var top:=Vector3(0.,10.,0.)
@@ -62,9 +67,10 @@ func open(root:String,compact:bool)->bool:
 
 func _upload(key:Vector2i)->void:
     var entry:Array=directory[key]
-    source.seek(entry[0])
+    var file:=source.at(entry[3])
+    file.seek(entry[0])
     var n:int=entry[1]
-    var raw:=source.get_buffer(entry[2]).decompress(n*64,FileAccess.COMPRESSION_DEFLATE)
+    var raw:=file.get_buffer(entry[2]).decompress(n*64,FileAccess.COMPRESSION_DEFLATE)
     if raw.size()!=n*64:
         push_error("Damaged road-light page")
         return
@@ -87,7 +93,7 @@ func _upload(key:Vector2i)->void:
     count+=n
 
 func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
-    if source==null:return
+    if directory.is_empty():return
     # At cruise the terrain atlas and averaged shoulder profiles supply
     # the lighting. No post data needs to be decoded.
     visible=geo.alt<reach+4100.

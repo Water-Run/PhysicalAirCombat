@@ -293,8 +293,7 @@ int main(int argc,char** argv){
     uint32_t header[2];read(file,header,2);
     if(!std::memcmp(header,"CR02",4)){
         uint32_t bounds[4];read(file,bounds,4);
-        if((bounds[0]!=113 && bounds[0]!=115) || bounds[1]!=21 ||
-           bounds[2]!=125-bounds[0] || bounds[3]!=8)return 2;
+        if(bounds[0]>179 || bounds[1]>79 || !bounds[2] || bounds[2]>24 || !bounds[3] || bounds[3]>16)return 2;
         west=int(bounds[0]);south=int(bounds[1]);
         columns=int(bounds[2])*900+1;rows=int(bounds[3])*900+1;
     }else if(std::memcmp(header,"CR01",4))return 2;

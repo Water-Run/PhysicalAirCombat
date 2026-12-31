@@ -2,10 +2,10 @@
 """Check the shipped landmark, plaza and large-building replacements."""
 from pathlib import Path
 from collections import Counter
-import hashlib
 import json
 import math
 import struct
+import sys
 import unittest
 import zlib
 
@@ -14,6 +14,8 @@ import shapely as sp
 
 ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
+sys.path.insert(0,str(ROOT/"tools"))
+import shards
 SPECS=json.loads((ROOT/"tools/public_architecture.json").read_text("utf8"))["sites"]
 GROUPS=json.loads((ROOT/"tools/public_complexes.json").read_text("utf8"))["items"]
 BOOK=json.loads((CITY/"landmarks.json").read_text("utf8"))
@@ -21,16 +23,12 @@ SITES={r["key"]:r for r in BOOK["sites"]}
 
 
 def solids(row):
-    start,count=row["solids"]
-    with (CITY/"landmarks.lmk").open("rb") as data:
-        data.seek(start)
-        return np.fromfile(data,"<f4",count*24).reshape(-1,8,3).astype(float)
+    return shards.solids(CITY,row).astype(float)
 
 
 def geometry(row,lod):
     points=[]
-    target=CITY/("communities.lmk" if row.get("housing") else "landmarks.lmk")
-    with target.open("rb") as stream:
+    with shards.model_stream(CITY,row) as stream:
         for pos,length,nv,ni in row[lod]:
             stream.seek(pos)
             raw=zlib.decompress(stream.read(length))
@@ -46,8 +44,8 @@ def geometry(row,lod):
 class Architecture(unittest.TestCase):
     def test_integrity(self):
         self.assertEqual(len(SITES),len(BOOK["sites"]))
-        for file,key in [("landmarks.lmk","sha256"),("communities.lmk","housing_sha256")]:
-            self.assertEqual(hashlib.sha256((CITY/file).read_bytes()).hexdigest(),BOOK[key])
+        # Every shard must match its digest and all of them the whole archive.
+        shards.check(CITY)
         contacts=0
         for r in SPECS:
             key=r["key"]

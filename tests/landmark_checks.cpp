@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/scenery.hpp>
 #include <json.hpp>
+#include "../src/shards.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -80,7 +81,8 @@ size_t compare_group(Scenery& city,std::ifstream& geometry,const Geo& origin,
 void exercise(){
     Scenery city("data/fdm",0);
     const auto book=document("data/city/landmarks.json");
-    std::ifstream geometry("data/city/landmarks.lmk",std::ios::binary);
+    std::vector<std::ifstream> shards;
+    for(const auto& path:detail::shard_paths("data/city/","landmarks.lmk"))shards.emplace_back(path,std::ios::binary);
     size_t checks=0,compared=0;
     for(const auto& site:book.at("sites")){
         const Geo origin{site.at("lat"),site.at("lon"),site.at("base")};
@@ -88,6 +90,7 @@ void exercise(){
         const auto& range=site.at("solids");
         const auto n=range.at(1).get<int>();
         if(!n)continue;
+        auto& geometry=shards.at(site.value("part",0U));
         const auto begin=range.at(0).get<std::streamoff>();
         if(n>=96)compared+=compare_group(city,geometry,origin,begin,n,id);
         for(int i=0;i<n;i+=std::max(1,n/11)){

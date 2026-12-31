@@ -17,6 +17,7 @@ import struct
 import zlib
 
 import numpy as np
+import shards
 
 from strait_pages import CITY, HEIGHT, NORTH, Pages, WEST, WIDTH
 
@@ -65,7 +66,7 @@ def roads(city: Path, key: str):
 
 
 def rails(city: Path):
-    with (city / "railways.rls").open("rb") as f:
+    with shards.stream(city,"railways.rls") as f:
         tag, pages = struct.unpack("<4sI", f.read(8))
         if tag != b"RR02":
             raise ValueError("Expected current railway archive")

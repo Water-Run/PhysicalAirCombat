@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import sys
 import numpy as np
+import shards
 from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import dijkstra
 
@@ -25,7 +26,7 @@ PAIR_AXES = [
 
 def rail_page(city, lat, lon, metric, rotation, reach):
     rows=[]
-    with (city/"railways.rls").open("rb") as f:
+    with shards.stream(city,"railways.rls") as f:
         tag,n=struct.unpack("<4sI",f.read(8))
         if tag!=b"RR02":raise ValueError("Missing RR02")
         for _ in range(n):
@@ -315,7 +316,7 @@ def rail_channel(groups,site_type):
 
 def rail_alignment(city:Path,target:Path,site_type,network):
     """Update the chord, clearance, pier head and catenary base as one."""
-    raw=bytearray((city/"railways.rls").read_bytes())
+    raw=bytearray(shards.read(city,"railways.rls"))
     tag,pages=struct.unpack_from("<4sI",raw)
     if tag!=b"RR02":raise ValueError("Need RR02")
     pos=8

@@ -9,6 +9,8 @@ var path:=ProjectSettings.globalize_path("res://../data/city/")
 var checked:=0
 var west:=115
 var columns:=10
+var north:=29
+var rows:=8
 
 func compare(tile:Vector2i,file:FileAccess)->bool:
     var cells:=SOURCE.read(path+"metro.water",tile)
@@ -20,10 +22,10 @@ func compare(tile:Vector2i,file:FileAccess)->bool:
             var pos:=(2*y)*2304+2*x
             var count:=fine[pos]+fine[pos+1]+fine[pos+2304]+fine[pos+2305]
             var col:=(tile.x-west*8)*384+x
-            var line:=(29*8-tile.y-3)*384+y
+            var line:=(north*8-tile.y-3)*384+y
             var coarse:=0
-            if col>=0 and line>=0 and col<3072*columns and line<24576:
-                var index:=col/3072+columns*(7-line/3072)
+            if col>=0 and line>=0 and col<3072*columns and line<3072*rows:
+                var index:=col/3072+columns*(rows-1-line/3072)
                 if not cache.has(index):
                     file.seek(20+4*index)
                     var begin:=file.get_32()
@@ -47,11 +49,13 @@ func _initialize()->void:
     var file:=FileAccess.open(path+"metro.grid",FileAccess.READ)
     if file==null or file.get_buffer(4).get_string_from_ascii()!="WG02":quit(2);return
     west=file.get_16()
-    if file.get_16()!=21:quit(2);return
+    var south:=file.get_16()
     columns=file.get_16()
-    if west+columns!=125 or west not in [113,115]:quit(2);return
+    rows=file.get_16()
+    north=south+rows
+    if west+columns!=125:quit(2);return
     var points:=TESTS.duplicate()
-    if west==113:points.append_array([[113.7501,22.58],[114.695,23.746],[114.48,24.37],[123.6667,24.35],[124.16,24.398]])
+    if west<=113:points.append_array([[113.7501,22.58],[114.695,23.746],[114.48,24.37],[123.6667,24.35],[124.16,24.398]])
     for ll in points:
         var tile:=Vector2i(floori(ll[0]*8.)-1,floori(ll[1]*8.)-1)
         if not compare(tile,file):quit(1);return

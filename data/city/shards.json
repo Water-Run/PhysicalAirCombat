@@ -1,0 +1,865 @@
+{
+ "format": 1,
+ "layers": {
+  "bridges.batches": {
+   "bytes": 88373480,
+   "files": [
+    {
+     "bytes": 4095548,
+     "file": "shards/bridges.E112N21.batches",
+     "sha256": "708ef61f9bc75e60ae6d74c7ea79d4d20def473fcf0a9984d0910a053eed2614"
+    },
+    {
+     "bytes": 1555724,
+     "file": "shards/bridges.E112N23.batches",
+     "sha256": "cbebb8f7c11aa24fe562c83ac220bcc4d1006adc060fe84bf7579c4a1cb84e48"
+    },
+    {
+     "bytes": 248732,
+     "file": "shards/bridges.E112N25.batches",
+     "sha256": "52909c8791b6c3e67a7199174927725e0c5edeb29d3fca97da6b13a32d932bdd"
+    },
+    {
+     "bytes": 398012,
+     "file": "shards/bridges.E112N27.batches",
+     "sha256": "9d08e6f04a29dc1bb4938504eba73ddafe81e9501feb89ab2bfb5ef1550a36c0"
+    },
+    {
+     "bytes": 8636,
+     "file": "shards/bridges.E112N29.batches",
+     "sha256": "ff3ad0f77cec03db0a90f01fd3bffc2ba0cae524a6b482b68f151b718fb24c67"
+    },
+    {
+     "bytes": 7153148,
+     "file": "shards/bridges.E114N21.batches",
+     "sha256": "66a4564e1afab28ed3c2786d5c0865559755aad0d6f390d1e00795d5cf488723"
+    },
+    {
+     "bytes": 4211336,
+     "file": "shards/bridges.E114N23.batches",
+     "sha256": "4cb4567fdd7a5d895da96971001749fc76ebacdc4e2f3adeefb6509c1ff2f15d"
+    },
+    {
+     "bytes": 4742612,
+     "file": "shards/bridges.E114N25.batches",
+     "sha256": "b88a26ef5fdac2475ed38659db874994b47af96da3d5b4d783500f70081781b8"
+    },
+    {
+     "bytes": 5154068,
+     "file": "shards/bridges.E114N27.batches",
+     "sha256": "5deea69d50f0c8533bdfdba8df2f041b49722cc81807d60c322db0d40391ed0a"
+    },
+    {
+     "bytes": 33980,
+     "file": "shards/bridges.E114N29.batches",
+     "sha256": "6cd74fd190175fbc43535962bfe66b4ed3716f71b23decfffc154c6ca9dc0353"
+    },
+    {
+     "bytes": 86012,
+     "file": "shards/bridges.E116N21.batches",
+     "sha256": "13f13c29784e1962a41bbdc498a3d87bc50b044548b5df113cc6b2d61172168e"
+    },
+    {
+     "bytes": 7505168,
+     "file": "shards/bridges.E116N23.batches",
+     "sha256": "6a8936b9e3aa65b10912f2e2b990d81645c6a58f1d2d3eb6e2e2c65fd9da00c2"
+    },
+    {
+     "bytes": 3376724,
+     "file": "shards/bridges.E116N25.batches",
+     "sha256": "716819acb74c5f9a5f54d6d46028c3367cb63041b1959cc10f85be515db95cd2"
+    },
+    {
+     "bytes": 3221132,
+     "file": "shards/bridges.E116N27.batches",
+     "sha256": "0e2491b3be0831bd305801bf7dcefd67a1d89872b00f1333c4c6cae0fcbfe381"
+    },
+    {
+     "bytes": 26036,
+     "file": "shards/bridges.E116N29.batches",
+     "sha256": "b2c926883b012a533f6227b26c9e3f48bfbc2bfd081bd97004eee4a1b3850191"
+    },
+    {
+     "bytes": 4576304,
+     "file": "shards/bridges.E118N23.batches",
+     "sha256": "d2ad99b69582f635867e981e24aca035de0338178bfcd02fbdb525f21e8e6c5c"
+    },
+    {
+     "bytes": 9914276,
+     "file": "shards/bridges.E118N25.batches",
+     "sha256": "b9f4c013ea2cc696df9df1a04367aeb02b79482b7b705dd7632b32745541b390"
+    },
+    {
+     "bytes": 3694004,
+     "file": "shards/bridges.E118N27.batches",
+     "sha256": "e71e23dbac9d37fae493d3c556371b57b67e8e5dc12d3b1bd161ea88c521f624"
+    },
+    {
+     "bytes": 75500,
+     "file": "shards/bridges.E118N29.batches",
+     "sha256": "4f01576f65f2d0acde0a7b623d0d1ea55dd9892fcea23e9d87e7ec1b2321aeab"
+    },
+    {
+     "bytes": 2384648,
+     "file": "shards/bridges.E120N21.batches",
+     "sha256": "3b7756e1f2cb19c9287bbfd2bb3cfd76dd6a54a4a104bb060212651e22cc3954"
+    },
+    {
+     "bytes": 11016176,
+     "file": "shards/bridges.E120N23.batches",
+     "sha256": "f76da7148b92602abb53834880470fae9b15569e4bcfd33174adad376d908c46"
+    },
+    {
+     "bytes": 4222580,
+     "file": "shards/bridges.E120N25.batches",
+     "sha256": "d3f022a5a238fab016a48bf8a155791820e6a5b652f7dbd891c69b5056da5506"
+    },
+    {
+     "bytes": 10626416,
+     "file": "shards/bridges.E120N27.batches",
+     "sha256": "8cfd821abd8b72e40b6b27e321489931050c94dc75735b0aef693fe906dd0f1e"
+    },
+    {
+     "bytes": 23144,
+     "file": "shards/bridges.E120N29.batches",
+     "sha256": "d30f7e28fbcf4481ab6ec820d5215e36daac244a9d5307f8806c465bb28832bb"
+    },
+    {
+     "bytes": 5528,
+     "file": "shards/bridges.E122N23.batches",
+     "sha256": "736979eb7ff3647ab8541d69f1b2c213ed4bb9f35fa3253af2c3fe4b831ef8cb"
+    },
+    {
+     "bytes": 212,
+     "file": "shards/bridges.E122N25.batches",
+     "sha256": "05de0291ba0be869343382b30974685dc5f16b7461b0dabbfd685f8baa3f2d00"
+    },
+    {
+     "bytes": 18032,
+     "file": "shards/bridges.E124N23.batches",
+     "sha256": "72bbfa9c045f51196b2e93eb9a30f89c05a280e26c0700d6aaf5fa5252fcad3b"
+    }
+   ],
+   "sha256": "983d5f9a3686266b1b780f431752b128d7ba7a3d14e7d9f8e0de3d7fb7644b9f"
+  },
+  "communities.lmk": {
+   "bytes": 56991311,
+   "files": [
+    {
+     "bytes": 9893254,
+     "file": "shards/communities.E112N21.lmk",
+     "sha256": "ac16bf6167770d0d4c62df8b38c3b3750851665d52846af7289b605eb26bece7"
+    },
+    {
+     "bytes": 16515,
+     "file": "shards/communities.E112N23.lmk",
+     "sha256": "911b8132d0353148a12683182f4c5ed96ad196be62dc4e579a2932e1feb4003d"
+    },
+    {
+     "bytes": 7100701,
+     "file": "shards/communities.E114N21.lmk",
+     "sha256": "0f420f92c8aea2111c09645f6334d9b623558284f5b5221235b39b19221cbb6c"
+    },
+    {
+     "bytes": 97270,
+     "file": "shards/communities.E114N23.lmk",
+     "sha256": "ac8d90d763a75ab7a29b2b206eeec62eb3431fd70c1dabce1060b5e29940dc17"
+    },
+    {
+     "bytes": 63045,
+     "file": "shards/communities.E114N25.lmk",
+     "sha256": "db8511f08347438f4e368c615ec6bb8aa16c9d0a02441c0a2a7f3e8e03082a6c"
+    },
+    {
+     "bytes": 336552,
+     "file": "shards/communities.E114N27.lmk",
+     "sha256": "f21505ea64c8aa426c5ca1b6f540b5d83060eb74c05e02e97d7dcaad0a53dcc8"
+    },
+    {
+     "bytes": 794484,
+     "file": "shards/communities.E116N23.lmk",
+     "sha256": "62267cf39429a1debaa5b4e89d60a05904caba38788c9bb2ee24aad5c1fdd5b8"
+    },
+    {
+     "bytes": 3282,
+     "file": "shards/communities.E116N25.lmk",
+     "sha256": "354a1da57f8e767112f72dcbe3962e0e3c7a8072f75b918e71e065209083c9a9"
+    },
+    {
+     "bytes": 6804,
+     "file": "shards/communities.E116N27.lmk",
+     "sha256": "c2b44f3325f505bc759cbe9ea2f4a1d94d95db5582e721a554392546fb14a80d"
+    },
+    {
+     "bytes": 12279532,
+     "file": "shards/communities.E118N23.lmk",
+     "sha256": "e3a44f3d87cd5c9da711c2d3a2920d82519469f376314bb4734c9ddd5401c44d"
+    },
+    {
+     "bytes": 25348731,
+     "file": "shards/communities.E118N25.lmk",
+     "sha256": "b3db3f519ef8994fdc9fe07603cfef763ba2944a2fb06272154a1f095248fc10"
+    },
+    {
+     "bytes": 15797,
+     "file": "shards/communities.E118N27.lmk",
+     "sha256": "5e2765b6e6b495b284bf8cd324e634fb88087c1f37c415c26451ab649d62a003"
+    },
+    {
+     "bytes": 248340,
+     "file": "shards/communities.E120N21.lmk",
+     "sha256": "47311cc7db293f55dfb84e807daff177ce99bfebb7205ecd56cd5522e345581f"
+    },
+    {
+     "bytes": 16533,
+     "file": "shards/communities.E120N23.lmk",
+     "sha256": "9cc83ea5750a264f2f209f55c357ec99ede11cdf0e879a637e921f0b4d7c68ee"
+    },
+    {
+     "bytes": 563736,
+     "file": "shards/communities.E120N25.lmk",
+     "sha256": "6d376f9efc30e57b573bd482c655c8f3328b97759498dca6c3d97a759f12f582"
+    },
+    {
+     "bytes": 206795,
+     "file": "shards/communities.E120N27.lmk",
+     "sha256": "6872f43f13a10107846ff24edd82c9d777bb0bf836db638dd9ca0dfaf7d94d35"
+    }
+   ],
+   "sha256": "7bbec8b4b1888df0dd37bdf5a96202408753769f944d7e1dd2a60036afd43639"
+  },
+  "landmarks.lmk": {
+   "bytes": 89622039,
+   "files": [
+    {
+     "bytes": 2227584,
+     "file": "shards/landmarks.E112N21.lmk",
+     "sha256": "700da7ace79ea9e01ad73d843e1f496fce796edea9e1972c650c28b785b4ceea"
+    },
+    {
+     "bytes": 285803,
+     "file": "shards/landmarks.E112N23.lmk",
+     "sha256": "b8130327ac1877446fad68841c1497e04508a0905e325d6b2243c7acc211fe4d"
+    },
+    {
+     "bytes": 3487,
+     "file": "shards/landmarks.E112N25.lmk",
+     "sha256": "0ead2e0e87a2656e98018994c490a1cd878b6095c9c7c6e45020de0ceda95eaf"
+    },
+    {
+     "bytes": 13262,
+     "file": "shards/landmarks.E112N27.lmk",
+     "sha256": "44e59949df0a22b1b6bc59119c2851f7ccfec460789cce36284a77965338ae36"
+    },
+    {
+     "bytes": 2768373,
+     "file": "shards/landmarks.E114N21.lmk",
+     "sha256": "0050f82c1f26f2c8a60917d328360ff7dd346d4e4231744c5d68cb9843c9eb6a"
+    },
+    {
+     "bytes": 1209643,
+     "file": "shards/landmarks.E114N23.lmk",
+     "sha256": "1d4b72ae433a2176ee38b45a2fa27fc656df4a997a88f50009228924313281b6"
+    },
+    {
+     "bytes": 2145246,
+     "file": "shards/landmarks.E114N25.lmk",
+     "sha256": "da2746a6de1fdeab71d9be3ca4b3bb496c133f98599b077bf1211f46e3af1446"
+    },
+    {
+     "bytes": 2486939,
+     "file": "shards/landmarks.E114N27.lmk",
+     "sha256": "ea9fb4f1518455b727abca74be8d2637e0f1f426ed626d1297259cb6273de5ee"
+    },
+    {
+     "bytes": 1972277,
+     "file": "shards/landmarks.E116N23.lmk",
+     "sha256": "2e74ad9b93d5591d974558f98cb36155aa4cb8357b93be730292b47540e13599"
+    },
+    {
+     "bytes": 1154482,
+     "file": "shards/landmarks.E116N25.lmk",
+     "sha256": "9f5d6716afd33a87566a99a381eeef509e23376f54c6e9d0dfb3579f9832adb4"
+    },
+    {
+     "bytes": 1255404,
+     "file": "shards/landmarks.E116N27.lmk",
+     "sha256": "3e45941bff5c1054033d2b16787155881c03c35c880075ca343b109e0439a4e5"
+    },
+    {
+     "bytes": 16729601,
+     "file": "shards/landmarks.E118N23.lmk",
+     "sha256": "22a3eb7271ef9d8d571ffe116a373b2c9c92fd697e48a91cde8b4abb4c36042b"
+    },
+    {
+     "bytes": 42259696,
+     "file": "shards/landmarks.E118N25.lmk",
+     "sha256": "dab194ef0af9ee0c756872b7a0a27c73b9abc372e489db4a72672fff8a996464"
+    },
+    {
+     "bytes": 832046,
+     "file": "shards/landmarks.E118N27.lmk",
+     "sha256": "8636f23592e1914b35a914b9079dcdff6a4324cdcf876b5319ceff0f2fb098a8"
+    },
+    {
+     "bytes": 2991156,
+     "file": "shards/landmarks.E120N21.lmk",
+     "sha256": "f3fa8cfd9a13f30442baf7f85089d7f49d95d155e6b5a4f0ba22ec88bd585ece"
+    },
+    {
+     "bytes": 4633820,
+     "file": "shards/landmarks.E120N23.lmk",
+     "sha256": "462e61844ff240ce72e9e6554ca7dc8b46617397dd628c8a7593297afb7b2cc7"
+    },
+    {
+     "bytes": 3979089,
+     "file": "shards/landmarks.E120N25.lmk",
+     "sha256": "99d81a0fbd64e500b02876471e804fd102de730aadd2abfc94651794d4e92f73"
+    },
+    {
+     "bytes": 2103895,
+     "file": "shards/landmarks.E120N27.lmk",
+     "sha256": "f7d4ea0a7fba3bafd96de2b5d889272747bd8f516395f916c9ebfb31b5aca164"
+    },
+    {
+     "bytes": 203421,
+     "file": "shards/landmarks.E122N23.lmk",
+     "sha256": "033fef09d938370b6967ba3f9f10793da851329ac1aff0214e59f47507f39ec0"
+    },
+    {
+     "bytes": 366891,
+     "file": "shards/landmarks.E124N23.lmk",
+     "sha256": "9440b00fb39cf681780b51e4d3774e9c2b31ba4e370938f6c055201d4ea0e1fc"
+    }
+   ],
+   "sha256": "10990aa40a034b2f3a197577ecaeab730f91cd1a175375a45af64d4aafb4e25d"
+  },
+  "railways.rls": {
+   "bytes": 79707080,
+   "files": [
+    {
+     "bytes": 1791192,
+     "file": "shards/railways.E112N21.rls",
+     "sha256": "a3c4c1cb130842b0d9b43544b5dccadcc6aee1cf824f1d9427b4a96823b81309"
+    },
+    {
+     "bytes": 840456,
+     "file": "shards/railways.E112N23.rls",
+     "sha256": "7a7c403069f100daafd57c48ba6bba678550f9599933a3449c1ebb9f3549b602"
+    },
+    {
+     "bytes": 225368,
+     "file": "shards/railways.E112N25.rls",
+     "sha256": "d4b01e7c9dcd41f077992ed7463a839bea8f03a19e1f68d092aa292722326704"
+    },
+    {
+     "bytes": 618712,
+     "file": "shards/railways.E112N27.rls",
+     "sha256": "fdc1d4380b8bc4e641585926872162ae47a3531e384c6f9d6030f0d120695e59"
+    },
+    {
+     "bytes": 6311144,
+     "file": "shards/railways.E114N21.rls",
+     "sha256": "11b7d508dcd00723b77099c7186a9e2ff32daee61d43215ac6c826d5b08c0974"
+    },
+    {
+     "bytes": 4731848,
+     "file": "shards/railways.E114N23.rls",
+     "sha256": "8b570031c9c4e96a0444c07627dd9bef942b225f7ec41c8223424f7acc8c1271"
+    },
+    {
+     "bytes": 4957560,
+     "file": "shards/railways.E114N25.rls",
+     "sha256": "8e697b9812e7956c61d4299ee5b491e33dc0ea991a7ba026a55ef885c1f4cf14"
+    },
+    {
+     "bytes": 11989368,
+     "file": "shards/railways.E114N27.rls",
+     "sha256": "7d9a35381f6fe4ba1290eb9085abc624dcc7a26872712f843a90a1b746b977e3"
+    },
+    {
+     "bytes": 6728,
+     "file": "shards/railways.E114N29.rls",
+     "sha256": "916190981ea5af045b88b0091bb40fc3eb992d5bcff95649b886d59171fa5719"
+    },
+    {
+     "bytes": 323928,
+     "file": "shards/railways.E116N21.rls",
+     "sha256": "3a9e93845486cdf2c69a147d42bec6423065fc9155f3de4a8da946af30e51253"
+    },
+    {
+     "bytes": 4955480,
+     "file": "shards/railways.E116N23.rls",
+     "sha256": "1140cd186aa8883b616aac677439383af5a419d3d818551e1ea879d3f7b73589"
+    },
+    {
+     "bytes": 4668888,
+     "file": "shards/railways.E116N25.rls",
+     "sha256": "ce3e75398732690fff45f8794335319dded3c7802d95dbbff360d670e09c1c25"
+    },
+    {
+     "bytes": 7943448,
+     "file": "shards/railways.E116N27.rls",
+     "sha256": "f31b5cfe052f9a32890ebdde48c33c1aee376aa01315577bdcb1bf0240d98a79"
+    },
+    {
+     "bytes": 21032,
+     "file": "shards/railways.E116N29.rls",
+     "sha256": "3c6807fe345168c17fc057aabc2f97a77a99599e4eabb3c1f224a0c362addacf"
+    },
+    {
+     "bytes": 2274648,
+     "file": "shards/railways.E118N23.rls",
+     "sha256": "6789e60ace4f527a20e4259df9a72728432d967bdfc2c0419134ff5ff4a13eae"
+    },
+    {
+     "bytes": 6690824,
+     "file": "shards/railways.E118N25.rls",
+     "sha256": "c1173be7a9e7511ea0e93c9d841c590ad015f2abf20a720d204ea639490da41e"
+    },
+    {
+     "bytes": 4493016,
+     "file": "shards/railways.E118N27.rls",
+     "sha256": "f688ab5ef385cc046f9e060961b51caa35b1d8c8131e2ec1f367cd677da77901"
+    },
+    {
+     "bytes": 36104,
+     "file": "shards/railways.E118N29.rls",
+     "sha256": "0697aa73a75a3dcd0c3b1ec1fdca49f9a644604807692b4142f9e14aec176b99"
+    },
+    {
+     "bytes": 2079768,
+     "file": "shards/railways.E120N21.rls",
+     "sha256": "507158314095fc8ea408eba7e6ad171e3e6f361f8ed5dc2f61f74ae08292d386"
+    },
+    {
+     "bytes": 7960472,
+     "file": "shards/railways.E120N23.rls",
+     "sha256": "916ba7d6d6651b4e8bfee046256ea2eb8abcd03b08212d1bcdd6632953465b38"
+    },
+    {
+     "bytes": 1888344,
+     "file": "shards/railways.E120N25.rls",
+     "sha256": "6ccd7092b0b30e974e22478994e1a534c6480f58598388640b9524a95417aecb"
+    },
+    {
+     "bytes": 4898696,
+     "file": "shards/railways.E120N27.rls",
+     "sha256": "1d0d56f528c8602b4591d455c5a674f4b2da281466df29d4d271b0674582df2b"
+    },
+    {
+     "bytes": 232,
+     "file": "shards/railways.E120N29.rls",
+     "sha256": "cbb7c299a4f4aa5d6820025df72062390cf7d3536e4de61f3e65fcea9c851dc6"
+    }
+   ],
+   "sha256": "66709d0a19bbe0c6cd572d2e31fbe4f2c587484577ecfd56db0f9b92103ccb9b"
+  },
+  "roadlights.batches": {
+   "bytes": 59707732,
+   "files": [
+    {
+     "bytes": 2677990,
+     "file": "shards/roadlights.E112N21.batches",
+     "sha256": "de039d2c4adfc132db4e79a99c62aac84d77ab6ee38206dae856addb55ba7191"
+    },
+    {
+     "bytes": 1184571,
+     "file": "shards/roadlights.E112N23.batches",
+     "sha256": "dc243c9fc206720b7308cfcfb483fe6062355ea96f60ba4dcdda05d57e9c58b4"
+    },
+    {
+     "bytes": 92180,
+     "file": "shards/roadlights.E112N25.batches",
+     "sha256": "4ce46aabb8c6b2e021856c28ba245e5c91ce97b34540dc5d07ae8c83a7bc1fd5"
+    },
+    {
+     "bytes": 471330,
+     "file": "shards/roadlights.E112N27.batches",
+     "sha256": "4558af5bee15614af2c32f68606d2b6fc7cefe37e526bc6be061b0b1d77c51d9"
+    },
+    {
+     "bytes": 119,
+     "file": "shards/roadlights.E112N29.batches",
+     "sha256": "2be11b1a8b5728c020b031be18485d685e5ab9a75e892741b0428eb361d5cfca"
+    },
+    {
+     "bytes": 4913772,
+     "file": "shards/roadlights.E114N21.batches",
+     "sha256": "ffa53ac2a42022eb5293f3816569c29846b9027b2e2b416db2b3e063349988b3"
+    },
+    {
+     "bytes": 3279619,
+     "file": "shards/roadlights.E114N23.batches",
+     "sha256": "222d32b216864fefe82231c802589c0697b4a6e44d4b94281dd9a4267438c651"
+    },
+    {
+     "bytes": 2977102,
+     "file": "shards/roadlights.E114N25.batches",
+     "sha256": "95b11fce36b5244034529234df708c33219d800715d7cd69f8e0a8e1fcaa9041"
+    },
+    {
+     "bytes": 4660014,
+     "file": "shards/roadlights.E114N27.batches",
+     "sha256": "c775c5c52d3c840c2fd8f65c4dc3c2e83dc0f576a42a0be4bfbed0dbec2e125b"
+    },
+    {
+     "bytes": 12384,
+     "file": "shards/roadlights.E114N29.batches",
+     "sha256": "e3b66095bede70f399cc40cb0c1275388017e9d92978cf113a164fc1e4c4b5c5"
+    },
+    {
+     "bytes": 89450,
+     "file": "shards/roadlights.E116N21.batches",
+     "sha256": "f8dd7d5498d021e6151d0452f8b8eece6493f39d7548b5dcdd8bea4f44965b2a"
+    },
+    {
+     "bytes": 6981217,
+     "file": "shards/roadlights.E116N23.batches",
+     "sha256": "d653c4ef0fd1e14a5d4b9005b7acba33946fb8f3b265b39fb71dbdfd49255752"
+    },
+    {
+     "bytes": 1754047,
+     "file": "shards/roadlights.E116N25.batches",
+     "sha256": "2ccfb4fff492872ec72336c7c0a2a2a0a3b0d4eb656ead679539f5831c86e33a"
+    },
+    {
+     "bytes": 2366046,
+     "file": "shards/roadlights.E116N27.batches",
+     "sha256": "32a6d08bf5fa3dfdf00edaa817a1bb334895c9e88c95e319f4b7f34d79252eaf"
+    },
+    {
+     "bytes": 16156,
+     "file": "shards/roadlights.E116N29.batches",
+     "sha256": "c8262b2d3e5e4701d786b732702757d7a49629cd52d5dd7c6c39cfaf7acb4496"
+    },
+    {
+     "bytes": 4050764,
+     "file": "shards/roadlights.E118N23.batches",
+     "sha256": "c044e7054b97ca36a5cfd6b3ea0a3353ab20f450c811ba65b2151d43d9be5e25"
+    },
+    {
+     "bytes": 6234014,
+     "file": "shards/roadlights.E118N25.batches",
+     "sha256": "2d5cdbec6e51d5dac616e56fbd9774e1abf08acf59fb97932b0de169a896bb37"
+    },
+    {
+     "bytes": 2373667,
+     "file": "shards/roadlights.E118N27.batches",
+     "sha256": "b70bb529c3854d4e6639f616b31ae09389f83dc5e75c98ee44192a392d2eb9c5"
+    },
+    {
+     "bytes": 18319,
+     "file": "shards/roadlights.E118N29.batches",
+     "sha256": "b19f5b2ca44a80fc6e516690500fa19e4e27683ba25e4f2224d54bdcb118059f"
+    },
+    {
+     "bytes": 1494103,
+     "file": "shards/roadlights.E120N21.batches",
+     "sha256": "166fd116c71c90c52900c55357cdb725f34d9f8ed2f12043e2c2ca29d06bf2e9"
+    },
+    {
+     "bytes": 5482999,
+     "file": "shards/roadlights.E120N23.batches",
+     "sha256": "5dc951e93a37e049a4f706a2c784e37fb1885d4db595c32c0ed64afb1531ca4c"
+    },
+    {
+     "bytes": 1549898,
+     "file": "shards/roadlights.E120N25.batches",
+     "sha256": "4112ba140a00266ad9c6bbf7a1c4441968e8c358ab1cb61deebc14eb90f8ce3f"
+    },
+    {
+     "bytes": 6949619,
+     "file": "shards/roadlights.E120N27.batches",
+     "sha256": "162deca805928ab5aaa47c20eecb59c693b3c7398dbfc8bf8f16b2e5e3274edb"
+    },
+    {
+     "bytes": 5770,
+     "file": "shards/roadlights.E120N29.batches",
+     "sha256": "e5df5c2d666bd85b1c10884e714dfb9a1fe5acf013b72f8ce88d600e581284f7"
+    },
+    {
+     "bytes": 8596,
+     "file": "shards/roadlights.E122N23.batches",
+     "sha256": "f71400ca166b00b7769b9baac0bf31b09f2f3bbe050451066bc51783c7cd4f98"
+    },
+    {
+     "bytes": 297,
+     "file": "shards/roadlights.E122N25.batches",
+     "sha256": "fe9144dcbbf9f48ef03700b592343d543808d6b1c88379eb7f1d269f171a7439"
+    },
+    {
+     "bytes": 63897,
+     "file": "shards/roadlights.E124N23.batches",
+     "sha256": "db28fb5e42ef7215c30871e848826d65cc32a0f6f886fb00f1b3c6e18908d658"
+    }
+   ],
+   "sha256": "97cbdb5320cb149a242b36773128ca274af81cbbe39d255f674c9bd42ed84d5e"
+  },
+  "streets.grid": {
+   "bytes": 92985244,
+   "extent": [
+    113,
+    21,
+    12,
+    8
+   ],
+   "files": [
+    {
+     "bytes": 1367275,
+     "cells": [
+      113,
+      21,
+      1,
+      2
+     ],
+     "file": "shards/streets.E112N21.grid",
+     "sha256": "e2ec04c0a41346cc74e0a9c37f951b16c4917af7bebbd2692786b68ed8bdba2b"
+    },
+    {
+     "bytes": 1197719,
+     "cells": [
+      113,
+      23,
+      1,
+      2
+     ],
+     "file": "shards/streets.E112N23.grid",
+     "sha256": "16507ec29c0543be097ac802121aab6b4451e9a50c3029637247545a4a951ca4"
+    },
+    {
+     "bytes": 504303,
+     "cells": [
+      113,
+      25,
+      1,
+      2
+     ],
+     "file": "shards/streets.E112N25.grid",
+     "sha256": "4dc7daa89628a30b6d4acb025bc35ba312aff1be14e7a9e903c456f7deceb5bd"
+    },
+    {
+     "bytes": 783289,
+     "cells": [
+      113,
+      27,
+      1,
+      2
+     ],
+     "file": "shards/streets.E112N27.grid",
+     "sha256": "f1deaeaa02561ad07b7779b50ad65014b42be67352aada5cf0ed09ffb70ed432"
+    },
+    {
+     "bytes": 3651305,
+     "cells": [
+      114,
+      21,
+      2,
+      2
+     ],
+     "file": "shards/streets.E114N21.grid",
+     "sha256": "c1ac5e42976fc1cbee65b9228d6c95998321b348cb7fcd5990634c0a2ae1646c"
+    },
+    {
+     "bytes": 7438937,
+     "cells": [
+      114,
+      23,
+      2,
+      2
+     ],
+     "file": "shards/streets.E114N23.grid",
+     "sha256": "10eb97a8a515e921c945e3b12daf0ffae9a41bb6c14db9a7891bad0a4893ab52"
+    },
+    {
+     "bytes": 5829339,
+     "cells": [
+      114,
+      25,
+      2,
+      2
+     ],
+     "file": "shards/streets.E114N25.grid",
+     "sha256": "382a04b4857dc7370d42ab03c8e2a900291de5ef00f146b77f96351284c3534c"
+    },
+    {
+     "bytes": 7030791,
+     "cells": [
+      114,
+      27,
+      2,
+      2
+     ],
+     "file": "shards/streets.E114N27.grid",
+     "sha256": "6d5a2e96c042cf669fbbf529ce485fff51766fcb2756962ce7da438dcdc011fb"
+    },
+    {
+     "bytes": 195133,
+     "cells": [
+      116,
+      21,
+      2,
+      2
+     ],
+     "file": "shards/streets.E116N21.grid",
+     "sha256": "da47d8d9a5c49773194f094643a633cb8f49908faf55d50810717b96e590db2d"
+    },
+    {
+     "bytes": 9461677,
+     "cells": [
+      116,
+      23,
+      2,
+      2
+     ],
+     "file": "shards/streets.E116N23.grid",
+     "sha256": "c62592d1a9f7086caa20e4d6839bf1d3cd98a890a24907d5acf8bd5de901fc44"
+    },
+    {
+     "bytes": 4558927,
+     "cells": [
+      116,
+      25,
+      2,
+      2
+     ],
+     "file": "shards/streets.E116N25.grid",
+     "sha256": "ed7193a4bea4edd2b1aad29d84b2c516eec4f28c926e60e73f8ec80ff3202412"
+    },
+    {
+     "bytes": 6489909,
+     "cells": [
+      116,
+      27,
+      2,
+      2
+     ],
+     "file": "shards/streets.E116N27.grid",
+     "sha256": "2a7d96f567f02a06fe385e17da3a689a709494aa8049a08dd5defe8eba02fe42"
+    },
+    {
+     "bytes": 2696080,
+     "cells": [
+      118,
+      23,
+      2,
+      2
+     ],
+     "file": "shards/streets.E118N23.grid",
+     "sha256": "e54a1b32419e4b141b0856cf9543efb92a408ecf22d67796642b0626cb7869f3"
+    },
+    {
+     "bytes": 8076828,
+     "cells": [
+      118,
+      25,
+      2,
+      2
+     ],
+     "file": "shards/streets.E118N25.grid",
+     "sha256": "6df85c6a556afa4208431701458c91ba87f8044a5bea8850fcc5eac94c0a4171"
+    },
+    {
+     "bytes": 6992073,
+     "cells": [
+      118,
+      27,
+      2,
+      2
+     ],
+     "file": "shards/streets.E118N27.grid",
+     "sha256": "36121115b88525b91b4fc029a03ad7022be7ac4f1132d3449a2d342a9c888bc3"
+    },
+    {
+     "bytes": 3437458,
+     "cells": [
+      120,
+      21,
+      2,
+      2
+     ],
+     "file": "shards/streets.E120N21.grid",
+     "sha256": "24f321b744de6c4d8b5f55bea70ea1160f69ae3bc89ebab89bd9b1d864508439"
+    },
+    {
+     "bytes": 13558256,
+     "cells": [
+      120,
+      23,
+      2,
+      2
+     ],
+     "file": "shards/streets.E120N23.grid",
+     "sha256": "3e203290956757e47276f6d8c3daa39afa1c269a4bf824088edd42953f88383d"
+    },
+    {
+     "bytes": 1994142,
+     "cells": [
+      120,
+      25,
+      2,
+      2
+     ],
+     "file": "shards/streets.E120N25.grid",
+     "sha256": "ba5d3d20d2b45c7c07d4faa87b1ec8feaf62301613381850208d3aa50fe5cee4"
+    },
+    {
+     "bytes": 7432074,
+     "cells": [
+      120,
+      27,
+      2,
+      2
+     ],
+     "file": "shards/streets.E120N27.grid",
+     "sha256": "648426755678c7c2af6fbd5510e11d4885e25387ada0145c976a45cf98abc187"
+    },
+    {
+     "bytes": 80540,
+     "cells": [
+      122,
+      23,
+      2,
+      2
+     ],
+     "file": "shards/streets.E122N23.grid",
+     "sha256": "b0abca8271fc07975ec113e958ef059c936dd410e954af2fdc6ca3af10a5a897"
+    },
+    {
+     "bytes": 7254,
+     "cells": [
+      122,
+      25,
+      2,
+      2
+     ],
+     "file": "shards/streets.E122N25.grid",
+     "sha256": "c6307c6319386f2b9b905821e9598d39506c32138f9ba806fb065d22d6508ddd"
+    },
+    {
+     "bytes": 3652,
+     "cells": [
+      122,
+      27,
+      2,
+      2
+     ],
+     "file": "shards/streets.E122N27.grid",
+     "sha256": "91e9edc9a5d3c61986cf6bb6c48719b98d6d31ceb459dcb41ffb51617cab4745"
+    },
+    {
+     "bytes": 195227,
+     "cells": [
+      124,
+      23,
+      1,
+      2
+     ],
+     "file": "shards/streets.E124N23.grid",
+     "sha256": "51f63b27007a647dff648f8485524a54252086cde9c41434397a6ac0d63cdc37"
+    }
+   ],
+   "sha256": "5ee0a555fe3fa4932148170c777ad56adff276f47d148c957d41be84a09746d5"
+  }
+ }
+}
