@@ -5,23 +5,31 @@
   <milthrust unit="LBS">14994.7565</milthrust>
   <maxthrust unit="LBS">14994.7565</maxthrust>
   <bypassratio>0.75</bypassratio>
-  <tsfc>0.72</tsfc>
-  <atsfc>1.9464</atsfc>
   <ignitionn1>8</ignitionn1>
   <ignitionn2>24</ignitionn2>
   <idlen1>36</idlen1>
   <idlen2>58</idlen2>
   <maxn1>100</maxn1>
   <maxn2>100</maxn2>
-  <n1spinup>2.15</n1spinup>
-  <n2spinup>4.465</n2spinup>
-  <n1startrate>3.4</n1startrate>
-  <n2startrate>3.09</n2startrate>
-  <n1spindown>3.5</n1spindown>
-  <n2spindown>4.5</n2spindown>
+  <n1spinup>0</n1spinup>
+  <n2spinup>0</n2spinup>
+  <n1startrate>0</n1startrate>
+  <n2startrate>0</n2startrate>
   <augmented>0</augmented>
   <augmethod>2</augmethod>
   <injected>0</injected>
+  <function name="N1SpoolUp">
+    <value>0</value>
+  </function>
+  <function name="N1SpoolDown">
+    <value>0</value>
+  </function>
+  <function name="N2SpoolUp">
+    <value>0</value>
+  </function>
+  <function name="N2SpoolDown">
+    <value>0</value>
+  </function>
   <function name="IdleThrust">
     <product>
       <property>propulsion/engine[#]/inlet-factor</property>

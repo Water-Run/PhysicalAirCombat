@@ -14,7 +14,7 @@ SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45.
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet","antei"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
-PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
+PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.72],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,.971],
            "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
@@ -123,7 +123,7 @@ def read(file):
     with (DATA/file).open(encoding='utf8',newline='') as source:
         for values in csv.DictReader(source):
             for k,value in values.items():
-                if k not in ("id","drive","form","role","engines","variant"):values[k]=float(value)
+                if k not in ("id","drive","form","role","engines","variant"):values[k]=float(value or 0)
             yield values
 
 
@@ -149,9 +149,8 @@ def jet_maps(spec):
                 row.append(round(max(0.,intake*scale*ram),5))
             out.append(row)
         return out
-    spec.update(atsfc=round(1.68+.37*spec['tsfc'],4),idle_n1=27 if bypass>2 else 36,
-                idle_n2=58,spinup_rate=round(max(2.55,4.61-.194*bypass),3),
-                start_rate=3.09 if bypass<2 else 2.07,mil=table(False),wet=table(True))
+    spec.update(idle_n1=27 if bypass>2 else 36,
+                idle_n2=58,mil=table(False),wet=table(True))
 
 
 def unit_fit(spec,point,index):
@@ -195,9 +194,7 @@ def generate(original,power):
             spec["mil_kn"]=spec["dry_kn"]
             jet_maps(spec)
             if spec["id"]=="R13-300":
-                # Nominal dry/cruise and full wet consumption, kg/(kgf h).
-                # Run-up times and part-power slopes are fitted separately.
-                spec.update(atsfc=2.25,idle_n1=34.,idle_n2=57.5,spinup_rate=4.25,start_rate=2.96)
+                spec.update(idle_n1=34.,idle_n2=57.5)
         power[spec["id"]]=spec
     rows=list(read("fleet.csv"))
     count_before=len(original)

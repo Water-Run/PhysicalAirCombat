@@ -5,12 +5,14 @@ extends SceneTree
 ## stowed. The gap is measured from the vertices of the wheel nodes, so an
 ## outdated model, a wrong datum and a wrong compression all show up.
 ## godot --path native -s res://tests/gear_states.gd -- [<ID>...] [--shots 1]
-## Fails when a tyre that carries load is drawn off the ground.
+## Fails when a tyre that carries load is drawn off the ground, and when a rim
+## changes shape or reaches the ground. Only the rubber may yield.
 ## Writes build/pictures/motion/gear-states.json and, with --shots, one side
 ## and one front view per state from the same camera.
 const STUDIO=preload("res://bay.gd")
 const RIG=preload("res://rig.gd")
 const SWEEP=preload("res://tests/gear_sweep.gd")
+const TYRE=preload("res://tyre_shape.gd")
 var stage:=STUDIO.new()
 var data:=ProjectSettings.globalize_path("res://../data")
 var folder:=ProjectSettings.globalize_path("res://../build/pictures/motion/")
@@ -38,17 +40,42 @@ func collect()->void:
         if action.label!="wheel":continue
         var node:Node3D=action.node
         var points:=PackedVector3Array()
+        var metal:=PackedVector3Array()
         for child in node.find_children("*","MeshInstance3D",true,false):
             var local:Transform3D=node.global_transform.affine_inverse()*child.global_transform
             for surface in child.mesh.get_surface_count():
-                for v in child.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:points.append(local*v)
+                for v in child.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+                    if child.get_meta("rubber",false):points.append(local*v)
+                    else:metal.append(local*v)
         # Only the tread can touch the ground.
         var reach:=0.
         for p in points:reach=maxf(reach,Vector2(p.y,p.z).length())
         var tread:=PackedVector3Array()
         for p in points:
             if Vector2(p.y,p.z).length()>.93*reach:tread.append(p)
-        tyres.append({"leg":int(node.get_meta("leg",int(action.part)-13)),"node":node,"points":tread})
+        tyres.append({"leg":int(node.get_meta("leg",int(action.part)-13)),"node":node,"points":tread,
+            "coats":action.tyres,"rim":node.get_meta("casing",[0.,0.]),"metal":metal})
+
+## What the shader received. No height means an unloaded, round tyre.
+func footprint(tyre:Dictionary)->Vector4:
+    if tyre.coats.is_empty():return Vector4.ZERO
+    var value=tyre.coats[0].get_shader_parameter("footprint")
+    if value==null or value.z<=0.:return Vector4.ZERO
+    # The test points are in the frame of the wheel, not of one tyre mesh.
+    return value-Vector4(0.,0.,float(tyre.coats[0].get_meta("axle",0.))*value.w,0.)
+
+## Largest change of a rim radius in the airframe, and the least height of the
+## rim over the plane. A squashed rim shows in the first, a flat tyre in the second.
+func rims(plane:float)->Dictionary:
+    var bend:=0.
+    var least:=INF
+    for tyre in tyres:
+        var pose:Transform3D=tyre.node.global_transform
+        for p in tyre.metal:
+            var q:Vector3=pose*p
+            bend=maxf(bend,absf(q.distance_to(pose.origin)-p.length()))
+            least=minf(least,q.y-plane)
+    return {"bend":snappedf(bend,.00001),"clear":snappedf(least,.0001)}
 
 ## Lowest tread point of every leg over a plane at the given height.
 func gaps(plane:float)->Array:
@@ -57,7 +84,9 @@ func gaps(plane:float)->Array:
         while out.size()<=tyre.leg:out.append(INF)
         var pose:Transform3D=tyre.node.global_transform
         var low:=INF
-        for p in tyre.points:low=minf(low,(pose*p).y)
+        var tread:=footprint(tyre)
+        for p in tyre.points:
+            low=minf(low,(pose*TYRE.press(p,tread,tyre.rim[0],tyre.rim[1])).y)
         out[tyre.leg]=minf(out[tyre.leg],low-plane)
     return out
 
@@ -123,16 +152,16 @@ func run()->void:
             if loadout==0:collect()
             await process_frame
             row["parked%d"%loadout]={"gap":rounded(gaps(stage.platform.global_position.y)),"compression":rounded(stage.frame.own.compression),
-                "agl":float(stage.frame.state.agl),"pitch":float(stage.frame.own.angles[1])}
+                "rim":rims(stage.platform.global_position.y),"agl":float(stage.frame.state.agl),"pitch":float(stage.frame.own.angles[1])}
             if loadout==0:await still("parked",float(contact[0]),length)
         # Rolling. Same body axes, with the attitude and height of the packet.
         var packet:=rolling(contact,charts)
         if packet.is_empty():quit(4);return
-        stage.rig.pose(packet.own,float(packet.state.time),packet.state)
         stage.rig.basis=RIG.orientation([packet.own.angles[0],packet.own.angles[1],0.])
+        stage.rig.pose(packet.own,float(packet.state.time),packet.state)
         stage.platform.position.y=-float(packet.state.agl)
         row.rolling={"gap":rounded(gaps(stage.platform.global_position.y)),"compression":rounded(packet.own.compression),
-            "agl":float(packet.state.agl),"pitch":float(packet.own.angles[1]),"mps":float(packet.state.get("tas",0.)),"load":packet.state.gearLoad}
+            "rim":rims(stage.platform.global_position.y),"agl":float(packet.state.agl),"pitch":float(packet.own.angles[1]),"mps":float(packet.state.get("tas",0.)),"load":packet.state.gearLoad}
         await still("rolling",float(contact[0]),length)
         # Extended, then stowed. No load, level, the plane at full extension.
         if not stage.inspect(sim,{"loadout":0},model,0,chart,"plan"):quit(3);return
@@ -145,12 +174,20 @@ func run()->void:
             stage.rig.pose(t.own,float(t.state.time),t.state)
             row[step[0]]={"gap":rounded(gaps(stage.platform.global_position.y)),"compression":rounded(t.own.compression)}
             await still(step[0],float(contact[0]),length)
+        for tyre in tyres:
+            if tyre.coats.is_empty():
+                faults+=1
+                push_error("%s leg %d: no rubber bound to the wheel"%[model,tyre.leg])
         for state in ["parked0","parked3","rolling"]:
+            var rim:Dictionary=row[state].rim
+            if rim.bend>.0002 or rim.clear<.01:
+                faults+=1
+                push_error("%s %s: rim bent %.5f m, %.4f m over the ground"%[model,state,rim.bend,rim.clear])
             for leg in row[state].gap.size():
                 if absf(row[state].gap[leg])>CONTACT_GAP:
                     faults+=1
                     push_error("%s leg %d %s: tyre drawn %.4f m off the ground"%[model,leg,state,row[state].gap[leg]])
-        print(model," parked ",row.parked0.gap," loaded ",row.parked3.gap," rolling ",row.rolling.gap," extended ",row.extended.gap)
+        print(model," parked ",row.parked0.gap," loaded ",row.parked3.gap," rolling ",row.rolling.gap," extended ",row.extended.gap," rim ",row.parked3.rim)
     var out:=FileAccess.open(folder+"gear-states.json",FileAccess.WRITE)
     out.store_string(JSON.stringify(report,"  "))
     out.close()

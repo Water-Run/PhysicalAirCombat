@@ -3,13 +3,13 @@
 // right / up / aft from the FDM reference. The low probe is included in
 // overall length but the main inlet stops at the annular lip.
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
-        sectionPoint,smooth,station,verticalHinge,type Rib,type Station,type V} from "./geometry";
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
+        sectionPoint,smooth,station,surface,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
 import {ShenyangFinish,BODY_RANGE,FIN_RANGE} from "./shenyang_finish";
-import {shenyangInlet,shenyangInterior} from "./shenyang_interior";
+import {EXHAUST,shenyangInlet,shenyangInterior} from "./shenyang_interior";
 import {shenyangGear} from "./shenyang_gear";
 import {finbackCanopy,exteriorCockpit} from "./shenyang_cockpit";
 import shell from "../../data/shells/J-8I.json";
@@ -42,6 +42,44 @@ function lower(x:number,z:number){
     return body;
   }
   return Math.min(body??Infinity,glove(x,z,y));
+}
+
+function fishtail(parent:T.Group,p:ShenyangFinish,side:number,hull:Station,crest:[number,number][]){
+  const x0=.54,y0=.017,wall=EXHAUST.radius+.006,from=hull[0]-.012,tip=crest.at(-1)![0],lip=EXHAUST.exit-.03;
+  const height=(z:number)=>{
+    const n=Math.max(1,crest.findIndex(q=>q[0]>=z)),[a,b]=[crest[n-1],crest[n]];
+    return lerp(a[1],b[1],clamp((z-a[0])/(b[0]-a[0])));
+  };
+  // The plate leaves the hull skin at the last frame and flattens over 0.38 m.
+  const [,w,low,high,,k=1]=hull;
+  const frame=(x:number)=>(low+high)*.5+side*(high-low)*.5*Math.pow(Math.sqrt(1-Math.pow(Math.abs(x)/w,2/k)),k)-side*.004;
+  const across=20,along=36,points:number[]=[],uv:number[]=[],index:number[]=[];
+  for(const inner of [0,1])for(let i=0;i<=along;i++)for(let j=0;j<=across;j++){
+    const z=lerp(from,tip,i/along),q=clamp((z-lip)/(tip-lip));
+    const x=lerp(-1,1,j/across)*x0*Math.max(.006,(1-q)**.82);
+    const run=clamp((z-from)/.38),blend=run*run*(3-2*run);
+    const outer=lerp(frame(x),height(z),blend),d=x0-Math.abs(x);
+    const pipe=y0+side*Math.sqrt(Math.max(0.,wall*wall-d*d));
+    const thin=outer-side*.011;
+    const y=inner?thin+(pipe-thin)*(1-q)**1.75:outer;
+    points.push(x,side>0?(inner?Math.min(y,thin):y):(inner?Math.max(y,thin):y),z);
+    uv.push(j/across,i/along);
+  }
+  const row=across+1,layer=(along+1)*row;
+  const face=(a:number,b:number,c:number,d:number,flip:boolean)=>
+    index.push(...(flip?[a,c,b,a,d,c]:[a,b,c,a,c,d]));
+  for(let i=0;i<along;i++){
+    for(let j=0;j<across;j++){
+      const a=i*row+j;
+      face(a,a+row,a+row+1,a+1,side<0);
+      face(layer+a,layer+a+row,layer+a+row+1,layer+a+1,side>0);
+    }
+    for(const j of [0,across]){
+      const a=i*row+j;
+      face(a,layer+a,layer+a+row,a+row,(j===0)===(side<0));
+    }
+  }
+  mesh(parent,surface(points,uv,index),p.casing);
 }
 
 export class Shenyang {
@@ -136,16 +174,17 @@ export class Shenyang {
     const backbone=smoothLoft(shell.spine as Station[],5);
     for(const [part,min,max] of [[front,-5.294,a],[centre,a,b],[aft,b,5.173]] as const){
       const strip=backbone.filter(q=>q[0]>=min&&q[0]<=max);
-      loft(part,p.plain,strip,44);
+      // Only the raised part. Its feet stay just inside the barrel skin.
+      loft(part,p.plain,strip,44,[-Math.PI*.54,Math.PI*.54]);
       for(const s of [-1,1])line(part,p.cover,strip.map(row=>sectionPoint(row,s*1.004)),.004,6,1);
     }
     for(const z of [-4.68,-3.471,-2.234,-1.001,.337,1.72,2.829])
       hoop(centre,p.steel,station(backbone,z),.0034,-1.08,1.08,22);
     // Slender swept aerial behind the canopy, on the fixed spine.
-    foil(centre,p.plain,[[.921,-4.981,-4.848,0,.039],[1.425,-4.578,-4.514,0,.019],
-      [1.486,-4.518,-4.498,0,.012]],1,{vertical:true,uvScale:1.5});
+    foil(centre,p.plain,[[1.18,-4.981,-4.848,0,.039],[1.675,-4.578,-4.514,0,.019],
+      [1.736,-4.518,-4.498,0,.012]],1,{vertical:true,uvScale:1.5});
     for(const z of [a,b,6.455])hoop(z<0?front:aft,p.blueSteel,station(skin,z),.0043);
-    const beacon=group(centre,"beacon",[0,.924,1.826]);
+    const beacon=group(centre,"beacon",[0,station(backbone,1.826)[3]-.005,1.826]);
     bulb(beacon,p.steel,[0,0,0],[.051,.023,.078]);
     bulb(beacon,p.port,[0,.026,0],[.029,.018,.039]).userData.live=true;
   }
@@ -255,13 +294,20 @@ export class Shenyang {
     const axis=new T.Vector3(1,s*shell.tailSlope,0).normalize();
     joint.userData.axis=axis.toArray();joint.userData.side=s;
     foil(joint,p.plain,shell.tailplane as Rib[],s,{pivot:pin,uvScale:3.23,chordUV:true});
+    // The flutter mass is a long rod along the tip chord, well ahead of the
+    // leading edge (aircraft 69705, Shenyang expo park, April 2026).
+    const [tx,tz,te,ty]=(shell.tailplane as Rib[]).at(-1)!;
+    const mass=group(joint,"flutter mass");
+    const span=te+.07-(tz-.56);
+    loft(mass,p.plain,smoothLoft([[0,.004],[.05,.021],[.14,.037],[.3,.045],[.72,.044],[.88,.036],[.96,.023],[1.,.012]]
+      .map(([u,r])=>[tz-.56+u*span-pin[2],r,ty-pin[1]-r,ty-pin[1]+r,s*(tx-.012)-pin[0]] as Station),3),20);
     const tail=this.parts[2];
     // The stabilator is carried on the outboard side of the exhaust
     // shoulder. No root chord or journal reaches through the hot liner.
     const socket=group(tail,"tail bearing");
     rod(socket,p.blueSteel,[s*.996,-.22,pin[2]],[s*1.135,-.229,pin[2]],.071,.059,34);
     rod(socket,p.steel,[s*1.059,-.224,pin[2]],[s*1.087,-.226,pin[2]],.086,.084,34);
-    foil(socket,p.belly,[[.919,4.261,7.17,-.204,.163],[1.015,4.492,7.328,-.21,.195],
+    foil(socket,p.belly,[[.992,4.41,7.17,-.206,.15],[1.015,4.492,7.328,-.21,.195],
       [1.073,4.814,7.418,-.222,.164],[1.093,5.034,7.372,-.226,.134]],s,{uvScale:1.11});
     for(const q of [-1,1]){
       const z=6.621+.412*q;
@@ -283,9 +329,18 @@ export class Shenyang {
     for(const z of [5.021,6.841,7.91])hoop(base,p.cover,station(chute,z),.0047);
     disc(base,p.blueSteel,[0,.963,8.17],.062,24);
     const topStrip=group(base,"fin tip");
-    box(topStrip,p.belly,[0,3.459,8.929],[.069,.133,1.341],.028);
+    box(topStrip,p.belly,[0,3.459,9.006],[.071,.133,1.495],.026);
+    box(topStrip,p.blueSteel,[0,3.459,9.752],[.064,.118,.022],.006);
+    // External hinge brackets on the rudder nose, both sides.
+    const line_=(shell.fin as Rib[]);
+    for(const y of [1.86,2.62]){
+      const k=line_.findIndex(r=>r[0]>y),u=(y-line_[k-1][0])/(line_[k][0]-line_[k-1][0]);
+      const z=lerp(lerp(line_[k-1][1],line_[k-1][2],fraction),lerp(line_[k][1],line_[k][2],fraction),u);
+      const half=lerp(line_[k-1][4],line_[k][4],u)*.5;
+      for(const s of [-1,1])box(base,p.blueSteel,[s*(half*.74+.008),y,z-.09],[.022,.036,.12],.006);
+    }
     for(const z of [8.861,9.102,9.249])rod(topStrip,p.steel,[0,3.502,z],[0,3.581,z+.024],.005,.004);
-    const tailLight=bulb(topStrip,p.white,[0,3.464,9.586],[.032,.037,.029]);
+    const tailLight=bulb(topStrip,p.white,[0,3.464,9.775],[.032,.037,.029]);
     tailLight.userData.live=true;
     // Two stationary, outward-canted keels. The single folding fin
     // associated with the side-intake family is absent on this version.
@@ -295,21 +350,10 @@ export class Shenyang {
       const {position,uv}=keel.geometry.attributes;
       for(let j=0;j<position.count;j++)uv.setXY(j,(position.getZ(j)-3.03)/4.61,1-(position.getY(j)+1.37)/1.1);
     }
-    const fair=group(aft,"tail pen nib");
-    const topLip:Station[]=[[6.419,.385,.393,.578],[6.931,.41,.401,.513],
-      [7.428,.347,.421,.478],[7.816,.192,.437,.471],[8.119,.016,.444,.457]];
-    loft(fair,p.oxide,smoothLoft(topLip,5),30);
-    const low:Station[]=[[6.474,.387,-.532,-.361],[6.981,.417,-.479,-.343],
-      [7.385,.335,-.457,-.302],[7.721,.207,-.424,-.354],[7.867,.014,-.393,-.376]];
-    loft(fair,p.blueSteel,smoothLoft(low,5),32);
-    loft(fair,p.dark,smoothLoft([[6.794,.088,-.4,.454],[7.31,.11,-.371,.419],
-      [7.53,.079,-.292,.36],[7.811,.028,-.021,.359],[8.054,.009,.373,.441]],5),30);
-    for(const s of [-1,1]){
-      const cheek=group(aft,"nozzle shoulder");
-      const r=station(skin,6.453);
-      const start=sectionPoint(r,s*.97);
-      bulb(cheek,p.steel,start,[.039,.044,.127],16);
-      ring(cheek,p.dark,[s*.54,.017,6.925],.473,.0034,56);
-    }
+    // Two fishtails close the space between the exhausts. Each has a flat
+    // outer skin and a scalloped inner face around the two pipes, and runs out
+    // to a point on the centreline (69705 and 20255 from the rear quarter).
+    fishtail(aft,p,1,skin.at(-1)!,[[6.86,.56],[7.3,.503],[7.7,.483],[8.119,.464]]);
+    fishtail(aft,p,-1,skin.at(-1)!,[[6.86,-.527],[7.3,-.47],[7.6,-.452],[7.867,-.438]]);
   }
 }

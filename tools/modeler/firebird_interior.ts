@@ -30,7 +30,7 @@ export function dragonNozzle(parent:T.Group,p:DragonFinish){
   const sleeve=group(base,"exhaust collar");
   const radius=.584,hinge=.18*depth;
   rod(sleeve,p.dark,[0,0,-.116],[0,0,.042],.625,.598,80,true);
-  rod(sleeve,p.hot[2],[0,0,.042],[0,0,hinge],.598,radius,80,true);
+  rod(sleeve,p.casing,[0,0,.042],[0,0,hinge],.598,radius,80,true);
   for(const z of [-.055,.043,.117,hinge-.008]){
     ring(sleeve,p.steel,[0,0,z],.599-.146*(z-.042),.006,72);
   }

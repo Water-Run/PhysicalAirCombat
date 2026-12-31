@@ -15,10 +15,10 @@ const profile=fleet["J-8I"];
 const pilot:V=[0,profile.eye_m[2],profile.eye_m[0]];
 const crown=smoothLoft(shell.hood as Station[],6);
 const rows:Station[]=crown.map(([z,w,lo,hi])=>[z,w,2*lo-hi,hi]);
-const bow=-6.694,rake=.267,frontEnd=bow-.028,hoodStart=bow+.028,hoodEnd=-5.371;
+const bow=-6.694,rake=.36,frontEnd=bow-.028,hoodStart=bow+.028,hoodEnd=-5.371;
 // The crown of the rear bow turns on a transverse journal. Setting it
 // below the seal would cause the top of the hood to sweep into the spine.
-const hingeAxis:V=[0,1.036,-5.327];
+const hingeAxis:V=[0,1.281,-5.327];
 const returnEnd=-5.343,sealStart=-5.340;
 const spineFront=shell.spine[0] as Station;
 const arc:[number,number]=[-Math.PI/2,Math.PI/2];
@@ -99,7 +99,7 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     rod(trunnion,p.blueSteel,[-.018,0,0],[.018,0,0],.014,.014,20,true);
     for(const x of [-.016,.016])
       ring(trunnion,p.bright,[x,0,0],.013,.0017,20).rotation.y=Math.PI/2;
-    rod(support,p.steel,[s*.062,.968,-5.296],[s*.052,pin[1]-.009,pin[2]],.019,.011);
+    rod(support,p.steel,[s*.062,pin[1]-.075,-5.296],[s*.052,pin[1]-.009,pin[2]],.019,.011);
     rod(hinge,p.steel,[s*.086,0,0],[s*.097,-.005,-.044],.01,.012);
     rod(hinge,p.steel,[s*.074,0,0],[s*.098,0,0],.013,.013,16);
     if(inside){

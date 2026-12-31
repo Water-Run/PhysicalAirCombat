@@ -504,7 +504,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
         // The FlightGear turbine integrates starter torque, N2, ignition,
         // temperature and fuel flow. These switches merely sequence it.
         enter(plant, turbine.n2 >= 18 ? ignition : cranking);
-        if (plant.time>32) {
+        if (plant.time>60) { // the slowest type, a J47, needs about 50 s
             enter(plant, failed);
             plant.blocked = Inhibit::timeout;
         } else {

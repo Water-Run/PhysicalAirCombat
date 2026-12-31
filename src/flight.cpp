@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
 #include <aircombat/flight.hpp>
+#include <aircombat/rotor.hpp>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -1024,6 +1025,17 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     for(int i=0;i<spec.engine_count;++i) {
         if(engines_live)continue;
         auto& e=f.engines[i];
+        const auto* shafts=rotor::design(spec.units[i].id);
+        if(shafts && !structure.part(engine_part(i)).detached){
+            const auto now=rotor::advance(*shafts,{e.n1,e.n2,e.egt_c+273.15},
+                {f.static_pressure_pa,f.static_air_c+273.15,f.tas_mps,f.mach},{},fixed_dt);
+            e.n1=now.n1;e.n2=now.n2;e.egt_c=now.egt_k-273.15;
+            e.share_single_spool(spec.units[i].id);
+            e.oil_psi*=std::exp(-fixed_dt*.246);
+            e.fuel_kg_h=e.thrust_n=0.;
+            e.running=e.afterburner=false;
+            continue;
+        }
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
         e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
         if(spec.units[i].paired){

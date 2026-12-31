@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
 import {forwardSkin,noseOpening,openWell} from "./bays";
-import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
+import {box,bulb,group,line,loft,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
 import installations from "../../data/installations.json";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
 import {crownGlazing,crownProfile} from "./crown";
@@ -9,20 +9,20 @@ import {seatTub} from "./flight_crew";
 import type {Paints} from "./livery";
 import {ejectionSeat,type Animate} from "./mechanics";
 
-const toArc=([z,w,sill,top]:Station):Station=>[z,w,2*sill-top,top,0,.927];
-
 // Sweep a rail from a closed frame through the sill into the shoulder of
 // each fuselage station. This avoids a void behind the glass in oblique views.
 function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
   const rows=hull[paint.id], points:number[]=[],uv:number[]=[],indices:number[]=[];
   // Behind the closing frame the sill flares back into the spine. End
   // both rails inside the host shell, never on a visible vertical cut.
-  const blend=paint.id==="MiG-29A";
+  const blend=paint.id==="MiG-29A",tiger=paint.id==="F-5E",hinged=tiger||paint.id==="F-20";
   const limit=glass.at(-1)![0];
   const rails=blend?[...glass,...smoothLoft([glass.at(-1)!,[-4.03,.381,.928,1.17],
     [-3.748,.389,.843,1.075],[-3.449,.354,.756,.942],[-3.188,.325,.694,.895]],4).slice(1)]:
     paint.id==="F-20"?[...glass,...smoothLoft([glass.at(-1)!,[-1.98,.423,.422,.841],
-      [-1.781,.407,.415,.805],[-1.572,.395,.391,.751]],4).slice(1)]:glass;
+      [-1.781,.407,.415,.805],[-1.572,.395,.391,.751]],4).slice(1)]:
+    [...glass,...smoothLoft([glass.at(-1)!,[-2.6,.395,.434,.91],
+      [-2.4,.379,.424,.81],[-2.2,.36,.408,.75]],4).slice(1)];
   for (const [i,row] of rails.entries()) {
     const [z,w,b]=row;
     const body=station(rows,z);
@@ -37,9 +37,9 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
       [side*(Math.abs(base[0])-.019),base[1],z],
     ];
     for(let j=0;j<ledge.length;++j) {
-      if(blend||paint.id==="F-20"){
+      if(blend||hinged){
         const f=Math.min(1,Math.max(0,(z-limit)/(blend?.83:.517)));
-        const r=Math.min(1,Math.max(0,((blend?-6.25:-4.47)-z)/(blend?.378:.26)));
+        const r=Math.min(1,Math.max(0,((blend?-6.25:tiger?-5.58:-4.47)-z)/(blend?.378:.26)));
         // Blend the pressure sill into the host contour, leaving a
         // recessed lip rather than an overhanging longitudinal shelf.
         if(blend&&j>=2){
@@ -70,11 +70,10 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
 export function canopy(parent:T.Group,paint:Paints,eye:V,
                        centre:T.Group,tail:T.Group,frontPlane:number,rearPlane:number):Animate {
   const mig=paint.id==="MiG-29A", shark=paint.id==="F-20";
+  // All three have one rear-hinged hood ahead of a fixed turtledeck.
   const rows=glazing[paint.id];
-  const arcs=rows.map(toArc),end=arcs.length-1;
-  const arc:[number,number]=[-1.549,1.549];
-  const crown=mig||shark?crownProfile(rows):null;
-  const hinge:V=crown?.hinge??[0,rows[end][2],rows[end][0]];
+  const crown=crownProfile(rows);
+  const hinge=crown.hinge;
   const moving=group(parent,"canopy hinge",hinge);
   const frame=group(moving,"sliding canopy",[0,-hinge[1],-hinge[2]]);
   const clear=new T.MeshPhysicalMaterial({
@@ -93,53 +92,11 @@ export function canopy(parent:T.Group,paint:Paints,eye:V,
       #include <opaque_fragment>
     `);
   };
-  const seal=color("#1a1d1e",.89,.05);
-  if(crown)crownGlazing(parent,frame,crown,clear,mig?paint.plain:paint.strut,paint.steel);
-  else{
-    const wind=loft(parent,clear,smoothLoft(arcs.slice(0,6),4),42,arc);
-    wind.renderOrder=5;
-    // Start the moving canopy slightly aft of the fixed windshield seal so
-    // the hinge never clips the forward bow during opening/closing.
-    const aftArcs=arcs.slice(5).map((r,i)=>i===0?[r[0]+.018,r[1],r[2],r[3],r[4],r[5]] as Station:r);
-    const canopy=loft(frame,clear,smoothLoft(aftArcs,4),48,arc);
-    canopy.renderOrder=6;
-    const rim=paint.strut;
-    // Double perimeter seals. The front frame remains on the fuselage when opened.
-    for(const [anchor,index,frontExt,backExt] of [[parent,5,.068,.006],[frame,end,.048,.052]] as const) {
-      const row=arcs[index];
-      const [z,w,b,t]=row;
-      const cover:Station[]=[
-        [z-frontExt,w,b,t],[z-frontExt+.009,w+.008,b-.008,t+.008],
-        [z+backExt-.004,w+.009,b-.009,t+.009],[z+backExt,w,b,t],
-      ];
-      loft(anchor,rim,cover,40,arc);
-      hoop(anchor,seal,cover[0],.011,...arc);
-      hoop(anchor,seal,cover[3],.008,...arc);
-      for(let k=-7;k<=7;++k) {
-        const point=sectionPoint([z,w+.01,b-.01,t+.01],k*.208);
-        bulb(anchor,paint.steel,point,[.005,.005,.006],6);
-      }
-    }
-  }
+  crownGlazing(parent,frame,crown,clear,mig?paint.plain:paint.strut,paint.steel);
   const all=smoothLoft(rows);
   for(const side of [-1,1]){
     joinSill(parent,paint,side,all);
     const rail=(a:Station,extra:number,y:number):V=>[side*(a[1]+extra),a[2]+y,a[0]];
-    if(!crown){
-      const rim=paint.strut;
-      const sill=all.map(row=>rail(row,-.003,-.002));
-      line(parent,paint.plain,sill,.028,8,1);
-      line(parent,seal,all.map(row=>rail(row,.019,.006)),.009,6,1);
-      line(frame,seal,smoothLoft(rows.slice(5)).map(row=>rail(row,-.004,.021)),.011,6,1);
-      for(let i=5;i<end;i++){
-        const a=rows[i],b=rows[i+1];
-        const rimFace:[V,V,V,V]=[rail(a,.014,.004),rail(b,.014,.004),rail(b,.013,.046),rail(a,.013,.046)];
-        if(side>0)rimFace.reverse();
-        quad(frame,rim,rimFace);
-        bulb(frame,paint.steel,rail(a,.017,.021),[.005,.006,.006],6);
-      }
-      line(parent,paint.frame,arcs.slice(0,6).map(row=>sectionPoint(row,side*.63)),.016);
-    }
     const latch=station(rows,eye[2]-.17);
     const p=rail(latch,.048,-.064);
     box(parent,paint.frame,p,[.028,.036,.201],.009);
@@ -152,12 +109,12 @@ export function canopy(parent:T.Group,paint:Paints,eye:V,
   }
   const spine=loft(group(tail,"dorsal fairing"),paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
     [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
-  if(crown){
+  {
     // Continue the pressure frame to the upper spine, across the seam
     // in the fuselage. Keep the turtledeck on the stationary member.
     const row=crown.hood.at(-1)!;
     const start=row[0]+.028;
-    const finish=mig?-3.964:-2.032;
+    const finish=mig?-3.964:shark?-2.032:-2.672;
     const target=station(smoothLoft(fairing[paint.id],5),finish);
     const support:Station[]=[
       [start,row[1]*.97,row[2]-.131,row[3]-.014,0,.95],
@@ -193,16 +150,12 @@ export function canopy(parent:T.Group,paint:Paints,eye:V,
     bulb(parent,paint.glass,[x,y+.012,z-.081],[.144,.132,.147]);
   }
   const layout=group(parent,"exterior cockpit",eye);
-  if(crown)seatTub(layout,mig?-.232:-.294);
-  else box(layout,paint.cavity,[0,-.326,-.123],[.69,.041,1.543],.018);
+  seatTub(layout,mig?-.232:-.294);
   box(layout,paint.black,[0,-.247,-.68],[.667,.176,.324],.05);
   box(layout,paint.frame,[0,-.149,-.637],[.247,.094,.236],.031);
   for(const s of [-1,1]) {
     rod(layout,paint.frame,[s*.116,-.125,-.642],[s*.139,.061,-.682],.009);
     rod(layout,paint.black,[s*.139,.058,-.68],[s*.116,-.142,-.75],.008);
-    if(!crown)for(let i=0;i<8;++i) {
-      box(layout,i===1?paint.red:paint.steel,[s*.24,-.291,-.399+i*.056],[.041,.036,.028],.004);
-    }
   }
   // Rear shelf, initiator cable, and the pair of pressure-bottle straps.
   box(layout,paint.black,[0,-.267,.628],[.667,.154,.454],.047);

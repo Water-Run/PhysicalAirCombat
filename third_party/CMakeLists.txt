@@ -76,6 +76,26 @@ if(NOT contents MATCHES "std::call_once")
   string(REPLACE "#include <iostream>" "#include <iostream>\n#include <mutex>" head "${head}")
   file(WRITE "${units}" "${head}${table}\n  });${tail}")
 endif()
+# Fuel flow is metered by the engine cycle in the simulator. The turbine only
+# knows a consumption that ignores flight speed.
+set(turbine "${base}/models/propulsion/FGTurbine")
+file(READ "${turbine}.h" contents)
+if(NOT contents MATCHES "SetMeteredFuel")
+  string(REPLACE "phaseType GetPhase(void) { return phase; }"
+    "phaseType GetPhase(void) { return phase; }\n  void SetMeteredFuel(double pph) { metered = pph; }\n  double GetDryThrust(void) const { return drynow; }\n  double GetFullDryThrust(void) const { return dryfull; }\n  double metered = -1.; // aircombat fuel control, negative to disable\n  double drynow = 0., dryfull = 0.;"
+    contents "${contents}")
+  file(WRITE "${turbine}.h" "${contents}")
+endif()
+file(READ "${turbine}.cpp" contents)
+if(NOT contents MATCHES "metered")
+  string(REPLACE "  Thruster->Calculate(thrust);"
+    "  if (metered >= 0.) FuelFlow_pph = Cutoff ? 0. : metered;\n  Thruster->Calculate(thrust);"
+    contents "${contents}")
+  string(REPLACE "  thrust = idlethrust + (milthrust * N2norm * N2norm);"
+    "  thrust = idlethrust + (milthrust * N2norm * N2norm);\n  drynow = thrust; dryfull = idlethrust + milthrust;"
+    contents "${contents}")
+  file(WRITE "${turbine}.cpp" "${contents}")
+endif()
 file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
 # Use the pinned upstream revision in the version string, not wall clock time.
 set(version_file "${base}/FGJSBBase.cpp")

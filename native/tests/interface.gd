@@ -668,7 +668,9 @@ func _compare_tanks(rig:Node,own:Dictionary,count:int,section:bool)->bool:
         if not qa.ensure(id==int(mount[0]) and mount[1]<2 and mount.size()>=12 and mount[9]>0.,"tank id or telemetry mismatch "+str(slot)):return false
         if section:
             var core=item.get_node_or_null("FunctionalGroups")
-            if not qa.ensure(core!=null and core.visible and is_equal_approx(core.fuel_fill,float(mount[8])/float(mount[9])),
+            # In flight the model shows the frame before this packet, which is
+            # some 0.01 kg of fuel.
+            if not qa.ensure(core!=null and core.visible and absf(core.fuel_fill-float(mount[8])/float(mount[9]))<1e-4,
                     "tank gauge mismatch at slot %d (expected %.5f, got %.5f)"%[slot,mount[8]/mount[9],core.fuel_fill if core!=null else -1.]):return false
             if not qa.ensure(core.transferring==(mount[10]>0.) and core.leaking==(mount[11]>0.),"tank flow mismatch"):return false
         seen.append(slot)
@@ -754,7 +756,7 @@ func _tank_route(eagle:bool)->void:
             if not qa.ensure(child.size.y>40.,"overlapping station label"):return
     pause.battle.get_node("FuelTab").pressed.emit()
     var kg:String=pause.battle.get_node("ExternalReading").text
-    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch"):return
+    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch  %s  %.3f / %.3f, plan %.3f / %.3f"%[kg,own.externalFuelKg,own.externalCapacityKg,loaded.fuel,loaded.capacity]):return
     await _shot(prefix+"fuel",5)
     app._command("replay")
     if not qa.ensure(app.mode==app.State.REPLAY,"missing tank replay"):return

@@ -135,12 +135,19 @@ export function idfGear(parent:T.Group,p:ChingKuoFinish,i:number,skin:Station[])
   door.userData.side=s;
   const plate=group(door,"door plate");
   contourPanel(plate,p.belly,p.well,doorPin,from+.004,to-.004,lo+.005,hi-.005,floor,.012,28,44);
-  for(const u of [.093,.526,.842]){
-    const rib:V[]=Array.from({length:20},(_,j)=>{
-      const x=from+(.052+.89*j/19)*(to-from);
-      return [x-a,floor(x,lo+d.length*u)-doorPin[1]+.022,d.length*(u-.5)];
+  // The inner face is one pressed sheet with a row of racetrack recesses
+  // ("IDF F-CK-1A 1407 Front Landing Gear", nose door seen from the left).
+  const cells=nose?[[.20,.15],[.42,.10],[.63,.13],[.85,.11]]:[[.27,.17],[.52,.12],[.77,.17]];
+  for(const [middle,half] of cells){
+    const [ax,az]=[.27*Math.abs(to-from),half*d.length*.74],r=Math.min(ax,az)*.72;
+    const loop=(shrink:number,rise:number):V[]=>Array.from({length:57},(_,j)=>{
+      const t=j*Math.PI/28,c=Math.cos(t),q=Math.sin(t);
+      const dx_=Math.sign(c)*(ax-r)+c*(r-shrink),dz_=Math.sign(q)*(az-r)+q*(r-shrink);
+      const x=(from+to)*.5+dx_,w=lo+d.length*middle+dz_;
+      return [x-a,floor(x,w)-doorPin[1]+rise,w-z];
     });
-    line(plate,p.strut,rib,.009,7,1);
+    line(plate,p.well,loop(0,.014),.0075,8,2);
+    line(plate,p.strut,loop(.021,.013),.0035,6,2);
   }
   const x=a-s*d.width*(nose?.49:.792),u=lo+.078;
   const fixture=group(door,"landing fixture",[x-a,floor(x,u)-doorPin[1]+.113,u-z]);
