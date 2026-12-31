@@ -3,6 +3,12 @@ extends "res://tests/land.gd"
 ## Tree handover along a fixed low pass, flown out and back over one wood.
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> [site] [lag metres]
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --cost
+##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --flight
+##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --parts
+## "--parts" lets one mechanism trail at a time to tell the causes apart.
+## "--flight" is what a player sees: ordinary shaders, TAA, 150 m/s at 60
+## frames a second. It counts pixels that leave both neighbours in time in
+## the same direction, and keeps a run of consecutive frames.
 ## Every station is drawn twice from the identical pose. In the second
 ## picture only the LOD centre trails by the given distance, so parallax,
 ## wind, shadows and exposure cancel and the remaining difference is what
@@ -14,6 +20,15 @@ const SITES:={
     "daiyun":[25.6500,118.2000,40.,110.],
     "meihua":[25.3000,116.8500,130.,110.],
     "alishan":[23.5100,120.8000,60.,120.],
+    # Low ground, chosen from the land cover along every landing course so
+    # that trees fill a fair share of the view. Fuzhou 21 and Nanchang 21
+    # cross woods on the landward side, as does Kinmen 24. A city park and
+    # fields between belts of trees follow.
+    "zsfz":[25.9807,119.6893,207.,100.],
+    "zscn":[28.9146,115.9269,203.2,100.],
+    "rcbs":[24.4515,118.4098,243.,100.],
+    "citypark":[26.0880,119.2830,20.,90.],
+    "farmland":[23.4713,116.1447,60.,90.],
 }
 const STATIONS:=13
 const STRIDE:=130.
@@ -21,6 +36,7 @@ var folder:String
 var label:String
 var shift:=Vector3.ZERO
 var painted:=false
+var part:=0
 var plain:=Environment.new()
 var originals:Dictionary={}
 var report:FileAccess
@@ -28,6 +44,26 @@ var report:FileAccess
 static func _finish(code:String,tail:String)->String:
     var end:=code.rstrip(" \n\t")
     return end.substr(0,end.length()-1)+tail+"}\n"
+
+static func _behind(code:String)->String:
+    # Range terms in the pixel stage must follow the same observer as the
+    # meshes. Otherwise a shadow is taken away without the tone that
+    # replaces it. Haze belongs to the real distance and stays.
+    code=code.replace("float d=length(VERTEX);","float d=length(VERTEX-(VIEW_MATRIX*vec4(lod_shift,0.)).xyz);")
+    return code.replace("exp(-d*extinction","exp(-length(VERTEX)*extinction")
+
+## The separate causes of a change with range. --parts moves one at a time.
+const PARTS:=["all","mesh exchange","merged crowns","shadow and its tone","leaf detail","far sinking","ground detail"]
+
+static func _separate(code:String)->String:
+    var pick:="(part==0||part==%d?lagged:still)"
+    for name in ["dist","d"]:
+        for row in [["merge",2],["shade",3],["sink",5],["wood_shade",3],["wood_range",5]]:
+            code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],name],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%row[1]])
+    var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
+    code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
+    here="length(VERTEX-(VIEW_MATRIX*vec4(lod_shift,0.)).xyz);"
+    return code.replace("float d="+here,"float lagged="+here+"float still=length(VERTEX);float d="+pick%(6 if "wood_range" in code else 4)+";")
 
 func _instrument()->void:
     for mat:ShaderMaterial in land.woodland.surfaces:
@@ -38,8 +74,9 @@ func _instrument()->void:
         var copy:=Shader.new()
         # Uniforms must follow render_mode, so put them after its semicolon.
         var at:=code.find(";",code.find("render_mode"))+1
-        code=code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;\n"+code.substr(at)
+        code=code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at)
         code=code.replace("MAIN_CAM_INV_VIEW_MATRIX[3].xyz","(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift)")
+        code=_separate(_behind(code))
         # Sixteen ranges of 125 m, stored as an sRGB code that survives
         # the linear buffer. Green marks every visible piece of a tree.
         copy.code=_finish(code,"    if(paint){ALBEDO=vec3(0.);float k=(1.+floor(min(length(VERTEX)/125.,14.)))/16.;EMISSION=vec3(pow((k+.055)/1.055,2.4),1.,0.);ROUGHNESS=1.;}\n")
@@ -50,7 +87,7 @@ func _instrument()->void:
         var code:String=m.shader.code
         var at:=code.find(";",code.find("render_mode"))+1
         var copy:=Shader.new()
-        copy.code=_finish(code.substr(0,at)+"\nuniform bool paint=false;\n"+code.substr(at),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
+        copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
         m.shader=copy
         originals[m]=true
 
@@ -64,7 +101,10 @@ func _settle(frames:int)->void:
         for mat:ShaderMaterial in land.woodland.surfaces:
             mat.set_shader_parameter("lod_shift",shift)
             mat.set_shader_parameter("paint",painted)
+            mat.set_shader_parameter("part",part)
         land.ground_material.set_shader_parameter("paint",painted)
+        land.ground_material.set_shader_parameter("lod_shift",shift)
+        land.ground_material.set_shader_parameter("part",part)
         await RenderingServer.frame_post_draw
 
 func _frame(offset:Vector3,mask:bool)->Image:
@@ -117,6 +157,15 @@ static func _bands(img:Image)->PackedInt32Array:
         if raw[i+1]>128:out[clampi(roundi(raw[i]/255.*16.)-1,0,15)]+=1
     return out
 
+static func _coloured(a:Image,b:Image)->float:
+    # Share of pixels whose strongest channel moves by more than 24/255.
+    var x:=a.get_data()
+    var y:=b.get_data()
+    var n:=0
+    for i in range(0,x.size(),6):
+        if absi(x[i]-y[i])>24 or absi(x[i+1]-y[i+1])>24 or absi(x[i+2]-y[i+2])>24:n+=1
+    return n*6./x.size()
+
 static func _flips(a:Image,b:Image)->float:
     # Share of the screen where a tree stands in one picture and not in
     # the other. This is the literal amount of vegetation popping in.
@@ -126,6 +175,82 @@ static func _flips(a:Image,b:Image)->float:
     for i in range(1,x.size(),3):
         if (x[i]>128)!=(y[i]>128):n+=1
     return n*3./x.size()
+
+func _parts(home:GEO,course:float,height:float,site:String,lag:float)->void:
+    if "slack" in land.woodland:land.woodland.slack=lag+20.
+    var forward:=GEO.bearing(course)
+    var totals:=PackedFloat64Array()
+    var tone:=PackedFloat64Array()
+    totals.resize(PARTS.size())
+    tone.resize(PARTS.size())
+    for n in STATIONS:
+        var at:=home.geo(forward*n*STRIDE,false)
+        at[2]=maxf(0.,land.provider.elevation(at[0],at[1]))+height
+        geo.set_origin(at)
+        camera.position=Vector3.ZERO
+        camera.rotation_degrees=Vector3(-9.,-course,0.)
+        await _settle(2)
+        _instrument()
+        if n==0:await _settle(90)
+        part=0
+        var here:=await _frame(Vector3.ZERO,false)
+        for k in PARTS.size():
+            part=k
+            var behind:=await _frame(-forward*lag,false)
+            totals[k]+=_coloured(here,behind)/STATIONS
+            tone[k]+=_compare(here,behind).net/STATIONS
+        part=0
+    for k in PARTS.size():
+        print("%s %s part %-20s coloured %.2f%%  net %.2f%%"%[label,site,PARTS[k],100.*totals[k],100.*tone[k]])
+
+func _flight(home:GEO,course:float,height:float,site:String)->void:
+    scene.size=Vector2i(1280,720)
+    scene.use_taa=true
+    var level:=0.
+    var past:Array[PackedByteArray]=[]
+    var blink:=PackedFloat64Array()
+    var step_:=PackedFloat64Array()
+    for i in range(-60,180):
+        var at:=home.geo(GEO.bearing(course)*maxf(0.,300.+i*2.5),false)
+        var wanted:=maxf(0.,land.provider.elevation(at[0],at[1]))+height
+        level=wanted if i==-60 else lerpf(level,wanted,.04)
+        at[2]=level
+        geo.anchor_cell(at)
+        var watch:=GEO.new()
+        watch.set_origin(at)
+        camera.position=geo.local(at,false)
+        camera.rotation_degrees=Vector3(-9.,-course,0.)
+        air.sync(geo,i/60.,watch)
+        land.sync(geo,i/60.,air.parameters)
+        port.sync(geo,air.parameters)
+        city.sync(geo,air.parameters)
+        await RenderingServer.frame_post_draw
+        if i<0:continue
+        var img:=scene.get_texture().get_image()
+        img.convert(Image.FORMAT_RGB8)
+        if i>=90 and i<98:img.save_png(folder+"%s-flight-%02d.png"%[site,i-90])
+        img.convert(Image.FORMAT_L8)
+        past.append(img.get_data())
+        if past.size()<3:continue
+        var a:=past[0]
+        var b:=past[1]
+        var c:=past[2]
+        var n:=0
+        var m:=0
+        # Every third pixel is enough for a share of the picture.
+        for k in range(0,b.size(),3):
+            var u:=int(b[k])-int(a[k])
+            var v:=int(b[k])-int(c[k])
+            if absi(u)>24:m+=1
+            if (u>16 and v>16) or (u<-16 and v<-16):n+=1
+        blink.append(n*300./b.size())
+        step_.append(m*300./b.size())
+        past.pop_front()
+    blink.sort()
+    step_.sort()
+    var q:=blink.size()
+    print("%s %s flight  blinking %% p50 %.3f p95 %.3f max %.3f  frame to frame %% p50 %.2f p95 %.2f max %.2f"%[
+        label,site,blink[q/2],blink[q*95/100],blink[q-1],step_[q/2],step_[q*95/100],step_[q-1]])
 
 func _cost(home:GEO,course:float,height:float,site:String)->void:
     # Continuous flight at 150 m/s with the ordinary shaders. GPU time is
@@ -172,7 +297,10 @@ func run()->void:
     if not label.is_valid_filename() or not SITES.has(site):quit(2);return
     folder=base+"woodland/"+label+"/"
     DirAccess.make_dir_recursive_absolute(folder)
-    report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
+    # Only the lagged pass writes rows. Opening the file in another mode
+    # would empty the results of an earlier run.
+    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost")):
+        report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
     scene.size=Vector2i(1280,720)
     scene.use_taa=false
     plain.background_mode=Environment.BG_COLOR
@@ -192,12 +320,20 @@ func run()->void:
     camera.fov=54.
     var home:=GEO.new()
     home.set_origin(start)
+    if cli.has("--flight"):
+        await _flight(home,row[2],row[3],site)
+        quit()
+        return
+    if cli.has("--parts"):
+        await _parts(home,row[2],row[3],site,lag)
+        quit()
+        return
     if cli.has("--cost"):
         await _cost(home,row[2],row[3],site)
         quit()
         return
     if "slack" in land.woodland:land.woodland.slack=lag+20.
-    var sums:={"changed":0.,"net":0.,"flipped":0.,"mean":0.,"worst":0.}
+    var sums:={"changed":0.,"net":0.,"flipped":0.,"coloured":0.,"mean":0.,"worst":0.}
     var peaks:=sums.duplicate()
     for leg in 2:
         var course:float=row[2]+180.*leg
@@ -211,6 +347,8 @@ func run()->void:
             camera.rotation_degrees=Vector3(-9.,-course,0.)
             await _settle(2)
             _instrument()
+            # Buildings stream in at the first station. They are not trees.
+            if leg==0 and n==0:await _settle(90)
             var here:=await _frame(Vector3.ZERO,false)
             var before:=await _frame(-forward*lag,false)
             var cover:=await _frame(Vector3.ZERO,true)
@@ -219,17 +357,18 @@ func run()->void:
             var earlier:=_bands(trailing)
             var d:=_compare(here,before)
             d.flipped=_flips(cover,trailing)
+            d.coloured=_coloured(here,before)
             for key in sums:
                 sums[key]+=float(d[key])
                 peaks[key]=maxf(peaks[key],d[key])
             report.store_line(JSON.stringify({"site":site,"leg":leg,"along_m":along,"agl_m":row[3],"lag_m":lag,
-                "changed":d.changed,"net":d.net,"flipped":d.flipped,"mean":d.mean,"worst":d.worst,"crown_px":seen,"crown_px_lagged":earlier}))
+                "changed":d.changed,"net":d.net,"flipped":d.flipped,"coloured":d.coloured,"mean":d.mean,"worst":d.worst,"crown_px":seen,"crown_px_lagged":earlier}))
             if n in [2,6]:
                 here.save_png(folder+"%s-%d-%02d.png"%[site,leg,n])
                 before.save_png(folder+"%s-%d-%02d-lagged.png"%[site,leg,n])
     var count:=STATIONS*2.
     var text:=label+" "+site+" lag "+str(lag)+" m"
-    for key in ["changed","net","flipped"]:text+="  %s %.2f%% (peak %.2f%%)"%[key,sums[key]/count*100.,peaks[key]*100.]
+    for key in ["net","flipped","coloured"]:text+="  %s %.2f%% (peak %.2f%%)"%[key,sums[key]/count*100.,peaks[key]*100.]
     print(text,"  mean luma %.2f  worst tile %.0f"%[sums.mean/count,peaks.worst])
     report.close()
     # Release instrumented materials before the loader threads close.
