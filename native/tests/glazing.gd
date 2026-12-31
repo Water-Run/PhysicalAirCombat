@@ -18,10 +18,20 @@ func require(ok:bool,message:String)->void:
         failed=true
         push_error(message)
 
+static func seat(rig:Node3D,id:String)->void:
+    rig.flight_deck=RIG.PILOT_VIEW.new()
+    rig.add_child(rig.flight_deck)
+    rig.flight_deck.position=rig.eye
+    rig.flight_deck.open(id)
+
 func windows(id:String)->void:
     var rig:=RIG.new()
     root.add_child(rig)
-    if not rig.open(id,true):
+    var built:=rig.open(id,true)
+    # Types flown by the computer have no deck in the game yet. Their glass
+    # still has to be right for the day they get one.
+    if built and rig.flight_deck==null:seat(rig,id)
+    if not built:
         require(false,id+" missing cockpit")
         rig.free()
         return
@@ -39,7 +49,8 @@ func windows(id:String)->void:
     var fitted:=id in ["B737-800","H-6N","B-52H"]
     require(deck.sweeps.size()==(2 if fitted else 0),id+" wiper count")
     var p:={"canopy":.0,"wipe":.57,"escape":{}}
-    var wet:={"time":23.,"windscreen":{"water":.016,"travel":.417,"lateral":.038,"rate":.209}}
+    var wet:={"time":23.,"windscreen":{"water":.016,"travel":.417,"rate":.209,"bead":.0004,"turns":2.5,
+        "panes":[[.004,0.,.0003,1.5,.2,.1],[.005,0.,.0003,1.6,.2,.1],[.006,0.,.0002,1.7,.3,.2]]}}
     if fitted:wet.windscreen.strips="!1?A!1?A!1?A!1?A"
     deck._laminate(wet,p)
     var moved:=0
@@ -54,6 +65,9 @@ func windows(id:String)->void:
         if not (deck.global_transform.affine_inverse()*glass.global_transform).is_equal_approx(original[glass]):
             moved+=1
         require(glass.get_active_material(0)==film,id+" missing coating")
+        var faces:PackedVector4Array=film.get_shader_parameter("face_state")
+        require(faces.size()==4 and is_equal_approx(faces[0].x,.016) and is_equal_approx(faces[1].x,.004) and
+            is_equal_approx(faces[3].y+faces[3].x,.006),id+" water of each side of the canopy")
         require(film.get_shader_parameter("from_window").is_equal_approx(original[glass]),id+" film not tied to glass")
         if fitted:
             require(film.get_shader_parameter("sweep_pattern"),id+" wiper sectors")

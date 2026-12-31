@@ -10,6 +10,9 @@ uniform vec4 discharge=vec4(0.);
 uniform float altitude;
 uniform float cloud_floor;
 uniform float cloud_top;
+uniform float rain_haze=0.; // 1/m, falling rain around the observer
+uniform float rain_base=0.; // m, height where it leaves the cloud
+uniform bool showers=false; // rain reaches the ground below the clouds
 uniform float daylight=1.;
 uniform float detail_level=1.;
 uniform float moonlight=0.;
@@ -45,16 +48,25 @@ vec4 cloud_sample(vec2 uv){
 }
 void fragment(){
     vec4 slab=cloud_sample(SCREEN_UV);
-    if(slab.a<.003)discard;
+    if(slab.a<.003 && rain_haze<=0.)discard;
     float z=textureLod(scene_depth,SCREEN_UV,0.).r;
     vec4 depth=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
     vec3 view=depth.xyz/max(depth.w,.00000001);
     float limit=z<=.0000001?max_range:min(length(view),max_range);
     vec3 dir=normalize(mat3(INV_VIEW_MATRIX)*view);
     float y=CAMERA_POSITION_WORLD.y+altitude;
-    float minimum=dir.y>0.?max(0.,(cloud_floor-y)/max(.0001,dir.y)):
+    float minimum=dir.y>0.?max(0.,((showers?0.:cloud_floor)-y)/max(.0001,dir.y)):
                              max(0.,(y-cloud_top)/max(.0001,-dir.y));
-    if(limit<minimum+.07)discard;
+    // Sky and clouds behind the rain that the observer stands in. The ground
+    // carries this haze already. A shower is taken as 14 km across.
+    // Above the base the cloud itself hides everything.
+    float curtain=0.;
+    if(rain_haze>0. && z<=.0000001 && y<rain_base){
+        float path=dir.y>.0001?min(14000.,max(0.,rain_base-y)/dir.y):14000.;
+        curtain=1.-exp(-rain_haze*path);
+    }
+    if(limit<minimum+.07 || (slab.a<.003 && curtain<.003))discard;
+    slab=max(slab,vec4(.00001));
     float average=max(.1,max_range*slab.b/slab.a);
     float coverage=clamp((limit-minimum)/max(.25,1.65*(average-minimum)),0.,1.);
     float fade=limit>=average*1.84?slab.a:1.-pow(max(.0001,1.-slab.a),coverage);
@@ -87,4 +99,7 @@ void fragment(){
         ALBEDO+=vec3(.52,.70,1.)*lighting*discharge.w*(.84+.26*daylight);
     }
     ALPHA=clamp(fade,0.,1.);
+    float both=1.-(1.-ALPHA)*(1.-curtain);
+    ALBEDO=(ALBEDO*ALPHA*(1.-curtain)+haze*curtain)/max(.0001,both);
+    ALPHA=both;
 }

@@ -84,6 +84,7 @@ func run(ids:PackedStringArray)->void:
         var config:={"aircraft":id,"weather":3,"sandbox":1,"testHeight":450.,"testSpeed":170.,
             "testPitch":1.,"loadout":3,"physicsHz":540,"seed":3159,"fuel":.75}
         if not bay.inspect(api,config,id,1,data[id],"guide"):quit(5);return
+        if bay.rig.flight_deck==null:preload("res://tests/glazing.gd").seat(bay.rig,id)
         bay.camera.switch(0)
         bay.studio.environment.tonemap_exposure=.67
         var result:=[]

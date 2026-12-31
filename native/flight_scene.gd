@@ -144,6 +144,7 @@ func _open_fields(first:int,last:int)->bool:
 func _open_finish(preferences:Dictionary)->bool:
     fx.open(air.surface,quality,air.volume)
     add_child(precipitation)
+    precipitation.surface=ground.provider.elevation
     add_child(burn_sites)
     burn_sites.setup(air.volume,ground.ground_material,quality)
     settings(preferences)
@@ -439,8 +440,8 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
     # Update view-facing strips only, without emitting another sample.
     if dt==0. and last_tick==int(frame.tick):
         if not fx.tracks.is_empty():fx.orient_trails(geo,camera)
-        if not frame.get("lightning",[]).is_empty() or precipitation.rain.visible:
-            precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
+        if not frame.get("lightning",[]).is_empty() or precipitation.active:
+            precipitation.update_weather(frame,geo,camera,air)
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false)->void:
     if not setup_ok:return
@@ -501,7 +502,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     fx.sunward=air.sun.basis.z
     if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
-    precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
+    precipitation.update_weather(frame,geo,camera,air)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)
