@@ -1,19 +1,231 @@
 {
-  "about": "Recorded in-flight structural failures used by tests/accident_checks.cpp. 'input' is applied to the model, 'record' is compared with its output, 'gap' lists what the comparison leaves out. Values without a primary source are marked.",
+  "about": "Recorded structural failures and survivals. tests/accident_checks.cpp reads the in-flight cases, tests/forced_landings.cpp those with a surface. 'input' is applied to the model, 'record' is compared with its output, 'gap' lists what the comparison leaves out. Values without a primary source are marked.",
   "cases": {
     "china-airlines-006": {
-      "aircraft": "Boeing 747SP-09 N4522V", "model": "B747-400 wing sized with the certified 747SP masses",
-      "source": "NTSB AAR-86/03", "url": "https://rvs-bi.de/publications/Incidents/DOCS/ComAndRep/ChinaAir/AAR8603.html",
-      "input": {"mass_kg": 199580, "peak_g": [4.8, 5.1]},
-      "record": {"wings_retained": true, "tip_set_in": [2, 3], "set_within_tolerance": true},
-      "gap": ["No 747SP in the fleet, so span and section are those of the 747-400.", "The report gives the peaks only. Pulse length and fuel on board are assumed and varied.", "Loss of the outer stabilisers and gear doors is not compared."]
+      "aircraft": "Boeing 747SP-09 N4522V",
+      "model": "B747-400 wing sized with the certified 747SP masses",
+      "source": "NTSB AAR-86/03",
+      "url": "https://rvs-bi.de/publications/Incidents/DOCS/ComAndRep/ChinaAir/AAR8603.html",
+      "input": {
+        "mass_kg": 199580,
+        "peak_g": [
+          4.8,
+          5.1
+        ]
+      },
+      "record": {
+        "wings_retained": true,
+        "tip_set_in": [
+          2,
+          3
+        ],
+        "set_within_tolerance": true
+      },
+      "gap": [
+        "No 747SP in the fleet, so span and section are those of the 747-400.",
+        "The report gives the peaks only. Pulse length and fuel on board are assumed and varied.",
+        "Loss of the outer stabilisers and gear doors is not compared."
+      ]
     },
     "tu-154m-101": {
-      "aircraft": "Tu-154M 101", "model": "Tu-154",
-      "source": "Interstate Aviation Committee, final report", "url": "https://www.skybrary.aero/sites/default/files/bookshelf/1433.pdf",
-      "input": {"mass_kg": 78600, "tas_mps": 75.6, "flap_deg": 36, "gear_down": true, "lost_panel_m": 6.5},
-      "record": {"over_90_deg_by_m": 221, "ground_contact_m": 336, "bank_at_contact_deg": [200, 210], "seconds": [3, 6]},
-      "gap": ["Polish commissions dispute the cause of the wing loss. Only path and bank are used.", "Speed is the 145 kt (about 270 km/h) indicated value the report gives at about 15 m, before the wing loss.", "Ground effect, tree strikes and the later stabiliser damage are absent.", "Distances run from the birch at 244 m to 465 m and 580 m after the first impact."]
+      "aircraft": "Tu-154M 101",
+      "model": "Tu-154",
+      "source": "Interstate Aviation Committee, final report",
+      "url": "https://www.skybrary.aero/sites/default/files/bookshelf/1433.pdf",
+      "input": {
+        "mass_kg": 78600,
+        "tas_mps": 75.6,
+        "flap_deg": 36,
+        "gear_down": true,
+        "lost_panel_m": 6.5
+      },
+      "record": {
+        "over_90_deg_by_m": 221,
+        "ground_contact_m": 336,
+        "bank_at_contact_deg": [
+          200,
+          210
+        ],
+        "seconds": [
+          3,
+          6
+        ]
+      },
+      "gap": [
+        "Polish commissions dispute the cause of the wing loss. Only path and bank are used.",
+        "Speed is the 145 kt (about 270 km/h) indicated value the report gives at about 15 m, before the wing loss.",
+        "Ground effect, tree strikes and the later stabiliser damage are absent.",
+        "Distances run from the birch at 244 m to 465 m and 580 m after the first impact."
+      ]
+    },
+    "us-airways-1549": {
+      "aircraft": "Airbus A320-214 N106US",
+      "model": "A320-214",
+      "source": "NTSB AAR-10/03, table 2, 1.12.1 and 1.16.1.1",
+      "url": "https://www.faa.gov/sites/faa.gov/files/2025-04/usair_a320.pdf",
+      "input": {
+        "surface": "water",
+        "gear_down": false,
+        "mass_kg": 68500,
+        "speed_mps": 64.31,
+        "sink_mps": 3.81,
+        "pitch_deg": 9.5,
+        "bank_deg": 0.4,
+        "flap_deg": 15
+      },
+      "record": {
+        "parted_ahead_of_wing": false,
+        "parted_behind_wing": false,
+        "left_wing_lost": false,
+        "right_wing_lost": false,
+        "left_engine_lost": true,
+        "right_engine_lost": false,
+        "mean_pressure_psi": 15.1,
+        "peak_pressure_psi": 22.6
+      },
+      "gap": [
+        "Lower aft skin and the lower aft pressure bulkhead were lost while the hull stayed in one piece. The test compares separation, not local skin loss.",
+        "Flap angle is the second detent of the type, not a figure from the report.",
+        "Cabin load is absent from the model."
+      ]
+    },
+    "air-niugini-73": {
+      "aircraft": "Boeing 737-8BK P2-PXE",
+      "model": "B737-800",
+      "source": "PNG AIC 18-1004, 1.1, 1.3, 1.11 and 1.12",
+      "url": "https://asn.flightsafety.org/reports/2018/20180928_B738_P2-PXE.pdf",
+      "input": {
+        "surface": "water",
+        "gear_down": true,
+        "mass_kg": 58000,
+        "speed_mps": 73.05,
+        "sink_mps": 6.55,
+        "pitch_deg": 2.0,
+        "flap_deg": 40
+      },
+      "record": {
+        "parted_ahead_of_wing": false,
+        "parted_behind_wing": false,
+        "left_wing_lost": false,
+        "right_wing_lost": false,
+        "nose_leg_lost": false,
+        "left_leg_lost": true,
+        "right_leg_lost": true
+      },
+      "gap": [
+        "The hull was ruptured around its lower half at rows 17 and 22 but was held by the upper structure. It opened further on the lagoon floor.",
+        "Mass and pitch at impact are assumed. The report gives 10,400 kg of fuel on board."
+      ]
+    },
+    "lion-air-904": {
+      "aircraft": "Boeing 737-8GP PK-LKS",
+      "model": "B737-800",
+      "source": "KNKT.13.04.09.04, 1.11.1 and 1.12",
+      "url": "https://asn.flightsafety.org/reports/2013/20130413_B738_PK-LKS.pdf",
+      "input": {
+        "surface": "water",
+        "gear_down": true,
+        "mass_kg": 52765,
+        "speed_mps": 69.96,
+        "sink_mps": 5.77,
+        "pitch_deg": 1.8,
+        "flap_deg": 40
+      },
+      "record": {
+        "left_wing_lost": false,
+        "right_wing_lost": false,
+        "stabilisers_lost": false,
+        "left_leg_lost": true,
+        "right_leg_lost": true,
+        "right_engine_lost": true
+      },
+      "gap": [
+        "The report blames rock on a sea bed 2 to 5 m down for the lost legs and engine. The model sea has no bed at this place.",
+        "The report does not state whether the hull parted, so that is not compared."
+      ]
+    },
+    "turkish-1951": {
+      "aircraft": "Boeing 737-8F2 TC-JGE",
+      "model": "B737-800",
+      "source": "Dutch Safety Board, final report May 2010, 2.15 and appendix K",
+      "url": "https://asn.flightsafety.org/reports/2009/20090225_B738_TC-JGE.pdf",
+      "input": {
+        "surface": "land",
+        "gear_down": true,
+        "mass_kg": 62000,
+        "speed_mps": 50.0,
+        "sink_mps": 10.0,
+        "pitch_deg": 22.0,
+        "bank_deg": -10.0,
+        "flap_deg": 40
+      },
+      "record": {
+        "parted_ahead_of_wing": true,
+        "parted_behind_wing": true,
+        "left_wing_lost": false,
+        "right_wing_lost": false,
+        "left_engine_lost": true,
+        "right_engine_lost": true,
+        "stabilisers_lost": true,
+        "left_leg_lost": true,
+        "right_leg_lost": true
+      },
+      "gap": [
+        "Speed, sink and mass at impact are assumed. The report gives attitude at the last recorded sample only.",
+        "The field was soft clay. The legs left prints 0.8 to 1 m deep."
+      ]
+    },
+    "american-331": {
+      "aircraft": "Boeing 737-823 N977AN",
+      "model": "B737-800",
+      "source": "JCAA JA-2009-09, 1.11 and 1.12",
+      "url": "https://jcaa.gov.jm/wp-content/uploads/2024/06/2009-Dec-22-AA331-FINAL-REPORT.pdf",
+      "input": {
+        "surface": "land",
+        "gear_down": true,
+        "mass_kg": 65160,
+        "speed_mps": 31.9,
+        "sink_mps": 7.5,
+        "pitch_deg": 0.0,
+        "flap_deg": 30
+      },
+      "record": {
+        "parted_ahead_of_wing": true,
+        "parted_behind_wing": true,
+        "left_wing_lost": false,
+        "right_wing_lost": false,
+        "right_engine_lost": true,
+        "right_leg_lost": true
+      },
+      "gap": [
+        "Sink is the free fall over the 9.5 ft drop in the report.",
+        "The model lands on level ground. The aircraft met a rising sand berm, which adds a forward blow the test leaves out."
+      ]
+    },
+    "air-india-express-1344": {
+      "aircraft": "Boeing 737-8HG VT-AXH",
+      "model": "B737-800",
+      "source": "AAIB India, final report 2021, 1.1, 1.12 and 1.16",
+      "url": "https://asn.flightsafety.org/reports/2020/20200807_B738_VT-AXH.pdf",
+      "input": {
+        "surface": "land",
+        "gear_down": true,
+        "mass_kg": 63000,
+        "speed_mps": 21.61,
+        "sink_mps": 20.0,
+        "pitch_deg": -30.0,
+        "flap_deg": 30
+      },
+      "record": {
+        "parted_ahead_of_wing": true,
+        "parted_behind_wing": true,
+        "left_engine_lost": true,
+        "right_engine_lost": true
+      },
+      "gap": [
+        "Sink is assumed. Free fall over the 110 ft drop would give 25.6 m/s, and the slope carried part of it.",
+        "The wall and the road embankment are absent."
+      ]
     }
   }
 }
