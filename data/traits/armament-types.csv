@@ -47,5 +47,27 @@ R-77,空空,惯性、数据链加主动雷达,3.6,0.2,0.7,,https://en.wikipedia.
 Kh-59ME,空地,惯性加电视,5.7,0.38,1.3,,https://en.wikipedia.org/wiki/Kh-59,
 Kh-29T,空地,电视,3.9,0.38,1.1,,https://en.wikipedia.org/wiki/Kh-29,
 Kh-31P,反辐射,惯性加被动雷达,4.7,0.36,0.914,,https://en.wikipedia.org/wiki/Kh-31,
-KAB-500L,炸弹,激光,,,,,https://en.wikipedia.org/wiki/KAB-500L,没有独立条目，尺寸未查到
+KAB-500L,炸弹,激光,,,,,https://en.wikipedia.org/wiki/Sukhoi_Su-30MKK,尺寸未查到
 KAB-1500L,炸弹,激光,4.28,0.58,1.3,,https://en.wikipedia.org/wiki/KAB-1500L,该页把 0.82 m 写成直径、0.58 m 写成收起时翼展，疑似对调，待用别的资料核对
+AIM-7E,空空,半主动雷达,3.66,0.203,1.02,,https://www.designation-systems.net/dusrm/m-7.html,
+AIM-9B,空空,红外,2.83,0.127,0.56,aim9b,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9E,空空,红外,3,0.127,0.56,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9J,空空,红外,3.05,0.127,0.58,,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-54C,空空,惯性、半主动加主动雷达,3.9,0.38,,,https://en.wikipedia.org/wiki/AIM-54_Phoenix,长 12 ft 9.5 in
+R-27ER,空空,惯性、数据链加半主动雷达,,,,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
+R-27ET,空空,红外,,,,,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),加长型，尺寸未单列
+R-24R,空空,半主动雷达,4.5,0.223,,,https://en.wikipedia.org/wiki/R-23_(missile),尺寸按该页的 R-23 系列
+R-24T,空空,红外,,0.223,,,https://en.wikipedia.org/wiki/R-23_(missile),红外型长度未单列
+R-40RD,空空,半主动雷达,6.29,0.31,1.45,,https://en.wikipedia.org/wiki/R-40_(missile),
+R-40TD,空空,红外,5.91,0.31,1.45,,https://en.wikipedia.org/wiki/R-40_(missile),
+R-33,空空,惯性加半主动雷达,4.14,0.38,1.12,,https://en.wikipedia.org/wiki/R-33_(missile),
+Super 530D,空空,半主动雷达,3.8,0.263,0.62,,https://en.wikipedia.org/wiki/Super_530,
+AAM-3,空空,红外与紫外双波段,3.1,0.127,,,https://en.wikipedia.org/wiki/AAM-3,
+AAM-4B,空空,惯性、数据链加主动雷达,3.667,0.203,,,https://en.wikipedia.org/wiki/AAM-4,
+AAM-5,空空,红外,3.105,0.13,0.44,,https://en.wikipedia.org/wiki/AAM-5_(Japanese_missile),
+R-3S,空空,红外,,0.127,,r3s,https://en.wikipedia.org/wiki/K-13_(missile),长度未单列
+R-13M,空空,红外,2.83,0.127,0.631,,https://en.wikipedia.org/wiki/K-13_(missile),
+R-3R,空空,半主动雷达,3.48,0.127,,,https://en.wikipedia.org/wiki/K-13_(missile),
+Red Top,空空,红外,3.32,0.23,0.91,,https://en.wikipedia.org/wiki/Red_Top_(missile),程序只有训练弹 red_top_training
+Firestreak,空空,红外,3.19,0.223,0.75,,https://en.wikipedia.org/wiki/Firestreak,
+PL-2,空空,红外,,0.127,,pl2,https://en.wikipedia.org/wiki/PL-2,该页给出长 2.15 至 2.99 m，改型未分
