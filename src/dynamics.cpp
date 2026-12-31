@@ -308,7 +308,8 @@ struct Dynamics::Impl {
             const auto* nose=supports[0].geometry;
             const auto* main=supports[1].geometry;
             const auto low=[&](const GearLegData* leg,int i){
-                return (leg?leg->axle.y-leg->radius:-spec.gear_height_m)+parked_travel(spec,i);
+                const auto* fit=gear_leg(spec.id,i);
+                return (leg?leg->axle.y-leg->radius:(fit?fit->raised:0.)-spec.gear_height_m)+parked_travel(spec,i);
             };
             const double rise=low(main,1)-low(nose,0);
             const double length=(main?main->axle.z:spec.main_x_m)-(nose?nose->axle.z:spec.nose_x_m);

@@ -16,7 +16,6 @@ import {casing,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
-import profiles from "../../data/aircraft.json";
 
 // Right / up / aft in metres from the reference CG. The exterior and
 // aerodynamics use the same wheel positions, span and eye station.
@@ -959,7 +958,7 @@ export class Jet {
     const mig=id==="MiG-29A";
     const p=this.paints=new Paints(id,style);
     this.root.name=id;
-    const spec=profiles[id];
+    const spec=fleet[id];
     this.eye=[spec.eye_m[1],spec.eye_m[2],spec.eye_m[0]];
     const parts=this.parts=groupNames.map(k=>group(this.root,k));
     const anim=this.animate;

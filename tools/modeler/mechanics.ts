@@ -102,7 +102,10 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0],link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
-  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height+pivot[1]-r;
+  // `height` is the plane of the hanging main tyres. A leg with less or more
+  // static travel hangs above or below it.
+  const raised=(link as {clearance_m?:number}).clearance_m??0;
+  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height-raised+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
   // Rotate the complete lower fork about the axle centre. Its chrome

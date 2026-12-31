@@ -5,6 +5,7 @@ extends SceneTree
 ## stowed. The gap is measured from the vertices of the wheel nodes, so an
 ## outdated model, a wrong datum and a wrong compression all show up.
 ## godot --path native -s res://tests/gear_states.gd -- [<ID>...] [--shots 1]
+## Fails when a tyre that carries load is drawn off the ground.
 ## Writes build/pictures/motion/gear-states.json and, with --shots, one side
 ## and one front view per state from the same camera.
 const STUDIO=preload("res://bay.gd")
@@ -17,6 +18,9 @@ var sim:RefCounted
 var model:=""
 var shots:=false
 var report:Dictionary={}
+## A parked or rolling tyre has to be drawn on the ground.
+const CONTACT_GAP:=.005
+var faults:=0
 # Per wheel node: leg index and the vertices in the frame of the node.
 var tyres:Array=[]
 
@@ -141,6 +145,11 @@ func run()->void:
             stage.rig.pose(t.own,float(t.state.time),t.state)
             row[step[0]]={"gap":rounded(gaps(stage.platform.global_position.y)),"compression":rounded(t.own.compression)}
             await still(step[0],float(contact[0]),length)
+        for state in ["parked0","parked3","rolling"]:
+            for leg in row[state].gap.size():
+                if absf(row[state].gap[leg])>CONTACT_GAP:
+                    faults+=1
+                    push_error("%s leg %d %s: tyre drawn %.4f m off the ground"%[model,leg,state,row[state].gap[leg]])
         print(model," parked ",row.parked0.gap," loaded ",row.parked3.gap," rolling ",row.rolling.gap," extended ",row.extended.gap)
     var out:=FileAccess.open(folder+"gear-states.json",FileAccess.WRITE)
     out.store_string(JSON.stringify(report,"  "))
@@ -148,4 +157,4 @@ func run()->void:
     stage.free()
     sim.close()
     await process_frame
-    quit(0)
+    quit(5 if faults else 0)

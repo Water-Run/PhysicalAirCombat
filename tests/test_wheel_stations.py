@@ -54,6 +54,12 @@ class WheelStations(unittest.TestCase):
     def test_fleet(self):
         self.assertEqual(wheel_stations.main(["check"]), 0)
 
+    def test_shapes_read_the_derived_fleet(self):
+        """data/aircraft.json is an input. Its parked height lacks the strut travel, so wheels built from it float."""
+        root = Path(wheel_stations.__file__).resolve().parents[1]
+        for path in [*root.glob("tools/modeler/**/*.ts"), root/"tools/bake.mjs", root/"tools/model_guard.py"]:
+            self.assertNotIn("data/aircraft.json", path.read_text("utf8"), path.name)
+
 
 if __name__ == "__main__":
     unittest.main()

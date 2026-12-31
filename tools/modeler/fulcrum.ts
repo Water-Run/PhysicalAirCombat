@@ -2,7 +2,7 @@
 // 9.12, not the deep dorsal tank of the later 9.13.
 // Coordinates are right / up / aft. Body, fins, stabilators and ducts share
 // the contact profile. The extension between fuselage and wing is a fitted loft.
-import profiles from "../../data/aircraft.json";
+import profiles from "../../data/fleet.json";
 import drawing from "../../data/shells/MiG-29A.json";
 import plan from "../../data/planforms.json";
 import {clamp,lerp,station,type Station} from "./geometry";

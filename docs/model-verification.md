@@ -475,6 +475,19 @@ python tools/crossing.py F-15C hood --only "canopy hinge" --fail-exposed
 
 F-15C 的舱盖轨迹由 `native/tests/canopy.gd` 记录。歼-7G 的收放轨迹由 `native/tests/gear_sweep.gd` 记录。两者须与受检网格使用同一次构建。九型带挂载飞机还在 `native/tests/carried_stores.gd -- --gear-motion` 中走完 2,760 个采样姿态。用 `python tools/check_external_stores.py` 复核所选的机翼、支架、轮舱和挂载组合，保留各挂点的检查结果。
 
+### 各条腿静行程不同时的轮胎高度
+
+前腿静行程比主腿小时，全伸长时前轮高出主轮平面；比主腿大时，前轮更低。差值写在 `data/gear/*.json` 的 `clearance_m`，由 `tools/strut_travel.py` 按行程算出，不能手填。米格‑29A 前轮为 +89 mm，F‑15C 为 −54 mm。这两个数来自拟合的行程，没有实测图纸。
+
+外形、飞行模型的接地点、停放姿态和机库展示都要用这个差值。2026-12-31 查出四处漏用：共用起落架外形按主轮平面画前轮；飞行模型没有写入 F‑15C 的差值；停放姿态没有扣除差值，米格‑29A 被抬头 1.4°；机库里各条腿用同一压缩量。修正后 20 型有外形的飞机，停放和滑行时胎面离地误差都在 1.1 mm 以内。
+
+```sh
+godot --path native -s res://tests/gear_states.gd -- MiG-29A F-15C   # 承力轮胎离地超过 5 mm 即失败
+python tools/model_guard.py MiG-29A F-15C                            # 先跑 movement.gd，核对轮轴位置
+```
+
+`wheel_contacts` 另查全部三点式机型：停放开始时，每条支柱的压缩量与各自静行程相差不超过 20 mm。
+
 ### 737-800 水平安定面和升降舵
 
 主配平电机驱动安定面绕根部横轴转动，后缘舵再围绕随动铰线偏转。公开事故调查的系统说明可参阅 [A6-FDN](https://www.baaa-acro.com/sites/default/files/2021-11/A6-FDN.pdf#page=100) 和 [ET409](https://skybrary.aero/sites/default/files/bookshelf/1752.pdf#page=46)。轴位、行程、负载与配平速度为本模型拟合值，未复原整套配平保护逻辑。气动力仍按等效俯仰输入处理。

@@ -766,7 +766,7 @@ def check(key):
             shaft=abs(sockets[sockets[:,0]*side>0,0]).max()
             require(shaft >= blade+.015,f"tail bearing is not seated on side {side}")
         sleeve=vertices("exhaust collar")
-        exit_z,exit_x,exit_y=json.loads((ROOT/"data/aircraft.json").read_text("utf8"))[key]["engine_offsets_m"]
+        exit_z,exit_x,exit_y=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["engine_offsets_m"]
         collar=exit_z+json.loads((ROOT/"data/shells/MiG-29A.json").read_text("utf8"))["fan"][-1][0]
         require(sleeve[:,2].min()<collar<sleeve[:,2].max(),"collar does not bridge nacelle")
         for side in (-1,1):
@@ -872,7 +872,7 @@ def check(key):
     if key=="MiG-29A":
         # Reject a shoulder, beam or cavity panel crossing a clear nozzle.
         # All these rays start aft of the petals and point into the duct.
-        z,x,y=json.loads((ROOT/"data/aircraft.json").read_text("utf8"))[key]["engine_offsets_m"]
+        z,x,y=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["engine_offsets_m"]
         for side in [-1,1]:
             rings=np.linspace(.024,.336,18)
             a=np.arange(96)*(np.pi/48)

@@ -1454,7 +1454,10 @@ struct Session {
             // Resolve the same support compression at the selected mass.
             const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);
             next->strut_travel.fill(stroke);
-            for(auto& leg:f.wheels)leg.compression_m=stroke;
+            // A leg that hangs higher at full extension is pushed in less.
+            if(!s.airborne)for(int j=0;j<next->spec.leg_count;++j)if(!outrigger(gear_leg(next->spec.id,j)))
+                next->strut_travel[j]=std::max(0.,stroke+parked_travel(next->spec,j)-next->spec.reference_compression_m);
+            for(int j=0;j<max_legs;++j)f.wheels[j].compression_m=next->strut_travel[j];
             next->commands.assist=false;
             next->equipment.align(f,true);
             stand=std::move(next);

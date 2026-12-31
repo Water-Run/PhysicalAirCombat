@@ -510,7 +510,7 @@ def generate():
         records=[row for _,row in landing_gear.load(gear_file,profiles,with_records=True)]
         if records[0]["support"]:
             supports[gear_file.stem]=records
-        elif records[0]["oleo"]:
+        elif records[0]["oleo"] or any(r["clearance_m"] for r in records):
             profiles[gear_file.stem]["leg_clearance_m"]=[r["clearance_m"] for r in records]
         elif records[0]["axle"][0]:
             profiles[gear_file.stem]["nose_offset_m"]=records[0]["axle"][0]

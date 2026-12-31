@@ -363,6 +363,28 @@ void fleet(Terrain& terrain,int hz){
         }
     }
 }
+// A parked aircraft starts on all its wheels, each strut in by its own travel.
+// An offset of one leg that is counted twice lifts the nose or buries a tyre.
+void standing(){
+    double worst=0.;
+    for(const auto id:airframe_ids()){
+        const auto& a=airframe(id);
+        if(a.leg_count!=3)continue;
+        Start setup;
+        setup.aircraft=id;setup.airborne=setup.hot=false;setup.gear_down=true;setup.pitch_deg=0.;
+        Dynamics model("data/fdm",setup);
+        Actuators controls;
+        controls.gear=controls.brake=1.;
+        const auto& f=model.step(controls,0.);
+        for(int i=0;i<3;++i){
+            const double gap=f.wheels[i].compression_m-parked_travel(a,i);
+            worst=std::max(worst,std::abs(gap));
+            if(std::abs(gap)>.02)std::cerr<<id<<" leg "<<i<<" starts "<<gap<<" m off its static travel\n";
+            check(std::abs(gap)<=.02,"parked aircraft does not start on its wheels");
+        }
+    }
+    std::cout<<"parked start, largest strut error "<<worst<<" m\n";
+}
 }
 int main(int argc,char** argv){
     try{
@@ -371,6 +393,6 @@ int main(int argc,char** argv){
         if(argc>2 && std::string_view(argv[2])=="fleet")fleet(terrain,argc>3?std::stoi(argv[3]):540);
         else if(argc>2 && std::string_view(argv[2])=="cut")
             for(int row:{1,3,6,8})aft_section(terrain,argc>3?std::stoi(argv[3]):540,row);
-        else{bearing_motion();neighbouring_sinks(terrain);scrape(terrain);brake_rollout(terrain);released_fittings(terrain);}
+        else{standing();bearing_motion();neighbouring_sinks(terrain);scrape(terrain);brake_rollout(terrain);released_fittings(terrain);}
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }
