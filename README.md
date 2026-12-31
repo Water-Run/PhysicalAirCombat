@@ -2,7 +2,7 @@
 
 PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
-[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[2026.12.30.3](docs/2026.12.30.3.md)　·　[本轮验收与余项](docs/requirements/delivery-2026.12.30.3.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
+[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2026.12.30.3](docs/2026.12.30.3.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2026.12.30.3.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
@@ -12,7 +12,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 拉杆时，飞行员先给出操纵量。舵面能转多少，取决于作动机构和当时的载荷。机翼改变气流，也会在气流中弯曲。机翼下的油箱随支架移动，箱里的油又改变质量和惯量。飞行员在座舱里看到的指针、听到的发动机声、回放里能查到的部件状态，都来自这段计算。
 
-新架次每秒推进 **540 个物理步**。接触可以发生在一步中间。回放保留原来的步率，下面的慢动作按各次试验的记录取帧。把飞行停在同一时刻，换个角度，往往比单看最后一帧更容易找出原因。
+新架次每秒推进 **540 个物理步**。接触可以发生在一步中间，机体受撞接近屈服时，结构求解会再细分到 3,840 Hz。[求解器与能量](docs/structural-validation.md#求解器与能量)。回放保留原来的步率，下面的慢动作按各次试验的记录取帧。把飞行停在同一时刻，换个角度，往往比单看最后一帧更容易找出原因。
 
 ### 01　气动与机翼形变
 
@@ -124,16 +124,16 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 | 系统 | 在模拟器中可以观察什么 | 进一步查看 |
 | --- | --- | --- |
-| 声音与传播 | 板件振动、轮胎滑移、转子声、到达时间和舱盖隔声。试听前请调低音量。 | [声音](docs/simulation/sound.md) · [敲击](docs/media/listen/panels.wav) · [座舱](docs/media/listen/cabin.wav) |
+| 声音与传播 | 板件振动、轮胎滑移、转子声、到达时间和舱盖隔声。主线按受撞结构区分碰撞声。试听前请调低音量。 | [声音](docs/simulation/sound.md) · [敲击](docs/media/listen/panels.wav) · [座舱](docs/media/listen/cabin.wav) |
 | 雷达与导引头 | 区分供电、搜索、跟踪与失去目标。手册里的遮挡、冷却和信号曲线是教学模型。 | [传感器与展台](docs/simulation/sensors.md) |
-| 空中挂载 | 在架状态、离架、直接接触和近炸分别记录。标签显示速度、海拔、距镜头的距离、过载与跟踪图标。 | [标签和视图](docs/flight-review30.md) |
+| 空中挂载 | 在架状态、离架、直接接触和近炸分别记录。部分导弹仍共用外形，见[核对结果](docs/requirements/stores-2026.12.31.md)。标签显示速度、海拔、距镜头的距离、过载与跟踪图标。 | [标签和视图](docs/flight-review30.md) |
 | 机组 | 不同座位分别记录载荷、意识和伤情。座椅离轨、开伞和安全落地分别判定。 | [机组与救生](docs/simulation/crew.md) |
 | 回放 | 保留输入、物理步率和部件状态，可直达关键帧、换机位和慢放。 | [试验与回放](docs/simulation/replay.md) |
 | 协同飞行 | 单机可编辑队伍和选择观战对象。联机由房间主持时钟、控制权与席位交接。 | [本地多机](docs/local-participants.md) · [联机](docs/simulation/network.md) |
 
 ## 机体
 
-当前机库有 **19 型飞机，9 型可驾驶，10 型由 AI 驾驶**。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
+试玩版 2026.12.30.3 有 **19 型飞机，9 型可驾驶，10 型由 AI 驾驶**。主线已把幻影 2000‑5EI 和 737‑800 转为 AI，下一版剩 7 型可驾驶。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
 
 | 米格‑29A 9.12 | 歼‑10A |
 | --- | --- |
@@ -206,7 +206,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 | 地区 | 当前阶段 |
 | --- | --- |
 | 台湾海峡与河源 | 当前可飞。继续复核省界两侧、岛岸、建筑估高、机场净空和地图流畅度。 |
-| 珠三角与港澳 | 独立扩展中。目标覆盖九市与港澳，外缘再留至少 100 公里。广州、深圳、香港和澳门分别检查城市、机场、水域和交通。当前包未包含完整扩展。 |
+| 珠三角与港澳 | 已开工，新分区尚未生成。图幅定为东经 109.75° 至 125°、北纬 20° 至 30°，肇庆以西约留 164 公里。广州、深圳、香港和澳门分别检查城市、机场、水域和交通。当前包未包含完整扩展。 |
 | 高加索 | 后续规划覆盖完整区域及乌克兰方向。图幅与详细建模范围待确定。 |
 | 高丽半岛、马里亚纳群岛 | 后续候选区域，尚未作为可飞地图交付。 |
 
@@ -241,6 +241,12 @@ Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。
 
 *图 54　米格‑29A 驾驶席。试飞后进入「模拟 → 回放」，用同一段记录对照机外动作和舱内仪表。*
 
+从源码运行主线时会先进入[启动器](docs/modules.md)，在这里选择参与模拟的机模和地景。试玩版 2026.12.30.3 还没有启动器。
+
+![启动器左侧列出地景和机模，右侧显示 F‑15C 的状态](docs/media/dec31/launcher.webp)
+
+*图 55　主线的启动器。至少启用一处地景和一架可驾驶的飞机才能进入。*
+
 | 要做什么 | 从哪里开始 |
 | --- | --- |
 | 系统阅读 | [图文手册目录](docs/README.md) · [快速操纵](docs/quick-flight.md) · [设置](docs/settings.md) |
@@ -248,7 +254,7 @@ Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。
 | 查机体和地图 | [机体检查](docs/aircraft30.md) · [航图与地名](docs/chart30.md) · [海峡与地景](docs/simulation/terrain.md) |
 | 复盘协作 | [飞行控制台与智能体](docs/simulation/agent.md) · [房间服务](server/README.md) |
 | 制作与验证 | [制作流程](docs/production.md) · [构建与复现](docs/build.md) · [架构](docs/architecture.md) · [原生取景](docs/photographs.md) |
-| 核对进度 | [试玩版记录](docs/releases.md) · [分阶段进度](docs/status.md) · [开发日志](docs/development-log.md) |
+| 核对进度 | [12 月 31 日进展](docs/requirements/progress-2026.12.31.md) · [试玩版记录](docs/releases.md) · [分阶段进度](docs/status.md) · [开发日志](docs/development-log.md) |
 
 ## 许可和数据
 

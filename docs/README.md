@@ -8,7 +8,7 @@
 
 *图 1　从长乐 03 跑道入口前 3.4 公里开始进近。机外画面取自本次模拟的连续三秒，每 40 个物理步采样一次。*
 
-[下一版缺陷清单与验收](requirements/handoff-2026.12.30.md)　·　[晚间版与主线的区别](requirements/handoff-2026.12.30.md#玩家手里的版本)
+[12 月 31 日进展](requirements/progress-2026.12.31.md)　·　[下一版缺陷清单与验收](requirements/handoff-2026.12.30.md)　·　[晚间版与主线的区别](requirements/handoff-2026.12.30.md#玩家手里的版本)
 
 ## 选择阅读路线
 
