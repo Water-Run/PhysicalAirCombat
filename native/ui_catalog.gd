@@ -207,6 +207,7 @@ const WORDS:={
     "内部构造":["Internal structure","Structure interne","Innenaufbau","内部構造","내부 구조","Устройство","Interior"],
     "内饰":["Cockpit","Cockpit","Cockpit","機内","내부","Кабина","Cabina"],
     "军标样式":["Symbols","Symboles","Symbole","記号の形式","군사 기호","Символы","Símbolos"],
+    "军用机场 · 曾军民合用":["Military · formerly joint use","Militaire · autrefois mixte","Militär · früher gemeinsam","軍用・旧軍民共用","군용 · 이전 군민 공용","Военный · ранее совместный","Militar · antes mixto"],
     "军民合用 · 民航区":["Joint use · civilian area","Mixte · zone civile","Gemeinsam · Zivilbereich","軍民共用・民間区域","군민 공용 · 민간 구역","Совместный · гражданский","Mixto · zona civil"],
     "军用":["Military","Militaire","Militär","軍用","군용","Военный","Militar"],
     "军用推力":["Military power","Plein gaz sec","Volllast trocken","ミリタリー推力","군용 추력","Максимал","Potencia militar"],

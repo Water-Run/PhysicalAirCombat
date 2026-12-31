@@ -1,26 +1,31 @@
 {
   "YIXU": {
     "place": "福州 · 仓山",
-    "story": "义序在南台岛南部的平地上。闽江在福州分成南北两支，绕过这座江心岛后重新汇合。",
-    "reference": "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml",
+    "story": "义序在福州南台岛南部、高盖山南侧的平地上。闽江在福州分成南北两支，绕过这座江心岛后重新汇合。机场四周是山，南面一公里外就有义序山，飞机进出的空间受到限制。",
+    "reference": "https://fz.fjdsfzw.org.cn/wap/2025-01-03/content_153758.html",
     "runways": {
       "08": {
-        "note": "YIXU 为游戏代号。训练机库、塔台与跑道采用历史背景下的虚拟布局。",
+        "note": "YIXU 为游戏代号。公开地图上量得跑道真方位 75.9°，场景现为 80°。训练机库、塔台与站坪采用历史背景下的虚拟布局。",
         "photo": "YIXU",
-        "published": ""
+        "published": "2,400 × 50 米"
       }
     },
     "local_name": "福州义序机场",
     "english_name": "Fuzhou Yixu Airport",
     "iata": "",
-    "category": "历史民航场址",
-    "standard": "",
-    "construction": "",
+    "category": "军用机场 · 曾军民合用",
+    "standard": "扩建后为 4D，未见官方原文",
+    "construction": "日占时期始建，1941 与 1944 年两说",
     "opened": "1974 年 12 月 1 日开通民航",
-    "history": "1997 年，福州的民航业务迁往长乐。",
+    "history": "始建年代有两种说法。福州史志网转载的《福州晚报》文章说，日军 1941 年第一次侵占福州时强征民力修建。福州老建筑百科和维基百科记为 1944 年第二次占领期间。1945 年日军撤走前炸毁跑道，战后经过修补，中国航空公司等在这里办过航班。1955 年土石跑道改建为混凝土跑道。\n1974 年 12 月 1 日起军民合用。1980 年决定扩建，跑道由一千九百多米延长到 2,400 米，并加厚道面，扩大停机坪，增设盲降设备，此后可以昼夜起降波音 737 和三叉戟。完工时间有 1982 年 2 月和 1983 年 5 月两种记载。\n1997 年 6 月 23 日长乐机场启用，大部分民航航班迁走，2002 年民航业务全部停止。现在是军用机场。游戏里的机库、塔台和站坪是历史背景下的虚拟布局。",
     "status": "历史民航场址",
     "sources": [
-      "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml"
+      "https://fz.fjdsfzw.org.cn/wap/2025-01-03/content_153758.html",
+      "https://zh.wikipedia.org/wiki/%E7%A6%8F%E5%B7%9E%E4%B9%89%E5%BA%8F%E6%9C%BA%E5%9C%BA",
+      "http://fzcuo.com/index.php?doc-view-3022.html=",
+      "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml",
+      "https://ourairports.com/data/",
+      "https://www.openstreetmap.org/way/45169252"
     ],
     "model": "YIXU-model",
     "satellite": "YIXU-satellite"

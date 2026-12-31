@@ -61,10 +61,9 @@ def plot(fields,out,overview=False,*,fill_gaps=False):
     data=np.zeros((3,H,W),np.float32)
     sources=[]
     replaced=missing=0
-    # Existing historical training scenery uses the installed overview.
-    # The remaining images show the public passenger sites in the annual
-    # median composite. The visible area is in metres, not angular units.
-    scale=1500 if overview or code=="YIXU" else 12000
+    # Every site uses the annual median composite. The visible area is in
+    # metres, not angular units.
+    scale=1500 if overview else 12000
     for a in np.unique(np.floor(x).astype(int)):
         for b in np.unique(np.floor(y).astype(int)):
             key=f"N{b:02}E{a:03}"

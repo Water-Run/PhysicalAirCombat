@@ -1,12 +1,13 @@
 {
   "YIXU": {
-    "construction": "",
+    "construction": "Japanese occupation, given as 1941 or 1944",
     "opened": "Civil service from 1 Dec 1974",
-    "story": "Yixu lies on the flat southern end of Nantai Island. The Min River divides into two channels around the island before flowing east towards the coast.",
-    "history": "Civil services moved from this site to Changle in 1997. The historic layout here is an interpretation for the simulator.",
+    "story": "Yixu lies on flat ground in the south of Nantai Island, below Gaogai Hill. The Min River divides around the island at Fuzhou and joins again downstream. Hills stand on every side, one of them a kilometre south of the field, and they limit the airspace for arrivals and departures.",
+    "history": "Accounts of its origin differ. A Fuzhou Evening News article carried by the city history office says Japanese forces conscripted local people to build it during the first occupation in 1941. The Fuzhou old buildings encyclopaedia and Wikipedia give 1944, during the second occupation. The runway was blown up before the withdrawal in 1945, then patched, and China National Aviation Corporation was among the airlines that used it. The stone and earth surface was rebuilt in concrete in 1955.\nJoint civil and military use began on 1 December 1974. An enlargement was approved in 1980. The runway grew from about 1,900 to 2,400 metres with a thicker surface, a larger apron and an instrument landing system, which allowed Boeing 737s and Tridents to operate by day and night. Completion is given as February 1982 or May 1983.\nMost civil flights moved to Changle when it opened on 23 June 1997, and the last ended in 2002. The site is now a military airfield. The hangars, tower and apron in the simulator are an invented layout in a historic setting.",
     "notes": {
-      "08": "YIXU is a simulator identifier. The runway, training hangars and tower illustrate a historic setting."
-    }
+      "08": "YIXU is a simulator identifier. Public maps give the runway a true heading of 75.9°, while the scene currently uses 80°. The training hangars, tower and apron illustrate a historic setting."
+    },
+    "standard": "4D after enlargement, no official text found"
   },
   "ZSAM": {
     "construction": "10 Jan 1982",

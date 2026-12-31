@@ -166,7 +166,7 @@
       "width_m": 3876.14,
       "height_m": 2180.33,
       "north_up": true,
-      "grid_per_degree": 1500
+      "grid_per_degree": 12000
     }
   },
   "ZSAM-model": {
