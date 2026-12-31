@@ -176,11 +176,10 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output",type=Path,default=CITY/"tree-clearance.grid")
     cli.add_argument("--check",action="store_true")
-    cli.add_argument("--around",type=float,nargs=2,metavar=("LON","LAT"),help="rebuild only the pages within 0.05 degrees")
+    cli.add_argument("--around",type=float,nargs=2,action="append",metavar=("LON","LAT"),help="rebuild only the pages within 0.05 degrees, may be repeated")
     args = cli.parse_args()
     if args.around:
-        lon,lat = args.around
-        build(args.output,{(floor((lon+a-WEST)*DIV),floor((lat+b-SOUTH)*DIV)) for a in (-.05,.05) for b in (-.05,.05)})
+        build(args.output,{(floor((lon+a-WEST)*DIV),floor((lat+b-SOUTH)*DIV)) for lon,lat in args.around for a in (-.05,.05) for b in (-.05,.05)})
     elif args.check:
         with tempfile.TemporaryDirectory() as folder:
             compare = Path(folder)/"tree-clearance.grid"

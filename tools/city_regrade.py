@@ -15,6 +15,8 @@ After any change to a runway in airfields.json:
   1. Keep a copy of data/terrain/strait.acd and run bake_terrain.py.
   2. Run this tool with --before and that copy. It is not repeatable: a second
      run would move everything twice, so it refuses ground that already fits.
+     Landmarks are not moved. If it names any, add --refit and run landmarks.py
+     directly afterwards.
   3. Run it with --check. It lists the largest gap of every layer around each
      runway and fails when one is above its limit.
 """
@@ -33,7 +35,7 @@ import civic_geometry
 import grade_blocks
 import metro_batches
 import shards
-from road_corridors import SX, SZ
+from road_corridors import SX, SZ, fittings, portals
 
 CITY, ATLAS = civic_geometry.CITY, civic_geometry.ATLAS
 RAILS = 4000.
@@ -44,7 +46,7 @@ ARC = 100.
 
 class Change:
     """Rise of the ground from one atlas to the next, in metres."""
-    def __init__(self, before, after):
+    def __init__(self, before, after, banks=(None, None)):
         self.pages = {}
         old, new = before.read_bytes(), after.read_bytes()
         head = struct.unpack_from("<4s6H", old)
@@ -55,14 +57,17 @@ class Change:
             a, b = (raw[slice(*struct.unpack_from("<II", raw, 16+4*k))] for raw in (old, new))
             if a != b:
                 lat, lon = south+k//nx, west+k % nx
-                self.pages[lat, lon] = (self.read(after, lat, lon).astype(float)-self.read(before, lat, lon))
+                self.pages[lat, lon] = self.read(after, lat, lon, banks[1])-self.read(before, lat, lon, banks[0])
 
     @staticmethod
-    def read(path, lat, lon):
+    def read(path, lat, lon, banks):
         civic_geometry.ATLAS = path
         civic_geometry.tile.cache_clear()
         try:
-            return civic_geometry.tile(lat, lon)
+            h = civic_geometry.tile(lat, lon).astype(float)
+            if banks:
+                banks.lay(h, lat, lon)
+            return h
         finally:
             civic_geometry.ATLAS = ATLAS
             civic_geometry.tile.cache_clear()
@@ -89,24 +94,45 @@ class Change:
         return out
 
 
-class Ground:
-    """The installed surface as the game reads it, without the small islands."""
-    def __init__(self, city):
-        raw = (city/"shore-grades.bin").read_bytes()
-        tag, self.west, self.south, nx, _, self.r, _ = struct.unpack_from("<4s5HI", raw)
+class Banks:
+    """The raised nodes of shore-grades.bin. Each replaces one node of the atlas that lies in the sea."""
+    def __init__(self, raw):
+        self.head = struct.unpack_from("<4s5HI", raw)
+        tag, self.west, self.south, self.nx, _, self.r, _ = self.head
         if tag != b"SG01":
             raise ValueError("Unknown shore grades")
-        self.grades = np.frombuffer(raw, [("id", "<u4"), ("before", "i1"), ("after", "u1")], offset=18)
-        self.y, self.x = np.divmod(self.grades["id"].astype(int), nx*self.r+1)
+        self.rows = np.frombuffer(raw, [("id", "<u4"), ("before", "i1"), ("after", "u1")], offset=18)
+        self.y, self.x = np.divmod(self.rows["id"].astype(int), self.nx*self.r+1)
+
+    def lay(self, h, lat, lon):
+        i, j = self.x-(lon-self.west)*self.r, self.y-(lat-self.south)*self.r
+        s = (i >= 0) & (i <= self.r) & (j >= 0) & (j <= self.r)
+        h[j[s], i[s]] = self.rows["after"][s]
+
+    def renewed(self):
+        """The same table on the installed atlas. A node that is dry there needs no bank."""
+        base = np.zeros(len(self.rows), int)
+        row, column = np.minimum(self.y//self.r, self.head[4]-1), np.minimum(self.x//self.r, self.nx-1)
+        for j, i in np.unique(np.column_stack((row, column)), axis=0):
+            s = np.flatnonzero((row == j) & (column == i))
+            base[s] = civic_geometry.tile(int(self.south+j), int(self.west+i))[self.y[s]-j*self.r, self.x[s]-i*self.r]
+        rows = self.rows.copy()
+        rows["before"] = np.minimum(base, 0)
+        rows = rows[base <= 0]
+        return struct.pack("<4s5HI", *self.head[:6], len(rows))+rows.tobytes()
+
+
+class Ground:
+    """The installed surface as the game reads it, without the small islands."""
+    def __init__(self, city, banks=None):
+        self.banks = banks or Banks((city/"shore-grades.bin").read_bytes())
         self.pages = {}
 
     def page(self, lat, lon):
         if (lat, lon) not in self.pages:
             h = civic_geometry.tile(lat, lon).astype(float)
             sea = h <= 0.
-            i, j = self.x-(lon-self.west)*self.r, self.y-(lat-self.south)*self.r
-            s = (i >= 0) & (i <= self.r) & (j >= 0) & (j <= self.r)
-            h[j[s], i[s]] = self.grades["after"][s]
+            self.banks.lay(h, lat, lon)
             self.pages[lat, lon] = h, sea
         return self.pages[lat, lon]
 
@@ -125,6 +151,29 @@ class Ground:
             out[s] = (1-b)*((1-a)*h[j, i]+a*h[j, i+1])+b*((1-a)*h[j+1, i]+a*h[j+1, i+1])
             coast[s] = sea[j, i] | sea[j, i+1] | sea[j+1, i] | sea[j+1, i+1]
         return np.maximum(0., out), coast
+
+
+class Seat:
+    """Movement of things that carry the height of the ground they were fitted to."""
+    def __init__(self, change, ground):
+        self.change, self.ground, self.boxes = change, ground, list(change.boxes())
+
+    def near(self, lat, lon):
+        return np.any([(lat >= s) & (lat <= n) & (lon >= w) & (lon <= e) for s, w, n, e in self.boxes], axis=0)
+
+    def __call__(self, lat, lon, recorded):
+        """The rise of the ground. Where a graded strip has filled a cell that
+        touched the sea, the recorded height can predate the present shore.
+        It then takes the new ground itself."""
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        d = self.change(lat, lon)
+        i = np.flatnonzero(self.near(lat, lon))
+        if len(i):
+            level, coast = self.ground(lat[i], lon[i])
+            step = level-recorded[i]
+            use = ~coast & (np.abs(step-d[i]) > .11)
+            d[i[use]] = step[use]
+        return d
 
 
 class Lines:
@@ -182,19 +231,70 @@ def road_stations(v, uv, u):
     return np.concatenate([np.column_stack(((v[:, a]+v[:, b])[:, ::2]*.5, uv[:, a, 1], v[:, a, 1]-u[:, a, 1], u[:, a, 1])) for a, b in ((0, 1), (3, 2))])
 
 
-def district(city, key, change, count, before, after):
+class Decks:
+    """Centre lines of the road tops of one district with their height before and after."""
+    def __init__(self, old, new):
+        ends = [np.stack([f[:, a]+f[:, b] for a, b in ((0, 1), (3, 2))], 1)*.5 for f in (old, new)]
+        self.at, self.lift = ends[0], ends[1][:, :, 1]-ends[0][:, :, 1]
+        self.half = np.hypot(*(old[:, 0]-old[:, 1])[:, ::2].T)*.5
+        middle = self.at.mean(1)[:, ::2]
+        self.reach = np.hypot(*(self.at[:, 0]-self.at[:, 1])[:, ::2].T).max(initial=0.)*.5
+        self.tree = cKDTree(middle) if len(middle) else None
+
+    def __call__(self, x, z, top):
+        """Distance from this top to the closest deck over the point, and the movement of that deck."""
+        if self.tree is None:
+            return np.inf, 0.
+        i = np.array(self.tree.query_ball_point((x, z), self.reach+12.), int)
+        a, b = self.at[i, 0], self.at[i, 1]
+        d = (b-a)[:, ::2]
+        t = np.clip(((x-a[:, 0])*d[:, 0]+(z-a[:, 2])*d[:, 1])/np.maximum(1e-6, (d*d).sum(1)), 0., 1.)
+        side = np.hypot(a[:, 0]+t*d[:, 0]-x, a[:, 2]+t*d[:, 1]-z)
+        gap = np.abs(a[:, 1]*(1.-t)+b[:, 1]*t-top)
+        gap[side > self.half[i]+2.] = np.inf
+        if not len(gap) or not np.isfinite(gap.min()):
+            return np.inf, 0.
+        k = int(np.argmin(gap))
+        return gap[k], self.lift[i[k], 0]*(1.-t[k])+self.lift[i[k], 1]*t[k]
+
+
+def supports(rows, ids, decks, ground):
+    """Raise and lengthening of the boxes under and beside a road.
+
+    Boxes on one spot are one support. They follow the deck that the support
+    reaches, not whichever road is closest in plan. The lowest one also
+    follows the ground down when that sinks further than the deck.
+    """
+    rise, longer = np.zeros(len(ids)), np.zeros(len(ids))
+    _, group = np.unique(np.round(rows[ids, :2], 2), axis=0, return_inverse=True)
+    group = group.ravel()
+    for g in range(group.max(initial=-1)+1):
+        s = np.flatnonzero(group == g)
+        gap, lift = min(decks(*map(float, (rows[i, 0], rows[i, 1], rows[i, 2]+rows[i, 4]))) for i in ids[s])
+        if not np.isfinite(gap):
+            continue
+        rise[s] = lift
+        low = s[np.argmin(rows[ids[s], 2])]
+        longer[low] = max(0., lift-ground[low])
+    return rise, longer
+
+
+def district(city, key, seat, count, before, after):
     path = city/(key+".blocks")
     header = path.read_bytes()[:40]
     _, boxes, lon, lat, east, north = struct.unpack("<4sI4d", header)
     # Everything is worked out before the first file is written.
     ready = {}
 
-    def move(x, z):
-        return change(lat-np.asarray(z, float)/north, lon+np.asarray(x, float)/east)
+    def place(x, z):
+        return lat-np.asarray(z, float)/north, lon+np.asarray(x, float)/east
+
+    def touched(x, z):
+        return seat.near(*place(x, z))
 
     # Tops first: sides, soffits, contact spans and boxes follow the deck above them.
     # A road stores one height for its whole width, that of its centre line.
-    pages, stations = [], []
+    pages, stations, edges = [], [], []
     raw = (city/(key+".roads")).read_bytes()
     for head, body, packed in road_pages(raw):
         q = np.frombuffer(body, "<f4", head[2]*10)
@@ -203,8 +303,10 @@ def district(city, key, change, count, before, after):
         top = u[:, 0, 0] > 0.
         pages.append((head, body, packed, v, uv, u, top))
         stations.append(road_stations(v[top], uv[top], u[top]))
+        # Corners in the order of their stations, two for each.
+        edges += [np.column_stack((v[top][:, a, ::2], uv[top][:, a, 1]*ARC)).astype(float) for pair in zip((0, 3), (1, 2)) for a in pair]
     stations = np.concatenate(stations)
-    drop = move(stations[:, 0], stations[:, 1])
+    drop = seat(*place(stations[:, 0], stations[:, 1]), stations[:, 4])
     at = 0
     for *_, top in pages:
         n = 2*int(top.sum())
@@ -215,6 +317,12 @@ def district(city, key, change, count, before, after):
             after.add(moved, lon, lat, east, north)
         at += n
     near = cKDTree(stations[:, :3]*(1., 1., ARC))
+    order, k = [], 0
+    for *_, top in pages:
+        n = int(top.sum())
+        order += [np.arange(k, k+n)]*2+[np.arange(k+n, k+2*n)]*2
+        k += 2*n
+    edge, order = cKDTree(np.concatenate(edges)), np.concatenate(order)
     plan = cKDTree(stations[:, :2])
 
     def follow_deck(tree, at):
@@ -222,12 +330,20 @@ def district(city, key, change, count, before, after):
         gap, i = tree.query(at, distance_upper_bound=30.)
         found = np.isfinite(gap)
         i = np.minimum(i, len(stations)-1)
+        if tree is near and len(order):
+            # Below its own edge a side belongs to that road, however close another centre line is.
+            gap, j = edge.query(at, distance_upper_bound=.05)
+            own = np.isfinite(gap)
+            i, found = np.where(own, order[np.minimum(j, len(order)-1)], i), found | own
         return np.where(found, drop[i]*follow(stations[i, 3]), 0.), np.where(found, drop[i], 0.)
 
     out = bytearray(raw[:8])
     dirty = False
+    corners, lifts, tops = [np.empty((0, 3))], [np.empty(0)], []
     for head, body, packed, v, uv, u, top in pages:
-        s = np.flatnonzero(np.any(move(v[:, :, 0].ravel(), v[:, :, 2].ravel()).reshape(-1, 4) != 0., axis=1))
+        s = np.flatnonzero(np.any(touched(v[:, :, 0].ravel(), v[:, :, 2].ravel()).reshape(-1, 4), axis=1))
+        old = v[top].astype(float)
+        tops.append((old, old))
         if len(s):
             at = np.empty((len(s), 4, 3))
             at[:, :, :2], at[:, :, 2] = v[s][:, :, ::2], uv[s][:, :, 1]*ARC
@@ -235,10 +351,16 @@ def district(city, key, change, count, before, after):
             for pair in ((0, 1), (3, 2)):
                 at[np.ix_(flat, pair)] = at[np.ix_(flat, pair)].mean(1, keepdims=True)
             deck, floor = follow_deck(near, at.reshape(-1, 3))
+            if not floor.any():
+                out += struct.pack("<ii4I", *head)+packed
+                continue
+            corners.append(v[s].reshape(-1, 3).astype(float))
             v[s, :, 1] += deck.reshape(-1, 4)
+            lifts.append(v[s, :, 1].ravel()-corners[-1][:, 1])
+            tops[-1] = old, v[top].astype(float)
             u[s, :, 1] += floor.reshape(-1, 4)
             packed = zlib.compress(body, 5)
-            count["road faces"] += len(s)
+            count["road faces"] += int(floor.reshape(-1, 4).any(1).sum())
             dirty = True
         out += struct.pack("<ii4I", *head[:5], len(packed))+packed
     if dirty:
@@ -249,25 +371,42 @@ def district(city, key, change, count, before, after):
     if m:
         rows = np.frombuffer(spans, "<f4", m*25, 8).reshape(m, 25)
         p = rows[:, :24].reshape(-1, 4, 3)
-        centre = p.mean(1)
-        s = np.flatnonzero(move(centre[:, 0], centre[:, 2]))
+        # A span end is a copy of road corners. Two roads can cross in plan
+        # there, so it takes the movement of the corners it was copied from.
+        corners, lifts = np.concatenate(corners), np.concatenate(lifts)
+        gap, i = cKDTree(corners).query(p.reshape(-1, 3), distance_upper_bound=.003) if len(corners) else (np.full(4*len(p), np.inf), 0)
+        shift = np.where(np.isfinite(gap), np.append(lifts, 0.)[i], 0.).reshape(-1, 4)
+        s = np.flatnonzero(shift.any(1))
         if len(s):
-            p[s, :, 1] += follow_deck(plan, centre[s][:, ::2])[0][:, None]
+            p[s, :, 1] += shift[s]
             rows[:, :24] = p.reshape(m, 24)
             ready["spans"] = spans
             count["span ends"] += len(s)
 
     rows = np.fromfile(path, "<f4", offset=40).reshape(boxes, 10)
-    d = move(rows[:, 0], rows[:, 1])
+    d = seat(*place(rows[:, 0], rows[:, 1]), rows[:, 2].astype(float))
+    solids = rows[:, 9] >= 2.
+    d[solids] = touched(rows[solids, 0], rows[solids, 1])
     s = np.flatnonzero(d)
     walls = []
     if len(s):
         house, solid = s[rows[s, 9] < 2.], s[rows[s, 9] >= 2.]
+        gate, beam = fittings(rows)
         rows[house, 2] += d[house]
-        rows[solid, 2] += follow_deck(plan, rows[solid, :2].astype(float))[0]
+        rise, longer = np.zeros(boxes), np.zeros(boxes)
+        # The seven parts of a tunnel mouth stay together, under their beam.
+        frame = np.unique(beam[touched(rows[beam, 0], rows[beam, 1])]) if len(beam) else beam
+        if len(frame):
+            rise[frame] = follow_deck(plan, rows[frame, :2].astype(float))[0]
+        rise[gate] = rise[beam]
+        solid = np.setdiff1d(solid, gate)
+        rise[solid], longer[solid] = supports(rows, solid, Decks(*map(np.concatenate, zip(*tops))), seat.change(*place(rows[solid, 0], rows[solid, 1])))
+        rows[:, 2] += (rise-longer).astype("<f4")
+        rows[:, 4] += longer.astype("<f4")
+        count["tunnel mouths"] += int(np.count_nonzero(rise[np.unique(beam)]))
         ready["blocks"] = header+rows.tobytes()
         walls = [(float(rows[i, 0]), float(rows[i, 1]), float(rows[i, 8]), float(d[i])) for i in house if rows[i, 9] == 0.]
-        count.update({"buildings": len(house), "mapped walls": len(walls), "road boxes": len(solid)})
+        count.update({"buildings": len(house), "mapped walls": len(walls), "road boxes": int(np.count_nonzero(rise+longer))})
         cells = bytearray((city/(key+".cells")).read_bytes())
         for k in range(struct.unpack_from("<I", cells, 8)[0]):
             a, size = struct.unpack_from("<II", cells, 12+28*k+12)
@@ -446,9 +585,9 @@ def check(city, names=()):
     return faults
 
 
-def fitted(city, change):
+def fitted(city, change, banks):
     """True when the houses on changed ground already stand on the new one."""
-    ground = Ground(city)
+    ground = Ground(city, banks)
     old = new = 0
     for r in json.loads((city/"districts.json").read_text("utf8")):
         with (city/(r["key"]+".blocks")).open("rb") as f:
@@ -476,6 +615,7 @@ def main():
     cli.add_argument("--before", type=Path, help="the atlas the city was fitted to")
     cli.add_argument("--check", action="store_true", help="only measure the gaps around the runways")
     cli.add_argument("--runways", nargs="*", default=(), metavar="ID")
+    cli.add_argument("--refit", action="store_true", help="accept landmarks on changed ground: landmarks.py runs after this")
     cli.add_argument("--city", type=Path, default=CITY)
     args = cli.parse_args()
     if args.check == bool(args.before):
@@ -487,25 +627,32 @@ def main():
     if args.city.resolve() != CITY.resolve():
         # The bakers below resolve their files from these names.
         metro_batches.ROOT = grade_blocks.CITY = args.city
-    change = Change(args.before, ATLAS)
+    banks = Banks((args.city/"shore-grades.bin").read_bytes())
+    renewed = banks.renewed()
+    change = Change(args.before, ATLAS, (banks, Banks(renewed)))
     boxes = list(change.boxes())
     if not boxes:
         return print("The ground did not change")
-    if fitted(args.city, change):
+    if fitted(args.city, change, Banks(renewed)):
         raise SystemExit("The city already stands on this ground")
     index = json.loads((args.city/"landmarks.json").read_text("utf8"))["sites"]
     ring = [(s, change(s["lat"]+s["radius"]*b/110790., s["lon"]+s["radius"]*a/96000.)[0]) for s in index for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
-    if any(d for _, d in ring):
-        raise SystemExit(f"Fit these landmarks again: {sorted({s['key'] for s, d in ring if d})}")
+    if any(d for _, d in ring) and not args.refit:
+        raise SystemExit(f"These landmarks need landmarks.py afterwards, add --refit: {sorted({s['key'] for s, d in ring if d})}")
     count = Counter()
     before, after = Lines(), Lines()
+    seat = Seat(change, Ground(args.city, Banks(renewed)))
     for r in json.loads((args.city/"districts.json").read_text("utf8")):
         if touches(r, boxes):
-            district(args.city, r["key"], change, count, before, after)
+            district(args.city, r["key"], seat, count, before, after)
     railways(args.city, change, count)
     lamps(args.city, change, count, before.finish(), after.finish())
     if count["span ends"]:
         metro_batches.rebuild_far()
+    if count["tunnel mouths"]:
+        portals(args.city)
+    count["bank nodes now dry"] = len(banks.rows)-len(Banks(renewed).rows)
+    (args.city/"shore-grades.bin").write_bytes(renewed)
     print(json.dumps(dict(count)))
 
 

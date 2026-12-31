@@ -1322,5 +1322,541 @@
     ],
     "model": "TZGA-model",
     "satellite": "TZGA-satellite"
+  },
+  "RCPO": {
+    "place": "台湾 · 新竹",
+    "story": "新竹机场在市区西北的海岸平地上，西侧隔着滩涂就是台湾海峡，东侧紧挨市街。冬季东北季风沿岸吹来，侧风和低空风切变较常见。",
+    "reference": "https://zh.wikipedia.org/wiki/%E6%96%B0%E7%AB%B9%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "05": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCPO-satellite",
+        "published": "3,644 × 45 米"
+      }
+    },
+    "local_name": "新竹機場",
+    "english_name": "Hsinchu Airport",
+    "iata": "HSZ",
+    "category": "军用机场 · 曾军民合用",
+    "standard": "",
+    "construction": "1936 年启用",
+    "opened": "1998 年 1 月短暂开放民航",
+    "history": "机场在日治时期建成。1937 年起有铁路支线通往新竹站，1997 年废止。1998 年 1 月开放民航，同年 3 月一架客机在外海失事，客运随后停办，只开航约八个月。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E6%96%B0%E7%AB%B9%E6%A9%9F%E5%A0%B4",
+      "https://www.openstreetmap.org/way/92375412",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCPO-model",
+    "satellite": "RCPO-satellite"
+  },
+  "RCQS": {
+    "place": "台湾 · 台东",
+    "story": "志航机场在台东市北侧，卑南溪出海口以北的海岸台地上。跑道一头朝向太平洋，西面是花东纵谷南端和中央山脉。公布的两端标高相差约 24 米，场景取平为 24 米。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%BF%97%E8%88%AA%E5%9F%BA%E5%9C%B0",
+    "runways": {
+      "04": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCQS-satellite",
+        "published": "3,370 × 45 米"
+      }
+    },
+    "local_name": "志航機場",
+    "english_name": "Chihhang Air Base",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1970 年 2 月动工",
+    "opened": "1971 年 8 月 16 日启用",
+    "history": "场址与南面约 9 公里的台东丰年机场不同，民航班机使用丰年机场。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%BF%97%E8%88%AA%E5%9F%BA%E5%9C%B0",
+      "https://www.openstreetmap.org/way/29196996",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCQS-model",
+    "satellite": "RCQS-satellite"
+  },
+  "RCAY": {
+    "place": "台湾 · 高雄",
+    "story": "冈山机场在高雄北部平原上，有两条平行跑道。东面是冈山市街，西面过阿公店溪是鱼塘和海岸。",
+    "reference": "https://zh.wikipedia.org/wiki/%E7%A9%BA%E8%BB%8D%E5%B2%A1%E5%B1%B1%E5%9F%BA%E5%9C%B0",
+    "runways": {
+      "36L": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCAY-satellite",
+        "published": "2,444 × 44 米"
+      },
+      "36R": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCAY-satellite",
+        "published": "2,266 × 44 米"
+      }
+    },
+    "local_name": "岡山機場",
+    "english_name": "Gangshan Air Base",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1939 年 12 月启用",
+    "opened": "",
+    "history": "机场在日治时期建成，1949 年起长期用于飞行训练。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E7%A9%BA%E8%BB%8D%E5%B2%A1%E5%B1%B1%E5%9F%BA%E5%9C%B0",
+      "https://www.openstreetmap.org/way/31963542",
+      "https://www.openstreetmap.org/way/421595406",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCAY-model",
+    "satellite": "RCAY-satellite"
+  },
+  "RCDC": {
+    "place": "台湾 · 屏东",
+    "story": "屏东南场在屏东市西南，高屏溪以东的冲积平原上。它与北面约 3 公里的北场是两条方向不同的跑道，周围是农田和市街。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "09": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCDC-satellite",
+        "published": "2,386 × 45 米"
+      }
+    },
+    "local_name": "屏東南機場",
+    "english_name": "Pingtung South Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1920 年 11 月启用",
+    "opened": "",
+    "history": "屏东的飞行场在 1920 年启用，是台湾最早的机场之一。南北两场在公开名录中分列两个代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4",
+      "https://www.openstreetmap.org/way/132951737",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCDC-model",
+    "satellite": "RCDC-satellite"
+  },
+  "RCSQ": {
+    "place": "台湾 · 屏东",
+    "story": "屏东北场在屏东市北侧，跑道向东对着大武山，西面约 3 公里是高屏溪。旧民航站设在这一侧。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "08": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCSQ-satellite",
+        "published": "2,442 × 45 米"
+      }
+    },
+    "local_name": "屏東北機場",
+    "english_name": "Pingtung North Airfield",
+    "iata": "PIF",
+    "category": "军用机场 · 曾军民合用",
+    "standard": "",
+    "construction": "1920 年 11 月启用",
+    "opened": "民航区 2011 年裁撤",
+    "history": "屏东民航站曾有飞往台北等地的班机。高速铁路通车后乘客减少，民航站在 2011 年裁撤。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4",
+      "https://www.openstreetmap.org/way/116853122",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCSQ-model",
+    "satellite": "RCSQ-satellite"
+  },
+  "RCDI": {
+    "place": "台湾 · 桃园",
+    "story": "龙潭机场在桃园台地南部，海拔约 240 米。跑道不到 1,000 米，东面隔着大汉溪谷是雪山山脉的前山。",
+    "reference": "https://www.openstreetmap.org/way/132864665",
+    "runways": {
+      "04": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCDI-satellite",
+        "published": "994 × 30 米"
+      }
+    },
+    "local_name": "龍潭機場",
+    "english_name": "Longtan Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "公开名录把这里列为直升机场，跑道只适合短距起降的小飞机。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/132864665",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCDI-model",
+    "satellite": "RCDI-satellite"
+  },
+  "XTZY": {
+    "place": "台湾 · 高雄",
+    "story": "左营飞行场在高雄左营的海边，有两条相距约 70 米的平行短跑道。北面是援中港湿地和后劲溪口，南面是左营港与半屏山。",
+    "reference": "https://www.openstreetmap.org/way/329864460",
+    "runways": {
+      "36L": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XTZY-satellite",
+        "published": "约 1,076 米（公开地图量得）"
+      },
+      "36R": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XTZY-satellite",
+        "published": "约 1,202 米（公开地图量得）"
+      }
+    },
+    "local_name": "左營飛行場",
+    "english_name": "Zuoying Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "XTZY 为游戏内码，公开名录没有国际代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/329864460",
+      "https://www.openstreetmap.org/way/329864461",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XTZY-model",
+    "satellite": "XTZY-satellite"
+  },
+  "RCWK": {
+    "place": "台湾 · 台中",
+    "story": "新社机场在台中东部的河阶台地上，海拔约 460 米。跑道不到 800 米，西侧台地边缘陡降，下面是大甲溪和食水嵙溪谷。",
+    "reference": "https://www.openstreetmap.org/way/197935236",
+    "runways": {
+      "17": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCWK-satellite",
+        "published": "约 794 米（公开地图量得）"
+      }
+    },
+    "local_name": "新社機場",
+    "english_name": "Xinshe Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "公开名录把这里列为直升机场，跑道只适合短距起降的小飞机。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/197935236",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCWK-model",
+    "satellite": "RCWK-satellite"
+  },
+  "RCXY": {
+    "place": "台湾 · 台南",
+    "story": "归仁机场在台南归仁的平原上，与西面约 7 公里的台南机场是两处场址。高铁台南站在它的西南方向。",
+    "reference": "https://www.openstreetmap.org/way/119334030",
+    "runways": {
+      "18": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "RCXY-satellite",
+        "published": "约 984 米（公开地图量得）"
+      }
+    },
+    "local_name": "歸仁機場",
+    "english_name": "Guiren Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "地图上另有两条约 500 米的短跑道，场景只做最长的一条。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/119334030",
+      "https://ourairports.com/data/"
+    ],
+    "model": "RCXY-model",
+    "satellite": "RCXY-satellite"
+  },
+  "ZGXN": {
+    "place": "广东 · 梅州",
+    "story": "兴宁机场在兴宁盆地中部、县城以西约 5 公里，海拔约 120 米。盆地四周是丘陵，宁江从东侧流过。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%85%B4%E5%AE%81%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "15": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "ZGXN-satellite",
+        "published": "约 2,563 米（公开地图量得）"
+      }
+    },
+    "local_name": "兴宁机场",
+    "english_name": "Xingning Airport",
+    "iata": "XIN",
+    "category": "军用机场 · 曾军民合用",
+    "standard": "",
+    "construction": "1955 年始建",
+    "opened": "1979 年至 1987 年军民两用",
+    "history": "1979 年起有安‑24 型客机飞往广州。1987 年梅县机场建成后，民航班机转往梅县。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%85%B4%E5%AE%81%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/54683705",
+      "https://ourairports.com/data/"
+    ],
+    "model": "ZGXN-model",
+    "satellite": "ZGXN-satellite"
+  },
+  "XJXT": {
+    "place": "江西 · 南昌",
+    "story": "向塘机场在南昌市区以南约 29 公里，抚河与赣江之间的平原上。东西两条铁路在向塘镇交会，镇区在机场西面。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%8D%97%E6%98%8C%E5%90%91%E5%A1%98%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "01": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XJXT-satellite",
+        "published": "约 2,503 米（公开地图量得）"
+      }
+    },
+    "local_name": "南昌向塘机场",
+    "english_name": "Nanchang Xiangtang Airport",
+    "iata": "",
+    "category": "军用机场 · 曾军民合用",
+    "standard": "",
+    "construction": "1952 年建成",
+    "opened": "1957 年至 1999 年军民合用",
+    "history": "1957 年 1 月开始有民航班机，1995 年、1996 年旅客都超过 80 万人次。1999 年 9 月昌北机场启用，民航全部迁走。XJXT 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%8D%97%E6%98%8C%E5%90%91%E5%A1%98%E6%A9%9F%E5%A0%B4",
+      "https://www.openstreetmap.org/way/1466353813",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XJXT-model",
+    "satellite": "XJXT-satellite"
+  },
+  "XJZS": {
+    "place": "江西 · 宜春",
+    "story": "樟树机场在赣江西岸的平原上，樟树市区在它的东北。跑道东南侧有低丘，最高处比场面高约 30 米。",
+    "reference": "https://www.openstreetmap.org/way/165618187",
+    "runways": {
+      "06": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XJZS-satellite",
+        "published": "约 3,672 米（公开地图量得）"
+      }
+    },
+    "local_name": "樟树机场",
+    "english_name": "Zhangshu Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "XJZS 为游戏内码，公开名录没有国际代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/165618187",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XJZS-model",
+    "satellite": "XJZS-satellite"
+  },
+  "XJXC": {
+    "place": "江西 · 赣州",
+    "story": "新城机场在大余县东部的章水河谷，海拔约 145 米。河谷两侧是南岭余脉，南面越过山岭就是广东。",
+    "reference": "https://www.openstreetmap.org/way/50115990",
+    "runways": {
+      "06": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XJXC-satellite",
+        "published": "约 2,208 米（公开地图量得）"
+      }
+    },
+    "local_name": "大余新城机场",
+    "english_name": "Xincheng Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "XJXC 为游戏内码，公开名录没有国际代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/50115990",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XJXC-model",
+    "satellite": "XJXC-satellite"
+  },
+  "XFSM": {
+    "place": "福建 · 宁德",
+    "story": "水门机场建在霞浦东北部的山上，海拔约 365 米，离海岸只有几公里。跑道东端外地面很快降到海边。",
+    "reference": "https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%97%A8%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "11": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFSM-satellite",
+        "published": "约 2,602 米（公开地图量得）"
+      }
+    },
+    "local_name": "霞浦水门机场",
+    "english_name": "Shuimen Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "2009 年开工，约 2012 年竣工",
+    "opened": "",
+    "history": "地形资料测于开工之前。场景按填挖后的一个标高整平，实际场面高度以现场为准。XFSM 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%97%A8%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/205204308",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFSM-model",
+    "satellite": "XFSM-satellite"
+  },
+  "XFHA": {
+    "place": "福建 · 泉州",
+    "story": "惠安机场在惠安县城以东的半岛上，泉州湾与湄洲湾之间。周围是低丘、村镇和石材加工场，三面离海都不远。",
+    "reference": "https://zh.wikipedia.org/wiki/%E6%83%A0%E5%AE%89%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "04": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFHA-satellite",
+        "published": "约 2,505 米（公开地图量得）"
+      }
+    },
+    "local_name": "惠安机场",
+    "english_name": "Huian Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1955 年起修建，约两年建成",
+    "opened": "",
+    "history": "机场是 1955 年起在福建沿海修建的几处机场之一。XFHA 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E6%83%A0%E5%AE%89%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/151874313",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFHA-model",
+    "satellite": "XFHA-satellite"
+  },
+  "XFZP": {
+    "place": "福建 · 漳州",
+    "story": "漳浦机场在漳浦县城以南的丘陵边上，跑道约 1,600 米。东南面是旧镇湾和古雷半岛。",
+    "reference": "https://www.openstreetmap.org/way/919099959",
+    "runways": {
+      "07": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFZP-satellite",
+        "published": "约 1,617 米（公开地图量得）"
+      }
+    },
+    "local_name": "漳浦机场",
+    "english_name": "Zhangpu Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "XFZP 为游戏内码，公开名录没有国际代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/919099959",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFZP-model",
+    "satellite": "XFZP-satellite"
+  },
+  "XFLX": {
+    "place": "福建 · 漳州",
+    "story": "龙溪机场在漳州市区北侧的平原上，九龙江北溪与西溪之间。北面不远就是天宝山一带的山地。",
+    "reference": "https://www.openstreetmap.org/way/51808054",
+    "runways": {
+      "09": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFLX-satellite",
+        "published": "约 3,065 米（公开地图量得）"
+      }
+    },
+    "local_name": "漳州龙溪机场",
+    "english_name": "Zhangzhou Longxi Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "公开资料对建成年代说法不一，这里不列。1919 年建成的漳州南郊机场是另一处场址。XFLX 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/51808054",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFLX-model",
+    "satellite": "XFLX-satellite"
+  },
+  "XFLT": {
+    "place": "福建 · 福清",
+    "story": "龙田机场在福清东南的龙高半岛上，福清湾与兴化湾之间。跑道两侧是围垦地和虾塘，标高只有几米。",
+    "reference": "https://zh.wikipedia.org/wiki/%E7%A6%8F%E6%B8%85%E9%BE%99%E7%94%B0%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "04": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFLT-satellite",
+        "published": "约 2,394 米（公开地图量得）"
+      }
+    },
+    "local_name": "福清龙田机场",
+    "english_name": "Longtian Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1955 年起修建",
+    "opened": "",
+    "history": "机场是 1955 年起在福建沿海修建的几处机场之一，2020 年起扩建。场景采用公开地图上的跑道长度。XFLT 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E7%A6%8F%E6%B8%85%E9%BE%99%E7%94%B0%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/51845175",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFLT-model",
+    "satellite": "XFLT-satellite"
+  },
+  "VHSK": {
+    "place": "香港 · 新界",
+    "story": "石岗机场在新界八乡的山谷里，北面是鸡公岭，东面是大刀屻，南面是 957 米的大帽山。跑道东端比西端高约 12 米，场景取平为 13 米。",
+    "reference": "https://zh.wikipedia.org/wiki/%E7%9F%B3%E5%B4%97%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "11": {
+        "note": "跑道位置、方向和长度取自公开地图与公开名录。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "VHSK-satellite",
+        "published": "1,884 × 34 米"
+      }
+    },
+    "local_name": "石崗機場",
+    "english_name": "Shek Kong Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "1938 年动工，次年停工，1950 年复建",
+    "opened": "",
+    "history": "战前工程因战事停下，战后续建完成。飞行总会曾在周末借用跑道训练。实际场地没有平行滑行道。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E7%9F%B3%E5%B4%97%E6%A9%9F%E5%A0%B4",
+      "https://www.openstreetmap.org/way/160073854",
+      "https://ourairports.com/data/"
+    ],
+    "model": "VHSK-model",
+    "satellite": "VHSK-satellite"
   }
 }

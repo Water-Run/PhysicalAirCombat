@@ -131,6 +131,38 @@ def mouths(city: Path, key: str):
         yield centre, axis*step, right*step, y-height, opening, height, rail
 
 
+def fittings(rows):
+    """The parts of every tunnel mouth in a district, and the crossbeam that each belongs to.
+
+    The offsets are those of road_furniture.fittings. The cell order of a
+    district can separate the seven parts, and a parallel bore may stand
+    centimetres away, so the nearest beam is not always the right one.
+    """
+    ids = np.flatnonzero((rows[:, 7] == 6) & (rows[:, 9] == 3))
+    p = rows[ids].astype(float)
+    top = np.abs(p[:, 3]-4.32) < .001
+    beams, owner = p[top], ids.copy()
+    clear = beams[:, 5]*.5-.74
+    for i in np.flatnonzero(~top):
+        q = p[i]
+        x, z = q[0]-beams[:, 0], q[1]-beams[:, 1]
+        along = x*np.cos(beams[:, 6])-z*np.sin(beams[:, 6])
+        cross = np.abs(x*np.sin(beams[:, 6])+z*np.cos(beams[:, 6]))
+        drop = beams[:, 2]-q[2]
+        if abs(q[3]-4.2) < .001:
+            error = np.abs(along)+np.abs(cross-clear-.36)+np.abs(drop-q[4])
+        elif abs(q[3]-3.1) < .001:
+            error = np.abs(along+3.5)+np.abs(cross-clear-.6)+np.minimum(np.abs(drop-6.5), np.abs(drop-7.85))
+        else:
+            error = np.abs(along)+np.abs(cross-clear+.17)+np.abs(drop-.57)
+        error += np.abs(beams[:, 6]-q[6])
+        k = int(np.argmin(error))
+        if error[k] > .5:
+            raise ValueError(f"Tunnel fitting without a beam at {q[:2]}, {error[k]:.2f} m")
+        owner[i] = ids[top][k]
+    return ids, owner
+
+
 class Coverage:
     """Bilinear area deposition in a continuous geographic pixel grid.
 
@@ -215,6 +247,28 @@ def write_portals(groups, path: Path):
             f.write(array.tobytes())
 
 
+def gather(city, key, groups, total):
+    """Add the tunnel mouths of one district to their 12 km cells."""
+    for pos, axis, side, base, w, h, rail in mouths(city, key):
+        cell = np.floor(pos/PITCH).astype(np.int32)
+        x, z = pos-(cell+.5)*PITCH
+        # Local X goes into the tunnel. Y is vertical. Z points
+        # toward the observer's right.
+        groups[tuple(cell)].append([axis[0], 0., side[0], x,
+                                    0., 1., 0., base, axis[1], 0., side[1], z,
+                                    w, h, float(rail), 0.])
+        total["rail_portals" if rail else "road_portals"] += 1
+
+
+def portals(city: Path):
+    """Write the tunnel mouths again after their fittings moved."""
+    groups, total = defaultdict(list), Counter()
+    for record in json.loads((city/"districts.json").read_text("utf8")):
+        gather(city, record["key"], groups, total)
+    write_portals(groups, city/"portals.batches")
+    return total
+
+
 def build(city: Path, output: Path, raw_portals=False):
     output.mkdir(exist_ok=True, parents=True)
     coverage = Coverage()
@@ -242,15 +296,7 @@ def build(city: Path, output: Path, raw_portals=False):
             emit()
         if row % 100 == 0:
             print(f"{row} districts, {total['road_segments']} main-road segments", flush=True)
-        for pos, axis, side, base, w, h, rail in mouths(city, key):
-            cell = np.floor(pos/PITCH).astype(np.int32)
-            x, z = pos-(cell+.5)*PITCH
-            # Local X goes into the tunnel. Y is vertical. Z points
-            # toward the observer's right. Grouping uses 12 km cells.
-            groups[tuple(cell)].append([axis[0], 0., side[0], x,
-                                        0., 1., 0., base, axis[1], 0., side[1], z,
-                                        w, h, float(rail), 0.])
-            total["rail_portals" if rail else "road_portals"] += 1
+        gather(city, key, groups, total)
     emit()
     for p, width, elevated in rails(city):
         coverage.lines(p, width, .08 if elevated else .025)

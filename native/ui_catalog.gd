@@ -980,6 +980,7 @@ const WORDS:={
     "残件":["Debris","Débris","Trümmer","破片","잔해","Обломки","Restos"],
     "母线":["Bus","Bus","Bordnetz","母線","모선","Шина","Barra"],
     "母线电压":["Bus voltage","Tension","Bordnetz","母線電圧","모선 전압","Напряжение","Tensión"],
+    "跑道场景":["Runway only","Piste seule","Nur Startbahn","滑走路のみ","활주로만","Только ВПП","Solo pista"],
     "民用场景":["Civilian area","Zone civile","Ziviler Bereich","民間区域","민간 구역","Гражданский сектор","Zona civil"],
     "民用运输机场":["Civil airport","Aéroport civil","Zivilflughafen","民間空港","민간 공항","Гражданский аэропорт","Aeropuerto civil"],
     "民航气象观测":["Weather observation","Météorologie","Wetterbeobachtung","気象観測","기상 관측","Метеонаблюдение","Meteorología"],

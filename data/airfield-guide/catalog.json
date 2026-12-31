@@ -1199,12 +1199,14 @@
       "name": "志航机场",
       "local_name": "志航機場",
       "english_name": "Chihhang Air Base",
-      "aliases": [],
+      "aliases": [
+        "RCQS"
+      ],
       "region": "台湾 · 台东",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "RCQS",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1280,12 +1282,14 @@
       "name": "归仁机场",
       "local_name": "歸仁機場",
       "english_name": "Guiren Airport / Guiren Army Airfield",
-      "aliases": [],
+      "aliases": [
+        "RCXY"
+      ],
       "region": "台湾 · 台南",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "RCXY",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1360,12 +1364,15 @@
       "name": "屏东机场",
       "local_name": "屏東機場",
       "english_name": "Pingtung Air Force Base",
-      "aliases": [],
+      "aliases": [
+        "RCDC",
+        "屏东南机场"
+      ],
       "region": "台湾 · 屏东",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "RCDC",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1377,13 +1384,16 @@
       "local_name": "屏東航空站",
       "english_name": "Pingtung Air Force Base North",
       "aliases": [
-        "屏东民航站"
+        "屏东民航站",
+        "RCSQ",
+        "PIF",
+        "屏东北机场"
       ],
       "region": "台湾 · 屏东",
-      "category": "历史",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "2011 年民航站裁撤。与屏东机场的专用场址条目分列。",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "RCSQ",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183",
         "https://ourairports.com/data/",
@@ -1526,12 +1536,15 @@
       "name": "新竹机场",
       "local_name": "新竹機場",
       "english_name": "Hsinchu Air Base",
-      "aliases": [],
+      "aliases": [
+        "RCPO",
+        "HSZ"
+      ],
       "region": "台湾 · 新竹",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "RCPO",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1799,12 +1812,14 @@
       "name": "冈山机场",
       "local_name": "岡山機場",
       "english_name": "Gangshan Air Force Base",
-      "aliases": [],
+      "aliases": [
+        "RCAY"
+      ],
       "region": "台湾 · 高雄",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "RCAY",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1818,9 +1833,9 @@
       "aliases": [],
       "region": "台湾 · 高雄",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XTZY",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1847,12 +1862,15 @@
       "name": "兴宁机场",
       "local_name": "兴宁机场",
       "english_name": "Xingning Air Base",
-      "aliases": [],
+      "aliases": [
+        "ZGXN",
+        "XIN"
+      ],
       "region": "广东 · 梅州",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "ZGXN",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1948,12 +1966,14 @@
       "name": "向塘机场",
       "local_name": "向塘机场",
       "english_name": "Nanchang Xiangtang Air Base",
-      "aliases": [],
+      "aliases": [
+        "南昌向塘机场"
+      ],
       "region": "江西 · 南昌",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XJXT",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1967,9 +1987,9 @@
       "aliases": [],
       "region": "江西 · 宜春",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XJZS",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1980,12 +2000,14 @@
       "name": "新城机场",
       "local_name": "新城机场",
       "english_name": "Xincheng Air Base",
-      "aliases": [],
+      "aliases": [
+        "大余新城机场"
+      ],
       "region": "江西 · 赣州",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XJXC",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2029,12 +2051,14 @@
       "name": "水门机场",
       "local_name": "水门机场",
       "english_name": "Shuimen Airbase",
-      "aliases": [],
+      "aliases": [
+        "霞浦水门机场"
+      ],
       "region": "福建 · 宁德",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XFSM",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2048,9 +2072,9 @@
       "aliases": [],
       "region": "福建 · 泉州",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XFHA",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2063,10 +2087,10 @@
       "english_name": "Zhangzhou Longxi Airport",
       "aliases": [],
       "region": "福建 · 漳州",
-      "category": "待核",
-      "status": "待核",
-      "scene_id": "",
-      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "XFLX",
+      "reason": "名称按公开资料核对。按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2080,9 +2104,9 @@
       "aliases": [],
       "region": "福建 · 漳州",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XFZP",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2117,9 +2141,9 @@
       ],
       "region": "福建 · 福清",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "XFLT",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2183,12 +2207,14 @@
       "name": "石岗机场",
       "local_name": "石崗機場",
       "english_name": "Shek Kong Air Base",
-      "aliases": [],
+      "aliases": [
+        "VHSK"
+      ],
       "region": "香港 · 新界",
       "category": "军用",
-      "status": "仅资料",
-      "scene_id": "",
-      "reason": "公开目录按专用场址收录。游戏仅列名称和地区。",
+      "status": "跑道场景",
+      "scene_id": "VHSK",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2209,6 +2235,42 @@
         "https://ourairports.com/data/"
       ],
       "source_type": "closed"
+    },
+    {
+      "key": "oa-5512",
+      "name": "龙潭机场",
+      "local_name": "龍潭機場",
+      "english_name": "Longtan Airfield",
+      "aliases": [
+        "RCDI"
+      ],
+      "region": "台湾 · 桃园",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "RCDI",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "heliport"
+    },
+    {
+      "key": "oa-571687",
+      "name": "新社机场",
+      "local_name": "新社機場",
+      "english_name": "Xinshe Airfield",
+      "aliases": [
+        "RCWK"
+      ],
+      "region": "台湾 · 台中",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "RCWK",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "heliport"
     }
   ]
 }

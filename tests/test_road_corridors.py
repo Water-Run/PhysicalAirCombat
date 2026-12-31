@@ -31,6 +31,34 @@ class Transport(unittest.TestCase):
             self.assertEqual(len(index),1)
             np.testing.assert_allclose(weight,[[.25,.05]],rtol=1.e-6)
 
+    def test_tunnel_mouths_stay_whole(self):
+        """Every crossbeam in the city still has its six other parts in place."""
+        from road_corridors import fittings
+        total=0
+        for record in json_at(CITY/"districts.json"):
+            rows=np.fromfile(CITY/(record["key"]+".blocks"),"<f4",offset=40).reshape(-1,10)
+            beams,parts=np.unique(fittings(rows)[1],return_counts=True)
+            self.assertTrue(np.all(parts==7),record["key"])
+            total+=len(beams)
+        report=json_at(CITY/"transport.json")
+        self.assertEqual(total,report["road_portals"]+report["rail_portals"])
+
+    def test_supports_follow_their_own_deck(self):
+        """Two crossing roads: the pier of the upper one ignores the lower one."""
+        from city_regrade import Decks,supports
+        def road(y,along):
+            a=np.array([[-50.,y,-4.],[-50.,y,4.],[50.,y,4.],[50.,y,-4.]])
+            return a if along else a[:,[2,1,0]]
+        old=np.stack((road(12.,True),road(1.,False)))
+        new=old.copy()
+        new[1,:,1]-=3.
+        rows=np.zeros((2,10))
+        rows[0,:5]=0.,0.,0.,1.,12.   # pier up to the bridge
+        rows[1,:5]=0.,20.,-.5,1.,1.5 # kerb of the street below
+        rise,longer=supports(rows,np.array([0,1]),Decks(old,new),np.array([-3.,-3.]))
+        np.testing.assert_allclose(rise,[0.,-3.],atol=1e-9)
+        np.testing.assert_allclose(longer,[3.,0.],atol=1e-9)
+
     def test_corridor_pages(self):
         with (CITY/"corridors.grid").open("rb") as f:
             mark,west,south,w,h,sub,edge,channels=struct.unpack("<4sHHHHHHI",f.read(20))

@@ -13,6 +13,7 @@ from math import ceil, cos, floor, hypot, pi, radians, sin, sqrt, tau
 from pathlib import Path
 import struct
 import zlib
+from hashlib import blake2b
 import numpy as np
 import shapely as sp
 
@@ -96,6 +97,21 @@ def band(points, y):
     return [(x,y,z) for x,z in points]
 
 
+PACKED = {}
+
+
+def remember(city):
+    """Index the packed surfaces of the installed landmarks by content."""
+    import shards
+    if not (city/"landmarks.json").is_file():return
+    archive,index=shards.models(city)
+    for site in index["sites"]:
+        data=archive["communities.lmk" if site.get("housing") else "landmarks.lmk"]
+        for at,size,*_ in [*site["high"],*site["low"]]:
+            packed=bytes(data[at:at+size])
+            PACKED[blake2b(zlib.decompress(packed),digest_size=16).digest()]=packed
+
+
 class Mesh:
     def __init__(self):
         self.positions = []
@@ -137,7 +153,9 @@ class Mesh:
             draw=index[i:j]-lo
             if draw.max()>=hi-lo:raise ValueError("A civic face spans two batches")
             raw=b"".join(a[lo:hi].tobytes() for a in streams)+draw.tobytes()
-            packed=zlib.compress(raw,7)
+            # The same surface keeps the bytes it was first packed to. Another
+            # build of zlib would otherwise rewrite every site.
+            packed=PACKED.get(blake2b(raw,digest_size=16).digest()) or zlib.compress(raw,7)
             blocks.append([stream.tell(),len(packed),hi-lo,j-i])
             stream.write(packed)
         return blocks
