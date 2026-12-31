@@ -1,6 +1,6 @@
 {
   "id": "B-52H",
-  "reference_compression_m": 0.24,
+  "reference_compression_m": 0.437,
   "legs": [
     {
       "wheel": {
@@ -18,15 +18,16 @@
       ],
       "axle": [
         -1.38,
-        -2.6988,
+        -3.1288,
         -8.037
       ],
+      "clearance_m": 0.007,
       "retract": {
         "pitch_deg": 89.5,
         "roll_deg": 15.32,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.556,
         "leaf_start": 0.012
       },
       "door": {
@@ -80,7 +81,7 @@
       ],
       "axle": [
         -1.38,
-        -2.6988,
+        -3.1358,
         7.127
       ],
       "retract": {
@@ -88,7 +89,7 @@
         "roll_deg": 15.32,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.563,
         "leaf_start": 0.012
       },
       "door": {
@@ -142,7 +143,7 @@
       ],
       "axle": [
         1.38,
-        -2.6988,
+        -3.1358,
         7.127
       ],
       "retract": {
@@ -150,7 +151,7 @@
         "roll_deg": -15.32,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.563,
         "leaf_start": 0.012
       },
       "door": {
@@ -204,15 +205,16 @@
       ],
       "axle": [
         1.38,
-        -2.6988,
+        -3.1288,
         -8.037
       ],
+      "clearance_m": 0.007,
       "retract": {
         "pitch_deg": 89.5,
         "roll_deg": -15.32,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.126,
+        "shorten_m": 0.556,
         "leaf_start": 0.012
       },
       "door": {
@@ -266,7 +268,7 @@
       ],
       "axle": [
         -22.61616,
-        -2.491,
+        -2.731,
         10.815
       ],
       "retract": {
@@ -274,7 +276,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 90,
-        "shorten_m": 0.322
+        "shorten_m": 0.562
       },
       "door": {
         "hinge": [
@@ -292,7 +294,7 @@
         "steer_deg": 0,
         "brake": "NONE",
         "mount": "wingL",
-        "clearance_m": 0.652
+        "clearance_m": 0.849
       },
       "oleo": {
         "stroke_m": 0.353,
@@ -315,7 +317,7 @@
       ],
       "axle": [
         22.61616,
-        -2.491,
+        -2.731,
         10.815
       ],
       "retract": {
@@ -323,7 +325,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 90,
-        "shorten_m": 0.322
+        "shorten_m": 0.562
       },
       "door": {
         "hinge": [
@@ -341,7 +343,7 @@
         "steer_deg": 0,
         "brake": "NONE",
         "mount": "wingR",
-        "clearance_m": 0.652
+        "clearance_m": 0.849
       },
       "oleo": {
         "stroke_m": 0.353,

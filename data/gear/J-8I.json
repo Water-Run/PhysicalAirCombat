@@ -17,7 +17,7 @@
       ],
       "axle": [
         0,
-        -1.706,
+        -1.874,
         -6.057
       ],
       "retract": {
@@ -25,7 +25,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.168
       },
       "door": {
         "hinge": [
@@ -55,7 +55,7 @@
       ],
       "axle": [
         -1.886,
-        -1.537,
+        -1.705,
         1.203
       ],
       "retract": {
@@ -63,7 +63,7 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0,
+        "shorten_m": 0.168,
         "leaf_start": 0.016
       },
       "door": {
@@ -111,7 +111,7 @@
       ],
       "axle": [
         1.886,
-        -1.537,
+        -1.705,
         1.203
       ],
       "retract": {
@@ -119,7 +119,7 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0,
+        "shorten_m": 0.168,
         "leaf_start": 0.016
       },
       "door": {
@@ -152,5 +152,5 @@
       ]
     }
   ],
-  "reference_compression_m": 0.1
+  "reference_compression_m": 0.268
 }

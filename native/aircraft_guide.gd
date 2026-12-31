@@ -170,7 +170,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["cube","装备空重","%d kg"%a.mass_empty_equipped_kg],["opacity","满内油质量","%d kg"%fueled],
             ["layers","满油翼载","%.1f kg/m²"%(fueled/area),"wiki/mass"],["plane","展弦比","%.2f"%(wing_span*wing_span/area)],
             ["windy","参考弦长","%.2f m"%a.chord_m],["activity","临界迎角","%.1f°"%a.critical_aoa_deg,"wiki/aoa"],
-            ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s,"wiki/gear"],
+            ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],
             ["power","满油静推重比",load_ratio]],
             str(grade.level(code))+"    ·    "+str(grade.detail(code))],
         [d[4],[

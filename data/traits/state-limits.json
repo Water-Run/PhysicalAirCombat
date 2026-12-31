@@ -6,7 +6,7 @@
       "src/bench.cpp"
     ],
     "pattern": "= *approach\\(",
-    "most": 20
+    "most": 15
   },
   "function_by_health": {
     "about": "完好度低于固定数值即失去功能",

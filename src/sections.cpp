@@ -606,6 +606,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         return saturate((std::max(sys.hydraulic[side],sys.hydraulic[1-side]*.791)-.08)/.85);
     };
     const double ram_pressure[2]={circuit(0),circuit(1)};
+    const bool stabilators=spec_.twin_fin || flagon;
+    const auto stabilator_lift=[&](int side){
+        const auto& p=parts_[StabL+side];
+        if(!p.active || p.detached)return 0.;
+        const double slope=2.*std::numbers::pi/(1.+2.*p.half.z/std::max(.05,p.half.x));
+        return .097*slope*std::sin(lifting_[side].elevator.angle);
+    };
     for(int side=0;side<2;++side){
         frame_rails(side,flex,sweep);
         auto& wing=lifting_[side];
@@ -701,13 +708,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }else effective_pitch+=.5*support[side]*arm_sign*wing.elevator.angle/elevator_stop;
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
-        const auto& stabilator=parts_[StabL+side];
-        if((spec_.twin_fin || flagon) && stabilator.active && !stabilator.detached && aero.tail>=1.){
-            const double tail_slope=2.*std::numbers::pi/
-                (1.+2.*stabilator.half.z/std::max(.05,stabilator.half.x));
-            const double tail_lift=.097*tail_slope*std::sin(wing.elevator.angle)*stabilator.integrity();
-            aero.roll_delta-=tail_lift*stabilator.center.x/width;
-        }
+        if(stabilators && aero.tail>=1.)
+            aero.roll_delta-=stabilator_lift(side)*parts_[StabL+side].center.x/width;
         // Account for each remaining fin independently. The FDM table
         // describes the intact aircraft, including the destabilizing
         // forebody. Subtract only the absent fin's force and moment.
@@ -898,29 +900,33 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // The aerodynamic table scales control authority by the surviving
         // fraction. Average only those servos still attached to the body.
         effective_pitch=aero.tail>1.e-9?effective_pitch/aero.tail:0.;
-        if(aero.tail<1.){
-            for(int side=0;side<2;++side){
-                const auto tail=horizontal(*this,side);
-                const double live=support[side];
-                const double surface=tail.area/area;
-                const double alpha_t=alpha-(tail.center.z>0.?downwash(spec_,cl):0.);
-                const double baseline=surface*tail.slope()*std::sin(alpha_t);
-                // The intact CL and Cm curves already contain both fixed
-                // surfaces. Remove the missing static force at its own
-                // station; JSBSim translates the result to the current CG.
-                const double missing_lift=(1.-live)*baseline;
-                aero.lift_delta-=missing_lift;
-                pitch_shift+=missing_lift*tail.center.z/plan.mean_chord;
-                if(live<=0.)continue;
-                // The two halves share the calibrated .078 elevator lift
-                // derivative. Its symmetric part is applied by the table.
-                const double control=.5*.078*(lifting_[side].elevator.angle/elevator_stop+
-                    SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel);
-                const double force=live*(baseline+control);
-                aero.roll_delta-=force*tail.center.x/width;
-                // Keep the local bearing load on the attached surface.
-                gust_normal_[StabL+side]+=force*q*area;
-            }
+        // The load on each surface follows its own area, incidence and angle,
+        // whole or damaged. A first scratch must not switch to another law.
+        for(int side=0;side<2;++side){
+            const auto tail=horizontal(*this,side);
+            const double live=support[side];
+            const double surface=tail.area/area;
+            const double alpha_t=alpha-(tail.center.z>0.?downwash(spec_,cl):0.);
+            const double baseline=surface*tail.slope()*std::sin(alpha_t);
+            const double angle=lifting_[side].elevator.angle;
+            // The two halves share the calibrated .078 elevator lift
+            // derivative. Its symmetric part is applied by the table.
+            // Surfaces that also roll the aircraft keep the lift slope
+            // that sets their rolling moment while undamaged.
+            const double own=stabilators?stabilator_lift(side):.5*.078*angle/elevator_stop;
+            const double control=own+.5*.078*
+                SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel;
+            const double force=live*(baseline+control);
+            // Keep the local bearing load on the attached surface.
+            if(live>0.)gust_normal_[StabL+side]+=force*q*area;
+            if(aero.tail>=1.)continue;
+            // The intact CL and Cm curves already contain both fixed
+            // surfaces. Remove the missing static force at its own
+            // station; JSBSim translates the result to the current CG.
+            const double missing_lift=(1.-live)*baseline;
+            aero.lift_delta-=missing_lift;
+            pitch_shift+=missing_lift*tail.center.z/plan.mean_chord;
+            aero.roll_delta-=force*tail.center.x/width;
         }
     }
     // JSBSim uses the calibrated equivalent elevator control. Count the

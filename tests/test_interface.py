@@ -409,20 +409,25 @@ class Contract(unittest.TestCase):
             self.assertEqual(sample["wingWindDelta"]==0,weather==0)
 
     def test_liner_load(self):
-        samples=[]
-        for fuel in (0.,1.):
+        samples,loads=[],[]
+        for fuel in (0.,.75,1.):
             f=self.sim.request("stand",config={"aircraft":"B737-800","fuel":fuel,"loadout":3},
                                parked=True,steps=48)
             for _ in range(23):f=self.sim.request("stand",steps=48)
             y=f["own"]["rails"][0][-5]*.0001
             stroke=f["own"]["compression"]
             self.assertAlmostEqual(stroke[1],stroke[2])
-            self.assertAlmostEqual(stroke[1],.226*f["state"]["mass"]/57080.5,places=4)
             samples.append((y,stroke[1]))
+            loads.append(f["state"]["mass"])
+        # The tabulated travel belongs to 75% fuel. The gas stiffens as it closes.
+        table=json.loads((Path(__file__).resolve().parents[1]/"data/strut-travel.json").read_text("utf-8"))
+        self.assertAlmostEqual(samples[1][1],table["B737-800"]["static_m"],places=4)
+        rate=[(b[1]-a[1])/(n-m) for a,b,m,n in zip(samples,samples[1:],loads,loads[1:])]
+        self.assertGreater(rate[0],rate[1])
+        self.assertGreater(rate[1],0.)
         # Compare wing relative to the unloaded fuselage. A full fuel
         # selection has no passenger and freight mass on this stand.
-        self.assertAlmostEqual(samples[1][0]-samples[0][0],-.10,delta=.008)
-        self.assertGreater(samples[1][1],samples[0][1])
+        self.assertAlmostEqual(samples[2][0]-samples[0][0],-.10,delta=.008)
 
     def test_assisted_cross_gust(self):
         bank=[]
@@ -695,7 +700,9 @@ class Contract(unittest.TestCase):
                        fuel=fuel, loadout=3, weatherSeed=22, seed=382)
             start = self.sim.request("start", config=cfg)
             self.assertFalse(start["state"]["wow"])
-            self.sim.request("advance", steps=1392)
+            # The aircraft falls two metres, four times the certified energy,
+            # and rebounds. Read the weight on the wheels after it has settled.
+            self.sim.request("advance", steps=3360)
             trial = self.sim.request("observe")
             self.assertTrue(trial["state"]["wow"])
             self.assertLess(abs(trial["state"]["climb"]), .1)

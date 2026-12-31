@@ -1,30 +1,30 @@
 {
   "id":"Tu-154",
-  "reference_compression_m":0.129,
+  "reference_compression_m":0.415,
   "legs":[
     {
       "wheel":{"radius":0.4,"width":0.225,"count":2,"spacing":0.547,"axles":1,"axle_spacing":0},
       "pivot":[0,-1.071,-16.700],
-      "axle":[0,-3.760,-16.6496],
-      "retract":{"pitch_deg":-86.3,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0.097,"leaf_start":0.012},
+      "axle":[0,-4.175,-16.6496],
+      "retract":{"pitch_deg":-86.3,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0.512,"leaf_start":0.012},
       "door":{"hinge":[0.478,-1.839,-16.533],"width":0.476,"length":1.358,"angle_deg":92},
       "leaves":[{"label":"forward leaf","hinge":[0.478,-1.839,-14.632],"width":0.476,"length":2.413,"angle_deg":91}]
     },
     {
       "wheel":{"radius":0.465,"width":0.305,"count":2,"spacing":0.738,"axles":3,"axle_spacing":1.061},
       "pivot":[-5.75,-1.108,1.9764],
-      "axle":[-5.75,-3.695,1.2094],
+      "axle":[-5.75,-4.11,1.2094],
       "bogie":{"journal_height_m":0.264,"pitch_deg":-104.5,"pitch_start":0.227,"pitch_end":0.901},
-      "retract":{"pitch_deg":-75.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0,"leaf_start":0.011},
+      "retract":{"pitch_deg":-75.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0.415,"leaf_start":0.011},
       "door":{"hinge":[-6.374,-1.891,2.035],"width":0.622,"length":1.239,"angle_deg":-93},
       "leaves":[{"label":"forward leaf","hinge":[-6.374,-1.879,4.470],"width":0.622,"length":3.598,"angle_deg":92}]
     },
     {
       "wheel":{"radius":0.465,"width":0.305,"count":2,"spacing":0.738,"axles":3,"axle_spacing":1.061},
       "pivot":[5.75,-1.108,1.9764],
-      "axle":[5.75,-3.695,1.2094],
+      "axle":[5.75,-4.11,1.2094],
       "bogie":{"journal_height_m":0.264,"pitch_deg":-104.5,"pitch_start":0.227,"pitch_end":0.901},
-      "retract":{"pitch_deg":-75.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0,"leaf_start":0.011},
+      "retract":{"pitch_deg":-75.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0.415,"leaf_start":0.011},
       "door":{"hinge":[6.374,-1.891,2.035],"width":0.622,"length":1.239,"angle_deg":93},
       "leaves":[{"label":"forward leaf","hinge":[6.374,-1.879,4.470],"width":0.622,"length":3.598,"angle_deg":92}]
     }

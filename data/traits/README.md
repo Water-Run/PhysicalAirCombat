@@ -24,6 +24,22 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 | `unsourced` | 程序里有数值，但没有记录出处 |
 | `missing` | 还没有数据 |
 
+`new-types.csv` 是已排入制作、还没有完整外形的机型的待查表。缺的照片角度也按 `missing` 登记，`system` 写 `photo`。
+
+## 轮位
+
+`gear.csv` 给每型登记四项公开值：`wheelbase`（前后轮距）、`wheel_track`（主轮距，取支柱中心，不是最外侧机轮的总宽）、`nose_to_main`（机头到主轮）和 `parked_height`（停机总高）。查不到的写 `missing`。
+
+`surfaces.csv` 另登记 `nose_to_tip_leading`（机头到翼尖前缘）。没有网格的机型，机翼站位由面积和后掠角估算，与公开位置最多差 5.27 米（A380），录入公开翼面时改正。
+
+前三项和机翼这一项由 `tools/wheel_stations.py` 与 `data/fleet.json` 比较。差值超过 0.06 米就登记在 `wheel_stations.json`，只减不增。`python3 tools/wheel_stations.py report` 逐型列出公开值、现值和差值。
+
+`nose_static_drop`、`main_static_drop` 是从支柱全伸、轮胎刚触地到停机时机身下降的距离，含轮胎下沉，取自手册的顶升表和地坑图。`nose_strut_shortening`、`main_strut_shortening` 由同一架飞机的滑行与进近照片量出，只含支柱。
+
+四型客机的实测支持主起在参考重量（空重加 75% 油）下静载压到全行程 84%。其他重量和重心由气体曲线按实际载荷算出，不固定在 84%。前起的 84% 定在哪个载荷上待裁定，因为前轮承重随重心变化很大。有公开行程的机型用公开值，目前只有 A320（前 0.43 米，主 0.4699 米）。
+
+`nose_static_share` 是前轮承重比例，来自 `data/fleet.csv` 的 `nose_load` 列，它决定重心在前后轮之间的位置。美军道面设计表给的主轮承重通常取重心最靠后的情况；手册给出允许范围时取中点。
+
 ## 检查
 
 `python3 tools/traits.py check` 检查格式、出处、读取处和数值一致性，并统计两型以上数值相同又没有公开或实拍依据的项目。统计结果不得超过 `limits.json`。修好一批后运行 `python3 tools/traits.py tighten`，把上限降到当前值，之后不能再回升。
@@ -31,6 +47,13 @@ U1190、U1193 要求每个逐型数值都能查到来源。这里每个主题一
 `python3 tools/traits.py report` 列出全部共用值和涉及的机型。
 
 共用值只说明需要核对，不等于数值错误。同系列机型确实相同时，写明公开出处即可通过。
+
+## 设备露出与飞行中的接触
+
+这两份清单要先烘焙模型，再运行工具，不在 CTest 里自动比对。
+
+- `equipment_skin.json`：机载设备盒伸出外皮的比例，由 `tools/equipment_skin.py` 检查。
+- `transit_contacts.json`：只在飞行中出现、确有相对运动的接触，由 `tools/transit_contacts.py` 检查。先跑 `native/tests/gear_sweep.gd` 和 `gear_transit.gd`，再对 `sweep`、`transit`、`straight` 各跑一次 `tools/crossing.py`。挂架装在机翼上的座面，以及随机翼弯曲的部件与不弯的翼皮相比产生的假接触，工具会分开，不记入清单。
 
 ## 现役武器表
 

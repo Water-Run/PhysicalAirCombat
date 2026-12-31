@@ -401,6 +401,7 @@ void local_response(Terrain& atlas){
         m.test={TestConditions::Kind::flight,4.,91.,2.,18.,3.};
         m.test.sea=true;m.weather=Weather::clear;
         if(scenario==1){m.test.speed=155.;m.test.bank=56.;}
+        // It falls most of 4 m with little lift and meets the water at 5.9 m/s, not 0.7.
         if(scenario==2){m.test.speed=66.;m.test.bank=0.;m.test.sink=.7;m.test.pitch=5.;}
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
@@ -753,6 +754,7 @@ void water(Terrain& atlas){
         Mission m;m.aircraft="F-15C";m.loadout=3;m.weather=Weather::clear;
         m.physics_hz=rate;m.pilot_tolerance=0.;m.test.kind=TestConditions::Kind::flight;
         m.test.sea=true;m.test.height=steep?11.46:4.;m.test.speed=steep?115.7:67.;
+        // The shallow entry has sped up to 5.0 m/s when it reaches the water.
         m.test.sink=steep?111.8:1.2;m.test.pitch=steep?-73.:5.;
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);

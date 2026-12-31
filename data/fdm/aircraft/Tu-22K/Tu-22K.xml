@@ -89,45 +89,54 @@
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-490.5826772</x>
+        <x>-501.1496063</x>
         <y>0</y>
-        <z>-142.519685</z>
+        <z>-154.8425197</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">55311.44627</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">7566.127537</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-0/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>66.8976378</x>
-        <y>-190.1181102</y>
-        <z>-142.519685</z>
+        <x>68.33858268</x>
+        <y>-179.5275591</y>
+        <z>-154.8425197</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">202808.6363</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">27742.46763</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-1/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>66.8976378</x>
-        <y>190.1181102</y>
-        <z>-142.519685</z>
+        <x>68.33858268</x>
+        <y>179.5275591</y>
+        <z>-154.8425197</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">202808.6363</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">27742.46763</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-2/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>
@@ -205,6 +214,7 @@
     <property value="1">ac/roll-damp</property>
     <property value="1">ac/pitch-damp</property>
     <property value="1">ac/induced-scale</property>
+    <property value="1">ac/gear-out</property>
     <property value="0">ac/damage-drag</property>
     <property value="0">ac/stores-drag</property>
     <property value="0">ac/roll-bias</property>
@@ -369,7 +379,7 @@
           <sum>
             <product>
               <value>0.023</value>
-              <property>gear/gear-pos-norm</property>
+              <property>ac/gear-out</property>
             </product>
             <product>
               <value>0.057</value>

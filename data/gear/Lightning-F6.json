@@ -1,6 +1,6 @@
 {
   "id": "Lightning-F6",
-  "reference_compression_m": 0.102,
+  "reference_compression_m": 0.272,
   "legs": [
     {
       "wheel": {
@@ -18,15 +18,16 @@
       ],
       "axle": [
         0,
-        -2.055,
+        -2.18,
         -4.412
       ],
+      "clearance_m": 0.045,
       "retract": {
         "pitch_deg": 105.29,
         "roll_deg": 0.0,
         "roll_sine_deg": 0.0,
         "swivel_deg": 0.0,
-        "shorten_m": 0.075
+        "shorten_m": 0.2
       },
       "door": {
         "hinge": [
@@ -67,7 +68,7 @@
       ],
       "axle": [
         -2.065,
-        -1.896,
+        -2.066,
         0.823
       ],
       "retract": {
@@ -75,7 +76,7 @@
         "roll_deg": -36.64,
         "roll_sine_deg": -0.5,
         "swivel_deg": 80.61,
-        "shorten_m": 0.099
+        "shorten_m": 0.269
       },
       "door": {
         "hinge": [
@@ -114,7 +115,7 @@
       ],
       "axle": [
         2.065,
-        -1.896,
+        -2.066,
         0.823
       ],
       "retract": {
@@ -122,7 +123,7 @@
         "roll_deg": 36.64,
         "roll_sine_deg": 0.5,
         "swivel_deg": -80.61,
-        "shorten_m": 0.099
+        "shorten_m": 0.269
       },
       "door": {
         "hinge": [

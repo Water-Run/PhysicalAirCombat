@@ -1,26 +1,27 @@
 {
   "id": "B737-200",
+  "reference_compression_m": 0.386,
   "legs": [
     {
       "wheel": {"radius": 0.305, "width": 0.197, "count": 2, "spacing": 0.44, "axles": 1, "axle_spacing": 0},
       "pivot": [0, -1.28, -9.7944],
-      "axle": [0, -2.495, -10.0144],
-      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "axle": [0, -2.769, -10.0144],
+      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.274},
       "door": {"hinge": [-0.44, -1.64, -10.6644], "width": 0.88, "length": 2.1, "angle_deg": -84}
     },
     {
       "wheel": {"radius": 0.508, "width": 0.368, "count": 2, "spacing": 0.84, "axles": 1, "axle_spacing": 0},
       "pivot": [-2.615, -0.92, 1.3656],
-      "axle": [-2.615, -2.292, 1.3656],
-      "retract": {"pitch_deg": 0, "roll_deg": 90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "axle": [-2.615, -2.566, 1.3656],
+      "retract": {"pitch_deg": 0, "roll_deg": 90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.274},
       "door": {"hinge": [-3.165, -1.2, 1.3656], "width": 1.45, "length": 1.7, "angle_deg": -84},
       "leaves": [{"label": "inner leaf", "hinge": [-0.25, -1.68, 1.3656], "width": 1.9, "length": 1.72, "angle_deg": 86}]
     },
     {
       "wheel": {"radius": 0.508, "width": 0.368, "count": 2, "spacing": 0.84, "axles": 1, "axle_spacing": 0},
       "pivot": [2.615, -0.92, 1.3656],
-      "axle": [2.615, -2.292, 1.3656],
-      "retract": {"pitch_deg": 0, "roll_deg": -90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "axle": [2.615, -2.566, 1.3656],
+      "retract": {"pitch_deg": 0, "roll_deg": -90, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.274},
       "door": {"hinge": [3.165, -1.2, 1.3656], "width": 1.45, "length": 1.7, "angle_deg": 84},
       "leaves": [{"label": "inner leaf", "hinge": [0.25, -1.68, 1.3656], "width": 1.9, "length": 1.72, "angle_deg": 86}]
     }

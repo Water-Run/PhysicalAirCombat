@@ -18,6 +18,13 @@ PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.3
            "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
+# Nose and main strut from full extension to full compression, in metres.
+# Airbus, A320 Aircraft Characteristics, figures 2-9-0-991-015 and -011:
+# https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf
+# F-15C nose, fitted: ten photographs put the axle 0.32 m lower in flight than on
+# the ground, give or take 0.04. The lower limit is 84% of this stroke. None is
+# published. Zero leaves the leg to strut_stroke() in gear.hpp.
+STROKES={"A320-214":[.43,.4699],"F-15C":[.333,0.]}
 PLAYER_AERO={
  "Su-15TM":dict(
     # Late double delta. Integrate both panels through the buried centre
@@ -222,19 +229,16 @@ def generate(original,power):
               (crit*.641,round(.774*clmax,5)),(crit*.863,round(.948*clmax,5)),(crit,clmax),
               (crit+4,round(.82*clmax,5)),(crit+10,round(.674*clmax,5)),(46,.817),(66,.53),(90,0),
               (133,-.561),(180,0)]
-        main=r["wheelbase"]*(.12 if big else .167)
-        # Keep the A340 wing trunnions in the existing fuselage datum.
-        if name=="A340-313":main=3.0576
-        # The B-52's two main pairs straddle the reference mass centre.
-        # The aft axle is not at the tricycle-layout station.
-        if name=="B-52H":main=7.127
+        # Level static balance about the reference mass centre. The B-52's two
+        # main pairs straddle it, so its forward pair carries almost half.
+        main=r["wheelbase"]*r["nose_load"]
         nose=-length*r["nose"]
         eye=PILOT_EYE.get(name,[nose+length*(.097 if big else .272),0.,r["body"]*(.39 if big else 1.281)])
         profile=dict(name=r["variant"],form=r["form"],role=r["role"],player=name in PLAYERS,
             length_m=length,span_m=span,area_m2=area,chord_m=round(chord,4),engine_count=count,
             mass_empty_equipped_kg=dry,fuel_capacity_kg=r["fuel"],eye_m=eye,nose_m=round(nose,5),
             contact_m=[r["gear"],round(main-r["wheelbase"],4),round(main,4),r["track"]],
-            gear_time_s=7.4 if big else 4.7,limit_g=r["g"],critical_aoa_deg=crit,
+            limit_g=r["g"],critical_aoa_deg=crit,
             inertia_kg_m2=[round(n,1) for n in (jx,jy,jz)],engines=engines,speed=r["speed"],
             full_flap_deg=39 if big else 32,roll_power=.043 if big else .075,
             pitch_power=.291 if big else .22 if delta else .257,yaw_power=.051 if big else .044,
@@ -249,8 +253,7 @@ def generate(original,power):
         if name=="F-CK-1A":
             # Production A: twin side intakes and a close main-wheel track.
             # Coordinates measured from the in-game reference, in metres.
-            profile.update(contact_m=[1.689,-4.344,.802,.986],nose_m=-8.469,
-                           reference_compression_m=.087)
+            profile.update(contact_m=[1.689,-4.344,.802,.986],nose_m=-8.469)
         if name=="J-8I":
             # The stated overall length includes the low pitot boom. The
             # physical annular lip and the tail tip are separate stations.
@@ -258,16 +261,16 @@ def generate(original,power):
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
         if name=="Mirage-2000-5":
-            profile.update(contact_m=[2.157,-4.229,.811,1.735],nose_m=-8.155,gear_time_s=5.2)
+            profile.update(contact_m=[2.157,-4.229,.811,1.735],nose_m=-8.155)
         if name=="Lightning-F6":
             # The long forward pressure head sets the nominal overall length.
             # The nose gear is a free caster and both mains fold aft and out.
             profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
-                           chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
+                           chord_m=4.159,full_flap_deg=28.,
                            inertia_kg_m2=[16412.,112620.,121980.])
         if name=="Su-15TM":
             profile.update(contact_m=[2.085884,-4.983,.877,2.465],nose_m=-13.592,
-                           pressure_volume_m3=1.824,gear_time_s=5.15)
+                           pressure_volume_m3=1.824)
         if name in ("Lightning-F6","Mirage-2000-5","Su-15TM"):
             shell=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
             for engine,case in zip(engines,shell["engineCases"],strict=True):
@@ -282,7 +285,7 @@ def generate(original,power):
             # wing mesh. The static polar targets a clean L/D around 13.
             cabin=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
             profile.update(nose_m=-23.07,contact_m=[4.675,-15.35,1.92,3.975],
-                           chord_m=5.93473,gear_time_s=8.6,full_flap_deg=35.,
+                           chord_m=5.93473,full_flap_deg=35.,
                            pitch_power=.268,roll_power=.039,yaw_power=.058,
                            induced_factor=.0441,crew_eyes=cabin["crewEyes"],
                            tailplane_fins=cabin["tailplaneFins"],fixed_landing_lights=cabin["fixedLandingLights"],
@@ -308,6 +311,16 @@ def generate(original,power):
         if name in ("H-6N","B737-800","B-52H"):profile["navigation_only"]=True
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
+    # Heights over the ground were taken from parked aircraft. The struts hang
+    # lower by their static travel.
+    travel=json.loads((DATA/"strut-travel.json").read_text(encoding="utf8"))
+    assert set(travel)==set(original)
+    for name,a in original.items():
+        row=travel[name]
+        a["reference_compression_m"]=row["static_m"]
+        a["box_height_m"]=row["box_m"]
+        a["contact_m"]=[round(row["parked_m"]+row["static_m"],6),*a["contact_m"][1:]]
+        if name in STROKES:a["strut_stroke_m"]=STROKES[name]
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
     service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
     for name,a in original.items():

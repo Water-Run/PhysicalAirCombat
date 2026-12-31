@@ -1,5 +1,6 @@
 {
   "id": "J-12",
+  "reference_compression_m": 0.242,
   "legs": [
     {
       "wheel": {
@@ -17,7 +18,7 @@
       ],
       "axle": [
         0.0,
-        -1.129,
+        -1.259,
         -2.6489
       ],
       "retract": {
@@ -25,7 +26,7 @@
         "roll_deg": -0.0,
         "roll_sine_deg": 0.0,
         "swivel_deg": 0.0,
-        "shorten_m": 0.075
+        "shorten_m": 0.205
       },
       "door": {
         "hinge": [
@@ -55,7 +56,7 @@
       ],
       "axle": [
         -1.196,
-        -1.075,
+        -1.205,
         0.5311
       ],
       "retract": {
@@ -63,7 +64,7 @@
         "roll_deg": 90.0,
         "roll_sine_deg": 2.0,
         "swivel_deg": 0.0,
-        "shorten_m": 0.124,
+        "shorten_m": 0.254,
         "leaf_start": 0.014
       },
       "door": {
@@ -106,7 +107,7 @@
       ],
       "axle": [
         1.196,
-        -1.075,
+        -1.205,
         0.5311
       ],
       "retract": {
@@ -114,7 +115,7 @@
         "roll_deg": -90.0,
         "roll_sine_deg": -2.0,
         "swivel_deg": 0.0,
-        "shorten_m": 0.124,
+        "shorten_m": 0.254,
         "leaf_start": 0.014
       },
       "door": {

@@ -1,7 +1,7 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
 F-104G,equipment,radar,"[""radar"",1,[0,0,-8.432],[0.27,0.27,0.297]]",m,fitted,近型 AN/ASG-14 天线 0.61 m，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 F-105D,equipment,radar,"[""radar"",1,[0,0,-10.119],[0.3,0.3,0.33]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
-F-16C,equipment,radar,"[""radar"",1,[0,0,-7.001],[0.368,0.241,0.405]]",m,fitted,借用 AN/APG-66 的天线尺寸，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-16C,equipment,radar,"[""radar"",1,[0,0,-7.257],[0.368,0.241,0.405]]",m,fitted,借用 AN/APG-66 的天线尺寸，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 F-14B,equipment,radar,"[""radar"",1,[0,0,-8.618],[0.455,0.455,0.501]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 F-4E,equipment,radar,"[""radar"",1,[0,0,-9.369],[0.33,0.31,0.363]]",m,fitted,AN/APQ-50 天线 0.61 m，本型未查到，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 MiG-21bis,equipment,radar,"[""radar"",1,[0,0,-7.2],[0.22,0.22,0.3]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
@@ -17,3 +17,80 @@ JH-7A,equipment,radar,"[""radar"",1,[0,0,-11.12],[0.36,0.36,0.396]]",m,fitted,�
 F-2A,equipment,radar,"[""radar"",1,[0,0,-6.598],[0.36,0.33,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 FA-18A,equipment,radar,"[""radar"",1,[0,0,-7.837],[0.34,0.34,0.374]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 Lightning-F6,equipment,radar,"[""radar"",1,[0,-0.008,-6.64],[0.235,0.235,0.22]]",m,fitted,按本项目进气口中心锥的内部尺寸推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,ground_power_panel,"[7.01,0,1.98]",m,published,https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,依次为距机头、偏右、离地。外接电源插座
+A340-313,equipment,hydraulic1_panel,"[34.9,-1.34,2.23]",m,published,https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,依次为距机头、偏右、离地。绿系统维护面板
+A340-313,equipment,hydraulic2_panel,"[29.0,1.3,1.95]",m,published,https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,依次为距机头、偏右、离地。黄系统维护面板。左右按舱门编号的单双判断。实机另有蓝系统，程序只有两套
+A340-313,equipment,power,"[""power"",1,[0.598,-1.25,-19.75],[0.322,0.218,0.471]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,battery,"[""battery"",1,[-0.575,-1.25,-19.75],[0.253,0.218,0.437]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,hydraulic1,"[""hydraulic1"",0,[-1.0,-1.5,5.94],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#2,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,hydraulic2,"[""hydraulic2"",0,[1.0,-1.5,0.04],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#3,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,generator1,"[""generator1"",7,[-9.3,-2.67,-4.33],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#4,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,generator2,"[""generator2"",8,[9.3,-2.67,-4.33],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#5,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,generator3,"[""generator3"",16,[-19.2,-1.64,1.74],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,generator4,"[""generator4"",17,[19.2,-1.64,1.74],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#7,依次为名称、所在部件、中心、半尺寸
+A340-313,equipment,weather_radar,"[""weather_radar"",1,[0,0,-27.31],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,ground_power_panel,"[8.15,1.02,2.39]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,依次为距机头、偏右、离地。外接电源插座
+B747-400,equipment,hydraulic1_panel,"[34.75,-0.25,2.13]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,依次为距机头、偏右、离地。四个油箱共用一块加油面板，手册按 1 至 4 号发动机列出四个油箱。程序只有两套
+B747-400,equipment,power,"[""power"",1,[0.65,-1.3,-20.647],[0.35,0.237,0.512]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,battery,"[""battery"",1,[-0.625,-1.3,-20.647],[0.275,0.237,0.475]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,hydraulic1,"[""hydraulic1"",0,[-0.7,-2.5,3.353],[0.3,0.25,0.4]]",m,fitted,站位取公开面板，左右分开,data/installations.json#2,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,hydraulic2,"[""hydraulic2"",0,[0.7,-2.5,3.353],[0.3,0.25,0.4]]",m,fitted,站位取公开面板，左右分开,data/installations.json#3,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,generator1,"[""generator1"",7,[-11.54,-3.45,-4.9],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#4,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,generator2,"[""generator2"",8,[11.54,-3.45,-4.9],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#5,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,generator3,"[""generator3"",16,[-21.88,-3.75,3.25],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,generator4,"[""generator4"",17,[21.88,-3.75,3.25],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#7,依次为名称、所在部件、中心、半尺寸
+B747-400,equipment,weather_radar,"[""weather_radar"",1,[0,0,-29.747],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,ground_power_panel,"[5.99,0.45,2.59]",m,published,https://mediaassets.airbus.com/pm_38_947_947448-2ahmdopq8d.pdf,,依次为距机头、偏右、离地。外接电源插座
+A380-841,equipment,hydraulic1_panel,"[34.67,-14.9,5.08]",m,published,https://mediaassets.airbus.com/pm_38_947_947448-2ahmdopq8d.pdf,,依次为距机头、偏右、离地。绿系统地面试验接头，在 2 号发动机后方
+A380-841,equipment,hydraulic2_panel,"[34.67,14.9,5.08]",m,published,https://mediaassets.airbus.com/pm_38_947_947448-2ahmdopq8d.pdf,,依次为距机头、偏右、离地。黄系统地面试验接头
+A380-841,equipment,power,"[""power"",1,[0.702,-1.35,-21.564],[0.378,0.257,0.553]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,battery,"[""battery"",1,[-0.675,-1.35,-21.564],[0.297,0.257,0.513]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,hydraulic1,"[""hydraulic1"",3,[-14.9,-0.555,4.0],[0.35,0.16,0.38]]",m,fitted,横向取公开接头，前后移到铰线之前,data/installations.json#2,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,hydraulic2,"[""hydraulic2"",4,[14.9,-0.555,4.0],[0.35,0.16,0.38]]",m,fitted,横向取公开接头，前后移到铰线之前,data/installations.json#3,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,generator1,"[""generator1"",7,[-14.9,-4.26,1.05],[0.114,0.122,0.276]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#4,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,generator2,"[""generator2"",8,[14.9,-4.26,1.05],[0.114,0.122,0.276]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#5,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,generator3,"[""generator3"",16,[-25.7,-3.41,8.05],[0.114,0.122,0.276]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,generator4,"[""generator4"",17,[25.7,-3.41,8.05],[0.114,0.122,0.276]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#7,依次为名称、所在部件、中心、半尺寸
+A380-841,equipment,weather_radar,"[""weather_radar"",1,[0,0,-28.504],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,ground_power_panel,"[2.55,0,2.0]",m,published,https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf,,依次为距机头、偏右、离地。外接电源插座
+A320-214,equipment,hydraulic1_panel,"[19.17,-1.27,1.76]",m,published,https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf,,依次为距机头、偏右、离地。绿系统维护面板
+A320-214,equipment,hydraulic2_panel,"[19.17,1.27,1.76]",m,published,https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf,,依次为距机头、偏右、离地。黄系统维护面板。实机另有蓝系统，程序只有两套
+A320-214,equipment,power,"[""power"",1,[0.52,-0.72,-11.742],[0.28,0.19,0.41]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,battery,"[""battery"",1,[-0.5,-0.72,-11.742],[0.22,0.19,0.38]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,hydraulic1,"[""hydraulic1"",0,[-1.1,-0.9,2.978],[0.2,0.2,0.35]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#2,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,hydraulic2,"[""hydraulic2"",0,[1.1,-0.9,2.978],[0.2,0.2,0.35]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#3,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,generator1,"[""generator1"",7,[-5.73,-2.07,-2.94],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#4,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,generator2,"[""generator2"",8,[5.73,-2.07,-2.94],[0.099,0.106,0.24]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#5,依次为名称、所在部件、中心、半尺寸
+A320-214,equipment,weather_radar,"[""weather_radar"",1,[0,0,-14.542],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,ground_power_panel,"[2.7,0.6,1.8]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,依次为距机头、偏右、离地。外接电源插座
+B707-320B,equipment,hydraulic1_panel,"[21.6,-2.1,1.5]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,依次为距机头、偏右、离地。通用系统油箱，在左主轮舱
+B707-320B,equipment,power,"[""power"",1,[0.52,-0.62,-17.006],[0.28,0.19,0.41]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,battery,"[""battery"",1,[-0.5,-0.62,-17.006],[0.22,0.19,0.38]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,hydraulic1,"[""hydraulic1"",3,[-2.35,-0.744,-1.8],[0.25,0.13,0.3]]",m,fitted,站位取公开面板，高度取本项目翼盒中部,data/installations.json#2,公开面板在 -0.306 m，比这里靠后 1.49 m。本项目的机翼站位表整体偏前，先放在铰线之前，机翼改正后移回。依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,hydraulic2,"[""hydraulic2"",4,[2.35,-0.744,-1.8],[0.25,0.13,0.3]]",m,fitted,公开资料没有列出，与左侧对称,data/installations.json#3,公开资料没有列出，与左侧对称。依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,generator1,"[""generator1"",7,[-6.81,-2.13,-4.1],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#4,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,generator2,"[""generator2"",8,[6.81,-2.13,-4.1],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#5,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,generator3,"[""generator3"",16,[-13.64,-2.31,0.4],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,generator4,"[""generator4"",17,[13.64,-2.31,0.4],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#7,依次为名称、所在部件、中心、半尺寸
+B707-320B,equipment,weather_radar,"[""weather_radar"",1,[0,0,-20.256],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,依次为名称、所在部件、中心、半尺寸
+F-15C,equipment,hydraulic1,"[""hydraulic1"",3,[-2.014,0.364,1.314],[0.116,0.075,0.582]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+F-15C,equipment,hydraulic2,"[""hydraulic2"",4,[2.014,0.364,1.314],[0.116,0.075,0.582]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,
+F-5E,equipment,hydraulic1,"[""hydraulic1"",3,[-1.99,-0.14,0.93],[0.225,0.041,0.33]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,翼盒几乎被油箱占满，体积缩小到原来的 56%
+F-5E,equipment,hydraulic2,"[""hydraulic2"",4,[1.99,-0.14,0.93],[0.225,0.041,0.33]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,翼盒几乎被油箱占满，体积缩小到原来的 56%
+J-7G,equipment,hydraulic1,"[""hydraulic1"",3,[-0.892,-0.315,0.45],[0.138,0.052,0.4]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+J-7G,equipment,hydraulic2,"[""hydraulic2"",4,[0.892,-0.315,0.45],[0.138,0.052,0.4]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,
+F-20,equipment,hydraulic1,"[""hydraulic1"",3,[-1.448,-0.247,1.198],[0.25,0.019,0.089]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+F-20,equipment,hydraulic2,"[""hydraulic2"",4,[1.448,-0.247,1.198],[0.25,0.019,0.089]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,
+F-5A,equipment,hydraulic1,"[""hydraulic1"",3,[-1.115,-0.191,0.98],[0.31,0.037,0.139]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#2,
+F-5A,equipment,hydraulic2,"[""hydraulic2"",4,[1.115,-0.191,0.98],[0.31,0.037,0.139]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+F-CK-1A,equipment,hydraulic1,"[""hydraulic1"",3,[-1.576,0.107,0.034],[0.204,0.04,0.233]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+F-CK-1A,equipment,hydraulic2,"[""hydraulic2"",4,[1.576,0.107,0.034],[0.204,0.04,0.233]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,
+B737-800,equipment,hydraulic1,"[""hydraulic1"",3,[-2.919,-0.685,1.61],[0.323,0.098,0.31]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#2,
+B737-800,equipment,hydraulic2,"[""hydraulic2"",4,[2.919,-0.685,1.61],[0.323,0.098,0.31]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+Trident-1E,equipment,hydraulic1,"[""hydraulic1"",3,[-3.35,-0.746,1.758],[0.261,0.096,0.155]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#2,
+Trident-1E,equipment,hydraulic2,"[""hydraulic2"",4,[3.35,-0.746,1.758],[0.261,0.096,0.155]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+Tu-154,equipment,hydraulic1,"[""hydraulic1"",3,[-4.389,-0.978,1.628],[0.365,0.127,0.192]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#2,
+Tu-154,equipment,hydraulic2,"[""hydraulic2"",4,[4.389,-0.978,1.628],[0.365,0.127,0.192]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,
+B737-800,equipment,ground_power_panel,"[2.6,0.9,2.3]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf,,依次为距机头、偏右、离地。外接电源插座
+B737-800,equipment,power,"[""power"",1,[0.54,-0.8,-12.614],[0.28,0.19,0.41]]",m,fitted,放在插座和前起落架之后的电子设备舱，确切站位未查到,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+B737-800,equipment,battery,"[""battery"",1,[-0.46,-0.8,-12.614],[0.22,0.19,0.38]]",m,fitted,放在插座和前起落架之后的电子设备舱，确切站位未查到,data/installations.json#1,依次为名称、所在部件、中心、半尺寸

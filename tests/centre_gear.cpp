@@ -16,35 +16,55 @@ void check(bool cond,const char* reason){
 void suspension(){
     const auto& spec=airframe("A340-313");
     const double rated=spec.dry_mass+.75*spec.fuel_capacity_kg;
-    const double ref=spec.reference_compression_m,full=spec.static_compression(spec.dry_mass+spec.fuel_capacity_kg);
     for(int i=0;i<spec.leg_count;++i){
         const auto& leg=*gear_leg(spec.id,i);
         const double mass=rated*leg.support.spring_share/tyre_count(spec,i);
-        Oleo spring(mass,ref,full,leg.stroke,leg.radius,leg.width,leg.tyre_pa);
-        Oleo firmer(mass,ref,full,leg.stroke,leg.radius,leg.width,1.1*leg.tyre_pa);
-        const auto settled=spring.evaluate(ref,0.);
-        check(std::abs(settled.load_n/(mass*gravity)-1.)<1.e-10,"static preload");
-        check(settled.tyre_m>firmer.evaluate(ref,0.).tyre_m,"pressure does not change tyre sag");
-        check(spring.evaluate(-.01,10.).load_n==0.,"airborne damper force");
-        const double xmax=spring.bottom()+.035;
-        const double v=.75,dx=xmax/2048.;
-        double push=0.,returned=0.,heat=0.,potential=0.;
-        for(int k=0;k<2048;++k){
-            const double x=(k+.5)*dx;
-            const auto down=spring.evaluate(x,v),up=spring.evaluate(x,-v);
-            const auto still=spring.evaluate(x,0.);
-            check(down.dissipation_w>=0. && up.dissipation_w>=0. && up.load_n>=0.,"negative damping loss");
-            check(std::abs(down.piston_m+down.tyre_m+down.buffer_m-x)<1.e-9,"stroke components do not sum");
-            check(down.piston_m<=leg.stroke+1.e-9,"travel beyond gland");
-            push+=dx*down.load_n;
-            returned+=dx*up.load_n;
-            heat+=dx/v*(down.dissipation_w+up.dissipation_w);
-            potential+=dx*still.load_n;
+        const double tread=tyre_rate(leg.radius,leg.width,leg.tyre_pa);
+        const double ref=spec.reference_compression_m-leg.raised;
+        const Oleo spring=strut(spec,i),firmer(mass,ref,1.1*tread,leg.stroke);
+        const auto settled=spring.rest(ref);
+        check(std::abs(settled.load_n/(mass*gravity)-1.)<1.e-5,"static preload");
+        check(settled.tyre_m>firmer.rest(ref).tyre_m,"pressure does not change tyre sag");
+        check(spring.at(-.01,0.,10.).load_n==0.,"airborne damper force");
+        for(double ratio:{.4,.8,1.15})
+            check(std::abs(spring.rest(spring.settled(ratio)).load_n/(mass*gravity)-ratio)<1.e-4,"load at another weight");
+        // The tyre meets the runway first. The load grows with its deflection
+        // from zero, whatever the closing speed.
+        const auto first=[&](double h){
+            const double s=spring.follow(3.048*h,0.,h);
+            return spring.at(3.048*h,s,s/h).load_n;
+        };
+        const double soft=first(1./360.);
+        std::cout<<"leg "<<i<<" first contact "<<soft/(mass*gravity)<<" of its load, "<<first(1./720.)/soft<<" and "<<first(1./7200.)/soft<<" of that in 1/2 and 1/20 of the step\n";
+        // A damper fed with the closing speed would answer both steps alike.
+        check(soft<.25*mass*gravity && first(1./720.)<.6*soft && first(1./7200.)<.1*soft,"strut resisted before the tyre was pressed");
+        // Press past the end stop and let go again at a steady speed. Work put
+        // in, work returned, oil heat and what is still stored have to close.
+        const double xmax=spring.bottom()+settled.tyre_m*4.;
+        double balance[2]{};
+        for(int fine:{0,1}){
+            const int steps=fine?8192:4096;
+            const double v=.75,h=xmax/v/steps;
+            double push=0.,heat=0.,piston=0.,last=0.,stop=0.;
+            for(int k=1;k<=2*steps;++k){
+                const double x=xmax*(k<=steps?k:2*steps-k)/steps;
+                const double s=spring.follow(x,piston,h),w=(s-piston)/h;
+                const auto r=spring.at(x,s,w);
+                check(r.dissipation_w>=0. && r.load_n>=0.,"negative damping loss");
+                check(std::abs(r.piston_m+r.tyre_m+r.buffer_m-x)<1.e-9,"stroke components do not sum");
+                check(r.piston_m<=leg.stroke+1.e-9,"travel beyond gland");
+                push+=.5*(r.load_n+last)*(k<=steps?1.:-1.)*xmax/steps;
+                heat+=r.dissipation_w*h;
+                stop=std::max(stop,r.buffer_n);
+                last=r.load_n;piston=s;
+            }
+            check(stop>0.,"no end stop");
+            const double left=spring.at(1.e-12,piston,0.).elastic_j;
+            balance[fine]=std::abs(push-heat-left)/push;
+            check(heat>0.,"no oil loss");
         }
-        const auto end=spring.evaluate(xmax,0.);
-        check(end.buffer_n>0. && std::abs(end.buffer_m-.035)<1.e-9,"no end stop");
-        check(std::abs(potential/end.elastic_j-1.)<2.e-6,"spring work does not equal stored energy");
-        check(heat>0. && std::abs(push-returned-heat)<push*1.e-8,"damping work balance");
+        std::cout<<"leg "<<i<<" work left unexplained "<<balance[0]<<", half the step "<<balance[1]<<"\n";
+        check(std::max(balance[0],balance[1])<.001,"damping work balance");
     }
 }
 
@@ -58,7 +78,11 @@ Landing landing(Terrain& terrain,int hz,double sink){
     m.aircraft="A340-313";m.physics_hz=hz;m.fuel=.75;
     m.scenario=Scenario::free;m.weather=Weather::clear;m.assist=false;m.loadout=3;
     m.test.kind=TestConditions::Kind::flight;m.test.gear=true;
-    m.test.height=5.4;m.test.speed=50.;m.test.sink=sink;m.test.bank=m.test.pitch=0.;
+    // Start with the tyres just above the runway, so that the sink rate set is
+    // the one at contact, and at a speed that carries part of the weight. From
+    // 5.4 m at 50 m/s a sink rate of 1.5 m/s had grown to 2.65 at contact.
+    m.test.height=airframe(m.aircraft).gear_height_m+.02;
+    m.test.speed=95.;m.test.sink=sink;m.test.bank=m.test.pitch=0.;
     World w("data/fdm",terrain,m);
     auto& a=w.at(0);
     Landing result;
@@ -131,7 +155,9 @@ double ground(Terrain& terrain,double fuel,int rate){
     check(std::abs(sum/(f.mass_kg*gravity)-1.)<.005,"vertical force imbalance");
     check(std::hypot(pitch,roll)/sum<.005,"unbalanced resultant");
     check(std::abs(centre.load_n/f.wheels[1].load_n-41990./109460.)<.002,"centre load split");
-    if(fuel==.75)check(std::abs(centre.compression_m-.282)<.002,"reference compression");
+    // The published ground clearances are checked in tests/strut_travel.cpp.
+    const double ratio=centre.load_n/centre.count/(contact_share(a.spec,3)*gravity);
+    check(std::abs(centre.compression_m-strut(a.spec,3).settled(ratio))<.002,"centre leg off its gas curve");
     std::cout<<rate<<" Hz fuel "<<fuel<<" centre N "<<centre.load_n
              <<" stroke m "<<centre.compression_m<<" reaction arm m "<<std::hypot(pitch,roll)/sum<<"\n";
     // A disconnection removes both patches of this support only.
@@ -155,6 +181,46 @@ double ground(Terrain& terrain,double fuel,int rate){
           a.tire_wear[1]>0. && a.tire_wear[3]==0.,"centre borrowed main brake heat");
     return centre.load_n;
 }
+
+// Each leg stands on its own lock and position, not on those of the others.
+void separate_legs(){
+    for(const char* id:{"B737-800","A340-313"}){
+        const int legs=airframe(id).leg_count;
+        Start parked;
+        parked.aircraft=id;parked.airborne=parked.hot=false;parked.gear_down=true;parked.pitch_deg=0.;
+        for(int free=0;free<legs;++free)for(const bool unlocked:{true,false}){
+            Dynamics model("data/fdm",parked);
+            Actuators a;
+            a.gear=1.;
+            for(int n=0;n<20;++n)model.step(a,0.);
+            // Down but not locked, or still on its way.
+            if(unlocked)a.leg_locked[free]=false;else a.leg_position[free]=.6;
+            const auto& f=model.step(a,0.);
+            for(int i=0;i<legs;++i)
+                check(f.wheels[i].down==(i!=free) && (f.wheels[i].load_n>0.)==(i!=free),"leg took the state of another one");
+        }
+        Dynamics model("data/fdm",parked);
+        Actuators a;
+        a.gear=0.;
+        a.leg_position.fill(1.);
+        const auto& f=model.step(a,0.);
+        for(int i=0;i<legs;++i)check(f.wheels[i].down,"selector lifted a leg that is down");
+
+        // The first leg to lock must not bring the drag of the whole gear.
+        const auto drag=[&](double gear,bool locked){
+            Start cruise;
+            cruise.aircraft=id;cruise.gear_down=true;
+            Dynamics flight("data/fdm",cruise);
+            Actuators b;
+            b.gear=gear;
+            b.leg_position.fill(gear);
+            if(locked)b.leg_position[1]=1.;
+            return flight.step(b,0.).aero_drag_n;
+        };
+        check(drag(0.,false)<drag(.5,false) && drag(.5,false)<drag(1.,false) && drag(.5,true)==drag(.5,false),
+              "drag follows the lock of one leg");
+    }
+}
 }
 
 int main(int argc,char** argv){
@@ -162,6 +228,7 @@ int main(int argc,char** argv){
     try{
         std::filesystem::current_path(argv[1]);
         suspension();
+        separate_legs();
         Terrain terrain("data/terrain/strait.acd");
         arrivals(terrain);
         const auto low=ground(terrain,.25,120);

@@ -1,13 +1,14 @@
 {
   "id": "A340-313",
   "center_to_main_load_ratio": 0.3836104513064133,
-  "reference_compression_m": 0.282,
+  "reference_compression_m": 0.572,
   "legs": [
     {
       "wheel": {"radius": 0.525, "width": 0.395, "count": 2, "spacing": 0.71, "axles": 1, "axle_spacing": 0},
       "pivot": [0.0, -1.2, -22.3174],
-      "axle": [0.0, -4.195, -22.3174],
-      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.35},
+      "axle": [0.0, -4.443, -22.3174],
+      "clearance_m": 0.042,
+      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.598},
       "door": {"hinge": [-0.85, -2.05, -22.525], "width": 0.85, "length": 1.85, "angle_deg": -72},
       "leaves": [{"label": "inner leaf", "hinge": [0.85, -1.9, -24.55], "width": 0.85, "length": 2.2, "angle_deg": 72}],
       "oleo": {"stroke_m": 0.565, "tyre_bar": 12.1}
@@ -15,8 +16,8 @@
     {
       "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 1.397, "axles": 2, "axle_spacing": 1.981},
       "pivot": [-5.403, -0.416, 3.0576],
-      "axle": [-5.342, -4.02, 2.0671],
-      "retract": {"pitch_deg": 0, "roll_deg": 76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "axle": [-5.342, -4.31, 2.0671],
+      "retract": {"pitch_deg": 0, "roll_deg": 76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.29},
       "door": {"hinge": [-6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": -90},
       "leaves": [{"label": "inner leaf", "hinge": [-1.052, -2.875, 3.05], "width": 2.648, "length": 3.496, "angle_deg": 90}],
       "bogie": {"journal_height_m": 0.25, "pitch_deg": 0.0, "pitch_start": 0.1, "pitch_end": 0.9, "trail_deg": 9.0},
@@ -25,8 +26,8 @@
     {
       "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 1.397, "axles": 2, "axle_spacing": 1.981},
       "pivot": [5.403, -0.416, 3.0576],
-      "axle": [5.342, -4.02, 2.0671],
-      "retract": {"pitch_deg": 0, "roll_deg": -76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "axle": [5.342, -4.31, 2.0671],
+      "retract": {"pitch_deg": 0, "roll_deg": -76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.29},
       "door": {"hinge": [6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": 90},
       "leaves": [{"label": "inner leaf", "hinge": [1.052, -2.875, 3.05], "width": 2.648, "length": 3.496, "angle_deg": 90}],
       "bogie": {"journal_height_m": 0.25, "pitch_deg": 0.0, "pitch_start": 0.1, "pitch_end": 0.9, "trail_deg": 9.0},
@@ -35,8 +36,9 @@
     {
       "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 0.965, "axles": 1, "axle_spacing": 0},
       "pivot": [0.0, -2, 4.0546],
-      "axle": [0.0, -4.02, 4.0546],
-      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.2},
+      "axle": [0.0, -4.046, 4.0546],
+      "clearance_m": 0.264,
+      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.226},
       "door": {"hinge": [0.9, -2.9, 3.15], "width": 0.9, "length": 3.656, "angle_deg": 90},
       "oleo": {"stroke_m": 0.38, "tyre_bar": 10.9}
     }

@@ -162,7 +162,7 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
       innerLeaf.position.y=innerLeaf.userData.motion.closed_y-.058*Math.min(1,ratio/.14);
       innerLeaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves![0].angle_deg)*Math.max(0,(ratio-.14)/.86);
     }
-    oleo.position.y=-l+clamp(s.compression[index],0,l*.5);
+    oleo.position.y=-l+clamp(s.compression[index]+leg.retract.shorten_m*T.MathUtils.smoothstep(lift,.055,.875-(leg.retract.draw_lead??0)),0,l*.54);
     oleo.rotation.y=nose?-s.steer*.52*(1-lift):0;
     wheelGrp.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;

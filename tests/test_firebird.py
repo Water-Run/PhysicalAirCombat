@@ -28,14 +28,14 @@ class Firebird(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
-    def fly(self, pitch, failed=None):
+    def fly(self, pitch, failed=None, severity=1.5):
         initial = self.sim.start(**CONFIG)
         self.assertEqual(initial["own"]["eye"], SHELL["eye"])
         self.assertEqual(len(initial["own"]["motors"]), 1)
         axes = {"pitch": pitch, "throttle": .80}
         before = self.sim.frame(120, axes=axes, archive=True)
         if failed is not None:
-            action = self.sim.request("fault", part=failed, severity=1.5)
+            action = self.sim.request("fault", part=failed, severity=severity)
             self.assertEqual(action["tick"], before["tick"])
         final = self.sim.frame(220, axes=axes, archive=True)
         self.assertEqual(final["tick"], initial["tick"] + 340)
@@ -46,8 +46,12 @@ class Firebird(unittest.TestCase):
             self.assertGreater(state["engines"][0]["flow"], 0)
             self.assertAlmostEqual(sum(tank["kg"] for tank in state["tanks"]),
                                    state["fuel"], delta=.025)
-            self.assertAlmostEqual(state["mass"] - state["fuel"],
+            # A part that comes off leaves the aircraft, not the world.
+            shed = sum(piece["mass"] for piece in frame["debris"])
+            self.assertAlmostEqual(state["mass"] - state["fuel"] + shed,
                                    initial["state"]["mass"] - initial["state"]["fuel"], delta=.02)
+            if failed is None or frame is not final:
+                self.assertFalse(frame["debris"])
         self.assertLess(final["state"]["fuel"], initial["state"]["fuel"])
         self.assertEqual(final["state"]["fuelReleasedKg"], 0.)
         return final
@@ -69,15 +73,23 @@ class Firebird(unittest.TestCase):
         intact = self.fly(.55)
         def module(frame, part):
             return next(m for m in frame["members"] if m["id"] == part)
+        # The blow carries the mass of the foreplane at 32, 72 and 128 m/s.
+        # Whether the root holds follows from its strength.
         for part, roll in ((9, -1.), (10, 1.)):
-            with self.subTest(part=part):
-                damaged = self.fly(.55, part)
+            severed = []
+            for severity in (1., 1.5, 2.):
+                damaged = self.fly(.55, part, severity)
+                lost = [piece["part"] for piece in damaged["debris"]]
+                self.assertIn(lost, ([], [part]))
+                severed.append(bool(lost))
                 changed = module(damaged, part)
                 self.assertLess(changed["health"], module(intact, part)["health"])
                 self.assertLess(changed["airForce"][1], module(intact, part)["airForce"][1])
                 self.assertGreater(roll * (damaged["state"]["pDegS"] - intact["state"]["pDegS"]), .01)
                 self.assertLess(damaged["state"]["qDegS"], intact["state"]["qDegS"])
                 self.assertTrue(any(d["id"] == part for d in damaged["own"]["damage"]))
+            self.assertEqual(severed, sorted(severed), "a harder blow spared the root")
+            self.assertEqual({severed[0], severed[-1]}, {False, True})
 
     def test_parked_compression_follows_fuel(self):
         previous = None

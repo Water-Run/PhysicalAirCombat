@@ -13,7 +13,7 @@ F-5E,inlet,thrust_map,J85-21 手填的马赫数与高度表,,unsourced,,"data/en
 MiG-29A,inlet,type,二元外压式，可调斜板，异物挡板关闭主口后由上表面百叶窗进气,,published,https://en.wikipedia.org/wiki/Mikoyan_MiG-29,,该页写明斜板可调、挡板与百叶窗
 MiG-29A,inlet,moving_parts,斜板按马赫数转动。起落架放下、低于 200 km/h 且发动机运转时挡板关闭主口。上表面 5 片百叶窗由管内负压拉开、弹簧关闭,,published,http://www.airwar.ru/enc/fighter/mig29.html,src/systems.cpp#guard=gear>.86; src/systems.cpp#Inlet::Hinges::step,关闭条件与百叶窗的开法见该页，斜板规律另列
 MiG-29A,inlet,ramp_schedule,借用 F-15C 第三斜板规律，10.5°–24.4°,,shared,没有本型斜板角资料,src/systems.cpp#wedge=std::clamp((intake::lookup(intake::eagle_ramp_deg,与 F-15C 共用
-MiG-29A,inlet,actuator_rate,关 0.63，开 0.96,行程/s,fitted,程序内拟合值,src/systems.cpp#(demand>ramp?.63:.96)*authority,
+MiG-29A,inlet,actuator_rate,0.78,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(ramp,demand,.78",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 MiG-29A,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::shuttered,公式借自 F-15C。替换旧的 0.31+0.69×供气比
 MiG-29A,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，换算流量取当时低压转速对应的流量，斜板按程序，主口打开，百叶窗在自身平衡位置,,fitted,本项目约定,src/systems.cpp#Inlet::shuttered,此状态系数为 1，推力表原值不变
 MiG-29A,inlet,throat_area,斜板 10.5° 时 0.470，16° 时 0.405，20° 时 0.362，24.4° 时 0.302，挡板关闭时 0.0094,m2,fitted,起点为本项目模型的管道最小截面，收缩比例借用 F-15C,"include/aircombat/inlet.hpp#Fit{""MiG-29A""",没有本型公开尺寸
@@ -121,9 +121,9 @@ MiG-21bis,inlet,type,,,missing,,,
 MiG-21bis,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 MiG-21bis,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 Su-15TM,inlet,type,两侧斜板式，带附面层隔板,,published,https://en.wikipedia.org/wiki/Sukhoi_Su-15,,
-Su-15TM,inlet,moving_parts,竖直斜板按马赫数转动，弹簧辅助门由管内负压拉开,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#drive*1.17; src/systems.cpp#Inlet::Hinges::step,
+Su-15TM,inlet,moving_parts,竖直斜板按马赫数转动，弹簧辅助门由管内负压拉开,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#Inlet::side_ramp; src/systems.cpp#Inlet::Hinges::step,
 Su-15TM,inlet,ramp_schedule,(马赫数−0.81)×0.789，满行程时第一斜板 18.9°,,fitted,程序内拟合值，没有本型资料,src/systems.cpp#goal=unit((f.mach-.81)*.789,
-Su-15TM,inlet,actuator_rate,1.17,行程/s,fitted,程序内拟合值，随动压减慢,src/systems.cpp#drive*1.17,
+Su-15TM,inlet,actuator_rate,1.17,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(ramp,goal,1.17",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 Su-15TM,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::side_ramp,公式借自 F-15C。替换旧的 1−瞬态畸变
 Su-15TM,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，换算流量取当时低压转速对应的流量，斜板按程序，辅助门在自身平衡位置,,fitted,本项目约定,src/systems.cpp#Inlet::side_ramp,此状态系数为 1，推力表原值不变
 Su-15TM,inlet,throat_area,斜板 0° 时 0.330，9.3° 时 0.293，18.9° 时 0.256,m2,fitted,本项目模型的管道截面与斜板几何,"include/aircombat/inlet.hpp#Fit{""Su-15TM""",没有本型公开尺寸
@@ -169,7 +169,7 @@ Tu-22M3,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速�
 Tu-22M3,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 Mirage-2000C,inlet,type,,,missing,,,
 Mirage-2000C,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#target=unit((f.mach-.96)*.87),
-Mirage-2000C,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,src/systems.cpp#(target-inlet.ramp)*5.1,
+Mirage-2000C,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,target,1.21",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 Mirage-2000C,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Mirage-2000C,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 F-CK-1A,inlet,type,,,missing,,,未查到可引用出处
@@ -193,7 +193,7 @@ J-8II-PC,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速�
 J-8II-PC,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 J-10A,inlet,type,,,missing,,,机腹矩形进气口加隔板的说法未查到可引用出处
 J-10A,inlet,moving_parts,隔板随动压与迎角移动,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#goal=unit(ram*(.83+.17,
-J-10A,inlet,actuator_rate,1.31,行程/s,fitted,程序内拟合值,src/systems.cpp#1.31*drive,
+J-10A,inlet,actuator_rate,1.31,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,goal,1.31",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 J-10A,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 J-10A,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 J-10A,inlet,pressure_recovery_reference,,,missing,,,
@@ -262,7 +262,7 @@ Lightning-F6,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转
 Lightning-F6,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 Mirage-2000-5,inlet,type,,,missing,,,可动半锥与低速辅助门的说法未查到可引用出处
 Mirage-2000-5,inlet,moving_parts,半锥随马赫数移动，马赫 0.96 起动作,,fitted,程序内的拟合运动，开度规律没有本型资料,src/systems.cpp#target=unit((f.mach-.96)*.87),
-Mirage-2000-5,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,src/systems.cpp#(target-inlet.ramp)*5.1,
+Mirage-2000-5,inlet,actuator_rate,1.21,行程/s,fitted,程序内拟合值,"src/systems.cpp#ramp_jack(inlet.ramp,target,1.21",无载荷、满压时的速度。实际速度按供压减去气动载荷后的余压开方计算
 Mirage-2000-5,inlet,thrust_coupling,无,,shared,进气状态不影响推力、转速和油耗,src/systems.cpp#Inlet::breathe,根因 6
 Mirage-2000-5,inlet,installed_loss,1/(1+超音速下降项),,shared,全部发动机共用一条公式，只按涵道比、是否加力和是否高速型区分,tools/fleet.py#jet_maps,不分进气道形式
 Mirage-2000-5,inlet,engine_airflow_reference,92,kg/s,published,https://en.wikipedia.org/wiki/Snecma_M53,,单台，二手汇编，未核对原厂资料

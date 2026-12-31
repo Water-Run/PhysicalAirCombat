@@ -29,7 +29,7 @@ func run()->void:
 
 func trial()->bool:
     var config:={"aircraft":ID,"runway":0,"scenario":0,"weather":0,"assist":false,"assistLevel":0,
-        "physicsHz":HZ,"loadout":3,"fuel":.75,"sandbox":1,"testHeight":4.84,"testGear":true,
+        "physicsHz":HZ,"loadout":3,"fuel":.75,"sandbox":1,"testHeight":5.13,"testGear":true,
         "testSpeed":38.,"testSink":.3,"testPitch":0.,"testBank":0.}
     if not tape.begin(config,"gear-test",false,"user://gear-test","",HZ):return false
     var snapshots:=[]
@@ -87,7 +87,7 @@ func trial()->bool:
                 if absf(angle_difference(atan2(axis.y.z,axis.z.z),-float(packet.own.wheel[3])))>.00001:return false
                 var radius:float=packet.own.strutMotion[3][3]
                 if absf(radius*(1.-axis.determinant())-packet.state.struts[3].tyreM)>.000005:return false
-            if item.part==35 and item.label=="oleo" and absf(item.node.position.y+item.extension-packet.state.struts[3].pistonM)>.00001:
+            if item.part==35 and item.label=="oleo" and absf(item.node.position.y+item.extension-packet.state.struts[3].pistonM-packet.state.struts[3].bufferM)>.00001:
                 return false
         if centre_axles==0:return false
     # A pre-extension recording contains only the original three wheel arrays.

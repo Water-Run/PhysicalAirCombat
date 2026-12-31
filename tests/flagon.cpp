@@ -70,10 +70,11 @@ void profile(){
     const auto* nose=gear_leg(key,0);
     const auto* rear=gear_leg(key,1);
     check(nose && rear && nose->transverse_count==2 && rear->transverse_count==1,"twin front assembly");
-    const double rise=(rear->axle.y-rear->radius)-(nose->axle.y-nose->radius);
+    // Footprint of the parked aircraft. The nose strut has less travel.
+    const double rise=(rear->axle.y-rear->radius-rear->raised)-(nose->axle.y-nose->radius-nose->raised);
     const double span=rear->axle.z-nose->axle.z;
     const double slope=rise/span;
-    const double datum=nose->radius-nose->axle.y+nose->axle.z*slope;
+    const double datum=nose->radius-nose->axle.y+nose->raised+nose->axle.z*slope;
     check(rise>.32 && rise<.36 && std::abs(datum-plane.gear_height_m)<.0001,"ground footprint");
     const auto folded=gear_pose(plane,1,0.).point(rear->axle);
     check(std::abs(folded.x)<std::abs(rear->axle.x)-1.2 && folded.y>-.24,"main wheel stowage");

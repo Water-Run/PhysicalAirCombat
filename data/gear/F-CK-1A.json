@@ -1,5 +1,6 @@
 {
   "id": "F-CK-1A",
+  "reference_compression_m": 0.252,
   "legs": [
     {
       "wheel": {
@@ -17,7 +18,7 @@
       ],
       "axle": [
         0,
-        -1.486,
+        -1.651,
         -4.344
       ],
       "retract": {
@@ -25,7 +26,7 @@
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.165
       },
       "door": {
         "hinge": [
@@ -55,7 +56,7 @@
       ],
       "axle": [
         -0.986,
-        -1.372,
+        -1.537,
         0.802
       ],
       "retract": {
@@ -63,7 +64,7 @@
         "roll_deg": 5.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.165
       },
       "door": {
         "hinge": [
@@ -93,7 +94,7 @@
       ],
       "axle": [
         0.986,
-        -1.372,
+        -1.537,
         0.802
       ],
       "retract": {
@@ -101,7 +102,7 @@
         "roll_deg": -5.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.165
       },
       "door": {
         "hinge": [

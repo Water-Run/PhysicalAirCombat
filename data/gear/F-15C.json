@@ -1,5 +1,6 @@
 {
   "id": "F-15C",
+  "reference_compression_m": 0.275,
   "legs": [
     {
       "wheel": {
@@ -17,15 +18,16 @@
       ],
       "axle": [
         0.0,
-        -1.724,
+        -1.941,
         -4.5982
       ],
+      "clearance_m": -0.054,
       "retract": {
         "pitch_deg": 92.5,
         "roll_deg": -0.0,
         "roll_sine_deg": -0.0,
         "swivel_deg": 0.0,
-        "shorten_m": 0.108
+        "shorten_m": 0.325
       },
       "door": {
         "hinge": [
@@ -55,7 +57,7 @@
       ],
       "axle": [
         -1.373,
-        -1.57,
+        -1.733,
         0.9218
       ],
       "retract": {
@@ -63,7 +65,7 @@
         "roll_deg": 13.0,
         "roll_sine_deg": 1.0,
         "swivel_deg": -90.0,
-        "shorten_m": 0.132
+        "shorten_m": 0.295
       },
       "door": {
         "hinge": [
@@ -105,7 +107,7 @@
       ],
       "axle": [
         1.373,
-        -1.57,
+        -1.733,
         0.9218
       ],
       "retract": {
@@ -113,7 +115,7 @@
         "roll_deg": -13.0,
         "roll_sine_deg": -1.0,
         "swivel_deg": 90.0,
-        "shorten_m": 0.132
+        "shorten_m": 0.295
       },
       "door": {
         "hinge": [

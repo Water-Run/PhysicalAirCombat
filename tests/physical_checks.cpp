@@ -325,7 +325,9 @@ void joints(){
         const auto folded=gear_pose(transport,leg,0.);
         check(main && main->transverse_count==4 && main->width<main->spacing,"Trident transverse axle");
         const auto centre=folded.point(main->axle);
-        check(std::abs(centre.x)>.46 && std::abs(centre.x)<.66 && std::abs(folded.shortening+.1524)<1.e-8,
+        // Stowed length of the strut from the trunnion to the axle.
+        const double stowed=main->pivot.y-main->axle.y-folded.shortening;
+        check(std::abs(centre.x)>.46 && std::abs(centre.x)<.66 && std::abs(stowed-main->pivot.y-3.2579)<1.e-8,
               "Trident telescoping gear path");
         check(std::abs(std::cos(folded.swivel))<1.e-8,"Trident wheel row must turn fore/aft");
     }

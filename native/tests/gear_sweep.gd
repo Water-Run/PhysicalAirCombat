@@ -95,11 +95,12 @@ func sample(packet:Dictionary)->bool:
     # The gear swing is measured in a moving wing frame. Preserve the raw
     # two-edge measurements independently of the observed node transform.
     if rig.parts[14]!=null and rig.parts[14].get_meta("wing_recess",false):
-        row.rails=packet.own.rails
+        row.rails=packet.own.get("rails",[])
     if articulation:
         row.phase=phase
         if not mounted.is_empty():row.doorShifts=mounted
         row.strutMotion=packet.own.get("strutMotion",[])
+        row.strutDatum=packet.own.get("strutDatum","")
         row.load=packet.state.get("gearLoad",[])
         row.hz=int(packet.get("hz",120))
         if not conditions.is_empty():
@@ -178,24 +179,39 @@ func loaded_steering()->bool:
         if not sample(t):return false
     return true
 
+# Sink rate at first contact. A harder landing overloads the gear, and then
+# there is no intact linkage to measure.
+const LIMIT_SINK:=3.048
+
 func touchdown()->bool:
-    # Start above the longest extended leg, including the tyres. The solver
-    # supplies actual normal loads, axle rotation and strut motion every tick.
-    var height:=4.
-    var gear:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/gear/"+model+".json"))
-    for leg in gear.legs:height=maxf(height,float(leg.wheel.radius)-float(leg.axle[1])+.6)
+    # The solver supplies actual normal loads, axle rotation and strut motion
+    # every tick. The tyres start half a metre up, so a first run finds the
+    # rate the aircraft gains on the way down.
     var cfg:={"aircraft":model,"sandbox":1,"scenario":0,"runway":2,"physicsHz":240,
-        "weather":0,"loadout":3,"testHeight":height,"testSink":1.2,"testSpeed":77.,
+        "weather":0,"loadout":3,"testTouchdown":true,"testHeight":0.,"testSink":1.5,"testSpeed":77.,
         "testPitch":1.2,"testBank":0.,"testGear":true,"fuel":.75,"assist":false,"assistLevel":0}
-    begin_phase("touchdown",cfg)
     var t:=exercise({"op":"start","config":cfg})
+    if t.is_empty():return false
+    var arrival:=0.
+    for i in 720:
+        if t.state.gearLoad.max()>0.:break
+        arrival=-float(t.state.climb)
+        t=exercise({"op":"frame","steps":1})
+        if t.is_empty():return false
+    var square:=LIMIT_SINK*LIMIT_SINK-arrival*arrival+1.5*1.5
+    cfg.testSink=signf(square)*sqrt(absf(square))
+    begin_phase("touchdown",cfg)
+    t=exercise({"op":"start","config":cfg})
     if t.is_empty() or not sample(t):return false
     var first:=-1
     for i in 720:
+        if first<0:arrival=-float(t.state.climb)
         t=exercise({"op":"frame","steps":1})
         if t.is_empty() or not sample(t):return false
         if first<0 and t.state.gearLoad.max()>0.:first=i
-        if first>=0 and i>=first+240:return true
+        if first>=0 and i>=first+240:
+            print(model," touchdown at %.3f m/s"%arrival)
+            return absf(arrival-LIMIT_SINK)<.15
     return false
 
 func full_scan(t:Dictionary)->bool:

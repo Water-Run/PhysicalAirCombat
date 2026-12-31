@@ -806,6 +806,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     # Its visible bearing may follow a bent wing. Instrumented struts carry
     # true local travel already. Do not mutate shared flight/replay data.
     var local_strokes:=false
+    var body_datum:bool=suspension.is_empty() or p.get("strutDatum","")=="body"
     var steering:Array=p.get("legSteer",[])
     var mechanism:Array=p.get("mechanism",[])
     # A detached assembly can first appear on a reverse seek. Restore
@@ -815,6 +816,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         spin=spin.duplicate()
         steering=steering.duplicate()
         compression=compression.duplicate()
+        suspension=suspension.duplicate(true)
         local_strokes=true
         for sample in p.releasedGear:
             var index:=int(sample.leg)
@@ -850,12 +852,15 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
             _support(node,base,frozen)
-            if suspension.is_empty() and leg>=0 and leg<compression.size() and travel>.995 and \
+            if body_datum and leg>=0 and leg<compression.size() and travel>.995 and \
                     compression[leg]>.0001 and node==parts[part] and node.get_meta("motion",{}).has("wing_pin"):
                 if not local_strokes:
                     compression=compression.duplicate()
+                    suspension=suspension.duplicate(true)
                     local_strokes=true
-                compression[leg]=maxf(0.,float(compression[leg])-node.position.y+base.origin.y)
+                var rise:=node.position.y-base.origin.y
+                compression[leg]=maxf(0.,float(compression[leg])-rise)
+                if leg<suspension.size() and suspension[leg].size()==4:suspension[leg][0]=maxf(0.,float(suspension[leg][0])-rise)
         var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
             "station":
@@ -880,7 +885,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
                 node.visible=true
-                node.position=base.origin+Vector3.UP*(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
+                node.position=base.origin
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
@@ -950,7 +955,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
                 # A negative shortening is a telescoping extension commanded
                 # by the mechanical linkage during retraction.
-                var piston:=float(travel_parts[0]) if travel_parts.size()==4 else (float(compression[leg]) if leg>=0 and leg<compression.size() else 0.)
+                # The end stop sits in the cylinder. Past the stroke the axle
+                # keeps moving in it, and the bearings stay in their mounts.
+                var piston:=float(travel_parts[0])+float(travel_parts[2]) if travel_parts.size()==4 else (float(compression[leg]) if leg>=0 and leg<compression.size() else 0.)
                 node.position.y=-action.extension+clampf(piston+shorten,minf(shorten,0.),action.extension*.54)
                 var steer:=float(steering[leg]) if leg>=0 and leg<steering.size() else (float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else 0.)
                 var swivel:=float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig and part!=13 else 0.
@@ -970,11 +977,12 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "torque link":
                 var linkage:Dictionary=node.get_meta("motion")
                 var shorten:float=float(k[3]) if k.size()>3 else 0.
-                var height:float=float(linkage.gap)-float(compression[leg])-shorten
+                var piston:=float(travel_parts[0])+float(travel_parts[2]) if travel_parts.size()==4 else float(compression[leg])
+                var height:float=float(linkage.gap)-piston-shorten
                 node.rotation.x=float(linkage.role)*acos(clampf(height/(2.*action.extension),-1.,1.))
             "wheel":
                 var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
-                if parts.size()>35 or node.has_meta("leg"):
+                if travel_parts.size()==4 or parts.size()>35 or node.has_meta("leg"):
                     # Keep the loaded radius vertical in the axle frame while
                     # the tread turns. Older poses have no radial deflection.
                     var ratio:=1.-float(travel_parts[1])/float(travel_parts[3]) if travel_parts.size()==4 and float(travel_parts[3])>0. else 1.

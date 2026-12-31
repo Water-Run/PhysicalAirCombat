@@ -209,40 +209,33 @@ def airframe(name, a, legs=None):
 
     height, nose, main, track = a["contact_m"]
     gear = child(root, "ground_reactions")
-    gross = a["mass_empty_equipped_kg"] + .75*a["fuel_capacity_kg"]
-    compression=a.get("reference_compression_m",.112)
+    compression=a["reference_compression_m"]
     offset=a.get("nose_offset_m",0.)
     assert 0.<compression<.5*height
     if legs:
-        # The spring and damper are distributed over the physical tyres
-        # of the support. A reaction applied twice would double stiffness.
+        # The strut is divided over the physical tyres of the support. A
+        # reaction applied twice would double stiffness.
         contacts = landing_gear.tyre_contacts(legs)
     else:
         contacts = []
         for index,side in enumerate([0, -1, 1]):
             # A port nose contact carries part of the port-side weight.
             share = (.5*(centre-nose-side*offset*(main-centre)/track) if side else main-centre)/(main-nose)
-            point = (main if side else nose, side*track if side else offset, -height)
+            raised = a.get("leg_clearance_m",(0.,0.,0.))[index]
+            point = (main if side else nose, side*track if side else offset, raised-height)
             contacts.append((["Nose", "Left", "Right"][index],point,share,0 if side else 31,
                              ["NONE", "LEFT", "RIGHT"][index]))
-    charged = bool(legs and legs[0].get("oleo")) or a.get("aggregate_oleo",False)
     for index,(label,point,share,steer,brake_group) in enumerate(contacts):
         wheel = child(gear, "contact", type="BOGEY", name=label)
         loc(wheel, point)
-        load = gross * share
-        assert load>0.
-        stiffness = load * 9.80665 / compression
+        assert share>0.
         child(wheel, "static_friction", .83)
         child(wheel, "dynamic_friction", .65)
         child(wheel, "rolling_friction", .017)
-        if charged:
-            # The native property reads this reaction's instantaneous
-            # compression and velocity during JSBSim's contact solve.
-            law = child(child(wheel, "strut_force"), "function")
-            child(law, "property", f"gear/oleo-{index}/reaction-lbf")
-        else:
-            child(wheel, "spring_coeff", stiffness * LBF / FT, "LBS/FT")
-            child(wheel, "damping_coeff", 1.28 * (load * stiffness)**.5 * LBF / FT, "LBS/FT/SEC")
+        # Tyre and strut in series, include/aircombat/oleo.hpp. The native
+        # property reads this contact's travel during JSBSim's contact solve.
+        law = child(child(wheel, "strut_force"), "function")
+        child(law, "property", f"gear/oleo-{index}/reaction-lbf")
         child(wheel, "max_steer", steer, "DEG")
         child(wheel, "brake_group", brake_group)
         child(wheel, "retractable", 1)
@@ -273,7 +266,7 @@ def airframe(name, a, legs=None):
         child(tank, "contents", capacity * .75, "LBS")
         child(tank, "priority", 1 if side else 2)
     systems = child(root, "flight_control", name="AirCombat actuators")
-    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale"):
+    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale","gear-out"):
         child(systems, "property", "ac/"+key, value="1")
     for key in ("damage-drag", "stores-drag", "roll-bias", "yaw-bias", "pitch-bias",
                 "lift-increment","roll-increment","side-increment"):
@@ -315,7 +308,7 @@ def airframe(name, a, legs=None):
                                     (1.2,.023),(1.5,.018),(2,.015),(2.5,.018),(3,.048)])),
         ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
-        ("airframe", add(mul(.023, "gear/gear-pos-norm"), mul(.057, FLAPS, FLAPS),
+        ("airframe", add(mul(.023, "ac/gear-out"), mul(.057, FLAPS, FLAPS),
                          mul(.079, BRAKE), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
         ("separation", lookup(AOA,[(-180,.21),(-100,1.42),(-60,.96),(-30,.24),(-15,.032),
                                    (0,0),(12,.006),(19,.03),(26,.136),(38,.46),(60,1.05),
@@ -513,12 +506,12 @@ def generate():
     for gear_file in (DATA/"gear").glob("*.json"):
         gear=json.loads(gear_file.read_text("utf8"))
         stroke=gear.get("reference_compression_m")
-        if stroke is not None:profiles[gear_file.stem]["reference_compression_m"]=stroke
+        assert stroke==profiles[gear_file.stem]["reference_compression_m"],gear_file.stem+": run tools/strut_travel.py"
         records=[row for _,row in landing_gear.load(gear_file,profiles,with_records=True)]
         if records[0]["support"]:
             supports[gear_file.stem]=records
-        elif records[0]["oleo"]:
-            profiles[gear_file.stem]["aggregate_oleo"]=True
+        elif records[0]["oleo"] or any(r["clearance_m"] for r in records):
+            profiles[gear_file.stem]["leg_clearance_m"]=[r["clearance_m"] for r in records]
         elif records[0]["axle"][0]:
             profiles[gear_file.stem]["nose_offset_m"]=records[0]["axle"][0]
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
@@ -572,7 +565,7 @@ def generate():
            "// Generated from data/aircraft.json by tools/aircraft.py.",
            "constexpr Airframe airframes[] = {"]
     for name, a in profiles.items():
-        nums = [a[k] for k in ("engine_count","length_m","span_m","area_m2","fuel_capacity_kg","gear_time_s",
+        nums = [a[k] for k in ("engine_count","length_m","span_m","area_m2","fuel_capacity_kg",
                                 "critical_aoa_deg","limit_g")]
         nums += a["contact_m"]
         nums.append(a["mass_empty_equipped_kg"])
@@ -671,16 +664,16 @@ def generate():
             if "reinforced_bay" not in wing:plan+=", {}"
             plan+=", {"+", ".join(val(slot[k]) for k in ("split","vane_ratio","vane_track","main_track"))+"}"
         fit=[a.get("service",{}).get("hours",0)]
-        if "reference_compression_m" in a or name in supports:fit.append(a.get("reference_compression_m",.112))
+        fit+=[a["reference_compression_m"],a["box_height_m"]]
         if name in supports:fit.append(len(supports[name]))
         if "crew_eyes" in a:
-            assert len(fit)==3 and 0<len(a["crew_eyes"])<=5
+            assert len(fit)==4 and 0<len(a["crew_eyes"])<=5
             fit.extend((len(a["crew_eyes"]),rows(a["crew_eyes"])))
             if "tailplane_fins" in a:
                 fit.extend((str(a["tailplane_fins"]).lower(),str(a["fixed_landing_lights"]).lower(),
                             val(a["pressure_volume_m3"])))
         elif "pressure_volume_m3" in a:
-            assert len(fit)==3 and a["pressure_volume_m3"]>0.
+            assert len(fit)==4 and a["pressure_volume_m3"]>0.
             fit.extend((0,"{}","false","false",val(a["pressure_volume_m3"])))
         if name in weights:
             # Certified masses follow every optional field of the struct.
@@ -688,13 +681,18 @@ def generate():
             full=mass["takeoff_kg"]
             dry=mass.get("zero_fuel_kg",0)
             assert a["mass_empty_equipped_kg"]<(dry or full)<=full
-            blank=[0,.112,3,0,"{}","false","false",0]
+            blank=[0,.112,0,3,0,"{}","false","false",0]
             fit+=blank[len(fit):]
             fit+=[val(full),val(dry)]
         if a.get("mass_x_m"):
-            blank=[0,.112,3,0,"{}","false","false",0,0,0]
+            blank=[0,.112,0,3,0,"{}","false","false",0,0,0]
             fit+=blank[len(fit):]
             fit.append(val(a["mass_x_m"]))
+        if "strut_stroke_m" in a:
+            assert len(a["strut_stroke_m"])==2 and not any("oleo" in leg for leg in supports.get(name,()))
+            blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0]
+            fit+=blank[len(fit):]
+            fit+=map(val,a["strut_stroke_m"])
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

@@ -102,7 +102,10 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0],link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
-  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height+pivot[1]-r;
+  // `height` is the plane of the hanging main tyres. A leg with less or more
+  // static travel hangs above or below it.
+  const raised=(link as {clearance_m?:number}).clearance_m??0;
+  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height-raised+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
   // Rotate the complete lower fork about the axle centre. Its chrome
@@ -303,12 +306,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");
   return s=>{
     const lift=1-smooth((s.gear-.105)/.796);
-    const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number};
+    const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number,draw_lead?:number};
     const tuck=r.roll_start?smooth((lift-r.roll_start)/(1-r.roll_start)):lift;
     main.rotation.z=T.MathUtils.degToRad(r.roll_sine_deg*Math.sin(lift*Math.PI)+r.roll_deg*tuck);
     main.rotation.x=T.MathUtils.degToRad(r.pitch_deg*lift+(r.pitch_sine_deg??0)*Math.sin(lift*Math.PI));
     panel.setRotationFromAxisAngle(new T.Vector3(0,bearing.slope,1).normalize(),T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104));
-    slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/.82),0,l*.54);
+    slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/(.82-(r.draw_lead??0))),0,l*.54);
     slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
     discSet.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;

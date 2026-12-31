@@ -555,18 +555,20 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     if(installation(a.spec.id,"radar") || installation(a.spec.id,"irst"))
         result["sensorAngles"]={rounded(v.scan,10.),rounded(v.irst_angle,10.)};
     if(a.spec.id=="B737-800")result["tailIncidence"]=rounded(a.structure.tail_incidence(),1.e7);
-    if(strut_instrumented(a.spec)){
+    if(gear_leg(a.spec.id,0)){
+        // Without pressure data the travel is measured from the rigid body,
+        // not from the bearing that follows the wing.
+        if(!strut_instrumented(a.spec))result["strutDatum"]="body";
         // The peer rig and ACR require the same piston, tyre and end-buffer
         // movement as the local view, even when no instruments are requested.
         auto& struts=result["strutMotion"]=json::array();
         for(int i=0;i<a.spec.leg_count;++i){
             const auto& wheel=f.wheels[i];
             const auto* fit=gear_leg(a.spec.id,i);
-            if(fit && fit->stroke>0. && wheel.count>0 &&
-               std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6){
+            if(fit && strut_divided(wheel))
                 struts.push_back({rounded(wheel.piston_m,1.e6),rounded(wheel.tyre_m,1.e6),
                                   rounded(wheel.buffer_m,1.e6),fit->radius});
-            }else struts.push_back(json::array());
+            else struts.push_back(json::array());
         }
     }
     if(a.spec.id=="Su-15TM"){
@@ -1458,7 +1460,10 @@ struct Session {
             // Resolve the same support compression at the selected mass.
             const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);
             next->strut_travel.fill(stroke);
-            for(auto& leg:f.wheels)leg.compression_m=stroke;
+            // A leg that hangs higher at full extension is pushed in less.
+            if(!s.airborne)for(int j=0;j<next->spec.leg_count;++j)if(!outrigger(gear_leg(next->spec.id,j)))
+                next->strut_travel[j]=std::max(0.,stroke+parked_travel(next->spec,j)-next->spec.reference_compression_m);
+            for(int j=0;j<next->spec.leg_count;++j)rest_on(next->spec,j,next->strut_travel[j],f.wheels[j]);
             next->commands.assist=false;
             next->equipment.align(f,true);
             stand=std::move(next);
@@ -1514,7 +1519,7 @@ struct Session {
                 const double shift=wing.offset(a.spec.plan,leg->pivot).y;
                 const double stroke=a.spec.static_compression(a.flight.mass_kg);
                 a.strut_travel[j]=std::clamp(stroke-leg->support.clearance-shift,0.,leg->stroke);
-                a.flight.wheels[j].compression_m=a.strut_travel[j];
+                rest_on(a.spec,j,a.strut_travel[j],a.flight.wheels[j]);
             }
             a.condition_crew();
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
