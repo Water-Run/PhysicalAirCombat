@@ -39,6 +39,7 @@ var bounds:=Vector2.ZERO
 var fitted:=0.
 var painted:=false
 var shade:=Vector2.ZERO
+var cast:=Vector2.ZERO
 # Extra metres kept around every ring. Only comparison tests need it.
 var slack:=0.
 var placed:=Vector4.INF
@@ -72,6 +73,7 @@ func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,
             for slot in [a,b,a+sides,b,b+sides,a+sides]:
                 builder.set_normal(normals[slot])
                 builder.set_uv(Vector2(1. if wood else 0.,vertices[slot].y))
+                builder.set_uv2(Vector2(0. if wood or centre==Vector2.ZERO else 1.,0.))
                 builder.add_vertex(vertices[slot])
 
 func _tree(detail:int)->ArrayMesh:
@@ -112,9 +114,10 @@ func setup(low:bool)->void:
     # the exchange. 1.06 covers the per-tree spread used by the shader. The
     # length of an exchange sets how many trees change in one frame.
     var turns:=[Vector2(210.,70.),Vector2(700.,260.)] if low else [
-        Vector2(520.,240.),Vector2(1700.,650.)]
+        Vector2(520.,260.),Vector2(1700.,650.)]
     # Low quality casts no crown shadows, so their loss applies from zero.
-    shade=Vector2(-2.,-1.) if low else Vector2(186.,286.)
+    shade=Vector2(-2.,-1.) if low else Vector2(60.,560.)
+    cast=shade if low else Vector2(380.,770.)
     var names:=["Grove","Stand","Canopy"]
     var blocks:=[20,28,80]
     for i in 3:
@@ -143,9 +146,12 @@ func setup(low:bool)->void:
         mat.set_shader_parameter("spacing",cell)
         if i>0:mat.set_shader_parameter("arrive",turns[i-1])
         if i<2:mat.set_shader_parameter("depart",turns[i])
+        # The first two meshes share the main crown, vertex for vertex.
+        mat.set_shader_parameter("tuck",[Vector2(0.,.02),Vector2(.02,.10),Vector2(.10,0.)][i])
         mat.set_shader_parameter("sink",sink)
         mat.set_shader_parameter("shade",shade)
-        mat.set_shader_parameter("openings",Vector2(102.,204.))
+        mat.set_shader_parameter("cast",cast)
+        mat.set_shader_parameter("openings",Vector2(20.,272.))
         t.material=mat
         t.root=Node3D.new()
         t.root.name=names[i]
@@ -258,7 +264,7 @@ func sync(terrain:Node,geo:RefCounted)->void:
         previous_map=terrain.landcover
         base.set_shader_parameter("wood_range",sink)
         base.set_shader_parameter("wood_paint",paint)
-        base.set_shader_parameter("wood_shade",shade)
+        base.set_shader_parameter("wood_shade",cast)
         base.set_shader_parameter("wood_cell",tiers[0].spacing)
     if moved:
         road_map=streets

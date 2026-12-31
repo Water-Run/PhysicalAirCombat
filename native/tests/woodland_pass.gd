@@ -10,6 +10,12 @@ extends "res://tests/land.gd"
 ## 5000 m above the ground, straight on and in a turn, with the angle that one
 ## pixel has on a 3200 x 2000 screen at 64 degrees. It fails above the limits
 ## in HEIGHT_LIMITS.
+##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --descent
+## "--descent" flies one unbroken dive from 5000 to 60 m at 200 m/s towards a
+## fixed spot of the wood. At every stop it compares the picture with the one
+## whose LOD centre is a frame behind, with the one after the loaders have come
+## to rest, and the mean colour of the same ground with that of the last stop.
+## "--hour=9" sets the local time of any of these.
 ## "--parts" lets one mechanism trail at a time to tell the causes apart. With
 ## "--single" it uses the 300 m view and the one-frame step of "--heights".
 ## "--flight" is what a player sees: ordinary shaders, TAA, 150 m/s at 60
@@ -44,13 +50,17 @@ var label:String
 var shift:=Vector3.ZERO
 var painted:=false
 var part:=0
+var clear:=false
+var hour:=14.6
 var plain:=Environment.new()
 var originals:Dictionary={}
 var report:FileAccess
 
 static func _finish(code:String,tail:String)->String:
-    var end:=code.rstrip(" \n\t")
-    return end.substr(0,end.length()-1)+tail+"}\n"
+    # The end of fragment(). A light() of its own may follow it.
+    var last:=code.find("\nvoid light(")
+    var end:=(code if last<0 else code.substr(0,last)).rstrip(" \n\t")
+    return end.substr(0,end.length()-1)+tail+"}\n"+("" if last<0 else code.substr(last))
 
 static func _behind(code:String)->String:
     # Range terms in the pixel stage must follow the same observer as the
@@ -60,13 +70,14 @@ static func _behind(code:String)->String:
     return code.replace("exp(-d*extinction","exp(-length(VERTEX)*extinction")
 
 ## The separate causes of a change with range. --parts moves one at a time.
-const PARTS:=["all","mesh exchange","shadow and its tone","leaf detail","far sinking","ground detail"]
+const PARTS:=["all","mesh exchange","shadow and its tone","leaf detail","far sinking","ground detail","ground rise","nothing"]
 
 static func _separate(code:String)->String:
     var pick:="(part==0||part==%d?lagged:still)"
-    for name in ["dist","d"]:
-        for row in [["shade",2],["sink",4],["wood_shade",2],["wood_range",4],["wood_paint",4]]:
-            code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],name],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%row[1]])
+    for row in [["sink","dist"],["wood_range","d"],["wood_paint","d"]]:
+        code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],row[1]],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%4])
+    for row in [["cast","dist",2],["cast","d",2],["shade","d",2],["wood_shade","d",2]]:
+        code=code.replace("clamp((%s-%s.x)"%[row[1],row[0]],"clamp((%s-%s.x)"%[pick%row[2],row[0]])
     var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
     code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
     here="length(VERTEX-(VIEW_MATRIX*vec4(lod_shift,0.)).xyz);"
@@ -94,7 +105,7 @@ func _instrument()->void:
         var code:String=m.shader.code
         var at:=code.find(";",code.find("render_mode"))+1
         var copy:=Shader.new()
-        code=code.replace("float wood_range_m=length(p);","float wood_range_m=length(p-lod_shift.xz);")
+        code=code.replace("float wood_range_m=length(p);","float wood_range_m=length(p-(part==0||part==6?lod_shift.xz:vec2(0.)));")
         copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
         m.shader=copy
         originals[m]=true
@@ -103,6 +114,7 @@ func _settle(frames:int)->void:
     for i in frames:
         air.sync(geo,0.)
         air.parameters.breeze=Vector2.ZERO
+        if clear:air.parameters.extinction=0.
         land.sync(geo,0.,air.parameters)
         port.sync(geo,air.parameters)
         city.sync(geo,air.parameters)
@@ -259,6 +271,102 @@ func _heights(home:GEO,course:float,site:String,lag:float)->bool:
                 label,site,view[0],turn,sums[0],peak,lag,sums[1],sums[2],sums[3],"ok" if passed else "ABOVE LIMIT"])
     return good
 
+## Colour of the ground within 150 m of the target, as far as it is in sight.
+func _patch(image:Image,target:Vector3)->Vector3:
+    var centre:=camera.unproject_position(target)
+    var far:=camera.global_position.distance_to(target)
+    var reach:=150./far/tan(deg_to_rad(camera.fov*.5))*image.get_height()*.5
+    var size_:=image.get_size()
+    var x0:=clampi(int(centre.x-reach),0,size_.x-1)
+    var x1:=clampi(int(centre.x+reach),x0+1,size_.x)
+    var y0:=clampi(int(centre.y-reach*.5),0,size_.y-1)
+    var y1:=clampi(int(centre.y+reach*.5),y0+1,size_.y)
+    var raw:=image.get_data()
+    var sum:=Vector3.ZERO
+    var count:=0
+    var step_:=maxi(1,(x1-x0)/160)
+    for y in range(y0,y1,step_):
+        for x in range(x0,x1,step_):
+            var k:=(y*size_.x+x)*3
+            sum+=Vector3(raw[k],raw[k+1],raw[k+2])
+            count+=1
+    return sum/maxi(1,count)
+
+## Per cent of pixels in one frame, per cent that arrives late, and change of
+## the mean colour between stops that are 12 per cent of the height apart.
+const DESCENT_LIMITS:=Vector3(.05,.05,4.)
+
+func _descent(home:GEO,course:float,site:String)->bool:
+    if "slack" in land.woodland:land.woodland.slack=20.
+    scene.size=Vector2i(1600,1000)
+    camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(32.))*.5))
+    const DIVE:=30.
+    var ahead:=GEO.bearing(course)
+    var aim:=home.geo(ahead*900.,false)
+    aim[2]=maxf(0.,land.provider.elevation(aim[0],aim[1]))
+    var along:=(ahead*cos(deg_to_rad(DIVE))+Vector3.DOWN*sin(deg_to_rad(DIVE))).normalized()
+    var stops:=PackedFloat64Array()
+    var h:=5000.
+    while h>60.:
+        stops.append(h)
+        h*=.88
+    stops.append(60.)
+    var good:=true
+    var past:=Vector3.ZERO
+    var worst:=Vector3.ZERO
+    var base_:=GEO.new()
+    base_.set_origin(aim)
+    var place:=func(height:float)->void:
+        # The slope may cross a ridge. Stay 40 m above it.
+        var at:=base_.geo(along*(-height/sin(deg_to_rad(DIVE))),false)
+        at[2]=maxf(float(aim[2])+height,land.provider.elevation(at[0],at[1])+40.)
+        geo.anchor_cell(at)
+        camera.position=geo.local(at,false)
+        camera.look_at(geo.local(aim,false),Vector3.UP)
+    var height_now:=stops[0]
+    place.call(height_now)
+    await _settle(2)
+    _instrument()
+    await _settle(120)
+    for n in stops.size():
+        while height_now>stops[n]:
+            height_now=maxf(stops[n],height_now-200./60.*sin(deg_to_rad(DIVE)))
+            place.call(height_now)
+            await _settle(1)
+        # The picture has to be the one of this pose, not the one before it.
+        var arrived:=scene.get_texture().get_image()
+        arrived.convert(Image.FORMAT_RGB8)
+        await _settle(40)
+        var here:=await _frame(Vector3.ZERO,false)
+        var next:=await _frame(-along*200./60.,false)
+        shift=Vector3.ZERO
+        var late:=100.*_coloured(here,arrived)
+        var one:=100.*_coloured(here,next)
+        # Haze thins on the way down. Take it away to compare the wood itself.
+        clear=true
+        var tone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
+        clear=false
+        var causes:=""
+        if one>DESCENT_LIMITS.x:
+            for k in range(1,PARTS.size()):
+                part=k
+                causes+="  %s %.3f"%[PARTS[k],100.*_coloured(here,await _frame(-along*200./60.,false))]
+            part=0
+        shift=Vector3.ZERO
+        var jump:=0. if n==0 else (tone-past).length()
+        past=tone
+        worst=worst.max(Vector3(one,late,jump))
+        var passed:bool=one<=DESCENT_LIMITS.x and late<=DESCENT_LIMITS.y and jump<=DESCENT_LIMITS.z
+        good=good and passed
+        here.save_png(folder+"%s-descent-%02d.png"%[site,n])
+        next.save_png(folder+"%s-descent-%02d-lagged.png"%[site,n])
+        if not passed:
+            arrived.save_png(folder+"%s-descent-%02d-arrived.png"%[site,n])
+        print("%s %s descent %4.0f m  one frame %.4f%%  late %.4f%%  colour (%.0f %.0f %.0f) step %.1f  %s"%[
+            label,site,stops[n],one,late,tone.x,tone.y,tone.z,jump,("ok" if passed else "ABOVE LIMIT")+causes])
+    print("%s %s descent worst: one frame %.4f%%  late %.4f%%  colour step %.1f"%[label,site,worst.x,worst.y,worst.z])
+    return good
+
 func _flight(home:GEO,course:float,height:float,site:String)->void:
     scene.size=Vector2i(1280,720)
     scene.use_taa=true
@@ -350,12 +458,14 @@ func run()->void:
     label=cli[1] if cli.size()>1 else "pass"
     var site:String=cli[2] if cli.size()>2 else "guling"
     var lag:=float(cli[3]) if cli.size()>3 else 75.
+    for word in cli:
+        if word.begins_with("--hour="):hour=clampf(word.trim_prefix("--hour=").to_float(),6.,18.)
     if not label.is_valid_filename() or not SITES.has(site):quit(2);return
     folder=base+"woodland/"+label+"/"
     DirAccess.make_dir_recursive_absolute(folder)
     # Only the lagged pass writes rows. Opening the file in another mode
     # would empty the results of an earlier run.
-    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights")):
+    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights") or cli.has("--descent")):
         report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
     scene.size=Vector2i(1280,720)
     scene.use_taa=false
@@ -372,7 +482,7 @@ func run()->void:
         await process_frame
         ready=land.prepare_position(start)
     if ready<=0:push_error("woodland pages");quit(3);return
-    air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":14.6,"wind_east":0.,"wind_north":0.})
+    air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":hour,"wind_east":0.,"wind_north":0.})
     camera.fov=54.
     var home:=GEO.new()
     home.set_origin(start)
@@ -382,6 +492,10 @@ func run()->void:
         return
     if cli.has("--heights"):
         var good:=await _heights(home,row[2],site,lag)
+        quit(0 if good else 1)
+        return
+    if cli.has("--descent"):
+        var good:=await _descent(home,row[2],site)
         quit(0 if good else 1)
         return
     if cli.has("--parts"):
