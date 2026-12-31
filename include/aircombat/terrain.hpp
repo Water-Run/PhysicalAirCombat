@@ -33,6 +33,9 @@ struct Subsoil {
     static Subsoil of(Soil soil);
 };
 
+class Waters;
+struct WaterBody;
+
 // The atlas is immutable. elevation() and surface() share a four-page LRU
 // and belong to the one thread that owns this object. region() decodes into
 // its own buffer, so a loader thread may call it while the owner samples.
@@ -48,7 +51,14 @@ public:
     int rows() const noexcept { return ny_; }
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
+    // Height of a node of the 900 per degree grid, as region() gives it,
+    // without the finer islets of the shoreline edition.
+    double node(int east,int north);
     bool river(double lat_deg,double lon_deg) const;
+    // Depth, current and make-up of the water at a wet place. Safe on every
+    // thread. See water.hpp, which adds the waves.
+    WaterBody water(double lat_deg,double lon_deg) const;
+    const std::shared_ptr<const Waters>& waters() const noexcept { return waters_; }
     double overview(double lat_deg, double lon_deg) const;
     // Safe on every thread. An atlas without ground data is open field.
     Soil soil(double lat_deg,double lon_deg) const;
@@ -81,6 +91,7 @@ private:
     std::vector<std::uint32_t> water_edges_;
     struct Shoreline;
     std::shared_ptr<const Shoreline> shoreline_;
+    std::shared_ptr<const Waters> waters_;
     // GK01: kinds of ground, run-length coded per row from the south.
     std::vector<std::uint8_t> soils_;
     unsigned inland_w_ = 0;

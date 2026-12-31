@@ -30,6 +30,7 @@ var local_storm:=0.
 var grid_key:=[]
 var physics:RefCounted
 var local_rain:=0.
+var sea_plan:={}
 var dryness:=.3 # 1 less relative humidity at the surface
 var moon_albedo:Texture2D
 var moon_normal:Texture2D
@@ -240,6 +241,11 @@ func setup(config:Dictionary) -> void:
     shift_wind=Vector2(-.671*breeze,-.741*breeze)
     if config.has("wind_east"):
         shift_wind=Vector2(-float(config.wind_east),float(config.wind_north))
+    # What the waves depend on, in the names of a flight plan.
+    sea_plan={"weather":preset,"seed":seed,"weatherSeed":seed,"runway":runway}
+    if config.has("wind_east"):
+        sea_plan["wind_east"]=float(config.wind_east)
+        sea_plan["wind_north"]=float(config.wind_north)
     shell.visible=preset!=0 and clouds_enabled
     prev={}
     last_reflection=-99.
@@ -393,7 +399,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"clock_s":time,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
-        "room_use":occupancy(current_hour)}
+        "room_use":occupancy(current_hour),"sea_plan":sea_plan,"rain_rate":local_rain}
 
 # Visibility of 11.6 R^-0.63 km, as in rain.hpp.
 static func rain_extinction(rate:float)->float:

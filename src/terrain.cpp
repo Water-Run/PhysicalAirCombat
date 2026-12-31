@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/water.hpp>
 #include <aircombat/terrain.hpp>
 #include <aircombat/airfields.hpp>
 #include <json.hpp>
@@ -217,6 +218,7 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
         if(grades)layer->read_grades(grades,coarse_);
         shoreline_=std::move(layer);
     }
+    waters_=Waters::open(path.substr(0,sep)+"/waters.bin");
     const auto kinds=path.substr(0,sep)+"/../surface/ground.bin";
     if(std::ifstream(kinds,std::ios::binary)){
         soils_=read_file(kinds);
@@ -350,6 +352,17 @@ Subsoil Subsoil::of(Soil soil){
     return {};
 }
 
+WaterBody Terrain::water(double lat,double lon)const{
+    if(waters_)return waters_->at(lat,lon);
+    // An atlas from memory has no table. Still water, two metres deep in a
+    // channel and thirty at sea.
+    WaterBody out;
+    out.fresh=river(lat,lon)?1.:0.;
+    out.depth_m=out.fresh>0.?2.:30.;
+    out.room_m=out.fresh>0.?100.:20000.;
+    return out;
+}
+
 Soil Terrain::soil(double lat,double lon)const{
     for(const auto& strip:runways()){
         if(std::abs(lat-strip.threshold.lat)>.06 || std::abs(lon-strip.threshold.lon)>.06)continue;
@@ -461,6 +474,12 @@ double Terrain::elevation(double lat,double lon) {
     const int i=int(x), j=int(y);
     const double base=interpolate(load(j*nx_+i).height.data(), r,r,(x-i)*r,(y-j)*r);
     return shoreline_ ? shoreline_->sample(lat,lon,base) : base;
+}
+double Terrain::node(int east,int north) {
+    const int x=east-west_*r,y=north-south_*r;
+    if(x<0 || y<0 || x>nx_*r || y>=(ny_+(margin_rows_>0))*r)return -6.;
+    const int i=std::min(x/r,nx_-1),j=y/r;
+    return load(j*nx_+i).height[std::size_t(y-j*r)*(r+1)+(x-i*r)];
 }
 double Terrain::surface(double lat,double lon) { return std::max(0.,elevation(lat,lon)); }
 double Terrain::overview(double lat,double lon) const {

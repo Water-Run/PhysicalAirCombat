@@ -128,6 +128,7 @@ func _open_frame(root:String,packet:Dictionary,options:Dictionary,preferences:Di
 func _open_ground(decoded:Dictionary)->bool:
     var field_index:=int(config.get("runway",0))
     if not ground.setup(map_folder,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
+    ground.prepare_sea(air.sea_plan)
     camera.atlas=ground.provider
     camera.runway=fields[field_index]
     return true
@@ -142,6 +143,7 @@ func _open_fields(first:int,last:int)->bool:
     return true
 
 func _open_finish(preferences:Dictionary)->bool:
+    ground.settle_sea()
     fx.open(air.surface,quality,air.volume)
     add_child(precipitation)
     precipitation.surface=ground.provider.elevation

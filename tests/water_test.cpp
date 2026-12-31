@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flight.hpp>
+#include <aircombat/water.hpp>
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <numbers>
+#include <stdexcept>
+
+using namespace aircombat;
+namespace {
+void check(bool value,const char* reason){if(!value)throw std::runtime_error(reason);}
+Mission breeze(double from_deg,double mps){
+    Mission m;m.weather=Weather::clear;m.measured=true;
+    m.wind_east=-mps*std::sin(from_deg*std::numbers::pi/180.);
+    m.wind_north=-mps*std::cos(from_deg*std::numbers::pi/180.);
+    return m;
+}
+// Measured height and slope of the surface against the state it came from.
+void statistics(Terrain& land,const Mission& m,Geo at){
+    const auto first=water_surface(m,land,at,0.);
+    double square=0.,mean=0.;
+    int n=0;
+    for(int k=0;k<4000;++k){
+        const auto s=water_surface(m,land,{at.lat+(k%63)*.0009,at.lon+(k%71)*.0011,0.},k*7.3);
+        if(!s.water)continue;
+        mean+=s.height;square+=s.height*s.height;++n;
+    }
+    mean/=n;
+    const double measured=4.*std::sqrt(square/n-mean*mean);
+    std::cout<<"  wind "<<std::hypot(m.wind_east,m.wind_north)<<" m/s, significant "<<first.significant<<" m, measured "<<measured<<"\n";
+    check(std::abs(mean)<.05*first.significant,"waves lift the mean level");
+    check(measured>.72*first.significant && measured<1.12*first.significant,"wave energy differs from the sea state");
+}
+}
+int main()try{
+    Terrain land("data/terrain/strait.acd");
+    check(bool(land.waters()),"water table missing");
+
+    // Rivers run down to the sea and carry a plausible discharge.
+    struct Site {const char* name;double lat,lon;};
+    const auto min=land.water(26.0479,119.297);
+    std::cout<<"Min at Fuzhou "<<min.east_mps<<" east "<<min.north_mps<<" north m/s, depth "<<min.depth_m<<" m, fresh "<<min.fresh<<", silt "<<min.silt<<"\n";
+    // Above and below the city both arms of the Min lead to the sea.
+    for(const Site r:{Site{"upper",26.085,119.185},{"south arm",25.995,119.33},{"Mawei",26.02,119.445}}){
+        const auto w=land.water(r.lat,r.lon);
+        std::cout<<"  "<<r.name<<" "<<w.east_mps<<" east "<<w.north_mps<<" north m/s\n";
+    }
+    check(std::hypot(min.east_mps,min.north_mps)>.1 && min.depth_m>1.5 && min.fresh>.95,"no flow in the Min river");
+    const auto sea=land.water(24.6,119.3),lake=land.water(23.858,120.915);
+    check(sea.fresh<.02 && sea.depth_m>30. && sea.room_m>15000.,"open strait is not a sea");
+    check(std::hypot(lake.east_mps,lake.north_mps)<.05 && lake.fresh>.95 && lake.silt<min.silt,"lake is not still and clear");
+    double before=1.;
+    // Down the estuary the salt comes in by degrees.
+    for(const Site s:{Site{"",26.0479,119.297},{"",26.12,119.66},{"",26.14,119.75},{"",26.10,119.95}}){
+        const auto w=land.water(s.lat,s.lon);
+        std::cout<<"  "<<s.lon<<" E fresh "<<w.fresh<<" silt "<<w.silt<<" depth "<<w.depth_m<<"\n";
+        check(w.fresh<=before+.02,"estuary does not freshen upstream");before=w.fresh;
+    }
+
+    // Longer fetch and stronger wind raise higher and longer waves.
+    const Geo west{24.3,118.6,0.},east{24.3,120.2,0.},open{23.6,118.9,0.};
+    const auto look=[&](const Mission& m,Geo p){return sea_waves(m,land).at(p.lat,p.lon,land.water(p.lat,p.lon));};
+    const auto easterly=breeze(100.,10.),westerly=breeze(280.,10.);
+    const auto a=look(easterly,west),b=look(easterly,east),c=look(westerly,west),d=look(westerly,east);
+    std::cout<<"Easterly 10 m/s: Fujian side "<<a.wind_height<<" m "<<a.period<<" s, Taiwan side "<<b.wind_height<<" m\n"
+             <<"Westerly 10 m/s: Fujian side "<<c.wind_height<<" m, Taiwan side "<<d.wind_height<<" m "<<d.period<<" s\n";
+    check(a.wind_height>b.wind_height*1.4 && d.wind_height>c.wind_height*1.4,"waves ignore the fetch");
+    const auto calm=look(breeze(45.,0.),open),light=look(breeze(45.,5.),open),strong=look(breeze(45.,14.),open);
+    std::cout<<"Northeast 0, 5, 14 m/s: "<<calm.wind_height<<", "<<light.wind_height<<", "<<strong.wind_height<<" m, "<<light.period<<", "<<strong.period<<" s, swell "<<calm.swell<<" m\n";
+    check(calm.wind_height<.02 && light.wind_height<1. && strong.wind_height>2. && strong.wind_height<5. && strong.period>light.period,"waves do not follow the wind");
+    check(look(breeze(45.,14.),{23.858,120.915,0.}).wind_height<.45,"sea waves on a lake");
+    check(look(breeze(45.,14.),{23.858,120.915,0.}).swell<.02,"swell on a lake");
+    for(double wind:{4.,10.,16.})statistics(land,breeze(45.,wind),open);
+
+    // Heights, slopes and velocities belong to one surface.
+    const auto m=breeze(45.,11.);
+    for(int k=0;k<50;++k){
+        const Geo p{23.6+k*.0007,118.9-k*.0004,0.};
+        const double t=3.7*k,e=.02;
+        const auto s=water_surface(m,land,p,t);
+        const auto height=[&](double x,double z,double later){
+            return water_surface(m,land,{p.lat-z/110790.,p.lon+x/100120.,0.},t+later).height;
+        };
+        const double sx=(height(e,0.,0.)-height(-e,0.,0.))/(2.*e),sz=(height(0.,e,0.)-height(0.,-e,0.))/(2.*e);
+        const double rise=(height(0.,0.,e)-height(0.,0.,-e))/(2.*e);
+        check(std::abs(s.normal.x/s.normal.y+sx)<.004 && std::abs(s.normal.z/s.normal.y+sz)<.004,"normal does not fit the height");
+        check(std::abs(s.velocity.y-rise)<.02,"orbital motion does not fit the height");
+    }
+    check(!water_surface(m,land,{26.05,118.4,0.},0.).water,"hill counted as water");
+
+    // The beach: the page the renderer reads and the single lookup agree, the
+    // floor falls away from the coast, and no wave stands higher than it can.
+    {
+        const auto heights=land.region(119,25,1,1);
+        const auto start=std::chrono::steady_clock::now();
+        const auto page=shore_distance(heights.data(),901,901,25.);
+        const double page_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        double worst=0.;
+        int wet=0,shallow=0;
+        for(int k=0;k<4000;++k){
+            const Geo p{25.49+.03*((k*7919)%4000)/4000.,119.79+.04*k/4000.,0.};
+            const auto s=water_surface(m,land,p,1.);
+            if(!s.water || s.level>0. || land.elevation(p.lat,p.lon)>0.)continue;
+            ++wet;
+            const double x=(p.lon-119.)*900.,y=(p.lat-25.)*900.;
+            const int i=int(x),j=int(y);
+            double off=0.;
+            for(int q=0;q<4;++q)off+=((q&1)?x-i:1.-x+i)*((q>>1)?y-j:1.-y+j)*(2.*page[std::size_t(j+(q>>1))*901+i+(q&1)]-60.);
+            const double drawn=std::min(land.water(p.lat,p.lon).depth_m,beach_depth(off));
+            // One byte resolves 2 m. Past 300 m the cap opens at one in two.
+            if(off<295.)worst=std::max(worst,std::abs(drawn-s.body.depth_m));
+            else check(std::abs(drawn-s.body.depth_m)<.6,"depth beyond the beach differs");
+            check(s.significant<=.6*s.body.depth_m+1.e-6,"wave higher than the water carries");
+            shallow+=s.body.depth_m<1.;
+        }
+        std::cout<<"Beach, "<<wet<<" wet points, "<<shallow<<" below 1 m, depth drawn against felt "<<worst<<" m, page "<<page_ms<<" ms\n";
+        check(wet>400 && shallow>10 && worst<.06,"drawn beach differs from the felt one");
+    }
+
+    Mission storm;storm.weather=Weather::cyclone;
+    const auto began=std::chrono::steady_clock::now();
+    const auto& typhoon=sea_waves(storm,land);
+    const double field_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count();
+    double highest=0.,sum=0.;
+    for(std::size_t k=0;k<typhoon.state.size();k+=4)highest=std::max(highest,double(typhoon.state[k]));
+    const auto again=std::chrono::steady_clock::now();
+    for(int k=0;k<100000;++k)sum+=water_surface(m,land,{23.6+k*1.e-7,118.9,0.},k*.01).height;
+    const double each_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-again).count()/100000.;
+    std::cout<<"Cyclone, highest wind sea "<<highest<<" m. Field "<<field_ms<<" ms, one point "<<each_us<<" us ("<<sum<<")\n";
+    check(highest>4. && highest<14.,"cyclone sea out of range");
+    return 0;
+}catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
