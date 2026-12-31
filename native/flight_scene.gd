@@ -461,6 +461,8 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     # Stand previews have airspeed but never translate through the air.
     # Accumulating time samples here piles a flight trail onto a single spot.
     fx.visible=not stationary_preview
+    fx.daylight=air.day
+    fx.sunward=air.sun.basis.z
     if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
     precipitation.update_weather(frame,geo,camera,air.day,air.cloud)

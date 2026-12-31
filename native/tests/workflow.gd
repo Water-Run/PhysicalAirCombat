@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--condensation-qa" in app.arguments:
+        await preload("res://tests/condensation_replay.gd").new().run(self)
+        return
     if "--engine-bench-qa" in app.arguments:
         await preload("res://tests/engine_bench.gd").new().run(self)
         return

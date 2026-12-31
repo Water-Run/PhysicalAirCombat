@@ -954,8 +954,16 @@ void flight_readings(json& frame,World& w,int id){
     if(!flight.wow && a.end==End::flying && ratio>.76){
         const double peak=std::exp(-std::pow((ratio-1.)/.171,2.));
         const double drop=flight.qbar_pa*(.046+.157*peak);
-        state["expansionWater"]=rounded(1000.*condensate(flight.static_air_c,
-            flight.static_pressure_pa,rh,drop),1.e4);
+        const double water=condensate(flight.static_air_c,flight.static_pressure_pa,rh,drop);
+        state["expansionWater"]=rounded(1000.*water,1.e4);
+        // Share of the deficit at which this air first saturates. It sets
+        // how far from the wing the cloud can reach.
+        double dry=0.,wet=1.;
+        for(int i=0;water>0. && i<10;++i){
+            const double mid=.5*(dry+wet);
+            (condensate(flight.static_air_c,flight.static_pressure_pa,rh,mid*drop)>0.?wet:dry)=mid;
+        }
+        state["expansionOnset"]=rounded(wet);
     }
     const auto ice=ice_saturation(flight.static_air_c,rh);
     state["iceSaturation"]=rounded(ice);

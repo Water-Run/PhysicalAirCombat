@@ -68,13 +68,17 @@ func _run(key:String,velocity:float,rh:float,view:int)->Dictionary:
         " start m ",distance," closest m ",closest," humidity ",frame.state.humidity," wet strips ",wet)
     return {"paths":path,"wet":wet,"booms":count}
 
+# Extinction of the transonic cloud as drawn [1/m].
+func _cloud()->float:
+    return float(active.fx.mist_mat.get_shader_parameter("extinction")) if active.fx.mist.visible else 0.
+
 func _test()->void:
     var dry:=await _run("dry",177.,12.,2)
     var wet:=await _run("wet",177.,99.,2)
     await _run("mach-dry",352.,6.,2)
-    var dry_water:=float(active.fx.pressure_mat.get_shader_parameter("moisture"))
+    var dry_water:=float(_cloud())
     await _run("mach-wet",352.,98.,2)
-    var wet_water:=float(active.fx.pressure_mat.get_shader_parameter("moisture"))
+    var wet_water:=float(_cloud())
     print("Expansion water dry/wet ",dry_water," / ",wet_water)
     if dry_water>.001 or wet_water<=.01:
         push_error("pressure front humidity response");failed=true
