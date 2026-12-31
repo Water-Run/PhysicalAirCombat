@@ -1,0 +1,23 @@
+aircraft,operator,weapon,from,to,confidence,source,note
+F-CK-1A,台湾空军,天剑一型 TC-1,1993,现役,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,英文条目写 1991 年与 1993 年两种
+F-CK-1A,台湾空军,天剑二型 TC-2,1999,现役,中,https://zh.wikipedia.org/wiki/天劍二型飛彈,1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道
+F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,中,https://def.ltn.com.tw/article/breakingnews/5148437,2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体
+F-CK-1A,台湾空军,天剑二 A 型 TC-2A,未查到,未查到,低,https://zh.wikipedia.org/wiki/天劍二型飛彈,2014 年报道试射成功，是否列装未查到
+F-CK-1A,台湾空军,AIM-9P-4,未查到,未查到,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到
+F-CK-1A,台湾空军,AGM-65B,未查到,未查到,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
+F-CK-1A,台湾空军,万剑弹,2015,现役,中,https://zh.wikipedia.org/wiki/萬劍彈,英文条目写 2011 年服役，两处不一致。需升级后的机体
+F-CK-1A,台湾空军,Mk 82,未查到,未查到,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
+F-CK-1A,台湾空军,Mk 84,未查到,未查到,低,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,
+F-CK-1A,台湾空军,雄风二型空射型,未服役,未服役,中,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只试验，不提供
+F-CK-1A,台湾空军,雄风三型空射型,未服役,未服役,低,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,2025 年 2 月拍到挂试验弹，列装时间未定
+F-15C,美国空军,AIM-7F,1979,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份，该弹 1976 年服役
+F-15C,美国空军,AIM-7M,1982,未查到,中,https://en.wikipedia.org/wiki/AIM-7_Sparrow,1982 为该弹服役年份。现行公开挂载已不列
+F-15C,美国空军,AIM-9L,1979,未查到,中,https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle,1979 为 F-15C 形成战斗力的年份
+F-15C,美国空军,AIM-9M,1983,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,
+F-15C,美国空军,AIM-9X,2003,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,2003 年 11 月形成初始作战能力
+F-15C,美国空军,AIM-9X Block II,2016,现役,高,https://www.airandspaceforces.com/weapons/aim-9/,2016 年 9 月形成初始作战能力
+F-15C,美国空军,AIM-120A,1991,未查到,高,https://www.airandspaceforces.com/weapons/aim-120/,1991 年 9 月由 F-15 中队首先装备。该页现役型号不列 A 型
+F-15C,美国空军,AIM-120B,1994,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,1994 为首批交付年份
+F-15C,美国空军,AIM-120C-5,2000,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2000 年 7 月开始交付。C 型首批 1996 年交付
+F-15C,美国空军,AIM-120C-7,2006,现役,中,https://www.designation-systems.net/dusrm/m-120.html,2006 年初开始列装
+F-15C,美国空军,AIM-120D,2015,现役,中,https://www.airandspaceforces.com/weapons/aim-120/,2015 年 7 月形成初始作战能力。适配表列 F-15C，没有找到 F-15C 挂 D 型的实拍

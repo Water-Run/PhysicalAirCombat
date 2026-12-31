@@ -27,6 +27,9 @@ SKIP = {"name", "form", "role", "player", "engine", "engine_count", "engines", "
 def tables(root):
     rows, faults = [], []
     for path in sorted((root/"data/traits").glob("*.csv")):
+        # Service years and sizes of weapons, checked by tests/armament_checks.cpp.
+        if path.name.startswith("armament-"):
+            continue
         with path.open(encoding="utf8", newline="") as source:
             reader = csv.reader(source)
             if next(reader, None) != HEADER:

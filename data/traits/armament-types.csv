@@ -1,0 +1,23 @@
+weapon,class,guidance,length_m,diameter_m,span_m,store,source,note
+AIM-7F,空空,半主动雷达,3.66,0.203,1.02,aim7,https://www.designation-systems.net/dusrm/m-7.html,程序里 aim7 按 AIM-7M 建模，本型借用
+AIM-7M,空空,半主动雷达,3.66,0.203,1.02,aim7,https://www.designation-systems.net/dusrm/m-7.html,
+AIM-9L,空空,红外,2.85,0.127,0.63,aim9l,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9M,空空,红外,2.85,0.127,0.63,aim9m,https://www.designation-systems.net/dusrm/m-9.html,翼展为尾翼
+AIM-9P-4,空空,红外,,0.127,,aim9p4,https://www.designation-systems.net/dusrm/m-9.html,该页没有单列 P-4 的长度与翼展
+AIM-9X,空空,红外成像,3.02,0.127,0.28,,https://www.designation-systems.net/dusrm/m-9.html,Block I。空军杂志写翼展 1.4 ft，两处不一致
+AIM-9X Block II,空空,红外成像，带数据链,3.02,0.127,,,https://www.airandspaceforces.com/weapons/aim-9/,长度 9.9 ft
+AIM-120A,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,aim120,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
+AIM-120B,空空,惯性、数据链加主动雷达,3.66,0.178,0.533,,https://www.designation-systems.net/dusrm/m-120.html,尾翼展 0.635 m
+AIM-120C-5,空空,惯性、数据链加主动雷达,3.66,0.178,0.447,,https://www.designation-systems.net/dusrm/m-120.html,翼面与尾翼展同为 0.447 m
+AIM-120C-7,空空,惯性、数据链加主动雷达,3.66,0.178,,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
+AIM-120D,空空,惯性、卫星、双向数据链加主动雷达,3.66,0.178,,,https://www.airandspaceforces.com/weapons/aim-120/,该页写 C、D 型翼展 1.5 ft
+天剑一型 TC-1,空空,红外,2.87,0.127,0.675,tc1,https://zh.wikipedia.org/wiki/天劍一型飛彈,
+天剑二型 TC-2,空空,惯性加主动雷达,3.593,0.19,,tc2,https://zh.wikipedia.org/wiki/天劍二型飛彈,英文条目写长 3.694 m、质量 184 kg，两处不一致
+天剑二型增程型 TC-2C,空空,惯性加主动雷达,,,,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到。可用滑轨发射
+天剑二 A 型 TC-2A,反辐射,被动雷达,,,,,https://zh.wikipedia.org/wiki/天劍二型飛彈,外形尺寸未查到
+万剑弹,空地,卫星、惯性加红外成像,3.5,0.61,1.5,,https://en.wikipedia.org/wiki/Wan_Chien,中文条目写长 4.5 至 5.0 m，两处不一致
+AGM-65B,空地,电视,2.49,0.305,0.719,,https://www.designation-systems.net/dusrm/m-65.html,
+Mk 82,炸弹,无制导,2.21,0.273,,,https://en.wikipedia.org/wiki/Mark_82_bomb,长度随尾翼组件不同
+Mk 84,炸弹,无制导,3.84,0.46,,,https://en.wikipedia.org/wiki/Mark_84_bomb,长度随尾翼组件不同
+雄风二型空射型,反舰,主动雷达加红外,,,,,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,只做过试验
+雄风三型空射型,反舰,未查到,,,,,https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html,试验中
