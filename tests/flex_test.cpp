@@ -29,7 +29,7 @@ void wing_box(){
     const auto level=measure(1.,0.,1.);
     const auto loaded=measure(3.,0.,1.);
     const auto idle=measure(1.,0.,0.);
-    const auto wet=measure(1.,.225*spec.fuel_capacity_kg,0.);
+    const auto wet=measure(1.,fuel_tanks(spec).tank[0].share*spec.fuel_capacity_kg,0.);
     const auto reverse=measure(-1.,0.,1.);
     const auto strain=[&](const WingFlex& w){return 1.5*.79*root.depth*w.bend_m/(span*span);};
     const double design=ElasticAirframe::design_moment(spec);
@@ -45,7 +45,7 @@ void wing_box(){
 void liner(){
     const auto& spec=airframe("B737-800");
     const auto& tip=spec.plan.ribs[spec.plan.count-1];
-    const double fuel=.225*spec.fuel_capacity_kg;
+    const double fuel=fuel_tanks(spec).tank[0].share*spec.fuel_capacity_kg;
     struct Sample {double bend,engine,height;};
     auto result=[&](double wing_kg,double total,double normal,bool release){
         FlightState f;

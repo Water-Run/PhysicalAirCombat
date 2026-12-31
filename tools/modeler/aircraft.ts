@@ -821,72 +821,13 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
 
 // The same installation coordinates are compiled into the simulation.
 // Dimensions and individual equipment housings are approximations.
-// The main cells are integral with the swept wing. Use the same span,
-// chord limits and local depth as the material grid for leaks. Split
-// the volume at the structural seam so the outer cell follows its wing.
-// Equipment-box coordinates locate the pick-ups, not the tank walls.
-function ngFuel(parts:T.Group[],p:Paints<any>,key:string,anchor:V) {
-  const plan=plans["B737-800"], wet=plan.wet_box, ribs=plan.ribs;
-  const seam=ribs[plan.division][0];
-  const ribAt=(x:number):Rib=>{
-    let j=1;while(j+1<ribs.length&&ribs[j][0]<x)j++;
-    const a=ribs[j-1],b=ribs[j],t=clamp((x-a[0])/(b[0]-a[0]));
-    const section=a.map((v,i)=>lerp(v,b[i],t)) as Rib;
-    section[0]=x;
-    section[4]*=wet.depth_fraction;
-    return section;
-  };
-  if(key==="tank3"){
-    // Centre wing box under the cabin floor. The aft face steps forward
-    // around the two wheel recesses. The outline is a visual fit.
-    const centre=group(parts[0],key);
-    centre.userData.internals=true;
-    for(const side of [-1,1]){
-      const rows:Rib[]=[[0,-1.93,.858,-.934,.83],[1.46,-1.913,.858,-.934,.81],
-        [1.918,-1.74,.89,-.831,.55],[wet.inner_m-.018,-1.487,.911,-.739,.466]];
-      for(let i=0;i<rows.length-1;i++){
-        const a=rows[i],b=rows[i+1];
-        const ring=(r:Rib):V[]=>[[side*r[0],r[3]-r[4]*.5,r[1]],[side*r[0],r[3]-r[4]*.5,r[2]],
-          [side*r[0],r[3]+r[4]*.5,r[2]],[side*r[0],r[3]+r[4]*.5,r[1]]];
-        const A=ring(a),B=ring(b);
-        for(let j=0;j<4;j++){
-          const h=(j+1)%4;
-          quad(centre,p.harness,side>0?[A[j],B[j],B[h],A[h]]:[A[h],B[h],B[j],A[j]]);
-        }
-        if(i===rows.length-2)quad(centre,p.frame,side>0?[B[3],B[2],B[1],B[0]]:[B[0],B[1],B[2],B[3]]);
-      }
-    }
-    return;
-  }
-  const side=Math.sign(anchor[0]);
-  for(let outer=0;outer<2;outer++){
-    const start=outer?seam:wet.inner_m,end=outer?wet.outer_m:seam;
-    if(end<=start)continue;
-    const cell=group(parts[(side<0?3:4)+2*outer],outer?key+" outer":key);
-    cell.userData.internals=true;
-    const bounds={front:wet.front,rear:wet.back,pivot:[0,0,0] as V,uvScale:fleet["B737-800"].span_m*.5};
-    const stations=[start,...ribs.map(r=>r[0]).filter(x=>x>start&&x<end),end];
-    foil(cell,p.harness,stations.map(ribAt),side,bounds);
-    const count=Math.ceil((end-start)/1.06);
-    for(let k=1;k<count;k++){
-      const x=lerp(start,end,k/count);
-      const plates=[ribAt(x-.012),ribAt(x+.012)];
-      for(const row of plates)row[4]+=.012;
-      foil(cell,p.frame,plates,side,bounds);
-    }
-  }
-}
-
 export function equipment(parts:T.Group[],p:Paints<any>,id:AircraftId|"F-15C"|"J-12"|"F-5A"|"B737-800") {
   const fit=installations[id as keyof typeof installations];
   if(!fit)return;
   for(const row of fit) {
     const [key,carrier,position,size]=row as [string,number,V,V];
     const [w,h,d]=size;
-    if(id==="B737-800" && key.startsWith("tank")){
-      ngFuel(parts,p,key,position);
-      continue;
-    }
+    if(key.startsWith("tank"))continue;
     const unit=group(parts[carrier],key,position);
     unit.userData.internals=true;
     if(key==="radar"){
@@ -920,14 +861,6 @@ export function equipment(parts:T.Group[],p:Paints<any>,id:AircraftId|"F-15C"|"J
       rod(optic,p.black,[0,0,-.047],[0,0,-.172],w*.68,w*.52,24);
       disc(optic,p.chrome,[0,0,-.173],w*.419).rotation.y=Math.PI;
       rod(unit,p.steel,[-w,0,0],[w,0,0],.021);
-    }else if(key.startsWith("tank")){
-      box(unit,p.harness,[0,0,0],[w*1.98,h*1.91,d*1.985],Math.min(h*.52,.069));
-      for(let j=-2;j<3;++j)
-        box(unit,p.frame,[0,0,d*j*.393],[2*w,1.98*h,.018],.006);
-      const sign=Math.sign(position[0]);
-      const pickup:V=[-w*.53*sign,-h*.91,d*.018];
-      rod(unit,p.darkMetal,pickup,[pickup[0],0,pickup[2]],.052);
-      line(unit,p.chrome,[pickup,[pickup[0],0,-d*.64],[-sign*w*1.13,0,-d*.7]],.013,6,4);
     }else if(key.startsWith("hydraulic")){
       // The F-5A casing tapers below the rear constant-chord hinge.
       rod(unit,p.steel,[0,0,-d],[0,0,d*.66],h*.86,h*(id==="F-5A"?.565:.86));

@@ -546,7 +546,8 @@ private:
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
-    void route_wet_box(int side);
+    void route_wet_box(int side,const FuelBay& box);
+    void route_body_tank();
     void module(int id,int parent,Vec center,Vec half,double installed_kg=0.);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);

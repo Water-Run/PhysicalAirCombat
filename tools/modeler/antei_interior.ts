@@ -342,44 +342,20 @@ function hullFrames(parts:T.Group[],rows:Station[],p:AnteiFinish){
   }
 }
 
-function wingFuel(g:T.Group,p:AnteiFinish,anchor:V){
-  const {ribs,wet_box:wet}=spec.plan;
-  const section=(x:number):Rib=>{
-    let k=1;while(k<ribs.length-1&&ribs[k][0]<x)k++;
-    const a=ribs[k-1],b=ribs[k],t=(x-a[0])/(b[0]-a[0]);
-    const rib=a.map((v,j)=>lerp(v,b[j],t)) as Rib;
-    rib[4]*=wet.depth_fraction;
-    return rib;
-  };
-  const side=Math.sign(anchor[0]);
-  const span=[wet.inner_m,...ribs.map(r=>r[0]).filter(x=>x>wet.inner_m&&x<wet.outer_m),wet.outer_m];
-  const boundary={front:wet.front,rear:wet.back,pivot:anchor,uvScale:spec.span_m*.5};
-  foil(g,p.zinc,span.map(section),side,boundary);
-  for(let j=1;j<5;j++){
-    const x=lerp(wet.inner_m,wet.outer_m,j/5);
-    const plates=[section(x-.017),section(x+.017)];
-    for(const row of plates)row[4]+=.028;
-    foil(g,p.bare,plates,side,boundary);
-  }
-}
-
 export function interior(parts:T.Group[],rows:Station[],p:AnteiFinish){
   flightDeck(parts[1],p);
   cargoBay(parts,p);hullFrames(parts,rows,p);
   for(const [name,carrier,center,half] of installations["An-22"]){
     const id=carrier as number,label=name as string;
+    if(label.startsWith("tank"))continue;
     const g=group(parts[id],label,center as V);
     g.userData.internals=true;
     const [x,y,z]=half as V;
-    if(label==="tank1"||label==="tank2"){
-      // The pickup has a local installation box. The integral wing
-      // volume itself follows the wet spar limits, taper and anhedral.
-      wingFuel(g,p,center as V);
-    }else if(label.startsWith("generator")){
+    if(label.startsWith("generator")){
       rod(g,p.steel,[0,0,-z],[0,0,z],x,y,17);
       for(const t of [-.72,0,.72])ring(g,p.brass,[0,0,z*t],x,.011,17);
     }else{
-      box(g,label.startsWith("tank")?p.zinc:p.wall,[0,0,0],[2*x,2*y,2*z],.034);
+      box(g,p.wall,[0,0,0],[2*x,2*y,2*z],.034);
       for(const s of [-1,1])box(g,p.bare,[s*.69*x,0,0],[.027,2*y+.018,2*z+.016]);
     }
   }

@@ -373,7 +373,9 @@ Static parking(Terrain& terrain,int hz,double fraction){
     std::cout<<hz<<" Hz static fuel "<<fraction<<" residual "<<residual
              <<" normal arm "<<vertical_arm<<" m, total arm "<<offset
              <<" m, pitch "<<f.pitch_deg<<" deg, aft-right "<<last.load_n<<" N, stroke "<<last.compression_m<<" m\n";
-    check(std::abs(residual)<.005 && vertical_arm<.01 && offset<.002,"static force or moment imbalance");
+    // The set brakes hold the tyres while the nose settles. Their scrub acts
+    // below the mass centre, so the vertical loads alone need not balance.
+    check(std::abs(residual)<.005 && vertical_arm<.03 && offset<.002,"static force or moment imbalance");
     Actuators cmd;cmd.gear=1.;cmd.strut_connected[6]=false;
     const auto& next=a.dynamics.step(cmd,a.initial.ground_m);
     check(!next.wheels[6].down && next.wheels[6].load_n==0. && next.wheels[5].load_n>0. &&

@@ -8,6 +8,7 @@ are game model estimates. See docs/flight-model.md for the calibration plan.
 import argparse
 import math
 import fleet
+import fuel_tanks
 import gear as landing_gear
 import shaft_power
 from collections import defaultdict
@@ -184,7 +185,8 @@ def mass_stations(name, a):
     return positions
 
 
-def airframe(name, a, legs=None):
+def airframe(name, a, legs=None, tanks=None):
+    tanks = tanks or fuel_tanks.layout(name,a)
     root = ET.Element("fdm_config", name=name, version="2.0", release="ALPHA")
     header = child(root, "fileheader")
     child(header, "author", "AirCombat")
@@ -197,14 +199,14 @@ def airframe(name, a, legs=None):
     # The skin, stores, engines and gear share the model origin. The empty
     # mass centre and the reference of the moment table may lie elsewhere.
     centre = a.get("mass_x_m",0.)
-    loc(m, (a.get("aero_x_m",centre), 0, 0), name="AERORP")
+    loc(m, (0, 0, 0), name="AERORP")
     loc(m, a["eye_m"], name="EYEPOINT")
     loc(m, (0, 0, 0), name="VRP")
     balance = child(root, "mass_balance")
     for label, inertia in zip(("ixx", "iyy", "izz"), a["inertia_kg_m2"]):
         child(balance, label, inertia * FT * LBF, "SLUG*FT2")
     child(balance, "emptywt", a["mass_empty_equipped_kg"] * LB, "LBS")
-    loc(balance, (centre, 0, 0), name="CG")
+    loc(balance, (centre, 0, a.get("mass_y_m",0.)), name="CG")
     # Independent station masses. Outer stations affect roll inertia more
     # strongly per kilogram and keep their own moment arm after a release.
     for i,(x,y,z) in enumerate(mass_stations(name,a)):
@@ -214,6 +216,7 @@ def airframe(name, a, legs=None):
 
     height, nose, main, track = a["contact_m"]
     gear = child(root, "ground_reactions")
+    rest = fuel_tanks.reference_centre(a,tanks)
     compression=a["reference_compression_m"]
     offset=a.get("nose_offset_m",0.)
     assert 0.<compression<.5*height
@@ -225,7 +228,7 @@ def airframe(name, a, legs=None):
         contacts = []
         for index,side in enumerate([0, -1, 1]):
             # A port nose contact carries part of the port-side weight.
-            share = (.5*(centre-nose-side*offset*(main-centre)/track) if side else main-centre)/(main-nose)
+            share = (.5*(rest-nose-side*offset*(main-rest)/track) if side else main-rest)/(main-nose)
             raised = a.get("leg_clearance_m",(0.,0.,0.))[index]
             point = (main if side else nose, side*track if side else offset, raised-height)
             contacts.append((["Nose", "Left", "Right"][index],point,share,0 if side else 31,
@@ -259,17 +262,16 @@ def airframe(name, a, legs=None):
         for axis in "xyz":
             child(orient, axis, a.get("engine_pitch_deg", 0) if axis == "y" else 0)
         if shaft:child(thrust,"sense",unit["sense"])
-    for i,side in enumerate([-1, 1, 0]):
+    for i in range(3):
         tank = child(prop, "tank", type="FUEL", number=str(i))
-        if "fuel_centers" in a:
-            x,y,z=a["fuel_centers"][i]
-            loc(tank,(z,x,y))
-        else:
-            loc(tank, (.11 if side else -.09, side*a["span_m"]*.171, -.024))
-        capacity = a["fuel_capacity_kg"] * (.225 if side else .55) * LB
-        child(tank, "capacity", capacity, "LBS")
+        store=tanks["tanks"][i]
+        x,y,z=store["center"]
+        loc(tank,(z,x,y))
+        capacity=a["fuel_capacity_kg"]*store["share"]*LB
+        # JSBSim refuses an empty tank. A gram stands for a wing without fuel.
+        child(tank, "capacity", max(capacity, .002), "LBS")
         child(tank, "contents", capacity * .75, "LBS")
-        child(tank, "priority", 1 if side else 2)
+        child(tank, "priority", store["order"])
     systems = child(root, "flight_control", name="AirCombat actuators")
     for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale","gear-out"):
         child(systems, "property", "ac/"+key, value="1")
@@ -503,10 +505,6 @@ def generate():
     profiles,engines=fleet.generate(profiles,engines)
     validate_service(profiles)
     installed=json.loads((DATA/"installations.json").read_text("utf-8"))
-    for name,a in profiles.items():
-        if a["engines"][0].get("paired") or name=="Su-15TM":
-            tanks={key:pos for key,_,pos,_ in installed[name] if key.startswith("tank")}
-            a["fuel_centers"]=[tanks["tank"+str(k)] for k in [1,2,3]]
     supports={}
     for gear_file in (DATA/"gear").glob("*.json"):
         gear=json.loads(gear_file.read_text("utf8"))
@@ -519,6 +517,14 @@ def generate():
             profiles[gear_file.stem]["leg_clearance_m"]=[r["clearance_m"] for r in records]
         elif records[0]["axle"][0]:
             profiles[gear_file.stem]["nose_offset_m"]=records[0]["axle"][0]
+    tanks={}
+    for name,a in profiles.items():
+        tanks[name]=fuel_tanks.layout(name,a)
+        centre,height=fuel_tanks.empty_centre(a,tanks[name])
+        if centre or height:
+            # The moment table keeps its reference on the model origin.
+            a["mass_x_m"],a["mass_y_m"]=round(centre,5),round(height,5)
+    yield ROOT/"src/aircraft/tanks.inc",fuel_tanks.source(tanks,val)
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
     blade=json.loads((DATA/"av90.json").read_text("utf8"))
     intervals=(0,3,7,10,12)
@@ -562,7 +568,7 @@ def generate():
             definition=engine(name,spec)
         yield MODEL / "engine" / (name + ".xml"), xml(definition)
     for name, spec in profiles.items():
-        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name)))
+        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name), tanks[name]))
 
     weights = json.loads((DATA/"design-weights.json").read_text("utf8"))["aircraft"]
     assert set(weights) <= set(profiles)
@@ -602,21 +608,12 @@ def generate():
             # Ground deflection is relative to the fuselage datum. Calibrate
             # root moment per metre of primary tip displacement in SI.
             sag=wing["full_wing_fuel_sag_m"]
-            tank_arm=a["span_m"]*.171-wing["ribs"][0][0]
+            store=tanks[name]["tanks"][1]
+            tank_arm=store["center"][0]-wing["ribs"][0][0]
             assert sag>0. and tank_arm>0.
-            plan+=", "+val(.225*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
-        if "wet_box" in wing:
-            box=wing["wet_box"]
-            x0,x1=box["inner_m"],box["outer_m"]
-            u0,u1,k=box["front"],box["back"],box["depth_fraction"]
-            assert wing["ribs"][0][0] <= x0 < x1 <= wing["ribs"][-1][0]
-            assert 0. < u0 < u1 < wing["hinge"] and 0. < k <= 1.
-            if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
-            plan+=", {"+", ".join(map(val,(x0,x1,u0,u1,k)))+"}"
+            plan+=", "+val(store["share"]*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
         if "panel_support" in wing:
-            if "wet_box" not in wing:
-                if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
-                plan+=", {}"
+            if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
             for skin in ("hull","wing"):
                 gauge_mm,width_mm,framed=wing["panel_support"][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
@@ -689,13 +686,13 @@ def generate():
             blank=[0,.112,0,3,0,"{}","false","false",0]
             fit+=blank[len(fit):]
             fit+=[val(full),val(dry)]
-        if a.get("mass_x_m"):
+        if "mass_x_m" in a:
             blank=[0,.112,0,3,0,"{}","false","false",0,0,0]
             fit+=blank[len(fit):]
-            fit.append(val(a["mass_x_m"]))
+            fit+=[val(a["mass_x_m"]),val(a.get("mass_y_m",0.))]
         if "strut_stroke_m" in a:
             assert len(a["strut_stroke_m"])==2 and not any("oleo" in leg for leg in supports.get(name,()))
-            blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0]
+            blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0]
             fit+=blank[len(fit):]
             fit+=map(val,a["strut_stroke_m"])
         if not fit[0] and len(fit)==1:fit=[]
@@ -733,12 +730,17 @@ def generate():
     yield ROOT/"src/aircraft/catalogue.inc","\n".join(ids)+"\n"
     for name,a in profiles.items():
         a["stations"]=racks(name,a)
-    yield DATA/"fleet.json",json.dumps(profiles,ensure_ascii=False,indent=2)+"\n"
+    # The empty mass centre follows from the tanks. It is not a trait of the table.
+    table={name:{k:v for k,v in a.items() if k not in ("mass_x_m","mass_y_m")} for name,a in profiles.items()}
+    yield DATA/"fleet.json",json.dumps(table,ensure_ascii=False,indent=2)+"\n"
 
     kit=["// SPDX-License-Identifier: GPL-3.0-or-later",
          "// Generated by tools/aircraft.py from the modeler's installation layout."]
     for model,items in installed.items():
         known=set()
+        placed={"tank"+str(i+1):p for i,p in enumerate(tanks[model]["pumps"]) if p}
+        listed={row[0]:row[1:] for row in items if row[0].startswith("tank")}
+        assert not listed or listed==placed,model+": run tools/tank_bays.py adopt"
         for key,part,center,half in items:
             assert model in profiles and part>=0 and key not in known
             assert len(center)==len(half)==3 and all(x>0 for x in half)

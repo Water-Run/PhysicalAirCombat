@@ -87,7 +87,9 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         }
         run.integral+=depth*fixed_dt;
         if(depth>.10)++run.deep;
-        if(run.peak>0.)run.up=std::max(run.up,f.climb_mps-split);
+        // The sum goes stale as the remnant tumbles on, so it may only lower
+        // the reading. A remnant that still descends has not been thrown up.
+        if(run.peak>0.)run.up=std::max(run.up,std::min(f.climb_mps,f.climb_mps-split));
     }
     return run;
 }

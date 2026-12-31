@@ -1288,9 +1288,9 @@ void Structure::prune_span(int side,bool reload){
 // A through-tear removes both facing sheets of a wet bay. Track only
 // intersections with the actual fuel box. The pressure work that tore the
 // sheets has already been charged by crush(), not by the fuel network.
-void Structure::route_wet_box(int side){
+void Structure::route_wet_box(int side,const FuelBay& box){
+    const int tank=box.tank==2?2:side;
     const auto& plan=spec_.plan;
-    const auto& box=plan.wet;
     const auto& skin=lifting_[side];
     if(!skin.pierced && !parts_[WingL+side].detached)return;
     // Each rib bay is a baffle. All bays still draw from one recorded tank
@@ -1312,7 +1312,7 @@ void Structure::route_wet_box(int side){
             // At a broken transverse spar only the inboard cross section
             // can drain. Do not count the absent downstream walls.
             const double flow_area=4.*half.y*half.z;
-            effects_.apertures.push_back({side,{(side?-1.:1.)*half.x,-.5*half.y,0.},
+            effects_.apertures.push_back({tank,{(side?-1.:1.)*half.x,-.5*half.y,0.},
                                            flow_area*.5,centre,half});
             break;
         }
@@ -1331,7 +1331,7 @@ void Structure::route_wet_box(int side){
         // Effective flow cannot exceed the supply cross-section of the bay.
         const double clear=std::min(area,4.*half.y*half.z);
         for(double surface:{-1.,1.})
-            effects_.apertures.push_back({side,{0.,surface*half.y,moment/area},clear,centre,half});
+            effects_.apertures.push_back({tank,{0.,surface*half.y,moment/area},clear,centre,half});
     }
 }
 

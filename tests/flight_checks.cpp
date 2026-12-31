@@ -209,7 +209,8 @@ void asymmetry(Start start){
     require(!r.s.engines[0].running && r.s.engines[1].running &&
             r.s.engines[1].thrust_n>10000 && r.s.heading_deg<90,"single engine yaw");
     const double fuel=r.s.fuel_kg;
-    r.fault.leak_kg_s[0]=4;
+    // The F-5E has no fuel in the wings.
+    r.fault.leak_kg_s[r.s.tanks_kg[0]>0.?0:2]=4;
     r.fault.hydro_health[0]=0;
     r.fault.engine_health[1]=0;
     r.tick(2*120);

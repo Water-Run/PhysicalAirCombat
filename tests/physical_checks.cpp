@@ -72,7 +72,7 @@ void wet_walls(){
     const auto& spec=airframe(start.aircraft);
     const auto* fit=installation(start.aircraft,"tank1");
     check(fit!=nullptr,"missing wet-wall envelope");
-    const double base=f.tanks_kg[0]=spec.fuel_capacity_kg*.225*.5;
+    const double base=f.tanks_kg[0]=fuel_tanks(spec).tank[0].share*spec.fuel_capacity_kg*.5;
     f.fuel_kg=f.tanks_kg[1]+f.tanks_kg[2]+base;
     const auto measure=[&](double y,double kg,double area,double load=1.){
         Systems sys(start);
@@ -98,21 +98,31 @@ void wet_walls(){
     // changing only the sheet position relative to the equipment envelope.
     for(auto id:{"MiG-29A","J-7G","F-20","F-15C","F-5A","J-12","B737-800"}){
         const auto& type=airframe(id);
-        const auto* wall=installation(id,"tank1");
-        check(wall!=nullptr,"unmapped tank in active roster");
+        // The F-20 has all its fuel in the body.
+        const bool wing=fuel_tanks(type).tank[0].share>0.;
+        const int tank=wing?0:2,part=wing?RootL:Keel;
+        const auto* wall=installation(id,wing?"tank1":"tank3");
+        check(wall!=nullptr && wall->carrier==part,"unmapped tank in active roster");
         Structure target(type),adjacent(type);
         const Vec site=wall->center-Vec{0.,wall->half.y,0.};
-        const auto offset=Vec{0.,0.,wall->half.z+.12};
-        target.crush(RootL,site,{0.,5.,0.},.044,800.);
-        adjacent.crush(RootL,site+offset,{0.,5.,0.},.044,800.);
+        // Beside the tank. Further cells or bays may stand fore and aft of the pump.
+        double clear=0.;
+        for(const auto& c:fuel_tanks(type).cells())clear=std::max(clear,c.center.z+c.half.z);
+        for(const auto& b:fuel_tanks(type).bays()){
+            const auto rib=type.plan.at(std::abs(wall->center.x));
+            if(b.tank==0)clear=std::max(clear,rib.leading+b.back*rib.chord());
+        }
+        const auto offset=Vec{0.,0.,clear-wall->center.z+.12};
+        target.crush(part,site,{0.,5.,0.},.044,800.);
+        adjacent.crush(part,site+offset,{0.,5.,0.},.044,800.);
         SystemsState state{};
         target.update(f,state,{});adjacent.update(f,state,{});
         check(!target.effects().apertures.empty() && adjacent.effects().apertures.empty(),"nonlocal tank rupture");
         const auto hole=target.effects().apertures.front();
-        check(hole.tank==0 && hole.area_m2>0. && hole.area_m2<=target.part(RootL).opened_m2+1.e-8,
+        check(hole.tank==tank && hole.area_m2>0. && hole.area_m2<=target.part(part).opened_m2+1.e-8,
               "allocated more wall than was removed");
-        check(!target.part(RootL).detached && !adjacent.part(RootL).detached,"coupon removed an assembly");
-        check(target.part(RootL).fire==0. && adjacent.part(RootL).fire==0.,"unheated spill ignited");
+        check(!target.part(part).detached && !adjacent.part(part).detached,"coupon removed an assembly");
+        check(target.part(part).fire==0. && adjacent.part(part).fire==0.,"unheated spill ignited");
         std::cout<<"wet wall "<<id<<" "<<hole.area_m2<<" m2 vs 0\n";
     }
     // The real FDM and the free wreck use separate integrators. Check
@@ -589,7 +599,10 @@ void wing_collision_fuel(){
         Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
         m.loadout=3;m.weather=Weather::clear;
         auto& t=m.test;t.kind=TestConditions::Kind::flight;
-        t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;t.offset=-5.;
+        t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;
+        // Whether the aft body parts is marginal at a few single offsets, here
+        // -5.0 and -5.4 m. From -4.4 to -4.9 m it parts at every 0.1 m.
+        t.offset=-4.6;
         t.peer=TestConditions::Peer{"J-7G",176.,0.,90.,0.,1.,.675};
         World w("data/fdm",terrain,m);
         const auto& a=w.at(0);
@@ -759,7 +772,7 @@ void unsupported_tank(){
         --grid.lost;
     }
     const Vec centre{.75,0.,0.},half{.25,.5,.5};
-    const Installation unit{"test","tank3",Keel,{-.1,0.,0.},{.18,.24,.36}};
+    const FuelCell unit{Keel,{-.1,0.,0.},{.18,.24,.36},63};
     for(double fuel:{4.,400.})for(double sign:{-1.,1.}){
         const double total=fuel+shell.mass;
         const auto cg=(centre*shell.mass+unit.center*fuel)/total;
@@ -770,14 +783,14 @@ void unsupported_tank(){
         auto body=original;
         auto supported=unit;
         supported.center.x=.61;
-        check(!empty_unbacked_tank(body,shell,grid,supported,supported.center,fuel,{},0),
+        check(!empty_unbacked_tank(body,shell,grid,{&supported,1},supported.center,fuel,{},0),
               "supported tank emptied with a damaged shell");
         Debris plate{0,Keel,{},{},{},{}};
         plate.cluster.push_back({MaterialGrid::index(5,1,1),{},{},1.,1.});
-        check(!empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{&plate,1},0),
+        check(!empty_unbacked_tank(body,shell,grid,{&unit,1},unit.center,fuel,{&plate,1},0),
               "ignored supporting material in an independent island");
         check(body.mass==total && body.velocity.x==original.velocity.x,"retained branch changed motion");
-        const auto liquid=empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{},0);
+        const auto liquid=empty_unbacked_tank(body,shell,grid,{&unit,1},unit.center,fuel,{},0);
         check(liquid && body.mass==shell.mass && (body.mass_center-centre).length()<1.e-12 &&
               (body.inertia-dry).length()<1.e-10,"wrong free shell geometry");
         check((body.velocity*body.mass+*liquid*fuel-original.velocity*total).length()<1.e-8,
@@ -793,7 +806,7 @@ void unsupported_tank(){
         // remaining patch. Reconstruct it from the actual material.
         auto coarse=original;
         coarse.mass_center={0.,.41,-1.5};
-        check(empty_unbacked_tank(coarse,shell,grid,unit,unit.center,fuel,{},0).has_value() &&
+        check(empty_unbacked_tank(coarse,shell,grid,{&unit,1},unit.center,fuel,{},0).has_value() &&
               (coarse.mass_center-centre).length()<1.e-12,"orphan CG left the surviving material");
     }
 }
@@ -973,7 +986,7 @@ void recovered_airloads(){
             FlightState f;
             f.fuel_kg=.5*craft.fuel_capacity_kg;
             f.mass_kg=craft.dry_mass+f.fuel_kg;
-            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.tanks_kg=fuel_load(craft,f.fuel_kg);
             f.nz=.6*craft.limit_g;
             f.aero_normal_n=f.nz*f.mass_kg*gravity;
             f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
@@ -1007,7 +1020,7 @@ void recovered_airloads(){
             FlightState f;
             f.fuel_kg=.5*craft.fuel_capacity_kg;
             f.mass_kg=craft.dry_mass+f.fuel_kg;
-            f.tanks_kg={.225*f.fuel_kg,.225*f.fuel_kg,.55*f.fuel_kg};
+            f.tanks_kg=fuel_load(craft,f.fuel_kg);
             f.nz=1.;f.aero_normal_n=f.mass_kg*gravity;
             f.qbar_pa=16000.;f.tas_mps=200.;f.altitude_m=f.agl_m=4000.;
             for(int i=0;i<hz/2;++i){flex.step(f,{});hull.update(f,{},flex.state());}

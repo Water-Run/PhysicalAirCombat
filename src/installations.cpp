@@ -4,6 +4,8 @@
 #include <cmath>
 #include <random>
 #include <numbers>
+#include <stdexcept>
+#include <string>
 
 namespace aircombat {
 namespace {
@@ -20,9 +22,8 @@ double quadrant(double x,double y,double radius){
     return std::copysign(flat*b+area(a)-area(flat),x*y);
 }
 
-TankAperture wet_wall(const Installation& fit,int tank,const Structure::Opening& cut){
-    const auto d=cut.center-fit.center;
-    const auto half=fit.half;
+TankAperture wet_wall(Vec center,Vec half,int tank,const Structure::Opening& cut,unsigned walls=~0u){
+    const auto d=cut.center-center;
     const double h[]{half.x,half.y,half.z};
     const double p[]{d.x,d.y,d.z};
     TankAperture result{tank,{},0.};
@@ -30,7 +31,7 @@ TankAperture wet_wall(const Installation& fit,int tank,const Structure::Opening&
     // material cannot be charged twice where faces meet at a corner.
     for(int i=0;i<3;++i){
         const double gap=std::abs(p[i])-h[i];
-        if(std::abs(gap)>=cut.radius)continue;
+        if(std::abs(gap)>=cut.radius || !(walls>>(2*i+(p[i]>0.)) & 1u))continue;
         const double r=std::sqrt(cut.radius*cut.radius-gap*gap);
         const int j=(i+1)%3,k=(i+2)%3;
         if(std::abs(p[j])>=h[j]+r || std::abs(p[k])>=h[k]+r)continue;
@@ -50,6 +51,46 @@ TankAperture wet_wall(const Installation& fit,int tank,const Structure::Opening&
 constexpr Installation catalog[]={
 #include "aircraft/installations.inc"
 };
+#include "aircraft/tanks.inc"
+}
+std::span<const FuelCell> FuelTanks::cells() const {
+    return {aircombat::cells+first,std::size_t(count)};
+}
+std::span<const FuelBay> FuelTanks::bays() const {
+    return {aircombat::bays+first_bay,std::size_t(bay_count)};
+}
+std::array<double,3> FuelTanks::fill(double fraction) const {
+    fraction=saturate(fraction);
+    std::array<double,3> level{};
+    double left=fraction;
+    for(int order=3;order>0;--order){
+        double room=0.;
+        for(const auto& t:tank)if(t.order==order)room+=t.share;
+        if(room<=0.)continue;
+        const double used=std::min(left,room);
+        for(int i=0;i<3;++i)if(tank[i].order==order && tank[i].share>0.)level[i]=saturate(used/room);
+        left-=used;
+    }
+    return level;
+}
+const FuelTanks& fuel_tanks(const Airframe& spec){
+    for(const auto& entry:layouts)if(entry.model==spec.id)return entry;
+    throw std::invalid_argument("Missing fuel tanks: "+std::string(spec.id));
+}
+std::array<double,3> fuel_load(const Airframe& spec,double fuel_kg){
+    const auto& tanks=fuel_tanks(spec);
+    const auto& t=tanks.tank;
+    const auto level=tanks.fill(fuel_kg/spec.fuel_capacity_kg);
+    std::array<double,3> kg;
+    for(int i=0;i<3;++i)kg[i]=level[i]*t[i].share*spec.fuel_capacity_kg;
+    return kg;
+}
+double loaded_center(const Airframe& spec,double fuel_kg){
+    const auto& tanks=fuel_tanks(spec);
+    const auto kg=fuel_load(spec,fuel_kg);
+    double moment=spec.dry_mass*spec.mass_x_m;
+    for(int i=0;i<3;++i)moment+=kg[i]*tanks.tank[i].center.z;
+    return moment/(spec.dry_mass+fuel_kg);
 }
 const Installation* installation(std::string_view aircraft,std::string_view name){
     for(const auto& i:catalog)if(i.model==aircraft && i.key==name)return &i;
@@ -208,6 +249,25 @@ void Structure::age_equipment(const FlightState&) {
     }
 }
 
+// The body tank fills its cells in the hull and, on a wing with a centre
+// tank, the root bays of the wing box. Each cell keeps its own level.
+void Structure::route_body_tank(){
+    const auto& tanks=fuel_tanks(spec_);
+    for(const auto& bay:tanks.bays())if(bay.tank==2)for(int side=0;side<2;++side)
+        if(!parts_[RootL+side].detached)route_wet_box(side,bay);
+    for(const auto& cell:tanks.cells()){
+        if(parts_[cell.carrier].detached)continue;
+        for(const auto& cut:openings_[cell.carrier]){
+            auto port=wet_wall(cell.center,cell.half,2,cut,cell.walls);
+            if(port.area_m2<=0.)continue;
+            port.bay_center=cell.center;
+            port.bay_half=cell.half;
+            port.connected=true;
+            effects_.apertures.push_back(port);
+        }
+    }
+}
+
 void Structure::route_equipment(){
     if(!terminal_){
         // The pump sees a single equivalent feed section. A detached
@@ -239,14 +299,17 @@ void Structure::route_equipment(){
             // Feed hardware and an open wall fail independently. The
             // lumped structural leak is only for airframes without a fit.
             effects_.leak_kg_s[tank]=0.;
-            if(terminal_ || parts_[fit.carrier].detached)continue;
-            if(tank<2 && spec_.plan.wet.outer>0.){
-                const auto old=effects_.apertures.size();
-                route_wet_box(tank);
-                if(effects_.apertures.size()>old)continue;
+            if(terminal_)continue;
+            if(tank==2){
+                route_body_tank();
+                continue;
             }
+            if(parts_[fit.carrier].detached)continue;
+            const auto old=effects_.apertures.size();
+            for(const auto& bay:fuel_tanks(spec_).bays())if(bay.tank==0)route_wet_box(tank,bay);
+            if(effects_.apertures.size()>old)continue;
             for(const auto& cut:openings_[fit.carrier]){
-                auto port=wet_wall(fit,tank,cut);
+                auto port=wet_wall(fit.center,fit.half,tank,cut);
                 if(port.area_m2>0.)effects_.apertures.push_back(port);
             }
         }

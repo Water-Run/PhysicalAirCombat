@@ -41,7 +41,7 @@ void published(){
     // 26.5%. Figure 2-9-0-991-011 puts the main wheels at 58.4%. The front door is
     // over the nose wheel. Read to a centimetre.
     const auto& a=airframe("A320-214");
-    const double reference=a.dry_mass+.75*a.fuel_capacity_kg,ordinary=a.nose_load(a.mass_x_m);
+    const double reference=a.dry_mass+.75*a.fuel_capacity_kg,ordinary=a.nose_load(loaded_center(a,.75*a.fuel_capacity_kg));
     const auto nose=[&](double kg,double chord){
         const double share=(.584-chord)*4.1935/12.6915;
         return strut(a,0).settled(kg*share/(reference*ordinary));

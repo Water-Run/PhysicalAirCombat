@@ -163,6 +163,7 @@ export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],rib
   for(const z of [2.738,2.987,3.197,4.211,4.432])disk(engine,p,z,.374,false);
   for(const [name,part,at,half] of installations["J-10A"]){
     const key=String(name),where=at as V,extent=half as V;
+    if(key.startsWith("tank"))continue;
     const holder=group(inner(Number(part)),key,where);
     if(key==="radar"){
       const scan=group(holder,"antenna");
@@ -171,14 +172,13 @@ export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],rib
       for(const radius of [.072,.148,.25])ring(scan,p.frame,[0,0,-.079],radius,.005,36);
       continue;
     }
-    const fluid=key.startsWith("tank");
-    box(holder,fluid?p.olive:key.startsWith("hydraulic")?p.brass:p.frame,[0,0,0],
+    box(holder,key.startsWith("hydraulic")?p.brass:p.frame,[0,0,0],
       extent.map(x=>2.*x) as V,Math.min(.025,extent[1]*.4));
     for(const side of [-1,1]){
-      box(holder,fluid?p.wall:p.dark,[side*extent[0]*.695,0,0],
+      box(holder,p.dark,[side*extent[0]*.695,0,0],
         [Math.min(.023,extent[0]*.14),2.*extent[1]+.005,2.*extent[2]+.003]);
     }
-    if(!fluid)for(let i=0;i<4;i++){
+    for(let i=0;i<4;i++){
       bulb(holder,p.chrome,[-extent[0]*.7,extent[1]-.003,extent[2]*(.7-i*.4)],[.006,.006,.006],8);
     }
   }

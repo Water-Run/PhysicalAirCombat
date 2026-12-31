@@ -31,6 +31,8 @@ struct TankAperture {
     // A baffled wing bay has its own local level and exit location.
     // Empty extents retain the original single-cell model.
     Vec bay_center{},bay_half{};
+    // Cell of the body tank, which shares one liquid level with the others.
+    bool connected=false;
 };
 
 struct DamageEffects {
@@ -232,7 +234,6 @@ private:
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;
-    std::array<const Installation*,3> fit_{};
     SystemsState state_;
     double pitch_integral_ = 0;
     double rudder_compensation_ = 0;
