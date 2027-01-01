@@ -12,7 +12,18 @@
 
 ### 在新设备上开工
 
-1. `git clone` 后按 [README](../README.md) 编译。仓库含城市数据，约 4 GB。
+1. 最稳的办法是把原设备的整个仓库目录拷过来（约 6.3 GB，含 `.git` 和私有的 `local/`），再运行 `git sparse-checkout disable` 补出城市数据。
+   从 GitHub 直接克隆约 4 GB，试过两次都在下载城市数据时断线。只能克隆时先取代码，再反复运行最后一行直到不报错：
+
+```
+git clone --filter=blob:none --no-checkout https://github.com/Water-Run/PhysicalAirCombat.git
+cd PhysicalAirCombat
+git sparse-checkout set --no-cone '/*' '!/data/city/'
+git checkout main
+git sparse-checkout disable
+```
+
+   然后按 [README](../README.md) 编译。干净源码从零编译后，完整测试 96/96。
 2. 完整测试：`ctest --test-dir build`。需求表检查：`python tests/test_requirements.py`。
 3. 外形改动后必须先重烘，再重扫姿态，最后查几何。姿态文件过期时 `skin_audit` 会报大量假的漏光和凸起：
 
