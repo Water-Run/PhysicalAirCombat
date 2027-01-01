@@ -33,12 +33,14 @@ FULL_FLOW = 241.3  # choked corrected flow, kg/s per square metre, see inlet.hpp
 
 # Seed inside the passage at the first closed station, the axial range in
 # metres, the end of the mouth, and the number of equal passages. A moving centre body is measured
-# where the model rests: at its rear stop.
+# where the model rests: at its rear stop. A path gives points [z, x, y] inside
+# a divided duct, whose two halves are taken together.
 PASSAGES = {
     "F-20": {"seed": (.83, -.18), "range": (-2.05, -1.25), "mouth": -1.2, "count": 2},
     "F-CK-1A": {"seed": (.89, -.23), "range": (-2.05, 1.55), "mouth": -1.8, "count": 2, "engines": 2},
     "J-7G": {"seed": (.33, 0.), "range": (-6.35, -1.5), "mouth": -5.9, "count": 1, "annular": True},
-    "J-8I": {"seed": (.45, 0.), "range": (-9.32, -8.3), "mouth": -8.65, "count": 1, "engines": 2, "annular": True},
+    "J-8I": {"seed": (.45, 0.), "range": (-9.32, 2.38), "mouth": -8.65, "count": 1, "engines": 2, "annular": True,
+             "path": ((-.3, .45, 0.), (.3, .54, .04), (.55, .767, .21), (1.6, .823, .22), (2.2, .562, .03))},
     "J-10A": {"seed": (0., -.45), "range": (-4.9, 1.95), "mouth": -4.8, "count": 1},
     "Mirage-2000-5": {"seed": (.9, -.35), "range": (-3.3, -.7), "mouth": -3.25, "count": 2},
 }
@@ -115,6 +117,9 @@ def passage(key, step=.05):
     low, size = np.array([-1.7, -1.5]), (int(3.4/CELL), int(3./CELL))
     point, rows = np.array(plan["seed"]), []
     for z in np.arange(first, last+1e-6, step):
+        if "path" in plan:  # the middle of a duct that swerves round the wheel bay
+            at = np.array(plan["path"])
+            point = np.array([np.interp(z, at[:, 0], at[:, i]) for i in (1, 2)])
         blocked = walls(tri, z, low, size)
         region = flood(blocked, tuple(np.floor((point-low)/CELL).astype(int)))
         if plan.get("annular"):  # braces may part the ring, take both halves

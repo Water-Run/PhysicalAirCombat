@@ -20,7 +20,7 @@ class Sections(unittest.TestCase):
         self.assertEqual(set(self.stored["sections"]), set(sections.PASSAGES))
         faults, _ = sections.judge(self.stored, self.fits)
         self.assertEqual(faults, [])
-        self.assertLessEqual(len(self.stored["short"]), 2)  # only down
+        self.assertLessEqual(len(self.stored["short"]), 1)  # only down
 
     def test_all_types_are_read(self):
         text = (ROOT/"include/aircombat/inlet.hpp").read_text("utf8")
@@ -33,7 +33,7 @@ class Sections(unittest.TestCase):
         fits["F-20"] = (self.fits["F-20"][0], .45)  # not the built one
         self.assertEqual(len(sections.judge(self.stored, fits)[0]), 1)
         other = copy.deepcopy(self.stored)
-        other["short"].remove("Mirage-2000-5")
+        other["short"].remove("J-8I")
         self.assertEqual(len(sections.judge(other, self.fits)[0]), 1)
         other = copy.deepcopy(self.stored)
         other["sections"]["J-8I"].update(mouth=.31, least=.31)

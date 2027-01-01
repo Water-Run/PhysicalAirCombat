@@ -23,10 +23,10 @@
     },
     "J-8I": {
       "entry": 0.4244,
-      "mouth": 0.2967,
+      "mouth": 0.2892,
       "mouth_z": -8.67,
-      "least": 0.1893,
-      "least_z": -8.32
+      "least": 0.0289,
+      "least_z": 1.13
     },
     "J-10A": {
       "entry": 0.4815,
@@ -36,15 +36,14 @@
       "least_z": -4.9
     },
     "Mirage-2000-5": {
-      "entry": 0.4338,
-      "mouth": 0.4338,
+      "entry": 0.4313,
+      "mouth": 0.4313,
       "mouth_z": -3.3,
-      "least": 0.3187,
-      "least_z": -2.7
+      "least": 0.4015,
+      "least_z": -0.7
     }
   },
   "short": [
-    "J-8I",
-    "Mirage-2000-5"
+    "J-8I"
   ]
 }

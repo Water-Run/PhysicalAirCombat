@@ -13,11 +13,69 @@ import type {ShenyangFinish} from "./shenyang_finish";
 const spec=fleet["J-8I"];
 const axis=(i:number,z:number):V=>[spec.engines[i].point[1],spec.engines[i].point[2],z];
 
+// Where the round duct ends and the two branches begin.
+const FORK={z:-8.264,a:.64,b:.612,y:.016,wall:.205};
+const BRANCH=48;
+// A branch beside the nose wheel bay: flat on the inside, along the fuselage
+// skin on the outside. Limits are [z, inner wall, half width and half height
+// of the skin less its frames, centre of the skin, bottom, top].
+const beside:[number,number,number,number,number,number,number][]=[
+  [FORK.z,FORK.wall,FORK.a,FORK.b,FORK.y,-.62,.66],[-8.13,.219,.643,.606,.018,-.53,.545],
+  [-7.87,.221,.654,.606,.02,-.455,.43],[-7.5,.221,.67,.626,.024,-.42,.366],
+  // It dips below the battery and the power unit from z -5.97 to -5.49.
+  [-6.84,.221,.697,.655,.027,-.40,.36],[-6.35,.221,.708,.664,.028,-.455,.27],
+  [-5.97,.219,.729,.684,.03,-.527,.13],[-5.49,.19,.733,.689,.03,-.527,.13]];
+const corner=([z,wall,a,b,y,lo,hi]:typeof beside[number],s:number,i:number):V=>{
+  const t=lerp(-Math.PI,Math.PI,(i%BRANCH)/BRANCH),dx=s*Math.sin(t),dy=Math.cos(t);
+  const cx=.5*(wall+a*.96),cy=.5*(lo+hi);
+  // Distance to each limit from the middle. The eighth power rounds corners.
+  const A=dx*dx/(a*a)+dy*dy/(b*b),B=cx*dx/(a*a)+(cy-y)*dy/(b*b),C=cx*cx/(a*a)+(cy-y)**2/(b*b)-1;
+  const near=[A/(-B+Math.sqrt(B*B-A*C)),Math.max(0,-dx/(cx-wall)),Math.max(0,dy/(hi-cy)),Math.max(0,-dy/(cy-lo))];
+  const reach=near.reduce((sum,v)=>sum+v**8,0)**(-1/8);
+  return [s*(cx+reach*dx),cy+reach*dy,z];
+};
+// The forward branch ends on the same points as the round section behind it.
+function forwardBranch(parent:T.Group,p:ShenyangFinish,s:number,end:Station){
+  const rings:V[][]=beside.map(row=>Array.from({length:BRANCH+1},(_,i)=>corner(row,s,i)));
+  rings.push(Array.from({length:BRANCH+1},(_,i)=>sectionPoint(end,lerp(-Math.PI,Math.PI,(i%BRANCH)/BRANCH))));
+  const xyz:number[]=[],uv:number[]=[],tri:number[]=[];
+  for(let k=1;k<rings.length;k++)for(let n=k===1?0:1;n<=5;n++){
+    // Straight fore-and-aft fillets between the rings, eased at both ends.
+    const t=n/5,u=t*t*(3-2*t);
+    for(let i=0;i<=BRANCH;i++){
+      const a=rings[k-1][i],b=rings[k][i];
+      xyz.push(lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],t));uv.push(0,i/BRANCH);
+    }
+  }
+  const rows=xyz.length/3/(BRANCH+1);
+  for(let r=1;r<rows;r++)for(let i=1;i<=BRANCH;i++){
+    const c=r*(BRANCH+1)+i,b=c-BRANCH-1;
+    tri.push(b-1,c,c-1,b-1,b,c);
+  }
+  mesh(parent,surface(xyz,uv,tri),p.cavity);
+  forkFace(parent,p,s,rings[0]);
+}
+// The branches have rounded corners and the round duct does not. This web
+// fills the crescents between them and the face behind the wedge.
+function forkFace(parent:T.Group,p:ShenyangFinish,s:number,mouth:V[]){
+  const [,,a,b,y,lo,hi]=beside[0],cx=.5*(FORK.wall+a*.96),cy=.5*(lo+hi),steps=4;
+  const inside=.02,A=a+.004,B=b+.004,xyz:number[]=[],uv:number[]=[],tri:number[]=[];
+  for(let i=0;i<=BRANCH*steps;i++){
+    const k=Math.min(BRANCH-1,Math.floor(i/steps)),t=i/steps-k;
+    const x=s*lerp(mouth[k][0],mouth[k+1][0],t)-cx,v=lerp(mouth[k][1],mouth[k+1][1],t)-cy;
+    const q=x*x/(A*A)+v*v/(B*B),r=cx*x/(A*A)+(cy-y)*v/(B*B),c=cx*cx/(A*A)+(cy-y)**2/(B*B)-1;
+    const rim=(-r+Math.sqrt(r*r-q*c))/q,flat=x<0?(inside-cx)/x:rim,far=Math.max(1,Math.min(rim,flat));
+    xyz.push(s*(cx+x),cy+v,FORK.z,s*(cx+x*far),cy+v*far,FORK.z);uv.push(0,t,1,t);
+    if(i)tri.push(2*i-2,2*i-1,2*i+1,2*i-2,2*i+1,2*i);
+  }
+  mesh(parent,surface(xyz,uv,tri),p.cavity);
+}
+
 function splitter(parent:T.Group,p:ShenyangFinish,sign:number){
   // Thin upper and lower braces carry the green centrebody. The exterior
   // photograph shows a sharp nose followed by a rounded sliding sleeve.
   const rake:Station[]=[[-9.287,.008,.304,.555],[-9.131,.016,.323,.563],
-    [-8.766,.023,.327,.564],[-8.543,.016,.348,.539],[-8.416,.009,.358,.521]];
+    [-8.766,.023,.327,.564],[-8.543,.016,.348,.566],[-8.416,.009,.358,.592]];
   const plate=group(parent,"centrebody brace");
   if(sign<0)plate.rotation.z=Math.PI;
   loft(plate,p.blueSteel,rake,28);
@@ -31,21 +89,16 @@ export function shenyangInlet(parent:T.Group,p:ShenyangFinish){
     [-9.473,.551,-.548,.554]];
   loft(duct,p.bright,lip,96);
   const liner:Station[]=[lip.at(-1)!,[-9.283,.548,-.545,.551],[-8.934,.565,-.552,.567],
-    [-8.667,.553,-.519,.546],[-8.472,.516,-.471,.504],[-8.264,.487,-.43,.462]];
+    [-8.667,.553,-.519,.546],[-8.472,.594,-.567,.595],[-8.264,FORK.a,FORK.y-FORK.b,FORK.y+FORK.b]];
   loft(duct,p.blueSteel,smoothLoft(liner,5).reverse(),96);
   for(const r of liner.slice(1,-1))hoop(duct,p.steel,r,.0034,-Math.PI,Math.PI,72);
-  // The transition web closes only the space between the two dark
-  // passages. The inlet is a real recess with a lip and internal fairings.
-  const rear=group(duct,"splitter fairing",[0,.016,-8.263]);
-  const plate=new T.Shape();
-  plate.absellipse(0,0,.488,.447,0,tau,false,0);
-  for(const side of [-1,1]){
-    const bore=new T.Path();
-    bore.absellipse(side*.263,0,.192,.303,0,tau,true,0);
-    plate.holes.push(bore);
-    splitter(duct,p,side);
-  }
-  mesh(rear,new T.ShapeGeometry(plate,48),p.cavity);
+  // The round centre body grows into an upright wedge ahead of the nose
+  // wheel bay, and the passage divides along its two flat sides. Its shape
+  // is fitted: the photographs show only the brace and the mouth.
+  loft(group(duct,"splitter fairing"),p.dark,smoothLoft([
+    [-8.64,.331,-.329,.333],[-8.55,.307,-.392,.398,0,.86],[-8.43,.262,-.515,.54,0,.62],
+    [-8.34,.232,-.575,.607,0,.44],[FORK.z,FORK.wall+.012,-.6,.633,0,.34]],4),72);
+  for(const side of [-1,1])splitter(duct,p,side);
   const needle=group(duct,"intake cone");
   const radome:Station[]=[[-9.675,.003,-.002,.004],[-9.613,.027,-.025,.029],
     [-9.495,.076,-.074,.078],[-9.342,.158,-.156,.16],[-9.206,.242,-.24,.244],
@@ -53,7 +106,7 @@ export function shenyangInlet(parent:T.Group,p:ShenyangFinish){
     [-8.725,.329,-.327,.331]];
   loft(needle,p.nose,smoothLoft(radome,5),72);
   for(const z of [-9.108,-8.814])hoop(needle,p.jade,station(radome,z),.0035);
-  rod(duct,p.dark,[0,.002,-8.999],[0,.002,-8.318],.317,.337,72,true);
+  rod(duct,p.dark,[0,.002,-8.999],[0,.002,-8.62],.317,.33,72,true);
   for(let j=0;j<36;j++){
     const a=tau*j/36;
     bulb(needle,p.steel,[.329*Math.sin(a),.002+.329*Math.cos(a),-8.745],[.004,.004,.006],7);
@@ -189,18 +242,17 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
     for(let j=0;j<12;j++)line(frame,p.cover,stations.map(r=>sectionPoint(r,(j+.5)*tau/12)),.008,7,2);
   }
   for(const [i,s] of [-1,1].entries()){
-    const branch:Station[]=[[-8.264,.204,-.303,.328,s*.263],[-8.15,.168,-.301,.267,.342*s],
-      [-7.873,.127,-.272,.263,.439*s],[-7.512,.142,-.312,.302,.467*s],
-      [-6.835,.118,-.384,.305,.526*s],[-6.088,.123,-.38,.283,.539*s],
-      [-5.204,.184,-.433,.383,.475*s],[-4.01,.228,-.464,.412,.452*s],
-      [-2.823,.205,-.417,.369,.508*s],[-1.121,.219,-.39,.367,.517*s],
+    // Between the saddle tank and the skin as far as z -0.3. Behind that the
+    // tank and the main wheel bay leave a throat of 0.04 m2: the tank has to
+    // become shorter before the duct can pass inboard of the wheels.
+    const branch:Station[]=[[-5.204,.232,-.49,.29,s*.445,.9],[-4.01,.212,-.464,.412,.43*s,.9],[-3.7,.212,-.455,.405,.432*s,.9],
+      [-2.823,.2075,-.4,.372,.5225*s,.74],[-1.121,.2125,-.395,.37,.525*s,.74],
+      [-.3,.2175,-.377,.357,.52*s,.68],[-.13,.2225,-.28,.352,.53*s,.72],
       [.287,.236,-.248,.329,.538*s],[.556,.112,.093,.335,.767*s],
       [.875,.117,.088,.323,.799*s],[1.626,.128,.088,.345,.823*s],
       [1.827,.196,.061,.36,.751*s],[2.21,.327,-.297,.361,.562*s],[2.56,.348,-.331,.365,.54*s]];
-    for(const [id,span] of [[1,branch.slice(0,7)],[0,branch.slice(6)]] as const){
-      const skin_=group(parts[id],"intake duct");
-      loft(skin_,p.cavity,smoothLoft(span,5).reverse(),48);
-    }
+    forwardBranch(group(parts[1],"intake duct"),p,s,branch[0]);
+    loft(group(parts[0],"intake duct"),p.cavity,smoothLoft(branch,5).reverse(),BRANCH);
     shoulder(parts[2],p,skin.at(-1)!,i);
     const engine=structure(7+i);
     rotor(parts[7+i],p,i,2.569,.334,true);

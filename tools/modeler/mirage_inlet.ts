@@ -50,9 +50,11 @@ export function inletFloor(x:number,z:number){
 
 const mouth=boundary(lip,.025);
 const bend:Section[]=[mouth,{...boundary(-3.284,.037),x:edge},
-  {z:-3.04,x:edge,w:.439,y:-.223,h:.366,k:.976},
-  {z:-2.808,x:edge,w:.416,y:-.212,h:.351,k:.96},
-  {z:split,x:.544,w:.392,y:-.198,h:.328,k:.943}];
+  // Beside the half cone the duct keeps 35 mm to the outer shell. With the
+  // cone at its rear stop the passage is then wide enough for the engine.
+  {z:-3.04,x:edge,w:.487,y:-.223,h:.366,k:.976},
+  {z:-2.808,x:edge,w:.495,y:-.212,h:.351,k:.96},
+  {z:split,x:.544,w:.47,y:-.198,h:.328,k:.943}];
 const trunk:Section[]=[bend.at(-1)!,{z:-2.186,x:.462,w:.432,y:-.162,h:.314,k:.948},
   {z:-1.728,x:.333,w:.479,y:-.099,h:.299,k:.976},
   {z:-1.157,x:.202,w:.539,y:-.071,h:.299,k:1.},
@@ -114,7 +116,7 @@ function halfCone(parent:T.Group,p:MirageFinish,s:number){
   const slice=(z:number,r:number):Section=>({x:axis,z,y:-.239,w:r,h:r,k:1});
   const sections=[slice(-3.813,.0017),slice(-3.779,.012),slice(-3.521,.101),
     slice(-3.493,.111),slice(-3.479,.117),slice(-3.331,.173),slice(-3.25,.1945),
-    slice(-3.156,.201),slice(-3.012,.204),slice(-2.792,.202),slice(-2.609,.187)];
+    slice(-3.156,.201),slice(-3.012,.204),slice(-2.792,.196),slice(-2.609,.165)];
   skin(cone,nosePaint,s,sections.slice(0,4),"forebody tip");
   skin(cone,conePaint,s,sections.slice(3),"half cone skin");
   for(const j of [3,4,7])bead(cone,j===4?keyline:p.ink,s,sections[j],.0018);
