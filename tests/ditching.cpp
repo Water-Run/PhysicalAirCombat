@@ -34,8 +34,9 @@ struct Result {
 };
 // The incidence of a slow approach, clear of the stall.
 double incidence(const Airframe& type){return std::min(10.,.72*type.critical_aoa_deg);}
-double touch_speed(const Airframe& type,double mass){
-    return std::clamp(std::sqrt(2.*mass*gravity/(1.225*type.area_m2*std::max(.2,1.12*type.plan.lift(incidence(type))))),38.,112.);
+// The speed at which the wing with these flaps just carries the weight.
+double touch_speed(const Airframe& type,double mass,double flaps){
+    return std::clamp(std::sqrt(2.*mass*gravity/(1.225*type.area_m2*std::max(.2,HighLiftWing(type).total(incidence(type),flaps)))),30.,112.);
 }
 double depth(const Airframe& type,double pitch){
     const Frame pose(0.,pitch,0.);
@@ -79,7 +80,7 @@ double trimmed(Terrain& atlas,Case c){
 }
 Result run(Terrain& atlas,Case c,int trace=0){
     const auto& type=airframe(c.model);
-    if(c.speed<=0.)c.speed=touch_speed(type,type.dry_mass+.3*type.fuel_capacity_kg);
+    if(c.speed<=0.)c.speed=touch_speed(type,type.dry_mass+.3*type.fuel_capacity_kg,c.flaps);
     if(c.pitch==0.)c.pitch=incidence(type)-std::atan2(c.sink,c.speed)/radians;
     c.trim=trimmed(atlas,c);
     double set=c.sink;
