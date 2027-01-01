@@ -799,8 +799,9 @@ private:
     std::array<double,hull_cuts> tear_{}; // mean of the next line, 1 when apart
     // Stretch of each strip of skin over the one at which it tears. A section
     // rips from its stretched side on, and what still holds keeps its load.
-    std::array<std::array<float,hull_fibres>,hull_cuts> rip_{};
-    struct CutState {HullBending bending;double web=1.;};
+    // The pressed side folds meanwhile, over the same length, and carries less.
+    std::array<std::array<float,hull_fibres>,hull_cuts> rip_{},fold_{};
+    struct CutState {HullBending bending;double web=1.;HullMetal metal{};};
     std::array<CutState,hull_cuts> left_{};
     std::array<double,3> hull_mark_{}; // damage for which left_ holds
     // Largest load that each tail surface can develop, N.

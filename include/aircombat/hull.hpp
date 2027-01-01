@@ -76,6 +76,14 @@ double outboard_moment(double u);
 inline constexpr int hull_fibres=24;
 Vec hull_fibre(const HullShell::Cut&,int index); // x right, y up from the axis
 struct HullBending {double sag=0.,hog=0.,side=0.,area=0.;};
+// What each fibre still holds: stretched, and how much of that when pressed.
+struct HullMetal {
+    std::array<double,hull_fibres> share{},press{};
+    HullMetal(){share.fill(1.);press.fill(1.);}
+};
 HullBending hull_bending(const HullShell::Cut&,double pitch,const SectionMaterial&,
-                         const std::array<double,hull_fibres>& share,double axial_n=0.);
+                         const HullMetal&,double axial_n=0.);
+// Neutral line for a moment that stretches the side towards pull, a unit
+// vector, as its distance from the axis of the shell.
+double hull_axis(const HullShell::Cut&,double pitch,const SectionMaterial&,const HullMetal&,Vec pull);
 } // namespace aircombat

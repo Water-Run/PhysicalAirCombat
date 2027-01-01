@@ -734,15 +734,21 @@ void Structure::weigh_cuts(){
             for(const auto& o:openings_[id])mark+=1.+o.radius;
         }
         for(int i=std::max(0,k*bands-1);i<std::min(hull_cuts,(k+1)*bands);++i)if(tear_[i]>0.)
-            for(int j=0;j<hull_fibres;++j)if(rip_[i][j]>=1.f)mark+=1000.*(i+1)+j+1.;
+            for(int j=0;j<hull_fibres;++j){
+                if(rip_[i][j]>=1.f)mark+=1000.*(i+1)+j+1.;
+                mark+=(i+1)*std::floor(20.*fold_[i][j]);
+            }
         if(mark==hull_mark_[k])continue;
         hull_mark_[k]=mark;
         const auto metal=section_material(spec_,id);
+        // Folded sheet keeps what it bears in a crash. See compaction().
+        const double folded=compressive_fraction(id);
         for(int i=std::max(0,k*bands-1);i<std::min(hull_cuts,(k+1)*bands);++i){
             const auto& cut=shell_->cut[i];
             const double delta=.25*(h.joint[k+1]-h.joint[k])/bands;
             const double z=std::clamp(cut.station,h.joint[k]+delta,h.joint[k+1]-delta);
-            std::array<double,hull_fibres> share{};
+            HullMetal held;
+            auto& share=held.share;
             double sum=0.;
             for(int j=0;j<hull_fibres;++j){
                 const auto f=hull_fibre(cut,j);
@@ -763,13 +769,14 @@ void Structure::weigh_cuts(){
                 }
                 share[j]=std::max(0.,(cut.skin*solid+cut.stringer*web)/(cut.skin+cut.stringer));
                 if(rip_[i][j]>=1.f)share[j]=0.;
+                held.press[j]=std::lerp(1.,folded,double(fold_[i][j]));
                 sum+=share[j]/hull_fibres;
             }
             // A seam belongs to both of its neighbours. Keep the weaker.
-            auto bending=hull_bending(cut,shell_->pitch,metal,share);
+            const auto bending=hull_bending(cut,shell_->pitch,metal,held);
             const bool shared=i==k*bands-1 && k>0;
-            if(shared && left_[i].bending.area<bending.area){bending=left_[i].bending;sum=std::min(sum,left_[i].web);}
-            left_[i]={bending,sum};
+            if(shared && left_[i].bending.area<bending.area)left_[i].web=std::min(sum,left_[i].web);
+            else left_[i]={bending,sum,held};
         }
     }
 }
@@ -833,8 +840,11 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         const double bend=std::hypot(c.moment.x/std::max(1.,up),c.moment.y/std::max(1.,have.bending.side))+
             std::abs(c.force.z)/(have.bending.area*section_material(spec_,fore).yield*rupture_ratio);
         const double web=std::max(1.e-6,have.web);
-        const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+std::abs(c.moment.z)/(cut.torque*web);
-        return std::hypot(bend,shear)/sound;
+        // Bending works the crown and the belly, a transverse force the sides,
+        // a twist all of them alike.
+        const double twist=std::abs(c.moment.z)/(cut.torque*web);
+        const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+twist;
+        return std::max(std::hypot(bend,twist),std::cbrt(bend*bend*bend+shear*shear*shear))/sound;
     };
     for(int i=0;i<hull_cuts;++i){
         auto& hinge=hinge_[i];
@@ -898,15 +908,18 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         hinge.slip=std::max(0.,hinge.slip+sliding(drive)*excess*fixed_dt);
         if(r>1.){hinge.load.force=asked.force/r;hinge.load.moment=asked.moment/r;}
         const double metal=section_material(spec_,fore).ductility*shell_->pitch;
-        // The cut opens about its pressed edge. The sides slide as a whole.
+        // The halves turn about the neutral line of what is left: one side
+        // stretches and tears, the other folds. They slide as a whole.
         const auto& turn=drive.moment;
         const double level=std::max(1.e-9,std::hypot(turn.x,turn.y));
         const auto pulled=[&](const Vec& f){return (turn.y*f.x-turn.x*f.y)/level;};
-        double edge=0.,sum=0.;
-        for(int j=0;j<hull_fibres;++j)edge=std::max(edge,-pulled(hull_fibre(cut,j)));
+        const double line=hull_axis(cut,shell_->pitch,section_material(spec_,fore),have.metal,{turn.y/level,-turn.x/level,0.});
+        double sum=0.;
         for(int j=0;j<hull_fibres;++j){
-            auto& strip=rip_[i][j];
-            strip=float(std::min(1.,strip+(hinge.rate*(edge+pulled(hull_fibre(cut,j)))+hinge.slip)*fixed_dt/metal));
+            const double opening=hinge.rate*(pulled(hull_fibre(cut,j))-line);
+            auto& strip=rip_[i][j];auto& fold=fold_[i][j];
+            strip=float(std::min(1.,strip+(std::max(0.,opening)+hinge.slip)*fixed_dt/metal));
+            fold=float(std::min(1.,fold+std::max(0.,-opening)*fixed_dt/metal));
             sum+=strip;
         }
         tear_[i]=sum/hull_fibres;

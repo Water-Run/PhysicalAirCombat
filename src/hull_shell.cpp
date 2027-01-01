@@ -31,42 +31,49 @@ Vec hull_fibre(const HullShell::Cut& c,int i){
     return {c.half*std::sin(angle),c.depth*std::cos(angle),0.};
 }
 
+namespace {
 // Outer fibre stress of a thin tube whose skin buckles between stringers on
-// the compressed side. The neutral axis is found with the metal that is left.
-HullBending hull_bending(const HullShell::Cut& c,double pitch,const SectionMaterial& metal,
-                         const std::array<double,hull_fibres>& share,double axial){
-    HullBending result;
+// the pressed side. The neutral axis is found with the metal that is left.
+struct Bent {double capacity=0.,axis=0.;};
+Bent bend(const HullShell::Cut& c,double pitch,const SectionMaterial& metal,const HullMetal& left,Vec pull,double axial){
     const double piece=perimeter(c.half,c.depth)/hull_fibres;
     const double buckled=metal.effective_width({c.skin,pitch,0.});
-    std::array<Vec,hull_fibres> at{};
-    double sound=0.;
-    for(int i=0;i<hull_fibres;++i){at[i]=hull_fibre(c,i);sound+=share[i]*piece*(c.skin+c.stringer);}
-    result.area=sound;
-    if(sound<=0.)return result;
-    // The bending axis: +1 stretches the belly, -1 the crown, 2 one side.
-    const auto resist=[&](int mode){
-        double axis=0.,capacity=0.;
-        for(int pass=0;pass<12;++pass){
-            double metal_area=0.,first=0.,second=0.,low=1.e9,high=-1.e9;
-            for(int i=0;i<hull_fibres;++i){
-                const double y=mode==2?at[i].x:-mode*at[i].y; // tension positive
-                const double local=share[i]*piece*(y<axis?c.skin*buckled+c.stringer:c.skin+c.stringer);
-                metal_area+=local;first+=local*y;second+=local*y*y;
-                if(local>0.){low=std::min(low,y);high=std::max(high,y);}
-            }
-            if(metal_area<=0.)return 0.;
-            const double centre=first/metal_area,inertia=second-metal_area*centre*centre;
-            const double pull=axial/metal_area;
-            const double stretch=std::max(0.,rupture_ratio*metal.yield-pull)*inertia/std::max(1.e-6,high-centre);
-            const double press=(metal.yield+pull)*inertia/std::max(1.e-6,centre-low);
-            capacity=std::min(stretch,press);
-            if(std::abs(centre-axis)<1.e-5)break;
-            axis=centre;
+    Bent result;
+    for(int pass=0;pass<12;++pass){
+        double metal_area=0.,first=0.,second=0.,low=1.e9,high=-1.e9;
+        for(int i=0;i<hull_fibres;++i){
+            const double y=hull_fibre(c,i).dot(pull); // tension positive
+            const double local=left.share[i]*piece*
+                (y<result.axis?(c.skin*buckled+c.stringer)*left.press[i]:c.skin+c.stringer);
+            metal_area+=local;first+=local*y;second+=local*y*y;
+            if(local>0.){low=std::min(low,y);high=std::max(high,y);}
         }
-        return capacity;
-    };
-    result.sag=resist(1);result.hog=resist(-1);result.side=resist(2);
+        if(metal_area<=0.)return {};
+        const double centre=first/metal_area,inertia=second-metal_area*centre*centre;
+        const double tension=axial/metal_area;
+        const double stretch=std::max(0.,rupture_ratio*metal.yield-tension)*inertia/std::max(1.e-6,high-centre);
+        const double press=(metal.yield+tension)*inertia/std::max(1.e-6,centre-low);
+        result.capacity=std::min(stretch,press);
+        if(std::abs(centre-result.axis)<1.e-5)break;
+        result.axis=centre;
+    }
     return result;
+}
+}
+
+HullBending hull_bending(const HullShell::Cut& c,double pitch,const SectionMaterial& metal,
+                         const HullMetal& left,double axial){
+    HullBending result;
+    const double piece=perimeter(c.half,c.depth)/hull_fibres;
+    for(double share:left.share)result.area+=share*piece*(c.skin+c.stringer);
+    if(result.area<=0.)return result;
+    result.sag=bend(c,pitch,metal,left,{0.,-1.,0.},axial).capacity;
+    result.hog=bend(c,pitch,metal,left,{0.,1.,0.},axial).capacity;
+    result.side=bend(c,pitch,metal,left,{1.,0.,0.},axial).capacity;
+    return result;
+}
+double hull_axis(const HullShell::Cut& c,double pitch,const SectionMaterial& metal,const HullMetal& left,Vec pull){
+    return bend(c,pitch,metal,left,pull,0.).axis;
 }
 
 // Stringers stand about 0.22 m apart on transports and closer on slender
@@ -207,7 +214,7 @@ HullShell size_hull(const HullDesign& d,const std::array<SectionMaterial,3>& met
         }
     }
     shell.pitch=rivet_pitch(wide);
-    std::array<double,hull_fibres> whole{};whole.fill(1.);
+    const HullMetal whole;
     double skins=0.,stringers=0.,surface=0.;
     for(int c=0;c<cuts;++c){
         auto& cut=shell.cut[c];

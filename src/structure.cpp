@@ -329,7 +329,7 @@ Structure::Structure(const Airframe& a):spec_(a),devices_(a),tail_trim_(tail_tri
     shell_=std::make_shared<const HullShell>(size_hull(*form_,{metal(Nose),metal(Keel),metal(Tail)}));
     for(int i=0;i<hull_cuts;++i){
         const auto& cut=shell_->cut[i];
-        left_[i]={{cut.sag,cut.hog,cut.side,cut.area},1.};
+        left_[i]={{cut.sag,cut.hog,cut.side,cut.area},1.,{}};
     }
     stock_hull();
     size_joints();
