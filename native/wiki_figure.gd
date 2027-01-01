@@ -8,6 +8,28 @@ var t:=.64
 var caption:Label
 var swept:=false
 
+# A caption explains what can be read from the drawing, independently of
+# the slider, the current setting and the adjacent historical photograph.
+const CAPTIONS:={
+    "aileron":["机头朝上。两翼外侧后缘的箭头方向相反，表示两片副翼差动。","Plan view, nose up. Opposite arrows at the outer trailing edges show differential aileron movement."],
+    "spoileron":["后掠角改变时，对照亮起的扰流板与左右平尾。橙色长箭头标出阻力方向。","Compare the highlighted spoilers and tailplanes as sweep changes. Long orange arrows indicate drag."],
+    "elevator":["浅色部分是安定面。只有铰链后方的升降舵改变角度。","Only the elevator behind the hinge changes angle relative to the fixed forward surface."],
+    "stabilator":["虚线随整片平尾转动。前缘和后缘都相对转轴移动。","The dashed chord turns with the entire tailplane. Both leading and trailing edges move about the pivot."],
+    "canard":["从侧面看，鸭翼在主翼前方。橙色箭头标出前翼受力的变化。","The side view places the foreplane ahead of the wing. The orange arrow shows the change in foreplane force."],
+    "rudder":["从上方看，尾部箭头表示方向舵偏转，机头的橙色箭头表示偏航方向。","From above, compare the rudder deflection at the tail with the orange yaw arrow at the nose."],
+    "flaps":["青色区域位于左右机翼后缘内侧，箭头表示两侧襟翼一起伸出。","The highlighted inboard trailing edges extend together on the two wings."],
+    "slats":["两翼前缘的青色条带向前移动。图中用间距变化表示缝翼伸出。","The highlighted strips move ahead of both leading edges. The opening gap illustrates slat extension."],
+    "spoiler":["两侧板面在机翼上表面同时升起。与后缘襟翼对照，可见两种装置的位置不同。","The panels rise together on the upper wing surfaces. Compare their position with the trailing-edge flaps."],
+    "airbrake":["俯视图中减速板位于机身中部。箭头表示展开程度，具体安装位置随机型而异。","The panel is on the centre fuselage in this example. The arrow illustrates extension. Location varies by aircraft."],
+    "aoa":["来流沿水平方向进入。橙色圆弧量的是翼弦和来流的夹角。","Air approaches horizontally. The orange arc marks the angle between the chord and the incoming flow."],
+    "jet":["空气从左侧进入。外涵气流绕过核心机，内涵气流经过压气机、燃烧室和涡轮。","Air enters from the left. The bypass stream goes around the core, while the core stream passes through compressor, combustor and turbine."],
+    "turbojet":["从左向右依次是进气、压缩、燃烧、涡轮做功与喷气。图中级数为示意。","Follow the flow from intake through compression, combustion and turbine work to the exhaust. Stage counts are illustrative."],
+    "radar":["扇区表示扫描范围，摆动的线表示天线当前指向。橙点是示例回波。","The sector shows scan coverage. The moving line indicates antenna bearing and the orange dot represents a sample echo."],
+    "seat":["由左到右分列抛盖、离轨、助推、人椅分离和主伞充气。各段间距不代表实际用时。","The five stages show canopy release, rail exit, boost, separation and main inflation. Spacing is schematic."]}
+
+static func explanation(mode:String,lang:String)->String:
+    return preload("res://wiki_studies.gd").localized(CAPTIONS[mode],lang) if CAPTIONS.has(mode) else ""
+
 func setup(mode:String)->void:
     kind=mode
     name="Diagram"

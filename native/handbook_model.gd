@@ -287,8 +287,9 @@ func _cover(preview:Texture2D,y:float,w:float)->float:
     model.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     model.mouse_filter=Control.MOUSE_FILTER_IGNORE
     C.place(sheet,model,0.,y,w,area)
-    var caption:=B.words("模拟器三维模型 · 暂无对应实拍","模擬器三維模型 · 暫無對應實拍",
-        "Simulator model · No matching photograph")
+    var subject:=get_parent().get_node_or_null("ArticleTitle") as Label
+    var caption:=(subject.text+"    " if subject!=null else "")+B.words("模拟器三维模型 · 暂无对应实拍",
+        "模擬器三維模型 · 暫無對應實拍","Simulator model · No matching photograph")
     var bottom:=B.paragraph(sheet,PHOTO.legend(PHOTO.number(sheet,id),caption),0.,y+area+9.,w,15,C.MUTED,heights)
     heights.back().name="ModelCaption"
     return bottom+15.

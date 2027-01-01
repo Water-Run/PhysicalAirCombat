@@ -20,6 +20,7 @@ var concepts:Dictionary={}
 var views:=0
 var with_notes:=0
 var annotations:=0
+var unmarked:Array[String]=[]
 var data:=ProjectSettings.globalize_path("res://../data")
 
 func _initialize()->void:
@@ -66,7 +67,15 @@ func verify_entry(id:String,air:=false)->void:
     studies[id]=true
 
 func check_layout(page:Control,id:String)->void:
+    var figures:Dictionary=page.sheet.get_meta("figures",{})
+    var numbers:=[]
+    for label in page.heights:
+        if str(label.name).ends_with("Caption"):
+            for n in range(1,figures.size()+1):
+                if label.text.begins_with(PHOTO.legend(n,"")):numbers.append(n)
+    check(numbers==range(1,figures.size()+1),"unordered or missing figure captions "+id+" "+str(numbers))
     if not page.notes.items.is_empty():with_notes+=1
+    else:unmarked.append(id)
     for i in page.notes.items.size():
         var note:Dictionary=page.notes.items[i]
         annotations+=1
@@ -113,11 +122,16 @@ func run()->void:
         if id.begins_with("engine-") or record.has("model"):verify_entry(id)
         else:
             check(TOPICS.sources(id).size()>0,"topic source "+id)
+            if id!="airExercises":
+                check(cat.ENGLISH.TOPICS.has(id) and cat.ENGLISH.TOPICS[id].size()==5,"English copy "+id)
             for lang in LANGS:
                 var text:=ARCHIVE.concept(id,lang)
                 check(text.length()>40 and not concepts.has(text+lang),"missing or repeated topic "+id)
                 concepts[text+lang]=true
         if READER.PLATES.has(id):photo(READER.PLATES[id])
+        if not record.has("model") and not record.figure.is_empty():
+            for lang in LANGS:
+                check(not READER.FIGURE.explanation(record.figure,lang).is_empty(),"diagram caption "+id)
     for code in MANUAL.TYPES:verify_entry("store-"+str(code))
     check(cat.rows().any(func(row):return row[0]=="wiki/engine-RD-33" and "Two separate flow paths" in row[3]),"article search")
     check(cat.rows().any(func(row):return row[0]=="wiki/weatherRadar" and "KNQA" in row[3]),"concept search")
@@ -158,7 +172,9 @@ func run()->void:
                 check(absf(page.demo_orbit.value-rad_to_deg(page.yaw))<=.51,"orbit reset "+str(code))
             else:check(page.plate!=null,"lab "+str(code))
             await exercise(page,"store-"+str(code))
-        print("Checked ",lang," views ",views)
+        print("Checked ",lang," views ",views," without annotations ",unmarked)
+        check(unmarked.is_empty(),"check terms and localised text in "+str(unmarked))
+        unmarked.clear()
     sim.close()
     print("Inline notes ",annotations," across ",with_notes," views")
     print("Wiki studies ",studies.size()," topics ",concepts.size()/LANGS.size()," photos ",plates.size()," views ",views," failures ",failures)

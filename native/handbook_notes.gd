@@ -6,7 +6,7 @@ const C=preload("res://carbon.gd")
 const B=preload("res://handbook.gd")
 const GLOSSARY=preload("res://wiki_glossary.gd")
 const N=preload("res://designations.gd")
-const SUPERSCRIPT:="¹²³⁴⁵⁶⁷⁸⁹"
+const SUPERSCRIPT:="¹²³⁴"
 var items:Array[Dictionary]=[]
 var scroll:ScrollContainer
 var origin:=-1
@@ -54,13 +54,14 @@ func _marker(label:Label,i:int)->void:
     item.line=label
 
 func prose(parent:Control,text:String,x:float,y:float,w:float,heights:Array[Label],px:=18,spacing:=7)->float:
+    if N.locale=="zh_TW":text=C.UI.text(text)
     var first:=items.size()
     var out:=""
     var normalized:=text.replace("‑","-")
     var start:=0
     # Annotate the first occurrence only, in reading order. No split between
     # the word and its raised numeral, including when the line wraps.
-    while items.size()<4 and items.size()-first<2 and start<text.length():
+    while items.size()<SUPERSCRIPT.length() and items.size()-first<2 and start<text.length():
         var at:=-1
         var found:Dictionary={}
         for term in terms:

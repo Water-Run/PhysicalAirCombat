@@ -79,6 +79,14 @@ func _references(catalog:CATALOG,record:Dictionary,x:float,y:float,w:float)->flo
 func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     name="WikiPage"
     var record:Dictionary=catalog.articles[code]
+    if not LABELS.locale.begins_with("zh"):
+        record=CATALOG.ENGLISH.article(code,record)
+        if code=="engine-D30KU154-II":
+            record=record.merged({"term":"Tu-154M · Turbofan",
+                "lead":preload("res://equipment_stories.gd").intro(code,"en",record.lead),
+                "principle":"Each of the three engines has its own duct. A reduction in inlet pressure changes what reaches the fan, even at the same throttle setting.",
+                "observe":"Compare the left, centre and right engine indications. The airframe page lists the count and combined static thrust.",
+                "limits":"This engine uses a performance table and a generic turbofan diagram. No separate three-dimensional exhibit is installed."},true)
     var pad:=clampf(size.x*.036,26.,56.)
     var span:=size.x-pad*2.
     C.divider(self,0.,0.,size.x,size.y,BOOK.paper())
@@ -110,8 +118,8 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         var expand:=C.button(sheet,BOOK.words("展开图示","展開圖示","Enlarge"),x+aside-131.,aux+338.,131.,32.,_enlarge,"ghost","expand-all",14)
         expand.name="OpenDiagram"
         aux+=375.
-        var note:String=PHOTO.legend(PHOTO.number(sheet,"diagram"),record.title)
-        note+=BOOK.words("示意图。滑块控制图中的变化。","示意圖。滑桿控制圖中的變化。","  ·  Interactive diagram")
+        var note:=PHOTO.legend(PHOTO.number(sheet,"diagram"),BOOK.words("示意图","示意圖","Diagram")+
+            "    "+FIGURE.explanation(record.figure,LABELS.locale))
         aux=BOOK.paragraph(sheet,note,x,aux,aside,15,C.MUTED,heights)+14.
         heights.back().name="DiagramCaption"
     var study:=STUDIES.study(code,LABELS.locale)

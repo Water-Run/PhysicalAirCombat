@@ -164,7 +164,20 @@ func run()->void:
                     var mark:Button=notes.items[0].button
                     check(mark.size.x>10 and mark.size.y>10 and not mark.tooltip_text.is_empty(),"note target")
                     var old_y:int=active.article.scroll.scroll_vertical
-                    mark.pressed.emit()
+                    # Hit the actual superscript after layout and wrapping.
+                    var point:=mark.get_global_rect().get_center()
+                    var move:=InputEventMouseMotion.new()
+                    move.position=point
+                    move.global_position=point
+                    root.push_input(move,true)
+                    check(root.gui_get_hovered_control()==mark,"superscript blocked at "+str(point))
+                    for down in [true,false]:
+                        var tap:=InputEventMouseButton.new()
+                        tap.button_index=MOUSE_BUTTON_LEFT
+                        tap.position=point
+                        tap.global_position=point
+                        tap.pressed=down
+                        root.push_input(tap,true)
                     await shot("737-notes")
                     check(active.article.scroll.scroll_vertical>old_y and "2011" in notes.items[0].body,"missing dated explanation")
                     check(app.manual_back() and active.article.visible and active.article.scroll.scroll_vertical==old_y,"note back")

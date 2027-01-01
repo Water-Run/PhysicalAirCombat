@@ -123,6 +123,7 @@ static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
     var photo:=PHOTO.description(code)
     var terms:=PackedStringArray()
+    if code=="B737-800":terms.append("737 NG 737NG Next-Generation 737 737-800BCF")
     for lang in ["caption","caption_tw","caption_en"]:terms.append(photo.get(lang,""))
     for text in ARTICLE.FORM.get(code,[]):terms.append(text)
     return " ".join(terms)+" 发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
