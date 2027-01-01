@@ -109,6 +109,12 @@ static func font(weight:=0) -> Font:
         normal=face(IBM)
         semibold=face(BOLD)
         numeric=face(MONO)
+        # A chart can draw 130 names plus stations, airport codes and
+        # scales. The default 64 lines evict the first labels before the
+        # next pan. Bound the cache per shared font, not per window.
+        normal.set_cache_capacity(512,16)
+        semibold.set_cache_capacity(128,16)
+        numeric.set_cache_capacity(256,16)
     return [normal,semibold,numeric][weight]
 
 static func icon(name_:String) -> Texture2D:

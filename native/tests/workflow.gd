@@ -1619,6 +1619,7 @@ func _start_profiles()->void:
     await grab("transport-clean",5)
     dialog.chart._select_option(dialog.chart.layer_keys.find("places"))
     if not ensure(layers.flags.places and not layers.flags.stations,"independent towns toggle"):return
+    if not await _routes_loaded(dialog.chart):return
     await grab("transport-places",5)
     dialog.get_node("Layer").select(0)
     dialog.get_node("Layer").item_selected.emit(0)
