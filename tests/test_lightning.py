@@ -139,7 +139,10 @@ class Lightning(unittest.TestCase):
         full,_=self.approach(fuel=1.)
         for i in range(3):
             self.assertGreater(empty[i],1000.)
-            self.assertGreater(full[i],empty[i])
+        # Over half of the fuel lies in the wing, close to the main legs. They
+        # carry the added weight. The nose wheel peaks as the nose drops, and
+        # fuel ahead of and behind the legs only slows that down.
+        for i in (1,2):self.assertGreater(full[i],empty[i]*1.2)
         left,_=self.approach(testBank=.75)
         right,_=self.approach(testBank=-.75)
         self.assertGreater((left[1]-left[2])*(right[2]-right[1]),1.e6)

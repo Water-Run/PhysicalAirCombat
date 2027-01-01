@@ -89,7 +89,11 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         }
         run.integral+=depth*fixed_dt;
         if(depth>.10)++run.deep;
-        if(run.peak>0.)run.up=std::max(run.up,f.climb_mps-split);
+        // Speed given back by the ground, so only while the ground does work.
+        // A wreck which sheds its engines and tail keeps its wings, and can
+        // pitch up and fly: an F-15C left 2.5 m/s and then climbed on 2.7 g
+        // of lift at a lift coefficient near 0.4.
+        if(increase>0.)run.up=std::max(run.up,f.climb_mps-split);
     }
     return run;
 }
