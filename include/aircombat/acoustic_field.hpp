@@ -372,8 +372,13 @@ inline BurstField expansion(const Medium& air,double joules){
     const double radius=w*air.c;
     const double turnover=std::sqrt(radius/gravity);
     const double band=std::clamp(1./(2.*std::numbers::pi*w),24.,124.);
+    // The gas rolls over much more slowly than its leading edge.
+    // Shift the turbulent continuation towards the low band as the
+    // expansion volume increases. Keep one pressure onset per release.
+    const double roll=level_from_power(radius,2.8);
     return {w,std::clamp(7.8*w+.172*turnover,.05,.62),
-              std::clamp(14.*w+.62*turnover,.16,2.4),band,1.09,.27,.164,.228};
+              std::clamp(14.*w+.62*turnover,.16,2.4),band,1.09,.27+.086*roll,
+              .164*(1.-.56*roll),.228+.126*roll};
 }
 
 // Characteristic fire diameter D* from NIST SP 1019 (plume length
