@@ -61,6 +61,20 @@ func cumulative()->void:
     check(history.logs.size()==1 and history.logs[0].workJ==.6,"lost cumulative work")
     check(HISTORY.receipt(more,sample).lines.size()==5,"missing energy breakdown")
     check(HISTORY.energy(.2)!="0 J","small collision rounded away")
+    # Contact openings are recorded in integer square millimetres. Keep
+    # that precision in the table even at a half-tenth rounding boundary.
+    var row:Dictionary=more.duplicate(true)
+    row.received=[]
+    for mm2 in [3960,190,240,35]:
+        row.received.append({"part":5,"openingM2":mm2*1.e-6,"workJ":.15})
+    for order in 2:
+        var receipt:=HISTORY.receipt(row,sample)
+        check(receipt.summary.ends_with("44.25 cm²"),"total aperture "+str(order))
+        check(is_equal_approx(receipt.cut,.004425),"receipt changed recorded area")
+        row.received.reverse()
+    check(HISTORY.area(.000035)=="0.35 cm²" and HISTORY.area(.000001)=="0.01 cm²","small aperture")
+    check(HISTORY.area(.000190)=="1.9 cm²" and HISTORY.area(.1)=="0.100 m²","aperture units")
+    check(HISTORY.area(.1005)=="0.101 m²","half of 0.001 m² rounds up")
     sample.events=[contact]
     history.record(sample)
     check(history.logs.size()==1 and history.logs[0].patches==2,"stale contact replaced latest work")

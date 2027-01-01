@@ -738,7 +738,7 @@ func _select_part(part:int,child:=-1)->void:
         if data.get("plastic",0.)>0.:
             values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
         if data.get("openedM2",0.)>0.:
-            values.append(["蒙皮撕开面积","%.1f cm²"%(data.openedM2*10000.)])
+            values.append(["蒙皮撕开面积",HISTORY.area(float(data.openedM2))])
         if data.has("wearMm3"):
             values.append_array([["累计磨损量","%.3f mm³"%data.wearMm3],
                 ["磨损耗功","%.3f J"%data.wearWorkJ],["摩擦热","%.2f J"%data.rubHeatJ]])

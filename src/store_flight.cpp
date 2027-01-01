@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/store_body.hpp>
+#include <aircombat/shell.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -556,6 +557,95 @@ BurstFit burst_fit(Weapon w){
     }
 }
 
+namespace {
+// The outer drawings are fitted independently of the load-bearing
+// frames and displaced volume. Cache the undeformed drawing only.
+// Position, support, holes and missing cells are live on each visit.
+constexpr int max_facing_strips=24;
+struct FacingEdge { Vec bottom,above; };
+using FacingRow=std::array<FacingEdge,max_facing_strips+1>;
+template<int Strips,size_t N>
+std::array<FacingRow,N> prepare_facing(const ShellProfile::Section (&rows)[N]){
+    static_assert(Strips>0 && Strips<=max_facing_strips);
+    std::array<FacingRow,N> result{};
+    const auto profile=ShellProfile{rows};
+    for(size_t k=0;k<N;++k){
+        const auto& r=rows[k];
+        for(int i=0;i<=Strips;++i){
+            const double x=-std::cos(std::numbers::pi*i/Strips);
+            const auto u=std::abs(x)<1.e-12?0.:std::copysign(std::pow(std::abs(x),r.power),x);
+            const auto a=profile.point(r,u,-1.);
+            result[k][i]={a,profile.point(r,u,1.)-a};
+        }
+    }
+    return result;
+}
+
+struct FacingProfile {
+    std::span<const FacingRow> rows{};
+    size_t forward=0,rear=0;
+    int strips=0;
+};
+FacingProfile facing_profile(std::string_view id){
+#include "aircraft/store-barrels.inc"
+    return {};
+}
+
+void facing_cells(std::vector<SkinCell>& cells,const Structure& body,int id,
+                  std::span<const FacingRow> rows,int strips){
+    const auto& part=body.part(id);
+    if(!part.active || part.detached)return;
+    const auto& damage=body.volume(id);
+    const int layers=damage.lost?MaterialGrid::across:1;
+    struct Corner { Vec rest,posed; };
+    // Sample every second vertex of the visual ring. Each side
+    // of a cell shares the transformed corners of its neighbours.
+    constexpr int max_points=(max_facing_strips+1)*(MaterialGrid::across+1);
+    std::array<Corner,max_points> rings[2];
+    for(size_t k=0;k<rows.size();++k){
+        auto& row=rings[k%2];
+        for(int i=0;i<=strips;++i){
+            const auto& edge=rows[k][i];
+            for(int j=0;j<=layers;++j){
+                const Vec p=edge.bottom+edge.above*(double(j)/layers);
+                row[i*(layers+1)+j]={p,body.material_point(id,p)};
+            }
+        }
+        if(!k)continue;
+        for(int i=0;i<strips;++i)for(int j=0;j<layers;++j){
+            SkinCell cell;
+            Vec centre{};
+            for(int bit=0;bit<8;++bit){
+                const int at=(i+(bit&1))*(layers+1)+j+((bit>>1)&1);
+                const auto& corner=rings[(k-1+(bit>>2))%2][at];
+                cell.point[bit]=corner.posed;
+                if(damage.lost)centre+=corner.rest*.125;
+            }
+            if(damage.lost){
+                cell.bearing_cell=MaterialGrid::at(part,centre);
+                if(damage.strain[cell.bearing_cell]>=1.f)continue;
+            }
+            cell.fit(id);
+            cells.push_back(cell);
+        }
+    }
+}
+}
+
+std::vector<SkinCell> receiver_skin(const Structure& body,const FlightState& state,double gear){
+    auto cells=collision_skin(body,state,gear);
+    const auto f=facing_profile(body.spec().id);
+    if(f.rows.empty())return cells;
+    // Replace the provisional barrel cells. Rails, engines, control
+    // surfaces, wheels and wings retain their current posed geometry.
+    std::erase_if(cells,[](const auto& cell){return cell.bounds.part>=Keel && cell.bounds.part<=Tail;});
+    cells.reserve(cells.size()+(f.rows.size()-1)*f.strips);
+    facing_cells(cells,body,Keel,f.rows.subspan(f.forward,f.rear-f.forward+1),f.strips);
+    facing_cells(cells,body,Nose,f.rows.first(f.forward+1),f.strips);
+    facing_cells(cells,body,Tail,f.rows.subspan(f.rear),f.strips);
+    return cells;
+}
+
 StoreContact store_contact(const std::vector<SkinCell>& skin,Vec from,Vec to,Vec old_tip,Vec tip,
                            double armed_fraction,bool allow_proximity){
     StoreContact result{sweep_skin(skin,from+old_tip,to+tip)};
@@ -655,7 +745,7 @@ StoreReaction receive_store(Structure& body,const FlightState& state,double gear
     if(!result.casing.broken() || !(result.source_j>0.))return result;
     // Trace up to the bounds of the actual receiver. This is a geometric
     // cut-off for the samples, not a type-specific damage radius.
-    const auto refresh=result.contact.samples.empty()?std::vector<SkinCell>{}:collision_skin(body,state,gear);
+    const auto refresh=result.contact.samples.empty()?std::vector<SkinCell>{}:receiver_skin(body,state,gear);
     const auto& current=result.contact.samples.empty()?skin:refresh;
     for(const auto& cell:current)
         result.reach=std::max(result.reach,(cell.bounds.center-result.origin).length()+cell.bounds.half.length());

@@ -25,22 +25,7 @@ const names=["centre barrel","forward barrel","rear deck","left root","right roo
 
 // The pointed early nose is noticeably slimmer than the later radar nose.
 // The section behind the seat transitions into the raised central spine.
-const fuselage:Station[]=[
-  [-7.734,.008,-.213,-.192],[-7.545,.073,-.236,-.144],
-  [-7.187,.177,-.285,-.065],[-6.676,.264,-.321,.033],
-  [-6.014,.358,-.366,.138],[-5.482,.406,-.409,.224],
-  [-5.091,.443,-.434,.279],[-4.668,.468,-.449,.362],
-  [-4.185,.488,-.455,.454,0,.894],[-3.826,.501,-.463,.488,0,.793],
-  [-3.368,.504,-.471,.519,0,.751],[-2.667,.511,-.47,.545,0,.754],
-  [-2.229,.512,-.463,.558,0,.823],[-1.828,.51,-.458,.589,0,.923],
-  [-1.54,.499,-.45,.665],[-1.22,.492,-.435,.638],[-.633,.476,-.417,.611],
-  [.209,.452,-.393,.555],[1.015,.489,-.403,.482],[2.055,.556,-.428,.405],
-  [2.684,.604,-.422,.362,0,.92],[3.331,.638,-.394,.322,0,.86],
-  [4.206,.621,-.372,.276,0,.786],[4.997,.59,-.349,.223,0,.831],
-  // The barrel stops inside the engine cases, ahead of the hot collars.
-  // boatTail() carries on through the valley between the two pipes.
-  [5.318,.566,-.324,.216,0,.78],[5.37,.5,-.322,.213,0,.84]
-];
+const fuselage=tail.barrel as Station[];
 const limits:[number,number]=[fuselage[0][0],5.579];
 // The closed tail of the barrel. Its sides are hollowed to follow the two
 // round exhausts, whose axes are at x .311, y -.057, and it ends in a
@@ -66,6 +51,8 @@ function boatTail(parent:T.Group,skin:T.Material,hot:T.Material){
   }
 }
 const ribs=smoothLoft(fuselage,4);
+const joints=tail.seams.map(z=>ribs.findIndex(row=>row[0]===z));
+if(tail.surfaceSegments!==52 || joints[0]<=4 || joints[1]<=joints[0])throw new Error("F-5A section joints missing");
 const toStation=(z:number)=>station(ribs,z);
 const ductStations=(side:number):Station[]=>smoothLoft([
   [-2.218,.168,-.252,.175,side*.686,.786],[-2.112,.178,-.284,.182,side*.699,.727],
@@ -111,13 +98,13 @@ export class Freedom {
     const [center,forward,aft]=this.parts,p=this.paint;
     const arc:[number,number]=[-Math.PI,Math.PI];
     loft(forward,p.darkMetal,ribs.slice(0,5),52,arc,[0,0,0],limits);
-    const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
-    const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
+    const fore=loft(forward,p.body,ribs.slice(4,joints[0]+1),52,arc,[0,0,0],limits);
+    const waist=loft(center,p.body,ribs.slice(joints[0],joints[1]+1),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.41],[.22,.139,-3.52]],true);
     seatAperture([fore,waist],this.eye);
     noseWell(this.parts[13],p,false,[[-.22,-.46,-5.41],[.22,.139,-3.52]],-.326,0.,f5aSkinY);
     for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,freedomBayEnd]),true);
-    loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
+    loft(aft,p.body,ribs.slice(joints[1]),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
     // Skin butt joints are engraved in the material. The load-bearing

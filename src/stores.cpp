@@ -522,6 +522,8 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         }else if(rack<0 && slot.selectable())rack=k;
     }
     feeds=gun_mount(a.id).feeds;
+    if(a.id==m.aircraft)
+        for(size_t i=0;i<feeds.size();++i)feeds[i].belt=m.gun_belts[i];
     gun_rounds=gun_capacity(a);
     gun_heat=0.;
     initial_rack=rack;
@@ -554,7 +556,7 @@ void Avionics::power_down(bool clear_visual){
 }
 
 FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double pad) {
-    return sweep_skin(collision_skin(structure,{},0.),start,end,pad);
+    return sweep_skin(receiver_skin(structure,{},0.),start,end,pad);
 }
 
 const char* Effector::observation() const {
@@ -775,7 +777,7 @@ void World::fire(AircraftSlot& a){
             objects.push_back({++serial,a.id,-1,type,start,carried+rigid.basis.world(out)});
             auto& projectile=objects.back();
             projectile.gun=feed.type;
-            projectile.ammunition=gun.kind;
+            projectile.ammunition=feed.round_kind();
             projectile.feed=next;projectile.barrel=fired_from;
             projectile.born_fraction=birth;
             transfer_round(a,muzzle,gun.projectile_kg,out,true);
@@ -785,7 +787,7 @@ void World::fire(AircraftSlot& a){
             v.last_shot=time()+release;
             record("gun",a,v.selected,-1,v.gun_heat,type,start,birth);
             history.back().gun=feed.type;
-            history.back().ammunition=gun.kind;
+            history.back().ammunition=projectile.ammunition;
             history.back().feed=next;history.back().article_serial=projectile.serial;
             history.back().barrel=fired_from;
         }
@@ -901,7 +903,7 @@ AirframeEncounter airframe_encounter(World& world,Effector& shot,Geo prior,doubl
         if(posed.empty())posed.resize(world.slots.size());
         auto& skin=posed.at(plane.id);
         if(skin.empty())
-            skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
+            skin=receiver_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
         const auto encounter=store_contact(skin,old,now,plane.previous_basis.body(tip),
             plane.frame().body(tip),armed,!(shot.test_body && world.mission.test.contact_only));
         if(encounter.surface.part<0 || encounter.surface.fraction>=first.fraction)continue;
@@ -1072,6 +1074,7 @@ void World::update_objects(){
             event.kinetic_j=reaction.kinetic_j;
             event.remaining_j=path.remaining_j;
             event.burst_work_j=blast.work;
+            event.transfer=blast.transfer;
             event.effect_axis=axis;event.reach=reaction.reach;event.sectors=blast.contacts;event.source_energy=reaction.source_j;
             for(const auto& hit:path.samples)event.account(hit.part,hit.work,hit.opening,hit.travel_m);
             for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening,0.,hit.heat_j);

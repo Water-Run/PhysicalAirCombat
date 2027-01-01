@@ -40,7 +40,7 @@ class Outline:
         path = ROOT/"data/shells"/(name+".json")
         shell = json.loads(path.read_text("utf8")) if path.is_file() else {}
         self.barrel = CENTRE_BODY.get(name) if key == "radar" and name in CENTRE_BODY else shell.get("barrel")
-        # The F-20 and F-5E have neither a barrel nor a radius in the data.
+        # Unprofiled types such as the F-5E can lack both a barrel and a radius.
         self.known = bool(self.barrel) or "body_radius" in spec
         if self.known and not self.barrel:
             self.radius, self.nose, self.length = spec["body_radius"], spec["nose_m"], spec["length_m"]

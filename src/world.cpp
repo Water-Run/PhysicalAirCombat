@@ -323,6 +323,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             aircraft_mission.fit.reset();
             aircraft_mission.center_tank=Weapon::none;
             aircraft_mission.wing_tanks={};
+            aircraft_mission.gun_belts={};
         }
         a.set_loadout(aircraft_mission,spec);
         const auto weights=a.weight();

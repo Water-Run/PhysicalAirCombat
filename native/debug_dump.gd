@@ -118,7 +118,7 @@ static func _header(source:FileAccess)->PackedByteArray:
     # blobs, arbitrary nested objects or companion logs leave the source.
     var clean:=_scalars(raw,HEADER_FIELDS)
     var config:=_scalars(raw.config,TAPE.CONFIG+["duelLayout","wingWake"])
-    for key in ["stations","wingTanks"]:
+    for key in ["stations","wingTanks","gunBelts"]:
         if not raw.config.has(key):continue
         var slots:Variant=raw.config[key]
         if not slots is Array:return PackedByteArray()

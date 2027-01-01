@@ -379,6 +379,28 @@ func _armament()->void:
                 routes+=1
     if not _ok(h.store_links[43]["J-8I"]==[1,2,3,4] and h.store_links[42]["F-15C"]==[5,6,7,8] and
             not h.store_links.has(39) and not h.store_links[12].has("J-8I"),"mixed variants"):return
+    var archive=preload("res://armament_history.gd")
+    for historical in archive.INDEX.data:
+        var period:Dictionary=archive.INDEX.data[historical]
+        if not _ok(period.year.is_valid_int() and not str(period.operator).is_empty(),"unanchored service row"):return
+        # Two users of the MiG-29A cite the same page for R-27R.
+        # Project every record independently, even when links coincide.
+        var pretend:Dictionary={}
+        for row in period.rows:pretend[int(row.code)]=[1]
+        var displayed:Array=archive.item_rows(historical,0,pretend)
+        if not _ok(displayed.size()==period.rows.size(),"lost historical installation"):return
+        for k in displayed.size():
+            var row:Dictionary=period.rows[k]
+            var item:Dictionary=displayed[k]
+            if not _ok(item.operator==row.operator and item.source==row.source and int(row.code)==item.code,
+                       "wrong service record"):return
+            if row.operator!=period.operator or row.code==0 or row["from"]=="未服役":
+                if not _ok(item.href=="" and not item.available,"archive bypassed operator or model"):return
+            elif historical=="MiG-29A" and int(row.code)==7:
+                if not _ok(item.available and item.href=="load/7","same-source service record shadowed a current fit"):return
+    var lightning:=archive.item_rows("Lightning-F6",0,h.aircraft_links.get("Lightning-F6",{}))
+    if not _ok(lightning.size()==2 and lightning.all(func(r):return r.upper and not r.available),
+        "training article substituted for a historical fit"):return
     for id in expected:
         h._pick_entry("air/"+id)
         await probe.get_tree().process_frame
@@ -401,6 +423,8 @@ func _armament()->void:
                     "history confused a source with an installed model "+id):return
             if not _ok(item.get_node("Source").tooltip_text==archived[i].source,"source lost"):return
         if id=="F-CK-1A":
+            if not _ok(archived.any(func(r):return "TC-2C" in r.name and r.status==service.C.UI.text("晚于本构型")),
+                      "production date silently treated as availability"):return
             if not _ok(archived.any(func(r):return "TC-2C" in r.name and not r.available and "2021" in r.dates),
                       "TC-2C archive became a launch option"):return
             if not _ok("TC-2C" in service.keywords(id),"extended-range entry not searchable"):return
@@ -538,6 +562,20 @@ func _armament()->void:
         page.show_section(page.titles.find("战斗部"))
         var board=page.payload_board
         if not _ok(board.record.get("directions",[]).size()==32 and not board.ranked.is_empty(),"no direction data"):return
+        if not _ok(board.record.has("firstTransferMs") and board.arrival.text!="" and
+                board.record.firstTransferMs<=board.record.lastTransferMs and
+                board.record.lastTransferMs<=board.record.spreadMs,"transport time window"):return
+        var tally:Dictionary=board.visible_hits.duplicate()
+        board._seek(.19)
+        if not _ok(board.visible_hits.is_empty() and board.direct_j==0. and board.spread_j==0.,"work before release"):return
+        board._seek(.7)
+        var expected_j:=0.
+        for row in board.record.samples:
+            if float(row[6])<=board.elapsed_ms()+.000001:expected_j+=float(row[2])
+        if not _ok(absf(board.direct_j+board.spread_j-expected_j)<.01,"timeline work"):return
+        board._seek(1.)
+        if not _ok(board.visible_hits==tally and absf(board.spread_j-board.record.burstWorkJ)<.01,
+                   "scrubbing changed final receipt"):return
         await probe.grab("armament-load-"+str(code),3)
         if code==7:
             var orbit:=Vector2(page.yaw,page.tilt)
@@ -593,6 +631,37 @@ func _armament()->void:
             page.controls[0].pressed.emit()
             if not _ok(page.frame_half.is_equal_approx(full_size),"drive camera did not restore"):return
     if not _ok(original==app.selection,"catalogue changed current plan"):return
+    h._navigate(6)
+    for model in ["J-12","J-10A"]:
+        h._select_model(model)
+        var menu:=h.page.get_node("GunTab") as Button
+        if not _ok(is_instance_valid(menu),"no gun ammunition page"):return
+        menu.pressed.emit()
+        var expected_belt:=[3,2] if model=="J-12" else [1]
+        for i in expected_belt.size():
+            var pick:=h.page.find_child("GunBelt"+str(i),true,false) as OptionButton
+            if not _ok(is_instance_valid(pick) and pick.selected==0,"gun belt inherited from another aircraft"):return
+            pick.select(expected_belt[i])
+            pick.item_selected.emit(expected_belt[i])
+        if not _ok(app.selection.get("gunBelts")==expected_belt,"gun choices missing from plan"):return
+        await probe.grab("gun-belts-"+model,5)
+        var inventory:=h.page.find_child("BeltInventory",true,false) as Label
+        if not _ok(is_instance_valid(inventory) and inventory.is_visible_in_tree(),"missing belt inventory"):return
+        var ammo_count:=0
+        var projectile_kg:=0.
+        for gun in h._stores_for(h.config).guns:
+            ammo_count+=int(gun.rounds)
+            projectile_kg+=float(gun.rounds)*float(gun.massKg)
+        if not _ok(str(ammo_count) in inventory.text and "%.2f kg"%projectile_kg in inventory.text,
+                   "stale ammunition totals"):return
+        for line in inventory.text.split("\n"):
+            var span:=inventory.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,
+                inventory.get_theme_font_size("font_size"))
+            if not _ok(span.x<=inventory.size.x,"truncated ammunition totals"):return
+        print("BELT INVENTORY ",model," ",ammo_count," rounds %.2f kg"%projectile_kg)
+        h.page.get_node("StationTab").pressed.emit()
+    app.selection.assign(original)
+    h.model=app.selection.aircraft
     print("Armament complete ",h.catalog.size()," installed, ",h.aircraft_options.size()," pilots, ",routes," station links")
 
 func _says(root:Node,words:String)->bool:
