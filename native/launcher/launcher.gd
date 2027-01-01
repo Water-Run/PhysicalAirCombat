@@ -135,12 +135,13 @@ func _begin(arguments:PackedStringArray)->void:
     if clear:
         # The small window goes away empty and comes back in full size.
         await _dim_mark(0.)
-        _window(arguments)
+        GLASS.spread(window,_whole(arguments))
         for i in 2:await get_tree().process_frame
         _dim_mark(1.)
         await mark.fade_ground(1.)
-        GLASS.solid(window)
+        GLASS.solid(window,_whole(arguments))
         for i in 2:await get_tree().process_frame
+        GLASS.mend(window)
     _compose()
     _listen()
     _hear()
@@ -224,14 +225,15 @@ func _fold()->void:
         GLASS.clear(window)
         for i in 2:await get_tree().process_frame
         await mark.fade_ground(0.)
-        GLASS.pass_clicks(window,mark.area())
+        GLASS.gather(window,mark.area(),mark.extent())
     while ResourceLoader.load_threaded_get_status(SIMULATOR)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await get_tree().process_frame
 
+func _whole(arguments:PackedStringArray)->bool:
+    return not OS.has_feature("mobile") and not arguments.has("--mobile") and not arguments.has("--windowed")
+
 func _window(arguments:PackedStringArray)->void:
-    if OS.has_feature("mobile") or arguments.has("--mobile"):return
-    var window:=get_window()
     _density()
-    if not arguments.has("--windowed"):window.mode=Window.MODE_MAXIMIZED
+    if _whole(arguments):get_window().mode=Window.MODE_MAXIMIZED
 
 # The same design size as the simulator, so nothing jumps when it opens.
 func _density()->void:

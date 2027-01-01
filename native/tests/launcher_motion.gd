@@ -71,6 +71,7 @@ func run()->void:
     check(await _until(func():return view.opened,20.),"the launcher opens")
     print("Motion launcher ready after ",Time.get_ticks_msec()-began," ms")
     check((await _corner()).a>.99 and not root.transparent and not root.borderless,"the launcher has an ordinary window")
+    check(root.mode==Window.MODE_MAXIMIZED,"the launcher fills the screen")
     check(not is_instance_valid(view.mark),"the emblem has become the header")
     note="page"
     await _pause(1.2)
@@ -139,11 +140,16 @@ func run()->void:
     print("Motion scene changed after ",Time.get_ticks_msec()-pressed_at," ms")
     check(main.menu_audio==music and _loud(music,theme),"the theme plays on")
     check(AudioServer.get_bus_index(&"LauncherMusic")<0,"no bus is left behind")
-    if clear:check((await _corner()).a<.01,"only the emblem is drawn while the simulator loads")
+    if clear:
+        check((await _corner()).a<.01,"only the emblem is drawn while the simulator loads")
+        var screen:=DisplayServer.screen_get_usable_rect(root.current_screen)
+        print("Motion loading window  ",root.size," of ",screen.size)
+        check(root.size.x*root.size.y<screen.size.x*screen.size.y/8,"most of the desktop stays usable")
     check(await _until(func():return main.mode==main.State.MENU and not is_instance_valid(main.cover),90.),"the menu appears")
     print("Motion menu ready after ",Time.get_ticks_msec()-pressed_at," ms, longest frame ",longest," ms")
     check((await _corner()).a>.99 and not root.transparent and not root.borderless and not root.transparent_bg,"the simulator has an ordinary window")
     check(root.mouse_passthrough_polygon.is_empty(),"the whole window takes the mouse")
+    check(root.mode==Window.MODE_MAXIMIZED,"the simulator fills the screen")
     check(not OS.low_processor_usage_mode,"the simulator draws at its own rate")
     check(_loud(music,main.selection.aircraft),"the menu plays its own aircraft")
     note="menu"

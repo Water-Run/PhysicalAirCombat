@@ -65,6 +65,8 @@ const GLASS=preload("res://glass.gd")
 var menu_audio:SOUND=SOUND.take()
 # The window shows the desktop around the emblem until the menu is ready.
 var glass:=false
+# The window fills the screen once the menu is there.
+var whole:=false
 const LOADING_RATE:=120
 var shell:=CanvasLayer.new()
 var layer:=Control.new()
@@ -154,11 +156,13 @@ func _ready()->void:
         if opt.begins_with("--replay="):
             play_path=opt.substr(9)
             quick=true
-    if not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed"):
-        get_window().mode=Window.MODE_MAXIMIZED
+    whole=not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed")
     glass=not script_test and GLASS.available()
-    if glass:GLASS.clear(get_window())
-    else:GLASS.solid(get_window())
+    if glass:
+        GLASS.clear(get_window())
+        # Without the launcher there is no mark yet whose place to keep.
+        if GLASS.mark_width<=0.:GLASS.spread(get_window(),whole)
+    else:GLASS.solid(get_window(),whole)
     OS.low_processor_usage_mode=false
     if not script_test:INSTALL.upgrade_profile()
     get_tree().auto_accept_quit=false
@@ -297,7 +301,7 @@ func _loading(status:String) -> void:
 func _close_glass()->void:
     if not glass:return
     glass=false
-    GLASS.solid(get_window())
+    GLASS.solid(get_window(),whole)
     _presentation_settings()
 
 func _clear_cover()->void:
@@ -337,7 +341,10 @@ func _fail(message:String)->void:
     error_count+=1
     mode=State.STARTUP
     driver.flight_active=false
-    _close_glass()
+    if glass:
+        _close_glass()
+        # The words are placed by the size of the page.
+        for i in 2:await get_tree().process_frame
     _loading(message)
     var words:=C.label(cover,message,layer.size.x*.5-360.,layer.size.y*.5+56.,720.,72.,18,C.INK)
     words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1144,10 +1151,16 @@ func _fade_cover()->void:
     var loading:=cover
     if not is_instance_valid(loading):return
     if glass:
-        # First the page colour, then the frame of the window, then the menu.
+        # Until now the window was no larger than the mark. The menu settles in
+        # the full size out of sight. Then comes the page colour, the frame of
+        # the window and the menu.
+        GLASS.spread(get_window(),whole)
+        for i in 4:await get_tree().process_frame
+        if not is_instance_valid(loading):return
         await loading.mark.fade_ground(1.)
         _close_glass()
         for i in 2:await get_tree().process_frame
+        GLASS.mend(get_window())
         if not is_instance_valid(loading):return
     var fade:=loading.create_tween()
     fade.tween_property(loading,"modulate:a",0.,.34)
@@ -1818,9 +1831,7 @@ func _command(key:String,value:=1.) -> void:
         "recenter":
             driver.mouse_stick=Vector2.ZERO
             flight.camera.recenter()
-        "fullscreen":
-            var window:=get_window()
-            window.mode=Window.MODE_WINDOWED if window.mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else Window.MODE_FULLSCREEN
+        "fullscreen":GLASS.turn_full(get_window())
         "map":
             map.visible=not map.visible
             if map.visible:
