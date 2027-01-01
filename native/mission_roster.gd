@@ -4,6 +4,7 @@ extends RefCounted
 ## network settings or agent credentials into a mission or a tape.
 const FIT=preload("res://loadout.gd")
 const TASK=preload("res://mission_types.gd")
+const KINDS=preload("res://weather_kinds.gd")
 const MODES:=[4,5,8,9,10,11]
 const PRESETS:=["编队飞行","空中拦截","双队对抗","超视距","编队超视距","近距对抗"]
 const POSITIONS:=["rightM","trailM","upM","speedMps"]
@@ -105,7 +106,7 @@ static func request(task:Dictionary)->Dictionary:
 static func check(task:Dictionary,catalog:Array,pilots:Array,profiles:Dictionary,airports:int)->String:
     if task.get("scenario",-1) not in MODES or not task.get("participants") is Array:return "任务数据不完整"
     if not task.get("runway") is int or task.runway<0 or task.runway>=airports:return "请选择起始机场"
-    if not task.get("weather") is int or task.weather<0 or task.weather>5 or not _finite(task.get("hour")) or task.hour<0 or task.hour>=24:return "请检查天气与时间"
+    if not task.get("weather") is int or task.weather<0 or task.weather>KINDS.last() or not _finite(task.get("hour")) or task.hour<0 or task.hour>=24:return "请检查天气与时间"
     var rows:Array=task.participants
     if rows.size()<2 or rows.size()>LIMIT:return "编组需要 2 至 8 架飞机"
     var pool:=aircraft_set(task.scenario,catalog,profiles)

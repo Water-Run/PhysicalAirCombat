@@ -6,6 +6,7 @@
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
+#include <aircombat/weather_kinds.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -83,7 +84,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     Mission m;
     m.scenario=Scenario(optional_index(j,"scenario",0,int(Scenario::acm)));
     if(m.scenario==Scenario::duel)m.original_duel=optional_index(j,"duelLayout",1,1)==0;
-    m.weather=Weather(optional_index(j,"weather",1,int(Weather::cyclone)));
+    m.weather=Weather(optional_index(j,"weather",1,int(weather_kinds.size())-1));
     if(j.contains("weatherSeed"))m.weather_seed=optional_index(j,"weatherSeed",0,10000000);
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
