@@ -97,13 +97,53 @@ FlightSurface sweep_skin(const std::vector<SkinCell>& skin,Vec start,Vec end,dou
     return test.first;
 }
 
-std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>& skin,Vec start,Vec end){
-    std::vector<SkinSpan> spans;
+namespace {
+// All the rays of a burst leave one point. For each octant keep the
+// cells whose bounds can be reached in that octant. This rejects entire
+// far-side sections without sorting or reordering any coincident seams.
+// No material fields are cached. Work and holes can change on every ray.
+struct SpanIndex {
+    struct Candidate { Vec center; double tangent; size_t cell; };
+    std::array<std::vector<Candidate>,8> lists;
+    static unsigned octant(Vec dir){return (dir.x<0.)+2*(dir.y<0.)+4*(dir.z<0.);}
+    SpanIndex(const std::vector<SkinCell>& skin,Vec origin){
+        for(auto& list:lists)list.reserve(skin.size()/4+8);
+        for(size_t i=0;i<skin.size();++i){
+            const auto& box=skin[i].bounds;
+            const auto c=box.center-origin;
+            const auto h=box.half+Vec{1.e-8,1.e-8,1.e-8};
+            const double square=c.squared()-h.squared();
+            const auto tangent=square>0.?std::sqrt(square)-1.e-8:-std::numeric_limits<double>::infinity();
+            const unsigned negative=(c.x< -h.x)+2*(c.y< -h.y)+4*(c.z< -h.z);
+            const unsigned positive=(c.x>h.x)+2*(c.y>h.y)+4*(c.z>h.z);
+            const unsigned free=7u^(negative|positive);
+            for(unsigned bits=free;;bits=(bits-1)&free){
+                lists[negative|bits].push_back({c,tangent,i});
+                if(!bits)break;
+            }
+        }
+    }
+};
+
+template<bool grouped>
+void trace_spans(const std::vector<SkinCell>& skin,Vec start,Vec end,
+                 const SpanIndex* groups,std::vector<SkinSpan>& spans){
+    spans.clear();
     const auto length=(end-start).length();
-    if(!start.finite() || !end.finite() || !(length>1.e-8))return spans;
+    if(!start.finite() || !end.finite() || !(length>1.e-8))return;
     const auto dir=(end-start)/length;
     const Sweep segment{start,end-start,0.,{}};
-    for(const auto& cell:skin){
+    const auto* list=grouped?&groups->lists[SpanIndex::octant(end-start)]:nullptr;
+    const size_t count=grouped?list->size():skin.size();
+    for(size_t i=0;i<count;++i){
+        size_t index=i;
+        if constexpr(grouped){
+            const auto& patch=(*list)[i];
+            // The ray must at least enter the sphere enclosing the box.
+            if(dir.dot(patch.center)<patch.tangent)continue;
+            index=patch.cell;
+        }
+        const auto& cell=skin[index];
         const auto& box=cell.bounds;
         if(!segment.overlaps(box))continue;
         // Find both faces from outside the cell. The actual segment may
@@ -118,6 +158,7 @@ std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>& skin,Vec start,Vec
         if(stop-begin<1.e-7)continue;
         spans.push_back({begin,stop,box.part,cell.interval,cell.panel,cell.bearing_cell,cell.store_band});
     }
+    if(spans.size()<2)return;
     std::sort(spans.begin(),spans.end(),[](const SkinSpan& a,const SkinSpan& b){
         if(a.start_m!=b.start_m)return a.start_m<b.start_m;
         if(a.end_m!=b.end_m)return a.end_m>b.end_m;
@@ -149,7 +190,16 @@ std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>& skin,Vec start,Vec
     spans.resize(used);
     // Clipping a duplicate may have moved its leading edge past a
     // different carrier. Restore path order before distributing work.
-    std::stable_sort(spans.begin(),spans.end(),[](const auto& a,const auto& b){return a.start_m<b.start_m;});
+    const auto earlier=[](const auto& a,const auto& b){return a.start_m<b.start_m;};
+    if(!std::is_sorted(spans.begin(),spans.end(),earlier))
+        std::stable_sort(spans.begin(),spans.end(),earlier);
+}
+
+}
+
+std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>& skin,Vec start,Vec end){
+    std::vector<SkinSpan> spans;
+    trace_spans<false>(skin,start,end,{},spans);
     return spans;
 }
 
@@ -317,6 +367,8 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     constexpr unsigned segments=32;
     constexpr int samples=384;
     if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
+    const SpanIndex groups{skin,origin};
+    std::vector<SkinSpan> spans;
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
         // Project the contribution onto the axial plane. These bins
@@ -326,7 +378,8 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         out.incident_j[bin]+=allocation;
         bool touched=false;
         double remaining=allocation;
-        for(const auto& span:skin_spans(skin,origin,origin+dir*reach)){
+        trace_spans<true>(skin,origin,origin+dir*reach,&groups,spans);
+        for(const auto& span:spans){
             if(span.part==exclude)continue;
             const auto& part=structure.part(span.part);
             // Each spherical sample subtends a fixed solid angle. Its

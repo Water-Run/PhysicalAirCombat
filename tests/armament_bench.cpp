@@ -36,13 +36,13 @@ struct Measure {
     }
 };
 
-void geometry(const char* id){
+void geometry(const char* id,std::ostream* trace=nullptr){
     Structure aircraft(airframe(id));
     const auto& spec=aircraft.spec();
     Measure build{std::string(id)+".skin"},sweep{std::string(id)+".sweep"},material{std::string(id)+".materials"};
     auto skin=collision_skin(aircraft,{},0.);
     constexpr int batch=32;
-    for(int j=0;j<50;++j){
+    for(int j=0;j<(trace?0:50);++j){
         auto start=Clock::now();
         auto sample=collision_skin(aircraft,{},j%2?1.:0.);
         build.add(start,1,double(sample.size()));
@@ -64,18 +64,41 @@ void geometry(const char* id){
             (k?material:sweep).add(start,batch,sum);
         }
     }
-    build.report();sweep.report();material.report();
+    if(!trace){build.report();sweep.report();material.report();}
     for(auto type:{Weapon::aim9m,Weapon::r27}){
         Measure bursts{std::string(id)+(type==Weapon::r27?".ring":".cloud")};
-        for(int j=0;j<12;++j){
+        for(int j=0;j<48;++j){
             Structure clean(spec);
             const auto effect=burst_fit(type);
             const auto start=Clock::now();
-            const auto result=clean.burst(skin,{.17*(j-6),2.7,0.},{1.,0.,0.},spec.length_m,200000.,
+            const Vec origin=j<12?Vec{.17*(j-6),2.7,0.}:
+                Vec{std::sin(j)*spec.span_m*.32,std::cos(.73*j)*3.,std::sin(.15*j)*spec.length_m*.39};
+            const Vec axis=j<12?Vec{1.,0.,0.}:Vec{std::sin(.45*j),std::cos(j),-.75};
+            const auto result=clean.burst(skin,origin,axis,spec.length_m,200000.,
                                           effect.ring,{},effect.distribution);
             bursts.add(start,1,result.work+result.samples.size());
+            if(trace){
+                auto& out=*trace;
+                const auto vec=[&](Vec p){out<<' '<<p.x<<' '<<p.y<<' '<<p.z;};
+                out<<"B "<<id<<" "<<int(type)<<" "<<j<<" "<<result.work<<" "<<result.contacts;
+                vec(result.impulse);vec(result.moment);vec(result.first_axis);
+                for(auto d:result.arc)out<<' '<<d;
+                for(auto d:result.incident_j)out<<' '<<d;
+                for(auto d:result.absorbed_j)out<<' '<<d;
+                for(const auto& hit:result.samples){
+                    out<<" H"<<hit.part<<' '<<hit.work<<' '<<hit.opening<<' '<<hit.travel_m<<' '<<hit.store_band;
+                    vec(hit.point);vec(hit.impulse);
+                }
+                for(int k=0;k<part_count;++k){
+                    const auto& part=clean.part(k);
+                    if(!part.active)continue;
+                    out<<" P"<<k<<' '<<part.mount<<' '<<part.opened_m2<<' '<<part.plastic_loss<<' '<<part.heat;
+                    for(auto strain:clean.volume(k).strain)out<<' '<<strain;
+                }
+                out<<'\n';
+            }
         }
-        bursts.report();
+        if(!trace)bursts.report();
     }
 }
 
@@ -164,8 +187,10 @@ int main(int argc,char** argv)try{
     if(argc>2){
         std::ofstream trace(argv[2]);
         trace<<std::hexfloat;
-        for(auto id:{"F-20","B737-800","Trident-1E"})
+        for(auto id:{"F-20","B737-800","Trident-1E"}){
+            geometry(id,&trace);
             for(int count:{1,50})exercise(terrain,id,count,&trace);
+        }
         if(!trace)throw std::runtime_error("could not write armament trace");
         return 0;
     }
