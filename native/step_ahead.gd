@@ -75,7 +75,8 @@ func _loop()->void:
             # An empty member table is an error reply. Leave the rest undone.
             if sample[1].is_empty() or samples.size()==requests.size():break
             tasks.append(WorkerThreadPool.add_task(decode.bind(sample),true,"Flight readout"))
-        elapsed_us=Time.get_ticks_usec()-began
         decode(samples.back())
         for task in tasks:WorkerThreadPool.wait_for_task_completion(task)
+        # The caller cannot publish these steps until decoding has joined.
+        elapsed_us=Time.get_ticks_usec()-began
         finished.post()

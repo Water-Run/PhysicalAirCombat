@@ -9,6 +9,7 @@ extends SceneTree
 ##   BUDGET_AIRCRAFT  type to fly, B737-800 by default
 ##   BUDGET_PLAN      further plan entries as a JSON object
 ##   BUDGET_SECONDS   length of the measurement, 12 by default
+##   BUDGET_SETTLE_MS warm-up, 5000 by default, 0 includes early impacts
 ##   BUDGET_VIEW      camera view passed to the scene, -1 keeps the default
 ##   BUDGET_HOLD      seconds to keep flying after the figures, for a profiler
 ##   BUDGET_OUT       optional picture at the end
@@ -50,7 +51,18 @@ func run()->void:
     plan.aircraft=type if not type.is_empty() else "B737-800"
     var wish:=OS.get_environment("BUDGET_PLAN")
     var extra:Variant=null if wish.is_empty() else JSON.parse_string(wish)
-    if extra is Dictionary:plan.merge(extra,true)
+    if extra is Dictionary:
+        # Godot parses JSON numbers as floats. The native mission reader
+        # expects integral selectors even when the rest are measurements.
+        for key in extra:
+            if extra[key] is float and (plan.get(key) is int or key in [
+                    "sandbox","scenario","physicsHz","loadout","seed","weather","assistLevel","runway"]):
+                if extra[key]!=floorf(extra[key]):
+                    push_error("Non-integral plan option "+str(key))
+                    quit(2)
+                    return
+                extra[key]=int(extra[key])
+        plan.merge(extra,true)
     game.run_config=game._normalize(plan)
     game._start(true)
     if not await _until(func():return game.mode==game.State.LOCAL,120.):
@@ -60,7 +72,8 @@ func run()->void:
     var view:=OS.get_environment("BUDGET_VIEW")
     if view.is_valid_int() and int(view)>=0:game.flight.switch(int(view))
     # Streaming and shader preparation belong to the opening, not to flight.
-    var settle:=Time.get_ticks_msec()+5000
+    var delay:=OS.get_environment("BUDGET_SETTLE_MS")
+    var settle:=Time.get_ticks_msec()+(maxi(0,int(delay)) if delay.is_valid_int() else 5000)
     while Time.get_ticks_msec()<settle:await process_frame
     var targets:=[]
     _viewports(root,targets)
@@ -80,6 +93,7 @@ func run()->void:
     var from:=Time.get_ticks_usec()
     var last:=from
     var tick:=int(game.frame.tick)
+    var start_tick:=tick
     while Time.get_ticks_usec()-from<length*1.e6:
         await process_frame
         var now:=Time.get_ticks_usec()
@@ -93,7 +107,8 @@ func run()->void:
         rows.append(PackedFloat64Array([(now-last)*.001,game.spent.simulate*.001,game.spent.get("wait",0)*.001,game.spent.present*.001,scripts_us*.001,draw_us*.001,submit,gpu,
             done/float(game.frame.hz)/maxf(1.e-6,(now-last)*1.e-6)]))
         last=now
-    var line:="BUDGET %s %dx%d frames %d"%[plan.aircraft,root.size.x,root.size.y,rows.size()]
+    var realtime:=(tick-start_tick)*1.e6/(float(game.frame.hz)*maxi(1,last-from))
+    var line:="BUDGET %s %dx%d frames %d ticks %d..%d realtime %.3f"%[plan.aircraft,root.size.x,root.size.y,rows.size(),start_tick,tick,realtime]
     for i in NAMES.size():
         var column:=[]
         var total:=0.

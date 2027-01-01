@@ -1191,6 +1191,8 @@ var ahead_fresh:=0
 var ahead_ready:=false
 var ahead_events:Array=[]
 var frame_pace:=0.
+var draw_started:=0
+var draw_overlap_us:=0.
 # Sampled axes which no step has carried yet.
 var held_axes:Dictionary={}
 
@@ -1200,6 +1202,10 @@ func _reset_ahead()->void:
     ahead_fresh=0
     ahead_ready=false
     ahead_events=[]
+    draw_started=0
+    draw_overlap_us=0.
+    frame_pace=0.
+    step_cost_us=0.
     held_axes={}
 
 # Exactly one thread advances the world. While it does so the previous
@@ -1266,7 +1272,12 @@ func _step_ahead()->void:
     # missing then runs with the latest input.
     var hz:=clampi(int(frame.get("hz",540)),30,720)
     var count:=int(accumulator+.85*frame_pace*hz*runtime_speed)
-    count=mini(count,maxi(1,int(frame_pace*900000./maxf(step_cost_us,1.))))
+    # Waiting for the last batch is not rendering time. Counting that
+    # wait as available work made the next batch even longer on impact.
+    # Limit speculative inputs before draining them, never drop a request.
+    var overlap:=draw_overlap_us if draw_overlap_us>0. else float(LOCAL_BUDGET_US)
+    var available:=minf(frame_pace*900000.,clampf(overlap*1.08,4000.,36000.))
+    count=mini(count,maxi(1,int(available/maxf(step_cost_us,1.))))
     if count<=0:return
     var fresh:=maxi(0,count-recorded_axes_queue.size())
     var axes:=held_axes if not held_axes.is_empty() else last_axes
@@ -1280,6 +1291,7 @@ func _step_ahead()->void:
         last_axes=axes
         held_axes={}
     ahead_fresh=fresh
+    draw_started=Time.get_ticks_usec()
     if not stepper.launch(runtime,list):
         # No thread to be had. Solve here, the inputs are already taken.
         for req in list:
@@ -1291,6 +1303,8 @@ func _collect_ahead()->void:
     spent.wait=0
     if not stepper.out:return
     var began:=Time.get_ticks_usec()
+    var overlap:=float(began-draw_started)
+    draw_overlap_us=overlap if draw_overlap_us<=0. else minf(overlap,lerpf(draw_overlap_us,overlap,.25))
     var rows:=stepper.collect()
     spent.wait=Time.get_ticks_usec()-began
     _take_ahead(rows)
@@ -1352,7 +1366,8 @@ func _advance(dt:float,sim_hz:int)->int:
     steps+=ahead
     accumulator-=steps
     var cost:=float(elapsed+(stepper.elapsed_us if ahead else 0))/steps
-    step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
+    var attack:=.75 if spent.wait>LOCAL_BUDGET_US and cost>step_cost_us else .23
+    step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,attack)
     if fresh and solved:
         last_axes=axes.duplicate()
         held_axes={}
