@@ -2203,10 +2203,11 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // predicted body must never run ahead of a frozen material grid.
         std::vector<StepFlows> flow(slots.size());
         LocalInterval local(intervals);
-        // Equal parts of the enclosing step. The flight model extrapolates
-        // from its previous step and takes it to have been as long as this
-        // one. Whole pressure quanta and a short remainder in turn (1/720 s
-        // and 1/2160 s at 540 Hz) put a climbing 737 off by 5 cm in 0.9 s.
+        // Equal parts of the enclosing step have the smallest first-order
+        // error for their number. Inputs cut a step unevenly and the flight
+        // model allows for that, but less well when one part is a sliver:
+        // 1/720 s and the remainder at 660 Hz put a climbing 737 off by
+        // 5 mm in 0.9 s, equal parts by half a millimetre.
         for(int i=0;i<intervals;++i){
             const auto first_sequence=event_sequence;
             const auto existing=serial;
