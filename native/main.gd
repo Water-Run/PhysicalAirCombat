@@ -48,7 +48,7 @@ var meter:=preload("res://store_meter.gd").new()
 var data_root:=""
 var selection:={"aircraft":HOME.DEFAULT_AIRCRAFT,"runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A","opponentLoadout":0}
-var default_options:={"liveries":{},"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
+var default_options:={"liveries":{},"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"upscaler":0,"quality":2,"head_motion":true,
     "military_icons":0,"flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","local_place_names":false,"domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
@@ -240,6 +240,7 @@ func _preferences()->void:
     selection.physicsHz=540
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
+    preferences.upscaler=clampi(preferences.upscaler,0,2)
     preferences.volume=clampf(preferences.volume,0.,1.)
     preferences.fov=clampf(preferences.fov,43.,90.)
     preferences.resolution=clampf(preferences.resolution,.55,1.25)

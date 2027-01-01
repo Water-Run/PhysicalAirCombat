@@ -6,7 +6,7 @@ const RIG=preload("res://rig.gd")
 const BAY=preload("res://bay.gd")
 const SWEEP=preload("res://tests/gear_sweep.gd")
 const PARAMETERS:=["reference","skeleton","paint","grain","member","rib_count","ribs","rails","outlet",
-    "rigid_link","under_skin","hinge_u","structure_active","openings_only","finish_age"]
+    "rigid_link","under_skin","hinge_u","structure_active","openings_only","finish_age","rain_flux"]
 var bay:=BAY.new()
 var path:=ProjectSettings.globalize_path("res://../data")
 var api:RefCounted
@@ -57,15 +57,17 @@ func verify(states:Dictionary,mode:int)->void:
         var role:=""
         while n!=bay.rig.asset:
             var label:String=n.get_meta("label","")
+            # Door plates below a rotating strut are skin. Stop at the
+            # nearest role, before reaching the supporting mechanism.
             if label in ["wheel","gear swing","oleo","front fan","station","crew member","seated crew","ejection seat","landing fixture",
-                    "hinged door","sliding door","inner leaf","forward leaf","axle fairing","wheel fairing"]:
+                    "hinged door","sliding door","inner leaf","forward leaf","door plate","meeting strip","axle fairing","wheel fairing"]:
                 role=label
                 break
             n=n.get_parent()
         var part:=int(mesh.get_meta("part",-1))
         if mesh.get_meta("inside_part",false):
             check(mat.shader==RIG.SKIN,"internal part faded")
-        elif role in ["hinged door","sliding door","inner leaf","forward leaf","axle fairing","wheel fairing"]:
+        elif role in ["hinged door","sliding door","inner leaf","forward leaf","door plate","meeting strip","axle fairing","wheel fairing"]:
             check(mat.shader==RIG.transparent_skin,"opaque hatch "+str(mesh.get_path()))
             plates+=1
         elif not role.is_empty():
@@ -99,7 +101,7 @@ func run()->void:
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
     if args.is_empty():
         for key in profiles:
-            if key!="F-5E" and ResourceLoader.exists("res://generated/"+key+".scn"):args.append(key)
+            if ResourceLoader.exists("res://generated/"+key+".scn"):args.append(key)
     bay.resize_for(Vector2(1360,850))
     bay.choose_backdrop(2)
     for id in args:
@@ -109,6 +111,12 @@ func run()->void:
             continue
         var rig:=bay.rig
         var shot:=bay.frame
+        if not render:
+            rig.set_rain_flux(Vector3.UP*.001,0.)
+            for coat in rig.shell_coats:
+                check(coat.get_shader_parameter("rain_flux")==rig.rain_field,"missing rain input")
+            rig.set_rain_flux(Vector3.ZERO,0.)
+            check(rig.rain_sample.get_pixel(0,0)==Color(0.,0.,0.,0.),"wet after dry seek")
         var states:=read_states()
         check(states.size()>24,"insufficient exterior coverage")
         var focal:=rig.framing_center+Vector3.DOWN*.04*bay.major
