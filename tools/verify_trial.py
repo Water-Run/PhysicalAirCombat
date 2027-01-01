@@ -35,6 +35,7 @@ def routes():
     yield "airfields-compact", ["--airfields-qa","--mobile"]
     for preset in range(7):
         yield f"trial-{preset}", [f"--trial-qa={preset}", "--step-qa"]
+    yield "trial-gsh", ["--trial-qa=3", "--step-qa", "--metal-qa", "--gsh-qa"]
     yield "dry", ["--trial-qa=1", "--step-qa", "--dry-trial"]
     for model in ("MiG-29A", "F-5A", "B737-800", "F-15C", "J-12"):
         yield model, ["--trial-qa=4", f"--trial-model={model}", "--step-qa"]
@@ -93,6 +94,11 @@ def validate(name, log):
     events = [(key, float(when), int(float(part))) for key, when, part in TRIAL.findall(log)]
     if [e[1] for e in events] != sorted(e[1] for e in events):
         raise RuntimeError("contact events are out of physical-time order")
+    if name=="trial-gsh":
+        offsets = [float(m) for m in re.findall(r"^Paint offset m ([\d.eE+-]+)$",log,re.MULTILINE)]
+        if int(done[1])!=3 or not offsets or "GSH CONTACT " not in log or "QA round-contact-skin " not in log:
+            raise RuntimeError("missing gun receipt, contact projection or layer comparison")
+        return {"frames":int(done[2]),"events":events,"paint_offsets_m":offsets}
     if name in {"dry","trial-1"}:
         contact = next((e for e in events if e[0] == "scrape"), None)
         if not contact:
