@@ -73,7 +73,7 @@
       <weight unit="LBS">0</weight>
       <location unit="IN">
         <x>64.17322835</x>
-        <y>-69.48818898</y>
+        <y>-74.40944882</y>
         <z>-30.90551181</z>
       </location>
     </pointmass>
@@ -81,7 +81,7 @@
       <weight unit="LBS">0</weight>
       <location unit="IN">
         <x>64.17322835</x>
-        <y>69.48818898</y>
+        <y>74.40944882</y>
         <z>-30.90551181</z>
       </location>
     </pointmass>
@@ -89,7 +89,7 @@
       <weight unit="LBS">0</weight>
       <location unit="IN">
         <x>-84.64566929</x>
-        <y>-69.48818898</y>
+        <y>-74.40944882</y>
         <z>-30.90551181</z>
       </location>
     </pointmass>
@@ -97,7 +97,7 @@
       <weight unit="LBS">0</weight>
       <location unit="IN">
         <x>-84.64566929</x>
-        <y>69.48818898</y>
+        <y>74.40944882</y>
         <z>-30.90551181</z>
       </location>
     </pointmass>
