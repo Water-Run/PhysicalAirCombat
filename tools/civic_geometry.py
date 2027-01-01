@@ -17,6 +17,8 @@ from hashlib import blake2b
 import numpy as np
 import shapely as sp
 
+from airfield_clearance import TAXILANE, TAXIWAY
+
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT / "data/city"
 ATLAS = ROOT / "data/terrain/strait.acd"
@@ -179,6 +181,9 @@ class Site:
         self.labels=[]
         self.pavement=[]
         self.trees=[]
+        self.lanes=[]
+        self.letter="F"
+        self.moving=[]
         self.sources=list(source)
         self.near, self.far = near,far
         self.seed = (zlib.crc32(key.encode("utf8"))%11387)/11387.
@@ -266,6 +271,37 @@ class Site:
     def volume(self,x,y,z,w,h,d):
         self.solid([(x+a,y-h*.5,z+b) for a,b in rect(w,d)],
                    [(x+a,y+h*.5,z+b) for a,b in rect(w,d)])
+
+    @contextmanager
+    def rolling(self):
+        """Solids added here stand on wheels: vehicles and ground equipment."""
+        first=len(self.blocks)
+        try:
+            yield self
+        finally:
+            if len(self.blocks)>first:self.moving.append([first,len(self.blocks)-first])
+
+    def crowded(self,x,z,half=0.,*,stands=True):
+        """Whether an object here would stand beside one of the lanes laid so far.
+
+        Without stands, only taxiways count: what serves the parked aircraft
+        does stand beside the lane between them."""
+        u,_,v=self.point((x,0.,z))
+        for stand,*flat in self.lanes:
+            if stand and not stands:continue
+            room=(TAXILANE if stand else TAXIWAY)[self.letter]+half
+            ends=list(zip(flat[::2],flat[1::2]))
+            for (a,b),(c,d) in zip(ends,ends[1:]):
+                e,f=c-a,d-b
+                n=hypot(e,f)
+                if n>0. and 0.<=((u-a)*e+(v-b)*f)/n<=n and abs((u-a)*f-(v-b)*e)/n<room:return True
+        return False
+
+    def lane(self,points,*,stand=False):
+        """Centre line of a taxiway, or of a lane between the stands of an apron.
+
+        Kept with the site, so that the checks know what has to stay clear."""
+        self.lanes.append([int(stand),*(round(v,1) for x,z in points for v in self.point((x,0.,z))[::2])])
 
     def clearance(self,x,z,w,d):
         coordinates=[self.point((x+a,0.,z+b)) for a,b in rect(w,d)]
@@ -443,7 +479,7 @@ class Site:
                     lat=self.lat,lon=self.lon,base=self.base,
                     radius=ceil(size)+2,top=ceil(top+self.base)+2,
                     near=self.near,far=self.far,labels=self.labels,
-                    solids=[at,len(self.blocks)],high=self.high.encode(visual),low=self.low.encode(visual))
+                    solids=[at,len(self.blocks)],**({"lanes":self.lanes,"moving":self.moving} if self.lanes else {}),high=self.high.encode(visual),low=self.low.encode(visual))
 
 
 def ring(s,y,r,depth,height,paint,mode,segments=8,offset=pi/8):

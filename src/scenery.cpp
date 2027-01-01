@@ -12,10 +12,16 @@
 #include <fstream>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 
 namespace aircombat {
 namespace {
+// Distance signs beside each runway: 1 for the right side, then metres from the threshold.
+struct Signs {std::string_view airport,number;int side;double at[5];};
+constexpr Signs signs[]={
+#include "signs.inc"
+};
 using Record=std::array<float,10>;
 using Deck=std::array<float,25>;
 using json=nlohmann::json;
@@ -428,21 +434,20 @@ std::vector<SkinCell> Scenery::airport(const Runway& r){
         add(tower+Vec{0.,28.55,0.},{8.17,1.3,7.8},SolidKind::tower);
         for(int j=-1;j<=1;++j)add(tower+Vec{2.42*j,31.92,1.},{.164,8.96,.16},SolidKind::light);
         for(int i=0;i<12;++i){
-            const auto z=-length*(.32+i*.034);
-            add({153.,8.5,z},{.22,17.,.22},SolidKind::light);
-            add({153.,17.,z},{.61,.55,3.},SolidKind::light);
+            const auto z=-(length*.51+(i-5.5)*63.1);
+            add({212.,8.5,z},{.22,17.,.22},SolidKind::light);
+            add({212.,17.,z},{.61,.55,3.},SolidKind::light);
         }
-        add({-62.,.83,43.},{1.61,1.66,19.91},SolidKind::sign);
+        add({-141.,.83,43.},{1.61,1.66,19.91},SolidKind::sign);
     }
     // A panel this high stands 15 to 22.5 m from the pavement, FAA AC
     // 150/5340-18G table 2-1, size 4. Its near side is 21.5 m out: the
     // outer nacelles of a 747 reach 18.1 m with the wheels on the edge, and
-    // 3 m are for a wander beyond it. Every sign comes 21.2 m before a taxi
-    // link: terminal_hubs.py starts them at 120 m, the training yard's shader
-    // at its own entry. airfield.gd draws the same.
-    const auto entry=r.airport=="YIXU"?std::clamp(length*.035,61.,93.):120.;
-    for(int j=0;j<5;++j)add({r.width_m*.5+23.545,.94,21.2-entry-(length-2.*entry)*.25*j},
-                                {4.09,1.05,.189},SolidKind::sign);
+    // 3 m are for a wander beyond it. tools/runway_signs.py found the side and
+    // the stations clear of the taxi links and aprons. airfield.gd draws the same.
+    for(const auto& row:signs)if(row.airport==r.airport && row.number==r.number)
+        for(const double at:row.at)add({row.side*(r.width_m*.5+23.545),.94,-at},
+                                       {4.09,1.05,.189},SolidKind::sign);
     return pieces;
 }
 std::vector<SkinCell> Scenery::bridge(const std::array<Vec,8>& rows,double rail){

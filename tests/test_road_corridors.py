@@ -321,7 +321,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(len({item[0] for item in doc["nodes"]}),len(selected))
         self.assertEqual(block_ids(CITY,rows,selected),doc["zones"])
         active=rows[list(selected)]
-        expected=(149,22)
+        expected=(150,22)
         self.assertEqual((int(np.sum(active[:,14]==0.)),int(np.sum(active[:,14]==1.))),expected)
         # Recheck two independent station cases. In the south forecourt
         # six junctions stay below grade. At the north station the road

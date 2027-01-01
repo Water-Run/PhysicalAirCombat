@@ -8,6 +8,7 @@ to operational runway data, guidance, flight slots or approach procedures.
 from math import atan2, cos, degrees, hypot, pi, sin
 import json
 
+from airfield_clearance import letter
 from civic_geometry import (Site, ROOT, PLAIN, ROOF, STONE, SCREEN, CANOPY,
                             GLASS, LOUVRE, PAVING, GRID, MARK, LAMP, COURT)
 
@@ -172,6 +173,7 @@ def garage(s,x,z,w,d,h):
 def fuzhou_airport(airport,banyan,post):
     s=Site("changle_terminals","福州长乐国际机场航站区",airport["lat"],airport["lon"],
            source=[208568024,1422594275],base=airport["alt"],near=2510.,far=19900.)
+    s.letter=letter(airport)
     with s.at(angle=airport["heading"]):
         from terminal_hubs import taxiway
         from airport_furniture import line
@@ -183,13 +185,15 @@ def fuzhou_airport(airport,banyan,post):
         with s.at(transverse,0.,dz*s.cs-dx*s.sn,other["heading"]-airport["heading"]):
             taxiway(s,other,-1.)
         for x,q,positions in [(131.,327.,(1374.,1827.,2267.)),
-                              (1493.,transverse-131.,(1531.,1867.,2104.))]:
+                              (1499.,transverse-131.,(1531.,1867.,2104.))]:
             for a in positions:
                 s.paving((x+q)*.5,-a,q-x+2.,23.,.081,"767d7f",APRON,19.)
                 s.clearance((x+q)*.5,-a,q-x+3.,25.)
                 line(s,(x+q)*.5,-a,q-x+.34,.84)
+                s.lane([(x,-a),(q,-a)])
             edge=q if x<200. else x
             line(s,edge,-(positions[-1]+positions[0])*.5,.82,positions[-1]-positions[0]+.61)
+            s.lane([(edge,-positions[0]),(edge,-positions[-1])],stand=True)
         # T1's hall is behind its long coast-side pier. The terminal is
         # on the positive local X side of the original runway.
         s.clearance(472.,-1800.,374.,1482.)
@@ -226,7 +230,7 @@ def fuzhou_airport(airport,banyan,post):
             s.clearance(.0,.0,127.,169.)
             s.box(0.,3.52,0.,122.,15.,153.,"89a9b3",GLASS,roof="cbd0cb",roof_style=ROOF,solid=True)
         for i in range(23):
-            for x in (362.,1358.):
+            for x in (368.,1358.):
                 z=-2218.+i*39.
                 if x>1000 and (z<-1970. or z>-1630.):continue
                 post(s,x,z,10.9,180. if x>900 else 0.)
@@ -236,6 +240,7 @@ def fuzhou_airport(airport,banyan,post):
 def xiamen_airport(airport,banyan,post):
     s=Site("gaoqi_terminals","厦门高崎国际机场航站区",airport["lat"],airport["lon"],
            source=[164670546,326732171],base=airport["alt"],near=1800.,far=16200.)
+    s.letter=letter(airport)
     from terminal_hubs import taxiway
     from airport_furniture import line
     with s.at(angle=airport["heading"]):
@@ -249,13 +254,15 @@ def xiamen_airport(airport,banyan,post):
         def taxi(a):
             """The parallel lane of the measured runway, a metres along."""
             return 131.-shift+a*turn
-        for x,first,last in ((291.,773.,1406.),(338.,2984.,3220.)):
+        for x,first,last in ((291.,773.,1406.),(338.,3026.,3220.)):
             for a in (first,last):
                 b=taxi(a)
                 s.paving((b+x)*.5,-a,x-b+2.,23.,.074,"777c79",APRON,19.)
                 s.clearance((b+x)*.5,-a,x-b+3.,24.)
                 line(s,(b+x)*.5,-a,x-b+.2,.84)
+                s.lane([(b,-a),(x,-a)])
             line(s,x,-(first+last)*.5,.88,last-first+.36)
+            s.lane([(x,-first),(x,-last)],stand=True)
         s.clearance(426.,-1097.,288.,855.)
         s.clearance(558.,-1108.,141.,428.)
         s.clearance(489.,-3047.,423.,480.)
@@ -273,7 +280,7 @@ def xiamen_airport(airport,banyan,post):
         garage(s,810.,-3047.,86.,129.,12.5)
         for k in range(20):
             z=-1438.+k*36.
-            post(s,323.,z,8.3)
+            post(s,332.,z,8.3)
     return s
 
 

@@ -52,13 +52,16 @@ def curve(site,x,z,radius,start,end,width=.74,colour="f6be49"):
                   uv=[(h/half,radius*t*.31) for t,h in q],seed=width/(2.*half))
 
 
-def hold(site,x,z,span):
-    """Two stop bars and two broken yellow lines on a taxi link."""
+def hold(site,x,z,span,side):
+    """Two stop bars and two broken yellow lines on a taxi link.
+
+    The aeroplane waits behind the two solid bars, and the broken ones are on
+    the side of the runway. side is 1 where x grows away from the runway."""
     for k in (0.,.85):
-        line(site,x+k,z,.36,span,"f8c34b")
+        line(site,x-side*k,z,.36,span,"f8c34b")
     for k in (1.7,2.55):
         for j in range(max(1,int(span/2.))):
-            line(site,x+k,z-span*.5+1.+2.*j,.36,1.23,"efbd4f")
+            line(site,x-side*k,z-span*.5+1.+2.*j,.36,1.23,"efbd4f")
 
 
 def hatched(site,x,z,width,depth,angle=0.):
@@ -74,15 +77,18 @@ def hatched(site,x,z,width,depth,angle=0.):
 
 
 def vehicle(site,x,z,turn=0.,*,coach=False,paint="edf0e8",deck=None):
+    """A vehicle waits beside the stands it serves, never beside a taxiway."""
+    if deck is None and site.crowded(x,z,5.6 if coach else 2.3,stands=False):return
     with site.at(x,site.earth(x,z) if deck is None else deck,z,turn):
         size=10.8 if coach else 4.2
         width=2.53 if coach else 1.87
         cap=3.2 if coach else 1.57
         detailed=site.key in ("terminal_vhhh","terminal_zgsz")
         if deck is None:site.clearance(0.,0.,size,width)
-        site.box(0.,cap*.35,0.,size,cap*.47,width,paint,PLAIN,solid=True)
-        site.box(-size*.035,cap*.748,0.,size*(.94 if coach else .65),cap*.361,
-                 width*.96,"304857",GLASS,solid=True)
+        with site.rolling():
+            site.box(0.,cap*.35,0.,size,cap*.47,width,paint,PLAIN,solid=True)
+            site.box(-size*.035,cap*.748,0.,size*(.94 if coach else .65),cap*.361,
+                     width*.96,"304857",GLASS,solid=True)
         site.box(-size*.035,cap*.96,0.,size*(.961 if coach else .64),cap*.087,
                  width*.99,paint,CANOPY)
         with site.detail():
@@ -121,6 +127,8 @@ def vehicle(site,x,z,turn=0.,*,coach=False,paint="edf0e8",deck=None):
 
 
 def light_mast(site,x,z,h):
+    """A floodlight mast, left out where it would stand beside a taxi lane."""
+    if site.crowded(x,z,1.):return
     y=site.earth(x,z)
     site.box(x,y+h*.5,z,.374,h+.4,.374,"868c85",PLAIN,solid=True)
     site.box(x,y+h,z,1.82,.53,3.1,"536066",PLAIN)
@@ -180,7 +188,7 @@ def apron_stand(site,x,z,side,reach,*,jetway=False,slot=0):
             if slot%3==0:vehicle(site,9.,-8.3*access,90.,coach=True)
             elif slot%3==1:
                 vehicle(site,12.2,-7.2*access,0.,paint="eac25d")
-                with site.detail():
+                with site.detail(),site.rolling():
                     for j in range(2):
                         xx=8.3-3.36*j
                         y=site.earth(xx,-7.2*access)
