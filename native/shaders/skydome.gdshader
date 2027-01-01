@@ -6,6 +6,7 @@ uniform vec3 moon_dir=vec3(0.,-1.,0.);
 uniform vec3 moon_north=vec3(0.,1.,0.);
 uniform float moon_radius=.0045;
 uniform float moonlight=0.;
+uniform vec3 lunar_filter=vec3(1.);
 uniform bool has_moon_maps=false;
 uniform sampler2D moon_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D moon_normal : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -21,7 +22,8 @@ uniform float land_share=0.;
 #include "res://shaders/weather_span.gdshaderinc"
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
-uniform float overcast=0.;
+uniform float haze_depth=.04; // aerosol column above camera
+uniform float city_bounce=0.;
 uniform sampler3D cloud_noise:filter_linear,repeat_enable;
 uniform float reflected_cover=0.;
 uniform float reflection_floor=2450.;
@@ -50,7 +52,7 @@ vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
     float phase=.52+.48*max(0.,dot(ray,sun_dir));
     vec3 diffuse=mix(vec3(.134,.194,.285),vec3(.431,.527,.693),smoothstep(-.7,.1,-ray.y));
     vec3 reflected=daylight*(diffuse+sun_color*phase*mix(.188,.83,n.g)*smoothstep(-.04,.19,sun_dir.y));
-    return mix(clear_sky,reflected+.008*moonlight,clamp(visibility,0.,1.));
+    return mix(clear_sky,reflected+.008*moonlight*lunar_filter,clamp(visibility,0.,1.));
 }
 
 // The inspection stage is over open water. Intersect a ray with the
@@ -76,7 +78,7 @@ vec3 sea_light(vec3 ray,vec3 air) {
     float fresnel=.022+.978*pow(1.-grazing,5.);
     vec3 skylight=mix(horizon,zenith,pow(clamp(reflected.y,0.,1.),.46));
     vec3 key=sun_dir.y>0.?sun_dir:moon_dir;
-    vec3 direct=sun_dir.y>0.?sun_color:vec3(.46,.64,1.)*(.095*moonlight);
+    vec3 direct=sun_dir.y>0.?sun_color:vec3(.46,.64,1.)*(.095*moonlight)*lunar_filter;
     float light=smoothstep(-.03,.077,key.y);
     float mu=max(0.,dot(reflected,key));
     float shine=pow(mu,144.)*.49+pow(mu,1440.)*8.;
@@ -94,8 +96,16 @@ float stars(vec3 ray) {
     vec3 block=floor(p);
     float f=fract(dot(fract(block*.1031),vec3(7.13,18.11,15.78)));
     float g=fract(sin(dot(block,vec3(4.137,13.315,53.461)))*1347.23);
-    float size=smoothstep(.09,.017,length(fract(p)-.5));
+    float size=1.-smoothstep(.017,.09,length(fract(p)-.5));
     return size*step(.716,f)*pow(g,5.);
+}
+
+// Phase relative to the forward peak. The broad aerosol lobe belongs
+// in the radiance cache, whereas the bright disc is a separate light.
+float forward_peak(float g,float cosine){
+    float w=(1.-g)*(1.-g);
+    float ratio=w/(w+2.*g*(1.-cosine));
+    return ratio*sqrt(ratio);
 }
 
 void sky(){
@@ -109,6 +119,16 @@ void sky(){
     color*=1.+.073*mu*mu;
     color+=sun_color*(mie+.14*pow(max(mu,0.),4.))*daylight;
     color+=vec3(.6,.179,.046)*exp(-abs(y)*9.3)*dusk*pow(max(0.,.54+.46*mu),3.);
+    if(daylight<1.){
+        float cosine=clamp(dot(ray,moon_dir),-1.,1.);
+        float air=1.-exp(-haze_depth/max(.085,y));
+        float broad=.52*forward_peak(.76,cosine)+1.45*forward_peak(.944,cosine);
+        vec3 moon_scatter=vec3(.54,.72,1.)*lunar_filter*moonlight*air*broad;
+        // Light escaping upward from nearby settlements scatters back
+        // along the longest paths, fading above the aerosol scale height.
+        vec3 bounce=city_bounce*vec3(.043,.028,.017)*air*exp(-abs(y)*5.);
+        color+=(moon_scatter+bounce)*(1.-daylight);
+    }
     if(y>.008){
         float star_mask=1.;
         if(!AT_CUBEMAP_PASS){
@@ -120,7 +140,7 @@ void sky(){
         }
         color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.)*star_mask;
     } else {
-        float down=smoothstep(.007,-.431,y);
+        float down=1.-smoothstep(-.431,.007,y);
         vec3 above=color;
         color=mix(above,horizon*vec3(.164,.206,.276),down);
         // Only light on objects changes. The visible dome stays as it was.
@@ -146,9 +166,6 @@ void sky(){
             float aa=max(fwidth(r),.012);
             float disc_mask=1.-smoothstep(1.-aa,1.+aa,r);
             float elevation=smoothstep(-.012,.045,y);
-            // Airmass reddening & attenuation near the horizon.
-            float airmass=1./(max(y,.02)+.15*pow(max(y,.02)*57.29578+3.885,-1.253));
-            vec3 atm_trans=exp(-vec3(.078,.118,.215)*clamp(airmass*.38,.12,3.4));
             if(disc_mask>.001 && elevation>.001){
                 float sz=sqrt(max(0.,1.-min(r2,1.)));
                 vec3 m_up=normalize(moon_north-moon_dir*dot(moon_north,moon_dir));
@@ -179,18 +196,19 @@ void sky(){
                 float opp=pow(max(0.,dot(-moon_dir,sun_dir)),8.);
                 float lommel=mu0/(mu0+mu+.001);
                 float limb_soft=.78+.22*smoothstep(0.,.18,sz);
-                float brdf=mix(lommel*1.65,mu,0.24)*(1.+.28*opp)*terminator*limb_soft;
+                float brdf=mix(lommel*1.65,mu0,0.24)*(1.+.28*opp)*terminator*limb_soft;
                 // Subtle cool blue-grey earthshine visible only against dark night sky.
                 vec3 earthshine=albedo*vec3(.0042,.0054,.0078)*(1.-daylight)*(1.-.65*moonlight);
                 // Calibrated linear radiance: crisp maria & craters without white-out
                 // under ACES at night, and natural translucent appearance in daylight.
-                float clear_sky=1.-.88*overcast;
-                vec3 moon_radiance=(albedo*vec3(1.03,1.0,.94)*brdf*mix(1.72,1.18,daylight)+earthshine)*clear_sky;
-                color+=moon_radiance*atm_trans*disc_mask*elevation;
+                // The cloud pass already attenuates this ray. A gap in
+                // the deck must reveal the disc without a second veil.
+                vec3 moon_radiance=albedo*vec3(1.03,1.0,.94)*brdf*mix(1.72,1.18,daylight)+earthshine;
+                color+=moon_radiance*lunar_filter*disc_mask*elevation;
             }
             // Subtle nocturnal atmospheric Mie halo around the lit Moon.
-            float halo=exp(-r*.34)*.072+.042/(1.+1.15*r2);
-            color+=vec3(.55,.68,1.)*halo*moonlight*(1.-daylight)*(1.-.75*overcast)*elevation;
+            float halo=exp(-r*.34)*.113+.082/(1.+1.15*r2);
+            color+=vec3(.55,.68,1.)*lunar_filter*halo*moonlight*(1.-daylight)*elevation;
         }
         float sun=smoothstep(.999983,.999993,mu);
         float glare=.66*pow(max(mu,0.),411.)+.73*pow(max(mu,0.),2400.);

@@ -30,6 +30,7 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         ["frame_limit","帧率上限","画面 FPS 锁帧",caps.map(func(n):return "不限帧" if n==0 else "%d FPS"%n),caps],
         ["vsync","垂直同步","画面 刷新率 VSync"],
         ["resolution","三维渲染比例","画面 分辨率",["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15]],
+        ["upscaler","三维超分（低于 100%）","画面 FSR 重建 放大 双线性",preload("res://upscaling.gd").MODES],
         ["taa","时间抗锯齿","画面 TAA"],
         ["fov","座舱垂直视场角","镜头 FOV",["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.]],
         ["head_motion","座舱振动与过载位移","镜头 乘员"],
@@ -66,6 +67,8 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         ["localized_names","名称跟随语言","命名"],
         ["local_place_names","显示地区本地语言名称","航图 地名 站名 原文"],
         ["domestic_aliases","本国机体别名","命名"]]
+    if RenderingServer.get_current_rendering_method()!="forward_plus":
+        entries=entries.filter(func(item):return item[0]!="upscaler")
     for layer in CHART.SPEC:
         entries.append(["map/"+layer,"航图 · "+str(CHART.SPEC[layer]),"地图 图层 交通"])
     for pair in [["marker_fields",["机型","距离","高度","速度","过载 G","机体状态","飞行员状态"]],["strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"]]]:

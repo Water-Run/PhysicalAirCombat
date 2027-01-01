@@ -626,7 +626,7 @@ const PREFS:=[
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
     ["controls","控制","操纵与辅助","键鼠 操纵轴 陀螺仪 触屏 辅助 增稳"],
     ["inputs","控制","外设与按键","键盘 轴 校准 摇杆 手柄 热键 按键绑定"],
-    ["media","视听","画面","画面与声音 画面和声音 视听 视场角 画质 分辨率 渲染比例 TAA 抗锯齿 帧率 锁帧 垂直同步"],
+    ["media","视听","画面","画面与声音 画面和声音 视听 视场角 画质 分辨率 渲染比例 超分 FSR TAA 抗锯齿 帧率 锁帧 垂直同步"],
     ["sound","视听","声音","音量 声场 提示音 音乐 配乐 效果 反馈声 audio"],
     ["physics","模拟","机体","机体与机组 健康 寿命 可靠性 随机 故障 初始状态 physics"],
     ["crew","模拟","乘员","机组 过载 耐受 飞行员 黑视 红视 振动 位移"],
@@ -676,6 +676,7 @@ const SETTING_ITEMS:=[
     ["labels/2:strip_fields","界面","标记与信息 · 底部信息条内容","表速 真空速 马赫 海拔 迎角 过载 燃油"],
     ["media:quality","视听","画面 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
     ["media:resolution","视听","画面 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
+    ["media:upscaler","视听","画面 · 三维超分","FSR 1.0 2.2 放大 双线性 重建"],
     ["media:frame_limit","视听","画面 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
     ["media:vsync","视听","画面 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
     ["media:taa","视听","画面 · 时间抗锯齿","TAA 模糊 抗锯齿"],
@@ -940,7 +941,15 @@ func _media()->void:
     _focus_mark("fov",x,442.,half,79.)
     C.field(page,["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.].find(float(preferences.fov)),
         x,471.,half,43.,func(i):_timing("fov",[52.,58.,64.,70.,78.][i]))
-    C.label(page,RenderingServer.get_video_adapter_name(),x,536.,w,40.,16,C.MUTED)
+    _field_title("三维超分",x+half+16.,442.,half)
+    _focus_mark("upscaler",x+half+16.,442.,half,79.)
+    var upscale:=C.field(page,preload("res://upscaling.gd").MODES,int(preferences.get("upscaler",0)),
+        x+half+16.,471.,half,43.,func(i):_timing("upscaler",i))
+    var supported:=RenderingServer.get_current_rendering_method()=="forward_plus"
+    upscale.disabled=not supported
+    var info:="渲染比例低于 100% 时生效。FSR 2.2 自带时间抗锯齿。" if supported else "当前渲染器只支持双线性缩放。"
+    C.label(page,info,x,521.,w,39.,14,C.MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    C.label(page,RenderingServer.get_video_adapter_name(),x,563.,w,35.,16,C.MUTED)
 
 func _extra_settings(group:String)->void:
     var x:=60.

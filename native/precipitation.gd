@@ -23,6 +23,7 @@ var levels:=PackedFloat32Array()
 ## Set by the scene. Heights of the ground and water for the splashes.
 var surface:Callable
 var active:=false
+var had_rain:=false
 
 func _batch(count:int,code:Shader)->MultiMeshInstance3D:
     var node:=MultiMeshInstance3D.new()
@@ -146,8 +147,38 @@ func _splash(geo:GEO,eye:CAMERA,drops:Dictionary,clock:float,glow:Vector3)->void
     m.set_shader_parameter("glow",glow)
     crowns.show()
 
-func update_weather(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM)->void:
+## Incoming liquid flux, kg/(m² s), in the same world basis as the mesh
+## normals. A level, stationary plate intercepts exactly rate/3600.
+static func incident(drops:Dictionary,velocity:Vector3,wind:Vector3)->Vector3:
+    return (velocity-wind+Vector3.UP*float(drops.fall))*float(drops.water)
+
+func _coatings(frame:Dictionary,air:ATM,aircraft:Dictionary)->void:
+    var rainy:=air.preset>=3 or float(frame.state.get("atmosphere",{}).get("rain",0.))>0.
+    if not rainy and not had_rain:return
+    had_rain=rainy
+    var breeze:=-air.shift_wind
+    var wind:Array=frame.state.get("wind",[-breeze.y,breeze.x,0.])
+    for rig in aircraft.values():
+        if not rig.visible or rig.last_pose.is_empty():continue
+        var p:Dictionary=rig.last_pose
+        var at:Array=p.position
+        var rate:=0.
+        var wind_mps:=Vector3(breeze.x,0.,breeze.y)
+        if int(p.slot)==int(frame.own.slot) and frame.state.get("atmosphere",{}).has("rain"):
+            rate=float(frame.state.atmosphere.rain)
+            wind_mps=Vector3(wind[1],wind[2],-wind[0])
+        elif rainy:rate=float(air.local_column(at[1],at[0],at[2]).rain)
+        if rate<=0.:
+            rig.set_rain_flux(Vector3.ZERO,0.)
+            continue
+        var velocity:=Vector3(p.velocity[0],p.velocity[1],p.velocity[2])
+        var density:=1.225*pow(maxf(.1,1.-2.2558e-5*float(at[2])),4.2559)
+        var drops:Dictionary=table.drops(rate,density)
+        rig.set_rain_flux(incident(drops,velocity,wind_mps),velocity.distance_to(wind_mps))
+
+func update_weather(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM,aircraft:Dictionary={})->void:
     var clock_s:=float(frame.tick)/maxf(1.,float(frame.get("hz",120.)))
+    _coatings(frame,air,aircraft)
     _shower(frame,geo,eye,air)
     var amount:=float(frame.state.get("atmosphere",{}).get("rain",0.))
     legacy.visible=amount>.045 and not frame.state.has("windscreen") and eye.inside() and float(frame.own.get("canopy",0.))<.1
