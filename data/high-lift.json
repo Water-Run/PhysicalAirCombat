@@ -1,0 +1,1245 @@
+{
+ "about": "各型增升装置的几何。slots 为开缝数（0 为简单襟翼），deg 为手册所称的最大偏角，turn_deg 为多段襟翼按弦长加权的偏角，aft 为全放时后退量占弦长的比例，to 为襟翼外端占半翼展的比例。没写的弦长比和展向位置取机翼平面形状。nose 为前缘装置，auto 表示机动时自动放出，干净构型的升力曲线已含它的作用。auto_kt 为机上电路自动收襟翼的表速区间（节）。checked 列出在 source 所写资料里核对过的项目，其余为估计。area_m2 为全机襟翼收起时的面积，有它就由面积算弦长比；gap 为两段襟翼之间不带襟翼的一段，占半翼展的比例。tail 为平尾总面积和翼展，只给没有外形数据的型号",
+ "types": {
+  "F-20": {
+   "flap": {
+    "slots": 0,
+    "deg": 20,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 24,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [],
+   "source": "沿用 F-5E 的机翼和 24°/20° 设定"
+  },
+  "F-5E": {
+   "flap": {
+    "slots": 0,
+    "deg": 20,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 24,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [
+    "flap.deg",
+    "nose.deg"
+   ],
+   "source": "T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 81、363、386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf ：全放为前缘 24°、后缘 20°",
+   "tail": {
+    "area_m2": 5.48,
+    "span_m": 4.31,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-29A": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.03
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [
+    "slots",
+    "nose.kind"
+   ],
+   "source": "GAF T.O. 1F-MIG29-1：单开缝后缘襟翼，前缘襟翼随迎角自动放出。25°/20° 未核到"
+  },
+  "B707-320B": {
+   "flap": {
+    "slots": 2,
+    "deg": 50,
+    "aft": 0.06,
+    "to": 0.67,
+    "area_m2": 44.22,
+    "gap": [
+     0.41,
+     0.47
+    ]
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 30,
+    "chord": 0.14,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "aft",
+    "nose.kind",
+    "flap.to",
+    "flap.area_m2"
+   ],
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：固定导流片双开缝，后退量很小，前缘内段克鲁格、外段缝翼。50° 和缝翼弦长比为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）（-320C）。两段之间的内侧高速副翼见 CR-4746，位置为估计",
+   "tail": {
+    "area_m2": 58.06,
+    "span_m": 13.95,
+    "source": "Jenkinson 数据表（-320C）",
+    "checked": true
+   }
+  },
+  "B737-800": {
+   "flap": {
+    "slots": 2,
+    "deg": 40,
+    "aft": 0.2,
+    "to": 0.6946
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 30,
+    "chord": 0.14,
+    "auto": false
+   },
+   "checked": [],
+   "source": "NG 系列改为连续双开缝襟翼，公开资料中的构造说明，偏角未在原始手册上核到。襟翼外端 12.43 m 按实拍照片拟合（docs/aircraft-photographs.md 图 10），Jenkinson 数据表的襟翼展长比 0.599 折合 10.3 m，两者不一致，没有手册可判"
+  },
+  "B747-400": {
+   "flap": {
+    "slots": 3,
+    "deg": 30,
+    "aft": 0.22,
+    "turn_deg": 36,
+    "to": 0.639,
+    "area_m2": 78.7,
+    "gap": [
+     0.385,
+     0.44
+    ]
+   },
+   "nose": {
+    "kind": "krueger",
+    "deg": 68,
+    "chord": 0.13,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "turn_deg",
+    "nose.kind",
+    "nose.deg",
+    "flap.to",
+    "flap.area_m2"
+   ],
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：三开缝，导流片 23°、主襟翼 32°、后襟翼 52°，按弦长加权 36°。变弯度克鲁格 68°。弦长比和后退量为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）。两段之间的内侧高速副翼见 CR-4746，位置为估计",
+   "tail": {
+    "area_m2": 136.6,
+    "span_m": 22.08,
+    "source": "Jenkinson 数据表",
+    "checked": true
+   }
+  },
+  "A320-214": {
+   "flap": {
+    "slots": 1,
+    "deg": 40,
+    "aft": 0.155,
+    "to": 0.78,
+    "area_m2": 21.1
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 27,
+    "chord": 0.17,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "flap.deg",
+    "nose.kind",
+    "nose.deg",
+    "nose.chord",
+    "flap.to",
+    "flap.area_m2"
+   ],
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：单开缝 40°，缝翼 27°，弦长比翼根 10.6%、翼尖 28.5%，按面积取 17%。后退量取图 3.22 归一化所用的 15.5%；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）",
+   "tail": {
+    "area_m2": 31.0,
+    "span_m": 12.45,
+    "source": "Jenkinson 数据表",
+    "checked": true
+   }
+  },
+  "A340-313": {
+   "flap": {
+    "slots": 1,
+    "deg": 32,
+    "aft": 0.155,
+    "to": 0.665
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 23,
+    "chord": 0.165,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "flap.deg",
+    "nose.kind",
+    "nose.deg",
+    "nose.chord",
+    "flap.to"
+   ],
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：单开缝 32°，缝翼内段 20.6°、外段 24°，弦长比 12% 至 23.5%。后退量同 A320；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a），无面积"
+  },
+  "C-130H": {
+   "flap": {
+    "slots": 1,
+    "deg": 36,
+    "aft": 0.2
+   },
+   "nose": null,
+   "checked": [],
+   "source": "洛克希德-富勒襟翼，无前缘增升装置。公开资料中的构造说明，偏角未在原始手册上核到，后退量为估计",
+   "tail": {
+    "area_m2": 49.8,
+    "span_m": 16.05,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-100D": {
+   "flap": {
+    "slots": 1,
+    "deg": 45,
+    "aft": 0.03
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 15,
+    "chord": 0.13,
+    "auto": true
+   },
+   "checked": [],
+   "source": "D 型增加内侧襟翼，前缘为气动力自动缝翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 9.19,
+    "span_m": 5.8,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-104G": {
+   "flap": {
+    "slots": 0,
+    "deg": 45,
+    "aft": 0.0,
+    "blown": true
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 30,
+    "chord": 0.12,
+    "auto": false
+   },
+   "checked": [],
+   "source": "后缘吹气襟翼 45°、前缘下垂 30°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 4.48,
+    "span_m": 3.63,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-105D": {
+   "flap": {
+    "slots": 1,
+    "deg": 34.5,
+    "aft": 0.14,
+    "auto_kt": [
+     260,
+     275
+    ]
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.12,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "flap.deg",
+    "auto_kt"
+   ],
+   "source": "T.O. 1F-105D-1：局部翼展富勒襟翼 34.5°，约 275 节自动收起、260 节以下再放。前缘襟翼偏角未核到",
+   "tail": {
+    "area_m2": 8.9,
+    "span_m": 5.28,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-111F": {
+   "flap": {
+    "slots": 2,
+    "deg": 37.5,
+    "aft": 0.16,
+    "to": 0.95
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 45,
+    "chord": 0.12,
+    "auto": false
+   },
+   "checked": [],
+   "source": "全翼展双开缝襟翼和缝翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 32.7,
+    "span_m": 8.9,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-15C": {
+   "flap": {
+    "slots": 0,
+    "deg": 30,
+    "aft": 0.0,
+    "auto_kt": [
+     240,
+     250
+    ]
+   },
+   "nose": null,
+   "checked": [
+    "slots",
+    "nose",
+    "auto_kt"
+   ],
+   "source": "T.O. 1F-15A-1：每侧一片两位置后缘襟翼，无前缘装置，250 节自动收起、240 节以下再放。30° 未在手册上核到"
+  },
+  "F-16C": {
+   "flap": {
+    "slots": 0,
+    "deg": 20,
+    "aft": 0.0,
+    "to": 0.76,
+    "auto_kt": [
+     240,
+     370
+    ]
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 25,
+    "chord": 0.15,
+    "auto": true
+   },
+   "checked": [
+    "flap.deg",
+    "nose.kind",
+    "auto_kt"
+   ],
+   "source": "T.O. 1F-16A-1：襟副翼最大下偏 20°，240 节以下全放、370 节收完，前缘襟翼自动，25° 未核到",
+   "tail": {
+    "area_m2": 5.92,
+    "span_m": 5.58,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-14B": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.04,
+    "to": 0.93
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 17,
+    "chord": 0.11,
+    "auto": true
+   },
+   "checked": [
+    "slots",
+    "nose.deg"
+   ],
+   "source": "NAVAIR 01-F14AAP-1：单开缝，每侧三段，缝翼放出 17°。35° 未核到",
+   "tail": {
+    "area_m2": 13.0,
+    "span_m": 9.97,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-4E": {
+   "flap": {
+    "slots": 0,
+    "deg": 30,
+    "aft": 0.0,
+    "auto_kt": [
+     225,
+     235
+    ]
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 20,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [
+    "flap.deg",
+    "nose.kind",
+    "auto_kt"
+   ],
+   "source": "T.O. 1F-4E-1：带缝翼的机型，约 230 节由空速开关收起，后缘襟翼放下 30°，每侧两段缝翼。缝翼偏角为估计",
+   "tail": {
+    "area_m2": 8.8,
+    "span_m": 5.4,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "F-5A": {
+   "flap": {
+    "slots": 0,
+    "deg": 20,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 24,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [],
+   "source": "与 F-5E 同系列的前后缘襟翼，公开资料中的构造说明，偏角未在原始手册上核到"
+  },
+  "A-7E": {
+   "flap": {
+    "slots": 1,
+    "deg": 40,
+    "aft": 0.04
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 35,
+    "chord": 0.12,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "flap.deg",
+    "nose.kind"
+   ],
+   "source": "T.O. 1A-7D-1：单开缝襟翼 0 至 40°，全翼展前缘襟翼两位置。前缘偏角的扫描文字不清，按 35° 估计",
+   "tail": {
+    "area_m2": 5.24,
+    "span_m": 5.53,
+    "source": "翼展 18.14 ft 见 T.O. 1A-7D-1，面积公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "A-4E": {
+   "flap": {
+    "slots": 0,
+    "deg": 50,
+    "aft": 0.0,
+    "split": true
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 20,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [
+    "split",
+    "flap.deg",
+    "nose.kind"
+   ],
+   "source": "NAVAIR 01-40AVC-1：开裂襟翼 50°，前缘气动力自动缝翼，缝翼偏角为估计",
+   "tail": {
+    "area_m2": 4.54,
+    "span_m": 3.45,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "A-10A": {
+   "flap": {
+    "slots": 1,
+    "deg": 20,
+    "aft": 0.06,
+    "auto_kt": [
+     185,
+     210
+    ]
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 15,
+    "chord": 0.1,
+    "auto": true,
+    "to": 0.4
+   },
+   "checked": [
+    "flap.deg",
+    "nose.kind",
+    "auto_kt"
+   ],
+   "source": "T.O. 1A-10A-1：着陆襟翼 20°，185 至 210 节自动收起，内侧机翼自动缝翼。后退量为估计",
+   "tail": {
+    "area_m2": 10.98,
+    "span_m": 5.74,
+    "source": "翼展 18 ft 10 in 见 T.O. 1A-10A-1，面积公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "B-36J": {
+   "flap": {
+    "slots": 1,
+    "deg": 30,
+    "aft": 0.06
+   },
+   "nose": null,
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 90.9,
+    "span_m": 22.43,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "B-47E": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.18
+   },
+   "nose": null,
+   "checked": [],
+   "source": "富勒襟翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 24.9,
+    "span_m": 10.06,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "B-52H": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.18
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "富勒襟翼 35°，无前缘增升装置。展向位置取本机模型，公开资料中的构造说明，偏角未在原始手册上核到"
+  },
+  "B-1B": {
+   "flap": {
+    "slots": 1,
+    "deg": 40,
+    "aft": 0.1,
+    "to": 0.9
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 20,
+    "chord": 0.11,
+    "auto": false
+   },
+   "checked": [],
+   "source": "单开缝襟翼和七段缝翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 45.9,
+    "span_m": 13.67,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "U-2S": {
+   "flap": {
+    "slots": 0,
+    "deg": 35,
+    "aft": 0.0
+   },
+   "nose": null,
+   "checked": [],
+   "source": "简单襟翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 23.2,
+    "span_m": 9.6,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "SR-71A": {
+   "flap": null,
+   "nose": null,
+   "checked": [],
+   "source": "无尾三角翼，没有襟翼"
+  },
+  "F-117A": {
+   "flap": null,
+   "nose": null,
+   "checked": [],
+   "source": "没有着陆襟翼，后缘为升降副翼"
+  },
+  "MiG-21bis": {
+   "flap": {
+    "slots": 0,
+    "deg": 45,
+    "aft": 0.0,
+    "blown": true
+   },
+   "nose": null,
+   "checked": [],
+   "source": "吹气襟翼 45°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 3.94,
+    "span_m": 3.74,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "Su-15TM": {
+   "flap": {
+    "slots": 0,
+    "deg": 45,
+    "aft": 0.0,
+    "blown": true
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "吹气襟翼 45°，引气由发动机实算。展向位置取本机模型"
+  },
+  "Su-27S": {
+   "flap": {
+    "slots": 0,
+    "deg": 35,
+    "aft": 0.0,
+    "to": 0.72
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 30,
+    "chord": 0.14,
+    "auto": true
+   },
+   "checked": [],
+   "source": "襟副翼 35°、前缘襟翼 30°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 12.24,
+    "span_m": 9.8,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-23MLD": {
+   "flap": {
+    "slots": 1,
+    "deg": 50,
+    "aft": 0.05,
+    "to": 0.92
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.11,
+    "auto": true
+   },
+   "checked": [],
+   "source": "后缘三段襟翼 50°、外翼前缘襟翼 20°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 6.93,
+    "span_m": 5.75,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-25PD": {
+   "flap": {
+    "slots": 0,
+    "deg": 25,
+    "aft": 0.0
+   },
+   "nose": null,
+   "checked": [],
+   "source": "简单襟翼 25°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 9.81,
+    "span_m": 8.74,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-31B": {
+   "flap": {
+    "slots": 0,
+    "deg": 30,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 13,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [],
+   "source": "襟翼 30°、前缘襟翼 13°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 9.82,
+    "span_m": 8.75,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-27K": {
+   "flap": {
+    "slots": 1,
+    "deg": 50,
+    "aft": 0.05,
+    "to": 0.92
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.11,
+    "auto": true
+   },
+   "checked": [],
+   "source": "与米格-23 同系列，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 6.93,
+    "span_m": 5.75,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "MiG-35S": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.03
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [],
+   "source": "与 MiG-29A 同系列",
+   "tail": {
+    "area_m2": 10.5,
+    "span_m": 6.5,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "Tu-144D": {
+   "flap": null,
+   "nose": null,
+   "checked": [],
+   "source": "无尾三角翼，没有着陆襟翼。机头的可收前翼未计入"
+  },
+  "Tu-95MS": {
+   "flap": {
+    "slots": 1,
+    "deg": 30,
+    "aft": 0.12
+   },
+   "nose": null,
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 54.45,
+    "span_m": 14.78,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "Tu-22K": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.1
+   },
+   "nose": null,
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 37.8,
+    "span_m": 12.3,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "Tu-22M3": {
+   "flap": {
+    "slots": 2,
+    "deg": 40,
+    "aft": 0.08,
+    "to": 0.9
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 30,
+    "chord": 0.1,
+    "auto": false
+   },
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 61.7,
+    "span_m": 11.26,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "Mirage-2000C": {
+   "flap": null,
+   "nose": {
+    "kind": "slat",
+    "deg": 17.5,
+    "chord": 0.09,
+    "auto": true
+   },
+   "checked": [],
+   "source": "无尾三角翼，没有襟翼，前缘缝翼自动"
+  },
+  "F-CK-1A": {
+   "flap": {
+    "slots": 0,
+    "deg": 22,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 25,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "襟副翼，展向位置和偏角取本机模型"
+  },
+  "J-7G": {
+   "flap": {
+    "slots": 0,
+    "deg": 25,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 25,
+    "chord": 0.11,
+    "auto": true
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "前后缘机动襟翼。展向位置取本机模型，构造按公开资料，偏角和后退量为估计"
+  },
+  "J-8I": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.06
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "展向位置取本机模型，构造按公开资料，偏角和后退量为估计"
+  },
+  "J-8II-PC": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.06
+   },
+   "nose": null,
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 10.6,
+    "span_m": 6.5,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "J-10A": {
+   "flap": {
+    "slots": 0,
+    "deg": 25,
+    "aft": 0.0
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 25,
+    "chord": 0.12,
+    "auto": true
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "内侧升降副翼下垂作襟翼，构造按公开资料，偏角和后退量为估计"
+  },
+  "J-12": {
+   "flap": {
+    "slots": 1,
+    "deg": 30,
+    "aft": 0.03
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "展向位置取本机模型，构造按公开资料，偏角和后退量为估计"
+  },
+  "Q-5A": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.12
+   },
+   "nose": null,
+   "checked": [],
+   "source": "米格-19 系列的后退式襟翼，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 7.0,
+    "span_m": 5.3,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "JH-7A": {
+   "flap": {
+    "slots": 1,
+    "deg": 40,
+    "aft": 0.03
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.11,
+    "auto": true
+   },
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 13.1,
+    "span_m": 7.2,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "H-5": {
+   "flap": {
+    "slots": 1,
+    "deg": 50,
+    "aft": 0.05
+   },
+   "nose": null,
+   "checked": [],
+   "source": "伊尔-28 系列，开缝襟翼 50°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 15.2,
+    "span_m": 7.8,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "H-6K": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.16
+   },
+   "nose": null,
+   "checked": [],
+   "source": "图-16 系列，后退式襟翼 35°，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 34.45,
+    "span_m": 11.75,
+    "source": "图-16 的公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "H-6N": {
+   "flap": {
+    "slots": 1,
+    "deg": 35,
+    "aft": 0.16
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "图-16 系列，后退式襟翼 35°。展向位置取本机模型，公开资料中的构造说明，偏角未在原始手册上核到"
+  },
+  "SH-5": {
+   "flap": {
+    "slots": 1,
+    "deg": 40,
+    "aft": 0.08
+   },
+   "nose": null,
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 36.0,
+    "span_m": 12.0,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "A380-841": {
+   "flap": {
+    "slots": 1,
+    "deg": 33,
+    "aft": 0.155,
+    "to": 0.737
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 23,
+    "chord": 0.15,
+    "auto": false
+   },
+   "checked": [],
+   "source": "单开缝襟翼，内段下垂前缘、外段缝翼，公开资料中的构造说明，偏角未在原始手册上核到；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）（A3XX-100 方案值），无面积",
+   "tail": {
+    "area_m2": 205.6,
+    "span_m": 30.37,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "B737-200": {
+   "flap": {
+    "slots": 3,
+    "deg": 40,
+    "aft": 0.25,
+    "turn_deg": 49,
+    "to": 0.74
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 30,
+    "chord": 0.14,
+    "auto": false
+   },
+   "checked": [
+    "slots",
+    "turn_deg",
+    "nose.kind"
+   ],
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：三开缝，导流片 38°、主襟翼 44°、后襟翼 65°，按弦长加权 49°。内段克鲁格、外段缝翼。后退量为估计",
+   "tail": {
+    "area_m2": 31.31,
+    "span_m": 12.7,
+    "source": "Jenkinson 数据表（-200Adv）",
+    "checked": true
+   }
+  },
+  "F-2A": {
+   "flap": {
+    "slots": 0,
+    "deg": 20,
+    "aft": 0.0,
+    "to": 0.76
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 25,
+    "chord": 0.15,
+    "auto": true
+   },
+   "checked": [],
+   "source": "与 F-16 同类的襟副翼，构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 8.7,
+    "span_m": 5.9,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "Su-17M4": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.08,
+    "to": 0.92
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 12,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 9.6,
+    "span_m": 6.2,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "Su-22M4": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.08,
+    "to": 0.92
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 12,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [],
+   "source": "构造按公开资料，偏角和后退量为估计",
+   "tail": {
+    "area_m2": 9.6,
+    "span_m": 6.2,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "MiG-29M": {
+   "flap": {
+    "slots": 1,
+    "deg": 25,
+    "aft": 0.03
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 20,
+    "chord": 0.1,
+    "auto": true
+   },
+   "checked": [],
+   "source": "与 MiG-29A 同系列",
+   "tail": {
+    "area_m2": 9.5,
+    "span_m": 6.2,
+    "source": "没有查到，按平尾占机翼面积 0.25、展弦比 4 估计",
+    "checked": false
+   }
+  },
+  "FA-18A": {
+   "flap": {
+    "slots": 1,
+    "deg": 45,
+    "aft": 0.02,
+    "to": 0.93
+   },
+   "nose": {
+    "kind": "droop",
+    "deg": 30,
+    "chord": 0.16,
+    "auto": true
+   },
+   "checked": [],
+   "source": "后缘襟翼 45°，副翼同时下垂，公开资料中的构造说明，偏角未在原始手册上核到",
+   "tail": {
+    "area_m2": 8.18,
+    "span_m": 6.58,
+    "source": "公开资料中的常用值，未见原件",
+    "checked": false
+   }
+  },
+  "Trident-1E": {
+   "flap": {
+    "slots": 2,
+    "deg": 45,
+    "aft": 0.1
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 25,
+    "chord": 0.13,
+    "auto": false
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "展向位置取本机模型。1E 型改用前缘缝翼，公开资料中的构造说明，偏角未在原始手册上核到"
+  },
+  "Tu-154": {
+   "flap": {
+    "slots": 2,
+    "deg": 45,
+    "aft": 0.14,
+    "turn_deg": 45
+   },
+   "nose": {
+    "kind": "slat",
+    "deg": 22,
+    "chord": 0.12,
+    "auto": false
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "Tu-154M，双开缝襟翼 45°、前缘缝翼 22°。展向位置取本机模型，公开资料中的构造说明，偏角未在原始手册上核到"
+  },
+  "Lightning-F6": {
+   "flap": {
+    "slots": 0,
+    "deg": 28,
+    "aft": 0.0
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "简单襟翼，前缘无活动装置。展向位置和偏角沿用本机模型，偏角待核"
+  },
+  "Mirage-2000-5": {
+   "flap": null,
+   "nose": {
+    "kind": "slat",
+    "deg": 17.5,
+    "chord": 0.09,
+    "auto": true
+   },
+   "checked": [
+    "plan"
+   ],
+   "source": "无尾三角翼，没有襟翼，前缘缝翼自动"
+  },
+  "An-22": {
+   "flap": {
+    "slots": 2,
+    "deg": 35,
+    "aft": 0.1
+   },
+   "nose": null,
+   "checked": [
+    "plan"
+   ],
+   "source": "双开缝襟翼，弦长、滑轨行程和偏角沿用本机模型的实测几何 data/planforms.json，后退量为滑轨行程乘最大偏角的正弦"
+  }
+ }
+}

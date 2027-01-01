@@ -294,7 +294,7 @@ void trimmed_transport(Terrain& terrain) {
         const auto& state=jet.systems.state();
         const auto& carrier=jet.structure;
         const double initial=jet.initial.elevator_bias;
-        const double rate=SystemsState::stabilizer_gain/SystemsState::trim_travel;
+        const double rate=SystemsState::stabilizer_gain/tail_trim(jet.spec).travel;
         const double incidence=carrier.tail_incidence();
         const auto& mode=jet.elastic.state().wing[0];
         require(tip(jet)>.1 && std::abs(tip(jet)-(mode.bend_m-mode.second_m))<.0001,

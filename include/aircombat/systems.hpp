@@ -5,6 +5,7 @@
 #include <aircombat/inlet.hpp>
 #include <aircombat/controls.hpp>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/high_lift.hpp>
 #include <aircombat/wing_feed.hpp>
 #include <vector>
 
@@ -98,6 +99,7 @@ struct Commands {
     bool overrule = false;     // pull harder, or push through a stop
     bool augmentation = true;  // switch of the dampers or the CAS
     bool bare = false;         // test bench: the stick moves the valves itself
+    bool afloat = false;       // the hull touches water, measured by its immersion
     bool ventilation = true;
     bool radar_load=false,light_load=false,infrared_load=false;
     bool landing_selection=false,taxi_selection=false;
@@ -284,10 +286,9 @@ struct SystemsState {
     double charge = 1;
     double trim = 0;
     // Positive pitch trim lowers the stabilizer leading edge. The servo
-    // position survives a power loss. Coefficients below are model fits.
-    static constexpr double trim_travel=.074;
-    // Equivalent normalized elevator authority at full stabilizer travel.
-    static constexpr double stabilizer_gain=.38;
+    // position survives a power loss. The full manual setting is worth this
+    // share of the elevator. Both coefficients are model fits.
+    static constexpr double stabilizer_gain=.38,elevator_power=.291;
     double trim_incidence=0.,trim_motor_a=0.;
     Vec manual_trim{},trim_hat{}; // manual setting and spring-loaded switch deflection
     Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
@@ -384,6 +385,7 @@ private:
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;
     std::array<double,max_engines> delivery_area_{};
+    const TailTrim tail_;
     std::array<const Installation*,max_engines> generators_{};
     int generator_count_=0;
     SystemsState state_;

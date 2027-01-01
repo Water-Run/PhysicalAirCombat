@@ -11,36 +11,12 @@
 namespace aircombat {
 namespace {
 constexpr int split=ring_count-1;
+constexpr double nose_throw=.246; // of the drawn leading edge, radians
 constexpr double sheet_share=.634;
 
-// Projected area and quarter-chord centre of one horizontal panel.
-// Swept surfaces are much smaller than their collision bounding boxes.
-// Integrate chord and its first moment over the same linear ribs as the skin.
-struct Horizontal {
-    double area{},aspect{};
-    Vec center{};
-    double slope()const{
-        return 2.*std::numbers::pi*aspect/(2.+std::hypot(2.,aspect));
-    }
-};
 Horizontal horizontal(const Structure& structure,int side){
     const auto& part=structure.part(StabL+side);
-    const auto profile=ShellProfile::lookup(structure.spec(),StabL+side);
-    if(!profile || profile.rows.size()<2)
-        return {4.*part.half.x*part.half.z,2.*part.half.x/std::max(.01,part.half.z),part.center};
-    double area=0.;
-    Vec first{};
-    for(size_t k=1;k<profile.rows.size();++k){
-        const auto& a=profile.rows[k-1];const auto& b=profile.rows[k];
-        const double length=b.station-a.station;
-        const double c=a.high-a.low,d=b.high-b.low;
-        const Vec l{profile.side*a.station,a.shift,a.low+.25*c};
-        const Vec r{profile.side*b.station,b.shift,b.low+.25*d};
-        area+=.5*length*(c+d);
-        first+=(l*(2.*c+d)+r*(c+2.*d))*(length/6.);
-    }
-    const double span=profile.rows.back().station-profile.rows.front().station;
-    return {area,2.*span*span/area,first/area};
+    return horizontal(structure.spec(),side,{part.center,part.half});
 }
 
 // Far-wake induced incidence from the finite-wing lift slope. Fade its
@@ -77,13 +53,7 @@ double paired_wash(Vec hub,double diameter,double thrust,Vec center,double span_
 
 // Each physical module has six material rings. The ring at the common
 // seam is shared. Neither a hinge nor an outboard store owns a bending curve.
-double span_at(const Planform& plan,int index) {
-    const double start=plan.ribs[0].span;
-    const double seam=plan.ribs[plan.division].span;
-    const double tip=plan.ribs[plan.count-1].span;
-    return index<split?std::lerp(start,seam,index/double(split)):
-                       std::lerp(seam,tip,(index-split)/double(split));
-}
+double span_at(const Planform& plan,int index) {return strip_edge(plan,index);}
 // The wing box and its facing cells draw from the same part mass.
 // Recompute the available density after thin skin losses. Otherwise
 // the last cut can export metal already transferred as small chips.
@@ -339,8 +309,9 @@ constexpr double delta_inner_roll=.282,delta_outer_roll=.826;
 constexpr double delta_outer_stop=.391;
 }
 
-void Structure::initialize_trim(double pitch,double stabilizer_rad){
-    tail_incidence_rad_=stabilizer_rad;
+void Structure::initialize_trim(double pitch,double stabilizer_rad,double flaps){
+    flap_incidence_=tail_trim_.follow(saturate(flaps));
+    tail_incidence_rad_=stabilizer_rad+flap_incidence_;
     // At air-start the FDM and control system have already balanced the
     // aircraft with its actual stores. Start both hinges at that incidence,
     // otherwise the first servo stroke injects an artificial pitch pulse.
@@ -349,7 +320,11 @@ void Structure::initialize_trim(double pitch,double stabilizer_rad){
         if(spec_.elevons()){
             wing.flap.angle=-pitch*spec_.plan.flap_angle*radians*delta_inner_pitch;
             wing.aileron.angle=-pitch*delta_outer_stop*delta_outer_pitch;
-        }else wing.elevator.angle=incidence;
+        }else{
+            wing.elevator.angle=incidence;
+            if(devices_.flapped())wing.flap.angle=saturate(flaps)*spec_.plan.flap_angle*radians;
+            if(devices_.drooped())wing.slat.angle=-nose_throw*std::sqrt(saturate(flaps));
+        }
     }
 }
 
@@ -532,6 +507,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
     const bool elevons=spec_.elevons();
+    // Segments that turn further than the lever says, weighted by chord.
+    const double turned=devices_.flapped()?devices_.data().flap.angle/flap_stop:1.;
     const bool flagon=spec_.id=="Su-15TM";
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. More force on the stick
@@ -541,10 +518,10 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double aileron_up=linkage*(spring_stop?35.*radians:flagon?18.5*radians:.391);
     const double aileron_down=linkage*(spring_stop?25.*radians:flagon?18.5*radians:.391);
     const double rudder_stop=.417;
-    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E" && spec_.id!="J-12" &&
-                     spec_.plan.slat_start_m<.5*spec_.span_m;
-    const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
-                spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
+    // The nose device moves with the flap lever, most of its way with the
+    // first part of it. An automatic one also follows the incidence.
+    const double scheduled=devices_.schedule(base,q,f.mach);
+    const double leading=devices_.drooped()?std::max(std::sqrt(saturate(a.flaps)),scheduled):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
     // Numerical guards on reduced rates must never create a headwind.
     const Vec air=Vec{std::sin(beta),-std::sin(alpha)*std::cos(beta),
@@ -570,9 +547,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double support[2]={carrier*surface_share(StabL),carrier*surface_share(StabR)};
     if(!elevons)aero.tail=.5*(support[0]+support[1]);
     aero.pitch_damping=.243+.757*aero.tail;
-    tail_incidence_rad_=sys.trim_incidence;
-    double left_flap=0.,right_flap=0.,effective_pitch=0.,effective_yaw=0.,roll=0.,weight=0.;
+    flap_incidence_=elevons || !devices_.flapped()?0.:tail_trim_.follow(saturate(
+        .5*(lifting_[0].flap.angle+lifting_[1].flap.angle)/(plan.flap_angle*radians)));
+    tail_incidence_rad_=sys.trim_incidence+flap_incidence_;
+    double effective_pitch=0.,effective_yaw=0.,roll=0.,weight=0.;
     double live_roll=0.,area_loss=0.,pitch_shift=0.,weighted_flap=0.;
+    double flap_pitch=0.,tail_flow=0.; // moment and tail downwash of the high-lift devices
+    double root_load[2]{};
     // Thin-airfoil flap effectiveness, reduced for the extra induced
     // incidence of the first antisymmetric span mode on a finite wing.
     const double theta=std::acos(std::clamp(1.-2.*plan.hinge,-1.,1.));
@@ -671,16 +652,32 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // inner ram provides the camber reference. The outer ram remains
         // subject to its own support, rate, pressure and moment limits.
         const double inner_command=elevons?port*delta_inner_roll*a.roll-delta_inner_pitch*a.pitch:a.flaps;
-        drive(wing.flap,inner_command,flap_stop,elevons?1.65:.189,inner,.059,
-              elevons?1.-plan.hinge:.292,supply,.041*alpha);
+        if(elevons || !devices_.flapped())
+            drive(wing.flap,elevons?inner_command:0.,flap_stop,elevons?1.65:.189,inner,.059,
+                  elevons?1.-plan.hinge:.292,supply,.041*alpha);
+        else{
+            // The air on the flap itself works against the drive. A drive
+            // that is overpowered gives way and the flap blows back.
+            const double at=std::max(.02,wing.flap.angle);
+            double load=0.;
+            for(int k=0;k<section_count;++k){
+                const auto& strip=wing.strip[k];
+                const double ratio=strip.valid?std::min(32.,strip.airflow.z*strip.airflow.z/(tas*tas)):1.;
+                load+=devices_.load(k,at*turned,strip.valid?strip.incidence:base).hinge*ratio*(1.-wing.trailing_loss[k]);
+            }
+            wing.flap.drive(saturate(a.flaps)*flap_stop,flap_stop,.189,devices_.flap_inertia(),devices_.flap_torque(),
+                            supply,inner,q*load/std::sin(at),0.);
+        }
         const double droop=spec_.id=="F-CK-1A"?.58*std::clamp(wing.flap.angle,0.,flap_stop):0.;
         const double aileron_stop=roll_spoiler?plan.spoiler.stop:port*a.roll<0.?aileron_up:aileron_down;
         const double ram=area*.028*plan.mean_chord*.177*(spec_.limit_g<4.?2510.:5120.);
         // The upper panel can rise on either wing for roll, or on both
-        // for the speedbrake. The same loaded hinge angle drives the
-        // skin, the pressure integral and the hydraulic work.
+        // for the speedbrake. With both out a roll lifts one side further and
+        // lowers the other. Crews report more roll with the brakes half out,
+        // no manual of the mixer was found. The same loaded hinge angle drives
+        // the skin, the pressure integral and the hydraulic work.
         const double demand=elevons?(port*delta_outer_roll*a.roll-delta_outer_pitch*a.pitch)*delta_outer_stop:
-            roll_spoiler?-std::max(a.speed_brake,-port*a.roll)*aileron_stop:
+            roll_spoiler?-saturate(a.speed_brake-port*a.roll)*aileron_stop:
             std::clamp(port*a.roll*aileron_stop+droop,-aileron_up,aileron_down);
         wing.aileron.drive(demand,roll_spoiler?aileron_stop:std::max(aileron_up,aileron_down),
             1.84,std::max(.069,aileron_inertia),ram,supply,outer,
@@ -689,7 +686,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             wing.aileron.angle=0.;
             wing.aileron.rate=std::min(0.,wing.aileron.rate);
         }
-        drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
+        drive(wing.slat,-leading,nose_throw,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=flagon?.158:spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
         // A forward all-moving surface develops a nose-up couple at the
@@ -708,7 +705,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         wing.actuator_watts=wing.aileron.power+wing.flap.power+wing.slat.power+
                             wing.elevator.power+wing.rudder.power*(spec_.twin_fin?1.:.5);
         const auto flap=elevons?0.:std::clamp(wing.flap.angle/flap_stop,0.,1.);
-        if(side)right_flap=flap;else left_flap=flap;
         if(elevons){
             const double fore=wing.flap.angle/flap_stop;
             const double aft=wing.aileron.angle/delta_outer_stop;
@@ -770,6 +766,25 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             total+=strip.area;
             if(k>=split || roll_spoiler)outer_arm+=strip.area*mid*plan.aileron_share(x,y);
         }
+        // Jet momentum over this side's flap, debited from its own engine.
+        double jet=0.;
+        if(flagon){
+            const auto& line=sys.intake[side];
+            jet=line.bleed_kg_s*line.jet_speed_mps/(.5*area*std::max(185.,q));
+        }
+        // A thin jet reattaches the flap before it adds circulation. The
+        // momentum that does so is a fit to trailing edge blowing at 45 deg.
+        constexpr double reattaching=.015;
+        const double nose_angle=-wing.slat.angle/nose_throw*devices_.nose_stop();
+        const double nose_held=scheduled*devices_.nose_stop();
+        std::array<HighLiftWing::Setting,section_count> settings;
+        for(int k=0;k<section_count;++k){
+            const auto& strip=wing.strip[k];
+            const double left=strip.valid?strip.fraction:1.,nose=1.-wing.leading_loss[k];
+            settings[k]={elevons?0.:left*std::max(0.,wing.flap.angle)*turned*(1.-wing.trailing_loss[k]),
+                         left*nose*nose_angle,left*nose_held,jet/reattaching};
+        }
+        const auto bent=devices_.camber(settings);
         for(int k=0;k<section_count;++k){
             auto& strip=wing.strip[k];
             const bool outboard=k>=split;
@@ -815,10 +830,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double reference=f.q_rad_s*rest.z/(tas*radians)
                 +sign*std::sin(static_dihedral)*f.beta_deg;
             const double incidence=base+std::remainder(local_angle-base-reference,360.);
-            const double slat=strip.span>=plan.slat_start_m?wing.slat.angle:0.;
-            const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k]-
-                               slat*6.34;
-            const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle));
+            // The flow leaves the nose at the angle it meets there, which
+            // flaps raise and a drooped or slotted nose lowers.
+            const auto& shape=bent[k];
+            const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k];
+            const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle+shape.shift));
             const double attached=1.-separation;
             const double convective=chord/std::max(1.,std::sqrt(section_speed2))*(attached<strip.attached?3.1:5.4);
             if(!strip.valid)strip.attached=attached;
@@ -841,36 +857,38 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
                 elevons?saturate((outboard_edge-std::max(inboard_edge,plan.flap_start_m))/(outboard_edge-inboard_edge)):0.;
             const double actual=elevons&&!outboard?wing.flap.angle:wing.aileron.angle;
             const double deflection=actual*(1.-wing.trailing_loss[k])*moving;
-            // Fitted local loss of lift on the raised side. Avoid
+            // Lift that the flap and the nose device add to this section.
+            const double device_cl=devices_.lift(shape,incidence,stall)-clean_cl;
+            const double couple=devices_.moment(shape,clean_cl+device_cl);
+            // Fitted local loss of lift on the raised side, of the flap
+            // behind the spoiler as well as of the wing. Avoid
             // treating a lift dumper as an airfoil of reversed camber.
-            const double control_cl=(roll_spoiler?.64*std::max(0.,clean_cl)*std::sin(deflection):
-                plan.lift(incidence+effectiveness*deflection/radians)-clean_cl)*strip.attached;
+            const double control_cl=(roll_spoiler?.64*std::max(0.,clean_cl+device_cl)*std::sin(deflection):
+                (1.+shape.growth)*(plan.lift(incidence+shape.shift+effectiveness*deflection/radians)-
+                                   plan.lift(incidence+shape.shift)))*strip.attached;
             const double dynamic=.28*std::clamp(strip.attached-attached,-.6,.6)*cl;
-            // The zero-wash flap lift lives in the JSBSim polar. Correct
-            // only the part accelerated by the local propeller stream.
-            const double blown=wash>0. && plan.flap_at(strip.span)?
-                (2.*local_speed+wash)*wash/(tas*tas)*flap*.51*strip.attached:0.;
-            // Circulation increase over the blown inboard panel. The jet
-            // momentum is metered on this side and debited from this engine.
-            // The clean polar already includes the unpowered flap.
+            // Circulation beyond the attached flap from the same jet, after
+            // Spence. Theory gives 3.54 in place of 3.31.
             double blowing=0.;
-            if(flagon && !outboard && plan.flap_at(strip.span)){
-                const auto& line=sys.intake[side];
-                const double mu=line.bleed_kg_s*line.jet_speed_mps/(.5*area*std::max(185.,q));
+            if(jet>0. && !outboard && plan.flap_at(strip.span)){
                 const double turning=std::sin(std::clamp(wing.flap.angle,0.,flap_stop));
-                blowing=3.31*std::sqrt(mu)*turning*strip.attached*flow*(1.-wing.trailing_loss[k]);
+                blowing=3.31*std::sqrt(jet)*turning*strip.attached*flow*(1.-wing.trailing_loss[k]);
             }
-            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl+blown+blowing;
+            const double local_delta=flow*(clean_cl+control_cl+device_cl)-cl+dynamic-.238*missing*cl+blowing;
             // Generalized torque on the same quadratic mode used by frame_rails.
             // Upward force aft of the shear centre twists the leading edge down.
             const double u=(strip.span-start)/(tip-start);
             const double pressure_chord=roll_spoiler?.5*(plan.spoiler.front+plan.spoiler.rear):plan.hinge+(1.-plan.hinge)/3.;
             const double arm=(pressure_chord-.383)*chord;
             aero.twist_torque_nm[side]-=u*u*arm*q*area*lift_weight*scale*(flow*control_cl+blowing);
+            // The devices load the quarter chord and turn the section about it.
+            aero.twist_torque_nm[side]-=u*u*((.25-.383)*device_cl-couple)*chord*q*area*lift_weight*scale*flow;
             const double lift=scale*(cl+local_delta);
             const double loss_drag=missing*(.142+.074*std::abs(cl))+
                 surviving*(.083*(1.-slope)+.38*twist*twist+.014*separation*loss);
-            const double drag=loss_drag*lift_weight;
+            const auto flap_air=devices_.load(k,settings[k].flap,incidence,settings[k].blown);
+            const double flap_drag=flap_air.drag*flow/area*surviving;
+            const double drag=loss_drag*lift_weight+flap_drag;
             aero.lift+=lift_weight*scale;
             aero.lift_delta+=lift_weight*scale*local_delta;
             aero.roll_bias-=lift_weight*(scale*ratio-rest.x/width);
@@ -878,7 +896,14 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             aero.side_delta+=lift_weight*lift*normal.x;
             aero.yaw_bias+=drag*ratio;
             aero.drag+=drag;
-            pitch_shift-=lift_weight*(lift*(center.z+centre_shift)-cl*rest.z)/plan.mean_chord;
+            const double device_load=scale*flow*device_cl;
+            pitch_shift-=lift_weight*((lift-device_load)*(center.z+centre_shift)-cl*rest.z)/plan.mean_chord;
+            // The strip centre lies at .285 of the chord, the devices load .25.
+            flap_pitch+=(lift_weight*(scale*flow*couple*chord-
+                         device_load*(center.z-.035*chord+centre_shift-devices_.balance()))
+                         +flap_drag*center.y)/plan.mean_chord;
+            root_load[side]=k?root_load[side]:device_load;
+            tail_flow+=.5*devices_.tail_wash(k)*device_load;
             // The incremental force acts on the deflected trailing edge.
             // The strip's original quarter-chord arm was already included
             // above. Apply only the distance between those pressure centres.
@@ -903,6 +928,12 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         else roll+=port*authority*(wing.aileron.angle-droop)/aileron_stop*(roll_spoiler?2.:1.);
         weight+=authority;
     }
+    // The body between the wing roots carries what they pass on to it.
+    for(const double load:root_load){
+        const double share=.5*(1.-lift_fraction)*devices_.carry()*load;
+        aero.lift_delta+=share;
+        flap_pitch-=share*(plan.at(span_at(plan,0)).point(0,.25).z-devices_.balance())/plan.mean_chord;
+    }
     a.roll=weight>.001?std::clamp(roll/weight,-1.,1.):0.;
     a.yaw=std::clamp(effective_yaw,-1.,1.);
     if(!elevons){
@@ -923,9 +954,19 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             // Surfaces that also roll the aircraft keep the lift slope
             // that sets their rolling moment while undamaged.
             const double own=stabilators?stabilator_lift(side):.5*.078*angle/elevator_stop;
-            const double control=own+.5*.078*
-                SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel;
-            const double force=live*(baseline+control);
+            const double lever=(tail.center.z-devices_.balance())/plan.mean_chord;
+            const double manual=2.*surface*tail.slope()*lever*sys.trim_incidence/SystemsState::elevator_power;
+            effective_pitch-=.5*manual;
+            const double control=own+.5*.078*manual;
+            // The steady angle held against the flaps.
+            const double held=surface*tail.slope()*flap_incidence_*(1.-.75*saturate((std::abs(f.alpha_deg)-30.)/20.));
+            aero.lift_delta+=live*held;
+            flap_pitch-=live*held*lever;
+            // Flaps deepen the downwash. The polar knows only the clean wing.
+            const double wash=tail.center.z>0.?-surface*tail.slope()*tail_flow:0.;
+            aero.lift_delta+=live*wash;
+            flap_pitch-=live*wash*lever;
+            const double force=live*(baseline+control+wash+held);
             // Keep the local bearing load on the attached surface.
             if(live>0.)gust_normal_[StabL+side]+=force*q*area;
             if(aero.tail>=1.)continue;
@@ -939,17 +980,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
     }
     aero.tail_normal_n={gust_normal_[StabL],gust_normal_[StabR]};
-    // JSBSim uses the calibrated equivalent elevator control. Count the
-    // actual incidence once, without biasing the relative elevator angle.
-    effective_pitch-=SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel;
     a.pitch=std::clamp(effective_pitch,-1.,1.);
     a.flaps=weighted_flap;
     aero.roll=live_roll;
     // The rest of the aircraft retains the old fitted non-wing fraction.
     // The strips now supply the wing term through roll_delta, even at stall.
     aero.roll_damping=.14;
-    aero.pitch_bias+=std::clamp(pitch_shift,-.184,.184);
-    aero.roll_delta+=.033*(left_flap-right_flap);
+    aero.pitch_bias+=std::clamp(pitch_shift,-.184,.184)+flap_pitch;
     aero.induced_scale=1./std::max(.26,(1.-.65*area_loss)*(.45+.55*projection*projection));
     aero.drag+=.014*(1.-projection)*std::max(.2,1.-f.mach*.63);
     aero_sampled_=true;

@@ -32,11 +32,9 @@ static func state(profile:Dictionary,phase:int,fuel:float,id:="",shared_height:=
     var liner:bool=profile.role=="liner"
     var mass:=float(profile.mass_empty_equipped_kg)+float(profile.fuel_capacity_kg)*clampf(fuel,.0,1.)
     var wing_load:=mass*G/float(profile.area_m2)
-    var cl_max:=.1
-    for sample in profile.lift:
-        if sample[0]>0. and sample[0]<=profile.critical_aoa_deg+2.:cl_max=maxf(cl_max,sample[1])
-    var high_lift:=1.0+float(profile.full_flap_deg)*(.016 if liner else .007)
-    var approach:=sqrt(2.*wing_load/(1.225*cl_max*high_lift))*1.305
+    # Peak lift and the gain at 8 degrees with full flap, from the same strip
+    # solution that flies the aircraft (tests/high_lift.cpp).
+    var approach:=sqrt(2.*wing_load/(1.225*float(profile.flap_lift.peak)))*1.305
     var cruise:=float(profile.speed)
     var point:Array=CRUISE.get(id,[10000.,cruise/299.46])
     var altitude:=float(point[0]) if shared_height<0. else shared_height
@@ -57,7 +55,7 @@ static func state(profile:Dictionary,phase:int,fuel:float,id:="",shared_height:=
         rho=1.225*pow(1.-.0065*values[0]/288.15,4.25588)
     var gamma:float=asin(-values[2]/values[1])
     var target:float=2.*wing_load*cos(gamma)/(rho*values[1]*values[1])
-    var flap_increment:float=values[5]*(high_lift-1.)*cl_max*.58
+    var flap_increment:float=values[5]*float(profile.flap_lift.gain)
     values[3]=snappedf(incidence(profile,target-flap_increment)+rad_to_deg(gamma),.01)
     if phase==6:values[3]=clampf(values[3],2.,8.)
     return {"Height":values[0],"Speed":snappedf(values[1],.1),"Sink":snappedf(values[2],.1),

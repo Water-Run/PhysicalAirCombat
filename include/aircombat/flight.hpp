@@ -479,6 +479,7 @@ struct TaskState {
     Circuit circuit=Circuit::entry;
     double unsettled=0.;  // seconds outside the limits of a stable approach
     double held=0.;       // steady part of the pull on the way down
+    double set_power=0.;  // lever setting found on the way home, over the cruise one
     double leaning=0.,footing=0.; // steady aileron and rudder against a wing or an engine lost
     double tilt=0.;       // and the bank that keeps a straight path with them, degrees
     double course=0.;     // direction over the ground a moment ago, degrees

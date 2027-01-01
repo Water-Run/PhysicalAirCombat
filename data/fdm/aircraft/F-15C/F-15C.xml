@@ -324,20 +324,6 @@
           </table>
         </product>
         <product>
-          <property>fcs/flap-cmd-norm</property>
-          <table>
-            <independentVar lookup="row">aero/alpha-deg</independentVar>
-            <tableData>
-           -55  0
-           -15  0.12
-           0  0.305
-           13  0.245
-           25  0.105
-           45  0
-          </tableData>
-          </table>
-        </product>
-        <product>
           <value>0.078</value>
           <property>fcs/elevator-cmd-norm</property>
           <property>ac/tail-eff</property>
@@ -425,11 +411,6 @@
             <product>
               <value>0.023</value>
               <property>ac/gear-out</property>
-            </product>
-            <product>
-              <value>0.057</value>
-              <property>fcs/flap-cmd-norm</property>
-              <property>fcs/flap-cmd-norm</property>
             </product>
             <product>
               <value>0.079</value>
@@ -611,10 +592,6 @@
               <property>aero/ci2vel</property>
               <property>velocities/q-aero-rad_sec</property>
               <property>ac/pitch-damp</property>
-            </product>
-            <product>
-              <value>-0.015</value>
-              <property>fcs/flap-cmd-norm</property>
             </product>
             <product>
               <value>-0.012</value>

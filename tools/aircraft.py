@@ -34,7 +34,7 @@ ALT = "position/h-sl-ft"
 AOA = "aero/alpha-deg"
 BETA = "aero/beta-rad"
 AILERON, ELEVATOR, RUDDER = (f"fcs/{s}-cmd-norm" for s in ("aileron", "elevator", "rudder"))
-FLAPS, BRAKE = "fcs/flap-cmd-norm", "fcs/speedbrake-cmd-norm"
+BRAKE = "fcs/speedbrake-cmd-norm"
 P, Q, R = (f"velocities/{axis}-aero-rad_sec" for axis in "pqr")
 SPAN, CHORD = "metrics/bw-ft", "metrics/cbarw-ft"
 
@@ -310,18 +310,8 @@ def airframe(name, a, legs=None, tanks=None):
     aoa_abs = function("abs", AOA)
     compression = lookup(MACH, [(0,1),(.52,1.01),(.9,1.085),(1.06,1.055),(1.25,.93),(1.8,.77),(2.6,.65)])
     ground_lift = lookup("position/h-agl-ft", [(0,1.12),(6,1.075),(18,1.025),(48,1)])
-    flap_lift = [(-55,0),(-15,.12),(0,.305),(13,.245),(25,.105),(45,0)]
-    if a["form"]=="antei":
-        # Fitted two-slot flap, 25/35 degree stops. The local dynamic
-        # pressure increment from the propellers is applied to each strip.
-        flap_lift = [(-55,0),(-15,.171),(0,.528),(8,.514),(13,.471),(25,.208),(45,0)]
-    if a["form"]=="flagon":
-        # Mechanical camber only. The wing strips add a local increment
-        # proportional to the square root of compressor jet momentum.
-        flap_lift = [(-55,0),(-17,.071),(-6,.163),(0,.214),(8,.237),(14,.195),(22,.112),(38,0)]
     clean = add(
         mul(lookup(AOA, a["lift"]), compression, ground_lift),
-        mul(FLAPS, lookup(AOA, flap_lift)),
         mul(.078, ELEVATOR, "ac/tail-eff"), mul(3.2,c2v,Q))
     term(child(aero,"function",name="ac/clean-CL"), clean)
     lift=add(mul("ac/lift-scale","ac/clean-CL"),"ac/lift-increment")
@@ -333,7 +323,7 @@ def airframe(name, a, legs=None, tanks=None):
                                     (1.2,.023),(1.5,.018),(2,.015),(2.5,.018),(3,.048)])),
         ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
-        ("airframe", add(mul(.023, "ac/gear-out"), mul(.057, FLAPS, FLAPS),
+        ("airframe", add(mul(.023, "ac/gear-out"),
                          mul(.079, BRAKE), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
         ("separation", lookup(AOA,[(-180,.21),(-100,1.42),(-60,.96),(-30,.24),(-15,.032),
                                    (0,0),(12,.006),(19,.03),(26,.136),(38,.46),(60,1.05),
@@ -348,7 +338,7 @@ def airframe(name, a, legs=None, tanks=None):
         mul(-.012,RUDDER,"ac/fin-eff"), mul("ac/roll-bias","ac/clean-CL"),"ac/roll-increment")))
     terms["PITCH"].append(("longitudinal",add(
         lookup(AOA, a["pitch_moment"]), mul(-a["pitch_power"],ELEVATOR,"ac/tail-eff",lookup(AOA,TAIL_STALL)),
-        mul(-11.8,c2v,Q,"ac/pitch-damp"), mul(-.015,FLAPS), mul(-.012,BRAKE), "ac/pitch-bias",
+        mul(-11.8,c2v,Q,"ac/pitch-damp"), mul(-.012,BRAKE), "ac/pitch-bias",
         mul(lookup(MACH,[(0,0),(.8,0),(1.08,-.00092),(1.6,-.00052),(2.6,-.00033)]),aoa_abs))))
     terms["YAW"].append(("directional", add(
         mul("ac/fin-eff",add(mul(.164,BETA),mul(-a["yaw_power"],RUDDER),mul(-.31,b2v,R))),
@@ -363,6 +353,62 @@ def airframe(name, a, legs=None, tanks=None):
         for label, coeff in coefficients:
             term(child(element,"function",name="ac/forces/"+label),mul(*scale,coeff))
     return root
+
+
+def planform_area(ribs, inner, outer):
+    """Area of one wing between two stations, straight between the ribs."""
+    def chord(x):
+        for a, b in zip(ribs, ribs[1:]):
+            if x <= b[0]:
+                break
+        return a[2]-a[1]+(b[2]-b[1]-a[2]+a[1])*(x-a[0])/(b[0]-a[0])
+    cuts = sorted({inner, outer, *(r[0] for r in ribs if inner < r[0] < outer)})
+    return sum((b-a)*(chord(a)+chord(b))*.5 for a, b in zip(cuts, cuts[1:]))
+
+
+def high_lift(profiles):
+    """Flaps and leading edge devices, angles in radians and spans in metres."""
+    table = json.loads((DATA/"high-lift.json").read_text("utf-8"))["types"]
+    assert list(table) == list(profiles)
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated from data/high-lift.json by tools/aircraft.py.",
+           "constexpr HighLiftFit high_lift_sets[] = {"]
+    for name, row in table.items():
+        wing = profiles[name]["plan"]
+        ribs = wing["ribs"]
+        half = profiles[name]["span_m"]*.5
+        flap, nose = row["flap"], row["nose"]
+        if flap:
+            assert 0 <= flap["slots"] <= 3 and 0. < flap["deg"] <= 60. and 0. <= flap["aft"] <= .3
+            inner = max(ribs[0][0], wing.get("flap_start_m", 0.))
+            outer = flap["to"]*half if "to" in flap else ribs[wing["division"]][0]
+            assert inner < outer <= ribs[-1][0]+1.e-6
+            gap = [share*half for share in flap["gap"]] if "gap" in flap else wing.get("flap_gap_m", (0., 0.))
+            # The published area of the flaps gives their chord.
+            chord = 1.-wing["hinge"]
+            if "area_m2" in flap:
+                covered = 2.*(planform_area(ribs, inner, outer)-planform_area(ribs, *gap))
+                chord = flap["area_m2"]/covered
+                assert .1 < chord < .4, name
+            numbers = [math.radians(flap.get("turn_deg", flap["deg"])), flap["aft"], chord, inner, outer, *gap,
+                       *(knots*1852./3600. for knots in flap.get("auto_kt", (0., 0.)))]
+            first = "{"+str(flap["slots"])+", "+str(bool(flap.get("split"))).lower()+", "+", ".join(map(val, numbers))+"}"
+        else:
+            first = "{}"
+        if nose:
+            assert nose["kind"] in ("slat", "krueger", "droop") and 0. < nose["chord"] < .3 and 0. < nose["deg"] < 90.
+            start = wing.get("slat_start_m", 0.) or ribs[0][0]
+            end = nose["to"]*half if "to" in nose else ribs[-1][0]
+            assert ribs[0][0] <= start < end, name+" has no room for its leading edge device"
+            second = ("{HighLiftData::Nose::"+nose["kind"]+", "+val(math.radians(nose["deg"]))+", "+val(nose["chord"])+
+                      ", "+str(nose["auto"]).lower()+", "+val(start)+", "+val(end)+"}")
+        else:
+            second = "{}"
+        tail = row.get("tail")
+        third = "{"+val(tail["area_m2"])+", "+val(tail["span_m"])+"}" if tail else "{}"
+        out.append('    {"'+name+'", {'+first+", "+second+", "+third+"}},")
+    out.append("};")
+    return ROOT/"src/aircraft/high-lift.inc", "\n".join(out)+"\n"
 
 
 def exterior_sections(profiles):
@@ -796,6 +842,8 @@ def generate():
             ", ".join(str(b).lower() for b in flags)+",\n     {"+plan+"}"+"".join(", "+str(v) for v in fit)+"},")
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
+
+    yield high_lift(profiles)
 
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Generated by tools/aircraft.py."]
     for name, a in profiles.items():

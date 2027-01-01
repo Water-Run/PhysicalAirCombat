@@ -5,6 +5,7 @@
 #include <aircombat/oleo.hpp>
 #include <aircombat/rotor.hpp>
 #include <aircombat/engine_services.hpp>
+#include <aircombat/systems.hpp>
 #include <aircombat/math.hpp>
 #include "aircraft/av90.inc"
 
@@ -1245,7 +1246,10 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
     using Vector = std::array<double,3>;
     Vector x = {start.pitch_deg-gamma, start.starting_power, start.elevator_bias};
     Start result=start;
-    bool corrected=false,short_of_thrust=false;
+    bool corrected=false,short_of_thrust=false,held=false;
+    // Flap and slat lift changes with the incidence that it alters itself.
+    // Evaluate the loaded wing again until the two agree.
+    int passes=start.initial_flaps>0.?4:1;
     // On a tailless wing the pitch control is part of the loaded wing. Its
     // effect on the balance exists only in the wing solution itself, so that
     // solution has to follow every trial.
@@ -1268,10 +1272,22 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
         return {accelerations->GetUVWdot(3)*foot, accelerations->GetUVWdot(1)*foot,
                 accelerations->GetPQRdot(2)};
     };
-    for (int iteration=0; iteration<(corrected?20:12); ++iteration) {
+    if(profile && start.initial_flaps>0.){
+        residual(x);
+        probe.impl_->read(0.);
+        result.steady_air=profile(result,probe.impl_->s);
+        probe.impl_->set_aero(result.steady_air);
+        corrected=true;
+    }
+    for (int iteration=0; iteration<(start.initial_flaps>0.?60:corrected?20:12); ++iteration) {
         auto error = residual(x);
         if(short_of_thrust && error[1]>0.)short_of_thrust=false;
-        if (std::abs(error[0])<.0005 && (short_of_thrust || std::abs(error[1])<.0005) && std::abs(error[2])<.00005) {
+        const bool solved=std::abs(error[0])<.0005 && (short_of_thrust || std::abs(error[1])<.0005) && std::abs(error[2])<.00005;
+        // The wing loads of the first guess may ask for more elevator than
+        // there is. The solution then rests on that limit, with loads that
+        // belong to another incidence. Evaluate them where it stands.
+        if (solved || (held && passes>0)) {
+            held=false;
             result.unbalanced_mps2=short_of_thrust?error[1]:0.;
             result.pitch_deg = x[0]+gamma;
             result.starting_power = x[1];
@@ -1280,7 +1296,8 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             // load. Initialise the communicating cells at the same support
             // acceleration, then pass *changes* of their moment to the FDM.
             result.settled_gravity=Frame(result.heading_deg,result.pitch_deg,result.roll_deg).body({0.,-1.,0.});
-            if(profile && !corrected){
+            if(profile && passes>0 && (!corrected || start.initial_flaps>0.)){
+                --passes;
                 // Evaluate loaded equilibrium once after the rigid-body solve.
                 // Hold the resulting increments fixed while differentiating
                 // the same three equations again. No sortie time elapses.
@@ -1327,11 +1344,15 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             }
         }
         if(x[1]>=1. && m[1][3]>0.)short_of_thrust=true;
+        const Vector before=x;
         for(int i=0;i<3;++i) x[i]+=m[i][3];
         if(!std::isfinite(x[0]+x[1]+x[2])) return std::nullopt;
         x[0] = std::clamp(x[0], -5., airframe(start.aircraft).critical_aoa_deg*.85);
         x[1] = std::clamp(x[1], .025, 1.);
-        x[2] = std::clamp(x[2], -.175, .205);
+        // Trim carries the steady part of the pitch control, the elevator the
+        // rest. Its remaining travel stays free for control.
+        x[2] = std::clamp(x[2], -.6, .6);
+        held=profile && start.initial_flaps>0. && std::abs(x[0]-before[0])+std::abs(x[1]-before[1])+std::abs(x[2]-before[2])<1.e-5;
     }
     return std::nullopt;
 }
