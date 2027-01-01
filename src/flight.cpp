@@ -130,12 +130,14 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
     }
     structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
+    // Flaps, slats and the tail stand where the controls have put them,
+    // however the flight begins.
+    structure.initialize_trim(systems.state().controls.pitch,systems.state().trim_incidence,systems.state().controls.flaps);
     // Prescribed impact trials have no prior equilibrium. A parked
     // airframe is already carrying fuel, engines and suspended stores.
     if(start.steady_air.sectional || (!start.airborne && mission.test.kind==TestConditions::Kind::off)){
         auto controls=systems.state().controls;
         if(start.steady_air.sectional){
-            structure.initialize_trim(controls.pitch,systems.state().trim_incidence,controls.flaps);
             controls.aero=start.steady_air;
             // The increments above were held from before the last solve. The
             // tailplane bends under the load of the attitude finally reached.

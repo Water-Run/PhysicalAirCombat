@@ -32,11 +32,15 @@ struct Result {
     double decel=0.,normal=0.,low=90.,high=-90.,roll=0.,stop=-1.,afloat=0.,under=-1.,health=0.,peak=0.,crush=0.,energy=0.,touch=0.,fill=0.;
     bool down=false,alive=false,headless=false;int end=0;
 };
-// The incidence of a slow approach, clear of the stall.
-double incidence(const Airframe& type){return std::min(10.,.72*type.critical_aoa_deg);}
-// The speed at which the wing with these flaps just carries the weight.
-double touch_speed(const Airframe& type,double mass,double flaps){
-    return std::clamp(std::sqrt(2.*mass*gravity/(1.225*type.area_m2*std::max(.2,HighLiftWing(type).total(incidence(type),flaps)))),30.,112.);
+// The A320 was certified for 118 kt at 66 t, 1.13 times its stalling speed.
+// The same margin gives each type its own incidence and speed.
+struct Touch {double incidence,speed;};
+Touch touch(const Airframe& type,double mass,double flaps){
+    const HighLiftWing wing(type);
+    const double lift=wing.peak(flaps)/(1.13*1.13),most=std::min(12.,.8*type.critical_aoa_deg);
+    double alpha=0.;
+    while(alpha<most && wing.total(alpha,flaps)<lift)alpha+=.1;
+    return {alpha,std::clamp(std::sqrt(2.*mass*gravity/(1.225*type.area_m2*std::max(.2,wing.total(alpha,flaps)))),30.,112.)};
 }
 double depth(const Airframe& type,double pitch){
     const Frame pose(0.,pitch,0.);
@@ -78,11 +82,30 @@ double trimmed(Terrain& atlas,Case c){
     for(int k=0;k<4*w.hz;++k){pilot.fly(a,c,1./w.hz);w.step();if(k>=3*w.hz){sum+=pilot.stick;++n;}}
     return sum/n;
 }
+// Load factor over the first half second of that flight, from its path.
+double held_up(Terrain& atlas,const Case& c){
+    auto m=mission(c,c.sink);m.test.height+=60.;
+    World w("data/fdm",atlas,m);
+    auto& a=w.at(0);a.control=Control::pilot;
+    Pilot pilot{c.trim};double first=0.;const int from=w.hz/10,to=w.hz/2;
+    for(int k=0;k<to;++k){if(k==from)first=a.flight.climb_mps;pilot.fly(a,c,1./w.hz);w.step();}
+    return 1.+(a.flight.climb_mps-first)*w.hz/((to-from)*gravity);
+}
 Result run(Terrain& atlas,Case c,int trace=0){
     const auto& type=airframe(c.model);
-    if(c.speed<=0.)c.speed=touch_speed(type,type.dry_mass+.3*type.fuel_capacity_kg,c.flaps);
-    if(c.pitch==0.)c.pitch=incidence(type)-std::atan2(c.sink,c.speed)/radians;
+    const auto planned=touch(type,type.dry_mass+c.fuel*type.fuel_capacity_kg,c.flaps);
+    const bool steady=c.speed<=0.;
+    if(steady)c.speed=planned.speed;
+    if(c.pitch==0.)c.pitch=planned.incidence-std::atan2(c.sink,c.speed)/radians;
     c.trim=trimmed(atlas,c);
+    // The tail holds the nose up and presses down on the whole aircraft. Fly
+    // as much faster as it takes to keep the path straight.
+    for(int trial=0;steady && trial<4;++trial){
+        const double n=held_up(atlas,c);
+        if(std::abs(n-1.)<.01)break;
+        c.speed*=std::sqrt(1./std::clamp(n,.5,1.5));
+        c.trim=trimmed(atlas,c);
+    }
     double set=c.sink;
     for(int trial=0;trial<4;++trial){
         World w("data/fdm",atlas,mission(c,set));
@@ -152,8 +175,8 @@ Result run(Terrain& atlas,Case c,int trace=0){
             std::printf("\n");
             if(trace>1)for(int i=0;i<Structure::hull_cuts;++i){
                 const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
-                std::printf("        cut %2d z %6.2f  F %8.0f %8.0f %8.0f kN of %7.0f  M %9.0f %9.0f kNm of %8.0f %8.0f  torque %7.0f  bed %7.0f kN tear %.2f\n",i,h.station,c.force.x/1e3,c.force.y/1e3,c.force.z/1e3,h.shear/1e3,
-                    c.moment.x/1e3,c.moment.y/1e3,h.sag/1e3,h.hog/1e3,c.moment.z/1e3,a.water.bed_n[i]/1e3,tears[i]);
+                std::printf("        cut %2d z %6.2f  F %8.0f %8.0f %8.0f kN of %7.0f  M %9.0f %9.0f kNm of %8.0f %8.0f  torque %7.0f  bed %7.0f kN tear %.2f left %.2f\n",i,h.station,c.force.x/1e3,c.force.y/1e3,c.force.z/1e3,h.shear/1e3,
+                    c.moment.x/1e3,c.moment.y/1e3,h.sag/1e3,h.hog/1e3,c.moment.z/1e3,a.water.bed_n[i]/1e3,tears[i],a.structure.hull_left(i));
             }
         }
     }
