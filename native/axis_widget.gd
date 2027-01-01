@@ -51,9 +51,14 @@ func _gauge(v:Vector2)->void:
     var path:Dictionary=state.get("controlPath",{})
     if not path.is_empty():
         var wired:bool=path.mostG>0.
-        var amount:=" %.1f G"%path.mostG if wired else " %d N"%roundi(absf(path.force))
-        var label:String=C.UI.text("电传断电") if path.dead else C.UI.text("直接法则")+amount if path.get("degraded",false) else C.UI.text("超越" if path.overruled else "电传" if wired else "杆力")+amount
-        _text(label,v+Vector2(145.,171.),12,C.WARN if path.dead or path.get("degraded",false) or path.overruled or path.yielded else C.MUTED,1)
+        var direct:bool=path.get("degraded",false)
+        var rate:float=path.get("rollRate",0.)
+        var label:String=C.UI.text("杆力")+" %d N"%roundi(absf(path.force))
+        if path.dead:label=C.UI.text("电传断电")
+        elif direct:label=C.UI.text("直接法则")
+        elif path.overruled or wired:label=C.UI.text("超越" if path.overruled else "电传")+(" %.1f G"%path.mostG if wired else " %d N"%roundi(absf(path.force)))
+        elif rate>0.:label=C.UI.text("电传")+" %d°/s"%roundi(rate)
+        _text(label,v+Vector2(145.,171.),12,C.WARN if path.dead or direct or path.overruled or path.yielded else C.MUTED,1)
     _text("THR",v+Vector2(155.,63.),14,C.MUTED)
     _text("%3d%%"%roundi(state.throttle*100.),v+Vector2(145.,87.),18,C.INK)
     var parked:bool=state.get("parking",false)
