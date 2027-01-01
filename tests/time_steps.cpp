@@ -167,7 +167,7 @@ Sum tally(const World& w,double floor){
     return s;
 }
 
-using Result=std::map<std::string,double>; // last value of each quantity
+using Result=std::map<std::string,std::vector<double>>; // every sample of each quantity
 Result run(Terrain& ground,const Case& c,int fine,double from,double to,bool quiet=false){
     Result result;
     auto m=c.plan();
@@ -186,7 +186,7 @@ Result run(Terrain& ground,const Case& c,int fine,double from,double to,bool qui
     double strut_heat=0.,pushed=0.,legs_ns=0.;
     const double climb=w.at(0).flight.climb_mps*w.at(0).flight.mass_kg;
     const auto print=[&](double t,const char* key,double value){
-        result[key]=value;
+        result[key].push_back(value);
         if(!quiet)std::printf("%s,%d,%.6f,%s,%.12g\n",c.name.c_str(),fine,t,key,value);
     };
     const auto sample=[&](double t){
@@ -276,7 +276,12 @@ void compare(Terrain& ground,const std::vector<Case>& all){
         for(int hz:{120,240,360,480,540,720}){
             const auto now=run(ground,pick(name),hz,1.,0.,true);
             for(const auto& b:bounds){
-                const double error=std::abs(now.at(b.key)-reference.at(b.key))*hz;
+                // The largest over the run. At a single moment the error can
+                // just be changing its sign.
+                const auto& seen=now.at(b.key);const auto& truth=reference.at(b.key);
+                check(seen.size()==truth.size(),std::string(name)+" "+b.key+" was not sampled alike");
+                double error=0.;
+                for(size_t i=0;i<seen.size();++i)error=std::max(error,std::abs(seen[i]-truth[i])*hz);
                 std::printf("%s %s %d Hz: error times rate %.4g of %.4g\n",name,b.key,hz,error,b.scale);
                 check(error<b.scale,std::string(name)+" "+b.key+" depends on the rate at "+std::to_string(hz)+" Hz");
             }
@@ -284,18 +289,22 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     };
     // Level flight settles. A lattice on a clock of its own kept it swinging
     // by 0.012 g at 240 Hz, and was off by as much at 360 Hz in the airliner.
-    // With a load factor one step old the height times the rate was off by 13.
-    smooth("cruise",{{"nz",.005},{"low.nz",.005},{"y",8.}});
-    smooth("cruise737",{{"nz",.05},{"low.nz",.5},{"tip",.07}});
+    // A load factor one step old put the height times the rate off by 13. An
+    // attitude to first order put it off by 21 in the airliner and by 32 when
+    // the airliner follows the stick.
+    smooth("cruise",{{"nz",.15},{"low.nz",.005},{"y",7.}});
+    smooth("cruise737",{{"nz",.6},{"low.nz",.35},{"tip",.55},{"y",17.}});
+    smooth("stick737",{{"nz",.8},{"y",18.}});
     // A hard landing. The struts carried a first-order error of their own.
-    smooth("hard737",{{"peak.nz",4.},{"peak.legs",1.e6}});
+    smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});
     // A wreck arrives flat on hard ground. Nine starts within 2 mm of one
     // another end with 1533 to 1549 broken ties and 124 to 127 kg.
     const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);
     for(int hz:{120,240,360,480,540,720}){
         const auto now=run(ground,pick("flat12"),hz,1.,0.,true);
-        std::printf("flat12 %d Hz: %g ties, %.2f kg, %g pieces\n",hz,now.at("broken"),now.at("mass"),now.at("all.pieces"));
-        check(std::abs(now.at("broken")-flat.at("broken"))<=16. && std::abs(now.at("mass")-flat.at("mass"))<4.,
+        const auto last=[](const Result& r,const char* key){return r.at(key).back();};
+        std::printf("flat12 %d Hz: %g ties, %.2f kg, %g pieces\n",hz,last(now,"broken"),last(now,"mass"),last(now,"all.pieces"));
+        check(std::abs(last(now,"broken")-last(flat,"broken"))<=16. && std::abs(last(now,"mass")-last(flat,"mass"))<4.,
               "the rate decided how a wreck breaks at "+std::to_string(hz)+" Hz");
     }
 }

@@ -311,6 +311,11 @@ struct Dynamics::Impl {
         }
         if (!exec.LoadModel(setup.aircraft))
             throw std::runtime_error("Loading flight model failed: " + setup.aircraft);
+        // JSBSim turns the attitude to first order. The local linearization (8)
+        // also takes the angular acceleration of the step, is of second order
+        // and needs no earlier step. The rates stay with Euler: extrapolating
+        // them moved a parked An-22 and a 737 whose steps inputs had cut.
+        exec.SetPropertyValue("simulation/integrator/position/rotational",8);
         auto prop = exec.GetPropulsion();
         engine_count=spec.engine_count;
         if (engine_count<1 || engine_count>max_engines || int(prop->GetNumEngines())!=engine_count ||
