@@ -46,7 +46,7 @@ export function thickness(skin:T.Mesh){
 
 /** A roof under the upper skin and a wall along every edge in `walled`. Call it
  *  before the skin is cut: the walls take their height from the closed wing. */
-export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],paint:T.Material){
+export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],paint:T.Material,foot=(_x:number)=>.0015){
   const span=thickness(skin),box=bounds(plan,-.6,.6);
   wingBayRoof(parent,skin,box,paint);
   const lining=group(parent,"bay lining"),inside=sides(plan);
@@ -64,7 +64,7 @@ export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],pai
     for(let k=0;k<n;k++){
       const p=row[k],q=row[k+1];
       if(!p.h||!q.h)continue;
-      const f:[V,V,V,V]=[[p.x,p.h[0]+.0015,p.z],[q.x,q.h[0]+.0015,q.z],[q.x,q.h[1]-.004,q.z],[p.x,p.h[1]-.004,p.z]];
+      const f:[V,V,V,V]=[[p.x,p.h[0]+foot(p.x),p.z],[q.x,q.h[0]+foot(q.x),q.z],[q.x,q.h[1]-.004,q.z],[p.x,p.h[1]-.004,p.z]];
       if((q.z-p.z)*p.gx-(q.x-p.x)*p.gz<0)f.reverse();
       quad(lining,paint,f);
     }
@@ -73,7 +73,8 @@ export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],pai
 
 /** Line the bay and cut the lower wing skin along the same outline. */
 export function strutBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],paint:T.Material){
-  lineBay(parent,skin,plan,walled,paint);
+  // The opening door brushes past the inboard end of these walls.
+  lineBay(parent,skin,plan,walled,paint,x=>Math.abs(x)<.9?.004:.0015);
   openWell(skin,bounds(plan,-.6,.6),true,undefined,undefined,sides(plan));
 }
 
