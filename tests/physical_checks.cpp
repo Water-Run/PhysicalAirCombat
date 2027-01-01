@@ -1392,8 +1392,8 @@ void residual_escape(){
 void residual_horizons(){
     const int prior=physics_hz;
     Terrain terrain("data/terrain/strait.acd");
-    const auto& spec=airframe("B737-800");
-    for(int hz:{120,540}){
+    for(const auto* subject:{"B737-800","F-CK-1A"})for(int hz:{120,540}){
+        const auto& spec=airframe(subject);
         Mission m;
         m.aircraft=spec.id;m.weather=Weather::clear;m.physics_hz=hz;m.loadout=3;
         m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
@@ -1437,7 +1437,8 @@ void residual_horizons(){
         // A local failure in the fascia must not cut the remote attitude
         // source or depend on the overall integrity of the pressure shell.
         const auto& nose=frame.part(Nose);
-        const Vec spot{-.17,.039,-15.94};
+        const Vec spot=spec.id=="B737-800"?Vec{-.17,.039,-15.94}:Vec{.1332,.3835,-4.37645};
+        check(spare.installed && (spare.socket-spot).length()<.001,"gyro outside its panel socket");
         const auto work=.25*section_material(spec,Nose).specific_work()*nose.mass/MaterialGrid::size;
         for(int j=0;j<10 && spare.mounted;++j){
             frame.crush(Nose,spot,{},.06,work);

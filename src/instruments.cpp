@@ -31,7 +31,12 @@ void Equipment::align(const FlightState& s,bool hot){
     d.static_pressure=s.static_pressure_pa;
     d.gyro_speed=d.warmup=hot?1.:0.;
     d.air_data=true;d.attitude_valid=hot;d.radar_valid=hot && s.agl_m<1550.;
-    if(spec_.id=="B737-800")d.standby={d.roll,d.pitch,d.gyro_speed,true,hot};
+    // NG centre instrument panel and the F-CK-1A upper auxiliary pair.
+    // The cockpit builder uses eye-relative coordinates. Retain that datum
+    // when mapping the face to its supporting structural cell.
+    if(spec_.id=="B737-800")d.standby={d.roll,d.pitch,d.gyro_speed,true,hot,{-.17,.039,-15.94},true};
+    if(spec_.id=="F-CK-1A")
+        d.standby={d.roll,d.pitch,d.gyro_speed,true,hot,spec_.eye+Vec{.1332,-.2525,-.69945},true};
 }
 
 void Equipment::watch(Notice code,bool condition,double trip,double clear){
@@ -96,13 +101,12 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
         d.pitch=angles(d.pitch,f.pitch_deg,.023);
         d.heading=wrap_deg(angles(d.heading,f.heading_deg,.036));
     }
-    if(spec_.id=="B737-800"){
-        // The mechanical standby horizon sits in the centre fascia
-        // (ng_deck.ts). It has its own bearing and rotor, on the same
-        // simulated bus. Loss of display power does not stop the rotor.
+    if(d.standby.installed){
+        // Separate bearing and rotor on the same simulated bus. Loss of
+        // display power does not stop a free-running mechanical gyro.
         auto& backup=d.standby;
         const auto& section=structure.part(Nose);
-        const int seat=MaterialGrid::at(section,{-.17,.039,-15.94});
+        const int seat=MaterialGrid::at(section,backup.socket);
         backup.mounted=section.active && !section.detached && structure.volume(Nose).strain[seat]<1.f;
         backup.speed=gyro_drive(backup.speed,backup.mounted?electric:0.);
         backup.valid=backup.mounted && backup.speed>.51;

@@ -18,6 +18,8 @@ constexpr unsigned annunciation(Notice n){return 1u<<static_cast<unsigned>(n);}
 struct StandbyGyro {
     double roll=0.,pitch=0.,speed=0.;
     bool mounted=false,valid=false;
+    Vec socket{};
+    bool installed=false;
 };
 
 struct Indications {

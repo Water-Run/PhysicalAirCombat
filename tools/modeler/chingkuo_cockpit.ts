@@ -300,7 +300,8 @@ function panel(root:T.Group,p:ChingKuoFinish){
     ring(parent,p.blueMetal,[x,y,.0126],r*1.05,.0016,38);
   };
   well(right,-.0340,0,.0275);
-  disc(right,live(color("#10191f"),"alpha_g"),[-.0340,0,.0135],.0275,44);
+  const spare=disc(right,live(color("#10191f"),"idf standby horizon"),[-.0340,0,.0135],.0275,44);
+  spare.name="standby horizon";
   rod(right,p.steel,[-.0085,-.0235,.007],[-.0085,-.0235,.0190],.0056,.0050,18);
   indicator(right,p,"fuel",[.0315,.002,.0045],.0275,"FUEL LBS",70,7);
   const left=aux(323,184,.092,.066);
@@ -372,6 +373,8 @@ function panel(root:T.Group,p:ChingKuoFinish){
   box(lights,plate,[0,0,0],[.080,.176,.018],.005);
   for(let i=0;i<3;i++)for(let j=0;j<9;j++)
     box(lights,p.dark,[(i-1)*.0232,.0665-.0166*j,.0092],[.0219,.0153,.0044],.0009);
+  rect(lights,live(color("#192428"),"idf caution matrix"),[0,.0001,.01156],.0696,.1494);
+  screws(lights,p,.0338,.0814,.0094);
 }
 
 function optics(root:T.Group,p:ChingKuoFinish){
@@ -471,14 +474,16 @@ function controls(root:T.Group,p:ChingKuoFinish){
     indicator(deck,p,"rpm"+i,[x,.049,.031],.0285,"PERCENT",110,11);
     indicator(deck,p,"egt"+i,[x,-.017,.031],.0285,"EGT x100",12,6);
     box(deck,p.dark,[x,-.071,.030],[.049,.034,.008],.003);
-    box(deck,p.cavity,[x,-.071,.0342],[.030,.019,.0008]);
+    rect(deck,live(color("#17221d"),i?"idf flow right":"idf flow left"),[x,-.071,.0343],.034,.0215);
     indicator(deck,p,"noz"+i,[x,-.122,.031],.0230,"NOZ POS",100,5);
   }
   const under=group(root,"gear console",[-.355,-.464,-.5]);
   under.rotation.x=-.892;
   box(under,p.cockpit,[0,-.019,0],[.181,.27,.057],.014);
-  const lights=live(color("#3e7a46"),"green lights");
-  for(const [x,y] of [[0,.059],[.023,.033],[-.023,.033]])disc(under,lights,[x,y,.031],.009,16);
+  for(const [i,[x,y]] of [[0,.059],[-.023,.033],[.023,.033]].entries()){
+    disc(under,live(color("#293732"),"gear leg "+i),[x,y,.031],.009,16);
+    ring(under,p.dark,[x,y,.0306],.0099,.0016,16);
+  }
   placard(under,"GEAR",[.014,.093,.031],.061,.015);
   const gear=group(under,"undercarriage lever",[.029,-.068,.034]);
   rod(gear,p.blueMetal,[0,0,0],[0,.018,.111],.006,.009);

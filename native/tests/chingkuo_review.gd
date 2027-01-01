@@ -108,6 +108,20 @@ func cockpit()->void:
     stage.add_child(lamp)
     check(rig.eye.is_equal_approx(PILOT) and deck.chingkuo_panel and not deck.metric,"pilot datum or scales")
     check(deck.needles.size()>=12 and deck.displays.size()==4,"instrument count")
+    check(deck.auxiliary_windows.size()==4,"independent standby horizon, flow windows and caution matrix")
+    check(standby.state.get("standbyGyro",{}).get("mounted",false),"standby instrument disconnected")
+    check(deck.leg_lamps.size()==3,"main and nose locking indications are separate")
+    var circuits=preload("res://idf_instruments.gd")
+    var readings:Dictionary=circuits.sources(standby.state,standby.own)
+    check(readings.size()==27 and not readings.CABIN,"spurious cabin alarm or incomplete legends")
+    var loss:Dictionary=standby.state.duplicate(true)
+    loss.pressure[0]=0.
+    loss.pressure[1]=1.
+    loss.electrical["drive"]=[0.,1.]
+    loss.tanks[2].wallKgS=.8
+    var alive:Dictionary=circuits.sources(loss,standby.own)
+    check(alive["L GEN"] and not alive["R GEN"] and alive["HYD A"] and not alive["HYD B"] and alive.LEAK,"independent faults")
+    check(circuits.flow_lb_h({"flow":100.})==220,"flow windows must read pounds per hour")
     place(standby)
     var neutral:=read_controls(standby)
     check(neutral["stick pivot"].origin.x>.2 and neutral["throttle lever0"].origin.x<-.2,"side controls")

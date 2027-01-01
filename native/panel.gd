@@ -6,6 +6,8 @@ extends Node3D
 const DISPLAY_OPTICS=preload("res://hud.gd")
 const PROJECTION=preload("res://shaders/collimator.gdshader")
 const SCREENS = preload("res://screens.gd")
+const IDF_INSTRUMENTS=preload("res://idf_instruments.gd")
+var auxiliary_windows:Array[ShaderMaterial]=[]
 const STRATO=preload("res://strato_displays.gd")
 const REGIONS = {"alpha_g":Vector4(0,2./3.,.328125,336./1536.),
     "rpm_pair":Vector4(.5,1./3.,.5,1./3.), "checks":Vector4(.556640625,2./3.,.421875,1./3.),
@@ -162,6 +164,11 @@ func _scan(node:Node3D) -> void:
         sweeps.append({"node":node,"initial":node.transform,"motion":node.get_meta("motion"),
             "rest":global_transform.affine_inverse()*node.global_transform,
             "side":int(node.get_meta("side",0))})
+    if chingkuo_panel and mat in IDF_INSTRUMENTS.REGIONS and node is MeshInstance3D:
+        var window_shader:ShaderMaterial=node.get_active_material(0)
+        window_shader.set_shader_parameter("screen_tex",sheet.get_texture())
+        window_shader.set_shader_parameter("screen_rect",IDF_INSTRUMENTS.REGIONS[mat])
+        auxiliary_windows.append(window_shader)
     if mat in REGIONS and node is MeshInstance3D:
         var shader:ShaderMaterial=node.get_active_material(0)
         if mirage_panel and mat=="primary":
@@ -512,6 +519,7 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         for node in backlit:
             node.set_instance_shader_parameter("hot",Vector4(0,0,0,.246 if lighting else 0.))
         for material in displays:material.set_shader_parameter("light",1. if lighting else .28 if power else .0)
+        for material in auxiliary_windows:material.set_shader_parameter("light",.85 if power else .0)
         for ptr in pointer_meshes:
             var needle_mat:StandardMaterial3D=ptr.surface_get_material(0)
             needle_mat.emission_energy_multiplier=.18 if lighting else 0.
