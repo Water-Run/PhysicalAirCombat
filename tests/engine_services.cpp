@@ -67,7 +67,14 @@ Ignition ignite(const rotor::Design& d,int hz,double pressure,double command){
     for(int j=0;j<7*hz;++j){
         const double lever=j<hz*4?command:0.;
         const double before=header.stored_kg;
+        const double open=header.valve_kg_s;
         header.step(d,*map,air,lever,dry,dry,added,1./hz);
+        if(lever>0.){
+            require(header.metered_kg_s+1.e-10>=open && header.valve_kg_s+1.e-10>=header.metered_kg_s,
+                    "metered mass not integrated between valve states");
+            if(!j && header.valve_kg_s>0.)
+                require(header.metered_kg_s<header.valve_kg_s,"spool opened instantaneously");
+        }else require(!header.valve_kg_s,"shutoff left pilot pressure");
         const double in=header.metered_kg_s/hz;
         const double burn=header.burned_kg_s/hz;
         const double purge=header.purged_kg_s/hz;

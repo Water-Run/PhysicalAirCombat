@@ -11,6 +11,7 @@
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
 #include <input_output/FGPropertyManager.h>
+#include <math/FGFunction.h>
 #include <models/FGAccelerations.h>
 #include <models/FGAerodynamics.h>
 #include <models/FGAtmosphere.h>
@@ -125,6 +126,7 @@ struct Dynamics::Impl {
         SGPropertyNode* n2=nullptr;
         double gas_k=0.; // turbine exit, zero until the first step
         rotor::Augmentor header{};
+        JSBSim::FGFunction* augmented=nullptr;
         double fan{},core{};
         bool inertial=false;
     };
@@ -314,6 +316,10 @@ struct Dynamics::Impl {
                            exec.GetPropertyManager()->GetNode(name+"2")};
                 if(!shafts[i].design || !shafts[i].cycle || !shafts[i].n1 || !shafts[i].n2)
                     throw std::runtime_error("No shaft data for "+std::string(spec.units[i].id));
+                if(shafts[i].design->fit.augmented){
+                    shafts[i].augmented=e->GetPreFunction("propulsion/engine["+std::to_string(i)+"]/AugThrust");
+                    if(!shafts[i].augmented)throw std::runtime_error("Missing installed augmented thrust");
+                }
             }
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
                 throw std::runtime_error("Unsupported propulsion coupling");
@@ -688,12 +694,10 @@ struct Dynamics::Impl {
         const double full=engine.GetFullDryThrust()*force,dry=engine.GetDryThrust()*force;
         const double ask=lit && phase==Phase::tpRun && now.n2>96.?unit(command.power-1.):0.;
         if(own.design->fit.augmented){
-            // Recover the current augmented map point from the same
-            // installation that calculated thrust. At initial light-up
-            // only the fitted wet/dry rating ratio is available.
-            const auto& fit=own.design->fit;
-            const double rise=engine.GetAugmentation() && own.header.fraction>.02?
-                (engine.GetThrust()*force-dry)/own.header.fraction:full*(fit.wet_n/fit.dry_n-1.);
+            // Use the same installed map before light-up and during a
+            // partial burn. Recovering the wet point by division by a
+            // small flame fraction adds a spurious step in metered flow.
+            const double rise=own.design->fit.wet_n*own.augmented->GetValue()-dry;
             own.header.step(*own.design,*own.cycle,air,ask,full,dry,rise,fixed_dt);
         }
         if(phase==Phase::tpRun && full>0.){

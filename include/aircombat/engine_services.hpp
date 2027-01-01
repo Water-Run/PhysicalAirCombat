@@ -21,6 +21,7 @@ struct Lubrication {
 // Opening a throttle does not by itself establish a flame.
 struct Augmentor {
     double stored_kg{},metered_kg_s{},burned_kg_s{},purged_kg_s{};
+    double valve_kg_s{}; // instantaneous flow at the metering spool
     double fraction{},charge_kg{},residence_s{},reaction_s{};
     void step(const Design&,const cycle::Map&,const Air&,double request,double full_n,
               double dry_n,double max_rise_n,double dt);

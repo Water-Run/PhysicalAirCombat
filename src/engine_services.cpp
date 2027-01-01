@@ -63,11 +63,11 @@ void Augmentor::step(const Design& d,const cycle::Map& map,const Air& air,double
     if(!d.fit.augmented || dt<=0.)return;
     const double demand=std::clamp(request,0.,1.);
     const double target=dry+std::max(0.,rise)*demand;
+    double requested=0.;
     if(full>0. && target>dry){
         const auto flow=[&](double thrust){return cycle::consumed(map,air.mach,air.static_k,full,dry,thrust);};
-        metered_kg_s=std::max(0.,flow(target)-flow(dry));
+        requested=std::max(0.,flow(target)-flow(dry));
     }
-    if(!metered_kg_s && !stored_kg)return;
     // Header section from design flow, fuel density and line velocity.
     // One annular spray bar plus the run to the metering unit. Prime
     // the upstream column before any fuel can reach a hot pilot zone.
@@ -75,6 +75,22 @@ void Augmentor::step(const Design& d,const cycle::Map& map,const Air& air,double
     constexpr double velocity=16.,rho=fuel_density_kg_m3;
     const double reference=d.core*d.fuel_air*1.6;
     const double area=reference/(rho*velocity);
+    if(requested>0.){
+        // Fuel-operated, spring-loaded metering spool. A pilot orifice
+        // supplies the piston against its return spring. Linearise the
+        // pressure/flow relation at the port drop. Integrate the volume
+        // that actually passed in this interval, including partial lift.
+        const double piston=2.1*area,port=.0038*area;
+        const double stroke=.26*std::sqrt(4.*piston/std::numbers::pi);
+        constexpr double drop=1.35e6;
+        const double spring=drop*piston/stroke;
+        const double conductance=.68*port/std::sqrt(2.*rho*drop);
+        const double tau=piston*piston/(spring*conductance);
+        const double change=(requested-valve_kg_s)*(-std::expm1(-dt/tau));
+        metered_kg_s=std::max(0.,requested-change*(tau/dt));
+        valve_kg_s+=change;
+    }else valve_kg_s=0.; // upstream shutoff isolates the gallery immediately
+    if(!metered_kg_s && !stored_kg)return;
     charge_kg=area*rho*(std::numbers::pi+.84)*diameter;
     const double prime=.57*charge_kg;
     const double compliance=(charge_kg-prime)/reference;
@@ -115,6 +131,6 @@ void Augmentor::step(const Design& d,const cycle::Map& map,const Air& air,double
     if(exposure<=1. || ratio<=lean || ratio>=1.32)return;
     burned_kg_s=std::min(injected,oxygen);
     purged_kg_s=std::max(0.,out-burned_kg_s);
-    fraction=demand*std::min(1.,burned_kg_s/metered_kg_s);
+    fraction=demand*std::min(1.,burned_kg_s/requested);
 }
 } // namespace aircombat::rotor
