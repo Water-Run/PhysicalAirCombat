@@ -8,6 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 DRAWN = (ROOT/"native/airfield.gd").read_text("utf8")
 SOLID = (ROOT/"src/scenery.cpp").read_text("utf8")
+PLACED = (ROOT/"include/aircombat/scenery.hpp").read_text("utf8")
+BREAKS = (ROOT/"src/frangible.cpp").read_text("utf8")
 PLACES = (ROOT/"tools/runway_signs.py").read_text("utf8")
 
 
@@ -23,10 +25,14 @@ def numbers(text, before, count=1, after=""):
 class Fittings(unittest.TestCase):
     def test_signs_are_solid_where_they_are_drawn(self):
         # Offset and height, then the size of the panel.
-        self.assertEqual(numbers(DRAWN, "var point:=Vector3(float(row.side)*(state.width*.5+", 2), [23.545, .94])
-        self.assertEqual(numbers(SOLID, "add({row.side*(r.width_m*.5+", 2, "SolidKind::sign"), [23.545, .94])
+        self.assertEqual(numbers(DRAWN, "var foot:=Vector3(float(row.side)*(state.width*.5+"), [23.545])
+        self.assertEqual(numbers(PLACED, "double sign_offset_m="), [23.545])
+        self.assertEqual(numbers(SOLID, "add({row->side*(r.width_m*.5+sign_offset_m),"), [.94])
+        self.assertIn("signs->side*(.5*r.width_m+sign_offset_m)", BREAKS)
         self.assertAlmostEqual(numbers(PLACES, "INNER = ")[0]+.5*numbers(PLACES, "WIDE = ")[0], 23.545, places=3)
-        self.assertEqual(numbers(DRAWN, "blocks.block(point,Vector3(", 3), [4.09, 1.05, .189])
+        # The drawing takes its boxes from the supports that break.
+        self.assertIn("var boxes:Array=shape(SIGN)[0]", DRAWN)
+        self.assertEqual(numbers(BREAKS, "constexpr double width=", 4), [4.09, 1.05, .189, .94])
         self.assertEqual(numbers(SOLID, ".94,-at},", 3), [4.09, 1.05, .189])
         # Side and stations of every runway: one table for the drawing, one for the contact bodies.
         drawn = json.loads((ROOT/"data/airfield-guide/signs.json").read_text("utf8"))
@@ -60,6 +66,11 @@ class Fittings(unittest.TestCase):
         self.assertEqual(numbers(drawn, "const TAIL:="), numbers(solver, "tail=", 1, ";"))
         self.assertEqual(numbers(drawn, "const LINKS:="), numbers(solver, "int links="))
         self.assertEqual(numbers(drawn, "const POLE:="), numbers(places, "POLE = "))
+        # Foot, bend and swivel of the pole that breaks, and the same three in the drawing.
+        outer, foot, bend, swivel, reach = numbers(BREAKS, "constexpr double outer=", 5)
+        self.assertEqual(numbers(drawn, "0:_beam(tool,Vector3.UP*", 3), [foot, bend, outer])
+        self.assertEqual(numbers(drawn, "const POLE:="), [swivel])
+        self.assertEqual(numbers(drawn, "return Vector3(cos(turn)*"), [reach])
         self.assertEqual(numbers(drawn, "var outer:="), numbers(places, "RING = "))
         self.assertEqual(numbers(drawn, "var inner:=outer-"), [1.2])
 

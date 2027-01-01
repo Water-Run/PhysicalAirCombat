@@ -76,6 +76,7 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         for node in all_ports:
             node.sync(geo,air.parameters)
             node.blow(air.physics,sky,t,camera.position)
+            node.knock(settings.get("struck",[]))
         city.sync(geo,air.parameters)
         await RenderingServer.frame_post_draw
         now=Time.get_ticks_usec()

@@ -15,6 +15,7 @@ var escapes:Dictionary={}
 var aircraft: Dictionary={}
 var fields: Array=[]
 var airports: Array[Node3D]=[]
+var struck:Array=[] # signs, lights and wind cones off their places
 var geo:=GEO.new()
 var tracked:=GEO.new()
 var air:=ATMOSPHERE.new()
@@ -428,6 +429,7 @@ func landscape(seconds:float,time:float,solar_time:float)->void:
     for airport in airports:
         airport.sync(geo,air.parameters,ground,eye,location)
         airport.blow(air.physics,plan,air.weather_time,eye)
+        airport.knock(struck)
 
 func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->void:
     if not setup_ok or frame.is_empty():return
@@ -461,6 +463,7 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false,live_fields:Dictionary={})->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
+    struck=frame.get("fittings",[])
     recorded_fields=frame.get("recorded_fields",live_fields)
     var p:Dictionary=frame.own
     var s:Dictionary=frame.state

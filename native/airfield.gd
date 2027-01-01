@@ -2,6 +2,8 @@
 extends Node3D
 ## Runway-local axes are right, up, back. Field geometry beyond the runway
 ## itself is original scenery for the simulator, not airport survey data.
+## Signs and approach lights are drawn from the boxes that take contact, see
+## include/aircombat/frangible.hpp, and move when something has struck them.
 const GEO=preload("res://geo.gd")
 const ITEMS=preload("res://instances.gd")
 const PAVEMENT=preload("res://shaders/pavement.gdshader")
@@ -37,6 +39,13 @@ var ground_tile:Texture2D
 var ground_origin:Array=[]
 var graded_strip:Dictionary={}
 var cones:CONES
+## What can be knocked over, by kind and row: its foot, and for each length the
+## instances, lamps and labels that go with it.
+var stands:Dictionary={}
+var struck:Dictionary={}
+var block_batch:MultiMeshInstance3D
+var lamp_batch:MultiMeshInstance3D
+enum {SIGN,RACK,CONE}
 
 func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
@@ -89,17 +98,21 @@ func _fit_out()->void:
     # them into the scene before the volume pass integrates transmittance.
     lights.render_priority=-91
     _edge_lights(l,float(state.width))
-    for lamp in CONES.lamps(state):lamps.light(lamp,.32,Color("fff0d8"),1.)
     cones=CONES.new()
     add_child(cones)
     cones.open(state)
-    if active:
-        if training_yard:
-            _hangars(l)
-            _tower(l*.50)
-        _signs(l)
-    blocks.compile(self,"Airport buildings",BoxMesh.new(),structures)
-    lamps.compile(self,"Runway lighting",QuadMesh.new(),lights,false)
+    for i in cones.stands.size():
+        var head:=_part()
+        for lamp in cones.lamps_of(i):
+            head.lamps.append(lamps.transforms.size())
+            lamps.light(lamp,.32,Color("fff0d8"),1.)
+        stands[Vector2i(CONE,i)]={"foot":cones.feet[i],"parts":[_part(),_part(),head]}
+    if active and training_yard:
+        _hangars(l)
+        _tower(l*.50)
+    _signs(l)
+    block_batch=blocks.compile(self,"Airport buildings",BoxMesh.new(),structures)
+    lamp_batch=lamps.compile(self,"Runway lighting",QuadMesh.new(),lights,false)
 
 func _designator(end:String) -> float:
     return 1. if end.ends_with("L") else 2. if end.ends_with("R") else 3. if end.ends_with("C") else 0.
@@ -134,40 +147,73 @@ func _edge_lights(l:float,w:float) -> void:
         var pairs:Array=approaches.get(str(state.id)+"-"+str(state.end),[])
         if pairs.size()==2:
             var profile:Dictionary=pairs[0 if sign_>0. else 1]
-            for row in profile.rows:
-                _rack(row,z+sign_*float(row[0]),white)
+            for k in profile.rows.size():
+                var row:Array=profile.rows[k]
+                _rack(row,z+sign_*float(row[0]),white,k if sign_>0. else 1000+k)
         for i in 4:
             # The inner side 15 m from the edge, then 9 m apart. UFC 3-535-01.
             var at:=Vector3(-sign_*(w*.5+15.8+i*9.),.861,z-sign_*minf(326.,l*.21))
             blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
             lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
 
+static func _part()->Dictionary:
+    return {"blocks":PackedInt32Array(),"lamps":PackedInt32Array(),"nodes":[]}
+
+## Boxes of each length about the foot, as [centre, size] pairs.
+static func shape(kind:int,half:=0,level:=0.,ground:=PackedFloat64Array())->Array:
+    var out:=[]
+    for rows in ClassDB.class_call_static("FlightRuntime","fitting_shape",kind,half,level,ground):
+        var boxes:=[]
+        for i in range(0,rows.size(),6):
+            boxes.append([Vector3(rows[i],rows[i+1],rows[i+2]),Vector3(rows[i+3],rows[i+4],rows[i+5])])
+        out.append(boxes)
+    return out
+
+func _piece(part:Dictionary,centre_:Vector3,size:Vector3,colour:Color,turn:=Basis.IDENTITY)->void:
+    part.blocks.append(blocks.transforms.size())
+    blocks.block(centre_,size,colour,5.,turn)
+
 # Stations are measured outwards from each end. Levels are relative
 # to the same graded runway datum as wheel contact. The centre column
 # and both bar ends have independent terrain samples.
-func _rack(row:Array,z:float,colour:Color)->void:
+func _rack(row:Array,z:float,colour:Color,number:=0)->void:
     var half:=int(row[1])
-    var level:=float(row[2])
     var paint:=Color("e0ad54")
     var dark:=Color("4d5459")
-    var width:=2.17*half
-    blocks.block(Vector3(0.,level-.163,z),Vector3(width*2.+.27,.126,.165),dark)
-    for side in range(-1,2):
-        var x:=width*side
-        var base:=float(row[4+side])-.28
-        var above:=level-.177
-        blocks.block(Vector3(x,(base+above)*.5,z),Vector3(.153,above-base,.153),paint)
-        blocks.block(Vector3(x,base+.302,z),Vector3(.632,.27,.632),Color("93928c"))
-        if above-base>2.2:
-            var reach:=minf(1.37,(above-base)*.36)
-            for sign_ in [-1.,1.]:
-                var angle:float=sign_*atan2(reach,above-base)
-                blocks.block(Vector3(x,(base+above)*.5,z-sign_*reach*.5),
-                    Vector3(.096,Vector2(above-base,reach).length(),.096),dark,5.,Basis(Vector3.RIGHT,angle))
-    for k in range(-half,half+1):
-        var head:=Vector3(k*2.17,level,z)
-        blocks.block(head-Vector3.UP*.067,Vector3(.266,.19,.26),paint)
-        lamps.light(head,.581,colour,1.418)
+    var foot:=Vector3(0.,float(row[4]),z)
+    var parts:=[]
+    # Lowest end of the tube in each column. Concrete meets it there.
+    var base:={}
+    var boxes:=shape(RACK,half,float(row[2]),PackedFloat64Array([row[3],row[4],row[5]]))
+    for i in boxes.size():
+        var part:=_part()
+        parts.append(part)
+        var posts:Array=boxes[i]
+        if i<=2*half:
+            _piece(part,foot+posts[0][0],posts[0][1],dark)
+            _piece(part,foot+posts[1][0],posts[1][1],paint)
+            part.lamps.append(lamps.transforms.size())
+            lamps.light(Vector3((i-half)*2.17,float(row[2]),z),.581,colour,1.418)
+            posts=posts.slice(2)
+        for box in posts:
+            var at:Vector3=box[0]
+            var size:Vector3=box[1]
+            base[at.x]=minf(base.get(at.x,INF),at.y-size.y*.5)
+            if size.x>.3:_lattice(part,foot+at,size,paint)
+            else:_piece(part,foot+at,size,paint)
+    for x in base:
+        blocks.block(foot+Vector3(x,base[x]-.2,0.),Vector3(.46,.4,.46),Color("93928c"))
+    stands[Vector2i(RACK,number)]={"foot":foot,"parts":parts}
+
+# One length of a lattice mast: four legs of 40 mm, and a brace on each side.
+func _lattice(part:Dictionary,at:Vector3,size:Vector3,paint:Color)->void:
+    var out:=size.x*.5-.02
+    var slant:=atan2(out*2.,size.y)
+    var brace:=Vector3(.024,Vector2(out*2.,size.y).length(),.024)
+    for side in [-1.,1.]:
+        for other in [-1.,1.]:_piece(part,at+Vector3(side*out,0.,other*out),Vector3(.04,size.y,.04),paint)
+        _piece(part,at+Vector3(0.,0.,side*out),brace,paint,Basis(Vector3.BACK,side*slant))
+        _piece(part,at+Vector3(side*out,0.,0.),brace,paint,Basis(Vector3.RIGHT,side*slant))
 
 func _tower(along:float) -> void:
     var pos:=Vector3(220.,0.,-along)
@@ -215,14 +261,18 @@ func _hangars(l:float) -> void:
         lamps.light(position_+Vector3(0.,17.,0.),.77,Color("ffe0bb"),1.24)
 
 func _signs(l:float) -> void:
-    # Scenery::airport has the contact bodies at the same places.
     var row:Dictionary=sign_places.get(str(state.id)+"-"+str(state.end),{"side":1,"at":[]})
+    if row.at.is_empty():return
+    var boxes:Array=shape(SIGN)[0]
     for i in row.at.size():
         var z:=-float(row.at[i])
-        var point:=Vector3(float(row.side)*(state.width*.5+23.545),.94,z)
-        blocks.block(point,Vector3(4.09,1.05,.189),Color("271e1b"))
-        for x in [-1.52,1.52]:
-            blocks.block(point+Vector3(x,-.65,0.),Vector3(.13,.64,.127),Color("787a73"))
+        var foot:=Vector3(float(row.side)*(state.width*.5+23.545),0.,z)
+        var part:=_part()
+        for k in boxes.size():
+            var at:Vector3=boxes[k][0]
+            var size:Vector3=boxes[k][1]
+            _piece(part,foot+at,size,Color("271e1b") if k==0 else Color("787a73"))
+            if k>0:blocks.block(foot+Vector3(at.x,at.y-size.y*.5-.2,0.),Vector3(.32,.4,.32),Color("93928c"))
         var letter:=Label3D.new()
         letter.font=preload("res://fonts/IBMPlexSans-SemiBold.ttf")
         letter.font_size=104
@@ -232,13 +282,56 @@ func _signs(l:float) -> void:
         else:
             letter.text="%d m"%int(round(l+z))
         letter.modulate=Color("ffce33")
-        letter.position=point+Vector3(0.,0.,.114)
+        letter.position=foot+boxes[0][0]+Vector3(0.,0.,.114)
         letter.outline_size=0
         letter.double_sided=true
         letter.visibility_range_end=1950.
         letter.alpha_cut=Label3D.ALPHA_CUT_DISCARD
         add_child(letter)
         field_signs.append(letter)
+        part.nodes.append([letter,letter.transform])
+        stands[Vector2i(SIGN,i)]={"foot":foot,"parts":[part]}
+
+## The lengths that this frame has off their places. Everything else goes back,
+## so that a replay can run either way.
+func knock(rows:Array)->void:
+    if not detailed or (rows.is_empty() and struck.is_empty()):return
+    var key:=str(state.id)+"-"+str(state.end)
+    var left:=struck.duplicate()
+    for row in rows:
+        if row.strip!=key:continue
+        var which:=Vector2i(int(row.kind),int(row.row))
+        if not stands.has(which):continue
+        var was:Dictionary=left.get(which,{})
+        left.erase(which)
+        var now:={}
+        for p in row.pieces:now[int(p[0])]=p
+        for i in was:
+            if not now.has(i):_place(which,i,[])
+        for i in now:
+            if was.get(i,[])!=now[i]:_place(which,i,now[i])
+        struck[which]=now
+    for which in left:
+        for i in left[which]:_place(which,i,[])
+        struck.erase(which)
+
+func _place(which:Vector2i,index:int,row:Array)->void:
+    var stand:Dictionary=stands[which]
+    if index>=stand.parts.size():return
+    var part:Dictionary=stand.parts[index]
+    var move:=Transform3D.IDENTITY
+    if not row.is_empty():
+        move=Transform3D(Basis.from_euler(Vector3(row[5],row[6],row[7])),Vector3(row[2],row[3],row[4]))
+    var about:=Transform3D(Basis.IDENTITY,stand.foot)*move*Transform3D(Basis.IDENTITY,-stand.foot)
+    for i in part.blocks:block_batch.multimesh.set_instance_transform(i,about*blocks.transforms[i])
+    for i in part.lamps:
+        lamp_batch.multimesh.set_instance_transform(i,about*lamps.transforms[i])
+        # The cable parts with the support.
+        var light:Color=lamps.parameters[i]
+        if not row.is_empty() and int(row[1])==0:light.a=0.
+        lamp_batch.multimesh.set_instance_custom_data(i,light)
+    for entry in part.nodes:entry[0].transform=about*entry[1]
+    if which.x==CONE:cones.knock(which.y,index,move,not row.is_empty())
 
 func _surface(geo:GEO,terrain:MeshInstance3D)->void:
     if ground_tile==terrain.detailed and ground_origin==geo.origin and graded_strip==terrain.field:return

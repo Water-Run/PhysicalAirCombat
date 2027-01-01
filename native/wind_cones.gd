@@ -25,14 +25,17 @@ var heads:Array[Node3D]=[]
 var cloths:Array[ShaderMaterial]=[]
 var fixed:=ShaderMaterial.new()
 var sites:=PackedFloat64Array()
+## The foot of each, its three lengths and where its head has gone.
+var feet:=PackedVector3Array()
+var stands:Array=[]
+var fallen:Dictionary={}
 
 static func key(runway:Dictionary)->String:return str(runway.id)+"-"+str(runway.end)
 
 ## Light of the lamp heads above the mouth, in the frame of the strip.
-static func lamps(runway:Dictionary)->PackedVector3Array:
+func lamps_of(index:int)->PackedVector3Array:
     var out:=PackedVector3Array()
-    for spot in places.get(key(runway),[]):
-        for k in ARMS:out.append(_foot(spot)+_lamp(k)+Vector3.DOWN*.17)
+    for k in ARMS:out.append(feet[index]+_lamp(k)+Vector3.DOWN*.17)
     return out
 
 static func _foot(spot:Dictionary)->Vector3:
@@ -49,12 +52,17 @@ func open(runway:Dictionary)->void:
     var heading:=deg_to_rad(float(runway.heading))
     for spot in places.get(key(runway),[]):
         var foot:=_foot(spot)
-        var stand:=MeshInstance3D.new()
-        stand.mesh=_stand()
-        stand.material_override=fixed
-        stand.position=foot
-        stand.visibility_range_end=REACH*2.
-        add_child(stand)
+        var lengths:=[]
+        for k in 4:
+            var stand:=MeshInstance3D.new()
+            stand.mesh=_stand(k)
+            stand.material_override=fixed
+            stand.position=foot
+            stand.visibility_range_end=REACH*2.
+            add_child(stand)
+            lengths.append(stand)
+        feet.append(foot)
+        stands.append(lengths)
         if spot.ground.size()==9:
             var band:=MeshInstance3D.new()
             band.mesh=_band(spot.ground)
@@ -110,6 +118,11 @@ func blow(physics:RefCounted,plan:Dictionary,time:float,eye:Vector3)->void:
         if wind.length_squared()>1.e-6:
             var x:=(turn*wind).normalized()
             head.basis=Basis(x,Vector3.UP,x.cross(Vector3.UP))
+        if fallen.has(i):
+            # Near the ground there is no room for the cloth to hang.
+            head.position=feet[i]+fallen[i]
+            head.basis.y=Vector3.UP*clampf(head.position.y-feet[i].y,.15,1.)
+        else:head.position=feet[i]+Vector3.UP*POLE
         var spine:=PackedVector4Array()
         var radii:=PackedFloat32Array()
         var p:=Vector2(.16,0.)
@@ -123,6 +136,13 @@ func blow(physics:RefCounted,plan:Dictionary,time:float,eye:Vector3)->void:
         cloths[i].set_shader_parameter("spine",spine)
         cloths[i].set_shader_parameter("radius",radii)
         head.visible=true
+
+## Moves one length of a struck stand, 0 and 1 the pole and 2 the head.
+func knock(index:int,length:int,move:Transform3D,off:bool)->void:
+    stands[index][length].transform=Transform3D(move.basis,feet[index]+move.origin)
+    if length!=2:return
+    if off:fallen[index]=move*(Vector3.UP*POLE)
+    else:fallen.erase(index)
 
 func light(atmosphere:Dictionary)->void:
     for parameter in ["extinction","haze","night"]:
@@ -159,17 +179,21 @@ static func _beam(tool:SurfaceTool,from:Vector3,to:Vector3,width:float,colour:Co
     tool.set_normal(z)
     for v in [to+corner[0],to+corner[2],to+corner[1],to+corner[0],to+corner[3],to+corner[2]]:tool.add_vertex(v)
 
-## Mast and lamp arms, about the foot of the mast.
-static func _stand()->ArrayMesh:
+## Lower and upper pole, lamp arms and the base, about the foot of the mast.
+## The lengths are those of Fitting::cone in src/frangible.cpp.
+static func _stand(length:int)->ArrayMesh:
     var tool:=SurfaceTool.new()
     tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-    _beam(tool,Vector3.DOWN*.6,Vector3.UP*.12,.72,Color("9a9c97"))
-    _beam(tool,Vector3.ZERO,Vector3.UP*(POLE+.5),.114,ORANGE)
-    _beam(tool,Vector3.UP*(POLE+.5),Vector3.UP*(POLE+1.5),.06,STEEL)
-    for k in ARMS:
-        var head:=_lamp(k)
-        _beam(tool,Vector3.UP*(POLE+1.5),head+Vector3.UP*.05,.04,STEEL)
-        _beam(tool,head+Vector3.UP*.06,head-Vector3.UP*.09,.19,Color("4d5459"))
+    match length:
+        0:_beam(tool,Vector3.UP*.05,Vector3.UP*2.9,.114,ORANGE)
+        1:_beam(tool,Vector3.UP*2.9,Vector3.UP*POLE,.114,ORANGE)
+        2:
+            _beam(tool,Vector3.UP*POLE,Vector3.UP*(POLE+1.5),.06,STEEL)
+            for k in ARMS:
+                var head:=_lamp(k)
+                _beam(tool,Vector3.UP*(POLE+1.5),head+Vector3.UP*.05,.04,STEEL)
+                _beam(tool,head+Vector3.UP*.06,head-Vector3.UP*.09,.19,Color("4d5459"))
+        3:_beam(tool,Vector3.DOWN*.6,Vector3.UP*.05,.72,Color("9a9c97"))
     return tool.commit()
 
 ## The white band, ICAO Annex 14, 5.1.1.4: 15 m across and 1.2 m wide.

@@ -52,6 +52,7 @@ protected:
         ClassDB::bind_method(D_METHOD("burn_sites"),&FlightRuntime::burn_sites);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
         ClassDB::bind_method(D_METHOD("weather_grid","preset","seed","runway"),&FlightRuntime::weather_grid);
+        ClassDB::bind_static_method("FlightRuntime",D_METHOD("fitting_shape","kind","half","level","ground"),&FlightRuntime::fitting_shape);
         ClassDB::bind_method(D_METHOD("wind_cones","plan","places","seconds"),&FlightRuntime::wind_cones);
         ClassDB::bind_method(D_METHOD("column_rain","base","top","cover","activity","height","deficit"),&FlightRuntime::column_rain);
         ClassDB::bind_method(D_METHOD("drops","rate","density"),&FlightRuntime::drops);
@@ -108,6 +109,25 @@ public:
             const auto& pixels=aircombat::climate_grid(aircombat::Weather(preset),unsigned(seed),runway).pixels;
             if(result.resize(pixels.size())==OK)std::copy(pixels.begin(),pixels.end(),result.ptrw());
         }catch(const std::exception&){return {};}
+        return result;
+    }
+    // The lengths that a sign (0), a row of lights (1) or a wind cone (2) parts
+    // into, each as rows of six: centre about the foot and size of a box that
+    // takes contact. The picture is made from these, so nothing is struck that
+    // is not drawn. Level and ground belong to a row of lights alone.
+    static Array fitting_shape(int kind,int half,double level,const PackedFloat64Array& ground){
+        using aircombat::Fitting;
+        Array result;
+        if(kind<0 || kind>2 || (kind==1 && (half<1 || half>40 || ground.size()!=3)))return result;
+        const auto f=kind==0?Fitting::board():kind==2?Fitting::cone():Fitting::rack(half,level,{ground[0],ground[1],ground[2]});
+        for(const auto& p:f.pieces){
+            PackedFloat64Array rows;
+            for(const auto& cell:p.cells){
+                const auto at=p.rest+cell.bounds.center,size=cell.bounds.half*2.;
+                for(const double v:{at.x,at.y,at.z,size.x,size.y,size.z})rows.push_back(v);
+            }
+            result.push_back(rows);
+        }
         return result;
     }
     // The cloth of wind direction indicators in the air of a flight plan, at

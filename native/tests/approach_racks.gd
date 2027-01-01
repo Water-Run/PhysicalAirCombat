@@ -29,15 +29,37 @@ func _initialize()->void:
                 var start:int=surface.blocks.transforms.size()
                 var lamps:int=surface.lamps.transforms.size()
                 surface._rack(row,d,Color.WHITE)
-                var count:=int(row[1])*2+1
+                var half:=int(row[1])
+                var count:=half*2+1
                 check(surface.lamps.transforms.size()-lamps==count,key+" missing lens")
-                for side in 3:
-                    var ix:int=start+1
-                    for prev in side:ix+=4 if float(row[2])-float(row[3+prev])+.103>2.2 else 2
-                    var mast:Transform3D=surface.blocks.transforms[ix]
-                    var h:=mast.basis.y.length()
-                    check(h>0. and mast.origin.y-h*.5<=float(row[3+side]),key+" suspended base")
-                    check(absf(mast.origin.y+h*.5-row[2]+.177)<.002,key+" unseated beam")
+                # Each column: concrete in the ground, tube from there without
+                # a gap to the beam, and no lens more than one span from a mast.
+                var columns:={}
+                for i in range(start,surface.blocks.transforms.size()):
+                    var t:Transform3D=surface.blocks.transforms[i]
+                    var size:Color=surface.blocks.parameters[i]
+                    var tint:Color=surface.blocks.paints[i]
+                    var at:=roundi(t.origin.x/2.17)
+                    if not t.basis.x.normalized().is_equal_approx(Vector3.RIGHT) or not t.basis.y.normalized().is_equal_approx(Vector3.UP):continue
+                    if tint.is_equal_approx(Color("93928c")):
+                        columns.get_or_add(at,{"tubes":[]}).pad=[t.origin.y-size.g*.5,t.origin.y+size.g*.5]
+                    elif size.g>.191 or size.r<.12:columns.get_or_add(at,{"tubes":[]}).tubes.append([t.origin.y-size.g*.5,t.origin.y+size.g*.5])
+                for k in range(-half,half+1):
+                    check(columns.has(k) or (columns.has(k-1) and columns.has(k+1)) or (half==1 and columns.has(0)),key+" lens without a mast")
+                for k in columns:
+                    var share:=absf(float(k)/half)
+                    var ground:=lerpf(row[4],row[3] if k<0 else row[5],share)
+                    check(columns[k].has("pad"),key+" mast without a base")
+                    if not columns[k].has("pad"):continue
+                    check(columns[k].pad[0]<ground and columns[k].pad[1]>ground and columns[k].pad[1]<=ground+.0762,key+" base out of the ground")
+                    var tubes:Array=columns[k].tubes
+                    tubes.sort_custom(func(p,q):return p[0]<q[0])
+                    check(not tubes.is_empty(),key+" base without a mast")
+                    var reach:float=columns[k].pad[1]
+                    for tube in tubes:
+                        check(tube[0]<=reach+.002,key+" gap in a mast")
+                        reach=maxf(reach,tube[1])
+                    check(absf(reach-float(row[2])+.226)<.002,key+" unseated beam")
                 last=d
                 racks+=1
                 bulbs+=count

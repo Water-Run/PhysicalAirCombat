@@ -17,9 +17,7 @@
 
 namespace aircombat {
 namespace {
-// Distance signs beside each runway: 1 for the right side, then metres from the threshold.
-struct Signs {std::string_view airport,number;int side;double at[5];};
-constexpr Signs signs[]={
+constexpr DistanceSigns signs[]={
 #include "signs.inc"
 };
 using Record=std::array<float,10>;
@@ -318,7 +316,7 @@ struct Scenery::Impl {
     RailIndex railway;
     detail::CivicSolids civic;
     housing::Index housing_index;
-    std::vector<SkinCell> fixtures;
+    std::vector<SkinCell> fixtures,signs;
     Geo threshold;
     Chart chart;
     struct Neighbours {
@@ -333,6 +331,10 @@ struct Scenery::Impl {
         const auto& airfield=runways()[runway];
         threshold=airfield.threshold;
         fixtures=Scenery::airport(airfield);
+        // airport() puts the distance signs last.
+        const auto count=std::ptrdiff_t(distance_signs(airfield)?std::size(distance_signs(airfield)->at):0);
+        signs.assign(fixtures.end()-count,fixtures.end());
+        fixtures.erase(fixtures.end()-count,fixtures.end());
         const auto directory=city.empty()?root+"/../city/":city;
         for(const auto& path:detail::shard_paths(directory,"railways.rls"))railway.open(path);
         if(const auto map=directory+"../strait.json";std::ifstream(map))chart=Chart::read(map);
@@ -402,6 +404,11 @@ struct Scenery::Impl {
     }
 };
 
+const DistanceSigns* distance_signs(const Runway& r){
+    for(const auto& row:signs)if(row.airport==r.airport && row.number==r.number)return &row;
+    return nullptr;
+}
+
 Scenery::Scenery(const std::string& root,int runway,const std::string& city):impl_(std::make_unique<Impl>(root,runway,city)){}
 Scenery::~Scenery()=default;
 Scenery::Scenery(Scenery&&)noexcept=default;
@@ -445,9 +452,9 @@ std::vector<SkinCell> Scenery::airport(const Runway& r){
     // outer nacelles of a 747 reach 18.1 m with the wheels on the edge, and
     // 3 m are for a wander beyond it. tools/runway_signs.py found the side and
     // the stations clear of the taxi links and aprons. airfield.gd draws the same.
-    for(const auto& row:signs)if(row.airport==r.airport && row.number==r.number)
-        for(const double at:row.at)add({row.side*(r.width_m*.5+23.545),.94,-at},
-                                       {4.09,1.05,.189},SolidKind::sign);
+    if(const auto* row=distance_signs(r))
+        for(const double at:row->at)add({row->side*(r.width_m*.5+sign_offset_m),.94,-at},
+                                        {4.09,1.05,.189},SolidKind::sign);
     return pieces;
 }
 std::vector<SkinCell> Scenery::bridge(const std::array<Vec,8>& rows,double rail){
@@ -467,7 +474,7 @@ std::vector<SkinCell> Scenery::bridge(const std::array<Vec,8>& rows,double rail)
     return result;
 }
 
-void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
+void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out,bool signs){
     out.clear();
     auto& scene=*impl_;
     ++scene.stamp;
@@ -475,11 +482,15 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
     scene.civic.collect(center,range,out);
     const auto d=Vec::between(scene.threshold,center);
     if(std::abs(d.y)<range+42. && d.squared()<36.e6){
-        for(const auto& fixture:scene.fixtures)if(includes(fixture,d,range)){
-            auto& translated=out.emplace_back(fixture);
-            translated.bounds.center-=d;
-            for(auto& v:translated.point)v-=d;
-        }
+        const auto place=[&](const std::vector<SkinCell>& cells){
+            for(const auto& fixture:cells)if(includes(fixture,d,range)){
+                auto& translated=out.emplace_back(fixture);
+                translated.bounds.center-=d;
+                for(auto& v:translated.point)v-=d;
+            }
+        };
+        place(scene.fixtures);
+        if(signs)place(scene.signs);
     }
     auto collect=[&](Sector& zone){
         if(std::abs(center.lon-zone.lon)>(.5*zone.width+range+500.)/96800. ||
@@ -510,7 +521,11 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
         }
     }
 }
-FlightSurface Scenery::sweep(Geo start,Vec displacement,double radius){
+void Scenery::fell(Geo foot){
+    const auto d=Vec::between(impl_->threshold,foot);
+    std::erase_if(impl_->signs,[&](const SkinCell& c){return std::hypot(c.bounds.center.x-d.x,c.bounds.center.z-d.z)<1.;});
+}
+FlightSurface Scenery::sweep(Geo start,Vec displacement,double radius,bool signs){
     const int x=int(std::round(start.lon*2500.)),z=int(std::round(start.lat*2500.));
     const int y=int(std::round(start.alt/40.));
     auto& bins=impl_->fragments;
@@ -521,10 +536,20 @@ FlightSurface Scenery::sweep(Geo start,Vec displacement,double radius){
     if(bin.range<reach || bin.origin.lat!=centre.lat || bin.origin.lon!=centre.lon || bin.origin.alt!=centre.alt){
         bin.origin=centre;
         bin.range=std::max(48.,reach+1.);
-        nearby(centre,bin.range,bin.cells);
+        nearby(centre,bin.range,bin.cells,false);
     }
-    if(bin.cells.empty())return {};
-    auto hit=sweep_skin(bin.cells,offset,offset+displacement,radius);
+    FlightSurface hit;
+    if(!bin.cells.empty())hit=sweep_skin(bin.cells,offset,offset+displacement,radius);
+    if(signs && !impl_->signs.empty()){
+        const auto d=Vec::between(impl_->threshold,start);
+        for(const auto& cell:impl_->signs){
+            if(!includes(cell,d,displacement.length()+radius+1.))continue;
+            auto other=sweep_skin({cell},d,d+displacement,radius);
+            if(other.part<0 || other.fraction>=hit.fraction)continue;
+            other.local+=offset-d;other.surface+=offset-d;
+            hit=other;
+        }
+    }
     if(hit.part>=0){hit.local-=offset;hit.surface-=offset;}
     return hit;
 }
