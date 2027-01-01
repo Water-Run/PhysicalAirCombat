@@ -63,8 +63,8 @@ B707-320B,equipment,generator2,"[""generator2"",8,[6.81,-2.13,-4.1],[0.084,0.09,
 B707-320B,equipment,generator3,"[""generator3"",16,[-13.64,-2.31,0.4],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#6,依次为名称、所在部件、中心、半尺寸
 B707-320B,equipment,generator4,"[""generator4"",17,[13.64,-2.31,0.4],[0.084,0.09,0.204]]",m,fitted,放在发动机短舱下部，尺寸借用 737-800,data/installations.json#7,依次为名称、所在部件、中心、半尺寸
 B707-320B,equipment,weather_radar,"[""weather_radar"",1,[0,0,-20.256],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,依次为名称、所在部件、中心、半尺寸
-F-5E,equipment,hydraulic1,"[""hydraulic1"",3,[-1.99,-0.14,0.93],[0.225,0.041,0.33]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,翼盒几乎被油箱占满，体积缩小到原来的 56%
-F-5E,equipment,hydraulic2,"[""hydraulic2"",4,[1.99,-0.14,0.93],[0.225,0.041,0.33]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,翼盒几乎被油箱占满，体积缩小到原来的 56%
+F-5E,equipment,hydraulic1,"[""hydraulic1"",3,[-1.17,-0.14,0.065],[0.294,0.033,0.164]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#3,翼盒几乎被油箱占满，体积缩小到原来的 56%
+F-5E,equipment,hydraulic2,"[""hydraulic2"",4,[1.17,-0.14,0.065],[0.294,0.033,0.164]]",m,fitted,按翼剖面、铰线和油箱留出的空间定位,data/installations.json#4,翼盒几乎被油箱占满，体积缩小到原来的 56%
 B737-800,equipment,ground_power_panel,"[2.6,0.9,2.3]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf,,依次为距机头、偏右、离地。外接电源插座
 A340-313,equipment,power,"[""power"",1,[0.598,-1.25,-19.75],[0.322,0.218,0.471]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,battery,"[""battery"",1,[-0.563,-1.25,-19.516],[0.188,0.15,0.224]]",m,fitted,Airbus A340 系统简报，主电池两组与一组独立 APU 电池,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
