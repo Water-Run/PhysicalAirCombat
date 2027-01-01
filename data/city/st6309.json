@@ -1,0 +1,35 @@
+{
+  "extract": "guangdong-261225.osm.pbf",
+  "origin": [
+    22.62,
+    112.3
+  ],
+  "scale": [
+    102807.26995966914,
+    110738.7326210115
+  ],
+  "cell_m": 4,
+  "width_m": 20568,
+  "height_m": 17720,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 5783,
+    "tagged": 733,
+    "infill": 3637,
+    "road_m": 473661.46,
+    "bridge_m": 4260.23,
+    "decks": 294,
+    "piers": 6,
+    "bridge_runs": 89,
+    "piers_omitted": 0,
+    "transport_fittings": 126,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 1287,
+    "suburbs": 2200,
+    "rural": 142,
+    "hills": 8
+  }
+}

@@ -5,33 +5,33 @@
   ],
   "origin": [
     27.9,
-    113.775
+    113.7
   ],
   "scale": [
     98452.52175026192,
     110817.8400588604
   ],
   "cell_m": 4,
-  "width_m": 4928,
+  "width_m": 19696,
   "height_m": 17736,
   "patch_m": 2000,
   "stats": {
-    "buildings": 85,
-    "infill": 3032,
-    "road_m": 148967.95,
-    "bridge_m": 2279.98,
-    "decks": 174,
-    "piers": 16,
-    "bridge_runs": 31,
-    "piers_omitted": 1,
-    "transport_fittings": 28,
+    "buildings": 149,
+    "infill": 7949,
+    "road_m": 363902.63,
+    "bridge_m": 6005.07,
+    "decks": 456,
+    "piers": 56,
+    "bridge_runs": 68,
+    "piers_omitted": 14,
+    "transport_fittings": 84,
     "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 1865,
-    "suburbs": 1120,
-    "rural": 34,
-    "hills": 13
+    "urban": 3577,
+    "suburbs": 4176,
+    "rural": 143,
+    "hills": 53
   }
 }

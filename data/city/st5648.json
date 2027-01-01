@@ -2,33 +2,33 @@
   "extract": "hunan-261225.osm.pbf",
   "origin": [
     28.86,
-    113.775
+    113.7
   ],
   "scale": [
     97569.91486540872,
     110833.45830378411
   ],
   "cell_m": 4,
-  "width_m": 4880,
+  "width_m": 19520,
   "height_m": 17736,
   "patch_m": 2000,
   "stats": {
-    "buildings": 20,
-    "infill": 27,
-    "road_m": 88470.41,
-    "bridge_m": 359.86,
-    "decks": 22,
-    "piers": 0,
-    "bridge_runs": 9,
-    "piers_omitted": 0,
-    "transport_fittings": 28,
+    "buildings": 54,
+    "infill": 387,
+    "road_m": 373663.7,
+    "bridge_m": 10513.99,
+    "decks": 837,
+    "piers": 146,
+    "bridge_runs": 83,
+    "piers_omitted": 9,
+    "transport_fittings": 140,
     "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 0,
-    "suburbs": 17,
-    "rural": 10,
-    "hills": 0
+    "urban": 23,
+    "suburbs": 305,
+    "rural": 55,
+    "hills": 4
   }
 }
