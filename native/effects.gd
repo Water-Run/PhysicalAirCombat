@@ -3,6 +3,7 @@ extends Node3D
 
 const GEO=preload("res://geo.gd")
 const RIG=preload("res://rig.gd")
+const DRIVE=preload("res://store_drive.gd")
 const WAKE=preload("res://shaders/wake.gdshader")
 const PUFF=preload("res://shaders/puff.gdshader")
 
@@ -1183,10 +1184,6 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var bounds:Array=item.get_meta("extent",[])
             var length_:float=float(bounds[1][2]) if bounds.size()==2 else 1.5
             var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.)) # The fallback serves older tapes.
-            var expansion:=clampf(pow(101325./maxf(1000.,pressure),.22),.95,1.85)
-            var width:float=(.493+.19*smoke)*expansion*sqrt(power)
-            var depth:float=(2.625+.305*sin(clock*161.+id))*power*sqrt(expansion)
-            jet.visible=power>.005 and mode==0
             # Visual articulation is driven only by the change of direction
             # recorded at the physics step. No camera history, free-running
             # actuator clock or extra force is applied to the flight object.
@@ -1199,10 +1196,14 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
                     var hinge:Node3D=vane.get_parent()
                     vane.rotation.y=-.36*offset.dot(hinge.basis.x)
                 stream=(Vector3.BACK-offset*.21).normalized()
-            if jet.visible:
-                jet.basis=Basis(Quaternion(Vector3.BACK,stream)).scaled_local(Vector3(width,width,depth))
-                jet.position=Vector3.BACK*length_+stream*(depth*.5)
-                jet.set_instance_shader_parameter("motor",Vector4(power,clock,expansion,float(id%31)*.127))
+            # New tapes carry the motor's own burn clock. Keep the old
+            # scene clock and object seed only for earlier recordings.
+            var recorded:bool=entry.has("motorSeconds")
+            var phase:=DRIVE.phase_for(int(entry.type) if recorded else id)
+            var plume:=DRIVE.apply_sample(jet,length_,stream,power,smoke,pressure,
+                float(entry.get("motorSeconds",clock)),phase,mode==0,-1. if recorded else float(id))
+            var depth:=plume.x
+            var expansion:=plume.y
             if smoke>.01:
                 var origin:=item.position+item.basis*(Vector3.BACK*length_+stream*(depth*.17))
                 _sample("object"+str(id),geo.geo(origin),(.17+.22*smoke)*expansion,

@@ -1585,6 +1585,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["thrustN"]=rounded(o.thrust_n,10.);
             if(!o.test_body && motor_fit(o.type).fraction>0.){
                 item["motorC"]=rounded(o.drive.temperature(o.type),10.);
+                item["motorSeconds"]=rounded(o.drive.elapsed,1.e6);
                 item["motorImpulseNs"]=rounded(o.drive.impulse_ns,10.);
             }
             item["signalSource"]=o.sample.name();

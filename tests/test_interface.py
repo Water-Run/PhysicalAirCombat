@@ -616,6 +616,8 @@ class Contract(unittest.TestCase):
                 f=self.sim.frame(n,axes={"trigger":False})
             shot=next(x for x in f["objects"] if x["owner"]==0)
             sensor=shot["detector"]
+            self.assertGreater(shot["motorSeconds"],0.)
+            self.assertAlmostEqual(shot["motorSeconds"],shot["age"],delta=.001)
             self.assertEqual(shot["type"],ready["code"])
             self.assertEqual(shot["signalSource"],"active")
             self.assertAlmostEqual(shot["signalLevel"],sensor["reading"],places=4)
