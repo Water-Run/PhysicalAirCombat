@@ -45,7 +45,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp
-    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
+    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
@@ -148,6 +148,10 @@ if(AIRCOMBAT_SIM)
     add_test(NAME control_survey COMMAND control_survey ${CMAKE_CURRENT_SOURCE_DIR} check)
     # The survey itself admits six independent worlds at once.
     set_tests_properties(control_survey PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0" PROCESSORS 6)
+    add_executable(wing_wake tests/wing_wake.cpp)
+    target_link_libraries(wing_wake PRIVATE aircombat_sim)
+    add_test(NAME wing_wake COMMAND wing_wake ${CMAKE_CURRENT_SOURCE_DIR} check)
+    set_tests_properties(wing_wake PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(control_feel tests/control_feel.cpp)
     target_link_libraries(control_feel PRIVATE aircombat_sim)
     add_test(NAME control_feel COMMAND control_feel ${CMAKE_CURRENT_SOURCE_DIR} check)

@@ -4,6 +4,7 @@
 #include <aircombat/aircraft.hpp>
 #include <aircombat/airfields.hpp>
 #include <aircombat/atmosphere.hpp>
+#include <aircombat/wing_wake.hpp>
 #include <aircombat/windscreen.hpp>
 #include <aircombat/motion.hpp>
 #include <aircombat/breakup.hpp>
@@ -144,6 +145,7 @@ struct Participant {
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
+    bool wing_wakes=true; // Aircraft meet the wakes of each other's wings.
     bool original_duel=false; // Input reruns of recordings predating the wider start.
     Weather weather=Weather::scattered;
     double fuel=.75, hour=16.5;
@@ -404,6 +406,11 @@ struct AircraftSlot {
     Vec impact_site{},impact_normal{},entry_velocity{};
     // Preserve the sample that acted over the last integration interval.
     std::optional<WeatherSample> air_sample;
+    // What the wings of other aircraft, and the own earlier path, do to that
+    // air. Set by the world before the step.
+    WakeAir wake_air{};
+    double circulation=0.; // of the own wing, m2/s
+    const WeatherSample& sample_air(const Mission&);
     Structure::AirLoads residual_flow{};
     Windscreen windscreen;
     int impact_part=-1;
@@ -618,6 +625,7 @@ public:
     std::vector<Debris> debris;
     std::vector<FragmentSet> wreckage;
     FuelWake wake;
+    std::vector<WingWake> wing_wakes; // one for each slot
     std::vector<Effector> objects;
     std::vector<Decoy> decoys;
     Geo practice{};
@@ -642,6 +650,10 @@ public:
     bool terrain_masked(Geo a,Geo b) const;
     bool visible_from(int slot,Geo target) const;
 private:
+    void stir_air();
+    double wake_clock_=0.; // also runs inside a divided step
+    std::optional<Geo> wake_anchor_;
+    std::vector<WingWake::Piece> wake_pieces_;
     const std::string root_;
     Scenery scenery_;
     std::vector<StormCell> charge_;
