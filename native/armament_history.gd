@@ -14,6 +14,17 @@ static func keywords(id:String)->String:
         words.append(str(row.operator))
     return " ".join(words)
 
+# The dates explain an archive entry. They never create a station
+# option. A production milestone is not an operator acceptance date.
+static func context(fit:Dictionary,entry:Dictionary)->String:
+    if fit.operator!="" and fit.operator!=entry.operator:return "其他使用方"
+    if entry["from"]=="未服役":return "未服役"
+    if fit.year.is_valid_int():
+        if entry["from"].is_valid_int() and int(entry["from"])>int(fit.year):return "晚于本构型"
+        if entry["to"].is_valid_int() and int(entry["to"])<int(fit.year):return "早于本构型"
+    if int(entry.code)==0:return "仅史料"
+    return ""
+
 static func item_rows(id:String,code:int,options:Dictionary)->Array:
     var rows:=[]
     for model in INDEX.data:
@@ -22,9 +33,9 @@ static func item_rows(id:String,code:int,options:Dictionary)->Array:
         for entry in fit.rows:
             var kind:=int(entry.code)
             if code>0 and kind!=code:continue
-            var current:bool=fit.operator=="" or fit.operator==entry.operator
+            var reason:=context(fit,entry)
             var stations:Array=options.get(model if code>0 else kind,[])
-            var available:bool=current and kind>0 and not stations.is_empty()
+            var available:bool=reason.is_empty() and not stations.is_empty()
             var href:=""
             if available:href="air/"+model if code>0 else "load/"+str(kind)
             var name:String=N.title(model) if code>0 else C.UI.text(entry.weapon)
@@ -33,7 +44,7 @@ static func item_rows(id:String,code:int,options:Dictionary)->Array:
                 dates+=" · "+C.UI.text("量产年份")
             elif entry["to"]!=entry["from"]:dates+=" – "+C.UI.text(str(entry["to"]))
             if entry.get("upperBound",false):dates+=" *"
-            var status:="本构型可选" if available else "仅史料" if current else "其他使用方"
+            var status:="本构型可选" if available else "挂点不兼容" if reason.is_empty() else reason
             var evidence:String="同系试射" if entry.basis=="试射过" else entry.basis
             var confidence:=C.UI.text("可信度")+ " " + str(entry.confidence)
             if not N.locale.begins_with("zh"):

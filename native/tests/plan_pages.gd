@@ -379,6 +379,20 @@ func _armament()->void:
                 routes+=1
     if not _ok(h.store_links[43]["J-8I"]==[1,2,3,4] and h.store_links[42]["F-15C"]==[5,6,7,8] and
             not h.store_links.has(39) and not h.store_links[12].has("J-8I"),"mixed variants"):return
+    var archive=preload("res://armament_history.gd")
+    for historical in archive.INDEX.data:
+        var period:Dictionary=archive.INDEX.data[historical]
+        if not _ok(period.year.is_valid_int() and not str(period.operator).is_empty(),"unanchored service row"):return
+        for row in period.rows:
+            var reason:String=archive.context(period,row)
+            if not reason.is_empty() and row.code>0:
+                var pretend:Dictionary={int(row.code):[1]}
+                for item in archive.item_rows(historical,0,pretend):
+                    if item.code==row.code and item.source==row.source:
+                        if not _ok(item.href=="" and not item.available,"archive bypassed operator or date"):return
+    var lightning:=archive.item_rows("Lightning-F6",0,h.aircraft_links.get("Lightning-F6",{}))
+    if not _ok(lightning.size()==2 and lightning.all(func(r):return r.upper and not r.available),
+        "training article substituted for a historical fit"):return
     for id in expected:
         h._pick_entry("air/"+id)
         await probe.get_tree().process_frame
@@ -401,6 +415,8 @@ func _armament()->void:
                     "history confused a source with an installed model "+id):return
             if not _ok(item.get_node("Source").tooltip_text==archived[i].source,"source lost"):return
         if id=="F-CK-1A":
+            if not _ok(archived.any(func(r):return "TC-2C" in r.name and r.status==service.C.UI.text("晚于本构型")),
+                      "production date silently treated as availability"):return
             if not _ok(archived.any(func(r):return "TC-2C" in r.name and not r.available and "2021" in r.dates),
                       "TC-2C archive became a launch option"):return
             if not _ok("TC-2C" in service.keywords(id),"extended-range entry not searchable"):return

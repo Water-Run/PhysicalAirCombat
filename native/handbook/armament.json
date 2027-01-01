@@ -30,7 +30,7 @@
     {"weapon": "天剑一型 TC-1", "operator": "台湾空军", "from": "1993", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍一型飛彈", "note": "英文条目写 1991 年与 1993 年两种", "code": 29},
     {"weapon": "天剑二型 TC-2", "operator": "台湾空军", "from": "1999", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍二型飛彈", "note": "1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道", "code": 30},
     {"weapon": "万剑弹", "operator": "台湾空军", "from": "2015", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/萬劍彈", "note": "英文条目写 2011 年服役，两处不一致。需升级后的机体", "code": 0},
-    {"weapon": "天剑二型增程型 TC-2C", "operator": "台湾空军", "from": "2021", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://news.ebc.net.tw/news/living/414045", "note": "报道把 2021 年列作量产年份。2024 年出现四枚标有 TC2C 字样的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。", "production": true, "code": 0},
+    {"weapon": "天剑二型增程型 TC-2C", "operator": "台湾空军", "from": "2021", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://news.ebc.net.tw/news/living/414045", "note": "2021 年报道已通过测评，另有报道将其列作量产年份。2024 年出现带 TC2C 标记的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。", "production": true, "code": 0},
     {"weapon": "雄风三型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "低", "source": "https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html", "note": "2025 年 2 月拍到挂试验弹，列装时间未定", "code": 0},
     {"weapon": "雄风二型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo", "note": "只试验，不提供", "code": 0},
     {"weapon": "AGM-65B", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AGM-65_Maverick", "note": "只有使用方名单", "code": 0},
@@ -59,9 +59,9 @@
     {"weapon": "PL-2B", "operator": "中国空军", "from": "1985", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Shenyang_J-8", "note": "PL-4 没有成功，改用 PL-2B 与 PL-5。1985 为该型批准投产年份，起始年份待核", "code": 43},
     {"weapon": "PL-5B", "operator": "中国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Shenyang_J-8", "note": "该页只写 PL-5，改型未写明", "code": 0}
   ]},
-  "Lightning-F6": {"year": "", "operator": "", "rows": [
-    {"weapon": "Firestreak", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Firestreak", "note": "与 Red Top 互换", "code": 0},
-    {"weapon": "Red Top", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Red_Top_(missile)", "note": "1988 为该弹退役年份", "code": 0}
+  "Lightning-F6": {"year": "1987", "operator": "英国皇家空军", "rows": [
+    {"weapon": "Firestreak", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Firestreak", "note": "与 Red Top 分列，具体换装时间待核。1988 年仅为使用方机型上限。", "upperBound": true, "code": 0},
+    {"weapon": "Red Top", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://www.baesystems.com/heritage/page/english-electric-lightning", "note": "制造方在 F.6 条目列有 Red Top。现有展品为训练型。1988 年仅为使用方机型上限。", "upperBound": true, "code": 0}
   ]},
   "MiG-29A": {"year": "1987", "operator": "苏联与俄罗斯空军", "rows": [
     {"weapon": "FAB-500", "operator": "苏联与俄罗斯空军", "from": "1983", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Mikoyan_MiG-29", "note": "该页只写无制导炸弹，具体型号未写", "code": 0},
@@ -82,6 +82,6 @@
     {"weapon": "R-98MT", "operator": "苏联国土防空军", "from": "1975", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://www.16va.be/page_taran_r98.html", "note": "1975 年 1 月按改进型截击系统正式采用年份计。左侧红外型，不能用右侧雷达型的照片代替。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0},
     {"weapon": "FAB-500", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Sukhoi_Su-15", "note": "1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0},
     {"weapon": "R-60M", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "公开资料提到 70 年代末至 80 年代初增设 R‑60 系列挂点，M 型具体装机年份待核。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 4},
-    {"weapon": "UPK-23-250 吊舱", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/", "note": "胜利博物馆列有两个机炮吊舱。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0}
+    {"weapon": "UPK-23-250 吊舱", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/", "note": "胜利博物馆列有两个配备 GSh-23 的机炮吊舱，不并入内置机炮弹仓。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0}
   ]}
 }
