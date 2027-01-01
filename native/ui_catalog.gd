@@ -3,7 +3,8 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
-    "弹丸总质量":["Projectile mass","Masse des projectiles","Geschossmasse","弾体の総質量","탄체 총질량","Масса снарядов","Masa de proyectiles"],
+    "机炮余弹":["Rounds remaining","Obus restants","Restmunition","機関砲の残弾","기관포 잔탄","Остаток снарядов","Proyectiles restantes"],
+    "弹丸总质量":["Total projectile mass","Masse totale des projectiles","Geschossmasse gesamt","弾体の総質量","탄체 총질량","Масса снарядов","Masa de proyectiles"],
     "晚于本构型":["Later version","Version ultérieure","Spätere Version","後の仕様","이후 사양","Поздняя версия","Versión posterior"],
     "早于本构型":["Earlier version","Version antérieure","Frühere Version","以前の仕様","이전 사양","Ранняя версия","Versión anterior"],
     "挂点不兼容":["No matching station","Aucun point adapté","Keine passende Station","対応取付点なし","맞는 장착점 없음","Нет узла подвески","Sin estación compatible"],
