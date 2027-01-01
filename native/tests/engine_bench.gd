@@ -21,6 +21,8 @@ func _open(id:String)->Control:
     await _wait(.3)
     var page:Control=app.home.reader.get_node("WikiPage")
     page.audition.pressed.emit()
+    if not probe.ensure(not page.bench.playing,"audition started before Play"):return page
+    page.bench.quick_play.pressed.emit()
     await _wait(.2)
     return page
 

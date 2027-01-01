@@ -1205,6 +1205,13 @@ func _exhibits()->void:
         await get_tree().process_frame
         var exhibit=app.home.reader.get_node("StoreManual")
         if not ensure(exhibit.specimen.has_meta("extent") and exhibit.camera.size>0.,"unframed exhibit"):return
+        if not ensure(exhibit.titles.count("演示")==1,"missing or duplicated demo "+str(code)):return
+        if not exhibit.lab.enabled:
+            exhibit.show_section(exhibit.titles.find("演示"))
+            var orbit:=exhibit.panel.get_node("ExhibitOrbit") as HSlider
+            orbit.value=90.
+            if not ensure(is_equal_approx(exhibit.yaw,PI*.5) and exhibit.plate==null,"inert exhibit demo "+str(code)):return
+            exhibit.show_section(0)
         await grab("overview-"+str(code),2)
         if code in [32,33,34]:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "展品说明" in exhibit.titles,
@@ -1214,7 +1221,7 @@ func _exhibits()->void:
             # Red Top is a non-launchable Lightning exhibit. The live
             # detector controls would be misleading for a display store.
             var fits:int=exhibit.titles.find("适用机型")
-            if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "演示" not in exhibit.titles and
+            if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "演示" in exhibit.titles and
                     fits>=0 and exhibit.sections[fits][1].size()==1 and exhibit.sections[fits][1][0][3]=="air/Lightning-F6" and
                     exhibit.sections[0][1][4][3]=="air/Lightning-F6","missing Lightning display or active detector"):return
             exhibit.show_section(fits)
@@ -3061,6 +3068,8 @@ func _manual_journey()->void:
     page=h.reader.get_node("WikiPage")
     if not ensure(is_instance_valid(page.audition),"missing engine sound"):return
     page.audition.pressed.emit()
+    if not ensure(not page.bench.playing,"unexpected engine autoplay"):return
+    page.bench.quick_play.pressed.emit()
     await grab("book-engine-audio",9)
     if not ensure(page.bench.playing and page.bench.player.playing,"playback unavailable"):return
     page.bench.close()

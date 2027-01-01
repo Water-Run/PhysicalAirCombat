@@ -57,14 +57,22 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
     page.theme=C.theme()
     page.size=Vector2(width,700.)
     page.setup(key,card,sim,pilot,related,false,0,{},[],data)
+    var rescue:Array=page.sections[page.titles.find("救生")]
+    check(not ["Ctrl","Shift","按住","按键","F1"].any(func(k):return k in rescue[0]),"control hints inside escape article")
+    if related.has(4) and page.stage.frame.has("seat") and not page.stage.frame.seat.is_empty():
+        check(rescue[1][0].size()>3 and rescue[1][0][3]=="wiki/"+related[4],"seat reference")
     check(is_instance_valid(page.stage.rig) and page.stage.frame.own.id==key,"model substitution")
     await settle()
     var article:=page.article
     check(article!=null and not article.visible and page.model_view.visible,"model did not open first")
+    check(article.sheet==null,"unopened article loaded its images")
     page.get_node("ReturnArticle").pressed.emit()
     await settle()
     check(article.visible and not page.model_view.visible,"history did not open")
     if article==null:page.free();return
+    check(not article.notes.items.is_empty(),"missing term note")
+    for item in article.notes.items:
+        check(item.button.size.y>10. and item.button.size.x>10.,"note hit box")
     var photo:=PHOTO.description(key)
     var caption:=article.sheet.get_node("ReferenceCaption") as Label
     check(not caption.text.is_empty() and article.sheet.has_node("Chronology") and
@@ -77,6 +85,15 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
         seen.append(label)
     if not photo.is_empty():
         var note:=PHOTO.citation(key)
+        check(caption.text.begins_with(PHOTO.legend(1,"")),"main photograph number")
+        if key=="B737-800":
+            check(article.notes.items.size()==4 and article.notes.items[0].title=="737 NG","numbered 737 notes")
+            for item in article.notes.items:
+                var initial:=article.scroll.scroll_vertical
+                item.button.pressed.emit()
+                check(article.notes.origin==initial and article.scroll.scroll_vertical>0,"jump to note")
+                item.back.pressed.emit()
+                check(article.scroll.scroll_vertical==initial,"note return")
         check(article.sheet.has_node("ReferenceCredit") and note.contains(photo.credit) and
             note.contains(photo.source) and note.contains(photo.license_url),"missing photo credits")
         if photo.get("related",false):check(caption.text.contains("近型") or caption.text.contains("Related variant"),"unmarked variant")
@@ -85,7 +102,7 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
         if enlarge!=null:
             enlarge.pressed.emit()
             check(is_instance_valid(article.zoom) and page.step_back() and article.visible,"photo back navigation")
-    else:check(caption.text==PHOTO.unavailable(),"missing photo not marked")
+    else:check(caption.text==PHOTO.legend(1,PHOTO.unavailable()),"missing photo not marked")
     article.get_node("InspectModel").pressed.emit()
     check(page.pane_mode==1 and not article.visible and page.model_view.visible,"inspection mode")
     check(page.step_back() and article.visible,"inspection did not return to article")
@@ -129,6 +146,7 @@ func run()->void:
     var catalog:=WIKI.new()
     catalog.build(profiles,fleet.models)
     var rows:=catalog.rows()
+    check(GUIDE.keywords("B737-800",profiles["B737-800"]).contains("737NG"),"missing family alias")
     check(rows.any(func(r):return r[0]=="wiki/engine-D30KU154-II" and r[3].contains("图-154M")),
         "Tu-154 engine search")
     check(GUIDE.ARTICLE.FORM.size()>=13,"missing airframe articles")

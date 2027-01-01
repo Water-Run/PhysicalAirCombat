@@ -45,6 +45,11 @@ func run()->void:
             for step in 3:await process_frame
             var title:Label=page.find_child("AirportTitle",true,false)
             check(title!=null and title.text!="",f.id+" title "+locale)
+            for pair in [["AirportModel",1],["AirportSatellite",2],["ApronView",3]]:
+                if not page.body.has_node(pair[0]):continue
+                var caption:=page.body.get_node_or_null(pair[0]+"Caption") as Label
+                check(caption!=null and caption.text.begins_with(preload("res://handbook_photo.gd").legend(pair[1],"")),
+                    f.id+" figure caption "+pair[0]+" "+locale)
             var bottom:=0.
             for child in page.body.get_children():
                 if child is Label and child.visible:

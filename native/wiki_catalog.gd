@@ -4,6 +4,7 @@ extends RefCounted
 ## explicitly labelled as a calculation. References are in docs/handbook.md.
 const AIRCRAFT=preload("res://aircraft_guide.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
+const ENGLISH=preload("res://wiki_english.gd")
 const LABELS=preload("res://designations.gd")
 const PERF=preload("res://performance.gd")
 const ENGINE=preload("res://engine_exhibit.gd")
@@ -415,6 +416,9 @@ func build(profiles:Dictionary,fleet:Array)->void:
 
 func title_for(id:String)->String:
     if id.begins_with("engine-"):return LABELS.engine_name(id.trim_prefix("engine-"))
+    if not LABELS.locale.begins_with("zh") and ENGLISH.TOPICS.has(id):
+        var translated:=preload("res://ui_language.gd").text(articles[id].title)
+        return translated if translated!=articles[id].title else ENGLISH.TOPICS[id][0]
     return articles[id].title
 
 func rows()->Array:
@@ -425,11 +429,17 @@ func rows()->Array:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
             var terms:=[a.title,a.term,a.lead,a.principle,a.observe,a.limits]
-            if a.has("model"):
-                terms.append("历史 歷史 沿革 history 三维 模型 参数")
+            if id in ["turbofan","engine-CFM56-7B26"]:terms.append("737 NG 737NG Next-Generation 737")
+            terms.append("资料 資料 沿革 历史 歷史 history reference")
+            if a.has("model") or id.begins_with("engine-"):
+                terms.append(preload("res://equipment_stories.gd").keywords(id))
+                if a.has("model"):terms.append("三维 模型 参数")
                 for event in ARCHIVE.EQUIPMENT.get(id,[]):terms.append_array(event)
+                for event in ARCHIVE.FIT_EN.get(id,[]):terms.append_array(event)
             else:
                 terms.append(ARCHIVE.concept(id))
+                terms.append(ARCHIVE.concept(id,"en"))
+                terms.append_array(ENGLISH.TOPICS.get(id,[]))
             terms.append_array(a.aircraft.map(LABELS.keywords))
             list.append(["wiki/"+id,group,title_for(id)," ".join(terms)])
     return list
