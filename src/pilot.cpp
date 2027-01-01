@@ -23,16 +23,24 @@ double terrain_ahead(Terrain& ground,const AircraftSlot& a,bool gentle){
 // Highest indicated speed at which a computer pilot selects the wheels and
 // flaps, in m/s. One value for the fleet, near the usual 250 knots: a fit.
 constexpr double wheels_out_cas=128.;
-// Speed over the threshold from the weight and the lift curve: 1.3 times the
-// stall, and no more than ten degrees of incidence so that the tail stays
-// clear. Full flaps add the lift they have near that incidence in the flight
-// model, which is a fit itself. A wing with elevons has none.
-double approach_speed(const Airframe& craft,double mass_kg){
-    const double flaps=craft.elevons()?0.:.2;
-    double most=0.;
-    for(double alpha=4.;alpha<=craft.critical_aoa_deg;alpha+=1.)most=std::max(most,craft.plan.lift(alpha));
-    const double lift=std::max(.2,std::min((most+flaps)/1.69,craft.plan.lift(10.)+flaps));
-    return std::clamp(std::sqrt(2.*mass_kg*gravity/(1.225*craft.area_m2*lift)),60.,105.);
+// Speed over the threshold from the weight and the lift of the wing with full
+// flaps: 1.3 times the stall, and no more than ten degrees of incidence so
+// that the tail stays clear. Faster, a light aircraft would hang on its flaps
+// with the nose down and meet the runway with the nose wheel.
+double approach_speed(const Airframe& craft,const HighLiftWing& wing,double mass_kg){
+    const double lift=std::max(.2,wing.approach_lift());
+    return std::min(std::sqrt(2.*mass_kg*gravity/(1.225*craft.area_m2*lift)),105.);
+}
+// With an engine lost, flying slower than the least drag asks for more thrust
+// on the live side while the rudder loses its grip. From the induced drag of
+// the wing and the drag of this configuration now: D = q S CD0 + k W^2/(q S)
+// is least at q = W/S sqrt(k/CD0). Not the minimum control speed of a manual.
+double engine_out_speed(const Airframe& craft,const FlightState& f,double reference){
+    const double qs=f.qbar_pa*craft.area_m2,k=craft.plan.induced;
+    if(qs<=0. || k<=0.)return reference;
+    const double cl=f.aero_normal_n/qs,cd0=f.aero_drag_n/qs-k*cl*cl;
+    if(cd0<=0.)return reference;
+    return std::clamp(std::sqrt(2.*f.mass_kg*gravity/craft.area_m2*std::sqrt(k/cd0)/1.225),reference,105.);
 }
 // Least load factor of ordinary flying. Near zero g the fuel leaves the
 // pickups and the engines run dry within seconds.
@@ -207,10 +215,17 @@ void World::decide(AircraftSlot& a){
     double desired_heading=a.initial.heading_deg, desired_speed=a.initial.tas_mps;
     // An airframe built for small load factors turns as gently as an airliner.
     const bool gentle=civilian || a.spec.limit_g<4.;
+    int running=0;
+    for(int i=0;i<a.spec.engine_count;++i)running+=f.engines[i].running;
+    const bool missing_engine=running>0 && running<a.spec.engine_count;
+    const bool returning=next==Intent::return_home || next==Intent::land;
+    // Seconds that the aircraft takes to answer the stick in pitch.
+    const double response=returning?std::clamp(std::sqrt(f.pitch_response_s2(a.spec)),.45,3.):0.;
     double bank_limit=gentle?23.:44.;
     // A wide wing answers the ailerons slowly. It is given more of them, and
     // led onto a line in less of a hurry. Fits, one for an airliner of 35 m.
     const double breadth=gentle?std::max(1.,a.spec.span_m/35.):1.;
+    const double turn_gain=1.26/std::sqrt(breadth); // degrees of bank for one of track
     std::optional<double> flare;
     double sink=0.; // of the path itself, m/s
     double hold=0.; // steady pull on the stick
@@ -374,7 +389,7 @@ void World::decide(AircraftSlot& a){
         bank_limit=std::min(78.,48.+.38*std::max(0.,f.cas_mps-85.));
         if(line.length()<8300.)
             path_rate=steer(line)*.55;
-    } else if(next==Intent::return_home || next==Intent::land) {
+    } else if(returning) {
         using Circuit=TaskState::Circuit;
         const auto line=field.position(pos);
         const double to_go=-line.north;
@@ -384,16 +399,18 @@ void World::decide(AircraftSlot& a){
         const double slope=field.threshold.alt+a.spec.gear_height_m+std::max(1.,15.+to_go*gradient);
         const double high=f.altitude_m-slope;
         const double off=std::abs(signed_deg(f.heading_deg-field.heading_deg));
-        const double reference=approach_speed(a.spec,f.mass_kg);
+        const double normal=approach_speed(a.spec,a.structure.high_lift(),f.mass_kg);
+        const double reference=missing_engine?engine_out_speed(a.spec,f,normal):normal;
         const double radius=f.tas_mps*f.tas_mps/(gravity*std::tan(.9*bank_limit*radians));
         const double width=std::max(2500.,2.1*radius);
         // Wheels and flaps come out only where the rest of the way down can
         // be flown in a steady descent. The margins narrow with the distance.
-        // Once out, somewhat more is accepted before the approach is given up.
+        // Once out, somewhat more is accepted before the approach is given up,
+        // and there is some speed in hand while the wheels are on their way.
         const double ease=task.circuit==Circuit::final?1.6:1.;
         const bool settled=to_go>-.3*field.length_m && std::abs(line.east)<ease*(60.+.1*std::max(0.,to_go)) &&
             off<ease*25. && high<ease*(45.+.022*std::max(0.,to_go)) && f.climb_mps>-ease*11. &&
-            f.cas_mps<(ease>1.?1.08:1.)*wheels_out_cas && std::abs(f.roll_deg)<ease*30.;
+            f.cas_mps<(ease>1.?1.08:.95)*wheels_out_cas && std::abs(f.roll_deg)<ease*30.;
         if(task.time_in_state<dt*.5 && !f.wow){task.circuit=Circuit::entry;task.downwind=0.;}
         task.unsettled=settled?0.:task.unsettled+dt;
         // Close to the ground the landing is completed, and a bounce belongs
@@ -405,14 +422,26 @@ void World::decide(AircraftSlot& a){
             task.circuit=Circuit::line;
         else if(task.circuit==Circuit::line && to_go<2200.){task.circuit=Circuit::entry;task.downwind=0.;}
         if(task.circuit<Circuit::final && settled && to_go>600. && to_go<9500.)task.circuit=Circuit::final;
-        // Corrections towards the centre line are made slowly enough for the
-        // aircraft to bank and bank back in time.
-        const double track=field.heading_deg-std::clamp((gentle?.018/std::sqrt(breadth):.035)*line.east,-23.,23.);
+        // A heavy aircraft aims at a point on the centre line. For small angles
+        // the bank gives a sideways acceleration of g K (course error - offset /
+        // distance), so a distance of 4 zeta^2 V^2/(g K) keeps the damping
+        // ratio zeta at any speed. It is never so short that the wings
+        // are still down at the runway.
+        constexpr double damping=.8;
+        const double ahead_m=std::max(450.,4.*damping*damping*(f.north_mps*f.north_mps+f.east_mps*f.east_mps)/(gravity*turn_gain));
+        const double track=field.heading_deg-std::clamp(gentle?std::atan2(line.east,ahead_m)/radians:.035*line.east,-23.,23.);
         if(task.circuit!=Circuit::final)task.held=task.quicker=0.;
         if(task.circuit>=Circuit::final){
             desired_heading=track;
             landing=true;
-            cmd.gear_down=true;cmd.flaps=1;
+            cmd.gear_down=true;
+            // Flaps come out as the speed comes off, all of them from 1.25
+            // times the approach speed. At more speed they would only hold the
+            // nose far down. Never more than their drive holds.
+            const double flap_limit=a.structure.high_lift().flap_limit_mps();
+            const double pace=std::max(1.,f.cas_mps);
+            // Elevons cannot be set down as flaps as well.
+            cmd.flaps=flap_limit<=0.?0.:std::min(std::clamp(1.-(pace/(reference+task.quicker)-1.25)/.5,.15,1.),std::pow(flap_limit/pace,2.));
             bank_limit=22.;
             if(task.circuit==Circuit::rollout){
                 task.behavior="rollout";
@@ -425,7 +454,7 @@ void World::decide(AircraftSlot& a){
                 desired_height=slope;
                 sink=gradient*std::hypot(f.north_mps,f.east_mps);
                 // What a steady error asks for is held, as with a trim wheel.
-                task.held=std::clamp(task.held+dt*.0018*std::clamp((slope-f.altitude_m)*.1-sink-f.climb_mps,-4.,4.),-.25,.35);
+                task.held=std::clamp(task.held+dt*.0018*std::clamp((slope-f.altitude_m)*.1-sink-f.climb_mps,-4.,4.),-.5,.35);
                 hold=task.held;
                 // Slow down along the way in, not all at once. A worn wing is
                 // flown faster, by its angle of attack.
@@ -433,10 +462,13 @@ void World::decide(AircraftSlot& a){
                 const double over=reference+task.quicker;
                 desired_speed=std::min(over+.008*std::max(0.,to_go-2500.),std::max(over,.9*wheels_out_cas));
                 // The last metres: power off, and a descent that eases with
-                // the height of the wheels but always reaches the runway.
+                // the height of the wheels but always reaches the runway. It
+                // starts sooner by the height that is lost while the nose comes
+                // up, but not so soon that a slow answer stretches the glide.
                 const double ease_s=gentle?4.2:3.2;
-                if(to_go<400. && wheels<-ease_s*std::min(-1.,f.climb_mps)){
-                    flare=-std::clamp(wheels/ease_s,.7,4.5);
+                const double forecast=wheels-std::min(1.5,response)*sink;
+                if(to_go<400. && forecast<-ease_s*std::min(-1.,f.climb_mps)){
+                    flare=-std::clamp(forecast/ease_s,gentle?1.:.7,4.5);
                     desired_speed=(wheels<5.?.8:.96)*over;
                 }
             }
@@ -491,7 +523,7 @@ void World::decide(AircraftSlot& a){
     }
     // Coming home the path over the ground is steered, not the nose. The two
     // differ in a wind and with the thrust of one side only.
-    const bool homing=(next==Intent::return_home || next==Intent::land) && !f.wow && std::hypot(f.north_mps,f.east_mps)>30.;
+    const bool homing=returning && !f.wow && std::hypot(f.north_mps,f.east_mps)>30.;
     const double course=std::atan2(f.east_mps,f.north_mps)/radians;
     const double turn=signed_deg(desired_heading-(homing?course:f.heading_deg));
     // With an engine or part of a wing lost the path is straight at some bank
@@ -500,23 +532,31 @@ void World::decide(AircraftSlot& a){
     if(homing && task.time_in_state>dt*1.5){
         const double turned=signed_deg(course-task.course)*radians/dt;
         const double spare=f.roll_deg-std::atan(turned*std::hypot(f.north_mps,f.east_mps)/gravity)/radians;
-        task.tilt=std::clamp(std::lerp(task.tilt,spare,-std::expm1(-dt/6.)),-6.,6.);
+        const double most=missing_engine?18.:6.;
+        task.tilt=std::clamp(std::lerp(task.tilt,spare,-std::expm1(-dt/(missing_engine?2.5:6.))),-most,most);
     }else task.tilt=0.;
     task.course=course;
     const double target_roll=gun_track
         ? std::clamp(2.1*turn,-bank_limit,bank_limit)
-        : std::clamp(1.26/std::sqrt(breadth)*turn+task.tilt,-bank_limit,bank_limit);
+        : std::clamp(turn_gain*turn+task.tilt,-bank_limit,bank_limit);
     const double max_climb=std::max(4.,std::min(gentle?12.:58.,.51*(f.cas_mps-69.)));
     const double climb=flare?*flare:std::clamp((desired_height-f.altitude_m)*(landing?.1:.141)-sink,gentle?(landing?-12.:-8.):-31.,max_climb);
     const double bank_comp=std::max(0.,1./std::max(.3,std::cos(f.roll_deg*radians))-1.);
-    const double speed_error=desired_speed-f.tas_mps;
+    // The speeds of the approach come from the lift and are indicated ones.
+    const bool coming_in=landing && !f.wow;
+    const double speed_error=desired_speed-(coming_in?f.cas_mps:f.tas_mps);
+    // Acceleration over the ground, with gravity taken out.
+    const Vec rate=a.frame().world(f.acceleration)-Vec{0.,gravity,0.};
+    const double slowing=-rate.dot(a.velocity().normalized()); // loss of speed along the path
     auto& axes=cmd.stick;
     const double turning=gentle?1.:.85;
     axes.roll=std::clamp((gun_track?.022:gentle?.04*breadth:.0165)*signed_deg(target_roll-f.roll_deg)-.21*f.p_rad_s,-turning,turning);
     const double tilt=signed_deg(target_roll-f.roll_deg);
     if(!homing)task.leaning=task.footing=0.;
-    // For a lasting asymmetry, not for the way into a turn.
-    else if(std::abs(tilt)<(gentle?6.:15.))task.leaning=std::clamp(task.leaning+dt*(gentle?.0028*breadth:.0025)*tilt,-.5,.5);
+    // For a lasting asymmetry, not for the way into a turn. With an engine
+    // lost it changes with every move of the throttle and is trimmed faster.
+    else if(std::abs(tilt)<(gentle?6.:15.))
+        task.leaning=std::clamp(task.leaning+dt*(missing_engine?2.:1.)*(gentle?.0028*breadth:.0025)*tilt,-.5,.5);
     axes.roll=std::clamp(axes.roll+task.leaning,-1.,1.);
     if(gun_track){
         // Directly pull/push the gun boresight onto the 3D ballistic lead pipper
@@ -525,16 +565,22 @@ void World::decide(AircraftSlot& a){
         axes.yaw=clamp_command(.052*gun_az_deg-.55*f.r_rad_s);
     } else {
         // The stick asks for load. A small range of load needs more of it
-        // for the same change of the path.
-        axes.pitch=std::clamp((climb-f.climb_mps)*(flare?2.4:1.)*std::max(.0123,.045/(a.spec.limit_g-1.))+hold+bank_comp/(a.spec.limit_g-1.)-(gentle?.6:landing?.35:.183)*f.q_rad_s,
-            -std::min(.51,(1.-lightest)/(1.+a.spec.push_limit())),.73);
+        // for the same change of the path. The path follows the stick a second
+        // or more late, so on the way down the crew judges where it is going
+        // by the time the aircraft has answered.
+        const double coming=f.climb_mps+(coming_in?response*std::clamp(rate.y,-2.5,2.5):0.);
+        axes.pitch=std::clamp((climb-coming)*(flare?2.4:1.)*std::max(.0123,.045/(a.spec.limit_g-1.))+hold+bank_comp/(a.spec.limit_g-1.)-(gentle?.6:landing?.35:.183)*f.q_rad_s,
+            std::max(-1.,std::min(0.,hold)-std::min(.51,(1.-lightest)/(1.+a.spec.push_limit()))),.73);
         // The ailerons make the turn. A bootful of rudder would roll a swept
         // wing on past the bank that was asked for.
         // Coming home the slip is taken out with the feet. They ease off
         // with the power that called for them.
-        if(flare)task.footing*=std::exp(-1.2*dt);
-        if(homing)task.footing=std::clamp(task.footing+dt*.03*std::clamp(f.beta_deg,-4.,4.),-.7,.7);
-        axes.yaw=clamp_command(.007*std::clamp(turn,-20.,20.)-.57*f.r_rad_s+task.footing);
+        // An engine that still pulls on one side keeps the foot down.
+        const bool lopsided=homing && missing_engine;
+        const double pedal=lopsided?1.:.7;
+        if(flare && !lopsided)task.footing*=std::exp(-1.2*dt);
+        if(homing)task.footing=std::clamp(task.footing+dt*(lopsided?.06:.03)*std::clamp(f.beta_deg,-4.,4.),-pedal,pedal);
+        axes.yaw=clamp_command(.007*std::clamp(turn,-20.,20.)-.57*f.r_rad_s+task.footing+(lopsided?.05*f.beta_deg:0.));
     }
     if(slow && !cmd.gear_down) axes.pitch=std::min(axes.pitch,-.086);
     if(f.wow) {
@@ -567,27 +613,42 @@ void World::decide(AircraftSlot& a){
                               .06*std::max(0.,f.alpha_deg-a.spec.critical_aoa_deg+4.5),-.51,.85);
         axes.yaw=gun_track?clamp_command(.052*gun_az_deg):0.;
     }
-    int pulling=0,waiting=0;
+    int waiting=0;
     for(int i=0;i<a.spec.engine_count;++i){
-        pulling+=f.engines[i].running;
         waiting+=cmd.run[i] && !f.engines[i].running && a.systems.state().engines[i].stage!=EngineStage::failed && a.systems.state().engines[i].blocked!=Inhibit::damaged;
     }
-    double demand=std::clamp(cruise+.014*speed_error+climb*.0085,.045,1.);
+    // The power for each part of the way home is found by watching how the
+    // speed changes. Flaps, gear and the glide path all change it. The speed
+    // may settle at up to 0.08 g, so none of a long slowing down is stored up.
+    // In the flare the speed is meant to fall.
+    if(!homing)task.set_power=0.;
+    const double asked=cruise+.014*speed_error+climb*.0085+task.set_power;
+    if(homing && !flare){
+        const double wanted=std::clamp(.05*speed_error,-.8,.8)+slowing;
+        if(wanted>0.?asked<1.:asked>.045)
+            task.set_power=std::clamp(task.set_power+dt*.05*std::clamp(wanted,-1.,1.),-.6,.6);
+    }
+    double demand=std::clamp(asked,.045,1.);
     // Not harder than the crew and a shallow wing tank take. The fuel of a
-    // part-empty one runs forward and leaves the pickups.
+    // part-empty one runs forward and leaves the pickups. It feels the
+    // pull along the body, a nose held down counts like a loss of speed.
     if(gentle && !f.wow)demand=std::min(1.,demand+2.5*std::max(0.,f.acceleration.z/gravity-.08));
     // An engine that has run dry lights again only with its lever at idle.
     // With others still pulling the pilot waits for height to do it.
-    if(!f.wow && waiting && f.fuel_kg>1. && (!pulling || (f.agl_m>1500. && f.cas_mps>110.)))demand=0.;
+    if(!f.wow && waiting && f.fuel_kg>1. && (!running || (f.agl_m>1500. && f.cas_mps>110.)))demand=0.;
     axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
     // Whatever slows the aircraft is put away again once it is not wanted.
     // On the ground the brakes follow the wheel brakes.
     if(f.wow)cmd.speed_brake=cmd.brake>.5?.72:0.;
     else{
         const bool lining=!f.wow && task.circuit==TaskState::Circuit::line && task.behavior==std::string_view("return");
-        if(speed_error<(gentle?-15.:lining?-10.:-25.) && f.acceleration.z<(gentle?.06:.3)*gravity)cmd.speed_brake=.72;
-        else if(speed_error> -8.)cmd.speed_brake=0.;
-        if(f.acceleration.z>(gentle?.12:.4)*gravity)cmd.speed_brake=std::max(0.,cmd.speed_brake-.5*dt);
+        // On the slope a few m/s too many matter. The brakes are in again
+        // for the flare, where they would spill the lift that ends the descent.
+        // They come out once the power is off and never work against it.
+        if(flare || axes.throttle>.4)cmd.speed_brake=0.;
+        else if(axes.throttle<.25 && speed_error<(landing?-8.:gentle?-15.:lining?-10.:-25.) && slowing<(gentle?.06:.3)*gravity)cmd.speed_brake=.72;
+        else if(speed_error>(landing?-3.:-8.))cmd.speed_brake=0.;
+        if(slowing>(gentle?.12:.4)*gravity)cmd.speed_brake=std::max(0.,cmd.speed_brake-.5*dt);
     }
     if(!landing && !f.wow && f.agl_m>120.){cmd.gear_down=false;cmd.flaps=0.;}
     if(f.wow && cmd.brake>.5)axes.throttle=0;

@@ -200,8 +200,7 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);
         const double section_torque=cut?cut->torsion_nm:a.aero.twist_torque_nm[i];
         const double torque=-sweep_*target/span_*.91
-           + section_torque/(torsional_stiffness_*stiffness)
-           + .008*a.flaps*q/21000.;
+           + section_torque/(torsional_stiffness_*stiffness);
         sample.bend_m=settle(spar.primary,target,hz,damping);
         sample.second_m=settle(spar.secondary,std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
         sample.twist_rad=settle(spar.torsion,std::clamp(torque,-.057,.057),hz*2.41,.137);

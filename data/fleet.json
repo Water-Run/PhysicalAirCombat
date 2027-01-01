@@ -31,7 +31,7 @@
       0.628,
       1.855
     ],
-    "full_flap_deg": 35,
+    "full_flap_deg": 20,
     "critical_aoa_deg": 22,
     "limit_g": 9,
     "lift": [
@@ -196,6 +196,11 @@
     "sweep_delta": 0.0,
     "reference_compression_m": 0.254,
     "box_height_m": 1.64,
+    "flap_lift": {
+      "clean": 1.31,
+      "peak": 1.411,
+      "gain": 0.083
+    },
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -320,7 +325,7 @@
       0.795,
       1.82
     ],
-    "full_flap_deg": 40,
+    "full_flap_deg": 20,
     "critical_aoa_deg": 17.5,
     "limit_g": 7.33,
     "lift": [
@@ -493,6 +498,11 @@
     "sweep_delta": 0.0,
     "reference_compression_m": 0.25,
     "box_height_m": 1.57,
+    "flap_lift": {
+      "clean": 1.103,
+      "peak": 1.176,
+      "gain": 0.096
+    },
     "service": {
       "hours": 4000,
       "estimated": false,
@@ -786,6 +796,11 @@
     "sweep_delta": 0.0,
     "reference_compression_m": 0.31,
     "box_height_m": 2.07,
+    "flap_lift": {
+      "clean": 1.42,
+      "peak": 1.798,
+      "gain": 0.47
+    },
     "service": {
       "hours": 2500,
       "estimated": false,
@@ -1009,7 +1024,7 @@
       }
     ],
     "speed": 221.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 50,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -1151,6 +1166,11 @@
     ],
     "reference_compression_m": 0.456,
     "box_height_m": 3.61,
+    "flap_lift": {
+      "clean": 1.48,
+      "peak": 2.632,
+      "gain": 0.871
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -1313,7 +1333,7 @@
       }
     ],
     "speed": 223.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -1456,6 +1476,11 @@
     "navigation_only": true,
     "reference_compression_m": 0.418,
     "box_height_m": 3.35,
+    "flap_lift": {
+      "clean": 1.51,
+      "peak": 2.989,
+      "gain": 0.945
+    },
     "service": {
       "hours": 66000,
       "estimated": true,
@@ -1675,7 +1700,7 @@
       }
     ],
     "speed": 237.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 30,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -1817,6 +1842,11 @@
     ],
     "reference_compression_m": 0.542,
     "box_height_m": 5.15,
+    "flap_lift": {
+      "clean": 1.54,
+      "peak": 2.861,
+      "gain": 0.796
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -1978,7 +2008,7 @@
       }
     ],
     "speed": 221.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -2124,6 +2154,11 @@
       0.43,
       0.4699
     ],
+    "flap_lift": {
+      "clean": 1.58,
+      "peak": 2.985,
+      "gain": 0.908
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -2317,7 +2352,7 @@
       }
     ],
     "speed": 226.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 32,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -2459,6 +2494,11 @@
     ],
     "reference_compression_m": 0.57,
     "box_height_m": 4.72,
+    "flap_lift": {
+      "clean": 1.51,
+      "peak": 2.842,
+      "gain": 0.876
+    },
     "service": {
       "hours": 80000,
       "estimated": true,
@@ -2658,7 +2698,7 @@
       }
     ],
     "speed": 145.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 36,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -2800,6 +2840,11 @@
     ],
     "reference_compression_m": 0.414,
     "box_height_m": 2.81,
+    "flap_lift": {
+      "clean": 1.69,
+      "peak": 2.658,
+      "gain": 1.24
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -2945,7 +2990,7 @@
       }
     ],
     "speed": 211.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 45,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -3087,6 +3132,11 @@
     ],
     "reference_compression_m": 0.263,
     "box_height_m": 1.72,
+    "flap_lift": {
+      "clean": 1.31,
+      "peak": 1.625,
+      "gain": 0.513
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3232,7 +3282,7 @@
       }
     ],
     "speed": 248.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 45,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -3374,6 +3424,11 @@
     ],
     "reference_compression_m": 0.256,
     "box_height_m": 1.66,
+    "flap_lift": {
+      "clean": 1.08,
+      "peak": 1.665,
+      "gain": 0.362
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3519,7 +3574,7 @@
       }
     ],
     "speed": 232.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 34.5,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -3661,6 +3716,11 @@
     ],
     "reference_compression_m": 0.324,
     "box_height_m": 2.17,
+    "flap_lift": {
+      "clean": 1.29,
+      "peak": 1.99,
+      "gain": 0.576
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -3822,7 +3882,7 @@
       }
     ],
     "speed": 234.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 37.5,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -3964,6 +4024,11 @@
     ],
     "reference_compression_m": 0.373,
     "box_height_m": 2.13,
+    "flap_lift": {
+      "clean": 1.42,
+      "peak": 2.552,
+      "gain": 0.888
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -4125,7 +4190,7 @@
       }
     ],
     "speed": 254.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 30,
     "roll_power": 0.085,
     "pitch_power": 0.312,
     "yaw_power": 0.059,
@@ -4299,6 +4364,11 @@
       0.333,
       0.0
     ],
+    "flap_lift": {
+      "clean": 1.51,
+      "peak": 1.707,
+      "gain": 0.276
+    },
     "service": {
       "hours": 8000,
       "estimated": false,
@@ -4492,7 +4562,7 @@
       }
     ],
     "speed": 243.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 20,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -4634,6 +4704,11 @@
     ],
     "reference_compression_m": 0.261,
     "box_height_m": 1.73,
+    "flap_lift": {
+      "clean": 1.52,
+      "peak": 1.677,
+      "gain": 0.196
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -4796,7 +4871,7 @@
       }
     ],
     "speed": 239.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 35,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -4938,6 +5013,11 @@
     ],
     "reference_compression_m": 0.28,
     "box_height_m": 1.89,
+    "flap_lift": {
+      "clean": 1.57,
+      "peak": 2.035,
+      "gain": 0.571
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -5099,7 +5179,7 @@
       }
     ],
     "speed": 234.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 30,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -5241,6 +5321,11 @@
     ],
     "reference_compression_m": 0.272,
     "box_height_m": 1.94,
+    "flap_lift": {
+      "clean": 1.38,
+      "peak": 1.545,
+      "gain": 0.264
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -5402,7 +5487,7 @@
       }
     ],
     "speed": 212.0,
-    "full_flap_deg": 25.0,
+    "full_flap_deg": 20,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -5544,6 +5629,11 @@
     ],
     "reference_compression_m": 0.253,
     "box_height_m": 1.596,
+    "flap_lift": {
+      "clean": 1.29,
+      "peak": 1.434,
+      "gain": 0.237
+    },
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -5714,7 +5804,7 @@
       }
     ],
     "speed": 185.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 40,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -5856,6 +5946,11 @@
     ],
     "reference_compression_m": 0.302,
     "box_height_m": 1.96,
+    "flap_lift": {
+      "clean": 1.58,
+      "peak": 2.384,
+      "gain": 0.864
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -6002,7 +6097,7 @@
       }
     ],
     "speed": 205.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 50,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -6144,6 +6239,11 @@
     ],
     "reference_compression_m": 0.26,
     "box_height_m": 2.14,
+    "flap_lift": {
+      "clean": 1.4,
+      "peak": 1.809,
+      "gain": 0.727
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -6305,7 +6405,7 @@
       }
     ],
     "speed": 151.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 20,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -6447,6 +6547,11 @@
     ],
     "reference_compression_m": 0.3195,
     "box_height_m": 1.72,
+    "flap_lift": {
+      "clean": 1.68,
+      "peak": 1.989,
+      "gain": 0.589
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -6736,7 +6841,7 @@
       }
     ],
     "speed": 124.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 30,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -6878,6 +6983,11 @@
     ],
     "reference_compression_m": 0.476,
     "box_height_m": 4.42,
+    "flap_lift": {
+      "clean": 1.61,
+      "peak": 2.361,
+      "gain": 1.062
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -7103,7 +7213,7 @@
       }
     ],
     "speed": 208.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 35,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -7245,6 +7355,11 @@
     ],
     "reference_compression_m": 0.418,
     "box_height_m": 3.04,
+    "flap_lift": {
+      "clean": 1.35,
+      "peak": 2.153,
+      "gain": 0.957
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -7502,7 +7617,7 @@
       }
     ],
     "speed": 217.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 35,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -7667,6 +7782,11 @@
     "navigation_only": true,
     "reference_compression_m": 0.437,
     "box_height_m": 3.41,
+    "flap_lift": {
+      "clean": 1.46,
+      "peak": 2.103,
+      "gain": 0.794
+    },
     "service": {
       "hours": 27701,
       "estimated": true,
@@ -7941,7 +8061,7 @@
       }
     ],
     "speed": 224.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -8083,6 +8203,11 @@
     ],
     "reference_compression_m": 0.4797,
     "box_height_m": 4.13,
+    "flap_lift": {
+      "clean": 1.37,
+      "peak": 2.536,
+      "gain": 0.789
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -8228,7 +8353,7 @@
       }
     ],
     "speed": 164.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 35,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -8370,6 +8495,11 @@
     ],
     "reference_compression_m": 0.304,
     "box_height_m": 1.31,
+    "flap_lift": {
+      "clean": 1.5,
+      "peak": 1.733,
+      "gain": 0.55
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -8674,6 +8804,11 @@
     ],
     "reference_compression_m": 0.398,
     "box_height_m": 2.362,
+    "flap_lift": {
+      "clean": 1.23,
+      "peak": 1.23,
+      "gain": 0.0
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -8977,6 +9112,11 @@
     ],
     "reference_compression_m": 0.334,
     "box_height_m": 1.94,
+    "flap_lift": {
+      "clean": 1.19,
+      "peak": 1.19,
+      "gain": 0.0
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -9122,7 +9262,7 @@
       }
     ],
     "speed": 241.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 45,
     "roll_power": 0.075,
     "pitch_power": 0.22,
     "yaw_power": 0.044,
@@ -9264,6 +9404,11 @@
     ],
     "reference_compression_m": 0.254,
     "box_height_m": 1.58,
+    "flap_lift": {
+      "clean": 1.21,
+      "peak": 1.368,
+      "gain": 0.242
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -9447,7 +9592,7 @@
       }
     ],
     "speed": 248.0,
-    "full_flap_deg": 45.0,
+    "full_flap_deg": 45,
     "roll_power": 0.069,
     "pitch_power": 0.254,
     "yaw_power": 0.051,
@@ -9626,6 +9771,11 @@
     "pressure_volume_m3": 1.824,
     "reference_compression_m": 0.334,
     "box_height_m": 2.085884,
+    "flap_lift": {
+      "clean": 1.213,
+      "peak": 1.298,
+      "gain": 0.122
+    },
     "service": {
       "hours": 2300,
       "estimated": false,
@@ -9823,7 +9973,7 @@
       }
     ],
     "speed": 248.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 35,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -9965,6 +10115,11 @@
     ],
     "reference_compression_m": 0.276,
     "box_height_m": 2.323,
+    "flap_lift": {
+      "clean": 1.57,
+      "peak": 1.74,
+      "gain": 0.227
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10110,7 +10265,7 @@
       }
     ],
     "speed": 245.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 50,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -10252,6 +10407,11 @@
     ],
     "reference_compression_m": 0.265,
     "box_height_m": 1.79,
+    "flap_lift": {
+      "clean": 1.38,
+      "peak": 1.998,
+      "gain": 0.824
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10413,7 +10573,7 @@
       }
     ],
     "speed": 268.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -10555,6 +10715,11 @@
     ],
     "reference_compression_m": 0.282,
     "box_height_m": 2.32,
+    "flap_lift": {
+      "clean": 1.19,
+      "peak": 1.325,
+      "gain": 0.211
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -10716,7 +10881,7 @@
       }
     ],
     "speed": 266.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 30,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -10858,6 +11023,11 @@
     ],
     "reference_compression_m": 0.285,
     "box_height_m": 2.38,
+    "flap_lift": {
+      "clean": 1.29,
+      "peak": 1.448,
+      "gain": 0.243
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -11003,7 +11173,7 @@
       }
     ],
     "speed": 223.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 50,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -11145,6 +11315,11 @@
     ],
     "reference_compression_m": 0.32,
     "box_height_m": 1.758,
+    "flap_lift": {
+      "clean": 1.37,
+      "peak": 1.992,
+      "gain": 0.876
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -11307,7 +11482,7 @@
       }
     ],
     "speed": 252.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -11449,6 +11624,11 @@
     ],
     "reference_compression_m": 0.267,
     "box_height_m": 2.19,
+    "flap_lift": {
+      "clean": 1.54,
+      "peak": 1.738,
+      "gain": 0.307
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -11784,6 +11964,11 @@
     ],
     "reference_compression_m": 0.483,
     "box_height_m": 5.47,
+    "flap_lift": {
+      "clean": 1.09,
+      "peak": 1.09,
+      "gain": 0.0
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -11977,7 +12162,7 @@
       }
     ],
     "speed": 201.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 30,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -12119,6 +12304,11 @@
     ],
     "reference_compression_m": 0.48,
     "box_height_m": 5.2,
+    "flap_lift": {
+      "clean": 1.53,
+      "peak": 2.293,
+      "gain": 0.997
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -12280,7 +12470,7 @@
       }
     ],
     "speed": 241.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 35,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -12422,6 +12612,11 @@
     ],
     "reference_compression_m": 0.425,
     "box_height_m": 3.62,
+    "flap_lift": {
+      "clean": 1.23,
+      "peak": 1.739,
+      "gain": 0.525
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -12583,7 +12778,7 @@
       }
     ],
     "speed": 236.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -12725,6 +12920,11 @@
     ],
     "reference_compression_m": 0.448,
     "box_height_m": 3.97,
+    "flap_lift": {
+      "clean": 1.41,
+      "peak": 2.671,
+      "gain": 0.869
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -13012,6 +13212,11 @@
     ],
     "reference_compression_m": 0.259,
     "box_height_m": 1.776,
+    "flap_lift": {
+      "clean": 1.43,
+      "peak": 1.43,
+      "gain": -0.01
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -13173,7 +13378,7 @@
       }
     ],
     "speed": 237.0,
-    "full_flap_deg": 22.0,
+    "full_flap_deg": 22,
     "roll_power": 0.083,
     "pitch_power": 0.283,
     "yaw_power": 0.052,
@@ -13335,6 +13540,11 @@
     ],
     "reference_compression_m": 0.252,
     "box_height_m": 1.689,
+    "flap_lift": {
+      "clean": 1.44,
+      "peak": 1.494,
+      "gain": 0.124
+    },
     "service": {
       "hours": 8000,
       "estimated": true,
@@ -13517,7 +13727,7 @@
       }
     ],
     "speed": 231.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.072,
     "pitch_power": 0.243,
     "yaw_power": 0.046,
@@ -13683,6 +13893,11 @@
     ],
     "reference_compression_m": 0.249,
     "box_height_m": 1.59,
+    "flap_lift": {
+      "clean": 1.292,
+      "peak": 1.404,
+      "gain": 0.139
+    },
     "service": {
       "hours": 3000,
       "estimated": true,
@@ -13855,7 +14070,7 @@
       }
     ],
     "speed": 245.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.22,
     "yaw_power": 0.044,
@@ -13997,6 +14212,11 @@
     ],
     "reference_compression_m": 0.268,
     "box_height_m": 1.965,
+    "flap_lift": {
+      "clean": 1.22,
+      "peak": 1.327,
+      "gain": 0.188
+    },
     "service": {
       "hours": 2000,
       "estimated": true,
@@ -14192,7 +14412,7 @@
       }
     ],
     "speed": 246.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 35,
     "roll_power": 0.075,
     "pitch_power": 0.22,
     "yaw_power": 0.044,
@@ -14334,6 +14554,11 @@
     ],
     "reference_compression_m": 0.265,
     "box_height_m": 1.893,
+    "flap_lift": {
+      "clean": 1.246,
+      "peak": 1.537,
+      "gain": 0.397
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -14479,7 +14704,7 @@
       }
     ],
     "speed": 239.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.092,
     "pitch_power": 0.296,
     "yaw_power": 0.051,
@@ -14649,6 +14874,11 @@
     ],
     "reference_compression_m": 0.26,
     "box_height_m": 1.94,
+    "flap_lift": {
+      "clean": 1.526,
+      "peak": 1.694,
+      "gain": 0.161
+    },
     "service": {
       "hours": 4000,
       "estimated": true,
@@ -14814,7 +15044,7 @@
       }
     ],
     "speed": 187.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 30,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -14956,6 +15186,11 @@
     ],
     "reference_compression_m": 0.242,
     "box_height_m": 1.331,
+    "flap_lift": {
+      "clean": 1.31,
+      "peak": 1.401,
+      "gain": 0.183
+    },
     "service": {
       "hours": 1800,
       "estimated": true,
@@ -15151,7 +15386,7 @@
       }
     ],
     "speed": 203.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -15293,6 +15528,11 @@
     ],
     "reference_compression_m": 0.282,
     "box_height_m": 1.678,
+    "flap_lift": {
+      "clean": 1.341,
+      "peak": 1.708,
+      "gain": 0.539
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -15454,7 +15694,7 @@
       }
     ],
     "speed": 232.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 40,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -15596,6 +15836,11 @@
     ],
     "reference_compression_m": 0.336,
     "box_height_m": 2.118,
+    "flap_lift": {
+      "clean": 1.372,
+      "peak": 1.703,
+      "gain": 0.534
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -15757,7 +16002,7 @@
       }
     ],
     "speed": 195.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 50,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -15899,6 +16144,11 @@
     ],
     "reference_compression_m": 0.33,
     "box_height_m": 2.318,
+    "flap_lift": {
+      "clean": 1.49,
+      "peak": 2.329,
+      "gain": 1.187
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -16060,7 +16310,7 @@
       }
     ],
     "speed": 213.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 35,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -16202,6 +16452,11 @@
     ],
     "reference_compression_m": 0.416,
     "box_height_m": 3.987,
+    "flap_lift": {
+      "clean": 1.384,
+      "peak": 2.127,
+      "gain": 0.833
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -16363,7 +16618,7 @@
       }
     ],
     "speed": 213.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 35,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -16506,6 +16761,11 @@
     "navigation_only": true,
     "reference_compression_m": 0.415,
     "box_height_m": 3.74,
+    "flap_lift": {
+      "clean": 1.384,
+      "peak": 1.714,
+      "gain": 0.419
+    },
     "service": {
       "hours": 8000,
       "estimated": true,
@@ -16738,7 +16998,7 @@
       }
     ],
     "speed": 128.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -16880,6 +17140,11 @@
     ],
     "reference_compression_m": 0.387,
     "box_height_m": 3.92,
+    "flap_lift": {
+      "clean": 1.59,
+      "peak": 2.379,
+      "gain": 1.073
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -17073,7 +17338,7 @@
       }
     ],
     "speed": 250.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 33,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -17215,6 +17480,11 @@
     ],
     "reference_compression_m": 0.584,
     "box_height_m": 5.86,
+    "flap_lift": {
+      "clean": 1.55,
+      "peak": 2.92,
+      "gain": 1.054
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -17376,7 +17646,7 @@
       }
     ],
     "speed": 225.0,
-    "full_flap_deg": 39,
+    "full_flap_deg": 40,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -17518,6 +17788,11 @@
     ],
     "reference_compression_m": 0.386,
     "box_height_m": 2.8,
+    "flap_lift": {
+      "clean": 1.45,
+      "peak": 2.879,
+      "gain": 0.942
+    },
     "plan": {
       "division": 4,
       "hinge": 0.741,
@@ -17663,7 +17938,7 @@
       }
     ],
     "speed": 243.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 20,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -17805,6 +18080,11 @@
     ],
     "reference_compression_m": 0.264,
     "box_height_m": 1.45,
+    "flap_lift": {
+      "clean": 1.52,
+      "peak": 1.684,
+      "gain": 0.207
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -17950,7 +18230,7 @@
       }
     ],
     "speed": 225.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -18092,6 +18372,11 @@
     ],
     "reference_compression_m": 0.32,
     "box_height_m": 1.85,
+    "flap_lift": {
+      "clean": 1.38,
+      "peak": 1.845,
+      "gain": 0.633
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18237,7 +18522,7 @@
       }
     ],
     "speed": 225.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -18379,6 +18664,11 @@
     ],
     "reference_compression_m": 0.32,
     "box_height_m": 1.85,
+    "flap_lift": {
+      "clean": 1.38,
+      "peak": 1.845,
+      "gain": 0.633
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18540,7 +18830,7 @@
       }
     ],
     "speed": 252.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 25,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -18682,6 +18972,11 @@
     ],
     "reference_compression_m": 0.267,
     "box_height_m": 2.19,
+    "flap_lift": {
+      "clean": 1.54,
+      "peak": 1.744,
+      "gain": 0.311
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -18843,7 +19138,7 @@
       }
     ],
     "speed": 245.0,
-    "full_flap_deg": 32,
+    "full_flap_deg": 45,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -18985,6 +19280,11 @@
     ],
     "reference_compression_m": 0.27,
     "box_height_m": 1.9,
+    "flap_lift": {
+      "clean": 1.55,
+      "peak": 2.032,
+      "gain": 0.569
+    },
     "plan": {
       "division": 3,
       "hinge": 0.741,
@@ -19165,7 +19465,7 @@
       }
     ],
     "speed": 241.67,
-    "full_flap_deg": 39,
+    "full_flap_deg": 45,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -19307,6 +19607,11 @@
     ],
     "reference_compression_m": 0.382,
     "box_height_m": 3.55,
+    "flap_lift": {
+      "clean": 1.46,
+      "peak": 2.281,
+      "gain": 0.647
+    },
     "service": {
       "hours": 23000,
       "estimated": true,
@@ -19523,7 +19828,7 @@
       }
     ],
     "speed": 242.0,
-    "full_flap_deg": 45.0,
+    "full_flap_deg": 45,
     "roll_power": 0.043,
     "pitch_power": 0.291,
     "yaw_power": 0.051,
@@ -19665,6 +19970,11 @@
     ],
     "reference_compression_m": 0.415,
     "box_height_m": 4.16,
+    "flap_lift": {
+      "clean": 1.454,
+      "peak": 2.38,
+      "gain": 0.795
+    },
     "service": {
       "hours": 30000,
       "estimated": true,
@@ -19877,7 +20187,7 @@
       }
     ],
     "speed": 250.0,
-    "full_flap_deg": 28.0,
+    "full_flap_deg": 28,
     "roll_power": 0.075,
     "pitch_power": 0.257,
     "yaw_power": 0.044,
@@ -20019,6 +20329,11 @@
     ],
     "reference_compression_m": 0.272,
     "box_height_m": 2.328,
+    "flap_lift": {
+      "clean": 1.215,
+      "peak": 1.28,
+      "gain": 0.118
+    },
     "service": {
       "hours": 4015,
       "estimated": true,
@@ -20382,6 +20697,11 @@
     ],
     "reference_compression_m": 0.264,
     "box_height_m": 2.157,
+    "flap_lift": {
+      "clean": 1.427,
+      "peak": 1.427,
+      "gain": -0.011
+    },
     "service": {
       "hours": 7500,
       "estimated": true,
@@ -20618,7 +20938,7 @@
       }
     ],
     "speed": 161.1111,
-    "full_flap_deg": 35.0,
+    "full_flap_deg": 35,
     "roll_power": 0.039,
     "pitch_power": 0.268,
     "yaw_power": 0.058,
@@ -20814,6 +21134,11 @@
     "pressure_volume_m3": 550,
     "reference_compression_m": 0.551,
     "box_height_m": 4.675,
+    "flap_lift": {
+      "clean": 1.649,
+      "peak": 2.347,
+      "gain": 0.852
+    },
     "service": {
       "hours": 8000,
       "estimated": true,

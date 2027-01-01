@@ -320,7 +320,14 @@ def generate(original,power):
         if name in STROKES:a["strut_stroke_m"]=STROKES[name]
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
     service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
+    devices=json.loads((DATA/"high-lift.json").read_text(encoding="utf8"))["types"]
+    # Written by tests/high_lift.cpp from the strip solution, for the editors.
+    polar=json.loads((DATA/"high-lift-polar.json").read_text(encoding="utf8"))
     for name,a in original.items():
+        a["flap_lift"]=polar[name]
+        # Elevons move to their own stops. Every other type takes its flap
+        # angle from the installed geometry.
+        if devices[name]["flap"]:a["full_flap_deg"]=devices[name]["flap"]["deg"]
         if name in service:a["service"]=service[name]
         a["plan"]=stations[name] if name in stations else planform(a)
         wing=a["plan"]

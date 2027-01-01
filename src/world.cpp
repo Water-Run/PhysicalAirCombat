@@ -25,7 +25,7 @@ AeroCondition balanced_air(const Start& start,const FlightState& flight){
     ElasticAirframe elastic(spec);
     auto shape=std::make_unique<Structure>(spec);
     shape->settle_wings(flight,controls,elastic,0.);
-    shape->initialize_trim(controls.pitch,systems.state().trim_incidence);
+    shape->initialize_trim(controls.pitch,systems.state().trim_incidence,controls.flaps);
     shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
     return controls.aero;
 }

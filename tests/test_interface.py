@@ -799,20 +799,46 @@ class Contract(unittest.TestCase):
                                start["state"]["fuel"] + moved - end["state"]["fuel"], delta=.025)
 
     def test_chingkuo_flaperon_differential(self):
-        def response(speed, roll):
+        def response(speed, roll, packets=25):
             self.sim.start(aircraft="F-CK-1A", weather=0, scenario=0, seed=82, physicsHz=480,
                            assist=False, airStart={"height": 1800, "speed": speed}, loadout=3)
-            for i in range(25):
+            for i in range(packets):
                 packet = self.sim.frame(12, axes={"roll": roll},
                                         buttons=[["flaps", 1]] if not i else [])
+            self.loaded = packet
             return packet["own"]["servos"], packet["own"]["angles"][0]
 
-        low, _ = response(105, 0.)
-        high, _ = response(229, 0.)
+        craft = json.loads((ROOT/"data/fleet.json").read_text("utf8"))["F-CK-1A"]
+        # The leading edge drive of src/sections.cpp. Its valve loop yields by
+        # the unbalanced hinge moment over twice inertia, damping and gain.
+        area, length = craft["area_m2"]*.043, craft["chord_m"]*.113
+        inertia = max(.069, craft["mass_empty_equipped_kg"]*.043*.104*length**2*.326)
+        stiffness = 2*inertia*53*51
+
+        def nose_moment(packet, side):
+            own = packet["own"]
+            wind = -.069*math.radians(packet["state"]["alpha"])
+            return own["qbar"]*area*length*.116*math.sin(own["servos"][side][2]-wind)
+
+        # The air holds the flaps back at the higher speed. That shows only
+        # once they have had the time to travel further.
+        low, _ = response(105, 0., 125)
+        slow = self.loaded
+        high, _ = response(229, 0., 125)
+        fast = self.loaded
+        self.assertEqual(slow["state"]["flaps"], fast["state"]["flaps"])
         for side in range(2):
             self.assertGreater(low[side][0], high[side][0] + .03)
             self.assertGreater(low[side][1], high[side][1] + .02)
-            self.assertLess(low[side][2], high[side][2] - .02)
+            # Both noses are told to droop fully. The drive is strong enough
+            # for either load, so they differ by no more than it yields.
+            # The reading has four decimals.
+            loads = [nose_moment(p, side) for p in (slow, fast)]
+            self.assertLess(max(map(abs, loads)), area*length*5120.*.5)
+            self.assertLess(low[side][2], -.2)
+            self.assertLessEqual(abs(low[side][2]-high[side][2]),
+                                 abs(loads[1]-loads[0])/stiffness+.0001)
+        low, _ = response(105, 0.)
         right, bank = response(105, .7)
         left, reverse = response(105, -.7)
         self.assertGreater(bank, 8.)
