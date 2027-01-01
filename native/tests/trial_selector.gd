@@ -181,6 +181,10 @@ func _manual(id:int)->void:
     check(first[1].any(func(cell:Array):return cell[1]=="战斗部总质量" and cell[2]==STORES.mass(row)),
         "handbook mass "+str(id))
     check(page.titles[1]==("展品说明" if id in [32,33,34] else "演示"),"moved exhibit")
+    check(page.titles.count("演示")==1,"missing demo "+str(id))
+    if id in [32,33,34]:
+        page.show_section(page.titles.find("演示"))
+        check(page.panel.has_node("ExhibitOrbit") and page.plate==null and not page.lab.enabled,"ground exhibit should only demonstrate geometry")
     page.free()
 
 func _run()->void:
@@ -206,7 +210,7 @@ func _run()->void:
         var defaults:=rows.filter(func(row):return row.kind==kind and row.default)
         if not check(defaults.size()==1,"missing or duplicate default "+kind):quit(2);return
         check(stores.preferred(3 if kind=="fragment" else 4,false)==int(defaults[0].id),"default metadata")
-    var config:={"aircraft":"F-20","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
+    var config:={"aircraft":"F-20","scenario":0,"runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
     var page:=_new_editor(stores,config)
     _native_matrix(page)
     for r in [[4,false,"fragment"],[14,false,"fragment"],[5,false,"rod"],[15,false,"rod"],
