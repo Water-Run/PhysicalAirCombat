@@ -115,8 +115,11 @@ static func transfer_note(event:Dictionary)->String:
         C.UI.text("末次受力"),event.lastTransferMs,C.UI.text("传播结束"),event.spreadMs]
 
 static func area(square_m:float)->String:
-    if square_m>=.1:return "%.3f m²"%square_m
-    return "%.1f cm²"%(square_m*10000.)
+    # The event and the skin state both store whole square millimetres.
+    # Keep 35 mm² as 0.35 cm² instead of rounding a tie in the host formatter.
+    var mm2:=roundi(square_m*1.e6)
+    if mm2>=100000:return "%.3f m²"%(roundi(mm2/1000.)*.001)
+    return ("%.1f cm²" if mm2%10==0 else "%.2f cm²")%(mm2*.01)
 
 static func _receiver(event:Dictionary)->int:
     return int(event.target if event.key in ["direct","proximity","inert_contact","inert_exit","ricochet"] else event.actor)
