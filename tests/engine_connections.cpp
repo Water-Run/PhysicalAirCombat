@@ -57,6 +57,9 @@ void topology(){
                 Vec end{};
                 for(const auto& run:frame->engine_runs())if(run.engine==i && run.fuel==fuel){
                     check(frame->part(run.carrier).active && run.section()>0.,"missing carrier");
+                    if(fuel)check(std::abs(run.section()*fuel_density_kg_m3*delivery_velocity_mps-
+                                           design_fuel_flow(a.units[i]))<1.e-9,
+                                  name+" fracture and delivery use different bores");
                     if(started)check((end-run.start).length()<1.e-8,"open service connection");
                     else if(!fuel)check((run.start-a.eye).length()<.82,"remote throttle quadrant");
                     started=true;end=run.end;

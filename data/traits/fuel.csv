@@ -13,7 +13,10 @@ F-5E,fuel,body_tank_litres,2562.7,l,published,T.O. 1F-5E-1（PDF 第54、56页�
 F-5E,fuel,mass_center_range_mac,,%,missing,,,
 MiG-29A,fuel,capacity_kg,3380,kg,fitted,模拟器手册英文第26页：DCS MiG-29A Early Access Manual EN,data/fleet.json#fuel_capacity_kg,"约 4,300-4,365 升"
 MiG-29A,fuel,tank_share,"[0.08018, 0.08018, 0.83963]",,fitted,GAF T.O. 1F-MIG29-1 第 1 节，第 1-40 至 1-41 页，图 1-18。每翼约 350 升沿用拟合,data/fuel-tanks.json#aircraft.MiG-29A.share,左翼、右翼、机身占内油的比例
-MiG-29A,fuel,feed_order,"[1, 1, 1]",,fitted,GAF T.O. 1F-MIG29-1 图 1-18、1-19 https://www.airwar.ru/other/manuals/%5Baviation%5D%20-%20%5Bmanuals%5D%20-%20MiG-29%20Flight%20Manual.pdf#page=56,data/fuel-tanks.json#aircraft.MiG-29A.order,三回路为等效同时供油。1、2、3、3A 间按开阀余量与装机转输路径流动
+MiG-29A,fuel,feed_order,"[1, 1, 1]",,fitted,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55,data/fuel-tanks.json#aircraft.MiG-29A.order,2 号供油箱优先填充。3 号箱另装隔膜蓄压器，存油含在机身余量里。
+MiG-29A,fuel,accumulator_capacity_l,40,l,published,https://ru.scribd.com/document/849569531/,data/body-feed.json#aircraft.MiG-29A.accumulator.capacity_l,3 号箱内蓄压器名义容积。实际液体质量由气侧压缩计算。
+MiG-29A,fuel,accumulator_air_feed_kpa,55,kPa,published,https://lektsia.com/4x8a22.html,data/body-feed.json#aircraft.MiG-29A.accumulator.air_feed_kpa,供气调定表压，气腔压缩按等效气弹簧计算。
+MiG-29A,fuel,accumulator_air_bore_mm,8,mm,published,https://lektsia.com/4x8a22.html,data/body-feed.json#aircraft.MiG-29A.accumulator.air_bore_mm,调压气源节流孔直径。
 MiG-29A,fuel,wing_tank_litres,,l,missing,,,1、2 号为软油箱，3 号为整体油箱，3A 在发动机旁，没有查到各箱容积
 MiG-29A,fuel,body_tank_litres,,l,missing,,,1、2 号为软油箱，3 号为整体油箱，3A 在发动机旁，没有查到各箱容积
 MiG-29A,fuel,mass_center_range_mac,,%,missing,,,
@@ -87,7 +90,7 @@ F-15C,fuel,body_tank_litres,4080.674,l,fitted,模拟器资料，非技令：http
 F-15C,fuel,mass_center_range_mac,,%,missing,,,
 F-16C,fuel,capacity_kg,3249.0,kg,unsourced,,data/fleet.json#rated_fuel_capacity_kg,
 F-16C,fuel,tank_share,"[0.35059, 0.35059, 0.29882]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.F-16C.share,左翼、右翼、机身占内油的比例
-F-16C,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-16C.order,左翼、右翼、机身。数字小的先用
+F-16C,fuel,feed_order,"[1, 1, 2]",,fitted,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107,data/fuel-tanks.json#aircraft.F-16C.order,左翼向后组转输，右翼向前组转输。两只供油箱正常时等量供油。装油顺序与舱界由近型资料拟合。
 F-16C,fuel,short_litres,561,l,fitted,可用空间减去登记内油,data/fuel-tanks.json#aircraft.F-16C.short,翼盒和机身里装不下的容积，待核对内油或外形
 F-16C,fuel,wing_tank_litres,,l,missing,,,
 F-16C,fuel,body_tank_litres,,l,missing,,,
@@ -100,7 +103,8 @@ F-14B,fuel,body_tank_litres,,l,missing,,,
 F-14B,fuel,mass_center_range_mac,,%,missing,,,
 F-4E,fuel,capacity_kg,6080.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 F-4E,fuel,tank_share,"[0.15449, 0.15449, 0.69101]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.F-4E.share,左翼、右翼、机身占内油的比例
-F-4E,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-4E.order,左翼、右翼、机身。数字小的先用
+F-4E,fuel,feed_order,"[1, 1, 1]",,fitted,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970,data/fuel-tanks.json#aircraft.F-4E.order,机身内先保留下部止回集油区，未单独拆开所有转输箱。
+F-4E,fuel,trap_lb,850,lb,fitted,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970,data/body-feed.json#aircraft.F-4E.trap_lb,机身内先保留下部止回集油区，未单独拆开所有转输箱。
 F-4E,fuel,wing_tank_litres,,l,missing,,,
 F-4E,fuel,body_tank_litres,,l,missing,,,
 F-4E,fuel,mass_center_range_mac,,%,missing,,,
@@ -112,7 +116,7 @@ F-5A,fuel,body_tank_litres,2206.895,l,fitted,Flight International 1964 年 12 �
 F-5A,fuel,mass_center_range_mac,,%,missing,,,
 A-7E,fuel,capacity_kg,4680.0,kg,unsourced,,data/fleet.json#rated_fuel_capacity_kg,
 A-7E,fuel,tank_share,"[0.24792, 0.24792, 0.50416]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.A-7E.share,左翼、右翼、机身占内油的比例
-A-7E,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.A-7E.order,左翼、右翼、机身。数字小的先用
+A-7E,fuel,feed_order,"[1, 1, 2]",,fitted,https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10,data/fuel-tanks.json#aircraft.A-7E.order,翼油先出。底部集油舱保留到最后，前中配对油囊各合并为一组。按同系列结构拟合。
 A-7E,fuel,short_litres,888,l,fitted,可用空间减去登记内油,data/fuel-tanks.json#aircraft.A-7E.short,翼盒和机身里装不下的容积，待核对内油或外形
 A-7E,fuel,wing_tank_litres,,l,missing,,,
 A-7E,fuel,body_tank_litres,,l,missing,,,
@@ -137,7 +141,8 @@ B-36J,fuel,body_tank_litres,,l,missing,,,
 B-36J,fuel,mass_center_range_mac,,%,missing,,,
 B-47E,fuel,capacity_kg,48200.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 B-47E,fuel,tank_share,"[0.15778, 0.15778, 0.68443]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.B-47E.share,左翼、右翼、机身占内油的比例
-B-47E,fuel,feed_order,"[1, 1, 2]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.B-47E.order,左翼、右翼、机身。数字小的先用
+B-47E,fuel,feed_order,"[1, 1, 2]",,fitted,https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83,data/fuel-tanks.json#aircraft.B-47E.order,三主箱并联，后箱保留配平量。按机组经验拟合，其他来源不足时可用。
+B-47E,fuel,aft_margin_lb,3000,lb,fitted,https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83,data/body-feed.json#aircraft.B-47E.aft_margin_lb,三主箱并联，后箱保留配平量。按机组经验拟合，其他来源不足时可用。
 B-47E,fuel,wing_tank_litres,,l,missing,,,
 B-47E,fuel,body_tank_litres,,l,missing,,,
 B-47E,fuel,mass_center_range_mac,,%,missing,,,
@@ -174,13 +179,13 @@ F-117A,fuel,body_tank_litres,,l,missing,,,
 F-117A,fuel,mass_center_range_mac,,%,missing,,,
 MiG-21bis,fuel,capacity_kg,2390.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,"论坛说法约 2,850-2,885 升，不足以作依据"
 MiG-21bis,fuel,tank_share,"[0.2, 0.2, 0.6]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.MiG-21bis.share,左翼、右翼、机身占内油的比例
-MiG-21bis,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.MiG-21bis.order,左翼、右翼、机身。数字小的先用
+MiG-21bis,fuel,feed_order,"[1, 1, 1]",,fitted,https://www.sgvavia.ru/forum/931-462-6,data/fuel-tanks.json#aircraft.MiG-21bis.order,3 号箱低位区先充填，近型资料只作布置参照。
 MiG-21bis,fuel,wing_tank_litres,,l,missing,,,
 MiG-21bis,fuel,body_tank_litres,,l,missing,,,
 MiG-21bis,fuel,mass_center_range_mac,,%,missing,,,
 Su-15TM,fuel,capacity_kg,5010.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 Su-15TM,fuel,tank_share,"[0.07885, 0.07885, 0.84229]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.Su-15TM.share,左翼、右翼、机身占内油的比例
-Su-15TM,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.Su-15TM.order,左翼、右翼、机身。数字小的先用
+Su-15TM,fuel,feed_order,"[1, 1, 1]",,fitted,data/tank-plans.json#Su-15TM,data/fuel-tanks.json#aircraft.Su-15TM.order,机身 2 号受油箱优先，按现有转输管路拟合。
 Su-15TM,fuel,wing_tank_litres,,l,missing,,,
 Su-15TM,fuel,body_tank_litres,,l,missing,,,
 Su-15TM,fuel,mass_center_range_mac,,%,missing,,,
@@ -253,13 +258,13 @@ Mirage-2000C,fuel,body_tank_litres,,l,missing,,,
 Mirage-2000C,fuel,mass_center_range_mac,,%,missing,,,
 F-CK-1A,fuel,capacity_kg,2580.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 F-CK-1A,fuel,tank_share,"[0.1015, 0.1015, 0.797]",,fitted,按双进气管、双供油舱和发动机套管的间隙分配，基础型未计入后期构型的保形油箱。,data/fuel-tanks.json#aircraft.F-CK-1A.share,左翼、右翼、机身占内油的比例
-F-CK-1A,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-CK-1A.order,左翼、右翼、机身。数字小的先用
+F-CK-1A,fuel,feed_order,"[1, 1, 1]",,fitted,data/tank-plans.json#F-CK-1A,data/fuel-tanks.json#aircraft.F-CK-1A.order,优先保留一对供油舱，实际阀门动作量未查到。
 F-CK-1A,fuel,wing_tank_litres,,l,missing,,,
 F-CK-1A,fuel,body_tank_litres,,l,missing,,,
 F-CK-1A,fuel,mass_center_range_mac,,%,missing,,,
 J-7G,fuel,capacity_kg,1926,kg,fitted,2004-12-15 歼7G型飞机的主要技术数据 https://news.sohu.com/20041215/n223502035.shtml,data/fleet.json#fuel_capacity_kg,"国内单炮构型二手参考值；另有 2,385 kg 记载，仅供对照，未获同批次油量表。"
 J-7G,fuel,tank_share,"[0.17441, 0.17441, 0.65118]",,fitted,2004-12-15 歼7G型飞机的主要技术数据 https://news.sohu.com/20041215/n223502035.shtml。分箱按机体空间拟合,data/fuel-tanks.json#aircraft.J-7G.share,左翼、右翼、机身占内油的比例
-J-7G,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-7G.order,左翼、右翼、机身。数字小的先用
+J-7G,fuel,feed_order,"[1, 1, 1]",,fitted,data/tank-plans.json#J-7G,data/fuel-tanks.json#aircraft.J-7G.order,共用选择器。高载时机身先用，降到一只 2 号箱容积时转翼油，再用机身余量。切换值按装机容积拟合。
 J-7G,fuel,wing_tank_litres,,l,missing,,,
 J-7G,fuel,body_tank_litres,,l,missing,,,
 J-7G,fuel,mass_center_range_mac,,%,missing,,,
@@ -283,7 +288,7 @@ J-10A,fuel,body_tank_litres,,l,missing,,,
 J-10A,fuel,mass_center_range_mac,,%,missing,,,
 J-12,fuel,capacity_kg,1111.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 J-12,fuel,tank_share,"[0.2, 0.2, 0.6]",,fitted,在进气道与收轮区上方保留背部油箱。按本机翼盒与实测安装空间拟合内油分配。,data/fuel-tanks.json#aircraft.J-12.share,左翼、右翼、机身占内油的比例
-J-12,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-12.order,左翼、右翼、机身。数字小的先用
+J-12,fuel,feed_order,"[1, 1, 1]",,fitted,data/tank-plans.json#J-12,data/fuel-tanks.json#aircraft.J-12.order,优先保留供油舱，两侧低点经止回口接到泵前。
 J-12,fuel,wing_tank_litres,,l,missing,,,
 J-12,fuel,body_tank_litres,,l,missing,,,
 J-12,fuel,mass_center_range_mac,,%,missing,,,
@@ -337,7 +342,7 @@ B737-200,fuel,body_tank_litres,,l,missing,,,
 B737-200,fuel,mass_center_range_mac,,%,missing,,,
 F-2A,fuel,capacity_kg,3710.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 F-2A,fuel,tank_share,"[0.23858, 0.23858, 0.52284]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.F-2A.share,左翼、右翼、机身占内油的比例
-F-2A,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-2A.order,左翼、右翼、机身。数字小的先用
+F-2A,fuel,feed_order,"[1, 1, 2]",,fitted,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3,data/fuel-tanks.json#aircraft.F-2A.order,左翼向后组转输，右翼向前组转输。两只供油箱正常时等量供油。装油顺序与舱界由近型资料拟合。
 F-2A,fuel,wing_tank_litres,,l,missing,,,
 F-2A,fuel,body_tank_litres,,l,missing,,,
 F-2A,fuel,mass_center_range_mac,,%,missing,,,
@@ -361,7 +366,7 @@ MiG-29M,fuel,body_tank_litres,,l,missing,,,
 MiG-29M,fuel,mass_center_range_mac,,%,missing,,,
 FA-18A,fuel,capacity_kg,4900.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 FA-18A,fuel,tank_share,"[0.12392, 0.12392, 0.75217]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.FA-18A.share,左翼、右翼、机身占内油的比例
-FA-18A,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.FA-18A.order,左翼、右翼、机身。数字小的先用
+FA-18A,fuel,feed_order,"[1, 1, 1]",,fitted,https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90,data/fuel-tanks.json#aircraft.FA-18A.order,1 和 4 号箱补充 2 和 3 号供油箱。保留共用总管近似。
 FA-18A,fuel,wing_tank_litres,,l,missing,,,
 FA-18A,fuel,body_tank_litres,,l,missing,,,
 FA-18A,fuel,mass_center_range_mac,,%,missing,,,
@@ -385,7 +390,7 @@ Lightning-F6,fuel,body_tank_litres,2432.1582,l,fitted,AP 101B-1003/5/6-15A 第 1
 Lightning-F6,fuel,mass_center_range_mac,,%,missing,,,
 Mirage-2000-5,fuel,capacity_kg,3160.0,kg,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,data/fleet.json#fuel_capacity_kg,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
 Mirage-2000-5,fuel,tank_share,"[0.165625, 0.165625, 0.66875]",,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,data/fuel-tanks.json#aircraft.Mirage-2000-5.share,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
-Mirage-2000-5,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.Mirage-2000-5.order,左翼、右翼、机身。数字小的先用
+Mirage-2000-5,fuel,feed_order,"[1, 1, 1]",,fitted,data/tank-plans.json#Mirage-2000-5,data/fuel-tanks.json#aircraft.Mirage-2000-5.order,优先保留机身供油囊，按拟合的阀门位置分组。
 Mirage-2000-5,fuel,wing_tank_litres,662.5,l,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
 Mirage-2000-5,fuel,body_tank_litres,2675,l,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
 Mirage-2000-5,fuel,mass_center_range_mac,,%,missing,,,

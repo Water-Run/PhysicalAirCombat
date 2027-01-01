@@ -177,6 +177,7 @@
     </engine>
     <engine file="D30KU154-II">
       <feed>0</feed>
+      <feed>1</feed>
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">

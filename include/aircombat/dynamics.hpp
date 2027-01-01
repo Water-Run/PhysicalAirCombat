@@ -18,8 +18,10 @@ inline constexpr int default_physics_hz = 120;
 inline constexpr int live_physics_hz = 540;
 inline constexpr int min_physics_hz = 30;
 inline constexpr int max_physics_hz = 720;
-extern int physics_hz;
-extern double fixed_dt;
+// A world advances on its owner thread. The job pool forwards both
+// values on dispatch: an input edge or contact may subdivide a tick.
+extern thread_local int physics_hz;
+extern thread_local double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
 inline constexpr int max_legs=7, max_tyres_per_leg=6;
@@ -196,6 +198,12 @@ struct Airframe {
     // Installed mass of one engine without its own weighed case. A share of
     // empty mass, not a manufacturer figure.
     double engine_mass() const {return .176*dry_mass/engine_count;}
+    // Single installations and the unpaired centre engine of a trijet
+    // may draw from either manifold. Paired engines, including tandem
+    // Avon installations, retain their independent supply sides.
+    bool shared_wing_feed(int engine)const{
+        return engine_count%2 && engine==engine_count-1 && std::abs(units[engine].point.x)<1.e-6;
+    }
 };
 
 const Airframe& airframe(std::string_view id);
@@ -276,6 +284,7 @@ struct FuelTanks {
         int order;      // 1 feeds first, equal numbers feed together
         Vec pump,bay;   // centre and half size of the bay around the pickup
         double volume_m3=0.;
+        double hold=0.; // protected mass as a fraction of this circuit's capacity
     };
     std::string_view model;
     std::array<Tank,3> tank;
@@ -345,6 +354,9 @@ struct Start {
     // Along the flight path, negative when full dry thrust cannot hold the
     // requested speed. Lift and pitch are balanced all the same.
     double unbalanced_mps2=0.;
+    // Specific force of a steady flight initial condition. An untrimmed
+    // launch has no such equilibrium and retains its specified loading.
+    std::optional<Vec> settled_gravity{};
 };
 
 struct EngineCommand {
@@ -374,6 +386,7 @@ struct Actuators {
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
     Vec fuel_shift{}; // displacement of the central circuit's fuel centroid (m)
+    std::array<Vec,2> wing_fuel_shift{}; // hydraulic redistribution in addition to the nominal loading
     bool fuel_measured=false;
     // One leg carries load while it is attached, its downlock is engaged and it
     // is fully down. Position runs from 0 stowed to 1 down. At -1 the leg moves
@@ -470,9 +483,12 @@ public:
     // Advance only a still-connected engine, using the residual body's
     // local air and tank inventory. Never advance a second rigid body.
     void residual_engine(int index,FlightState&,const Actuators&,Vec local_air,double density);
+    // After separation the station is fixed in the original material
+    // frame at the centroid of the fuel that left with the assembly.
     Vec tank_position(int index)const;
-    void release_tank(int index);
+    void release_tank(int index,std::optional<Vec> carried_at=std::nullopt);
     double refill(int tank,double requested_kg);
+    double transfer_fuel(int from,int to,double requested_kg);
     void release_engine(int index);
     void propeller_contact(int index,double rpm,std::array<double,2> rows);
     void impulse(Vec offset, Vec newton_seconds);

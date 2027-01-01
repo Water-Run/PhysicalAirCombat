@@ -188,6 +188,80 @@ void empty_wing_box(Terrain& terrain,int hz,double fill,int side){
              <<" deg, p "<<f.p_rad_s<<" rad/s, forward "<<a.velocity().dot(path)<<" m/s\n";
 }
 
+// Integrate the boxes independently of WingFeed::moment. The host cavity
+// must lose the insert's first moment, not just its volume. JSB already
+// carries the nominal arm of the inner/outer groups at the current load.
+Vec liquid_station(const WingFeed& w,const FuelTanks& layout,int side){
+    Vec first{},uniform[2]{};
+    double volume[2]{},mass=0.;
+    const auto geo=w.plan->cells();
+    for(std::size_t i=0;i<geo.size();++i){
+        const auto& box=geo[i];
+        Vec integrated=box.center*box.volume_m3;
+        if(box.recess>=0){
+            const auto& well=geo[box.recess];
+            integrated+=(box.center-well.center)*well.volume_m3;
+        }
+        if(!side)integrated.x=-integrated.x;
+        volume[box.auxiliary]+=box.volume_m3;
+        uniform[box.auxiliary]+=integrated;
+        first+=integrated*(w.cells[i].kg/box.volume_m3);
+        mass+=w.cells[i].kg;
+    }
+    if(mass<=1.e-7)return layout.tank[side].center;
+    const double outer=layout.auxiliary.mass(w.rated_kg,mass);
+    first-=uniform[0]*((mass-outer)/volume[0]);
+    if(volume[1]>0.)first-=uniform[1]*(outer/volume[1]);
+    return layout.tank[side].center+layout.wing_shift(side,w.rated_kg,mass)+first/mass-w.initial_offset;
+}
+
+void coupling_inventory(){
+    int trials=0;
+    for(const auto id:airframe_ids()){
+        const auto& spec=airframe(id);
+        const auto& layout=fuel_tanks(spec);
+        const double limit=layout.tank[1].share*spec.fuel_capacity_kg;
+        if(limit<=0.)continue;
+        for(int side:{0,1})for(double fill:{0.,.35,.75,1.}){
+            WingFeed initial;
+            for(auto& p:initial.pumps)p.open=true;
+            initial.fill(layout,limit,fill*limit);
+            initial.equilibrate(layout,side,{0.,-1.,0.});
+            initial.step(layout,side,{.2,-1.,.14},1.,1./120.);
+            const auto taps=initial.plan->pickups();
+            for(int mode:{0,1,2}){
+                // Shut all branches, open all, then isolate alternating
+                // branches after one metered withdrawal from the first.
+                auto line=initial;
+                for(std::size_t j=0;j<taps.size();++j)
+                    line.pumps[j].open=mode==1 || (mode==2 && j%2==0);
+                const int i=taps[0].cell;
+                const double paid=mode==2?.4*line.cells[i].riser_kg:0.;
+                line.pumps[0].rate_kg_s=paid*120.;
+                auto expected=line;
+                expected.cells[i].kg-=paid;
+                expected.cells[i].riser_kg-=paid;
+                const auto attached=liquid_station(expected,layout,side);
+                double spill=0.;
+                for(std::size_t j=0;j<taps.size();++j)if(line.pumps[j].open){
+                    auto& cell=expected.cells[taps[j].cell];
+                    spill+=cell.riser_kg;
+                    cell.kg-=cell.riser_kg;
+                }
+                const auto cut=line.uncouple(layout,side,initial.accounted_kg-paid);
+                check(std::abs(cut.discharge_kg-spill)<1.e-8,"open column debit");
+                check((cut.attached-attached).length()<1.e-7 &&
+                      (cut.carried-liquid_station(expected,layout,side)).length()<1.e-7,
+                      "wing first moment across separation");
+                check(line.cells[i].kg==initial.cells[i].kg && line.accounted_kg==initial.accounted_kg,
+                      "separation snapshot debited live tank");
+                ++trials;
+            }
+        }
+    }
+    std::cerr<<trials<<" mirrored wing inventory and coupling trials\n";
+}
+
 // Leave a small connected frame, so its liquid and its rib material
 // have different centres. The released sheet is another independent body.
 void retained_tank(Terrain& terrain,int side){
@@ -219,6 +293,7 @@ void retained_tank(Terrain& terrain,int side){
     check((a.frame().world(center)-Vec::between(a.geo(),sample.pos)).length()<.001 &&
           (sample.source_center+sample.tank_center-a.dynamics.tank_position(side)).length()<1.e-6,
           "wing tank and released assembly used different origins");
+    check(a.dynamics.refill(side,1.)==0.,"detached tank took fuel");
     w.step();
     check((a.flight.mass_center-first).length()<.001 && a.flight.tanks_kg[side]==0.,
           "JSB reclaimed an offset load or changed the CG twice");
@@ -444,6 +519,7 @@ int main(int argc,char** argv){
         }
         for(int hz:{360,480,540,720})for(int side:{0,1})residual_pressure(terrain,hz,side);
         material_paths(terrain);
+        coupling_inventory();
         for(int side:{0,1})retained_tank(terrain,side);
         for(double spin:{-.7,.7})spinning_release(spin);
         for(int hz:{120,540})for(double fill:{0.,.75})for(int side:{0,1})

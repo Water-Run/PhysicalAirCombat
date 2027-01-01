@@ -222,6 +222,45 @@ func inspect_airframe(id:String)->void:
             if key.y==i:owners.append(key.x)
         check(exists!=owners.is_empty(),id+" tank sections "+str(i))
         if not exists or owners.is_empty():continue
+        if i<2:
+            var retained:=0.
+            var litres:=0.
+            for port in tank.get("intakeCells",[]):
+                check(port.cell>=0 and port.cell<int(tank.wingCells),id+" receiver missing")
+                check(port.riserKg<=port.kg+.001 and port.riserKg<=port.riserCapacityKg+.00001,
+                    id+" riser volume counted twice")
+                check(port.wet>=0. and port.wet<=1. and port.dryS>=0.,id+" suction screen")
+                if id=="Lightning-F6":
+                    check(port.has("upperWet") and port.has("lowerWet") and
+                        is_equal_approx(float(port.wet),maxf(float(port.upperWet),float(port.lowerWet))),
+                        id+" opposed impellers")
+                retained+=float(port.kg)
+                litres+=float(port.litres)
+            if id=="B737-800":
+                check(tank.intakeCells.size()==2 and tank.intakeCells[0].cell!=tank.intakeCells[1].cell,
+                    id+" separate forward and aft pumps")
+            if id=="Lightning-F6":
+                check(tank.has("packValve") and tank.has("packLow") and tank.has("flapKg")
+                    and tank.feedTankKg<=tank.kg+.001,id+" pack and flap transfer")
+            check(litres>0. and absf(litres-float(tank.get("collectorLitres",0.)))<.01,
+                id+" wing collector volume")
+            check(absf(retained-float(tank.collector))<.01 and retained<=tank.kg+.01,
+                id+" wing collector inventory")
+            check(tank.has("panelFills") and not tank.panelFills.is_empty(),id+" rib inventory not sent")
+        else:
+            var line:=float(tank.get("supplyLineKg",-1.))
+            var reserve:Dictionary=tank.get("fuelAccumulator",{})
+            var stored:=float(reserve.get("kg",0.))
+            check(line>=0. and absf(stored+line-float(tank.collector))<.002,id+" hidden feed mass")
+            check((id=="MiG-29A")!=reserve.is_empty(),id+" wrong accumulator layout")
+            if not reserve.is_empty():
+                check(reserve.host=="3" and reserve.vesselL==40. and reserve.pressureKPa>=0.,id+" accumulator station")
+            var group_mass:=float(tank.get("rootKg",0.))
+            for group in tank.get("bodyGroups",[]):
+                group_mass+=float(group.kg)
+                var held:=float(group.pipeKg)+(stored if group.id==reserve.get("host","") else 0.)
+                check(absf(float(group.mobileKg)+held-float(group.kg))<.001,id+" charge in two places")
+            check(absf(group_mass-float(tank.kg))<.01,id+" manifold sum")
         var accounted:=float(tank.get("rootKg",0.))
         for volume in tank.get("chambers",[]):
             accounted+=float(volume.kg)
@@ -248,7 +287,7 @@ func inspect_airframe(id:String)->void:
             if item.chamber>=0:
                 check(tank.get("chambers",[]).size()>item.chamber,id+" missing chamber")
                 var chamber:Dictionary=tank.chambers[item.chamber]
-                actual=chamber.fill
+                actual=chamber.get("mobileFill",chamber.fill)
                 check(int(chamber.part)==item.part and chamber.litres>0.,id+" wrong chamber volume or carrier")
                 joined=chamber.has("surface")
                 if joined:check(is_equal_approx(plane.w,float(chamber.surface[3])),id+" surface mismatch")
@@ -261,7 +300,10 @@ func inspect_airframe(id:String)->void:
     for i in 3:
         for entry in view.mesh.tank_coats[i]:
             var reading:Dictionary=packet.state.tanks[i]
-            var value:float=reading.chambers[entry[2]].fill if entry[2]>=0 else reading.get("rootFill",reading.fill)
+            var value:float=reading.get("rootFill",reading.fill)
+            if entry[2]>=0:
+                var volume:Dictionary=reading.chambers[entry[2]]
+                value=volume.get("mobileFill",volume.fill)
             if entry[2]<=-2:
                 value=reading.panelFills[-2-int(entry[2])] if reading.has("panelFills") else reading.panelFill
             check(is_equal_approx(entry[0].get_shader_parameter("fuel_fraction"),value),id+" in-flight section")
@@ -283,7 +325,9 @@ func inspect_airframe(id:String)->void:
             if item.tank<0:continue
             var current:Dictionary=sample.state.tanks[item.tank]
             var expected:float=current.get("rootFill",current.get("fill",-1.))
-            if item.chamber>=0 and current.has("chambers"):expected=current.chambers[item.chamber].fill
+            if item.chamber>=0 and current.has("chambers"):
+                var chamber:Dictionary=current.chambers[item.chamber]
+                expected=chamber.get("mobileFill",chamber.fill)
             if item.chamber<=-2:
                 expected=current.panelFills[-2-int(item.chamber)] if current.has("panelFills") else current.get("panelFill",-1.)
             check(is_equal_approx(item.shade.get_shader_parameter("fuel_fraction"),expected),id+" seek")

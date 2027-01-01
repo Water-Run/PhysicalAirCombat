@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">43846.59465</izz>
     <emptywt unit="LBS">17636.98097</emptywt>
     <location name="CG" unit="IN">
-      <x>-0.9811023622</x>
+      <x>-1.048425197</x>
       <y>0</y>
-      <z>3.688582677</z>
+      <z>3.583464567</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>

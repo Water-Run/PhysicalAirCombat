@@ -169,6 +169,8 @@ AIM-9 系列历史见[美国空军系列资料](https://www.af.mil/About-Us/Fact
 
 ### 机翼、供油与液压联动
 
+翼内供油见[分格、液面与验收](wing-feed.md)。同一翼箱中，发动机、集油格和开孔共用一份油量。液体通过翼肋的方向取决于孔两端的压力与阀门，过载改变吸油口浸没程度，泵座和立管的存油由流动和实际消耗更新。翼箱供油舱的资料、模型里量得的几何容积和工程拟合分开记录。
+
 外翼舵面从铰线、局部弦长及存续面积计算气动铰矩，作动器输出受液压和机构行程约束。各翼段相对气流含滚转速度，局部极线与舵偏共同改变压力。把增量力矩交给 JSBSim 时移除相同来源的整翼副翼项和滚转阻尼项。沿用的尾身阻尼份额、翼盒厚度、后缘作用点及薄翼效率修正均为估计。翼盒扭转刚度按[薄壁闭口截面扭转理论](https://ocw.mit.edu/courses/2-082-ship-structural-analysis-design-13-122-spring-2003/ad91f0302bba1ce047679b774982f599_notes_14_twist_closed.pdf)积分，扭角回写气动与外形。滚转阻尼参考 [NACA 飞行试验](https://ntrs.nasa.gov/citations/19930091645)。[F-5E/F 公开手册](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/52-f-5-tiger-ii-northrop?download=111%3At-o-1f-5e-1-flight-manual-for-the-f-5e-f#page=83)记有收轮弹簧限位。F-5A 和 F-20 暂沿用这一族的估计行程，尚缺对应构型的实测操纵曲线。[NASA 收录的 F-20 控制系统说明](https://ntrs.nasa.gov/api/citations/19840014515/downloads/19840014515.pdf#page=17)可用于区分机械通路和数字增稳。
 
 用 `python tools/roll_trials.py <aircombat_host 动态库> --out roll.jsonl --full` 运行 72 组。记录本体系三轴角速度、法向过载、左右翼根弯矩、迎角、侧滑和完整度。固定键盘左滚输入 2.5 秒后回中，比较速度、挂载、辅助及步率。试验用于排查参数敏感性和数值稳定性，不作为型号飞行包线。

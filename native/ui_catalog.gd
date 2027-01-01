@@ -3,6 +3,11 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "供油管存油":["Feed line fuel","Carburant en conduite","Leitungsinhalt","供給管内の燃料","공급관 연료","Топливо в магистрали","Combustible en línea"],
+    "燃油蓄压器":["Fuel accumulator","Accumulateur de carburant","Kraftstoffspeicher","燃料蓄圧器","연료 축압기","Топливный аккумулятор","Acumulador de combustible"],
+    "蓄压器存油":["Accumulator fuel","Réserve de carburant","Kraftstoff im Speicher","蓄圧器内の燃料","축압기 연료","Топливо в аккумуляторе","Combustible acumulado"],
+    "隔膜气压":["Diaphragm gas pressure","Pression du gaz","Gasdruck am Speicher","膜のガス圧","격막 가스 압력","Давление газа","Presión del gas"],
+    "充放流量":["Charge / discharge","Débit net","Lade- und Entladestrom","充放流量","충방전 유량","Заряд и разряд","Carga y descarga"],
     "机炮余弹":["Rounds remaining","Obus restants","Restmunition","機関砲の残弾","기관포 잔탄","Остаток снарядов","Proyectiles restantes"],
     "弹丸总质量":["Total projectile mass","Masse totale des projectiles","Geschossmasse gesamt","弾体の総質量","탄체 총질량","Масса снарядов","Masa de proyectiles"],
     "晚于本构型":["Later version","Version ultérieure","Spätere Version","後の仕様","이후 사양","Поздняя версия","Versión posterior"],
@@ -15,6 +20,13 @@ const WORDS:={
     "拖动十字改变经过位置。橙点和部件做功随时间更新，青色弧段表示杆式样本。上方色条保留整次能量合计。":["Drag the cross to change the path. Orange contacts and work by part follow the clock. Teal arcs show rod samples. The top bar gives totals for the whole event.","Déplacez la croix pour modifier la trajectoire. Les points orange et le travail suivent le temps. Les arcs verts montrent les barreaux. La barre du haut donne le bilan final.","Kreuz verschieben, um die Bahn zu ändern. Orange Punkte und die Arbeit je Bauteil folgen der Zeit. Türkise Bögen zeigen Stäbe. Oben steht die Gesamtbilanz.","十字をドラッグして経路を変えます。橙色の点と各部の仕事は時刻に連動します。青緑の弧はロッドで、上の帯は全体の合計です。","십자선을 끌어 경로를 바꿉니다. 주황색 점과 부품별 일은 시간에 따라 바뀝니다. 청록색 호는 봉을, 위 막대는 전체 합계를 나타냅니다.","Перетащите крест для изменения пути. Оранжевые точки и работа на деталях следуют за временем. Бирюзовые дуги показывают стержни. Верхняя полоса даёт итог.","Arrastre la cruz para cambiar la trayectoria. Los puntos naranjas y el trabajo por pieza siguen el reloj. Los arcos turquesa representan las varillas. La barra superior indica el total."],
     "机炮弹种":["Gun ammunition","Munitions","Bordmunition","機関砲弾","기관포 탄종","Боекомплект","Munición"],
     "每组供弹单独选择模拟弹种。弹重、初速和备弹数不变。":["Choose the simulated round for each feed. Mass, muzzle speed and count stay fixed.","Choisissez la munition simulée de chaque alimentation. La masse, la vitesse initiale et la quantité restent fixes.","Munition je Zuführung wählen. Masse, Anfangsgeschwindigkeit und Vorrat bleiben gleich.","給弾系統ごとに模擬弾種を選びます。弾量、初速、弾数は変わりません。","급탄 계통마다 모의 탄종을 선택합니다. 질량, 초속, 탄수는 유지됩니다.","Выберите тип снаряда для каждой ленты. Масса, начальная скорость и количество сохраняются.","Elija la munición simulada de cada cinta. No cambian la masa, la velocidad inicial ni la cantidad."],
+    "集油格容积":["Collector volume","Volume du collecteur","Sammlervolumen","集合槽容積","집유칸 용적","Объём расходного отсека","Volumen del colector"],
+    "翼内分格数":["Wing compartments","Compartiments d’aile","Flügelkammern","翼内区画数","날개 구획 수","Отсеки крыла","Celdas del ala"],
+    "供油区折合容积":["Equivalent feed volume","Volume équivalent d’alimentation","Äquivalentes Speisevolumen","供給区画の換算容積","공급 구획 환산 용적","Расчётный объём расходных отсеков","Volumen equivalente de alimentación"],
+    "供油舱油量":["Feed tank fuel","Carburant des nourrices","Kraftstoff im Speisetank","供給タンク残量","공급 탱크 잔량","Топливо расходных баков","Combustible de alimentación"],
+    "连续露空":["Time uncovered","Temps à découvert","Zeit ohne Benetzung","露出継続時間","연속 노출 시간","Время вне топлива","Tiempo en seco"],
+    "吸油口浸没":["Pickup immersion","Immersion de la crépine","Eintauchtiefe","吸入口の浸漬率","흡입구 잠김 비율","Погружение заборника","Inmersión de la toma"],
+    "集油余量":["Collector fuel","Carburant du collecteur","Sammlerinhalt","集合槽残量","집유칸 잔량","Топливо в расходном отсеке","Combustible del colector"],
     "外段余油":["Outboard fuel","Carburant externe d’aile","Außentankinhalt","外翼残量","외측 탱크 잔량","Топливо внешней секции","Combustible exterior"],
     "外段可用容量":["Outboard capacity","Capacité extérieure","Äußere Kapazität","外翼使用可能量","외측 탱크 용량","Ёмкость внешней секции","Capacidad exterior"],
     "剖开油舱":["Cut away","Coupe","Schnitt","断面表示","단면 보기","Разрез","Sección"],

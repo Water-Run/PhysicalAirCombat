@@ -106,7 +106,14 @@ public:
     }
 private:
     template<class Job> void dispatch(unsigned active,unsigned last,Job& fn,bool dynamic=false){
-        for(unsigned i=0;i<active;++i)slots[i].post(fn);
+        // Reused workers may have served another session or another
+        // subdivision. Copy the actual interval, not just 1 / rate.
+        auto worker=[&fn,rate=physics_hz,interval=fixed_dt](unsigned index){
+            physics_hz=rate;
+            fixed_dt=interval;
+            fn(index);
+        };
+        for(unsigned i=0;i<active;++i)slots[i].post(worker);
         std::exception_ptr failure;
         try {for(unsigned i=active;i<=last;++i)fn(i);}
         catch(...){failure=std::current_exception();}

@@ -1,0 +1,158 @@
+aircraft,chamber,pieces,transfer_rank,outlets,screen_count,bore_radius_mm,pickup_y_m,accumulator_l,air_supply_kpa,basis
+F-20,FWD,1,0,,1,8.9349,-0.52276,,,installed mesh and pump
+F-20,AFT-3,1,0,AFT-1,1,7.047,0.36548,,,installed mesh and pump
+F-20,AFT-1,1,0,,1,11.571,-0.49236,,,installed mesh and pump
+F-20,AFT-4,1,0,AFT-2,1,5.713,0.34865,,,installed mesh and pump
+F-20,AFT-2,1,0,AFT-1,1,10.208,-0.44039,,,installed mesh and pump
+F-5E,BODY,91,0,,1,19.0,-0.4179,,,connected volume fit
+MiG-29A,1,1,0,2,1,6.786,-0.09728,,,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55
+MiG-29A,2,1,0,,2,8.9349,-0.12249 / 0.6095,,,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55
+MiG-29A,3,1,0,1,1,13.688,-0.13365,40,55,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55
+MiG-29A,3A-L,1,0,3,1,5.51,0.02092,,,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55
+MiG-29A,3A-R,1,0,3,1,5.51,0.02092,,,https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55
+B707-320B,BODY,4,0,,2,19.0,-1.6979,,,connected volume fit
+B737-800,CTR,1,0,,1,17.5305,-1.81019,,,installed mesh and pump
+B747-400,BODY,4,0,,2,19.0,-2.9839,,,connected volume fit
+A320-214,BODY,4,0,,2,19.0,-1.7129,,,connected volume fit
+A340-313,CTR,1,0,,1,17.5305,-2.32569,,,installed mesh and pump
+A340-313,TRIM-L,1,0,CTR,1,18.27,2.37707,,,installed mesh and pump
+A340-313,TRIM-R,1,0,CTR,1,18.27,2.37707,,,installed mesh and pump
+C-130H,none,0,,,0,,,,,no body account
+F-100D,BODY,25,0,,2,19.0,-0.7029,,,connected volume fit
+F-104G,BODY,34,0,,2,19.0,-0.5779,,,connected volume fit
+F-105D,BODY,22,0,,2,19.0,-0.8069,,,connected volume fit
+F-111F,BODY,46,0,,2,19.0,-0.9789,,,connected volume fit
+F-15C,1,1,0,FEED-L / FEED-R,1,13.253,-0.23502,,,installed mesh and pump
+F-15C,AUX,1,0,FEED-L / FEED-R,1,13.311,-0.26549,,,installed mesh and pump
+F-15C,FEED-L,1,0,,1,11.803,-0.2203,,,installed mesh and pump
+F-15C,FEED-R,1,0,,1,8.9349,-0.22199,,,installed mesh and pump
+F-16C,FWD,5,0,,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,AFT,5,0,,4,13.178,0.26328,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,F-2,5,1,FWD,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,F-1,5,2,F-2,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,A-1,8,1,AFT,4,13.178,0.26328,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-14B,BODY,7,0,,2,17.578,-0.78432,,,connected volume fit
+F-4E,1-SUMP,1,0,,2,19.0,-0.7189,,,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970
+F-4E,1,7,1,1-SUMP,2,19.0,-0.31109,,,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970
+F-4E,STORAGE,7,2,1,1,19.0,-0.7189,,,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970
+F-5A,DORSAL-FWD,1,0,CENTRE,1,9.831,0.36543,,,data/tank-plans.json#F-5A
+F-5A,CENTRE,1,0,,2,8.9349,-0.34649 / -0.31617,,,data/tank-plans.json#F-5A
+F-5A,DORSAL-AFT,1,0,AFT,1,8.932,0.29493,,,data/tank-plans.json#F-5A
+F-5A,AFT,1,0,,1,9.367,-0.28297,,,data/tank-plans.json#F-5A
+A-7E,FWD,5,1,SUMP,2,19.0,-0.4379,,,https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10
+A-7E,SUMP,1,0,,2,17.578,-0.71932,,,https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10
+A-7E,MID,13,1,SUMP,4,13.178,-0.44372,,,https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10
+A-7E,AFT,26,2,SUMP,4,13.178,-0.52372,,,https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10
+A-4E,BODY,16,0,,4,13.178,-0.46272,,,connected volume fit
+A-10A,BODY,5,0,,2,13.178,-0.63772,,,connected volume fit
+B-36J,none,0,,,0,,,,,no body account
+B-47E,FWD,4,0,,2,19.0,-1.1059,,,https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83
+B-47E,CENTRE,4,0,,2,19.0,-0.0659,,,https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83
+B-47E,AFT,4,0,,2,19.0,-1.1059,,,https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83
+B-52H,FWD,1,0,MID,1,21.75,0.31455,,,installed mesh and pump
+B-52H,CENTRE-WING,1,0,MID,1,15.602,0.25234,,,installed mesh and pump
+B-52H,MID,1,0,,1,17.5305,0.25209,,,installed mesh and pump
+B-52H,AFT,1,0,MID,1,21.75,0.26472,,,installed mesh and pump
+B-1B,BODY,13,0,,2,19.0,-1.5429,,,connected volume fit
+U-2S,BODY,30,0,,2,19.0,-0.6879,,,connected volume fit
+SR-71A,BODY,21,0,,1,19.0,-1.1879,,,connected volume fit
+F-117A,BODY,32,0,,2,19.0,-1.2579,,,connected volume fit
+MiG-21bis,FWD,2,1,3,4,19.0,-0.2279,,,https://www.sgvavia.ru/forum/931-462-6
+MiG-21bis,3,2,0,,4,19.0,-0.5079,,,https://www.sgvavia.ru/forum/931-462-6
+MiG-21bis,UPPER,3,1,3,4,17.578,0.29068,,,https://www.sgvavia.ru/forum/931-462-6
+MiG-21bis,AFT,20,1,3,4,19.0,-0.5079,,,https://www.sgvavia.ru/forum/931-462-6
+Su-15TM,1,1,0,2,1,15.776,-0.70112,,,data/tank-plans.json#Su-15TM
+Su-15TM,2,1,0,,1,8.9349,-0.70262,,,data/tank-plans.json#Su-15TM
+Su-15TM,3,1,0,2,1,14.674,-0.69709,,,data/tank-plans.json#Su-15TM
+Su-27S,BODY,25,0,,2,17.578,-0.77232,,,connected volume fit
+MiG-23MLD,BODY,37,0,,2,17.578,-0.71832,,,connected volume fit
+MiG-25PD,BODY,27,0,,2,13.178,-1.05372,,,connected volume fit
+MiG-31B,BODY,45,0,,2,13.178,-1.08372,,,connected volume fit
+MiG-27K,BODY,42,0,,2,17.578,-0.70632,,,connected volume fit
+MiG-35S,BODY,29,0,,1,13.178,-0.68372,,,connected volume fit
+Tu-144D,none,0,,,0,,,,,no body account
+Tu-95MS,BODY,16,0,,1,19.0,-1.1139,,,connected volume fit
+Tu-22K,BODY,15,0,,2,19.0,-1.3139,,,connected volume fit
+Tu-22M3,BODY,15,0,,1,19.0,-1.1159,,,connected volume fit
+Mirage-2000C,BODY,27,0,,2,17.578,-0.60532,,,connected volume fit
+F-CK-1A,FWD,1,0,PAIR-L / PAIR-R,1,13.746,-0.47262,,,data/tank-plans.json#F-CK-1A
+F-CK-1A,PAIR-L,1,0,,1,9.222,-0.43685,,,data/tank-plans.json#F-CK-1A
+F-CK-1A,PAIR-R,1,0,,1,8.9349,-0.43627,,,data/tank-plans.json#F-CK-1A
+F-CK-1A,AFT,1,0,PAIR-L / PAIR-R,1,9.947,-0.38739,,,data/tank-plans.json#F-CK-1A
+J-7G,1,1,0,2,1,6.902,0.50324,,,data/tank-plans.json#J-7G
+J-7G,2A,1,0,2,1,6.931,-0.49897,,,data/tank-plans.json#J-7G
+J-7G,2,1,0,,2,8.9349,-0.50221 / -0.49442,,,data/tank-plans.json#J-7G
+J-7G,3,1,0,2,1,8.874,-0.50466,,,data/tank-plans.json#J-7G
+J-7G,4,1,0,2,1,9.106,-0.49613,,,data/tank-plans.json#J-7G
+J-7G,5,1,0,2,1,8.758,-0.48841,,,data/tank-plans.json#J-7G
+J-8I,FWD,1,0,FEED,1,11.629,-0.60627,,,installed mesh and pump
+J-8I,1,1,0,FEED,1,12.789,-0.65838,,,installed mesh and pump
+J-8I,FEED,1,0,,1,8.9349,-0.67845,,,installed mesh and pump
+J-8I,SIDE-L,1,0,FEED,1,5.713,-0.63846,,,installed mesh and pump
+J-8I,SIDE-R,1,0,FEED,1,5.713,-0.63846,,,installed mesh and pump
+J-8I,AFT-L,1,0,FEED,1,8.236,-0.59083,,,installed mesh and pump
+J-8I,AFT-R,1,0,FEED,1,8.236,-0.59083,,,installed mesh and pump
+J-8II-PC,BODY,27,0,,1,19.0,-0.8439,,,connected volume fit
+J-10A,FWD,1,0,FEED,1,14.645,-0.67282,,,installed mesh and pump
+J-10A,FEED,1,0,,1,8.9349,-0.66354,,,installed mesh and pump
+J-10A,AFT,1,0,FEED,1,12.934,-0.64313,,,installed mesh and pump
+J-12,FWD-UPPER,1,0,FEED,1,4.089,0.2612,,,data/tank-plans.json#J-12
+J-12,FWD,1,0,FEED,1,5.742,-0.41794,,,data/tank-plans.json#J-12
+J-12,FEED,1,0,,4,8.9349,0.28647 / 0.28669,,,data/tank-plans.json#J-12
+J-12,REAR,1,0,FEED,1,3.422,0.396,,,data/tank-plans.json#J-12
+J-12,SPINE,1,0,FEED,1,5.51,0.49132,,,data/tank-plans.json#J-12
+Q-5A,BODY,23,0,,1,19.0,-0.6539,,,connected volume fit
+JH-7A,BODY,24,0,,1,19.0,-0.8249,,,connected volume fit
+H-5,BODY,3,0,,1,19.0,-0.6479,,,connected volume fit
+H-6K,BODY,14,0,,1,19.0,-1.3719,,,connected volume fit
+H-6N,FWD,1,0,2-L / 2-R,1,21.75,-1.02685,,,installed mesh and pump
+H-6N,1-L,1,0,2-L,1,19.314,-1.04499,,,installed mesh and pump
+H-6N,1-R,1,0,2-R,1,19.314,-1.04499,,,installed mesh and pump
+H-6N,2-L,1,0,,1,18.241,-1.04379,,,installed mesh and pump
+H-6N,2-R,1,0,,1,17.5305,-1.04104,,,installed mesh and pump
+H-6N,AFT,1,0,2-L / 2-R,1,21.402,-0.91983,,,installed mesh and pump
+SH-5,none,0,,,0,,,,,no body account
+A380-841,none,0,,,0,,,,,no body account
+B737-200,BODY,4,0,,2,19.0,-1.6979,,,connected volume fit
+F-2A,FWD,6,0,,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,AFT,7,0,,4,13.178,-0.26372,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,F-2,6,1,FWD,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,F-1,6,2,F-2,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,A-1,30,1,AFT,4,8.778,-0.30812,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+Su-17M4,BODY,10,0,,2,13.178,-0.64372,,,connected volume fit
+Su-22M4,BODY,10,0,,2,13.178,-0.64372,,,connected volume fit
+MiG-29M,BODY,23,0,,2,17.578,-0.63932,,,connected volume fit
+FA-18A,1,5,1,2 / 3,1,19.0,-0.6579,,,https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90
+FA-18A,2,5,0,,2,19.0,-0.6579,,,https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90
+FA-18A,3,8,0,,2,13.178,-0.10372,,,https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90
+FA-18A,4,7,1,2 / 3,1,19.0,-0.6979,,,https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90
+Trident-1E,CENTRE,1,0,,1,17.5305,-1.72558,,,installed mesh and pump
+Tu-154,4,1,0,1,1,21.75,-1.87208,,,installed mesh and pump
+Tu-154,1,1,0,,1,17.5305,-1.86665,,,installed mesh and pump
+Lightning-F6,FRONT,1,0,VENTRAL,1,7.888,-1.37801,,,installed mesh and pump
+Lightning-F6,VENTRAL,1,0,,1,8.9349,-1.58068,,,installed mesh and pump
+Lightning-F6,REAR,1,0,VENTRAL,1,12.905,-1.56649,,,installed mesh and pump
+Mirage-2000-5,FWD,1,0,FEED,1,7.859,0.00146,,,data/tank-plans.json#Mirage-2000-5
+Mirage-2000-5,MAIN,1,0,FEED,1,14.123,-0.71418,,,data/tank-plans.json#Mirage-2000-5
+Mirage-2000-5,FEED,1,0,,1,8.9349,-0.75532,,,data/tank-plans.json#Mirage-2000-5
+Mirage-2000-5,AFT,1,0,FEED,1,8.961,-0.68597,,,data/tank-plans.json#Mirage-2000-5
+An-22,1-L,1,0,4-L,1,10.237,2.4958,,,data/tank-plans.json#An-22
+An-22,1-R,1,0,4-R,1,10.237,2.4958,,,data/tank-plans.json#An-22
+An-22,2-L,1,0,4-L,1,10.585,2.43435,,,data/tank-plans.json#An-22
+An-22,2-R,1,0,4-R,1,10.585,2.43435,,,data/tank-plans.json#An-22
+An-22,3-L,1,0,4-L,1,11.02,2.38585,,,data/tank-plans.json#An-22
+An-22,3-R,1,0,4-R,1,11.02,2.38585,,,data/tank-plans.json#An-22
+An-22,4-L,1,0,,1,11.629,2.37403,,,data/tank-plans.json#An-22
+An-22,4-R,1,0,,1,17.5305,2.37046,,,data/tank-plans.json#An-22
+An-22,5-L,1,0,4-L,1,11.571,2.35597,,,data/tank-plans.json#An-22
+An-22,5-R,1,0,4-R,1,11.571,2.35597,,,data/tank-plans.json#An-22
+An-22,6-L,1,0,4-L,1,11.368,2.37637,,,data/tank-plans.json#An-22
+An-22,6-R,1,0,4-R,1,11.368,2.37637,,,data/tank-plans.json#An-22
+An-22,7-L,1,0,4-L,1,11.165,2.4273,,,data/tank-plans.json#An-22
+An-22,7-R,1,0,4-R,1,11.165,2.4273,,,data/tank-plans.json#An-22
+An-22,POD1-L,1,1,4-L,1,12.963,-2.497,,,data/tank-plans.json#An-22
+An-22,POD1-R,1,1,4-R,1,12.963,-2.497,,,data/tank-plans.json#An-22
+An-22,POD2-L,1,1,4-L,1,13.311,-2.49486,,,data/tank-plans.json#An-22
+An-22,POD2-R,1,1,4-R,1,13.311,-2.49486,,,data/tank-plans.json#An-22
+An-22,POD3-L,1,1,4-L,1,13.05,-2.48782,,,data/tank-plans.json#An-22
+An-22,POD3-R,1,1,4-R,1,13.05,-2.48782,,,data/tank-plans.json#An-22

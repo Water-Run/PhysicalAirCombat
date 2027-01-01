@@ -208,7 +208,9 @@ static func fuel_ink(coat:ShaderMaterial,reading:Dictionary,body:bool,chamber:=-
     var chambers:Array=reading.get("chambers",[])
     if chamber>=0 and chamber<chambers.size():
         plane=chambers[chamber].get("surface",[])
-        fill=float(chambers[chamber].get("fill",fill))
+        # A charged standpipe and accumulator contribute to the mass
+        # reading. The visible free surface only bounds the mobile pool.
+        fill=float(chambers[chamber].get("mobileFill",chambers[chamber].get("fill",fill)))
     elif chamber<=-2 and reading.has("panelFill"):
         fill=reading.panelFill
         var d:Array=reading.get("panelDown",[])

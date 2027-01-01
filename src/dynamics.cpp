@@ -34,8 +34,8 @@
 #include <stdexcept>
 
 namespace aircombat {
-int physics_hz = default_physics_hz;
-double fixed_dt = 1.0 / double(default_physics_hz);
+thread_local int physics_hz = default_physics_hz;
+thread_local double fixed_dt = 1.0 / double(default_physics_hz);
 void set_physics_hz(int hz) {
     physics_hz = std::clamp(hz, min_physics_hz, max_physics_hz);
     fixed_dt = 1.0 / double(physics_hz);
@@ -135,6 +135,7 @@ struct Dynamics::Impl {
     std::array<Shafts,max_engines> shafts{};
     std::array<rotor::Lubrication,max_engines> gallery{};
     std::array<bool,max_engines> released{};
+    std::array<std::optional<Vec>,3> released_tank{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
@@ -361,7 +362,7 @@ struct Dynamics::Impl {
             tank->SetContents(tank->GetCapacity() * level[i]);
             if(level[i]>1.e-7){
                 const auto& tanks=fuel_tanks(spec);
-                if((i==2 && (tanks.sequence.leading || tanks.receiver.share>0.)) || (i<2 && tanks.auxiliary.share>0.)){
+                if(i==2 || tanks.auxiliary.share>0.){
                     const auto cap=tank->GetCapacity()*pound,fuel=tank->GetContents()*pound;
                     const auto shift=i==2?tanks.initial_shift(cap,fuel):tanks.wing_shift(i,cap,fuel);
                     const auto at=(tanks.tank[i].center+shift/level[i])*(12./foot);
@@ -680,13 +681,13 @@ struct Dynamics::Impl {
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
             }
             const auto& tanks=fuel_tanks(*type);
-            if(i==2 || tanks.auxiliary.share>0.){
+            if(i==2 || tanks.tank[i].share>0.){
                 // FGTank interpolates between the fixed drain location and
                 // its full location by Contents/Capacity. The XML starts
                 // both at the static centroid. Apply only the displacement
                 // due to inter-cell transfer; no extra tank or point mass.
                 const double fraction=tank->GetContents()/tank->GetCapacity();
-                const Vec shift=i<2?tanks.wing_shift(i,tank->GetCapacity()*pound,tank->GetContents()*pound):
+                const Vec shift=i<2?tanks.wing_shift(i,tank->GetCapacity()*pound,tank->GetContents()*pound)+a.wing_fuel_shift[i]:
                     a.fuel_measured?a.fuel_shift:
                     tanks.initial_shift(tank->GetCapacity()*pound,tank->GetContents()*pound);
                 const Vec offset=fraction>1.e-7?shift/fraction:Vec{};
@@ -969,12 +970,17 @@ Dynamics::~Dynamics() = default;
 const FlightState& Dynamics::state() const noexcept { return impl_->s; }
 Vec Dynamics::tank_position(int index)const{
     if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    if(const auto& released=impl_->released_tank[index])return *released;
     const auto& point=impl_->exec.GetPropulsion()->GetTank(index)->GetXYZ();
     return Vec{point(2),point(3),point(1)}*(foot/12.);
 }
 
-void Dynamics::release_tank(int index){
+void Dynamics::release_tank(int index,std::optional<Vec> carried_at){
     if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    if(impl_->released_tank[index])return;
+    // FGTank::GetXYZ interpolates back to the fixed drain when emptied.
+    // Clearing the JSB mass must not move a departed tank to that point.
+    impl_->released_tank[index]=carried_at?*carried_at:tank_position(index);
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     tank->SetPriority(0);
     tank->SetContents(0.);
@@ -1129,11 +1135,24 @@ void Dynamics::propeller_contact(int index,double rpm,std::array<double,2> rows)
 }
 double Dynamics::refill(int index,double requested_kg){
     if(index<0 || index>=3 || !std::isfinite(requested_kg) || requested_kg<=0.)return 0.;
+    if(impl_->released_tank[index])return 0.;
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     const double before=tank->GetContents();
     if(before>=tank->GetCapacity())return 0.;
     tank->SetContents(std::min(tank->GetCapacity(),before+requested_kg/pound));
     return std::clamp((tank->GetContents()-before)*pound,0.,requested_kg);
+}
+double Dynamics::transfer_fuel(int from,int to,double requested_kg){
+    if(from<0 || from>2 || to==from || !(requested_kg>0.))return 0.;
+    auto& d=*impl_;
+    auto* donor=d.exec.GetPropulsion()->GetTank(from);
+    const double before=donor->GetContents()*pound;
+    const double kg=refill(to,std::min(before,requested_kg));
+    if(kg<=0.)return 0.;
+    donor->SetContents((before-kg)/pound);
+    d.s.tanks_kg[from]-=kg;
+    d.s.tanks_kg[to]+=kg;
+    return kg;
 }
 const FlightState& Dynamics::step(const Actuators& a, double ground) {
     impl_->step(a, ground);
@@ -1278,6 +1297,10 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             result.pitch_deg = x[0]+gamma;
             result.starting_power = x[1];
             result.elevator_bias = x[2];
+            // The registered mass curve already represents a settled
+            // load. Initialise the communicating cells at the same support
+            // acceleration, then pass *changes* of their moment to the FDM.
+            result.settled_gravity=Frame(result.heading_deg,result.pitch_deg,result.roll_deg).body({0.,-1.,0.});
             if(profile && passes>0 && (!corrected || start.initial_flaps>0.)){
                 --passes;
                 // Evaluate loaded equilibrium once after the rigid-body solve.

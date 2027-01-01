@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tank geometry, the registered target and the usable load are checked separately."""
 import json
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -11,7 +12,9 @@ sys.path.insert(0, str(ROOT/"tools"))
 import cove
 import fuel_tanks
 import fuel_surface
+import wing_feed
 import airframe_baseline
+import body_feed
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
 SHORT = {"B707-320B": 17040, "F-16C": 566, "A-7E": 893, "U-2S": 1946, "MiG-27K": 90}
@@ -38,6 +41,170 @@ class FuelTanks(unittest.TestCase):
 
     def test_component_baseline(self):
         self.assertGreater(airframe_baseline.run(), 0)
+
+    def test_body_stations(self):
+        for key,layout in self.layouts.items():
+            with self.subTest(aircraft=key):
+                ports=list(body_feed.stations(key,layout))
+                self.assertEqual(bool(ports),layout["tanks"][2]["share"]>0.)
+                pieces=[]
+                for tag,start,count,idx,mask,rank,p,q,r in ports:
+                    pieces.extend(range(start,start+count))
+                    self.assertIn(idx,range(start,start+count))
+                    self.assertGreater(r,0.)
+                    self.assertTrue(0<=rank<=2)
+                    endpoints=[p,q]
+                    if p[0]!=q[0] and p[2]!=q[2]:
+                        endpoints.extend([[-v[0],v[1],v[2]] for v in (p,q)])
+                    for xyz in endpoints:
+                        if layout["cells"]:
+                            for _,at,h,_ in layout["cells"][start:start+count]:
+                                if all(abs(v-a)+r<=b+1.e-7 for v,a,b in zip(xyz,at,h)):break
+                            else:self.fail(key+" "+tag+" screen outside fitted volume")
+                        else:
+                            low,high=fuel_surface.column(layout["chambers"][idx],xyz)
+                            self.assertLessEqual(low,xyz[1]-r)
+                            self.assertGreaterEqual(high,xyz[1]+r)
+                self.assertEqual(pieces,list(range(len(layout["cells"])+len(layout["chambers"]))))
+        plan=body_feed.CONFIG["MiG-29A"]
+        self.assertNotEqual(plan["paired_vertical"],plan["accumulator"]["installed_in"])
+        self.assertEqual(plan["accumulator"]["capacity_l"],40)
+
+    def test_body_order(self):
+        for key in ("A-7E","B-47E","MiG-21bis","F-16C","F-2A","FA-18A","F-4E"):
+            body=self.layouts[key]["tanks"][2]
+            profile=body["fuselage"]
+            self.assertAlmostEqual(profile["limit"],body["share"]*self.fleet[key]["fuel_capacity_kg"])
+            pieces=self.table[key]["cells"]
+            masses=[8.*math.prod(b[2]) for b in pieces]
+            self.assertAlmostEqual(sum(masses),body["volume"],places=7)
+            for dim in range(3):
+                original=sum(v*b[1][dim] for v,b in zip(masses,pieces))
+                divided=sum(row["volume"]*row["center"][dim] for row in profile["rows"])
+                self.assertAlmostEqual(original,divided,places=7)
+            for portion in (0.,.01,.05,.10,.35,.55,.75,1.):
+                charge=profile["limit"]*portion
+                masses=body_feed.contents(profile,charge)
+                self.assertAlmostEqual(sum(masses),charge)
+                for m,vessel in zip(masses,profile["rows"]):
+                    self.assertGreaterEqual(m,0.)
+                    self.assertLessEqual(m,vessel["kg"]+1.e-8)
+                if portion>0.:
+                    moment=sum(m*row["center"][2] for m,row in zip(masses,profile["rows"]))
+                    self.assertAlmostEqual(moment/charge,fuel_tanks.load_position(body,portion),delta=1.e-6)
+        for key in ("A-7E","B-47E","MiG-29A","J-12","F-CK-1A","F-16C","F-2A"):
+            self.assertAlmostEqual(fuel_tanks.partial(self.layouts[key]["tanks"],.10)[2],1.,msg=key)
+        layout=self.layouts["J-7G"]
+        tanks=layout["tanks"]
+        retained=tanks[2]["share"]*tanks[2]["hold"]
+        for f in (.05,retained,retained+.01,.40,.75,1.):
+            body=f*fuel_tanks.partial(tanks,f)[2]
+            self.assertAlmostEqual(body,max(min(retained,f),f-2.*tanks[0]["share"]))
+
+    def test_wing_feed_paths(self):
+        for key,aircraft in self.fleet.items():
+            with self.subTest(model=key):
+                layout=self.layouts[key]
+                graph=wing_feed.network(key,aircraft,layout)
+                if not layout["wing"]:
+                    self.assertIsNone(graph)
+                    continue
+                cells,links,ports=graph
+                self.assertGreater(len(cells),len(layout["wing"]))
+                self.assertAlmostEqual(sum(c["volume"] for c in cells),layout["volume"][1],places=7)
+                for i,panel in enumerate(layout["panels"]):
+                    if panel["circuit"]==0:
+                        self.assertAlmostEqual(sum(c["volume"] for c in cells if c["panel"]==i),
+                                               panel["volume"],places=8)
+                drains=set()
+                for port in ports:
+                    c=cells[port["cell"]]
+                    drains.add(port["cell"])
+                    self.assertFalse(c["aux"])
+                    self.assertGreater(port["radius"],0.)
+                    for q,h in zip(port["point"],c["half"]):
+                        self.assertLessEqual(abs(q)+port["radius"],h+1.e-8)
+                    # A planform station can be metres from the next
+                    # station. It cannot define a pump enclosure by itself.
+                    if "host" in c:
+                        _,at,half=layout["pumps"][1]
+                        host=cells[c["host"]]
+                        self.assertEqual(host["recess"],port["cell"])
+                        for j in (0,2):
+                            reach=c["half"][j]+(abs(c["dz"])*c["half"][0] if j==2 else 0.)
+                            self.assertLessEqual(abs(at[j]-c["center"][j])+reach,half[j]+1.e-7)
+                        if not layout["panels"]:
+                            lo,hi=next((lo,hi) for lo,hi in wing_feed.modules(aircraft["plan"])
+                                       if lo<=c["center"][0]<=hi)
+                            self.assertLessEqual(2.*c["half"][0],(hi-lo)/wing_feed.ROWS+1.e-7)
+                            self.assertLessEqual(c["half"][2]*(host["b"]-host["a"])/host["half"][2],
+                                                 1./wing_feed.COLUMNS+1.e-7)
+                    elif not wing_feed.CONFIG.get(key):
+                        self.fail("Missing fitted fuel pickup "+key)
+                self.assertEqual(len(ports),len(drains))
+                for pair in range((aircraft["engine_count"]+1)//2):
+                    self.assertTrue(any(t["engines"]&(1<<pair) for t in ports))
+                reached=set(drains)
+                while True:
+                    old=len(reached)
+                    for i,j,mode,a,b,r in links:
+                        self.assertTrue(math.isfinite(r) and r>0.)
+                        self.assertNotEqual(i,j)
+                        if j in reached:reached.add(i)
+                        if mode=="hole" and i in reached:reached.add(j)
+                    if len(reached)==old:break
+                self.assertEqual(reached,set(range(len(cells))))
+                for c in cells:
+                    self.assertGreater(c["volume"],0.)
+                    if c["remote"]:continue
+                    displaced=cells[c["recess"]]["volume"] if c.get("recess",-1)>=0 else 0.
+                    self.assertAlmostEqual(c["volume"]+displaced,8.*math.prod(c["half"]),places=9)
+
+    def test_main_pump_arrangements(self):
+        for key in ("B737-200","B737-800"):
+            cells,links,ports=wing_feed.network(key,self.fleet[key],self.layouts[key])
+            self.assertEqual([t["engines"] for t in ports],[1,1])
+            a,b=[cells[t["cell"]] for t in ports]
+            self.assertNotEqual(a["host"],b["host"])
+            self.assertLess(a["center"][2],b["center"][2])
+            for port in ports:
+                self.assertEqual(sum(j==port["cell"] and mode=="check" for i,j,mode,*_ in links),2)
+        key="Lightning-F6"
+        cells,links,ports=wing_feed.network(key,self.fleet[key],self.layouts[key])
+        self.assertEqual(len(ports),1)
+        self.assertTrue(wing_feed.CONFIG[key]["opposed"])
+        pump=cells[ports[0]["cell"]]
+        self.assertEqual(pump["bank"],0)
+        self.assertEqual(sum(mode=="flap" for _,_,mode,*_ in links),1)
+        self.assertEqual(sum(mode=="electric" for _,_,mode,*_ in links),2)
+        self.assertLess(sum(c["volume"] for c in cells if c["bank"]==0),self.layouts[key]["volume"][1]/3)
+        for i,j,mode,*_ in links:
+            if cells[i]["bank"]!=cells[j]["bank"]:
+                self.assertEqual(cells[j]["bank"],0)
+                self.assertIn(mode,("check","electric"))
+
+    def test_engine_feed_groups(self):
+        for key,litres in [("A380-841",[29349,27632]),("B747-400",[47492,16550]),
+                           ("B-36J",[x*3.785411784 for x in (4205.5,4073,2248)]),
+                           ("C-130H",[1200*3.785411784,1300*3.785411784])]:
+            spec,layout=self.fleet[key],self.layouts[key]
+            cells,_,ports=wing_feed.network(key,spec,layout)
+            side=spec["fuel_capacity_kg"]*layout["tanks"][1]["share"]*1000./fuel_tanks.DENSITY
+            self.assertEqual(len(ports),len(litres))
+            for index,liters in enumerate(litres):
+                total=sum(c["volume"] for c in cells if c["bank"]==index)
+                self.assertAlmostEqual(side*total/layout["volume"][1],liters,delta=.01)
+                self.assertEqual(cells[ports[index]["cell"]]["bank"],index)
+        for key in ("Tu-144D","A320-214"):
+            cells,links,taps=wing_feed.network(key,self.fleet[key],self.layouts[key])
+            if key=="A320-214":
+                self.assertEqual(sum(mode=="check" for _,_,mode,*_ in links),7)
+                self.assertEqual([tap["engines"] for tap in taps],[1,1])
+            else:
+                self.assertEqual([tap["engines"] for tap in taps],[1,2])
+                for tap in taps:
+                    c=cells[tap["cell"]]
+                    self.assertLess(c["half"][2],self.layouts[key]["pumps"][1][2][2])
 
     def test_units_and_configuration(self):
         plans = read("data/tank-plans.json")["aircraft"]
@@ -175,6 +342,24 @@ class FuelTanks(unittest.TestCase):
         self.assertLess(max(p["back"] for p in four if p["name"]=="FWD"),
                         min(p["front"] for p in four if p["name"]=="AFT"))
         self.assertLess(max(p["outer"] for p in four),self.fleet["A340-313"]["plan"]["ribs"][-1][0]-2.)
+
+    def test_paired_reservoirs(self):
+        for key in ("F-2A","F-16C"):
+            layout=self.layouts[key]
+            body=layout["tanks"][2]
+            profile=body["fuselage"]
+            reservoirs=profile["rows"][:2]
+            self.assertEqual([t["name"] for t in profile["rows"]],["FWD","AFT","F-2","F-1","A-1"])
+            for bay in reservoirs:
+                self.assertAlmostEqual(bay["volume"]*fuel_tanks.DENSITY,480.*.45359237)
+            for part in (.01,.05,.10,.35,.75,1.):
+                share=fuel_tanks.partial(layout["tanks"],part)
+                kg=part*share[2]*self.fleet[key]["fuel_capacity_kg"]
+                amounts=body_feed.contents(profile,kg)
+                self.assertAlmostEqual(amounts[0],amounts[1])
+                if any(amounts[2:]):self.assertAlmostEqual(amounts[0],reservoirs[0]["kg"])
+                if share[0]>0.:self.assertAlmostEqual(kg,profile["limit"])
+            self.assertAlmostEqual(fuel_tanks.reference_centre(self.fleet[key],layout,.75),0.,delta=1.e-5)
 
     def test_baffled_wings(self):
         for key in airframe_baseline.roster():

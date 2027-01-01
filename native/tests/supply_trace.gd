@@ -75,7 +75,12 @@ static func sample(frame:Dictionary)->Dictionary:
     var supply:=[]
     for tank in s.get("tanks",[]):
         supply.append({"kg":tank.get("kg"),"wet":tank.get("pickup"),"collector_kg":tank.get("collector"),
-            "pressure":tank.get("pressure"),"open":tank.get("open"),"ports":tank.get("ports"),"apparent_g":tank.get("apparentG")})
+            "pressure":tank.get("pressure"),"open":tank.get("open"),"ports":tank.get("ports"),"apparent_g":tank.get("apparentG"),
+            "wing_cells":tank.get("wingCells"),"intakes":tank.get("intakeCells"),
+            "collector_l":tank.get("collectorLitres"),"feed_tank_kg":tank.get("feedTankKg"),
+            "feed_zone_equivalent_l":tank.get("feedZoneEquivalentL"),
+            "body_groups":tank.get("bodyGroups"),"supply_line_kg":tank.get("supplyLineKg"),
+            "supply_dry_s":tank.get("supplyDryS"),"fuel_accumulator":tank.get("fuelAccumulator")})
     var engines:=[]
     for e in s.get("engines",[]):
         var state:=int(e.get("stage",-1))

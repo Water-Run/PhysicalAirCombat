@@ -44,7 +44,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/body_feed.cpp src/wing_feed.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/hull_loads.cpp src/hull_shell.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/high_lift.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/store_flight.cpp src/receiver.cpp src/store_body.cpp src/store_crossing.cpp src/weapon_effects.cpp src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
@@ -305,6 +305,13 @@ if(AIRCOMBAT_SIM)
     add_executable(hull_sizing tests/hull_sizing.cpp)
     target_link_libraries(hull_sizing PRIVATE aircombat_sim)
     add_test(NAME hull_sizing COMMAND hull_sizing)
+    add_executable(wing_supply tests/wing_supply.cpp)
+    target_link_libraries(wing_supply PRIVATE aircombat_sim)
+    add_test(NAME wing_supply COMMAND wing_supply ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(wing_supply PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(body_supply tests/body_supply.cpp)
+    target_link_libraries(body_supply PRIVATE aircombat_sim)
+    add_test(NAME body_supply COMMAND body_supply)
     add_executable(static_load tests/static_load.cpp)
     target_link_libraries(static_load PRIVATE aircombat_sim)
     add_test(NAME static_load COMMAND static_load)

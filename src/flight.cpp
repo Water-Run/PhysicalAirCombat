@@ -848,6 +848,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // debit to the FDM copy only; the wall ledger must not count it again.
     for(int i=0;i<3;++i)a.leak_kg_s[i]+=systems.state().service_loss_kg_s[i];
     flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    systems.settle_fuel(flight,&dynamics);
     structure.release_line_fuel(flight,systems.state(),damage);
     for(int i=0;i<3;++i)fuel_released_kg+=std::min(before.tanks_kg[i],a.leak_kg_s[i]*fixed_dt);
     flight.leg_fraction=leg_travel;
@@ -1021,16 +1022,35 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                        gust.gradient.at(pod.center-body.mass_center);
         dynamics.residual_engine(i,f,controls,air,density);
     }
+    const auto remaining=f.tanks_kg;
+    systems.settle_fuel(f);
     structure.release_line_fuel(f,systems.state(),damage);
     f.fuel_kg=0.;
     for(int i=0;i<3;++i){
-        const double removed=tanks[i]-f.tanks_kg[i];
+        const double removed=tanks[i]-remaining[i];
         if(removed>0.){
             const auto& layout=fuel_tanks(spec);
             const double capacity=layout.tank[i].share*spec.fuel_capacity_kg;
             body.remove_mass(removed,dynamics.tank_position(i),layout.spread(i,capacity,tanks[i]));
         }
         f.fuel_kg+=f.tanks_kg[i];
+    }
+    // Moving fuel inside the residual aircraft changes its mass moments,
+    // not its mass. Use the same source and destination as the transfer.
+    const auto& centre=systems.state().tanks[2];
+    for(int side=0;side<2;++side){
+        const double kg=centre.body.received_kg[side];
+        if(kg==0.)continue;
+        const Vec from=centre.body.wing_station[side],to=centre.body.body_station[side];
+        const Vec shift=(to-from)*(kg/body.mass);
+        const Vec prior=body.inertia;
+        body.inertia+=Motion::box_tensor(3.*kg,to-body.mass_center)
+                     -Motion::box_tensor(3.*kg,from-body.mass_center)
+                     -Motion::box_tensor(3.*body.mass,shift);
+        body.omega.x*=prior.x/body.inertia.x;
+        body.omega.y*=prior.y/body.inertia.y;
+        body.omega.z*=prior.z/body.inertia.z;
+        body.mass_center+=shift;
     }
     f.mass_kg=body.mass;
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
