@@ -610,6 +610,17 @@ func _point(i:int,frozen:Variant=null) -> Vector3:
         return Vector3(frozen[j],frozen[j+1],frozen[j+2])*.0001
     return Vector3(displacements[i],displacements[i+1],displacements[i+2])
 
+# The tail bends about its root rib, which stays on the fuselage. The surface
+# and its elevator turn as one piece through the slope of the chord line from
+# the root to the tip. Older recordings carry one travel for both sides.
+func _tail_bend(p:Dictionary,side:int)->Transform3D:
+    var root:=TAIL_PROFILES.root_rib(id)
+    if root.is_empty():return Transform3D.IDENTITY
+    var travel:=float(p.tailBend[0 if side<0 else 1]) if p.has("tailBend") else float(p.get("tailFlex",0.))
+    var turn:=Basis(Vector3.BACK,side*atan2(travel,root[2]))
+    var pin:=Vector3(side*root[0],root[1],0.)
+    return Transform3D(turn,pin-turn*pin)
+
 func _support(node:Node3D,base:Transform3D,frozen:Variant=null) -> void:
     if not rails_live and frozen==null:
         node.transform=base
@@ -1037,11 +1048,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var pivot_data:Dictionary=node.get_meta("motion",{})
                 var pivot:=vec(pivot_data.get("trim_pivot",[0,0,0]))
                 var incidence:=Basis(Vector3.RIGHT,float(p.get("tailIncidence",0.)) if pivot_data.has("trim_pivot") else 0.)
-                node.basis=incidence*base.basis
-                node.position=pivot+incidence*(base.origin-pivot)+Vector3.UP*float(p.tailFlex)
+                node.transform=_tail_bend(p,side)*Transform3D(incidence*base.basis,pivot+incidence*(base.origin-pivot))
             "stabilator":
-                node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
-                node.position=base.origin if node.get_parent().get_meta("carries_elevator",false) else base.origin+Vector3.UP*float(p.tailFlex)
+                node.transform=Transform3D(Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis,base.origin)
+                if not node.get_parent().get_meta("carries_elevator",false):node.transform=_tail_bend(p,side)*node.transform
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
             "roll spoiler":

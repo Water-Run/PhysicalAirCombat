@@ -51,8 +51,17 @@ func shoot()->void:
                 var hinge:=RIG.vec(servo.get_meta("axis")).normalized()
                 var pin:=RIG.vec(tail.get_meta("motion").trim_pivot)
                 var solved:=Basis(hinge,float(f.own.servos[side][3]))
-                var fixed:=Basis(Vector3.RIGHT,angle)
-                var d:Vector3=tail.transform*pin-pin-Vector3.UP*float(f.own.tailFlex)
+                # Bending turns the surface about its root rib. The rib itself
+                # stays on the fuselage and the tip moves by the solved travel.
+                var bend:Transform3D=rig._tail_bend(f.own,-1 if side==0 else 1)
+                var fixed:=bend.basis*Basis(Vector3.RIGHT,angle)
+                var d:Vector3=tail.transform*pin-bend*pin
+                var root:Array=rig.TAIL_PROFILES.root_rib(MODEL)
+                var out:=-1. if side==0 else 1.
+                var rib:=Vector3(out*root[0],root[1],pin.z)
+                var tip:=rib+Vector3(out*root[2],0.,0.)
+                if (bend*rib-rib).length()>.00001 or absf((bend*tip-tip).y-float(f.own.tailBend[side]))>.0005:
+                    push_error("tail root left the fuselage");quit(9);return
                 if not tail.basis.is_equal_approx(fixed) or not servo.basis.is_equal_approx(solved) or d.length()>.00001:
                     push_error("visual pivot error");quit(7);return
                 if i>=2 and absf(pitch)>.5 and float(f.own.servos[side][3])*pitch>-.25:

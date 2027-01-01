@@ -429,6 +429,10 @@ void Structure::pod_loads(AeroCondition& aero) const {
     const double start=plan.ribs[0].span,tip=plan.ribs[plan.count-1].span;
     aero.pod_first_kg_m={};
     aero.pod_modal_kg={};
+    for(int side=0;side<2;++side){
+        const auto& tail=parts_[StabL+side];
+        aero.tail_kg[side]=tail.active && !tail.detached?tail.mass:0.;
+    }
     for(int i=0;i<spec_.engine_count;++i){
         const auto& pod=parts_[engine_part(i)];
         if(!pod.active || pod.detached || pod.parent<RootL || pod.parent>WingR ||
@@ -929,6 +933,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             aero.roll_delta-=force*tail.center.x/width;
         }
     }
+    aero.tail_normal_n={gust_normal_[StabL],gust_normal_[StabR]};
     // JSBSim uses the calibrated equivalent elevator control. Count the
     // actual incidence once, without biasing the relative elevator angle.
     effective_pitch-=SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel;

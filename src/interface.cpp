@@ -534,7 +534,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"massCenter",vector(f.mass_center)},{"inertiaKgM2",f.inertia_kg_m2},
         {"externalCapacityKg",rounded(capacity_kg,1.e5)},{"externalFlowKgS",rounded(flow_kg_s,1.e5)},
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
-        {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
+        {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m,1.e5)},{"tailBend",{rounded(flex.tail[0],1.e5),rounded(flex.tail[1],1.e5)}}
     };
     for(int i=0;i<a.spec.leg_count;++i){
         const auto& last=a.released_legs[i];

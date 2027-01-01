@@ -19,7 +19,7 @@ func sample(packet:Dictionary,phase:="travel")->void:
         if item.label!="stabilator":continue
         var parent:Node3D=item.node.get_parent()
         check(parent.get_meta("carries_elevator",false),"missing high-tail carrier")
-        check(absf(parent.position.y-float(packet.own.tailFlex))<.00001,"untransferred tail mode")
+        check(parent.transform.origin.distance_to(stage.rig._tail_bend(packet.own,int(item.side)).origin)<.00001,"untransferred tail mode")
         var pivot:Transform3D=parent.global_transform*item.base
         for point in [Vector3.ZERO,item.axis*elevator_length()]:
             var delta:float=(pivot*point).distance_to(item.node.global_transform*point)

@@ -83,7 +83,7 @@ func sample(packet:Dictionary,phase:="travel")->void:
             check(not wheels.has(k) and k>=0 and k<7,"duplicate wheel axis")
             wheels[k]=true
         elif action.label=="rudder":
-            check(absf(node.get_parent().position.y-float(p.tailFlex))<.0001,"tailplane and fin flex differ")
+            check(node.get_parent().position.distance_to(stage.rig._tail_bend(p,int(action.side)).origin)<.0001,"tailplane and fin flex differ")
             rudder_samples+=1
         elif action.label=="linked yoke":
             yokes[action.slot]=node
