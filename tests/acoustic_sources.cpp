@@ -3,6 +3,7 @@
 #include <aircombat/acoustics.hpp>
 #include <aircombat/flight.hpp>
 #include <aircombat/gear.hpp>
+#include <aircombat/windscreen.hpp>
 #include <aircombat/interface.h>
 #include "audio_capture.hpp"
 #include <json.hpp>
@@ -438,6 +439,29 @@ void propagation(Scene& scene){
     require(closed.rms()<breach.rms() && breach.rms()<open.rms(),"cabin seal did not filter exterior wave");
     require(pressure("flash-zero",101325.,0.,0.).peak==0.,"zero release emitted pressure");
     require(pressure("flash-vacuum",0.,0.,1.85e6).peak==0.,"vacuum carried pressure");
+    auto turn=[&](const char* name,bool shut){
+        return render(scene,name,[&](int i,Json& p,Observer& ear){
+            ear.offset={102.,0.,0.};
+            if(i>=39){ear.right={-1.,0.,0.};ear.inside=shut;}
+            if(i==16){
+                auto e=event("fuel_flash",.39);
+                e["sourceJ"]=1.85e6;
+                p["events"]=Json::array({e});
+            }
+        });
+    };
+    const auto rotated=turn("flash-turned",false),switched=turn("flash-entered",true);
+    const auto end_power=[](const Recording& r,int ear){
+        double sum=0.;
+        for(std::size_t i=sample_rate*7/10;i<r.samples.size();++i){
+            const auto x=ear?r.samples[i].right:r.samples[i].left;
+            sum+=x*x;
+        }
+        return sum;
+    };
+    require(end_power(rotated,1)>4.*end_power(rotated,0) && end_power(dense,0)>4.*end_power(dense,1) &&
+            end_power(switched,1)<end_power(rotated,1) && switched.metrics.pressure_pulses==1,
+            "camera motion left a blast on the wrong side or replayed its attack");
     auto same_tick=render(scene,"two-contacts",[](int i,Json& packet,Observer&){
         if(i==16 || i==17){
             auto e=event("scrape",2000.);
@@ -845,6 +869,97 @@ void systems(Scene& scene){
     require(spill.rms()>0. && spill.metrics.pressure_pulses==0,"cold fuel release exploded");
 }
 
+void local_effects(Scene& scene){
+    auto shower=[&](const char* name,double rate,double lateral,bool inside=false){
+        return render(scene,name,[&](int,Json& packet,Observer& ear){
+            ear.offset={0.,0.,1100.};ear.rain_mm_h=rate;ear.inside=inside;
+            packet["state"]["wind"]={0.,lateral,0.};
+            packet["state"]["windscreen"]={{"caughtKgM2S",0.}};
+        });
+    };
+    const auto light=shower("eye-drizzle",1.,0.);
+    const auto wet=shower("eye-shower",32.,0.);
+    const auto east=shower("eye-east",32.,18.);
+    const auto west=shower("eye-west",32.,-18.);
+    require(shower("eye-clear",0.,0.).peak==0. && light.rms()>0. && wet.rms()>light.rms()
+            && wet.first<block && east.left>east.right && west.right>west.left,
+            "local rain followed a distant aircraft or lost its approach direction");
+    require(shower("eye-inside",32.,0.,true).peak==0.,"outside drops bypassed windscreen catch");
+    auto leak=[&](const char* name,double side,double area,double q,double watts,bool twin=false){
+        return render(scene,name,[&](int,Json& packet,Observer& ear){
+            ear.offset={0.,0.,5.};
+            packet["state"]["qbar"]=q;
+            Json hit={{"id",WingL},{"openedM2",area},{"breach",{side,0.,0.}},
+                      {"vent",{side,0.,0.}},{"burnW",watts},{"burnKgS",watts/jet_fuel_heat_j_kg}};
+            auto& damage=packet["own"]["damage"]=Json::array({hit});
+            if(twin){
+                hit["id"]=WingR;
+                hit["vent"]={-side,0.,0.};
+                damage.push_back(hit);
+            }
+        });
+    };
+    const auto a=leak("breach-left",-7.,.24,17400.,0.);
+    const auto b=leak("breach-right",7.,.24,17400.,0.);
+    require(a.left>a.right && b.right>b.left && leak("breach-still",7.,.24,0.,0.).peak==0.,
+            "torn edge ignored relative flow or breach position");
+    const auto pair=leak("fire-pair",-7.,0.,0.,4.e6,true);
+    const auto centre=leak("fire-centre",0.,0.,0.,8.e6);
+    require(pair.metrics.burning_w==centre.metrics.burning_w && pair.metrics.burning_w==8.e6 &&
+            !pair.same(centre) && pair.rms()<1.4*centre.rms(),"vent separation or heat budget lost");
+    const auto wreck=[&](const char* name,double watts){
+        return render(scene,name,[&](int i,Json& packet,Observer& ear){
+            ear.offset={68.,0.,0.};
+            packet["own"]["end"]=6;
+            packet["wreckage"]=Json::array({{{"id",8},{"owner",0},{"at",position()},
+                {"work",1.e7},{"age",i/60.},{"hotGasKg",.14},{"burnW",watts}},
+                {{"rangeOnly",true},{"owner",0},{"count",7}}});
+        });
+    };
+    const auto hot=wreck("wreck-burning",3.e6);
+    require(wreck("wreck-cooling",0.).peak==0. && hot.metrics.burning_w==3.e6 &&
+            hot.first>=int(.18*sample_rate) && hot.first<int(.25*sample_rate) &&
+            hot.left>hot.right && hot.metrics.pressure_pulses==0,
+            "wreck did not keep its measured fire, path and propagation delay");
+    const auto hit=[&](const char* name,Soil soil){
+        return render(scene,name,[&](int i,Json& packet,Observer&){
+            if(i!=16)return;
+            const auto bed=Subsoil::of(soil);
+            auto e=event("part_impact");
+            e["workJ"]=16000.;
+            e["ground"]={{"shear",bed.shear_mps},{"density",bed.density},{"loose",bed.loose}};
+            e["resonator"]={{"massKg",17.},{"half",{.48,.05,.26}}};
+            packet["events"]=Json::array({e});
+        });
+    };
+    const auto pavement=hit("sheet-pavement",Soil::paved);
+    const auto bog=hit("sheet-marsh",Soil::marsh);
+    require(pavement.metrics.mode_hz==bog.metrics.mode_hz && pavement.slope>bog.slope*1.05,
+            "ground compliance did not filter the metal excitation");
+    double prior=0.;
+    for(double release:{0.,2.e6,66.88e6}){
+        // Follow the decay for the whole audible event. A short, fixed
+        // capture truncated large releases near their maximum rumble.
+        const int seconds=int(std::ceil(1.+10.*expansion({},release).tail_s));
+        const auto burst=render(scene,"expansion-"+std::to_string(int(release)),[&](int i,Json& packet,Observer&){
+            if(i!=16 && i!=17)return;
+            auto e=event("proximity");
+            e["sourceJ"]=release;
+            e["workJ"]=0.;
+            packet["events"]=Json::array({e});
+        },seconds*60);
+        require(burst.metrics.pressure_pulses==(release>0.?1u:0u) && (burst.peak>0.)==(release>0.),
+                "release without deposited work lost or repeated its pressure wave");
+        if(release>0.){
+            const auto length=duration90(burst);
+            require(length>prior && std::all_of(burst.samples.end()-block,burst.samples.end(),[](Stereo x){
+                return std::max(std::abs(x.left),std::abs(x.right))<.001f;
+            }),"large release lost its weight or ended before the tail decayed");
+            prior=length;
+        }
+    }
+}
+
 void weather(Scene& scene){
     auto air=[&](const char* name,double q,double rain,double shear){
         return render(scene,name,[&](int,Json& p,Observer& listener){
@@ -881,7 +996,221 @@ void weather(Scene& scene){
         p["events"]=Json::array({flash});
         p["lightning"]=Json::array({{{"channel",{position({0.,270.,0.}),position({0.,136.,0.}),position(),position({0.,-70.,0.})}}}});
     },160);
-    require(thunder.metrics.thunder_sources==3 && thunder.first>int(.44*sample_rate) && thunder.rms()>0.,"discharge channel timing");
+    const double first=(120.5/480.+60./340.)*sample_rate;
+    require(thunder.metrics.thunder_sources==3 && std::abs(thunder.first-first)<5. && thunder.rms()>0.,
+            "earliest sound did not come from the nearest point of the lit channel");
+    require(duration90(thunder)>.5 && thunder.left>thunder.right && thunder.metrics.pressure_pulses==0,
+            "discharge lost its distributed tail or became an instantaneous blast");
+}
+
+void precipitation(Scene& scene){
+    auto pane=[&](const char* name,double rate,Vec wind,double film,bool open=false,bool mist=false){
+        Windscreen glass;
+        Shower conditions;
+        conditions.rain=rate;conditions.stream=wind;conditions.droplets=mist?.0007:0.;
+        glass.advance(1./480.,conditions);
+        Json flux=Json::array(),panes=Json::array();
+        for(const auto& face:glass.faces)flux.push_back(face.rain_flux);
+        for(int i=0;i<3;++i)panes.push_back({film,0.});
+        return render(scene,name,[&](int,Json& frame,Observer& ear){
+            ear.inside=true;ear.offset={};ear.rain_mm_h=rate;ear.surface_m=1.8;
+            frame["own"]["canopy"]=open?1.:0.;
+            frame["state"]["atmosphere"]={{"rain",rate}};
+            frame["state"]["windscreen"]={{"rainKgM2S",flux},{"water",film},{"panes",panes},
+                {"caughtKgM2S",glass.faces[0].caught}};
+        });
+    };
+    const auto calm=pane("pane-dry",0.,{},.009);
+    const auto cloud=pane("pane-cloud",0.,{0.,0.,94.},.009,false,true);
+    const auto drizzle=pane("pane-drizzle",1.,{},.001);
+    const auto wet=pane("pane-heavy",32.,{},.001);
+    const auto head=pane("pane-headwind",32.,{0.,0.,62.},.001);
+    const auto film=pane("pane-film",32.,{0.,0.,62.},.018);
+    const auto left=pane("pane-left",32.,{21.,0.,0.},.002);
+    const auto right=pane("pane-right",32.,{-21.,0.,0.},.002);
+    const auto open=pane("pane-open",32.,{},.001,true);
+    require(calm.peak==0. && cloud.peak==0. && drizzle.rms()>0. && wet.rms()>2.*drizzle.rms(),
+            "wet glass, cloud water and incoming rain were confused");
+    require(head.metrics.rain_glass>wet.metrics.rain_glass && head.rms()>wet.rms() &&
+            film.slope<head.slope && film.metrics.rain_glass==head.metrics.rain_glass,
+            "rain force or film damping did not follow the pane");
+    require(left.left>left.right && right.right>right.left && !open.same(wet),
+            "the four pane fluxes did not reach their respective sides");
+    require(above(wet,700.).rms()<.78*wet.rms(),"rain collapsed back to one high ringing band");
+    auto at=[&](const char* name,double h){
+        return render(scene,name,[&](int,Json&,Observer& ear){
+            ear.offset={0.,0.,1100.};ear.rain_mm_h=32.;ear.surface_m=h;
+        });
+    };
+    auto ground=at("shower-ground",2.),sky=at("shower-aloft",140.);
+    require(ground.metrics.rain_surface>0. && sky.metrics.rain_surface==0. &&
+            sky.rms()>0. && ground.rms()>2.*sky.rms(),"ground spray followed aircraft altitude");
+}
+
+void lightning(Scene& scene){
+    // The closest point is far from the centre of this span. Repeat the
+    // visible channel for its whole life, with and without the event row.
+    auto strike=[&](const char* name,double range,double breeze,int stride,bool row,bool inside=false,
+                    double strength=.73){
+        scene.clear();
+        Recording result;
+        const double emission=.25;
+        const double predicted=emission+std::abs(range)/(340.+std::copysign(1.,range)*breeze);
+        const auto channel=Json::array({position({0.,770.,0.}),position({0.,-19.,0.})});
+        const int frames=int(std::ceil((predicted+3.5)*480./stride));
+        for(int i=0;i<=frames;++i){
+            auto packet=base(i*stride);
+            packet["state"]["wind"]={0.,breeze,0.};
+            const double age=i*stride/480.-emission;
+            if(age>=0. && age<.24){
+                packet["lightning"]=Json::array({{{"id",12},{"age",age},{"excitation",strength},{"channel",channel}}});
+                if(row){
+                    auto e=event("lightning",strength);
+                    e["actor"]=-1;e["fraction"]=0.;
+                    packet["events"]=Json::array({e});
+                }
+            }
+            scene.listen(packet.dump(),{{range,0.,0.},{1.,0.,0.},{},inside});
+            if(i==0)scene.mix({});else result.capture(scene,sample_rate*stride/480);
+        }
+        result.report(name);
+        if(strength>0.){
+            std::cout<<name<<" first arrival error "<<result.first-predicted*sample_rate<<" samples\n";
+            require(std::abs(result.first-predicted*sample_rate)<=8. && result.metrics.thunder_sources==1 &&
+                    result.metrics.thunder_arrivals==1 && result.metrics.pressure_pulses==0,
+                    "missing, early or repeated thunder channel");
+        }
+        return result;
+    };
+    const auto near=strike("thunder-near",102.,0.,8,true);
+    const auto repeat=strike("thunder-visible",102.,0.,8,false);
+    const auto counter=strike("thunder-opposite",-102.,0.,8,true);
+    const auto closed=strike("thunder-sealed",102.,0.,8,true,true);
+    require(near.same(repeat) && near.left>near.right && counter.left<counter.right &&
+            closed.rms()<near.rms() && closed.slope<near.slope,"channel source, side or canopy diverged");
+    strike("thunder-wind",102.,23.,4,true);
+    strike("thunder-against",102.,-23.,16,true);
+    const auto far=strike("thunder-far",7280.,0.,16,true);
+    require(far.rms()>0. && far.rms()<near.rms() && far.slope/(far.left+far.right)<
+            near.slope/(near.left+near.right),"distant flash vanished or kept a nearby crack");
+    require(strike("thunder-unpowered",102.,0.,8,true,false,0.).peak==0.,
+            "silent channel produced thunder");
+}
+
+// A listening position under a real cell. The world supplies the channel
+// and its energy proxy. The microphone and the closed, parked cabin probe
+// the same air, without having to wait for a flash at a specific runway.
+void storm_recordings(Scene& scene){
+    Terrain terrain("data/terrain/strait.acd");
+    Mission mission;
+    mission.weather=Weather::thunder;mission.seed=3;
+    mission.environment_rate=60.;mission.physics_hz=120;
+    World world("data/fdm",terrain,mission);
+    for(int i=0;i<360 && world.flashes.empty();++i)world.step();
+    require(!world.flashes.empty(),"empty storm");
+    const auto& bolt=world.flashes.front();
+    Json channel=Json::array();
+    for(auto p:bolt.channel)channel.push_back({p.lat,p.lon,p.alt});
+    Geo point=Vec{310.,0.,-140.}.added_to(bolt.channel.back());
+    const double floor=terrain.surface(point.lat,point.lon);
+    point.alt=std::max(floor+2.,bolt.channel.back().alt);
+    const double at=(bolt.tick+bolt.fraction)/mission.physics_hz;
+    // Sample this weather at real-time speed, keeping the charge and
+    // geometry that came from the accelerated search above.
+    const double epoch=at*mission.environment_rate;
+    mission.environment_rate=1.;
+    auto record=[&](bool inside){
+        Windscreen glass;
+        return render(scene,inside?"storm-cabin":"storm-outside",[&](int i,Json& frame,Observer& ear){
+            const double age=i/60.-1.;
+            const auto local=air_at(mission,point,epoch+age,floor);
+            const auto w=local.wind;
+            const auto rate=local.weather.rain;
+            ear={{},{1.,0.,0.},{},inside,false,rate,point.alt-floor};
+            frame["own"]["position"]={point.lat,point.lon,point.alt};
+            frame["state"]={{"staticPa",local.pressure_pa},{"airC",local.temperature_c},
+                {"humidity",local.humidity},{"soundMps",local.sound_mps},{"agl",point.alt-floor},
+                {"wind",{-w.z,w.x,w.y}},{"atmosphere",{{"rain",rate}}}};
+            Shower shower;
+            shower.stream=w;shower.rain=rate;shower.density=local.density;
+            shower.air_c=local.temperature_c;shower.humidity=local.humidity;
+            for(int k=0;k<8;++k)glass.advance(1./480.,shower);
+            auto& panes=frame["state"]["windscreen"];
+            panes["water"]=glass.pane[0].liquid;
+            for(const auto& f:glass.faces)panes["rainKgM2S"].push_back(f.rain_flux);
+            for(const auto& f:glass.rest)panes["panes"].push_back({f.liquid,f.ice});
+            if(age>=0. && age<.24)frame["lightning"]=Json::array({{{"channel",channel},
+                {"excitation",bolt.excitation},{"id",bolt.id},{"age",age}}});
+            if(i==60)std::cout<<"storm rate "<<rate<<" mm/h AGL "<<point.alt-floor<<" m\n";
+        },720);
+    };
+    const auto outside=record(false),inside=record(true);
+    require(outside.metrics.thunder_sources==bolt.channel.size()-1 && outside.metrics.thunder_arrivals>0 &&
+            inside.metrics.thunder_arrivals==outside.metrics.thunder_arrivals && !inside.same(outside) &&
+            !outside.metrics.dropped && !inside.metrics.dropped,"live discharge or listening paths lost");
+}
+
+void equipment(Scene& scene){
+    auto circuit=[&](const char* name,double pump,double leak,double generator,double flow,bool inside=true){
+        return render(scene,name,[&](int,Json& p,Observer& ear){
+            ear.inside=inside;ear.offset=inside?Vec{}:Vec{0.,1.,9.};
+            auto& s=p["state"];
+            s["volts"]=generator>0.?28.:0.;
+            s["electrical"]={{"generatorW",generator},{"loadW",generator}};
+            s["pressure"]={.94,.18};
+            s["hydraulics"]={{"pumpW",{pump,0.}},{"actuatorW",{0.,0.}},{"leakW",{0.,leak}}};
+            p["own"]["flapJets"]=Json::array({{{"kgS",flow},{"speedMS",223.}}});
+        },60);
+    };
+    const auto silent=circuit("circuit-rest",0.,0.,0.,0.);
+    const auto pump=circuit("pump-left",3150.,0.,0.,0.);
+    const auto leak=circuit("hydraulic-leak",0.,2200.,0.,0.);
+    const auto bus=circuit("electrical-cooling",0.,0.,1180.,0.);
+    const auto jet=circuit("flap-jet",0.,0.,0.,.91,false);
+    require(silent.peak==0. && pump.left>pump.right && leak.right>leak.left &&
+            pump.metrics.actuator_w==0. && leak.metrics.actuator_w==0. && bus.rms()>.001 &&
+            jet.left>jet.right && jet.first>0,"power, pump, leak or bleed path lost");
+    auto alert=[&](const char* label,bool inside,bool monitor,bool powered,Seeker phase=Seeker::tracking,bool radio=false){
+        return render(scene,label,[&](int,Json& p,Observer& ear){
+            ear.inside=inside;ear.cockpit_feedback=monitor;
+            p["state"]={{"powered",powered},{"mode",3},{"signal",radio?0.:.65},{"locked",true},
+                {"seeker",int(phase)},{"armed",true},{"weapon",int(radio?Weapon::aim7:Weapon::aim9l)},{"quality",.78}};
+        },42);
+    };
+    const auto cabin=alert("lock-headset",true,false,true);
+    require(cabin.rms()>.001 && cabin.same(alert("lock-monitor",false,true,true)) &&
+            alert("lock-exterior",false,false,true).peak==0. && alert("lock-off",true,false,false).peak==0.,
+            "seeker feedback escaped the headset or ignored power");
+    require(alert("lock-preparing",true,false,true,Seeker::preparing).peak==0. &&
+            alert("lock-lost",true,false,true,Seeker::lost).peak==0. &&
+            alert("lock-radio",true,false,true,Seeker::tracking,true).rms()>.001,
+            "instrument signal did not follow its receiver or status");
+    int fitted=0;
+    for(const auto id:airframe_ids()){
+        const auto& model=airframe(id);
+        if(model.engine_count==0)continue;
+        auto play=[&](bool gone){
+            scene.clear();
+            Recording r;
+            for(int i=0;i<=9;++i){
+                auto p=base(i*8);
+                p["own"]["id"]=std::string(id);
+                for(int k=0;k<model.engine_count;++k){
+                    const auto& engine=model.units[k];
+                    p["own"]["motors"].push_back({.84,.65,0.,.9,3,1380.,1.,36500.,
+                        engine.rpm*.8,17.,0.,551.,1.12,gone});
+                }
+                scene.listen(p.dump(),{{3.,1.,12.},{1.,0.,0.},{},false});
+                if(!i)scene.mix({});else r.capture(scene);
+            }
+            return r;
+        };
+        const auto live=play(false);
+        require(live.rms()>.001 && live.metrics.dropped==0 && play(true).peak==0.,
+                "engine installation remained audible after separation");
+        fitted+=model.engine_count;
+    }
+    std::cout<<"Acoustic mount sweep "<<airframe_ids().size()<<" configurations, "<<fitted<<" engines\n";
 }
 
 void contact_flight(Scene& scene,bool rollout=false,bool high=false,bool fixed=false){
@@ -1015,12 +1344,19 @@ int main(int argc,char** argv){
         fs::current_path(argv[1]);
         if(argc>2)output=argv[2];
         Scene scene("data");
+        if(argc==4 && std::string_view(argv[3])=="--storm"){
+            storm_recordings(scene);
+            return 0;
+        }
         if(argc==4 && (std::string_view(argv[3])=="--rollout" || std::string_view(argv[3])=="--height39")){
             contact_flight(scene,std::string_view(argv[3])=="--rollout",std::string_view(argv[3])=="--height39");
             return 0;
         }
         if(argc==4 && std::string_view(argv[3])=="--weather"){
+            local_effects(scene);
             weather(scene);
+            precipitation(scene);
+            lightning(scene);
             return 0;
         }
         if(argc==4 && std::string_view(argv[3])=="--runway"){
@@ -1059,7 +1395,11 @@ int main(int argc,char** argv){
         runway_pass(scene);
         work_intervals(scene);
         systems(scene);
+        equipment(scene);
+        local_effects(scene);
         weather(scene);
+        precipitation(scene);
+        lightning(scene);
         contact_flight(scene);
         if(output.empty())contact_flight(scene,false,false,true);
     }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}

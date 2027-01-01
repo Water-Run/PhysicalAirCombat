@@ -96,6 +96,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     Mission m;
     m.scenario=Scenario(optional_index(j,"scenario",0,int(Scenario::acm)));
     if(m.scenario==Scenario::duel)m.original_duel=optional_index(j,"duelLayout",1,1)==0;
+    m.wing_wakes=optional_index(j,"wingWake",1,1)!=0;
     m.weather=Weather(optional_index(j,"weather",1,int(weather_kinds.size())-1));
     if(j.contains("weatherSeed"))m.weather_seed=optional_index(j,"weatherSeed",0,10000000);
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
@@ -773,6 +774,8 @@ json instruments(const AircraftSlot& a) {
         if(pane.collected>0.){
             const auto& fore=pane.faces[Windscreen::Fore];
             glass["caughtKgM2S"]=rounded(fore.caught,1.e7);
+            auto& rain=glass["rainKgM2S"]=json::array();
+            for(const auto& face:pane.faces)rain.push_back(rounded(face.rain_flux,1.e8));
             glass["water"]=rounded(pane.pane[0].liquid,1.e6);
             glass["ice"]=rounded(pane.pane[0].ice,1.e6);
             glass["travel"]=rounded(fore.run,1.e4);
@@ -1242,6 +1245,11 @@ void flight_readings(json& frame,World& w,int id){
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
         {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
         {"wingWindDelta",rounded(2.*gust.shear)},{"cooling",rounded(gust.cooling)}};
+    // The part of that air which wings have set in motion: at the centre, from
+    // one wing tip to the other, and the circulation of the own wing.
+    const auto& wake=a.wake_air;
+    frame["state"]["wingWake"]={{"north",rounded(-wake.centre.z)},{"east",rounded(wake.centre.x)},{"up",rounded(wake.centre.y)},
+        {"across",rounded(a.spec.span_m*wake.gradient.lateral.y)},{"circulation",rounded(a.circulation)}};
     frame["state"]["surgeHeatJ"]=rounded(a.systems.state().surge_heat_j);
 }
 void flight_visuals(json& frame,World& w,int id,bool remote){
@@ -1263,7 +1271,7 @@ void flight_visuals(json& frame,World& w,int id,bool remote){
         for(const auto& flash:w.flashes){
             auto channel=json::array();
             for(const auto& p:flash.channel)channel.push_back(location(p));
-            flashes.push_back({{"id",flash.id},{"channel",std::move(channel)},
+            flashes.push_back({{"id",flash.id},{"channel",std::move(channel)},{"excitation",rounded(flash.excitation,1.e6)},
                 {"age",rounded((w.tick-flash.tick-flash.fraction)*w.step_dt,1.e5)}});
         }
     }

@@ -27,7 +27,7 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--idf-ui-qa","--finback-ui-qa","--pilot-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa"]
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--idf-ui-qa","--finback-ui-qa","--pilot-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa","--rules-qa"]
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
@@ -1701,6 +1701,7 @@ func _start_profiles()->void:
     await grab("transport-clean",5)
     dialog.chart._select_option(dialog.chart.layer_keys.find("places"))
     if not ensure(layers.flags.places and not layers.flags.stations,"independent towns toggle"):return
+    if not await _routes_loaded(dialog.chart):return
     await grab("transport-places",5)
     dialog.get_node("Layer").select(0)
     dialog.get_node("Layer").item_selected.emit(0)

@@ -718,7 +718,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
         a.aero.yaw_bias-=avionics.mounts[i].drag_area(spec)*spec.stations[i].x/(spec.area_m2*spec.span_m);
     }
-    const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
+    const auto& gust=sample_air(mission);
     if(spec.sweep_range>0. && damage.hydro_health[0]>.3){
         const double target=a.gear>.1?0.:saturate((before.mach-.43)/.95);
         sweep=move(sweep,target,.111);
@@ -901,9 +901,19 @@ void AircraftSlot::enter_cabin(const ContactSample& hit){
         person.wound(moving*hit.work*share*std::exp(-shield));
     }
 }
+const WeatherSample& AircraftSlot::sample_air(const Mission& mission){
+    auto& air=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
+    air.north-=wake_air.centre.z;air.east+=wake_air.centre.x;air.up+=wake_air.centre.y;
+    air.carried+=wake_air.carried;
+    air.gradient.lateral+=wake_air.gradient.lateral;
+    air.gradient.vertical+=wake_air.gradient.vertical;
+    air.gradient.longitudinal+=wake_air.gradient.longitudinal;
+    air.shear-=.5*spec.span_m*wake_air.gradient.lateral.y;
+    return air;
+}
 void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
-    const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
+    const auto& gust=sample_air(mission);
     const Vec wind{initial.wind_east_mps+gust.east,gust.up,-initial.wind_north_mps-gust.north};
     const double observed_c=mission.temperature_at(life)-gust.cooling;
     const double density=air_column(f.altitude_m,gust.pressure_hpa,observed_c,initial.ground_m).density;

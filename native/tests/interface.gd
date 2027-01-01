@@ -56,6 +56,9 @@ func run(workflow:Node)->void:
                     if arg.begins_with("--pilot="):pilot=arg.get_slice("=",1)
             await _fighter_route(pilot)
             return
+    if "--rules-qa" in app.arguments:
+        if await _rules():app._quit(0 if app.error_count==0 else 1)
+        return
     if "--equipment-qa" in app.arguments:
         await _equipment_route()
         return
@@ -152,10 +155,41 @@ func run(workflow:Node)->void:
         await _shot("exit")
         app._cancel_exit()
         if not qa.ensure(source==app.selection,"menu walkthrough changed plan"):return
+    if not await _rules():return
     app.preferences.merge(saved,true)
     app._save_settings()
     print("INTERFACE COMPLETE  errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
+
+## Every dividing line shows, whatever the size of the window makes of a unit.
+func _rules()->bool:
+    const COUNT:=48
+    var window:Window=app.get_window()
+    var before:=window.size
+    var sheet:=ColorRect.new()
+    sheet.color=Color.BLACK
+    app.layer.add_child(sheet)
+    sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    for i in COUNT:
+        C.divider(sheet,20.,10.+13.*i,40.,1.,Color.WHITE)
+        C.divider(sheet,80.+13.*i,10.,1.,40.,Color.WHITE)
+    var good:=true
+    for wide in [1120,1280,1366,1440,1536,1600,1920]:
+        window.size=Vector2i(wide,roundi(wide*9./16.))
+        for i in 4:await RenderingServer.frame_post_draw
+        var image:Image=app.get_viewport().get_texture().get_image()
+        var unit:float=app.get_viewport().get_final_transform().get_scale().y
+        var rows:=0
+        var columns:=0
+        for y in range(1,image.get_height()):
+            if image.get_pixel(roundi(40.*unit),y).r>.5 and image.get_pixel(roundi(40.*unit),y-1).r<=.5:rows+=1
+        for x in range(roundi(70.*unit),image.get_width()):
+            if image.get_pixel(x,roundi(30.*unit)).r>.5 and image.get_pixel(x-1,roundi(30.*unit)).r<=.5:columns+=1
+        print("RULES ",image.get_size()," scale %.3f"%unit,"  rows ",rows," columns ",columns," of ",COUNT)
+        good=good and rows==COUNT and columns==COUNT
+    window.size=before
+    sheet.queue_free()
+    return qa.ensure(good,"dividing lines vanish")
 
 func _flight_route()->void:
     await app.get_tree().process_frame

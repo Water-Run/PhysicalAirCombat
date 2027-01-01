@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/acoustics.hpp>
 #include <aircombat/acoustic_field.hpp>
+#include <aircombat/rain.hpp>
+#include <aircombat/rotor.hpp>
 #include <aircombat/dynamics.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/motion.hpp>
@@ -63,7 +65,8 @@ constexpr double retention=19.5;
 enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
     Switch,Relay,Lock,Ignite,Burst,EscapeJet,
-    Tone,Rotor,Pulse,Fracture,Front,Expansion,Drops,Crackle,Turbulence,ModeWave,Count
+    Tone,Rotor,Pulse,Fracture,Front,Expansion,Drops,Crackle,Turbulence,ModeWave,
+    Rain,JetMix,Count
 };
 constexpr const char* names[]={
     "cold","dry","hot","turbine","starter","radial","fan","wind","buffet","ram",
@@ -92,7 +95,7 @@ struct Clip {
         wave.push_back(wave.front());
     }
     void synth(int which) {
-        if(which==ModeWave || which==Crackle){wave={0.f,0.f};return;}
+        if(which==ModeWave || which==Crackle || which==Rain || which==JetMix){wave={0.f,0.f};return;}
         if(which==Expansion || which==Front){
             // Unit-shape pressure sources. Duration is set by the measured
             // transit time at emission, not by a named explosion clip.
@@ -204,11 +207,60 @@ struct TextureBand {
     }
 };
 
+// A continuum of small drops and a sparse train of larger impacts. Both
+// excite broad bands on the surface, with no pitched loop or fixed beat.
+// Drive is calculated on the producer, noise and envelopes on the audio
+// thread. The same two bands model the fine and large eddies of a jet.
+struct NoiseDrive {
+    float body=0.,edge=0.,detail=0.,fraction=0.;
+};
+struct FlowNoise {
+    TextureBand body,edge;
+    std::uint32_t seed=1;
+    float chance=0.,scale=0.,detail=0.,flutter=0.,pool=0.,decay=0.;
+    void tune(NoiseDrive d){
+        body.open(.29*d.body,1.94*d.body,true);
+        edge.open(.31*d.edge,1.75*d.edge,true);
+        chance=std::clamp(d.fraction,0.f,.75f);
+        // Below a few large hits per second leave most power in the
+        // continuous spray. Do not amplify isolated drops without bound.
+        decay=float(std::exp(-std::clamp(d.body*.44f,90.f,590.f)/sample_rate));
+        scale=(1.f-decay)/(.00013f+chance);
+        detail=d.detail;
+    }
+    float noise(){
+        seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+        return float(seed>>8)*(1.f/8388608.f)-1.f;
+    }
+    float rain(){
+        const float x=noise(),u=noise();
+        // Spread a strike over its local decay. Pressure from incoherent
+        // impacts adds in mean square. At high flux the drops merge into
+        // a shower, at low flux the pane dies away between isolated taps.
+        pool=pool>1.e-9f?pool*decay:0.f;
+        if(std::abs(u)>1.f-chance){
+            const float size=noise();
+            pool+=scale*(.22f+2.34f*size*size);
+        }
+        const float impact=std::sqrt(pool);
+        return .43f*body.next((.33f+.74f*impact)*x)+detail*edge.next((.43f+.61f*impact)*noise());
+    }
+    float jet(){
+        const float x=noise();
+        flutter+=.0024f*(x-flutter);
+        const float roll=body.next(x);
+        return (.66f*roll+detail*edge.next(noise()))*
+               (1.f+std::clamp(5.8f*flutter+.078f*roll,-.52f,.72f));
+    }
+};
+
 // The pressure front and turbulent continuation share a single position,
 // direction, travel time and priority. The random seed is reproducible
 // but independent across simultaneous contacts. No impact samples.
 struct BurstVoice {
     TextureBand bulk,wake,cracks,skin;
+    BurstField::Source source=BurstField::Source::solid;
+    float span=0.f,roll=0.f,fold=0.f,fold_decay=0.f;
     unsigned noise=0;
     float phase=0.,step=0.,direct=0.,broad=0.,edge=0.,late=0.;
     float fast=0.,middle=0.,slow=0.,e=1.,m=1.,s=1.,floor=0.,tearing=0.;
@@ -217,13 +269,22 @@ struct BurstVoice {
         if(f.width<=0. || gain<=0.)return;
         noise=seed|1u;
         tearing=float(f.tearing);
-        const bool contact=f.tear_hz>0.;
+        source=f.source;
+        const bool contact=source==BurstField::Source::solid && f.tear_hz>0.;
+        if(contact){
+            span=float(f.texture/sample_rate);
+            fold_decay=float(std::exp(-std::max(145.,f.texture*2.3)/sample_rate));
+            fold=1.f;
+        }else span=float(f.texture*sample_rate);
         rise=f.rise_s>0.?float(1.-std::exp(-1./(f.rise_s*sample_rate))):1.f;
         push=0.f;
-        bulk.open(.74*f.band_hz,4.56*f.band_hz,contact);
-        wake.open(.44*f.band_hz,1.63*f.band_hz);
+        const bool thunder=source==BurstField::Source::thunder;
+        const bool gas=source==BurstField::Source::gas;
+        bulk.open(.74*f.band_hz,(gas?7.8:thunder?3.3:4.56)*f.band_hz,true);
+        wake.open(.44*f.band_hz,1.63*f.band_hz,true);
+        if(gas || thunder)skin.open(2.4*f.band_hz,15.*f.band_hz,true);
         cracks.open(contact?std::min(4.2*f.band_hz,.3*f.tear_hz):4.2*f.band_hz,
-                    contact?f.tear_hz:std::clamp(16.*f.band_hz+1.4/f.width,1550.,11700.),contact);
+                    contact?f.tear_hz:std::clamp(16.*f.band_hz+4.7/f.width,1550.,11700.),true);
         ring=0.f;
         if(f.ring>0. && f.ring_s>0.){
             skin.open(f.ring_low,f.ring_high,true);
@@ -251,16 +312,38 @@ struct BurstVoice {
         // The front outruns entrained gas and loose material. Allow the
         // coarse turbulence to build during compression then decay more
         // slowly than the high-frequency fracture/jet noise.
-        const float rip=edge*(.51f+.49f*e)*m*z;
-        const float moving=(1.f-e)*(broad*m*x+late*s*y*(.82f+.18f*std::abs(x)));
+        float rip=edge*(.51f+.49f*e)*m*z;
+        float moving=(1.f-e)*(broad*m*x+late*s*y*(.82f+.18f*std::abs(x)));
+        if(fold_decay>0.f){
+            if(.5f*(random()+1.f)<span)fold=.51f+.74f*std::abs(random());
+            else fold*=fold_decay;
+            const float texture=.29f+1.31f*fold;
+            rip*=texture;
+            moving*=.8f+.47f*fold;
+        }else if(source==BurstField::Source::gas || source==BurstField::Source::thunder){
+            // A rolling pressure field has fluctuating energy over many
+            // eddy lifetimes. Avoid repeating the short rigid-body pulse
+            // at every vertex of a bolt or stretching one hiss over a blast.
+            const bool thunder=source==BurstField::Source::thunder;
+            roll+=.0017f*(u-roll);
+            const float peaks=.58f+std::min(1.26f,29.f*std::abs(roll));
+            const float grit=skin.next(random());
+            const float scatter=thunder?.135f:.235f;
+            rip=edge*(.86f*e+.14f*m*m)*z+scatter*m*peaks*grit;
+            moving=(1.f-e)*peaks*(broad*m*x+late*s*y*(.81f+.17f*std::abs(x)));
+        }
         float shell=0.f;
         if(ring>0.f){
-            shell=ring*(1.f-e)*skin.next(random());
+            shell=ring*(1.f-e)*skin.next(random())*(.68f+.52f*fold);
             ring=ring>1.e-6f?ring*ringing:0.f;
         }
         e=e>1.e-8f?e*fast:0.f;
-        m=m>1.e-8f?m*middle:0.f;
-        s*=slow;phase+=step;
+        if(span>0.f && source==BurstField::Source::thunder)span-=1.f;
+        else{
+            m=m>1.e-8f?m*middle:0.f;
+            s*=slow;
+        }
+        phase+=step;
         if(s<floor)noise=0;
         return wave+rip+moving+shell;
     }
@@ -270,7 +353,7 @@ struct BurstVoice {
 // Rate includes the source's thermal size, crossflow and Doppler factor.
 struct Flame {
     std::uint32_t noise=1;
-    float core=0.,flow=0.,edge=0.,breath=0.;
+    float core=0.,flow=0.,edge=0.,breath=0.,front=0.,base=0.;
     float next(double rate){
         noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
         const float u=float(noise>>8)*(1.f/8388608.f)-1.f;
@@ -278,11 +361,18 @@ struct Flame {
         edge+=4.7f*g*(u-edge);
         flow+=g*(u-flow);
         core+=.27f*g*(flow-core);
+        base+=1.36f*g*(flow-base);
+        front+=9.1f*g*(edge-front);
         breath+=.021f*g*(u-breath);
         const float inv=1.f/std::sqrt(g);
         const float flicker=.62f+std::min(1.22f,7.2f*std::abs(breath)*inv);
-        const float crack=u*u*u*u;
-        return flicker*(inv*(.36f*(flow-core)+.082f*(edge-flow))+.103f*crack*crack*u);
+        // A liquid jet fire has an intermittently corrugated flame front.
+        // Keep the large eddies audible under its short pressure changes.
+        // No broadband impulse independent of source size and mixing rate.
+        const float roar=inv*(.48f*(base-core)+.22f*(flow-base));
+        const float fine=inv*(front-flow);
+        const float wrinkle=.066f+.053f*std::min(1.8f,std::abs(roar)*4.f);
+        return flicker*(roar+wrinkle*fine);
     }
 };
 struct Partial {
@@ -398,10 +488,22 @@ struct FanDrive {
 struct HeatFlow {
     double previous=0.,target=0.,response=0.;
 };
+// A wave already at the head keeps its direction in world coordinates.
+// Reproject the remainder when the camera turns or the canopy opens,
+// without starting its pressure transient a second time.
+struct WaveTail {
+    Vec direction{};
+    double gain=0.,cutoff=0.;
+    bool thunder=false;
+    double level(double seal)const{return gain*(1.-(thunder?.59:.69)*seal);}
+    double filter(double seal)const{return std::lerp(cutoff,std::min(thunder?990.:1200.,cutoff),seal);}
+    double balance(Vec right)const{return (thunder?.91:.92)*right.dot(direction);}
+};
 struct Stream {
     int key=-1,clip=-1;
     unsigned delay_samples=0;
-    bool once=false;
+    bool once=false,headset=false;
+    WaveTail path{};
     float ring=1.f,decay=1.f;
     double phase=0,rate=1,next_rate=1;
     float l=0,r=0,tl=0,tr=0;
@@ -415,6 +517,7 @@ struct Stream {
     unsigned partials=0;
     DrivenPanel panel;
     BurstVoice burst;
+    FlowNoise flow;
     Flame flame;
     HeatFlow heat;
     FanDrive fan{};
@@ -432,7 +535,7 @@ struct Stream {
     bool render(std::span<Stereo> output,const Clip& bank){
         const auto& data=bank.wave;
         const double n=double(data.size()-1);
-        if(!once && tl==0 && tr==0 && l+r<.00006)return false;
+        if(tl==0 && tr==0 && l+r<.00006)return false;
         if(delay_samples>0){
             const auto skip=std::min<std::size_t>(output.size(),delay_samples);
             output=output.subspan(skip);
@@ -441,7 +544,9 @@ struct Stream {
         const float smooth=once?.019f:.00146f;
         for(auto& f:output) {
             float raw=0.f;
-            if(clip==ModeWave){
+            if(clip==Rain)raw=flow.rain();
+            else if(clip==JetMix)raw=flow.jet();
+            else if(clip==ModeWave){
                 for(unsigned i=0;i<partials;){
                     if(modes[i].left==0)modes[i]=modes[--partials];
                     else raw+=modes[i++].next();
@@ -570,16 +675,25 @@ struct Source {
     int struts=3;
     std::array<double,max_legs> legs{},wheel{},rolling{},compression{},normal{},leg_speed{};
     std::array<double,2> root_moment{},bending{},hydraulic_w{},actuator_flow{},supply{},brakes{};
-    Vec pos,vel,aft,right,up,seat,fire_site,leak_site;
+    std::array<double,2> pump_w{},leak_w{},bleed_w{},bleed_speed{};
+    double generator_w=0.;
+    Vec pos,vel,aft,right,up,seat,leak_site,opening_site;
+    // Keep opposite wings independent, with at most two continuous fire
+    // voices per propagation branch. Moments are in body coordinates.
+    struct Vent {Vec moment; double fire=0.,rate=0.;};
+    std::array<Vent,2> vents{};
     Medium medium{};
     double qbar=0.,tas=0.,alpha=0.,load=1.,mass=0.,volts=0.,agl=0.;
     double opening=0.,cabin_opening=0.,cabin_pa=0.,fire=0.,mist=0.,escape_flow=0.;
     double shear=0.,rain=0.,water_speed=0.,wet_work=0.,power_draw=0.,wheel_brake=0.;
     double wetness=0.,ice=0.,drop_flux=-1.,wipe=0.,wipe_phase=0.;
+    std::array<double,4> rain_flux{},film{};
+    bool pane_flux=false;
     int wipers=-1;
-    double burn_w=0.,burn_kg_s=0.,mist_kg=0.,spray_w=0.;
+    double burn_w=0.,mist_kg=0.,spray_w=0.;
     SurfaceWork surface{};
     bool retired=false,vent=true,has_wheels=false,has_fluid=false;
+    bool electrical=false;
     int alarm=0;
     double age=0.;
     int count=0;
@@ -640,6 +754,15 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
         readings(pose,"legs",src.legs,src.struts);
     }
     src.canopy=pose.value("canopy",0.);
+    if(pose.contains("flapJets")){
+        int side=0;
+        for(const auto& duct:pose.at("flapJets")){
+            if(side>=2)break;
+            const double v=std::max(0.,duct.value("speedMS",0.));
+            src.bleed_speed[side]=v;
+            src.bleed_w[side++]=.5*std::max(0.,duct.value("kgS",0.))*v*v;
+        }
+    }
     src.qbar=std::max(0.,pose.value("qbar",0.));
     readings(pose,"wheelRate",src.wheel,src.struts);
     readings(pose,"compression",src.compression,src.struts);
@@ -656,12 +779,12 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
         }
         src.opening+=hole;
         const Vec site=p.contains("breach")?vector(p.at("breach")):Vec{};
+        src.opening_site+=site*hole;
         const double heat=saturate(p.value("heat",0.));
         const double watts=std::max(0.,p.value("burnW",0.));
         const double burned=std::max(0.,p.value("burnKgS",0.));
         const double fog=std::max(0.,p.value("mistKg",0.));
         src.burn_w+=watts;
-        src.burn_kg_s+=burned;
         src.mist_kg+=fog;
         // Recorded zero heat release is distinct from a missing channel
         // in an older tape. The mist itself never implies combustion.
@@ -669,12 +792,16 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
             std::max(0.,p.value("fire",0.))*(.48+.52*heat);
         const double mist=p.contains("mistKg")?fog/.48:std::max(0.,p.value("mist",0.));
         src.fire+=fire;
-        src.fire_site+=(p.contains("vent")?vector(p.at("vent")):site)*fire;
+        const Vec outlet=p.contains("vent")?vector(p.at("vent")):site;
+        auto& vent=src.vents[outlet.x>0.];
+        vent.moment+=outlet*fire;
+        vent.fire+=fire;
+        vent.rate+=burned;
         src.mist+=mist;
         src.leak_site+=site*mist;
     }
     src.escape_flow+=std::max(0.,pose.value("externalLeakKgS",0.));
-    if(src.fire>0.)src.fire_site=src.fire_site/src.fire;
+    if(src.opening>0.)src.opening_site=src.opening_site/src.opening;
     if(src.mist>0.)src.leak_site=src.leak_site/src.mist;
     if(state){
         src.tas=std::max(0.,state->value("tas",0.));
@@ -694,8 +821,16 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
             const auto& h=state->at("hydraulics");
             src.has_fluid=readings(h,"actuatorW",src.hydraulic_w);
             readings(h,"actuatorLps",src.actuator_flow);
+            readings(h,"pumpW",src.pump_w);
+            readings(h,"leakW",src.leak_w);
         }
-        if(state->contains("electrical"))src.power_draw=state->at("electrical").value("loadW",0.);
+        if(state->contains("electrical")){
+            const auto& bus=state->at("electrical");
+            src.electrical=bus.contains("loadW");
+            src.power_draw=bus.value("loadW",0.);
+            src.generator_w=bus.value("generatorW",0.);
+        }
+        if(!state->value("powered",true) || (state->contains("volts") && src.volts<10.))src.alarm=0;
         if(state->contains("tanks"))for(const auto& tank:state->at("tanks")){
             const double flux=std::max(0.,tank.value("wallKgS",0.));
             const double area=std::max(0.,tank.value("wallM2",0.));
@@ -716,8 +851,20 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
             src.wipe=saturate(pose.value("wipe",0.));
             src.wipe_phase=saturate(glass.value("phase",0.));
             src.drop_flux=glass.value("caughtKgM2S",-1.);
+            if(src.drop_flux>0. && (!state->contains("atmosphere") || !state->at("atmosphere").contains("rain")))
+                src.rain=src.drop_flux*3600.*5.8/(.64*5.8+.768*src.tas);
             src.wetness=saturate(glass.value("water",0.)/.012);
             src.ice=saturate(glass.value("ice",0.)/.038);
+            src.pane_flux=readings(glass,"rainKgM2S",src.rain_flux);
+            src.film[0]=src.wetness;
+            if(glass.contains("panes")){
+                int k=1;
+                for(const auto& pane:glass.at("panes")){
+                    if(k>=4)break;
+                    if(pane.is_array() && !pane.empty())src.film[k]=saturate(pane[0].get<double>()/.012);
+                    ++k;
+                }
+            }
         }
         src.wet_work=state->value("waterWorkJ",0.);
         if(state->value("water",false))src.water_speed=src.vel.length();
@@ -761,10 +908,23 @@ struct Scene::Impl {
     // One producer (presentation) and one consumer (audio callback).
     // The audio thread never parses JSON, locks a mutex, or waits on a
     // render frame. A stall simply prolongs the current continuous source.
-    struct Command {int slot,clip;double gain,rate,pan,cutoff,loss=0.;unsigned offset=0;Spectrum modes{};HeatFlow heat{};FanDrive fan{};};
+    struct Command {
+        int slot,clip;
+        double gain,rate,pan,cutoff,loss=0.;
+        unsigned offset=0;
+        Spectrum modes{};
+        HeatFlow heat{};
+        FanDrive fan{};
+        NoiseDrive noise{};
+        bool headset=false;
+        WaveTail path{};
+    };
     struct Room {
         std::array<int,3> samples{167,317,479};
         float reflection=0.f;
+        Vec right{};
+        double seal=0.;
+        bool cut=false;
     };
     struct Packet {
         std::array<Command,192> items{};
@@ -784,6 +944,25 @@ struct Scene::Impl {
     std::array<Clip,Count> bank;
     std::vector<Stream> streams;
     std::vector<Event> pending;
+    // A travelling channel has a much longer horizon than aircraft
+    // history. It must never evict near-field contact or cockpit events.
+    struct Lightning {
+        struct Span {
+            Vec a,b;
+            double share;
+            Vec closest(Vec p)const{
+                const Vec edge=b-a;
+                const double n=edge.squared();
+                return a+edge*(n>0.?saturate((p-a).dot(edge)/n):0.)-p;
+            }
+        };
+        double at,strength,advance=0.;
+        Vec drift{};
+        std::vector<Span> spans;
+        bool heard=false;
+    };
+    std::deque<Lightning> storms;
+    std::map<unsigned,double> flash_times;
     // The ground under a wreck answers once to pieces that land together.
     double soil_at=-1.,soil_gain=0.;
     std::map<int,Emitter> emitters;
@@ -834,15 +1013,17 @@ struct Scene::Impl {
     }
     void reset(){
         emitters.clear();pending.clear();flybys.clear();slides.clear();patches.clear();plumes.clear();
+        storms.clear();flash_times.clear();
         status={};before=now=-1;event_tick=event_sequence=-1;own=-1;
         pass_channel=0;soil_at=-1.;soil_gain=0.;
         staging.size=0;
         generation.fetch_add(1,std::memory_order_release);
     }
     void play(int clip,double gain,double rate=1.,double pan=0.,double cutoff=18000.,double loss=0.,
-              unsigned offset=0,const Spectrum& modes={}) {
+              unsigned offset=0,const Spectrum& modes={},WaveTail path={}) {
         if(!(gain>=.001) || !std::isfinite(gain+rate+pan+cutoff+loss))return;
         Command hit{-1,clip,gain,rate,pan,cutoff,loss,offset,modes};
+        hit.path=path;
         if(staging.size<staging.items.size()){
             staging.items[staging.size++]=hit;
             return;
@@ -852,13 +1033,18 @@ struct Scene::Impl {
         if(weakest->gain<gain)*weakest=hit;
         ++status.dropped;
     }
-    void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff,unsigned offset=0,
-                 PanelMode panel={},HeatFlow heat={},FanDrive fan={}){
+    Command* sustain(int slot,int clip,double gain,double rate,double pan,double cutoff,unsigned offset=0,
+                     PanelMode panel={},HeatFlow heat={},FanDrive fan={},NoiseDrive noise={}){
         if(gain>=.00034 && std::isfinite(gain+rate+pan+cutoff) && staging.size<staging.items.size()-32){
             auto& entry=staging.items[staging.size++];
-            entry={slot,clip,gain,rate,pan,cutoff,0.,offset,{},heat,fan};
+            entry={slot,clip,gain,rate,pan,cutoff,0.,offset,{},heat,fan,noise};
             if(panel.weight>0.)entry.modes.add(panel.hz,panel.loss_per_s,panel.weight);
+            return &entry;
         }
+        return nullptr;
+    }
+    void indication(int slot,int clip,double gain,double rate,double pan,double cutoff,bool headset){
+        if(auto* cmd=sustain(slot,clip,gain,rate,pan,cutoff))cmd->headset=headset;
     }
     void publish() {
         const auto current=head.load(std::memory_order_relaxed);
@@ -892,6 +1078,7 @@ struct Scene::Impl {
         if(!voice)return;
         auto& s=*voice;
         s.clip=cmd.clip;s.once=true;s.delay_samples=lead+cmd.offset;
+        s.path=cmd.path;
         s.partials=cmd.modes.count;
         if(cmd.modes.field.width>0.)
             s.burst.begin(cmd.modes.field,++excitation*0x9e3779b9u,cmd.gain);
@@ -910,6 +1097,7 @@ struct Scene::Impl {
         const int clip=cmd.clip,key=cmd.slot*Count+clip;
         const auto tune=[&](Stream& s){
             s.set(cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+            s.headset=cmd.headset;
             if(clip==Rotor){
                 s.fan=cmd.fan;
                 if(s.fan.pattern){
@@ -918,6 +1106,7 @@ struct Scene::Impl {
                 }
             }
             if(clip==Fracture)s.panel.tune(cmd.modes.modes[0]);
+            if(clip==Rain || clip==JetMix)s.flow.tune(cmd.noise);
             if(clip==Expansion){
                 s.heat.target=cmd.heat.target;s.heat.response=cmd.heat.response;
             }
@@ -931,10 +1120,12 @@ struct Scene::Impl {
         s.key=key;s.clip=clip;s.delay_samples=cmd.offset;s.heat=cmd.heat;
         tune(s);
         s.rate=s.next_rate;s.filter=s.tf;s.position=s.pan;
-        std::uint32_t x=std::uint32_t(key)*0x9e3779b9u;
+        // Preserve the phase of the existing sample bank as voices are added.
+        std::uint32_t x=std::uint32_t(cmd.slot*(ModeWave+1)+clip)*0x9e3779b9u;
         x=(x^(x>>16))*0x85ebca6bu;
         s.phase=(bank[clip].wave.size()-1)*(double(x)/4294967296.);
         s.flame.noise=x|1u;
+        s.flow.seed=x|1u;
         s.inlet_seed=x|1u;
     }
     unsigned onset(double time)const{
@@ -977,10 +1168,9 @@ struct Scene::Impl {
             const double fraction=old_gap>0.?saturate(old_gap/std::max(1.e-8,old_gap-gap)):0.;
             const double arrival=std::max(e.at,std::lerp(before,now,fraction));
             const double cutoff=std::min(e.cutoff,air.cutoff(d));
-            const double factor=1.-.69*seal;
-            play(e.clip,e.gain*spread(d*.68)*factor,e.rate,
-                 listener.right.dot(rel.normalized())*.92,std::lerp(cutoff,std::min(1200.,cutoff),seal),
-                 e.loss,onset(arrival),e.modes);
+            const WaveTail path{rel.normalized(),e.gain*spread(d*.68),cutoff};
+            play(e.clip,path.level(seal),e.rate,path.balance(listener.right),path.filter(seal),
+                 e.loss,onset(arrival),e.modes,path);
             return true;
         });
     }
@@ -997,6 +1187,8 @@ struct Scene::Impl {
         const double path=listener.inside?1.15*scale:extra;
         const double length=path*sample_rate/c;
         auto& room=staging.room;
+        room.right=listener.right;
+        room.seal=seal;
         room.reflection=listener.inside?float(.136*seal):
             float(length<8170. && length>1.?.21*air.radiation()*spread(d+extra)*std::exp(-extra/46.):0.);
         for(int i=0;i<3;++i){
@@ -1013,7 +1205,19 @@ struct Scene::Impl {
                double kg,double bay,bool local){
         if(!(work>0. && gain>0.))return;
         BreakResponse energy;
-        const auto modes=ringing(material,half,{.31*half.x,0.,.42*half.z},kg,0.,work,0.,0.,bay,false,energy);
+        auto modes=ringing(material,half,{.31*half.x,0.,.42*half.z},kg,0.,work,0.,0.,bay,false,energy);
+        // The lock pushes against a support. The part decelerates into
+        // the mount, while a hard metal stop also excites a short clack.
+        const double hard=level_from_power(material.young,18.e9);
+        const double load=level_from_power(kg,60.);
+        auto& f=modes.field;
+        f.body=.055+.092*load;
+        f.edge=.15*hard;
+        f.tail=.038*load;
+        f.band_hz=std::clamp(.34*f.band_hz+23./(1.+load),38.,120.);
+        f.body_s=.018+.039*load;
+        f.tail_s=.055+.078*load;
+        f.ring*=.75;
         queue(ModeWave,at,time,gain,1.,0.,14500.,local,modes);
     }
 
@@ -1045,6 +1249,7 @@ struct Scene::Impl {
         }
         for(int i=0;i<std::min({next.count,prev.count,spec->engine_count});++i){
             const auto& x=prev.engine[i];const auto& y=next.engine[i];
+            if(y.detached)continue;
             const auto location=next.point(spec->units[i].point);
             if(y.stage==1 && x.stage!=1)
                 queue(Relay,location,now,.42*saturate(next.volts/24.),.8+.35*y.n2,0.,10600.,local);
@@ -1061,6 +1266,7 @@ struct Scene::Impl {
         // Headset signalling has no external radiation path.
         struct Circuit {Vec mount; double carrier,buzz,beat,formant;};
         const Circuit profile=a.model=="MiG-29A"?Circuit{{-.317,-.302,-.49},837.,379.,.327,1.514}:
+            a.model=="B737-800"?Circuit{{.45,-.28,-.78},831.,292.,.41,1.52}:
             a.model=="F-15C"?Circuit{{.308,-.194,-.527},1057.,553.,.275,1.72}:
             a.model=="J-10A"?Circuit{{.344,-.248,-.548},965.,476.,.307,1.48}:
             a.model=="J-7G"?Circuit{{-.185,-.414,-.584},694.,274.,.471,1.417}:
@@ -1076,9 +1282,10 @@ struct Scene::Impl {
         const double distance=relative.length();
         const double pan=headset?0.:std::clamp((monitor?relative.normalized().x:relative.normalized().dot(listener.right))*.93,-.877,.877);
         const double airloss=1./(1.+std::pow(distance/1.31,1.32));
-        const double door=s.canopy;
-        const double scale=headset?.416:inside?.68*airloss*std::lerp(1.,.836,door):
-                            airloss*(.021+.818*door)*(.54+.46*std::max(.0,path.direction.dot(s.up)));
+        const double door=1.-(1.-saturate(s.canopy))*std::exp(-2.4*s.cabin_opening);
+        const double bus=s.volts>0.?ease(10.,23.,s.volts):1.;
+        const double scale=bus*(headset?.416:inside?.68*airloss*std::lerp(1.,.836,door):
+                            airloss*(.021+.818*door)*(.54+.46*std::max(.0,path.direction.dot(s.up))));
         const double filter=headset?3420.:inside?6800.:std::lerp(475.,4860.,door);
         const double tone=profile.carrier*(headset?1.:path.doppler);
         const double t=s.age;
@@ -1103,18 +1310,18 @@ struct Scene::Impl {
         default:level=gate(4.16,.197)+.781*gate(4.16,.163,.315);f*=.769;dual=.174;break;
         }
         if(code==Notice::fire_left || code==Notice::fire_right) {
-            if(inside)sustain(key+1,Tone,.115*level,tone*1.645,code==Notice::fire_left?-.45:.45,3600.);
+            if(inside)sustain(key+1,Tone,bus*.115*level,tone*1.645,code==Notice::fire_left?-.45:.45,3600.);
         }
-        sustain(key,Tone,level*scale,f,pan,filter);
-        sustain(key,Pulse,level*depth*scale,profile.buzz*.471,pan,filter);
-        sustain(key+2,Tone,level*dual*scale,f*profile.formant,pan,filter);
+        indication(key,Tone,level*scale,f,pan,filter,headset);
+        indication(key,Pulse,level*depth*scale,profile.buzz*.471,pan,filter,headset);
+        indication(key+2,Tone,level*dual*scale,f*profile.formant,pan,filter,headset);
     }
     void source(const Emitter& a,const Source& s,const Path& path,bool second=false) {
         if(path.distance>6600. || s.retired)return;
         const bool inside=listener.inside && a.id==own;
         const double transmission=1.-seal*(inside?.29:.72);
         const double radiation=s.medium.radiation();
-        const double amplitude=(inside?.24+.64*radiation:radiation)*transmission*(second?.438:1.);
+        const double amplitude=radiation*transmission*(second?.438:1.);
         const double cutoff=std::lerp(s.medium.cutoff(path.distance),inside?2760.:1170.,seal);
         const int key=100+(a.id*2+int(second))*(max_engines+1);
         if(!second && !(a.id==own && listener.cockpit_feedback && !listener.inside))
@@ -1123,7 +1330,7 @@ struct Scene::Impl {
             // The flow at the retarded source time is also audible from
             // fixed ground cameras, even when an engine has wound down.
             const double noise=level_from_power(s.qbar,20500.);
-            const double drag=.18+.22*s.brake+.14*s.gear+.19*s.flap+.34*level_from_power(s.opening,.1);
+            const double drag=.18+.22*s.brake+.14*s.gear+.19*s.flap;
             const double pan=-path.direction.dot(listener.right)*.94;
             sustain(key+max_engines,Wind,amplitude*spread(path.distance)*noise*drag,
                     path.doppler*(.39+.92*noise),pan,cutoff*.86);
@@ -1145,7 +1352,7 @@ struct Scene::Impl {
             const double burn=level_from_power(std::max(0.,e.flow),167.);
             const double load=ease(.32,.96,n);
             const double thrust=std::sqrt(std::clamp(e.force/65000.,0.,3.));
-            const double amp=amplitude*size*(inside?1.:spread(range));
+            const double amp=amplitude*size*spread(range)*(inside?1.-.23*seal:1.);
             const double temperature=std::max(0.,e.egt+273.15-s.medium.temperature_k);
             const double heat=level_from_power(temperature,460.);
             const double pitch=path.doppler;
@@ -1216,7 +1423,13 @@ struct Scene::Impl {
                 // mask the common shaft order. Preserve that component
                 // against the independently sampled intake noise.
                 const double one_shaft=shared?.024+.015*load:.012+.008*load;
-                bed(Tone,one_shaft*rpm*inlet*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
+                // A spinning compressor is also heard through its mounts
+                // inside the aircraft. This path is strongest while coasting:
+                // the combustion bed no longer masks its shaft orders.
+                const double unmasked=1.-burn*burn;
+                const double casing=inside?.082*core*core*unmasked*unmasked:0.;
+                const double tone=amp*one_shaft*inlet*shield+size*.62*casing;
+                sustain(key+i,Tone,rpm*tone*(fan.blades?.28:1.),13.*core_hz*pitch,side,cutoff*1.13);
                 if(fan.blades){
                     const auto field=inlet_field(fan,s.medium,n,s.tas,e.force,aft,inside);
                     const FanDrive rotor{InletPattern::select(fan.blades,i),float(field.blade),
@@ -1229,7 +1442,27 @@ struct Scene::Impl {
                 bed(Dry,burn*(.16+.45*main)*voice.core,(.48+.52*core)*mix_rate);
                 bed(Hot,exhaust*(.147+.625*load+.36*boost),
                     (.62+.4*n+.07*heat-.095*e.nozzle)*mix_rate);
-                bed(Buffet,exhaust*(.192+.43*boost)*voice.bass,(.59+.29*core)*mix_rate,.85);
+                // Approximate the equivalent fully mixed stream by momentum
+                // balance. Use the cycle's corrected flow where available.
+                // Diameter and excess velocity move the turbulent spectrum,
+                // leaving the blade passage and rotor orders untouched.
+                if(exhaust>0. && e.force>0. && s.medium.density>0.){
+                    const auto* design=rotor::design(id);
+                    const double theta=s.medium.temperature_k/rotor::standard_k;
+                    const double ratio=s.medium.pressure_pa/rotor::standard_pa;
+                    const double mass=design?design->air*ratio/std::sqrt(theta)*
+                        std::max(.03,cycle::breathing(design->lift,core/std::sqrt(theta))):
+                        .25*std::numbers::pi*diameter*diameter*s.medium.density*rotor::design_axial*n;
+                    const double dv=std::min(1600.,e.force/std::max(.1,mass+e.flow/3600.));
+                    const double exit=std::max(.14,diameter*(.52+.32*e.nozzle));
+                    const double st=std::clamp((.136-.043*aft)*dv/exit*pitch,34.,1550.);
+                    const double power=.5*mass*dv*dv;
+                    const double gain=amp*exhaust*voice.bass*level_from_power(power,5.e6)*
+                        (.119+.066*boost)*(inside?.56:1.);
+                    sustain(key+i,JetMix,gain,1.,side,cutoff,0,{},{},{},
+                            {float(st),float(6.7*st),float(.24+.14*boost),0.f});
+                }
+                bed(Buffet,exhaust*(.094+.23*boost)*voice.bass,(.59+.29*core)*mix_rate,.85);
                 bed(Air,exhaust*(.186+.28*boost),(.67+.34*thrust)*mix_rate);
                 if(e.stage==1 || e.stage==2){
                     bed(Starter,.42-.36*ease(.21,.54,core),(.36+1.65*core)*timbre,1.53);
@@ -1238,14 +1471,48 @@ struct Scene::Impl {
             const double rough=(1.-e.health)*rpm;
             bed(Rattle,.43*rough,.55+.48*n);
         }
-        if(s.fire>0. || s.mist>0. || s.escape_flow>0.){
-            const auto site=s.fire>0.?s.fire_site:s.leak_site;
-            const Vec rel=s.right*site.x+s.up*site.y+s.aft*site.z-path.direction*path.distance;
-            const double pan=rel.normalized().dot(listener.right)*.94;
-            const double gain=amplitude*(inside?.85:spread(rel.length()));
-            const Vec mist=s.right*s.leak_site.x+s.up*s.leak_site.y+s.aft*s.leak_site.z-path.direction*path.distance;
-            fuel_sound(key+max_engines,{s.fire,s.mist,s.burn_kg_s,s.mist_kg,s.escape_flow,s.spray_w,s.qbar},
-                       gain,path.doppler,pan,mist.normalized().dot(listener.right)*.94,cutoff);
+        const auto offset=[&](Vec p){
+            return s.right*p.x+s.up*p.y+s.aft*p.z-path.direction*path.distance;
+        };
+        const int channel=200000+key*3;
+        for(int i=0;i<2;++i)if(s.bleed_w[i]>0.){
+            const double span=a.spec?a.spec->span_m:10.;
+            const Vec ray=offset({(i?1.:-1.)*.23*span,0.,.09*span});
+            sustain(320000+2*key+i,Air,.36*amplitude*level_from_power(s.bleed_w[i],24000.)*
+                    (inside?.52:spread(ray.length())),path.doppler*(.57+s.bleed_speed[i]/air.c),
+                    .78*ray.normalized().dot(listener.right),cutoff);
+        }
+        if(s.opening>0. && s.qbar>0.){
+            // Air crossing a torn edge. The equivalent opening diameter
+            // sets an eddy scale, q A v bounds the available flow power.
+            const auto rel=offset(s.opening_site);
+            const double speed=std::sqrt(2.*s.qbar/std::max(.05,s.medium.density));
+            const double diameter=std::sqrt(4.*s.opening/std::numbers::pi);
+            const double turnover=std::clamp(.21*speed/diameter,18.,4400.);
+            const double drive=level_from_power(s.qbar*s.opening*speed,190000.);
+            const double gain=amplitude*drive*(inside?.32:.39)*spread(rel.length());
+            const double pan=.93*rel.normalized().dot(listener.right);
+            sustain(channel,Air,gain,path.doppler*std::sqrt(turnover/310.),pan,
+                    std::min(cutoff,620.+turnover*4.));
+            sustain(channel,Buffet,gain*.57,path.doppler*(.56+.34*drive),pan,1100.);
+        }
+        if(s.mist>0. || s.escape_flow>0.){
+            const auto mist=offset(s.leak_site);
+            fuel_sound(key+max_engines,{0.,s.mist,0.,s.mist_kg,s.escape_flow,s.spray_w,s.qbar},
+                       amplitude*(inside?.85:spread(mist.length())),path.doppler,0.,
+                       mist.normalized().dot(listener.right)*.94,cutoff);
+        }
+        for(int i=0;i<2;++i){
+            const auto& vent=s.vents[i];
+            if(vent.fire<=0.)continue;
+            const auto rel=offset(vent.moment/vent.fire);
+            // Split the compressed source power. Two fires on opposite
+            // wings must not become a louder phantom fire at the CG.
+            const double share=vent.fire/s.fire;
+            const double gain=amplitude*(inside?.85:1.)*spread(rel.length())*
+                              std::sqrt((vent.fire+.54)/(s.fire+.54));
+            fuel_sound(channel+1+i,{vent.fire,0.,vent.rate,s.mist_kg*share,0.,0.,s.qbar},
+                       gain,path.doppler,rel.normalized().dot(listener.right)*.94,0.,cutoff);
         }
     }
     void fuel_sound(int key,const FuelDrive& s,double gain,double pitch,double pan,double spray_pan,
@@ -1263,7 +1530,7 @@ struct Scene::Impl {
             const double turnover=(1.04+.93*sweep+.12*fuel_rate)/growth;
             sustain(key,Crackle,gain*flame*(.37+.19*fuel_rate)*std::pow(growth,.43),
                     turnover*pitch,pan,std::min(cutoff,3650.+2780.*sweep));
-            sustain(key,Turbulence,gain*flame*.38,(.41+.49*sweep)*pitch/size,pan,cutoff*.53);
+            sustain(key,Turbulence,gain*flame*.28,(.41+.49*sweep)*pitch/size,pan,cutoff*.53);
         }
     }
     void arrival(Emitter& a) {
@@ -1423,27 +1690,82 @@ struct Scene::Impl {
         }
         std::erase_if(slides,[](const auto& t){return t.second.empty();});
     }
+    void rainfall(int slot,const RainSpectrum& drops,double speed,double area,double diameter,
+                  double body,double bright,double detail,double gain,double pan,double cutoff){
+        if(!(speed>0. && gain>.00034 && drops.number>0.))return;
+        // Integral of the same exponential size distribution used for
+        // visible splashes. A Poisson bin may contain more than one drop.
+        const double hits=drops.number*std::exp(-drops.slope*diameter)*area*speed;
+        const NoiseDrive drive{float(body),float(bright),float(detail),float(-std::expm1(-hits/sample_rate))};
+        sustain(slot,Rain,gain,1.,pan,cutoff,0,{},{},{},drive);
+    }
+    void local_rain(double height,double agl){
+        if(!(listener.rain_mm_h>0.))return;
+        const double open=listener.inside?1.-seal:1.;
+        if(open<=0.)return;
+        const double density=1.225*std::pow(std::max(.1,1.-2.2558e-5*height),4.2559);
+        const auto drops=rain_spectrum(listener.rain_mm_h,density);
+        const Vec incident=wind-listener.velocity-Vec{0.,drops.fall,0.};
+        const double speed=incident.length();
+        const double flux=drops.water*speed;
+        const double amount=level_from_power(flux,.008);
+        const double rush=level_from_power(.5*flux*speed*speed,9.);
+        const double bias=-incident.normalized().dot(listener.right);
+        const double pitch=std::clamp(.0017/drops.median,.53,1.74);
+        // The receiver passes through spray, but it is not a rigid roof.
+        // Splash noise comes from the 22 m square sampled by precipitation.gd.
+        const double h=listener.surface_m>=0.?listener.surface_m:std::max(0.,agl);
+        const double floor=ease(30.,4.,h)/std::hypot(1.,h/8.);
+        const double fall=std::max(0.,drops.fall-wind.y);
+        status.rain_surface=.5*drops.water*fall*fall*fall*floor*floor;
+        for(int side=0;side<2;++side){
+            const double sign=side?1.:-1.;
+            const double weight=open*std::sqrt(1.+sign*.61*bias);
+            const double spray=weight*(.021*amount+.052*rush);
+            rainfall(31+side,drops,speed,.26,.0017,560.*pitch,3900.*pitch,.47,
+                     spray,sign*.74,12500.);
+            rainfall(33+side,drops,fall,1.65,.002,430.*pitch,2550.*pitch,.51,
+                     weight*.079*level_from_power(status.rain_surface,.16),sign*.67,10900.);
+        }
+    }
+    void pane_rain(const Source& s,double gain,double cutoff){
+        if(!(s.rain>0.))return;
+        const auto drops=rain_spectrum(s.rain,s.medium.density);
+        // Older captures measure only the fore pane. Its measured zero
+        // takes precedence over a positive weather-column rate.
+        const double legacy=s.drop_flux>=0.?s.drop_flux:drops.water*(.64*drops.fall+.768*s.tas);
+        const Vec face[]={-s.aft,-s.right,s.right,s.up};
+        constexpr double area[]={.86,.42,.42,.68};
+        for(int i=0;i<(s.pane_flux?4:1);++i){
+            const double flux=s.pane_flux?s.rain_flux[i]:legacy;
+            if(flux<=0.)continue;
+            const double normal=std::min(560.,flux/drops.water);
+            const double power=.5*flux*normal*normal;
+            const double film=s.film[i];
+            const bool cabin=listener.inside;
+            const double path=cabin?(i==0?.80+.2*seal:.18+.82*seal):.26;
+            const double level=.84*gain*path*std::sqrt(area[i])*(1.-.24*film)*
+                (.078*level_from_power(power,.068)+.115*level_from_power(power,38.));
+            const Vec ray=cabin?face[i]:s.point(s.seat+face[i])-eye;
+            const double pan=(i==0?.42:.78)*ray.normalized().dot(listener.right);
+            const double contact=normal/std::max(.0003,drops.median);
+            const double brightness=std::clamp(.49*contact,950.,6700.)*(1.-.42*film);
+            const double body=(i==0?355.:i==3?268.:491.)*(1.-.14*film+.15*s.ice);
+            rainfall(36+i,drops,normal,area[i],.0019,body,brightness,.37-.12*film,
+                     level,pan,cutoff);
+            status.rain_glass+=power;
+        }
+    }
     void airframe(const Source& s,const Source* prev,const Airframe* model){
         const bool cabin=listener.inside;
         const double d=(eye-s.pos).length();
-        if(!cabin && (d>155. || (listener.velocity-s.vel).length()>35.))return;
+        if(!cabin && d>155.)return;
         const double w=cabin?.96:spread(d)*.72*air.radiation();
         const double dt=prev?s.time-prev->time:0.;
         const bool moving=dt>1.e-6 && dt<.35;
         const double speed=std::sqrt(std::clamp(s.qbar/25600.,0.,2.41));
-        // New recordings use the catch on the outside of the actual
-        // laminate. Older frames still carry weather and true airspeed.
-        const double rain_flux=s.drop_flux>=0.?s.drop_flux*36500.:s.rain*(6.+s.tas);
-        const double rain=level_from_power(rain_flux,1120.);
         const double filter=std::lerp(air.cutoff(d),3470.,seal);
-        for(int side=0;side<2;++side){
-            const double sign=side?1.:-1.;
-            const double flux=rain*(cabin?.086+.22*seal:.104)*(1.-.27*s.wetness);
-            const auto taps=(.52+.48*(1.-s.wetness))*(1.+s.ice*.26);
-            sustain(22+side,Fracture,w*flux*.17*taps,.73+speed*.23+sign*.09,
-                    .72*sign,filter*1.96);
-            sustain(10+side,Drops,w*flux,(.76+.28*speed)*(1.+.12*sign),sign*.53,filter*1.32);
-        }
+        pane_rain(s,w,filter*1.72);
         if(cabin && moving && s.wipers>=0 && prev->wipers>=0){
             const double travel=std::abs(s.wipe-prev->wipe);
             const double pace=std::min(1.,travel/dt*.29);
@@ -1471,10 +1793,15 @@ struct Scene::Impl {
                                    .48*level_from_power(std::abs(s.shear),2.6));
         const double speed_rate=.57+.48*speed;
         const double ions=ease(14.,27.,s.volts);
-        const double blower=ions*((s.vent?.75:.16)+.25*level_from_power(s.power_draw,190.));
-        const double breach=level_from_power(s.opening,.18);
+        const double blower=ions*(s.vent?.89:.12)*(s.electrical?level_from_power(s.power_draw,105.):1.);
+        const double generator=ions*level_from_power(s.generator_w,780.);
+        if(cabin && generator>0.){
+            // Approximate the cooling/rectifier bus under electrical load.
+            sustain(42,Fan,.064*generator,.43+.54*s.volts/28.,-.19,4300.);
+            sustain(42,Tone,.024*generator,400.,-.19,1550.);
+        }
         const double span=model?model->span_m:10.;
-        const double cabin_noise=listener.inside?.24+.76*air.radiation():1.;
+        const double cabin_noise=listener.inside?air.radiation():1.;
         for(int side=0;side<2;++side){
             const double sign=side?1.:-1.;
             const double detune=1.+sign*.019;
@@ -1482,13 +1809,25 @@ struct Scene::Impl {
                 sustain(3+side,clip,w*gain,pitch*detune,sign*pan,lp);
             };
             bed(Fan,(cabin?.128:.013)*blower,.66+.337*s.volts/28.,.26,12900.);
-            bed(Wind,cabin_noise*speed*speed*(.311-.172*seal),speed_rate,.75,filter);
-            bed(Air,cabin_noise*(.046+.13*s.canopy+.235*breach)*speed,.56+.47*speed,.64,filter*1.55);
+            // External airframe noise was already radiated by source().
+            // Keep the canopy boundary layer and seal hiss at the seat.
+            if(cabin){
+                bed(Wind,cabin_noise*speed*speed*(.311-.172*seal),speed_rate,.75,filter);
+                bed(Air,cabin_noise*(.046+.13*(1.-seal))*speed,.56+.47*speed,.64,filter*1.55);
+            }
             bed(Buffet,speed*(.053+.27*buffet),.66+.22*speed,.31,740.);
             bed(Ram,speed*(.091*s.gear+.12*s.brake+.047*s.flap),speed_rate*.82,.48,filter);
             const double flow=std::abs(s.shear)*speed;
             const double gradient=level_from_power(flow,3.1)*std::clamp(1.+.025*sign*s.shear,.57,1.42);
             bed(Turbulence,.17*gradient,.54+.28*speed,.69,1250.);
+            // Gusts act over a wing scale. Their pressure fluctuations
+            // are slower on a large span, with a second band at the edges
+            // exposed by separation, flaps, airbrakes and landing gear.
+            const double flow_speed=std::sqrt(2.*s.qbar/std::max(.06,s.medium.density));
+            const double eddy=std::clamp(2.7*flow_speed/span,22.,210.);
+            const double disturbed=level_from_power(s.qbar*flow_speed,1.8e6)*(.049*buffet+.051*gradient);
+            sustain(45+side,JetMix,w*cabin_noise*disturbed,1.,sign*.63,filter*.76,
+                    0,{},{},{},{float(eddy),float(eddy*9.8),.21f,0.f});
 
             // A static bent wing stores strain but does not repeatedly
             // emit the same work. Estimate power from moment times slope rate.
@@ -1526,6 +1865,10 @@ struct Scene::Impl {
             const Vec relative=at-eye;
             const double gain=cabin?.82:air.radiation()/(1.+std::pow(relative.length()/6.3,1.63));
             const double pan=cabin?sign*.37:relative.normalized().dot(listener.right);
+            const double pump=level_from_power(s.pump_w[side],2700.);
+            const double leakage=level_from_power(s.leak_w[side],820.);
+            sustain(43+side,Actuator,gain*.103*pump,.32+.45*s.supply[side]+.21*valve,pan,1930.);
+            sustain(43+side,Air,gain*.185*leakage,.72+.63*s.supply[side],pan,filter);
             sustain(3+side,Actuator,gain*(.265*loaded+.083*door),detune*(.46+.38*s.supply[side]+.33*valve),
                     pan,cabin?3460.:air.cutoff(relative.length()));
             sustain(3+side,Rotor,gain*.14*loaded,61.+124.*valve+22.*s.supply[side],pan,1920.);
@@ -1578,23 +1921,22 @@ struct Scene::Impl {
     void feedback(const Emitter& a,const Source& s,const Json& state){
         if(!listener.inside && !listener.cockpit_feedback)return;
         if(!listener.inside)annunciator(a,s,Path{},26000+a.id*4,true);
-        // The cockpit and optional monitor hear the same recorded channel.
-        // Never infer a selected sensor from heat on an unrelated contact.
-        if(!state.value("powered",false) || !state.value("armed",false))return;
+        // Both ears and the optional monitor hear the same instrument.
+        // Only the selected receiver can drive this indication.
+        if(!state.value("powered",false) || s.alarm || !state.value("armed",false) ||
+           state.value("mode",1)==int(Mode::navigation))return;
         const auto weapon=Weapon(state.value("weapon",0));
         if(receiver(weapon)==Receiver::none)return;
-        const auto phase=Seeker(state.value("seeker",0));
-        if(phase==Seeker::safe || phase==Seeker::standby || phase==Seeker::preparing)return;
-        const bool thermal=infrared(weapon);
-        const bool lock=phase==Seeker::tracking && state.value("locked",false);
-        const bool searching=phase==Seeker::searching;
-        const double level=saturate(state.value(thermal?"signal":"quality",0.));
-        const double background=thermal?.19:.07;
-        const double gain=(s.alarm?.18:1.)*(lock?.043:.03)*(background+(searching?.35:.81)*level);
-        const double f=thermal?(lock?281.:88.+level*64.):(lock?447.:174.+level*98.);
-        for(int ear=0;ear<2;++ear){
+        const auto phase=Seeker(state.value("seeker",int(Seeker::safe)));
+        if(phase==Seeker::safe || phase==Seeker::standby || phase==Seeker::preparing || phase==Seeker::lost)return;
+        const bool radio=radio_store(weapon);
+        const bool locked=state.value("locked",false) && phase==Seeker::tracking;
+        const double level=saturate(state.value(radio?"quality":"signal",0.));
+        const double gain=.0432*(.24+level)*(locked?1.:phase==Seeker::searching?.42:.74);
+        if(level>.02)for(int ear=0;ear<2;++ear){
             const double side=ear?1.:-1.;
-            sustain(3+ear,thermal?Pulse:Tone,gain,f*(1.+side*.019),side*.09,2910.);
+            const double f=radio?(locked?447.:174.+level*98.):(locked?281.:88.+level*64.);
+            indication(3+ear,radio?Tone:Pulse,gain,f*(1.+side*.019),side*.09,2910.,true);
         }
     }
     double hz=120.;
@@ -1611,36 +1953,117 @@ struct Scene::Impl {
         ++status.pressure_pulses;
     }
 
+    void add_channel(const Json* flash,Vec pos,double at,double power){
+        if(!(power>0. && air.impedance>0.))return;
+        if(flash && flash->contains("id")){
+            const unsigned id=flash->at("id");
+            auto [it,added]=flash_times.try_emplace(id,at);
+            if(!added && std::abs(it->second-at)<.002)return;
+            it->second=at;
+        }
+        const double elapsed=std::max(0.,before-at);
+        Lightning storm{at,power*air.radiation()*air.radiation(),elapsed*c,wind*elapsed,{}};
+        if(flash){
+            const auto& line=flash->at("channel");
+            double total=0.;
+            for(std::size_t i=1;i<line.size();++i){
+                const Vec a=Vec::between(anchor,geo(line[i-1])),b=Vec::between(anchor,geo(line[i]));
+                const double length=(b-a).length();
+                if(length<=.001)continue;
+                storm.spans.push_back({a,b,length});
+                total+=length;
+            }
+            if(total<=0.)return;
+            // Convection is a dimensionless local excitation, not a fixed
+            // total for the whole flash. Integrate over radiating length.
+            // The 1.6 km reference and saturation are listening fits.
+            storm.strength*=std::min(6.,total/1600.);
+            for(auto& seg:storm.spans)seg.share/=total;
+        }else storm.spans.push_back({pos,pos,1.}); // legacy event without a polyline
+        status.thunder_sources+=unsigned(storm.spans.size());
+        if(storms.size()>=64){
+            // Keep the strongest expected channels in a dense storm.
+            const auto weight=[&](const Lightning& bolt){
+                const auto& mid=bolt.spans[bolt.spans.size()/2];
+                return bolt.strength/(1.e6+(mid.a+bolt.drift-eye).squared());
+            };
+            auto faint=std::min_element(storms.begin(),storms.end(),
+                [&](const auto& a,const auto& b){return weight(a)<weight(b);});
+            if(weight(storm)<=weight(*faint))return;
+            *faint=std::move(storm);
+        }else storms.push_back(std::move(storm));
+    }
     void discharge(const Json& packet,Vec pos,double at,double excitation){
-        const Json* channel=nullptr;
+        const Json* match=nullptr;
         double nearest=std::numeric_limits<double>::infinity();
         if(packet.contains("lightning"))for(const auto& flash:packet.at("lightning")){
             if(!flash.contains("channel") || flash.at("channel").size()<2)continue;
             if(flash.contains("age") && std::abs(now-flash.value("age",0.)-at)>.002)continue;
             const auto& line=flash.at("channel");
             const double d=(Vec::between(anchor,geo(line[line.size()/2]))-pos).squared();
-            if(d<nearest){nearest=d;channel=&line;}
+            if(d<nearest){nearest=d;match=&flash;}
         }
-        // Different parts of a long discharge are heard at different
-        // times. Scale the acoustic share of each segment by its length.
-        const auto tap=[&](Vec point,double share,double length){
-            const double gain=1.73*std::sqrt(share*std::max(0.,excitation));
-            const double duration=std::clamp(.08*length/c,.012,.12);
-            queue(Expansion,point,at,gain,(3072./sample_rate/12.)/duration,0.,10200.);
-            queue(Turbulence,point,at,gain*.95,.45,1./(.041+duration),1400.);
-            ++status.thunder_sources;
-        };
-        if(!channel){tap(pos,1.,130.);return;}
-        const auto& line=*channel;
-        double length=0.;
-        for(std::size_t i=1;i<line.size();++i)length+=Vec::between(geo(line[i-1]),geo(line[i])).length();
-        if(length<=.001)return;
-        for(std::size_t i=1;i<line.size();++i){
-            const Vec a=Vec::between(anchor,geo(line[i-1]));
-            const Vec b=Vec::between(anchor,geo(line[i]));
-            const double segment=(b-a).length();
-            tap((a+b)*.5,segment/length,segment);
+        add_channel(match,pos,at,match?match->value("excitation",excitation):excitation);
+    }
+    void thunder(const Json& packet,bool jumped){
+        // Short-lived visual snapshots may survive a skipped event packet.
+        // The flash id unifies both paths, including on repeated displays.
+        std::erase_if(flash_times,[&](const auto& row){return now-row.second>1.;});
+        if(packet.contains("lightning"))for(const auto& flash:packet.at("lightning")){
+            if(!flash.contains("id") || !flash.contains("channel") || flash.at("channel").size()<2)continue;
+            const double age=flash.value("age",-1.);
+            if(age>=0.)add_channel(&flash,{},now-age,flash.value("excitation",0.));
         }
+        std::erase_if(storms,[&](Lightning& bolt){
+            if(now<bolt.at)return false;
+            if(bolt.advance>18000. || now-bolt.at>75.)return true;
+            const double dt=now-std::max(before,bolt.at);
+            const Vec origin=eye-bolt.drift-wind*dt;
+            const Vec previous=jumped?origin:prior_eye-bolt.drift;
+            const double radius=bolt.advance+c*dt;
+            // Only the earliest span supplies the full crack. In particular
+            // two adjacent spans sharing the nearest vertex must not both
+            // report a coherent shock. Later arrivals continue the roll.
+            double closest2=std::numeric_limits<double>::infinity();
+            if(!bolt.heard)for(const auto& s:bolt.spans)
+                closest2=std::min(closest2,s.closest(origin).squared());
+            std::erase_if(bolt.spans,[&](const Lightning::Span& segment){
+                const Vec rel=segment.closest(origin);
+                const double gap=rel.length()-radius;
+                if(gap>0.)return false;
+                const double last=segment.closest(previous).length()-bolt.advance;
+                if(last<0. && (jumped || bolt.at<before-dt))return true;
+                const double f=last>0.?saturate(last/std::max(1.e-8,last-gap)):0.;
+                const Vec at=previous+(origin-previous)*f;
+                const Vec from=segment.closest(at);
+                const double d=from.length();
+                const double far=std::max((segment.a-at).length(),(segment.b-at).length());
+                const double sweep=std::max(0.,far-d)/c;
+                const double focus=1./std::hypot(1.,sweep/.085);
+                Spectrum roll;
+                auto& field=roll.field;
+                field=thunder_field(d,sweep,focus);
+                if(!bolt.heard && rel.squared()<=closest2){
+                    const double crack=1./std::hypot(1.,d/690.);
+                    field.front+=1.18*crack;
+                    field.edge+=.74*crack;
+                    bolt.heard=true;
+                }else field.front*=.22;
+                const double energy=segment.share*bolt.strength;
+                const double duration=sweep+.5*field.body_s+.24*field.tail_s;
+                const double gain=4.2*std::sqrt(energy/duration)*spread(d*.54);
+                const double cutoff=std::min(air.cutoff(d),12500./(1.+d/510.));
+                const double time=std::lerp(std::max(before,bolt.at),now,f);
+                const WaveTail path{from.normalized(),gain,cutoff,true};
+                play(ModeWave,path.level(seal),1.,path.balance(listener.right),path.filter(seal),
+                     0.,onset(time),roll,path);
+                ++status.thunder_arrivals;
+                return true;
+            });
+            bolt.drift+=wind*dt;
+            bolt.advance=radius;
+            return bolt.spans.empty();
+        });
     }
 
     // Two bending modes, the panel modes that stand alone and the band that
@@ -1669,11 +2092,15 @@ struct Scene::Impl {
             audible=hz;
         }
         const auto panel=plate_modes(material,half,impact,kg,area,plastic,air,liquid,bay,modes.field.width);
+        // The section is attached along seams. More bays dissipate more
+        // elastic energy in their joints instead of radiating one hard ping.
+        const double joints=bay>0.?level_from_power(4.*half.squared(),12.*bay*bay):0.;
+        const double transfer=(.65-.23*joints)*energy.coherence;
         for(const auto& m:panel.modes)
-            modes.add(m.hz,m.loss_per_s+energy.loss,.74*energy.coherence*m.weight);
+            modes.add(m.hz,m.loss_per_s+energy.loss,transfer*m.weight);
         // A decaying sine of unit amplitude carries half the power of the
         // unit noise band.
-        modes.field.ring=.74*energy.coherence*panel.diffuse*std::numbers::sqrt2/2.;
+        modes.field.ring=transfer*panel.diffuse*std::numbers::sqrt2/2.;
         modes.field.ring_s=1./std::max(1.,panel.diffuse_loss+energy.loss);
         modes.field.ring_low=panel.low_hz;modes.field.ring_high=panel.high_hz;
         status.mode_hz=audible;
@@ -1718,19 +2145,31 @@ struct Scene::Impl {
             bay=fit.width>0.?fit.width:.15;
         }
         BreakResponse energy;
-        const auto modes=ringing(material,half,impact,kg,liquid,work,area,plastic,bay,
+        auto modes=ringing(material,half,impact,kg,liquid,work,area,plastic,bay,
                                  e.at("key")=="shedding" && !e.contains("workJ"),energy);
         if(energy.gain<=0.)return;
-        queue(ModeWave,pos,at,energy.gain,1.,0.,14500.,local,modes);
-        ++status.contacts;
         const auto& key=e.at("key").get_ref<const std::string&>();
-        if(key!="impact" && key!="scrape" && key!="part_impact")return;
+        const bool ground=key=="impact" || key=="scrape" || key=="part_impact";
         Subsoil under;
-        if(e.contains("ground")){
+        if(ground && e.contains("ground")){
             const auto& row=e.at("ground");
             under={std::clamp(row.value("shear",under.shear_mps),40.,3000.),
                    std::clamp(row.value("density",under.density),900.,3000.),saturate(row.value("loose",under.loose))};
+            // A compliant surface builds contact force more slowly. Filter
+            // the excitation of the metal modes, leaving their frequencies,
+            // internal losses and the independent ground push unchanged.
+            const auto pavement=Subsoil::of(Soil::paved);
+            const double relative=under.density*under.shear_mps/(pavement.density*pavement.shear_mps);
+            const double delay=std::min(.009,modes.field.width*.16*std::max(0.,1./relative-1.));
+            const auto drive=[delay](double hz){return 1./std::hypot(1.,2.*std::numbers::pi*hz*delay);};
+            for(unsigned i=0;i<modes.count;++i)modes.modes[i].weight*=drive(modes.modes[i].hz);
+            modes.field.ring*=drive(std::sqrt(modes.field.ring_low*modes.field.ring_high));
+            modes.field.rise_s=std::hypot(modes.field.rise_s,delay);
+            modes.field.edge*=std::sqrt(drive(modes.field.tear_hz));
         }
+        queue(ModeWave,pos,at,energy.gain,1.,0.,14500.,local,modes);
+        ++status.contacts;
+        if(!ground)return;
         const auto soil=ground_shock(air,half,kg+liquid,work,under);
         if(soil.gain<.05 || (soil_at>=0. && std::abs(at-soil_at)<.11 && soil.gain<1.35*soil_gain))return;
         soil_at=at;soil_gain=soil.gain;
@@ -1808,8 +2247,18 @@ struct Scene::Impl {
             if(mine)for(int i=0;i<aircraft.struts;++i)work+=.5*std::max(0.,aircraft.normal[i]*aircraft.compression[i]);
             if(work<=0.)work=.5*dry*val*val;
             const double level=level_from_power(work,3800.);
-            queue(Turbulence,pos,t,.77*level,.85,12.,1380.,connected);
-            queue(Fracture,pos,t,.67*level,.58,31.,4700.,connected);
+            if(work>0.){
+                // A loaded tyre and its oleo take a finite stroke. An
+                // ordinary landing neither tears a sheet nor ruptures gas.
+                const double stroke=spec?spec->reference_compression_m:.112;
+                const double speed=std::sqrt(2.*work/dry);
+                const double travel=std::clamp(stroke/std::max(.1,speed),.014,.19);
+                Spectrum suspension;
+                suspension.field={.13*travel,travel,.16+travel,std::clamp(.46*c/(tau*std::max(.26,
+                    spec?gear_wheel_radius(*spec,1):.32)),36.,117.),.36,.28,.024,.083};
+                suspension.field.rise_s=.037*travel;
+                queue(ModeWave,pos,t,level,1.,0.,1630.,connected,suspension);
+            }
         }else if(key=="water" || key=="water_fragment" || key=="water_breakup" || key=="ingestion"){
             const double measured=e.value("workJ",key=="water"?.5*dry*val*val:0.);
             const double level=level_from_power(measured,3200.);
@@ -1860,35 +2309,38 @@ struct Scene::Impl {
     // This channel is separate from pressure impulses and from fuel
     // still carried by the aircraft or wreckage. A cloud id follows its
     // own moving centre even after the original body has disappeared.
-    void airborne_fire(const Json& packet){
-        if(!packet.contains("plumes"))return;
-        for(const auto& q:packet.at("plumes")){
+    void combustion_sources(const Json& packet){
+        const auto record=[&](const Json& q,bool wreck){
             const auto watts=std::max(0.,q.value("burnW",0.));
             status.burning_w+=watts;
-            const auto owner=std::uint32_t(q.value("owner",-1));
-            const auto id=(std::uint64_t(owner)<<32)|q.at("id").get<std::uint32_t>();
-            const Vec centre=Vec::between(anchor,geo(q.at("position")));
-            if((centre-eye).squared()>near_range*near_range)continue;
-            if(!plumes.contains(id) && plumes.size()>=512)continue;
+            const auto slot=std::clamp(q.value("owner",-1),-1,1024);
+            const auto id=(std::uint64_t(wreck)<<63)|(std::uint64_t(slot+1)<<32)|q.at("id").get<std::uint32_t>();
+            const Vec centre=Vec::between(anchor,geo(q.at(wreck?"at":"position")));
+            if((centre-eye).squared()>near_range*near_range)return;
+            if(!plumes.contains(id) && (watts<=0. || plumes.size()>=512))return;
             auto& fire=plumes[id];
             auto& points=fire.history;
-            if(!points.empty() && now<=points.front().time)continue;
+            if(!points.empty() && now<=points.front().time)return;
             if(!points.empty() && now-points.front().time>.18)points.clear();
             const double age=std::max(0.,q.value("age",0.));
             if(points.empty()){
-                const auto slot=std::clamp(q.value("owner",-1),-1,1024);
                 const auto part=std::clamp(q.value("part",-1),-1,part_count-1);
-                fire.channel=42000+(slot+1)*(part_count+1)+part+1;
+                fire.channel=wreck?96000+slot+1:42000+(slot+1)*(part_count+1)+part+1;
                 if(before>=0. && age<=.18 && age<=now-before+.00001 && now>before){
                     const auto v=q.contains("velocity")?vector(q.at("velocity")):Vec{};
                     const double span=age>1.e-6?age:std::min(now-before,1./hz);
                     points.push_front({centre-v*span,now-span,0.});
                 }
             }
-            const auto radius=std::max(.01,q.value("radius",0.));
-            const auto residue=std::max(0.,q.value("thermalKg",0.));
+            const auto radius=wreck?.5*fire_diameter(watts,air):std::max(.01,q.value("radius",0.));
+            const auto residue=std::max(0.,q.value(wreck?"hotGasKg":"thermalKg",0.));
             points.push_front({centre,now,watts,radius,residue});
-        }
+        };
+        if(packet.contains("plumes"))for(const auto& q:packet.at("plumes"))record(q,false);
+        // Wreckage spray has its own measured rate after separation. Do
+        // not count terrain scorch marks, the fuel stock or work as heat.
+        if(packet.contains("wreckage"))for(const auto& q:packet.at("wreckage"))
+            if(!q.value("rangeOnly",false) && q.contains("burnW") && q.contains("at"))record(q,true);
     }
     void plume_arrival(){
         struct PlumeSum {
@@ -2075,7 +2527,9 @@ struct Scene::Impl {
         own=slot;
         listener=obs;
         const Vec next_eye=Vec::between(anchor,pos)+listener.offset;
-        if((next_eye-eye).length()>256. || listener.inside!=was_inside){
+        const bool jumped=now<0. || (next_eye-eye).length()>256.;
+        staging.room.cut=jumped;
+        if(jumped || listener.inside!=was_inside){
             // Teleporting between cameras is not the arrival of a new wave.
             for(auto& [_,p]:emitters)p.primed=false;
             flybys.clear();slides.clear();patches.clear();plumes.clear();
@@ -2104,6 +2558,7 @@ struct Scene::Impl {
         status.arrived_slide_j=0.;
         staging.size=0;
         status.closest_m=1.e8;status.doppler=0.;
+        status.rain_glass=status.rain_surface=0.;
         auto update=[&](const Json& p) {
             const int id=p.at("slot").get<int>();
             if(id<0 || id>1024)return;
@@ -2121,7 +2576,10 @@ struct Scene::Impl {
             Source newest=decode(p,now,anchor,readings,air);
             ContactDrive scrape{};
             status.burning_w+=newest.burn_w;
-            if(id==own)enclosure(newest,actor.spec);
+            if(id==own){
+                enclosure(newest,actor.spec);
+                local_rain(pos.alt+listener.offset.y,newest.agl+listener.offset.y);
+            }
             const auto* prev=h.empty()?nullptr:&h.front();
             if(prev && prev->time==now && h.size()>1)prev=&h[1];
             if(readings && readings->contains("surfaceWork")){
@@ -2162,7 +2620,7 @@ struct Scene::Impl {
         if(j.contains("peers"))for(const auto& p:j.at("peers"))update(p);
         for(auto& [_,actor]:emitters)arrival(actor);
         std::erase_if(emitters,[&](const auto& e){return now-e.second.history.front().time>retention;});
-        airborne_fire(j);
+        combustion_sources(j);
         plume_arrival();
         moving_objects(j);
         receive_rubbing();
@@ -2176,6 +2634,7 @@ struct Scene::Impl {
             event(e,j);last_tick=std::max(last_tick,e.at("tick").get<int>());
         }
         event_tick=last_tick;
+        thunder(j,jumped);
         receive_waves();
     }
     void latch(){
@@ -2195,8 +2654,15 @@ struct Scene::Impl {
         for(;current!=end;current=(current+1)%buffer_count){
             const auto& p=updates[current];
             if(p.epoch!=audio_generation)continue;
+            const bool turn=(space.right-p.room.right).squared()>1.e-14 || space.seal!=p.room.seal;
             space=p.room;
-            for(auto& s:streams)if(!s.once)s.tl=s.tr=0;
+            for(auto& s:streams){
+                if(!s.once)s.tl=s.tr=0;
+                else if(s.path.gain>0.){
+                    if(space.cut){s.tl=s.tr=0;s.path={};}
+                    else if(turn)s.set(s.path.level(space.seal),s.rate,s.path.balance(space.right),s.path.filter(space.seal));
+                }
+            }
             for(unsigned i=0;i<p.size;++i){
                 const auto& cmd=p.items[i];
                 if(cmd.slot<0)trigger_voice(cmd,lead);
@@ -2206,14 +2672,21 @@ struct Scene::Impl {
         }
         tail.store(current,std::memory_order_release);
     }
-    void render(std::span<Stereo> buffer){
-        latch();
+    // An electrical earpiece cannot excite a cabin or a ground echo.
+    // Keep it separate up to the linked output limiter. No allocation on
+    // the callback thread, even with a large offline capture buffer.
+    std::array<Stereo,1024> headphones{};
+    float mix_block(std::span<Stereo> buffer){
+        const auto direct=std::span(headphones).first(buffer.size());
+        std::fill(direct.begin(),direct.end(),Stereo{});
         std::fill(buffer.begin(),buffer.end(),Stereo{});
-        std::erase_if(streams,[&](auto& voice){return !voice.render(buffer,bank[voice.clip]);});
-        voices.store(int(streams.size()),std::memory_order_relaxed);
+        std::erase_if(streams,[&](auto& voice){
+            return !voice.render(voice.headset?direct:buffer,bank[voice.clip]);
+        });
         const float wet=space.reflection;
         float top=0;
-        for(auto& frame:buffer){
+        for(std::size_t i=0;i<buffer.size();++i){
+            auto& frame=buffer[i];
             const auto& a=delay[(write-space.samples[0])&8191];
             const auto& b=delay[(write-space.samples[1])&8191];
             const auto& d=delay[(write-space.samples[2])&8191];
@@ -2227,8 +2700,8 @@ struct Scene::Impl {
                 memory[index]=x;
                 return hpf[index]*float(volume);
             };
-            float l=channel(frame.left+reflection.left*wet,0);
-            float r=channel(frame.right+reflection.right*wet,1);
+            float l=channel(frame.left+reflection.left*wet+direct[i].left,0);
+            float r=channel(frame.right+reflection.right*wet+direct[i].right,1);
             const auto amp=std::max(std::abs(l),std::abs(r));
             envelope=std::max(amp,envelope*.99979f);
             // Stereo-linked peak hold prevents a transient pulling the image
@@ -2238,6 +2711,17 @@ struct Scene::Impl {
             frame={l*g,r*g};
             top=std::max(top,amp*g);
         }
+        return top;
+    }
+    void render(std::span<Stereo> buffer){
+        latch();
+        float top=0.f;
+        while(!buffer.empty()){
+            const auto n=std::min(buffer.size(),headphones.size());
+            top=std::max(top,mix_block(buffer.first(n)));
+            buffer=buffer.subspan(n);
+        }
+        voices.store(int(streams.size()),std::memory_order_relaxed);
         peak.store(top,std::memory_order_relaxed);
     }
 };

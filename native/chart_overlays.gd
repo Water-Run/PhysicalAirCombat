@@ -6,6 +6,7 @@ const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
 const LABELS=preload("res://designations.gd")
 const SCRIPT=preload("res://zh_script.gd")
+const JOBS=preload("res://chart_jobs.gd")
 # Map annotations, not authoritative boundaries. Their anchor is chosen
 # inside the visible extent even when a province's centroid lies outside.
 const AREAS:=[
@@ -31,6 +32,25 @@ static var flags:={"aircraft":true,"missiles":true,"tracks":true,"places":false,
 static var revision:=0
 static var catalogue:={}
 static var loaded_from:=""
+static var indices:Dictionary={}
+class PlaceIndex:
+    var cells:Dictionary={}
+    var points:Array=[]
+    var names:Dictionary={}
+    var extra:Dictionary={}
+    var pending:=2
+
+    # Called on the main thread after each independent reader joins.
+    # Append supplementary spellings after OSM entries, including homonyms.
+    func complete(forms:Array=[])->void:
+        if not forms.is_empty():names=forms[0]
+        pending-=1
+        if pending:return
+        for label:String in extra:
+            if not names.has(label):names[label]=[]
+            names[label].append_array(extra[label])
+        extra.clear()
+
 const COLORS:=[Color("92adc5a0"),Color("d3decad0"),Color("f3b65c"),Color("78ccec"),Color("ff7793"),Color("c6a0f9"),Color("79c6b4d2"),Color("44edbe"),Color("8ab9ff")]
 const TAGS:=["公路","干线","高速","铁路","高铁","轨道","公交","BRT","轮渡"]
 const GROUPS:=THEMATIC
@@ -114,13 +134,13 @@ static func is_short_code(label:String)->bool:
         else:return false
     return has_digit
 
-static func _insert(rank:int,row:Array)->void:
+static func _insert(cells:Dictionary,rank:int,row:Array)->void:
     var step:float=LIMITS[rank]/230000.
     var key:=Vector3i(rank,floori(row[2]/step),floori(row[1]/step))
-    if not catalogue.has(key):catalogue[key]=[]
-    catalogue[key].append(row)
+    if not cells.has(key):cells[key]=[]
+    cells[key].append(row)
 
-static func _area_centres(root:String)->void:
+static func _area_centres(root:String,cells:Dictionary,names:Dictionary)->void:
     var source:=FileAccess.open(root+"/city/place-supplement.json",FileAccess.READ)
     if source==null:return
     var data:Variant=JSON.parse_string(source.get_as_text())
@@ -130,32 +150,48 @@ static func _area_centres(root:String)->void:
         var label:String=row[3]
         if label.is_empty() or is_short_code(label):continue
         if not row[4].is_empty():
-            if not translations.has(label):translations[label]=[]
-            translations[label].append([row[1],row[2],row[4]])
-        _insert(int(row[0]),row)
+            if not names.has(label):names[label]=[]
+            names[label].append([row[1],row[2],row[4]])
+        _insert(cells,int(row[0]),row)
 
-static func prepare(root:String)->void:
-    if root.is_empty() or root==loaded_from:return
+static func prepare(root:String)->bool:
+    if root.is_empty() or root==loaded_from:return true
+    var index:PlaceIndex=indices.get(root)
+    if index==null:
+        index=PlaceIndex.new()
+        indices[root]=index
+        var forms:Array=[]
+        JOBS.request(root+"/city/place-names.json",_read_names.bind(root,index.cells,index.points,index.extra),index.complete)
+        JOBS.request(root+"/city/chart-names.json",_read_forms.bind(root,forms),index.complete.bind(forms))
+    if index.pending:return false
+    catalogue=index.cells
+    top_points=index.points
+    translations=index.names
+    loaded_from=root
+    return true
+
+# Build in private storage. The preview, the language menu and any open
+# maps must never read a dictionary while a worker is filling it.
+static func _read_forms(root:String,forms:Array)->void:
+    var names_file:=FileAccess.open(root+"/city/chart-names.json",FileAccess.READ)
+    if not names_file:return
+    var by_label:Variant=JSON.parse_string(names_file.get_as_text())
+    if by_label is Dictionary:forms.append(by_label)
+
+static func _read_names(root:String,cells:Dictionary,points:Array,supplementary:Dictionary)->void:
     var file:=FileAccess.open(root+"/city/place-names.json",FileAccess.READ)
     if not file:return
     var rows:Variant=JSON.parse_string(file.get_as_text())
     if not rows is Array:return
-    catalogue.clear()
-    top_points.clear()
-    translations.clear()
-    var names_file:=FileAccess.open(root+"/city/chart-names.json",FileAccess.READ)
-    if names_file:
-        var by_label:Variant=JSON.parse_string(names_file.get_as_text())
-        if by_label is Dictionary:translations=by_label
     var levels:={}
     var supplement:=FileAccess.open(root+"/city/chart-hierarchy.json",FileAccess.READ)
     if supplement!=null:
         var extra:Variant=JSON.parse_string(supplement.get_as_text())
-        if extra is Dictionary:
+        if extra is Dictionary and extra.get("cities") is Dictionary:
             levels=extra.cities
-    _area_centres(root)
+    _area_centres(root,cells,supplementary)
     for region in REGIONS:
-        top_points.append([0,region[0],region[1],region[2],-1])
+        points.append([0,region[0],region[1],region[2],-1])
     for row in rows:
         var kind:=int(row[0])
         if kind<0 or kind>7:continue
@@ -167,50 +203,67 @@ static func prepare(root:String)->void:
             rank=int(meta[0]) if not meta.is_empty() else (2 if label.ends_with("市") else 3)
             if label=="香港":rank=1
             if rank<3:
-                top_points.append([rank,row[1],row[2],label,int(meta[1]) if not meta.is_empty() else 0])
+                points.append([rank,row[1],row[2],label,int(meta[1]) if not meta.is_empty() else 0])
                 continue
         elif kind==1:
             rank=3 if label.right(1) in ["市","县","縣","区","區"] else 4
         elif kind==2:rank=4
         # Each tier has a local cell size so a minimum-zoom view never
         # has to walk all villages and bus stops.
-        _insert(rank,row)
-    top_points.sort_custom(func(a,b):
+        _insert(cells,rank,row)
+    points.sort_custom(func(a,b):
         var band_a:int=3 if a[0]==0 else int(a[0])
         var band_b:int=3 if b[0]==0 else int(b[0])
         return a[4]>b[4] if band_a==band_b else band_a<band_b)
-    loaded_from=root
 
+# Rebuild the screen-space index in drawing order. A candidate can only
+# overlap earlier rectangles in the same horizontal bands. Keep Rect2's
+# original edge test, including for long airport and waypoint labels.
+class LabelBoxes:
+    const BAND:=48.
+    var bands:Dictionary={}
+    var count:=0
+
+    func append(box:Rect2)->void:
+        count+=1
+        for y in range(floori(box.position.y/BAND),1+floori(box.end.y/BAND)):
+            if not bands.has(y):bands[y]=[]
+            bands[y].append(box)
+
+    func occupied(box:Rect2)->bool:
+        for y in range(floori(box.position.y/BAND),1+floori(box.end.y/BAND)):
+            if not bands.has(y):continue
+            for prior:Rect2 in bands[y]:
+                if prior.intersects(box):return true
+        return false
+
+    func position(at:Vector2,extent:Vector2,room:Rect2,reach:float)->Rect2:
+        var half:=extent*.5
+        var offsets:=[Vector2(reach,-half.y),Vector2(-extent.x-reach,-half.y),
+            Vector2(-half.x,-extent.y-reach),Vector2(-half.x,reach),
+            Vector2(reach,-extent.y-reach),Vector2(-extent.x-reach,reach),
+            Vector2(-extent.x-reach,-extent.y-reach),Vector2(reach,reach)]
+        for dir:Vector2 in offsets:
+            var box:=Rect2(at+dir,extent)
+            if room.encloses(box) and not occupied(box):return box
+        return Rect2()
+
+# Mission editor callers supply a small fixed list of reserved rectangles.
 static func position_label(at:Vector2,extent:Vector2,room:Rect2,avoid:Array[Rect2],reach:=7.)->Rect2:
-    var half:=extent*.5
-    var offsets:=[Vector2(reach,-half.y),Vector2(-extent.x-reach,-half.y),
-        Vector2(-half.x,-extent.y-reach),Vector2(-half.x,reach),
-        Vector2(reach,-extent.y-reach),Vector2(-extent.x-reach,reach),
-        Vector2(-extent.x-reach,-extent.y-reach),Vector2(reach,reach)]
-    for dir:Vector2 in offsets:
-        var box:=Rect2(at+dir,extent)
-        if not room.encloses(box):continue
-        var occupied:=false
-        for prior:Rect2 in avoid:
-            if prior.intersects(box):
-                occupied=true
-                break
-        if not occupied:return box
-    return Rect2()
+    var boxes:=LabelBoxes.new()
+    for rect in avoid:boxes.append(rect)
+    return boxes.position(at,extent,room,reach)
 
-func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],room:Rect2,place:Array,rank:int)->void:
+func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:LabelBoxes,room:Rect2,place:Array,rank:int)->void:
     var at:=center+Vector2((place[2]-geo.lon)*geo.east_scale,(geo.lat-place[1])*geo.north_scale)*unit
     if not room.has_point(at):return
+    if rank>=3 and avoid.occupied(Rect2(at-Vector2(3.,3.),Vector2(6.,6.))):return
     var font:=C.font(1 if rank<3 else 0)
     var name_:=display_name(place[3],place[1],place[2])
     # Nearby aliases (often station entrances or an island/county pair)
     # share a label. Truly distinct places with the same name still show.
     if drawn.has(name_) and at.distance_to(drawn[name_].get_center())<87.:return
     if rank>=7 and is_short_code(name_):return
-    if rank>0:
-        var symbol:=Rect2(at-Vector2(3.,3.),Vector2(6.,6.))
-        for prior:Rect2 in avoid:
-            if prior.intersects(symbol) and rank>=3:return
     var fs:int=SIZES[rank]
     if unit<.0009:fs-=2
     if rank<=2 and unit>.01:fs+=2
@@ -221,17 +274,12 @@ func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],
     var box:=Rect2()
     if recent_offsets.has(key):
         box=Rect2(at+Vector2(recent_offsets[key]),dims)
-        if not room.encloses(box):box=Rect2()
-        else:
-            for prior:Rect2 in avoid:
-                if prior.intersects(box):
-                    box=Rect2()
-                    break
-    if not box.has_area():box=position_label(at,dims,room,avoid,7. if rank<3 else 4.)
+        if not room.encloses(box) or avoid.occupied(box):box=Rect2()
+    if not box.has_area():box=avoid.position(at,dims,room,7. if rank<3 else 4.)
     # A longer leader may reach at most sixty kilometres over the ground. On a
     # small sheet the full length would set a name down across the strait.
     for reach:float in [24.,39.]:
-        if not box.has_area() and rank<3 and reach<=60000.*unit:box=position_label(at,dims,room,avoid,reach)
+        if not box.has_area() and rank<3 and reach<=60000.*unit:box=avoid.position(at,dims,room,reach)
     if not box.has_area():return
     if recent_offsets.size()>3000:recent_offsets.clear()
     recent_offsets[key]=box.position-at
@@ -255,15 +303,15 @@ func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],
     visible_labels+=1
     drawn[name_]=box
 
-func _area(canvas:Control,geo:GEO,center:Vector2,unit:float,room:Rect2,avoid:Array[Rect2],place:Array)->void:
+func _area(canvas:Control,geo:GEO,center:Vector2,unit:float,room:Rect2,avoid:LabelBoxes,place:Array)->void:
     var at:=center+Vector2((place[1]-geo.lon)*geo.east_scale,(geo.lat-place[0])*geo.north_scale)*unit
     if not room.has_point(at):return
     var label:=display_name(place[2])
     var face:=C.font(1)
     var pixels:=15 if unit>.003 else 13
     var dims:=face.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).ceil()+Vector2(10.,6.)
-    var box:=position_label(at,dims,room,avoid,5.)
-    if not box.has_area():box=position_label(at,dims,room,avoid,18.)
+    var box:=avoid.position(at,dims,room,5.)
+    if not box.has_area():box=avoid.position(at,dims,room,18.)
     if not box.has_area():return
     var pos:=(box.position+Vector2(5.,3.+face.get_ascent(pixels))).round()
     canvas.draw_string_outline(face,pos,label,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,4,Color("091522"))
@@ -272,7 +320,7 @@ func _area(canvas:Control,geo:GEO,center:Vector2,unit:float,room:Rect2,avoid:Arr
     drawn[label]=box
     visible_labels+=1
 
-func paint_names(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],room:=Rect2())->void:
+func paint_names(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:LabelBoxes,room:=Rect2())->void:
     visible_labels=0
     drawn.clear()
     if not (flags.places or flags.stations):return

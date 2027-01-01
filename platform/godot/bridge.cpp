@@ -473,7 +473,8 @@ class FlightSound final : public AudioStream {
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightSound::open);
-        ClassDB::bind_method(D_METHOD("submit","frame","offset","right","velocity","inside","feedback"), &FlightSound::submit,DEFVAL(false));
+        ClassDB::bind_method(D_METHOD("submit","frame","offset","right","velocity","inside","feedback","rain_mm_h","surface_m"),
+                             &FlightSound::submit,DEFVAL(false),DEFVAL(-1.),DEFVAL(-1.));
         ClassDB::bind_method(D_METHOD("metrics"), &FlightSound::metrics);
         ClassDB::bind_method(D_METHOD("clear"), &FlightSound::clear);
     }
@@ -493,10 +494,10 @@ public:
     String _get_stream_name() const override {return "PhysicalAirCombat acoustics";}
     double _get_length() const override {return 0.;}
     bool _is_monophonic() const override{return true;}
-    bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside,bool feedback) {
+    bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside,bool feedback,double rain_mm_h,double surface_m) {
         if(!engine)return false;
         try{
-            engine->scene.listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside,feedback});
+            engine->scene.listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside,feedback,rain_mm_h,surface_m});
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
     }
@@ -507,6 +508,8 @@ public:
         report["samples"]=static_cast<int64_t>(engine->samples.load());
         report["late"]=engine->late_blocks.load();
         report["peak"]=s.peak;report["voices"]=s.voices;report["booms"]=s.booms;
+        report["rainGlass"]=s.rain_glass;report["rainSurface"]=s.rain_surface;
+        report["thunderSources"]=s.thunder_sources;report["thunderArrivals"]=s.thunder_arrivals;
         return report;
     }
     void clear(){if(engine)engine->scene.clear();}

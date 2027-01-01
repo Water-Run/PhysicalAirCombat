@@ -30,23 +30,23 @@ void vertex(){
 }
 void fragment(){
     float seed=shard.x;
-    float heat=shard.y;
+    float heat=clamp(shard.y,0.,1.);
     float grain=hash(floor(metal*26.)+seed*71.);
-    float paint=hash(vec3(seed*214.,1.,22.));
-    float scorch=smoothstep(.22,.95,paint+grain*.16+.18*heat);
-    vec3 base=mix(vec3(.22,.26,.29),vec3(.48,.52,.55),fract(seed*3.7));
-    if(shard.z>6.5&&shard.z<8.5)base=vec3(.09,.085,.08);
-    else if(fract(seed*7.1)>.86)base=vec3(.56,.34,.14); // exposed primer/wiring alloy flash
-    base=mix(base,vec3(.028,.024,.020),scorch*.88);
+    // Heat is the retained value on this shard. Seed changes the finish,
+    // never whether a piece of cold metal looks charred or glows.
+    float hot=smoothstep(.12,.83,heat);
+    float scorch=hot*(.76+.24*grain);
+    vec3 base=mix(vec3(.111,.128,.137),vec3(.33,.352,.36),fract(seed*3.7));
+    base=mix(base,vec3(.028,.024,.020),scorch);
     float torn=smoothstep(.06,.16,lip);
     ALBEDO=mix(base,vec3(.62,.60,.55),torn*.82)*(.755+.31*grain);
     if(focus_part>=0){
         bool chosen=int(round(shard.z))==focus_part;
         ALBEDO=chosen?mix(ALBEDO,vec3(.15,.71,.92),.77):ALBEDO*.27;
     }
-    ROUGHNESS=mix(.82,.35,torn+.11*grain);
-    METALLIC=.39+.49*torn;
+    ROUGHNESS=mix(.79,.43,torn)+.078*(grain-.5)+.12*scorch;
+    METALLIC=(.32+.53*torn)*(1.-.79*scorch);
     vec3 gn=cross(dFdy(VERTEX),dFdx(VERTEX));
     if(length(gn)>.000001)NORMAL=normalize(gn)*(dot(gn,NORMAL)<0.?-1.:1.);
-    EMISSION=vec3(3.4,.412,.008)*heat*heat*(.176+torn*1.151+grain*.5);
+    EMISSION=vec3(3.4,.412,.008)*hot*heat*heat*(.176+torn*1.151+grain*.5);
 }

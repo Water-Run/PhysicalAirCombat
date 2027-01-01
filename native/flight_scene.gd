@@ -311,7 +311,11 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     elif physical!=null and (int(p.slot)==slot or int(p.slot)==target or
             observer.current.get_slice("/",0)=="a"+str(int(p.slot)) or
             not p.damage.is_empty() or rig.position.distance_squared_to(ownship.position)<480.*480.):
-        rig.load_field(physical.skin_field(int(p.slot)))
+        # The recorder has already copied this exact material field before
+        # the next physics tick. A stand or an unrecorded frame still reads
+        # the live simulator. Preserve the same eligibility for distant peers.
+        var index:=int(p.slot)
+        rig.load_field(recorded_fields[index] if recorded_fields.has(index) else physical.skin_field(index))
     elif rig.active_field:rig.load_field(PackedFloat32Array())
     if rig.mode!=inspect_mode:rig.inspect(inspect_mode)
     rig.pose(p,time,s)
@@ -444,13 +448,14 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
     # Update view-facing strips only, without emitting another sample.
     if dt==0. and last_tick==int(frame.tick):
         if not fx.tracks.is_empty():fx.orient_trails(geo,camera)
-        if not frame.get("lightning",[]).is_empty() or precipitation.active:
+        if not fx.clouds.is_empty():fx._particles(geo,camera)
+        if not frame.get("lightning",[]).is_empty() or precipitation.active or air.preset>=3:
             precipitation.update_weather(frame,geo,camera,air)
 
-func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false)->void:
+func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.,stationary_preview:=false,live_fields:Dictionary={})->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
-    recorded_fields=frame.get("recorded_fields",{})
+    recorded_fields=frame.get("recorded_fields",live_fields)
     var p:Dictionary=frame.own
     var s:Dictionary=frame.state
     current_qbar=float(s.get("qbar",0.))
@@ -521,7 +526,8 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     burn_sites.sync(frame,geo)
     precipitation.update_weather(frame,geo,camera,air,aircraft)
     if enable_audio and not packet.is_empty():
-        sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
+        sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,
+            camera.inside(),precipitation.eye_rain,precipitation.eye_surface_m)
     last_tick=int(frame.tick)
 
 func pause(value:bool) -> void:

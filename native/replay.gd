@@ -256,7 +256,8 @@ func toggle()->void:
         scene.sound.prime_clock(speed)
         var row:=tape.result(cursor)
         if not row.is_empty():
-            scene.sound.submit(row.packet,scene.camera.position-scene.ownship.position,scene.camera.basis.x,scene.camera.receiver_velocity,scene.camera.inside())
+            scene.sound.submit(row.packet,scene.camera.position-scene.ownship.position,scene.camera.basis.x,
+                scene.camera.receiver_velocity,scene.camera.inside(),scene.precipitation.eye_rain,scene.precipitation.eye_surface_m)
     play.text="暂停" if playing else "播放"
 
 func stop_scrub()->void:
@@ -407,6 +408,12 @@ func _wake(i:int)->Array:
             var j:=tape.at_tick(floori(k*gap))
             if j<i:wanted[j]=true
         near=band[0]
+    # The sparse wake grid can skip a sub-frame flash. Read that exact
+    # source record as well, including its air pressure and wind.
+    var k:=events.bsearch_custom([i],func(a,b):return a[0]<b[0])-1
+    while k>=0 and ticks[events[k][0]]>=ticks[i]-2.4*hz_rate:
+        if events[k][1].get("sourceJ",0.)>0.:wanted[events[k][0]]=true
+        k-=1
     for j in wake_rows.keys():
         if not wanted.has(j):wake_rows.erase(j)
     var order:=wanted.keys()
@@ -416,7 +423,8 @@ func _wake(i:int)->Array:
         if not wake_rows.has(j):
             var past:Dictionary=tape.result(j).get("frame",{})
             if past.is_empty():continue
-            wake_rows[j]={"time":float(past.tick)/maxf(30.,float(past.get("hz",120.))),"state":past.state,"own":past.own}
+            wake_rows[j]={"time":float(past.tick)/maxf(30.,float(past.get("hz",120.))),
+                "hz":past.get("hz",120.),"state":past.state,"own":past.own,"events":past.get("events",[])}
         out.append(wake_rows[j])
     return out
 

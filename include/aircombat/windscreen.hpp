@@ -35,7 +35,7 @@ struct Windscreen {
     // "run" is the distance covered by the rivulets.
     struct Face {
         Vec normal{};
-        double bead=0.,turns=0.,run=0.,speed=0.,caught=0.;
+        double bead=0.,turns=0.,run=0.,speed=0.,caught=0.,rain_flux=0.;
     };
     enum Side {Fore,Left,Right,Roof};
     std::array<Face,4> faces{Face{{0.,.64,-.768}},Face{{-.94,.34,0.}},Face{{.94,.34,0.}},Face{{0.,.985,.17}}};
@@ -104,7 +104,10 @@ struct Windscreen {
         const double stokes=1000.*4.e-10*u/(18.*1.8e-5*.3),follow=stokes/(stokes+.8);
         double falling=0.;
         for(auto& f:faces){
-            f.caught=drops.water*std::max(0.,-path.dot(f.normal))+
+            // Keep the two contributions distinguishable for sound. Cloud
+            // water wets a pane without the impulses of millimetre drops.
+            f.rain_flux=drops.water*std::max(0.,-path.dot(f.normal));
+            f.caught=f.rain_flux+
                 std::max(0.,w.droplets)*follow*follow*std::max(0.,-w.stream.dot(f.normal));
             falling+=f.caught;
         }

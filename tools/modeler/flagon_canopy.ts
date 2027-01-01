@@ -196,8 +196,8 @@ export function occupant(owner:T.Group,p:FlagonPalette){
   box(tub,p.deck,[0,-.797,-.151],[.754,.044,1.644],.019);
   box(tub,p.blue,[0,-.492,.372],[.714,.574,.074],.029);
   for(const s of [-1,1]){
-    box(tub,p.deck,[s*.287,-.537,-.105],[.096,.297,1.209],.013);
-    box(tub,p.night,[s*.284,-.388,-.089],[.098,.023,1.041],.009);
+    box(tub,p.deck,[s*.291,-.537,-.105],[.088,.297,1.209],.013);
+    box(tub,p.night,[s*.292,-.388,-.089],[.082,.023,1.041],.009);
     for(let j=0;j<11;j++)rod(tub,p.nickel,[s*.291,-.382,-.534+j*.063],[s*.291,-.353,-.542+j*.063],.008,.007,7);
   }
   const main=group(tub,"instrument panel",[0,0,consoleZ]);
@@ -226,7 +226,8 @@ export function occupant(owner:T.Group,p:FlagonPalette){
       hand.userData.engine=d.key==="rpm1"||(d.key==="egtPair"&&minor)?1:0;
       hand.userData.motion={kind:10,reading:d.key,minor,full:d.hi,sweep:d.sweep,cyclic:d.cycles};
       const length=(minor?.54:.84)*r;
-      box(hand,minor?p.brasspaint:p.cream,[0,length*.45,minor?.0033:.002],[.0017,length,.0011]);
+      // The pointers sweep over the raised scale marks, which end at .0015.
+      box(hand,minor?p.brasspaint:p.cream,[0,length*.45,minor?.0038:.0025],[.0017,length,.0011]);
     }
   }
   const strip=group(main,"warning strip",[cautions.x,cautions.y,.007]);

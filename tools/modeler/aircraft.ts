@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
+import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,sectionPoint,smooth,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
@@ -16,7 +16,7 @@ import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
 import {casing,tailLip,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
-import {seatAperture} from "./flight_crew";
+import {frameAround,seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
 
 // Right / up / aft in metres from the reference CG. The exterior and
@@ -77,7 +77,10 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     const bay:Cut=[[-.22,-.771,-5.842],[.22,.139,-3.952]];
     openWell(fore,bay,true);openWell(barrel,bay,true);
     noseWell(parts[Part.NoseGear],paint,mig,[[-.22,-.46,-5.842],[.22,.139,-3.952]],-.326,0.,
-      (x,z)=>stationBottomY(sections,x,z)??-.44);
+      (x,z)=>stationBottomY(sections,x,z)??-.44,{deck:-.2,half:.22,z:[-5.842,-4.25]});
+    // The pilot sits over the rear of that bay. Without this opening the
+    // upper skin ran on across the lap.
+    seatAperture([fore,barrel],eye);
     for(const side of [-1,1])openWell(barrel,mainBay(side,-.122),true);
   }
   // The Fulcrum's body closes under its two petal brakes, around the chute tube.
@@ -834,7 +837,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
   animate.push(s=>{strobe.visible=s.lamps && (s.time%1.25)<.095;});
 }
 
-function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
+function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
   const body=hull[id],plan=plans[id],wide=id==="MiG-29A";
   const make=(idx:number)=>{
     const part=group(parts[idx],"airframe frames");
@@ -853,8 +856,13 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
         const x=Math.sin(a)*half;
         return [tunnel(x,py,r[0])*.923,py,r[0]];
       });
-      line(g,p.steel,frame,.012,6,1);
-    }else hoop(g,p.steel,[r[0],half,y-h,y+h],.014,-Math.PI,Math.PI,20);
+      const open=frameAround(frame,eye);
+      if(open.length)line(g,p.steel,open,.012,6,1);
+    }else{
+      const row:Station=[r[0],half,y-h,y+h];
+      const open=frameAround(Array.from({length:21},(_,j)=>sectionPoint(row,(j/10-1)*Math.PI)),eye);
+      if(open.length)line(g,p.steel,open,.014,6,1);
+    }
     for(const side of [-1,1])for(const lower of [-1,1]){
       const spar=(row:Station):V=>{
         const x=row[1]*.657*side;
@@ -1137,7 +1145,7 @@ export class Jet {
       }
     }
     if(mig)petalBrakes(parts[Part.Tail],p,anim,(x,z,top)=>sectionY(loftSection(bodyLoft,48,z,1),Math.abs(x),top));
-    exposedStructure(parts,p,id);
+    exposedStructure(parts,p,id,this.eye);
     equipment(parts,p,id);
     batch(this.root);
     this.pose(parked());

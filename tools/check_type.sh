@@ -7,8 +7,8 @@
 # Run it after the bake, the import and a build of the native library.
 # movement.gd and shell_leaks.gd need a window. The logs are in local/audit.
 # Each type gives one line of exit codes, all 0 when it passes. Then follow
-# the closed-skin figures against data/skin-limits.json, the tanks, the struts
-# and the area that shows through with the gear up, the gear down and the
+# the closed-skin figures against data/skin-limits.json, the tanks, the struts,
+# the crews of all baked types against their cockpits, and the area that shows through with the gear up, the gear down and the
 # airbrake out. Do not bake while it runs: the poses name nodes by number.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -39,6 +39,7 @@ for k in "$@"; do one "$k"; done
 "$P" tools/skin_audit.py --check "$@"
 "$P" tools/tank_bays.py check "$@"
 "$P" tools/strut_fit.py "$@"
+"$P" tools/crew_guard.py
 for m in clean down brake; do
   flag=(); [ $m = clean ] || flag=("--$m")
   nice "$G" --path native --audio-driver Dummy --resolution 640x400 -s res://tests/shell_leaks.gd -- "check-$m" ${flag[@]+"${flag[@]}"} "$@" > "$O/leak-$m.log" 2>&1

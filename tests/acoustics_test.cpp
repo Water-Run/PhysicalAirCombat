@@ -272,7 +272,7 @@ void panel_and_pass(){
     render(false,false,1);render(false,false,5);
 }
 void annunciator(){
-    auto monitor=[](std::string_view model,bool inside,double canopy,Notice alarm,double offset=0.){
+    auto monitor=[](std::string_view model,bool inside,double canopy,Notice alarm,double offset=0.,bool power=true){
         Scene scene("data");
         Capture cap(false);
         const auto& spec=airframe(model);
@@ -283,13 +283,15 @@ void annunciator(){
              {"alarm",int(alarm)},{"eye",{seat.x,seat.y,seat.z}}};
         for(int i=0;i<40;++i){
             pose["alarmAge"]=i/60.;
-            Json packet={{"tick",i*2},{"own",pose},{"state",{{"powered",false},{"tas",0.},{"volts",0.}}}};
+            Json packet={{"tick",i*2},{"own",pose},{"state",{{"powered",power},{"tas",0.},{"volts",power?28.:0.},
+                {"electrical",{{"loadW",0.}}}}}};
             scene.listen(packet.dump(),{point,{1.,0.,0.},{},inside});
             cap.append(scene);
         }
         return cap;
     };
-    for(const auto* id:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}){
+    for(const auto* id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","B737-800"}){
+        require(monitor(id,true,0.,Notice::stall,0.,false).energy==0.,"dead bus kept alarm alive");
         const auto cabin=monitor(id,true,0.,Notice::stall);
         const auto sealed=monitor(id,false,0.,Notice::stall);
         const auto opened=monitor(id,false,1.,Notice::stall);

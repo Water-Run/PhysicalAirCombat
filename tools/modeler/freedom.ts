@@ -12,7 +12,7 @@ import {smoothLoft} from "./sections";
 import {tailLip} from "./nozzle";
 import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {crownGlazing,crownProfile} from "./crown";
-import {seatAperture,seatTub} from "./flight_crew";
+import {frameAround,seatAperture,seatTub} from "./flight_crew";
 import fleet from "../../data/fleet.json";
 import tail from "../../data/shells/F-5A.json";
 import plans from "../../data/planforms.json";
@@ -166,7 +166,9 @@ export class Freedom {
       const [z,w,l,h]=fuselage[n],y=(l+h)*.5,r=(h-l)*.37;
       // The frames follow the upper edge of the tyre recess.
       const bay=z>.18&&z<1.29;
-      hoop(structure,p.frame,[z,w*.76,y-r,y+r],.012,bay?-1.72:-Math.PI,bay?1.72:Math.PI,20);
+      const end=bay?1.72:Math.PI,row:Station=[z,w*.76,y-r,y+r];
+      const open=frameAround(Array.from({length:21},(_,j)=>sectionPoint(row,(j/10-1)*end)),this.eye);
+      if(open.length)line(structure,p.frame,open,.012,6,1);
     }
   }
   greenhouse(){

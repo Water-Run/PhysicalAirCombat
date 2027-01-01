@@ -265,7 +265,7 @@ export function idfFrames(parts:T.Group[],p:ChingKuoFinish,skin:Station[]){
     const stations:Station[]=[];
     for(let i=0;i<=units;i++){
       const [z,w,lo,hi,x,k]=station(skin,lerp(start,end,i/units));
-      const partTop=part===1&&z>-4.1?.107:hi-.066;
+      const partTop=part===1&&z>-4.1?-.078:hi-.066;
       const r:Station=[z,w*(part===1?.83:.92),lo+.077,partTop,x,k];
       stations.push(r);hoop(inner(part),p.blueMetal,r,.011,-Math.PI,Math.PI,38);
     }

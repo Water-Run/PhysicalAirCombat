@@ -1,13 +1,73 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify the visible pilot against the seat, fitted eye and closed hood."""
+"""Verify the visible pilot against the seat, fitted eye and closed hood.
+
+Every crew figure of every baked type is also tested against all other solid
+parts: floors, side walls, consoles, frames, the nose wheel bay. Resting on the
+seat is allowed, and so is a hand closed on its own control."""
 import argparse
 import json
 import numpy as np
 
 from check_external_stores import BAKE, Surface, combine, meshes
+from crossing import pierce
 from model_guard import require
 from shell_audit import ancestor_names
 from skin import ROOT
+
+
+CREW={"crew member","seated crew"}
+SEAT={"ejection seat","crew station","crew seat","seat frame"}
+HANDS={"pilot hand","yoke grip"}
+CONTROLS={"control grip","central grip","linked yoke"}
+REACH=.11
+FIGHTERS=("F-20","MiG-29A","F-5A","F-5E","J-7G","J-12")
+
+
+def piercings(surface,lines):
+    """Points where edges pass through a surface."""
+    return pierce(surface.scene,lines[:,0],lines[:,1]-lines[:,0])[1]
+
+
+def surroundings(key):
+    """Crossings of each crew figure with everything but its seat and grips."""
+    nodes=json.loads((BAKE/(key+".json")).read_text("utf8"))["nodes"]
+    chain={}
+    for i in range(len(nodes)):
+        names,j=[],i
+        while j>=0:
+            names.append(nodes[j]["name"]);j=nodes[j]["parent"]
+        chain[i]=names
+    figures,others,hands={},[],{}
+    for i,_,*geo in meshes(key):
+        names=chain[i]
+        if CREW&set(names):
+            j=i
+            while nodes[j]["name"] not in CREW:j=nodes[j]["parent"]
+            figures.setdefault(j,[]).append(geo)
+        elif not SEAT&set(names):others.append((i,combine([geo])))
+    for i,node in enumerate(nodes):
+        if node["name"] in HANDS:
+            j=i
+            while nodes[j]["name"] not in CREW:j=nodes[j]["parent"]
+            hands.setdefault(j,[]).append(node["absolute"][9:])
+    found=[]
+    for j,parts in figures.items():
+        body=Surface(combine(parts))
+        origin=np.asarray(nodes[j]["absolute"][9:])
+        for i,item in others:
+            if np.any(item[0].min(0)>body.high) or np.any(item[0].max(0)<body.low):continue
+            item=Surface(item)
+            points=np.concatenate([piercings(item,body.lines),piercings(body,item.lines)])
+            if CONTROLS&set(chain[i]) and len(points) and j in hands:
+                away=np.linalg.norm(points[:,None]-np.asarray(hands[j])[None],axis=2).min(axis=1)
+                points=points[away>REACH]
+            if len(points):
+                label=" < ".join(n for n in chain[i] if n and n!=key)
+                found.append((len(points),label,(points-origin).min(0).round(3),(points-origin).max(0).round(3)))
+    for count,label,low,high in sorted(found,key=lambda v:-v[0]):
+        print(f"  {key} {label}: {count} crossings, from the figure {low} to {high}")
+    print(key,len(figures),"crew figures,",sum(v[0] for v in found),"crossings with the airframe")
+    require(not found,"crew figure passes through the airframe")
 
 
 def check(key):
@@ -57,8 +117,12 @@ def check(key):
     for name,component in (("seat",chair),("occupant",pilot)):
         contacts=component.crossings(bay.lines)+bay.crossings(component.lines)
         require(contacts==0,f"{name} crosses nose well at {contacts} edges")
-        enclosed=np.all((component.pts>bay.low)&(component.pts<bay.high),axis=1)
-        require(not np.any(enclosed),f"{name} enters nose wheel space")
+        # A stepped roof leaves room above its low deck. Only a point with
+        # the roof of the bay over it is inside.
+        within=component.pts[np.all((component.pts>bay.low)&(component.pts<bay.high),axis=1)]
+        up=np.tile(np.array([[0,1,0]],np.float32),(len(within),1))
+        over=bay.scene.run(np.ascontiguousarray(within,np.float32),up,query="DISTANCE") if len(within) else np.empty(0)
+        require(not np.any(over<bay.high[1]-bay.low[1]),f"{name} enters nose wheel space")
     if key=="F-20":
         hull=Surface(combine(geo for labels,_,geo in groups if labels[1]=="keel"))
         for name,side in (("power",1),("battery",-1)):
@@ -90,12 +154,16 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","J-12"])
+    cli.add_argument("models",nargs="*",help="default: every baked type")
+    fleet=json.loads((ROOT/"data/fleet.json").read_text("utf8"))
+    models=cli.parse_args().models or [k for k in fleet if (BAKE/(k+".json")).is_file()]
     failed=False
-    for name in cli.parse_args().models:
-        try:
-            check(name)
-        except ValueError as error:
-            print("FAIL",name,error)
-            failed=True
+    for name in models:
+        for test in (surroundings,check):
+            if test is check and name not in FIGHTERS:continue
+            try:
+                test(name)
+            except ValueError as error:
+                print("FAIL",name,error)
+                failed=True
     raise SystemExit(int(failed))

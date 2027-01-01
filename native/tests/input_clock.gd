@@ -53,6 +53,11 @@ func verify(game:Node)->bool:
     var events:Array=game.frame.events.duplicate()
     var rest:int=game._record_steps(STEPS-1,CURRENT,[],Time.get_ticks_usec(),100000000)
     if rest!=STEPS-1 or not game.recorded_axes_queue.is_empty():return false
+    if game._display_fields().get(0)!=sim.skin_field(0):return false
+    var captured:Dictionary=game.frame
+    game.frame=captured.duplicate()
+    if not game._display_fields().is_empty():return false
+    game.frame=captured
     events.append_array(game.frame.events)
     if events!=single.events or review(game.frame)!=review(single):
         push_error("a recording boundary changed the trajectory or the control times")
@@ -112,6 +117,9 @@ func verify_ahead(game:Node)->bool:
         if shown>0 and game.spent.simulate<0:return false
         game._step_ahead()
         game._collect_ahead()
+        if game.ahead>0 and game._display_fields().get(0)!=game.runtime.skin_field(0):
+            push_error("material field no longer matches its packet")
+            return false
         if game.ahead>0:early+=1
         if game.ahead>0 and int(game.accumulator)<game.ahead:alone+=1
         var tick:=int(game.frame.tick)

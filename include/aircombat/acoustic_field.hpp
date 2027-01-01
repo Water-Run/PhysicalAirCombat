@@ -247,6 +247,9 @@ struct BurstField {
     double rise_s=0.; // a blast front has none, a contact force builds up
     // Panel modes too dense to separate, as one band with a common decay.
     double ring=0.,ring_s=0.,ring_low=0.,ring_high=0.;
+    enum class Source { solid, gas, thunder, ground };
+    Source source=Source::solid;
+    double texture=0.; // material folding rate [Hz], or channel arrival span [s]
 };
 struct BreakResponse {
     BurstField field;
@@ -290,8 +293,14 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     const double band=std::clamp(air.c/(2.*std::numbers::pi*(.29+.4*radius))*
                                  std::sqrt(kg/mass),26.,171.);
     const double transit=span/air.c;
-    const double body=std::clamp(.023+1.6*transit+.003*std::sqrt(mass)/(1.+speed*.17),.028,.217);
-    const double tail=std::clamp(body*1.72+.48*transit,.045,.39);
+    // A heavy member keeps folding after the first force peak. A light,
+    // stiff piece has little time to entrain its surroundings. Do not give
+    // every impact a shared minimum resonator length or a fixed pop.
+    const double weight=level_from_power(mass,350.)*level_from_power(area,2.);
+    const double yielding=level_from_power(work,.1*kg*mat.specific_work());
+    const double body=std::clamp(.014+2.1*transit+1.7*width+
+        .0025*std::sqrt(mass)/(1.+speed*.17)+weight*(.042+.083*yielding),.014,.28);
+    const double tail=std::clamp(body*(1.45+.82*weight)+.48*transit,.028,.65);
     // A torn-off flake's fracture work measures the cost of breaking
     // bonds, not a second collision at full closing speed. Its radiating
     // area and work recoverable as vibration are both limited.
@@ -299,17 +308,24 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     const double elastic=std::sqrt(mode.elastic_j/work);
     const double grain=level_from_power(speed,5.);
     const double level=level_from_power(work,4300.)*std::pow(work/62000.,.215);
-    const double field=std::min(4.2,level*coupling)*(torn?elastic:1.);
+    // Re-contact at a low normal velocity moves little air even when
+    // a large mass keeps sliding. Its tangential work has a separate path.
+    const double field=std::min(4.2,level*coupling)*(torn?elastic:.24+.76*level_from_power(speed*speed,75.));
     const double coherent=(1.-.88*damage)*std::min(1.,elastic/.18);
     // Rivets and skin tear where the metal at the contact yields. A piece
     // that only rests or rocks on its corner tears nothing.
-    const double torn_share=std::max(plastic,level_from_power(work,.1*kg*mat.specific_work()));
+    const double torn_share=std::max(plastic,yielding);
     // Air and loose ground are thrown out at the closing speed.
     const double thrown=level_from_power(speed*speed,60.);
-    BurstField out{width,body,tail,band,.79*std::sqrt(std::min(1.,.0022/width)),.258*thrown,
-                   .43*grain*torn_share,(.062+.042*damage)*thrown,.36+.64*damage};
-    out.tear_hz=std::clamp(6.*band+2.4/width,420.,11700.);
-    out.rise_s=.3*width;
+    BurstField out{width,body,tail,band,(.31+.24*thrown)*std::sqrt(std::min(1.,.0022/width)),
+                   (.23+.14*weight)*thrown,(.055+.33*torn_share)*grain,
+                   (.046+.065*damage+.082*weight)*thrown,.36+.64*damage};
+    const double gauge=std::min(.5*d[0],kg/(2.*mat.density*(d[0]*d[1]+d[0]*span+area)));
+    // Characteristic fold spacing of a thin wall, fitted. Excite the
+    // folds irregularly instead of imposing a second, periodic impact.
+    out.texture=std::clamp(speed/(2.8*std::sqrt(d[1]*gauge)),12.,2100.);
+    out.tear_hz=std::clamp(8.*band+2.2/width+.84*std::sqrt(acoustic/gauge)*torn_share,560.,11700.);
+    out.rise_s=.19*width;
     return {out,field,coherent,(1.+2.7*damage)/body};
 }
 
@@ -354,6 +370,8 @@ inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double w
     out.gain=1.45*yielding*std::sqrt(heavy)*std::min(2.4,std::pow(work/2.e6,.16));
     out.field={push,std::clamp(.12+ring+.02*std::cbrt(work/1.e5),.12,.6),
                std::clamp(.34+.3*fall*soil.loose,.34,1.2),band,.62,.52,.0,.34*soil.loose};
+    out.field.source=BurstField::Source::ground;
+    out.field.rise_s=.17*push;
     // Lifted soil falls back. Its level follows the impact speed and how
     // much of the surface is loose, not how far the ground gives way.
     out.rain=.5*soil.loose*out.gain/yielding*level_from_power(speed*speed,900.);
@@ -372,8 +390,31 @@ inline BurstField expansion(const Medium& air,double joules){
     const double radius=w*air.c;
     const double turnover=std::sqrt(radius/gravity);
     const double band=std::clamp(1./(2.*std::numbers::pi*w),24.,124.);
-    return {w,std::clamp(7.8*w+.172*turnover,.05,.62),
-              std::clamp(14.*w+.62*turnover,.16,2.4),band,1.09,.27,.164,.228};
+    // The gas rolls over much more slowly than its leading edge.
+    // Shift the turbulent continuation towards the low band as the
+    // expansion volume increases. Keep one pressure onset per release.
+    const double roll=level_from_power(radius,2.8);
+    BurstField out{w,std::clamp(9.*w+.21*turnover,.05,.7),
+              std::clamp(16.*w+.81*turnover,.16,2.65),band,1.25,.39+.10*roll,
+              .28*(1.-.47*roll),.21+.143*roll};
+    out.source=BurstField::Source::gas;
+    return out;
+}
+
+// A finite length of hot channel illuminates the listener over a window
+// of arrival times. Only a short, nearly equidistant length gives a sharp
+// report. The path progressively removes that edge and broadens the roll.
+inline BurstField thunder_field(double metres,double sweep,double focus){
+    const double near=1./std::hypot(1.,metres/780.);
+    const double spread=.021+.000045*metres;
+    const double band=std::clamp(41.+72.*near,38.,115.);
+    const double width=.0014+.004*(1.-near);
+    const double body=std::clamp(.064+spread+.23*sweep,.08,.95);
+    BurstField out{width,body,std::clamp(.28+1.6*body,.35,2.2),band,
+        near*focus,.39+.19*focus,near*(.09+.41*focus),.29};
+    out.source=BurstField::Source::thunder;
+    out.texture=sweep;
+    return out;
 }
 
 // Characteristic fire diameter D* from NIST SP 1019 (plume length
