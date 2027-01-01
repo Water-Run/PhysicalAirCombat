@@ -1349,6 +1349,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["trackState"]=phase;
             item["massKg"]=rounded(o.mass_kg());
             item["thrustN"]=rounded(o.thrust_n,10.);
+            if(!o.test_body && motor_fit(o.type).fraction>0.){
+                item["motorC"]=rounded(o.drive.temperature(o.type),10.);
+                item["motorImpulseNs"]=rounded(o.drive.impulse_ns,10.);
+            }
             item["signalSource"]=o.sample.name();
             item["signalLevel"]=rounded(o.sample.strength);
             if(!o.test_body && receiver(o.type)!=Receiver::none && o.attached_to<0)
@@ -1816,18 +1820,27 @@ struct Session {
             // article without a target. No sortie clock or state is touched.
             Effector body{0,-1,-1,type,{},{0.,0.,-1.}};
             if(request.value("failed",false))body.fault=2;
-            Air air;
-            air.density=0.;
+            if(request.contains("height") && !request.at("height").is_number())
+                throw std::invalid_argument("Expected a numeric exhibit height");
+            const double height=request.contains("height")?scalar(request.at("height"),0.,15000.):0.;
+            Mission background;
+            background.weather=Weather::clear;
+            const auto air=air_at(background,{25.,119.,height},0.,0.);
             constexpr int points=80;
             const double dt=fit.duration()/points;
-            auto rows=json::array();
+            auto rows=json::array(),wall=json::array(),impulse=json::array();
             for(int i=0;i<=points+5;++i){
                 if(i)advance_motor(body,air,dt);
+                wall.push_back(rounded(body.drive.temperature(type),100.));
+                impulse.push_back(rounded(body.drive.impulse_ns,100.));
                 rows.push_back({rounded(i*dt,1.e6),rounded(body.motor),rounded(body.reserve),
                     rounded(body.plume),rounded(body.mass_kg()),rounded(body.thrust_n,10.)});
             }
             return {{"ok",true},{"type",int(type)},{"duration",rounded(fit.duration())},
-                    {"propellantKg",rounded(Avionics::weight_of(type)*fit.fraction)},{"samples",std::move(rows)}};
+                    {"propellantKg",rounded(Avionics::weight_of(type)*fit.fraction)},{"samples",std::move(rows)},
+                    {"wallC",std::move(wall)},{"impulseNs",std::move(impulse)},
+                    {"transition",rounded(fit.transition())},{"pressurePa",rounded(air.pressure_pa)},
+                    {"ambientC",rounded(air.temperature_c)}};
         }
         if(op=="loadout"){
             auto m=parse_mission(request.at("config"),terrain.chart());

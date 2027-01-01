@@ -1002,6 +1002,16 @@ class Contract(unittest.TestCase):
             self.assertTrue(all(a[0]<b[0] and a[2]>=b[2] and a[4]>=b[4] for a,b in zip(rows,rows[1:])))
             self.assertTrue(all(row[1:]==[0.,1.,0.,mass,0.] for row in failed["samples"]))
             self.assertEqual(burning,self.sim.request("store_curve",type=code))
+            thin=self.sim.request("store_curve",type=code,height=11000)
+            self.assertLess(thin["pressurePa"],burning["pressurePa"])
+            self.assertEqual(burning["samples"],thin["samples"])
+            self.assertEqual(burning["impulseNs"],thin["impulseNs"])
+            self.assertTrue(all(t==15. for t in failed["wallC"]))
+            self.assertGreater(burning["wallC"][-2],burning["wallC"][-1])
+            self.assertGreater(burning["wallC"][-1],failed["wallC"][-1])
+            self.assertAlmostEqual(burning["impulseNs"][-1],2065.*burning["propellantKg"],delta=.15)
+        for invalid in [-1,True,15000.01]:
+            with self.assertRaises(Rejected):self.sim.request("store_curve",type=3,height=invalid)
         for code in [-1,1,8,9,17,32,36,999]:
             with self.assertRaises(Rejected):self.sim.request("store_curve",type=code)
         observed=self.sim.request("observe")
