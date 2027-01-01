@@ -358,6 +358,10 @@ public:
     double max_strain(int id)const;
     double integrity() const;
     double section_health(int id) const;
+    // The same without the wear of earlier sorties. Worn joints are weaker,
+    // but the area they hold in the airflow is not smaller.
+    double surface_share(int id) const;
+    double soundness() const {return sound_;}
     double detached_mass() const;
     // Apply a local change of momentum. Distribution uses the cell geometry
     // and contact radius, not a damage percentage or an animation timer.
@@ -403,8 +407,8 @@ public:
     const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
     double fin_support(int index)const{
         const auto support=parts_[index].parent;
-        const double plate=support==StabL || support==StabR?section_health(support):1.;
-        return section_health(Tail)*plate*section_health(index);
+        const double plate=support==StabL || support==StabR?surface_share(support):1.;
+        return surface_share(Tail)*plate*surface_share(index);
     }
     Vec surface_point(int side,Vec point,double hinge,double angle,double flap_section=0.) const;
     const DamageEffects& effects() const {return effects_;}
@@ -525,6 +529,9 @@ private:
     std::vector<Separation> debris_;
     std::array<LiftingSurface,2> lifting_{};
     std::array<std::array<double,cell_nodes>,part_count> continuity_{};
+    // Share of their strength that the ties had left at the start of the
+    // sortie. Mount and continuity carry it, the shape does not.
+    double sound_=1.;
     std::array<double,part_count> removed_{};
     std::array<MaterialGrid,part_count> volumes_{};
     struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; double held=0.,lag=0.; };

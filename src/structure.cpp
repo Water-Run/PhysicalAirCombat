@@ -307,6 +307,10 @@ double Structure::section_health(int id) const{
     return terminal_ || p.detached ? 0.:p.integrity()*std::max(0.,1.-missing(id)-p.plastic_loss);
 }
 
+double Structure::surface_share(int id) const{
+    return saturate(section_health(id)/(sound_*sound_));
+}
+
 double Structure::lattice_motion()const{
     double joules=0.;
     for(const auto& n:nodes_)if(n.inv_mass && n.connected && !parts_[n.part].detached)
@@ -346,6 +350,7 @@ void Structure::age(double condition,double consumed,unsigned seed){
     // strength margin. The clock does not impose impact strain, holes or
     // disconnected nodes. Only loads in flight accumulate fracture damage.
     const double exposure=-std::expm1(-usage*usage*.61);
+    sound_=std::sqrt(std::clamp(condition,.01,1.));
     for(auto& link:links_){
         seed=1664525u*seed+1013904223u;
         const double scatter=.74+.52*(double(seed>>8)/16777216.);
@@ -1843,11 +1848,13 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         const auto& motor=parts_[id];
         auto& branch=lines_[i];
         const auto& drive=f.engines[i];
-        const double intact=std::min(motor.integrity(),parts_[Tail].integrity());
+        // A worn engine is weaker, its fuel lines are as tight as new ones.
+        const double wear=sound_*sound_;
+        const double intact=std::min(motor.integrity(),parts_[Tail].integrity())/wear;
         // Follow the installed coupling. A wing pod may lie close to
         // the centreline, but its feed does not run through the tail.
         const bool aft_mount=motor.parent==Tail || motor.internal_engine;
-        const double path=aft_mount?intact:motor.integrity();
+        const double path=aft_mount?intact:motor.integrity()/wear;
         // A line crosses the casing before reaching the core. Large
         // perforations can open that route while its main mounts still
         // carry weight. Scale by the exposed side of this installation.
@@ -2127,7 +2134,9 @@ void Structure::residual(const FlightState& f,const SystemsState& sys,const AirL
 }
 
 void Structure::refresh() {
-    auto health=[this](int i) {return section_health(i);};
+    // Lines, seals, wiring and flow paths fail with harm done in flight.
+    // Wear lowers the strength and by itself opens nothing.
+    auto health=[this](int i) {return surface_share(i);};
     const auto wings=wing_integrity();
     const double tail=spec_.elevons()?.5*(wings[0]+wings[1]):
         health(Tail)*(.5*health(StabL)+.5*health(StabR));
