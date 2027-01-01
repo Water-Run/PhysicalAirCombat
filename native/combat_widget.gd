@@ -6,8 +6,10 @@ const N=preload("res://designations.gd")
 const ITEMS=preload("res://app_catalog.gd").ITEMS
 const SEEKER:=["保险","待机","准备中","搜索中","捕获中","跟踪中","丢失"]
 const BLOCK:={"":"就绪","safe":"保险","power":"未供电","empty":"耗尽","ground":"地面联锁",
-    "heat":"过热","wait":"间隔","preparing":"准备中","tracking":"等待跟踪","target":"无本机目标",
-    "rack":"挂架忙","navigation":"导航模式"}
+    "heat":"过热","feed":"供弹组断开","wait":"间隔","preparing":"准备中","tracking":"等待跟踪","target":"无本机目标",
+    "rack":"挂架忙","navigation":"导航模式","request":"未请求锁定","view":"视场外",
+    "echo":"无雷达回波","contrast":"热对比不足"}
+var lock_hint:=""
 var kind:="combat_stores"
 var packet:Dictionary={}
 var own:Dictionary={}
@@ -23,8 +25,8 @@ var radar_lock:=false
 var thermal_lock:=false
 var worst:=""
 var severity:=0.
-const RADIO:=[6,7,16,26,30,35]
-const INFRARED:=[2,3,4,5,10,11,12,13,14,15,29,31]
+const RADIO:=[6,7,16,26,30,35,37,38,42]
+const INFRARED:=[2,3,4,5,10,11,12,13,14,15,29,31,39,40,41,43]
 const PARTS=preload("res://inspection.gd").PARTS
 
 func read(hud:Control)->void:
@@ -34,6 +36,12 @@ func read(hud:Control)->void:
     possible=systems.get("capable",false)
     selected=int(packet.get("weapon",0))
     inhibit=str(systems.get("inhibit","unknown"))
+    lock_hint=""
+    if inhibit=="request" and hud.get("input")!=null:
+        for token in hud.input.hotas.buttons.get("lock",[]):
+            if not ":" in token:
+                lock_hint=preload("res://hardware.gd").caption(token)
+                break
     mode=hud.MODES[clampi(int(packet.get("mode",1))-1,0,hud.MODES.size()-1)]
     contact={}
     for t in packet.get("tracks",[]):
@@ -96,6 +104,7 @@ func _stores()->void:
     var phase:=clampi(int(packet.get("seeker",0)),0,SEEKER.size()-1)
     var available:=inhibit==""
     var status:String=BLOCK.get(inhibit,"—")
+    if inhibit=="request" and not lock_hint.is_empty():status=C.UI.text("锁定")+"  "+lock_hint
     if inhibit=="wait":status+="  %.2f s"%float(systems.get("readyIn",0.))
     if inhibit=="empty" and selected==0:status="无可用挂载"
     if available and systems.get("trigger",false):status="扳机按下"
@@ -124,7 +133,16 @@ func _stores()->void:
     var gun:String=BLOCK.get(block,"—")
     if block=="" and systems.get("cannon",false):gun="扳机按下"
     _pair("机炮",gun+"   %d"%rounds if fitted else "未安装",204,C.GOOD if fitted and block=="" else C.INK)
-    if fitted:_bar(float(systems.get("gunHeat",0.)),214,C.DANGER if block=="heat" else C.WARN)
+    var feeds:Array=systems.get("feeds",[])
+    if fitted and not feeds.is_empty() and feeds[0].has("heat"):
+        var step:=272./feeds.size()
+        for i in feeds.size():
+            var unit:Dictionary=feeds[i]
+            var strip:=Rect2(16.+step*i,214.,step-4.,4.)
+            draw_rect(strip,C.RULE if unit.connected else C.DANGER)
+            strip.size.x*=clampf(float(unit.heat),0.,1.)
+            draw_rect(strip,C.DANGER if unit.heat>.95 else C.WARN)
+    elif fitted:_bar(float(systems.get("gunHeat",0.)),214,C.DANGER if block=="heat" else C.WARN)
     _pair("热焰弹",str(int(packet.get("flares",0))),246,C.INK if packet.get("flares",0)>0 else C.WARN)
     _pair("箔条",str(int(packet.get("chaff",0))),274,C.INK if packet.get("chaff",0)>0 else C.WARN)
 
@@ -143,7 +161,8 @@ func _tracks()->void:
     _print(mode,16,72,160,C.INK,21,1)
     _print(C.UI.text("航迹")+"   %02d"%packet.get("tracks",[]).size(),172,72,112,C.PALE,16,1,true)
     var radar:=_sensor("radarFit","radar","radarDrive")
-    if radar_lock:radar="雷达锁定"
+    if systems.get("illuminating",false) and not radar_lock:radar="持续照射"
+    elif radar_lock:radar="雷达锁定"
     elif radar=="开启":radar="雷达跟踪" if contact.get("radar",false) and not contact.get("shared",false) else "搜索中"
     _pair("雷达",radar,101,C.GOOD if radar_lock else C.INK)
     var ir:=_sensor("irstFit","irst","infraredDrive")

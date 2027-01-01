@@ -11,6 +11,32 @@ static func clear(plan:Dictionary)->void:
 static func integers(values:Array)->Array:
     return values.map(func(item):return int(item))
 
+# Only for saved templates. The native parser handles six-slot plans
+# directly. An eight-slot template may also predate the rail correction.
+# Move each misplaced Sparrow to a free ejector on its own side, or
+# exchange with an AMRAAM. Preserve the original if there is no valid fit.
+static func saved_stations(aircraft:String,stations:Array)->Array:
+    if aircraft=="J-8I" and stations.size()==6:
+        var updated:=stations.duplicate()
+        for i in 4:
+            if updated[i]==12:updated[i]=43
+        return updated
+    if aircraft!="F-15C" or stations.size() not in [6,8]:return stations
+    var fit:=stations.duplicate()
+    if fit.size()==6:fit.append_array([0,0])
+    for side in 2:
+        if fit[side]!=6:continue
+        var destination:=-1
+        for index in [6+side,4+side]:
+            if fit[index]==0:
+                destination=index
+                break
+            if destination<0 and fit[index] in [16,37,38]:destination=index
+        if destination<0:return stations
+        fit[side]=fit[destination]
+        fit[destination]=6
+    return fit
+
 static func normalize(reply:Dictionary)->Dictionary:
     reply.stations=integers(reply.stations)
     for i in reply.options.size():reply.options[i]=integers(reply.options[i])

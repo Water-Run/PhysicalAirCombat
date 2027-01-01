@@ -3,6 +3,7 @@ extends RefCounted
 const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const VIEW=preload("res://inspection.gd")
+const STORES=preload("res://trial_stores.gd")
 const GROUPS:=["运动","操纵","系统"]
 const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
 const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["机内燃油","母线电压","动压"]]
@@ -15,7 +16,7 @@ const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","sp
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
     "spill":"燃油泄出","fuel_flash":"燃油雾闪燃","carried":"随支座脱离","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",
-    "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
+    "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","store_break":"弹体断裂","store_strike":"空中弹体接触","engine_on":"发动机启动",
     "jettison":"抛弃全部外挂","jettison_tanks":"抛弃副油箱",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
     "refused":"指令未执行","decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
@@ -74,9 +75,18 @@ static func describe(event:Dictionary,slot:=-1,frame:Dictionary={})->String:
     if event.key in ["engine_on","engine_off"] and int(event.get("part",-1))>=0:
         # Engine events carry a zero-based drive index. Damage events
         # carry the structural part number instead.
-        var model:="" if frame.is_empty() else receiver_model(event,frame)
-        var motor:=preload("res://aircraft_inventory.gd").engine_name(model,int(event.part))
+        var engine_model:="" if frame.is_empty() else receiver_model(event,frame)
+        var motor:=preload("res://aircraft_inventory.gd").engine_name(engine_model,int(event.part))
         return motor+" · "+("启动" if event.key=="engine_on" else "熄火")
+    if event.key=="direct" and event.actor==event.target:title=C.UI.text("试件受击")
+    if event.key=="direct" and event.has("roundKind"):
+        title+=" · "+STORES.round_name(int(event.roundKind))
+    if event.key=="store_strike" and event.has("articleId"):
+        var model:=preload("res://designations.gd").store_title(int(event.struckStore))
+        var face:=C.UI.text("翼片") if int(event.get("fin",0))>0 else C.UI.text("壳体")
+        var amount:=float(event.contactWorkJ)+float(event.get("burstWorkJ",0.))
+        return "%s #%d  ·  %s  ·  %s"%[model,event.articleId,face,energy(amount)]
+    if event.key=="motor_loss" and event.has("articleId"):return C.UI.text("动力段中断")
     if event.key=="refused":
         var reason:=preload("res://operations.gd").refusal(event)
         return title if reason.is_empty() else reason
@@ -88,7 +98,7 @@ static func describe(event:Dictionary,slot:=-1,frame:Dictionary={})->String:
         return title
     if not event.has("workJ"):return title
     var received:bool=_receiver(event)==slot
-    var subject:="" if slot<0 else ("本机" if received else "对方")
+    var subject:="" if slot<0 or (event.key=="direct" and event.actor==event.target) else ("本机" if received else "对方")
     var joules:=float(event.workJ)
     if event.key=="proximity":title="近炸"
     if joules<=0.:return subject+title+" · 未记录做功"
@@ -127,20 +137,66 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         total+=cut
         if float(record.workJ)>float(largest.workJ):largest=record
         var title:=VIEW.label(int(record.part),model)+"    "+energy(record.workJ)
+        if record.has("pathM"):title+="    穿过材料 %.3f m"%float(record.pathM)
         if cut>0.:title+="    新增破口 "+area(cut)
+        if record.get("rimJ",0.)>0.:title+="    "+C.UI.text("破口受热")+" "+energy(record.rimJ)
         lines.append(title)
     if event.has("patches"):
         lines.append("接触采样数    %d"%int(event.patches))
         lines.append("滑动耗功    "+energy(float(event.slideJ)))
         lines.append("摩擦热    "+energy(float(event.frictionHeatJ)))
         if event.has("wearWorkJ"):lines.append("磨损耗功    "+energy(float(event.wearWorkJ)))
+    if event.has("entryJ") and event.has("kineticJ"):
+        var face:=C.UI.text("相对动能")+" "+energy(event.kineticJ)+"    "+C.UI.text("材料吸收")+" "+energy(event.contactWorkJ)
+        if event.get("shellJ",0.)>0.:face+="    "+C.UI.text("弹体变形")+" "+energy(event.shellJ)
+        if event.has("reserveJ"):face+="    "+C.UI.text("弹体破裂")+"  %.2f ms"%(event.releaseDelay*1000.)
+        elif event.get("exitJ",0.)>0.:face+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+        else:face+="    "+C.UI.text("未穿出")
+        lines.append(face)
+        if event.has("reserveJ"):
+            lines.append(C.UI.text("破裂前余能")+" "+energy(event.carryJ)+"    "+C.UI.text("模拟储能")+" "+energy(event.reserveJ))
+            lines.append(C.UI.text("破片做功")+" "+energy(event.burstWorkJ)+"    "+C.UI.text("破片空气耗散")+" "+energy(event.airJ)
+                +"    "+C.UI.text("逸出")+" "+energy(event.escapedJ)+"    "+C.UI.text("反冲")+" "+energy(event.recoilJ))
+            if event.thermalJ>0.:
+                lines.append(C.UI.text("破口受热")+" "+energy(event.rimJ)+"    "+C.UI.text("未吸收热量")+" "+energy(maxf(0.,event.thermalJ-event.rimJ)))
+        if event.get("airLossJ",0.)>0.:
+            lines.append(C.UI.text("弹道空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
     var summary:=VIEW.label(int(largest.part),model)
     if received.size()>1:summary+="等%d处"%received.size()
     return {"sections":summary,"cut":total,"model":model,"lines":lines,
         "summary":summary+"    "+("新增破口 "+area(total) if total>0. else "未新增破口")}
 
+# Keep each value and its unit together. This runs only when the
+# expanded report opens and uses the actual font at its current size.
+static func receipt_rows(lines:PackedStringArray,width:float,px:=14)->PackedStringArray:
+    var result:=PackedStringArray()
+    var font:=C.font()
+    for line in lines:
+        var used:=""
+        for term in line.split("    ",false):
+            var combined:=term if used.is_empty() else used+"    "+term
+            if not used.is_empty() and font.get_string_size(combined,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+                result.append(used)
+                used="    "+term
+            else:used=combined
+        if not used.is_empty():result.append(used)
+    return result
+
 static func replay_note(event:Dictionary,frame:Dictionary)->String:
     var note:=describe(event,int(frame.slot),frame)
+    if event.key=="store_strike":
+        if float(event.get("exitJ",0.))>0.:note+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+        if event.has("reserveJ"):
+            note+="    "+C.UI.text("弹体破裂")+"    "+C.UI.text("破片做功")+" "+energy(event.get("burstWorkJ",0.))
+        if event.get("wallHeatJ",0.)>0.:note+="    "+C.UI.text("筒壁受热")+" "+energy(event.wallHeatJ)
+        return note
+    if event.has("contactWorkJ") and event.has("burstWorkJ"):
+        note+="    碰撞 "+energy(event.contactWorkJ)
+        if event.has("exitJ") and float(event.exitJ)>0.:note+="    穿出余能 "+energy(event.exitJ)
+        if event.has("spread"):
+            var group:String={"continuous":"连续杆","rods":"杆式","annular":"环形破片","focused":"定向破片"}.get(event.spread,"破片")
+            note+="    "+group+"做功 "+energy(event.burstWorkJ)
+        if event.get("rimJ",0.)>0.:note+="    "+C.UI.text("破口受热")+" "+energy(event.rimJ)
     var details:=receipt(event,frame)
     return note+("    "+str(details.summary) if not details.is_empty() else "")
 

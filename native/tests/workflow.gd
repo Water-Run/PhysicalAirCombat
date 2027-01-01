@@ -31,7 +31,7 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
-    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa","--trial-fits-qa"].any(func(flag):return flag in app.arguments):
+    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa","--trial-fits-qa","--armament-qa"].any(func(flag):return flag in app.arguments):
         await preload("res://tests/plan_pages.gd").new().run(self)
         return
     if "--condensation-qa" in app.arguments:
@@ -806,6 +806,33 @@ func _trial(which:int)->void:
             editor._value("aircraft",model)
             editor._build()
     if not ensure(int(editor.draft.physicsHz)==540,"sandbox clock drift"):return
+    if which==3:
+        if "--gsh-qa" in app.arguments:
+            var choice:=editor.settings.get_node("TrialGun") as OptionButton
+            choice.select(16)
+            choice.item_selected.emit(16)
+            var round_kind:=editor.settings.get_node("TrialRoundKind") as OptionButton
+            var previous_speed:float=editor.draft.testRelative
+            for key in [1,2,3,0]:
+                round_kind.select(key)
+                round_kind.item_selected.emit(key)
+                if not ensure(editor.path.roundKind==(3 if key==0 else key) and
+                        editor.draft.testRelative==previous_speed,"round controls changed relative speed"):return
+            editor.settings.get_node("UseMuzzleSpeed").pressed.emit()
+            if not ensure(editor.draft.testRelative==editor.guns[16].speedMps,"gun reference speed"):return
+            await get_tree().process_frame
+            var scroller:=editor.settings.get_parent() as ScrollContainer
+            scroller.scroll_vertical=roundi(choice.position.y)-65
+            await grab("trial-gsh-choice",6)
+        var air_toggle:=editor.panel.get_node("TrialAtmosphere") as Button
+        if not ensure(air_toggle.button_pressed and editor.path.airDrag and
+                      editor.path.samples!=editor.path.baseline,"missing physical path"):return
+        await grab("trial-airflow",5)
+        var previous:Dictionary=editor.path.duplicate(true)
+        air_toggle.pressed.emit()
+        if not ensure(editor.path.samples==previous.baseline and editor.path.marker==previous.marker,
+                      "gravity baseline drift"):return
+        if "--trial-rehearsal-qa" not in app.arguments:air_toggle.pressed.emit()
     if "--trial-rehearsal-qa" in app.arguments:
         var toggle:Button=editor.panel.get_node("Rehearsal")
         if not ensure(toggle.button_pressed and editor.path.get("rehearsed",false),"missing rehearsal"):return
@@ -873,6 +900,16 @@ func _trial(which:int)->void:
         if not ensure(matched and counted>0,"room openings differ from local sheet damage"):return
         print("TRIAL remote openings ",counted)
         plate._change(4)
+        if "--gsh-qa" in app.arguments:
+            var inspected:=0
+            for item in plate.battle.find_children("*","Label",true,false):
+                if not item.has_meta("combat_receipt"):continue
+                var ink:=item as Label
+                var chars:=ink.get_theme_font("font").get_string_size(ink.text,HORIZONTAL_ALIGNMENT_LEFT,-1,
+                    ink.get_theme_font_size("font_size"))
+                if not ensure(chars.x<=ink.size.x,"truncated contact row"):return
+                inspected+=1
+            if not ensure(inspected>0,"no readable gun receipt"):return
         await grab("trial-%d-received"%which,4)
     if which>=3:
         var sheets:=0
@@ -932,6 +969,12 @@ func _trial(which:int)->void:
             var received:=preload("res://flight_history.gd").receipt(ev,app.frame)
             if not ensure(not received.is_empty(),"lost contact metadata during replay"):return
             print("RECEIVED ",received.model," ",received.summary," J ",shares)
+            if "--gsh-qa" in app.arguments:
+                if not ensure(ev.gun==16 and ev.roundKind==3 and ev.has("shellJ"),"round metadata missing"):return
+                print("GSH CONTACT ",received.lines)
+                if ev.has("reserveJ"):
+                    if not ensure(ev.exitJ==0. and not ev.has("backJ") and ev.rimJ<=ev.thermalJ,
+                                  "replay duplicated an outgoing round or heat"):return
             ledger=true
         if strike<0 and ev.key in ["impact","scrape","structure","water","collision","bridge","touchdown","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
         if ev.key not in ["part_impact","shedding"]:print("TRIAL ",ev.key," at ",ev.tick+ev.get("fraction",0.)," part ",ev.part)
@@ -939,6 +982,57 @@ func _trial(which:int)->void:
     if which>=7 and strike<0:strike=viewer.ticks.size()/2
     if not ensure(strike>=0,"expected a contact for preset "+str(which)):return
     viewer.seek(strike)
+    if which==3 and "--metal-qa" in app.arguments:
+        var index:=strike
+        # Seek to a recorded emission, never create one for the picture.
+        while index<viewer.ticks.size() and (viewer.frame.get("metal",[]).is_empty() or
+                not is_instance_valid(app.flight.metal) or not app.flight.metal.visible):
+            index+=1
+            if index<viewer.ticks.size():viewer.seek(index)
+        if not ensure(index<viewer.ticks.size(),"no luminous contact in recorded frames"):return
+        var marks:Array=viewer.frame.metal.duplicate(true)
+        for cut in app.flight.metal.offsets.values():print("Paint offset m ",Vector3(cut[2]).length())
+        var frame_buffer:PackedFloat32Array=app.flight.metal.records.slice(0,app.flight.metal.count*16)
+        viewer.seek(0)
+        if not ensure(not app.flight.metal.visible,"residual contact before firing"):return
+        viewer.seek(index)
+        if not ensure(viewer.frame.metal==marks and
+                  app.flight.metal.records.slice(0,app.flight.metal.count*16)==frame_buffer,"seek changed impact"):return
+        viewer.visible=false
+        var face:Array=marks[0]
+        var geo=app.flight.geo
+        var centre:Vector3=geo.local(face[2])+preload("res://rig.gd").vec(face[3])*float(face[1])
+        var normal:Vector3=preload("res://rig.gd").vec(face[4]).normalized()
+        var transverse:=normal.cross(Vector3.UP if absf(normal.y)<.9 else Vector3.RIGHT).normalized()
+        var rig_basis:Basis=app.flight.ownship.basis
+        var old_pose:Transform3D=app.flight.camera.transform
+        for i in 3:
+            var offset:Vector3=[normal*3.45+transverse*1.45+rig_basis.y*.8,
+                    normal*2.5-transverse*2.6+rig_basis.y*.5,normal*1.85+rig_basis.y*2.65][i]
+            app.flight.camera.look_at_from_position(centre+offset,centre)
+            viewer._pin()
+            await grab("round-contact-"+str(i),4)
+            if i==2 and "--gsh-qa" in app.arguments:
+                app.flight.metal.hide()
+                await grab("round-contact-no-glints",3)
+                app.flight.fx.hide()
+                await grab("round-contact-skin",3)
+                app.flight.fx.show()
+                app.flight.metal.show()
+                print("RECORDED LIGHTS ",marks.size(),"  current triangles ",app.flight.metal.count)
+            viewer._pin()
+        for ms in [13,40,115]:
+            var pos:=index
+            while pos+1<viewer.ticks.size() and (viewer.ticks[pos]-viewer.ticks[index])*1000<hz*ms:pos+=1
+            viewer.seek(pos)
+            var step_centre:Vector3=centre+preload("res://rig.gd").vec(face[3])*float(viewer.ticks[pos]-viewer.ticks[index])/float(hz)
+            app.flight.camera.look_at_from_position(step_centre+normal*3.5+transverse*1.2+rig_basis.y*.8,step_centre)
+            viewer._pin()
+            await grab("round-after-"+str(ms),4)
+            viewer._pin()
+        viewer.visible=true
+        app.flight.camera.transform=old_pose
+        viewer.seek(strike)
     viewer._units()
     app.flight.camera.pan(Vector2(228.,-18.))
     viewer.seek(strike)
@@ -1257,9 +1351,11 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7,16,26,30,35]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26,30,35,37,38,42]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
+            elif fast.imaging():
+                if not ensure(fast.phase==0. and fast.transmitted>0. and fast.bands.is_empty(),"imager must sample without a rotating mask"):return
             else:
                 var open:=0
                 for entry in fast.trace:
@@ -1285,7 +1381,34 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8,16,26,29,30,31,35] or code in preload("res://designations.gd").TANK_TYPES:
+        if exhibit.lab.enabled:
+            var motor_tab:int=exhibit.titles.find("动力")
+            if not ensure(motor_tab>=0,"missing motor bench "+str(code)):return
+            exhibit.show_section(motor_tab)
+            if not ensure(exhibit.curve.rows.size()>2,"empty motor curve "+str(code)):return
+            if not ensure(exhibit.motor_summary.get_rect().end.y<=exhibit.motor_toggle.position.y,"motor control overlaps remaining mass"):return
+            var normal:Array=exhibit.curve.rows
+            exhibit.motor_slider.value=exhibit.motor_slider.max_value
+            if not ensure(exhibit.curve.cursor==normal.size()-1 and normal.back()[2]==0. and normal.back()[4]<normal[0][4],"spent mass "+str(code)):return
+            exhibit.motor_toggle.pressed.emit()
+            if not ensure(exhibit.curve.rows.back()[4]==normal[0][4] and exhibit.curve.rows[1][1]==0.,"failed motor consumed inventory"):return
+            exhibit.motor_toggle.pressed.emit()
+            exhibit.motor_slider.value=roundf(.58*exhibit.motor_slider.max_value)
+            if not ensure(exhibit.curve.rows==normal,"different curve after reset"):return
+            if code in [3,38,39]:await grab("motor-"+str(code),4)
+        var payload_tab:int=exhibit.titles.find("战斗部")
+        if not ensure((payload_tab>=0)==app.home.trial_stores.entries.has(int(code)),"unexpected payload tab "+str(code)):return
+        if payload_tab>=0:
+            exhibit.show_section(payload_tab)
+            var board=exhibit.payload_board
+            if not ensure(board!=null and board.record.get("ok",false),"missing payload samples"):return
+            if code in [7,14,26,35]:
+                await grab("payload-"+str(code),4)
+                board.move_to(Vector2(1.7,0.))
+                board.select(1)
+                await grab("payload-cross-"+str(code),4)
+                board.reset()
+        if code in [2,5,7,15,8,16,26,29,30,31,35,37,38,39,40,41,42,43] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)
@@ -3240,12 +3363,12 @@ func _ui_batch_qa()->void:
     h._select_model("F-15C")
     h._preset(0)
     var eagle_fit:Dictionary=h._stores_for(h.config)
-    var eagle_expected:=[16,16,3,3,16,16,16,16]
+    var eagle_expected:=[38,38,3,3,38,38,38,38]
     var eagle_stations:Array=eagle_fit.get("stations",[])
     if not ensure(eagle_stations==eagle_expected,"F-15C standard loadout stations "+str(eagle_stations)):return
     var st0:OptionButton=h.page.get_node_or_null("station_0")
     var st2:OptionButton=h.page.get_node_or_null("station_2")
-    if not ensure(st0!=null and st2!=null and st0.text.contains("AIM-120A") and st2.text.contains("AIM-9M"),"specific subtype labels missing: "+(st0.text if st0!=null else "null")+" / "+(st2.text if st2!=null else "null")):return
+    if not ensure(st0!=null and st2!=null and st0.text.contains("AIM-120C-5") and st2.text.contains("AIM-9M"),"specific subtype labels missing: "+(st0.text if st0!=null else "null")+" / "+(st2.text if st2!=null else "null")):return
     if not ensure(LABELS.STORES[16]=="AIM-120A","STORES label missing AIM-120A subtype"):return
     var eagle_total:float=float(eagle_fit.mass[0])+float(eagle_fit.mass[1])
     if not ensure(h.page.get_node("ExternalMass").text=="%.1f kg"%eagle_total and eagle_total>0.,"F-15C loadout mass summary"):return
@@ -3260,7 +3383,7 @@ func _ui_batch_qa()->void:
     var found_span:=false
     for lbl in manual.find_children("*","Label",true,false):
         if "3.66" in (lbl as Label).text:found_ref_len=true
-        if "0.564" in (lbl as Label).text:found_span=true
+        if "0.635" in (lbl as Label).text:found_span=true
     if not ensure(found_ref_len and found_span,"manual lacks AIM-120A reference numbers"):return
     await grab("u-batch-amraam-manual",6)
     manual.scroll.scroll_vertical=20000

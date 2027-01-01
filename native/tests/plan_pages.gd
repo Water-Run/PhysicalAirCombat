@@ -8,7 +8,7 @@ var app:Node
 func run(host:Node)->void:
     probe=host
     app=host.app
-    var routes:={"--plan-clock-qa":_clock,"--stand-light-qa":_stand,"--component-maps-qa":_maps,"--maker-marks-qa":_marks,"--trial-fits-qa":_fits}
+    var routes:={"--plan-clock-qa":_clock,"--stand-light-qa":_stand,"--component-maps-qa":_maps,"--maker-marks-qa":_marks,"--trial-fits-qa":_fits,"--armament-qa":_armament}
     for flag in routes:
         if flag in app.arguments:await routes[flag].call()
     app._quit(0 if app.error_count==0 else 1)
@@ -328,8 +328,7 @@ func _mark(names:GDScript,id:String,wide:bool,shown:Dictionary,written:Dictionar
     shown[maker]=[snappedf(wanted,.001),snappedf(ink,.001)]
     return _ok(absf(ink-wanted)<.12,"%s ink %.3f, file %.3f"%[maker,ink,wanted])
 
-# Aircraft that never entered service say so wherever a fit is chosen or
-# explained. Types with a service record must not carry the words.
+# Presets stay short. Only the handbook explains inferred fits.
 func _fits()->void:
     var names:=preload("res://designations.gd")
     for id in ["F-20","J-12","F-15C"]:
@@ -337,21 +336,264 @@ func _fits()->void:
         app.home._navigate(0)
         app.home._select_model(id)
         await probe.grab("fit-plan-"+id,6)
-        if not _ok(_says(app.home.page,"推断配置")==trial,"flight plan label of "+id):return
+        if not _ok(not _says(app.home.page,"推断配置"),"flight plan label of "+id):return
         app.home._navigate(6)
         await probe.grab("fit-stations-"+id,8)
-        if not _ok(_says(app.home.page,"推断配置")==trial,"station page label of "+id):return
+        if not _ok(not _says(app.home.page,"推断配置"),"station page label of "+id):return
         app.home._navigate(4)
         app.home._pick_entry("air/"+id)
         await probe.get_tree().process_frame
+        if not _ok(not is_instance_valid(app.bay.rig),"hidden station rig kept alongside "+id):return
         var guides:Array=app.home.page.find_children("*","",true,false).filter(func(n):return n.has_method("show_section") and n.has_method("add_tab"))
         if not _ok(guides.size()==1,"handbook of "+id):return
         var guide=guides[0]
         guide._layout(2)
         guide.show_section(guide.titles.find("挂载"))
         await probe.grab("fit-manual-"+id,8)
-        if not _ok(_says(guide,"推断配置")==trial and _says(guide,"按年代推断")==trial,"handbook label of "+id):return
+        if not _ok(not _says(guide,"推断配置") and _says(guide,"按年代推断")==trial,"handbook label of "+id):return
     print("Trial fits verified ",names.TEST_FITS.keys())
+
+# These routes exercise the installed fleet. An AI exterior can have
+# loadout history and equipment links without an available pilot seat.
+func _armament()->void:
+    if probe.mobile:
+        app.get_window().content_scale_size=Vector2i(1300,740)
+        await probe.get_tree().process_frame
+    var h=app.home
+    var original:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    await probe.get_tree().process_frame
+    var expected:={"F-15C":[38,38,3,3,38,38,38,38],"J-8I":[43,43,43,43,0,0],
+        "J-12":[12,12,0,0,0,0],"Mirage-2000-5":[40,40,35,35,35,35],
+        "F-CK-1A":[0,0,0,0,29,29,30,30],"Su-15TM":[4,4,0,0,0,0]}
+    var routes:=0
+    for id in h.catalog:
+        var fit:Dictionary=h._stores_for({"aircraft":id,"loadout":0})
+        if not _ok(not fit.is_empty() and h.aircraft_links.has(id),"no indexed fit "+id):return
+        if expected.has(id) and not _ok(expected[id]==fit.stations,"default mismatch "+id):return
+        for slot in fit.options.size():
+            for key in fit.options[slot]:
+                if key<=1:continue
+                if not _ok(h.aircraft_links[id].get(key,[]).has(slot+1) and
+                        h.store_links.get(key,{}).get(id,[]).has(slot+1),"one-sided equipment link "+id+"/"+str(key)):return
+                routes+=1
+    if not _ok(h.store_links[43]["J-8I"]==[1,2,3,4] and h.store_links[42]["F-15C"]==[5,6,7,8] and
+            not h.store_links.has(39) and not h.store_links[12].has("J-8I"),"mixed variants"):return
+    for id in expected:
+        h._pick_entry("air/"+id)
+        await probe.get_tree().process_frame
+        var guide=h.reader.get_node("AircraftGuide")
+        var tab:int=guide.titles.find("挂载")
+        if not _ok(tab>=0,"no store links in "+id):return
+        guide.show_section(tab)
+        var equipment:Array=guide.sections[tab][1]
+        for kind in h.aircraft_links[id]:
+            if not _ok(equipment.any(func(row):return row.size()>=4 and row[3]=="load/"+str(kind)),
+                    "article did not display "+str(kind)+" for "+id):return
+        await probe.grab("armament-"+id,3)
+        var history:=guide.panel.get_node_or_null("StoreHistory") as Control
+        if not _ok(history!=null,"no history for "+id):return
+        var service=preload("res://armament_history.gd")
+        var archived:Array=service.item_rows(id,0,h.aircraft_links[id])
+        for i in archived.size():
+            var item:=history.get_node("HistoryRow"+str(i))
+            if not _ok(item.has_node("Source") and item.has_node("ReadStore")==archived[i].available,
+                    "history confused a source with an installed model "+id):return
+            if not _ok(item.get_node("Source").tooltip_text==archived[i].source,"source lost"):return
+        if id=="F-CK-1A":
+            if not _ok(archived.any(func(r):return "TC-2C" in r.name and not r.available and "2021" in r.dates),
+                      "TC-2C archive became a launch option"):return
+            if not _ok("TC-2C" in service.keywords(id),"extended-range entry not searchable"):return
+        if id=="Su-15TM" and not _ok(archived.filter(func(r):return "R-98M" in r.name and r.href=="").size()==2,
+                "unverified R-98M article treated as installed"):return
+        if id=="Mirage-2000-5" and not _ok(archived.any(func(r):return r.code==39 and r.href==""),
+                "foreign fit inherited by current airframe"):return
+        if id in ["J-8I","F-CK-1A","F-15C","Mirage-2000-5","Su-15TM"]:
+            guide.scroll.scroll_vertical=roundi(history.position.y)
+            await probe.grab("service-"+id,3)
+        if id=="Su-15TM":
+            if not _ok(archived.all(func(r):return r.upper and "1991" in r.dates),"operator cut-off"):return
+            guide._book()
+            await probe.get_tree().process_frame
+            var plate:=guide.article.find_child("PeriodPhoto3View",true,false) as Button
+            if not _ok(plate!=null,"missing archive photograph"):return
+            plate.pressed.emit()
+            if not _ok(is_instance_valid(guide.article.zoom),"archive image did not open"):return
+            await probe.grab("service-flagon-photo",6)
+            guide.article.close_photo()
+    for id in ["F-20","F-15C","MiG-29A","F-CK-1A","J-7G","J-12","J-10A"]:
+        h._pick_entry("air/"+id)
+        await probe.get_tree().process_frame
+        var page=h.reader.get_node("AircraftGuide")
+        var before:=Vector3(page.yaw,page.tilt,page.scale_view)
+        if not _ok(page.gun_tab>=0 and page.feed_count==h.forward_guns[id].size(),"missing gun bench "+id):return
+        page.show_section(page.service_tab)
+        var shortcut=page.panel.get_node_or_null("OpenFeed0")
+        if not _ok(shortcut!=null,"gun feed has no link"):return
+        shortcut.pressed.emit()
+        var bench=page.gun_lab
+        if not _ok(page.gun_view and page.current==page.gun_tab and page.port_marker.visible,"muzzle focus"):return
+        var original_total:=0
+        for row in bench.session.guns:original_total+=int(row.count)
+        bench.trigger.button_down.emit()
+        bench.tick(66)
+        bench.trigger.button_up.emit()
+        bench.pause_bench()
+        var remaining:=0
+        for row in bench.session.meter.feeds:
+            remaining+=int(row.rounds)
+            if not _ok(absf(row.heldJ+row.outJ-row.inputJ)<.00001,"gun heat drift"):return
+            var held:=0.
+            for tube in row.barrelJ:held+=float(tube)
+            if not _ok(absf(row.heldJ-held)<.00001,"tube heat drift"):return
+        if not _ok(remaining<original_total and bench.session.pulses.size()==original_total-remaining,"round history mismatch"):return
+        await probe.grab("gun-bench-"+id,4)
+        if bench.session.guns.size()>1:
+            bench.selectors[1].pressed.emit()
+            bench.toggles[0].pressed.emit()
+            var prior:Dictionary=bench.session.meter
+            bench.pause_bench()
+            bench.press()
+            bench.tick(30)
+            bench.release()
+            bench.pause_bench()
+            var updated:Dictionary=bench.session.meter
+            if not _ok(updated.feeds[0].rounds==prior.feeds[0].rounds and updated.feeds[1].rounds<prior.feeds[1].rounds,
+                       "independent gun feeds coupled"):return
+            if id=="J-12":await probe.grab("gun-split",4)
+        var feed_save:Dictionary=bench.session.meter.duplicate(true)
+        bench.get_node("TryRound").pressed.emit()
+        var study=page.round_study
+        if not _ok(is_instance_valid(study) and study.observed.mode==bench.session.guns[bench.session.index].roundKind,
+                   "missing material exhibit"):return
+        for fixture in [0,1,2]:
+            study.supports[fixture].pressed.emit()
+            for kind in [1,2,3]:
+                study.types[kind-1].pressed.emit()
+                var trace:Dictionary=study.observed
+                if not _ok(trace.mode==kind and trace.touched==(fixture>0),"fixture state changed"):return
+                var mechanical:float=trace.work+trace.shell+trace.remaining+trace.carry
+                var release:float=trace.dispersed+trace.heat+trace.outHeat+trace.recoil+trace.air+trace.escaped
+                if not _ok(absf(trace.incident-mechanical)<.00001 and
+                        absf(trace.reserve+trace.carry-release)<.00001,"exhibit double debit"):return
+                if not _ok(not trace.broken or (kind!=1 and trace.remaining==0.),"broken round continued"):return
+                if not _ok(kind==3 or trace.heat==0.,"inactive heat source"):return
+                if id=="J-10A" and fixture==2:
+                    print("ROUND STUDY ",kind," direct ",trace.work," fragments ",trace.dispersed,
+                          " heat ",trace.heat," out ",trace.escaped)
+                    if not _ok(trace.broken==(kind!=1),"GSh-23 fixture lost its material control"):return
+                    await probe.grab("gun-round-"+str(kind),3)
+        study.get_node("TraceRound").pressed.emit()
+        study._process(.75)
+        if not _ok(study.slider.value>0. and study.slider.value<1.,"coupon playback"):return
+        study.light.pressed.emit()
+        if not _ok(not study.moving and not study.observed.broken,"light contact"):return
+        if id=="J-10A":await probe.grab("gun-round-light",3)
+        study.light.pressed.emit()
+        study.get_node("ReturnFeed").pressed.emit()
+        if not _ok(page.gun_lab.visible and page.gun_state.meter==feed_save,"exhibit advanced a magazine"):return
+        var saved:Dictionary=page.save_reader()
+        page.show_section(0)
+        if not _ok(not page.port_marker.visible and before.is_equal_approx(Vector3(page.yaw,page.tilt,page.scale_view)),
+                   "gun camera restore"):return
+        page.restore_reader(saved)
+        if not _ok(page.gun_view and page.gun_state.paused and page.gun_state.meter==saved.gun.meter,"magazine history lost"):return
+        page.gun_lab.reset()
+        if not _ok(page.gun_state.pulses.is_empty() and page.gun_state.meter.outgoingKg==0.,"reset did not clear bench"):return
+        page.show_section(0)
+    for code in [43,42,38,39,14,7]:
+        h._pick_entry("load/"+str(code))
+        await probe.get_tree().process_frame
+        var page=h.reader.get_node("StoreManual")
+        var fits:int=page.titles.find("适用机型")
+        if not _ok(page.sections[fits][1].size()==h.store_links.get(code,{}).size(),"catalogue links "+str(code)):return
+        var full_size:Vector3=page.frame_half
+        page.controls[2].pressed.emit()
+        if not _ok(page.face_view and page.current==page.titles.find("演示") and
+                page.frame_half.length()<full_size.length()*.5,"receiver closeup"):return
+        var head=page.specimen.get_node("FunctionalGroups/ReceiverFace")
+        if not _ok(head.pattern==page.lab.pattern,"different physical and manual patterns"):return
+        page.pair_control.pressed.emit()
+        page.lab.advance(.51)
+        page._read()
+        if not _ok(page.lab.paired and head.spots[1].visible,"missing comparison light"):return
+        if page.lab.imaging():
+            if not _ok(head.elements!=null and head.pixel_index.size()>100 and
+                       head.elements.instance_count==head.pixel_index.size(),"missing active cells"):return
+        elif not page.lab.radar():
+            if not _ok(absf(angle_difference(head.dial.rotation.z,page.lab.phase))<.00001,
+                       "drawing has an independent wheel clock"):return
+        await probe.grab("receiver-"+str(code),5)
+        page._cover()
+        if not _ok(page.lab.transmitted==0. and not head.spots[0].visible,"obscured light visible"):return
+        page._cover()
+        page._reset()
+        page.controls[0].pressed.emit()
+        if not _ok(not page.face_view and page.frame_half==full_size,"receiver did not restore exterior"):return
+        page.show_section(fits)
+        if not _ok(page.panel.has_node("StoreHistory"),"no reverse reference "+str(code)):return
+        if code==39:
+            if not _ok(page.panel.find_children("ReadStore","Button",true,false).is_empty(),"archive granted unavailable option"):return
+            await probe.grab("service-mica",3)
+        page.show_section(page.titles.find("战斗部"))
+        var board=page.payload_board
+        if not _ok(board.record.get("directions",[]).size()==32 and not board.ranked.is_empty(),"no direction data"):return
+        await probe.grab("armament-load-"+str(code),3)
+        if code==7:
+            var orbit:=Vector2(page.yaw,page.tilt)
+            page.yaw=-.83
+            page.tilt=.35
+            page._position()
+            board.altitude.pressed.emit()
+            board.clock_slider.value=.65
+            await probe.grab("armament-section",5)
+            board.clock_slider.value=.22
+            await probe.grab("armament-approach",4)
+            board.reset()
+            page.yaw=orbit.x
+            page.tilt=orbit.y
+            page._position()
+        var click:=InputEventMouseButton.new()
+        click.pressed=true
+        click.button_index=MOUSE_BUTTON_LEFT
+        click.position=board.middle+Vector2(1.4,-.1)*board.metres
+        board._gui_input(click)
+        await probe.get_tree().process_frame
+        click.pressed=false
+        board._gui_input(click)
+        if not _ok(absf(board.state.x-1.4)<.001 and absf(board.state.y-.1)<.001,"drag coordinates"):return
+        board.modes[1].pressed.emit()
+        if code==14:await probe.grab("armament-crossing",3)
+        board.reset()
+        if code==38:
+            page.show_section(page.titles.find("动力"))
+            var core=page.specimen.get_node("FunctionalGroups")
+            if not _ok(page.drive_view and page.exhaust.visible and core.units.size()==5 and
+                       not page.face_view and page.frame_half.z>full_size.z,"motor stage opening"):return
+            var base_expansion:float=page.exhaust.expansion
+            page.height_controls[2].pressed.emit()
+            if not _ok(page.exhaust.expansion>base_expansion,"ambient pressure ignored"):return
+            page.motor_slider.value=roundf(.16*page.motor_slider.max_value)
+            var sample:Array=page.curve.rows[int(page.motor_slider.value)]
+            if not _ok(absf(pow(core.charge.scale.x,2.)-float(sample[2]))<.0001,"remaining volume mismatch"):return
+            await probe.grab("armament-motor-high",3)
+            page.height_controls[0].pressed.emit()
+            page.motor_slider.value=roundf(.48*page.motor_slider.max_value)
+            await probe.grab("armament-motor",3)
+            page.motor_toggle.pressed.emit()
+            if not _ok(not page.exhaust.visible and core.charge.scale.is_equal_approx(Vector3.ONE),"failed ignition residual"):return
+            await probe.grab("armament-motor-fault",3)
+            page.motor_toggle.pressed.emit()
+            page.play_drive.pressed.emit()
+            page._tick_drive(14.)
+            if not _ok(not page.playing_drive and not page.exhaust.visible and not core.charge.visible and
+                       page.motor_report.wallC[-1]>page.motor_report.ambientC,"spent inventory or cold nozzle"):return
+            page.controls[2].pressed.emit()
+            if not _ok(page.face_view and not page.drive_ground.visible,"drive leaked into sensor view"):return
+            page.controls[0].pressed.emit()
+            if not _ok(page.frame_half.is_equal_approx(full_size),"drive camera did not restore"):return
+    if not _ok(original==app.selection,"catalogue changed current plan"):return
+    print("Armament complete ",h.catalog.size()," installed, ",h.aircraft_options.size()," pilots, ",routes," station links")
 
 func _says(root:Node,words:String)->bool:
     for item in root.find_children("*","Control",true,false):

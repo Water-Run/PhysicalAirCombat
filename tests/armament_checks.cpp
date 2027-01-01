@@ -42,7 +42,9 @@ const std::map<std::string,Weapon> stores{
     {"aim9l",Weapon::aim9l},{"aim9m",Weapon::aim9m},{"r60",Weapon::r60},{"r73",Weapon::r73},{"aim7",Weapon::aim7},
     {"r27",Weapon::r27},{"aim9b",Weapon::aim9b},{"r3s",Weapon::r3s},{"pl2",Weapon::pl2},{"pl5e",Weapon::pl5e},
     {"pl8",Weapon::pl8},{"r27t",Weapon::r27t},{"aim120",Weapon::aim120},{"pl12",Weapon::pl12},{"tc1",Weapon::tc1},
-    {"tc2",Weapon::tc2},{"aim9p4",Weapon::aim9p4},{"mica",Weapon::mica}};
+    {"tc2",Weapon::tc2},{"aim9p4",Weapon::aim9p4},{"mica",Weapon::mica},
+    {"aim120b",Weapon::aim120b},{"aim120c5",Weapon::aim120c5},{"mica_ir",Weapon::mica_ir},{"magic2",Weapon::magic2},{"aim9x",Weapon::aim9x},
+    {"aim7f",Weapon::aim7f},{"pl2b",Weapon::pl2b}};
 // Training shapes, pods and tanks have no service record.
 bool combat(Weapon w){
     return std::any_of(stores.begin(),stores.end(),[w](const auto& s){return s.second==w;});
@@ -50,7 +52,7 @@ bool combat(Weapon w){
 bool is_year(const std::string& s){
     return s.size()==4 && s.find_first_not_of("0123456789")==std::string::npos;
 }
-struct Type{std::string store,year;};
+struct Type{std::string store,year;bool proxy=false;};
 struct Entry{std::string aircraft,weapon,user,from,to,basis;};
 struct Era{std::string status,ended,year,user;};
 bool built(const std::string& id){try{airframe(id);return true;}catch(const std::invalid_argument&){return false;}}
@@ -61,13 +63,27 @@ int main(int argc,char** argv)try{
     const std::string number_table="aircraft,system,item,value,unit,kind,source,used_by,note";
     const bool list=argc>2 && std::string(argv[2])=="--list";
     std::vector<std::string> faults;
+    for(int code=2;code<int(Weapon::count);++code){
+        auto w=Weapon(code);
+        if(receiver(w)==Receiver::none)continue;
+        if(!combat(w) || !payload(w))faults.push_back("No service or trial metadata for "+std::to_string(code));
+        if(Avionics::weight_of(w)<=0 || Avionics::envelope(w).z<=0)faults.push_back("Missing mass or bounds for "+std::to_string(code));
+    }
     std::map<std::string,Type> types;
     for(const auto& r:read(dir+"types.csv","weapon,class,guidance,length_m,diameter_m,span_m,service_year,store,source,note")){
         if(r.size()!=10){faults.push_back("types: "+r[0]+" has "+std::to_string(r.size())+" columns");continue;}
         if(!is_year(r[6]) && r[6]!="未查到")faults.push_back("types: "+r[0]+" year "+r[6]);
-        if(!r[7].empty() && !stores.count(r[7]))faults.push_back("types: "+r[0]+" names unknown store "+r[7]);
+        // An old family proxy must not count as a finished second model.
+        const bool proxy=r[7].starts_with("~");
+        const auto code=r[7].substr(proxy?1:0);
+        if(proxy && (code.empty() || r[9].empty()))faults.push_back("types: proxy needs a name and note for "+r[0]);
+        if(!code.empty() && !stores.count(code))faults.push_back("types: "+r[0]+" names unknown store "+r[7]);
         if(r[8].rfind("https://",0)!=0)faults.push_back("types: "+r[0]+" has no source");
-        if(!types.emplace(r[0],Type{r[7],r[6]}).second)faults.push_back("types: "+r[0]+" repeated");
+        if(!types.emplace(r[0],Type{code,r[6],proxy}).second)faults.push_back("types: "+r[0]+" repeated");
+    }
+    for(const auto& [key,w]:stores){
+        if(std::count_if(types.begin(),types.end(),[&](const auto& e){return !e.second.proxy && e.second.store==key;})!=1)
+            faults.push_back("Expected one armament type for "+key);
     }
     std::map<std::string,Era> eras;
     for(const auto& r:read(dir+"era.csv","aircraft,status,first_flight,ended,fit_year,operator,source,note")){
@@ -118,6 +134,7 @@ int main(int argc,char** argv)try{
         bool fits=false;
         for(int k=0;k<a.carrier_count();++k)fits=fits || Avionics::accepts(a,k,stores.at(type->second.store));
         if(!fits)missing[key]="挂架不接受";
+        else if(type->second.proxy)missing[key]="借用其他改型";
     }
     // Default loadouts and the choices offered on every station.
     std::ifstream script(std::string(argv[1])+"/native/designations.gd");

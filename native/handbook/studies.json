@@ -406,7 +406,7 @@
   },
   "store-6": {
     "heading": ["从麻雀到 AMRAAM", "From Sparrow to AMRAAM"],
-    "body": ["F‑15 服役期间经历了从麻雀到 AMRAAM 的装备更替。半主动雷达型利用外部照射产生的回波，主动雷达型则有自己的发射和接收设备。这是理解两代产品发展关系的一个区别。模拟器中的共用雷达训练模型未逐项还原实物差异。", "The F-15 fleet saw the transition from Sparrow to AMRAAM. A semi-active receiver relies on energy from an external illuminator, whereas an active radar carries a transmitter as well as a receiver. The simulator shares a simplified radar training model across these exhibits."],
+    "body": ["F‑15 服役期间经历了从麻雀到 AMRAAM 的装备更替。半主动雷达型利用外部照射产生的回波，主动雷达型则有自己的发射和接收设备。这是理解两代产品发展关系的一个区别。模拟器分别检查载机照射和弹上回波，信号强度按游戏场景拟合。", "The F-15 fleet saw the transition from Sparrow to AMRAAM. A semi-active receiver relies on energy from an external illuminator, whereas an active radar carries a transmitter as well as a receiver. The simulator checks illumination from the carrier and onboard echoes separately, using fitted signal levels."],
     "photo": "F-15C"
   },
   "store-7": {
@@ -434,6 +434,41 @@
     "body": ["挂在飞机上时，练习弹随挂点一起平移和转动。分离后，机体和载荷有了各自的运动记录。把回放停在分离前后，可以辨认质量归属改变的时刻。通用练习件没有对应的实物批号或服役年代。", "While attached, the practice store shares the motion of its station. Separation gives the aircraft and store distinct motion histories. Adjacent replay frames show the point at which their masses are accounted for separately. This generic training object has no historical production batch."],
     "photo": ""
   },
+  "store-42": {
+    "heading": ["分清两代麻雀", "Two generations of Sparrow"],
+    "body": ["AIM‑7F 与 M 型都采用半主动雷达导引。仅凭白色或灰色涂装不能区分生产批次。这里把标明 F 型的发射记录与麻雀家族的馆藏照并列，具体分型取自档案说明。", "AIM-7F and M both used semi-active radar guidance. White and grey finishes alone cannot establish a production batch. Compare the labelled F launch record with a museum Sparrow. Variant identification comes from the archive."],
+    "photo": "store-6"
+  },
+  "store-43": {
+    "heading": ["读展品上的型号标记", "Reading a museum marking"],
+    "body": ["近处的炮管遮住了部分红外弹头。先沿较细的弹身找倒置的型号标记，再看紧邻的三角形小翼。后排另一件展品的红色头罩更大。不同展品在照片中重叠，不能把后排的外形接到前排。", "The gun barrel obscures part of the infrared nose. Follow the slimmer white body to the inverted marking beside the triangular foreplane. A separate exhibit in the back has a larger red cap. The two outlines overlap in the photograph."],
+    "photo": "J-8I"
+  },
+  "store-37": {
+    "heading": ["四枚在机腹，四枚在翼下", "Reading an Eagle photograph"],
+    "body": ["图里的 F‑15C 挂了八枚空空导弹。先从两条进气道旁找四枚 AMRAAM，再向外看翼下两对响尾蛇。照片记录了一次飞行的混挂。展台把它和另一种六加二的挂法放在一起看，挂点没增加，翼下导轨上的组合已经变了。", "The photographed F-15C carries eight missiles. Look first for the four AMRAAM missiles beside the intakes and then for two pairs of Sidewinders under the wings. Compare that flight with the six-plus-two load in the simulator. The number of stations stays the same while the mix on the wing rails changes."],
+    "photo": "F-15C"
+  },
+  "store-38": {
+    "heading": ["照片能分到哪一批", "Reading a clipped fin"],
+    "body": ["并排看早期 AMRAAM 和 C 型，最容易辨认的是截短的中翼和尾翼。2003 年的演习照片可以辨认 C 型，单凭这个角度很难确定后缀。展台采用 C‑5 表示这一时期。对照动力曲线时，应把游戏拟合和照片中的外形分开。", "Look for the shorter wing and fin spans when comparing the early AMRAAM with the C series. The 2003 exercise photograph identifies a C but its perspective cannot establish the precise lot. The exhibit uses a C-5 to represent this period. Its motor curve is a simulation fit."],
+    "photo": "store-16"
+  },
+  "store-39": {
+    "heading": ["同一弹体的两种窗口", "Two noses on a common body"],
+    "body": ["在 MICA 的近照里，先找头端的光学窗口。红外型在这里接收景物辐射，雷达型的天线则藏在整流罩下。法国展品可以帮助分辨两型外观。台湾幻影 2000‑5EI 的机队记录另行核对，当前没有把 IR 列为它的可选挂载。", "Look for the optical window at the front of MICA IR. It admits infrared radiation from the scene. The radar version houses its antenna under a radome. French display articles help identify the shapes. The simulated Mirage 2000-5EI fleet has a separate service record and does not offer the IR variant."],
+    "photo": "store-35"
+  },
+  "store-40": {
+    "heading": ["从挂架认出两种挂载", "Two stations on a Mirage"],
+    "body": ["在幻影 2000‑5EI 的机翼下可以看到魔术二型的短弹体和两排前翼。另一组较长的 MICA 分布在机身下方。单看导引头颜色容易受镜面反光和保护套干扰。发射架的位置与弹翼排列可以互相印证。", "Under a Mirage 2000-5EI wing, the short Magic II body has two rows of foreplanes. The longer MICA stores sit beneath the fuselage. Reflections and protective caps can change the apparent colour of an infrared window. The rail location and fin layout provide a second check."],
+    "photo": "Mirage-2000-5"
+  },
+  "store-41": {
+    "heading": ["从小翼看换代", "A change in control surfaces"],
+    "body": ["把早期 AIM‑9X 的正侧图与 L 型对照。两者的圆筒形弹身直径相近，前翼、尾翼和光学窗口的比例差异却很明显。展台中成像红外型的明暗分布与早期旋转调制盘分开展示。这里展示的是早期 X 型。", "Compare an early AIM-9X in profile with the L model. Their cylindrical bodies have similar diameters, but the foreplanes, tail fins and optical windows differ in proportion. The exhibit distinguishes an infrared image from a rotating reticle. This example represents the early X series."],
+    "photo": "F-15C"
+  },
   "store-26": {
     "heading": ["航展记录与部队记录", "Exhibition and service records"],
     "body": ["在珠海航展等公开展示中，机型、展品和说明牌常出现在不同照片里。霹雳‑12 和外销产品的名称也会分别出现。给一架歼‑10A 核对配套史时，需要把展品型号、飞机批次和拍摄年份放在一起看。", "At public displays such as Zhuhai the aircraft, store and placard are often photographed separately. Domestic and export names also occur in different records. Connecting a PL-12 exhibit to a J-10A requires a date, aircraft variant and identified store."],
@@ -456,7 +491,7 @@
   },
   "store-35": {
     "heading": ["一个名称下的两种头部", "Two sensors under one name"],
-    "body": ["MICA 家族有雷达和红外分支，法文资料常用 EM 与 IR 区分。幻影 2000‑5 的装备史里，“MICA”有时只表示家族。展台沿用家族名，未确认具体分支的记录也只按这一层级理解。", "The MICA family includes radar and infrared versions, often distinguished by EM and IR in French records. In a Mirage 2000-5 equipment list, MICA alone may identify only the family. The exhibit retains that level of identification."],
+    "body": ["MICA 家族有雷达和红外分支，法文资料常用 EM 与 IR 区分。幻影 2000‑5 的装备史里，“MICA”有时只表示家族。本页展示雷达型 EM。另设红外型 IR 展品，装机记录仍按各自的资料核对。", "The MICA family includes radar and infrared versions, often distinguished by EM and IR in French records. In a Mirage 2000-5 equipment list, MICA alone may identify only the family. This exhibit represents the radar version, EM. The IR exhibit has a separate installation record."],
     "photo": "Mirage-2000-5"
   },
   "store-36": {

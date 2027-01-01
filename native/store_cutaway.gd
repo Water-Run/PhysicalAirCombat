@@ -5,7 +5,15 @@ extends Node3D
 const LAB=preload("res://detector_lab.gd")
 var optics:StandardMaterial3D
 var cell:StandardMaterial3D
-var dial:Node3D
+var receiver:Node3D
+var units:Array=[]
+var unit_meshes:Array=[]
+var last_loss:Array=[]
+var selected_unit:=-1
+var barrel_radius:=0.
+var charge:MeshInstance3D
+var nozzle:StandardMaterial3D
+var focused:=false
 var ink:=Color.WHITE
 var length_m:=1.
 var start:=0.
@@ -36,6 +44,7 @@ func _shape(parent:Node3D,resource:PrimitiveMesh,mat:StandardMaterial3D,z:float)
     part.mesh=resource
     part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(part)
+    if selected_unit>=0:unit_meshes[selected_unit].append(part)
     part.position.z=start+length_m*z
     return part
 
@@ -72,35 +81,95 @@ func build(id:int,extent:Array)->void:
         for i in 9:_barrel(.16+.085*i,.012,.02,rim if i%2 else _finish("62ccb3"))
         for i in 5:_board(self,.5,TAU*i/5.,.017,.732,.004,rim)
         return
+    var layout:=LAB.profile(id)
+    if layout.is_empty():return
     ink=Color(LAB.MODELS[id][1])
     optics=_finish(LAB.MODELS[id][1])
     cell=_finish("f4bb55")
     var board:=_finish("b39afb")
-    var radius:=.017 if id in [6,7,15,16,26,30,35] else .014
-    # Outer attachment bands, a lens or receiver exhibit and a rotating
-    # indicator in the aperture colour used by the instrument graph.
-    _barrel(.188,.112,radius*.91,case_)
-    _barrel(.114,.042,radius*.84,optics,.57)
-    for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
-    if id not in [6,7,16,26,30,35]:
-        dial=Node3D.new()
-        add_child(dial)
-        for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)
-    else:
-        for i in 7:_barrel(.15+i*.009,.004,radius*.97,optics)
-    _barrel(.327,.133,radius*.41,case_)
+    # The same five cylinders bound the mechanical test and this view.
+    # Group sizes are a teaching fit to the dry exterior.
+    units=layout.units
+    barrel_radius=float(layout.radius)/length_m
+    for i in units.size():unit_meshes.append([])
+    var r:=_radius(0)
+    selected_unit=0
+    receiver=preload("res://receiver_head.gd").new()
+    receiver.build(layout,ink)
+    add_child(receiver)
+    receiver.position.z=start+length_m*_at(0,.2)
+    receiver.scale=Vector3.ONE*length_m*r/1.18
+    _barrel(_at(0,.62),_length(0)*.72,r*.89,case_)
+    for j in 4:_barrel(_at(0,.31+.21*j),.006,r,rim)
+    selected_unit=1
+    r=_radius(1)
+    _barrel(_at(1,.5),_length(1)*.95,r*.43,case_)
     for i in 5:
         var rotation_:=TAU*i/5.
-        _board(self,.326,rotation_,radius*.67,.124,.013,board)
-        for j in 4:_board(self,.284+.028*j,rotation_,radius*.81,.012,.006,case_)
+        _board(self,_at(1,.5),rotation_,r*.64,_length(1)*.93,r*.78,board)
+        for j in 4:_board(self,_at(1,.16+.22*j),rotation_,r*.85,.012,r*.43,case_)
+    selected_unit=2
+    r=_radius(2)
     for j in 5:
-        _barrel(.415+.027*j,.022,radius*.83,cell)
-        _barrel(.428+.027*j,.003,radius*.88,case_)
-    _barrel(.711,.31,radius*.94,_finish("748ba2"))
-    for z in [.552,.61,.764,.847,.884]:_barrel(z,.008,radius*1.035,rim)
-    for i in 4:_board(self,.709,i*PI*.5,radius*.93,.274,.006,case_)
-    _barrel(.898,.078,radius*1.09,case_,.7)
-    _barrel(.934,.008,radius*1.14,rim)
+        _barrel(_at(2,.1+.2*j),_length(2)*.17,r*.95,cell)
+        _barrel(_at(2,.19+.2*j),_length(2)*.02,r,case_)
+    selected_unit=3
+    r=_radius(3)
+    var orange:=_finish("dc8058")
+    _barrel(_at(3,.5),_length(3)*.95,r*.87,case_)
+    for j in 12:
+        _board(self,_at(3,.5),TAU*j/12.,r*.87,_length(3)*.84,r*.36,orange)
+    for u in [.04,.96]:_barrel(_at(3,u),_length(3)*.08,r,rim)
+    selected_unit=4
+    r=_radius(4)
+    charge=_barrel(_at(4,.4),_length(4)*.79,r*.85,_finish("729bd5"))
+    for z in [.01,.18,.58,.79,.89]:_barrel(_at(4,z),.006,r,rim)
+    for i in 4:_board(self,_at(4,.4),i*PI*.5,r*.9,_length(4)*.78,.006,case_)
+    nozzle=_finish("758294")
+    _barrel(_at(4,.9),_length(4)*.18,r,nozzle,.7)
+    _barrel(_at(4,.99),.006,r,rim)
+    selected_unit=-1
+    for mesh in receiver.find_children("*","MeshInstance3D",true,false):unit_meshes[0].append(mesh)
+
+func _at(index:int,u:float)->float:
+    return lerpf(float(units[index][0]),float(units[index][1]),u)
+
+func _radius(index:int)->float:
+    return barrel_radius*float(units[index][2])
+
+func _length(index:int)->float:
+    return float(units[index][1])-float(units[index][0])
+
+func drive(remaining:float,power:float,wall_c:float)->void:
+    if charge==null:return
+    # An equivalent solid of constant length. Cross-sectional area,
+    # hence occupied volume, follows the remaining inventory.
+    var width:=sqrt(clampf(remaining,0.,1.))
+    charge.visible=width>0. and not focused
+    if charge.visible:charge.scale=Vector3(width,1.,width)
+    var warm:=clampf((wall_c-35.)/450.,0.,1.)
+    nozzle.emission=Color("692b22").lerp(Color("ff9852"),warm)
+    nozzle.emission_energy_multiplier=.08+.94*warm+1.84*clampf(power,0.,1.)
+
+func condition(loss:Array)->void:
+    if unit_meshes.is_empty() or last_loss==loss:return
+    last_loss=loss.duplicate()
+    for k in unit_meshes.size():
+        var strain:=clampf(float(loss[k]),0.,1.) if k<loss.size() else 0.
+        for item:MeshInstance3D in unit_meshes[k]:
+            if not item.has_meta("initial_override"):item.set_meta("initial_override",[item.material_override])
+            if strain<=.0001:item.material_override=item.get_meta("initial_override")[0]
+            elif strain>=1.:item.material_override=_finish("7d272a")
+            else:item.material_override=_finish("ce7551")
+
+func snapshot(entry:Dictionary)->void:
+    if receiver==null or not visible:return
+    var meter:Dictionary=entry.get("detector",{})
+    receiver.show_frame(meter)
+    var amount:=clampf(float(meter.get("charge",entry.get("battery",1.))),0.,1.)
+    cell.emission_energy_multiplier=.06+.38*amount
+    drive(entry.get("remaining",1.),entry.get("power",0.),entry.get("motorC",15.))
+    condition(entry.get("unitLoss",[]))
 
 func _tank(extent:Array,shell:StandardMaterial3D,metal:StandardMaterial3D)->void:
     var radius:=clampf(.32*(extent[1][0]-extent[0][0])/length_m,.033,.066)
@@ -161,7 +230,11 @@ func set_fuel_fraction(fill:float,transfer_kg_s:float,leak_kg_s:float)->void:
 
 func display(lab:LAB)->void:
     if optics==null or not visible:return
-    if dial!=null:dial.rotation.z=lab.phase
+    if receiver!=null:receiver.show_sample(lab)
     optics.emission_energy_multiplier=.09+lab.signal_level*.92
     optics.albedo_color=ink if lab.running() else ink.darkened(.62)
-    cell.emission_energy_multiplier=.06+.38*(lab.energy/240.)
+    cell.emission_energy_multiplier=.06+.38*(lab.energy/lab.battery)
+
+func focus_receiver(value:bool)->void:
+    focused=value
+    for part in get_children():part.visible=not focused or part==receiver

@@ -6,6 +6,7 @@ import {createHash} from "node:crypto";
 import {component,storeCount} from "./stores";
 import {installWetCarriers} from "./external_stores";
 import {fuelCells} from "./fuel_cells";
+import {installGunPorts} from "./gun_ports";
 import {Freedom} from "./freedom";
 import {Nanchang} from "./nanchang";
 import {NanchangCockpit} from "./nanchang_cockpit";
@@ -59,6 +60,7 @@ interface NodeData {
 export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   installWetCarriers(key,parts);
   fuelCells(key,parts);
+  installGunPorts(key,root,parts);
   const arrays:Buffer[]=[];
   let bytes=0,verts=0,faces=0;
   const nodes:NodeData[]=[];

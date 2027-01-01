@@ -13,11 +13,13 @@ const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132
 const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
 const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
 const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
-  "AIM-120"];
+  "AIM-120A"];
 ids[26]="PL-12";
 ids[32]="HQ-9";ids[33]="PAC-2";ids[34]="48N6E";
-ids[35]="MICA";
+ids[35]="MICA EM";
 ids[36]="RED TOP";
+ids[37]="AIM-120B";ids[38]="AIM-120C-5";ids[39]="MICA IR";ids[40]="MAGIC 2";ids[41]="AIM-9X";
+ids[42]="AIM-7F";ids[43]="PL-2B";
 ids[29]="TC-1";ids[30]="TC-2";ids[31]="AIM-9P4";
 for(const id of tankIds){
   if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
@@ -28,14 +30,34 @@ export const storeCount=ids.length;
 
 type XY=[number,number];
 
-export function component(id:number) {
+// Optional offline record of the same lofts and double-bevelled faces.
+// The shipped scene and its draw batches do not carry the sampling log.
+export interface SurfaceLog {
+  sections:XY[][];
+  fins:{points:XY[];clock:number;t:number}[];
+}
+
+export function component(id:number,log?:SurfaceLog) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=id===36?.109:id===35?.09:id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
+  // Body radii in metres. The fins are dimensioned across opposing tips,
+  // not across the axis-aligned box of the installed, clocked item.
+  const radii:Record<number,number>={
+    2:.0635,3:.0635,4:.06,5:.085,6:.101,7:.115,8:.154,9:.149,10:.0635,11:.0635,12:.0635,13:.0635,14:.080,15:.115,
+    16:.089,26:.1015,29:.0635,30:.095,31:.0635,32:.235,33:.205,34:.25,35:.08,36:.109,37:.089,38:.089,39:.08,40:.0785,41:.0635,42:.1015,43:.0635
+  };
+  const r=radii[id];
+  if(!r)throw Error("Unknown store "+id);
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
-  const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
-  const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
+  const tube=(m:T.Material,a:number,b:number,w=r)=>{
+    log?.sections.push([[a,w],[b,w]]);
+    return rod(p,m,[0,0,a],[0,0,b],w,w,32);
+  };
+  const shell=(m:T.Material,points:XY[],solid=true)=>{
+    if(solid)log?.sections.push(points);
+    return loft(p,m,points.map(a=>radius(...a)),40);
+  };
   function strip(z:number,width=.008,m=pewter,w=r){
     // A service band is an open sleeve. Two adjacent solid cylinders
     // otherwise put opposite, coincident end caps across the whole body.
@@ -55,6 +77,7 @@ export function component(id:number) {
   // A closed, double-bevelled plate with a tapered leading edge. All fins
   // share the shell's draw batches, including fillets and hinge covers.
   function cruciform(points:XY[],m:T.Material,clock=.25,t=.006) {
+    log?.fins.push({points,clock,t});
     const geometry=new T.BufferGeometry(),vertices:number[]=[];
     for(let i=0;i<4;i++) {
       const a=(clock+i*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
@@ -91,16 +114,21 @@ export function component(id:number) {
     // on the glass rather than on the entire nose cap.
     const shield=new T.MeshStandardMaterial({color:"#2d4849",roughness:.128,metalness:.344,
       transparent:true,opacity:.62,depthWrite:false});
-    bulb(p,shield,[0,0,z-.004],[w*1.013,w*1.013,w*.953],24);
+    const axis=w*.953;
+    if(log)log.sections.push(Array.from({length:7},(_,i):XY=>{
+      const a=i*Math.PI/12;
+      return [z-.004-axis*Math.cos(a),w*1.013*Math.sin(a)];
+    }));
+    bulb(p,shield,[0,0,z-.004],[w*1.013,w*1.013,axis],24);
     strip(z+.008,.004,graphite,w*1.034);
     const v=bulb(p,lens,[0,0,z],[w,w,w*.91],24);
     v.material=lens;
     strip(z-.009,.022,alloy,w);
   }
-  function stencils(z:number,length:number){
+  function stencils(z:number,length:number,finish?:string){
     const c=canvas(1024,512);
     prime(c);
-    c.fillStyle=id===2||id===3||id===6?"#b8c2c8":"#dbddda";
+    c.fillStyle=finish??(id===2||id===3||id===6?"#b8c2c8":"#dbddda");
     c.fillRect(0,0,1024,512);
     for(const x of [18,212,747,981]){
       joint(c,x,0,0,512,false);
@@ -130,7 +158,8 @@ export function component(id:number) {
       c.restore();
     }
     const material=painted(c,.503,.097);
-    shell(material,[[z,r+.00075],[z+length,r+.00075]]);
+    // Printed bands have no load-bearing thickness.
+    shell(material,[[z,r+.00075],[z+length,r+.00075]],false);
   }
   if(id===36){
     // Inert display shape on XR728. Scale and colour are photographic
@@ -161,44 +190,147 @@ export function component(id:number) {
     else cruciform([[aft-.84,r],[aft-.33,.54],[aft-.08,.51],[aft-.08,r]],steel,.25,.021);
     for(let k=0;k<2;k++)spine(join+.24,aft-1.13,Math.PI*k,.21);
     exhaust(aft);
-  }else if(id===16||id===26||id===30||id===35){
-    // Inert visual variants of the shared training exhibit.
-    const long=id===26,end=long?1.815:1.755;
-    const cap=id===30?graphite:id===35?pewter:long?body:porcelain,coat=long?body:id===30||id===35?porcelain:paint;
-    shell(cap,[[-end,.002],[-end+.046,.017],[-end+.125,.038],[-end+.239,.062],
-      [-end+.345,r*.892],[-end+.472,r*.983],[-end+.534,r]]);
-    tube(coat,-end+.534,end-.048);
-    strip(-end+.534,.012,alloy);
-    strip(-end+.586,.037,blue);
-    strip(.749,.035,blue);
-    const h=long?.319:.282;
+  }else if(id===16||id===37||id===38){
+    // USAF F-15C photographs and the Causa83 captive B. A and B have
+    // the same planform; don't invent a different wing for new electronics.
+    const clipped=id===38, wing=clipped?.2235:.2665, tail=clipped?.2235:.3175;
+    shell(porcelain,[[-1.83,.002],[-1.799,.013],[-1.739,.032],[-1.64,.057],
+      [-1.543,.073],[-1.415,.085],[-1.333,r],[-1.294,r]]);
+    tube(paint,-1.294,1.783);
+    strip(-1.294,.009,steel);
+    strip(-1.272,.014,alloy);
+    stencils(-1.222,.527,"#b8c2c8");
+    strip(-.609,.037,blue);strip(.802,.037,blue);
+    if(id===16)strip(-.528,.025,graphite);
+    // Truncated tips follow the original leading and trailing sweeps.
+    cruciform([[-.453,r-.003],[clipped?-.275:-.218,wing],[clipped?-.154:-.185,wing],[-.048,r-.003]],pewter,.25,.007);
+    cruciform([[1.222,r-.003],[clipped?1.427:1.568,tail],[clipped?1.682:1.654,tail],[1.728,r-.003]],pewter,.25,.009);
+    for(let k=0;k<4;k++){
+      const a=(k*.5+.25)*Math.PI,x=r*Math.cos(a),y=r*Math.sin(a);
+      rod(p,steel,[x,y,1.335],[x,y,1.75],.009,.012,12);
+      box(p,pewter,[x,y,-.311],[.013,.023,.381],.003).rotation.z=a;
+    }
+    for(const side of [0,Math.PI])spine(-.648,1.366,side,.135);
+    seams([-.693,-.396,.194,.861,1.207,1.745]);
+    exhaust(1.826);
+  }else if(id===35||id===39){
+    // MBDA 2022 dimensions. Nose silhouettes and stepped tail from
+    // David Monniaux's EM and P1220881 / P1220883 photographs.
     if(id===35){
-      // The gallery silhouette uses the common inert training envelope.
-      // Narrow longitudinal strips visually distinguish this exhibit.
-      cruciform([[-.69,r-.004],[-.432,r+.039],[.927,r+.038],[.975,r-.004]],alloy,.25,.008);
-      strip(-.848,.042,blue);strip(.851,.055,blue);
-    }else cruciform([[long?-.387:-.274,r-.003],[.079,h],[.25,h],[.348,r-.003]],coat,.25,.011);
-    cruciform([[end-.684,r-.002],[end-.349,h*.945],[end-.106,h*.945],[end-.063,r-.002]],coat,.25,.01);
-    cruciform([[end-.163,.124],[end-.166,h*.912],[end-.141,h*.912],[end-.141,.119]],steel,.25,.011);
-    for(const side of [-1,1])spine(-.697,end-.525,side>0?0:Math.PI,.129);
-    seams([-end+.62,-.78,-.407,.358,.937,end-.179]);
-    stencils(-.758,.341);
-    exhaust(end-.021);
+      shell(porcelain,[[-1.55,.003],[-1.536,.019],[-1.501,.043],[-1.453,.062],
+        [-1.394,.075],[-1.34,r],[-1.31,r]]);
+      strip(-1.31,.017,graphite);
+    }else{
+      shell(lens,[[-1.55,.002],[-1.542,.029],[-1.529,.043],[-1.506,.055],[-1.488,.058]]);
+      shell(alloy,[[-1.488,.058],[-1.413,.064],[-1.25,.077],[-1.15,r]]);
+      tube(body,-1.15,-1.005);
+      strip(-1.005,.013,graphite);
+    }
+    tube(body,id===35?-1.293:-.992,1.49);
+    shell(pewter,[[1.49,r],[1.51,r],[1.546,.062]]);
+    for(let k=0;k<4;k++)spine(id===35?-1.287:-1.238,-1.042,k*.5*Math.PI,.09);
+    if(id===35)seams([-1.194,-.984]);
+    seams([-.681,-.513,.107,.713,.94,1.431]);
+    strip(-.623,.015,red);strip(-.587,.007,steel);strip(-.558,.018,red);
+    stencils(-.415,.51);
+    // Long, shallow vanes with a rounded front corner. The notch at
+    // the trailing edge is made from two plates, not an overlapping fan.
+    cruciform([[-.424,r-.003],[-.406,.1],[-.373,.122],[-.329,.134],
+      [.893,.134],[.927,r-.003]],body,.25,.004);
+    cruciform([[1.028,r-.003],[1.073,.175],[1.357,.175],[1.405,r-.003]],body,.25,.008);
+    cruciform([[1.073,.175],[1.126,.28],[1.277,.28],[1.302,.175]],body,.25,.006);
+    for(let k=0;k<4;k++){
+      const a=(k*.5+.25)*Math.PI,x=r*Math.cos(a),y=r*Math.sin(a);
+      rod(p,pewter,[x,y,1.017],[x,y,1.405],.01,.012,12);
+    }
+    exhaust(1.546,.063);
+  }else if(id===40){
+    // Mirage 2000-5EI 2046 at Hsinchu. Separate foreplanes, swept
+    // rear stabilisers, optical cap and the orange display-article bands.
+    shell(lens,[[-1.375,.002],[-1.37,.023],[-1.353,.048],[-1.329,.063]]);
+    shell(alloy,[[-1.329,.063],[-1.28,.077],[-1.24,r],[-1.061,r]]);
+    tube(body,-1.061,1.328);
+    strip(-1.066,.016,pewter);
+    cruciform([[-1.057,r-.004],[-.886,.218],[-.824,.218],[-.86,r-.004]],alloy,.25,.006);
+    cruciform([[-.804,r-.003],[-.768,.161],[-.598,.161],[-.616,r-.003]],steel,.25,.006);
+    cruciform([[-.68,.161],[-.585,.21],[-.565,.21],[-.598,.161]],steel,.25,.004);
+    cruciform([[1.044,r-.005],[1.233,.33],[1.374,.33],[1.311,r-.005]],paint,.25,.008);
+    for(const z of [-.201,-.151,.151])strip(z,.035,color(0xd45921,.57));
+    seams([-1.062,-.698,-.29,-.164,.593,1.138,1.228]);
+    stencils(.206,.366);
+    spine(-.628,1.023,Math.PI*.5,.19);
+    exhaust(1.371);
+  }else if(id===26){
+    // Blue airshow article on Alert5's J-10B photograph. Section lengths
+    // are a silhouette fit. Dimensions use the SD-10 family reference.
+    const coat=color(0x5d9fb6,.51,.22);
+    shell(porcelain,[[-1.925,.002],[-1.88,.021],[-1.794,.048],[-1.67,.075],
+      [-1.532,.093],[-1.424,r],[-1.37,r]]);
+    tube(coat,-1.37,1.879);
+    strip(-1.37,.011,alloy);
+    stencils(-1.205,.428,"#5d9fb6");
+    seams([-1.346,-.731,-.421,.253,1.107,1.765]);
+    cruciform([[-.473,r-.003],[-.147,.337],[.046,.337],[.141,r-.003]],porcelain,.25,.009);
+    cruciform([[1.161,r-.003],[1.461,.311],[1.634,.311],[1.835,r-.003]],porcelain,.25,.009);
+    for(let k=0;k<4;k++){
+      const a=(.25+k*.5)*Math.PI,x=r*Math.cos(a),y=r*Math.sin(a);
+      rod(p,alloy,[x,y,1.415],[x,y,1.82],.012,.018,10);
+    }
+    for(const a of [0,Math.PI])spine(-.413,1.443,a,.15);
+    exhaust(1.921);
+  }else if(id===30){
+    // TC-2, under the centreline of the single-seat Ching-kuo. The small
+    // trapezoids and aft paddles have different sweeps. See RudolphChen's
+    // air and ground views, plus the Aviation Education Exhibition Hall.
+    shell(porcelain,[[-1.7965,.002],[-1.76,.019],[-1.7,.044],[-1.582,.075],
+      [-1.441,.091],[-1.321,r],[-1.24,r]]);
+    tube(body,-1.24,1.7515);
+    stencils(-1.136,.504);
+    strip(-.538,.043,amber);strip(-.102,.031,sand);
+    seams([-1.246,-1.078,-.634,-.189,.377,1.012,1.61]);
+    cruciform([[-.402,r-.002],[-.224,.25],[-.128,.25],[-.085,r-.002]],body,.25,.008);
+    cruciform([[1.222,r-.002],[1.457,.262],[1.581,.262],[1.694,r-.002]],alloy,.25,.008);
+    for(const a of [0,Math.PI])spine(-.237,1.352,a,.115);
+    for(let k=0;k<4;k++){
+      const a=(.25+k*.5)*Math.PI,x=r*Math.cos(a),y=r*Math.sin(a);
+      rod(p,pewter,[x,y,1.264],[x,y,1.712],.01,.014,12);
+    }
+    exhaust(1.7925);
+  }else if(id===29){
+    // TC-1: single swept nose triangle and clipped rear panel. The rear
+    // corners and small housings are fitted to the Chengkungling exhibit.
+    shell(lens,[[-1.435,.002],[-1.432,.015],[-1.42,.028],[-1.408,.033]]);
+    shell(pewter,[[-1.408,.033],[-1.366,.052],[-1.32,r],[-1.273,r]]);
+    tube(body,-1.273,1.386);
+    strip(-1.272,.012,graphite);
+    cruciform([[-1.181,r-.003],[-.922,.194],[-.945,r-.003]],alloy,.25,.005);
+    cruciform([[.891,r-.003],[1.118,.335],[1.334,.335],[1.372,r-.003]],body,.25,.009);
+    for(let k=0;k<4;k++){
+      const a=(.25+k*.5)*Math.PI,x=.317*Math.cos(a),y=.317*Math.sin(a);
+      rod(p,pewter,[x,y,1.262],[x,y,1.348],.018,.02,12);
+    }
+    strip(-.734,.032,amber);strip(-.631,.032,amber);strip(-.509,.035,red);
+    seams([-1.233,-.877,-.441,.344,.864,1.288]);
+    spine(-.392,1.125,-Math.PI*.5,.17);
+    stencils(-.303,.596);
+    exhaust(1.431);
   }else if(id===7||id===15){
+    // R-27T1 and R-27R1 photographed together at the Kyiv exhibition.
+    // The short optical head is rounded. The longer RF radome tapers.
     if(id===15){
-      window(-1.698,.067);
-      shell(graphite,[[-1.698,.066],[-1.644,.083],[-1.612,.09]]);
-      shell(porcelain,[[-1.612,.09],[-1.52,.107],[-1.383,r]]);
-    }else shell(porcelain,[[-2.025,.002],[-1.977,.018],[-1.825,.061],[-1.649,.101],[-1.536,.114],[-1.383,r]]);
-    tube(body,-1.383,1.944);
+      window(-1.681,.085);
+      shell(pewter,[[-1.681,.085],[-1.638,.096],[-1.605,.103]]);
+      shell(porcelain,[[-1.605,.103],[-1.51,.112],[-1.42,r],[-1.383,r]]);
+    }else shell(porcelain,[[-2.051,.002],[-1.981,.027],[-1.825,.067],[-1.649,.103],[-1.536,.114],[-1.383,r]]);
+    tube(body,-1.383,1.98);
     strip(-1.39,.021,pewter);
     strip(-1.368,.007,graphite);
     // Small nose strakes, the characteristic reverse-taper paddles and
     // long swept tail planes make three different planforms.
     cruciform([[-1.28,.112],[-1.102,.193],[-.838,.193],[-.704,.112]],body);
-    cruciform([[-.43,.103],[-.611,.479],[-.306,.485],[-.279,.112]],steel,.25,.012);
+    cruciform([[-.43,.103],[-.611,.479],[-.306,.486],[-.279,.112]],steel,.25,.012);
     cruciform([[-.413,.105],[-.562,.453],[-.327,.454],[-.302,.108]],alloy,.25,.014);
-    cruciform([[1.118,.112],[1.444,.382],[1.821,.382],[1.919,.114]],pewter,.25,.012);
+    cruciform([[1.118,.112],[1.444,.386],[1.821,.386],[1.919,.114]],pewter,.25,.012);
     cruciform([[1.754,.128],[1.747,.367],[1.804,.367],[1.888,.126]],steel,.25,.013);
     for(let i=0;i<4;i++){
       const a=(.25+i*.5)*Math.PI;
@@ -208,7 +340,7 @@ export function component(id:number) {
     }
     seams([-1.053,-.638,-.473,-.243,.519,.72,1.179,1.863]);
     for(const a of [0,Math.PI])spine(-.994,-.527,a,.51);
-    stencils(-.209,.698);exhaust(1.989);
+    stencils(-.209,.698);exhaust(2.025);
   }else if(id===4||id===5){
     const archer=id===5,z=archer?-1.451:-1.043,tail=archer?1.445:1.047;
     const f=z+.059;
@@ -243,6 +375,7 @@ export function component(id:number) {
       // readable from both a parked rear view and the flight camera.
       const rim=group(p,"exit collar");
       const soot=color("#27252a",.74,.34);
+      log?.sections.push([[tail-.063,r+.0006],[tail-.031,r],[tail-.006,r*.91],[tail,r*.765]]);
       loft(rim,steel,[[tail-.063,r+.0006,-r-.0006,r+.0006],[tail-.031,r,-r,r],
         [tail-.006,r*.91,-r*.91,r*.91],[tail,r*.765,-r*.765,r*.765]],48);
       loft(rim,soot,[[tail,r*.765,-r*.765,r*.765],[tail-.01,r*.703,-r*.703,r*.703],
@@ -282,51 +415,139 @@ export function component(id:number) {
     }
     stencils(-.35,.68);
     exhaust(aft);
+  }else if(id===43){
+    // PL-2B museum exhibit in Qingdao. The visible red protective cap is
+    // not part of the flying model. The aft outline is a family-level fit.
+    window(-1.469,.023);
+    shell(pewter,[[-1.47,.023],[-1.416,.032],[-1.29,.05],[-1.182,r],[-1.124,r]]);
+    tube(porcelain,-1.124,1.448);
+    cruciform([[-1.079,.061],[-.891,.156],[-.858,.156],[-.875,.061]],porcelain,.25,.005);
+    cruciform([[.716,.061],[1.044,.262],[1.422,.262],[1.46,.061]],porcelain,.25,.007);
+    cruciform([[1.271,.207],[1.323,.264],[1.429,.264],[1.436,.198]],pewter,.25,.008);
+    seams([-1.126,-.805,-.46,.437,.697,1.376]);
+    strip(-.622,.036,graphite);strip(.403,.012,steel);
+    spine(-.316,1.205,Math.PI*.5,.22);
+    stencils(-.267,.432,"#e9e4d9");
+    exhaust(1.491);
   }else if(id>=10&&id<=12){
-    // Early exercise rounds. Display housings, bands and nonfunctional
-    // tail rollers are drawn independently of the later double-delta fit.
-    const finish=[porcelain,alloy,body][id-10];
-    const trim=[amber,blue,red][id-10];
-    const cap=[graphite,pewter,steel][id-10];
-    const aft=[1.366,1.39,1.412][id-10];
-    window(-1.374,.031);
-    shell(cap,[[-1.376,.031],[-1.303,.046],[-1.216,.061],[-1.157,r],[-.94,r]]);
-    tube(finish,-.94,aft-.042);
-    strip(-1.171,.014,alloy);strip(-.929,.039,trim);
-    strip(-.428,.013,trim);strip(.655,.024,trim);
-    if(id!==10)strip(.734,.009,graphite);
-    const edge=[.173,.179,.18][id-10];
-    cruciform([[-1.131,.061],[-.915,edge],[-.886,edge],[-.842,.062]],finish);
-    cruciform([[.672,.062],[1.015,.282],[aft-.049,.282],[aft-.014,.06]],finish,.25,.008);
-    cruciform([[1.166,.237],[1.208,.287],[aft-.042,.285],[aft-.02,.202]],steel,.25,.009);
+    // The early Sidewinder, R-3S and PL-2 each have a broad dome.
+    // Philippine, Russian and Chinese museum fittings differ in paint,
+    // roller housings and fin outlines. The protective caps are omitted.
+    const variant=id-10;
+    const finish=[porcelain,body,body][variant];
+    const aft=[1.411,1.415,1.416][variant];
+    const cap=[.054,.058,.052][variant];
+    const front=-aft+.953*cap;
+    const tip=[.28,.264,.3045][variant];
+    window(front,cap);
+    shell(finish,[[front,cap],[front+.019,r-.002],[front+.043,r],[-1.183,r]]);
+    tube(finish,-1.183,aft-.042);
+    strip(front+.034,.006,pewter);
+    if(id===10){
+      strip(-.929,.031,amber);strip(.656,.022,sand);
+      cruciform([[-1.143,r-.002],[-.905,.161],[-.892,.162],[-.844,r-.002]],finish);
+      cruciform([[.763,r-.002],[1.074,tip],[aft-.054,tip],[aft-.015,r-.002]],finish,.25,.008);
+    }else if(id===11){
+      strip(-.933,.007,alloy);
+      cruciform([[-1.122,r-.002],[-.921,.162],[-.889,.158],[-.841,r-.002]],finish);
+      cruciform([[.741,r-.002],[1.078,tip],[aft-.062,tip],[aft-.018,r-.002]],finish,.25,.008);
+    }else{
+      strip(-.419,.059,graphite);strip(-.432,.012,pewter);
+      cruciform([[-1.103,r-.002],[-.902,.173],[-.858,.163],[-.812,r-.002]],finish);
+      cruciform([[.697,r-.002],[1.055,tip],[aft-.049,tip],[aft-.016,r-.002]],finish,.25,.008);
+    }
+    cruciform([[aft-.169,tip-.041],[aft-.134,tip-.002],[aft-.036,tip-.001],[aft-.022,tip-.081]],steel,.25,.009);
     for(let n=0;n<4;n++){
       const a=(.25+n*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
-      const z=aft-.09;
-      rod(p,pewter,[.261*c-.012*s,.261*s+.012*c,z],[.261*c+.012*s,.261*s-.012*c,z],.036,.036,12);
+      const z=aft-.08,h=tip-.025;
+      rod(p,pewter,[h*c-.009*s,h*s+.009*c,z],[h*c+.009*s,h*s-.009*c,z],.024,.024,12);
     }
-    seams([-1.192,-.968,-.755,-.417,.682,aft-.108]);
+    seams([-1.171,-.968,-.755,-.391,.682,aft-.108]);
     spine(-.644,.957,-Math.PI*.5);
-    stencils(-.267,.714);
+    stencils(-.267,.714,id===10?"#e9e4d9":"#dbddda");
     exhaust(aft);
-  }else if(id===2||id===3||id===29||id===31){
-    window(-1.388,.034);
-    const trainer=id===29||id===31;
-    const surface=trainer?porcelain:paint;
-    shell(id===29?alloy:graphite,[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);
-    tube(surface,-.843,1.389);
-    if(id===29)cruciform([[-1.192,.062],[-1.044,.173],[-.944,.173],[-.907,.062]],alloy);
-    else if(id===31)cruciform([[-1.192,.062],[-1.003,.145],[-.925,.068]],steel);
-    else cruciform([[-1.222,.061],[-1.067,.102],[-.994,.178],[-.951,.178],[-.894,.061]],steel);
+  }else if(id===41){
+    // F-15C 2002 evaluation article. Short bevels on the fixed nose
+    // planes and a much smaller tail without the older rollerons.
+    shell(lens,[[-1.51,.002],[-1.507,.016],[-1.497,.029],[-1.482,.037]]);
+    shell(steel,[[-1.482,.037],[-1.431,.044],[-1.355,.057],[-1.303,r],[-1.049,r]]);
+    tube(paint,-1.049,1.463);
+    strip(-1.422,.013,pewter,.048);
+    strip(-1.343,.009,alloy,.06);
+    seams([-1.053,-.696,-.208,.381,1.095,1.349]);
+    stencils(-.978,.276,"#b8c2c8");
+    strip(-.588,.036,red);strip(-.378,.026,sand);
+    cruciform([[-1.249,r-.002],[-1.135,.133],[-1.043,.133],[-1.047,r-.002]],alloy,.25,.004);
+    cruciform([[1.013,r-.002],[1.132,.225],[1.251,.225],[1.382,r-.002]],pewter,.25,.005);
+    for(const a of [0,Math.PI])spine(-.985,1.279,a,.135);
+    for(let k=0;k<4;k++){
+      const a=(.25+k*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
+      rod(p,steel,[c*r,s*r,1.031],[c*r,s*r,1.388],.011,.01,10);
+      box(p,graphite,[.044*c,.044*s,1.473],[.022,.009,.066],.002).rotation.z=a;
+    }
+    exhaust(1.506);
+  }else if(id===31){
+    // USAF DF-SC-90-00302. Outline fit to the in-flight article.
+    // Length and span are J/N family references, not P-4 measurements.
+    shell(lens,[[-1.525,.002],[-1.522,.014],[-1.508,.025],[-1.486,.031]]);
+    shell(steel,[[-1.486,.031],[-1.386,.046],[-1.283,.059],[-1.189,r]]);
+    tube(body,-1.189,1.476);
+    cruciform([[-1.183,r-.003],[-1.016,.175],[-.957,.175],[-.964,r-.003]],pewter,.25,.006);
+    cruciform([[.854,r-.003],[1.118,.29],[1.426,.29],[1.454,r-.003]],body,.25,.007);
+    for(let k=0;k<4;k++){
+      const a=(.25+k*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
+      rod(p,alloy,[.271*c,.271*s,1.318],[.271*c,.271*s,1.427],.019,.016,12);
+    }
+    seams([-1.226,-.97,-.736,-.467,.621,1.403]);
+    stencils(-.39,.579);
+    strip(-.818,.043,graphite);strip(.435,.031,sand);
+    spine(-.753,1.173,-Math.PI*.5,.153);
+    exhaust(1.521);
+  }else if(id===2||id===3){
+    window(-1.3886,.034);
+    const surface=paint;
+    shell(color(0x494642,.346,.53),[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);
+    tube(surface,-.843,1.377);
+    // Retain the shared L/M aerodynamic envelope. The aperture rims and
+    // inert bands follow the separately labelled museum articles.
+    strip(-.898,.019,pewter);
+    if(id===3){
+      for(let j=0;j<4;j++){
+        const a=j*Math.PI*.5;
+        for(const z of [-.807,-.75]){
+          const point=(d:number):V=>[Math.cos(a)*d,Math.sin(a)*d,z];
+          rod(p,pewter,point(r-.002),point(r+.0017),.013,.013,16);
+          rod(p,lens,point(r+.0017),point(r+.002),.009,.009,16);
+        }
+      }
+      strip(-.639,.044,blue);
+    }else{
+      strip(-.611,.032,blue);
+      strip(-.674,.007,graphite);
+    }
+    cruciform([[-1.222,.061],[-1.067,.102],[-.994,.178],[-.951,.178],[-.894,.061]],steel);
     cruciform([[.762,.062],[1.062,.315],[1.367,.315],[1.385,.062]],surface,.25,.009);
-    cruciform([[1.26,.249],[1.279,.319],[1.37,.319],[1.376,.225]],steel,.25,.01);
+    cruciform([[1.26,.249],[1.279,.315],[1.37,.315],[1.376,.225]],steel,.25,.01);
     for(let j=0;j<4;j++){
       const a=(.25+j*.5)*Math.PI;
       rod(p,alloy,[.29*Math.cos(a),.29*Math.sin(a),1.286],[.29*Math.cos(a),.29*Math.sin(a),1.376],.017,.014,9);
     }
     seams([-1.28,-.844,-.31,.491,.743,1.362]);
-    strip(-.712,.047,id===3?amber:blue);strip(.044,.039,sand);
+    strip(-.983,.036,id===3?blue:sand);strip(.044,.039,pewter);
     spine(-.606,.985,-Math.PI*.49);
-    stencils(.097,.376);exhaust(1.432);
+    stencils(.097,.376);exhaust(1.421);
+  }else if(id===42){
+    // White Sparrow F, 1975 F-15 launch photograph. Retain the two
+    // different spans. Fin chords and the stations of the seams are fits.
+    shell(porcelain,[[-1.83,.001],[-1.762,.027],[-1.612,.065],[-1.444,.094],[-1.354,r],[-1.261,r]]);
+    tube(body,-1.261,1.78);
+    cruciform([[-.626,.098],[-.217,.510],[.057,.510],[.168,.098]],body,.25,.012);
+    cruciform([[1.017,.098],[1.46,.405],[1.723,.405],[1.762,.098]],body,.25,.011);
+    seams([-1.258,-.704,-.527,.342,1.111,1.694]);
+    strip(-.763,.029,graphite);strip(.552,.032,sand);
+    spine(-.87,1.407,Math.PI*.5);
+    stencils(-1.176,.349,"#dbddda");
+    exhaust(1.826);
   }else if(id===6){
     shell(porcelain,[[-1.838,.001],[-1.724,.04],[-1.564,.081],[-1.422,r],[-1.305,r]]);
     tube(paint,-1.305,1.785);

@@ -126,6 +126,9 @@ ContactBand contact_band(const Crossing&,Vec relative,double radius,double dt);
 // Small deformed convex patches. Corner bits are the three material axes.
 // For wings they are span, thickness, chord. Each patch is used by both
 // aircraft/aircraft and aircraft/terrain contact.
+// Matching longitudinal sections for the mounted store and its damage state.
+inline constexpr std::array<double,4> store_stations{-1.,-.57,.64,1.};
+inline constexpr std::array<double,4> store_widths{.06,.55,1.,.58};
 struct SkinCell {
     Shape bounds;
     std::array<Vec,8> point{};
@@ -138,6 +141,7 @@ struct SkinCell {
     int chord_bit=0; // convex sheet only, bit mask of a chordwise edge
     int8_t rotor=-1,blade=-1,segment=-1;
     uint8_t layers=1; // consecutive thickness slices backed by intact metal
+    int8_t store_band=-1; // Tapered load beneath the rail, from nose to tail.
     void fit(int id);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;
@@ -150,6 +154,44 @@ struct FlightSurface {
 };
 // First contact along a swept path in body space, with optional clearance.
 FlightSurface sweep_skin(const std::vector<SkinCell>&,Vec start,Vec end,double clearance=0.);
+// Intersect a segment with the same posed cells that supply first contact.
+// Distances include air gaps. Overlapping cells of one carrier count once.
+struct SkinSpan {
+    double start_m,end_m;
+    int part,interval,panel,bearing_cell,store_band;
+};
+std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>&,Vec start,Vec end);
+// Equal gauge compliance approximation at a shared contact. The
+// projectile and support pay from a single relative kinetic budget.
+// Solid controls omit the second compliance entirely.
+struct ShellStock {
+    double young=0.,available_j=0.;
+    struct Debit {
+        double work=0.,shell=0.;
+        bool fractured=false;
+        double total()const{return work+shell;}
+    };
+    Debit debit(double kinetic,double capacity,double other_young)const;
+};
+// A moving sample entrains air at rest in the local exercise frame.
+// Air, solid work and outward energy belong to one packet throughout.
+struct WorkPacket {
+    double remaining,kg,air_per_m;
+    double distance=0.,age=0.,air_j=0.,air_kg=0.;
+    void gap(double end);
+    double lose(double work,double depth);
+};
+inline constexpr int round_packets=96;
+std::array<Vec,round_packets> round_axes(Vec forward);
+
+struct Passage {
+    std::vector<ContactSample> samples;
+    double remaining_j=0.,last_m=0.,last_s=0.;
+    double shell_j=0.,carried_j=0.;
+    bool fractured=false;
+};
+Passage cross_sections(Structure&,const std::vector<SkinCell>&,Vec start,Vec end,
+                       double radius,double kinetic_j,double reduced_kg,ShellStock shell={});
 std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);
 std::optional<Crossing> intersect(const Motion&,const SkinCell&,const Motion&,const SkinCell&,double dt);
 std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,

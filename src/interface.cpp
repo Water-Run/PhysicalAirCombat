@@ -7,6 +7,7 @@
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
 #include <aircombat/weather_kinds.hpp>
+#include <aircombat/store_body.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -57,10 +58,18 @@ void read_stations(const json& j,Configuration& m){
         auto& fit=m.fit.emplace();
         fit.fill(Weapon::none);
         for(int i=0;i<int(it->size());++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
-            if(!Avionics::accepts(spec,i,w))
+            auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            // J-8I plans used 12 as a proxy for the B variant. This is
+            // deliberately limited to the original four Finback rails.
+            if(spec.id=="J-8I" && i<4 && w==Weapon::pl2)w=Weapon::pl2b;
+            // Six-slot Eagle plans predate the two forward fuselage
+            // stations. Transfer their old Sparrow pair to those empty
+            // stations on the same side. Never overwrite an explicit slot.
+            const bool legacy=spec.id=="F-15C" && it->size()==standard_stations;
+            const int slot=legacy && i<2 && w==Weapon::aim7?6+i:i;
+            if(!Avionics::accepts(spec,slot,w))
                 throw std::invalid_argument("Store incompatible with selected station");
-            fit[i]=w;
+            fit[slot]=w;
         }
     }
     m.center_tank=Weapon(optional_index(j,"centerTank",0,int(Weapon::count)-1));
@@ -69,7 +78,10 @@ void read_stations(const json& j,Configuration& m){
     if(auto it=j.find("wingTanks");it!=j.end()){
         if(!it->is_array() || it->size()!=2)throw std::invalid_argument("Expected a left/right tank pair");
         for(int i=0;i<2;++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            // J-8I plans used 12 as a proxy for the B variant. This is
+            // deliberately limited to the original four Finback rails.
+            if(spec.id=="J-8I" && i<4 && w==Weapon::pl2)w=Weapon::pl2b;
             if(w!=Weapon::none && (spec.center_index()==spec.station_count() ||
                     !Avionics::accepts(spec,spec.station_count()+i,w)))
                 throw std::invalid_argument("Incompatible wing tank carrier");
@@ -146,6 +158,9 @@ Mission parse_mission(const json& j,const Chart& chart) {
             test.distance=scalar(j.value("testRange",0.),0.,1000.);
             if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
             if(test.kind==TestConditions::Kind::cannon){
+                test.gun=optional_index(j,"testGun",0,gun_type_count()-1);
+                test.round_kind=RoundKind(optional_index(j,"testRoundKind",0,int(RoundKind::incendiary)));
+                test.gun_air=j.value("testGunAir",false);
                 if(j.contains("testRoundCount"))test.rounds=integer(j.at("testRoundCount"),1,64);
                 if(j.contains("testRoundDensity"))test.rounds_per_m2=scalar(j.at("testRoundDensity"),.1,100.);
             }
@@ -311,7 +326,7 @@ json escape_results(const AircraftSlot& a) {
     return state;
 }
 double air_density(const FlightState& f){
-    return f.static_pressure_pa/(287.0529*std::max(150.,273.15+f.static_air_c));
+    return store_air_density(f);
 }
 // Inspection overlay only. Approximate air recovery heating on an unpowered
 // store, not an independent thermal solver or a measured surface temperature.
@@ -359,7 +374,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& v=a.avionics;
     const bool cabin_power=systems_active(a) && s.powered && !a.structure.part(Nose).detached &&
                            !a.structure.exhausted();
-    json mounts=json::array(), damage=json::array(), engines=json::array();
+    json mounts=json::array(), damage=json::array(), engines=json::array(), store_damage=json::array();
     int center_tank=0;
     std::array<int,2> wing_tanks{};
     double external_kg=0.,capacity_kg=0.,flow_kg_s=0.,leak_kg_s=0.;
@@ -370,6 +385,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         mounts.push_back({int(m.store),int(m.state),rounded(m.phase),rounded(p.load_factor),
                           rounded(p.integrity()),vector(p.applied_load),
                           m.attached()?m.weight_kg:0.,vector(m.location)});
+        if(m.attached() && (m.damage.strain[0]+m.damage.strain[1]+m.damage.strain[2])>0.)
+            store_damage.push_back({j,rounded(m.damage.strain[0]),rounded(m.damage.strain[1]),rounded(m.damage.strain[2])});
         if(!m.tank())continue;
         const bool attached=m.attached();
         auto& row=mounts.back();
@@ -592,8 +609,20 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                 {"fraction",rounded(s.controls.engines[i].bleed_fraction,1.e6)}});
         }
     }
+    if(!store_damage.empty())result["storeDamage"]=std::move(store_damage);
     return result;
 }
+json receiver_meter(const DetectorState& unit,bool active){
+    const auto& r=unit.reading;
+    return {{"active",active},{"temperature",rounded(unit.element)},{"housingC",rounded(unit.housing)},
+            {"charge",rounded(unit.energy/DetectorState::capacity_j,1.e6)},
+            {"cold",rounded(unit.cold_store/DetectorState::cooling_j,1.e6)},
+            {"reading",rounded(unit.output,1.e6)},{"phase",rounded(unit.phase,1.e6)},
+            {"gain",rounded(r.gain,1.e6)},{"input",rounded(r.input,1.e6)},
+            {"through",rounded(r.transmitted,1.e6)},{"powerW",rounded(unit.draw_w)},
+            {"spot",{rounded(r.x,1.e6),rounded(r.y,1.e6)}}};
+}
+
 json instruments(const AircraftSlot& a) {
     const auto& s=a.systems.state();
     const auto& f=a.flight;
@@ -780,6 +809,7 @@ json instruments(const AircraftSlot& a) {
             {"gunCapacity",Avionics::gun_capacity(a.spec)},{"gunHeat",rounded(v.gun_heat)},
             {"radarFit",installation(a.spec.id,"radar")!=nullptr},{"irstFit",installation(a.spec.id,"irst")!=nullptr},
             {"requested",v.lock_request},{"trigger",v.trigger},{"cannon",v.cannon},
+            {"illuminating",v.supported>=0 && v.lock_request && v.supported==v.selected && a.scanner_drive(false)>0.},
             {"readyIn",rounded(v.release_wait)},{"preparation",rounded(v.cooling)},
             {"inhibit",v.inhibit(s.powered,a.flight.wow,false)},{"gunInhibit",v.inhibit(s.powered,a.flight.wow,true)}}},
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
@@ -795,6 +825,34 @@ json instruments(const AircraftSlot& a) {
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
+    for(const auto& feed:v.feeds)if(feed.type){
+        state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds},
+            {"boreMm",gun_type(feed.type).bore_mm},{"connected",feed.connected},
+            {"roundKind",int(gun_type(feed.type).kind)},
+            {"heat",rounded(feed.level(),1.e6)},{"heatJ",rounded(feed.heat_j,100.)},
+            {"coolingW",rounded(feed.heat_j*feed.cooling_rate,10.)}});
+        const auto barrels=gun_type(feed.type).barrels;
+        if(barrels>1){
+            auto& row=state["combat"]["feeds"].back();
+            row["nextBarrel"]=feed.barrel;
+            for(int k=0;k<barrels;++k)row["barrelJ"].push_back(rounded(feed.retained[k],100.));
+        }
+    }
+    auto instrument=[&](int n){
+        return n>=0 && n<max_stations && v.mounts[n].selectable() &&
+               receiver(v.mounts[n].store)!=Receiver::none;
+    };
+    int slot=v.rack;
+    if(!instrument(slot)){
+        slot=-1;
+        for(int i=0;i<a.spec.carrier_count();++i)if(instrument(i)){slot=i;break;}
+    }
+    if(slot>=0){
+        const auto& article=v.mounts[slot];
+        auto& meter=state["storeMeter"]=receiver_meter(article.detector,
+            s.powered && v.armed && a.structure.part(Pylon0+slot).integrity()>0.);
+        meter["slot"]=slot;meter["code"]=int(article.store);
+    }
     if(d.standby.installed){
         const auto& gyro=d.standby;
         state["standbyGyro"]={{"roll",rounded(gyro.roll)},{"pitch",rounded(gyro.pitch)},
@@ -977,10 +1035,134 @@ json surface_meter(const SurfaceWork& work){
             {"point",vector(work.point)},{"part",work.part}};
 }
 
+const char* spread_name(Spread pattern){
+    switch(pattern){
+        case Spread::continuous:return "continuous";
+        case Spread::rods:return "rods";
+        case Spread::annular:return "annular";
+        case Spread::focused:return "focused";
+        default:return "uniform";
+    }
+}
+
+// A fresh, unpowered exhibit crossing an isolated mesh. Its only inputs
+// are the catalogue ID, exercise mode and transverse offset. No flight
+// slot, random stream, event queue or recorded damage is read or changed.
+json store_exhibit(const json& request){
+    const auto type=Weapon(integer(request.at("type"),2,int(Weapon::count)-1));
+    const auto* article=payload(type);
+    if(!article)throw std::invalid_argument("No payload exhibit for this article");
+    const int mode=optional_index(request,"mode",0,2); // sweep, contact only, inert
+    if(article->kind==PayloadKind::unknown && mode!=2)
+        throw std::invalid_argument("Unverified payload: inert exhibit only");
+    auto offset=[&](const char* name){
+        auto it=request.find(name);
+        if(it==request.end())return 0.;
+        if(!it->is_number())throw std::invalid_argument("Expected an exhibit offset");
+        return scalar(*it,-12.,12.);
+    };
+    const Vec track{offset("x"),offset("y"),0.};
+    auto receiver=std::make_unique<Structure>(airframe("F-20"));
+    const auto skin=collision_skin(*receiver,{},0.);
+    double mass=0.;
+    for(const auto& p:receiver->parts())if(p.active && !p.detached)mass+=p.mass;
+    const Vec direction{0.,0.,-1.};
+    const double nose=Avionics::nose(type);
+    const Vec from=track-direction*receiver->spec().length_m;
+    const Vec to=track+direction*receiver->spec().length_m;
+    const double speed=TestConditions{}.relative_speed;
+    const auto contact=store_contact(skin,from,to,direction*nose,direction*nose,0.,mode==0);
+    const auto& first=contact.surface;
+    const double kg=Avionics::weight_of(type);
+    FlightState environment;
+    if(request.contains("height")){
+        if(!request["height"].is_number())throw std::invalid_argument("Expected an exhibit height");
+        const double height=scalar(request["height"],0.,15000.);
+        Mission background;
+        background.weather=Weather::clear;
+        const auto air=air_at(background,{25.,119.,height},0.,0.);
+        environment.static_pressure_pa=air.pressure_pa;
+        environment.static_air_c=air.temperature_c;
+    }
+    const auto result=receive_store(*receiver,environment,0.,skin,contact,type,0,direction,direction*speed,
+                                    kg*mass/(kg+mass),mode!=2);
+    const bool miss=first.part<0 || (!contact.proximity && result.contact.samples.empty());
+    const double fraction=miss?1.:first.fraction;
+    const Vec centre=from+(to-from)*fraction;
+    const double work=result.kinetic_j-result.contact.remaining_j;
+    json report={{"ok",true},{"type",int(type)},{"mode",mode},{"model",receiver->spec().id},
+        {"outcome",miss?"miss":contact.proximity?"proximity":mode==2?"inert":"direct"},
+        {"from",vector(from)},{"to",vector(to)},{"centre",vector(centre)},{"nose",rounded(nose)},
+        {"timeMs",rounded(fraction*(to-from).length()*1000./speed,10.)},
+        {"kineticJ",rounded(result.kinetic_j,100.)},{"exitJ",rounded(result.contact.remaining_j,100.)},
+        {"sourceJ",rounded(result.source_j,100.)},{"contactWorkJ",rounded(work,100.)},
+        {"burstWorkJ",rounded(result.burst.work,100.)},{"workJ",rounded(work+result.burst.work,100.)}};
+    report["density"]=rounded(store_air_density(environment),1.e6);
+    report["caseJ"]=rounded(result.case_j,100.);
+    report["airJ"]=rounded(result.burst.air_work,100.);
+    report["escapedJ"]=rounded(result.burst.escaped,100.);
+    report["movingKg"]=rounded(result.burst.mass,1.e6);
+    report["remnantKg"]=rounded(kg-result.burst.mass,1.e6);
+    report["spreadMs"]=rounded(result.burst.last_s*1000.,1.e5);
+    report["transitMs"]=rounded(result.contact.last_s*1000.,1.e5);
+    report["separated"]=result.casing.broken();
+    if(result.casing.broken() && kg>result.burst.mass){
+        auto& pieces=report["casing"]=json::array();
+        const double remaining=kg-result.burst.mass;
+        const double centroid=-result.burst.mass*module_station(type)/remaining;
+        const auto split=cut_store(type,remaining,result.casing.split_z,centroid);
+        const double impulse=std::sqrt(2.*result.casing.separation_j*split[0].mass*split[1].mass/remaining);
+        for(int i:{0,1}){
+            const auto& s=split[i];
+            pieces.push_back({rounded(s.lo,1.e6),rounded(s.hi,1.e6),rounded(s.offset.z,1.e6),
+                              rounded(s.mass,1.e6),rounded((i?impulse:-impulse)/s.mass,1.e6)});
+        }
+    }
+    if(mode==0)report["clearance"]=rounded(store_clearance(nose));
+    if(!miss){
+        report["surface"]=vector(first.surface);
+        report["gap"]=rounded(contact.proximity?(centre-first.surface).length():0.);
+    }
+    if(result.source_j>0.){
+        const auto& blast=result.burst;
+        report["origin"]=vector(result.origin);
+        report["spread"]=spread_name(burst_fit(type).distribution);
+        auto& bins=report["directions"]=json::array();
+        for(size_t i=0;i<blast.incident_j.size();++i)
+            bins.push_back({rounded(blast.incident_j[i],100.),rounded(blast.absorbed_j[i],100.)});
+        auto& ledger=report["transfer"]=json::array();
+        for(size_t i=0;i<blast.air_j.size();++i)
+            ledger.push_back({rounded(blast.air_j[i],1.e5),rounded(blast.escaped_j[i],1.e5)});
+        if(blast.first_axis.squared()>.5){
+            auto& reach_times=report["arcMs"]=json::array();
+            for(double t:blast.arc_s)reach_times.push_back(rounded(t*1000.,1.e5));
+            report["arcStart"]=vector(blast.first_axis);
+            auto& arc=report["arc"]=json::array();
+            for(double radius:blast.arc)arc.push_back(rounded(radius));
+        }
+    }
+    auto& samples=report["samples"]=json::array();
+    auto append=[&](const ContactSample& hit,bool direct){
+        samples.push_back({hit.part,vector(hit.point),rounded(hit.work,1.e5),
+                           rounded(hit.opening,1.e8),direct,rounded(hit.travel_m,1.e6),rounded(hit.arrival_s*1000.,1.e5),hit.sector});
+    };
+    for(const auto& hit:result.contact.samples)append(hit,true);
+    for(const auto& hit:result.burst.samples)append(hit,false);
+    if(request.value("geometry",false)){
+        // Only the first request for a particular view needs a silhouette.
+        auto& cells=report["cells"]=json::array();
+        for(const auto& cell:skin){
+            auto corners=json::array();
+            for(Vec vertex:cell.point)corners.push_back(vector(vertex));
+            cells.push_back({cell.bounds.part,std::move(corners)});
+        }
+    }
+    return report;
+}
+
 json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
-    if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
     if(e.contact_patches){
         result["patches"]=e.contact_patches;
         result["lastTick"]=e.contact_until;
@@ -988,12 +1170,89 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["frictionHeatJ"]=rounded(e.friction_heat_j,1.e6);
         result["wearWorkJ"]=rounded(e.wear_j,1.e6);
     }
+    if(e.article_serial>0)result["articleId"]=e.article_serial;
+    if(e.feed>=0)result["feed"]=e.feed;
+    if(e.barrel>=0)result["barrel"]=e.barrel;
+    if(e.metal){
+        const auto& contact=*e.metal;
+        result["airLossJ"]=rounded(contact.air_j,100.);
+        result["windWorkJ"]=rounded(contact.wind_j,100.);
+        result["pathM"]=rounded(contact.distance_m,100.);
+        result["entryJ"]=rounded(contact.near_j,100.);
+        if(contact.shell_j>0.)result["shellJ"]=rounded(contact.shell_j,100.);
+        if(contact.reserve_j>0.){
+            result["reserveJ"]=rounded(contact.reserve_j,100.);
+            result["carryJ"]=rounded(contact.carry_j,100.);
+            result["recoilJ"]=rounded(contact.recoil_j,100.);
+            result["thermalJ"]=rounded(contact.thermal_j,100.);
+            result[e.name=="store_strike"?"wallHeatJ":"rimJ"]=rounded(contact.heat_j,100.);
+            result["releaseOffset"]=vector(contact.release);
+            result["releaseDelay"]=rounded(contact.release_s,1.e6);
+            result["visibleFragments"]=contact.glints.size();
+        }
+        if(contact.far_j>0.){
+            result["backJ"]=rounded(contact.far_j,100.);
+            result["backOffset"]=vector(contact.back);
+            result["backDelay"]=rounded(contact.delay_s,1.e6);
+        }
+    }
+    if(e.name=="store_strike"){
+        result["otherId"]=e.other_serial;
+        result["struckStore"]=int(e.struck);
+        result["fin"]=e.store_plate;
+        result["contactWorkJ"]=rounded(e.deposited-e.burst_work_j,100.);
+        if(e.burst_work_j>0.)result["burstWorkJ"]=rounded(e.burst_work_j,100.);
+        result["kineticJ"]=rounded(e.kinetic_j,100.);
+        result["exitJ"]=rounded(e.remaining_j,100.);
+    }
+    // The game's cannon reserve accelerates fragments. A pressure
+    // wave would spend it a second time in the sound and image paths.
+    if(e.source_energy>0.){
+        if(e.weapon==Weapon::gun)result["scatterJ"]=rounded(e.source_energy,100.);
+        else result["sourceJ"]=rounded(e.source_energy,1.);
+    }
+    if(e.cloud_kg>0.){
+        result["caseJ"]=rounded(e.case_j,100.);
+        result["airJ"]=rounded(e.air_j,100.);
+        result["escapedJ"]=rounded(e.escaped_j,100.);
+        result["movingKg"]=rounded(e.cloud_kg,1.e6);
+        result["spreadMs"]=rounded(e.propagation_s*1000.,1.e5);
+        result["toSurface"]=vector(e.to_surface);
+    }
+    if(e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){
+        result["contactWorkJ"]=rounded(std::max(0.,e.deposited-e.burst_work_j),100.);
+        result["burstWorkJ"]=rounded(e.burst_work_j,100.);
+        if(e.kinetic_j>0.){
+            result["kineticJ"]=rounded(e.kinetic_j,100.);
+            result["exitJ"]=rounded(e.remaining_j,100.);
+        }
+        if(e.source_energy>0.){
+            result["spread"]=spread_name(e.weapon==Weapon::gun?Spread::uniform:burst_fit(e.weapon).distribution);
+        }
+    }
+    if(e.weapon==Weapon::gun){
+        result["gun"]=e.gun;
+        const auto& weapon=gun_type(e.gun);
+        result["roundKind"]=int(weapon.resolve(e.ammunition));
+        if(e.gun>0 && (e.metal || e.name=="gun")){
+            const auto& spec=world.slots.at(e.actor)->spec;
+            const auto& feeds=gun_mount(spec.id).feeds;
+            result["gunName"]=e.feed>=0 && e.feed<int(feeds.size()) && feeds[e.feed].type==e.gun?
+                feeds[e.feed].label():weapon.label;
+        }
+    }
     if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
     if(!e.received.empty()){
         auto& work=result["received"]=json::array();
-        for(const auto& r:e.received)
+        for(const auto& r:e.received){
             work.push_back({{"part",r.part},{"workJ",rounded(r.work,e.contact_patches?1.e6:100.)},{"openingM2",rounded(r.opening,1.e6)}});
+            if(r.heat_j>0.)work.back()["rimJ"]=rounded(r.heat_j,100.);
+            if(r.path_m>0.){
+                work.back()["pathM"]=rounded(r.path_m,1.e6);
+                work.back()["contactWorkJ"]=rounded(r.direct_j,100.);
+            }
+        }
     }
     const bool contact=e.name=="collision" || e.name=="scrape" || e.name=="impact" ||
         e.name=="bridge" || e.name=="structure" || e.name=="railway" ||
@@ -1006,7 +1265,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);
         result["reach"]=rounded(e.reach);
-        result["workJ"]=rounded(e.deposited,1.);
+        result["workJ"]=rounded(e.deposited,100.);
         result["sectors"]=e.sectors;
         if(e.first_axis.squared()>.5){
             result["arcStart"]=vector(e.first_axis);
@@ -1235,6 +1494,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             debris.back()["store"]=int(part.store);
             debris.back()["fuelKg"]=rounded(part.fuel,1.e5);
             debris.back()["station"]=part.station;
+            if(part.store_hi>part.store_lo)
+                debris.back()["storeSlice"]={rounded(part.store_lo,1.e5),rounded(part.store_hi,1.e5)};
             if(const auto* fit=external_tank(part.store)){
                 auto& item=debris.back();
                 const auto air=around(part.pos,part.owner);
@@ -1292,12 +1553,52 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"ambientPa",rounded(air.pressure_pa,1.)},
                           {"qbar",rounded(.5*air.density*v2,10.)},{"recoveryHeat",recovery_heat(air.temperature_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
-                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.forward()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+        if(o.type==Weapon::gun){
+            objects.back()["gun"]=o.gun;
+            objects.back()["roundKind"]=int(o.round_kind());
+            if(o.barrel>=0){
+                objects.back()["barrel"]=o.barrel;
+                objects.back()["feed"]=o.feed;
+            }
+            if(o.shell_work_j>0.)objects.back()["shellJ"]=rounded(o.shell_work_j,100.);
+            objects.back()["airDrag"]=!o.test_body || w.mission.test.gun_air;
+            objects.back()["airLossJ"]=rounded(o.drag_j,100.);
+            objects.back()["windWorkJ"]=rounded(o.wind_j,100.);
+            objects.back()["pathM"]=rounded(o.path_m,100.);
+            objects.back()["kineticJ"]=rounded(.5*o.mass_kg()*o.vel.squared(),100.);
+            if(o.crossed>=0)objects.back()["crossed"]=o.crossed;
+            objects.back()["boreMm"]=gun_type(o.gun).bore_mm;
+            objects.back()["massKg"]=o.mass_kg();
+        }
         if(const auto* phase=o.observation()){
-            objects.back()["trackState"]=phase;
+            auto& item=objects.back();
+            item["trackState"]=phase;
+            item["massKg"]=rounded(o.mass_kg());
+            item["thrustN"]=rounded(o.thrust_n,10.);
+            if(!o.test_body && motor_fit(o.type).fraction>0.){
+                item["motorC"]=rounded(o.drive.temperature(o.type),10.);
+                item["motorImpulseNs"]=rounded(o.drive.impulse_ns,10.);
+            }
+            item["signalSource"]=o.sample.name();
+            if(o.sample.gap!=SignalGap::none)item["signalGap"]=o.sample.cause();
+            item["signalLevel"]=rounded(o.sample.strength);
+            if(!o.test_body && receiver(o.type)!=Receiver::none && o.attached_to<0)
+                item["detector"]=receiver_meter(o.detector,!o.offline() && o.charge>0.);
             if(o.load_g>=0. && std::isfinite(o.load_g) && o.attached_to<0)
                 objects.back()["loadG"]=rounded(o.load_g,100.);
         }
+        if(o.damage.work_j>0.){
+            auto& item=objects.back();
+            item["storeWorkJ"]=rounded(o.damage.work_j,100.);
+            item["finWorkJ"]=rounded(o.damage.fin_j,100.);
+            item["storeStrain"]=o.damage.strain;
+            item["unitLoss"]=o.damage.loss;
+            item["spin"]=vector(o.spin);
+            item["motorFailed"]=o.stopped_motor();item["inert"]=o.inert_load();
+        }
+        if(o.up.squared()>.5)objects.back()["up"]=vector(o.attached_to>=0?
+            w.at(o.attached_to).frame().world(o.up):o.up);
         if(o.type==Weapon::r73 && o.attached_to<0 && o.motor>0.)
             objects.back()["directionRate"]=vector(o.direction_rate);
     }
@@ -1361,11 +1662,39 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     if(sites && !sites->empty())frame["siteCount"]=sites->size()/10;
     // A pressure train can continue after the first receipt was delivered.
     // Publish its new cumulative data under the same sequence number.
-    for(const auto& e:w.history)if(std::max(e.tick,e.contact_until)>=since &&
-        (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
-        ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
-          e.name=="collision" || e.name=="separation") && can_see(e.point))))
-        events.push_back(event_json(e,w.step_dt,w));
+    for(const auto& e:w.history){
+        const bool involved=director || e.actor==a.id || e.target==a.id;
+        if(std::max(e.tick,e.contact_until)>=since && (involved || e.name=="lightning" ||
+          ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
+            e.name=="collision" || e.name=="separation") && can_see(e.point))))
+            events.push_back(event_json(e,w.step_dt,w));
+        if(!e.metal || !involved)continue;
+        const auto& r=*e.metal;
+        const double age=(w.tick-e.tick-e.fraction)*w.step_dt;
+        // Store only luminous faces in a short interval. In particular a
+        // seek need not visit earlier ticks to recreate the same glints.
+        auto show=[&](Vec offset,Vec axis,double work,double delay,const RoundContact::Facing& paint,
+                      bool rear,int slot=0,double diameter=0.,double heat=0.){
+            const double t=age-delay;
+            if(!(work>=.005) || t<0. || t>=.18)return;
+            auto reference=json::array();
+            if(paint.part>=0)
+                reference={e.target,paint.part,vector(paint.rest),rounded(paint.axis.x),rounded(paint.axis.y)};
+            frame["metal"].push_back({e.sequence,rounded(t,1.e6),
+                location((offset+r.carrier*delay).added_to(e.point)),vector(r.carrier),
+                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,std::move(reference),rear});
+            if(slot){
+                auto& sample=frame["metal"].back();
+                sample[6]=rounded(diameter,100.);
+                sample.push_back(slot);sample.push_back(rounded(heat,100.));
+            }
+        };
+        show({},r.normal,r.near_j,0.,r.near_sheet,false);
+        if(r.far_j>0.)show(r.back,r.travel,r.far_j,r.delay_s,r.far_sheet,true);
+        int slot=0;
+        for(const auto& g:r.glints)
+            show(g.offset,g.axis,g.work,g.delay_s,g.sheet,g.outward,++slot,g.diameter_mm,g.heat);
+    }
     return frame;
 }
 
@@ -1683,17 +2012,18 @@ struct Session {
         return *plan_scene;
     }
 
-    bool rehearse(const Mission& m,const json& config){
+    bool rehearse(const Mission& m,const json& config,bool initial_only=false){
         // Timed test fixtures opt in. In-flight stores and legacy recordings
         // never pass through this path. Key only on aircraft/environment:
         // a new camera, slider, material sample or marker can reuse the run.
-        if(m.test.kind<TestConditions::Kind::cannon || !config.value("testRunIn",false))return false;
+        if(m.test.kind<TestConditions::Kind::cannon || (!initial_only && !config.value("testRunIn",false)))return false;
         auto identity=config;
         for(const auto key:{"trialSpeed","testRange","testOffset","testVertical","testAlong","testRelative",
-                "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon",
-                "testContact","trialPreset","sandbox"})identity.erase(key);
+                "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon","testGun","testRoundKind",
+                "testContact","testGunAir","trialPreset","sandbox"})identity.erase(key);
         identity["physicsHz"]=m.physics_hz;
-        return reference.measure(identity.dump(),m,model_root,terrain,m.test.path(airframe(m.aircraft)).duration);
+        const double duration=initial_only?1./m.physics_hz:m.test.path(airframe(m.aircraft)).duration;
+        return reference.measure(identity.dump(),m,model_root,terrain,duration);
     }
 
     json process(const json& request,bool recording) {
@@ -1715,6 +2045,11 @@ struct Session {
             }
             json result={{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
                          {"duration",path.duration},{"model",int(path.model)}};
+            if(path.model==Weapon::gun){
+                result["gun"]=m.test.gun;
+                result["roundKind"]=int(gun_type(m.test.gun).resolve(m.test.round_kind));
+                result["massKg"]=gun_type(m.test.gun).projectile_kg;
+            }
             if(m.test.rounds>1)for(Vec v:m.test.pattern())result["offsets"].push_back(vector(v));
             if(m.test.kind>=TestConditions::Kind::cannon && request.at("config").value("testRunIn",false)){
                 const bool measured=rehearse(m,request.at("config"));
@@ -1733,7 +2068,56 @@ struct Session {
                     }
                 }
             }
+            if(path.model==Weapon::gun && m.test.gun_air){
+                const bool moved=result.value("rehearsed",false);
+                if(!moved && !rehearse(m,request.at("config"),true))
+                    throw std::invalid_argument("Cannot establish air-trial reference frame");
+                const auto air=reference.gun_track(m,terrain,path,moved);
+                if(moved)result["baseline"]=std::move(result["samples"]);
+                else result["marker"]=vector(path.start+path.velocity*path.duration);
+                auto& samples=result["samples"]=json::array();
+                auto& loss=result["airLossJ"]=json::array();
+                auto& wind=result["windWorkJ"]=json::array();
+                for(size_t i=0;i<air.samples.size();++i){
+                    samples.push_back(vector(air.samples[i]));
+                    loss.push_back(rounded(air.loss[i],100.));
+                    wind.push_back(rounded(air.wind[i],100.));
+                }
+                result["airDrag"]=true;
+            }
             return result;
+        }
+        if(op=="store_exhibit")return store_exhibit(request);
+        if(op=="store_curve"){
+            const auto type=Weapon(integer(request.at("type"),2,int(Weapon::count)-1));
+            const auto fit=motor_fit(type);
+            if(receiver(type)==Receiver::none || !fit.fraction)
+                throw std::invalid_argument("No powered flight exhibit for this store");
+            // Sample only on opening the exhibit. This is a fresh bench
+            // article without a target. No sortie clock or state is touched.
+            Effector body{0,-1,-1,type,{},{0.,0.,-1.}};
+            if(request.value("failed",false))body.fault=2;
+            if(request.contains("height") && !request.at("height").is_number())
+                throw std::invalid_argument("Expected a numeric exhibit height");
+            const double height=request.contains("height")?scalar(request.at("height"),0.,15000.):0.;
+            Mission background;
+            background.weather=Weather::clear;
+            const auto air=air_at(background,{25.,119.,height},0.,0.);
+            constexpr int points=80;
+            const double dt=fit.duration()/points;
+            auto rows=json::array(),wall=json::array(),impulse=json::array();
+            for(int i=0;i<=points+5;++i){
+                if(i)advance_motor(body,air,dt);
+                wall.push_back(rounded(body.drive.temperature(type),100.));
+                impulse.push_back(rounded(body.drive.impulse_ns,100.));
+                rows.push_back({rounded(i*dt,1.e6),rounded(body.motor),rounded(body.reserve),
+                    rounded(body.plume),rounded(body.mass_kg()),rounded(body.thrust_n,10.)});
+            }
+            return {{"ok",true},{"type",int(type)},{"duration",rounded(fit.duration())},
+                    {"propellantKg",rounded(Avionics::weight_of(type)*fit.fraction)},{"samples",std::move(rows)},
+                    {"wallC",std::move(wall)},{"impulseNs",std::move(impulse)},
+                    {"transition",rounded(fit.transition())},{"pressurePa",rounded(air.pressure_pa)},
+                    {"ambientC",rounded(air.temperature_c)}};
         }
         if(op=="loadout"){
             auto m=parse_mission(request.at("config"),terrain.chart());
@@ -1762,7 +2146,13 @@ struct Session {
                     if(Avionics::accepts(spec,i,Weapon(w)))allowed.push_back(w);
                 options.push_back(std::move(allowed));
             }
+            auto feeds=json::array();
+            for(const auto& feed:v.feeds)if(feed.type)
+                feeds.push_back({{"gun",feed.type},{"name",feed.label()},{"rounds",feed.rounds},
+                                 {"roundKind",int(gun_type(feed.type).kind)},{"barrels",gun_type(feed.type).barrels},
+                                 {"muzzle",vector(feed.muzzle)},{"halfSpacing",vector(feed.half_spacing)},{"support",feed.support}});
             return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
+                    {"guns",std::move(feeds)},
                     {"dryWeights",dry},{"capacity",capacity},{"externalFuel",m.external_fuel},
                     {"centerOptions",center},{"centerTank",int(m.center_tank)},{"wingOptions",wing},
                     {"wingTanks",{int(m.wing_tanks[0]),int(m.wing_tanks[1])}},{"storesCd",v.drag(spec)}};
@@ -1813,7 +2203,14 @@ struct Session {
                     {"massKg",item->assembly_kg},{"massVerified",item->assembly_kg>0.},
                     {"source",item->source},{"default",item->model==default_trial(item->kind)}});
             }
+            auto guns=json::array();
+            for(int id=0;id<gun_type_count();++id){
+                const auto& gun=gun_type(id);
+                guns.push_back({{"id",id},{"name",gun.label},{"boreMm",gun.bore_mm},
+                    {"rpm",gun.rpm},{"massKg",gun.projectile_kg},{"speedMps",gun.speed_mps},{"roundKind",int(gun.kind)},{"barrels",gun.barrels}});
+            }
             return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)},
+                    {"guns",std::move(guns)},
                     {"trialStores",std::move(trial_stores)}};
         }
         if(op=="start"){

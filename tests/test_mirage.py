@@ -159,30 +159,42 @@ class Mirage(unittest.TestCase):
                 self.assertLess(samples[-1],1.)
                 self.assertLess(samples[-1]-samples[-2],samples[1]-samples[0])
 
-    def test_training_component_and_mass_balance(self):
+    def test_mica_magic_and_mass_balance(self):
         article=next(v for v in self.sim.request("info")["trialStores"] if v["id"]==35)
         self.assertFalse(article["massVerified"])
-        self.assertEqual(article["kind"],"unknown")
+        self.assertEqual(article["kind"],"fragment")
         info=self.sim.request("loadout",config={"aircraft":KEY})
         mass=info["weights"][35]
-        self.assertEqual(info["options"],[[0,8,9],[0,8,9],[0,35],[0,35],[0,35],[0,35]])
-        self.assertEqual(info["stations"],[0,0,35,35,35,35])
+        self.assertEqual((mass,info["weights"][39],info["weights"][40]),(112,112,90))
+        self.assertEqual(self.sim.request("loadout",config={"aircraft":KEY,"stations":[0,0,35,35,35,35]})["stations"],[0,0,35,35,35,35])
+        with self.assertRaises(Rejected):
+            self.sim.request("loadout",config={"aircraft":KEY,"stations":[40,40,39,39,39,39]})
+        self.assertEqual(info["options"],[[0,8,9,40],[0,8,9,40],[0,35],[0,35],[0,35],[0,35]])
+        self.assertEqual(info["stations"],[40,40,35,35,35,35])
         with self.assertRaises(Rejected):
             self.sim.request("loadout",config={"aircraft":KEY,"stations":[35,35,0,0,0,0]})
         without=self.start()
         short=self.start(loadout=1)
         full=self.start(loadout=0)
+        pieces={m["id"]:m for m in self.sim.request("inspection",slot=0)["members"]}
+        self.assertEqual([pieces[i]["parent"] for i in range(26,30)],[0,0,0,0])
         for packet,count in [(without,0),(short,2),(full,4)]:
             body=packet["own"]
             self.assertEqual(sum(v[0]==35 for v in body["mounts"]),count)
-            self.assertAlmostEqual(packet["state"]["mass"]-without["state"]["mass"],count*mass,places=2)
+            magic=2 if count else 0
+            self.assertEqual(sum(v[0]==40 for v in body["mounts"]),magic)
+            self.assertAlmostEqual(packet["state"]["mass"]-without["state"]["mass"],count*mass+90*magic,places=2)
             self.assertAlmostEqual(body["massCenter"][0],0.,places=4)
-            first=sum(mass*v[7][2] for v in body["mounts"] if v[0]==35)
+            first=sum(info["weights"][v[0]]*v[7][2] for v in body["mounts"] if v[0] in (35,40))
             self.assertAlmostEqual(body["massCenter"][2],first/packet["state"]["mass"],delta=.0003)
-        self.assertLess(short["own"]["massCenter"][2],without["own"]["massCenter"][2])
-        self.assertGreater(full["own"]["massCenter"][2],without["own"]["massCenter"][2])
-        pieces={m["id"]:m for m in self.sim.request("inspection",slot=0)["members"]}
-        self.assertEqual([pieces[i]["parent"] for i in range(26,30)],[0,0,0,0])
+        # Compare each pair in isolation. The aft wing stations also move
+        # the centre of mass, so the original clean-aircraft sign check
+        # must use the same two wing stores on both sides of the comparison.
+        wings=self.start(stations=[40,40,0,0,0,0])
+        self.assertLess(short["own"]["massCenter"][2],wings["own"]["massCenter"][2])
+        self.assertGreater(full["own"]["massCenter"][2],wings["own"]["massCenter"][2])
+        legacy=self.start(stations=[0,0,35,35,0,0])
+        self.assertLess(legacy["own"]["massCenter"][2],without["own"]["massCenter"][2])
 
     def test_inward_fold_and_rear_nose(self):
         stand=self.sim.request("stand",config=PLAN,steps=1)

@@ -110,12 +110,12 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     const x=s[1]*side;
     bulb(nose,paint.steel,[x,y,port],[.017,.038,.079]);
     rod(nose,paint.steel,[x,y,port],[x+side*.066,y-.018,port-.183],.012,.007);
-    if (!mig) {
-      const z=shark?-5.84:-6.332;
+    if (!mig && !shark) {
+      const z=-6.332;
       const corner=station(rows,z), yy=corner[3]-.067;
       bulb(nose,paint.darkMetal,[side*.216,yy,z],[.046,.027,.129]);
       rod(nose,paint.black,[side*.215,yy,z],[side*.223,yy+.012,z-.125],.028,.018);
-    } else {
+    } else if(mig) {
       // Flush pressure tabs and staggered vents at the real cheek height.
       for(let j=0;j<4;++j) {
         const z=-6.087+j*.181;

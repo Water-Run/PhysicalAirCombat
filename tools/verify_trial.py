@@ -11,6 +11,11 @@ import sys
 import tempfile
 from time import monotonic
 
+if __package__:
+    from .store_geometry import stores
+else:
+    from store_geometry import stores
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WINDOWS = ROOT / "local/toolchains/godot/Godot_v4.8-stable_win64_console.exe"
 ERROR = re.compile(r"^(?:SCRIPT ERROR|SHADER ERROR|ERROR|WARNING|FATAL):", re.MULTILINE)
@@ -20,6 +25,8 @@ TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
 def routes():
     yield "workflow", []
     yield "eagle", ["--eagle-qa"]
+    yield "armament", ["--armament-qa"]
+    yield "controls", ["--combat-qa"]
     yield "exhibits", ["--exhibits-qa"]
     yield "exhibits-compact", ["--exhibits-qa","--mobile"]
     yield "missions", ["--missions-qa"]
@@ -43,9 +50,19 @@ def validate(name, log):
         if not re.search(r"^EAGLE COMPLETE J-12 rpm .+ errors 0$", log, re.MULTILINE):
             raise RuntimeError("twin engine or mixed flight check failed")
         return {"flight": "F-15C", "wingman": "J-12"}
+    if name=="armament":
+        inventory=[json.loads(p.read_text("utf8")) for p in (ROOT/"native/components/known/aircraft").glob("*.json")]
+        done=re.search(r"^Armament complete (\d+) installed, (\d+) pilots, (\d+) station links$",log,re.MULTILINE)
+        if not done or int(done[1])!=len(inventory) or int(done[2])!=sum(p["seat"]=="pilot" for p in inventory) or int(done[3])<=0:
+            raise RuntimeError("missing seats, airframes or station links in the package")
+        return {"aircraft":int(done[1]),"pilots":int(done[2]),"links":int(done[3])}
+    if name=="controls":
+        if not re.search(r"^COMBAT COMPLETE .+ errors 0$",log,re.MULTILINE):
+            raise RuntimeError("missing arm/track/reset controls or combat display")
+        return {"combat":True}
     if name.startswith("exhibits"):
         done = re.search(r"^EXHIBIT COMPLETE (\d+) errors 0$", log, re.MULTILINE)
-        if not done or int(done[1]) != 35:
+        if not done or int(done[1]) != len(stores()):
             raise RuntimeError("store exhibit checks incomplete")
         return {"exhibits": int(done[1])}
     if name.startswith("missions"):

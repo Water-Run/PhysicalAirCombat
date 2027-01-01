@@ -4,7 +4,7 @@ F-20,stores,station_0_1,"[-2.537, -0.69, 0.963]",m,unsourced,,data/fleet.json#st
 F-20,stores,station_2_3,"[-4.175, -0.176, 1.291]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
 F-20,stores,station_4_5,"[-3.182, -0.535, 1.206]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
 F-5E,stores,default_loadout,none none aim9p4 aim9p4 none none,,fitted,现役武器表 data/traits/armament-service.csv 与年代表 armament-era.csv,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。只挂翼尖，按台湾空军 1990 年前后
-F-5E,stores,station_0_1,"[-2.25, -0.535, 0.813]",m,fitted,"外侧舱门张开后最外 2.18 m，外翼分离面 2.339 m，取其间，见 data/gear/F-5E.json",data/fleet.json#stations.0,左侧坐标，右侧对称。原值 1.754 m 落在主支柱转轴上，未查到手册数
+F-5E,stores,station_0_1,"[-2.33, -0.45, 0.813]",m,fitted,见 docs/requirements/armament-2027.01.01.md 与 data/gear/F-5E.json,data/fleet.json#stations.0,左侧坐标，右侧对称。挂点仍在 2.339 m 翼肋以内。原 x 2.25 处舱门鼓包穿过吊舱，数值按实拍与全行程净空拟合
 F-5E,stores,station_2_3,"[-4.201, -0.142, 1.022]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
 F-5E,stores,station_4_5,"[-3.0, -0.486, 1.21]",m,fitted,与内侧相距 0.75 m，取 F-5A 外翼 2.159 与 2.908 m 两肋的间距,data/fleet.json#stations.4,左侧坐标，右侧对称。原值 2.734 m 无来源
 MiG-29A,stores,default_loadout,r27 r27 r73 r73 r73 r73,,unsourced,,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
@@ -15,11 +15,11 @@ F-100D,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-104G,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-105D,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-111F,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
-F-15C,stores,default_loadout,aim120 aim120 aim9m aim9m aim120 aim120 aim120 aim120,,fitted,6 枚 AIM-120 加 2 枚 AIM-9，https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 7。现为 AIM-120A，按 U1095 之后的要求改用 B/C
+F-15C,stores,default_loadout,aim120c5 aim120c5 aim9m aim9m aim120c5 aim120c5 aim120c5 aim120c5,,fitted,6 枚 AIM-120 加 2 枚 AIM-9，https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 7。选 C-5 代表 2003 年，A、B 仍可自选
 F-15C,stores,station_0_1,"[-2.871, -0.24, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.0,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
 F-15C,stores,station_2_3,"[-3.537, -0.24, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.2,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
-F-15C,stores,station_4_5,"[-1.765, -0.785, 1.63]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.4,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
-F-15C,stores,station_6_7,"[-1.765, -0.785, -2.15]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.6,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
+F-15C,stores,station_4_5,"[-1.89, -0.785, 1.63]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.4,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
+F-15C,stores,station_6_7,"[-1.89, -0.785, -2.15]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.6,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
 F-16C,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-14B,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-4E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
@@ -64,7 +64,7 @@ J-7G,stores,default_loadout,pl8 pl8 pl5e pl5e none none,,unsourced,,src/stores.c
 J-7G,stores,station_0_1,"[-1.873, -0.382, 0.489]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.0,左侧坐标，右侧对称
 J-7G,stores,station_2_3,"[-3.139, -0.338, 1.669]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.2,左侧坐标，右侧对称
 J-7G,stores,station_4_5,"[-2.542, -0.29, 1.313]",m,fitted,随机翼按 F-7BGI 实拍上移 0.366 米，挂点间距沿用拟合,data/fleet.json#stations.4,左侧坐标，右侧对称
-J-8I,stores,default_loadout,pl2 pl2 pl2 pl2 none none,,unsourced,,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
+J-8I,stores,default_loadout,pl2b pl2b pl2b pl2b none none,,fitted,https://en.wikipedia.org/wiki/Shenyang_J-8,src/stores.cpp#Avionics::set_loadout,按 1985 年代表构型。四挂位沿用本机已有挂架，旧编号 12 在本型重载时转为 43。
 J-8I,stores,station_0_1,"[-2.548, -0.523, 1.592]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
 J-8I,stores,station_2_3,"[-3.561, -0.504, 2.6]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
 J-8I,stores,station_4_5,"[-4.22, -0.398, 3.391]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称
@@ -91,7 +91,7 @@ Lightning-F6,stores,default_loadout,red_top_training red_top_training none none 
 Lightning-F6,stores,station_0_1,"[-1.016, -0.705, -2.455]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
 Lightning-F6,stores,station_2_3,"[0.0, 0.0, 0.0]",m,unsourced,,data/fleet.json#stations.2,机身中线
 Lightning-F6,stores,station_4_5,"[0.0, 0.0, 0.0]",m,unsourced,,data/fleet.json#stations.4,机身中线
-Mirage-2000-5,stores,default_loadout,none none mica mica mica mica,,unsourced,,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
+Mirage-2000-5,stores,default_loadout,magic2 magic2 mica mica mica mica,,fitted,https://air.mnd.gov.tw/tw/weapon/weapon_detail.aspx?cid=55&id=7,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 5。
 Mirage-2000-5,stores,station_0_1,"[-2.742, -1.054, 2.331]",m,unsourced,,data/fleet.json#stations.0,左侧坐标，右侧对称
 Mirage-2000-5,stores,station_2_3,"[-0.639, -1.119, -1.627]",m,unsourced,,data/fleet.json#stations.2,左侧坐标，右侧对称
 Mirage-2000-5,stores,station_4_5,"[-0.588, -1.038, 3.292]",m,unsourced,,data/fleet.json#stations.4,左侧坐标，右侧对称

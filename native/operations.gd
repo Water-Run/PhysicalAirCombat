@@ -43,6 +43,8 @@ const LIST:={
     "lock":["锁定目标","锁定","Set-TrackLock"],
     "mode":["航电主模式","主模式","Set-AvionicsMode","1 … 7"],
     "next_weapon":["切换挂载","挂载","Select-NextStore",""],
+    "next_type":["切换武器类型","武器类型","Select-NextWeaponType",""],
+    "default_weapon":["恢复默认武器","默认武器","Reset-WeaponSelection",""],
     "next_track":["切换航迹","航迹","Select-NextTrack",""],
     "cursor_x":["水平游标","水平游标","Set-CursorX","-1 … 1"],
     "cursor_y":["垂直游标","垂直游标","Set-CursorY","-1 … 1"],
@@ -57,7 +59,7 @@ const LIST:={
     "jettison_tanks":["仅抛副油箱","抛副油箱","Invoke-TankJettison",""],
     "eject":["请求弹射","弹射","Invoke-Ejection",""]}
 ## Physical controls whose id differs from the operation they send.
-const SENDS:={"store":"next_weapon","track":"next_track","suppress1":"extinguish","suppress2":"extinguish",
+const SENDS:={"store":"next_type","store_station":"next_weapon","track":"next_track","suppress1":"extinguish","suppress2":"extinguish",
     "trim_up":"trim","trim_down":"trim","reset_pitch":"trim","trim_l":"roll_trim","trim_r":"roll_trim","reset_roll":"roll_trim",
     "rudder_l":"yaw_trim","rudder_r":"yaw_trim","reset_yaw":"yaw_trim","vent_on":"vent","vent_off":"vent",
     "radar_off":"radar","unlock":"lock","afcs_off":"level","gear_up":"gear","gear_down":"gear"}

@@ -465,9 +465,9 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(app.selection.stations==[inboard,inboard,9,9,0,0],"Su-15TM training stations"):return
         if not _select(h.page.get_node("station_2"),0):return
     if mirage:
-        if not qa.ensure(fit.stations==[0,0,35,35,35,35],"MICA front and rear presets"):return
+        if not qa.ensure(fit.stations==[40,40,35,35,35,35],"MICA front and rear presets"):return
         if not _select(h.page.get_node("station_2"),0):return
-        if not qa.ensure(app.selection.stations==[0,0,0,0,35,35],"removing forward pair changed aft racks"):return
+        if not qa.ensure(app.selection.stations==[40,40,0,0,35,35],"removing forward pair changed aft racks"):return
         if not _select(h.page.get_node("station_2"),35):return
     if idf:
         if not qa.ensure(fit.stations==[0,0,0,0,29,29,30,30],"IDF preset"):return
@@ -492,7 +492,7 @@ func _fighter_route(ID:String)->void:
         for k in range(2,fit.options.size()):
             if not qa.ensure(fit.options[k].size()==1,"J-12 extra rack"):return
     elif finback:
-        if not qa.ensure(fit.stations==[12,12,12,12,0,0],"J-8I default rails"):return
+        if not qa.ensure(fit.stations==[43,43,43,43,0,0],"J-8I default rails"):return
         h.page.get_node("TankTab").pressed.emit()
         if not _select(h.page.get_node("CenterTank"),27):return
         h.page.get_node("ExternalFuelValue").value=75.

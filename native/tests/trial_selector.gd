@@ -179,7 +179,7 @@ func _manual(id:int)->void:
     root.add_child(page)
     page.size=Vector2(1050,840)
     var row:Dictionary=stores.entries[id]
-    page.setup(MANUAL.TYPES.find(id),[],false,{},[],[],row)
+    page.setup(MANUAL.TYPES.find(id),[],false,{},[],[],row,lib)
     var first:Array=page.sections[0]
     check(first[2].contains(row.family) and first[2].contains(STORES.source_note(row)),
         "handbook data "+str(id))
@@ -190,6 +190,58 @@ func _manual(id:int)->void:
     if id in [32,33,34]:
         page.show_section(page.titles.find("演示"))
         check(page.panel.has_node("ExhibitOrbit") and page.plate==null and not page.lab.enabled,"ground exhibit should only demonstrate geometry")
+    var tab:=page.titles.find("战斗部")
+    if not check(tab>1 and tab<page.titles.find("适用机型"),"missing payload display"):
+        page.free()
+        return
+    page.show_section(tab)
+    var panel:=page.payload_board
+    if not check(panel!=null and panel.record.get("ok",false) and not panel.shapes.is_empty(),"payload samples "+str(id)):
+        page.free()
+        return
+    var initial:=panel.record.duplicate(true)
+    if row.kind=="unknown":
+        check(panel.modes[0].disabled and panel.modes[1].disabled and initial.outcome=="inert","unverified burst")
+    else:
+        check(initial.outcome=="proximity" and initial.contactWorkJ==0. and initial.burstWorkJ>0.,"proximity "+str(id))
+        check(initial.has("arc")==(row.kind=="rod"),"displayed false rod ring")
+        check(initial.separated and initial.casing.size()==2 and page.cut_parts.size()==2,"unowned shell")
+        check(page.cut_parts[0].visible and page.cut_parts[1].visible and not page.specimen.visible,"whole body duplicated")
+        var left:float=initial.casing[0][3]
+        var right:float=initial.casing[1][3]
+        var z0:float=page.cut_parts[0].position.z
+        var z1:float=page.cut_parts[1].position.z
+        check(absf(z0*left+z1*right)<.0001 and z1>z0,"unbalanced exploded view")
+        page.expand_shell.pressed.emit()
+        check(absf(page.cut_parts[0].position.z)<absf(z0),"inspection gap did not close")
+        page.expand_shell.pressed.emit()
+        panel.clock_slider.value=.21
+        check(page.specimen.visible and not page.cut_parts[0].visible,"split before contact")
+        panel.clock_slider.value=.99
+        check(panel.elapsed_ms()>0. and not page.specimen.visible,"missing split after release")
+        panel.altitude.pressed.emit()
+        check(panel.record.airJ<initial.airJ and panel.record.sourceJ==initial.sourceJ,"altitude changed source")
+        panel.reset()
+        check(panel.record==initial,"altitude did not reset")
+        panel.modes[1].pressed.emit()
+        check(panel.record.outcome=="direct" and panel.record.contactWorkJ>0.,"direct mode")
+    panel.modes[2].pressed.emit()
+    check(panel.record.outcome=="inert" and panel.record.sourceJ==0.,"inert mode")
+    check(page.specimen.visible and not page.expand_shell.visible,"inert body left in pieces")
+    panel.move_to(Vector2(0.,12.))
+    check(panel.record.outcome=="miss" and panel.totals.is_empty(),"retained contacts after miss")
+    panel.reset()
+    check(panel.record==initial,"payload did not reset")
+    panel.toggle()
+    panel._process(.8)
+    panel.toggle()
+    var time:float=panel.state.phase
+    panel._process(1.)
+    check(time>0. and time==panel.state.phase,"payload not paused")
+    var saved:=page.save_reader()
+    page.show_section(0)
+    page.restore_reader(saved)
+    check(page.payload_board.state.phase==time and page.payload_board.state.paused,"payload history reset")
     page.free()
 
 func _run()->void:
@@ -199,7 +251,7 @@ func _run()->void:
     fields=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
     var info:Dictionary=JSON.parse_string(lib.exchange('{"op":"info"}'))
     var rows:Array=info.get("trialStores",[])
-    stores.install(rows)
+    stores.install(rows,info.guns)
     if not check(not stores.entries.is_empty(),"native catalogue unavailable"):
         lib.close()
         quit(2)
@@ -259,7 +311,36 @@ func _run()->void:
         "gun trial depends on missile catalogue")
     page.free()
     for id in stores.entries:_manual(id)
+    _gun_tapes()
     await process_frame
     lib.close()
     print("Trial selector ",stores.entries.size()," records, ",checks," checks, ",failed," failures")
     quit(0 if failed==0 else 1)
+
+func _gun_tapes()->void:
+    for g in [0,3,5,9,16]:
+        var config:={"aircraft":"B737-800","sandbox":2,"testGun":g,"testRoundCount":3,"testRelative":325.,"testRange":60.}
+        if g>0:config["testGunAir"]=g==5
+        if g==9:config["testRoundKind"]=2
+        if g==16:config["testRoundKind"]=0
+        var saved:=stores.snapshot(config)
+        var trace:=TAPE.new()
+        if not check(trace.begin(config,"gun-check",false,"user://trial-selector","",480,saved),"gun tape"):continue
+        var raw:String=lib.exchange(JSON.stringify({"op":"start","config":config,"archive":true}))
+        var first:Dictionary=JSON.parse_string(raw)
+        trace.capture(first,raw,lib,{"op":"start","config":config})
+        trace.finish()
+        var viewer:=TAPE.new()
+        if not check(viewer.load_index(trace.template+".acr"),"read gun tape"):continue
+        check(viewer.header.get("trialGun",{}).get("gun")==g,"lost gun identity")
+        check(STORES.replay_note(viewer.header).contains(saved.name),"gun label not recorded")
+        check(viewer.rerun_config().testGun==g and viewer.result(0).frame.objects==first.objects,"gun rerun")
+        check(viewer.rerun_config().get("testGunAir")==config.get("testGunAir") and
+              first.objects[0].airDrag==(g==5),"air motion changed on gun rerun")
+        check(STORES.replay_note({"config":config})=="","filled absent gun from current catalogue")
+        check(viewer.rerun_config().testRoundKind==first.objects[0].roundKind,"lost ammunition on rerun")
+        check(STORES.replay_note(viewer.header).contains(STORES.round_name(int(first.objects[0].roundKind))),"missing round label")
+        viewer.header.config.erase("testRoundKind")
+        viewer.header.trialGun.erase("roundKind")
+        check(viewer.rerun_config().testRoundKind==1,"legacy input changed projectile")
+        viewer.finish()

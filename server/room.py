@@ -18,7 +18,7 @@ from host import Simulator, Rejected
 ROLES = ("pilot", "agent", "watch", "brain", "director")
 # Same vocabulary as AircraftSlot::command. tests/test_operations.py compares them.
 BUTTONS = frozenset(("power", "start", *(f"engine{n}" for n in range(1, 11)), "parking", "gear", "flaps",
-    "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
+    "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon", "next_type", "default_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "eject_hold", "canopy",
     "flare", "chaff", "home", "waypoint", "jettison", "jettison_tanks", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights",
     "wipers", "window_heat", "augmentation"))

@@ -19,7 +19,7 @@ const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","oppo
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect","testRunIn","trialPreset",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
-    "testAlong","testFinalDistanceM","testTouchdown","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
+    "testAlong","testFinalDistanceM","testTouchdown","testGun","testRoundKind","testGunAir","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess
@@ -100,7 +100,9 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         "stream":"server" if remote else "physics","platform":OS.get_name(),
         "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
     # Optional readout is kept outside the numerical rerun configuration.
-    if not trial_store.is_empty() and trial_store.get("id",-1)==safe.get("testWeapon",0):
+    if safe.get("sandbox",0)==2 and trial_store.get("gun",-1)==safe.get("testGun",0):
+        header.trialGun=trial_store.duplicate(true)
+    elif not trial_store.is_empty() and trial_store.get("id",-1)==safe.get("testWeapon",0):
         header.trialStore=trial_store.duplicate(true)
     file.store_32(MAGIC)
     file.store_pascal_string(JSON.stringify(header))
@@ -177,8 +179,17 @@ static func _number(value:Variant)->bool:
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","livery","opponentLoadout","reliability","centerTank",
-            "assistLevel","wearMode","day","sandbox","trialPreset","testWeapon","testRoundCount","testDirection"]:
+            "assistLevel","wearMode","day","sandbox","trialPreset","testWeapon","testGun","testRoundKind","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
+    if config.get("sandbox",0)==2 and not config.get("testRoundKind",0):
+        # Old trials only had the solid path. Preserve their behaviour
+        # when rerun even if the current feed has a different default.
+        var row:Variant=header.get("trialGun")
+        if row is Dictionary and row.get("gun",-1)==config.get("testGun",0):
+            var kind:Variant=row.get("roundKind",1)
+            if (kind is float or kind is int) and kind>=1 and kind<=3 and int(kind)==kind:
+                config.testRoundKind=int(kind)
+        elif not config.has("testRoundKind"):config.testRoundKind=1
     if config.get("participants") is Array:
         config.participants=preload("res://mission_roster.gd").restore_rows(config.participants)
     config["physicsHz"]=int(header.hz)

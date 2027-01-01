@@ -7,11 +7,13 @@
 #include <aircombat/wing_wake.hpp>
 #include <aircombat/windscreen.hpp>
 #include <aircombat/motion.hpp>
+#include <aircombat/receiver.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
 #include <aircombat/instruments.hpp>
 #include <aircombat/jack.hpp>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace aircombat {
@@ -32,13 +34,32 @@ enum class Intent { automatic, join, follow, patrol, observe, evade, return_home
 enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2, pl5e, pl8, r27t,
     aim120, eagle_tank, fulcrum_tank, tiger_tank, freedom_tank, j7_belly, j7_wing, j12_tank,
     j10_belly, j10_wing, pl12, j8_belly, idf_tank, tc1, tc2, aim9p4, hq9, patriot2, s300, mica,
-    red_top_training, count };
-static_assert(int(Weapon::s300)==34 && int(Weapon::mica)==35 && int(Weapon::red_top_training)==36);
+    red_top_training, aim120b, aim120c5, mica_ir, magic2, aim9x, aim7f, pl2b, count };
+static_assert(int(Weapon::aim120)==16 && int(Weapon::s300)==34 && int(Weapon::mica)==35 && int(Weapon::red_top_training)==36);
+static_assert(int(Weapon::aim120b)==37 && int(Weapon::aim120c5)==38 && int(Weapon::mica_ir)==39 && int(Weapon::magic2)==40 && int(Weapon::aim9x)==41);
+static_assert(int(Weapon::aim7f)==42 && int(Weapon::pl2b)==43);
 constexpr bool ground_exhibit(Weapon w){
     return w==Weapon::hq9 || w==Weapon::patriot2 || w==Weapon::s300;
 }
+enum class Receiver { none, thermal, imaging, reflected, active };
+constexpr Receiver receiver(Weapon w){
+    switch(w){
+    case Weapon::aim7:case Weapon::aim7f:case Weapon::r27:return Receiver::reflected;
+    case Weapon::aim120:case Weapon::aim120b:case Weapon::aim120c5:
+    case Weapon::pl12:case Weapon::tc2:case Weapon::mica:return Receiver::active;
+    case Weapon::mica_ir:case Weapon::aim9x:return Receiver::imaging;
+    case Weapon::aim9b:case Weapon::aim9l:case Weapon::aim9m:case Weapon::aim9p4:
+    case Weapon::r3s:case Weapon::r60:case Weapon::r73:case Weapon::r27t:
+    case Weapon::pl2:case Weapon::pl2b:case Weapon::pl5e:case Weapon::pl8:case Weapon::tc1:case Weapon::magic2:
+        return Receiver::thermal;
+    default:return Receiver::none;
+    }
+}
 constexpr bool radio_store(Weapon w){
-    return w==Weapon::aim7 || w==Weapon::r27 || w==Weapon::aim120 || w==Weapon::pl12 || w==Weapon::tc2 || w==Weapon::mica;
+    return receiver(w)==Receiver::active || receiver(w)==Receiver::reflected;
+}
+constexpr bool infrared(Weapon w){
+    return receiver(w)==Receiver::thermal || receiver(w)==Receiver::imaging;
 }
 // Variant metadata shared by live stores, the trial editor and its solver.
 // A zero mass denotes unpublished or conflicting data, never an inert round.
@@ -51,6 +72,56 @@ struct Payload {
     std::string_view source;
 };
 const Payload* payload(Weapon model);
+// Forward guns only. A feed owns one magazine and a mechanical cycle.
+// Type zero retains the generic round in older independent trials.
+// Zero is a request for the catalogue setting. Events retain the
+// resolved value even when a later build changes its catalogue.
+enum class RoundKind { standard, solid, fragment, incendiary };
+struct GunType {
+    std::string_view label;
+    int bore_mm,rpm;
+    double projectile_kg,speed_mps;
+    RoundKind kind=RoundKind::solid;
+    int barrels=1;
+    RoundKind resolve(RoundKind requested)const{
+        return requested==RoundKind::standard?kind:requested;
+    }
+};
+const GunType& gun_type(int);
+struct GunFeed {
+    int type=0,rounds=0;
+    double cycling_s=0.;
+    Vec muzzle{};
+    int support=Keel;
+    Vec half_spacing{};
+    std::string_view installed_name{};
+    bool connected=true;
+    // One magazine clock for the entire mechanism. Rotating groups
+    // index a new tube at the same aperture. A fixed pair alternates.
+    int barrel=0;
+    std::array<double,7> retained{};
+    Vec lip()const{return muzzle+half_spacing*(barrel==0?-1.:1.);}
+    std::string_view label()const{return installed_name.empty()?gun_type(type).label:installed_name;}
+    // Retained heat over the local cooling bath. The old generic feed
+    // provides the simulation scale; no gun temperature is inferred.
+    double heat_j=0.,input_j=0.,released_j=0.,cooling_rate=0.;
+    static constexpr double scale_j=.5*.102*641.*641.*.06/.012;
+    double active_heat()const{return gun_type(type).barrels==1?heat_j:retained[barrel];}
+    double level()const;
+    void cool(double density,double speed,double dt);
+    double ready_time(double dt)const;
+    void cycle(double offset_to_end);
+    void discharge(double dt,double at);
+};
+struct FeedEvent {int slot;double time;};
+FeedEvent next_feed(const std::array<GunFeed,4>&,double dt);
+void advance_feeds(std::array<GunFeed,4>&,double dt);
+struct GunMount {
+    std::string_view aircraft;
+    std::array<GunFeed,4> feeds;
+};
+int gun_type_count();
+const GunMount& gun_mount(std::string_view);
 constexpr Weapon default_trial(PayloadKind kind){
     return kind==PayloadKind::rod ? Weapon::r27 : Weapon::aim9b;
 }
@@ -107,6 +178,9 @@ struct TestConditions {
     // Fixed mass for matched collision trials. Absent: use the mission
     // fraction of the peer's own usable fuel, as in existing recordings.
     std::optional<double> peer_fuel_kg{};
+    int gun=0;
+    RoundKind round_kind=RoundKind::standard;
+    bool gun_air=false; // Historical material fixtures used a free-fall reference.
 
     // Both the editor and World consume this relative pose in metres.
     // Coordinates are runway aligned, with -Z pointing along the runway.
@@ -200,6 +274,7 @@ Departure departure(const Mission&,Terrain&,Scenery* scene=nullptr);
 struct ReceivedWork {
     int part;
     double work, opening;
+    double direct_j=0.,path_m=0.,heat_j=0.;
 };
 
 struct ResonatorSample {
@@ -209,6 +284,29 @@ struct ResonatorSample {
     double liquid_kg=0.,aperture_m2=0.;
 };
 
+// A sparse receipt from a real material pass. The renderer uses this
+// pose even if the aircraft has moved or the part has separated since.
+struct RoundContact {
+    // Only cylindrical airframe sections use the paint shader's radial
+    // projection. Other surfaces use the actual world-space contact.
+    struct Facing {int part=-1;Vec rest{},axis{};};
+    Facing near_sheet{},far_sheet{};
+    Vec normal{},travel{},carrier{},back{};
+    double near_j=0.,far_j=0.,delay_s=0.;
+    double air_j=0.,wind_j=0.,distance_m=0.;
+    // Work in the projectile is separate from work in the receiver.
+    // Only a ruptured round has a reserve, a drift and a thermal ledger.
+    double shell_j=0.,carry_j=0.,recoil_j=0.,reserve_j=0.,thermal_j=0.,heat_j=0.;
+    Vec release{};
+    double release_s=0.;
+    struct Glint {
+        Facing sheet{};
+        Vec offset{},axis{};
+        double delay_s=0.,work=0.,heat=0.,diameter_mm=0.;
+        bool outward=false;
+    };
+    std::vector<Glint> glints;
+};
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
     std::string name;
@@ -230,7 +328,30 @@ struct FlightEvent {
     double sliding_j=0.,friction_heat_j=0.,wear_j=0.;
     int contact_until=-1;
     unsigned contact_patches=0;
-    void account(int receiver_part,double joules,double opening);
+    int gun=0;
+    RoundKind ammunition=RoundKind::standard;
+    int article_serial=0,other_serial=0,store_plate=0,feed=-1;
+    int barrel=-1;
+    Weapon struck=Weapon::none;
+    std::shared_ptr<const RoundContact> metal{};
+    double burst_work_j=0.;
+    double case_j=0.,cloud_kg=0.,air_j=0.,escaped_j=0.,propagation_s=0.;
+    Vec to_surface{};
+    double kinetic_j=0.,remaining_j=0.;
+    void account(int receiver_part,double joules,double opening,double direct_m=0.,double heat_j=0.);
+};
+
+// Stored work follows the article across the release joint.
+struct StoreDamage {
+    std::array<double,3> strain{};
+    double split_z=0.,separation_j=0.;
+    enum Part {receiver,controller,battery,load,motor,count};
+    std::array<double,count> loss{};
+    double fin_j=0.,work_j=0.;
+    bool broken()const{return strain[0]>=1. || strain[1]>=1. || strain[2]>=1.;}
+    bool disconnected()const{return loss[receiver]>=1. || loss[controller]>=1. || loss[battery]>=1.;}
+    static double capacity(Weapon,const SectionMaterial&,int band);
+    void deform(Weapon,const SectionMaterial&,Vec point,double work,int band);
 };
 
 struct Station {
@@ -238,13 +359,20 @@ struct Station {
     Rack state=Rack::empty;
     int side=0;
     double phase=0;
+    double preparation=0.;
+    DetectorState detector{};
     double weight_kg=0;
     Vec location;
     double fuel_kg=0.,capacity_kg=0.,transfer_kg_s=0.,leak_kg_s=0.;
     TankWall wall{};
+    // Localised accumulated plastic work on the three tapered store cells.
+    // A failed cross section is released separately from its rail.
+    StoreDamage damage{};
+    bool broken() const {return damage.broken();}
+    void dent_store(const Airframe&,int station,Vec point,double work,int band);
     bool attached() const {return state==Rack::loaded || state==Rack::opening;}
     bool tank() const {return capacity_kg>0.;}
-    bool selectable() const {return attached() && !tank() && store!=Weapon::red_top_training;}
+    bool selectable() const {return attached() && !tank() && !broken() && store!=Weapon::red_top_training;}
     double drag_area(const Airframe&) const;
     void dent(Vec local,double joules);
 };
@@ -265,6 +393,10 @@ struct Avionics {
     double sensor_cooling=0.;
     bool radar=false, lock_request=false, locked=false, armed=false, trigger=false, cannon=false;
     int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
+    int initial_rack=-1;
+    int supported=-1; // First-hand carrier illumination survives a selector change.
+    Weapon initial_store=Weapon::none;
+    bool in_view=false;
     double scan=0,irst_angle=0,quality=0,seek_time=0,heat_signal=0,release_wait=0,gun_heat=0;
     double cursor_x=0,cursor_y=0;
     double seeker_azimuth=0, seeker_elevation=0, sight_azimuth=0,sight_elevation=0;
@@ -272,15 +404,25 @@ struct Avionics {
     Seeker seeker=Seeker::safe;
     std::vector<Contact> contacts;
     std::array<Station,max_stations> mounts;
+    std::array<GunFeed,4> feeds{};
     static bool accepts(const Airframe&,int station,Weapon);
     static double weight_of(Weapon);
     static Vec envelope(Weapon);
+    static double nose(Weapon);
+    static double axial_offset(Weapon);
+    static double body_radius(Weapon);
     Weapon selected_weapon() const;
     static int gun_capacity(const Airframe&);
     // Empty means that this trigger could be accepted in the current tick.
     std::string_view inhibit(bool powered,bool on_ground,bool gun_trigger) const;
     const Contact* target() const;
     void cycle_weapon();
+    void cycle_type();
+    void default_weapon();
+    void after_release(Weapon prior);
+    void prepare_stations(bool powered);
+    void select_station(int index);
+    std::string_view tracking_reason() const;
     void cycle_track();
     void set_loadout(const Mission&, const Airframe&);
     std::array<double,2> weight() const;
@@ -491,7 +633,7 @@ struct AircraftSlot {
     }
     void steer(const Mission& mission,Terrain& atlas);
     void enter_wreck(End why);
-    void absorb(int part,Vec point,Vec local_normal,double joules);
+    void absorb(int part,Vec point,Vec local_normal,double joules,int store_band=-2);
     // Loose material that a fresh opening lets into an occupied section.
     void enter_cabin(const ContactSample& hit);
     void ground_load(int part,const Patch&,Vec local_impulse);
@@ -558,6 +700,7 @@ struct Debris {
     void advance_spray(double air,double density,double speed,bool submerged);
     Weapon store=Weapon::none;
     int station=-1;
+    double store_lo=0.,store_hi=0.; // clipped segment in the baked model
     TankWall wall{};
     Vec tank_center{};
     double leak_kg_s=0.;
@@ -573,6 +716,26 @@ struct Debris {
     FragmentSet erode(Motion& body,Vec point,Vec normal,double work,bool water);
 };
 
+// Provenance of a sample, not a flight mode. An interrupted sample has
+// no coordinates or strength. Older tapes simply lack these fields.
+enum class SignalSource { none, external, echo, heat, imager, link, decoy };
+enum class SignalGap { none, power, cue, illumination, view, terrain, contrast, aperture };
+struct StoreSignal {
+    SignalSource source=SignalSource::none;
+    Vec offset{},velocity{};
+    double strength=0.;
+    SignalGap gap=SignalGap::none;
+    const char* name() const;
+    const char* cause() const;
+};
+struct StoreMotor {
+    // Burn progress only advances while the motor consumes inventory.
+    double elapsed=0.,impulse_ns=0.;
+    // Sensible energy relative to 15 C, heat received and heat rejected.
+    double wall_j=0.,supplied_j=0.,shed_j=0.;
+    static double capacity(Weapon);
+    double temperature(Weapon)const;
+};
 struct Effector {
     int serial,owner,target;
     Weapon type;
@@ -594,6 +757,30 @@ struct Effector {
     // Display telemetry derived after the world step. No feedback into flight.
     double load_g=-1.;
     bool tracking_sample=false;
+    StoreSignal sample{};
+    double thrust_n=0.;
+    // Roll datum transported with the trajectory. In aircraft axes only
+    // after embedding. A zero vector denotes no recorded orientation.
+    Vec up{};
+    int gun=0;
+    double born_fraction=0.;
+    DetectorState detector{};
+    int crossed=-1; // Last material traversal already settled on this trajectory.
+    StoreDamage damage{};
+    StoreMotor drive{};
+    int rail=-1;
+    Vec free_axis{},spin{};
+    int crossed_store=-1;
+    double drag_j=0.,wind_j=0.,path_m=0.;
+    RoundKind ammunition=RoundKind::standard;
+    double shell_work_j=0.;
+    int feed=-1,barrel=-1;
+    RoundKind round_kind()const{return gun_type(gun).resolve(ammunition);}
+    Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
+    bool offline()const{return fault==1 || damage.disconnected();}
+    bool stopped_motor()const{return fault==2 || damage.loss[StoreDamage::motor]>=1.;}
+    bool inert_load()const{return fault==3 || damage.loss[StoreDamage::load]>=1.;}
+    double mass_kg() const;
     const char* observation() const;
 };
 
@@ -702,12 +889,16 @@ private:
     void finish_wreck(AircraftSlot&,double fraction);
     void update_wreckage(unsigned previous_serial);
     void separate(AircraftSlot&,double fraction=0.);
+    void separate_stores(AircraftSlot&,double fraction);
+    void fracture_store(AircraftSlot&,int,Geo center,Vec velocity,Vec attitude,double fraction);
     void trigger_escape(AircraftSlot&,bool held=false);
     void advance_escape(AircraftSlot&);
     void sense(AircraftSlot&);
     void decide(AircraftSlot&);
     void avionics(AircraftSlot&);
     void fire(AircraftSlot&);
+    void fly_object(Effector&,double dt,bool preview=false);
+    void store_crossings(std::vector<std::vector<SkinCell>>& posed);
     void update_objects();
     void update_objectives();
     void contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers*);

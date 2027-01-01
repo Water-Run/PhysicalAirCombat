@@ -228,8 +228,36 @@ const EQUIPMENT:={
         ["1991 年 · 进入机队","1991 · Entry into service"],
         ["美国空军把首次部署时间列为 1991 年 9 月。最初的用户中包括 F‑15 机队。从麻雀过渡到 AMRAAM 也需要飞机上的电子设备和维护体系随之更新。","The US Air Force records initial deployment in September 1991. The F-15 fleet was among the early users. The move from Sparrow to AMRAAM also required changes to aircraft electronics and servicing arrangements."],
         ["从早期批次到型号家族","From early batches to a family"],
-        ["A、B 早期型采用相同的未截尖大弹翼布局，C 系列起改为截尖翼。本模拟器把编码 16 标为 AIM‑120A 参照构型：主图是 AIM‑120A 馆藏照，三维展品却沿用通用训练骨架的拟合尺寸（比公开 3.66 m 弹长略短），质量、战斗部与导引也未按某一实物批次实装。","Early A and B variants share the same unclipped wing planform, whereas the C series introduced clipped fins. The simulator labels store code 16 with the AIM-120A external reference: its main photo is an AIM-120A museum example, while the 3D exhibit still uses fitted dimensions of the shared training skeleton (shorter than the published 3.66 m length). Mass, warhead and guidance are not modelled to a specific production batch."],
-        "USAF · AIM-120 AMRAAM"],
+        ["A 型与 B 型的中翼和尾翼都保持原有展长，区别主要在电子设备。C 型从两组翼面削去了翼尖。对照同一比例的机尾，可以看到这个家族怎样适应更狭窄的内部弹舱。","The original wing and tail spans continued on the B. Its main changes were electronic. Look at the rear of a C model to see how clipping both sets of fins made room in a tighter internal bay."],
+        "USAF · AIM-120 AMRAAM / Andreas Parsch · AIM-120"],
+    "store-42":[
+        ["AIM‑7F 是麻雀家族的半主动雷达型。白色弹身上的中翼比尾翼更宽，在早期 F‑15 的发射照片中很显眼。","The AIM-7F is a semi-active radar member of the Sparrow family. Its wider mid-body wings and smaller tail fins stand out against the white body in an early F-15 launch photograph."],
+        ["1975 年 · 空中试验","1975 · Flight trial"],
+        ["美国海军资料中的一架 F‑15 正在发射 F 型。照片上的飞机早于 F‑15C 服役，可以用来观察弹体轮廓。","A US Navy record shows an F-15 launching an F model. The image predates the F-15C in service and documents the outline of the missile."],
+        ["1976 年 · 进入机队","1976 · Entry into service"],
+        ["F 型在 1976 年进入美国空军装备序列。后续 M 型换用不同的电子设备和战斗部。手册分别列出两型，早期飞行计划中的编号 6 仍指 M 型。","The F entered the US Air Force inventory in 1976. Its M successor had different electronics and a different warhead. The handbook lists both versions. Identifier 6 in older flight plans still means the M model."],
+        "USAF · AIM-7 Sparrow / Andreas Parsch · AIM-7F"],
+    "store-43":[
+        ["霹雳二乙是早期霹雳二型的改进型。青岛的展品保留了中文型号标记，可和较早的红外型对照。","PL-2B was a later development of the early PL-2. The Qingdao exhibit retains a Chinese designation for comparison with the earlier infrared model."],
+        ["1981 年 · 乙型定型","1981 · Type approval"],
+        ["1981 年 12 月，改进型通过设计定型，定名霹雳二乙。公开资料中的 PL‑2B 和馆藏标记中的“乙”对应同一改型。","In December 1981 the revised design was approved as the second variant. PL-2B in English-language references corresponds to the Chinese suffix on the museum article."],
+        ["歼‑8I 的挂架","J-8I stations"],
+        ["歼‑8I 的代表构型采用四枚乙型。歼‑12 的试飞年代更早，手册保留的是早期型的推定装配，尚无该机试射的确证。","The representative J-8I carries four PL-2B stores. The J-12 trials took place earlier. Its inferred fit retains the early model, with no confirmed firing from the aircraft."],
+        "PLA Naval Museum · Qingdao / PL-2B · 1981"],
+    "store-37":[
+        ["AIM‑120B 在 A 型弹体里换入了新一代数字处理设备。照片中宽大的尾翼可以把它与后来的 C 型区分开，却不足以区分 A、B 两型。","The AIM-120B put a new generation of digital electronics inside the original airframe. Its large fins distinguish it from a C model, although the silhouette alone cannot distinguish A from B."],
+        ["1994 年 · 首批交付","1994 · First deliveries"],
+        ["B 型在 1994 年末开始交付。可重新编程的存储器让软件升级更方便。机体外面的发动机段与控制面仍保留早期轮廓。","Deliveries began in late 1994. Reprogrammable memory simplified software updates. The motor section and control surfaces retained the earlier external outline."],
+        ["在鹰式机腹下辨认挂位","Looking under an Eagle"],
+        ["照片中靠近两条进气道的是四枚 B 型。机翼下面成对排列的是响尾蛇。这里记录了当时的一种搭配，模拟器的标准制空则采用稍后的 C‑5。","Four B models sit beside the air intakes in this photograph. The paired stores under the wings are Sidewinders. The simulator’s standard patrol represents a later fit with the C-5."],
+        "U.S. Air Force · F‑15C / Andreas Parsch · AIM‑120B"],
+    "store-38":[
+        ["AIM‑120C‑5 属于 AMRAAM 的截尖翼系列。与 A、B 型并排看，弹长没有变化，尾翼外缘却明显收窄。","The AIM-120C-5 belongs to the clipped-fin AMRAAM series. The body retains the length of the A and B while the span across the tail is noticeably smaller."],
+        ["1996 年 · 截尖翼","1996 · Clipped fins"],
+        ["设计团队为适应新战斗机的内埋弹舱，缩短了中翼和尾翼。C 型也继续挂在 F‑15C 等飞机的外部挂架上。","Fitting a new generation of internal weapon bays called for shorter wings and fins. The C series also flew on external racks on the F-15C and other aircraft."],
+        ["2000 年 · C‑5 开始交付","2000 · C-5 deliveries begin"],
+        ["C‑5 缩短了控制舱，给动力段留出更多空间。图中的美国空军 F‑15C 在 2003 年演习中发射 C 型。照片没有记录更细的批次，游戏选用 C‑5 代表这一时期。","A shorter control section left room for a larger motor. The 2003 exercise photograph shows a US Air Force F-15C firing a C model. Its exact lot is unknown. The simulation represents this period with a C-5."],
+        "U.S. Air Force · 030515-F-7709A-003 / Andreas Parsch · AIM‑120C‑5"],
     "store-26":[
         ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
         ["航电系统的转变","A changing avionics suite"],
@@ -262,9 +290,30 @@ const EQUIPMENT:={
         ["法国的 MICA 空对空导弹用于幻影 2000‑5 等战斗机，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
         ["幻影 2000 的改进","Modernising the Mirage 2000"],
         ["法国在发展幻影 2000‑5 时更新了机载雷达、显示设备和挂载组合。MICA 与这批飞机同期进入机队，后来又扩展到阵风等飞机。","Development of the Mirage 2000-5 brought changes to radar, displays and aircraft stores. MICA entered service with this generation and was subsequently adopted on aircraft including the Rafale."],
-        ["展品对应的批次","The exhibit"],
-        ["手册选用与幻影 2000‑5EI 相关的雷达型训练展示件。机腹的前后挂位随各自所属的机身段运动，展示件的质量也参与模拟器的重量分配。","The exhibit represents a radar training store associated with the Mirage 2000-5EI. The forward and rear stations follow separate fuselage sections and the store contributes to the aircraft’s simulated mass distribution."],
-        "MBDA · MICA / Mirage 2000-5"],
+        ["1997 年 · 幻影 2000‑5EI","1997 · Mirage 2000-5EI"],
+        ["交付台湾的幻影在机腹前后布置了四个挂位。雷达型有白色整流罩，接近目标时用弹上雷达接收回波。法国资料常写 EM，厂商英文资料写 RF。","Taiwan’s Mirage has two pairs of fuselage stations. The white radome houses a radar for the final part of flight. This variant is called EM in French and RF in the manufacturer’s English material."],
+        "MBDA · MICA 2022 / 空军 · M2000‑5"],
+    "store-39":[
+        ["米卡 IR 与雷达型共用弹体，前端改装成像红外探测器。翼尖照片上的 MICA/IR 标识给出了明确的分型。","MICA IR shares the radar version’s airframe but carries an imaging infrared seeker. The MICA/IR marking identifies the wingtip exhibit in the photograph."],
+        ["从光点到图像","From a spot to an image"],
+        ["早期红外弹通过旋转盘改变光线的通断。成像探测器同时接收视野内许多方向的辐射，图像里可以分辨多处热源。厂商说明列出两个红外波段，展台只演示单幅亮度分布。","Early detectors used a spinning mask to modulate light. An array can see heat arriving from many directions at once. MBDA describes two infrared bands. The exhibit illustrates a single brightness field."],
+        ["照片中的阵风 M","The Rafale M in the photograph"],
+        ["这两张照片拍的是法国海军阵风的翼尖展品。现有资料不足以确认台湾幻影装备这一型。可在展台和独立来弹试验中查看。","The photographs show a display round on a French naval Rafale. Carriage on Taiwan’s Mirage remains unconfirmed, so the simulator offers this variant in the gallery and independent trials."],
+        "MBDA · MICA 2022 / David Monniaux · MICA P1220881, P1220883"],
+    "store-41":[
+        ["AIM‑9X 沿用响尾蛇的名称和部分组件，却把外形和光学头都改了。对照 M 型，后翼小了许多，尾端也没有同样的滚转稳定装置。","The AIM-9X kept the Sidewinder name and some components but introduced a different airframe and optical head. Compared with an M model, it has smaller fins and lacks the same rollerons."],
+        ["2002 年 · 在鹰式上试验","2002 · Flight evaluation"],
+        ["照片中，早期 X 型装在 F‑15C 左翼的内侧导轨上。机身下方还能看见一座空的发射架，两处安装方式不同。","The early X in this photograph sits on the inboard rail of the left wing pylon of an F-15C. The empty launcher under the fuselage shows a different mounting arrangement."],
+        ["2003 年 · 进入机队","2003 · Entry into service"],
+        ["首批 X 型在 2003 年 11 月形成初始作战能力。手册收录这一代，后来的 Block II 单列在装备清单中。成像原理可在演示页观察。","The original X entered operational service in November 2003. This exhibit represents that generation. Block II is listed separately in the service register. The demonstration illustrates imaging."],
+        "U.S. Navy · AIM-9X / Air & Space Forces · AIM-9"],
+    "store-40":[
+        ["魔术二型是法国马特拉研制的近距红外空空导弹。头部后方有两排距离很近的小翼，尾部是四片较大的后掠翼。","Magic II is a short-range infrared missile developed by Matra in France. Two closely spaced rows of foreplanes sit behind the nose, with four larger swept fins at the rear."],
+        ["从幻影 F1 到幻影 2000","From the Mirage F1 to the Mirage 2000"],
+        ["马特拉在 1968 年开始研制 R550。第二代在 1980 年代投入使用，采用更新的红外探测器。保留下来的双排前翼是辨认这个家族的线索。","Matra began work on the R550 in 1968. A second generation with a revised infrared detector entered service in the 1980s. The distinctive paired foreplanes remained."],
+        ["2046 号的左翼","The port wing of aircraft 2046"],
+        ["2012 年的近照里，惰性展示弹沿着左翼发射架安装。它与机腹下的米卡分占不同的位置。对照另一张空中照片，可以辨认光学头罩和前后翼。","A 2012 close-up shows an inert round beneath the port wing of aircraft 2046. The MICA occupies separate fuselage stations. The second photograph gives an airborne view of the optical nose and fins."],
+        "Forecast International · R.550 Magic / 空军 · M2000‑5"],
     "store-36":[
         ["“红顶”是英国在“火光”基础上发展的红外空对空导弹。它与英国电气闪电的关系尤为密切。闪电把左右各一件大型挂载安置在座舱后下方的机身两侧，机翼下方留给起落架机构。","Red Top was a British infrared air-to-air missile developed from Firestreak. It was closely associated with the English Electric Lightning, which carried one on either side of the forward fuselage below and behind the cockpit."],
         ["1966 年 · 与闪电 F.3 一同服役","1966 · Into service on the F.3"],
@@ -313,6 +362,9 @@ static var ITEMS:Dictionary=EQUIPMENT.merged(TANKS.data)
 static func _text(pair:Array,language:String)->String:
     if language=="zh_CN":return pair[0]
     if language=="zh_TW":return SCRIPT.convert(pair[0],language)
+    const CATALOG=preload("res://ui_catalog.gd")
+    var column:=CATALOG.LANGUAGES.find(language)
+    if column>0 and CATALOG.WORDS.has(pair[0]):return CATALOG.WORDS[pair[0]][column]
     return pair[1]
 
 static func intro(key:String,language:String,fallback:String)->String:

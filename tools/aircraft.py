@@ -13,6 +13,8 @@ import fuel_tanks
 import equipment_mounts
 import cabin_volume
 import wing_cells
+import guns
+import store_history
 import gear as landing_gear
 import shaft_power
 from collections import defaultdict
@@ -141,7 +143,9 @@ def racks(name, a):
         "F-20": [[2.537,-.690,.963],[4.175,-.176,1.291]],
         "MiG-29A": [[2.876,-.527,.498],[3.867,-.419,1.207]],
         "F-5A": [[2.306,-.539,.677],[3.974,-.191,.761]],
-        "F-5E": [[2.25,-.535,.813],[4.201,-.142,1.022]],
+        # The inboard suspension centre stays on the root side of the
+        # 2.339 m rib. The door bulge sweeps out to 2.184 m below it.
+        "F-5E": [[2.33,-.45,.813],[4.201,-.142,1.022]],
         "F-15C": [[2.845,-.638,.23],[3.538,-.443,.796]],
         "J-7G": [[1.873,-.382,.489],[3.139,-.338,1.669]],
         "J-12": [[1.978,-.645,.903],[.337*scale,-.38,1.13]],
@@ -168,8 +172,11 @@ def racks(name, a):
         # outer corner of the nacelle.
         rows[0]=[2.871,-.24,-1.35]
         rows[1]=[3.537,-.24,-1.35]
-        rows[2]=[1.765,-.785,1.63]
-        rows.append([1.765,-.785,-2.15])
+        # Keep the two pairs collinear. At the door's largest excursion
+        # the inner tip of the fitted Sparrow tail must clear the front leaf.
+        corner=1.89
+        rows[2]=[corner,-.785,1.63]
+        rows.append([corner,-.785,-2.15])
     result = [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
     if name=="F-CK-1A":
         # The two belly rails are fore and aft, not a lateral pair.
@@ -830,6 +837,8 @@ def generate():
             mount=equipment_mounts.cpp(mounts[model][key],val) if model in mounts else ""
             kit.append(f'    {{"{model}", "{key}", {part}, {fmt(center)}, {fmt(half)}{mount}}},')
     yield ROOT/"src/aircraft/installations.inc","\n".join(kit)+"\n"
+    yield ROOT/"src/aircraft/guns.inc", guns.generate(DATA)
+    yield ROOT/"native/handbook/armament.json", store_history.generate(ROOT)
 
     runways = json.loads((DATA / "airfields.json").read_text("utf-8"))
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Generated from data/airfields.json"]

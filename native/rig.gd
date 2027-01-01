@@ -29,20 +29,28 @@ const HARDWARE:=["gear swing","strut door","oleo","upright fork","wheel","bogie 
     "station","dry adapter","tank adapter","tank latch","crew member","seated crew","ejection seat",
     "pilot tub","crew compartment","pressure tub","antenna","antenna drive","radar"]
 
-static func component(number:int)->Node3D:
+static var round_meshes:Dictionary={}
+static var shot_light:ShaderMaterial
+
+static func component(number:int,bore_mm:=24.)->Node3D:
     if number==1:
         var round_:=Node3D.new()
         var body:=MeshInstance3D.new()
-        var slug:=CapsuleMesh.new()
-        slug.radius=.012
-        slug.height=.08
-        slug.radial_segments=12
-        slug.rings=3
-        var coat:=StandardMaterial3D.new()
-        coat.albedo_color=Color("a17853")
-        coat.metallic=.67
-        slug.material=coat
-        body.mesh=slug
+        # Instances have their own transform and diagnostic override.
+        # The immutable mesh is shared by the whole feed, including on seek.
+        var diameter:=clampf(bore_mm,10.,40.)
+        if not round_meshes.has(diameter):
+            var slug:=CapsuleMesh.new()
+            slug.radius=.0005*diameter
+            slug.height=slug.radius*(.08/.012)
+            slug.radial_segments=12
+            slug.rings=3
+            var coat:=StandardMaterial3D.new()
+            coat.albedo_color=Color("a17853")
+            coat.metallic=.67
+            slug.material=coat
+            round_meshes[diameter]=slug
+        body.mesh=round_meshes[diameter]
         body.rotation.x=PI*.5
         round_.add_child(body)
         round_.set_meta("shells",[body])
@@ -68,7 +76,37 @@ static func tank_reading(item:Node3D,kg:float,capacity:float,flow:float,leak:flo
     if inset!=null and inset.has_method("set_fuel_fraction"):
         inset.call("set_fuel_fraction",clampf(kg/capacity,0.,1.),flow,leak)
 
-static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.)->void:
+# A released store has the same three structural intervals as it did on
+# the rail. The inspection shader receives model-space lengths, including
+# on an asymmetric shell. Older snapshots have no damage field.
+static func inspect_airborne(item:Node3D,which:int,entry:Dictionary)->void:
+    if which==0 and entry.get("type",0)==1:
+        var tracer:=item.get_node_or_null("Tracer") as MeshInstance3D
+        if tracer!=null:
+            if shot_light==null:
+                shot_light=ShaderMaterial.new()
+                shot_light.shader=preload("res://shaders/round_wake.gdshader")
+            if tracer.material_override!=shot_light:tracer.material_override=shot_light
+            var energy:=maxf(0.,float(entry.get("kineticJ",15000.)))
+            tracer.set_instance_shader_parameter("brightness",sqrt(energy/(energy+6000.)))
+    var q:=float(entry.get("qbar",-1.))
+    var strain:=Vector4.ZERO
+    if which==6 and entry.has("storeStrain"):
+        var bounds:Array=item.get_meta("extent",[])
+        var values:Array=entry.storeStrain
+        if bounds.size()==2 and values.size()==3:
+            var low:=float(bounds[0][2])
+            var high:=float(bounds[1][2])
+            strain=Vector4(values[0],values[1],values[2],.5*(high-low))
+            q=.5*(high+low)
+    inspect_store(item,which,entry.get("recoveryHeat",-1.),q,-1.,strain)
+    if which==5:
+        var core:=item.get_node_or_null("FunctionalGroups")
+        if core!=null:core.snapshot(entry)
+
+static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.,strain:=Vector4.ZERO)->void:
+    # A removed section must never display a new, full-length cutaway.
+    if which==5 and item.has_meta("store_slice"):which=0
     var previous:=int(item.get_meta("diagnostic_mode",0))
     if previous==which and which in [0,1,2,5]:return
     item.set_meta("diagnostic_mode",which)
@@ -86,6 +124,7 @@ static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_loa
                     bare_store.shader=SKIN
                 mesh.material_override=bare_store if which!=0 else null
         mesh.set_instance_shader_parameter("store_field",value)
+        if which==6:mesh.set_instance_shader_parameter("store_damage",strain)
 
 # This is a colour-coded illustration of the functional groups used in
 # the simulator. The generated cores are restricted to inspection views.
@@ -1208,7 +1247,18 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if node.visible and mode in [3,4,6] and node.get_child_count()>0:
                     var q:=float(p.get("qbar",telemetry.get("qbar",-1.)))
                     var heat:=float(p.get("recoveryHeat",-1.))
-                    inspect_store(node.get_child(0),mode,heat,q,float(mount[3]) if mount.size()>3 else -1.)
+                    var strain:=Vector4.ZERO
+                    if mode==6:
+                        for row in p.get("storeDamage",[]):
+                            if row[0]==action.slot:
+                                var bounds:Array=node.get_child(0).get_meta("extent",[])
+                                if bounds.size()==2:
+                                    var low:=float(bounds[0][2])
+                                    var high:=float(bounds[1][2])
+                                    strain=Vector4(row[1],row[2],row[3],.5*(high-low))
+                                    q=.5*(high+low) # spare display channel in the structural view
+                                break
+                    inspect_store(node.get_child(0),mode,heat,q,float(mount[3]) if mount.size()>3 else -1.,strain)
                 node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
             "lamp": node.visible=mode==0 and p.lamps and _tip_attached(side)
             "beacon": node.visible=mode==0 and p.lamps and fmod(time,1.25)<.095

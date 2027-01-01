@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Validate the handbook's bilingual content in addition to the UI catalogue."""
+import csv
 import json
 from pathlib import Path
 import re
@@ -31,6 +32,26 @@ class HandbookText(unittest.TestCase):
             self.assertIsInstance(text, str)
             self.assertTrue(text.strip())
         self.assertNotRegex(pair[1], r"[\u3400-\u9fff]", "English fallback contains Chinese")
+
+    def test_service_index(self):
+        with (NATIVE.parent / "data/traits/armament-service.csv").open(encoding="utf8",newline="") as file:
+            source = list(csv.DictReader(file))
+        installed = {path.stem for path in (NATIVE / "components/known/aircraft").glob("*.json")}
+        archive = article("armament")
+        actual = [dict(aircraft=model, **{k: v for k, v in row.items() if k not in ("code","production","upperBound")})
+                  for model, series in archive.items() for row in series["rows"]]
+        self.assertCountEqual(actual,[row for row in source if row["aircraft"] in installed])
+        for model, series in archive.items():
+            for row in series["rows"]:
+                self.assertTrue(row["source"].startswith("https://"))
+                self.assertIsInstance(row["code"],int)
+                self.assertEqual(row.get("upperBound",False),"使用方机型上限" in row["note"])
+                if model=="Su-15TM" and row["operator"]=="苏联国土防空军":
+                    self.assertTrue(row["upperBound"])
+                    self.assertEqual(row["to"],"1991")
+        self.assertTrue(any(row.get("production") and row["code"] == 0 and "TC-2C" in row["weapon"]
+                            for row in archive["F-CK-1A"]["rows"]))
+        self.assertEqual({row["code"] for row in archive["J-8I"]["rows"] if row["weapon"]=="PL-2B"}, {43})
 
     def test_studies(self):
         images = set()

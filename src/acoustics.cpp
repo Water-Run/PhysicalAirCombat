@@ -1921,17 +1921,22 @@ struct Scene::Impl {
     void feedback(const Emitter& a,const Source& s,const Json& state){
         if(!listener.inside && !listener.cockpit_feedback)return;
         if(!listener.inside)annunciator(a,s,Path{},26000+a.id*4,true);
-        if(!state.value("powered",false) || s.alarm || !state.value("armed",true) ||
+        // Both ears and the optional monitor hear the same instrument.
+        // Only the selected receiver can drive this indication.
+        if(!state.value("powered",false) || s.alarm || !state.value("armed",false) ||
            state.value("mode",1)==int(Mode::navigation))return;
-        const auto phase=Seeker(state.value("seeker",int(Seeker::tracking)));
+        const auto weapon=Weapon(state.value("weapon",0));
+        if(receiver(weapon)==Receiver::none)return;
+        const auto phase=Seeker(state.value("seeker",int(Seeker::safe)));
         if(phase==Seeker::safe || phase==Seeker::standby || phase==Seeker::preparing || phase==Seeker::lost)return;
-        const bool radio=radio_store(Weapon(state.value("weapon",0)));
+        const bool radio=radio_store(weapon);
         const bool locked=state.value("locked",false) && phase==Seeker::tracking;
         const double level=saturate(state.value(radio?"quality":"signal",0.));
+        const double gain=.0432*(.24+level)*(locked?1.:phase==Seeker::searching?.42:.74);
         if(level>.02)for(int ear=0;ear<2;++ear){
             const double side=ear?1.:-1.;
             const double f=radio?(locked?447.:174.+level*98.):(locked?281.:88.+level*64.);
-            indication(3+ear,radio?Tone:Pulse,.0432*(.24+level),f*(1.+side*.019),side*.09,2910.,true);
+            indication(3+ear,radio?Tone:Pulse,gain,f*(1.+side*.019),side*.09,2910.,true);
         }
     }
     double hz=120.;
@@ -2266,7 +2271,7 @@ struct Scene::Impl {
             const double work=e.value("workJ",fallback);
             resonance(e,spec,part,pos,t,work,connected && key!="part_impact");
             if(key=="part_impact" && work>0.)++status.loose_contacts;
-        }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="strut_loss"){
+        }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="store_break" || key=="strut_loss"){
             if(key=="separation" && pylon(part))return;
             const double q=found==emitters.end()?0.:found->second.history.front().qbar;
             // Dynamic pressure on an exposed piece can excite a torn edge.
@@ -2293,7 +2298,7 @@ struct Scene::Impl {
             console_sound(Relay,.511,.88+.14*saturate(aircraft.volts/28.),-.392);
         }else if(mine && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
                         key=="mode" || key=="canopy" || key=="airbrake" || key=="parking" ||
-                        key=="nav_lights" || key=="landing_lights" || key=="taxi_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="assist")){
+                        key=="nav_lights" || key=="landing_lights" || key=="taxi_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="next_type" || key=="default_weapon" || key=="assist")){
             console_sound(Switch,.428,val>.5?1.08:.94,key=="gear"?-.38:key=="flaps"?-.45:.178);
         }
         const bool expansion=(key=="fuel_flash" && val>0.) || key=="direct" || key=="proximity" || key=="surface";

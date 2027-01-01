@@ -7,6 +7,20 @@ const LABELS=preload("res://designations.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
 const PHOTO=preload("res://handbook_photo.gd")
 var story_code:=""
+const GUNS=preload("res://gun_bench.gd")
+const COUPON=preload("res://round_study.gd")
+var round_study:COUPON
+var gun_tab:=-1
+var gun_lab:GUNS
+var gun_state:Dictionary={}
+var gun_view:=false
+var feed_count:=0
+var port_marker:Control
+var full_orbit:=Vector3.ZERO
+var full_preset:=-1
+var service_tab:=-1
+var service_options:Dictionary={}
+const SERVICE=preload("res://armament_history.gd")
 const PERFORMANCE=preload("res://performance.gd")
 const LANDING=preload("res://landing_lab.gd")
 var performance:=PERFORMANCE.new()
@@ -82,7 +96,7 @@ const MODELS:={
     "Mirage-2000-5":[
         "达索 · 幻影 2000-5EI  2046","单座三角翼战斗机",
         "侧面可见进气口上沿的小翼片。机尾只有一片垂尾。拉杆时，两侧升降副翼一起上偏。横向压杆时，它们再叠加左右相反的偏转量。地面检查还可以观察主轮向内折叠、前方双轮向后收起。",
-        "加力涡扇","M53-P2 装在机身内，两个侧进气口通往一台发动机。座舱右屏的转速、排温、油量和流量跟随当前飞行状态。MICA 外形使用项目的通用训练挂载。",
+        "加力涡扇","M53-P2 装在机身内，两个侧进气口通往一台发动机。座舱右屏的转速、排温、油量和流量跟随当前飞行状态。机腹前后两对挂座装米卡雷达型，两翼各有一个魔术二型挂位。",
         "RDY","多模式雷达","机鼻内雷达以通用扫描模型演示。座舱中上方的显示器呈现航迹，下方三屏分别显示飞行姿态、航向和动力读数。显示布局参考同系列资料。"],
     "H-6N":[
         "西安 · 轰-6N  55334","双发远程轰炸机",
@@ -128,7 +142,7 @@ static func keywords(code:String,info:Dictionary)->String:
     for text in ARTICLE.FORM.get(code,[]):terms.append(text)
     return " ".join(terms)+" 发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
 
-func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
+func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="",feeds:Array=[])->void:
     name="AircraftGuide"
     scene_aircraft=true
     experiment_root=data_root
@@ -224,18 +238,30 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if code=="Su-15TM":_flagon_text(count)
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
-    if not stores.is_empty():
+    if not stores.is_empty() or not feeds.is_empty():
         var choices:=[]
+        for feed in feeds:
+            var count_text:=BOOK.words("前射机炮  /  %d 发","前射機炮  /  %d 發","Forward gun  /  %d rounds")%int(feed.rounds)
+            choices.append(["activity",count_text,str(feed.name)])
         for kind in stores:
             var slots:=LABELS.station_list(stores[kind])
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
             var basis:=LABELS.store_basis(code,kind)
             if not basis.is_empty():mass+="    /    "+basis
             choices.append(["cube",mass+"    /    挂点 "+slots,LABELS.store_title(kind,true),"load/"+str(kind)])
-        add_tab("挂载","grid",BOOK.words("点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",
+        var load_tab:=add_tab("挂载","grid",BOOK.words("点选外挂型号查看单件展台。机炮按供弹组分列，外挂质量和挂点来自本机的装配表。",
             "點選型號查看單件展臺。掛點編號和單件質量取自本機型的配置表。","Choose an item to inspect it. Station numbers and masses come from this aircraft’s configuration."),choices,
             BOOK.words("可用组合还受左右联动与对称安装限制。","可用組合還受左右聯動與對稱安裝限制。","Some stations must be used in pairs.") if not LABELS.TEST_FITS.has(code) else
-            preload("res://ui_language.gd").text("推断配置。这型飞机没有服役，挂载按 %d 年的同期弹种推断，不是实际装备记录。")%int(LABELS.TEST_FITS[code].year))
+            preload("res://ui_language.gd").text("该型未服役。表中按 %d 年可用弹种推断，试射记录另列。")%int(LABELS.TEST_FITS[code].year))
+        service_options=stores
+        service_tab=load_tab
+        if code=="Su-15TM":
+            sections[load_tab][2]+="\n"+BOOK.words(
+                "历史挂载　R‑98M 在 1973 年完成国家试验，1975 年正式采用。常见搭配是左翼红外型 R‑98MT 和右翼半主动雷达型 R‑98MR。两型尚未实装，外侧挂位的练习弹只供试验。",
+                "歷史掛載　R‑98M 在 1973 年完成國家試驗，1975 年正式採用。常見搭配是左翼紅外型 R‑98MT 和右翼半主動雷達型 R‑98MR。兩型尚未實裝，外側掛位的練習彈只供試驗。",
+                "R-98M trials concluded in 1973. Formal adoption followed in 1975. A typical pair had an infrared R-98MT on the left and a semi-active radar R-98MR on the right. Both variants remain absent. The outer practice stores are for exercises only.")
+        elif code=="F-15C":
+            sections[load_tab][2]+="\n"+BOOK.words("翼下导轨可装响尾蛇或 AMRAAM。四个机腹挂位可装麻雀或 AMRAAM。","翼下導軌可裝響尾蛇或 AMRAAM。四個機腹掛位可裝麻雀或 AMRAAM。","Wing rails carry Sidewinders or AMRAAMs. The four fuselage launchers carry Sparrows or AMRAAMs.")
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
@@ -245,6 +271,10 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             "Select the instrument view for the main panel. Drag to look along the consoles and behind the seat.")
         if a.role=="liner":detail=BOOK.words("从机长席查看主飞行仪表和中央操纵台。","從機長席查看主飛行儀表和中央操縱臺。","The captain’s seat faces the primary flight instruments, with the centre pedestal on the right.")
         interior_index=add_tab("内饰","view",detail,[["pilot","驾驶席",LABELS.title(code)],["view","观察角度","前方 · 仪表 · 左右侧"]])
+    if not feeds.is_empty() and is_instance_valid(stage.rig) and ClassDB.class_exists("FlightMagazine"):
+        feed_count=feeds.size()
+        gun_tab=add_tab("机炮","activity","")
+        custom[gun_tab]=_gun_panel
     _finish_aircraft(code)
 
 func _translated_sections(code:String,a:Dictionary,count:int,engine_id:String,seat:Dictionary)->void:
@@ -302,6 +332,152 @@ func _antei_text()->void:
     sections[3][2]=BOOK.words("","此頁描述實機設備的類別。","This page describes the broad role of the equipment.")
     sections[4][0]=BOOK.words("","駕駛員在上層，領航員在下層。模擬器按每個座位的受力和艙內狀態記錄傷情。",
         "The pilots sit above the navigator. Loads and cabin conditions at each seat determine injuries.")
+
+func _gun_panel()->float:
+    gun_lab=GUNS.new()
+    C.place(panel,gun_lab,20.,11.,span-57.,12.)
+    var h:=gun_lab.setup(story_code,gun_state)
+    gun_lab.size.y=h
+    if h<=0.:return _paragraph(C.UI.text("未安装"),9.)
+    gun_lab.focus_changed.connect(_focus_port)
+    if not is_instance_valid(port_marker):
+        port_marker=Control.new()
+        port_marker.name="GunIndicator"
+        port_marker.mouse_filter=MOUSE_FILTER_IGNORE
+        C.full(model_view,port_marker)
+        port_marker.draw.connect(_mark_port)
+    gun_lab.sampled.connect(port_marker.queue_redraw)
+    if not gun_view:
+        full_orbit=Vector3(yaw,tilt,scale_view)
+        full_preset=preset_index
+        gun_view=true
+    port_marker.show()
+    _focus_port(int(gun_state.index))
+    if gun_state.get("study",false):
+        gun_lab.hide()
+        gun_lab.set_process(false)
+        round_study=COUPON.new()
+        C.place(panel,round_study,20.,11.,span-57.,12.)
+        var height:=round_study.setup(gun_state)
+        round_study.size.y=height
+        round_study.close.connect(_toggle_coupon.bind(false))
+        var description:=C.UI.text("拖动时间轴查看受力顺序。右侧合计整次接触，计入材料、弹体、空气和离开试片的能量。")
+        var y_:=_paragraph(description,height+17.,true)
+        return _paragraph(C.UI.text("试片借用游戏中的截面参数。破片和传热为模拟拟合，不能换算成实弹穿透能力。"),y_+2.,true)+10.
+    var inspect:=C.button(gun_lab,"弹种对照",0.,h-34.,gun_lab.timeline.position.x-7.,31.,
+        _toggle_coupon.bind(true),"secondary","",14)
+    inspect.name="TryRound"
+    var note:=C.UI.text("点选供弹组查看炮口。按住试射键，观察各组的余弹和散热。电源图标能单独断开一组供弹。展台独立计数，不影响飞行计划。")
+    var reached:=_paragraph(note,h+16.,true)
+    var limit:=C.UI.text("标记对应游戏的弹丸起点。热负荷为相对读数。炮口位置按模型拟合，缺少同型资料时沿用共用布置。")
+    reached=_paragraph(limit,reached+2.,true)
+    if story_code=="J-10A":
+        reached=_paragraph(BOOK.words(
+            "GSh‑23 于 1965 年服役，两根炮管交替工作。歼‑10A 按同族的国产 23‑3 型展示。循环率按整门炮计算。试片使用 23 × 115 mm 弹族的示例弹重，实际弹带配置仍待核对。",
+            "GSh‑23 於 1965 年服役，兩根炮管交替工作。殲‑10A 按同族的國產 23‑3 型展示。循環率按整門炮計算。試片使用 23 × 115 mm 彈族的示例彈重，實際彈帶配置仍待核對。",
+            "The GSh‑23 entered service in 1965. Its barrels alternate. The J‑10A depicts the related Chinese Type 23‑3. The rate is for both barrels together. The trial uses a representative mass from the 23 × 115 mm family. The installed belt remains unverified."),reached+2.,true)
+    return reached+10.
+
+func _toggle_coupon(enable:bool)->void:
+    if not gun_view or current!=gun_tab:return
+    if is_instance_valid(gun_lab):gun_lab.release()
+    gun_state.study=enable
+    _clear_table()
+    panel.custom_minimum_size.y=_gun_panel()
+
+func _port_link(index:int)->void:
+    if not gun_state.is_empty():gun_state.study=false
+    show_section(gun_tab)
+    if is_instance_valid(gun_lab):gun_lab.select(index)
+
+func _focus_port(index:int)->void:
+    if not gun_view or index<0 or index>=gun_state.guns.size():return
+    var point:Vector3=gun_state.guns[index].muzzle
+    var side:float=signf(point.x) if point.x!=0. else -1.
+    yaw=side*.92
+    tilt=-.43 if point.y<0. else .48
+    if story_code=="F-20":tilt=.69
+    if story_code=="MiG-29A":tilt=1.12
+    if story_code=="F-15C":tilt=.74
+    if story_code=="F-CK-1A":tilt=.37
+    if story_code=="J-10A":tilt=-.99
+    scale_view=1.
+    _presets(-1)
+    _position()
+
+func _mark_port()->void:
+    if not gun_view or not is_instance_valid(gun_lab) or not is_instance_valid(stage.rig):return
+    var current_gun:Dictionary=gun_state.guns[gun_state.index]
+    var spot:Vector3=stage.rig.global_transform*Vector3(current_gun.muzzle)
+    var p:=camera.unproject_position(spot)*port_marker.size/Vector2(stage.size)
+    var delta:Vector3=stage.rig.global_transform.basis*Vector3(current_gun.halfSpacing)
+    var ink:=C.TRAJECTORY
+    var hot:=false
+    var pulses:PackedVector2Array=gun_state.pulses
+    for i in range(pulses.size()-1,-1,-1):
+        if float(gun_state.meter.time)-pulses[i].x>.06:break
+        if int(pulses[i].y)==gun_state.index:hot=true;break
+    var label:String=gun_state.guns[gun_state.index].title
+    var hand:=Vector2(55.,-48.)
+    if p.x>port_marker.size.x*.61:hand.x=-hand.x
+    var w:=minf(257.,C.font(2).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+25.)
+    var corner:=p+hand-Vector2(w if hand.x<0. else 0.,30.)
+    var box:=Rect2(corner,Vector2(w,30.))
+    var pair:=delta.length_squared()>.000001
+    var last:=1-int(gun_state.meter.feeds[gun_state.index].nextBarrel)
+    var radius:=7. if pair else 12.
+    port_marker.draw_line(p+hand.normalized()*(radius+1.),p+hand,ink,1.6,true)
+    for i in (2 if pair else 1):
+        var point:=camera.unproject_position(spot+delta*(-1. if not i else 1.))*port_marker.size/Vector2(stage.size)
+        port_marker.draw_circle(point,radius,Color(C.CANVAS,.82),false,4.,true)
+        port_marker.draw_circle(point,radius,ink,false,1.8,true)
+        if hot and (not pair or i==last):port_marker.draw_circle(point,radius*.43,ink)
+    port_marker.draw_rect(box,Color(C.BASE,.92))
+    port_marker.draw_rect(Rect2(box.position,Vector2(3.,30.)),ink)
+    port_marker.draw_string(C.font(2),corner+Vector2(12.,21.),label,HORIZONTAL_ALIGNMENT_LEFT,w-20.,15,C.INK)
+
+func _position()->void:
+    if not gun_view or interior or gun_state.is_empty():
+        super._position()
+        return
+    var spot:Vector3=stage.rig.global_transform*Vector3(gun_state.guns[gun_state.index].muzzle)
+    var arm:=Vector3(sin(yaw)*cos(tilt),sin(tilt),-cos(yaw)*cos(tilt))
+    camera.look_at_from_position(spot+arm*11.,spot,Vector3.UP)
+    var height:=1.46 if story_code in ["F-15C","MiG-29A","J-10A"] else 1.16
+    camera.set_orthogonal(maxf(.02,height*scale_view),.005,38.)
+    camera.force_update_transform()
+    magnification.text="%d%%"%roundi(100./scale_view)
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+    if is_instance_valid(port_marker):port_marker.queue_redraw()
+
+func _reset_view()->void:
+    if gun_view:_focus_port(int(gun_state.index))
+    else:super._reset_view()
+
+func show_section(which:int)->void:
+    if gun_view and which!=gun_tab:
+        gun_view=false
+        if is_instance_valid(gun_lab):gun_lab.release()
+        if is_instance_valid(port_marker):port_marker.hide()
+        yaw=full_orbit.x
+        tilt=full_orbit.y
+        scale_view=full_orbit.z
+        _presets(full_preset)
+        _position()
+    super.show_section(which)
+
+func _section(which:int,y:float)->float:
+    var end:=super._section(which,y)
+    if which==service_tab:
+        for k in feed_count:
+            var label:=panel.get_node_or_null("SpecValue"+str(k)) as Label
+            if not label:continue
+            var link:=BOOK.link(panel,label.text,label.position.x,label.position.y,label.size.x-4.,_port_link.bind(k))
+            link.name="OpenFeed"+str(k)
+            link.size.y=label.size.y
+            label.hide()
+        return SERVICE.table(panel,span,end,story_code,0,service_options,follow.emit)
+    return end
 
 func _finish_aircraft(code:String)->void:
     story_code=code
@@ -428,9 +604,17 @@ func save_reader()->Dictionary:
     var state:=super.save_reader()
     state["lab"]=lab_values.duplicate()
     state["landing"]=landing_state
+    if not gun_state.is_empty():
+        state["gun"]=gun_state
+        state["full_port_view"]=full_orbit
+        state["full_port_preset"]=full_preset
     return state
 
 func restore_reader(saved:Dictionary)->void:
     if saved.has("lab"):lab_values=saved.lab.duplicate()
     if saved.has("landing"):landing_state=saved.landing
+    if saved.has("gun"):gun_state=saved.gun
     super.restore_reader(saved)
+    if gun_view and saved.has("full_port_view"):
+        full_orbit=saved.full_port_view
+        full_preset=saved.full_port_preset

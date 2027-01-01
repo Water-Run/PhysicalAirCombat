@@ -268,7 +268,11 @@ void World::decide(AircraftSlot& a){
         v.radar=installation(a.model(),"radar")!=nullptr;v.lock_request=true;
         // Two-iteration ballistic lead solution using only the pilot-observable
         // contact position/velocity and the aircraft's own gun muzzle speed.
-        constexpr double gun_muzzle_mps=641.;
+        double gun_muzzle_mps=gun_type(0).speed_mps;
+        for(const auto& feed:v.feeds)if(feed.rounds>0){
+            gun_muzzle_mps=gun_type(feed.type).speed_mps;
+            break;
+        }
         double tof=std::clamp(range/std::max(240.,gun_muzzle_mps+closing),.04,2.4);
         Vec lead=to_target+rel_vel*tof+Vec{0.,.5*gravity*tof*tof,0.};
         tof=std::clamp(lead.length()/gun_muzzle_mps,.04,2.4);
@@ -306,7 +310,7 @@ void World::decide(AircraftSlot& a){
         const bool missile_ready=selected_w!=Weapon::none && selected_w!=Weapon::gun &&
             selected_w!=Weapon::practice && selected_w!=Weapon::pod;
         const bool radar_missile=radio_store(selected_w);
-        const bool early_ir=selected_w==Weapon::aim9b || selected_w==Weapon::pl2;
+        const bool early_ir=selected_w==Weapon::aim9b || selected_w==Weapon::pl2 || selected_w==Weapon::pl2b;
         const double min_launch=radar_missile?1200.:650.;
         const double max_launch=radar_missile?26000.:early_ir?4400.:9500.;
         const double max_boresight=radar_missile?38.:24.;

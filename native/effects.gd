@@ -203,6 +203,7 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
     var item:Node3D
     if d.part<0 and int(d.get("store",0))>1:
         item=RIG.component(int(d.store))
+        if d.has("storeSlice"):preload("res://store_fragment.gd").trim(item,d.storeSlice,float(d.pivot[2]))
     elif aircraft.has(int(d.owner)) and d.part>=0:
         item=aircraft[int(d.owner)].fragment(int(d.part),d.get("panel",[]),d.get("panelRails",[]),int(d.get("store",0)))
     if item!=null:
@@ -1037,6 +1038,7 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         ring.material_override=debris_mat
         add_child(ring)
         rings.append({"node":ring,"pos":e.position,"start":instant,
+            "separate":e.get("spread","")=="rods",
             "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach})
     var rng:=RandomNumberGenerator.new()
     rng.seed=int(e.get("seq",e.tick))*71+int(e.actor)+518
@@ -1086,6 +1088,10 @@ func _arcs(geo:GEO)->void:
             var dir1:=x*cos(b)+y*sin(b)
             var tail:=dir0*minf(radius,ring.arc[j])
             var tip:=dir1*minf(radius,ring.arc[(j+1)%32])
+            if ring.separate:
+                # Separate rod samples retain gaps. Old recordings and the
+                # continuous ring connect adjacent recorded endpoints.
+                tip=tail.lerp(tip,.6)
             if tail.distance_squared_to(tip)<.000001:continue
             var tangent:=(tip-tail).normalized()
             var radial:=tangent.cross(axis).normalized()
@@ -1128,7 +1134,7 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
         var id:=int(entry.id)
         var tracer:bool=entry.type==1
         if not sources.has(id):
-            var node:=RIG.component(int(entry.type))
+            var node:=RIG.component(int(entry.type),float(entry.get("boreMm",24.)))
             if tracer:
                 var trail:=MeshInstance3D.new()
                 var mesh:=CapsuleMesh.new()
@@ -1157,8 +1163,12 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             velocity=RIG.vec(entry.axis)*maxf(2.,velocity.length())
         item.position=geo.local(entry.position)
         if velocity.length()>1.:
-            item.basis=Basis(Quaternion(Vector3.FORWARD,velocity.normalized()))
-        RIG.inspect_store(item,mode,entry.get("recoveryHeat",-1.),entry.get("qbar",-1.))
+            var up:=RIG.vec(entry.up) if entry.has("up") else Vector3.ZERO
+            if up.cross(velocity.normalized()).length_squared()>.01:
+                item.basis=Basis.looking_at(velocity,up)
+            else:
+                item.basis=Basis(Quaternion(Vector3.FORWARD,velocity.normalized()))
+        RIG.inspect_airborne(item,mode,entry)
         if tracer:
             var streak:Node3D=item.get_node("Tracer")
             streak.visible=mode==0
@@ -1168,9 +1178,10 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
             var jet:MeshInstance3D=item.get_node("Burn")
-            var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993,1.755]
-            var kind:=int(entry.type)
-            var length_:float=lengths[kind] if kind>=0 and kind<lengths.size() else {26:1.815,29:1.419,30:1.755,31:1.419}.get(kind,1.5)
+            # The suspension datum isn't always at half length. Use the
+            # actual baked aft face, including when playing an older tape.
+            var bounds:Array=item.get_meta("extent",[])
+            var length_:float=float(bounds[1][2]) if bounds.size()==2 else 1.5
             var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.)) # The fallback serves older tapes.
             var expansion:=clampf(pow(101325./maxf(1000.,pressure),.22),.95,1.85)
             var width:float=(.493+.19*smoke)*expansion*sqrt(power)

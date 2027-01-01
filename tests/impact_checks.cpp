@@ -756,6 +756,24 @@ void contact_cost(Terrain& terrain){
         std::cout<<'\n';
     }
 }
+void loaded_pass(Terrain& atlas){
+    auto mounted=pair(atlas,7.77,0.,18.,157.,0);
+    mounted.advance(48);
+    for(const auto& event:mounted.history)if(event.name=="store_break" || event.name=="mount_lost" ||
+                                             event.name=="collision"){
+        std::cout<<event.name<<" tick "<<event.tick<<" slot "<<event.actor<<" part "<<event.part<<" J";
+        for(const auto& part:event.received)std::cout<<" "<<part.part<<"="<<part.work;
+        std::cout<<"\n";
+    }
+    for(auto& p:mounted.slots) {
+        std::cout<<"loaded pass "<<p->id<<" part "<<p->impact_part<<" end "<<int(p->end)
+                 <<" lost mount "<<p->structure.part(Pylon3).detached<<'\n';
+        check(p->alive() && p->structure.part(Pylon3).detached && !p->structure.part(Pylon2).detached,
+              "external rack strike transmitted terminal work to the fuselage");
+    }
+
+}
+
 void midair(Terrain& atlas){
     auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
@@ -771,14 +789,7 @@ void midair(Terrain& atlas){
     }
     check(glancing.at(0).structure.broken_links()+glancing.at(1).structure.broken_links()>0,
           "wingtip collision did not load either truss");
-    auto mounted=pair(atlas,7.77,0.,18.,157.,0);
-    mounted.advance(48);
-    for(auto& p:mounted.slots) {
-        std::cout<<"loaded pass "<<p->id<<" part "<<p->impact_part<<" end "<<int(p->end)
-                 <<" lost mount "<<p->structure.part(Pylon3).detached<<'\n';
-        check(p->alive() && p->structure.part(Pylon3).detached && !p->structure.part(Pylon2).detached,
-              "external rack strike transmitted terminal work to the fuselage");
-    }
+    loaded_pass(atlas);
     // A perpendicular pass clips the other aircraft's centre section.
     // Inspect both material IDs, independent of later impulse exchange.
     Structure sample(airframe("F-20"));
@@ -1112,6 +1123,11 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
+    if(argc>2 && std::string_view(argv[2])=="mounted"){
+        try{loaded_pass(t);}
+        catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
+        return 0;
+    }
     if(argc>2 && std::string_view(argv[2])=="timing"){
         contact_cost(t);
         return 0;

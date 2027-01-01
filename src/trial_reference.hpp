@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <aircombat/flight.hpp>
+#include <aircombat/store_flight.hpp>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -19,6 +19,8 @@ class TrialReference {
     Frame axes_{0.,0.,0.};
     Geo reference_{};
     Vec velocity_{};
+    Geo initial_{};
+    Vec initial_velocity_{};
     std::string key_;
     // The runtime dispatches preview requests on the session thread.
     // Restore the caller's clock even on a failed load or interrupted run.
@@ -51,6 +53,8 @@ public:
             axes_=Frame(actor.initial.heading_deg,0.,0.);
             reference_=actor.geo();
             velocity_=actor.velocity();
+            initial_=reference_;
+            initial_velocity_=velocity_;
             recorded_.push_back({});
             key_=key;
             preview_=std::move(rehearsal);
@@ -64,8 +68,7 @@ public:
             if(preview_->tick!=before+1 || !actor.alive())return false;
             // Let a marker carried by the free-fall frame advance on the
             // same clock as the exercise. Observe the aircraft in that frame.
-            velocity_.y-=gravity*preview_->step_dt;
-            reference_=(velocity_*preview_->step_dt).added_to(reference_);
+            reference_=free_fall(reference_,velocity_,preview_->step_dt);
             recorded_.push_back(axes_.body(Vec::between(reference_,actor.geo())));
         }
         return true;
@@ -76,6 +79,45 @@ public:
         const auto earlier=std::size_t(cursor);
         const auto later=std::min(earlier+1,recorded_.size()-1);
         return recorded_[earlier]+(recorded_[later]-recorded_[earlier])*(cursor-earlier);
+    }
+
+    struct AirTrack {
+        std::array<Vec,segments+1> samples{};
+        std::array<double,segments+1> loss{},wind{};
+    };
+    // Observe the centre sample forward in time. The marker and initial
+    // speed remain the operator's choices. Air resistance never moves the
+    // stand to force a contact and the live aircraft is never queried.
+    AirTrack gun_track(const Mission& m,Terrain& terrain,const TestConditions::Path& path,bool run_in)const{
+        AirTrack result;
+        const Vec drift=run_in?at(path.duration):Vec{};
+        Geo start=axes_.world(path.start).added_to(initial_);
+        if(run_in)start=axes_.world(drift).added_to(start);
+        Effector probe{0,0,-1,Weapon::gun,start,initial_velocity_+axes_.world(path.velocity)};
+        probe.gun=m.test.gun;probe.test_body=true;
+        auto reference=initial_;
+        Vec v=initial_velocity_;
+        const double step=preview_->step_dt;
+        result.samples[0]=path.start+drift;
+        Vec previous=result.samples[0];
+        size_t next=1;
+        for(size_t n=0;next<=segments;++n){
+            const double elapsed=n*step;
+            const double drag=probe.drag_j,wind=probe.wind_j;
+            travel_round(probe,m,terrain,elapsed,step);
+            reference=free_fall(reference,v,step);
+            const auto current=axes_.body(Vec::between(reference,probe.pos))-
+                (run_in?at(elapsed+step):Vec{});
+            while(next<=segments && path.duration*next/segments<=elapsed+step+1.e-10){
+                const double alpha=saturate((path.duration*next/segments-elapsed)/step);
+                result.samples[next]=previous+(current-previous)*alpha;
+                result.loss[next]=std::lerp(drag,probe.drag_j,alpha);
+                result.wind[next]=std::lerp(wind,probe.wind_j,alpha);
+                ++next;
+            }
+            previous=current;
+        }
+        return result;
     }
 
     // A rigid translation of the lab fixture before the first frame.

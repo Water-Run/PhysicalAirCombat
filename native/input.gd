@@ -40,7 +40,6 @@ var brake_touch:=false
 var yaw_touch:=0.
 var touch_stick:=Vector2.ZERO
 var touching:=false
-var lock_request:=false
 var hold_start:=-1
 var hold_fill:=0.
 const HOLD_MS:=3000
@@ -146,7 +145,6 @@ func start(s:Dictionary) -> void:
     requests.clear()
     center_pending=true
     flight_active=true
-    lock_request=false
 
 func preview(enable:bool,stand:Dictionary={})->void:
     if preview_active!=enable or (enable and state.get("id","")!=stand.get("id","")):
@@ -188,7 +186,6 @@ func button(key:String) -> void:
             action.emit("denied",1.)
             return
         order("mode",mode)
-        lock_request=false
         return
     match key:
         "gear_up":order("gear",0.)
@@ -216,7 +213,6 @@ func button(key:String) -> void:
         "vent_on","vent_off":order("vent",float(key=="vent_on"))
         "radar_off":order("radar",0.)
         "unlock":
-            lock_request=false
             order("lock",0.)
         "mode_prev","mode_next":
             var next:=posmod(int(s.mode)-1+(1 if key=="mode_next" else -1),7)+1
@@ -275,12 +271,19 @@ func button(key:String) -> void:
         "radar": order("radar",float(not s.radar))
         "arm": order("arm",float(not s.armed))
         "lock":
-            lock_request=not (s.locked or lock_request)
-            order("lock",float(lock_request))
+            # One authoritative request bit, including after a mode change,
+            # extra seat or console command. Honour other taps this frame.
+            var requested:=bool(s.get("combat",{}).get("requested",s.get("locked",false)))
+            for pending in requests:
+                if pending[0]=="lock":requested=pending[1]>.5
+                elif pending[0]=="mode" and int(pending[1]) in [1,7]:requested=false
+                elif pending[0]=="next_track":requested=true
+            order("lock",float(not requested))
         "track":
             order("next_track")
-            lock_request=true
-        "store":order("next_weapon")
+        "store":order("next_type")
+        "store_station":order("next_weapon")
+        "default_weapon":order("default_weapon")
         "reset_roll":order("roll_trim",0.)
         "reset_yaw":order("yaw_trim",0.)
         "reset_pitch":
@@ -502,7 +505,7 @@ func sample(dt:float) -> Dictionary:
     var axes:={"throttle":throttle,"yaw":pedals,"brake":brake,"trigger":trigger,"center":center_pending}
     axes["runup"]=down("runup")
     axes["overrule"]=down("overrule")
-    axes["cannon"]=down("cannon")
+    axes["cannon"]=down("cannon") or (trigger_touch and int(state.get("weapon",0))==1)
     axes["brake_left"]=hardware.get("brake_left",0.)
     axes["brake_right"]=hardware.get("brake_right",0.)
     if split_active:axes["split"]=split

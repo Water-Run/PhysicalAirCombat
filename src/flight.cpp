@@ -90,7 +90,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
             seat=spec.body_station(i)?half.y+external_tank(mount.store)->clearance:
                 rib.point(i%2,.5,-1.).y-mount.location.y;
         }
-        structure.station(i,carried[i],half,mount.drag_area(spec),seat);
+        structure.station(i,carried[i],half,mount.drag_area(spec),seat,Avionics::axial_offset(mount.store));
     }
     // The H-6N and B-52H use the captain's top hatch. Only the player seat
     // participates in the existing single-seat escape sequence.
@@ -179,7 +179,7 @@ std::string_view AircraftSlot::refusal(std::string_view key,double value) const 
         if(ground)return "on_ground";
         return held([&](const auto& m){return key=="jettison" || m.tank();})?"":"nothing";
     }
-    if(key=="next_weapon")
+    if(key=="next_weapon" || key=="next_type")
         return std::any_of(avionics.mounts.begin(),avionics.mounts.end(),
             [](const auto& m){return m.state==Rack::loaded && m.selectable();})?"":"nothing";
     if(key=="next_track")
@@ -251,7 +251,18 @@ void AircraftSlot::command(std::string_view key,double value,bool apply) {
     else if(key=="split")set(f.split,sat(value));
     else if(key=="radar")set(v.radar,on && installation(spec.id,"radar")!=nullptr);
     else if(key=="arm")set(v.armed,on);
-    else if(key=="lock")set(v.lock_request,on);
+    else if(key=="lock"){
+        if(apply){
+            v.lock_request=on;
+            if(!on){v.locked=false;v.quality=v.seek_time=0.;}
+            // An explicit lock request can wake the fitted optical mode
+            // from navigation. The operator can still cancel or change mode.
+            if(on && v.mode==Mode::navigation && modes){
+                const auto wanted=infrared(v.selected_weapon())?Mode::seeker:Mode::search;
+                if(modes->offers(int(wanted)) && modes->select(int(wanted)))v.mode=wanted;
+            }
+        }
+    }
     else if(key=="mode") {
         if(value!=std::trunc(value) || value<1 || value>7) throw std::invalid_argument("Mode outside 1-7");
         if(!apply)return;
@@ -262,6 +273,8 @@ void AircraftSlot::command(std::string_view key,double value,bool apply) {
         } else if(v.mode!=Mode::seeker) v.radar=installation(spec.id,"radar")!=nullptr;
     }
     else if(key=="next_weapon"){if(apply)v.cycle_weapon();}
+    else if(key=="next_type"){if(apply)v.cycle_type();}
+    else if(key=="default_weapon"){if(apply)v.default_weapon();}
     else if(key=="next_track"){if(apply)v.cycle_track();}
     else if(key=="cursor_x")set(v.cursor_x,sat(value));
     else if(key=="cursor_y")set(v.cursor_y,sat(value));
@@ -842,11 +855,12 @@ void AircraftSlot::ground_load(int part,const Patch& patch,Vec local_impulse){
     absorb(part,patch.point,local_impulse,patch.dissipated-patch.friction_heat_j);
 }
 
-void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
+void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules,int store_band){
     if(!(joules>0.) || !std::isfinite(joules))return;
     if(pylon(part)){
         auto& mount=avionics.mounts[part-Pylon0];
         if(mount.attached() && mount.tank())mount.dent(point,joules);
+        else if(mount.attached())mount.dent_store(spec,part-Pylon0,point,joules,store_band);
     }
     // A sacrificial external member cannot dissipate the same work in
     // the centre section as a head-on fuselage or keel strike. Estimate

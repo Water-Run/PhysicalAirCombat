@@ -52,6 +52,31 @@ func run()->void:
             done[id]=true
             await process_frame
     check(done.size()==PAGE.PRESETS.size(),"catalogue count")
+    var cannon_id:=PAGE.PRESETS.find_custom(func(p):return p[1]==2)
+    var result:=page.configure({"preset":cannon_id,"changes":{"testGun":3}})
+    check(result.ok and page.conditions().get("testGun",-1)==3,"trial gun not retained")
+    var selector:=page.settings.get_node("TrialGun") as OptionButton
+    check(selector!=null and selector.selected==3 and selector.item_count==info.guns.size(),"gun picker incomplete")
+    if selector:
+        selector.select(5)
+        selector.item_selected.emit(5)
+        check(page.initial.objects[0].gun==5 and page.conditions().testGun==5,"projectile did not change with selector")
+    var malformed:=page.configure({"changes":{"testGun":info.guns.size()}})
+    check(not malformed.ok and page.conditions().testGun==5,"bad gun changed trial")
+    var setup:=page.configure({"changes":{"testGun":16,"testRoundKind":0,"testRelative":412.}})
+    check(setup.ok and page.path.roundKind==3 and page.initial.objects[0].roundKind==3,"feed default")
+    var kind:=page.settings.get_node("TrialRoundKind") as OptionButton
+    for mode in [1,2,3,0]:
+        kind.select(mode)
+        kind.item_selected.emit(mode)
+        var resolved:=3 if mode==0 else int(mode)
+        check(page.initial.objects[0].roundKind==resolved and page.path.roundKind==resolved,"trial round divergence")
+        check(page.conditions().testRelative==412.,"changing ammunition changed speed")
+    page.settings.get_node("UseMuzzleSpeed").pressed.emit()
+    check(page.conditions().testRelative==info.guns[16].speedMps,"muzzle shortcut")
+    for value in [-1,4,2.5,true,"2"]:
+        check(not page.configure({"changes":{"testRoundKind":value}}).ok,"invalid round accepted")
+    check(not page.configure({"preset":4,"changes":{"testRoundKind":2}}).ok,"round leaked to missile test")
     var before:=page.draft.duplicate(true)
     var bad:=page.configure({"preset":53,"changes":{"testSink":45.,"testSpeed":32.}})
     check(not bad.ok and page.draft==before,"partial trial edit")

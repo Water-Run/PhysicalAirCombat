@@ -33,6 +33,44 @@ func check_keyboard(r:DEVICES,events:Array)->void:
             check(r.lookup.get(token)==role,"missing keyboard alternative "+token)
         check(r.lookup["Ctrl+L"]=="toggle_labels" and r.lookup["Alt+J"]=="mouse_stick","label or mouse key overwritten")
     check(defaults==r.buttons,"profile reset changed default")
+    check(r.lookup.get("C")=="cannon" and r.lookup.get("Shift+C")=="store" and
+        r.lookup.get("Ctrl+C")=="store_station" and r.lookup.get("Ctrl+Shift+C")=="default_weapon","weapon keys collide")
+    events.clear()
+    key(r,KEY_C,true,true,true)
+    key(r,KEY_C,false,true,true)
+    check(events==["default_weapon"] and not r.down("cannon"),"reset fired a cannon")
+    var existing:=r.buttons.cannon.duplicate() as Array
+    var quick:=r.buttons.store.duplicate() as Array
+    r.unassign("default_weapon","Ctrl+Shift+C")
+    r.assign("default_weapon","Ctrl+Shift+Y")
+    events.clear()
+    key(r,KEY_Y,true,true,true)
+    key(r,KEY_Y,false)
+    key(r,KEY_C,true,false,true)
+    key(r,KEY_C,false)
+    check(events==["default_weapon","store"] and r.buttons.cannon==existing and r.buttons.store==quick and
+        not r.down("cannon") and not r.lookup.has("Ctrl+Shift+C"),"reset rebind stole gun or quick cycle")
+    r.reset_profile()
+    events.clear()
+    key(r,KEY_C,true)
+    key(r,KEY_SPACE,true)
+    check(r.down("cannon") and r.down("trigger"),"independent keyboard triggers")
+    key(r,KEY_C,false)
+    key(r,KEY_SPACE,false)
+    var profile:=ConfigFile.new()
+    var old:={"store":["C","VKB:B6"],"cannon":["VKB:B2","Shift+Space"],"center":["Kp 5","VKB:B20","T16:B2","Shift+C"],
+        "default_weapon":[],"store_station":[],"custom":["Ctrl+C"]}
+    for action in ["store","cannon","center","custom"]:profile.set_value("buttons",action,old[action].duplicate())
+    DEVICES.migrate_stores(old,profile)
+    check("C" in old.cannon and "Shift+C" in old.store and "Shift+C" not in old.center and
+        old.store_station.is_empty() and old.custom==["Ctrl+C"],"migration stole a custom key")
+    var owner:=ConfigFile.new()
+    owner.set_value("controls","layout_version",11)
+    for binding in ["store_station","default_weapon"]:
+        old[binding]=[] if binding=="store_station" else ["Ctrl+Shift+Y"]
+        owner.set_value("buttons",binding,old[binding].duplicate())
+    DEVICES.migrate_stores(old,owner)
+    check(old.store_station.is_empty() and old.default_weapon==["Ctrl+Shift+Y"],"reset profile restored over a pilot choice")
     key(r,KEY_SPACE,true,false,true)
     check(r.down("cannon") and not r.down("trigger"),"modifier leaked to stores")
     key(r,KEY_SHIFT,false)

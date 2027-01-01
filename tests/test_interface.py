@@ -540,6 +540,92 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
+    def test_barrel_history(self):
+        for model,count,support in (("F-15C",6,4),("J-10A",2,1),("F-CK-1A",6,1)):
+            cfg=dict(aircraft=model,scenario=0,loadout=3,physicsHz=120,weather=0)
+            f=self.sim.request("loadout",config=cfg)["guns"][0]
+            self.assertEqual((f["barrels"],f["support"]),(count,support))
+            if model=="J-10A":
+                self.assertIn("GSh-23",f["name"])
+                self.assertLess(f["muzzle"][0],0.)
+                self.assertLess(f["muzzle"][1],0.)
+                self.assertGreater(f["halfSpacing"][0],0.)
+            else:
+                self.assertEqual(f["halfSpacing"],[0.,0.,0.])
+            self.sim.start(**cfg)
+            frame=self.sim.frame(29,axes={"cannon":True},buttons=[["arm",1]])
+            shots=[ev for ev in frame["events"] if ev["key"]=="gun"]
+            self.assertGreater(len(shots),count)
+            self.assertEqual([e["barrel"] for e in shots],[i%count for i in range(len(shots))])
+            self.assertTrue(all(e["gunName"]==f["name"] for e in shots))
+            self.assertEqual([o["barrel"] for o in frame["objects"]],[e["barrel"] for e in shots])
+            meter=frame["state"]["combat"]["feeds"][0]
+            self.assertEqual(meter["nextBarrel"],len(shots)%count)
+            self.assertAlmostEqual(meter["heatJ"],sum(meter["barrelJ"]),delta=.04)
+            self.assertTrue(all(value>0. for value in meter["barrelJ"]))
+
+    def test_feed_meters(self):
+        for aircraft,capacity in (("J-7G",[60]),("J-12",[80,120]),("F-15C",[940])):
+            cfg=dict(aircraft=aircraft,scenario=0,loadout=3,physicsHz=120,weather=0)
+            fixture=self.sim.request("loadout",config=cfg)["guns"]
+            first=self.sim.start(**cfg)
+            self.assertEqual([row["rounds"] for row in fixture],capacity)
+            self.assertEqual(first["state"]["rounds"],sum(capacity))
+            f=self.sim.frame(1,axes={"cannon":True},buttons=[["arm",1]])
+            loads=f["state"]["combat"]["feeds"]
+            self.assertEqual([row["rounds"] for row in loads],[n-1 for n in capacity])
+            self.assertTrue(all(row["heatJ"]>0 and row["connected"] and row["coolingW"]>0. for row in loads))
+            events=[ev for ev in f["events"] if ev["key"]=="gun"]
+            self.assertEqual([e["feed"] for e in events],list(range(len(capacity))))
+            self.assertEqual([e["articleId"] for e in events],[o["id"] for o in f["objects"]])
+            if aircraft=="J-12":
+                self.assertEqual([row["boreMm"] for row in loads],[30,23])
+                self.assertGreater(loads[0]["heatJ"],loads[1]["heatJ"])
+                self.assertLess(fixture[0]["muzzle"][0],0.)
+                self.assertGreater(fixture[1]["muzzle"][0],0.)
+            cool=self.sim.frame(60,axes={"cannon":False},buttons=[["arm",0]])["state"]["combat"]["feeds"]
+            for before,after in zip(loads,cool):
+                self.assertLess(after["heatJ"],before["heatJ"])
+                self.assertEqual(after["rounds"],before["rounds"])
+
+    def test_store_receiver(self):
+        # A rail spends cooling capacity, not the cell carried into flight.
+        start=self.sim.start(aircraft="J-7G",scenario=0,weather=0,physicsHz=120)
+        initial=start["state"]["storeMeter"]
+        self.assertEqual(initial["code"],14)
+        self.assertFalse(initial["active"])
+        running=self.sim.frame(60,buttons=[["arm",1]])["state"]["storeMeter"]
+        self.assertTrue(running["active"])
+        self.assertLess(running["cold"],initial["cold"])
+        self.assertLess(running["temperature"],initial["temperature"])
+        self.assertEqual(running["charge"],1.)
+        for _ in range(3):
+            self.assertEqual(running,self.sim.request("observe")["state"]["storeMeter"])
+        off=self.sim.frame(30,buttons=[["arm",0]])["state"]["storeMeter"]
+        self.assertGreater(off["phase"],running["phase"])  # motor coasts
+        self.assertEqual(off["powerW"],0.)
+        self.assertEqual(off["cold"],running["cold"])
+        self.assertNotIn("storeMeter",self.sim.start(aircraft="B737-800",loadout=3)["state"])
+
+        def replay(batches):
+            self.sim.start(aircraft="F-15C",scenario=8,weather=0,physicsHz=120)
+            ready=self.sim.frame(168,buttons=[["arm",1],["mode",2],["lock",1]])["state"]["storeMeter"]
+            self.assertGreater(ready["reading"],0.)
+            self.sim.frame(1,axes={"trigger":True})
+            for n in batches:
+                f=self.sim.frame(n,axes={"trigger":False})
+            shot=next(x for x in f["objects"] if x["owner"]==0)
+            sensor=shot["detector"]
+            self.assertEqual(shot["type"],ready["code"])
+            self.assertEqual(shot["signalSource"],"active")
+            self.assertAlmostEqual(shot["signalLevel"],sensor["reading"],places=4)
+            self.assertAlmostEqual(shot["battery"],sensor["charge"],places=4)
+            self.assertLess(sensor["charge"],ready["charge"])
+            self.assertLess(sensor["housingC"],ready["housingC"])
+            self.assertEqual(f["state"]["storeMeter"]["charge"],1.)
+            return ready,sensor
+        self.assertEqual(replay([50]),replay([1,16,15,18]))
+
     def test_station_choices_round_trip(self):
         for aircraft in ("F-20","MiG-29A","J-7G","F-15C"):
             for preset in range(4):
@@ -564,9 +650,25 @@ class Contract(unittest.TestCase):
     def test_eagle_stations(self):
         cfg = dict(aircraft="F-15C", loadout=0)
         default = self.sim.request("loadout", config=cfg)
-        self.assertEqual(default["stations"], [16,16,3,3,16,16,16,16])
+        self.assertEqual(default["stations"], [38,38,3,3,38,38,38,38])
+        self.assertEqual(sum(default["mass"]), 6*157+2*86)
+        self.assertEqual([41 in row for row in default["options"]],[True]*4+[False]*4)
+        self.assertEqual([42 in row for row in default["options"]],[False]*4+[True]*4)
+        older=self.sim.request("loadout",config=dict(cfg,stations=[2,2,2,2,42,42,42,42]))
+        self.assertEqual(sum(older["mass"]),4*(86+231))
+        for code in (16,37,38):
+            fit=self.sim.request("loadout",config=dict(cfg,stations=[code]*8))
+            self.assertEqual(fit["stations"],[code]*8)
+            self.assertEqual(fit["weights"][code],157)
+            self.assertTrue(all(set([16,37,38])<=set(r) for r in fit["options"]))
         old = self.sim.request("loadout", config=dict(cfg,stations=[6,6,3,3,6,6]))
-        self.assertEqual(old["stations"], [6,6,3,3,6,6,0,0])
+        self.assertEqual(old["stations"], [0,0,3,3,6,6,6,6])
+        self.assertEqual([6 in row for row in old["options"]],[False]*4+[True]*4)
+        self.assertEqual(self.sim.request("loadout",config=dict(cfg,stations=[6,16,3,3,6,6]))["stations"],
+                         [0,16,3,3,6,6,6,0])
+        for pair in ([6,6,3,3,6,6,0,0],[6,6,3,3,6,6,16,16]):
+            with self.assertRaises(Rejected):
+                self.sim.request("loadout",config=dict(cfg,stations=pair))
         for op in ("stand","start"):
             f = self.sim.request(op, config=cfg)
             self.assertEqual([int(m[0]) for m in f["own"]["mounts"]], default["stations"])
@@ -617,10 +719,15 @@ class Contract(unittest.TestCase):
         self.assertEqual(j10["stations"],[0,0,26,26,14,14])
         self.assertEqual(j10["capacity"][26],0)
         j8=self.sim.request("loadout",config={"aircraft":"J-8I","centerTank":27,"externalFuel":.75})
-        self.assertEqual(j8["stations"],[12,12,12,12,0,0])
+        self.assertEqual(j8["stations"],[43,43,43,43,0,0])
+        self.assertFalse(any(12 in options for options in j8["options"]))
+        old=self.sim.request("loadout",config={"aircraft":"J-8I","stations":[12,12,0,0,0,0]})
+        self.assertEqual(old["stations"],[43,43,0,0,0,0])
+        with self.assertRaises(Rejected):
+            self.sim.request("loadout",config={"aircraft":"J-12","stations":[43,43,0,0,0,0]})
         self.assertEqual(j8["centerTank"],27)
         self.assertAlmostEqual(j8["capacity"][27],632.)
-        self.assertAlmostEqual(sum(j8["mass"]),4*75+59+.75*632)
+        self.assertAlmostEqual(sum(j8["mass"]),4*76+59+.75*632)
 
     def test_idf_tandem_belly_stations(self):
         cfg = dict(aircraft="F-CK-1A", physicsHz=480, loadout=0, weather=0)
@@ -632,7 +739,8 @@ class Contract(unittest.TestCase):
             rails = [0] * 8
             rails[slot] = 30
             single = self.sim.request("loadout", config=dict(cfg, stations=rails))
-            self.assertEqual(single["mass"], [79., 79.])
+            self.assertEqual(single["weights"][30],182.)
+            self.assertEqual(single["mass"], [91., 91.])
         legacy = self.sim.request("loadout", config=dict(cfg, stations=[0, 0, 31, 31, 29, 29]))
         self.assertEqual(legacy["stations"], [0, 0, 31, 31, 29, 29, 0, 0])
         cfg.update(stations=[28, 28, 31, 31, 29, 29, 30, 30], externalFuel=.75)
@@ -874,18 +982,18 @@ class Contract(unittest.TestCase):
         rows=self.sim.request("info")["trialStores"]
         catalog={r["id"]:r for r in rows}
         self.assertEqual(len(rows),len(catalog))
-        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,32,33,34,35})
-        self.assertEqual(catalog[35]["kind"],"unknown")
+        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,32,33,34,35,37,38,39,40,41,42,43})
+        self.assertFalse(catalog[35]["massVerified"])
         self.assertEqual({r["kind"]:r["id"] for r in rows if r["default"]},
                          {"fragment":10,"rod":7})
-        for k,kg in [(10,4.5),(3,9.4),(7,39.),(6,40.)]:
+        for k,kg in [(10,4.5),(3,9.4),(7,39.),(6,40.),(16,23.),(37,23.),(38,18.),(42,39.),(43,11.3)]:
             self.assertEqual(catalog[k]["massKg"],kg)
             self.assertTrue(catalog[k]["massVerified"])
         # Guidance and warhead are independent. In particular AIM-7M
         # has a different assembly from its early continuous-rod relatives.
-        for k in [2,3,6,10,11,12,13,14,16,29,30,32,33,34]:
+        for k in [2,3,6,10,11,12,13,14,16,29,30,32,33,34,35,37,38,39,40,41,43]:
             self.assertEqual(catalog[k]["kind"],"fragment")
-        for k in [4,5,7,15]:
+        for k in [4,5,7,15,42]:
             self.assertEqual(catalog[k]["kind"],"rod")
         for row in rows:
             self.assertTrue(row["source"])
@@ -899,6 +1007,116 @@ class Contract(unittest.TestCase):
                     with self.assertRaises(Rejected):self.sim.start(**cfg)
         for group,model in [(3,10),(4,7)]:
             self.assertEqual(self.sim.start(sandbox=group)["objects"][0]["type"],model)
+
+    def test_payload_exhibit(self):
+        active = self.sim.start(aircraft="F-15C", loadout=0, weather=0)
+        def evaluate(code, mode, **values):
+            row = self.sim.request("store_exhibit", type=code, mode=mode, **values)
+            self.assertEqual(row["type"],code)
+            self.assertAlmostEqual(row["contactWorkJ"]+row["burstWorkJ"],row["workJ"],delta=.04)
+            self.assertAlmostEqual(row["contactWorkJ"]+row["exitJ"],row["kineticJ"],delta=.04)
+            self.assertAlmostEqual(sum(s[2] for s in row["samples"]),row["workJ"],delta=.04)
+            self.assertGreaterEqual(row["exitJ"],0)
+            self.assertLessEqual(row["burstWorkJ"],row["sourceJ"]+.01)
+            return row
+
+        for article in self.sim.request("info")["trialStores"]:
+            code = article["id"]
+            inert = evaluate(code,2)
+            self.assertEqual(inert["outcome"],"inert")
+            self.assertGreater(inert["workJ"],0)
+            self.assertEqual(inert["sourceJ"],0.)
+            self.assertNotIn("spread",inert)
+            if article["kind"]=="unknown":
+                with self.assertRaises(Rejected): evaluate(code,0)
+                with self.assertRaises(Rejected): evaluate(code,1)
+                continue
+            direct = evaluate(code,1)
+            self.assertEqual(direct["outcome"],"direct")
+            self.assertEqual(direct["contactWorkJ"],inert["contactWorkJ"])
+            self.assertEqual(direct["gap"],0)
+            near = evaluate(code,0)
+            self.assertEqual(near["outcome"],"proximity")
+            self.assertLess(near["timeMs"],direct["timeMs"])
+            self.assertAlmostEqual(near["gap"],near["clearance"],delta=.001)
+            self.assertEqual(near["contactWorkJ"],0)
+            self.assertTrue(near["separated"])
+            self.assertNotIn("casing",inert)
+            self.assertFalse(inert["separated"])
+            self.assertEqual(inert["movingKg"],0.)
+            self.assertGreater(near["caseJ"],0.)
+            self.assertGreater(near["airJ"],0.)
+            self.assertGreater(near["escapedJ"],0.)
+            self.assertGreater(near["spreadMs"],0.)
+            self.assertAlmostEqual(near["airJ"]+near["escapedJ"]+near["burstWorkJ"],near["sourceJ"],delta=.03)
+            self.assertAlmostEqual(near["movingKg"]+near["remnantKg"],inert["remnantKg"],delta=.00001)
+            self.assertEqual(len(near["casing"]),2)
+            self.assertAlmostEqual(sum(s[3] for s in near["casing"]),near["remnantKg"],delta=.00001)
+            self.assertAlmostEqual(sum(s[3]*s[4] for s in near["casing"]),0.,delta=.001)
+            self.assertAlmostEqual(near["origin"][2],near["centre"][2]+near["casing"][0][1],delta=.0002)
+            self.assertTrue(all(0<=v[6]<=near["spreadMs"] and 0<=v[7]<32 for v in near["samples"]))
+            self.assertEqual(len(near["transfer"]),32)
+            for (allocated,spent),(air,escape) in zip(near["directions"],near["transfer"]):
+                self.assertAlmostEqual(allocated,spent+air+escape,delta=.02)
+            high=evaluate(code,0,height=12000.)
+            self.assertLess(high["density"],near["density"])
+            self.assertLess(high["airJ"],near["airJ"])
+            self.assertEqual(high["sourceJ"],near["sourceJ"])
+            self.assertEqual(high["origin"],near["origin"])
+            self.assertGreater(near["burstWorkJ"],0)
+            self.assertEqual("arc" in near,article["kind"]=="rod")
+            self.assertEqual(len(near["directions"]),32)
+            self.assertAlmostEqual(sum(v[0] for v in near["directions"]),near["sourceJ"],delta=.17)
+            self.assertAlmostEqual(sum(v[1] for v in near["directions"]),near["burstWorkJ"],delta=.17)
+            self.assertTrue(all(0<=used<=offered for offered,used in near["directions"]))
+            self.assertNotIn("cells",near)
+            clear = evaluate(code,0,y=12)
+            self.assertEqual(clear["outcome"],"miss")
+            self.assertEqual(clear["samples"],[])
+            self.assertEqual(clear["workJ"],0)
+        initial = evaluate(14,0,geometry=True)
+        self.assertGreater(len(initial["cells"]),12)
+        self.assertTrue(all(len(row[1])==8 for row in initial["cells"]))
+        self.assertNotEqual(evaluate(14,0,x=2)["samples"],initial["samples"])
+        self.assertEqual(evaluate(14,0,geometry=True),initial)
+        for arg in (dict(type=8),dict(type=36),dict(type=28),dict(type=44),dict(mode=3),dict(mode=.3),
+                    dict(x=True),dict(y=13),dict(x=-13.),dict(height=True),dict(height=15001)):
+            with self.assertRaises(Rejected):
+                self.sim.request("store_exhibit",**({"type":14}|arg))
+        observed = self.sim.request("observe")
+        self.assertEqual(observed["tick"],active["tick"])
+        self.assertEqual(observed["own"]["mounts"],active["own"]["mounts"])
+        self.assertEqual(observed["own"]["damage"],active["own"]["damage"])
+
+    def test_motor_exhibit(self):
+        flight=self.sim.start(aircraft="F-15C",loadout=0,weather=0)
+        for code in (3,6,7,15,16,26,30,35,37,38,39,40,41,42,43):
+            burning=self.sim.request("store_curve",type=code)
+            failed=self.sim.request("store_curve",type=code,failed=True)
+            rows=burning["samples"]
+            mass=rows[0][4]
+            self.assertGreater(burning["propellantKg"],0.)
+            self.assertAlmostEqual(mass-rows[-1][4],burning["propellantKg"],places=3)
+            self.assertGreater(rows[1][5],0.)
+            self.assertEqual(rows[-1][1:4],[0,0,0])
+            self.assertTrue(all(a[0]<b[0] and a[2]>=b[2] and a[4]>=b[4] for a,b in zip(rows,rows[1:])))
+            self.assertTrue(all(row[1:]==[0.,1.,0.,mass,0.] for row in failed["samples"]))
+            self.assertEqual(burning,self.sim.request("store_curve",type=code))
+            thin=self.sim.request("store_curve",type=code,height=11000)
+            self.assertLess(thin["pressurePa"],burning["pressurePa"])
+            self.assertEqual(burning["samples"],thin["samples"])
+            self.assertEqual(burning["impulseNs"],thin["impulseNs"])
+            self.assertTrue(all(t==15. for t in failed["wallC"]))
+            self.assertGreater(burning["wallC"][-2],burning["wallC"][-1])
+            self.assertGreater(burning["wallC"][-1],failed["wallC"][-1])
+            self.assertAlmostEqual(burning["impulseNs"][-1],2065.*burning["propellantKg"],delta=.15)
+        for invalid in [-1,True,15000.01]:
+            with self.assertRaises(Rejected):self.sim.request("store_curve",type=3,height=invalid)
+        for code in [-1,1,8,9,17,32,36,999]:
+            with self.assertRaises(Rejected):self.sim.request("store_curve",type=code)
+        observed=self.sim.request("observe")
+        self.assertEqual(observed["tick"],flight["tick"])
+        self.assertEqual(observed["own"]["mounts"],flight["own"]["mounts"])
 
     def test_trial_rehearsal(self):
         # Virtual material samples only. Rehearsal never changes an ongoing
@@ -978,6 +1196,211 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(**dict(cfg,**{key:bad}))
 
+    def test_trial_gun_selection(self):
+        guns=self.sim.request("info")["guns"]
+        self.assertEqual([g["id"] for g in guns],list(range(len(guns))))
+        self.assertEqual({g["boreMm"] for g in guns},{20,23,30})
+        fitted=self.sim.request("loadout",config=dict(aircraft="J-12"))["guns"]
+        self.assertEqual([g["rounds"] for g in fitted],[80,120])
+        self.assertEqual([guns[g["gun"]]["boreMm"] for g in fitted],[30,23])
+        self.assertEqual(self.sim.request("loadout",config=dict(aircraft="B737-800"))["guns"],[])
+        cfg=dict(aircraft="B737-800",sandbox=2,testRoundCount=3,testRelative=325.,testRange=60.)
+        old=self.sim.request("trial_path",config=cfg)
+        self.assertEqual((old["gun"],old["massKg"]),(0,.102))
+        for gun in guns:
+            case=dict(cfg,testGun=gun["id"])
+            path=self.sim.request("trial_path",config=case)
+            self.assertEqual(path["velocity"],old["velocity"])
+            self.assertEqual(path["offsets"],old["offsets"])
+            self.assertEqual(path["massKg"],gun["massKg"])
+            self.assertEqual(path["gun"],gun["id"])
+        for k in (0,3,5,9,16,22,23):
+            frame=self.sim.start(**cfg,testGun=k)
+            self.assertEqual(len(frame["objects"]),3)
+            self.assertTrue(all(item["gun"]==k and item["massKg"]==guns[k]["massKg"]
+                                and item["roundKind"]==guns[k]["roundKind"]
+                                and item["boreMm"]==guns[k]["boreMm"] for item in frame["objects"]))
+        for k in (9,16):
+            g=guns[k]
+            self.assertEqual((g["massKg"],g["speedMps"],g["rpm"],g["roundKind"]),(.175,715,3000,3))
+            for key in range(4):
+                setup=dict(cfg,testGun=k,testRoundKind=key)
+                path=self.sim.request("trial_path",config=setup)
+                self.assertEqual(path["roundKind"],key or g["roundKind"])
+                self.assertEqual(path["velocity"],old["velocity"])
+                self.assertTrue(all(o["roundKind"]==path["roundKind"]
+                                    for o in self.sim.start(**setup)["objects"]))
+        for invalid in (-1,4,1.25,True,"3"):
+            with self.assertRaises(Rejected):
+                self.sim.request("trial_path",config=dict(cfg,testRoundKind=invalid))
+        for invalid in (-1,1.25,len(guns),True,"3"):
+            with self.assertRaises(Rejected):
+                self.sim.request("trial_path",config=dict(cfg,testGun=invalid))
+
+    def test_gun_air_track(self):
+        for hz in (30,120,540,720):
+            cfg=dict(aircraft="F-15C",sandbox=2,weather=0,loadout=3,assist=False,assistLevel=0,
+                     testGun=5,testRelative=400.,testRange=200.,testVertical=44.,testAzimuth=90.,
+                     testHeight=2400.,testSpeed=160.,testRunIn=True,physicsHz=hz)
+            reference=self.sim.request("trial_path",config=cfg)
+            cfg["testGunAir"]=True
+            measured=self.sim.request("trial_path",config=cfg)
+            self.assertTrue(measured["airDrag"])
+            self.assertEqual(reference["samples"],measured["baseline"])
+            self.assertEqual(reference["velocity"],measured["velocity"])
+            self.assertEqual(reference["marker"],measured["marker"])
+            self.assertEqual(reference["start"],measured["start"])
+            self.assertEqual(measured["samples"][0],reference["start"])
+            self.assertGreater(math.dist(measured["marker"],measured["samples"][-1]),.1)
+            self.assertGreater(measured["airLossJ"][-1],0.)
+            self.assertTrue(all(x<=y for x,y in zip(measured["airLossJ"],measured["airLossJ"][1:])))
+            first=self.sim.start(**cfg)
+            last=self.sim.frame(hz//2)
+            self.assertEqual(len(last["objects"]),1)
+            shot=last["objects"][0]
+            self.assertTrue(shot["airDrag"])
+            self.assertAlmostEqual(shot["airLossJ"],measured["airLossJ"][-1],delta=.02)
+            self.assertAlmostEqual(shot["windWorkJ"],measured["windWorkJ"][-1],delta=.02)
+            altitude=shot["position"][2]-last["own"]["position"][2]
+            self.assertAlmostEqual(altitude,measured["samples"][-1][1],delta=.003)
+            launch=first["objects"][0]
+            drop=launch["position"][2]-shot["position"][2]
+            self.assertAlmostEqual(launch["kineticJ"]+9.80665*drop*shot["massKg"]+shot["windWorkJ"],
+                                   shot["kineticJ"]+shot["airLossJ"],delta=.035)
+            self.assertEqual(measured,self.sim.request("trial_path",config=cfg))
+            self.assertEqual(last["tick"],self.sim.request("observe")["tick"])
+            flat=self.sim.request("trial_path",config=dict(cfg,testRunIn=False))
+            self.assertTrue(flat["airDrag"] and "baseline" not in flat)
+            frozen=self.sim.start(**dict(cfg,testGunAir=False))
+            self.assertFalse(frozen["objects"][0]["airDrag"])
+            self.assertEqual(self.sim.frame(2)["objects"][0]["airLossJ"],0.)
+        with self.assertRaises(Rejected):
+            self.sim.request("trial_path",config=dict(cfg,testGunAir=1))
+
+    def test_gsh_impact(self):
+        base=dict(sandbox=2,scenario=0,weather=0,loadout=3,assist=False,testGun=16,
+                  testGunAir=True,testRoundCount=1,testRelative=715.,testRange=60.,
+                  testAzimuth=-90,testSpeed=160.,testHeight=1150.)
+        def impact(model,mode,hz):
+            cfg=dict(base,aircraft=model,testRoundKind=mode,physicsHz=hz)
+            first=self.sim.start(**cfg)["objects"][0]
+            frame=self.sim.frame(round(.15*hz))
+            hits=[e for e in frame["events"] if e["key"]=="direct" and e.get("gun")==16]
+            self.assertEqual(len(hits),1)
+            hit=hits[0]
+            self.assertEqual(hit["roundKind"],mode or 3)
+            self.assertEqual(first["roundKind"],hit["roundKind"])
+            self.assertAlmostEqual(hit["kineticJ"],hit["contactWorkJ"]+hit.get("shellJ",0.)+
+                                   hit["exitJ"]+hit.get("carryJ",0.),delta=.03)
+            self.assertAlmostEqual(hit["workJ"],hit["contactWorkJ"]+hit["burstWorkJ"],delta=.02)
+            self.assertAlmostEqual(sum(r["workJ"] for r in hit["received"]),hit["workJ"],delta=.08)
+            if "reserveJ" in hit:
+                self.assertEqual(hit["exitJ"],0.)
+                self.assertNotIn("backJ",hit)
+                self.assertFalse(any(o.get("gun")==16 for o in frame["objects"]))
+                self.assertAlmostEqual(hit["movingKg"],first["massKg"],delta=1e-6)
+                self.assertNotIn("sourceJ",hit)
+                self.assertAlmostEqual(hit["reserveJ"],hit["scatterJ"]+hit["thermalJ"],delta=.02)
+                self.assertAlmostEqual(hit["carryJ"]+hit["scatterJ"],hit["burstWorkJ"]+hit["airJ"]+
+                                       hit["escapedJ"]+hit["recoilJ"],delta=.04)
+                self.assertAlmostEqual(hit["rimJ"],sum(r.get("rimJ",0.) for r in hit["received"]),delta=.06)
+                self.assertLessEqual(hit["rimJ"],hit["thermalJ"])
+                self.assertGreater(hit["releaseDelay"],0.)
+                lights=[m for m in frame.get("metal",[]) if m[0]==hit["seq"]]
+                self.assertTrue(all(not m[8] for m in lights if len(m)==9))
+                spots=[m for m in lights if len(m)==11]
+                self.assertEqual(len(spots),hit["visibleFragments"])
+                self.assertLessEqual(len(spots),8)
+                self.assertEqual(len(spots),len({m[9] for m in spots}))
+                self.assertTrue(all(m[5]>0. and m[6]>0. and m[10]>=0. for m in spots))
+            else:
+                self.assertEqual(hit["burstWorkJ"],0.)
+                self.assertNotIn("sourceJ",hit)
+                self.assertNotIn("rimJ",hit)
+                self.assertGreater(hit["exitJ"],0.)
+                self.assertIn("backJ",hit)
+                self.assertTrue(any(o.get("gun")==16 and o.get("shellJ",0.)==hit.get("shellJ",0.)
+                                    for o in frame["objects"]))
+            return hit
+        for rate in (30,120,540,720):
+            solid,cold,hot=[impact("F-20",k,rate) for k in (1,2,0)]
+            self.assertEqual(solid["kineticJ"],cold["kineticJ"])
+            self.assertEqual(cold["kineticJ"],hot["kineticJ"])
+            self.assertNotIn("shellJ",solid)
+            self.assertEqual(hot["contactWorkJ"],cold["contactWorkJ"])
+            self.assertEqual(hot["releaseOffset"],cold["releaseOffset"])
+            self.assertEqual(hot["reserveJ"],cold["reserveJ"])
+            self.assertEqual(cold["rimJ"],0.)
+            self.assertGreater(hot["rimJ"],0.)
+            light=impact("B737-800",3,rate)
+            self.assertGreater(light["shellJ"],0.)
+            self.assertNotIn("reserveJ",light)
+
+    def test_round_surfaces(self):
+        # Observe the same contact on arrival, from a paused frame and
+        # after the visible edge emissions have decayed.
+        cfg=dict(aircraft="B737-800",sandbox=2,scenario=0,weather=0,loadout=3,
+                 assist=False,testGun=3,testRoundCount=1,testRelative=325.,testRange=60.,
+                 testAzimuth=-90,testSpeed=160.,testHeight=1150.,physicsHz=120)
+        recorded=[]
+        for _ in range(2):
+            launch=self.sim.start(**cfg)
+            self.assertNotIn("metal",launch)
+            marks=[]
+            direct=None
+            for i in range(60):
+                frame=self.sim.frame(1)
+                for e in frame["events"]:
+                    if e["key"]=="direct":direct=e
+                if "metal" in frame:
+                    marks.append((frame["tick"],frame["metal"]))
+                    self.assertEqual(frame["metal"],self.sim.request("observe")["metal"])
+                    self.assertTrue(all(0<=r[1]<=.18 and r[5]>0 for r in frame["metal"]))
+            self.assertNotIn("metal",frame)
+            self.assertIsNotNone(direct)
+            self.assertTrue(marks)
+            self.assertEqual(direct["articleId"],launch["objects"][0]["id"])
+            self.assertGreater(direct["backDelay"],0.)
+            self.assertLessEqual(direct["entryJ"]+direct["backJ"],direct["workJ"]+.02)
+            self.assertGreater(math.dist(direct["backOffset"],[0.,0.,0.]),.1)
+            front=next((t,r) for t,row in marks for r in row if not r[-1])
+            back=next((t,r) for t,row in marks for r in row if r[-1])
+            self.assertGreaterEqual(back[0],front[0])
+            self.assertEqual(front[1][2],direct["position"])
+            self.assertNotEqual(back[1][2],front[1][2])
+            self.assertAlmostEqual((back[0]-front[0])/120.-back[1][1]+front[1][1],direct["backDelay"],delta=.000003)
+            recorded.append(marks)
+        self.assertEqual(*recorded)
+        self.sim.start(**dict(cfg,testVertical=48.))
+        self.assertNotIn("metal",self.sim.frame(25))
+
+    def test_gun_exit_ownership(self):
+        for hz in (30,120,540,720):
+            cfg=dict(aircraft="B737-800",sandbox=2,scenario=0,weather=0,loadout=3,
+                     assist=False,testGun=3,testRoundCount=1,testRelative=325.,testRange=60.,
+                     testAzimuth=-90,testSpeed=160.,testHeight=1150.,physicsHz=hz)
+            before=self.sim.start(**cfg)
+            initial=before["objects"][0]
+            direct=[]
+            for _ in range(5):
+                frame=self.sim.frame(max(1,hz//12))
+                direct.extend(e for e in frame["events"] if e["key"]=="direct")
+            self.assertEqual(len(direct),1)
+            contact=direct[0]
+            self.assertGreater(contact["exitJ"],0)
+            self.assertGreaterEqual(len(contact["received"]),2)
+            self.assertAlmostEqual(contact["contactWorkJ"]+contact["exitJ"],contact["kineticJ"],delta=.03)
+            self.assertEqual(len(frame["objects"]),1)
+            surviving=frame["objects"][0]
+            self.assertEqual(surviving["id"],initial["id"])
+            self.assertEqual(surviving["gun"],initial["gun"])
+            self.assertEqual(surviving["massKg"],initial["massKg"])
+            initial_speed=math.dist(initial["velocity"],before["own"]["velocity"])
+            exit_speed=math.dist(surviving["velocity"],frame["own"]["velocity"])
+            self.assertGreater(exit_speed,0.)
+            self.assertLess(exit_speed,initial_speed)
+            self.assertAlmostEqual(exit_speed/initial_speed,math.sqrt(contact["exitJ"]/contact["kineticJ"]),delta=.025)
+
     def test_trial_models(self):
         cfg=dict(aircraft="F-20",weather=0,sandbox=5,loadout=3,testHeight=1150,testSpeed=160,
                  testRelative=60,testAzimuth=-90,testElevation=0,testRange=13,physicsHz=720)
@@ -1001,6 +1424,17 @@ class Contract(unittest.TestCase):
             self.assertEqual([e["key"] for e in hits],[event])
             self.assertEqual(hits[0]["weapon"],1 if mode==2 else model)
             self.assertTrue(0<=hits[0]["fraction"]<=1)
+            self.assertAlmostEqual(hits[0]["contactWorkJ"]+hits[0]["burstWorkJ"],hits[0]["workJ"],delta=.06)
+            self.assertLessEqual(hits[0]["burstWorkJ"],hits[0].get("sourceJ",0.)+.01)
+            if mode in (2,5):
+                self.assertAlmostEqual(hits[0]["kineticJ"],hits[0]["exitJ"]+hits[0]["contactWorkJ"],delta=.04)
+                self.assertGreater(sum(r["pathM"] for r in hits[0]["received"]),0)
+                self.assertAlmostEqual(sum(r["contactWorkJ"] for r in hits[0]["received"]),hits[0]["workJ"],delta=.04)
+                self.assertEqual(hits[0]["burstWorkJ"],0)
+                self.assertNotIn("spread",hits[0])
+            elif event=="proximity":
+                self.assertEqual(hits[0]["contactWorkJ"],0)
+                self.assertEqual(hits[0]["spread"],"continuous")
             if mode==5:
                 self.assertEqual(f["objects"][0]["type"],model)
                 self.assertEqual(f["objects"][0]["attached"],0)

@@ -26,6 +26,8 @@ var handlight:=SpotLight3D.new()
 var sunshield:=MeshInstance3D.new()
 var sound:=SOUND.new()
 var fx:=VFX.new()
+const METAL=preload("res://round_contacts.gd")
+var metal:METAL
 var burn_sites:=preload("res://burns.gd").new()
 var precipitation:=preload("res://precipitation.gd").new()
 var deck_sun:=DirectionalLight3D.new()
@@ -515,6 +517,12 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     fx.daylight=air.day
     fx.sunward=air.sun.basis.z
     if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
+    if not stationary_preview and frame.has("metal") and not is_instance_valid(metal):
+        metal=METAL.new()
+        add_child(metal)
+    if is_instance_valid(metal):
+        if stationary_preview or ownship.mode!=0 or not frame.has("metal"):metal.hide()
+        else:metal.sync(frame.metal,geo,s.get("wind",[0.,0.,0.]),aircraft)
     burn_sites.sync(frame,geo)
     precipitation.update_weather(frame,geo,camera,air,aircraft)
     if enable_audio and not packet.is_empty():

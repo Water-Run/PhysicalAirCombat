@@ -34,7 +34,7 @@ Mission setup(const Case& c,double fill=.64){
         std::fill_n(fit.begin(),8,Weapon::aim120);
     }else{
         fit[0]=fit[1]=Weapon(c.wing);
-        if(m.aircraft=="J-8I")std::fill_n(fit.begin(),4,Weapon::pl2);
+        if(m.aircraft=="J-8I")std::fill_n(fit.begin(),4,Weapon::pl2b);
         if(m.aircraft=="F-CK-1A"){
             fit[2]=fit[3]=Weapon::aim9p4;
             fit[4]=fit[5]=Weapon::tc1;
@@ -143,10 +143,10 @@ void eagle_standard_loadout(Terrain& terrain){
     require(spec.station_count()==8 && spec.carrier_count()==11 && spec.center_index()==10,
             "unexpected F-15C station layout");
     const std::array<Weapon,8> standard{
-        Weapon::aim120,Weapon::aim120,Weapon::aim9m,Weapon::aim9m,
-        Weapon::aim120,Weapon::aim120,Weapon::aim120,Weapon::aim120
+        Weapon::aim120c5,Weapon::aim120c5,Weapon::aim9m,Weapon::aim9m,
+        Weapon::aim120c5,Weapon::aim120c5,Weapon::aim120c5,Weapon::aim120c5
     };
-    const double amraam=Avionics::weight_of(Weapon::aim120);
+    const double amraam=Avionics::weight_of(Weapon::aim120c5);
     const double sidewinder=Avionics::weight_of(Weapon::aim9m);
     const double side_mass=3.*amraam+sidewinder;
     require(spec.stations[2].x!=0. && std::abs(spec.stations[2].x)>std::abs(spec.stations[0].x) &&
@@ -156,9 +156,14 @@ void eagle_standard_loadout(Terrain& terrain){
             spec.stations[6].z<0. && spec.stations[7].z<0.,
             "F-15C wing outer or body corner positions changed");
     for(int k=0;k<8;++k){
-        require(Avionics::accepts(spec,k,Weapon::aim120),"AIM-120 refused on combat station");
+        for(auto model:{Weapon::aim120,Weapon::aim120b,Weapon::aim120c5}){
+            require(Avionics::accepts(spec,k,model),"AMRAAM refused on combat station");
+            require(!Avionics::accepts(airframe("F-20"),k,model),"prototype received a later missile");
+        }
         require(Avionics::accepts(spec,k,Weapon::aim9m)==(k<4),"AIM-9M station compatibility changed");
-        require(Avionics::accepts(spec,k,Weapon::aim7)==(k<2 || k>=4),"AIM-7 station compatibility changed");
+        for(auto model:{Weapon::aim7,Weapon::aim7f})
+            require(Avionics::accepts(spec,k,model)==(k>=4),"Sparrow requires a fuselage ejector");
+        require(Avionics::accepts(spec,k,Weapon::aim9x)==(k<4),"Sidewinder requires a wing rail");
     }
 
     Mission m;
@@ -172,10 +177,10 @@ void eagle_standard_loadout(Terrain& terrain){
         require(Avionics::accepts(spec,k,slot.store),"standard preset loaded incompatible store");
         require((slot.location-spec.stations[k]).length()<1.e-12,"preset mount left its station");
         near(slot.weight_kg,Avionics::weight_of(slot.store),1.e-10,"preset store weight");
-        amraams+=slot.store==Weapon::aim120?1:0;
+        amraams+=slot.store==Weapon::aim120c5?1:0;
         sidewinders+=slot.store==Weapon::aim9m?1:0;
     }
-    require(amraams==6 && sidewinders==2,"standard preset is not six AIM-120A reference plus two AIM-9M");
+    require(amraams==6 && sidewinders==2,"standard preset is not six AIM-120C-5 plus two AIM-9M");
     for(int k=8;k<spec.carrier_count();++k)
         require(!v.mounts[k].attached() && v.mounts[k].store==Weapon::none,"unrequested tank fitted");
     require(v.visible_count(spec)==spec.station_count(),"visible mounts differ from eight stations");
@@ -184,10 +189,10 @@ void eagle_standard_loadout(Terrain& terrain){
     near(v.weight()[0]+v.weight()[1],6.*amraam+2.*sidewinder,1.e-9,"total standard store mass");
     require(v.drag(spec)>0.,"standard preset produced no drag");
     require(v.gun_rounds==Avionics::gun_capacity(spec) && v.rack==0 &&
-            v.selected_weapon()==Weapon::aim120,"initial weapon selection not on AIM-120");
+            v.selected_weapon()==Weapon::aim120c5,"initial weapon selection not on AIM-120");
     const int expected_rack[]={1,2,3,4,5,6,7,-1,0};
-    const Weapon expected_weapon[]={Weapon::aim120,Weapon::aim9m,Weapon::aim9m,Weapon::aim120,
-        Weapon::aim120,Weapon::aim120,Weapon::aim120,Weapon::gun,Weapon::aim120};
+    const Weapon expected_weapon[]={Weapon::aim120c5,Weapon::aim9m,Weapon::aim9m,Weapon::aim120c5,
+        Weapon::aim120c5,Weapon::aim120c5,Weapon::aim120c5,Weapon::gun,Weapon::aim120c5};
     for(int step=0;step<9;++step){
         v.cycle_weapon();
         require(v.rack==expected_rack[step] && v.selected_weapon()==expected_weapon[step],
@@ -316,7 +321,7 @@ void eagle_standard_loadout(Terrain& terrain){
         near(av.weight()[1],side_mass,1.e-6,"spawned right mass summary");
         near(a.flight.mass_kg-baseline,6.*amraam+2.*sidewinder,.01,"aircraft mass omitted store change");
         w.advance(120);
-        require(a.alive() && av.selected_weapon()==Weapon::aim120,"spawned aircraft failed after opening steps");
+        require(a.alive() && av.selected_weapon()==Weapon::aim120c5,"spawned aircraft failed after opening steps");
         for(int k=0;k<8;++k){
             require(av.mounts[k].attached() && av.mounts[k].store==standard[k],"mounts changed in opening");
             near(a.structure.part(Pylon0+k).payload,av.mounts[k].weight_kg,1.e-6,"pylon load drifted");

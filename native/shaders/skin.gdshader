@@ -66,6 +66,8 @@ instance uniform vec4 cabin_cut : instance_index(12);
 // x mode, y airflow temperature proxy, z dynamic pressure (Pa),
 // w attachment demand/capacity. Unrecorded channels are negative.
 instance uniform vec4 store_field : instance_index(13);
+// Strain of the three loaded sections and the axial half-length.
+instance uniform vec4 store_damage : instance_index(14);
 varying vec3 location;
 varying float cavity;
 varying vec2 grid;
@@ -457,6 +459,11 @@ void fragment(){
         float field=display_mode==3?max(skin_temperature,material_heat):diagnostic;
         if(store){
             field=display_mode==3?store_field.y:(display_mode==4?store_field.z/100000.:store_field.w);
+            if(display_mode==6 && store_damage.w>0.){
+                float station=(location.z-store_field.z)/store_damage.w;
+                float strain=station<-.57?store_damage.x:(station<.64?store_damage.y:store_damage.z);
+                field=max(field,strain);
+            }
         }
         vec3 tint=analytic_colour(field);
         if(display_mode==3){

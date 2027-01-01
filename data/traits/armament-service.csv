@@ -1,7 +1,7 @@
 aircraft,operator,weapon,from,to,basis,confidence,source,note
 F-CK-1A,台湾空军,天剑一型 TC-1,1993,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,英文条目写 1991 年与 1993 年两种
 F-CK-1A,台湾空军,天剑二型 TC-2,1999,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍二型飛彈,1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道
-F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,有记录,中,https://def.ltn.com.tw/article/breakingnews/5148437,2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体
+F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,有记录,中,https://news.ebc.net.tw/news/living/414045,报道把 2021 年列作量产年份。2024 年出现四枚标有 TC2C 字样的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。
 F-CK-1A,台湾空军,天剑二 A 型 TC-2A,未查到,未查到,有记录,低,https://zh.wikipedia.org/wiki/天劍二型飛彈,2014 年报道试射成功，是否列装未查到
 F-CK-1A,台湾空军,AIM-9P-4,未查到,未查到,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到
 F-CK-1A,台湾空军,AGM-65B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
@@ -40,11 +40,11 @@ MiG-29A,乌克兰空军,AGM-88,2022,现役,有记录,低,https://en.wikipedia.or
 Mirage-2000-5,台湾空军,MICA EM,1997,现役,有记录,中,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,报道只写 MICA，没有写雷达型还是红外型。2022 至 2026 年有技术支援合约
 Mirage-2000-5,台湾空军,Magic 2,1997,现役,有记录,高,https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057,该报道写 MICA 480 枚、Magic 2 960 枚，英文条目写的数目正好相反
 Mirage-2000-5,希腊空军,MICA IR,未查到,未查到,有记录,中,https://en.wikipedia.org/wiki/MICA_(missile),希腊同时使用雷达型与红外型。台湾是否采购红外型未查到
-Su-15TM,苏联国土防空军,R-98MR,1973,1996,有记录,中,https://en.wikipedia.org/wiki/K-8_(missile),俄文条目写 R-98M1 为 1975 年。俄罗斯 1994 年、乌克兰 1996 年退役
-Su-15TM,苏联国土防空军,R-98MT,1973,1996,有记录,中,https://en.wikipedia.org/wiki/K-8_(missile),同上，通常与雷达型各挂 1 枚
-Su-15TM,苏联国土防空军,R-60M,未查到,1996,有记录,中,https://ru.wikipedia.org/wiki/Су-15,2 枚 R-98M 加 2 枚 R-60M
-Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1996,有记录,中,https://ru.wikipedia.org/wiki/Су-15,两个，占用副油箱挂点
-Su-15TM,苏联国土防空军,FAB-500,未查到,1996,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,
+Su-15TM,苏联国土防空军,R-98MR,1975,1991,有记录,中,https://www.16va.be/page_taran_r98.html,1975 年 1 月按改进型截击系统正式采用年份计。右侧雷达型，1989 年另有档案照片 DN-ST-89-08430。1991 年仅为该使用方机型上限。
+Su-15TM,苏联国土防空军,R-98MT,1975,1991,有记录,中,https://www.16va.be/page_taran_r98.html,1975 年 1 月按改进型截击系统正式采用年份计。左侧红外型，不能用右侧雷达型的照片代替。1991 年仅为该使用方机型上限。
+Su-15TM,苏联国土防空军,R-60M,未查到,1991,有记录,中,https://ru.wikipedia.org/wiki/Су-15,公开资料提到 70 年代末至 80 年代初增设 R‑60 系列挂点，M 型具体装机年份待核。1991 年仅为该使用方机型上限。
+Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1991,有记录,中,https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/,胜利博物馆列有两个机炮吊舱。1991 年仅为该使用方机型上限。
+Su-15TM,苏联国土防空军,FAB-500,未查到,1991,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,1991 年仅为该使用方机型上限。
 F-20,诺斯罗普试飞,AIM-9L,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,该页写试射过 AIM-9，没有写改型。L 型 1978 年投产，按年代取用
 F-20,诺斯罗普试飞,AIM-7M,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,1985 年 2 月试射 AIM-7，没有写改型。F 型 1976 年服役、M 型 1982 年投产，都在试飞之前。程序的外形和质量按 M 型
 F-20,诺斯罗普试飞,AGM-65B,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,试射过 AGM-65，没有写改型。B 型按年代取用

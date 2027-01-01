@@ -56,7 +56,7 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
             var hit:bool=event.key in ["direct","proximity"]
             var mine:bool=event.actor==data.slot
             var threat:bool=hit and event.target==data.slot
-            var critical:bool=event.key in ["lightning_contact","separation","fire","impact","structural_loss","breakup","water_breakup","strut_loss","eject","seat_failed","crew_lost","device_failed","fuel_starvation"]
+            var critical:bool=event.key in ["lightning_contact","separation","fire","impact","structural_loss","breakup","water_breakup","strut_loss","store_break","store_strike","eject","seat_failed","crew_lost","device_failed","fuel_starvation"]
             if not threat and not (mine and (hit or critical or event.key in ["shedding","failure","ingestion","ditched","water","collision","structure","bridge","railway","mount_lost","inert_contact","power_loss","motor_loss"])):continue
             var condition:=int(options.get("feedback_condition",0))
             if condition==1 and not (threat or (mine and not hit)):continue
@@ -123,7 +123,7 @@ const TRACK_NAMES:={
     "interrupted":["暂失","暫失","Interrupted","Interrompu","Aussetzer","中断","중단","Прервано","Interrumpido"],
     "diverted":["受扰","受擾","Diverted","Dévié","Abgelenkt","妨害","교란","Помехи","Desviado"],
     "offline":["离线","離線","Offline","Hors ligne","Inaktiv","停止","오프라인","Откл.","Inactivo"],
-    "lost":["失跟","失跟","Lost","Perdu","Verloren","消失","소실","Потеря","Perdido"],
+    "lost":["迷失","迷失","Lost","Perdu","Verloren","消失","소실","Потеря","Perdido"],
     "test":["试验","試驗","Test","Essai","Test","試験","시험","Тест","Prueba"],
     "unknown":["未记录","未記錄","No data","Inconnu","Unbekannt","記録なし","미기록","Нет данных","Sin datos"]}
 
@@ -140,7 +140,19 @@ static func object_info(item:Dictionary,range_m:float,units_for:String)->Diction
     var metrics:=PackedStringArray([SPD.format_speed(speed,units_for),
         ("高 " if NAMES.locale.begins_with("zh") else "ALT ")+"%d m"%roundi(alt),
         ("距 " if NAMES.locale.begins_with("zh") else "DST ")+distance,load_text])
-    return {"metrics":"   ".join(metrics),"status":status,"label":TRACK_NAMES[status][lang]}
+    var label:String=TRACK_NAMES[status][lang]
+    if status=="tracking":
+        var source:String=item.get("signalSource","")
+        var names:Dictionary={"carrier":"载机航迹","active":"自主回波","illumination":"外部照射","infrared":"红外","imaging":"成像红外"}
+        if names.has(source):
+            if NAMES.locale=="zh_CN":label+=" · "+str(names[source])
+            elif NAMES.locale=="zh_TW":label+=" · "+preload("res://zh_script.gd").convert(names[source],"zh_TW")
+            elif NAMES.locale=="en":label+=" · "+source
+    if status in ["lost","interrupted"]:
+        var gap:String=item.get("signalGap","")
+        var reasons:={"illumination":"外照中断","view":"视场外","terrain":"地形遮挡","contrast":"信号弱","aperture":"光路遮断"}
+        if reasons.has(gap):label+=" · "+C.UI.text(reasons[gap])
+    return {"metrics":"   ".join(metrics),"status":status,"label":label}
 
 func _track_symbol(at:Vector2,status:String)->void:
     var live:=status=="tracking"

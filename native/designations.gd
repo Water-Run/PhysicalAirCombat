@@ -6,7 +6,8 @@ const STRAIT_TITLE:="台湾海峡"
 const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
     "AIM-120A","610 US gal 副油箱","1500 L 副油箱","275 US gal 副油箱","150 US gal 副油箱",
     "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱",
-    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA","Red Top"]
+    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA EM","Red Top",
+    "AIM-120B","AIM-120C-5","MICA IR","Magic 2","AIM-9X","AIM-7F","PL-2B"]
 const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I",28:"F-CK-1A"}
 # Aircraft that never entered service. Their fits are inferred for the year
 # given: "tried" stores were fired in trials as a family, the variant and all
@@ -86,9 +87,9 @@ const NAMES:={
         "Su-17M4":"Fitter-K","Su-22M4":"Fitter-K","Tu-95MS":"Bear","Tu-22K":"Blinder","Tu-22M3":"Backfire",
         "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger","H-6N":"Badger",
         "R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
-        "TC-1":"Sky Sword I","TC-2":"Sky Sword II","AIM-9P4":"Sidewinder","AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow","AIM-120":"AMRAAM","AIM-120A":"AMRAAM"},
+        "TC-1":"Sky Sword I","TC-2":"Sky Sword II","AIM-9P4":"Sidewinder","AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-2B":"霹雳二乙","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-9X":"Sidewinder","AIM-7M":"Sparrow","AIM-7F":"Sparrow","AIM-120":"AMRAAM","AIM-120A":"AMRAAM","AIM-120B":"AMRAAM","AIM-120C-5":"AMRAAM"},
     Scheme.WARSAW:{"An-22":"Антей","MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
-    Scheme.CHINA:{"TC-1":"天剑一型","TC-2":"天剑二型","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","J-10A":"猛龙","F-CK-1A":"经国号",
+    Scheme.CHINA:{"TC-1":"天剑一型","TC-2":"天剑二型","PL-2":"霹雳-2","PL-2B":"霹雳二乙","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","J-10A":"猛龙","F-CK-1A":"经国号",
         "JH-7A":"飞豹","J-8II-PC":"和平典范","F-20":"虎鲨","F-5A":"自由战士","F-5E":"虎 II","F-15C":"鹰"}
 }
 const ZH:={
@@ -128,7 +129,7 @@ const LOCAL:={
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
 const NICKNAMES:={"Su-15TM":"苏15 蘇15 苏-15TM 蘇-15TM 苏霍伊 红16 紅16 酒壶 酒壺 细嘴瓶 Су-15ТМ Т-58ТМ Flagon-F Red 16 Sukhoï",
-    "An-22":"安泰 安22 安-22A Ан-22А Антей UR-09307 UR09307 Antonov Airlines Antei AV-90 NK-12MA","MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+    "An-22":"安泰 安22 安-22A Ан-22А Антей UR-09307 UR09307 Antonov Airlines Antei AV-90 NK-12MA","MICA EM":"米卡 云母 雲母 RF 雷达 雷達 主动雷达","MICA IR":"米卡 云母 雲母 红外 紅外 成像","Magic 2":"魔术 魔術 魔法 R550 Magic II","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -228,11 +229,9 @@ static func engine_name(id:String)->String:
         "Spey511-5":"罗尔斯·罗伊斯 斯贝 511-5（RB.163-25）"}.get(id,english)
     return _translate(chinese,locale)
 
-static func fit_names(aircraft:String,names:Array)->Array:
-    var result:=names.duplicate()
-    if TEST_FITS.has(aircraft):
-        for i in mini(2,result.size()):result[i]="推断配置 · "+str(result[i])
-    return result
+static func fit_names(_aircraft:String,names:Array)->Array:
+    # Keep trial evidence in the handbook, not in preset names (U1249).
+    return names.duplicate()
 
 static func store_basis(aircraft:String,code:int)->String:
     var fit:Dictionary=TEST_FITS.get(aircraft,{})
@@ -241,6 +240,9 @@ static func store_basis(aircraft:String,code:int)->String:
 
 static func store_title(code:int,compact:=false)->String:
     if code<0 or code>=STORES.size():return "—"
+    if code in [35,39,40] and locale in ["zh_CN","zh_TW"]:
+        var local:Dictionary={35:"米卡雷达型",39:"米卡红外型",40:"魔术二型"} if locale=="zh_CN" else {35:"雲母雷達型",39:"雲母紅外型",40:"魔法二型"}
+        return STORES[code] if compact else STORES[code]+" "+local[code]
     if code==36:
         return "Red Top" if compact else "Red Top "+{"zh_CN":"训练展示件","zh_TW":"訓練展示件"}.get(locale,"(training display)")
     if code in TANK_TYPES:

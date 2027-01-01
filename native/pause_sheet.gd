@@ -854,21 +854,29 @@ func _combat_readings()->void:
     scroll.add_child(feed)
     for event in history.logs:
         if event.key not in ["direct","proximity","gun","release","latch","jettison","jettison_tanks","flare","chaff","decoy","arm","radar",
-            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","expired","impact","collision","breakup","fire","eject"]:continue
+            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","store_break","store_strike","expired","impact","collision","breakup","fire","eject"]:continue
         var card:=Control.new()
         var detail_:=HISTORY.receipt(event,packet)
-        var lines:PackedStringArray=detail_.get("lines",PackedStringArray())
-        card.custom_minimum_size.y=55.+lines.size()*25.
+        var lines:=HISTORY.receipt_rows(detail_.get("lines",PackedStringArray()),right-37.)
         feed.add_child(card)
         var mine:bool=event.actor==packet.slot
         var note:=HISTORY.describe(event,int(packet.slot),packet)
         if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
-        if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
+        if int(event.weapon)>0:note+="    "+str(event.get("gunName",LABELS.store_title(int(event.weapon))))
+        var stack:=C.font().get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>right-156.
+        var head:=59. if stack else 45.
+        card.custom_minimum_size.y=head+10.+lines.size()*25.
         C.divider(card,0.,0.,right-12.)
-        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
-        C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,25. if stack else 47.,14,C.PALE,2)
+        var note_w:=right-25. if stack else right-152.
+        var caption:=C.label(card,note,3. if stack else 130.,28. if stack else 3.,note_w,28. if stack else 47.,
+            preload("res://handbook.gd").point_size(note,C.font(),note_w-4.,16,11),C.INK if mine else C.WARN)
+        caption.mouse_filter=Control.MOUSE_FILTER_PASS
+        caption.tooltip_text=note+"\n"+"\n".join(lines)
         for k in lines.size():
-            C.label(card,lines[k],12.,45.+25.*k,right-33.,25.,14,C.PALE)
+            var row_px:=preload("res://handbook.gd").point_size(lines[k],C.font(),right-37.,14,11)
+            var value:=C.label(card,lines[k],12.,head+25.*k,right-33.,25.,row_px,C.PALE)
+            value.set_meta("combat_receipt",true)
     if feed.get_child_count()==0:
         C.divider(battle,x,58.,right)
         C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)
@@ -917,7 +925,9 @@ func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
     var meter:Dictionary=s.get("storeMeter",{})
     var split_meter:=left<570.
     var meter_h:=0. if meter.is_empty() else 56. if split_meter else 41.
-    var row:=minf(77.,(h-184.-meter_h)/float(pairs.size()))
+    var feeds:Array=s.get("combat",{}).get("feeds",[])
+    var show_feeds:bool=not feeds.is_empty() and feeds[0].has("heat") and h>=410.
+    var row:=minf(77.,(h-184.-meter_h-(38. if show_feeds else 0.))/float(pairs.size()))
     for i in pairs.size():
         for k in 2:
             var slot:int=pairs[i]+k
@@ -954,6 +964,24 @@ func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
         if not split_meter:line.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         line.tooltip_text="挂载演示仪表，随供电和环境变化。可在回放中按物理步查看。"
         start+=meter_h
+    if show_feeds:
+        var stride:=(left-24.)/feeds.size()
+        for i in feeds.size():
+            var feed:Dictionary=feeds[i]
+            var level:=clampf(float(feed.heat),0.,1.)
+            var x:=14.+stride*i
+            var area:=stride-6.
+            var caption:="%d mm   × %d"%[feed.boreMm,feed.rounds]
+            var tone:=C.DANGER if not feed.connected or level>.95 else C.WARN if level>.65 else C.TEAL
+            var note:=C.label(battle,caption,x,start,area-55.,25.,15,C.INK,2)
+            note.name="GunFeed"+str(i)
+            note.mouse_filter=Control.MOUSE_FILTER_PASS
+            note.tooltip_text=C.UI.text("供弹组断开") if not feed.connected else "%.1f kJ    %.1f W"%[feed.heatJ*.001,feed.coolingW]
+            var status_:="%.0f %%"%(level*100.) if feed.connected else "×"
+            C.label(battle,status_,x+area-57.,start,57.,25.,14,tone,2).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            C.divider(battle,x,start+26.,area,3.,C.RULE)
+            if level>0.:C.divider(battle,x,start+26.,area*level,3.,tone)
+        start+=38.
     var values:=[["机炮余弹","%d"%s.rounds],["热焰弹","%d"%s.flares],["箔条","%d"%s.chaff],
         ["总保险","接通" if s.armed else "安全"],["雷达","供电" if s.radar and s.powered else "关闭"],
         ["本机观测","%d 条"%s.tracks.filter(func(t):return not t.shared).size()]]
