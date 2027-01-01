@@ -672,7 +672,10 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
             const double rate=std::clamp(.6*signed_deg(roll_target-before.roll_deg),-fastest,fastest)*radians;
             const double arm=std::sqrt(12200./std::max(12000.,before.qbar_pa));
             const double hold=.37*spec.span_m/(2.*std::max(45.,before.tas_mps)*spec.roll_power);
-            a.roll=sat(rate*(hold+.115)/arm+.3*(rate-before.p_rad_s));
+            // The computers of an airliner take the rate itself.
+            const double whole=systems.state().control_path.roll_rate;
+            a.roll=whole>.5*control_kit(spec).lateral.rate && whole>0.?sat(rate/whole):
+                sat(rate*(hold+.115)/arm+.3*(rate-before.p_rad_s));
             // Height error asks for a climb rate, climb error for a load
             // increment. The stick is a load demand under this law.
             // A heavy airframe answers the elevator more slowly.

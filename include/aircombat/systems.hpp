@@ -301,6 +301,8 @@ struct SystemsState {
         bool dead=false;        // fly-by-wire without electrical power
         bool overruled=false;   // the pilot is past a stop, a pusher or the usual pull
         double most_g=0.;       // load limit of the computer in force, zero for none
+        double roll_rate=0.;    // rad/s for the whole stick, zero when it moves the surfaces
+        bool degraded=false;    // a computer of this kind has gone over to direct law
     } control_path{};
     bool powered = false;
     bool generator = false;
@@ -395,6 +397,8 @@ private:
     double frame_clock_=0.,grip_=0.,demand_=0.;
     double wish_=0.,held_grip_=0.; // what those two followed a step ago
     std::array<double,3> held_{}; // last output of the flight computer
+    LateralControl lateral_;
+    bool lateral_started_=false;
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;
     bool pedal_coupling_=false;

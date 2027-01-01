@@ -15,6 +15,7 @@ struct SpoilerPanel {
     double front=0.,rear=0.;             // shares of the local chord
     double roll=0.,brake=0.,ground=0.;   // full angle for each use
     int feed=either;
+    bool direct=true;                    // still rolls in the direct law of an airliner
     double most()const{return std::max({roll,brake,ground});}
 };
 struct SpoilerSet {
@@ -30,7 +31,7 @@ struct SpoilerSet {
     bool brakes()const{for(int i=0;i<count;++i)if(panel[i].brake>0.)return true;return false;}
     // Angle that panel i of one wing is asked for. drop is the share of the
     // stick that lowers this wing, negative on the rising one.
-    double demand(int i,double drop,double lever,bool ground,double sweep)const;
+    double demand(int i,double drop,double lever,bool ground,double sweep,bool direct=false)const;
 };
 struct SpoilerFit {std::string_view id;SpoilerSet data;};
 // An empty set for a type without panels.

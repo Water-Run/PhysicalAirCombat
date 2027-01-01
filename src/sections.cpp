@@ -540,7 +540,7 @@ bool Structure::raise_panels(int side,const Actuators& a,const FlightState& f,co
     bool any=false;
     for(int i=0;i<set.count;++i){
         auto& hinge=wing.spoiler[i];
-        const double goal=set.demand(i,drop,a.speed_brake,f.wow,sweep);
+        const double goal=set.demand(i,drop,a.speed_brake,f.wow,sweep,a.roll_direct);
         if(goal<=0. && hinge.angle<=0. && hinge.rate<=0. && hinge.asked<=0.)continue;
         const auto& panel=spoilers_.panel(i);
         double flow=0.;

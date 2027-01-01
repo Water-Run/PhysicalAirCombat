@@ -395,7 +395,10 @@ def spoilers(profiles, table):
             angles = [leaf[use] for use in ("roll", "brake", "ground")]
             assert all(0. <= angle < 90. for angle in angles) and max(angles) > 0. and leaf["circuit"] in (0, 1, 2, 3)
             previous = end
-            text.append("{"+", ".join(map(val, (start, end, front, rear, *map(math.radians, angles))))+", "+str(leaf["circuit"])+"}")
+            # Panels that the direct law of an airliner leaves out of the roll.
+            kept = "" if leaf.get("direct", True) else ", false"
+            assert not kept or basis.get("direct"), name+" has a figure without a source"
+            text.append("{"+", ".join(map(val, (start, end, front, rear, *map(math.radians, angles))))+", "+str(leaf["circuit"])+kept+"}")
         fade = (0., 0.)
         if "sweep_deg" in row:
             # Share of the travel of the wing, which the program steers by.

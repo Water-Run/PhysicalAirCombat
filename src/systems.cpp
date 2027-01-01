@@ -889,11 +889,31 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     // Pitch inertia against the moment the air can supply. A large value
     // means a slow answer in pitch.
     const double pitch_scale=f.pitch_response_s2(spec_);
+    // The computers of an airliner. They fly for the crew of the simulator
+    // too, which holds the same side stick.
+    const auto& law=kit_.lateral;
+    const bool governed=law.rate>0. && !in.bare && state_.powered;
+    LateralControl::Air air;
+    if(governed && (!computer || due)){
+        if(!lateral_started_){lateral_.reset(airborne);lateral_started_=true;}
+        const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad,bank=f.roll_deg*rad,speed=std::max(45.,f.tas_mps);
+        air={f.roll_deg,f.pitch_deg,f.alpha_deg,f.cas_mps,f.tas_mps,f.mach,
+             f.p_rad_s+std::tan(tilt)*(f.q_rad_s*std::sin(bank)+f.r_rad_s*std::cos(bank)),f.p_rad_s,f.r_rad_s,
+             f.qbar_pa*spec_.area_m2*spec_.span_m*spec_.roll_power/std::max(1.,f.inertia_kg_m2[0]),
+             .37*spec_.span_m/(2.*speed*spec_.roll_power),
+             airborne,spec_.critical_aoa_deg-f.alpha_deg<3.,state_.generator,a.flaps};
+        lateral_.watch(law,air,dt);
+    }
+    path.degraded=governed && lateral_.direct();
+    path.roll_rate=governed && !path.degraded?law.rate*lateral_.flight():0.;
+    // Everything that still moves is used to come out of an upset.
+    a.roll_direct=path.degraded && !lateral_.upset();
+    const bool plain_elevator=computer && path.degraded && law.gear_direct && in.gear_down;
     if (path.dead) {
         // The servo valves centre without a signal. The stabilizer keeps its
-        // setting. Only the A340 has cables to the rudder.
+        // setting. Some airliners keep cables to the rudder.
         pitch=pitch_integral_;roll=0.;
-        if(spec_.id!="A340-313")yaw=0.;
+        if(!kit_.cables)yaw=0.;
         roll_hold_=rudder_compensation_=0.;
         pedal_coupling_=false;
     } else if (computer && !due) {
@@ -928,7 +948,11 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                              - 3.086e-6*f.altitude_m;
         const double curvature = (f.north_mps*f.north_mps + f.east_mps*f.east_mps)/6371000.;
         const double normal = local_g - curvature - .0001458423*f.east_mps*std::cos(lat);
-        const double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
+        double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
+        // An airliner's computer carries the turn by itself up to the bank
+        // that it also keeps with a released stick.
+        if(computer && kit_.lateral.rate>0.)
+            g_base/=std::cos(std::min(std::abs(f.roll_deg),kit_.lateral.hold)*rad);
         const double g_span_pos = std::max(1., spec_.limit_g - 1.);
         const double g_hi = limit_g ? std::max(g_base, max_g) : spec_.limit_g;
         const double g_lo = limit_g ? std::min(g_base, min_g) : -spec_.push_limit();
@@ -972,7 +996,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const bool windup = (raw_pitch > .96 && error > 0.) || (raw_pitch < -.96 && error < 0.)
                          || (std::abs(a.pitch - raw_pitch) > .20 && (raw_pitch - a.pitch) * error > 0.)
                          || (limit_g && y >= 0. && error > 0. && f.nz > max_g - .05);
-        if (actuation>.4 && margin>2. && !windup) {
+        if (actuation>.4 && margin>2. && !windup && !plain_elevator) {
             // A low thrust line can require more sustained elevator
             // than the old fighter integrator range. Do not consume the
             // remaining column authority, or trim against a manual setting.
@@ -981,11 +1005,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             pitch_integral_ = std::clamp(pitch_integral_+error*trim_rate*dt,
                                         -integral,assisted_transport?integral:.205);
         }
-        pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
+        pitch=plain_elevator?y+pitch_integral_:drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Schedule rudder authority with dynamic pressure. The pedals keep
         // their full low-speed travel, including steering on the runway.
         const double authority=.186+.814/(1.+std::max(0.,f.qbar_pa)/4580.);
-        yaw = rudder*arm*authority - (.56*damp_q)*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/std::max(1.,f.tas_mps))
+        const double swing=.56*damp_q;
+        yaw = rudder*arm*authority - swing*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/std::max(1.,f.tas_mps))
              + .026*f.beta_deg;
         // Feed forward the dihedral, rudder and yaw-rate terms of the
         // generated rolling moment. The controller moves the ailerons,
@@ -1024,6 +1049,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             roll=x+std::clamp(roll-x,-kit_.authority,kit_.authority);
             yaw=rudder+std::clamp(yaw-rudder,-kit_.authority,kit_.authority);
         }
+        if(governed){
+            roll=lateral_.roll(law,air,x,dt);
+            yaw=rudder*arm*authority+lateral_.yaw(law,air,swing,
+                swing*9.81*std::sin(f.roll_deg*rad)/std::max(1.,f.tas_mps)+.026*f.beta_deg,dt);
+            roll_hold_=rudder_compensation_=0.;
+        }
         if(computer)held_={pitch,roll,yaw};
     } else {
         // Keep the trim that was established at handover. Switching to
@@ -1031,6 +1062,8 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         if(airborne)pitch+=pitch_integral_;
         else pitch_integral_ = approach(pitch_integral_,0,.28);
         rudder_compensation_=roll_hold_=0.;pedal_coupling_=false;
+        // After the touch the law hands the surfaces back to the stick.
+        if(governed)roll=lateral_.roll(law,air,x,dt);
         if (in.assist && f.wow) {
             // Dampen rapid rotation while the main gear still carries weight.
             pitch -= .78*f.q_rad_s;
