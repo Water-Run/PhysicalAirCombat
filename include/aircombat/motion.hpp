@@ -38,6 +38,7 @@ struct Motion {
     double inverse_mass(Vec local,Vec world_axis) const;
     void apply(Vec local,Vec world_impulse);
     void integrate(double h);
+    bool turn(double h); // about the centre of mass, false at rest
     Vec attitude() const; // X pitch, Y negative heading, Z negative roll, radians
     static Motion flight(const FlightState&);
     static Vec box_tensor(double mass,Vec half);

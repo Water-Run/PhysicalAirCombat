@@ -2292,7 +2292,7 @@ struct Scene::Impl {
                 if(wet>0.)queue(Drops,pos,t,.61*level*wet,scale,14.*scale,7100.);
             }
         }else if(key=="impact" || key=="collision" || key=="scrape" || key=="part_impact" ||
-                 key=="bridge" || key=="railway" || key=="structure" || incoming || key=="inert_exit"){
+                 key=="bridge" || key=="railway" || key=="structure" || key=="fitting" || incoming || key=="inert_exit"){
             const double fallback=key=="scrape" || key=="part_impact"?val:
                 (key=="impact" || key=="collision"?.5*dry*val*val:0.);
             const double work=e.value("workJ",fallback);

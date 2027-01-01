@@ -1393,7 +1393,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         }
     }
     const bool contact=e.name=="collision" || e.name=="scrape" || e.name=="impact" ||
-        e.name=="bridge" || e.name=="structure" || e.name=="railway" ||
+        e.name=="bridge" || e.name=="structure" || e.name=="railway" || e.name=="fitting" ||
         e.name=="water" || e.name=="part_impact" || e.name=="water_fragment";
     if(e.name=="impact" || e.name=="scrape" || e.name=="part_impact"){
         const auto soil=Subsoil::of(world.ground.soil(e.point.lat,e.point.lon));
@@ -1589,6 +1589,27 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         if(director)entry["state"]=instruments(*other);
         peers.push_back(std::move(entry));
     }
+    // Signs, lights and wind cones that were struck. The rest stands as charted.
+    // Each length as its turn about the foot and the shift that goes with it,
+    // in the axes of the strip, and whether it still stands on its base.
+    json struck=json::array();
+    for(const auto& [id,item]:w.fittings.active)if(item.disturbed){
+        json moved=json::array();
+        for(std::size_t i=0;i<item.pieces.size();++i){
+            const auto& p=item.pieces[i];
+            const auto& b=p.body.basis;
+            Motion turned;
+            turned.basis.right=item.axes.body(b.right);turned.basis.up=item.axes.body(b.up);turned.basis.back=item.axes.body(b.back);
+            const Vec shift=item.axes.body(p.place)-turned.basis.world(p.rest),turn=turned.attitude();
+            if(p.tied && shift.squared()<1.e-6 && turn.squared()<1.e-6)continue;
+            moved.push_back({i,p.tied?1:0,rounded(shift.x),rounded(shift.y),rounded(shift.z),
+                             rounded(turn.x,1.e5),rounded(turn.y,1.e5),rounded(turn.z,1.e5)});
+        }
+        if(moved.empty())continue;
+        const auto& r=runways()[std::size_t(item.strip)];
+        struck.push_back({{"strip",std::string(r.airport)+"-"+std::string(r.number)},{"kind",int(item.kind)},{"row",item.row},{"pieces",std::move(moved)}});
+    }
+    if(!struck.empty())frame["fittings"]=std::move(struck);
     const auto around=[&](Geo place,int owner){return air_at(w.mission,place,w.time(),w.at(owner).initial.ground_m);};
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},

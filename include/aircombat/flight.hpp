@@ -10,6 +10,7 @@
 #include <aircombat/receiver.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
+#include <aircombat/frangible.hpp>
 #include <aircombat/instruments.hpp>
 #include <aircombat/jack.hpp>
 #include <functional>
@@ -604,7 +605,8 @@ struct AircraftSlot {
     Structure::AirLoads residual_flow{};
     Windscreen windscreen;
     int impact_part=-1;
-    int last_scrape=-100, last_collision=-100;
+    int last_scrape=-100, last_collision=-100, last_fitting=-100;
+    int divided=1; // own intervals in the last step, beside a sign or a light
     bool water_contact=false;
     Immersion water;
     bool wheels=false;
@@ -883,6 +885,7 @@ public:
     std::vector<Discharge> flashes;
     std::vector<Debris> debris;
     std::vector<FragmentSet> wreckage;
+    Fittings fittings;
     FuelWake wake;
     std::vector<WingWake> wing_wakes; // one for each slot
     std::vector<Effector> objects;
@@ -929,6 +932,13 @@ private:
     double input_phase_=0.;
     void advance_interval(FrameJobs<max_frame_workers>* jobs,bool last);
     void static_contact(AircraftSlot&,FrameWorkers*);
+    std::vector<int> near_;
+    bool meets_fitting(const AircraftSlot&,double seconds);
+    void fitting_contact(AircraftSlot&,FrameWorkers*);
+    Fitting::Surroundings surroundings();
+    void hasten_fittings();
+    void strike_fittings(Debris&,Motion&);
+    void update_fittings();
     struct LoadStep {
         FlightState previous;
         std::array<double,part_count> fires;

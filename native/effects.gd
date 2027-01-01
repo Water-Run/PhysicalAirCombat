@@ -1038,7 +1038,7 @@ func _contact(e:Dictionary,packet:Dictionary,instant:float,rng:RandomNumberGener
     if e.key=="surface" and e.get("ground",{}).has("material"):
         _surface_ejecta(e,instant,rng)
         return
-    var ground:bool=e.key in ["impact","scrape","part_impact","structure","bridge","railway"]
+    var ground:bool=e.key in ["impact","scrape","part_impact","structure","bridge","railway","fitting"]
     var wet:bool=e.key in ["water","water_fragment","water_breakup"]
     var fallback:=0.
     if e.key=="impact" and e.actor==packet.get("slot",-1):fallback=packet.state.get("contactEnergy",0.)
@@ -1110,7 +1110,7 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             _release(e,instant)
             _contact(e,packet,instant,rng)
         "fuel_flash":_release(e,instant)
-        "impact","structure","bridge","railway","scrape","part_impact","water","water_fragment",\
+        "impact","structure","bridge","railway","fitting","scrape","part_impact","water","water_fragment",\
         "water_breakup","inert_contact","inert_exit","ricochet","collision","separation","shedding":
             _contact(e,packet,instant,rng)
         "touchdown":

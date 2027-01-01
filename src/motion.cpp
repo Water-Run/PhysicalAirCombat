@@ -117,9 +117,12 @@ Vec Motion::attitude() const{
 void Motion::integrate(double h) {
     pos=(velocity*h).added_to(pos);
     const Vec centre=basis.world(mass_center);
+    if(turn(h) && centre.squared()>1.e-18)pos=(centre-basis.world(mass_center)).added_to(pos);
+}
+bool Motion::turn(double h) {
     const Vec momentum=basis.world(multiply(inertia,omega));
     const double w=omega.length();
-    if(w<1.e-11)return;
+    if(w<1.e-11)return false;
     // Exponential map, with an implicit midpoint for the gyroscopic term.
     // Conserve world angular momentum as the principal axes turn.
     Vec turn=basis.world(omega)*h;
@@ -138,8 +141,8 @@ void Motion::integrate(double h) {
     basis.right=rotated(basis.right,turn).normalized();
     basis.up=basis.back.cross(basis.right).normalized();
     basis.right=basis.up.cross(basis.back);
-    if(centre.squared()>1.e-18)pos=(centre-basis.world(mass_center)).added_to(pos);
     omega=divide(basis.body(momentum),inertia);
+    return true;
 }
 Floor Floor::sample(Terrain& ground,Geo p){
     const auto z=ground.surface(p.lat,p.lon);

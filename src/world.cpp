@@ -258,7 +258,9 @@ Impact training_blow(const PartState& module,int part,double severity,bool fire)
 }
 
 World::World(std::string root,Terrain& terrain,const Mission& config)
-    : mission(config),ground(terrain),root_(std::move(root)),
+    : mission(config),ground(terrain),
+      fittings((terrain.city().empty()?root+"/../city/":terrain.city())+"../airfield-guide/"),
+      root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1),terrain.city()) {
     mission.validate_participants();
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
@@ -1281,6 +1283,7 @@ void World::update_debris(unsigned previous_serial){
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
                     d.vel,d.spin,d.inertia(),d.mass};
         const Vec half=d.half;
+        if(!d.stopped)strike_fittings(d,body);
         const auto air=air_at(mission,d.pos,time(),at(d.owner).initial.ground_m);
         const Vec wind=air.wind;
         const Vec area{half.y*half.z*3.13,half.x*half.z*3.89,half.x*half.y*2.12};
@@ -1357,7 +1360,7 @@ void World::update_debris(unsigned previous_serial){
                 for(int j=0;j<8;++j){
                     const auto tip=body.basis.world(support[j]).added_to(body.pos);
                     const auto v=body.point_velocity(support[j]);
-                    auto hit=scenery_.sweep(tip,v*h,.006);
+                    auto hit=scenery_.sweep(tip,v*h,.006,false);
                     if(hit.part>=0 && hit.fraction<first.fraction && v.dot(hit.normal)<-.001){
                         first=hit;corner=j;
                     }
@@ -1684,6 +1687,62 @@ struct StepFlows {
     }
 };
 
+// The most that one contact passes into a part before the structure gives way,
+// less what other contacts in the same interval already took.
+double bearing_impulse(const AircraftSlot& actor,int part,Vec pt,double used,const BearingFace& face,
+                       const ContactBand& band,Vec approach,Vec n,double radius,double dt){
+    const double closing=approach.dot(n);
+    const auto& p=actor.structure.part(part);
+    const double supported=std::sqrt(std::max(.02,p.integrity()));
+    // The material outboard of the contact is accelerated first.
+    // The rest can only transmit the attachment force during the
+    // available crushing interval, shared by all overlapping faces.
+    const bool wing=part>=RootL && part<=WingR;
+    const bool rack=pylon(part);
+    if(p.detached || p.mass<=0.)return 0.;
+    // Several contacts can reach the same material in one
+    // subdivision. Do not charge a cell eroded by an earlier one.
+    if(face.stock>=0 && actor.structure.volume(part).strain[face.stock]>=1.f)return 0.;
+    if(part==Keel || part==Nose || part==Tail){
+        // A side impact sweeps a strip through a bulkhead. Its
+        // collapsing ligaments and the mass in the swept volume
+        // limit the transmitted impulse before either body stops.
+        const double slip=(approach-n*closing).length();
+        const auto half=p.half;
+        const double volume=8.*half.x*half.y*half.z;
+        const double density=p.mass/std::max(.001,volume*(1.-actor.structure.missing(part)));
+        // Normal travel develops the compressed diameter. Slip
+        // sweeps a strip of that width without increasing the yield
+        // strength or charging for the time after the faces pass.
+        const double incidence=saturate(closing/approach.length());
+        const double reach=std::min(2.*radius*incidence,std::sqrt(half.x*half.y));
+        // The same projected aspect ratio applies on both
+        // bodies. A thin edge cannot load a full circular disk
+        // on the opposite bulkhead before turning broadside.
+        const double transverse=reach*band.width/radius;
+        const double patch=transverse*(std::numbers::pi*reach+2.*slip*dt);
+        const double pressure=actor.structure.collapse_pressure(part)+density*closing*closing;
+        const double limit=std::min(p.mass*closing,patch*pressure*dt);
+        return std::max(0.,limit*std::sqrt(saturate(p.mount))-used);
+    }
+    const double reach=wing?saturate((std::abs(p.center.x)+p.half.x-std::abs(pt.x))/
+                                     (2.*p.half.x)):1.;
+    const double affected=p.mass*(wing?.127+.873*reach:1.);
+    const double section=actor.spec.dry_mass*gravity*actor.spec.limit_g*
+                         (wing?.479:rack?.041:.25);
+    const double duration=std::min(dt,2.*p.half.z/closing);
+    double budget=(.572*affected*closing+section*duration*1.6)*supported;
+    if(face.thickness.squared()>0.){
+        // The assembly limit above already accounts for the
+        // mobile mass and reactions at the attachment. The
+        // contacting ligament has its own upper bound before
+        // local yield; it cannot act as a rigid cutting tool.
+        const double yield=actor.structure.compaction(part).dense_pa;
+        budget=std::min(budget,band.area*yield*duration);
+    }
+    return std::max(0.,budget-used);
+}
+
 struct LocalInterval {
     double saved=fixed_dt;
     explicit LocalInterval(int count){fixed_dt=saved/count;}
@@ -1779,55 +1838,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
         const bool sheet=hit.face_a.thickness.squared()>0. || hit.face_b.thickness.squared()>0.;
         const double crush_radius=sheet?band.radius:radius;
         const auto limit_impulse=[&](const AircraftSlot& actor,int part,Vec pt,double used,const BearingFace& face){
-            const auto& p=actor.structure.part(part);
-            const double supported=std::sqrt(std::max(.02,p.integrity()));
-            // The material outboard of the contact is accelerated first.
-            // The rest can only transmit the attachment force during the
-            // available crushing interval, shared by all overlapping faces.
-            const bool wing=part>=RootL && part<=WingR;
-            const bool rack=pylon(part);
-            if(p.detached || p.mass<=0.)return 0.;
-            // Several contacts can reach the same material in one
-            // subdivision. Do not charge a cell eroded by an earlier one.
-            if(face.stock>=0 && actor.structure.volume(part).strain[face.stock]>=1.f)return 0.;
-            if(part==Keel || part==Nose || part==Tail){
-                // A side impact sweeps a strip through a bulkhead. Its
-                // collapsing ligaments and the mass in the swept volume
-                // limit the transmitted impulse before either body stops.
-                const double slip=(approach-n*closing).length();
-                const auto half=p.half;
-                const double volume=8.*half.x*half.y*half.z;
-                const double density=p.mass/std::max(.001,volume*(1.-actor.structure.missing(part)));
-                // Normal travel develops the compressed diameter. Slip
-                // sweeps a strip of that width without increasing the yield
-                // strength or charging for the time after the faces pass.
-                const double incidence=saturate(closing/approach.length());
-                const double reach=std::min(2.*radius*incidence,std::sqrt(half.x*half.y));
-                // The same projected aspect ratio applies on both
-                // bodies. A thin edge cannot load a full circular disk
-                // on the opposite bulkhead before turning broadside.
-                const double transverse=reach*band.width/radius;
-                const double patch=transverse*(std::numbers::pi*reach+2.*slip*dt);
-                const double pressure=actor.structure.collapse_pressure(part)+density*closing*closing;
-                const double limit=std::min(p.mass*closing,patch*pressure*dt);
-                return std::max(0.,limit*std::sqrt(saturate(p.mount))-used);
-            }
-            const double reach=wing?saturate((std::abs(p.center.x)+p.half.x-std::abs(pt.x))/
-                                             (2.*p.half.x)):1.;
-            const double affected=p.mass*(wing?.127+.873*reach:1.);
-            const double section=actor.spec.dry_mass*gravity*actor.spec.limit_g*
-                                 (wing?.479:rack?.041:.25);
-            const double duration=std::min(dt,2.*p.half.z/closing);
-            double budget=(.572*affected*closing+section*duration*1.6)*supported;
-            if(face.thickness.squared()>0.){
-                // The assembly limit above already accounts for the
-                // mobile mass and reactions at the attachment. The
-                // contacting ligament has its own upper bound before
-                // local yield; it cannot act as a rigid cutting tool.
-                const double yield=actor.structure.compaction(part).dense_pa;
-                budget=std::min(budget,band.area*yield*duration);
-            }
-            return std::max(0.,budget-used);
+            return bearing_impulse(actor,part,pt,used,face,band,approach,n,radius,dt);
         };
         const double max_j=loaded?0.:std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a],hit.face_a),
                                     limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b],hit.face_b));
@@ -1912,7 +1923,7 @@ void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
     auto& f=a.flight;
     if(a.end==End::shattered || f.agl_m>535. || (!a.alive() && f.wow && a.velocity().squared()<.09))return;
     const double search=std::hypot(a.spec.span_m,a.spec.length_m)*.751+a.velocity().length()*fixed_dt+.57;
-    scenery_.nearby(a.geo(),search,obstacles_);
+    scenery_.nearby(a.geo(),search,obstacles_,false);
     if(obstacles_.empty())return;
     auto body=Motion::flight(f);
     const Motion fixed{a.geo(),Frame(0,0,0),{},{},{1.e30,1.e30,1.e30},1.e30};
@@ -1955,6 +1966,133 @@ void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
     }
     f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
     f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;f.p_rad_s=-body.omega.z;
+}
+
+// Whether the aircraft comes near enough within this time to touch a sign, a
+// light or a wind cone. Far fewer pass the box than the sphere, and only the
+// skin itself settles a wing that goes over a row of lights.
+bool World::meets_fitting(const AircraftSlot& a,double seconds){
+    const auto& f=a.flight;
+    const double size=.5*std::hypot(a.spec.span_m,a.spec.length_m);
+    near_.clear();
+    if(a.end==End::shattered || f.agl_m>size+40. || a.water_contact)return false;
+    const auto body=Motion::flight(f);
+    const double speed=body.velocity.length(),spin=body.omega.length();
+    fittings.near(a.geo(),size+(speed+spin*size)*seconds+1.,near_);
+    if(near_.empty())return false;
+    std::vector<SkinCell> skin;
+    for(const int id:near_)for(const auto& p:fittings.active.at(id).pieces){
+        const double rate=(body.velocity-p.body.velocity).length()+spin*size+p.body.omega.length()*p.half.length();
+        if(rate<.02)continue;
+        const double travel=rate*seconds+.02;
+        for(const auto& cell:p.cells){
+            const Vec q=body.basis.body(Vec::between(a.geo(),p.body.pos)+p.body.basis.world(cell.bounds.center));
+            const double r=cell.bounds.half.length()+travel;
+            if(std::abs(q.x)>.5*a.spec.span_m+r || std::abs(q.z)>.75*a.spec.length_m+r)continue;
+            if(skin.empty())skin=collision_skin(a.structure,f,a.systems.state().controls.gear);
+            for(const auto& own:skin){
+                const Vec d=q-own.bounds.center,h=own.bounds.half;
+                if(Vec{std::max(0.,std::abs(d.x)-h.x),std::max(0.,std::abs(d.y)-h.y),std::max(0.,std::abs(d.z)-h.z)}.squared()<r*r)return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Supports that are made to give way. Both sides move, and the impulse is the
+// same on both. What the aircraft feels ends when the support has parted and
+// what stood on it has its speed.
+void World::fitting_contact(AircraftSlot& a,FrameWorkers* jobs){
+    if(!meets_fitting(a,fixed_dt))return;
+    auto& f=a.flight;
+    auto body=Motion::flight(f);
+    const auto skin=collision_skin(a.structure,f,a.systems.state().controls.gear);
+    std::array<double,part_count> used{};
+    const auto radius=[&](const Fitting::Blow& blow){
+        return std::clamp(blow.across,.05,.118+.062*a.structure.part(blow.hit.id_a).half.length());
+    };
+    for(const int id:near_){
+        auto& item=fittings.active.at(id);
+        const bool fresh=!item.disturbed;
+        Fitting::Receiver receiver;
+        receiver.jobs=jobs;
+        receiver.limit=[&](const Fitting::Blow& blow){
+            const auto& hit=blow.hit;
+            const double r=radius(blow);
+            return bearing_impulse(a,hit.id_a,hit.arm_a,used[hit.id_a],hit.face_a,
+                contact_band(hit,blow.approach,r,blow.seconds),blow.approach,hit.normal,r,blow.seconds);
+        };
+        receiver.yield=[&](const Fitting::Blow& blow){return a.structure.collapse_pressure(blow.hit.id_a);};
+        receiver.take=[&](const Fitting::Blow& blow){
+            const auto& hit=blow.hit;
+            const auto& member=a.structure.part(hit.id_a);
+            used[hit.id_a]+=blow.impulse.length();
+            const Vec local=body.basis.body(blow.impulse);
+            const double opening=member.opened_m2;
+            a.structure.reaction(hit.id_a,hit.arm_a,local);
+            a.structure.crush(hit.id_a,hit.arm_a,local.normalized()*std::min(local.length(),std::sqrt(.528*blow.share*member.mass)),
+                              radius(blow),blow.share,hit.interval_a,hit.panel_a,hit.face_a.stock);
+            if(a.alive())a.dynamics.impulse(hit.arm_a,local);
+            a.absorb(hit.id_a,hit.arm_a,local,blow.share);
+            if(since(a.last_fitting,.06)){
+                record("fitting",a,-1,hit.id_a,blow.closing,Weapon::none,body.basis.world(hit.arm_a).added_to(a.geo()),hit.fraction);
+                a.last_fitting=tick;
+            }
+            for(auto e=history.rbegin();e!=history.rend();++e)if(e->name=="fitting" && e->actor==a.id){
+                if(!since(e->tick,.12))e->account(hit.id_a,blow.share,std::max(0.,member.opened_m2-opening));
+                break;
+            }
+        };
+        if(item.strike(body,skin,fixed_dt,receiver) && fresh && item.kind==Fitting::Kind::board)scenery_.fell(item.foot);
+    }
+    f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
+    f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;f.p_rad_s=-body.omega.z;
+}
+
+// Loose parts knock over what stands in their way, too.
+void World::strike_fittings(Debris& d,Motion& body){
+    const double size=d.half.length();
+    fittings.near(d.pos,size+body.velocity.length()*fixed_dt+.1,near_);
+    if(near_.empty())return;
+    std::vector<SkinCell> box(1);
+    for(int i=0;i<8;++i)box[0].point[i]=d.contact_corner(i);
+    box[0].fit(std::max(0,d.part));
+    const int count=std::clamp(int(std::ceil(fixed_dt*pressure_hz-1.e-9)),1,48);
+    const double h=fixed_dt/count;
+    const auto around=surroundings();
+    Motion moved=body;
+    bool any=false;
+    for(int i=0;i<count;++i){
+        for(const int id:near_){
+            auto& item=fittings.active.at(id);
+            const bool fresh=!item.disturbed;
+            if(item.strike(moved,box,h)){
+                any=true;
+                if(fresh && item.kind==Fitting::Kind::board)scenery_.fell(item.foot);
+            }
+            // Another body may have taken it through this step already.
+            if(item.ahead<fixed_dt-.5*h)item.hasten(h,around);
+        }
+        moved.integrate(h);
+    }
+    if(any){body.velocity=moved.velocity;body.omega=moved.omega;}
+}
+
+Fitting::Surroundings World::surroundings(){
+    return {[this](Geo p){return Floor::sample(ground,p);},[this](Geo p){
+        const auto air=air_at(mission,p,time(),ground.surface(p.lat,p.lon));
+        return std::pair{air.wind,air.density};
+    }};
+}
+
+// What was struck moves on with the one who struck it, and only as far as the
+// step of the world goes.
+void World::hasten_fittings(){
+    fittings.advance(fixed_dt,surroundings(),true);
+}
+
+void World::update_fittings(){
+    fittings.advance(fixed_dt,surroundings());
 }
 
 void World::update_objectives() {
@@ -2045,12 +2183,24 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j],jobs);
     for(auto& actor:slots)for(auto& sheet:actor->bearing_work)sheet.close(fixed_dt);
     for(auto& actor:slots)static_contact(*actor,jobs);
+    // A support that gives way takes shorter steps than flight does. Whoever
+    // comes near one takes them alone, and so does the load that runs through
+    // the airframe afterwards. Everyone else keeps the step of the world.
+    int close=0;
+    for(auto& actor:slots){
+        auto& a=*actor;
+        const double rate=meets_fitting(a,std::max(fixed_dt,look_ahead_s))?pressure_hz:
+            a.last_fitting>=0 && !since(a.last_fitting,1.) && a.end!=End::shattered && fixed_dt>1./480. &&
+            a.structure.transient_load()?approach_hz:0.;
+        a.divided=std::clamp(int(std::ceil(fixed_dt*rate-1.e-9)),0,48);
+        close=std::max(close,a.divided);
+    }
     // Contacts, shared scenery and commands have settled. Each slot owns
     // its flight model, controls, fluid inventory and material. Terrain
     // locks the page cache only while sampling. Keep the time step fixed
     // until the join and publish transfers and events in slot order below.
     const bool parallel=jobs && jobs->size() &&
-        std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->end!=End::shattered;})>1;
+        std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->end!=End::shattered && !actor->divided;})>1;
     if(pending_.size()!=slots.size())pending_.resize(slots.size());
     auto prepare=[&](unsigned index){
         auto& a=*slots[index];
@@ -2078,19 +2228,18 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         std::array<unsigned,max_frame_workers+1> order;
         const auto count=unsigned(slots.size());
         if(count<=order.size() && std::any_of(slots.begin(),slots.end(),
-                [](const auto& a){return !a->alive();})){
+                [](const auto& a){return !a->alive() || a->divided;})){
             unsigned active=0;
             for(unsigned i=0;i<count;++i){
                 if(slots[i]->end==End::shattered)prepare(i); // snapshot only, no solver
-                else if(!slots[i]->alive())order[active++]=i;
+                else if(!slots[i]->alive() && !slots[i]->divided)order[active++]=i;
             }
-            for(unsigned i=0;i<count;++i)if(slots[i]->alive())order[active++]=i;
+            for(unsigned i=0;i<count;++i)if(slots[i]->alive() && !slots[i]->divided)order[active++]=i;
             jobs->for_each(active,[&](unsigned i){prepare(order[i]);});
-        }else jobs->for_each(count,prepare);
+        }else jobs->for_each(count,[&](unsigned i){if(!slots[i]->divided)prepare(i);});
     }
-    for(unsigned index=0;index<slots.size();++index){
+    const auto advance=[&](unsigned index){
         auto& a=slots[index];
-        if(!parallel)prepare(index);
         const auto& p=pending_[index];
         const auto& before=p.fires;
         const bool masks=p.masks;
@@ -2115,6 +2264,32 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
                 }
             }
         }
+    };
+    for(unsigned index=0;index<slots.size();++index){
+        if(slots[index]->divided)continue;
+        if(!parallel)prepare(index);
+        advance(index);
+    }
+    if(close){
+        // Those beside the same support share its clock.
+        std::vector<StepFlows> flow(slots.size());
+        const double whole=fixed_dt;
+        {
+            LocalInterval local(close);
+            for(int i=0;i<close;++i){
+                const auto first_sequence=event_sequence;
+                for(unsigned k=0;k<slots.size();++k)if(slots[k]->divided){
+                    fitting_contact(*slots[k],jobs);
+                    prepare(k);
+                    advance(k);
+                    flow[k].collect(*slots[k]);
+                }
+                hasten_fittings();
+                for(auto e=history.rbegin();e!=history.rend() && e->sequence>first_sequence;++e)
+                    e->fraction=(i+e->fraction)/close;
+            }
+        }
+        if(close>1)for(unsigned k=0;k<slots.size();++k)if(slots[k]->divided)flow[k].publish(*slots[k],whole);
     }
     for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
     // The tank network and either JSBSim or the residual integrator
@@ -2275,6 +2450,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
             for(size_t k=0;k<slots.size();++k)flow[k].collect(*slots[k]);
             update_debris(existing);
             update_wreckage(existing);
+            update_fittings();
             for(auto e=history.rbegin();e!=history.rend() && e->sequence>first_sequence;++e)
                 e->fraction=(i+e->fraction)/intervals;
         }
@@ -2286,7 +2462,9 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
     if(intervals==1){
         update_debris(previous_serial);
         update_wreckage(previous_serial);
+        update_fittings();
     }
+    fittings.forget();
 }
 
 void World::step(FrameJobs<max_frame_workers>* jobs){
