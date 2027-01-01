@@ -1,5 +1,26 @@
 # 接手 PhysicalAirCombat
 
+## 正在进行的分工
+
+两个会话同时在开发，一个是 Claude，一个是 Codex。开工前先 `git fetch` 并读这一节，在表里写上自己要做的内容和文件，单独推送这一行后再动手。做完删掉自己的行。
+
+| 谁 | 在做什么 | 占用的文件 | 新需求编号 |
+| --- | --- | --- | --- |
+| Claude | 直接操纵、电传与超越控制 | `src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp`、`src/dynamics.cpp`、`src/sections.cpp` 及对应头文件，`tools/aircraft.py` 和它生成的全部文件，`native/input.gd`、`native/hardware.gd`、`native/axis_widget.gd`、`server/room.py`，`tests/control_feel.cpp` | U1234 至 U1239 |
+| Claude | 蒙皮检查收尾（U1190、U1231、U1232） | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及全部烘焙出来的机体文件 | 沿用 |
+| Claude | 树林明暗与闪动（U1222） | `native/atmosphere.gd`、`native/terrain.gd`、`native/shaders/canopy.gdshaderinc`、`native/shaders/ground.gdshader` | 沿用 |
+| Codex | 待填写 | 待填写 | 从 U1240 起 |
+
+没有人占用、可以直接认领的有：残骸埋地后反弹（`src/motion.cpp`）、入水受力接上波面（`src/hydrodynamics.cpp`）、`wip/airfields` 与 `wip/road-tiers`、回放红光、Windows 实机画面与性能复测。
+
+约定：
+
+- 只用 main 一个分支，不强推。推送前再 `git fetch` 一次，有新提交就 `git pull --rebase`，有冲突先看清对方改了什么。
+- 只提交自己改的文件，不用 `git add -A`。需求表、根因表和开发日志只增改自己的行。
+- 生成文件和烘焙出来的机体文件不能手工合并。冲突时取一方的源文件，重新生成。
+- 要改对方占用的文件，先在表里留言，等对方推送后再改。
+- 共用的测试机上各用自己的目录，只停自己启动的进程。
+
 ## 2027‑01‑01 换设备交接
 
 从这里开始读。当天做了什么见[开发日志](development-log.md)的“1 月 1 日”，逐条状态见[全编号状态表](requirements/audit-inputs.csv)，根因与分工见[根因总表](requirements/roots.md)。
