@@ -1,0 +1,101 @@
+diff --git a/tools/tank_bays.py b/tools/tank_bays.py
+index 0f86b917..a0372a34 100644
+--- a/tools/tank_bays.py
++++ b/tools/tank_bays.py
+@@ -38,6 +38,8 @@ GEAR = {13, 14, 15}
+ DOOR = re.compile(r"^(hinged door|forward leaf|inner leaf|sliding door|door plate)$")
+ # Share of a tank that may touch something, for the coarse grid of the fit.
+ LIMIT = .02
++# Room between a moving leading edge and a tank behind it, in chords.
++FLAP_GAP = .008
+ 
+ 
+ def clean_pose(folder, key):
+@@ -213,6 +215,41 @@ def stands_out(craft, layout, n):
+     return sum(map(len, showing(craft, wing, root, cells)))
+ 
+ 
++def leading_flaps(craft, folder):
++    """Span and rear edge, as a share of the chord, of every moving leading edge.
++    It droops around its hinge, so no tank may reach into it at rest."""
++    path = Path(folder)/(craft.key+".json")
++    if not path.exists() or not craft.plan:
++        return []
++    from skin import gather
++    meta = json.loads(path.read_text("utf8"))
++    nodes, out = meta["nodes"], []
++    index = {id(n): i for i, n in enumerate(nodes)}
++    frames, xyz, _, _ = gather(meta, (Path(folder)/(craft.key+".bin")).read_bytes())
++    groups = {}
++    for node, vertices, _, offset in frames:
++        j = index[id(node)]
++        while j is not None and j >= 0 and nodes[j]["name"] != "leading edge":
++            j = nodes[j]["parent"]
++        if j is not None and j >= 0:
++            groups.setdefault(j, []).append(xyz[offset:offset+len(vertices)])
++    ribs = craft.plan["ribs"]
++    for parts in groups.values():
++        p = np.concatenate(parts)
++        x = np.clip(np.abs(p[:, 0]), ribs[0][0], ribs[-1][0])
++        rows = np.array([fuel_tanks.between(ribs, v)[1:3] for v in x])
++        u = (p[:, 2]-rows[:, 0])/(rows[:, 1]-rows[:, 0])
++        # Stations between two ribs of a kinked edge are off by a hair.
++        out.append((float(x.min()), float(x.max()), float(np.quantile(u, .98))))
++    return out
++
++
++def under_flaps(craft, bays):
++    """Largest share of the chord of a bay that lies in a moving leading edge."""
++    return max([0.]+[(rear-bay["front"])/(bay["back"]-bay["front"]) for bay in bays for inner, outer, rear in craft.flaps
++                     if inner+.01 < bay["outer_m"] and outer-.01 > bay["inner_m"]])
++
++
+ def in_voids(craft, points, margin=0.):
+     out = np.zeros(len(points), bool)
+     for radius, line in craft.voids:
+@@ -389,6 +426,7 @@ class Airframe:
+         self.scene = {k: cast(self.xyz, v) for k, v in self.group.items()}
+         self.scene["all"] = cast(self.xyz, np.concatenate([self.group[k] for k in ("skin", "cabin", "engine", "well")]))
+         self.fine = {k: cloud(self.xyz, self.group[k], .5*self.step) for k in ("cabin", "engine", "well")}
++        self.flaps = leading_flaps(self, folder)
+         self.gear = gear_space(root, key, spec, self.step)
+         self.boxes = [r for r in fits if not r[0].startswith("tank")]
+         # Ducts and engines that exist but are not drawn.
+@@ -438,7 +476,7 @@ class Plain(Airframe):
+     def __init__(self, root, key, spec, fits):
+         self.key, self.spec, self.plan = key, spec, spec["plan"]
+         self.shell, self.barrel, self.scene, self.shells = {}, None, None, {}
+-        self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
++        self.leaks, self.room, self.spars, self.flaps = {"wing": [], "body": []}, None, None, []
+         big = spec["role"] in ("liner", "transport", "bomber")
+         self.step, self.margin = (.08, .08) if big else (.04, .02)
+         self.fine = {k: np.zeros((0, 3)) for k in ("cabin", "engine", "well")}
+@@ -621,6 +659,9 @@ def spar_table(craft, xs, us):
+         bad[shown.reshape(nx, nu, 2).any(2) | slits(craft, xs, us)] = 10**6
+         # The end rib of the wing is a wall of the airframe, not of a tank.
+         bad[-1] = 10**6
++    # Ahead of the front spar is the hinge line of the moving leading edge.
++    for inner, outer, rear in craft.flaps:
++        bad[np.ix_((xs[1:] > inner) & (xs[:-1] < outer), us[:-1] < rear+FLAP_GAP)] = 10**6
+     # A unit smaller than one cell of this table still blocks the cell.
+     for _, _, centre, half in craft.boxes:
+         for i in range(nx):
+@@ -983,6 +1024,8 @@ def census(root, folder, keys):
+                 continue
+             points = np.concatenate(points)
+             faults = {k: round(v, 3) for k, v in hits(craft, points).items() if v > .002}
++            if n < 2 and (share_of := under_flaps(craft, layout["wing"])) > 0.:
++                faults["leading edge"] = round(share_of, 3)
+             rows.append(dict(aircraft=key, seen=stands_out(craft, layout, n), tank=n+1, litres=volume, need=share*need,
+                              at=[round(float(v), 2) for v in layout["tanks"][n]["center"]], faults=faults))
+         ours = [r for r in rows if r["aircraft"] == key]
+@@ -1114,7 +1157,8 @@ def record(root, rows, keys):
+         kept[key] = dict(tanks=fuel_tanks.fingerprint(table[key]), seen=seen, faults=faults)
+     out = [f"  {json.dumps(k)}: {json.dumps(kept[k])}" for k in sorted(kept)]
+     path.write_text("{\n"+",\n".join(out)+"\n}\n", "utf8")
+-    bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items() if v > LIMIT]
++    bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items()
++           if v > LIMIT or k == "leading edge"]
+     bad += [f"{r['aircraft']} tank {r['tank']}: {r['seen']} wall points seen from outside" for r in rows if r["seen"]]
+     print("\n".join(bad) or "every tank lies in free space")
+     return int(bool(bad))
