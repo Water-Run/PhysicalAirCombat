@@ -514,26 +514,60 @@ void local_trials(Terrain& atlas,bool trace){
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
         const double initial=a.flight.mass_kg;
+        const double intact=a.structure.integrity();
         if(trace)trace_flight(w,shot);
         else w.advance(w.hz);
         double work=0.,area=0.,heat=0.;
+        const FlightEvent* hit=nullptr;
         for(const auto& e:w.history)if(e.name=="direct" || e.name=="proximity"){
+            check(!hit,"single trial article produced duplicate contacts");
+            hit=&e;
             work+=e.deposited;
             for(const auto& r:e.received)area+=r.opening;
         }
-        for(const auto& p:a.structure.parts())heat=std::max(heat,p.fire);
+        double burned=0.;
+        for(const auto& p:a.structure.parts()){
+            heat=std::max(heat,p.fire);
+            burned+=p.burned_kg;
+        }
         if(trace){
             std::cout<<"end "<<name<<' '<<shot<<' '<<work<<' '<<area<<' '<<a.structure.integrity()
                      <<' '<<a.structure.broken_links()<<' '<<heat<<' '<<initial-a.flight.mass_kg<<'\n';
             continue;
         }
-        if(shot==3)check(work==0. && area==0. && a.structure.integrity()>.999,"clear pass damaged aircraft");
-        else check(work>0. && area>0. && a.structure.broken_links()>0,"blast left skin and lattice intact");
+        if(shot==3){
+            check(!hit && work==0. && area==0. && a.structure.integrity()>.999,"clear pass damaged aircraft");
+            check(burned==0. && heat==0.,"clear pass ignited fuel");
+            for(int i=0;i<a.spec.engine_count;++i)
+                check(a.flight.engines[i].running && a.structure.effects().engine_connection[i].delivery>0.,
+                      "clear pass interrupted an engine");
+        }else{
+            check(hit && work>0. && area>0. && a.structure.broken_links()>0,"blast left skin and lattice intact");
+            check(a.structure.integrity()<intact,"local material loss absent from structural health");
+        }
         if(shot==1)check(initial-a.flight.mass_kg>50. && a.structure.broken_links()>20,"oblique blast was only cosmetic");
-        if(shot==2)check(heat>.005 && a.structure.integrity()<.83,"severe contact had no system response");
+        if(shot==2){
+            // Overall integrity is mass-weighted. Test the interrupted
+            // service on the same engine and the actual fuel reaction.
+            check(hit->name=="direct" && hit->burst_work_j>0. && work>hit->burst_work_j,
+                  "missing contact or release work on direct pass");
+            bool shutdown=false;
+            for(int i=0;i<a.spec.engine_count;++i){
+                const auto& motor=a.flight.engines[i];
+                const auto& line=a.structure.effects().engine_connection[i];
+                if(line.delivery>0. || motor.running || motor.fuel_kg_h>.001)continue;
+                shutdown=std::any_of(w.history.begin(),w.history.end(),[&](const auto& e){
+                    return e.sequence>hit->sequence && e.actor==a.id && e.name=="engine_off" && e.part==i;
+                });
+                if(shutdown)break;
+            }
+            check(shutdown,"no post-contact shutdown on a fuel-starved engine");
+            check(heat>.005 && burned>0. && a.fuel_released_kg>=burned,"missing or unfunded fuel reaction");
+        }
         std::cout<<"blast "<<name<<" "<<shot<<" received "<<work<<" m2 "<<area<<" health "
                  <<a.structure.integrity()<<" kg "<<initial-a.flight.mass_kg<<" breaks "<<a.structure.broken_links()
-                 <<" fire "<<heat<<" end "<<int(a.end)<<std::endl;
+                 <<" fire "<<heat<<" burned_kg "<<burned<<" released_kg "<<a.fuel_released_kg
+                 <<" end "<<int(a.end)<<std::endl;
     }
 }
 
