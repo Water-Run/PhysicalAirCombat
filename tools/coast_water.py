@@ -18,6 +18,7 @@ from scipy.ndimage import binary_dilation, binary_opening, label, maximum_filter
 
 from bake_terrain import CACHE, DEST, EAST, NORTH, R, SOUTH, WEST
 
+ENTRIES = Path(__file__).with_name("coastal_entries.json")
 PIXELS = 1500
 # Trees, shrubs, grass, crops, houses and bare ground. Marsh and mangrove stay tidal.
 DRY = (10, 20, 30, 40, 50, 60)
@@ -161,6 +162,53 @@ def banks(path):
     return y+(south-SOUTH)*R, x+(west-WEST)*R
 
 
+def seated(city, boxes):
+    """Nodes that carry something fitted to the ground as it was.
+
+    Those are the corners of every cell that an island mesh of its own reaches
+    into. The mesh has the true outline and what stands on it is laid on the
+    mesh, tunnel mouths of the artificial islands included. A node raised
+    beside it would put a square over the shore and lift the roads once more.
+    In the given areas there are also the nodes below river bridges, where a
+    bank beside the span would come up through a low deck. The other sectors
+    are baked on the finished ground and need no such care."""
+    import shapely as sp
+    from coastal_entries import METRES, ORIGIN, PITCH, dry_streams
+    nodes = []
+    for site in json.loads(ENTRIES.read_text("utf8"))["sites"]:
+        shape = sp.Polygon(site["outline"]).buffer(1/R)
+        w, s, e, n = shape.bounds
+        at = np.stack(np.meshgrid(np.arange(int(w*R), int(e*R)+2), np.arange(int(s*R), int(n*R)+2)), axis=-1).reshape(-1, 2)
+        at = at[sp.contains_xy(shape, *(at/R).T)]
+        nodes.append(at[:, ::-1]-[SOUTH*R, WEST*R])
+    pages = dry_streams(city/"islets.shore")
+    faces = np.concatenate([m[:, :, [0, 2]].astype(float)+(np.array(k)+.5)*PITCH for k, m in pages.items()])
+    faces = (faces/METRES+ORIGIN-[WEST, SOUTH])*R
+    low, high = np.floor(faces.min(axis=1)).astype(int), np.floor(faces.max(axis=1)).astype(int)
+    for across in range((high-low)[:, 0].max()+1):
+        for up in range((high-low)[:, 1].max()+1):
+            far = np.flatnonzero(((high-low) >= [across, up]).all(axis=1))
+            cell = low[far]+[across, up]
+            cell = cell[sp.intersects(sp.polygons(faces[far]), sp.box(*cell.T, *(cell.T+1)))]
+            nodes.append(np.unique((cell[:, None, ::-1]+[[0, 0], [1, 0], [0, 1], [1, 1]]).reshape(-1, 2), axis=0))
+    if not boxes:
+        return tuple(np.unique(np.concatenate(nodes), axis=0).T)
+    record = json.loads((city/"bridge-profiles.json").read_text("utf8"))
+    for routes in (record["rivers"]["routes"], record["contact_checks"]["roads"]):
+        for key, parts in routes.items():
+            with (city/(key+".blocks")).open("rb") as f:
+                lon, lat, east, north = struct.unpack("<4sI4d", f.read(40))[2:]
+            rows = np.fromfile(city/(key+".spans"), "<f4", offset=8).reshape(-1, 25).astype(float)
+            rows = np.concatenate([rows[a:a+n] for a, n in parts])
+            corners = rows[:, :24].reshape(-1, 8, 3)
+            at = np.concatenate((corners, corners.mean(axis=1, keepdims=True)), axis=1).reshape(-1, 3)
+            x, y = lon+at[:, 0]/east, lat-at[:, 2]/north
+            here = np.any([(x > w) & (x < e) & (y > s) & (y < n) for w, s, e, n in boxes], axis=0)
+            cell = np.column_stack((np.floor((y[here]-SOUTH)*R), np.floor((x[here]-WEST)*R))).astype(int)
+            nodes.append(np.unique((cell[:, None]+[[0, 0], [1, 0], [0, 1], [1, 1]]).reshape(-1, 2), axis=0))
+    return tuple(np.unique(np.concatenate(nodes), axis=0).T)
+
+
 def lowland(cache, boxes, ocean, graded=None):
     """Land and enclosed water of the listed areas on the elevation lattice.
 
@@ -253,10 +301,19 @@ if __name__ == "__main__":
     flags = cli.add_mutually_exclusive_group()
     flags.add_argument("--update-hashes", action="store_true")
     flags.add_argument("--check", action="store_true")
+    cli.add_argument("--banks", type=Path, help="start over, with the shore-grades.bin from before the fill. "
+                     "Without it the nodes named in reclaimed.json are kept: later banks follow this raster.")
     args = cli.parse_args()
-    boxes = json.loads((DEST.parent/"strait.json").read_text("utf8")).get("lowland_deg", [])
+    area = json.loads((DEST.parent/"strait.json").read_text("utf8"))
+    boxes = area.get("lowland_deg", [])
     ocean = sample(args.cache, args.update_hashes)
-    low = lowland(args.cache, boxes, ocean, banks(DEST.parent/"city/shore-grades.bin"))
+    if args.banks:
+        fixed = banks(args.banks), seated(DEST.parent/"city", area.get("seated_deg", []))
+        fixed = tuple(np.concatenate(v) for v in zip(*fixed))
+    else:
+        kept = json.loads((DEST/"reclaimed.json").read_text("utf8"))["kept"]
+        fixed = np.divmod(np.array(kept, np.int64), (EAST-WEST)*R+1)
+    low = lowland(args.cache, boxes, ocean, fixed)
     for name, magic, data in (("strait.sea", b"OC01", ocean), ("strait.low", b"LL01", low)):
         payload = pack(data, magic)
         target = DEST/name

@@ -8,6 +8,7 @@ density. None of these fields override physical height or collision data.
 from __future__ import annotations
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import struct
 import zlib
@@ -37,6 +38,28 @@ def sheets(folder: Path):
             raise ValueError("Invalid overview: "+name)
         result[int(name[4:7]), int(name[1:3])] = raw[0]
     return result
+
+def renew(src):
+    """Blocks filled since the survey are bare ground, not water.
+
+    data/terrain/reclaimed.json lists the same nodes whose height was raised."""
+    path = ROOT/"data/terrain/reclaimed.json"
+    if not path.exists():
+        return src
+    record = json.loads(path.read_text("utf-8"))
+    step, width = record["step"], (EAST-WEST)*record["step"]+1
+    y, x = np.divmod(np.asarray(record["filled"][0], np.int64), width)
+    lon, lat = record["west"]+x/step, record["south"]+y/step
+    src, half = dict(src), .5*PIXELS/step
+    for key in set(zip((3*(lon//3)).astype(int).tolist(), (3*(lat//3)).astype(int).tolist())):
+        if key not in src:
+            continue
+        src[key] = sheet = np.array(src[key])
+        mine = (3*(lon//3) == key[0]) & (3*(lat//3) == key[1])
+        for c, r in zip((lon[mine]-key[0])*PIXELS, (key[1]+3-lat[mine])*PIXELS):
+            part = sheet[max(0, int(np.floor(r-half))):int(np.ceil(r+half)), max(0, int(np.floor(c-half))):int(np.ceil(c+half))]
+            part[(part == 80) | (part == 0)] = 60
+    return src
 
 def neighbourhood(src, x, y):
     # Source tiles are three degrees across. The halo crosses all four
@@ -106,7 +129,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--check", action="store_true")
     args=parser.parse_args()
-    src=sheets(args.cache)
+    src=renew(sheets(args.cache))
     def bake(key):
         return zlib.compress(fields(neighbourhood(src,*key)).tobytes(),6)
     with ThreadPoolExecutor(max_workers=max(1,min(5,args.jobs))) as pool:

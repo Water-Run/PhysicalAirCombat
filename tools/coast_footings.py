@@ -12,6 +12,7 @@ import json
 import struct
 
 import numpy as np
+from scipy.ndimage import maximum_filter
 
 from bake_terrain import CACHE, DATA, DEST, EAST, NORTH, R, SOUTH, WEST, foundation_grid, grid, strait_sea
 
@@ -78,8 +79,17 @@ def near_water():
     return candidates
 
 
-def generate():
-    retained = set()
+def risen(source, lon, lat):
+    """How far the ground near each node stands above the source, with its 300 m round.
+
+    Houses moved up with the fill. Their walls ask for no more than they did."""
+    now, before = (np.maximum(h, 0).astype(float) for h in (grid(source, lon, lat), grid(source, lon, lat, low=False, reclaimed=False)))
+    return maximum_filter(np.maximum(now-before, 0.), size=7)
+
+
+def generate(prior=()):
+    retained, near_fill = set(), set()
+    prior = np.asarray(prior, dtype=np.int64)
     inspected = affected = 0
     for (tx,ty),blocks in sorted(near_water().items()):
         lon,lat = WEST+tx,SOUTH+ty
@@ -87,6 +97,11 @@ def generate():
         old = foundation_grid(source, lon, lat)
         wet = grid(source, lon, lat, ocean=strait_sea(lon,lat,supports=False))
         y,x,base = np.vstack(blocks).T
+        rise = risen(source, lon, lat)
+        base = base-rise[np.rint(y).astype(int),np.rint(x).astype(int)]
+        v,u = prior//WIDTH-ty*R,prior%WIDTH-tx*R
+        here = (v>=0)&(v<=R)&(u>=0)&(u<=R)
+        near_fill.update(prior[here][maximum_filter(rise, size=3)[v[here],u[here]]>0].tolist())
         i,j = y.astype(int),x.astype(int)
         yy,xx = i[:,None]+OFFSETS[:,0],j[:,None]+OFFSETS[:,1]
         keep = retain(old[yy,xx].astype(float), wet[yy,xx].astype(float), weights(y-i,x-j), base)
@@ -94,7 +109,9 @@ def generate():
         retained.update(ids.tolist())
         inspected += len(base)
         affected += int(keep.any(axis=1).sum())
-    print("Shoreline candidates", inspected, "footings", affected, "retained nodes", len(retained))
+    # The test above cannot tell how much a support beside the fill still carries. Keep those.
+    print("Shoreline candidates", inspected, "footings", affected, "retained nodes", len(retained), "kept beside the fill", len(near_fill-retained))
+    retained |= near_fill
     digest = sha256((DEST/"strait.sea").read_bytes()).hexdigest()
     return dict(survey_sha256=digest, cells=sorted(retained))
 
@@ -104,7 +121,8 @@ if __name__ == "__main__":
     cli.add_argument("--check", action="store_true")
     args = cli.parse_args()
     target = CITY/"shore-foundations.json"
-    text = json.dumps(generate(), separators=(",",":"))+"\n"
+    prior = json.loads(target.read_text("utf8"))["cells"] if target.is_file() else ()
+    text = json.dumps(generate(prior), separators=(",",":"))+"\n"
     if args.check:
         if target.read_text("utf8") != text:
             raise SystemExit("Shore supports diverged")

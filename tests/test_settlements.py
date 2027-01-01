@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 import json,struct,sys,unittest,zlib
 import numpy as np
+from scipy.ndimage import label
 
 ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
@@ -75,6 +76,34 @@ class Districts(unittest.TestCase):
         columns=cross%(W+1)
         self.assertEqual(set(columns),set(range(STEP-2,STEP+3)))
         self.assertTrue(np.all(np.diff(cross)>0))
+
+    def test_thin_banks_between_ponds(self):
+        import shapely as sp
+        from river_coverage import thin_banks, BLOCK
+        west,north=113.5,22.75
+        box=(west,north-1/BLOCK,west+1/BLOCK,north)
+        across,down=1/102700,1/110790
+        # Two ponds on a slant, 7 m apart. The bank misses most cell centres.
+        ring=lambda y:sp.Polygon([(west+x*across,north-(y+dy+.21*x)*down) for x,dy in ((200,0),(2200,0),(2200,90),(200,90))])
+        first,second=ring(600),ring(697)
+        lake=np.array([],dtype=object)
+        dried=thin_banks(box,np.array([first,second]),lake)
+        centre=(np.arange(STEP//BLOCK)+.5)/STEP
+        lon,lat=np.meshgrid(west+centre,north-centre)
+        land=~(sp.contains_xy(first,lon,lat)|sp.contains_xy(second,lon,lat))
+        columns=slice(int(250*across*STEP),int(2150*across*STEP))
+        def joined(dry):
+            # From one end of the bank to the other, over sides and corners.
+            strip=dry[:,columns].copy()
+            inside=sp.contains_xy(sp.MultiPoint(list(first.exterior.coords)+list(second.exterior.coords)).convex_hull,lon,lat)[:,columns]
+            marks,_=label(strip&inside,structure=np.ones((3,3)))
+            return bool((set(marks[:,0])&set(marks[:,-1]))-{0})
+        self.assertFalse(joined(land))
+        self.assertTrue(joined(land|dried))
+        self.assertFalse(np.any(dried&land))
+        # The ponds keep four fifths of their cells, and no other water gives way.
+        self.assertLess(dried.sum(),.2*(~land).sum())
+        self.assertFalse(thin_banks(box,np.array([first]),np.array([second]))[sp.contains_xy(second,lon,lat)].any())
 
     def test_town_pages(self):
         regions=json.loads((CITY/"regions.json").read_text("utf8"))

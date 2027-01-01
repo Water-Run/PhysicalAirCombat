@@ -29,6 +29,7 @@ REACH, SIDES = 150., 7
 CELL = .01
 # A road net over water shows at a glance. One causeway does not.
 NET_KM, NET_CELLS = 5., 6
+PLACES = 20
 AREAS = {"112-113.8": (112., 113.8), "113.8-125": (113.8, 125.)}
 _ground = _islands = None
 
@@ -115,9 +116,11 @@ def survey(city, jobs):
             for at, v in found.items():
                 cells[at] += v
     table = [dict(kind="area", name=k, road_km=f"{total[k]:.0f}", sea_km=f"{sea[k]:.1f}", share_pct=f"{100*sea[k]/max(1., total[k]):.3f}", lat="", lon="") for k in AREAS]
-    for g in nets(cells):
-        if g["km"] >= NET_KM and g["cells"] >= NET_CELLS:
-            table.append(dict(kind="net", name="", road_km="", sea_km=f"{g['km']:.1f}", share_pct="", lat=f"{g['lat']:.3f}", lon=f"{g['lon']:.3f}"))
+    for k, g in enumerate(nets(cells)):
+        # The longest of the rest are listed for a look at them, and not checked.
+        kind = "net" if g["km"] >= NET_KM and g["cells"] >= NET_CELLS else "place" if k < PLACES else ""
+        if kind:
+            table.append(dict(kind=kind, name="", road_km="", sea_km=f"{g['km']:.2f}", share_pct="", lat=f"{g['lat']:.3f}", lon=f"{g['lon']:.3f}"))
     return table
 
 

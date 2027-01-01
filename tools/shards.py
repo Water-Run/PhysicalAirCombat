@@ -384,9 +384,13 @@ def join(city, target):
     (target/"landmarks.json").write_bytes(encode(index))
 
 
+HEIGHTS = [5, 6, 7, 12, 13]    # of a railway row: size upwards, rise, foot, height above the ground at both ends
+
+
 def _alike(layer, now, before):
     """Same content of two pages. Night light may round one step apart, and
-    fitted rows of a railway page may come in another order."""
+    fitted rows of a railway page may come in another order. Their heights
+    have to agree with the ground to a centimetre, so those stay exact."""
     if now == before:
         return True
     if layer == "railways.rls":
@@ -396,7 +400,7 @@ def _alike(layer, now, before):
             return False
         a, b = (np.frombuffer(v, "<f4", offset=16).reshape(-1, 16) for v in (now, before))
         d, i = cKDTree(b).query(a)
-        return d.max() < .06 and len(np.unique(i)) == len(b)
+        return d.max() < .06 and len(np.unique(i)) == len(b) and np.abs((a-b[i])[:, HEIGHTS]).max() < .002
     if not now or not before:
         return False
     skip = 16 if layer in BATCHES else 0

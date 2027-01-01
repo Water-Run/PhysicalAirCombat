@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT/"data"
 CACHE = ROOT/"local/cache"
 DEST = DATA/"terrain"
+RECLAIMED = DEST/"reclaimed.json"
+KINDS = ("filled","roads","ponds")
 R, L = 900, 75
 SEA = -6
 LOWLAND = 1  # estimate for land that the source puts at or below the sea
@@ -146,7 +148,19 @@ def strait_sea(lon, lat, *, supports=True):
     return ocean
 
 
-def grid(path, lon, lat, *, ocean=None):
+@lru_cache(maxsize=1)
+def reclaimed_nodes():
+    """Land newer than the land cover, from tools/reclaimed.py: rows, columns, heights."""
+    if not RECLAIMED.is_file():
+        return np.zeros((3,0),np.int64)
+    record = json.loads(RECLAIMED.read_text("utf8"))
+    if (record["step"],record["west"],record["south"]) != (R,WEST,SOUTH):
+        raise ValueError("Reclaimed land of another lattice")
+    ids,level = (np.concatenate([np.asarray(record[k][i],np.int64) for k in KINDS]) for i in (0,1))
+    return np.stack((*np.divmod(ids,(EAST-WEST)*R+1),level))
+
+
+def grid(path, lon, lat, *, ocean=None, low=True, reclaimed=True):
     h = np.frombuffer(gzip.decompress(path.read_bytes()),">i2").reshape(3601,3601)[::-1,:]
     if np.any(h==-32768):
         raise ValueError("Void samples in "+path.name)
@@ -168,8 +182,13 @@ def grid(path, lon, lat, *, ocean=None):
         height[ocean] = SEA
     # Embanked land near sea level has no positive sample in the source. The
     # land cover shows that it is dry. Its real height is not known.
-    if (DEST/"strait.low").is_file():
+    if low and (DEST/"strait.low").is_file():
         height[lattice(coast_bits("strait.low",b"LL01"),lon,lat) & (height<LOWLAND)] = LOWLAND
+    if reclaimed:
+        y,x,level = reclaimed_nodes()
+        y,x = y-(lat-SOUTH)*R,x-(lon-WEST)*R
+        here = (y>=0) & (y<=R) & (x>=0) & (x<=R)
+        height[y[here],x[here]] = level[here]
     flatten(height,lon,lat)
     return height
 
@@ -182,7 +201,7 @@ def foundation_grid(path, lon, lat):
     elevation of a bridge. A bare support grid must not itself depend on
     the shore foundations built from it.
     """
-    return grid(path, lon, lat, ocean=np.zeros((R+1, R+1), dtype=bool))
+    return grid(path, lon, lat, ocean=np.zeros((R+1, R+1), dtype=bool), reclaimed=False)
 
 
 def encode(h):

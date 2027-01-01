@@ -99,6 +99,7 @@ class Architecture(unittest.TestCase):
             self.assertEqual(b[9],0.)
             self.assertEqual(float(b[8]),item["seed"])
             self.assertAlmostEqual(float(b[4]),item["h"],delta=.006)
+            self.assertAlmostEqual(float(b[2]),s["base"],delta=.001)
             self.assertIn(index,BOOK["zones"][key]["skip"])
             old=sp.Polygon(item["shell"],item.get("holes",[]))
             boxes=solids(s)

@@ -32,6 +32,11 @@ class Pages(unittest.TestCase):
         moved = rows.copy()
         moved[7, 7] += .2
         self.assertFalse(shards._alike("railways.rls", head+rows.tobytes(), head+moved.tobytes()))
+        # The fit may leave a few centimetres sideways. A track that followed the ground by as much is another one.
+        for column, same in ((3, True), (7, False), (13, False)):
+            moved = rows.copy()
+            moved[7, column] += .04
+            self.assertEqual(shards._alike("railways.rls", head+rows.tobytes(), head+moved[::-1].tobytes()), same)
 
     def test_grid_of_a_larger_frame_takes_the_earlier_pages(self):
         tag, size = b"FG01", (2, 4, 1)
