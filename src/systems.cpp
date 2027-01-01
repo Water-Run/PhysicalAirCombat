@@ -162,7 +162,7 @@ void Inlet::powered_flap(const FlightState& f,const EngineFit::Core& core,int si
 void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,const intake::Pose& pose,const intake::Pose& rated_pose,
                     Powerplant& plant,EngineCommand& command,const intake::Doors* doors,double door_freedom,Inlet* other){
     // The low spool draws the flow. In a stall most of it stops or reverses.
-    const double kelvin=f.static_air_c+273.15,speed=std::clamp(f.engines[side].n1*.01,0.,1.1);
+    const double kelvin=f.static_air_c+273.15+exhaust_rise,speed=std::clamp(f.engines[side].n1*.01,0.,1.1);
     const double calm=intake::lookup(intake::flow_line,intake::corrected_speed(speed,f.mach,kelvin));
     const double draw=calm*(1.-.62*surge);
     const auto opening=[&](const std::array<double,5>& leaves){
@@ -224,7 +224,7 @@ void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,const i
         depression=live_doors.suction;angle=live_doors.angle;rate=live_doors.rate;
         rated.step(*doors,f.static_pressure_pa,standard.duct,1.);
     }
-    recovery=live.total;nominal=standard.total;distortion=live.distortion;
+    recovery=live.total;nominal=standard.total;distortion=live.distortion+exhaust_distortion;
     delivery=recovery/nominal;
     filling=live.throat;
     if(!other)throat_kg_s=through(live,1.);
@@ -1329,6 +1329,18 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
     for(int i=0; i<spec_.engine_count; ++i) {
         engine(i,f,in,damage,starter>=0 && starter!=i);
         if (state_.controls.engines[i].starter) starter=i;
+        auto& gas=state_.exhaust[i];
+        const auto* fit=intake::fit(spec_.id);
+        const double flow=fit?state_.intake[i].throat_kg_s+state_.intake[i].door_kg_s:
+            spec_.units[i].core.air_kg_s*std::max(0.,.01*f.engines[i].n1);
+        const double ambient=std::max(150.,273.15+f.static_air_c);
+        gas.advance(flow,ambient,fixed_dt);
+        if(fit){
+            state_.intake[i].exhaust_rise=gas.rise_k;
+            state_.intake[i].exhaust_distortion=gas.uneven;
+        }else{
+            state_.controls.engines[i].inlet_factor=std::sqrt(ambient/(ambient+gas.rise_k));
+        }
     }
     if(spec_.id=="MiG-29A"){
         for(int i=0;i<2;++i){

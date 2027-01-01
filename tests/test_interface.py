@@ -558,6 +558,9 @@ class Contract(unittest.TestCase):
             self.assertGreater(len(shots),count)
             self.assertEqual([e["barrel"] for e in shots],[i%count for i in range(len(shots))])
             self.assertTrue(all(e["gunName"]==f["name"] for e in shots))
+            self.assertEqual([e["tracer"] for e in shots],[i%5==0 for i in range(len(shots))])
+            self.assertTrue(all(e["muzzleJ"]>0. and sum(v*v for v in e["axis"])>.99 for e in shots))
+            self.assertTrue(all(o["tracer"] or not o["traceLight"] for o in frame["objects"]))
             self.assertEqual([o["barrel"] for o in frame["objects"]],[e["barrel"] for e in shots])
             meter=frame["state"]["combat"]["feeds"][0]
             self.assertEqual(meter["nextBarrel"],len(shots)%count)
@@ -1157,6 +1160,8 @@ class Contract(unittest.TestCase):
             self.assertLess(thin["pressurePa"],burning["pressurePa"])
             self.assertEqual(burning["samples"],thin["samples"])
             self.assertEqual(burning["impulseNs"],thin["impulseNs"])
+            self.assertGreater(thin["jets"][16][1],burning["jets"][16][1])
+            self.assertTrue(all(jet==[0.,0.,0.,0.] for jet in failed["jets"]))
             self.assertTrue(all(t==15. for t in failed["wallC"]))
             self.assertGreater(burning["wallC"][-2],burning["wallC"][-1])
             self.assertGreater(burning["wallC"][-1],failed["wallC"][-1])
@@ -1168,6 +1173,20 @@ class Contract(unittest.TestCase):
         observed=self.sim.request("observe")
         self.assertEqual(observed["tick"],flight["tick"])
         self.assertEqual(observed["own"]["mounts"],flight["own"]["mounts"])
+
+    def test_jet_on_fixed_skin(self):
+        def sample(probe,failed=False):
+            return self.sim.request("store_curve",type=3,heatProbe=probe,failed=failed)["heating"]
+        close=sample(1)
+        distant=sample(2)
+        self.assertGreater(close[-1]["skinJ"],distant[-1]["skinJ"])
+        self.assertGreater(close[-1]["charM2"],0.)
+        self.assertGreater(close[-2]["riseK"],close[-1]["riseK"])
+        for row in close+distant:
+            self.assertAlmostEqual(row["storedJ"]+row["lostJ"],row["skinJ"],delta=.001)
+            self.assertLessEqual(row["skinJ"],row["jetJ"])
+        self.assertTrue(all(not row["skinJ"] for row in sample(3)+sample(1,True)))
+        with self.assertRaises(Rejected):sample(4)
 
     def test_trial_rehearsal(self):
         # Virtual material samples only. Rehearsal never changes an ongoing

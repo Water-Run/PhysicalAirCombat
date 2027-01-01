@@ -8,6 +8,7 @@ uniform int samples=36;
 uniform float daylight=1.;
 instance uniform float opacity_scale=1.;
 instance uniform float release_age=-1.; // normalized life of a free gas release
+instance uniform vec4 release_axis=vec4(0.);
 instance uniform vec4 strand=vec4(0.,0.,0.,1.); // release chord with axial scale
 instance uniform vec4 jet=vec4(0.); // advection vector and flight time
 
@@ -105,6 +106,12 @@ void fragment(){
         }
         // The downstream end cools and breaks up first. Retained heat
         // in detached parcels is already advected by the flight solver.
+        if(release_age>=0.){
+            // A brief transverse component, followed by dilution. The
+            // casing and the recorded arc are separate geometry.
+            float belt=release_axis.w*exp(-release_age*12.);
+            at+=release_axis.xyz*dot(at,release_axis.xyz)*belt;
+        }
         float end=flowing ? smoothstep(-.57,.84,dot(at,jet.xyz)) : 0.;
         vec3 sample_=density(at,t,thermal*(1.-.63*end),advection,plume.w);
         float gas=sample_.x;
@@ -124,6 +131,7 @@ void fragment(){
             blackbody=mix(blackbody,vec3(11.2,5.18,.83),smoothstep(.85,1.73,heat));
             vec3 colour=soot+blackbody*smoothstep(.084,.653,heat);
             if(!flowing)colour+=vec3(1.63,.53,.12)*thermal*exp(-t*16.5)*gas;
+            if(release_age>=0.)colour+=vec3(8.1,6.13,3.69)*exp(-release_age*86.)*gas;
             illumination+=colour*trans*(1.-tau);
             trans*=tau;
             if(trans<.018)break;

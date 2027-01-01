@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/store_body.hpp>
+#include <aircombat/weapon_effects.hpp>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -777,6 +777,7 @@ void World::fire(AircraftSlot& a){
             objects.push_back({++serial,a.id,-1,type,start,carried+rigid.basis.world(out)});
             auto& projectile=objects.back();
             projectile.gun=feed.type;
+            projectile.tracer=feed.fired%5==0; // mixed exercise belt, per magazine
             projectile.ammunition=feed.round_kind();
             projectile.feed=next;projectile.barrel=fired_from;
             projectile.born_fraction=birth;
@@ -790,6 +791,9 @@ void World::fire(AircraftSlot& a){
             history.back().ammunition=projectile.ammunition;
             history.back().feed=next;history.back().article_serial=projectile.serial;
             history.back().barrel=fired_from;
+            history.back().effect_axis=rigid.basis.world(out).normalized();
+            history.back().carrier=carried;
+            history.back().tracer=projectile.tracer;
         }
         advance_feeds(v.feeds,fixed_dt);
         return;
@@ -815,6 +819,7 @@ void World::fly_object(Effector& shot,double flight_dt,bool preview){
         advance_motor(shot,air,flight_dt);
         if(seek)sample_receiver(*this,shot,source,air.temperature_c,flight_dt);
     }
+    shot.vane_deflection={};
     if(seek && !shot.test_body && shot.tracking_sample){
         const bool was_diverted=shot.distracted;
         shot.distracted=false;
@@ -851,6 +856,11 @@ void World::fly_object(Effector& shot,double flight_dt,bool preview){
                 const double a_lim=max_g*gravity;
                 const double a_mag=a_lat.length();
                 if(a_mag>a_lim) a_lat=a_lat*(a_lim/a_mag);
+                // Attribute only a bounded part of the already solved
+                // lateral demand to the vanes. A ballistic arc, coasting
+                // or a dead motor cannot actuate the exhaust.
+                if((shot.type==Weapon::r73 || shot.type==Weapon::aim9x) && shot.thrust_n>0.)
+                    shot.vane_deflection=a_lat*(.21*shot.motor/a_lim);
                 line=(line+a_lat*(flight_dt/speed_m)).normalized();
                 shot.vel=line*shot.vel.length();
             }
@@ -877,7 +887,8 @@ AirframeEncounter airframe_encounter(World& world,Effector& shot,Geo prior,doubl
     const auto axis=shot.test_body?(shot.vel-source.velocity()).normalized():shot.forward();
     const double nose=Avionics::nose(shot.type);
     const Vec tip=axis*nose;
-    const double armed=seek&&!shot.inert_load()?(shot.test_body?0.:(.42-(shot.age-flight_dt))/flight_dt):2.;
+    const double armed=seek && !shot.isolated_load()?
+        (shot.test_body?0.:(Effector::safe_seconds-(shot.age-flight_dt))/flight_dt):2.;
     FlightSurface first;
     AircraftSlot* target=nullptr;
     bool nearby=false;
@@ -960,7 +971,16 @@ void World::update_objects(){
         bool resolved=false;
         const auto [axis,tip,nose,armed,first,target,nearby,target_skin]=
             airframe_encounter(*this,shot,prior,birth,posed);
-        if(target){
+        const auto motion=Vec::between(prior,shot.pos);
+        const auto tip_start=tip.added_to(prior);
+        auto floor=store_surface(tip_start,motion,time()+birth*fixed_dt,flight_dt);
+        const double until=std::min({1.,floor.fraction,first.fraction});
+        if(shot.motor>0.)
+            heat_nearby(*this,shot,(motion*(.5*until)).added_to(prior),birth+.5*(1.-birth)*until,flight_dt*until,posed);
+        double surface_birth=birth;
+        Geo surface_start=tip_start;
+        Vec surface_velocity=initial_velocity;
+        if(target && first.fraction<floor.fraction){
             const double fraction=birth+(1.-birth)*first.fraction;
             const auto frame=target->frame();
             const Vec direction=frame.body(axis);
@@ -1063,9 +1083,12 @@ void World::update_objects(){
                     shot.vel=departure;
                     shot.pos=event_pos;
                     travel_round(shot,mission,ground,time()+fraction*fixed_dt,(1.-fraction)*fixed_dt);
+                    surface_birth=fraction;surface_start=event_pos;surface_velocity=departure;
+                    floor=store_surface(event_pos,Vec::between(event_pos,shot.pos),time()+fraction*fixed_dt,(1.-fraction)*fixed_dt);
                 }else resolved=true;
             }
             auto& event=history.back();
+            event.article_serial=shot.serial;
             event.gun=shot.gun;
             if(shot.type==Weapon::gun){
                 event.ammunition=shot.round_kind();
@@ -1145,7 +1168,24 @@ void World::update_objects(){
                 event.metal=std::make_shared<const RoundContact>(std::move(flash));
             }
             event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
+            if(blast.first_axis.squared()>.5)
+                event.arc_seconds=std::make_shared<const std::array<double,32>>(blast.arc_s);
             if(shot.type!=Weapon::gun && reaction.source_j>0. && reaction.casing.broken()){
+                // Secondary glints are attached to the paid faces, not
+                // to the centre of the explosion. Keep their arrival times.
+                RoundContact flash;
+                flash.carrier=target->velocity();
+                event.carrier=flash.carrier;
+                for(const auto& hit:blast.samples)if(hit.opening>0. && hit.impulse.squared()>0.){
+                    const auto normal=frame.world(hit.impulse).normalized()*(hit.outward?1.:-1.);
+                    flash.glints.push_back({{},frame.world(hit.point-reaction.origin),normal,hit.arrival_s,
+                        hit.work,hit.heat_j,std::min(56.,2000.*std::sqrt(hit.opening/std::numbers::pi)),hit.outward});
+                }
+                if(flash.glints.size()>12){
+                    std::stable_sort(flash.glints.begin(),flash.glints.end(),[](const auto& a,const auto& b){return a.work>b.work;});
+                    flash.glints.resize(12);
+                }
+                if(!flash.glints.empty())event.metal=std::make_shared<const RoundContact>(std::move(flash));
                 event.article_serial=shot.serial;event.case_j=reaction.case_j;
                 event.air_j=blast.air_work;event.escaped_j=blast.escaped;
                 event.cloud_kg=blast.mass;event.propagation_s=blast.last_s;
@@ -1171,18 +1211,49 @@ void World::update_objects(){
             if(!shot.test_body && !target->alive()){++source.task.defeats;source.task.score+=200;}
         }
         if(shot.attached_to>=0)continue;
-        const double ground_alt=ground.surface(shot.pos.lat,shot.pos.lon);
-        if(!resolved && (shot.pos.alt<=ground_alt || shot.pos.alt<0)){
-            const double prior_gap=std::max(0.,prior.alt-ground.surface(prior.lat,prior.lon));
-            const double cur_gap=std::max(0.,shot.pos.alt-ground_alt);
-            const double sub_f=std::clamp(prior_gap/std::max(1.e-6,prior_gap+(ground_alt-shot.pos.alt)+cur_gap),0.,1.);
-            const Geo surf_pos{std::lerp(prior.lat,shot.pos.lat,sub_f),
-                               std::lerp(prior.lon,shot.pos.lon,sub_f),
-                               std::max(0.,std::lerp(prior.alt,shot.pos.alt,sub_f))};
+        if(!resolved && floor.part>=0){
+            const auto surf_pos=floor.surface.added_to(surface_start);
+            const double fraction=surface_birth+(1.-surface_birth)*floor.fraction;
             const double miss=relative(surf_pos,practice).horizontal();
-            record("surface",source,-1,-1,miss,shot.type,surf_pos,birth+(1.-birth)*sub_f);
-            history.back().gun=shot.gun;
-            if(shot.type==Weapon::gun)history.back().ammunition=shot.round_kind();
+            record("surface",source,-1,-1,miss,shot.type,surf_pos,fraction);
+            auto& event=history.back();
+            event.gun=shot.gun;event.article_serial=shot.serial;event.effect_axis=axis;
+            const double kg=shot.mass_kg();
+            auto arrival=surface_velocity+(shot.vel-surface_velocity)*floor.fraction;
+            if(shot.type==Weapon::gun){
+                auto partial=shot;
+                partial.pos=surface_start;partial.vel=surface_velocity;
+                travel_round(partial,mission,ground,time()+surface_birth*fixed_dt,(fraction-surface_birth)*fixed_dt);
+                arrival=partial.vel;
+                event.ammunition=shot.round_kind();event.tracer=shot.tracer;
+            }
+            event.surface=strike_at(mission,ground,floor,surf_pos,time()+fraction*fixed_dt,arrival,kg);
+            // Static scenery is a terminal receiver. Normal work drives
+            // ejection, sliding work drives the tangential fan.
+            event.kinetic_j=event.deposited=.5*kg*event.surface->velocity.squared();
+            if(seek && floor.fraction>=armed){
+                StoreReaction release;
+                open_casing(release,shot.type,shot.damage,section_material(source.spec,Pylon0));
+                event.case_j=release.case_j;
+                if(release.source_j>0.){
+                    event.source_energy=release.source_j;
+                    event.to_surface=axis*(nose+module_station(shot.type));
+                    // Symmetric exercise samples at a planar boundary.
+                    // Only the inward hemisphere can act on the floor.
+                    event.burst_work_j=event.escaped_j=.5*release.source_j;
+                    event.deposited+=event.burst_work_j;
+                    event.cloud_kg=burst_fit(shot.type).inventory_kg;
+                    auto remnant=store_motion(shot);
+                    remnant.pos=(-tip).added_to(surf_pos);
+                    remnant.velocity=arrival-event.surface->velocity;
+                    const auto& load=store_units[StoreDamage::load];
+                    const double r=Avionics::body_radius(shot.type)*load.radius;
+                    remnant.remove_mass(event.cloud_kg,{0.,0.,module_station(shot.type)},
+                        {r,r,Avionics::envelope(shot.type).z*(load.stop-load.start)});
+                    split_store(*this,remnant,shot.owner,-1,shot.type,release.casing,fraction,(1.-fraction)*fixed_dt);
+                    history.back().article_serial=shot.serial;
+                }
+            }
             if(mission.scenario==Scenario::range && miss<96.){
                 practice_hit=true;source.task.score+=120;
             }

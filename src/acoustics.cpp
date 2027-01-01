@@ -66,7 +66,7 @@ enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
     Switch,Relay,Lock,Ignite,Burst,EscapeJet,
     Tone,Rotor,Pulse,Fracture,Front,Expansion,Drops,Crackle,Turbulence,ModeWave,
-    Rain,JetMix,Count
+    Rain,JetMix,Rocket,Cannon,HeavyCannon,Count
 };
 constexpr const char* names[]={
     "cold","dry","hot","turbine","starter","radial","fan","wind","buffet","ram",
@@ -973,7 +973,11 @@ struct Scene::Impl {
     static constexpr double near_range=520.;
     static constexpr int airframe_rubbing=24000;
     std::map<int,std::deque<Slide>> slides;
-    struct TrackPoint {Vec pos; double time; double burn; FuelDrive spray{};};
+    struct TrackPoint {
+        Vec pos; double time; double burn; FuelDrive spray{};
+        double thrust=-1.,radius=.064;
+        Vec jet{};
+    };
     struct Pass {
         std::deque<TrackPoint> history;
         bool round=false,passed=false;
@@ -1007,7 +1011,10 @@ struct Scene::Impl {
     int write=0;
     explicit Impl(const std::string& root) {
         for(int i=0;i<Tone;++i)bank[i].load(root+"/audio/"+names[i]+".wav");
-        for(int i=Tone;i<Count;++i)bank[i].synth(i);
+        for(int i=Tone;i<Rocket;++i)bank[i].synth(i);
+        bank[Rocket].load(root+"/audio/rocket.wav");
+        bank[Cannon].load(root+"/audio/cannon.wav");
+        bank[HeavyCannon].load(root+"/audio/cannon-heavy.wav");
         streams.reserve(voice_limit);
         pending.reserve(384);
     }
@@ -2190,7 +2197,7 @@ struct Scene::Impl {
         const double t=e.contains("fraction")?(tick+saturate(e.value("fraction",0.)))/hz:
             e.value("timeMs",1000.*tick/hz)*.001;
         const auto& aircraft=emitters.at(own).history.front();
-        const bool incoming=key=="direct" || key=="proximity" || key=="inert_contact" || key=="ricochet";
+        const bool incoming=key=="direct" || key=="proximity" || key=="inert_contact" || key=="inert_exit" || key=="ricochet";
         const int receiver=incoming?e.value("target",-1):actor;
         const auto found=emitters.find(receiver);
         const auto* spec=found==emitters.end()?nullptr:found->second.spec;
@@ -2264,12 +2271,38 @@ struct Scene::Impl {
             const double level=level_from_power(measured,3200.);
             queue(Turbulence,pos,t,.88*level,.53,5.8,960.,connected);
             queue(Drops,pos,t,.91*level,.67,6.2,6900.,false);
+        }else if(key=="surface" && e.contains("ground")){
+            const auto& surface=e.at("ground");
+            const auto material=surface.value("material","");
+            const double energy=surface.value("normalJ",0.)+e.value("burstWorkJ",0.);
+            const double slide=std::max(0.,e.value("workJ",0.)-energy);
+            const double level=level_from_power(energy+.14*slide,16000.);
+            const double scale=std::clamp(std::pow(36000./std::max(1.,energy),.13),.38,1.65);
+            if(material=="water"){
+                queue(Drops,pos,t,.84*level,scale,7.*scale,12000.);
+                queue(Turbulence,pos,t,.97*level,.74*scale,9.*scale,1800.);
+            }else{
+                const double loose=saturate(surface.value("loose",1.));
+                const double hard=1.-loose;
+                const double wet=1.-std::exp(-.14*std::max(0.,surface.value("rain",0.)));
+                const double grain=std::clamp(surface.value("shear",170.)/450.,.45,1.62);
+                queue(Turbulence,pos,t,level*(.41+.72*loose),.68*scale,16.*scale,950.+3340.*hard);
+                queue(Fracture,pos,t,level*hard*(.94-.48*wet),scale*grain,28.*scale,13600.);
+                if(material=="metal")queue(Cannon,pos,t,.49*level,1.54*scale,0.,15200.);
+                if(wet>0.)queue(Drops,pos,t,.61*level*wet,scale,14.*scale,7100.);
+            }
         }else if(key=="impact" || key=="collision" || key=="scrape" || key=="part_impact" ||
                  key=="bridge" || key=="railway" || key=="structure" || incoming || key=="inert_exit"){
             const double fallback=key=="scrape" || key=="part_impact"?val:
                 (key=="impact" || key=="collision"?.5*dry*val*val:0.);
             const double work=e.value("workJ",fallback);
-            resonance(e,spec,part,pos,t,work,connected && key!="part_impact");
+            const bool offset=incoming && e.contains("toSurface") && e.contains("sourceJ");
+            const auto face=offset?pos+vector(e.at("toSurface")):pos;
+            const auto receipt=t+(offset && key=="proximity"?.001*e.value("firstTransferMs",0.):0.);
+            resonance(e,spec,part,face,receipt,work,connected && key!="part_impact");
+            if(incoming && e.contains("backJ") && e.contains("backOffset"))
+                queue(Fracture,pos+vector(e.at("backOffset")),t+e.value("backDelay",0.),
+                      .52*level_from_power(e.value("backJ",0.),2300.),1.76,66.,15600.,connected);
             if(key=="part_impact" && work>0.)++status.loose_contacts;
         }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="store_break" || key=="strut_loss"){
             if(key=="separation" && pylon(part))return;
@@ -2292,6 +2325,20 @@ struct Scene::Impl {
             const auto shell=spec?section_material(*spec,WingL):SectionMaterial{2780.,72.4e9,325.e6,.109};
             const double foot=key=="latch"?3.:19.;
             knock(pos,t,1.25*level_from_power(foot,4.),foot,shell,{.055,.16,.85},38.,.15,connected);
+        }else if(key=="gun" && e.contains("muzzleJ")){
+            const double bore=std::clamp(e.value("boreMm",20.),10.,45.);
+            const double barrels=std::clamp(e.value("barrels",1.),1.,7.);
+            const double cadence=std::clamp(e.value("rpm",1500.)/1500.,.45,4.);
+            const double gain=level_from_power(e.value("muzzleJ",0.),14500.)/std::sqrt(std::max(1.,cadence*.66));
+            const double pitch=std::sqrt(22./bore)*air.c/340.;
+            const double kick=saturate((bore-17.)/13.);
+            const double action=.96+.012*e.value("barrel",0)+.03*std::log(barrels);
+            // Separate breech vibration from the propellant report. A
+            // sealed canopy attenuates the latter. No burst recording
+            // imposes an extra rate over the individual feed clock.
+            queue(Cannon,pos,t,gain*(1.09-.51*kick),pitch*action,0.,17200.);
+            queue(HeavyCannon,pos,t,gain*(.21+.84*kick),pitch,0.,4300.,connected);
+            queue(Fracture,pos,t+.003/action,gain*.24,action*(1.+.12*barrels),58.*cadence,8100.,connected);
         }else if(key=="gun"){
             effect(Burst,.52+.21*saturate(val),air.c/315.);
         }else if(mine && (key=="power" || key=="start" || key.starts_with("engine"))){
@@ -2302,7 +2349,21 @@ struct Scene::Impl {
             console_sound(Switch,.428,val>.5?1.08:.94,key=="gear"?-.38:key=="flaps"?-.45:.178);
         }
         const bool expansion=(key=="fuel_flash" && val>0.) || key=="direct" || key=="proximity" || key=="surface";
-        if(expansion && e.contains("sourceJ"))pressure_wave(pos,t,e.value("sourceJ",0.));
+        if(expansion && e.contains("sourceJ")){
+            const auto origin=key=="surface" && e.contains("toSurface")?pos-vector(e.at("toSurface")):pos;
+            const double release=e.value("sourceJ",0.);
+            pressure_wave(origin,t,release);
+            // Broken casing texture shares the same source and arrival.
+            // A gas flash or intact article has no metal component.
+            if(release>0. && e.value("caseJ",0.)>0.){
+                const auto pattern=e.value("spread","");
+                const double mass=e.value("movingKg",1.);
+                const double scale=std::clamp(std::pow(10./std::max(.1,mass),.22),.45,1.6);
+                const double ring=pattern=="continuous"?.63:pattern=="rods"?.84:1.2;
+                queue(Fracture,origin,t,level_from_power(e.value("caseJ",0.),72000.)*1.12,
+                      scale*ring,14.*scale,13500.);
+            }
+        }
     }
     // A source may already have left the world when its sound catches
     // the camera. Keep short, sparse acoustic tracks for visible objects.
@@ -2418,7 +2479,9 @@ struct Scene::Impl {
             if(!h.empty() && now<=h.front().time)continue;
             if(!h.empty() && now-h.front().time>.18)h.clear();
             if(h.size()>=2 && now-h[1].time<.022)h.pop_front();
-            h.push_front({position,now,o.value("power",0.)});
+            h.push_front({position,now,o.value("power",0.),{},o.value("thrustN",-1.),
+                          std::clamp(o.value("radiusM",.064),.03,.4),
+                          o.contains("jetAxis")?vector(o.at("jetAxis")):Vec{}});
         }
         if(packet.contains("debris"))for(const auto& piece:packet.at("debris")){
             const double watts=std::max(0.,piece.value("burnW",0.));
@@ -2508,7 +2571,18 @@ struct Scene::Impl {
                         (pass.round?2.11:1.35)*pitch,side,filter);
                 if(!pass.round){
                     sustain(pass.channel,Ram,close*.453*velocity_gain,.893*pitch,side,filter*.74);
-                    sustain(pass.channel,Hot,level*spread(range)*a.burn*.37,1.53*pitch,side,filter*.87);
+                    if(a.thrust<0.){
+                        sustain(pass.channel,Hot,level*spread(range)*a.burn*.37,1.53*pitch,side,filter*.87);
+                    }else{
+                        const double u=saturate((path.age-young)/duration);
+                        const double thrust=std::lerp(a.thrust,b.thrust,u);
+                        const double drive=std::lerp(a.burn,b.burn,u);
+                        const double aft=.5+.5*std::clamp((a.jet+(b.jet-a.jet)*u).dot(path.direction),-1.,1.);
+                        const double roar=level*spread(range)*level_from_power(thrust,12400.)*(.63+.67*aft);
+                        const double rate=pitch*(.68+.43*drive)*std::sqrt(.069/a.radius)*(c/340.);
+                        sustain(pass.channel,Rocket,roar,rate,side,filter*(.57+.39*aft));
+                        sustain(pass.channel,Crackle,roar*.17,rate*1.27,side,filter);
+                    }
                 }
                 break;
             }

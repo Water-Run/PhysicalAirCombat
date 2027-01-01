@@ -98,6 +98,50 @@ Recording render(Scene& scene,std::string name,Write edit,int frames=114){
     return recording;
 }
 
+void weapons(Scene& scene){
+    auto gun=[&](int id){
+        const auto& g=gun_type(id);
+        return render(scene,"gun-"+std::to_string(id),[&](int i,Json& p,Observer&){
+            for(int j=0;j<8;++j){
+                const double t=120.+j*480.*60./g.rpm;
+                if(i!=int(t/8.)+1)continue;
+                auto e=event("gun");
+                e["seq"]=j+1;e["tick"]=int(t);e["fraction"]=t-int(t);
+                e["boreMm"]=g.bore_mm;e["rpm"]=g.rpm;e["barrels"]=g.barrels;
+                e["barrel"]=j%g.barrels;e["muzzleJ"]=.5*g.projectile_kg*g.speed_mps*g.speed_mps;
+                p["events"].push_back(e);
+            }
+        },66);
+    };
+    auto single=gun(1),rotary=gun(5),pair=gun(16),heavy=gun(3);
+    require(single.rms()>.001 && pair.rms()>.001 && rotary.rms()>.001 && heavy.rms()>.001 &&
+            !single.same(rotary) && !pair.same(rotary) && !single.same(heavy),"flat cannon mix");
+    require(pair.same(gun(16)) && !rotary.metrics.dropped,"gun cadence changed in replay");
+    auto motor=[&](int code,double power,double radius){
+        return render(scene,"rocket-"+std::to_string(code),[&](int i,Json& p,Observer&){
+            p["objects"].push_back({{"type",code},{"id",41},{"position",position({8.,0.,0.})},
+                {"jetAxis",{0.,0.,1.}},{"power",i<33?power:0.},{"thrustN",i<33?11000.*power:0.},
+                {"radiusM",radius}});
+        },69);
+    };
+    const auto cold=motor(10,0.,.064),small=motor(3,1.,.064),large=motor(7,1.,.115);
+    require(cold.peak==0. && small.rms()>.001 && !small.same(large),"coast, nozzle or motor audio");
+    require(small.first>1800 && small.first<4000,"rocket arrived without propagation");
+    auto strike=[&](const char* what,double loose,double release){
+        return render(scene,"surface-"+std::string(what)+(release?"-burst":""),[&](int i,Json& p,Observer&){
+            if(i!=16)return;
+            auto e=event("surface");e["workJ"]=24000.;e["sourceJ"]=release;
+            e["ground"]={{"material",what},{"normalJ",19300.},{"loose",loose}};
+            if(release){e["caseJ"]=75000.;e["movingKg"]=9.;e["spread"]="annular";}
+            p["events"].push_back(e);
+        },66);
+    };
+    const auto wet=strike("water",0.,0.),soft=strike("earth",1.,0.),stone=strike("concrete",.06,0.);
+    const auto blast=strike("concrete",.06,2.e7);
+    require(wet.rms()>.0001 && stone.rms()>.0001 && soft.rms()>.0001 && !wet.same(soft) && !soft.same(stone) &&
+            !stone.metrics.pressure_pulses && blast.metrics.pressure_pulses==1,"wrong surface acoustic excitation");
+}
+
 // Normalized waveform checks: independent of the output device's gain.
 double duration90(const Recording& r){
     double sum=0.;
@@ -1344,6 +1388,10 @@ int main(int argc,char** argv){
         fs::current_path(argv[1]);
         if(argc>2)output=argv[2];
         Scene scene("data");
+        if(argc==4 && std::string_view(argv[3])=="--weapons"){
+            weapons(scene);
+            return 0;
+        }
         if(argc==4 && std::string_view(argv[3])=="--storm"){
             storm_recordings(scene);
             return 0;
@@ -1382,6 +1430,7 @@ int main(int argc,char** argv){
             fan_tones(scene);
             return 0;
         }
+        weapons(scene);
         single_spool_tones(scene);
         fan_tones(scene);
         impacts(scene);

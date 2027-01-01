@@ -412,7 +412,9 @@ func _wake(i:int)->Array:
     # source record as well, including its air pressure and wind.
     var k:=events.bsearch_custom([i],func(a,b):return a[0]<b[0])-1
     while k>=0 and ticks[events[k][0]]>=ticks[i]-2.4*hz_rate:
-        if events[k][1].get("sourceJ",0.)>0.:wanted[events[k][0]]=true
+        var event:Dictionary=events[k][1]
+        if event.get("sourceJ",0.)>0. or event.key=="surface" or (event.key=="gun" and ticks[i]-ticks[events[k][0]]<=.2*hz_rate):
+            wanted[events[k][0]]=true
         k-=1
     for j in wake_rows.keys():
         if not wanted.has(j):wake_rows.erase(j)
@@ -424,7 +426,8 @@ func _wake(i:int)->Array:
             var past:Dictionary=tape.result(j).get("frame",{})
             if past.is_empty():continue
             wake_rows[j]={"time":float(past.tick)/maxf(30.,float(past.get("hz",120.))),
-                "hz":past.get("hz",120.),"state":past.state,"own":past.own,"events":past.get("events",[])}
+                "hz":past.get("hz",120.),"state":past.state,"own":past.own,"events":past.get("events",[]),
+                "objects":past.get("objects",[]).filter(func(o):return o.has("jet") and o.power>0.)}
         out.append(wake_rows[j])
     return out
 
