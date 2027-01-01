@@ -118,6 +118,7 @@ const TERMS:={
     "发动机":["發動機","Engines"],"雷达":["雷達","Radar"],"传感器":["感測器","Sensors"],"救生":["救生","Escape"],
     "挂载":["掛載","Stores"],"试算":["試算","Performance"],"接地":["接地","Landing"],
     "原理":["原理","Principle"],"转子":["轉子","Rotors"],"适用机型":["適用機型","Aircraft"],
+    "试听":["試聽","Listen"],"展品说明":["展品說明","Exhibit"],
     "其他挂载":["其他掛載","Other stores"],"演示":["演示","Demo"],"充填":["充填","Fuel"],
     "查看资料":["查看資料","Reference"],"机长":["機長","Length"],"翼展":["翼展","Span"],
     "翼面积":["翼面積","Wing area"],"机内燃油":["機內燃油","Internal fuel"],
@@ -231,10 +232,18 @@ func _actions(titles:Array)->void:
 const PLATES:={
     "F-15C":{0:"engine-F100-PW-220",3:"eagle-tail"},
     "B737-800":{0:"engine-CFM56-7B26"},
-    "MiG-29A":{2:"store-7"},
+    "MiG-29A":{1:"seat-MiG-29A",2:"store-7"},
     "An-22":{2:"engine-NK12MA"},
     "Lightning-F6":{2:"store-36"},
     "F-CK-1A":{0:"store-30"}}
+
+# These are reading cues. The photographer's caption and licence stay
+# attached to the image even when it is opened from another article.
+const DETAILS:={
+    "engine-F100-PW-220":["双发中的一台","One of the two engines"],
+    "eagle-tail":["双垂尾与检修空间","Twin fins and maintenance access"],
+    "seat-MiG-29A":["K‑36DM 的头靠与约束带","K-36DM headrest and restraints"],
+    "store-7":["翼下的挂架与导轨","Underwing pylon and rail"]}
 
 func _open_photo(code:="")->void:
     if is_instance_valid(zoom):return
@@ -254,7 +263,13 @@ func close_photo()->bool:
 
 func _photo(code:String,tag:String,x:float,y:float,w:float)->float:
     if code.is_empty() or not PHOTO.available(code):return y
-    return PHOTO.draw(sheet,code,x,y,w,minf(326.,w*.71),heights,_open_photo.bind(code),tag)+12.
+    if tag=="Study" and FORM.has(code):
+        var fit:=id.begins_with("seat-") or id.begins_with("sensor-") or id.begins_with("engine-")
+        var cue:=B.words("装机参考","裝機參考","Installation") if fit else B.words("机型对照","機型對照","Aircraft comparison")
+        y=B.paragraph(sheet,cue+"    /    "+N.title(code),x,y,w,14,C.PALE,heights)+5.
+    if tag.begins_with("PeriodPhoto") and DETAILS.has(code):
+        y=B.prose(sheet,STUDIES.localized(DETAILS[code],N.locale),x,y,w,heights,18,C.PALE,true,4)+7.
+    return PHOTO.draw(sheet,code,x,y,w,minf(316.,w*.68),heights,_open_photo.bind(code),tag)+12.
 
 func _cover(preview:Texture2D,y:float,w:float)->float:
     if FORM.has(id) or PHOTO.available(id):
@@ -273,7 +288,10 @@ func _cover(preview:Texture2D,y:float,w:float)->float:
         "Simulator model · No matching photograph"),0.,y+area+9.,w,15,C.MUTED,heights)+15.
 
 func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
-    var wide:=gutter>0.
+    var plates:Dictionary=PLATES.get(id,{})
+    var paired:=gutter>0. and plates.size()==2
+    var illustrated:=study.size()>2 and PHOTO.available(study[2])
+    var wide:=gutter>0. and (illustrated or not plates.is_empty())
     var w:=floorf((span-gutter)*.55) if wide else span
     var x:=w+gutter if wide else 0.
     var other:=span-x
@@ -284,9 +302,8 @@ func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
     _mark(title,y)
     y=B.chapter(sheet,title,0.,y,w,heights)
     heights.back().name="Chronology"
-    var plates:Dictionary=PLATES.get(id,{})
     var count:=0
-    if study.size()>2 and study[2]!="":
+    if illustrated:
         aux=_photo(study[2],"Study",x,aux if wide else y,other)
         if not wide:y=aux
     for row in history:
@@ -298,11 +315,18 @@ func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
         heights.back().name="Event"+str(count)
         C.divider(sheet,3.,start+14.,1.,y-start-9.,C.RULE)
         C.divider(sheet,0.,start+12.,7.,7.,C.PALE)
-        if plates.has(count):
+        if not paired and plates.has(count):
             aux=_photo(plates[count],"PeriodPhoto"+str(count),x,maxf(aux,start) if wide else y,other)
             if not wide:y=aux
         count+=1
-    return maxf(y,aux)+8.
+    y=maxf(y,aux)+8.
+    if paired:
+        var keys:=plates.keys()
+        var half:=(span-gutter)*.5
+        var a:=_photo(plates[keys[0]],"PeriodPhoto"+str(keys[0]),0.,y,half)
+        var b:=_photo(plates[keys[1]],"PeriodPhoto"+str(keys[1]),half+gutter,y,half)
+        y=maxf(a,b)
+    return y
 
 func _facts(items:Array,x:float,y:float,w:float)->float:
     if items.is_empty():return y
@@ -323,8 +347,7 @@ func _related(sections:Array,x:float,y:float,w:float)->float:
         for row in chapter[1]:
             if row.size()<4 or row[3]=="" or targets.has(row[3]):continue
             var key:=str(row[3])
-            # The switcher lists every unrelated store. Keep the actual aircraft
-            # and subject links here instead.
+            # The store switcher lists the entire collection. It is not a citation.
             if id.begins_with("store-") and key.begins_with("load/"):continue
             var label:=term(str(row[2]))
             if key.begins_with("wiki/") and term(str(row[1]))!=label:

@@ -969,6 +969,7 @@ const WORDS:={
     "查看任务":["Show missions","Missions","Anzeigen","任務を表示","임무 보기","Показать","Ver misiones"],
     "查看全图":["Enlarge","Agrandir","Vergrößern","拡大","확대","Увеличить","Ampliar"],
     "查看资料":["Reference","Fiche","Details","資料を見る","자료 보기","Справка","Ficha"],
+    "试车设置":["Test settings","Réglages","Prüfstand","試験設定","시험 설정","Параметры","Ajustes"],
     "发展沿革":["Development","Évolution","Entwicklung","開発史","개발 연혁","Развитие","Evolución"],
     "装配与使用":["Installation","Montage","Einbau","装着と用途","장착 및 용도","Установка","Montaje"],
     "页内目录":["Contents","Sommaire","Inhalt","目次","목차","Содержание","Índice"],

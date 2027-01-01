@@ -199,18 +199,19 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         sections[2][2]="静推力是两排桨在同一流管内的合力。试算页按额定转速查表，飞行中的转速和桨距会随轴功率、空速和负载变化。"
         sections[3][1][2][2]="具体布置待核实"
     if not seat.is_empty():
-        var detail:="按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。"
-        if float(seat.boost)<=0.:detail=BOOK.words(
-            "座舱盖先离开座椅上方。模拟座椅沿导轨弹出，离轨后依靠已有速度运动，随后稳定伞和主伞依次展开。",
-            "座艙蓋先離開座椅上方。模擬座椅沿導軌彈出，離軌後依靠已有速度運動，隨後穩定傘和主傘依次展開。",
-            "The canopy separates first. The simulated seat travels along the rails, then coasts after leaving them. Drogues precede the main parachute.")
-        if code=="B-52H":detail="五名成员分处上下两层。模拟机长独立顶盖和座椅离机，未接入其余四席独立离机及下层向下座椅。按 Shift + F1 可在各工作席间切换观察。"
-        if code=="H-6N":detail="前排两个驾驶席，后排两个工作席，按同系列公开布局推定。当前仅机长席接入独立弹射和顶盖分离，另三名成员仍留在机内，各自记录载荷。"
+        var study:=ARTICLE.STUDIES.study("seat-"+code,LABELS.locale)
+        var detail:String=study[1] if not study.is_empty() else BOOK.words(
+            "座椅由导轨约束，离轨后由稳定伞控制姿态，主伞承担乘员重量。",
+            "座椅由導軌約束，離軌後由穩定傘控制姿態，主傘承擔乘員重量。",
+            "Rails guide the seat, drogues stabilise it and the main canopy supports the occupant.")
         sections.append([detail,[
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],
             ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost if seat.boost>0. else BOOK.words("无","無","None")],
             ["layers","伞面面积","%.1f m²"%seat.canopy],["expand-all","伞绳长度","%.1f m"%seat.lines]],
-            "数值均为模拟拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
+            BOOK.words("弹射包线取决于高度、空速、姿态和舱盖净空。所列数值为模拟拟合，未取得该批次完整的实机救生包线。",
+                "彈射包線取決於高度、空速、姿態和艙蓋淨空。所列數值為模擬擬合，未取得該批次完整的實機救生包線。",
+                "Height, speed, attitude and clearance affect the escape envelope. These figures are estimates. The full envelope for this batch is unverified.")])
+        if links.has(4):sections[4][1][0].append("wiki/"+links[4])
     elif a.has("crew_eyes"):
         sections.append(["驾驶员和领航员分别在上、下两层。机组成员按各自座位所在处的受力和舱内状态记录过载与伤情。",[
             ["pilot","机组控制","AI"],["plane","机型类别",d[1]],["pilot","模拟机组",BOOK.words("%d 人","%d 人","%d")%(a.crew_eyes.size()+1)],["power","座椅","固定座椅"]]])
@@ -261,10 +262,8 @@ func _translated_sections(code:String,a:Dictionary,count:int,engine_id:String,se
     sections[3][2]="The simulator uses a shared display model. Available power and equipment damage affect its operation."
     if a.role=="liner":sections[3][2]="Weather and light follow the flight environment."
     elif code in ["J-12","F-5A","An-22"]:sections[3][2]=""
-    if not seat.is_empty():
-        if float(seat.boost)>0.:sections[4][0]=stories.fit_text("seat-"+code,LABELS.locale,sections[4][0])
-        sections[4][2]="Seat and parachute values are simulation estimates. Clearance, attitude, airflow and damage affect the outcome."
-    elif a.role=="liner":
+    if not seat.is_empty():return
+    if a.role=="liner":
         sections[4][0]="The flight deck has fixed seats. Airliners use doors and emergency exits for evacuation."
     elif code!="An-22":
         sections[4][0]="The simulator does not model independent seat ejection on this AI aircraft."
@@ -287,9 +286,6 @@ func _flagon_text(count:int)->void:
     sections[2][2]=BOOK.words("","表中推力為模擬海平面靜推力。高空和高速下的推力會改變。","The table uses simulated static thrust at sea level. Airspeed and altitude change it in flight.")
     sections[3][0]=BOOK.words("","圓形顯示器在儀表板上方，反射玻璃只顯示光學分劃。","A circular display sits above the main panel. The reflector glass carries a simple illuminated reticle.")
     sections[3][2]=BOOK.words("","顯示採用遊戲通用感測器。","The display uses the simulator’s existing sensor model.")
-    sections[4][0]=BOOK.words("","日常進出時艙蓋沿導軌後滑。緊急離機時艙蓋與座椅分別運動。",
-        "The canopy slides aft for normal access. In the escape sequence, the hood and seat travel separately.")
-    sections[4][2]=BOOK.words("","座椅和傘具資料均為遊戲擬合。","Seat and parachute values are simulation estimates.")
 
 func _antei_text()->void:
     if LABELS.locale=="zh_CN":return

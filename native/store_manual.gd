@@ -116,6 +116,9 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     elif code in [32,33,34]:
         add_tab("展品说明","activity","仅用于弹药毁伤试验，不提供空中挂点。",[],STORIES.history(photo_subject,NAMES.locale)[1][1])
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
+    # Inert displays and tanks have no detector. Demonstrate the geometry
+    # of their installed model without inventing a seeker or a launch mode.
+    if not lab.enabled:custom[add_tab("演示","activity","")]=_geometry_panel
     var fits:=[]
     for id in aircraft:
         fits.append(["plane","挂点    "+NAMES.station_list(aircraft[id]),NAMES.title(id),"air/"+id])
@@ -126,6 +129,48 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.store_title(k),"load/"+str(k)])
     add_tab("其他挂载","grid","选择另一件展品，对照外形、质量和内部功能分区。",switcher)
     finish(STORIES.history(photo_subject,NAMES.locale))
+
+var demo_orbit:HSlider
+var demo_angle:Label
+
+func _position()->void:
+    super._position()
+    if is_instance_valid(demo_orbit) and demo_orbit.is_inside_tree():
+        demo_orbit.set_value_no_signal(wrapf(rad_to_deg(yaw),-180.,180.))
+        demo_angle.text="%.0f°"%demo_orbit.value
+
+func _geometry_panel()->float:
+    var w:=span-57.
+    var step:=w/3.
+    var measures:=[["纵向","縱向","Length",frame_half.z],["横向","橫向","Width",frame_half.x],
+        ["垂向","垂向","Height",frame_half.y]]
+    for i in measures.size():
+        var row:Array=measures[i]
+        var x:=20.+i*step
+        C.label(panel,BOOK.words(row[0],row[1],row[2]),x,6.,step-10.,24.,14,C.MUTED)
+        C.label(panel,"%.3f m"%(row[3]*2.),x,30.,step-9.,27.,17,C.INK,2)
+        var bar:=C.divider(panel,x,61.,step-13.,4.,C.RULE)
+        C.divider(bar,0.,0.,bar.size.x*row[3]/maxf(.001,frame_half[frame_half.max_axis_index()]),4.,C.PALE)
+    var angle:=HSlider.new()
+    angle.name="ExhibitOrbit"
+    angle.min_value=-180.
+    angle.max_value=180.
+    angle.step=1.
+    angle.value=wrapf(rad_to_deg(yaw),-180.,180.)
+    angle.accessibility_name=BOOK.words("观察角度","觀察角度","View")
+    C.place(panel,angle,20.,76.,w-84.,32.)
+    demo_angle=C.label(panel,"%.0f°"%angle.value,20.+w-80.,76.,80.,32.,16,C.PALE,2)
+    demo_angle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    demo_orbit=angle
+    angle.value_changed.connect(func(v:float):
+        yaw=deg_to_rad(v)
+        tilt=0.
+        _presets(-1)
+        _position())
+    var caption:=BOOK.words("尺寸取自展品模型的外接框，包含伸出壳体的部件。拖动滑块，从正面转向侧面观察轮廓。",
+        "尺寸取自展品模型的外接框，包含伸出殼體的部件。拖動滑桿，從正面轉向側面觀察輪廓。",
+        "Dimensions enclose the complete model, including protrusions. Move the slider to compare the front and side profiles.")
+    return _paragraph(caption,115.,true)+12.
 
 func _set_view(which:int)->void:
     super._set_view(which)

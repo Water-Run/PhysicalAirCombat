@@ -57,10 +57,15 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
     page.theme=C.theme()
     page.size=Vector2(width,700.)
     page.setup(key,card,sim,pilot,related,false,0,{},[],data)
+    var rescue:Array=page.sections[page.titles.find("救生")]
+    check(not ["Ctrl","Shift","按住","按键","F1"].any(func(k):return k in rescue[0]),"control hints inside escape article")
+    if related.has(4) and page.stage.frame.has("seat") and not page.stage.frame.seat.is_empty():
+        check(rescue[1][0].size()>3 and rescue[1][0][3]=="wiki/"+related[4],"seat reference")
     check(is_instance_valid(page.stage.rig) and page.stage.frame.own.id==key,"model substitution")
     await settle()
     var article:=page.article
     check(article!=null and not article.visible and page.model_view.visible,"model did not open first")
+    check(article.sheet==null,"unopened article loaded its images")
     page.get_node("ReturnArticle").pressed.emit()
     await settle()
     check(article.visible and not page.model_view.visible,"history did not open")

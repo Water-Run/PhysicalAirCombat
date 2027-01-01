@@ -20,77 +20,39 @@ var angle:Label
 var rotor_control:HSlider
 var turn_btn:Button
 const AUDITION=preload("res://engine_audition.gd")
-const AUDITION_SEP:=8
 var audition:Button
 var bench:AUDITION
 var bench_source:Dictionary={}
+var listen_index:=-1
 
-func _more_audio(runtime:RefCounted,root:String,aircraft:String,title:String,level:float)->void:
-    if runtime==null or root.is_empty():return
-    bench_source={"runtime":runtime,"root":root,"aircraft":aircraft,"title":title,"level":level}
-    audition=C.button(self,"",size.x-inset-controls_span,55.,maxf(24.,floorf(controls_span/3.)-3.),42.,open_bench,"secondary","volume--up",15)
-    audition.name="Audition"
-    audition.focus_mode=Control.FOCUS_ALL
-    audition.clip_text=true
-    audition.add_theme_constant_override("h_separation",AUDITION_SEP)
-    extra_action=audition
-    if not resized.is_connected(_style_audition):resized.connect(_style_audition)
-    _style_audition()
-
-func _position()->void:
-    super._position()
-    _style_audition()
-
-func _icon_draw_width(tex:Texture2D)->float:
-    if tex==null:return 0.
-    var cap:=audition.get_theme_constant("icon_max_width")
-    return minf(tex.get_width(),float(cap)) if cap>0 else tex.get_width()
-
-# A caption beside the icon where both fit, otherwise the icon alone.
-func _style_audition()->void:
-    if not is_instance_valid(audition):return
-    var caption:=BOOK.words("试听","試聽","Listen")
-    var symbol:=C.icon("volume--up")
-    var font_:Font=audition.get_theme_font("font")
-    if font_==null:font_=C.font()
-    var px:=audition.get_theme_font_size("font_size")
-    if px<=0:px=15
-    var label_w:=maxf(font_.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,
-        font_.get_string_size(C.UI.text(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
-    var icon_w:=_icon_draw_width(symbol)
-    var sb:=audition.get_theme_stylebox("normal","Carbonsecondary")
-    var margins:=sb.get_content_margin(SIDE_LEFT)+sb.get_content_margin(SIDE_RIGHT) if sb!=null else 24.
-    var slot_left:=size.x-inset-controls_span
-    var slot_right:=slot_left+floorf(controls_span/3.)-3.
-    if not controls.is_empty():slot_right=minf(slot_right,controls[0].position.x-6.)
-    slot_left=maxf(slot_left,0.)
-    var max_w:=maxf(1.,slot_right-slot_left)
-    var need:=ceilf(icon_w+AUDITION_SEP+label_w+margins+4.)
-    var worded:=label_w>0. and need<=max_w
-    audition.text=caption if worded else ""
-    C.skin(audition,"secondary")
-    audition.icon=symbol
-    audition.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if worded else HORIZONTAL_ALIGNMENT_CENTER
-    audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
-    audition.add_theme_constant_override("h_separation",AUDITION_SEP)
-    audition.size=Vector2(minf(max_w,maxf(need,64.) if worded else maxf(42.,icon_w+24.)),42.)
-    audition.position=Vector2(slot_left if worded else slot_left+maxf(0.,(max_w-audition.size.x)*.5),55.)
-    audition.tooltip_text="发动机试听"
-
-# The dials open on a running engine, so one click is enough to hear it.
-func open_bench()->void:
-    if is_instance_valid(bench):return
+func _listen_panel()->float:
+    var w:=span-57.
     bench=AUDITION.new()
     C.place(self,bench,0.,0.,size.x,size.y)
     if not bench.setup(bench_source.runtime,bench_source.root,bench_source.aircraft,bench_source.title,bench_source.level):
         bench.queue_free()
         bench=null
-        audition.disabled=true
-        return
+        return _paragraph(BOOK.words("此发动机的试听数据不可用。","此發動機的試聽資料不可用。",
+            "Audio data for this engine is unavailable."),16.)
     bench.closed.connect(func():
         bench=null
-        if is_instance_valid(audition) and audition.is_visible_in_tree():audition.grab_focus())
-    bench.play()
+        if current==listen_index:show_section(0))
+    return bench.dashboard(panel,w)
+
+func open_bench()->void:
+    if listen_index>=0:show_section(listen_index)
+
+func _clear_table()->void:
+    # The mixer belongs to this tab, including when the reader is rebuilt.
+    if is_instance_valid(bench):
+        bench.release()
+        bench.queue_free()
+        bench=null
+    super._clear_table()
+
+func _layout(request:int)->void:
+    if request==1 and is_instance_valid(bench):bench.stop()
+    super._layout(request)
 
 func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",level:=.75)->void:
     name="WikiPage"
@@ -157,11 +119,14 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
             caveat="当前模拟采用的拟合值。试验结果仅适用于模拟器内对应的初始条件。"
     photo_subject=id
     bind_model(equipment,[["外观","color-palette"],["内构","layers"]],view)
-    if record.model=="engine":_more_audio(runtime,root,code,catalog.title_for(id),level)
     var overview:=preload("res://equipment_stories.gd").fit_text(id,LABELS.locale,record.lead)
     add_tab("参数","analytics",overview,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
     if rotor!=null:custom[add_tab("转子","renew","")]=_rotor_panel
+    if record.model=="engine" and runtime!=null and not root.is_empty():
+        bench_source={"runtime":runtime,"root":root,"aircraft":code,"title":catalog.title_for(id),"level":level}
+        listen_index=add_tab("试听","volume--up","")
+        custom[listen_index]=_listen_panel
     if scanner!=null:custom[add_tab("扫描","compass","")]=_scanner_panel
     if test_rows.size()>=3:custom[add_tab("试验","activity","")]=_bench
     var related:=[]
@@ -200,6 +165,9 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool,root:="",le
             "The two rows share a stream of air. Compare individual propeller speeds, blade pitch and fuel flow during flight.")
         sections[1][2]=BOOK.words("","飛行推力會隨高度、速度及發動機狀態變化。","Altitude, airspeed and engine condition affect thrust in flight.")
     finish(ARCHIVE.equipment(id,LABELS.locale))
+    if listen_index>=0:
+        audition=tabs[listen_index]
+        audition.name="Audition"
 
 func _missing(record:Dictionary,id:String,code:String)->void:
     hint.text="当前数据包没有对应的安装参数。"
