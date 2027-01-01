@@ -486,6 +486,9 @@ public:
     Dynamics(const Dynamics&) = delete;
     Dynamics& operator=(const Dynamics&) = delete;
     const FlightState& state() const noexcept;
+    // Loads on the strips at t=0 for a start without a trim solution. The
+    // first step moves the aircraft by the accelerations they give.
+    const FlightState& open(const AeroCondition&);
     const FlightState& step(const Actuators&, double ground_m);
     // Advance only a still-connected engine, using the residual body's
     // local air and tank inventory. Never advance a second rigid body.

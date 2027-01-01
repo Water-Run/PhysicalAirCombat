@@ -133,6 +133,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     // Flaps, slats and the tail stand where the controls have put them,
     // however the flight begins.
     structure.initialize_trim(systems.state().controls.pitch,systems.state().trim_incidence,systems.state().controls.flaps);
+    // Without a trim solution the flight model has no strip loads yet, and
+    // would take the first step without the lift of the flaps.
+    if(start.airborne && !start.steady_air.sectional)flight=dynamics.open(sudden_air(start,flight));
     // Prescribed impact trials have no prior equilibrium. A parked
     // airframe is already carrying fuel, engines and suspended stores.
     if(start.steady_air.sectional || (!start.airborne && mission.test.kind==TestConditions::Kind::off)){

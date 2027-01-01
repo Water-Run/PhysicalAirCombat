@@ -329,7 +329,9 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     smooth("stick",{{"roll",20.},{"pitch",8.},{"y",12.}});
     smooth("stick737",{{"nz",.8},{"y",18.},{"roll",12.}});
     // A hard landing. The struts carried a first-order error of their own.
-    smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});
+    // A start without the strip loads left out the lift of the flaps for one
+    // step, and the time of the first touch times the rate was off by .024.
+    smooth("hard737",{{"first.touch",.003},{"peak.nz",2.},{"peak.legs",1.e6}});
     // A wing root with a bite out of it holds 1 g at half its strength or
     // more. Anything that kept the lattice awake, such as a tail on the
     // runway, held it at 3840 Hz for as long as that lasted. The load at rest

@@ -15,20 +15,26 @@
 namespace aircombat {
 namespace {
 double speed(const FlightState& f){return std::hypot(f.east_mps,f.north_mps);}
-
-}
-
-AeroCondition balanced_air(const Start& start,const FlightState& flight){
+AeroCondition strip_air(const Start& start,const FlightState& flight,bool bent){
     const auto& spec=airframe(start.aircraft);
     Systems systems(start);
     auto controls=systems.state().controls;
     controls.mounts_kg=start.mounts_kg;
     ElasticAirframe elastic(spec);
     auto shape=std::make_unique<Structure>(spec);
-    shape->settle_wings(flight,controls,elastic,0.);
+    if(bent)shape->settle_wings(flight,controls,elastic,0.);
     shape->initialize_trim(controls.pitch,systems.state().trim_incidence,controls.flaps);
     shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
     return controls.aero;
+}
+
+}
+
+AeroCondition balanced_air(const Start& start,const FlightState& flight){
+    return strip_air(start,flight,true);
+}
+AeroCondition sudden_air(const Start& start,const FlightState& flight){
+    return strip_air(start,flight,false);
 }
 
 // A centred disk of parallel test particles. This is an editor layout,

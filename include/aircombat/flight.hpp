@@ -274,6 +274,8 @@ struct Departure {
     bool allowed()const{return first_hazard_m<0.;}
 };
 AeroCondition balanced_air(const Start&,const FlightState&);
+// The same on wings which have not bent yet.
+AeroCondition sudden_air(const Start&,const FlightState&);
 Departure departure(const Mission&,Terrain&,Scenery* scene=nullptr);
 
 struct ReceivedWork {

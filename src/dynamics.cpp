@@ -474,9 +474,15 @@ struct Dynamics::Impl {
             read();
             return;
         }
+        derive();
+    }
+
+    // Accelerations at t=0, from which the first step moves the aircraft.
+    void derive(){
         // FGTurbine leaves its trim phase only for a positive dt. Take
         // that limit with fuel frozen. A whole hidden step here would
         // move every aircraft before t=0 by a rate-dependent distance.
+        auto prop=exec.GetPropulsion();
         prop->SetFuelFreeze(true);
         exec.Setdt(DBL_EPSILON);
         if (!exec.Run()) throw std::runtime_error("Engine initialization failed");
@@ -975,6 +981,11 @@ Vec Dynamics::tank_position(int index)const{
     return Vec{point(2),point(3),point(1)}*(foot/12.);
 }
 
+const FlightState& Dynamics::open(const AeroCondition& aero){
+    impl_->set_aero(aero);
+    impl_->derive();
+    return impl_->s;
+}
 void Dynamics::release_tank(int index,std::optional<Vec> carried_at){
     if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
     if(impl_->released_tank[index])return;
