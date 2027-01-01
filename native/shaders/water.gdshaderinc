@@ -45,7 +45,8 @@ Water water_at(vec2 st){
     vec2 q=(a.rg*255.-128.)/127.;
     w.current=4.*q*abs(q)*vec2(1.,-1.);
     w.depth=.5*(exp(a.b*9.3927452)-1.);
-    w.room=10.*(exp(a.a*7.6014023)-1.);
+    // Land may cut this water off from the sea that its cell belongs to.
+    w.room=10.*(exp(min(a.a,textureLod(shore_map,(st*900.+.5)/2701.,0.).g)*7.6014023)-1.);
     w.fresh=b.r;
     w.silt=b.g*b.g;
     w.bank=.004*exp(b.b*5.0106353);

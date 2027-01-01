@@ -7,6 +7,7 @@
 #include <cstring>
 #include <fstream>
 #include <numbers>
+#include <set>
 #include <stdexcept>
 
 namespace aircombat {
@@ -405,7 +406,76 @@ std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int ro
     return out;
 }
 namespace {
-// The same for one place.
+std::uint8_t room_byte(double width){
+    return std::uint8_t(std::clamp(std::lround(255.*std::log1p(width/10.)/std::log1p(20000./10.)),0L,255L));
+}
+double pond_width(int nodes,double south){return std::sqrt(4.*nodes*node_north*node_width(south)/std::numbers::pi);}
+}
+std::vector<std::uint8_t> shore_room(const Terrain& land,const float* heights,int columns,int rows,double west,double south){
+    std::vector<std::uint8_t> out(std::size_t(columns)*rows,255),seen(out.size());
+    std::vector<int> body;
+    for(int start=0;start<int(out.size());++start){
+        if(seen[start] || heights[start]>0.f)continue;
+        body.assign(1,start);seen[start]=1;
+        bool open=false;
+        for(std::size_t k=0;k<body.size();++k){
+            const int x=body[k]%columns,y=body[k]/columns;
+            open|=x==0 || y==0 || x==columns-1 || y==rows-1;
+            for(int j=std::max(0,y-1);j<=std::min(rows-1,y+1);++j)for(int i=std::max(0,x-1);i<=std::min(columns-1,x+1);++i){
+                const int n=j*columns+i;
+                if(seen[n] || heights[n]>0.f)continue;
+                seen[n]=1;body.push_back(n);
+            }
+        }
+        if(open || int(body.size())>enclosed_nodes)continue;
+        const auto size=room_byte(pond_width(int(body.size()),south+double(body[0]/columns)/shore_grid));
+        for(const int n:body){
+            const int x=n%columns,y=n/columns;
+            for(int j=y-1;j<=y+1;++j)for(int i=x-1;i<=x+1;++i)out[std::size_t(j)*columns+i]=std::min(out[std::size_t(j)*columns+i],size);
+        }
+    }
+    // The four nodes around each wet cell, but not those of the sea. Where two
+    // waters share a node it goes to the nearer one.
+    std::vector<float> nearest(out.size(),9.f);
+    for(const auto& r:land.pond_rows(west,south,west+double(columns-1)/shore_grid,south+double(rows-1)/shore_grid)){
+        const auto size=room_byte(r.width);
+        const int j=int(std::floor((r.lat-south)*shore_grid));
+        const int from=int(std::floor((r.west-west)*shore_grid)),to=int(std::floor((r.east-west)*shore_grid-1.e-6))+1;
+        for(int y=std::max(0,j);y<=std::min(rows-1,j+1);++y)for(int x=std::max(0,from);x<=std::min(columns-1,to);++x){
+            const auto n=std::size_t(y)*columns+x;
+            if(heights[n]<=0.f)continue;
+            const double at=west+double(x)/shore_grid;
+            const double dx=std::max({0.,r.west-at,at-r.east})*shore_grid,dy=(r.lat-south)*shore_grid-y;
+            const float d=float(dx*dx+dy*dy);
+            if(d<nearest[n]){nearest[n]=d;out[n]=size;}
+        }
+    }
+    return out;
+}
+namespace {
+// The same for one place, from the nodes around it.
+double enclosed_room(Terrain& land,Geo at){
+    struct Known {const Terrain* land=nullptr;int x=0,y=0;double room=0.;};
+    static thread_local std::array<Known,16> known;
+    static thread_local unsigned turn=0;
+    const int ix=int(std::floor(at.lon*shore_grid)),iy=int(std::floor(at.lat*shore_grid));
+    for(const auto& k:known)if(k.land==&land && k.x==ix && k.y==iy)return k.room;
+    double room=20000.;
+    for(int corner=0;corner<4;++corner){
+        std::vector<std::array<int,2>> body{{ix+(corner&1),iy+(corner>>1)}};
+        if(land.node(body[0][0],body[0][1])>0.)continue;
+        std::set<std::array<int,2>> seen{body[0]};
+        for(std::size_t k=0;k<body.size() && int(body.size())<=enclosed_nodes;++k)
+            for(int j=-1;j<=1;++j)for(int i=-1;i<=1;++i){
+                const std::array<int,2> n{body[k][0]+i,body[k][1]+j};
+                if(land.node(n[0],n[1])<=0. && seen.insert(n).second)body.push_back(n);
+            }
+        if(int(body.size())<=enclosed_nodes)room=std::min(room,pond_width(int(body.size()),at.lat));
+    }
+    known[turn++%known.size()]={&land,ix,iy,room};
+    return room;
+}
+// Distance to the coast from one place.
 double offshore(Terrain& land,Geo at){
     const double x=at.lon*shore_grid,y=at.lat*shore_grid;
     const int ix=int(std::floor(x)),iy=int(std::floor(y));
@@ -471,8 +541,14 @@ WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double se
     out.water=out.level<=0. || land.river(at.lat,at.lon);
     if(!out.water)return out;
     out.body=land.water(at.lat,at.lon);
-    if(out.level<=0.)out.body.depth_m=std::min(out.body.depth_m,beach_depth(offshore(land,at),out.body.bank));
-    else if(out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
+    if(out.level<=0.){
+        const double off=offshore(land,at);
+        out.body.depth_m=std::min(out.body.depth_m,beach_depth(off,out.body.bank));
+        // Only water near a coast can be cut off.
+        if(off<440.)out.body.room_m=std::min(out.body.room_m,enclosed_room(land,at));
+    }
+    else out.body.room_m=std::min(out.body.room_m,land.pond(at.lat,at.lon));
+    if(out.level>0. && out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
     const auto& waves=sea_waves(mission,land);
     auto sea=waves.at(at.lat,at.lon,out.body);
     sea.wind_height*=mission.sea_share;sea.swell*=mission.sea_share;

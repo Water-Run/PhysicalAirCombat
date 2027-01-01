@@ -80,6 +80,16 @@ const Waves& sea_waves(const Mission&,const Terrain&);
 // south is the latitude of the first row and the rows go north. One byte per
 // node: metres = 2 b - 60.
 std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int rows,double south);
+// Room that the waves have where the table of 200 m cells is too coarse: it
+// takes a reservoir in the hills of an island, or a pond behind the beach, for
+// a part of the sea next to it. The room is the size of a round pond with the
+// area of the connected water. Inland water is joined in the mask of 20 m
+// cells, water below sea level in the nodes of the terrain, where 255 stands
+// for more than enclosed_nodes of them or for the edge of the page. One byte
+// per node, on the scale of that table. Dry nodes have that of the water next
+// to them.
+inline constexpr int enclosed_nodes=400;
+std::vector<std::uint8_t> shore_room(const Terrain&,const float* heights,int columns,int rows,double west,double south);
 // The sea floor rises to the coast at the slope of the body there: a mud flat,
 // a beach, a rocky foot or a sea wall. Within 300 m of the coast this caps the
 // depth of the 200 m table. Without a slope it is a sandy beach.

@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <limits>
+#include <mutex>
 #include <numbers>
 #include <stdexcept>
 #include <unordered_map>
@@ -340,6 +342,67 @@ bool Terrain::river(double lat,double lon)const{
     return ((inland_[byte_idx]>>(x&7U))&1U) && (!shoreline_ || shoreline_->sample(lat,lon,0.)<=0.);
 }
 
+struct Terrain::Ponds {
+    std::once_flag made;
+    std::vector<float> width;
+};
+// Joins the wet intervals of neighbouring rows, corners included.
+const std::vector<float>& Terrain::pond_widths()const{
+    std::call_once(ponds_->made,[this]{
+        const std::size_t count=water_edges_.size()/2;
+        std::vector<std::uint32_t> root(count);
+        for(std::size_t i=0;i<count;++i)root[i]=std::uint32_t(i);
+        const auto find=[&](std::uint32_t i){
+            while(root[i]!=i)i=root[i]=root[root[i]];
+            return i;
+        };
+        for(std::size_t z=1;z+1<water_rows_.size();++z){
+            std::size_t a=water_rows_[z-1]/2,b=water_rows_[z]/2;
+            const std::size_t last_a=b,last_b=water_rows_[z+1]/2;
+            while(a<last_a && b<last_b){
+                if(water_edges_[2*a]<=water_edges_[2*b+1] && water_edges_[2*b]<=water_edges_[2*a+1]){
+                    const auto p=find(std::uint32_t(a)),q=find(std::uint32_t(b));
+                    root[std::max(p,q)]=std::min(p,q);
+                }
+                if(water_edges_[2*a+1]<water_edges_[2*b+1])++a;else ++b;
+            }
+        }
+        std::vector<double> area(count);
+        std::size_t z=0;
+        for(std::size_t i=0;i<count;++i){
+            while(water_rows_[z+1]<=2*i)++z;
+            const double lat=inland_north_-(double(z)+.5)/inland_step_;
+            area[find(std::uint32_t(i))]+=(water_edges_[2*i+1]-water_edges_[2*i])*110790./inland_step_*
+                111320.*std::cos(lat*std::numbers::pi/180.)/inland_step_;
+        }
+        ponds_->width.resize(count);
+        for(std::size_t i=0;i<count;++i)ponds_->width[i]=float(std::sqrt(4.*area[find(std::uint32_t(i))]/std::numbers::pi));
+    });
+    return ponds_->width;
+}
+double Terrain::pond(double lat,double lon)const{
+    const double none=std::numeric_limits<double>::infinity();
+    const double fx=(lon-inland_west_)*inland_step_,fz=(inland_north_-lat)*inland_step_;
+    if(water_rows_.empty() || !(fx>=0. && fx<inland_w_ && fz>=0. && fz<inland_h_))return none;
+    const auto z=std::size_t(fz);
+    const auto first=water_edges_.begin()+water_rows_[z],last=water_edges_.begin()+water_rows_[z+1];
+    const auto next=std::upper_bound(first,last,static_cast<unsigned>(fx));
+    if(((next-first)&1)==0)return none;
+    return pond_widths()[std::size_t(next-water_edges_.begin())/2];
+}
+std::vector<Terrain::PondRow> Terrain::pond_rows(double west,double south,double east,double north)const{
+    std::vector<PondRow> out;
+    if(water_rows_.empty())return out;
+    const auto& width=pond_widths();
+    const int from=std::max(0,int((inland_north_-north)*inland_step_)),to=std::min(int(inland_h_),int((inland_north_-south)*inland_step_)+1);
+    for(int z=from;z<to;++z)for(auto i=water_rows_[std::size_t(z)]/2;i<water_rows_[std::size_t(z)+1]/2;++i){
+        const double a=inland_west_+water_edges_[2*i]/inland_step_,b=inland_west_+water_edges_[2*i+1]/inland_step_;
+        if(b<west || a>east)continue;
+        out.push_back({inland_north_-(z+.5)/inland_step_,a,b,1./inland_step_,width[i]});
+    }
+    return out;
+}
+
 Subsoil Subsoil::of(Soil soil){
     switch(soil){
         case Soil::forest:return {220.,1750.,.8};
@@ -382,7 +445,7 @@ Soil Terrain::soil(double lat,double lon)const{
     }
 }
 
-Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {
+Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)),ponds_(std::make_shared<Ponds>()) {
     const auto* a = atlas_.data();
     if(atlas_.size()<16)throw std::runtime_error("Truncated ACD1 header");
     west_=int(read16(a+4));

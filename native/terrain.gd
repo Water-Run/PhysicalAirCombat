@@ -449,9 +449,9 @@ func _pages(start:Vector2i) -> Dictionary:
             var n:=roundi(sqrt(table[0].size()/4.))
             images["flow"]=Image.create_from_data(n,n,false,Image.FORMAT_RGBA8,table[0])
             images["mixture"]=Image.create_from_data(n,n,false,Image.FORMAT_RGB8,table[1])
-            var shore:PackedByteArray=FlightAtlas.shore(heights,2701,2701,start.y)
-            if shore.size()!=2701*2701:return {}
-            images["shore"]=Image.create_from_data(2701,2701,false,Image.FORMAT_R8,shore)
+            var shore:PackedByteArray=provider.shore(heights,2701,2701,start.x,start.y)
+            if shore.size()!=2701*2701*2:return {}
+            images["shore"]=Image.create_from_data(2701,2701,false,Image.FORMAT_RG8,shore)
     return _textures(images,["map","height","landcover","water","lights","flow","mixture","shore"])
 
 func _commit(data:Dictionary) -> void:

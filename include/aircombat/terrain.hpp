@@ -55,6 +55,12 @@ public:
     // without the finer islets of the shoreline edition.
     double node(int east,int north);
     bool river(double lat_deg,double lon_deg) const;
+    // Width of a round pond with the area of the connected inland water at a
+    // place. Infinite where it is dry or the water is large.
+    double pond(double lat_deg,double lon_deg) const;
+    // Every stretch of small inland water in a window, in rows of the mask.
+    struct PondRow {double lat,west,east,step,width;};
+    std::vector<PondRow> pond_rows(double west,double south,double east,double north) const;
     // Depth, current and make-up of the water at a wet place. Safe on every
     // thread. See water.hpp, which adds the waves.
     WaterBody water(double lat_deg,double lon_deg) const;
@@ -90,6 +96,10 @@ private:
     std::vector<std::uint8_t> inland_;
     std::vector<std::uint32_t> water_rows_;
     std::vector<std::uint32_t> water_edges_;
+    // Width of the water that each interval belongs to, made when first asked.
+    struct Ponds;
+    std::shared_ptr<Ponds> ponds_;
+    const std::vector<float>& pond_widths() const;
     struct Shoreline;
     std::shared_ptr<const Shoreline> shoreline_;
     std::shared_ptr<const Waters> waters_;

@@ -167,6 +167,41 @@ int main()try{
         check(wet>400 && shallow>10 && worst<.06,"drawn beach differs from the felt one");
     }
 
+    // A pond behind the beach lies below sea level like the sea next to it. It
+    // has the waves of its own width, in the picture and for a hull.
+    {
+        const auto blow=breeze(45.,14.);
+        int ponds=0,nangan=0,sea=0,others=0;
+        double highest=0.,worst=0.;
+        for(const auto [west,south]:{std::pair{119,26},{118,24},{120,23}}){
+            const auto heights=land.region(west,south,1,1);
+            const auto start=std::chrono::steady_clock::now();
+            const auto page=shore_room(land,heights.data(),901,901,west,south);
+            std::cout<<"Enclosed water, page "<<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()<<" ms\n";
+            for(int y=1;y<900;++y)for(int x=1;x<900;++x){
+                const auto n=std::size_t(y)*901+x;
+                if(page[n]==255){sea+=heights[n]<=0.f && (x*7+y)%911==0;continue;}
+                const Geo p{south+y/900.,west+x/900.,0.};
+                const auto s=water_surface(blow,land,p,1.);
+                if(!s.water || (s.level<=0.)!=(heights[n]<=0.f))continue;
+                const double wide=std::min(10.*std::expm1(page[n]/255.*std::log1p(2000.)),land.water(p.lat,p.lon).room_m);
+                ++ponds;
+                const bool here=p.lat>26.13 && p.lat<26.18 && p.lon>119.89 && p.lon<119.96;
+                if(here)std::cout<<"  Nangan "<<p.lat<<", "<<p.lon<<": water "<<wide<<" m wide, waves "<<s.significant<<" m\n";
+                nangan+=here;
+                // Waves that a wind of 14 m/s raises over this room, as at the
+                // head of Waves::at, and a little for the steps of the byte.
+                if(wide<400.)highest=std::max(highest,s.significant-std::sqrt(2.56e-6*14.*14./9.80665*2.5*std::max(wide,s.body.room_m))*1.04);
+                if(s.body.room_m<wide*.97)worst=std::max(worst,wide-s.body.room_m);
+                if(s.body.room_m>wide*1.03)++others;
+            }
+        }
+        std::cout<<ponds<<" nodes of enclosed water, "<<nangan<<" on Nangan, waves over those of their width "<<highest<<" m in a wind of 14 m/s, page too wide by "<<worst<<" m, nodes of two ponds "<<others<<'\n';
+        check(ponds>1000 && nangan>3 && sea>100,"no enclosed water told from the sea");
+        check(highest<.03,"waves of the sea in enclosed water");
+        check(worst<10. && others<ponds/10,"the picture and the hull meet other ponds");
+    }
+
     // Each kind of coast has a floor of its own: a wall stands in deep water,
     // a flat stays shallow far out, and a high sea reaches only the first.
     {
