@@ -17,8 +17,11 @@ const SKIES:=[[12.,20813],[17.2,20813],[22.,20722]]
 ## Parts of the mean light of all faces, sun and sky together.
 const MEAN:=.07
 const FACE:=.16
-## Of the sun alone, on the face turned to it.
+## Of the sun alone, on the face turned to it, and a thousandth of all light on top.
+## Next to nothing of the sun is left below a thick deck, and the graphics unit reads
+## the map in steps of 1/256 between two cells.
 const SUN:=.03
+const STEP:=.001
 var eye:=GEO.new()
 ## Row 0 and 1 are in the light of the sky, 2 and 3 in that of the sun as well. The
 ## engine lights 0 and 2.
@@ -132,9 +135,9 @@ func _compare(site:String,kind:int,hour:float,height:float,judged:bool,faces:Arr
         if faces[i].dot(air.sun.basis.z)>faces[lit].dot(air.sun.basis.z):lit=i
     var beam:float=got[2][lit].get_luminance()-got[0][lit].get_luminance()
     var here:float=got[3][lit].get_luminance()-got[1][lit].get_luminance()
-    var sun_off:=here/beam-1. if beam>.002*mean[2] else 0.
+    var sun_off:=here/maxf(1e-6,beam)-1.
     var mean_off:float=mean[3]/mean[2]-1.
-    var passed:=absf(worst)<=FACE and absf(mean_off)<=MEAN and absf(sun_off)<=SUN
+    var passed:bool=absf(worst)<=FACE and absf(mean_off)<=MEAN and absf(here-beam)<=SUN*beam+STEP*mean[2]
     print("%s %s %04.1f h %5.0f m  mean %.4f, %+.1f%%  largest %+.1f%% facing %s  sun %.4f, %+.1f%%  %s"%[site,KINDS.NAMES[kind],hour,height,
         mean[2],100.*mean_off,100.*worst,faces[which].snappedf(.1),beam,100.*sun_off,"not judged" if not judged else "ok" if passed else "ABOVE LIMIT"])
     # The wall that faces a low sun, as tools/low_sun.py has it.

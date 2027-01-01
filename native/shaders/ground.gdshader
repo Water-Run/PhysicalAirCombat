@@ -675,7 +675,7 @@ void fragment(){
     float toward=pow(max(0.,dot(-view_w,sunlight)),6.);
     vec3 into_sun=vec3(.14,.09,.055)*toward*(1.-night);
     vec3 air=airlight(haze,view_w,extinction)+into_sun;
-    vec3 air_here=airlight(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),view_w,extinction)+into_sun;
+    vec3 air_here=airlight(horizon_here(sky_entry),view_w,extinction)+into_sun;
     float embers=0.;
     for(int j=0;j<burn_count;j++){
         vec4 burn=burns[j];
@@ -693,7 +693,7 @@ void fragment(){
     if(sea_rough>=0.){sky_rough=sea_rough;glancing=0.;}
     ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street)-.28*wet_sand,sky_rough,sea);
     METALLIC=.008;
-    EMISSION=air*(1.-transmission)+crowned*(leaf*.12*(1.-night)+leaf_sheen(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),cloud_cover))*transmission;
+    EMISSION=air*(1.-transmission)+crowned*(leaf*.12*(1.-night)+leaf_sheen(horizon_here(sky_entry),cloud_cover))*transmission;
     EMISSION+=air_here*sea*glancing*.26*transmission;
     EMISSION+=air_here*sea*mirror*(1.-froth)*.62*transmission;
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;

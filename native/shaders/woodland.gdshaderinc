@@ -259,7 +259,7 @@ void fragment(){
     ALBEDO=tint*overcast*trans;
     ROUGHNESS=.91;
     SPECULAR=0.;
-    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+leaf_sheen(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),cloud_cover))*trans;
+    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+leaf_sheen(horizon_here(sky_entry),cloud_cover))*trans;
     RECEIVE_SKY;
 }
 

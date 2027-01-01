@@ -33,7 +33,7 @@ vec3 falling(vec3 face,float sine,int rays,float height_m,float cover){
     vec3 low=mix(clear_horizon,grey_horizon,muted);
     vec3 high=mix(clear_zenith,grey_zenith,muted);
     // The land below lies under the clouds.
-    vec3 ground=ground_tone*(sun_at(0.)*1.956*sun_gain*(1.-.804*smoothstep(.37,.995,cover))*max(0.,sun_dir.y)
+    vec3 ground=ground_tone*(sun_at(0.)*1.956*sun_gain*(1.-.837*smoothstep(.37,.995,cover))*max(0.,sun_dir.y)
         +mix(mix(clear_horizon,grey_horizon,shade),mix(clear_zenith,grey_zenith,shade),.83));
     vec3 side=normalize(cross(face,abs(face.y)>.5?vec3(1.,0.,0.):vec3(0.,1.,0.)));
     vec3 across=cross(face,side);

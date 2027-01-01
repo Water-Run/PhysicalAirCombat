@@ -10,16 +10,18 @@
 #include "res://shaders/weather_span.gdshaderinc"
 #include "res://shaders/sky_level.gdshaderinc"
 #include "res://shaders/clear_beam.gdshaderinc"
+#include "res://shaders/deck_light.gdshaderinc"
 global uniform sampler2D air_climate:filter_linear,repeat_enable;
 global uniform sampler2D air_levels:filter_linear,repeat_disable;
 global uniform vec4 air_origin; // map position of the scene origin, its height in metres, cover scale
 global uniform vec4 air_lamp; // towards the sun or moon, and low_exposure() of the sun, below zero for the moon
-global uniform vec4 air_beam; // direct light at the aircraft, and loss of the sky to rain
+global uniform vec4 air_beam; // direct light at the aircraft, and share of the sky light that comes through the clouds
 global uniform vec4 air_path; // air mass of molecules and aerosol less one, phase of the showers, 1 if any of this is set
+global uniform vec2 air_deck; // loss of light per metre of cloud, and in the overcast of the preset
 global uniform vec4 air_clear; // horizon in clear air, and cover at the aircraft
 global uniform vec4 air_grey; // horizon under a closed deck, and level of the aircraft
 varying vec3 sun_here;
-varying vec4 sky_entry; // cover, level against the layer, loss to rain, part of the cover overhead
+varying vec4 sky_entry; // cover, level against the layer, light through the layer, part of it overhead
 
 // xz in metres from the scene origin, height above the sea.
 void receive(vec2 xz,float above_sea,out vec3 sun_part,out vec4 entry){
@@ -37,16 +39,13 @@ void receive(vec2 xz,float above_sea,out vec3 sun_part,out vec4 entry){
     float top=base+max(80.,cell.g*15300.-base)*(.8+.2*evolution);
     float cover=clamp(cell.b*air_origin.w,0.,1.);
     float path=clamp((base-height_m)/max(.12,air_lamp.y),0.,34000.);
-    float upwind=textureLod(air_climate,place+air_lamp.xz*path/WX_WIDTH,0.).b*air_origin.w;
+    vec4 upwind=textureLod(air_climate,place+air_lamp.xz*path/WX_WIDTH,0.);
+    float covered=clamp(upwind.b*air_origin.w,0.,1.);
     float overhead=1.-smoothstep(base,top,height_m);
-    float sunshine=1.-(moon?.96:.804)*smoothstep(.37,.995,upwind)*overhead;
-    float showers=smoothstep(.08,.68,cell.a*evolution*cover)*cover;
-    float veil=showers*(1.-smoothstep(base,base+.42*max(60.,top-base),height_m));
-    float lower=1.-smoothstep(base-.12*(top-base),top,height_m);
-    float rain_shadow=clamp(.29*veil+.17*lower*smoothstep(.16,.97,cover),0.,.58);
+    float sunshine=mix(1.,(moon?.033:.163)*deck_passed(air_deck,upwind,covered,overhead),smoothstep(.37,.995,covered)*overhead);
     float rise=moon?1.:(1.+.346/1.956*smoothstep(1300.,12500.,height_m))*(1.+air_lamp.w*exp(-height_m/2300.));
-    sun_part=clear_beam(air_path.xy,height_m)*rise*sunshine*(1.-rain_shadow)/max(vec3(1e-6),air_beam.rgb);
-    entry=vec4(cover,sky_level(height_m,base,top),1.-air_beam.w*rain_shadow,overhead);
+    sun_part=clear_beam(air_path.xy,height_m)*rise*sunshine/max(vec3(1e-6),air_beam.rgb);
+    entry=vec4(cover,sky_level(height_m,base,top),mix(1.,deck_passed(air_deck,cell,cover,overhead),air_beam.w*smoothstep(.4,1.,cover)*overhead),overhead);
 }
 
 vec3 sky_side(float side,vec4 entry){
@@ -87,7 +86,7 @@ vec4 sky_reflection(vec3 ray,float roughness,vec4 entry){
 }
 
 // The sky at the horizon, which leaves and water show.
-vec3 horizon_here(float grey){return mix(air_clear.rgb,air_grey.rgb,grey);}
+vec3 horizon_here(vec4 entry){return entry.z*mix(air_clear.rgb,air_grey.rgb,smoothstep(.4,1.,entry.x)*entry.w);}
 
 // For vertex() or fragment(). No function may write a varying in their place.
 #define RECEIVE(XZ,HEIGHT) {vec3 sun_part;vec4 entry;receive(XZ,HEIGHT,sun_part,entry);sun_here=sun_part;sky_entry=entry;}

@@ -10,6 +10,8 @@ uniform sampler2D moon_albedo : source_color, filter_linear_mipmap, repeat_enabl
 uniform sampler2D moon_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec3 lunar_filter=vec3(1.);
 uniform vec3 sun_color = vec3(1.,.9,.78);
+// Sky light below the clouds here, over that below the overcast of the preset.
+uniform float deck_gain=1.;
 // Light leaving the ground below.
 uniform vec3 ground_light=vec3(0.);
 
@@ -144,5 +146,5 @@ void sky(){
     }
     if(offshore)color=sea_light(ray,color);
     else if(AT_CUBEMAP_PASS)color=cloud_radiance(ray,color,altitude,-1.);
-    COLOR=max(color,vec3(0.));
+    COLOR=max(deck_gain*color,vec3(0.));
 }

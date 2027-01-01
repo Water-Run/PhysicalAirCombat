@@ -92,6 +92,10 @@ air_path={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+air_deck={
+"type": "vec2",
+"value": Vector2(0, 1)
+}
 air_clear={
 "type": "vec4",
 "value": Vector4(0.523, 0.674, 0.79, 0)
