@@ -6,6 +6,9 @@ const LIGHT=preload("res://sky_light.gd")
 var date:=EPHEMERIS.today()
 var moonlight:=0.
 var urban_glow:=0.
+var light_page:Texture2D
+var light_area:=Rect2()
+var light_probe:=preload("res://geo.gd").new()
 ## Reflectance of the ground below in linear red, green and blue. Alpha is
 ## the share of land. Zero leaves the open sea as the lower hemisphere.
 var ground_below:=Color(0.,0.,0.,0.)
@@ -254,6 +257,7 @@ func setup(config:Dictionary) -> void:
         sea_plan["wind_east"]=float(config.wind_east)
         sea_plan["wind_north"]=float(config.wind_north)
     shell.visible=preset!=0 and clouds_enabled
+    cloud.set_shader_parameter("has_layer",preset!=0)
     prev={}
     last_reflection=-99.
 
@@ -289,6 +293,41 @@ func local_column(lon:float,lat:float,height_m:=0.)->Dictionary:
 
 func surface_wetness(lon:float,lat:float,height_m:=0.)->float:
     return 1.-exp(-.15*float(local_column(lon,lat,height_m).rain)) if preset>=3 else 0.
+
+## The terrain holds both NL01 and streamed NL02 pages. Share its current
+## texture, including the mip chain, without reading any GPU pixels back.
+func city_lighting(land,geo:GEO)->void:
+    var camera:=get_viewport().get_camera_3d()
+    light_probe.set_origin(geo.geo(camera.get_camera_transform().origin) if camera!=null else geo.origin)
+    urban_glow=land.urban_light(light_probe)
+    bind_city_page(land.ground_material.get_shader_parameter("night_atlas"),land.light_bounds)
+
+func bind_city_page(page:Texture2D,bounds:Rect2)->void:
+    if page==light_page and bounds==light_area:return
+    light_area=bounds
+    light_page=page
+    for material in [sky,cloud]:
+        material.set_shader_parameter("city_emitters",page)
+        material.set_shader_parameter("city_steps",8 if fidelity>=2 else 4)
+    last_reflection=-99.
+
+func _city_light(geo:GEO,usage:Vector3,coefficient:float,refresh:bool)->void:
+    var uv:=Vector4.ZERO
+    var sigma:=0.
+    if light_page!=null and light_area.size.x>0. and light_area.size.y<0. and day<1.:
+        # A free camera can be kilometres from the aircraft and the origin
+        # can change on a 512 m boundary. Project the eye, never the pilot.
+        var camera:=get_viewport().get_camera_3d()
+        var eye:=camera.get_camera_transform().origin if camera!=null else Vector3.ZERO
+        var point:=geo.geo(eye)
+        var centre:=(Vector2(point[1],point[0])-light_area.position)/light_area.size
+        uv=Vector4(centre.x,centre.y,1./(geo.east_scale*light_area.size.x),-1./(geo.north_scale*light_area.size.y))
+        sigma=coefficient
+    for material in [cloud,sky]:
+        if material==sky and not refresh:continue
+        material.set_shader_parameter("city_uv",uv)
+        material.set_shader_parameter("city_use",usage)
+        material.set_shader_parameter("city_sigma",sigma)
 
 func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var rewinding:=time<weather_time
@@ -340,18 +379,19 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     sun.light_energy=(1.956+.346*high)*solar_gate*sunshine+.074*moonlight*(1.-.96*scatter)*(1.-day)*lunar_gate
     # Reflected urban skyglow depends on the local footprint density and
     # cloud deck, independent of the direction of the external camera.
-    var bounce:=urban_glow*(.68+.32*muted)
+    var room_use:=occupancy(current_hour)
+    var bounce:=urban_glow*(.68+.32*muted)*clampf(room_use.x*.58+room_use.z*.42,0.,1.)
     var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]
     var haze_depth:=attenuation*2100.*exp(-maxf(0.,focus.alt)/2100.)
-    var room_use:=occupancy(current_hour)
-    var city_light:=urban_glow*room_use.z
     environment.ambient_light_color=Color("404e69").lerp(Color("887965"),bounce)
     environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
     environment.ambient_light_energy=lerpf(.69+.25*moonlight,.886+.092*muted-.08*high,day)
     environment.tonemap_exposure=lerpf(1.48,.917+.058*dusk-.032*high,day)
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
-    if absf(time-last_reflection)>1.61 or rewinding:
+    var refresh:=absf(time-last_reflection)>1.61 or rewinding
+    _city_light(geo,room_use,attenuation,refresh)
+    if refresh:
         last_reflection=time
         sky.set_shader_parameter("sun_dir",sun_dir)
         sky.set_shader_parameter("moon_dir",moon_direction)
@@ -374,7 +414,6 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("dusk",dusk)
         sky.set_shader_parameter("origin_uv",wind_uv)
         sky.set_shader_parameter("haze_depth",haze_depth)
-        sky.set_shader_parameter("city_bounce",city_light)
         sky.set_shader_parameter("reflected_cover",cloud_scale if clouds_enabled and weather_cover>.0 else 0.)
         sky.set_shader_parameter("reflection_floor",local_base)
         sky.set_shader_parameter("reflection_top",local_top)
@@ -394,14 +433,12 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     environment.ambient_light_energy*=1.-rain_shadow*.48
     environment.volumetric_fog_albedo=Color("ceddee").lerp(Color("96acbe"),veil)
     cloud.set_shader_parameter("storm",showers)
-    cloud.set_shader_parameter("city_bounce",city_light)
     environment.volumetric_fog_density=clean*.59*exp(-maxf(0.,focus.alt)/5400.)+.4*curtain
     # Light scattered many times in rain is as bright as the haze over the
     # ground, whatever shadow the fog volume lies in.
     var soaked:=curtain/(curtain+.00006)
     environment.volumetric_fog_albedo=environment.volumetric_fog_albedo.lerp(Color.BLACK,soaked)
-    var mist:=horizon+Vector3(.031,.021,.014)*city_light*(1.-day)
-    environment.volumetric_fog_emission=Color(mist.x,mist.y,mist.z).linear_to_srgb()
+    environment.volumetric_fog_emission=Color(horizon.x,horizon.y,horizon.z).linear_to_srgb()
     environment.volumetric_fog_emission_energy=soaked
     cloud.set_shader_parameter("altitude",geo.alt)
     cloud.set_shader_parameter("weather_uv",wind_uv)
@@ -423,7 +460,10 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         solver.set_shader_parameter("rain_tone",clampf((horizon.y-.069)/.549,0.,1.))
         solver.set_shader_parameter("near_rain",rain_extinction(local_rain))
     cloud.set_shader_parameter("haze",horizon)
-    if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
+    # Clear nights need the depth buffer for city light but no 3D cloud
+    # march, reprojection or history allocation.
+    if preset==0:shell.visible=clouds_enabled and day<1. and light_page!=null
+    elif shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"clock_s":time,"sunshine":sunshine,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":direction,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
         "room_use":room_use,"sea_plan":sea_plan,"rain_rate":local_rain}
@@ -444,7 +484,7 @@ static func occupancy(civil_hour:float)->Vector3:
     return Vector3(residents,workplaces,public_space)
 
 func adapt(delta:float)->void:
-    if not adaptive or not shell.visible or delta<.001 or delta>.12:return
+    if not adaptive or preset==0 or not shell.visible or delta<.001 or delta>.12:return
     # Change size only after sustained pressure. Resize both history targets
     # at a stable resolution, with a long hysteresis on recovery.
     frame_ms=lerpf(frame_ms,delta*1000.,.048)

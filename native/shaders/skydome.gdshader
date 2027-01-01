@@ -23,7 +23,7 @@ uniform float land_share=0.;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
 uniform float haze_depth=.04; // aerosol column above camera
-uniform float city_bounce=0.;
+#include "res://shaders/skyglow.gdshaderinc"
 uniform sampler3D cloud_noise:filter_linear,repeat_enable;
 uniform float reflected_cover=0.;
 uniform float reflection_floor=2450.;
@@ -124,10 +124,10 @@ void sky(){
         float air=1.-exp(-haze_depth/max(.085,y));
         float broad=.52*forward_peak(.76,cosine)+1.45*forward_peak(.944,cosine);
         vec3 moon_scatter=vec3(.54,.72,1.)*lunar_filter*moonlight*air*broad;
-        // Light escaping upward from nearby settlements scatters back
-        // along the longest paths, fading above the aerosol scale height.
-        vec3 bounce=city_bounce*vec3(.043,.028,.017)*air*exp(-abs(y)*5.);
-        color+=(moon_scatter+bounce)*(1.-daylight);
+        // Reflections see the same skyglow. For the main view the
+        // depth-aware cloud pass integrates it up to the first surface.
+        color+=moon_scatter*(1.-daylight);
+        if(AT_CUBEMAP_PASS)color+=urban_sky(ray,max(0.,altitude),60000.,0.,0.)*(1.-daylight);
     }
     if(y>.008){
         float star_mask=1.;

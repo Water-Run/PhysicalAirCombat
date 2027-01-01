@@ -21,6 +21,12 @@ const VIEWS:={
     "moonlit":[1,22.5,4500.,"east",60.],
     "crescent":[1,21.3,720.,"east",48.,20805],
     "moonless":[1,21.3,720.,"east",48.,20796],
+    "urban":[0,21.3,420.,"east",49.,20796],
+    "ceiling":[2,21.3,420.,"east",49.,20796],
+    "inland":[0,21.3,800.,"inland",49.,20796],
+    "offshore":[0,21.3,800.,"offshore",49.,20796],
+    "coast_cloud":[2,21.3,800.,"inland",49.,20796],
+    "ocean_cloud":[2,21.3,800.,"offshore",49.,20796],
     "scale":[1,15.,1120.,"land",52.]
 }
 
@@ -41,6 +47,7 @@ func run()->void:
         if not VIEWS.has(key):quit(2);return
         var row:Array=VIEWS[key]
         var at:=[26.07,119.31,row[2]]
+        if row[3] in ["inland","offshore"]:at=[25.89,119.77,row[2]]
         geo.set_origin(at)
         var ok:=land.prepare_position(at)
         for i in 900:
@@ -48,7 +55,7 @@ func run()->void:
             await process_frame
             ok=land.prepare_position(at)
         if ok<=0:push_error("Missing terrain");quit(3);return
-        air.urban_glow=land.urban_light(geo)
+        air.city_lighting(land,geo)
         air.ground_below=land.ground_below(geo)
         air.setup({"weather":row[0],"weatherSeed":seed_value,"day":row[5] if row.size()>5 else 20813,"hour":row[1],"runway":0})
         air.sync(geo,0.)
@@ -56,6 +63,8 @@ func run()->void:
         match row[3]:
             "moon":target=air.moon_direction
             "east":target=Vector3(.934,.02,-.21)
+            "inland":target=Vector3(-.94,.075,-.34)
+            "offshore":target=Vector3(.94,.075,.34)
             "land":target=Vector3(.91,-.24,.42)
             "bow":
                 target=-target
@@ -82,7 +91,7 @@ func run()->void:
                 if i>=28:
                     timing.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
                     var solver:=air.maps[1-air.buf].get_viewport_rid()
-                    clouds.append(RenderingServer.viewport_get_measured_render_time_gpu(solver) if air.shell.visible else 0.)
+                    clouds.append(RenderingServer.viewport_get_measured_render_time_gpu(solver) if air.preset!=0 else 0.)
                     elapsed.append((now-last)*.001)
                 last=now
             timing.sort()

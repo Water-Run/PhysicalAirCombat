@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,depth_test_disabled,depth_draw_never,fog_disabled,blend_premul_alpha;
 uniform sampler2D scene_depth:hint_depth_texture,filter_nearest,repeat_disable;
 uniform sampler2D optical:filter_linear,repeat_disable;
+uniform bool has_layer=true;
 uniform vec3 sunlight=vec3(0.,1.,0.);
 uniform vec3 sun_color=vec3(1.);
 uniform vec3 haze;
@@ -18,7 +19,7 @@ uniform float solar_gate=1.;
 uniform vec3 lunar_filter=vec3(1.);
 uniform float moonlight=0.;
 uniform float storm=0.;
-uniform float city_bounce=0.;
+#include "res://shaders/skyglow.gdshaderinc"
 uniform float extinction=.000024;
 uniform float max_range=65536.;
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -53,9 +54,9 @@ vec4 cloud_sample(vec2 uv){
     return crisp;
 }
 void fragment(){
-    vec4 slab=cloud_sample(SCREEN_UV);
+    vec4 slab=has_layer?cloud_sample(SCREEN_UV):vec4(0.);
     bool lit_air=quality>1.5 && (solar_gate>.0 || moonlight>.005) && coverage_scale>0.;
-    if(!lit_air && slab.a<.003 && rain_haze<=0.)discard;
+    if(!lit_air && city_sigma<=0. && slab.a<.003 && rain_haze<=0.)discard;
     float z=textureLod(scene_depth,SCREEN_UV,0.).r;
     vec4 depth=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
     vec3 view=depth.xyz/max(depth.w,.00000001);
@@ -76,10 +77,11 @@ void fragment(){
     // A ray through a gap can still cross sunlit mist. Retain that
     // scattering even where the cloud's premultiplied alpha is zero.
     vec3 beam=vec3(0.);
-    if(lit_air && limit>1.){
+    if((lit_air || city_sigma>0.) && limit>1.){
         float deck=slab.a>.003?max_range*slab.b/slab.a:limit;
         float end_m=mix(limit,min(limit,deck),smoothstep(.05,.82,slab.a));
-        beam=air_light(vec3(CAMERA_POSITION_WORLD.x,y,CAMERA_POSITION_WORLD.z),dir,mu,end_m);
+        if(lit_air)beam=air_light(vec3(CAMERA_POSITION_WORLD.x,y,CAMERA_POSITION_WORLD.z),dir,mu,end_m);
+        if(city_sigma>0.)beam+=(1.-daylight)*urban_sky(dir,max(0.,y),end_m,rain_haze,rain_base);
     }
     bool cloudy=limit>=minimum+.07 && slab.a>=.003;
     if(!cloudy && curtain<.003 && dot(beam,beam)<1.e-10)discard;
@@ -107,8 +109,16 @@ void fragment(){
     vec3 moon_beam=lunar_filter*moonlight*vec3(.092,.132,.192);
     vec3 lunar=vec3(.002,.0035,.007)*(.32+1.12*diffuse);
     lunar+=moon_beam*(.53*diffuse+scatter*(1.+.82*rim)*incident);
-    vec3 upward=vec3(.040,.026,.016)*city_bounce*exp(-height_m/2400.);
-    lunar+=upward*(1.-diffuse)*(.45+.55*body);
+    if(daylight<1. && city_sigma>0. && cloudy){
+        // A dense deck viewed from above transmits very little of its
+        // underside. Sample the ground below this part of the cloud.
+        vec2 offset=dir.xz*average;
+        vec3 below=upward_light(offset,height_m,average*.09);
+        vec2 xz=CAMERA_POSITION_WORLD.xz+offset;
+        float rain_loss=showers?shower(vec3(xz.x,.6*height_m,xz.y))*height_m:0.;
+        float escape=1.-body*smoothstep(.0,.48,-dir.y);
+        lunar+=below*.073*escape*(1.-.76*diffuse)*exp(-.64*rain_loss);
+    }
     float veil=exp(-average*extinction*.631*exp(-max(.0,y)*.000102));
     ALBEDO=mix(haze,mix(lunar,indirect+direct*solar_gate,daylight),veil);
     // Approximate local multiple scattering in the cloud above a real
@@ -128,7 +138,7 @@ void fragment(){
     // the shorter rain column, retaining its darker and brighter patches.
     float sky_weight=smoothstep(.0,.55,dir.y)*smoothstep(.0,.68,ALPHA);
     vec3 downwelling=mix(lunar,indirect+sun_color*incident*.37*solar_gate,daylight);
-    vec3 rain_light=mix(haze+(1.-daylight)*upward,downwelling,.64*sky_weight);
+    vec3 rain_light=mix(haze,downwelling,.64*sky_weight);
     ALBEDO=ALBEDO*ALPHA*(1.-curtain)+rain_light*curtain+beam;
     ALPHA=both;
 }

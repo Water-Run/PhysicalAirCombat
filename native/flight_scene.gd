@@ -409,7 +409,7 @@ static func cockpit_available(p:Dictionary,s:Dictionary,station:=0)->bool:
 
 func landscape(seconds:float,time:float,solar_time:float)->void:
     air.adapt(seconds)
-    air.urban_glow=ground.urban_light(geo)
+    air.city_lighting(ground,geo)
     air.ground_below=ground.ground_below(tracked if tracked!=null else geo)
     air.sync(geo,solar_time,tracked)
     ground.sync(geo,time,air.parameters)
