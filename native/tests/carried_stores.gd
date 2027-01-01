@@ -126,6 +126,9 @@ func _test()->void:
     quit(0 if failures==0 else 3)
 
 func _broken_shells()->void:
+    var costs:=PackedInt64Array()
+    var contours:=0
+    var meshes:=0
     var articles:Array=run_request({"op":"info"}).trialStores
     for info in articles:
         var original:=RIG.component(int(info.id))
@@ -138,7 +141,39 @@ func _broken_shells()->void:
             for left in [true,false]:
                 var item:=RIG.component(int(info.id))
                 var limits:=[front,cut] if left else [cut,back]
+                var began:=Time.get_ticks_usec()
                 preload("res://store_fragment.gd").trim(item,limits,(limits[0]+limits[1])*.5)
+                costs.append(Time.get_ticks_usec()-began)
+                if item.has_node("TornRim"):contours+=1
+                var display:Array=item.get_meta("shells",[])
+                var idx:=0
+                for src:MeshInstance3D in original.get_meta("shells"):
+                    var local:=src.transform
+                    var group:=src.get_parent()
+                    while group!=original:
+                        local=group.transform*local
+                        group=group.get_parent()
+                    var reference:=preload("res://store_fragment.gd")._clip(src.mesh,local,limits[1] if left else limits[0],left)
+                    if not reference.get_surface_count():continue
+                    if idx>=display.size():
+                        check(false,"missing shell on "+str(info.id))
+                        break
+                    var got:Mesh=display[idx].mesh
+                    idx+=1
+                    check(got.get_surface_count()==reference.get_surface_count(),"lost surface")
+                    for k in mini(got.get_surface_count(),reference.get_surface_count()):
+                        var a:=got.surface_get_arrays(k)
+                        var b:=reference.surface_get_arrays(k)
+                        check(got.surface_get_material(k)==reference.surface_get_material(k),"lost surface material")
+                        for slot in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_COLOR,Mesh.ARRAY_INDEX]:
+                            if failures<2 and a[slot]!=b[slot]:
+                                for j in mini(a[slot].size(),b[slot].size()):
+                                    if a[slot][j]!=b[slot][j]:
+                                        print("Cut vertex ",j," native ",a[slot][j]," reference ",b[slot][j]," difference ",a[slot][j]-b[slot][j])
+                                        break
+                            check(a[slot]==b[slot],"trim differs %d at %.2f channel %d"%[info.id,u,slot])
+                        meshes+=1
+                check(idx==display.size(),"extra shell on "+str(info.id))
                 RIG.inspect_store(item,5)
                 check(not item.has_node("FunctionalGroups"),"full core drawn on fragment")
                 var low:=INF
@@ -162,6 +197,10 @@ func _broken_shells()->void:
         check(fresh.get_meta("shells")[0].mesh==original_surface,"shared mesh clipped")
         fresh.free()
         original.free()
+    check(contours>0 and ClassDB.class_exists("FlightStoreSection"),"native section geometry missing")
+    print("Closed wall contours ",contours," trimmed surfaces ",meshes)
+    costs.sort()
+    print("Section us count ",costs.size()," median ",costs[costs.size()/2]," p95 ",costs[int(.95*costs.size())])
 
 func _cheeks()->void:
     var model:="Lightning-F6"
