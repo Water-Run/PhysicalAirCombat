@@ -18,8 +18,10 @@ inline constexpr int default_physics_hz = 120;
 inline constexpr int live_physics_hz = 540;
 inline constexpr int min_physics_hz = 30;
 inline constexpr int max_physics_hz = 720;
-extern int physics_hz;
-extern double fixed_dt;
+// A world advances on its owner thread. The job pool forwards both
+// values on dispatch: an input edge or contact may subdivide a tick.
+extern thread_local int physics_hz;
+extern thread_local double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
 inline constexpr int max_legs=7, max_tyres_per_leg=6;

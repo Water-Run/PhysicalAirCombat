@@ -10,6 +10,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -73,10 +74,56 @@ void same(World& serial,World& concurrent){
         require(ref==sample,"material snapshot mismatch");
     }
 }
+void independent_clocks(Terrain& t){
+    const int previous_rate=physics_hz;
+    const double previous_dt=fixed_dt;
+    // Start and join in this order so that the old shared clock fails
+    // deterministically, without relying on a simultaneous write.
+    set_physics_hz(120);
+    fixed_dt*=.375;
+    const double short_step=fixed_dt;
+    std::thread other([]{set_physics_hz(540);});
+    other.join();
+    require(physics_hz==120 && fixed_dt==short_step,"a second session changed an input interval");
+
+    FrameWorkers pool(2);
+    for(int hz:{120,540,720,240}){
+        set_physics_hz(hz);
+        for(double part:{1.,.25,.37}){
+            const double duration=part/hz;
+            fixed_dt=duration;
+            pool.run<3>([hz,duration](unsigned){
+                require(physics_hz==hz && fixed_dt==duration,"worker lost a partial step");
+            });
+        }
+    }
+    // A separate test field can cross a wheel contact while a second
+    // field is flying a different rate. Match each to its own serial run.
+    Mission a,b;
+    a.aircraft="MiG-29A";a.wingman="Tu-144D";a.scenario=Scenario::formation;a.physics_hz=120;
+    b.aircraft="J-7G";b.scenario=Scenario::runway;b.physics_hz=540;
+    a.weather=b.weather=Weather::clear;
+    World slow("data/fdm",t,a),fast("data/fdm",t,b);
+    World first("data/fdm",t,a),second("data/fdm",t,b);
+    slow.advance(60);fast.advance(270);
+    std::exception_ptr failure;
+    std::jthread peer([&]{
+        try {second.advance(270);}
+        catch(...){failure=std::current_exception();}
+    });
+    first.advance(60,&pool);
+    peer.join();
+    if(failure)std::rethrow_exception(failure);
+    same(slow,first);
+    same(fast,second);
+    physics_hz=previous_rate;
+    fixed_dt=previous_dt;
+}
 // The encoder pool can serve several phases of the same tick. Check
 // re-use after a callback fails and compare ordered material snapshots
 // against a second world without a pool.
 void parallel_loads(Terrain& t) {
+    independent_clocks(t);
     for(unsigned workers:{0u,1u,3u,max_frame_workers}){
         FrameWorkers jobs(workers);
         std::array<std::atomic<unsigned>,9> calls{};

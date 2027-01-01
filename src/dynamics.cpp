@@ -33,8 +33,8 @@
 #include <stdexcept>
 
 namespace aircombat {
-int physics_hz = default_physics_hz;
-double fixed_dt = 1.0 / double(default_physics_hz);
+thread_local int physics_hz = default_physics_hz;
+thread_local double fixed_dt = 1.0 / double(default_physics_hz);
 void set_physics_hz(int hz) {
     physics_hz = std::clamp(hz, min_physics_hz, max_physics_hz);
     fixed_dt = 1.0 / double(physics_hz);
