@@ -468,8 +468,10 @@ public:
     // Advance only a still-connected engine, using the residual body's
     // local air and tank inventory. Never advance a second rigid body.
     void residual_engine(int index,FlightState&,const Actuators&,Vec local_air,double density);
+    // After separation the station is fixed in the original material
+    // frame at the centroid of the fuel that left with the assembly.
     Vec tank_position(int index)const;
-    void release_tank(int index);
+    void release_tank(int index,std::optional<Vec> carried_at=std::nullopt);
     double refill(int tank,double requested_kg);
     void release_engine(int index);
     void propeller_contact(int index,double rpm,std::array<double,2> rows);

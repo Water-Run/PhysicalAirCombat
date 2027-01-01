@@ -134,6 +134,7 @@ struct Dynamics::Impl {
     std::array<Shafts,max_engines> shafts{};
     std::array<rotor::Lubrication,max_engines> gallery{};
     std::array<bool,max_engines> released{};
+    std::array<std::optional<Vec>,3> released_tank{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
@@ -963,12 +964,17 @@ Dynamics::~Dynamics() = default;
 const FlightState& Dynamics::state() const noexcept { return impl_->s; }
 Vec Dynamics::tank_position(int index)const{
     if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    if(const auto& released=impl_->released_tank[index])return *released;
     const auto& point=impl_->exec.GetPropulsion()->GetTank(index)->GetXYZ();
     return Vec{point(2),point(3),point(1)}*(foot/12.);
 }
 
-void Dynamics::release_tank(int index){
+void Dynamics::release_tank(int index,std::optional<Vec> carried_at){
     if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    if(impl_->released_tank[index])return;
+    // FGTank::GetXYZ interpolates back to the fixed drain when emptied.
+    // Clearing the JSB mass must not move a departed tank to that point.
+    impl_->released_tank[index]=carried_at?*carried_at:tank_position(index);
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     tank->SetPriority(0);
     tank->SetContents(0.);
@@ -1123,6 +1129,7 @@ void Dynamics::propeller_contact(int index,double rpm,std::array<double,2> rows)
 }
 double Dynamics::refill(int index,double requested_kg){
     if(index<0 || index>=3 || !std::isfinite(requested_kg) || requested_kg<=0.)return 0.;
+    if(impl_->released_tank[index])return 0.;
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     const double before=tank->GetContents();
     if(before>=tank->GetCapacity())return 0.;

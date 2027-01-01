@@ -446,6 +446,34 @@ void WingFeed::moment(const FuelTanks& layout,int side){
     }
 }
 
+WingRelease WingFeed::uncouple(const FuelTanks& layout,int side,double fuel_kg)const{
+    // The last FDM withdrawal can follow the surface solve. Take a
+    // snapshot on departure only, without advancing any pump or valve.
+    auto load=*this;
+    load.settle(fuel_kg);
+    const auto position=[&]{
+        load.moment(layout,side);
+        return layout.tank[side].center+layout.wing_shift(side,rated_kg,load.accounted_kg)+load.shift;
+    };
+    WingRelease result;
+    result.attached=position();
+    // The check valve isolates the bulk liquid in the pickup bay.
+    // Only the already primed column of an open branch can escape.
+    // The column is part of cell.kg, never an additional fuel mass.
+    for(int j=0;j<plan->ports;++j){
+        if(!pumps[j].open)continue;
+        auto& c=load.cells[plan->pickups()[j].cell];
+        const double kg=std::min({c.riser_kg,c.kg,load.accounted_kg});
+        if(kg<=0.)continue;
+        c.riser_kg-=kg;
+        c.kg-=kg;
+        load.accounted_kg-=kg;
+        result.discharge_kg+=kg;
+    }
+    result.carried=load.accounted_kg>1.e-7?position():result.attached;
+    return result;
+}
+
 double WingFeed::pressure(int engine)const{
     if(!plan)return 0.;
     const auto taps=plan->pickups();
