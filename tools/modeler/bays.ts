@@ -532,16 +532,22 @@ function recessedRoof(well:T.Group,p:Paints<ExteriorId>,width:number,depth:numbe
   for(const s of [-1,1]){
     box(well,p.strut,[s*width*.5,low*.5,0],[thick,low,depth]);
     const wall=open?.009:thick,x=open?s*(half+wall*.5):s*width*.5;
-    box(well,p.strut,[x,(low+height)*.5,(a+b)*.5],[wall,height-low,b-a]);
-    if(open)slab(s*(half+width*.5)*.5,low,a,b,width*.5-half);
+    // A narrow recess is one pressed pan of the roof, in the paint of the
+    // roof, with a flange round its mouth. A wide one shares the side walls.
+    box(well,open?p.darkMetal:p.strut,[x,(low+height)*.5,(a+b)*.5],[wall,height-low,b-a]);
+    if(open){
+      slab(s*(half+width*.5)*.5,low,a,b,width*.5-half);
+      box(well,p.steel,[s*(half+.006),low-.0125,(a+b)*.5],[.014,.006,b-a]);
+    }
     const end=s<0?-depth*.5:depth*.5,edge=s<0?a:b;
     box(well,p.frame,[0,low*.5,end],[width,low,thick]);
-    box(well,p.frame,[0,(low+height)*.5,edge],[2*half,height-low,thick]);
+    box(well,open?p.darkMetal:p.frame,[0,(low+height)*.5,edge],[2*half,height-low,thick]);
     for(let j=0;j<5;j++){
       const z=depth*(j*.21-.42),y=!open&&z>a&&z<b?height:low;
       box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
     }
-    rod(well,p.heat,[s*(width*.5-.026),low*.82,-depth*.4],[s*(width*.5-.026),low*.82,depth*.4],.01);
+    // The duct runs from bulkhead to bulkhead.
+    rod(well,p.heat,[s*(width*.5-.026),low*.82,-depth*.5],[s*(width*.5-.026),low*.82,depth*.5],.01);
   }
 }
 /** `recess` gives the roof a low deck with a raised space for the tyre. Without
