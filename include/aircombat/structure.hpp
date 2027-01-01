@@ -411,8 +411,9 @@ public:
     double contact_limit(int id,Vec point,Vec demand,Bearing& carried,double inverse,double h,bool settled=false);
     // The same for an engine against the ground, with the speed of approach.
     double mount_limit(int id,Vec point,Vec demand,Bearing& carried,double closing,double h);
+    double mount_length(int id)const;
     double mount_strength(int id)const; // N, with its damage and fire
-    double mount_open(int id)const{return mount_slide_[id].open;}
+    Vec mount_open(int id)const{return mount_slide_[id].open;}
     double station_strength(int index) const;
     void age(double condition,double consumed,unsigned seed);
     struct Opening { Vec center; double radius; double rim_heat=0.; };
@@ -704,8 +705,9 @@ private:
     std::array<std::array<Parting,span_cells>,2> span_open_{};
     std::array<std::vector<Parting>,part_count> band_open_{};
     std::array<double,max_stations> rack_open_{}; // m that the lugs have stretched
-    // The same for the mounts of an engine, and the speed at which they open.
-    struct Slide {double open=0.,rate=0.;};
+    // The same for the mounts of an engine, as a displacement in body axes,
+    // and the speed at which they give way.
+    struct Slide {Vec open{};double rate=0.;};
     std::array<Slide,part_count> mount_slide_{};
     void part_ways(int id);
     std::vector<Tear> load_damaged_sections();

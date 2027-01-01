@@ -45,9 +45,10 @@ void Motion::remove_mass(double kg,Vec local,Vec half){
     mass=remaining;
 }
 
-void MassSum::add(double mass,Vec c,Vec half){
+void MassSum::add(double mass,Vec c,Vec half,bool known){
     if(!(mass>0.))return;
     kg+=mass;
+    if(known)placed+=mass;
     first+=c*mass;
     second+=multiply(c,c)*mass;
     own+=Motion::box_tensor(mass,half);
@@ -58,16 +59,30 @@ Vec MassSum::tensor()const{
     return own+Vec{s.y+s.z,s.x+s.z,s.x+s.y};
 }
 
-Vec Motion::reduce(const MassSum& whole,const MassSum& rest,bool measured){
+Vec MassSum::reach()const{
+    const Vec c=center(),s=second-multiply(c,c)*kg,t=own;
+    // Of a uniform box with these second moments. own holds tensors, of
+    // which half the trace less the own axis is the moment along it.
+    const double half=.5*(t.x+t.y+t.z);
+    const auto side=[&](double along,double axis){return std::sqrt(std::max(0.,3.*(along+half-axis)/kg));};
+    return {side(s.x,t.x),side(s.y,t.y),side(s.z,t.z)};
+}
+
+Vec Motion::reduce(const MassSum& whole,const MassSum& rest){
     // The boxes give the measured centre and moments only roughly. Taking
     // one part after another off the measured values collects that error:
     // the last section ended with its centre outside the metal and hardly
     // any inertia, and a small recoil spun it at 18 rad/s. Carry the offset
     // and the ratio of the moments over to what remains.
-    const Vec bias=measured?Vec{}:mass_center-whole.center();
+    // Only the metal is uncertain. Fuel and stores are where they are.
+    const double metal=whole.kg-whole.placed;
+    const Vec bias=metal>1.e-9?(mass_center-whole.center())*(whole.kg/metal):Vec{};
     const double left=mass-(whole.kg-rest.kg);
     if(rest.kg<=0. || left<=.001)return bias;
-    const Vec center=measured?(mass_center*mass-(whole.first-rest.first))/left:rest.center()+bias;
+    // The centre of what remains lies within it.
+    const Vec most=rest.reach(),share=bias*((rest.kg-rest.placed)/rest.kg);
+    const Vec center=rest.center()+Vec{std::clamp(share.x,-most.x,most.x),
+        std::clamp(share.y,-most.y,most.y),std::clamp(share.z,-most.z,most.z)};
     velocity+=basis.world(omega.cross(center-mass_center));
     mass_center=center;
     const Vec before=whole.tensor(),after=rest.tensor();
@@ -298,8 +313,6 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     // The unconstrained response is a demand only. Apply the bounded
     // impulse exactly once, and recompute work from actual point speeds.
     auto candidate=body;
-    // An engine whose mounts have given way stands that much higher.
-    if(engine(id))local+=body.basis.body(floor.normal)*structure.mount_open(id);
     auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,law);
     if(patch.impulse.squared()<1.e-16)return patch;
     const auto v=body.point_velocity(local);

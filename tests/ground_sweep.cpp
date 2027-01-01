@@ -93,6 +93,9 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         // A wreck which sheds its engines and tail keeps its wings, and can
         // pitch up and fly: an F-15C left 2.5 m/s and then climbed on 2.7 g
         // of lift at a lift coefficient near 0.4.
+        // What the ground has stopped is no longer owed to a parting: the
+        // share cannot exceed the speed itself, nor point the other way.
+        split=std::clamp(split,std::min(0.,f.climb_mps),std::max(0.,f.climb_mps));
         if(increase>0.)run.up=std::max(run.up,f.climb_mps-split);
     }
     return run;

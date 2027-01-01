@@ -106,7 +106,8 @@ std::vector<Case> cases(){
         w.at(0).input.touch.throttle=k<120?.9:0.;
         w.at(0).input.brakes=k<120?0.:1.;
     }});
-    add({"belly737",3.,6,[]{return arrival("B737-800",70.,3.,6.,0.,false);},fly});
+    add({"belly737",3.,6,[]{return arrival("B737-800",70.,2.,6.,0.,false);},fly}); // the pods stay on
+    add({"pods737",3.,6,[]{return arrival("B737-800",70.,3.,6.,0.,false);},fly});  // they come off
     add({"ditch737",3.,6,[]{return arrival("B737-800",66.,3.,8.,0.,false,true);},fly});
     add({"flat12",1.5,3,[]{return calm("J-12");},[](World& w){
         auto& p=w.at(0);auto& f=p.flight;
@@ -363,9 +364,10 @@ void compare(Terrain& ground,const std::vector<Case>& all){
         check(fine[0]+fine[1]<.02,"a load at rest was solved as a blow");
         check(std::abs(parted[1]-parted[0])<.05,"a touch on the tail moved the failure of the wing root");
     }
-    // Wheels up on the runway. These rates divide the contact clock and must
-    // all reach it. Looking only one step ahead, 240 Hz and above met the
-    // ground in a full step and the peak was off by 0.025 to 0.13 g.
+    // Wheels up on the runway, resting on the engine pods. All these rates but
+    // 480 Hz divide the contact clock of 2160 Hz and must reach it. 480 Hz runs
+    // it at 2400. Looking only one step ahead, 240 Hz and above met the ground
+    // in a full step and the peak was off by 0.025 to 0.13 g.
     // Once a hull had lost one cell, a quarter of its depth had to stop the
     // rest. Folds that deep already went from 5 kPa to the yield stress of the
     // alloy, 88 to 117 g within one interval of the contact clock.
@@ -376,20 +378,56 @@ void compare(Terrain& ground,const std::vector<Case>& all){
         std::printf("belly737 %d Hz: peak %.5f g, %g ties, %.1f kg, at 120 Hz %.5f, %g, %.1f\n",hz,now.at("peak.nz").back(),
                     now.at("broken").back(),now.at("mass").back(),belly.at("peak.nz").back(),
                     belly.at("broken").back(),belly.at("mass").back());
-        check(off("peak.nz")<(hz==540?.05:.005) && off("broken")<=3. && off("mass")<20.,
+        check(off("peak.nz")<(hz==480?.05:.005) && off("broken")<=3. && off("mass")<20.,
               "the rate decided how a belly landing is resolved at "+std::to_string(hz)+" Hz");
     }
+    // Sinking at 3 m/s both pods use up their pylons 0.2 s after they touch. At
+    // every rate from 120 to 5760 Hz that is between 0.456 and 0.467 s. The
+    // hull then slides on, and how many of its 100 kg pieces it grinds off is
+    // open: 40.0 to 40.3 t remain.
+    const auto parting=[&](int hz){
+        const auto r=run(ground,pick("pods737"),hz,0.,.6,true); // every step up to 0.6 s
+        const auto& kg=r.at("mass");
+        std::size_t k=0;
+        while(k<kg.size() && kg[k]>kg.front()-6500.)++k;
+        check(k<.6*hz,"a pod outlasted its pylon at "+std::to_string(hz)+" Hz");
+        const std::pair out{double(k+1)/hz,kg.back()};
+        std::printf("pods737 %d Hz: both off at %.4f s, %.0f kg left\n",hz,out.first,out.second);
+        return out;
+    };
+    const auto pods=parting(120);
+    for(int hz:{240,360,480,540,720}){
+        const auto now=parting(hz);
+        check(std::abs(now.first-pods.first)<.01 && std::abs(now.second-pods.second)<.01*pods.second,
+              "the rate decided when the pods part at "+std::to_string(hz)+" Hz");
+    }
     // A wreck arrives flat on hard ground at 20 m/s. Which section gives way
-    // first is open: nine starts within 2 mm of one another end with 643 to
-    // 1443 broken ties. The work done by the ground is not, 655 to 732 kJ.
-    const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);
-    for(int hz:{120,240,360,480,540,720}){
-        const auto now=run(ground,pick("flat12"),hz,1.,0.,true);
-        const auto last=[](const Result& r,const char* key){return r.at(key).back();};
-        const double ratio=last(now,"all.contact_work")/last(flat,"all.contact_work");
-        std::printf("flat12 %d Hz: %.0f kJ, %.3f of that at 1440 Hz, %g ties, %.2f kg, %g pieces\n",hz,last(now,"all.contact_work")/1e3,ratio,
-                    last(now,"broken"),last(now,"mass"),last(now,"all.pieces"));
-        check(std::abs(ratio-1.)<.06,"the rate decided the work of a crash at "+std::to_string(hz)+" Hz");
+    // first is open: starts within 2 mm of one another end with 479 to 1193
+    // broken ties and 627 to 714 kJ, at any one rate. Rates with the same
+    // contact clock still give the same crash, and the mean over five starts
+    // does not depend on that clock.
+    const auto crash=[&](int hz,double mm){
+        shift_m=mm*.001;
+        const auto r=run(ground,pick("flat12"),hz,1.,0.,true);
+        shift_m=0.;
+        return std::pair{r.at("all.contact_work").back(),r.at("broken").back()};
+    };
+    const auto flat=crash(120,0.);
+    for(int hz:{240,360,540,720}){
+        const auto now=crash(hz,0.);
+        std::printf("flat12 %d Hz: %.1f kJ and %g ties, at 120 Hz %.1f and %g\n",hz,now.first/1e3,now.second,flat.first/1e3,flat.second);
+        check(std::abs(now.first/flat.first-1.)<.001 && now.second==flat.second,"the rate decided the work of a crash at "+std::to_string(hz)+" Hz");
+    }
+    const auto mean=[&](int hz){
+        double sum=0.;
+        for(double mm:{0.,.5,1.,1.5,2.})sum+=crash(hz,mm).first/5.;
+        return sum;
+    };
+    const double finer=mean(1440);
+    for(int hz:{120,480}){
+        const double ratio=mean(hz)/finer;
+        std::printf("flat12 %d Hz: mean of five starts %.3f of %.0f kJ at 1440 Hz\n",hz,ratio,finer/1e3);
+        check(std::abs(ratio-1.)<.06,"the rate decided the mean work of a crash at "+std::to_string(hz)+" Hz");
     }
 }
 }

@@ -11,11 +11,12 @@ using FrameWorkers=FrameJobs<max_frame_workers>;
 
 // Mass, centre and second moments of a set of material boxes.
 struct MassSum {
-    double kg=0.;
+    double kg=0.,placed=0.; // placed: fuel and stores, whose centres are known
     Vec first{},second{},own{};
-    void add(double mass,Vec center,Vec half);
+    void add(double mass,Vec center,Vec half,bool known=false);
     Vec center()const{return kg>0.?first/kg:Vec{};}
     Vec tensor()const; // about its own centre
+    Vec reach()const;  // half sides of the uniform box with the same spread
 };
 
 // A body uses right/up/aft principal axes. Rates are relative to the moving
@@ -28,10 +29,9 @@ struct Motion {
     Vec mass_center{}; // pos is the model origin, velocity is at the CG
     void remove_mass(double kg,Vec local,Vec half);
     // Everything that leaves in one step leaves the same rigid motion.
-    // Returns the offset of the real centre from that of the boxes.
-    // A flight model that keeps its own mass table subtracts from the
-    // measured centre instead, and the offset is then zero.
-    Vec reduce(const MassSum& whole,const MassSum& rest,bool measured=false);
+    // Returns the offset of the real centre of the metal from that of its
+    // boxes. A flight model with its own mass table takes them off there.
+    Vec reduce(const MassSum& whole,const MassSum& rest);
     void write_mass(FlightState&)const;
     Vec point_velocity(Vec local) const;
     double kinetic_energy() const;

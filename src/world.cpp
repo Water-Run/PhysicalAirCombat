@@ -722,12 +722,19 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(!p.active || p.detached)continue;
         const int id=int(&p-a.structure.parts().data());
         const double load=pylon(id)?p.payload:0.;
-        rest.add(p.mass-load,p.center,p.half);
-        if(load>0.)rest.add(load,a.avionics.mounts[id-Pylon0].location,{});
+        const auto& grid=a.structure.volume(id);
+        if(grid.lost && grid.lost<MaterialGrid::size){
+            // What is left of a part sits where its sound cells are.
+            const Vec cell=MaterialGrid::point(p,6.5,2.5,2.5)-p.center;
+            const double kg=(p.mass-load)/(MaterialGrid::size-grid.lost);
+            for(int k=0;k<MaterialGrid::size;++k)if(grid.strain[k]<1.f)
+                rest.add(kg,MaterialGrid::point(p,k/16+.5,k/4%4+.5,k%4+.5),cell);
+        }else rest.add(p.mass-load,p.center,p.half);
+        if(load>0.)rest.add(load,a.avionics.mounts[id-Pylon0].location,{},true);
     }
     for(int i=0;i<3;++i){
         const int root=i==0?RootL:i==1?RootR:Keel;
-        if(!a.structure.part(root).detached)rest.add(a.flight.tanks_kg[i],a.dynamics.tank_position(i),tank_box(i));
+        if(!a.structure.part(root).detached)rest.add(a.flight.tanks_kg[i],a.dynamics.tank_position(i),tank_box(i),true);
     }
     MassSum joined=rest;
     std::array<WingRelease,2> departing_fuel{};
@@ -736,14 +743,14 @@ void World::separate(AircraftSlot& a,double fraction) {
         const int tank=event.part==RootL?0:event.part==RootR?1:-1;
         const double load=pylon(event.part)?part.payload:0.;
         joined.add(event.mass-load,tank>=0?event.offset:part.center,part.half);
-        if(load>0.)joined.add(load,a.avionics.mounts[event.part-Pylon0].location,{});
+        if(load>0.)joined.add(load,a.avionics.mounts[event.part-Pylon0].location,{},true);
         if(tank>=0){
             const double kg=a.flight.tanks_kg[tank];
             const auto& wing=a.systems.state().tanks[tank].wing;
             auto& load=departing_fuel[tank];
             if(wing.plan && kg>0.)load=wing.uncouple(fuel_tanks(a.spec),tank,kg);
             else load.attached=load.carried=a.dynamics.tank_position(tank);
-            joined.add(kg,load.attached,tank_box(tank));
+            joined.add(kg,load.attached,tank_box(tank),true);
         }
     }
     std::vector<unsigned> sheet_serial;
@@ -754,7 +761,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         auto remainder=motion;
         MassSum whole=joined;
         for(const auto& loss:losses)whole.add(loss.mass,loss.center,loss.half);
-        const Vec bias=remainder.reduce(whole,joined,fdm_active);
+        const Vec bias=remainder.reduce(whole,joined);
         FragmentSet cloud;
         cloud.serial=++serial;cloud.owner=a.id;
         cloud.origin=a.geo();cloud.wet=a.water_contact;
@@ -839,8 +846,8 @@ void World::separate(AircraftSlot& a,double fraction) {
             auto extent=[](double x,double xx){return std::sqrt(3.*std::max(.000001,xx-x*x));};
             const Vec h{extent(c.x,q.x),extent(c.y,q.y),extent(c.z,q.z)};
             if(fdm_active){
-                if(separated[id])a.dynamics.shed(kg,c,h);
-                else a.dynamics.erode(kg,c,h);
+                if(separated[id])a.dynamics.shed(kg,c+bias,h);
+                else a.dynamics.erode(kg,c+bias,h);
             }
             f.mass_kg=std::max(0.,f.mass_kg-kg);
             const bool repeated=std::any_of(history.rbegin(),history.rend(),[&](const auto& e){
@@ -860,7 +867,7 @@ void World::separate(AircraftSlot& a,double fraction) {
     // the hull, times its arm: up to 193 m/s at a B-52's wing tip.
     const Motion shared=Motion::flight(a.flight);
     Motion motion=shared;
-    const Vec bias=released.empty()?Vec{}:motion.reduce(joined,rest,fdm_active);
+    const Vec bias=released.empty()?Vec{}:motion.reduce(joined,rest);
     for(const auto& event:released){
         auto& f=a.flight;
         const auto& part=a.structure.part(event.part);
@@ -879,7 +886,8 @@ void World::separate(AircraftSlot& a,double fraction) {
         const auto shift=carried?(carried->location-part.center)*(part.payload/mass):
             fuel>spray?(fuel_at-event.offset)*((fuel-spray)/(mass-spray)):Vec{};
         const auto offset=uncontained?fuel_at:event.offset+shift;
-        const auto inherited=shared.point_velocity(offset+bias);
+        const double metal=event.mass-(pylon(event.part)?part.payload:0.);
+        const auto inherited=shared.point_velocity(offset+bias*(metal/std::max(1.e-9,mass)));
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
         // parent used to create kinetic energy, especially at long arms.
@@ -981,7 +989,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             debris.push_back(piece);
         }
         const double dry=event.mass-part.payload;
-        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,tank>=0?event.offset:part.center,part.half);
+        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,(tank>=0?event.offset:part.center)+bias,part.half);
         if(tank>=0){
             // Fuel and dry structural mass are independent JSB inputs.
             // Always clear the tank, including when dry was zero.
@@ -1599,7 +1607,10 @@ std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,doub
     return hits;
 }
 
-constexpr double pressure_hz=1440.;
+// Clock of the contacts. A 737 on its engine pods sheds two cells of each at
+// 1440 Hz, and four at every rate from 2160 to 5760 Hz, with the peak load
+// factor within 0.7%. All flight rates but 480 Hz divide it.
+constexpr double pressure_hz=2160.;
 constexpr double approach_hz=.5*pressure_hz;
 constexpr double surface_travel_m=.31;
 // Whether a surface comes close enough to need shorter intervals is judged
@@ -2239,8 +2250,8 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         const auto distance=std::min({size.x/MaterialGrid::across,size.y/MaterialGrid::across,
                                       size.z/MaterialGrid::length});
         const auto speed=body.velocity.length()+body.omega.length()*size.length();
-        const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
-        intervals=std::max(intervals,std::clamp(int(std::ceil(duration*1440.*scale-1.e-9)),1,24));
+        const auto scale=std::max(1.,std::ceil(speed/(pressure_hz*std::max(.01,distance))));
+        intervals=std::max(intervals,std::clamp(int(std::ceil(duration*pressure_hz*scale-1.e-9)),1,24));
     }
     intervals*=std::max(1,divisions);
     // A short input interval can already fit a pressure step. One

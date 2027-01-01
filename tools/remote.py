@@ -160,7 +160,10 @@ NATIVE = """[ -f build-native/build.ninja ] || cmake -S . -B build-native -G Nin
 -DPython3_EXECUTABLE=$W/tools/py/bin/python > build-native.log 2>&1 || { tail -20 build-native.log; exit 6; }
 ninja -C build-native -j $JOBS aircombat_native > build-native.log 2>&1 || { grep -E "error|FAILED" build-native.log | head -30; exit 7; }
 mkdir -p native/bin home; L=$(find build-native -name "libaircombat_native*.dylib" -o -name "libaircombat_native*.so" | head -1)
-cmp -s "$L" native/bin/libaircombat.${L##*.} || cp "$L" native/bin/libaircombat.${L##*.}
+T=native/bin/libaircombat.${L##*.}
+# Written beside and renamed: macOS kills what loads a signed library that was
+# overwritten in place while an older process still held it.
+cmp -s "$L" "$T" || { cp "$L" "$T.new" && mv -f "$T.new" "$T"; }
 [ -d native/.godot/imported ] || { cp -Rc $W/main-view/native/.godot native/.godot 2>/dev/null; true; }
 HOME=$PWD/home "$GODOT" --path native --headless --import > home/import.log 2>&1
 echo "library and import ready in $SECONDS s, $(grep -c ERROR home/import.log) import errors"

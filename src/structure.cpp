@@ -516,6 +516,28 @@ double Structure::mount_strength(int id)const{
     return mount_hold_[id]*std::max(.05,p.mount*(1.-.79*p.fire));
 }
 
+// What gives way is the metal between the carrier and the case. A ring around
+// the case and the struts which brace it span about its diameter, a fit. A pod
+// on the wing hangs from the box between the spars, one on the tail from the
+// skin beside it. The ties of the lattice only join its nodes.
+double Structure::mount_length(int id)const{
+    const auto& p=parts_.at(id);
+    const double ring=2.*p.half.y;
+    if(p.internal_engine || p.parent<0)return ring;
+    if(p.parent>=RootL && p.parent<=WingR){
+        const auto& plan=spec_.plan;
+        const int side=(p.parent-RootL)%2;
+        const auto rib=plan.at(std::abs(p.center.x));
+        const Vec front=rib.point(side,.15),rear=rib.point(side,plan.hinge);
+        const double t=saturate((p.center-front).dot(rear-front)/std::max(1.e-9,(rear-front).squared()));
+        return std::max(ring,(p.center-front-(rear-front)*t).length());
+    }
+    const auto& carrier=parts_[p.parent];
+    const auto d=p.center-carrier.center;
+    return std::max(ring,p.half.y+std::hypot(std::max(0.,std::abs(d.x)-carrier.half.x),
+                                             std::max(0.,std::abs(d.y)-carrier.half.y)));
+}
+
 void Structure::part_ways(int id){
     for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
     connectivity();
@@ -528,14 +550,13 @@ void Structure::part_ways(int id){
 double Structure::mount_limit(int id,Vec point,Vec demand,Bearing& carried,double closing,double h){
     auto& p=parts_.at(id);
     if(!engine(id) || !p.active || p.detached)return 0.;
-    double capacity=mount_strength(id),length=0.;
+    double capacity=mount_strength(id);
     Vec anchor{};
     int count=0;
     for(const auto& c:links_)if(c.part==id && c.joint && !c.broken){
-        length+=c.rest;
         anchor+=(nodes_[c.a].base+nodes_[c.b].base)*.5;++count;
     }
-    if(count){anchor=anchor/count;length/=count;}
+    if(count)anchor=anchor/count;
     else if(!p.contained)return 0.;
     else{
         const int hull=p.center.z<parts_[Tail].center.z-parts_[Tail].half.z?Keel:Tail;
@@ -553,8 +574,8 @@ double Structure::mount_limit(int id,Vec point,Vec demand,Bearing& carried,doubl
         const double before=carried.slip==0.?0.:speed();
         carried.slip+=demand.length();
         slide.rate=speed();
-        slide.open+=(slide.rate-before)*h;
-        if(slide.open>=section_material(spec_,id).ductility*length)part_ways(id);
+        slide.open+=demand.normalized()*((slide.rate-before)*h);
+        if(slide.open.length()>=section_material(spec_,id).ductility*mount_length(id))part_ways(id);
     }
     return scale;
 }

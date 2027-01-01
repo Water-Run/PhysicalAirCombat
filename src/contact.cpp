@@ -520,6 +520,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                travel>.995 && stroke>.0001)
                 stroke=std::max(0.,stroke-load.y);
         }
+        // An engine whose mounts have given way stands that much higher.
+        if(engine(id))load+=structure.mount_open(id);
         if(pylon(id) && p.payload>0. && p.payload_half.z>0.){
             // Tapered store envelope under the rail. It shares its carrier's
             // deformation, attachment and load budget, not an extra mass.
