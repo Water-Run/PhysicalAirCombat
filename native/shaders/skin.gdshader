@@ -11,6 +11,7 @@ uniform float rough : hint_range(0,1) = 0.56;
 uniform float panel_scale = 0.0;
 uniform float lacquer = 0.0;
 uniform float finish_age = 0.0;
+uniform sampler2D rain_flux : hint_default_black, filter_nearest, repeat_disable;
 uniform float backlight = 0.0;
 uniform bool cockpit = false;
 uniform bool stencilled = false;
@@ -380,6 +381,27 @@ void fragment(){
     SPECULAR=cockpit?.354:.453;
     CLEARCOAT=lacquer*(1.-bare)*(1.-soot);
     CLEARCOAT_ROUGHNESS=clamp(rough*.78,.099,.65);
+    if(!cockpit && !under_skin && !interior && !detached_piece && inspection==0 && FRONT_FACING){
+        // Equilibrium coverage. Project liquid mass flux onto the actual
+        // deformed facing, then allow faster runoff at high airspeed.
+        vec4 water=texelFetch(rain_flux,ivec2(0),0);
+        float flux=max(0.,dot(water.xyz,mat3(INV_VIEW_MATRIX)*before));
+        float film=(1.-exp(-540.*flux/(1.+.027*water.w)))*(1.-soot);
+        // Water F0 ~ 0.020 vs. 0.040 for the dielectric overcoat. Keep
+        // the substrate metallicity, and replace rather than stack coats.
+        ALBEDO*=1.-.107*film*(1.-METALLIC);
+        ROUGHNESS=mix(ROUGHNESS,min(ROUGHNESS,.29),film*.65);
+        CLEARCOAT=mix(CLEARCOAT,.51,film);
+        CLEARCOAT_ROUGHNESS=mix(CLEARCOAT_ROUGHNESS,.112,film);
+    }
+    // Broaden subpixel GGX highlights with the pixel's normal variance.
+    vec3 nx=dFdx(NORMAL),ny=dFdy(NORMAL);
+    float variance=min(.075,.18*(dot(nx,nx)+dot(ny,ny)));
+    vec2 width2=vec2(ROUGHNESS,CLEARCOAT_ROUGHNESS);
+    width2*=width2;
+    vec2 filtered=sqrt(sqrt(width2*width2+variance));
+    ROUGHNESS=filtered.x;
+    CLEARCOAT_ROUGHNESS=filtered.y;
     EMISSION=lamp+hot.rgb+albedo*(backlight+hot.w);
     bool store=store_field.x>.5;
     int display_mode=store?int(store_field.x+.5):inspection;

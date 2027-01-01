@@ -247,8 +247,7 @@ func settings(preferences:Dictionary) -> void:
     if camera.view==0:camera.fov_target=camera.baseline_fov
     camera.fov=camera.fov_target
     sound.set_level(float(preferences.get("volume",.79)))
-    get_viewport().use_taa=quality>=1 and preferences.get("taa",true)
-    get_viewport().scaling_3d_scale=clampf(preferences.get("resolution",1.),.55,1.25)
+    preload("res://upscaling.gd").apply(get_viewport(),preferences,quality)
 
 # Only the planner can retain inactive display models. A sortie gets
 # a clean slot registry. Hidden models never participate in flight or replay.
@@ -409,7 +408,7 @@ static func cockpit_available(p:Dictionary,s:Dictionary,station:=0)->bool:
 
 func landscape(seconds:float,time:float,solar_time:float)->void:
     air.adapt(seconds)
-    air.urban_glow=ground.urban_light(geo)
+    air.city_lighting(ground,geo)
     air.ground_below=ground.ground_below(tracked if tracked!=null else geo)
     air.sync(geo,solar_time,tracked)
     ground.sync(geo,time,air.parameters)
@@ -512,7 +511,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     fx.sunward=air.sun.basis.z
     if not stationary_preview:fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
-    precipitation.update_weather(frame,geo,camera,air)
+    precipitation.update_weather(frame,geo,camera,air,aircraft)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)

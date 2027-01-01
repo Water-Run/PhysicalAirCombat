@@ -23,7 +23,7 @@ var plain:=false
 
 func step(at:Array,moment:float,probe:=false)->void:
     geo.set_origin(at)
-    air.urban_glow=land.urban_light(geo)
+    air.city_lighting(land,geo)
     if not plain:air.ground_below=land.ground_below(geo)
     air.sync(geo,moment)
     if probe:
