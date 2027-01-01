@@ -576,6 +576,7 @@ private:
     AirGradient wind_gradient_{};
     std::array<double,part_count> gust_normal_{};
     bool aero_sampled_=false;
+    double strip_dt_=0.; // step taken since the strips were last sampled
     double last_sweep_=0.;
     std::array<double,2> intake_{};
     double speed_brake_=0.;
