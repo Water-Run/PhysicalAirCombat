@@ -17,6 +17,12 @@ static func belt_fields(parent:Control,data:Dictionary,x:float,y:float,w:float,c
     var guns:Array=data.get("guns",[])
     if guns.is_empty():return y
     var width:=w*.48
+    var names:Array[String]=[]
+    var minimum:=0.
+    for kind in TYPES.ROUNDS.size():
+        var name_:=TYPES.round_name(kind)
+        names.append(name_)
+        minimum=maxf(minimum,C.font().get_string_size(name_,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
     var rounds:=0
     var kg:=0.
     for i in guns.size():
@@ -28,21 +34,37 @@ static func belt_fields(parent:Control,data:Dictionary,x:float,y:float,w:float,c
         label.tooltip_text=title
         label.mouse_filter=Control.MOUSE_FILTER_PASS
         var details:="%d × %.0f g   ·   %d rpm"%[item.rounds,item.massKg*1000.,item.rpm]
-        C.label(parent,details,x,y+26.,w-width-8.,22.,13,C.MUTED,2)
-        var choices:=TYPES.ROUNDS.duplicate()
-        choices[0]=TYPES.round_name(0)+" · "+TYPES.round_name(int(item.standardKind))
+        var specs:=C.label(parent,details,x,y+26.,w-width-8.,22.,13,C.MUTED,2)
+        var choices:=names.duplicate()
+        choices[0]=names[0]+" · "+TYPES.round_name(int(item.standardKind))
         var field:=C.field(parent,choices,int(item.belt),x+w-width,y+3.,width,41.,change.bind(i))
         field.name="GunBelt"+str(i)
-        C.fit_choice(field,16)
+        # Use the same arrangement for all choices to avoid moving the field on selection.
+        var chrome:=field.get_theme_stylebox("normal").get_minimum_size().x+\
+            field.get_theme_icon("arrow").get_width()+field.get_theme_constant("h_separation")+4.
+        if minimum+chrome>width or C.font(2).get_string_size(details,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x>specs.size.x or \
+           C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>label.size.x:
+            label.size.x=w
+            specs.size.x=w
+            field.position=Vector2(x,y+50.)
+            field.size.x=w
+            y+=47.
+        C.fit_choice(field,16,names[0] if field.selected==0 else "")
         y+=57.
     C.divider(parent,x,y,w)
-    var inventory:=C.UI.text("机炮余弹")+"  %d     "%rounds+C.UI.text("弹丸总质量")+"  %.2f kg"%kg
-    C.label(parent,inventory,x,y+2.,w,27.,14,C.PALE,2).name="BeltInventory"
-    y+=30.
+    var count_text:=C.UI.text("机炮余弹")+"  %d"%rounds
+    var mass_text:=C.UI.text("弹丸总质量")+"  %.2f kg"%kg
+    var inventory:=count_text+"     "+mass_text
+    # Keep the number and its unit together, including in the narrower roster.
+    var split:=C.font(2).get_string_size(inventory,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>w
+    if split:inventory=count_text+"\n"+mass_text
+    var totals:=C.label(parent,inventory,x,y+2.,w,50. if split else 27.,14,C.PALE,2)
+    totals.name="BeltInventory"
+    y+=3.+totals.size.y
     var note:=C.label(parent,"每组供弹单独选择模拟弹种。弹重、初速和备弹数不变。",x,y+3.,w,49.,14,C.MUTED)
     note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-    return y+55.
+    return y+6.+maxf(note.size.y,note.get_minimum_size().y)
 
 static func with_belt(plan:Dictionary,data:Dictionary,kind:int,slot:int)->Dictionary:
     var next:=plan.duplicate(true)

@@ -645,6 +645,20 @@ func _armament()->void:
             pick.item_selected.emit(expected_belt[i])
         if not _ok(app.selection.get("gunBelts")==expected_belt,"gun choices missing from plan"):return
         await probe.grab("gun-belts-"+model,5)
+        var inventory:=h.page.find_child("BeltInventory",true,false) as Label
+        if not _ok(is_instance_valid(inventory) and inventory.is_visible_in_tree(),"missing belt inventory"):return
+        var ammo_count:=0
+        var projectile_kg:=0.
+        for gun in h._stores_for(h.config).guns:
+            ammo_count+=int(gun.rounds)
+            projectile_kg+=float(gun.rounds)*float(gun.massKg)
+        if not _ok(str(ammo_count) in inventory.text and "%.2f kg"%projectile_kg in inventory.text,
+                   "stale ammunition totals"):return
+        for line in inventory.text.split("\n"):
+            var span:=inventory.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,
+                inventory.get_theme_font_size("font_size"))
+            if not _ok(span.x<=inventory.size.x,"truncated ammunition totals"):return
+        print("BELT INVENTORY ",model," ",ammo_count," rounds %.2f kg"%projectile_kg)
         h.page.get_node("StationTab").pressed.emit()
     app.selection.assign(original)
     h.model=app.selection.aircraft

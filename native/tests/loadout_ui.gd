@@ -25,6 +25,37 @@ func _pick(name:String,id:Variant)->bool:
             return true
     return _check(false,"value %s absent from %s"%[id,name])
 
+func _belt_layout(data:Dictionary)->void:
+    var prior:=C.UI.language
+    var sample:=data.duplicate(true)
+    sample.guns[1].belt=3
+    for tag in ["zh_CN","zh_TW"]+C.UI.DATA.LANGUAGES:
+        C.UI.install(tag)
+        for width in [320.,405.]:
+            var body:=Control.new()
+            root.add_child(body)
+            var needed:=FIT.belt_fields(body,sample,0.,0.,width,func(_kind,_slot):pass)
+            for i in sample.guns.size():
+                var field:=body.get_node("GunBelt"+str(i)) as OptionButton
+                var available:=field.size.x-field.get_theme_stylebox("normal").get_minimum_size().x-\
+                    field.get_theme_icon("arrow").get_width()-field.get_theme_constant("h_separation")
+                var face:=field.get_theme_font("font")
+                var rendered:=C.UI.text(field.text)
+                var measured:=face.get_string_size(rendered,HORIZONTAL_ALIGNMENT_LEFT,-1,field.get_theme_font_size("font_size"))
+                _check(measured.x<=available,"round choice clipped in %s at %d"%[tag,width])
+            var info:=body.get_node("BeltInventory") as Label
+            var font:=info.get_theme_font("font")
+            var px:=info.get_theme_font_size("font_size")
+            for line in info.text.split("\n"):
+                var ink:=font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
+                _check(ink.x<=info.size.x,"ammunition totals clipped in %s at %d"%[tag,width])
+            var note:=body.get_child(-1) as Label
+            _check(note.position.y>=info.position.y+info.size.y and
+                   needed>=note.position.y+note.get_minimum_size().y,
+                   "belt explanation clipped in %s at %d"%[tag,width])
+            body.free()
+    C.UI.install(prior)
+
 func _belts()->void:
     if not _check(h.page.has_node("GunTab"),"missing gun tab"):return
     var original:=h._stores_for(h.config)
@@ -101,6 +132,7 @@ func _run()->void:
     h.model=h.config.aircraft
     h.redraw_page()
     _belts()
+    _belt_layout(h._stores_for(h.config))
     var old:=[6,6,3,3,6,6]
     var migrated:=FIT.saved_stations("F-15C",old)
     _check(migrated==[0,0,3,3,6,6,6,6] and old==[6,6,3,3,6,6],"six-slot template mutation")
