@@ -1083,6 +1083,38 @@ void recovered_airloads(){
         wet.state().wing[0].bend_m<dry.state().wing[0].bend_m,"wing tank inertia relief");
 }
 void cabin_check(){
+    for(int hz:{30,120,540}){
+        for(const auto* name:{"F-CK-1A","F-20","MiG-29A","J-7G","J-10A","J-12","F-15C","J-8I",
+                "F-5A","Lightning-F6","Mirage-2000-5","Su-15TM","B-52H","H-6N","An-22",
+                "B737-800","A340-313","Trident-1E","Tu-154"}){
+            const auto& a=airframe(name);
+            PassengerCabin chamber;
+            chamber.volume=a.pressure_volume_m3;
+            chamber.pilot_bay=a.role==Role::fighter;
+            chamber.passenger_masks=a.role==Role::liner;
+            check(chamber.volume>.5,"unmeasured pressure compartment");
+            const double h=1./hz,ambient=28500.,rt=287.05*293.;
+            const double supply=chamber.pilot_bay?.045:.52;
+            const double sealed_pressure=chamber.target_pa(ambient);
+            chamber.pressure_pa=sealed_pressure;
+            auto step=[&](double air,double cut,double bleed){
+                const double before=chamber.pressure_pa;
+                chamber.integrate(air,cut,bleed,{0.,gravity,0.},h);
+                const double mass=(chamber.pressure_pa-before)*chamber.volume/rt;
+                const double flow=h*(chamber.inlet_kg_s+chamber.relief_kg_s-chamber.outlet_kg_s);
+                check(std::abs(mass-flow)<1.e-9 && chamber.pressure_pa>=air,"cabin mass or inward relief");
+                check(chamber.inlet_kg_s<=bleed && chamber.outlet_kg_s>=0.,"bleed capacity");
+            };
+            for(int j=0;j<hz;++j)step(ambient,0.,supply);
+            check(std::abs(chamber.pressure_pa-sealed_pressure)<.5,"normal seals lost pressure");
+            if(chamber.pilot_bay)check(sealed_pressure<=ambient+30000.,"pilot bay overpressure");
+            for(int j=0;j<hz*3;++j)step(ambient,.68,0.);
+            check(chamber.pressure_pa<sealed_pressure*.96,"no decompression through lost panel");
+            if(chamber.pilot_bay)check(!chamber.released,"passenger oxygen doors in single-seat fighter");
+            step(93000.,0.,0.);
+            check(chamber.relief_kg_s>0.,"descent relief valve failure");
+        }
+    }
     PassengerCabin sealed,breached,low;
     for(auto cabin:{&sealed,&breached,&low}){
         cabin->pressure_pa=75000.;cabin->volume=255.;
@@ -1389,8 +1421,8 @@ void residual_escape(){
 void residual_horizons(){
     const int prior=physics_hz;
     Terrain terrain("data/terrain/strait.acd");
-    const auto& spec=airframe("B737-800");
-    for(int hz:{120,540}){
+    for(const auto* subject:{"B737-800","F-CK-1A"})for(int hz:{120,540}){
+        const auto& spec=airframe(subject);
         Mission m;
         m.aircraft=spec.id;m.weather=Weather::clear;m.physics_hz=hz;m.loadout=3;
         m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
@@ -1434,7 +1466,8 @@ void residual_horizons(){
         // A local failure in the fascia must not cut the remote attitude
         // source or depend on the overall integrity of the pressure shell.
         const auto& nose=frame.part(Nose);
-        const Vec spot{-.17,.039,-15.94};
+        const Vec spot=spec.id=="B737-800"?Vec{-.17,.039,-15.94}:Vec{.1332,.3835,-4.37645};
+        check(spare.installed && (spare.socket-spot).length()<.001,"gyro outside its panel socket");
         const auto work=.25*section_material(spec,Nose).specific_work()*nose.mass/MaterialGrid::size;
         for(int j=0;j<10 && spare.mounted;++j){
             frame.crush(Nose,spot,{},.06,work);

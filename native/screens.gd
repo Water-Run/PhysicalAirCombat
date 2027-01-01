@@ -82,8 +82,11 @@ func _draw() -> void:
     if s.powered:
         _radar()
         _map()
-    _engine()
-    _annunciators()
+    if p.get("id","")=="F-CK-1A":
+        preload("res://idf_instruments.gd").draw(self,s,p)
+    else:
+        _engine()
+        _annunciators()
     draw_set_transform(Vector2.ZERO,0.)
 
 func _attitude() -> void:

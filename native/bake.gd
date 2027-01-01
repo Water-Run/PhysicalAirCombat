@@ -57,7 +57,7 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
     var m := ShaderMaterial.new()
     var tag: String = d.label
     m.resource_name = tag if tag else "paint"
-    if tag in ["primary", "powerplant", "alerts","alpha_g","rpm_pair","tape","checks","eagle_repeat"]:
+    if tag in ["primary", "powerplant", "alerts","alpha_g","rpm_pair","tape","checks","eagle_repeat"] or tag in preload("res://idf_instruments.gd").REGIONS:
         m.shader = DISPLAY
         m.set_shader_parameter("crt", tag == "primary")
         m.resource_local_to_scene = true

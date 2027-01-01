@@ -254,6 +254,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 2.0277,
     "stations": [
       [
         -2.537,
@@ -871,6 +872,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.7162,
     "leg_clearance_m": [
       0.089,
       0.0,
@@ -1540,6 +1542,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 243.6113,
     "stations": [
       [
         -6.83589,
@@ -2522,6 +2525,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 844.4903,
     "stations": [
       [
         -11.517299999999999,
@@ -4388,6 +4392,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 3.345,
     "leg_clearance_m": [
       -0.054,
       0.0,
@@ -5623,6 +5628,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.7693,
     "stations": [
       [
         -2.306,
@@ -7800,6 +7806,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 30.6885,
     "stations": [
       [
         -10.77049,
@@ -13411,6 +13418,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 2.0773,
     "stations": [
       [
         -2.115,
@@ -13742,6 +13750,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.1125,
     "stations": [
       [
         -1.873,
@@ -14078,6 +14087,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.4286,
     "stations": [
       [
         -2.548,
@@ -14715,6 +14725,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 2.1126,
     "stations": [
       [
         -2.38,
@@ -15035,6 +15046,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 0.9095,
     "stations": [
       [
         -1.978,
@@ -16589,6 +16601,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 21.3096,
     "stations": [
       [
         -6.303,
@@ -19385,6 +19398,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 172.9606,
     "nose_offset_m": -0.6096,
     "stations": [
       [
@@ -19746,6 +19760,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 253.9332,
     "stations": [
       [
         -7.17205,
@@ -20095,6 +20110,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.7763,
     "stations": [
       [
         -1.016,
@@ -20457,6 +20473,7 @@
         ]
       ]
     },
+    "pressure_volume_m3": 1.6469,
     "stations": [
       [
         -2.742,

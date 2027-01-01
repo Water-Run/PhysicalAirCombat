@@ -37,10 +37,15 @@ vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
     float slab=reflection_top-reflection_floor;
     float y=mix(reflection_floor,reflection_top,ray.y<.0?.77:.28);
     float path=(y-altitude)/(abs(ray.y)>.025?ray.y:sign(ray.y+.00001)*.025);
-    float inside=smoothstep(reflection_floor,reflection_floor+max(slab*.22,1.),altitude)*
-        (1.-smoothstep(reflection_top-max(slab*.2,1.),reflection_top,altitude));
-    if(path<.0 && inside<.01)return clear_sky;
-    float s=clamp(abs(path),90.,58000.);
+    // How much of the layer is left in this direction. On the way out through the
+    // top it thins to nothing, and the light of the sky with it, not at one height.
+    float left=clamp((ray.y<.0?altitude-reflection_floor:reflection_top-altitude)/max(slab,1.),0.,1.);
+    if(left<=.0)return clear_sky;
+    // From within there are no gaps to look through. The side behind the eye
+    // decides how far within it is, the one ahead is in what is left.
+    float inside=ray.y<.0?1.-smoothstep(reflection_top-max(slab*.35,1.),reflection_top,altitude):
+        smoothstep(reflection_floor,reflection_floor+max(slab*.35,1.),altitude);
+    float s=clamp(path,90.,58000.);
     vec2 st=origin_uv+ray.xz*s/WX_WIDTH;
     vec4 cell=textureLod(climate,st,0.);
     vec3 p=vec3(st.x,y/WX_WIDTH,st.y)*WX_GRAIN;
@@ -49,6 +54,7 @@ vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
     float cover=clamp(cell.b*reflected_cover,0.,1.);
     float visibility=smoothstep(.796,1.118,.66*n.r+.53*n.g+.56*cover)*sqrt(cover);
     visibility=max(inside*cover,visibility*(1.-.76*smoothstep(29000.,58000.,s)));
+    visibility*=(1.-exp(-6.*left))/.99752;
     float phase=.52+.48*max(0.,dot(ray,sun_dir));
     vec3 diffuse=mix(vec3(.134,.194,.285),vec3(.431,.527,.693),smoothstep(-.7,.1,-ray.y));
     vec3 reflected=daylight*(diffuse+sun_color*phase*mix(.188,.83,n.g)*smoothstep(-.04,.19,sun_dir.y));

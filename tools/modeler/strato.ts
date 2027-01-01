@@ -12,6 +12,7 @@ import {wingBottomY} from "./bays";
 import {fitElevators,fitRudder} from "./liner_parts";
 import {makeParts} from "./fleet/kit";
 import type {Animate,JetPose} from "./mechanics";
+import {harness} from "./harness";
 import {StratofortressFinish,bodyUV,finUV} from "./strato_finish";
 import {stratofortressUndercarriage} from "./strato_gear";
 
@@ -82,7 +83,7 @@ function crewDeck(nose:T.Group,p:StratofortressFinish){
         box(chair,p.cream,[at[0],at[1]+.015,at[2]+.002],[.004,.032,.002]).rotation.z=.63*i+.21*k;
       }
       rod(chair,p.wall,[0,-.852,-.493],[0,-.459,-.438],.031,.021);
-      line(chair,p.dark,[[-.151,-.401,-.427],[-.142,-.501,-.427],[0,-.462,-.41],
+      line(group(chair,"control grip"),p.dark,[[-.151,-.401,-.427],[-.142,-.501,-.427],[0,-.462,-.41],
         [.142,-.501,-.427],[.151,-.401,-.427]],.013,8,2);
     }
     const support=j===0?group(chair,"ejection seat"):chair;
@@ -94,7 +95,7 @@ function crewDeck(nose:T.Group,p:StratofortressFinish){
       box(support,p.panel,[s*.227,-.341,.043],[.044,.051,.348],.015);
     }
     const occupant=group(support,j===0?"crew member":"seated crew");
-    bulb(occupant,p.olive,[0,-.303,.058],[.192,.243,.13]);
+    const trunk=bulb(occupant,p.olive,[0,-.303,.058],[.192,.243,.13]),thighs:T.Mesh[]=[];
     bulb(occupant,p.sand,[0,-.014,.007],[.093,.136,.11],14);
     bulb(occupant,p.pit,[0,.047,.036],[.114,.129,.149],16);
     bulb(occupant,p.dark,[0,.006,-.064],[.107,.041,.078],16);
@@ -105,15 +106,21 @@ function crewDeck(nose:T.Group,p:StratofortressFinish){
       rod(occupant,p.dark,[s*.091,-.021,.009],[s*.128,-.021,.009],.043,.04,14);
       rod(occupant,p.trim,[s*.122,-.021,.009],[s*.132,-.021,.009],.031,.024,14);
       line(occupant,p.wall,[[s*.11,-.02,-.016],[s*.086,-.073,-.081],[s*.045,-.079,-.128]],.007,8,3);
-      rod(occupant,p.olive,[s*.13,-.173,.039],[s*.196,-.322,-.046],.056,.061,14);
-      rod(occupant,p.olive,[s*.196,-.322,-.046],[s*.136,-.386,-.326],.056,.04,14);
-      bulb(occupant,p.trim,[s*.136,-.386,-.343],[.043,.044,.057],9);
-      rod(occupant,p.olive,[s*.108,-.493,.03],[s*.133,-.479,-.297],.071,.069);
+      // The pilots hold the horns of the wheel. The others have none.
+      const flies=j<2,elbow:V=flies?[s*.203,-.343,-.096]:[s*.196,-.322,-.046];
+      const wrist:V=flies?[s*.149,-.398,-.391]:[s*.136,-.386,-.326];
+      rod(occupant,p.olive,[s*.13,-.173,.039],elbow,.056,.058,14);
+      bulb(occupant,p.olive,[s*.13,-.173,.039],[.058,.056,.058],12);
+      bulb(occupant,p.olive,elbow,[.058,.058,.058],12);
+      rod(occupant,p.olive,elbow,wrist,.056,.04,14);
+      const glove=group(occupant,"pilot hand",[wrist[0],wrist[1],wrist[2]-.02]);
+      bulb(glove,p.trim,[0,0,0],[.043,.046,.053],12);
+      thighs.push(rod(occupant,p.olive,[s*.108,-.493,.03],[s*.133,-.479,-.297],.071,.069));
+      bulb(occupant,p.olive,[s*.133,-.479,-.297],[.07,.07,.07],12);
       // The two rear stations have a raised floor.
       rod(occupant,p.olive,[s*.133,-.479,-.297],[s*.139,j===2||j===3?-.654:-.693,-.436],.066,.056);
-      line(occupant,p.brass,[[s*.111,-.121,.083],[s*.123,-.137,-.043],
-        [s*.063,-.34,-.074],[s*.134,-.493,-.039]],.012,6,2);
     }
+    harness(occupant,trunk,thighs,{webbing:p.brass,metal:p.steel},{back:.198,pan:-.515,half:.012});
   }
 }
 

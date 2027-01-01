@@ -65,7 +65,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         const auto h=structure.part(Keel).half;
         cabin.volume=spec.pressure_volume_m3>0.?spec.pressure_volume_m3:
             std::numbers::pi*h.x*h.y*.65*spec.length_m;
-        cabin.pressure_pa=std::max(flight.static_pressure_pa,75000.);
+        cabin.pilot_bay=spec.role==Role::fighter;
+        cabin.passenger_masks=spec.role==Role::liner;
+        cabin.pressure_pa=cabin.target_pa(flight.static_pressure_pa);
     }
     Registry registry;
     register_initial_aircraft(registry);
@@ -304,6 +306,14 @@ double Mission::temperature_at(double seconds)const{
     return temperature+amplitude[int(weather)]*(heat(hour+seconds*environment_rate/3600.)-heat(hour));
 }
 
+double PassengerCabin::target_pa(double ambient)const{
+    if(!pilot_bay)return std::max(ambient,75000.);
+    // Common relief-valve fit for a high-altitude single-seat compartment.
+    // Differential pressure is limited to about 30 kPa. No absolute
+    // pressure target is maintained beyond the vessel's structural limit.
+    return std::max(ambient,std::min(75000.,ambient+30000.));
+}
+
 void PassengerCabin::integrate(double ambient,double opening,double supply,Vec proper,double dt){
     if(volume<=0. || dt<=0.)return;
     constexpr double rt=287.05*293.;
@@ -312,14 +322,35 @@ void PassengerCabin::integrate(double ambient,double opening,double supply,Vec p
     // valve regulates a single pressure zone, with inward relief below
     // ambient. Volume, temperature and supply are simulation fits.
     ambient=std::clamp(ambient,5000.,110000.);
-    const double target=std::max(ambient,75000.);
-    const double diff=std::max(0.,pressure_pa-ambient);
-    const double density=std::max(pressure_pa,ambient)/rt;
-    const double speed=std::min(std::sqrt(1.4*rt),std::sqrt(2.*diff/density));
-    const double vent=.66*(aperture+.0008)*speed*density;
-    const double feed=std::clamp((target-pressure_pa)*volume/(rt*dt)+vent,0.,std::max(0.,supply));
-    pressure_pa=std::max(ambient,pressure_pa+(feed-vent)*dt*rt/volume);
-    if(pressure_pa>target)pressure_pa=target+(pressure_pa-target)*std::exp(-dt*.41);
+    const double target=target_pa(ambient);
+    const double prev=pressure_pa;
+    const double gain=rt*dt/volume;
+    // Scale the distributed seal leakage by wetted area. An open canopy
+    // exposes orders of magnitude more area than the normal seals do.
+    const double leak=.0008*std::clamp(std::pow(volume/255.,2./3.),.055,1.);
+    const double cd=.66*(aperture+leak);
+    const auto vent=[&](double pressure){
+        const double diff=std::max(0.,pressure-ambient);
+        const double density=std::max(pressure,ambient)/rt;
+        return cd*std::min(std::sqrt(1.4*rt)*density,std::sqrt(2.*diff*density));
+    };
+    inlet_kg_s=std::clamp((target-prev)/gain+vent(target),0.,std::max(0.,supply));
+    // Solve the outflow implicitly. Even a large rupture cannot eject
+    // more than the gas in the compartment plus this step's supply.
+    const double full=prev+gain*inlet_kg_s;
+    double settled=ambient;
+    if(full>ambient){
+        const double k=cd*gain*std::sqrt(2./rt);
+        const double excess=full-ambient;
+        // p + k sqrt(p (p - ambient)) = full, in excess-pressure form.
+        const double b=2.*excess+k*k*ambient;
+        const double root=2.*excess*excess/(b+std::sqrt(std::max(0.,b*b-4.*(1.-k*k)*excess*excess)));
+        settled=std::max(ambient+root,full/(1.+cd*gain*std::sqrt(1.4/rt)));
+    }
+    pressure_pa=settled>target?target+(settled-target)*std::exp(-dt*.41):settled;
+    outlet_kg_s=std::max(0.,(full-pressure_pa)/gain);
+    relief_kg_s=std::max(0.,(pressure_pa-full)/gain);
+    if(!passenger_masks)return;
     // Automatic doors latch open on cabin pressure altitude, not when a
     // collision is reported. The mask still needs gravity to pay out.
     released|=pressure_pa<59500.;
@@ -338,9 +369,10 @@ void AircraftSlot::condition_crew(){
     const auto& f=flight;
     if(cabin.volume>0.){
         double area=0.,feed=0.;
-        const bool single=spec.role==Role::fighter && crew_count==1;
+        const bool single=cabin.pilot_bay && crew_count==1;
+        const bool forward_only=single || spec.role==Role::bomber;
         for(int id:{Nose,Keel,Tail}){
-            if(single && id!=Nose)continue;
+            if(forward_only && id!=Nose)continue;
             const auto& part=structure.part(id);
             const double section=std::numbers::pi*part.half.x*part.half.y;
             area+=part.detached?section:part.opened_m2+section*structure.missing(id);

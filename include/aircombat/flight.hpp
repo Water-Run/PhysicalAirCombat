@@ -505,8 +505,11 @@ struct Escape {
 // displacement are carried on the same clock as the parent airframe.
 struct PassengerCabin {
     double pressure_pa=0.,volume=0.,aperture=0.;
+    double inlet_kg_s=0.,outlet_kg_s=0.,relief_kg_s=0.;
+    bool pilot_bay=false,passenger_masks=true;
     bool released=false;
     Vec drop{},rate{};
+    double target_pa(double ambient)const;
     void integrate(double ambient_pa,double opening_m2,double supply_kg_s,Vec proper,double dt);
 };
 

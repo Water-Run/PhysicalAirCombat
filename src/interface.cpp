@@ -521,6 +521,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"seatedMask",a.structure.part(Nose).detached?0u:
             seat_attachments(a,[&](int tile){return floor.strain[tile]<1.f;})},
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
+        {"cabinM3",a.cabin.volume},{"cabinInKgS",a.cabin.inlet_kg_s},{"cabinOutKgS",a.cabin.outlet_kg_s},
+        {"cabinReliefKgS",a.cabin.relief_kg_s},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
         {"mach",rounded(f.mach)},
         {"finSupport",{rounded(a.structure.fin_support(FinL)),
@@ -770,7 +772,7 @@ json instruments(const AircraftSlot& a) {
             s.powered && v.armed && a.structure.part(Pylon0+slot).integrity()>0.);
         meter["slot"]=slot;meter["code"]=int(article.store);
     }
-    if(a.spec.id=="B737-800"){
+    if(d.standby.installed){
         const auto& gyro=d.standby;
         state["standbyGyro"]={{"roll",rounded(gyro.roll)},{"pitch",rounded(gyro.pitch)},
             {"speed",rounded(gyro.speed)},{"mounted",gyro.mounted},{"valid",gyro.valid}};
