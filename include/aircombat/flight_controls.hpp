@@ -8,6 +8,7 @@
 #include <cmath>
 #include <string_view>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/lateral_law.hpp>
 
 namespace aircombat {
 
@@ -34,6 +35,8 @@ struct ControlKit {
     double prefilter_s=.22;  // lag of the load demand, a fit
     double frame_hz=0.;      // computing cycle, zero for an analogue computer
     bool known=false;        // false: the arrangement itself is an estimate
+    bool cables=false;       // the pedals still move the rudder without power
+    LateralLaw lateral{};    // rate demand of an airliner
 };
 
 // 14 CFR 25.143(d): 50 lbf with one hand and 75 lbf with both for a short
@@ -87,8 +90,31 @@ inline ControlKit control_kit(const Airframe& a){
         k={.path=wire,.overrule=Overrule::stop,.most_g=8.5,.least_g=-3.2,.overruled_g=10.6,.known=true};
     }else if(id=="F-CK-1A" || id=="J-10A"){
         k={.path=wire,.overrule=Overrule::none,.most_g=limit_g,.least_g=-3.,.frame_hz=80.,.known=true};
-    }else if(id=="A340-313"){
-        k={.path=wire,.overrule=Overrule::none,.most_g=2.5,.least_g=-1.,.flap_g=2.,.frame_hz=40.,.known=true};
+    }else if(id=="A320-214" || id=="A340-313" || id=="A380-841"){
+        k={.path=wire,.overrule=Overrule::none,.most_g=2.5,.least_g=-1.,.flap_g=2.,.frame_hz=40.,.known=id!="A380-841"};
+        constexpr double knot=.514444,radian=.017453292519943295;
+        auto& law=k.lateral;
+        law.rate=15.*radian;
+        if(id=="A320-214"){
+            k.cables=true;
+            law.fast=40.;law.vmo_mps=350.*knot;law.mmo=.82;
+            law.upset={.alpha_up=40.,.alpha_down=-90.,.slow_mps=70.*knot,.fast_mps=440.*knot,.mach=.91};
+            law.damper=law.damper_flaps=5./25.;
+            law.gear_direct=true;
+        }else if(id=="A340-313"){
+            k.cables=true;
+            law.vmo_mps=330.*knot;law.mmo=.86;
+            law.upset={.slow_mps=60.*knot,.fast_mps=440.*knot,.mach=.96};
+            law.damper=4./31.6;law.damper_flaps=15./31.6;
+            law.coordinated=true;
+        }else{
+            // No manual of the A380 was found. The law of the A340 with the
+            // speed limits usually quoted.
+            law.vmo_mps=340.*knot;law.mmo=.89;
+            law.upset={.slow_mps=60.*knot,.fast_mps=440.*knot,.mach=.96};
+            law.damper=4./31.6;law.damper_flaps=15./31.6;
+            law.coordinated=true;
+        }
     }
     return k;
 }

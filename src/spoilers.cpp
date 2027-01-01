@@ -19,11 +19,11 @@ const SpoilerSet& spoilers(std::string_view id){
     return none;
 }
 
-double SpoilerSet::demand(int i,double drop,double lever,bool ground,double sweep)const{
+double SpoilerSet::demand(int i,double drop,double lever,bool ground,double sweep,bool direct)const{
     const auto& p=panel[i];
     const double share=saturate((std::abs(drop)-onset)/(full-onset));
     const double brake=saturate(lever)*(ground?std::max(p.ground,p.brake):p.brake);
-    const double roll=share*p.roll,limit=std::max(p.most(),1.e-9);
+    const double roll=direct && !p.direct?0.:share*p.roll,limit=std::max(p.most(),1.e-9);
     double angle=0.;
     if(roll_first){
         // The pair gives up part of the brake so that the difference between

@@ -1939,6 +1939,7 @@ const WORDS:={
     "超越":["Override","Forcé","Übersteuert","超越","오버라이드","Пересилено","Anulado"],
     "电传":["FBW","CDVE","FBW","FBW","FBW","ЭДСУ","FBW"],
     "杆力":["Force","Effort","Kraft","操縦力","조종력","Усилие","Esfuerzo"],
+    "直接法则":["Direct law","Loi directe","Direktsteuerung","ダイレクト則","직접 법칙","Прямой закон","Ley directa"],
     "电传断电":["FBW off","CDVE coupées","FBW aus","FBW 停止","FBW 꺼짐","ЭДСУ откл.","FBW sin energía"],
     "试车制动":["Run-up brake","Frein point fixe","Standlaufbremse","試運転ブレーキ","시운전 제동","Тормоз для гонки","Freno de prueba"],
     "试飞":["Test flight","Vol d’essai","Testflug","試験飛行","시험 비행","Испытание","Vuelo de prueba"],

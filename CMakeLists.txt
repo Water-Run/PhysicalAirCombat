@@ -45,7 +45,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/body_feed.cpp src/wing_feed.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
-    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/hull_loads.cpp src/hull_shell.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/high_lift.cpp src/spoilers.cpp src/ailerons.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wind_cone.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
+    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/hull_loads.cpp src/hull_shell.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/high_lift.cpp src/spoilers.cpp src/ailerons.cpp src/lateral_law.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wind_cone.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/store_flight.cpp src/receiver.cpp src/store_body.cpp src/store_crossing.cpp src/weapon_effects.cpp src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
@@ -205,6 +205,9 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(antei_test PRIVATE aircombat_sim)
     add_test(NAME antei_transport COMMAND antei_test ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(antei_transport PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(airline_law tests/airline_law.cpp)
+    target_link_libraries(airline_law PRIVATE aircombat_sim)
+    add_test(NAME airline_law COMMAND airline_law ${CMAKE_CURRENT_SOURCE_DIR} check)
     add_executable(ailerons tests/ailerons.cpp)
     target_link_libraries(ailerons PRIVATE aircombat_sim)
     add_test(NAME ailerons COMMAND ailerons)
