@@ -26,6 +26,16 @@ struct StoreImpact {
 };
 StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&,
                         const FlightSurface& site,double radius);
+struct AirframeEncounter {
+    Vec axis{},tip{};
+    double nose=0.,armed=2.;
+    FlightSurface first{};
+    AircraftSlot* target=nullptr;
+    bool nearby=false;
+    std::vector<SkinCell>* target_skin=nullptr;
+};
+AirframeEncounter airframe_encounter(World&,Effector&,Geo prior,double birth,
+                                    std::vector<std::vector<SkinCell>>& posed);
 // Separating geometry is expressed about the suspension datum. A
 // fragment carries its own origin, half-span and original clipping limits.
 struct StoreSlice {

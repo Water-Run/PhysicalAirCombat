@@ -116,6 +116,158 @@ void passages(const SectionMaterial& material){
     check(first.residual_j>0. && first.work_j>=second.work_j,"remaining mass ignored");
     std::cout<<"Miss, bevel, mirrored work, five inner volumes and tangential controls passed\n";
 }
+void time_of_contact(const std::string& root,Terrain& terrain){
+    int cases=0;
+    for(int hz:{30,120,540,720})for(int side:{-1,1})for(bool reverse:{false,true})for(bool gap:{false,true}){
+        Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;m.physics_hz=hz;
+        World w(root+"/data/fdm",terrain,m);
+        auto body=blank(Weapon::aim120c5);
+        body.owner=0;body.reserve=0.;body.free_axis={0.,0.,-1.};body.vel={};
+        auto round=blank(Weapon::gun);
+        round.owner=0;round.serial=3;round.gun=5;
+        round.born_fraction=.18;
+        round.vel={side*440.,0.,0.};
+        const auto x=Avionics::body_radius(body.type)+.01;
+        const auto& drive=store_units[StoreDamage::motor];
+        const auto& module=store_units[StoreDamage::load];
+        const double z=Avionics::envelope(body.type).z*(gap?
+            (module.stop+drive.start):(drive.start+drive.stop))-Avionics::nose(body.type);
+        round.pos=Vec{-side*(x+.35*440./hz),0.,z}.added_to(body.pos);
+        w.serial=3;
+        w.objects={body,round};
+        if(reverse)std::reverse(w.objects.begin(),w.objects.end());
+        w.step();
+        const auto event=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="store_strike";});
+        check(event!=w.history.end(),"crossing was skipped");
+        check(event->other_serial==3 && event->article_serial==2 && event->struck==body.type,"object order changed receipt");
+        near(event->fraction,.53,.004,"contact time did not follow relative sweep");
+        near(event->deposited+event->remaining_j,event->kinetic_j,1.e-6,"world contact energy");
+        const auto at=std::find_if(w.objects.begin(),w.objects.end(),[](const auto& o){return o.serial==2;});
+        check(at!=w.objects.end() && at->damage.work_j>0. && at->spin.length()>0.,"unmarked airborne article");
+        if(gap){
+            check(at->damage.loss[StoreDamage::motor]==0. && at->damage.loss[StoreDamage::load]==0.,
+                  "a collar between groups activated an inner component");
+        }else check(at->damage.loss[StoreDamage::motor]>0.,"aft group still intact");
+        near(at->age,1./hz,1.e-9,"substep double-aged receiver");
+        const auto slug=std::find_if(w.objects.begin(),w.objects.end(),[](const auto& o){return o.serial==3;});
+        check(slug!=w.objects.end() && side*slug->vel.x<440. && side*slug->vel.x>0.,"missing residual round");
+        near(slug->age,.82/hz,1.e-9,"substep double-aged slug");
+        w.advance(3);
+        check(std::count_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="store_strike";})==1,
+              "paid the same passage twice");
+        ++cases;
+    }
+    std::cout<<cases<<" free-body crossings with mirrored velocities, clocks and storage order passed\n";
+}
+void screens(const std::string& root,Terrain& terrain){
+    // The support aircraft moves through the interval. Its real skin
+    // can intercept the projectile before a free object behind it.
+    Mission m;m.aircraft="F-15C";m.opponent="MiG-29A";m.scenario=Scenario::duel;
+    m.physics_hz=30;m.weather=Weather::clear;
+    for(int layer:{0,1,2}){
+        World w(root+"/data/fdm",terrain,m);
+        auto& aircraft=w.at(1);
+        const auto basis=aircraft.frame();
+        auto body=blank(Weapon::aim120c5);
+        body.owner=1;body.reserve=0.;body.free_axis=-basis.back;body.up=basis.up;
+        const auto here=aircraft.structure.part(Keel).center;
+        const auto remote=layer?Vec{0.,85.,0.}:Vec{};
+        const auto center=basis.world(here+remote).added_to(aircraft.geo());
+        body.pos=(basis.right*4.).added_to(center);
+        body.vel=aircraft.velocity();
+        auto shot=blank(Weapon::gun);
+        shot.owner=0;shot.serial=3;shot.gun=5;
+        shot.vel=body.vel+basis.right*720.;
+        shot.pos=(basis.right*(-12.)).added_to(center);
+        if(layer==2)body.born_fraction=.9;
+        w.serial=3;w.objects={body,shot};
+        w.step();
+        int strikes=0,direct=0;
+        for(const auto& e:w.history){
+            if(e.name=="store_strike")++strikes;
+            if(e.name=="direct" && e.weapon==Weapon::gun)++direct;
+        }
+        if(!layer)check(!strikes && direct==1,"earlier airframe contact did not own the shot");
+        if(layer==1)check(strikes==1 && !direct,"clear path was occluded");
+        if(layer==2)check(!strikes && !direct,"hit an article before its birth");
+    }
+    std::cout<<"Airframe occlusion, clear path and late-birth controls passed\n";
+}
+
+void isolated_functions(const std::string& root,Terrain& terrain){
+    Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.physics_hz=120;m.weather=Weather::clear;
+    for(int unit=0;unit<StoreDamage::count;++unit){
+        World w(root+"/data/fdm",terrain,m);
+        auto o=blank(Weapon::aim120c5);
+        o.owner=0;
+        const auto& g=store_units[unit];
+        const double z=Avionics::envelope(o.type).z*(g.start+g.stop)-Avionics::nose(o.type);
+        auto projectile=blank(Weapon::gun);
+        projectile.owner=0;projectile.serial=3;projectile.gun=3;
+        projectile.vel=o.vel+Vec{580.,0.,0.};
+        projectile.pos=Vec{-.3,0.,z}.added_to(o.pos);
+        w.serial=3;w.objects={projectile,o};
+        w.step();
+        auto find=[&]()->const Effector&{
+            const auto it=std::find_if(w.objects.begin(),w.objects.end(),[](const auto& shot){return shot.serial==2;});
+            check(it!=w.objects.end(),"local component work ruptured the entire body");
+            return *it;
+        };
+        const auto& hit=find();
+        check(hit.damage.loss[unit]>=1.,"contact did not disconnect the local group "+std::to_string(unit));
+        check(hit.offline()==(unit<=StoreDamage::battery),"power did not follow series connection");
+        check(hit.inert_load()==(unit==StoreDamage::load),"load isolation");
+        check(hit.stopped_motor()==(unit==StoreDamage::motor),"drive isolation");
+        const auto left=hit.reserve;
+        w.advance(4);
+        const auto& coast=find();
+        if(unit==StoreDamage::motor)
+            check(coast.thrust_n==0. && coast.plume==0. && coast.reserve==left,"failed drive burned inventory");
+        else check(coast.reserve<left,"local contact erased an intact drive");
+        if(unit<=StoreDamage::battery)
+            check(coast.charge==0. && coast.target<0 && !coast.detector.draw_w,"lost supply still driving a receiver");
+        else check(coast.charge>0. && coast.detector.draw_w>0.,"intact detector lost power");
+    }
+    std::cout<<"Five contact-driven interruptions and intact adjacent systems passed\n";
+}
+void split_in_flight(const std::string& root,Terrain& terrain){
+    Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.physics_hz=120;m.weather=Weather::clear;
+    for(bool meet:{false,true}){
+        World w(root+"/data/fdm",terrain,m);
+        auto a=blank(Weapon::aim120c5),b=a;
+        a.owner=b.owner=0;
+        a.reserve=b.reserve=0.;
+        b.serial=3;w.serial=3;
+        a.pos=Vec{0.,0.,2.1}.added_to(a.pos);
+        b.pos=Vec{meet?0.:1.,0.,-2.1}.added_to(b.pos);
+        a.vel.z=-120.;b.vel.z=120.;
+        w.objects={a,b};
+        w.step();
+        if(!meet){
+            check(w.objects.size()==2 && w.debris.empty(),"nearby pair crossed in empty space");
+            continue;
+        }
+        const auto broken=std::count_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="store_break";});
+        check(broken==2 && w.objects.empty(),"overload did not leave the free-body solver");
+        double mass=0.,moment=0.;
+        Vec momentum{};
+        for(const auto& d:w.debris){
+            check(d.station<0 && d.store==a.type && d.part<0 && d.store_lo<d.store_hi,"airborne shard claimed a pylon");
+            check(d.age>0. && d.age<1./120.,"debris lost remainder of contact step");
+            mass+=d.mass;
+            moment+=d.mass*d.source_center.z;
+            momentum+=d.vel*d.mass;
+        }
+        check(w.debris.size()==4,"free-body fracture count");
+        near(mass,a.mass_kg()+b.mass_kg(),1.e-7,"dry inventory multiplied");
+        near(moment,0.,1.e-7,"shifted joint at rupture");
+        check((momentum/mass+Vec{0.,gravity/120.,0.}).length()<.005,"free-body pair added momentum");
+        w.advance(5);
+        check(std::count_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="store_break";})==2,
+              "rupture repeated after handover");
+    }
+    std::cout<<"Opposing free lofts, empty space, gravity and four actual slices passed\n";
+}
 }
 int main(int argc,char** argv){
     try{
@@ -125,5 +277,9 @@ int main(int argc,char** argv){
         Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;
         World w(root+"/data/fdm",terrain,m);
         passages(section_material(w.at(0).spec,Pylon0));
+        time_of_contact(root,terrain);
+        split_in_flight(root,terrain);
+        screens(root,terrain);
+        isolated_functions(root,terrain);
     }catch(const std::exception& e){std::cerr<<"store body: "<<e.what()<<"\n";return 1;}
 }

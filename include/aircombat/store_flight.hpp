@@ -12,6 +12,7 @@ struct MotorFit {
     double duration() const;
 };
 MotorFit motor_fit(Weapon);
+inline constexpr double store_exhaust_mps=2065.; // Common no-target exercise scale.
 void advance_motor(Effector&,const Air&,double dt);
 // Advance a free-fall marker with the exact constant-gravity displacement.
 // Call after any change of velocity from the motor or the surrounding air.

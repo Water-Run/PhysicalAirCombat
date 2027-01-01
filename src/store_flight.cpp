@@ -71,7 +71,7 @@ void advance_motor(Effector& body,const Air& air,double dt){
     body.thrust_n=body.motor=body.plume=0.;
     if(dt<=0. || !fit.fraction || body.test_body || body.attached_to>=0)return;
     const double initial=body.mass_kg();
-    if(body.fault!=2 && body.reserve>0.){
+    if(!body.stopped_motor() && body.reserve>0.){
         // Integrate either side of a rate change separately, including a
         // last partial step. Motor failure leaves the unused mass aboard.
         const double first=std::min(std::max(0.,body.reserve-fit.tail_share),dt*fit.initial_rate);
@@ -84,10 +84,9 @@ void advance_motor(Effector& body,const Air& air,double dt){
     const double final=body.mass_kg();
     // One shared game scale fitted to the legacy no-target trials.
     // See store_flight::legacy_bench. No contact time enters this fit.
-    constexpr double exhaust_mps=2065.;
-    body.thrust_n=exhaust_mps*(initial-final)/dt;
-    const Vec axis=body.vel.normalized();
-    body.vel+=axis*(exhaust_mps*std::log(initial/final));
+    body.thrust_n=store_exhaust_mps*(initial-final)/dt;
+    const Vec axis=body.forward();
+    body.vel+=axis*(store_exhaust_mps*std::log(initial/final));
     // Integrate quadratic drag in the moving air mass. The analytic
     // factor cannot reverse the relative velocity on a coarse step.
     const Vec relative=body.vel-air.wind;
@@ -121,7 +120,7 @@ struct View {
     static constexpr double edge=.35;
     static constexpr double scale2=1.-edge*edge;
     explicit View(const Effector& article){
-        forward=article.vel.normalized();
+        forward=article.forward();
         const Vec vertical=article.up.squared()>.5?article.up:
             std::abs(forward.y)<.95?Vec{0.,1.,0.}:Vec{1.,0.,0.};
         right=forward.cross(vertical).normalized();
@@ -181,7 +180,7 @@ View view_from(const World& world,const Effector& body,const AircraftSlot& carri
     View scene(body);
     const auto kind=receiver(body.type);
     if(kind==Receiver::none || !subject.alive() || body.test_body || body.attached_to>=0 ||
-       body.fault==1 || body.charge<=0. || body.target!=subject.id)return scene;
+       body.offline() || body.charge<=0. || body.target!=subject.id)return scene;
     const auto& v=carrier.avionics;
     const auto* track=v.target();
     const bool radio=radio_store(body.type);
@@ -289,7 +288,7 @@ void sample_receiver(const World& world,Effector& article,const AircraftSlot& ca
     auto& unit=article.detector;
     const auto& layout=receiver_layout(article.type);
     if(layout.pattern==ReceiverLayout::none || article.test_body)return;
-    const bool on=article.fault!=1 && article.charge>0. && unit.energy>0.;
+    const bool on=!article.offline() && article.charge>0. && unit.energy>0.;
     if(!on){
         article.target=-1;article.charge=0.;article.sample={};
     }

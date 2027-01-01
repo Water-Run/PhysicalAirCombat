@@ -548,7 +548,7 @@ const char* Effector::observation() const {
     if(!infrared(type) && !radio_store(type) && !ground_exhibit(type))return nullptr;
     if(attached_to>=0)return "attached";
     if(test_body)return "test";
-    if(fault==1 || charge<=0.)return "offline";
+    if(offline() || charge<=0.)return "offline";
     if(distracted)return "diverted";
     if(target<0)return "lost";
     if(!tracking_sample)return "acquiring";
@@ -765,6 +765,115 @@ void World::fire(AircraftSlot& a){
     record("latch",a,v.selected,v.rack,0.,type);
 }
 
+void World::fly_object(Effector& shot,double flight_dt,bool preview){
+    auto& source=at(shot.owner);
+    const Geo prior=shot.pos;
+    const Vec previous_velocity=shot.vel;
+    const Vec prior_heading=shot.vel.normalized();
+    const bool range_body=shot.test_body && ground_exhibit(shot.type);
+    const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
+    shot.age+=flight_dt;
+    if(!shot.test_body && (seek || shot.type==Weapon::pod)){
+        const auto air=air_at(mission,shot.pos,time(),ground.surface(shot.pos.lat,shot.pos.lon));
+        advance_motor(shot,air,flight_dt);
+        if(seek)sample_receiver(*this,shot,source,air.temperature_c,flight_dt);
+    }
+    if(seek && !shot.test_body && shot.age>.19){
+        const bool was_diverted=shot.distracted;
+        shot.distracted=false;
+        if(shot.target>=0){
+            const auto& subject=at(shot.target);
+            if(shot.sample.source==SignalSource::none){
+                shot.grace+=flight_dt;
+                if(shot.grace>.7){
+                    if(!preview)record("break_lock",source,subject.id,-1,shot.age,shot.type,shot.pos);
+                    shot.target=-1;
+                }
+            }else{
+                shot.grace=0.;
+                shot.distracted=shot.sample.source==SignalSource::decoy;
+                if(!preview && shot.distracted && !was_diverted)
+                    record("decoy",source,subject.id,-1,shot.age,shot.type,shot.sample.offset.added_to(shot.pos));
+                // The existing game steering law consumes only the
+                // observed point. A lost observation supplies no turn.
+                Vec line=shot.vel.normalized();
+                const auto relative=shot.sample.offset;
+                const double r_len=std::max(1.,relative.length());
+                const Vec v_rel=shot.sample.velocity-shot.vel;
+                const double closing=std::max(1.,-relative.dot(v_rel)/r_len);
+                const Vec los_rate=relative.cross(v_rel)/(r_len*r_len);
+                const double max_g=early(shot.type)?14.:shot.type==Weapon::r60?26.:
+                    radio_store(shot.type)?28.:(shot.type==Weapon::r73||shot.type==Weapon::pl8)?38.:32.;
+                const double speed_m=std::max(120.,shot.vel.length());
+                Vec a_lat=los_rate.cross(line)*(3.5*closing);
+                // Gentle pure-pursuit term only at low closing speed (tail chase).
+                if(closing<80.){
+                    const Vec aim_err=relative*(1./r_len)-line;
+                    a_lat+=aim_err*(std::min(12.,max_g*.35)*gravity);
+                }
+                const double a_lim=max_g*gravity;
+                const double a_mag=a_lat.length();
+                if(a_mag>a_lim) a_lat=a_lat*(a_lim/a_mag);
+                line=(line+a_lat*(flight_dt/speed_m)).normalized();
+                shot.vel=line*shot.vel.length();
+            }
+        }
+    }
+    // Gravity continues under power. Non-steering trial bodies keep
+    // the same ballistic path as the independent editor preview.
+    shot.pos=free_fall(prior,shot.vel,flight_dt);
+    // Specific force magnitude. Axes are east, up and south. A free
+    // fall therefore reads zero even when a camera is following it.
+    if(seek)shot.load_g=((shot.vel-previous_velocity)/flight_dt+Vec{0.,gravity,0.}).length()/gravity;
+    const auto heading=shot.vel.normalized();
+    shot.direction_rate=(heading-prior_heading)/flight_dt;
+    if(shot.free_axis.squared()>.5)integrate_store_spin(shot,flight_dt);
+    else if(shot.up.squared()>0.)shot.up=(shot.up-heading*heading.dot(shot.up)).normalized();
+}
+
+AirframeEncounter airframe_encounter(World& world,Effector& shot,Geo prior,double birth,
+                                    std::vector<std::vector<SkinCell>>& posed){
+    const auto& source=world.at(shot.owner);
+    const bool seek=infrared(shot.type)||radio_store(shot.type)||(shot.test_body && ground_exhibit(shot.type));
+    const double flight_dt=(1.-birth)*fixed_dt;
+    const auto axis=shot.test_body?(shot.vel-source.velocity()).normalized():shot.forward();
+    const double nose=Avionics::nose(shot.type);
+    const Vec tip=axis*nose;
+    const double armed=seek&&!shot.inert_load()?(shot.test_body?0.:(.42-(shot.age-flight_dt))/flight_dt):2.;
+    FlightSurface first;
+    AircraftSlot* target=nullptr;
+    bool nearby=false;
+    std::vector<SkinCell>* target_skin=nullptr;
+    for(const auto& candidate:world.slots) {
+        if(!candidate->alive())continue;
+        if(shot.test_body?candidate.get()!=&source:candidate->team==source.team)continue;
+        const auto& plane=*candidate;
+        const auto end=Vec::between(plane.geo(),shot.pos);
+        const auto start=Vec::between(plane.previous_position,prior)-
+            Vec::between(plane.previous_position,plane.geo())*birth;
+        // The entire relative path can cross a wing between ticks.
+        const auto radius=std::max(plane.spec.span_m,plane.spec.length_m)+nose+5.;
+        if(shot.crossed==plane.id){
+            // The whole chord has been charged. Re-arm contact with
+            // this receiver only on leaving its broad-phase volume.
+            if(start.length()<=radius)continue;
+            shot.crossed=-1;
+        }
+        if(end.length()>radius+(end-start).length())continue;
+        const Vec old=plane.previous_basis.body(start);
+        const Vec now=plane.frame().body(end);
+        if(posed.empty())posed.resize(world.slots.size());
+        auto& skin=posed.at(plane.id);
+        if(skin.empty())
+            skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
+        const auto encounter=store_contact(skin,old,now,plane.previous_basis.body(tip),
+            plane.frame().body(tip),armed,!(shot.test_body && world.mission.test.contact_only));
+        if(encounter.surface.part<0 || encounter.surface.fraction>=first.fraction)continue;
+        first=encounter.surface;target=candidate.get();nearby=encounter.proximity;target_skin=&skin;
+    }
+    return {axis,tip,nose,armed,first,target,nearby,target_skin};
+}
+
 void World::update_objects(){
     for(auto& d:decoys){
         d.age+=fixed_dt;
@@ -777,7 +886,9 @@ void World::update_objects(){
     // work. Lazily share the posed geometry across all probes. This cache
     // is never retained by another interval, worker, replay or World.
     std::vector<std::vector<SkinCell>> posed;
+    store_crossings(posed);
     for(auto& shot:objects) {
+        if(shot.age<0.)continue;
         auto& source=at(shot.owner);
         if(shot.attached_to>=0){
             const auto& carrier=at(shot.attached_to);
@@ -799,106 +910,16 @@ void World::update_objects(){
             continue;
         }
         const Geo prior=shot.pos;
-        const Vec previous_velocity=shot.vel;
-        const Vec prior_heading=shot.vel.normalized();
         const bool range_body=shot.test_body && ground_exhibit(shot.type);
         const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
         const auto birth=shot.born_fraction;
         shot.born_fraction=0.;
         const double flight_dt=(1.-birth)*fixed_dt;
         if(flight_dt<=0.)continue;
-        shot.age+=flight_dt;
-        if(!shot.test_body && (seek || shot.type==Weapon::pod)){
-            const auto air=air_at(mission,shot.pos,time(),ground.surface(shot.pos.lat,shot.pos.lon));
-            advance_motor(shot,air,flight_dt);
-            if(seek)sample_receiver(*this,shot,source,air.temperature_c,flight_dt);
-        }
-        if(seek && !shot.test_body && shot.age>.19){
-            const bool was_diverted=shot.distracted;
-            shot.distracted=false;
-            if(shot.target>=0){
-                const auto& subject=at(shot.target);
-                if(shot.sample.source==SignalSource::none){
-                    shot.grace+=flight_dt;
-                    if(shot.grace>.7){
-                        record("break_lock",source,subject.id,-1,shot.age,shot.type,shot.pos);
-                        shot.target=-1;
-                    }
-                }else{
-                    shot.grace=0.;
-                    shot.distracted=shot.sample.source==SignalSource::decoy;
-                    if(shot.distracted && !was_diverted)
-                        record("decoy",source,subject.id,-1,shot.age,shot.type,shot.sample.offset.added_to(shot.pos));
-                    // The existing game steering law consumes only the
-                    // observed point. A lost observation supplies no turn.
-                    Vec line=shot.vel.normalized();
-                    const auto relative=shot.sample.offset;
-                    const double r_len=std::max(1.,relative.length());
-                    const Vec v_rel=shot.sample.velocity-shot.vel;
-                    const double closing=std::max(1.,-relative.dot(v_rel)/r_len);
-                    const Vec los_rate=relative.cross(v_rel)/(r_len*r_len);
-                    const double max_g=early(shot.type)?14.:shot.type==Weapon::r60?26.:
-                        radio_store(shot.type)?28.:(shot.type==Weapon::r73||shot.type==Weapon::pl8)?38.:32.;
-                    const double speed_m=std::max(120.,shot.vel.length());
-                    Vec a_lat=los_rate.cross(line)*(3.5*closing);
-                    // Gentle pure-pursuit term only at low closing speed (tail chase).
-                    if(closing<80.){
-                        const Vec aim_err=relative*(1./r_len)-line;
-                        a_lat+=aim_err*(std::min(12.,max_g*.35)*gravity);
-                    }
-                    const double a_lim=max_g*gravity;
-                    const double a_mag=a_lat.length();
-                    if(a_mag>a_lim) a_lat=a_lat*(a_lim/a_mag);
-                    line=(line+a_lat*(flight_dt/speed_m)).normalized();
-                    shot.vel=line*shot.vel.length();
-                }
-            }
-        }
-        // Gravity continues under power. Non-steering trial bodies keep
-        // the same ballistic path as the independent editor preview.
-        shot.pos=free_fall(prior,shot.vel,flight_dt);
-        // Specific force magnitude. Axes are east, up and south. A free
-        // fall therefore reads zero even when a camera is following it.
-        if(seek)shot.load_g=((shot.vel-previous_velocity)/flight_dt+Vec{0.,gravity,0.}).length()/gravity;
-        const auto heading=shot.vel.normalized();
-        shot.direction_rate=(heading-prior_heading)/flight_dt;
-        if(shot.up.squared()>0.)shot.up=(shot.up-heading*heading.dot(shot.up)).normalized();
+        fly_object(shot,flight_dt);
         bool resolved=false;
-        const auto axis=(shot.vel-(shot.test_body?source.velocity():Vec{})).normalized();
-        const double nose=Avionics::nose(shot.type);
-        const Vec tip=axis*nose;
-        const double armed=seek&&shot.fault!=3?(shot.test_body?0.:(.42-(shot.age-flight_dt))/flight_dt):2.;
-        FlightSurface first;
-        AircraftSlot* target=nullptr;
-        bool nearby=false;
-        std::vector<SkinCell>* target_skin=nullptr;
-        for(const auto& candidate:slots) {
-            if(!candidate->alive())continue;
-            if(shot.test_body?candidate.get()!=&source:candidate->team==source.team)continue;
-            const auto& plane=*candidate;
-            const auto end=Vec::between(plane.geo(),shot.pos);
-            const auto start=Vec::between(plane.previous_position,prior)-
-                Vec::between(plane.previous_position,plane.geo())*birth;
-            // The entire relative path can cross a wing between ticks.
-            const auto radius=std::max(plane.spec.span_m,plane.spec.length_m)+nose+5.;
-            if(shot.crossed==plane.id){
-                // The whole chord has been charged. Re-arm contact with
-                // this receiver only on leaving its broad-phase volume.
-                if(start.length()<=radius)continue;
-                shot.crossed=-1;
-            }
-            if(end.length()>radius+(end-start).length())continue;
-            const Vec old=plane.previous_basis.body(start);
-            const Vec now=plane.frame().body(end);
-            if(posed.empty())posed.resize(slots.size());
-            auto& skin=posed.at(plane.id);
-            if(skin.empty())
-                skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
-            const auto encounter=store_contact(skin,old,now,plane.previous_basis.body(tip),
-                plane.frame().body(tip),armed,!(shot.test_body && mission.test.contact_only));
-            if(encounter.surface.part<0 || encounter.surface.fraction>=first.fraction)continue;
-            first=encounter.surface;target=candidate.get();nearby=encounter.proximity;target_skin=&skin;
-        }
+        const auto [axis,tip,nose,armed,first,target,nearby,target_skin]=
+            airframe_encounter(*this,shot,prior,birth,posed);
         if(target){
             const double fraction=birth+(1.-birth)*first.fraction;
             const auto frame=target->frame();
@@ -915,7 +936,7 @@ void World::update_objects(){
             const double incidence=saturate(-incoming.normalized().dot(first.normal));
             const double kg=shot.mass_kg();
             const double effective=1./(1./kg+rigid.inverse_mass(point,relative.normalized()));
-            const bool inert=shot.fault==3 || (seek && first.fraction<armed);
+            const bool inert=shot.inert_load() || (seek && first.fraction<armed);
             auto reaction=receive_store(target->structure,target->flight,target->systems.state().controls.gear,
                 *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert);
             // A following projectile in the same step must see openings,

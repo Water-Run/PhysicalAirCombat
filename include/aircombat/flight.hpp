@@ -259,6 +259,8 @@ struct FlightEvent {
     // An operation the aircraft could not carry out, and the reason.
     std::string operation{},cause{};
     int gun=0;
+    int article_serial=0,other_serial=0,store_plate=0;
+    Weapon struck=Weapon::none;
     double burst_work_j=0.;
     double kinetic_j=0.,remaining_j=0.;
     void account(int receiver_part,double joules,double opening,double direct_m=0.);
@@ -661,6 +663,9 @@ struct Effector {
     Vec free_axis{},spin{};
     int crossed_store=-1;
     Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
+    bool offline()const{return fault==1 || damage.disconnected();}
+    bool stopped_motor()const{return fault==2 || damage.loss[StoreDamage::motor]>=1.;}
+    bool inert_load()const{return fault==3 || damage.loss[StoreDamage::load]>=1.;}
     double mass_kg() const;
     const char* observation() const;
 };
@@ -773,6 +778,8 @@ private:
     void decide(AircraftSlot&);
     void avionics(AircraftSlot&);
     void fire(AircraftSlot&);
+    void fly_object(Effector&,double dt,bool preview=false);
+    void store_crossings(std::vector<std::vector<SkinCell>>& posed);
     void update_objects();
     void update_objectives();
     void contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers*);
