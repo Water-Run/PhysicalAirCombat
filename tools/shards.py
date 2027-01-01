@@ -32,6 +32,9 @@ LIMIT = 95_000_000
 CHART = (119., 26., 100120., 110790.)
 COAST = (119.31, 26.057, 100069.349705, 110788.866478)
 BATCHES = {
+    # Survey page centres in 1e-5 degrees east and south. Contents may use
+    # a different map projection, independent of shard ownership.
+    "roads.bin": (b"RDS1", "<ii4fII", lambda h: h[6], 1., (0., 0., 100000., 100000.)),
     "bridges.batches": (b"BR01", "<iiI", lambda h: h[2]*48, 12000., COAST),
     "railways.rls": (b"RR02", "<iiII", lambda h: h[3]*64, 4000., CHART),
     "roadlights.batches": (b"RL01", "<iiII", lambda h: h[3], 2400., CHART),
@@ -366,6 +369,8 @@ def join(city, target):
     for name in (*BATCHES, *GRIDS):
         if exists(city, name):
             (target/name).write_bytes(read(city, name))
+    if not any(exists(city, layer) for layer in MODELS):
+        return
     blobs, index = models(city)
     for name, raw in blobs.items():
         (target/name).write_bytes(raw)
