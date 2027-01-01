@@ -21,8 +21,8 @@ BUTTONS = frozenset(("power", "start", *(f"engine{n}" for n in range(1, 11)), "p
     "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "eject_hold", "canopy",
     "flare", "chaff", "home", "waypoint", "jettison", "jettison_tanks", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights",
-    "wipers", "window_heat"))
-AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","cannon","source"))
+    "wipers", "window_heat", "augmentation"))
+AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","overrule","cannon","source"))
 INTENTS = ("auto", "join", "follow", "patrol", "observe", "evade", "return", "land")
 AGENT_LEASE_SECONDS = 5
 INPUT_WINDOW_SECONDS = 2
@@ -236,7 +236,7 @@ class Room:
             for k,v in axes.items():
                 if k=="source":
                     checked_index(v,7)
-                elif k in ("trigger","center","cannon","runup"):
+                elif k in ("trigger","center","cannon","runup","overrule"):
                     if type(v) is not bool:raise Rejected("expected boolean")
                 elif k=="pose":
                     if v is not None and (not isinstance(v,list) or len(v)!=2 or any(abs(finite(a))>3.15 for a in v)):

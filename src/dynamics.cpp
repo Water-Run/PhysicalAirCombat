@@ -39,6 +39,10 @@ void set_physics_hz(int hz) {
 }
 namespace {
 #include "aircraft/specs.inc"
+struct ControlGain { std::string_view id; double g; };
+constexpr ControlGain control_gains[]={
+#include "aircraft/control_gains.inc"
+};
 constexpr double foot = .3048;
 constexpr double pound = .45359237;
 constexpr double force = 4.4482216152605;
@@ -58,6 +62,10 @@ EngineState turbine_state(JSBSim::FGTurbine& turbine,const EngineFit& fit){
 const Airframe& airframe(std::string_view id) {
     for (const auto& a : airframes) if (a.id == id) return a;
     throw std::invalid_argument("No flight model for " + std::string(id));
+}
+double control_gain(std::string_view id) {
+    for (const auto& row : control_gains) if (row.id == id) return row.g;
+    throw std::invalid_argument("No control gain for " + std::string(id));
 }
 std::vector<std::string_view> airframe_ids() {
     std::vector<std::string_view> ids;

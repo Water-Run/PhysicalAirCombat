@@ -164,6 +164,8 @@ struct Mission {
     double initial_health=1.,life_hours=0.;
     int wear_mode=0;
     int reliability=0,assist_level=2;
+    // Test bench only: no linkage, feel unit or flight computer on board.
+    bool bare_controls=false;
     double environment_rate=1.,pilot_tolerance=1.;
     bool crew_injury=true;
     double temperature_at(double seconds)const;
@@ -283,7 +285,7 @@ struct InputFrame {
     std::optional<MotionSample> pose;
     double brakes=0;
     double brake_left=0, brake_right=0, lever_split=0.;
-    bool differential_levers=false, cannon=false, runup=false;
+    bool differential_levers=false, cannon=false, runup=false, overrule=false;
     bool center=false,trigger=false;
 };
 

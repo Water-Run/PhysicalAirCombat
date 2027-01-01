@@ -192,6 +192,9 @@ struct Airframe {
 };
 
 const Airframe& airframe(std::string_view id);
+// Load in g that the whole travel of the pitch surface gives at 850 km/h
+// indicated at sea level, half fuelled, from the same polar and moment curve.
+double control_gain(std::string_view id);
 std::vector<std::string_view> airframe_ids();
 
 struct Installation {
@@ -290,6 +293,7 @@ struct Actuators {
     // Normalized surface authority. Positive commands roll right, pitch up,
     // yaw right. The JSBSim sign convention is applied in one place only.
     double roll = 0, pitch = 0, yaw = 0, steer = 0, brake = 0;
+    bool overrule = false; // the pilot pulls through a spring stop
     std::array<double,2> pedal{};
     double gear = 0, flaps = 0, speed_brake = 0;
     AeroCondition aero;

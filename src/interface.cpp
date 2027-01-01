@@ -225,6 +225,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     m.assist=j.value("assist",true);
     m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,6);
     m.assist=m.assist && m.assist_level!=0;
+    m.bare_controls=j.value("bareControls",false);
     m.initial_health=scalar(j.value("initialHealth",1.),.01,1.);
     m.life_hours=scalar(j.value("lifeHours",0.),0.,300000.);
     m.wear_mode=optional_index(j,"wearMode",0,2);
@@ -265,6 +266,7 @@ InputFrame parse_input(const json& frame,const AircraftSlot& a) {
     }
     result.cannon=frame.value("cannon",false);
     result.runup=frame.value("runup",false);
+    result.overrule=frame.value("overrule",false);
     result.center=frame.value("center",false);
     result.trigger=frame.value("trigger",false);
     if(frame.contains("pose") && !frame["pose"].is_null()){
@@ -673,7 +675,10 @@ json instruments(const AircraftSlot& a) {
         {"fuel",rounded(f.fuel_kg,100.)},{"fuelReleasedKg",rounded(a.fuel_released_kg,10000.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
         {"augmentGate",augment_gate},
-        {"column",vector(s.column)},{"trimHat",vector(s.trim_hat)},{"pitchTrim",rounded(s.manual_trim.y)},
+        {"column",vector(s.column)},{"controlPath",{{"arm",rounded(s.control_path.column.arm)},{"force",rounded(s.control_path.column.force_n)},
+            {"yielded",s.control_path.column.yielded},{"computing",s.control_path.computing},{"dead",s.control_path.dead},
+            {"overruled",s.control_path.overruled},{"mostG",rounded(s.control_path.most_g)},{"augmentation",c.augmentation},{"switchable",control_kit(a.spec).switchable}}},
+        {"trimHat",vector(s.trim_hat)},{"pitchTrim",rounded(s.manual_trim.y)},
         {"rollTrim",rounded(s.manual_trim.x)},{"yawTrim",rounded(s.manual_trim.z)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},

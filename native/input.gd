@@ -267,6 +267,10 @@ func button(key:String) -> void:
             for i in side:order("engine%d"%(i+1),float(not running))
         "level": order("level",float(not s.level))
         "assist": order("assist",float(not s.assist))
+        "augmentation":
+            var path:Dictionary=s.get("controlPath",{})
+            if path.get("switchable",false):order(key,float(not path.get("augmentation",true)))
+            else:action.emit("denied",1.)
         "irst":order("irst",float(not s.get("irst",false)))
         "radar": order("radar",float(not s.radar))
         "arm": order("arm",float(not s.armed))
@@ -497,6 +501,7 @@ func sample(dt:float) -> Dictionary:
     throttle=clampf(throttle+thrust*.37*dt,0.,1.)
     var axes:={"throttle":throttle,"yaw":pedals,"brake":brake,"trigger":trigger,"center":center_pending}
     axes["runup"]=down("runup")
+    axes["overrule"]=down("overrule")
     axes["cannon"]=down("cannon")
     axes["brake_left"]=hardware.get("brake_left",0.)
     axes["brake_right"]=hardware.get("brake_right",0.)

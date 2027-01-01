@@ -13,7 +13,7 @@ void check(bool ok,const char* text){if(!ok)throw std::runtime_error(text);}
 Mission flight(std::string_view aircraft,double pitch,bool assist=false){
     Mission m;
     m.aircraft=aircraft;m.physics_hz=540;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
-    m.assist=assist;m.assist_level=assist?1:0;m.pilot_tolerance=0.;
+    m.assist=assist;m.assist_level=assist?1:0;m.bare_controls=!assist;m.pilot_tolerance=0.;
     m.test={TestConditions::Kind::flight,3000.,175.,0.,0.,pitch};
     m.test.power=.74;
     return m;

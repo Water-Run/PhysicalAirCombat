@@ -640,7 +640,7 @@ void transverse_pass(Terrain& atlas){
       for(const auto& [opponent,offset]:tracks){
         Mission m;
         m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
-        m.physics_hz=rate; m.assist=false; m.assist_level=0; m.pilot_tolerance=0.;
+        m.physics_hz=rate; m.assist=false; m.assist_level=0; m.bare_controls=true; m.pilot_tolerance=0.;
         auto& t=m.test;
         t.kind=TestConditions::Kind::flight; t.crossing=true;
         t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=offset;

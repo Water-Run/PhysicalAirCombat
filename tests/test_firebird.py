@@ -16,7 +16,7 @@ GEAR = json.loads((ROOT / "data/gear/J-10A.json").read_text("utf8"))
 SHELL = json.loads((ROOT / "data/shells/J-10A.json").read_text("utf8"))
 AIRFRAME = json.loads((ROOT / "data/fleet.json").read_text("utf8"))[KEY]
 CONFIG = dict(aircraft=KEY, scenario=0, weather=0, loadout=3, assist=False,
-              assistLevel=0, seed=26369, physicsHz=480)
+              assistLevel=0, bareControls=True, seed=26369, physicsHz=480)
 
 
 class Firebird(unittest.TestCase):

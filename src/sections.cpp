@@ -530,10 +530,10 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const bool elevons=spec_.elevons();
     const bool flagon=spec_.id=="Su-15TM";
     // The F-5E spring stop follows the gear linkage. The same family
-    // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
-    // command supplies the ordinary stick force, without a stop override.
+    // geometry for the F-5A and F-20 is an estimate. More force on the stick
+    // overrides the stop (T.O. 1F-5E-1, aileron limiter).
     const bool spring_stop=spec_.id=="F-5E" || spec_.id=="F-5A" || spec_.id=="F-20";
-    const double linkage=spring_stop?.5*(1.+saturate(a.gear)):1.;
+    const double linkage=spring_stop && !a.overrule?.5*(1.+saturate(a.gear)):1.;
     const double aileron_up=linkage*(spring_stop?35.*radians:flagon?18.5*radians:.391);
     const double aileron_down=linkage*(spring_stop?25.*radians:flagon?18.5*radians:.391);
     const double rudder_stop=.417;

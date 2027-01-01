@@ -36,6 +36,7 @@ const LIST:={
     "panel_lights":["仪表照明","仪表照明","Set-PanelLights"],
     "lamp_test":["告警灯测试","告警灯测试","Test-Lamps",""],
     "assist":["键鼠飞行辅助","键鼠辅助","Set-Assist"],
+    "augmentation":["增稳开关","增稳","Set-Augmentation"],
     "split":["左右油门差","油门差","Set-ThrottleSplit","-1 … 1"],
     "radar":["雷达开关","雷达","Set-Radar"],
     "arm":["总保险","总保险","Set-MasterArm"],

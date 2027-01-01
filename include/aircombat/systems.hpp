@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <aircombat/flight_controls.hpp>
 #include <aircombat/inlet.hpp>
 #include <aircombat/controls.hpp>
 #include <aircombat/dynamics.hpp>
@@ -67,6 +68,9 @@ struct Commands {
     double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;
     std::array<double,2> pedal{};
     bool runup = false;
+    bool overrule = false;     // pull harder, or push through a stop
+    bool augmentation = true;  // switch of the dampers or the CAS
+    bool bare = false;         // test bench: the stick moves the valves itself
     bool ventilation = true;
     bool radar_load=false,light_load=false,infrared_load=false;
     bool landing_selection=false,taxi_selection=false;
@@ -171,6 +175,14 @@ struct SystemsState {
     Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
     GearLock gear_lock = GearLock::none;
     double gear_selected = 1, gear_least = 1; // selector valve, highest leg
+    // The aircraft's own control path, apart from any help for the keyboard.
+    struct ControlReport {
+        ControlColumn column{};
+        bool computing=false;   // a CAS or fly-by-wire law is in the loop
+        bool dead=false;        // fly-by-wire without electrical power
+        bool overruled=false;   // the pilot is past a stop, a pusher or the usual pull
+        double most_g=0.;       // load limit of the computer in force, zero for none
+    } control_path{};
     bool powered = false;
     bool generator = false;
     bool stall = false;
@@ -242,6 +254,10 @@ private:
     const Airframe& spec_;
     SystemsState state_;
     double pitch_integral_ = 0;
+    ControlKit kit_{};
+    double gain_=10.; // load in g from the whole travel of the pitch surface
+    double frame_clock_=0.,grip_=0.,demand_=0.;
+    std::array<double,3> held_{}; // last output of the flight computer
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;
     bool pedal_coupling_=false;

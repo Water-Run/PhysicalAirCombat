@@ -13,12 +13,12 @@ const CHANNELS:=["roll","pitch","yaw","throttle","brake","left_lever","right_lev
 const AXES:=["X","Y","Z","RX","RY","RZ","SLIDER1","SLIDER2"]
 const AXIS_NAMES:=["横滚","俯仰","方向舵","总油门","机轮刹车","左油门","右油门","水平视线","垂直视线",
     "缩放视野","雷达光标 X","雷达光标 Y","左轮刹车","右轮刹车"]
-const CONTINUOUS:=["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake","runup","trigger",
+const CONTINUOUS:=["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake","runup","overrule","trigger",
     "cannon","increase","decrease","pan_head","look_left","look_right","look_up","look_down","zoom_in","zoom_out"]
 const APPS=preload("res://app_catalog.gd")
 static var ACTIONS:=APPS.register({
     "increase":"油门增加","decrease":"油门减少","pitch_up":"拉杆","pitch_down":"推杆","left":"向左横滚","right":"向右横滚",
-    "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","parking":"驻车制动",
+    "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","overrule":"超越控制","augmentation":"增稳开关","parking":"驻车制动",
     "idle":"慢车","dry":"军用推力","wet":"加力","idle1":"左发慢车","idle2":"右发慢车",
     "power":"主电源","start":"启动发动机","stop":"停车","engine1":"左发开关","engine2":"右发开关",
     "gear":"收放起落架","gear_up":"收起落架","gear_down":"放起落架","flaps":"襟翼循环","flaps_up":"收襟翼",
@@ -63,7 +63,7 @@ static func _with_keyboard(defaults:Dictionary)->Dictionary:
 static var STICK_PRESET:=_with_keyboard(APPS.register({
     "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
     "pitch_down":["W"],"pitch_up":["S"],"left":["Q"],"right":["E"],"yaw_l":["A"],"yaw_r":["D"],
-    "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
+    "brake":["V"],"runup":["T"],"overrule":["O"],"augmentation":[],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
     "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
     "canopy":["K"],"airbrake":["B","TWCS:B14"],"flaps":["F"],"flaps_less":["Shift+F"],"flaps_more":["Ctrl+F"],"flaps_up":["TWCS:B12"],
@@ -268,6 +268,9 @@ func open(reset_local:=false)->void:
                 var chord:String=STICK_PRESET[role][0]
                 for other in buttons:
                     if other!=role and chord in buttons[other]:buttons[role].erase(chord)
+            if not cfg.has_section_key("buttons","overrule"):
+                for other in buttons:
+                    if other!="overrule" and "O" in buttons[other]:buttons["overrule"].erase("O")
             axes=cfg.get_value("controls","axes",axes)
             selected_mode=cfg.get_value("controls","preset","WASDQE")
             if int(cfg.get_value("controls","layout_version",0))<2:

@@ -432,7 +432,7 @@ class Contract(unittest.TestCase):
     def test_assisted_cross_gust(self):
         bank=[]
         for assist in (True,False):
-            self.sim.start(aircraft="F-15C",weather=3,assist=assist,scenario=0,physicsHz=480)
+            self.sim.start(aircraft="F-15C",weather=3,assist=assist,bareControls=not assist,scenario=0,physicsHz=480)
             s=self.sim.frame(1200)["state"]
             self.assertEqual(s["assist"],assist)
             self.assertGreater(abs(s["atmosphere"]["wingWindDelta"]),.1)

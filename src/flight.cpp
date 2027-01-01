@@ -242,6 +242,11 @@ void AircraftSlot::command(std::string_view key,double value,bool apply) {
     }
     else if(key=="lamp_test"){if(apply)equipment.lamp_test(on);}
     else if(key=="assist")set(f.assist,on);
+    else if(key=="augmentation"){
+        if(!on && !control_kit(spec).switchable)
+            throw std::invalid_argument("No separate damper or CAS switch");
+        set(f.augmentation,on);
+    }
     else if(key=="split")set(f.split,sat(value));
     else if(key=="radar")set(v.radar,on && installation(spec.id,"radar")!=nullptr);
     else if(key=="arm")set(v.armed,on);
@@ -570,6 +575,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         commands.brake=input.brakes;
         commands.pedal={input.brake_left,input.brake_right};
         commands.runup=input.runup;
+        commands.overrule=input.overrule;
         // Release only the default chocks of an assisted runway start.
         // A deliberate parking command, pedal or run-up always wins.
         if(mission.scenario==Scenario::runway && keyboard_help() && !manual_parking &&
@@ -643,6 +649,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     if(prior_dt>0.)average_rate=std::lerp(average_rate,(before.nz-prior_nz)/prior_dt,-std::expm1(-prior_dt/.10));
     prior_nz=before.nz;prior_dt=fixed_dt;
     physical.nz_rate=std::clamp(average_rate,-12.,12.);
+    physical.bare=mission.bare_controls;
     if(keyboard_help() && !task.autopilot){
         physical.augmentation_law=mission.assist_level;
         const int law=physical.augmentation_law;
@@ -660,6 +667,10 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
                 if(pilot.tolerance>0.)
                     negative_g_limit=std::max(negative_g_limit,1.-pilot.tolerance*(1.16+1.2*pilot.reserve));
             }
+            // Overruling reaches what the aircraft's own controls allow.
+            const auto kit=control_kit(spec);
+            if(commands.overrule && kit.overrule!=Overrule::none)
+                positive_g_limit=std::max(positive_g_limit,std::max(spec.limit_g,kit.overruled_g));
             physical.limit_g=true;
             physical.max_g=positive_g_limit;
             physical.min_g=negative_g_limit;

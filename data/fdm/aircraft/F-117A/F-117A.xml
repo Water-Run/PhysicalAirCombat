@@ -537,6 +537,27 @@
               <value>-0.22</value>
               <property>fcs/elevator-cmd-norm</property>
               <property>ac/tail-eff</property>
+              <table>
+                <independentVar lookup="row">aero/alpha-deg</independentVar>
+                <tableData>
+           -180  -0.7
+           -150  -0.29
+           -120  -0.16
+           -90  0.11
+           -60  0.27
+           -50  0.25
+           -40  0.52
+           -30  1
+           30  1
+           40  0.52
+           50  0.25
+           60  0.27
+           90  0.11
+           120  -0.16
+           150  -0.29
+           180  -0.7
+          </tableData>
+              </table>
             </product>
             <product>
               <value>-11.8</value>

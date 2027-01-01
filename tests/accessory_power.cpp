@@ -352,6 +352,7 @@ void tail_engine_and_lines(){
         auto run=[&](int hz,bool centre,int openings){
             set_physics_hz(hz);
             Bench b(name);
+            b.command.bare=true;
             const auto& a=airframe(name);
             Structure frame(a);
             check(a.engine_count==3 && std::abs(a.units[2].point.x)<.01,

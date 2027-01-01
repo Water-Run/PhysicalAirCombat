@@ -25,7 +25,7 @@ void check(bool ok,const std::string& what){if(!ok)throw std::runtime_error(what
 
 Roll fly(const std::string& root,Terrain& ground,const Case& c){
     Mission m;m.aircraft=c.aircraft;m.weather=Weather::clear;m.physics_hz=c.hz;
-    m.assist=c.law>0;m.assist_level=c.law;m.fuel=.5;
+    m.assist=c.law>0;m.assist_level=c.law;m.bare_controls=c.law==3;m.fuel=.5;
     m.airborne=AirStart{};m.airborne->height=c.height;m.airborne->speed=c.speed;
     World w(root+"/data/fdm",ground,m);
     auto& a=w.at(0);

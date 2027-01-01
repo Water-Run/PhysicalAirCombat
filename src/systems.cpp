@@ -267,6 +267,8 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     state_.trim_incidence=-in.elevator_trim*SystemsState::trim_travel;
     pitch_integral_=start.elevator_bias-in.elevator_trim*SystemsState::stabilizer_gain;
     state_.controls.pitch=pitch_integral_;
+    kit_=control_kit(spec_);
+    gain_=control_gain(spec_.id);
     state_.trim=start.elevator_bias;
     for(int i=0;i<spec_.engine_count;i++)state_.engines[i].lever=unit(in.stick.throttle);
     state_.controls.brake = in.parking ? 1 : 0;
@@ -555,15 +557,70 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const double pressure = std::max(state_.hydraulic[0], state_.hydraulic[1]);
     const double actuation = unit((pressure-.14)/.66);
     const double arm = unit(std::sqrt(12200/std::max(12000.,f.qbar_pa)));
-    const double x = norm(in.stick.roll), y = norm(in.stick.pitch), rudder = norm(in.stick.yaw);
+    const double x = norm(in.stick.roll), rudder = norm(in.stick.yaw);
+    double y = norm(in.stick.pitch);
+    const bool airborne = !f.wow && f.tas_mps>48;
+    // Direct control and the two lightest helpers fly the aircraft through
+    // its own linkage, feel unit and computers. The stronger helpers and the
+    // computer pilots are a law of their own on top of the actuators.
+    auto& path=state_.control_path;
+    path={};
+    const bool own=!in.bare && (!in.assist || in.augmentation_law==3 || in.augmentation_law==4);
+    const bool wired=kit_.path==ControlPath::wire;
+    const bool computer=own && airborne && kit_.path!=ControlPath::mechanical && state_.powered && (wired || in.augmentation);
+    const bool harder=in.overrule && kit_.overrule!=Overrule::none;
+    path.computing=computer;
+    path.dead=own && airborne && wired && !state_.powered;
+    path.overruled=harder;
+    a.overrule=harder;
+    if(own && !wired){
+        // The same hand and feel unit on the ground and in the air.
+        grip_+=(y-grip_)*-std::expm1(-fixed_dt/hand_lag_s);
+        y=grip_;
+        path.column=move_column(kit_,gain_,y,f.cas_mps,f.qbar_pa,f.alpha_deg,f.q_rad_s,harder);
+        y=path.column.output;
+    }else grip_=path.column.position=path.column.output=y;
+    const double grip=path.column.position;
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
-    const bool airborne = !f.wow && f.tas_mps>48;
+    bool limit_g=in.limit_g;
+    double max_g=in.max_g,min_g=in.min_g,dt=fixed_dt;
+    bool due=true;
+    if(computer){
+        // The stick asks for a load factor. Its travel ends at the limit of
+        // the computer, or for a CAS without one at the limit load.
+        const bool flaps=kit_.flap_g>0. && a.flaps>.05;
+        limit_g=true;
+        max_g=wired?(harder?kit_.overruled_g:flaps?kit_.flap_g:kit_.most_g):spec_.limit_g;
+        min_g=wired?(flaps?0.:kit_.least_g):-spec_.push_limit();
+        path.most_g=wired?max_g:0.;
+        if(kit_.frame_hz>0.){
+            // A digital computer reads its sensors and moves its outputs
+            // once per cycle, whatever the step of the simulation.
+            frame_clock_-=fixed_dt;
+            due=frame_clock_<=1.e-9;
+            if(due){
+                dt=std::max(1./kit_.frame_hz,fixed_dt);
+                frame_clock_+=dt;
+            }
+        }
+        if(due)demand_-=(demand_-grip)*-std::expm1(-dt/kit_.prefilter_s);
+        y=demand_;
+    }else{frame_clock_=0.;demand_=grip;}
     // Pitch inertia against the moment the air can supply. A large value
     // means a slow answer in pitch.
     const double pitch_scale=f.inertia_kg_m2[1]/
         std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
-    if (in.assist && state_.powered && airborne && (in.augmentation_law==3 || in.augmentation_law==4)) {
+    if (path.dead) {
+        // The servo valves centre without a signal. The stabilizer keeps its
+        // setting. Only the A340 has cables to the rudder.
+        pitch=pitch_integral_;roll=0.;
+        if(spec_.id!="A340-313")yaw=0.;
+        roll_hold_=rudder_compensation_=0.;
+        pedal_coupling_=false;
+    } else if (computer && !due) {
+        pitch=held_[0];roll=held_[1];yaw=held_[2];
+    } else if (!computer && in.assist && state_.powered && airborne && (in.augmentation_law==3 || in.augmentation_law==4)) {
         // Trim only when the pitch control has been released, never treat
         // a banked turn as a demand to level the wings.
         const double neutral=unit(1.-std::abs(y)/.12);
@@ -582,7 +639,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         }
         roll_hold_=rudder_compensation_=0.;
         pedal_coupling_=false;
-    } else if (in.assist && state_.powered && airborne) {
+    } else if (computer || (in.assist && state_.powered && airborne)) {
         const double margin = spec_.critical_aoa_deg-f.alpha_deg;
         // JSBSim's accelerometer measures body-normal specific force in
         // standard g. A local level trajectory does not read exactly 1.000 g.
@@ -595,19 +652,19 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double normal = local_g - curvature - .0001458423*f.east_mps*std::cos(lat);
         const double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
         const double g_span_pos = std::max(1., spec_.limit_g - 1.);
-        const double g_hi = in.limit_g ? std::max(g_base, in.max_g) : spec_.limit_g;
-        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -spec_.push_limit();
+        const double g_hi = limit_g ? std::max(g_base, max_g) : spec_.limit_g;
+        const double g_lo = limit_g ? std::min(g_base, min_g) : -spec_.push_limit();
         const double target_g = y >= 0.
             ? g_base + y * std::max(0., g_hi - g_base)
             : g_base + y * std::max(0., g_base - g_lo);
-        const double y_eff = in.limit_g
+        const double y_eff = limit_g
             ? (y >= 0. ? (target_g - g_base) / g_span_pos : (target_g - g_base) / 3.5)
             : y;
         // An airframe built for small load factors. The level hold and the
         // computer pilots fly the same law as the keyboard, and a bomber
         // needs it as much as an airliner does.
         const bool assisted_transport=spec_.limit_g<4.;
-        const double horizon=assisted_transport?.40:in.limit_g?.135:0.;
+        const double horizon=assisted_transport?.40:limit_g?.135:0.;
         const double predicted=f.nz+horizon*in.nz_rate;
         const double error=std::clamp(target_g-predicted,-5.,6.);
         // Dynamic-pressure-scaled rate damping keeps the inner loop well damped
@@ -636,14 +693,14 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // in the same direction as the tracking error, or when approaching the AoA stop.
         const bool windup = (raw_pitch > .96 && error > 0.) || (raw_pitch < -.96 && error < 0.)
                          || (std::abs(a.pitch - raw_pitch) > .20 && (raw_pitch - a.pitch) * error > 0.)
-                         || (in.limit_g && y >= 0. && error > 0. && f.nz > in.max_g - .05);
+                         || (limit_g && y >= 0. && error > 0. && f.nz > max_g - .05);
         if (actuation>.4 && margin>2. && !windup) {
             // A low thrust line can require more sustained elevator
             // than the old fighter integrator range. Do not consume the
             // remaining column authority, or trim against a manual setting.
             const double integral=assisted_transport?.425:.175;
             const double trim_rate=assisted_transport?.245:.15;
-            pitch_integral_ = std::clamp(pitch_integral_+error*trim_rate*fixed_dt,
+            pitch_integral_ = std::clamp(pitch_integral_+error*trim_rate*dt,
                                         -integral,assisted_transport?integral:.205);
         }
         pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
@@ -665,7 +722,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                             -.135*spec_.span_m*.5*f.r_rad_s/std::max(45.,f.tas_mps);
         const double roll_power=spec_.roll_power;
         const double ff=std::clamp(adverse/roll_power,-.268,.268);
-        rudder_compensation_=approach(rudder_compensation_,commanded*ff,.83);
+        rudder_compensation_=approach(rudder_compensation_,commanded*ff,.83*dt/fixed_dt);
         // The same rate gyro senses an uncommanded bank in a cross-gust.
         // Capture the current bank at neutral stick, not a wings-level
         // attitude. Pilot roll and manual trim both release this loop.
@@ -676,11 +733,20 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad;
             const double bank_rate=f.p_rad_s+std::tan(tilt)*
                 (f.q_rad_s*std::sin(f.roll_deg*rad)+f.r_rad_s*std::cos(f.roll_deg*rad));
-            roll_hold_=std::clamp(roll_hold_-hold*bank_rate*1.06*fixed_dt,-.214,.214);
-        } else roll_hold_=approach(roll_hold_,0.,.088);
+            roll_hold_=std::clamp(roll_hold_-hold*bank_rate*1.06*dt,-.214,.214);
+        } else roll_hold_=approach(roll_hold_,0.,.088*dt/fixed_dt);
         // The damper opposes roll that nobody asked for. Against a held
         // stick it would take back part of the commanded aileron.
         roll = x*arm - (.115*damp_q)*(1.-std::abs(x))*f.p_rad_s+rudder_compensation_+roll_hold_;
+        if(computer && !wired){
+            // The CAS adds to the linkage through a series servo of limited
+            // stroke. The slow trim of the linkage itself has full travel.
+            const double base=path.column.output+pitch_integral_;
+            pitch=base+std::clamp(pitch-base,-kit_.authority,kit_.authority);
+            roll=x+std::clamp(roll-x,-kit_.authority,kit_.authority);
+            yaw=rudder+std::clamp(yaw-rudder,-kit_.authority,kit_.authority);
+        }
+        if(computer)held_={pitch,roll,yaw};
     } else {
         // Keep the trim that was established at handover. Switching to
         // stick/gyro must not introduce a spurious nose-down transient.
@@ -691,6 +757,11 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             // Dampen rapid rotation while the main gear still carries weight.
             pitch -= .78*f.q_rad_s;
         }
+    }
+    if(own && kit_.damped && in.augmentation && state_.powered && in.augmentation_law!=4){
+        // Rate gyros of the pitch and yaw dampers, with their small servos.
+        pitch-=std::clamp(.29*f.q_rad_s,-.1,.1);
+        yaw-=std::clamp(.22*f.r_rad_s,-.1,.1);
     }
     // Separate manual trim at the inceptor from automatic stability
     // augmentation and from the actual hydraulic surface response.
@@ -707,7 +778,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     state_.trim_hat={norm(hat.x),norm(hat.y),norm(hat.z)};
     const Vec trim{setting.x*.192,setting.y*.38,setting.z*.25};
     const bool adjustable=spec_.id=="B737-800";
-    state_.column={norm(x+trim.x),norm(y+(adjustable?0.:trim.y)),norm(rudder+trim.z)};
+    state_.column={norm(x+trim.x),norm(grip+(adjustable?0.:trim.y)),norm(rudder+trim.z)};
     if(adjustable){
         const double target=-setting.y*SystemsState::trim_travel;
         const double drive=state_.powered?unit((state_.bus_volts-16.)/12.):0.;

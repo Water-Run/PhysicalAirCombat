@@ -15,8 +15,8 @@ func _draw()->void:
 func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
     t=C.UI.text(t)
     var font:=C.font(weight)
-    var room:=77. if at.x<80. else 45. if at.x<140. else 56.
-    if at.y<30.:px=clampi(floori(px*room/maxf(1.,font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)),10,px)
+    var room:=82. if at.y>165. else 77. if at.x<80. else 45. if at.x<140. else 56.
+    if at.y<30. or at.y>165.:px=clampi(floori(px*room/maxf(1.,font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)),9 if at.y>165. else 10,px)
     var width:=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     draw_string(font,at-Vector2(width*.5*align,0.),t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
@@ -47,6 +47,13 @@ func _gauge(v:Vector2)->void:
     var rudder:=center_+Vector2(49.*p.surfaces[3],62)
     _line(rudder-Vector2(0,5),rudder+Vector2(0,5),C.INK,2.)
     draw_circle(center_+Vector2(49.*state.axes[2],62.),3.2,C.PALE)
+    # Force on the grip, or the computer that stands between it and the tail.
+    var path:Dictionary=state.get("controlPath",{})
+    if not path.is_empty():
+        var wired:bool=path.mostG>0.
+        var amount:=" %.1f G"%path.mostG if wired else " %d N"%roundi(absf(path.force))
+        var label:String=C.UI.text("电传断电") if path.dead else C.UI.text("超越" if path.overruled else "电传" if wired else "杆力")+amount
+        _text(label,v+Vector2(145.,171.),12,C.WARN if path.dead or path.overruled or path.yielded else C.MUTED,1)
     _text("THR",v+Vector2(155.,63.),14,C.MUTED)
     _text("%3d%%"%roundi(state.throttle*100.),v+Vector2(145.,87.),18,C.INK)
     var parked:bool=state.get("parking",false)

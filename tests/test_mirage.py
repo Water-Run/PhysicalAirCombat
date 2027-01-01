@@ -19,7 +19,7 @@ SHELL=json.loads((DATA/f"shells/{KEY}.json").read_text("utf8"))
 MODEL=FLEET[KEY]
 LEGS=json.loads((DATA/f"gear/{KEY}.json").read_text("utf8"))["legs"]
 PLAN=dict(aircraft=KEY,scenario=0,weather=0,physicsHz=480,runway=2,fuel=.75,
-          assist=False,assistLevel=0,seed=2046,loadout=3)
+          assist=False,assistLevel=0,bareControls=True,seed=2046,loadout=3)
 APPROACH=dict(sandbox=1,testPitch=3.6,testBank=0.,testSpeed=96.,testSink=.4,testGear=True,testHeight=4.06)
 
 

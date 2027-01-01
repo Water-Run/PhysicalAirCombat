@@ -6,7 +6,6 @@
 
 | 谁 | 在做什么 | 占用的文件 | 新需求编号 |
 | --- | --- | --- | --- |
-| Claude | 直接操纵、电传与超越控制 | `src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp`、`src/dynamics.cpp`、`src/sections.cpp` 及对应头文件，`tools/aircraft.py` 和它生成的全部文件，`native/input.gd`、`native/hardware.gd`、`native/axis_widget.gd`、`server/room.py`，`tests/control_feel.cpp` | U1234 至 U1239 |
 | Claude | 蒙皮检查收尾（U1190、U1231、U1232） | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及全部烘焙出来的机体文件 | 沿用 |
 | Claude | 树林明暗与闪动（U1222） | `native/atmosphere.gd`、`native/terrain.gd`、`native/shaders/canopy.gdshaderinc`、`native/shaders/ground.gdshader` | 沿用 |
 | Claude | 机场补全与三期扩图（U1188、U1219 至 U1221），含 `wip/airfields`、`wip/road-tiers` | `data/terrain/`、`data/city/`、`data/airfields.json`、`data/` 里的道路、桥梁、地标与水体文件，以及生成它们的脚本、航图 | 沿用 |
@@ -95,7 +94,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 - 入水受力仍按静水面。`src/hydrodynamics.cpp` 的 `interact_water` 应接 `include/aircombat/water.hpp` 的波面，用 A320 约 14 m/s 迫降对照。737 收轮 1.07 m/s 触水会失去前轮并扎入，不合理。
 
 **飞控与动力**
-- 直接操纵在 300 m/s 拉三成杆，歼‑10A 和空油歼‑12 会折断，达 13 至 16 g。先查 `src/sections.cpp` 的 `Hinge::drive`：舵机速率、铰链力矩、限制载荷。不加隐藏保护。
+- 机载操纵系统（U1234 至 U1236）还缺：脚蹬力、横向传动比、余度通道与降级控制律、幻影带挂载时 5.5 g 的止挡、737 液压全失后的人工操纵。来源与拟合见[机载操纵系统](flight-controls.md)。
 - 阵风中 737 翼尖起伏约 20 毫米，先核对 `src/flex.cpp` 的机翼刚度。追踪视角约每 9 秒跳 0.6 像素，疑为 `native/geo.gd` 换局部原点时相机滞后量没有转换。
 - 平尾弯曲与 `src/structure.cpp` 的 `distribute_air` 用两套载荷，B‑52 拉杆时相差约 26 毫米，应统一。
 - 推力偏差：J85‑21 军推低 27%，NK‑25 高 19%，F124 低 17%，R‑11F 加力低 27%，R‑25 低 17%，CFM56 在 7% 推力时高 21%。没有自动油门。
@@ -123,7 +122,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 
 ## 2026‑12‑31 主线收束
 
-先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1233。
+先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1236。
 
 - GitHub 只保留 main。开发分支留在本机，验收并跑完整测试后合入，随即删除。提交署名统一为 Claude。
 - F‑20 新机尾没有合入。`damage` 测试的前提不成立，根源是方向舵高度有一处破口没有反映到受力占比。查清前不改测试。
