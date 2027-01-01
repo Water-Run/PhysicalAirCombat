@@ -29,9 +29,9 @@ const DATA:={
     },
     "F-20": {
         "path": "res://reference_aircraft/F-20.webp",
-        "caption": "诺斯罗普 F-20 虎鲨原型机。",
-        "caption_en": "Northrop F-20 Tigershark prototype in flight.",
-        "caption_tw": "諾斯羅普 F-20 虎鯊原型機。",
+        "caption": "飞行中的 F‑20 虎鲨原型机，后机身可见编号 82‑0062。侧面进气口在座舱后下方，机尾只有一具喷管。",
+        "caption_en": "F-20 prototype 82-0062 in flight. The side intake sits below and behind the cockpit. A single nozzle is visible at the tail.",
+        "caption_tw": "飛行中的 F‑20 虎鯊原型機，後機身可見編號 82‑0062。側面進氣口在座艙後下方，機尾只有一具噴管。",
         "credit": "U.S. Air Force",
         "license": "Public domain (US)",
         "source": "https://commons.wikimedia.org/wiki/File:F-20_flying.jpg",

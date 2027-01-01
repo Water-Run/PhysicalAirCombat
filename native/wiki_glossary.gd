@@ -8,6 +8,12 @@ const SOURCES:={
     "ng":[["波音 · 新一代 737","https://www.boeing.cn/productsandservices/737ng/"],
         ["Boeing · 737 MAX (2011)","https://boeing.mediaroom.com/2011-08-30-Boeing-Introduces-737-MAX-With-Launch-of-New-Aircraft-Family"]],
     "cfm":[BOOKS.cfm],
+    "glint":[BOOKS.glint],"cid":[BOOKS.cid],"mk":[BOOKS.mk],
+    "trident":[["BAE Systems · Trident","https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident"]],
+    "easa":[["EASA · A340","https://www.easa.europa.eu/en/downloads/19823/en#page=26"]],
+    "aim":[["USAF · AIM-9","https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/"]],
+    "sparrow":[["USAF · AIM-7","https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/"]],
+    "idf":[["AIDC · IDF","https://www.aidc.com.tw/tw/military/idf"]],
     "first":[["Boeing · 737-800 (1997)","https://boeing.mediaroom.com/1997-07-31-Longest-Boeing-737-Makes-First-Flight"],
         ["Boeing · Hapag-Lloyd (1998)","https://boeing.mediaroom.com/1998-04-23-First-Boeing-Next-Generation-737-800-Goes-To-Hapag-Lloyd"]],
     "bcf":[["Boeing · 737-800BCF (2018)","https://boeing.mediaroom.com/2018-04-19-Boeing-Delivers-First-737-800-Boeing-Converted-Freighter"]],
@@ -24,6 +30,84 @@ const SOURCES:={
     "instruments":[BOOKS.instruments],"brake":[BOOKS.brake],"local":[]}
 # Chinese term, English term, heading, Chinese and English notes, reference key.
 const TERMS:=[
+    ["压差阻力","pressure","压差阻力",
+        "气流绕过张开的板面后，前后表面的压力分布不同。把各处压力产生的力投影到来流方向，就能看出减速板对总阻力的贡献。",
+        "The pressure pattern differs on opposite faces of an open panel. Resolving those forces along the flow gives the pressure contribution to drag.","aero",["airbrake"]],
+    ["动量","momentum","动量",
+        "动量是带方向的量。推力取决于每秒流过发动机的空气质量、进出口速度差和出口压力条件。只知道尾气速度无法确定推力。",
+        "Momentum has a direction. Thrust depends on the rate of mass flow, the change in velocity and the pressure at the exit. Exhaust speed alone is insufficient.","systems",["thrust"]],
+    ["回波","echo","回波",
+        "天线收到的是散射后返回的一小部分能量。脉冲走完了去程和回程，因此用传播速度乘以往返时间后还要除以二，才得到单程距离。",
+        "An echo is a small fraction of the transmitted energy scattered back to the antenna. Pulse travel time covers both legs, so one-way distance is half the travel time multiplied by propagation speed.","radar",["radar","track","weatherRadar"]],
+    ["BVR","BVR","BVR / ACM",
+        "BVR 指超视距空中对抗，ACM 指空战机动。手册列出的初始间隔是各个游戏场景的设置，现实中的目视距离还取决于能见度、背景和目标大小。",
+        "BVR stands for beyond visual range. ACM means air combat manoeuvring. Initial separations are scenario settings. Visibility, background and apparent size all influence visual contact.","local",["airExercises"]],
+    ["散射","scattering","散射",
+        "降水粒子把入射波的一部分能量分向不同方向。只有回到天线的那部分构成回波。粒子的种类、数量和尺寸都会改变接收强度。",
+        "Precipitation scatters incoming energy in many directions. Only part returns to the receiver. Particle type, number and size all affect the echo.","radar",["weatherRadar"]],
+    ["人椅分离","separation","人椅分离",
+        "座椅刚离开导轨时，人还随椅运动。人椅分离标志着乘员与座椅开始各自运动。分离时刻与主伞完全张开的时刻需要单独记录。",
+        "The occupant initially moves with the seat after rail exit. At separation their paths diverge. Separation time and full main-canopy inflation time are different observations.","seat",["escape"]],
+    ["受迫","impaired","模拟乘员状态",
+        "“受迫”是手册对操纵能力受限状态的统称。受伤、供氧不足或加速度都可能带来这种表现，还需对照各项读数判断原因。",
+        "The simulator groups several forms of impairment under one condition. Injury, oxygen supply and acceleration can affect performance in different ways.","local",["crew"]],
+    ["过载","acceleration","过载方向",
+        "过载通常用标准重力加速度 g 的倍数表达。同一个数值若沿身体不同方向作用，或持续时间不同，模拟响应也会不同。",
+        "Acceleration is often expressed in multiples of standard gravity. The direction relative to the body and the duration matter alongside the numerical value.","aero",["gforce","load"]],
+    ["侧向力","lateral force","轮胎侧向力",
+        "前轮实际滚动方向与轮胎指向存在小角度时，接地橡胶会变形，产生侧向力。地面湿滑或前轮减载后，同一转向角产生的力也会改变。",
+        "A small difference between wheel heading and travel direction deforms the contact patch and generates side force. Water and wheel load change the response.","brake",["nosegear"]],
+    ["亮带","sunglint","海面耀斑",
+        "亮带随观察者移动。亮点来自方向恰好合适的小波面，照片中一条亮带无法单独确定水面上某个物体的位置。",
+        "Sun glitter moves with the observer. Individual bright points are reflections from suitably oriented wave facets, which complicates interpretation of surface features in photographs.","glint",["sun"]],
+    ["可燃物","fuel","燃油与火焰",
+        "燃油泄漏、形成可燃混合物和点燃发生在不同阶段。试验照片就算记录了火焰，也不能单凭画面倒推出泄漏起点和燃油流量。",
+        "Leakage, formation of a combustible mixture and ignition are distinct stages. A photograph of a flame cannot establish the leak’s origin or flow rate by itself.","cid",["fire"]],
+    ["母线","bus","配电母线",
+        "多台设备可以共用同一段配电线路。断开母线可能同时影响几台仪表，单独切断一条支路只影响那条支路上的负载。",
+        "An electrical bus distributes power to several circuits. A bus interruption can affect several instruments at once. A branch interruption affects the loads on that branch.","systems",["electric"]],
+    ["机械扫描","mechanical","机械扫描与电子扫描",
+        "机械扫描用支架带动天线改变指向。电子扫描可以在阵面保持不动时改变波束方向。两者的区别无法仅靠座舱屏幕上的扫描线来判断。",
+        "Mechanical scanning moves the antenna on its mount. An electronically scanned beam can move with a stationary array. A line on a cockpit display alone cannot identify the mechanism.","local",["sensor-F-15C"]],
+    ["导轨","rails","座椅导轨",
+        "导轨固定在机体上。座椅相对于机舱的离轨速度要与飞机自身的运动合起来，才能描述座椅相对于地面的运动。",
+        "Rails are fixed to the airframe. Motion relative to the ground combines the seat’s travel along the rails with the motion of the aircraft itself.","seat",["seat-J-8I","seat-F-CK-1A","seat-F-20"]],
+    ["Mk12","Mk12","Mk12",
+        "马丁贝克将经国号列为 Mk12 系列的用户。系列名可以核实，具体编号、装机角度和模拟试验条件仍须分别说明。",
+        "Martin-Baker identifies the F-CK-1 as a Mk12 user. A family name does not determine an individual installation angle or a simulator test condition.","mk",["seat-F-CK-1A"]],
+    ["顶盖","hatch","独立顶盖",
+        "多人座舱上方未必有一整片可以打开的舱盖。这里说的是某一座位上方局部的离机通道，不能据此推定相邻座位的离机方向。",
+        "A hatch can provide a local opening above one station in a multi-crew aircraft. Adjacent crew positions may have different escape paths.","local",["seat-B-52H","seat-H-6N"]],
+    ["CFM56-5C","CFM56-5C","CFM56-5C",
+        "空客 A340‑313 的合格证资料列出多种 CFM56‑5C4 组合。只看到发动机短舱，很难分清具体子型号。737 NG 的 CFM56‑7B 属于另一条装机分支。",
+        "The A340-313 type certificate lists several CFM56-5C4 configurations. A nacelle photograph rarely identifies the complete suffix. The 737 NG uses a separate -7B branch.","easa",["engine-CFM56-5C4"]],
+    ["响尾蛇","Sidewinder","AIM-9",
+        "美国空军将 L 型的交付起点记为 1977 年，M 型则为 1983 年。资料中的字母用来区分改型，另一个 P 分支还使用数字区分内部升级。",
+        "USAF records date initial L deliveries to 1977 and M deliveries to 1983. Letters distinguish versions, and the separate P branch also used numerical suffixes.","aim",["store-3","store-31"]],
+    ["半主动","semi-active","半主动雷达",
+        "“半主动”说的是发射与接收设备的分工。这里用于区分麻雀和后来的 AMRAAM 两条技术路线。模拟展品采用的简化规则另列在参数说明中。",
+        "Semi-active describes the division between a transmitter and a receiver. This distinction separates the Sparrow and AMRAAM families. The exhibit uses a simplified model.","sparrow",["store-6"]],
+    ["经国号","IDF","IDF",
+        "IDF 在经国号资料中指 Indigenous Defense Fighter，即自主防御战机。单座 A1 和双座 B1 原型机分别于 1989 年 5 月和 1990 年 7 月首飞。",
+        "In this context IDF means Indigenous Defense Fighter. The single-seat A1 and two-seat B1 prototypes first flew in May 1989 and July 1990 respectively.","idf",["store-30","store-29"]],
+    ["系统","system","系统与单件",
+        "一套地面防空系统包含多种设备。手册单件展品只代表其中一个对象，展品的尺寸和质量不能拿来描述整套设备。",
+        "An air defence system includes several kinds of equipment. Measurements of one exhibit describe that object alone. They cannot stand in for the whole system.","local",["store-32","store-33","store-34"]],
+    ["回放","replay","回放记录",
+        "回放从飞行记录中读取每个时刻的位置与状态。画面上是否挂着训练吊舱，并不决定回放能否工作。",
+        "The replay reads time-stamped positions and states from the flight record. Its operation is independent of the presence of a training pod.","local",["store-8"]],
+    ["安翔计划","programme","IDF",
+        "汉翔的研制记录把单座原型机称作 A1，双座原型机称作 B1。原型机编号和后来生产型的 A、B 后缀需要分开读。",
+        "AIDC records identify A1 and B1 as the single-seat and two-seat prototypes. Those prototype codes differ from the later A and B production suffixes.","idf",["F-CK-1A"]],
+    ["A340-313","A340-313","A340-313",
+        "A340‑300 是机族中的一个系列，‑313 进一步标明具体改型。1993 年汉莎开始运营 A340，不能把机队开始运营的年份直接当作每一种改型的取证年份。",
+        "The A340-300 is a series and the -313 is a particular variant within it. Lufthansa began A340 operations in 1993. Certification dates still need to be checked for each variant.","easa",["A340-313"]],
+    ["歼-7E","J-7E","歼-7E / J-7E",
+        "中国航空工业的研制回顾将歼‑7E 的首飞记为 1990 年 5 月 18 日。歼‑7G 保留了 E 型的机翼布局，后续的接装报道记录的是另一个批次。",
+        "The J-7E first flew on 18 May 1990. The J-7G inherited its wing layout. Later delivery reports concern a different variant.","delta",["J-7G"]],
+    ["自动着陆","automatic landing","自动着陆",
+        "三叉戟家族曾采用史密斯公司的 Autoland 系统。厂史对不同改型分别列出装备，不能把某一批次的自动着陆能力套用到每一架 1E。",
+        "The Trident family used the Smiths Autoland system. The manufacturer’s history distinguishes individual variants. This family history alone cannot establish the fit on a particular 1E.","trident",["Trident-1E"]],
     ["（NG）","(NG)","737 NG",
         "NG 是 Next-Generation 的缩写。“新一代 737”是波音在 20 世纪 90 年代推广这一系列时用的名称。737-800 属于这一代。2011 年波音另行公布了后继系列 737 MAX，常见的 737 MAX 8 和 737-800 分属两代。",
         "NG stands for Next-Generation, Boeing’s marketing name for this 737 family in the 1990s. Boeing announced its successor, the 737 MAX, in 2011. The 737-800 and the 737 MAX 8 belong to different generations.","ng"],
@@ -216,6 +300,9 @@ static func terms(code:String,lang:String)->Array[Dictionary]:
     var result:Array[Dictionary]=[]
     var chinese:=lang.begins_with("zh")
     for row in TERMS:
+        if row.size()>6 and code not in row[6]:continue
+        if row[0]=="对转" and code not in ["An-22","engine-NK12MA"]:continue
+        if row[0]=="三角翼" and code in ["J-7G","Su-15TM"]:continue
         if code=="B737-800" and row[5] not in ["ng","cfm","first","bcf"]:continue
         if row[5] in ["first","cfm","bcf"] and code!="B737-800":continue
         if row[0]=="航迹" and code not in ["radar","track","weatherRadar"] and not code.begins_with("sensor-"):continue
@@ -224,6 +311,6 @@ static func terms(code:String,lang:String)->Array[Dictionary]:
         if row[0]=="离轨" and not code.begins_with("seat-"):continue
         if row[0]=="北约" and code not in ["store-11","store-12"]:continue
         var term:String=SCRIPT.convert(row[0],lang) if chinese else row[1]
-        var title:String=SCRIPT.convert(row[2],lang) if chinese else row[2] if row[5] in ["ng","cfm","first","bcf"] else term.left(1).to_upper()+term.substr(1)
+        var title:String=SCRIPT.convert(row[2],lang) if chinese else row[2] if row[5] in ["ng","cfm","first","bcf","aim","easa","idf"] else term.left(1).to_upper()+term.substr(1)
         result.append({"match_text":term,"title":title,"cn":row[3],"en":row[4],"sources":SOURCES[row[5]]})
     return result

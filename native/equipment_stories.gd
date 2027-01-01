@@ -97,7 +97,7 @@ const ITEMS:={
         ["1982 年，虎鲨原型机开始试飞。飞机最终没有批量生产，‑100 这条分支因而与少数几架原型机紧密相连。F404 的其他型号则继续在作战飞机和高级教练机上使用。","Flight trials of the Tigershark began in 1982. The aircraft never entered production, so the -100 remained closely associated with a handful of prototypes. Other members of the F404 family found long careers in fighters and advanced trainers."],
         "GE Aerospace · F404"],
     "engine-F100-PW-220":[
-        ["F100 是普惠为美国空军战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型广为人知的一项改进是数字电子控制，它改变了发动机如何响应飞行员的油门动作。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
+        ["F100 是普惠为美国空军战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型引入数字电子控制，协调油门改变时的供油量和喷口面积。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
         ["机体与发动机并行研制","Developing the Eagle and its engine"],
         ["早期 F‑15 采用 F100‑PW‑100。在试飞和服役中，发动机需要经历从低功率到高推力的反复变化。如何让不同转速的压气机平稳过渡，与最大推力同样影响实际使用。","Early Eagles used the F100-PW-100. Repeated changes between low and high power in trials and service highlighted the importance of smooth transitions between operating points as well as peak thrust."],
         ["电子控制进入机队","Digital control enters service"],
@@ -155,7 +155,7 @@ const ITEMS:={
     "engine-M53P2":[
         ["M53‑P2 是幻影 2000 后期型号采用的单轴加力涡扇。压气机和涡轮共用一条主轴，低压和高压部分之间没有两套独立的转速。机身两侧的进气道在发动机前汇合，整架飞机依靠这一台发动机提供推力。","The M53-P2 is the single-spool afterburning turbofan used in later Mirage 2000s. Compressor and turbine stages share a main shaft, so there are no independent low- and high-pressure spool speeds. Both side intakes feed this one engine."],
         ["从阿塔到 M53","After the Atar"],
-        ["早期幻影战斗机以阿塔涡喷为主。斯奈克玛为下一代高速飞机研制 M53 时引入了外涵气流，仍保留相对简洁的单轴构造。幻影 2000 的研制为这台发动机提供了长期的装机平台。","Earlier Mirages largely used Atar turbojets. With the M53, Snecma introduced a bypass stream while retaining a relatively simple single-spool design. The Mirage 2000 became its long-term home."],
+        ["早期幻影战斗机以阿塔涡喷为主。斯奈克玛为幻影 2000 研制 M53 时增加了外涵气流，仍保留单轴构造。幻影 2000 的研制为这台发动机提供了长期的装机平台。","Earlier Mirages largely used Atar turbojets. With the M53, Snecma introduced a bypass stream while retaining a relatively simple single-spool design. The Mirage 2000 became its long-term home."],
         ["改型与装机","Variants in service"],
         ["早期生产的幻影 2000 曾使用 M53‑5，之后发展的 P2 型广泛用于后续批次。幻影 2000‑5 的主要变化集中在座舱和航电，发动机也延续了这条发展路线。","Early production Mirage 2000s used the M53-5. The P2 became widespread on later batches. When the 2000-5 brought extensive cockpit and avionics changes it retained this established engine family."],
         "Safran · M53 / Mirage 2000-5"],
@@ -211,14 +211,14 @@ const ITEMS:={
     "engine-D30KP2":[
         ["D‑30KP‑2 是双转子涡扇，轰‑6 后期改型采用这一动力家族。两台发动机位于翼根附近，进气口的尺寸和机翼与机身相接处的外形都受到发动机直径影响。","The D-30KP-2 is a two-spool turbofan from the family used on later H-6 variants. The engines lie close to the wing roots, where engine diameter influences the size of each intake and the wing-to-fuselage junction."],
         ["运输机上的起点","Transport origins"],
-        ["D‑30 系列有多个民航和运输用途的分支。KP 型广为人知的装机对象是四发的伊尔‑76 运输机，发动机装在翼下吊舱内。它与三发图‑154M 使用的 KU‑154 分支有共同的家族渊源。","The D-30 family has several airline and transport branches. The KP became familiar in four underwing pods on the Il-76 transport. It shares its ancestry with the KU-154 branch installed on the Tu-154M."],
+        ["D‑30 系列有多个民航和运输用途的分支。伊尔‑76 运输机把四台 KP 型发动机分别装在翼下吊舱内。它与三发图‑154M 使用的 KU‑154 分支有共同的家族渊源。","The D-30 family has several airline and transport branches. The KP became familiar in four underwing pods on the Il-76 transport. It shares its ancestry with the KU-154 branch installed on the Tu-154M."],
         ["翼根内的涡扇","Turbofans in the wing roots"],
         ["早期轰‑6 使用涡喷，后期型号的换发涉及进气口、发动机舱和机体系统。公开资料能支持动力家族和外部布局的判断，具体批次的控制规律和附件配置仍有不确定性。","Early H-6s used turbojets. The later change affected inlets, engine bays and airframe systems. Public evidence identifies the engine family and general arrangement more clearly than the controls and accessories fitted to any one production batch."],
         "ОДК · Д-30КП / 航空工业公开资料"],
     "store-10":[
         ["AIM‑9B 是早期量产的“响尾蛇”。它把红外探测装置装在小直径弹体前端，成为许多国家最先接触的空对空导弹之一。此后几十年，不同改型继续沿用 AIM‑9 的家族编号。","The AIM-9B was an early production Sidewinder. Its compact infrared seeker made it one of the first air-to-air missiles encountered by many air forces. The AIM-9 designation survived through decades of subsequent variants."],
         ["来自海军试验场","Origins in naval research"],
-        ["响尾蛇项目起源于美国海军在加州中国湖开展的研究。早期型号在 20 世纪 50 年代进入使用，之后美国空军也采用了这一系列。到美军统一编号时，AIM‑9 成为沿用至今的家族名称。","The Sidewinder originated in US Navy research at China Lake, California. Early versions entered service in the 1950s and were also adopted by the US Air Force. A unified designation system gave the family its familiar AIM-9 name."],
+        ["响尾蛇项目起源于美国海军在加州中国湖开展的研究。早期型号在 20 世纪 50 年代进入使用，之后美国空军也采用了这一系列。美军统一装备编号后，这个系列采用 AIM‑9 编号。","The Sidewinder originated in US Navy research at China Lake, California. Early versions entered service in the 1950s and were also adopted by the US Air Force. A unified designation system gave the family its familiar AIM-9 name."],
         ["1958 年的台海","The Taiwan Strait in 1958"],
         ["早期响尾蛇在 1958 年的台海空战中受到关注。史密森学会对苏联 K‑13 的馆藏说明也追溯到这一时期，这段交集把两种不同编号的展品联系起来。","Early Sidewinders drew attention in the Taiwan Strait in 1958. The Smithsonian traces the history of the Soviet K-13 to the same events, linking two museum exhibits with very different designations."],
         "National Museum of the USAF · AIM-9 / Smithsonian NASM A19930363000"],
@@ -335,7 +335,7 @@ const ITEMS:={
         ["有些公开资料写作 AIM‑9P‑4，有些连写为 AIM‑9P4。检索时，两种写法指向同一件展品。具体飞机能选择的装备仍以该机型的装配表为准。","Records use both AIM-9P-4 and AIM-9P4. The two spellings identify the same exhibit. Aircraft in the simulator use their individual equipment lists."],
         "USAF · AIM-9 / IDF"],
     "store-35":[
-        ["MICA 是法国为幻影 2000‑5 等战斗机研制的空对空导弹家族，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
+        ["法国的 MICA 空对空导弹用于幻影 2000‑5 等战斗机，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
         ["幻影 2000 的改进","Modernising the Mirage 2000"],
         ["法国在发展幻影 2000‑5 时更新了机载雷达、显示设备和挂载组合。MICA 与这批飞机同期进入机队，后来又扩展到阵风等飞机。","Development of the Mirage 2000-5 brought changes to radar, displays and aircraft stores. MICA entered service with this generation and was subsequently adopted on aircraft including the Rafale."],
         ["展品对应的批次","The exhibit"],
@@ -358,7 +358,7 @@ const ITEMS:={
     "store-33":[
         ["爱国者是美国研制的地面防空系统。PAC‑2 是这一系统发展过程中的一个阶段，MIM‑104C 则是相应的一种拦截弹编号。资料中常把整个系统的名称和具体展品的名称放在一起。","Patriot is a US ground-based air defence system. PAC-2 marks a stage in its development and MIM-104C identifies one corresponding interceptor. Historical accounts often use the system name alongside individual equipment designations."],
         ["海湾战争时期","The Gulf War period"],
-        ["爱国者在冷战后期进入部队，1991 年海湾战争让这一名称广为人知。此后的改进计划既涉及地面设备，也涉及不同的拦截弹型号。","Patriot entered service late in the Cold War. The Gulf War of 1991 brought the name to a wider public. Subsequent changes involved ground equipment as well as several interceptor types."],
+        ["爱国者在冷战后期进入部队，1991 年海湾战争期间曾投入使用。此后的改进计划既涉及地面设备，也涉及不同的拦截弹型号。","Patriot entered service late in the Cold War. The Gulf War of 1991 brought the name to a wider public. Subsequent changes involved ground equipment as well as several interceptor types."],
         ["型号与范围","Identification and scope"],
         ["后来的 PAC‑3 采用另一代拦截弹。本页保留 PAC‑2 时期的外形，模拟器把它作为损伤试验对象，没有重现整套地面系统。","The later PAC-3 uses a different interceptor family. This exhibit retains a PAC-2-era shape for simulator damage tests without modelling the complete ground system."],
         "US Army Redstone Arsenal · Patriot"],

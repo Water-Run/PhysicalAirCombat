@@ -68,8 +68,8 @@ const FORM:={
         "南昌的殲‑12 是一次把戰斗機盡量做輕、做小的試驗。研制團隊希望降低對長跑道和地面保障的依賴，因而選擇單臺渦噴發動機和簡單的機頭進氣布局。飛行試驗暴露出高速氣動問題，改進型重新設計了部分外形。它停留在原型機階段，留存飛機記錄了這條不同于殲‑7 的設計路線。",
         "Nanchang’s J-12 explored how small and light a jet fighter could be. A single turbojet and a simple nose intake suited a brief that emphasised short runways and modest ground support. Flight tests revealed high-speed aerodynamic problems and the later prototypes were reshaped. The programme ended before series production."],
     "Trident-1E":[
-        "三叉戟最初为英国欧洲航空的中短程航线研制。三台发动机集中在机尾，机翼下方因此能留给增升装置。1E 是面向出口的改型，调整了座位和燃油容量。三叉戟也是最早把自动着陆用于定期客运的一批机型，这与英国机场常遇低能见度天气的运营需求密切相关。",
-        "三叉戟最初為英國歐洲航空的中短程航線研制。三臺發動機集中在機尾，機翼下方因此能留給增升裝置。1E 是面向出口的改型，調整了座位和燃油容量。三叉戟也是最早把自動著陸用于定期客運的一批機型，這與英國機場常遇低能見度天氣的運營需求密切相關。",
+        "三叉戟最初为英国欧洲航空的中短程航线研制。三台发动机集中在机尾，机翼下方因此能留给增升装置。1E 是面向出口的改型，调整了座位和燃油容量。英国机场常有浓雾，航空公司希望能在低能见度下维持航班。三叉戟系列因此很早就把自动着陆系统用于定期客运。",
+        "三叉戟最初為英國歐洲航空的中短程航線研制。三臺發動機集中在機尾，機翼下方因此能留給增升裝置。1E 是面向出口的改型，調整了座位和燃油容量。英國機場常有濃霧，航空公司希望能在低能見度下維持航班。三叉戟系列因此很早就把自動著陸系統用於定期客運。",
         "The Trident was designed for British European Airways’ short and medium routes. Three rear engines left the wing free for high-lift devices. The export 1E revised cabin and fuel capacity. The family was also an early adopter of automatic landing in scheduled passenger service, an important development for operations in British fog."],
     "Tu-154":[
         "图‑154 是苏联为替换多种中程客机而研制的三发喷气客机。后置发动机使进气口远离地面，多轮主起落架把重量分散到较大的接地面积上。M 型换装 D‑30KU‑154 系列发动机，并调整了机身后段和机翼增升装置，以改善航线运营中的油耗和噪声表现。",
