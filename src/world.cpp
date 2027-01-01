@@ -1569,6 +1569,10 @@ std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,doub
 constexpr double pressure_hz=1440.;
 constexpr double approach_hz=.5*pressure_hz;
 constexpr double surface_travel_m=.31;
+// Whether a surface comes close enough to need shorter intervals is judged
+// over the same time at every step rate. Judged over the step itself, a
+// landing was resolved at 120 Hz and passed over at 240 Hz.
+constexpr double look_ahead_s=1./120.;
 double encounter_rate(const AircraftSlot& a,const AircraftSlot& b,double dt,bool* approaching=nullptr){
     if(a.end==End::shattered || b.end==End::shattered)return 0;
     const auto gap=Vec::between(a.geo(),b.geo());
@@ -2158,7 +2162,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
             const auto& f=item->flight;
             const auto& spec=item->spec;
             const double extent=.5*std::max(spec.span_m,spec.length_m);
-            const double travel=duration*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
+            const double travel=std::max(duration,look_ahead_s)*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
             const bool crossing=travel>.125*spec.reference_compression_m &&
                 f.agl_m+lowest_tyre(spec,item->frame())<=travel+spec.reference_compression_m;
             if(crossing || f.strut_overload())
@@ -2175,12 +2179,13 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
             const double radius=.5*std::hypot(item->spec.length_m,item->spec.span_m);
             const auto body=Motion::flight(item->flight);
             const double rotation=body.omega.length()*radius;
-            const double travel=duration*(body.velocity.length()+rotation);
-            const double descent=duration*(rotation-body.velocity.y);
+            const double ahead=std::max(duration,look_ahead_s);
+            const double travel=ahead*(body.velocity.length()+rotation);
+            const double descent=ahead*(rotation-body.velocity.y);
             if(item->flight.agl_m<=radius+travel &&
                (travel>surface_travel_m || descent>.125*item->spec.reference_compression_m)){
-                const double samples=Floor::sample(ground,item->geo()).water?
-                    travel/surface_travel_m:duration*pressure_hz;
+                const double samples=duration*(Floor::sample(ground,item->geo()).water?
+                    travel/(ahead*surface_travel_m):pressure_hz);
                 intervals=std::max(intervals,std::clamp(int(std::ceil(samples-1.e-9)),1,24));
             }
         }

@@ -133,6 +133,26 @@ std::vector<Case> cases(){
         char name[40];std::snprintf(name,sizeof name,"graze_%g",gap);
         add({name,.4,3,[=]{return crossing("F-15C","J-12",1250.,230.,276.,gap,.05+1./1440.);}});
     }
+    // Wing tip along wing tip, pressed 2 mm into each other. One slides past.
+    for(double slip:{8.,30.}){
+        char name[40];std::snprintf(name,sizeof name,"rub_%g",slip);
+        add({name,.2,3,[]{auto m=calm("J-7G");m.wing_wakes=false;m.loadout=3;return m;},[=](World& w){
+            auto m=calm("J-7G");m.wing_wakes=false;m.loadout=3;m.physics_hz=w.hz;
+            const Geo origin{26.,119.,3500.};
+            w.slots.clear();
+            double span=0.;
+            for(int i=0;i<2;++i){
+                const auto at=i?Vec{span-.002,0.,-.112}.added_to(origin):origin;
+                Start start;
+                start.aircraft=m.aircraft;start.latitude_deg=at.lat;start.longitude_deg=at.lon;start.altitude_m=at.alt;
+                start.ground_m=w.ground.surface(at.lat,at.lon);start.tas_mps=155.+(i?0.:slip);
+                w.slots.push_back(std::make_unique<AircraftSlot>(i,0,Control::pilot,"data/fdm",start,m));
+                const auto& own=w.at(0);
+                if(!i)for(const auto& cell:collision_skin(own.structure,own.flight,0.))
+                    for(const auto v:cell.point)span=std::max(span,2.*std::abs(v.x));
+            }
+        }});
+    }
     add({"low737",1.5,3,[]{return crossing("B737-800","F-15C",70.,130.,400.,-5.,.4);}});
     add({"four",3.,15,[]{
         auto m=calm("F-15C");m.scenario=Scenario::formation;
@@ -211,6 +231,9 @@ Result run(Terrain& ground,const Case& c,int fine,double from,double to,bool qui
             put("aileron",p->structure.wing_state(0).aileron.angle);
             put("elevator",p->structure.wing_state(0).elevator.angle);
             put("hydraulic",p->systems.state().hydraulic[0]);
+            double warm=0.,worn=0.;
+            for(int i=0;i<part_count;++i){warm+=p->structure.part(i).rub_heat_j;worn+=p->structure.part(i).rub_work_j;}
+            put("rub_heat",warm);put("rub_work",worn);
             put("broken",p->structure.broken_links());put("intact",p->structure.integrity());
         }
         const auto sum=tally(w,floor);
@@ -297,6 +320,15 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     smooth("stick737",{{"nz",.8},{"y",18.}});
     // A hard landing. The struts carried a first-order error of their own.
     smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});
+    // Wheels up on the runway. These rates divide the contact clock and must
+    // all reach it. Looking only one step ahead, 240 Hz and above met the
+    // ground in a full step and the peak was off by 0.025 to 0.13 g.
+    const double belly=run(ground,pick("belly737"),120,1.,0.,true).at("peak.nz").back();
+    for(int hz:{240,480,720}){
+        const double peak=run(ground,pick("belly737"),hz,1.,0.,true).at("peak.nz").back();
+        std::printf("belly737 %d Hz: peak %.5f g, at 120 Hz %.5f\n",hz,peak,belly);
+        check(std::abs(peak-belly)<.005,"the rate decided how a belly landing is resolved at "+std::to_string(hz)+" Hz");
+    }
     // A wreck arrives flat on hard ground. Nine starts within 2 mm of one
     // another end with 1533 to 1549 broken ties and 124 to 127 kg.
     const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);
