@@ -804,6 +804,13 @@ json instruments(const AircraftSlot& a) {
                 reading["feedZoneEquivalentL"]=rounded(wing.bank_limit_kg*1000./fuel_density_kg_m3,1000.);
             }
             auto& items=reading["intakeCells"]=json::array();
+            if(wing.plan->pack_inlet>=0){
+                reading["flapKg"]=rounded(wing.flap_kg,1.e5);
+                reading["packValve"]=wing.receiving;
+                const auto& line=s.tanks[2].body;
+                reading["packLow"]=line.pack_low;
+                if(line.seconds>0.)reading["packKgS"]=rounded(-line.received_kg[i]/line.seconds,1.e6);
+            }
             for(int j=0;j<wing.plan->ports;++j){
                 const auto& tap=wing.plan->pickups()[j];
                 const auto& pump=wing.pumps[j];
@@ -814,6 +821,10 @@ json instruments(const AircraftSlot& a) {
                     {"riserKg",rounded(charge.riser_kg,1.e6)},{"riserCapacityKg",rounded(pump.riser_capacity_kg,1.e6)},
                     {"open",pump.open},{"dryS",rounded(pump.exposed_s,10000.)},
                     {"transferKgS",rounded(charge.transfer_kg_s,10000.)}});
+                if(tap.opposed){
+                    items.back()["upperWet"]=rounded(pump.upper,10000.);
+                    items.back()["lowerWet"]=rounded(pump.lower,10000.);
+                }
             }
         }
         const double volume=layout.tank[i].volume_m3;

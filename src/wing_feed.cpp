@@ -97,11 +97,14 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
     rated_kg=capacity;
     const auto geometry=plan->cells();
     double volume[2]{};
-    double bank=0.;
+    double bank=0.,flap_volume=0.;
     for(const auto& c:geometry){
         volume[c.auxiliary]+=c.volume_m3;
         if(c.bank>=0)bank+=c.volume_m3;
+        if(plan->pack_inlet>=0 && c.bay<0)flap_volume+=c.volume_m3;
     }
+    flap_limit_kg=capacity*flap_volume/(volume[0]+volume[1]);
+    const double flap=std::clamp(fuel-(capacity-flap_limit_kg),0.,flap_limit_kg);
     const double outer=layout.auxiliary.mass(capacity,fuel);
     bank_limit_kg=capacity*bank/(volume[0]+volume[1]);
     const double supplied=std::min(fuel-outer,bank_limit_kg);
@@ -116,7 +119,8 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
             c.kg=supplied*box.volume_m3/bank;
         }
         else if(box.auxiliary)c.kg=outer*box.volume_m3/volume[1];
-        else c.kg=(fuel-outer-supplied)*box.volume_m3/(volume[0]-bank);
+        else if(flap_volume>0. && box.bay<0)c.kg=flap*box.volume_m3/flap_volume;
+        else c.kg=std::max(0.,fuel-outer-supplied-flap)*box.volume_m3/(volume[0]-bank-flap_volume);
     }
     const auto& spec=airframe(layout.model);
     for(int j=0;j<plan->ports;++j){
@@ -156,16 +160,21 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
 }
 
 void WingFeed::refresh(){
-    trapped_kg=auxiliary_kg=bank_kg=0.;
+    trapped_kg=auxiliary_kg=bank_kg=flap_kg=0.;
     for(auto& b:banks)b.mass_kg=0.;
     for(const auto& outlet:plan->pickups())trapped_kg+=cells[outlet.cell].kg;
     const auto geo=plan->cells();
     for(std::size_t i=0;i<cells.size();++i){
         if(geo[i].auxiliary)auxiliary_kg+=cells[i].kg;
+        if(plan->pack_inlet>=0 && geo[i].bay<0)flap_kg+=cells[i].kg;
         if(geo[i].bank>=0){
             banks[geo[i].bank].mass_kg+=cells[i].kg;
             bank_kg+=cells[i].kg;
         }
+    }
+    if(plan->pack_inlet>=0){
+        if(main_deficit()>=plan->open_deficit_kg)receiving=true;
+        if(main_deficit()<=1.e-8)receiving=false;
     }
 }
 
@@ -346,7 +355,8 @@ void WingFeed::step(const FuelTanks& layout,int side,Vec at_datum,double power,d
         auto& a=cells[p.from];
         auto& b=cells[p.to];
         double drive=power;
-        if(p.mode==WingValve::electric)drive=electrical;
+        if(p.mode==WingValve::flap)drive=receiving?flap_drive*std::sqrt(plan->flap_pa/delivery_pa):0.;
+        else if(p.mode==WingValve::electric)drive=electrical;
         else if(p.mode==WingValve::ejector){
             // Scavenge requires motive flow from the receiving main's
             // own boost circuit, not another engine's electrical supply.
@@ -355,7 +365,8 @@ void WingFeed::step(const FuelTanks& layout,int side,Vec at_datum,double power,d
                 drive=power*std::sqrt(pumps[j].pressure);
         }else if(p.mode==WingValve::valve && accounted_kg-auxiliary_kg>layout.auxiliary.transfer_at_kg)
             drive=0.;
-        const double transfer=p.transfer(a,b,geo,drive,dt);
+        double transfer=p.transfer(a,b,geo,drive,dt);
+        if(p.mode==WingValve::flap)transfer=std::min(transfer,main_deficit());
         exchanged_kg[i]=transfer;
         if(geo[p.to].bank>=0 && geo[p.from].bank<0)banks[geo[p.to].bank].incoming_kg+=transfer;
         if(transfer>0.){a.out+=transfer;b.in+=transfer;}
@@ -392,9 +403,14 @@ void WingFeed::step(const FuelTanks& layout,int side,Vec at_datum,double power,d
         auto& pump=pumps[i];
         c.plane=plane(c.gradient,box.half,c.pool_fraction());
         const double g=c.acceleration;
-        pump.wet=g>1.e-6 && c.mobile_kg()>1.e-9?wetted(c.depth(t.point),t.radius_m*g):0.;
+        const bool liquid=g>1.e-6 && c.mobile_kg()>1.e-9;
+        const Vec top{t.point.x,-t.point.y,t.point.z};
+        pump.lower=liquid?wetted(c.depth(t.point),t.radius_m*g):0.;
+        pump.upper=liquid && t.opposed?wetted(c.depth(top),t.radius_m*g):0.;
+        pump.wet=std::max(pump.lower,pump.upper);
         pump.exposed_s=pump.wet>0.?0.:pump.exposed_s+dt;
-        const double head_pa=rho*gravity*std::max(0.,c.depth(t.point));
+        const double depth=t.opposed?std::max(c.depth(top),c.depth(t.point)):c.depth(t.point);
+        const double head_pa=rho*gravity*std::max(0.,depth);
         const double drive_pa=delivery_pa*power*power;
         const double refill=.62*pump.section_m2*pump.wet*std::sqrt(2.*rho*(drive_pa+head_pa));
         const double moved=std::min({c.mobile_kg(),std::max(0.,pump.riser_capacity_kg-c.riser_kg),dt*refill});

@@ -265,12 +265,14 @@ void Systems::replenish(FlightState& f,Dynamics* live){
         // loss or external receipt has been paid before this step.
         const double requested=std::min({space,pickup.riser_kg,flow*feed.seconds,f.tanks_kg[side]});
         if(requested<=0.)continue;
-        const double kg=live?live->wing_transfer(side,requested):requested;
+        const double kg=live?live->transfer_fuel(side,2,requested):requested;
         if(kg<=0.)continue;
         f.tanks_kg[side]-=kg;
         f.tanks_kg[2]+=kg;
         dest.kg+=kg;
         feed.received_kg[side]=kg;
+        feed.wing_station[side]=from;
+        feed.body_station[side]=dest.center;
         wing.pumps[0].rate_kg_s=kg/feed.seconds;
         wing.settle(f.tanks_kg[side]);
         wing.moment(fuel_tanks(spec_),side);
@@ -278,5 +280,56 @@ void Systems::replenish(FlightState& f,Dynamics* live){
         tank.collector=wing.trapped_kg;
         tank.last_kg=f.tanks_kg[side];
     }
+}
+
+void Systems::empty_pack(FlightState& f,Dynamics* live){
+    auto& centre=state_.tanks[2];
+    auto& feed=centre.body;
+    const double drive=feed.transfer_drive;
+    feed.transfer_drive=0.;
+    if(drive<=0. || feed.pack_low || !centre.open || f.tanks_kg[2]<=0.)return;
+    const auto pump=std::find_if(centre.charges.begin(),centre.charges.end(),
+                                 [](const auto& c){return !c.outlets;});
+    if(pump==centre.charges.end())return;
+    // One pack, one delivery manifold. Size both branches against the
+    // same available charge before admitting anything to either main.
+    std::array<double,2> wanted{};
+    double total=0.;
+    for(int side=0;side<2;++side){
+        auto& wing=state_.tanks[side].wing;
+        if(!wing.plan || !wing.receiving || wing.pack_access<=0.)continue;
+        const int inlet=wing.plan->pack_inlet;
+        auto& dest=wing.cells[inlet];
+        auto at=wing.plan->cells()[inlet].center;
+        if(!side)at.x=-at.x;
+        const double head=boost_pa*sq(drive)+rho*gravity*centre.apparent.dot(at-pump->center);
+        const double flow=valve(delivery_area_[side]*wing.pack_access,head);
+        wanted[side]=std::max(0.,std::min({wing.main_deficit(),dest.limit_kg-dest.kg,flow*feed.seconds}));
+        total+=wanted[side];
+        feed.wing_station[side]=at;
+        feed.body_station[side]=pump->center;
+    }
+    if(total<=1.e-10)return;
+    const double available=std::min({f.tanks_kg[2],feed.available_kg,pump->kg,pump->outlet_kg_s*feed.seconds});
+    const double share=std::min(1.,available/total);
+    double paid=0.;
+    for(int side=0;side<2;++side){
+        const double request=wanted[side]*share;
+        if(request<=1.e-12)continue;
+        const double kg=live?live->transfer_fuel(2,side,request):request;
+        auto& tank=state_.tanks[side];
+        auto& wing=tank.wing;
+        wing.cells[wing.plan->pack_inlet].kg+=kg;
+        f.tanks_kg[side]+=kg;
+        f.tanks_kg[2]-=kg;
+        wing.accounted_kg=tank.last_kg=f.tanks_kg[side];
+        feed.received_kg[side]=-kg;
+        wing.refresh();
+        wing.moment(fuel_tanks(spec_),side);
+        state_.controls.wing_fuel_shift[side]=wing.shift;
+        paid+=kg;
+    }
+    centre.settle_outlets(paid);
+    centre.refresh_body();
 }
 } // namespace aircombat

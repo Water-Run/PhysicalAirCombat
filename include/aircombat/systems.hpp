@@ -167,13 +167,14 @@ struct CellCharge {
 struct BodySupply {
     const BodyPlan* plan{};
     Vec relaxed{0.,-1.,0.};
-    bool primed=false;
+    bool primed=false,pack_low=false;
     double rated_kg_s{},column_kg{},capacity_kg{},unassigned_kg{},credit_kg{};
     double accumulator_kg{},gas_pa{},gas_charge_pa{},flow_kg_s{},dry_s{};
     double available_kg{},line_draw_kg{},air_in_kg_s{},standby_kg_s{};
     double seconds{},ambient_pa=101325.;
     double hydraulic{},transfer_drive{};
-    std::array<double,2> received_kg{},metered_kg{};
+    std::array<double,2> received_kg{},metered_kg{}; // positive into fuselage
+    std::array<Vec,2> wing_station{},body_station{};
     double gas_pressure(double stored_kg)const;
 };
 
@@ -378,6 +379,7 @@ public:
 private:
     void fuel_network(const FlightState&,const Commands&,const DamageEffects&);
     void replenish(FlightState&,Dynamics*);
+    void empty_pack(FlightState&,Dynamics*);
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;

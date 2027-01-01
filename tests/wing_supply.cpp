@@ -28,6 +28,7 @@ struct Result {
     double dry[2]{},both{},off=-1.,used{},max_error{},retained[2]{},max_transfer{},unassigned{};
     double body_initial{},body_last{},body_dry{},body_pressure=1.,body_bypass{},peak_body_flow{};
     double accumulator{},delivered{},recharged{};
+    double pack_kg[2]{},first_deficit=-1.,flap_kg[2]{},upper_only{};
     int stopped=0;
 };
 
@@ -114,6 +115,13 @@ Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seco
             const auto& t=system.state().tanks[side];
             const auto& w=t.wing;
             if(!w.plan)continue;
+            if(w.plan->pack_inlet>=0){
+                const double received=-centre.body.received_kg[side];
+                r.pack_kg[side]+=received;
+                if(r.first_deficit<0. && (w.receiving || received>0.))r.first_deficit=w.main_deficit()+received;
+                r.flap_kg[side]=w.flap_kg;
+                if(!side && w.pumps[0].lower==0. && w.pumps[0].upper>0.)r.upper_only+=fixed_dt;
+            }
             if(t.wet==0.){r.dry[side]+=fixed_dt;++dry;}
             for(int j=0;j<w.plan->ports;++j){
                 auto& record=r.ports[side][j];
@@ -227,6 +235,129 @@ void paired_flight(int hz){
                 std::string(id)+" live cross-circuit balance");
         std::cout<<id<<" "<<hz<<" Hz FDM left/right "<<moved[0]<<'/'<<moved[1]<<" kg, burn "<<burn
                  <<" kg, net debit "<<before-f.fuel_kg<<" kg\n";
+    }
+    set_physics_hz(default_physics_hz);
+}
+
+void opposite_pumps(){
+    for(const char* key:{"B737-200","B737-800"}){
+        const auto& spec=airframe(key);
+        const auto& layout=fuel_tanks(spec);
+        const auto cap=spec.fuel_capacity_kg*layout.tank[1].share;
+        for(int lost:{0,1}){
+            WingFeed w;
+            w.fill(layout,cap,cap*.5);
+            require(w.plan->ports==2,"both main boost pumps");
+            w.pumps[lost].open=false;
+            auto& other=w.pumps[1-lost];
+            other.open=true;other.pressure=.8;
+            const auto ports=w.plan->pickups();
+            const double isolated=w.cells[ports[lost].cell].kg,active=w.cells[ports[1-lost].cell].kg;
+            w.request(0,1.);
+            w.settle(w.accounted_kg-.01);
+            require(w.pressure(0)==.8 && w.cells[ports[lost].cell].kg==isolated &&
+                    std::abs(active-w.cells[ports[1-lost].cell].kg-.01)<1.e-8,"main pump isolation");
+        }
+    }
+}
+
+void pack_power(){
+    set_physics_hz(120);
+    Start start;
+    start.aircraft="Lightning-F6";start.fuel=.5;
+    const auto& spec=airframe(start.aircraft);
+    const auto command=Systems::initial(start);
+    const auto supply=[&](bool powered,bool rotating,int isolated=-1){
+        Systems system(start);
+        FlightState f;
+        f.nz=1.;
+        f.tanks_kg=fuel_load(spec,spec.fuel_capacity_kg*start.fuel);
+        f.tanks_kg[2]=1000.;
+        f.fuel_kg=f.tanks_kg[0]+f.tanks_kg[1]+f.tanks_kg[2];
+        for(int i=0;i<2;++i){
+            f.engines[i].running=rotating;
+            f.engines[i].n2=rotating?90.:0.;
+        }
+        DamageEffects damage;
+        if(!powered)damage.generator_health.fill(0.);
+        if(isolated>=0)damage.fuel_path[isolated]=0.;
+        const auto ctl=system.update(f,command,damage);
+        require(!ctl.tank_priority[2],"ventral pack bypassed wing collectors");
+        system.settle_fuel(f);
+        const auto kg=system.state().tanks[2].body.received_kg;
+        require(std::abs(1000.+kg[0]+kg[1]-f.tanks_kg[2])<1.e-8,"pack pump accounting");
+        return std::array{-kg[0],-kg[1]};
+    };
+    const auto normal=supply(true,true),air=supply(false,true),off=supply(false,false);
+    require(normal[0]>air[0] && air[0]>0. && off[0]==0. && off[1]==0.,"pack supply power");
+    for(int side=0;side<2;++side){
+        const auto isolated=supply(true,true,side);
+        require(isolated[side]==0. && isolated[1-side]>0.,"lost wing kept drawing");
+    }
+    const auto isolated=supply(true,true,2);
+    require(!isolated[0] && !isolated[1],"severed pack supplied a wing");
+    // Load the upper galleries and let JSBSim account for the receipt
+    // and actual combustion. No extra fuel enters on subsequent steps.
+    Dynamics dynamics("data/fdm",start);
+    Systems live(start);
+    auto f=dynamics.state();
+    const double initial=f.fuel_kg;
+    double extra=0.,consumed=0.,sent=0.;
+    for(int i=0;i<physics_hz;++i){
+        const auto ctl=live.update(f,command);
+        if(i==0){
+            extra=dynamics.refill(2,1000.);
+            live.credit_transfer(2,extra);
+        }
+        f=dynamics.step(ctl,start.ground_m);
+        live.settle_fuel(f,&dynamics);
+        const auto& hdr=live.state().tanks[2].body;
+        sent-=hdr.received_kg[0]+hdr.received_kg[1];
+        for(int k=0;k<2;++k)consumed+=f.engines[k].fuel_kg_h*fixed_dt/3600.;
+        require(f.tanks_kg==dynamics.state().tanks_kg && hdr.unassigned_kg<1.e-8,"live pack receipt");
+    }
+    require(sent>0. && std::abs(f.tanks_kg[2]+sent-extra)<1.e-6 &&
+            std::abs(initial+extra-f.fuel_kg-consumed)<.01,"live pack fuel conservation");
+}
+
+void pickup_routes(bool long_run){
+    opposite_pumps();
+    pack_power();
+    const auto& lightning=airframe("Lightning-F6");
+    const auto& layout=fuel_tanks(lightning);
+    const auto rate=design_fuel_flow(lightning.units[0]);
+    for(const char* key:{"B737-200","B737-800","Lightning-F6"}){
+        const auto& spec=airframe(key);
+        const double demand=design_fuel_flow(spec.units[0]);
+        for(const auto& c:loads)if(c.y>0.){
+            const auto r=exercise(spec,.10,c,120,9,demand);
+            require(!r.stopped && r.unassigned<1.e-8 && r.body_bypass<1.e-8 &&
+                    std::abs(r.used-9.*spec.engine_count*demand)<1.e-5,std::string(key)+" "+c.name+" boost pump");
+        }
+    }
+    const auto inverted=exercise(lightning,.10,loads[6],120,9,rate);
+    const auto zero=exercise(lightning,.10,loads[7],120,9,rate);
+    require(!inverted.stopped && inverted.upper_only>0. && zero.stopped && zero.upper_only==0.,
+            "upper impeller cannot prime in zero g");
+    const double room=lightning.fuel_capacity_kg*layout.tank[1].share;
+    WingFeed full;
+    full.fill(layout,room,room);
+    const double threshold=full.plan->open_deficit_kg;
+    require(!full.receiving && threshold>0. && full.flap_kg>0.,"charged pack branch");
+    std::cout<<"upper only "<<inverted.upper_only<<" s; zero-g loss "<<zero.off<<" s\n";
+    const auto period=long_run?240:32;
+    for(int hz:{30,120,540}){
+        if(!long_run && hz!=120)continue;
+        const auto r=exercise(lightning,.75,loads[0],hz,period,rate);
+        require(!r.stopped && r.unassigned<1.e-8 && r.body_bypass<1.e-8,"sustained transfer balance");
+        require(std::abs(r.pack_kg[0]-r.pack_kg[1])<1.e-6 && r.pack_kg[0]>0. &&
+                std::abs(r.pack_kg[0]+r.pack_kg[1]+r.body_last-r.body_initial)<1.e-6,"pack distribution");
+        require(r.first_deficit>=threshold-1.e-8 && r.first_deficit<=threshold+rate/hz+1.e-6,"main float level");
+        if(long_run)require(r.flap_kg[0]<full.flap_kg && r.flap_kg[1]<full.flap_kg,"pack low switch did not release flap transfer");
+        else require(std::abs(r.flap_kg[0]-full.flap_kg)<1.e-6,"flap emptied before ventral pack");
+        std::cout<<hz<<" Hz, "<<period<<" s pack "<<r.body_initial<<" to "<<r.body_last
+                 <<" kg, valve deficit "<<r.first_deficit<<" kg, flap "<<full.flap_kg<<" to "
+                 <<r.flap_kg[0]<<" kg, error "<<r.max_error<<" kg\n";
     }
     set_physics_hz(default_physics_hz);
 }
@@ -469,12 +600,12 @@ void redistribution(){
             std::abs(left.shift.z-right.shift.z)<1.e-9,"mirrored transfer moment");
 }
 
-void approach(bool trace,const std::string& key="Tu-144D",int duration=8,int hz=default_physics_hz){
+void approach(bool trace,const std::string& key="Tu-144D",int duration=8,int hz=default_physics_hz,double fuel=.35){
     Terrain ground("data/terrain/strait.acd");
     Mission m;
-    m.scenario=Scenario::formation;m.weather=Weather::clear;m.fuel=.35;m.physics_hz=hz;
+    m.scenario=Scenario::formation;m.weather=Weather::clear;m.fuel=fuel;m.physics_hz=hz;
     const auto& field=runways()[m.runway];
-    Participant own;own.aircraft=key;own.control=Control::computer;own.fuel=.35;
+    Participant own;own.aircraft=key;own.control=Control::computer;own.fuel=fuel;
     Participant other;other.aircraft="B737-800";other.right_m=12000.;other.up_m=2500.;
     m.participants={own,other};
     auto& start=m.airborne.emplace();
@@ -519,6 +650,14 @@ int main(int argc,char** argv){
         const std::string mode=argc>2?argv[2]:"check";
         if(mode=="endurance"){endurance();return 0;}
         if(mode=="metered"){metered();return 0;}
+        if(mode=="routes"){
+            pickup_routes(true);
+            for(double charge:{.10,.35})for(const char* key:{"B737-200","B737-800","Lightning-F6"}){
+                std::cout<<"fuel "<<charge<<" ";
+                approach(false,key,20,120,charge);
+            }
+            return 0;
+        }
         if(mode=="paired"){
             for(int hz:{30,60,120,240,540,720})paired_flight(hz);
             return 0;
@@ -544,7 +683,7 @@ int main(int argc,char** argv){
             for(int hz:{30,360,540,720})approach(false,"Tu-144D",8,hz);
             return 0;
         }
-        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();paired_flight(120);survey(false);}
+        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();paired_flight(120);pickup_routes(false);survey(false);}
         approach(mode=="trace");
     }catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
 }

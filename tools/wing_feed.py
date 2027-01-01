@@ -185,6 +185,15 @@ def inlet_positions(spec,layout,config,regions,cells):
         x-=.53*dx
         _,lead,trail,*_=ft.between(ribs,x)
         ports=[(x,(z+.018*dz-lead)/(trail-lead))]
+        if config.get("fore_aft"):
+            # Use the first and last intersected web intervals at the
+            # actual strainer line. Do not double the volume of one well.
+            lo,hi=(z-dz-lead)/(trail-lead),(z+dz-lead)/(trail-lead)
+            spans=sorted((max(lo,c["a"]),min(hi,c["b"])) for c in cells
+                         if not c["remote"] and not c["aux"] and c["lo"]<=x<=c["hi"]
+                         and min(c["b"],hi)-max(c["a"],lo)>.001)
+            if len(spans)<2:raise ValueError("separate boost pumps need distinct wet sections")
+            ports=[(x,sum(interval)*.5) for interval in (spans[0],spans[-1])]
     chosen=[]
     for i,(x,q) in enumerate(ports):
         match=[j for j,c in enumerate(cells) if not c["remote"] and not c["aux"] and
@@ -207,6 +216,9 @@ def inlet_positions(spec,layout,config,regions,cells):
     for pair in range((spec["engine_count"]+1)//2):
         chosen[min(pair,len(chosen)-1)]["engines"]|=1<<pair
     for pump,mask in zip(chosen,config.get("engine_masks",[])):pump["engines"]=mask
+    if config.get("fore_aft"):
+        if len(chosen)!=2 or spec["engine_count"]!=2:raise ValueError("main pump pairing")
+        for t in chosen:t["engines"]=1
     return chosen
 
 
@@ -276,6 +288,12 @@ def joint(a,b):
     return None
 
 
+def gallery(cells,station):
+    x,q=station
+    return next(i for i,c in enumerate(cells) if not c["remote"] and c["bank"]<0 and
+                c["lo"]<x<c["hi"] and c["a"]<q<c["b"])
+
+
 def plumbing(cells,pumps,config):
     # Each receiver is fed through non-return flaps. Ordinary lightening
     # holes communicate in both directions. The inlet cell itself is the
@@ -283,12 +301,17 @@ def plumbing(cells,pumps,config):
     receivers={q["cell"] for q in pumps}
     lines=[]
     neighbours=[set() for _ in cells]
-    def connect(i,j,mode,pair=None):
+    def connect(i,j,mode,pair=None,intake=None):
         a,b=cells[i],cells[j]
         end1,end2,width=pair or ((0.,0.),(0.,0.),.22)
+        if intake:
+            x,q=intake
+            end1=(x-a["center"][0],a["half"][2]*(2.*(q-a["a"])/(a["b"]-a["a"])-1.))
+            width=min(width,2.*(a["half"][0]-abs(end1[0])),2.*(a["half"][2]-abs(end1[1])))
         r=min(.038,width*.22,.315*min(a["half"][1],b["half"][1]))
         if mode in ("pump","valve"):r=min(.022,r)
-        if mode=="pump":mode=config.get("transfer","pump")
+        if mode=="pump":
+            mode="flap" if "pack" in config and a["bay"]<0 else config.get("transfer","pump")
         def floor(p,c):
             return c["center"][1]+c["dy"]*p[0]-c["half"][1]
         y1,y2=floor(end1,a),floor(end2,b)
@@ -304,7 +327,7 @@ def plumbing(cells,pumps,config):
         if mode=="hole":neighbours[j].add(i)
 
     def protected(i):
-        return i in receivers and "rib_checks" not in config
+        return i in receivers and "rib_checks" not in config and "pack" not in config
     for i,a in enumerate(cells):
         if "host" in a:
             j=a["host"]
@@ -316,7 +339,15 @@ def plumbing(cells,pumps,config):
                 connect(j,i,"check",((x,z+end),(0.,end),2.*a["half"][0]))
             continue
         for j,b in enumerate(cells[:i]):
-            if a["aux"]!=b["aux"] or a["bank"]!=b["bank"]:continue
+            if a["aux"]!=b["aux"]:continue
+            if a["bank"]!=b["bank"]:
+                if "pack" not in config:continue
+                # The outer compartment is downstream of the non-return
+                # baffle. It cannot drain backwards into either main bay.
+                src,dst=(i,j) if a["bank"]<0 else (j,i)
+                face=joint(cells[src],cells[dst])
+                if face:connect(src,dst,"check",face)
+                continue
             face=joint(a,b)
             if face is None:continue
             if protected(i) and protected(j):continue
@@ -346,10 +377,26 @@ def plumbing(cells,pumps,config):
         if not more-reached:
             i,j=min(((i,j) for i in range(len(cells)) if i not in reached for j in receivers),
                     key=lambda ij:(distance(*ij),ij))
+            if "pack" in config:
+                # The flap empties into a main. A small isolated inboard
+                # lobe uses the nearest main gallery, not a third DC pump.
+                i,j=min(((a,b) for a in range(len(cells)) if a not in reached for b in reached
+                          if cells[b]["bank"]<0 and not cells[b]["remote"]),
+                         key=lambda ij:(distance(*ij),ij))
+                if cells[i]["bay"]<0:connect(i,gallery(cells,config["pack"]["main_inlet"]),"pump")
+                else:connect(i,j,"hole")
+                reached.add(i)
+                continue
             connect(i,j,"valve" if cells[i]["aux"] else "pump")
             reached.add(i)
         reached|=more
-    if "transfer" in config:
+    if "pack" in config:
+        # A separate DC transfer pickup in the leading edge and in the
+        # centre compartment. The pneumatic flap line is above.
+        receiver=pumps[0]["cell"]
+        for station in config["pack"]["transfer_inlets"]:
+            connect(gallery(cells,station),receiver,"pump",intake=station)
+    elif "transfer" in config:
         # A low scavenge pickup in the donor row, in addition to passive
         # flappers around the receiver. Normal operation needs pump power.
         for j in sorted(receivers):
@@ -371,7 +418,7 @@ def network(key,spec,layout):
     pumps=inlet_positions(spec,layout,config,regions,cells)
     # Retain explicit service compartments where the plans have them.
     # Otherwise intersect the measured pump installation with its bay.
-    if layout["panels"] or not ("ports" in config or regions):
+    if (layout["panels"] and not regions) or not ("ports" in config or regions):
         seat(layout,cells,pumps,spec["plan"])
     links=plumbing(cells,pumps,config)
     volume=sum(c["volume"] for c in cells)
@@ -399,6 +446,11 @@ def generate(fleet,layouts,val):
             continue
         cells,links,pumps=net
         where=[len(boxes),len(cells),len(pipes),len(links),len(ports),len(pumps)]
+        details=CONFIG.get(key,{})
+        if pack:=details.get("pack"):
+            j=gallery(cells,pack["main_inlet"])
+            where.extend([j,val(sum(pack["open_range_lb"])*.5*.45359237),
+                          val(pack["pack_psi"]*6894.757293),val(pack["flap_psi"]*6894.757293)])
         plans.append(f'    {{"{key}", '+", ".join(map(str,where))+"},")
         for c in cells:
             fields=[vec(c["center"]),vec(c["half"]),val(c["dy"]),val(c["dz"]),val(c["volume"]),
@@ -409,14 +461,15 @@ def generate(fleet,layouts,val):
         for i,j,mode,a,b,r in links:
             pipes.append(f'    {{{i},{j},WingValve::{mode},{vec(a)},{vec(b)},{val(r)}}},')
         for q in pumps:
-            ports.append('    {'+",".join((str(q["cell"]),vec(q["point"]),val(q["radius"]),str(q["engines"])))+"},")
+            fields=[str(q["cell"]),vec(q["point"]),val(q["radius"]),str(q["engines"])]
+            if details.get("opposed"):fields.append("true")
+            ports.append('    {'+",".join(fields)+"},")
         modes=[r[2] for r in links]
         banks=sorted({c["bank"] for c in cells if c["bank"]>=0})
         usable=fleet[key]["fuel_capacity_kg"]*layout["tanks"][1]["share"]*1000./ft.DENSITY
         by_bank=[usable*sum(c["volume"] for c in cells if c["bank"]==i)/layout["volume"][1] for i in banks]
         basis=REFERENCE["model_spars"].get(key,{}).get("drawing")
         if not basis:basis="wing-feed.json" if key in CONFIG else "model wing stations and structural web rows"
-        details=CONFIG.get(key,{})
         method="fitted wet compartment"
         if all("host" in cells[t["cell"]] for t in pumps):
             method="installed pump and "+("wet panel" if layout["panels"] else "material grid")
@@ -426,7 +479,7 @@ def generate(fleet,layouts,val):
         elif "feed_ground_us_gal" in details:measure="ground quantity converted from US gal"
         elif banks:measure="model volume fit"
         reference=details.get("capacity_source",details.get("source",""))
-        powered=sum(modes.count(m) for m in ("pump","valve","electric","ejector"))
+        powered=sum(modes.count(m) for m in ("pump","valve","electric","ejector","flap"))
         csvout.writerow([key,len(cells),modes.count("hole"),modes.count("check"),powered,
                          " / ".join(f'{1000*cells[q["cell"]]["volume"]:.3f}' for q in pumps),
                          " / ".join(f"{v:.3f}" for v in by_bank),

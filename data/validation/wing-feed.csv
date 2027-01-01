@@ -3,7 +3,7 @@ F-20,0,0,0,0,,,,,no wing fuel,
 F-5E,0,0,0,0,,,,,no wing fuel,
 MiG-29A,21,31,2,0,6.613,,installed pump and wet panel,,tools/modeler/aircraft.ts,
 B707-320B,37,57,2,0,47.249,,installed pump and material grid,,model wing stations and structural web rows,
-B737-800,39,61,2,0,35.741,,installed pump and wet panel,,model wing stations and structural web rows,
+B737-800,40,61,4,0,22.311 / 35.741,,installed pump and wet panel,,wing-feed.json,https://fliphtml5.com/ognnl/oqul/B737_NG_B1%3AB2%28CFM56%29_-_ATA_26%2C_28%2C_49/
 B747-400,258,435,8,5,719.362 / 275.945,47492.000 / 16550.000,fitted wet compartment,published usable litres,wing-feed.json,https://landrover.narod.ru/gershon/AIRPLANTANK/747-400_operations_manual.pdf#page=872
 A320-214,120,202,7,0,227.647 / 213.819,973.822,fitted wet compartment,model volume fit,wing-feed.json,https://airbusflightinstructor.com/a320/ata-28/ata-28-03-engine-feed-and-main-pumps
 A340-313,123,203,2,1,169.497,,installed pump and wet panel,,model wing stations and structural web rows,
@@ -53,7 +53,7 @@ H-6K,25,37,2,0,91.223,,installed pump and material grid,,model wing stations and
 H-6N,48,75,2,1,226.924,,installed pump and wet panel,,tools/modeler/badger_internal.ts,
 SH-5,60,95,8,0,172.575 / 117.829,,fitted wet compartment,,wing-feed.json,
 A380-841,245,408,8,5,987.750 / 469.708,29349.000 / 27632.000,fitted wet compartment,published usable litres,wing-feed.json,https://www.easa.europa.eu/sites/default/files/dfu/TCDS_EASA_A_110_A380_Iss_16_0.pdf#page=13
-B737-200,46,72,2,0,12.304,,installed pump and material grid,,model wing stations and structural web rows,
+B737-200,47,72,4,0,6.152 / 6.152,,installed pump and material grid,,wing-feed.json,https://www.scribd.com/document/556606888/Cockpit-Review-737-200-300
 F-2A,22,32,2,0,6.442,,installed pump and material grid,,model wing stations and structural web rows,
 Su-17M4,42,68,3,0,93.779,,fitted wet compartment,,wing-feed.json,
 Su-22M4,42,68,3,0,93.779,,fitted wet compartment,,wing-feed.json,https://www.wim.wat.edu.pl/wp-content/uploads/2024/01/2_Rozprawa_doktorska_Wojciech_Zielinski.pdf#page=118
@@ -61,6 +61,6 @@ MiG-29M,34,52,2,0,4.373,,installed pump and material grid,,model wing stations a
 FA-18A,34,52,2,0,2.625,,installed pump and material grid,,model wing stations and structural web rows,
 Trident-1E,37,54,2,0,163.084,,installed pump and wet panel,,model wing stations and structural web rows,
 Tu-154,46,72,2,0,320.419,,installed pump and wet panel,,tools/modeler/tupolev_interior.ts,
-Lightning-F6,44,59,2,2,47.175,,installed pump and wet panel,,wing-feed.json,https://scottbouch.com/rtfm/codified/ap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5
+Lightning-F6,43,59,1,3,104.938,156.103,fitted wet compartment,model volume fit,wing-feed.json,https://scottbouch.com/rtfm/uk/codified/ap-ad-dap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5
 Mirage-2000-5,25,34,2,1,11.557,,installed pump and wet panel,,model wing stations and structural web rows,
 An-22,152,257,2,0,165.380,,installed pump and wet panel,,tools/modeler/antei_interior.ts,

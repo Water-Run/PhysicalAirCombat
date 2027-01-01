@@ -578,6 +578,7 @@ void Systems::settle_fuel(FlightState& f,Dynamics* live){
     if(centre.body.plan){
         centre.settle(f.tanks_kg[2]);
         if(paired)replenish(f,live);
+        else if(centre.body.transfer_drive>0.)empty_pack(f,live);
         centre.last_kg=f.tanks_kg[2];
         state_.controls.fuel_shift=centre.moment();
     }
@@ -590,6 +591,8 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
     const bool aggregate_only=f.fuel_kg>0. && tanks[0]+tanks[1]+tanks[2]<1.e-6;
     auto& supply=state_.feed;
     const auto& layout=fuel_tanks(spec_);
+    const auto* mains=wing_plan(spec_.id);
+    const bool pack=mains && mains->pack_inlet>=0;
     const auto spread=fuel_load(spec_,f.fuel_kg);
     for(int i=0;i<3;++i){
         auto& tank=state_.tanks[i];
@@ -619,9 +622,15 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(i==2 && capacity>0.){
             tank.inventory(layout,capacity,fuel);
             const bool paired=tank.body.plan->proportioned();
-            const double boost=paired?electric*unit(state_.bus_volts/28.)*damage.fuel_path[i]:pump;
+            double boost=paired?electric*unit(state_.bus_volts/28.)*damage.fuel_path[i]:pump;
+            if(pack){
+                // Ventral pack: an AC pump assisted by the regulated
+                // ullage pressure. Bleed alone permits a reduced flow.
+                const double pressure=(state_.generator?240000.:0.)+mains->pack_pa*driven*driven;
+                boost=std::sqrt(pressure/240000.)*damage.fuel_path[i];
+            }
             tank.body.hydraulic=paired?unit(state_.hydraulic[0]):0.;
-            tank.body.transfer_drive=paired?boost:0.;
+            tank.body.transfer_drive=paired || pack?boost:0.;
             const double g=local.length();
             double inlet=0.;
             const auto bays=tank.body.plan->bays();
@@ -629,8 +638,15 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
                 inlet+=std::numbers::pi*bay.radius_m*bay.radius_m;
             const double rate=.66*inlet*std::sqrt(2.*fuel_density_kg_m3*240000.)*boost;
             tank.transfer(layout,g>1.e-5?rate:0.,damage.transfer_health);
+            if(pack && g>1.e-5){
+                // The pack float is in the centre compartment. Fuel
+                // trapped in either end, or already in the riser, cannot
+                // lift it. Approximate its height by the inlet centre.
+                tank.body.pack_low=std::none_of(tank.charges.begin(),tank.charges.end(),
+                    [](const CellCharge& c){return !c.outlets && c.immersion>=.5;});
+            }
             double demand=0.;
-            for(int e=0;e<spec_.engine_count;++e)
+            for(int e=0;e<spec_.engine_count && !pack;++e)
                 demand+=std::max(0.,f.engines[e].fuel_kg_h/3600.)+state_.engines[e].line_loss_kg_s;
             tank.boost(boost,driven,demand,f.static_pressure_pa,damage.fuel_path[i]);
             state_.controls.fuel_shift=tank.moment();
@@ -638,6 +654,13 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         }else if(i<2 && capacity>0.){
             tank.wing.fill(layout,capacity,fuel);
             const double bus=state_.powered?unit(state_.bus_volts/28.)*damage.fuel_path[i]:0.;
+            if(pack){
+                const double rest=aggregate_only?spread[2]:tanks[2];
+                const auto& pack_line=state_.tanks[2].body;
+                const bool low=pack_line.primed?pack_line.pack_low:rest<=0.;
+                tank.wing.pack_access=unit(damage.fuel_path[i]);
+                tank.wing.flap_drive=low?driven*tank.wing.pack_access:0.;
+            }
             tank.wing.step(layout,i,-load/gravity,pump,fixed_dt,omega,f.angular_accel,bus);
             state_.controls.wing_fuel_shift[i]=tank.wing.shift;
         }
@@ -672,6 +695,8 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // Separate wing transfer lines end at the fuselage storage tanks.
         // Only the two reservoirs have connections to the engine header.
         state_.controls.tank_priority[0]=state_.controls.tank_priority[1]=0;
+    }else if(pack){
+        state_.controls.tank_priority[2]=0;
     }else if(layout.tank[2].hold>0.){
         // The body feeds first above the changeover, then holds the
         // equivalent of one feed bay while the wings are available.
@@ -693,7 +718,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
     for(int i=0;i<spec_.engine_count;i++){
         const auto& left=state_.tanks[i%2];
         const auto& common=state_.tanks[2];
-        double pressure=common.open?common.pressure:0.;
+        double pressure=common.open && !pack?common.pressure:0.;
         const bool shared=spec_.shared_wing_feed(i);
         if(!paired){
             pressure=std::max(pressure,left.wing.pressure(i));

@@ -230,8 +230,18 @@ func inspect_airframe(id:String)->void:
                 check(port.riserKg<=port.kg+.001 and port.riserKg<=port.riserCapacityKg+.00001,
                     id+" riser volume counted twice")
                 check(port.wet>=0. and port.wet<=1. and port.dryS>=0.,id+" suction screen")
+                if id=="Lightning-F6":
+                    check(port.has("upperWet") and port.has("lowerWet") and
+                        is_equal_approx(float(port.wet),maxf(float(port.upperWet),float(port.lowerWet))),
+                        id+" opposed impellers")
                 retained+=float(port.kg)
                 litres+=float(port.litres)
+            if id=="B737-800":
+                check(tank.intakeCells.size()==2 and tank.intakeCells[0].cell!=tank.intakeCells[1].cell,
+                    id+" separate forward and aft pumps")
+            if id=="Lightning-F6":
+                check(tank.has("packValve") and tank.has("packLow") and tank.has("flapKg")
+                    and tank.feedTankKg<=tank.kg+.001,id+" pack and flap transfer")
             check(litres>0. and absf(litres-float(tank.get("collectorLitres",0.)))<.01,
                 id+" wing collector volume")
             check(absf(retained-float(tank.collector))<.01 and retained<=tank.kg+.01,

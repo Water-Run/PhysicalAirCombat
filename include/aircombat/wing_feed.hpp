@@ -22,7 +22,7 @@ struct WingPocket {
         return {down.x+rise*down.y+sweep*down.z,down.y,down.z};
     }
 };
-enum class WingValve { hole,check,pump,valve,electric,ejector };
+enum class WingValve { hole,check,pump,valve,electric,ejector,flap };
 struct WingCharge;
 struct WingPassage {
     int from,to;
@@ -37,10 +37,13 @@ struct WingPickup {
     Vec point;
     double radius_m;
     unsigned pairs;
+    bool opposed=false; // upper and lower auxiliary impellers share one outlet
 };
 struct WingPlan {
     std::string_view id;
     int first,count,link,links,port,ports;
+    int pack_inlet=-1;
+    double open_deficit_kg{},pack_pa{},flap_pa{};
     std::span<const WingPocket> cells()const;
     std::span<const WingPassage> connections()const;
     std::span<const WingPickup> pickups()const;
@@ -61,6 +64,7 @@ struct WingCharge {
 };
 struct WingSupply {
     double wet{},pressure{},exposed_s{},rate_kg_s{};
+    double lower{},upper{};
     double section_m2{},riser_capacity_kg{},refill_kg_s{};
     bool open{};
 };
@@ -73,6 +77,9 @@ struct WingFeed {
     double through_kg{},unassigned_kg{},credit_kg{};
     std::array<double,2> space_kg{};
     double bank_kg{},bank_limit_kg{};
+    double flap_kg{},flap_limit_kg{},flap_drive{},pack_access{};
+    bool receiving=false;
+    double main_deficit()const{return std::max(0.,rated_kg-flap_limit_kg-accounted_kg+flap_kg);}
     struct Bank {
         double usable_kg{},mass_kg{},incoming_kg{};
     };

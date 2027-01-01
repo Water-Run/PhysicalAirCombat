@@ -1024,11 +1024,8 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const auto& centre=systems.state().tanks[2];
     for(int side=0;side<2;++side){
         const double kg=centre.body.received_kg[side];
-        if(kg<=0.)continue;
-        const auto& wing=systems.state().tanks[side].wing;
-        auto from=wing.plan->cells()[wing.plan->pickups()[0].cell].center;
-        if(!side)from.x=-from.x;
-        const Vec to=centre.charges[centre.body.plan->wing_inlet[side]].center;
+        if(kg==0.)continue;
+        const Vec from=centre.body.wing_station[side],to=centre.body.body_station[side];
         const Vec shift=(to-from)*(kg/body.mass);
         const Vec prior=body.inertia;
         body.inertia+=Motion::box_tensor(3.*kg,to-body.mass_center)

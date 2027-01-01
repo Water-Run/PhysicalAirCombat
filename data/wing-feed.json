@@ -12,6 +12,16 @@
     "An-22": {"at":[0.178,0.423,0.613],"outer":[0.178,0.613],"drawing":"tools/modeler/antei_interior.ts"}
   },
   "aircraft": {
+    "B737-200": {
+      "fore_aft": true,
+      "source": "https://www.scribd.com/document/556606888/Cockpit-Review-737-200-300",
+      "evidence": "737-200/300 Fuel Boost Pump Power Source identifies the forward and aft main pumps. Fit their suction stations at opposite ends of the existing pump bay. The individual electrical buses are not represented."
+    },
+    "B737-800": {
+      "fore_aft": true,
+      "source": "https://fliphtml5.com/ognnl/oqul/B737_NG_B1%3AB2%28CFM56%29_-_ATA_26%2C_28%2C_49/",
+      "evidence": "737 NG ATA 28-22-00, two engine feed pumps per main tank. Fore and aft suction stations fitted within the original installation envelope. They have separate risers but share the electrical supply model."
+    },
     "Tu-144D": {
       "ribs_m": [2.62, 3.03, 3.47, 4.26, 4.82, 5.39, 5.99, 6.73, 7.49],
       "spars": [0.146, 0.202, 0.254, 0.304, 0.35, 0.383, 0.417, 0.45, 0.496, 0.546, 0.598, 0.654],
@@ -87,8 +97,14 @@
       "source": "https://www.wim.wat.edu.pl/wp-content/uploads/2024/01/2_Rozprawa_doktorska_Wojciech_Zielinski.pdf#page=118"
     },
     "Lightning-F6": {
-      "evidence": "Collector in the outboard main-tank compartment. Flap transfer and main pumps retained on each side. Original mounting in the model is the reference for position.",
-      "source": "https://scottbouch.com/rtfm/codified/ap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5"
+      "feed_boxes": [[2.14,3.21,0.0,0.291666666667]],
+      "ports": [[2.56,0.221]],
+      "opposed": true,
+      "transfer": "electric",
+      "pack": {"main_inlet":[1.51,0.645],"transfer_inlets":[[1.14,0.105],[1.43,0.59]],"open_range_lb":[120,160],"pack_psi":9,"flap_psi":7},
+      "service": "https://scottbouch.com/rtfm/uk/codified/ap-ad-dap/101/b/10/06/1a/to-al79/ap101b-1006-1a-s4c2.pdf#page=9",
+      "evidence": "AP 101B-1006-1A Sect 4 Ch 2 figs 3 and 4, paras 5, 19, 36, 37. Opposed auxiliary impellers and a collector forward of the wheel well. The two DC pump stations and Mk 44 valve are projected onto the closest corresponding wet panels, not surveyed. AP 101B-1003/5/6-15A Ch 2 paras 4, 6, 10 for valve settings.",
+      "source": "https://scottbouch.com/rtfm/uk/codified/ap-ad-dap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5"
     }
   }
 }

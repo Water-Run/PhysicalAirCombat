@@ -160,6 +160,29 @@ class FuelTanks(unittest.TestCase):
                     displaced=cells[c["recess"]]["volume"] if c.get("recess",-1)>=0 else 0.
                     self.assertAlmostEqual(c["volume"]+displaced,8.*math.prod(c["half"]),places=9)
 
+    def test_main_pump_arrangements(self):
+        for key in ("B737-200","B737-800"):
+            cells,links,ports=wing_feed.network(key,self.fleet[key],self.layouts[key])
+            self.assertEqual([t["engines"] for t in ports],[1,1])
+            a,b=[cells[t["cell"]] for t in ports]
+            self.assertNotEqual(a["host"],b["host"])
+            self.assertLess(a["center"][2],b["center"][2])
+            for port in ports:
+                self.assertEqual(sum(j==port["cell"] and mode=="check" for i,j,mode,*_ in links),2)
+        key="Lightning-F6"
+        cells,links,ports=wing_feed.network(key,self.fleet[key],self.layouts[key])
+        self.assertEqual(len(ports),1)
+        self.assertTrue(wing_feed.CONFIG[key]["opposed"])
+        pump=cells[ports[0]["cell"]]
+        self.assertEqual(pump["bank"],0)
+        self.assertEqual(sum(mode=="flap" for _,_,mode,*_ in links),1)
+        self.assertEqual(sum(mode=="electric" for _,_,mode,*_ in links),2)
+        self.assertLess(sum(c["volume"] for c in cells if c["bank"]==0),self.layouts[key]["volume"][1]/3)
+        for i,j,mode,*_ in links:
+            if cells[i]["bank"]!=cells[j]["bank"]:
+                self.assertEqual(cells[j]["bank"],0)
+                self.assertIn(mode,("check","electric"))
+
     def test_engine_feed_groups(self):
         for key,litres in [("A380-841",[29349,27632]),("B747-400",[47492,16550]),
                            ("B-36J",[x*3.785411784 for x in (4205.5,4073,2248)]),
