@@ -73,7 +73,10 @@ def navigation():
         return np.concatenate([grid[0, :-1], grid[:-1, -1], grid[-1, :0:-1], grid[:0:-1, 0]])
 
     area, _ = PROJ.crs.get_geod().polygon_area_perimeter(perimeter(lon), perimeter(lat))
-    return {"coords": [nx, ny], "markers": markers, "seas": seas, "area_km2": round(abs(area)/1e6, 2)}
+    envelope = dict(west=round(float(lon.min()), 6), south=round(float(lat.min()), 6),
+                    east=round(float(lon.max()), 6), north=round(float(lat.max()), 6))
+    return {"coords": [nx, ny], "markers": markers, "seas": seas, "area_km2": round(abs(area)/1e6, 2),
+            "chart_bounds_deg": envelope}
 
 
 def relief(h, water):

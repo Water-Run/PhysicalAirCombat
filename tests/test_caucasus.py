@@ -153,6 +153,28 @@ class Survey(unittest.TestCase):
                 self.assertTrue((xy.min(axis=0) >= np.array([west, south])-.000005).all())
                 self.assertTrue((xy.max(axis=0) <= np.array([east, north])+.000005).all())
 
+    def test_public_airport_references_are_in_the_same_frame(self):
+        config = read(PACK/"map.json")
+        self.assertRegex(config["version"], r"^\d{4}\.\d\d\.\d\d\.\d+$")
+        sites = read(PACK/config["airport_catalog"])
+        self.assertEqual(len(sites), len({field["id"] for field in sites}))
+        self.assertEqual((len(sites), sum(len(s["runways"]) for s in sites)), (60, 78))
+        self.assertTrue({"LBBG", "UKOO", "UGTB", "URSS"} <= {f["id"] for f in sites})
+        f = config["frame_m"]
+        for site in sites:
+            with self.subTest(airport=site["id"]):
+                self.assertRegex(site["id"], r"^[A-Z]{4}$")
+                self.assertTrue(site["name"] and site["zh_CN"] and site["runways"])
+                strips = np.asarray(site["runways"])
+                self.assertEqual(strips.shape[1:], (2, 2))
+                points = np.vstack([site["point"], strips.reshape(-1, 2)])
+                self.assertTrue((points >= [f["west"], f["south"]]).all())
+                self.assertTrue((points <= [f["east"], f["north"]]).all())
+                lengths = np.linalg.norm(strips[:, 1]-strips[:, 0], axis=1)
+                self.assertTrue((lengths > 490).all() and (lengths < 6700).all())
+                self.assertLess(np.linalg.norm(strips.mean(axis=1)-site["point"], axis=1).min(), 6000)
+        self.assertTrue({f["id"] for f in sites}.isdisjoint({r["id"] for r in read(ROOT/"data/airfields.json")}))
+
     def test_preview_stays_out_of_flight_data(self):
         paths = {name for _, name in package_data.records()}
         self.assertTrue({"strait.json", "terrain/strait.acd", "airfields.json"} <= paths)

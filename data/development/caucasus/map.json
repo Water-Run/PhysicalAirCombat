@@ -1,6 +1,8 @@
 {
   "id": "caucasus",
   "name": "高加索",
+  "version": "2027.01.01.0",
+  "airport_catalog": "airports.json",
   "format": "survey-1",
   "crs": "WGS84",
   "bounds_deg": {"west": 26, "south": 38, "east": 50, "north": 49},
