@@ -1185,11 +1185,25 @@ class Contract(unittest.TestCase):
             self.assertEqual(path["offsets"],old["offsets"])
             self.assertEqual(path["massKg"],gun["massKg"])
             self.assertEqual(path["gun"],gun["id"])
-        for k in (0,3,5,22,23):
+        for k in (0,3,5,9,16,22,23):
             frame=self.sim.start(**cfg,testGun=k)
             self.assertEqual(len(frame["objects"]),3)
             self.assertTrue(all(item["gun"]==k and item["massKg"]==guns[k]["massKg"]
+                                and item["roundKind"]==guns[k]["roundKind"]
                                 and item["boreMm"]==guns[k]["boreMm"] for item in frame["objects"]))
+        for k in (9,16):
+            g=guns[k]
+            self.assertEqual((g["massKg"],g["speedMps"],g["rpm"],g["roundKind"]),(.175,715,3000,3))
+            for key in range(4):
+                setup=dict(cfg,testGun=k,testRoundKind=key)
+                path=self.sim.request("trial_path",config=setup)
+                self.assertEqual(path["roundKind"],key or g["roundKind"])
+                self.assertEqual(path["velocity"],old["velocity"])
+                self.assertTrue(all(o["roundKind"]==path["roundKind"]
+                                    for o in self.sim.start(**setup)["objects"]))
+        for invalid in (-1,4,1.25,True,"3"):
+            with self.assertRaises(Rejected):
+                self.sim.request("trial_path",config=dict(cfg,testRoundKind=invalid))
         for invalid in (-1,1.25,len(guns),True,"3"):
             with self.assertRaises(Rejected):
                 self.sim.request("trial_path",config=dict(cfg,testGun=invalid))

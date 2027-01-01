@@ -493,7 +493,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         for(const auto& shift:trial.pattern()){
             const auto start=runway_frame.world(path.start+shift).added_to(owner.geo());
             Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};
-            if(sample.type==Weapon::gun)sample.gun=trial.gun;
+            if(sample.type==Weapon::gun){
+                sample.gun=trial.gun;
+                sample.ammunition=gun_type(trial.gun).resolve(trial.round_kind);
+            }
             sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
             sample.test_body=true;
             objects.push_back(sample);

@@ -95,7 +95,7 @@ F-117A,gun,rounds,0,发,published,https://en.wikipedia.org/wiki/Lockheed_F-117_N
 MiG-21bis,gun,rounds,200,发,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,src/stores.cpp#Avionics::gun_capacity,
 MiG-21bis,gun,muzzle,"[0.193, 0.099, -5.8212]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
 MiG-21bis,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
-MiG-21bis,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
+MiG-21bis,gun,muzzle_speed,715,m/s,published,https://roe.ru/pdfs/pdf_7860.pdf,src/store_flight.cpp#gun_type,取炮型公开标称值。具体批次及弹种未核
 MiG-21bis,gun,model,GSh-23L 23 mm,,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,,
 MiG-21bis,gun,count,1,门,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21,,
 Su-15TM,gun,rounds,0,发,published,https://ru.wikipedia.org/wiki/Су-15,src/stores.cpp#Avionics::gun_capacity,没有内置机炮
@@ -108,7 +108,7 @@ Su-27S,gun,count,1,门,published,https://en.wikipedia.org/wiki/Sukhoi_Su-27,,
 MiG-23MLD,gun,rounds,200,发,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,src/stores.cpp#Avionics::gun_capacity,
 MiG-23MLD,gun,muzzle,"[0.193, 0.099, -6.6132]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
 MiG-23MLD,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
-MiG-23MLD,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
+MiG-23MLD,gun,muzzle_speed,715,m/s,published,https://roe.ru/pdfs/pdf_7860.pdf,src/store_flight.cpp#gun_type,取炮型公开标称值。具体批次及弹种未核
 MiG-23MLD,gun,model,GSh-23L 23 mm,,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,,
 MiG-23MLD,gun,count,1,门,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-23,,
 MiG-25PD,gun,rounds,0,发,published,https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-25,src/stores.cpp#Avionics::gun_capacity,该页没有列出机炮
@@ -166,7 +166,7 @@ J-8II-PC,gun,count,1,门,published,https://en.wikipedia.org/wiki/Shenyang_J-8,,
 J-10A,gun,rounds,200,发,fitted,https://en.wikipedia.org/wiki/Chengdu_J-10,src/stores.cpp#Avionics::gun_capacity,该页没有写备弹。借米格-21bis 同类炮的 200 发。外形注释写 30-1 型 30 mm，待查
 J-10A,gun,muzzle,"[0.193, 0.099, -6.5063]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
 J-10A,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
-J-10A,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
+J-10A,gun,muzzle_speed,715,m/s,published,https://en.wikipedia.org/wiki/Gryazev-Shipunov_GSh-23,src/store_flight.cpp#gun_type,取炮型公开标称值。具体批次及弹种未核
 J-10A,gun,model,GSh-23 23 mm,,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
 J-10A,gun,count,1,门,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
 J-12,gun,rounds,200,发,published,https://zh.wikipedia.org/wiki/歼-12,src/stores.cpp#Avionics::gun_capacity,30 mm 炮 80 发，23 mm 炮 120 发，分别计数
@@ -184,7 +184,7 @@ Q-5A,gun,count,2,门,published,https://en.wikipedia.org/wiki/Nanchang_Q-5,,
 JH-7A,gun,rounds,300,发,published,https://en.wikipedia.org/wiki/Xi'an_JH-7,src/stores.cpp#Avionics::gun_capacity,
 JH-7A,gun,muzzle,"[0.193, 0.099, -8.8387]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
 JH-7A,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
-JH-7A,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
+JH-7A,gun,muzzle_speed,715,m/s,published,https://roe.ru/pdfs/pdf_7860.pdf,src/store_flight.cpp#gun_type,取炮型公开标称值。具体批次及弹种未核
 JH-7A,gun,model,GSh-23L 23 mm,,published,https://en.wikipedia.org/wiki/Xi'an_JH-7,,
 JH-7A,gun,count,1,门,published,https://en.wikipedia.org/wiki/Xi'an_JH-7,,
 H-5,gun,rounds,200,发,published,https://en.wikipedia.org/wiki/Harbin_H-5,src/stores.cpp#Avionics::gun_capacity,机头固定前射两门，每门 100 发。尾炮未做

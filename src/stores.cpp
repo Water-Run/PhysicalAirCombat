@@ -773,6 +773,7 @@ void World::fire(AircraftSlot& a){
             objects.push_back({++serial,a.id,-1,type,start,carried+rigid.basis.world(out)});
             auto& projectile=objects.back();
             projectile.gun=feed.type;
+            projectile.ammunition=gun.kind;
             projectile.born_fraction=birth;
             transfer_round(a,muzzle,gun.projectile_kg,out,true);
             feed.discharge(fixed_dt,release);
@@ -781,6 +782,7 @@ void World::fire(AircraftSlot& a){
             v.last_shot=time()+release;
             record("gun",a,v.selected,-1,v.gun_heat,type,start,birth);
             history.back().gun=feed.type;
+            history.back().ammunition=gun.kind;
             history.back().feed=next;history.back().article_serial=projectile.serial;
         }
         advance_feeds(v.feeds,fixed_dt);
@@ -1057,6 +1059,7 @@ void World::update_objects(){
             }
             auto& event=history.back();
             event.gun=shot.gun;
+            if(shot.type==Weapon::gun)event.ammunition=shot.round_kind();
             event.kinetic_j=reaction.kinetic_j;
             event.remaining_j=path.remaining_j;
             event.burst_work_j=blast.work;
@@ -1136,6 +1139,7 @@ void World::update_objects(){
             const double miss=relative(surf_pos,practice).horizontal();
             record("surface",source,-1,-1,miss,shot.type,surf_pos,birth+(1.-birth)*sub_f);
             history.back().gun=shot.gun;
+            if(shot.type==Weapon::gun)history.back().ammunition=shot.round_kind();
             if(mission.scenario==Scenario::range && miss<96.){
                 practice_hit=true;source.task.score+=120;
             }

@@ -158,6 +158,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
             if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
             if(test.kind==TestConditions::Kind::cannon){
                 test.gun=optional_index(j,"testGun",0,gun_type_count()-1);
+                test.round_kind=RoundKind(optional_index(j,"testRoundKind",0,int(RoundKind::incendiary)));
                 test.gun_air=j.value("testGunAir",false);
                 if(j.contains("testRoundCount"))test.rounds=integer(j.at("testRoundCount"),1,64);
                 if(j.contains("testRoundDensity"))test.rounds_per_m2=scalar(j.at("testRoundDensity"),.1,100.);
@@ -744,6 +745,7 @@ json instruments(const AircraftSlot& a) {
     for(const auto& feed:v.feeds)if(feed.type)
         state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds},
             {"boreMm",gun_type(feed.type).bore_mm},{"connected",feed.connected},
+            {"roundKind",int(gun_type(feed.type).kind)},
             {"heat",rounded(feed.level(),1.e6)},{"heatJ",rounded(feed.heat_j,100.)},
             {"coolingW",rounded(feed.heat_j*feed.cooling_rate,10.)}});
     auto instrument=[&](int n){
@@ -1096,7 +1098,10 @@ json event_json(const FlightEvent& e,double dt,const World& world){
             result["spread"]=spread_name(burst_fit(e.weapon).distribution);
         }
     }
-    if(e.weapon==Weapon::gun)result["gun"]=e.gun;
+    if(e.weapon==Weapon::gun){
+        result["gun"]=e.gun;
+        result["roundKind"]=int(gun_type(e.gun).resolve(e.ammunition));
+    }
     if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
     if(!e.received.empty()){
@@ -1411,6 +1416,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.forward()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
+            objects.back()["roundKind"]=int(o.round_kind());
             objects.back()["airDrag"]=!o.test_body || w.mission.test.gun_air;
             objects.back()["airLossJ"]=rounded(o.drag_j,100.);
             objects.back()["windWorkJ"]=rounded(o.wind_j,100.);
@@ -1858,7 +1864,7 @@ struct Session {
         if(m.test.kind<TestConditions::Kind::cannon || (!initial_only && !config.value("testRunIn",false)))return false;
         auto identity=config;
         for(const auto key:{"trialSpeed","testRange","testOffset","testVertical","testAlong","testRelative",
-                "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon","testGun",
+                "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon","testGun","testRoundKind",
                 "testContact","testGunAir","trialPreset","sandbox"})identity.erase(key);
         identity["physicsHz"]=m.physics_hz;
         const double duration=initial_only?1./m.physics_hz:m.test.path(airframe(m.aircraft)).duration;
@@ -1886,6 +1892,7 @@ struct Session {
                          {"duration",path.duration},{"model",int(path.model)}};
             if(path.model==Weapon::gun){
                 result["gun"]=m.test.gun;
+                result["roundKind"]=int(gun_type(m.test.gun).resolve(m.test.round_kind));
                 result["massKg"]=gun_type(m.test.gun).projectile_kg;
             }
             if(m.test.rounds>1)for(Vec v:m.test.pattern())result["offsets"].push_back(vector(v));
@@ -1987,6 +1994,7 @@ struct Session {
             auto feeds=json::array();
             for(const auto& feed:v.feeds)if(feed.type)
                 feeds.push_back({{"gun",feed.type},{"name",gun_type(feed.type).label},{"rounds",feed.rounds},
+                    {"roundKind",int(gun_type(feed.type).kind)},
                                  {"muzzle",vector(feed.muzzle)},{"support",feed.support}});
             return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
                     {"guns",std::move(feeds)},
@@ -2044,7 +2052,7 @@ struct Session {
             for(int id=0;id<gun_type_count();++id){
                 const auto& gun=gun_type(id);
                 guns.push_back({{"id",id},{"name",gun.label},{"boreMm",gun.bore_mm},
-                    {"rpm",gun.rpm},{"massKg",gun.projectile_kg},{"speedMps",gun.speed_mps}});
+                    {"rpm",gun.rpm},{"massKg",gun.projectile_kg},{"speedMps",gun.speed_mps},{"roundKind",int(gun.kind)}});
             }
             return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)},
                     {"guns",std::move(guns)},

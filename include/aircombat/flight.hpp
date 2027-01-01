@@ -74,10 +74,17 @@ struct Payload {
 const Payload* payload(Weapon model);
 // Forward guns only. A feed owns one magazine and a mechanical cycle.
 // Type zero retains the generic round in older independent trials.
+// Zero is a request for the catalogue setting. Events retain the
+// resolved value even when a later build changes its catalogue.
+enum class RoundKind { standard, solid, fragment, incendiary };
 struct GunType {
     std::string_view label;
     int bore_mm,rpm;
     double projectile_kg,speed_mps;
+    RoundKind kind=RoundKind::solid;
+    RoundKind resolve(RoundKind requested)const{
+        return requested==RoundKind::standard?kind:requested;
+    }
 };
 struct GunFeed {
     int type=0,rounds=0;
@@ -159,6 +166,7 @@ struct TestConditions {
     std::optional<bool> peer_gear{};
     std::optional<double> peer_flaps{},peer_power{};
     int gun=0;
+    RoundKind round_kind=RoundKind::standard;
     bool gun_air=false; // Historical material fixtures used a free-fall reference.
 
     // Both the editor and World consume this relative pose in metres.
@@ -293,6 +301,7 @@ struct FlightEvent {
     // An operation the aircraft could not carry out, and the reason.
     std::string operation{},cause{};
     int gun=0;
+    RoundKind ammunition=RoundKind::standard;
     int article_serial=0,other_serial=0,store_plate=0,feed=-1;
     Weapon struck=Weapon::none;
     std::shared_ptr<const RoundContact> metal{};
@@ -719,6 +728,9 @@ struct Effector {
     Vec free_axis{},spin{};
     int crossed_store=-1;
     double drag_j=0.,wind_j=0.,path_m=0.;
+    RoundKind ammunition=RoundKind::standard;
+    double shell_work_j=0.;
+    RoundKind round_kind()const{return gun_type(gun).resolve(ammunition);}
     Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
     bool offline()const{return fault==1 || damage.disconnected();}
     bool stopped_motor()const{return fault==2 || damage.loss[StoreDamage::motor]>=1.;}
