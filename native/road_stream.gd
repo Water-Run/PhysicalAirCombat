@@ -116,14 +116,18 @@ func issue(zone:Node,desc:Dictionary,path:String,covers:Array)->bool:
 func drain(limit:int,allowance_us:=3020)->void:
     var count:=0
     var clock:=Time.get_ticks_usec()
-    # Preserve the same nearest-first order as the disk directory.
-    while not queue.is_empty() and count<limit:
-        var job:Dictionary=queue[0]
-        if not WorkerThreadPool.is_task_completed(job.id):break
+    # Keep request order among finished pages. A dense facade that is
+    # still decoding must not stall every street behind it.
+    var index:=0
+    while index<queue.size() and count<limit:
+        var job:Dictionary=queue[index]
+        if not WorkerThreadPool.is_task_completed(job.id):
+            index+=1
+            continue
         if count>0:
             var expected:=float(job.page.size)*(upload_us_per_mib/1048576.)+83.
             if Time.get_ticks_usec()-clock+expected>allowance_us:break
-        queue.pop_front()
+        queue.remove_at(index)
         var error:=WorkerThreadPool.wait_for_task_completion(job.id)
         var desc:Dictionary=job.page
         desc.erase("pending")
@@ -137,7 +141,7 @@ func drain(limit:int,allowance_us:=3020)->void:
         if not is_instance_valid(zone) or zone.is_queued_for_deletion() or not zone.is_inside_tree():
             cancelled+=1
             continue
-        var observer:Vector3=zone.position/zone.scale
+        var observer:Vector3=(zone.position-zone.observer)/zone.scale
         desc.distance=(Vector2(observer.x,observer.z)+desc.point).length()
         if desc.distance>desc.range+3350.:
             cancelled+=1

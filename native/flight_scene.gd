@@ -414,7 +414,9 @@ func landscape(seconds:float,time:float,solar_time:float)->void:
     air.sync(geo,solar_time,tracked)
     ground.sync(geo,time,air.parameters)
     city.sync(geo,air.parameters)
-    for airport in airports:airport.sync(geo,air.parameters)
+    var eye:=camera.get_camera_transform().origin
+    var location:=geo.geo(eye,false)
+    for airport in airports:airport.sync(geo,air.parameters,ground,eye,location)
 
 func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->void:
     if not setup_ok or frame.is_empty():return
@@ -461,7 +463,14 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
         tracked.set_origin(observer.anchor)
     else:
         tracked.set_origin(p.position)
-        geo.anchor_cell(p.position)
+        # A fixed replay eye can be several terrain pages behind the
+        # aircraft. Anchor the clipmap there without changing any poses.
+        if reviewing and not replay_anchor.is_empty():
+            geo.anchor_cell(replay_anchor)
+        elif camera.view==10 and not camera.runway.is_empty():
+            var field:=camera.runway
+            geo.anchor_cell(GEO.field_location(field,field.length*.5,220.,31.1))
+        else:geo.anchor_cell(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
     if camera.inside() and not cockpit_available(p,s,observer.station):

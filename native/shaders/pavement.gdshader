@@ -4,7 +4,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform float runway_length=2400.;
 uniform bool parallel_lane=true;
-uniform float width=50.;
+uniform float runway_width=50.;
 uniform vec4 numbers=vec4(0,8,2,6);
 uniform vec2 modifiers=vec2(0.);
 uniform float rain=0.;
@@ -12,6 +12,20 @@ uniform float extinction=.000025;
 uniform vec3 haze=vec3(.57,.71,.85);
 #include "res://shaders/air.gdshaderinc"
 uniform float night=0.;
+uniform bool ground_ready=false;
+uniform sampler2D detailed:filter_linear,repeat_disable;
+uniform vec2 patch;
+uniform vec2 scales;
+uniform float latitude_factor;
+uniform float origin_height;
+uniform float rim=80.;
+uniform float stride=8.;
+uniform vec2 phase;
+uniform vec2 runway_origin;
+uniform vec2 runway_axis;
+uniform vec3 runway_dims;
+#include "res://shaders/road_clip.gdshaderinc"
+#include "res://shaders/pavement_plane.gdshaderinc"
 varying vec2 plan;
 
 float rect(vec2 p,vec2 half_extent,vec2 aa) {
@@ -54,11 +68,19 @@ void vertex() {
     plan=vec2(VERTEX.x,-VERTEX.z);
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     VERTEX.y-=dot(world.xz,world.xz)/12742000.;
+    // Distant paint can lie entirely under a coarse terrain triangle.
+    // Match that triangle when away from the survey plane on final.
+    float radial=max(abs(world.x),abs(world.z));
+    if(ground_ready && radial>1100.){
+        vec2 a,u,v;
+        float bed=road_plane(world.xz,a,u,v).x-origin_height-MODEL_MATRIX[3].y;
+        VERTEX.y+=max(0.,bed+.066-VERTEX.y)*smoothstep(1100.,3300.,radial);
+    }
 }
 void fragment(){
     vec2 aa=clamp(fwidth(plan)*.714,vec2(.0015),vec2(1.,4.));
     vec2 p=plan;
-    float h=.5*width;
+    float h=.5*runway_width;
     float l=runway_length;
     float x=abs(p.x),u=min(p.y,l-p.y);
     float axial=clamp(p.y,0.,l);
@@ -159,7 +181,8 @@ void fragment(){
     color=mix(color,vec3(.86,.832,.759),white*pigment);
     float film=rain*smoothstep(.25,.83,weather.r+noisy.r*.18);
     float distance_m=length(VERTEX);
-    float air=exp(-distance_m*extinction);
+    float high=max(0.,origin_height+INV_VIEW_MATRIX[3].y+.45*(mat3(INV_VIEW_MATRIX)*VERTEX).y);
+    float air=exp(-distance_m*extinction*exp(-high*.000155));
     ALBEDO=color*air*(1.-film*.36);
     EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-air);
     ROUGHNESS=clamp(.824+aggregate*.33-.57*film-.09*white,.13,.96);

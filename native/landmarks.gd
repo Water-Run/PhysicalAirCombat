@@ -11,6 +11,9 @@ var material:=ShaderMaterial.new()
 var crossfade:=ShaderMaterial.new()
 var handover:Dictionary={}
 var last_eye:=Vector3.INF
+var lens_gain:=1.
+var look:=Vector3.ZERO
+var cone_cos:=0.
 var replacements:Dictionary={}
 const SHARDS=preload("res://shards.gd")
 # Model archives in shard order. Offsets in the index refer to one of them.
@@ -220,6 +223,16 @@ func _retire_pair(key:String)->void:
     spare.queue_free()
     handover.erase(key)
 
+func _in_view(offset:Vector3,radius:float)->bool:
+    return look==Vector3.ZERO or offset.dot(look)+radius>=offset.length()*cone_cos
+
+func _gain(offset:Vector3,radius:float)->float:
+    if lens_gain==1.:return 1.
+    # Taper the extra detail across the overscan margin so panning does
+    # not switch the skyline at the edge of the frame.
+    var edge:=(offset.dot(look)+radius)/maxf(1.,offset.length())-cone_cos
+    return lerpf(1.,lens_gain,smoothstep(-.13,-.015,edge))
+
 func _transition(eye:Vector3)->void:
     # For a given observer and scene the blend is a function of metres,
     # including while scrubbing a paused replay. A late page gets a short
@@ -229,7 +242,7 @@ func _transition(eye:Vector3)->void:
         var low:MeshInstance3D=pair.low
         var high:MeshInstance3D=pair.high
         var d:float=eye.distance_to(high.position)-pair.radius
-        var reach:float=pair.reach
+        var reach:float=pair.reach*_gain(high.position-eye,pair.radius)
         var target:=1.-smoothstep(reach*.92,reach*1.17,d)
         # A teleport that already left the retention band must not
         # briefly show an obsolete mesh on seek or at a new start point.
@@ -259,8 +272,19 @@ func _transition(eye:Vector3)->void:
 func sync(geo:GEO,air:Dictionary)->void:
     if archive.is_empty() or land==null:return
     var view:=get_viewport().get_camera_3d()
-    var eye:=view.global_position if view!=null else Vector3.ZERO
-    if not settled or last_origin!=geo.origin or last_eye.distance_squared_to(eye)>26.*26.:
+    var pose:=view.get_camera_transform() if view!=null else Transform3D.IDENTITY
+    var eye:=pose.origin
+    var dir:=-pose.basis.z if view!=null else Vector3.ZERO
+    var zoom:=tan(deg_to_rad(view.fov)*.5) if view!=null else 1.
+    var gain:=clampf(tan(deg_to_rad(27.))/maxf(.001,zoom),1.,1.35 if compact else 1.9)
+    var size:=get_viewport().get_visible_rect().size
+    var aspect:=size.x/maxf(size.y,1.)
+    var cone:=cos(atan(zoom*sqrt(1.+aspect*aspect)))
+    var turned:=dir.distance_squared_to(look)>.006 or absf(gain-lens_gain)>.06 or absf(cone-cone_cos)>.025
+    if not settled or turned or last_origin!=geo.origin or last_eye.distance_squared_to(eye)>26.*26.:
+        look=dir
+        lens_gain=gain
+        cone_cos=cone
         _refresh(geo,eye)
     if live.is_empty():return
     if not handover.is_empty():_transition(eye)
@@ -296,13 +320,16 @@ func _refresh(geo:GEO,eye:Vector3)->void:
         retained[s.key]=pos
         if handover.has(s.key):continue
         var node=live.get(s.key)
-        var reach:=float(s.near)*(.57 if compact else 1.)
+        var reach:=float(s.near)*(.57 if compact else 1.)*_gain(offset,s.radius)
         # Request the opposite mesh just before reaching the blend band.
         if node!=null:reach*=.86 if node.get_meta("close") else 1.23
         var close:=offset.length()<reach+float(s.radius)
         targets[s.key]=close
         if pending_jobs.has(s.key) or rejected.has(s.key):continue
-        if node==null or close!=node.get_meta("close"):pending.append([offset.length()-float(s.radius),s,close])
+        if node==null or close!=node.get_meta("close"):
+            var score:=offset.length()-float(s.radius)
+            if score>1800. and not _in_view(offset,s.radius):score+=12500.
+            pending.append([score,s,close])
     for key in live.keys():
         if not retained.has(key):
             if handover.has(key):_retire_pair(key)

@@ -9,6 +9,8 @@ uniform float night=0.;
 uniform float wet=0.;
 uniform float fade_start=13000.;
 uniform float fade_end=22400.;
+uniform float zoom_reach=0.;
+uniform float ridge_range=1.e8;
 uniform float convergence;
 uniform sampler2D lot_height : filter_linear,repeat_disable;
 uniform float datum;
@@ -59,7 +61,11 @@ void vertex() {
     float share=(.38+.39*county+.17*neighbourhood.y)*(1.-.62*neighbourhood.z);
     float gable=low_home*step(finish,share);
     ridge_height=gable*min(min(.22*dimensions.z,2.67),.247*h);
-    VERTEX.y-=step(.499,VERTEX.y)*abs(VERTEX.z)*2.*ridge_height/dimensions.y;
+    float slant=length(MODEL_MATRIX[3].xyz-MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+    float ridge_detail=1.-smoothstep(.66*ridge_range,ridge_range,slant);
+    // Keep the mean roof height as its ridge becomes subpixel. Both
+    // meshes now have exactly the same edge vertices at the handover.
+    VERTEX.y-=step(.499,VERTEX.y)*mix(.5,abs(VERTEX.z)*2.,ridge_detail)*ridge_height/dimensions.y;
     // Reuse the buried bottom face for the lot. Sample the terrain at
     // each corner. A shallow skirt outside the foundation meets the
     // door without a separate object or a vertical collision obstacle.
@@ -73,20 +79,34 @@ void vertex() {
     }
     local=(VERTEX+vec3(.5))*dimensions;
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-    world.x+=world.x*world.z*convergence;
+    float shift=world.x*world.z*convergence;
+    world.x+=shift;
     // All corners, including the transformed bottom face and rooftop
     // plant, use the observer's distance to this one building. Origin
     // rebases must not bury its lot or change its silhouette.
-    float d=length(MODEL_MATRIX[3].xz-MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+    vec2 centre=MODEL_MATRIX[3].xz;
+    centre.x+=centre.x*centre.y*convergence;
+    float d=length(centre-MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+    float dy=0.;
     if(plot){
         vec2 coord=district_patch+world.xz*vec2(1.,-1.)/metres_per_degree;
         float floor_m=textureLod(lot_height,(coord*900.+.5)/2701.,0.).r;
         float bias=.047+finish*.018+min(.24,d*.00005);
-        world.y=floor_m-datum+bias-1.5*smoothstep(1610.,2350.,d);
+        dy=floor_m-datum+bias-1.5*smoothstep(1610.,2350.,d)-world.y;
     }
-    float drop=smoothstep(fade_start,fade_end,d);
-    world.y-=dot(world.xz,world.xz)/12742000.+drop*(host_height+8.);
-    VERTEX=(inverse(MODEL_MATRIX)*vec4(world,1.)).xyz;
+    float extra=zoom_reach*(1.-smoothstep(.20,1.,lens_scale));
+    float drop=smoothstep(fade_start+.79*extra,fade_end+extra,d);
+    dy-=dot(world.xz,world.xz)/12742000.+drop*(host_height+8.);
+    // City batches are upright yawed boxes, with different horizontal
+    // scales per district. Invert the two displacements, not a translated
+    // 4x4 position for every vertex (precision matters on narrow rooftops).
+    if(known_region){
+        float det=MODEL_MATRIX[0].x*MODEL_MATRIX[2].z-MODEL_MATRIX[2].x*MODEL_MATRIX[0].z;
+        VERTEX.xz+=vec2(MODEL_MATRIX[2].z,-MODEL_MATRIX[0].z)*(shift/det);
+        VERTEX.y+=dy/MODEL_MATRIX[1].y;
+    }else{
+        VERTEX+=mat3(inverse(MODEL_MATRIX))*vec3(shift,dy,0.);
+    }
 }
 
 void fragment() {
@@ -94,7 +114,8 @@ void fragment() {
     bool roof=axis.y>.49;
     vec2 metres=roof?local.xz:vec2(abs(axis.x)>.45?local.z:local.x,local.y);
     vec4 grime=texture(grain,metres/19.3);
-    float fine=1.-smoothstep(245.,1490.,length(VERTEX));
+    float d=length(VERTEX);
+    float fine=1.-smoothstep(245.,1490.,d*lens_scale);
     float pane=0.;
     vec2 module=vec2(0.);
     vec2 extent=vec2(3.,3.);
@@ -188,7 +209,8 @@ void fragment() {
         extent=vec2(bay,storey);
         module=room;
         float chance=room_seed(floor(room),finish);
-        c=estate_wall(facade,finish,bay,storey,chance,pane);
+        float room_detail=1.-smoothstep(.32,1.07,max(fwidth(room.x),fwidth(room.y)));
+        c=estate_wall(facade,finish,bay,storey,mix(.56,chance,room_detail),pane);
         if(style<-.5){
             // HP01 rows share one orientation and palette. The narrow
             // ends carry fewer windows; adjacent homes are independent.
@@ -207,7 +229,6 @@ void fragment() {
         float band=step(.68,fract(metres.x/max(2.9,bay*3.)));
         float terracotta=(1.-smoothstep(.27,.79,neighbourhood.x))*(.24+.46*band);
         c=mix(c,c*vec3(1.09,.72,.59),terracotta*fine);
-        float room_detail=1.-smoothstep(.32,1.07,max(fwidth(room.x),fwidth(room.y)));
         light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),mix(.269,smoothstep(.855,.98,chance),room_detail))*
             pane*room_light(night,chance,room_detail,.348*room_use.x,facade,finish)*.182;
     }else if(style<1.5){
@@ -255,7 +276,7 @@ void fragment() {
         room_section(c,light,module,extent,VIEW,NORMAL,VIEW_MATRIX[1].xyz,finish,tenancy,pane,length(VERTEX));
     }
     float ao=paved?1.:smoothstep(.0,min(dimensions.y,5.1),local.y);
-    float trans=exp(-length(VERTEX)*extinction);
+    float trans=city_transmission(d,(mat3(INV_VIEW_MATRIX)*VERTEX).y,extinction,INV_VIEW_MATRIX[3].y);
     ALBEDO=c*trans*mix(.62,1.,ao);
     AO=.45+.55*ao;
     METALLIC=mix(metal,.041,pane);

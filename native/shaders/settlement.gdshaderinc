@@ -7,6 +7,16 @@ uniform vec2 district_base;
 uniform vec2 district_patch;
 uniform vec2 metres_per_degree;
 uniform bool known_region=false;
+// Focal length controls detail, never the optical path through the air.
+uniform float lens_scale=1.;
+uniform float map_height=0.;
+
+float city_transmission(float d,float vertical,float extinction_,float camera_y){
+    // Same effective column as the ground. The eye may be displaced
+    // from the tangent origin, e.g. while reviewing a fixed camera.
+    float high=max(0.,map_height+camera_y+.45*vertical);
+    return exp(-d*extinction_*exp(-high*.000155));
+}
 
 vec3 settlement(vec2 plane){
     if(!known_region)return vec3(.54,0.,0.);

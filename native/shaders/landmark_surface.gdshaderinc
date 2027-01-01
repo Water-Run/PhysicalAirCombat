@@ -347,7 +347,8 @@ void fragment(){
         c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));
     }
     c*=.91+.129*dirt.r+.04*fine*(dirt.a-.5);
-    float trans=exp(-range_m*extinction);
+    float high=max(0.,origin_height+INV_VIEW_MATRIX[3].y+.45*(mat3(INV_VIEW_MATRIX)*VERTEX).y);
+    float trans=exp(-range_m*extinction*exp(-high*.000155));
     ALBEDO=c*trans*mix(1.,.831,wet);
     EMISSION=trans*(light+c*night*.069)+(1.-trans)*airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction);
     ROUGHNESS=clamp(rough-.21*wet,.115,.995);

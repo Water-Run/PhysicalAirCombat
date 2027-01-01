@@ -37,6 +37,10 @@ var indexing:=true
 var materials:=preload("res://urban_materials.gd").new()
 var candidates:=[]
 var last_anchor:=Vector2.INF
+var last_eye:=Vector2.INF
+var resident_eye:=Vector3.INF
+var resident_origin:Array=[]
+var resident_lens:=Vector2.ZERO
 var landmarks:=preload("res://landmarks.gd").new()
 
 func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
@@ -129,16 +133,37 @@ func sync(geo:GEO,air:Dictionary) -> void:
     railway.sync(geo,air,terrain)
     var batch_budget:=5 if compact else 14
     var budget:=1 if compact else 3
-    # Civil pages live in the same horizontal tangent frame as the
-    # aircraft. A new camera angle alone cannot move any tile into range.
+    # The tangent origin is shared by the scenery, but a tower, replay or
+    # orbit camera can be kilometres away from it. Only the eye selects
+    # pages. Rotating the lens changes priority, never the resident set.
+    var view:=get_viewport().get_camera_3d()
+    var lens:=view.get_camera_transform() if view!=null else Transform3D.IDENTITY
+    var eye:=lens.origin
+    var horizontal:=Vector2(eye.x,eye.z)
+    var focus:=-lens.basis.z if view!=null else Vector3.ZERO
+    var angle:=deg_to_rad(view.fov)*.5 if view!=null else PI*.25
+    var size:=get_viewport().get_visible_rect().size
+    var aspect:=size.x/maxf(size.y,1.)
+    var cone:=cos(atan(tan(angle)*sqrt(1.+aspect*aspect)))
+    var lens_scale:=clampf(tan(angle)/tan(deg_to_rad(27.)),.12,1.) if view!=null else 1.
+    # Project the maximum possible roof rise (2.67 m) in render pixels.
+    # Keep the ridge until it is smaller than half a pixel.
+    var focal:=.5*size.y*get_viewport().scaling_3d_scale/maxf(.001,tan(angle))
+    var ridge_range:=5.34*focal if view!=null and view.projection==Camera3D.PROJECTION_PERSPECTIVE else 1.e8
+    materials.set_shared(&"ridge_range",ridge_range)
+    materials.set_shared(&"lens_scale",lens_scale)
+    materials.set_shared(&"map_height",geo.alt)
     var anchor:=Vector2(geo.lon,geo.lat)
-    if anchor!=last_anchor:
+    if anchor!=last_anchor or horizontal.distance_squared_to(last_eye)>128.*128.:
         last_anchor=anchor
+        last_eye=horizontal
+        resident_eye=Vector3.INF
         indexing=true
         candidates.clear()
         var retained:={}
-        for entry in neighbours.get(Vector2i(floori(geo.lon*4.),floori(geo.lat*4.)),[]):
-            var cost:=geo.delta(entry.lat,entry.lon,geo.alt,false).length()-float(entry.radius)
+        var ll:=geo.geo(eye,false)
+        for entry in neighbours.get(Vector2i(floori(ll[1]*4.),floori(ll[0]*4.)),[]):
+            var cost:=geo.delta(entry.lat,entry.lon,geo.alt,false).distance_to(Vector3(eye.x,0.,eye.z))-float(entry.radius)
             if cost<(12600. if compact else 23600.):
                 candidates.append([cost,entry.key])
                 retained[entry.key]=true
@@ -151,6 +176,14 @@ func sync(geo:GEO,air:Dictionary) -> void:
                 districts.erase(key)
             elif not retained[key]:districts[key].visible=false
         candidates.sort_custom(func(a,b):return a[0]<b[0])
+    # The directory is already complete around this eye. Weather, lights,
+    # other streamed layers and surface textures still update every frame.
+    # A rebase, a new lens or a pending upload always bypasses the shortcut.
+    var optics:=Vector2(lens_scale,ridge_range)
+    if resident_origin==geo.origin and resident_lens==optics and eye.distance_squared_to(resident_eye)<24.*24.:
+        _surfaces(geo,air)
+        return
+    var complete:=true
     if loader!=null:
         if indexing:_directories()
         # A large rail or landmark transition can consume the whole
@@ -195,20 +228,31 @@ func sync(geo:GEO,air:Dictionary) -> void:
                 push_error("District page failed "+key)
             birth-=1
         if not districts.has(key):
+            complete=false
             deck_cover=minf(deck_cover,maxf(0.,v[0]-160.))
             continue
         var zone:DISTRICT=districts[key]
-        zone.sync(geo,air)
+        zone.sync(geo,air,eye,focus,cone,lens_scale,ridge_range)
         # Real page selection remains metric. Spreading a particularly
         # costly submission over frames does not lower the visible range.
         if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
         batch_budget-=zone.buildings(batch_budget,scanning<SCAN_US)
         scanning+=zone.scan_us
-        budget-=zone.stream(Vector3.ZERO,budget,scanning<SCAN_US)
+        budget-=zone.stream(eye,budget,scanning<SCAN_US)
         scanning+=zone.scan_us
         if zone.overdue:scans_due+=1
+        if not zone.need.is_empty() or not zone.pending_blocks.is_empty():complete=false
         if deck_cover>0.:deck_cover=minf(deck_cover,zone.deck_coverage())
     decks.material.set_shader_parameter("filled",deck_cover)
+    if complete and scans_due==0 and arrived.is_empty() and block_reader.jobs.is_empty() and \
+            (loader==null or (not indexing and loader.queue.is_empty())):
+        resident_eye=eye
+        resident_lens=optics
+        resident_origin=geo.origin.duplicate()
+    else:resident_eye=Vector3.INF
+    _surfaces(geo,air)
+
+func _surfaces(geo:GEO,air:Dictionary)->void:
     if not candidates.is_empty():
         road.set_shader_parameter("detailed",terrain.detailed)
         road.set_shader_parameter("light_grid",terrain.ground_material.get_shader_parameter("night_atlas"))

@@ -5,6 +5,7 @@ extends RefCounted
 const WALL=preload("res://shaders/city.gdshader")
 const BLOCK=preload("res://shaders/building.gdshader")
 var unit:=BoxMesh.new()
+var flat_unit:=BoxMesh.new()
 var wall:=ShaderMaterial.new()
 var bands:Array[ShaderMaterial]=[]
 var uploaded:={}
@@ -17,19 +18,25 @@ func setup(detail:Texture2D,reach:float,limits:Array)->void:
     wall.shader=WALL
     wall.set_shader_parameter("grain",detail)
     wall.set_shader_parameter("view_range",reach)
-    for radius in limits:
+    for tier in limits.size():
+        var radius:float=limits[tier]
         var material:=ShaderMaterial.new()
         material.shader=BLOCK
         material.set_shader_parameter("grain",detail)
         material.set_shader_parameter("fade_start",float(radius)*.79)
         material.set_shader_parameter("fade_end",float(radius))
+        material.set_shader_parameter("zoom_reach",extra_range(radius,limits[2]))
         bands.append(material)
     # A caller may publish terrain textures before the first district
     # streams. Deliver those values to the new bands exactly once.
     for key in uploaded:_upload(key,uploaded[key])
 
+static func extra_range(radius:float,limit:float)->float:
+    # Stay inside the existing district directory, including on mobile.
+    return minf(limit-radius,minf(radius*.36,2400.))
+
 func _upload(key:StringName,value:Variant)->void:
-    if key not in [&"wet",&"lot_height",&"datum"]:wall.set_shader_parameter(key,value)
+    if key not in [&"wet",&"lot_height",&"datum",&"ridge_range"]:wall.set_shader_parameter(key,value)
     for material in bands:material.set_shader_parameter(key,value)
 
 func set_shared(key:StringName,value:Variant)->void:

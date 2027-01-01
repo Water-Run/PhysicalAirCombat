@@ -129,11 +129,13 @@ func _blocks(path:String) -> bool:
         var tier:=directory.get_32()
         var index:=directory.get_32()
         var n:=directory.get_32()
-        directory.get_float()
-        directory.get_float()
+        var ceiling:=directory.get_float()
+        var half_span:=directory.get_float()
         if tier>=4 or index+n>entries:continue
         var target:float=lod_distance[tier]
         block_pages.append({"center":Vector2(x+.5,z+.5)*stride,"range":target,
+            "ceiling":ceiling,"radius":stride*sqrt(.5)+half_span,
+            "extra":preload("res://urban_materials.gd").extra_range(target,lod_distance[2]),
             "band":tier,"first":index,"n":n,"object":null,"distance":0.})
         count+=n
     return true

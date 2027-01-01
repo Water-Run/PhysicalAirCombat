@@ -46,6 +46,22 @@ var scan_blocks:=Vector2.INF
 var overdue:=false
 var scan_us:=0
 var lod_distance:=[6450.,12500.,22700.,14100.]
+var observer:=Vector3.ZERO
+var look:=Vector3.ZERO
+var cone_cos:=0.
+var reorder_mesh:=false
+var reorder_blocks:=false
+var zoom_cover:=0.
+var ridge_range:=1.e8
+var last_alt:=INF
+
+# A conservative cone includes the corners of the viewport. A page can
+# straddle its edge or stand above the nominal ground. Keep nearby pages
+# ready behind the pilot too. Never use this score for physical distances.
+func _priority(point:Vector2,d:float)->float:
+    if d<1800. or look==Vector3.ZERO:return d
+    var delta:=position-observer+Vector3(point.x*scale.x,0.,point.y*scale.z)
+    return d if delta.dot(look)+1650.>=delta.length()*cone_cos else d+12500.
 
 
 func install_page(geometry:ArrayMesh,desc:Dictionary)->void:
@@ -58,11 +74,12 @@ func install_page(geometry:ArrayMesh,desc:Dictionary)->void:
     # Road pages are selected in the horizontal tangent plane. A 3-D
     # distance gate deleted even the tile under a high-altitude observer.
     # The loader below handles horizontal range and the warm cache.
-    if not network:item.visibility_range_end=reach+1580.
     if network:
         desc.altitude=geometry.get_aabb().get_center().y
-        _road_visibility(item,desc.distance,absf(position.y+desc.altitude))
-    else:item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+        _road_visibility(item,desc.distance,absf(position.y-observer.y+desc.altitude))
+    else:
+        item.visible=desc.distance<reach+1770.
+        item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
     add_child(item)
     desc.node=item
     chunks+=1
@@ -97,13 +114,20 @@ func stream(anchor:Vector3,budget:int,may_scan:=true)->int:
                     page.node=null
                 elif page.network:
                     _road_visibility(page.node,d,absf(now.y+page.altitude))
+                else:page.node.visible=d<reach+1770.
             elif d<page.range+1550.:
                 page.distance=d
                 if page.network:missing_roads.append(page)
                 if not page.get("pending",false):need.append(page)
         missing_roads.sort_custom(func(a,b):return a.distance>b.distance)
-        need.sort_custom(func(a,b):return a.distance>b.distance)
+        reorder_mesh=true
         scan_us=Time.get_ticks_usec()-began
+    if reorder_mesh:
+        var began:=Time.get_ticks_usec()
+        for page in need:page.priority=_priority(page.point,page.distance)
+        need.sort_custom(func(a,b):return a.priority>b.priority)
+        reorder_mesh=false
+        scan_us+=Time.get_ticks_usec()-began
     var num:=0
     if not need.is_empty() and budget>0:
         while not need.is_empty() and num<budget:
@@ -132,27 +156,51 @@ func deck_coverage()->float:
     return maxf(0.,float(missing_roads.back().distance)-1730.)
 
 
+func _block_mesh(page:Dictionary,d:float)->BoxMesh:
+    # Include the maximum building extent and the whole scan interval.
+    # On the coarser mesh the two roof slopes have already met in the
+    # shader. The 20 triangle box can be replaced by the 12 triangle box.
+    var lateral:=maxf(0.,d*minf(scale.x,scale.z)-float(page.radius)-280.)
+    var vertical:=maxf(0.,observer.y-position.y-float(page.ceiling)-200.)
+    var limit:=ridge_range
+    if page.object!=null and page.object.multimesh.mesh==unit:limit+=360.
+    return materials.flat_unit if lateral*lateral+vertical*vertical>limit*limit else unit
+
 func buildings(budget:int,may_scan:=true)->int:
     scan_us=0
     overdue=false
-    var current:=Vector2(-position.x/scale.x,-position.z/scale.z)
-    var due:=not scan_blocks.is_finite() or current.distance_squared_to(scan_blocks)>153.*153.
+    var current:=Vector2((observer.x-position.x)/scale.x,(observer.z-position.z)/scale.z)
+    var due:=not scan_blocks.is_finite() or current.distance_squared_to(scan_blocks)>153.*153. or absf(observer.y-position.y-last_alt)>153.
     if due and not may_scan and scan_blocks.is_finite():overdue=true
     elif due:
         var began:=Time.get_ticks_usec()
         scan_blocks=current
+        last_alt=observer.y-position.y
         pending_blocks.clear()
         for page in block_pages:
             var d:=current.distance_to(page.center)
+            var reach_m:=float(page.range)+zoom_cover*float(page.extra)
             if page.object!=null:
-                if d>float(page.range)+2780.:
+                if d>reach_m+2780.:
                     page.object.queue_free()
                     page.object=null
-            elif d<float(page.range)+1460. and not page.get("pending",false):
+                else:
+                    var draw:=d<reach_m+1460.
+                    if page.object.visible!=draw:page.object.visible=draw
+                    if draw:
+                        var shape:=_block_mesh(page,d)
+                        if page.object.multimesh.mesh!=shape:page.object.multimesh.mesh=shape
+            elif d<reach_m+1460. and not page.get("pending",false):
                 page.distance=d+float(page.band)*131.
                 pending_blocks.append(page)
-        pending_blocks.sort_custom(func(a,b):return a.distance>b.distance)
+        reorder_blocks=true
         scan_us=Time.get_ticks_usec()-began
+    if reorder_blocks:
+        var began:=Time.get_ticks_usec()
+        for page in pending_blocks:page.priority=_priority(page.center,page.distance)
+        pending_blocks.sort_custom(func(a,b):return a.priority>b.priority)
+        reorder_blocks=false
+        scan_us+=Time.get_ticks_usec()-began
     if reader==null:
         var used:=0
         while not pending_blocks.is_empty() and used<budget:
@@ -190,14 +238,16 @@ func install_blocks(page:Dictionary,packed:PackedFloat32Array)->int:
     batch.transform_format=MultiMesh.TRANSFORM_3D
     batch.use_colors=true
     batch.use_custom_data=true
-    batch.mesh=unit
+    var centre:=Vector2((observer.x-position.x)/scale.x,(observer.z-position.z)/scale.z)
+    batch.mesh=_block_mesh(page,centre.distance_to(page.center))
     batch.instance_count=packed.size()/20
     batch.buffer=packed
     var node:=MultiMeshInstance3D.new()
     node.name="Structures_%d"%chunks
     node.multimesh=batch
     node.material_override=lod_materials[int(page.band)]
-    node.visibility_range_end=float(page.range)+1850.
+    # Like the building shader, use distance on the map. A spherical
+    # visibility range previously clipped whole pages on a high overflight.
     node.extra_cull_margin=54.
     node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(node)
@@ -240,14 +290,30 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
     started=true
     return true
 
-func sync(geo:GEO,air:Dictionary) -> void:
+func sync(geo:GEO,air:Dictionary,eye:=Vector3.ZERO,forward:=Vector3.ZERO,cone:=0.,lens_scale:=1.,ridge:=1.e8) -> void:
     if not started:
         return
+    observer=eye
+    if ridge>ridge_range or ridge<ridge_range*.75:
+        # Reserve a small zoom band so a smooth lens move does not
+        # invalidate every district directory on every frame.
+        ridge_range=ridge*1.12
+        last_alt=INF
+    # Predict the next zoom step. Quantise only I/O, never the GPU fade.
+    var zoom:=1.-smoothstep(.20,1.,lens_scale)
+    if zoom>zoom_cover or zoom<zoom_cover-.38:
+        zoom_cover=ceilf(zoom*4.)*.25
+        scan_blocks=Vector2.INF
+    if forward.distance_squared_to(look)>.12 or absf(cone-cone_cos)>.09:
+        look=forward
+        cone_cos=cone
+        reorder_mesh=true
+        reorder_blocks=true
     # Apply convergence per vertex in all three district materials.
     # Applying it only to the district centre displaces the bridge edges.
     var shift:=Vector3((origin[1]-geo.lon)*geo.east_scale,-geo.alt,(geo.lat-origin[0])*geo.north_scale)
     if position!=shift:position=shift
-    visible=position.length_squared()<(reach+21000.)*(reach+21000.)
+    visible=Vector2(position.x-eye.x,position.z-eye.z).length_squared()<(reach+21000.)*(reach+21000.)
     if not visible:return
     var metric:=Vector3(geo.east_scale/east,1.,geo.north_scale/north)
     if scale!=metric:scale=metric

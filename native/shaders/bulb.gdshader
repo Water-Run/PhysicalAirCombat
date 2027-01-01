@@ -23,14 +23,19 @@ void vertex(){
     float d=length(centre);
     float diameter=INSTANCE_CUSTOM.x;
     float growth=min(d*.00119,6.7);
-    vec3 p=centre+vec3(VERTEX.xy*(diameter+growth*(1.+darkness*.811)),0.);
+    // Resolve subpixel runway lights in wide shots and conserve their
+    // integrated intensity when expanding a billboard.
+    float aperture=diameter+growth*(1.+darkness*.811);
+    float resolved=runway_surface?max(aperture,3.5*d/(VIEWPORT_SIZE.y*PROJECTION_MATRIX[1].y)):aperture;
+    vec3 p=centre+vec3(VERTEX.xy*resolved,0.);
     POSITION=PROJECTION_MATRIX*vec4(p,1.);
     led=COLOR.rgb;
     if(INSTANCE_CUSTOM.y>0.5) {
         float glide=atan(CAMERA_POSITION_WORLD.y-MODEL_MATRIX[3].y,d);
         led=mix(vec3(1.0,.009,.004),vec3(1.,.911,.732),smoothstep(INSTANCE_CUSTOM.z-.00071,INSTANCE_CUSTOM.z+.00071,glide));
     }
-    fade=(1.-smoothstep(3100.,12100.,d))*(.39+.9*darkness)*INSTANCE_CUSTOM.w;
+    float coverage=aperture/max(.001,resolved);
+    fade=(1.-smoothstep(3100.,runway_surface?22400.:12100.,d))*(.39+.9*darkness)*INSTANCE_CUSTOM.w*coverage*coverage;
     float observer=eye_height+CAMERA_POSITION_WORLD.y;
     float lamp=eye_height+MODEL_MATRIX[3].y;
     float overlap=max(0.,min(cloud_top,max(observer,lamp))-max(cloud_base,min(observer,lamp)));

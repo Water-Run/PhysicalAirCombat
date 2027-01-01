@@ -43,7 +43,7 @@ void fragment(){
     vec3 color=mix(vec3(.362,.306,.235),vec3(.527,.536,.528),seed);
     float metal=.121;
     float rough=.77;
-    float fine=1.-smoothstep(670.,3910.,d);
+    float fine=1.-smoothstep(670.,3910.,d*lens_scale);
     vec3 bulb=vec3(0.);
     if(up>.5){
         // The old WL01 triangulator emits top faces in x/z winding.
@@ -104,7 +104,7 @@ void fragment(){
         color*=.69+.31*smoothstep(-1.,4.1,UV.y);
     }
     color*=.846+.221*stains.r+.085*(stains.a-.5)*fine;
-    float transmission=exp(-d*extinction);
+    float transmission=city_transmission(d,(mat3(INV_VIEW_MATRIX)*VERTEX).y,extinction,INV_VIEW_MATRIX[3].y);
     ALBEDO=color*transmission;
     METALLIC=metal;
     ROUGHNESS=rough;

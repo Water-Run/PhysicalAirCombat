@@ -28,6 +28,9 @@ var training_yard:=false
 var parallel_lane:=false
 var rain:=0.
 var strip:MeshInstance3D
+var ground_tile:Texture2D
+var ground_origin:Array=[]
+var graded_strip:Dictionary={}
 
 func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
@@ -53,7 +56,7 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     tarmac.set_shader_parameter("rain",rain)
     tarmac.set_shader_parameter("runway_length",l)
     tarmac.set_shader_parameter("parallel_lane",parallel_lane)
-    tarmac.set_shader_parameter("width",float(state.width))
+    tarmac.set_shader_parameter("runway_width",float(state.width))
     var front:=str(state.end).pad_zeros(2)
     var back:=str(state.opposite).pad_zeros(2)
     tarmac.set_shader_parameter("numbers",Vector4(int(front[0]),int(front[1]),int(back[0]),int(back[1])))
@@ -223,19 +226,50 @@ func _signs(l:float) -> void:
         add_child(letter)
         field_signs.append(letter)
 
-func sync(geo:GEO,atmosphere:Dictionary) -> void:
+func _surface(geo:GEO,terrain:MeshInstance3D)->void:
+    if ground_tile==terrain.detailed and ground_origin==geo.origin and graded_strip==terrain.field:return
+    ground_tile=terrain.detailed
+    ground_origin=geo.origin.duplicate()
+    graded_strip=terrain.field
+    tarmac.set_shader_parameter("ground_ready",true)
+    tarmac.set_shader_parameter("detailed",ground_tile)
+    tarmac.set_shader_parameter("phase",geo.phase(65536.))
+    tarmac.set_shader_parameter("patch",Vector2(geo.lon-terrain.origin.x,geo.lat-terrain.origin.y))
+    tarmac.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
+    tarmac.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
+    tarmac.set_shader_parameter("rim",float(terrain.size_m))
+    tarmac.set_shader_parameter("stride",16. if terrain.compact else 8.)
+    tarmac.set_shader_parameter("origin_height",geo.alt)
+    for key in ["runway_origin","runway_axis","runway_dims"]:
+        tarmac.set_shader_parameter(key,terrain.ground_material.get_shader_parameter(key))
+
+func _unload_surface()->void:
+    visible=false
+    if ground_tile!=null:
+        ground_tile=null
+        tarmac.set_shader_parameter("detailed",null)
+        tarmac.set_shader_parameter("ground_ready",false)
+
+func sync(geo:GEO,atmosphere:Dictionary,terrain:MeshInstance3D=null,eye:=Vector3.ZERO,location:Array=[]) -> void:
     # Cheap geographic rejection avoids recomputing the basis and the
     # complete material set for distant strips on every rendering frame.
-    if absf(geo.lat-state.lat)>.31 or absf(geo.lon-state.lon)>.35:
-        if visible:visible=false
+    var lat:float=geo.lat if location.is_empty() else location[0]
+    var lon:float=geo.lon if location.is_empty() else location[1]
+    if absf(lat-state.lat)>.56 or absf(lon-state.lon)>.65:
+        if visible:_unload_surface()
         return
     position=geo.delta(state.lat,state.lon,state.alt,false)
-    var distance2:=position.length_squared()
-    visible=distance2<28500.*28500.
-    if not visible:return
+    var relative:=eye-position
+    # Measure distance to the nearest point, including the opposite end.
+    var distance2:=(relative-direction*clampf(relative.dot(direction),0.,state.length)).length_squared()
+    if distance2>=54000.*54000.:
+        if visible:_unload_surface()
+        return
+    visible=true
+    if terrain!=null and terrain.detailed!=null:_surface(geo,terrain)
     # Arrival lights also exist at destinations other than the departure
-    # site. Prepare their batches beyond the shader's 12.1 km fade-out.
-    if not detailed and distance2<16900.*16900.:_fit_out()
+    # site. Prepare their batches outside the last visible approach light.
+    if not detailed and distance2<24900.*24900.:_fit_out()
     if atmosphere.has("surface_wetness"):
         var next:float=atmosphere.surface_wetness.call(state.lon,state.lat,state.alt)
         if absf(next-rain)>.001:
@@ -247,6 +281,7 @@ func sync(geo:GEO,atmosphere:Dictionary) -> void:
         if detailed:
             structures.set_shader_parameter(parameter,atmosphere[parameter])
     if detailed:
+        structures.set_shader_parameter("map_height",geo.alt)
         structures.set_shader_parameter("room_use",atmosphere.get("room_use",Vector3.ONE))
         lights.set_shader_parameter("darkness",atmosphere.night)
         lights.set_shader_parameter("extinction",atmosphere.extinction)
