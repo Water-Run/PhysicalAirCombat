@@ -195,15 +195,28 @@ func _draw()->void:
         var heat:=UI.text("热负荷")+" %.0f %%"%(level*100.) if online else UI.text("供弹组断开")
         _text(Vector2(x+10.,start+21.),reading,w*.42-12.,C.INK,17,true)
         _text(Vector2(x+10.,start+43.),heat,w*.42-12.,C.WARN if warn else C.MUTED,14)
-        var line:=Rect2(x+10.,start+48.,w*.40,3.)
-        draw_rect(line,C.RULE)
-        line.size.x*=level
-        draw_rect(line,C.WARN if warn else C.TEAL)
+        var barrels:Array=meter.barrelJ
+        var peak:=maxf(.0001,float(barrels.max()))
+        var section:=w*.40/barrels.size()
+        for i in barrels.size():
+            var line:=Rect2(x+10.+section*i,start+48.,section-3.,3.)
+            draw_rect(line,C.RULE)
+            line.size.x*=clampf(float(meter.heat)*float(barrels[i])/peak,0.,1.)
+            draw_rect(line,C.WARN if warn else C.TEAL)
         if k:draw_line(Vector2(x,start),Vector2(timeline.end.x,start),C.RULE)
-    for p:Vector2 in session.pulses:
+    # Reconstruct from the retained mechanical index, including after
+    # the front of the visible time window has been discarded.
+    var next:Array=rows.map(func(entry):return int(entry.nextBarrel))
+    for i in range(session.pulses.size()-1,-1,-1):
+        var p:Vector2=session.pulses[i]
+        var k:=int(p.y)
+        var n:=int(session.guns[k].barrels)
+        next[k]=(int(next[k])+n-1)%n
         var col:=track+width*(1.-(stop-p.x)/WINDOW)
-        var top:=y+p.y*row_height
-        draw_line(Vector2(col,top+10.),Vector2(col,top+row_height-12.),C.TRAJECTORY if int(p.y)==session.index else C.TEAL,1.6)
+        var group:=(row_height-18.)/n
+        var top:=y+p.y*row_height+8.+group*int(next[k])
+        var ink:=C.TRAJECTORY if k==session.index else C.TEAL
+        draw_line(Vector2(col,top+1.),Vector2(col,top+group-1.),ink,1.6)
     var cursor:float=track+width*(1.-(stop-session.meter.time)/WINDOW)
     draw_line(Vector2(cursor,y),Vector2(cursor,timeline.end.y-4.),C.INK,1.2)
     var base:=timeline.end.y+16.

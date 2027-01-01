@@ -443,6 +443,9 @@ func _armament()->void:
         for row in bench.session.meter.feeds:
             remaining+=int(row.rounds)
             if not _ok(absf(row.heldJ+row.outJ-row.inputJ)<.00001,"gun heat drift"):return
+            var held:=0.
+            for tube in row.barrelJ:held+=float(tube)
+            if not _ok(absf(row.heldJ-held)<.00001,"tube heat drift"):return
         if not _ok(remaining<original_total and bench.session.pulses.size()==original_total-remaining,"round history mismatch"):return
         await probe.grab("gun-bench-"+id,4)
         if bench.session.guns.size()>1:

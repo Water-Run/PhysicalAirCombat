@@ -371,11 +371,11 @@ func _gun_panel()->float:
     var reached:=_paragraph(note,h+16.,true)
     var limit:=C.UI.text("标记对应游戏的弹丸起点。热负荷为相对读数。炮口位置按模型拟合，缺少同型资料时沿用共用布置。")
     reached=_paragraph(limit,reached+2.,true)
-    if int(gun_state.guns[gun_state.index].id) in [9,16]:
+    if story_code=="J-10A":
         reached=_paragraph(BOOK.words(
-            "GSh‑23 于 1965 年服役，两根炮管交替工作。表中循环率按整门炮计算。试片使用 23 × 115 mm 弹族的示例弹重，实际弹带配置仍待核对。",
-            "GSh‑23 於 1965 年服役，兩根炮管交替工作。表中循環率按整門炮計算。試片使用 23 × 115 mm 彈族的示例彈重，實際彈帶配置仍待核對。",
-            "The GSh‑23 entered service in 1965. Its barrels alternate. The rate is for both together. The trial uses a representative mass from the 23 × 115 mm family. The installed belt remains unverified."),reached+2.,true)
+            "GSh‑23 于 1965 年服役，两根炮管交替工作。歼‑10A 按同族的国产 23‑3 型展示。循环率按整门炮计算。试片使用 23 × 115 mm 弹族的示例弹重，实际弹带配置仍待核对。",
+            "GSh‑23 於 1965 年服役，兩根炮管交替工作。殲‑10A 按同族的國產 23‑3 型展示。循環率按整門炮計算。試片使用 23 × 115 mm 彈族的示例彈重，實際彈帶配置仍待核對。",
+            "The GSh‑23 entered service in 1965. Its barrels alternate. The J‑10A depicts the related Chinese Type 23‑3. The rate is for both barrels together. The trial uses a representative mass from the 23 × 115 mm family. The installed belt remains unverified."),reached+2.,true)
     return reached+10.
 
 func _toggle_coupon(enable:bool)->void:
@@ -407,8 +407,10 @@ func _focus_port(index:int)->void:
 
 func _mark_port()->void:
     if not gun_view or not is_instance_valid(gun_lab) or not is_instance_valid(stage.rig):return
-    var spot:Vector3=stage.rig.global_transform*Vector3(gun_state.guns[gun_state.index].muzzle)
+    var current_gun:Dictionary=gun_state.guns[gun_state.index]
+    var spot:Vector3=stage.rig.global_transform*Vector3(current_gun.muzzle)
     var p:=camera.unproject_position(spot)*port_marker.size/Vector2(stage.size)
+    var delta:Vector3=stage.rig.global_transform.basis*Vector3(current_gun.halfSpacing)
     var ink:=C.TRAJECTORY
     var hot:=false
     var pulses:PackedVector2Array=gun_state.pulses
@@ -421,10 +423,15 @@ func _mark_port()->void:
     var w:=minf(257.,C.font(2).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+25.)
     var corner:=p+hand-Vector2(w if hand.x<0. else 0.,30.)
     var box:=Rect2(corner,Vector2(w,30.))
-    port_marker.draw_line(p+hand.normalized()*13.,p+hand,ink,1.6,true)
-    port_marker.draw_circle(p,12.,Color(C.CANVAS,.82),false,4.,true)
-    port_marker.draw_circle(p,12.,ink,false,1.8,true)
-    if hot:port_marker.draw_circle(p,5.,ink)
+    var pair:=delta.length_squared()>.000001
+    var last:=1-int(gun_state.meter.feeds[gun_state.index].nextBarrel)
+    var radius:=7. if pair else 12.
+    port_marker.draw_line(p+hand.normalized()*(radius+1.),p+hand,ink,1.6,true)
+    for i in (2 if pair else 1):
+        var point:=camera.unproject_position(spot+delta*(-1. if not i else 1.))*port_marker.size/Vector2(stage.size)
+        port_marker.draw_circle(point,radius,Color(C.CANVAS,.82),false,4.,true)
+        port_marker.draw_circle(point,radius,ink,false,1.8,true)
+        if hot and (not pair or i==last):port_marker.draw_circle(point,radius*.43,ink)
     port_marker.draw_rect(box,Color(C.BASE,.92))
     port_marker.draw_rect(Rect2(box.position,Vector2(3.,30.)),ink)
     port_marker.draw_string(C.font(2),corner+Vector2(12.,21.),label,HORIZONTAL_ALIGNMENT_LEFT,w-20.,15,C.INK)

@@ -33,7 +33,10 @@ public:
         for(const auto& feed:feeds)if(feed.type){
             const auto& weapon=aircombat::gun_type(feed.type);
             Dictionary item;
-            item["title"]=String::utf8(weapon.label.data(),weapon.label.size());
+            item["title"]=String::utf8(feed.label().data(),feed.label().size());
+            item["barrels"]=weapon.barrels;
+            const auto delta=feed.half_spacing;
+            item["halfSpacing"]=Vector3(delta.x,delta.y,delta.z);
             item["bore"]=weapon.bore_mm;item["count"]=feed.rounds;
             item["mass"]=weapon.projectile_kg;
             item["id"]=feed.type;
@@ -164,6 +167,10 @@ public:
             Dictionary row;
             row["rounds"]=feed.rounds;row["heat"]=feed.level();
             row["cycle"]=feed.cycling_s;
+            row["nextBarrel"]=feed.barrel;
+            Array energy;
+            for(int i=0;i<aircombat::gun_type(feed.type).barrels;++i)energy.push_back(feed.retained[i]);
+            row["barrelJ"]=energy;
             row["inputJ"]=feed.input_j;row["heldJ"]=feed.heat_j;row["outJ"]=feed.released_j;
             samples.push_back(row);
         }
