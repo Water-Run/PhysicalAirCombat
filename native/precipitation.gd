@@ -24,6 +24,7 @@ var levels:=PackedFloat32Array()
 var surface:Callable
 var active:=false
 var eye_rain:=0.
+var eye_surface_m:=-1.
 var had_rain:=false
 
 func _batch(count:int,code:Shader)->MultiMeshInstance3D:
@@ -82,8 +83,9 @@ func _shower(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM)->void:
     var here:=geo.geo(eye.global_position)
     var column:=air.local_column(here[1],here[0],here[2])
     var rate:=float(column.rain)
-    eye_rain=rate
     active=rate>.03
+    eye_rain=rate if active else 0.
+    eye_surface_m=-1.
     for node in falling:node.visible=active
     if not active:
         crowns.hide()
@@ -127,7 +129,8 @@ func _splash(geo:GEO,eye:CAMERA,drops:Dictionary,clock:float,glow:Vector3)->void
     crowns.hide()
     if not surface.is_valid():return
     var here:=geo.geo(eye.global_position)
-    if float(here[2])-float(surface.call(here[0],here[1]))>30.:return
+    eye_surface_m=maxf(0.,float(here[2])-maxf(0.,float(surface.call(here[0],here[1]))))
+    if eye_surface_m>30.:return
     var cell:=SPLASH_EDGE*.25
     var x:=geo.world_x+eye.global_position.x
     var z:=geo.world_z+eye.global_position.z

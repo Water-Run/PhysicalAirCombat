@@ -72,10 +72,10 @@ func set_level(value: float) -> void:
     gain = linear_to_db(maxf(value, 0.00001))
     volume_db = gain
 
-func submit(packet: String, offset: Vector3, right: Vector3, velocity: Vector3, inside: bool, rain_mm_h:float=-1.) -> void:
+func submit(packet: String, offset: Vector3, right: Vector3, velocity: Vector3, inside: bool, rain_mm_h:float=-1., surface_m:float=-1.) -> void:
     if mixer == null or stream == null:
         return
-    if not mixer.submit(packet, offset, right, velocity, inside, cockpit_feedback, rain_mm_h):
+    if not mixer.submit(packet, offset, right, velocity, inside, cockpit_feedback, rain_mm_h, surface_m):
         return
     if not active:
         active = true

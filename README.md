@@ -128,7 +128,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 | 系统 | 在模拟器中可以观察什么 | 进一步查看 |
 | --- | --- | --- |
-| 声音与传播 | 板件振动、轮胎滑移、转子声、到达时间和舱盖隔声。主线按受撞结构区分碰撞声。试听前请调低音量。 | [声音](docs/simulation/sound.md) · [敲击](docs/media/listen/panels.wav) · [座舱](docs/media/listen/cabin.wav) |
+| 声音与传播 | 冲击、压溃、燃爆、进排气和作动声各自读取部件状态。雷声沿可见放电通道传来，座舱听各面玻璃接雨，外景听镜头处的雨和近地水花。试听前请调低音量。 | [声音](docs/simulation/sound.md) · [雷雨和坠地对照](docs/sound-review.md) · [座舱](docs/media/listen/cabin.wav) |
 | 雷达与导引头 | 区分供电、搜索、跟踪与失去目标。手册里的遮挡、冷却和信号曲线是教学模型。 | [传感器与展台](docs/simulation/sensors.md) |
 | 空中挂载 | 在架状态、离架、直接接触和近炸分别记录。部分导弹仍共用外形，见[核对结果](docs/requirements/stores-2026.12.31.md)。标签显示速度、海拔、距镜头的距离、过载与跟踪图标。 | [标签和视图](docs/flight-review30.md) |
 | 机组 | 不同座位分别记录载荷、意识和伤情。座椅离轨、开伞和安全落地分别判定。 | [机组与救生](docs/simulation/crew.md) |

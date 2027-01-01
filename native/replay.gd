@@ -257,7 +257,7 @@ func toggle()->void:
         var row:=tape.result(cursor)
         if not row.is_empty():
             scene.sound.submit(row.packet,scene.camera.position-scene.ownship.position,scene.camera.basis.x,
-                scene.camera.receiver_velocity,scene.camera.inside(),scene.precipitation.eye_rain)
+                scene.camera.receiver_velocity,scene.camera.inside(),scene.precipitation.eye_rain,scene.precipitation.eye_surface_m)
     play.text="暂停" if playing else "播放"
 
 func stop_scrub()->void:

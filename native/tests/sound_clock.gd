@@ -85,16 +85,36 @@ func settle(solved:float,selected:float)->void:
 func impulse(kind:String,rate:float)->float:
     active.reset()
     active.prime_clock(rate)
-    await create_timer(.13).timeout
-    tap.clear_buffer()
     var p:Dictionary=JSON.parse_string(packet())
     p.own.motors=[]
     p.own.end=0
+    # Keep the new playback running while the driver flushes the previous
+    # rotor's final fade. A stopped bus can retain that block until the next
+    # play(), even after clearing the capture ring on the main thread.
+    p.tick=0
+    active.submit(JSON.stringify(p,"",false,true),Vector3.ZERO,Vector3.RIGHT,Vector3.ZERO,false)
+    await create_timer(.28).timeout
+    tap.clear_buffer()
+    await create_timer(.12).timeout
+    var quiet:=tap.get_buffer(tap.get_frames_available())
+    check(quiet.size()>0,"no silence before "+kind)
+    for frame in quiet:
+        if frame.length_squared()>=.00000001:
+            check(false,"previous voice overlapped "+kind)
+            break
+    p.tick=1
     p.events=[{"key":kind,"position":p.own.position,"actor":0,"part":5,"seq":1,
         "fraction":0.,"tick":1,"workJ":600000.,"value":1.,"sourceJ":2600000.}]
     active.submit(JSON.stringify(p,"",false,true),Vector3.ZERO,Vector3.RIGHT,Vector3.ZERO,false)
     await create_timer(.12/rate+.26).timeout
     var audio:=tap.get_buffer(tap.get_frames_available())
+    if "--record" in OS.get_cmdline_user_args():
+        var path:=ProjectSettings.globalize_path("res://../local/clock/")
+        DirAccess.make_dir_recursive_absolute(path)
+        var file:=FileAccess.open(path+kind+"-%d.f32"%roundi(10000.*rate),FileAccess.WRITE)
+        file.store_float(AudioServer.get_mix_rate())
+        file.store_buffer(audio.to_byte_array())
+        file.close()
     var first:=0
     var size:=roundi(AudioServer.get_mix_rate()*.12/rate)
     while first<audio.size() and audio[first].length_squared()<.00000001:first+=1

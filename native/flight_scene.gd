@@ -515,7 +515,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     precipitation.update_weather(frame,geo,camera,air,aircraft)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,
-            camera.inside(),precipitation.eye_rain)
+            camera.inside(),precipitation.eye_rain,precipitation.eye_surface_m)
     last_tick=int(frame.tick)
 
 func pause(value:bool) -> void:
