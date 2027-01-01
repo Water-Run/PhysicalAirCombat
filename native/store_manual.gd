@@ -72,6 +72,9 @@ const PAYLOAD=preload("res://payload_board.gd")
 var payload_board:PAYLOAD
 var payload_entry:Dictionary
 var payload_state:Dictionary={}
+var payload_strip:Control
+var expand_shell:Button
+var cut_parts:Array[Node3D]=[]
 var carrier_links:Dictionary={}
 var fit_tab:=-1
 var flight_runtime:RefCounted
@@ -202,6 +205,19 @@ var demo_angle:Label
 
 func _position()->void:
     super._position()
+    if is_instance_valid(payload_strip) and payload_strip.visible and not face_view and not drive_view:
+        # Leave the same space on either side of the inspection gap.
+        # Project the extended box after orbiting, allowing for the
+        # energy labels above the subject and the gesture strip below.
+        var screen:=model_view.size
+        var room:=maxf(60.,screen.y-100.)
+        var fit:=frame_half
+        fit.z*=1.135
+        var x:=fit.dot(camera.basis.x.abs())*screen.y/maxf(1.,screen.x)
+        var y:=fit.dot(camera.basis.y.abs())*screen.y/room
+        camera.size=maxf(.01,2.22*maxf(x,y))*scale_view
+        camera.position+=camera.basis.y*(camera.size*14./maxf(1.,screen.y))
+        camera.force_update_transform()
     if is_instance_valid(demo_orbit) and demo_orbit.is_inside_tree():
         demo_orbit.set_value_no_signal(wrapf(rad_to_deg(yaw),-180.,180.))
         demo_angle.text="%.0f°"%demo_orbit.value
@@ -285,7 +301,7 @@ func _gesture_help()->String:
         return C.UI.text("探测器放大示意    /    拖动下方光点改变读数")
     if mode==1:
         if TYPES[choice] in NAMES.TANK_TYPES:return C.UI.text("湿舱  /  挡板  /  输油管")
-        if lab!=null and lab.enabled:return C.UI.text("前端为探测区，紫色为控制，黄色为储能，灰色为动力")
+        if lab!=null and lab.enabled:return C.UI.text("前端探测　紫色控制　黄色储能　橙色战斗部　蓝色推进剂")
         return C.UI.text("训练载荷    /    支撑结构")
     return super._gesture_help()
 
@@ -304,6 +320,7 @@ func _set_view(which:int)->void:
         var core:=specimen.get_node_or_null("FunctionalGroups")
         if core!=null:core.display(lab)
         _drive_display()
+    if current==titles.find("战斗部"):_release_view()
 
 func _update_section()->void:
     var core:=specimen.get_node_or_null("FunctionalGroups")
@@ -358,10 +375,82 @@ func _section(which:int,y:float)->float:
     if which!=fit_tab:return end
     return preload("res://armament_history.gd").table(panel,span,end,"",int(TYPES[choice]),carrier_links,follow.emit)
 
+func _payload_legend()->void:
+    if not is_instance_valid(payload_board) or payload_board.record.is_empty():return
+    payload_board.draw_ledger(payload_strip)
+
+func _toggle_cut()->void:
+    payload_state.expanded=not payload_state.get("expanded",true)
+    _release_view()
+
+func _stop_release()->void:
+    if not is_instance_valid(payload_strip):return
+    var refit:=payload_strip.visible
+    payload_strip.hide()
+    expand_shell.hide()
+    specimen.show()
+    for part in cut_parts:part.hide()
+    if refit:_position()
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func _release_view()->void:
+    if not is_instance_valid(payload_strip):return
+    if current!=titles.find("战斗部") or not is_instance_valid(payload_board) or payload_board.record.is_empty():
+        _stop_release()
+        return
+    var report:=payload_board.record
+    var paid:bool=bool(report.get("separated",false)) and report.get("casing",[]).size()==2
+    var refit:=payload_strip.visible!=paid
+    payload_strip.visible=paid
+    if refit:_position()
+    if paid:
+        payload_strip.size=Vector2(maxf(240.,model_view.size.x-inset*2.-142.),62.)
+        payload_strip.queue_redraw()
+    expand_shell.position=Vector2(model_view.size.x-123.-inset,15.)
+    expand_shell.visible=paid and mode==0
+    var expanded:=bool(payload_state.get("expanded",true))
+    expand_shell.text=C.UI.text("收拢断面" if expanded else "展开断面")
+    var separate:bool=paid and mode==0 and float(payload_state.phase)>=.42
+    if separate and cut_parts.is_empty():
+        var clipping:=preload("res://store_fragment.gd")
+        for slice in report.casing:
+            var part:=RIG.component(int(report.type))
+            clipping.trim(part,[slice[0],slice[1]],slice[2])
+            part.name="CaseFront" if cut_parts.is_empty() else "CaseRear"
+            specimen.get_parent().add_child(part)
+            cut_parts.append(part)
+    specimen.visible=not separate
+    for part in cut_parts:part.visible=separate
+    if separate:
+        var front:Array=report.casing[0]
+        var back:Array=report.casing[1]
+        var t:=payload_board.elapsed_ms()*.001
+        # The optional exploded view adds a labelled inspection gap.
+        # Both terms preserve the actual remnant's first moment.
+        var gap:=.095*(float(back[1])-float(front[0])) if expanded else 0.
+        var mass:=float(front[3])+float(back[3])
+        for i in 2:
+            var direction:=(-float(back[3]) if i==0 else float(front[3]))/mass
+            var distance:=float(report.casing[i][4])*t+gap*direction
+            cut_parts[i].transform=specimen.transform.translated_local(Vector3.BACK*distance)
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 func _payload_panel()->float:
+    if not is_instance_valid(payload_strip):
+        payload_strip=Control.new()
+        payload_strip.name="EnergyLedger"
+        payload_strip.hide()
+        payload_strip.mouse_filter=MOUSE_FILTER_IGNORE
+        C.place(model_view,payload_strip,inset,14.,span-142.,62.)
+        payload_strip.draw.connect(_payload_legend)
+        expand_shell=C.button(model_view,"展开断面",model_view.size.x-123.-inset,15.,123.,34.,_toggle_cut,"secondary","",14)
+        expand_shell.name="CaseInspect"
+        expand_shell.tooltip_text=C.UI.text("展开仅拉开观察间距。收拢时按本次破裂记录的速度和时间显示。")
     payload_board=PAYLOAD.new()
+    payload_board.sample_changed.connect(_release_view)
     C.place(panel,payload_board,20.,8.,span-57.,10.)
     var y:=payload_board.setup(flight_runtime,payload_entry,payload_state)+14.
+    _release_view()
     var kind:String=STORES.LABELS[payload_entry.kind]
     var subject:=kind+"    /    "+str(payload_entry.family)+"    ·    "+STORES.mass(payload_entry)
     y=_paragraph(subject,y)+2.
@@ -372,6 +461,8 @@ func _payload_panel()->float:
         y=_paragraph("青圈是游戏近炸判定区。试验弹已解除保险，沿直线掠过。飞行时需先解除保险，未模拟实物波束和电路。",y,true)+3.
         y=_paragraph("方向图正上方为弹头朝向。蓝色面积表示各方向分到的功，橙色表示网格实际吸收的功。",y,true)+3.
         y=_paragraph(PAYLOAD.fuze_note(int(payload_entry.id)),y,true)+3.
+        y=_paragraph("色条列出壳体破裂、机体吸收、空气耗散和逸出试验范围的能量。时间轴按样本到达顺序展开，右侧保留全程合计。",y,true)+3.
+        y=_paragraph("展开仅拉开观察间距。收拢时按本次破裂记录的速度和时间显示。",y,true)+3.
     y=_paragraph("数值取自游戏的 F-20 网格与材料模型。总成质量包括壳体，演示使用统一的模拟做功尺度。",y,true)+3.
     return _paragraph(STORES.source_note(payload_entry),y,true)+11.
 
@@ -379,6 +470,7 @@ func show_section(which:int)->void:
     if which<0 or which>=titles.size():return
     if face_view and titles[which]!="演示":_set_view(1)
     if drive_view and titles[which]!="动力":_stage_drive(false)
+    if titles[which]!="战斗部":_stop_release()
     super.show_section(which)
 
 func _stage_drive(opened:bool)->void:

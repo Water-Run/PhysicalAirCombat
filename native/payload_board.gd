@@ -27,6 +27,12 @@ var busy:=false
 var dragging:=false
 var metres:=1.
 var middle:=Vector2.ZERO
+signal sample_changed
+var clock_slider:HSlider
+var elapsed:Label
+var max_ms:=0.
+var altitude:Button
+var shown:=PackedFloat64Array()
 
 # Only identify a sensing principle where the cited historical article
 # supports it. This text never drives the geometric game trigger.
@@ -46,8 +52,9 @@ func setup(engine:RefCounted,subject:Dictionary,values:Dictionary)->float:
     state=values
     if not state.has("mode"):state.merge({"mode":0,"x":0.,"y":0.,"phase":1.,"paused":false})
     if article.kind=="unknown":state.mode=2
-    var split:=size.x<645.
-    var pitch:=minf(141.,(size.x if split else size.x-297.)/3.)
+    if not state.has("height"):state.height=0.
+    var split:=size.x<737.
+    var pitch:=minf(141.,(size.x if split else size.x-422.)/3.)
     for k in MODES.size():
         var b:=C.button(self,MODES[k],k*pitch,0.,pitch-3.,34.,select.bind(k),"secondary","",15)
         b.disabled=article.kind=="unknown" and k!=2
@@ -55,6 +62,10 @@ func setup(engine:RefCounted,subject:Dictionary,values:Dictionary)->float:
         modes.append(b)
     var y:=38. if split else 0.
     var right:=size.x-291.
+    altitude=C.button(self,"0 m",maxf(0.,right-122.),y,minf(right-3.,118.),34.,_height,"secondary","",14)
+    altitude.name="PayloadAir"
+    altitude.tooltip_text=UI.text("切换同一试件周围的空气密度")
+    altitude.disabled=article.kind=="unknown"
     replay=C.button(self,"重放",right,y,94.,34.,toggle,"secondary","",15)
     replay.name="PayloadReplay"
     C.button(self,"落空对照",right+97.,y,97.,34.,move_to.bind(Vector2(0.,12.)),"secondary","",15)
@@ -66,7 +77,18 @@ func setup(engine:RefCounted,subject:Dictionary,values:Dictionary)->float:
     chart=Rect2(0.,y,left-side,182.)
     polar=Rect2(chart.end.x,y,side,chart.size.y)
     stats=Rect2(0.,chart.end.y+5.,left,182.) if stack else Rect2(left+17.,y,size.x-left-17.,chart.size.y)
-    size.y=stats.end.y+5.
+    var row_y:=stats.end.y+2.
+    clock_slider=HSlider.new()
+    clock_slider.name="PayloadTime"
+    clock_slider.min_value=0.
+    clock_slider.max_value=1.
+    clock_slider.step=.001
+    clock_slider.value_changed.connect(_seek)
+    C.place(self,clock_slider,0.,row_y,size.x-189.,32.)
+    elapsed=C.label(self,"",size.x-185.,row_y,185.,32.,14,C.MUTED,2)
+    elapsed.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    size.y=stats.end.y+36.
+    shown.resize(32)
     middle=chart.get_center()+Vector2(0.,3.)
     metres=minf((chart.size.x-24.)/13.2,(chart.size.y-25.)/7.4)
     mouse_default_cursor_shape=Control.CURSOR_CROSS
@@ -92,7 +114,7 @@ func _outline(rows:Array)->void:
 func _solve()->void:
     busy=false
     var query:={"op":"store_exhibit","type":int(article.id),"mode":int(state.mode),
-        "x":state.x,"y":state.y,"geometry":shapes.is_empty()}
+        "x":state.x,"y":state.y,"height":state.height,"geometry":shapes.is_empty()}
     var result:Variant=JSON.parse_string(runtime.exchange(JSON.stringify(query)))
     if not result is Dictionary or not result.get("ok",false):
         record.clear()
@@ -103,7 +125,11 @@ func _solve()->void:
     if record.has("cells"):
         _outline(record.cells)
         record.erase("cells")
+    altitude.text=UI.text("高度")+"  "+("12 km" if state.height>0. else "0 m")
+    altitude.tooltip_text=UI.text("切换同一试件周围的空气密度")+"   %.3f kg/m³"%record.density
+    C.skin(altitude,"selected" if state.height>0. else "secondary")
     totals.clear()
+    max_ms=maxf(float(record.get("transitMs",0.)),float(record.get("spreadMs",0.)))
     for row in record.samples:
         var part:=int(row[0])
         totals[part]=float(totals.get(part,0.))+float(row[2])
@@ -115,7 +141,33 @@ func _solve()->void:
     _sync_replay()
     queue_redraw()
 
+func _height()->void:
+    state.height=12000. if state.height<=0. else 0.
+    _solve()
+
+func _seek(value:float)->void:
+    state.phase=clampf(value,0.,1.)
+    state.paused=true
+    _sync_replay()
+    queue_redraw()
+
+func elapsed_ms()->float:
+    if record.is_empty():return 0.
+    return max_ms*clampf((float(state.phase)-.42)/.58,0.,1.)
+
+func _shown(row:Array)->bool:
+    return state.phase>=.42 and (state.phase>=1. or row.size()<=6 or row[6]<=elapsed_ms()+.000001)
+
+func _progress()->void:
+    if record.is_empty():return
+    clock_slider.set_value_no_signal(state.phase)
+    var advancing:bool=state.phase<.42
+    var time_ms:=float(record.timeMs)*minf(1.,float(state.phase)/.42)
+    elapsed.text="%.2f ms"%time_ms if advancing else "%.2f ms   +%.3f ms"%[time_ms,elapsed_ms()]
+    sample_changed.emit()
+
 func _sync_replay()->void:
+    _progress()
     replay.text="重放" if state.phase>=1. else "继续" if state.paused else "暂停"
     set_process(state.phase<1. and not state.paused)
 
@@ -142,6 +194,7 @@ func move_to(offset:Vector2)->void:
     _solve()
 
 func reset()->void:
+    state.height=0.
     state.mode=2 if article.kind=="unknown" else 0
     move_to(Vector2.ZERO)
 
@@ -175,6 +228,7 @@ func _process(delta:float)->void:
     if record.is_empty() or state.paused:return
     state.phase=minf(1.,float(state.phase)+delta/2.8)
     if state.phase>=1.:_sync_replay()
+    else:_progress()
     queue_redraw()
 
 func _text(pos:Vector2,value:String,width:float,ink:Color=C.INK,px:=15,align:=HORIZONTAL_ALIGNMENT_LEFT)->void:
@@ -209,15 +263,17 @@ func _diagram()->void:
     var reveal:=clampf((phase-.42)/.58,0.,1.)
     var centre:=_point(record.centre)
     var origin:=_point(record.get("origin",record.get("surface",record.centre)))
-    var radius:=reveal*maxf(13.*metres,chart.size.y)
     var visible_hits:Dictionary={}
+    shown.fill(0.)
     for sample in record.samples:
-        var target:=_point(sample[1])
-        if phase>=.42 and (phase>=1. or target.distance_to(origin)<=radius):visible_hits[int(sample[0])]=true
+        if not _shown(sample):continue
+        var id:=int(sample[0])
+        visible_hits[id]=float(visible_hits.get(id,0.))+float(sample[2])
+        if sample.size()>7 and int(sample[7])>=0:shown[int(sample[7])]+=float(sample[2])
     var maximum:=float(totals[ranked[0]]) if not ranked.is_empty() else 1.
     for cell in shapes:
         var tint:=C.PALE.lerp(C.BASE,.62)
-        if visible_hits.has(cell[0]):tint=tint.lerp(C.TRAJECTORY,.22+.72*sqrt(float(totals[cell[0]])/maximum))
+        if visible_hits.has(cell[0]):tint=tint.lerp(C.TRAJECTORY,.22+.72*sqrt(float(visible_hits[cell[0]])/maximum))
         draw_colored_polygon(cell[1],tint)
     var from:=_point(record.from)
     var flight:=from.lerp(centre,minf(1.,phase/.42))
@@ -234,7 +290,8 @@ func _diagram()->void:
         for i in 32:
             var angle:=TAU*i/32.
             var direction:=Vector2(cos(angle),sin(angle))
-            rays.append(origin+direction*minf(radius,metres*float(record.arc[i])))
+            var fraction:=clampf(elapsed_ms()/maxf(.000001,float(record.arcMs[i])),0.,1.)
+            rays.append(origin+direction*metres*float(record.arc[i])*fraction)
         for i in 32:
             var left:=rays[i]
             var right:=rays[(i+1)%32]
@@ -243,9 +300,10 @@ func _diagram()->void:
         for sample in record.samples:
             var target:=_point(sample[1])
             var delta:=target-origin
-            if not sample[4]:_line(origin,origin+delta.limit_length(radius),Color(C.TRAJECTORY,.37))
+            var ratio:=clampf(elapsed_ms()/maxf(.000001,float(sample[6])),0.,1.)
+            if not sample[4]:_line(origin,origin+delta*ratio,Color(C.TRAJECTORY,.37))
             if not chart.grow(-4.).has_point(target):continue
-            if phase>=1. or delta.length()<=radius:
+            if _shown(sample):
                 var r:=clampf(sqrt(float(sample[2])/maximum)*5.,1.5,5.)
                 draw_circle(target,r,C.INK if sample[4] else C.TRAJECTORY)
         if record.has("origin") and chart.grow(-6.).has_point(origin):
@@ -277,7 +335,8 @@ func _distribution()->void:
         var angle:=TAU*float(i)/float(bins.size())-PI*.5
         var width:=PI*.87/float(bins.size())
         for j in 2:
-            var r:=radius*sqrt(float(bins[i][j])/largest)
+            var amount:=float(bins[i][j]) if j==0 or state.phase>=1. else shown[i]
+            var r:=radius*sqrt(amount/largest)
             if r<.1:continue
             var sector:=PackedVector2Array([center,center+Vector2.from_angle(angle-width)*r,
                 center+Vector2.from_angle(angle+width)*r])
@@ -319,6 +378,27 @@ func _readings()->void:
         bar.size.x*=work/maxf(.01,float(record.workJ))
         draw_rect(bar,C.TEAL)
         _text(Vector2(x+width*.7,top+13.),HISTORY.energy(work),width*.3,C.INK,14,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func draw_ledger(area:Control)->void:
+    if not record.separated:return
+    var top:=3.
+    var figures:=[float(record.caseJ),float(record.burstWorkJ),float(record.airJ),float(record.escapedJ)]
+    var labels:=["壳体","材料吸收","空气耗散","逸出"]
+    var colors:=[C.MUTED,C.TRAJECTORY,C.TEAL,C.PALE]
+    var total:=maxf(.01,float(record.caseJ)+float(record.sourceJ))
+    var edge:=0.
+    for j in 4:
+        var w:float=area.size.x*figures[j]/total
+        if w>.01:area.draw_rect(Rect2(edge,top,w,5.),colors[j])
+        edge+=w
+    var cols:=4 if area.size.x>=740. else 2
+    var width:=area.size.x/float(cols)
+    for j in 4:
+        var x:=width*(j%cols)
+        var y:=top+24.+22.*floorf(float(j)/cols)
+        area.draw_rect(Rect2(x,y-9.,8.,8.),colors[j])
+        var text:=UI.text(labels[j])+" "+HISTORY.energy(figures[j])
+        area.draw_string(C.font(),Vector2(x+14.,y),text,HORIZONTAL_ALIGNMENT_LEFT,width-17.,13,C.INK)
 
 func _draw()->void:
     if record.is_empty():

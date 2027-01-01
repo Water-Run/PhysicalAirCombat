@@ -3,6 +3,12 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "前端探测　紫色控制　黄色储能　橙色战斗部　蓝色推进剂":["Sensor at front · Controls purple · Battery yellow · Payload orange · Propellant blue","Capteur avant · Commandes violettes · Batterie jaune · Charge orange · Propergol bleu","Sensor vorn · Steuerung violett · Batterie gelb · Nutzlast orange · Treibstoff blau","前方は検出部、紫は制御、黄は電池、橙は弾頭、青は推進剤","앞쪽 감지부 · 보라색 제어부 · 노란색 전지 · 주황색 탄두 · 파란색 추진제","Датчик спереди · Управление фиолетовое · Батарея жёлтая · Боевая часть оранжевая · Топливо синее","Sensor delante · Control morado · Batería amarilla · Carga naranja · Propelente azul"],
+    "切换同一试件周围的空气密度":["Change air density around this specimen","Changer la densité de l’air autour de l’éprouvette","Luftdichte am selben Prüfkörper ändern","同じ試験体で空気密度を変更","같은 시편의 공기 밀도 변경","Изменить плотность воздуха у образца","Cambiar la densidad del aire"],
+    "逸出":["Escaped","Sortie","Austritt","範囲外","이탈","Ушло","Salida"],
+    "展开断面":["Spread halves","Écarter","Auseinander","断面を開く","단면 펼치기","Раздвинуть","Separar"],
+    "收拢断面":["True gap","Écart réel","Echter Spalt","実間隔","실제 간격","Реальный зазор","Espacio real"],
+    "展开仅拉开观察间距。收拢时按本次破裂记录的速度和时间显示。":["Spread the halves to inspect them. True gap uses the recorded motion and time.","Écartez les parties pour les examiner. L’écart réel suit le mouvement enregistré.","Zum Prüfen auseinanderziehen. Der echte Spalt folgt der aufgezeichneten Bewegung.","観察用に断面を広げます。実間隔は記録した速度と時間で表示します。","관찰을 위해 간격을 넓힙니다. 실제 간격은 기록된 속도와 시간을 따릅니다.","Для осмотра части можно раздвинуть. Реальный зазор вычислен по записи.","Separa las partes para verlas. El espacio real usa el movimiento grabado."],
     "试件受击":["Specimen struck","Éprouvette touchée","Prüfkörper getroffen","試験体に接触","시편 피격","Контакт с образцом","Impacto en la muestra"],
     "相对动能":["Relative energy","Énergie relative","Relativenergie","相対運動エネルギー","상대 운동 에너지","Отн. энергия","Energía relativa"],
     "材料吸收":["Absorbed","Absorption","Aufgenommen","吸収","흡수","Поглощено","Absorbida"],

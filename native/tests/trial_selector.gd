@@ -205,10 +205,29 @@ func _manual(id:int)->void:
     else:
         check(initial.outcome=="proximity" and initial.contactWorkJ==0. and initial.burstWorkJ>0.,"proximity "+str(id))
         check(initial.has("arc")==(row.kind=="rod"),"displayed false rod ring")
+        check(initial.separated and initial.casing.size()==2 and page.cut_parts.size()==2,"unowned shell")
+        check(page.cut_parts[0].visible and page.cut_parts[1].visible and not page.specimen.visible,"whole body duplicated")
+        var left:float=initial.casing[0][3]
+        var right:float=initial.casing[1][3]
+        var z0:float=page.cut_parts[0].position.z
+        var z1:float=page.cut_parts[1].position.z
+        check(absf(z0*left+z1*right)<.0001 and z1>z0,"unbalanced exploded view")
+        page.expand_shell.pressed.emit()
+        check(absf(page.cut_parts[0].position.z)<absf(z0),"inspection gap did not close")
+        page.expand_shell.pressed.emit()
+        panel.clock_slider.value=.21
+        check(page.specimen.visible and not page.cut_parts[0].visible,"split before contact")
+        panel.clock_slider.value=.99
+        check(panel.elapsed_ms()>0. and not page.specimen.visible,"missing split after release")
+        panel.altitude.pressed.emit()
+        check(panel.record.airJ<initial.airJ and panel.record.sourceJ==initial.sourceJ,"altitude changed source")
+        panel.reset()
+        check(panel.record==initial,"altitude did not reset")
         panel.modes[1].pressed.emit()
         check(panel.record.outcome=="direct" and panel.record.contactWorkJ>0.,"direct mode")
     panel.modes[2].pressed.emit()
     check(panel.record.outcome=="inert" and panel.record.sourceJ==0.,"inert mode")
+    check(page.specimen.visible and not page.expand_shell.visible,"inert body left in pieces")
     panel.move_to(Vector2(0.,12.))
     check(panel.record.outcome=="miss" and panel.totals.is_empty(),"retained contacts after miss")
     panel.reset()

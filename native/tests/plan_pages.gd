@@ -449,6 +449,20 @@ func _armament()->void:
         var board=page.payload_board
         if not _ok(board.record.get("directions",[]).size()==32 and not board.ranked.is_empty(),"no direction data"):return
         await probe.grab("armament-load-"+str(code),3)
+        if code==7:
+            var orbit:=Vector2(page.yaw,page.tilt)
+            page.yaw=-.83
+            page.tilt=.35
+            page._position()
+            board.altitude.pressed.emit()
+            board.clock_slider.value=.65
+            await probe.grab("armament-section",5)
+            board.clock_slider.value=.22
+            await probe.grab("armament-approach",4)
+            board.reset()
+            page.yaw=orbit.x
+            page.tilt=orbit.y
+            page._position()
         var click:=InputEventMouseButton.new()
         click.pressed=true
         click.button_index=MOUSE_BUTTON_LEFT
