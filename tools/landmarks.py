@@ -21,7 +21,7 @@ import numpy as np
 import shapely as sp
 
 import shards
-from civic_geometry import CITY, Site, scales
+from civic_geometry import CITY, Site, remember, scales
 from civic_sites import catalogue, tree
 from civic_clearance import planting, rectangles
 
@@ -236,6 +236,7 @@ def main():
     p.add_argument("--check",action="store_true")
     p.add_argument("--out",type=Path,default=CITY)
     args=p.parse_args()
+    remember(args.out)
     with tempfile.TemporaryDirectory() as root:
         dest=Path(root)
         bake(dest)

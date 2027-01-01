@@ -5,7 +5,7 @@ All plan dimensions are in metres from the game's existing runway datum.
 OSM terminal outlines are projected into that frame. There are no changes
 to operational runway data, guidance, flight slots or approach procedures.
 """
-from math import atan2, cos, degrees, hypot, pi
+from math import atan2, cos, degrees, hypot, pi, sin
 import json
 
 from civic_geometry import (Site, ROOT, PLAIN, ROOF, STONE, SCREEN, CANOPY,
@@ -236,15 +236,25 @@ def fuzhou_airport(airport,banyan,post):
 def xiamen_airport(airport,banyan,post):
     s=Site("gaoqi_terminals","厦门高崎国际机场航站区",airport["lat"],airport["lon"],
            source=[164670546,326732171],base=airport["alt"],near=1800.,far=16200.)
+    from terminal_hubs import taxiway
+    from airport_furniture import line
     with s.at(angle=airport["heading"]):
-        from terminal_hubs import taxiway
-        from airport_furniture import line
         taxiway(s,airport,1.)
+    # The halls were set out in an earlier runway frame, 48 m to the right at
+    # the 05 end. They match the mapped outlines there and keep that place.
+    dx,dz=s.local(24.534599,118.114998)
+    with s.at(dx,0.,dz,51.65):
+        turn=(airport["heading"]-51.65)*pi/180.
+        shift=dx*cos(51.65*pi/180.)+dz*sin(51.65*pi/180.)
+        def taxi(a):
+            """The parallel lane of the measured runway, a metres along."""
+            return 131.-shift+a*turn
         for x,first,last in ((291.,773.,1406.),(338.,2984.,3220.)):
             for a in (first,last):
-                s.paving((131.+x)*.5,-a,x-129.,23.,.074,"777c79",APRON,19.)
-                s.clearance((131.+x)*.5,-a,x-128.,24.)
-                line(s,(131.+x)*.5,-a,x-130.8,.84)
+                b=taxi(a)
+                s.paving((b+x)*.5,-a,x-b+2.,23.,.074,"777c79",APRON,19.)
+                s.clearance((b+x)*.5,-a,x-b+3.,24.)
+                line(s,(b+x)*.5,-a,x-b+.2,.84)
             line(s,x,-(first+last)*.5,.88,last-first+.36)
         s.clearance(426.,-1097.,288.,855.)
         s.clearance(558.,-1108.,141.,428.)

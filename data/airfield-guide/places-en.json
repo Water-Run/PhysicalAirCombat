@@ -431,5 +431,160 @@
     "notes": {
       "03": "TZGA is a simulator ID. The runway model follows published project dimensions and excludes the safety areas from usable length."
     }
+  },
+  "RCPO": {
+    "construction": "In use from 1936",
+    "opened": "Civil service for eight months in 1998",
+    "story": "Hsinchu Airport lies on flat coastal ground northwest of the city. The Taiwan Strait is beyond the mud flats to the west, and streets begin right outside the eastern fence. The winter monsoon often brings crosswinds and shear near the ground.",
+    "history": "The airfield dates from the period of Japanese rule. A branch railway linked it with Hsinchu station from 1937 to 1997. It opened to airlines in January 1998. Passenger numbers fell after an airliner was lost offshore in March, and service ended within the year.",
+    "notes": {
+      "05": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCQS": {
+    "construction": "Begun in Feb 1970",
+    "opened": "In use from 16 Aug 1971",
+    "story": "Chihhang lies north of Taitung city on a coastal terrace beyond the mouth of the Beinan River. The runway points towards the Pacific, with the southern end of the Huatung Valley and the Central Mountain Range to the west. The published ends differ by about 24 m in height. The scene uses one level of 24 m.",
+    "history": "Airlines use Taitung Fengnian Airport, a separate site about 9 km to the south.",
+    "notes": {
+      "04": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCAY": {
+    "construction": "In use from Dec 1939",
+    "opened": "",
+    "story": "Gangshan has two parallel runways on the plain north of Kaohsiung. The town is to the east. Fish ponds and the coast lie to the west, across the Agongdian River.",
+    "history": "The airfield was built under Japanese rule. It has been used mainly for flight training since 1949.",
+    "notes": {
+      "36L": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site.",
+      "36R": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCDC": {
+    "construction": "In use from Nov 1920",
+    "opened": "",
+    "story": "The south field lies southwest of Pingtung city on the plain east of the Gaoping River. It is about 3 km from the north field, and the two runways point in different directions. Farmland and streets surround it.",
+    "history": "Flying at Pingtung began in 1920, among the first airfields in Taiwan. Public lists give the two fields separate codes.",
+    "notes": {
+      "09": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCSQ": {
+    "construction": "In use from Nov 1920",
+    "opened": "Civil terminal closed in 2011",
+    "story": "The north field lies on the north side of Pingtung city. The runway points east towards the Dawu Mountains, and the Gaoping River is about 3 km to the west. The former passenger terminal stood on this side.",
+    "history": "Airlines once linked Pingtung with Taipei and other cities. Traffic fell after the high speed railway opened, and the terminal closed in 2011.",
+    "notes": {
+      "08": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCDI": {
+    "construction": "",
+    "opened": "",
+    "story": "Longtan lies on the southern Taoyuan Plateau at about 240 m. The runway is shorter than 1,000 m. The Dahan River valley and the first ridges of the Xueshan Range are to the east.",
+    "history": "Public lists class the site as a heliport. The runway suits only small aircraft with a short take-off run.",
+    "notes": {
+      "04": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XTZY": {
+    "construction": "",
+    "opened": "",
+    "story": "The field has two short parallel runways about 70 m apart on the Zuoying shore in Kaohsiung. The Houjin River mouth and the Yuanzhonggang wetland are to the north. Zuoying harbour and Banping Hill are to the south.",
+    "history": "XTZY is a simulator ID. Public lists give no international code.",
+    "notes": {
+      "36L": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site.",
+      "36R": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCWK": {
+    "construction": "",
+    "opened": "",
+    "story": "Xinshe stands on a river terrace in eastern Taichung at about 460 m. The runway is shorter than 800 m. The terrace drops steeply on its western side towards the river valleys.",
+    "history": "Public lists class the site as a heliport. The runway suits only small aircraft with a short take-off run.",
+    "notes": {
+      "17": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "RCXY": {
+    "construction": "",
+    "opened": "",
+    "story": "Guiren lies on the plain east of Tainan Airport, about 7 km away from it. Tainan high speed railway station is to the southwest.",
+    "history": "The map also shows two strips of about 500 m. The scene includes only the longest one.",
+    "notes": {
+      "18": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "ZGXN": {
+    "construction": "Construction began in 1955",
+    "opened": "Joint use from 1979 to 1987",
+    "story": "Xingning lies in the middle of its basin at about 120 m, about 5 km west of the town. Hills surround the basin, and the Ning River passes to the east.",
+    "history": "An-24 airliners flew from here to Guangzhou from 1979. Services moved to Meixian Airport when it was completed in 1987.",
+    "notes": {
+      "15": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XJXT": {
+    "construction": "Completed in 1952",
+    "opened": "Joint use from 1957 to 1999",
+    "story": "Xiangtang lies on the plain between the Fu and Gan rivers, about 29 km south of Nanchang. Two trunk railways meet in the town to the west of the airfield.",
+    "history": "Airline service began in January 1957. More than 800,000 passengers used the airport in both 1995 and 1996. Flights moved to Changbei Airport in September 1999. XJXT is a simulator ID.",
+    "notes": {
+      "01": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XJZS": {
+    "construction": "",
+    "opened": "",
+    "story": "Zhangshu lies on the plain west of the Gan River, southwest of the town. Low hills on the southeast side rise about 30 m above the airfield.",
+    "history": "XJZS is a simulator ID. Public lists give no international code.",
+    "notes": {
+      "06": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XJXC": {
+    "construction": "",
+    "opened": "",
+    "story": "Xincheng lies in the Zhang River valley in eastern Dayu County at about 145 m. Spurs of the Nanling Mountains line the valley, and Guangdong is beyond the ridge to the south.",
+    "history": "XJXC is a simulator ID. Public lists give no international code.",
+    "notes": {
+      "06": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XFHA": {
+    "construction": "Built over about two years from 1955",
+    "opened": "",
+    "story": "Huian lies on the peninsula east of the county town, between Quanzhou Bay and Meizhou Bay. Low hills, villages and stone yards surround it, and the sea is close on three sides.",
+    "history": "It is one of several airfields built along the Fujian coast from 1955. XFHA is a simulator ID.",
+    "notes": {
+      "04": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XFLX": {
+    "construction": "",
+    "opened": "",
+    "story": "Longxi lies on the plain north of Zhangzhou, between the north and west branches of the Jiulong River. The Tianbao hills begin a short way to the north.",
+    "history": "Public accounts disagree on when it was built, so no date is given. The airfield completed south of Zhangzhou in 1919 is a separate site. XFLX is a simulator ID.",
+    "notes": {
+      "09": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XFLT": {
+    "construction": "Built from 1955, extended from 2020",
+    "opened": "",
+    "story": "Longtian lies on the Longgao Peninsula southeast of Fuqing, between Fuqing Bay and Xinghua Bay. Reclaimed land and shrimp ponds flank the runway, only a few metres above the sea.",
+    "history": "It is one of several airfields built along the Fujian coast from 1955, and was extended from 2020. The scene uses the runway length on the public map. XFLT is a simulator ID.",
+    "notes": {
+      "04": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "VHSK": {
+    "construction": "Begun in 1938, stopped in 1939, rebuilt in 1950",
+    "opened": "",
+    "story": "Shek Kong lies in the Pat Heung valley in the New Territories. Kai Kung Leng is to the north, Tai To Yan to the east, and Tai Mo Shan, 957 m high, to the south. The eastern end is about 12 m higher than the western end. The scene uses one level of 13 m.",
+    "history": "War stopped the first works, and the airfield was finished afterwards. A flying club used the runway for weekend training. The real site has no parallel taxiway.",
+    "notes": {
+      "11": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
   }
 }

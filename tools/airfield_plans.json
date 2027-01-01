@@ -20,7 +20,7 @@
     {
      "osm": "w419325625",
      "height": 17.8,
-     "footprint": [786.4,343.0,789.9,374.9,794.8,376.0,798.9,377.8,801.8,381.0,804.2,387.2,803.4,392.0,799.6,397.8,791.1,404.4,783.4,401.9,607.9,401.7,602.1,402.8,596.6,402.3,591.1,399.5,586.5,389.8,588.6,382.3,592.7,377.1,599.4,374.6,599.5,342.7]
+     "footprint": [788.6,369.6,792.3,401.5,797.2,402.6,801.3,404.4,804.2,407.5,806.6,413.7,805.9,418.5,802.1,424.4,793.7,431.0,785.9,428.6,610.4,429.5,604.7,430.6,599.2,430.2,593.6,427.4,589.0,417.7,591.0,410.2,595.1,405.0,601.8,402.4,601.7,370.5]
     }
    ],
    "roadSetbacks": {
@@ -156,7 +156,7 @@
     {
      "osm": "w321507647",
      "height": 11.6,
-     "footprint": [1647.4,316.0,1726.3,316.2,1726.5,363.1,1647.6,362.9]
+     "footprint": [1646.3,296.8,1725.2,297.3,1725.3,344.2,1646.4,343.7]
     }
    ]
   },
@@ -588,12 +588,12 @@
     {
      "osm": "w107202037",
      "height": 19.3,
-     "footprint": [2715.9,2148.6,2731.0,2121.4,2662.7,2085.0,2671.9,2066.7,2819.2,2147.8,2838.7,2157.0,2820.6,2206.3]
+     "footprint": [2705.4,2125.1,2720.6,2098.0,2652.5,2061.3,2661.8,2043.0,2808.7,2124.8,2828.1,2134.1,2809.8,2183.3]
     },
     {
      "osm": "w360808898",
      "height": 19.3,
-     "footprint": [2820.6,2206.3,2994.8,2301.1,3035.2,2295.5,3069.2,2284.5,3058.8,2278.8,3016.8,2251.4,2930.0,2206.8,2888.3,2183.2,2838.7,2157.0]
+     "footprint": [2809.8,2183.3,2983.5,2279.0,3023.9,2273.6,3058.0,2262.8,3047.6,2257.0,3005.8,2229.4,2919.2,2184.4,2877.6,2160.6,2828.1,2134.1]
     }
    ],
    "side": 1
@@ -862,6 +862,168 @@
    "platforms": [
     [150,658,0,210,152]
    ]
+  },
+  "RCPO-05": {
+   "osm": "w92375412",
+   "span": 3631,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1825
+  },
+  "RCQS-04": {
+   "osm": "w29196996",
+   "span": 3931,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "margin": 195,
+   "blend": 165,
+   "platforms": [
+    [
+     1505,
+     1865,
+     -285,
+     0,
+     120
+    ]
+   ],
+   "fitted": 1685
+  },
+  "RCAY-36L": {
+   "osm": "w31963542",
+   "span": 3035,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1225
+  },
+  "RCAY-36R": {
+   "osm": "w421595406",
+   "span": 2697,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1
+  },
+  "RCDC-09": {
+   "osm": "w132951737",
+   "span": 2369,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1185
+  },
+  "RCSQ-08": {
+   "osm": "w116853122",
+   "span": 2854,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1225
+  },
+  "RCDI-04": {
+   "osm": "w132864665",
+   "span": 983,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 484
+  },
+  "XTZY-36L": {
+   "osm": "w329864460",
+   "span": 1076,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": -1,
+   "fitted": 544
+  },
+  "XTZY-36R": {
+   "osm": "w329864461",
+   "span": 1202,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": -1
+  },
+  "RCWK-17": {
+   "osm": "w197935236",
+   "span": 794,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": 1,
+   "fitted": 404
+  },
+  "RCXY-18": {
+   "osm": "w119334030",
+   "span": 984,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": -1,
+   "fitted": 484
+  },
+  "ZGXN-15": {
+   "osm": "w54683705",
+   "span": 2563,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": 1,
+   "fitted": 1285
+  },
+  "XJXT-01": {
+   "osm": "w1466353813",
+   "span": 2503,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1245
+  },
+  "XJZS-06": {
+   "osm": "w165618187",
+   "span": 3672,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1845
+  },
+  "XJXC-06": {
+   "osm": "w50115990",
+   "span": 2208,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": -1,
+   "fitted": 1105
+  },
+  "XFHA-04": {
+   "osm": "w151874313",
+   "span": 2505,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": -1,
+   "fitted": 1245
+  },
+  "XFLX-09": {
+   "osm": "w51808054",
+   "span": 3065,
+   "threshold": "centered",
+   "estimatedAltitude": true,
+   "side": -1,
+   "fitted": 1525
+  },
+  "XFLT-04": {
+   "osm": "w51845175",
+   "span": 2394,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": 1,
+   "fitted": 1205
+  },
+  "VHSK-11": {
+   "osm": "w160073854",
+   "span": 1891,
+   "threshold": "centered",
+   "estimatedAltitude": false,
+   "side": 1,
+   "fitted": 944,
+   "compact": true
   }
  }
 }

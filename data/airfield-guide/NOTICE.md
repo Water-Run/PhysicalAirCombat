@@ -8,6 +8,7 @@
 - `*-satellite.jpg` 取自 [ESA WorldCover 年度合成产品](https://esa-worldcover.org/en/data-access)。© ESA WorldCover project 2020 and 2021 / Contains modified Copernicus Sentinel data (2020, 2021) processed by ESA WorldCover consortium. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。取同一场址的 Sentinel-2 年度反射率中值，按米制图幅重采样，进行 RGB 显示转换和 JPEG 编码。图像朝北，中心与宽高见 `frame`。各场均采用约 10 米的公开合成网格。
 - 主要年度为 2021 年，仅在四波段共同缺测的网格中按原坐标查找 2020 年的有效像元。深圳、翔安、花莲、台州湾和高崎有此类补充，逐张列在 `year` 和 `prior_grid_cells`。其余年份信息逐图标注。合成图不表示单次拍摄，可能早于机场填海、新建和扩建工程。没有用模拟跑道或生成纹理填补影像。
 - 机场平面数据包括 [OurAirports](https://ourairports.com/data/) 的公有领域机场表和[开放街图贡献者](https://www.openstreetmap.org/copyright)的公开民用场址轮廓。机场表、`approach.json`、`tools/airfield_plans.json` 和派生地景数据库沿用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)，与程序代码分开。航站楼层高、结构、标线、设施与灯具布置含美术和模拟估计。各场站背景出处见 [places.json](places.json) 的 `sources`。不用于飞行导航。
+- `places.json` 中标为「跑道场景」的 17 处只有跑道依据公开资料：位置和方向取自开放街图，长宽优先用 OurAirports 的公布值。滑行道、机坪、建筑和灯光为统一的模拟布置，不来自任何场址图。沿革摘要参考 `sources` 所列维基百科条目（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）自行撰写，未摘录原文。
 - 高程与地貌署名见[地形](../terrain/NOTICE.txt)、[地表](../surface/NOTICE.txt)和[市区](../city/NOTICE.txt)。所列机构没有为本项目背书。
 
 ## 历史实拍

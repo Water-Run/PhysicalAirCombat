@@ -26,6 +26,8 @@ def verify(snapshot):
     selected={}
     with snapshot.open(encoding="utf-8-sig",newline="") as stream:
         for item in csv.DictReader(stream):
+            # A strip listed as a heliport enters the book only with its scene.
+            if keys.get("oa-"+item["id"])=="heliport":selected["oa-"+item["id"]]=item["type"]
             if not (bounds["west"]<=float(item["longitude_deg"])<bounds["east"] and
                     bounds["south"]<=float(item["latitude_deg"])<bounds["north"]):continue
             group=item["type"]

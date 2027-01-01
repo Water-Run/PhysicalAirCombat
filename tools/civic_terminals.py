@@ -575,6 +575,10 @@ def public_terminals():
             entries.append(xiangan(field))
             continue
         halls=info.get("halls",[])
+        if "fitted" in info:
+            from service_fields import service
+            entries.append(service(field,info,[f for f in fields if f["id"]==code and f is not field],cab))
+            continue
         if not halls and code not in FITTED:
             continue
         side=info["side"]

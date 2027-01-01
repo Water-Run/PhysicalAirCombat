@@ -60,7 +60,7 @@ def flatten(h, lon, lat):
         # must end before grading turns a nearby channel into dry land.
         margin, blend = (195., 165.) if r["length"] < 1800 else (320., 440.)
         plan = PLANS.get(r["id"]+"-"+r["end"], {})
-        blend = plan.get("blend",blend)
+        margin, blend = plan.get("margin",margin), plan.get("blend",blend)
         t = np.clip((distance-margin)/blend,0,1)
         # Older elevation and water surveys predate some mountain cuttings
         # and reclaimed aprons. Grade the whole fitted footprint. Inside
@@ -71,7 +71,8 @@ def flatten(h, lon, lat):
             across = np.maximum(0,np.maximum(left-right,right-side))
             t = np.minimum(t,np.hypot(along,across)/apron_blend)
         window = h[y0:y1,x0:x1]
-        if r["length"] < 1800:
+        # Outside its own shoulder a strip never pushes the shore out.
+        if r["length"] < 1800 or "fitted" in plan:
             t[(window == SEA) & (distance > margin)] = 1.
         t = t*t*(3.-2.*t)
         window[:] = np.rint(r["alt"]*(1-t)+window*t)

@@ -134,6 +134,46 @@ class AirportScenery(unittest.TestCase):
                 self.assertEqual(frame.size,(1920,1080))
                 frame.verify()
 
+    def test_plain_fields(self):
+        """A field without a public terminal has the common layout and says so."""
+        places,sites=read(BOOK/"places.json"),{s["key"]:s for s in read(CITY/"landmarks.json")["sites"]}
+        plain={code for code,entry in places.items() if entry["status"]=="跑道场景"}
+        self.assertGreaterEqual(len(plain),17)
+        self.assertEqual(plain,{key[:4] for key,plan in PLANS.items() if "fitted" in plan})
+        for key,plan in PLANS.items():
+            if key[:4] in plain:
+                self.assertNotIn("halls",plan,key)
+                self.assertRegex(plan["osm"],r"^w\d+$")
+        for code in plain:
+            self.assertTrue(places[code]["category"].startswith("军用"),code)
+            for runway in places[code]["runways"].values():
+                self.assertIn("不表示实际设施",runway["note"],code)
+            site=sites["terminal_"+code.lower()]
+            self.assertLess(site["solids"][1],40,code)
+            self.assertFalse(site.get("parked"),code)
+
+    def test_grading_keeps_the_shore(self):
+        """Grading a plain strip leaves the sea open beyond its own shoulder."""
+        import bake_terrain as bake
+        for f,key in zip(FIELDS,KEYS):
+            if "fitted" not in PLANS[key] or f["id"] in {k["id"] for k in FIELDS if k is not f}:
+                continue
+            lat,lon=math.floor(f["lat"]),math.floor(f["lon"])
+            h=np.full((bake.R+1,bake.R+1),bake.SEA,float)
+            old=bake.AIRFIELDS
+            bake.AIRFIELDS=[f]
+            try:bake.flatten(h,lon,lat)
+            finally:bake.AIRFIELDS=old
+            j,i=np.nonzero(h!=bake.SEA)
+            east,north=scales(f["lat"])
+            x,y=(lon+i/bake.R-f["lon"])*east,(lat+j/bake.R-f["lat"])*north
+            c,s=math.cos(math.radians(f["heading"])),math.sin(math.radians(f["heading"]))
+            u,v=y*c+x*s,x*c-y*s
+            away=np.hypot(np.maximum(0,np.maximum(-u,u-f["length"])),v)
+            margin=PLANS[key].get("margin",195 if f["length"]<1800 else 320)
+            self.assertTrue(len(away),key)
+            self.assertLess(away.max(),margin+2.,key)
+
     def test_catalog(self):
         from collections import Counter
         index=read(BOOK/"catalog.json")
@@ -142,26 +182,32 @@ class AirportScenery(unittest.TestCase):
         rows=index["entries"]
         self.assertEqual(len(rows),len({r["key"] for r in rows}))
         self.assertEqual(Counter(r["source_type"] for r in rows),{
-            "small_airport":47,"medium_airport":32,"large_airport":15,"closed":19})
+            "small_airport":47,"medium_airport":32,"large_airport":15,"closed":19,
+            # Two army strips are listed as heliports. They are in the book because they have a scene.
+            "heliport":2})
+        self.assertTrue(all(r["scene_id"] for r in rows if r["source_type"]=="heliport"))
         linked=[r["scene_id"] for r in rows if r["scene_id"]]
         self.assertCountEqual(linked,{f["id"] for f in FIELDS})
         categories={"民用","军民合用","军用","历史","待核"}
-        linked_status={"客运场景","通航场景","预览","历史训练"}
+        linked_status={"客运场景","通航场景","预览","历史训练","跑道场景"}
         for row in rows:
             self.assertIn(row["category"],categories)
             self.assertTrue(row["region"] and row["reason"] and row["english_name"])
             self.assertTrue(row["name"] and row["local_name"] and row["sources"])
             self.assertTrue(all(a.startswith("https://") for a in row["sources"]))
             self.assertEqual(bool(row["scene_id"]),row["status"] in linked_status)
-            if row["category"] in {"军用","待核"}:
+            if row["category"]=="待核":
                 self.assertFalse(row["scene_id"])
+            # A military field gets its public runway and nothing that is copied from the site.
+            if row["scene_id"]:
+                self.assertEqual(row["category"]=="军用",row["status"]=="跑道场景",row["name"])
             self.assertTrue(set(row).isdisjoint({"lat","lon","position","heading","runways"}))
         special={r["scene_id"]:r for r in rows if r["scene_id"]}
         self.assertEqual(special["XMAA"]["status"],"预览")
         self.assertEqual(special["YIXU"]["status"],"历史训练")
         self.assertEqual(special["ZSYH"]["status"],"通航场景")
         self.assertEqual(special["VHHH"]["local_name"],"香港國際機場")
-        self.assertTrue(any("福清" in row["aliases"] and not row["scene_id"] for row in rows))
+        self.assertTrue(any("福清" in row["aliases"] and row["scene_id"]=="XFLT" for row in rows))
         self.assertEqual(len({r["name"] for r in rows}),len(rows))
         for code,aliases in {"ZSSM":["沙县机场","三明机场"],"ZSQZ":["泉州机场","晋江机场"],
                              "XMAA":["厦门新机场","翔安机场"],"VHHH":["赤鱲角機場"],

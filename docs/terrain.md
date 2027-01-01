@@ -47,11 +47,11 @@ python -B tests/test_plan_terrain.py
 
 ## 离线高程包
 
-[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 96 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，55 条场景跑道记录分布于 46 个场址。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
+[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 96 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，74 条场景跑道记录分布于 63 个场址。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
 
 重建时在独立 Python 环境安装 NumPy，执行 `python tools/bake_terrain.py`。工具从公共数据源拉取缺少的原始块并缓存在 `local/cache/`，检验哈希后才重建。若修改[机场数据](../data/airfields.json)，还应执行 `python tools/aircraft.py` 以同步 C++ 跑道定义。
 
-地面改动后，已装好的房屋、道路、桥面接触面、铁路和路灯要跟着移动。重建前先留一份旧的 `strait.acd`，重建后运行 `python tools/city_regrade.py --before 旧文件`。工具按两份高程之差移动这些图层。高出地面 2 米以上的桥面保持原标高，1 至 2 米之间逐渐过渡。随后运行 `python tools/city_regrade.py --check --runways 机场代码`，逐条跑道列出房屋、道路、路灯和铁路与地面的最大高差，超过 0.11 米（铁路 0.02 米）时返回错误。不写机场代码则检查全部跑道。同一份改动不能重复移动，工具发现图层已经贴合时会停下。范围内的地标需先重新装配。`strait_contacts` 逐栋核对房屋底面，现有海岸房屋中有 3,969 栋偏高、24,039 栋偏低，来自装房之后的海面与护坡修正，这两个数只许减少。
+地面改动后，已装好的房屋、道路、桥面接触面、铁路和路灯要跟着移动。重建前先留一份旧的 `strait.acd`，重建后运行 `python tools/city_regrade.py --before 旧文件`。工具按两份高程之差移动这些图层。高出地面 2 米以上的桥面保持原标高，1 至 2 米之间逐渐过渡。随后运行 `python tools/city_regrade.py --check --runways 机场代码`，逐条跑道列出房屋、道路、路灯和铁路与地面的最大高差，超过 0.11 米（铁路 0.02 米）时返回错误。不写机场代码则检查全部跑道。同一份改动不能重复移动，工具发现图层已经贴合时会停下。范围内有地标时工具会列出名称并停下，加 `--refit` 继续，随后立即运行 `python tools/landmarks.py` 重新装配，再依次运行 `python tools/housing.py` 与 `python tools/neighbourhoods.py --reseat`。住宅小区记着所替换楼体的标高，漏掉这一步小区会退回零散估算楼。跑道填平的海岸格不再需要护坡，工具会从 `shore-grades.bin` 去掉这些格点，旧海岸上记错高度的房屋和道路一并落到新地面。桥墩、桥台按自己支承的那层桥面移动，隧道洞口的七个构件整体移动，地面下沉多于桥面时最低的构件向下接长。只有跑道的场景不会把道肩以外的海面填成陆地，`airfield_plans.json` 可用 `margin`、`blend` 收窄整平范围。最后按机场位置运行 `python tools/tree_clearance.py --around 经度 纬度`，可写多处。`strait_contacts` 逐栋核对房屋底面，现有海岸房屋中有 3,969 栋偏高、24,039 栋偏低，来自装房之后的海面与护坡修正，这两个数只许减少。
 
 ACD1 存储每度 900 个区间，约 110–123 米间距。对原始样点低通后抽取，相邻块共享边缘。负值用于表示海面覆盖，最低编码值为 −6 米，海面碰撞高度为零，不能据此推断水深。平整跑道和过渡带后保留整米高程。每个点相对前点存储有符号差值，海面与大差值使用三字节编码。另附每度 75 个区间的总览层。C++ 物理端按需解压并最多保留四个细节块。地形数据不会随渲染帧率改变。
 
@@ -96,7 +96,7 @@ python -B tools/shore_grades.py --source local/cache --base local/shore-base.bin
 
 现在共追加 4,970 格，5 米 231 格、4 米 1,303 格、3 米 1,577 格、2 米 1,320 格、1 米 539 格。落在 OSM 河道、水面、养殖塘、盐田、湿地和潮滩多边形内的候选一律不补，粤闽两省因此排除 154 个。接触判定以 0 米为海面，高于 0 米且不在水域图内即为陆地。`strait_checks` 在前海、后海、西九龙和九龙湾的 1 至 2 米低填地上核对判定，并用轮胎大小的样本确认能承重，维多利亚港仍判为水面。画面上高于 0.3 米的地面不再混入海色。前海、后海和香港在 80 米与 3,000 米高度各取连续 12 帧，水陆交界没有闪烁或穿插。
 
-46 座机场的 55 条跑道及其外 900 米内高程不变，最近的改动距跑道 902 米。轨道所在格不动，地标范围不高于原基座，桥面和桥墩沿全长按插值后的实际地面逐点核对，净空要求没有放宽。
+当时 46 座机场的 55 条跑道及其外 900 米内高程不变，最近的改动距跑道 902 米。轨道所在格不动，地标范围不高于原基座，桥面和桥墩沿全长按插值后的实际地面逐点核对，净空要求没有放宽。
 
 **剩余的低路。** 统计口径是道路网格里的地面路段中点，不含架空路段，低于 0.05 米且不在已标注水域内，平行车道分别计长。因此它从一开始就不含桥梁和隧道。发布前以剩余 1,297 千米的一版逐段对照 OSM 标签，桥 0.6 千米，隧道 0.5 千米，8 米内找不到道路的 9 千米，其余都是普通地面道路。
 
