@@ -28,7 +28,8 @@ namespace aircombat {
 namespace {
 struct Topology {
     std::vector<ULONG> fast;
-    unsigned physical=0,performance=0;
+    std::vector<PROCESSOR_NUMBER> preferred;
+    unsigned physical=0;
 };
 Topology read_topology(){
     ULONG bytes=0;
@@ -51,14 +52,17 @@ Topology read_topology(){
             top=kind;
             fast.clear();
             result.fast.clear();
+            result.preferred.clear();
         }
         if(kind==top){
-            fast.insert(core);
+            // Both SMT siblings stay available. Give each assistant a
+            // different physical core as its first choice when waking.
+            if(fast.insert(core).second)
+                result.preferred.push_back({entry.CpuSet.Group,entry.CpuSet.LogicalProcessorIndex,0});
             result.fast.push_back(entry.CpuSet.Id);
         }
     }
     result.physical=unsigned(all.size());
-    result.performance=unsigned(fast.size());
     if(fast.size()==all.size())result.fast.clear();
     return result;
 }
@@ -99,7 +103,15 @@ void prepare_frame_worker(unsigned index) noexcept {
     // independent batches, even on a machine with SMT on its fast cores.
     try {
         const auto& cpu=topology();
-        if(!cpu.fast.empty() && index+1>=cpu.performance)return;
+        if(!cpu.fast.empty()){
+            if(index+1>=cpu.preferred.size())return;
+            prefer_fast_core();
+            // A hint only. Restricting each worker to one core made
+            // unrelated system work stall the whole flight.
+            auto preferred=cpu.preferred[index+1];
+            SetThreadIdealProcessorEx(GetCurrentThread(),&preferred,nullptr);
+            return;
+        }
     }catch(...){return;}
 #else
     (void)index;
@@ -115,11 +127,21 @@ unsigned frame_worker_count(unsigned actors) noexcept {
         if(parsed.ec==std::errc{} && parsed.ptr==end && count<=max_frame_workers)return count;
     }
     const unsigned logical=std::thread::hardware_concurrency();
-    if(logical<4 || actors<=1)return logical>=4?1:0;
+    if(logical<4)return 0;
     unsigned cores=logical/2;
 #if defined(_WIN32) && defined(THREAD_POWER_THROTTLING_CURRENT_VERSION)
     try {if(topology().physical)cores=topology().physical;}catch(...){}
 #endif
+    if(actors<=1){
+        // Even a solo recording has four independent packet sections.
+        // Leave room for drawing and audio on smaller machines.
+#if defined(_WIN32)
+        if(cores>=6)return 3;
+#elif defined(__APPLE__)
+        if(logical>=8)return 2;
+#endif
+        return 1;
+    }
     // Idle slots sleep. An ordinary formation wakes at most actors-1;
     // only a large contact batch can occupy the remainder of this pool.
     return std::min(max_frame_workers,std::max(1u,cores-1));

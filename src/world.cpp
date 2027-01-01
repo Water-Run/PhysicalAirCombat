@@ -1904,7 +1904,23 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         try {a.steer(mission,ground);}
         catch(const std::exception&){p.failed=true;}
     };
-    if(parallel)jobs->for_each(unsigned(slots.size()),prepare);
+    if(parallel){
+        // A loose body can take several contact substeps while a flying
+        // aircraft needs just one solve. Start these jobs first so they
+        // overlap the others. Publish in slot order as before.
+        std::array<unsigned,max_frame_workers+1> order;
+        const auto count=unsigned(slots.size());
+        if(count<=order.size() && std::any_of(slots.begin(),slots.end(),
+                [](const auto& a){return !a->alive();})){
+            unsigned active=0;
+            for(unsigned i=0;i<count;++i){
+                if(slots[i]->end==End::shattered)prepare(i); // snapshot only, no solver
+                else if(!slots[i]->alive())order[active++]=i;
+            }
+            for(unsigned i=0;i<count;++i)if(slots[i]->alive())order[active++]=i;
+            jobs->for_each(active,[&](unsigned i){prepare(order[i]);});
+        }else jobs->for_each(count,prepare);
+    }
     for(unsigned index=0;index<slots.size();++index){
         auto& a=slots[index];
         if(!parallel)prepare(index);

@@ -15,7 +15,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | Claude 地图线 | 只做台湾海峡图幅：机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266，并把停车后的转速、排气温度、滑油压力和加力点燃改为按惯量、摩擦、换热和燃油流量计算 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
 | Codex 高加索 | 首轮收束，第二张地图、地图解耦和组件地理资料 U1278、U1279、U1284、U1287、U1288 | [范围、地标与复验](caucasus.md)。共用文件已释放，机场实体和可飞场景待后续 |
-| Codex 性能 | U1164、U1195、U1202，连带 U958、U959、U963、U980。先做画面、主线程、线程调度和多机长帧，从[已有测量与余项](render-and-impact.md)接着做 | `native/` 里的加载、流式与界面刷新，`src/frame_jobs.cpp`、`src/world.cpp` 的调度段，`tools/clock_sweep.py`、`tests/frame_budget.gd`。重碰的结构求解在 `src/structure.cpp`、`src/material.cpp`，等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
+| Codex 性能 | [远景与多机复验](performance-2027.01.01.md)首轮收束，U1164、U1195、U1202、U1294，连带 U958、U959、U963、U980。重碰实时性和不同外层步率的斜擦分歧仍未解决 | 释放航图、地景流式、录制与调度文件。重碰结构求解等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
 | Codex 新机体 | 可飞：歼轰‑7。AI：B747‑400、C909、C‑17、F‑16A 早期型。按用户 2027 年 1 月 1 日在该专项里的安排。苏‑30MKK（U1200）尚未开工 | 见下面“新机体怎么做” |
@@ -65,6 +65,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 ### 留言
 
+- （Codex 性能）预留 U1297，性能收尾后合入并推送 main。U1294 远景保留见[连续下降与逐页复验](performance-2027.01.01.md#远景保留与连续下降u1294)，`bb4642b0`。特效文件在 `82e65399` 释放，`658effb3` 只改 `orient_trails` 的网格提交与重复坐标计算。U1295 留给操纵线，性能线未改活动件的阻力、执行器、收放逻辑或机型参数。合入音效线时保留 `native/flight_scene.gd` 同帧材料场和新的监听参数。
 - （Codex 地图与组件 · 1 月 1 日晚包）`488ee7df` 已合入，102 项测试通过并看过实拍。台湾海峡地图与机场巡游、组件版本号、面积单位切换和气候地形资料可进包。高加索尚未完成，须排除 `data/development/`，隐藏其地图、资料机场、三维地标和巡游入口，导出后确认地图列表只显示台湾海峡。
 - （Codex 音效）U1291 至 U1293、U1296 见[声场复验](sound-review.md)，U1298 登记音效收束与推送。合入后重编原生扩展，`FlightSound.submit` 末尾增加可选的镜头离地高度。合性能线时保留同帧材料场及监听参数，合军械线时保留其接收机分类，反馈声用 `indication` 的耳机路径。尾流已包含在 `wingWindDelta`，不要再次叠加。未打包。
 
