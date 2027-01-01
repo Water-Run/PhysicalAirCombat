@@ -8,6 +8,8 @@ const ARCHIVE=preload("res://wiki_history.gd")
 const PHOTO=preload("res://handbook_photo.gd")
 var story_code:=""
 const GUNS=preload("res://gun_bench.gd")
+const COUPON=preload("res://round_study.gd")
+var round_study:COUPON
 var gun_tab:=-1
 var gun_lab:GUNS
 var gun_state:Dictionary={}
@@ -351,12 +353,40 @@ func _gun_panel()->float:
         gun_view=true
     port_marker.show()
     _focus_port(int(gun_state.index))
+    if gun_state.get("study",false):
+        gun_lab.hide()
+        gun_lab.set_process(false)
+        round_study=COUPON.new()
+        C.place(panel,round_study,20.,11.,span-57.,12.)
+        var height:=round_study.setup(gun_state)
+        round_study.size.y=height
+        round_study.close.connect(_toggle_coupon.bind(false))
+        var description:=C.UI.text("拖动时间轴查看受力顺序。右侧合计整次接触，计入材料、弹体、空气和离开试片的能量。")
+        var y_:=_paragraph(description,height+17.,true)
+        return _paragraph(C.UI.text("试片借用游戏中的截面参数。破片和传热为模拟拟合，不能换算成实弹穿透能力。"),y_+2.,true)+10.
+    var inspect:=C.button(gun_lab,"弹种对照",0.,h-34.,gun_lab.timeline.position.x-7.,31.,
+        _toggle_coupon.bind(true),"secondary","",14)
+    inspect.name="TryRound"
     var note:=C.UI.text("点选供弹组查看炮口。按住试射键，观察各组的余弹和散热。电源图标能单独断开一组供弹。展台独立计数，不影响飞行计划。")
     var reached:=_paragraph(note,h+16.,true)
     var limit:=C.UI.text("标记对应游戏的弹丸起点。热负荷为相对读数。炮口位置按模型拟合，缺少同型资料时沿用共用布置。")
-    return _paragraph(limit,reached+2.,true)+10.
+    reached=_paragraph(limit,reached+2.,true)
+    if int(gun_state.guns[gun_state.index].id) in [9,16]:
+        reached=_paragraph(BOOK.words(
+            "GSh‑23 于 1965 年服役，两根炮管交替工作。表中循环率按整门炮计算。试片使用 23 × 115 mm 弹族的示例弹重，实际弹带配置仍待核对。",
+            "GSh‑23 於 1965 年服役，兩根炮管交替工作。表中循環率按整門炮計算。試片使用 23 × 115 mm 彈族的示例彈重，實際彈帶配置仍待核對。",
+            "The GSh‑23 entered service in 1965. Its barrels alternate. The rate is for both together. The trial uses a representative mass from the 23 × 115 mm family. The installed belt remains unverified."),reached+2.,true)
+    return reached+10.
+
+func _toggle_coupon(enable:bool)->void:
+    if not gun_view or current!=gun_tab:return
+    if is_instance_valid(gun_lab):gun_lab.release()
+    gun_state.study=enable
+    _clear_table()
+    panel.custom_minimum_size.y=_gun_panel()
 
 func _port_link(index:int)->void:
+    if not gun_state.is_empty():gun_state.study=false
     show_section(gun_tab)
     if is_instance_valid(gun_lab):gun_lab.select(index)
 

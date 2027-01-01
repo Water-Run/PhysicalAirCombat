@@ -171,7 +171,8 @@ func _text(p:Vector2,text:String,width:float,colour:Color,size_:int,mono:=false)
 func _draw()->void:
     if count<=0:return
     var active:Dictionary=session.guns[session.index]
-    var title:="%.0f mm   ·   %s   %.3f kg"%[active.bore,UI.text("已发射质量"),session.meter.outgoingKg]
+    var title:="%.0f mm   ·   %d rpm   ·   %s   %.3f kg"%[active.bore,int(active.rpm),
+        UI.text("已发射质量"),session.meter.outgoingKg]
     _text(Vector2(0.,24.),title,size.x if compact else size.x-445.,C.INK,16)
     var x:=timeline.position.x
     var y:=timeline.position.y

@@ -458,6 +458,37 @@ func _armament()->void:
             if not _ok(updated.feeds[0].rounds==prior.feeds[0].rounds and updated.feeds[1].rounds<prior.feeds[1].rounds,
                        "independent gun feeds coupled"):return
             if id=="J-12":await probe.grab("gun-split",4)
+        var feed_save:Dictionary=bench.session.meter.duplicate(true)
+        bench.get_node("TryRound").pressed.emit()
+        var study=page.round_study
+        if not _ok(is_instance_valid(study) and study.observed.mode==bench.session.guns[bench.session.index].roundKind,
+                   "missing material exhibit"):return
+        for fixture in [0,1,2]:
+            study.supports[fixture].pressed.emit()
+            for kind in [1,2,3]:
+                study.types[kind-1].pressed.emit()
+                var trace:Dictionary=study.observed
+                if not _ok(trace.mode==kind and trace.touched==(fixture>0),"fixture state changed"):return
+                var mechanical:float=trace.work+trace.shell+trace.remaining+trace.carry
+                var release:float=trace.dispersed+trace.heat+trace.outHeat+trace.recoil+trace.air+trace.escaped
+                if not _ok(absf(trace.incident-mechanical)<.00001 and
+                        absf(trace.reserve+trace.carry-release)<.00001,"exhibit double debit"):return
+                if not _ok(not trace.broken or (kind!=1 and trace.remaining==0.),"broken round continued"):return
+                if not _ok(kind==3 or trace.heat==0.,"inactive heat source"):return
+                if id=="J-10A" and fixture==2:
+                    print("ROUND STUDY ",kind," direct ",trace.work," fragments ",trace.dispersed,
+                          " heat ",trace.heat," out ",trace.escaped)
+                    if not _ok(trace.broken==(kind!=1),"GSh-23 fixture lost its material control"):return
+                    await probe.grab("gun-round-"+str(kind),3)
+        study.get_node("TraceRound").pressed.emit()
+        study._process(.75)
+        if not _ok(study.slider.value>0. and study.slider.value<1.,"coupon playback"):return
+        study.light.pressed.emit()
+        if not _ok(not study.moving and not study.observed.broken,"light contact"):return
+        if id=="J-10A":await probe.grab("gun-round-light",3)
+        study.light.pressed.emit()
+        study.get_node("ReturnFeed").pressed.emit()
+        if not _ok(page.gun_lab.visible and page.gun_state.meter==feed_save,"exhibit advanced a magazine"):return
         var saved:Dictionary=page.save_reader()
         page.show_section(0)
         if not _ok(not page.port_marker.visible and before.is_equal_approx(Vector3(page.yaw,page.tilt,page.scale_view)),
