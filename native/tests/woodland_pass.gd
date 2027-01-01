@@ -15,7 +15,12 @@ extends "res://tests/land.gd"
 ## fixed spot of the wood. At every stop it compares the picture with the one
 ## whose LOD centre is a frame behind, with the one after the loaders have come
 ## to rest, and the mean colour of the same ground with that of the last stop.
-## "--hour=9" sets the local time of any of these.
+## "--fault=tier" and "--fault=trail" prove that this check can fail: the middle
+## mesh is missing until the camera stops, or every range follows 33 m behind.
+## "--tones" compares the light of the meshes with that of the painted canopy
+## from every side of the sun. Sites in WOODS have spots in closed wood.
+## "--hour=9" sets the local time of any of these, "--shadow=6700" the range of
+## the shadows of the sun in metres, "--weather=2" the kind of weather.
 ## "--parts" lets one mechanism trail at a time to tell the causes apart. With
 ## "--single" it uses the 300 m view and the one-frame step of "--heights".
 ## "--flight" is what a player sees: ordinary shaders, TAA, 150 m/s at 60
@@ -26,6 +31,12 @@ extends "res://tests/land.gd"
 ## wind, shadows and exposure cancel and the remaining difference is what
 ## the pilot sees appear during that stretch. A third pass paints crowns by
 ## true range. Results go to build/pictures/woodland/<label>/.
+## Spots in closed wood for "--tones", metres ahead and to the right.
+const WOODS:={
+    "foothill":[[1500.,-700.],[2300.,200.]],
+    "guling":[[900.,0.],[2300.,-600.]],
+    "daiyun":[[900.,0.],[2300.,600.]],
+}
 const SITES:={
     "guling":[26.11105,119.40504,23.,95.],
     "gushan":[26.0100,119.3970,350.,1479.],
@@ -52,6 +63,9 @@ var painted:=false
 var part:=0
 var clear:=false
 var hour:=14.6
+var fault:=""
+var reach:=0.
+var weather:=0
 var plain:=Environment.new()
 var originals:Dictionary={}
 var report:FileAccess
@@ -328,7 +342,11 @@ func _descent(home:GEO,course:float,site:String)->bool:
     await _settle(2)
     _instrument()
     await _settle(120)
+    if reach>0.:air.sun.directional_shadow_max_distance=reach
+    var middle:Node3D=land.woodland.tiers[1].root
     for n in stops.size():
+        middle.visible=fault!="tier"
+        if fault=="trail":shift=-along*33.
         while height_now>stops[n]:
             height_now=maxf(stops[n],height_now-200./60.*sin(deg_to_rad(DIVE)))
             place.call(height_now)
@@ -336,6 +354,8 @@ func _descent(home:GEO,course:float,site:String)->bool:
         # The picture has to be the one of this pose, not the one before it.
         var arrived:=scene.get_texture().get_image()
         arrived.convert(Image.FORMAT_RGB8)
+        middle.visible=true
+        shift=Vector3.ZERO
         await _settle(40)
         var here:=await _frame(Vector3.ZERO,false)
         var next:=await _frame(-along*200./60.,false)
@@ -365,6 +385,78 @@ func _descent(home:GEO,course:float,site:String)->bool:
         print("%s %s descent %4.0f m  one frame %.4f%%  late %.4f%%  colour (%.0f %.0f %.0f) step %.1f  %s"%[
             label,site,stops[n],one,late,tone.x,tone.y,tone.z,jump,("ok" if passed else "ABOVE LIMIT")+causes])
     print("%s %s descent worst: one frame %.4f%%  late %.4f%%  colour step %.1f"%[label,site,worst.x,worst.y,worst.z])
+    if fault!="":
+        print("%s %s fault %s %s"%[label,site,fault,"reported" if worst.y>DESCENT_LIMITS.y else "MISSED"])
+        return worst.y>DESCENT_LIMITS.y
+    return good
+
+static func _luminance(code:Vector3)->float:
+    var c:=Color(code.x/255.,code.y/255.,code.z/255.).srgb_to_linear()
+    return .2126*c.r+.7152*c.g+.0722*c.b
+
+## Largest accepted RMS of ln(mesh/painted) over all directions of view and
+## sun, for single painted crowns and for the average of a stand.
+const TONE_LIMIT:=.2
+
+## The same wood as meshes alone and as painted ground alone, 2.4 km away, from
+## six sides and three slopes of view at four times of day. A crown seen with
+## the sun behind it is dark, so one matching pair of pictures proves little.
+func _tones(home:GEO,course:float,site:String)->bool:
+    camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(32.))*.5))
+    clear=true
+    var ground_:ShaderMaterial=land.ground_material
+    var woods:=land.woodland
+    var sums:=PackedFloat64Array([0.,0.])
+    var least:=PackedFloat64Array([1e9,1e9])
+    var most:=PackedFloat64Array([0.,0.])
+    var count:=0
+    var rows:=FileAccess.open(folder+site+"-tones.jsonl",FileAccess.WRITE)
+    for spot in WOODS.get(site,[[900.,0.]]):
+        var aim:=home.geo(GEO.bearing(course)*spot[0]+GEO.bearing(course+90.)*spot[1],false)
+        aim[2]=maxf(0.,land.provider.elevation(aim[0],aim[1]))
+        var base_:=GEO.new()
+        base_.set_origin(aim)
+        for dive in [15.,30.,60.]:
+            for turn in 6:
+                var ahead:=GEO.bearing(turn*60.)
+                var along:=(ahead*cos(deg_to_rad(dive))+Vector3.DOWN*sin(deg_to_rad(dive))).normalized()
+                geo.set_origin(base_.geo(along*-2400.,false))
+                camera.position=Vector3.ZERO
+                camera.look_at(geo.local(aim,false),Vector3.UP)
+                scene.size=Vector2i(1200,750)
+                woods.painted=true
+                await _settle(40)
+                # Keep the ranges of this picture for the coarse one.
+                woods.painted=false
+                for h in [7.,8.5,12.,15.5]:
+                    air.hour=h
+                    air.sun.shadow_enabled=false
+                    # A cloud on the way to the wood would hide the difference.
+                    air.shell.visible=false
+                    var row:=[]
+                    # Pixels of about 1 m show single crowns, of 6 m a stand.
+                    for k in 4:
+                        scene.size=Vector2i(1200,750) if k<2 else Vector2i(200,125)
+                        for t in woods.tiers:t.root.visible=k%2==0
+                        ground_.set_shader_parameter("wood_paint",Vector2(0.,1.) if k%2==1 else Vector2(1e5,2e5))
+                        ground_.set_shader_parameter("wood_range",Vector2(0.,1.) if k%2==1 else Vector2(1e5,2e5))
+                        await _settle(4)
+                        var image:=scene.get_texture().get_image()
+                        image.convert(Image.FORMAT_RGB8)
+                        row.append(_luminance(_patch(image,geo.local(aim,false))))
+                    var sun:Vector3=air.sun_direction
+                    rows.store_line(JSON.stringify({"spot":spot[0],"v":[-along.x,-along.y,-along.z],"s":[sun.x,sun.y,sun.z],"sunshine":air.sunshine,"l":row}))
+                    count+=1
+                    for k in 2:
+                        var ratio:float=maxf(1e-4,row[2*k])/maxf(1e-4,row[2*k+1])
+                        sums[k]+=log(ratio)*log(ratio)
+                        least[k]=minf(least[k],ratio)
+                        most[k]=maxf(most[k],ratio)
+    var good:=true
+    for k in 2:
+        var spread:=sqrt(sums[k]/count)
+        good=good and spread<=TONE_LIMIT
+        print("%s %s tones %s  mesh/painted %.2f to %.2f  rms of log %.3f  %s"%[label,site,["single crowns","whole stand"][k],least[k],most[k],spread,"ok" if spread<=TONE_LIMIT else "ABOVE LIMIT"])
     return good
 
 func _flight(home:GEO,course:float,height:float,site:String)->void:
@@ -446,6 +538,13 @@ func _cost(home:GEO,course:float,height:float,site:String)->void:
         if i<0:continue
         gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
         script_.append(spent)
+    # Other work on the machine only ever adds time. Fly several times and
+    # take the least of every frame from these rows.
+    var rows:=FileAccess.open(folder+site+"-cost.jsonl",FileAccess.READ_WRITE)
+    if rows==null:rows=FileAccess.open(folder+site+"-cost.jsonl",FileAccess.WRITE)
+    rows.seek_end()
+    rows.store_line(JSON.stringify(gpu))
+    rows.close()
     gpu.sort()
     script_.sort()
     print("%s %s cost  gpu ms p50 %.2f p95 %.2f max %.2f  terrain script ms p50 %.3f p95 %.3f max %.3f  primitives %d draws %d"%[
@@ -460,12 +559,15 @@ func run()->void:
     var lag:=float(cli[3]) if cli.size()>3 else 75.
     for word in cli:
         if word.begins_with("--hour="):hour=clampf(word.trim_prefix("--hour=").to_float(),6.,18.)
+        if word.begins_with("--weather="):weather=clampi(word.trim_prefix("--weather=").to_int(),0,5)
+        if word.begins_with("--fault="):fault=word.trim_prefix("--fault=")
+        if word.begins_with("--shadow="):reach=word.trim_prefix("--shadow=").to_float()
     if not label.is_valid_filename() or not SITES.has(site):quit(2);return
     folder=base+"woodland/"+label+"/"
     DirAccess.make_dir_recursive_absolute(folder)
     # Only the lagged pass writes rows. Opening the file in another mode
     # would empty the results of an earlier run.
-    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights") or cli.has("--descent")):
+    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights") or cli.has("--descent") or cli.has("--tones")):
         report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
     scene.size=Vector2i(1280,720)
     scene.use_taa=false
@@ -482,7 +584,7 @@ func run()->void:
         await process_frame
         ready=land.prepare_position(start)
     if ready<=0:push_error("woodland pages");quit(3);return
-    air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":hour,"wind_east":0.,"wind_north":0.})
+    air.setup({"weather":weather,"weatherSeed":20,"day":20706,"hour":hour,"wind_east":0.,"wind_north":0.})
     camera.fov=54.
     var home:=GEO.new()
     home.set_origin(start)
@@ -492,6 +594,10 @@ func run()->void:
         return
     if cli.has("--heights"):
         var good:=await _heights(home,row[2],site,lag)
+        quit(0 if good else 1)
+        return
+    if cli.has("--tones"):
+        var good:=await _tones(home,row[2],site)
         quit(0 if good else 1)
         return
     if cli.has("--descent"):
