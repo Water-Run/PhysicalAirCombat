@@ -92,7 +92,7 @@ var wheel:=0.
 var closing:=false
 
 const SIM_DEFAULTS:={"pilotTolerance":1.,"crewInjury":1,"environmentRate":1.,"assistLevel":2,"initialHealth":1.,
-    "lifeHours":0.,"wearMode":0,"reliability":0}
+    "lifeHours":0.,"wearMode":0,"reliability":0,"flightConvenience":false}
 const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 # Stable stored IDs keep existing controls and recordings intact.
@@ -134,6 +134,13 @@ func _value(key:String,v:Variant)->void:
     preferences[key]=v
     if key=="assistLevel":config.assist=int(v)>0
     settings_changed.emit()
+
+func _toggle(key:String)->void:
+    if key in SIM_DEFAULTS:_value(key,not bool(preferences[key]))
+    else:
+        preferences[key]=not bool(preferences[key])
+        settings_changed.emit()
+    redraw_page()
 
 func _numeric(key:String,x:float,y:float,w:float,minimum:float,maximum:float,suffix:String,scale:=1.)->void:
     var box:=SpinBox.new()
@@ -377,7 +384,7 @@ func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     C.label(page,label_,x,y,edge-x-122.,51,18)
     var enabled:=bool(preferences[key])
     var switch:=C.button(page,"已启用" if enabled else "关闭",edge-118.,y+6,118.,39.,
-        func():preferences[key]=not bool(preferences[key]);settings_changed.emit();redraw_page(),
+        func():_toggle(key),
         "active" if enabled else "default","checkmark" if enabled else "",16)
     switch.tooltip_text=label_
     C.divider(page,x,y+52.,edge-x)
@@ -691,6 +698,7 @@ const SETTING_ITEMS:=[
     ["crew:pilotTolerance","模拟","乘员 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
     ["crew:crewInjury","模拟","乘员 · 乘员伤情","injury immortal invulnerable wound"],
     ["controls:assistLevel","控制","操纵与辅助 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
+    ["controls:flightConvenience","控制","操纵与辅助 · 飞行便利性辅助","起飞 给油 自动松刹车 驻车制动 convenience"],
     ["physics:wearMode","模拟","机体 · 机体初始状态","手动 随机 临近退役 wear"],
     ["physics:initialHealth","模拟","机体 · 初始健康度","健康度 完好"],
     ["physics:reliability","模拟","机体 · 部件可靠性","绝对可靠 真实 高故障率 极不可靠 故障"],
@@ -967,6 +975,8 @@ func _extra_settings(group:String)->void:
             _settings_line("显示操纵轴","axes",266.,true)
             _settings_line("陀螺仪操纵","gyro",319.,true)
             _settings_line("触屏控制面板","touch",372.,true)
+            _settings_line("飞行便利性辅助","flightConvenience",425.,true)
+            C.label(page,"起飞时推油门自动松开驻车制动。下一次飞行生效。",x,478.,w,28.,16,C.MUTED)
         "sound":
             for i in 3:
                 var key:String=["volume","bgm","ui_gain"][i]

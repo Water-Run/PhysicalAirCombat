@@ -171,6 +171,10 @@ struct Mission {
     bool bare_controls=false;
     double environment_rate=1.,pilot_tolerance=1.;
     bool crew_injury=true;
+    // Small conveniences outside the control laws, such as letting the parking
+    // brake go when the throttle opens for take-off. Unset in recordings made
+    // before the setting existed, where the keyboard assistance decided.
+    std::optional<bool> convenience;
     double temperature_at(double seconds)const;
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
