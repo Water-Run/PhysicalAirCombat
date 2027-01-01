@@ -86,6 +86,61 @@ void wing(const char* id,Terrain& ground){
     row(name.c_str(),"brake_end",s.controls.speed_brake);row(name.c_str(),"elevator_end",s.controls.pitch);
 }
 Vec angular(const Motion& b){return b.basis.world({b.omega.x*b.inertia.x,b.omega.y*b.inertia.y,b.omega.z*b.inertia.z});}
+// One pylon strikes an immovable stop with the mass of an aircraft behind it.
+// Its lugs have a strength and a stroke, so the work that shears them and the
+// speed they can stop belong to the metal and not to the length of a step.
+void lug(){
+    const auto& spec=airframe("F-15C");
+    constexpr double mass=15000.;
+    constexpr int id=Pylon0+2;
+    Structure whole(spec);whole.station(2,84.);
+    const auto blow=[&](double speed,double& work,double& stroke){
+        Structure s=whole;
+        const auto at=s.part(id).center;
+        double v=speed;work=stroke=0.;
+        while(v>1.e-3 && stroke<1.){
+            Structure::Bearing carried;
+            const Vec demand{0.,mass*v*rate,0.}; // stops the mass in this step
+            const double before=v;
+            v-=s.contact_limit(id,at,demand,carried)*v;
+            stroke+=.5*(before+v)*fixed_dt;
+            work+=.5*mass*(before*before-v*v);
+            if(s.part(id).detached)return true;
+        }
+        return false;
+    };
+    double work=0.,stroke=0.;
+    row("lug","parts_at_5mps",blow(5.,work,stroke));row("lug","work_j",work);row("lug","stroke_mm",1000.*stroke);
+    double low=0.,high=20.;
+    for(int k=0;k<24;++k){const double mid=.5*(low+high);if(blow(mid,work,stroke))high=mid;else low=mid;}
+    row("lug","least_speed_mps",high);
+    row("lug","strength_n",whole.station_strength(2));
+}
+// A section opened by blows, then pushed sideways for a single step. Bisect
+// for the push that parts it, and give the change of speed that it makes.
+void section(const char* name,int part,Terrain& ground){
+    Mission m;m.aircraft="F-15C";m.weather=Weather::clear;m.seed=20;m.fuel=.75;
+    m.test.kind=TestConditions::Kind::flight;m.test.height=3000.;m.test.speed=200.;
+    World w("data/fdm",ground,m);
+    pace();
+    auto f=w.at(0).flight;const auto flex=w.at(0).elastic.state();const auto& systems=w.at(0).systems.state();
+    f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;f.angular_accel={};f.acceleration={0.,gravity,0.};f.nz=1.;f.wow=false;
+    Structure torn=w.at(0).structure;
+    const auto box=torn.part(part);
+    for(int k=0;k<4;++k)torn.crush(part,box.center-Vec{0.,box.half.y,0.},{},.45,3.e5);
+    for(int n=0;n<rate/10;++n)torn.update(f,systems,flex);
+    const double mass=torn.part(part).mass;
+    row(name,"mass_kg",mass);
+    const auto parts=[&](double push){
+        Structure now=torn;auto g=f;g.acceleration.x=push;
+        now.update(g,systems,flex);
+        return now.part(part).detached || now.part(part).mass<.95*mass;
+    };
+    double low=0.,high=1.e5;
+    if(!parts(high)){row(name,"never_parts",1.);return;}
+    for(int k=0;k<20;++k){const double mid=.5*(low+high);if(parts(mid))high=mid;else low=mid;}
+    row(name,"parts_at_g",high/gravity);row(name,"parts_at_mps",high*fixed_dt);
+}
 void tumble(){
     Motion b{{24.,120.,3000.},Frame(0.,0.,0.),{200.,0.,0.},{.3,2.,.2},{2.e5,2.6e5,4.e4},18000.};
     const double before=b.kinetic_energy();const Vec spin=angular(b);
@@ -112,6 +167,7 @@ int main(int argc,char** argv){
         for(std::string hz;std::getline(list,hz,',');){
             rate=std::stoi(hz);pace();
             strut();hinge();wing("F-15C",ground);wing("B737-800",ground);tumble();crew();
+            lug();section("torn_tail",Tail,ground);section("torn_nose",Nose,ground);
         }
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
