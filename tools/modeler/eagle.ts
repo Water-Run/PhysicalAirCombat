@@ -34,6 +34,30 @@ function slopingIntake(m:T.Mesh,end=-2.89){
   m.geometry.computeVertexNormals();
 }
 
+// Tipping the cowl slides the chin back into the fixed nacelle. The rear edge
+// laps 3 to 7 mm inside it, so the two skins never cut each other.
+const lap=(y:number,fair=1)=>1-.008*fair*clamp((.25-y)/.15);
+
+// The swept collar squeezes two metres of section into the last forearm of
+// the chin. Taking the rings as they come turned a gentle taper into a step
+// with a hard glint along it. Each line along the collar now fairs from the
+// lip to the bearing, by as much as the sweep has shortened it. The curve is
+// a fit between those two measured outlines and arrives flush at the bearing.
+function fairCollar(m:T.Mesh,end:number,steps=56){
+  const p=m.geometry.getAttribute("position"),n=steps+1,last=p.count-n;
+  const at=(i:number)=>[p.getX(i),p.getY(i),p.getZ(i)];
+  const lip=Array.from({length:n},(_,j)=>at(j)),rear=Array.from({length:n},(_,j)=>at(last+j));
+  const axis=rear.reduce((sum,q)=>sum+q[0],0)/n;
+  for(let i=0;i<p.count;++i){
+    const j=i%n,[x,y,z]=at(i),[x0,y0,z0]=lip[j],u=clamp((z-z0)/(end-z0));
+    const lower=clamp((.726-y0)/1.352),fair=1-(1-u)**1.5;
+    const k=lap(y0+(rear[j][1]-y0)*fair,fair);
+    p.setXYZ(i,axis+(lerp(x,lerp(x0,rear[j][0],fair),lower)-axis)*k,.18+(lerp(y,lerp(y0,rear[j][1],fair),lower)-.18)*k,
+        z+shape.cowl.lipSweep*lower*(1-u));
+  }
+  m.geometry.computeVertexNormals();
+}
+
 function nacelle(side:number):Station[]{
   const [z,x,y]=spec.engines[side<0?0:1].point;
   const stations=[...shape.fan,...shape.fanTail] as Station[];
@@ -276,8 +300,12 @@ export class Eagle {
     const hood=loft(moving,p.intake,rows.slice(0,seam+1),56,undefined,undefined,[z0,z1]);
     // The collar ends square at its bearing. A swept rear edge ran half a
     // metre over the fixed skin in the very same surface.
-    slopingIntake(hood,hinge[2]);
-    loft(moving,p.steel,[sleeve(-3.581,1.001),sleeve(-3.574,.951)],56);
+    fairCollar(hood,hinge[2]);
+    const edge=loft(moving,p.steel,[sleeve(-3.581,1.),sleeve(-3.574,.951)],56).geometry.attributes.position;
+    for(let j=0;j<edge.count;j++){
+      const k=lap(edge.getY(j));
+      edge.setXY(j,joint[4]+(edge.getX(j)-joint[4])*k,.18+(edge.getY(j)-.18)*k);
+    }
     this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
     for(const [a,b,from,to] of mainWell)openWell(skin,handed(s,[a,-1.,from],[b,-.104,to]),true);
     const lipSkin=loft(moving,p.steel,[lip(.013,.94),lip(-.015,.964),lip(-.012,.997),lip(0.,1)],56);

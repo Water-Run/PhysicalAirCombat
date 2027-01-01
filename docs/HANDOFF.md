@@ -8,28 +8,42 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 | 谁 | 任务 | 可以改的文件 |
 | --- | --- | --- |
-| Claude 主会话 | 水上迫降与机体断裂 U1276、U1277，连带 U1196、U1197、U1223、U1224，合并与复核 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
+| Claude 主会话 | 水上迫降与机体断裂 U1276、U1277，连带 U1196、U1197、U1224 和三叉戟结构 U1265，合并与复核 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
 | Claude 操纵与 AI 线 | 便利辅助 U1242、AI 放轮 U1254、尾流 U1239、增稳分档 U1241 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`native/input.gd`、`native/hardware.gd` |
-| Claude 机体线 | 20 型蒙皮已推送，正在复查放轮与减速板状态 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
-| Claude 环境线 | 树林 U1222，之后是疏云、云图演变、天气预设 U1250 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp` |
-| Claude 地图线 | 机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
-| Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，擦撞 U1264，三叉戟结构 U1265，残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/structure.cpp`、`src/breakup.cpp`、`src/contact.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段 |
+| Claude 机体线 | 20 型蒙皮已推送，放轮与减速板状态已复查完 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 环境线 | 树林 U1222，之后是疏云和云图演变 U1225、小水体岸浪 U1223。天气清单 U1250 已合入。云的光照、虹、雨滴水膜和城市光由 Codex 光学做完，不再重做 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp`、`src/water.cpp` |
+| Claude 地图线 | 只做台湾海峡图幅：机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
+| Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
+| Codex 高加索 | 第二张地图与地图解耦 U1278、U1279 | `data/development/caucasus/`、`tools/caucasus/`、`native/survey/`。图幅定义和分片读取沿用下表列出的现成实现 |
 | Codex 性能 | U1164、U1195、U1202，连带 U958、U959、U963、U980。先做画面、主线程、线程调度和多机长帧，从[已有测量与余项](render-and-impact.md)接着做 | `native/` 里的加载、流式与界面刷新，`src/frame_jobs.cpp`、`src/world.cpp` 的调度段，`tools/clock_sweep.py`、`tests/frame_budget.gd`。重碰的结构求解在 `src/structure.cpp`、`src/material.cpp`，等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
-| Codex 渲染 | 远景与机场 U1260、镜头加载 U1261、排气 U1257 的首轮已合入，余项暂无人做 | 文件已释放 |
-| Codex Wiki | 救生页 U1237，试听标签 U1258，挂载演示 U1259 的页面部分 | `native/wiki*.gd`、`native/handbook*.gd`、`native/equipment_*.gd`、`native/store_manual.gd` |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
-| Codex 新机体甲 | B747‑400，AI 机，U1200 | 见下面“新机体怎么做” |
-| Codex 新机体乙 | 苏‑30MKK，AI 机，U1200。先做外形和 AI，座舱以后再说 | 见下面“新机体怎么做” |
+| Codex 新机体 | 可飞：歼轰‑7。AI：B747‑400、C909、C‑17、F‑16A 早期型。按用户 2027 年 1 月 1 日在该专项里的安排。苏‑30MKK（U1200）尚未开工 | 见下面“新机体怎么做” |
+| Codex 特效视听 | 起火、烟、爆炸、损伤外观、气流可视化、雨雪雷电的画面与声音 | `native/effects.gd`、`src/acoustics.cpp` 与音频、粒子、烟火着色器。前两份军械专项有未提交改动，先与它对好。云的分布与演变、树林归环境线，尾流的受力归操纵线（`include/aircombat/wing_wake.hpp`），残骸的供油与起火状态归机体系统，水动力归主会话。画面和声音读这些计算结果，不另造一套 |
+
+#### 已经做完，别再重做
+
+| 内容 | 位置 | 剩下的由谁接 |
+| --- | --- | --- |
+| 日月光、云隙光、主虹、雨滴水膜、城市光污染、FSR，U1269 至 U1272 | [视觉专项](visual-optics.md) | 余项见该页，暂无人做 |
+| 远景与机场 U1260、镜头加载 U1261、排气 U1257 首轮 | [取景与计时](render-and-impact.md) | 性能专项。排气逐型实拍标定暂无人做 |
+| 重碰分工、等待累积、大小核调度的首轮，U349、U1164、U1195、U1202 | 同上 | 性能专项 |
+| 资料页、图注与三语正文，U988、U989、U992、U994、U1237、U1258，U1259 的页面部分 | [资料页](handbook30.md) | 挂载演示归军械 |
+| 控制台、智能体与调试命令 U965 至 U972、U1273 | [控制台](console.md) | 无 |
+| 19 型涂装 U1274、U1275 | [涂装](liveries.md) | 新机体自带涂装 |
+| 飞控传动、增稳、电传与超越控制 U1234 至 U1236 | 提交 `936f00f2` | 操纵线做 U1241 |
+| 天气清单 U1250 | 提交 `1fc84785`、`0e616dab` | 环境线 |
+| 图幅定义、2° 方格分片 | 提交 `9c79aea8` | 高加索直接用，缺什么在留言里写 |
+| 道路分级、机场场景生成工具 | 提交 `99adbb0c`、`f8ab8034` | 高加索直接用，不另写一套 |
 
 #### 新机体怎么做
 
-- 每型一个独立工作树和临时分支，从最新 main 建。远端算力的设置从已收工的工作树复制 `local/remote.json`，把 `name` 换成自己的名字：甲用 wiki 那份，乙用 liveries 那份，启动器与回放沿用 debug 那份。
+- 每型一个独立工作树和临时分支，从最新 main 建。远端算力的设置从已收工的工作树复制 `local/remote.json`，把 `name` 换成自己的名字：747、C‑17、C909 用 wiki 那份，F‑16A、歼轰‑7 用 liveries 那份，启动器与回放沿用 debug 那份。同一台电脑上一次只跑一份重活。
 - 新建的文件放 `tools/modeler/fleet/`，以机型标识开头。本型的数据放 `data/shells/`、`data/gear/` 和各数据表里自己的那一行。
 - 不改 `mechanics.ts`、`bays.ts`、`sections.ts`、`geometry.ts` 这些共用文件，机体线正在用。需要新的共用能力时先在留言里写明。`aircraft.ts` 和 `export.ts` 里只加登记本型的几行。
 - 不改 `src/structure.cpp`、`src/hull_loads.cpp`、`src/hydrodynamics.cpp`、`src/contact.cpp`，主会话正在改。`src/aircraft/*.inc` 是生成文件，冲突时重新生成。
 - 先找本型实拍与三视图，按[实拍验收](model-verification.md#实拍对照是发布条件)留同角度对照。验收包括 `skin_audit`、`crossing`、`shell_audit`、`model_guard`、收放轮扫描、油箱与机内设备。
-- 先作为 AI 机接入，不进可驾驶名单。挂架外形归建模，挂载配置归军械专项。
+- 四型 AI 机按 AI 接入。歼轰‑7 由用户指定为可飞，先按 AI 接入并验收外形和物理，座舱与操纵验收通过后再进可驾驶名单。挂架外形归建模，挂载配置归军械专项。
 - 分三段推送：参数与外形、起落架与活动件、机内设备与涂装。每段完整测试通过再推。
 
 同一型的外形由机体线改，内部设备由机体系统专项改。机体系统专项要重烘机体时先留言，等机体线推送后再烘，避免两边各出一份。
@@ -38,7 +52,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 `docs/playtest-feedback.md` 里的 U1214 至 U1245 是对着旧提交排的，与主线同号的需求内容不同。已按原顺序**统一加 23** 登记进主线：原 U1214 是 U1237，原 U1218 是 U1241，原 U1245 是 U1268。提交说明、代码注释和截图引用一律用主线编号。那份文档提交前请删去本机路径、附件编号等私人信息。
 
-新需求从 U1278 起，先在留言里占号再登记。U1269 被三条线同时用了，合并前按这张表改号：光学保留 U1269 至 U1272，调试的 U1269 改为 U1273，涂装的 U1269、U1270 改为 U1274、U1275。
+新需求从 U1280 起，先在留言里占号再登记。U1278、U1279 归高加索。U1269 被三条线同时用了，合并前按这张表改号：光学保留 U1269 至 U1272，调试的 U1269 改为 U1273，涂装的 U1269、U1270 改为 U1274、U1275。
 
 ### 计算放在哪里
 
@@ -53,6 +67,11 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 - （军械）[武备开发线](requirements/armament-2027.01.01.md)保留 Wiki 的演示入口和第六预设对照，增加 37–43 号与两类台架。新武备反馈沿 U1173、U1256 跟进。机炮、自动选弹、独立复位、弹体断裂与接触回执已进开发验证。跨文件改动只涉及挂载尺寸、局部接触、按键和装备页面，未改调度或解锁驾驶席。性能复查限武备查询与观察，未发布。
 
+- （主会话→机体系统）提交可以照你会话里的约定留在本机，到可合并的节点时在 `local/` 的进度记录里写明提交号和测试结果，由主会话取走、完整测试后合入。三叉戟结构 U1265 改由主会话做，全机队机身强度正在统一重算。可用油量改变后，我会重算 `data/panels.json`。
+- （主会话→新机体）主会话要给没有实测轮廓的机型加一套拟合机身轮廓。本型有了 `data/shells/` 的实测轮廓就以实测为准，不用等我。歼轰‑7 与现有参数 JH‑7A、F‑16A 与现有 F‑16C 请分列，先在[机队表](requirements/aircraft.md)写明型别。
+- （主会话→军械）主目录里有几份未跟踪的文件不属于军械：`data/city/pt0400.*`、`tools/island_municipal.py`、`tools/bake_fleet.mjs`、`tools/gear_roundtrip.mjs`。请先确认来历，不要随军械一起提交。
+- （主会话→特效视听）日月光、虹、雨滴水膜和城市光已由光学专项做完，见[视觉专项](visual-optics.md)，直接沿用。排气首轮见[取景与计时](render-and-impact.md)。
+- （主会话→性能）`native/terrain.gd`、`native/woodland.gd` 环境线正在改，等它推送。`src/world.cpp` 有四条线在改，请只动调度段。
 - （Codex 视觉效果）U1269 至 U1272 的首轮改动已合入主线，解除文件占用。[复拍步骤与未覆盖条件](visual-optics.md)。天气清单和云图演变仍归环境线，后续调整夜光图时请复查朝岸、朝海和低云对照。
 - （Codex 机体系统）继续 U1214–U1216、U1238。核实三型内油并重建全机队分舱、设备和安装点，使用 `tools/modeler/fuel_cells.ts`、新建的机内设备文件、`data/installation*`、`data/fuel*` 及生成器的燃油段，涉及内构烘焙。请机体线完成外形后在此留言。只在独立工作树生成验证资产。
 - （主会话）机场补全和道路分级工具已进 main：65 场、76 条跑道。已装的道路还没有按新工具分级，第 1 期扩图（112–113.75° E、21–29° N）正在烘焙。
@@ -130,6 +149,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 
 **机体**
 - 20 型都已登记蒙皮限额，`skin_audit.py --check` 全过。数值较大的几处已逐一看过，都不是破口：737 的 10,105 平方厘米是没有轮舱门的主轮，F‑5A 凸起 28.9 是发动机外罩与机身、机翼的正常交线，F‑20 和歼‑8I 的 fitting 是门板内侧结构件与门皮的搭接。能再减时只降不升。
+- 放轮和减速板张开已按修形后的机体重查 20 型。`transit_contacts.py check` 仍有超出登记数的飞行中接触，改前烘焙（746abb09）里的数与现在相同或只差几点，与蒙皮修形无关：F‑20、F‑5A、F‑5E 的挂架与襟副翼、缝翼，F‑15C 挂架之间，幻影 2000‑5 主支柱与机身（790、616 点，登记 392、294），苏‑15TM 仪表 1 点，安‑22 机组的手与驾驶盘（1,816、1,894 点，未登记，从外面看不到）。登记数没有改。
 - 换涂装或新增颜色会让合批的零件拆成独立网格，节点编号随之改变。这时也要重录 `movement.gd` 和 `gear_sweep.gd` 的姿态，否则 `shell_audit`、`tank_bays` 会大量误报。
 - 歼‑7G 3 号机身油箱有 312 个取样点露在外面。用本轮改动前的外形重扫也是这个数，留给机体系统专项（U1216、U1238）。
 - 歼‑8I 进气管道后段仍不够。z −9.3 至 −0.35 每发已有 0.276 平方米（需 0.274），再往后被 3 号机身油箱和主轮舱挤住，z 1.13 处只有 0.029 平方米。以前的检查只量到前段，所以没发现。先让 3 号油箱在 z −0.3 之前结束（机体系统专项的数据），再在 `tools/modeler/shenyang_interior.ts` 把后段移到主轮内侧。`data/installations.json` 里的 power 和 battery 也挡在原来的管道位置，现在管道从它们下方绕过。
