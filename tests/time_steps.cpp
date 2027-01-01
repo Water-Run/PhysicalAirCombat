@@ -262,13 +262,30 @@ Result run(Terrain& ground,const Case& c,int fine,double from,double to,bool qui
     return result;
 }
 
-// The rate must not decide what happens. A hull that breaks up is compared
-// with the spread from starts within 2 mm of each other.
+// The rate must not decide what happens. In smooth flight the error of a step
+// is of first order, so rate times error stays under one bound. A hull that
+// breaks up is compared with the spread from starts within 2 mm of each other.
 void compare(Terrain& ground,const std::vector<Case>& all){
     const auto pick=[&](std::string_view name)->const Case&{
         return *std::find_if(all.begin(),all.end(),[&](const Case& c){return c.name==name;});
     };
     const auto check=[](bool pass,const std::string& note){if(!pass)throw std::runtime_error(note);};
+    struct Bound {const char* key;double scale;};
+    const auto smooth=[&](const char* name,std::initializer_list<Bound> bounds){
+        const auto reference=run(ground,pick(name),2880,1.,0.,true);
+        for(int hz:{120,240,360,480,540,720}){
+            const auto now=run(ground,pick(name),hz,1.,0.,true);
+            for(const auto& b:bounds){
+                const double error=std::abs(now.at(b.key)-reference.at(b.key))*hz;
+                std::printf("%s %s %d Hz: error times rate %.4g of %.4g\n",name,b.key,hz,error,b.scale);
+                check(error<b.scale,std::string(name)+" "+b.key+" depends on the rate at "+std::to_string(hz)+" Hz");
+            }
+        }
+    };
+    // Level flight settles. A lattice on a clock of its own kept it swinging
+    // by 0.012 g at 240 Hz, and was off by as much at 360 Hz in the airliner.
+    smooth("cruise",{{"nz",.005},{"low.nz",.005}});
+    smooth("cruise737",{{"nz",.05},{"low.nz",.5},{"tip",.07}});
     // A wreck arrives flat on hard ground. Nine starts within 2 mm of one
     // another end with 1533 to 1549 broken ties and 124 to 127 kg.
     const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);

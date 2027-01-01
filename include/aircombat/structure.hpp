@@ -438,7 +438,8 @@ public:
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
     bool lost() const;
-    double solve_rate()const{return solve_hz_;}
+    // Intervals of the lattice per second of flight.
+    double solve_rate()const{return interval_>0.?1./interval_:0.;}
     // Diagnostics in J: motion of the lattice relative to the airframe, and
     // work done beyond yield in the ties of one part at their yield load.
     double lattice_motion()const;
@@ -584,9 +585,7 @@ private:
     bool terminal_=false;
     DamageEffects effects_;
     double awake_s_=0.;
-    double pending_s_=0.,solve_hz_=0.,previous_nz_=1.;
-    double last_excitation_=0.;
-    bool refine_=false;
+    double pending_s_=0.; // flight time the lattice has not answered yet
     bool topology_dirty_=false;
     std::vector<InstalledUnit> equipment_;
     std::vector<HydraulicRun> hydraulic_runs_;

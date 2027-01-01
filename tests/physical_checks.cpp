@@ -248,18 +248,29 @@ void ventral_contact(){
     check(model.part(Tail).mass==mass,"contact loft changed structural mass");
 }
 void local_clock(){
-    set_physics_hz(360);
+    // The lattice has one interval in quiet flight, in a roll and just above
+    // the ground. When it followed the flight clock or the activity, each
+    // rate had a lattice of its own and level flight could start to swing.
     const auto& spec=airframe("J-7G");
-    Structure a(spec),b(spec);
-    auto f=steady();f.agl_m=1800.;
-    a.update(f,{},{});
-    check(a.solve_rate()==30.,"quiet frame failed to coalesce");
-    f.climb_mps=-130.;f.agl_m=spec.length_m+5.;
-    b.update(f,{},{});
-    check(b.solve_rate()==360. && a.solve_rate()==30.,"predicted contact did not wake one aircraft");
-    f.agl_m=1800.;f.p_rad_s=3.;
-    a.update(f,{},{});
-    check(a.solve_rate()==360.,"rolling load did not wake the lattice");
+    double stress=0.;
+    for(int hz:{120,240,360,480,540,720}){
+        set_physics_hz(hz);
+        Structure quiet(spec),low(spec),rolling(spec);
+        auto f=steady();f.agl_m=1800.;
+        auto g=f,r=f;
+        g.climb_mps=-130.;g.agl_m=spec.length_m+5.;r.p_rad_s=3.;
+        for(int n=0;n<hz/4;++n){
+            quiet.update(f,{},{});low.update(g,{},{});rolling.update(r,{},{});
+        }
+        check(quiet.solve_rate()==240. && low.solve_rate()==240. && rolling.solve_rate()==240.,
+              "the lattice left its own clock");
+        // The same quarter of a second at three times the load.
+        f.nz=3.;
+        for(int n=0;n<hz/4;++n)quiet.update(f,{},{});
+        const double now=quiet.part(Tail).tie_stress;
+        if(stress==0.)stress=now;
+        check(now>.01 && std::abs(now/stress-1.)<.02,"the flight clock changed the load in the lattice");
+    }
     set_physics_hz(120);
 }
 void low_fuel_and_pressure(){
