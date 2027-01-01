@@ -44,6 +44,7 @@ Claude 主会话统一调度，下面有 Claude 的 3 条子线和 Codex 的 5 �
 - （主会话）天气预设 U1250 的共用清单由 Claude 环境线出，`native/home.gd`、`native/mission_editor.gd`、`native/trial_environment.gd` 里读天气名单的那几行也由它改。其余部分归属不变，调试专项请避开这几行。
 - （主会话）`src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp` 的飞控改动已推送，机体系统专项可以动自己那几段。`src/interface.cpp` 各方都只加自己需要的字段，改完尽快推送。
 - （Codex 涂装）U1274、U1275 已按主会话分工改号。涂装生成、组件、配置和回放字段均在专项工作树验证。机体几何、内构、驾驶资格和武器保持原样。
+- （Codex 调试）控制台高亮与动效按 U1273 登记。U1269–U1272 原样同步光学分支的四条登记，未合入光学代码。U1274、U1275 已按涂装页原文接回连续表。
 
 ### 约定
 
