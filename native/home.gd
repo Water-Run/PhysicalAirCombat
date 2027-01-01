@@ -30,6 +30,7 @@ var inspection:=0
 var label_page:=0
 var template_slot:=0
 var tank_page:=false
+var gun_page:=false
 var external_percent:HSlider
 var external_value:SpinBox
 var external_caption:Label
@@ -2164,7 +2165,7 @@ func _inspection(index:int)->void:
 func _preset(index:int)->void:
     if index>=STORES.size():return
     config.loadout=index
-    FIT.clear(config)
+    FIT.clear(config,true)
     if config.scenario==6 and index==0:
         var cfg:=config.duplicate(true)
         cfg.scenario=0
@@ -2210,7 +2211,7 @@ func _template(save:bool)->void:
         var data:=_stores_for(config)
         if data.is_empty():return
         var record:={"stations":data.stations,"fuel":config.fuel,"livery":preload("res://liveries.gd").active(model,preferences)}
-        for field in ["centerTank","wingTanks","externalFuel"]:
+        for field in ["centerTank","wingTanks","externalFuel","gunBelts"]:
             if config.has(field):record[field]=config[field]
         ini.set_value(model,key,record)
         notice.emit("已保存  "+LABELS.title(model)+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
@@ -2270,7 +2271,6 @@ func _livery_picker(x:float,y:float,width:float)->void:
 func _configure()->void:
     var x:=side+32.
     var w:=width_-64.
-    var half:=(w-12.)*.5
     var font_:Font=C.font()
     var ac_lw:=maxf(44.,ceilf(font_.get_string_size(tr("机型"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
     var lv_lw:=maxf(44.,ceilf(font_.get_string_size(tr("涂装"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
@@ -2298,19 +2298,38 @@ func _configure()->void:
     var top:=212. if compact else 229.
     var footer:=size.y-(205. if compact else 226.)
     var tanks:=FIT.possible(data)
+    var armed:bool=not data.get("guns",[]).is_empty()
     if not tanks:tank_page=false
+    if not armed:gun_page=false
     external_percent=null
     external_value=null
     external_caption=null
-    if tanks:
-        var tank_title:="副油箱与外油"+("    × %d"%summary.tanks if summary.tanks else "")
-        for i in 2:
-            var b:=C.button(page,["挂载与挂点",tank_title][i],x+i*(half+12.),top,half,37. if compact else 43.,
-                func():tank_page=i==1;redraw_page(),"selected" if tank_page==(i==1) else "default",["grid","opacity"][i],15)
-            b.name=["StationTab","TankTab"][i]
+    if tanks or armed:
+        var tabs:=[0]
+        if tanks:tabs.append(1)
+        if armed:tabs.append(2)
+        var current:=2 if gun_page else 1 if tank_page else 0
+        var span:=(w+6.)/tabs.size()
+        var tank_title:="副油箱" if armed else "副油箱与外油"
+        if summary.tanks:tank_title+=" × %d"%summary.tanks
+        for k in tabs.size():
+            var i:int=tabs[k]
+            var b:=C.button(page,["挂载与挂点",tank_title,"机炮弹种"][i],x+k*span,top,span-6.,37. if compact else 43.,
+                func():tank_page=i==1;gun_page=i==2;redraw_page(),"selected" if current==i else "default",
+                ["grid","opacity","activity"][i] if span>147. else "",15)
+            b.name=["StationTab","TankTab","GunTab"][i]
         top+=45. if compact else 56.
-    if tank_page:_tanks(data,x,top,w,footer-top)
-    else:_stations(data,x,top,w,footer-top,tanks)
+    if gun_page:
+        var list:=ScrollContainer.new()
+        list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+        C.place(page,list,x,top,w,footer-top)
+        var body:=Control.new()
+        list.add_child(body)
+        var needed:=FIT.belt_fields(body,data,0.,0.,w-16.,func(kind,slot):
+            _apply_stores(FIT.with_belt(config,data,kind,slot)))
+        body.custom_minimum_size=Vector2(w-16.,needed)
+    elif tank_page:_tanks(data,x,top,w,footer-top)
+    else:_stations(data,x,top,w,footer-top,tanks or armed)
     C.divider(page,x,footer,w)
     C.label(page,"外挂合计",x,footer+4.,w*.5,35.,17,C.MUTED)
     load_total=C.label(page,"",x+w*.42,footer+2.,w*.58,37.,23,C.INK,2)

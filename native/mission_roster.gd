@@ -81,7 +81,7 @@ static func restore_rows(raw:Array)->Array:
             if not source.has(key):continue
             if not _finite(source[key]):return []
             item[key]=float(source[key])
-        for key in ["stations","wingTanks"]:
+        for key in ["stations","wingTanks","gunBelts"]:
             if not source.has(key):continue
             if not source[key] is Array or source[key].size()>16:return []
             for c in source[key]:

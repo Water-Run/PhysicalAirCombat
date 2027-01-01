@@ -522,6 +522,8 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         }else if(rack<0 && slot.selectable())rack=k;
     }
     feeds=gun_mount(a.id).feeds;
+    if(a.id==m.aircraft)
+        for(size_t i=0;i<feeds.size();++i)feeds[i].belt=m.gun_belts[i];
     gun_rounds=gun_capacity(a);
     gun_heat=0.;
     initial_rack=rack;
@@ -775,7 +777,7 @@ void World::fire(AircraftSlot& a){
             objects.push_back({++serial,a.id,-1,type,start,carried+rigid.basis.world(out)});
             auto& projectile=objects.back();
             projectile.gun=feed.type;
-            projectile.ammunition=gun.kind;
+            projectile.ammunition=feed.round_kind();
             projectile.feed=next;projectile.barrel=fired_from;
             projectile.born_fraction=birth;
             transfer_round(a,muzzle,gun.projectile_kg,out,true);
@@ -785,7 +787,7 @@ void World::fire(AircraftSlot& a){
             v.last_shot=time()+release;
             record("gun",a,v.selected,-1,v.gun_heat,type,start,birth);
             history.back().gun=feed.type;
-            history.back().ammunition=gun.kind;
+            history.back().ammunition=projectile.ammunition;
             history.back().feed=next;history.back().article_serial=projectile.serial;
             history.back().barrel=fired_from;
         }

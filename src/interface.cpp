@@ -52,6 +52,14 @@ int optional_index(const json& j,const char* key,int fallback,int hi) {
 template<class Configuration>
 void read_stations(const json& j,Configuration& m){
     const auto& spec=airframe(m.aircraft);
+    if(auto it=j.find("gunBelts");it!=j.end()){
+        const auto& feeds=gun_mount(spec.id).feeds;
+        const auto count=std::count_if(feeds.begin(),feeds.end(),[](const auto& feed){return feed.type>0;});
+        if(!it->is_array() || it->size()!=size_t(count))
+            throw std::invalid_argument("Ammunition selection must match installed feeds");
+        for(size_t i=0;i<it->size();++i)
+            m.gun_belts[i]=RoundKind(integer(it->at(i),0,int(RoundKind::incendiary)));
+    }
     if(auto it=j.find("stations");it!=j.end()){
         if(!it->is_array() || (it->size()!=standard_stations && int(it->size())!=spec.station_count()))
             throw std::invalid_argument("Station count incompatible with airframe");
@@ -828,7 +836,7 @@ json instruments(const AircraftSlot& a) {
     for(const auto& feed:v.feeds)if(feed.type){
         state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds},
             {"boreMm",gun_type(feed.type).bore_mm},{"connected",feed.connected},
-            {"roundKind",int(gun_type(feed.type).kind)},
+            {"roundKind",int(feed.round_kind())},
             {"heat",rounded(feed.level(),1.e6)},{"heatJ",rounded(feed.heat_j,100.)},
             {"coolingW",rounded(feed.heat_j*feed.cooling_rate,10.)}});
         const auto barrels=gun_type(feed.type).barrels;
@@ -2157,7 +2165,10 @@ struct Session {
             auto feeds=json::array();
             for(const auto& feed:v.feeds)if(feed.type)
                 feeds.push_back({{"gun",feed.type},{"name",feed.label()},{"rounds",feed.rounds},
-                                 {"roundKind",int(gun_type(feed.type).kind)},{"barrels",gun_type(feed.type).barrels},
+                                 {"belt",int(feed.belt)},{"roundKind",int(feed.round_kind())},
+                                 {"standardKind",int(gun_type(feed.type).kind)},{"barrels",gun_type(feed.type).barrels},
+                                 {"boreMm",gun_type(feed.type).bore_mm},{"rpm",gun_type(feed.type).rpm},
+                                 {"massKg",gun_type(feed.type).projectile_kg},
                                  {"muzzle",vector(feed.muzzle)},{"halfSpacing",vector(feed.half_spacing)},{"support",feed.support}});
             return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
                     {"guns",std::move(feeds)},

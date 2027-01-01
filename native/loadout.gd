@@ -3,10 +3,53 @@ extends RefCounted
 ## The regular station array retains its six/eight-slot contract. Dedicated
 ## centre and wing tanks are separate. A tank on a normal station replaces
 ## only that station's store. The physical service owns compatibility/mass.
-const KEYS:=["stations","centerTank","wingTanks","externalFuel"]
+const KEYS:=["stations","centerTank","wingTanks","externalFuel","gunBelts"]
+const TYPES=preload("res://trial_stores.gd")
+const C=preload("res://carbon.gd")
 
-static func clear(plan:Dictionary)->void:
-    for key in KEYS:plan.erase(key)
+static func clear(plan:Dictionary,keep_ammunition:=false)->void:
+    for key in KEYS:
+        if not keep_ammunition or key!="gunBelts":plan.erase(key)
+
+# One choice per independent feed. A fixed pair or rotating group has
+# only one magazine. Neither a preset nor a trial changes gun hardware.
+static func belt_fields(parent:Control,data:Dictionary,x:float,y:float,w:float,change:Callable)->float:
+    var guns:Array=data.get("guns",[])
+    if guns.is_empty():return y
+    var width:=w*.48
+    var rounds:=0
+    var kg:=0.
+    for i in guns.size():
+        var item:Dictionary=guns[i]
+        rounds+=int(item.rounds)
+        kg+=float(item.rounds)*float(item.massKg)
+        var title:="%02d   %s"%[i+1,item.name]
+        var label:=C.label(parent,title,x,y,w-width-8.,26.,15,C.INK,1)
+        label.tooltip_text=title
+        label.mouse_filter=Control.MOUSE_FILTER_PASS
+        var details:="%d × %.0f g   ·   %d rpm"%[item.rounds,item.massKg*1000.,item.rpm]
+        C.label(parent,details,x,y+26.,w-width-8.,22.,13,C.MUTED,2)
+        var choices:=TYPES.ROUNDS.duplicate()
+        choices[0]=TYPES.round_name(0)+" · "+TYPES.round_name(int(item.standardKind))
+        var field:=C.field(parent,choices,int(item.belt),x+w-width,y+3.,width,41.,change.bind(i))
+        field.name="GunBelt"+str(i)
+        C.fit_choice(field,16)
+        y+=57.
+    C.divider(parent,x,y,w)
+    var inventory:=C.UI.text("机炮余弹")+"  %d     "%rounds+C.UI.text("弹丸总质量")+"  %.2f kg"%kg
+    C.label(parent,inventory,x,y+2.,w,27.,14,C.PALE,2).name="BeltInventory"
+    y+=30.
+    var note:=C.label(parent,"每组供弹单独选择模拟弹种。弹重、初速和备弹数不变。",x,y+3.,w,49.,14,C.MUTED)
+    note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    return y+55.
+
+static func with_belt(plan:Dictionary,data:Dictionary,kind:int,slot:int)->Dictionary:
+    var next:=plan.duplicate(true)
+    var picks:Array=data.guns.map(func(g):return int(g.belt))
+    picks[slot]=kind
+    next.gunBelts=picks
+    return next
 
 static func integers(values:Array)->Array:
     return values.map(func(item):return int(item))
@@ -80,6 +123,7 @@ static func possible(reply:Dictionary)->bool:
     return false
 
 static func compact(plan:Dictionary,reply:Dictionary)->void:
+    if plan.has("gunBelts") and plan.gunBelts.all(func(v):return v==0):plan.erase("gunBelts")
     if reply.centerTank==0:plan.erase("centerTank")
     if reply.wingTanks==[0,0]:plan.erase("wingTanks")
     if summary(reply).tanks==0:plan.erase("externalFuel")
@@ -87,11 +131,13 @@ static func compact(plan:Dictionary,reply:Dictionary)->void:
 static func valid_fields(plan:Dictionary)->bool:
     if plan.has("centerTank") and not plan.centerTank is int:return false
     if plan.has("wingTanks") and (not plan.wingTanks is Array or plan.wingTanks.size()!=2):return false
-    for key in ["stations","wingTanks"]:
+    if plan.has("gunBelts") and (not plan.gunBelts is Array or plan.gunBelts.size()>4):return false
+    for key in ["stations","wingTanks","gunBelts"]:
         if not plan.has(key):continue
         if not plan[key] is Array:return false
         for code in plan[key]:
             if not code is int or code<0:return false
+            if key=="gunBelts" and code>=TYPES.ROUNDS.size():return false
     for key in ["fuel","externalFuel"]:
         if not plan.has(key):continue
         var value=plan[key]
@@ -101,6 +147,11 @@ static func valid_fields(plan:Dictionary)->bool:
 static func matches(plan:Dictionary,reply:Dictionary)->bool:
     if reply.is_empty() or not valid_fields(plan):return false
     if plan.has("stations") and plan.stations!=reply.stations:return false
+    if plan.has("gunBelts"):
+        var guns:Array=reply.get("guns",[])
+        if plan.gunBelts.size()!=guns.size():return false
+        for i in guns.size():
+            if guns[i].get("belt",-1)!=plan.gunBelts[i]:return false
     if plan.get("centerTank",0)!=reply.centerTank or plan.get("wingTanks",[0,0])!=reply.wingTanks:return false
     if reply.centerTank not in reply.centerOptions or reply.wingTanks.size()!=2:return false
     for tank in reply.wingTanks:

@@ -607,6 +607,23 @@ func _armament()->void:
             page.controls[0].pressed.emit()
             if not _ok(page.frame_half.is_equal_approx(full_size),"drive camera did not restore"):return
     if not _ok(original==app.selection,"catalogue changed current plan"):return
+    h._navigate(6)
+    for model in ["J-12","J-10A"]:
+        h._select_model(model)
+        var menu:=h.page.get_node("GunTab") as Button
+        if not _ok(is_instance_valid(menu),"no gun ammunition page"):return
+        menu.pressed.emit()
+        var expected_belt:=[3,2] if model=="J-12" else [1]
+        for i in expected_belt.size():
+            var pick:=h.page.find_child("GunBelt"+str(i),true,false) as OptionButton
+            if not _ok(is_instance_valid(pick) and pick.selected==0,"gun belt inherited from another aircraft"):return
+            pick.select(expected_belt[i])
+            pick.item_selected.emit(expected_belt[i])
+        if not _ok(app.selection.get("gunBelts")==expected_belt,"gun choices missing from plan"):return
+        await probe.grab("gun-belts-"+model,5)
+        h.page.get_node("StationTab").pressed.emit()
+    app.selection.assign(original)
+    h.model=app.selection.aircraft
     print("Armament complete ",h.catalog.size()," installed, ",h.aircraft_options.size()," pilots, ",routes," station links")
 
 func _says(root:Node,words:String)->bool:
