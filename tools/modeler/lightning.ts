@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // English Electric Lightning F.6, late grey finish. The lower Avon is
 // forward of the upper Avon, with two independent jet pipes under one fin.
+import {backed} from "./bays";
 import * as T from "three";
 import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,
-        station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
+        station,surface,tau,verticalHinge,type V,type Rib,type Station,boxEnd} from "./geometry";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
 import {glaze} from "./glazing";
 import {axialCore,jetPipe} from "./axial";
@@ -190,6 +192,7 @@ function brakes(owner:T.Group,skin:T.Mesh,p:LightningFinish,actions:Animate[]){
     const edge:[number,number][]=[[z,a],[z+.791,a],[z+.861,a+.09],[z+.83,b-.071],
       [z+.74,b],[z,b],[z-.062,b-.082],[z-.062,a+.056]];
     glaze(skin,panel,lengthUV,[{outline:edge.map(([u,v])=>[u,v*s]),rim:0}],p.barrel,p.trim);
+    for(const face of panel.children.slice())if(face instanceof T.Mesh)backed(face,p.trim,.01);
     // Return flanges shield the aperture from the tail pipe.
     const boxIn=group(owner,"brake well");
     for(let j=0;j<edge.length;j++){
@@ -210,7 +213,9 @@ function brakes(owner:T.Group,skin:T.Mesh,p:LightningFinish,actions:Animate[]){
       line(panel,p.light,rail,.008,8,1);
     }
     const seat=group(owner,"brake support",pin);
-    const foot:V=[-s*.082,-.054,.753],eye:V=[-s*.014,-.014,.224];
+    // The eye hangs under the inner face of the panel, whose skin tapers aft.
+    const over=sectionPoint(station(hull,z+.224),s*(a+b)*.5);
+    const foot:V=[-s*.096,-.064,.753],eye:V=[over[0]-pin[0]-s*.0215,over[1]-pin[1]-.0165,.224];
     const cylinder=group(seat,"brake cylinder",foot);
     const piston=group(seat,"brake piston",eye);
     for(const q of [cylinder,piston]){
@@ -319,13 +324,11 @@ export class Lightning {
     const uv={uvScale:span,depthUV:planDepth};
     const front:T.Mesh[]=[];
     for(const [outer,owner,strip]of [[false,inner,ribs.slice(0,root+1)],[true,tip,ribs.slice(root)]] as const){
-      const base=foil(owner,coat,strip,s,{...uv,rear:hinge-.0014,openSpan:[outer,!outer],underside:(_x,_z,y)=>y});
+      const base=foil(owner,coat,strip,s,{...uv,...socket("Lightning-F6",outer?"aileron":"flap",hinge),openSpan:[outer,!outer],underside:(_x,_z,y)=>y});
       front.push(base);
       const moving=outer?strip.slice(0,-1):strip.slice(1);
       const fixed=outer?strip.slice(-2):strip.slice(0,2);
-      const web=strip.map(q=>[q[0],q[1],q[2],q[3],q[4]*.748] as Rib);
-      foil(owner,p.wall,web,s,{...uv,front:hinge-.0014,rear:hinge+.0015});
-      foil(owner,coat,fixed,s,{...uv,front:hinge+.0015});
+      foil(owner,coat,fixed,s,{...uv,...tongue("Lightning-F6",outer?"aileron":"flap",hinge)});
       const first=moving[0],last=moving.at(-1)!;
       const edge=(q:Rib)=>lerp(q[1],q[2],hinge);
       const pin:V=[first[0]*s,first[3],edge(first)];
@@ -333,11 +336,11 @@ export class Lightning {
       start.userData.hinge=hinge;start.userData.side=s;
       const axis=new T.Vector3(last[0]-first[0],s*(last[3]-first[3]),s*(edge(last)-edge(first))).normalize();
       start.userData.axis=axis.toArray();
-      foil(start,coat,clearEnds(moving),s,{...uv,pivot:pin,front:hinge+.0015});
+      foil(start,coat,clearEnds(moving),s,{...uv,free:beside("Lightning-F6",outer?"aileron":"flap"),pivot:pin,...tongue("Lightning-F6",outer?"aileron":"flap",hinge)});
       const spar=group(owner,"wing ribs");spar.userData.internals=true;
       for(const q of strip){
         if(q[0]>5.28||(q[0]>1.65&&q[0]<3.81))continue;
-        rod(spar,p.light,[q[0]*s,q[3],lerp(q[1],q[2],.14)],[q[0]*s,q[3],lerp(q[1],q[2],.708)],
+        rod(spar,p.light,[q[0]*s,q[3],lerp(q[1],q[2],.14)],[q[0]*s,q[3],lerp(q[1],q[2],boxEnd(q,hinge))],
           .099*q[4],.073*q[4],9);
       }
     }
@@ -364,7 +367,7 @@ export class Lightning {
     const p=this.p;
     const [ratio,lo,hi]=shell.rudder;
     const fin=this.parts[11];
-    const rudder=verticalHinge(fin,p.fin,p.steel,shell.fin as Rib[],1,ratio,lo,hi,finUV);
+    const rudder=verticalHinge(fin,p.fin,p.steel,shell.fin as Rib[],1,ratio,lo,hi,finUV,undefined,RUDDER);
     const axis=new T.Vector3(...rudder.userData.axis as V).normalize();
     this.actions.push(k=>rudder.setRotationFromAxisAngle(axis,k.yaw*.351));
     const beacon=group(fin,"lamp");

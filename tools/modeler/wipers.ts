@@ -19,9 +19,10 @@ export function wiper(parent:T.Group,side:number,pivot:V,end:V,raised:V,angle:nu
   bulb(parent,steel,pivot,[.027,.027,.027],14);
   rod(arm,steel,[0,0,0],[.546*length,.016,front*.019],.012,.008,12);
   rod(arm,strip,[.545*length,.016,front*.019],[.626*length,0,front*.012],.011,.009,10);
+  // The yoke runs along the back of the blade and holds it at both ends.
   for(const target of [.334,.813]){
-    rod(arm,steel,[.625*length,.0,front*.012],[length*target,0,0],.005,.004,9);
-    bulb(arm,steel,[length*target,0,0],[.009,.01,.009],10);
+    rod(arm,steel,[.625*length,.0,front*.012],[length*target,0,front*.0105],.005,.004,9);
+    bulb(arm,steel,[length*target,0,front*.006],[.009,.01,.009],10);
   }
   box(arm,strip,[.5985*length,0,0],[length*.803,.014,.011],.003);
 }

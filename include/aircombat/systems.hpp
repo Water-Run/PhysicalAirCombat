@@ -142,6 +142,10 @@ struct TankFeed {
     Vec transfer(const FuelTanks&,double rate,std::span<const double> health={});
     double at_collector(double fallback) const;
 };
+struct InletHeat {
+    double pending_j=0.,received_j=0.,rise_k=0.,uneven=0.;
+    void advance(double flow,double ambient_k,double seconds);
+};
 struct Inlet {
     // A row of auxiliary doors: passive spring hinges which duct pressure opens.
     struct Hinges {
@@ -156,6 +160,7 @@ struct Inlet {
     // the nominal state on which the engine map stands.
     double recovery=1.,nominal=1.;
     double distortion=0.; // NASA CR-144866 fan distortion factor
+    double exhaust_rise=0.,exhaust_distortion=0.;
     double margin=1.;     // share of the tolerated distortion still unused
     double surge=0.;      // 1 while the compressor flow has broken down
     bool stalled=false;
@@ -198,6 +203,7 @@ struct HydraulicBalance {
 
 struct SystemsState {
     std::array<Inlet,2> intake{};
+    std::array<InletHeat,max_engines> exhaust{};
     double lamp_angle{},lamp_amps{};
     std::array<TankFeed,3> tanks{};
     std::array<double,max_engines> feed{};
@@ -251,6 +257,7 @@ public:
     // losses, before damage, display or recording read the new inventory.
     void settle_wings(const FlightState&);
     void receive_surge(double joules);
+    void ingest(int engine,double joules);
     // Isolated maintenance rig only. Never inferred from ground contact,
     // electrical power or an engine stopping in flight.
     void connect_service_cart(bool connected){service_cart_=connected;}

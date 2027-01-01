@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/store_body.hpp>
+#include <aircombat/weapon_effects.hpp>
 #include <aircombat/shell.hpp>
 #include <algorithm>
 #include <cmath>
@@ -55,6 +55,7 @@ void GunFeed::cycle(double offset_to_end){
 
 void GunFeed::discharge(double dt,double at){
     --rounds;
+    ++fired;
     cycle(dt-at);
     const auto& gun=gun_type(type);
     barrel=(barrel+1)%gun.barrels;
@@ -656,6 +657,9 @@ StoreContact store_contact(const std::vector<SkinCell>& skin,Vec from,Vec to,Vec
     const double clearance=store_clearance(tip.length());
     auto field=sweep_skin(skin,from+(to-from)*begin,to,clearance);
     if(field.part>=0){
+        // If the power interlock opens inside the clearance shell, the
+        // first overlap may already be receding. It is not a new entry.
+        if(field.fraction<=1.e-10 && (to-from).dot(field.local-field.surface)>=0.)return result;
         field.fraction=begin+(1.-begin)*field.fraction;
         if(field.fraction<result.surface.fraction)result={field,true};
     }
@@ -726,23 +730,13 @@ StoreReaction receive_store(Structure& body,const FlightState& state,double gear
     }
     if(!active)return result;
     const auto effect=burst_fit(model);
-    const double inventory=effect.energy_j();
-    if(!(inventory>0.))return result;
+    open_casing(result,model,wear,section_material(body.spec(),Pylon0));
+    if(!(result.source_j>0.))return result;
     // Contact is measured at the outside surface. The local work source
     // is the centre of the illustrated load, in both display and flight.
     const double position=module_station(model);
     const auto datum=encounter.proximity?encounter.surface.local:point-direction*Avionics::nose(model);
     result.origin=datum-direction*position;
-    result.casing=wear;
-    const auto metal=section_material(body.spec(),Pylon0);
-    const double u=(position-Avionics::axial_offset(model))/outline.z;
-    const int collar=u<store_stations[1]?0:u<store_stations[2]?1:2;
-    const double stock=StoreDamage::capacity(model,metal,collar);
-    const double elastic=.5*stock*metal.yield/(metal.young*metal.work_strain());
-    result.case_j=std::min(inventory,stock*(1.-wear.strain[collar])+elastic);
-    result.casing.deform(model,metal,{0.,0.,position},result.case_j,collar);
-    result.source_j=inventory-result.case_j;
-    if(!result.casing.broken() || !(result.source_j>0.))return result;
     // Trace up to the bounds of the actual receiver. This is a geometric
     // cut-off for the samples, not a type-specific damage radius.
     const auto refresh=result.contact.samples.empty()?std::vector<SkinCell>{}:receiver_skin(body,state,gear);

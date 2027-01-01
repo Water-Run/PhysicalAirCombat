@@ -3,7 +3,8 @@
 // are fitted to the revised prototype, in the common right/up/aft coordinates.
 import * as T from "three";
 import {batch,box,bulb,color,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
-        sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
+        sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V,boxEnd} from "./geometry";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {handed,noseWell,openWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {equipment} from "./aircraft";
 import {prototypeLeg} from "./nanchang_gear";
@@ -262,14 +263,14 @@ export class Nanchang {
     wingBayWalls(root,fillet,handed(s,[.156,-.711,.093],[1.403,.006,1.017]),p.strut);
     for(const k of [0,1]){
       const part=k?tip:root,ribs=k?wing.slice(seam):wing.slice(fixed,seam+1);
-      foil(part,mat,ribs,s,{front:0,rear:plan.hinge-.002,uvScale:3.596,depthUV:5.2});
+      foil(part,mat,ribs,s,{...socket("J-12",k?"aileron":"flap",plan.hinge),uvScale:3.596,depthUV:5.2});
       const start=point(ribs[0],plan.hinge);
       const joint=group(part,k?"aileron":"flap",start);
       joint.userData.axis=new T.Vector3(...point(ribs.at(-1)!,plan.hinge)).sub(new T.Vector3(...start)).normalize().toArray();
       joint.userData.hinge=plan.hinge;
-      foil(joint,mat,clearEnds(ribs),s,{front:plan.hinge+.001,rear:1.,pivot:start,uvScale:3.596,depthUV:5.2});
+      foil(joint,mat,clearEnds(ribs),s,{...tongue("J-12",k?"aileron":"flap",plan.hinge),free:beside("J-12",k?"aileron":"flap"),pivot:start,uvScale:3.596,depthUV:5.2});
       for(let i=1;i<ribs.length;i++){
-        rod(part,p.darkMetal,point(ribs[i-1],plan.hinge),point(ribs[i],plan.hinge),.013,.011,10);
+        rod(part,p.darkMetal,point(ribs[i-1],plan.hinge),point(ribs[i],plan.hinge),.0085,.0055,10);
       }
       const structure=group(part,"airframe frames");
       structure.userData.internals=true;
@@ -287,7 +288,7 @@ export class Nanchang {
           quad(structure,primer,beam);
           for(const h of [-1,1])rod(structure,p.steel,offset(inner,h*da),offset(outer,h*db),.051*a[4],.041*b[4],8);
         }
-        rod(structure,p.frame,point(a,.113),point(a,.742),a[4]*.077,a[4]*.062,8);
+        rod(structure,p.frame,point(a,.113),point(a,boxEnd(a,plan.hinge)),a[4]*.077,a[4]*.062,8);
         for(let j=1;j<=3;j++){
           const f=.25*j;
           const rib=a.map((v,m)=>lerp(v,b[m],f)) as Rib;
@@ -336,8 +337,9 @@ export class Nanchang {
     const at:V=[s*bearing[0],bearing[1],bearing[2]];
     const joint=group(this.parts[9+index],"stabilator",at);
     joint.userData.axis=new T.Vector3(1,s*body.tailSlope,0).normalize().toArray();
-    foil(joint,p.tail,body.tailplane as Rib[],s,{pivot:at,uvScale:1.96});
-    rod(this.parts[2],p.steel,[s*.302,.048,at[2]],[s*.548,.046,at[2]],.059,.047,24);
+    const fit=tailRoot([this.parts[0],this.parts[2]],s,at,body.tailplane as Rib[]);
+    foil(joint,p.tail,fit.ribs,s,{root:fit.root,pivot:at,uvScale:1.96});
+    rod(this.parts[2],p.steel,[s*.302,.048,at[2]],[s*.605,.046,at[2]],.059,.044,24);
     const fixedTip=group(this.parts[2],"tail bearing");
     rod(fixedTip,p.darkMetal,[s*.431,.048,at[2]],[s*.478,.046,at[2]],.068,.062,24);
   }
@@ -345,7 +347,7 @@ export class Nanchang {
   tail(){
     const p=this.p,base=this.parts[11],motor=this.parts[7];
     const [fraction,low,high]=body.rudder;
-    verticalHinge(base,p.fins[0],p.steel,body.fin as Rib[],1,fraction,low,high,[3.363,4.754]);
+    verticalHinge(base,p.fins[0],p.steel,body.fin as Rib[],1,fraction,low,high,[3.363,4.754],undefined,RUDDER);
     const fairing:Station[]=[[1.603,.031,.557,.672],[1.995,.12,.472,.717],
       [3.122,.146,.403,.694],[3.853,.143,.37,.651],[4.16,.13,.36,.621],
       [4.347,.078,.397,.551],[4.393,.004,.459,.471]];

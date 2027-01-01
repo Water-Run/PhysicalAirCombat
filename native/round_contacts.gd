@@ -75,7 +75,7 @@ func _ready()->void:
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     hide()
 
-func _light(point:Vector3,axis:Vector3,radius:float,length_:float,heat:float,brightness:float)->void:
+func _light(point:Vector3,axis:Vector3,radius:float,length_:float,heat:float,brightness:float,tint:=Color.WHITE)->void:
     if brightness<=.002 or axis.length_squared()<.5:return
     if count*16>=records.size():records.resize(maxi(256,records.size()*2))
     var up:=Vector3.UP if absf(axis.y)<.93 else Vector3.RIGHT
@@ -95,9 +95,9 @@ func _light(point:Vector3,axis:Vector3,radius:float,length_:float,heat:float,bri
     records[i+9]=v.z
     records[i+10]=w.z
     records[i+11]=point.z
-    records[i+12]=1.
-    records[i+13]=.24+.64*heat
-    records[i+14]=.035+.66*heat*heat
+    records[i+12]=tint.r
+    records[i+13]=tint.g*(.24+.64*heat)
+    records[i+14]=tint.b*(.035+.66*heat*heat)
     records[i+15]=clampf(brightness,0.,1.)
     count+=1
 
@@ -122,13 +122,17 @@ func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
     var up:=right.cross(normal)
     # An optical envelope at the first or last paid face. Exit delay
     # and receiver motion are already in the recorded sample.
-    var flash:=strength*exp(-t*96.)
+    var flash:=strength*exp(-t*79.)
     var center:=start+normal*.015+carrier*t
-    _light(center,normal,width*(1.+2.8*flash),width*1.75,1.,flash)
+    _light(center,normal,width*(1.+3.3*flash),width*2.35,1.,flash*1.43)
+    # A broad, short reflection from the disturbed face, followed by
+    # finer, faster streaks. Neither layer changes the opening radius.
+    if not fragment:
+        _light(center,normal,width*(2.7+5.*strength),width*.85,.46,flash*.61)
     if heat>0.:
         var glow:=(1.-exp(-heat*.014))*exp(-t*22.)
         _light(center,normal,width*(1.7+glow),width*1.4,.42,glow)
-    var samples:=ceili(strength*(4. if fragment else 12.))
+    var samples:=ceili(strength*(5. if fragment else 18.))
     for k in samples:
         var u:=(float(k)+.5)/samples
         var age:=t/(duration*(.48+.52*u))
@@ -136,7 +140,8 @@ func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
         var angle:=seed+2.39996323*k
         var cosine:=sqrt(u) if rear else .22+.74*u
         var direction:=normal*cosine+(right*cos(angle)+up*sin(angle))*sqrt(1.-cosine*cosine)
-        var relative:=carrier-wind+direction*(strength*(8.+22.*fposmod(.429*k+seed,1.)))
+        var strand:=fposmod(.429*k+seed,1.)
+        var relative:=carrier-wind+direction*(strength*(9.+48.*strand*strand))
         # A small luminous trail subject to air damping. Position and
         # velocity come from the same closed form even on a reverse seek.
         var damping:=4.+6.*u
@@ -145,9 +150,9 @@ func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
         var drift:=Vector3.DOWN*(9.80665/damping)
         var point:=start+(wind+drift)*t+(relative-drift)*travel
         var tangent:=(relative-drift)*retain+wind+drift-carrier*retain
-        var length_:=width+minf(.24,tangent.length()*minf(.006,t))
+        var length_:=width+minf(.27,tangent.length()*minf(.006,t))
         var fade:=strength*(1.-age)*(1.-age)
-        _light(point,tangent.normalized(),width*(.28+.47*fade),length_,1.-age,fade)
+        _light(point,tangent.normalized(),width*(.24+.54*fade),length_,1.-age,fade*(.96+strand))
 
 func sync(rows:Array,geo:GEO,breeze:Array,aircraft:Dictionary)->void:
     count=0
@@ -156,6 +161,9 @@ func sync(rows:Array,geo:GEO,breeze:Array,aircraft:Dictionary)->void:
         var wind:=Vector3(breeze[1],breeze[2],-breeze[0])
         for row in rows:_contact(row,geo,wind,aircraft)
     offsets=updated
+    _submit()
+
+func _submit()->void:
     visible=count>0
     if count==0:
         multimesh.visible_instance_count=0

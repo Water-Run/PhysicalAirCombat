@@ -9,6 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
+import cove
 import fuel_tanks
 import fuel_surface
 import wing_feed
@@ -148,7 +149,7 @@ class FuelTanks(unittest.TestCase):
                 vessels = layout["chambers"]
                 self.assertIn(self.table[key]["feed"], {v["name"] for v in vessels})
                 expected = sum((2 if plan.get("paired") or s in plan.get("split", []) else 1)*
-                               (2 if s in plan.get("dorsal",{}) else 1) for s in plan["names"])
+                               (2 if s in plan.get("dorsal",{}) else 1) for s in plan["names"])+2*len(plan.get("annex", {}).get("names", []))
                 self.assertEqual(len([v for v in vessels if v["part"] < 3]), expected)
                 for c in vessels:
                     self.assertGreater(len(c["points"]), 32)
@@ -293,6 +294,19 @@ class FuelTanks(unittest.TestCase):
         self.assertIsNone(fuel_tanks.hinge_gap(edges, [dict(bay, inner_m=.1, outer_m=1.)]))
         with self.assertRaises(ValueError):
             fuel_tanks.clear_hinges(edges, dict(bay, back=.15))
+
+    def test_moving_trailing_edges(self):
+        plan = dict(ribs=[[0., 0., 4., 0., .6], [4., 1., 3., .1, .3]], hinge=.72)
+        bay = dict(zip(fuel_tanks.BAY, [.5, 3., .15, .72, .5]))
+        fixed = cove.clear_coves(plan, bay)
+        self.assertLess(fixed["back"], min(cove.cove_limit(plan["ribs"], .72, x) for x in (.5, 1.7, 3.)))
+        self.assertAlmostEqual(fuel_tanks.bay_volume(plan["ribs"], fixed), fuel_tanks.bay_volume(plan["ribs"], bay), places=4)
+        self.assertIs(cove.clear_coves(plan, fixed), fixed)
+        # No rear wall of a drawn aircraft may stand in the cove of its flap.
+        for name in fuel_tanks.wing_cells.plans():
+            for bay in self.table[name].get("wing", [])+self.table[name].get("root", []):
+                with self.subTest(aircraft=name, inner=bay["inner_m"]):
+                    self.assertIs(cove.clear_coves(self.fleet[name]["plan"], bay), bay)
 
     def test_volume(self):
         for name, layout in self.layouts.items():

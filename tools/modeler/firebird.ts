@@ -7,7 +7,8 @@ import planforms from "../../data/planforms.json";
 import shell from "../../data/shells/J-10A.json";
 import gear from "../../data/gear/J-10A.json";
 import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
-  station,verticalHinge,type Rib,type Station,type V} from "./geometry";
+  station,verticalHinge,type Rib,type Station,type V,ribsBetween} from "./geometry";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottomY,wingBottomY,type PanelRow} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -414,12 +415,16 @@ export class Firebird {
 
   private surfaces(){
     const p=this.finish;
+    // Hinge of the leading edge, as a share of the chord. The front of the
+    // wing tanks sets how far back it may lie (fit).
+    const slat=.108;
     for(const [i,side] of [-1,1].entries()){
       const inner=this.parts[3+i],outer=this.parts[5+i];
       const material=p.planes[i],cut=wing.division;
       const slices=[plan.slice(0,cut+1),plan.slice(cut)];
       for(const [part,rows] of [[inner,slices[0]],[outer,slices[1]]] as const){
-        const fixed=foil(part,material,rows,side,{front:.116,rear:wing.hinge-.0014,uvScale:4.875,chordUV:true});
+        const fixed=foil(part,material,rows,side,{front:slat+.001,rear:wing.hinge-.0014,...socket("J-10A","leading edge",slat),
+          ...socket("J-10A",part===inner?"flap":"aileron",wing.hinge),uvScale:4.875,chordUV:true});
         if(part===inner){
           // The bay is lined up to the upper skin; its outer edge runs aft and out.
           const [x0,x1,z0,z1]=[rows[0][0]+.004,1.674,-.662,1.018];
@@ -427,26 +432,24 @@ export class Firebird {
             .map(([x,z])=>[side*x,z]),[0,1,2,3],p.strut);
           openSlot(fixed,handed(side,[.024,-.955,-.662],[1.674,-.285,1.018]),side,wheelSlot);
         }
-        // Recessed hinge webs keep the two control gaps closed in a
-        // vertical view. Their material follows the fixed wing carrier.
-        for(const [u,margin] of [[.115,.001],[wing.hinge,.0014]]){
-          const recessed=rows.map(row=>[...row.slice(0,4),row[4]*.82] as Rib);
-          const web=foil(part,p.dark,recessed,side,{front:u-margin,rear:u+margin,uvScale:4.875,chordUV:true});
-          if(part===inner&&u<.3)
-            openSlot(web,handed(side,[.024,-.955,-.662],[1.674,-.285,1.018]),side,wheelSlot);
-        }
-        const mov=(label:string,start:number,end:number,hinge:number)=>{
-          const a=rows[0],b=rows.at(-1)!;
+        const mov=(label:string,hinge:number)=>{
+          // The body side is the inner end of the two root panels. The
+          // stub that runs on inside it stays with the wing.
+          const from=part!==inner?rows[0][0]:label==="flap"?.89:1.005;
+          const strip=part===inner?ribsBetween(rows,from):rows;
+          if(part===inner)foil(part,material,ribsBetween(rows,rows[0][0],from),side,{...tongue("J-10A",label,hinge),uvScale:4.875,chordUV:true});
+          const a=strip[0],b=strip.at(-1)!;
           const at:V=[side*a[0],a[3],lerp(a[1],a[2],hinge)];
           const panel=group(part,label,at);
           panel.userData.hinge=hinge;
           panel.userData.side=side;
           panel.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),
             side*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
-          foil(panel,material,clearEnds(rows),side,{pivot:at,front:start,rear:end,uvScale:4.875,chordUV:true});
+          foil(panel,material,clearEnds(strip),side,{pivot:at,
+            ...tongue("J-10A",label,hinge),free:beside("J-10A",label),uvScale:4.875,chordUV:true});
         };
-        mov("leading edge",0,.114,.115);
-        mov(part===inner?"flap":"aileron",wing.hinge+.0014,1.,wing.hinge);
+        mov("leading edge",slat);
+        mov(part===inner?"flap":"aileron",wing.hinge);
       }
       const edge=plan.at(-1)!;
       const cap=group(outer,"tip",[side*edge[0],edge[3],(edge[1]+edge[2])*.5]);
@@ -499,7 +502,7 @@ export class Firebird {
   private tail(){
     const p=this.finish,base=this.parts[11],aft=this.parts[2];
     const [fraction,bottom,top]=shell.rudder;
-    const control=verticalHinge(base,p.fin,p.dark,shell.fin as Rib[],1,fraction,bottom,top,[1.53,11.54]);
+    const control=verticalHinge(base,p.fin,p.dark,shell.fin as Rib[],1,fraction,bottom,top,[1.53,11.54],undefined,RUDDER);
     const axis=new T.Vector3(...control.userData.axis as V).normalize();
     this.motions.push(s=>{control.setRotationFromAxisAngle(axis,s.yaw*.33);});
     // A rounded drag-chute housing ends above the nozzle, leaving the

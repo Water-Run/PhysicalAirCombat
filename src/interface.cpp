@@ -7,7 +7,7 @@
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
 #include <aircombat/weather_kinds.hpp>
-#include <aircombat/store_body.hpp>
+#include <aircombat/weapon_effects.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -438,10 +438,16 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
-        if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0 && p.plume_w<.5))continue;
+        if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0 && p.plume_w<.5 && !p.exhaust.received_j))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.opened_m2>0.)section["openedM2"]=rounded(p.opened_m2,1.e6);
         if(p.contained)section["contained"]=true;
+        if(p.exhaust.received_j>0.){
+            const auto& spot=p.exhaust;
+            section["jetHeat"]={{"site",vector(spot.center)},{"areaM2",rounded(spot.area,1.e6)},
+                {"riseK",rounded(spot.rise(section_material(a.spec,i).density))},{"charM2",rounded(spot.char_m2,1.e6)},
+                {"receivedJ",rounded(spot.received_j)},{"storedJ",rounded(spot.stored_j)},{"lostJ",rounded(spot.lost_j)}};
+        }
         // The room protocol omits the full per-frame deformation texture.
         // Keep the bounded, undeformed skin openings for remote observers.
         if(remote && p.opened_m2>0. && i<Pylon0){
@@ -519,10 +525,22 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     }
     // Read only: the solved duct of each engine, absent where no duct is solved.
     json inlet_flow=json::array();
-    if(intake::fit(a.spec.id))for(int i=0;i<a.spec.engine_count;++i){
-        const auto& duct=s.intake[i];
-        inlet_flow.push_back({{"recovery",rounded(duct.recovery,1.e4)},{"distortion",rounded(duct.distortion,1.e3)},
-                              {"margin",rounded(duct.margin,1.e3)},{"surge",rounded(duct.surge,1.e3)}});
+    const bool fitted=intake::fit(a.spec.id)!=nullptr;
+    if(fitted || std::any_of(s.exhaust.begin(),s.exhaust.end(),[](const auto& gas){return gas.received_j>0.;}))
+    for(int i=0;i<a.spec.engine_count;++i){
+        json row=json::object();
+        if(fitted){
+            const auto& duct=s.intake[i];
+            row={{"recovery",rounded(duct.recovery,1.e4)},{"distortion",rounded(duct.distortion,1.e3)},
+                 {"margin",rounded(duct.margin,1.e3)},{"surge",rounded(duct.surge,1.e3)}};
+        }
+        const auto& gas=s.exhaust[i];
+        if(gas.received_j>0.){
+            row["jetJ"]=rounded(gas.received_j);
+            row["riseK"]=rounded(gas.rise_k);
+            row["uneven"]=rounded(gas.uneven);
+        }
+        inlet_flow.push_back(std::move(row));
     }
     const auto& floor=a.structure.volume(Nose);
     json result={
@@ -1212,7 +1230,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     if(e.article_serial>0)result["articleId"]=e.article_serial;
     if(e.feed>=0)result["feed"]=e.feed;
     if(e.barrel>=0)result["barrel"]=e.barrel;
-    if(e.metal){
+    if(e.metal && e.weapon==Weapon::gun){
         const auto& contact=*e.metal;
         result["airLossJ"]=rounded(contact.air_j,100.);
         result["windWorkJ"]=rounded(contact.wind_j,100.);
@@ -1258,7 +1276,13 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         transfer_times(result,e.transfer,e.propagation_s);
         result["toSurface"]=vector(e.to_surface);
     }
-    if(e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){
+    if(e.surface){
+        const auto& s=*e.surface;
+        result["ground"]={{"material",s.material},{"solid",s.solid},{"normal",vector(s.normal)},
+            {"incoming",vector(s.velocity)},{"normalJ",rounded(s.normal_j,100.)},{"rain",rounded(s.rain)},
+            {"loose",s.soil.loose},{"density",s.soil.density},{"shear",s.soil.shear_mps},{"silt",s.silt}};
+    }
+    if(e.surface || e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){
         result["contactWorkJ"]=rounded(std::max(0.,e.deposited-e.burst_work_j),100.);
         result["burstWorkJ"]=rounded(e.burst_work_j,100.);
         if(e.kinetic_j>0.){
@@ -1268,10 +1292,24 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         if(e.source_energy>0.){
             result["spread"]=spread_name(e.weapon==Weapon::gun?Spread::uniform:burst_fit(e.weapon).distribution);
         }
+        if(e.weapon!=Weapon::gun && payload(e.weapon)){
+            result["fuze"]=e.source_energy<=0.?"inert":e.name=="proximity"?"proximity":"contact";
+            result["carrier"]=vector(e.carrier);
+            if(e.metal)result["visibleFragments"]=e.metal->glints.size();
+        }
     }
     if(e.weapon==Weapon::gun){
         result["gun"]=e.gun;
         const auto& weapon=gun_type(e.gun);
+        result["boreMm"]=weapon.bore_mm;
+        if(e.name=="gun"){
+            result["tracer"]=e.tracer;
+            result["axis"]=vector(e.effect_axis);
+            result["carrier"]=vector(e.carrier);
+            result["muzzleJ"]=rounded(.5*weapon.projectile_kg*weapon.speed_mps*weapon.speed_mps,100.);
+            result["rpm"]=weapon.rpm;
+            result["barrels"]=weapon.barrels;
+        }
         result["roundKind"]=int(weapon.resolve(e.ammunition));
         if(e.gun>0 && (e.metal || e.name=="gun")){
             const auto& spec=world.slots.at(e.actor)->spec;
@@ -1310,6 +1348,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
             result["arcStart"]=vector(e.first_axis);
             auto& travel=result["arc"]=json::array();
             for(double value:e.arc)travel.push_back(rounded(value,10000.));
+            if(e.arc_seconds)result["arcSeconds"]=*e.arc_seconds;
         }
     }
     // Keep the ringing member's actual material and effective geometry in
@@ -1595,6 +1634,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.forward()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
+            objects.back()["tracer"]=o.tracer;
+            objects.back()["traceLight"]=rounded(tracer_light(o));
             objects.back()["roundKind"]=int(o.round_kind());
             if(o.barrel>=0){
                 objects.back()["barrel"]=o.barrel;
@@ -1610,6 +1651,27 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             objects.back()["boreMm"]=gun_type(o.gun).bore_mm;
             objects.back()["massKg"]=o.mass_kg();
         }
+        if(payload(o.type)){
+            objects.back()["fuze"]=o.isolated_load()?"inert":!o.test_body && o.age<Effector::safe_seconds?"safe":
+                o.test_body && w.mission.test.contact_only?"contact":"proximity";
+        }
+        if(!o.test_body && motor_fit(o.type).fraction>0.){
+            const auto jet=exhaust_jet(o,air);
+            auto& obj=objects.back();
+            obj["jet"]={rounded(jet.depth),rounded(jet.width),rounded(jet.particles),rounded(jet.mist)};
+            obj["jetAxis"]=vector(jet.axis);
+            obj["aftM"]=Avionics::envelope(o.type).z+Avionics::axial_offset(o.type);
+            obj["jetWind"]=vector(air.wind);
+            obj["motorSeconds"]=rounded(o.drive.elapsed,1.e6);
+            obj["thrustN"]=rounded(o.thrust_n,10.);
+            obj["radiusM"]=Avionics::body_radius(o.type);
+            if(o.drive.jet_j>0.){
+                obj["jetJ"]=rounded(o.drive.jet_j);
+                obj["onSkinJ"]=rounded(o.drive.on_skin_j);
+                obj["ingestedJ"]=rounded(o.drive.inlet_j);
+            }
+            if(o.type==Weapon::r73 || o.type==Weapon::aim9x)obj["vane"]=vector(o.vane_deflection);
+        }
         if(const auto* phase=o.observation()){
             auto& item=objects.back();
             item["trackState"]=phase;
@@ -1617,7 +1679,6 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["thrustN"]=rounded(o.thrust_n,10.);
             if(!o.test_body && motor_fit(o.type).fraction>0.){
                 item["motorC"]=rounded(o.drive.temperature(o.type),10.);
-                item["motorSeconds"]=rounded(o.drive.elapsed,1.e6);
                 item["motorImpulseNs"]=rounded(o.drive.impulse_ns,10.);
             }
             item["signalSource"]=o.sample.name();
@@ -1635,7 +1696,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["storeStrain"]=o.damage.strain;
             item["unitLoss"]=o.damage.loss;
             item["spin"]=vector(o.spin);
-            item["motorFailed"]=o.stopped_motor();item["inert"]=o.inert_load();
+            item["motorFailed"]=o.stopped_motor();item["inert"]=o.isolated_load();
         }
         if(o.up.squared()>.5)objects.back()["up"]=vector(o.attached_to>=0?
             w.at(o.attached_to).frame().world(o.up):o.up);
@@ -1704,11 +1765,14 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     // Publish its new cumulative data under the same sequence number.
     for(const auto& e:w.history){
         const bool involved=director || e.actor==a.id || e.target==a.id;
-        if(std::max(e.tick,e.contact_until)>=since && (involved || e.name=="lightning" ||
+        const bool visible_effect=!remote && !involved && e.weapon!=Weapon::none &&
+            (e.surface || e.metal || e.name=="gun" || e.name=="direct" || e.name=="proximity") &&
+            (std::max(e.tick,e.contact_until)>=since || (e.metal && (w.tick-e.tick)*w.step_dt<.19)) && can_see(e.point);
+        if(std::max(e.tick,e.contact_until)>=since && (involved || visible_effect || e.name=="lightning" ||
           ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
             e.name=="collision" || e.name=="separation") && can_see(e.point))))
             events.push_back(event_json(e,w.step_dt,w));
-        if(!e.metal || !involved)continue;
+        if(!e.metal || (!involved && !visible_effect))continue;
         const auto& r=*e.metal;
         const double age=(w.tick-e.tick-e.fraction)*w.step_dt;
         // Store only luminous faces in a short interval. In particular a
@@ -2146,8 +2210,39 @@ struct Session {
             constexpr int points=80;
             const double dt=fit.duration()/points;
             auto rows=json::array(),wall=json::array(),impulse=json::array();
+            auto jets=json::array(),heating=json::array();
+            const int probe=optional_index(request,"heatProbe",0,3);
+            std::unique_ptr<Structure> receiver;
+            std::vector<SkinCell> skin;
+            Vec nozzle{};
+            if(probe){
+                receiver=std::make_unique<Structure>(airframe("F-20"));
+                skin=receiver_skin(*receiver,{},0.);
+                const auto target=receiver->part(Keel).center;
+                const auto face=sweep_skin(skin,target+Vec{0.,8.,0.},target);
+                if(face.part<0)throw std::runtime_error("No exposed trial surface");
+                nozzle=face.surface+Vec{0.,probe==2?3.:.65,0.};
+            }
+            double jet_j=0.,absorbed=0.;
             for(int i=0;i<=points+5;++i){
                 if(i)advance_motor(body,air,dt);
+                auto jet=exhaust_jet(body,air);
+                jets.push_back({rounded(jet.depth),rounded(jet.width),rounded(jet.particles),rounded(jet.mist)});
+                if(probe){
+                    receiver->cool_exhaust(0.,air.density,dt);
+                    jet.axis={0.,probe==3?1.:-1.,0.};
+                    const auto receipt=expose_jet(*receiver,skin,jet,nozzle,dt);
+                    jet_j+=receipt.incident;absorbed+=receipt.skin;
+                    double stored=0.,loss=0.,peak=0.,scorch=0.;
+                    for(int k=0;k<part_count;++k){
+                        const auto& patch=receiver->part(k).exhaust;
+                        if(!patch.received_j)continue;
+                        stored+=patch.stored_j;loss+=patch.lost_j;scorch+=patch.char_m2;
+                        peak=std::max(peak,patch.rise(section_material(receiver->spec(),k).density));
+                    }
+                    heating.push_back({{"jetJ",rounded(jet_j)},{"skinJ",rounded(absorbed)},{"storedJ",rounded(stored)},
+                        {"lostJ",rounded(loss)},{"riseK",rounded(peak)},{"charM2",rounded(scorch,1.e6)}});
+                }
                 wall.push_back(rounded(body.drive.temperature(type),100.));
                 impulse.push_back(rounded(body.drive.impulse_ns,100.));
                 rows.push_back({rounded(i*dt,1.e6),rounded(body.motor),rounded(body.reserve),
@@ -2156,6 +2251,7 @@ struct Session {
             return {{"ok",true},{"type",int(type)},{"duration",rounded(fit.duration())},
                     {"propellantKg",rounded(Avionics::weight_of(type)*fit.fraction)},{"samples",std::move(rows)},
                     {"wallC",std::move(wall)},{"impulseNs",std::move(impulse)},
+                    {"jets",std::move(jets)},{"heating",std::move(heating)},
                     {"transition",rounded(fit.transition())},{"pressurePa",rounded(air.pressure_pa)},
                     {"ambientC",rounded(air.temperature_c)}};
         }

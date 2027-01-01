@@ -61,6 +61,10 @@ var drive_time:=0.
 var height_index:=0
 var motor_report:Dictionary={}
 var height_controls:Array[Button]=[]
+var heat_controls:Array[Button]=[]
+var heat_probe:=1
+var heat_readout:Label
+var heat_badge:Label
 var exhaust:DRIVE
 var drive_ground:Label
 var saved_environment:Environment
@@ -487,6 +491,8 @@ func _stage_drive(opened:bool)->void:
             specimen.add_child(exhaust)
             drive_ground=C.label(model_view,"",inset,13.,span,31.,16,Color("ccdfed"))
             drive_ground.name="MotorPhase"
+            heat_badge=C.label(model_view,"",inset,43.,span,27.,14,Color("f4c392"))
+            heat_badge.name="ExhaustSkin"
         saved_environment=stage.studio.environment
         var studio:=saved_environment.duplicate() as Environment
         studio.background_mode=Environment.BG_COLOR
@@ -498,7 +504,7 @@ func _stage_drive(opened:bool)->void:
         whole_centre=frame_centre
         # Keep the full-burn envelope on screen as the user scrubs to
         # ignition and shutdown. The camera never chases the flame tip.
-        var allowance:=2.93*sqrt(1.85)*.5
+        var allowance:=3.8*sqrt(1.85)*.5
         frame_half.z+=allowance
         frame_centre.z+=allowance
         if mode!=1:_set_view(1)
@@ -514,6 +520,7 @@ func _stage_drive(opened:bool)->void:
         if core!=null:core.drive(1.,0.,15.)
     _place_hint()
     drive_ground.visible=opened
+    heat_badge.visible=opened
     _position()
 
 func _motor_panel()->float:
@@ -553,6 +560,16 @@ func _motor_panel()->float:
         var button:=C.button(panel,["0 m","6 km","12 km"][i],x+controls*i/3.,button_y+39.,controls/3.-3.,34.,
             _altitude.bind(i),"default","",14)
         height_controls.append(button)
+    var probe_y:=maxf(h+56.,button_y+81.)+5.
+    C.label(panel,"F-20 蒙皮受热",20.,probe_y,142.,34.,15,C.INK)
+    heat_controls.clear()
+    var cell:=(w-146.)/3.
+    for i in 3:
+        var control:=C.button(panel,["正对 0.65 m","正对 3 m","背向"][i],166.+i*cell,probe_y,cell-4.,34.,
+            _set_heat_probe.bind(i+1),"default","",14)
+        heat_controls.append(control)
+    heat_readout=C.label(panel,"",20.,probe_y+39.,w,32.,14,C.INK)
+    heat_readout.name="SkinResponse"
     _stage_drive(true)
     _motor_run()
     motor_slider.value_changed.connect(_scrub_drive)
@@ -561,7 +578,11 @@ func _motor_panel()->float:
     if wide:
         var copy:=C.label(panel,extra,20.,h+53.,chart,56.,14,C.MUTED)
         copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    return _paragraph(note if wide else note+"\n"+extra,maxf(h+56.,button_y+81.),true)+10.
+    return _paragraph(note+"\n固定喷流试验取机身上表面，记录局部温升、吸热和焦痕。"+("" if wide else "\n"+extra),probe_y+76.,true)+10.
+
+func _set_heat_probe(value:int)->void:
+    heat_probe=value
+    _motor_run()
 
 func _play_drive()->void:
     if curve.rows.is_empty():return
@@ -595,7 +616,7 @@ func _toggle_motor()->void:
     _motor_run()
 
 func _motor_run()->void:
-    var request:={"op":"store_curve","type":TYPES[choice],"failed":motor_failure,"height":6000.*height_index}
+    var request:={"op":"store_curve","type":TYPES[choice],"failed":motor_failure,"height":6000.*height_index,"heatProbe":heat_probe}
     var response:Variant=JSON.parse_string(flight_runtime.exchange(JSON.stringify(request)))
     if not response is Dictionary or not response.get("ok",false) or response.get("samples",[]).size()<2:
         curve.rows.clear()
@@ -607,6 +628,7 @@ func _motor_run()->void:
         exhaust.hide()
         return
     motor_report=response
+    for i in 3:C.skin(heat_controls[i],"selected" if i+1==heat_probe else "default")
     for i in 3:C.skin(height_controls[i],"selected" if i==height_index else "default")
     curve.rows=response.samples
     curve.transition=float(response.get("transition",0.))
@@ -620,6 +642,11 @@ func _motor_read(index:float)->void:
     motor_sample=clampi(roundi(index),0,curve.rows.size()-1)
     var row:Array=curve.rows[motor_sample]
     curve.cursor=motor_sample
+    var heating:Array=motor_report.get("heating",[])
+    if heating.size()==curve.rows.size():
+        var value:Dictionary=heating[motor_sample]
+        heat_readout.text="温升  %.1f K      吸热  %.2f kJ      焦痕  %.1f cm²"%[value.riseK,.001*value.skinJ,1.e4*value.charM2]
+        heat_badge.text="F-20  ·  %s     /     %s"%[heat_controls[heat_probe-1].text,heat_readout.text]
     curve.queue_redraw()
     motor_slider.set_value_no_signal(motor_sample)
     var consumed:=maxf(0.,float(curve.rows[0][4])-float(row[4]))
@@ -639,7 +666,8 @@ func _drive_display()->void:
     var row:Array=curve.rows[motor_sample]
     var wall:Array=motor_report.get("wallC",[])
     var temperature:=float(wall[motor_sample]) if wall.size()==curve.rows.size() else 15.
-    exhaust.sample(row,float(motor_report.get("pressurePa",101325.)))
+    var jets:Array=motor_report.get("jets",[])
+    exhaust.sample(row,float(motor_report.get("pressurePa",101325.)),jets[motor_sample] if jets.size()==curve.rows.size() else [])
     var core:=specimen.get_node_or_null("FunctionalGroups")
     if core!=null:core.drive(row[2],row[1],temperature)
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE

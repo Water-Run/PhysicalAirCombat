@@ -71,9 +71,13 @@ export function badgerPower(parts:T.Group[],p:BadgerPaint){
     fan(mouth,p,index,-4.45,.716,34);
     machine(body,p,index);
     const pipe=group(body,"jet pipe",[0,-.1075,0]);
-    const stations:Station[]=[[5.256,.6495,-.651,.651],[5.203,.609,-.608,.608],
+    const edge=shell.at(-1)!;
+    // The pipe ends 2 mm behind the cowl, so that the lip between them faces aft.
+    const stations:Station[]=[[edge[0]+.002,.6495,-.651,.651],[5.203,.609,-.608,.608],
       [4.594,.617,-.616,.616],[3.628,.581,-.58,.58],[2.791,.567,-.567,.567]];
     loft(pipe,p.trim,stations.slice(0,2),68);
+    // The flat lip of the nozzle joins the pipe to the last ring of the cowl.
+    loft(pipe,p.trim,[[edge[0],edge[1],edge[2]+.1075,edge[3]+.1075,edge[4]??0,edge[5]??1],stations[0]],68);
     loft(pipe,p.cavity,stations.slice(1),68);
     for(const row of stations.slice(1))hoop(pipe,p.steel,row,.009);
     disc(pipe,p.black,[0,0,2.801],.574,52);
@@ -157,7 +161,8 @@ export function badgerInterior(parts:T.Group[],p:BadgerPaint,hull:Station[],wing
   }
   const fin=inside(11);
   rod(fin,p.steel,[0,.981,10.348],[0,6.417,15.712],.112,.059,20);
-  rod(fin,p.wall,[0,1.091,13.465],[0,6.359,16.483],.089,.051,16);
+  // The rear post stands ahead of the cove of the rudder.
+  rod(fin,p.wall,[0,1.091,13.176],[0,6.359,16.483],.089,.051,16);
   for(const [name,id,point,half] of equipment["H-6N"]){
     const v=half as V,key=String(name);
     if(key.startsWith("tank"))continue;

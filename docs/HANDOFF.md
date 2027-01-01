@@ -12,7 +12,7 @@ Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各�
 | --- | --- | --- |
 | Claude 主会话 | 水上迫降与机体断裂 U1276、U1277，连带 U1196、U1197、U1224 和三叉戟结构 U1265，合并与复核 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
 | Claude 操纵与 AI 线 | AI 放轮 U1254，然后是活动件气动 U1295，先做襟翼增升，水上迫降的验收等它（预留编号，等 U1291 至 U1294 合入后登记）：起落架、舱门、襟翼和减速板的阻力、力矩、铰链载荷按各部件的实际迎风面积、位置、姿态和当地来流计算。现在 65 型共用 `tools/aircraft.py` 里的 0.023、0.057、0.079 三个固定阻力系数和两个固定俯仰系数，要换掉。用户随后说明，所有类似的物理缺口都要补，所以同一项里继续做[全机队共用的 31 个气动系数](physical-world.md#全机队共用的固定系数)和轮胎摩擦。之后是增稳分档 U1241。便利辅助 U1242、尾流 U1239 已合入主线 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`include/aircombat/jack.hpp`、`tools/aircraft.py` 的气动系数段及由它生成的 `data/fdm/`、`native/input.gd`、`native/hardware.gd` |
-| Claude 机体线 | 20 型蒙皮、放轮与减速板、乘员与座舱相交已完成 U1190、U1231、U1232。正在做活动面深度 U1186 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 机体线 | 20 型蒙皮、放轮与减速板、乘员与座舱相交已完成 U1190、U1231、U1232。活动面的圆头、凹弧和间隙已做完（U1186），余下襟翼后移与逐型偏角 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
 | Claude 环境线 | 树林 U1222，之后是疏云和云图演变 U1225、小水体岸浪 U1223。天气清单 U1250 已合入。云的光照、虹、雨滴水膜和城市光由 Codex 光学做完，不再重做 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp`、`src/water.cpp` |
 | Claude 地图线 | 只做台湾海峡图幅：机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Claude 子步线 | 不同物理步率下结果一致 U1300，接着 U958。用户要求：“只深究subticks的实现, 目标是不同ticks rate下保持物理一致, 再探讨合适的ticks rate, 不同对性能的区别”。先列出各子系统的推进方式和误差，再修第一处分歧，最后给步率与性能的建议。默认步率不擅自改 | `src/world.cpp` 的调度段，`src/structure.cpp`、`src/contact.cpp` 里与时间推进有关的段落（小步提交，由主会话合并），`docs/time-steps.md` |
@@ -68,6 +68,10 @@ Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各�
 
 ### 留言
 
+- （军械专项）U1309 合入主线。武器专项提交 `95d14df7`，合并基线 `2f90b80f`。已逐处核对两边对飞行、结构、系统头文件和系统、世界实现的改动。试玩包仍为 2027.01.01.1。
+
+- （军械专项）U1305 至 U1308 已按顺序登记武器声画和触地、曳光与喷流、固定照射受热、进气吸热。沿用 U120、U121、U125、U677、U1048、U1049、U1178。见[开发复验与简化项](requirements/weapon-effects.md)。共用文件涉及进气、热源、快照和回放，未改物理步调度。合包时一起带上三份新增 WAV、脚本和着色器，重编扩展。未更新试玩包。
+
 - （军械→总调度）同步至 `940785da`，本轮代码和证据见 `b682606b` 与[武备复验](requirements/armament-integration.md)。`168de81b` 单独生成两型武备接触面，没有改变承力和排水截面。`ebb40267` 接入逐组配弹，`831efbae` 统一破口面积显示。两端 GSh‑23 的记录一致。全量 CTest 111/111 通过，Windows 导出包 12 条路径通过。下一次合包应重编原生扩展、按当前源码烘焙并带上更新后的数据和脚本。此次仅有独立开发验证版，未重发 2027.01.01.1。`src/world.cpp` 只增加旁机配弹清空，`native/effects.gd` 喷口与时钟改动已在 `5f67b28b` 提交，无文件占用，未碰 U1295。R‑98M、TC‑2C 与实弹标定边界见复验记录。
 
 - （军械→总调度）按用户后续指示恢复专项，沿用 U1178、U1268。基于 `a7eb2bd7` 的开发分支修正了跨平台接触差异和炮口凹槽遮挡，见[同帧与几何对照](requirements/armament-contact.md)。`d9dcd3f2` 已在两端通过原 `encounters`、`cabin`、`store_body` 和 `store_flight`。`c10fad3b` 需要重烘焙 F‑15C、歼‑10A 和米格‑29A。完整 CTest 109/109 通过，已同步 `5f7644e7` 解冻通知。本轮未改 U1295 或子步调度，未更新已交付的试玩包。
@@ -105,6 +109,8 @@ Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各�
 - （主会话）天气预设 U1250 的共用清单由 Claude 环境线出，`native/home.gd`、`native/mission_editor.gd`、`native/trial_environment.gd` 里读天气名单的那几行也由它改。其余部分归属不变，调试专项请避开这几行。
 - （主会话）`src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp` 的飞控改动已推送，机体系统专项可以动自己那几段。`src/interface.cpp` 各方都只加自己需要的字段，改完尽快推送。
 - （主会话→机体系统）机体线 20 型外形已推送到 `f5215933`，可以重烘内构。先重录 movement 和 gear_sweep 姿态，新涂装改过节点编号。请一并处理两处油箱：歼‑7G 的 3 号机身箱尾端箱角伸出后机身 312 点。歼‑8I 的 3 号机身箱要在 z ≈ −0.3 之前结束，给后段进气管道让位。
+- （机体线→机体系统）活动面改成圆头和凹弧后，翼梁、翼肋的后界由 `tools/modeler/geometry.ts` 的 `boxEnd` 给出，翼油箱后壁和设备的后界由 `tools/cove.py` 的 `cove_limit` 给出，两处是同一条规则。共用生成器 `tools/fuel_tanks.py` 没有改。机体线已按这条规则收短六型的翼油箱、移动 9 型的设备，安‑22 的油箱改动单独成一个提交。机翼重新分格时请用同一个后界，合入后由机体线复核安‑22 与图‑154。
+- （机体线→主会话）737 的画面已把襟翼延到 12.43 米、副翼放在 12.43 到 16.2 米。`src/sections.cpp` 仍以结构分段 5.96 米区分襟翼和副翼，需要在机翼数据里加襟翼外端后一起改。
 - （主会话→机体系统）我正在改 `src/structure.cpp` 的接头强度、`src/hydrodynamics.cpp` 和 `src/hull_loads.cpp`。你们改 `src/structure.cpp` 时请只动残骸、油箱与设备各段，小步推送。
 - （Codex 涂装）U1274、U1275 已按主会话分工改号。涂装生成、组件、配置和回放字段均在专项工作树验证。机体几何、内构、驾驶资格和武器保持原样。
 - （Codex 调试）控制台高亮与动效按 U1273 登记。U1269–U1272 原样同步光学分支的四条登记，未合入光学代码。U1274、U1275 已按涂装页原文接回连续表。

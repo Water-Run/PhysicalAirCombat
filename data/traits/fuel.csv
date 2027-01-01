@@ -389,9 +389,9 @@ Mirage-2000-5,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗
 Mirage-2000-5,fuel,wing_tank_litres,662.5,l,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
 Mirage-2000-5,fuel,body_tank_litres,2675,l,fitted,Jane’s 单座幻影 2000 https://janes.migavia.com/fra/dassault/mirage-2000.html,,同系列单座机两翼共 1325 升，-5EI 的实际分隔仍为拟合
 Mirage-2000-5,fuel,mass_center_range_mac,,%,missing,,,
-An-22,fuel,capacity_kg,96000.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,按这个数要占满翼梁间的几乎全部空间，待核对
-An-22,fuel,tank_share,"[0.46037, 0.46037, 0.07925]",,fitted,"油箱在机翼和中央翼内，分配按翼盒容积拟合。登记的 96,000 kg 没有出处，要占满翼梁间的几乎全部空间",data/fuel-tanks.json#aircraft.An-22.share,左翼、右翼、机身占内油的比例
-An-22,fuel,feed_order,"[1, 1, 2]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.An-22.order,左翼、右翼、机身。数字小的先用
+An-22,fuel,capacity_kg,96000.0,kg,published,俄文维基安-22 https://ru.wikipedia.org/wiki/%D0%90%D0%BD-22,data/fleet.json#fuel_capacity_kg,"内油 96,000 kg，油路总容量 127,619 L。两个数相当于 0.752 kg/L，模拟按 0.790 kg/L，余下约 5% 是膨胀空间。"
+An-22,fuel,tank_share,"[0.43382, 0.43382, 0.13236]",,fitted,俄文维基安-22 https://ru.wikipedia.org/wiki/%D0%90%D0%BD-22,data/fuel-tanks.json#aircraft.An-22.share,中央翼 14 个软油囊、翼内 10 个整体油箱、两侧轮舱整流罩各 3 个软油囊有出处。翼箱后壁让开襟翼和副翼的凹弧，整流罩油囊取总容量的余数，各组份额按拟合容积。
+An-22,fuel,feed_order,"[2, 2, 1]",,fitted,俄文维基安-22 https://ru.wikipedia.org/wiki/%D0%90%D0%BD-22,data/fuel-tanks.json#aircraft.An-22.order,整流罩的 6 个油囊属零序，最先用完。模拟把它们和中央翼归在一路，先于机翼消耗。其余三序的划分没有公开。
 An-22,fuel,wing_tank_litres,,l,missing,,,
 An-22,fuel,body_tank_litres,,l,missing,,,
 An-22,fuel,mass_center_range_mac,,%,missing,,,

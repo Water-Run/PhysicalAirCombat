@@ -46,7 +46,7 @@ if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/wing_feed.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
-    src/store_flight.cpp src/receiver.cpp src/store_body.cpp src/store_crossing.cpp src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
+    src/store_flight.cpp src/receiver.cpp src/store_body.cpp src/store_crossing.cpp src/weapon_effects.cpp src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
   else()

@@ -67,7 +67,8 @@ export function wheelRoofOffset(x:number,z:number,z0:number,rise:number){
 export function wheelRoof(panel:T.Mesh,z0:number,rise:number,aft?:number){
   const {position,normal}=panel.geometry.attributes;
   const offset=(x:number,z:number)=>wheelRoofOffset(x,z,z0,rise)*
-    (aft==null?1:1.-T.MathUtils.smoothstep(z,aft-.081,aft+.045));
+    // The cove of the flap behind the bay keeps its shape.
+    (aft==null?1:1.-T.MathUtils.smoothstep(z,aft-.136,aft-.012));
   for(let i=0;i<position.count;++i){
     const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
     const dy=offset(x,z);
@@ -105,6 +106,40 @@ export function wingTopY(ribs:Rib[],xAbs:number,z:number):number|null{
   return 2*lerp(a[3],b[3],clamp((xAbs-a[0])/Math.max(1e-5,b[0]-a[0])))-low;
 }
 
+/** Gives a panel cut out of a skin its depth: an inner face `thickness` below
+ *  the outer one and a rim round every open edge. Without it an open brake or
+ *  spoiler is a sheet that cannot be seen from behind. */
+export function backed(sheet:T.Mesh,inner:Paint,thickness:number|((at:T.Vector3)=>number)){
+  const geo=sheet.geometry,at=geo.getAttribute("position"),index=geo.getIndex();
+  const ids:number[]=[],own:T.Vector3[]=[],seen=new Map<string,number>();
+  for(let i=0;i<at.count;i++){
+    const v=new T.Vector3().fromBufferAttribute(at,i),key=v.toArray().map(x=>Math.round(x*2.e4)).join();
+    if(!seen.has(key)){seen.set(key,own.length);own.push(v);}
+    ids.push(seen.get(key)!);
+  }
+  const faces:number[][]=[],normal=own.map(()=>new T.Vector3()),edges=new Map<string,[number,number,number]>();
+  for(let i=0;i<(index?index.count:at.count);i+=3){
+    const f=[0,1,2].map(k=>ids[index?index.getX(i+k):i+k]);
+    if(new Set(f).size<3)continue;
+    const n=own[f[1]].clone().sub(own[f[0]]).cross(own[f[2]].clone().sub(own[f[0]]));
+    if(n.length()<1.e-9)continue;
+    faces.push(f);
+    for(let k=0;k<3;k++){
+      normal[f[k]].add(n);
+      const a=f[k],b=f[(k+1)%3],key=a<b?`${a},${b}`:`${b},${a}`,e=edges.get(key);
+      if(e)e[2]++;else edges.set(key,[a,b,1]);
+    }
+  }
+  const low=own.map((v,i)=>v.clone().addScaledVector(normal[i].normalize(),-(typeof thickness==="number"?thickness:thickness(v))));
+  const xyz=low.flatMap(v=>v.toArray()),uv=low.flatMap(()=>[0,0]),tri=faces.flatMap(([a,b,c])=>[a,c,b]);
+  for(const [a,b,n] of edges.values()){
+    if(n!==1)continue;
+    const k=xyz.length/3;
+    for(const v of [own[a],low[a],low[b],own[b]]){xyz.push(...v.toArray());uv.push(0,0);}
+    tri.push(k,k+1,k+2,k,k+2,k+3);
+  }
+  return mesh(sheet.parent!,surface(xyz,uv,tri),inner);
+}
 // Build a watertight, curved structural door/airbrake panel that conforms
 // directly to the exact outer skin height surface yAt(wx, wz) in the closed
 // state, eliminating floating flat planks from rear/front/belly views.
@@ -370,8 +405,9 @@ export function wingBayRoof(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material,
 
 /** Front, rear and outboard walls of the same bay. Their height is measured
  *  on the finished skin 6 mm outside the opening. No wall is built where
- *  there is no lower skin to carry it. */
-export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material){
+ *  there is no lower skin to carry it. `behind` is the distance of the rear
+ *  wall from the opening, less where a flap nose turns right behind it. */
+export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material,behind=.006){
   const [lo,hi]=cut,out=.006,left=Math.abs(lo[0])>Math.abs(hi[0]);
   skin.updateMatrix();
   const geo=skin.geometry.index?skin.geometry.toNonIndexed():skin.geometry.clone();
@@ -392,7 +428,7 @@ export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material
   };
   const wall=group(parent,"bay lining");
   const inboard=left?hi[0]:lo[0],outboard=left?lo[0]-out:hi[0]+out;
-  const front=lo[2]-out,rear=hi[2]+out;
+  const front=lo[2]-out,rear=hi[2]+behind;
   for(const [a,b,inward] of [[[inboard,front],[outboard,front],[0,1]],[[outboard,front],[outboard,rear],[left?1:-1,0]],
       [[outboard,rear],[inboard,rear],[0,-1]]] as [number[],number[],number[]][]){
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.04);
@@ -579,7 +615,7 @@ export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening
         const z=depth*(j*.21-.42),y=ceiling(z);
         box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
       }
-      rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.4],[s*(width*.5-.026),height*.82,depth*.4],.01);
+      rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.5],[s*(width*.5-.026),height*.82,depth*.5],.01);
     }
     for(let j=0;j<4;j++){
       const z=(j-1.5)*depth*(forwardDrop?.307:.26);

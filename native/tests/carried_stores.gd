@@ -153,10 +153,10 @@ func _paired_motors()->void:
                 table=run_request(query)
             for tick in [0,17,62,85,17]:
                 var row:Array=table.samples[tick]
-                display.sample(row,float(table.pressurePa))
+                display.sample(row,float(table.pressurePa),table.jets[tick])
                 var entry:={"id":model+900,"type":model,"ambientPa":table.pressurePa,
                     "velocity":[0.,0.,-1.],"position":[26.,119.,height],"axis":[0.,0.,-1.],
-                    "power":row[1],"smoke":row[3],"motorSeconds":row[0]}
+                    "power":row[1],"smoke":row[3],"motorSeconds":row[0],"jet":table.jets[tick]}
                 fx.clock=12.+float(samples)
                 fx._moving({"objects":[entry],"decoys":[]},geo,0)
                 var plume:=fx.sources[model+900].get_node("Burn") as MeshInstance3D

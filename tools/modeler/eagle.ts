@@ -3,7 +3,8 @@
 // Station choices and registration to the simulation are in docs/geometry.md.
 import * as T from "three";
 import {batch,box,bulb,clamp,clearEnds,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,type Paint,
-        sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
+        sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station,boxEnd,ribsBetween} from "./geometry";
+import {beside,besidePod,RUDDER,socket,tongue} from "./travel";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
 import {ductClearance} from "./fuel_bay_structure";
@@ -60,6 +61,18 @@ function fairCollar(m:T.Mesh,end:number,steps=56){
   m.geometry.computeVertexNormals();
 }
 
+// The shoulder over intake and engine. It runs on aft as the tail boom, beside
+// the inner end of the flap.
+function shoulder(s:number):Station[]{
+  return [
+    [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
+    [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
+    [-2.467,.455,.221,.582,s*1.508,.612],
+    [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
+    [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
+    [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
+    [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
+}
 function nacelle(side:number):Station[]{
   const [z,x,y]=spec.engines[side<0?0:1].point;
   const stations=[...shape.fan,...shape.fanTail] as Station[];
@@ -348,14 +361,7 @@ export class Eagle {
     rod(fan,p.frame,[0,0,.042],[0,0,-.192],r*.306,r*.105,32);
     // Split intake shoulder, service vents and recessed outer cheek.
     const tower=this.parts[3+i];
-    const strake:Station[]=[
-      [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
-      [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
-      [-2.467,.455,.221,.582,s*1.508,.612],
-      [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
-      [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
-      [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
-      [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
+    const strake=shoulder(s);
     const bearing=strake.findIndex(r=>r[0]===2.785);
     loft(tower,p.shoulder,smoothLoft(strake.slice(0,bearing+1),4),32);
     loft(this.parts[2],p.plain,smoothLoft(strake.slice(bearing),4),32);
@@ -369,7 +375,8 @@ export class Eagle {
       const width=j?.414:.31;
       box(a,p.frame,[0,-.003,0],[.289,.012,width+.012],.005);
       box(a,p.cavity,[0,.003,0],[.268,.003,width],.002);
-      for(let n=0;n<count;n++)box(a,p.steel,[0,.007,width*((n+.5)/count-.5)],
+      // The slanted louvres stand clear of the plate under them.
+      for(let n=0;n<count;n++)box(a,p.steel,[0,.0105,width*((n+.5)/count-.5)],
           [.258,.004,width/count*.48]).rotation.x=.195;
     }
     // Fair the outboard nacelle into the fin saddle without bridging
@@ -416,18 +423,20 @@ export class Eagle {
       const strip=j?wing.slice(split):wing.slice(0,split+1);
       const first=strip[0];
       const at=(r:Rib,f:number):V=>[s*r[0],r[3],lerp(r[1],r[2],f)];
-      foil(owner,mat,strip,s,{front:0,rear:plan.hinge-.001,uvScale:span});
-      const hinge=group(owner,j?"aileron":"flap",at(first,plan.hinge));
-      hinge.userData.hinge=plan.hinge;
+      foil(owner,mat,strip,s,{rear:plan.hinge-.001,...socket("F-15C",j?"aileron":"flap",plan.hinge),uvScale:span});
       const stop=j?strip.findIndex(r=>r[0]===plan.aileron_end_m):strip.length-1;
       if(stop<=0)throw new Error("Eagle trailing-edge hinge has no end rib");
-      const blade=strip.slice(0,stop+1);
+      // The tail boom closes the inner end of the flap.
+      const blade=j?strip.slice(0,stop+1):ribsBetween(strip,1.994);
+      if(!j)foil(owner,mat,ribsBetween(strip,first[0],1.994),s,{front:plan.hinge+.001,...tongue("F-15C","flap",plan.hinge),uvScale:span});
+      const hinge=group(owner,j?"aileron":"flap",at(blade[0],plan.hinge));
+      hinge.userData.hinge=plan.hinge;
       hinge.userData.axis=new T.Vector3(...at(blade.at(-1)!,plan.hinge)).sub(hinge.position).normalize().toArray();
-      foil(hinge,mat,clearEnds(blade),s,{front:plan.hinge+.001,rear:1.,pivot:at(first,plan.hinge),uvScale:span});
-      if(j)foil(owner,mat,strip.slice(stop),s,{front:plan.hinge,rear:1.,uvScale:span});
+      foil(hinge,mat,clearEnds(blade),s,{...tongue("F-15C",j?"aileron":"flap",plan.hinge),free:j?beside("F-15C","aileron"):[besidePod(smoothLoft(shoulder(s),4),0,blade[0][0]),beside("F-15C","flap")[1]],pivot:at(blade[0],plan.hinge),uvScale:span});
+      if(j)foil(owner,mat,strip.slice(stop),s,{...tongue("F-15C","aileron",plan.hinge),uvScale:span});
       for(let m=0;m<blade.length-1;++m){
         const q=at(blade[m],plan.hinge);
-        rod(owner,p.steel,q,[q[0]+s*.163,q[1],q[2]],.013,.012);
+        rod(owner,p.steel,q,at(ribsBetween(blade,blade[m][0]+.163)[0],plan.hinge),.013,.012);
       }
       const spars=group(owner,"airframe frames");
       spars.userData.internals=true;
@@ -441,7 +450,7 @@ export class Eagle {
           const from=at(a,f),to=at(b,f);
           rod(spars,p.frame,from,from.map((v,q)=>lerp(v,to[q],reach)) as V,a[4]*.11,lerp(a[4],b[4],reach)*.11,8);
         }
-        rod(spars,p.steel,at(a,.165),at(a,.738),a[4]*.084,a[4]*.066,8);
+        rod(spars,p.steel,at(a,.165),at(a,boxEnd(a,plan.hinge)),a[4]*.084,a[4]*.066,8);
       }
     }
     const tip=group(outer,"tip",[s*end[0],end[3],(end[1]+end[2])*.5]);
@@ -591,7 +600,7 @@ export class Eagle {
       [7.35,.008,.194,.221,s*1.715],[7.356,.0002,.207,.2074,s*1.715]];
     loft(base,p.plain,smoothLoft(support,4),36);
     const [fraction,bottom,top]=shape.rudder;
-    verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71]);
+    verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71],undefined,RUDDER);
     // Dissimilar tip housings and navigation lights.
     const mast=group(base,"tip antenna fairing");
     const r=i?.041:.088;

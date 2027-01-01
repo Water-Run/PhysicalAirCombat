@@ -19686,7 +19686,7 @@
       "division": 6,
       "hinge": 0.724,
       "full_wing_fuel_sag_m": 0.163,
-      "slat_start_m": 2.016,
+      "slat_start_m": 4.3,
       "flap_start_m": 2.222,
       "flap_gap_m": [
         4.828,

@@ -609,6 +609,13 @@ func _armament()->void:
             if not _ok(page.drive_view and page.exhaust.visible and core.units.size()==5 and
                        not page.face_view and page.frame_half.z>full_size.z,"motor stage opening"):return
             var base_expansion:float=page.exhaust.expansion
+            var close:float=page.motor_report.heating[page.motor_sample].skinJ
+            page.heat_controls[1].pressed.emit()
+            var distant:float=page.motor_report.heating[page.motor_sample].skinJ
+            page.heat_controls[2].pressed.emit()
+            if not _ok(close>distant and distant>0. and page.motor_report.heating[page.motor_sample].skinJ==0.,"fixed jet direction"):return
+            page.heat_controls[0].pressed.emit()
+            if not _ok(page.motor_report.heating[page.motor_sample].skinJ==close,"jet replay mismatch"):return
             page.height_controls[2].pressed.emit()
             if not _ok(page.exhaust.expansion>base_expansion,"ambient pressure ignored"):return
             page.motor_slider.value=roundf(.16*page.motor_slider.max_value)
@@ -619,6 +626,7 @@ func _armament()->void:
             page.motor_slider.value=roundf(.48*page.motor_slider.max_value)
             await probe.grab("armament-motor",3)
             page.motor_toggle.pressed.emit()
+            if not _ok(page.motor_report.heating[page.motor_sample].riseK==0.,"failed ignition heated trial skin"):return
             if not _ok(not page.exhaust.visible and core.charge.scale.is_equal_approx(Vector3.ONE),"failed ignition residual"):return
             await probe.grab("armament-motor-fault",3)
             page.motor_toggle.pressed.emit()
