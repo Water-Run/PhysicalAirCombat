@@ -3,6 +3,7 @@
 // known, and the recorded forces against the momentum the aircraft gained.
 #include <aircombat/flight.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -74,6 +75,118 @@ void statics(const char* id){
     near({l.moment.x,l.moment.y,l.moment.z},{m.moment.x,-m.moment.y,-m.moment.z},"mirrored moment");
 }
 
+// The air bends one end of the body hard enough to break it in several places.
+// Each break changes the load on the next, and all go within hundredths of a
+// second. A step of flight is no shorter than that, so the sections must not
+// wait for one another step by step: the same ones part at any rate. The load
+// stays on the bays that are left.
+std::array<double,Structure::hull_cuts> parting(const char* id,int part,double g,int hz){
+    set_physics_hz(hz);
+    const auto& type=airframe(id);
+    Structure body(type);
+    FlightState f;
+    f.mass_kg=type.dry_mass;
+    constexpr int bays=MaterialGrid::length;
+    std::array<double,Structure::hull_cuts> when;
+    when.fill(-1.);
+    for(int k=1;k<=hz/10;++k){
+        Structure::AirLoads flow{};
+        const auto& p=body.part(part);
+        if(!p.detached)for(int i=0;i<bays;++i){
+            const Vec push{0.,body.hull_left((part==Tail?2*bays:0)+i)/bays*g*9.81*type.dry_mass,0.};
+            flow.force[part]+=push;
+            flow.moment[part]+=Vec{0.,0.,p.half.z*((2.*i+1.)/bays-1.)}.cross(push);
+        }
+        body.update(f,{},{},&flow);
+        for(size_t i=0;i<when.size();++i)if(when[i]<0. && body.hull_tears()[i]>=1.)when[i]=double(k)/hz;
+    }
+    return when;
+}
+// Two sections can be so close to their strength at once that either may go
+// first. That leaves a few cases open, one in twenty at most. Otherwise a load
+// taken once in a step and a break noted at its end allow for two steps.
+void sequences(){
+    int runs=0,open=0,several=0;
+    for(const char* id:{"B737-800","F-15C","Tu-154","B-52H","A320-214","C-130H","J-7G"})
+        for(int part:{int(Nose),int(Tail)})for(double g:{4.,7.,12.}){
+            const auto fine=parting(id,part,g,720);
+            const auto count=std::ranges::count_if(fine,[](double t){return t>=0.;});
+            several+=count>1;
+            for(int hz:{120,240,360,480,540}){
+                const auto when=parting(id,part,g,hz);
+                int other=0;
+                double apart=0.;
+                for(size_t i=0;i<when.size();++i){
+                    if((when[i]>=0.)!=(fine[i]>=0.))++other;
+                    else if(fine[i]>=0.)apart=std::max(apart,std::abs(when[i]-fine[i]));
+                }
+                ++runs;
+                if(!other && apart<=2./hz+1.e-9)continue;
+                ++open;
+                std::cout<<id<<(part==Tail?" tail ":" nose ")<<g<<" g "<<hz<<" Hz: "<<other<<" of "<<count
+                         <<" sections otherwise than at 720 Hz, the rest up to "<<1.e3*apart<<" ms apart\n";
+            }
+        }
+    std::cout<<open<<" of "<<runs<<" runs break otherwise than at 720 Hz, "<<several<<" cases break in several places\n";
+    check(several>=10,"too few cases break in several places");
+    check(20*open<=runs,"the step rate decides where a hull breaks");
+}
+
+// The nose strikes something and breaks off, at its joint or within. What is
+// left is free of that blow in the same step, and carries no load where there
+// is no hull any more. With nothing else acting it is not loaded at all. With a
+// steady push on the tail it is loaded as in the step after, when the nose has
+// been gone from the start.
+void remainder(const char* id,double at,double g,double tail,int hz){
+    set_physics_hz(hz);
+    const auto& type=airframe(id);
+    Structure body(type);
+    FlightState f;
+    f.mass_kg=type.dry_mass;
+    const double weight=9.81*type.dry_mass;
+    const auto nose=body.part(Nose),back=body.part(Tail);
+    const Vec struck=nose.center+Vec{0.,-nose.half.y,at*nose.half.z};
+    const Vec pushed{0.,back.center.y,back.center.z+.8*back.half.z};
+    const auto gone=[&](int cut){
+        return body.hull_tears()[cut]>=1. && (body.part(Nose).detached || body.hull_left(cut)<=0.);
+    };
+    const auto largest=[&](int from,int to){
+        double force=0.;
+        for(int i=from;i<to;++i)force=std::max(force,body.hull_sections()[i].force.length());
+        return force/weight;
+    };
+    int first=-1;
+    for(int k=0;k<hz/10 && first<0;++k){
+        body.reaction(Nose,struck,{0.,g*weight*fixed_dt,0.});
+        if(tail>0.)body.reaction(Tail,pushed,{0.,tail*weight*fixed_dt,0.});
+        body.update(f,{},{});
+        for(int i=MaterialGrid::length-1;i>=0 && first<0;--i)if(gone(i))first=i;
+    }
+    const std::string name=std::string(id)+" at "+std::to_string(hz)+" Hz ";
+    check(first>=0,name+"keeps its nose");
+    const double lost=largest(0,first+1),left=largest(first+1,Structure::hull_cuts);
+    // The swing may break another section in the next step. Compare two steps
+    // of the same body.
+    const auto torn=[&]{return std::ranges::count_if(body.hull_tears(),[](double t){return t>=1.;});};
+    auto then=body.hull_sections();
+    int later=0;
+    for(;later<20;++later){
+        then=body.hull_sections();
+        const auto before=torn();
+        if(tail>0. && !body.part(Tail).detached)body.reaction(Tail,pushed,{0.,tail*weight*fixed_dt,0.});
+        body.update(f,{},{});
+        if(torn()==before)break;
+    }
+    check(later<20,name+"does not stop breaking");
+    double change=0.;
+    for(int i=first+1;i<Structure::hull_cuts;++i)change=std::max(change,(body.hull_sections()[i].force-then[i].force).length()/weight);
+    std::cout<<name<<"loses its nose ahead of "<<then[first].station<<(body.part(Nose).detached?" at the joint":" within")<<", tail pushed with "<<tail
+             <<" g: load in what is gone "<<lost<<" g, in what is left "<<left<<" g, change to the next step "<<change<<" g, "<<later<<" steps of further breaks\n";
+    check(lost<1.e-9,name+"loads a part of the hull that is gone");
+    check(tail>0. || left<1.e-9,name+"still feels a blow on the nose it has lost");
+    check(change<1.e-9,name+"is not loaded as the body that is left");
+}
+
 struct Case {const char* id;const char* name;bool sea,gear;double speed,sink,pitch,seconds;};
 void momentum(Terrain& atlas,const Case& k,int hz){
     const auto& type=airframe(k.id);
@@ -111,6 +224,8 @@ int main(int argc,char** argv){
         if(argc>1)std::filesystem::current_path(argv[1]);
         for(const auto& entry:std::filesystem::directory_iterator("data/fdm/aircraft"))
             if(entry.is_directory())statics(entry.path().filename().string().c_str());
+        sequences();
+        for(const char* id:{"B737-800","F-15C"})for(int hz:{120,480,720})for(double at:{-.8,.9})for(double tail:{0.,.3})remainder(id,at,9.,tail,hz);
         Terrain atlas("data/terrain/strait.acd");
         for(int hz:{360,540})for(const Case& k:{
             Case{"B737-800","runway",false,true,72.,3.05,4.,3.},Case{"B737-800","water",true,false,62.,3.8,10.,3.},

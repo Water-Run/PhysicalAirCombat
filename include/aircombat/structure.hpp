@@ -558,6 +558,16 @@ public:
         for(int k=0;k<slab;++k)stock+=1.-double(grid.strain[bay%MaterialGrid::length*slab+k]);
         return stock/slab;
     }
+    // Share of the cells of a bay that are there, dented or not. None once the
+    // part has come off.
+    double hull_kept(int bay)const{
+        constexpr int slab=MaterialGrid::across*MaterialGrid::across;
+        const int id=bay<MaterialGrid::length?Nose:bay<2*MaterialGrid::length?Keel:Tail;
+        if(parts_[id].detached)return 0.;
+        int there=0;
+        for(int k=0;k<slab;++k)there+=volumes_[id].strain[bay%MaterialGrid::length*slab+k]<1.f;
+        return double(there)/slab;
+    }
     // Whether the hull still reaches this station, body axes in m.
     bool hull_at(double z)const;
     const std::array<double,hull_cuts>& hull_tears()const{return tear_;}
@@ -827,7 +837,10 @@ private:
         double mass=0.,area=0.;    // stock for which the next line holds
         double turn=0.,cross=0.,along=0.; // answer of the two free halves
         double free=0.,give=0.,bend=0.,keep=1.,feed=0.,hold=1.;
+        double swift=0.,span=0.; // rate of the swing, and the interval of the line above
         bool set=false,open=false;
+        // The swing about a steady load, exact for an interval of any length.
+        void swing(const HullSection& goal,double h);
     };
     std::array<Crease,hull_cuts> hinge_{};
     void spring(int cut,Crease&,const Stock& fore,const Stock& all);
@@ -850,7 +863,7 @@ private:
     // Metal by volume in each bay, the body itself and the box of the wing.
     std::array<double,hull_bays> hull_stock_{},box_stock_{};
     void weigh_cuts();
-    void bend_hull(const std::array<Stock,hull_bays>& stock);
+    double bend_hull(const std::array<Stock,hull_bays>& stock,double span);
     void part_hull(int cut);
     void lay_out_hull();
     void stock_hull();
