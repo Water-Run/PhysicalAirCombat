@@ -201,6 +201,25 @@ std::optional<Crossing> intersect(const Motion&,const Shape&,const Motion&,const
 Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction,double limit=1.e30);
 // A preloaded sliding patch can have zero closing speed. It remains a
 // compressive, unilateral constraint, and cannot do work without slip.
+// Normal work per square metre taken by the sheet that lies under a contact.
+// Slip brings up sheet that has taken none yet. Work that arrives evenly gives
+// the same sum however the time is divided.
+struct BearingWork {
+    double held=0.,reached=0.; // J/m2 after the interval before, and in this one
+    double renewal=0.;         // 1/s, how often the sheet under the contact is new
+    // Work arrives over dt, within an interval of h.
+    double press(double work,double slip,double radius,double dt,double h){
+        const double rate=slip/(2.*radius),x=rate*dt;
+        const double sum=held*std::exp(-rate*h)+work*(x>1.e-9?-std::expm1(-x)/x:1.);
+        if(sum>=reached){reached=sum;renewal=rate;}
+        return sum;
+    }
+    // Once per interval, after all its contacts.
+    void close(double h){
+        held=reached>0.?reached:held*std::exp(-renewal*h);
+        reached=0.;
+    }
+};
 std::optional<Crossing> sliding_patch(const Motion&,const std::vector<SkinCell>&,
                                       const Motion&,const std::vector<SkinCell>&,double dt);
 bool resolve_sliding(std::vector<Crossing>&,const Motion&,const std::vector<SkinCell>&,

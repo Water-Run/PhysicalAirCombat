@@ -225,6 +225,18 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
     state_.tail_m=.5*(state_.tail[0]+state_.tail[1]);
 }
 
+ElasticState ElasticAirframe::arriving(double h)const{
+    auto s=state_;
+    for(int i=0;i<2;++i){
+        s.wing[i].bend_m+=spars_[i].primary.rate*h;
+        s.wing[i].second_m+=spars_[i].secondary.rate*h;
+        s.wing[i].twist_rad+=spars_[i].torsion.rate*h;
+        s.tail[i]+=stabilizers_[i].rate*h;
+    }
+    s.tail_m=.5*(s.tail[0]+s.tail[1]);
+    return s;
+}
+
 void ElasticAirframe::couple(AeroCondition& a) const {
     const auto& left=state_.wing[0];
     const auto& right=state_.wing[1];

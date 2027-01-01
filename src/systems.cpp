@@ -798,11 +798,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.overrule=harder;
     if(own && !wired){
         // The same hand and feel unit on the ground and in the air.
-        grip_+=(y-grip_)*-std::expm1(-fixed_dt/hand_lag_s);
+        grip_=follow(grip_,wish_,y,fixed_dt,hand_lag_s);
+        wish_=y;
         y=grip_;
         path.column=move_column(kit_,gain_,y,f.cas_mps,f.qbar_pa,f.alpha_deg,f.q_rad_s,harder);
         y=path.column.output;
-    }else grip_=path.column.position=path.column.output=y;
+    }else wish_=grip_=path.column.position=path.column.output=y;
     const double grip=path.column.position;
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
@@ -827,9 +828,11 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                 frame_clock_+=dt;
             }
         }
-        if(due)demand_-=(demand_-grip)*-std::expm1(-dt/kit_.prefilter_s);
+        // A digital computer holds the sample it took. Others follow the grip.
+        if(due)demand_=follow(demand_,kit_.frame_hz>0.?grip:held_grip_,grip,dt,kit_.prefilter_s);
         y=demand_;
     }else{frame_clock_=0.;demand_=grip;}
+    held_grip_=grip;
     // Pitch inertia against the moment the air can supply. A large value
     // means a slow answer in pitch.
     const double pitch_scale=f.inertia_kg_m2[1]/
@@ -853,7 +856,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             // from one unit of elevator grows with the dynamic pressure.
             pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*unit(.5/pitch_scale)*
                 unit(12200./std::max(12000.,f.qbar_pa))*
-                std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
+                std::clamp(.036*(1.-f.nz-in.nz_gain)-.13*f.q_rad_s,-.019,.019),-.175,.205);
         pitch+=pitch_integral_;
         if(in.augmentation_law==4){
             pitch-=std::clamp(std::max(.29,.29*std::min(pitch_scale/.5,8.))*f.q_rad_s,-.16,.16);
@@ -888,7 +891,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // needs it as much as an airliner does.
         const bool assisted_transport=spec_.limit_g<4.;
         const double horizon=assisted_transport?.40:limit_g?.135:0.;
-        const double predicted=f.nz+horizon*in.nz_rate;
+        const double predicted=f.nz+in.nz_gain+horizon*in.nz_rate;
         const double error=std::clamp(target_g-predicted,-5.,6.);
         // Dynamic-pressure-scaled rate damping keeps the inner loop well damped
         // across low-speed approach and high-qbar dash without exciting servo lag.

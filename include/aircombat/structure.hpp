@@ -269,6 +269,8 @@ struct WingEdge {
 struct Hinge {
     double angle=0.,rate=0.,moment=0.,torque=0.,pressure=0.,power=0.;
     bool jammed=false;
+    double asked=0.; // demand at the end of the step before
+    bool driven=false;
     void drive(double demand,double stop,double max_rate,double inertia,double capacity,
                double pressure,double integrity,double restoring,double flow_angle);
 };
@@ -586,7 +588,6 @@ private:
     AirGradient wind_gradient_{};
     std::array<double,part_count> gust_normal_{};
     bool aero_sampled_=false;
-    double strip_dt_=0.; // step taken since the strips were last sampled
     double last_sweep_=0.;
     std::array<double,2> intake_{};
     double speed_brake_=0.;
