@@ -330,6 +330,37 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     smooth("stick737",{{"nz",.8},{"y",18.},{"roll",12.}});
     // A hard landing. The struts carried a first-order error of their own.
     smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});
+    // A wing root with a bite out of it holds 1 g at half its strength or
+    // more. Anything that kept the lattice awake, such as a tail on the
+    // runway, held it at 3840 Hz for as long as that lasted. The load at rest
+    // is no blow, and the root still parts at the same pull.
+    {
+        Mission m;m.aircraft="B737-800";m.physics_hz=480;m.weather=Weather::clear;m.assist=false;
+        World w("data/fdm",ground,m);
+        for(int k=0;k<w.hz/2;++k)w.step();
+        const auto& a=w.at(0);
+        FlightState f=a.flight;f.angular_accel={};f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
+        double parted[2]{},fine[2]{};
+        for(int touched:{0,1}){
+            Structure s=a.structure;
+            const auto& root=s.part(RootL);
+            s.hit(RootL,{root.center+root.half*.45,{.41,-.74,.38},.9,false,.71*root.half.length()});
+            for(int k=0;k<7*w.hz && !s.part(RootL).detached;++k){
+                const double t=double(k)/w.hz,g=1.+std::max(0.,t-3.)*1.5;
+                FlightState now=f;now.nz=g;now.acceleration={0.,g*gravity,0.};
+                auto bend=a.elastic.state();
+                for(auto& x:bend.wing){x.root_moment_nm*=g;x.load_n*=g;}
+                if(touched && k%(w.hz/10)==0)s.strike(Tail,s.part(Tail).center,{0.,1.,0.},1.);
+                s.update(now,a.systems.state(),bend);
+                parted[touched]=t;
+                if(t>1. && t<3. && s.lattice_hz()>500.)fine[touched]+=1./w.hz;
+            }
+            check(s.part(RootL).detached,"a bitten wing root outlasted 7 g");
+        }
+        std::printf("bitten root parts at %.4f s, touched %.4f s, solved finely for %.3f s, touched %.3f s\n",parted[0],parted[1],fine[0],fine[1]);
+        check(fine[0]+fine[1]<.02,"a load at rest was solved as a blow");
+        check(std::abs(parted[1]-parted[0])<.05,"a touch on the tail moved the failure of the wing root");
+    }
     // Wheels up on the runway. These rates divide the contact clock and must
     // all reach it. Looking only one step ahead, 240 Hz and above met the
     // ground in a full step and the peak was off by 0.025 to 0.13 g.

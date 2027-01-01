@@ -1459,7 +1459,11 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
         brought+=closing.squared()/w;
         pace+=along*along/c.compliance+across/c.transverse;
     }
-    const bool sharp=awake && std::max(arrival,demand_*demand_)>.36;
+    // After a blow the load still moves from tie to tie, and how it does that
+    // decides what parts next. Ties under a high load are resolved until it
+    // has come to rest. Rest under a load is no blow, however high the load.
+    if(arrival>.36)level_s_=0.;
+    const bool sharp=awake && (arrival>.36 || (demand_>.6 && level_s_<.05));
     const bool split=sharp || transient;
     // The compliance left by a few passes depends on the interval. One that
     // followed the flight clock, or the strength of a manoeuvre, gave a
@@ -1503,6 +1507,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
         keep_volume(per);
         lag_=1.;
     }
+    const bool changed=std::abs(interval_*rate-1.)>1.e-6;
     interval_=h;
     // Slower than wing bending, or the release itself would shake it.
     const double fade=std::exp(-h/.3);
@@ -1701,6 +1706,11 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
         connectivity();
     }
     awake_s_=std::max(0.,awake_s_-(elapsed-left));
+    // The level itself depends a little on the interval. A yielding tie holds
+    // the same load all along, and is not at rest.
+    if(changed)level_=demand_;
+    else if(demand_>.95 || std::abs(demand_-level_)>.05*level_){level_=demand_;level_s_=0.;}
+    else level_s_+=elapsed-left;
     recover_shape();
     connectivity();
     return left;

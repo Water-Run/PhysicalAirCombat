@@ -501,6 +501,8 @@ public:
     // work done beyond yield in the ties of one part at their yield load.
     double lattice_motion()const;
     double plastic_work(int id)const;
+    // Rate of the last solution of the lattice, zero before the first.
+    double lattice_hz()const{return interval_>0.?1./interval_:0.;}
     bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
     // Nothing is left to carry a load: every block of the body has gone, or
     // the last few have no sound tie between them. Those are loose chips.
@@ -626,6 +628,7 @@ private:
     // Largest tie load of the last solve relative to yield, and whether
     // that solve resolved a transient.
     double demand_=0.;
+    double level_=0.,level_s_=0.; // demand the ties came to rest at, and for how long
     bool transient_=false;
     double interval_=0.; // last substep, zero before the first solve
     double lag_=0.; // share of the state above still present
