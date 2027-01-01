@@ -29,7 +29,7 @@ python tools/remote.py clean                      这条线做完后删掉镜像
 - 对方内存不足时会等待，硬盘少于 20 GB 时不启动。
 - 跑完就清理：不再需要的图片、日志和中间文件随手删，整条线做完执行 `clean`。三天前的图片和日志、一周没用过的镜像会自动清掉。
 - 有人在用的电脑和跑着模型服务的电脑不拿来编译或渲染。
-- 对方要事先装好 `~/pac-work/tools`（Python、CMake、Ninja、Node、Godot）和城市数据 `~/pac-work/city-next`。
+- 对方要事先装好 `~/pac-work/tools`（Python、CMake、Ninja、Node、Godot）。城市数据按版本放在 `~/pac-work/city/版本号`，版本号是 `git rev-parse HEAD:data/city` 的前 12 位，工具会自动取对应的一份，没有时会提示并用最近的一份。正在改城市数据的那条线在镜像里建一个空文件 `data/city.own`，自己的数据就不会被换掉。
 
 ## 只能在 Windows 上做的
 

@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Made there, or private, or too large to compare each time.
-KEPT = ("build", "build-native", "node_modules", "native/.godot", "native/bin", "native/generated", "data/city", "local", "out", "home", ".used")
+KEPT = ("build", "build-native", "node_modules", "native/.godot", "native/bin", "native/generated", "data/city", "data/city.version", "data/city.own", "local", "out", "home", ".used")
 
 
 def settings():
@@ -136,7 +136,11 @@ cd ~/{root}/{name} || exit 5
 W=~/pac-work; S=$(echo $W/tools/py/lib/python3*/site-packages)
 export PATH="$W/tools/bin:$W/tools/py/bin:$S/cmake/data/bin:/opt/homebrew/bin:$PATH" JSBSIM_DEBUG=0 PYTHONDONTWRITEBYTECODE=1 JOBS={jobs}
 export GODOT="${{GODOT:-$(ls $W/tools/godot/Godot.app/Contents/MacOS/Godot $W/tools/godot/godot 2>/dev/null | head -1)}}"
-[ -e data/city ] || {{ mkdir -p data; cp -Rc $W/city-next data/city 2>/dev/null || cp -R $W/city-next data/city; }}
+# City data does not travel with the sources. Each version of it is kept over there once.
+if [ "$(cat data/city.version 2>/dev/null)" != {city} ] && [ ! -e data/city.own ]; then
+ C=$W/city/{city}; [ -d $C ] || {{ C=$(ls -td $W/city/*/ | head -1); echo "city data {city} is not there, using $(basename $C)"; }}
+ rm -rf data/city; mkdir -p data; cp -Rc $C data/city 2>/dev/null || cp -R $C data/city; basename $C > data/city.version
+fi
 touch .used; find ~/{root} -mindepth 2 -maxdepth 2 -name .used -mtime +7 2>/dev/null | while read -r f; do rm -rf "$(dirname "$f")"; done
 find build/pictures home/Library/Logs home/.local/share/godot -type f -mtime +3 -delete 2>/dev/null
 [ -e node_modules ] || [ ! -d $W/tools/node_modules ] || ln -s $W/tools/node_modules node_modules
@@ -244,6 +248,8 @@ def main():
     if args.what == "status":
         print(script(conf, f"uptime; df -h ~ | tail -1; memory_pressure -Q 2>/dev/null || free -g; du -sh ~/{conf['root']}/* 2>/dev/null; true"), end="")
         return 0
+    conf["city"] = subprocess.run(["git", "rev-parse", "HEAD:data/city"], cwd=ROOT, capture_output=True, text=True,
+                                  check=True).stdout.strip()[:12]
     sync(conf)
     if args.what == "sync":
         return 0
