@@ -314,6 +314,18 @@ struct TaskState {
     int leader=-1, waypoint_index=0;
     int planned_loadout=-1;
     std::optional<Vec> formation_offset;
+    // Coming home: to the entry of the circuit, onto the extended centre
+    // line, down the slope with wheels and flaps out, along the runway.
+    enum class Circuit {entry,line,final,rollout};
+    Circuit circuit=Circuit::entry;
+    double unsettled=0.;  // seconds outside the limits of a stable approach
+    double held=0.;       // steady part of the pull on the way down
+    double leaning=0.,footing=0.; // steady aileron and rudder against a wing or an engine lost
+    double tilt=0.;       // and the bank that keeps a straight path with them, degrees
+    double course=0.;     // direction over the ground a moment ago, degrees
+    double quicker=0.;    // m/s added for a wing that lifts less than it should
+    double downwind=0.;   // side of the field that the circuit uses, from the chart
+    double clearance=0.;  // highest ground under that side
     // Last own observation of an opponent, kept after the track expires.
     std::optional<Contact> sighting;
     double sighted=0;
