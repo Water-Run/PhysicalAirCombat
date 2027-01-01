@@ -534,6 +534,8 @@ public:
         for(int k=0;k<slab;++k)stock+=1.-double(grid.strain[bay%MaterialGrid::length*slab+k]);
         return stock/slab;
     }
+    // Whether the hull still reaches this station, body axes in m.
+    bool hull_at(double z)const;
     const std::array<double,hull_cuts>& hull_tears()const{return tear_;}
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;

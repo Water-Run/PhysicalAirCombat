@@ -706,8 +706,7 @@ bool World::terrain_masked(Geo a,Geo b) const {
 void World::separate(AircraftSlot& a,double fraction) {
     separate_stores(a,fraction);
     const auto frame=a.frame();
-    const bool fdm_active=a.alive() && !a.structure.exhausted() && !a.structure.lost() &&
-                          !a.structure.part(Nose).detached;
+    const bool fdm_active=a.alive() && !a.structure.exhausted() && !a.structure.lost() && a.aboard();
     // One inventory for everything the aircraft still carries and all that
     // leaves in this step. The boxes, tanks and stores add up to its mass.
     const auto tank_box=[&](int i){return fuel_tanks(a.spec).tank[i].half;};
@@ -1027,7 +1026,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(!pylon(event.part))history.back().sound=event.release;
     }
     if(a.structure.exhausted()){finish_wreck(a,fraction);return;}
-    if((a.structure.lost() || a.structure.part(Nose).detached) && a.alive()){
+    if((a.structure.lost() || !a.aboard()) && a.alive()){
         a.enter_wreck(End::wreck);
         record("structural_loss",a,-1,-1,0.,Weapon::none,{},fraction);
     }

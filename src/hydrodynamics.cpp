@@ -557,8 +557,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     water.wet_time+=h;
     const Vec change=body.point_velocity(spec.eye)-initial_cabin;
     const double nz=change.dot(body.basis.up)/(gravity*h);
-    if(!structure.part(Nose).detached)for(int i=0;i<crew_count;++i){
-        if(!i && escape.launched)continue;
+    for(int i=0;i<crew_count;++i){
+        if((!i && escape.launched) || !aboard(i))continue;
         (i?additional_crew[i-1]:structure.pilot()).jolt(change,nz);
     }
     for(int id=0;id<part_count;++id){

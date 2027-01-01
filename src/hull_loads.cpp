@@ -41,6 +41,8 @@ Vec Structure::Stock::spread(Vec v)const{
             cross.z*v.x+cross.y*v.y+square.z*v.z};
 }
 
+bool Structure::hull_at(double z)const{return hull_left(hull_.bay(z))>0.;}
+
 int Structure::HullLayout::bay(double z)const{
     for(int k=0;k<3;++k)if(z<joint[k+1] || k==2){
         const double t=(z-joint[k])/(joint[k+1]-joint[k])*bands;

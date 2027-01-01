@@ -380,7 +380,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& ctrl=s.controls;
     auto& flex=a.elastic.state();
     auto& v=a.avionics;
-    const bool cabin_power=systems_active(a) && s.powered && !a.structure.part(Nose).detached &&
+    const bool cabin_power=systems_active(a) && s.powered && a.aboard() &&
                            !a.structure.exhausted();
     json mounts=json::array(), damage=json::array(), engines=json::array(), store_damage=json::array();
     int center_tank=0;

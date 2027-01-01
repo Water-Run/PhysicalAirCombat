@@ -30,7 +30,7 @@ struct Result {
     std::array<double,HullDesign::bays> bed{},tear{};
     double aft=0.,aft_n=0.,aft_m2=0.,aft_at=0.;
     double decel=0.,normal=0.,low=90.,high=-90.,roll=0.,stop=-1.,afloat=0.,under=-1.,health=0.,peak=0.,crush=0.,energy=0.,touch=0.,fill=0.;
-    bool down=false,alive=false;int end=0;
+    bool down=false,alive=false,headless=false;int end=0;
 };
 // The incidence of a slow approach, clear of the stall.
 double incidence(const Airframe& type){return std::min(10.,.72*type.critical_aoa_deg);}
@@ -135,6 +135,7 @@ Result run(Terrain& atlas,Case c,int trace=0){
             gone[id]=true;
             char at[24];std::snprintf(at,sizeof at," %d@%.2f",id,t-start);r.off+=at;
         }
+        r.headless|=a.alive() && !a.aboard();
         // Every step of a blow, and of the breaks that follow it.
         double torn=0.;
         for(double q:a.structure.hull_tears())torn+=q;
@@ -170,7 +171,7 @@ void print(const Result& r){
     if(!r.error.empty()){std::printf("%-12s sink %.1f ERROR %s\n",r.c.model.c_str(),r.c.sink,r.error.c_str());return;}
     std::printf("%-12s v %5.1f pitch %4.1f sink %.1f | ax %5.1f g nz %5.1f  pitch %6.1f..%5.1f roll %5.1f  stop %5.1f s  under %5.1f s  carried %.2f fill %.2f  peak %6.0f kPa crush %.4f health %.2f  %s%s\n",
         r.c.model.c_str(),r.touch,r.c.pitch,r.c.sink,r.decel,r.normal,r.low,r.high,r.roll,r.stop,r.under,r.afloat,r.fill,r.peak,r.crush/r.energy,r.health,
-        r.alive?"alive":"lost",r.off.empty()?"":(" off"+r.off).c_str());
+        r.headless?"HEADLESS":r.alive?"alive":"lost",r.off.empty()?"":(" off"+r.off).c_str());
 }
 } // namespace
 int main(int argc,char** argv){
@@ -255,8 +256,8 @@ int main(int argc,char** argv){
     int bad=0;
     for(const auto& r:out){
         const bool parted=std::any_of(r.tear.begin(),r.tear.end(),[](double t){return t>=1.;});
-        if(r.error.empty() && r.alive && !parted)continue;
-        ++bad;std::printf("FAILED %s at %.1f m/s: %s\n",r.c.model.c_str(),r.c.sink,parted?"the hull parted":"the crew was lost");
+        if(r.error.empty() && r.alive && !parted && !r.headless)continue;
+        ++bad;std::printf("FAILED %s at %.1f m/s: %s\n",r.c.model.c_str(),r.c.sink,parted?"the hull parted":r.headless?"it flew on without its cabin":"the crew was lost");
     }
     return bad || out.size()!=22?1:0;
 }

@@ -648,8 +648,11 @@ struct AircraftSlot {
     Vec velocity() const {return {flight.east_mps,flight.climb_mps,-flight.north_mps};}
     Frame frame() const {return {flight.heading_deg,flight.pitch_deg,flight.roll_deg};}
     bool alive() const {return end==End::flying;}
+    // Whether the cabin around a seat is still part of the aircraft. The nose
+    // can break behind the seats and leave its rear frames on the wing.
+    bool aboard(int seat=0) const;
     bool escape_supported() const {
-        return (alive() || end==End::wreck) && !structure.part(Nose).detached && !structure.exhausted();
+        return (alive() || end==End::wreck) && aboard() && !structure.exhausted();
     }
     bool escape_ready() const;
     bool keyboard_help() const {

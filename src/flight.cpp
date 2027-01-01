@@ -51,6 +51,9 @@ double move(double x,double target,double speed) {
 }
 } // namespace
 
+bool AircraftSlot::aboard(int seat) const{
+    return !structure.part(Nose).detached && structure.hull_at((seat_eye(seat)+torso).z);
+}
 Vec AircraftSlot::seat_eye(int index) const{
     return crew_eye(spec,index>=0 && index<crew_count?index:0);
 }
@@ -950,6 +953,7 @@ void AircraftSlot::ride(Vec center,Vec half,Vec change,Vec up){
     const double nz=change.dot(up)/(gravity*fixed_dt);
     for(int i=0;i<crew_count;++i){
         if(i==0 && escape.launched)continue;
+        if(aboard(i))continue;
         const Vec seat=seat_eye(i)+torso-center;
         if(std::abs(seat.x)>half.x || std::abs(seat.y)>half.y || std::abs(seat.z)>half.z)continue;
         (i?additional_crew[i-1]:structure.pilot()).jolt(change,nz);
