@@ -5,6 +5,10 @@
 
 namespace aircombat {
 
+template<unsigned Count> class FrameJobs;
+inline constexpr unsigned max_frame_workers=15; // plus the calling thread
+using FrameWorkers=FrameJobs<max_frame_workers>;
+
 // Mass, centre and second moments of a set of material boxes.
 struct MassSum {
     double kg=0.;
@@ -149,7 +153,7 @@ FlightSurface sweep_skin(const std::vector<SkinCell>&,Vec start,Vec end,double c
 std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);
 std::optional<Crossing> intersect(const Motion&,const SkinCell&,const Motion&,const SkinCell&,double dt);
 std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,
-                              const Motion&,const std::vector<SkinCell>&,double dt);
+                              const Motion&,const std::vector<SkinCell>&,double dt,FrameWorkers* jobs=nullptr);
 
 std::optional<Crossing> intersect(const Motion&,const Shape&,const Motion&,const Shape&,double dt);
 Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction,double limit=1.e30);

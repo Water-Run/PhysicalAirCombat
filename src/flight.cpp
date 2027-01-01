@@ -773,8 +773,8 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     elastic.step(flight,a,structure.wing_integrity());
 }
 
-// All inputs belong to this aircraft. Keep terrain, JSBSim, contact,
-// transfers between actors and publication on the simulation owner.
+// All inputs belong to this aircraft. Cross-body contact, transfers and
+// event publication remain on the simulation owner.
 void AircraftSlot::resolve_structure(){
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);

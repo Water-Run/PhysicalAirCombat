@@ -472,13 +472,18 @@ double Terrain::elevation(double lat,double lon) {
     if(!contains(lat,lon)) return -6;
     const double x=lon-west_, y=lat-south_;
     const int i=int(x), j=int(y);
-    const double base=interpolate(load(j*nx_+i).height.data(), r,r,(x-i)*r,(y-j)*r);
+    double base;
+    {
+        std::lock_guard lock(page_mutex_);
+        base=interpolate(load(j*nx_+i).height.data(), r,r,(x-i)*r,(y-j)*r);
+    }
     return shoreline_ ? shoreline_->sample(lat,lon,base) : base;
 }
 double Terrain::node(int east,int north) {
     const int x=east-west_*r,y=north-south_*r;
     if(x<0 || y<0 || x>nx_*r || y>=(ny_+(margin_rows_>0))*r)return -6.;
     const int i=std::min(x/r,nx_-1),j=y/r;
+    std::lock_guard lock(page_mutex_);
     return load(j*nx_+i).height[std::size_t(y-j*r)*(r+1)+(x-i*r)];
 }
 double Terrain::surface(double lat,double lon) { return std::max(0.,elevation(lat,lon)); }
@@ -510,6 +515,7 @@ std::vector<float> Terrain::coarse(bool include_margin)const{
 }
 
 unsigned Terrain::resident() const noexcept {
+    std::lock_guard lock(page_mutex_);
     unsigned num=0;
     for(const auto& item : pages_) num+=item.key>=0;
     return num;

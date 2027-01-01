@@ -103,10 +103,22 @@ bool Structure::project_four(double inv_h2,int iterations,bool awake){
     const __m256i three=_mm256_set_epi64x(0,-1,-1,-1);
     const auto length=runs[0].joint-runs[0].first;
     const auto groups=(count+3)/4;
+#if defined(__MINGW32__)
+    // MinGW can destroy a worker's over-aligned vectors during TLS
+    // teardown after their backing storage has gone away. Use trivial
+    // storage with no TLS destructor. Structure::module joins 6 edges
+    // per ring, 16 to the previous ring and 16 longer braces from ring 2.
+    constexpr unsigned max_groups=(part_count+3)/4;
+    constexpr unsigned per_part=6*rings+16*(rings-1)+16*(rings-2);
+    alignas(32) static thread_local std::array<Block,max_groups*per_part> buffer;
+    alignas(32) static thread_local std::array<Point,max_groups*cell_nodes> cells;
+    if(groups*length>buffer.size() || groups*cell_nodes>cells.size())return false;
+#else
     static thread_local std::vector<Block> buffer;
     static thread_local std::vector<Point> cells;
     if(buffer.size()<groups*length)buffer.resize(groups*length);
     if(cells.size()<groups*cell_nodes)cells.resize(groups*cell_nodes);
+#endif
     for(unsigned i=0;i<groups;++i){
         for(unsigned j=0;j<length;++j){
             auto& block=buffer[j*groups+i];

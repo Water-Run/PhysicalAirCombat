@@ -15,6 +15,8 @@ namespace aircombat {
 // The picture waits for the calling thread. Ask the system for a fast core,
 // on processors that have two kinds. Cheap to call again.
 void prefer_fast_core() noexcept;
+unsigned frame_worker_count(unsigned actors) noexcept;
+void prepare_frame_worker(unsigned index) noexcept;
 
 // A batch borrows the session until every callback has joined. Jobs
 // either read snapshots or own disjoint aircraft. Never advance clocks
@@ -26,20 +28,22 @@ class FrameJobs {
         std::condition_variable signal;
         void* job=nullptr;
         void (*invoke)(void*,unsigned)=nullptr;
-        bool stop=false;
+        bool stop=false,running=false;
         std::exception_ptr error;
         std::thread thread;
         void start(unsigned index){
             thread=std::thread([this,index]{
-                prefer_fast_core();
+                prepare_frame_worker(index);
                 std::unique_lock lock(mutex);
                 for(;;){
                     signal.wait(lock,[this]{return job || stop;});
                     if(stop)return;
+                    running=true;
                     lock.unlock();
                     try {invoke(job,index);}
                     catch(...){error=std::current_exception();}
                     lock.lock();
+                    running=false;
                     job=nullptr;
                     signal.notify_one();
                 }
@@ -52,8 +56,12 @@ class FrameJobs {
             job=&fn;
             signal.notify_one();
         }
-        std::exception_ptr wait(){
+        std::exception_ptr wait(bool drained){
             std::unique_lock lock(mutex);
+            // The owner has already claimed the last dynamic index.
+            // A worker that has not left its wait cannot contribute. Drop
+            // only its wake-up, not a running job or a fixed-lane task.
+            if(drained && !running)job=nullptr;
             signal.wait(lock,[this]{return !job;});
             return error;
         }
@@ -94,21 +102,20 @@ public:
         auto loop=[&](unsigned){
             for(unsigned i;(i=next.fetch_add(1,std::memory_order_relaxed))<count;)fn(i);
         };
-        dispatch(active,active,loop);
+        dispatch(active,active,loop,true);
     }
 private:
-    template<class Job> void dispatch(unsigned active,unsigned last,Job& fn){
+    template<class Job> void dispatch(unsigned active,unsigned last,Job& fn,bool dynamic=false){
         for(unsigned i=0;i<active;++i)slots[i].post(fn);
         std::exception_ptr failure;
         try {for(unsigned i=active;i<=last;++i)fn(i);}
         catch(...){failure=std::current_exception();}
         for(unsigned i=0;i<active;++i){
-            auto e=slots[i].wait();
+            auto e=slots[i].wait(dynamic && !failure);
             if(e && !failure)failure=e;
         }
         if(failure)std::rethrow_exception(failure);
     }
 };
-using FrameWorkers=FrameJobs<max_frame_workers>;
 
 } // namespace aircombat

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
 #include <aircombat/bearing.hpp>
+#include "../src/frame_jobs.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -194,7 +195,33 @@ void bearing_balance(){
     check(std::abs(hinge.reaction({0.,0.,1.}).x-40.)<1.e-9,"a pin line lost bending");
 }
 
+void airflow_limit(){
+    // The full point response is the reference, including the rounding of
+    // the normalized direction, for both free flow and momentum-limited drag.
+    int limited=0,free=0;
+    for(double kg:{.002,1.,34000.})for(double x:{-.1,.0,3.7,12.})
+    for(double speed:{.001,13.,185.,550.})for(double h:{1./4320.,1./1080.,1./360.}){
+        Motion body{{25.,119.,50.},Frame(49.,23.,-17.),{speed,-speed*.07,3.*speed},
+                    {.13,.31,-.57},{kg*.6,kg*3.,kg*8.},kg,{.1,-.3,.45}};
+        auto ref=body;
+        const Vec point{x,.2,-.6},area{.09,1.2,.073},wind{.33,-.27,1.1};
+        const Vec rel=ref.point_velocity(point)-wind;
+        const Vec u=ref.basis.body(rel);
+        const Vec impulse=ref.basis.world({-u.x*std::abs(u.x)*area.x,-u.y*std::abs(u.y)*area.y,
+                                            -u.z*std::abs(u.z)*area.z})*(.5*1.19*h);
+        const auto axis=impulse.normalized();
+        const double bound=std::max(0.,-rel.dot(axis))/ref.inverse_mass(point,axis);
+        if(bound<impulse.length())++limited;else ++free;
+        ref.apply(point,axis*std::min(impulse.length(),bound));
+        airflow(body,point,area,wind,1.19,h);
+        check((body.velocity-ref.velocity).squared()==0. && (body.omega-ref.omega).squared()==0.,
+              "airflow point impulse changed");
+    }
+    check(limited && free,"missing airflow limit regime");
+}
+
 void split_interval(){
+    airflow_limit();
     Motion probe{{25.,119.,100.},Frame(0,0,0),{0.,8.,0.},{},{2.,2.,2.},7.};
     Motion target{{25.,119.,102.},Frame(0,0,0),{},{},{3.,3.,3.},12.};
     const auto slab=[](double lower,double upper,int id){
@@ -205,6 +232,20 @@ void split_interval(){
         return cell;
     };
     const std::vector<SkinCell> actor{slab(-.1,.1,Nose)};
+    // Equal-time contacts across multiple batches must keep their first
+    // material and the same pressure duration, even when a worker is late.
+    std::vector<SkinCell> dense(801,slab(-.1,.1,Tail));
+    dense.front().fit(Keel);
+    const auto serial=manifold(probe,actor,target,dense,.33);
+    check(serial.size()==1 && serial[0].id_b==Keel,"ambiguous seam reference");
+    for(unsigned workers:{1u,3u,7u,11u,15u}){
+        FrameWorkers pool(workers);
+        const auto hits=manifold(probe,actor,target,dense,.33,&pool);
+        check(hits.size()==1 && hits[0].id_b==serial[0].id_b && hits[0].depth==serial[0].depth &&
+              hits[0].duration_s==serial[0].duration_s && hits[0].fraction==serial[0].fraction,
+              "parallel seam changed first contact");
+        check(manifold(probe,actor,target,dense,.01,&pool).empty(),"early contact on a short sweep");
+    }
     for(double shift:{0.,.03125,.0925}){
         auto moving=probe;
         moving.pos.alt+=8.*shift;

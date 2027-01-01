@@ -147,11 +147,22 @@ void airflow(Motion& body,Vec point,Vec area,Vec wind,double rho,double h){
     Vec pressure=multiply({-u.x*std::abs(u.x),-u.y*std::abs(u.y),-u.z*std::abs(u.z)},area);
     const Vec impulse=body.basis.world(pressure)*(.5*rho*h);
     if(impulse.squared()<1.e-18)return;
-    const Vec along=impulse.normalized();
+    const double magnitude=impulse.length();
+    if(magnitude<=1.e-8)return; // Vec::normalized returns zero at this scale.
+    const Vec along=impulse/magnitude;
     // A very light shard cannot exchange more momentum than is required
     // to stop its local motion along the pressure direction in one substep.
-    body.apply(point,along*std::min(impulse.length(),
-                                    std::max(0.,-rel.dot(along))/body.inverse_mass(point,along)));
+    // For a unit direction the rotational term of inverse mass is at
+    // most |arm|² / min(I) in the orthonormal body frame. Only skip the
+    // divisions if the bound is below half the stopping impulse. Keep
+    // the same normalized direction and multiply for identical rounding.
+    const double closing=std::max(0.,-rel.dot(along));
+    const double least=std::min({body.inertia.x,body.inertia.y,body.inertia.z});
+    const double arm2=(point-body.mass_center).squared();
+    double applied=magnitude;
+    if(!(magnitude*(least+body.mass*arm2)<.5*closing*body.mass*least))
+        applied=std::min(magnitude,closing/body.inverse_mass(point,along));
+    body.apply(point,along*applied);
 }
 
 void Patch::measure(Vec before,Vec after,Vec normal,Compaction law,double depth,double h){

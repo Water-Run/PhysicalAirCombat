@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A loader thread copies whole regions while the owner samples single
-// points. Both must return exactly what they return on one thread.
+// Multiple aircraft can sample the same cache while a region is decoded.
 #include <aircombat/terrain.hpp>
 
 #include <atomic>
@@ -27,6 +26,16 @@ int main(int argc,char** argv){
 
     std::atomic<bool> stop{false};
     std::atomic<int> copies{0},bad_copies{0},failed_copies{0};
+    std::vector<std::thread> readers;
+    for(int actor=1;actor<4;++actor)readers.emplace_back([&,actor]{
+        try{
+            for(size_t k=0;k<points.size();++k){
+                const auto i=(k+actor*53)%points.size();
+                const auto& p=points[i];
+                if(atlas.elevation(p.first,p.second)!=heights[i])++bad_copies;
+            }
+        }catch(const std::exception&){++failed_copies;}
+    });
     std::thread loader([&]{
         for(int k=0;k<24;++k){
             try{
@@ -45,6 +54,8 @@ int main(int argc,char** argv){
         ++samples;
     }while(!stop);
     loader.join();
+    for(auto& reader:readers)reader.join();
+    if(atlas.resident()>4)return 1;
     std::printf("%d regions: %d wrong, %d failed. %ld samples: %ld wrong, %ld failed.\n",
         copies.load(),bad_copies.load(),failed_copies.load(),samples,bad,failed);
     if(bad_copies || failed_copies || bad || failed)return 1;

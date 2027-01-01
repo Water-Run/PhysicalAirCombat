@@ -45,12 +45,26 @@ void same(World& serial,World& concurrent){
     }
     require(serial.slots.size()==concurrent.slots.size() && serial.debris.size()==concurrent.debris.size(),
             "different bodies");
+    for(size_t i=0;i<serial.debris.size();++i){
+        const auto& a=serial.debris[i];const auto& b=concurrent.debris[i];
+        require(a.serial==b.serial && a.mass==b.mass && a.fuel==b.fuel &&
+                a.pos.lat==b.pos.lat && a.pos.lon==b.pos.lon && a.pos.alt==b.pos.alt &&
+                (a.vel-b.vel).squared()==0. && (a.spin-b.spin).squared()==0.,"debris state changed");
+    }
+    require(serial.wreckage.size()==concurrent.wreckage.size(),"different shard groups");
+    for(size_t i=0;i<serial.wreckage.size();++i){
+        const auto& a=serial.wreckage[i];const auto& b=concurrent.wreckage[i];
+        require(a.serial==b.serial && a.shards.size()==b.shards.size() &&
+                a.mass()==b.mass() && a.energy()==b.energy(),"fragment balance changed");
+    }
     for(int i=0;i<int(serial.slots.size());++i){
         const auto& a=serial.at(i);const auto& b=concurrent.at(i);
         require(a.flight.latitude_deg==b.flight.latitude_deg &&
                 a.flight.longitude_deg==b.flight.longitude_deg &&
                 a.flight.altitude_m==b.flight.altitude_m &&
-                a.flight.mass_kg==b.flight.mass_kg && a.end==b.end &&
+                a.flight.mass_kg==b.flight.mass_kg && a.flight.fuel_kg==b.flight.fuel_kg && a.end==b.end &&
+                a.flight.east_mps==b.flight.east_mps && a.flight.north_mps==b.flight.north_mps &&
+                a.flight.climb_mps==b.flight.climb_mps && a.flight.nz==b.flight.nz &&
                 a.contact_energy==b.contact_energy &&
                 a.structure.broken_links()==b.structure.broken_links(),
                 "flight state changed with concurrent loads");

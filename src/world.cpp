@@ -1522,9 +1522,15 @@ void World::update_wreckage(unsigned previous_serial){
 }
 
 namespace {
-std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,double dt){
-    return manifold(Motion::flight(a.flight),collision_skin(a.structure,a.flight,a.systems.state().controls.gear),
-                    Motion::flight(b.flight),collision_skin(b.structure,b.flight,b.systems.state().controls.gear),dt);
+std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,double dt,FrameWorkers* jobs){
+    std::array<std::vector<SkinCell>,2> skins;
+    auto build=[&](unsigned i){
+        const auto& body=i?b:a;
+        skins[i]=collision_skin(body.structure,body.flight,body.systems.state().controls.gear);
+    };
+    if(jobs && jobs->size())jobs->for_each(2,build);
+    else {build(0);build(1);}
+    return manifold(Motion::flight(a.flight),skins[0],Motion::flight(b.flight),skins[1],dt,jobs);
 }
 
 constexpr double pressure_hz=1440.;
@@ -1604,11 +1610,11 @@ struct LocalInterval {
 };
 } // namespace
 
-void World::contact(AircraftSlot& a,AircraftSlot& b) {
+void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
     if(!encounter_rate(a,b,fixed_dt))return;
     auto body_a=Motion::flight(a.flight),body_b=Motion::flight(b.flight);
     const double h=fixed_dt;
-    const auto contacts=crossings(a,b,h);
+    const auto contacts=crossings(a,b,h,jobs);
     if(contacts.empty())return;
     const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
                              Vec point,Vec j,double energy,double radius,int interval,int panel,int stock){
@@ -1737,7 +1743,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
     a.last_collision=b.last_collision=tick;
 }
 
-void World::static_contact(AircraftSlot& a){
+void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
     auto& f=a.flight;
     if(a.end==End::shattered || f.agl_m>535. || (!a.alive() && f.wow && a.velocity().squared()<.09))return;
     const double search=std::hypot(a.spec.span_m,a.spec.length_m)*.751+a.velocity().length()*fixed_dt+.57;
@@ -1746,7 +1752,7 @@ void World::static_contact(AircraftSlot& a){
     auto body=Motion::flight(f);
     const Motion fixed{a.geo(),Frame(0,0,0),{},{},{1.e30,1.e30,1.e30},1.e30};
     const auto cells=collision_skin(a.structure,f,a.systems.state().controls.gear);
-    const auto hits=manifold(body,cells,fixed,obstacles_,fixed_dt);
+    const auto hits=manifold(body,cells,fixed,obstacles_,fixed_dt,jobs);
     if(hits.empty())return;
     std::array<double,part_count> budget{};
     for(const auto& h:hits){
@@ -1832,10 +1838,12 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         for(auto& sum:actor->contact_work)sum*=std::exp(-fixed_dt/.113);
     }
     if(interacting)for(unsigned i=0;i<slots.size();++i)
-        for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
-    for(auto& actor:slots)static_contact(*actor);
-    // Contacts between bodies were settled above. From here on an aircraft
-    // or a wreck reads only its own state.
+        for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j],jobs);
+    for(auto& actor:slots)static_contact(*actor,jobs);
+    // Contacts, shared scenery and commands have settled. Each slot owns
+    // its flight model, controls, fluid inventory and material. Terrain
+    // locks the page cache only while sampling. Keep the time step fixed
+    // until the join and publish transfers and events in slot order below.
     const bool parallel=jobs && jobs->size() &&
         std::count_if(slots.begin(),slots.end(),[](const auto& actor){return actor->end!=End::shattered;})>1;
     if(pending_.size()!=slots.size())pending_.resize(slots.size());
@@ -1851,27 +1859,14 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         p.contact_work=a.contact_energy;
         if(p.loose){
             a.advance_free_body(ground,mission);
-            if(!parallel)a.resolve_free_body();
+            a.resolve_free_body();
             return;
         }
         a.commands.stores_kg=a.avionics.weight();
-        try {
-            if(parallel)a.advance_motion(mission,ground);
-            else a.steer(mission,ground);
-        } catch(const std::exception&){p.failed=true;}
+        try {a.steer(mission,ground);}
+        catch(const std::exception&){p.failed=true;}
     };
-    if(parallel){
-        // No task reaches the page cache or a neighbour's state. Wait
-        // for all material solves before assigning any event sequence.
-        for(unsigned i=0;i<slots.size();++i)prepare(i);
-        jobs->for_each(unsigned(slots.size()),[&](unsigned index){
-            auto& state=pending_[index];
-            if(slots[index]->end==End::shattered || state.failed)return;
-            if(state.loose){slots[index]->resolve_free_body();return;}
-            try {slots[index]->resolve_structure();}
-            catch(const std::exception&){state.failed=true;}
-        });
-    }
+    if(parallel)jobs->for_each(unsigned(slots.size()),prepare);
     for(unsigned index=0;index<slots.size();++index){
         auto& a=slots[index];
         if(!parallel)prepare(index);
@@ -1971,7 +1966,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // spar until the bodies separate. A predicted approach alone
         // never opens a pressure contact.
         if(!rate)active=0;
-        else if(!active)active=!crossings(a,b,duration).empty();
+        else if(!active)active=!crossings(a,b,duration,jobs).empty();
         if(active){
             interacting=true;
             pair_rate=std::max(pair_rate,rate);

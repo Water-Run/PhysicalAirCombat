@@ -35,7 +35,7 @@ namespace {
 using Clock=std::chrono::steady_clock;
 using Json=nlohmann::json;
 using Name=std::string_view;
-constexpr Name scenarios[]{"single","formation","landing720","landing721","skim7","skim73",
+constexpr Name scenarios[]{"single","formation","four","eight","landing720","landing721","skim7","skim73",
                            "skim8","residual","frame","archive"};
 double microseconds(Clock::time_point start){
     return std::chrono::duration<double,std::micro>(Clock::now()-start).count();
@@ -100,6 +100,16 @@ Mission plan(Name scenario,int hz){
     m.aircraft="F-15C";m.loadout=3;m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
     m.weather=Weather::clear;m.physics_hz=hz;m.fuel=.75;m.seed=20;
     if(scenario=="formation"){m.scenario=Scenario::formation;m.wingman="F-5A";return m;}
+    if(scenario=="four" || scenario=="eight"){
+        m.scenario=Scenario::formation;
+        for(int i=0;i<(scenario=="four"?4:8);++i){
+            auto& member=m.participants.emplace_back();
+            member.aircraft=m.aircraft;
+            member.loadout=m.loadout;
+            member.control=i?Control::computer:Control::pilot;
+        }
+        return m;
+    }
     auto& t=m.test;
     t.kind=TestConditions::Kind::flight;t.height=1250.;t.speed=230.;t.sink=0.;t.pitch=1.;
     if(scenario.starts_with("landing")){
@@ -121,7 +131,7 @@ Sample flight(Terrain& ground,Name scenario,int hz,unsigned workers){
     const auto start=Clock::now();
     auto m=plan(scenario,hz);
     World world("data/fdm",ground,m);
-    FrameWorkers jobs(world.slots.size()>1?workers:0);
+    FrameWorkers jobs(workers);
     report.setup_us=microseconds(start);
     report.workers=jobs.size();report.actors=unsigned(world.slots.size());
     const int count=int(std::lround(hz*(scenario.starts_with("landing")?1.1:1.5)));
@@ -195,7 +205,8 @@ int main(int argc,char** argv){
         const int hz=argc>3?std::stoi(argv[3]):live_physics_hz;
         const int repeat=argc>4?std::stoi(argv[4]):1;
         const char* env=std::getenv("PAC_FRAME_WORKERS");
-        const unsigned workers=env?unsigned(std::clamp(std::atoi(env),0,3)):0;
+        const unsigned workers=env?unsigned(std::clamp(std::atoi(env),0,int(max_frame_workers))):0;
+        prefer_fast_core();
         if(hz<min_physics_hz || hz>max_physics_hz || repeat<1 ||
            (scenario!="all" && std::find(std::begin(scenarios),std::end(scenarios),scenario)==std::end(scenarios)))
             throw std::invalid_argument("Expected root, profile or all, physics Hz and repeat count");

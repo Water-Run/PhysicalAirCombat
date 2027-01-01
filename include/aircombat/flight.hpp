@@ -598,8 +598,6 @@ struct FuelWake {
     void advance(double dt,Terrain& ground);
 };
 
-template<unsigned Count> class FrameJobs;
-inline constexpr unsigned max_frame_workers=7;
 class World {
 public:
     World(std::string model_root,Terrain& terrain,const Mission& mission);
@@ -652,7 +650,7 @@ private:
     std::vector<Button> buttons_;
     double input_phase_=0.;
     void advance_interval(FrameJobs<max_frame_workers>* jobs,bool last);
-    void static_contact(AircraftSlot&);
+    void static_contact(AircraftSlot&,FrameWorkers*);
     struct LoadStep {
         FlightState previous;
         std::array<double,part_count> fires;
@@ -675,7 +673,7 @@ private:
     void fire(AircraftSlot&);
     void update_objects();
     void update_objectives();
-    void contact(AircraftSlot& a,AircraftSlot& b);
+    void contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers*);
 };
 
 // A single ordered view for the native instance buffer and the metadata

@@ -4,6 +4,7 @@
 #include "aircraft/av90.inc"
 #include <aircombat/shell.hpp>
 #include <aircombat/motion.hpp>
+#include "frame_jobs.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -748,7 +749,7 @@ struct SweptBounds {
 }
 
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
-                              const Motion& b,const std::vector<SkinCell>& y,double dt){
+                              const Motion& b,const std::vector<SkinCell>& y,double dt,FrameWorkers* jobs){
     std::vector<Crossing> contacts;
     if(x.empty() || y.empty())return contacts;
     const auto gap=Vec::between(a.pos,b.pos);
@@ -765,6 +766,17 @@ std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
         else groups.back().include(bounds);
         patches.push_back(bounds);
     }
+    // Broad phase retains the original traversal order. Only distribute
+    // independent face sweeps, never the coupled pressure/impulse solve.
+    struct Pair {const SkinCell *a,*b;};
+    std::vector<Pair> candidates;
+    auto test=[&](Pair pair,std::vector<Crossing>& out){
+        const auto hit=intersect(a,*pair.a,b,*pair.b,dt);
+        if(!hit)return;
+        const auto closing=a.point_velocity(hit->arm_a)-b.point_velocity(hit->arm_b);
+        if(closing.dot(hit->normal)>.004)out.push_back(*hit);
+    };
+    const bool parallel=jobs && jobs->size();
     for(const auto& pa:x){
         const auto bounds=SweptBounds::of(a,pa.bounds,{},dt);
         for(size_t j=0;j<groups.size();++j){
@@ -772,12 +784,24 @@ std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
             const auto last=std::min((j+1)*group,y.size());
             for(size_t k=j*group;k<last;++k){
                 if(!bounds.overlaps(patches[k]))continue;
-                const auto hit=intersect(a,pa,b,y[k],dt);
-                if(!hit)continue;
-                const auto closing=a.point_velocity(hit->arm_a)-b.point_velocity(hit->arm_b);
-                if(closing.dot(hit->normal)>.004)contacts.push_back(*hit);
+                if(parallel)candidates.push_back({&pa,&y[k]});
+                else test({&pa,&y[k]},contacts);
             }
         }
+    }
+    constexpr size_t grain=48;
+    if(candidates.size()<2*grain){
+        for(auto pair:candidates)test(pair,contacts);
+    }else{
+        // Batches can finish in any order. Concatenating in index order
+        // preserves ties in the stable sort and therefore seam ownership.
+        struct alignas(64) Batch {std::vector<Crossing> hits;};
+        std::vector<Batch> batches((candidates.size()+grain-1)/grain);
+        jobs->for_each(unsigned(batches.size()),[&](unsigned i){
+            const auto end=std::min(candidates.size(),(i+1)*grain);
+            for(size_t k=i*grain;k<end;++k)test(candidates[k],batches[i].hits);
+        });
+        for(auto& batch:batches)contacts.insert(contacts.end(),batch.hits.begin(),batch.hits.end());
     }
     std::stable_sort(contacts.begin(),contacts.end(),[](const Crossing& a,const Crossing& b){
         if(a.fraction==b.fraction)return a.depth>b.depth;

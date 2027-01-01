@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -36,9 +37,8 @@ struct Subsoil {
 class Waters;
 struct WaterBody;
 
-// The atlas is immutable. elevation() and surface() share a four-page LRU
-// and belong to the one thread that owns this object. region() decodes into
-// its own buffer, so a loader thread may call it while the owner samples.
+// The atlas is immutable. Point samples protect the four-page LRU through
+// interpolation. Region loaders decode into private buffers without it.
 class Terrain {
 public:
     explicit Terrain(const std::string& path);
@@ -83,6 +83,7 @@ private:
     std::vector<std::uint8_t> atlas_, margin_;
     int margin_rows_=0;
     std::array<Page,4> pages_;
+    mutable std::mutex page_mutex_;
     std::vector<std::int16_t> coarse_;
     // WT01 keeps legacy bit rows. WT02/03 index the sorted wet intervals
     // per latitude so contact cost is independent of the current GPU page.

@@ -1315,17 +1315,8 @@ struct Session {
 
     FrameWorkers* workers(){
         if(!encoders){
-            const unsigned cores=std::thread::hardware_concurrency();
-            // A single aircraft benefits most from one independent
-            // component writer. Let the Godot pool handle decoding and
-            // compression. More actors add separate pose and state jobs.
-            // Leave half of the processor to rendering, streaming and
-            // compression.
             const unsigned actors=world?unsigned(world->slots.size()):1u;
-            unsigned count=cores>=8 && actors>1?std::clamp(std::min(actors-1,cores/2-1),3u,max_frame_workers):cores>=4?1:0;
-            if(const char* mode=std::getenv("PAC_FRAME_WORKERS"))
-                if(mode[0]>='0' && mode[0]<=char('0'+max_frame_workers) && !mode[1])count=unsigned(mode[0]-'0');
-            encoders=std::make_unique<FrameWorkers>(count);
+            encoders=std::make_unique<FrameWorkers>(frame_worker_count(actors));
         }
         return encoders.get();
     }
@@ -1734,7 +1725,7 @@ struct Session {
         auto advance=[&](unsigned count){
             // Reuse idle packet threads between snapshots. Non-recording
             // sessions remain a single-threaded reference path.
-            w.advance(count,recording && w.slots.size()>1?workers():nullptr);
+            w.advance(count,recording?workers():nullptr);
         };
         if(op=="frame" && w.observing()){
             // The camera can follow any slot without becoming a pilot.
