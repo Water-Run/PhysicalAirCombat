@@ -3,6 +3,42 @@
 extends RefCounted
 
 const DATA:={
+    "engine-D30KP2": {
+        "path": "res://reference_components/engine-D30KP2.jpg",
+        "title": "Д-30КП-2 цех.jpg",
+        "credit": "Margmila",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%D0%94-30%D0%9A%D0%9F-2_%D1%86%D0%B5%D1%85.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "caption": "2004 年车间里的 D‑30 系列发动机。照片档名标作 Д‑30КП‑2，未核实装机批次。",
+        "caption_en": "A D-30 in a workshop in 2004. The file identifies a D-30KP-2, with no particular aircraft installation established.",
+        "related": true,
+        "sha256": "89972caf7a63d25dd9a34a8d596f92e54c4d0373618cd939d06a0d36974509d0"
+    },
+    "seat-MiG-29A": {
+        "path": "res://reference_components/seat-MiG-29A.jpg",
+        "title": "K-36DM ejection seat.jpg",
+        "credit": "Nickel nitride",
+        "license": "CC0 1.0",
+        "source": "https://commons.wikimedia.org/wiki/File:K-36DM_ejection_seat.jpg",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "caption": "K‑36DM 弹射座椅展品，2021 年 8 月 27 日。",
+        "caption_en": "K-36DM ejection seat on display, 27 August 2021.",
+        "related": false,
+        "sha256": "d9872730ae6c55a9413892190a2c457b0f0de4331d187e1df82eed8f26e75d98"
+    },
+    "store-6": {
+        "path": "res://reference_components/store-6.jpg",
+        "title": "AIM 7 HAFB Museum.jpg",
+        "credit": "Wilson44691",
+        "license": "CC0 1.0",
+        "source": "https://commons.wikimedia.org/wiki/File:AIM_7_HAFB_Museum.jpg",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "caption": "希尔空军基地博物馆的 AIM‑7 系列展品。蓝色环带上标有 INERT，表示惰性展示件。",
+        "caption_en": "An AIM-7 family exhibit at Hill Air Force Base Museum. The blue bands carry the word INERT.",
+        "related": true,
+        "sha256": "ee4aaba5167f2ff917ee9317deee80fffbd487e60bf0e25832e02ad3838863c8"
+    },
     "sensor-F-15C": {
         "path": "res://reference_components/sensor-F-15C.jpg",
         "title": "APG-63 radar of F-15 1985.JPEG",

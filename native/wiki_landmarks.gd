@@ -4,7 +4,7 @@ extends RefCounted
 ## observations even when they concern the same experiment.
 const SOURCES:={
     "glide":["NPS · Wright glider","https://www.nps.gov/wrbr/learn/historyculture/theroadtothefirstflight.htm"],
-    "wing":["NACA · Lateral control","https://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/19930091568.pdf"],
+    "wing":["NACA · Lateral control","https://ntrs.nasa.gov/citations/19930091568"],
     "cent":["NASA · Wright aircraft","https://www.nasa.gov/aeronautics/aeronautics-stem/bga/wright-brothers-aircraft/"],
     "x":["NASA · X-1","https://www.nasa.gov/aeronautics/first-generation-x-1/"],
     "j10":["歼-10 · 1998","https://www.mod.gov.cn/gfbw/gfjy_index/4861902.html"],

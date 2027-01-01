@@ -76,8 +76,7 @@ const SOURCES:={
         ["Tinker AFB · TF33", "https://www.tinker.af.mil/News/Article-Display/Article/845791/tf33-still-powering-aircraft-after-54-years/"],
         ["Pratt & Whitney · TF33", "https://www.rtx.com/prattwhitney/products/military-engines/tf33"]],
     "engine-Spey511-5": [
-        ["BAE Systems · Trident", "https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident"],
-        ["RAF Museum · Spey", "https://www.rafmuseum.org.uk/research/collections/engine-rolls-royce-r-b-163-spey-505-5/"]],
+        ["BAE Systems · Trident", "https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident"]],
     "engine-D30KU154-II": [
         ["ОДК · Д-30КУ-154", "https://www.uecrus.com/about/structure/ao-odk-aviadvigatel/history/1953-1982/"],
         ["ОДК · 1981–1996", "https://www.uecrus.com/about/structure/pao-odk-saturn/history/1981-1996/"]],
@@ -109,7 +108,7 @@ const SOURCES:={
         ["Коммерсантъ · АЛ-31ФН", "https://www.kommersant.ru/doc/833115"]],
     "engine-TFE1042-70": [
         ["AIDC · IDF", "https://www.aidc.com.tw/tw/news20190529.asp"],
-        ["Honeywell · F124 / F125", "https://aerospace.honeywell.com/content/dam/aerobt/en/documents/learn/products/engines/brochures/N61-1646-000-000-F124TurbofanEngine-bro.pdf#page=3"]],
+        ["AIDC · TFE1042", "https://www.aidc.com.tw/tw/engine/tfe1042"]],
     "sensor-F-20": [
         ["SAE · 841453", "https://saemobilus.sae.org/papers/apg-67-multimode-radar-development-program-841453"],
         ["SAE · 861823", "https://saemobilus.sae.org/papers/testing-instrumentation-used-apg-67-multimode-radar-861823"]],
@@ -187,7 +186,7 @@ const SOURCES:={
         ["PL-5E", "https://mil.sina.cn/sd/2017-06-22/detail-ifyhmtcf2770881.d.html"],
         ["国防部 · 霹雳", "https://www.mod.gov.cn/gfbw/tp_214132/jskj/4829012.html"]],
     "store-14": [
-        ["PL-8", "https://www.globalsecurity.org/military/world/china/pl-8-specs.htm"],
+        ["人民网 · 歼-10B / 霹雳-8", "https://military.people.com.cn/n/2015/1110/c1011-27797928.html"],
         ["国防部 · 霹雳", "https://www.mod.gov.cn/gfbw/tp_214132/jskj/4829012.html"]],
     "store-4": [
         ["Р-60", "https://missilery.info/missile/r60"]],
@@ -228,7 +227,7 @@ const SOURCES:={
     "store-19": [
         ["Air Force Magazine · 1984", "https://www.airandspaceforces.com/app/uploads/2024/09/AFmag_1984_04.pdf#page=114"]],
     "store-20": [
-        ["F-5A · J. Baugher", "https://www.joebaugher.com/usaf_fighters/f5_2.html"]],
+        ["F-5A · J. Baugher", "https://www.aircraftinformation.info/JB_AIF/usaf_fighters/f5_2.html"]],
     "store-21": [
         ["人民网 · 歼-7", "https://military.people.com.cn/n/2014/1021/c1011-25874234-8.html"],
         ["J-7 / F-7", "https://migflug.com/aircraft/chengdu-j-7/"]],

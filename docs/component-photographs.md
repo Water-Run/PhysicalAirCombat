@@ -4,6 +4,9 @@
 
 | 用途 | 照片与来源 | 作者 | 许可 |
 | --- | --- | --- | --- |
+| engine-D30KP2 | [Д-30КП-2 цех.jpg](https://commons.wikimedia.org/wiki/File:%D0%94-30%D0%9A%D0%9F-2_%D1%86%D0%B5%D1%85.jpg) | Margmila | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| seat-MiG-29A | [K-36DM ejection seat.jpg](https://commons.wikimedia.org/wiki/File:K-36DM_ejection_seat.jpg) | Nickel nitride | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| store-6 | [AIM 7 HAFB Museum.jpg](https://commons.wikimedia.org/wiki/File:AIM_7_HAFB_Museum.jpg) | Wilson44691 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | sensor-F-15C | [APG-63 radar of F-15 1985.JPEG](https://commons.wikimedia.org/wiki/File:APG-63_radar_of_F-15_1985.JPEG) | MSgt. Michael Harrington, USAF | [Public domain · USAF](https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force) |
 | seat-F-15C | [Aces 2 ejection seat.jpg](https://commons.wikimedia.org/wiki/File:Aces_2_ejection_seat.jpg) | A1C Gino Reyes, USAF | [Public domain · USAF](https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force) |
 | ng-bay | [737-800 main gear bay (3858029769).jpg](https://commons.wikimedia.org/wiki/File:737-800_main_gear_bay_%283858029769%29.jpg) | RAF-YYC | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |

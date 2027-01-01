@@ -143,11 +143,27 @@ func run()->void:
             var node_name:="StoreManual" if key.begins_with("load/") else "WikiPage" if key.begins_with("wiki/") else "AircraftGuide"
             var active=app.reader.get_node_or_null(node_name)
             check(active!=null and active.article!=null and not active.article.visible and active.model_view.visible,"model reader "+key)
+            if key=="wiki/engine-F404-GE-100":
+                active.audition.pressed.emit()
+                if is_instance_valid(active.bench):
+                    check(not active.bench.playing,"engine autoplay")
+                    active.bench.quick_play.pressed.emit()
+                    await shot("engine-listening")
+                else:check(false,"engine rig unavailable")
+            if key=="load/21":
+                active.show_section(active.titles.find("演示"))
+                active.panel.get_node("ExhibitOrbit").value=-65.
+                await shot("tank-demo")
             active.get_node("ReturnArticle").pressed.emit()
+            check(get_nodes_in_group("engine_audition").is_empty(),"audio after opening article")
             await shot(key.replace("/","-")+"-reference")
             var reader_index:=active.article.index as OptionButton
             reader_index.item_selected.emit(1)
             await shot(key.replace("/","-")+"-detail")
+            if key in ["air/F-15C","air/MiG-29A","load/21"]:
+                reader_index.item_selected.emit(reader_index.item_count-1)
+                await shot(key.replace("/","-")+"-sources")
+                reader_index.item_selected.emit(1)
             var photo:=active.article.find_child("StudyView",true,false) as Button
             if photo:
                 var offset:int=active.article.scroll.scroll_vertical

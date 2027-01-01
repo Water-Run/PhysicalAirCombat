@@ -10,7 +10,7 @@ const LABELS=preload("res://designations.gd")
 const LANDMARKS=preload("res://wiki_landmarks.gd")
 const STUDIES=preload("res://wiki_studies.gd")
 const PHOTO=preload("res://handbook_photo.gd")
-const PLATES:={"gear":"ng-bay","hydraulic":"ng-bay","radar":"sensor-F-15C","escape":"seat-F-15C",
+const PLATES:={"gear":"ng-bay","hydraulic":"ng-bay","radar":"sensor-F-15C","escape":"seat-MiG-29A","chute":"seat-F-15C",
     "canard":"J-10A","mixer":"Mirage-2000-5","inlet":"MiG-29A","turbofan":"engine-CFM56-7B26",
     "turbojet":"engine-J85-GE-13","burner":"engine-F404-GE-100","spool":"engine-RD-33"}
 signal follow(key:String)
