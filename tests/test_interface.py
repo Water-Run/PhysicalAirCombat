@@ -932,12 +932,53 @@ class Contract(unittest.TestCase):
         other=next(plane for plane in same["peers"] if plane["id"]=="F-15C")
         self.assertEqual(other["externalFuelKg"],0.)
 
+    def assert_inert_pass(self, start, frame, events, expected):
+        # Keep the entire encounter. Filtering for the expected outcome
+        # alone hides both a different terminal event and duplicate charges.
+        contacts = [e for e in events if e["key"] in
+                    ("direct", "proximity", "inert_contact", "inert_exit", "ricochet")]
+        self.assertEqual([e["key"] for e in contacts], [expected])
+        hit = contacts[0]
+        incoming, = start["objects"]
+        self.assertEqual(hit["articleId"], incoming["id"])
+        self.assertEqual(hit["weapon"], incoming["type"])
+        self.assertEqual(hit["target"], 0)
+        self.assertTrue(0 <= hit["fraction"] <= 1)
+        self.assertEqual(hit["fuze"], "inert")
+        self.assertEqual(hit["burstWorkJ"], 0.)
+        self.assertNotIn("sourceJ", hit)
+        self.assertNotIn("spread", hit)
+        self.assertGreater(hit["contactWorkJ"], 0.)
+        self.assertAlmostEqual(hit["workJ"], hit["contactWorkJ"], delta=.02)
+        self.assertAlmostEqual(hit["kineticJ"], hit["exitJ"]+hit["contactWorkJ"], delta=.04)
+        self.assertAlmostEqual(sum(r["contactWorkJ"] for r in hit["received"]), hit["workJ"], delta=.04)
+        self.assertGreater(sum(r["pathM"] for r in hit["received"]), 0.)
+        carried = [o for o in frame["objects"] if o["id"] == incoming["id"]]
+        loose = [p for p in frame["debris"] if p["part"] == -1 and p["mass"] == incoming["massKg"]]
+        gain = frame["state"]["mass"]-start["state"]["mass"]
+        if expected == "inert_contact":
+            self.assertEqual(hit["exitJ"], 0.)
+            self.assertEqual(len(carried), 1)
+            self.assertEqual(carried[0]["type"], incoming["type"])
+            self.assertEqual(carried[0]["attached"], hit["target"])
+            self.assertEqual(carried[0]["part"], hit["part"])
+            self.assertEqual(carried[0]["massKg"], incoming["massKg"])
+            self.assertGreater(gain, 60.)
+            self.assertFalse(loose)
+        else:
+            self.assertGreater(hit["exitJ"], 0.)
+            self.assertFalse(carried)
+            self.assertEqual(len(loose), 1)
+            self.assertLessEqual(gain, 0.)
+
     def test_sandbox(self):
-        for mode in (1,2,3,4,5):
-            with self.subTest(mode=mode):
+        # Retain the original transverse pass. Lower only the relative
+        # speed for the positive retention control, including the default store.
+        for mode,speed in ((1,260),(2,260),(3,260),(4,260),(5,60),(5,45)):
+            with self.subTest(mode=mode,speed=speed):
                 cfg=dict(aircraft="F-20",weather=0,scenario=0,loadout=3,sandbox=mode,assist=False,
                          testHeight=35 if mode==1 else 1150,testSpeed=160,testSink=28 if mode==1 else 0,
-                         testRelative=60 if mode==5 else 260)
+                         testRelative=speed)
                 start=self.sim.request("start",config=cfg)
                 self.assertAlmostEqual(start["state"]["agl"],cfg["testHeight"],delta=.5)
                 events=[]
@@ -945,12 +986,11 @@ class Contract(unittest.TestCase):
                     frame=self.sim.request("frame",steps=9)
                     stamps=[(e["tick"],e["fraction"],e["seq"]) for e in frame["events"]]
                     self.assertEqual(stamps,sorted(stamps))
-                    events.extend(e["key"] for e in frame["events"])
-                self.assertIn(["","impact","direct","proximity","proximity","inert_contact"][mode],events)
+                    events.extend(frame["events"])
                 if mode==5:
-                    self.assertEqual(frame["objects"][0]["attached"],0)
-                    self.assertGreater(frame["state"]["mass"],start["state"]["mass"]+60)
-                    self.assertNotIn("proximity",events)
+                    self.assert_inert_pass(start,frame,events,"inert_exit" if speed==60 else "inert_contact")
+                else:
+                    self.assertIn(["","impact","direct","proximity","proximity"][mode],[e["key"] for e in events])
         for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
             with self.assertRaises(Rejected):self.sim.request("start",config=dict(sandbox=1,**bad))
 
@@ -1351,13 +1391,14 @@ class Contract(unittest.TestCase):
         base=dict(sandbox=2,scenario=0,weather=0,loadout=3,assist=False,testGun=16,
                   testGunAir=True,testRoundCount=1,testRelative=715.,testRange=60.,
                   testAzimuth=-90,testSpeed=160.,testHeight=1150.)
-        def impact(model,mode,hz):
-            cfg=dict(base,aircraft=model,testRoundKind=mode,physicsHz=hz)
+        def impact(model,mode,hz,azimuth=-90):
+            cfg=dict(base,aircraft=model,testRoundKind=mode,physicsHz=hz,testAzimuth=azimuth)
             first=self.sim.start(**cfg)["objects"][0]
             frame=self.sim.frame(round(.15*hz))
             hits=[e for e in frame["events"] if e["key"]=="direct" and e.get("gun")==16]
             self.assertEqual(len(hits),1)
             hit=hits[0]
+            self.assertEqual(hit["articleId"],first["id"])
             self.assertEqual(hit["roundKind"],mode or 3)
             self.assertEqual(first["roundKind"],hit["roundKind"])
             self.assertAlmostEqual(hit["kineticJ"],hit["contactWorkJ"]+hit.get("shellJ",0.)+
@@ -1367,6 +1408,9 @@ class Contract(unittest.TestCase):
             if "reserveJ" in hit:
                 self.assertEqual(hit["exitJ"],0.)
                 self.assertNotIn("backJ",hit)
+                self.assertIn("releaseOffset",hit)
+                self.assertEqual(len(hit["releaseOffset"]),3)
+                self.assertGreater(math.dist(hit["releaseOffset"],(0.,0.,0.)),0.)
                 self.assertLessEqual(0.,hit["firstTransferMs"])
                 self.assertLessEqual(hit["firstTransferMs"],hit["lastTransferMs"])
                 self.assertLessEqual(hit["lastTransferMs"],hit["spreadMs"])
@@ -1388,25 +1432,50 @@ class Contract(unittest.TestCase):
                 self.assertTrue(all(m[5]>0. and m[6]>0. and m[10]>=0. for m in spots))
             else:
                 self.assertEqual(hit["burstWorkJ"],0.)
-                self.assertNotIn("sourceJ",hit)
-                self.assertNotIn("rimJ",hit)
-                self.assertGreater(hit["exitJ"],0.)
-                self.assertIn("backJ",hit)
-                self.assertTrue(any(o.get("gun")==16 and o.get("shellJ",0.)==hit.get("shellJ",0.)
-                                    for o in frame["objects"]))
+                for field in ("sourceJ","scatterJ","carryJ","thermalJ","rimJ","releaseOffset",
+                              "releaseDelay","visibleFragments","firstTransferMs","lastTransferMs"):
+                    self.assertNotIn(field,hit)
+                outgoing=[o for o in frame["objects"] if o["id"]==first["id"]]
+                if hit["exitJ"]>0.:
+                    self.assertIn("backJ",hit)
+                    self.assertEqual(len(outgoing),1)
+                    self.assertEqual(outgoing[0]["gun"],16)
+                    self.assertEqual(outgoing[0].get("shellJ",0.),hit.get("shellJ",0.))
+                else:
+                    self.assertEqual(hit["exitJ"],0.)
+                    self.assertNotIn("backJ",hit)
+                    self.assertFalse(outgoing)
             return hit
         for rate in (30,120,540,720):
-            solid,cold,hot=[impact("F-20",k,rate) for k in (1,2,0)]
-            self.assertEqual(solid["kineticJ"],cold["kineticJ"])
-            self.assertEqual(cold["kineticJ"],hot["kineticJ"])
-            self.assertNotIn("shellJ",solid)
-            self.assertEqual(hot["contactWorkJ"],cold["contactWorkJ"])
-            self.assertEqual(hot["releaseOffset"],cold["releaseOffset"])
-            self.assertEqual(hot["reserveJ"],cold["reserveJ"])
-            self.assertEqual(cold["rimJ"],0.)
-            self.assertGreater(hot["rimJ"],0.)
+            # Same speed, gun, target and ammunition. The side chord now
+            # ends before shell failure. The longitudinal pass still
+            # exercises release, fragment arrival and heating of the rim.
+            for azimuth,rupture in ((-90,False),(0,True)):
+                with self.subTest(rate=rate,azimuth=azimuth):
+                    solid,cold,hot=[impact("F-20",k,rate,azimuth) for k in (1,2,0)]
+                    self.assertEqual(solid["kineticJ"],cold["kineticJ"])
+                    self.assertEqual(cold["kineticJ"],hot["kineticJ"])
+                    self.assertNotIn("shellJ",solid)
+                    self.assertNotIn("reserveJ",solid)
+                    self.assertGreater(cold["shellJ"],0.)
+                    self.assertEqual(hot["shellJ"],cold["shellJ"])
+                    self.assertEqual(hot["contactWorkJ"],cold["contactWorkJ"])
+                    self.assertEqual("reserveJ" in hot,rupture)
+                    self.assertEqual("reserveJ" in cold,rupture)
+                    if rupture:
+                        self.assertEqual(solid["exitJ"],0.)
+                        self.assertEqual(hot["releaseOffset"],cold["releaseOffset"])
+                        self.assertEqual(hot["releaseDelay"],cold["releaseDelay"])
+                        self.assertEqual(hot["reserveJ"],cold["reserveJ"])
+                        self.assertEqual(cold["rimJ"],0.)
+                        self.assertGreater(hot["rimJ"],0.)
+                    else:
+                        self.assertGreater(cold["exitJ"],0.)
+                        self.assertEqual(hot["exitJ"],cold["exitJ"])
+                        self.assertLess(cold["exitJ"],solid["exitJ"])
             light=impact("B737-800",3,rate)
             self.assertGreater(light["shellJ"],0.)
+            self.assertGreater(light["exitJ"],0.)
             self.assertNotIn("reserveJ",light)
 
     def test_round_surfaces(self):
@@ -1486,20 +1555,26 @@ class Contract(unittest.TestCase):
         self.assertAlmostEqual(tilted["velocity"][1],-30)
         for k,bad in [("testAzimuth",270),("testElevation",-100),("testRange",1000),("testWeapon",8)]:
             with self.assertRaises(Rejected):self.sim.start(**{**cfg,k:bad})
-        for mode,contact,event in [(5,False,"inert_contact"),(4,False,"proximity"),(4,True,"direct"),(2,False,"direct")]:
+        for mode,contact,event,speed in [(5,False,"inert_exit",60),(5,False,"inert_contact",45),
+                                         (4,False,"proximity",245),(4,True,"direct",245),(2,False,"direct",245)]:
             model=3 if mode==5 else 7
             start=self.sim.start(**dict(cfg,sandbox=mode,testWeapon=model,testContact=contact,
-                                        testRelative=60 if mode==5 else 245,testRange=13 if mode==5 else 78))
-            hits=[]
+                                        testRelative=speed,testRange=13 if mode==5 else 78))
+            events=[]
             for _ in range(13):
                 f=self.sim.frame(24)
-                hits.extend(e for e in f["events"] if e["key"] in ["direct","proximity","inert_contact"])
+                events.extend(f["events"])
+            if mode==5:
+                self.assertEqual(start["objects"][0]["type"],model)
+                self.assert_inert_pass(start,f,events,event)
+                continue
+            hits=[e for e in events if e["key"] in ("direct","proximity","inert_contact","inert_exit","ricochet")]
             self.assertEqual([e["key"] for e in hits],[event])
             self.assertEqual(hits[0]["weapon"],1 if mode==2 else model)
             self.assertTrue(0<=hits[0]["fraction"]<=1)
             self.assertAlmostEqual(hits[0]["contactWorkJ"]+hits[0]["burstWorkJ"],hits[0]["workJ"],delta=.06)
             self.assertLessEqual(hits[0]["burstWorkJ"],hits[0].get("sourceJ",0.)+.01)
-            if mode in (2,5):
+            if mode==2:
                 self.assertAlmostEqual(hits[0]["kineticJ"],hits[0]["exitJ"]+hits[0]["contactWorkJ"],delta=.04)
                 self.assertGreater(sum(r["pathM"] for r in hits[0]["received"]),0)
                 self.assertAlmostEqual(sum(r["contactWorkJ"] for r in hits[0]["received"]),hits[0]["workJ"],delta=.04)
@@ -1508,11 +1583,6 @@ class Contract(unittest.TestCase):
             elif event=="proximity":
                 self.assertEqual(hits[0]["contactWorkJ"],0)
                 self.assertEqual(hits[0]["spread"],"continuous")
-            if mode==5:
-                self.assertEqual(f["objects"][0]["type"],model)
-                self.assertEqual(f["objects"][0]["attached"],0)
-                self.assertGreater(hits[0]["workJ"],0)
-                self.assertGreater(f["state"]["mass"],start["state"]["mass"]+60)
             if event=="proximity":self.assertIn("arc",hits[0])
 
     def test_surface_receipt(self):
