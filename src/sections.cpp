@@ -359,12 +359,16 @@ void Hinge::drive(double demand,double stop,double max_rate,double inertia,doubl
     // Broken bearing paths can jam under a load. A pressure loss alone
     // instead lets the aerodynamic moment drive the unpowered servo.
     jammed|=integrity<.21;
-    const double command=std::clamp(demand,-stop,stop);
+    const double goal=std::clamp(demand,-stop,stop),from=driven?asked:std::clamp(angle,-stop,stop);
+    asked=goal;driven=true;
     const double available=capacity*pressure*integrity;
     const double max_speed=max_rate*std::sqrt(pressure);
     const double damping=2.*inertia*53.;
     const double h=fixed_dt*.25;
     for(int i=0;i<4;++i){
+        // The demand moves through the step like everything else here, which
+        // starts each part from its first instant.
+        const double command=std::lerp(from,goal,i*.25);
         const double speed=std::clamp(51.*(command-angle),-max_speed,max_speed);
         const double resist=restoring*std::sin(angle-flow_angle);
         const double valve=damping*(speed-rate)+resist;

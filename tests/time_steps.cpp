@@ -310,6 +310,10 @@ void compare(Terrain& ground,const std::vector<Case>& all){
             }
         }
     };
+    // A lag behind an even movement is exact, in one step or in many.
+    double fine=.2;
+    for(int i=0;i<64;++i)fine=follow(fine,i/64.,(i+1)/64.,.05/64.,.09);
+    check(std::abs(fine-follow(.2,0.,1.,.05,.09))<1.e-12,"a lag depends on the step");
     // Level flight settles. A lattice on a clock of its own kept it swinging
     // by 0.012 g at 240 Hz, and was off by as much at 360 Hz in the airliner.
     // A load factor one step old put the height times the rate off by 13. An
@@ -320,7 +324,9 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     smooth("cruise737",{{"nz",.35},{"low.nz",.35},{"tip",.55},{"y",9.}});
     // With pressures of a rotation one step old both rolled early, by 88 and
     // 23 degrees times the rate.
-    smooth("stick",{{"roll",35.},{"y",55.}});
+    // Links and actuators that took the last command for the whole step
+    // answered early, and the pitch and height were off by 20 and 45.
+    smooth("stick",{{"roll",20.},{"pitch",8.},{"y",12.}});
     smooth("stick737",{{"nz",.8},{"y",18.},{"roll",12.}});
     // A hard landing. The struts carried a first-order error of their own.
     smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});

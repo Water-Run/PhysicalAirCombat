@@ -733,11 +733,12 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.overrule=harder;
     if(own && !wired){
         // The same hand and feel unit on the ground and in the air.
-        grip_+=(y-grip_)*-std::expm1(-fixed_dt/hand_lag_s);
+        grip_=follow(grip_,wish_,y,fixed_dt,hand_lag_s);
+        wish_=y;
         y=grip_;
         path.column=move_column(kit_,gain_,y,f.cas_mps,f.qbar_pa,f.alpha_deg,f.q_rad_s,harder);
         y=path.column.output;
-    }else grip_=path.column.position=path.column.output=y;
+    }else wish_=grip_=path.column.position=path.column.output=y;
     const double grip=path.column.position;
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
@@ -762,9 +763,11 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                 frame_clock_+=dt;
             }
         }
-        if(due)demand_-=(demand_-grip)*-std::expm1(-dt/kit_.prefilter_s);
+        // A digital computer holds the sample it took. Others follow the grip.
+        if(due)demand_=follow(demand_,kit_.frame_hz>0.?grip:held_grip_,grip,dt,kit_.prefilter_s);
         y=demand_;
     }else{frame_clock_=0.;demand_=grip;}
+    held_grip_=grip;
     // Pitch inertia against the moment the air can supply. A large value
     // means a slow answer in pitch.
     const double pitch_scale=f.inertia_kg_m2[1]/
