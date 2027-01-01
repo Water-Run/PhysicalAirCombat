@@ -1,10 +1,10 @@
 # 远景和碰撞耗时复验
 
-本轮为开发记录，对应 U166、U349、U1164、U1195、U1202、U1257、U1260、U1261。版本文件仍为 2027.01.01.0，玩家已经收到的包不包含这些改动。物理计时基线为 0b211985，最终开发线基于 2b8f6959，包含天气清单与 WL02 页面读取。本专项没有改变机队、默认物理步率、碰撞材料、地图数据或运行时依赖。
+本轮对应 U166、U349、U1164、U1195、U1202、U1257、U1260、U1261。版本文件仍为 2027.01.01.0，玩家已经收到的包不包含这些改动。物理计时基线为 0b211985，Windows 画面复验基于 2b8f6959，包含天气清单与 WL02 页面读取。本专项没有改变机队、默认物理步率、碰撞材料、地图数据或运行时依赖。
 
 ## 验证范围
 
-Windows Release 构建的 98 项 CTest 全部通过，包括 `world_threads`、`control_survey`、`brace_paths` 和 `street_pages`。首次全量检查中两条 Python 地形测试在 Windows 上无法启动，现已在注册它们前查找解释器。福州、厦门、长乐共 500 页道路与墙面在 Godot 中以 WL01、WL02 分别解码，内容逐字节相同。压缩测试使用的是副本。主线随后同步到 6253d778，已检查合并冲突，三个后续提交不在这次 98 项的测试范围内。
+Windows Release 构建的 98 项 CTest 全部通过，包括 `world_threads`、`control_survey`、`brace_paths` 和 `street_pages`。首次全量检查中两条 Python 地形测试在 Windows 上无法启动，现已在注册它们前查找解释器。福州、厦门、长乐共 500 页道路与墙面在 Godot 中以 WL01、WL02 分别解码，内容逐字节相同。压缩测试使用的是副本。随后主线更新了天气编号范围、操纵检查分组和隐私检查。下表只列 Windows 计时，不混入其他设备上的合入检查。
 
 ## 镜头与地景
 
@@ -27,7 +27,15 @@ Windows 的 MinGW 构建在六个并行飞控工况结束时发生过堆损坏�
 
 ## 复现
 
-以下是本轮计时的命令记录。后续编译、CTest 和取景遵循最新主线的远端计算分工及 Windows 独显测试约定。使用[构建说明](build.md)的 Release 配置，先把同一份 `tests/clock_profile.cpp` 编译进对照版本。路径按各自构建目录调整。
+后续编译、CTest 和取景遵循[远端计算分工与 Windows 独显测试约定](remote.md)。在分配的测试机上复查接触和取景可用以下命令。
+
+```sh
+python tools/remote.py test -R '^(world_threads|motion|terrain_threads|street_pages)$'
+python tools/remote.py godot -- --headless -s res://tests/lens_stream.gd
+python tools/remote.py godot -- --headless -s res://tests/road_stream_check.gd
+```
+
+下方是 Windows 计时的命令记录。使用[构建说明](build.md)的 Release 配置，先把同一份 `tests/clock_profile.cpp` 编译进对照版本。路径按各自构建目录调整。
 
 ```powershell
 cmake --build build-sim --target clock_profile world_checks motion_checks terrain_threads --parallel 4

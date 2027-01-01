@@ -13,7 +13,7 @@ Claude 主会话统一调度，下面有 Claude 的 3 条子线和 Codex 的 5 �
 | Claude 环境线 | 树林 U1222，之后是疏云、云图演变、天气预设 U1250 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp` |
 | Claude 地图线 | 机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，擦撞 U1264，三叉戟结构 U1265，残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/structure.cpp`、`src/breakup.cpp`、`src/contact.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段 |
-| Codex 渲染 | 远景与机场可见 U1260，按镜头加载 U1261，发动机排气外观 U1257 | `native/city.gd`、`native/flight_scene.gd`、`native/effects.gd` 的排气段。需要动环境线的文件时先留言 |
+| Codex 渲染 | 本轮收尾。远景与机场 U1260、镜头加载 U1261、排气 U1257 和碰撞耗时的[复验记录与余项](render-and-impact.md) | 文件已释放 |
 | Codex Wiki | 救生页 U1237，试听标签 U1258，挂载演示 U1259 的页面部分 | `native/wiki*.gd`、`native/handbook*.gd`、`native/equipment_*.gd`、`native/store_manual.gd` |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 调试 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，原有调试工作 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
