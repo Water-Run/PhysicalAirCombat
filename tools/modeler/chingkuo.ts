@@ -99,7 +99,8 @@ export class ChingKuo {
         const nose_=base(front,0);
         for(const side of [-1,1]){
           const foot=base(back,side),q:[V,V,V,V]=[nose_,foot,peak,crest];
-          if(side<0)q.reverse();
+          // Wound so that both cheeks face away from the blade.
+          if(side>0)q.reverse();
           quad(front_,p.dark,q);
         }
         quad(front_,p.dark,[base(back,-1),base(back,1),peak,peak]);
