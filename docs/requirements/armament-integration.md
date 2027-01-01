@@ -55,6 +55,19 @@
 - [苏‑15TM 馆藏资料](https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/)区分机炮吊舱与导弹。[型号照片记录](https://www.16va.be/page_taran_r98.html)可核对两种 R‑98M 的类别。两型仍缺独立几何和挂架验收，未开放。吊舱弹药也未计入机身弹仓。
 - [天剑二型资料](https://www.ncsist.org.tw/csistdup/products/product.aspx?catalog=29&product_Id=88)只支持基型说明。[2021 年测评报道](https://www.cna.com.tw/news/aipl/202108030183.aspx)和[后续挂飞报道](https://news.ebc.net.tw/news/living/414045)分别记录测评、生产和出现时间。TC‑2C 不纳入 1999 年的经国号构型。
 
+## 成包和复测结果
+
+以 `23f15c32` 的独立 Windows 开发验证包核对。后续 `deef5d3a` 加强外部复验脚本，未改游戏文件。已交付版本保持原样。
+
+| 检查 | 结果和范围 |
+| --- | --- |
+| 合并主线 | 同步步率、窗口和云层改动后，完整 CTest 110/110 通过。再同步 `940785da` 的日照改动并修正小破口读数后，完整 CTest 111/111 通过。 |
+| Windows 原生扩展 | `breakup`、`encounters`、`cabin`、`time_steps`、`store_flight`、`store_body` 和 `armament_service` 全部通过。另测编队 8 项、接口与装机 23 项。 |
+| 导出程序 | 共 12 条路径。实装 19 型，7 个驾驶席，162 条挂点与挂载对应关系。复查独立复位、机炮和外挂，标准与紧凑界面分别检查 42 件展品及编队编辑。 |
+| 回放 | 普通机炮、GSh‑23、三组弹体试验和 F‑5A 对照均为 540 Hz，各保存并核对 151 帧，合计 906 帧。修正小数显示前后六组事件顺序、时刻和部件编号相同。两个平台另对照 GSh‑23 的部件明细和蒙皮投影。 |
+
+本轮覆盖上述构型及输入。真实弹带的内部配比、连续受击下的热响应、突出附件与变形蒙皮的逐面误差仍待核对。不能由一组录像推断实物威力或整机的断裂概率。
+
 ## 复验入口
 
 在已生成本机数据的开发工作树执行。基础配置与实装清单见[上轮记录](armament-2027.01.01.md)。原始轨迹、分层图片只保存在本机。
