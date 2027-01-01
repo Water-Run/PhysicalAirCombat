@@ -42,7 +42,7 @@ def link(site, field, other):
 
 
 def service(field, plan, others, cab):
-    side, centre = plan["side"], plan["fitted"]
+    side, centre = plan["side"], plan.get("ramp", plan.get("fitted"))
     site = Site("terminal_"+field["id"].lower(), field["name"]+"机场场区", field["lat"], field["lon"], base=field["alt"], near=1980., far=17200.)
     edge = field["width"]*.5
     full = field["length"] >= LONG and not plan.get("compact")

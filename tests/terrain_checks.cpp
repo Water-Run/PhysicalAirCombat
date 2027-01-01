@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/airfields.hpp>
+#include <json.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -29,8 +30,13 @@ int main(int argc,char** argv) {
                     word(10)>0 && word(10)<=900,"approach extent");
             north+=word(10)/900.;
         }
-        require((west==113 || west==115) && west+nx==125 && south==21 && south+ny==29 &&
-                !t.contains(north,121) && t.contains(north-.001,121) && !t.contains(23,125) &&
+        // The one definition of the map decides how far the atlas must reach.
+        std::ifstream definition(std::filesystem::path(argv[1]).parent_path()/"../strait.json");
+        const auto frame=nlohmann::json::parse(definition).at("bounds_deg");
+        const int east=frame.at("east");
+        require(west==frame.at("west").get<int>() && west+nx==east &&
+                south==frame.at("south").get<int>() && south+ny==frame.at("north").get<int>() &&
+                !t.contains(north,121) && t.contains(north-.001,121) && !t.contains(23,east) &&
                 t.contains(south,west) && !t.contains(south,west-.001),"edge bounds");
         double seam=0, coarse_error=0, runway_error=0;
         for (int i=0;i<ny;++i) for (int j=0;j<nx;++j) {

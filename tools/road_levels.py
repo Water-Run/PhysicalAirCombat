@@ -22,6 +22,7 @@ import shards
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
+import road_delta
 import street_pages
 
 from strait_pages import CITY
@@ -119,6 +120,7 @@ SITES = (
              (-89., 89.), (-55., 55.), 26.8, 3.5, 20., 2080.),
     Crossing("xiangan_east", "翔安大桥东通航段", 24.5689374, 118.1833739, 63.57,
              (-89., 89.), (-55., 55.), 21.3, 3.5, 20., 2100.),
+    *road_delta.sites(Crossing),
 )
 
 
@@ -611,7 +613,7 @@ def contact_windows(city,dest,changed):
 
 
 def shared_channels(changes):
-    """The east, central and west shipping channels use one approach.
+    """Crossings that follow each other on one road use one approach.
 
     Per station, the higher of their grade-limited road profiles supplies
     the deck. Applying displacements incrementally would double a rise
@@ -629,14 +631,18 @@ def shared_channels(changes):
     return ids,top,more,opening
 
 
-def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
+def rebuild(city: Path, dest: Path, sites=None, report_only=False):
+    from map_edges import owned
+    if sites is None:
+        sites=[site for site in SITES if owned(site.lon,site.lat)]
     # Operate on a separate staged directory. The original is the reference
     # for checking precise corner equality across every representation.
     if city.resolve()==dest.resolve():
         raise ValueError("Use a separate output directory")
     if (city/"bridge-profiles.json").exists():
         raise ValueError("Start with the unmodified transport bake, before fitting bridge levels")
-    from road_pairs import paired_network, rail_alignment
+    from road_pairs import PAIR_AXES, paired_network, rail_alignment
+    doubled=any(owned(lon,lat) for _,lat,lon,*_ in PAIR_AXES)
     adjustments = defaultdict(list)
     cases = []
     observations={}
@@ -645,7 +651,7 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
         changes, summary = fit(city, site)
         observations[site.key]={key:indices[0] for key,indices in changes.items()}
         for key, patch in changes.items():
-            if site.key in ("xiangan","xiangan_west","xiangan_east"):
+            if site.key in ("xiangan","xiangan_west","xiangan_east") or road_delta.shares(site.key):
                 paired_channels[key].append(patch)
             else:adjustments[key].append(patch)
         print(json.dumps(summary, ensure_ascii=False),flush=True)
@@ -655,9 +661,13 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     if report_only:
         return
     dest.mkdir(exist_ok=True, parents=True)
-    rail_report=rail_alignment(city,dest/"railways.rls",Crossing,_network)
+    if doubled:
+        rail_report=rail_alignment(city,dest/"railways.rls",Crossing,_network)
+    else:
+        rail_report=[]
+        (dest/"railways.rls").write_bytes(shards.read(city,"railways.rls"))
     pairs=[]
-    for changes,summary in paired_network(city,Crossing,nearby,_network,dest):
+    for changes,summary in paired_network(city,Crossing,nearby,_network,dest) if doubled else ():
         print(json.dumps(summary,ensure_ascii=False),flush=True)
         if summary["short"]:
             raise ValueError("Double deck clearance is not feasible on a branch")
@@ -669,7 +679,8 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     registry = json_at(city/"districts.json")
     from road_rivers import fit_rivers
     import road_approach
-    approach,ends,section=road_approach.fit(city,Crossing,nearby)
+    from road_county import CROSSINGS
+    approach,ends,section=road_approach.fit(city,Crossing,nearby) if owned(CROSSINGS[0][3],CROSSINGS[0][2]) else (None,{},None)
     basins,rivers=fit_rivers(city,registry,adjustments,spans,_network,intervals,ends)
     for name,patch in ends.items():adjustments[name].append(patch)
     print(json.dumps({k:v for k,v in rivers.items() if k not in ("districts","routes")}),flush=True)

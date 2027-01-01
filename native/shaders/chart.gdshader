@@ -6,7 +6,7 @@ uniform bool has_relief=false;
 uniform vec2 center;
 uniform vec2 longitude_grid=vec2(115.,10.);
 uniform vec2 latitude_grid=vec2(21.,8.);
-uniform float west_clip=0.;
+uniform vec4 chart_clip=vec4(0.,0.,1.,1.);
 uniform vec2 extent;
 uniform int mode=0;
 uniform int weather_mode=0;
@@ -95,6 +95,6 @@ void fragment(){
             result=mix(result,mix(weak,strong,smoothstep(.23,.56,radar.b)),.84*smoothstep(.0,.055,radar.b));
         }else result=mix(result,cloud,radar.r*.91);
     }
-    if(any(lessThan(uv,vec2(west_clip,0.)))||any(greaterThan(uv,vec2(1.))))result=vec3(.013,.02,.032);
+    if(any(lessThan(uv,chart_clip.xy))||any(greaterThan(uv,chart_clip.zw)))result=vec3(.013,.02,.032);
     COLOR=vec4(result,1.);
 }

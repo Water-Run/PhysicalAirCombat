@@ -21,6 +21,10 @@ After any change to a runway in airfields.json:
      the estates keep a copy of the blocks they replace, with their height.
   3. Run it with --check. It lists the largest gap of every layer around each
      runway and fails when one is above its limit.
+
+After shore_grades.py --extend, run it with --banks and the earlier
+shore-grades.bin. Roads and houses then follow the raised bank in the same way.
+New sectors of a PAC_AREA bake know no bank at all: name their area with --inside.
 """
 import argparse
 from collections import Counter
@@ -56,11 +60,19 @@ class Change:
         if head != struct.unpack_from("<4s6H", new):
             raise ValueError("The atlases cover different areas")
         _, west, south, nx, ny, _, _ = head
+        # New bank nodes move the surface on an unchanged atlas too.
+        moved = set()
+        if banks[0] and banks[1]:
+            rows = np.setxor1d(banks[0].rows, banks[1].rows)["id"].astype(int)
+            y, x = np.divmod(rows, banks[0].nx*banks[0].r+1)
+            r = banks[0].r
+            moved = {(int(j), int(i)) for dy in (0, 1) for dx in (0, 1)
+                     for j, i in np.unique(np.column_stack((banks[0].south+(y-dy)//r, banks[0].west+(x-dx)//r)), axis=0)}
         for k in range(nx*ny):
             a, b = (raw[slice(*struct.unpack_from("<II", raw, 16+4*k))] for raw in (old, new))
-            if a != b:
-                lat, lon = south+k//nx, west+k % nx
-                self.pages[lat, lon] = self.read(after, lat, lon, banks[1])-self.read(before, lat, lon, banks[0])
+            lat, lon = south+k//nx, west+k % nx
+            if a != b or (lat, lon) in moved:
+                self.pages[lat, lon] = self.read(before, lat, lon, banks[0]), self.read(after, lat, lon, banks[1])
 
     @staticmethod
     def read(path, lat, lon, banks):
@@ -77,9 +89,9 @@ class Change:
 
     def boxes(self):
         """South, west, north and east of the changed ground in each page."""
-        for (lat, lon), d in self.pages.items():
-            y, x = np.nonzero(d)
-            n = len(d)-1
+        for (lat, lon), (old, new) in self.pages.items():
+            y, x = np.nonzero(new-old)
+            n = len(old)-1
             if len(y):
                 yield lat+(y.min()-1)/n, lon+(x.min()-1)/n, lat+(y.max()+1)/n, lon+(x.max()+1)/n
 
@@ -87,13 +99,14 @@ class Change:
         lat, lon = np.atleast_1d(np.asarray(lat, float)), np.atleast_1d(np.asarray(lon, float))
         out = np.zeros(len(lat))
         row, column = np.floor(lat).astype(int), np.floor(lon).astype(int)
-        for (south, west), d in self.pages.items():
+        for (south, west), (old, new) in self.pages.items():
             s = np.flatnonzero((row == south) & (column == west))
-            n = len(d)-1
+            n = len(old)-1
             x, z = (lon[s]-west)*n, (lat[s]-south)*n
             i, j = np.minimum(x.astype(int), n-1), np.minimum(z.astype(int), n-1)
             a, b = x-i, z-j
-            out[s] = (1-b)*((1-a)*d[j, i]+a*d[j, i+1])+b*((1-a)*d[j+1, i]+a*d[j+1, i+1])
+            # Nothing stands on the sea floor: below the sea the ground counts as 0.
+            out[s] = np.subtract(*(np.maximum(0., (1-b)*((1-a)*d[j, i]+a*d[j, i+1])+b*((1-a)*d[j+1, i]+a*d[j+1, i+1])) for d in (new, old)))
         return out
 
 
@@ -112,6 +125,9 @@ class Banks:
         s = (i >= 0) & (i <= self.r) & (j >= 0) & (j <= self.r)
         h[j[s], i[s]] = self.rows["after"][s]
 
+    def pick(self, use):
+        self.rows, self.y, self.x = self.rows[use], self.y[use], self.x[use]
+
     def renewed(self):
         """The same table on the installed atlas. A node that is dry there needs no bank."""
         base = np.zeros(len(self.rows), int)
@@ -123,6 +139,25 @@ class Banks:
         rows["before"] = np.minimum(base, 0)
         rows = rows[base <= 0]
         return struct.pack("<4s5HI", *self.head[:6], len(rows))+rows.tobytes()
+
+
+class Split:
+    """One change inside an area and another one around it."""
+    def __init__(self, area, inner, outer):
+        self.area, self.inner, self.outer = area, inner, outer
+        self.pages = {**outer.pages, **inner.pages}
+
+    def boxes(self):
+        yield from self.outer.boxes()
+        yield from self.inner.boxes()
+
+    def __call__(self, lat, lon):
+        lat, lon = np.atleast_1d(np.asarray(lat, float)), np.atleast_1d(np.asarray(lon, float))
+        west, south, east, north = self.area
+        out = self.outer(lat, lon)
+        s = np.flatnonzero((lon > west) & (lon < east) & (lat > south) & (lat < north))
+        out[s] = self.inner(lat[s], lon[s])
+        return out
 
 
 class Ground:
@@ -141,6 +176,11 @@ class Ground:
 
     def __call__(self, lat, lon):
         """Height, and whether the cell touches the original sea."""
+        out, coast = self.bed(lat, lon)
+        return np.maximum(0., out), coast
+
+    def bed(self, lat, lon):
+        """The same without the cut at sea level. Below -0.5 m it is drawn as sea."""
         lat, lon = np.atleast_1d(np.asarray(lat, float)), np.atleast_1d(np.asarray(lon, float))
         out, coast = np.zeros(len(lat)), np.zeros(len(lat), bool)
         row, column = np.floor(lat).astype(int), np.floor(lon).astype(int)
@@ -153,7 +193,7 @@ class Ground:
             a, b = x-i, z-j
             out[s] = (1-b)*((1-a)*h[j, i]+a*h[j, i+1])+b*((1-a)*h[j+1, i]+a*h[j+1, i+1])
             coast[s] = sea[j, i] | sea[j, i+1] | sea[j+1, i] | sea[j+1, i+1]
-        return np.maximum(0., out), coast
+        return out, coast
 
 
 class Seat:
@@ -665,14 +705,16 @@ def touches(r, boxes):
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--before", type=Path, help="the atlas the city was fitted to")
+    cli.add_argument("--banks", type=Path, help="the shore-grades.bin the city was fitted to, after shore_grades.py --extend")
+    cli.add_argument("--inside", type=float, nargs=4, metavar=("WEST", "SOUTH", "EAST", "NORTH"), help="with --banks: districts centred in this area were baked before any bank was laid, so every node there is new to them")
     cli.add_argument("--check", action="store_true", help="only measure the gaps around the runways")
     cli.add_argument("--runways", nargs="*", default=(), metavar="ID")
     cli.add_argument("--reseat", nargs="+", default=(), metavar="ID", help="close the gaps that --check finds around these runways, without an older atlas")
     cli.add_argument("--refit", action="store_true", help="accept landmarks on changed ground: landmarks.py runs after this")
     cli.add_argument("--city", type=Path, default=CITY)
     args = cli.parse_args()
-    if args.check+bool(args.before)+bool(args.reseat) != 1:
-        cli.error("give one of --before, --reseat and --check")
+    if args.check+bool(args.before or args.banks)+bool(args.reseat) != 1:
+        cli.error("give one of --before, --banks, --reseat and --check")
     if args.check:
         faults = check(args.city, args.runways)
         print("\n".join(faults) or "Everything is seated")
@@ -696,22 +738,31 @@ def main():
             portals(args.city)
         return print(json.dumps(dict(count)))
     renewed = banks.renewed()
-    change = Change(args.before, ATLAS, (banks, Banks(renewed)))
-    boxes = list(change.boxes())
-    if not boxes:
+    earlier = Banks(args.banks.read_bytes()) if args.banks else banks
+    whole = change = inner = Change(args.before or ATLAS, ATLAS, (earlier, Banks(renewed)))
+    west, south, east, north = args.inside or (0., 0., 0., 0.)
+    if args.inside:
+        # A node on the edge also carries the ground of the cell inside it.
+        lat, lon = earlier.south+earlier.y/earlier.r, earlier.west+earlier.x/earlier.r
+        earlier.pick((lon < west-1e-9) | (lon > east+1e-9) | (lat < south-1e-9) | (lat > north+1e-9))
+        inner = Change(ATLAS, ATLAS, (earlier, Banks(renewed)))
+        whole = Split(args.inside, inner, change)
+    if not list(whole.boxes()):
         return print("The ground did not change")
-    if fitted(args.city, change, Banks(renewed)):
+    if fitted(args.city, whole, Banks(renewed)):
         raise SystemExit("The city already stands on this ground")
     index = json.loads((args.city/"landmarks.json").read_text("utf8"))["sites"]
-    ring = [(s, change(s["lat"]+s["radius"]*b/110790., s["lon"]+s["radius"]*a/96000.)[0]) for s in index for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
+    ring = [(s, abs(whole(s["lat"]+s["radius"]*b/110790., s["lon"]+s["radius"]*a/96000.)[0])) for s in index for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
     if any(d for _, d in ring) and not args.refit:
         raise SystemExit(f"These landmarks need landmarks.py afterwards, add --refit: {sorted({s['key'] for s, d in ring if d})}")
-    seat = Seat(change, Ground(args.city, Banks(renewed)))
+    ground = Ground(args.city, Banks(renewed))
+    seat, fresh = Seat(change, ground), Seat(inner, ground)
     for r in json.loads((args.city/"districts.json").read_text("utf8")):
-        if touches(r, boxes):
-            district(args.city, r["key"], seat, count, before, after)
-    railways(args.city, change, count)
-    lamps(args.city, change, count, before.finish(), after.finish())
+        own = fresh if west < r["lon"] < east and south < r["lat"] < north else seat
+        if touches(r, own.boxes):
+            district(args.city, r["key"], own, count, before, after)
+    railways(args.city, whole, count)
+    lamps(args.city, whole, count, before.finish(), after.finish())
     if count["span ends"]:
         metro_batches.rebuild_far()
     if count["tunnel mouths"]:

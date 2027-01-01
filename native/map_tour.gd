@@ -135,7 +135,7 @@ func advance(dt:float)->void:
     var eye:GEO=scene.tracked
     eye.set_origin(point)
     var moved:=eye.geo(motion*step,false)
-    point[0]=clampf(moved[0],GEO.south+.0001,GEO.north-.0001)
+    point[0]=clampf(moved[0],GEO.chart_south+.0001,GEO.chart_north-.0001)
     point[1]=clampf(moved[1],GEO.chart_west+.0001,GEO.east-.0001)
     height=maxf(0.,scene.ground.provider.elevation(point[0],point[1]))
     point[2]=clampf(moved[2],height+3.,24000.)

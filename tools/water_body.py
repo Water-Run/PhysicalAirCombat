@@ -38,17 +38,23 @@ from scipy import sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 
+import strait_pages
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT/"data/terrain/waters.bin"
-WEST, NORTH, NX, NY, N = 113, 29, 12, 8, 512
+WEST, NORTH, NX, NY, N = strait_pages.WEST, strait_pages.NORTH, strait_pages.WIDTH, strait_pages.HEIGHT, 512
 SUB = 12
 W, H = NX*N, NY*N
 DY = 110_800./N
 RUNOFF = .032e-6         # m3/s from one square metre, about 1.0 m a year
 RUNOFF_TAIWAN = .055e-6
-# Water that enters the map from outside, m3/s: long-term means of the
-# West and North rivers at the head of the Pearl delta.
-INFLOW = [(23.10, 113.02, 7000.), (23.20, 113.05, 1400.)]
+# Water that enters the map from outside, m3/s. Rounded long-term means, scaled
+# from the next gauge downstream by the basin above the edge: estimates.
+INFLOW = {
+    "Hongshui": (23.72, 109.03, 2050.), "Yu": (22.68, 109.03, 1350.),
+    "Long": (24.50, 109.03, 130.), "Duliu": (25.80, 109.03, 200.),
+    "Qingshui": (26.78, 109.03, 300.),
+    "Yangtze at Shashi": (29.97, 112.25, 12_000.), "Yangtze below Hankou": (29.97, 115.37, 22_500.)}
 SPEED, DEPTH, REACH = 4., 6000., 20_000.
 SHELF = 15_000.          # how far off the coast the river water is followed
 MIXING = 150.            # m2/s, along a channel
@@ -371,6 +377,19 @@ def solve(matrix, right, parts):
     return out
 
 
+def among_water(value, water, size=5):
+    """Mean of a cell value over the water near by. Land does not dilute it."""
+    weight = nd.uniform_filter(water.astype(np.float32), size)
+    total = nd.uniform_filter(np.where(water, value, 0.).astype(np.float32), size)
+    return np.where(water, total/np.maximum(weight, 1e-6), 0.)
+
+
+def open_sea(sea):
+    """Sea at least three cells wide, with its ragged shore. A creek is not."""
+    block = np.ones((3, 3), bool)
+    return sea & nd.binary_dilation(nd.binary_opening(sea, block), block)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--cache", type=Path, required=True)
@@ -405,12 +424,19 @@ def main():
     rise, run = np.gradient(ground)
     slope = nd.uniform_filter(np.hypot(rise/DY, run/dx), 5)
     load = gain*(np.clip(slope/HILLS, PLAIN, 1.)*np.where(taiwan & (slope > HILLS), TAIWAN, 1.)).ravel()
-    for a, o, q in INFLOW:
+    for name, (a, o, q) in INFLOW.items():
+        # The widest water on a strip along the edge, 15 km either way.
         j, i = int((NORTH-a)*N), int((o-WEST)*N)
-        window = share[j-60:j+61, max(0, i-60):i+61]
-        dj, di = np.unravel_index(np.argmax(nd.uniform_filter(window, 3)), window.shape)
-        gain[(j-60+dj)*W+max(0, i-60)+di] += q
-        load[(j-60+dj)*W+max(0, i-60)+di] += q
+        top, left = max(0, j-(70 if i < 70 else 12)), max(0, i-(12 if i < 70 else 70))
+        window = share[top:j+(71 if i < 70 else 13), left:i+(13 if i < 70 else 71)]
+        open_ = nd.uniform_filter(window, 3)
+        if open_.max() < .1:
+            # A gorge too narrow for the map still has the lowest ground.
+            open_ = -height[top:j+(71 if i < 70 else 13), left:i+(13 if i < 70 else 71)].astype(float)
+        dj, di = np.unravel_index(np.argmax(open_), window.shape)
+        say("inflow", name, round(NORTH-(top+dj)/N, 3), round(WEST+(left+di)/N, 3), round(float(window[dj, di]), 2))
+        gain[(top+dj)*W+left+di] += q
+        load[(top+dj)*W+left+di] += q
     flux, mud = gain.copy().tolist(), load.copy().tolist()
     give = receiver.tolist()
     for k in reversed(order.tolist()):
@@ -546,10 +572,16 @@ def main():
     pace = np.hypot(speed_e, speed_n)
     limit = np.minimum(1., 3.5/np.maximum(pace, 1e-9))
     speed_e, speed_n, pace = speed_e*limit, speed_n*limit, pace*limit
-    idle = np.zeros(H*W, bool)
-    idle[cells] = (pace < IDLE) & (wet > .25) & (inland.ravel()[cells] > .1)
-    depth = np.where(idle.reshape(H, W), np.maximum(depth, POND), depth)
-    say("standing water", int(idle.sum()), "cells")
+    # A narrow pond or ditch stands as deep as a wide one. Only moving water
+    # takes its depth from the discharge. The survey calls one cell of a tidal
+    # creek sea and the next one river, so both measures are shares of the
+    # water around and not a choice for each cell.
+    idle = np.zeros(H*W, np.float32)
+    idle[cells] = np.clip(2.-pace/IDLE, 0., 1.)
+    broad = open_sea(sea)
+    still = among_water(idle.reshape(H, W), domain)*(1.-among_water(broad, domain | sea))
+    depth = np.where(domain, depth+still*np.maximum(0., POND-depth), depth)
+    say("standing water", int((still > .5).sum()), "cells")
     say("speed m/s median, p95, max", np.round(np.percentile(pace, [50, 95, 100]), 3))
 
     # Upwind advection with mixing. Rows balance what a cell gains and loses.
@@ -587,7 +619,9 @@ def main():
     # while a pond or a dock stays as small as it is.
     room = nd.maximum_filter(np.where(domain | sea, reach, 0.), 21)
     room[spread] = room[near[0][spread], near[1][spread]]
-    planes[5] = np.maximum(planes[5], .12*np.exp(-depth/4.)*(sea | (planes[4] < .5)))
+    stirred = among_water(broad | (planes[4] < .5), domain | sea)
+    stirred[spread] = stirred[near[0][spread], near[1][spread]]
+    planes[5] = np.maximum(planes[5], .12*np.exp(-depth/4.)*stirred)
     dry = (far >= 7)
     depth[dry], room[dry] = 0., 0.
     code = np.empty((7, H, W), np.uint8)

@@ -25,7 +25,7 @@ def merge(a,b):
     sums=np.cumsum(increments,dtype=np.int32)
     ends=np.flatnonzero(np.diff(sorted_edges,append=-1))
     levels=sums[ends]
-    if levels[-1] or np.any(levels<0) or np.any(levels>2):
+    if len(levels) and (levels[-1]) or np.any(levels<0) or np.any(levels>2):
         raise ValueError("Corrupt wet intervals")
     endpoints=sorted_edges[ends[np.diff(levels>0,prepend=False)]]
     if len(endpoints)%2 or np.any(endpoints[::2]//(W+1)!=endpoints[1::2]//(W+1)):

@@ -15,8 +15,8 @@ import re
 import osmium
 import shapely as sp
 
-from map_edges import PROVINCES,WEST
-from strait_pages import ROOT,CITY,EAST,NORTH,SOUTH,verify_source
+from map_edges import PROVINCES,WEST,SOUTH,EAST,NORTH
+from strait_pages import ROOT,CITY,verify_source
 
 LANGS=("en","fr","de","es","ru","ja","ko","zh-Hans","zh-Hant")
 BAD=re.compile(r"^(?:无名|無名|未命名|未定名|不明|Unnamed|Unknown|[._\d\-\s]+$|[A-Z]\d{1,4}$)",re.I)

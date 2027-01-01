@@ -26,12 +26,12 @@ def build(update):
         manifest.write_text(record,"ascii",newline="\n")
     if manifest.read_text("ascii")!=record:
         raise ValueError("Unexpected source revision")
-    # Use the existing, verified WorldCover components up to the
-    # northern edge of the same three-degree source sheets.
+    # The same connected sea as south of the edge, followed across the
+    # sheets on the other side.
     south,north=coast.SOUTH,coast.NORTH
     try:
         coast.SOUTH,coast.NORTH=north,north+1
-        water=coast.sample(bt.CACHE)
+        water=coast.sample(bt.CACHE,update,coast.sheets_between(south,north+1),bt.DEST/"approach-cover.sha256")
     finally:
         coast.SOUTH,coast.NORTH=south,north
     num=len(sources)

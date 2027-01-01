@@ -28,14 +28,17 @@ import metro_source
 import municipal
 import strait_municipal as original
 from civic_geometry import scales
-from strait_pages import CITY, ROOT, SOUTH, EAST, NORTH, verify_source
-from map_edges import WEST, PROVINCES
+import strait_pages
+from strait_pages import CITY, ROOT, verify_source
+from map_edges import AREA, CHART, EXTRACTS, PROVINCES
+
+WEST, SOUTH, EAST, NORTH = CHART
 
 CACHE = ROOT/"local/cache"
 STAGE = ROOT/"local/bake/outer"
 OUT = STAGE/"districts"
 ORIGINAL = ("fujian","taiwan")
-NEIGHBOURS = PROVINCES[2:]
+NEIGHBOURS = tuple(k for k in PROVINCES if k not in ORIGINAL)
 REGIONS = ORIGINAL+NEIGHBOURS
 SUFFIXES = ("blocks","walls","sfc","json")
 
@@ -53,7 +56,13 @@ def extract(names):
         pbf=extract_path(name)
         verify_source(pbf)
         metro_source.extract(pbf,folder=public(name).parent,
-            bounds=(WEST-.003,SOUTH-.003,EAST+.003,NORTH+.003),fuzhou=False)
+            bounds=(strait_pages.WEST-.003,strait_pages.SOUTH-.003,strait_pages.EAST+.003,strait_pages.NORTH+.003),
+            fuzhou=False)
+
+
+def ground():
+    """What the county bakes of the first map own. New sectors never overlap it."""
+    return sp.Polygon() if AREA else original.coverage()
 
 
 def sector(i,j):
@@ -83,7 +92,7 @@ def partition(names,west_only=False):
     files=OrderedDict()
     owners=defaultdict(set)
     selected=set()
-    covered=original.coverage()
+    covered=ground()
     sp.prepare(covered)
     targets={}
     # -1 is the clipped southern edge. The original row 0 starts at 21.1°.
@@ -96,6 +105,12 @@ def partition(names,west_only=False):
         last=min([original.MIN_X,*columns])
     start_row=math.floor((SOUTH-original.SOUTH)/original.DY+1.e-8)
     end_row=math.ceil((NORTH-original.SOUTH)/original.DY-1.e-8)
+    if AREA:
+        # Whole sectors between the given edges, which follow the lattice.
+        first=max(first,round((AREA[0]-original.WEST)/original.DX-.49))
+        last=min(original.NX,round((AREA[2]-original.WEST)/original.DX))
+        start_row=max(start_row,round((AREA[1]-original.SOUTH)/original.DY-.49))
+        end_row=min(end_row,round((AREA[3]-original.SOUTH)/original.DY+.49))
     for i in range(first,last):
         for j in range(start_row,end_row):
             row,area=sector(i,j)
@@ -159,7 +174,7 @@ def bake(division=0,total=1):
     OUT.mkdir(parents=True,exist_ok=True)
     municipal.STAGE=STAGE
     city.OUTPUT=OUT
-    covered=original.coverage()
+    covered=ground()
     sp.prepare(covered)
     rows=stage()
     for idx in range(division,len(rows),total):
@@ -239,7 +254,7 @@ def install():
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--extract",nargs="+",choices=REGIONS)
+    cli.add_argument("--extract",nargs="+",choices=EXTRACTS)
     cli.add_argument("--partition",nargs="*",choices=NEIGHBOURS)
     cli.add_argument("--bake",action="store_true")
     cli.add_argument("--west-only",action="store_true",help="Add western columns to the 115E regional bake")

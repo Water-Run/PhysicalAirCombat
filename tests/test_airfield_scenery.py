@@ -182,7 +182,9 @@ class AirportScenery(unittest.TestCase):
         rows=index["entries"]
         self.assertEqual(len(rows),len({r["key"] for r in rows}))
         self.assertEqual(Counter(r["source_type"] for r in rows),{
-            "small_airport":47,"medium_airport":32,"large_airport":15,"closed":19,
+            "small_airport":59,"medium_airport":37,"large_airport":18,"closed":21,
+            # Strips that no register lists. They are drawn on the public map.
+            "map":3,
             # Two army strips are listed as heliports. They are in the book because they have a scene.
             "heliport":2})
         self.assertTrue(all(r["scene_id"] for r in rows if r["source_type"]=="heliport"))

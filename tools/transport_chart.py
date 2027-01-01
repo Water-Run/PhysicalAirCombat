@@ -13,8 +13,8 @@ import struct
 import osmium
 import shapely as sp
 from transport_source import project, chart_line, write_chart
-from strait_pages import CITY, ROOT, EAST, SOUTH, NORTH, verify_source
-from map_edges import WEST
+from strait_pages import CITY, ROOT, verify_source
+from map_edges import WEST,SOUTH,EAST,NORTH
 
 RANK = {"city":0,"town":1,"island":1,"district":2,"suburb":2,
         "quarter":3,"village":3,"hamlet":4,"neighbourhood":4,"locality":4,"islet":4}

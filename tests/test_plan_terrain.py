@@ -24,8 +24,9 @@ class TerrainPlanTests(unittest.TestCase):
         cls.chunks = {c["base_path"]: c for c in cls.plan["chunks_1deg"]}
 
     def test_directory_split_and_width_transition(self):
-        self.assertEqual(self.plan["directories_10deg"], ["e110n20", "e120n20"])
-        self.assertIn((self.width,self.height), ((10,8),(12,8)))
+        b = self.bounds
+        tens = {f"e{x//10*10}n{y//10*10}" for x in range(b["west"], b["east"]) for y in range(b["south"], b["north"])}
+        self.assertEqual(self.plan["directories_10deg"], sorted(tens))
         self.assertEqual(len(self.chunks), self.width*self.height)
         self.assertIn("e110n20/e119n22", self.chunks)
         south = self.chunks["e120n20/e120n21"]

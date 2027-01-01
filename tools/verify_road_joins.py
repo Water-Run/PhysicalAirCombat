@@ -14,6 +14,7 @@ import zlib
 import numpy as np
 import street_pages
 
+import outer_municipal as towns
 from road_furniture import Reservations
 from road_network import ELEVATED, FORMAT, START, SPOOLS
 from road_surface import heights
@@ -68,7 +69,7 @@ def checks(records):
     if len(pairs)!=seams["bridge_seams"]+seams["flat_seams"]:
         raise ValueError(f"Recovered {len(pairs)} of {seams} transitions")
     xy=np.asarray([row["xy"] for a,b,c,d in pairs for row in (b,d)])
-    active=Reservations().available(xy).reshape(-1,2)
+    active=Reservations([towns.public(name) for name in towns.REGIONS]).available(xy).reshape(-1,2)
     grade=heights(xy[::2,2:])
     pending=defaultdict(list)
     report=Counter()

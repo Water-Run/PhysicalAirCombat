@@ -9,8 +9,8 @@ from pathlib import Path
 
 import osmium
 from transport_chart import chart_sources
-from strait_pages import CITY, EAST, SOUTH, NORTH, verify_source
-from map_edges import WEST
+from strait_pages import CITY, verify_source
+from map_edges import WEST,SOUTH,EAST,NORTH
 
 LANGS = ["en", "fr", "de", "es", "ru", "ja", "ko", "zh-Hans", "zh-Hant"]
 

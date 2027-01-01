@@ -34,6 +34,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import city
+import city_regrade
 import road_lamps
 import street_pages
 from road_corridors import CITY, GRID, SX, SZ, offsets
@@ -154,6 +155,15 @@ class Page:
 def pages(path):
     for head, body in street_pages.pages(path.read_bytes()):
         yield Page(head, body)
+
+
+MATCH = 1., 1., 1., .03
+
+
+def storey(top, ground):
+    """Height that tells two roads on one point apart. Two districts can hold
+    another ground below the same road, native/shaders/road.gdshader puts it there."""
+    return np.where(top-ground < .94, 0., top)
 
 
 def rural(xy, city_folder):
@@ -279,6 +289,10 @@ def widen(book, key, net, city_folder, border=None):
             if use.any():
                 room[i] = max(0., across[use].min()-1.-width[i]*.5)
                 grow[i] = min(grow[i], room[i])
+    hill = hillside(city_folder, meta, tops, start, end, side0, side1, width, np.where(known, grow, 0.))
+    stats["decks held back by a slope"] = int((hill < grow).sum())
+    room = np.minimum(room, hill)
+    grow = np.minimum(grow, room)
     gap, pair = neighbours(middle, axis, width, raised, tops[:, 0, 1])
     both = np.isfinite(gap)
     spare = gap[both]-1.
@@ -292,12 +306,14 @@ def widen(book, key, net, city_folder, border=None):
     new = np.round(width+2.*grow, 1)
     new = np.where(known, new, width)
     level = axis, tops[:, 0, 1], tops[:, 2, 1]
-    both_ends = np.column_stack([np.concatenate([start, end])*scale+delta, np.concatenate(level[1:])])
-    cap = np.full(2*len(new), np.inf)
+    both_ends = np.column_stack([np.concatenate([start, end])*scale+delta, np.concatenate([storey(tops[:, c, 1], tops[:, c, 9]) for c in (0, 2)])])
+    cap, hold = np.full(2*len(new), np.inf), 0.
     if border is not None and len(border):
-        d, i = cKDTree(border[:, :3]).query(both_ends, distance_upper_bound=.15)
-        cap[np.isfinite(d)] = border[i[np.isfinite(d)], 3]
-    ends = taper(new, start, end, *level, span, tier, width+2.*room, cap=cap)
+        # Two roads can end on one point. The width they had tells them apart.
+        d, i = cKDTree(border[:, :4]*MATCH).query(np.column_stack([both_ends, np.tile(width, 2)])*MATCH, distance_upper_bound=.15)
+        cap[np.isfinite(d)] = border[i[np.isfinite(d)], 4]
+        hold = np.where(np.isfinite(d), border[np.minimum(i, len(border)-1), 5], 0.)
+    ends = taper(new, start, end, *level, span, tier, width+2.*room, cap=cap, hold=hold)
     ends[~known] = width[~known, None]
     for label, widths in (("before", np.repeat(width[:, None], 2, 1)), ("after", ends)):
         stats["bridge ends with a step "+label], stats["of them in the edge of the road "+label] = steps(widths, start, end, *level, raised, known)[:2]
@@ -345,7 +361,43 @@ def widen(book, key, net, city_folder, border=None):
         p.q = np.concatenate([top, q[n:], added]).astype("<f4")
     book["stats"] = dict(stats)
     return batch, dict(start=start, end=end, side0=side0, side1=side1, axis=axis, grow=grow, width=width, new=new, corner=tops[:, :, :3], page=page,
-                       tier=tier, ends=np.column_stack([both_ends, ends.T.ravel()])[np.tile(known, 2)])
+                       tier=tier, ends=np.column_stack([both_ends, ends.T.ravel(), np.tile(width, 2)])[np.tile(known, 2)])
+
+
+def hillside(city_folder, meta, tops, start, end, side0, side1, width, grow, clear=.9, step=.25):
+    """Growth on each side that keeps the edge of a deck out of a slope beside it.
+
+    The edge moves out level. Close to the ground, below `clear`, a deck is
+    landing and its edge may run into the bank.
+    """
+    ground = city_regrade.Ground(city_folder)
+    (lat, lon), (east, north) = meta["origin"], meta["scale"]
+    room = np.full(len(grow), np.inf)
+    rows = np.flatnonzero((grow > 0.) & (np.max(tops[:, :, 1]-tops[:, :, 9], axis=1) > .05))
+
+    def height(points, level):
+        return level-ground(lat-points[:, 1]/north, lon+points[:, 0]/east)[0]
+
+    for t in (0., .25, .5, .75, 1.):
+        i = rows
+        centre = start[i]*(1.-t)+end[i]*t
+        # Corners 0 and 3 lie on one side, 1 and 2 on the other.
+        levels = [tops[i, a, 1]*(1.-t)+tops[i, b, 1]*t for a, b in ((0, 3), (1, 2))]
+        high = height(centre, (levels[0]+levels[1])*.5) > clear
+        side = side0[i]*(1.-t)+side1[i]*t
+        for sign, level in ((-1., levels[0]), (1., levels[1])):
+            j = np.flatnonzero(high)
+            out = 0.
+            while len(j):
+                out += step
+                j = j[out-step < grow[i[j]]]
+                if not len(j):
+                    break
+                edge = centre[j]+sign*side[j]*(width[i[j]]*.5+out)[:, None]
+                met = height(edge, level[j]) < .02
+                room[i[j[met]]] = np.minimum(room[i[j[met]]], out-step)
+                j = j[~met]
+    return room
 
 
 def wall_points(city_folder, key):
@@ -441,14 +493,15 @@ def through(pairs, turn, width, tier):
     return pairs[main], pairs[~main]
 
 
-def taper(width, start, end, axis, low, high, span, tier, most, rate=.1, cap=np.inf):
+def taper(width, start, end, axis, low, high, span, tier, most, rate=.1, cap=np.inf, hold=0.):
     """Widths at both ends of each quad, so that roads that continue meet at one width.
 
     The wider one narrows by a metre in ten, a taper of 1:20 on each side. At a
     fork the main branch starts as wide as the road before it and narrows
     beyond the fork, so that no edge of the pavement ends in a step. `most` is
     the width that the walls next to a quad leave, and `cap` a limit at each
-    end from outside.
+    end from outside. `hold` is the width of a road beyond the border that
+    stays as it is: a narrower one here widens towards it.
     """
     n = len(width)
     pairs, turn = joints(start, end, axis, low, high)
@@ -482,6 +535,14 @@ def taper(width, start, end, axis, low, high, span, tier, most, rate=.1, cap=np.
         if np.array_equal(before, flat):
             break
     flat[pairs] = flat[pairs].min(1)[:, None]
+    if np.any(hold):
+        for _ in range(200):
+            before = flat.copy()
+            flat = np.maximum(np.maximum(flat, hold), flat[other]-limit)
+            flat[pairs] = flat[pairs].max(1)[:, None]
+            if np.array_equal(before, flat):
+                break
+        flat = np.where(np.asarray(hold) > 0., hold, flat)
     return flat.reshape(2, n).T
 
 
@@ -610,7 +671,7 @@ def volumes(city_folder, output, key, road):
     n = struct.unpack_from("<I", raw, 4)[0]
     rows = np.frombuffer(raw, "<f4", n*25, 8).reshape(n, 25).astype(float)
     p = rows[:, :24].reshape(n, 2, 4, 3)
-    found = np.array([corner.get((np.round(a, 2).tobytes(), np.round(b, 2).tobytes()), -1) for a, b in zip(p[:, 0, 0], p[:, 1, 1])])
+    found = np.array([corner.get((np.round(a, 2).tobytes(), np.round(b, 2).tobytes()), -1) for a, b in zip(p[:, 0, 0], p[:, 1, 1])], dtype=int)
     use = np.flatnonzero(found >= 0)
     j = found[use]
     for k, side in enumerate((road["side0"], road["side1"])):
@@ -672,17 +733,42 @@ def district(job):
     return key, {**book["stats"], **solid, "width before and after": wide}, road["ends"]
 
 
-def shared(found, rim=.15):
-    """Per district, the ends that another district also has, with the narrower width."""
+def shared(found, rim=.15, fixed=()):
+    """Per district, the ends that another district also has: place, width before,
+    the narrower of the new widths, and the width itself where the other district
+    is fixed. Rows of `found` hold the place, the new width and the one before."""
     keys = [k for k, e in found.items() if e is not None]
     at = np.concatenate([found[k] for k in keys])
     owner = np.repeat(np.arange(len(keys)), [len(found[k]) for k in keys])
     pairs = cKDTree(at[:, :3]).query_pairs(rim, output_type="ndarray")
     pairs = pairs[owner[pairs[:, 0]] != owner[pairs[:, 1]]]
     both = np.concatenate([pairs, pairs[:, ::-1]])
+    # Where several roads end on the point, the one of the same width goes on.
+    far = np.abs(at[both[:, 0], 4]-at[both[:, 1], 4])
+    both = both[np.lexsort((far, both[:, 0]))]
+    both = both[np.unique(both[:, 0], return_index=True)[1]]
     gap = np.abs(at[pairs[:, 0], 3]-at[pairs[:, 1], 3])
-    rows = np.column_stack([at[both[:, 0], :3], at[both, 3].min(1)])
+    still = np.array([k in fixed for k in keys])[owner[both[:, 1]]]
+    rows = np.column_stack([at[both[:, 0]][:, [0, 1, 2, 4]], at[both, 3].min(1), np.where(still, at[both[:, 1], 3], 0.)])
     return {k: rows[owner[both[:, 0]] == i] for i, k in enumerate(keys)}, gap
+
+
+def standing(job):
+    """Ends and widths of the roads of a district that is not widened now."""
+    key, folder = job
+    meta = json.loads((folder/(key+".json")).read_text("utf8"))
+    lat, lon = meta["origin"]
+    delta, scale = offsets(lon, lat, *meta["scale"])
+    tops = [p.q[:p.top, :, :3].astype(float) for p in pages(folder/(key+".roads"))]
+    if not tops:
+        return key, None
+    q = np.concatenate(tops)
+    left, right = (np.concatenate([q[:, a], q[:, b]]) for a, b in ((0, 3), (1, 2)))
+    middle = (left+right)*.5
+    width = np.hypot(*(left-right)[:, ::2].T)
+    ground = np.concatenate([p.q[:p.top, :, 9].astype(float) for p in pages(folder/(key+".roads"))])
+    low = np.concatenate([ground[:, [0, 1]].mean(1), ground[:, [3, 2]].mean(1)])
+    return key, np.column_stack([middle[:, ::2]*scale+delta, storey(middle[:, 1], low), width, width])
 
 
 def main():
@@ -696,13 +782,18 @@ def main():
     args = cli.parse_args()
     if args.output.resolve() == args.city.resolve():
         cli.error("--output must be a copy, a district cannot be widened twice")
-    records = [r for r in json.loads((args.city/"districts.json").read_text("utf8")) if not args.keys or r["key"] in args.keys]
+    registry = json.loads((args.city/"districts.json").read_text("utf8"))
+    records = [r for r in registry if not args.keys or r["key"] in args.keys]
     if args.extract:
         gather(args.extract, records, args.work)
     keys = [r["key"] for r in records]
     with ProcessPoolExecutor(args.jobs) as pool:
         found = dict(pool.map(survey, [(k, args.work, args.city) for k in keys]))
-        border, gap = shared(found)
+        # Roads that go on into a district left as it is narrow to its width.
+        beside = [r["key"] for r in registry if r["key"] not in keys and any(
+            abs(r["lon"]-o["lon"]) < (r["width"]+o["width"])/180_000.+.02 and abs(r["lat"]-o["lat"]) < (r["height"]+o["height"])/220_000.+.02 for o in records)]
+        found.update(pool.map(standing, [(k, args.city) for k in beside]))
+        border, gap = shared(found, fixed=set(beside))
         print("border ends", len(gap), "apart by more than 0.5 m before", int((gap > .5).sum()), flush=True)
         keys = [k for k in keys if found[k] is not None]
         book = {}

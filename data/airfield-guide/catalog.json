@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "scope": "东经 113.75° 至 125°、北纬 21° 至 29°。公开机场名录中的大、中、小型机场记录及非直升机类停用记录。包含历史、专用和轻型航空活动场地。名称供检索，收录与现时开放状态分别核对。",
+  "scope": "东经 112° 至 125°、北纬 21° 至 29°。公开机场名录中的大、中、小型机场记录及非直升机类停用记录。公开名录没有而公开地图有名称的场址也收入。包含历史、专用和轻型航空活动场地。名称供检索，收录与现时开放状态分别核对。",
   "source": "https://ourairports.com/data/",
   "source_sha256": "dec57df9a642069587ceaee73da3db098f5c0b30dbe267453b1cd54fd8d03344",
   "entries": [
@@ -2271,6 +2271,512 @@
         "https://ourairports.com/data/"
       ],
       "source_type": "heliport"
+    },
+    {
+      "key": "oa-27194",
+      "name": "广州白云国际机场",
+      "local_name": "广州白云国际机场",
+      "english_name": "Guangzhou Baiyun International Airport",
+      "aliases": [
+        "ZGGG",
+        "CAN",
+        "白云机场",
+        "广州机场",
+        "廣州白雲國際機場"
+      ],
+      "region": "广东 · 广州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGGG",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E5%B9%BF%E5%B7%9E%E7%99%BD%E4%BA%91%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+        "https://www.news.cn/local/20251030/c1c669dd36ec4319a6c7e729b944ef1d/c.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-26589",
+      "name": "澳门国际机场",
+      "local_name": "澳門國際機場",
+      "english_name": "Macau International Airport",
+      "aliases": [
+        "VMMC",
+        "MFM",
+        "澳门机场",
+        "氹仔机场",
+        "Aeroporto Internacional de Macau"
+      ],
+      "region": "澳门 · 氹仔",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "VMMC",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E6%BE%B3%E9%96%80%E5%9C%8B%E9%9A%9B%E6%A9%9F%E5%A0%B4",
+        "https://www.macau-airport.com/",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-30593",
+      "name": "珠海金湾机场",
+      "local_name": "珠海金湾机场",
+      "english_name": "Zhuhai Jinwan Airport",
+      "aliases": [
+        "ZGSD",
+        "ZUH",
+        "珠海机场",
+        "珠海三灶机场"
+      ],
+      "region": "广东 · 珠海",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGSD",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E7%8F%A0%E6%B5%B7%E9%87%91%E6%B9%BE%E6%9C%BA%E5%9C%BA",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44139",
+      "name": "佛山沙堤机场",
+      "local_name": "佛山沙堤机场",
+      "english_name": "Foshan Shadi Airport",
+      "aliases": [
+        "ZGFS",
+        "FUO",
+        "佛山机场",
+        "沙堤机场"
+      ],
+      "region": "广东 · 佛山",
+      "category": "军民合用",
+      "status": "客运场景",
+      "scene_id": "ZGFS",
+      "reason": "场景表现民航客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E4%BD%9B%E5%B1%B1%E6%B2%99%E5%A0%A4%E6%A9%9F%E5%A0%B4",
+        "https://finance.sina.cn/2024-12-26/detail-ineauuyt3511083.d.html",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-27195",
+      "name": "长沙黄花国际机场",
+      "local_name": "长沙黄花国际机场",
+      "english_name": "Changsha Huanghua International Airport",
+      "aliases": [
+        "ZGHA",
+        "CSX",
+        "长沙机场",
+        "黄花机场"
+      ],
+      "region": "湖南 · 长沙",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGHA",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E9%95%BF%E6%B2%99%E9%BB%84%E8%8A%B1%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+        "https://cj.sina.com.cn/articles/view/1808752830/6bcf60be001020vei",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "large_airport"
+    },
+    {
+      "key": "oa-31610",
+      "name": "衡阳南岳机场",
+      "local_name": "衡阳南岳机场",
+      "english_name": "Hengyang Nanyue Airport",
+      "aliases": [
+        "ZGHY",
+        "HNY",
+        "衡阳机场",
+        "南岳机场"
+      ],
+      "region": "湖南 · 衡阳",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGHY",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E8%A1%A1%E9%98%B3%E5%8D%97%E5%B2%B3%E6%9C%BA%E5%9C%BA",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-352634",
+      "name": "郴州北湖机场",
+      "local_name": "郴州北湖机场",
+      "english_name": "Chenzhou Beihu Airport",
+      "aliases": [
+        "ZGCZ",
+        "HCZ",
+        "郴州机场",
+        "北湖机场"
+      ],
+      "region": "湖南 · 郴州",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGCZ",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E9%83%B4%E5%B7%9E%E5%8C%97%E6%B9%96%E6%9C%BA%E5%9C%BA",
+        "https://www.openstreetmap.org/way/616265821",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-44157",
+      "name": "韶关丹霞机场",
+      "local_name": "韶关丹霞机场",
+      "english_name": "Shaoguan Danxia Airport",
+      "aliases": [
+        "ZGSG",
+        "HSC",
+        "韶关机场",
+        "桂头机场"
+      ],
+      "region": "广东 · 韶关",
+      "category": "民用",
+      "status": "客运场景",
+      "scene_id": "ZGSG",
+      "reason": "已收录机场客运区。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E9%9F%B6%E5%85%B3%E4%B8%B9%E9%9C%9E%E6%9C%BA%E5%9C%BA",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "medium_airport"
+    },
+    {
+      "key": "oa-351135",
+      "name": "阳江合山机场",
+      "local_name": "阳江合山机场",
+      "english_name": "Yangjiang Heshan Airport",
+      "aliases": [
+        "ZGYJ",
+        "合山机场"
+      ],
+      "region": "广东 · 阳江",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "ZGYJ",
+      "reason": "按公开地图制作的通用航空场地。",
+      "sources": [
+        "https://govt.chinadaily.com.cn/s/201904/10/WS5cae9679498e079e6801d3ac/lianzhou-airport-does-fine-as-planes-take-off-and-land.html",
+        "https://www.openstreetmap.org/way/629052096",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337836",
+      "name": "中山三角机场",
+      "local_name": "中山三角机场",
+      "english_name": "Zhongshan Sanjiao Airport",
+      "aliases": [
+        "三角机场"
+      ],
+      "region": "广东 · 中山",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "XGSJ",
+      "reason": "按公开地图制作的通用航空场地。",
+      "sources": [
+        "https://www.openstreetmap.org/way/1229047365",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-351137",
+      "name": "珠海莲洲通用机场",
+      "local_name": "珠海莲洲通用机场",
+      "english_name": "Zhuhai Lianzhou General Airport",
+      "aliases": [
+        "莲洲机场",
+        "斗门莲洲机场"
+      ],
+      "region": "广东 · 珠海",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "XGLZ",
+      "reason": "按公开地图制作的通用航空场地。",
+      "sources": [
+        "https://regional.chinadaily.com.cn/zhuhai/en/2019-03/18/c_345596.htm",
+        "https://subsites.chinadaily.com.cn/zhuhai/en/2018-12/03/c_301932.htm",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-595941",
+      "name": "株洲芦淞通用机场",
+      "local_name": "株洲芦淞通用机场",
+      "english_name": "Zhuzhou Lusong General Airport",
+      "aliases": [
+        "芦淞机场",
+        "株洲机场"
+      ],
+      "region": "湖南 · 株洲",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "XHLS",
+      "reason": "按公开地图制作的通用航空场地。",
+      "sources": [
+        "https://m.voc.com.cn/rmt/article/15787090.html",
+        "https://www.openstreetmap.org/way/638265717",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "osm-w1207981076",
+      "name": "衡阳大浦通用机场",
+      "local_name": "衡阳大浦通用机场",
+      "english_name": "Hengyang Dapu General Airport",
+      "aliases": [
+        "大浦机场"
+      ],
+      "region": "湖南 · 衡阳",
+      "category": "民用",
+      "status": "通航场景",
+      "scene_id": "XHDP",
+      "reason": "按公开地图制作的通用航空场地。",
+      "sources": [
+        "https://www.openstreetmap.org/way/1207981082"
+      ],
+      "source_type": "map"
+    },
+    {
+      "key": "oa-44137",
+      "name": "岑村机场",
+      "local_name": "岑村机场",
+      "english_name": "Cencun Airfield",
+      "aliases": [
+        "广州东场址",
+        "天河岑村机场"
+      ],
+      "region": "广东 · 广州",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "XGCC",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "sources": [
+        "https://www.openstreetmap.org/way/49214452",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-508920",
+      "name": "三水范湖机场",
+      "local_name": "三水范湖机场",
+      "english_name": "Fanhu Airfield",
+      "aliases": [
+        "范湖机场"
+      ],
+      "region": "广东 · 佛山",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "XGFH",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "sources": [
+        "https://www.openstreetmap.org/way/356956821",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44149",
+      "name": "耒阳机场",
+      "local_name": "耒阳机场",
+      "english_name": "Leiyang Airfield",
+      "aliases": [
+        "耒阳遥田机场"
+      ],
+      "region": "湖南 · 衡阳",
+      "category": "军用",
+      "status": "跑道场景",
+      "scene_id": "XHLY",
+      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "sources": [
+        "https://www.openstreetmap.org/way/50308691",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-35146",
+      "name": "广州白云旧机场",
+      "local_name": "广州白云旧机场",
+      "english_name": "Old Baiyun Airport",
+      "aliases": [
+        "旧白云机场"
+      ],
+      "region": "广东 · 广州",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "2004 年 8 月民航迁往新机场后关闭，原址已改建。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E5%B9%BF%E5%B7%9E%E7%99%BD%E4%BA%91%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-607615",
+      "name": "珠三角枢纽（广州新）机场",
+      "local_name": "珠三角枢纽（广州新）机场",
+      "english_name": "Pearl River Delta Hub Airport",
+      "aliases": [
+        "佛山高明机场"
+      ],
+      "region": "广东 · 佛山",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "2026 年 3 月 25 日在佛山高明区更合镇开工，还没有跑道。",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Foshan_Shadi_Airport",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-524237",
+      "name": "中山港码头水上场址",
+      "local_name": "中山港码头水上场址",
+      "english_name": "Zhongshan Port Seaplane Site",
+      "aliases": [],
+      "region": "广东 · 中山",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "公开名录列有此处，没有查到跑道或水上起降区的可靠资料。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-44133",
+      "name": "长沙大托铺机场",
+      "local_name": "长沙大托铺机场",
+      "english_name": "Changsha Datuopu Airport",
+      "aliases": [
+        "大托铺机场"
+      ],
+      "region": "湖南 · 长沙",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "1957 至 1989 年是长沙的民航机场，1989 年 8 月民航迁往黄花。公开地图标为停用。",
+      "sources": [
+        "https://zh.wikipedia.org/wiki/%E9%95%BF%E6%B2%99%E5%A4%A7%E6%89%98%E9%93%BA%E6%9C%BA%E5%9C%BA",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-611591",
+      "name": "衡阳八甲岭机场",
+      "local_name": "衡阳八甲岭机场",
+      "english_name": "Hengyang Bajialing Airport",
+      "aliases": [
+        "八甲岭机场"
+      ],
+      "region": "湖南 · 衡阳",
+      "category": "历史",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "1929 年 9 月建成，1955 年和 1988 至 1995 年两度办理民航，现已关闭。",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Hengyang_Bajialing_Airport",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "closed"
+    },
+    {
+      "key": "oa-507629",
+      "name": "宁乡场址",
+      "local_name": "宁乡场址",
+      "english_name": "Ningxiang Site",
+      "aliases": [],
+      "region": "湖南 · 长沙",
+      "category": "待核",
+      "status": "待核",
+      "scene_id": "",
+      "reason": "公开地图有跑道位置，没有查到可以引用的名称、标高和历史，暂只列资料。",
+      "sources": [
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "oa-337835",
+      "name": "珠海九洲机场",
+      "local_name": "珠海九洲直升机场",
+      "english_name": "Zhuhai Jiuzhou Heliport",
+      "aliases": [
+        "ZGUH",
+        "九洲机场"
+      ],
+      "region": "广东 · 珠海",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开地图标为直升机场，道面只有约 450 米，不适合固定翼起降，没有做成跑道场景。",
+      "sources": [
+        "https://www.openstreetmap.org/way/172825806",
+        "https://ourairports.com/data/"
+      ],
+      "source_type": "small_airport"
+    },
+    {
+      "key": "osm-w980651246",
+      "name": "桂阳仁义通用机场",
+      "local_name": "桂阳仁义通用机场",
+      "english_name": "Guiyang Renyi General Airport",
+      "aliases": [
+        "仁义机场"
+      ],
+      "region": "湖南 · 郴州",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开地图量得跑道约 480 米，没有查到公布尺寸和启用日期，暂只列资料。",
+      "sources": [
+        "https://www.openstreetmap.org/way/980651246"
+      ],
+      "source_type": "map"
+    },
+    {
+      "key": "osm-w1023823179",
+      "name": "长沙开慧通用机场",
+      "local_name": "长沙开慧通用机场",
+      "english_name": "Changsha Kaihui General Airport",
+      "aliases": [
+        "ZGKH",
+        "开慧机场"
+      ],
+      "region": "湖南 · 长沙",
+      "category": "民用",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开地图上的道面约 200 米，只适合直升机，没有做成跑道场景。",
+      "sources": [
+        "https://www.openstreetmap.org/way/1023823179"
+      ],
+      "source_type": "map"
     }
   ]
 }

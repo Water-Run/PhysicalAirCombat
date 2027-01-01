@@ -6,12 +6,14 @@ const DEG := PI/180.
 const RADIUS := 6371000.
 # ACD1 is stored in full degree cells. The western fringe is needed by the
 # filter when looking west at the published chart boundary.
-# Stored terrain and published chart have the same north, south and east edge.
+# The terrain may also reach past the other edges, for the same reason.
 static var atlas_west:=115.
 static var chart_west:=115.
 static var south:=21.
 static var east:=125.
 static var north:=29.
+static var chart_south:=21.
+static var chart_north:=29.
 
 ## Whole degree cells of the stored terrain, from the map definition.
 static func atlas_cells(root:String)->Rect2i:
@@ -27,7 +29,10 @@ static func use_map(root:String)->void:
     east=cells.end.x
     north=cells.end.y
     var map:Variant=JSON.parse_string(FileAccess.get_file_as_string(root+"/strait.json"))
-    chart_west=float(map.get("chart_bounds_deg",map.bounds_deg).west) if map is Dictionary else 113.75
+    var chart:Dictionary=map.get("chart_bounds_deg",map.bounds_deg) if map is Dictionary else {"west":113.75,"south":south,"north":north}
+    chart_west=float(chart.west)
+    chart_south=float(chart.south)
+    chart_north=float(chart.north)
 
 static func overview_image(values:PackedFloat32Array,cells:Rect2i)->Image:
     var w:=cells.size.x*75+1

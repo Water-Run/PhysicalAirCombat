@@ -27,6 +27,20 @@ class ShoreGrades(unittest.TestCase):
         import shapely as sp
         self.assertEqual(sp.contains_xy(side,*points.T).tolist(),[True,True,False,False])
 
+    def test_part_of_the_mainland_is_refused(self):
+        # One province holds a piece of the chain. Every road on the mainland
+        # was once taken for a road at sea because of this.
+        import shapely as sp
+        w=sg.WEST
+        coast=[(w-.9,21.4),(w+1.,22.),(w+4.,22.9),(w+8.,23.6),(w+10.,25.6),(w+12.,27.2)]
+        island=[(w+6.,21.),(w+6.1,21.),(w+6.1,21.1),(w+6.,21.1),(w+6.,21.)]
+        whole=sg.faces([sp.LineString(coast),sp.LineString(island)])
+        self.assertEqual(len(whole),2)
+        self.assertTrue(sp.contains_xy(whole[0],w+4.,24.))
+        with self.assertRaises(ValueError):
+            sg.faces([sp.LineString(coast[:4]),sp.LineString(island)])
+        self.assertEqual(len(sg.faces([sp.LineString(island)])),1)
+
     def test_new_bank_clears_a_deck_beside_a_published_node(self):
         # A published 5 m node carried the old surface up to the deck only
         # because its neighbours stayed at sea. They may not all rise.

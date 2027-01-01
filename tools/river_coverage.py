@@ -44,7 +44,8 @@ def supercover(a,b):
 def evidence(cache):
     import osmium
     cells=[]
-    for name in ("fujian-261225.osm.pbf","taiwan-261225.osm.pbf"):
+    from map_edges import SOURCES, owned
+    for name in (path.name for path in SOURCES):
         path=cache/name
         verify_source(path)
         keep=osmium.filter.KeyFilter("waterway")
@@ -66,7 +67,8 @@ def evidence(cache):
         valid=np.all((p.min(axis=1)<[W,H])&(p.max(axis=1)>=0.),axis=1)
         cells.append(supercover(p[valid,0],p[valid,1]))
         print(name,len(ends),"edges",len(cells[-1]),"cells",flush=True)
-    return np.unique(np.concatenate(cells))
+    cells=np.unique(np.concatenate(cells))
+    return cells[owned(WEST+(cells%(W+1)+.5)/STEP,NORTH-(cells//(W+1)+.5)/STEP)]
 
 
 def intervals(path):

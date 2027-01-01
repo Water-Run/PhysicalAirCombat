@@ -102,18 +102,30 @@ def land(source,keys=None):
             if len(way.nodes)<2 or not all(n.location.valid() for n in way.nodes):continue
             seen.add(way.id)
             ways.append([(n.lon,n.lat) for n in way.nodes])
+    return sp.STRtree(faces(sp.get_parts(sp.line_merge(sp.MultiLineString(ways),directed=True))))
+
+def faces(lines):
+    """Land polygons of joined coastlines. One province alone holds only part
+    of the mainland chain, and leaving the mainland out would turn every road
+    on it into a road at sea without a word."""
     shapes=[]
-    for l in sp.get_parts(sp.line_merge(sp.MultiLineString(ways),directed=True)):
+    closed,left=False,0.
+    for l in lines:
         if not l.is_ring:
-            if not l.is_simple or l.coords[-1][1]-l.coords[0][1]<3.:continue
+            if not l.is_simple or l.coords[-1][1]-l.coords[0][1]<3.:
+                left=max(left,l.bounds[2]-l.bounds[0],l.bounds[3]-l.bounds[1])
+                continue
             g=mainland(np.array(l.coords))
             # Losing this one face silently would drop every mainland road.
             if not g.is_valid:raise ValueError("Mainland side does not close")
+            closed=True
             shapes.append(g)
             continue
         g=sp.Polygon(l.coords)
         if g.is_valid and g.area>=.0000002:shapes.append(g)
-    return sp.STRtree(shapes)
+    if left>.5 and not closed:
+        raise ValueError("The mainland coast is open. Name the neighbouring extracts too")
+    return shapes
 
 def mapped_water(source,keys):
     """Water, ponds, salt pans, wetland and tidal flats drawn as areas.
@@ -122,7 +134,7 @@ def mapped_water(source,keys):
     fish ponds and flats, and those must not turn into building land.
     """
     writer=osmium.geom.WKBFactory()
-    shapes=[]
+    shapes,broken,whole=[],set(),set()
     for key in keys:
         areas=osmium.FileProcessor(str(source/(key+"-261225.osm.pbf"))).with_areas()
         for area in areas.with_filter(osmium.filter.KeyFilter("natural","landuse","waterway")):
@@ -131,7 +143,11 @@ def mapped_water(source,keys):
             if (t.get("natural") in ("water","wetland","mud","shoal") or
                 t.get("landuse") in ("aquaculture","salt_pond","reservoir","basin") or
                 t.get("waterway") in ("riverbank","dock")):
-                shapes.append(bytes.fromhex(writer.create_multipolygon(area)))
+                # An extract cuts areas at its border. The neighbour may have the whole one.
+                try:shapes.append(bytes.fromhex(writer.create_multipolygon(area)))
+                except RuntimeError:broken.add(area.id)
+                else:whole.add(area.id)
+    if broken-whole:print("water areas without a closed outline",sorted(broken-whole),flush=True)
     return sp.STRtree(sp.from_wkb(shapes))
 
 def wet(lon,lat):

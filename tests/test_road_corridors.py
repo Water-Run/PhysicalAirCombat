@@ -236,6 +236,41 @@ class Transport(unittest.TestCase):
         slope=np.abs(delta[use,1])/np.linalg.norm(delta[use,::2],axis=1)
         self.assertLess(float(np.max(slope)),.048)
 
+    def test_estuary_spans(self):
+        """Both roads of every cabled bridge cross the channel at one height with nothing below."""
+        import road_delta
+        from civic_geometry import scales
+        districts=json_at(CITY/"districts.json")
+        markers={s["key"]:s for s in json_at(CITY/"bridge-markers.json")["sites"]}
+        for key,(_,name,lat,lon,bearing,span,_,clear,depth,half) in road_delta.TOWERS.items():
+            east,north=scales(lat)
+            a=np.radians(bearing)
+            def local(x,y):
+                x,y=(x-lon)*east,(y-lat)*north
+                return x*np.sin(a)+y*np.cos(a),x*np.cos(a)-y*np.sin(a)
+            tops=[]
+            for r in districts:
+                if abs(r["lat"]-lat)*north>r["height"]*.5+span or abs(r["lon"]-lon)*east>r["width"]*.5+span:continue
+                with (CITY/(r["key"]+".blocks")).open("rb") as f:
+                    _,n,x0,y0,e,s=struct.unpack("<4sI4d",f.read(40))
+                    b=np.fromfile(f,"<f4").reshape(n,10).astype(float)
+                u,v=local(x0+b[:,0]/e,y0-b[:,1]/s)
+                clearway=(np.abs(u)<span*.5-20.)&(np.abs(v)<half+4.)
+                if key in road_delta.MASTS:clearway&=np.abs(u)>20.
+                # A pier is taller than any girder, parapet or sign.
+                self.assertEqual(int((clearway&(b[:,9]>=2.)&(b[:,4]>8.)).sum()),0,name)
+                q=spans(CITY/(r["key"]+".spans"))[:,:12].reshape(-1,4,3).astype(float).mean(axis=1)
+                u,v=local(x0+q[:,0]/e,y0-q[:,2]/s)
+                middle=(np.abs(u)<20.)&(np.abs(v)<half+4.)
+                tops.extend(zip(v[middle],q[middle,1]))
+            # One anchor block behind each tower, and no part twice.
+            hulls=np.array(markers[key]["hulls"],float).reshape(-1,24)
+            self.assertEqual(len(np.unique(hulls.round(2),axis=0)),len(hulls),name)
+            tops=np.array(tops)
+            self.assertGreater(float(np.ptp(tops[:,0])),6.,name)
+            self.assertLess(float(np.ptp(tops[:,1])),1.5,name)
+            self.assertGreater(float(tops[:,1].min()),clear,name)
+
     def test_xinglin_rail(self):
         from road_pairs import _spatial,_in_zone
         site=next(r for r in SITES if r.key=="xinglin")
@@ -286,7 +321,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(len({item[0] for item in doc["nodes"]}),len(selected))
         self.assertEqual(block_ids(CITY,rows,selected),doc["zones"])
         active=rows[list(selected)]
-        expected=(63,18) if WEST==113 else (39,8)
+        expected=(149,22)
         self.assertEqual((int(np.sum(active[:,14]==0.)),int(np.sum(active[:,14]==1.))),expected)
         # Recheck two independent station cases. In the south forecourt
         # six junctions stay below grade. At the north station the road

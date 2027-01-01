@@ -311,7 +311,7 @@ def report(air, book, world, wiki, box, digest):
 
     say("# 机场与手册缺漏总表\n")
     say("本页由 [tools/catalog_gaps.py](../tools/catalog_gaps.py) 从实际装入游戏的清单生成，不手工改写。逐项明细见 [catalog-gaps.csv](catalog-gaps.csv)。\n")
-    say(f"- 图幅取 {box[0]:g}°–{box[2]:g}° E、{box[1]:g}°–{box[3]:g}° N。现有图幅为 113.75°–125° E、21°–29° N。")
+    say(f"- 图幅取 {box[0]:g}°–{box[2]:g}° E、{box[1]:g}°–{box[3]:g}° N。现有图幅为 112°–125° E、21°–29° N。")
     say(f"- 机场对照 [OurAirports](https://ourairports.com/data/) 公开名录（SHA-256 `{digest[:16]}…`），名录缺的通用机场按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 具名场址补列。直升机场不计。")
     say("- 军用与军民合用机场的位置、跑道和公开历史见[机场名单](catalog-gaps-airfields.md)，只用公开地图和名录，不写驻场单位、装备和防护设施。")
     say("- 各系统从哪里读取气温、气压、密度和风，见[环境数据的公共入口](catalog-gaps-environment.md)。")

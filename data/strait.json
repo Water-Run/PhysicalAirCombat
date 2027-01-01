@@ -3,15 +3,16 @@
   "name": "台湾海峡",
   "crs": "WGS84",
   "bounds_deg": {
-    "west": 113,
+    "west": 109,
+    "south": 20,
+    "east": 125,
+    "north": 30
+  },
+  "chart_bounds_deg": {
+    "west": 112,
     "south": 21,
     "east": 125,
     "north": 29
   },
-  "chart_bounds_deg": {
-    "west": 113.75,
-    "south": 21,
-    "east": 125,
-    "north": 29
-  }
+  "lowland_deg": [[109, 20, 113.8, 30], [113.8, 29, 125, 30]]
 }

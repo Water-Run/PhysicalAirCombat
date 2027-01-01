@@ -1858,5 +1858,458 @@
     ],
     "model": "VHSK-model",
     "satellite": "VHSK-satellite"
+  },
+  "ZGGG": {
+    "place": "广东 · 广州",
+    "story": "机场在白云区与花都区交界处，离市中心约 28 公里。五条跑道都是同一方向，三座航站楼排在跑道之间，北面是花都的平原和低山。",
+    "reference": "https://zh.wikipedia.org/wiki/%E5%B9%BF%E5%B7%9E%E7%99%BD%E4%BA%91%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "02L": {
+        "note": "旧编号 02R。场景五条跑道取同一标高 12 米，公布的机场标高为 15 米。",
+        "photo": "ZGGG-satellite",
+        "published": "3,800 × 60 米"
+      },
+      "02R": {
+        "note": "2015 年启用的第三跑道，与 02L 相隔约 400 米。",
+        "photo": "ZGGG-satellite",
+        "published": "3,800 × 60 米"
+      },
+      "01R": {
+        "note": "旧编号 01，航站区西侧。",
+        "photo": "ZGGG-satellite",
+        "published": "3,600 × 45 米"
+      },
+      "01L": {
+        "note": "2025 年 1 月启用的第四跑道。",
+        "photo": "ZGGG-satellite",
+        "published": "3,400 × 45 米"
+      },
+      "03": {
+        "note": "2025 年 10 月启用的第五跑道，在三号航站楼东侧。",
+        "photo": "ZGGG-satellite",
+        "published": "3,600 × 45 米"
+      }
+    },
+    "local_name": "广州白云国际机场",
+    "english_name": "Guangzhou Baiyun International Airport",
+    "iata": "CAN",
+    "category": "国际运输机场",
+    "standard": "4F",
+    "construction": "2000 年 8 月动工",
+    "opened": "2004 年 8 月 5 日",
+    "history": "2004 年 8 月由旧白云机场迁来。第三跑道 2015 年 2 月启用，二号航站楼 2018 年 4 月启用。第四跑道于 2025 年 1 月、第五跑道和三号航站楼于 2025 年 10 月投入使用。航站楼轮廓取自公开地图，楼高为拟合。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E5%B9%BF%E5%B7%9E%E7%99%BD%E4%BA%91%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+      "https://www.news.cn/local/20251030/c1c669dd36ec4319a6c7e729b944ef1d/c.html"
+    ],
+    "model": "ZGGG-model",
+    "satellite": "ZGGG-satellite"
+  },
+  "VMMC": {
+    "place": "澳门 · 氹仔",
+    "story": "跑道建在氹仔岛和路环岛以东的海里，是一条狭长的人工岛。两座滑行道桥跨过水面，把它和氹仔岸边的候机楼连起来。",
+    "reference": "https://zh.wikipedia.org/wiki/%E6%BE%B3%E9%96%80%E5%9C%8B%E9%9A%9B%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "16": {
+        "note": "跑道、平行滑行道和联络道按公开地图的中线绘制。",
+        "photo": "VMMC-satellite",
+        "published": "3,360 × 45 米"
+      }
+    },
+    "local_name": "澳門國際機場",
+    "english_name": "Macau International Airport",
+    "iata": "MFM",
+    "category": "国际运输机场",
+    "standard": "",
+    "construction": "1989 年 11 月动工",
+    "opened": "1995 年 11 月 9 日",
+    "history": "候机楼北面扩建 2018 年 2 月投入使用，南面扩建 2023 年起分批使用。两座联络桥实际架在桩上，模拟器的高程格距约 120 米，这里画成填土，跑道岛也比实际宽。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E6%BE%B3%E9%96%80%E5%9C%8B%E9%9A%9B%E6%A9%9F%E5%A0%B4",
+      "https://www.macau-airport.com/"
+    ],
+    "model": "VMMC-model",
+    "satellite": "VMMC-satellite"
+  },
+  "ZGSD": {
+    "place": "广东 · 珠海",
+    "story": "机场在三灶岛西南端，跑道两头都靠海。中国国际航空航天博览会每两年在场区东侧举行。",
+    "reference": "https://zh.wikipedia.org/wiki/%E7%8F%A0%E6%B5%B7%E9%87%91%E6%B9%BE%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "05": {
+        "note": "公开资料的标高有 7 米和 10 米两种，场景取 7 米。",
+        "photo": "ZGSD-satellite",
+        "published": "4,000 × 45 米"
+      }
+    },
+    "local_name": "珠海金湾机场",
+    "english_name": "Zhuhai Jinwan Airport",
+    "iata": "ZUH",
+    "category": "民用运输机场",
+    "standard": "4E",
+    "construction": "1992 年底动工",
+    "opened": "1995 年 6 月 18 日",
+    "history": "1995 年 5 月 31 日举行通航典礼，6 月 18 日开航。2019 年动工的二号航站楼没有查到启用记录，公开地图也没有画出轮廓，场景只有一号航站楼。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E7%8F%A0%E6%B5%B7%E9%87%91%E6%B9%BE%E6%9C%BA%E5%9C%BA"
+    ],
+    "model": "ZGSD-model",
+    "satellite": "ZGSD-satellite"
+  },
+  "ZGFS": {
+    "place": "广东 · 佛山",
+    "story": "沙堤机场在佛山市区西北，四周是工厂、鱼塘和居民区。民航站坪在跑道南端西侧。",
+    "reference": "https://zh.wikipedia.org/wiki/%E4%BD%9B%E5%B1%B1%E6%B2%99%E5%A0%A4%E6%A9%9F%E5%A0%B4",
+    "runways": {
+      "01": {
+        "note": "公布长度 2,800 米，地图上量得 2,790 米，场景取后者。宽度 45 米取自公开地图。",
+        "photo": "ZGFS-satellite",
+        "published": "2,800 米"
+      }
+    },
+    "local_name": "佛山沙堤机场",
+    "english_name": "Foshan Shadi Airport",
+    "iata": "FUO",
+    "category": "军民合用 · 民航区",
+    "standard": "4C",
+    "construction": "1954 年建成",
+    "opened": "1987 年 1 月民航试航",
+    "history": "民航 2002 年停办，2009 年恢复。新候机楼 2024 年 12 月启用，占地约 8,060 平方米。场景只表现民航客运区。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E4%BD%9B%E5%B1%B1%E6%B2%99%E5%A0%A4%E6%A9%9F%E5%A0%B4",
+      "https://finance.sina.cn/2024-12-26/detail-ineauuyt3511083.d.html"
+    ],
+    "model": "ZGFS-model",
+    "satellite": "ZGFS-satellite"
+  },
+  "ZGHA": {
+    "place": "湖南 · 长沙",
+    "story": "黄花机场在长沙城东的丘陵上，两条跑道相隔约 380 米，航站楼在西侧。跑道以东正在建设新的航站区。",
+    "reference": "https://zh.wikipedia.org/wiki/%E9%95%BF%E6%B2%99%E9%BB%84%E8%8A%B1%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "18R": {
+        "note": "第一跑道，2009 年延长。",
+        "photo": "ZGHA-satellite",
+        "published": "3,200 × 45 米"
+      },
+      "18L": {
+        "note": "第二跑道，2017 年 3 月 30 日启用。",
+        "photo": "ZGHA-satellite",
+        "published": "3,800 × 60 米"
+      }
+    },
+    "local_name": "长沙黄花国际机场",
+    "english_name": "Changsha Huanghua International Airport",
+    "iata": "CSX",
+    "category": "国际运输机场",
+    "standard": "4F",
+    "construction": "1986 年 6 月动工",
+    "opened": "1989 年 8 月 29 日",
+    "history": "1989 年 8 月民航由大托铺迁来。二号航站楼 2011 年 7 月启用，第二跑道 2017 年 3 月启用。三号航站楼和第三跑道计划 2027 年转场投运，场景没有收入。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E9%95%BF%E6%B2%99%E9%BB%84%E8%8A%B1%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA",
+      "https://cj.sina.com.cn/articles/view/1808752830/6bcf60be001020vei"
+    ],
+    "model": "ZGHA-model",
+    "satellite": "ZGHA-satellite"
+  },
+  "ZGHY": {
+    "place": "湖南 · 衡阳",
+    "story": "机场在衡南县云集镇的低丘上，湘江从东面流过。名称取自北面约六十公里的南岳衡山。",
+    "reference": "https://zh.wikipedia.org/wiki/%E8%A1%A1%E9%98%B3%E5%8D%97%E5%B2%B3%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "04": {
+        "note": "公开地图标为 04/22，百科条目写作 05/23，场景按地图。",
+        "photo": "ZGHY-satellite",
+        "published": "2,600 × 45 米"
+      }
+    },
+    "local_name": "衡阳南岳机场",
+    "english_name": "Hengyang Nanyue Airport",
+    "iata": "HNY",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "2012 年 5 月 30 日动工",
+    "opened": "2014 年 12 月 23 日",
+    "history": "启用后接替停航多年的八甲岭机场。候机楼建筑面积约 1.4 万平方米。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E8%A1%A1%E9%98%B3%E5%8D%97%E5%B2%B3%E6%9C%BA%E5%9C%BA"
+    ],
+    "model": "ZGHY-model",
+    "satellite": "ZGHY-satellite"
+  },
+  "ZGCZ": {
+    "place": "湖南 · 郴州",
+    "story": "机场建在郴州西南的山丘上，削平山头、填平沟谷做出场坪，跑道两端外地面都往下落。",
+    "reference": "https://zh.wikipedia.org/wiki/%E9%83%B4%E5%B7%9E%E5%8C%97%E6%B9%96%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "07": {
+        "note": "地图线段含端外道面，场景按公布长度居中。",
+        "photo": "ZGCZ-satellite",
+        "published": "2,600 × 45 米"
+      }
+    },
+    "local_name": "郴州北湖机场",
+    "english_name": "Chenzhou Beihu Airport",
+    "iata": "HCZ",
+    "category": "民用运输机场",
+    "standard": "",
+    "construction": "2019 年 1 月动工",
+    "opened": "2021 年 9 月 16 日",
+    "history": "公开资料的标高有 312 米和 326 米两种，随仓高程测于建场以前，场景取 312 米整平。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E9%83%B4%E5%B7%9E%E5%8C%97%E6%B9%96%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/616265821"
+    ],
+    "model": "ZGCZ-model",
+    "satellite": "ZGCZ-satellite"
+  },
+  "ZGSG": {
+    "place": "广东 · 韶关",
+    "story": "机场在乳源桂头镇的河谷里，武江从旁边流过，两侧都是山。名称取自东北面的丹霞山。",
+    "reference": "https://zh.wikipedia.org/wiki/%E9%9F%B6%E5%85%B3%E4%B8%B9%E9%9C%9E%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "15": {
+        "note": "地图上量得 2,790 米，场景取后者。宽度 45 米取自公开地图。",
+        "photo": "ZGSG-satellite",
+        "published": "长 2,800 米"
+      }
+    },
+    "local_name": "韶关丹霞机场",
+    "english_name": "Shaoguan Danxia Airport",
+    "iata": "HSC",
+    "category": "民用运输机场",
+    "standard": "4C",
+    "construction": "2019 年 6 月全面开工改扩建",
+    "opened": "2021 年 11 月 27 日",
+    "history": "前身是 1970 年建成的桂头机场，1986 至 1989 年办过民航。改扩建后于 2021 年 11 月通航，候机楼约 1.33 万平方米。",
+    "status": "民用场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E9%9F%B6%E5%85%B3%E4%B8%B9%E9%9C%9E%E6%9C%BA%E5%9C%BA"
+    ],
+    "model": "ZGSG-model",
+    "satellite": "ZGSG-satellite"
+  },
+  "ZGYJ": {
+    "place": "广东 · 阳江",
+    "story": "合山机场在阳江市区以北的平地上，一条约 600 米的短跑道，用于通用航空。",
+    "reference": "https://govt.chinadaily.com.cn/s/201904/10/WS5cae9679498e079e6801d3ac/lianzhou-airport-does-fine-as-planes-take-off-and-land.html",
+    "runways": {
+      "17": {
+        "note": "跑道位置和长度取自公开地图。宽度 30 米为估计。",
+        "photo": "ZGYJ-satellite",
+        "published": "约 600 米（公开地图标注）"
+      }
+    },
+    "local_name": "阳江合山机场",
+    "english_name": "Yangjiang Heshan Airport",
+    "iata": "",
+    "category": "通用机场",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的建成年代。2019 年 3 月有公开报道提到飞机从珠海莲洲往返这里。",
+    "status": "民用场景",
+    "sources": [
+      "https://govt.chinadaily.com.cn/s/201904/10/WS5cae9679498e079e6801d3ac/lianzhou-airport-does-fine-as-planes-take-off-and-land.html",
+      "https://www.openstreetmap.org/way/629052096"
+    ],
+    "model": "ZGYJ-model",
+    "satellite": "ZGYJ-satellite"
+  },
+  "XGSJ": {
+    "place": "广东 · 中山",
+    "story": "三角机场在中山东北部的围田边上，四周是河汊、鱼塘和厂房。跑道约 640 米，用于通用航空。",
+    "reference": "https://www.openstreetmap.org/way/1229047365",
+    "runways": {
+      "01": {
+        "note": "跑道位置和长度取自公开地图。宽度 23 米为估计。",
+        "photo": "XGSJ-satellite",
+        "published": "约 644 米（公开地图量得）"
+      }
+    },
+    "local_name": "中山三角机场",
+    "english_name": "Zhongshan Sanjiao Airport",
+    "iata": "",
+    "category": "通用机场",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的建成年代和公布尺寸。随仓高程在这里接近海平面，场景取 2 米。XGSJ 为游戏内码。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/1229047365",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XGSJ-model",
+    "satellite": "XGSJ-satellite"
+  },
+  "XGLZ": {
+    "place": "广东 · 珠海",
+    "story": "莲洲机场在珠海斗门北部的水乡，离金湾机场约 50 公里。",
+    "reference": "https://regional.chinadaily.com.cn/zhuhai/en/2019-03/18/c_345596.htm",
+    "runways": {
+      "01": {
+        "note": "地图上量得 896 米，场景取后者。宽度 30 米为估计。",
+        "photo": "XGLZ-satellite",
+        "published": "长 900 米"
+      }
+    },
+    "local_name": "珠海莲洲通用机场",
+    "english_name": "Zhuhai Lianzhou General Airport",
+    "iata": "",
+    "category": "通用机场",
+    "standard": "A1",
+    "construction": "一期 2018 年底完工",
+    "opened": "2019 年 3 月 11 日",
+    "history": "2019 年 2 月 22 日通过验收，3 月 11 日启用，用于飞行培训、应急救援等通用航空。公开地图没有画出候机楼，场景里的小楼是估计。XGLZ 为游戏内码。",
+    "status": "民用场景",
+    "sources": [
+      "https://regional.chinadaily.com.cn/zhuhai/en/2019-03/18/c_345596.htm",
+      "https://subsites.chinadaily.com.cn/zhuhai/en/2018-12/03/c_301932.htm"
+    ],
+    "model": "XGLZ-model",
+    "satellite": "XGLZ-satellite"
+  },
+  "XHLS": {
+    "place": "湖南 · 株洲",
+    "story": "芦淞机场在株洲城南的丘陵间，旁边是航空工业园区。",
+    "reference": "https://m.voc.com.cn/rmt/article/15787090.html",
+    "runways": {
+      "03": {
+        "note": "场景取地图上两端的距离 914 米。",
+        "photo": "XHLS-satellite",
+        "published": "800 × 30 米（公开地图标注）"
+      }
+    },
+    "local_name": "株洲芦淞通用机场",
+    "english_name": "Zhuzhou Lusong General Airport",
+    "iata": "",
+    "category": "通用机场",
+    "standard": "A1",
+    "construction": "",
+    "opened": "",
+    "history": "湖南省内的 A1 类跑道型通用机场。公开地图量得跑道 914 米，同一地图标注长度 800 米，两者之差可能是端外道面。没有查到可靠的启用日期。XHLS 为游戏内码。",
+    "status": "民用场景",
+    "sources": [
+      "https://m.voc.com.cn/rmt/article/15787090.html",
+      "https://www.openstreetmap.org/way/638265717"
+    ],
+    "model": "XHLS-model",
+    "satellite": "XHLS-satellite"
+  },
+  "XHDP": {
+    "place": "湖南 · 衡阳",
+    "story": "大浦机场在衡东县大浦镇的低丘上，跑道约 800 米，用于通用航空。",
+    "reference": "https://www.openstreetmap.org/way/1207981082",
+    "runways": {
+      "18": {
+        "note": "跑道位置和长度取自公开地图。",
+        "photo": "XHDP-satellite",
+        "published": "800 × 30 米（公开地图标注）"
+      }
+    },
+    "local_name": "衡阳大浦通用机场",
+    "english_name": "Hengyang Dapu General Airport",
+    "iata": "",
+    "category": "通用机场",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的启用日期和标高。随仓高程在跑道沿线为 71 至 81 米，场景取 76 米。XHDP 为游戏内码。",
+    "status": "民用场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/1207981082"
+    ],
+    "model": "XHDP-model",
+    "satellite": "XHDP-satellite"
+  },
+  "XGCC": {
+    "place": "广东 · 广州",
+    "story": "岑村机场在广州天河区东北部，北面是火炉山，其余三面都是城区。",
+    "reference": "https://www.openstreetmap.org/way/49214452",
+    "runways": {
+      "14": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XGCC-satellite",
+        "published": "约 1,795 米（公开地图量得）"
+      }
+    },
+    "local_name": "岑村机场",
+    "english_name": "Cencun Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的建成年代和公布尺寸。随仓高程在跑道沿线为 7 至 21 米，场景取 13 米。XGCC 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/49214452",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XGCC-model",
+    "satellite": "XGCC-satellite"
+  },
+  "XGFH": {
+    "place": "广东 · 佛山",
+    "story": "范湖机场在佛山三水的平原上，周围是鱼塘和村庄。",
+    "reference": "https://www.openstreetmap.org/way/356956821",
+    "runways": {
+      "01": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XGFH-satellite",
+        "published": "约 794 米（公开地图量得）"
+      }
+    },
+    "local_name": "三水范湖机场",
+    "english_name": "Fanhu Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的建成年代和公布尺寸。公开名录记标高 8 米，随仓高程多在 3 米上下，场景取 5 米。XGFH 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/356956821",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XGFH-model",
+    "satellite": "XGFH-satellite"
+  },
+  "XHLY": {
+    "place": "湖南 · 衡阳",
+    "story": "耒阳机场在耒阳城北的丘陵上，耒水在东面流过。",
+    "reference": "https://www.openstreetmap.org/way/50308691",
+    "runways": {
+      "04": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XHLY-satellite",
+        "published": "约 2,969 米（公开地图量得）"
+      }
+    },
+    "local_name": "耒阳机场",
+    "english_name": "Leiyang Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "没有查到可靠的建成年代和公布尺寸。随仓高程在跑道沿线为 84 至 97 米，场景取 92 米。XHLY 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/50308691",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XHLY-model",
+    "satellite": "XHLY-satellite"
   }
 }

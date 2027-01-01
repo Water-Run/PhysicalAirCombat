@@ -20,6 +20,7 @@ CACHE = ROOT/"local/cache"
 DEST = DATA/"terrain"
 R, L = 900, 75
 SEA = -6
+LOWLAND = 1  # estimate for land that the source puts at or below the sea
 BOUNDS = json.loads((DATA/"strait.json").read_text("utf-8"))["bounds_deg"]
 WEST, SOUTH, EAST, NORTH = (BOUNDS[n] for n in ["west","south","east","north"])
 AIRFIELDS = json.loads((DATA/"airfields.json").read_text("utf-8"))
@@ -70,6 +71,12 @@ def flatten(h, lon, lat):
             along = np.maximum(0,np.maximum(start-forward,forward-end))
             across = np.maximum(0,np.maximum(left-right,right-side))
             t = np.minimum(t,np.hypot(along,across)/apron_blend)
+        # A lane that crosses the sea between an island strip and its terminal.
+        for start,near,end,far,half,slope in plan.get("banks",[]):
+            u, v = end-start, far-near
+            part = np.clip(((forward-start)*u+(right-near)*v)/(u*u+v*v),0,1)
+            away = np.hypot(forward-start-part*u,right-near-part*v)
+            t = np.minimum(t,np.maximum(0,away-half)/slope)
         window = h[y0:y1,x0:x1]
         # Outside its own shoulder a strip never pushes the shore out.
         if r["length"] < 1800 or "fitted" in plan:
@@ -87,15 +94,15 @@ def bay_sea():
     return np.unpackbits(data, count=n, bitorder="little").reshape(R+1, 2*R+1).astype(bool)
 
 
-@lru_cache(maxsize=1)
-def coast_bits():
+@lru_cache(maxsize=2)
+def coast_bits(name="strait.sea", magic=b"OC01"):
     # Leave the survey bit-packed. Decode one degree at a time so city
     # and rail bakes do not have to hold the whole expanded grid.
-    raw = (DEST/"strait.sea").read_bytes()
+    raw = (DEST/name).read_bytes()
     size = struct.calcsize("<4s5H")
     header = struct.unpack("<4s5H", raw[:size])
     width, height = (EAST-WEST)*R+1, (NORTH-SOUTH)*R+1
-    if header != (b"OC01", WEST, SOUTH, R, width, height):
+    if header != (magic, WEST, SOUTH, R, width, height):
         raise ValueError("Unexpected ocean elevation lattice")
     data = np.frombuffer(zlib.decompress(raw[size:]), dtype=np.uint8)
     if data.size != (width*height+7)//8:
@@ -116,18 +123,22 @@ def shore_support():
     return np.divmod(ids, width)
 
 
-def strait_sea(lon, lat, *, supports=True):
+def lattice(packed, lon, lat):
+    """One degree of a packed survey."""
     if not (WEST <= lon < EAST and SOUTH <= lat < NORTH):
         return np.zeros((R+1, R+1), bool)
     width = (EAST-WEST)*R+1
     start = ((lat-SOUTH)*R+np.arange(R+1))[:,None]*width+(lon-WEST)*R
     offsets = start%8
     nbytes = (R+15)//8
-    packed = coast_bits()
     block = packed[np.minimum(start//8+np.arange(nbytes), len(packed)-1)]
     samples = np.unpackbits(block, axis=1, bitorder="little")
-    ocean = np.take_along_axis(samples, offsets+np.arange(R+1), axis=1).astype(bool)
-    if supports:
+    return np.take_along_axis(samples, offsets+np.arange(R+1), axis=1).astype(bool)
+
+
+def strait_sea(lon, lat, *, supports=True):
+    ocean = lattice(coast_bits(), lon, lat)
+    if supports and WEST <= lon < EAST and SOUTH <= lat < NORTH:
         rows, cols = shore_support()
         y, x = rows-(lat-SOUTH)*R, cols-(lon-WEST)*R
         on_page = (y>=0) & (y<=R) & (x>=0) & (x<=R)
@@ -155,6 +166,10 @@ def grid(path, lon, lat, *, ocean=None):
         start = (lon-117)*R
         ocean = bay_sea()[:, start:start+R+1]
         height[ocean] = SEA
+    # Embanked land near sea level has no positive sample in the source. The
+    # land cover shows that it is dry. Its real height is not known.
+    if (DEST/"strait.low").is_file():
+        height[lattice(coast_bits("strait.low",b"LL01"),lon,lat) & (height<LOWLAND)] = LOWLAND
     flatten(height,lon,lat)
     return height
 
