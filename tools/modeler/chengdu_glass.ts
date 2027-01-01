@@ -6,10 +6,10 @@ import {smoothLoft} from "./sections";
 import fleet from "../../data/fleet.json";
 
 const profile:Station[]=[
-  [-4.918,.105,.65,.675],[-4.738,.242,.649,.747],[-4.467,.323,.648,.873],
-  [-4.188,.354,.648,1.018],[-4.071,.364,.65,1.076],[-3.874,.375,.655,1.117],
-  [-3.63,.382,.663,1.144],[-3.372,.373,.672,1.137],[-3.151,.349,.687,1.106],
-  [-2.932,.301,.698,1.048]
+  [-4.518,.105,.65,.675],[-4.338,.242,.649,.747],[-4.067,.323,.648,.873],
+  [-3.788,.354,.648,1.018],[-3.671,.364,.65,1.076],[-3.474,.375,.655,1.117],
+  [-3.23,.382,.663,1.144],[-2.972,.373,.672,1.137],[-2.751,.349,.687,1.106],
+  [-2.532,.301,.698,1.048]
 ];
 const glass=smoothLoft(profile.map(([z,w,b,h])=>[z,w,2*b-h,h,0,.90] as Station),5);
 const arc:[number,number]=[-Math.PI*.5,Math.PI*.5];
@@ -69,7 +69,7 @@ export function j7Glazing(parent:T.Object3D,p:Trim,inside=false){
     const cap=alongSill(side,back);
     line(moving,p.outer,cap,.014,9,1);
     line(moving,p.frame,cap.map(([x,y,z])=>[x*.974,y+.009,z] as V),.016,9,1);
-    rod(base,p.frame,[side*.127,.784,-2.887],[side*.041,1.044,-2.928],.013,.011);
+    rod(base,p.frame,[side*.127,.784,-2.487],[side*.041,1.044,-2.528],.013,.011);
     rod(pivot,p.steel,[side*.022,0,0],[side*.078,0,0],.012,.012,18);
   }
   return {screen,pivot,base};

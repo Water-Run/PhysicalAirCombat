@@ -63,7 +63,7 @@ def openings(key, root=ROOT):
             else:
                 yield (x, y-.0015, .951, .9545, 1., (7, 8, 16, 17)[i], 0., 0.)
     elif key == "J-7G":
-        yield (0., .015, .418, .399, .97, 1, 0., 0.)
+        yield (0., .015, .323, .323, 1., 1, 0., 0.)
     elif key == "J-12":
         yield (0., .033, .315, .315, 1., 1, 0., 0.)
     else:
@@ -254,8 +254,8 @@ class Exterior:
                 require(seen_fan.any(), f"inlet {i} fan fully obstructed")
             else:
                 radius = np.hypot(eye[:, 0]-cx, eye[:, 1]-cy)
-                require(np.all(cone[ids[radius < .18]]), "J-7G centre cone missing")
-                bad |= cone[ids] & (radius > .28)
+                require(np.all(cone[ids[radius < .13]]), "J-7G centre cone missing")
+                bad |= cone[ids] & (radius > .20)
             blockers = []
             for hit in np.unique(ids[bad]):
                 values = points[bad & (ids == hit)]

@@ -624,12 +624,12 @@ J-7G,gear,nose_wheel_width,0.1372,m,unsourced,,data/gear/J-7G.json#legs.0.wheel.
 J-7G,gear,nose_retract_deg,"[94.5, 0, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 J-7G,gear,nose_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-7G,gear,nose_tyre_pressure,,bar,missing,,,
-J-7G,gear,main_wheel_radius,0.335,m,unsourced,,data/gear/J-7G.json#legs.1.wheel.radius,
-J-7G,gear,main_wheel_width,0.21775,m,unsourced,,data/gear/J-7G.json#legs.1.wheel.width,
+J-7G,gear,main_wheel_radius,0.3,m,fitted,按 F-7BGI 三张实拍反解,data/gear/J-7G.json#legs.1.wheel.radius,
+J-7G,gear,main_wheel_width,0.2,m,fitted,按 F-7BGI 三张实拍反解,data/gear/J-7G.json#legs.1.wheel.width,
 J-7G,gear,main_retract_deg,"[0, 90, 0]",deg,unsourced,,tools/gear.py#retract.swivel_deg,依次为前后摆、侧摆、扭转
 J-7G,gear,main_oleo_stroke,,m,missing,,,没有查到行程。战斗机按 2.5 g 接住 10 ft/s 推算，其余按 NASA TM-110392 表 8 随重量推算，见 gear.hpp 的 strut_stroke
 J-7G,gear,main_tyre_pressure,,bar,missing,,,
-J-7G,gear,static_compression,0.254,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
+J-7G,gear,static_compression,0.249,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
 J-7G,gear,wheelbase,,m,missing,,,公开资料未查到
 J-7G,gear,wheel_track,,m,missing,,,公开资料未查到
 J-7G,gear,nose_to_main,,m,missing,,,公开资料未查到

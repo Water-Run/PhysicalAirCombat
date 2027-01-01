@@ -457,7 +457,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     // Project the real model stations onto the UV chart once. Paint, the
     // metal/roughness layer and relief agree without raised cable-like hoops.
     const laps:Partial<Record<ExteriorId,number[]>>={
-      "J-7G":[-6.65,-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35,5.365],
+      "J-7G":[-6.386,-6.05,-4.45,-2.45,-.80,2.20,4.35,5.72,5.765],
       "F-5A":[-7.734,-6.57,-5.367,-4.185,-1.82,2.68,5.318,5.579],
       "F-20":[-8.18,-6.43,-4.784,-2.27,.05,2.24,3.413,4.99,5.318]
     };

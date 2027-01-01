@@ -33,7 +33,7 @@ CABIN = re.compile(r"cabin(?! ports)|cockpit (?!sill)|crew (?!ports)|(?<!door )\
 ENGINE = re.compile(r"duct|intake (?!strake|cone|brace|guides|shoulder)|inlet (?!guard|cowl)|\bfan\b|compressor|turbine|"
                     r"jet pipe|engine|combustor|afterburner|nozzle|flame ?holder|tailpipe|diffuser|centrebody|drive shaft")
 WELL = re.compile(r"wheel well|wheel bay|bay lining|well lining|well frames|main bay|bay return|bay reveal|"
-                  r"gear bay|wheel recess|wheel wells|forward wheel|bay sill")
+                  r"gear bay|wheel recess|wheel pocket|wheel wells|forward wheel|bay sill")
 GEAR = {13, 14, 15}
 DOOR = re.compile(r"^(hinged door|forward leaf|inner leaf|sliding door|door plate)$")
 # Share of a tank that may touch something, for the coarse grid of the fit.
@@ -873,6 +873,8 @@ def lay_out(craft, spec, key, entry):
     if "outer_m" in entry:
         # The tank is known to reach this far.
         room = [(size, dict(bay, outer_m=min(bay["outer_m"], entry["outer_m"]))) for size, bay in room]
+    if "inner_m" in entry:
+        room = [(size, dict(bay, inner_m=max(bay["inner_m"], entry["inner_m"]))) for size, bay in room]
     # Share of the depth between the skins that a bay may fill.
     ceiling = entry.get("wing_depth", .92)
 
@@ -1017,6 +1019,10 @@ def adopt(root, folder):
     fleet, _ = rows_of(root)
     done = {}
     for key, spec in fleet.items():
+        if not (folder/(key+".json")).exists():
+            # No new fit for this type. Keep what it has.
+            done[key] = table["aircraft"][key]
+            continue
         made = json.loads((folder/(key+".json")).read_text("utf8"))[key]
         old = table["aircraft"].get(key, {})
         entry = dict(kind=old.get("kind", "fitted"), source=old.get("source", "没有公开的分箱数据，按机体内的可用空间拟合"),

@@ -73,8 +73,9 @@ def wing_bearing(key, leg, k, nodes, samples):
     closure tolerances used for a fixed bay.
     """
     if k not in (1, 2) or not any(n["part"]==gear_member(k) and
-            n["name"] in ("hinged door","inner leaf","forward leaf") and
-            "door_axis" in n["props"].get("motion",{}) for n in nodes):
+            (n["name"] in ("hinged door","inner leaf","forward leaf") and
+             "door_axis" in n["props"].get("motion",{}) or
+             n["name"]=="gear swing" and n["props"].get("motion",{}).get("wing_bearing")) for n in nodes):
         return None
     if any(n["part"]==gear_member(k) and n["props"].get("followsWing") for n in nodes):
         return None
@@ -611,7 +612,7 @@ def pressure_seal(key,doc,frames,xyz,names):
     """Match both sides at the same height on a raked windscreen."""
     # Centre station, half-width, sill height, crown and arch exponent.
     bow,w,base,top,power={
-        "J-7G":(-4.071,.364,.650,1.076,.90),
+        "J-7G":(-3.671,.364,.650,1.076,.90),
         "F-20":(-3.748,.454,.362,.772,.927),
         "MiG-29A":(-5.797,.393,.801,1.187,.927),
         "F-5A":(-3.196,.419,.468,.916,.927)
@@ -772,17 +773,17 @@ def check(key):
         # point is near the rounded forward end, never at the tailpipe.
         keel=vertices("ventral keel")
         bottom=keel[keel[:,1]<keel[:,1].min()+.008]
-        require(-.95<keel[:,1].min()<-.88 and np.max(abs(keel[:,0]))<.075,
+        require(-.90<keel[:,1].min()<-.84 and np.max(abs(keel[:,0]))<.075,
                 "incorrect ventral blade depth or offset")
-        require(2.8<bottom[:,2].mean()<3.3 and 2.38<keel[:,2].min()<2.57 and 5.0<keel[:,2].max()<5.25,
+        require(2.7<bottom[:,2].mean()<3.2 and 2.22<keel[:,2].min()<2.42 and 5.25<keel[:,2].max()<5.5,
                 "ventral blade reversed or misplaced")
         # Comparing global Z extrema mixes the lower ends of the front
         # arch with the top of the moving one. Check each pane against
         # its own seating line to the original 1 mm tolerance.
         def station(points):
             return points[:,2]-.402*np.maximum(0.,1.048-points[:,1])
-        require(abs(np.max(station(wind))+4.094)<.001 and
-                abs(np.min(station(bubble))+4.048)<.001,"glass outside windscreen bow")
+        require(abs(np.max(station(wind))+3.694)<.001 and
+                abs(np.min(station(bubble))+3.648)<.001,"glass outside windscreen bow")
         require(abs(vertices("rear pressure frame")[:,2].min()-bubble[:,2].max())<.035,"open rear frame")
     if key=="MiG-29A":
         tips=vertices("tip")
@@ -928,13 +929,13 @@ def check(key):
             require(not bad,f"intake side {side}: {len(bad)} rays cross unexpected geometry {set(bad)}")
     if key=="J-7G":
         a=np.arange(192)*(np.pi/96)
-        hits=cast(np.column_stack([np.cos(a)*.337,.087+np.sin(a)*.337,np.full_like(a,6.42)]),[0,0,-1])
+        hits=cast(np.column_stack([np.cos(a)*.378,.087+np.sin(a)*.378,np.full_like(a,6.8)]),[0,0,-1])
         require(all(i>=0 and "tailpipe socket" in names[i] for i in hits),"holes in exhaust attachment ring")
         for sign in [-1.,1.]:
-            sites=[[sign*.75,y,z] for z,y in [(2.76,-.746),(3.05,-.88),(3.69,-.763),(4.88,-.546)]]
+            sites=[[sign*.75,y,z] for z,y in [(2.66,-.70),(2.95,-.83),(3.74,-.72),(5.03,-.515)]]
             hits=cast(sites,[-sign,0,0])
             require(all(i>=0 and "ventral keel" in names[i] for i in hits),"missing ventral panel")
-            hits=cast([[sign*.75,-.839,z] for z in [2.36,4.29,4.94]],[-sign,0,0])
+            hits=cast([[sign*.75,-.839,z] for z in [2.21,4.4,5.12]],[-sign,0,0])
             require(all(i<0 or "ventral keel" not in names[i] for i in hits),"fin fills trailing clearance")
     if key=="B737-800":
         for side in [-1,1]:

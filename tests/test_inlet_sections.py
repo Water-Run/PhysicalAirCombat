@@ -36,7 +36,7 @@ class Sections(unittest.TestCase):
         other["short"].remove("J-10A")
         self.assertEqual(len(sections.judge(other, self.fits)[0]), 1)
         other = copy.deepcopy(self.stored)
-        other["sections"]["J-7G"].update(mouth=.31, least=.31)
+        other["sections"]["J-8I"].update(mouth=.31, least=.31)
         self.assertIn("take it off", sections.judge(other, self.fits)[0][0])
 
 

@@ -2154,7 +2154,8 @@ func _inspect_test()->void:
         app.driver.order("eject",1.)
         app._local(.009)
     for _wait in 240:
-        if app.frame.own.escape.get("launched",false):break
+        # The view follows with the picture after the one that reports the launch.
+        if app.frame.own.escape.get("launched",false) and app.flight.observer.current=="pilot0":break
         await get_tree().process_frame
     var observer=app.flight.observer
     if not ensure(observer.current=="pilot0" and app.frame.own.escape.get("launched",false),"ejection did not select pilot"):return

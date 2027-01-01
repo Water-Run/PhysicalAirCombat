@@ -73,7 +73,7 @@ def classify_node(nodes, mats, idx):
     for name in names:
         if name.lower() in GEAR_MOVING_LABELS:
             return "gear_moving"
-        if name.lower() in (*DOOR_LABELS, "door plate"):
+        if name.lower() in (*DOOR_LABELS, "door plate", "strut door"):
             return "door"
     if any(tok in joined for tok in DOOR_LABELS):
         return "door"
@@ -234,6 +234,7 @@ def audit(key, res=180, strict=False):
     ]
 
     interior_hits = {}
+    where = {}  # bounds of the hit points, printed beside each count
     gear_hits = {}
     backface_hits = {}
     door_gaps = []
@@ -258,6 +259,9 @@ def audit(key, res=180, strict=False):
             if kind == "interior":
                 tag = f"{vname}:p{part}:{nname}(n{idx})"
                 interior_hits[tag] = interior_hits.get(tag, 0) + 1
+                p = eye+dvec*distance
+                a, b = where.get(tag, (p, p))
+                where[tag] = (np.minimum(a, p), np.maximum(b, p))
             # 2) Landing gear moving parts exposed when gear should be retracted
             elif kind == "gear_moving" and gear_val <= 0.02:
                 # Only an outboard hub viewed through the measured opening
@@ -396,7 +400,7 @@ def audit(key, res=180, strict=False):
     status = "FAIL" if issues else "PASS"
     print(f"[{status}] {key:8s} gear={gear_val:.3f} (frame {sample_frame}) | interior={sum(interior_sig.values()):4d}px ({len(interior_sig)}) | gear_up={sum(gear_sig.values()):4d}px ({len(gear_sig)}) | door_gaps={len(door_gaps)} | backfaces={sum(backface_sig.values()):4d}px")
     for k, v in list(interior_sig.items())[:8]:
-        print(f"    INTERIOR {v:4d}px  {k}")
+        print(f"    INTERIOR {v:4d}px  {k}  {np.round(where[k][0], 2).tolist()} {np.round(where[k][1], 2).tolist()}")
     for k, v in list(gear_sig.items())[:6]:
         print(f"    GEAR_UP  {v:4d}px  {k}")
     for g in door_gaps:

@@ -1,6 +1,6 @@
 {
   "id": "J-7G",
-  "reference_compression_m": 0.254,
+  "reference_compression_m": 0.249,
   "legs": [
     {
       "wheel": {
@@ -14,25 +14,25 @@
       "pivot": [
         0,
         -0.46,
-        -3.3944
+        -3.86
       ],
       "axle": [
         0.0,
-        -1.487,
-        -3.5544
+        -1.482,
+        -4.01
       ],
       "retract": {
-        "pitch_deg": 94.5,
+        "pitch_deg": 97,
         "roll_deg": 0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.142
+        "shorten_m": 0.137
       },
       "door": {
         "hinge": [
           -0.181,
-          -0.55,
-          -4.003
+          -0.41,
+          -4.459
         ],
         "width": 0.362,
         "length": 1.406,
@@ -41,115 +41,89 @@
     },
     {
       "wheel": {
-        "radius": 0.335,
-        "width": 0.21775,
+        "radius": 0.3,
+        "width": 0.2,
         "count": 1,
         "spacing": 0,
         "axles": 1,
         "axle_spacing": 0
       },
       "pivot": [
-        -1.268,
-        -0.31,
+        -1.545,
+        0.035,
         0.7126
       ],
       "axle": [
         -1.345,
-        -1.397,
+        -1.427,
         0.7126
       ],
       "retract": {
-        "pitch_deg": 0,
-        "roll_deg": 90,
-        "roll_sine_deg": 0,
+        "pitch_deg": 90,
+        "roll_deg": 39.5,
+        "roll_sine_deg": 12,
         "swivel_deg": 0,
-        "shorten_m": 0.142,
+        "shorten_m": 0.125,
         "draw_lead": 0.35
       },
       "upright_link": [
-        -0.12,
-        0.155,
+        0.2,
+        0,
         0
       ],
       "door": {
         "hinge": [
-          -1.465,
-          -0.409,
-          0.7126
+          -0.35,
+          -0.488,
+          -0.31
         ],
-        "width": 0.875,
-        "length": 0.91,
-        "angle_deg": -94
-      },
-      "leaves": [
-        {
-          "label": "inner leaf",
-          "hinge": [
-            -0.057,
-            -0.62,
-            0.7126
-          ],
-          "width": 0.539,
-          "length": 0.91,
-          "angle_deg": 81
-        }
-      ]
+        "width": 0.416,
+        "length": 0.8,
+        "angle_deg": 130
+      }
     },
     {
       "wheel": {
-        "radius": 0.335,
-        "width": 0.21775,
+        "radius": 0.3,
+        "width": 0.2,
         "count": 1,
         "spacing": 0,
         "axles": 1,
         "axle_spacing": 0
       },
       "pivot": [
-        1.268,
-        -0.31,
+        1.545,
+        0.035,
         0.7126
       ],
       "axle": [
         1.345,
-        -1.397,
+        -1.427,
         0.7126
       ],
       "retract": {
-        "pitch_deg": 0,
-        "roll_deg": -90,
-        "roll_sine_deg": 0,
+        "pitch_deg": 90,
+        "roll_deg": -39.5,
+        "roll_sine_deg": -12,
         "swivel_deg": 0,
-        "shorten_m": 0.142,
+        "shorten_m": 0.125,
         "draw_lead": 0.35
       },
       "upright_link": [
-        0.12,
-        0.155,
+        -0.2,
+        0,
         0
       ],
       "door": {
         "hinge": [
-          1.465,
-          -0.409,
-          0.7126
+          0.35,
+          -0.488,
+          -0.31
         ],
-        "width": 0.875,
-        "length": 0.91,
-        "angle_deg": 94
-      },
-      "leaves": [
-        {
-          "label": "inner leaf",
-          "hinge": [
-            0.057,
-            -0.62,
-            0.7126
-          ],
-          "width": 0.539,
-          "length": 0.91,
-          "angle_deg": 81
-        }
-      ]
+        "width": 0.416,
+        "length": 0.8,
+        "angle_deg": -130
+      }
     }
   ]
 }
