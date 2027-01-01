@@ -11,6 +11,7 @@ uniform float rain=0.;
 uniform float extinction=.000025;
 uniform vec3 haze=vec3(.57,.71,.85);
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float night=0.;
 uniform bool ground_ready=false;
 uniform sampler2D detailed:filter_linear,repeat_disable;
@@ -67,6 +68,7 @@ float stencil(vec2 p,int n,float smoothness) {
 void vertex() {
     plan=vec2(VERTEX.x,-VERTEX.z);
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    RECEIVE(world.xz,world.y+air_origin.z)
     VERTEX.y-=dot(world.xz,world.xz)/12742000.;
     // Distant paint can lie entirely under a coarse terrain triangle.
     // Match that triangle when away from the survey plane on final.
@@ -189,4 +191,5 @@ void fragment(){
     METALLIC=.012;
     SPECULAR=.331+film*.149;
     NORMAL=normalize(mat3(VIEW_MATRIX)*normalize(vec3((pores.g-.5)*.19*fine,1.,(pores.b-.5)*.19*fine)));
+    SURFACE_LIGHT;
 }

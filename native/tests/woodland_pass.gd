@@ -125,7 +125,7 @@ func _instrument()->void:
         var at:=code.find(";",code.find("render_mode"))+1
         var copy:=Shader.new()
         code=code.replace("float wood_range_m=length(vec3(p.x,source-origin_height,p.y));","float wood_range_m=length(vec3(p.x,source-origin_height,p.y)-(part==0||part==6?lod_shift:vec3(0.)));")
-        copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
+        copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;specular_here=0.;}\n")
         m.shader=copy
         originals[m]=true
 

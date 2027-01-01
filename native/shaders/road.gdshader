@@ -13,6 +13,7 @@ uniform float rain;
 uniform float extinction;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float range_m=10000.;
 uniform float rim=80.;
 uniform float stride=8.;
@@ -53,6 +54,7 @@ void vertex(){
     }
     VERTEX.y=h+.066;
     contact_height=VERTEX.y;
+    RECEIVE(world.xz,h+air_origin.z+dot(world.xz,world.xz)/12742000.)
     pavement_offset=relative;
     planar=VERTEX.xz;
     vec2 chart=vec2(world.x,-world.z)/scales;
@@ -338,4 +340,5 @@ void fragment(){
     vec3 outward=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
     vec3 air=airlight(haze,outward,extinction);
     EMISSION=air*(1.-trans)+bulb*trans;
+    SURFACE_LIGHT;
 }

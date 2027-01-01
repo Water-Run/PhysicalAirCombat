@@ -29,6 +29,7 @@ uniform float night;
 uniform float sim_clock;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/received_light.gdshaderinc"
 uniform float extinction;
 uniform float spacing;
 uniform int cells;
@@ -51,11 +52,6 @@ uniform vec2 openings=vec2(20.,272.);
 // By the logarithm of the range, so that a dive meets the same change at every
 // height.
 uniform vec2 merge=vec2(1e6,2e6);
-// The deck of cloud, so that its shadow falls on trees and ground alike.
-#include "res://shaders/weather_span.gdshaderinc"
-uniform sampler2D climate:filter_linear,repeat_enable;
-uniform vec2 weather_uv;
-uniform float coverage_scale=1.;
 uniform float cloud_cover=.45;
 uniform float surface_wetness=0.;
 instance uniform vec2 block=vec2(0.);
@@ -183,13 +179,9 @@ void vertex(){
         green*=.86+.26*lobe.z;
         leaf_color=mix(green,vec3(.095,.055,.024),UV.x);
         foliage_coord=v+vec3(j.x,0.,j.y);
-        // Shade of the clouds and rain, as in ground.gdshader.
-        vec4 above=textureLod(climate,weather_uv+xz/WX_WIDTH,0.);
-        float depth=max(0.,above.r*5100.-surface);
-        vec2 past=xz+sunlight.xz*depth/max(.14,sunlight.y);
-        float shadow=smoothstep(.21,.94,textureLod(climate,weather_uv+past/WX_WIDTH,0.).b*coverage_scale);
-        shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,depth);
-        overcast=(1.-.405*shadow)*mix(1.,.752,.79*surface_wetness);
+        RECEIVE(xz,surface)
+        // Wet as in ground.gdshader.
+        overcast=mix(1.,.752,.79*surface_wetness);
         // The slope of the terrain mesh under this tree.
         hillside=hillside_at(detailed,coords,scales);
         overcast*=slope_light(hillside,sunlight,night);
@@ -210,6 +202,8 @@ void vertex(){
         leaf_color=vec3(0.);
         foliage_coord=vec3(0.);
         overcast=1.;
+        sun_here=vec3(1.);
+        sky_entry=vec4(0.,0.,1.,0.);
         ground_level=0.;
         hillside=vec3(0.,1.,0.);
     }
@@ -265,7 +259,8 @@ void fragment(){
     ALBEDO=tint*overcast*trans;
     ROUGHNESS=.91;
     SPECULAR=0.;
-    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+leaf_sheen(haze,cloud_cover))*trans;
+    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+leaf_sheen(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),cloud_cover))*trans;
+    RECEIVE_SKY;
 }
 
 void light(){
@@ -293,5 +288,5 @@ void light(){
     // The shade of the neighbours is in the light of the stand already.
     if(LIGHT_IS_DIRECTIONAL)lit=dot(crown_share,vec2(lit,stand.w));
 #endif
-    DIFFUSE_LIGHT+=LIGHT_COLOR*lit/PI;
+    DIFFUSE_LIGHT+=LIGHT_COLOR*(LIGHT_IS_DIRECTIONAL?sun_here:vec3(1.))*lit/PI;
 }

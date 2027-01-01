@@ -55,6 +55,8 @@ var weather_cover:=.58
 var last_reflection:=-99.
 var last_depth:=0.
 var frame_id:=0
+var levels:=ShaderMaterial.new()
+var level_view:SubViewport
 var maps:Array[SubViewport]=[]
 var integrators:Array[ShaderMaterial]=[]
 var buf:=0
@@ -212,6 +214,21 @@ func open(root:String,quality:int,offshore:=false) -> bool:
         rect.material=solver
         maps.append(pass_view)
         integrators.append(solver)
+    # Light of the sky at other places than the aircraft, sky_levels.gdshader.
+    level_view=SubViewport.new()
+    level_view.name="SkyLevels"
+    level_view.disable_3d=true
+    level_view.use_hdr_2d=true
+    level_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    level_view.size=Vector2i(64,40)
+    add_child(level_view)
+    var table:=ColorRect.new()
+    level_view.add_child(table)
+    table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    levels.shader=preload("res://shaders/sky_levels.gdshader")
+    levels.set_shader_parameter("climate",weather_map)
+    levels.set_shader_parameter("cloud_noise",volume)
+    table.material=levels
     cloud.render_priority=-77
     shell.material_override=cloud
     add_child(shell)
@@ -307,7 +324,7 @@ func bind_city_page(page:Texture2D,bounds:Rect2)->void:
     if page==light_page and bounds==light_area:return
     light_area=bounds
     light_page=page
-    for material in [sky,cloud]:
+    for material in [sky,cloud,levels]:
         material.set_shader_parameter("city_emitters",page)
         material.set_shader_parameter("city_steps",8 if fidelity>=2 else 4)
     last_reflection=-99.
@@ -324,8 +341,8 @@ func _city_light(geo:GEO,usage:Vector3,coefficient:float,refresh:bool)->void:
         var centre:=(Vector2(point[1],point[0])-light_area.position)/light_area.size
         uv=Vector4(centre.x,centre.y,1./(geo.east_scale*light_area.size.x),-1./(geo.north_scale*light_area.size.y))
         sigma=coefficient
-    for material in [cloud,sky]:
-        if material==sky and not refresh:continue
+    for material in [cloud,sky,levels]:
+        if material!=cloud and not refresh:continue
         material.set_shader_parameter("city_uv",uv)
         material.set_shader_parameter("city_use",usage)
         material.set_shader_parameter("city_sigma",sigma)
@@ -366,11 +383,8 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var high:=smoothstep(1300.,12500.,focus.alt)
     var sun_ink:=Vector3(1.,.948,.883)*LIGHT.transmission(sy,focus.alt)
     var lunar_filter:=LIGHT.transmission(moon_direction.y,focus.alt)
-    var horizon:=Vector3(.504,.658,.825).lerp(Vector3(.56,.31,.195),dusk*.804)
-    horizon=horizon.lerp(Vector3(.326,.391,.461),muted*.73)
-    horizon=(Vector3(.003,.005,.012)+Vector3(.013,.021,.037)*moonlight*(1.-.62*muted)).lerp(horizon,day)
-    var blue:=Vector3(.038,.145,.372).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
-    blue=(Vector3(.0008,.0018,.005)+Vector3(.003,.006,.017)*moonlight).lerp(blue,day)
+    var horizon:=_dome_edge(muted)
+    var blue:=_dome_top(muted)
     sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
     # The single shadow map follows one body. The sun gives its light in
     # proportion to the disc above the horizon, and hands over when it has set.
@@ -382,9 +396,9 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     # Reflected urban skyglow depends on the local footprint density and
     # cloud deck, independent of the direction of the external camera.
     var room_use:=occupancy(current_hour)
-    var bounce:=urban_glow*(.68+.32*muted)*clampf(room_use.x*.58+room_use.z*.42,0.,1.)
+    var street_light:=clampf(room_use.x*.58+room_use.z*.42,0.,1.)
+    var bounce:=urban_glow*(.68+.32*muted)*street_light
     var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]
-    var haze_depth:=attenuation*2100.*exp(-maxf(0.,focus.alt)/2100.)
     environment.ambient_light_color=Color("404e69").lerp(Color("887965"),bounce)
     environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
     environment.ambient_light_energy=lerpf(.69+.25*moonlight,.886+.092*muted-.08*high,day)
@@ -399,13 +413,29 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     if refresh:
         last_reflection=time
         last_depth=depth
-        sky.set_shader_parameter("sun_dir",sun_dir)
-        sky.set_shader_parameter("moon_dir",moon_direction)
-        sky.set_shader_parameter("moon_north",positions.moon_north)
-        sky.set_shader_parameter("moon_radius",positions.moon_radius)
-        sky.set_shader_parameter("moonlight",moonlight)
+        var dome:={"sun_dir":sun_dir,"moon_dir":moon_direction,"moonlight":moonlight,
+            "sun_mass":LIGHT.extra_mass(sy),"moon_mass":LIGHT.extra_mass(moon_direction.y),
+            "altitude":focus.alt,"daylight":day,"dusk":dusk,"haze_depth":attenuation*2100.,
+            "ground_tone":Vector3(ground_below.r,ground_below.g,ground_below.b),"land_share":ground_below.a*day,
+            # The clouds around the aircraft itself. The scene origin lies up to half
+            # a kilometre from it and would jump with it.
+            "origin_uv":column.uv,
+            "reflected_cover":cloud_scale if clouds_enabled and weather_cover>.0 else 0.,
+            "reflection_floor":local_base,"reflection_top":local_top}
+        for key in dome:
+            sky.set_shader_parameter(key,dome[key])
+            levels.set_shader_parameter(key,dome[key])
+        levels.set_shader_parameter("clear_horizon",_dome_edge(0.))
+        levels.set_shader_parameter("clear_zenith",_dome_top(0.))
+        levels.set_shader_parameter("grey_horizon",_dome_edge(1.))
+        levels.set_shader_parameter("grey_zenith",_dome_top(1.))
+        levels.set_shader_parameter("sun_gain",LIGHT.disc(sy)*LIGHT.exposure(sy,0.))
+        levels.set_shader_parameter("urban",urban_glow*street_light)
+        if level_view!=null:level_view.render_target_update_mode=SubViewport.UPDATE_ONCE
         sky.set_shader_parameter("lunar_filter",lunar_filter)
         sky.set_shader_parameter("sun_color",sun_ink*LIGHT.exposure(sy,focus.alt))
+        sky.set_shader_parameter("moon_north",positions.moon_north)
+        sky.set_shader_parameter("moon_radius",positions.moon_radius)
         sky.set_shader_parameter("zenith",blue)
         sky.set_shader_parameter("horizon",horizon)
         # Sunlight and skylight falling on level ground, in the units of the
@@ -414,17 +444,6 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         var falling:=sun_ink*sun.light_energy*maxf(0.,sy)+horizon.lerp(blue,.83)
         var lit:=Vector3(ground_below.r,ground_below.g,ground_below.b)*falling
         sky.set_shader_parameter("ground_light",lit)
-        sky.set_shader_parameter("land_share",ground_below.a*day)
-        sky.set_shader_parameter("altitude",focus.alt)
-        sky.set_shader_parameter("daylight",day)
-        sky.set_shader_parameter("dusk",dusk)
-        # The clouds around the aircraft itself. The scene origin lies up to half
-        # a kilometre from it and would jump with it.
-        sky.set_shader_parameter("origin_uv",column.uv)
-        sky.set_shader_parameter("haze_depth",haze_depth)
-        sky.set_shader_parameter("reflected_cover",cloud_scale if clouds_enabled and weather_cover>.0 else 0.)
-        sky.set_shader_parameter("reflection_floor",local_base)
-        sky.set_shader_parameter("reflection_top",local_top)
     # Cloud extinction is integrated by the volume solver. Additional
     # rain haze peaks below the local base, not in dry air above it.
     var showers:=smoothstep(.08,.68,local_storm)*local_cover
@@ -439,6 +458,23 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var rain_shadow:=clampf(.29*veil+.17*lower_light*optical_depth,0.,.58)
     sun.light_energy*=1.-rain_shadow
     environment.ambient_light_energy*=1.-rain_shadow*.48
+    # What received_light.gdshaderinc needs to find the light at other places.
+    if level_view!=null:
+        var height_of:=sy if sun_up else moon_direction.y
+        var beam:=LIGHT.transmission(height_of,focus.alt)*(1.-(.804 if sun_up else .96)*scatter)*(1.-rain_shadow)
+        if sun_up:beam*=(1.+.346/1.956*high)*LIGHT.exposure(sy,focus.alt)
+        var mass:=LIGHT.extra_mass(height_of)
+        var share:=RenderingServer.global_shader_parameter_set
+        share.call("air_climate",weather_map.get_rid())
+        share.call("air_levels",level_view.get_texture().get_rid())
+        share.call("air_origin",Vector4(wind_uv.x,wind_uv.y,geo.alt,cloud_scale))
+        share.call("air_lamp",Vector4(direction.x,direction.y,direction.z,LIGHT.low_exposure(sy) if sun_up else -1.))
+        share.call("air_beam",Vector4(beam.x,beam.y,beam.z,.48*(1.-day)))
+        share.call("air_path",Vector4(mass.x,mass.y,fposmod(time*.0033,TAU),1.))
+        var edge:=_dome_edge(0.)
+        share.call("air_clear",Vector4(edge.x,edge.y,edge.z,local_cover))
+        edge=_dome_edge(1.)
+        share.call("air_grey",Vector4(edge.x,edge.y,edge.z,_level(maxf(0.,focus.alt))))
     environment.volumetric_fog_albedo=Color("ceddee").lerp(Color("96acbe"),veil)
     cloud.set_shader_parameter("storm",showers)
     environment.volumetric_fog_density=clean*.59*exp(-maxf(0.,focus.alt)/5400.)+.4*curtain
@@ -475,6 +511,34 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     parameters={"clock_s":time,"sunshine":sunshine,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":direction,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
         "room_use":room_use,"sea_plan":sea_plan,"rain_rate":local_rain}
+
+# Colour of the clear dome at the horizon and overhead, and how a closed deck above
+# the eye greys it.
+func _dome_edge(muted:float)->Vector3:
+    var tone:=Vector3(.504,.658,.825).lerp(Vector3(.56,.31,.195),dusk*.804).lerp(Vector3(.326,.391,.461),muted*.73)
+    return (Vector3(.003,.005,.012)+Vector3(.013,.021,.037)*moonlight*(1.-.62*muted)).lerp(tone,day)
+
+func _dome_top(muted:float)->Vector3:
+    var tone:=Vector3(.038,.145,.372).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
+    return (Vector3(.0008,.0018,.005)+Vector3(.003,.006,.017)*moonlight).lerp(tone,day)
+
+# Height against the layer of cloud, as in sky_level.gdshaderinc.
+func _level(height_m:float)->float:
+    if height_m<local_base:return .25*height_m/maxf(1.,local_base)
+    if height_m<local_top:return .25+.5*(height_m-local_base)/maxf(1.,local_top-local_base)
+    return .75+.25*minf(1.,(height_m-local_top)/9000.)
+
+# Previews of roads and buildings have no atmosphere of their own.
+func _exit_tree()->void:
+    if level_view==null:return
+    RenderingServer.global_shader_parameter_set("air_origin",Vector4.ZERO)
+    RenderingServer.global_shader_parameter_set("air_lamp",Vector4(0.,1.,0.,0.))
+    RenderingServer.global_shader_parameter_set("air_beam",Vector4.ONE)
+    RenderingServer.global_shader_parameter_set("air_path",Vector4.ZERO)
+    for key in ["air_clear","air_grey"]:
+        RenderingServer.global_shader_parameter_set(key,Vector4(.523,.674,.79,0.))
+    RenderingServer.global_shader_parameter_set("air_climate",RID())
+    RenderingServer.global_shader_parameter_set("air_levels",RID())
 
 # Visibility of 11.6 R^-0.63 km, as in rain.hpp.
 static func rain_extinction(rate:float)->float:

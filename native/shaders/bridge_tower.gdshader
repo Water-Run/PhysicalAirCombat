@@ -6,11 +6,13 @@ uniform float night;
 uniform float extinction;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 varying flat float paint;
 varying float elevation;
 void vertex(){
     VERTEX.x+=VERTEX.x*VERTEX.z*convergence;
     elevation=VERTEX.y-MODEL_MATRIX[3].y;
+    RECEIVE(VERTEX.xz,VERTEX.y+air_origin.z)
     VERTEX.y-=dot(VERTEX.xz,VERTEX.xz)/12742000.;
     paint=UV2.x;
 }
@@ -80,4 +82,5 @@ void fragment(){
         ROUGHNESS=tile_roof?.517:.78;
         EMISSION=air*(1.-trans)+light*trans*night;
     }
+    SURFACE_LIGHT;
 }

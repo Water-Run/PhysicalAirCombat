@@ -28,7 +28,7 @@ func _probe_code()->void:
     var m:ShaderMaterial=land.ground_material
     if "uniform int probe" in m.shader.code:return
     var code:String=m.shader.code.replace("uniform int part=0;","uniform int part=0;uniform int probe=0;")
-    var tail:="    if(probe>0){ALBEDO=vec3(0.);SPECULAR=0.;EMISSION=probe==1?world_n*.5+.5:vec3(0.,0.,0.);if(probe==3)EMISSION=vec3(crowned,trees,ecology.a);}\n"
+    var tail:="    if(probe>0){ALBEDO=vec3(0.);SPECULAR=0.;specular_here=0.;EMISSION=probe==1?world_n*.5+.5:vec3(0.,0.,0.);if(probe==3)EMISSION=vec3(crowned,trees,ecology.a);}\n"
     var copy:=Shader.new()
     copy.code=_finish(code,tail)
     m.shader=copy

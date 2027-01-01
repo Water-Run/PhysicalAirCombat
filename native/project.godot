@@ -64,3 +64,39 @@ lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/size.mobile=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 environment/defaults/default_clear_color=Color(0.055, 0.08, 0.115, 1)
+
+[shader_globals]
+
+; Light of the sky at other places than the aircraft, set by atmosphere.gd.
+air_climate={
+"type": "sampler2D",
+"value": ""
+}
+air_levels={
+"type": "sampler2D",
+"value": ""
+}
+air_origin={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_lamp={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+air_beam={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+air_path={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+air_clear={
+"type": "vec4",
+"value": Vector4(0.523, 0.674, 0.79, 0)
+}
+air_grey={
+"type": "vec4",
+"value": Vector4(0.523, 0.674, 0.79, 0)
+}

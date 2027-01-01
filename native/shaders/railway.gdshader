@@ -16,6 +16,7 @@ uniform vec2 phase;
 uniform float night;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction;
 varying float range_m;
 varying float chain;
@@ -55,6 +56,7 @@ void vertex(){
         chain=UV.y*max(1.,round(length(MODEL_MATRIX[2].xz)/.62));
         if(layer>3.5 && (INSTANCE_CUSTOM.y>=0. || range_m>2400.))layer=-1.;
     }
+    RECEIVE(VERTEX.xz,VERTEX.y+air_origin.z)
     VERTEX.y-=dot(VERTEX.xz,VERTEX.xz)/12742000.;
 }
 void fragment(){
@@ -97,4 +99,5 @@ void fragment(){
     ALBEDO=albedo*trans;
     EMISSION=air*(1.-trans)+night*trans*spill*vec3(1.,.766,.569);
     ROUGHNESS=rough;
+    SURFACE_LIGHT;
 }

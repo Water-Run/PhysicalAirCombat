@@ -305,7 +305,7 @@ func sync(terrain:Node,geo:RefCounted)->void:
     _range(eye,base)
     for mat in surfaces:
         if changed:
-            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin","climate","wood_grid"]:
+            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin","wood_grid"]:
                 mat.set_shader_parameter(key,base.get_shader_parameter(key))
         if changed or moved:
             mat.set_shader_parameter("local_streets",streets)
@@ -315,7 +315,7 @@ func sync(terrain:Node,geo:RefCounted)->void:
             mat.set_shader_parameter("has_grounds",base.get_shader_parameter("has_grounds"))
         for key in ["street_map","patch","haze","extinction","origin_height","scales","latitude_factor",
                     "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight",
-                    "weather_uv","coverage_scale","cloud_cover","surface_wetness"]:
+                    "cloud_cover","surface_wetness"]:
             mat.set_shader_parameter(key,base.get_shader_parameter(key))
         mat.set_shader_parameter("grid_origin",Vector2(geo.world_x,geo.world_z))
     visible=previous_map!=null

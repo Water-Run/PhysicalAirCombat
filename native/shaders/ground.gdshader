@@ -51,15 +51,11 @@ uniform bool has_water_cells=false;
 uniform vec4 water_map;
 uniform vec4 light_map;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
-#include "res://shaders/weather_span.gdshaderinc"
-uniform sampler2D climate:filter_linear,repeat_enable;
 uniform vec2 patch;
 uniform vec2 coarse_offset;
 uniform vec2 scales;
 uniform vec2 city_origin;
 uniform vec2 phase;
-uniform vec2 weather_uv;
-uniform float coverage_scale=1.;
 uniform vec3 sunlight;
 uniform float origin_height;
 uniform float latitude_factor;
@@ -71,6 +67,7 @@ uniform vec3 room_use=vec3(1.);
 uniform float rim=80.;
 uniform vec3 haze=vec3(.51,.63,.73);
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction=.000026;
 uniform float cloud_floor=2900.;
 uniform vec2 runway_origin;
@@ -668,20 +665,17 @@ void fragment(){
         water_n=normalize(mix(water_n,relief,.88*margin));
         albedo=mix(albedo,water_color,sea);
     }
-    vec4 above=textureLod(climate,weather_uv+xz/WX_WIDTH,0.);
-    float cloud_depth=max(0.,above.r*5100.-level_position.y);
-    vec2 cloud_xz=xz+sunlight.xz*cloud_depth/max(.14,sunlight.y);
-    vec4 deck=textureLod(climate,weather_uv+cloud_xz/WX_WIDTH,0.);
-    float shadow=smoothstep(.21,.94,deck.b*coverage_scale);
-    shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,cloud_depth);
+    RECEIVE(xz,level_position.y)
     float wet=surface_wetness*clamp(.79+.427*(grit.r-.5)+.134*(variation.g-.5),0.,1.)*(1.-sea);
-    albedo*=mix(1.,.752,wet)*(1.-.405*shadow);
+    albedo*=mix(1.,.752,wet);
     vec3 n=normalize(mix(relief,water_n,sea));
     NORMAL=normalize(mat3(VIEW_MATRIX)*n);
     float high=max(0.,.55*origin_height+.45*level_position.y);
     float transmission=exp(-d*extinction*exp(-high*.000155));
     float toward=pow(max(0.,dot(-view_w,sunlight)),6.);
-    vec3 air=airlight(haze,view_w,extinction)+vec3(.14,.09,.055)*toward*(1.-night);
+    vec3 into_sun=vec3(.14,.09,.055)*toward*(1.-night);
+    vec3 air=airlight(haze,view_w,extinction)+into_sun;
+    vec3 air_here=airlight(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),view_w,extinction)+into_sun;
     float embers=0.;
     for(int j=0;j<burn_count;j++){
         vec4 burn=burns[j];
@@ -699,9 +693,9 @@ void fragment(){
     if(sea_rough>=0.){sky_rough=sea_rough;glancing=0.;}
     ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street)-.28*wet_sand,sky_rough,sea);
     METALLIC=.008;
-    EMISSION=air*(1.-transmission)+crowned*(leaf*.12*(1.-night)+leaf_sheen(haze,cloud_cover))*transmission;
-    EMISSION+=air*sea*glancing*(.11+.15*(1.-shadow))*transmission;
-    EMISSION+=air*sea*mirror*(1.-froth)*.62*transmission;
+    EMISSION=air*(1.-transmission)+crowned*(leaf*.12*(1.-night)+leaf_sheen(horizon_here(smoothstep(.4,1.,sky_entry.x)*sky_entry.w),cloud_cover))*transmission;
+    EMISSION+=air_here*sea*glancing*.26*transmission;
+    EMISSION+=air_here*sea*mirror*(1.-froth)*.62*transmission;
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
     // Integrated window and road flux replaces sub-pixel geometry. Stable
     // world-locked colour variation keeps clusters visible at altitude.
@@ -743,4 +737,5 @@ void fragment(){
         light+=vec3(.005,.007,.012)*(.39+.61*albedo.g);
         EMISSION+=night*transmission*mix(light*land,vec3(.0018,.0043,.008),sea*.83);
     }
+    SURFACE_LIGHT;
 }

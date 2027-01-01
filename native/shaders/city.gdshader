@@ -4,6 +4,7 @@ render_mode cull_disabled,diffuse_burley,specular_schlick_ggx;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction;
 uniform float night;
 uniform float view_range=21700.;
@@ -22,6 +23,7 @@ void vertex(){
     VERTEX.x+=shift/MODEL_MATRIX[0].x;
     world.x+=shift;
     neighbourhood=settlement(world.xz);
+    RECEIVE(world.xz,world.y+air_origin.z)
     style=UV2.x;
     seed=UV2.y;
     up=step(.53,NORMAL.y);
@@ -112,4 +114,5 @@ void fragment(){
     vec3 bounce=mix(vec3(.9,.54,.235),vec3(.37,.563,.925),stains.r);
     float skyglow=block_spill(d,(1.-up)*(1.-smoothstep(.0,6.,UV.y)));
     EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-transmission)+transmission*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
+    SURFACE_LIGHT;
 }

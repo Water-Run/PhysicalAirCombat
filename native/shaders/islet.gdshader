@@ -8,6 +8,7 @@ uniform vec2 phase;
 uniform float night;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction;
 varying vec2 shore;
 varying float relief;
@@ -16,6 +17,7 @@ void vertex(){
     VERTEX.x+=VERTEX.x*VERTEX.z*convergence;
     relief=VERTEX.y+origin_height;
     shore=VERTEX.xz+phase;
+    RECEIVE(VERTEX.xz,relief)
     VERTEX.y-=dot(VERTEX.xz,VERTEX.xz)/12742000.;
 }
 
@@ -34,4 +36,5 @@ void fragment(){
     EMISSION=airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-transmission)*mix(1.,.32,night);
     ROUGHNESS=mix(.27,.87,dry);
     SPECULAR=mix(.58,.25,dry);
+    SURFACE_LIGHT;
 }

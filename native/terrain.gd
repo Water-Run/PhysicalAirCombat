@@ -277,7 +277,7 @@ func _yard_uniforms(geo:GEO)->void:
         ground_material.set_shader_parameter("yard_axes",axes)
         ground_material.set_shader_parameter("yard_bounds",bounds)
 
-func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture2D,low:bool,decoded:Dictionary={}) -> bool:
+func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,_weather:Texture2D,low:bool,decoded:Dictionary={}) -> bool:
     _yards(root)
     data_root=root
     compact=low
@@ -315,7 +315,6 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     ground_material.set_shader_parameter("downtown",city)
     ground_material.set_shader_parameter("atlas",ImageTexture.create_from_image(pages.horizon) if pages.has("horizon") else coarse)
     ground_material.set_shader_parameter("grain",noise)
-    ground_material.set_shader_parameter("climate",weather)
     ground_material.set_shader_parameter("rim",float(size_m))
     var crowns:=Image.new()
     var tile:=root+"/surface/canopy.webp"
@@ -611,7 +610,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     _roll(geo,time)
     m.set_shader_parameter("rain_rate",atmosphere.get("rain_rate",0.))
     m.set_shader_parameter("breeze",atmosphere.get("breeze",Vector2.ZERO))
-    for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
+    for key in ["sunlight","night","cloud_cover","haze","extinction","cloud_floor"]:
         m.set_shader_parameter(key,atmosphere[key])
     var wet:float=atmosphere.surface_wetness.call(geo.lon,geo.lat) if atmosphere.has("surface_wetness") else 0.
     m.set_shader_parameter("surface_wetness",wet)

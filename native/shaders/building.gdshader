@@ -4,6 +4,7 @@ render_mode diffuse_burley,specular_schlick_ggx;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform vec3 haze=vec3(.54,.68,.75);
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction=.000025;
 uniform float night=0.;
 uniform float wet=0.;
@@ -94,6 +95,7 @@ void vertex() {
         float bias=.047+finish*.018+min(.24,d*.00005);
         dy=floor_m-datum+bias-1.5*smoothstep(1610.,2350.,d)-world.y;
     }
+    RECEIVE(world.xz,world.y+dy+air_origin.z)
     float extra=zoom_reach*(1.-smoothstep(.20,1.,lens_scale));
     float drop=smoothstep(fade_start+.79*extra,fade_end+extra,d);
     dy-=dot(world.xz,world.xz)/12742000.+drop*(host_height+8.);
@@ -289,4 +291,5 @@ void fragment() {
     if(roof)indirect*=.57;
     if(paved)indirect*=.29;
     EMISSION=(light*1.81+indirect)*trans+airlight(haze,normalize(mat3(INV_VIEW_MATRIX)*VERTEX),extinction)*(1.-trans);
+    SURFACE_LIGHT;
 }

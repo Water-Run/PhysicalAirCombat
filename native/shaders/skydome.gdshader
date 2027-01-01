@@ -1,65 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 shader_type sky;
 
-uniform vec3 sun_dir = vec3(.68,.55,.476);
-uniform vec3 moon_dir=vec3(0.,-1.,0.);
+#include "res://shaders/sky_colour.gdshaderinc"
+#include "res://shaders/skyglow.gdshaderinc"
 uniform vec3 moon_north=vec3(0.,1.,0.);
 uniform float moon_radius=.0045;
-uniform float moonlight=0.;
-uniform vec3 lunar_filter=vec3(1.);
 uniform bool has_moon_maps=false;
 uniform sampler2D moon_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D moon_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform vec3 lunar_filter=vec3(1.);
 uniform vec3 sun_color = vec3(1.,.9,.78);
-uniform vec3 zenith=vec3(.083,.242,.51);
-uniform vec3 horizon=vec3(.523,.674,.79);
-uniform float daylight=1.;
-uniform float dusk=0.;
-uniform float altitude=0.;
-// Light leaving the ground below, and how much of it is land.
+// Light leaving the ground below.
 uniform vec3 ground_light=vec3(0.);
-uniform float land_share=0.;
-#include "res://shaders/weather_span.gdshaderinc"
-uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
-uniform vec2 origin_uv;
-uniform float haze_depth=.04; // aerosol column above camera
-#include "res://shaders/skyglow.gdshaderinc"
-uniform sampler3D cloud_noise:filter_linear,repeat_enable;
-uniform float reflected_cover=0.;
-uniform float reflection_floor=2450.;
-uniform float reflection_top=4850.;
-
-// The full cloud pass is composited after opaque lighting. Estimate its
-// large lobes in the environment probe too, so sunlit cloud decks reflect
-// off the undersides of aircraft instead of an empty dark hemisphere.
-vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
-    if(reflected_cover<=.0)return clear_sky;
-    float slab=reflection_top-reflection_floor;
-    float y=mix(reflection_floor,reflection_top,ray.y<.0?.77:.28);
-    float path=(y-altitude)/(abs(ray.y)>.025?ray.y:sign(ray.y+.00001)*.025);
-    // How much of the layer is left in this direction. On the way out through the
-    // top it thins to nothing, and the light of the sky with it, not at one height.
-    float left=clamp((ray.y<.0?altitude-reflection_floor:reflection_top-altitude)/max(slab,1.),0.,1.);
-    if(left<=.0)return clear_sky;
-    // From within there are no gaps to look through. The side behind the eye
-    // decides how far within it is, the one ahead is in what is left.
-    float inside=ray.y<.0?1.-smoothstep(reflection_top-max(slab*.35,1.),reflection_top,altitude):
-        smoothstep(reflection_floor,reflection_floor+max(slab*.35,1.),altitude);
-    float s=clamp(path,90.,58000.);
-    vec2 st=origin_uv+ray.xz*s/WX_WIDTH;
-    vec4 cell=textureLod(climate,st,0.);
-    vec3 p=vec3(st.x,y/WX_WIDTH,st.y)*WX_GRAIN;
-    vec3 warp=textureLod(cloud_noise,p*.137+vec3(.013,.423,.17),0.).rgb;
-    vec4 n=textureLod(cloud_noise,p+.65*(warp-.5),0.);
-    float cover=clamp(cell.b*reflected_cover,0.,1.);
-    float visibility=smoothstep(.796,1.118,.66*n.r+.53*n.g+.56*cover)*sqrt(cover);
-    visibility=max(inside*cover,visibility*(1.-.76*smoothstep(29000.,58000.,s)));
-    visibility*=(1.-exp(-6.*left))/.99752;
-    float phase=.52+.48*max(0.,dot(ray,sun_dir));
-    vec3 diffuse=mix(vec3(.134,.194,.285),vec3(.431,.527,.693),smoothstep(-.7,.1,-ray.y));
-    vec3 reflected=daylight*(diffuse+sun_color*phase*mix(.188,.83,n.g)*smoothstep(-.04,.19,sun_dir.y));
-    return mix(clear_sky,reflected+.008*moonlight*lunar_filter,clamp(visibility,0.,1.));
-}
 
 // The inspection stage is over open water. Intersect a ray with the
 // curved sea and use the same two bands of wave slopes as ground.gdshader.
@@ -106,35 +58,14 @@ float stars(vec3 ray) {
     return size*step(.716,f)*pow(g,5.);
 }
 
-// Phase relative to the forward peak. The broad aerosol lobe belongs
-// in the radiance cache, whereas the bright disc is a separate light.
-float forward_peak(float g,float cosine){
-    float w=(1.-g)*(1.-g);
-    float ratio=w/(w+2.*g*(1.-cosine));
-    return ratio*sqrt(ratio);
-}
-
 void sky(){
     vec3 ray=normalize(EYEDIR);
-    float height=clamp(altitude/25000.,0.,1.);
-    float y=ray.y+.036*sqrt(max(0.,altitude/4130.));
+    float y=sky_rise(ray,altitude);
     float mu=clamp(dot(ray,sun_dir),-1.,1.);
-    float h=pow(clamp(y+.016,.0,1.),.411);
-    float mie=pow(max(0.,mu),11.)*.229+pow(max(0.,mu),76.)*.481;
-    vec3 color=mix(horizon,zenith*(1.-.63*height),h);
-    color*=1.+.073*mu*mu;
-    color+=sun_color*(mie+.14*pow(max(mu,0.),4.))*daylight;
-    color+=vec3(.6,.179,.046)*exp(-abs(y)*9.3)*dusk*pow(max(0.,.54+.46*mu),3.);
-    if(daylight<1.){
-        float cosine=clamp(dot(ray,moon_dir),-1.,1.);
-        float air=1.-exp(-haze_depth/max(.085,y));
-        float broad=.52*forward_peak(.76,cosine)+1.45*forward_peak(.944,cosine);
-        vec3 moon_scatter=vec3(.54,.72,1.)*lunar_filter*moonlight*air*broad;
-        // Reflections see the same skyglow. For the main view the
-        // depth-aware cloud pass integrates it up to the first surface.
-        color+=moon_scatter*(1.-daylight);
-        if(AT_CUBEMAP_PASS)color+=urban_sky(ray,max(0.,altitude),60000.,0.,0.)*(1.-daylight);
-    }
+    vec3 color=air_colour(ray,altitude,horizon,zenith);
+    // Reflections see the same skyglow. For the main view the
+    // depth-aware cloud pass integrates it up to the first surface.
+    if(daylight<1. && AT_CUBEMAP_PASS)color+=urban_sky(ray,max(0.,altitude),60000.,0.,0.)*(1.-daylight);
     if(y>.008){
         float star_mask=1.;
         if(!AT_CUBEMAP_PASS){
@@ -144,18 +75,9 @@ void sky(){
                 star_mask=smoothstep(.96,1.04,length(mt));
             }
         }
-        color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.)*star_mask;
+        color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(max(0.,1.-daylight),4.)*star_mask;
     } else {
-        float down=1.-smoothstep(-.431,.007,y);
-        vec3 above=color;
-        color=mix(above,horizon*vec3(.164,.206,.276),down);
-        // Only light on objects changes. The visible dome stays as it was.
-        if(AT_CUBEMAP_PASS && land_share>0.){
-            // Haze between the ground and the observer, same as buildings.
-            float path=altitude/max(.02,-ray.y);
-            vec3 ground=mix(horizon,ground_light,exp(-path*.000025));
-            color=mix(color,mix(above,ground,down),land_share);
-        }
+        color=down_colour(ray,altitude,color,horizon,ground_light,AT_CUBEMAP_PASS?land_share:0.);
     }
     // The solar disk subtends about half a degree. Keep it out of the
     // radiance cache to avoid double lighting and sparkling specular dots.
@@ -221,6 +143,6 @@ void sky(){
         color+=sun_color*daylight*(glare+sun*17.)*smoothstep(-.018,.024,y);
     }
     if(offshore)color=sea_light(ray,color);
-    else if(AT_CUBEMAP_PASS)color=cloud_radiance(ray,color);
+    else if(AT_CUBEMAP_PASS)color=cloud_radiance(ray,color,altitude,-1.);
     COLOR=max(color,vec3(0.));
 }

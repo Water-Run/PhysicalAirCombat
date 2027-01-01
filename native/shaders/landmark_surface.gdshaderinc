@@ -10,6 +10,7 @@ uniform float rim=80.;
 uniform float stride=8.;
 uniform vec3 haze=vec3(.56,.65,.71);
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction=.000025;
 uniform float night;
 uniform float wet;
@@ -62,6 +63,7 @@ void vertex(){
         if(blend>.0)height=mix(height,floor_height(world.xz,width*2.),blend);
         VERTEX.y+=height-MODEL_MATRIX[3].y-origin_height+min(.51,distance_m*.000067);
     }
+    RECEIVE(world.xz,VERTEX.y+MODEL_MATRIX[3].y+air_origin.z)
     VERTEX.y-=dot(world.xz,world.xz)/12742000.;
 }
 
@@ -354,6 +356,7 @@ void fragment(){
     ROUGHNESS=clamp(rough-.21*wet,.115,.995);
     METALLIC=metal;
     SPECULAR=.307+shine;
+    SURFACE_LIGHT;
 #ifdef LANDMARK_OVERLAP
     // Complementary, deterministic screen coverage. This is also used
     // in the shadow pass. Only the overlap variant needs fragment kill,
