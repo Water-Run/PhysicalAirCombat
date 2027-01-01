@@ -807,24 +807,38 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
     weigh_cuts();
     std::array<Stock,hull_bays+1> ahead{};
     for(int k=0;k<hull_bays;++k){ahead[k+1]=ahead[k];ahead[k+1].add(stock[k]);}
-    int torn=-1;
-    for(int i=0;i<hull_cuts;++i){
-        const int fore=i<bands?Nose:i<2*bands?Keel:Tail,aft=i+1<bands?Nose:i+1<2*bands?Keel:Tail;
-        auto& hinge=hinge_[i];
-        if(parts_[fore].detached || parts_[aft].detached || tear_[i]>=1.){hinge={};continue;}
-        const auto& cut=shell_->cut[i];
-        const auto& have=left_[i];
-        auto& p=parts_[aft==Keel?fore:aft];
+    // A cut that yields passes on no more than it can bear. The piece beyond
+    // it then turns with the hinge instead of being dragged along, and every
+    // other cut of that cantilever is relieved in the same proportion. So the
+    // motion gathers at the weakest cut, as in a rigid-plastic beam. The wing
+    // box carries two cantilevers, one ahead of the mass centre and one behind.
+    const double middle=ahead[hull_bays].mass>0.?ahead[hull_bays].first.z/ahead[hull_bays].mass:0.;
+    const auto side=[&](int i){return int(shell_->cut[i].station>middle);};
+    std::array<double,hull_cuts> ratio{};
+    std::array<int,2> weakest{-1,-1};
+    std::vector<int> torn;
+    const auto carrier=[](int i){return std::pair{i<bands?Nose:i<2*bands?Keel:Tail,i+1<bands?Nose:i+1<2*bands?Keel:Tail};};
+    const auto gone=[&](int i){
+        const auto [fore,aft]=carrier(i);
+        return parts_[fore].detached || parts_[aft].detached || tear_[i]>=1.;
+    };
+    // Share of the strength that is left of a cut which a load takes up.
+    const auto use=[&](int i,const HullSection& c){
+        const auto& cut=shell_->cut[i];const auto& have=left_[i];
+        const auto [fore,aft]=carrier(i);
+        const auto& p=parts_[aft==Keel?fore:aft];
         const double sound=(1.-.79*p.fire)*(1.-.68*p.fatigue);
-        const auto use=[&](const HullSection& c){
-            if(have.bending.area<=0. || sound<=0.)return 1.e9;
-            const double up=c.moment.x>0.?have.bending.sag:have.bending.hog;
-            const double bend=std::hypot(c.moment.x/std::max(1.,up),c.moment.y/std::max(1.,have.bending.side))+
-                std::abs(c.force.z)/(have.bending.area*section_material(spec_,fore).yield*rupture_ratio);
-            const double web=std::max(1.e-6,have.web);
-            const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+std::abs(c.moment.z)/(cut.torque*web);
-            return std::hypot(bend,shear)/sound;
-        };
+        if(have.bending.area<=0. || sound<=0.)return 1.e9;
+        const double up=c.moment.x>0.?have.bending.sag:have.bending.hog;
+        const double bend=std::hypot(c.moment.x/std::max(1.,up),c.moment.y/std::max(1.,have.bending.side))+
+            std::abs(c.force.z)/(have.bending.area*section_material(spec_,fore).yield*rupture_ratio);
+        const double web=std::max(1.e-6,have.web);
+        const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+std::abs(c.moment.z)/(cut.torque*web);
+        return std::hypot(bend,shear)/sound;
+    };
+    for(int i=0;i<hull_cuts;++i){
+        auto& hinge=hinge_[i];
+        if(gone(i)){hinge={};continue;}
         spring(i,hinge,ahead[i+1],ahead[hull_bays]);
         const auto& asked=hull_cut_[i];
         if(!hinge.set){hinge.load=asked;hinge.pace={};hinge.set=true;}
@@ -838,7 +852,23 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
             swing(hinge.load.force,hinge.pace.force,asked.force);
             swing(hinge.load.moment,hinge.pace.moment,asked.moment);
         }
-        double r=use(hinge.open?asked:hinge.load);
+        ratio[i]=use(i,hinge.open?asked:hinge.load);
+        auto& lead=weakest[side(i)];
+        if(lead<0 || ratio[i]>ratio[lead])lead=i;
+    }
+    for(int i=0;i<hull_cuts;++i){
+        auto& hinge=hinge_[i];
+        if(gone(i))continue;
+        const auto [fore,aft]=carrier(i);
+        const auto& cut=shell_->cut[i];
+        const auto& have=left_[i];
+        auto& p=parts_[aft==Keel?fore:aft];
+        if(have.bending.area<=0.){tear_[i]=1.;hinge={};torn.push_back(i);continue;}
+        const int lead=weakest[side(i)];
+        const double relief=i==lead?1.:std::max(1.,ratio[lead]);
+        HullSection asked=hull_cut_[i];
+        asked.force=asked.force/relief;asked.moment=asked.moment/relief;
+        double r=ratio[i]/relief;
         p.bending_ratio=std::max(p.bending_ratio,r*rupture_ratio);
         p.stress=std::max(p.stress,std::min(1.,r)*rupture_ratio);
         if(!hinge.open){
@@ -849,7 +879,7 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
             hinge.slip=closing(hinge.load.force,hinge.pace.force)*hinge.free/(hinge.bend*hinge.give);
             hinge.load.force=hinge.load.force/r;hinge.load.moment=hinge.load.moment/r;hinge.pace={};
             hinge.open=true;
-            r=use(asked);
+            r=use(i,asked);
         }
         // Two free halves joined at the cut. What the section cannot hold
         // turns and slides them against each other, force and couple at once.
@@ -882,12 +912,14 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         tear_[i]=sum/hull_fibres;
         if(tear_[i]>.9999)tear_[i]=1.;
         if(std::getenv("CUTS"))std::printf("CUT %d asked F %.0f %.0f %.0f M %.0f %.0f %.0f kN r %.2f rate %.2f slip %.2f metal %.4f depth %.2f area %.5f free %.2e give %.2e tear %.2f sag %.0f hog %.0f mass %.0f\n",i,asked.force.x/1e3,asked.force.y/1e3,asked.force.z/1e3,asked.moment.x/1e3,asked.moment.y/1e3,asked.moment.z/1e3,r,hinge.rate,hinge.slip,metal,cut.depth,have.bending.area,hinge.free,hinge.give,tear_[i],have.bending.sag/1e3,have.bending.hog/1e3,ahead[i+1].mass); // TEMP
-        if(have.bending.area<=0.)tear_[i]=1.;
-        if(tear_[i]>=1. && (torn<0 || r>0.))torn=torn<0 || tear_[i]>tear_[torn]?i:torn;
+        if(tear_[i]>=1.)torn.push_back(i);
         if(tear_[i]>.02)p.bent=true;
         if(hinge.rate<=0. && hinge.slip<=0.)hinge.open=false;
     }
-    if(torn>=0)part_hull(torn);
+    // From the ends inwards, so that each piece leaves with what it carries.
+    std::sort(torn.begin(),torn.end(),[&](int a,int b){
+        return std::abs(shell_->cut[a].station-middle)>std::abs(shell_->cut[b].station-middle);});
+    for(int cut:torn)part_hull(cut);
 }
 
 // Open the whole section. What lies beyond leaves with everything on it.

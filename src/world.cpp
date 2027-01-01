@@ -243,6 +243,13 @@ static Geo range_target(const Runway& runway,Terrain& ground,Scenery& scene){
     throw std::runtime_error("No open ground for the range target");
 }
 
+namespace {
+Impact training_blow(const PartState& module,int part,double severity,bool fire){
+    return {module.center+module.half*.45,{part%2?-.41:.41,-.74,.38},
+            std::clamp(severity,0.,2.),fire,.71*module.half.length()};
+}
+}
+
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1),terrain.city()) {
@@ -509,14 +516,23 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             objects.push_back(sample);
         }
     }
-    // This exercise begins with the residual energy of a local overload.
-    // Its direction and the surviving load paths determine what fails.
-    // Most of a blow used to vanish in the time integration. This severity
-    // leaves the plastic work of the exercise where it was.
+    // This exercise begins after a local overload of one wing root. How hard a
+    // root must be struck follows from its own section, so look for the blow
+    // that leaves the wanted share of it bearing. What fails afterwards is
+    // decided by its direction and the surviving load paths.
     if(scenario==Scenario::damage){
+        const auto& a=at(0);
         const int root=(mission.seed&1)?RootL:RootR;
-        const double ratio=section_material(at(0).spec,root).specific_work()/15714.;
-        fault(0,root,(.63+.0096*(mission.seed%7))*std::pow(ratio,.25));
+        const double wanted=.955-.006*(mission.seed%7);
+        double light=.3,hard=1.6;
+        for(int pass=0;pass<8;++pass){
+            const double severity=.5*(light+hard);
+            Structure sample=a.structure;
+            sample.hit(root,training_blow(sample.part(root),root,severity,false));
+            for(int k=0;k<24;++k)sample.update(a.flight,a.systems.state(),a.elastic.state());
+            (sample.part(root).detached || sample.section_health(root)<wanted?hard:light)=severity;
+        }
+        fault(0,root,light);
     }
 }
 
@@ -667,9 +683,7 @@ void World::fault(int id,int part,double severity,bool fire){
     auto& a=at(id);
     if(part<0 || part>=part_count || !a.structure.part(part).active || !std::isfinite(severity))
         throw std::invalid_argument("Invalid airframe station");
-    const auto& module=a.structure.part(part);
-    a.structure.hit(part,{module.center+module.half*.45, {part%2?-.41:.41,-.74,.38},
-                          std::clamp(severity,0.,2.),fire,.71*module.half.length()});
+    a.structure.hit(part,training_blow(a.structure.part(part),part,severity,fire));
     record("failure",a,-1,part,severity);
     separate(a);
 }

@@ -46,19 +46,26 @@ class SingleSpool(unittest.TestCase):
         # An AI stand owns its power levers. Change one physical mounting
         # at a time while keeping both commands identical.
         for i in (0,1):
-            previous=None
-            for severity in (.2,.25,.3):
+            # Blows below the yield of the mounting leave nothing. Above it each
+            # one costs this engine more speed and the other none.
+            previous,levels=None,0
+            for step in range(6,40):
                 self.sim.start(**START,aircraft="Lightning-F6")
-                self.sim.request("fault",part=7+i,severity=severity)
+                self.sim.request("fault",part=7+i,severity=step*.025)
                 frame=self.sim.frame(steps=192)
                 pair=frame["state"]["engines"]
-                self.assertGreater(pair[1-i]["rpm"],pair[i]["rpm"])
                 self.assertEqual(pair[1-i]["health"],1.)
                 for engine in pair:self.assertEqual(engine["n1"],engine["n2"])
+                if pair[i]["health"]>.995:continue
+                if pair[i]["health"]<.05:break
+                self.assertGreater(pair[1-i]["rpm"],pair[i]["rpm"])
                 if previous:
                     self.assertLess(pair[i]["rpm"],previous[i]["rpm"])
                     self.assertAlmostEqual(pair[1-i]["rpm"],previous[1-i]["rpm"],delta=.2)
                 previous=pair
+                levels+=1
+            self.assertGreaterEqual(levels,3)
+            pair=previous
             self.assertGreater(pair[1-i]["rpm"]-pair[i]["rpm"],100.)
 
     def test_two_spool_fan_remains_distinct(self):

@@ -1445,7 +1445,10 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     // within one or two milliseconds. Any longer substep loses the energy
     // in the time integration: at 480 Hz only a quarter of it did plastic
     // work. Resolve that interval, and not the vibration that follows.
-    double arrival=0.;
+    // The implicit step takes about (wh)^2/2 of the energy of a swing each
+    // time. How short it must be follows from the ties that are struck, by
+    // their compliance and the mass at both ends, weighted by the energy.
+    double arrival=0.,brought=0.,pace=0.;
     if(awake)for(const auto& c:links_){
         if(c.broken || parts_[c.part].detached)continue;
         const auto& a=nodes_[c.a];const auto& b=nodes_[c.b];
@@ -1454,8 +1457,12 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
         const Vec closing=a.velocity-b.velocity;
         const double along=closing.dot(c.tangent);
         const double limit=c.capacity(parts_[c.part].fire);
-        arrival=std::max(arrival,(along*along/c.compliance+
-            1.4*(closing.squared()-along*along)/c.transverse)/(w*limit*limit));
+        const double across=closing.squared()-along*along;
+        const double asked=(along*along/c.compliance+1.4*across/c.transverse)/(w*limit*limit);
+        arrival=std::max(arrival,asked);
+        if(asked<=.36)continue;
+        brought+=closing.squared()/w;
+        pace+=along*along/c.compliance+across/c.transverse;
     }
     const bool sharp=awake && std::max(arrival,demand_*demand_)>.36;
     const bool split=sharp || transient;
@@ -1464,7 +1471,9 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     // different lattice at every rate and set a level flight swinging. Only a
     // blow changes it here. In quiet flight the tip of a loaded airliner is
     // 0.2% from that at 960 Hz.
-    const double rate=sharp?3840.:transient?(close?2880.:1440.):awake?480.:240.;
+    double struck=3840.;
+    while(brought>0. && struck<30720. && struck*struck*brought<36.*pace)struck*=2.;
+    const double rate=sharp?struck:transient?(close?2880.:1440.):awake?480.:240.;
     // Whole intervals only. The time of a flight step shorter than one waits
     // with its impulse, or the lattice would run ahead of the aircraft.
     const int substeps=int(elapsed*rate+1.e-6);
