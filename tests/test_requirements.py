@@ -40,6 +40,7 @@ class Coverage(unittest.TestCase):
         self.assertEqual(titles['MiG-29A'][:2],['灰绿迷彩 217','朝鲜空军 555'])
         self.assertEqual([name.split()[-1] for name in titles['B737-800'][:4]],
                          ['B-1348','B-5743','B-5350','B-1791'])
+        self.assertIn('空中游击战 · 裸铝（假设）',titles['J-12'])
         for mark in ('俄罗斯','乌克兰','中国空军','美国','德国'):
             self.assertTrue(any(mark in name for name in titles['MiG-29A']))
         for key,mark in [('F-20','ROCAF'),('Mirage-2000-5','ROCAF'),('J-12','假设服役'),('B737-800','专机')]:

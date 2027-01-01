@@ -3,6 +3,7 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "空中游击战 · 裸铝（假设）":["Guerrilla · bare metal (what-if)","Guérilla · métal nu fictif","Guerilla · Alu, fiktiv","空中遊撃・無塗装（想定）","공중 유격전 · 무도장 (가상)","Партизанский · алюминий (проект)","Guerrilla · aluminio ficticio"],
     "波兰专机 · 红白（拟制）":["Polish VIP · concept","VIP polonais · projet","Polen VIP · Entwurf","ポーランド政府専用機（想定）","폴란드 전용기 (가상)","Польша · VIP (проект)","VIP polaco · concepto"],
     "公务专机 · 海蓝金（虚构）":["VIP · navy & gold (fictional)","VIP · bleu et or fictif","VIP · Blau-Gold (fiktiv)","専用機・紺と金（架空）","남색·금색 전용기 (가상)","VIP · синий и золото (эскиз)","VIP azul y oro (ficticio)"],
     "俄罗斯 · 红星 27":["Russia · Red 27","Russie · 27 rouge","Russland · Rote 27","ロシア・赤の27","러시아 · 적색 27","Россия · 27 красный","Rusia · 27 rojo"],

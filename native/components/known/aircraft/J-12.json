@@ -18,7 +18,8 @@
     "cockpit": "J-12.pit.scn",
     "liveries": {
       "1": "J-12.livery-1.res",
-      "2": "J-12.livery-2.res"
+      "2": "J-12.livery-2.res",
+      "3": "J-12.livery-3.res"
     }
   },
   "bytes": 27175623,
@@ -27,6 +28,7 @@
     {"path": "J-12.plan.res"},
     {"path": "J-12.pit.scn"},
     {"path": "J-12.livery-1.res", "optional": true},
-    {"path": "J-12.livery-2.res", "optional": true}
+    {"path": "J-12.livery-2.res", "optional": true},
+    {"path": "J-12.livery-3.res", "optional": true}
   ]
 }

@@ -4,7 +4,7 @@
 import {tau} from "./geometry";
 type Sheet=CanvasRenderingContext2D;
 type Nation="ru"|"ua"|"cn"|"us"|"de"|"tw"|"gr"|"no"|"fr";
-type Scheme={nation:Nation,code:string,paints:string[],flash?:string,tail?:string};
+type Scheme={nation:Nation,code:string,paints:string[],flash?:string,tail?:string,bare?:boolean};
 function coat(nation:Nation,code:string,colours:string,flash?:string,tail?:string):Scheme{
   return {nation,code,paints:colours.split(" ").map(s=>"#"+s),flash,tail};
 }
@@ -19,7 +19,10 @@ export const squadron:Record<string,Record<number,Scheme>>={
   },
   "J-12":{
     1:coat("cn","24168","918664 485d48 6c7656 b3c9ce ad3528 2e3933"),
-    2:coat("cn","10352","dddcd4 cfd0cb e5e4de d7d8d3 b12e23 415044","#aa352a")
+    2:coat("cn","10352","dddcd4 cfd0cb e5e4de d7d8d3 b12e23 415044","#aa352a"),
+    // Fictional light fighter in field service. No prototype number,
+    // squadron colours or display bands. One small insignia per fin face.
+    3:{...coat("cn","","b7bdbf adb3b5 c2c6c5 b5babc a8aeaf 414749"),bare:true}
   },
   "J-7G":{
     1:coat("cn","61352","b59f7d 766955 9c8460 c2ced4 b3362d 3d3d3c"),
@@ -157,7 +160,7 @@ export function finMarks(c:Sheet,id:string,scheme:Scheme){
     }
     text(code,100,83,paints[5]);
   }else{
-    insignia(c,nation,0,0,nation==="cn"?94:121);
+    insignia(c,nation,0,0,scheme.bare?58:nation==="cn"?94:121);
     if(nation==="gr"||nation==="no")text(code,177,68,paints[5]);
   }
   c.restore();

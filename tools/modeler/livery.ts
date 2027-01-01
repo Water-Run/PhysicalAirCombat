@@ -429,7 +429,11 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     return painted(c,.389,.047);
   }
   if(id==="A340-313" && type==="body")palette=["#f3f5f7","#edf1f5","#fcfcfc","#e2e6ed","#0c2543","#0c2543"];
-  if(schemeForSlot){
+  if(schemeForSlot?.bare){
+    // Subtle alloy differences at the panel joints below. Reflections
+    // come from the J-12's metal finish and current scene illumination.
+    c.fillStyle=palette[0];c.fillRect(0,0,w,h);
+  }else if(schemeForSlot){
     camouflage(c,palette,main||type==="intake",type.length+.63*slot,schemeForSlot.nation==="ua");
   }else if(id==="F-15C"){
     c.fillStyle=palette[0];c.fillRect(0,0,w,h);
@@ -462,6 +466,10 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     seam(c,x,0,x,h);
     for(let j=0;j<rows;++j) {
       const y=Math.round(h*j/rows),dy=Math.round(h*(j+1)/rows)-y;
+      if(schemeForSlot?.bare){
+        const grade=(i*11+j*7+i*j)%13;
+        if(grade<4){c.fillStyle=palette[1+grade%2]+"87";c.fillRect(x+1,y+1,dx-1,dy-1);}
+      }
       c.fillStyle=r()<.5 ? "#16232d05" : "#f9f8e805";
       c.fillRect(x,y,dx,dy);
       if(j%3===0 || r()<.43) seam(c,x,y,x+dx,y);
@@ -566,6 +574,10 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       if(schemeForSlot){
         c.restore();
         const {nation,code}=schemeForSlot;
+        if(schemeForSlot.bare){
+          for(const f of [.388,.46,.524])service(c,x(f),36,95,76);
+          c.restore();continue;
+        }
         if(!mig){
           if(nation==="cn"){
             c.save();c.translate(x(id==="J-12"?.125:.139),6);c.scale(.69,1);
@@ -685,7 +697,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
     c.fillStyle=palette[5];c.fillRect(w*.957,0,.002*w,h);
     if(type==="wing"&&schemeForSlot){
-      wingMark(c,id,schemeForSlot.nation,side,false);
+      if(!schemeForSlot.bare)wingMark(c,id,schemeForSlot.nation,side,false);
     }else if(type==="wing"&&id==="J-7G"){
       c.save();c.translate(w*.703,h*(.5+1.234/6));c.scale(side,.694);
       starBar(c,0,0,73);c.restore();
@@ -761,7 +773,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     }
     for(let j=1;j<8;j++)seam(belly,0,j*h/8,w,j*h/8);
     if(type==="wing"&&schemeForSlot){
-      wingMark(belly,id,schemeForSlot.nation,side,true);
+      if(!schemeForSlot.bare)wingMark(belly,id,schemeForSlot.nation,side,true);
     }else if(type==="wing"&&!wonsan&&(mig||id==="F-5A")) {
       belly.save();belly.translate(w*.716,h*(mig?.67:.702));
       belly.scale(-side,.946);mark(belly,0,0,128,palette[5]);belly.restore();
