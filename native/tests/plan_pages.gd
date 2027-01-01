@@ -383,13 +383,21 @@ func _armament()->void:
     for historical in archive.INDEX.data:
         var period:Dictionary=archive.INDEX.data[historical]
         if not _ok(period.year.is_valid_int() and not str(period.operator).is_empty(),"unanchored service row"):return
-        for row in period.rows:
-            var reason:String=archive.context(period,row)
-            if not reason.is_empty() and row.code>0:
-                var pretend:Dictionary={int(row.code):[1]}
-                for item in archive.item_rows(historical,0,pretend):
-                    if item.code==row.code and item.source==row.source:
-                        if not _ok(item.href=="" and not item.available,"archive bypassed operator or date"):return
+        # Two users of the MiG-29A cite the same page for R-27R.
+        # Project every record independently, even when links coincide.
+        var pretend:Dictionary={}
+        for row in period.rows:pretend[int(row.code)]=[1]
+        var displayed:Array=archive.item_rows(historical,0,pretend)
+        if not _ok(displayed.size()==period.rows.size(),"lost historical installation"):return
+        for k in displayed.size():
+            var row:Dictionary=period.rows[k]
+            var item:Dictionary=displayed[k]
+            if not _ok(item.operator==row.operator and item.source==row.source and int(row.code)==item.code,
+                       "wrong service record"):return
+            if row.operator!=period.operator or row.code==0 or row["from"]=="未服役":
+                if not _ok(item.href=="" and not item.available,"archive bypassed operator or model"):return
+            elif historical=="MiG-29A" and int(row.code)==7:
+                if not _ok(item.available and item.href=="load/7","same-source service record shadowed a current fit"):return
     var lightning:=archive.item_rows("Lightning-F6",0,h.aircraft_links.get("Lightning-F6",{}))
     if not _ok(lightning.size()==2 and lightning.all(func(r):return r.upper and not r.available),
         "training article substituted for a historical fit"):return

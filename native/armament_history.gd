@@ -51,7 +51,7 @@ static func item_rows(id:String,code:int,options:Dictionary)->Array:
                 confidence=C.UI.text("可信度"+str(entry.confidence))
             var info:=C.UI.text(entry.operator)+"    ·    "+C.UI.text(evidence)+"    ·    "+confidence
             var note:String=C.UI.text(entry.note) if N.locale.begins_with("zh") else info
-            rows.append({"model":model,"code":kind,"name":name,"dates":dates,"href":href,
+            rows.append({"model":model,"code":kind,"operator":entry.operator,"name":name,"dates":dates,"href":href,
                 "status":C.UI.text(status),"available":available,"info":info,"source":entry.source,"note":note,
                 "upper":entry.get("upperBound",false)})
     return rows
