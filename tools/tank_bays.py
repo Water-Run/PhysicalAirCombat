@@ -384,6 +384,8 @@ class Airframe:
         # Places where an earlier layout could be seen from outside.
         self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         self.xyz, self.group, shells = load(folder, key)
+        self.edges = fuel_tanks.leading_edges(json.loads((folder/(key+".json")).read_text("utf8"))["nodes"],
+                                             folder/(key+".bin"))
         self.shells = {k: (cast(self.xyz, v), self.xyz[np.unique(v)].min(0), self.xyz[np.unique(v)].max(0))
                        for k, v in shells.items()}
         self.scene = {k: cast(self.xyz, v) for k, v in self.group.items()}
@@ -438,6 +440,7 @@ class Plain(Airframe):
     def __init__(self, root, key, spec, fits):
         self.key, self.spec, self.plan = key, spec, spec["plan"]
         self.shell, self.barrel, self.scene, self.shells = {}, None, None, {}
+        self.edges = []
         self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         big = spec["role"] in ("liner", "transport", "bomber")
         self.step, self.margin = (.08, .08) if big else (.04, .02)
@@ -621,6 +624,9 @@ def spar_table(craft, xs, us):
         bad[shown.reshape(nx, nu, 2).any(2) | slits(craft, xs, us)] = 10**6
         # The end rib of the wing is a wall of the airframe, not of a tank.
         bad[-1] = 10**6
+    for inner, outer, hinge in craft.edges:
+        span = (xs[1:] > inner) & (xs[:-1] < outer)
+        bad[np.ix_(span, us[:-1] < hinge+fuel_tanks.HINGE_CLEARANCE)] = 10**6
     # A unit smaller than one cell of this table still blocks the cell.
     for _, _, centre, half in craft.boxes:
         for i in range(nx):
@@ -726,7 +732,7 @@ def survey(root, folder, keys):
     fleet, fits = rows_of(root)
     for key in keys:
         spec = fleet[key]
-        need = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY*1000.
+        need = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY*1000.
         craft = open_craft(root, folder, key, spec, fits.get(key, []))
         wing = wing_room(craft)
         print(f"{key}: needs {need:.0f} l, wing bays at full depth " +
@@ -866,7 +872,7 @@ def lay_out(craft, spec, key, entry):
     """Body cells and wing bays that hold the rated fuel of one type."""
     ribs = craft.plan["ribs"]
     big = spec["role"] in ("liner", "transport", "bomber")
-    rated = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY*fuel_tanks.EXPANSION
+    rated = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY*fuel_tanks.EXPANSION
     room = wing_room(craft)
     print(f"{key}: {1000*rated:.0f} l wanted; wing " +
           ", ".join(f"{1000*v:.0f} l {[round(q, 2) for q in b.values()]}" for v, b in room))
@@ -969,7 +975,7 @@ def census(root, folder, keys):
     rows = []
     for key in keys:
         spec = fleet[key]
-        need = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY*1000.
+        need = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY*1000.
         craft = open_craft(root, folder, key, spec, fits.get(key, []))
         layout = fuel_tanks.layout(key, spec)
         for n in range(3):
@@ -983,6 +989,9 @@ def census(root, folder, keys):
                 continue
             points = np.concatenate(points)
             faults = {k: round(v, 3) for k, v in hits(craft, points).items() if v > .002}
+            gap = fuel_tanks.hinge_gap(craft.edges, layout["wing" if n < 2 else "root"])
+            if gap is not None and gap < 0.:
+                faults["leading edge"] = -gap
             rows.append(dict(aircraft=key, seen=stands_out(craft, layout, n), tank=n+1, litres=volume, need=share*need,
                              at=[round(float(v), 2) for v in layout["tanks"][n]["center"]], faults=faults))
         ours = [r for r in rows if r["aircraft"] == key]
@@ -1028,7 +1037,7 @@ def adopt(root, folder):
         entry = dict(kind=old.get("kind", "fitted"), source=old.get("source", "没有公开的分箱数据，按机体内的可用空间拟合"),
                      order=old.get("order") or [1, 1, 1], fit=old.get("fit"), short=made.pop("short", 0), **made)
         volume = fuel_tanks.layout(key, spec, entry)["volume"]
-        rated = spec["fuel_capacity_kg"]/fuel_tanks.DENSITY
+        rated = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY
         if any(v < s*rated for v, s in zip(volume, entry["share"])):
             # Fill every tank to the same level.
             wing = round(volume[0]/sum(volume), 5)
@@ -1053,11 +1062,18 @@ def register(root, table):
     import csv
     import io
     path = root/"data/traits/fuel.csv"
+    fleet, _ = rows_of(root)
     with path.open(encoding="utf8", newline="") as source:
         head, *rows = csv.reader(source)
     kept = []
     for row in rows:
         entry, item = table[row[0]], row[2]
+        if item == "capacity_kg":
+            spec = fleet[row[0]]
+            rated = fuel_tanks.rated_kg(spec)
+            allowed = fuel_tanks.usable_kg(spec, fuel_tanks.layout(row[0], spec, entry))
+            field = "rated_fuel_capacity_kg" if allowed < rated else "fuel_capacity_kg"
+            row[7] = "data/fleet.json#"+field
         value = {"tank_share": entry["share"], "feed_order": entry["order"], "short_litres": entry.get("short")}.get(item)
         if item == "short_litres" and not value:
             continue
@@ -1114,7 +1130,8 @@ def record(root, rows, keys):
         kept[key] = dict(tanks=fuel_tanks.fingerprint(table[key]), seen=seen, faults=faults)
     out = [f"  {json.dumps(k)}: {json.dumps(kept[k])}" for k in sorted(kept)]
     path.write_text("{\n"+",\n".join(out)+"\n}\n", "utf8")
-    bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items() if v > LIMIT]
+    bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items()
+           if k == "leading edge" or v > LIMIT]
     bad += [f"{r['aircraft']} tank {r['tank']}: {r['seen']} wall points seen from outside" for r in rows if r["seen"]]
     print("\n".join(bad) or "every tank lies in free space")
     return int(bool(bad))

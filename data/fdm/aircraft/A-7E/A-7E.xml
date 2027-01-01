@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">70460.12344</izz>
     <emptywt unit="LBS">19841.6036</emptywt>
     <location name="CG" unit="IN">
-      <x>-3.971259843</x>
+      <x>-3.375984252</x>
       <y>0</y>
-      <z>-4.823228346</z>
+      <z>-4.1</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
@@ -91,7 +91,7 @@
       <location unit="IN">
         <x>-156.9251969</x>
         <y>0</y>
-        <z>-84.72440945</z>
+        <z>-84.64566929</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -109,7 +109,7 @@
       <location unit="IN">
         <x>31.46062992</x>
         <y>-57.00787402</y>
-        <z>-84.72440945</z>
+        <z>-84.64566929</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -127,7 +127,7 @@
       <location unit="IN">
         <x>31.46062992</x>
         <y>57.00787402</y>
-        <z>-84.72440945</z>
+        <z>-84.64566929</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -166,8 +166,8 @@
         <y>-101.4935827</y>
         <z>14.47279528</z>
       </location>
-      <capacity unit="LBS">2557.947789</capacity>
-      <contents unit="LBS">1918.460842</contents>
+      <capacity unit="LBS">2174.378599</capacity>
+      <contents unit="LBS">1630.783949</contents>
       <priority>2</priority>
     </tank>
     <tank type="FUEL" number="1">
@@ -176,8 +176,8 @@
         <y>101.4935827</y>
         <z>14.47279528</z>
       </location>
-      <capacity unit="LBS">2557.947789</capacity>
-      <contents unit="LBS">1918.460842</contents>
+      <capacity unit="LBS">2174.378599</capacity>
+      <contents unit="LBS">1630.783949</contents>
       <priority>2</priority>
     </tank>
     <tank type="FUEL" number="2">
@@ -186,8 +186,8 @@
         <y>0</y>
         <z>8.258070866</z>
       </location>
-      <capacity unit="LBS">5201.738292</capacity>
-      <contents unit="LBS">3901.303719</contents>
+      <capacity unit="LBS">4421.727632</capacity>
+      <contents unit="LBS">3316.295724</contents>
       <priority>1</priority>
     </tank>
   </propulsion>

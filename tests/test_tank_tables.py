@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Every tank holds its share of the rated fuel, inside the airframe and clear of the equipment."""
+"""Tank geometry, the registered target and the usable load are checked separately."""
 import json
 from pathlib import Path
 import sys
@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 import fuel_tanks
+import airframe_baseline
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
 # The rated fuel of the J-7G has no published source, and its photographed hull is slimmer than the old one.
@@ -34,12 +35,51 @@ class FuelTanks(unittest.TestCase):
                 self.assertIn(entry["kind"], ("published", "fitted"))
                 self.assertTrue(entry["source"])
 
+    def test_component_baseline(self):
+        self.assertGreater(airframe_baseline.run(), 0)
+
+    def test_moving_leading_edges(self):
+        edges = [(1., 2., .115), (1.8, 2.8, .14)]
+        bay = dict(zip(fuel_tanks.BAY, [1., 1.95, .1, .55, .5]))
+        self.assertAlmostEqual(fuel_tanks.hinge_gap(edges, [bay]), -.04)
+        fixed = fuel_tanks.clear_hinges(edges, bay)
+        self.assertAlmostEqual(fuel_tanks.hinge_gap(edges, [fixed]), fuel_tanks.HINGE_CLEARANCE)
+        ribs = [[1., 0., 2., 0., .2], [2., .5, 1.5, .05, .1]]
+        self.assertAlmostEqual(fuel_tanks.bay_volume(ribs, fixed), fuel_tanks.bay_volume(ribs, bay), places=6)
+        self.assertIsNone(fuel_tanks.hinge_gap(edges, [dict(bay, inner_m=.1, outer_m=1.)]))
+        with self.assertRaises(ValueError):
+            fuel_tanks.clear_hinges(edges, dict(bay, back=.15))
+
     def test_volume(self):
         for name, layout in self.layouts.items():
-            rated = self.fleet[name]["fuel_capacity_kg"]/fuel_tanks.DENSITY*1000.
+            spec = self.fleet[name]
+            rated = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY*1000.
             missing = sum(max(0., t["share"]*rated-1000.*t["volume"]) for t in layout["tanks"])
             with self.subTest(aircraft=name):
                 self.assertLessEqual(missing, SHORT.get(name, 0.))
+                self.assertEqual(self.table[name].get("short", 0), max(0, round(rated-1000.*sum(layout["volume"]))))
+                self.assertEqual(spec["fuel_capacity_kg"], fuel_tanks.usable_kg(spec, layout))
+                self.assertEqual("rated_fuel_capacity_kg" in spec, missing > 0.)
+                for tank in layout["tanks"]:
+                    self.assertLessEqual(spec["fuel_capacity_kg"]*tank["share"], tank["volume"]*fuel_tanks.DENSITY)
+
+    def test_capacity_uses_limiting_tank_and_can_recover(self):
+        # Twice the required total room can still leave one wing too small.
+        spec = {"fuel_capacity_kg": 790.}
+        wing = dict(share=.25, volume=.125)
+        layout = {"tanks": [wing, wing.copy(), dict(share=.5, volume=2.)]}
+        self.assertEqual(fuel_tanks.usable_kg(spec, layout), 395.)
+        restricted = dict(fuel_capacity_kg=395., rated_fuel_capacity_kg=790.)
+        wing["volume"] = .5
+        self.assertEqual(fuel_tanks.usable_kg(restricted, layout), 395.)
+        layout["tanks"][1]["volume"] = .5
+        self.assertEqual(fuel_tanks.usable_kg(restricted, layout), 790.)
+
+    def test_bay_integral_crosses_ribs(self):
+        # Unit chord growing to two and back, thickness proportional to chord.
+        ribs = [[0., 0., 1., 0., .1], [.25, 0., 2., 0., .2], [1., 0., 1., 0., .1]]
+        bay = dict(zip(fuel_tanks.BAY, [0., 1., .2, .7, .8]))
+        self.assertAlmostEqual(fuel_tanks.bay_volume(ribs, bay), .1*.5*.8*7./3.)
 
     def test_cells(self):
         """Boxes of one tank do not overlap, and stay clear of the equipment."""
@@ -84,6 +124,7 @@ class FuelTanks(unittest.TestCase):
                 self.assertEqual(row["tanks"], fuel_tanks.fingerprint(self.table[name]),
                                  "bake the model and run tools/tank_bays.py check")
                 self.assertLessEqual(max(row["faults"].values(), default=0.), LIMIT)
+                self.assertNotIn("leading edge", row["faults"])
                 self.assertEqual(row["seen"], 0, "tank walls that can be seen from outside")
 
     def test_pumps(self):

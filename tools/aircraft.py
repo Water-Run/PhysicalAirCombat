@@ -579,6 +579,12 @@ def generate():
     tanks={}
     for name,a in profiles.items():
         tanks[name]=fuel_tanks.layout(name,a)
+        # Apply the limit before fitting the empty centre or generating any
+        # flight, flex, JSBSim or menu data. Keep the target for the next fit.
+        usable=fuel_tanks.usable_kg(a,tanks[name])
+        if usable<a["fuel_capacity_kg"]:
+            a["rated_fuel_capacity_kg"]=a["fuel_capacity_kg"]
+            a["fuel_capacity_kg"]=usable
         centre,height=fuel_tanks.empty_centre(a,tanks[name])
         if centre or height:
             # The moment table keeps its reference on the model origin.

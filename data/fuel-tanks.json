@@ -287,7 +287,7 @@
    "kind": "fitted",
    "source": "没有公开的分箱数据，按机体内的可用空间拟合",
    "order": [2, 2, 1],
-   "short": 17035,
+   "short": 17033,
    "share": [0.21486, 0.21486, 0.57028],
    "wing": [
     {"inner_m": 7.816, "outer_m": 22.21, "front": 0.1, "back": 0.7, "depth_fraction": 0.8186}],
@@ -347,7 +347,7 @@
    "source": "EASA TCDS A.015 第 28 版第 34 页：两翼 92,850 升，中央 42,420 升。平尾的 6,230 升配平油箱并入机身",
    "order": [2, 2, 1],
    "fit": {"litres": [46425, 46425, 48650]},
-   "short": 8210,
+   "short": 8174,
    "share": [0.31273, 0.31273, 0.37454],
    "wing": [
     {"inner_m": 3.3875, "outer_m": 28.0629, "front": 0.1562, "back": 0.6812, "depth_fraction": 0.8309}],
@@ -884,7 +884,7 @@
    "source": "没有公开的分箱数据，按机体内的可用空间拟合",
    "order": [1, 1, 1],
    "fit": {"window": [-3.28, 3.6]},
-   "short": 1941,
+   "short": 1940,
    "share": [0.35515, 0.35515, 0.2897],
    "wing": [
     {"inner_m": 0.8466, "outer_m": 15.695, "front": 0.1, "back": 0.7, "depth_fraction": 0.8186}],
@@ -1303,7 +1303,7 @@
    "kind": "fitted",
    "source": "没有公开的分箱数据，按机体内的可用空间拟合",
    "order": [1, 1, 1],
-   "short": 85,
+   "short": 84,
    "share": [0.26614, 0.26614, 0.46772],
    "wing": [
     {"inner_m": 1.865, "outer_m": 6.985, "front": 0.1, "back": 0.7, "depth_fraction": 0.8186}],
@@ -1902,7 +1902,7 @@
    "fit": {"voids": [[0.5, [0, 0.09, 2.0], [0, 0.09, 6.6]]]},
    "share": [0.11355, 0.11355, 0.7729],
    "wing": [
-    {"inner_m": 1.764, "outer_m": 4.7536, "front": 0.1, "back": 0.7, "depth_fraction": 0.6555},
+    {"inner_m": 1.764, "outer_m": 4.7536, "front": 0.123, "back": 0.7, "depth_fraction": 0.68163},
     {"inner_m": 0.739, "outer_m": 1.2515, "front": 0.4938, "back": 0.7, "depth_fraction": 0.5659},
     {"inner_m": 0.8244, "outer_m": 1.3314, "front": 0.2125, "back": 0.3438, "depth_fraction": 0.7354}],
    "cells": [
@@ -2317,7 +2317,7 @@
    "fit": {"litres": [1940, 1940, 2000]},
    "share": [0.32993, 0.32993, 0.34014],
    "wing": [
-    {"inner_m": 1.3212, "outer_m": 14.1958, "front": 0.1, "back": 0.4931, "depth_fraction": 0.495},
+    {"inner_m": 1.3212, "outer_m": 14.1958, "front": 0.124, "back": 0.4931, "depth_fraction": 0.52719},
     {"inner_m": 3.6817, "outer_m": 6.4871, "front": 0.4931, "back": 0.6803, "depth_fraction": 0.4062}],
    "root": [
     {"inner_m": 0.84, "outer_m": 1.3212, "front": 0.1, "back": 0.4931, "depth_fraction": 0.8773}],
@@ -2432,8 +2432,8 @@
    "order": [1, 1, 1],
    "share": [0.2, 0.2, 0.6],
    "wing": [
-    {"inner_m": 2.1544, "outer_m": 4.4846, "front": 0.1, "back": 0.7, "depth_fraction": 0.6183},
-    {"inner_m": 0.8687, "outer_m": 1.3508, "front": 0.1, "back": 0.3812, "depth_fraction": 0.6648},
+    {"inner_m": 2.1544, "outer_m": 4.4846, "front": 0.123, "back": 0.7, "depth_fraction": 0.64295},
+    {"inner_m": 0.8687, "outer_m": 1.3508, "front": 0.123, "back": 0.3812, "depth_fraction": 0.72402},
     {"inner_m": 0.7884, "outer_m": 2.1544, "front": 0.5875, "back": 0.7, "depth_fraction": 0.4901},
     {"inner_m": 1.4312, "outer_m": 1.976, "front": 0.1188, "back": 0.325, "depth_fraction": 0.6668}],
    "cells": [
