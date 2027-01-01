@@ -2062,6 +2062,9 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
         if(a.end==End::shattered)return;
         p.previous=a.flight;
         p.contact_work=a.contact_energy;
+        const double reach=.5*std::max(a.spec.length_m,a.spec.span_m)+3.;
+        if(a.flight.agl_m<2.*reach+10.)a.water.sea.cover(mission,ground,a.geo(),reach,time());
+        else a.water.sea.leave();
         if(p.loose){
             a.advance_free_body(ground,mission);
             a.resolve_free_body();

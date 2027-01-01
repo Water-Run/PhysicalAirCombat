@@ -191,7 +191,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 - 8 型装不下登记内油，差额见 `data/traits/fuel.csv`。A340 登记 149,962 升而公开值 141,500 升，F‑5A 和歼‑7G 的登记内油没有出处。
 - 平摔从埋地 0.5 米起步时仍弹起 51 m/s，多出 23.5 MJ。查 `src/motion.cpp` 的 `Motion::reduce`，复现：`build/wreck_ledger 仓库目录 MiG-29A 115 540 0 0 -.5`。正常起步不回弹。
 - F‑20 在 20 m/s 平摔时约 1 千克发动机碎片仍有 44 m/s。
-- 入水受力仍按静水面。`src/hydrodynamics.cpp` 的 `interact_water` 应接 `include/aircombat/water.hpp` 的波面，用 A320 约 14 m/s 迫降对照。收轮 1.07 m/s 触水后扎入的问题已随 U1276 改正。
+- 入水受力已接波面（`SeaPatch`），低速另计兴波阻力，见[波浪](hull-and-water.md#波浪)。余下破碎浪头的冲击，以及后机身水压分布比 A320 两次迫降报告更集中。残骸碎片落水仍按静水面。
 
 **飞控与动力**
 - 机载操纵系统（U1234 至 U1236）还缺：脚蹬力、横向传动比、余度通道与降级控制律、幻影带挂载时 5.5 g 的止挡、737 液压全失后的人工操纵。来源与拟合见[机载操纵系统](flight-controls.md)。

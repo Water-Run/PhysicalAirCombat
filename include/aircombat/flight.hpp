@@ -7,6 +7,7 @@
 #include <aircombat/wing_wake.hpp>
 #include <aircombat/windscreen.hpp>
 #include <aircombat/motion.hpp>
+#include <aircombat/water.hpp>
 #include <aircombat/receiver.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
@@ -250,6 +251,8 @@ struct Mission {
     int reliability=0,assist_level=2;
     // Test bench only: no linkage, feel unit or flight computer on board.
     bool bare_controls=false;
+    // Test bench only: a towing tank without waves has 0.
+    double sea_share=1.;
     double environment_rate=1.,pilot_tolerance=1.;
     bool crew_injury=true;
     // Small conveniences outside the control laws, such as letting the parking
@@ -501,6 +504,8 @@ struct Immersion {
     std::array<double,part_count> fill{};
     std::array<double,max_engines> ingestion{};
     double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
+    SeaPatch sea;      // the waves around this aircraft
+    double making=0.,since=1.; // drag of the waves the hull makes over speed squared, and its age, s
     double stream=0.; // how far water has run into the open end of the hull
     bool contact=false,bus_wet=false;
     double peak_pa=0.,crush_work=0.;
@@ -526,7 +531,7 @@ struct WaterJet {
     Vec at{};      // body axes, at the edge of the wetted face
     Vec velocity{};// world axes, m/s
     Vec reach{};   // half length of the edge it leaves, body axes
-    double kg_s=0.;
+    double kg_s=0.,level=0.; // flow and altitude of the water there
 };
 
 // Approximate game profiles, shared between the stand and live dynamics.
@@ -696,6 +701,10 @@ struct AircraftSlot {
     // Impulse of the water on one length of the fuselage in a step.
     struct HullPatch {int part=0;Vec at,normal{},impulse{};double pressure=0.,area=0.,work=0.,entry=0.,speed=0.,beam=0.;int bay=-1;};
     bool sheltered(Vec)const;
+    // The water under one point of the body: height of its tangent plane over
+    // the origin of the body, its normal and how it moves.
+    struct Swell {double level=0.;Vec up{0.,1.,0.},flow{};};
+    Swell swell(const Motion&,double level,Vec up,Vec point)const;
     std::vector<WaterJet> water_jets()const;
     void plane_hull(const Motion&,double level,Vec up,double h,std::vector<HullPatch>& out);
     // Share of the hull bottom where the water has let air in, bay by bay.

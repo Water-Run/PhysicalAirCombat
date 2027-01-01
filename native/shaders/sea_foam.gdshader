@@ -17,7 +17,7 @@ void vertex(){
     vec3 dir=half_m>.001?along/half_m:vec3(1.,0.,0.);
     vec3 side=vec3(-dir.z,0.,dir.x);
     // Turbulence from a source of finite work spreads as t^(2/5).
-    float wide=form.x+.55*pow(form.y/1000.,.2)*pow(age,.4);
+    float wide=form.x+.55*pow(max(0.,form.y/1000.),.2)*pow(age,.4);
     // Share of the surface that bubbles cover: work for each square metre.
     look=vec3(.94*(1.-exp(-form.y/(wide*5200.)*exp(-age/(.2*life)))),form.z,age);
     disc=VERTEX.xz*2.;

@@ -252,6 +252,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,6);
     m.assist=m.assist && m.assist_level!=0;
     m.bare_controls=j.value("bareControls",false);
+    m.sea_share=scalar(j.value("seaShare",1.),0.,1.);
     m.initial_health=scalar(j.value("initialHealth",1.),.01,1.);
     m.life_hours=scalar(j.value("lifeHours",0.),0.,300000.);
     m.wear_mode=optional_index(j,"wearMode",0,2);
@@ -507,7 +508,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         kinematics.push_back(std::move(angles));
     }
     json rail=json::array(), servos=json::array(), forces=json::array(), panels=json::array(), ailerons=json::array(), sheets=json::array();
-    for(const auto& j:a.water_jets())if(j.kg_s>2.)sheets.push_back({j.key,vector(j.at),vector(j.velocity),vector(j.reach),rounded(j.kg_s,10.)});
+    for(const auto& j:a.water_jets())if(j.kg_s>2.)sheets.push_back({j.key,vector(j.at),vector(j.velocity),vector(j.reach),rounded(j.kg_s,10.),rounded(j.level)});
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);
         auto& points=rail.emplace_back(json::array());

@@ -75,8 +75,10 @@ func feed(who:int,pose:Dictionary,geo:GEO,origin:Vector3,frame:Basis,now:float,w
         var jet:=RIG.vec(row[2])
         var reach:=frame*RIG.vec(row[3])
         var flow:=float(row[4])
-        _parcels(key,at,jet,reach,flow,carrier,level,now-epoch,wind)
-        _patches(key,at,jet,reach,flow,carrier,level,now-epoch)
+        # Water level under this sheet, on the slope of its own wave.
+        var local:=level+float(row[5])-float(pose.waterline) if row.size()>5 else level
+        _parcels(key,at,jet,reach,flow,carrier,local,now-epoch,wind)
+        _patches(key,at,jet,reach,flow,carrier,local,now-epoch)
 
 func _due(key:int,now:float,step:float)->Vector2i:
     var last:=floori(now/step)

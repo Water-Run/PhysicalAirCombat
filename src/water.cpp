@@ -336,14 +336,15 @@ const Waves& sea_waves(const Mission& mission,const Terrain& land){
     return *mine.data;
 }
 
-void raise_waves(WaterSurface& out,const Waves& waves,const Waves::Sea& sea,Geo at,double seconds){
+void raise_waves(WaterSurface& out,const Waves& waves,const Waves::Sea& sea,Geo at,double seconds,double grain){
     const double x=Waves::east_m(at.lon),z=Waves::south_m(at.lat);
     const double grade=std::clamp(std::log(sea.period/Waves::shortest)/std::log(Waves::longest/Waves::shortest),0.,1.)*(Waves::grades-1);
     const int k=std::min(int(grade),Waves::grades-2);
     double height=0.,east=0.,south=0.,up=0.,along_e=0.,along_s=0.;
     for(int i=0;i<Waves::trains;++i){
         const auto& t=waves.train[i];
-        const double a=(i<Waves::winds?sea.wind_height:sea.swell)*std::lerp(double(waves.share[k][i]),double(waves.share[k+1][i]),grade-k);
+        double a=(i<Waves::winds?sea.wind_height:sea.swell)*std::lerp(double(waves.share[k][i]),double(waves.share[k+1][i]),grade-k);
+        if(grain>0.)a*=smooth(2.,4.,2.*std::numbers::pi/(std::hypot(t.east,t.south)*grain));
         if(a<1.e-5)continue;
         const double angle=t.east*x+t.south*z-t.omega*seconds+t.phase;
         const double group=t.group_east*x+t.group_south*z-t.group_omega*seconds+t.group_phase;
@@ -464,7 +465,7 @@ std::vector<std::uint8_t> ripple_tile(int edge){
     return out;
 }
 
-WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double seconds){
+WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double seconds,double grain){
     WaterSurface out;
     out.level=land.surface(at.lat,at.lon);
     out.water=out.level<=0. || land.river(at.lat,at.lon);
@@ -473,7 +474,57 @@ WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double se
     if(out.level<=0.)out.body.depth_m=std::min(out.body.depth_m,beach_depth(offshore(land,at),out.body.bank));
     else if(out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
     const auto& waves=sea_waves(mission,land);
-    raise_waves(out,waves,waves.at(at.lat,at.lon,out.body),at,seconds);
+    auto sea=waves.at(at.lat,at.lon,out.body);
+    sea.wind_height*=mission.sea_share;sea.swell*=mission.sea_share;
+    raise_waves(out,waves,sea,at,seconds,grain);
+    return out;
+}
+
+void SeaPatch::cover(const Mission& mission,Terrain& land,Geo centre,double reach,double seconds){
+    constexpr double beat=1./30.;
+    const double grain=std::clamp(reach/8.,.75,5.);
+    const int n=int(std::ceil(2.*reach/grain))+4;
+    const long now=long(std::floor(seconds/beat));
+    blend_=seconds/beat-double(now);
+    const int ci=int(std::floor(Waves::east_m(centre.lon)/grain)),cj=int(std::floor(Waves::south_m(centre.lat)/grain));
+    const bool inside=rough_ && n==n_ && grain==grain_ && std::abs(ci-i0_-n/2)<=1 && std::abs(cj-j0_-n/2)<=1;
+    if(inside && now==beat_)return;
+    const auto here=water_surface(mission,land,centre,seconds);
+    rough_=here.water && mission.sea_share>0. &&
+        (here.significant>.02 || std::hypot(here.body.east_mps,here.body.north_mps)>.05);
+    if(!rough_){beat_=-1;return;}
+    // The chart map and the local metres differ by some parts in a thousand.
+    const Geo aside=Vec{1000.,0.,1000.}.added_to(centre);
+    east_=(Waves::east_m(aside.lon)-Waves::east_m(centre.lon))/1000.;
+    south_=(Waves::south_m(aside.lat)-Waves::south_m(centre.lat))/1000.;
+    if(!inside){i0_=ci-n/2;j0_=cj-n/2;n_=n;grain_=grain;}
+    const auto fill=[&](std::vector<Node>& out,double when){
+        out.resize(std::size_t(n_)*n_);
+        for(int j=0;j<n_;++j)for(int i=0;i<n_;++i){
+            const auto w=water_surface(mission,land,{26.-(j0_+j)*grain_/110790.,119.+(i0_+i)*grain_/100120.,0.},when,grain_);
+            out[std::size_t(j)*n_+i]={w.height,-w.normal.x/w.normal.y,-w.normal.z/w.normal.y,w.velocity};
+        }
+    };
+    if(inside && now==beat_+1)std::swap(moment_[0],moment_[1]);
+    else fill(moment_[0],now*beat);
+    fill(moment_[1],(now+1)*beat);
+    beat_=now;
+}
+
+SeaPatch::Place SeaPatch::at(Geo from,Vec offset)const{
+    Place out;
+    if(!rough_)return out;
+    const double x=std::clamp((Waves::east_m(from.lon)+offset.x*east_)/grain_-i0_,0.,n_-1.001);
+    const double y=std::clamp((Waves::south_m(from.lat)+offset.z*south_)/grain_-j0_,0.,n_-1.001);
+    const int i=int(x),j=int(y);
+    const double u=x-i,v=y-j;
+    double east=0.,south=0.;
+    for(int q=0;q<8;++q){
+        const auto& node=moment_[q>>2][std::size_t(j+(q>>1&1))*n_+i+(q&1)];
+        const double w=(q&1?u:1.-u)*(q>>1&1?v:1.-v)*(q>>2?blend_:1.-blend_);
+        out.height+=node.height*w;east+=node.east*w;south+=node.south*w;out.velocity+=node.velocity*w;
+    }
+    out.normal=Vec{-east,1.,-south}.normalized();
     return out;
 }
 } // namespace aircombat

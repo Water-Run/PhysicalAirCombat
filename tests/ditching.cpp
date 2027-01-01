@@ -6,6 +6,8 @@
 //   ditching ROOT trace TYPE SINK      one run, line by line
 //   ditching ROOT sections TYPE SINK   the same with the load in every section
 //   ditching ROOT real                 reported ditchings with known figures
+//   ditching ROOT waves [TYPE,TYPE]    three seas, eight headings
+//   ditching ROOT afloat               a hull at rest rides the swell
 //   ditching ROOT check                transports at the sink of a planned ditching
 #include <aircombat/flight.hpp>
 #include <aircombat/shell.hpp>
@@ -21,7 +23,7 @@
 #include <vector>
 using namespace aircombat;
 namespace {
-struct Case {std::string model;double sink=1.,pitch=0.,speed=0.,seconds=40.;int hz=360;bool held=true;Weather sea=Weather::clear;double trim=0.,fuel=.3,flaps=.6;};
+struct Case {std::string model;double sink=1.,pitch=0.,speed=0.,seconds=40.;int hz=360;bool held=true;Weather sea=Weather::clear;double trim=0.,fuel=.3,flaps=.6,waves=0.,heading=0.;};
 // Flight before the touch, so that the controls have settled.
 constexpr double approach=.3;
 struct Result {
@@ -52,10 +54,13 @@ double depth(const Airframe& type,double pitch){
 Mission mission(const Case& c,double sink){
     const auto& type=airframe(c.model);
     Mission m;
-    m.aircraft=c.model;m.weather=c.sea;m.physics_hz=c.hz;m.fuel=c.fuel;m.assist=false;m.assist_level=0;
+    m.aircraft=c.model;m.weather=c.sea;m.physics_hz=c.hz;m.fuel=c.fuel;m.assist=false;m.assist_level=0;m.sea_share=c.waves;
     auto& t=m.test;
     t.kind=TestConditions::Kind::flight;t.sea=true;t.gear=false;t.flaps=c.flaps;t.power=0.;
     t.speed=std::hypot(c.speed,sink);t.sink=sink;t.pitch=c.pitch;t.height=depth(type,c.pitch)+.03+sink*approach;
+    if(c.waves>0.){
+        m.airborne=AirStart{};m.airborne->location=Geo{24.,120.,0.};m.airborne->heading=c.heading;
+    }
     return m;
 }
 // The pilot holds the attitude of the touch with the stick until the
@@ -212,7 +217,7 @@ Thrown thrown(Terrain& atlas,Case c,bool show){
         for(const auto& j:a.water_jets()){
             const double kg=j.kg_s/w.hz;
             (j.key%2?t.right:t.left)+=kg;flow+=j.kg_s;
-            if(k-met<2*w.hz)t.early+=kg;
+            if(k-met<w.hz)t.early+=kg;
             t.energy+=.5*kg*j.velocity.squared();
             if(speed<2.)t.late+=kg;
             t.fast=std::max(t.fast,j.velocity.length());t.high=std::max(t.high,j.velocity.y);
@@ -229,15 +234,15 @@ int spray(Terrain& atlas,bool show){
     for(const char* model:{"B737-800","A320-214","C-130H","An-22"}){
         std::array<Thrown,2> t;
         for(int k=0;k<2;++k){Case c{model,1.07};c.hz=k?720:360;t[k]=thrown(atlas,c,show && !k);}
-        for(const auto& x:t)std::printf("%-10s first two seconds %6.0f  left %7.0f right %7.0f kg  energy %5.1f of %5.1f MJ  fastest %4.1f highest %4.1f m/s  peak %6.0f kg/s  after stop %3.0f kg\n",
+        for(const auto& x:t)std::printf("%-10s first second %6.0f  left %7.0f right %7.0f kg  energy %5.1f of %5.1f MJ  fastest %4.1f highest %4.1f m/s  peak %6.0f kg/s  after stop %3.0f kg\n",
             model,x.early,x.left,x.right,x.energy/1e6,x.spent/1e6,x.fast,x.high,x.peak,x.late);
         const double all=t[0].left+t[0].right;
         const auto expect=[&](bool ok,const char* what){if(!ok){++bad;std::printf("FAILED %s: %s\n",model,what);}};
         expect(all>1000.,"a ditching throws water");
         expect(t[0].energy<.2*t[0].spent,"the spray holds no more than its share of the lost energy");
         expect(std::abs(t[0].left-t[0].right)<.05*all,"a level hull throws alike to both sides");
-        // Later on a hull that skips goes its own way, as the pilot of this
-        // test corrects it once a step.
+        // Later on a hull that skips goes its own way. Two per cent more sink
+        // then changes the water as much as the step rate does, see "rates".
         expect(std::abs(t[0].early-t[1].early)<.1*t[0].early,"the same water at twice the step rate");
         expect(t[0].late<.02*all,"no spray from a floating wreck");
     }
@@ -276,6 +281,66 @@ int main(int argc,char** argv){
         if(argc>8)c.flaps=std::stod(argv[8]);
         if(argc>9)c.hz=std::stoi(argv[9]);
         print(run(atlas,c,mode=="trace"?1:2));
+        return 0;
+    }
+    // A transport left afloat in a swell longer than itself goes up and down
+    // with the water and does not gain speed from it.
+    if(mode=="afloat"){
+        Terrain atlas("data/terrain/strait.acd");int bad=0;
+        for(const char* model:{"B737-800","C-130H"})for(int hz:{360,720}){
+            Case c{model,1.07};c.hz=hz;c.sea=Weather::squall;c.waves=1.;c.heading=335.;
+            const auto& type=airframe(model);
+            const auto planned=touch(type,type.dry_mass+c.fuel*type.fuel_capacity_kg,c.flaps);
+            c.speed=planned.speed;c.pitch=planned.incidence-std::atan2(c.sink,c.speed)/radians;
+            c.trim=trimmed(atlas,c);
+            World w("data/fdm",atlas,mission(c,c.sink));
+            auto& a=w.at(0);a.control=Control::pilot;Pilot pilot{c.trim};
+            double n=0.,sx=0.,sy=0.,xx=0.,yy=0.,xy=0.,fast=0.;
+            for(int k=0;k<60*w.hz;++k){
+                // Propellers above the water go on pulling until the crew stops them.
+                if(k==5*w.hz)a.commands.run.fill(false);
+                pilot.fly(a,c,1./w.hz);w.step();
+                if(argc>3 && k%(2*w.hz)==0)std::printf("%5.1f s  %5.1f m/s  pitch %5.1f roll %5.1f  hull %5.2f water %5.2f  carried %.2f flooded %.1f m3 displaced %.1f\n",double(k)/w.hz,a.velocity().length(),a.flight.pitch_deg,a.flight.roll_deg,a.geo().alt,a.water.sea.at(a.geo(),{}).height,a.water.displaced*1024./a.flight.mass_kg,a.water.flooded,a.water.displaced);
+                if(k<30*w.hz)continue;
+                const double x=a.water.sea.at(a.geo(),{}).height,y=a.geo().alt;
+                ++n;sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y;
+                fast=std::max(fast,a.velocity().length());
+            }
+            const double vx=xx/n-sx*sx/n/n,vy=yy/n-sy*sy/n/n,tie=(xy/n-sx*sy/n/n)/std::sqrt(vx*vy);
+            std::printf("%-9s %d Hz  water %.2f m rms  hull %.2f m rms  tie %.2f  fastest %.1f m/s\n",model,hz,std::sqrt(vx),std::sqrt(vy),tie,fast);
+            if(!(tie>.8 && std::sqrt(vy/vx)>.6 && std::sqrt(vy/vx)<1.4 && fast<4.)){++bad;std::printf("FAILED %s does not ride the swell\n",model);}
+        }
+        return bad?1:0;
+    }
+    // The same touch in several seas and on eight headings.
+    if(mode=="waves"){
+        std::vector<Case> jobs;
+        const std::string list=argc>3?","+std::string(argv[3])+",":",B737-800,A320-214,C-130H,An-22,F-20,J-7G,";
+        for(const auto id:airframe_ids())if(list.find(","+std::string(id)+",")!=std::string::npos)
+            for(Weather sea:{Weather::clear,Weather::squall,Weather::cyclone})for(int k=0;k<8;++k){
+                Case c{std::string(id),1.07};c.sea=sea;c.waves=1.;c.heading=45.*k;jobs.push_back(c);
+            }
+        std::vector<Result> out(jobs.size());std::atomic<size_t> next{0};std::vector<std::thread> team;
+        for(unsigned i=0;i<std::clamp(std::thread::hardware_concurrency(),1u,8u);++i)team.emplace_back([&]{
+            Terrain atlas("data/terrain/strait.acd");
+            for(size_t k;(k=next++)<jobs.size();)
+                try{out[k]=run(atlas,jobs[k]);}catch(const std::exception& e){out[k].c=jobs[k];out[k].error=e.what();}
+        });
+        for(auto& t:team)t.join();
+        int whole=0;
+        for(const auto& r:out){std::printf("sea %d heading %3.0f ",int(r.c.sea),r.c.heading);print(r);whole+=r.alive && r.off.empty() && r.error.empty();}
+        std::printf("%d of %zu kept every part and the crew\n",whole,out.size());
+        return 0;
+    }
+    // How far the first second depends on the step rate and, for scale, on
+    // a change of the sink by two per cent.
+    if(mode=="rates"){
+        Terrain atlas("data/terrain/strait.acd");
+        for(const char* model:{"C-130H","B737-800"})for(double sink:{1.05,1.07,1.09}){
+            std::printf("%-9s sink %.2f ",model,sink);
+            for(int hz:{240,360,480,540,600,720}){Case c{model,sink};c.hz=hz;const auto t=thrown(atlas,c,false);std::printf("  %d Hz %4.0f (%5.0f)",hz,t.early,t.left+t.right);}
+            std::printf("\n");
+        }
         return 0;
     }
     if(mode=="spray"){Terrain atlas("data/terrain/strait.acd");return spray(atlas,argc>3);}

@@ -106,6 +106,38 @@ int main()try{
     }
     check(!water_surface(m,land,{26.05,118.4,0.},0.).water,"hill counted as water");
 
+    // The patch around a hull is the same sea, without jumps between its
+    // moments and the same at any step rate.
+    {
+        Mission gale=m;gale.weather=Weather::squall;
+        const Geo from{23.6,118.9,0.};
+        SeaPatch slow,fast;
+        double off=0.,all=0.,jump=0.,last=0.;int n=0;
+        const Vec side{3.1,0.,-7.7};
+        for(int k=0;k<=720*4;++k){
+            const double t=5.+k/720.;
+            // Under way at 50 m/s to the east.
+            const Geo at=Vec{50.*k/720.,0.,0.}.added_to(from);
+            fast.cover(gale,land,at,22.,t);
+            const double h=fast.at(at,side).height;
+            // A fixed place seen from the moving body.
+            const double fixed=fast.at(at,Vec::between(at,Vec{100.,0.,5.}.added_to(from))).height;
+            if(std::abs(50.*k/720.-100.)<20.){if(last!=0.)jump=std::max(jump,std::abs(fixed-last));last=fixed;}
+            if(k%2)continue;
+            slow.cover(gale,land,at,22.,t);
+            check(slow.at(at,side).height==h,"sea patch depends on the step rate");
+            const double real=water_surface(gale,land,side.added_to(at),t).height;
+            off+=(h-real)*(h-real);all+=real*real;++n;
+        }
+        std::cout<<"Sea patch: waves "<<std::sqrt(all/n)<<" m rms, patch off by "<<std::sqrt(off/n)<<" m, largest change in a step "<<jump<<" m\n";
+        check(off<.05*all,"sea patch is not the sea");
+        check(jump<.012,"sea patch jumps");
+        SeaPatch dry;dry.cover(gale,land,{26.05,118.4,0.},22.,1.);
+        check(!dry.rough(),"waves on a hill");
+        gale.sea_share=0.;dry.cover(gale,land,from,22.,1.);
+        check(!dry.rough() && dry.at(from,side).height==0.,"waves in a towing tank");
+    }
+
     // The beach: the page the renderer reads and the single lookup agree, the
     // floor falls away from the coast, and no wave stands higher than it can.
     {

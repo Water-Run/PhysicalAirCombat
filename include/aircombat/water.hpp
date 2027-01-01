@@ -107,8 +107,30 @@ struct WaterSurface {
 };
 // Dry places return water=false and the level of the ground. The body in the
 // result has the depth of the beach; pass that one on to Waves::at.
-WaterSurface water_surface(const Mission&,Terrain&,Geo,double seconds);
+// Waves shorter than two to four times the grain are left out.
+WaterSurface water_surface(const Mission&,Terrain&,Geo,double seconds,double grain=0.);
 // The same for a place already known to be water. Rays and wetted panels ask
 // for many points of one body: look the body and the sea up once.
-void raise_waves(WaterSurface&,const Waves&,const Waves::Sea&,Geo,double seconds);
+void raise_waves(WaterSurface&,const Waves&,const Waves::Sea&,Geo,double seconds,double grain=0.);
+
+// The sea around one body, for its many wetted points. A lattice at rest on the
+// chart holds the waves at two moments 1/30 s apart, straight lines between. So
+// the surface has no jumps, and it is the same at every step rate. The nodes lie
+// a sixteenth of the body apart. It bridges the waves that fall between them.
+class SeaPatch {
+public:
+    struct Place {double height=0.;Vec normal{0.,1.,0.},velocity{};};
+    void cover(const Mission&,Terrain&,Geo centre,double reach,double seconds);
+    void leave(){rough_=false;}
+    bool rough()const noexcept{return rough_;}
+    // Height above still water at an offset in metres east, up and south.
+    Place at(Geo from,Vec offset)const;
+private:
+    struct Node {double height=0.,east=0.,south=0.;Vec velocity{};};
+    std::array<std::vector<Node>,2> moment_;
+    long beat_=-1;
+    int i0_=0,j0_=0,n_=0;
+    double grain_=1.,blend_=0.,east_=1.,south_=1.;
+    bool rough_=false;
+};
 } // namespace aircombat

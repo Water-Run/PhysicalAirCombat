@@ -68,6 +68,33 @@ DamageEffects AircraftSlot::failures()const {
     return condition;
 }
 
+// Drag of the waves that a hull under way leaves behind, N. Michell (1898) for
+// a slender body: every cut counts with its submerged area at the depth of its
+// centroid. Within a tenth of the full integral for the Wigley hull between
+// Froude numbers of .3 and .8.
+static double wave_making(const double* edge,const double* area,const double* depth,int count,double speed){
+    constexpr int nodes=40;
+    constexpr double last=3.2;
+    const double k=gravity/(speed*speed);
+    double sum=0.;
+    for(int q=0;q<=nodes;++q){
+        const double lambda=std::cosh(last*q/nodes),turn=k*lambda,sink=k*lambda*lambda;
+        double real=0.,imaginary=0.,before=0.;
+        // The area changes at the edges between the cuts.
+        for(int i=0;i<=count;++i){
+            const double now=i<count && area[i]>0.?.5*area[i]*std::exp(-sink*.42*depth[i]):0.;
+            const double step=now-before;before=now;
+            if(step==0.)continue;
+            // Spread over the length of a cut: a real hull has no steps.
+            const double width=.5*turn*(edge[std::min(i+1,count)]-edge[std::max(0,i-1)])*.5;
+            const double soft=width>1.e-4?std::sin(width)/width:1.;
+            real+=step*soft*std::cos(turn*edge[i]);imaginary+=step*soft*std::sin(turn*edge[i]);
+        }
+        sum+=(q==0 || q==nodes?.5:1.)*(real*real+imaginary*imaginary)*lambda*lambda;
+    }
+    return 4.*rho*gravity*gravity/(std::numbers::pi*speed*speed)*sum*last/nodes;
+}
+
 // Fuselage in moving water, cut by cut. Seen from still water each cross
 // section is a body that enters as the hull slides through: the 2D+t view of
 // planing and ditching. Its apparent mass m = pi/2 rho c^2, with c the wetted
@@ -85,6 +112,9 @@ DamageEffects AircraftSlot::failures()const {
 // air and pulls no more. Both fronts travel at 1.8 times the speed along the
 // hull, as measured at full scale (Spinosa, Grizzi and Iafrati,
 // arXiv 2408.06952, section 3.6).
+// That view holds while the hull is fast for its length. Slower, the waves it
+// makes take over, see wave_making(). Both count energy left in the water, so
+// the larger of the two is used and not their sum.
 // Chines and the wake of the nose on the aft body are not in the model.
 void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,std::vector<HullPatch>& out){
     const auto& form=structure.hull_form();
@@ -96,17 +126,21 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         bool whole=false;
         double keel=0.,beam=0.,tall=0.,depth=0.,entry=0.,bend=0.;
         Vec at{},out{},velocity{};
+        Vec down{}; // across the hull, straight into the water
+        Swell sea{};
     };
     std::array<Cut,bays> cut;
     const auto owner=[](int i){return i<bays/3?Nose:i<2*bays/3?Keel:Tail;};
-    // Direction across the hull that points straight down.
-    Vec down=body.basis.body(-up);down.z=0.;
-    down=down.squared()>1.e-6?down.normalized():Vec{0.,-1.,0.};
     for(int i=0;i<bays;++i){
         const auto& piece=structure.part(owner(i));
         auto& c=cut[i];
         c.whole=piece.active && !piece.detached && structure.hull_left(i)>.35;
-        const double a=form.half[i],b=form.depth[i],reach=std::hypot(a*down.x,b*down.y);
+        const double a=form.half[i],b=form.depth[i];
+        c.sea=swell(body,level,up,{0.,form.axis[i],.5*(form.edge[i]+form.edge[i+1])});
+        auto& down=c.down;
+        down=body.basis.body(-c.sea.up);down.z=0.;
+        down=down.squared()>1.e-6?down.normalized():Vec{0.,-1.,0.};
+        const double reach=std::hypot(a*down.x,b*down.y);
         c.keel=down.y*form.axis[i]+reach;
         c.beam=std::hypot(a*down.y,b*down.x);c.tall=2.*reach;
         c.at={a*a*down.x/reach,form.axis[i]+b*b*down.y/reach,.5*(form.edge[i]+form.edge[i+1])};
@@ -121,10 +155,10 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         if(!c.whole)continue;
         const int fore=beside(i,-1),rear=beside(i,1);
         const double slope=rear>fore?(cut[rear].keel-cut[fore].keel)/(cut[rear].at.z-cut[fore].at.z):0.;
-        c.out=(body.basis.world(down)-aft*slope).normalized();
-        c.velocity=body.point_velocity(c.at);
+        c.out=(body.basis.world(c.down)-aft*slope).normalized();
+        c.velocity=body.point_velocity(c.at)-c.sea.flow;
         c.entry=c.velocity.dot(c.out);
-        c.depth=level-body.basis.world(c.at).dot(up);
+        c.depth=c.sea.level-body.basis.world(c.at).dot(c.sea.up);
     }
     for(int i=0;i<bays;++i){
         const int fore=beside(i,-1),rear=beside(i,1);
@@ -208,6 +242,22 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
     if(apparent<=0.)return;
     const std::size_t first=out.size();
     double power=0.,pulled=0.;
+    double under=0.,ahead=0.,resisted=0.;
+    for(int i=0;i<bays;++i)if(cut[i].whole){
+        const double volume=load[i].front*(form.edge[i+1]-form.edge[i]);
+        under+=volume;ahead-=volume*cut[i].velocity.dot(aft);
+    }
+    if(under>0.)ahead/=under;
+    water.since+=h;
+    if(water.since>=1./60. || under<=0. || std::abs(ahead)<.5){
+        water.since=0.;water.making=0.;
+        if(under>0. && std::abs(ahead)>=.5){
+            std::array<double,bays> area{},deep{};
+            for(int i=0;i<bays;++i)if(cut[i].whole){area[i]=load[i].front;deep[i]=load[i].side;}
+            water.making=wave_making(form.edge.data(),area.data(),deep.data(),bays,std::abs(ahead))/(ahead*ahead);
+        }
+    }
+    const Vec heading=aft*(ahead>0.?-1.:1.);
     for(int i=0;i<bays;++i){
         const auto& c=cut[i];
         const auto& l=load[i];
@@ -222,11 +272,11 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         p.area=2.*l.wet*length;p.beam=l.wet;p.bay=i;
         double push=l.force*shared*length*h;
         if(push*c.entry>0.)push/=1.+std::abs(push)*body.inverse_mass(c.at,c.out)/std::abs(c.entry);
-        p.impulse=-c.out*push;
+        p.impulse=-c.out*push;resisted+=push*c.out.dot(heading);
         water.bed_n[i]=push/h;water.bed_m2[i]=p.area;
         p.work=std::max(0.,push*c.entry);
         if(push<0.)pulled+=std::min(0.,push*c.entry);
-        const Vec along=c.velocity-c.out*c.entry,side=body.basis.world({-down.y,down.x,0.});
+        const Vec along=c.velocity-c.out*c.entry,side=body.basis.world({-c.down.y,c.down.x,0.});
         Vec drag=along*(-.5*rho*friction*l.girth*length*along.length());
         const double slip=c.velocity.dot(side);
         drag-=side*(.5*rho*cross_flow*l.side*length*slip*std::abs(slip));
@@ -235,6 +285,15 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         p.impulse+=drag;
         power-=p.impulse.dot(c.velocity);
         out.push_back(p);
+    }
+    if(const double lacking=water.making*ahead*ahead*h-std::max(0.,resisted);lacking>0. && under>0.){
+        const double mass=1./body.inverse_mass({},heading);
+        const double eased=lacking/(1.+lacking/(mass*std::abs(ahead)));
+        for(std::size_t k=first;k<out.size();++k){
+            auto& p=out[k];
+            const int i=p.bay;
+            p.impulse-=heading*(eased*load[i].front*(form.edge[i+1]-form.edge[i])/under);
+        }
     }
     // The water has no energy of its own to give.
     if(power<0. && pulled<0.){
@@ -287,7 +346,7 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         const double depth=std::min(std::max(0.,cut[i].depth),cut[i].tall);
         p.part=owner(i);p.normal=cut[i].out;p.speed=inside;
         // Middle of the wetted part of the section.
-        p.at=cut[i].at-down*(depth*(.6-.1*depth/cut[i].tall));
+        p.at=cut[i].at-cut[i].down*(depth*(.6-.1*depth/cut[i].tall));
         p.pressure=stopped;p.area=mouth;
         const double push=stopped*mouth*h;
         p.impulse=aft*(push/(1.+push*body.inverse_mass(p.at,aft)/inside));
@@ -295,6 +354,12 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         out.push_back(p);
         left*=1.-share;
     }
+}
+AircraftSlot::Swell AircraftSlot::swell(const Motion& body,double level,Vec up,Vec point)const{
+    if(!water.sea.rough())return {level,up,{}};
+    const Vec arm=body.basis.world(point);
+    const auto place=water.sea.at(body.pos,arm);
+    return {Vec{arm.x,level+place.height,arm.z}.dot(place.normal),place.normal,place.velocity};
 }
 // A point inside the fuselage shell. An engine or a wing root in there
 // meets no stream as long as that shell stands.
@@ -346,6 +411,7 @@ std::vector<WaterJet> AircraftSlot::water_jets()const{
             j.kg_s=share*s.watt*(panel?1.:.5)/(.5*j.velocity.squared())*-std::expm1(-rise_m*rise_m/(crest*crest));
             if(j.kg_s<least)continue;
             j.at=at+Vec{side*s.beam/s.watt,0.,0.};
+            j.level=water.surface+(water.sea.rough()?water.sea.at(geo(),basis.world(j.at)).height:0.);
             if(hull){
                 constexpr int group=HullDesign::bays/Immersion::hull_stirs;
                 j.reach={0.,0.,.5*(form.edge[(k+1)*group]-form.edge[k*group])};
@@ -373,8 +439,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     constexpr double blur=.03; // s, over which the spray is averaged
     const double fresh=-std::expm1(-h/blur);
     for(auto& s:water.stir)s.fade(1.-fresh);
-    const auto up=floor.normal;
-    const double level=floor.elevation-body.pos.alt;
+    const auto still=floor.normal;
+    const double rest=floor.elevation-body.pos.alt;
     double first_depth=-1.;
     // Length of the torn stretch of the fuselage around each bay, zero where
     // the shell still stands and plane_hull() carries the moving water. What
@@ -411,6 +477,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const double shape=gear?.42:fin?.57:panel?.58:engine?.69:.765;
         const double volume=nominal*shape;
         part.volume+=volume;
+        const auto [level,up,flow]=swell(body,rest,still,cell.bounds.center);
         const Vec axis=body.basis.body(up);
         const double projected=std::max(.006,std::abs(axis.dot(thickness))+
                          .41*(std::abs(axis.dot(width))+std::abs(axis.dot(chord))));
@@ -426,7 +493,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const double stump=barrel(id)?torn[bay]:0.;
         for(int k:{0,1,4,5}){
             const Vec arm=middle*.30+(p[k]+p[k+2])*.35;
-            const Vec initial_v=body.point_velocity(arm);
+            const Vec initial_v=body.point_velocity(arm)-flow;
             const double entry=-initial_v.dot(up);
             const double depth=level-body.basis.world(arm).dot(up)+.5*projected+.5*entry*h;
             if(depth<=0.)continue;
@@ -505,7 +572,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             structure.reaction(id,arm,local);
             if(live)dynamics.impulse(arm,local);
             structure.water_impulse(id,arm,local);
-            const Vec passing=(initial_v+body.point_velocity(arm))*.5;
+            const Vec passing=(initial_v+body.point_velocity(arm)-flow)*.5;
             const double work=std::max(0.,-reaction.dot(passing));
             // Friction throws nothing up, and neither does what a face does
             // well below the surface.
@@ -525,7 +592,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double load=pressure+(solid || stump>0.?ram*exposure*std::lerp(.58,.93,rake):0.);
             water.peak_pa=std::max(water.peak_pa,load);
             const double plastic=saturate(1.-capacity/std::max(load,1.));
-            const double normal_work=std::max(0.,-.5*eased*thrust.dot(initial_v+body.point_velocity(arm)));
+            const double normal_work=std::max(0.,-.5*eased*thrust.dot(initial_v+body.point_velocity(arm)-flow));
             // The wetted face that carries stagnation pressure is also
             // loaded in a shallow entry. Through-flow over the elastic
             // face transfers very little work until the skin folds.
@@ -567,8 +634,9 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         int id=engine_part(shared?0:k);
         if(structure.part(id).detached)continue;
         const auto [at,lip]=duct(k);
+        const auto [level,up,flow]=swell(body,rest,still,at);
         const double t=saturate((level-body.basis.world(at).dot(up)+lip)/(2.*lip));
-        const double ahead=std::max(0.,-body.point_velocity(at).dot(body.basis.back));
+        const double ahead=std::max(0.,-(body.point_velocity(at)-flow).dot(body.basis.back));
         if(t<=0. || ahead<=0.)continue;
         if(sheltered(structure.part(id).center)){
             const auto& form=structure.hull_form();
@@ -594,7 +662,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     }
     std::vector<HullPatch> strips;
     water.bed_n.fill(0.);water.bed_m2.fill(0.);
-    plane_hull(body,level,up,h,strips);
+    plane_hull(body,rest,still,h,strips);
     for(const auto& s:strips){
         body.apply(s.at,s.impulse);
         const auto local=body.basis.body(s.impulse);
@@ -608,7 +676,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const double rake=saturate(s.entry/std::max(.01,s.speed));
         const double transferred=s.work*plastic*plastic*std::lerp(.36,.71,rake);
         if(s.bay>=0 && s.work>0.)water.stir[s.bay*Immersion::hull_stirs/HullDesign::bays].add(
-            s.work/h*fresh,s.at,body.point_velocity(s.at),s.beam);
+            s.work/h*fresh,s.at,body.point_velocity(s.at)-swell(body,rest,still,s.at).flow,s.beam);
         const auto d=s.at-piece.center;
         const int bin=std::clamp(int(1.5*(d.z/std::max(.01,piece.half.z)+1.)),0,2)*2+int(d.x>0.);
         auto& patch=sum[s.part].patches[bin];
@@ -642,6 +710,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             if(id<Pylon0)for(const auto& cut:structure.openings(id)){
                 if(cut.radius<1.e-6)continue;
                 const auto opening=structure.material_point(id,cut.center);
+                const auto [level,up,flow]=swell(body,rest,still,opening);
                 const double head=level-body.basis.world(opening).dot(up);
                 const double wet=saturate(.5+.5*head/cut.radius);
                 const double pressure=std::min(net,std::max(0.,head+.5*cut.radius*(1.-wet)));
@@ -664,6 +733,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const int i=shared?0:k;
         if(structure.part(engine_part(i)).detached || water.ingestion[i]>=1.)continue;
         const auto [intake,lip]=duct(k);
+        const auto [level,up,flow]=swell(body,rest,still,intake);
         const double depth=level-body.basis.world(intake).dot(up)+lip;
         const double fraction=saturate(depth/(2.*lip));
         if(fraction<=0.)continue;
@@ -673,6 +743,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         water.ingestion[i]=saturate(water.ingestion[i]+h*fraction*opening*(.49+3.4*demand+.12*inflow));
         if(water.ingestion[i]>=1.)commands.run[i]=false;
     }
+    const auto [level,up,flow]=swell(body,rest,still,spec.eye);
     const auto seat=body.basis.world(spec.eye).dot(up);
     water.underwater=level>seat?water.underwater+h:std::max(0.,water.underwater-h);
     if(water.fill[Keel]>.37 || water.fill[Nose]>.25 || water.underwater>.19)water.bus_wet=true;
