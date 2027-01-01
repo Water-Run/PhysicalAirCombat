@@ -40,6 +40,22 @@ class Surface extends ColorRect:
         if what==NOTIFICATION_THEME_CHANGED and not role.is_empty() and has_theme_color(role,"CarbonSurface"):
             color=get_theme_color(role,"CarbonSurface")
 
+# A line of one unit is thinner than a pixel when the window is smaller than
+# the design. Between two rows of pixels it would not be drawn at all, so the
+# missing part of a whole device pixel is added beside it.
+class Rule extends Surface:
+    func _enter_tree()->void:
+        get_viewport().size_changed.connect(queue_redraw)
+    func _exit_tree()->void:
+        get_viewport().size_changed.disconnect(queue_redraw)
+    func _draw()->void:
+        if size.x<=0. or size.y<=0.:return
+        var unit:=(get_viewport().get_final_transform()*get_global_transform_with_canvas()).get_scale().abs()
+        if unit.x<=0. or unit.y<=0.:return
+        var least:=Vector2.ONE*1.0005/unit
+        if size.y<least.y:draw_rect(Rect2(0.,size.y,size.x,least.y-size.y),color)
+        if size.x<least.x:draw_rect(Rect2(size.x,0.,least.x-size.x,size.y),color)
+
 static var text_roles:Dictionary={}
 static var surface_roles:Dictionary={}
 
@@ -457,7 +473,7 @@ static func _fit_popup(options:OptionButton)->void:
     popup.position=Vector2i(roundi(clampf(rect.position.x,viewport.position.x,viewport.end.x-popup.size.x)),roundi(py))
 
 static func divider(parent:Control,x:float,y:float,w:float,h:=1.,ink:=RULE) -> ColorRect:
-    var line:=Surface.new()
+    var line:=Rule.new()
     line.role=surface_roles.get(ink,"")
     line.color=ink
     line.mouse_filter=Control.MOUSE_FILTER_IGNORE
