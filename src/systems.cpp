@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
+#include <aircombat/high_lift.hpp>
 #include "aircraft/eagle.inc"
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/systems.hpp>
@@ -253,7 +254,7 @@ void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,const i
     command.inlet_factor=std::max(0.,1.+gain*(recovery/nominal-1.))*(1.-.8*surge)*air;
 }
 
-Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
+Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)),tail_(tail_trim(spec_)) {
     for(int i=0;i<max_engines;++i){
         const auto* unit=installation(spec_.id,"generator"+std::to_string(i+1));
         if(!unit || !unit->drives)break;
@@ -279,7 +280,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     // The trim solver returns one aerodynamic demand. Split it between
     // the jack and the residual elevator only once, before the first tick.
     state_.manual_trim.y=in.elevator_trim;
-    state_.trim_incidence=-in.elevator_trim*SystemsState::trim_travel;
+    state_.trim_incidence=-in.elevator_trim*tail_.travel;
     pitch_integral_=start.elevator_bias-in.elevator_trim*SystemsState::stabilizer_gain;
     state_.controls.pitch=pitch_integral_;
     kit_=control_kit(spec_);
@@ -717,8 +718,11 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const double arm = unit(std::sqrt(12200/std::max(12000.,f.qbar_pa)));
     const double x = norm(in.stick.roll), rudder = norm(in.stick.yaw);
     double y = norm(in.stick.pitch);
-    // The switch sits in the landing gear. A belly on the water leaves it open.
-    const bool airborne = !f.on_gear && f.tas_mps>48;
+    // The weight switches sit in the landing gear and tell the laws that they
+    // fly. A belly on the ground leaves them open. No speed enters, a light
+    // wing still flies at 40 m/s. A hull on the water is carried as well, and
+    // a trim that seeks a load there would wind up.
+    const bool airborne = !f.on_gear && !in.afloat;
     // Direct control and the two lightest helpers fly the aircraft through
     // its own linkage, feel unit and computers. The stronger helpers and the
     // computer pilots are a law of their own on top of the actuators.
@@ -771,8 +775,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     held_grip_=grip;
     // Pitch inertia against the moment the air can supply. A large value
     // means a slow answer in pitch.
-    const double pitch_scale=f.inertia_kg_m2[1]/
-        std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
+    const double pitch_scale=f.pitch_response_s2(spec_);
     if (path.dead) {
         // The servo valves centre without a signal. The stabilizer keeps its
         // setting. Only the A340 has cables to the rudder.
@@ -869,7 +872,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // Schedule rudder authority with dynamic pressure. The pedals keep
         // their full low-speed travel, including steering on the runway.
         const double authority=.186+.814/(1.+std::max(0.,f.qbar_pa)/4580.);
-        yaw = rudder*arm*authority - (.56*damp_q)*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/f.tas_mps)
+        yaw = rudder*arm*authority - (.56*damp_q)*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/std::max(1.,f.tas_mps))
              + .026*f.beta_deg;
         // Feed forward the dihedral, rudder and yaw-rate terms of the
         // generated rolling moment. The controller moves the ailerons,
@@ -942,14 +945,14 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const bool adjustable=spec_.id=="B737-800";
     state_.column={norm(x+trim.x),norm(grip+(adjustable?0.:trim.y)),norm(rudder+trim.z)};
     if(adjustable){
-        const double target=-setting.y*SystemsState::trim_travel;
+        const double target=-setting.y*tail_.travel;
         const double drive=state_.powered?unit((state_.bus_volts-16.)/12.):0.;
         // Screw jack. A stick movement cannot back-drive the trim gearbox.
         // The common trim bearing moves both halves. Travel is metered
         // by available voltage and reduced at high aerodynamic load.
         const double rate=(a.flaps>.02?.0078:.0041)*drive*arm;
         state_.trim_incidence=approach(state_.trim_incidence,target,rate);
-        state_.trim=pitch_integral_-SystemsState::stabilizer_gain*state_.trim_incidence/SystemsState::trim_travel;
+        state_.trim=pitch_integral_-SystemsState::stabilizer_gain*state_.trim_incidence/tail_.travel;
     }else{
         state_.trim=trim.y+pitch_integral_;
         pitch+=trim.y;
@@ -998,7 +1001,8 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.brake = approach(a.brake,in.parking?1.:pressure_demand*effectiveness,6.);
     for(int side=0;side<2;++side)
         a.pedal[side]=approach(a.pedal[side],unit(in.pedal[side])*effectiveness,7.6);
-    a.flaps = approach(a.flaps,unit(in.flaps)*unit((160.-f.cas_mps)/30.),actuation/4.2);
+    // Some types retract the flaps by themselves above a certain speed.
+    a.flaps = approach(a.flaps,unit(in.flaps)*permitted_flaps(spec_,f.cas_mps),actuation/4.2);
     const double utility=gear_pressure();
     brake_flow_=0.;
     if(spec_.plan.spoiler.count){
@@ -1134,7 +1138,7 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
     // or absorb current on that terminal. A damaged feeder lies downstream.
     constexpr double regulated=28.;
     state_.trim_motor_a=spec_.id=="B737-800" &&
-        std::abs(norm(in.elevator_trim)*SystemsState::trim_travel+state_.trim_incidence)>1.e-7?5.5:0.;
+        std::abs(norm(in.elevator_trim)*tail_.travel+state_.trim_incidence)>1.e-7?5.5:0.;
     const double load=7.5+state_.trim_motor_a+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
         +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count+in.glazing_amps+state_.lamp_amps;
     const double device_r=regulated/load;

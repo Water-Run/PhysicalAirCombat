@@ -423,6 +423,12 @@ struct Wheel {
 };
 
 struct FlightState {
+    // Inertia divided by the reference moment for full pitch control.
+    // Seconds squared, using the same representative effectiveness for
+    // the rate damper and the pilot's short-term prediction.
+    double pitch_response_s2(const Airframe& spec)const{
+        return inertia_kg_m2[1]/std::max(1.,qbar_pa*spec.area_m2*spec.plan.mean_chord*.291);
+    }
     bool strut_overload()const{
         if(!wow || mass_kg<=0.)return false;
         for(const auto& wheel:wheels)if(wheel.load_n>mass_kg*gravity)return true;

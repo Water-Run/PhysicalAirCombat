@@ -3,6 +3,7 @@
 #include <numbers>
 
 #include <aircombat/flex.hpp>
+#include <aircombat/high_lift.hpp>
 #include <aircombat/hull.hpp>
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/math.hpp>
@@ -383,10 +384,11 @@ public:
     }
     std::array<double,2> propeller_load(int engine)const;
     Patch blade_ground(Motion& body,const Floor&,const SkinCell&,Vec local,double dt,FlightState&);
-    void initialize_trim(double pitch,double stabilizer_rad=0.);
+    void initialize_trim(double pitch,double stabilizer_rad=0.,double flaps=0.);
     void settle_wings(const FlightState&,Actuators,ElasticAirframe&,double sweep);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
+    const HighLiftWing& high_lift()const{return devices_;}
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
     void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.,double center_z=0.);
@@ -611,6 +613,13 @@ private:
     static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
     const Airframe& spec_;
+    HighLiftWing devices_;
+    // Steady tail angle that the crew or the flight controls hold against the
+    // moment of the flaps. Aircraft with a fixed stabilizer use the remaining
+    // travel of their elevator for it, counted here as incidence. It follows
+    // the flap panels themselves, so flaps that are blown back need less.
+    TailTrim tail_trim_;
+    double flap_incidence_=0.;
     struct BladeStock {
         double tip=1.;
         std::array<double,4> plastic{};

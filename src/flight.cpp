@@ -132,7 +132,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     if(start.steady_air.sectional || (!start.airborne && mission.test.kind==TestConditions::Kind::off)){
         auto controls=systems.state().controls;
         if(start.steady_air.sectional){
-            structure.initialize_trim(controls.pitch,systems.state().trim_incidence);
+            structure.initialize_trim(controls.pitch,systems.state().trim_incidence,controls.flaps);
             controls.aero=start.steady_air;
             // The increments above were held from before the last solve. The
             // tailplane bends under the load of the attitude finally reached.
@@ -725,10 +725,11 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     physical.nz_rate=std::clamp(average_rate,-12.,12.);
     physical.nz_gain=std::clamp(load_rate,-12.,12.)*fixed_dt;
     physical.bare=mission.bare_controls;
+    physical.afloat=water_contact;
     if(keyboard_help() && !task.autopilot){
         physical.augmentation_law=mission.assist_level;
         const int law=physical.augmentation_law;
-        if((law==2 || law==5 || law==6) && before.tas_mps>48. && !before.on_gear){
+        if((law==2 || law==5 || law==6) && !before.on_gear && !water_contact){
             // Preserve legacy level 2 as the most conservative law. Limit
             // pilot demand through the column, never clamp aircraft nz.
             const double reserve=law==5?.98:law==6?.92:.84;

@@ -202,7 +202,7 @@ EngineBox engine_box(const Airframe& a,int i){
     return {{fit.point.x,fit.point.y,center},{radius,radius,depth},buried};
 }
 
-Structure::Structure(const Airframe& a):spec_(a) {
+Structure::Structure(const Airframe& a):spec_(a),devices_(a),tail_trim_(tail_trim(a)) {
     ligament_.fill(1.);
     for(auto& paths:continuity_)paths.fill(1.);
     nodes_.reserve(part_count*cell_nodes);
@@ -214,9 +214,6 @@ Structure::Structure(const Airframe& a):spec_(a) {
     const double head=ShellProfile::round_body(a,Nose).front().station,body_length=aft_body.back().station-head;
     const auto along=[&](double share){return head+(share+.587)/.963*body_length;};
     const auto reach=[&](double share){return share/.963*body_length;};
-    // Height of the tail plane in body radii, the mean of the measured types:
-    // 0.83 to 0.98 on transports, 0.66 to 1 on bombers, level on fighters.
-    const double plane=a.role==Role::liner || a.role==Role::transport?.9:a.role==Role::bomber?.8:0.;
     // The boxes of the airframe still scale with one height per type and not
     // with its outline. The legs reach down to their own full extension.
     const double h=a.box_height_m,drop=a.gear_height_m;
@@ -250,10 +247,8 @@ Structure::Structure(const Airframe& a):spec_(a) {
                    {(tip-inner)*.5,(hi-lo)*.5,(te-le)*.5});
         }
         const double size=std::clamp(b/4.5,.84,7.);
-        const double tail_x=a.canard?-.175:.307;
-        if(!a.elevons() && a.id!="Mirage-2000C" && a.id!="F-117A" && a.id!="SR-71A" && a.id!="Tu-144D")
-            module(StabL+i,a.canard?Keel:rear_trijet?FinL:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04+plane*a.body_radius(),along(tail_x)},
-                   {b*(a.canard?.168:.208),.083*size,reach(a.canard?.032:.058)});
+        if(const auto box=tail_box(a,i))
+            module(StabL+i,a.canard?Keel:rear_trijet?FinL:Tail,box->center,box->half);
         if(!rear_trijet && (a.twin_fin || i==0))
             module(FinL+i,a.tailplane_fins?StabL+i:Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,along(.261)},
                    {.108*size,h*.523,reach(.07)});

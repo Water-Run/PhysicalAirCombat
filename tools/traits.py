@@ -19,9 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADER = ["aircraft", "system", "item", "value", "unit", "kind", "source", "used_by", "note"]
 KINDS = {"published", "photo", "fitted", "shared", "unsourced", "missing"}
 EVIDENCE = {"published", "photo"}
-# Names, flags and values that are meant to repeat across types.
+# Names, flags and values that are meant to repeat across types. The lift with
+# flaps is computed from the planform and data/high-lift.json, which are checked
+# themselves, so equal wings have to give equal curves.
 SKIP = {"name", "form", "role", "player", "engine", "engine_count", "engines", "navigation_only",
-        "service", "sweep_delta", "speed"}
+        "service", "sweep_delta", "speed", "flap_lift"}
 
 
 def tables(root):
