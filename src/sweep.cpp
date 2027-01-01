@@ -7,6 +7,52 @@
 
 namespace aircombat {
 namespace {
+// A ray aimed at the nearest point often lands exactly on a mesh
+// crease. All incident faces at the same entry time constrain motion.
+// Project the incoming direction onto their normal cone. The squared
+// projection is the share of kinetic energy normal to the feature.
+struct EntryFaces {
+    static constexpr double tie=1.e-10; // fraction of the local cell chord
+    std::array<Vec,12> normals; // two triangles per face
+    int count=0;
+
+    void add(double offset,Vec normal){
+        // A new cell starts with first.fraction == 2. An accepted
+        // point is in [0,1], so the first face always starts a new set.
+        if(offset< -tie)count=0;
+        normals[count++]=normal;
+    }
+    double normal_share(Vec incident)const{
+        double best=0.;
+        for(int i=0;i<count;++i){
+            const auto a=normals[i];
+            const double p=a.dot(incident);
+            best=std::max(best,p*p);
+            for(int j=0;j<i;++j){
+                const auto b=normals[j];
+                const auto edge=a.cross(b);
+                const double d=edge.squared();
+                if(d<=1.e-18)continue;
+                const double q=b.dot(incident),c=a.dot(b);
+                const double along=edge.dot(incident);
+                // The edge is active only when both reactions push.
+                // A direction outside that wedge sees one face.
+                if(p>=c*q && q>=c*p)best=std::max(best,1.-along*along/d);
+                for(int k=0;k<j;++k){
+                    const auto v=normals[k];
+                    const double det=edge.dot(v);
+                    if(std::abs(det)<1.e-10)continue;
+                    // A nonnegative combination of three independent
+                    // normals has no sliding component at a vertex.
+                    if(along*det>=0. && b.cross(v).dot(incident)*det>=0. &&
+                       v.cross(a).dot(incident)*det>=0.)return 1.;
+                }
+            }
+        }
+        return saturate(best);
+    }
+};
+
 // Test the plane interior and the rounded edges separately. Padding an
 // axis-aligned box would report a corner strike in empty space.
 struct Sweep {
@@ -53,7 +99,7 @@ struct Sweep {
             accept(cell,t,point,(start+delta*t-point).normalized());
         }
     }
-    void face(const SkinCell& cell,Vec a,Vec b,Vec c){
+    void face(const SkinCell& cell,Vec a,Vec b,Vec c,EntryFaces* entry){
         const Vec cross=(b-a).cross(c-a);
         if(cross.squared()<1.e-20)return;
         Vec n=cross.normalized();
@@ -62,20 +108,21 @@ struct Sweep {
         const double speed=-delta.dot(n);
         if(d>radius && speed<=1.e-12)return;
         const double t=d<=radius?0.:(d-radius)/speed;
-        if(t>1. || t>=first.fraction)return;
+        if(t>1. || (t>=first.fraction && (!entry || t-first.fraction>EntryFaces::tie)))return;
         const auto p=start+delta*t-n*(d-speed*t);
         if((b-a).cross(p-a).dot(cross)<-1.e-11 ||
            (c-b).cross(p-b).dot(cross)<-1.e-11 ||
            (a-c).cross(p-c).dot(cross)<-1.e-11)return;
+        if(entry)entry->add(t-first.fraction,n);
         accept(cell,t,p,n);
     }
-    void faces(const SkinCell& cell){
+    void faces(const SkinCell& cell,EntryFaces* entry=nullptr){
         const auto& v=cell.point;
         for(int axis=0;axis<3;++axis){
             const int u=1<<((axis+1)%3),w=1<<((axis+2)%3);
             for(int j:{0,1<<axis}){
-                face(cell,v[j],v[j|u],v[j|u|w]);
-                face(cell,v[j],v[j|u|w],v[j|w]);
+                face(cell,v[j],v[j|u],v[j|u|w],entry);
+                face(cell,v[j],v[j|u|w],v[j|w],entry);
                 if(radius>0.)edge(cell,v[j],v[j|u|w]);
             }
         }
@@ -125,10 +172,10 @@ struct SpanIndex {
     }
 };
 
-struct FacedSpan:SkinSpan { Vec normal{}; };
+struct FacedSpan:SkinSpan { double normal_share; };
 template<bool grouped,class Span>
 void trace_spans(const std::vector<SkinCell>& skin,Vec start,Vec end,
-                 const SpanIndex* groups,std::vector<Span>& spans){
+                 const SpanIndex* groups,std::vector<Span>& spans,EntryFaces* faces=nullptr){
     spans.clear();
     const auto length=(end-start).length();
     if(!start.finite() || !end.finite() || !(length>1.e-8))return;
@@ -152,13 +199,15 @@ void trace_spans(const std::vector<SkinCell>& skin,Vec start,Vec end,
         const double mid=(box.center-start).dot(dir),r=box.half.length()+1.e-5;
         Sweep in{start+dir*(mid-r),dir*(2.*r),0.,{}};
         Sweep out{start+dir*(mid+r),dir*(-2.*r),0.,{}};
-        in.faces(cell);out.faces(cell);
+        // Only pressure samples need the incident normal. Keep the
+        // earliest actual fraction, even for co-incident triangles.
+        in.faces(cell,faces);out.faces(cell);
         if(in.first.part<0 || out.first.part<0)continue;
         const double begin=std::max(0.,mid-r+2.*r*in.first.fraction);
         const double stop=std::min(length,mid+r-2.*r*out.first.fraction);
         if(stop-begin<1.e-7)continue;
         const SkinSpan span{begin,stop,box.part,cell.interval,cell.panel,cell.bearing_cell,cell.store_band};
-        if constexpr(grouped)spans.push_back({span,in.first.normal});
+        if constexpr(grouped)spans.push_back({span,faces?faces->normal_share(-dir):1.});
         else spans.push_back(span);
     }
     if(spans.size()<2)return;
@@ -473,6 +522,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
     const SpanIndex groups{skin,origin};
     std::vector<FacedSpan> spans;
+    EntryFaces faces;
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
         const double share=allocation/energy;
@@ -494,7 +544,8 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         WorkPacket parcel{allocation,kg,share*medium.area_m2*medium.density};
         out.mass+=parcel.kg;
         out.emitted_momentum+=dir*std::sqrt(2.*allocation*parcel.kg);
-        trace_spans<true>(skin,origin,origin+dir*reach,&groups,spans);
+        trace_spans<true>(skin,origin,origin+dir*reach,&groups,spans,
+                          sector<0 && !medium.discrete?&faces:nullptr);
         for(const auto& span:spans){
             if(span.part==exclude)continue;
             const auto& part=structure.part(span.part);
@@ -508,12 +559,10 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
             // Only the normal velocity compresses a face under pressure.
             // A grazing sector retains its tangential kinetic energy.
             // An internal origin has no intervening free surface.
-            const double normal=sector<0 && !medium.discrete && span.start_m>1.e-7?
-                saturate(std::abs(dir.dot(span.normal))):1.;
-            if(normal<1.){
+            if(span.start_m>1.e-7 && span.normal_share<1.){
                 // The sliding share leaves along this face. It cannot
                 // encounter an internal bulkhead on the original ray.
-                const double bypass=parcel.remaining*(1.-normal*normal);
+                const double bypass=parcel.remaining*(1.-span.normal_share);
                 out.escaped+=bypass;out.escaped_j[bin]+=bypass;
                 parcel.remaining-=bypass;
             }

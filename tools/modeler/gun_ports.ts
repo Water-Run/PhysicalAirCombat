@@ -90,23 +90,63 @@ function install(root:T.Group,member:T.Group,layout:Installation,center:V){
     const thickness=rise*profile*reduction+.00045+lift;
     return [a,height(a,b)+sign*thickness,b];
   };
-  // Fit both side seams to the underlying triangles. Share indexed
-  // vertices around the curve rather than applying a decal to a box.
-  const points:number[]=[],uv:number[]=[],triangles:number[]=[];
-  const m=18,n=15;
-  for(let k=0;k<=n;k++)for(let j=0;j<=m;j++){
-    const t=k/n,u=-Math.cos(Math.PI*j/m);
-    points.push(...top(u,t));uv.push(j/m,t);
-    if(k && j){
+  // Split the actual skin along the recess boundary. The old wide,
+  // flat overlay cut through the curved cover, leaving just its edge.
+  // The trough, bevel and guard share every seam vertex. No decal is
+  // suspended above the cover, even on the strongly curved underside.
+  const slots=Array.from({length:ventral?3:shape==="louvres"?4:0},(_,j)=>{
+    const a=.32+j*(ventral?.174:.125),b=a+(ventral?.064:.072);
+    return {a,b,lo:lerp(a,b,.17),hi:lerp(a,b,.78)};
+  });
+  const end=.69;
+  const stations=Array.from({length:16},(_,k)=>k/15)
+    .filter(t=>!slots.some(s=>t>s.a-.015 && t<s.b+.015) && (!eagle || t>end+.025));
+  if(eagle)for(let k=0;k<=12;k++)stations.push(end*Math.sin(k*Math.PI/24));
+  for(const s of slots)stations.push(s.a,s.lo,s.hi,s.b);
+  stations.sort((a,b)=>a-b);
+  const m=18,left=5,right=m-left;
+  const lateral=(j:number,t:number)=>{
+    if(paired)return -Math.cos(Math.PI*j/m);
+    const a=clamp(t/end),fade=smooth((t-end)/(1.-end));
+    const mid=eagle?(.21+.12*a)*(1.-fade):0.;
+    const r=eagle?lerp(.63*Math.sqrt(1.-a*a)+.012,.57,fade):.57;
+    if(j<left)return -1.+(1.+mid-r)*(1.-Math.cos(.5*Math.PI*j/left));
+    if(j>right)return 1.-(1.-mid-r)*(1.-Math.cos(.5*Math.PI*(m-j)/left));
+    return mid+r*((j-left)*2/(right-left)-1);
+  };
+  const points:number[]=[],uv:number[]=[],layers:number[][]=[[],[],[]];
+  for(let k=0;k<stations.length;k++){
+    const t=stations[k],previous=k?stations[k-1]:t;
+    const slot=slots.find(s=>t>=s.a && t<=s.b);
+    const along=slot?smooth((t-slot.a)/(slot.lo-slot.a))*smooth((slot.b-t)/(slot.b-slot.hi)):
+      eagle?smooth(t/.085)*smooth((end-t)/.12):0.;
+    for(let j=0;j<=m;j++){
+      const u=lateral(j,t);
+      const inset=j>left && j<right?along:0.;
+      const p=top(u,t);
+      if(inset>0.){
+        // Depth is an appearance fit bounded by the space to the
+        // underlying skin, not a measured internal dimension.
+        const gap=sign*(p[1]-height(p[0],p[2]));
+        p[1]-=sign*inset*Math.min(outer*.54,gap*.45);
+      }
+      points.push(...p);uv.push(j/m,t);
+      if(!k || !j)continue;
+      const cut=j>left && j<=right && (eagle?t<=end:slot && previous>=slot.a);
+      const bevel=cut && (j===left+1 || j===right || (slot && t>slot.hi));
+      const triangles=layers[cut?(bevel?2:1):0];
       const a=k*(m+1)+j,b=a-m-1;
       if(sign>0)triangles.push(b-1,a-1,a,b-1,a,b);
       else triangles.push(b-1,b,a,b-1,a,a-1);
     }
   }
-  mesh(parent,surface(points,uv,triangles),guard);
+  const finishes=[guard,shadow,lip];
+  layers.forEach((indices,i)=>{
+    if(indices.length)mesh(parent,surface(points,uv,indices),finishes[i]);
+  });
   const sill=(u:number):V=>[x+flank(0)*u,height(x+flank(0)*u,z+base),z+base];
   for(let j=0;j<m;j++){
-    const a=-Math.cos(Math.PI*j/m),b=-Math.cos(Math.PI*(j+1)/m);
+    const a=lateral(j,0),b=lateral(j+1,0);
     quad(parent,dark,[sill(a),sill(b),top(b,0),top(a,0)]);
   }
 
@@ -130,33 +170,12 @@ function install(root:T.Group,member:T.Group,layout:Installation,center:V){
     rod(parent,steel,[a,b,c+.0007],[a,b,c+Math.min(.004,depth*.35)],outer*1.012,outer*1.02,24,true);
     lips.push(p);
   }
-  if(eagle){
-    // Scalloped dark recess running back along the intake shoulder.
-    for(let i=0;i<12;++i){
-      const edge=(k:number,s:number):V=>{
-        const t=k/12;
-        const u=.21+.12*t+s*(.63*Math.sqrt(1.-t*t)+.012);
-        return top(clamp(u,-.98,.98),t*.69,.0016);
-      };
-      quad(parent,shadow,[edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1)]);
-    }
-  }
   if(!paired){
-    const vents=shape==="louvres"?4:ventral?3:0;
-    for(let j=0;j<vents;++j){
-      const a=.32+j*(ventral?.174:.125),b=a+(ventral?.064:.072);
-      for(let i=0;i<8;i++){
-        const u=(k:number)=>-.57+1.14*k/8;
-        quad(parent,shadow,[top(u(i),a,.0017),top(u(i+1),a,.0017),
-          top(u(i+1),b,.0017),top(u(i),b,.0017)]);
-        quad(parent,lip,[top(u(i),b-.014,.0046),top(u(i+1),b-.014,.0046),
-          top(u(i+1),b,.0018),top(u(i),b,.0018)]);
-      }
-    }
     for(const side of [-1,1])for(const t of [.12,.45,.74]){
-      const p=top(side*.84,t,.0018);
+      const lane=side>0 && eagle?.948:side*.84;
+      const p=top(lane,t,.00045);
       const bolt=disc(parent,lip,p,.0037,8);
-      const tangent=(u:number,v:number)=>new T.Vector3(...top(side*.84+u,t+v));
+      const tangent=(u:number,v:number)=>new T.Vector3(...top(lane+u,t+v));
       const normal=tangent(0,.004).sub(tangent(0,-.004)).cross(tangent(.004,0).sub(tangent(-.004,0)));
       bolt.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal.normalize().multiplyScalar(sign));
     }

@@ -112,6 +112,16 @@ func _run()->void:
         await _shot(id+"-quarter",spec[1],centre,spec[2],forward)
         await _shot(id+"-section",Vector3.DOWN if below else Vector3.UP,centre,spec[2],Vector3.RIGHT)
         await _shot(id+"-front",Vector3.FORWARD+Vector3.UP*(-.11 if below else .11),centre,spec[2])
+        # Close-ups share the signed, body-frame reference used by
+        # the installed gun. Preserve the overview seats for comparison.
+        var fit:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"loadout","config":config})))
+        if fit.get("ok",false) and not fit.get("guns",[]).is_empty():
+            var port:=RIG.vec(fit.guns[0].muzzle)
+            var aim:=port+Vector3.BACK*.19
+            var view:=Vector3(spec[1])
+            if id=="J-10A":view=Vector3(-1.,-.48,-.18)
+            await _shot(id+"-port",view,aim,.82,forward)
+            await _shot(id+"-aperture",Vector3.DOWN if below else Vector3.UP,aim,.78,Vector3.RIGHT)
         scans[id]=_samples(hall.rig,centre)
         print("Gun port survey ",id)
     var file:=FileAccess.open(folder+"muzzles.json",FileAccess.WRITE)
