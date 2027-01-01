@@ -1902,7 +1902,7 @@
    "fit": {"voids": [[0.5, [0, 0.09, 2.0], [0, 0.09, 6.6]]]},
    "share": [0.11355, 0.11355, 0.7729],
    "wing": [
-    {"inner_m": 1.764, "outer_m": 4.7536, "front": 0.123, "back": 0.7, "depth_fraction": 0.68163},
+    {"inner_m": 1.764, "outer_m": 4.7536, "front": 0.1386, "back": 0.7, "depth_fraction": 0.70057},
     {"inner_m": 0.739, "outer_m": 1.2515, "front": 0.4938, "back": 0.7, "depth_fraction": 0.5659},
     {"inner_m": 0.8244, "outer_m": 1.3314, "front": 0.2125, "back": 0.3438, "depth_fraction": 0.7354}],
    "cells": [
@@ -2317,7 +2317,7 @@
    "fit": {"litres": [1940, 1940, 2000]},
    "share": [0.32993, 0.32993, 0.34014],
    "wing": [
-    {"inner_m": 1.3212, "outer_m": 14.1958, "front": 0.124, "back": 0.4931, "depth_fraction": 0.52719},
+    {"inner_m": 1.3212, "outer_m": 14.1958, "front": 0.1444, "back": 0.4931, "depth_fraction": 0.55803},
     {"inner_m": 3.6817, "outer_m": 6.4871, "front": 0.4931, "back": 0.6803, "depth_fraction": 0.4062}],
    "root": [
     {"inner_m": 0.84, "outer_m": 1.3212, "front": 0.1, "back": 0.4931, "depth_fraction": 0.8773}],
@@ -2332,7 +2332,7 @@
    "fit": {"litres": [14925, 14925, 9900]},
    "share": [0.37547, 0.37547, 0.24906],
    "wing": [
-    {"inner_m": 1.6064, "outer_m": 18.2689, "front": 0.1183, "back": 0.5745, "depth_fraction": 0.5465}],
+    {"inner_m": 1.6064, "outer_m": 18.2689, "front": 0.1429, "back": 0.5745, "depth_fraction": 0.57765}],
    "root": [
     {"inner_m": 1.5368, "outer_m": 1.6064, "front": 0.1183, "back": 0.5745, "depth_fraction": 0.866}],
    "cells": [
@@ -2432,10 +2432,10 @@
    "order": [1, 1, 1],
    "share": [0.2, 0.2, 0.6],
    "wing": [
-    {"inner_m": 2.1544, "outer_m": 4.4846, "front": 0.123, "back": 0.7, "depth_fraction": 0.64295},
-    {"inner_m": 0.8687, "outer_m": 1.3508, "front": 0.123, "back": 0.3812, "depth_fraction": 0.72402},
+    {"inner_m": 2.1544, "outer_m": 4.4846, "front": 0.1427, "back": 0.7, "depth_fraction": 0.66568},
+    {"inner_m": 0.8687, "outer_m": 1.3508, "front": 0.1335, "back": 0.3812, "depth_fraction": 0.75471},
     {"inner_m": 0.7884, "outer_m": 2.1544, "front": 0.5875, "back": 0.7, "depth_fraction": 0.4901},
-    {"inner_m": 1.4312, "outer_m": 1.976, "front": 0.1188, "back": 0.325, "depth_fraction": 0.6668}],
+    {"inner_m": 1.4312, "outer_m": 1.976, "front": 0.1335, "back": 0.325, "depth_fraction": 0.71799}],
    "cells": [
     [1, [0.0, 0.32, -2.89], [0.2399, 0.2099, 0.1949]],
     [1, [-0.39, -0.235, -2.89], [0.0599, 0.2549, 0.1949]],

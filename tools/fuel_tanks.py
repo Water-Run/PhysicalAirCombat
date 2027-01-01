@@ -11,7 +11,6 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import struct
 
 DATA = Path(__file__).resolve().parents[1]/"data"
 STEPS = 200
@@ -37,37 +36,6 @@ def fingerprint(entry):
     """Changes with every number that places a tank."""
     kept = {k: entry[k] for k in ("share", "wing", "root", "cells") if k in entry}
     return hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
-
-
-def leading_edges(nodes, binary):
-    """Find actual moving spans in the baked model, including split slats.
-
-    Read just the moving meshes. The hinge is given in chord coordinates;
-    the span comes from the transformed vertices, not the pivot or tip.
-    Both sides have to clear the same mirrored wing tank.
-    """
-    owners, spans = {}, {}
-    with binary.open("rb") as stream:
-        for i, node in enumerate(nodes):
-            owner = owners.get(node["parent"])
-            if node["name"] == "leading edge":
-                owner = i
-                spans[i] = [math.inf, 0., node["props"]["hinge"]]
-            if owner is None:
-                continue
-            owners[i] = owner
-            if "mesh" not in node:
-                continue
-            start, count, _, _ = node["mesh"]
-            stream.seek(start)
-            m = node["absolute"]
-            for x, y, z in struct.iter_unpack("<3f32x", stream.read(count*44)):
-                station = abs(m[0]*x+m[3]*y+m[6]*z+m[9])
-                spans[owner][0] = min(spans[owner][0], station)
-                spans[owner][1] = max(spans[owner][1], station)
-    if any(a >= b or not 0. < h < 1. for a, b, h in spans.values()):
-        raise ValueError(f"{binary}: invalid leading-edge span or hinge")
-    return sorted({(round(a, 5), round(b, 5), h) for a, b, h in spans.values()})
 
 
 def hinge_gap(edges, bays):

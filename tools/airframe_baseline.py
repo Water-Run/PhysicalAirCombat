@@ -88,6 +88,7 @@ def body_bounds(node, stream):
 
 
 def measure(key, pilot, spec, entry, fits, folder):
+    from tank_bays import swept_edges
     nodes = mesh(folder, key)
     layout = fuel.layout(key, spec, entry)
     # The same circuit can occur on the keel, aft body and both wing roots.
@@ -130,7 +131,7 @@ def measure(key, pilot, spec, entry, fits, folder):
     if min(triangles) <= 0 or (pilot and not cockpit):
         raise ValueError(f"{key}: empty exterior, internal assembly or pilot cockpit")
     return dict(exterior=triangles[0], inside=triangles[1], cockpit=cockpit,
-                leading=fuel.leading_edges(nodes, folder/(key+".bin")), inputs=inputs(key, spec, fits),
+                leading=swept_edges(ROOT, folder, key, spec, nodes), inputs=inputs(key, spec, fits),
                 legs=sorted(part for label, part in labels if label == "gear swing"),
                 missing=sorted(tag for tag, part, *_ in fits if (tag, part) not in labels),
                 tanks=fuel.fingerprint(entry))
@@ -161,7 +162,7 @@ def report(roster_, fleet, fits, tanks, measured):
                   "设备质量归在支承件内，单件质量和安装强度仍需标定。", "",
                   "登记内油与可用上限均为 kg，几何容积为 L。按每箱容积和质量份额计算上限，按供油顺序核算满油至空油的纵向重心行程。"
                   "容积不够的机型仍须复查资料、外形和设备占位。", "",
-                  "前缘间距取同展向范围内，油箱前壁与活动面铰线相距的最小弦长百分比。没有重叠展向或没有活动前缘时留空。", "",
+                  "前缘间距取同展向范围内，油箱前壁与活动面 33 个偏角的包络相距的最小弦长百分比。没有重叠展向或没有活动前缘时留空。", "",
                   "| 机型 | 机身 / 翼 / 中央翼 | 设备 | 前缘间距 | 登记内油 | 几何容积 | 可用上限 | 纵向行程 mm | 未匹配设备 |",
                   "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
     equipment = ["", "## 系统有读数但没有独立安装点的项目", "",

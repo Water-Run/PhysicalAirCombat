@@ -6,7 +6,9 @@ taken. Everything else inside the hull and between the spars can hold a tank.
 
   census  volumes and collisions of the tanks now in use
   fit     propose body cells and wing bays for data/fuel-tanks.json
+  recess  propose changes only to bays entering the swept leading edge
   check   fail when a tank in use leaves the skin or meets something
+  sweep   project moving slat vertices against the forward wall of the wing tanks
 
 The check needs a bake, so it is not part of CTest. tests/test_tank_tables.py
 repeats what the tables alone can show.
@@ -384,8 +386,7 @@ class Airframe:
         # Places where an earlier layout could be seen from outside.
         self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         self.xyz, self.group, shells = load(folder, key)
-        self.edges = fuel_tanks.leading_edges(json.loads((folder/(key+".json")).read_text("utf8"))["nodes"],
-                                             folder/(key+".bin"))
+        self.edges = swept_edges(root, folder, key, spec, json.loads((folder/(key+".json")).read_text("utf8"))["nodes"])
         self.shells = {k: (cast(self.xyz, v), self.xyz[np.unique(v)].min(0), self.xyz[np.unique(v)].max(0))
                        for k, v in shells.items()}
         self.scene = {k: cast(self.xyz, v) for k, v in self.group.items()}
@@ -1137,9 +1138,167 @@ def record(root, rows, keys):
     return int(bool(bad))
 
 
+def deflected(points, ribs, hinge, angles):
+    """skin.gdshader carry() in the unstressed wing frame.
+
+    Leading-edge motion is a shader input. The scene node remains at rest.
+    The hinge tangent changes at the ribs, including its sign on the left.
+    """
+    x = np.clip(abs(points[:, 0]), ribs[0, 0], ribs[-1, 0])
+    j = np.clip(np.searchsorted(ribs[:, 0], x), 1, len(ribs)-1)
+    a, b = ribs[j-1, :4], ribs[j, :4]
+    dr = (b[:, 1:]-a[:, 1:])/(b[:, :1]-a[:, :1])
+    row = a[:, 1:]+dr*(x[:, None]-a[:, :1])
+    pivot = np.column_stack((points[:, 0], row[:, 2], row[:, 1]*hinge+row[:, 0]*(1.-hinge)))
+    side = np.sign(points[:, 0])
+    axis = np.column_stack((np.ones_like(x), side*dr[:, 2], side*(dr[:, 1]*hinge+dr[:, 0]*(1.-hinge))))
+    axis /= np.linalg.norm(axis, axis=1)[:, None]
+    delta = points-pivot
+    parallel = axis*np.sum(axis*delta, axis=1)[:, None]
+    perpendicular, tangent = delta-parallel, np.cross(axis, delta)
+    return pivot+parallel+np.cos(angles[:, None, None])*perpendicular+np.sin(angles[:, None, None])*tangent
+
+
+def panel_mesh(blocks):
+    """Weld duplicated shading vertices, retaining the baked triangle indices."""
+    offsets = np.cumsum([0]+[len(v) for v, _ in blocks])
+    faces = np.concatenate([indices+start for (_, indices), start in zip(blocks, offsets)])
+    points, ids = np.unique(np.concatenate([v for v, _ in blocks]), axis=0, return_inverse=True)
+    faces = ids.ravel()[faces]
+    pairs = np.concatenate([faces[:, [i, (i+1) % 3]] for i in range(3)])
+    return points, faces, np.unique(np.sort(pairs, axis=1), axis=0)
+
+
+def piercings(points, pairs, target):
+    from crossing import EDGE, pierce
+    start, end = points[pairs[:, 0]], points[pairs[:, 1]]
+    rays = end-start
+    valid = np.linalg.norm(rays, axis=1) > EDGE
+    return len(pierce(target, start[valid], rays[valid])[0])
+
+
+def wing_meshes(mesh, nodes):
+    points = {i: [] for i, n in enumerate(nodes) if n["name"] == "leading edge"}
+    walls = []
+    with mesh.open("rb") as stream:
+        for node in nodes:
+            if "mesh" not in node:
+                continue
+            i = node["parent"]
+            while i >= 0 and i not in points and not re.match(r"^tank[123] bay( outer)?$", nodes[i]["name"]):
+                i = nodes[i]["parent"]
+            if i < 0 or node["part"] not in (3, 4, 5, 6):
+                continue
+            offset, count, start, size = node["mesh"]
+            stream.seek(offset)
+            v = np.frombuffer(stream.read(count*44), "<f4").reshape(count, 11)[:, :3]
+            stream.seek(start)
+            triangles = np.frombuffer(stream.read(size*4), "<u4").reshape(-1, 3)
+            rest = np.asarray(node["absolute"]).reshape(4, 3)
+            group = points[i] if i in points else walls
+            group.append((v@rest[:3]+rest[3], triangles))
+    return points, walls
+
+
+def slat_angles(root, key):
+    import csv
+    with (root/"data/traits/surfaces.csv").open(encoding="utf8") as source:
+        full = next(float(r["value"]) for r in csv.DictReader(source)
+                    if (r["aircraft"], r["system"], r["item"]) == (key, "slat", "full_deflection"))
+    return np.linspace(0., -math.radians(full), 33)
+
+
+def swept_edges(root, folder, key, spec, nodes):
+    """Conservative span and rearmost chord coordinate of each moving panel.
+    The two wings must clear the same mirrored tank. Include the hinge itself.
+    """
+    panels, _ = wing_meshes(folder/(key+".bin"), nodes)
+    if not panels:
+        return []
+    ribs = np.asarray(spec["plan"]["ribs"])
+    angles = slat_angles(root, key)
+    spans = set()
+    for i, blocks in panels.items():
+        if not blocks:
+            raise ValueError(f"{key}: empty moving leading edge {i}")
+        hinge = nodes[i]["props"]["hinge"]
+        points = np.unique(np.concatenate([v for v, _ in blocks]), axis=0)
+        moved = deflected(points, ribs, hinge, angles)
+        x = abs(moved[:, :, 0])
+        lead = np.interp(x, ribs[:, 0], ribs[:, 1])
+        chord = np.interp(x, ribs[:, 0], ribs[:, 2])-lead
+        rear = max(hinge, float(np.max((moved[:, :, 2]-lead)/chord)))
+        spans.add((round(float(x.min()), 6), round(float(x.max()), 6), round(rear, 6)))
+    return sorted(spans)
+
+
+def leading_sweep(root, folder, key, spec, layout):
+    """Check the fitted volume and the actual meshes in both directions.
+    Projection alone cannot establish contact between parts at different heights.
+    """
+    from crossing import make_scene, sample_rows, validate_samples
+    mesh = folder/(key+".bin")
+    model = folder/(key+".json")
+    track = root/f"build/pictures/motion/{key}-articulation.jsonl"
+    scene = root/f"native/generated/{key}.scn"
+    if track.stat().st_mtime_ns < max(f.stat().st_mtime_ns for f in (mesh, model, scene)):
+        raise ValueError(f"{key}: repeat the articulation sweep")
+    nodes = json.loads(model.read_text("utf8"))["nodes"]
+    with track.open(encoding="utf8") as stream:
+        samples = sample_rows(stream)
+    movers = validate_samples(nodes, samples, False)
+    points, walls = wing_meshes(mesh, nodes)
+    if not walls:
+        raise ValueError(f"{key}: no baked wing tanks")
+    wall, faces, edges = panel_mesh(walls)
+    target = make_scene(wall, faces)
+    forward = reverse = 0
+    angles = slat_angles(root, key)
+    best, poses, hits = (math.inf, -1, -1, 0.), 0, 0
+    ribs = np.asarray(spec["plan"]["ribs"])
+    for i, blocks in points.items():
+        if i not in movers or not blocks:
+            raise ValueError(f"{key}: missing moving surface {i}")
+        base = np.asarray(nodes[i]["absolute"]).reshape(4, 3)
+        xyz, triangles, segments = panel_mesh(blocks)
+        local = (xyz-base[3])@np.linalg.inv(base[:3])
+        transforms = {tuple(s["matrices"][str(i)]): k for k, s in enumerate(samples)}
+        poses += len(transforms)
+        for values, k in transforms.items():
+            mat = np.asarray(values).reshape(4, 3)
+            moved = deflected(local@mat[:3]+mat[3], ribs, nodes[i]["props"]["hinge"], angles)
+            for panel in moved:
+                forward += piercings(panel, segments, target)
+                reverse += piercings(wall, edges, make_scene(panel, triangles))
+            x, y, z = np.moveaxis(moved, 2, 0)
+            x = abs(x)
+            lead = np.interp(x, ribs[:, 0], ribs[:, 1])
+            chord = np.interp(x, ribs[:, 0], ribs[:, 2])-lead
+            for bay in layout["wing"]+layout["root"]:
+                span = (x >= bay["inner_m"]) & (x <= bay["outer_m"])
+                if not span.any():
+                    continue
+                gap = np.where(span, lead+bay["front"]*chord-z, math.inf)
+                j, v = np.unravel_index(gap.argmin(), gap.shape)
+                best = min(best, (float(gap[j, v]), i, k, math.degrees(angles[j])))
+                inside = (gap < 0.) & (z < lead+bay["back"]*chord)
+                if inside.any():
+                    u = (z[inside]-lead[inside])/chord[inside]
+                    h = np.interp(x[inside], ribs[:, 0], ribs[:, 3])
+                    depth = np.interp(x[inside], ribs[:, 0], ribs[:, 4])
+                    scale = bay["depth_fraction"]/fuel_tanks.fullness(bay["front"], bay["back"])
+                    hits += int(np.count_nonzero(abs(y[inside]-h) <= .5*depth*scale*fuel_tanks.profile(u)))
+    if not math.isfinite(best[0]):
+        raise ValueError(f"{key}: no leading-edge samples over a wing or root tank")
+    print(f"{key}: {len(samples)} frames, {poses} panel transforms x {len(angles)} angles, "
+          f"minimum projection {best[0]*1000:.2f} mm, node {best[1]}, sample {best[2]}, "
+          f"angle {best[3]:.2f} deg, vertices inside {hits}, edge crossings {forward}/{reverse}")
+    return hits+forward+reverse
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=("census", "survey", "fit", "adopt", "check"))
+    parser.add_argument("action", choices=("census", "survey", "fit", "recess", "adopt", "check", "sweep"))
     parser.add_argument("models", nargs="*")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--out", type=Path)
@@ -1147,6 +1306,37 @@ def main(argv=None):
     folder = args.root/"local/bake"
     fleet, _ = rows_of(args.root)
     keys = args.models or list(fleet)
+    if args.action == "recess":
+        if not args.models or not args.out:
+            parser.error("recess needs baked aircraft names and --out FOLDER")
+        table = fuel_tanks.table(args.root/"data")
+        proposals = {}
+        for key in keys:
+            entry = table[key]
+            nodes = json.loads((folder/(key+".json")).read_text("utf8"))["nodes"]
+            edges = swept_edges(args.root, folder, key, fleet[key], nodes)
+            proposal = {k: v for k, v in entry.items() if k in ("share", "wing", "root", "cells")}
+            for kind in ("wing", "root"):
+                if kind in entry:
+                    proposal[kind] = [fuel_tanks.clear_hinges(edges, b) for b in entry[kind]]
+            if any(v != entry[k] for k, v in proposal.items()):
+                layout = fuel_tanks.layout(key, fleet[key], dict(entry, **proposal))
+                if fuel_tanks.usable_kg(fleet[key], layout) < fleet[key]["fuel_capacity_kg"]:
+                    raise ValueError(f"{key}: recess would reduce usable fuel; refit the wing")
+                proposals[key] = proposal
+        args.out.mkdir(parents=True, exist_ok=True)
+        if any(args.out.glob("*.json")):
+            parser.error("use a new proposal folder to avoid mixing two fits")
+        for key, proposal in proposals.items():
+            (args.out/(key+".json")).write_text(json.dumps({key: proposal}), "utf8")
+        print("proposed changes:", ", ".join(proposals) or "none")
+        return 0
+    if args.action == "sweep":
+        if not args.models:
+            parser.error("name the aircraft with fresh articulation recordings")
+        tanks = fuel_tanks.table(args.root/"data")
+        hits = [leading_sweep(args.root, folder, k, fleet[k], fuel_tanks.layout(k, fleet[k], tanks[k])) for k in keys]
+        return int(any(hits))
     if args.action == "survey":
         survey(args.root, folder, keys)
         return 0

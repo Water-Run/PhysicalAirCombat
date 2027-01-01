@@ -9,14 +9,14 @@
   "F-5E": {"tanks": "72f29b85c73ad46a", "seen": 0, "faults": {}},
   "F-CK-1A": {"tanks": "ef38540a1d16ac6e", "seen": 0, "faults": {}},
   "H-6N": {"tanks": "337ed8e882465989", "seen": 0, "faults": {}},
-  "J-10A": {"tanks": "89075716fa51bd6b", "seen": 0, "faults": {}},
+  "J-10A": {"tanks": "866926e862007072", "seen": 0, "faults": {}},
   "J-12": {"tanks": "43b83a3b365574cb", "seen": 0, "faults": {}},
   "J-7G": {"tanks": "39723b360ba0cc14", "seen": 0, "faults": {}},
   "J-8I": {"tanks": "884d9555889a284c", "seen": 0, "faults": {"well": 0.014}},
   "Lightning-F6": {"tanks": "565b6443e1bad3fe", "seen": 0, "faults": {}},
   "MiG-29A": {"tanks": "ff90ba68037bc7fd", "seen": 0, "faults": {}},
-  "Mirage-2000-5": {"tanks": "90c592a57cf88138", "seen": 0, "faults": {"well": 0.003}},
+  "Mirage-2000-5": {"tanks": "7f52da74accd3047", "seen": 0, "faults": {}},
   "Su-15TM": {"tanks": "2820fe5cb7b92ff1", "seen": 0, "faults": {}},
-  "Trident-1E": {"tanks": "503b98054ed107f9", "seen": 0, "faults": {}},
-  "Tu-154": {"tanks": "6cedb4c6bc326f5f", "seen": 0, "faults": {"well": 0.003, "cabin": 0.007}}
+  "Trident-1E": {"tanks": "e6511c01426bae43", "seen": 0, "faults": {}},
+  "Tu-154": {"tanks": "d523438a3705f701", "seen": 0, "faults": {"well": 0.003, "cabin": 0.007}}
 }
