@@ -18,12 +18,16 @@ static func description(code:String)->Dictionary:
         entries.merge(preload("res://component_photos.gd").DATA)
     return entries.get(code,{})
 
-static func texture(code:String)->Texture2D:
+static func available(code:String)->bool:
     var data:=description(code)
     var path:String=data.get("path","")
-    if not (path.begins_with("res://reference_aircraft/") or path.begins_with("res://reference_components/")) or not ResourceLoader.exists(path):return null
-    if str(data.get("credit","")).is_empty() or str(data.get("license","")).is_empty():return null
-    return load(path) as Texture2D
+    return (path.begins_with("res://reference_aircraft/") or path.begins_with("res://reference_components/")) \
+        and not str(data.get("credit","")).is_empty() and not str(data.get("license","")).is_empty() \
+        and str(data.get("source","")).begins_with("https://") and str(data.get("license_url","")).begins_with("https://") \
+        and ResourceLoader.exists(path)
+
+static func texture(code:String)->Texture2D:
+    return load(description(code).path) as Texture2D if available(code) else null
 
 static func caption(code:String)->String:
     var data:=description(code)
@@ -37,6 +41,16 @@ static func caption(code:String)->String:
 
 static func unavailable()->String:
     return BOOK.words("暂无可用实拍，图为模拟机型俯视轮廓。","暫無可用實拍，圖為模擬機型俯視輪廓。","No photograph available. Simulator plan view.")
+
+static func legend(number:int,description_text:String)->String:
+    return BOOK.words("图 %d","圖 %d","Fig. %d")%number+"    "+description_text
+
+static func number(sheet:Control,code:String)->int:
+    var figures:Dictionary=sheet.get_meta("figures",{})
+    if not figures.has(code):
+        figures[code]=figures.size()+1
+        sheet.set_meta("figures",figures)
+    return figures[code]
 
 static func credit(code:String)->String:
     var data:=description(code)
@@ -86,7 +100,7 @@ static func draw(sheet:Control,code:String,x:float,y:float,w:float,max_h:float,h
             button.flat=true
             button.tooltip_text=BOOK.words("打开条目","開啟條目","Read entry") if ident=="Cover" else BOOK.words(
                 "放大照片","放大照片","Enlarge photograph")
-            button.accessibility_name=button.tooltip_text
+            button.accessibility_name=button.tooltip_text+" · "+caption(code)
             button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
             for state in ["normal","hover","pressed"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
             button.pressed.connect(action)
@@ -98,7 +112,7 @@ static func draw(sheet:Control,code:String,x:float,y:float,w:float,max_h:float,h
             icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             C.place(tint,icon,6.,6.,20.,20.)
     y+=h+10.
-    var line:=caption(code) if tex!=null else unavailable()
+    var line:=legend(number(sheet,code),caption(code) if tex!=null else unavailable())
     y=BOOK.paragraph(sheet,line,x,y,w,15,C.INK,heights)
     heights.back().name=ident+"Caption"
     if tex!=null:
@@ -117,3 +131,27 @@ static func draw(sheet:Control,code:String,x:float,y:float,w:float,max_h:float,h
             copy.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         y+=36.
     return y+10.
+
+static func viewer(parent:Control,code:String,close:Callable,figure:=1)->Control:
+    var zoom:=Control.new()
+    zoom.name="Photograph"
+    C.full(parent,zoom)
+    var area:=parent.size
+    var margin:=clampf(area.x*.036,22.,56.)
+    C.divider(zoom,0.,0.,area.x,area.y,BOOK.paper())
+    var back:=C.button(zoom,BOOK.words("返回正文","返回正文","Back to article"),margin,5.,184.,42.,close,
+        "secondary","arrow--left",16)
+    back.name="ClosePhoto"
+    back.grab_focus()
+    var reader:=ScrollContainer.new()
+    reader.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    C.place(zoom,reader,margin,56.,area.x-margin-4.,area.y-60.)
+    var body:=Control.new()
+    var figures:={}
+    figures[code]=figure
+    body.set_meta("figures",figures)
+    body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    reader.add_child(body)
+    var captions:Array[Label]=[]
+    body.custom_minimum_size.y=draw(body,code,0.,0.,area.x-2.*margin,maxf(area.y-199.,240.),captions,Callable(),"Full")
+    return zoom

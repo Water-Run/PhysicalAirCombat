@@ -334,7 +334,9 @@ func _apply(i:int)->void:
         # independent of either the selected model or its damage state.
         var approach:Array={
             3:[-66.,9.,.3,.28],4:[119.,-8.,-1.2,.6],5:[-38.,14.,1.6,.85],
-            6:[-79.,4.,-.35,.55],12:[157.,6.,3.8,.1],13:[-61.,-18.,1.2,6.4],
+            # The run-in already measures free fall. An extra .55 m
+            # vertical bias clears the F-20. Keep that as a miss control.
+            6:[-79.,4.,-.35,0.],12:[157.,6.,3.8,.1],13:[-61.,-18.,1.2,6.4],
             14:[55.,26.,2.5,1.8],15:[-128.,-11.,4.2,.9],
             16:[108.,-3.,.45,.7],45:[68.,-6.,.52,.58]}[i]
         draft.testAzimuth=approach[0]

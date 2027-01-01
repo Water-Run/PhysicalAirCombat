@@ -5,6 +5,83 @@ extends RefCounted
 ## Reading sources and photo licences are listed in docs/component-photographs.md.
 const SCRIPT=preload("res://zh_script.gd")
 const ITEMS:={
+    "store-17":[
+        ["鹰式把机腹中线与左右翼下分别留给可拆卸油箱。同一只箱体装在中线时离滚转轴较近，移到翼下后，质量不变，滚转惯量却会增加。","The Eagle has a centreline station and two underwing positions. Moving the same mass out to the wing increases its contribution to roll inertia."],
+        ["机身外的燃油","Fuel outside the fuselage"],
+        ["F‑15C 增加过机内储油量。这里展示的 610 美制加仑级可拆卸油箱与贴在机身侧面的保形油箱有各自的挂装结构，不能把两者的容积相加后当作机内油量。","The C gained internal fuel. The detachable 610 US gallon tank is distinct from tanks conforming to the fuselage sides. Neither capacity belongs in the internal fuel figure."],
+        ["单位与质量","Units and mass"],
+        ["美制加仑是容积单位，一美制加仑约合 3.785 L。模拟器按外油表给出可用燃油质量，空箱质量另列。","A US gallon is about 3.785 litres. The simulated fuel table gives usable fuel in mass units and lists dry mass separately."],
+        "PhysicalAirCombat · F-15C / 610 US gal"],
+    "store-18":[
+        ["早期 9.12 的两台发动机分开布置。机腹中线留下的长槽可以容纳一只副油箱，翼下导轨仍有自己的空间。","The separated engines of the early 9.12 leave a long channel for one tank beneath the fuselage. The wing rails occupy separate space."],
+        ["早期单座型的边界","The early single-seater"],
+        ["米格‑29 后续改型调整过机背容积和外挂配置。这里按 9.12 的中线装配记录 1500 L 级油箱，不把后续机型的翼下装法计入早期批次。","Later MiG-29s changed dorsal volume and external fits. The 1,500-litre class centre tank follows the 9.12 installation. Later underwing arrangements belong to their own variants."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · MiG-29A / 1500 L"],
+    "store-19":[
+        ["虎鲨的机腹和翼下都曾考虑增程油箱。模拟器把 275 美制加仑级油箱设在中线与一对翼下位置，左右两只的燃油质量分别计入机翼。","The proposed Tigershark fits included fuselage and wing tanks. The simulator lists a centre station and two wing positions for this size, accounting separately for fuel on either wing."],
+        ["没有量产的配置","A prototype fit"],
+        ["1984 年的机型资料记录了研制阶段的外挂设想。F‑20 没有形成量产服役机队，展台上的可选组合用于比较挂装与质量分布，不能据此还原某一次试飞。","The 1984 aircraft survey records proposals during development. The F-20 never entered squadron service. Available fits illustrate load distribution without documenting a particular test flight."],
+        ["单位与质量","Units and mass"],
+        ["美制加仑是容积单位，一美制加仑约合 3.785 L。模拟器按外油表给出可用燃油质量，空箱质量另列。","A US gallon is about 3.785 litres. The simulated fuel table gives usable fuel in mass units and lists dry mass separately."],
+        "PhysicalAirCombat · F-20 / 275 US gal"],
+    "store-20":[
+        ["F‑5A 的两台 J85、进气道和起落架都要占据小机身里的空间。可拆油箱把部分储油容积移到机外，换来额外的箱体重量和空气阻力。","The F-5A’s two J85s, ducts and landing gear share a small fuselage. Detachable tanks move some fuel outside at the cost of tank mass and drag."],
+        ["翼尖和翼下要分开看","Tiptanks and underwing tanks"],
+        ["自由战士的照片中也能见到翼尖油箱。这里登记的是机腹及内侧翼下使用的 150 美制加仑级配置，翼尖外形不能证明翼下箱的容量。","Freedom Fighter photographs may also show tiptanks. This entry covers the 150 US gallon class belly and inboard wing fit. A tiptank photograph cannot establish the volume of an underwing tank."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · F-5A / 150 US gal"],
+    "store-21":[
+        ["中线油箱占用机腹站位，两侧翼下位置仍能按装配表分别使用。与两只 480 L 翼箱相比，单只 720 L 油箱的燃油集中在更接近机身纵轴的位置。","One centre tank leaves wing positions available under the fit table. Its fuel lies closer to the roll axis than fuel in a pair of 480-litre wing tanks."],
+        ["双三角翼之后","After the double delta"],
+        ["歼‑7G 沿用 E 型的双三角翼。识别照片中的油箱时，应分清机腹和翼下位置。出口机的装配记录只能作为同系列对照，本页容量按模拟配置登记。","The G retained the double delta of the E. Centre and wing tanks need to be distinguished in photographs. Export aircraft provide family context. Capacity follows the simulator fit."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · J-7G / 720 L"],
+    "store-22":[
+        ["一只翼箱标称 480 L，左右各一只合计 960 L。与中线 720 L 箱相比，两只箱的容积大了三分之一，空箱结构也要计算两次。","Two nominal 480-litre tanks provide 960 litres together. That is one third more volume than the 720-litre centre tank, with two empty shells to carry."],
+        ["内侧挂点的取舍","The inboard stations"],
+        ["G 型的翼下位置还要容纳其他外挂。机翼上的支承点和可用空间有限，换成油箱后，同一位置的其他配置就无法同时保留。","The G also carries other stores under its wings. Available structure and space limit the combinations. Fitting a tank occupies a station that another store would otherwise use."],
+        ["单位与质量","Units and mass"],
+        ["美制加仑是容积单位，一美制加仑约合 3.785 L。模拟器按外油表给出可用燃油质量，空箱质量另列。","A US gallon is about 3.785 litres. The simulated fuel table gives usable fuel in mass units and lists dry mass separately."],
+        "PhysicalAirCombat · J-7G / 480 L"],
+    "store-23":[
+        ["南航航空航天馆的机型记录列出两只 400 L 副油箱。对于轻小的歼‑12，两侧机翼除了支承箱体，还要承受随油量改变的载荷。","The NUAA museum lists two 400-litre tanks. Each wing of the small J-12 supports both the shell and a fuel load that changes with time."],
+        ["容量和重量","Capacity and mass"],
+        ["800 L 是两箱合计的标称容积。燃油质量还取决于密度与充填量，空箱则保留结构质量。项目依据原型机资料建模，没有可供统计的部队常用方案。","The pair has a nominal volume of 800 litres. Fuel mass also depends on density and fill. The empty shells still have mass. The historical record concerns prototypes rather than a service fleet."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · J-12 / 400 L"],
+    "store-24":[
+        ["歼‑10A 的进气口位于机腹前段，前轮舱、机腹挂点和主轮也要分享机身下方的空间。中线箱的长度和直径因此受限。","The ventral intake, nose wheel bay, belly station and main gear all need room beneath the J-10A. They limit the length and diameter available to a centre tank."],
+        ["两种拟合容量","Two estimated sizes"],
+        ["项目分别按 800 L 中线箱和 1600 L 翼箱建模。早期与后续改型的照片可帮助识别位置，公开资料对容量有不同记载，尚未找到同一批次的容量证明。","The simulator models an 800-litre centre tank and 1,600-litre wing tanks. Photographs help establish position. Published capacities vary and a batch-specific record remains unconfirmed."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · J-10A / 800 L"],
+    "store-25":[
+        ["按当前配置，每只翼箱的标称容积是机腹箱的两倍。油箱离翼根有一段距离，机翼承受的弯矩随载荷和力臂变化。把两箱的燃油都算在机身中心，会遗漏这种差别。","Each wing tank has twice the modelled volume of the centre tank. Loads act at a distance from the wing root. Placing all that mass on the fuselage centreline would lose the corresponding bending moment."],
+        ["从照片到容量","What a photograph establishes"],
+        ["照片能说明相对长度、挂架位置和轮舱间隙。内部隔板与可用油量通常看不到，1600 L 保留为歼‑10A 的模拟拟合值。","Relative length, pylon position and wheel-well clearance are visible. Internal partitions and usable fuel usually are not. The 1,600-litre figure remains a J-10A simulation estimate."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · J-10A / 1600 L"],
+    "store-27":[
+        ["早期歼‑8 的机头进气道和并置双发占去大量机内空间。中线箱位于两侧主轮舱之间，翼下位置另行登记。","Nose ducts and two engines occupy much of the early J-8 fuselage. The single centre tank lies between the main gear bays, separate from the underwing stations."],
+        ["早期批次的照片","An early photographic record"],
+        ["1985 年的机型介绍和 72063 号侧照可用来辨认早期机体。该照片无法提供油箱内腔的直接测量，本页的 800 L 和空箱质量均是拟合。","A 1985 aircraft survey and a side view of aircraft 72063 help identify the early airframe. The photograph cannot measure internal volume. Both 800 litres and the dry mass are estimates."],
+        ["剩油与空箱","Fuel and dry mass"],
+        ["模拟器按装配表计算剩余外油与箱体的合计质量。燃油用尽后，箱体仍产生阻力，直至油箱离架。","The simulation accounts for remaining fuel and the shell together. An empty tank still adds drag as long as it stays attached."],
+        "PhysicalAirCombat · J-8I / 800 L"],
+    "store-28":[
+        ["经国号把两只副油箱分配到左右内侧翼下。两台发动机之间的前后挂点另有用途。正面能看出油箱离机身多远，侧面则能看清它与主起落架的高度关系。","The IDF carries its pair of tanks on the inboard wing stations. The tandem positions between the engines remain distinct. A front view shows lateral spacing and a side view shows clearance relative to the main gear."],
+        ["同名容量的不同油箱","Equal capacities, different tanks"],
+        ["经国号和虎鲨的条目都出现 275 美制加仑。这个数字说明容积等级，不能证明两者共用挂耳、管接头或箱体。装机关系仍按各机型分别查阅。","Both IDF and Tigershark records mention 275 US gallons. Equal nominal volume does not establish common lugs, connectors or shells. The installations have separate fit records."],
+        ["单位与质量","Units and mass"],
+        ["美制加仑是容积单位，一美制加仑约合 3.785 L。模拟器按外油表给出可用燃油质量，空箱质量另列。","A US gallon is about 3.785 litres. The simulated fuel table gives usable fuel in mass units and lists dry mass separately."],
+        "PhysicalAirCombat · F-CK-1A / 275 US gal"],
     "engine-RD-33":[
         ["RD‑33 是克里莫夫为米格‑29 研制的小涵道比加力涡扇。两台发动机分置于宽阔机身下方，机腹中央留下明显的凹槽。发动机外侧的整流罩、机翼根部和进气道一起形成机身的承力与升力结构。","Klimov developed the low-bypass, afterburning RD-33 for the MiG-29. Its two engines sit well apart under a broad lifting body. The conspicuous channel between them is a consequence of the whole aircraft layout, from the intakes to the tail."],
         ["一架新飞机的动力","Power for a new fighter"],
@@ -20,7 +97,7 @@ const ITEMS:={
         ["1982 年，虎鲨原型机开始试飞。飞机最终没有批量生产，‑100 这条分支因而与少数几架原型机紧密相连。F404 的其他型号则继续在作战飞机和高级教练机上使用。","Flight trials of the Tigershark began in 1982. The aircraft never entered production, so the -100 remained closely associated with a handful of prototypes. Other members of the F404 family found long careers in fighters and advanced trainers."],
         "GE Aerospace · F404"],
     "engine-F100-PW-220":[
-        ["F100 是普惠为新一代战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型广为人知的一项改进是数字电子控制，它改变了发动机如何响应飞行员的油门动作。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
+        ["F100 是普惠为美国空军战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型引入数字电子控制，协调油门改变时的供油量和喷口面积。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
         ["机体与发动机并行研制","Developing the Eagle and its engine"],
         ["早期 F‑15 采用 F100‑PW‑100。在试飞和服役中，发动机需要经历从低功率到高推力的反复变化。如何让不同转速的压气机平稳过渡，与最大推力同样影响实际使用。","Early Eagles used the F100-PW-100. Repeated changes between low and high power in trials and service highlighted the importance of smooth transitions between operating points as well as peak thrust."],
         ["电子控制进入机队","Digital control enters service"],
@@ -34,10 +111,10 @@ const ITEMS:={
         ["教练机每天有大量起落和功率变化。随着 T‑38 的使用年限延长，J85 持续接受维修和翻修。早期 F‑5A 的 ‑13 型和后期 F‑5E 的动力来自同一家族，但对应不同的飞机改型。","Training brings frequent takeoffs, landings and changes in power. The long life of the T-38 sustained overhaul work on the J85. The -13 on the early F-5A and the later engines on the F-5E represent different stages of the same family."],
         "GE Aerospace · J85"],
     "engine-CFM56-7B26":[
-        ["CFM56‑7B26 是波音 737 新一代系列使用的高涵道比涡扇之一。它的大风扇需要足够的离地间隙，发动机附件因此更多地布置在侧面。短舱下缘略平，是 737 机翼高度和发动机直径共同留下的特征。","The CFM56-7B26 is a high-bypass turbofan offered on the Boeing 737 Next Generation. Limited ground clearance led to accessories being positioned towards the sides. The slightly flattened underside reflects the relationship between wing height and fan diameter."],
+        ["CFM56‑7B26 是波音在 20 世纪 90 年代推出的“新一代 737”（NG）系列所用的高涵道比涡扇之一。它的大风扇需要足够的离地间隙，发动机附件因此更多地布置在侧面。短舱下缘略平，是 737 机翼高度和发动机直径共同留下的特征。","The CFM56-7B26 is a high-bypass turbofan for the family Boeing marketed in the 1990s as the Next-Generation 737 (NG). Limited ground clearance led to accessories being positioned towards the sides. The slightly flattened underside reflects the relationship between wing height and fan diameter."],
         ["保留低机身","Keeping a low fuselage"],
         ["早期 737 的机身接近地面，有利于在地面设施简单的机场装卸行李。换装直径更大的 CFM56 后，设计人员把发动机向机翼前方移动，并重新安排短舱内部空间。","The original 737 sat low to ease ground handling at airports with limited equipment. The larger CFM56 family brought a more forward engine position and a rearrangement of equipment within the nacelle."],
-        ["新一代 737","The Next Generation"],
+        ["737 NG 的动力","Power for the 737 NG"],
         ["1997 年，737‑800 开始试飞，随后在 1998 年交付首家用户。‑7B 系列配合新机翼进入航线，航空公司按飞机的重量和使用需求选用不同推力等级。‑7B26 就是其中一种。","The 737-800 began flight tests in 1997 and reached its first operator in 1998. The -7B family entered service with the new wing. Airlines chose between thrust ratings according to aircraft weight and route needs, including the -7B26."],
         "CFM International · 737NG"],
     "engine-CFM56-5C4":[
@@ -78,7 +155,7 @@ const ITEMS:={
     "engine-M53P2":[
         ["M53‑P2 是幻影 2000 后期型号采用的单轴加力涡扇。压气机和涡轮共用一条主轴，低压和高压部分之间没有两套独立的转速。机身两侧的进气道在发动机前汇合，整架飞机依靠这一台发动机提供推力。","The M53-P2 is the single-spool afterburning turbofan used in later Mirage 2000s. Compressor and turbine stages share a main shaft, so there are no independent low- and high-pressure spool speeds. Both side intakes feed this one engine."],
         ["从阿塔到 M53","After the Atar"],
-        ["早期幻影战斗机以阿塔涡喷为主。斯奈克玛为下一代高速飞机研制 M53 时引入了外涵气流，仍保留相对简洁的单轴构造。幻影 2000 的研制为这台发动机提供了长期的装机平台。","Earlier Mirages largely used Atar turbojets. With the M53, Snecma introduced a bypass stream while retaining a relatively simple single-spool design. The Mirage 2000 became its long-term home."],
+        ["早期幻影战斗机以阿塔涡喷为主。斯奈克玛为幻影 2000 研制 M53 时增加了外涵气流，仍保留单轴构造。幻影 2000 的研制为这台发动机提供了长期的装机平台。","Earlier Mirages largely used Atar turbojets. With the M53, Snecma introduced a bypass stream while retaining a relatively simple single-spool design. The Mirage 2000 became its long-term home."],
         ["改型与装机","Variants in service"],
         ["早期生产的幻影 2000 曾使用 M53‑5，之后发展的 P2 型广泛用于后续批次。幻影 2000‑5 的主要变化集中在座舱和航电，发动机也延续了这条发展路线。","Early production Mirage 2000s used the M53-5. The P2 became widespread on later batches. When the 2000-5 brought extensive cockpit and avionics changes it retained this established engine family."],
         "Safran · M53 / Mirage 2000-5"],
@@ -134,14 +211,14 @@ const ITEMS:={
     "engine-D30KP2":[
         ["D‑30KP‑2 是双转子涡扇，轰‑6 后期改型采用这一动力家族。两台发动机位于翼根附近，进气口的尺寸和机翼与机身相接处的外形都受到发动机直径影响。","The D-30KP-2 is a two-spool turbofan from the family used on later H-6 variants. The engines lie close to the wing roots, where engine diameter influences the size of each intake and the wing-to-fuselage junction."],
         ["运输机上的起点","Transport origins"],
-        ["D‑30 系列有多个民航和运输用途的分支。KP 型广为人知的装机对象是四发的伊尔‑76 运输机，发动机装在翼下吊舱内。它与三发图‑154M 使用的 KU‑154 分支有共同的家族渊源。","The D-30 family has several airline and transport branches. The KP became familiar in four underwing pods on the Il-76 transport. It shares its ancestry with the KU-154 branch installed on the Tu-154M."],
+        ["D‑30 系列有多个民航和运输用途的分支。伊尔‑76 运输机把四台 KP 型发动机分别装在翼下吊舱内。它与三发图‑154M 使用的 KU‑154 分支有共同的家族渊源。","The D-30 family has several airline and transport branches. The KP became familiar in four underwing pods on the Il-76 transport. It shares its ancestry with the KU-154 branch installed on the Tu-154M."],
         ["翼根内的涡扇","Turbofans in the wing roots"],
         ["早期轰‑6 使用涡喷，后期型号的换发涉及进气口、发动机舱和机体系统。公开资料能支持动力家族和外部布局的判断，具体批次的控制规律和附件配置仍有不确定性。","Early H-6s used turbojets. The later change affected inlets, engine bays and airframe systems. Public evidence identifies the engine family and general arrangement more clearly than the controls and accessories fitted to any one production batch."],
         "ОДК · Д-30КП / 航空工业公开资料"],
     "store-10":[
         ["AIM‑9B 是早期量产的“响尾蛇”。它把红外探测装置装在小直径弹体前端，成为许多国家最先接触的空对空导弹之一。此后几十年，不同改型继续沿用 AIM‑9 的家族编号。","The AIM-9B was an early production Sidewinder. Its compact infrared seeker made it one of the first air-to-air missiles encountered by many air forces. The AIM-9 designation survived through decades of subsequent variants."],
         ["来自海军试验场","Origins in naval research"],
-        ["响尾蛇项目起源于美国海军在加州中国湖开展的研究。早期型号在 20 世纪 50 年代进入使用，之后美国空军也采用了这一系列。到美军统一编号时，AIM‑9 成为沿用至今的家族名称。","The Sidewinder originated in US Navy research at China Lake, California. Early versions entered service in the 1950s and were also adopted by the US Air Force. A unified designation system gave the family its familiar AIM-9 name."],
+        ["响尾蛇项目起源于美国海军在加州中国湖开展的研究。早期型号在 20 世纪 50 年代进入使用，之后美国空军也采用了这一系列。美军统一装备编号后，这个系列采用 AIM‑9 编号。","The Sidewinder originated in US Navy research at China Lake, California. Early versions entered service in the 1950s and were also adopted by the US Air Force. A unified designation system gave the family its familiar AIM-9 name."],
         ["1958 年的台海","The Taiwan Strait in 1958"],
         ["早期响尾蛇在 1958 年的台海空战中受到关注。史密森学会对苏联 K‑13 的馆藏说明也追溯到这一时期，这段交集把两种不同编号的展品联系起来。","Early Sidewinders drew attention in the Taiwan Strait in 1958. The Smithsonian traces the history of the Soviet K-13 to the same events, linking two museum exhibits with very different designations."],
         "National Museum of the USAF · AIM-9 / Smithsonian NASM A19930363000"],
@@ -157,7 +234,7 @@ const ITEMS:={
         ["早期型号的引进与生产","Introduction and production"],
         ["20 世纪 60 年代，中国开始建立配套的设计、生产和试验体系。霹雳‑2 见证了从引进型号到组织国内批量生产的过程，也成为后来若干改型的起点。","During the 1960s China built up a domestic system for design, production and trials. The PL-2 illustrates the transition from an imported type to domestic series production and later variants."],
         ["一个名称，多种批次","One name, several versions"],
-        ["霹雳‑2 这个名称有时泛指整个系列，馆藏记录则可能只对应某一批次。后来的霹雳‑5 等型号在新一代飞机上逐渐接替了早期产品的角色。","The PL-2 name can refer to the whole family, while a museum record may describe one particular production version. Later types such as the PL-5 gradually took over the role on newer aircraft."],
+        ["霹雳‑2 这个名称有时泛指整个系列，馆藏记录则可能只对应某一批次。后来的霹雳‑5 等型号在后续机型上逐渐接替了早期产品的角色。","The PL-2 name can refer to the whole family, while a museum record may describe one particular production version. Later types such as the PL-5 gradually took over the role on newer aircraft."],
         "北京航空航天博物馆 · 霹雳-2"],
     "store-13":[
         ["霹雳‑5E 是霹雳‑5 家族的后期红外改型。这个家族经历了较长的研制和改进过程，相关资料跨越了从早期歼击机到后期出口型飞机的多个年代。","The PL-5E is a later infrared variant of the PL-5 family. Its long development history spans several generations of Chinese fighters and aircraft developed for export."],
@@ -195,9 +272,9 @@ const ITEMS:={
         ["从米格‑21 后期型到米格‑29 的早期服役资料中，都能找到这一家族。后来 R‑73 逐步普及，R‑60M 仍在部分机队和博物馆的馆藏中保留下来。","The family appears in records ranging from late MiG-21s to early MiG-29 service. As the R-73 became more common, the R-60M remained in some fleets and in museum collections."],
         "VHÚ Praha · 航空馆藏 / R-60"],
     "store-5":[
-        ["R‑73 是苏联在 20 世纪 80 年代投入使用的新一代近距红外导弹，常与米格‑29、苏‑27 一同出现。北约识别代号为 AA‑11 Archer，中文资料也常译作“弓箭手”。","The R-73 was a new Soviet short-range infrared missile of the 1980s, often associated with the MiG-29 and Su-27. NATO assigned it the reporting name AA-11 Archer."],
-        ["与新一代战斗机一起出现","A new fighter generation"],
-        ["R‑73 的发展时期与米格‑29 和苏‑27 的研制相近。新一代战斗机开始更紧密地整合座舱显示、飞行员视线和机载传感器。它也因此经常出现在这一时期的座舱技术回顾中。","The R-73 was developed during the same broad period as the MiG-29 and Su-27. Cockpit displays, pilot sight lines and aircraft sensors were becoming more closely integrated, a change often discussed in histories of this generation."],
+        ["R‑73 是苏联在 20 世纪 80 年代投入使用的近距红外导弹，常与米格‑29、苏‑27 一同出现。北约识别代号为 AA‑11 Archer，中文资料也常译作“弓箭手”。","The R-73 was a new Soviet short-range infrared missile of the 1980s, often associated with the MiG-29 and Su-27. NATO assigned it the reporting name AA-11 Archer."],
+        ["与米格‑29、苏‑27 同期研制","A new fighter generation"],
+        ["R‑73 的发展时期与米格‑29 和苏‑27 的研制相近。这两型战斗机开始更紧密地整合座舱显示、飞行员视线和机载传感器。它也因此经常出现在这一时期的座舱技术回顾中。","The R-73 was developed during the same broad period as the MiG-29 and Su-27. Cockpit displays, pilot sight lines and aircraft sensors were becoming more closely integrated, a change often discussed in histories of this generation."],
         ["德国统一后的机队","After German reunification"],
         ["德国统一后，原东德空军的米格‑29 与配套装备转入联邦德国空军。两套航空装备体系在同一支空军中并存，留下了较为特殊的飞行与训练记录。","German reunification transferred East German MiG-29s and their associated equipment to the Luftwaffe. The coexistence of two aviation traditions in one air force left a distinctive record of flying and training."],
         "MiG-29 · R-73 / Luftwaffenmuseum"],
@@ -213,7 +290,7 @@ const ITEMS:={
         ["一个系列的不同分支","Variants of one family"],
         ["R‑27 在发展过程中形成雷达和红外等分支，R 型与 T 型是其中两个常见编号。机身中部醒目的翼面让它们看起来很相似，型号后缀则保留了不同设备的线索。","The R-27 programme produced radar and infrared branches, including the familiar R and T. Their prominent mid-body fins give them a family resemblance while the suffix distinguishes their equipment."],
         ["机队与馆藏","Service and preservation"],
-        ["随着新一代苏制战斗机进入各国空军，R‑27 也出现在海外航空展览和博物馆。展出的训练件往往另有标记，展签所列的批次比涂装更能说明身份。","As the new Soviet fighters entered service abroad, the R-27 also appeared at exhibitions and museums. Training examples often carry different markings, making accession records more useful than paint alone for identification."],
+        ["随着米格‑29、苏‑27 等苏制战斗机进入各国空军，R‑27 也出现在海外航空展览和博物馆。展出的训练件往往另有标记，展签所列的批次比涂装更能说明身份。","As the new Soviet fighters entered service abroad, the R-27 also appeared at exhibitions and museums. Training examples often carry different markings, making accession records more useful than paint alone for identification."],
         "R-27R · 航空馆藏与型号资料"],
     "store-15":[
         ["R‑27T 与 R‑27R 属于同一个家族，T 型采用红外探测。它与近距的 R‑60 和 R‑73 出自不同项目，虽然经常在同一架飞机的挂载资料中出现，机体尺寸和研制背景却有明显差别。","The R-27T is the infrared branch of the family that includes the R-27R. It came from a different programme from the R-60 and R-73, despite often appearing in equipment records for the same aircraft."],
@@ -230,7 +307,7 @@ const ITEMS:={
         ["A、B 早期型采用相同的未截尖大弹翼布局，C 系列起改为截尖翼。本模拟器把编码 16 标为 AIM‑120A 参照构型：主图是 AIM‑120A 馆藏照，三维展品却沿用通用训练骨架的拟合尺寸（比公开 3.66 m 弹长略短），质量、战斗部与导引也未按某一实物批次实装。","Early A and B variants share the same unclipped wing planform, whereas the C series introduced clipped fins. The simulator labels store code 16 with the AIM-120A external reference: its main photo is an AIM-120A museum example, while the 3D exhibit still uses fitted dimensions of the shared training skeleton (shorter than the published 3.66 m length). Mass, warhead and guidance are not modelled to a specific production batch."],
         "USAF · AIM-120 AMRAAM"],
     "store-26":[
-        ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等新一代战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
+        ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
         ["航电系统的转变","A changing avionics suite"],
         ["早期国产战斗机的机鼻空间受到进气道约束。后来飞机改用机腹或两侧进气，更大的机鼻容纳了新的雷达和设备。这一变化与中距雷达型装备的发展处于同一时期。","In many early Chinese fighters the nose intake limited space for equipment. Side or ventral inlets freed the nose for new radar and electronics during the development of medium-range radar weapons."],
         ["2018 年 · 珠海","Zhuhai in 2018"],
@@ -258,7 +335,7 @@ const ITEMS:={
         ["有些公开资料写作 AIM‑9P‑4，有些连写为 AIM‑9P4。检索时，两种写法指向同一件展品。具体飞机能选择的装备仍以该机型的装配表为准。","Records use both AIM-9P-4 and AIM-9P4. The two spellings identify the same exhibit. Aircraft in the simulator use their individual equipment lists."],
         "USAF · AIM-9 / IDF"],
     "store-35":[
-        ["MICA 是法国为新一代战斗机研制的空对空导弹家族，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
+        ["法国的 MICA 空对空导弹用于幻影 2000‑5 等战斗机，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
         ["幻影 2000 的改进","Modernising the Mirage 2000"],
         ["法国在发展幻影 2000‑5 时更新了机载雷达、显示设备和挂载组合。MICA 与这批飞机同期进入机队，后来又扩展到阵风等飞机。","Development of the Mirage 2000-5 brought changes to radar, displays and aircraft stores. MICA entered service with this generation and was subsequently adopted on aircraft including the Rafale."],
         ["展品对应的批次","The exhibit"],
@@ -281,7 +358,7 @@ const ITEMS:={
     "store-33":[
         ["爱国者是美国研制的地面防空系统。PAC‑2 是这一系统发展过程中的一个阶段，MIM‑104C 则是相应的一种拦截弹编号。资料中常把整个系统的名称和具体展品的名称放在一起。","Patriot is a US ground-based air defence system. PAC-2 marks a stage in its development and MIM-104C identifies one corresponding interceptor. Historical accounts often use the system name alongside individual equipment designations."],
         ["海湾战争时期","The Gulf War period"],
-        ["爱国者在冷战后期进入部队，1991 年海湾战争让这一名称广为人知。此后的改进计划既涉及地面设备，也涉及不同的拦截弹型号。","Patriot entered service late in the Cold War. The Gulf War of 1991 brought the name to a wider public. Subsequent changes involved ground equipment as well as several interceptor types."],
+        ["爱国者在冷战后期进入部队，1991 年海湾战争期间曾投入使用。此后的改进计划既涉及地面设备，也涉及不同的拦截弹型号。","Patriot entered service late in the Cold War. The Gulf War of 1991 brought the name to a wider public. Subsequent changes involved ground equipment as well as several interceptor types."],
         ["型号与范围","Identification and scope"],
         ["后来的 PAC‑3 采用另一代拦截弹。本页保留 PAC‑2 时期的外形，模拟器把它作为损伤试验对象，没有重现整套地面系统。","The later PAC-3 uses a different interceptor family. This exhibit retains a PAC-2-era shape for simulator damage tests without modelling the complete ground system."],
         "US Army Redstone Arsenal · Patriot"],
@@ -324,6 +401,8 @@ static func history(key:String,language:String)->Array:
 
 static func keywords(key:String)->String:
     var terms:=PackedStringArray()
+    terms.append("资料 資料 reference")
+    terms.append(preload("res://wiki_studies.gd").keywords(key))
     if ITEMS.has(key):
         for i in 5:
             for text in ITEMS[key][i]:terms.append(text)

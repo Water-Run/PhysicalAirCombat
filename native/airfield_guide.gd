@@ -21,6 +21,7 @@ var scroller:=ScrollContainer.new()
 var body:=Control.new()
 var typeface:Array[Label]=[]
 var selected_media:=""
+var figure_ids:Dictionary={}
 var site_reference:Dictionary={}
 var chart_installed:=false
 var origin:=GEO.new()
@@ -181,6 +182,8 @@ func _image(key:String)->Texture2D:
     return ImageTexture.create_from_image(image)
 
 func _plate(view:TextureRect,key:String,caption:String,area:Rect2,tag:String)->void:
+    figure_ids[key]=figure_ids.size()+1
+    caption=preload("res://handbook_photo.gd").legend(figure_ids[key],C.UI.text(caption))
     var bg:=C.divider(body,area.position.x,area.position.y,area.size.x,area.size.y,C.CANVAS)
     view.texture=_image(key)
     view.name=tag
@@ -200,7 +203,9 @@ func _plate(view:TextureRect,key:String,caption:String,area:Rect2,tag:String)->v
     var zoom:=C.button(body,"",area.end.x-42.,area.end.y-42.,35.,35.,_open_media.bind(key),"dark","zoom--in",15)
     zoom.tooltip_text=caption
     zoom.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var label:=C.label(body,caption,area.position.x,area.end.y+2.,area.size.x,32.,14,C.MUTED)
+    var label:=C.label(body,caption,area.position.x,area.end.y+2.,area.size.x,32.,
+        BOOK.point_size(caption,C.font(),area.size.x-3.,14,11),C.MUTED)
+    label.name=tag+"Caption"
     label.tooltip_text=caption
     bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
@@ -221,7 +226,9 @@ func _open_media(key:String)->void:
     large.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     large.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     C.place(full_photo,large,28.,62.,w,h-186.)
-    C.label(full_photo,meta.caption,28.,10.,w-182.,42.,20,C.INK,1)
+    var heading:=str(meta.caption)
+    if figure_ids.has(key):heading=preload("res://handbook_photo.gd").legend(figure_ids[key],heading)
+    C.label(full_photo,heading,28.,10.,w-182.,42.,BOOK.point_size(heading,C.font(1),w-182.,20,12),C.INK,1)
     C.label(full_photo,meta.name,28.,h-120.,w,31.,15,C.MUTED)
     C.label(full_photo,"%s    ·    %s    ·    %s"%[meta.artist,meta.year,meta.license],28.,h-90.,w,31.,16,C.INK)
     _source("图片来源",meta.source,full_photo,28.,h-50.,133.)
@@ -280,6 +287,7 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     var x2:=left+gap
     var height:=roundf(left*.5625)
     chart_area=Rect2(0.,0.,left,height)
+    figure_ids.clear()
     _plate(model_picture,entry.model,"游戏内模型    ·    "+str(entry.status),chart_area,"AirportModel")
     var sat:Dictionary=photos.get(entry.satellite,{})
     var photo_h:=minf(height,roundf(right*.5625))

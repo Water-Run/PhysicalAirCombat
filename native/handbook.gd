@@ -151,6 +151,13 @@ static func link(parent:Control,title:String,x:float,y:float,w:float,action:Call
     fit(b,w,16)
     return b
 
+static func source(parent:Control,entry:Array,x:float,y:float,w:float)->float:
+    var url:String=entry[1]
+    if not url.begins_with("https://"):return y
+    var button:=link(parent,entry[0],x,y,w,OS.shell_open.bind(url),"arrow--up-right")
+    button.tooltip_text=url
+    return y+button.size.y+2.
+
 static func restore_scroll(scroll:ScrollContainer,offset:int)->void:
     if scroll==null:return
     if scroll.is_inside_tree():

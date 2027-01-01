@@ -3,7 +3,7 @@ extends RefCounted
 ## Public milestones and source notes. See docs/handbook.md for the links.
 const AIR:={
     "Su-15TM":[
-        ["从机头进气到两侧进气","苏霍伊早先的苏‑9 和苏‑11 使用机头进气，雷达与进气道共用机鼻。新一代飞机需要容纳更大的雷达天线。设计人员于是把进气口移到两侧，采用双发动力，前机身的空间由此重新分配。"],
+        ["从机头进气到两侧进气","苏霍伊早先的苏‑9 和苏‑11 使用机头进气，雷达与进气道共用机鼻。后继机型需要容纳更大的雷达天线。设计人员于是把进气口移到两侧，采用双发动力，前机身的空间由此重新分配。"],
         ["1960 年代 · 苏‑15 投产","早期飞机采用简单三角翼。随着试飞和部队使用经验积累，设计人员给机翼增加了后掠角较小的外翼段。增大的翼面积和前缘形状的改变，改善了低速飞行和着陆性能。"],
         ["1970 年代 · TM 型","TM 型把新雷达与 R‑13‑300 发动机结合在一起。发动机还能为吹气襟翼提供压缩空气。雷达罩的轮廓在生产中有所改变，较晚出现的弧形罩也装到了一部分早期飞机上，因此单看机鼻很难判定出厂批次。"],
         ["退役后的红 16 号","苏‑15 系列退出一线后，部分飞机进入博物馆。基辅朱利亚尼收藏的红 16 号在两份机体档案中都对应制造编号 0915346。编号把这架展机同其他使用过相同红色战术号的飞机区分开。"],
@@ -12,10 +12,10 @@ const AIR:={
         ["1970 年代 · 重返三角翼","达索在幻影 III 之后一度采用可变后掠翼和常规机翼方案。幻影 2000 重新采用无尾三角翼，并引入电传操纵。控制系统能够持续调整升降副翼，使三角翼在更宽的速度范围内兼顾机动与稳定。"],
         ["从 2000C 到 2000‑5","早期单座 2000C 定下了机体和 M53 发动机的基本组合。后来的 2000‑5 把改进重点放在多目标雷达和数字座舱，飞行员能把原先分散在多块仪表上的航迹与导航信息集中到多功能显示器上。"],
         ["1997 年 · 新竹接装","台湾从 1997 年起接收幻影 2000‑5。单座 EI 型承担日常飞行任务，双座 DI 型为改装训练增加了第二个座位。两种型号的任务设备相近，座舱布局和机身内部可用空间则有所不同。"],
-        ["一支机队的长期使用","幻影与经国号、F‑16 在同一时期进入台湾的机队。三种飞机使用不同的动力、仪表和维护体系。新竹的 2046 号属于单座 EI 批次，和双座教练用途的 DI 型可以通过座舱数量区分。"],
+        ["1990 年代的三种战斗机","20 世纪 90 年代，台湾先后接收经国号、F‑16 和幻影 2000‑5。三种飞机使用不同的动力、仪表和维护体系。新竹的 2046 号属于单座 EI 批次，和双座教练用途的 DI 型可以通过座舱数量区分。"],
         ["资料","空军 M2000-5 机型介绍，国防部英文版 Mirage 2000-5 说明。玄史生，2015 年新竹基地实拍。Master194 法文 2000-5F 座舱走查。"]],
     "An-22":[
-        ["大型货物改变了机身布局","新一代运输需求包括无法拆成小件的车辆和工程器材。安东诺夫把机翼和主要承力结构放到货舱上方，主起落架收进两侧整流罩，给地板留出从尾门一直通往前部的装载通道。"],
+        ["大型货物改变了机身布局","当时需要运送的货物包括无法拆成小件的车辆和工程器材。安东诺夫把机翼和主要承力结构放到货舱上方，主起落架收进两侧整流罩，给地板留出从尾门一直通往前部的装载通道。"],
         ["1965 年 2 月","2 月 27 日，安-22 在基辅首飞。当年它又飞抵巴黎附近的勒布尔歇航展。直径约六米的宽机身给大型货物留出了空间。"],
         ["1974 年","安东诺夫航空资料把 UR-09307 记作改进型安-22A。这架飞机采用辅助动力装置，为四台 NK-12MA 提供起动气源。"],
         ["2016 年 · 大件运输","安东诺夫航空的 UR‑09307 经整修后于 2016 年 9 月恢复商业货运。对这类飞机来说，价值除了载重量，还取决于货舱净空、地板承载能力和装卸条件。某些货物即使不重，也装不进更小的货机。"],
@@ -28,24 +28,24 @@ const AIR:={
         ["资料","英国皇家空军博物馆《闪电 F.6》与 XS925 单机档案。英国航空航天系统公司机型史。曼斯顿空军基地历史博物馆 XR770 展项。"]],
     "H-6N":[
         ["从图‑16 到轰‑6","轰‑6 的技术起点是苏联图‑16。国内生产逐步建立起大型喷气飞机所需的机体、发动机和设备配套。此后数十年里，研制单位在相同的基本布局上发展了用途和设备不同的多个分支。"],
-        ["动力与座舱换代","早期轰‑6 沿用涡喷动力和玻璃领航舱。以轰‑6K 为代表的新一代机型采用涡扇发动机，机鼻和座舱也随导航、显示设备的更新而改变。两侧翼根进气和大后掠机翼则延续了这一家族的基本布局。"],
+        ["动力与座舱换代","早期轰‑6 沿用涡喷动力和玻璃领航舱。以轰‑6K 为代表的后期改型采用涡扇发动机，机鼻和座舱也随导航、显示设备的更新而改变。两侧翼根进气和大后掠机翼则延续了这一家族的基本布局。"],
         ["2019 年 · N 型公开亮相","轰‑6N 在 2019 年国庆阅兵中首次公开亮相。它与同场的轰‑6K 都属于后期机型，最明显的区别是 N 型的空中受油装置。增加空中补给能力，使部分航程安排不再完全取决于起飞时的载油量。"],
         ["公开记录的边界","2024 年公开影像中出现了编号 55334 的轰‑6N。公开资料足以辨认其机体改型，却不足以从一架飞机推定所有批次的内部布置。现有记录也无法据此逐项确定机载设备的版本。"],
         ["资料","新华社，2019 年 10 月 1 日轰炸机梯队报道。日本防卫省，2024 年 11 月 29 日公开照片。新华网，2016 年 3 月 4 日轰-6K 改进介绍。"]],
     "F-20":[
         ["F-5 的后继方案","诺斯罗普想为已有的轻型战斗机用户提供一种换代选择。F-5G 沿用了 F-5 家族细长的机鼻和两侧进气的布局，后机身却要容纳一台推力更大的 F404，原来两台 J85 的位置由一条发动机通道占据。"],
-        ["两次首飞","1982 年 8 月 30 日，第一架原型机在爱德华兹空军基地升空，重点验证新发动机与机体的配合。一年后，配置更完整的 F-20 加入试飞。两架飞机的座舱和航电处在不同的研制阶段。"],
+        ["两架原型机先后首飞","1982 年 8 月 30 日，第一架原型机在爱德华兹空军基地升空，重点验证新发动机与机体的配合。一年后，配置更完整的 F-20 加入试飞。两架飞机的座舱和航电处在不同的研制阶段。"],
         ["出口市场的变化","随着美国出口政策调整，潜在用户也能选择 F-16 等机型。诺斯罗普最终只造出三架参加飞行的虎鲨，其中两架在事故中损失。整个项目止于原型机试验，没有形成部队服役批次。"],
-        ["原型机的去向","三架参加试飞的虎鲨中，前两架分别在 1984 年和 1985 年的飞行展示准备期间失事。第三架后来由加利福尼亚科学中心收藏。今天留存的这架飞机代表试飞后期的技术状态。"],
+        ["原型机的去向","三架参加试飞的虎鲨中，前两架分别在 1984 年和 1985 年的飞行展示准备期间失事。第三架后来由加利福尼亚科学中心收藏。馆藏机保留了试飞后期的构型。"],
         ["资料","美国空军寿命周期管理中心试飞回顾、SAE 的 APG-67 研制论文。"]],
     "MiG-29A":[
-        ["前线航空兵的新一代战斗机","苏联在 1970 年代把新一代战斗机需求分成轻、重两个方向。米高扬的方案强调在靠近前线的机场使用。原型机于 1977 年首飞，进气口防护和大迎角操纵都成为后续试飞的重要课题。"],
+        ["1970 年代 · 轻重型分工","20 世纪 70 年代，苏联前线战斗机计划分为轻、重两条研制路线，分别发展出米格‑29 和苏‑27。米高扬的方案强调在靠近前线的机场使用。米格‑29 原型机于 1977 年 10 月 6 日首飞，进气口防护和大迎角操纵都成为后续试飞的重要课题。"],
         ["早期单座型","米格-29 于 1982 年开始量产，次年交付苏联前线航空兵。北约用“支点”称呼这个家族。早期单座型常以产品编号 9.12 辨认，供应不同用户的出口批次另有 9.12A、9.12B 等编号。"],
         ["德国的使用经历","1988 年，东德在普雷申接收了 20 架单座机和 4 架双座教练机。德国统一后，这批飞机继续飞行，1994 年转驻拉格。德波两国于 2003 年签订移交协议，次年 8 月向波兰交付 23 架。"],
         ["9.12 之后","后续的 9.13 型加大了座舱后方的机背空间，用来容纳更多燃油和设备。双座教练型则优先为第二名乘员安排空间。相似的双垂尾轮廓下，机内油量、座舱数量和航电配置因型号而异。"],
         ["资料","美国空军国家博物馆、德国联邦国防军机队史、米格-29 型号对照表。"]],
     "F-15C":[
-        ["制空任务的取舍","上世纪六十年代末，美国空军为下一代制空战斗机提出了新的机动性和航程要求。麦道采用两台大推力发动机和面积较大的机翼。高空和低空的速度范围很宽，可调进气道要为两台发动机各自提供稳定的来流。"],
+        ["制空任务的取舍","20 世纪 60 年代末，美国空军要求制空战斗机兼顾机动性与航程。麦道采用两台大推力发动机和面积较大的机翼。高空和低空的速度范围很宽，可调进气道要为两台发动机各自提供稳定的来流。"],
         ["最初的鹰","1972 年 7 月首飞的是单座 F-15A。1974 年，卢克空军基地开始使用 A 型和双座 B 型训练飞行员。1976 年 1 月，兰利空军基地的作战部队接收了首架鹰式战斗机。"],
         ["从 A 型到 C 型","1979 年，单座 F-15C 与双座 F-15D 开始交付，首批飞机到达嘉手纳基地。新批次增加约 2,000 磅机内燃油，并预留保形油箱安装条件。1991 年，C 型参加了海湾地区的空中行动。"],
         ["同一型号的不同批次","F‑15C 的服役期横跨多代航电。雷达、任务计算机和显示设备先后升级，部分飞机还换装了有源相控阵雷达。与它同期出现的 F‑15D 采用双座布局，后来发展的 F‑15E 又进一步改变了机体和任务分工。"],
@@ -53,11 +53,11 @@ const AIR:={
     "F-5A":[
         ["轻型机的取舍","诺斯罗普在研制轻型超声速飞机时，让战斗机和 T-38 教练机共享了不少设计思路。两台小直径 J85 紧靠机体中线，后机身依然很窄。采购成本、日常维护和机场条件都是设计的重要约束。"],
         ["原型机与训练","F-5 原型机于 1959 年 7 月首飞。1964 年 2 月，双座 F-5B 升空。同年 4 月，美国空军战术空军司令部开始接收飞机，培训伊朗和韩国等国的学员。"],
-        ["出口与改型","F-5 系列广泛出口，挪威、希腊和西班牙等国也采用了这种飞机。后来首飞的 F-5E 获名“虎Ⅱ”，机动性、航程与载荷能力都经过改进。美国空军博物馆的 YF-5A 则属于原型机。"],
+        ["出口与改型","F-5 系列广泛出口，挪威、希腊和西班牙等国也采用了这种飞机。后继的 F‑5E 于 1972 年首飞，采用“虎Ⅱ”这一名称。美国空军博物馆的 YF-5A 则属于原型机。"],
         ["从自由战士到虎 II","1970 年代出现的 F‑5E 改用推力更大的 J85，扩大了机身和翼根边条，加入火控雷达。飞机由此获得了更多设备空间，也增加了重量。两代飞机名称相近，在动力、驾驶舱和维护保障上却有明显差别。"],
         ["资料","美国空军国家博物馆 YF-5A 馆藏、美国空军寿命周期管理中心 F-5E 试飞回顾。"]],
     "J-7G":[
-        ["从机翼入手","歼-7 系列早期采用大后掠三角翼。成都的设计人员在研制歼-7E 时保留内翼的大后掠角，减小外翼的后掠角，让机翼在低速时也能提供较好的升力。1993 年，采用这副双三角翼的 E 型开始装备部队。"],
+        ["从机翼入手","歼-7 系列早期采用大后掠三角翼。成都的设计人员在研制歼-7E 时保留内翼的大后掠角，减小外翼的后掠角，让机翼在低速时也能提供较好的升力。1990 年 5 月 18 日，歼‑7E 完成首飞。1993 年，采用这副双三角翼的 E 型开始装备部队。"],
         ["电子设备与视野","G 型保留双三角翼，重点更新机载设备。雷达天线仍需装进进气锥，机鼻的直径限制了设备可用空间。平视显示器与改进的风挡让驾驶员能在保持前视时读取更多飞行信息。"],
         ["部队接装","2004 年 10 月下旬，试飞人员完成了 16 架 G 型机的转场。11 月 9 日，首批接装部队在新疆完成改装后的飞行。报道中的这次“首飞”记录的是部队换装进度，原型机试飞另有时间线。"],
         ["国内型号与出口分支","双三角翼布局也出现在若干 F‑7 出口型上。不同用户选择了不同的航电、仪表和通信设备。外形相似的 F‑7GS 与国内使用的歼‑7G 因而不能共用一份设备清单。"],
@@ -69,7 +69,7 @@ const AIR:={
         ["两侧进气的后继机","歼‑8II 把进气道移到机身两侧，腾出的整个机鼻可以容纳更大的雷达罩。新布局也改变了前机身的结构和气流路径。因而歼‑8I 和歼‑8II 的差别远超过座舱内换装了哪些仪表。"],
         ["资料","中国航空报歼-8 系列回顾、人民网的早期发动机和进气布局资料。"]],
     "J-10A":[
-        ["鸭翼与主翼","成都研制新一代战斗机时，把一对可动前翼放在主翼前上方。前翼偏转既会改变机头的俯仰力矩，也会影响流向主翼的空气。机腹进气为机鼻上的雷达和其他设备留出了空间。"],
+        ["鸭翼与主翼","成都研制歼‑10 时，把一对可动前翼放在主翼前上方。前翼偏转既会改变机头的俯仰力矩，也会影响流向主翼的空气。机腹进气为机鼻上的雷达和其他设备留出了空间。"],
         ["原型机试飞","1998 年 3 月 23 日，试飞员雷强驾驶歼-10 原型机完成首次飞行。此后还要通过一系列试飞，逐步验证飞行包线和各系统的配合。2006 年，歼-10 正式列装空军航空兵部队。"],
         ["从部队到航展","2008 年，公众在珠海航展看到歼-10 的飞行表演。随着系列发展，单座、双座和出口构型陆续出现。2022 年 3 月交付巴基斯坦的首批歼-10CE 属于后来的出口型。"],
         ["从单座型到系列化","在单座基础上发展的双座型保留了鸭翼与三角翼组合，为教员增加后座。后续单座改型又改变进气口和航电设备。A 型确定了家族的基本构型，后续飞机则在这个基础上继续调整。"],
@@ -87,7 +87,7 @@ const AIR:={
         ["轻量化的代价","小机体有利于降低空重，却也压缩了供燃油、电子设备和后续改装使用的空间。歼‑12 的试验经验保留在设计资料和原型机上，没有像同时期批量生产的歼‑7 一样形成作战部队的使用经历。"],
         ["资料","南京航空航天大学航空航天馆、辽宁省国防动员办公室及中国新闻网的歼-12 研制资料。"]],
     "B737-800":[
-        ["更长的 737","波音在 1994 年的范堡罗航展上启动 737-800 项目。作为新一代 737 家族的加长成员，800 型采用面积更大的机翼和新发动机，在保留单通道客舱的同时增加了座位和航程。"],
+        ["更长的 737","波音在 1994 年的范堡罗航展上启动 737-800 项目。波音当时把这一系列称为“新一代 737”（737 NG）。与同为加长型的 737‑400 相比，737‑800 的机翼面积更大，航程也更远。"],
         ["从伦顿到西雅图","1997 年 7 月 31 日，首架 737-800 从伦顿起飞，向北飞过华盛顿湖，在胡安·德富卡海峡一带试飞。三个多小时后，飞机降落在西雅图的波音机场。"],
         ["1998 年 · 投入航线","德国哈帕克‑劳埃德航空在 1998 年 4 月接收首架 737‑800。这一级别的客舱容量适合把客流较大的干线和较短的支线串联起来。航空公司可以在同一系列内按客流调整座位数和班次。"],
         ["客机的第二段使用期","许多早期交付的 737‑800 后来转入二手市场。部分机体在拆除客舱座椅、开设大型货舱门并加强地板后成为专用货机。对货运运营商而言，熟悉的发动机和维修体系仍有价值。"],
@@ -108,7 +108,7 @@ const AIR:={
         ["中程客机换代","1963 年，图波列夫设计局开始为图-104、安-10 和伊尔-18 研究共同的中程后继机。新飞机采用大后掠机翼、三台尾置发动机和高置平尾。1968 年 10 月，图-154 首次升空。"],
         ["定期航班和 M 型","1972 年 2 月 9 日，图-154 执行了从莫斯科前往矿水城的首个定期载客航班。此后有 A 型、B 型和 B-2 型等改进。20 世纪 80 年代发展的 M 型换用 D-30KU-154 系列发动机，以适应新的噪声要求。"],
         ["“伊日马”号","2010 年 9 月 7 日，阿尔罗萨航空 RA-85684 在飞行中失去电力供应，机组在伊日马着陆。飞机经修复后重新飞行，服役至 2018 年。新西伯利亚托尔马切沃机场航空历史博物馆收藏了这架图-154M。"],
-        ["中程航线上的长期使用","图‑154 的生产和运营跨越数十年。随着航空公司的维修体系改变，新一代双发客机逐渐接替中程客运。保留下来的图‑154M 仍能说明三发客机时代对机场适应性、载客量和巡航速度的权衡。"],
+        ["中程航线上的长期使用","图‑154 的生产和运营跨越数十年。随着航空公司的维修体系改变，双发客机逐渐接替中程客运。保留下来的图‑154M 仍能说明三发客机时代对机场适应性、载客量和巡航速度的权衡。"],
         ["资料","俄罗斯国家技术集团、联合发动机集团、塔斯社、托尔马切沃机场航空历史博物馆。"]],
     "B-52H":[
         ["从远程需求到八台喷气发动机","波音最初研究过多种涡桨方案。随着喷气发动机的推力和可靠性提高，方案转为后掠翼和八台喷气发动机。原型机在 1952 年首飞。八台发动机两两并列吊装，机翼内部仍能容纳大量燃油。"],
@@ -119,7 +119,7 @@ const AIR:={
 
 const AIR_TW:={
     "Su-15TM":[
-        ["從機頭進氣到兩側進氣","蘇霍伊早先的蘇‑9 和蘇‑11 使用機頭進氣，雷達與進氣道共用機鼻。新一代飛機需要容納更大的雷達天線。設計人員于是把進氣口移到兩側，採用雙發動力，前機身的空間由此重新分配。"],
+        ["從機頭進氣到兩側進氣","蘇霍伊早先的蘇‑9 和蘇‑11 使用機頭進氣，雷達與進氣道共用機鼻。後繼機型需要容納更大的雷達天線。設計人員于是把進氣口移到兩側，採用雙發動力，前機身的空間由此重新分配。"],
         ["1960 年代 · 蘇‑15 投產","早期飛機採用簡單三角翼。隨著試飛和部隊使用經驗積累，設計人員給機翼增加了後掠角較小的外翼段。增大的翼面積和前緣形狀的改變，改善了低速飛行和著陸性能。"],
         ["1970 年代 · TM 型","TM 型把新雷達與 R‑13‑300 發動機結合在一起。發動機還能為吹氣襟翼提供壓縮空氣。雷達罩的輪廓在生產中有所改變，較晚出現的弧形罩也裝到了一部分早期飛機上，因此單看機鼻很難判定出廠批次。"],
         ["退役後的紅 16 號","蘇‑15 系列退出一線後，部分飛機進入博物館。基輔朱利亞尼收藏的紅 16 號在兩份機體檔案中都對應制造編號 0915346。編號把這架展機同其他使用過相同紅色戰術號的飛機區分開。"],
@@ -128,10 +128,10 @@ const AIR_TW:={
         ["1970 年代 · 重返三角翼","達索在幻影 III 之後一度採用可變後掠翼和常規機翼方案。幻影 2000 重新採用無尾三角翼，并引入電傳操縱。控制系統能夠持續調整升降副翼，使三角翼在更寬的速度範圍內兼顧機動與穩定。"],
         ["從 2000C 到 2000‑5","早期單座 2000C 定下了機體和 M53 發動機的基本組合。後來的 2000‑5 把改進重點放在多目標雷達和數字座艙，飛行員能把原先分散在多塊儀表上的航跡與導航信息集中到多功能顯示器上。"],
         ["1997 年 · 新竹接裝","臺灣從 1997 年起接收幻影 2000‑5。單座 EI 型承擔日常飛行任務，雙座 DI 型為改裝訓練增加了第二個座位。兩種型號的任務設備相近，座艙布局和機身內部可用空間則有所不同。"],
-        ["一支機隊的長期使用","幻影與經國號、F‑16 在同一時期進入臺灣的機隊。三種飛機使用不同的動力、儀表和維護體系。新竹的 2046 號屬于單座 EI 批次，和雙座教練用途的 DI 型可以通過座艙數量區分。"],
+        ["1990 年代的三種戰鬥機","20 世紀 90 年代，臺灣先後接收經國號、F‑16 和幻影 2000‑5。三種飛機使用不同的動力、儀表和維護體系。新竹的 2046 號屬於單座 EI 批次，和雙座教練用途的 DI 型可以通過座艙數量區分。"],
         ["資料","空軍 M2000-5 機型介紹，國防部英文版 Mirage 2000-5 說明。玄史生，2015 年新竹基地實拍。Master194 法文 2000-5F 座艙圖輯。"]],
     "An-22":[
-        ["大型貨物改變了機身布局","新一代運輸需求包括無法拆成小件的車輛和工程器材。安東諾夫把機翼和主要承力結構放到貨艙上方，主起落架收進兩側整流罩，給地板留出從尾門一直通往前部的裝載通道。"],
+        ["大型貨物改變了機身布局","當時需要運送的貨物包括無法拆成小件的車輛和工程器材。安東諾夫把機翼和主要承力結構放到貨艙上方，主起落架收進兩側整流罩，給地板留出從尾門一直通往前部的裝載通道。"],
         ["1965 年 2 月","2 月 27 日，安-22 在基輔首飛。當年它又飛抵巴黎附近的勒布爾熱航展。直徑約六公尺的寬機身給大型貨物留出了空間。"],
         ["1974 年","安東諾夫航空資料把 UR-09307 記作改進型安-22A。這架飛機採用輔助動力裝置，為四臺 NK-12MA 提供起動氣源。"],
         ["2016 年 · 大件運輸","安東諾夫航空的 UR‑09307 經整修後于 2016 年 9 月恢復商業貨運。對這類飛機來說，價值除了載重量，還取決于貨艙凈空、地板承載能力和裝卸條件。某些貨物即使不重，也裝不進更小的貨機。"],
@@ -150,24 +150,24 @@ const AIR_TW:={
         ["資料","美國空軍 B-52H 資料頁。1963 年 2 月公開型式資料。美國空軍攝影，2019 年 10 月 14 日。"]],
     "H-6N":[
         ["從圖‑16 到轟‑6","轟‑6 的技術起點是蘇聯圖‑16。國內生產逐步建立起大型噴氣飛機所需的機體、發動機和設備配套。此後數十年里，研制單位在相同的基本布局上發展了用途和設備不同的多個分支。"],
-        ["動力與座艙換代","早期轟‑6 沿用渦噴動力和玻璃領航艙。以轟‑6K 為代表的新一代機型採用渦扇發動機，機鼻和座艙也隨導航、顯示設備的更新而改變。兩側翼根進氣和大後掠機翼則延續了這一家族的基本布局。"],
+        ["動力與座艙換代","早期轟‑6 沿用渦噴動力和玻璃領航艙。以轟‑6K 為代表的後期改型採用渦扇發動機，機鼻和座艙也隨導航、顯示設備的更新而改變。兩側翼根進氣和大後掠機翼則延續了這一家族的基本布局。"],
         ["2019 年 · N 型公開亮相","轟‑6N 在 2019 年國慶閱兵中首次公開亮相。它與同場的轟‑6K 都屬于後期機型，最明顯的區別是 N 型的空中受油裝置。增加空中補給能力，使部分航程安排不再完全取決于起飛時的載油量。"],
         ["公開記錄的邊界","2024 年公開影像中出現了編號 55334 的轟‑6N。公開資料足以辨認其機體改型，卻不足以從一架飛機推定所有批次的內部布置。現有記錄也無法據此逐項確定機載設備的版本。"],
         ["資料","新華社，2019 年 10 月 1 日轟炸機梯隊報導。日本防衛省，2024 年 11 月 29 日公開照片。新華網，2016 年 3 月 4 日轟-6K 改進介紹。"]],
     "F-20":[
         ["F-5 的後繼方案","諾斯洛普想為已有的輕型戰鬥機用戶提供一種換代選擇。F-5G 沿用了 F-5 家族細長的機鼻和兩側進氣的佈局，後機身卻要容納一臺推力更大的 F404，原來兩臺 J85 的位置由一條發動機通道佔據。"],
-        ["兩次首飛","1982 年 8 月 30 日，第一架原型機在愛德華茲空軍基地升空，重點驗證新發動機與機體的配合。一年後，配置更完整的 F-20 加入試飛。兩架飛機的座艙和航電處在不同的研製階段。"],
+        ["兩架原型機先後首飛","1982 年 8 月 30 日，第一架原型機在愛德華茲空軍基地升空，重點驗證新發動機與機體的配合。一年後，配置更完整的 F-20 加入試飛。兩架飛機的座艙和航電處在不同的研製階段。"],
         ["出口市場的變化","隨著美國出口政策調整，潛在用戶也能選擇 F-16 等機型。諾斯洛普最終只造出三架參加飛行的虎鯊，其中兩架在事故中損失。整個計畫止於原型機試驗，沒有形成部隊服役批次。"],
         ["原型機的去向","三架參加試飛的虎鯊中，前兩架分別在 1984 年和 1985 年的飛行展示準備期間失事。第三架後來由加利福尼亞科學中心收藏。今天留存的這架飛機代表試飛後期的技術狀態。"],
         ["資料","美國空軍壽命週期管理中心試飛回顧、SAE 的 APG-67 研製論文。"]],
     "MiG-29A":[
-        ["前線航空兵的新一代戰斗機","蘇聯在 1970 年代把新一代戰斗機需求分成輕、重兩個方向。米高揚的方案強調在靠近前線的機場使用。原型機于 1977 年首飛，進氣口防護和大迎角操縱都成為後續試飛的重要課題。"],
+        ["1970 年代 · 輕重型分工","20 世紀 70 年代，蘇聯前線戰鬥機計畫分為輕、重兩條研製路線，分別發展出米格‑29 和蘇‑27。米高揚的方案強調在靠近前線的機場使用。米格‑29 原型機於 1977 年 10 月 6 日首飛，進氣口防護和大迎角操縱都成為後續試飛的重要課題。"],
         ["早期單座型","米格-29 於 1982 年開始量產，次年交付蘇聯前線航空兵。北約用「支點」稱呼這個家族。早期單座型常以產品編號 9.12 辨認，供應不同用戶的出口批次另有 9.12A、9.12B 等編號。"],
         ["德國的使用經歷","1988 年，東德在普雷申接收了 20 架單座機和 4 架雙座教練機。德國統一後，這批飛機繼續飛行，1994 年轉駐拉格。德波兩國於 2003 年簽訂移交協議，次年 8 月向波蘭交付 23 架。"],
         ["9.12 之後","後續的 9.13 型加大了座艙後方的機背空間，用來容納更多燃油和設備。雙座教練型則優先為第二名乘員安排空間。相似的雙垂尾輪廓下，機內油量、座艙數量和航電配置因型號而異。"],
         ["資料","美國空軍國家博物館、德國聯邦國防軍機隊史、米格-29 型號對照表。"]],
     "F-15C":[
-        ["制空任務的取舍","上世紀六十年代末，美國空軍為下一代制空戰斗機提出了新的機動性和航程要求。麥道採用兩臺大推力發動機和面積較大的機翼。高空和低空的速度範圍很寬，可調進氣道要為兩臺發動機各自提供穩定的來流。"],
+        ["制空任務的取舍","20 世紀 60 年代末，美國空軍要求制空戰鬥機兼顧機動性與航程。麥道採用兩臺大推力發動機和面積較大的機翼。高空和低空的速度範圍很寬，可調進氣道要為兩臺發動機各自提供穩定的來流。"],
         ["最初的鷹","1972 年 7 月首飛的是單座 F-15A。1974 年，盧克空軍基地開始使用 A 型和雙座 B 型訓練飛行員。1976 年 1 月，蘭利空軍基地的作戰部隊接收了首架鷹式戰鬥機。"],
         ["從 A 型到 C 型","1979 年，單座 F-15C 與雙座 F-15D 開始交付，首批飛機到達嘉手納基地。新批次增加約 2,000 磅機內燃油，並預留保形油箱安裝條件。1991 年，C 型參加了海灣地區的空中行動。"],
         ["同一型號的不同批次","F‑15C 的服役期橫跨多代航電。雷達、任務計算機和顯示設備先後升級，部分飛機還換裝了有源相控陣雷達。與它同期出現的 F‑15D 採用雙座布局，後來發展的 F‑15E 又進一步改變了機體和任務分工。"],
@@ -179,7 +179,7 @@ const AIR_TW:={
         ["從自由戰士到虎 II","1970 年代出現的 F‑5E 改用推力更大的 J85，擴大了機身和翼根邊條，加入火控雷達。飛機由此獲得了更多設備空間，也增加了重量。兩代飛機名稱相近，在動力、駕駛艙和維護保障上卻有明顯差別。"],
         ["資料","美國空軍國家博物館 YF-5A 館藏、美國空軍壽命週期管理中心 F-5E 試飛回顧。"]],
     "J-7G":[
-        ["從機翼入手","殲-7 系列早期採用大後掠三角翼。成都的設計人員在研製殲-7E 時保留內翼的大後掠角，減小外翼的後掠角，讓機翼在低速時也能提供較好的升力。1993 年，採用這副雙三角翼的 E 型開始裝備部隊。"],
+        ["從機翼入手","殲-7 系列早期採用大後掠三角翼。成都的設計人員在研製殲-7E 時保留內翼的大後掠角，減小外翼的後掠角，讓機翼在低速時也能提供較好的升力。1990 年 5 月 18 日，殲‑7E 完成首飛。1993 年，採用這副雙三角翼的 E 型開始裝備部隊。"],
         ["電子設備與視野","G 型保留雙三角翼，重點更新機載設備。雷達天線仍需裝進進氣錐，機鼻的直徑限制了設備可用空間。平視顯示器與改進的風擋讓駕駛員能在保持前視時讀取更多飛行信息。"],
         ["部隊接裝","2004 年 10 月下旬，試飛人員完成了 16 架 G 型機的轉場。11 月 9 日，首批接裝部隊在新疆完成改裝後的飛行。報導中的這次「首飛」記錄的是部隊換裝進度，原型機試飛另有時間線。"],
         ["國內型號與出口分支","雙三角翼布局也出現在若干 F‑7 出口型上。不同用戶選擇了不同的航電、儀表和通信設備。外形相似的 F‑7GS 與國內使用的殲‑7G 因而不能共用一份設備清單。"],
@@ -191,7 +191,7 @@ const AIR_TW:={
         ["兩側進氣的後繼機","殲‑8II 把進氣道移到機身兩側，騰出的整個機鼻可以容納更大的雷達罩。新布局也改變了前機身的結構和氣流路徑。因而殲‑8I 和殲‑8II 的差別遠超過座艙內換裝了哪些儀表。"],
         ["資料","中國航空報殲-8 系列回顧、人民網的早期發動機和進氣佈局資料。"]],
     "J-10A":[
-        ["鴨翼與主翼","成都研製新一代戰鬥機時，把一對可動前翼放在主翼前上方。前翼偏轉既會改變機頭的俯仰力矩，也會影響流向主翼的空氣。機腹進氣為機鼻上的雷達和其他設備留出了空間。"],
+        ["鴨翼與主翼","成都研製殲‑10 時，把一對可動前翼放在主翼前上方。前翼偏轉既會改變機頭的俯仰力矩，也會影響流向主翼的空氣。機腹進氣為機鼻上的雷達和其他設備留出了空間。"],
         ["原型機試飛","1998 年 3 月 23 日，試飛員雷強駕駛殲-10 原型機完成首次飛行。此後還要通過一系列試飛，逐步驗證飛行包線和各系統的配合。2006 年，殲-10 正式列裝空軍航空兵部隊。"],
         ["從部隊到航展","2008 年，公眾在珠海航展看到殲-10 的飛行表演。隨著系列發展，單座、雙座和出口構型陸續出現。2022 年 3 月交付巴基斯坦的首批殲-10CE 屬於後來的出口型。"],
         ["從單座型到系列化","在單座基礎上發展的雙座型保留了鴨翼與三角翼組合，為教員增加後座。後續單座改型又改變進氣口和航電設備。A 型確定了家族的基本構型，後續飛機則在這個基礎上繼續調整。"],
@@ -209,7 +209,7 @@ const AIR_TW:={
         ["輕量化的代價","小機體有利于降低空重，卻也壓縮了供燃油、電子設備和後續改裝使用的空間。殲‑12 的試驗經驗保留在設計資料和原型機上，沒有像同時期批量生產的殲‑7 一樣形成作戰部隊的使用經歷。"],
         ["資料","南京航空航天大學航空航天館、遼寧省國防動員辦公室及中國新聞網的殲-12 研製資料。"]],
     "B737-800":[
-        ["更長的 737","波音在 1994 年的范堡羅航展上啟動 737-800 計畫。作為新一代 737 家族的加長成員，800 型採用面積更大的機翼和新發動機，在保留單通道客艙的同時增加了座位和航程。"],
+        ["更長的 737","波音在 1994 年的范堡羅航展上啟動 737-800 計畫。波音當時把這一系列稱為「新一代 737」（737 NG）。與同為加長型的 737‑400 相比，737‑800 的機翼面積更大，航程也更遠。"],
         ["從倫頓到西雅圖","1997 年 7 月 31 日，首架 737-800 從倫頓起飛，向北飛過華盛頓湖，在胡安·德富卡海峽一帶試飛。三個多小時後，飛機降落在西雅圖的波音機場。"],
         ["1998 年 · 投入航線","德國哈帕克‑勞埃德航空在 1998 年 4 月接收首架 737‑800。這一級別的客艙容量適合把客流較大的干線和較短的支線串聯起來。航空公司可以在同一系列內按客流調整座位數和班次。"],
         ["客機的第二段使用期","許多早期交付的 737‑800 後來轉入二手市場。部分機體在拆除客艙座椅、開設大型貨艙門并加強地板後成為專用貨機。對貨運運營商而言，熟悉的發動機和維修體系仍有價值。"],
@@ -230,7 +230,7 @@ const AIR_TW:={
         ["中程客機換代","1963 年，圖波列夫設計局開始為圖-104、安-10 和伊爾-18 研究共同的中程後繼機。新飛機採用大後掠機翼、三臺尾置發動機和高置平尾。1968 年 10 月，圖-154 首次升空。"],
         ["定期航班和 M 型","1972 年 2 月 9 日，圖-154 執行了從莫斯科前往礦水城的首個定期載客航班。此後有 A 型、B 型和 B-2 型等改進。20 世紀 80 年代發展的 M 型換用 D-30KU-154 系列發動機，以適應新的噪聲要求。"],
         ["「伊日馬」號","2010 年 9 月 7 日，阿爾羅薩航空 RA-85684 在飛行中失去電力供應，機組在伊日馬著陸。飛機經修復後重新飛行，服役至 2018 年。新西伯利亞托爾馬切沃機場航空歷史博物館收藏了這架圖-154M。"],
-        ["中程航線上的長期使用","圖‑154 的生產和運營跨越數十年。隨著航空公司的維修體系改變，新一代雙發客機逐漸接替中程客運。保留下來的圖‑154M 仍能說明三發客機時代對機場適應性、載客量和巡航速度的權衡。"],
+        ["中程航線上的長期使用","圖‑154 的生產和運營跨越數十年。隨著航空公司的維修體系改變，雙發客機逐漸接替中程客運。保留下來的圖‑154M 仍能說明三發客機時代對機場適應性、載客量和巡航速度的權衡。"],
         ["資料","俄羅斯國家技術集團、聯合發動機集團、塔斯社、托爾馬切沃機場航空歷史博物館。"]]}
 
 const AIR_EN:={
@@ -244,7 +244,7 @@ const AIR_EN:={
         ["1970s · A return to the delta","Dassault had explored variable geometry and conventional wings after the Mirage III. The Mirage 2000 returned to a tailless delta with fly-by-wire controls. Continuous corrections to its elevons helped reconcile agility and stability across a wider speed range."],
         ["From 2000C to 2000-5","The single-seat 2000C established the basic airframe and M53 installation. Work on the 2000-5 concentrated on radar and the digital cockpit. Multifunction displays brought navigation and track information together in front of the pilot."],
         ["1997 · Deliveries to Hsinchu","Taiwan began accepting Mirage 2000-5s in 1997. Single-seat EI aircraft flew routine missions. The DI added an instructor’s station for conversion training. The two versions shared much of their equipment but differed in cockpit layout and internal space."],
-        ["Operating a mixed fleet","The Mirage entered Taiwan’s fleet in the same period as the Indigenous Defense Fighter and the F-16. Each type required its own engine, instruments and maintenance arrangements. Aircraft 2046 at Hsinchu belongs to the single-seat EI batch."],
+        ["Operating a mixed fleet","Taiwan introduced the Indigenous Defense Fighter, F-16 and Mirage 2000-5 during the 1990s. Each type required its own engine, instruments and maintenance arrangements. Aircraft 2046 at Hsinchu belongs to the single-seat EI batch."],
         ["Sources","Air Force M2000-5 aircraft page, Ministry of National Defense Mirage 2000-5 overview, 2015 Hsinchu photograph by 玄史生 and the French Master194 2000-5F cockpit walkaround."]],
     "An-22":[
         ["Designing around the cargo","Vehicles and engineering equipment could not always be broken down into smaller loads. Antonov placed the wing above the hold and housed the main gear in lateral fairings. That left a continuous loading path from the rear ramp along the cargo floor."],
@@ -272,12 +272,12 @@ const AIR_EN:={
         ["Sources","Xinhua, 1 October 2019 flypast report. Japan Ministry of Defense, 29 November 2024 photograph. Xinhuanet, 4 March 2016 H-6K overview."]],
     "F-20":[
         ["A successor to the F-5","Northrop saw an opportunity to offer existing light fighter operators a new aircraft. The F-5G retained the slim nose and side intakes of the F-5 family. A single, more powerful F404 took the place of the two J85s, changing the whole rear fuselage."],
-        ["Two first flights","On 30 August 1982 the first prototype flew from Edwards Air Force Base, pairing the F404 with an F-5G airframe. A more complete F-20 followed a year later. Cockpit and avionics photographs from the two phases show different stages of development."],
+        ["The first two prototypes","On 30 August 1982 the first prototype flew from Edwards Air Force Base, pairing the F404 with an F-5G airframe. A more complete F-20 followed a year later. Cockpit and avionics photographs from the two phases show different stages of development."],
         ["A changing market","Changes in US export policy brought the F-16 into competition for many of the same customers. Northrop built three flying Tigersharks. Two were lost in accidents, and the programme ended without a production order."],
         ["The surviving prototype","The first two flying aircraft were lost during demonstration activity in 1984 and 1985. The third was preserved at the California Science Center. It represents the programme at a later stage of development."],
         ["Sources","US Air Force Life Cycle Management Center flight history and the SAE paper on APG-67 development."]],
     "MiG-29A":[
-        ["A new front-line fighter","In the 1970s the Soviet Union split its new fighter requirement into light and heavy designs. Mikoyan emphasised operations from forward airfields. A prototype flew in 1977. Intake protection and handling at high angles of attack were important parts of the subsequent trials."],
+        ["A new front-line fighter","In the 1970s the Soviet Union split its new fighter requirement into light and heavy designs. Mikoyan emphasised operations from forward airfields. A prototype flew on 6 October 1977. Intake protection and handling at high angles of attack were important parts of the subsequent trials."],
         ["Early single-seaters","Production began in 1982 and deliveries to Soviet front-line units followed in 1983. NATO called the family Fulcrum. The early single-seater carries the product number 9.12. Export configurations included 9.12A and 9.12B, with different equipment for different customers."],
         ["Service in Germany","In 1988 East Germany took 20 single-seaters and four two-seat trainers into service at Preschen. They continued flying after reunification and moved to Laage in 1994. Under a 2003 agreement, Germany transferred 23 aircraft to Poland in August 2004."],
         ["Beyond the 9.12","The later 9.13 enlarged the spine behind the cockpit for equipment and fuel. A two-seat trainer had to make room for a second crew member. Beneath the familiar twin fins, fuel capacity, crew accommodation and avionics differed between versions."],
@@ -295,7 +295,7 @@ const AIR_EN:={
         ["From Freedom Fighter to Tiger II","The F-5E of the 1970s received more powerful J85s, a larger fuselage, revised wing-root extensions and a fire-control radar. The extra equipment came with additional weight. Engine configuration, cockpit equipment and maintenance needs differed between generations."],
         ["Sources","National Museum of the US Air Force YF-5A exhibit and the US Air Force Life Cycle Management Center’s F-5E test history."]],
     "J-7G":[
-        ["A new wing","Early J-7s had a sharply swept delta wing. Chengdu retained that sweep near the fuselage of the J-7E and reduced it outboard to improve lift at low speed. The resulting double delta entered service on the E in 1993."],
+        ["A new wing","Early J-7s had a sharply swept delta wing. Chengdu retained that sweep near the fuselage of the J-7E and reduced it outboard to improve lift at low speed. The J-7E first flew on 18 May 1990 and entered service in 1993."],
         ["Avionics and visibility","The G retained the new wing but concentrated on avionics. The radar had to fit in the intake cone, limiting the space available for its antenna. A revised windscreen and head-up display let the pilot read more flight information while looking ahead."],
         ["Into service","Test crews ferried 16 aircraft in late October 2004. On 9 November the receiving unit flew the G in Xinjiang. Contemporary coverage calls this a first flight in the context of the unit’s conversion to its new aircraft."],
         ["Domestic and export branches","Several F-7 export versions also used a double delta. Customers selected different instruments, avionics and communications equipment. The F-7GS and the domestic J-7G have similar outlines but differ in equipment."],
@@ -307,7 +307,7 @@ const AIR_EN:={
         ["A different nose for the successor","Moving the J-8II’s intakes to the sides created room for a larger radome. The change also altered the structure of the forward fuselage and the path of the intake ducts. It went well beyond an instrument upgrade."],
         ["Sources","China Aviation News history of the J-8 family and People’s Daily Online coverage of early engines and intake layouts."]],
     "J-10A":[
-        ["Canards and delta wing","For its next generation fighter, Chengdu placed movable foreplanes above and ahead of the main wing. Their movement changes both the pitching moment and the air flowing over the wing. The ventral intake frees space for radar and other equipment in the nose."],
+        ["Canards and delta wing","For the J-10, Chengdu placed movable foreplanes above and ahead of the main wing. Their movement changes both the pitching moment and the air flowing over the wing. The ventral intake frees space for radar and other equipment in the nose."],
         ["Flight testing","Lei Qiang flew the J-10 prototype for the first time on 23 March 1998. Further flights explored the flight envelope and how the onboard systems worked together. The air force formally introduced the J-10 into service in 2006."],
         ["Public displays and exports","The J-10 flew for the public at the 2008 Zhuhai air show. The family evolved to include single-seat, two-seat and export versions. Pakistan received its first J-10CE aircraft in March 2022, well after the early A model."],
         ["A family of aircraft","The two-seat version retained the canard and delta arrangement and added a rear seat for an instructor. Later single-seat versions changed the intake and avionics. The A established the layout from which those variants developed."],
@@ -325,7 +325,7 @@ const AIR_EN:={
         ["The cost of a small airframe","A compact airframe reduced empty weight but offered less room for fuel, electronics and future growth. The J-12 left a record of test flying and prototype development rather than an operational service history like the contemporary J-7."],
         ["Sources","Nanjing University of Aeronautics and Astronautics museum, Liaoning’s civil defence archive and China News Service."]],
     "B737-800":[
-        ["A longer 737","Boeing launched the 737-800 at Farnborough in 1994. This longer member of the Next-Generation family combined a single-aisle cabin with a larger wing and new engines, offering more seats and greater range."],
+        ["A longer 737","Boeing launched the 737-800 at Farnborough in 1994. Boeing marketed this family as the Next-Generation 737 (737 NG). Compared with the 737-400, the 737-800 had a larger wing and greater range."],
         ["From Renton to Seattle","On 31 July 1997 the first 737-800 took off from Renton and headed north over Lake Washington. After tests near the Strait of Juan de Fuca it landed at Boeing Field in Seattle, just over three hours after departure."],
         ["1998 · Entry into service","Germany’s Hapag-Lloyd took delivery of the first 737-800 in April 1998. Its cabin capacity suited both busy trunk routes and shorter services. Airlines could adjust capacity and frequency while retaining a common aircraft family."],
         ["A second life as a freighter","Many early 737-800s changed operators as they aged. Some were converted to freighters by removing the passenger cabin, installing a large cargo door and strengthening the floor. Operators could retain familiar engines and maintenance arrangements."],
@@ -359,42 +359,96 @@ static func keywords(code:String)->String:
         for row in archive.get(code,[]):
             words.append(row[0])
             words.append(row[1])
-    return "历史 歷史 沿革 history "+" ".join(words)
+    return "资料 資料 reference 历史 歷史 沿革 history "+preload("res://wiki_studies.gd").keywords(code)+" "+" ".join(words)
+
+const FIT_EN:={
+    "sensor-F-20":[["1984 · The APG-67 programme",
+        "The F-20 needed a multimode radar small enough for a light fighter. SAE published a development account in 1984 and an account of test instrumentation in 1986. The exhibit represents the programme rather than an individual test fit."],
+        ["Sources","SAE Technical Papers 841453 and 861823"]],
+    "sensor-F-15C":[["From mechanical to electronic scanning",
+        "The early APG-63 used a mechanically steered flat array. Some later upgrades introduced active electronic scanning. The model retains the mechanical mount and the simulator’s common sweep display."],
+        ["Sources","USAF F-15 radar modernisation records"]],
+    "sensor-MiG-29A":[["The early single-seater",
+        "The N019 installation belongs to the early MiG-29. Later upgrade programmes changed equipment across several national fleets. The mounting frame illustrates the early layout, with individual details estimated."],
+        ["Sources","USAF Museum and MiG-29 aircraft references"]],
+    "sensor-J-7G":[["2004 · Changes in service",
+        "Accounts of the G entering service describe radar and head-up display improvements. The KLJ-6E designation follows the project configuration. Internal dimensions are estimates for the nose cone."],
+        ["Sources","China Aviation News, J-7G introduction"]],
+    "sensor-J-8I":[["1981 · An all-weather J-8",
+        "The J-8I prototype flew in April 1981. A centrebody installation kept the intake at the nose. The later J-8II moved the ducts out to the sides, changing the available volume."],
+        ["Sources","China Aviation News, J-8 history"]],
+    "sensor-J-10A":[["The early single-seater",
+        "A chin inlet freed the nose for a radar. The simulated unit represents a pulse-Doppler class using the space modelled in the early A. The exact production variant remains unconfirmed."],
+        ["Sources","J-10 development history and model installation data"]],
+    "sensor-F-CK-1A":[["The A model and later upgrades",
+        "The first single-seat production IDF carried a radar between the side intakes. Subsequent C/D development included avionics changes. This display retains the early A layout."],
+        ["Sources","AIDC, IDF development history"]],
+    "sensor-H-6N":[["2024 · A dated view of the nose",
+        "The public photograph of 29 November 2024 shows the dark radome below the probe. The display illustrates mounting and power connections. The internal equipment batch remains unknown."],
+        ["Sources","Japan Air Self-Defense Force, 29 November 2024"]],
+    "sensor-Mirage-2000-5":[["An EI installation",
+        "The single-seat 2000-5EI introduced RDY equipment to this fleet. A common simulated antenna illustrates movement inside the forward fuselage. Its dimensions are estimates."],
+        ["Sources","Air Force M2000-5 aircraft record"]],
+    "sensor-Su-15TM":[["A separate radar compartment",
+        "Side intakes left room for the Taifun-M. The mounting frame illustrates the position inside the radome. The simulator uses its shared sensor display."],
+        ["Sources","Museum Fund of Ukraine and Su-15TM photographs"]],
+    "seat-F-20":[["The prototype record",
+        "Stencel developed the S-III-S. Later records also use the name UPCo. This is a reference installation, with the precise equipment of each F-20 prototype still uncertain."],
+        ["Sources","The Ejection Site and Dziennik Zbrojny"]],
+    "seat-MiG-29A":[["The German fleet record",
+        "The German flight manual describes two stabilising drogues preceding main canopy deployment. The headrest assembly and rear guides help identify the K-36DM family."],
+        ["Sources","GAF T.O. 1F-MIG29-1 and The Ejection Site"]],
+    "seat-F-15C":[["1982 · A seat in several fleets",
+        "By 1982 USAF safety publications described ACES II installations on the F-15, F-16 and A-10. Simulated trials illustrate why deployment timing can vary with conditions."],
+        ["Sources","Flying Safety, August 1982 and TAC Attack, February 1985"]],
+    "seat-J-7G":[["Development of rocket assistance",
+        "A booster can continue accelerating a seat after it leaves the rails. This domestic zero-zero fit remains a family estimate. Seat designations from export variants cannot identify an individual J-7G."],
+        ["Sources","Published J-7 accounts and simulator seat installation"]],
+    "seat-J-8I":[["The canopy and the rail axis",
+        "The three-part windscreen remains fixed as the hinged hood clears. The simulated trials compare clearance at different attitudes. The seat batch and actual sequencing of the early all-weather J-8 remain uncertain."],
+        ["Sources","Simulator escape trials and J-8 family records"]],
+    "seat-J-10A":[["A single-seat cockpit",
+        "The canopy must clear the path above the seat. The display uses a generic domestic zero-zero configuration with estimated masses and timings. No batch-specific escape envelope has been established."],
+        ["Sources","Simulator cockpit and escape installation"]],
+    "seat-F-CK-1A":[["The Mk12 family",
+        "Martin-Baker lists the F-CK-1 among Mk12 aircraft. The right-hand stick, reclined seat and canopy locate the pilot in the model. Timings depend on simulated conditions."],
+        ["Sources","Martin-Baker Mk12 and Taiwan Air Power"]],
+    "seat-J-12":[["A narrow experimental cockpit",
+        "A single pilot sits on the centreline between a fixed windscreen and a moving canopy. The museum record establishes the prototype history. The rails and timing are estimates from contemporary layouts."],
+        ["Sources","Nanjing University of Aeronautics and Astronautics museum"]],
+    "seat-H-6N":[["A family reference",
+        "The four simulated stations follow published layouts of related aircraft. The captain sits at the front left under a separate hatch. Public accounts of the K model do not establish the N seat batch."],
+        ["Sources","China News Service, H-6K crew layout, 3 March 2016"]],
+    "seat-B-52H":[["The five-person crew",
+        "The pilots sit at the front on the upper deck. Two more crew positions are below and one is farther aft. Each position records its own simulated loads."],
+        ["Sources","USAF B-52H fact sheet and museum photographs"]],
+    "seat-Mirage-2000-5":[["Canopy clearance",
+        "The EI hood hinges behind the pilot during normal access. Its release during escape is a separate motion. Position and timing in this Mk10 reference are estimates for the single-seater."],
+        ["Sources","Martin-Baker Mk10 family and M2000-5 aircraft record"]],
+    "seat-Su-15TM":[["The KS-4 reference",
+        "The sliding hood moves aft for routine access. During simulated escape the canopy and seat separate independently. The KS-4 family informed the appearance. Mass, timing and clearances are estimates."],
+        ["Sources","KS-4 family reference and Kyiv museum records"]],
+    "seat-Lightning-F6":[["The Lightning’s narrow cockpit",
+        "A catapult and drogue system represents the single-seat installation. The model coasts after rail exit. Changes to individual aircraft such as XR728 have not been verified in full."],
+        ["Sources","Lightning F.6 airframe records and Mk4 family data"]],
+}
 
 static func equipment(code:String,lang:String)->Array:
-    if code=="seat-Lightning-F6":
-        if lang=="zh_CN":return [["闪电单座舱","座椅和舱盖在模型中分别运动。与带火箭助推的座椅相比，离轨后不再有持续推力。"],
-            ["资料","本项目闪电 F.6 座椅和机体资料。展品为模拟近似，未核实 XR728 各批次内构。"]]
-        if lang=="zh_TW":return [["閃電單座艙","座椅和艙蓋分開運動。模擬座椅離軌後沒有持續推力。"],
-            ["資料","本項目閃電 F.6 座椅與機體資料。展品為模擬近似。"]]
-        return [["A single-seat cockpit","The model separates the canopy before the seat. After it leaves the rails the seat coasts until the drogue opens."],
-            ["Sources","Lightning F.6 airframe and seat records in this simulator. The internal geometry is approximate."]]
-    var reference:=preload("res://equipment_stories.gd").history(code,lang)
-    if not reference.is_empty():return reference
-    if lang=="en" and code=="seat-Su-15TM":return [
-        ["Seat and canopy","The canopy slides aft for normal access. In the escape sequence, the removable hood and the seat travel separately."],
-        ["Sources","KS-4 family reference. Seat mass, timing and clearances are estimates for this simulation."]]
-    if lang=="zh_TW" and code=="seat-Su-15TM":return [
-        ["座椅與艙蓋","正常進出時艙蓋向後滑動。緊急離機時，活動艙蓋和座椅分別運動。"],
-        ["資料","外觀參考 KS-4 系列。質量、時序和淨空只用於遊戲模擬。"]]
-    if lang=="en" and code=="sensor-Su-15TM":return [
-        ["Nose compartment","Side intakes leave the nose available for the Taifun-M. The exhibit shows the antenna mount relative to the radome."],
-        ["Sources","Museum Fund of Ukraine and Su-15TM photographs. The display uses the simulator’s existing sensor model."]]
-    if lang=="zh_TW" and code=="sensor-Su-15TM":return [
-        ["機鼻設備艙","進氣口移至兩側後，機鼻留給颱風-M。展臺顯示天線支座和雷達罩的相對位置。"],
-        ["資料","烏克蘭國家博物館藏品目錄及蘇-15TM 實拍。顯示沿用模擬器通用感測器。"]]
-    if code=="engine-NK12MA":
-        if lang=="en":return [
-            ["One gearbox", "A single gearbox drives two four-bladed propellers in opposite directions. Both rows work on the same stream of air."],
-            ["Pitch and speed", "Turn the exhibit slowly to compare the rows. During flight, the governor alters blade pitch to regulate speed. Thrust affects the airflow over the wing behind each engine."],
-            ["Sources", "Antonov aircraft history, Kuznetsov NK-12MA data sheet and N. V. Yakubovich on the An-22. The blade sections and transmission losses are estimates."]]
-        if lang=="zh_TW":return [
-            ["兩副槳共用一具減速器","前槳和後槳各有四片葉片。減速器讓兩排槳反向轉動，對同一股氣流做功。"],
-            ["槳距與轉速","慢轉展品可以觀察兩排葉片的相對位置。飛行中，調速器透過改變槳距調節負載。機翼上位於槳流中的部分會隨推力變化。"],
-            ["資料","安東諾夫公司機型沿革、庫茲涅佐夫 NK-12MA 資料表及雅庫博維奇《安-22 安泰》。葉片型面和傳動效率按遊戲擬合。"]]
-    return EQUIPMENT.get(code,[])
+    var story:=preload("res://equipment_stories.gd").history(code,lang)
+    if not story.is_empty():return story
+    if not lang.begins_with("zh") and FIT_EN.has(code):return FIT_EN[code]
+    var rows:Array=EQUIPMENT.get(code,[])
+    if lang!="zh_TW":return rows
+    var result:=[]
+    for row in rows:
+        result.append([preload("res://zh_script.gd").convert(row[0],lang),
+            preload("res://zh_script.gd").convert(row[1],lang)])
+    return result
 
 const EQUIPMENT:={
+    "seat-Lightning-F6":[
+        ["闪电单座舱","座椅和舱盖分别运动。模拟器采用弹射筒与稳定伞，离轨后不再有持续推力。XR728 各批次的具体内构仍待核实。"],
+        ["资料","英国皇家空军博物馆闪电 F.6 档案与 Martin-Baker Mk4 系列资料。"]],
     "engine-R13-300":[
         ["双转子","低压与高压压气机各有转轴，可对照座舱转速表上的两根指针。"],
         ["襟翼引气","襟翼放下后，压气机引气可沿襟翼前缘上方的缝口排出。模拟器按压力、活门开度与外界气压计算流量。"],
@@ -430,10 +484,10 @@ const EQUIPMENT:={
     "sensor-H-6N":[["机头外形","黑色雷达罩位于受油管下方。模型内的扫描机构只说明安装、供电与转动关系。"],["资料","日本航空自卫队，2024 年 11 月 29 日公开照片。内部设备批次待核实。"]],
     "seat-J-12":[
         ["窄机身里的单座","歼-12 是单座试飞原型。模拟座舱以内外共用的风挡、活动舱盖和舱沿为边界，驾驶员眼位在机身中线上。"],
-        ["资料与局限","南京航空航天大学航空航天馆的馆藏说明介绍了原型机的来历。缺少可核实的座椅型号和完整座舱测绘，座椅、导轨、仪表位置和离机时序按同年代飞机推定。"]],
+        ["资料","南京航空航天大学航空航天馆的馆藏说明介绍了原型机的来历。缺少可核实的座椅型号和完整座舱测绘，座椅、导轨、仪表位置和离机时序按同年代飞机推定。"]],
     "seat-B-52H":[
         ["分层机组","机长与副驾驶在上层左右两侧。两名成员在下层，后部还有一个工作席。通过成员视角切换位置可观察层间高度与视线差异。"],
-        ["当前范围","美国空军公开机型资料及博物馆照片用于核对布局。此版只有机长顶盖与座椅可以单独离机，其余四名成员保留受载记录，尚未模拟每个位置的离机过程。"]],
+        ["资料","美国空军公开机型资料及博物馆照片用于核对布局。此版只有机长顶盖与座椅可以单独离机，其余四名成员保留受载记录，尚未模拟每个位置的离机过程。"]],
     "seat-H-6N":[["前排左座","机长上方有单独的顶盖。俯视时可观察顶盖脱离和左前席离机，机身其他位置仍保留乘员。"],["资料","中国新闻网，2016 年 3 月 3 日轰-6K 机组布局。N 型座椅采用通用模拟参数。"]],
     "engine-WP7B":[
         ["1967 年 6 月","涡喷-7 基本型生产定型，后来形成多个改型。系列采用双转子轴流压气机，并带有加力段。"],
@@ -476,7 +530,7 @@ const EQUIPMENT:={
         ["后续用途","这个家族还衍生出民用机型。展台只展示 F-5A 使用的加力型，尾部可以看到加力筒和收敛喷口。"],
         ["资料","通用电气航空 · J85 回顾"]],
     "engine-CFM56-7B26":[
-        ["1996 年","CFM56-7 取得美国和法国的联合型号认证，面向波音新一代 737。"],
+        ["1996 年","CFM56-7 取得美国和法国的联合型号认证，用于波音当时推广的“新一代 737”（NG）系列。"],
         ["1998 年","首架 737-800 交付。与小涵道比军用发动机相比，最明显的外形变化是前方的大直径风扇和独立的尾锥。"],
         ["资料","CFM 国际、波音商用飞机交付记录"]],
     "engine-WP13F":[
@@ -493,7 +547,7 @@ const EQUIPMENT:={
         ["资料","SAE Technical Paper 841453"]],
     "sensor-F-15C":[
         ["机械扫描","早期 APG-63 用机械支承带动平面天线转动。转到背面可以看见承力框架。"],
-        ["后续升级","该系列后续型号包含有源电子扫描改型。展台保留早期机械形式，只演示本项目通用的扫描动作。"],
+        ["后续升级","后来的 APG‑63 系列中，部分型号采用有源电子扫描阵列。展台保留早期机械形式，只演示本项目通用的扫描动作。"],
         ["资料","美国空军及空中国民警卫队 · F-15 雷达改装记录"]],
     "sensor-MiG-29A":[
         ["早期米格-29","N019 与早期米格-29 的机鼻布局相配套。风挡前偏置的光电装置属于另一条观测通道。"],
@@ -545,31 +599,10 @@ const EQUIPMENT:={
         ["资料","国产火箭弹射座椅公开报道、歼-7 机型资料"]]
 }
 
-static func concept(code:String)->String:
-    match code:
-        "engine-D30KU154-II":
-            return "图-154M 采用 D-30KU-154 系列发动机。联合发动机集团分别记录了装机试飞和量产经过。这里的 D30KU154-II 是模拟动力表的名称，展台用通用双转子图解释工作过程。"
-        "canard":return "歼-10 首架原型机于 1998 年 3 月完成首飞。手册采用早期单座型介绍鸭式布局，展台可以直接比较前翼和主翼的位置。"
-        "lift","drag","aoa","stall":
-            return "1901 年，莱特兄弟重新检查滑翔试验使用的气动数据。他们在风洞中换用不同翼型，用两副天平分别比较升力和阻力。"
-        "aileron","roll","rudder","sideslip":
-            return "莱特兄弟早期用扭转机翼来控制滚转。1902 年的滑翔试验又让可动方向舵与机翼扭转配合，帮助修正转弯时机头偏向另一侧的问题。"
-        "trim","mixer","hydraulic","electric","elevator","stabilator","spoileron":
-            return "1972 年 5 月，NASA 的 F-8 研究机用数字电传系统完成飞行。飞行员和舵面之间加入计算机后，操纵杆的位移与各片舵面的偏角可以有不同的对应关系。"
-        "mach","buffet":
-            return "1947 年，贝尔 X-1 完成超声速飞行。跨声速研究需要试飞员记录速度变化时的操纵响应，并与仪器测到的压力和振动对照。"
-        "thrust","inlet","burner","spool","turbojet":
-            return "早期涡喷试验中，弗兰克·惠特尔团队把压气机、燃烧室和涡轮组合成连续工作的动力装置。与活塞发动机带动螺旋桨的布局相比，气流经过发动机本身就能产生推力。"
-        "turbofan":
-            return "1990 年代，CFM56-7 系列随新一代 737 进入试验和交付。对照手册中的涡喷-13F 和 CFM56-7B26，前级风扇与核心机的直径差十分明显。"
-        "radar","weatherRadar","doppler","track":
-            return "美国从 1992 年开始部署新一代地面天气雷达。多普勒观测增加了降水粒子沿视线运动的信息。这里举的是地面气象观测实例，和机鼻内的机载设备用途不同。"
-        "weather":
-            return "NASA 曾让装备大量仪器的 F-106B 进入雷暴，记录飞机受到雷击时的现象。只观察云的轮廓，很难判断内部的气流和电场。"
-        "escape","chute","canopy":
-            return "1982 年的美国空军飞行安全刊物已经记录了 ACES II 在多种机型上的应用。随着弹射座椅的发展，抛盖、稳定和人椅分离逐步交给自动装置协调。"
-        "airspeed","altitude","heading","pitot":
-            return "20 世纪七八十年代，NASA 试验了把多块仪表的信息汇总在电子屏幕上的座舱。空速和高度的呈现方式变了，背后仍需要压力测量。"
-        "structure","flex":
-            return "早期飞机常用木材和织物。金属结构普及后，铝合金长期是主要材料。后来采用的纤维复合材料，能通过纤维方向改变构件在不同方向上的刚度。"
-    return ""
+static func concept(code:String,lang:="zh_CN")->String:
+    if code.begins_with("engine-"):
+        var lines:=PackedStringArray()
+        for row in equipment(code,lang):
+            if row[0] not in ["资料","資料","Sources"]:lines.append(row[1])
+        return "\n\n".join(lines)
+    return preload("res://wiki_landmarks.gd").passage(code,lang)
