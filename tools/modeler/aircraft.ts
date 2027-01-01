@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,sectionPoint,smooth,station,surface,mesh,
         type Station,type Rib,type V,boxEnd,halfDepth,ribsBetween} from "./geometry";
-import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,slatEnd,socket,tailRoot,tongue} from "./travel";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
@@ -19,6 +19,7 @@ import {casing,tailLip,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {frameAround,seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
+import {openRuns} from "./installation_hardware";
 
 // Right / up / aft in metres from the reference CG. The exterior and
 // aerodynamics use the same wheel positions, span and eye station.
@@ -665,19 +666,24 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     for(const [label,line,from] of [[character,end,flapStart],["leading edge",slatLine,slatStart]] as const){
       // Inboard of the body side or the root extension nothing can turn.
       // That part of the edge belongs to the wing.
-      const strip=g===root&&from>begin[0]?ribsBetween(ribs,from):ribs,first=strip[0];
-      if(strip!==ribs)foil(g,mat,ribsBetween(ribs,begin[0],from),side,{...tongue(p.id,label,line),uvScale:span});
+      // Outboard of the last bearing the leading edge is fixed as well.
+      const own=g===root&&from>begin[0],to=label==="leading edge"?Math.min(last[0],slatEnd(p.id)):last[0];
+      const strip=own||to<last[0]?ribsBetween(ribs,own?from:begin[0],to):ribs,first=strip[0];
+      for(const [a,b] of [[begin[0],first[0]],[to,last[0]]])
+        if(b>a)foil(g,mat,ribsBetween(ribs,a,b),side,{...tongue(p.id,label,line),uvScale:span});
       const anchor:V=[first[0]*side,first[3],lerp(first[1],first[2],line)];
       const panel=group(g,label,anchor);
-      foil(panel,mat,clearEnds(strip,undefined,g===wing?.026:0),side,{...tongue(p.id,label,line),free:beside(p.id,label),pivot:anchor,uvScale:span});
-      panel.userData.axis=new T.Vector3(last[0]-first[0],side*(last[3]-first[3]),
-        side*(lerp(last[1],last[2],line)-anchor[2])).normalize().toArray();
+      foil(panel,mat,clearEnds(strip,undefined,g===wing&&to===last[0]?.026:0),side,{...tongue(p.id,label,line),free:beside(p.id,label),pivot:anchor,uvScale:span});
+      const stop=strip.at(-1)!;
+      panel.userData.axis=new T.Vector3(stop[0]-first[0],side*(stop[3]-first[3]),
+        side*(lerp(stop[1],stop[2],line)-anchor[2])).normalize().toArray();
       // Native skinning resolves the axis at every rib from the live beams.
       panel.userData.hinge=line;
     }
   }
-  // The jacks under the wing end ahead of the cove, clear of the panel.
-  for(const rib of mig?shape.slice(1,-1):[]) {
+  // The jacks under the wing end ahead of the cove, clear of the panel. The
+  // last ribs only trace the rounded tip and carry none.
+  for(const rib of mig?shape.slice(1,5):[]) {
     // Half of the fairing stands out of the lower skin.
     const z=lerp(rib[1],rib[2],boxEnd(rib,end))-.211;
     const holder=rib[0]<shape[split][0]?root:wing;
@@ -874,6 +880,14 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
     return part;
   };
   const nose=make(Part.Nose),center=make(Part.Center),tail=make(Part.Tail);
+  // Rings and ribs stop at a case that is built into them.
+  const hoopFrame=(g:T.Group,loop:V[],r:number)=>{
+    for(const run of openRuns(id,loop,r))line(g,p.steel,run,r,6,1);
+  };
+  const web=(g:T.Group,m:T.Material,a:V,b:V,r0:number,r1:number)=>{
+    const along=(q:V)=>Math.hypot(q[0]-a[0],q[1]-a[1],q[2]-a[2])/Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    for(const [u,v] of openRuns(id,[a,b],Math.max(r0,r1)))rod(g,m,u,v,lerp(r0,r1,along(u)),lerp(r0,r1,along(v)),6);
+  };
   const members=body.filter((r,i)=>i>2 && i<body.length-1 && (!wide||r[0]<3.42));
   for(let j=0;j<members.length-1;j++){
     const r=members[j],next=members[j+1];
@@ -886,11 +900,11 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
         return [tunnel(x,py,r[0])*.923,py,r[0]];
       });
       const open=frameAround(frame,eye);
-      if(open.length)line(g,p.steel,open,.012,6,1);
+      if(open.length)hoopFrame(g,open,.012);
     }else{
       const row:Station=[r[0],half,y-h,y+h];
       const open=frameAround(Array.from({length:21},(_,j)=>sectionPoint(row,(j/10-1)*Math.PI)),eye);
-      if(open.length)line(g,p.steel,open,.014,6,1);
+      if(open.length)hoopFrame(g,open,.014);
     }
     for(const side of [-1,1])for(const lower of [-1,1]){
       const spar=(row:Station):V=>{
@@ -921,7 +935,7 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
         rod(g,p.steel,spar(0),spar(edge),radius(0,.022,scale),radius(edge,.017,scale),8);
       }
       for(const f of [0,.333,.667])
-        rod(g,p.frame,at(f,.146),at(f,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(f,.014,.143)+.003)),radius(f,.014,.194),radius(f,.014,.143),6);
+        web(g,p.frame,at(f,.146),at(f,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(f,.014,.143)+.003)),radius(f,.014,.194),radius(f,.014,.143));
       if(wide){
         // Carry the spar webs into the root. The outboard flanges taper
         // with the thinning wing section, clear of the tip light.
@@ -945,9 +959,11 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
             const L=point(0,q),R=point(0,q+.118);
             const centre:V=[L[0],L[1],(L[2]+R[2])*.5];
             const radius=Math.min(.017,.115*lerp(a[4],b[4],f));
+            const open=openRuns(id,[L,R],radius+.003);
+            if(open.length!==1||open[0][0][2]!==L[2]||open[0][1][2]!==R[2])continue;
             const hub=ring(g,p.steel,centre,radius,.003,12);
             hub.rotation.y=Math.PI/2;
-            rod(g,p.frame,point(.21,q),point(-.21,q+.118),.005,.005,6);
+            web(g,p.frame,point(.21,q),point(-.21,q+.118),.005,.005);
           }
         }
       }

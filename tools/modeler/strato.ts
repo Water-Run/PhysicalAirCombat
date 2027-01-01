@@ -203,7 +203,8 @@ function engines(parts:T.Group[],p:StratofortressFinish){
       [.025,-1.997,1.71,0,.555],[.415,-1.712,2.042,0,.491],
       [rise*.786,attachZ-z-1.727,attachZ-z+.613,0,.306],[rise+.139,attachZ-z-1.144,attachZ-z+.673,0,.274]];
     foil(g,p.bare,rows,1,{vertical:true,uvScale:2.2});
-    box(g,p.edge,[0,.061,-.079],[.38,.615,3.575],.063);
+    // The beam starts behind the front fans, clear of both intake ducts.
+    box(g,p.edge,[0,.061,.014],[.38,.615,3.389],.063);
     for(const w of [-1,1]){
       rod(g,p.steel,[0,.211,.61],[w*.183,.491,.911],.032,.041,12);
       box(g,p.rim,[w*.21,.131,-1.449],[.038,.046,.331],.009);

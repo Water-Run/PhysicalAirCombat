@@ -19,12 +19,21 @@ function closedWing(options, side, ribs) {
   const {geometry}=foil(new Group(),color('#aaa'),ribs,side,options);
   const point=i=>new Vector3().fromBufferAttribute(geometry.attributes.position,i);
   const indices=geometry.index.array;
+  // The end caps keep their own vertices, so the rim stays sharp when it is
+  // shaded. They still have to lie on the same points.
+  const welded=new Map();
+  const at=i=>{
+    const key=point(i).toArray().map(v=>Math.round(v*1e6)).join();
+    if(!welded.has(key))welded.set(key,welded.size);
+    return welded.get(key);
+  };
   const edges=new Map();
   let volume=0;
   for(let k=0;k<indices.length;k+=3){
     const [a,b,c]=indices.subarray(k,k+3);
     volume+=point(a).dot(point(b).cross(point(c)))/6;
-    for(const [u,v] of [[a,b],[b,c],[c,a]]){
+    const [p,q,r]=[a,b,c].map(at);
+    for(const [u,v] of [[p,q],[q,r],[r,p]]){
       const key=Math.min(u,v)+','+Math.max(u,v);
       const counts=edges.get(key)??[0,0];
       counts[u<v?0:1]++;

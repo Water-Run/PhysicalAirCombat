@@ -225,9 +225,10 @@ export class Badger{
         sheet(owner,x0,x1,{...socket("H-6N",owner===inner?"flap":"aileron",hinge)});
       }
       const aft=tongue("H-6N","flap",hinge);
-      sheet(inner,3.013,plan.flap_start_m-.007,aft);
+      // 8 mm between the flap and the fixed root, on top of what the flap gives way.
+      sheet(inner,3.013,plan.flap_start_m-.004,aft);
       const near=(edge:number)=>besidePod(pod,spec.contact_m[3],edge);
-      sheet(inner,plan.flap_start_m+.007,startGap-.011,{...aft,free:[true,near(startGap-.011)]},"flap");
+      sheet(inner,plan.flap_start_m+.004,startGap-.011,{...aft,free:[true,near(startGap-.011)]},"flap");
       sheet(inner,startGap,stopGap,aft);
       sheet(inner,stopGap+.011,split,{...aft,free:[near(stopGap+.011),beside("H-6N","flap")[1]]},"flap");
       sheet(outer,split,end,tongue("H-6N","aileron",hinge),"aileron");

@@ -123,7 +123,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
       absolute:transform(o.matrixWorld),props:{}};
     const id=nodes.push(c)-1;
-    for(const k of ["internals","inside_part","pylon","pylon_station","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg","guide"])
+    for(const k of ["internals","inside_part","pylon","pylon_station","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg","guide","apart"])
       if(k in o.userData)c.props[k]=o.userData[k];
     if(o.name==="jet pipe" || (parent>=0 && nodes[parent].props.exhaustAssembly))
       c.props.exhaustAssembly=true;

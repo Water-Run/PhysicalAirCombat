@@ -251,8 +251,10 @@ function skinNormals(skin: T.Mesh, vertical = false) {
  *  triangles: upper for the roof of a well, lower for the floor of the wing box. Whatever
  *  hangs under the skin follows the kit's triangulation instead of a second copy of it:
  *  the smooth section stands up to a centimetre above the long facets, and a well's roof
- *  has to clear the facets, not the section. NaN where the skin has been cut away. */
-function skinSampler(part: T.Object3D, paint: T.Material, upper = true) {
+ *  has to clear the facets, not the section. NaN where the skin has been cut away.
+ *  Where two sheets overlap it gives the lower one, or with `over` the upper one: the lip
+ *  of the wing over the nose of the flap. */
+function skinSampler(part: T.Object3D, paint: T.Material, upper = true, over = false) {
   part.updateMatrixWorld(true);
   const up: number[][] = [];
   const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
@@ -272,7 +274,7 @@ function skinSampler(part: T.Object3D, paint: T.Material, upper = true) {
     }
   });
   return (x: number, z: number) => {
-    let low = Infinity;
+    let low = over ? -Infinity : Infinity;
     for (const t of up) {
       const [x0, y0, z0, x1, y1, z1, x2, y2, z2] = t;
       const d = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
@@ -281,7 +283,7 @@ function skinSampler(part: T.Object3D, paint: T.Material, upper = true) {
       const w1 = ((z2 - z0) * (x - x2) + (x0 - x2) * (z - z2)) / d;
       const w2 = 1 - w0 - w1;
       if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9) continue;
-      low = Math.min(low, w0 * y0 + w1 * y1 + w2 * y2);
+      low = (over ? Math.max : Math.min)(low, w0 * y0 + w1 * y1 + w2 * y2);
     }
     return Number.isFinite(low) ? low : NaN;
   };
@@ -783,7 +785,7 @@ export class Model {
     // panel stations are fitted to the three-view, not structural data.
     const [inner, outer] = [spec.engines[0],spec.engines[2]].map(e => Math.abs(e.point[1]));
     const leading = [[4.6, inner - .32], [inner + .32, 12], [12.018, 15], [15.018, outer - .32],
-      [outer + .32, 22.36], [22.378, 25.8], [25.818, 28.2]].map(([from,to]) => ({from,to}));
+      [outer + .32, 22.36], [22.378, 25.8], [25.818, 28.1]].map(([from,to]) => ({from,to}));
     buildWing(this.parts, p, {...spec.plan, ribs: plan}, {
       leading, leadingHinge: .14,
       flaps: [{from: 6.2, to: 9.2}, {from: 9.35, to: 19.5}],
@@ -826,11 +828,13 @@ export class Model {
         const z = lerp(2.39,4.21,t);
         return [[side*6.101,under(6.101,z)+.024,z],[side*6.13,under(6.13,z)+.024,z]];
       });
-      // Spoilers rotate about a straight hinge in a wing-mounted frame.
+      // Spoilers rotate about a straight hinge in a wing-mounted frame. They lie on the
+      // outermost skin, over the lip as well.
+      const outer = skinSampler(root, p.wings[side < 0 ? 0 : 1], true, true);
       for (const [a, b] of [[4.85, 7.6], [9.4, 11.3], [11.5, 14.25], [14.45, 16.75], [16.95, 19.35]]) {
         const at = (x: number, f: number): V => {
           const r = ribAt(x), z = lerp(r[1], r[2], f);
-          const y = upper(side * x, z);
+          const y = outer(side * x, z);
           if (!Number.isFinite(y)) throw new Error(`A340-313: unsupported spoiler at x ${x}, z ${z}`);
           return [side * x, y + (a < 13 ? .005 : .006), z];
         };

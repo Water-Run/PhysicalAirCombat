@@ -200,6 +200,17 @@ class Installations(unittest.TestCase):
                             self.assertLess(u, plan["hinge"])
                             self.assertLess(abs(center[1]-middle)+half[1], 2*u*(1-u)*depth)
 
+    def test_registered_cuts(self):
+        """Every cut left in the drawn airframe names a fitted case and says why it stays."""
+        for name, rows in read("data/validation/unit-cuts.json").items():
+            fitted = {row[0] for row in self.fits[name]}
+            for row in rows:
+                with self.subTest(aircraft=name, item=row["case"]):
+                    self.assertIn(row["case"], fitted)
+                    self.assertGreater(row["most"], 0)
+                    self.assertGreater(len(row["why"]), 10)
+            self.assertEqual(len({(r["case"], r["part"]) for r in rows}), len(rows))
+
     def test_clear(self):
         for name, fit in self.fits.items():
             for i, a in enumerate(fit):

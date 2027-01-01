@@ -787,7 +787,7 @@
     "flap_lift": {
       "clean": 1.42,
       "peak": 1.798,
-      "gain": 0.47
+      "gain": 0.468
     },
     "service": {
       "hours": 2500,
@@ -11546,7 +11546,7 @@
     "flap_lift": {
       "clean": 1.54,
       "peak": 1.738,
-      "gain": 0.307
+      "gain": 0.31
     },
     "plan": {
       "division": 3,
@@ -18834,7 +18834,7 @@
     "flap_lift": {
       "clean": 1.54,
       "peak": 1.744,
-      "gain": 0.311
+      "gain": 0.314
     },
     "plan": {
       "division": 3,

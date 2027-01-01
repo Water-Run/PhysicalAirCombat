@@ -138,7 +138,10 @@ export function backed(sheet:T.Mesh,inner:Paint,thickness:number|((at:T.Vector3)
     for(const v of [own[a],low[a],low[b],own[b]]){xyz.push(...v.toArray());uv.push(0,0);}
     tri.push(k,k+1,k+2,k,k+2,k+3);
   }
-  return mesh(sheet.parent!,surface(xyz,uv,tri),inner);
+  const back=mesh(sheet.parent!,surface(xyz,uv,tri),inner);
+  // The coarser copies for a distant view must not cross each other.
+  sheet.userData.apart=back.userData.apart=Math.min(...typeof thickness==="number"?[thickness]:own.map(thickness));
+  return back;
 }
 // Build a watertight, curved structural door/airbrake panel that conforms
 // directly to the exact outer skin height surface yAt(wx, wz) in the closed

@@ -120,7 +120,8 @@ function mainBay(owner:T.Group,p:Paints<any>,side:number,wz:number){
       const f:[V,V,V,V]=[[side*x0,bellyY(x0,q)+.015,q],[side*x1,bellyY(x1,q)+.015,q],[side*x1,head(x1),q],[side*x0,head(x0),q]];
       if(f[3][1]-f[0][1]>.02&&f[2][1]-f[1][1]>.005)face(f,[0,0,inward]);
     }
-    for(const x of [.42,.85,1.28,1.66])
+    // The hydraulic reservoirs hang on the front wall between the first two.
+    for(const x of [.42,.97,1.32,1.66])
       rod(bay,p.frame,[side*x,bellyY(x,q)+.05,q+inward*.008],[side*x,top,q+inward*.008],.014,.014,6);
   }
   for(const t of [.17,.39,.61,.83]){

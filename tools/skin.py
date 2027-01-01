@@ -271,13 +271,16 @@ def bake(key, rays):
             color=np.column_stack((np.clip(verts[:,8:11],0.,1.)**(1/2.2),samples[start:start+len(verts)]))
             node["mesh"]=[emit(base),emit(normal),emit(verts[:,6:8]),emit(color),emit(idx,'<u4')]
             node["lod"]=[]
+            # A sheet that lies on another one may move by half the space between
+            # them. The error is a fraction of the longest side of the mesh.
+            room=.5*node["props"].pop("apart",np.inf)/max(1.e-6,np.ptp(base,axis=0).max())
             total[0]+=len(idx)//3
             for level,(fraction,tolerance) in enumerate(((.48,.014),(.16,.059))):
                 count=len(idx)
                 if not pit and count>257:
                     lod=np.empty_like(idx)
                     m=meshopt.simplify(lod,idx,base,target_index_count=int(count*fraction)//3*3,
-                                        target_error=tolerance)
+                                        target_error=min(tolerance,room))
                     if 0<m<count*.87:
                         node["lod"].append([level,*emit(optimize(lod[:m],len(verts)),'<u4')])
                         count=m
