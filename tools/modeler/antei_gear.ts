@@ -46,7 +46,9 @@ function support(part:T.Group,p:AnteiFinish,k:number,actions:Animate[]){
   const fork=link(swing,"oleo",k,[0,-h,dz]);fork.userData.extension=h;
   const wheel=link(fork,"wheel",k);
   tyreRow(wheel,p,w);
-  const shell=nose?1.531:1.248,piston=nose?1.788:1.115;
+  const shell=nose?1.531:1.248;
+  // Hanging with no load, the piston still stands 16 cm inside the cylinder.
+  const piston=h-shell+.16;
   const tube=nose?.112:.144;
   rod(swing,p.steel,[-.296,0,0],[.296,0,0],tube,tube,22);
   rod(swing,p.gear,[0,-.015,dz],[0,-shell,dz],tube,tube*.988,26);

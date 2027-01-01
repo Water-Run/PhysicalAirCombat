@@ -1207,8 +1207,10 @@ export class Model {
           rod(fixed,p.darkMetal,bearing(dz),[mid[0]-direction*.032,row.pts[0][1]+.016+slope*dz,z+dz],.007,.009,8);
         // The pin lies under the skin line, so the clevis is a strap on the
         // outer face. Driven into the edge it cut through the door skin.
-        const at = Math.max(1, row.pts.findIndex(q => Math.hypot(q[0]-row.pts[0][0],q[1]-row.pts[0][1]) > .04));
-        const [px,py] = row.pts[at], [nx,ny] = row.nrm[at];
+        const q = row.pts, k = row.nrm, run = (i: number) => Math.hypot(q[i][0]-q[0][0],q[i][1]-q[0][1]);
+        const at = Math.max(1, q.findIndex((_, i) => run(i) > .045));
+        const f = Math.min(1, (.045-run(at-1))/(run(at)-run(at-1)));
+        const [px,py] = [0,1].map(i => lerp(q[at-1][i],q[at][i],f)), [nx,ny] = [0,1].map(i => lerp(k[at-1][i],k[at][i],f));
         rod(moving,p.steel,loc(mid[0],y),loc(px+nx*.0082,py+ny*.0082),lugRadius,.005,10);
       }
       if (d.leaf && d.side !== undefined) node.userData.side = d.side;
