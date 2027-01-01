@@ -122,6 +122,9 @@ void Structure::lay_out_hull(){
     cover(h.tank,from,to,center);
     // The published empty centre belongs to the whole aircraft. Equipment
     // that no part accounts for moves the hull stock until the sums agree.
+    // Lengthwise only. The height of the empty centre is no measurement: the
+    // flight model puts the centre with 75% fuel at its origin. To follow it
+    // the hull of a high winged transport would lie 4 m below its own axis.
     Stock dry;
     for(int id=0;id<part_count;++id){
         const auto& p=parts_[id];
@@ -141,7 +144,6 @@ void Structure::lay_out_hull(){
     const double reach=std::max(h.middle.back()-mean,mean-h.middle.front());
     const double slope=std::clamp(lack/spread,-.9/reach,.9/reach);
     for(int i=0;i<hull_bays;++i)h.fitted[i]=1.+slope*(h.middle[i]-mean);
-    h.rise=(spec_.mass_y_m*dry.mass-dry.first.y)/weight;
 }
 
 void Structure::stock_hull(){
@@ -220,7 +222,7 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
             bays[i].add(at,(p.air_force+slope*(h.middle[i]-p.center.z))*share[i]);
             bays[i].moment.z+=p.air_moment.z*share[i];
             const double kg=p.mass*share[i]*h.fitted[i];
-            stock[i].add(kg,at+Vec{0.,h.rise,0.});
+            stock[i].add(kg,at);
             stock[i].square+=Vec{p.half.x*p.half.x,p.half.y*p.half.y,0.}*kg*.5;
         }
         applied+=p.air_force;external+=p.air_force.length();

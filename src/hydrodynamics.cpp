@@ -196,7 +196,8 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
             }
             l.force+=force/slices;l.slam+=slam/slices;l.mass+=mass/slices;l.wet+=wet/slices;
             l.girth+=(beam+.5*tall)*std::acos(std::clamp(1.-2.*t,-1.,1.))/slices;
-            l.side+=std::min(depth,tall)/slices;l.front+=std::numbers::pi*.5*beam*tall*t/slices;
+            l.side+=std::min(depth,tall)/slices;
+            l.front+=.5*beam*tall*(std::acos(std::clamp(1.-2.*t,-1.,1.))-2.*(1.-2.*t)*std::sqrt(t*(1.-t)))/slices;
             l.moment+=std::abs(force)*f*length;l.weight+=std::abs(force);
         }
         apparent+=l.mass*length;
@@ -229,12 +230,6 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         Vec drag=along*(-.5*rho*friction*l.girth*length*along.length());
         const double slip=c.velocity.dot(side);
         drag-=side*(.5*rho*cross_flow*l.side*length*slip*std::abs(slip));
-        // Where the part ahead is gone the water meets an open frame.
-        if(i && !cut[i-1].whole){
-            const double ahead=std::max(0.,-c.velocity.dot(aft)),ram=.5*rho*l.front*ahead*ahead;
-            drag+=aft*ram;
-            p.pressure=std::max(p.pressure,.5*rho*ahead*ahead);p.work+=ram*ahead*h*.5;
-        }
         drag*=h;
         if(speed>1.e-6)drag*=1./(1.+drag.length()*body.inverse_mass(c.at,c.velocity/speed)/speed);
         p.impulse+=drag;
@@ -249,6 +244,56 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
             const double push=-p.impulse.dot(p.normal);
             if(push<0.)p.impulse+=p.normal*(push*(1.-keep));
         }
+    }
+    // Where the part ahead is gone the hull is an open tube. Water runs in
+    // along the wall and past whatever is installed, which takes some of its
+    // speed. A wing box low in the hull or the end of the tube stops the rest.
+    // The frames do not: a web 1.5 mm thick and 0.15 m deep bends flat at some
+    // 20 kPa, a hundredth of the pressure of this stream. Stopped on the first
+    // frame, the water tore off one bay after the other.
+    int open=-1;
+    for(int i=1;i<bays && open<0;++i)if(cut[i].whole && !cut[i-1].whole && load[i].front>0.)open=i;
+    const double inside=open<0?0.:std::max(0.,-cut[open].velocity.dot(aft));
+    if(inside<=0.){water.stream=0.;return;}
+    water.stream+=inside*h;
+    const double mouth=load[open].front,dynamic=.5*rho*inside*inside;
+    // Friction on a wall with folded frames. Installed equipment weighs about
+    // 400 kg for each cubic metre of its own. Both are estimates.
+    constexpr double rough=.01,packed=400.;
+    const auto& shell=structure.hull_shell();
+    const auto& root=spec.plan.ribs[0];
+    double left=1.;
+    for(int i=open;i<bays && cut[i].whole && left>.01;++i){
+        const double length=form.edge[i+1]-form.edge[i];
+        if(form.edge[i]-form.edge[open]>water.stream)break;
+        const auto& piece=structure.part(owner(i));
+        double room=0.,metal=0.;
+        for(int k=0;k<bays;++k)if(owner(k)==owner(i)){
+            const double span=form.edge[k+1]-form.edge[k];
+            room+=std::numbers::pi*form.half[k]*form.depth[k]*span;
+            const auto fore=std::max(0,k-1),rear=std::min(k,bays-2);
+            metal+=.5*(shell.cut[fore].area+shell.cut[rear].area)*span*section_material(spec,owner(i)).density;
+        }
+        const double wall=rough*std::max(load[i].girth,load[open].girth)*length;
+        const double spar=root.leading+.15*root.chord();
+        const bool box=spar>=form.edge[i] && spar<form.edge[i+1] && root.height<form.axis[i];
+        double share=box || i+1==bays || !cut[i+1].whole?1.:
+            1.-(1.-saturate((piece.mass-metal)/(packed*room)))*std::exp(-wall/mouth);
+        // What stands in the way folds and lets the rest pass.
+        const double crush=structure.compaction(owner(i)).plateau_pa;
+        share=std::min(share,crush/std::max(1.,dynamic*left));
+        const double stopped=dynamic*left*share;
+        HullPatch p;
+        const double depth=std::min(std::max(0.,cut[i].depth),cut[i].tall);
+        p.part=owner(i);p.normal=cut[i].out;p.speed=inside;
+        // Middle of the wetted part of the section.
+        p.at=cut[i].at-down*(depth*(.6-.1*depth/cut[i].tall));
+        p.pressure=stopped;p.area=mouth;
+        const double push=stopped*mouth*h;
+        p.impulse=aft*(push/(1.+push*body.inverse_mass(p.at,aft)/inside));
+        p.work=.5*p.impulse.dot(aft)*inside;
+        out.push_back(p);
+        left*=1.-share;
     }
 }
 // A point inside the fuselage shell. An engine or a wing root in there

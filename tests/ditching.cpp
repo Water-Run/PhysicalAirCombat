@@ -4,7 +4,9 @@
 // What breaks, how it pitches and how long it floats is solver output.
 //   ditching ROOT survey [TYPE,TYPE]   all types, several sink rates
 //   ditching ROOT trace TYPE SINK      one run, line by line
+//   ditching ROOT sections TYPE SINK   the same with the load in every section
 //   ditching ROOT real                 reported ditchings with known figures
+//   ditching ROOT check                transports at the sink of a planned ditching
 #include <aircombat/flight.hpp>
 #include <aircombat/shell.hpp>
 #include <algorithm>
@@ -75,7 +77,7 @@ double trimmed(Terrain& atlas,Case c){
     for(int k=0;k<4*w.hz;++k){pilot.fly(a,c,1./w.hz);w.step();if(k>=3*w.hz){sum+=pilot.stick;++n;}}
     return sum/n;
 }
-Result run(Terrain& atlas,Case c,bool trace=false){
+Result run(Terrain& atlas,Case c,int trace=0){
     const auto& type=airframe(c.model);
     if(c.speed<=0.)c.speed=touch_speed(type,type.dry_mass+.3*type.fuel_capacity_kg);
     if(c.pitch==0.)c.pitch=incidence(type)-std::atan2(c.sink,c.speed)/radians;
@@ -97,6 +99,7 @@ Result run(Terrain& atlas,Case c,bool trace=false){
     r.energy=.5*mass*c.speed*c.speed;
     double start=0.,smooth=0.;
     std::size_t lost=0;
+    double open=0.;
     std::array<double,HullDesign::bays> bed{},wet{};
     for(int k=0;k<int(c.seconds*w.hz);++k){
         const Vec before=a.velocity();
@@ -133,8 +136,10 @@ Result run(Terrain& atlas,Case c,bool trace=false){
             char at[24];std::snprintf(at,sizeof at," %d@%.2f",id,t-start);r.off+=at;
         }
         // Every step of a blow, and of the breaks that follow it.
-        const bool blow=a.flight.nz>8. || a.flight.nz<-5. || r.off.size()!=lost;
-        lost=r.off.size();
+        double torn=0.;
+        for(double q:a.structure.hull_tears())torn+=q;
+        const bool blow=a.flight.nz>8. || a.flight.nz<-5. || r.off.size()!=lost || torn>open+.02;
+        lost=r.off.size();open=torn;
         if(trace && (k%(w.hz/5)==0 || blow))std::printf("%6.3f s  stick %5.2f v %5.1f climb %6.2f pitch %6.1f roll %6.1f  nz %6.1f  ax %5.2f g  draught %5.2f  carried %.2f  flooded %6.2f m3  keel %.2f nose %.2f tail %.2f  peak %6.0f kPa  health %.3f\n",
             t-start,pilot.stick,speed,a.flight.climb_mps,a.flight.pitch_deg,a.flight.roll_deg,a.flight.nz,smooth,-a.flight.agl_m,a.water.displaced*1024./a.flight.mass_kg,
             a.water.flooded,a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail],a.water.peak_pa/1000.,a.structure.integrity());
@@ -143,10 +148,20 @@ Result run(Terrain& atlas,Case c,bool trace=false){
             std::printf("        mass %.0f off%s tears",a.flight.mass_kg,r.off.c_str());
             for(int i=0;i<Structure::hull_cuts;++i)if(tears[i]>0.)std::printf(" %d:%.2f",i,tears[i]);
             std::printf("\n");
+            if(trace>1)for(int i=0;i<Structure::hull_cuts;++i){
+                const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
+                std::printf("        cut %2d z %6.2f  F %8.0f %8.0f %8.0f kN of %7.0f  M %9.0f %9.0f kNm of %8.0f %8.0f  torque %7.0f  bed %7.0f kN tear %.2f\n",i,h.station,c.force.x/1e3,c.force.y/1e3,c.force.z/1e3,h.shear/1e3,
+                    c.moment.x/1e3,c.moment.y/1e3,h.sag/1e3,h.hog/1e3,c.moment.z/1e3,a.water.bed_n[i]/1e3,tears[i]);
+            }
         }
     }
     for(int i=0;i<HullDesign::bays;++i)r.tear[i]=i<Structure::hull_cuts?a.structure.hull_tears()[i]:0.;
-    r.end=int(a.end);r.alive=a.alive();r.health=a.structure.integrity();
+    r.end=int(a.end);
+    // People, not the state of the machine: a hull that floats without its
+    // wings is a wreck with its crew in it.
+    r.alive=a.end!=End::shattered && !a.structure.pilot().dead;
+    for(int i=1;i<a.crew_count;++i)r.alive&=!a.additional_crew[i-1].dead;
+    r.health=a.structure.integrity();
     r.afloat=a.flight.mass_kg>1.?a.water.displaced*1024./a.flight.mass_kg:0.;r.peak=a.water.peak_pa/1000.;r.crush=a.water.crush_work;
     r.fill=std::max({a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail]});
     return r;
@@ -175,7 +190,7 @@ int main(int argc,char** argv){
 
     std::filesystem::current_path(argc>1?argv[1]:".");
     const std::string mode=argc>2?argv[2]:"survey";
-    if(mode=="trace"){
+    if(mode=="trace" || mode=="sections"){
         Terrain atlas("data/terrain/strait.acd");
         Case c{argv[3],argc>4?std::stod(argv[4]):1.07};
         if(argc>5)c.pitch=std::stod(argv[5]);
@@ -183,7 +198,7 @@ int main(int argc,char** argv){
         if(argc>7)c.fuel=std::stod(argv[7]);
         if(argc>8)c.flaps=std::stod(argv[8]);
         if(argc>9)c.hz=std::stoi(argv[9]);
-        print(run(atlas,c,true));
+        print(run(atlas,c,mode=="trace"?1:2));
         return 0;
     }
     if(mode=="real"){
@@ -214,10 +229,16 @@ int main(int argc,char** argv){
         }
         return 0;
     }
+    // 14 CFR 25.801 asks of transports that a planned ditching spares the
+    // cabin. Engines may leave. The A320 was certified for 1.07 m/s.
+    const bool check=mode=="check";
+    const std::string carriers=",B707-320B,B737-200,B737-800,B747-400,A320-214,A340-313,A380-841,Trident-1E,Tu-154,C-130H,An-22,";
     std::vector<Case> jobs;
-    for(const auto id:airframe_ids())
-        if(argc<4 || (","+std::string(argv[3])+",").find(","+std::string(id)+",")!=std::string::npos)
-            for(double sink:{.6,1.5,3.5})jobs.push_back({std::string(id),sink});
+    for(const auto id:airframe_ids()){
+        const auto among=[&](const std::string& list){return list.find(","+std::string(id)+",")!=std::string::npos;};
+        if(check?!among(carriers):argc>3 && !among(","+std::string(argv[3])+","))continue;
+        for(double sink:check?std::vector{.6,1.1}:std::vector{.6,1.5,3.5})jobs.push_back({std::string(id),sink});
+    }
     std::vector<Result> out(jobs.size());
     std::atomic<size_t> next{0};
     std::vector<std::thread> team;
@@ -230,4 +251,12 @@ int main(int argc,char** argv){
     int whole=0;
     for(const auto& r:out){print(r);whole+=r.alive && r.off.empty();}
     std::printf("%d of %zu kept every part and the crew\n",whole,out.size());
+    if(!check)return 0;
+    int bad=0;
+    for(const auto& r:out){
+        const bool parted=std::any_of(r.tear.begin(),r.tear.end(),[](double t){return t>=1.;});
+        if(r.error.empty() && r.alive && !parted)continue;
+        ++bad;std::printf("FAILED %s at %.1f m/s: %s\n",r.c.model.c_str(),r.c.sink,parted?"the hull parted":"the crew was lost");
+    }
+    return bad || out.size()!=22?1:0;
 }

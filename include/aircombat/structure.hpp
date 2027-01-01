@@ -523,11 +523,14 @@ public:
     // been stretched there beyond yield, as a share of what tears it.
     const HullShell& hull_shell()const{return *shell_;}
     const HullDesign& hull_form()const{return *form_;}
-    // Share of the metal left in the weaker end of a bay.
+    // Share of the shell left in a bay. A tear runs around a cut and leaves
+    // the bays on both sides of it as they are, so it does not count here.
     double hull_left(int bay)const{
-        double left=1.;
-        for(int i:{bay-1,bay})if(i>=0 && i<hull_cuts)left=std::min(left,left_[i].bending.area/shell_->cut[i].area);
-        return left;
+        constexpr int slab=MaterialGrid::across*MaterialGrid::across;
+        const auto& grid=volumes_[bay<MaterialGrid::length?Nose:bay<2*MaterialGrid::length?Keel:Tail];
+        double stock=0.;
+        for(int k=0;k<slab;++k)stock+=1.-double(grid.strain[bay%MaterialGrid::length*slab+k]);
+        return stock/slab;
     }
     const std::array<double,hull_cuts>& hull_tears()const{return tear_;}
     void suppress(int engine);
@@ -755,7 +758,6 @@ private:
         std::array<double,hull_bays> middle{};
         std::array<std::array<double,hull_bays>,3> share{};
         std::array<double,hull_bays> tank{},fitted{};
-        double rise=0.; // height of the hull stock above the part centres
         const FuelTanks* fuel=nullptr;
         int bay(double z)const;
     } hull_;

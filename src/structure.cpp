@@ -1745,7 +1745,9 @@ void Structure::recover_shape() {
             // off the section again released wings at 1.42 times limit.
             if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue);
         }
-        else {damage[c.part]+=reduction;weight[c.part]+=1.;}
+        // Ties that left with a torn-off piece say nothing about the metal
+        // still in place. That piece is missing from the volume already.
+        else if(nodes_[c.a].connected && nodes_[c.b].connected){damage[c.part]+=reduction;weight[c.part]+=1.;}
         {
             for(const auto index:{c.a,c.b}){
                 if(nodes_[index].part!=c.part)continue;
