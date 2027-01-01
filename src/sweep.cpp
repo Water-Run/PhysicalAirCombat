@@ -266,6 +266,21 @@ struct Column {
     double capacity()const{return depth*area*pressure;}
     double width()const{return std::sqrt(area/(std::numbers::pi*stroke));}
 };
+// Hot stock only resists the local contact at its current strength.
+// The affected fraction is bounded by both the covered footprint and
+// the superficial layer. Do not weaken a whole bulkhead or count fuel
+// heat a second time. The temperature response is a common game fit.
+double skin_strength(const Structure& body,int id,Vec point,double radius,double depth){
+    const auto& part=body.part(id);
+    const auto& hot=part.exhaust;
+    if(hot.stored_j<=0. || hot.area<=0.)return 1.;
+    const double distance2=(body.material_point(id,hot.center)-point).squared();
+    const double area=hot.area+std::numbers::pi*radius*radius;
+    const double overlap=(hot.area/area)*std::exp(-std::numbers::pi*distance2/area);
+    const double layer=std::min(1.,.0016/std::max(.0016,depth));
+    const double soft=saturate(hot.rise(section_material(body.spec(),id).density)/740.);
+    return 1.-.78*std::max(0.,soft-part.fire)*overlap*layer;
+}
 Column column(const Structure& body,const SkinSpan& span,Vec origin,Vec dir,double radius){
     const int id=span.part;
     const auto& part=body.part(id);
@@ -303,6 +318,8 @@ Column column(const Structure& body,const SkinSpan& span,Vec origin,Vec dir,doub
             pressure*=saturate(1.-grid.strain.at(cell));
         }
     }
+    if(span.store_band<0 && part.exhaust.stored_j>0.)
+        pressure*=skin_strength(body,id,point,radius,span.end_m-enter);
     return {point,span.end_m-enter,std::numbers::pi*radius*radius,pressure,law.stroke_fraction};
 }
 
@@ -355,7 +372,9 @@ void material_layers(std::vector<Layer>& layers,const Structure& body,SkinSpan s
         const double lo=cuts[i-1],hi=cuts[i];
         if(hi-lo<1.e-7)continue;
         const int index=MaterialGrid::at(part,part.center+a+(b-a)*(.5*(lo+hi)));
-        const double pressure=law.plateau_pa*saturate(1.-cells.strain[index]);
+        double pressure=law.plateau_pa*saturate(1.-cells.strain[index]);
+        if(lo==0. && part.exhaust.stored_j>0.)
+            pressure*=skin_strength(body,id,patch.point,radius,patch.depth*(hi-lo));
         if(!(pressure>0.))continue;
         auto piece=span;
         piece.start_m=span.end_m-patch.depth*(1.-lo);

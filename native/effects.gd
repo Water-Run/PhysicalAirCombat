@@ -31,6 +31,7 @@ var flare_mat:=StandardMaterial3D.new()
 var bolt_mat:=StandardMaterial3D.new()
 var hazard:=OmniLight3D.new()
 var bursts:Array=[]
+var weapon_sparks:=preload("res://weapon_sparks.gd").new()
 var sprites:=MultiMesh.new()
 var sprite_node:MultiMeshInstance3D
 var pressure_pa:=101325.
@@ -111,6 +112,7 @@ func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     hazard.omni_range=52.
     hazard.light_energy=0.
     add_child(hazard)
+    add_child(weapon_sparks)
     var skin:=ShaderMaterial.new()
     skin.shader=preload("res://shaders/fragment.gdshader")
     var sheet:=BoxMesh.new()
@@ -345,7 +347,7 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void
 var drift:=Vector3.ZERO
 
 func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age:float,min_interval:float,
-        exhaust_jet:=Vector3.ZERO,relative_speed:=0.) -> void:
+        exhaust_jet:=Vector3.ZERO,relative_speed:=0.,local_wind:=drift) -> void:
     if not tracks.has(key):tracks[key]={"points":[],"life":max_age,"time":-100.}
     var track:Dictionary=tracks[key]
     var points:Array=track.points
@@ -361,12 +363,12 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     track.last=clock
     if clock-track.time<min_interval:
         if clock>track.time:
-            track.tip=[start,clock,half,strength,tint,drift,exhaust_jet,relative_speed]
+            track.tip=[start,clock,half,strength,tint,local_wind,exhaust_jet,relative_speed]
         return
     track.erase("tip")
     if clock-track.time>float(track.life):points.clear()
     track.life=max_age
-    points.append([start,clock,half,strength,tint,drift,exhaust_jet,relative_speed])
+    points.append([start,clock,half,strength,tint,local_wind,exhaust_jet,relative_speed])
     track.time=clock
     if points.size()>450:points.pop_front()
 
@@ -596,6 +598,7 @@ const RECALL:=[[.2,1./120.],[2.1,.07],[12.,.8]]
 # Lay the wakes that were shed before a record, oldest first. A tape opened
 # in the middle or stepped backwards has them in its earlier records.
 func recall(rows:Array,geo:GEO,actor:RIG)->void:
+    var end:float=rows.back().time if not rows.is_empty() else clock
     for row in rows:
         clock=row.time
         _atmosphere(row.state)
@@ -605,12 +608,20 @@ func recall(rows:Array,geo:GEO,actor:RIG)->void:
             _air(geo,actor,row.state,row.own,origin,frame)
         if not row.own.get("damage",[]).is_empty():
             _damage(row.own,geo,origin,frame,RIG.vec(row.own.velocity))
+        for entry in row.get("objects",[]):
+            if entry.has("jet") and float(entry.power)>0.:
+                _motor_wake(entry,geo,geo.local(entry.position),RIG.vec(entry.jetAxis),float(entry.get("aftM",1.5)))
         _finish_trails()
-        # Restore only the still-visible gas pulse. Never enqueue the
-        # historical event on the live sound or damage path.
+        # Restore only visible effects. Never enqueue historical events
+        # on the live sound or damage path.
         for event in row.get("events",[]):
-            if event.key in ["direct","proximity","surface","fuel_flash"]:
-                _release(event,event_time(event,row))
+            if event.key in ["direct","proximity","surface","fuel_flash","gun","inert_contact","inert_exit","ricochet"]:
+                if end-event_time(event,row)>2.4:continue
+                if event.key=="gun" and end-event_time(event,row)>.2:continue
+                # Expired particles must not occupy the budget for the
+                # destination frame when seeking through a long burst.
+                clock=end
+                _event(event,row)
 
 func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary,origin:Vector3,frame:Basis) -> void:
     if s.has("vapor"):
@@ -920,10 +931,10 @@ func _damage(p:Dictionary,geo:GEO,origin:Vector3,frame:Basis,velocity:Vector3,su
 # All contact aerosols share one bounded draw. Velocity is in world
 # coordinates. Each parcel retains the wind sampled when it was emitted.
 func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,seed:float,
-        born:float,tint:=Color(.29,.255,.21,.58))->void:
+        born:float,tint:=Color(.29,.255,.21,.58),droplets_:=false)->void:
     if diameter<=0. or clock-born>=duration or clouds.size()>=visual_limit:return
     clouds.append({"origin":center,"vel":velocity,"wind":drift,"diameter":diameter,"born":born,
-        "life":duration,"heat":heat,"seed":seed,"tint":tint})
+        "life":duration,"heat":heat,"seed":seed,"tint":tint,"droplets":droplets_})
 
 # Match audio::pulse_seconds. Only the released gas supplies a pressure
 # front. Recorded work delivered to a surface belongs to contact instead.
@@ -940,8 +951,12 @@ func _release(e:Dictionary,instant:float)->void:
     var flash_only:bool=e.key=="fuel_flash"
     if flash_only and e.get("value",1.)<=0.:return
     var id:=int(e.get("seq",e.tick))
+    var offset:=-RIG.vec(e.toSurface) if e.key=="surface" and e.has("toSurface") else Vector3.ZERO
+    var pattern:String=e.get("spread","")
+    var belt:=.39 if pattern in ["continuous","rods"] else .25 if pattern in ["annular","focused"] else 0.
     bursts.append({"id":id,"p":e.position,"wind":drift,"at":instant,"width":width,
-        "radius":radius,"life":life,"flash_only":flash_only})
+        "radius":radius,"life":life,"flash_only":flash_only,"offset":offset,
+        "axis":RIG.vec(e.get("axis",[0.,0.,0.])),"belt":belt})
     if bursts.size()>12:bursts.pop_front()
 
 func _burst_volumes(geo:GEO)->void:
@@ -955,7 +970,7 @@ func _burst_volumes(geo:GEO)->void:
         var t:=age/float(b.life)
         var front:=age/float(b.width)
         var scale_m:=float(b.radius)
-        var center:=geo.local(b.p)+Vector3(b.wind)*age
+        var center:=geo.local(b.p)+Vector3(b.offset)+Vector3(b.wind)*age
         var light:=minf(130.,2.7*scale_m*scale_m)*exp(-front*.94)
         if light>hazard.light_energy:
             hazard.position=center
@@ -970,6 +985,8 @@ func _burst_volumes(geo:GEO)->void:
         var heat:=exp(-5.6*t)
         gas.set_instance_shader_parameter("plume",Vector4(t,radius,heat,float(int(b.id)%67)*.317))
         gas.set_instance_shader_parameter("release_age",t)
+        var axis:Vector3=b.axis
+        gas.set_instance_shader_parameter("release_axis",Vector4(axis.x,axis.y,axis.z,b.belt))
 
 func _cloud_burst(e:Dictionary,instant:float,rng:RandomNumberGenerator,radius:float,velocity:Vector3,
         speed:float,life:float,tint:Color,heat:=0.)->void:
@@ -980,7 +997,47 @@ func _cloud_burst(e:Dictionary,instant:float,rng:RandomNumberGenerator,radius:fl
         _cloud(e.position,velocity+direction*speed,radius*rng.randf_range(.68,1.59),
             life*rng.randf_range(.65,1.22),heat,rng.randf()*5.,instant,tint)
 
+func _surface_ejecta(e:Dictionary,instant:float,rng:RandomNumberGenerator)->void:
+    var g:Dictionary=e.ground
+    var work:=float(e.get("workJ",0.))
+    if work<=0.:return
+    var size:=clampf(pow((.18*work+.82*(float(g.normalJ)+float(e.get("burstWorkJ",0.))))/30000.,.29),.12,5.)
+    var n:=RIG.vec(g.normal).normalized()
+    var u:=n.cross(Vector3.UP if absf(n.y)<.9 else Vector3.RIGHT).normalized()
+    var v:=n.cross(u)
+    var incoming:=RIG.vec(g.incoming).normalized()
+    var slide:=incoming-n*incoming.dot(n)
+    var wet:bool=g.material=="water"
+    var loose:=float(g.loose)
+    var damp:=1.-exp(-.14*float(g.rain))
+    var tint:=Color(.44,.432,.387).lerp(Color(.345,.216,.12),loose)
+    if g.material=="masonry":tint=Color(.51,.412,.322)
+    if g.material=="metal":tint=Color(.33,.375,.42)
+    if g.material=="mud":tint=Color(.167,.114,.079)
+    tint.a=(.23+.58*sqrt(loose))*(1.-.81*damp)
+    if wet:tint=Color(.73,.861,.95,.83).lerp(Color(.487,.435,.32,.78),float(g.silt))
+    weapon_sparks.mark(e,instant,size,tint)
+    var count:=clampi(ceili(size*(12. if wet else 6.)),4,18)
+    var speed:=sqrt(size)*(9. if wet else 5.)
+    # An ejected column and a shallow spreading skirt, both measured
+    # along the actual face normal, including walls and sloping waves.
+    for i in count:
+        var az:=TAU*(float(i)+rng.randf()*.53)/count
+        var side:=u*cos(az)+v*sin(az)
+        var column:=i%3==0
+        var velocity:=n*(rng.randf_range(.84,1.54) if column else rng.randf_range(.18,.42))
+        velocity+=side*(.14 if column else .72)+slide*.77
+        var width:=size*(.245 if wet else .74)*rng.randf_range(.71,1.42)
+        _cloud(e.position,velocity*speed,width,(.23+.23*sqrt(size))*(1. if wet else 1.+loose),
+            0.,rng.randf()*9.,instant,tint,wet or g.material=="mud")
+    if not wet and damp>.02:
+        _cloud(e.position,n*speed,size*.84,.31,0.,rng.randf()*4.,instant,Color(.57,.67,.71,.62*damp),true)
+    weapon_sparks.emit(e,instant,drift)
+
 func _contact(e:Dictionary,packet:Dictionary,instant:float,rng:RandomNumberGenerator)->void:
+    if e.key=="surface" and e.get("ground",{}).has("material"):
+        _surface_ejecta(e,instant,rng)
+        return
     var ground:bool=e.key in ["impact","scrape","part_impact","structure","bridge","railway"]
     var wet:bool=e.key in ["water","water_fragment","water_breakup"]
     var fallback:=0.
@@ -1017,14 +1074,18 @@ func _contact(e:Dictionary,packet:Dictionary,instant:float,rng:RandomNumberGener
         var target:=int(e.get("target",-1))
         if target<0:target=int(e.actor)
         var flow:=drift
-        if packet.own.get("slot",-1)==target:flow=RIG.vec(packet.own.velocity)
+        if packet.get("own",{}).get("slot",-1)==target and packet.own.has("velocity"):flow=RIG.vec(packet.own.velocity)
         for peer in packet.get("peers",[]):
             if peer.get("slot",-1)==target:
                 flow=RIG.vec(peer.velocity)
                 break
         var dust:=minf(1.65,.31*size+sqrt(maxf(0.,area)))
-        _cloud_burst(e,instant,rng,dust,flow.lerp(drift,.64),minf(14.,speed*.11),
+        var start:=clouds.size()
+        var delay:=.001*float(e.get("firstTransferMs",0.)) if e.key=="proximity" else 0.
+        _cloud_burst(e,instant+delay,rng,dust,flow.lerp(drift,.64),minf(14.,speed*.11),
             .1+.094*dust,Color(.41,.44,.47,.23*grains))
+        if e.has("toSurface") and e.has("sourceJ"):
+            for i in range(start,clouds.size()):clouds[i].offset=RIG.vec(e.toSurface)+flow*delay
 
 static func event_time(e:Dictionary,packet:Dictionary)->float:
     if not e.has("fraction") and e.has("timeMs"):return float(e.timeMs)*.001
@@ -1040,7 +1101,8 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         add_child(ring)
         rings.append({"node":ring,"pos":e.position,"start":instant,
             "separate":e.get("spread","")=="rods",
-            "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach})
+            "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach,
+            "arrival":e.get("arcSeconds",[]),"velocity":RIG.vec(e.get("carrier",[0.,0.,0.]))})
     var rng:=RandomNumberGenerator.new()
     rng.seed=int(e.get("seq",e.tick))*71+int(e.actor)+518
     match e.key:
@@ -1059,23 +1121,29 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             _cloud_burst(e,instant,rng,.53 if e.key=="eject" else .21,Vector3.UP,
                 2.,.47,Color(.57,.59,.6,.42))
         "gun":
-            # The departing store's own measured motor flow drives its
-            # plume. The release event alone cannot light a flame.
-            _cloud_burst(e,instant,rng,.29,drift,2.7,.091,Color(.38,.38,.39,.54),1.62)
+            if e.has("muzzleJ"):
+                weapon_sparks.emit(e,instant,drift)
+                var size:=pow(float(e.muzzleJ)/22000.,.33)
+                var forward:=RIG.vec(e.axis)
+                var speed:=RIG.vec(e.carrier)
+                _cloud(e.position,speed+forward*19.,.36*size,.075,1.2,rng.randf()*5.,instant,Color(.49,.46,.41,.57))
+                _cloud(e.position,speed.lerp(drift,.32)+forward*5.,.56*size,.18,0.,rng.randf()*5.,instant,Color(.38,.38,.39,.27))
+            else:_cloud_burst(e,instant,rng,.29,drift,2.7,.091,Color(.38,.38,.39,.54),1.62)
 
 func _arcs(geo:GEO)->void:
     for i in range(rings.size()-1,-1,-1):
         var ring:Dictionary=rings[i]
         var age:=maxf(0.,clock-ring.start)
+        ring.node.visible=clock>=ring.start
         var extent:float=ring.reach
         if age>.16:
             ring.node.queue_free()
             rings.remove_at(i)
             continue
-        ring.node.position=geo.local(ring.pos)
+        ring.node.position=geo.local(ring.pos)+Vector3(ring.velocity)*age
         var geometry:ImmediateMesh=ring.node.mesh
         geometry.clear_surfaces()
-        geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+        var drawing:=false
         var x:Vector3=ring.x
         var axis:Vector3=ring.axis
         var y:=axis.cross(x)
@@ -1089,14 +1157,27 @@ func _arcs(geo:GEO)->void:
             var dir1:=x*cos(b)+y*sin(b)
             var tail:=dir0*minf(radius,ring.arc[j])
             var tip:=dir1*minf(radius,ring.arc[(j+1)%32])
+            if ring.arrival.size()==32:
+                var k1:=(j+1)%32
+                var t0:=maxf(.000001,ring.arrival[j])
+                var t1:=maxf(.000001,ring.arrival[k1])
+                # A stopped end cannot pull an indefinitely stretching
+                # spoke through the target. Once the sampled sector has
+                # arrived, the material glint owns the visible contact.
+                if age>=minf(t0,t1):continue
+                tail=dir0*float(ring.arc[j])*maxf(age/t0,.001)
+                tip=dir1*float(ring.arc[k1])*maxf(age/t1,.001)
             if ring.separate:
                 # Separate rod samples retain gaps. Old recordings and the
                 # continuous ring connect adjacent recorded endpoints.
                 tip=tail.lerp(tip,.6)
             if tail.distance_squared_to(tip)<.000001:continue
+            if not drawing:
+                geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+                drawing=true
             var tangent:=(tip-tail).normalized()
             var radial:=tangent.cross(axis).normalized()
-            var width:=minf(.019,radius*.06)
+            var width:=minf(.019,radius*.06)/sqrt(maxf(1.,tail.length()))
             var sides:=[axis*width,radial*width,-axis*width,-radial*width]
             for k in 4:
                 var u:Vector3=sides[k]
@@ -1104,18 +1185,20 @@ func _arcs(geo:GEO)->void:
                 for point in [tail+u,tip+u,tip+v,tail+u,tip+v,tail+v]:
                     geometry.surface_set_normal((u+v).normalized())
                     geometry.surface_add_vertex(point)
-        geometry.surface_end()
+        if drawing:geometry.surface_end()
 
 static func aerosol_shift(p:Dictionary,age:float)->Vector3:
     # Exponential entrainment. A parcel at rest relative to the air
     # follows the wind exactly without being displaced twice.
     var lag:=(1.-exp(-age*2.4))/2.4
+    if p.get("droplets",false):
+        return Vector3(p.wind)*age+(Vector3(p.vel)-Vector3(p.wind))*lag+Vector3.DOWN*(9.80665*(age-lag)/2.4)
     return Vector3(p.wind)*age+(Vector3(p.vel)-Vector3(p.wind))*lag+Vector3.UP*(.62+p.heat)*age*age/(1.+age)
 
 func _particles(geo:GEO,view:Camera3D)->void:
     cloud_material.set_shader_parameter("daylight",daylight)
     for p in clouds:
-        var pos:=geo.local(p.origin)+aerosol_shift(p,clock-float(p.born))
+        var pos:=geo.local(p.origin)+Vector3(p.get("offset",Vector3.ZERO))+aerosol_shift(p,maxf(0.,clock-float(p.born)))
         p.pos=pos
         p.depth=(pos-view.global_position).dot(view.global_basis.z)
     clouds.sort_custom(func(a,b):return a.depth<b.depth)
@@ -1126,8 +1209,25 @@ func _particles(geo:GEO,view:Camera3D)->void:
         var t:=age/float(p.life)
         var diameter:=float(p.diameter)*(.113+.927*sqrt(t)+.43*(1.-exp(-11.*age)))
         sprites.set_instance_transform(i,Transform3D(Basis.IDENTITY,p.pos))
-        sprites.set_instance_color(i,p.tint)
+        sprites.set_instance_color(i,p.tint if clock>=p.born else Color.TRANSPARENT)
         sprites.set_instance_custom_data(i,Color(t,diameter,p.heat,p.seed))
+
+func _motor_wake(entry:Dictionary,geo:GEO,center:Vector3,axis:Vector3,aft:float)->void:
+    var jet:Array=entry.jet
+    if jet.size()<4:return
+    var solids:=float(jet[2])
+    var ice:=float(jet[3])
+    var depth:=float(jet[0])
+    # Optical depth drops sharply for a clean motor. Ice has its own
+    # lifetime and is supplied by local temperature and humidity.
+    var opacity:=1.-exp(-2.35*solids*solids-ice*.87)
+    if opacity<.019 or depth<=0.:return
+    var wind:=RIG.vec(entry.get("jetWind",[0.,0.,0.]))
+    var origin:=center-RIG.vec(entry.axis)*aft+axis*(depth*.29)
+    var width:=float(jet[1])*(.36+.23*solids)
+    var tint:=Color(.81,.812,.797).lerp(Color(.91,.95,1.),ice)
+    _sample("object"+str(int(entry.id)),geo.geo(origin),width,opacity,tint,.46+4.7*solids+3.1*ice,.009,
+        axis*depth*4.,(RIG.vec(entry.velocity)-wind).length(),wind)
 
 func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
     var seen:={}
@@ -1172,9 +1272,11 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
         RIG.inspect_airborne(item,mode,entry)
         if tracer:
             var streak:Node3D=item.get_node("Tracer")
-            streak.visible=mode==0
-            streak.scale.y=clampf(velocity.length()*.001,.05,1.35)
-            streak.position.z=.04+.5*streak.scale.y
+            streak.visible=mode==0 and entry.get("tracer",true) and float(entry.get("traceLight",1.))>.001
+            var bore:=clampf(float(entry.get("boreMm",24.))/24.,.5,1.7)
+            var trail:=clampf(velocity.length()*.0018,.05,2.2)
+            streak.scale=Vector3(bore,trail,bore)
+            streak.position.z=.04*bore+.5*trail
         else:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
@@ -1192,19 +1294,23 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
                 var rate:=item.basis.transposed()*RIG.vec(entry.get("directionRate",[0.,0.,0.]))
                 rate.z=0.
                 var offset:Vector3=rate.limit_length(1.)*power
+                if entry.has("vane"):offset=item.basis.transposed()*RIG.vec(entry.vane)/.21
                 for vane in item.get_meta("plume_vanes"):
                     var hinge:Node3D=vane.get_parent()
                     vane.rotation.y=-.36*offset.dot(hinge.basis.x)
                 stream=(Vector3.BACK-offset*.21).normalized()
+            if power>.005 and entry.has("jetAxis"):stream=(item.basis.transposed()*RIG.vec(entry.jetAxis)).normalized()
             # New tapes carry the motor's own burn clock. Keep the old
             # scene clock and object seed only for earlier recordings.
             var recorded:bool=entry.has("motorSeconds")
             var phase:=DRIVE.phase_for(int(entry.type) if recorded else id)
             var plume:=DRIVE.apply_sample(jet,length_,stream,power,smoke,pressure,
-                float(entry.get("motorSeconds",clock)),phase,mode==0,-1. if recorded else float(id))
+                float(entry.get("motorSeconds",clock)),phase,mode==0,-1. if recorded else float(id),entry.get("jet",[]))
             var depth:=plume.x
             var expansion:=plume.y
-            if smoke>.01:
+            if entry.has("jet"):
+                if power>.005:_motor_wake(entry,geo,item.position,item.basis*stream,length_)
+            elif smoke>.01:
                 var origin:=item.position+item.basis*(Vector3.BACK*length_+stream*(depth*.17))
                 _sample("object"+str(id),geo.geo(origin),(.17+.22*smoke)*expansion,
                     (1.-exp(-smoke*3.06))/sqrt(expansion),Color(.89,.901,.926),2.28+smoke*4.2,.009)
@@ -1248,6 +1354,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         bursts.clear()
         for ring in rings:ring.node.queue_free()
         rings.clear()
+        weapon_sparks.reset()
         clouds.clear()
         clock=-1.
     hazard.light_energy=0.
@@ -1263,6 +1370,8 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     last_event=newest
     active_fuel.clear()
     _burst_volumes(geo)
+    weapon_sparks.draw_at(geo,clock,hazard,daylight)
+    if actor.mode!=0:weapon_sparks.hide()
     _fuel_wake(packet,geo,view)
     _pieces(packet,geo,aircraft,actor.mode)
     _moving(packet,geo,actor.mode)

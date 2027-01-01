@@ -88,7 +88,7 @@ static func inspect_airborne(item:Node3D,which:int,entry:Dictionary)->void:
                 shot_light.shader=preload("res://shaders/round_wake.gdshader")
             if tracer.material_override!=shot_light:tracer.material_override=shot_light
             var energy:=maxf(0.,float(entry.get("kineticJ",15000.)))
-            tracer.set_instance_shader_parameter("brightness",sqrt(energy/(energy+6000.)))
+            tracer.set_instance_shader_parameter("brightness",float(entry.get("traceLight",sqrt(energy/(energy+6000.)))))
     var q:=float(entry.get("qbar",-1.))
     var strain:=Vector4.ZERO
     if which==6 and entry.has("storeStrain"):

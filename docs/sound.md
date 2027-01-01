@@ -15,7 +15,9 @@
 
 ## 复现
 
-`data/audio` 里的 24 个 PCM WAV 是可编辑的发行源文件，构建直接读取它们，无需生成服务。使用带 NumPy 和 SciPy 的 Python 运行 `python tools/soundbank.py --verify` 检查格式、峰值、均值和循环边界。省略 `--verify` 仅用于保有本地原录音的音效编辑环境。
+`data/audio` 里的 28 个 PCM WAV 是可编辑的发行源文件，构建直接读取它们，无需生成服务。使用带 NumPy 和 SciPy 的 Python 运行 `python tools/soundbank.py --verify` 检查声库中的 27 个文件的格式、峰值、均值和循环边界。座椅喷射文件另由混音器加载检查。省略 `--verify` 仅用于保有本地原录音的音效编辑环境。
+
+[武器声场](requirements/weapon-effects.md)增加两段独立炮口瞬态与一段喷流循环。三段均由 Sound 原创生成并在本地剪辑。运行时按射击记录、口径、炮管循环、推力、喷流朝向、听者位置与气象变化，爆响继续由 C++ 压力脉冲合成。原始录音与延续文件只留本机。
 
 在仓库根目录执行下列命令。
 

@@ -30,7 +30,8 @@ double panel_limit(const SectionMaterial& m,const PartState& piece,bool solid,bo
     return (4./3.)*m.yield*slender*slender*(solid?3.1:2.5)*reserve;
 }
 bool motor(int id){return id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0);}
-Vec mouth(const Airframe& spec,const Structure& hull,int i) {
+}
+Vec inlet_mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="MiG-29A")return {i?.91:-.91,-.34,-3.4};
     if(spec.id=="F-5A")return {i?.69:-.69,-.067,-2.218};
     if(spec.id=="F-5E")return {i?.75:-.75,-.052,-2.73};
@@ -43,7 +44,6 @@ Vec mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="B737-800")return spec.units[i].point+Vec{0,0,-1.886};
     const auto& section=hull.part(engine_part(i));
     return section.center-Vec{0.,0.,section.half.z};
-}
 }
 DamageEffects AircraftSlot::failures()const {
     auto condition=structure.effects();
@@ -253,7 +253,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     for(int k=0;k<(single?2:spec.engine_count);++k){
         const int i=single?0:k;
         if(structure.part(engine_part(i)).detached || water.ingestion[i]>=1.)continue;
-        const auto intake=mouth(spec,structure,k);
+        const auto intake=inlet_mouth(spec,structure,k);
         const double lip=spec.id=="MiG-29A"?.385:std::clamp(structure.part(engine_part(i)).half.y*.67,.12,.84);
         const double depth=level-body.basis.world(intake).dot(up)+lip;
         const double fraction=saturate(depth/(2.*lip));

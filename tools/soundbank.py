@@ -16,8 +16,9 @@ IN = ROOT / "local"
 OUT = ROOT / "data/audio"
 RATE = 48000
 BED = ("cold", "dry", "hot", "turbine", "starter", "radial", "fan", "wind", "buffet",
-       "ram", "rolling", "actuator", "rattle", "air")
-HITS = ("switch", "relay", "lock", "tyre", "metal", "crush", "ignite", "blast", "shock", "burst")
+       "ram", "rolling", "actuator", "rattle", "air", "rocket")
+HITS = ("switch", "relay", "lock", "tyre", "metal", "crush", "ignite", "blast", "shock", "burst",
+        "cannon", "cannon-heavy")
 
 @cache
 def source(name):
@@ -71,8 +72,16 @@ def save(key, x, *, overlap=0, onset=.002, tail=.046):
         x = x*min(.89/max(1.e-7, np.max(np.abs(x))), .184/rms(x))
     wavfile.write(OUT/f"{key}.wav", RATE, np.rint(x*32767).astype('<i2'))
 
+def weapon_sources():
+    # Private Sound originals. Keep the attack of the short burst only.
+    # The feed clock supplies every subsequent shot and all gun cadence.
+    save("rocket", band(cut("weapon-audio/rocket", .25, 4.86), 39, 15500), overlap=.64)
+    save("cannon", band(cut("weapon-audio/cannon", .123, .191), 94, 16600), onset=.00025, tail=.046)
+    save("cannon-heavy", band(cut("weapon-audio/heavy", .095, .277), 34, 14600), onset=.00025, tail=.10)
+
 def render():
     OUT.mkdir(exist_ok=True, parents=True)
+    weapon_sources()
     idle = cut("jetSound", .10, 5.42)
     jet = cut("jetSound", 6.62, 11.93)
     air = cut("wind", .12, 5.87)
