@@ -35,7 +35,23 @@ const EXAMPLES:={
 # Short forms of the same typed aircraft command. They have no handlers or
 # extra privileges of their own and are visible to both completion clients.
 const OPERATIONS=preload("res://operations.gd")
+const HELP_SUMMARY:="共 %d 条    Get-Help 命令名 查看参数和示例"
+const CAPTIONS:={
+    "Get-SimContext":"读取模拟器上下文","Get-FlightTelemetry":"读取实时飞行遥测",
+    "Get-Frame":"查询同帧读数","Get-DamageReport":"生成逐部件受损报告",
+    "Get-Aircraft":"查询机队性能图鉴","Get-Runway":"查询机场与跑道",
+    "Get-Settings":"读取模拟器设置","Find-Manual":"检索飞行手册与键位",
+    "Get-Screenshot":"截取实时 3D 画面","Export-FlightDump":"导出飞行 Dump",
+    "Set-Settings":"修改模拟器设置","Set-ChartLayers":"设置航图图层","Set-FlightPlan":"修改飞行计划",
+    "Invoke-Sortie":"架次起飞 / 重开","Invoke-Aircraft":"操纵飞机","Set-FlightControl":"调整飞行操纵",
+    "Set-CameraView":"切换视角","Set-AIOrder":"编队指令","Set-Fault":"设置故障",
+    "Get-SimRate":"查询模拟倍率","Set-SimRate":"设置模拟倍率",
+    "Get-FlightPanel":"读取仪表面板","Set-FlightPanel":"设置仪表面板",
+    "Get-Trials":"查询试验条件","Set-Trial":"修改试验条件","Invoke-Trial":"启动试验"}
 static var SWITCHES:=OPERATIONS.console()
+
+static func caption(id:String)->String:
+    return CAPTIONS.get(NAMES.get(id,""),id)
 
 static func _switch(name_:String)->String:
     for key in SWITCHES:
@@ -49,6 +65,12 @@ func catalog()->Array:
     return items
 
 func help_for(name_:String)->Dictionary:
+    if name_.to_lower()=="get-command":
+        return {"ok":true,"command":"Get-Command","description":"列出命令，支持按名称或说明搜索。",
+            "syntax":"Get-Command [关键词]","parameters":{},"example":"Get-Command 配平"}
+    if name_.to_lower()=="get-help":
+        return {"ok":true,"command":"Get-Help","description":"查看命令的参数、用法和示例。",
+            "syntax":"Get-Help [命令名]","parameters":{},"example":"Get-Help Get-Frame"}
     if name_.to_lower() in ["clear","cls","clear-host"]:
         return {"ok":true,"command":"Clear","description":"清空控制台输出，保留命令历史。也可按 Ctrl+L。",
             "syntax":"Clear","parameters":{},"example":"Clear"}
@@ -99,6 +121,7 @@ static func _switch_values(key:String)->Array:
     if row[2]=="":return []
     match key:
         "extinguish":return ["1","2"]
+        "wipers":return ["0","1","2"]
         "flaps":return ["0","0.5","1"]
         "mode":return ["1","2","3","4","5","6","7"]
         _:return ["-1","0","1"]
@@ -116,6 +139,33 @@ func setup(k:Node,tools:Node)->void:
 
 static func fail(message:String)->Dictionary:
     return {"ok":false,"error":message}
+
+static func _token_error(message:String,index:int)->Dictionary:
+    return {"ok":false,"error":message,"invalid_token":index}
+
+# Derive character positions only after an error. Use the dispatcher's
+# original tokens so spaces, quoted flags and repeated arguments are unambiguous.
+static func problem_span(command:String,result:Dictionary)->Vector2i:
+    var none:=Vector2i(-1,-1)
+    if not result.has("invalid_token") and not result.has("invalid_parameter"):return none
+    var scan:=_split(command)
+    if not scan.ok:return none
+    var tokens:PackedStringArray=scan.tokens
+    var index:=int(result.get("invalid_token",-1))
+    var parameter:=_norm(str(result.get("invalid_parameter","")))
+    var pos:=0
+    for i in tokens.size():
+        var word:=tokens[i]
+        var begin:=command.find(word,pos)
+        if begin<0:return none
+        pos=begin+word.length()
+        if i==index:return Vector2i(begin,pos)
+        if not parameter.is_empty() and word.begins_with("-") and _norm(word)==parameter:
+            if i+1<tokens.size():
+                var value_start:=command.find(tokens[i+1],pos)
+                if value_start>=0:pos=value_start+tokens[i+1].length()
+            return Vector2i(begin,pos)
+    return none
 
 static func _norm(s:String)->String:
     return s.to_lower().replace("_","").replace("-","")
@@ -195,8 +245,12 @@ func describe(id:String)->Dictionary:
 
 func complete(input:String)->PackedStringArray:
     var result:=PackedStringArray()
-    var pieces:=input.split(" ",false)
-    var more:=input.ends_with(" ")
+    # Do not offer a flag inside a pasted JSON array or a quoted string.
+    # A complete token must have the same boundaries as the dispatcher.
+    var scanned:=_split(input)
+    if not scanned.ok:return result
+    var pieces:PackedStringArray=scanned.tokens
+    var more:=input.ends_with(" ") or input.ends_with("\t")
     var prefix:="" if more or pieces.is_empty() else pieces[-1].to_lower()
     var n:=pieces.size()-(0 if more else 1)
     if n<=0 or (n==1 and pieces[0].to_lower()=="get-help"):
@@ -216,10 +270,16 @@ func complete(input:String)->PackedStringArray:
     if id=="":return result
     var props:=_props(id)
     var prior:=_norm(pieces[n-1])
+    var supplied:={}
+    for i in range(1,n):
+        if pieces[i].begins_with("-"):supplied[_norm(pieces[i])]=true
     var values:Array=[]
     for key in props:
         if _norm(key)!=prior or not pieces[n-1].begins_with("-"):continue
         var p:Dictionary=props[key]
+        # A bare boolean is complete before another flag. Every other
+        # parameter still needs its value, even if it begins with a minus.
+        if p.get("type")=="boolean" and prefix.begins_with("-"):break
         if p.has("enum"):values=p["enum"]
         elif id=="aircraft_command" and key=="value":
             for i in range(1,n-1):
@@ -230,18 +290,19 @@ func complete(input:String)->PackedStringArray:
         elif key=="runway":values=sim.app.fields.map(func(f):return f.id)
         elif key=="weather":values=sim.HOME.WEATHER
         elif key=="part":values=sim.PART_ALIASES.keys()
-        if not values.is_empty():
-            for val in values:
-                if str(val).to_lower().begins_with(prefix) and not str(val) in result:result.append(str(val))
-            return result
+        for val in values:
+            if str(val).to_lower().begins_with(prefix) and not str(val) in result:result.append(str(val))
+        return result
     for key in props:
         var token:=param(key)
         if id=="aircraft_command":
-            var selected:=" "+input.to_lower()+" "
-            if selected.contains(" -commands ") and key in ["key","value"]:continue
-            if selected.contains(" -key ") and key=="commands":continue
+            if supplied.has("commands") and key in ["key","value"]:continue
+            if (supplied.has("key") or supplied.has("value")) and key=="commands":continue
+        if id=="get_frame_fields":
+            if supplied.has("fields") and key in ["find","limit","offset"]:continue
+            if (supplied.has("find") or supplied.has("limit") or supplied.has("offset")) and key=="fields":continue
         if not token.to_lower().begins_with(prefix):continue
-        if (" "+input.to_lower()+" ").contains(" "+token.to_lower()+" "):continue
+        if supplied.has(_norm(token)):continue
         result.append(token)
     return result
 
@@ -260,7 +321,7 @@ func parse(command:String)->Dictionary:
         if words.size()==2:
             var pattern:=words[1].replace("*","").to_lower()
             items=items.filter(func(item):return item.to_lower().contains(pattern) or str(help_for(item).get("description","")).contains(pattern))
-        return {"ok":true,"info":{"ok":true,"commands":items,"help":"共 %d 条    Get-Help 命令名 查看参数和示例"%items.size()}}
+        return {"ok":true,"info":{"ok":true,"commands":items,"help":HELP_SUMMARY%items.size()}}
     if name_=="get-help":
         if words.size()!=2:return fail("用法  Get-Help 命令名")
         var help:=help_for(words[1])
@@ -269,7 +330,7 @@ func parse(command:String)->Dictionary:
     var alias:=_switch(words[0])
     if not alias.is_empty():return _switch_command(alias,words)
     var id:=lookup(words[0])
-    if id=="":return fail("无法识别命令。使用 Tab 补全或 Get-Command 查看列表")
+    if id=="":return _token_error("无法识别命令。使用 Tab 补全或 Get-Command 查看列表",0)
     var props:=_props(id)
     var args:={}
     var i:=1
@@ -278,36 +339,41 @@ func parse(command:String)->Dictionary:
         if words[i].begins_with("-"):
             for key in props:
                 if _norm(key)==_norm(words[i]):name=key;break
-            if name=="":return fail("未知参数 "+words[i])
+            if name=="":return _token_error("未知参数 "+words[i],i)
             i+=1
         elif props.size()==1:name=props.keys()[0]
         elif id=="get_flight_telemetry":name="include_peers"
-        else:return fail("参数名前应有短横线，例如 -Aircraft")
-        if args.has(name):return fail("重复参数 "+param(name))
+        else:return _token_error("参数名前应有短横线，例如 -Aircraft",i)
+        if args.has(name):return _token_error("重复参数 "+param(name),i-1)
         var kind:String=props[name].get("type","")
         if kind=="boolean" and (i==words.size() or words[i].begins_with("-")):
             args[name]=true
             continue
-        if i==words.size():return fail("缺少参数值 "+param(name))
+        if i==words.size():return _token_error("缺少参数值 "+param(name),i-1)
         var raw:=words[i]
         i+=1
-        if raw.begins_with('"') or raw.begins_with("'"):
+        var quoted:=raw.begins_with('"') or raw.begins_with("'")
+        if quoted:
             if raw.length()<2 or raw.right(1)!=raw.left(1):return fail("引号没有配对")
-            raw=raw.substr(1,raw.length()-2)
+            if raw.begins_with('"') and kind in ["string",""]:
+                var literal:=JSON.new()
+                if literal.parse(raw)!=OK or not literal.data is String:return fail("字符串格式错误，请检查引号和转义")
+                raw=literal.data
+            else:raw=raw.substr(1,raw.length()-2)
         if kind=="array" or kind=="object":
             var json:=JSON.new()
-            if json.parse(raw)!=OK:return fail("参数 "+param(name)+" 需要有效的 JSON")
+            if json.parse(raw)!=OK:return _token_error("参数 "+param(name)+" 需要有效的 JSON",i-1)
             args[name]=json.data
         elif kind=="boolean":
-            if not raw.to_lower() in ["true","false","$true","$false","1","0"]:return fail("布尔值应为 true 或 false")
+            if not raw.to_lower() in ["true","false","$true","$false","1","0"]:return _token_error("布尔值应为 true 或 false",i-1)
             args[name]=raw.to_lower() in ["true","$true","1"]
-        elif kind=="integer" or (kind=="" and raw.is_valid_int()):
-            if not raw.is_valid_int():return fail("参数 "+param(name)+" 需要整数")
+        elif kind=="integer" or (kind=="" and not quoted and raw.is_valid_int()):
+            if not raw.is_valid_int():return _token_error("参数 "+param(name)+" 需要整数",i-1)
             args[name]=int(raw)
         elif kind=="number":
             if id=="aircraft_command" and name=="value" and raw.to_lower() in ["on","off","true","false","$true","$false"]:
                 raw="1" if raw.to_lower() in ["on","true","$true"] else "0"
-            if not raw.is_valid_float():return fail("参数 "+param(name)+" 需要数字")
+            if not raw.is_valid_float():return _token_error("参数 "+param(name)+" 需要数字",i-1)
             args[name]=float(raw)
         else:args[name]=raw
     if id=="aircraft_command" and (args.has("key") or args.has("value")):
@@ -315,7 +381,24 @@ func parse(command:String)->Dictionary:
         args={"commands":[{"key":str(args.key).to_lower(),"value":args.get("value",1.)}]}
     return prepare(id,args)
 
-static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0)->String:
+# A tool receipt can seed an editable prompt only when the normal player
+# parser reproduces the same call. Never carry over an approval.
+func editable_line(id:String,args:Dictionary)->String:
+    if not NAMES.has(id):return ""
+    var words:=PackedStringArray([NAMES[id]])
+    for key in args:
+        if not (key is String or key is StringName):return ""
+        words.append(param(key))
+        var value:Variant=args[key]
+        if value is float and is_finite(value) and value==floor(value) and absf(value)<9e15:
+            words.append(str(int(value)))
+        else:words.append(JSON.stringify(value,"",false,true))
+    var line:=" ".join(words)
+    var parsed:=parse(line)
+    if parsed.get("id")!=id or parsed.get("args")!=args:return ""
+    return line
+
+static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0,issue:Dictionary={})->String:
     if depth>6:return "参数嵌套过深"
     var kind:=str(rule.get("type",""))
     var num:=value is int or value is float
@@ -331,7 +414,9 @@ static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0)->Strin
                 # while JSON uses String. Validate both against the same schema.
                 if not (key is String or key is StringName) or not rule.properties.has(str(key)):return "未知参数 "+str(key)
                 var bad:=_validate(value[key],rule.properties[str(key)],str(key),depth+1)
-                if bad!="":return bad
+                if bad!="":
+                    if depth==0:issue["invalid_parameter"]=str(key)
+                    return bad
     elif kind=="array":
         if not value is Array or value.size()>64:return "需要长度不超过 64 的数组 "+path
         if rule.has("items"):
@@ -351,13 +436,14 @@ static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0)->Strin
 func prepare(id:String,args:Dictionary)->Dictionary:
     if not kernel.has_tool(id) or not NAMES.has(id):return fail("命令未注册 "+id)
     var entry:Dictionary=kernel.get_tool(id)
-    var invalid:=_validate(args,entry.parameters,"")
-    if invalid!="":return fail(invalid)
+    var issue:={}
+    var invalid:=_validate(args,entry.parameters,"",0,issue)
+    if invalid!="":return fail(invalid).merged(issue)
     if id=="aircraft_command":
         if args.commands.is_empty() or args.commands.size()>32:return fail("座舱指令每次需要 1 至 32 项")
         for command in args.commands:
-            var issue:=_switch_error(command.key,float(command.get("value",1.)))
-            if issue!="":return fail(issue)
+            var switch_error:=_switch_error(command.key,float(command.get("value",1.)))
+            if switch_error!="":return fail(switch_error)
     if id=="update_settings":
         for v in args.changes.values():
             if not (v is bool or v is int or v is float or v is String):return fail("设置值需要标量")

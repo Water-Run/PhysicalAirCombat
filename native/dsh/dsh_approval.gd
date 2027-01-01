@@ -24,7 +24,17 @@ static func snapshot(sim) -> Dictionary:
 		instance = app.flight.get_instance_id()
 	return {"scene":{"mode":"paused" if app.mode==app.State.PAUSE else "flight",
 			"aircraft":str(own.id), "end":int(own.get("end",0)), "slot":int(app.frame.get("slot",0))},
-			"instance":instance}
+			"instance":instance,"tick":app.frame.get("tick")}
+
+# Both confirmation surfaces must notice a change of target while the
+# question was open. The plan and tick remain local to the comparison.
+static func target(sim)->Dictionary:
+	if sim==null or not is_instance_valid(sim.app):return {}
+	var app=sim.app
+	var result:={"mode":app.mode,"flight":snapshot(sim)}
+	if app.mode==app.State.MENU:
+		result["plan"]=app.selection.duplicate(true)
+	return result
 
 static func eligible(tool:String, args:Dictionary, context:Dictionary, request:String) -> bool:
 	if tool not in LOCAL_ACTIONS or context.is_empty() or request.length()<2 or request.length()>2048:

@@ -75,6 +75,9 @@ func _register_all(k: Node, scope) -> void:
 		"description":"批量查询同一物理帧。无参数列出可用字段。点号展开字段与从零开始的下标，# 按可见对象编号或机位读取，如 state.tas、state.engines.0、peers#1.position、objects#2.loadG。旧记录缺项、未知、不可见与 0 分开返回。只读，不截屏，不移动光标。",
 		"parameters":{"type":"object","properties":{
 			"fields":{"type":"array","items":{"type":"string"},"description":"字段名列表，留空查看字段目录"},
+			"find":{"type":"string","description":"按路径片段搜索当前帧并返回读数，例如 fuel、loadG。与 fields 二选一。"},
+			"offset":{"type":"integer","description":"仅用于 find，续查同一帧时填上页的 next_offset"},
+			"limit":{"type":"integer","description":"每页 1 至 64 个匹配项，默认 24"},
 			"tick":{"type":"integer","description":"回放当前或已记录的更早物理步，省略则用当前帧"}}},
 		"handler":Callable(self,"_tool_frame_fields")
 	})
@@ -733,6 +736,7 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"throttle": s.get("throttle"),
 			"level_autopilot": s.get("level"),
 			"assist": s.get("assist"),
+			"control_path": s.get("controlPath"),
 			"integrity_pct": snappedf(float(s.integrity) * 100.0, 0.1) if s.has("integrity") else null,
 			"broken_links": s.get("broken"),
 			"warnings": {
@@ -1778,19 +1782,20 @@ func _compact_state_after() -> Dictionary:
 		"hz": int(app.frame.hz),
 		"gear_extension": app.frame.own.get("gear"),
 		"surface_positions": _surface_positions(app.frame.own.get("surfaces", [])),
-		"cas_kmh": roundi(float(s.get("cas", 0.)) * 3.6),
-		"altitude_m": roundi(float(s.get("altitude", 0.))),
-		"heading_deg": roundi(float(s.get("heading", 0.))),
-		"throttle": float(s.get("throttle", 0.)),
-		"powered": bool(s.get("powered", false)),
-		"gear_down": bool(s.get("gearDown", false)),
-		"flaps": float(s.get("flaps", 0.)),
-		"airbrake": bool(s.get("airbrake", false)),
-		"level_autopilot": bool(s.get("level", false)),
-		"radar": bool(s.get("radar", false)),
-		"armed": bool(s.get("armed", false)),
-		"mode": int(s.get("mode", 1)),
-		"integrity_pct": snappedf(float(s.get("integrity", 1.)) * 100.0, 0.1)
+		"control_path": s.get("controlPath"),
+		"cas_kmh": roundi(float(s.cas) * 3.6) if s.get("cas")!=null else null,
+		"altitude_m": roundi(float(s.altitude)) if s.get("altitude")!=null else null,
+		"heading_deg": roundi(float(s.heading)) if s.get("heading")!=null else null,
+		"throttle": s.get("throttle"),
+		"powered": s.get("powered"),
+		"gear_down": s.get("gearDown"),
+		"flaps": s.get("flaps"),
+		"airbrake": s.get("airbrake"),
+		"level_autopilot": s.get("level"),
+		"radar": s.get("radar"),
+		"armed": s.get("armed"),
+		"mode": s.get("mode"),
+		"integrity_pct": snappedf(float(s.integrity) * 100.0, 0.1) if s.get("integrity")!=null else null
 	}
 
 static func _resolve_named_index(val: Variant, table: Array) -> int:
