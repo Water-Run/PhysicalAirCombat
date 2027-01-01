@@ -8,7 +8,8 @@ import * as T from "three";
 import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingTopY} from "./bays";
 import {strutBay,legFairing,type Plan} from "./skew_bay";
 import {batch,box,bulb,canvas,texture,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
-  sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
+  sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V,ribsBetween,boxEnd} from "./geometry";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {Paints} from "./livery";
 import {alongSill,j7Glazing} from "./chengdu_glass";
 import {smoothLoft} from "./sections";
@@ -21,6 +22,7 @@ import installations from "../../data/installations.json";
 
 const spec=fleet["J-7G"];
 const plan=plans["J-7G"];
+const ROOT_PANEL=.685;
 const names=["centre barrel","forward barrel","rear deck","left root","right root","left wing",
   "right wing","WP-13F","reserve motor","left tailplane","right tailplane","vertical tail",
   "ventral reserve","nose strut","left strut","right strut"];
@@ -80,7 +82,7 @@ function inLane(side:number,at:V,margin:number){
   });
 }
 /** Lined pocket between the intake duct and the side skin. */
-function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
+function wheelPocket(parent:T.Group,p:Paints<any>,side:number,skin:T.Mesh){
   const g=group(parent,"main wheel pocket"),n=22;
   const flank=(y:number,z:number)=>{
     const [,w,lo,hi,,k=1]=station(ribs,z),c=Math.min(1,Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5));
@@ -91,7 +93,9 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
     for(let i=0;i<=n;i++){const y=lerp(top,-.018,i/n);out.push([flank(y,z)-.012,y]);}
     return out;
   };
-  const steps=16,z=(j:number)=>lerp(BAY.front+.002,BAY.rear-.002,j/steps);
+  // The end walls stand behind the edge of the opening, or a slanting view
+  // finds the gap between them and the skin.
+  const steps=16,z=(j:number)=>lerp(BAY.front-.006,BAY.rear+.006,j/steps);
   for(let j=0;j<steps;j++){
     const a=ring(z(j)),b=ring(z(j+1));
     for(let i=0;i+1<a.length;i++){
@@ -105,8 +109,12 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
   }
   for(const end of [0,steps]){
     const at=z(end),rim=ring(at);
-    for(let i=0;i<=12;i++){
-      const x=lerp(.655,BAY.hinge+.004,i/12);rim.push([x,j7SkinY(x,at)+.010]);
+    // The barrel is made of flat facets, up to 6 mm off the smooth section, so
+    // the edge follows the skin itself.
+    for(let i=0;i<=26;i++){
+      const x=lerp(.655,BAY.hinge+.004,i/26);
+      const hit=new T.Raycaster(new T.Vector3(side*x,-1,at),new T.Vector3(0,1,0)).intersectObject(skin)[0];
+      rim.push([x,(hit?hit.point.y:j7SkinY(x,at))+.003]);
     }
     rim.push(rim[0]);
     // Concentric rows, so that the baked occlusion follows the open side.
@@ -118,7 +126,9 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
       idx.push(...(ahead?[d,a,b,d,b,c]:[d,b,a,d,c,b]));
     });
     mesh(g,surface(xyz,uv,idx),p.strut);
-    line(g,p.frame,rim.map(([x,y])=>[side*(x+(x<.5?.006:-.006)),y,at+(end?-.003:.003)] as V),.003,6);
+    // The skin rises by .7 across the lower edge, so the inner points, which move
+    // outboard, need more height to stay clear of it.
+    line(g,p.frame,rim.map(([x,y])=>[side*(x+(x<.5?.006:-.006)),y+(y<-.05?x<.5?.009:.004:0),at+(end?-.003:.003)] as V),.003,6);
   }
   for(const u of [.3,.7]){
     const at=lerp(BAY.front,BAY.rear,u);
@@ -308,7 +318,7 @@ export class Chengdu {
     for(const side of [-1,1])openWell(midSkin,handed(side,[BAY.hinge-.010,-.72,BAY.front],[BAY.lip,-.022,BAY.rear]));
     // Inside the wing root the foot of the folded strut passes the side skin.
     for(const side of [-1,1])openWell(midSkin,handed(side,[.60,-.05,FOOT[0]],[BAY.lip,FOOT[2],FOOT[1]]));
-    for(const side of [-1,1])wheelPocket(center,p,side);
+    for(const side of [-1,1])wheelPocket(center,p,side,midSkin);
     // Barrel laps are flush and live in the finish map. A tube at a row
     // of skin vertices occludes the entire neighbouring strip in the bake.
     // Raised dorsal spine running from the rear-hinged canopy to the fin root,
@@ -534,17 +544,22 @@ export class Chengdu {
     const p=this.paint,rows=plan.ribs as Rib[],seam=plan.division,hinge=plan.hinge;
     for(const [i,side] of [-1,1].entries()){
       const root=this.parts[3+i],tip=this.parts[5+i];
-      for(const [j,slice] of [rows.slice(0,seam+1),rows.slice(seam)].entries()){
+      for(const [j,all] of [rows.slice(0,seam+1),rows.slice(seam)].entries()){
         const carrier=j===0?root:tip,mat=p.wings[i];
-        const a=slice[0],b=slice.at(-1)!;
-        const piv=(f:number):V=>[side*a[0],a[3],lerp(a[1],a[2],f)];
-        const panel=(label:string,f0:number,f1:number,fh:number)=>{
+        // The body side is the inner end of the two root panels. The
+        // stub that runs on inside it stays with the wing.
+        const panel=(label:string,fh:number)=>{
+          const slice=j?all:ribsBetween(all,ROOT_PANEL);
+          if(!j)foil(carrier,mat,ribsBetween(all,all[0][0],ROOT_PANEL),side,{...tongue("J-7G",label,fh),uvScale:4.165});
+          const a=slice[0],b=slice.at(-1)!;
+          const piv=(f:number):V=>[side*a[0],a[3],lerp(a[1],a[2],f)];
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,clearEnds(slice),side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
+          foil(g,mat,clearEnds(slice,undefined,j?.021:0),side,{...tongue("J-7G",label,fh),free:beside("J-7G",label),pivot:at,uvScale:4.165});
         };
-        const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
+        const skin=foil(carrier,mat,all,side,{...socket("J-7G","leading edge",.140),
+          ...socket("J-7G",j?"aileron":"flap",hinge),uvScale:4.165});
         if(j===0){
           // The side skin of the fuselage hides the stub inside it. Open the
           // stub for the wheel, then the slanting lane for the folded strut.
@@ -554,8 +569,8 @@ export class Chengdu {
           strutBay(carrier,skin,notch,[0,2],p.strut);
           notchCheeks(carrier,p,side);
         }
-        panel("leading edge",0,.139,.140);
-        panel(j?"aileron":"flap",hinge+.002,1.,hinge);
+        panel("leading edge",.140);
+        panel(j?"aileron":"flap",hinge);
       }
       // Small wingtip fairing + nav lamp.
       const end=rows.at(-1)!;
@@ -572,11 +587,12 @@ export class Chengdu {
       }
       // All-moving horizontal stabilators rooted cleanly inside the aft fuselage.
       const piv:V=[side*shell.tailPin[0],shell.tailPin[1],shell.tailPin[2]];
-      rod(this.parts[9+i],p.steel,[side*.36,piv[1],piv[2]],[side*.50,piv[1],piv[2]],.034,.032,12);
+      rod(this.parts[9+i],p.steel,[side*.36,piv[1],piv[2]],[side*.67,piv[1],piv[2]],.034,.032,12);
       const stab=group(this.parts[9+i],"stabilator",piv);
       stab.userData.axis=[1,side*shell.tailSlope,0];
       const hRows=shell.tailplane as Rib[];
-      foil(stab,p.tail,hRows,side,{pivot:piv,uvScale:2.04});
+      const fit=tailRoot([this.parts[0],this.parts[2]],side,piv,hRows);
+      foil(stab,p.tail,fit.ribs,side,{root:fit.root,pivot:piv,uvScale:2.04});
       this.animate.push(s=>{stab.rotation.x=-.38*s.pitch;});
     }
   }
@@ -585,7 +601,8 @@ export class Chengdu {
     // Tall swept vertical tail (overall height 4.10 m above ground with gear 1.59 m -> y=2.51 m).
     const rows=shell.fin as Rib[];
     const [ratio,bottom,top]=shell.rudder;
-    const rudder=verticalHinge(base,p.fins[0],p.steel,rows,1,ratio,bottom,top,[4.60,4.90]);
+    // The rudder ends above the fin's root fairing, whose ridge is at .909.
+    const rudder=verticalHinge(base,p.fins[0],p.steel,rows,1,ratio,Math.max(bottom,.921),top,[4.60,4.90],rows,RUDDER);
     const axis=new T.Vector3(...rudder.userData.axis);
     this.animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.38*s.yaw);});
     rod(base,p.plain,[0,2.485,6.02],[0,2.503,6.943],.048,.042,14);
@@ -712,7 +729,7 @@ export class Chengdu {
         for(const u of [.26,.62])web(p.steel,row(ribs[i],u),row(ribs[i+1],u),.021,.012,8);
         for(let k=0;k<3;k++){
           const q=k===0?ribs[i]:ribs[i].map((v,j)=>lerp(v,ribs[i+1][j],k/3)) as Rib;
-          web(p.frame,row(q,.15),row(q,.751),.014,.011,8);
+          web(p.frame,row(q,boxEnd(q,.14)),row(q,boxEnd(q,plan.hinge)),.014,.011,8);
         }
       }
     }

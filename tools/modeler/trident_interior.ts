@@ -3,7 +3,10 @@
 // The passenger arrangement is a fitted 80-place cabin, not a claim about
 // the individual seating assignment of aircraft 2131 in service.
 import * as T from "three";
-import {box,group,hoop,line,rod,sectionPoint,station,tau,type Rib,type Station,type V} from "./geometry";
+import {box,group,hoop,line,rod,sectionPoint,station,tau,type Rib,type Station,type V,boxEnd} from "./geometry";
+import fleet from "../../data/fleet.json";
+
+const hinge=fleet["Trident-1E"].plan.hinge;
 import type {TridentPaint} from "./trident_finish";
 import shell from "../../data/shells/Trident-1E.json";
 import units from "../../data/installations.json";
@@ -89,12 +92,13 @@ export function tridentInterior(parts:T.Group[],p:TridentPaint,hull:Station[],pl
       const at=(row:Rib,t:number):V=>[side*row[0],row[3],row[1]+t*(row[2]-row[1])];
       for(const t of [.203,.457,.689]){
         const r=Math.min(.057,b[4]*.105);
-        rod(root,p.steel,at(a,t),at(b,t),r,r*.938,10);
+        const u=(q:Rib)=>Math.min(t,boxEnd(q,hinge,r+.006));
+        rod(root,p.steel,at(a,u(a)),at(b,u(b)),r,r*.938,10);
       }
       for(let j=0;j<4;j++){
         const rib=a.map((n,k)=>n+(b[k]-n)*j/4) as Rib;
         const r=Math.min(.021,rib[4]*.067);
-        rod(root,p.wall,at(rib,.148),at(rib,.726),r,r,10);
+        rod(root,p.wall,at(rib,.148),at(rib,boxEnd(rib,hinge)),r,r,10);
       }
     }
     const truss=inside(9+index);

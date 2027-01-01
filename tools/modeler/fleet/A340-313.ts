@@ -5,14 +5,15 @@
 // spoilers per wing, nose / wing-bogie / centreline landing gear.
 // Coordinates: right / up / aft, origin near 5 % MAC; y = h - 4.72 m.
 import * as T from "three";
-import {handed, loftSection, openSlot, openWell, sectionY, stationBottomY, wingBottomY} from "../bays";
-import {batch, box, bulb, clamp, color, disc, foil, group, hoop, lerp, line, loft, mesh, quad, rod,
-  sectionPoint, smooth, station, surface, tau, type Paint, type Rib, type Station, type V} from "../geometry";
+import {backed, handed, loftSection, openSlot, openWell, sectionY, stationBottomY, wingBottomY} from "../bays";
+import {batch, box, bulb, clamp, clearEnds, color, cove, disc, foil, group, hoop, lerp, line, loft, mesh, quad, rod,
+  roundNose, sectionPoint, smooth, station, surface, tau, type Paint, type Rib, type Station, type V} from "../geometry";
 import {Paints, type FleetMarks} from "../livery";
 import {smoothLoft} from "../sections";
 import {buildGear, gearPose, type GearSet} from "./gear";
 import {buildWing, finWithRudder, makeParts, onWing, wingCarrier} from "./kit";
 import {parked, type Animate, type JetPose} from "../mechanics";
+import {ELEVATOR, RUDDER, trackFairing} from "../travel";
 import {buildCabin} from "./A340-313.cabin";
 import {fairingFinish, fairingUV, wellFinish} from "./A340-313.finish";
 import gearData from "../../../data/gear/A340-313.json";
@@ -786,8 +787,10 @@ export class Model {
     buildWing(this.parts, p, {...spec.plan, ribs: plan}, {
       leading, leadingHinge: .14,
       flaps: [{from: 6.2, to: 9.2}, {from: 9.35, to: 19.5}],
-      ailerons: [{from: 20.3, to: 24.15}, {from: 24.25, to: 28.1}],
-    }, {capTip: false, uvScale: 28.6});
+      // The trailing edge bends at the rib at 20.5 m. A straight hinge line
+      // starts there.
+      ailerons: [{from: 20.5, to: 24.15}, {from: 24.25, to: 28.1}],
+    }, {capTip: false, uvScale: 28.6, travel: "A340-313"});
     const tipRib = plan.at(-1)!;
     for (const side of [-1, 1]) {
       const root = this.parts[side < 0 ? 3 : 4], tip = this.parts[side < 0 ? 5 : 6];
@@ -829,7 +832,7 @@ export class Model {
           const r = ribAt(x), z = lerp(r[1], r[2], f);
           const y = upper(side * x, z);
           if (!Number.isFinite(y)) throw new Error(`A340-313: unsupported spoiler at x ${x}, z ${z}`);
-          return [side * x, y + .005, z];
+          return [side * x, y + (a < 13 ? .005 : .006), z];
         };
         const P0 = at(a, .60), P1 = at(b, .60);
         const nu = 10, nv = 4, pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -863,17 +866,22 @@ export class Model {
           if (side < 0) idx.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1);
           else idx.push(k, k + nu + 2, k + 1, k, k + nu + 1, k + nu + 2);
         }
-        mesh(g, surface(pos, uv, idx), p.plain);
+        // The trailing edge lies on the flap, so the panel tapers to a wedge.
+        // The outer tank reaches up to the skin there and leaves the outer
+        // panels no more than a thin plate.
+        const reach = new T.Vector3(...at(a, .775)).sub(new T.Vector3(...P0)).applyMatrix4(inv).z;
+        backed(mesh(g, surface(pos, uv, idx), p.plain), p.frame, v => a < 13 ? lerp(.012, .003, clamp(1.6 * v.z / reach)) : .002);
         this.spoilers.push(g);
       }
       // Flap track fairings: long canoes whose tails reach well past the trailing edge.
       for (const fx of [7.5, 11.3, 14.4, 17.65, 19.3]) {
-        const r = ribAt(fx), yb = under(fx, r[2] - .8), z0 = lerp(r[1], r[2], .52), z1 = r[2] + 1.25, x = side * fx;
-        const rows: Station[] = [[z0, .03, yb - .02, yb + .12, x], [lerp(z0, z1, .3), .27, yb - .3, yb + .12, x],
-          [lerp(z0, z1, .6), .32, yb - .4, yb + .1, x], [lerp(z0, z1, .88), .21, yb - .29, yb + .02, x], [z1, .03, yb - .12, yb - .08, x]];
-        const holder = onWing(wingCarrier(this.parts, side, fx), "flap actuator", [x, yb, 0]);
-        loft(holder, p.belly, smoothLoft(rows, 3), 14, [-Math.PI, Math.PI], [x, yb, 0]);
-        rod(holder, p.darkMetal, [0, -.12, z1 - .25], [0, -.11, z1 + .05], .09, .01, 8);
+        const r = ribAt(fx), z = lerp(r[1], r[2], spec.plan.hinge), at: V = [side * fx, under(fx, z), z];
+        const carrier = wingCarrier(this.parts, side, fx);
+        const holder = onWing(carrier, "flap actuator", at), aft = group(carrier, "flap", at);
+        aft.userData.hinge = spec.plan.hinge; aft.userData.side = side;
+        trackFairing(holder, aft, [p.belly, p.belly], {id: "A340-313", ribs: plan, hinge: spec.plan.hinge, side, at,
+          skins: carrier.children.filter((c): c is T.Mesh => c instanceof T.Mesh),
+          front: lerp(r[1], r[2], spec.plan.hinge) - lerp(r[1], r[2], .52), tail: 1.25, depth: .36, width: .24});
       }
       // Wingtip fence: one blade through the tip, the upper half canted outboard to the full span.
       const pos: V = [side * tipRib[0], tipRib[3], 0];
@@ -988,7 +996,7 @@ export class Model {
   empennage() {
     const p = this.paint, fin = this.parts[11];
     const rows = airframe.fin as Rib[];
-    this.rudders.push(finWithRudder(fin, p.fins[0], p.fins[0], rows, airframe.rudder[0], airframe.rudder[1], airframe.rudder[2]));
+    this.rudders.push(finWithRudder(fin, p.fins[0], p.fins[0], rows, airframe.rudder[0], airframe.rudder[1], airframe.rudder[2], RUDDER));
     foil(fin, p.fins[0], [[3.70, 21.60, 27.0, 0, .10], [4.10, 22.90, 27.0, 0, .14], [4.60, 24.00, 27.0, 0, .18],
       [5.30, 24.78, 27.0, 0, .22]], 1, {vertical: true, uvScale: 2.5});
     // Map both sides of the moving rudder and fixed fin in metres
@@ -1009,13 +1017,15 @@ export class Model {
     bulb(fin, p.port, [0, -2.93, -2], [.08, .09, .14], 10).userData.live = true;
     const tail = airframe.tailplane as Rib[];
     const [x0, y0, z0] = airframe.tailPin;
+    // The shaft is given in metres, so the fraction itself is not used.
+    const ELEVATOR_LINE = .7;
     const hinge = (r: Rib): V => [y0 + (r[0] - x0) * airframe.tailSlope, r[0], z0 + (r[0] - x0) * airframe.elevatorSweep];
     for (const side of [-1, 1]) {
       const part = this.parts[side < 0 ? 9 : 10];
       const a = hinge(tail[0]), b = hinge(tail[2]), pivot: V = [side * a[1], a[0], a[2]];
-      foil(part, p.tail, tail, side, {axis: [a, b], uvScale: 9.53});
+      foil(part, p.tail, tail, side, {axis: [a, b], rearJoint: cove(ELEVATOR_LINE, ELEVATOR, ELEVATOR), uvScale: 9.53});
       const stab = group(part, "stabilator", pivot);
-      foil(stab, p.tail, tail, side, {axis: [a, b], moving: true, pivot, uvScale: 9.53});
+      foil(stab, p.tail, clearEnds(tail), side, {axis: [a, b], moving: true, frontJoint: roundNose(ELEVATOR_LINE, ELEVATOR), pivot, uvScale: 9.53});
       // The rig turns both elevators about an axis whose x component is positive.
       const axis = new T.Vector3(side * (b[1] - a[1]), b[0] - a[0], b[2] - a[2]).normalize();
       if (axis.x < 0) axis.negate();
@@ -1241,7 +1251,10 @@ export class Model {
     const [keel, fore, tail] = [frames(0), frames(1), frames(2)];
     fuselage.forEach((r, k) => {
       if (k === 0 || k === fuselage.length - 1 || (r[0] > .5 && r[0] < 5.6)) return;
-      hoop(r[0] < -14.96 ? fore : r[0] > 15.04 ? tail : keel, p.steel, [r[0], r[1] * .88, r[2] + .16, r[3] - .16], .04, -Math.PI, Math.PI, 20);
+      // A tenth of the width is less than the tube near the nose and the tail
+      // cone. Keep the whole ring under the narrowest skin over its own depth.
+      const narrow = Math.min(...[-.045, 0, .045].map(d => station(hull, r[0] + d)[1]));
+      hoop(r[0] < -14.96 ? fore : r[0] > 15.04 ? tail : keel, p.steel, [r[0], Math.min(r[1] * .88, narrow - .055), r[2] + .16, r[3] - .16], .04, -Math.PI, Math.PI, 20);
     });
   }
 }

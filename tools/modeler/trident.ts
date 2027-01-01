@@ -7,6 +7,7 @@ import shape from "../../data/shells/Trident-1E.json";
 import landing from "../../data/gear/Trident-1E.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,rod,
   station,vec,type Rib,type Station,type V} from "./geometry";
+import {beside,socket,tongue,trackFairing} from "./travel";
 import {smoothLoft} from "./sections";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {glaze,type Window} from "./glazing";
@@ -154,17 +155,23 @@ export class Trident {
   private wings(){
     const p=this.p;
     for(const [i,side] of [-1,1].entries()){
-      const halves=[plan.slice(0,cut+1),plan.slice(cut)];
+      const halves=[plan.slice(0,cut+1),plan.slice(cut)],skins:T.Mesh[]=[];
       for(const [j,ribs] of halves.entries()){
         const section=this.parts[3+i+2*j];
-        const surface=(owner:T.Group,front:number,rear:number,strip=ribs)=>{
-          const panel=foil(owner,p.wing[i],strip,side,{front,rear,chordUV:true,uvScale:14.48});
-          if(owner===section&&front>.1&&rear<.8){
-            // Recess the top sheet under the deployable lift dumpers.
+        const surface=(owner:T.Group,joints:Parameters<typeof foil>[4],strip=ribs)=>{
+          const panel=foil(owner,p.wing[i],strip,side,{...joints,free:owner===section?undefined:beside("Trident-1E",owner.name),chordUV:true,uvScale:14.48});
+          if(owner===section)skins.push(panel);
+          if(joints?.frontJoint&&joints.rearJoint){
+            // Recess the top sheet under the deployable lift dumpers, and
+            // leave the lower half of the cove behind it alone.
+            const above=(x:number,y:number)=>{
+              const n=Math.max(1,strip.findIndex(r=>r[0]>=x)),a=strip[n-1],b=strip[n];
+              return y>lerp(a[3],b[3],(x-a[0])/(b[0]-a[0]));
+            };
             const geo=panel.geometry,pts=geo.attributes.position;
             for(let k=0;k<pts.count;k++){
               const x=Math.abs(pts.getX(k)),u=geo.attributes.uv.getY(k);
-              if(x>=2.902 && x<=11.012 && u>.506 && u<.719 && geo.attributes.normal.getY(k)>0.)
+              if(x>=2.902 && x<=11.012 && u>.506 && u<.719 && geo.attributes.normal.getY(k)>.5 && above(x,pts.getY(k)))
                 pts.setY(k,pts.getY(k)-.026);
             }
             geo.computeVertexNormals();
@@ -172,12 +179,13 @@ export class Trident {
           if(!j)relief(panel,side);
         };
         const edge=.116,hinge=spec.plan.hinge;
-        surface(section,edge+.0012,hinge-.0012);
-        for(const [label,u,a,b] of [["leading edge",edge,0,edge-.0012],
-            [j?"aileron":"flap",hinge,hinge+.0012,1.]] as const){
+        surface(section,{...socket("Trident-1E","leading edge",edge),
+          ...socket("Trident-1E",j?"aileron":"flap",hinge)});
+        for(const [label,u] of [["leading edge",edge],[j?"aileron":"flap",hinge]] as const){
+          const end=tongue("Trident-1E",label,u);
           const movable=group(section,label);
           movable.userData.side=side;movable.userData.hinge=u;
-          if(j)surface(movable,a,b);
+          if(j)surface(movable,end);
           else{
             // Fixed wing-body roots clear the fuselage and the transverse
             // wheel bay. Both cuts share their stations with surface_point.
@@ -187,12 +195,9 @@ export class Trident {
               const p0=ribs[k-1],p1=ribs[k],t=(x-p0[0])/(p1[0]-p0[0]);
               return p0.map((v,q)=>lerp(v,p1[q],t)) as Rib;
             };
-            surface(section,a,b,[...ribs.filter(r=>r[0]<start-.004),at(start-.004)]);
-            surface(movable,a,b,[at(start+.004),...ribs.filter(r=>r[0]>start+.004)]);
+            surface(section,end,[...ribs.filter(r=>r[0]<start-.004),at(start-.004)]);
+            surface(movable,end,[at(start+.004),...ribs.filter(r=>r[0]>start+.004)]);
           }
-          const stock=ribs.map(r=>[...r.slice(0,4),r[4]*.857] as Rib);
-          const seal=foil(section,p.trim,stock,side,{front:u-.0012,rear:u+.0012,uvScale:14.48});
-          if(!j)relief(seal,side);
         }
       }
       const outer=this.parts[5+i];
@@ -207,15 +212,13 @@ export class Trident {
         // The carrier housing remains under the fixed spar. Its aft
         // fairing shares the flap's angular and beam displacement.
         const hinge=spec.plan.hinge,z=lerp(rib[1],rib[2],hinge);
-        const radius=side*(rib[0]-.054);
+        // The last one stays clear of the flap's outer end.
+        const radius=side*Math.min(rib[0]-.054,plan[cut][0]-.118);
         const y=rib[3]-.318*rib[4]-.049;
-        const fore=group(parent,"track head",[radius,y,z]);
-        loft(fore,p.bare,[[-.644,.018,.065,.101],[-.371,.079,-.079,.137],[-.04,.094,-.115,.1]],16);
-        const drive=group(parent,"flap",[radius,y,z]);
+        const at:V=[radius,y,z],fore=group(parent,"track head",at),drive=group(parent,"flap",at);
         drive.userData.hinge=hinge;drive.userData.side=side;
-        const end=rib[2]-z;
-        loft(drive,p.bare,[[.005,.093,-.118,.095],[end*.52,.116,-.158,.086],
-          [end,.077,-.145,-.003],[end+.328,.014,-.093,-.062]],18);
+        trackFairing(fore,drive,[p.bare,p.bare],{id:"Trident-1E",ribs:plan,hinge,side,at,skins,
+          front:.644,tail:.328,depth:.16,width:.1});
       }
     }
   }

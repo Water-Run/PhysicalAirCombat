@@ -4,8 +4,9 @@
 import * as T from "three";
 import shape from "../../data/shells/An-22.json";
 import fleet from "../../data/fleet.json";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,ring,rod,sectionPoint,
-  station,tau,vec,type Rib,type Station,type V} from "./geometry";
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,sectionPoint,
+  station,tau,vec,type Rib,type Station,type V,cove,halfDepth,roundNose} from "./geometry";
+import {RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
 import {glaze,type Window} from "./glazing";
 import {makeParts} from "./fleet/kit";
@@ -121,30 +122,35 @@ function fuselage(parts:T.Group[],p:AnteiFinish){
   return [front,centre];
 }
 
+const RAILS=[3.472,6.102,8.688,10.62,12.198,15.238,18.741,21.442];
+
 function mainplane(parts:T.Group[],p:AnteiFinish){
   const h=plan.hinge,q=plan.double_slot;
   for(const [i,s] of [-1,1].entries()){
     const inner=parts[3+i],tip=parts[5+i],coat=p.wing[i];
-    const section=(parent:T.Group,a:number,b:number,u=0,v=1,m:T.Material=coat)=>{
-      const mesh=foil(parent,m,piece(ribs,a,b),s,{front:u,rear:v,uvScale:end,chordUV:true});
+    const section=(parent:T.Group,a:number,b:number,ends:Parameters<typeof foil>[4])=>{
+      const mesh=foil(parent,coat,piece(ribs,a,b),s,{...ends,uvScale:end,chordUV:true});
       return mesh;
     };
     const cap=[...ribs[0]] as Rib;cap[0]=.017;
     foil(inner,coat,[cap,ribs[0]],s,{uvScale:end,chordUV:true});
     // Cell boundaries track the folding stations in the native skin.
-    // A thin fixed lip is recessed under each rounded moving leading edge.
     for(const [parent,a,b] of [[inner,ribs[0][0],seam],[tip,seam,end]] as const){
-      section(parent,a,b,0,h-.0015);
-      const lip=piece(ribs,a,b).map(r=>[r[0],r[1],r[2],r[3],r[4]*.83] as Rib);
-      foil(parent,p.trim,lip,s,{front:h-.0015,rear:h+.0011,uvScale:end,chordUV:true});
+      section(parent,a,b,{...socket("An-22",parent===inner?"flap":"aileron",h)});
     }
-    section(inner,ribs[0][0],plan.flap_start_m-.008,h+.0015);
-    section(inner,plan.flap_gap_m[0]+.006,plan.flap_gap_m[1]-.006,h+.0015);
+    const aft=tongue("An-22","flap",h);
+    section(inner,ribs[0][0],plan.flap_start_m-.008,aft);
+    section(inner,plan.flap_gap_m[0]+.006,plan.flap_gap_m[1]-.006,aft);
     for(const [a,b] of [[plan.flap_start_m,plan.flap_gap_m[0]],[plan.flap_gap_m[1],seam-.014]]){
-      for(const [element,u,v] of [[1,h+.0015,q.split-.0012],[2,q.split+.0012,1]]){
+      for(const [element,u,v] of [[1,h,q.split-.0012],[2,q.split+.0012,1]]){
         const moving=group(inner,"flap");
         moving.userData.hinge=h;moving.userData.side=s;moving.userData.slot=element;
-        const leaf=section(moving,a,b,u,v);
+        if(element===1){
+          const cuts=[a,...RAILS.filter(x=>x>a&&x<b).flatMap(x=>[x-.034,x+.034]),b];
+          for(let k=0;k<cuts.length;k+=2)section(moving,cuts[k],cuts[k+1],{...aft,rear:v});
+          continue;
+        }
+        const leaf=section(moving,a,b,{front:u});
         const {position}=leaf.geometry.attributes;
         for(let k=0;k<position.count;k++){
           const r=ribAt(ribs,Math.abs(position.getX(k)));
@@ -158,29 +164,34 @@ function mainplane(parts:T.Group[],p:AnteiFinish){
     for(const [a,b] of [[seam+.014,26.542],[26.57,plan.aileron_end_m]]){
       const wing=group(tip,"aileron");
       wing.userData.hinge=h;wing.userData.side=s;
-      const blade=section(wing,a,b,h+.002);
-      const {position}=blade.geometry.attributes;
-      for(let k=0;k<position.count;k++){
-        const r=ribAt(ribs,Math.abs(position.getX(k)));
-        const arc=clamp((position.getZ(k)-lerp(r[1],r[2],h))/.151);
-        position.setZ(k,position.getZ(k)+.44*Math.abs(position.getY(k)-r[3])*(1.-arc));
-      }
-      blade.geometry.computeVertexNormals();
+      section(wing,a,b,tongue("An-22","aileron",h));
       for(const t of [.113,.506,.894]){
         const x=lerp(a,b,t),r=ribAt(ribs,x);
         const y=wingBottomY(ribs,x,lerp(r[1],r[2],h))??r[3]-.11;
-        bulb(tip,p.bare,[s*x,y+.018,lerp(r[1],r[2],h)-.117],[.044,.051,.103],10);
+        bulb(tip,p.bare,[s*x,y+.018,lerp(r[1],r[2],h)-.5*halfDepth(r,h)-.117],[.044,.051,.103],10);
       }
     }
-    section(tip,plan.aileron_end_m+.008,end,h+.0015);
-    for(const x of [3.472,6.102,8.688,10.318,12.198,15.238,18.741,21.442]){
-      const r=ribAt(ribs,x),z=lerp(r[1],r[2],h);
-      const y=wingBottomY(ribs,x,z)??r[3]-.146;
-      const track=group(inner,"flap rail",[s*x,y-.021,z-.224]);
-      track.userData.followsWing=true;track.userData.side=s;
-      loft(track,p.bare,smoothLoft([[-.817,.027,-.014,.163],[-.393,.107,-.118,.165],[0,.122,-.147,.129],
-        [.213,.099,-.121,.027],[.364,.018,-.061,-.028]],3),18);
-      rod(track,p.steel,[0,-.092,.008],[0,-.104,.372],.027,.023,12);
+    section(tip,plan.aileron_end_m+.008,end,tongue("An-22","aileron",h));
+    // The flaps run on rails inside the slot. Nothing hangs below the closed
+    // wing (UR-09307 with the flaps down, from the left front). A plate fixed to
+    // the wing and an arm of the main flap pass side by side through a gap in
+    // the vane. Number and width are fitted.
+    for(const x of RAILS){
+      const r=ribAt(ribs,x),chord=r[2]-r[1],z=lerp(r[1],r[2],h),H=halfDepth(r,h);
+      const plate=(owner:T.Object3D,at:number,paint:T.Material,outline:[number,number][])=>{
+        const shape=new T.Shape(outline.map(([a,y])=>new T.Vector2(a,y)));
+        const body=new T.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:false});
+        // Shape x runs aft, shape y up, the thickness across the wing.
+        body.applyMatrix4(new T.Matrix4().makeBasis(vec([0,0,1]),vec([0,1,0]),vec([-1,0,0])));
+        body.translate(s*(x+at)+.009,r[3],z);
+        mesh(owner,body,paint);
+      };
+      const rail=group(inner,"flap rail");rail.userData.followsWing=true;rail.userData.side=s;
+      const fore=-.95*H,back=(q.split-h)*chord-.02;
+      plate(rail,-.014,p.steel,[[fore,-.28*H],[fore,.45*H],[.3*back,.5*H],[back,.3*H],[back,-.1*H],[.3*back,-.3*H]]);
+      const arm=group(inner,"flap");
+      arm.userData.hinge=h;arm.userData.side=s;arm.userData.slot=2;
+      plate(arm,.014,p.bare,[[-.7*H,-.2*H],[-.7*H,.2*H],[back+.06,.3*H],[back+.06,-.3*H]]);
     }
     const light=group(tip,"lamp",[s*32.145,1.91,1.771]);
     light.userData.followsWing=true;light.userData.side=s;
@@ -212,7 +223,7 @@ function twinFins(parts:T.Group[],p:AnteiFinish,actions:Animate[]){
     const uv={vertical:true,uvScale:rows.at(-1)![0],uvMid:finUV[0],uvSpan:finUV[1]};
     for(const [a,b] of [[rows[0][0],lo],[hi,rows.at(-1)![0]]])
       foil(fin,p.fin,piece(rows,a,b),s,uv);
-    foil(fin,p.fin,piece(rows,lo,hi),s,{...uv,axis:[base,crest]});
+    foil(fin,p.fin,piece(rows,lo,hi),s,{...uv,axis:[base,crest],rearJoint:cove(fraction,RUDDER,RUDDER)});
     rod(fin,p.trim,base,crest,.039,.035,16);
     // A common shaft carries the sections above and below the horizontal
     // stabilizer. Break the skin at the tailplane instead of intersecting it.
@@ -222,13 +233,7 @@ function twinFins(parts:T.Group[],p:AnteiFinish,actions:Animate[]){
       const u=group(fin,"rudder",pivot.toArray());
       u.userData.axis=axis.toArray();u.userData.bearing=axis.clone().multiplyScalar((b-a)/axis.y).toArray();
       u.userData.side=s;
-      const leaf=foil(u,p.fin,piece(rows,a,b),s,{...uv,axis:[base,crest],moving:true,pivot:pivot.toArray()});
-      const {position:pos}=leaf.geometry.attributes;
-      for(let k=0;k<pos.count;k++){
-        const z=pos.getZ(k),gap=.414*Math.abs(pos.getX(k))*clamp(1-(z-pos.getY(k)*axis.z/axis.y)/.551);
-        pos.setZ(k,z+gap);
-      }
-      leaf.geometry.computeVertexNormals();
+      foil(u,p.fin,piece(rows,a,b),s,{...uv,axis:[base,crest],moving:true,pivot:pivot.toArray(),frontJoint:roundNose(fraction,RUDDER)});
       actions.push(t=>u.setRotationFromAxisAngle(axis,t.yaw*.417));
     }
     const tip=group(fin,"fin cap",[x,7.539,0]);

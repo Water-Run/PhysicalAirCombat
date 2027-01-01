@@ -229,7 +229,9 @@
       "profile": [[-2.29,1.22,2.53,3.17],[-1.33,1.62,2.4,3.24],[0.1,1.735,2.3,3.235],[1.69,1.73,2.28,3.201],[3.59,1.58,2.42,3.079]], "corner": 4.6,
       "names": ["1", "2", "3", "4", "5", "6", "7"], "paired": true, "feed": "4", "style": "bladder",
       "pitch": 0.41, "step": 0.051, "ribs": [8, 6, 6, 6, 5],
-      "source": "An-22 centre-section bladder rows and wing caissons; fairing reserve is not separately fitted"
+      "annex": {"names": ["POD1", "POD2", "POD3"], "litres": 6998.3, "width": 5.4, "window": [5.72, 8.72], "height": [-2.7, -1.25], "stations": [6.72, 7.72],
+        "pods": [[5.72,0.74,-2.58,-1.4,3.84,0.45],[8.72,0.74,-2.56,-1.4,3.8,0.45]]},
+      "source": "ru.wikipedia An-22, fuel system: 127619 L in 14 centre-section bladders, ten wing caissons and three bladders in each wheel fairing. The fairing volume is the total less the fitted wing and centre section. Places behind the wheel bays fitted, the APUs fill the front."
     }
   }
 }

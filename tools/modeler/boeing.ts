@@ -10,7 +10,8 @@ import {fitElevators} from "./liner_parts";
 import {wiper} from "./wipers";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,clearEnds,group,hoop,lerp,loft,mesh,quad,ring,rod,
-  sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
+  sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V,ribsBetween} from "./geometry";
+import {beside,RUDDER,socket,tongue,trackFairing} from "./travel";
 import {Paints,wingletPaint,nacellePaint} from "./livery";
 import {equipment} from "./aircraft";
 import {glaze,type Window} from "./glazing";
@@ -535,7 +536,9 @@ export class Boeing {
         aperture(z,.602,exit?.091:.073,exit?.131:.078,.94);
         const handle=at(-.083,.278);
         bulb(door,p.frame,handle,[.019,.035,.116],12);
-        rod(door,p.chrome,at(-.172,.28),at(.006,.28),.013,.013,9);
+        // The grip stands proud of its boss.
+        const grip=(u:number):V=>{const q=at(u,.28);q[0]+=side*.02;return q;};
+        rod(door,p.chrome,grip(-.172),grip(.006),.013,.013,9);
         if(!exit){
           const sill:V[]=[];
           for(let j=0;j<=8;j++)sill.push(at(width*(j/8-.5),bottom-.036));
@@ -714,51 +717,57 @@ export class Boeing {
   wings(){
     const p=this.paint,rows=spec.plan.ribs as Rib[],seam=spec.plan.division,hinge=spec.plan.hinge;
     for(const [i,side] of [-1,1].entries()){
-      const root=this.parts[3+i],tip=this.parts[5+i];
+      const root=this.parts[3+i],tip=this.parts[5+i],skins:T.Mesh[]=[];
       for(const [j,slice] of [rows.slice(0,seam+1),rows.slice(seam)].entries()){
         const carrier=j===0?root:tip,mat=p.wings[i];
-        const a=slice[0],b=slice.at(-1)!;
-        const piv=(f:number):V=>[side*a[0],a[3],lerp(a[1],a[2],f)];
-        const panel=(label:string,f0:number,f1:number,fh:number)=>{
-          const at=piv(fh),g=group(carrier,label,at);
+        const panel=(label:string,fh:number,start=slice[0][0],stop=slice.at(-1)![0])=>{
+          // The flap starts at the root fairing. The slats start outboard of
+          // the pylon: between body and engine the -800 has Krueger flaps in
+          // the lower skin, and the leading edge itself does not move.
+          const first=label==="flap"?3.11:label==="aileron"?start:5.25;
+          const from=Math.min(Math.max(start,first),stop);
+          if(from>start){
+            const stub=foil(carrier,mat,ribsBetween(slice,slice[0][0],from),side,{...tongue("B737-800",label,fh),uvScale:17.9,chordUV:true});
+            if(label==="flap"){
+              openWell(stub,wheel,true);
+              wingBayRoof(carrier,stub,wheel,p.strut);
+            }
+          }
+          if(from===stop)return;
+          const strip=ribsBetween(slice,from,stop),[a]=strip,b=strip.at(-1)!;
+          const at:V=[side*a[0],a[3],lerp(a[1],a[2],fh)],g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          const sheet=foil(g,mat,clearEnds(slice),side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
-          if(!j&&label==="flap"){
-            const [lo,hi]=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
-            openWell(sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],
-                            [hi[0]-at[0],hi[1]-at[1],hi[2]-at[2]]],true);
-            wingBayRoof(g,sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],
-                                 [hi[0]-at[0],hi[1]-at[1],hi[2]-at[2]]],p.strut);
-          }
+          foil(g,mat,clearEnds(strip),side,{...tongue("B737-800",label,fh),free:beside("B737-800",label),pivot:at,uvScale:17.9,chordUV:true});
         };
-        const fixed=foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
+        const wheel=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
+        // The outer flap runs on to just past the last track fairing. Aileron
+        // and fixed tip follow. The ends are read from the fairings (fit).
+        const inner=slice[0][0],last=slice.at(-1)![0];
+        const trailing:[string,number,number][]=j?[["flap",inner,12.43],["aileron",12.43,16.2],["",16.2,last]]:[["flap",inner,last]];
+        const fixed=trailing.map(([label,from,to])=>foil(carrier,mat,ribsBetween(slice,from,to),side,{...socket("B737-800","leading edge",.123),
+          ...(label?socket("B737-800",label,hinge):{}),uvScale:17.9,chordUV:true}));
         if(!j){
           const slot=handed(side,[1.88,-1.72,1.079],[3.009,-.793,2.665]);
-          openWell(fixed,slot);
-          wingBayRoof(carrier,fixed,slot,p.strut);
-          wingBayWalls(carrier,fixed,slot,p.strut);
+          openWell(fixed[0],slot);
+          wingBayRoof(carrier,fixed[0],slot,p.strut);
+          wingBayWalls(carrier,fixed[0],slot,p.strut);
         }
-        panel("leading edge",0,.122,.123);
-        panel(j?"aileron":"flap",hinge+.002,1.,hinge);
-        // A hollow gap between flap and rear spar must not expose the
-        // wheel well from above. The spar web runs just inside the skin.
-        for(let k=1;k<slice.length;k++){
-          const point=(r:Rib):V=>[side*r[0],r[3],lerp(r[1],r[2],hinge)];
-          rod(carrier,p.darkMetal,point(slice[k-1]),point(slice[k]),.013,.013,10);
-        }
+        skins.push(...fixed);
+        panel("leading edge",.123);
+        for(const [label,from,to] of trailing)if(label)panel(label,hinge,from,to);
       }
       // 3 distinctive canoe-shaped Fowler flap track fairings per wing.
       for(const fx of [5.15,8.65,12.15]){
         const rIdx=rows.findIndex(r=>r[0]>=fx);
         const a=rows[Math.max(0,rIdx-1)],b=rows[Math.max(1,rIdx)];
-        const u=clamp((fx-a[0])/(b[0]-a[0]));
-        const y=lerp(a[3],b[3],u)-lerp(a[4],b[4],u)*.42-.10;
-        const z=lerp(a[2],b[2],u)-.35;
-        const holder=fx<=rows[seam][0]?root:tip;
-        const canoe=group(holder,"flap actuator",[side*fx,y,z]);
+        const u=clamp((fx-a[0])/(b[0]-a[0])),z=lerp(lerp(a[1],b[1],u),lerp(a[2],b[2],u),hinge);
+        const at:V=[side*fx,wingBottomY(rows,fx,z)!,z],holder=fx<=rows[seam][0]?root:tip;
+        const canoe=group(holder,"flap actuator",at),aft=group(holder,"flap",at);
         canoe.userData.followsWing=true;
-        bulb(canoe,p.belly,[0,0,0],[.19,.18,1.55],14);
+        aft.userData.hinge=hinge;aft.userData.side=side;
+        trackFairing(canoe,aft,[p.belly,p.belly],{id:"B737-800",ribs:rows,hinge,side,at,skins,
+          front:1.15,tail:.75,depth:.26,width:.17});
       }
       // 2.45 m blended winglet sweeping symmetrically upward & outward at both tips.
       const end=rows.at(-1)!;
@@ -924,7 +933,7 @@ export class Boeing {
     // Tall swept vertical fin (top y=9.50 -> 12.55 m overall height on 3.05 m gear height).
     // Trailing edge sweeps monotonically aft so the rudder hinge spar stays strictly inside every rib.
     const vRows=shape.fin as Rib[];
-    const rudder=verticalHinge(base,p.fins[0],p.steel,vRows,1,.74,2.55,9.18);
+    const rudder=verticalHinge(base,p.fins[0],p.steel,vRows,1,.74,2.55,9.18,undefined,undefined,RUDDER);
     // One planar paint chart across the fixed foil and the moving rudder.
     base.traverse(o=>{
       if(!(o instanceof T.Mesh) || o.material!==p.fins[0])return;

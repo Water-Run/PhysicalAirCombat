@@ -3,7 +3,8 @@
 // measured positive aft in the same body frame used by the flight runtime.
 import * as T from "three";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,station,
-  verticalHinge,type Rib,type Station,type V} from "./geometry";
+  verticalHinge,type Rib,type Station,type V,boxEnd} from "./geometry";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {forwardSkin,handed,openWell,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import {BARREL,FIN,ChingKuoFinish} from "./chingkuo_finish";
@@ -98,7 +99,8 @@ export class ChingKuo {
         const nose_=base(front,0);
         for(const side of [-1,1]){
           const foot=base(back,side),q:[V,V,V,V]=[nose_,foot,peak,crest];
-          if(side<0)q.reverse();
+          // Wound so that both cheeks face away from the blade.
+          if(side>0)q.reverse();
           quad(front_,p.dark,q);
         }
         quad(front_,p.dark,[base(back,-1),base(back,1),peak,peak]);
@@ -187,13 +189,10 @@ export class ChingKuo {
     for(const [part,ribs] of [[root,wing.slice(start,plan.division+1)],[tip,wing.slice(plan.division)]] as const){
       const inner=part===root;
       const fore=.135,aft=plan.hinge;
-      foil(part,material,ribs,s,{...uv,front:fore+.0015,rear:aft-.0015,
+      foil(part,material,ribs,s,{...uv,...socket("F-CK-1A","leading edge",fore),
+        ...socket("F-CK-1A",inner?"flap":"aileron",aft),
         openSpan:inner?[true,false]:undefined});
-      for(const u of [fore,aft]){
-        const web=ribs.map(r=>[r[0],r[1],r[2],r[3],r[4]*.624] as Rib);
-        foil(part,p.dark,web,s,{front:u-.00072,rear:u+.00072,uvScale:4.67});
-      }
-      const panel=(label:string,front:number,rear:number,hinge:number)=>{
+      const panel=(label:string,hinge:number)=>{
         const a=ribs[0],b=ribs.at(-1)!;
         const pin:V=[s*a[0],a[3],lerp(a[1],a[2],hinge)];
         const q=group(part,label,pin);
@@ -211,15 +210,15 @@ export class ChingKuo {
         }else{
           trim(0,1,.002);trim(blade.length-1,blade.length-2,.013);
         }
-        foil(q,material,blade,s,{...uv,pivot:pin,front,rear});
+        foil(q,material,blade,s,{...uv,free:beside("F-CK-1A",label),pivot:pin,...tongue("F-CK-1A",label,hinge)});
       };
-      panel("leading edge",0,fore-.0015,fore);
-      panel(inner?"flap":"aileron",aft+.0015,1,aft);
+      panel("leading edge",fore);
+      panel(inner?"flap":"aileron",aft);
       // Inspection and broken-panel views retain the actual spars.
       const truss=group(part,"wing ribs");truss.userData.internals=true;
       for(const [j,r] of ribs.entries()){
         const x=s*(r[0]+(j===ribs.length-1?-.013:.012));
-        rod(truss,p.blueMetal,[x,r[3],lerp(r[1],r[2],.162)],[x,r[3],lerp(r[1],r[2],.747)],
+        rod(truss,p.blueMetal,[x,r[3],lerp(r[1],r[2],boxEnd(r,fore))],[x,r[3],lerp(r[1],r[2],boxEnd(r,aft))],
           r[4]*.131,r[4]*.081,9);
         if(!j)continue;
         const prev=ribs[j-1];
@@ -304,7 +303,7 @@ export class ChingKuo {
   private tail(){
     const p=this.finish,base=this.parts[11],tail=this.parts[2];
     const [fraction,bottom,top]=shell.rudder;
-    const rudder=verticalHinge(base,p.fin,p.steel,shell.fin as Rib[],1,fraction,bottom,top,FIN);
+    const rudder=verticalHinge(base,p.fin,p.steel,shell.fin as Rib[],1,fraction,bottom,top,FIN,undefined,RUDDER);
     const axis=new T.Vector3(...rudder.userData.axis as V).normalize();
     this.actions.push(state=>{rudder.setRotationFromAxisAngle(axis,state.yaw*.417);});
     const cap=group(base,"fin cap");

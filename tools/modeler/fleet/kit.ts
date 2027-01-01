@@ -26,6 +26,7 @@
 // - 建模完成后照旧 batch(root)，并在 pose() 里驱动返回的 Animate。
 import * as T from "three";
 import {box, clamp, color, disc, foil, group, lerp, quad, ring, rod, tau, verticalHinge, type Rib, type V} from "../geometry";
+import {socket,tongue} from "../travel";
 import type {Paints, ExteriorId} from "../livery";
 import type {Animate} from "../mechanics";
 
@@ -66,6 +67,8 @@ export interface WingOptions {
   uvScale?: number;
   material?: (side: number) => T.Material;
   capTip?: boolean;
+  /** Type id in tools/modeler/travel.ts. Gives every panel a round nose in a cove. Without it both sides are cut flat. */
+  travel?: string;
 }
 interface Panel extends SpanRange { label: "leading edge" | "flap" | "aileron" }
 
@@ -152,20 +155,25 @@ export function buildWing(parts: T.Group[], paint: Paints<ExteriorId>,
           `${Math.max(lead.length, trail.length)} ${lead.length > 1 ? "leading edge" : "trailing edge"} panels`);
       // The hinge seam is 0.2% of local chord.
       const skin = foil(carrier, material, [a, b], side,
-        {front: lead.length ? leadingHinge : 0, rear: trail.length ? hinge - 0.002 : 1, uvScale});
+        {...(options.travel
+          ? {front: lead.length ? leadingHinge : 0, rear: trail.length ? hinge - 0.002 : 1, ...(lead.length ? socket(options.travel, "leading edge", leadingHinge) : {}),
+            ...(trail.length ? socket(options.travel, trail[0].label, hinge) : {})}
+          : {front: lead.length ? leadingHinge : 0, rear: trail.length ? hinge - 0.002 : 1}), uvScale});
       const open = !capTip && b[0] >= hi - EPS;
       if (open) openTip(skin);
-      const panel = (label: Panel["label"], fraction: number, front: number, rear: number) => {
+      const panel = (range: Panel, fraction: number, front: number, rear: number) => {
+        const label = range.label;
         const pivot: V = [side * a[0], a[3], lerp(a[1], a[2], fraction)];
         const outer: V = [side * b[0], b[3], lerp(b[1], b[2], fraction)];
         const hingeGroup = group(carrier, label, pivot);
         hingeGroup.userData.hinge = fraction;
         hingeGroup.userData.axis = new T.Vector3(...outer).sub(new T.Vector3(...pivot)).normalize().toArray();
-        const surface = foil(hingeGroup, material, [a, b], side, {front, rear, pivot, uvScale});
+        const surface = foil(hingeGroup, material, [a, b], side, {...(options.travel
+          ? {...tongue(options.travel, label, fraction), free: [range.from === a[0], range.to === b[0]]} : {front, rear}), pivot, uvScale});
         if (open) openTip(surface);
       };
-      if (lead.length) panel("leading edge", leadingHinge, 0, leadingHinge - 0.002);
-      if (trail.length) panel(trail[0].label, hinge, hinge, 1);
+      if (lead.length) panel(lead[0], leadingHinge, 0, leadingHinge - 0.002);
+      if (trail.length) panel(trail[0], hinge, hinge, 1);
     }
   }
 }
@@ -179,6 +187,8 @@ export function wingCarrier(parts: T.Group[], side: number, x: number): T.Group 
 }
 
 export function onWing(carrier: T.Group, name: string, pos: V): T.Group {
+  // The skin shader turns these along with the flexing wing. A rigid follower would stay behind.
+  if (name === "flap" || name === "aileron" || name === "leading edge") throw new Error(`onWing: ${name} must be a plain group`);
   const holder = group(carrier, name, pos);
   holder.userData.followsWing = true;
   return holder;
@@ -194,11 +204,11 @@ function finSide(base: T.Object3D, rows: Rib[]): number {
 }
 
 export function finWithRudder(base: T.Group, material: T.Material, rudderMaterial: T.Material,
-  rows: Rib[], hinge: number, y0: number, y1: number): T.Group {
+  rows: Rib[], hinge: number, y0: number, y1: number, travel = 0): T.Group {
   if (rows.length < 2) throw new Error("finWithRudder: needs at least two rows");
   if (!(hinge > 0 && hinge < 1 && y0 >= rows[0][0] && y1 <= rows[rows.length - 1][0] && y1 - y0 > .024))
     throw new Error(`finWithRudder: invalid hinge ${hinge} or rudder span ${y0}..${y1}`);
-  const rudder = verticalHinge(base, material, material, rows, finSide(base, rows), hinge, y0, y1);
+  const rudder = verticalHinge(base, material, material, rows, finSide(base, rows), hinge, y0, y1, undefined, rows, travel);
   const skin = rudder.children[0];
   if (skin instanceof T.Mesh && rudderMaterial !== material) skin.material = rudderMaterial;
   return rudder;
