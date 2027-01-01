@@ -2,7 +2,7 @@
 
 ## 正在进行的分工
 
-Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各个专项。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
+Claude 主会话统一调度，下面有 Claude 的 3 条子线（操纵与 AI、机体、子步）和 Codex 的各个专项。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
 
 > **2027 年 1 月 2 日**　水上迫降与机体断裂（U1276、U1277）、供油与翼油箱分格、活动件阻力、分片扰流板与内外段副翼（U1295）、台海扩图第 1 期（112°–113.75° E）、机场距离牌（U1310）、跑道两侧净空和风向袋都已合入 main。图‑144D 转弯断油停车和 C‑130H 滑跑停车随供油改动消失。Codex 账号额度用完，1 月 8 日 9:21 恢复，军械和机体系统两个对话都停着，恢复前不要把任务挂给它。五型新机体（U1299）在 `dev/new-fleet-20270101`，要在这次断裂改动之上变基。上一个可玩版本是 [2027.01.01.1](requirements/delivery-2027.01.01.1.md)。下表里其余 Codex 各行是暂停前的归属，恢复前由主会话代管，恢复时先看最新提交再接。
 
@@ -10,16 +10,14 @@ Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各�
 
 | 谁 | 任务 | 可以改的文件 |
 | --- | --- | --- |
-| Claude 主会话 | 合并与复核。U1276、U1277 连带 U1196、U1197、U1224、U1265 已合入，[做法和余项](hull-and-water.md)。余下米格‑29 百叶进水，等机体线的百叶合入 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
+| Claude 主会话 | 合并、复核与打包。U1276、U1277 已合入，[做法和余项](hull-and-water.md)。2027 年 1 月 2 日起接手环境线和地图线：树林 U1222 在 `air-2027.01.01`，代码定稿，俯冲对照要在最终代码上补跑后才能合。翔安填地在 `reclaim-runways-wip`，只有规则和试算。岸浪 U1223、跑道边灯与坡度灯折断 U1310 未开始 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
 | Claude 操纵与 AI 线 | 活动件气动 U1295。起落架、舱门、襟翼、减速板、轮胎、横滚扰流板、内外两段副翼和 A320、A340 的正常法则都已合入。正在做断口阻力、B‑52H 每侧两只主箱分开供油和全机队抽油检查（原归 Codex 机体系统），之后是反对称诱导下洗。要求是：起落架、舱门、襟翼和减速板的阻力、力矩、铰链载荷按各部件的实际迎风面积、位置、姿态和当地来流计算。用户随后说明，所有类似的物理缺口都要补，所以同一项里继续做[全机队共用的 31 个气动系数](physical-world.md#全机队共用的固定系数)和轮胎摩擦。之后是增稳分档 U1241。便利辅助 U1242、尾流 U1239 已合入主线 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`include/aircombat/jack.hpp`、`tools/aircraft.py` 的气动系数段及由它生成的 `data/fdm/`、`native/input.gd`、`native/hardware.gd` |
 | Claude 机体线 | 20 型蒙皮、放轮与减速板、乘员与座舱相交已完成 U1190、U1231、U1232。活动面的圆头、凹弧和间隙已做完（U1186），余下襟翼后移与逐型偏角 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
-| Claude 环境线 | 树林 U1222，之后是疏云和云图演变 U1225、小水体岸浪 U1223。天气清单 U1250 已合入。云的光照、虹、雨滴水膜和城市光由 Codex 光学做完，不再重做 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp`、`src/water.cpp` |
-| Claude 地图线 | 只做台湾海峡图幅：机场补全与扩图第 1 期已合入。跑道两侧净空和风向袋已做完，接着做距离牌、近灯支架和风向袋的易折碰撞。第 2、3 期（U1188、U1219 至 U1221）和旧图幅的五级道路 U1189 等用户决定 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Claude 子步线 | 不同物理步率下结果一致 U1300，接着 U958。用户要求：“只深究subticks的实现, 目标是不同ticks rate下保持物理一致, 再探讨合适的ticks rate, 不同对性能的区别”。先列出各子系统的推进方式和误差，再修第一处分歧，最后给步率与性能的建议。默认步率不擅自改 | `src/world.cpp` 的调度段，`src/structure.cpp`、`src/contact.cpp` 里与时间推进有关的段落（小步提交，由主会话合并），`docs/time-steps.md` |
-| Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266，并把停车后的转速、排气温度、滑油压力和加力点燃改为按惯量、摩擦、换热和燃油流量计算 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
+| Codex 机体系统 | **B‑52H、闪电 F.6、C‑130H 的供油停车已由 Claude 操纵线接手，恢复后不要重做。** 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266，并把停车后的转速、排气温度、滑油压力和加力点燃改为按惯量、摩擦、换热和燃油流量计算 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
 | Codex 高加索 | 首轮收束，第二张地图、地图解耦和组件地理资料 U1278、U1279、U1284、U1287、U1288 | [范围、地标与复验](caucasus.md)。共用文件已释放，机场实体和可飞场景待后续 |
 | Codex 性能 | [远景与多机复验](performance-2027.01.01.md)首轮收束，U1164、U1195、U1202、U1294，连带 U958、U959、U963、U980。重碰实时性仍未解决。不同外层步率的斜擦分歧转给 Claude 子步线 | 释放航图、地景流式、录制与调度文件。重碰结构求解等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
-| Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
+| Codex 军械 | **`interface` 的六项试验已由 Claude 主会话改好，恢复后不要重做。F‑15C 炮口点等用户决定。** U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
 | Codex 新机体 | 可飞：歼轰‑7。AI：B747‑400、C909、C‑17、F‑16A 早期型。按用户 2027 年 1 月 1 日在该专项里的安排。苏‑30MKK（U1200）尚未开工 | 见下面“新机体怎么做” |
 | Codex 特效视听 | [首轮复验](effect-field.md)和[音效复验](sound-review.md)完成，释放特效、声场和蒙皮文件。断翼边缘的质感待复查 | 沿用气流、燃油、降水和接触求解结果。合入后同步重编 Godot 扩展，外景雨声需要新的监听参数。 |
@@ -237,7 +235,7 @@ U1142–U1152 对应[简单任务清单](requirements/ui-tasks-2026.12.30.md)。
 
 ## 交付与主线请分开看
 
-当前交付是 [2027.01.01.1](requirements/delivery-2027.01.01.1.md)，7 型有驾驶席，幻影和 737 按 U1134、U1138 转为 AI。上一版是 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
+当前交付是 [2027.01.02.0](requirements/delivery-2027.01.02.0.md)，7 型有驾驶席，幻影和 737 按 U1134、U1138 转为 AI。更早的是 [2027.01.01.1](requirements/delivery-2027.01.01.1.md) 和 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
 
 ## 2026.12.30.2
 
