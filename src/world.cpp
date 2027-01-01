@@ -517,17 +517,18 @@ AircraftSlot& World::at(int id){
     if(id<0 || id>=static_cast<int>(slots.size())) throw std::invalid_argument("Unknown seat");
     return *slots[id];
 }
-void FlightEvent::account(int receiver_part,double joules,double opening,double direct_m){
+void FlightEvent::account(int receiver_part,double joules,double opening,double direct_m,double heat_j){
     if(!(joules>0.))return;
     deposited+=joules;
     for(auto& receipt:received)if(receipt.part==receiver_part){
         receipt.work+=joules;
         receipt.opening+=opening;
         receipt.path_m+=direct_m;
+        receipt.heat_j+=heat_j;
         if(direct_m>0.)receipt.direct_j+=joules;
         return;
     }
-    received.push_back({receiver_part,joules,opening,direct_m>0.?joules:0.,direct_m});
+    received.push_back({receiver_part,joules,opening,direct_m>0.?joules:0.,direct_m,heat_j});
 }
 
 void World::record(std::string name,const AircraftSlot& actor,int target,int part,double value,

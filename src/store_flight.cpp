@@ -559,9 +559,38 @@ StoreContact store_contact(const std::vector<SkinCell>& skin,Vec from,Vec to,Vec
     return result;
 }
 
+ShellStock RoundLoad::stock(const GunType& type,const SectionMaterial& stock)const{
+    if(type.resolve(kind)==RoundKind::solid)return {};
+    // The exercise borrows the existing generic fitting alloy. Deforming
+    // a hollow body spends real work even when it remains in one piece.
+    return {stock.young,std::max(0.,type.projectile_kg*stock.specific_work()-spent_j)};
+}
+
+RoundRelease round_release(const GunType& gun,RoundKind kind,Vec axis,double carried_j,
+                           double reduced_kg,double density){
+    RoundRelease out;
+    const auto mode=gun.resolve(kind);
+    if(mode==RoundKind::solid)return out;
+    // A deliberately synthetic common reserve per kg, referenced to
+    // the legacy trial at rest in still air. No explosive equivalent,
+    // cartridge composition, or historical fill is inferred.
+    const double reference=gun_type(0).speed_mps;
+    const double mass=gun.projectile_kg;
+    const double radius=.0005*gun.bore_mm;
+    out.reserve_j=.5*mass*reference*reference;
+    // Use the residual *relative* momentum. The complementary share of
+    // the two-body kinetic energy remains in the moving receiver.
+    const double share=saturate(reduced_kg/mass);
+    out.recoil_j=carried_j*(1.-share);
+    const auto drift=axis.normalized()*std::sqrt(2.*carried_j*share/mass);
+    out.medium={mass,4.*std::numbers::pi*radius*radius,std::max(0.,density),
+                drift,radius,mode==RoundKind::incendiary?.25*out.reserve_j:0.};
+    return out;
+}
+
 StoreReaction receive_store(Structure& body,const FlightState& state,double gear,
                             const std::vector<SkinCell>& skin,const StoreContact& encounter,
-                            Weapon model,int gun,Vec direction,Vec relative,double reduced_kg,bool active,const StoreDamage& wear){
+                            Weapon model,int gun,Vec direction,Vec relative,double reduced_kg,bool active,const StoreDamage& wear,RoundLoad load){
     StoreReaction result;
     if(encounter.surface.part<0)return result;
     const Vec point=encounter.surface.surface;
@@ -572,9 +601,25 @@ StoreReaction receive_store(Structure& body,const FlightState& state,double gear
         // A single traversal in the pose at first contact. Material travel
         // does not depend on the length of a simulation tick.
         result.kinetic_j=.5*reduced_kg*relative.squared();
+        const auto stock=model==Weapon::gun?load.stock(gun_type(gun),section_material(body.spec(),Pylon0)):ShellStock{};
         result.contact=cross_sections(body,skin,point,point+relative.normalized()*length,
-                                      radius,result.kinetic_j,reduced_kg);
+                                      radius,result.kinetic_j,reduced_kg,stock);
         if(result.contact.samples.empty())return result;
+        if(model==Weapon::gun){
+            if(!result.contact.fractured)return result;
+            // Freeze the receiving pose during the short pass. The
+            // column solver consults live openings and surviving cells.
+            const Vec axis=relative.normalized();
+            result.origin=point+axis*result.contact.last_m;
+            result.round=round_release(gun_type(gun),load.kind,axis,result.contact.carried_j,
+                                       reduced_kg,store_air_density(state));
+            for(const auto& cell:skin)
+                result.reach=std::max(result.reach,(cell.bounds.center-result.origin).length()+cell.bounds.half.length());
+            result.source_j=result.round.radial_j();
+            result.burst=body.burst(skin,result.origin,axis,result.reach,result.source_j,0.,
+                                    {},Spread::uniform,result.round.medium);
+            return result;
+        }
     }
     if(!active)return result;
     const auto effect=burst_fit(model);

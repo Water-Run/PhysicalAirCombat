@@ -1248,6 +1248,58 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.request("trial_path",config=dict(cfg,testGunAir=1))
 
+    def test_gsh_impact(self):
+        base=dict(sandbox=2,scenario=0,weather=0,loadout=3,assist=False,testGun=16,
+                  testGunAir=True,testRoundCount=1,testRelative=715.,testRange=60.,
+                  testAzimuth=-90,testSpeed=160.,testHeight=1150.)
+        def impact(model,mode,hz):
+            cfg=dict(base,aircraft=model,testRoundKind=mode,physicsHz=hz)
+            first=self.sim.start(**cfg)["objects"][0]
+            frame=self.sim.frame(round(.15*hz))
+            hits=[e for e in frame["events"] if e["key"]=="direct" and e.get("gun")==16]
+            self.assertEqual(len(hits),1)
+            hit=hits[0]
+            self.assertEqual(hit["roundKind"],mode or 3)
+            self.assertEqual(first["roundKind"],hit["roundKind"])
+            self.assertAlmostEqual(hit["kineticJ"],hit["contactWorkJ"]+hit.get("shellJ",0.)+
+                                   hit["exitJ"]+hit.get("carryJ",0.),delta=.03)
+            self.assertAlmostEqual(hit["workJ"],hit["contactWorkJ"]+hit["burstWorkJ"],delta=.02)
+            self.assertAlmostEqual(sum(r["workJ"] for r in hit["received"]),hit["workJ"],delta=.08)
+            if "reserveJ" in hit:
+                self.assertEqual(hit["exitJ"],0.)
+                self.assertNotIn("backJ",hit)
+                self.assertFalse(any(o.get("gun")==16 for o in frame["objects"]))
+                self.assertAlmostEqual(hit["movingKg"],first["massKg"],delta=1e-6)
+                self.assertAlmostEqual(hit["reserveJ"],hit["sourceJ"]+hit["thermalJ"],delta=.02)
+                self.assertAlmostEqual(hit["carryJ"]+hit["sourceJ"],hit["burstWorkJ"]+hit["airJ"]+
+                                       hit["escapedJ"]+hit["recoilJ"],delta=.04)
+                self.assertAlmostEqual(hit["rimJ"],sum(r.get("rimJ",0.) for r in hit["received"]),delta=.06)
+                self.assertLessEqual(hit["rimJ"],hit["thermalJ"])
+                self.assertGreater(hit["releaseDelay"],0.)
+                self.assertTrue(all(not m[8] for m in frame.get("metal",[]) if m[0]==hit["seq"]))
+            else:
+                self.assertEqual(hit["burstWorkJ"],0.)
+                self.assertNotIn("sourceJ",hit)
+                self.assertNotIn("rimJ",hit)
+                self.assertGreater(hit["exitJ"],0.)
+                self.assertIn("backJ",hit)
+                self.assertTrue(any(o.get("gun")==16 and o.get("shellJ",0.)==hit.get("shellJ",0.)
+                                    for o in frame["objects"]))
+            return hit
+        for rate in (30,120,540,720):
+            solid,cold,hot=[impact("F-20",k,rate) for k in (1,2,0)]
+            self.assertEqual(solid["kineticJ"],cold["kineticJ"])
+            self.assertEqual(cold["kineticJ"],hot["kineticJ"])
+            self.assertNotIn("shellJ",solid)
+            self.assertEqual(hot["contactWorkJ"],cold["contactWorkJ"])
+            self.assertEqual(hot["releaseOffset"],cold["releaseOffset"])
+            self.assertEqual(hot["reserveJ"],cold["reserveJ"])
+            self.assertEqual(cold["rimJ"],0.)
+            self.assertGreater(hot["rimJ"],0.)
+            light=impact("B737-800",3,rate)
+            self.assertGreater(light["shellJ"],0.)
+            self.assertNotIn("reserveJ",light)
+
     def test_round_surfaces(self):
         # Observe the same contact on arrival, from a paused frame and
         # after the visible edge emissions have decayed.

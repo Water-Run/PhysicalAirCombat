@@ -315,8 +315,17 @@ void material_layers(std::vector<Layer>& layers,const Structure& body,SkinSpan s
 }
 }
 
+ShellStock::Debit ShellStock::debit(double kinetic,double capacity,double other_young)const{
+    if(!(kinetic>0.) || !(capacity>0.))return {};
+    if(!(young>0.) || !(other_young>0.))return {std::min(kinetic,capacity)};
+    const double ratio=other_young/young;
+    const double target=std::min(kinetic/(1.+ratio),capacity);
+    if(available_j<=target*ratio)return {available_j/ratio,available_j,true};
+    return {target,target*ratio};
+}
+
 Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec start,Vec end,
-                       double radius,double kinetic,double reduced_kg){
+                       double radius,double kinetic,double reduced_kg,ShellStock shell){
     Passage result;
     if(!(kinetic>0.) || !std::isfinite(kinetic))return result;
     result.remaining_j=kinetic;
@@ -330,13 +339,18 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
     });
     for(auto [span,patch,entry,exit]:layers){
         if(body.part(span.part).detached)continue;
-        const double work=std::min(result.remaining_j,patch.capacity());
+        const auto debit=shell.debit(result.remaining_j,patch.capacity(),
+            shell.young>0.?section_material(body.spec(),span.part).young:0.);
+        const double work=debit.work;
         if(!(work>0.))continue;
-        const double next=result.remaining_j-work;
+        result.shell_j+=debit.shell;
+        shell.available_j-=debit.shell;
+        const double next=debit.total()>=result.remaining_j*(1.-1.e-14)?
+            0.:result.remaining_j-debit.total();
         // The same relative momentum is shared across all traversed
         // sections. An exiting body retains its unused kinetic energy.
         const double loss=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(next));
-        const bool back=exit && next>0.;
+        const bool back=exit && next>0. && !debit.fractured;
         const double travel=patch.depth*(work/patch.capacity());
         const double speed=std::sqrt(2.*result.remaining_j/reduced_kg);
         const double slower=std::sqrt(2.*next/reduced_kg);
@@ -350,7 +364,7 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
             // A thin chord can cross both faces without crossing a grid
             // boundary. Divide the same pressure work and momentum at
             // mid-depth; never charge another full column at the exit.
-            const double middle=result.remaining_j-.5*work;
+            const double middle=result.remaining_j-.5*debit.total();
             const double first=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(middle));
             auto front=apply_column(body,span,patch,.5*work,dir*first,width);
             front.arrival_s=start_s;
@@ -369,6 +383,12 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
         }
         result.last_s=end_s;
         result.last_m=std::max(result.last_m,span.start_m+travel);
+        if(debit.fractured){
+            result.fractured=true;
+            result.carried_j=next;
+            result.remaining_j=0.;
+            break;
+        }
         result.remaining_j=next;
         if(next<=0.)break;
     }
@@ -426,14 +446,23 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     std::vector<SkinSpan> spans;
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
+        const double share=allocation/energy;
+        const double kg=share*medium.kg;
+        // The share is set before superposing the velocity of the
+        // parent. Faster samples carry more energy, never more mass.
+        if(kg>0. && medium.drift.squared()>0.){
+            const auto velocity=medium.drift+dir*std::sqrt(2.*allocation/kg);
+            allocation=.5*kg*velocity.squared();
+            if(!(allocation>0.)){out.mass+=kg;return;}
+            dir=velocity.normalized();
+        }
         // Project the contribution onto the axial plane. These bins
         // are passive diagnostics and never select a direction of travel.
         const double theta=std::atan2(dir.dot(x),dir.dot(forward));
         const int bin=(int(std::lround(theta*segments/(2.*std::numbers::pi)))+int(segments))%int(segments);
         out.incident_j[bin]+=allocation;
         bool touched=false;
-        const double share=allocation/energy;
-        Parcel parcel{allocation,share*medium.kg,share*medium.area_m2*medium.density};
+        Parcel parcel{allocation,kg,share*medium.area_m2*medium.density};
         out.mass+=parcel.kg;
         out.emitted_momentum+=dir*std::sqrt(2.*allocation*parcel.kg);
         trace_spans<true>(skin,origin,origin+dir*reach,&groups,spans);
@@ -456,6 +485,9 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
             const auto impulse=dir*std::min(debit,std::sqrt(2.*work*.08*mass));
             auto hit=apply_column(structure,span,patch,work,impulse,footprint);
             hit.arrival_s=when;hit.sector=bin;
+            // Heat arriving with a packet is proportional to the
+            // fraction actually intercepted here. No pooling at a miss.
+            hit.heat_j=medium.thermal_j*share*(work/allocation);
             out.samples.push_back(hit);
             if(sector>=0 && !touched){
                 out.contacts|=1u<<sector;
@@ -508,7 +540,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         sum+=2.*weight;
     }
     for(int j=0;j<samples;++j)
-        trace(rays[j],energy*(1.-ring)*weights[j]/sum,.156,-1);
+        trace(rays[j],energy*(1.-ring)*weights[j]/sum,medium.patch_m,-1);
     return out;
 }
 }
@@ -521,7 +553,13 @@ BurstWork Structure::burst(Vec origin,Vec axis,double radius,double energy_j,dou
 BurstWork Structure::burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis,double radius,
                            double energy_j,double ring_fraction,Vec nearest,Spread distribution,BurstMedium medium){
     auto result=transfer(*this,skin,origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest,distribution,medium);
-    for(const auto& sample:result.samples)warm_edge(sample);
+    for(auto& sample:result.samples){
+        warm_edge(sample);
+        if(sample.heat_j>0.){
+            sample.heat_j=heat_edge(sample,sample.heat_j);
+            result.heat_j+=sample.heat_j;
+        }
+    }
     return result;
 }
 
@@ -529,7 +567,11 @@ BurstWork Structure::burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis
 // heat the edge opened by first contact, even if it did not enlarge it.
 // Cold structural slices and a path through a void supply no heat.
 void Structure::warm_edge(const ContactSample& sample){
-    if(!(sample.work>0.) || sample.part<0 || sample.part>=Pylon0)return;
+    heat_edge(sample,.055*sample.work);
+}
+
+double Structure::heat_edge(const ContactSample& sample,double joules){
+    if(!(sample.work>0.) || !(joules>0.) || sample.part<0 || sample.part>=Pylon0)return 0.;
     const auto& part=parts_[sample.part];
     const auto h=part.half;
     const auto material=section_material(spec_,sample.part);
@@ -542,9 +584,12 @@ void Structure::warm_edge(const ContactSample& sample){
         const double d=(material_point(sample.part,cut.center)-sample.point).length();
         if(d<gap){edge=&cut;gap=d;}
     }
-    if(!edge || gap>edge->radius+.04)return;
+    if(!edge || gap>edge->radius+.04)return 0.;
     const double rim_kg=std::max(.001,2.*std::numbers::pi*edge->radius*.009*sheet);
     const double capacity=material.density>5000.?480.:890.;
-    edge->rim_heat=saturate(edge->rim_heat+.055*sample.work/(rim_kg*capacity*480.));
+    const double scale=rim_kg*capacity*480.;
+    const double accepted=std::min(joules,(1.-edge->rim_heat)*scale);
+    edge->rim_heat=saturate(edge->rim_heat+accepted/scale);
+    return accepted;
 }
 } // namespace aircombat

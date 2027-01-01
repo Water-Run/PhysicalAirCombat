@@ -720,6 +720,86 @@ void columns(){
     std::cout<<"Section path "<<length<<" m, "<<work<<" J received, "<<passage.remaining_j<<" J left\n";
 }
 
+void fragmented_rounds(){
+    const auto& type=gun_type(16);
+    const auto& target=airframe("F-15C");
+    const auto metal=section_material(target,Pylon0);
+    const auto stock=RoundLoad{}.stock(type,metal);
+    const double mass=type.projectile_kg;
+    const double reduced=mass*.985; // exercise a measurable moving support
+    const Vec axis{0.,0.,1.};
+    const std::vector<SkinCell> sheet{slab(Keel,-.06,-.05)};
+    const std::vector<SkinCell> solid{slab(Keel,-.7,.7),slab(Nose,.81,.85)};
+    int runs=0;
+    auto strike=[&](const std::vector<SkinCell>& cells,RoundKind kind,double speed,
+                    double prior=0.,double pressure=101325.,double angle=0.,double offset=0.){
+        ++runs;
+        auto body=std::make_unique<Structure>(target);
+        FlightState state;
+        state.static_pressure_pa=pressure;
+        const Vec from{offset-angle,0.,-1.},to{offset+angle,0.,1.};
+        const auto along=(to-from).normalized();
+        const auto contact=store_contact(cells,from,to,{},{},0.,false);
+        auto hit=receive_store(*body,state,0.,cells,contact,Weapon::gun,16,along,along*speed,
+                               reduced,false,{},{kind,prior});
+        const auto& path=hit.contact;
+        const auto& spread=hit.burst;
+        const auto& wave=hit.round;
+        double work=0.,heat=0.;
+        Vec impulse{};
+        for(const auto& sample:path.samples){work+=sample.work;impulse+=sample.impulse;}
+        for(const auto& sample:spread.samples){
+            check(sample.heat_j>=0. && sample.work>0.,"heat without work");
+            heat+=sample.heat_j;
+        }
+        near(hit.kinetic_j,work+path.shell_j+path.remaining_j+path.carried_j,1.e-7,"projectile balance");
+        near(spread.heat_j,heat,1.e-8,"unassigned heat");
+        check(heat<=wave.medium.thermal_j+1.e-8 && path.shell_j<=stock.available_j-prior+1.e-8,"overspent shell");
+        if(!path.fractured){
+            check(!hit.source_j && !spread.mass && !heat && !path.carried_j && !wave.reserve_j,
+                  "unopened round supplied fragments");
+            return hit;
+        }
+        near(path.remaining_j,0.,0.,"fragmented round still flying");
+        near(path.shell_j+prior,stock.available_j,1.e-7,"premature breakup");
+        near((hit.origin-contact.surface.surface-along*path.last_m).length(),0.,1.e-8,"release at wrong face");
+        near(spread.mass,mass,1.e-9,"fragment mass");
+        near((along*(reduced*speed)-impulse-spread.emitted_momentum).length(),0.,1.e-8,"forward momentum");
+        near(wave.reserve_j+path.carried_j,spread.work+spread.air_work+spread.escaped+
+             wave.recoil_j+wave.medium.thermal_j,1.e-6,"fragment ledger");
+        near(hit.source_j+wave.medium.thermal_j,wave.reserve_j,1.e-6,"extra incendiary energy");
+        for(size_t i=0;i<spread.incident_j.size();++i)
+            near(spread.incident_j[i],spread.absorbed_j[i]+spread.escaped_j[i]+spread.air_j[i],
+                 1.e-6,"angular receipt");
+        return hit;
+    };
+    const auto miss=strike(solid,RoundKind::standard,type.speed_mps,0.,101325.,0.,1.1);
+    check(!miss.contact.fractured && miss.contact.samples.empty(),"miss triggered contact");
+    const auto light=strike(sheet,RoundKind::standard,type.speed_mps);
+    check(light.contact.shell_j>0. && !light.contact.fractured && light.contact.remaining_j>0.,"thin control");
+    const auto slow=strike(solid,RoundKind::incendiary,12.);
+    check(!slow.contact.fractured && slow.contact.remaining_j==0. && slow.contact.shell_j>0.,"low-work stop");
+    const auto plain=strike(solid,RoundKind::solid,type.speed_mps);
+    const auto cold=strike(solid,RoundKind::fragment,type.speed_mps);
+    const auto hot=strike(solid,RoundKind::standard,type.speed_mps);
+    const auto vacuum=strike(solid,RoundKind::incendiary,type.speed_mps,0.,0.);
+    const auto worn=strike(solid,RoundKind::incendiary,type.speed_mps,light.contact.shell_j);
+    check(plain.contact.remaining_j>0. && !plain.contact.shell_j,"solid control");
+    check(hot.contact.fractured && cold.contact.fractured && !cold.burst.heat_j && hot.burst.heat_j>0.,
+          "different thermal behaviour missing");
+    near(hot.contact.last_m,cold.contact.last_m,1.e-9,"thermal preset changed mechanical contact");
+    check(worn.contact.last_m<hot.contact.last_m,"earlier shell deformation forgotten");
+    check(!vacuum.burst.air_work && hot.burst.air_work>0.,"air budget");
+    const auto left=strike(solid,RoundKind::fragment,type.speed_mps,0.,101325.,-.3);
+    const auto right=strike(solid,RoundKind::fragment,type.speed_mps,0.,101325.,.3);
+    near(left.contact.last_m,right.contact.last_m,1.e-8,"mirrored stock traversal");
+    near(left.origin.x,-right.origin.x,1.e-8,"mirrored release point");
+    std::cout<<"Round contacts "<<runs<<" thin shell "<<light.contact.shell_j
+             <<" J, cold/hot "<<cold.burst.work<<"/"<<hot.burst.work
+             <<" J, rim "<<hot.burst.heat_j<<" J, thermal export "
+             <<hot.round.medium.thermal_j-hot.burst.heat_j<<" J\n";
+}
+
 void carried_sections(const std::string& root){
     Terrain terrain(root+"/data/terrain/strait.acd");
     int tested=0;
@@ -944,6 +1024,7 @@ int main(int argc,char** argv)try{
     separation(argc>1?argv[1]:".");
     selection(argc>1?argv[1]:".");
     columns();
+    fragmented_rounds();
     carried_sections(argc>1?argv[1]:".");
     asymmetric_store(argc>1?argv[1]:".");
     dry_control(argc>1?argv[1]:".");

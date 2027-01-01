@@ -66,12 +66,16 @@ struct ContactSample {
     int store_band=-1;
     double arrival_s=0.; // Propagation within one resolved material pass.
     int sector=-1; // Projected angular receipt. Direct material contacts stay unbinned.
+    double heat_j=0.; // Additional energy delivered to an existing material edge.
 };
 // A finite mass of virtual samples in the exercise. Its footprint is
 // taken from the displayed module. A zero inventory is the legacy
 // isolated pressure test which supplies work directly at the samples.
 struct BurstMedium {
     double kg=0.,area_m2=0.,density=0.;
+    // Translation in the receiver's frame, independent of radial motion.
+    Vec drift{};
+    double patch_m=.156,thermal_j=0.;
 };
 // Relative angular weighting of the finite game samples. A belt of
 // fragments does not create a connected rod ring.
@@ -84,7 +88,7 @@ struct BurstWork {
     // Side-view histogram for the reader. Derived from the game samples.
     std::array<double,32> incident_j{},absorbed_j{},air_j{},escaped_j{};
     std::array<double,32> arc_s{};
-    double air_work=0.,escaped=0.,mass=0.,entrained=0.,last_s=0.;
+    double air_work=0.,escaped=0.,mass=0.,entrained=0.,last_s=0.,heat_j=0.;
     Vec emitted_momentum{};
     Vec first_axis{};
     Vec impulse{},moment{};
@@ -359,6 +363,7 @@ public:
     void crush(int part,Vec point,Vec impulse,double radius,double work,
                int interval=-1,int panel=-1,int bearing_cell=-1,bool facing=true);
     void warm_edge(const ContactSample&);
+    double heat_edge(const ContactSample&,double joules);
     std::vector<SkinLoss> take_skin();
     Vec material_point(int part,Vec) const;
     static constexpr int surface_width=64,surface_height=64;

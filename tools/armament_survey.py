@@ -29,6 +29,16 @@ def cases():
                            testVertical=height, testRelative=325, testRange=60, testAzimuth=-90)
 
 
+def shell_cases():
+    # Reuse the material fixtures. No choice of openings or failed parts.
+    for model in ("F-20", "F-15C", "B737-800"):
+        for kind in (1, 2, 3):
+            for height in (0., 45.):
+                yield dict(aircraft=model, sandbox=2, testGun=16, testGunAir=True,
+                           testRoundKind=kind, testSpeed=160., testHeight=1150.,
+                           testRelative=715., testRange=60., testVertical=height, testAzimuth=-90.)
+
+
 def encounters():
     # Same fixtures as impact_checks::local_response. Retain the original
     # gates in CTest. This route records all four runs even on a regression.
@@ -67,8 +77,16 @@ def run(sim, rate, case, rounds):
     for e in hits:
         assert abs(e["workJ"] - e["contactWorkJ"] - e["burstWorkJ"]) < .04, e
         if "kineticJ" in e:
-            assert abs(e["kineticJ"] - e["exitJ"] - e["contactWorkJ"]) < .04, e
-        assert e["burstWorkJ"] <= e.get("sourceJ", 0.) + .51, e
+            assert abs(e["kineticJ"] - e["exitJ"] - e["contactWorkJ"]
+                       - e.get("shellJ", 0.) - e.get("carryJ", 0.)) < .04, e
+        if "reserveJ" in e:
+            assert not e["exitJ"] and "backJ" not in e
+            assert 0. <= e["rimJ"] <= e["thermalJ"]
+            assert abs(e["reserveJ"] - e["sourceJ"] - e["thermalJ"]) < .04, e
+            assert abs(e["sourceJ"] + e["carryJ"] - e["recoilJ"] - e["airJ"]
+                       - e["burstWorkJ"] - e["escapedJ"]) < .05, e
+        else:
+            assert e["burstWorkJ"] <= e.get("sourceJ", 0.) + .51, e
         received = e.get("received", [])
         assert abs(sum(r["workJ"] for r in received)-e["workJ"]) <= .01*(len(received)+1)
         for row in received:
@@ -77,6 +95,8 @@ def run(sim, rate, case, rounds):
     return dict(config=config, hits=len(hits), events=dict(Counter(e["key"] for e in events)),
                 contactJ=sum(e["contactWorkJ"] for e in hits), burstJ=sum(e["burstWorkJ"] for e in hits),
                 kineticJ=sum(e.get("kineticJ", 0.) for e in hits), exitJ=sum(e.get("exitJ", 0.) for e in hits),
+                shellJ=sum(e.get("shellJ", 0.) for e in hits), rimJ=sum(e.get("rimJ", 0.) for e in hits),
+                ruptures=sum("reserveJ" in e for e in hits),
                 paths=dict(paths), received=dict(layers), integrity=frame["state"]["integrity"],
                 massDelta=round(frame["state"]["mass"]-initial["state"]["mass"], 3),
                 fuelDelta=round(frame["state"]["fuel"]-initial["state"]["fuel"], 3),
@@ -89,18 +109,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hz", nargs="+", default=[30, 120, 540, 720], type=int)
     parser.add_argument("--rounds", type=int, default=1, choices=range(1, 65))
-    parser.add_argument("--encounters", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--encounters", action="store_true")
+    mode.add_argument("--shells", action="store_true", help="Compare simulated cannon ammunition")
     parser.add_argument("--save", type=Path, help="Local JSON report outside the tracked tree")
     args = parser.parse_args()
     rows = []
     with Simulator() as sim:
         for rate in args.hz:
-            for config in (encounters() if args.encounters else cases()):
+            for config in (encounters() if args.encounters else shell_cases() if args.shells else cases()):
                 row = run(sim, rate, config, args.rounds)
                 rows.append(row)
                 print(rate, config["aircraft"], config["sandbox"], config.get("testGun", "-"),
                       row["hits"], "contacts", round(row["contactJ"]), round(row["burstJ"]), "J",
-                      "out", round(row["exitJ"]), "J", "path", round(sum(row["paths"].values()), 3),
+                      "out", round(row["exitJ"]), "J", "rim", round(row["rimJ"]), "J",
+                      "ruptures", row["ruptures"], "path", round(sum(row["paths"].values()), 3),
                       "m", row["integrity"], "delta", row["massDelta"], "kg",
                       "links", row["links"], "fire", row["fire"], "m²", round(row["cut"],4),
                       "parts", list(row["received"]))

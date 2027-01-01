@@ -1064,6 +1064,16 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["windWorkJ"]=rounded(contact.wind_j,100.);
         result["pathM"]=rounded(contact.distance_m,100.);
         result["entryJ"]=rounded(contact.near_j,100.);
+        if(contact.shell_j>0.)result["shellJ"]=rounded(contact.shell_j,100.);
+        if(contact.reserve_j>0.){
+            result["reserveJ"]=rounded(contact.reserve_j,100.);
+            result["carryJ"]=rounded(contact.carry_j,100.);
+            result["recoilJ"]=rounded(contact.recoil_j,100.);
+            result["thermalJ"]=rounded(contact.thermal_j,100.);
+            result["rimJ"]=rounded(contact.heat_j,100.);
+            result["releaseOffset"]=vector(contact.release);
+            result["releaseDelay"]=rounded(contact.release_s,1.e6);
+        }
         if(contact.far_j>0.){
             result["backJ"]=rounded(contact.far_j,100.);
             result["backOffset"]=vector(contact.back);
@@ -1078,7 +1088,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["kineticJ"]=rounded(e.kinetic_j,100.);
         result["exitJ"]=rounded(e.remaining_j,100.);
     }
-    if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
+    if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,e.weapon==Weapon::gun?100.:1.);
     if(e.cloud_kg>0.){
         result["caseJ"]=rounded(e.case_j,100.);
         result["airJ"]=rounded(e.air_j,100.);
@@ -1095,7 +1105,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
             result["exitJ"]=rounded(e.remaining_j,100.);
         }
         if(e.source_energy>0.){
-            result["spread"]=spread_name(burst_fit(e.weapon).distribution);
+            result["spread"]=spread_name(e.weapon==Weapon::gun?Spread::uniform:burst_fit(e.weapon).distribution);
         }
     }
     if(e.weapon==Weapon::gun){
@@ -1108,6 +1118,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         auto& work=result["received"]=json::array();
         for(const auto& r:e.received){
             work.push_back({{"part",r.part},{"workJ",rounded(r.work,100.)},{"openingM2",rounded(r.opening,1.e6)}});
+            if(r.heat_j>0.)work.back()["rimJ"]=rounded(r.heat_j,100.);
             if(r.path_m>0.){
                 work.back()["pathM"]=rounded(r.path_m,1.e6);
                 work.back()["contactWorkJ"]=rounded(r.direct_j,100.);
@@ -1417,6 +1428,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
             objects.back()["roundKind"]=int(o.round_kind());
+            if(o.shell_work_j>0.)objects.back()["shellJ"]=rounded(o.shell_work_j,100.);
             objects.back()["airDrag"]=!o.test_body || w.mission.test.gun_air;
             objects.back()["airLossJ"]=rounded(o.drag_j,100.);
             objects.back()["windWorkJ"]=rounded(o.wind_j,100.);

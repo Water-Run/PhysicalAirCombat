@@ -161,12 +161,26 @@ struct SkinSpan {
     int part,interval,panel,bearing_cell,store_band;
 };
 std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>&,Vec start,Vec end);
+// Equal gauge compliance approximation at a shared contact. The
+// projectile and support pay from a single relative kinetic budget.
+// Solid controls omit the second compliance entirely.
+struct ShellStock {
+    double young=0.,available_j=0.;
+    struct Debit {
+        double work=0.,shell=0.;
+        bool fractured=false;
+        double total()const{return work+shell;}
+    };
+    Debit debit(double kinetic,double capacity,double other_young)const;
+};
 struct Passage {
     std::vector<ContactSample> samples;
     double remaining_j=0.,last_m=0.,last_s=0.;
+    double shell_j=0.,carried_j=0.;
+    bool fractured=false;
 };
 Passage cross_sections(Structure&,const std::vector<SkinCell>&,Vec start,Vec end,
-                       double radius,double kinetic_j,double reduced_kg);
+                       double radius,double kinetic_j,double reduced_kg,ShellStock shell={});
 std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);
 std::optional<Crossing> intersect(const Motion&,const SkinCell&,const Motion&,const SkinCell&,double dt);
 std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,

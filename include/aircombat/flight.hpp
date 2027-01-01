@@ -261,7 +261,7 @@ Departure departure(const Mission&,Terrain&,Scenery* scene=nullptr);
 struct ReceivedWork {
     int part;
     double work, opening;
-    double direct_j=0.,path_m=0.;
+    double direct_j=0.,path_m=0.,heat_j=0.;
 };
 
 struct ResonatorSample {
@@ -281,6 +281,11 @@ struct RoundContact {
     Vec normal{},travel{},carrier{},back{};
     double near_j=0.,far_j=0.,delay_s=0.;
     double air_j=0.,wind_j=0.,distance_m=0.;
+    // Work in the projectile is separate from work in the receiver.
+    // Only a ruptured round has a reserve, a drift and a thermal ledger.
+    double shell_j=0.,carry_j=0.,recoil_j=0.,reserve_j=0.,thermal_j=0.,heat_j=0.;
+    Vec release{};
+    double release_s=0.;
 };
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
@@ -309,7 +314,7 @@ struct FlightEvent {
     double case_j=0.,cloud_kg=0.,air_j=0.,escaped_j=0.,propagation_s=0.;
     Vec to_surface{};
     double kinetic_j=0.,remaining_j=0.;
-    void account(int receiver_part,double joules,double opening,double direct_m=0.);
+    void account(int receiver_part,double joules,double opening,double direct_m=0.,double heat_j=0.);
 };
 
 // Stored work follows the article across the release joint.

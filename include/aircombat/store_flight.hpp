@@ -61,6 +61,17 @@ struct StoreContact {
 };
 StoreContact store_contact(const std::vector<SkinCell>&,Vec from,Vec to,Vec old_tip,Vec tip,
                            double armed_fraction,bool allow_proximity);
+struct RoundLoad {
+    RoundKind kind=RoundKind::standard;
+    double spent_j=0.;
+    ShellStock stock(const GunType&,const SectionMaterial&)const;
+};
+struct RoundRelease {
+    double reserve_j=0.,recoil_j=0.;
+    BurstMedium medium{};
+    double radial_j()const{return reserve_j-medium.thermal_j;}
+};
+RoundRelease round_release(const GunType&,RoundKind,Vec axis,double carried_j,double reduced_kg,double density);
 struct StoreReaction {
     Passage contact;
     BurstWork burst;
@@ -68,8 +79,9 @@ struct StoreReaction {
     Vec origin{};
     StoreDamage casing{};
     double case_j=0.;
+    RoundRelease round{};
 };
 StoreReaction receive_store(Structure&,const FlightState&,double gear,const std::vector<SkinCell>&,
                             const StoreContact&,Weapon,int gun,Vec direction,Vec relative,
-                            double reduced_kg,bool active,const StoreDamage& wear={});
+                            double reduced_kg,bool active,const StoreDamage& wear={},RoundLoad load={});
 } // namespace aircombat

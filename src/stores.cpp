@@ -983,11 +983,13 @@ void World::update_objects(){
             const double effective=1./(1./kg+rigid.inverse_mass(point,relative.normalized()));
             const bool inert=shot.inert_load() || (seek && first.fraction<armed);
             auto reaction=receive_store(target->structure,target->flight,target->systems.state().controls.gear,
-                *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert,shot.damage);
+                *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert,shot.damage,
+                {shot.ammunition,shot.shell_work_j});
             // A following projectile in the same step must see openings,
             // flex, missing stores and freshly disconnected material.
             if(!reaction.contact.samples.empty() || !reaction.burst.samples.empty())target_skin->clear();
             const auto& path=reaction.contact;
+            shot.shell_work_j+=path.shell_j;
             const auto& blast=reaction.burst;
             if(!nearby && path.samples.empty())continue;
             Vec departure=arrival;
@@ -1043,7 +1045,7 @@ void World::update_objects(){
                 if(!shot.test_body && (!path.samples.empty() || blast.work>0.)){
                     ++source.task.hits;source.task.score+=nearby?35:65;
                 }
-                const auto origin=reaction.source_j>0.?
+                const auto origin=reaction.source_j>0. && shot.type!=Weapon::gun?
                     frame.world(reaction.origin-(nearby?first.local:point)).added_to(event_pos):event_pos;
                 record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,origin,fraction);
                 if(shot.type==Weapon::gun && path.remaining_j>0.){
@@ -1065,13 +1067,26 @@ void World::update_objects(){
             event.burst_work_j=blast.work;
             event.effect_axis=axis;event.reach=reaction.reach;event.sectors=blast.contacts;event.source_energy=reaction.source_j;
             for(const auto& hit:path.samples)event.account(hit.part,hit.work,hit.opening,hit.travel_m);
-            for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening);
+            for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening,0.,hit.heat_j);
             if(shot.type==Weapon::gun && !path.samples.empty() && event.deposited>0.){
                 RoundContact flash;
                 flash.normal=frame.world(first.normal);
                 flash.travel=relative.normalized();
                 flash.carrier=arrival-relative;
                 flash.near_j=path.samples.front().work;
+                flash.shell_j=path.shell_j;
+                if(path.fractured){
+                    flash.carry_j=path.carried_j;
+                    flash.recoil_j=reaction.round.recoil_j;
+                    flash.reserve_j=reaction.round.reserve_j;
+                    flash.thermal_j=reaction.round.medium.thermal_j;
+                    flash.heat_j=blast.heat_j;
+                    flash.release=frame.world(reaction.origin-point);
+                    flash.release_s=path.last_s;
+                    event.air_j=blast.air_work;event.escaped_j=blast.escaped;
+                    event.cloud_kg=blast.mass;event.propagation_s=blast.last_s;
+                    event.to_surface=-flash.release;
+                }
                 auto facing=[&](const ContactSample& sample){
                     RoundContact::Facing result;
                     if(sample.part<Keel || sample.part>Tail || sample.opening<=0.)return result;
@@ -1102,7 +1117,7 @@ void World::update_objects(){
                 event.metal=std::make_shared<const RoundContact>(flash);
             }
             event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
-            if(reaction.source_j>0. && reaction.casing.broken()){
+            if(shot.type!=Weapon::gun && reaction.source_j>0. && reaction.casing.broken()){
                 event.article_serial=shot.serial;event.case_j=reaction.case_j;
                 event.air_j=blast.air_work;event.escaped_j=blast.escaped;
                 event.cloud_kg=blast.mass;event.propagation_s=blast.last_s;
