@@ -1246,7 +1246,7 @@ func _component_kind(maps:bool)->void:
     preview.emit(model,display)
 
 func _component_tabs(x:float,w:float)->void:
-    var counts:=[catalog.size(),MAPS.installed(REG.ground(bay.data_root)).size()]
+    var counts:=[catalog.size(),MAPS.browse(REG.ground(bay.data_root),bay.data_root).size()]
     var each:=minf(126.,(w-120.)*.5)
     for i in 2:
         var active:=showing_maps==(i==1)
@@ -1268,7 +1268,7 @@ func _map_place(runway:int)->void:
     map_view.recenter()
 
 func _map_choice()->Dictionary:
-    var maps:=MAPS.installed(REG.ground(bay.data_root))
+    var maps:=MAPS.browse(REG.ground(bay.data_root),bay.data_root)
     return maps[clampi(map_index,0,maps.size()-1)] if not maps.is_empty() else {}
 
 # Airport rows start from the flight plan's strip and do not write to it.
@@ -1282,7 +1282,7 @@ func _map_runway(places:Array)->int:
 func _map_parts()->void:
     var x:=side+32.
     var w:=width_-64.
-    var maps:=MAPS.installed(REG.ground(bay.data_root))
+    var maps:=MAPS.browse(REG.ground(bay.data_root),bay.data_root)
     _title("组件",x,88,w)
     _component_tabs(x,w)
     C.label(page,"%02d   /   已装载地图"%maps.size(),x,158,w,30,16,C.MUTED,2)
@@ -1303,17 +1303,22 @@ func _map_parts()->void:
         item.tooltip_text=MAPS.extent(maps[i])
         y+=54.
     var map:=_map_choice()
+    if map.get("preview_only",false):
+        map_view.panel(page,x,y,w,size.y-93.)
+        return
     var places:=MAPS.airports(map,fields)
     var strips:=0
     for row in places:strips+=int(row.runways)
-    C.label(page,MAPS.extent(map),x,y+6.,w,26.,15,C.INK,2).name="MapExtent"
+    const INFO=preload("res://map_info.gd")
+    INFO.panel(page,map,x,y,w)
+    y+=INFO.HEIGHT
     var facts:=["%d 个机场"%places.size(),"%d 条跑道"%strips]
     if int(map.regions)>0:facts.append("%d 个地景分区"%int(map.regions))
-    var summary:=C.label(page,"  /  ".join(facts),x,y+31.,w,26.,15,C.MUTED)
+    var summary:=C.label(page,"  /  ".join(facts),x,y,w,26.,15,C.MUTED)
     summary.name="MapFacts"
     summary.tooltip_text="另有 %d 处场址仅收录资料，不能起降"%AIRFIELD_GUIDE.references.size()
     summary.mouse_filter=Control.MOUSE_FILTER_PASS
-    y+=70.
+    y+=36.
     _field_title("图内机场",x,y,w)
     var chosen:=_map_runway(places)
     var scroll:=ScrollContainer.new()
@@ -1351,6 +1356,9 @@ func _map_parts()->void:
 
 func _map_hero()->void:
     var map:=_map_choice()
+    if map.get("preview_only",false):
+        map_view=preload("res://survey/view.gd").mount(page,map,Rect2(0.,64.,side,size.y-64.))
+        return
     if map.is_empty() or atlas_image==null:return
     var chosen:=_map_runway(MAPS.airports(map,fields))
     var chart:=preload("res://navmap.gd").new()

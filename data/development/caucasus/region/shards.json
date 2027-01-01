@@ -1,0 +1,291 @@
+{
+ "format": 1,
+ "layers": {
+  "roads.bin": {
+   "bytes": 6917002,
+   "files": [
+    {
+     "bytes": 62325,
+     "file": "shards/roads.E026N39.bin",
+     "sha256": "f739cf6a856e3f57437ca08566e690476e27f8c348e312328d0893db4690766d"
+    },
+    {
+     "bytes": 77777,
+     "file": "shards/roads.E026N41.bin",
+     "sha256": "cc8d47148c91014eb7226e46bfb7f9eac5f5440646a288345d16b2924317732f"
+    },
+    {
+     "bytes": 51869,
+     "file": "shards/roads.E026N43.bin",
+     "sha256": "5d23550fb6dd8b0c2aa7442881007d0202646e1c3611e2ac17fba598812a116a"
+    },
+    {
+     "bytes": 115661,
+     "file": "shards/roads.E026N45.bin",
+     "sha256": "ab5e4fc5ef3726b8e243187485b5ef42145bc5655fc429ce1dfd5f6ba4b05073"
+    },
+    {
+     "bytes": 92768,
+     "file": "shards/roads.E026N47.bin",
+     "sha256": "0dc2ca89c28b675f530983abb19252faad8c0940aa9c6187a7b411185916d7b3"
+    },
+    {
+     "bytes": 486288,
+     "file": "shards/roads.E028N39.bin",
+     "sha256": "de1f1d67579a0511f468a2cf2bc438fbb6979f388e510c12a50c248e70d08b85"
+    },
+    {
+     "bytes": 245082,
+     "file": "shards/roads.E028N41.bin",
+     "sha256": "6212dacf74796725d9f4eb299009d336ddd1836dc864a26493780d1a51ab1b24"
+    },
+    {
+     "bytes": 34869,
+     "file": "shards/roads.E028N43.bin",
+     "sha256": "abb2e0878ffc6395af6edc6b1a24c9a4c5df15dedf63a7564193f4f240ba9416"
+    },
+    {
+     "bytes": 108646,
+     "file": "shards/roads.E028N45.bin",
+     "sha256": "7f46d3b5bd69f6734ee2f7f301434c0139baa55e2e59945a265d19b84d53d293"
+    },
+    {
+     "bytes": 117670,
+     "file": "shards/roads.E028N47.bin",
+     "sha256": "aa4425c15d36ec6bb54df0f0f932eed34b4c7a9c85d3755b8ada96de454d8872"
+    },
+    {
+     "bytes": 396178,
+     "file": "shards/roads.E030N39.bin",
+     "sha256": "121c305cce478cfc5423abe1ee728223f139c286adaf78ca3e8fdf0c1870b332"
+    },
+    {
+     "bytes": 154838,
+     "file": "shards/roads.E030N41.bin",
+     "sha256": "9ad665fa75e638bec767770b427968395fa1294d80c784baaa90fedc0cd8a9cc"
+    },
+    {
+     "bytes": 37034,
+     "file": "shards/roads.E030N45.bin",
+     "sha256": "ab6ac81d4540f6e8647bd7ecef26eb17b0734b2864e19c6922a28540b0e3bb0d"
+    },
+    {
+     "bytes": 57965,
+     "file": "shards/roads.E030N47.bin",
+     "sha256": "2e605a4d65702f3ef33b32eaff9c1819130231b1684d4038abe0eb81675124fa"
+    },
+    {
+     "bytes": 301201,
+     "file": "shards/roads.E032N39.bin",
+     "sha256": "fd051764e1bb00285fdda047ce7959b119c38433cd0d14868f27405a8d643e38"
+    },
+    {
+     "bytes": 249191,
+     "file": "shards/roads.E032N41.bin",
+     "sha256": "10d84c30d06649ba218ab85ad753628c0b73af944f4e03b4b413035ccd04f5c6"
+    },
+    {
+     "bytes": 14304,
+     "file": "shards/roads.E032N43.bin",
+     "sha256": "0baf6a8b1f24f0ca8956286923d4e65d54eedc9969d2b3932a69b81b7e53feb6"
+    },
+    {
+     "bytes": 31543,
+     "file": "shards/roads.E032N45.bin",
+     "sha256": "02fe85be3177fcd2336f7662d938c46a3e30174e7fe7015098467ff0449e04b9"
+    },
+    {
+     "bytes": 44422,
+     "file": "shards/roads.E032N47.bin",
+     "sha256": "845d6aeeedbe9ca3394616d06671bab959f1494c3cc0fa87f58ef8fbdfdde8e5"
+    },
+    {
+     "bytes": 278690,
+     "file": "shards/roads.E034N39.bin",
+     "sha256": "a68817de79bf2637511c63167d2887c09e15f4f8999bd05f274d951dced32c5a"
+    },
+    {
+     "bytes": 363770,
+     "file": "shards/roads.E034N41.bin",
+     "sha256": "8e2b3dbba1e4965214ff53ee40e858b64d267c00cc2dede3703ae96a92dce30f"
+    },
+    {
+     "bytes": 57160,
+     "file": "shards/roads.E034N43.bin",
+     "sha256": "42130d200952f7f6d1398cd554cfb7931b47b8c8237057730debdb24fce5dd69"
+    },
+    {
+     "bytes": 33862,
+     "file": "shards/roads.E034N45.bin",
+     "sha256": "12fbb5baac143569377ffb88f46a44c262f9039c7a9220c39fbc6816169a8a17"
+    },
+    {
+     "bytes": 90675,
+     "file": "shards/roads.E034N47.bin",
+     "sha256": "f5a515e0583333ee6f36f9a104299ee980605fe9b0099b65a3a55d0bca94d3cd"
+    },
+    {
+     "bytes": 384962,
+     "file": "shards/roads.E036N39.bin",
+     "sha256": "cfb0ac16c3202e6e35bfcb49b4ebf863b48f3600b084b0330ad76a5237424d80"
+    },
+    {
+     "bytes": 206366,
+     "file": "shards/roads.E036N41.bin",
+     "sha256": "3a6e7652e2c520ede767b89090f0a67e0a7dcce1bc88ddf44555c27b4718f2e1"
+    },
+    {
+     "bytes": 15407,
+     "file": "shards/roads.E036N43.bin",
+     "sha256": "0b7a422961f7c2f0cc2cfb5fe6d577d0dac4b3e3e747610d3ec24ea534fb3f75"
+    },
+    {
+     "bytes": 27136,
+     "file": "shards/roads.E036N45.bin",
+     "sha256": "cb0e7b57af3677859a25de590a5baabb587285135e9debce97363e04272e2c73"
+    },
+    {
+     "bytes": 67980,
+     "file": "shards/roads.E036N47.bin",
+     "sha256": "3fa2fe4ffd48d01c88251856fb97c2a0aefe2d81d6ff032af2ff0c712a0dc0b7"
+    },
+    {
+     "bytes": 389090,
+     "file": "shards/roads.E038N39.bin",
+     "sha256": "04b04fac7f32f700a663395617a60ea8005482fb88f326e94a65845ae6c9a29a"
+    },
+    {
+     "bytes": 41506,
+     "file": "shards/roads.E038N41.bin",
+     "sha256": "e72d149a630d8087e5c865c2b86932aa3125641f46b76012c8dfc1372e5313c2"
+    },
+    {
+     "bytes": 92616,
+     "file": "shards/roads.E038N43.bin",
+     "sha256": "f4505baa2ee4a593a0f5ae5ffa877590481954c640ccd6edc6b777fc016f5061"
+    },
+    {
+     "bytes": 72274,
+     "file": "shards/roads.E038N45.bin",
+     "sha256": "12c5a5d1a0c0ff15e234d2411a6e650a82131a35ff778c9947753092e4ccc7b0"
+    },
+    {
+     "bytes": 97257,
+     "file": "shards/roads.E038N47.bin",
+     "sha256": "e92fef6ef6cb5bbfa4812d9d45dedb67733a966d2b4af9928250cb125bb9430b"
+    },
+    {
+     "bytes": 303865,
+     "file": "shards/roads.E040N39.bin",
+     "sha256": "dbfae6394079df1dc1622f9f88f48abca6bb09b3672a9766f769d87dda6a9489"
+    },
+    {
+     "bytes": 160105,
+     "file": "shards/roads.E040N41.bin",
+     "sha256": "b900f09b3a93e68bb662c7fe6fa0f3cf9ace1cdb49aead893b3c86e2d4ff97b6"
+    },
+    {
+     "bytes": 78858,
+     "file": "shards/roads.E040N43.bin",
+     "sha256": "6e0837b492e2357cf881060509adc84017b727531befea4f96e4b18a4cbb9ae8"
+    },
+    {
+     "bytes": 48204,
+     "file": "shards/roads.E040N45.bin",
+     "sha256": "b0a627aa3e47d5d8c4f6218dd755aed7fb941be5f48e8df5052eebf3f782cb4c"
+    },
+    {
+     "bytes": 46832,
+     "file": "shards/roads.E040N47.bin",
+     "sha256": "2a3a4b49656c94c7953e20060338a6f4b921ec6f3c1284a457d76a64ea04804d"
+    },
+    {
+     "bytes": 208365,
+     "file": "shards/roads.E042N39.bin",
+     "sha256": "694a907e222f367f84465ce7b3c666a69dca3e41bd2145865268a8e1491a4073"
+    },
+    {
+     "bytes": 241502,
+     "file": "shards/roads.E042N41.bin",
+     "sha256": "376f3c80098cb675190fd7804c91bcdc3194a1a78986a093efdec67de2ab132a"
+    },
+    {
+     "bytes": 73139,
+     "file": "shards/roads.E042N43.bin",
+     "sha256": "3aba6662bae5325f1c34eb4bfcd4cc98265565625bf7013a26d84a06a947616f"
+    },
+    {
+     "bytes": 26889,
+     "file": "shards/roads.E042N45.bin",
+     "sha256": "734d546aa74ddf70ee89a4ee157e45b4507a52b04c7dea6803516106e73a85fc"
+    },
+    {
+     "bytes": 12889,
+     "file": "shards/roads.E042N47.bin",
+     "sha256": "d626273bacc3771e10be0c6ea0ae5622c76f1c80acb052d0ff045e612fecb15a"
+    },
+    {
+     "bytes": 146697,
+     "file": "shards/roads.E044N39.bin",
+     "sha256": "fd54d87c50a8435b5fbf50c053ceced70ca8805785c8d070d5f0b35e2ecd3c14"
+    },
+    {
+     "bytes": 141524,
+     "file": "shards/roads.E044N41.bin",
+     "sha256": "3964e77ec4e72bf1b7d986df966771283478495318a7452bea5e9ded9c60f313"
+    },
+    {
+     "bytes": 41895,
+     "file": "shards/roads.E044N43.bin",
+     "sha256": "6192c487abf062300ab24fd4bc3c7e937b36642a0785299af34d2a5e0da35f8b"
+    },
+    {
+     "bytes": 5778,
+     "file": "shards/roads.E044N45.bin",
+     "sha256": "c45ee459b786d34046ea72e98a72485a3fca899f29465fbc7e7ef32b6d6c2ee5"
+    },
+    {
+     "bytes": 3528,
+     "file": "shards/roads.E044N47.bin",
+     "sha256": "464793dcc55379ce17a7d42fe134587d01ca5f7e1c5d9a7130bae425bcd76095"
+    },
+    {
+     "bytes": 204517,
+     "file": "shards/roads.E046N39.bin",
+     "sha256": "8a5f7230b3e3f83cf5ceff9db6d15bb0594f62e7bd2b679b888f64054e093e89"
+    },
+    {
+     "bytes": 196001,
+     "file": "shards/roads.E046N41.bin",
+     "sha256": "ec1443fe00e43a010b3b01f8f813710a55fbea2898d616ded47462725d731638"
+    },
+    {
+     "bytes": 42634,
+     "file": "shards/roads.E046N43.bin",
+     "sha256": "bdfffce6ded3ea266bd51999a139de9b498b944ef7116343c0773d7cac34374b"
+    },
+    {
+     "bytes": 10951,
+     "file": "shards/roads.E046N45.bin",
+     "sha256": "08a9cf15277e37cfcd992f6443e2b74b81985a1690c0fecc1068e8b3d9093d70"
+    },
+    {
+     "bytes": 4588,
+     "file": "shards/roads.E046N47.bin",
+     "sha256": "1a8b780da39d4051354ef6e807502b4b32600e5a66862d6f7af0f2c2c1c1f38b"
+    },
+    {
+     "bytes": 19922,
+     "file": "shards/roads.E048N45.bin",
+     "sha256": "06ce5fe8840b672bca3c2ffe324c4d581a6f7e240345ae55deeb615908a9806e"
+    },
+    {
+     "bytes": 377,
+     "file": "shards/roads.E048N47.bin",
+     "sha256": "22bec91e1dc384c29cb32ce2bfba05adbca7cb471070a29cc2c55417dceec9bb"
+    }
+   ],
+   "sha256": "ad4d90582f6cee2824091ca0968983cdece17d626f76a653a2cf86f43567caa4"
+  }
+ }
+}

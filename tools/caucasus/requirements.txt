@@ -1,0 +1,7 @@
+numpy==2.6.0
+scipy==1.18.1
+Pillow==13.0.0
+Shapely==2.1.2
+pyproj==3.7.2
+pmtiles==3.7.0
+mapbox-vector-tile==2.2.0

@@ -64,6 +64,8 @@ def history():
 def records():
     districts={d["key"] for d in json.loads((DATA/"city/districts.json").read_text("utf8"))}
     for path in sorted(DATA.rglob("*")):
+        if path.is_relative_to(DATA/"development"):
+            continue  # Work-in-progress surveys must not enter playable bundles.
         if path.parent==DATA/"city" and path.suffix in {".roads",".sfc",".blocks",".cells",".walls",".spans"} and path.stem not in districts:
             continue
         if path.is_file() and path.suffix.lower() not in (".log",".tmp",".pyc"):

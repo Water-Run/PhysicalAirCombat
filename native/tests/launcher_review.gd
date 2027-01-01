@@ -110,6 +110,9 @@ func run()->void:
             await _open(language,palette,sizes["900"])
             view._choose("landscape/strait")
             await _shot("landscape-%s-%d"%[language,palette])
+            for field in ["MapArea","MapClimate","MapTerrain"]:
+                var label:=view.detail.get_node_or_null(field) as Label
+                check(label!=null and not label.text.is_empty(),language+" landscape "+field)
             view._choose("aircraft/J-7G")
             await _shot("missing-%s-%d"%[language,palette])
             view._choose("aircraft/An-22")

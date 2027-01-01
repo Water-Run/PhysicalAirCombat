@@ -4,6 +4,7 @@ extends Node3D
 ## streams with the observer, while physical solids remain independent of
 ## visibility and of the graphics quality setting.
 const GEO=preload("res://geo.gd")
+const PACKED=preload("res://packed_geometry.gd")
 const SIGN_FONT=preload("res://fonts/NotoSansSC.ttf")
 const SURFACE=preload("res://shaders/landmark.gdshader")
 const LOD_SURFACE=preload("res://shaders/landmark_mix.gdshader")
@@ -95,12 +96,6 @@ func site_archive(site:Dictionary)->String:
     var index:=int(site.get("housing_part" if site.get("housing",false) else "part",0))
     return parts[index] if index>=0 and index<parts.size() else ""
 
-static func _read_array(raw:PackedByteArray,offset:int,n:int,bytes:int,shape):
-    var header:=var_to_bytes(shape)
-    header.encode_u32(4,n)
-    header.append_array(raw.slice(offset,offset+n*bytes))
-    return bytes_to_var(header)
-
 static func _prepare(file_name:String,series:Array,result:Array)->void:
     # Each worker owns its stream cursor and returns immutable arrays.
     # All mesh resources, uploads and nodes stay on the main thread.
@@ -115,11 +110,11 @@ static func _prepare(file_name:String,series:Array,result:Array)->void:
         if raw.size()!=size_:return
         var arrays:=[]
         arrays.resize(Mesh.ARRAY_MAX)
-        arrays[Mesh.ARRAY_VERTEX]=_read_array(raw,0,n,12,PackedVector3Array())
-        arrays[Mesh.ARRAY_NORMAL]=_read_array(raw,n*12,n,12,PackedVector3Array())
-        arrays[Mesh.ARRAY_TEX_UV]=_read_array(raw,n*24,n,8,PackedVector2Array())
-        arrays[Mesh.ARRAY_TEX_UV2]=_read_array(raw,n*32,n,8,PackedVector2Array())
-        arrays[Mesh.ARRAY_COLOR]=_read_array(raw,n*40,n,16,PackedColorArray())
+        arrays[Mesh.ARRAY_VERTEX]=PACKED.read(raw,0,n,12,PackedVector3Array())
+        arrays[Mesh.ARRAY_NORMAL]=PACKED.read(raw,n*12,n,12,PackedVector3Array())
+        arrays[Mesh.ARRAY_TEX_UV]=PACKED.read(raw,n*24,n,8,PackedVector2Array())
+        arrays[Mesh.ARRAY_TEX_UV2]=PACKED.read(raw,n*32,n,8,PackedVector2Array())
+        arrays[Mesh.ARRAY_COLOR]=PACKED.read(raw,n*40,n,16,PackedColorArray())
         arrays[Mesh.ARRAY_INDEX]=raw.slice(n*56).to_int32_array()
         packed.append(arrays)
     source.close()
