@@ -1835,8 +1835,46 @@ void World::update_objectives() {
     if(objective==1)record("complete",p);
 }
 
+// Every wing leaves its wake, then every airframe reads the air the others
+// have set in motion. All of them stand at the start of the step, so the order
+// of the slots does not matter.
+void World::stir_air(){
+    if(!mission.wing_wakes)return;
+    wake_clock_+=fixed_dt;
+    if(wing_wakes.size()!=slots.size())wing_wakes.resize(slots.size());
+    if(!wake_anchor_)wake_anchor_=slots.front()->geo();
+    const double dissipation=eddy_dissipation(mission.weather);
+    for(size_t i=0;i<slots.size();++i){
+        auto& a=*slots[i];const auto& f=a.flight;
+        const Vec velocity=a.velocity();
+        // The air without the wake, as the last step met it.
+        Vec wind{a.initial.wind_east_mps,0.,-a.initial.wind_north_mps};
+        if(a.air_sample)wind+=a.air_sample->velocity()-a.wake_air.centre;
+        const double speed=(velocity-wind).length();
+        if(a.end==End::shattered || a.water_contact || speed<20.)wing_wakes[i].drift(wake_clock_);
+        else{
+            const auto body=a.frame();
+            wing_wakes[i].advance(wake_clock_,{Vec::between(*wake_anchor_,a.geo()),body.right,body.up,
+                f.aero_normal_n,speed,2.*f.qbar_pa/std::max(1.,f.tas_mps*f.tas_mps),a.spec.span_m,f.agl_m},wind,dissipation);
+        }
+        a.circulation=wing_wakes[i].circulation();
+    }
+    for(size_t i=0;i<slots.size();++i){
+        auto& a=*slots[i];
+        a.wake_air={};
+        if(a.end==End::shattered || a.water_contact)continue;
+        const Vec at=Vec::between(*wake_anchor_,a.geo());
+        wake_pieces_.clear();
+        // The flight model already holds the field of its own wing.
+        constexpr double own=2.;
+        for(size_t k=0;k<slots.size();++k)wing_wakes[k].near(wake_clock_,at,k==i?own:0.,wake_pieces_);
+        a.wake_air=wake_across(wake_pieces_,at,a.frame(),a.spec.span_m,a.spec.length_m);
+    }
+}
+
 void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
     wake.advance(fixed_dt,ground);
+    stir_air();
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
         actor->crush_joules*=std::exp(-fixed_dt/.161);

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMITS = ROOT/"data/traits/state-limits.json"
@@ -29,7 +30,32 @@ def places(rule):
     return found
 
 
+def shared_coefficients():
+    """Numbers and curves of the flight models that no airframe has for itself."""
+    fleet = []
+    for path in sorted((ROOT/"data/fdm/aircraft").glob("*/*.xml")):
+        values = {}
+
+        def walk(node, where):
+            count = {}
+            for child in node:
+                key = child.tag+":"+child.get("name", "")
+                count[key] = count.get(key, 0)+1
+                walk(child, f"{where}/{key}#{count[key]}")
+            if node.tag in ("value", "min", "max", "tableData"):
+                values[where] = " ".join((node.text or "").split())
+        walk(ET.parse(path).getroot().find("aerodynamics"), "aerodynamics")
+        fleet.append(values)
+    common = set.intersection(*(set(v) for v in fleet))
+    return sorted(k for k in common if len({v[k] for v in fleet}) == 1)
+
+
 class ComputedResults(unittest.TestCase):
+    def test_airframes_have_their_own_aerodynamics(self):
+        most = json.loads((ROOT/"data/traits/shared-coefficients.json").read_text("utf8"))["most"]
+        found = shared_coefficients()
+        self.assertEqual(len(found), most, "coefficients shared by the whole fleet: "+", ".join(found))
+
     def test_counts_only_fall(self):
         for name, rule in json.loads(LIMITS.read_text("utf8")).items():
             with self.subTest(name):

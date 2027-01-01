@@ -63,6 +63,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     var safe:={}
     for key in CONFIG:
         if config.has(key) and not config[key] is Dictionary:safe[key]=config[key]
+    safe.wingWake=int(config.get("wingWake",1))
     if int(safe.get("scenario",0))==preload("res://mission_types.gd").DUEL:
         safe.duelLayout=int(config.get("duelLayout",1))
     if config.get("aiLiveries") is Dictionary:
@@ -191,6 +192,8 @@ func rerun_config()->Dictionary:
     # results remain immutable. Only input reruns need that initial pose.
     if int(config.get("scenario",0))==preload("res://mission_types.gd").DUEL:
         config.duelLayout=int(config.get("duelLayout",0))
+    # Earlier recordings were flown in air that wings left at rest.
+    config.wingWake=int(config.get("wingWake",0))
     for field in ["stations","wingTanks"]:
         if config.has(field):config[field]=config[field].map(func(x):return int(x))
     if config.has("wind_north") and not config.has("pressure_msl"):

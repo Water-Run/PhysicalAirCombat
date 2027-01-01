@@ -319,6 +319,14 @@ class Contract(unittest.TestCase):
             with self.subTest(config=wrong), self.assertRaises(Rejected):
                 self.sim.start(**wrong)
 
+    def test_wing_wake(self):
+        """One aircraft meets no wake. The field is off where a recording asks."""
+        for extra in ({},{"wingWake":1},{"wingWake":0}):
+            self.sim.start(scenario=0,weather=0,**extra)
+            wake=self.sim.frame(12)["state"]["wingWake"]
+            self.assertEqual([wake[k] for k in ("north","east","up","across")],[0,0,0,0])
+            self.assertEqual(wake["circulation"]!=0,extra.get("wingWake",1)!=0)
+
     def test_take_off_convenience(self):
         # source: 0 keyboard, 2 stick. A recording made before the setting
         # leaves it out and keeps the rule of its time.
