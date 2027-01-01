@@ -949,6 +949,49 @@ func _trial(which:int)->void:
     if which>=7 and strike<0:strike=viewer.ticks.size()/2
     if not ensure(strike>=0,"expected a contact for preset "+str(which)):return
     viewer.seek(strike)
+    if which==3 and "--metal-qa" in app.arguments:
+        var index:=strike
+        # Seek to a recorded emission, never create one for the picture.
+        while index<viewer.ticks.size() and (viewer.frame.get("metal",[]).is_empty() or
+                not is_instance_valid(app.flight.metal) or not app.flight.metal.visible):
+            index+=1
+            if index<viewer.ticks.size():viewer.seek(index)
+        if not ensure(index<viewer.ticks.size(),"no luminous contact in recorded frames"):return
+        var marks:Array=viewer.frame.metal.duplicate(true)
+        for cut in app.flight.metal.offsets.values():print("Paint offset m ",Vector3(cut[2]).length())
+        var frame_buffer:PackedFloat32Array=app.flight.metal.records.slice(0,app.flight.metal.count*16)
+        viewer.seek(0)
+        if not ensure(not app.flight.metal.visible,"residual contact before firing"):return
+        viewer.seek(index)
+        if not ensure(viewer.frame.metal==marks and
+                  app.flight.metal.records.slice(0,app.flight.metal.count*16)==frame_buffer,"seek changed impact"):return
+        viewer.visible=false
+        var face:Array=marks[0]
+        var geo=app.flight.geo
+        var centre:Vector3=geo.local(face[2])+preload("res://rig.gd").vec(face[3])*float(face[1])
+        var normal:Vector3=preload("res://rig.gd").vec(face[4]).normalized()
+        var transverse:=normal.cross(Vector3.UP if absf(normal.y)<.9 else Vector3.RIGHT).normalized()
+        var rig_basis:Basis=app.flight.ownship.basis
+        var old_pose:Transform3D=app.flight.camera.transform
+        for i in 3:
+            var offset:Vector3=[normal*3.45+transverse*1.45+rig_basis.y*.8,
+                    normal*2.5-transverse*2.6+rig_basis.y*.5,normal*1.85+rig_basis.y*2.65][i]
+            app.flight.camera.look_at_from_position(centre+offset,centre)
+            viewer._pin()
+            await grab("round-contact-"+str(i),4)
+            viewer._pin()
+        for ms in [13,40,115]:
+            var pos:=index
+            while pos+1<viewer.ticks.size() and (viewer.ticks[pos]-viewer.ticks[index])*1000<hz*ms:pos+=1
+            viewer.seek(pos)
+            var step_centre:Vector3=centre+preload("res://rig.gd").vec(face[3])*float(viewer.ticks[pos]-viewer.ticks[index])/float(hz)
+            app.flight.camera.look_at_from_position(step_centre+normal*3.5+transverse*1.2+rig_basis.y*.8,step_centre)
+            viewer._pin()
+            await grab("round-after-"+str(ms),4)
+            viewer._pin()
+        viewer.visible=true
+        app.flight.camera.transform=old_pose
+        viewer.seek(strike)
     viewer._units()
     app.flight.camera.pan(Vector2(228.,-18.))
     viewer.seek(strike)

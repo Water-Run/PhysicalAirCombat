@@ -1465,9 +1465,13 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         auto show=[&](Vec offset,Vec axis,double work,double delay){
             const double t=age-delay;
             if(!(work>0.) || t<0. || t>=.18)return;
+            const auto& paint=delay>0.?r.far_sheet:r.near_sheet;
+            auto reference=json::array();
+            if(paint.part>=0)
+                reference={e.target,paint.part,vector(paint.rest),rounded(paint.axis.x),rounded(paint.axis.y)};
             frame["metal"].push_back({e.sequence,rounded(t,1.e6),
                 location((offset+r.carrier*delay).added_to(e.point)),vector(r.carrier),
-                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,delay>0.});
+                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,std::move(reference),delay>0.});
         };
         show({},r.normal,r.near_j,0.);
         if(r.far_j>0.)show(r.back,r.travel,r.far_j,r.delay_s);

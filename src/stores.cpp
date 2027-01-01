@@ -1038,12 +1038,27 @@ void World::update_objects(){
                 flash.travel=relative.normalized();
                 flash.carrier=arrival-relative;
                 flash.near_j=path.samples.front().work;
+                auto facing=[&](const ContactSample& sample){
+                    RoundContact::Facing result;
+                    if(sample.part<Keel || sample.part>Tail || sample.opening<=0.)return result;
+                    double nearest=std::numeric_limits<double>::infinity();
+                    for(const auto& hole:target->structure.openings(sample.part)){
+                        const auto pose=target->structure.material_point(sample.part,hole.center);
+                        const auto d=(pose-sample.point).length();
+                        if(d>=nearest || d>hole.radius+.04)continue;
+                        nearest=d;
+                        result={sample.part,hole.center,target->structure.part(sample.part).center};
+                    }
+                    return result;
+                };
+                flash.near_sheet=facing(path.samples.front());
                 if(path.remaining_j>0. && path.last_m>0.){
                     // A single sheet can be both entry and exit. Split
                     // that one debit between the two visible faces.
                     if(path.samples.size()==1)flash.near_j*=.5;
                     flash.far_j=path.samples.size()==1?flash.near_j:path.samples.back().work;
                     flash.back=flash.travel*path.last_m;
+                    flash.far_sheet=facing(path.samples.back());
                     const double closing=(departure-flash.carrier).dot(flash.travel);
                     if(closing>0.)flash.delay_s=path.last_m/closing;
                     else flash.far_j=0.;

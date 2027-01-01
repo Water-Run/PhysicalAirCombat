@@ -249,6 +249,10 @@ struct ResonatorSample {
 // A sparse receipt from a real material pass. The renderer uses this
 // pose even if the aircraft has moved or the part has separated since.
 struct RoundContact {
+    // Only cylindrical airframe sections use the paint shader's radial
+    // projection. Other surfaces use the actual world-space contact.
+    struct Facing {int part=-1;Vec rest{},axis{};};
+    Facing near_sheet{},far_sheet{};
     Vec normal{},travel{},carrier{},back{};
     double near_j=0.,far_j=0.,delay_s=0.;
     double air_j=0.,wind_j=0.,distance_m=0.;

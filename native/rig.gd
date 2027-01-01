@@ -29,20 +29,28 @@ const HARDWARE:=["gear swing","strut door","oleo","upright fork","wheel","bogie 
     "station","dry adapter","tank adapter","tank latch","crew member","seated crew","ejection seat",
     "pilot tub","crew compartment","pressure tub","antenna","antenna drive","radar"]
 
+static var round_meshes:Dictionary={}
+static var shot_light:ShaderMaterial
+
 static func component(number:int,bore_mm:=24.)->Node3D:
     if number==1:
         var round_:=Node3D.new()
         var body:=MeshInstance3D.new()
-        var slug:=CapsuleMesh.new()
-        slug.radius=.0005*clampf(bore_mm,10.,40.)
-        slug.height=slug.radius*(.08/.012)
-        slug.radial_segments=12
-        slug.rings=3
-        var coat:=StandardMaterial3D.new()
-        coat.albedo_color=Color("a17853")
-        coat.metallic=.67
-        slug.material=coat
-        body.mesh=slug
+        # Instances have their own transform and diagnostic override.
+        # The immutable mesh is shared by the whole feed, including on seek.
+        var diameter:=clampf(bore_mm,10.,40.)
+        if not round_meshes.has(diameter):
+            var slug:=CapsuleMesh.new()
+            slug.radius=.0005*diameter
+            slug.height=slug.radius*(.08/.012)
+            slug.radial_segments=12
+            slug.rings=3
+            var coat:=StandardMaterial3D.new()
+            coat.albedo_color=Color("a17853")
+            coat.metallic=.67
+            slug.material=coat
+            round_meshes[diameter]=slug
+        body.mesh=round_meshes[diameter]
         body.rotation.x=PI*.5
         round_.add_child(body)
         round_.set_meta("shells",[body])
@@ -72,6 +80,15 @@ static func tank_reading(item:Node3D,kg:float,capacity:float,flow:float,leak:flo
 # the rail. The inspection shader receives model-space lengths, including
 # on an asymmetric shell. Older snapshots have no damage field.
 static func inspect_airborne(item:Node3D,which:int,entry:Dictionary)->void:
+    if which==0 and entry.get("type",0)==1:
+        var tracer:=item.get_node_or_null("Tracer") as MeshInstance3D
+        if tracer!=null:
+            if shot_light==null:
+                shot_light=ShaderMaterial.new()
+                shot_light.shader=preload("res://shaders/round_wake.gdshader")
+            if tracer.material_override!=shot_light:tracer.material_override=shot_light
+            var energy:=maxf(0.,float(entry.get("kineticJ",15000.)))
+            tracer.set_instance_shader_parameter("brightness",sqrt(energy/(energy+6000.)))
     var q:=float(entry.get("qbar",-1.))
     var strain:=Vector4.ZERO
     if which==6 and entry.has("storeStrain"):
