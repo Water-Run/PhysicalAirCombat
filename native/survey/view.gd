@@ -5,6 +5,7 @@ const ATLAS=preload("res://survey/atlas.gd")
 const CHART=preload("res://survey/chart.gd")
 const SCENE=preload("res://survey/scene.gd")
 const C=preload("res://carbon.gd")
+const UI=preload("res://ui_language.gd")
 var atlas:=ATLAS.new()
 var chart:=CHART.new()
 var map:Dictionary
@@ -77,7 +78,7 @@ func panel(parent:Control,x:float,y:float,width:float,bottom:float)->void:
     y+=INFO.HEIGHT
     var km:=0.
     for v in map.summary.km:km+=float(v)
-    var facts:="道路约 %.1f 万公里    /    %d 处地标"%[km/10000.,map.sites.size()]
+    var facts:=UI.text("道路约 %s km    /    %d 处地标")%[INFO.grouped(roundi(km)),map.sites.size()]
     C.label(parent,facts,x,y,width,26,15,C.MUTED).name="MapFacts"
     C.label(parent,"三维地标",x,y+36,width,30,16,C.INK,1)
     scroll=ScrollContainer.new()
@@ -94,7 +95,7 @@ func panel(parent:Control,x:float,y:float,width:float,bottom:float)->void:
         item.name="Site_"+str(s.id)
         item.alignment=HORIZONTAL_ALIGNMENT_LEFT
         item.custom_minimum_size.y=42.
-        item.tooltip_text="%.5f° N    %.5f° E    ·    轮廓拟合"%[s.lat,s.lon]
+        item.tooltip_text="%.5f° N    %.5f° E    ·    "%[s.lat,s.lon]+UI.text("轮廓拟合")
         rows.append(item)
 
 func _roads()->void:
@@ -147,7 +148,7 @@ func show_site(index:int)->void:
 
 func show_region(point:Vector2)->void:
     var geo:=atlas.geographic(point)
-    _begin("区域地形    /    %.4f° N   %.4f° E"%[geo.y,geo.x])
+    _begin(UI.text("区域地形")+"    /    %.4f° N   %.4f° E"%[geo.y,geo.x])
     if not orbit.region(atlas,point,chart.network):_failed()
 
 func _failed()->void:

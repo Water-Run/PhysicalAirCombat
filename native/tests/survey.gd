@@ -23,7 +23,7 @@ func _profiles(packages:Array)->void:
     var custom:={"id":"example","chart":{"west":179.,"east":-179.,"south":-1.,"north":1.}}
     check(absf(FLIGHT_MAPS.area_km2(custom)-49233.86)<1.,"dateline span")
     check(FLIGHT_MAPS.area_km2({})==0.,"missing area")
-    check(INFO.describe(custom,"climate")==INFO.WORDS.pick(INFO.CAPTIONS.unknown),"missing climate")
+    check(INFO.describe(custom,"climate")==UI.text(INFO.CAPTIONS.unknown),"missing climate")
     custom.geography={"climate":{"en":"Marine","zh_CN":"海洋性气候"},"terrain":"Coast"}
     var lang:=UI.language
     UI.install("en")

@@ -162,7 +162,7 @@ func _draw()->void:
         if box.has_area():targets[i]=targets[i].merge(box)
     for sea in seas:
         var p:=screen(Vector2(sea[1],sea[2]))
-        _caption(sea[0],p,17,Color("9adaf2"))
+        _caption(C.UI.text(sea[0]),p,17,Color("9adaf2"))
     if zoom>1.5:
         for place in atlas.towns:
             if float(place[0])*zoom<480000.:break
