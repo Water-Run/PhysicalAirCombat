@@ -74,18 +74,14 @@ void EngineBench::step(const BenchSetting& setting){
     state_.sound_mps=sound;
     state_.agl_m=1000.;
     state_.p_rad_s=state_.q_rad_s=state_.r_rad_s=0.;
-    const auto approach=[](double value,double goal,double rate){
-        return value+std::clamp(goal-value,-rate*fixed_dt,rate*fixed_dt);
-    };
     // Same light-up interlock and nozzle schedule as the throttle quadrant.
     const double dry=std::clamp(setting.speed,0.,1.);
     const bool ready=spec_.units[0].augmented && dry>=.999 && engine().n2>96.;
     const double wet=ready?std::clamp(setting.reheat,0.,1.):0.;
-    reheat_=approach(reheat_,wet,wet>0.?1.25:5.);
     auto& command=controls_.engines[0];
     command.cutoff=false;
     command.starter=false;
-    command.power=dry+(ready?reheat_:0.);
+    command.power=dry+wet;
     // The cell feeds the engine from its own supply.
     state_.tanks_kg.fill(1000.);
     rig_->residual_engine(0,state_,controls_,{0.,0.,-speed},face/(gas*kelvin));

@@ -285,7 +285,8 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     kit_=control_kit(spec_);
     gain_=control_gain(spec_.id);
     state_.trim=start.elevator_bias;
-    for(int i=0;i<spec_.engine_count;i++)state_.engines[i].lever=unit(in.stick.throttle);
+    for(int i=0;i<spec_.engine_count;i++)
+        state_.engines[i].metering=state_.engines[i].lever=unit(in.stick.throttle);
     state_.controls.brake = in.parking ? 1 : 0;
     last_gear_=state_.controls.gear;
     last_brake_=state_.controls.brake;
@@ -593,6 +594,12 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         tank.open=flowing;
         state_.controls.tank_priority[i]=flowing?store.order:0;
     }
+    state_.service_loss_kg_s.fill(0.);
+    std::array<double,3> remaining{};
+    for(int i=0;i<3;++i){
+        const double mass=aggregate_only?spread[i]:tanks[i];
+        remaining[i]=std::max(0.,mass/fixed_dt-state_.controls.leak_kg_s[i]);
+    }
     for(int i=0;i<spec_.engine_count;i++){
         const auto& left=state_.tanks[i%2];
         const auto& common=state_.tanks[2];
@@ -600,7 +607,28 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(spec_.engine_count==1 && state_.tanks[1].open)pressure=std::max(pressure,state_.tanks[1].pressure);
         if(common.open)pressure=std::max(pressure,common.pressure);
         const double flow=std::max(0.,f.engines[i].fuel_kg_h/3600.);
-        supply[i]=saturate(pressure-.026*flow/flow_scale);
+        const auto& path=damage.engine_connection[i];
+        auto& lost=state_.engines[i].line_loss_kg_s;
+        lost=0.;
+        if(path.opening_m2>0. && pressure>0.){
+            // Orifice upstream of the engine stopcock. The old branch
+            // cannot draw after the supply has been isolated or emptied.
+            constexpr double line_pa=240000.,coefficient=.66;
+            double demand=coefficient*path.opening_m2*std::sqrt(2.*fuel_density_kg_m3*pressure*line_pa);
+            demand=std::min(demand,3.48*flow_scale*pressure);
+            for(int order=1;order<=3 && demand>0.;++order){
+                for(int j:{2,i%2,1-i%2}){
+                    if(j<2 && spec_.engine_count>1 && j!=i%2)continue;
+                    if(state_.controls.tank_priority[j]!=order)continue;
+                    const double out=std::min(remaining[j],demand);
+                    state_.service_loss_kg_s[j]+=out;
+                    remaining[j]-=out;
+                    demand-=out;
+                    lost+=out;
+                }
+            }
+        }
+        supply[i]=saturate(pressure-.026*(flow+lost)/flow_scale)*unit(path.delivery);
         if(!in.run[i])supply[i]=0.;
     }
 }
@@ -615,7 +643,15 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
     const double split = spec_.engine_count>1 ? in.split : 0.;
     const double lever = unit(in.stick.throttle) * (1. - unit(i%2==0 ? split : -split));
     plant.lever=lever;
-    const bool fuel=state_.feed[i]>.083 || (plant.stage==off && !state_.powered && flight.fuel_kg>.001);
+    // The handle can remain at full travel on a detached flight deck.
+    // Local fuel metering loses that demand with its linkage. The fitted
+    // spring/damper relaxes towards idle. A mechanically driven regulator
+    // can still maintain idle if the supply remains pressurised.
+    const auto& path=damage.engine_connection[i];
+    const double control=unit(path.control);
+    plant.metering=control>=1.?lever:std::lerp(plant.metering,control*lever,-std::expm1(-5.8*fixed_dt));
+    const bool fuel=state_.feed[i]>.083 || (plant.stage==off && !state_.powered &&
+                                            path.delivery>.083 && flight.fuel_kg>.001);
     plant.time += fixed_dt;
     plant.blocked = Inhibit::none;
     cmd = {};
@@ -630,15 +666,15 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
     } else if (plant.stage==running && turbine.running) {
         cmd.cutoff = false;
         const bool can_augment = spec_.units[i].augmented && turbine.n2>96 && health>.74 && state_.powered;
-        const double wet = can_augment ? unit((lever-military_detent)/(1.-military_detent)) : 0;
-        plant.augmentation = approach(plant.augmentation, wet, wet>0 ? 1.25 : 5.);
-        const double dry = unit(lever/military_detent);
-        cmd.power = (dry + (dry>=.999 ? plant.augmentation : 0)) * std::sqrt(health)*unit(state_.feed[i]/.68);
+        const double wet = can_augment ? unit((plant.metering-military_detent)/(1.-military_detent)) : 0;
+        plant.augmentation=turbine.augment_fraction;
+        const double dry = unit(plant.metering/military_detent);
+        cmd.power = (dry + (dry>=.999 ? wet : 0)) * std::sqrt(health)*unit(state_.feed[i]/.68);
         return;
     } else if (turbine.running && plant.stage==ignition) {
         enter(plant, running);
         cmd.cutoff = false;
-    } else if (!state_.powered || !in.battery) {
+    } else if (!state_.powered || !in.battery || control<.12) {
         plant.blocked = Inhibit::power;
         enter(plant, off);
     } else if (busy) {
@@ -1184,6 +1220,8 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
 }
 
 void Systems::StepMeter::collect(const SystemsState& s,double dt){
+    for(int i=0;i<3;++i)service_kg[i]+=s.service_loss_kg_s[i]*dt;
+    for(int i=0;i<max_engines;++i)spray_kg[i]+=s.engines[i].line_loss_kg_s*dt;
     const auto& e=s.electrical;
     generator_j+=e.generator_w*dt;
     load_j+=e.load_w*dt;
@@ -1212,6 +1250,8 @@ void Systems::StepMeter::publish(Systems& systems)const{
     if(seconds<=0. || !samples)return;
     auto& s=systems.state_;
     s.supply_samples=samples;
+    for(int i=0;i<3;++i)s.service_loss_kg_s[i]=service_kg[i]/seconds;
+    for(int i=0;i<max_engines;++i)s.engines[i].line_loss_kg_s=spray_kg[i]/seconds;
     auto& e=s.electrical;
     e.generator_w=generator_j/seconds;
     e.load_w=load_j/seconds;

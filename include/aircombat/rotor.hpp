@@ -3,6 +3,7 @@
 #include <aircombat/cycle.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <string_view>
 
 // Shaft speeds of a jet engine from the power balance on each shaft.
@@ -125,6 +126,39 @@ inline Unlit unlit(const Design& d,const Air& a,double n){
     const double flow=d.core*a.density()/1.225*v/design_axial;
     return {v,flow*(d.work*n*n*(1.+slope)-d.work*slope*n*v/design_axial)};
 }
+
+// One lump of hot metal around the exhaust probe. The unlit airflow is
+// a finite heat sink: even infinitely effective blades cannot heat it
+// past the metal. The outer casing also convects and radiates at rest.
+struct Cooling {
+    double capacity_j_k{},gas_w_k{},case_w_k{};
+    double step(double metal_k,double air_k,double dt)const{
+        if(dt<=0. || capacity_j_k<=0.)return metal_k;
+        return metal_k+(air_k-metal_k)*(-std::expm1(-dt*(gas_w_k+case_w_k)/capacity_j_k));
+    }
+};
+inline Cooling exchange(double mass_kg,double design_flow,double flow_kg_s,double metal_k,const Air& a){
+    // Effective hot-side mass and areas are estimates. The flow area is
+    // derived from the same rated mass flux as the compressor model.
+    const double area=std::max(.0001,design_flow/(1.225*design_axial));
+    const double diameter=std::sqrt(4.*area/std::numbers::pi);
+    const double surface=std::numbers::pi*diameter*diameter;
+    const double air_k=a.total_k();
+    constexpr double sigma=5.670374419e-8,emissivity=.68;
+    const double radiation=sigma*emissivity*(metal_k+air_k)*(metal_k*metal_k+air_k*air_k);
+    const double natural=1.37*std::sqrt(std::sqrt(std::abs(metal_k-air_k)/diameter));
+    const double outside=surface*1.38*(natural+radiation);
+    double inside=0.;
+    if(flow_kg_s>1.e-9){
+        const double channel=.074*diameter;
+        const double reynolds=flow_kg_s*channel/(area*1.82e-5);
+        const double nu=std::max(3.66,.023*std::pow(reynolds,.8)*.887);
+        const double ua=.0263*nu/channel*surface*7.4;
+        const double transport=flow_kg_s*cold;
+        inside=transport*(-std::expm1(-ua/transport));
+    }
+    return {std::max(.1,mass_kg)*.046*525.,inside,outside};
+}
 // Bearings, pumps and generator, as torque relative to the design torque.
 inline constexpr double accessory_torque=.0006;
 
@@ -183,8 +217,10 @@ inline State advance(const Design& d,State s,const Air& a,const Drive& in,double
         const double drag=(accessory_torque+in.seized)*d.core*d.work;
         const double step=(torque-(n>0.?drag:std::min(drag,std::max(0.,torque))))/d.inertia*dt;
         n=std::max(0.,n+step);
-        // Metal cools towards the air passing through it.
-        s.egt_k+=(a.total_k()-s.egt_k)*(1.-std::exp(-dt*(.02+.25*core.axial/design_axial)));
+        if(std::abs(a.total_k()-s.egt_k)>1.e-8){
+            const double air_flow=d.core*a.density()/1.225*core.axial/design_axial;
+            s.egt_k=exchange(f.dry_kg,d.core,air_flow,s.egt_k,a).step(s.egt_k,a.total_k(),dt);
+        }
     }
     if(f.spools==1)low=n;
     else{

@@ -393,7 +393,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     for (int i=0;i<a.spec.engine_count;++i){
         const auto& mount=a.structure.part(engine_part(i));
         engines.push_back({rounded(f.engines[i].n1/100.),rounded(f.engines[i].nozzle),
-                           rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.),
+                           rounded(f.engines[i].afterburner?f.engines[i].augment_fraction:0.),
                            rounded(f.engines[i].n2/100.),int(motor_stage(a,i)),
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
@@ -624,7 +624,13 @@ json instruments(const AircraftSlot& a) {
         engines.push_back({
             {"n1",rounded(e.n1)},{"n2",rounded(e.n2)},{"egt",rounded(e.egt_c,10.)},
             {"oil",rounded(e.oil_psi,10.)},{"flow",rounded(e.fuel_kg_h,10.)},{"thrust",rounded(e.thrust_n,10.)},
+            {"oilK",rounded(e.oil_k,100.)},{"reheat",rounded(e.augment_fraction,1.e5)},
+            {"headerKg",rounded(e.header_kg,1.e6)},{"reheatIn",rounded(e.augment_in_kg_s,1.e6)},
+            {"reheatBurn",rounded(e.augment_burn_kg_s,1.e6)},{"reheatPurge",rounded(e.augment_purge_kg_s,1.e6)},
             {"stage",int(motor_stage(a,i))},{"inhibit",int(s.engines[i].blocked)},
+            {"meter",rounded(s.engines[i].metering,1.e5)},{"lineLossKgS",rounded(s.engines[i].line_loss_kg_s,1.e6)},
+            {"controlLink",rounded(a.structure.effects().engine_connection[i].control,1.e5)},
+            {"feedLink",rounded(a.structure.effects().engine_connection[i].delivery,1.e5)},
             {"health",rounded(a.structure.effects().engine_health[i])},{"fire",rounded(a.structure.part(engine_part(i)).fire)},
             {"rpm",rounded(e.shaft_rpm,10.)},{"blade",rounded(e.blade_deg,10.)},{"kw",rounded(e.shaft_kw,10.)},
             {"torque",rounded(e.torque_nm,10.)},{"map",rounded(e.manifold_inhg,100.)},
@@ -657,6 +663,7 @@ json instruments(const AircraftSlot& a) {
         fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
             {"capacityKg",rounded(capacity,1000.)},{"fill",rounded(fill,1.e6)},
             {"wallM2",rounded(tank.vent_m2,1.e7)},{"wallKgS",rounded(tank.outflow_kg_s,10000.)},
+            {"branchKgS",rounded(s.service_loss_kg_s[i],1.e6)},
             {"apparentG",vector(tank.apparent)},
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
         // Same free surface and baffle convention as wall discharge. A

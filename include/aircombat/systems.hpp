@@ -45,7 +45,14 @@ struct TankAperture {
     int side=-1;
 };
 
+struct EngineConnection {
+    double control=1.,delivery=1.,opening_m2=0.;
+    Vec outlet{};
+    int carrier=-1;
+};
+
 struct DamageEffects {
+    std::array<EngineConnection,max_engines> engine_connection{};
     AeroCondition aero{};
     std::array<double,max_engines> engine_health{1,1,1,1,1,1,1,1,1,1};
     std::array<double,3> fuel_path{1,1,1};
@@ -99,6 +106,7 @@ struct Powerplant {
     double time = 0;
     double augmentation = 0;
     double lever = 0; // individual throttle handle before engine limits
+    double metering=0.,line_loss_kg_s=0.;
 };
 
 struct CellCharge {
@@ -189,6 +197,7 @@ struct SystemsState {
     std::array<TankFeed,3> tanks{};
     std::array<double,max_engines> feed{};
     std::array<double,2> generator_load{};
+    std::array<double,3> service_loss_kg_s{};
     std::array<double,max_engines> generator_current{},generator_drive{};
     std::array<BatteryState,3> batteries{};
     double bus_current=0.;
@@ -262,6 +271,8 @@ public:
             double pumped_l{},actuator_l{},return_l{},unmet_l{},leaked_l{},leaked_j{};
         };
         std::array<Circuit,2> circuits{};
+        std::array<double,3> service_kg{};
+        std::array<double,max_engines> spray_kg{};
         double seconds{},generator_j{},load_j{},cell_heat_j{},feeder_heat_j{},fault_heat_j{};
         unsigned samples=0;
         void collect(const SystemsState&,double dt);

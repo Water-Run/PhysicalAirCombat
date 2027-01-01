@@ -289,6 +289,16 @@ struct HydraulicRun {
     double section()const{return std::numbers::pi*radius*radius;}
 };
 
+// Electrical/mechanical command run and delivery hose do not share the
+// same route. Stations are in the dry, undeformed material frame.
+struct EngineRun {
+    int engine,carrier;
+    bool fuel;
+    Vec start,end;
+    double radius,wall;
+    double section()const{return std::numbers::pi*radius*radius;}
+};
+
 struct InstalledUnit {
     const Installation* fit;
     double health=1.,exposure=0.,threshold=1.;
@@ -329,6 +339,8 @@ public:
     const std::vector<Opening>& openings(int id)const{return openings_.at(id);}
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
     const std::vector<HydraulicRun>& hydraulic_runs()const{return hydraulic_runs_;}
+    const std::vector<EngineRun>& engine_runs()const{return engine_runs_;}
+    void release_line_fuel(const FlightState&,const SystemsState&,const DamageEffects&);
     void abrade(int part,Vec point,double radius,double wear_j,double heat_j);
     void reliability(unsigned seed,int mode);
     void retire();
@@ -543,6 +555,11 @@ private:
     std::vector<HydraulicRun> hydraulic_runs_;
     struct Scuff {int part,cell;Vec point{};double joules=0.;};
     std::vector<Scuff> scuffs_;
+    std::vector<EngineRun> engine_runs_;
+    std::array<EngineConnection,max_engines> engine_connections_{};
+    void fit_engine_runs();
+    double damage_engine_runs(int id,Vec hit,double radius,double work);
+    void route_engine_runs();
     std::array<std::vector<Opening>,2> line_tears_;
     void fit_hydraulics();
     double damage_lines(int id,Vec hit,double radius,double work,double weights);

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
 #include <aircombat/flight.hpp>
-#include <aircombat/rotor.hpp>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -796,7 +795,11 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // JSB's solid tyre surface must not act as a runway on a lake or sea.
     const bool afloat=before.agl_m<spec.length_m+7. &&
         (elevation<=0. || atlas.river(before.latitude_deg,before.longitude_deg));
+    // The branch spray has its own local heat and receiver. Add its
+    // debit to the FDM copy only; the wall ledger must not count it again.
+    for(int i=0;i<3;++i)a.leak_kg_s[i]+=systems.state().service_loss_kg_s[i];
     flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    structure.release_line_fuel(flight,systems.state(),damage);
     for(int i=0;i<3;++i)fuel_released_kg+=std::min(before.tanks_kg[i],a.leak_kg_s[i]*fixed_dt);
     flight.leg_fraction=leg_travel;
     if(afloat){
@@ -943,19 +946,22 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     // The residual integrator owns the fuel and takes leak and combustion
     // from the same finite inventory. A released wing never supplies a pump.
     for(int i=0;i<3;++i){
-        const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);
+        const auto rate=controls.leak_kg_s[i]+systems.state().service_loss_kg_s[i];
+        const double lost=std::min(f.tanks_kg[i],rate*fixed_dt);
         fuel_released_kg+=lost;
         f.tanks_kg[i]-=lost;
     }
-    const bool engines_live=end==End::wreck || end==End::water;
     for(int i=0;i<spec.engine_count;++i){
         const auto& pod=structure.part(engine_part(i));
         if(!pod.active || pod.detached){f.engines[i]={};continue;}
-        if(!engines_live)continue;
+        // Keep using the installed shafts, oil pump and casing. Closing
+        // the stopcock only removes combustion. The incident air and
+        // bearings still exchange work with each surviving rotor.
         const auto air=body.basis.body(body.point_velocity(pod.center)-wind)-
                        gust.gradient.at(pod.center-body.mass_center);
         dynamics.residual_engine(i,f,controls,air,density);
     }
+    structure.release_line_fuel(f,systems.state(),damage);
     f.fuel_kg=0.;
     for(int i=0;i<3;++i){
         const double removed=tanks[i]-f.tanks_kg[i];
@@ -983,7 +989,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto project=[&]{
         exposed={};
         for(const auto& cell:skin){
-            if(engines_live && cell.rotor>=0)continue;
+            if(cell.rotor>=0)continue;
             const auto h=cell.bounds.half;
             exposed[cell.bounds.part]+=Vec{h.y*h.z,h.x*h.z,h.x*h.y};
         }
@@ -1002,7 +1008,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     flow.gradient=gust.gradient;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
-        if(engines_live)for(int i=0;i<spec.engine_count;++i){
+        for(int i=0;i<spec.engine_count;++i){
             const auto& pod=structure.part(engine_part(i));
             if(pod.detached || pod.contained)continue;
             // Propeller torque is signed about the engine's forward
@@ -1040,13 +1046,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 const Vec local_wind=wind+body.basis.world(gust.gradient.at(local-body.mass_center));
                 // An active shaft already exchanges momentum with the
                 // air. Keep the blade mesh for material contacts only.
-                if(!engines_live || cell.rotor<0)airflow(body,local,area,local_wind,density,h/8.);
+                if(cell.rotor<0)airflow(body,local,area,local_wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
                     const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions,&f);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
-                        if(engines_live && cell.rotor>=0)
+                        if(cell.rotor>=0)
                             dynamics.propeller_contact(cell.rotor,f.engines[cell.rotor].shaft_rpm,
                                                        structure.propeller_load(cell.rotor));
                         const auto impulse_body=body.basis.body(contact.impulse);
@@ -1106,34 +1112,6 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.sound_mps=column.sound_mps;
     f.mach=f.tas_mps/f.sound_mps;
     f.wow=grounded;f.wheels={};
-    for(int i=0;i<spec.engine_count;++i) {
-        if(engines_live)continue;
-        auto& e=f.engines[i];
-        const auto* shafts=rotor::design(spec.units[i].id);
-        if(shafts && !structure.part(engine_part(i)).detached){
-            const auto now=rotor::advance(*shafts,{e.n1,e.n2,e.egt_c+273.15},
-                {f.static_pressure_pa,f.static_air_c+273.15,f.tas_mps,f.mach},{},fixed_dt);
-            e.n1=now.n1;e.n2=now.n2;e.egt_c=now.egt_k-273.15;
-            e.share_single_spool(spec.units[i].id);
-            e.oil_psi*=std::exp(-fixed_dt*.246);
-            e.fuel_kg_h=e.thrust_n=0.;
-            e.running=e.afterburner=false;
-            continue;
-        }
-        const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
-        e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
-        if(spec.units[i].paired){
-            e.shaft_rpm=spec.units[i].rpm*e.n1*.01;
-            e.prop_angle=std::remainder(e.prop_angle+spec.units[i].sense*e.shaft_rpm*
-                fixed_dt*std::numbers::pi/30.,2.*std::numbers::pi);
-        }
-        e.n2+=(windmill*.41-e.n2)*(1.-std::exp(-fixed_dt*.331));
-        e.share_single_spool(spec.units[i].id);
-        e.egt_c+=(15.-e.egt_c)*(1.-std::exp(-fixed_dt*.023));
-        e.oil_psi*=std::exp(-fixed_dt*.246);
-        e.fuel_kg_h=e.thrust_n=0.;
-        e.running=e.afterburner=false;
-    }
     f.aero_force={};
     Vec torque{};
     for(int i=0;i<part_count;++i){

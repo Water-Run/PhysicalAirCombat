@@ -30,7 +30,7 @@ public:
     const Airframe& type()const{return spec_;}
     double idle()const{return idle_;}
     double limit()const{return limit_;}
-    double reheat()const{return reheat_;}
+    double reheat()const{return engine().augment_fraction;}
     double casing_m()const{return casing_;}
     // The propeller maps are fitted to flight. A standing disc cannot absorb
     // full shaft power, and thin hot air stalls it. Inside these bounds the
@@ -49,7 +49,7 @@ private:
     std::unique_ptr<Dynamics> rig_;
     FlightState state_{},cell_{}; // engine face and undisturbed cell air
     Actuators controls_{};
-    double idle_=0.,limit_=100.,reheat_=0.,casing_=0.,pending_=0.;
+    double idle_=0.,limit_=100.,casing_=0.,pending_=0.;
     int ticks_=0;
 };
 

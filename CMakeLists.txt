@@ -44,9 +44,9 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
-    src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/participants.cpp src/bench.cpp)
+    src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
   else()
@@ -139,6 +139,14 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(fuel_trials PRIVATE aircombat_sim)
     add_test(NAME fuel_trials COMMAND fuel_trials ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(fuel_trials PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(engine_connections tests/engine_connections.cpp)
+    target_link_libraries(engine_connections PRIVATE aircombat_sim)
+    add_test(NAME engine_connections COMMAND engine_connections ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(engine_connections PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(engine_services tests/engine_services.cpp)
+    target_link_libraries(engine_services PRIVATE aircombat_sim)
+    add_test(NAME engine_services COMMAND engine_services ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(engine_services PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(sliding_contact tests/sliding_contact.cpp)
     target_link_libraries(sliding_contact PRIVATE aircombat_sim)
     add_test(NAME sliding_contact COMMAND sliding_contact ${CMAKE_CURRENT_SOURCE_DIR})

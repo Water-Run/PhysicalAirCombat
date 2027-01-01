@@ -268,6 +268,7 @@ const Installation* installation(std::string_view aircraft,std::string_view name
 void Structure::outfit(){
     for(const auto& i:catalog)if(spec_.id==i.model)equipment_.push_back({&i});
     fit_hydraulics();
+    fit_engine_runs();
 }
 
 // The aircraft data provides ribs, hinge travel and some valve positions,
@@ -378,6 +379,7 @@ void Structure::reliability(unsigned seed,int mode) {
 }
 void Structure::damage_equipment(int id,Vec hit,double radius,double work){
     if(work<1.)return;
+    work-=damage_engine_runs(id,hit,radius,work);
     const auto& part=parts_[id];
     const auto matter=section_material(spec_,id);
     // Nearby installations share a bounded fraction of the local plastic
@@ -465,6 +467,7 @@ void Structure::route_body_tank(){
 }
 
 void Structure::route_equipment(){
+    route_engine_runs();
     if(!terminal_){
         // The pump sees a single equivalent feed section. A detached
         // carrier leaves an open end at its last connected neighbour.

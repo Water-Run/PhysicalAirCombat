@@ -4,6 +4,7 @@
 #include <aircombat/gear.hpp>
 #include <aircombat/oleo.hpp>
 #include <aircombat/rotor.hpp>
+#include <aircombat/engine_services.hpp>
 #include <aircombat/math.hpp>
 #include "aircraft/av90.inc"
 
@@ -123,12 +124,17 @@ struct Dynamics::Impl {
         SGPropertyNode* n1=nullptr;
         SGPropertyNode* n2=nullptr;
         double gas_k=0.; // turbine exit, zero until the first step
+        rotor::Augmentor header{};
+        double fan{},core{};
+        bool inertial=false;
     };
     std::array<Shafts,max_engines> shafts{};
+    std::array<rotor::Lubrication,max_engines> gallery{};
     std::array<bool,max_engines> released{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
+    std::array<bool,max_engines> feather_valve{};
     const Airframe* type=nullptr;
     struct Strut {
         const GearLegData* geometry=nullptr;
@@ -158,23 +164,38 @@ struct Dynamics::Impl {
             shaft[i]->SetGeneratorPower(true);
             shaft[i]->SetCutoff(cutoff);
         }
-        const bool paired=type->units[i].paired;
-        if(paired){
-            auto& rotor=*rotors[i];
-            // JSBSim's legacy feather control is per call. Move the
-            // electrohydraulic pitch piston in seconds instead, using
-            // manual pitch only until this gearbox returns to governing.
-            const bool feather=cutoff && (rotor.GetRPM()>200. || rotor.GetPitch()>41.);
-            const bool restart=!cutoff && rotor.GetRPM()<200. && rotor.GetPitch()>8.;
-            rotor.SetConstantSpeed(feather || restart?0:1);
-            if(feather || restart){
-                const double error=(feather?84.:8.)-rotor.GetPitch();
-                rotor.SetPitch(rotor.GetPitch()+std::clamp(error*(-std::expm1(-fixed_dt/.74)),
-                                                             -25.*fixed_dt,25.*fixed_dt));
-            }
+        const auto& fit=type->units[i];
+        auto& disk=*rotors[i];
+        // The legacy feather switch closes a share of the pitch error
+        // per call, so feeding it more pressure subdivisions changes
+        // windmill RPM. Drive the servo through the manual-pitch input.
+        const bool cranking=exec.GetPropulsion()->GetEngine(i)->GetStarter();
+        bool& feather=feather_valve[i];
+        if(!cutoff || cranking)feather=false;
+        else if(disk.GetRPM()>200. || (speed>37. && disk.GetPitch()>8.))feather=true;
+        const bool restart=(!cutoff || cranking) && disk.GetRPM()<200. && disk.GetPitch()>8.;
+        disk.SetConstantSpeed(feather || restart?0:1);
+        if(feather || restart){
+            const double pitch=disk.GetPitch();
+            const double target=feather?84.:8.;
+            const double error=(target-pitch)/degrees;
+            // Approximate the hub by a rack, piston and metering port.
+            // A return spring provides the feather stroke even after
+            // oil pressure is lost. A starter has an auxiliary supply.
+            const double radius=.5*fit.diameter;
+            const double piston=std::numbers::pi*std::pow(.036*radius,2.);
+            const double arm=.026*radius;
+            // Use the same geometric scale for metering bore and piston.
+            // An undersized port on a large hub starves the entire stroke.
+            const double bore=.001*radius;
+            const double port=std::numbers::pi*bore*bore;
+            const double supply=feather?1.68e6:std::max(1.1e6,gallery[i].pressure_pa*4.);
+            const double rate=.67*port*std::sqrt(2.*supply/855.)/(piston*arm);
+            const double travel=std::min(std::abs(error),rate*std::tanh(std::abs(error)/.23)*fixed_dt);
+            disk.SetPitch(pitch+std::copysign(travel*degrees,error));
         }
-        fcs->SetPropAdvanceCmd(i,paired?1.:.73+.27*unit(lever));
-        fcs->SetPropFeather(i,!paired && cutoff && speed>37.);
+        fcs->SetPropAdvanceCmd(i,fit.paired?1.:.73+.27*unit(lever));
+        fcs->SetPropFeather(i,false);
     }
 
     void settle_rotors(double lever) {
@@ -582,15 +603,18 @@ struct Dynamics::Impl {
                 fcs->SetThrottleCmd(i,0.);
                 continue;
             }
-            fcs->SetThrottleCmd(i, std::clamp(command.power, 0., 2.));
             exec.GetPropulsion()->GetEngine(i)->SetStarter(command.starter);
             if(turbines[i]){
                 turbines[i]->SetCutoff(command.cutoff);
                 inlet_factor[i]=std::max(0.,command.inlet_factor);
-                turn(i,{s.static_pressure_pa,s.static_air_c+273.15,s.tas_mps,s.mach,std::min(1.2,inlet_factor[i])},command);
+                const double inlet_speed=s.tas_mps*std::max(0.,std::cos(s.alpha_deg/degrees)*std::cos(s.beta_deg/degrees));
+                fcs->SetThrottleCmd(i,turn(i,{s.static_pressure_pa,s.static_air_c+273.15,inlet_speed,
+                                             s.mach,std::min(1.2,inlet_factor[i])},command));
                 if(type->id=="Su-15TM")turbines[i]->SetBleedDemand(command.bleed_fraction);
+            }else{
+                fcs->SetThrottleCmd(i,std::clamp(command.power,0.,2.));
+                prepare_rotor(i,command.power,command.cutoff,s.tas_mps);
             }
-            else prepare_rotor(i,command.power,command.cutoff,s.tas_mps);
         }
         set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg,a.stores_cd);
         for(int i=0;i<type->carrier_count();++i){
@@ -636,7 +660,7 @@ struct Dynamics::Impl {
 
     // Turn both shafts through one step. The turbine solver then reads thrust
     // and fuel at the speeds found here.
-    void turn(int i,const rotor::Air& air,const EngineCommand& command){
+    double turn(int i,const rotor::Air& air,const EngineCommand& command){
         auto& engine=*turbines[i];
         auto& own=shafts[i];
         using Phase=JSBSim::FGTurbine;
@@ -656,20 +680,31 @@ struct Dynamics::Impl {
         own.n1->setDoubleValue(now.n1);
         own.n2->setDoubleValue(now.n2);
         own.gas_k=now.egt_k;
+        own.inertial=!lit && phase!=Phase::tpTrim;
+        own.fan=now.n1;own.core=now.n2;
         // The cycle meters fuel for the thrust in use, the flight speed and
         // the surplus that turns the shafts faster.
         double flow=-1.;
-        if(phase==Phase::tpRun && engine.GetFullDryThrust()>0.){
-            const double dry=engine.GetDryThrust()*force,total=engine.GetThrust()*force;
-            const double bled=1.-std::clamp(engine.GetBleedDemand(),0.,.9);
-            const bool wet=engine.GetAugmentation();
-            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,engine.GetFullDryThrust()*force,dry,
-                                 wet?std::max(dry,total/bled):dry,now.fuelling);
+        const double full=engine.GetFullDryThrust()*force,dry=engine.GetDryThrust()*force;
+        const double ask=lit && phase==Phase::tpRun && now.n2>96.?unit(command.power-1.):0.;
+        if(own.design->fit.augmented){
+            // Recover the current augmented map point from the same
+            // installation that calculated thrust. At initial light-up
+            // only the fitted wet/dry rating ratio is available.
+            const auto& fit=own.design->fit;
+            const double rise=engine.GetAugmentation() && own.header.fraction>.02?
+                (engine.GetThrust()*force-dry)/own.header.fraction:full*(fit.wet_n/fit.dry_n-1.);
+            own.header.step(*own.design,*own.cycle,air,ask,full,dry,rise,fixed_dt);
+        }
+        if(phase==Phase::tpRun && full>0.){
+            flow=cycle::consumed(*own.cycle,air.mach,air.static_k,full,dry,dry,now.fuelling)
+                 +own.header.metered_kg_s;
         }else if(lit && phase==Phase::tpStart){
             const double rated=own.design->fit.dry_n*air.total_pa()/rotor::standard_pa;
             flow=cycle::consumed(*own.cycle,air.mach,air.static_k,rated,0.,0.,now.fuelling)*std::min(1.,now.n2/idle);
         }
         engine.SetMeteredFuel(flow<0.?-1.:flow*3600./pound);
+        return unit(command.power)+own.header.fraction;
     }
 
     void read(double elapsed=fixed_dt) {
@@ -782,21 +817,49 @@ struct Dynamics::Impl {
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }
-        for(int i=0;i<engine_count;++i)read_engine(i,s.engines[i],elapsed);
+        const rotor::Air inlet_air{s.static_pressure_pa,s.static_air_c+273.15,s.tas_mps,s.mach};
+        for(int i=0;i<engine_count;++i)read_engine(i,s.engines[i],inlet_air,elapsed);
         if (!std::isfinite(s.altitude_m + s.tas_mps + s.pitch_deg + s.roll_deg + s.nz))
             throw std::runtime_error("Non-finite flight state");
     }
-    void read_engine(int i,EngineState& e,double elapsed=fixed_dt){
+    void read_engine(int i,EngineState& e,const rotor::Air& air,double elapsed=fixed_dt){
         if(released[i]){e={};return;}
         if(auto* turbine=turbines[i]){
+            auto& own=shafts[i];
+            // FGTurbine's off phase also seeks an empirical windmill
+            // speed. Return the physically integrated speeds to the
+            // property tree before any accessory samples the next step.
+            if(own.inertial && !turbine->GetRunning()){
+                own.n1->setDoubleValue(own.fan);
+                own.n2->setDoubleValue(own.core);
+            }
             e=turbine_state(*turbine,type->units[i]);
-            if(shafts[i].gas_k>0.)e.egt_c=shafts[i].gas_k-273.15;
+            const auto& d=*own.design;
+            if(own.gas_k<=0.){
+                // Initial trim can go directly into an unlit coast.
+                // Seed the hot section from the same steady cycle so
+                // the first cut-off frame cannot start at ambient.
+                const double lever=unit((e.n2-d.fit.idle_n2)/(100.-d.fit.idle_n2));
+                own.gas_k=e.running?rotor::advance(d,{e.n1,e.n2,air.total_k()},air,
+                                                {true,false,lever},0.).egt_k:air.total_k();
+            }
+            e.egt_c=own.gas_k-273.15;
+            auto& pump=gallery[i];
+            pump.step(d.fit.dry_kg,d.core*(d.work+d.lp_work),e.n2*.01,e.egt_c+273.15,air,e.running,elapsed);
+            e.oil_k=pump.temperature_k;
+            e.oil_psi=pump.gauge_psi();
+            e.augment_fraction=e.afterburner?own.header.fraction:0.;
+            e.augment_in_kg_s=own.header.metered_kg_s;
+            e.augment_burn_kg_s=own.header.burned_kg_s;
+            e.augment_purge_kg_s=own.header.purged_kg_s;
+            e.header_kg=own.header.stored_kg;
             return;
         }
         const auto& fit=type->units[i];
         const auto* engine=exec.GetPropulsion()->GetEngine(i);
         const auto* rotor=rotors[i];
         if(fit.paired && rotor->GetCtFactor()==0.){e={};return;}
+        const double previous_k=e.egt_c+273.15;
         e.shaft_rpm=rotor->GetRPM();
         e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*elapsed*std::numbers::pi/30.*fit.sense,
                                     2.*std::numbers::pi);
@@ -809,16 +872,29 @@ struct Dynamics::Impl {
         if(auto* p=radial[i]){
             e.n2=e.n1;
             e.shaft_kw=p->GetPowerAvailable()*force*foot*.001;
-            e.oil_psi=p->getOilPressure_psi();
-            e.egt_c=p->GetEGT();
+            e.egt_c=(p->getExhaustGasTemp_degF()-32.)/1.8;
             e.manifold_inhg=p->getManifoldPressure_inHg();
             e.head_temp_c=(p->getCylinderHeadTemp_degF()-32.)/1.8;
         } else {
             e.n2=shaft[i]->GetN1();
             e.shaft_kw=shaft[i]->GetPowerAvailable()*force*foot*.001;
-            e.oil_psi=shaft[i]->getOilPressure_psi();
             e.egt_c=shaft[i]->GetITT();
         }
+        // The geared unit uses JSBSim's disc inertia, pitch, blade torque
+        // and shaft friction, including during free rotation. Shaft mass
+        // and core airflow are estimates from installed power and drive.
+        const double mass=fit.rated_kw*(radial[i]?.62:.28);
+        const double air_flow=fit.rated_kw*(radial[i]?.0012:.005);
+        if(!e.running && !engine->GetStarter()){
+            e.n2=e.n1;
+            const double ventilated=air_flow*air.density()/1.225*std::max(e.n1*.01,air.tas_mps/rotor::design_axial);
+            if(shafts[i].gas_k>0.)e.egt_c=rotor::exchange(mass,air_flow,ventilated,previous_k,air)
+                .step(previous_k,air.total_k(),elapsed)-273.15;
+        }
+        shafts[i].gas_k=e.egt_c+273.15;
+        gallery[i].step(mass,fit.rated_kw*1000.,e.n2*.01,shafts[i].gas_k,air,e.running,elapsed);
+        e.oil_k=gallery[i].temperature_k;
+        e.oil_psi=gallery[i].gauge_psi();
     }
 };
 
@@ -894,8 +970,9 @@ void Dynamics::residual_engine(int index,FlightState& f,const Actuators& control
         d.inlet_factor[index]=std::max(0.,cmd.inlet_factor);
         // The air that reaches this engine, not the last speed of the airframe.
         const double speed=air.length();
-        d.turn(index,{f.static_pressure_pa,f.static_air_c+273.15,speed,speed/std::max(1.,f.sound_mps),
-                      std::min(1.2,d.inlet_factor[index])},cmd);
+        inlet.ThrottlePos[index]=inlet.ThrottleCmd[index]=d.turn(index,
+            {f.static_pressure_pa,f.static_air_c+273.15,std::max(0.,-air.z),speed/std::max(1.,f.sound_mps),
+             std::min(1.2,d.inlet_factor[index])},cmd);
         turbine->SetBleedDemand(cmd.bleed_fraction);
     }else{
         // The full flight-control model has stopped. Copy the actual
@@ -923,7 +1000,8 @@ void Dynamics::residual_engine(int index,FlightState& f,const Actuators& control
     engine->SetStarved(dry);
     engine->Calculate();
     auto& state=f.engines[index];
-    d.read_engine(index,state);
+    d.read_engine(index,state,{f.static_pressure_pa,f.static_air_c+273.15,air.length(),
+                               air.length()/std::max(1.,f.sound_mps)});
     const double request=dry || cmd.cutoff?0.:std::max(0.,engine->CalcFuelNeed()*pound);
     double pending=request;
     for(int pass=0;pass<3 && pending>1.e-12;++pass){

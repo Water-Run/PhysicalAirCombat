@@ -213,6 +213,9 @@ struct Installation {
     double dc_ampere=0.,capacity_ah=0.;
     BatteryService service=BatteryService::main;
     int chamber=-1;
+    std::array<Vec,4> sockets{}; // where the four wet posts meet the sump
+    Vec union_point{},sump{};
+    bool wet_mount()const{return union_point.y>sump.y;}
 };
 const Installation* installation(std::string_view model,std::string_view key);
 
@@ -365,6 +368,7 @@ struct EngineState {
     bool running = false, afterburner = false;
     double shaft_rpm=0,blade_deg=0,torque_nm=0,prop_angle=0;
     double manifold_inhg=0,head_temp_c=0,shaft_kw=0;
+    double oil_k{},augment_fraction{},augment_in_kg_s{},augment_burn_kg_s{},augment_purge_kg_s{},header_kg{};
     void share_single_spool(std::string_view id){
         // A geared starter and accessories already follow the core state.
         // On one mechanical shaft the front stages share that speed.
