@@ -25,11 +25,11 @@ inline Geo free_fall(Geo pos,Vec& velocity,double dt){
 // seeker electronics, radar cross sections or measured lock ranges.
 StoreSignal observe_store(const World&,const Effector&,const AircraftSlot& carrier,
                           const AircraftSlot& subject);
+void sample_receiver(const World&,Effector&,const AircraftSlot& carrier,double ambient_c,double dt);
 struct BurstFit {
     double inventory_kg=0.,ring=0.;
     Spread distribution=Spread::uniform;
     double energy_j()const;
-
 };
 BurstFit burst_fit(Weapon);
 inline double store_clearance(double nose){return nose+.32;}

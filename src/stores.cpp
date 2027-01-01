@@ -576,11 +576,43 @@ const char* Effector::observation() const {
     return grace>0.?"interrupted":"tracking";
 }
 
+namespace {
+// The radar/IRST/visual contact is the only cue on the aircraft. The
+// mounted receiver has no access to the observed aircraft's true pose.
+void rail_sensors(AircraftSlot& aircraft,bool bus,const Contact* contact,double az=0.,double el=0.){
+    auto& v=aircraft.avionics;
+    DetectorField field;
+    field.ambient=aircraft.flight.static_air_c;
+    field.external_power=true;
+    for(int index=0;index<aircraft.spec.carrier_count();++index){
+        auto& station=v.mounts[index];
+        const auto& layout=receiver_layout(station.store);
+        if(!station.selectable() || layout.pattern==ReceiverLayout::none)continue;
+        const auto& p=aircraft.structure.part(Pylon0+index);
+        field.powered=bus && v.armed && p.integrity()>0.;
+        field.count=0;
+        if(field.powered && index==v.rack && contact && contact->age<.41 && v.in_view &&
+           !contact->shared && !contact->friendly){
+            const double x=std::sin((az-v.seeker_azimuth)*radians);
+            const double y=-std::sin((el-v.seeker_elevation)*radians);
+            if(layout.radio()){
+                if(v.radar)field.add(x,y,saturate(contact->signal));
+            }else if(contact->visual)field.add(x,y,v.heat_signal);
+        }
+        // Stop the rail clock at the same instant as mass transfer. The
+        // free article will integrate the remaining fraction of this step.
+        const double attached=station.state==Rack::opening && v.armed?
+            std::clamp((1.-station.phase)/7.,0.,fixed_dt):fixed_dt;
+        station.detector.advance(layout,field,attached);
+    }
+}
+}
+
 void World::avionics(AircraftSlot& a) {
     auto& v=a.avionics;
     const bool bus=a.systems.state().powered;
     v.prepare_stations(bus);
-    if(!bus){v.power_down(false);return;}
+    if(!bus){rail_sensors(a,false,nullptr);v.power_down(false);return;}
     v.gun_heat=std::max(0.,v.gun_heat-fixed_dt*.145);
     v.release_wait=std::max(0.,v.release_wait-fixed_dt);
     if(v.lock_request && (!v.target() || v.target()->shared || v.target()->age>=.41))v.cycle_track();
@@ -622,6 +654,13 @@ void World::avionics(AircraftSlot& a) {
     } else v.heat_signal=towards(v.heat_signal,0.,1.7);
     v.seeker_azimuth=towards(v.seeker_azimuth,std::clamp(az,-78.,78.),116.);
     v.seeker_elevation=towards(v.seeker_elevation,std::clamp(el,-55.,55.),101.);
+    rail_sensors(a,bus,contact,az,el);
+    // The carrier may still hold its own track while the selected optical
+    // receiver is dark. Brief interruptions decay in the sensor element.
+    if(v.armed && infrared(w) && v.rack>=0){
+        const auto& detector=v.mounts[v.rack].detector;
+        if(detector.output<=1.e-5)cue=0.;
+    }
     v.quality=towards(v.quality,cue,cue>v.quality?.82:1.39);
     const bool previous=v.locked;
     v.locked=v.lock_request && v.quality>(v.locked?.295:.621);
@@ -663,6 +702,8 @@ void World::avionics(AircraftSlot& a) {
                 objects.push_back({++serial,a.id,target,type,pos,velocity+frame.world(separation)});
                 auto& token=objects.back();
                 token.born_fraction=birth;
+                token.detector=station.detector;
+                token.charge=token.detector.energy/DetectorState::capacity_j;
                 // The four nacelle launchers on the Eagle clock the fins
                 // by 45 degrees. Carry their roll through the handover,
                 // including the aircraft's own bank (modeler/eagle.ts).
@@ -789,19 +830,15 @@ void World::update_objects(){
         if(!shot.test_body && (seek || shot.type==Weapon::pod)){
             const auto air=air_at(mission,shot.pos,time(),ground.surface(shot.pos.lat,shot.pos.lon));
             advance_motor(shot,air,flight_dt);
-            shot.charge=saturate(shot.charge-flight_dt*(early(shot.type)?.098:.027));
-            if(shot.charge<=0.)shot.target=-1;
+            if(seek)sample_receiver(*this,shot,source,air.temperature_c,flight_dt);
         }
         if(seek && !shot.test_body && shot.age>.19){
-            shot.tracking_sample=true;
-            shot.sample={};
             const bool was_diverted=shot.distracted;
             shot.distracted=false;
             if(shot.target>=0){
                 const auto& subject=at(shot.target);
-                shot.sample=observe_store(*this,shot,source,subject);
                 if(shot.sample.source==SignalSource::none){
-                    shot.grace+=fixed_dt;
+                    shot.grace+=flight_dt;
                     if(shot.grace>.7){
                         record("break_lock",source,subject.id,-1,shot.age,shot.type,shot.pos);
                         shot.target=-1;
@@ -831,7 +868,7 @@ void World::update_objects(){
                     const double a_lim=max_g*gravity;
                     const double a_mag=a_lat.length();
                     if(a_mag>a_lim) a_lat=a_lat*(a_lim/a_mag);
-                    line=(line+a_lat*(fixed_dt/speed_m)).normalized();
+                    line=(line+a_lat*(flight_dt/speed_m)).normalized();
                     shot.vel=line*shot.vel.length();
                 }
             }

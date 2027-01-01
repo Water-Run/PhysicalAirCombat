@@ -6,6 +6,7 @@
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/windscreen.hpp>
 #include <aircombat/motion.hpp>
+#include <aircombat/receiver.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
 #include <aircombat/instruments.hpp>
@@ -269,6 +270,7 @@ struct Station {
     int side=0;
     double phase=0;
     double preparation=0.;
+    DetectorState detector{};
     double weight_kg=0;
     Vec location;
     double fuel_kg=0.,capacity_kg=0.,transfer_kg_s=0.,leak_kg_s=0.;
@@ -641,6 +643,7 @@ struct Effector {
     Vec up{};
     int gun=0;
     double born_fraction=0.;
+    DetectorState detector{};
     int crossed=-1; // Last material traversal already settled on this trajectory.
     double mass_kg() const;
     const char* observation() const;

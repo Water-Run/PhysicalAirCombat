@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 
@@ -117,6 +118,85 @@ void motors(){
     near(burst_fit(Weapon::mica).energy_j(),burst_fit(Weapon::mica_ir).energy_j(),0.,"receiver changed a common payload");
     check(burst_fit(Weapon::aim120c5).energy_j()!=burst_fit(Weapon::aim120b).energy_j(),"different assemblies collapsed");
     std::cout<<count<<" motor inventories at 30/120/540/720 Hz, coast, failure and trial checks passed\n";
+}
+
+void detector_benches(){
+    int seen=0;
+    for(int i=0;i<int(Weapon::count);++i){
+        const auto type=Weapon(i);
+        const auto& layout=receiver_layout(type);
+        check((layout.pattern!=ReceiverLayout::none)==(receiver(type)!=Receiver::none),"receiver catalogue mismatch");
+        if(layout.pattern==ReceiverLayout::none)continue;
+        check(layout.radio()==radio_store(type),"receiver technology mismatch");
+        check((layout.pattern==ReceiverLayout::imaging)==(receiver(type)==Receiver::imaging),"array family mismatch");
+        DetectorField field;
+        field.add(.69,-.32,.8);
+        DetectorState slow,fast,warm;
+        for(int n=0;n<90;++n)slow.advance(layout,field,1./30.);
+        for(int n=0;n<1620;++n)fast.advance(layout,field,1./540.);
+        near(fast.phase,slow.phase,1.e-11,"wheel depended on render rate");
+        near(fast.element,slow.element,1.e-11,"cooling depended on render rate");
+        near(fast.output,slow.output,1.e-11,"readout depended on render rate");
+        near(fast.heat_error(),0.,1.e-9,"heat ledger");
+        near(fast.battery_error(),0.,1.e-9,"electrical ledger");
+        if(layout.wheel()){
+            check(fast.phase>0. && fast.angular_speed>0.,"wheel stuck");
+            int visible=0;
+            for(int n=0;n<360;++n)visible+=layout.mask(.69,-.32,n*std::numbers::pi/180.)>0.;
+            check(visible!=0 && visible<360,"wheel failed to modulate");
+        }else check(fast.angular_speed==0. && fast.reading.transmitted>0.,"static receiver");
+        field.cooler=false;
+        warm.advance(layout,field,3.);
+        if(layout.cooling)check(warm.element>fast.element && warm.energy>fast.energy,"free cooling or inverted heat path");
+        field.uncovered=false;
+        fast.advance(layout,field,1.);
+        check(fast.reading.input==0. && fast.output<.00001,"occlusion supplied energy");
+        field.powered=false;
+        const auto remaining=fast.energy;
+        fast.advance(layout,field,.5);
+        near(fast.energy,remaining,1.e-10,"open switch lost charge");
+        if(layout.wheel())check(fast.angular_speed>0. && fast.angular_speed<slow.angular_speed,"wheel failed to coast");
+        field.powered=true;field.uncovered=true;field.external_power=true;
+        fast.advance(layout,field,2.);
+        near(fast.energy,remaining,1.e-10,"rail drained the internal cell");
+        check(fast.external_j>0.,"rail provided no work");
+        near(fast.heat_error(),0.,1.e-8,"rail heat ledger");
+        near(fast.battery_error(),0.,1.e-8,"rail electricity ledger");
+        ++seen;
+    }
+    DetectorField pair;
+    pair.add(-.46,0.,.75);pair.add(.46,0.,.75);
+    DetectorPixels pixels{};
+    DetectorState device;
+    const auto& imager=receiver_layout(Weapon::mica_ir);
+    device.step(imager,pair,&pixels);
+    near(device.reading.x,0.,1.e-10,"mirrored images did not balance");
+    for(int x=0;x<detector_grid;++x)
+        near(pixels[6*detector_grid+x],pixels[7*detector_grid-1-x],1.e-10,"image not symmetric");
+    pair.points[0].intensity=0.;
+    device.step(imager,pair,&pixels);
+    check(device.reading.x>.4 && device.reading.x<.5,"image did not follow bright component");
+    near(*std::max_element(pixels.begin(),pixels.end()),device.reading.transmitted,1.e-12,"pixel and instrument disagree");
+    ReceivedLight received{};
+    pair.points[0]={.46,0.,1.5};
+    device.step(imager,pair,&pixels,&received);
+    near(std::accumulate(received.begin(),received.end(),0.),
+         std::accumulate(pixels.begin(),pixels.end(),0.),1.e-10,"saturated pixel counted twice");
+    near(received[0],2.*received[1],1.e-10,"overlapping spot contributions");
+    const auto& wheel=receiver_layout(Weapon::aim9b);
+    pair.points[0]={.71,0.,.8};
+    pair.points[1]={-.71,0.,1.};
+    device.phase=0.;
+    device.expose(wheel,pair,nullptr,&received);
+    check(received[0]>0. && received[1]>0.,"halo did not straddle the edge");
+    device.phase=-.30;
+    device.expose(wheel,pair,nullptr,&received);
+    check(received[0]>.79 && received[1]==0.,"closed aperture supplied a signal");
+    device.energy=.0001;
+    device.step(imager,pair,&pixels);
+    check(!device.energy && !device.reading.response,"depleted cell still powering imager");
+    near(device.heat_error(),0.,1.e-9,"partial last step overcooled");
+    std::cout<<seen<<" detector layouts, field, array, heat and bus transitions passed\n";
 }
 
 void observations(const std::string& root){
@@ -250,6 +330,11 @@ void separation(const std::string& root){
     auto& aircraft=w.at(0);
     auto& v=aircraft.avionics;
     v.armed=true;
+    DetectorField bus;
+    bus.external_power=true;
+    DetectorState prepared;
+    prepared.advance(receiver_layout(v.mounts[0].store),bus,.77);
+    v.mounts[0].detector=prepared;
     for(int k:{0,6}){
         v.mounts[k].state=Rack::opening;
         v.mounts[k].phase=.99999;
@@ -259,6 +344,14 @@ void separation(const std::string& root){
     check(w.objects.size()==2,"two rails did not separate");
     const auto& a=w.objects.front();
     const auto& b=w.objects.back();
+    const auto& meter=a.detector;
+    const auto period=DetectorState::step_s;
+    const auto elapsed=period*std::round((meter.spent_j-prepared.spent_j)/(1.50*period))
+                      +meter.pending_s-prepared.pending_s;
+    near(elapsed,1./w.mission.physics_hz,1.e-9,"duplicated receiver time at separation");
+    near(meter.external_j,prepared.external_j,1.e-9,"rail feeding a released body");
+    near(meter.heat_error(),0.,1.e-9,"separation changed detector heat");
+    near(meter.battery_error(),0.,1.e-9,"separation changed charge balance");
     near(hold.at(0).flight.mass_kg-aircraft.flight.mass_kg,2.*157.,.001,"delayed carrier mass transfer");
     check(aircraft.structure.part(Pylon0).payload==0. && aircraft.structure.part(Pylon0+6).payload==0.,
           "rack kept its payload");
@@ -589,6 +682,7 @@ void bursts(const std::string& root){
 
 int main(int argc,char** argv)try{
     motors();
+    detector_benches();
     observations(argc>1?argv[1]:".");
     firing(argc>1?argv[1]:".");
     separation(argc>1?argv[1]:".");

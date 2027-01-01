@@ -108,117 +108,205 @@ const char* StoreSignal::name() const {
 }
 
 namespace {
-// Relative scene brightness. The model observes a group of emitting or
-// reflecting components; losing a wing or running one engine changes the
-// apparent centre. No per-airframe detection/damage lookup table.
-struct Image {
-    Vec first{};
-    double light=0.;
-    void add(Vec point,double weight){
-        if(weight>0.){first+=point*weight;light+=weight;}
+// A projection into the same unit disc as the handbook. The sight only
+// sees light and airborne reports. It never receives a fallback position
+// from an undetected aircraft.
+struct View {
+    DetectorField field;
+    struct Emitter {SignalSource source; Vec velocity; double range;};
+    std::array<Emitter,DetectorField::max_points> emitters{};
+    StoreSignal report{};
+    Vec forward{},right{},down{};
+    double brightness=0.;
+    static constexpr double edge=.35;
+    static constexpr double scale2=1.-edge*edge;
+    explicit View(const Effector& article){
+        forward=article.vel.normalized();
+        const Vec vertical=article.up.squared()>.5?article.up:
+            std::abs(forward.y)<.95?Vec{0.,1.,0.}:Vec{1.,0.,0.};
+        right=forward.cross(vertical).normalized();
+        down=forward.cross(right);
+    }
+    double visibility(Vec ray)const{
+        return saturate((forward.dot(ray.normalized())-edge)/(1.-edge));
+    }
+    void add(SignalSource source,Vec offset,Vec velocity,double flux){
+        if(!(flux>0.) || field.count==field.points.size())return;
+        const double range=offset.length();
+        if(range<1.e-6)return;
+        const Vec direction=offset/(range*std::sqrt(scale2));
+        const size_t i=field.count;
+        field.add(direction.dot(right),direction.dot(down),flux);
+        if(field.count>i){
+            emitters[i]={source,velocity,range};
+            brightness+=flux;
+        }
+    }
+    StoreSignal measured(const DetectorReading& read,double response,const ReceivedLight& received)const{
+        // After the pupil closes, the electrical output may still decay.
+        // A residual voltage alone is not a fresh spatial observation.
+        if(!(brightness>.045) || !(read.response>0.) || !(response>0.))return report;
+        double lit=0.,total=0.,distance=0.,peak=0.;
+        Vec motion{};
+        SignalSource source=SignalSource::none;
+        for(size_t i=0;i<field.count;++i){
+            const double strength=received[i];
+            if(!(strength>1.e-12))continue;
+            const auto& emitter=emitters[i];
+            lit+=field.points[i].intensity;
+            total+=strength;
+            distance+=emitter.range*strength;
+            motion+=emitter.velocity*strength;
+            if(strength>peak){peak=strength;source=emitter.source;}
+        }
+        if(!(lit>.045) || !(total>0.))return report;
+        const Vec transverse=(right*read.x+down*read.y)*std::sqrt(scale2);
+        const Vec ray=forward*std::sqrt(std::max(0.,1.-transverse.squared()))+transverse;
+        return {source,ray*(distance/total),motion/total,response};
     }
 };
 
-Image silhouette(const AircraftSlot& subject,Vec look,bool radio){
-    Image image;
-    for(int i=Keel;i<Pylon0;++i){
-        const auto& part=subject.structure.part(i);
-        if(!part.active || part.detached || gear_part_id(i))continue;
-        const auto center=subject.structure.material_point(i,part.center);
-        if(radio){
-            if(part.internal_engine)continue;
-            // Project a coarse box, subtract existing holes and weight
-            // the surviving patch. No absolute radar cross sections.
-            const auto h=part.half;
-            const double area=4.*(std::abs(look.x)*h.y*h.z+std::abs(look.y)*h.x*h.z+
-                                  std::abs(look.z)*h.x*h.y);
-            image.add(center,std::max(0.,area-part.opened_m2));
-        }else if(part.fire>0.){
-            image.add(center,part.fire);
-        }
-    }
-    if(!radio){
-        const double facing=.35+.65*std::max(0.,look.z);
-        for(int i=0;i<subject.spec.engine_count;++i){
-            const int id=engine_part(i);
-            const auto& part=subject.structure.part(id);
-            if(!part.active || part.detached)continue;
-            const auto& engine=subject.flight.engines[i];
-            const double heat=.56*saturate((engine.egt_c-30.)/585.)+(engine.afterburner?.61:0.);
-            // Sample the hot end of the installed volume, not the aircraft origin.
-            image.add(subject.structure.material_point(id,part.center+Vec{0.,0.,.8*part.half.z}),heat*facing);
-        }
-    }
-    return image;
-}
+// Broad-band thermal contrast referred to a virtual hot source. Temperatures
+// are in kelvin inside this relative radiation measurement. Gas composition,
+// spectral response and optical transmission are intentionally approximate.
+double radiance(double celsius,double ambient){
+    const auto fourth=[](double t){const auto t2=t*t;return t2*t2;};
+    const double background=fourth(std::clamp(ambient+273.15,160.,340.));
+    const double source=fourth(std::clamp(celsius+273.15,160.,1600.));
+    return saturate((source-background)/(fourth(890.)-background));
 }
 
-StoreSignal observe_store(const World& world,const Effector& body,const AircraftSlot& carrier,
-                          const AircraftSlot& subject){
+View view_from(const World& world,const Effector& body,const AircraftSlot& carrier,
+               const AircraftSlot& subject){
+    View scene(body);
     const auto kind=receiver(body.type);
     if(kind==Receiver::none || !subject.alive() || body.test_body || body.attached_to>=0 ||
-       body.fault==1 || body.charge<=0. || body.target!=subject.id)return {};
+       body.fault==1 || body.charge<=0. || body.target!=subject.id)return scene;
     const auto& v=carrier.avionics;
     const auto* track=v.target();
     const bool radio=radio_store(body.type);
     const bool assisted=radio && carrier.alive() && carrier.scanner_drive(false)>0. &&
         v.locked && v.track==subject.id && track && track->id==subject.id && !track->shared &&
         !track->friendly && track->signal>0. && track->age<.41;
-    if(kind==Receiver::reflected && !assisted)return {};
+    if(kind==Receiver::reflected && !assisted)return scene;
     const Vec delta=Vec::between(body.pos,subject.geo());
-    const auto facing=body.vel.normalized();
     const auto basis=subject.frame();
-    const auto image=silhouette(subject,basis.body(-delta.normalized()),radio);
-    StoreSignal result;
-    if(image.light>0.){
-        const auto center=image.first/image.light;
-        const auto offset=delta+basis.world(center);
-        const auto point=offset.added_to(body.pos);
-        const double field=saturate((facing.dot(offset.normalized())-.35)/.65);
-        if(field>0. && !world.terrain_masked(body.pos,point)){
-            const auto path=transmission(world.mission,body.pos,point,world.time());
-            double signal;
-            if(radio){
+    const auto look=basis.body(-delta.normalized());
+    const auto motion=Motion::flight(subject.flight);
+    if(radio){
+        // Project the present airframe, keeping the actual intact areas
+        // and their first moment. The external path and the return path
+        // can be obscured independently.
+        Vec moment{};
+        double sum=0.;
+        for(int i=Keel;i<Pylon0;++i){
+            const auto& part=subject.structure.part(i);
+            if(!part.active || part.detached || part.internal_engine || gear_part_id(i))continue;
+            const auto h=part.half;
+            const double projected=4.*(std::abs(look.x)*h.y*h.z+std::abs(look.y)*h.x*h.z+
+                                          std::abs(look.z)*h.x*h.y);
+            const double area=std::max(0.,projected-part.opened_m2);
+            moment+=subject.structure.material_point(i,part.center)*area;
+            sum+=area;
+        }
+        if(sum>0.){
+            const auto center=moment/sum;
+            const auto offset=delta+basis.world(center);
+            const double visible=scene.visibility(offset);
+            const auto point=offset.added_to(body.pos);
+            if(visible>0. && !world.terrain_masked(body.pos,point) &&
+               (kind==Receiver::active || !world.terrain_masked(carrier.geo(),point))){
+                const auto path=transmission(world.mission,body.pos,point,world.time());
                 const auto incident=kind==Receiver::active ? path.radio :
                     transmission(world.mission,carrier.geo(),point,world.time()).radio;
-                const double area=image.light/(image.light+6.);
-                signal=field*area*incident*path.radio/(1.+offset.squared()/36.e6);
-            }else{
-                // Use the same daylight and ground contrast convention as
-                // the onboard display. Clouds attenuate the source first.
-                const double sky=world.mission.hour>6 && world.mission.hour<19?.153:.062;
-                const double contrast=saturate(image.light*path.infrared-(offset.y<0.?.17:sky));
-                signal=field*contrast/(1.+offset.squared()/36.e6);
-            }
-            if(signal>.045){
-                auto source=radio?SignalSource::external:SignalSource::heat;
-                if(kind==Receiver::active)source=SignalSource::echo;
-                if(kind==Receiver::imaging)source=SignalSource::imager;
-                result={source,offset,Motion::flight(subject.flight).point_velocity(center),signal};
+                const double intensity=visible*(sum/(sum+6.))*incident*path.radio/(1.+offset.squared()/36.e6);
+                scene.add(kind==Receiver::active?SignalSource::echo:SignalSource::external,offset,
+                          motion.point_velocity(center),intensity);
             }
         }
+        if(kind==Receiver::active && assisted && scene.brightness<=.045){
+            const auto offset=Vec::between(body.pos,track->position)+track->velocity*track->age;
+            if(scene.forward.dot(offset)>0. && !world.terrain_masked(carrier.geo(),body.pos))
+                scene.report={SignalSource::link,offset,track->velocity,saturate(track->signal)};
+        }
+    }else{
+        // Each visible hot component projects its own optical spot. A
+        // mountain may obscure one engine while another remains exposed.
+        const auto channel=kind==Receiver::imaging?SignalSource::imager:SignalSource::heat;
+        const double sky=world.mission.hour>6 && world.mission.hour<19?.153:.062;
+        const double facing=.35+.65*std::max(0.,look.z);
+        auto emit=[&](Vec local,double strength){
+            if(!(strength>0.))return;
+            const auto offset=delta+basis.world(local);
+            const double visible=scene.visibility(offset);
+            if(!(visible>0.))return;
+            const auto point=offset.added_to(body.pos);
+            if(world.terrain_masked(body.pos,point))return;
+            const auto path=transmission(world.mission,body.pos,point,world.time());
+            const double contrast=saturate(strength*path.infrared-(offset.y<0.?.17:sky));
+            scene.add(channel,offset,motion.point_velocity(local),visible*contrast/(1.+offset.squared()/36.e6));
+        };
+        for(int i=0;i<subject.spec.engine_count;++i){
+            const int id=engine_part(i);
+            const auto& part=subject.structure.part(id);
+            if(!part.active || part.detached)continue;
+            const auto& engine=subject.flight.engines[i];
+            const double glow=.56*radiance(engine.egt_c,subject.flight.static_air_c)+(engine.afterburner?.61:0.);
+            emit(subject.structure.material_point(id,part.center+Vec{0.,0.,.8*part.half.z}),glow*facing);
+        }
+        for(int i=Keel;i<Pylon0;++i){
+            const auto& part=subject.structure.part(i);
+            if(!part.active || part.detached || part.fire<=0. || gear_part_id(i))continue;
+            emit(part.breached?part.breach:subject.structure.material_point(i,part.center),part.fire);
+        }
     }
-    // Only a fresh, first-hand report can bridge a missing local echo.
-    // Never refresh its position from the aircraft's true state.
-    if(kind==Receiver::active && assisted && result.source==SignalSource::none){
-        const auto offset=Vec::between(body.pos,track->position)+track->velocity*track->age;
-        if(facing.dot(offset)>0. && !world.terrain_masked(carrier.geo(),body.pos))
-            result={SignalSource::link,offset,track->velocity,saturate(track->signal)};
-    }
-    // Compare transient illumination in the same game bands. A decoy can
-    // pass through the field, fade or be obscured without permanently
-    // replacing the tracked entity. No serial-number lottery.
+    // Emissions in the same band share the optical field. A brighter
+    // transient can shift the displayed centre without replacing a target
+    // with a truth reference to a decoy.
     for(const auto& lure:world.decoys){
         if(lure.owner!=subject.id || lure.hot==radio)continue;
         const Vec offset=Vec::between(body.pos,lure.pos);
-        const double field=saturate((facing.dot(offset.normalized())-.35)/.65);
-        if(field<=0. || world.terrain_masked(body.pos,lure.pos))continue;
+        const double visible=scene.visibility(offset);
+        if(visible<=0. || world.terrain_masked(body.pos,lure.pos))continue;
         const auto path=transmission(world.mission,body.pos,lure.pos,world.time());
-        const double brightness=std::exp(-lure.age)*(radio?path.radio*path.radio:path.infrared);
-        const double level=field*brightness/(1.+offset.squared()/36.e6);
-        if(level>std::max(.045,result.strength))result={SignalSource::decoy,offset,lure.vel,level};
+        const double light=std::exp(-lure.age)*(radio?path.radio*path.radio:path.infrared);
+        const double value=visible*light/(1.+offset.squared()/36.e6);
+        if(value>.045)scene.add(SignalSource::decoy,offset,lure.vel,value);
     }
-    return result;
+    return scene;
+}
+}
+
+StoreSignal observe_store(const World& world,const Effector& body,const AircraftSlot& carrier,
+                          const AircraftSlot& subject){
+    const auto scene=view_from(world,body,carrier,subject);
+    ReceivedLight received{};
+    const auto reading=body.detector.expose(receiver_layout(body.type),scene.field,nullptr,&received);
+    return scene.measured(reading,reading.response,received);
+}
+
+void sample_receiver(const World& world,Effector& article,const AircraftSlot& carrier,double ambient_c,double dt){
+    auto& unit=article.detector;
+    const auto& layout=receiver_layout(article.type);
+    if(layout.pattern==ReceiverLayout::none || article.test_body)return;
+    const bool on=article.fault!=1 && article.charge>0. && unit.energy>0.;
+    if(!on){
+        article.target=-1;article.charge=0.;article.sample={};
+    }
+    if(unit.pending_s+dt+1.e-11<DetectorState::step_s){
+        unit.pending_s+=dt;
+        return;
+    }
+    const bool acquiring=article.age>.19 && article.target>=0 && on;
+    auto scene=acquiring?view_from(world,article,carrier,*world.slots.at(article.target)):View(article);
+    scene.field.powered=on;
+    scene.field.ambient=ambient_c;
+    ReceivedLight received{};
+    unit.advance(layout,scene.field,dt,acquiring?&received:nullptr);
+    article.charge=on?saturate(unit.energy/DetectorState::capacity_j):0.;
+    if(article.charge<=0.)article.target=-1;
+    article.tracking_sample=acquiring;
+    article.sample=acquiring && article.target>=0?scene.measured(unit.reading,unit.output,received):StoreSignal{};
 }
 
 // One mechanical work allowance for the entire family of virtual test
