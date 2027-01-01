@@ -45,7 +45,8 @@ const CAPTIONS:=["正常","轻损","受损","重损","失效","进水","起火",
 const CREW:=1000
 const CHILD:=2000
 const EQUIPMENT:={"radar":"机首雷达","irst":"红外搜索与跟踪","power":"配电母线","battery":"蓄电池",
-    "generator1":"左路发电机","generator2":"右路发电机","generator3":"三号发电机","generator4":"四号发电机",
+    "battery2":"二号蓄电池","battery3":"APU 蓄电池",
+    "generator1":"一号发电机","generator2":"二号发电机","generator3":"三号发电机","generator4":"四号发电机",
     "weather_radar":"气象雷达","tank1":"左翼油箱","tank2":"右翼油箱",
     "tank3":"中央油箱","hydraulic1":"一号液压管路","hydraulic2":"二号液压管路"}
 const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
@@ -53,6 +54,7 @@ const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"
     "louvre":"辅助进气门","front fan":"进气风扇","variable nozzle":"可调喷管","hinged door":"支柱舱门",
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
     "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
+    "fuel compartment structure":"油箱托架与隔框",
     "exterior cockpit":"座舱设备","ejection seat":"弹射座椅","landing fixture":"着陆灯组件",
     "intake cone":"进气锥","taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"机背减速板","inlet cowl":"活动进气口","brake piston":"减速板活塞杆","brake cylinder":"减速板作动筒","fan case":"风扇机匣",
     "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
@@ -384,13 +386,21 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     if int(state.own.end)==6:_wreckage()
     if tint_shader==null:
         tint_shader=Shader.new()
-        var source:String=RIG.SKIN.code.replace("uniform vec3 pigment","uniform vec4 status_tint : source_color;\nuniform vec3 pigment")
+        # An opaque selected wall needs depth testing against its own
+        # straps and fittings. Otherwise both sides of every hoop show
+        # through the entire tank in the transparent pass.
+        var source:String=RIG.SKIN.code.replace("render_mode cull_disabled,", "render_mode depth_prepass_alpha, cull_disabled,")
+        source=source.replace("uniform vec3 pigment","uniform vec4 status_tint : source_color;\nuniform bool installed_selected=false;\nuniform vec3 pigment")
         tint_shader.code=source.substr(0,source.rfind("}"))+"""
-    ALBEDO=mix(ALBEDO,status_tint.rgb,fuel_fraction>=0.?.12:.7);
-    ROUGHNESS=.65; METALLIC=.13; CLEARCOAT=0.;
-    EMISSION=fuel_fraction>=0.?EMISSION:status_tint.rgb*.234;
+    if(!installed_selected){
+        ALBEDO=mix(ALBEDO,status_tint.rgb,fuel_fraction>=0.?.12:.7);
+        ROUGHNESS=.65; METALLIC=.13; CLEARCOAT=0.;
+        EMISSION=fuel_fraction>=0.?EMISSION:status_tint.rgb*.234;
+    }else if(fuel_fraction<0.){
+        EMISSION+=ALBEDO*.22;
+    }
     float edge=pow(1.-abs(dot(NORMAL,VIEW)),2.);
-    ALPHA=min(.95,status_tint.a+.29*edge);
+    ALPHA=installed_selected?1.:min(.95,status_tint.a+(status_tint.a<.06?.065:.29)*edge);
 }"""
     _surfaces(mesh.asset,0,false)
     picture=TextureRect.new()
@@ -548,9 +558,31 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
             tank_sections[key]=CHILD+components.size()
             components[tank_sections[key]]={"owner":part,"label":EQUIPMENT[circuit],"tag":circuit,"node":node}
         component=tank_sections[key]
-    elif (NODES.has(tag) or EQUIPMENT.has(tag)) and inventory.has(part):
+    elif tag.begins_with("fuel wall ") and inventory.has(part):
+        # A circuit remains selectable even if its collector belongs to
+        # another piece. The physical vessels have independent readouts.
+        var n:=tag.trim_prefix("fuel wall ").to_int()
+        var tanks:Array=state.state.get("tanks",[])
+        var chambers:Array=tanks[2].get("chambers",[]) if tanks.size()>2 else []
+        if n>=0 and n<chambers.size():
+            var title:=("配平油箱" if part in [9,10] else "分舱")+" "+str(chambers[n].id)
+            component=CHILD+components.size()
+            components[component]={"owner":part,"label":title,"tag":"tank3","node":node,"chamber":n}
+    elif (NODES.has(tag) or EQUIPMENT.has(tag) or tag.begins_with("transfer")) and inventory.has(part):
         component=CHILD+components.size()
         var caption:String=NODES.get(tag,EQUIPMENT.get(tag,""))
+        if tag.begins_with("transfer"):
+            var j:=int(tag.trim_prefix("transfer"))-1
+            var readings:Array=state.state.get("tanks",[])
+            var wet:Array=readings[2].get("chambers",[]) if readings.size()>2 else []
+            caption="转输装置"+" "+(str(wet[j].id) if j>=0 and j<wet.size() else str(j+1))
+        if state.own.id=="B737-800":
+            if tag=="hydraulic1":caption="液压储液罐 A"
+            if tag=="hydraulic2":caption="液压储液罐 B"
+        if state.own.id in ["MiG-29A","Lightning-F6"]:
+            if tag=="generator1":caption="直流发电机"
+            if tag=="generator2":caption="交流发电机"
+        if tag=="battery2" and state.own.id=="B737-800":caption="备用蓄电池"
         if tag=="stabilator" and state.own.id=="J-10A":caption="全动鸭翼"
         if state.own.id=="Mirage-2000-5":
             if tag=="flap":caption="内侧升降副翼"
@@ -572,6 +604,7 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
             node.material_override=shade
             var circuit:=RIG.bay_tag(str(node.get_parent().get_meta("label","")))
             surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null,"component":component,
+                "chamber":RIG.wall_number(tag),
                 "tank":-1 if circuit.is_empty() else int(circuit.right(1))-1})
         else:
             node.hide()
@@ -584,6 +617,8 @@ func select(index:int,component:=-1)->void:
     selected_component=component
     var circuit:String=components.get(component,{}).get("tag","")
     var fuel_focus:=circuit in ["tank1","tank2","tank3"]
+    var equipment_focus:=EQUIPMENT.has(circuit) or circuit.begins_with("transfer")
+    var vessel:=int(components.get(component,{}).get("chamber",-1))
     var tanks:Array=state.state.get("tanks",[])
     for item in surfaces:
         var part:int=item.part
@@ -595,7 +630,7 @@ func select(index:int,component:=-1)->void:
         var severity:=code(status)
         var match_part:bool=part==index and (component<0 or item.component==component or
             (components.has(component) and components[component].node.is_ancestor_of(item.node)))
-        if fuel_focus and tag==circuit:match_part=true
+        if fuel_focus and tag==circuit:match_part=vessel<0 or item.chamber==vessel
         # A long tank can sort behind every skin and frame in the alpha
         # pass. Draw just the selected wet walls and then their pickup.
         item.shade.render_priority=(1 if item.tank>=0 else 2) if fuel_focus and match_part else 0
@@ -603,18 +638,21 @@ func select(index:int,component:=-1)->void:
             # A detached or damaged carrier keeps its structural warning.
             var reading:Dictionary=tanks[item.tank] if severity==0 and item.tank<tanks.size() else {}
             item.shade.set_shader_parameter("inspection",5)
-            RIG.fuel_ink(item.shade,reading,part in [0,1,2])
+            RIG.fuel_ink(item.shade,reading,part in [0,1,2],item.chamber)
         if severity==0:
             color=Color("8bb3ce") if not item.internal else OK
-            if tag.begins_with("tank"):color=Color("3c92e7")
+            if tag.begins_with("tank") or tag.begins_with("transfer"):color=Color("3c92e7")
             elif tag.begins_with("hydraulic"):color=Color("917ef3")
-            elif tag in ["power","battery"] or tag.begins_with("generator"):color=Color("a4cb68")
-            elif tag in ["irst","radar"]:color=Color("53e1da")
+            elif tag=="power" or tag.begins_with("battery") or tag.begins_with("generator"):color=Color("a4cb68")
+            elif tag in ["irst","radar","weather_radar"]:color=Color("53e1da")
             if part>=CREW:color=Color("bc9bff")
             if match_part:color=Color("64d7ff")
         color.a=.87 if match_part else .069 if index>=0 else .60 if item.internal or severity>0 else .22
         if (part>=CREW or not device.is_empty()) and index<0:color.a=.92
-        if fuel_focus and not match_part and severity==0:color.a=.035
+        if equipment_focus and not match_part and severity==0:
+            color.a=.13 if item.tank>=0 and tag==circuit else .035 if fuel_focus else .014
+        var mounted:bool=match_part and component>=0 and severity==0 and equipment_focus
+        item.shade.set_shader_parameter("installed_selected",mounted)
         item.shade.set_shader_parameter("status_tint",color)
     if wreck:
         wreck.multimesh.mesh.material.set_shader_parameter("focus_part",index)

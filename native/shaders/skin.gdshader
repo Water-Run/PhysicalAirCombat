@@ -424,8 +424,8 @@ void fragment(){
     bool store=store_field.x>.5;
     int display_mode=store?int(store_field.x+.5):inspection;
     if(display_mode==5 && fuel_fraction>=0.){
-        // Baffled wing bays show the circuit's fill by colour. Body cells
-        // share a transverse surface, with pitch relative to each frame.
+        // A pressure surface per closed vessel or rib bay. Old recordings
+        // with only a scalar level retain the colour-only representation.
         float wet=fuel_fraction;
         float rim=0.;
         if(dot(fuel_plane.xyz,fuel_plane.xyz)>.5){

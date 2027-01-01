@@ -157,17 +157,35 @@ static func bay_tag(label:String)->String:
     if key in ["tank1","tank2","tank3"] and label in [key+" bay",key+" bay outer"]:return key
     return ""
 
-static func fuel_ink(coat:ShaderMaterial,reading:Dictionary,body:bool)->void:
+static func wall_number(label:String)->int:
+    if label.begins_with("fuel wall "):return label.trim_prefix("fuel wall ").to_int()
+    if label.begins_with("wing wall "):return -2-label.trim_prefix("wing wall ").to_int()
+    return -1
+
+static func fuel_ink(coat:ShaderMaterial,reading:Dictionary,body:bool,chamber:=-1)->void:
     # Old tapes and remote aircraft without instrument data stay unpainted.
     var fill:=float(reading.get("fill",-1.))
     var plane:Array=reading.get("bodySurface",[]) if body else []
+    var chambers:Array=reading.get("chambers",[])
+    if chamber>=0 and chamber<chambers.size():
+        plane=chambers[chamber].get("surface",[])
+        fill=float(chambers[chamber].get("fill",fill))
+    elif chamber<=-2 and reading.has("panelFill"):
+        fill=reading.panelFill
+        var d:Array=reading.get("panelDown",[])
+        var levels:Array=reading.get("panelLevels",[])
+        var index:=-2-chamber
+        if d.size()==3 and index<levels.size():
+            plane=[d[0],d[1],d[2],levels[index]]
+    elif not body and reading.has("rootFill"):
+        fill=reading.rootFill
     coat.set_shader_parameter("fuel_fraction",fill)
     coat.set_shader_parameter("fuel_plane",Vector4(plane[0],plane[1],plane[2],plane[3]) if plane.size()==4 else Vector4.ZERO)
 
 func _show_fuel()->void:
     for i in tank_coats.size():
         var reading:Dictionary=tank_readings[i] if i<tank_readings.size() else {}
-        for entry in tank_coats[i]:fuel_ink(entry[0],reading,entry[1])
+        for entry in tank_coats[i]:fuel_ink(entry[0],reading,entry[1],entry[2])
 var active_field:=false
 var remote_cuts:Array=[]
 var mode:=0
@@ -409,7 +427,8 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             var collar:Node3D=node.get_parent()
             var bay:=bay_tag(str(collar.get_meta("label","")))
             if not bay.is_empty():
-                tank_coats[int(bay.right(1))-1].append([coat,part in [0,1,2]])
+                var index:=wall_number(label)
+                tank_coats[int(bay.right(1))-1].append([coat,part in [0,1,2],index])
             if collar.get_meta("label","")=="variable nozzle":
                 var origin:Vector3=collar.get_parent().position
                 coat.set_shader_parameter("outlet",Vector4(origin.x,origin.y,origin.z,float(collar.get_meta("extension",.7))))

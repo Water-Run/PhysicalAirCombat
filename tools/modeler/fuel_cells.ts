@@ -3,13 +3,17 @@
 // the feed system and the drain walls use. The boxes named tank1 to tank3 in
 // data/installations.json are only the bays around the pickups.
 import * as T from "three";
-import {box,color,foil,group,line,lerp,rod,type Rib,type V} from "./geometry";
+import {batch,box,color,foil,group,line,lerp,rod,tau,type Rib,type V} from "./geometry";
 import table from "../../data/fuel-tanks.json";
 import fleet from "../../data/fleet.json";
 import installations from "../../data/installations.json";
+import {vessels} from "./tank_vessels";
+import {wetWing} from "./wet_wing";
+import {installHardware} from "./installation_hardware";
+import plans from "../../data/tank-plans.json";
 
 type Bay={inner_m:number;outer_m:number;front:number;back:number;depth_fraction:number};
-type Entry={wing?:Bay[];root?:Bay[];cells?:[number,V,V][]};
+type Entry={wing?:Bay[];root?:Bay[];cells?:[number,V,V][];form?:string};
 
 // Mean depth of the foil() section between two chord fractions.
 function fullness(front:number,back:number){
@@ -50,7 +54,10 @@ export function fuelCells(key:string,parts:T.Group[]){
       const cell=inside((outer?5:3)+(side>0?1:0),name(side)+(outer?" outer":""));
       const bounds={front:bay.front,rear:bay.back,pivot:[0,0,0] as V};
       foil(cell,skin,[start,...ribs.map(r=>r[0]).filter(x=>x>start&&x<end),end].map(at),side,bounds);
-      const count=Math.ceil((end-start)/1.06);
+      const pattern=plans.aircraft[key as keyof typeof plans.aircraft];
+      const layout=pattern && "ribs" in pattern ? pattern.ribs : undefined;
+      const panels=layout?.reduce((a,b)=>a+b,0)??Math.ceil((bay.outer_m-bay.inner_m)/1.06);
+      const count=Math.max(1,Math.round(panels*(end-start)/(bay.outer_m-bay.inner_m)));
       for(let k=1;k<count;k++){
         const x=lerp(start,end,k/count),plates=[at(x-.012),at(x+.012)];
         for(const row of plates)row[4]*=1.02;
@@ -58,12 +65,18 @@ export function fuelCells(key:string,parts:T.Group[]){
       }
     }
   };
-  for(const bay of entry.wing??[])wing(bay,s=>s<0?"tank1 bay":"tank2 bay");
-  for(const bay of entry.root??[])wing(bay,()=>"tank3 bay");
+  if(entry.form)wetWing(key,parts);
+  else{
+    for(const bay of entry.wing??[])wing(bay,s=>s<0?"tank1 bay":"tank2 bay");
+    for(const bay of entry.root??[])wing(bay,()=>"tank3 bay");
+  }
+  if(key in plans.aircraft && (!entry.form || entry.cells))
+    throw Error(key+" requires closed compartments for the installed model");
+  if(entry.form)vessels(key,parts);
   const body=new Map<number,T.Group>();
   for(const [part,at,half] of entry.cells??[]){
     if(!body.has(part))body.set(part,inside(part,"tank3 bay"));
-    // Bladder walls stand a little inside the volume that they fill.
+    // Old scenes outside the active inventory retain their legacy wall.
     box(body.get(part)!,skin,at,half.map(v=>2*v-.008) as V,Math.min(.02,.3*Math.min(...half)));
   }
   for(const row of (installations as unknown as Record<string,[string,number,V,V][]>)[key]??[]){
@@ -72,8 +85,19 @@ export function fuelCells(key:string,parts:T.Group[]){
     const unit=group(parts[part],name,at);
     unit.userData.internals=true;
     // Pickup at the low inner corner and its riser, as in Systems::fuel_network().
-    const x=-w*.53*Math.sign(at[0]),r=Math.min(.03,.3*h);
-    rod(unit,frame,[x,-h*.97,d*.018],[x,-h*.4,d*.018],r);
-    line(unit,pipe,[[x,-h*.4,d*.018],[x,0,-d*.3],[x,0,-d*.8]],r*.4,6,4);
+    const x=name==="tank3"?0:-w*.53*Math.sign(at[0]),r=Math.min(.115,w*.39,d*.51,h*.70);
+    const shell=color("#758894",.32,.72),seal=color("#414d48",.73,.1),coupling=color("#be995b",.44,.55);
+    const z=.018*d,base=-.94*h;
+    rod(unit,seal,[x,-h*.991,z],[x,base+.18*r,z],.91*r,.91*r,24);
+    for(let j=0;j<18;j++){
+      const u=tau*j/18,dx=.89*r*Math.cos(u),dz=.89*r*Math.sin(u);
+      rod(unit,pipe,[x+dx,-h*.991,z+dz],[x+dx,base+.19*r,z+dz],r*.029,r*.029,5);
+    }
+    rod(unit,shell,[x,base+.18*r,z],[x,base+.89*r,z],.85*r,.72*r,24);
+    rod(unit,coupling,[x,base+.88*r,z],[x,base+1.063*r,z],.47*r,.44*r,8);
+    line(unit,pipe,[[x,base+.97*r,z],[x,-h*.13,z],[x,0,-d*.3],[x,0,-d*.79]],r*.26,9,4);
+    rod(unit,frame,[x,0,-d*.72],[x,0,-d*.84],r*.385,r*.385,12);
+    batch(unit,false);
   }
+  installHardware(key,parts);
 }

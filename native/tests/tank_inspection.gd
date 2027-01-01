@@ -9,6 +9,7 @@ const GAUGE=preload("res://flight_gauge.gd")
 var runtime:RefCounted
 var failed:=false
 var capture:=false
+var details:=false
 var folder:=ProjectSettings.globalize_path("res://../build/pictures/tanks/")
 
 func _initialize()->void:
@@ -54,6 +55,65 @@ func capture_view(view:VIEW,id:String,tag:String)->void:
     var image:Image=view.stage.get_texture().get_image()
     check(image.save_png(folder+id+"-"+tag+".png")==OK,id+" save")
 
+func check_cells(view:VIEW,id:String,packet:Dictionary)->void:
+    var slots:Dictionary={}
+    for key in view.components:
+        var part:Dictionary=view.components[key]
+        if part.has("chamber"):slots[part.chamber]=key
+    var row:Dictionary=packet.state.tanks[2]
+    check(slots.size()==row.chambers.size(),id+" vessel selector count")
+    var biggest:=-1
+    for index in slots:
+        var part:Dictionary=view.components[slots[index]]
+        view.select(part.owner,slots[index])
+        var focused:=0
+        for item in view.surfaces:
+            if item.chamber<0:continue
+            var chosen:bool=item.shade.get_shader_parameter("installed_selected")
+            check(chosen==(item.chamber==index),id+" adjacent cell selected")
+            if chosen:focused+=1
+        check(focused==1,id+" selection misses or duplicates a physical vessel")
+        if biggest<0 or row.chambers[index].litres>row.chambers[biggest].litres:biggest=index
+    if not capture or not details or biggest<0:return
+    # Open the same inspection at a useful working fill even when this
+    # circuit is dry at half total fuel, for example on an A340.
+    var working:=stand(id,.8 if row.fill<.1 else .5)
+    view.refresh(working,VIEW.group_data(working,working.get("members",[])),PackedFloat32Array())
+    var bounds:=AABB()
+    var any:=false
+    for item in view.surfaces:
+        if item.chamber<0 or item.part>=3:continue
+        var extent:AABB=item.node.global_transform*item.node.get_aabb()
+        bounds=bounds.merge(extent) if any else extent
+        any=true
+    view.center=bounds.get_center()
+    view.zoom=clampf(bounds.size.length()*.82/view.length_,.07,.83)
+    var target:Dictionary=view.components[slots[biggest]]
+    view.select(target.owner,view.tank_sections[Vector2i(target.owner,2)])
+    for pose in [[-1.18,.43,"cells"],[-1.57,.04,"profile"],[-1.26,-.6,"underside"]]:
+        view.yaw=pose[0]
+        view.elev=pose[1]
+        view._position()
+        await capture_view(view,id,pose[2])
+    view.select(target.owner,slots[biggest])
+    view.yaw=-.97
+    view.elev=.36
+    var unit:MeshInstance3D=target.node
+    var cell_box:AABB=unit.global_transform*unit.get_aabb()
+    view.center=cell_box.get_center()
+    view.zoom=clampf(cell_box.size.length()/view.length_,.05,.68)
+    view._position()
+    await capture_view(view,id,"cell")
+    for key in view.components:
+        var entry:Dictionary=view.components[key]
+        if entry.tag!="generator1":continue
+        view.select(entry.owner,key)
+        view.center=entry.node.global_position
+        view.zoom=clampf(1.5/view.length_,.022,.16)
+        view._position()
+        await capture_view(view,id,"generator")
+        break
+
 func inspect_airframe(id:String)->void:
     var packet:=stand(id,.5)
     if not packet.get("ok",false):
@@ -84,15 +144,36 @@ func inspect_airframe(id:String)->void:
             if key.y==i:owners.append(key.x)
         check(exists!=owners.is_empty(),id+" tank sections "+str(i))
         if not exists or owners.is_empty():continue
+        var accounted:=float(tank.get("rootKg",0.))
+        for volume in tank.get("chambers",[]):
+            accounted+=float(volume.kg)
+            check(absf(float(volume.litres)*float(volume.fill)*.79-float(volume.kg))<.1,
+                id+" wet volume and stored mass differ "+str(volume.id))
+        if tank.has("chambers"):check(absf(accounted-tank.kg)<.02,id+" chamber sum")
         var owner:int=owners[0]
         view.select(owner,view.tank_sections[Vector2i(owner,i)])
         for item in view.surfaces:
             if item.tank!=i:continue
             var color:Color=item.shade.get_shader_parameter("status_tint")
             check(color.a>.8 and item.shade.render_priority==1,id+" missing linked bay on "+str(item.part))
-            check(is_equal_approx(item.shade.get_shader_parameter("fuel_fraction"),tank.fill),id+" stale fill")
+            var actual:float=tank.get("rootFill",tank.fill)
             var plane:Vector4=item.shade.get_shader_parameter("fuel_plane")
             var joined:bool=item.part<3 and tank.has("bodySurface")
+            if item.chamber<=-2:
+                actual=tank.panelFill
+                var slot:=-2-int(item.chamber)
+                joined=tank.has("panelLevels")
+                if joined:
+                    check(slot<tank.panelLevels.size(),id+" no liquid level for rib")
+                    check(is_equal_approx(plane.w,float(tank.panelLevels[slot])),id+" wing liquid level")
+            if item.chamber>=0:
+                check(tank.get("chambers",[]).size()>item.chamber,id+" missing chamber")
+                var chamber:Dictionary=tank.chambers[item.chamber]
+                actual=chamber.fill
+                check(int(chamber.part)==item.part and chamber.litres>0.,id+" wrong chamber volume or carrier")
+                joined=chamber.has("surface")
+                if joined:check(is_equal_approx(plane.w,float(chamber.surface[3])),id+" surface mismatch")
+            check(is_equal_approx(item.shade.get_shader_parameter("fuel_fraction"),actual),id+" stale fill")
             check((plane!=Vector4.ZERO)==joined,id+" wrong surface for carrier "+str(item.part))
         if capture and i==0:await capture_view(view,id,"wing")
     check(absf(capacity-REG.profiles[id].fuel_capacity_kg)<.003,id+" usable capacity")
@@ -100,22 +181,34 @@ func inspect_airframe(id:String)->void:
     view.mesh.inspect(5)
     for i in 3:
         for entry in view.mesh.tank_coats[i]:
-            check(is_equal_approx(entry[0].get_shader_parameter("fuel_fraction"),packet.state.tanks[i].fill),id+" in-flight section")
+            var reading:Dictionary=packet.state.tanks[i]
+            var value:float=reading.chambers[entry[2]].fill if entry[2]>=0 else reading.get("rootFill",reading.fill)
+            if entry[2]<=-2:value=reading.panelFill
+            check(is_equal_approx(entry[0].get_shader_parameter("fuel_fraction"),value),id+" in-flight section")
     # Display the same airframe before and after loading an older snapshot.
     var legacy:=packet.duplicate(true)
     for row in legacy.state.tanks:
         row.erase("fill")
         row.erase("bodySurface")
+        row.erase("chambers")
+        row.erase("rootFill")
+        row.erase("panelFill")
+        row.erase("panelDown")
+        row.erase("panelLevels")
         row.erase("capacityKg")
     for sample in [legacy,packet]:
         view.refresh(sample,parts,PackedFloat32Array())
         for item in view.surfaces:
             if item.tank<0:continue
-            var expected:float=sample.state.tanks[item.tank].get("fill",-1.)
+            var current:Dictionary=sample.state.tanks[item.tank]
+            var expected:float=current.get("rootFill",current.get("fill",-1.))
+            if item.chamber>=0 and current.has("chambers"):expected=current.chambers[item.chamber].fill
+            if item.chamber<=-2:expected=current.get("panelFill",-1.)
             check(is_equal_approx(item.shade.get_shader_parameter("fuel_fraction"),expected),id+" seek")
         if capture:
             var tag:="live" if sample.state.tanks[2].has("fill") else "legacy"
             await capture_view(view,id,tag)
+    await check_cells(view,id,packet)
     view.select(-1)
     for item in view.surfaces:
         check(item.shade.render_priority==0,id+" stale section selection")
@@ -126,6 +219,8 @@ func run()->void:
     var ids:=Array(OS.get_cmdline_user_args())
     capture=ids.has("--capture")
     ids.erase("--capture")
+    details=ids.has("--detail")
+    ids.erase("--detail")
     if capture:DirAccess.make_dir_recursive_absolute(folder)
     var all_models:=ids.is_empty()
     for file in DirAccess.get_files_at("res://components/known/aircraft"):

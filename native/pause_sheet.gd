@@ -519,7 +519,7 @@ static func _line_readings(flow:Dictionary,i:int)->Array:
     if flow.has("leakLps"):rows.append(["外泄流量","%.3f L/s"%flow.leakLps[i]])
     return rows
 
-static func _supply_readings(tag:String,s:Dictionary)->Array:
+static func _supply_readings(tag:String,s:Dictionary,device:Dictionary={})->Array:
     var rows:=[]
     if tag.begins_with("hydraulic"):
         var i:=int(tag.right(1))-1
@@ -539,13 +539,23 @@ static func _supply_readings(tag:String,s:Dictionary)->Array:
     if tag.begins_with("generator") and s.has("generated"):
         # Older tapes expose aggregate current for just two buses.
         var index:=int(tag.trim_prefix("generator"))-1
-        if index<0 or index>=s.generated.size():return rows
-        var amps:float=s.generated[index]
+        var electrical:Dictionary=s.get("electrical",{})
+        var units:Array=electrical.get("sourceA",s.generated)
+        if index<0 or index>=units.size():return rows
+        if index<electrical.get("drive",[]).size():
+            rows.append(["传动可用率","%.1f %%"%(100.*electrical.drive[index])])
+        if device.has("dcAmps") and device.dcAmps<=0.:return rows
+        var amps:float=units[index]
         rows.append(["本路发电电流","%.1f A"%amps])
         if s.has("electrical"):rows.append(["本路输出","%.1f W"%(amps*s.electrical.sourceV)])
     elif s.has("electrical"):
         var bus:Dictionary=s.electrical
-        if tag=="battery":
+        if tag.begins_with("battery"):
+            var index:=0 if tag=="battery" else int(tag.right(1))-1
+            if index<bus.get("packs",[]).size():
+                bus=bus.packs[index]
+                rows.append(["额定电量","%.1f Ah"%bus.ratedAh])
+            elif index>0:return rows
             var action:="电瓶电流" if absf(bus.batteryA)<.005 else "放电电流" if bus.batteryA>0. else "充电电流"
             rows.append_array([["电瓶电量","%.2f %%"%(100.*bus.charge)],[action,"%.2f A"%absf(bus.batteryA)],
                 ["电瓶储能","%.2f kJ"%(bus.storedJ*.001)],["电瓶与限流损耗","%.1f W"%bus.cellHeatW]])
@@ -579,8 +589,8 @@ func _select_part(part:int,child:=-1)->void:
     for key in model_view.components:
         var branch:Dictionary=model_view.components[key]
         if branch.owner!=detail:continue
-        var n:=int(dup.get(branch.tag,0))+1
-        dup[branch.tag]=n
+        var n:=int(dup.get(branch.label,0))+1
+        dup[branch.label]=n
         choices.append(key)
         names.append(branch.label+(" %d"%n if n>1 else ""))
         if key==child:tag=branch.tag
@@ -588,13 +598,21 @@ func _select_part(part:int,child:=-1)->void:
         C.field(info,names,choices.find(child),13.,offset-3.,w-26.,39.,func(i):_select_part(part,choices[i]))
         offset+=45.
     var values:Array=[]
-    if VIEW.EQUIPMENT.has(tag):
+    if VIEW.EQUIPMENT.has(tag) or tag.begins_with("transfer"):
         var device:Dictionary=data.get("equipment",{}).get(tag,{})
+        var vessel:=int(model_view.components.get(child,{}).get("chamber",-1))
+        if vessel>=0:device={}
         var remaining:=float(device.get("health",data.get("health",0.)))
         values=[["设备完整度","%.1f %%"%(remaining*100.)],["安装区完整度","%.1f %%"%(100.*data.get("health",0.))]]
         if tag.begins_with("tank") and s.get("tanks",[]).size()>=int(tag.right(1)):
             var tank:Dictionary=s.tanks[int(tag.right(1))-1]
             if device.is_empty():values.pop_front()
+            if vessel>=0 and vessel<tank.get("chambers",[]).size():
+                var chamber:Dictionary=tank.chambers[vessel]
+                values.append(["本舱容积","%.1f L"%chamber.litres])
+                if chamber.has("kg"):values.append(["本舱余油","%.2f kg"%chamber.kg])
+                if chamber.has("fill"):values.append(["本舱液量","%.1f %%"%(100.*chamber.fill)])
+                if chamber.has("transferKgS"):values.append(["分舱流量","%+.3f kg/s"%chamber.transferKgS])
             if tank.has("capacityKg"):
                 values.append_array([["全箱可用容量","%.2f kg"%tank.capacityKg],["全箱余量","%.1f %%"%(100.*tank.fill)]])
             values.append_array([["全箱余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
@@ -606,6 +624,14 @@ func _select_part(part:int,child:=-1)->void:
             if tank.has("wallM2"):
                 values.append_array([["油箱壁破口","%.2f cm²"%(float(tank.wallM2)*10000.)],
                     ["破口流量","%.3f kg/s"%float(tank.wallKgS)]])
+        elif tag.begins_with("transfer"):
+            var j:=int(tag.trim_prefix("transfer"))-1
+            var cells:Array=s.tanks[2].get("chambers",[]) if s.get("tanks",[]).size()>2 else []
+            if j>=0 and j<cells.size():
+                var wet:Dictionary=cells[j]
+                values.append_array([["分舱",str(wet.id)],["本舱余油","%.2f kg"%wet.kg],
+                    ["本舱液量","%.1f %%"%(100.*wet.fill)],["分舱流量","%+.3f kg/s"%wet.transferKgS]])
+                if wet.has("pickup"):values.append(["吸油口浸没","%.0f %%"%(100.*wet.pickup)])
         elif tag in ["radar","irst"]:
             var powered:bool=s.get(tag,false) and s.powered and remaining>.2
             var observed:=0
@@ -615,7 +641,12 @@ func _select_part(part:int,child:=-1)->void:
                 ["母线电压","%.1f V"%s.volts]])
             if tag=="irst":values.append(["冷却","%.1f %%"%(s.cooling*100.)])
         else:
-            values.append_array(_supply_readings(tag,s))
+            values.append_array(_supply_readings(tag,s,device))
+        if device.get("massKg",0.)>0.:
+            values.append_array([["油泵质量" if tag.begins_with("tank") else "设备质量","%.2f kg"%device.massKg],
+                ["固定件余量","%.1f %%"%(100.*device.mount)]])
+            if device.get("boltMm",0.)>0.:
+                values.append(["安装螺栓","4 × Ø%.1f mm"%device.boltMm])
         if device.has("center"):
             var a:Array=device.center
             values.append_array([["横向 / 高度","%+.2f / %+.2f m"%[a[0],a[1]]],["纵向位置","%+.2f m"%a[2]]])
