@@ -251,6 +251,8 @@ func setup(config:Dictionary) -> void:
     last_reflection=-99.
 
 var weather_time:=0.
+## Share of the direct sunlight that passes the clouds to the focus.
+var sunshine:=1.
 
 func _column(wind_uv:Vector2)->Color:
     var texel:=wind_uv*ATLAS_EDGE-Vector2(.5,.5)
@@ -309,6 +311,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var path:=clampf((local_base-focus.alt)/maxf(.12,sy),0.,34000.)
     var upwind:=_column(Vector2(column.uv)+Vector2(sun_dir.x,sun_dir.z)*path/ATLAS_WIDTH)
     var scatter:=smoothstep(.37,.995,upwind.b*cloud_scale)*overhead
+    sunshine=1.-.804*scatter
     var high:=smoothstep(1300.,12500.,focus.alt)
     var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
     var horizon:=Vector3(.504,.658,.825).lerp(Vector3(.56,.31,.195),dusk*.804)
@@ -320,7 +323,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var direction:=sunlight if sunlight.y>0. else Vector3(sunlight.x,.01,sunlight.z).normalized()
     sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
     sun.light_color=Color(sun_ink.x,sun_ink.y,sun_ink.z).linear_to_srgb() if sy>0. else Color("90b7ff")
-    sun.light_energy=(1.956+.346*high)*smoothstep(-.033,.21,sy)*(1.-.804*scatter)+.074*moonlight*(1.-.96*muted)*(1.-day)
+    sun.light_energy=(1.956+.346*high)*smoothstep(-.033,.21,sy)*sunshine+.074*moonlight*(1.-.96*muted)*(1.-day)
     # Reflected urban skyglow depends on the local footprint density and
     # cloud deck, independent of the direction of the external camera.
     var bounce:=urban_glow*(.68+.32*muted)
@@ -397,7 +400,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         solver.set_shader_parameter("near_rain",rain_extinction(local_rain))
     cloud.set_shader_parameter("haze",horizon)
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
-    parameters={"clock_s":time,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
+    parameters={"clock_s":time,"sunshine":sunshine,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
         "room_use":occupancy(current_hour),"sea_plan":sea_plan,"rain_rate":local_rain}
 

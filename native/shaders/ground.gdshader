@@ -65,6 +65,8 @@ uniform vec3 sunlight;
 uniform float origin_height;
 uniform float latitude_factor;
 uniform float cloud_cover=.45;
+// Share of the direct sunlight that passes the clouds, atmosphere.gd.
+uniform float sunshine=1.;
 uniform float surface_wetness=0.;
 uniform float sim_clock=0.;
 uniform float night=0.;
@@ -457,6 +459,8 @@ void fragment(){
         // than the average further out. Fitted to one dive over the same hill.
         float tone=crown.b*.16*mix(1.09,1.,blur);
         leaf=mix(vec3(.45,1.21,.49),vec3(.57,1.19,.36),smoothstep(.035,.11,tone))*tone;
+        vec2 lit_side=crown_phase(mat3(INV_VIEW_MATRIX)*VIEW,sunlight,sunshine,night);
+        leaf*=mix(lit_side.x,lit_side.y,blur);
         float hillside=slope_light(world_n,sunlight,night);
         vec2 slope=crown.rg*2.-1.;
         vec3 face=vec3(slope.x,sqrt(max(.04,1.-dot(slope,slope))),slope.y);
