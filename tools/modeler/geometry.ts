@@ -230,8 +230,15 @@ export function boxEnd(r:Rib,at:number,room=.006):number{
 /** Stations of a foil() section along the chord between its two cuts. */
 export const CHORD=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1];
 
+/** What the end of a turning panel stands beside: nothing (false), fixed skin
+ * (true), or another panel, given by its stops() and by its hinge line on the
+ * right wing. A body that stands out of the wing is given by the free width
+ * between it and the end of the panel, at a height and a station along the
+ * aircraft. */
+export type FreeEnd=boolean|{turn:[number,number];line:V}|((y:number,z:number)=>number);
+
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{frontJoint?:Joint,rearJoint?:Joint,free?:[boolean,boolean],root?:(z:number)=>number,vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
+                     opts:{frontJoint?:Joint,rearJoint?:Joint,free?:[FreeEnd,FreeEnd],root?:(z:number)=>number,vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=CHORD.map(x=>lerp(front,rear,x));
   if(opts.underside) {
@@ -248,7 +255,21 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
       const a=ribs[i],b=ribs[i+1],n=Math.ceil((b[0]-a[0])/(opts.underside&&a[0]<2.7?.042:.165));
       for(let j=0;j<n;++j) fine.push(a.map((x,k)=>lerp(x,b[k],j/n)) as Rib);
     }
-    fine.push(ribs.at(-1)!);ribs=fine;
+    fine.push(ribs.at(-1)!);
+    // A free end is cut back within its last strip, which has to be long enough.
+    // A rib of the table close to the end goes as well where it lies within 4 mm
+    // of the straight line past it.
+    const [a,b]=[ribs[0],ribs.at(-1)!],given=ribs;
+    const straight=(k:number)=>{
+      const [p,q,r]=[given[k-1],given[k],given[k+1]],u=(q[0]-p[0])/(r[0]-p[0]);
+      return q.every((v,i)=>Math.abs(v-lerp(p[i],r[i],u))<.004);
+    };
+    ribs=fine.filter(r=>{
+      const k=given.findIndex(g=>g[0]===r[0]);
+      if(k===0||k===given.length-1)return true;
+      const far=Math.min(opts.free?.[0]?r[0]-a[0]:9,opts.free?.[1]?b[0]-r[0]:9);
+      return far>.32||k>0&&!(far<.12&&straight(k));
+    });
   }
   const pos:number[]=[],uv:number[]=[],idx:number[]=[];
   const caps:[number[],boolean][]=[];
@@ -286,20 +307,30 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
   // A panel on a swept hinge slides along it as it turns: inboard where a
   // point moves aft, outboard where it moves forward. With dihedral it slides
   // inboard where a point rises. A free end beside fixed skin stands back by as
-  // much, as a share of the last strip.
+  // much, as a share of the last strip. Beside a panel that turns as well, it is
+  // held against every position of that one.
   const ease=(j:number,z:number,rise:number)=>{
     if(!j&&opts.root)return (opts.root(z)-ribs[0][0])/(ribs[1][0]-ribs[0][0]);
     const tip=j>0,joint=fore??back,q=ends[fore?0:1]?.[j];
     if(!joint||!q||!opts.free?.[tip?1:0]||j&&j<ribs.length-1)return 0;
-    const from=new T.Vector3(0,rise,z-q.z),depth=halfDepth(ribs[j],joint.at);
+    const from=new T.Vector3(0,rise,z-q.z),[,nose,end]=ribs[j],depth=halfDepth(ribs[j],joint.at);
+    const other=opts.free[tip?1:0],flap=typeof other==="object"?other:undefined;
+    const way=fore?1:-1,near=flap&&new T.Vector3(...flap.line);
     let most=0;
-    for(const [turn,sign] of [[joint.down,1],[joint.up,-1]])for(let k=1;k<=8;k++){
-      const moved=from.clone().applyAxisAngle(q.line,sign*(fore?1:-1)*turn*k/8);
-      // A point that leaves the fixed section through its face meets nothing.
-      if(Math.abs(moved.y)<1.02*depth)most=Math.max(most,tip?moved.x:-moved.x);
+    for(const [turn,sign] of [[joint.down,1],[joint.up,-1]])for(let k=0;k<=10;k++)for(let n=flap?-6:0;n<=(flap?6:0);n++){
+      const moved=from.clone().applyAxisAngle(q.line,sign*way*turn*k/10);
+      if(near)moved.applyAxisAngle(near,-way*(n>0?flap!.turn[0]:flap!.turn[1])*n/6);
+      // A point that leaves the section beside it through its face meets nothing.
+      // The skin is straight between its few chord stations, so a point stays in
+      // play for the full depth at the hinge and some way past it.
+      const u=(q.z+moved.z-nose)/(end-nose);
+      let room=u>0&&u<1&&Math.abs(moved.y)<1.3*depth?0:Infinity;
+      if(typeof other==="function")room=Math.min(room,other(ribs[j][3]+moved.y,q.z+moved.z));
+      most=Math.max(most,(tip?moved.x:-moved.x)-room);
     }
-    const next=ribs[tip?j-1:1];
-    return most/Math.abs(next[0]-ribs[j][0]);
+    const slip=most/Math.abs(ribs[tip?j-1:1][0]-ribs[j][0]);
+    if(slip>.95)throw new Error(`The panel end at ${ribs[j][0].toFixed(2)} m has to give way by ${(most*1000).toFixed(0)} mm, more than its last strip`);
+    return slip;
   };
   // The chord stations of a plain cut at the hinge, or at `front` and `rear`
   // where the caller gives them, so that the skin keeps its facets. Only
@@ -437,6 +468,36 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
   if(fore||back)for(const j of [0,ribs.length-1]){
     if(opts.openSpan?.[j?1:0])continue;
     const upper=Array.from({length:cols},(_,i)=>2*j*cols+i),lower=upper.map(i=>i+cols);
+    if(opts.free?.[j?1:0]&&fore?.kind==="nose"&&!back){
+      // The face of a free end is not flat: its middle gives way by its own
+      // measure, which a few triangles between the rims would cut across.
+      const q=ends[0]![j],next=j?j-1:1,r=ribs[j],o=ribs[next],far=ends[0]![next],arc=arcs[0][j]+1,steps=6;
+      const chord=(o[2]-o[1])/(r[2]-r[1]),deep=halfDepth(o,fore.at)/halfDepth(r,fore.at);
+      type Spot=[number,number,number];
+      const bow=(k:number):Spot=>{
+        const turn=lerp(q.top,Math.PI-q.low,k/14);
+        return [arc+k,q.radius*Math.cos(turn),q.z+q.out*Math.min(q.wall,q.radius*Math.sin(turn))];
+      };
+      const skin=(i:number,sign:number):Spot=>{const u=along(j,i,sign);return [(sign>0?upper:lower)[i],sign*halfDepth(r,u),lerp(r[1],r[2],u)];};
+      const columns:[Spot,Spot][]=[...Array.from({length:8},(_,k)=>[bow(7-k),bow(7+k)] as [Spot,Spot]),
+        ...upper.map((_,i)=>[skin(i,1),skin(i,-1)] as [Spot,Spot])];
+      const out=corner(upper[0]).sub(corner(2*next*cols)),base=pos.length/3;
+      for(const [a,b] of columns)for(let n=0;n<=steps;n++){
+        const rim=n?n===steps?b:undefined:a;
+        if(rim)pos.push(pos[rim[0]*3],pos[rim[0]*3+1],pos[rim[0]*3+2]);
+        else{
+          const rise=lerp(a[1],b[1],n/steps),z=lerp(a[2],b[2],n/steps),slip=ease(j,z,rise);
+          pos.push(side*lerp(r[0],o[0],slip)-pivot[0],lerp(r[3]+rise,o[3]+rise*deep,slip)-pivot[1],
+            lerp(z,far.z+(z-q.z)*chord,slip)-pivot[2]);
+        }
+        uv.push(uv[a[0]*2],uv[a[0]*2+1]);
+      }
+      for(let c=1;c<columns.length;c++)for(let n=0;n<steps;n++){
+        const a=base+(c-1)*(steps+1)+n,b=a+steps+1;
+        face(a,a+1,b,out);face(a+1,b+1,b,out);
+      }
+      continue;
+    }
     const round=(at:number[])=>at.length?Array.from({length:15},(_,k)=>at[j]+1+k):[];
     const loop=[...upper,...round(arcs[1]),...lower.reverse(),...round(arcs[0]).reverse()]
       .filter((i,k,all)=>corner(i).distanceTo(corner(all[(k+all.length-1)%all.length]))>1e-6);
@@ -462,10 +523,11 @@ export function ribsBetween(ribs:Rib[],from:number,to=ribs.at(-1)![0]):Rib[]{
 }
 /** The ribs of a moving panel, short of its neighbours at both ends. Two end
  * caps in one plane flicker, and rub as soon as the panel turns. Two gaps of
- * 0.8 mm side by side stay too narrow to look into the wing. */
-export function clearEnds(ribs:Rib[],gap=.0008):Rib[]{
-  const cut=(a:Rib,b:Rib)=>a.map((v,i)=>lerp(v,b[i],gap/Math.abs(b[0]-a[0]))) as Rib;
-  return [cut(ribs[0],ribs[1]),...ribs.slice(1,-1),cut(ribs.at(-1)!,ribs.at(-2)!)];
+ * 0.8 mm side by side stay too narrow to look into the wing. `cap` is the part
+ * of a wingtip cap that reaches over the last rib. */
+export function clearEnds(ribs:Rib[],gap=.0008,cap=0):Rib[]{
+  const inner=ribs[0][0]+gap,outer=ribs.at(-1)![0]-gap-cap;
+  return ribsBetween(ribs,inner,outer);
 }
 /** A constant chord fraction describes a curved line on a tapered fin.
  * Each station is cut against one straight shaft instead. Keep the cap,

@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,station,
   verticalHinge,type Rib,type Station,type V,boxEnd} from "./geometry";
-import {RUDDER,socket,tongue} from "./travel";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {forwardSkin,handed,openWell,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import {BARREL,FIN,ChingKuoFinish} from "./chingkuo_finish";
@@ -209,7 +209,7 @@ export class ChingKuo {
         }else{
           trim(0,1,.002);trim(blade.length-1,blade.length-2,.013);
         }
-        foil(q,material,blade,s,{...uv,free:[true,true],pivot:pin,...tongue("F-CK-1A",label,hinge)});
+        foil(q,material,blade,s,{...uv,free:beside("F-CK-1A",label),pivot:pin,...tongue("F-CK-1A",label,hinge)});
       };
       panel("leading edge",fore);
       panel(inner?"flap":"aileron",aft);

@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,sectionPoint,smooth,station,surface,mesh,
         type Station,type Rib,type V,boxEnd,halfDepth,ribsBetween} from "./geometry";
-import {RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
@@ -552,17 +552,27 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
   openWell(shoulder,handed(side,[1.382,-.62,.12],[1.696,.203,.98]),true);
   openWell(shoulder,handed(side,[1.675,-.174,-1.156],[1.707,.264,.061]));
   const duct=group(root,"upper intake duct");
-  for(const x of [.887,1.352]){
-    for(let j=0;j<10;j++){
-      const z=-2.589+j*.099;
-      const lip=(v:number):V=>[side*x,deck(v).at(x,true)-.01,v];
-      quad(duct,p.darkMetal,[lip(z),lip(z+.099),[side*x,.003,z+.099],[side*x,.003,z]]);
+  // One closed box that ends 1 mm under the facets of the deck. The rear wall
+  // stands 2 mm behind the opening of the louvres. Inside the opening it left a
+  // slit, and a view from ahead passed over it into the wheel bay.
+  const down=new T.Vector3(0,-1,0);
+  const ductLip=(x:number,z:number):V=>{
+    const arch=deck(z).at(x,true);
+    const hit=new T.Raycaster(new T.Vector3(side*x,2,z),down).intersectObject(shoulder)[0];
+    return [side*x,hit&&Math.abs(hit.point.y-arch)<.03?hit.point.y-.001:arch-.009,z];
+  };
+  // The nacelle and the throat below are cut to the same opening. The foot
+  // stays inside it and ends at the upper wall of the throat.
+  const foot=(z:number)=>Math.min(-1.598,z);
+  const ductRun=(a:[number,number],b:[number,number],n:number)=>{
+    for(let j=0;j<n;j++){
+      const [x,z]=a.map((v,k)=>lerp(v,b[k],j/n)),[u,w]=a.map((v,k)=>lerp(v,b[k],(j+1)/n));
+      quad(duct,p.darkMetal,[ductLip(x,z),ductLip(u,w),[side*u,.045,foot(w)],[side*x,.045,foot(z)]]);
     }
-  }
-  for(const z of [-2.588,-1.598]){
-    quad(duct,p.darkMetal,[[.885*side,deck(z).at(.885,true)-.009,z],[1.353*side,deck(z).at(1.353,true)-.009,z],
-      [1.353*side,.003,z],[.885*side,.003,z]]);
-  }
+  };
+  const ductBox=[[.887,-2.589],[1.352,-1.592]];
+  for(const [x] of ductBox)ductRun([x,ductBox[0][1]],[x,ductBox[1][1]],24);
+  for(const [,z] of ductBox)ductRun([ductBox[0][0],z],[ductBox[1][0],z],24);
   // Hinges sit on the same curved deck as the inboard air doors, outboard of the fuselage barrel.
   for(let j=0;j<5;j++){
     const z=-2.584+j*.198;
@@ -659,7 +669,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       if(strip!==ribs)foil(g,mat,ribsBetween(ribs,begin[0],from),side,{...tongue(p.id,label,line),uvScale:span});
       const anchor:V=[first[0]*side,first[3],lerp(first[1],first[2],line)];
       const panel=group(g,label,anchor);
-      foil(panel,mat,clearEnds(strip),side,{...tongue(p.id,label,line),free:[true,true],pivot:anchor,uvScale:span});
+      foil(panel,mat,clearEnds(strip,undefined,g===wing?.026:0),side,{...tongue(p.id,label,line),free:beside(p.id,label),pivot:anchor,uvScale:span});
       panel.userData.axis=new T.Vector3(last[0]-first[0],side*(last[3]-first[3]),
         side*(lerp(last[1],last[2],line)-anchor[2])).normalize().toArray();
       // Native skinning resolves the axis at every rib from the live beams.

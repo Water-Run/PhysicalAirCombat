@@ -787,7 +787,9 @@ export class Model {
     buildWing(this.parts, p, {...spec.plan, ribs: plan}, {
       leading, leadingHinge: .14,
       flaps: [{from: 6.2, to: 9.2}, {from: 9.35, to: 19.5}],
-      ailerons: [{from: 20.3, to: 24.15}, {from: 24.25, to: 28.1}],
+      // The trailing edge bends at the rib at 20.5 m. A straight hinge line
+      // starts there.
+      ailerons: [{from: 20.5, to: 24.15}, {from: 24.25, to: 28.1}],
     }, {capTip: false, uvScale: 28.6, travel: "A340-313"});
     const tipRib = plan.at(-1)!;
     for (const side of [-1, 1]) {

@@ -4,9 +4,9 @@
 import * as T from "three";
 import shape from "../../data/shells/B-52H.json";
 import fleet from "../../data/fleet.json";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
+import {batch,box,bulb,clamp,disc,foil,group,halfDepth,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,type V,type Rib,type Station,boxEnd} from "./geometry";
-import {socket,tongue} from "./travel";
+import {socket,stops,tongue} from "./travel";
 import {noseFit,stratoGlazing} from "./strato_nose";
 import {smoothLoft} from "./sections";
 import {backed,wingBottomY} from "./bays";
@@ -312,7 +312,7 @@ export class Stratofortress {
         [8.49,9.129,false],[9.159,divide-.018,true]] as const){
         const flap=move?group(inner,"flap"):inner;
         if(move){flap.userData.hinge=h;flap.userData.side=s;}
-        foil(flap,coat,piece(a,b),s,{...tongue("B-52H","flap",h),free:[true,true],uvScale:end,chordUV:true});
+        foil(flap,coat,piece(a,b),s,{...tongue("B-52H","flap",h),free:move?[true,true]:undefined,uvScale:end,chordUV:true});
       }
       for(const [a,b] of plan.spoiler.panels){
         spoiler(a<divide?inner:tip,p,s,a,b,true);
@@ -320,7 +320,9 @@ export class Stratofortress {
       for(const x of [2.717,6.03,8.04,10.77,13.152,15.376]){
         const rib=ribAt(x),z=lerp(rib[1],rib[2],h);
         const y=wingBottomY(wing,x,z)??rib[3]-.14;
-        const guide=group(inner,"flap track",[s*x,y-.071,z-.446]);guide.userData.followsWing=true;
+        // It ends ahead of the nose that the lowered flap turns down.
+        const back=Math.max(.101,halfDepth(rib,h)*1.2*Math.sin(stops("B-52H","flap")[0])+.03);
+        const guide=group(inner,"flap track",[s*x,y-.071,z-.345-back]);guide.userData.followsWing=true;
         loft(guide,p.edge,[[-.526,.031,-.049,.05],[-.246,.062,-.081,.091],[.345,.092,-.086,.074]],15);
       }
       const x=24.582,r=ribAt(x);

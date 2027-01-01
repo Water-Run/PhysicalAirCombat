@@ -4,7 +4,7 @@
 // panel to the same stops in data/traits/surfaces.csv and looks for contact.
 import fleet from "../../data/fleet.json";
 import * as T from "three";
-import {CHORD,cove,halfDepth,lerp,mesh,ribsBetween,roundNose,slotGap,surface,type Joint,type Rib,type V} from "./geometry";
+import {CHORD,cove,halfDepth,lerp,mesh,ribsBetween,roundNose,slotGap,surface,station,type FreeEnd,type Joint,type Rib,type Station,type V} from "./geometry";
 import {handed,openWell} from "./bays";
 
 const deg=Math.PI/180;
@@ -30,6 +30,23 @@ const end=(joint:Joint,front:boolean):Ends=>front?{frontJoint:joint}:{rearJoint:
 const joint=(id:string,label:string,at:number,round:boolean)=>(round?roundNose:cove)(at,...stops(id,label));
 export const socket=(id:string,label:string,at:number)=>end(joint(id,label,at,label==="leading edge"),label==="leading edge");
 export const tongue=(id:string,label:string,at:number)=>end(joint(id,label,at,label!=="leading edge"),label!=="leading edge");
+/** The ends of a panel on a wing whose flap runs on into its aileron at the rib
+ * `division`, for `free` of foil(). Every other end stands beside fixed skin. */
+export function beside(id:string,label:string):[FreeEnd,FreeEnd]{
+  if(label!=="flap"&&label!=="aileron")return [true,true];
+  const {ribs,hinge,division}=(fleet as unknown as Record<string,{plan:{ribs:Rib[];hinge:number;division:number}}>)[id].plan;
+  const k=label==="flap"?division:division-1,[a,b]=[ribs[k],ribs[k+1]];
+  const line:V=[b[0]-a[0],b[3]-a[3],lerp(b[1],b[2],hinge)-lerp(a[1],a[2],hinge)],long=Math.hypot(...line);
+  const other:FreeEnd={turn:stops(id,label==="flap"?"aileron":"flap"),line:line.map(v=>v/long) as V};
+  return label==="flap"?[true,other]:[other,true];
+}
+/** The width free between the end of a flap at station `edge` and a body beside
+ * it, such as a gear pod, whose sections stand around `centre`. */
+export const besidePod=(pod:Station[],centre:number,edge:number)=>(y:number,z:number)=>{
+  if(z<pod[0][0]||z>pod.at(-1)![0])return Infinity;
+  const [,w,low,high,aside,k]=station(pod,z),rise=Math.abs(2*y-high-low)/(high-low);
+  return rise>=1?Infinity:Math.abs(edge-centre-Math.abs(aside))-w*(1-rise**(2/k))**(k/2)-.004;
+};
 /** Largest turn of the rudder, for verticalHinge. */
 export const RUDDER=stops("","rudder")[0];
 /** Largest turn of an elevator behind a fixed tailplane. */
@@ -48,7 +65,7 @@ export function trackFairing(fixed:T.Object3D,moving:T.Object3D,paint:[T.Materia
   const {ribs,side,at,hinge}=o,x0=Math.abs(at[0]);
   const rib=(x:number)=>ribsBetween(ribs,Math.max(ribs[0][0],Math.min(ribs.at(-1)![0]-1e-4,x)))[0];
   const line=(x:number)=>{const r=rib(x);return lerp(r[1],r[2],hinge);};
-  const r0=rib(x0),z0=line(x0),H=halfDepth(r0,hinge),gap=slotGap(H),slit=.004+.008*o.depth,rise=(rib(x0+.05)[3]-rib(x0-.05)[3])/.1;
+  const r0=rib(x0),z0=line(x0),H=halfDepth(r0,hinge),gap=slotGap(H),slit=.003+.035*o.depth,rise=(rib(x0+.05)[3]-rib(x0-.05)[3])/.1;
   const down=stops(o.id,"flap")[0],slope=(line(x0+.05)-line(x0-.05))/.1,cosine=1/Math.hypot(1,slope);
   const R=H+o.depth,tuck=R*Math.sin(down)/cosine+.03;
   const lip=-(H+1.5*gap)*Math.sin(down)/cosine-.01;
@@ -106,8 +123,14 @@ export function trackFairing(fixed:T.Object3D,moving:T.Object3D,paint:[T.Materia
   });
   const nest=[.9,.75,.6,.45,.3,.15,0].map(s=>-tuck*s).concat(lip).sort((a,b)=>a-b)
     .map(z=>({z,half:o.width-z*lean,low:r0[3]-R,shear:1}));
-  const roof=(z:number)=>(x:number,at:number)=>z<lip-1e-6?skin(x,at)+Math.min(.01,.5*(lip-z)):
-    rib(x)[3]-halfDepth(rib(x),hinge)-1.6*gap;
+  // The flap is wider than its fairing. At full travel its lower skin comes
+  // down across the flanks of the fixed half, so their rim follows that line,
+  // tangent to the nose of the flap.
+  const swung=(x:number,z:number)=>{
+    const h=halfDepth(rib(x),hinge),s=(z-line(x))*cosine;
+    return rib(x)[3]-Math.max(h,h*Math.cos(down)+(s+h*Math.sin(down))*Math.tan(down));
+  };
+  const roof=(z:number)=>(x:number,at:number)=>z<lip-1e-6?skin(x,at)+Math.min(.01,.5*(lip-z)):swung(x,at)-1.6*gap;
   const shell:Row[]=[...front,...nest].map(q=>({...q,top:roof(q.z),lid:q.z<lip-1e-6?.004:0}));
   build(fixed,paint[0],shell,k=>shell[k].z>=-tuck-1e-6,[0]);
   const chord=r0[2]-z0,end=chord+o.tail;
@@ -123,13 +146,27 @@ export function trackFairing(fixed:T.Object3D,moving:T.Object3D,paint:[T.Materia
   const thin=Math.min(...body.filter(q=>q.z<=bend+1e-6).map(q=>q.half));
   if(thin<.02)throw new Error(`${o.id}: the turning half of the fairing at ${x0.toFixed(2)} m is only ${(thin*2000).toFixed(0)} mm wide`);
   build(moving,paint[1],body,()=>false,[0,body.length-1]);
+  // Above that rim the flap carries the fairing on, in a wedge as far forward as
+  // the rim drops from the lower skin. It goes up the slot ahead of the turning
+  // half, inside the flanks of the shell.
+  const nose=-.94*H*Math.tan(down/2)/cosine;
+  const wedge:Row[]=[1,.8,.6,.4,.2,0].map(s=>{
+    const z=nose*s+.003*(1-s);
+    return {z,shear:1,half:o.width-slit-.003,low:swung(x0,z0+z)-1.6*gap-.004,lid:.003,top:(x:number,at:number)=>{
+      const h=halfDepth(rib(x),hinge),q=Math.min(h,Math.abs(at-line(x))*cosine);
+      return rib(x)[3]-Math.sqrt(h*h-q*q)+Math.min(seat,.3*h);
+    }};
+  });
+  build(moving,paint[1],wedge,()=>false,[0,wedge.length-1]);
   // The slot, as wide as the front of the turning half. It reaches no further
   // than that half does: forward to where its front crosses the lower skin at
-  // full travel, up the cove to where the flap nose takes over.
-  const reach=o.width+tuck*Math.abs(drift),roofY=-H*Math.cos(down)*.85;
+  // full travel, up the cove to where the wedge ends and the flap nose takes over.
+  const reach=o.width+tuck*Math.abs(drift),roofY=-H*(2*Math.cos(down)-1)*.65;
   let ahead=-H*Math.tan(down)/cosine;
   for(let k=0;k<6;k++)ahead=-(r0[3]-skin(x0,z0+ahead))*Math.tan(down)/cosine;
-  ahead-=.02;
+  // 20 mm to spare, or as much as the wing tank leaves: its rear wall stands
+  // 6 mm ahead of the cove, and the lining of the slot stays behind it.
+  ahead=Math.min(ahead-.006,Math.max(ahead-.02,-(H+gap)/cosine-.001));
   const half=(z:number)=>o.width-.001-.8*lean*Math.min(0,Math.max(-tuck,z));
   for(const skinned of o.skins)openWell(skinned,handed(side,[x0-reach,r0[3]-R,z0-tuck-reach*Math.abs(slope)],
     [x0+reach,r0[3]+roofY+Math.abs(rise)*reach,z0+reach*Math.abs(slope)]),false,undefined,undefined,[
@@ -142,13 +179,14 @@ export function trackFairing(fixed:T.Object3D,moving:T.Object3D,paint:[T.Materia
     (x,_z,y)=>y-rib(Math.abs(x))[3]-roofY]);
   // The cut leaves the wing box open to the slot. Line it: a sloping plate from
   // the lower skin up to the cove, and a cheek on either side.
+  // `z` counts from the hinge line at the same station, as in the cut above.
   const put=(z:number,y:number,t:number):V=>{
     const x=x0+aside(z)+t*(half(z)+.0006),h=rib(x)[3]+y;
-    return [side*x-at[0],h-at[1],z0+z+(x-x0-aside(z))*slope+rise*drift*(h-r0[3])-at[2]];
+    return [side*x-at[0],h-at[1],z0+z+(x-x0)*slope+rise*drift*(h-r0[3])-at[2]];
   };
   const wall=H+gap+.002,top=Math.acos(Math.max(-1,roofY/-wall))+.05,low=Math.acos(Math.min(1,(H-.002)/wall));
   const line2=Array.from({length:7},(_,k)=>lerp(top,low,k/6)).map(a=>[-wall*Math.sin(a)/cosine,-wall*Math.cos(a)] as [number,number]);
-  const foot:[number,number]=[ahead-.006,skin(x0,z0+ahead-.006)-r0[3]-.002];
+  const foot:[number,number]=[ahead-.004,skin(x0,z0+ahead-.004)-r0[3]-.002];
   const heart=new T.Vector3(...put(ahead*.45,-H,0)),pos:number[]=[],uv:number[]=[],idx:number[]=[];
   const plate=(a:V,b:V,c:V)=>{
     const p=new T.Vector3(...a),n=new T.Vector3(...b).sub(p).cross(new T.Vector3(...c).sub(p)),k=pos.length/3;

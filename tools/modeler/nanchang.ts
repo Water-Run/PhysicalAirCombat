@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,color,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
         sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V,boxEnd} from "./geometry";
-import {RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {handed,noseWell,openWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {equipment} from "./aircraft";
 import {prototypeLeg} from "./nanchang_gear";
@@ -268,7 +268,7 @@ export class Nanchang {
       const joint=group(part,k?"aileron":"flap",start);
       joint.userData.axis=new T.Vector3(...point(ribs.at(-1)!,plan.hinge)).sub(new T.Vector3(...start)).normalize().toArray();
       joint.userData.hinge=plan.hinge;
-      foil(joint,mat,clearEnds(ribs),s,{...tongue("J-12",k?"aileron":"flap",plan.hinge),free:[true,true],pivot:start,uvScale:3.596,depthUV:5.2});
+      foil(joint,mat,clearEnds(ribs),s,{...tongue("J-12",k?"aileron":"flap",plan.hinge),free:beside("J-12",k?"aileron":"flap"),pivot:start,uvScale:3.596,depthUV:5.2});
       for(let i=1;i<ribs.length;i++){
         rod(part,p.darkMetal,point(ribs[i-1],plan.hinge),point(ribs[i],plan.hinge),.0085,.0055,10);
       }

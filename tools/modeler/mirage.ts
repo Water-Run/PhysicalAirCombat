@@ -5,7 +5,7 @@
 import * as T from "three";
 import {batch,box,bulb,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,surface,
         station,tau,verticalHinge,ribsBetween,type V,type Rib,type Station} from "./geometry";
-import {RUDDER,socket,tongue,trackFairing} from "./travel";
+import {beside,RUDDER,socket,tongue,trackFairing} from "./travel";
 import {smoothLoft} from "./sections";
 import {backed,openWell,handed,wingBottomY,stationBottomY} from "./bays";
 import type {JetPose,Animate} from "./mechanics";
@@ -303,7 +303,7 @@ export class Mirage{
         const g=group(owner,label,at);
         g.userData.hinge=hinge;g.userData.side=s;
         g.userData.axis=new T.Vector3(b[0]-a[0],s*(b[3]-a[3]),s*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
-        foil(g,paint,clearEnds(list),s,{...uv,free:[true,true],pivot:at,...tongue("Mirage-2000-5",label,hinge)});
+        foil(g,paint,clearEnds(list,undefined,label==="leading edge"&&!inside?.05:0),s,{...uv,free:beside("Mirage-2000-5",label),pivot:at,...tongue("Mirage-2000-5",label,hinge)});
       };
       move("leading edge",inside?rows.slice(2):rows,.115);
       move(inside?"flap":"aileron",inside?rows.slice(1):rows.slice(0,-1),h);

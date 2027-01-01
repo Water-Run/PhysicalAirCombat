@@ -5,7 +5,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
         sectionPoint,smooth,station,surface,verticalHinge,type Rib,type Station,type V,boxEnd} from "./geometry";
-import {RUDDER,socket as hingeBay,tongue} from "./travel";
+import {beside,RUDDER,socket as hingeBay,tongue} from "./travel";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -250,7 +250,7 @@ export class Shenyang {
         s*(lerp(last[1],last[2],hinge)-start[2])).normalize();
       const panel=group(owner,inner?"flap":"aileron",start);
       panel.userData.hinge=hinge;panel.userData.side=s;panel.userData.axis=axis.toArray();
-      foil(panel,color,clearEnds(moving),s,{uvScale:4.672,depthUV:8.5,...tongue("J-8I",inner?"flap":"aileron",hinge),free:[true,true],pivot:start});
+      foil(panel,color,clearEnds(moving),s,{uvScale:4.672,depthUV:8.5,...tongue("J-8I",inner?"flap":"aileron",hinge),free:beside("J-8I",inner?"flap":"aileron"),pivot:start});
       const spars=group(owner,"wing ribs");spars.userData.internals=true;
       for(const q of rows){
         if(q[0]<2.15)continue;

@@ -67,7 +67,8 @@ export function wheelRoofOffset(x:number,z:number,z0:number,rise:number){
 export function wheelRoof(panel:T.Mesh,z0:number,rise:number,aft?:number){
   const {position,normal}=panel.geometry.attributes;
   const offset=(x:number,z:number)=>wheelRoofOffset(x,z,z0,rise)*
-    (aft==null?1:1.-T.MathUtils.smoothstep(z,aft-.081,aft+.045));
+    // The cove of the flap behind the bay keeps its shape.
+    (aft==null?1:1.-T.MathUtils.smoothstep(z,aft-.136,aft-.012));
   for(let i=0;i<position.count;++i){
     const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
     const dy=offset(x,z);
@@ -404,8 +405,9 @@ export function wingBayRoof(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material,
 
 /** Front, rear and outboard walls of the same bay. Their height is measured
  *  on the finished skin 6 mm outside the opening. No wall is built where
- *  there is no lower skin to carry it. */
-export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material){
+ *  there is no lower skin to carry it. `behind` is the distance of the rear
+ *  wall from the opening, less where a flap nose turns right behind it. */
+export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material,behind=.006){
   const [lo,hi]=cut,out=.006,left=Math.abs(lo[0])>Math.abs(hi[0]);
   skin.updateMatrix();
   const geo=skin.geometry.index?skin.geometry.toNonIndexed():skin.geometry.clone();
@@ -426,7 +428,7 @@ export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material
   };
   const wall=group(parent,"bay lining");
   const inboard=left?hi[0]:lo[0],outboard=left?lo[0]-out:hi[0]+out;
-  const front=lo[2]-out,rear=hi[2]+out;
+  const front=lo[2]-out,rear=hi[2]+behind;
   for(const [a,b,inward] of [[[inboard,front],[outboard,front],[0,1]],[[outboard,front],[outboard,rear],[left?1:-1,0]],
       [[outboard,rear],[inboard,rear],[0,-1]]] as [number[],number[],number[]][]){
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.04);

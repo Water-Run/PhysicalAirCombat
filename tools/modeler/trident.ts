@@ -7,7 +7,7 @@ import shape from "../../data/shells/Trident-1E.json";
 import landing from "../../data/gear/Trident-1E.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,rod,
   station,vec,type Rib,type Station,type V} from "./geometry";
-import {socket,tongue,trackFairing} from "./travel";
+import {beside,socket,tongue,trackFairing} from "./travel";
 import {smoothLoft} from "./sections";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {glaze,type Window} from "./glazing";
@@ -159,7 +159,7 @@ export class Trident {
       for(const [j,ribs] of halves.entries()){
         const section=this.parts[3+i+2*j];
         const surface=(owner:T.Group,joints:Parameters<typeof foil>[4],strip=ribs)=>{
-          const panel=foil(owner,p.wing[i],strip,side,{...joints,free:[owner!==section,owner!==section],chordUV:true,uvScale:14.48});
+          const panel=foil(owner,p.wing[i],strip,side,{...joints,free:owner===section?undefined:beside("Trident-1E",owner.name),chordUV:true,uvScale:14.48});
           if(owner===section)skins.push(panel);
           if(joints?.frontJoint&&joints.rearJoint){
             // Recess the top sheet under the deployable lift dumpers, and
@@ -212,7 +212,8 @@ export class Trident {
         // The carrier housing remains under the fixed spar. Its aft
         // fairing shares the flap's angular and beam displacement.
         const hinge=spec.plan.hinge,z=lerp(rib[1],rib[2],hinge);
-        const radius=side*(rib[0]-.054);
+        // The last one stays clear of the flap's outer end.
+        const radius=side*Math.min(rib[0]-.054,plan[cut][0]-.118);
         const y=rib[3]-.318*rib[4]-.049;
         const at:V=[radius,y,z],fore=group(parent,"track head",at),drive=group(parent,"flap",at);
         drive.userData.hinge=hinge;drive.userData.side=side;

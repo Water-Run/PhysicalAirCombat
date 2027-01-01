@@ -8,7 +8,7 @@ import shell from "../../data/shells/J-10A.json";
 import gear from "../../data/gear/J-10A.json";
 import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
   station,verticalHinge,type Rib,type Station,type V,ribsBetween} from "./geometry";
-import {RUDDER,socket,tongue} from "./travel";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottomY,wingBottomY,type PanelRow} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -446,7 +446,7 @@ export class Firebird {
           panel.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),
             side*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
           foil(panel,material,clearEnds(strip),side,{pivot:at,
-            ...tongue("J-10A",label,hinge),free:[true,true],uvScale:4.875,chordUV:true});
+            ...tongue("J-10A",label,hinge),free:beside("J-10A",label),uvScale:4.875,chordUV:true});
         };
         mov("leading edge",slat);
         mov(part===inner?"flap":"aileron",wing.hinge);

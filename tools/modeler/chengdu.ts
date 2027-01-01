@@ -9,7 +9,7 @@ import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottom
 import {strutBay,legFairing,type Plan} from "./skew_bay";
 import {batch,box,bulb,canvas,texture,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V,ribsBetween,boxEnd} from "./geometry";
-import {RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {Paints} from "./livery";
 import {alongSill,j7Glazing} from "./chengdu_glass";
 import {smoothLoft} from "./sections";
@@ -82,7 +82,7 @@ function inLane(side:number,at:V,margin:number){
   });
 }
 /** Lined pocket between the intake duct and the side skin. */
-function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
+function wheelPocket(parent:T.Group,p:Paints<any>,side:number,skin:T.Mesh){
   const g=group(parent,"main wheel pocket"),n=22;
   const flank=(y:number,z:number)=>{
     const [,w,lo,hi,,k=1]=station(ribs,z),c=Math.min(1,Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5));
@@ -93,7 +93,9 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
     for(let i=0;i<=n;i++){const y=lerp(top,-.018,i/n);out.push([flank(y,z)-.012,y]);}
     return out;
   };
-  const steps=16,z=(j:number)=>lerp(BAY.front+.002,BAY.rear-.002,j/steps);
+  // The end walls stand behind the edge of the opening, or a slanting view
+  // finds the gap between them and the skin.
+  const steps=16,z=(j:number)=>lerp(BAY.front-.006,BAY.rear+.006,j/steps);
   for(let j=0;j<steps;j++){
     const a=ring(z(j)),b=ring(z(j+1));
     for(let i=0;i+1<a.length;i++){
@@ -107,8 +109,12 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
   }
   for(const end of [0,steps]){
     const at=z(end),rim=ring(at);
-    for(let i=0;i<=12;i++){
-      const x=lerp(.655,BAY.hinge+.004,i/12);rim.push([x,j7SkinY(x,at)+.010]);
+    // The barrel is made of flat facets, up to 6 mm off the smooth section, so
+    // the edge follows the skin itself.
+    for(let i=0;i<=26;i++){
+      const x=lerp(.655,BAY.hinge+.004,i/26);
+      const hit=new T.Raycaster(new T.Vector3(side*x,-1,at),new T.Vector3(0,1,0)).intersectObject(skin)[0];
+      rim.push([x,(hit?hit.point.y:j7SkinY(x,at))+.003]);
     }
     rim.push(rim[0]);
     // Concentric rows, so that the baked occlusion follows the open side.
@@ -120,7 +126,9 @@ function wheelPocket(parent:T.Group,p:Paints<any>,side:number){
       idx.push(...(ahead?[d,a,b,d,b,c]:[d,b,a,d,c,b]));
     });
     mesh(g,surface(xyz,uv,idx),p.strut);
-    line(g,p.frame,rim.map(([x,y])=>[side*(x+(x<.5?.006:-.006)),y,at+(end?-.003:.003)] as V),.003,6);
+    // The skin rises by .7 across the lower edge, so the inner points, which move
+    // outboard, need more height to stay clear of it.
+    line(g,p.frame,rim.map(([x,y])=>[side*(x+(x<.5?.006:-.006)),y+(y<-.05?x<.5?.009:.004:0),at+(end?-.003:.003)] as V),.003,6);
   }
   for(const u of [.3,.7]){
     const at=lerp(BAY.front,BAY.rear,u);
@@ -310,7 +318,7 @@ export class Chengdu {
     for(const side of [-1,1])openWell(midSkin,handed(side,[BAY.hinge-.010,-.72,BAY.front],[BAY.lip,-.022,BAY.rear]));
     // Inside the wing root the foot of the folded strut passes the side skin.
     for(const side of [-1,1])openWell(midSkin,handed(side,[.60,-.05,FOOT[0]],[BAY.lip,FOOT[2],FOOT[1]]));
-    for(const side of [-1,1])wheelPocket(center,p,side);
+    for(const side of [-1,1])wheelPocket(center,p,side,midSkin);
     // Barrel laps are flush and live in the finish map. A tube at a row
     // of skin vertices occludes the entire neighbouring strip in the bake.
     // Raised dorsal spine running from the rear-hinged canopy to the fin root,
@@ -548,7 +556,7 @@ export class Chengdu {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,clearEnds(slice),side,{...tongue("J-7G",label,fh),free:[true,true],pivot:at,uvScale:4.165});
+          foil(g,mat,clearEnds(slice,undefined,j?.021:0),side,{...tongue("J-7G",label,fh),free:beside("J-7G",label),pivot:at,uvScale:4.165});
         };
         const skin=foil(carrier,mat,all,side,{...socket("J-7G","leading edge",.140),
           ...socket("J-7G",j?"aileron":"flap",hinge),uvScale:4.165});

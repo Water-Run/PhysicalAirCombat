@@ -6,7 +6,7 @@ import fleet from "../../data/fleet.json";
 import kit from "../../data/installations.json";
 import {batch,box,bulb,clamp,deg,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,
   smooth,station,tau,vec,verticalHinge,type Rib,type Station,type V,halfDepth,ribsBetween,slotGap} from "./geometry";
-import {RUDDER,socket,tongue} from "./travel";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
 import {backed,openWell} from "./bays";
 import type {Animate,JetPose} from "./mechanics";
@@ -61,8 +61,11 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
     moving.userData.hinge=hinge;moving.userData.side=s;moving.userData.axis=axis.toArray();
     moving.userData.bearing=vec(endPin).sub(vec(pin)).toArray();
     free[0][0]+=.006;free.at(-1)![0]-=.006;
-    foil(moving,material,free,s,{...uv,...tongue("Su-15TM",inside?"flap":"aileron",hinge),free:[true,true],pivot:pin});
-    rod(side,p.steel,pin,endPin,inside?.017:.013,inside?.012:.009,16);
+    foil(moving,material,free,s,{...uv,...tongue("Su-15TM",inside?"flap":"aileron",hinge),free:beside("Su-15TM",inside?"flap":"aileron"),pivot:pin});
+    // One length of pin to each bay: the hinge line bends with the ribs.
+    const line=(inside?rows.slice(end):rows.slice(0,end+1)).map(bearing),wide=inside?[.017,.012]:[.013,.009];
+    for(let k=1;k<line.length;k++)rod(side,p.steel,line[k-1],line[k],
+      lerp(wide[0],wide[1],(k-1)/(line.length-1)),lerp(wide[0],wide[1],k/(line.length-1)),16);
     for(let i=0;i<3;i++){
       const a=vec(pin).lerp(vec(endPin),.147+i*.353);
       // The hinge line bends with the ribs.
@@ -70,7 +73,8 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
       a.set(a.x,r[3],lerp(r[1],r[2],hinge));
       const b=a.clone().addScaledVector(axis,.037*s);
       const radius=.55*halfDepth(r,hinge);
-      rod(side,p.steel,a.toArray(),b.toArray(),radius,radius,14);
+      // The lugs are bolted to the panel and turn on the pin with it.
+      rod(moving,p.steel,a.sub(vec(pin)).toArray(),b.sub(vec(pin)).toArray(),radius,radius,14);
     }
     if(inside){
       // Continuous supply manifold alongside a row of narrow slots. They lie

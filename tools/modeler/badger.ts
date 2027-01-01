@@ -9,7 +9,7 @@ import shape from "../../data/shells/H-6N.json";
 import gear from "../../data/gear/H-6N.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,ring,rod,station,
   type Rib,type Station,type V} from "./geometry";
-import {socket,tongue,trackFairing} from "./travel";
+import {beside,besidePod,socket,tongue,trackFairing} from "./travel";
 import {stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import {glaze,type Window} from "./glazing";
@@ -214,7 +214,7 @@ export class Badger{
       const sheet=(root:T.Group,a:number,b:number,joints:Parameters<typeof foil>[4],tag="")=>{
         const support=tag?group(root,tag):root;
         if(tag){support.userData.hinge=hinge;support.userData.side=side;}
-        const part=foil(support,p.wing[n],strip(a,b),side,{...joints,free:[!!tag,!!tag],uvScale:end,chordUV:true});
+        const part=foil(support,p.wing[n],strip(a,b),side,{...joints,free:tag?joints?.free??beside("H-6N",tag):undefined,uvScale:end,chordUV:true});
         if(!tag)skins.push(part);
         if(root===inner&&!tag)aperture(part,leg,-1.991,.072);
         if(a===split||b===split)continuousSeam(part,side);
@@ -226,9 +226,10 @@ export class Badger{
       }
       const aft=tongue("H-6N","flap",hinge);
       sheet(inner,3.013,plan.flap_start_m-.007,aft);
-      sheet(inner,plan.flap_start_m+.007,startGap-.011,aft,"flap");
+      const near=(edge:number)=>besidePod(pod,spec.contact_m[3],edge);
+      sheet(inner,plan.flap_start_m+.007,startGap-.011,{...aft,free:[true,near(startGap-.011)]},"flap");
       sheet(inner,startGap,stopGap,aft);
-      sheet(inner,stopGap+.011,split,aft,"flap");
+      sheet(inner,stopGap+.011,split,{...aft,free:[near(stopGap+.011),beside("H-6N","flap")[1]]},"flap");
       sheet(outer,split,end,tongue("H-6N","aileron",hinge),"aileron");
       const nacelle=group(inner,"wheel fairing",[side*spec.contact_m[3],0,0]);
       wingBearing(nacelle,leg);

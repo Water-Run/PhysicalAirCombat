@@ -6,7 +6,7 @@ import landing from "../../data/gear/Tu-154.json";
 import fleet from "../../data/fleet.json";
 import {batch,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
   station,vec,type Face,type Rib,type Station,type V} from "./geometry";
-import {socket,tongue,trackFairing} from "./travel";
+import {beside,besidePod,socket,tongue,trackFairing} from "./travel";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {glaze,type Window} from "./glazing";
 import {smoothLoft} from "./sections";
@@ -147,7 +147,7 @@ export class Tupolev {
   private wings(){
     const p=this.p,root=wing[0][0],divide=wing[plan.division][0],span=spec.span_m*.5;
     const [low,high]=plan.flap_gap_m;
-    const le=.115,te=plan.hinge;
+    const le=.115,te=plan.hinge,near=(edge:number)=>besidePod(pod,spec.contact_m[3],edge);
     for(const [index,side] of [-1,1].entries()){
       const inner=this.parts[3+index],outer=this.parts[5+index];
       const skins:T.Mesh[]=[];
@@ -155,7 +155,7 @@ export class Tupolev {
         const add=(lo:number,hi:number,joints:Parameters<typeof foil>[4],label="",hinge=0.)=>{
           const carrier=label?group(parent,label):parent;
           if(label){carrier.userData.hinge=hinge;carrier.userData.side=side;}
-          const sheet=foil(carrier,p.wing[index],strip(lo,hi),side,{...joints,free:[!!label,!!label],uvScale:span,chordUV:true});
+          const sheet=foil(carrier,p.wing[index],strip(lo,hi),side,{...joints,free:label?joints?.free??beside("Tu-154",label):undefined,uvScale:span,chordUV:true});
           if(parent===inner&&!label){well(sheet,1+index,true);skins.push(sheet);}
         };
         const fore=tongue("Tu-154","leading edge",le),aft=tongue("Tu-154",parent===inner?"flap":"aileron",te);
@@ -164,9 +164,9 @@ export class Tupolev {
           add(a,plan.slat_start_m-.008,fore);
           add(plan.slat_start_m+.008,b,fore,"leading edge",le);
           add(a,plan.flap_start_m-.008,aft);
-          add(plan.flap_start_m+.008,low-.009,aft,"flap",te);
+          add(plan.flap_start_m+.008,low-.009,{...aft,free:[true,near(low-.009)]},"flap",te);
           add(low,high,aft);
-          add(high+.009,b,aft,"flap",te);
+          add(high+.009,b,{...aft,free:[near(high+.009),beside("Tu-154","flap")[1]]},"flap",te);
         }else{
           add(a,b,fore,"leading edge",le);
           add(a,b,aft,"aileron",te);
@@ -198,7 +198,10 @@ export class Tupolev {
       tip.userData.followsWing=true;
       const nav=bulb(tip,index?p.starboard:p.port,[0,0,.063],[.034,.059,.166]);
       nav.userData.live=true;
-      const cone=group(inner,"wing landing lamps",[side*2.702,-.886,-4.633]);
+      // The lamp sits in the fixed root of the leading edge. The slats begin
+      // outboard of it (RA-85684, from the right front; stations fitted to
+      // the wheelbase and track in the same picture).
+      const cone=group(inner,"wing landing lamps",[side*2.0,-.84,-5.125]);
       cone.userData.followsWing=true;
       bulb(cone,p.glass,[0,0,0],[.196,.138,.161]);
       ring(cone,p.bare,[0,0,-.116],.093,.013,24);

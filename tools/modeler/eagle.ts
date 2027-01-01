@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,clearEnds,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,type Paint,
         sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station,boxEnd,ribsBetween} from "./geometry";
-import {RUDDER,socket,tongue} from "./travel";
+import {beside,besidePod,RUDDER,socket,tongue} from "./travel";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
 import {ductClearance} from "./fuel_bay_structure";
@@ -61,6 +61,18 @@ function fairCollar(m:T.Mesh,end:number,steps=56){
   m.geometry.computeVertexNormals();
 }
 
+// The shoulder over intake and engine. It runs on aft as the tail boom, beside
+// the inner end of the flap.
+function shoulder(s:number):Station[]{
+  return [
+    [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
+    [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
+    [-2.467,.455,.221,.582,s*1.508,.612],
+    [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
+    [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
+    [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
+    [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
+}
 function nacelle(side:number):Station[]{
   const [z,x,y]=spec.engines[side<0?0:1].point;
   const stations=[...shape.fan,...shape.fanTail] as Station[];
@@ -349,14 +361,7 @@ export class Eagle {
     rod(fan,p.frame,[0,0,.042],[0,0,-.192],r*.306,r*.105,32);
     // Split intake shoulder, service vents and recessed outer cheek.
     const tower=this.parts[3+i];
-    const strake:Station[]=[
-      [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
-      [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
-      [-2.467,.455,.221,.582,s*1.508,.612],
-      [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
-      [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
-      [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
-      [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
+    const strake=shoulder(s);
     const bearing=strake.findIndex(r=>r[0]===2.785);
     loft(tower,p.shoulder,smoothLoft(strake.slice(0,bearing+1),4),32);
     loft(this.parts[2],p.plain,smoothLoft(strake.slice(bearing),4),32);
@@ -427,7 +432,7 @@ export class Eagle {
       const hinge=group(owner,j?"aileron":"flap",at(blade[0],plan.hinge));
       hinge.userData.hinge=plan.hinge;
       hinge.userData.axis=new T.Vector3(...at(blade.at(-1)!,plan.hinge)).sub(hinge.position).normalize().toArray();
-      foil(hinge,mat,clearEnds(blade),s,{...tongue("F-15C",j?"aileron":"flap",plan.hinge),free:[true,true],pivot:at(blade[0],plan.hinge),uvScale:span});
+      foil(hinge,mat,clearEnds(blade),s,{...tongue("F-15C",j?"aileron":"flap",plan.hinge),free:j?beside("F-15C","aileron"):[besidePod(smoothLoft(shoulder(s),4),0,blade[0][0]),beside("F-15C","flap")[1]],pivot:at(blade[0],plan.hinge),uvScale:span});
       if(j)foil(owner,mat,strip.slice(stop),s,{...tongue("F-15C","aileron",plan.hinge),uvScale:span});
       for(let m=0;m<blade.length-1;++m){
         const q=at(blade[m],plan.hinge);

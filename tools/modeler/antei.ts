@@ -4,7 +4,7 @@
 import * as T from "three";
 import shape from "../../data/shells/An-22.json";
 import fleet from "../../data/fleet.json";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,ring,rod,sectionPoint,
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,sectionPoint,
   station,tau,vec,type Rib,type Station,type V,cove,halfDepth,roundNose} from "./geometry";
 import {RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
@@ -122,6 +122,8 @@ function fuselage(parts:T.Group[],p:AnteiFinish){
   return [front,centre];
 }
 
+const RAILS=[3.472,6.102,8.688,10.62,12.198,15.238,18.741,21.442];
+
 function mainplane(parts:T.Group[],p:AnteiFinish){
   const h=plan.hinge,q=plan.double_slot;
   for(const [i,s] of [-1,1].entries()){
@@ -143,8 +145,12 @@ function mainplane(parts:T.Group[],p:AnteiFinish){
       for(const [element,u,v] of [[1,h,q.split-.0012],[2,q.split+.0012,1]]){
         const moving=group(inner,"flap");
         moving.userData.hinge=h;moving.userData.side=s;moving.userData.slot=element;
-        const leaf=section(moving,a,b,element===1?{...aft,rear:v}:{front:u});
-        if(element===1)continue;
+        if(element===1){
+          const cuts=[a,...RAILS.filter(x=>x>a&&x<b).flatMap(x=>[x-.034,x+.034]),b];
+          for(let k=0;k<cuts.length;k+=2)section(moving,cuts[k],cuts[k+1],{...aft,rear:v});
+          continue;
+        }
+        const leaf=section(moving,a,b,{front:u});
         const {position}=leaf.geometry.attributes;
         for(let k=0;k<position.count;k++){
           const r=ribAt(ribs,Math.abs(position.getX(k)));
@@ -166,14 +172,26 @@ function mainplane(parts:T.Group[],p:AnteiFinish){
       }
     }
     section(tip,plan.aileron_end_m+.008,end,tongue("An-22","aileron",h));
-    for(const x of [3.472,6.102,8.688,10.318,12.198,15.238,18.741,21.442]){
-      const r=ribAt(ribs,x),z=lerp(r[1],r[2],h);
-      const y=wingBottomY(ribs,x,z)??r[3]-.146;
-      const track=group(inner,"flap rail",[s*x,y-.021,z-.224]);
-      track.userData.followsWing=true;track.userData.side=s;
-      loft(track,p.bare,smoothLoft([[-.817,.027,-.014,.163],[-.393,.107,-.118,.165],[0,.122,-.147,.129],
-        [.213,.099,-.121,.027],[.364,.018,-.061,-.028]],3),18);
-      rod(track,p.steel,[0,-.092,.008],[0,-.104,.372],.027,.023,12);
+    // The flaps run on rails inside the slot. Nothing hangs below the closed
+    // wing (UR-09307 with the flaps down, from the left front). A plate fixed to
+    // the wing and an arm of the main flap pass side by side through a gap in
+    // the vane. Number and width are fitted.
+    for(const x of RAILS){
+      const r=ribAt(ribs,x),chord=r[2]-r[1],z=lerp(r[1],r[2],h),H=halfDepth(r,h);
+      const plate=(owner:T.Object3D,at:number,paint:T.Material,outline:[number,number][])=>{
+        const shape=new T.Shape(outline.map(([a,y])=>new T.Vector2(a,y)));
+        const body=new T.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:false});
+        // Shape x runs aft, shape y up, the thickness across the wing.
+        body.applyMatrix4(new T.Matrix4().makeBasis(vec([0,0,1]),vec([0,1,0]),vec([-1,0,0])));
+        body.translate(s*(x+at)+.009,r[3],z);
+        mesh(owner,body,paint);
+      };
+      const rail=group(inner,"flap rail");rail.userData.followsWing=true;rail.userData.side=s;
+      const fore=-.95*H,back=(q.split-h)*chord-.02;
+      plate(rail,-.014,p.steel,[[fore,-.28*H],[fore,.45*H],[.3*back,.5*H],[back,.3*H],[back,-.1*H],[.3*back,-.3*H]]);
+      const arm=group(inner,"flap");
+      arm.userData.hinge=h;arm.userData.side=s;arm.userData.slot=2;
+      plate(arm,.014,p.bare,[[-.7*H,-.2*H],[-.7*H,.2*H],[back+.06,.3*H],[back+.06,-.3*H]]);
     }
     const light=group(tip,"lamp",[s*32.145,1.91,1.771]);
     light.userData.followsWing=true;light.userData.side=s;

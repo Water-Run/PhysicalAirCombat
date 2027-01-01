@@ -11,7 +11,7 @@ import {wiper} from "./wipers";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,clearEnds,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V,ribsBetween} from "./geometry";
-import {RUDDER,socket,tongue,trackFairing} from "./travel";
+import {beside,RUDDER,socket,tongue,trackFairing} from "./travel";
 import {Paints,wingletPaint,nacellePaint} from "./livery";
 import {equipment} from "./aircraft";
 import {glaze,type Window} from "./glazing";
@@ -738,7 +738,7 @@ export class Boeing {
           const at:V=[side*a[0],a[3],lerp(a[1],a[2],fh)],g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,clearEnds(strip),side,{...tongue("B737-800",label,fh),free:[true,true],pivot:at,uvScale:17.9,chordUV:true});
+          foil(g,mat,clearEnds(strip),side,{...tongue("B737-800",label,fh),free:beside("B737-800",label),pivot:at,uvScale:17.9,chordUV:true});
         };
         const wheel=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
         // The outer flap runs on to just past the last track fairing. Aileron

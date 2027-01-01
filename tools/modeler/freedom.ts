@@ -6,7 +6,7 @@ import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V,boxEnd,ribsBetween} from "./geometry";
-import {RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
@@ -283,14 +283,14 @@ export class Freedom {
       const panel=(label:string,f:number)=>{
         // The flap starts at the body side, the leading edge where the root
         // extension meets the wing. The stubs inboard stay with the wing.
-        const from=label==="leading edge"?1.135:.70;
+        const from=label==="leading edge"?1.135:.708;
         const strip=j?rows:ribsBetween(rows,from),begin=strip[0];
         const at:V=[side*begin[0],begin[3],lerp(begin[1],begin[2],f)],g=group(carrier,label,at);
         // No blade enters the inlet: the leading edge stops at the nacelle.
         if(!j)foil(carrier,mat,ribsBetween(rows,rows[label==="leading edge"?1:0][0],from),side,{...tongue("F-5A",label,f),uvScale:4.046});
         g.userData.hinge=f;
         g.userData.axis=new T.Vector3(last[0]-begin[0],0.,side*(lerp(last[1],last[2],f)-at[2])).normalize().toArray();
-        foil(g,mat,clearEnds(strip),side,{...tongue("F-5A",label,f),free:[true,true],pivot:at,uvScale:4.046});
+        foil(g,mat,clearEnds(strip,undefined,j?.026:0),side,{...tongue("F-5A",label,f),free:beside("F-5A",label),pivot:at,uvScale:4.046});
       };
       const skin=foil(carrier,mat,rows,side,{...socket("F-5A","leading edge",.15),
         ...socket("F-5A",j?"aileron":"flap",hinge),uvScale:4.046,
@@ -300,7 +300,7 @@ export class Freedom {
         openWell(skin,handed(side,[.48,-.39,.29],[.491,-.132,1.16]));
         wheelRoof(skin,.748,.063,freedomBayEnd);
         wingBayRoof(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
-        wingBayWalls(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
+        wingBayWalls(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut,.002);
       }
       panel("leading edge",.15);
       panel(j?"aileron":"flap",hinge);

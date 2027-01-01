@@ -5,7 +5,7 @@ import {backed} from "./bays";
 import * as T from "three";
 import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,
         station,surface,tau,verticalHinge,type V,type Rib,type Station,boxEnd} from "./geometry";
-import {RUDDER,socket,tongue} from "./travel";
+import {beside,RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
 import {glaze} from "./glazing";
 import {axialCore,jetPipe} from "./axial";
@@ -336,7 +336,7 @@ export class Lightning {
       start.userData.hinge=hinge;start.userData.side=s;
       const axis=new T.Vector3(last[0]-first[0],s*(last[3]-first[3]),s*(edge(last)-edge(first))).normalize();
       start.userData.axis=axis.toArray();
-      foil(start,coat,clearEnds(moving),s,{...uv,free:[true,true],pivot:pin,...tongue("Lightning-F6",outer?"aileron":"flap",hinge)});
+      foil(start,coat,clearEnds(moving),s,{...uv,free:beside("Lightning-F6",outer?"aileron":"flap"),pivot:pin,...tongue("Lightning-F6",outer?"aileron":"flap",hinge)});
       const spar=group(owner,"wing ribs");spar.userData.internals=true;
       for(const q of strip){
         if(q[0]>5.28||(q[0]>1.65&&q[0]<3.81))continue;

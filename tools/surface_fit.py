@@ -21,6 +21,11 @@ against the fixed skins, spars and webs nearby:
   bite    deepest overlap of the two outlines, neutral and over the whole
           travel, mm, and the fixed part that causes it
 
+The five stations miss a track fairing, and the ends of a panel lean aside when
+it turns about a swept hinge. So the panels that the wing shader turns are also
+posed vertex by vertex with its formula, at five angles, and cut every 40 mm:
+against the structure and against the panels beside them.
+
 --check fails when a surface of a listed type overlaps its structure by more
 than 2 mm or leaves a straight sight line wider than 3 mm. The list holds the
 known exceptions with their figures and the part that causes them. A type that
@@ -182,9 +187,29 @@ def inside(segments,points):
     return votes[0]&votes[1]
 
 
-def bite(fixed,owner,moving,shaft):
+def to_mesh(points,tri):
+    """Distance of each point from the nearest triangle."""
+    a=tri[:,0];ab=tri[:,1]-a;ac=tri[:,2]-a
+    n=np.cross(ab,ac);size=np.maximum((n*n).sum(1),1e-18)
+    out=np.full(len(points),np.inf)
+    for k,p in enumerate(points):
+        ap=p-a
+        v=(np.cross(ap,ac)*n).sum(1)/size;w=(np.cross(ab,ap)*n).sum(1)/size
+        on=(v>=0)&(w>=0)&(v+w<=1)
+        flat=np.where(on,np.abs((ap*n).sum(1))/np.sqrt(size),np.inf)
+        best=flat.min()
+        for start,edge in ((a,ab),(a,ac),(tri[:,1],tri[:,2]-tri[:,1])):
+            s=np.clip(((p-start)*edge).sum(1)/np.maximum((edge*edge).sum(1),1e-18),0,1)
+            best=min(best,float(np.linalg.norm(p-start-edge*s[:,None],axis=1).min()))
+        out[k]=best
+    return out
+
+
+def bite(fixed,owner,moving,shaft,mesh=None):
     """How far fixed material reaches into the moving outline, and the node
-    that does. The hinge pin itself, within `shaft` of the axis, belongs there."""
+    that does. The hinge pin itself, within `shaft` of the axis, belongs there.
+    With `mesh`, a pair (place() of section points, triangles), the depth is that
+    under the nearest face of the body, its end faces included."""
     if not len(fixed) or not len(moving):return 0.,-1
     keep=np.linalg.norm(fixed,axis=2).max(1)>shaft
     near,owner=fixed[keep],owner[keep]
@@ -203,6 +228,10 @@ def bite(fixed,owner,moving,shaft):
     a=moving[:,0];d=moving[:,1]-a;n=np.maximum((d**2).sum(1),1e-12)
     w=np.clip(((points[:,None]-a)*d).sum(-1)/n,0,1)
     gap=np.linalg.norm(points[:,None]-(a+w[...,None]*d),axis=-1).min(1)
+    if mesh and len(mesh[1]) and gap.max()>.002:
+        # Only points that could still be the deepest need the long way.
+        deep=np.argsort(-gap)[:120];gap[np.argsort(-gap)[120:]]=0.
+        gap[deep]=np.minimum(gap[deep],to_mesh(mesh[0](points[deep]),mesh[1]))
     return float(gap.max()),int(owner[gap.argmax()])
 
 
@@ -315,6 +344,97 @@ def measure(key,plan,limits):
     return rows
 
 
+def posed(tri,plan,hinge,angle,track=(1.,0.)):
+    """carry() of native/shaders/skin.gdshader on the unbent wing. Positive
+    lowers the trailing edge."""
+    p=tri.reshape(-1,3);x=np.abs(p[:,0]);side=np.sign(p[:,0])
+    rows=np.asarray(plan["ribs"],float)[:,:4]
+    x=np.clip(x,rows[0,0],rows[-1,0])
+    r=np.clip(np.searchsorted(rows[:,0],x),1,len(rows)-1);q,s=rows[r-1],rows[r]
+    slope=(s[:,1:]-q[:,1:])/np.maximum(1e-4,(s[:,0]-q[:,0]))[:,None]
+    rib=q[:,1:]+slope*(x-q[:,0])[:,None]
+    chord=np.maximum(.005,rib[:,1]-rib[:,0])
+    pivot=np.stack([p[:,0],rib[:,2],rib[:,0]+hinge*chord],1)
+    axis=np.stack([np.ones(len(p)),side*slope[:,2],side*(slope[:,0]+hinge*(slope[:,1]-slope[:,0]))],1)
+    axis/=np.linalg.norm(axis,axis=1,keepdims=True)
+    arm=p-pivot;c,w=math.cos(angle*track[0]),math.sin(angle*track[0])
+    out=pivot+arm*c+np.cross(axis,arm)*w+axis*(axis*arm).sum(1,keepdims=True)*(1-c)
+    out[:,2]+=math.sin(angle)*chord*track[1]
+    return out.reshape(tri.shape)
+
+
+PITCH=.04
+
+
+def sweep(key,plan,limits):
+    """Deepest overlap of every panel that the wing shader turns, and its cause."""
+    nodes,movers,solid,fixed,owner=load(key)
+    path=lambda i:" < ".join(n for n in chain(nodes,i)[:2] if n) if i>=0 else ""
+    mine={i:k for i,k in movers.items() if i in solid and "hinge" in nodes[i]["props"]}
+    low,high=fixed[...,0].min(1),fixed[...,0].max(1)
+    reach={i:(float(solid[i][...,0].min()),float(solid[i][...,0].max())) for i in mine}
+    def track(i):
+        slot=plan.get("double_slot")
+        if not slot or mine[i]!="flap":return 1.,0.
+        return (slot["vane_ratio"],slot["vane_track"]) if nodes[i]["props"].get("slot")==1 else (1.,slot["main_track"])
+    def pose(i,angle):
+        return posed(solid[i],plan,nodes[i]["props"]["hinge"],math.radians(-angle if mine[i]=="slat" else angle),track(i))
+    steps={i:sorted({0.}|{a*s for a in angles(limits.get(key,{}),k) for s in (.25,.5,.75,1.)}) for i,k in mine.items()}
+    poses={i:{a:pose(i,a) for a in steps[i]} for i in mine}
+    rows=[]
+    for i,kind in mine.items():
+        side=1. if sum(reach[i])>0 else -1.
+        spot=lambda x:rib_point(plan["ribs"],x,nodes[i]["props"]["hinge"],side)
+        a,b=sorted(abs(v) for v in reach[i])
+        near=[j for j in mine if j!=i and reach[j][0]<reach[i][1]+.5 and reach[j][1]>reach[i][0]-.5]
+        def frame(x):
+            axis=(spot(x+.02)-spot(x-.02))*side;axis/=np.linalg.norm(axis)
+            aft=np.array([0.,0.,1.]);aft-=axis*(aft@axis);aft/=np.linalg.norm(aft)
+            v=np.cross(aft,axis)
+            return axis,aft,-v if v[1]<0 else v,spot(x)
+        first,last=plan["ribs"][0][0]+.021,plan["ribs"][-1][0]-.021
+        best={};rest={}
+        # The turning half of a track fairing or a flap arm is bolted to its flap
+        # and goes round with it: only what the turn adds counts. Some are thin.
+        for j in near:
+            c,d=sorted(abs(v) for v in reach[j])
+            if mine[j]!=kind or min(b-a,d-c)>1.:continue
+            for x in np.arange(max(first,a-.1,c-.1),min(last,b+.1,d+.1),.012):
+                axis,aft,v,place=frame(x)
+                moving,line=(cut(poses[k][0.],place,axis,aft,v)[0] for k in (i,j))
+                if len(moving)>2 and len(line):
+                    body=(lambda q:place+q[:,:1]*aft+q[:,1:]*v,solid[i][(solid[i][...,0].min(1)<side*x+.3)&(solid[i][...,0].max(1)>side*x-.3)])
+                    rest[j]=max(rest.get(j,0.),bite(line,np.full(len(line),j),moving,.02,body)[0])
+        # A plane square to a swept hinge leaves the panel well past its ends.
+        for x in np.arange(max(first,a-.4),min(last,b+.4),PITCH):
+            axis,aft,v,place=frame(x)
+            keep=(low<side*x+AROUND)&(high>side*x-AROUND)
+            base,hit=cut(fixed[keep],place,axis,aft,v);base,who=crop(base,owner[keep][hit],AROUND)
+            others={}
+            for angle,tri in poses[i].items():
+                moving,_=cut(tri,place,axis,aft,v)
+                if len(moving)<3:continue
+                close=tri[(tri[...,0].min(1)<side*x+.3)&(tri[...,0].max(1)>side*x-.3)]
+                body=(lambda q:place+q[:,:1]*aft+q[:,1:]*v,close)
+                trials=[(base,who)]
+                for j in near:
+                    for other in ([angle] if mine[j]==kind else [0.,min(steps[j]),max(steps[j])]):
+                        if other not in poses[j]:continue
+                        if (j,other) not in others:others[j,other]=cut(poses[j][other],place,axis,aft,v)[0]
+                        line=others[j,other]
+                        if len(line):trials.append((line,np.full(len(line),j)))
+                for lines,names in trials:
+                    deep,at=bite(lines,names,moving,.02,body)
+                    if at in mine and mine[at]==kind and not angle:rest[at]=max(deep,rest.get(at,0.))
+                    if deep>best.get(at,(0.,))[0]:best[at]=(deep,x,angle)
+        name="flap fairing" if kind=="flap" and b-a<1. and any(
+            nodes[j]["name"]=="flap" and nodes[j]["part"]==nodes[i]["part"] and reach[j][1]-reach[j][0]>1. for j in mine) else nodes[i]["name"]
+        for at,(deep,x,angle) in best.items():
+            deep=max(0.,deep-rest.get(at,0.))
+            rows.append(dict(type=key,surface=name,node=i,x=side*x,angle=angle,bite=deep*1000,by=path(at)))
+    return rows
+
+
 def table(rows):
     groups={}
     for r in rows:groups.setdefault((r["type"],r["surface"]),[]).append(r)
@@ -327,22 +447,25 @@ def table(rows):
               f"{m('bite',np.nanmax):6.1f}{m('bite_stop',np.nanmax):6.1f}  {max(g,key=lambda r:r['bite_stop'])['by']}")
 
 
-def worst(rows):
+def worst(rows,swept=()):
     """Largest overlap and opening of every surface, both sides together."""
     out={}
     for r in rows:
         best=out.setdefault((r["type"],r["surface"]),{"bite":0.,"open":0.,"by":""})
         if r["bite_stop"]>best["bite"]:best["bite"],best["by"]=r["bite_stop"],r["by"]
         best["open"]=max(best["open"],r["open_stop"])
+    for r in swept:
+        best=out.setdefault((r["type"],r["surface"]),{"bite":0.,"open":0.,"by":""})
+        if r["bite"]>best["bite"]:best["bite"],best["by"]=r["bite"],r["by"]
     return out
 
 
 FREE={"bite":2.,"open":3.}
 
 
-def check(rows):
+def check(rows,swept):
     known=json.loads(LIMITS.read_text("utf8"));bad=0
-    for (key,name),got in worst(rows).items():
+    for (key,name),got in worst(rows,swept).items():
         allowed=known.get(key,{}).get(name,{})
         for what,free in FREE.items():
             limit=max(free,allowed.get(what,0.))
@@ -353,11 +476,11 @@ def check(rows):
     return bad
 
 
-def record(rows):
+def record(rows,swept):
     """Enter new types and lower the figures of listed ones."""
     known=json.loads(LIMITS.read_text("utf8")) if LIMITS.is_file() else {}
     fresh={r["type"] for r in rows}-set(known)
-    for (key,name),got in worst(rows).items():
+    for (key,name),got in worst(rows,swept).items():
         surfaces=known.setdefault(key,{});old=surfaces.pop(name,{})
         entry={w:round(got[w] if key in fresh else min(got[w],old[w]),1) for w in FREE
                if got[w]>FREE[w] and (key in fresh or w in old)}
@@ -378,9 +501,13 @@ if __name__=="__main__":
     keys=args.types or [k for k in fleet if (BAKE/(k+".json")).is_file()]
     rows=[r for k in keys for r in measure(k,fleet[k]["plan"],limits)]
     table(rows)
+    swept=[r for k in keys for r in sweep(k,fleet[k]["plan"],limits)]
+    for r in sorted(swept,key=lambda r:(r["type"],-r["bite"])):
+        if r["bite"]>FREE["bite"]:
+            print(f"  {r['type']:13} {r['surface']:12} node {r['node']:<4} {r['bite']:6.1f} mm at x {r['x']:6.2f}, {r['angle']:5.1f} deg  {r['by']}")
     if args.csv:
         with open(args.csv,"w",encoding="utf8",newline="") as out:
             sheet=csv.DictWriter(out,rows[0].keys());sheet.writeheader();sheet.writerows(rows)
-    if args.record:record(rows)
+    if args.record:record(rows,swept)
     if args.check:
-        bad=check(rows);print(bad,"faults");sys.exit(bad>0)
+        bad=check(rows,swept);print(bad,"faults");sys.exit(bad>0)
