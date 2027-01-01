@@ -270,11 +270,19 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
 Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const SkinCell& cell,
                      Vec local,double h,MountReactions& reactions,FlightState* state){
     const int id=cell.bounds.part;
-    if(state && cell.rotor>=0 && !floor.water)return structure.blade_ground(body,floor,cell,local,h,*state);
+    if(state && cell.rotor>=0 && !floor.water){
+        const auto patch=structure.blade_ground(body,floor,cell,local,h,*state);
+        structure.reaction(id,local,body.basis.body(patch.impulse));
+        return patch;
+    }
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id);
-    if(!pylon(id) || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,law);
+    if(!pylon(id) || floor.water){
+        const auto patch=strike_floor(body,floor,local,cell.area,cell.depth,h,law);
+        structure.reaction(id,local,body.basis.body(patch.impulse));
+        return patch;
+    }
     // The unconstrained response is a demand only. Apply the bounded
     // impulse exactly once, and recompute work from actual point speeds.
     auto candidate=body;
@@ -283,6 +291,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     const auto v=body.point_velocity(local);
     patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));
     body.apply(local,patch.impulse);
+    structure.reaction(id,local,body.basis.body(patch.impulse));
     patch.measure(v,body.point_velocity(local),floor.normal,law,cell.depth,h);
     return patch;
 }

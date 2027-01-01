@@ -803,7 +803,7 @@ struct Dynamics::Impl {
         s.mass_kg = exec.GetMassBalance()->GetWeight() * pound;
         const auto& inertia = exec.GetMassBalance()->GetJ();
         for (int i=0; i<3; ++i) s.inertia_kg_m2[i]=inertia(i+1,i+1)*force*foot;
-        s.wow = gear->GetWOW();
+        s.wow = s.on_gear = gear->GetWOW();
         for(int i=0;i<type->leg_count;++i){
             const auto& support=supports[i];
             auto& leg=s.wheels[i];
@@ -820,6 +820,11 @@ struct Dynamics::Impl {
                     leg.elastic_j=response.elastic_j;
                     leg.dissipation_w=response.dissipation_w;
                     leg.buffer_n=response.buffer_n;
+                }
+                if(loaded){
+                    const auto& q=wheel->GetActingLocation();
+                    leg.point=Vec{q(2),q(3),q(1)}*(foot/12.);
+                    leg.force=Vec{wheel->GetBodyYForce(),-wheel->GetBodyZForce(),-wheel->GetBodyXForce()}*force;
                 }
                 continue;
             }

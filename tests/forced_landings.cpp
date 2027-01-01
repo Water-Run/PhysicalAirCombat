@@ -35,6 +35,13 @@ struct Outcome {
     double integrity=1.,peak_g=0.,peak_pa=0.,speed=0.,sections[3]{},missing[3]{},touch=0.,sink=0.,set=0.;
     double energy=0.,crush=0.,low_pitch=90.;
     std::string order; // what came off, and when after first contact
+    // Largest section load while the hull was whole: at the two seams of the
+    // model and wherever along the hull it peaked. MN and MN m, sag positive.
+    struct Peak {double value=0.,station=0.,at=0.;
+        void see(double v,double z,double t){if(std::abs(v)>std::abs(value))*this={v,z,t};}};
+    Peak seam_shear[2],seam_bend[2],shear,sag,hog,sway,twist;
+    std::array<double,part_count> pushed{};
+    double unexplained=0.,recoil=0.;
     int pieces()const{return shattered?9:1+nose+tail;}
 };
 
@@ -106,6 +113,23 @@ Outcome land(Terrain& atlas,const Entry& e){
         w.step();
         if(!down && touched(a)){down=true;out.touch=double(k)/w.hz;out.sink=sink;}
         out.peak_g=std::max(out.peak_g,a.structure.pilot().peak_positive);
+        const double now=double(k)/w.hz-(down?out.touch:0.);
+        if(!parted(Nose) && !parted(Tail)){
+            const auto& cuts=body.hull_sections();
+            for(size_t i=0;i<cuts.size();++i){
+                const auto& c=cuts[i];
+                out.shear.see(c.force.y/1.e6,c.station,now);
+                (c.moment.x>0.?out.sag:out.hog).see(c.moment.x/1.e6,c.station,now);
+                out.sway.see(c.moment.y/1.e6,c.station,now);
+                out.twist.see(c.moment.z/1.e6,c.station,now);
+            }
+            for(int s:{0,1}){
+                const auto& c=cuts[(s+1)*cuts.size()/3];
+                out.seam_shear[s].see(c.force.y/1.e6,c.station,now);
+                out.seam_bend[s].see(c.moment.x/1.e6,c.station,now);
+            }
+        }
+        for(int id=0;id<part_count;++id)out.pushed[id]+=body.contact_impulses()[id].length();
         if(down)out.low_pitch=std::min(out.low_pitch,a.flight.pitch_deg);
         for(size_t i=0;i<gone.size();++i)if(!gone[i] && parted(watched[i].first)){
             gone[i]=true;
@@ -122,6 +146,10 @@ Outcome land(Terrain& atlas,const Entry& e){
         out.wing[s]=parted(RootL+s);out.engine[s]=parted(engine_part(s));out.stab[s]=parted(StabL+s);
     }
     for(int i:{0,1,2})out.leg[i]=parted(gear_part(i));
+    const auto& audit=body.momentum_audit();
+    const double total=audit.exchanged+audit.contact;
+    out.unexplained=audit.missing.length()/total;out.recoil=audit.released.length()/total;
+    check(out.unexplained<.01,e.aircraft+" has a contact that the hull does not record");
     out.integrity=body.integrity();
     out.peak_pa=a.water.peak_pa;out.crush=a.water.crush_work;
     out.energy=.5*mass*(e.speed*e.speed+e.sink*e.sink);
@@ -151,6 +179,19 @@ void print(const std::string& what,const Outcome& r){
              <<", touch "<<r.touch<<" s at "<<r.sink<<" m/s, set "<<r.set<<", crew peak "<<r.peak_g<<" g, water "<<r.peak_pa/1000.
              <<" kPa, crush "<<r.crush/std::max(1.,r.energy)<<" of entry energy, end speed "<<r.speed<<" m/s, lowest pitch "<<r.low_pitch<<" deg\n";
     if(!r.order.empty())std::cout<<"    seconds after contact: "<<r.order<<'\n';
+    const auto peak=[](const char* name,const Outcome::Peak& p,const char* unit){
+        std::cout<<name<<' '<<p.value<<unit<<" at z "<<p.station<<" m, "<<p.at<<" s";
+    };
+    std::cout<<"    hull while whole:";
+    peak(" shear",r.shear," MN");peak("; bending",r.sag," MN m");peak(" and",r.hog," MN m");
+    peak("; side bending",r.sway," MN m");peak("; torsion",r.twist," MN m");
+    std::cout<<"\n    seams:";
+    for(int s:{0,1}){peak(s?"; aft shear":" fore shear",r.seam_shear[s]," MN");peak(", bending",r.seam_bend[s]," MN m");}
+    std::cout<<"\n    contact impulse, kN s:";
+    const char* names[]={"keel","nose","tail","wing L","wing R","outer wing L","outer wing R","engine L","engine R",
+                         "stabiliser L","stabiliser R","fin L","fin R","nose leg","leg L","leg R"};
+    for(size_t id=0;id<std::size(names);++id)if(r.pushed[id]>=500.)std::cout<<' '<<names[id]<<' '<<r.pushed[id]/1000.<<',';
+    std::cout<<" unexplained "<<100.*r.unexplained<<" %, recoil of lost parts "<<100.*r.recoil<<" %\n";
 }
 Entry entry(const json& c){
     const auto& in=c.at("input");

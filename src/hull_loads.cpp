@@ -1,0 +1,818 @@
+#include <cstdio>
+#include <cstdlib>
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Shear, bending and torsion along the fuselage. Everything that touches the
+// aircraft is summed against the inertia it causes, so that both free ends
+// carry nothing. A cut loaded beyond the strength of its shell stretches at
+// the rate at which the excess can move the two halves apart.
+#include <functional>
+#include <aircombat/structure.hpp>
+#include <aircombat/gear.hpp>
+#include <aircombat/shell.hpp>
+#include <algorithm>
+#include <cmath>
+
+namespace aircombat {
+namespace {
+constexpr int bands=MaterialGrid::length;
+bool barrel(int id){return id==Keel || id==Nose || id==Tail;}
+int segment(int id){return id==Nose?0:id==Keel?1:2;}
+// Solve J a = b for the symmetric inertia built from second moments.
+Vec against(Vec square,Vec cross,Vec b){
+    const double xx=square.y+square.z,yy=square.x+square.z,zz=square.x+square.y;
+    const double xy=-cross.x,yz=-cross.y,zx=-cross.z;
+    const Vec a{yy*zz-yz*yz,yz*zx-xy*zz,xy*yz-yy*zx};
+    const double det=xx*a.x+xy*a.y+zx*a.z;
+    if(!(det>1.e-9))return {};
+    const Vec c{a.y,xx*zz-zx*zx,xy*zx-xx*yz},d{a.z,c.z,xx*yy-xy*xy};
+    return Vec{a.dot(b),c.dot(b),d.dot(b)}/det;
+}
+}
+
+void Structure::Stock::add(double kg,Vec r){
+    mass+=kg;first+=r*kg;
+    square+=Vec{r.x*r.x,r.y*r.y,r.z*r.z}*kg;
+    cross+=Vec{r.x*r.y,r.y*r.z,r.z*r.x}*kg;
+}
+void Structure::Stock::add(const Stock& s){
+    mass+=s.mass;first+=s.first;square+=s.square;cross+=s.cross;
+}
+Vec Structure::Stock::spread(Vec v)const{
+    return {square.x*v.x+cross.x*v.y+cross.z*v.z,
+            cross.x*v.x+square.y*v.y+cross.y*v.z,
+            cross.z*v.x+cross.y*v.y+square.z*v.z};
+}
+
+int Structure::HullLayout::bay(double z)const{
+    for(int k=0;k<3;++k)if(z<joint[k+1] || k==2){
+        const double t=(z-joint[k])/(joint[k+1]-joint[k])*bands;
+        return k*bands+std::clamp(int(t),0,bands-1);
+    }
+    return 0;
+}
+
+void Structure::lay_out_hull(){
+    auto& h=hull_;
+    const auto& nose=parts_[Nose];const auto& keel=parts_[Keel];const auto& tail=parts_[Tail];
+    // Box families overlap a little at the joints. Meet in the middle.
+    h.joint={nose.center.z-nose.half.z,
+             .5*(nose.center.z+nose.half.z+keel.center.z-keel.half.z),
+             .5*(keel.center.z+keel.half.z+tail.center.z-tail.half.z),
+             tail.center.z+tail.half.z};
+    const auto edge=[&](int i){
+        const int k=std::min(2,i/bands);
+        return std::lerp(h.joint[k],h.joint[k+1],double(i-k*bands)/bands);
+    };
+    for(int i=0;i<hull_bays;++i){
+        h.middle[i]=.5*(edge(i)+edge(i+1));
+        if(i)hull_cut_[i-1].station=edge(i);
+    }
+    const auto cover=[&](std::array<double,hull_bays>& share,double from,double to,double center){
+        double sum=0.,mean=0.,spread=0.;
+        for(int i=0;i<hull_bays;++i)
+            sum+=share[i]=std::max(0.,std::min(to,edge(i+1))-std::max(from,edge(i)));
+        if(sum<=0.){share.fill(0.);share[h.bay(center)]=1.;return;}
+        for(int i=0;i<hull_bays;++i){share[i]/=sum;mean+=share[i]*h.middle[i];}
+        for(int i=0;i<hull_bays;++i)spread+=share[i]*(h.middle[i]-mean)*(h.middle[i]-mean);
+        // Lean the distribution so that its centre is the given one.
+        const double slope=spread>0.?(center-mean)/spread:0.;
+        for(int i=0;i<hull_bays;++i)share[i]*=1.+slope*(h.middle[i]-mean);
+    };
+    for(int id:{Nose,Keel,Tail}){
+        const auto& p=parts_[id];
+        cover(h.share[segment(id)],p.center.z-p.half.z,p.center.z+p.half.z,p.center.z);
+    }
+    h.fuel=&fuel_tanks(spec_);
+    double from=1.e9,to=-1.e9;
+    for(const auto& cell:h.fuel->cells()){
+        from=std::min(from,cell.center.z-cell.half.z);
+        to=std::max(to,cell.center.z+cell.half.z);
+    }
+    const double center=h.fuel->tank[2].center.z;
+    if(from>to){from=center-.5*keel.half.z;to=center+.5*keel.half.z;}
+    cover(h.tank,from,to,center);
+    // The published empty centre belongs to the whole aircraft. Equipment
+    // that no part accounts for moves the hull stock until the sums agree.
+    Stock dry;
+    for(int id=0;id<part_count;++id){
+        const auto& p=parts_[id];
+        if(!p.active)continue;
+        const double own=p.mass-p.payload;
+        if(barrel(id))for(int i=0;i<hull_bays;++i)dry.add(own*h.share[segment(id)][i],{0.,p.center.y,h.middle[i]});
+        else dry.add(own,p.center);
+    }
+    const double lack=spec_.mass_x_m*dry.mass-dry.first.z;
+    double spread=0.,mean=0.,weight=0.;
+    for(int i=0;i<hull_bays;++i){
+        h.fitted[i]=nose.mass*h.share[0][i]+keel.mass*h.share[1][i]+tail.mass*h.share[2][i];
+        weight+=h.fitted[i];mean+=h.fitted[i]*h.middle[i];
+    }
+    mean/=weight;
+    for(int i=0;i<hull_bays;++i)spread+=h.fitted[i]*(h.middle[i]-mean)*(h.middle[i]-mean);
+    const double reach=std::max(h.middle.back()-mean,mean-h.middle.front());
+    const double slope=std::clamp(lack/spread,-.9/reach,.9/reach);
+    for(int i=0;i<hull_bays;++i)h.fitted[i]=1.+slope*(h.middle[i]-mean);
+    h.rise=(spec_.mass_y_m*dry.mass-dry.first.y)/weight;
+}
+
+void Structure::reaction(int id,Vec point,Vec impulse){
+    if(id<0 || id>=part_count)return;
+    contact_[id]+=impulse;
+    contact_moment_[id]+=point.cross(impulse);
+    audit_.contact+=impulse.length();
+    if(!hull_.fuel)lay_out_hull();
+    if(barrel(id))hull_contact_[hull_.bay(point.z)].add(point,impulse);
+}
+
+void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
+    if(!hull_.fuel)lay_out_hull();
+    const auto& h=hull_;
+    std::array<Wrench,hull_bays> bays{};
+    std::array<Wrench,part_count> joint{};
+    std::array<Stock,hull_bays> stock{};
+    std::array<Stock,part_count> hung{};
+    std::array<int,part_count> seat{};
+    double external=0.;
+    Vec applied{},touched{};
+    const auto load=[&](int id,Vec at,Vec force){
+        joint[seat[id]].add(at,force);
+        applied+=force;external+=force.length();
+    };
+    // A chain of parts reaches the hull through its innermost member.
+    for(int id=0;id<part_count;++id){
+        auto& s=seat[id]=id;
+        const auto& p=parts_[id];
+        if(!p.active || p.detached || barrel(id))continue;
+        while(!barrel(parts_[s].parent) && parts_[s].parent>=0)s=parts_[s].parent;
+        if(stocked_[id]!=p.mass){
+            stock_[id]={};
+            for(int k=0;k<cell_nodes;++k){
+                const auto& n=nodes_[begin_[id]+k];
+                stock_[id].add(n.mass,n.base);
+            }
+            stocked_[id]=p.mass;
+        }
+        hung[s].add(stock_[id]);
+        load(id,p.center,p.air_force*passes_[id]);
+        applied+=p.air_force*(1.-passes_[id]); // the whole body already took it
+        joint[s].moment+=p.air_moment*passes_[id];
+    }
+    for(int id:{Nose,Keel,Tail}){
+        const auto& p=parts_[id];
+        if(p.detached)continue;
+        const auto& share=h.share[segment(id)];
+        double arm=0.;
+        for(int i=0;i<hull_bays;++i)arm+=share[i]*(h.middle[i]-p.center.z)*(h.middle[i]-p.center.z);
+        // Spread the pressure evenly and its couple as a linear gradient.
+        const Vec slope=Vec{p.air_moment.y,-p.air_moment.x,0.}/std::max(1.e-6,arm);
+        for(int i=0;i<hull_bays;++i){
+            if(share[i]==0.)continue;
+            const Vec at{p.center.x,p.center.y,h.middle[i]};
+            bays[i].add(at,(p.air_force+slope*(h.middle[i]-p.center.z))*share[i]);
+            bays[i].moment.z+=p.air_moment.z*share[i];
+            const double kg=p.mass*share[i]*h.fitted[i];
+            stock[i].add(kg,at+Vec{0.,h.rise,0.});
+            stock[i].square+=Vec{p.half.x*p.half.x,p.half.y*p.half.y,0.}*kg*.5;
+        }
+        applied+=p.air_force;external+=p.air_force.length();
+    }
+    for(int i=0;i<spec_.engine_count;++i){
+        const int id=engine_part(i);
+        if(!parts_[id].active || parts_[id].detached)continue;
+        const double push=flow?flow->thrust_n[i]:f.engines[i].thrust_n;
+        if(push!=0.)load(id,parts_[id].center,{0.,0.,-push});
+    }
+    if(!flow)for(int i=0;i<spec_.leg_count;++i){
+        const int id=gear_part(i);
+        const auto& wheel=f.wheels[i];
+        if(!parts_[id].active || parts_[id].detached)continue;
+        if(!wheel.count && wheel.down)load(id,wheel.point,wheel.force);
+        for(int k=0;k<wheel.count;++k)load(id,wheel.tyres[k].point,wheel.tyres[k].force);
+    }
+    for(int i=0;i<3;++i){
+        const double kg=f.tanks_kg[i];
+        const auto at=h.fuel->tank[i].center;
+        if(kg<=0. || (i<2 && parts_[RootL+i].detached))continue;
+        if(i<2)hung[seat[RootL+i]].add(kg,at);
+        else for(int k=0;k<hull_bays;++k)if(h.tank[k]!=0.)stock[k].add(kg*h.tank[k],{at.x,at.y,h.middle[k]});
+    }
+    // Contacts were summed per part and, on the hull itself, per bay.
+    for(int id=0;id<part_count;++id){
+        contact_seen_[id]=contact_[id];
+        if(contact_[id].squared()==0. && contact_moment_[id].squared()==0.)continue;
+        const Vec force=contact_[id]/fixed_dt;
+        applied+=force;touched+=force;
+        if(!barrel(id)){
+            joint[seat[id]].force+=force;
+            joint[seat[id]].moment+=contact_moment_[id]/fixed_dt;
+        }
+        contact_[id]=contact_moment_[id]={};
+    }
+    for(int i=0;i<hull_bays;++i){
+        auto& c=hull_contact_[i];
+        bays[i].force+=c.force/fixed_dt;
+        bays[i].moment+=c.moment/fixed_dt;
+        c={};
+    }
+    // Inertia relief: the acceleration that these loads give to this mass. A
+    // part that pulls harder than its mount holds is on its way off. Its mount
+    // hands on no more than it can bear, and the rest accelerates the part.
+    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    std::array<bool,part_count> parting{};
+    Vec base{},turn{};
+    const auto relieve=[&](Wrench& w,const Stock& s){
+        const double trace=s.square.x+s.square.y+s.square.z;
+        w.force-=base*s.mass+turn.cross(s.first)+omega.cross(omega.cross(s.first));
+        w.moment-=s.first.cross(base)+turn*trace-s.spread(turn)+s.spread(omega).cross(omega);
+    };
+    for(bool settled=false;!settled;){
+        Stock all;Wrench total;
+        for(int i=0;i<hull_bays;++i){all.add(stock[i]);total.add(bays[i]);}
+        for(int id=0;id<part_count;++id)if(hung[id].mass>0.){
+            if(!parting[id])all.add(hung[id]);
+            total.add(joint[id]);
+        }
+        if(!(all.mass>1.e-6))return;
+        const Vec c=all.first/all.mass;
+        const Vec square=all.square-Vec{c.x*c.x,c.y*c.y,c.z*c.z}*all.mass;
+        const Vec cross=all.cross-Vec{c.x*c.y,c.y*c.z,c.z*c.x}*all.mass;
+        const Vec gyro=omega.cross(Vec{square.x*omega.x+cross.x*omega.y+cross.z*omega.z,
+                                       cross.x*omega.x+square.y*omega.y+cross.y*omega.z,
+                                       cross.z*omega.x+cross.y*omega.y+square.z*omega.z});
+        // w x (J w) = -w x (C w), with J = trace(C) - C.
+        turn=against(square,cross,total.moment-c.cross(total.force)+gyro);
+        base=total.force/all.mass-turn.cross(c)-omega.cross(omega.cross(c));
+        settled=true;
+        for(int id=0;id<part_count;++id){
+            if(hung[id].mass<=0. || parting[id] || mount_hold_[id]<=0.)continue;
+            auto w=joint[id];
+            relieve(w,hung[id]);
+            const double hold=mount_hold_[id]*std::max(.05,parts_[id].mount*(1.-.79*parts_[id].fire));
+            const double asked=w.force.length();
+            if(asked<=hold)continue;
+            joint[id].force=w.force*(hold/asked);
+            joint[id].moment=w.moment*(hold/asked);
+            parting[id]=true;settled=false;
+        }
+    }
+    for(int i=0;i<hull_bays;++i)relieve(bays[i],stock[i]);
+    for(int id=0;id<part_count;++id){
+        if(hung[id].mass<=0.)continue;
+        auto w=joint[id];
+        if(!parting[id])relieve(w,hung[id]);
+        // Two frames take the joint: a couple in pitch or yaw becomes a pair
+        // of opposite forces on them, torsion and thrust are shared.
+        const auto& p=parts_[id];
+        double front=p.center.z-.5*p.half.z,back=p.center.z+.5*p.half.z,high=p.center.y;
+        if(id==RootL || id==RootR){
+            const auto& rib=spec_.plan.ribs[0];
+            front=rib.leading+.15*rib.chord();
+            back=rib.leading+.65*rib.chord();
+            high=rib.height;
+        }else if(const auto* leg=gear_part_id(id)?gear_leg(spec_.id,gear_index(id)):nullptr){
+            const double half=.5*std::max(.3,leg->width);
+            front=leg->pivot.z-half;back=leg->pivot.z+half;high=leg->pivot.y;
+        }
+        front=std::clamp(front,h.joint.front(),h.joint.back()-.1);
+        back=std::clamp(back,front+.1,h.joint.back());
+        const double length=back-front;
+        const Vec axial{0.,0.,.5*w.force.z};
+        const double pitch=w.moment.x-high*w.force.z,yaw=w.moment.y;
+        Vec aft{(yaw-front*w.force.x)/length,(-pitch-front*w.force.y)/length,0.};
+        const Vec fore=Vec{w.force.x,w.force.y,0.}-aft+axial;
+        aft+=axial;
+        auto& a=bays[h.bay(front)];auto& b=bays[h.bay(back)];
+        a.add({0.,high,front},fore);
+        b.add({0.,high,back},aft);
+        const double roll=w.moment.z+high*w.force.x;
+        a.moment.z+=.5*roll;b.moment.z+=.5*roll;
+    }
+    Wrench ahead;
+    for(int i=0;i<hull_cuts;++i){
+        ahead.add(bays[i]);
+        auto& cut=hull_cut_[i];
+        const auto& p=parts_[i<bands?Nose:i<2*bands?Keel:Tail];
+        cut.force=ahead.force;
+        cut.moment=ahead.moment-Vec{0.,p.center.y,cut.station}.cross(ahead.force);
+    }
+    if(shell_){
+        for(int id=0;id<part_count;++id)if(hung[id].mass>0. && !parting[id])stock[h.bay(hung[id].first.z/hung[id].mass)].add(hung[id]);
+        bend_hull(stock);
+    }
+    // Compare with the speed that the rigid body really gained. A part that
+    // left took its own motion along, so start from the speed that the present
+    // centre of gravity already had in the previous step. JSBSim extrapolates
+    // from the two steps before, the free body applies a force at once.
+    const Vec velocity{f.east_mps,f.climb_mps,-f.north_mps};
+    const Frame frame(f.heading_deg,f.pitch_deg,f.roll_deg);
+    const Vec push=frame.world(applied-touched)/f.mass_kg;
+    const int departed=int(std::ranges::count_if(parts_,[](const auto& p){return p.active && p.detached;}));
+    if(audited_>=2){
+        const Vec before=last_velocity_+frame.world(last_spin_.cross(f.mass_center-last_center_));
+        const Vec gained=velocity-before+Vec{0.,gravity*fixed_dt,0.};
+        const Vec given=(flow?push:last_push_[0]*1.5-last_push_[1]*.5)*fixed_dt+frame.world(touched)*(fixed_dt/f.mass_kg);
+        // A piece of a part can leave as well. Fuel and water never take a
+        // thousandth of the aircraft along in one step.
+        const bool whole=departed==departed_ && f.mass_kg>.999*audit_mass_;
+        (whole?audit_.missing:audit_.released)+=(gained-given)*f.mass_kg;
+        audit_.exchanged+=external*fixed_dt;
+    }else ++audited_;
+    audit_mass_=f.mass_kg;
+    last_push_={push,last_push_[0]};
+    last_velocity_=velocity;last_spin_=omega;last_center_=f.mass_center;departed_=departed;
+}
+
+double takeoff_mass(const Airframe& a){
+    return a.design_mass_kg>0.?a.design_mass_kg:a.dry_mass+a.fuel_capacity_kg;
+}
+
+// At its corner speed the wing reaches the limit load at its largest lift.
+// A tail surface with the same lift coefficient sees the same pressure.
+void Structure::limit_surfaces(){
+    constexpr double fill=.6; // planform of a swept surface in its box, fitted
+    const double pressure=spec_.limit_g*takeoff_mass(spec_)*gravity/spec_.area_m2;
+    for(int id:{StabL,StabR,FinL,FinR})if(parts_[id].active){
+        const auto& h=parts_[id].half;
+        surface_limit_[id]=pressure*fill*4.*h.z*(id>=FinL?h.y:h.x);
+    }
+    // distribute_air() gives the fin a side force coefficient of 0.16 of the
+    // wing area with full rudder in a gust of 15 m/s. At the corner speed the
+    // wing has a lift coefficient of about 1.2.
+    for(int id:{FinL,FinR})if(parts_[id].active)
+        surface_limit_[id]=std::max(surface_limit_[id],.16/1.2*pressure*spec_.area_m2/(spec_.twin_fin?2.:1.));
+}
+
+// Ties are laid out by geometry alone. Give each of them the metal that its
+// own part of the certification loads asks for, as a designer would: all of
+// them reach yield together at the ultimate load, none at the limit load. The
+// joint is an elastic group of ties between two stiff bodies.
+void Structure::size_joints(){
+    constexpr double ultimate=1.5,crushed=1./.81; // compressed ties yield first
+    constexpr double fitting=1.15;                // 14 CFR 25.625
+    constexpr double least=.6;                    // of the mean tie, fitted
+    struct Case {Vec force{},moment{};};
+    using Row=std::array<double,7>;
+    const auto root=ElasticAirframe::design_moment(spec_);
+    const auto lift=.5*spec_.limit_g*takeoff_mass(spec_)*gravity;
+    const auto& ribs=spec_.plan.ribs;
+    std::function<std::vector<Case>(int,Vec)> wanted;
+    wanted=[&](int id,Vec seat)->std::vector<Case>{
+        const auto& p=parts_[id];
+        const auto at=[&](Vec point,Vec force){return Case{force,(point-seat).cross(force)};};
+        if(id==Nose || id==Tail){
+            const auto& cut=shell_->cut[id==Nose?bands-1:2*bands-1];
+            const double s=1./ultimate; // the shell is given at its ultimate
+            return {{{0.,s*cut.shear,0.},{s*std::min(cut.sag,cut.hog),0.,0.}},
+                    {{s*cut.shear,0.,0.},{0.,s*cut.side,0.}},{{},{0.,0.,s*cut.torque}}};
+        }
+        // The lift of a panel moves between a quarter and half of its chord and
+        // twists the box about the joint. Limit moment known, arm aft added.
+        const auto panel=[&](double force,double moment){
+            std::vector<Case> out;
+            for(double aft:{p.center.z-.5*p.half.z,p.center.z})
+                out.push_back({{0.,force,0.},{-(aft-seat.z)*force,0.,moment}});
+            // The box is wider than deep. In its own plane it holds no less.
+            out.push_back({{0.,0.,force},{0.,moment,0.}});
+            // What the mounts of its engines can pass on, one engine at a time.
+            for(int k=MotorL;k<Pylon0;++k)
+                if((k<=MotorR || k>=ExtraMotor) && parts_[k].active && (parts_[k].parent==id || (parts_[k].parent>=WingL && parts_[k].parent<=WingR && parts_[parts_[k].parent].parent==id)))
+                    for(const auto& load:wanted(k,seat))out.push_back(load);
+            return out;
+        };
+        if(id==RootL || id==RootR)return panel(lift,root);
+        if(id==WingL || id==WingR){
+            const double u=(ribs[spec_.plan.division].span-ribs[0].span)/(ribs[spec_.plan.count-1].span-ribs[0].span);
+            return panel(lift*(1.-u),root*outboard_moment(u));
+        }
+        const double n=surface_limit_[id];
+        const double dead=spec_.limit_g*p.mass*gravity;
+        if(id==StabL || id==StabR){
+            std::vector<Case> out;
+            for(double aft:{-.5,0.,.3})out.push_back(at(p.center+Vec{0.,0.,aft*p.half.z},{0.,n+dead,0.}));
+            // The box is wider than deep and a spindle is round, so either
+            // holds at least as much in its own plane.
+            out.push_back(at(p.center,{0.,0.,n+dead}));
+            return out;
+        }
+        if(id==FinL || id==FinR){
+            std::vector<Case> out;
+            for(double aft:{-.5,0.,.3})out.push_back(at(p.center+Vec{0.,0.,aft*p.half.z},{n,dead,0.}));
+            out.push_back(at(p.center,{0.,dead,n}));
+            // A tailplane on top brings both of its halves, and 14 CFR 25.427
+            // asks for one of them at full load with 0.8 of it on the other.
+            Case both{},uneven{};
+            for(int k:{StabL,StabR})if(parts_[k].active && parts_[k].parent==id){
+                const auto one=at(parts_[k].center,{0.,surface_limit_[k]+spec_.limit_g*parts_[k].mass*gravity,0.});
+                both.force+=one.force;both.moment+=one.moment;
+                const double part=k==StabL?1.:.8;
+                uneven.force+=one.force*part;uneven.moment+=one.moment*part;
+            }
+            if(both.force.y>0.){
+                out.push_back(both);
+                // The same with the gust on the fin itself.
+                for(std::size_t i=0;i<3;++i)out.push_back({out[i].force+uneven.force,out[i].moment+uneven.moment});
+            }
+            return out;
+        }
+        if(gear_part_id(id)){
+            const int i=gear_index(id);
+            const auto* leg=gear_leg(spec_.id,i);
+            const double tyres=tyre_count(spec_,i);
+            // Share of the leg at the landing mass and at the takeoff mass.
+            double share=contact_share(spec_,i)*tyres/(spec_.dry_mass+.75*spec_.fuel_capacity_kg);
+            // Brakes and spin-up at a friction of 0.8 pitch the aircraft on to
+            // the legs ahead of the centre of gravity.
+            if(p.center.z<spec_.mass_x_m){
+                int ahead=0;
+                for(int k=0;k<spec_.leg_count;++k)ahead+=parts_[gear_part(k)].center.z<spec_.mass_x_m;
+                share+=.8*spec_.gear_height_m/(spec_.main_x_m-spec_.nose_x_m)/ahead;
+            }
+            const double down=share*landing_mass(spec_)*3.048*3.048/(2.*.8*strut_stroke(spec_,i));
+            const double ramp=share*takeoff_mass(spec_)*gravity,v=std::max(down,1.5*ramp);
+            const Vec foot=leg && leg->support.active()?Vec{leg->axle.x,leg->axle.y-leg->radius,leg->axle.z}:
+                Vec{p.center.x,p.center.y-p.half.y,p.center.z};
+            // 14 CFR 25.479 level landing with spin-up and springback, 25.485
+            // from the side, 25.493 braked.
+            return {at(foot,{0.,v,.4*v}),at(foot,{0.,v,-.4*v}),at(foot,{.4*v,.5*v,0.}),
+                    at(foot,{-.4*v,.5*v,0.}),at(foot,{0.,ramp,.8*ramp})};
+        }
+        if(id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0)){
+            // 25.337 with a margin for the bounce of a pylon, 25.363 sideways.
+            // A jet pushes about five times its weight, and twice that while
+            // the pylon springs back from a sudden change. Fitted.
+            const double w=p.mass*gravity,g=1.25*std::max(2.5,spec_.limit_g);
+            std::vector<Case> out{at(p.center,{0.,g*w,-10.*w}),at(p.center,{0.,-g*w,-10.*w}),
+                    at(p.center,{std::max(1.33,spec_.limit_g/3.)*w,w,0.})};
+            // Airliners that slid to a stop on their nacelles kept them.
+            // 14 CFR 25.721 asks for such a landing. The aircraft rests on
+            // the pods below its belly and on the tail, friction 0.4.
+            if(p.parent!=Keel){
+                int skids=0;
+                const auto lowest=[&](int k){return parts_[k].active && parts_[k].center.y-parts_[k].half.y<parts_[Keel].center.y-parts_[Keel].half.y;};
+                for(int k=MotorL;k<Pylon0;++k)if((k<=MotorR || k>=ExtraMotor) && lowest(k))++skids;
+                if(skids && lowest(id)){
+                    const double rest=.9*landing_mass(spec_)*gravity/(ultimate*skids);
+                    out.push_back(at(p.center-Vec{0.,p.half.y,0.},{0.,rest,.4*rest}));
+                }
+            }
+            return out;
+        }
+        return {};
+    };
+    // The two webs of the wing box carry the lift as shear and the twist as a
+    // flow around the box. Both add in one of them, and it yields at the
+    // ultimate load. Without lift all of it is left for twist.
+    for(int side=0;side<2;++side){
+        const auto& rib=ribs[0];
+        const Vec seat=rib.point(side,.383);
+        const auto twist=[&](int id){
+            double most=0.;
+            for(const auto& load:wanted(id,seat))most=std::max(most,std::abs(load.moment.x));
+            return most;
+        };
+        const auto outboard=[&](int id){
+            while(id>Keel && id!=RootL+side)id=parts_[id].parent;
+            return id==RootL+side;
+        };
+        double pods=0.,legs=0.;
+        for(int id=MotorL;id<Pylon0;++id)if(parts_[id].active && outboard(id)){
+            if(gear_part_id(id))legs=std::max(legs,twist(id));
+            else if(id==MotorL || id==MotorR || id>=ExtraMotor)pods+=twist(id);
+        }
+        const double width=.48*rib.chord();
+        box_torsion_[side]=ultimate*(lift*width+std::max({twist(RootL+side),pods,legs}));
+    }
+    for(int id=Nose;id<part_count;++id){
+        if(!parts_[id].active || pylon(id))continue;
+        std::vector<Link*> ties;
+        Vec seat{};
+        for(auto& c:links_)if(c.joint && c.part==id){ties.push_back(&c);seat+=(nodes_[c.a].base+nodes_[c.b].base)*.5;}
+        if(ties.empty())continue;
+        seat=seat/double(ties.size());
+        const auto cases=wanted(id,seat);
+        if(cases.empty())continue;
+        for(const auto& load:cases)mount_hold_[id]=std::max(mount_hold_[id],ultimate*fitting*load.force.length());
+        // Force of one tie when the part moves by u and turns by w.
+        const auto reply=[&](const Link& c,Vec u,Vec w){
+            const Vec r=(nodes_[c.a].base+nodes_[c.b].base)*.5-seat,d=u+w.cross(r);
+            const double along=c.tangent.dot(d);
+            return c.tangent*(along/c.compliance)+(d-c.tangent*along)/c.transverse;
+        };
+        const auto unit=[](int i){return Vec{double(i==0),double(i==1),double(i==2)};};
+        std::array<Row,6> stiffness{};
+        double scale=0.;
+        for(int k=0;k<6;++k){
+            Case sum;
+            for(const auto* c:ties){
+                const Vec f=reply(*c,k<3?unit(k):Vec{},k<3?Vec{}:unit(k-3));
+                sum.force+=f;sum.moment+=((nodes_[c->a].base+nodes_[c->b].base)*.5-seat).cross(f);
+            }
+            const double column[]{sum.force.x,sum.force.y,sum.force.z,sum.moment.x,sum.moment.y,sum.moment.z};
+            for(int i=0;i<6;++i)stiffness[i][k]=column[i];
+            scale=std::max(scale,stiffness[k][k]);
+        }
+        std::vector<double> need(ties.size());
+        for(const auto& load:cases){
+            auto m=stiffness;
+            const double right[]{load.force.x,load.force.y,load.force.z,load.moment.x,load.moment.y,load.moment.z};
+            for(int i=0;i<6;++i){m[i][i]+=1.e-9*scale;m[i][6]=right[i];}
+            for(int i=0;i<6;++i)for(int j=0;j<6;++j)if(j!=i){
+                const double f=m[j][i]/m[i][i];
+                for(int k=i;k<7;++k)m[j][k]-=f*m[i][k];
+            }
+            std::array<double,6> x{};
+            for(int i=0;i<6;++i)x[i]=m[i][6]/m[i][i];
+            for(std::size_t k=0;k<ties.size();++k){
+                const Vec f=reply(*ties[k],{x[0],x[1],x[2]},{x[3],x[4],x[5]});
+                const double along=ties[k]->tangent.dot(f);
+                need[k]=std::max(need[k],std::sqrt(along*along+1.4*(f-ties[k]->tangent*along).squared()));
+            }
+        }
+        double mean=0.,before=0.;
+        for(std::size_t k=0;k<ties.size();++k){mean+=need[k]/double(ties.size());before+=ties[k]->strength/double(ties.size());}
+        if(mean<=0.)continue;
+        for(std::size_t k=0;k<ties.size();++k)ties[k]->strength=ultimate*fitting*crushed*std::max(need[k],least*mean);
+        // The lattice behind the joint carries the same loads.
+        const double follow=ultimate*fitting*crushed*mean/before;
+        for(auto& c:links_)if(c.part==id && !c.joint)c.strength*=follow;
+    }
+}
+
+// Certification loads of this type on the layout that the model flies.
+HullDesign Structure::hull_design()const{
+    HullDesign d;
+    const auto& h=hull_;
+    constexpr int bays=HullDesign::bays;
+    static_assert(bays==hull_bays);
+    const double last=h.joint.back();
+    std::array<ShellProfile,3> outline{ShellProfile::lookup(spec_,Nose),ShellProfile::lookup(spec_,Keel),
+                                       ShellProfile::lookup(spec_,Tail)};
+    double cabin=0.,volume=0.;
+    for(int i=0;i<bays;++i){
+        const int k=i/bands,id=k==0?Nose:k==1?Keel:Tail;
+        d.edge[i]=std::lerp(h.joint[k],h.joint[k+1],double(i-k*bands)/bands);
+        const double z=h.middle[i];
+        {
+            const auto& rows=outline[k].rows;
+            std::size_t j=1;
+            while(j+1<rows.size() && rows[j].station<z)++j;
+            const auto& a=rows[j-1];const auto& b=rows[j];
+            const double t=saturate((z-a.station)/std::max(1.e-9,b.station-a.station));
+            d.half[i]=std::lerp(a.half,b.half,t);
+            d.depth[i]=.5*std::lerp(a.high-a.low,b.high-b.low,t);
+            d.axis[i]=.5*std::lerp(a.high+a.low,b.high+b.low,t);
+        }
+        d.half[i]=std::max(.08,d.half[i]);d.depth[i]=std::max(.08,d.depth[i]);
+        cabin=std::max(cabin,d.half[i]*d.depth[i]);
+        d.kg[i]=parts_[id].mass*h.share[k][i]*h.fitted[i];
+    }
+    d.edge[bays]=last;
+    // The outline of a twin follows the body between its engines. Frames go
+    // round the bays, so the section encloses every case that it overlaps.
+    for(int e=0;e<spec_.engine_count;++e){
+        const auto& p=parts_[engine_part(e)];
+        if(!p.active || !p.internal_engine || !barrel(p.parent))continue;
+        const double x=std::abs(p.center.x),front=p.center.z-p.half.z,rear=p.center.z+p.half.z;
+        if(x-p.half.x>d.half[h.bay(p.center.z)])continue;
+        for(int i=0;i<bays;++i)if(d.edge[i+1]>front && d.edge[i]<rear){
+            d.half[i]=std::max(d.half[i],x+p.half.x);
+            d.depth[i]=std::max(d.depth[i],p.half.y);
+        }
+    }
+    const double fuel=spec_.fuel_capacity_kg;
+    for(int i=0;i<bays;++i)d.fuel_kg[i]=fuel*h.fuel->tank[2].share*h.tank[i];
+    // Payload fills the part of the body that has its full section.
+    const double empty=spec_.dry_mass,loaded=std::max(empty,spec_.zero_fuel_kg);
+    for(int i=0;i<bays;++i)if(d.half[i]*d.depth[i]>.8*cabin)volume+=d.edge[i+1]-d.edge[i];
+    for(int i=0;i<bays;++i)if(d.half[i]*d.depth[i]>.8*cabin)
+        d.load_kg[i]=(loaded-empty)*(d.edge[i+1]-d.edge[i])/volume;
+    for(int i=0;i<2;++i){
+        const auto& tank=h.fuel->tank[i];
+        d.wing_fuel_kg+=fuel*tank.share;d.wing_fuel_z+=fuel*tank.share*tank.center.z;
+    }
+    if(d.wing_fuel_kg>0.)d.wing_fuel_z/=d.wing_fuel_kg;
+    for(int id=0;id<part_count;++id){
+        const auto& p=parts_[id];
+        if(!p.active || barrel(id))continue;
+        int seat=id;
+        while(!barrel(parts_[seat].parent))seat=parts_[seat].parent;
+        if(seat==RootL || seat==RootR){
+            d.wing_kg+=p.mass-p.payload;d.wing_z+=(p.mass-p.payload)*p.center.z;
+        }else d.kg[h.bay(p.center.z)]+=p.mass-p.payload;
+    }
+    const auto& rib=spec_.plan.ribs[0];
+    d.front=rib.leading+.15*rib.chord();
+    d.rear=rib.leading+.65*rib.chord();
+    if(d.wing_kg>0.)d.wing_z/=d.wing_kg;
+    // Spars of a surface, where trace_hull() puts its frames.
+    const auto spars=[&](int id,double& at,double& base){
+        const auto& p=parts_[id];
+        const double fore=std::min(p.center.z-.5*p.half.z,last-.1),aft=std::min(p.center.z+.5*p.half.z,last);
+        at=.5*(fore+aft);base=.5*(aft-fore);
+    };
+    d.fore=parts_[Nose].center.z;
+    d.tail=d.trim=d.rear;
+    if(parts_[StabL].active){
+        // Trimming loads up to a twentieth of the lift either way. Fitted.
+        spars(StabL,d.trim,d.trim_base);d.trim_share=.05;
+        if(!spec_.canard){
+            d.tail=d.trim;d.tail_base=d.trim_base;
+            // The manoeuvring speed is where the wing stalls at the limit
+            // load. There the tail plane reaches about 0.7 of the lift
+            // coefficient of the wing on its own share of the area. Swept,
+            // tapered panels fill 0.6 of their box. Both are fitted.
+            const auto& s=parts_[StabL].half;
+            d.elevator_n=.7*spec_.limit_g*gravity*takeoff_mass(spec_)*(.6*8.*s.x*s.z)/spec_.area_m2;
+        }
+    }
+    d.takeoff_kg=takeoff_mass(spec_);
+    d.landing_kg=landing_mass(spec_);
+    d.stroke=strut_stroke(spec_,1);
+    d.wing_gear=!barrel(parts_[GearL].parent);
+    d.gear=spec_.main_x_m;d.nose=spec_.nose_x_m;
+    d.nose_share=std::clamp(spec_.nose_load(spec_.mass_x_m),0.,.5);
+    {
+        // Axle height of the main legs, or the published height of the gear.
+        const auto* leg=gear_leg(spec_.id,1);
+        const double foot=leg && leg->support.active()?leg->axle.y-leg->radius:
+            parts_[GearL].center.y-parts_[GearL].half.y;
+        d.drop=std::max(0.,d.axis[h.bay(d.gear)]-foot-.5*d.stroke);
+    }
+    d.braked_share=std::min(1.,d.nose_share+.8*spec_.gear_height_m/(spec_.main_x_m-spec_.nose_x_m));
+    d.limit_g=spec_.limit_g;d.speed_mps=spec_.reference_speed;
+    d.pressure_pa=spec_.cabin_pa;
+    if(parts_[FinL].active){
+        spars(FinL,d.fin,d.fin_base);
+        d.fin_arm=std::abs(parts_[FinL].center.y-parts_[Tail].center.y);
+        d.fin_force_n=surface_limit_[FinL]+surface_limit_[FinR];
+    }
+    return d;
+}
+
+// What is left of each cut after the losses of the coarse material grid and
+// the openings in the skin. Stringers survive a hole in the facing.
+void Structure::weigh_cuts(){
+    const auto& h=hull_;
+    for(int k=0;k<3;++k){
+        const int id=k==0?Nose:k==1?Keel:Tail;
+        const auto& p=parts_[id];const auto& grid=volumes_[id];
+        double mark=0.;
+        if(grid.changed || !openings_[id].empty()){
+            for(float x:grid.strain)mark+=x;
+            mark+=3.*grid.lost;
+            for(const auto& o:openings_[id])mark+=1.+o.radius;
+        }
+        if(mark==hull_mark_[k])continue;
+        hull_mark_[k]=mark;
+        const auto metal=section_material(spec_,id);
+        for(int i=std::max(0,k*bands-1);i<std::min(hull_cuts,(k+1)*bands);++i){
+            const auto& cut=shell_->cut[i];
+            const double delta=.25*(h.joint[k+1]-h.joint[k])/bands;
+            const double z=std::clamp(cut.station,h.joint[k]+delta,h.joint[k+1]-delta);
+            std::array<double,hull_fibres> share{};
+            double sum=0.;
+            for(int j=0;j<hull_fibres;++j){
+                const auto f=hull_fibre(cut,j);
+                const Vec skin{p.center.x+f.x,p.center.y+f.y,z};
+                // The coarse box maps the frames of a tapering end on to its
+                // outer cells, not on to the few that lie on the axis.
+                const Vec core{p.center.x+f.x/cut.half*p.half.x*.9,p.center.y+f.y/cut.depth*p.half.y*.9,z};
+                double solid=1.,web=1.;
+                for(double s:{-delta,delta}){
+                    solid=std::min(solid,1.-double(grid.strain[MaterialGrid::at(p,skin+Vec{0.,0.,s})]));
+                    web=std::min(web,1.-double(grid.strain[MaterialGrid::at(p,core+Vec{0.,0.,s})]));
+                }
+                const double window=.5*(h.joint[k+1]-h.joint[k])/bands;
+                for(const auto& o:openings_[id]){
+                    auto d=skin-o.center;
+                    d.z=std::max(0.,std::abs(d.z)-window);
+                    if(d.squared()<o.radius*o.radius){solid=0.;break;}
+                }
+                share[j]=std::max(0.,(cut.skin*solid+cut.stringer*web)/(cut.skin+cut.stringer));
+                sum+=share[j]/hull_fibres;
+            }
+            // A seam belongs to both of its neighbours. Keep the weaker.
+            auto bending=hull_bending(cut,shell_->pitch,metal,share);
+            const bool shared=i==k*bands-1 && k>0;
+            if(shared && left_[i].bending.area<bending.area){bending=left_[i].bending;sum=std::min(sum,left_[i].web);}
+            left_[i]={bending,sum};
+        }
+    }
+}
+
+// The elastic answer of a cut. Its frequency follows from the section and from
+// the mass on both sides. The factor 1.5 gives a uniform free beam its first
+// mode. The damping ratio is that of built-up sheet metal, fitted.
+void Structure::spring(int i,Crease& c,const Stock& fore,const Stock& all){
+    constexpr double damping=.05;
+    const auto& cut=shell_->cut[i];
+    const double area=left_[i].bending.area;
+    if(std::abs(all.mass-c.mass)<.005*c.mass && c.area==area)return;
+    c.mass=all.mass;c.area=area;
+    double turn=0.,cross=0.,reach=0.;
+    c.give=0.;
+    for(int side=0;side<2;++side){
+        const auto& a=side?all:fore;
+        const double m=std::max(1.,a.mass-(side?fore.mass:0.));
+        const double f=a.first.z-(side?fore.first.z:0.),s=a.square.z-(side?fore.square.z:0.);
+        const double own=std::max(1.,s-f*f/m+m*cut.half*cut.half),arm=f/m-cut.station;
+        turn+=1./own;c.give+=1./m+arm*arm/own;cross+=arm/own;
+        reach+=std::sqrt(own/m+arm*arm);
+    }
+    c.free=std::max(1.e-15,turn-cross*cross/c.give);
+    const double young=section_material(spec_,i<bands?Nose:i<2*bands?Keel:Tail).young;
+    c.bend=1.5*young*std::max(1.e-6,area)*.5*cut.depth*cut.depth/reach;
+    const double w=std::sqrt(c.bend*c.free),wd=w*std::sqrt(1.-damping*damping);
+    const double fade=std::exp(-damping*w*fixed_dt),s=std::sin(wd*fixed_dt)/wd;
+    const double x=std::cos(wd*fixed_dt);
+    c.keep=fade*(x+damping*w*s);c.feed=fade*s;c.hold=fade*(x-damping*w*s);
+}
+
+void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
+    weigh_cuts();
+    std::array<Stock,hull_bays+1> ahead{};
+    for(int k=0;k<hull_bays;++k){ahead[k+1]=ahead[k];ahead[k+1].add(stock[k]);}
+    int torn=-1;
+    for(int i=0;i<hull_cuts;++i){
+        const int fore=i<bands?Nose:i<2*bands?Keel:Tail,aft=i+1<bands?Nose:i+1<2*bands?Keel:Tail;
+        auto& hinge=hinge_[i];
+        if(parts_[fore].detached || parts_[aft].detached || tear_[i]>=1.){hinge={};continue;}
+        const auto& cut=shell_->cut[i];
+        const auto& have=left_[i];
+        auto& p=parts_[aft==Keel?fore:aft];
+        const double sound=(1.-.79*p.fire)*(1.-.68*p.fatigue);
+        const auto use=[&](const HullSection& c){
+            if(have.bending.area<=0. || sound<=0.)return 1.e9;
+            const double up=c.moment.x>0.?have.bending.sag:have.bending.hog;
+            const double bend=std::hypot(c.moment.x/std::max(1.,up),c.moment.y/std::max(1.,have.bending.side))+
+                std::abs(c.force.z)/(have.bending.area*section_material(spec_,fore).yield*rupture_ratio);
+            const double web=std::max(1.e-6,have.web);
+            const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+std::abs(c.moment.z)/(cut.torque*web);
+            return std::hypot(bend,shear)/sound;
+        };
+        spring(i,hinge,ahead[i+1],ahead[hull_bays]);
+        const auto& asked=hull_cut_[i];
+        if(!hinge.set){hinge.load=asked;hinge.pace={};hinge.set=true;}
+        if(!hinge.open){
+            const double stiff=hinge.bend*hinge.free;
+            const auto swing=[&](Vec& load,Vec& pace,Vec goal){
+                const Vec off=load-goal,was=pace;
+                load=goal+off*hinge.keep+was*hinge.feed;
+                pace=was*hinge.hold-off*(stiff*hinge.feed);
+            };
+            swing(hinge.load.force,hinge.pace.force,asked.force);
+            swing(hinge.load.moment,hinge.pace.moment,asked.moment);
+        }
+        double r=use(hinge.open?asked:hinge.load);
+        p.bending_ratio=std::max(p.bending_ratio,r*rupture_ratio);
+        p.stress=std::max(p.stress,std::min(1.,r)*rupture_ratio);
+        if(!hinge.open){
+            if(r<=1.)continue;
+            // The halves reach the yield load with the speed of the swing.
+            const auto closing=[](Vec load,Vec pace){return std::max(0.,pace.dot(load.normalized()));};
+            hinge.rate=closing(hinge.load.moment,hinge.pace.moment)/hinge.bend;
+            hinge.slip=closing(hinge.load.force,hinge.pace.force)*hinge.free/(hinge.bend*hinge.give);
+            hinge.load.force=hinge.load.force/r;hinge.load.moment=hinge.load.moment/r;hinge.pace={};
+            hinge.open=true;
+            r=use(asked);
+        }
+        // Two free halves joined at the cut. The hinge passes shear; its
+        // couple turns them against each other. In motion the strength
+        // brakes it.
+        const auto across=[](const HullSection& c){return std::hypot(c.force.x,c.force.y)+std::abs(c.force.z);};
+        const double over=1.-1./std::max(1.e-6,r);
+        const auto& drive=r>1.?asked:hinge.load;
+        const double excess=r>1.?over:std::max(r,0.)-1.;
+        hinge.rate=std::max(0.,hinge.rate+std::hypot(drive.moment.x,drive.moment.y)*excess*hinge.free*fixed_dt);
+        hinge.slip=std::max(0.,hinge.slip+across(drive)*excess*hinge.give*fixed_dt);
+        if(r>1.){hinge.load.force=asked.force/r;hinge.load.moment=asked.moment/r;}
+        const double metal=section_material(spec_,fore).ductility*shell_->pitch;
+        tear_[i]+=(hinge.rate*2.*cut.depth+hinge.slip)*fixed_dt/metal;
+        if(have.bending.area<=0.)tear_[i]=1.;
+        if(tear_[i]>=1. && (torn<0 || r>0.))torn=torn<0 || tear_[i]>tear_[torn]?i:torn;
+        if(tear_[i]>.02)p.bent=true;
+        if(hinge.rate<=0. && hinge.slip<=0.)hinge.open=false;
+    }
+    if(torn>=0)part_hull(torn);
+}
+
+// Open the whole section. What lies beyond leaves with everything on it.
+void Structure::part_hull(int cut){
+    tear_[cut]=1.;hinge_[cut]={};
+    const double z=shell_->cut[cut].station;
+    if(cut==bands-1 || cut==2*bands-1){
+        const int id=cut==bands-1?Nose:Tail;
+        for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
+    }else{
+        const int id=cut<bands?Nose:cut<2*bands?Keel:Tail;
+        auto& p=parts_[id];
+        const auto& grid=volumes_[id];
+        if(grid.lost>=MaterialGrid::size)return;
+        const bool forward=id==Nose || (id==Keel && z<p.center.z);
+        const double kg=p.mass/(MaterialGrid::size-grid.lost);
+        shed_solid(id,{},0.,kg,kg*section_material(spec_,id).specific_work()*compressive_fraction(id),
+                   {0.,0.,forward?-1.:1.},forward?-z:z);
+    }
+    connectivity();
+}
+} // namespace aircombat

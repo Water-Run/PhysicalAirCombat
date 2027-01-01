@@ -47,7 +47,7 @@ class SingleSpool(unittest.TestCase):
         # at a time while keeping both commands identical.
         for i in (0,1):
             previous=None
-            for severity in (.5,.75,.86):
+            for severity in (.2,.25,.3):
                 self.sim.start(**START,aircraft="Lightning-F6")
                 self.sim.request("fault",part=7+i,severity=severity)
                 frame=self.sim.frame(steps=192)

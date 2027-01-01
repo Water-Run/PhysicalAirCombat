@@ -131,14 +131,15 @@ class Antei(unittest.TestCase):
         aged=trial(7500.,0.)
         self.assertEqual(young["state"]["integrity"],aged["state"]["integrity"])
         self.assertFalse(aged["debris"])
-        light=trial(0.,.98)
+        light=trial(0.,.3)
         self.assertGreater(light["state"]["integrity"],.985)
-        # Hit the engine harder and harder. Its mounting decides when it goes.
+        # Hit the engine harder and harder, from 1.3 m/s upwards. Its mounting
+        # decides when it goes.
         # Until then every blow leaves more damage, and more on an old airframe.
         def outcome(hours):
             whole=young["state"]["integrity"]
-            for step in range(20,41):
-                p=trial(hours,step*.05)
+            for step in range(10,41):
+                p=trial(hours,step*.02)
                 shed=sum(d["mass"] for d in p["debris"])
                 self.assertAlmostEqual(p["state"]["mass"]-p["state"]["fuel"]+shed,TYPE["mass_empty_equipped_kg"],delta=.04)
                 if p["debris"]:return step,last,p
@@ -147,10 +148,10 @@ class Antei(unittest.TestCase):
             self.fail("the hardest blow left the engine in place")
         fresh,partial,lost=outcome(0.)
         worn,_,_=outcome(7500.)
-        self.assertGreater(fresh,20)
+        self.assertGreater(fresh,10)
         self.assertLessEqual(worn,fresh)
         self.assertLess(partial["state"]["engines"][2]["health"],.96)
-        new,old=trial(0.,1.),trial(7500.,1.)
+        new,old=trial(0.,.35),trial(7500.,.35)
         self.assertLess(old["state"]["integrity"],new["state"]["integrity"])
         self.assertEqual({d["part"] for d in lost["debris"]},{16})
         detached=[motor for motor in lost["own"]["motors"] if motor[13]]

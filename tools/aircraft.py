@@ -650,7 +650,10 @@ def generate():
         yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name), tanks[name]))
 
     weights = json.loads((DATA/"design-weights.json").read_text("utf8"))["aircraft"]
-    assert set(weights) <= set(profiles)
+    cabins = json.loads((DATA/"cabin-pressure.json").read_text("utf8"))["aircraft"]
+    # Written by build/hull_sizing, which also checks that it is current.
+    sheets = json.loads((DATA/"panels.json").read_text("utf8"))["aircraft"]
+    assert set(weights) <= set(profiles) and set(cabins) <= set(profiles) and set(sheets) == set(profiles)
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
            "// Generated from data/aircraft.json by tools/aircraft.py.",
            "constexpr Airframe airframes[] = {"]
@@ -691,16 +694,16 @@ def generate():
             tank_arm=store["center"][0]-wing["ribs"][0][0]
             assert sag>0. and tank_arm>0.
             plan+=", "+val(store["share"]*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
-        if "panel_support" in wing:
+        if name in sheets:
             if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
             for skin in ("hull","wing"):
-                gauge_mm,width_mm,framed=wing["panel_support"][skin]
+                gauge_mm,width_mm,framed=sheets[name][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
                 plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
         stops=("flap_start_m","slat_start_m","aileron_end_m")
         last=max((i for i,k in enumerate(stops) if k in wing),default=-1)
         for key in stops[:last+1]:
-            assert "panel_support" in wing
+            assert name in sheets
             x=wing.get(key,0.)
             split=wing["ribs"][wing["division"]][0]
             if key=="aileron_end_m":
@@ -775,6 +778,17 @@ def generate():
             blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0]
             fit+=blank[len(fit):]
             fit+=map(val,a["strut_stroke_m"])
+        if name in cabins:
+            blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0,0,0]
+            fit+=blank[len(fit):]
+            fit.append(val(cabins[name]["pressure_pa"]))
+        if "body_radius" in a:
+            blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0,0,0,0]
+            fit+=blank[len(fit):]
+            fit.append(val(a["body_radius"]))
+        blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0,0,0,0,0]
+        fit+=blank[len(fit):]
+        fit.append(val(a["nose_m"]))
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

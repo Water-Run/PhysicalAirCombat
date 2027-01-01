@@ -73,11 +73,11 @@ class Firebird(unittest.TestCase):
         intact = self.fly(.55)
         def module(frame, part):
             return next(m for m in frame["members"] if m["id"] == part)
-        # The blow carries the mass of the foreplane at 32, 72 and 128 m/s.
+        # The blow carries the mass of the foreplane at 8, 16 and 26 m/s.
         # Whether the root holds follows from its strength.
         for part, roll in ((9, -1.), (10, 1.)):
             severed = []
-            for severity in (1., 1.5, 2.):
+            for severity in (.5, .7, .9):
                 damaged = self.fly(.55, part, severity)
                 lost = [piece["part"] for piece in damaged["debris"]]
                 self.assertIn(lost, ([], [part]))

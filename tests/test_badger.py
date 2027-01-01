@@ -146,38 +146,45 @@ class Badger(unittest.TestCase):
         if not any("vent" in r for r in loose):self.assertLess(gone,5.)
         return after,{q["part"]:q for q in after["debris"]}
 
-    def test_engine_blow_loads_the_root_until_the_mounting_shears(self):
-        # The engine sits in the wing root. Its mounting passes the blow on to
-        # the root until it shears. A harder blow then leaves the root less.
+    def test_engine_mounting_is_the_fuse_of_the_root(self):
+        # The engine sits in the wing root. Its mounting is made for the loads
+        # of the engine, the root for those of the wing. So the mounting shears
+        # first, and no blow on the engine opens the root.
         for side in (0,1):
-            held,free=[],[]
-            for severity in (.8,1.,1.2,1.4,1.6,2.):
+            gone=[]
+            for severity in (.2,.3,.4,.5,.7,1.,1.5,2.):
                 after,debris=self.strike(7+side,severity)
                 root=next(m["health"] for m in after["members"] if m["id"]==3+side)
                 self.assertIn(set(debris),(set(),{7+side}))
-                (free if debris else held).append((severity,root))
+                gone.append(bool(debris))
+                self.assertGreater(root,.98)
                 for tank in after["state"]["tanks"][:2]:self.assertGreater(tank["kg"],6000.)
-            self.assertTrue(held and free)
-            self.assertLess(max(held)[0],min(free)[0],"a harder blow spared the mounting")
-            self.assertEqual([h for _,h in held],sorted((h for _,h in held),reverse=True))
-            self.assertEqual([h for _,h in free],sorted(h for _,h in free))
-            self.assertLess(held[-1][1],free[0][1])
+            self.assertEqual(gone,sorted(gone),"a harder blow spared the mounting")
+            self.assertEqual({gone[0],gone[-1]},{False,True})
 
     def test_broken_root_takes_what_hangs_from_it(self):
         for side in (0,1):
+            whole={3+side,5+side,7+side,14+side}
             lost=[]
-            for severity in (1.,1.2,1.4,1.7,2.):
+            health=1.1
+            for severity in (.7,.8,.9,1.,1.2,1.5,2.):
                 after,debris=self.strike(3+side,severity)
-                self.assertIn(set(debris),(set(),{3+side,5+side,7+side,14+side}))
-                lost.append(bool(debris))
+                # What hangs from the root can be shaken off it. When the root
+                # goes, all of it goes along.
+                self.assertLessEqual(set(debris),whole)
+                root=next(m["health"] for m in after["members"] if m["id"]==3+side)
+                self.assertLess(root,health) if root else self.assertEqual(set(debris),whole)
+                health=root
+                lost.append(set(debris))
                 tanks=after["state"]["tanks"]
                 self.assertGreater(tanks[1-side]["kg"],6000.)
-                if debris:
-                    self.assertEqual(debris[7+side]["carrier"],debris[3+side]["serial"])
+                if 3+side in debris:
+                    # The engine leaves with the root, or its mounting sheared.
+                    self.assertEqual(debris[7+side].get("carrier",debris[3+side]["serial"]),debris[3+side]["serial"])
                     self.assertLess(tanks[side]["kg"],.01)
                 else:self.assertGreater(tanks[side]["kg"],6000.)
-            self.assertEqual(lost,sorted(lost),"a harder blow spared the root")
-            self.assertEqual({lost[0],lost[-1]},{False,True})
+            self.assertTrue(all(a<=b for a,b in zip(lost,lost[1:])),"a harder blow spared a part")
+            self.assertEqual([lost[0],lost[-1]],[set(),whole])
 
 
 if __name__=="__main__":

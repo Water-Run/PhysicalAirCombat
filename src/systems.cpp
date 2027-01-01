@@ -717,7 +717,8 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const double arm = unit(std::sqrt(12200/std::max(12000.,f.qbar_pa)));
     const double x = norm(in.stick.roll), rudder = norm(in.stick.yaw);
     double y = norm(in.stick.pitch);
-    const bool airborne = !f.wow && f.tas_mps>48;
+    // The switch sits in the landing gear. A belly on the water leaves it open.
+    const bool airborne = !f.on_gear && f.tas_mps>48;
     // Direct control and the two lightest helpers fly the aircraft through
     // its own linkage, feel unit and computers. The stronger helpers and the
     // computer pilots are a law of their own on top of the actuators.
@@ -911,7 +912,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         if(airborne)pitch+=pitch_integral_;
         else pitch_integral_ = approach(pitch_integral_,0,.28);
         rudder_compensation_=roll_hold_=0.;pedal_coupling_=false;
-        if (in.assist && f.wow) {
+        if (in.assist && f.on_gear) {
             // Dampen rapid rotation while the main gear still carries weight.
             pitch -= .78*f.q_rad_s;
         }

@@ -706,14 +706,17 @@ void Structure::check_saddle(int id){
 // Resolve a cut on a damaged shell from the forces already carried by
 // its nodes. A tear first removes facing material. The frames and the two
 // spar caps have their own remaining stock until the volume is crushed.
-void Structure::load_damaged_sections(){
+std::vector<Structure::Tear> Structure::load_damaged_sections(){
+    std::vector<Tear> tears;
+    passes_.fill(1.);
     // From the tips inwards. A section that lets go hands on no more than it
     // could bear, so what hangs from it must be settled before its carrier.
     std::array<std::pair<int,int>,Pylon0> order{};
     int damaged=0;
     for(int id=0;id<Pylon0;++id){
         const auto& p=parts_[id];
-        if(!p.active || p.detached || p.mass<1.e-5 || (id>=RootL && id<=WingR)
+        // The three barrels are weighed as one beam in bend_hull().
+        if(!p.active || p.detached || p.mass<1.e-5 || id<=WingR
             || gear_part_id(id) || (!volumes_[id].changed && openings_[id].empty()))continue;
         int depth=0;
         for(int parent=p.parent;parent>=0;parent=parts_[parent].parent)++depth;
@@ -902,13 +905,19 @@ void Structure::load_damaged_sections(){
         // The demand is an elastic trial. The metal itself carries no more
         // than its hardened strength, and then parts.
         p.stress=std::max(p.stress,std::min(worst,rupture_ratio));
-        if((no_path || worst>rupture_ratio) && grid.lost<MaterialGrid::size){
-            const double kg=p.mass/(MaterialGrid::size-grid.lost);
-            shed_solid(id,{},0.,kg,kg*mat.specific_work()*compressive_fraction(id),
-                       failed_direction,failed_cut);
-        }
+        if((no_path || worst>rupture_ratio) && grid.lost<MaterialGrid::size)
+            tears.push_back({id,failed_direction,failed_cut});
         passed=handed;
     }
+    if(!passed.empty())for(int id=0;id<Pylon0;++id)if(parts_[id].active && !parts_[id].detached){
+        Vec asked{},given{};
+        for(int k=0;k<cell_nodes;++k){
+            const auto& force=nodes_[begin_[id]+k].force;
+            asked+=force;given+=force*passed[begin_[id]+k];
+        }
+        if(asked.squared()>1.e-9)passes_[id]=std::min(1.,std::sqrt(given.squared()/asked.squared()));
+    }
+    return tears;
 }
 
 // Carry excess plastic work into the material behind the impression.

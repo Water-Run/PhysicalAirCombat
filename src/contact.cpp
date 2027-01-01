@@ -7,7 +7,11 @@
 #include "frame_jobs.hpp"
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <mutex>
 #include <numbers>
+#include <string>
+#include <vector>
 
 namespace aircombat {
 namespace {
@@ -30,7 +34,60 @@ Vec support(const Corners& hull,Vec direction) {
 
 ShellProfile ShellProfile::lookup(const Airframe& spec,int id){
 #include "aircraft/shells.inc"
+    if(id==Nose || id==Keel || id==Tail)return {round_body(spec,id)};
     return {};
+}
+// Radius 1-u^p over a length in radii, with the middle moved by a share of
+// the lost radius: the belly of a transport sweeps up to the tail, the crown
+// comes down to the nose. Fitted to the measured outlines of A340, 737, An-22,
+// Trident and Tu-154, to B-52 and H-6, and to the fighters. The barrels meet
+// in front of and behind the wing box, where the production joints are.
+std::span<const ShellProfile::Section> ShellProfile::round_body(const Airframe& spec,int id){
+    using Barrels=std::array<std::vector<Section>,3>;
+    static std::mutex gate;
+    static std::map<std::string,Barrels,std::less<>> known;
+    const std::scoped_lock lock(gate);
+    auto found=known.find(spec.id);
+    if(found==known.end()){
+        // Swept fins and tail planes reach past the body. Measured outlines
+        // end at 0.94 to 1 of the overall length.
+        const double length=.97*spec.length_m,first=spec.nose_m<0.?spec.nose_m:-.587*spec.length_m,last=first+length;
+        const double body=spec.body_radius();
+        const auto& root=spec.plan.ribs[0];
+        const double front=std::clamp(std::min(first+.333*length,root.leading-.1*body),first+.15*length,first+.6*length);
+        const double rear=std::clamp(std::max(first+.76*length,root.trailing+.1*body),front+.15*length,first+.9*length);
+        struct Taper {double length,power,share;};
+        const bool fighter=spec.role==Role::fighter || spec.role==Role::attack || spec.role==Role::recon;
+        const bool liner=spec.role==Role::liner || spec.role==Role::transport;
+        const Taper bow=fighter?Taper{7.,2.5,-.4}:liner?Taper{3.2,2.9,-.35}:Taper{3.6,2.9,-.2};
+        const Taper stern=fighter?Taper{3.,2.9,.1}:liner?Taper{7.,2.,.85}:Taper{7.,2.6,.3};
+        const auto section=[&](double z){
+            const bool ahead=z<.5*(first+last);
+            const auto& taper=ahead?bow:stern;
+            const double u=saturate(1.-(ahead?z-first:last-z)/(taper.length*body));
+            Section s{z,std::max(.08,body*(1.-std::pow(u,taper.power))),0.,0.};
+            double tall=s.half,middle=taper.share*(body-s.half);
+            // A buried engine keeps the body around its case.
+            for(int e=0;e<spec.engine_count;++e){
+                const auto box=engine_box(spec,e);
+                if(!box.buried || z<box.center.z-box.half.z || z>box.center.z+box.half.z+.02*length)continue;
+                s.half=std::max(s.half,std::abs(box.center.x)+box.half.x);
+                if(box.half.y>tall){tall=box.half.y;middle=box.center.y;}
+            }
+            s.low=middle-tall;s.high=middle+tall;
+            return s;
+        };
+        Barrels made;
+        const double ends[]{first,front,rear,last};
+        constexpr int rows=13;
+        for(int k=0;k<3;++k)for(int i=0;i<rows;++i){
+            // Closer rows where the outline turns fastest.
+            const double t=double(i)/(rows-1),w=k==0?t*t:k==2?1.-(1.-t)*(1.-t):t;
+            made[k].push_back(section(std::lerp(ends[k],ends[k+1],w)));
+        }
+        found=known.emplace(spec.id,std::move(made)).first;
+    }
+    return found->second[id==Nose?0:id==Keel?1:2];
 }
 Vec ShellProfile::point(const Section& r,double u,double v)const{
     if(axis==Body){

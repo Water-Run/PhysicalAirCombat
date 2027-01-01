@@ -144,7 +144,7 @@ void last_web(){
         Structure s(a);
         const double mass=attached_mass(s);
         cut_rib(s,id,rib,span_cells/2+7,web,web,.08,.001);
-        for(double load:{0.,.02,.05,.3}){
+        const auto lost=[&](double load){
             Structure sample=s;
             FlightState f;
             f.agl_m=f.altitude_m=2000.;
@@ -154,17 +154,26 @@ void last_web(){
             Structure::AirLoads flow;
             flow.force[id].y=f.aero_normal_n;
             sample.residual(f,{},flow);
-            const bool lost=sample.wing_state(side).hole(span_cells-1,3);
-            test(sample.wing_state(side).frame_lost[span_cells-1]==lost,
+            const bool gone=sample.wing_state(side).hole(span_cells-1,3);
+            test(sample.wing_state(side).frame_lost[span_cells-1]==gone,
                  "missing tip retained frame stock or unloaded web lost its frame");
-            // A movable edge has no bending path. A face sheet and
-            // a spar possess different net sections under the same force.
-            const bool release=web==11 || (web==2 && load>=.05) || load>=.3;
-            test(lost==release,"surviving wing web ignored stock or applied load");
             test(!sample.part(RootL+side).detached && !sample.part(id).detached &&
                  !sample.wing_state(1-side).hole(span_cells-1,3),"rupture did not stay local");
             balance(sample,mass);
+            return gone;
+        };
+        // Load in g on the outer panel that parts what is left of the station.
+        // A movable edge has no bending path. A strip of cover has no web for
+        // the shear. A spar holds until its own metal gives.
+        test(lost(0.)==(web==11),"unloaded station parted or a movable edge held");
+        if(web==11)continue;
+        double low=1.e-4,high=3.;
+        for(int k=0;k<16;++k){
+            const double mid=std::sqrt(low*high);
+            (lost(mid)?high:low)=mid;
         }
+        std::cout<<"web "<<web<<" parts at "<<high<<" g\n";
+        test(web==2?high<.05:high>.1 && high<1.,"surviving wing web ignored stock or applied load");
     }
 }
 
@@ -174,7 +183,9 @@ void wind(Structure& s,double q,double incidence=6.){
     FlightState f;
     f.agl_m=f.altitude_m=1200.;
     f.qbar_pa=q;
-    f.tas_mps=std::sqrt(2.*q);
+    // Denser air instead of more speed, as in a pressurised tunnel. The lift
+    // coefficient would change on the way through the speed of sound.
+    f.tas_mps=std::min(std::sqrt(2.*q),200.);
     f.alpha_deg=incidence;
     SystemsState systems;
     for(int step=0;step<2;++step){
@@ -199,28 +210,87 @@ void wind(Structure& s,double q,double incidence=6.){
     }
 }
 
-void residual_wing(const char* name,double radius,double low,double high,double incidence=6.){
+// Share of the metal left at the weakest station of a wing, skin as one
+// layer and each of the two spars as three, as the sections are built.
+double weakest(const Structure& s,int side){
+    const auto& w=s.wing_state(side);
+    double least=1.;
+    for(int row=0;row<span_cells;++row){
+        double left=0.,full=0.;
+        for(int j=0;j<depth_cells;++j){
+            const double u=(j+.5)/depth_cells;
+            if(u<.115 || u>=s.spec().plan.hinge)continue;
+            const double depth=std::sqrt(4.*u*(1.-u))*(1.-.47*u),stock=depth*depth*(j==3 || j==7?4.:1.);
+            full+=stock;left+=stock*(1.-w.damage[row*depth_cells+j]);
+        }
+        least=std::min(least,left/full);
+    }
+    return least;
+}
+
+double residual_wing(const char* name,double radius,double incidence=6.){
     const auto& spec=airframe(name);
     const auto& plan=spec.plan;
     const auto rib=plan.at(std::lerp(plan.ribs[0].span,plan.ribs[plan.division].span,.71));
     Structure s(spec);
     const double initial=attached_mass(s);
+    // Loads as shares of the lift that the wing is designed for. The lift of
+    // the whole wing grows with the dynamic pressure at a fixed incidence.
+    auto light=s;
+    wind(light,100.,incidence);
+    const double lift=std::abs(light.wing_state(0).normal)+std::abs(light.wing_state(1).normal);
+    // Pushing over, the limit is 1 g for a transport and .44 of the pull for
+    // the others, the same envelope as in Structure::load().
+    const double envelope=incidence>0.?1.:spec.limit_g<=2.5?1./spec.limit_g:.44;
+    const double limit=100.*envelope*spec.limit_g*(spec.dry_mass+.75*spec.fuel_capacity_kg)*gravity/lift;
     auto intact=s;
-    wind(intact,high,incidence);
-    test(!intact.part(WingR).detached,"control wing separated under the same load");
+    wind(intact,limit,incidence);
+    test(!intact.part(WingR).detached && !intact.part(RootR).detached,"intact wing broke at its limit load");
     s.crush(RootR,rib.point(1,.29),{},radius*rib.chord(),.25*work(s,RootR));
     auto gentle=s;
-    wind(gentle,low,incidence);
-    test(!gentle.part(WingR).detached,"opening alone severed the spar");
+    wind(gentle,.1*limit,incidence);
     balance(gentle,initial);
-    wind(s,high,incidence);
-    test(s.part(WingR).detached && !s.part(RootR).detached && !s.part(WingL).detached,
-         "damaged section strength or load path");
+    const double stock=weakest(s,1);
+    if(stock<.1){
+        // Both spars are gone, a strip of skin cannot hold even this.
+        std::cout<<name<<" at "<<incidence<<" deg has "<<stock<<" of a section left\n";
+        test(gentle.part(WingR).detached && !gentle.part(WingL).detached,"wing without spars held");
+        return 0.;
+    }
+    test(!gentle.part(WingR).detached,"opening alone severed the spar");
+    // Force on the right wing that breaks it. A torn wing lifts less at the
+    // same pressure, so the lift is measured at a light load and scaled.
+    const auto strength=[&](const Structure& wing){
+        double low=.1,high=6.;
+        auto light=wing;
+        wind(light,low*limit,incidence);
+        const double lift=std::abs(light.wing_state(1).normal)/low;
+        for(int k=0;k<10;++k){
+            const double mid=std::sqrt(low*high);
+            auto trial=wing;
+            wind(trial,mid*limit,incidence);
+            (trial.part(WingR).detached || trial.part(RootR).detached?high:low)=mid;
+        }
+        return std::pair{high,high*lift};
+    };
+    // What is left of the worst section holds the same share of what the whole
+    // wing held. Cracks, the shifted middle and the lost box take some of it.
+    const auto [sound,whole]=strength(intact);
+    const auto [high,torn]=strength(s);
+    std::cout<<name<<" at "<<incidence<<" deg breaks at "<<sound<<" of its limit load, with "<<stock<<" of a section at "<<high<<", "<<torn/1.e3<<" of "<<whole/1.e3<<" kN\n";
+    test(sound>1.2,"intact wing below its ultimate load");
+    // Bending follows the metal that is left, shear stays with the webs.
+    test(torn>.5*stock*whole && torn<whole,"damaged wing strength does not follow the metal that is left");
+    wind(s,1.02*high*limit,incidence);
+    // The torn wing lifts less, so the sound one may reach its own limit first.
+    test(s.part(WingR).detached && !s.part(RootR).detached,"damaged section strength or load path");
+    test(high>.98*sound || !s.part(WingL).detached,"damage on one side broke the other wing");
     test(!s.part(WingR).air_force.squared() && !s.part(WingR).applied_load.squared(),
          "detached wing still loaded");
     for(int i=section_count/2;i<section_count;++i)
         test(!s.wing_state(1).strip[i].normal,"released span still carrying lift");
     balance(s,initial);
+    return torn;
 }
 
 void retained_case(){
@@ -383,43 +453,63 @@ void rudder_cutout(){
     test(ratio[0]>0. && ratio[1]>1.05*ratio[0],"hole at a rudder station cost no strength");
 }
 // A fin that tears off hands its carrier no more than the load at which it
-// tore. Only the stump below the tear still bears in full on the tail.
+// tore. Only the stump below the tear still bears in full on the tail. A
+// whole fin in turn hands on no more than its own mount holds.
 void severed_load(){
     const auto& spec=airframe("F-20");
-    double asked[2]{},carrier[2]{};
-    for(int torn=0;torn<2;++torn){
+    const auto bear=[&](bool torn,double pressure,double& asked){
         Structure s(spec);
         const auto& p=s.part(FinL);const auto& t=s.part(Tail);
         const Vec h=p.half;
         if(torn)s.crush(FinL,p.center+Vec{-.8*h.x,-.3*h.y,0.},{},.3,.02*work(s,FinL));
         s.crush(Tail,t.center+Vec{.4*t.half.x,.62*t.half.y,-.25*t.half.z},{},.37,.043*work(s,Tail));
         const int before=s.volume(FinL).lost;
-        test((before>0)==bool(torn) && s.volume(Tail).lost>0 && !p.detached,"the tail must start pierced");
+        test((before>0)==torn && s.volume(Tail).lost>0 && !p.detached,"the tail must start pierced");
         Structure::AirLoads flow{};
         FlightState f;
         f.nz=1.;f.agl_m=f.altitude_m=1300.;
-        flow.force[FinL]={8.e6*h.z*h.y,0.,0.};
+        flow.force[FinL]={pressure*h.z*h.y,0.,0.};
         s.update(f,{},{},&flow);
-        asked[torn]=s.part(FinL).bending_ratio;
-        carrier[torn]=s.part(Tail).bending_ratio;
-        test(!torn || s.volume(FinL).lost>before || s.part(FinL).detached,"the fin must tear in this step");
+        asked=s.part(FinL).bending_ratio;
+        test((torn && asked>rupture_ratio)==(s.volume(FinL).lost>before) || s.part(FinL).detached,"the fin must tear in this step");
         test(s.part(FinL).stress<=rupture_ratio+1.e-9,"a torn fin reported more than it could carry");
+        return s.part(Tail).bending_ratio;
+    };
+    double whole=0.,pierced=0.,last=0.;
+    for(double pressure:{1.e4,1.e5,8.e6}){
+        const double full=bear(false,pressure,whole),torn=bear(true,pressure,pierced);
+        std::cout<<"F-20 tail, demand over yield "<<full<<" under a whole fin at "<<whole<<", "<<torn<<" under one at "<<pierced<<'\n';
+        if(pierced<rupture_ratio)test(std::abs(torn-full)<.05*full,"a sound section lost load on its way");
+        else if(whole<rupture_ratio)test(torn<.9*full,"a torn fin loaded its carrier beyond its breaking load");
+        else test(full<3.*last && torn<3.*last,"a mount handed on more than it holds");
+        last=full;
     }
-    std::cout<<"F-20 tail, demand over yield "<<carrier[0]<<" under a whole fin, "<<carrier[1]<<" under one torn at "<<asked[1]<<'\n';
-    test(asked[1]>10. && carrier[1]<.5*carrier[0],"a torn fin loaded its carrier beyond its breaking load");
+    test(pierced>10.,"no overload in the last case");
 }
-void residual_shell(const char* name,int id,double low,double high){
-    Structure s(airframe(name));
-    const auto& p=s.part(id);
-    const Vec h=p.half;
+void residual_shell(const char* name,int id){
+    const Structure sound(airframe(name));
+    const double initial=attached_mass(sound);
+    // The lightest blow that takes material out. How much that needs follows
+    // from the gauge of the shell.
+    const auto struck=[&](double share){
+        Structure s=sound;
+        const auto& p=s.part(id);
+        const Vec h=p.half;
+        const Vec hit=p.center+Vec{id==FinL?-.8*h.x:id==StabL?.65*h.x:.4*h.x,
+                                   id==FinL?.65*h.y:.62*h.y,id==Nose?.65*h.z:-.25*h.z};
+        s.crush(id,hit,{},id==Nose?.58:.37,share*work(s,id));
+        return s;
+    };
+    double share=.03;
+    while(share<.5 && !struck(share).volume(id).lost)share*=1.1;
+    test(share<.5,"half of its crushing work left a shell whole");
+    const Structure s=struck(share);
+    const Vec h=s.part(id).half;
     const bool upright=id==FinL;
-    const Vec hit=p.center+Vec{upright?-.8*h.x:id==StabL?.65*h.x:.4*h.x,
-                               upright?.65*h.y:.62*h.y,id==Nose?.65*h.z:-.25*h.z};
-    const double initial=attached_mass(s);
-    s.crush(id,hit,{},id==Nose?.58:.37,(id==Nose?.085:.043)*work(s,id));
     const int removed=s.volume(id).lost;
-    test(removed>0 && !s.part(id).detached,"test must start with a partially pierced member");
-    for(double pressure:{low,high,-high}){
+    test(!s.part(id).detached,"test must start with a partially pierced member");
+    // A steady transverse pressure for a third of a second.
+    const auto press=[&](double pressure,double& asked){
         auto specimen=s;
         Structure::AirLoads flow{};
         FlightState f;
@@ -428,11 +518,25 @@ void residual_shell(const char* name,int id,double low,double high){
         const double force=4.*pressure*h.z*(upright?h.y:h.x);
         flow.force[id]=upright?Vec{force,0,0}:Vec{0,force,0};
         specimen.update(f,{},{},&flow);
-        if(pressure==low)test(specimen.volume(id).lost==removed && !specimen.part(id).detached,
-                              "unloaded cut kept shedding");
-        else test(specimen.volume(id).lost>removed || specimen.part(id).detached,
-                  "pierced shell carried excessive transverse load");
+        asked=specimen.part(id).bending_ratio;
+        const auto gave=[&]{return specimen.volume(id).lost>removed || specimen.part(id).detached;};
+        for(int i=0;i<60 && !gave();++i)specimen.update(f,{},{},&flow);
+        const bool broke=gave();
         balance(specimen,initial);
+        return broke;
+    };
+    // Demand over yield grows with the pressure. Above the hardened strength
+    // of the metal the cut runs, well below it nothing more is lost.
+    const double mild=.1*sound.spec().limit_g*(sound.spec().dry_mass+.75*sound.spec().fuel_capacity_kg)*gravity/sound.spec().area_m2;
+    for(double sign:{1.,-1.}){
+        double base=0.,asked=0.;
+        const bool kept=!press(sign*mild,base);
+        std::cout<<name<<" part "<<id<<" pierced by "<<share<<" of its work, demand over yield "<<base<<" at "<<sign*mild<<" Pa\n";
+        test(kept && base>0.,"unloaded cut kept shedding");
+        const double breaking=mild*rupture_ratio/base;
+        test(!press(sign*.6*breaking,asked),"pierced shell shed below its strength");
+        test(press(sign*1.4*breaking,asked) && asked>rupture_ratio,"pierced shell carried excessive transverse load");
+        std::cout<<name<<" part "<<id<<" pierced by "<<share<<" of its work parts at "<<sign*breaking/mild*.1<<" of the pressure at the limit load\n";
     }
 }
 
@@ -473,11 +577,12 @@ void severed_box(){
 void residual_support(){
     const int previous=physics_hz;
     set_physics_hz(live_physics_hz);
-    residual_wing("J-8I",.097,8000.,44000.);
-    residual_wing("J-8I",.097,8000.,44000.,-6.);
-    residual_wing("Trident-1E",.097,8000.,17000.);
-    residual_wing("MiG-29A",.165,2500.,8000.);
-    residual_wing("B737-800",.097,2500.,8000.);
+    // The lower cover is the weaker one under compression.
+    test(residual_wing("J-8I",.097)>residual_wing("J-8I",.097,-6.),"wing stronger when pushed than when pulled");
+    residual_wing("Trident-1E",.097);
+    residual_wing("MiG-29A",.097);
+    residual_wing("MiG-29A",.165);
+    residual_wing("B737-800",.097);
     retained_case();
     lug_support();
     outboard_fittings();
@@ -490,10 +595,10 @@ void residual_support(){
     severed_box();
     rudder_cutout();
     severed_load();
-    residual_shell("MiG-29A",Nose,5000.,25000.);
-    residual_shell("MiG-29A",FinL,3500.,25000.);
-    residual_shell("MiG-29A",StabL,3500.,25000.);
-    residual_shell("B737-800",StabL,1000.,17000.);
+    residual_shell("MiG-29A",Nose);
+    residual_shell("MiG-29A",FinL);
+    residual_shell("MiG-29A",StabL);
+    residual_shell("B737-800",StabL);
     set_physics_hz(previous);
 }
 void exercise(const char* id) {
@@ -507,9 +612,17 @@ void exercise(const char* id) {
     test(!s.lost() && s.effects().aero.lift==1 && s.broken_links()==0,"spurious damage");
     const auto& panel=s.part(WingL);
     const Vec impact=panel.center+panel.half;
-    // Enough to bend the outer panel. At .91 the panel left with 139 kJ,
-    // far beyond what its joint can absorb, and the joint has to part.
-    s.hit(WingL,{impact,{0,1,.26},.55});
+    // Enough to bend the outer panel: 18 m/s. At 5 m/s the box takes the blow
+    // as a spring.
+    {
+        auto mild=s;
+        mild.hit(WingL,{impact,{0,1,.26},.4});
+        for(int k=0;k<164;k++)mild.update(state,sys,flex);
+        double left=0;
+        for(auto d:mild.part(WingL).delta)left=std::max(left,d.length());
+        test(left<.0005 && !mild.broken_links(),"elastic response");
+    }
+    s.hit(WingL,{impact,{0,1,.26},.75});
     for(int k=0;k<164;k++)s.update(state,sys,flex);
     double permanent=0;
     for(auto d:panel.delta) {
@@ -594,7 +707,9 @@ void exercise(const char* id) {
     state.engines[0].running=true;
     state.engines[0].egt_c=550.;
     sys.feed[0]=1.;
-    hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.62,true});
+    // 3.3 m/s opens the casing and its lines. From about 5 m/s the mounting
+    // parts and the engine takes its fire along.
+    hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.32,true});
     state.tanks_kg={270.,270.,660.};
     const double fuel_before=state.fuel_kg;
     for(int k=0;k<180;k++){

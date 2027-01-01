@@ -1,0 +1,60 @@
+{
+  "about": "Cabin relief pressure over the ambient. It sizes the fuselage skin. Types without an entry have a pressurised cockpit only, or no figure was found.",
+  "aircraft": {
+    "B707-320B": {
+      "pressure_pa": 59300,
+      "kind": "shared",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取同族 720 的 12.9 psi"
+    },
+    "B737-200": {
+      "pressure_pa": 51700,
+      "kind": "published",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，737 的 11.25 psi"
+    },
+    "B747-400": {
+      "pressure_pa": 62700,
+      "kind": "shared",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取同族 747 的 13.65 psi"
+    },
+    "B737-800": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "A320-214": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "A340-313": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "A380-841": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "Trident-1E": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "Tu-154": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "Tu-144D": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    },
+    "C-130H": {
+      "pressure_pa": 57700,
+      "kind": "fitted",
+      "source": "NASA TM-110392 表 8 的设计压力 PG 除以 1.5，取八型平均。未找到本型公开值"
+    }
+  }
+}

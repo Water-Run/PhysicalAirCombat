@@ -34,6 +34,9 @@ struct ShellProfile {
     Vec trim_pivot{}; // incidence bearing on the airframe, separate from tail_pin
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
+    // Body of a type whose barrels have no measured outline: a round
+    // section with the slenderness of the class, on its own nose station.
+    static std::span<const Section> round_body(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;
     // Chord fraction of the fixed fin at a station. The rudder behind it
     // reacts through its bearings and is no part of the bending box.

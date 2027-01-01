@@ -445,7 +445,9 @@ void AircraftSlot::update_gear(Actuators& a){
         const double limit=reference->support.crosswind;
         const double crab=std::clamp(std::atan2(lateral,std::max(.1,ahead)),-limit,limit);
         const double demand=crab*saturate((ahead-9.)/21.)*saturate((a.gear-.86)/.14);
-        truck_alignment_rad=move(truck_alignment_rad,demand,fixed_dt*.31*supply);
+        // An aircraft that starts on approach with its legs down has set its
+        // trucks to the track already.
+        truck_alignment_rad=life>0.?move(truck_alignment_rad,demand,fixed_dt*.31*supply):demand;
     }
     move_legs(a);
     for(int i=0;i<spec.leg_count;++i){
@@ -698,7 +700,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     if(keyboard_help() && !task.autopilot){
         physical.augmentation_law=mission.assist_level;
         const int law=physical.augmentation_law;
-        if((law==2 || law==5 || law==6) && before.tas_mps>48. && !before.wow){
+        if((law==2 || law==5 || law==6) && before.tas_mps>48. && !before.on_gear){
             // Preserve legacy level 2 as the most conservative law. Limit
             // pilot demand through the column, never clamp aircraft nz.
             const double reserve=law==5?.98:law==6?.92:.84;
@@ -996,7 +998,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const double h=fixed_dt/steps;
     const Floor plane=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
     const Vec initial_vel=body.velocity,initial_omega=body.omega;
-    bool grounded=false;
+    bool grounded=false,strut=false;
     auto skin=collision_skin(structure,f,systems.state().controls.gear);
     bool remesh=false;
     // A cut changes the number of collision cells. Interior faces
@@ -1083,7 +1085,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                         structure.crush(id,local,impulse_body,radius,contact.material_work(),
                                         cell.interval,cell.panel,cell.bearing_cell);
                         remesh|=p.mass!=before || p.detached || contact.blade_work>0.;
-                        grounded=true;
+                        grounded=true;strut|=gear_part_id(id);
                     }
                 }
                 flow.add(id,local-p.center,body.basis.body(transmitted));
@@ -1129,7 +1131,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.static_air_c=column.temperature_c;
     f.sound_mps=column.sound_mps;
     f.mach=f.tas_mps/f.sound_mps;
-    f.wow=grounded;f.wheels={};
+    f.wow=grounded;f.on_gear=strut;f.wheels={};
     f.aero_force={};
     Vec torque{};
     for(int i=0;i<part_count;++i){

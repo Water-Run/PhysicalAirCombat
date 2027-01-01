@@ -3,11 +3,13 @@
 #include <numbers>
 
 #include <aircombat/flex.hpp>
+#include <aircombat/hull.hpp>
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/math.hpp>
 #include <aircombat/systems.hpp>
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace aircombat {
@@ -40,13 +42,16 @@ constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 
 struct SectionMaterial {
     double density,young,yield,ductility; // SI, terminal plastic strain
+    // Stress intensity in Pa m^.5 at which a through crack in sheet runs.
+    double toughness=0.;
     double work_strain()const{return yield*.5/young+ductility;}
     double specific_work()const{return work_strain()*yield/density;}
-    // Simply supported rectangular sheet, uniaxial compression. Frames
-    // keep carrying load after the stock between them has buckled.
+    // Simply supported rectangular sheet, uniaxial compression. The sheet is
+    // the skin alone; the framed share of the gauge stands on it as
+    // stringers, which keep carrying load after the skin has buckled.
     double effective_width(Planform::Support panel) const {
         if(panel.width<=0. || panel.gauge<=0.)return 1.;
-        const double ratio=panel.gauge/panel.width;
+        const double ratio=panel.gauge*(1.-panel.framed)/panel.width;
         constexpr double nu=.33, pi=std::numbers::pi;
         const double elastic=4.*pi*pi*young*ratio*ratio/(12.*(1.-nu*nu));
         return std::lerp(std::sqrt(saturate(elastic/yield)),1.,panel.framed);
@@ -333,6 +338,19 @@ struct InstalledUnit {
     }
 };
 
+// Internal load of the fuselage at one cut: the resultant of everything that
+// acts on the material ahead of it, inertia included. Moments are about the
+// centreline of the hull at the cut. Right, up, aft, in N and N m.
+struct HullSection {double station=0.;Vec force{},moment{};};
+// Running totals in N s, vectors in east, up and south. What the recorded
+// forces leave unexplained of the measured change of momentum is a load the
+// sections do not know about. The recoil of parts that let go is separate.
+struct MomentumAudit {double exchanged=0.,contact=0.;Vec missing{},released{};};
+
+// Box around an engine or its nacelle.
+struct EngineBox {Vec center{},half{};bool buried=false;};
+EngineBox engine_box(const Airframe& spec,int engine);
+
 class Structure {
 public:
     explicit Structure(const Airframe&);
@@ -450,7 +468,26 @@ public:
         return volumes_[Keel].lost==MaterialGrid::size || (volumes_[Keel].lost && parts_[Keel].integrity()<=0.);
     }
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
-    void water_impulse(int side,Vec point,Vec local);
+    void water_impulse(int id,Vec point,Vec local);
+    // Report an impulse that the rigid body has already received from the
+    // ground, water, a building or another aircraft. Body axes, N s.
+    void reaction(int part,Vec point,Vec impulse);
+    static constexpr int hull_cuts=3*MaterialGrid::length-1;
+    const std::array<HullSection,hull_cuts>& hull_sections()const{return hull_cut_;}
+    // Contact impulse on each part during the last step.
+    const std::array<Vec,part_count>& contact_impulses()const{return contact_seen_;}
+    const MomentumAudit& momentum_audit()const{return audit_;}
+    // Skin, stringers and strength at the same cuts, and how far each has
+    // been stretched there beyond yield, as a share of what tears it.
+    const HullShell& hull_shell()const{return *shell_;}
+    const HullDesign& hull_form()const{return *form_;}
+    // Share of the metal left in the weaker end of a bay.
+    double hull_left(int bay)const{
+        double left=1.;
+        for(int i:{bay-1,bay})if(i>=0 && i<hull_cuts)left=std::min(left,left_[i].bending.area/shell_->cut[i].area);
+        return left;
+    }
+    const std::array<double,hull_cuts>& hull_tears()const{return tear_;}
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;
 private:
@@ -517,6 +554,10 @@ private:
         };
         Stress reversal{},extreme{};
         double excursion=0.,cycles=0.,cap_strain=0.;
+        // Length over which the tie stretches before it tears, one row of
+        // fasteners. plastic is strain over this length, so that a tie takes
+        // strength * gauge * ductility in J, however long it is.
+        double gauge=.1,ductility=.1;
     };
     static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
@@ -531,6 +572,10 @@ private:
     std::array<int,part_count> joints_{};
     std::array<double,part_count> fatigue_load_{};
     std::array<double,2> bending_load_{},torsional_shear_{};
+    // Twist in N m at which the box at the wing root yields without lift.
+    std::array<double,2> box_torsion_{1.,1.};
+    // Bending that the covers hold now, over the one in a pull-up.
+    std::array<double,2> cover_hold_{1.,1.};
     std::array<double,part_count> ligament_{};
     std::vector<Node> nodes_;
     std::vector<Link> links_;
@@ -565,11 +610,16 @@ private:
     double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr,
                        int bearing_cell=-1);
     void prune_span(int side,bool reload=false);
+    double cover_gauge(const Rib&,const SectionMaterial&)const;
     double bearing_capacity(int index)const;
     void check_saddle(int id);
     void shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,double spent,
                     double kg,double joules,Vec axis={},double cut=0.);
-    void load_damaged_sections();
+    // A section that gives way: the metal beyond the cut leaves.
+    struct Tear {int part;Vec outward;double cut;};
+    std::vector<Tear> load_damaged_sections();
+    // Share of its own load that each part can still pass through its tears.
+    std::array<double,part_count> passes_{};
     void count_cycle(Link& link,const Link::Stress& now);
     std::vector<SkinLoss> skin_loss_;
     AirGradient wind_gradient_{};
@@ -613,6 +663,74 @@ private:
     struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.,requested_kg_s=0.;};
     std::array<FeedLine,max_engines> lines_{};
     std::array<Vec,2> water_moment_{};
+    std::array<double,part_count> mount_hold_{};
+    // Mass and its first and second moments about the model origin.
+    struct Stock {
+        double mass=0.;
+        Vec first{},square{},cross{}; // square xx yy zz, cross xy yz zx
+        void add(double kg,Vec at);
+        void add(const Stock&);
+        Vec spread(Vec v)const; // sum of m r (r.v)
+    };
+    struct Wrench {
+        Vec force{},moment{}; // about the model origin
+        void add(Vec at,Vec f){force+=f;moment+=at.cross(f);}
+        void add(const Wrench& w){force+=w.force;moment+=w.moment;}
+    };
+    // Water on everything that hangs from the hull or the wing, in N s about
+    // the model origin. It loads the ties of that part, and what an engine
+    // passes on to the wing ends at the strength of its mount, N.
+    std::array<Wrench,part_count> water_{};
+    static constexpr int hull_bays=hull_cuts+1;
+    // Bays of equal length between the nose, the two production joints and
+    // the tail cone, with the share of each hull part that lies in them.
+    struct HullLayout {
+        std::array<double,4> joint{};
+        std::array<double,hull_bays> middle{};
+        std::array<std::array<double,hull_bays>,3> share{};
+        std::array<double,hull_bays> tank{},fitted{};
+        double rise=0.; // height of the hull stock above the part centres
+        const FuelTanks* fuel=nullptr;
+        int bay(double z)const;
+    } hull_;
+    std::array<Stock,part_count> stock_{};
+    std::array<double,part_count> stocked_{};
+    std::array<Vec,part_count> contact_{},contact_moment_{},contact_seen_{};
+    std::array<Wrench,hull_bays> hull_contact_{};
+    std::array<HullSection,hull_cuts> hull_cut_{};
+    MomentumAudit audit_{};
+    Vec last_velocity_{},last_spin_{},last_center_{};
+    std::array<Vec,2> last_push_{}; // acceleration in the two steps before
+    int audited_=0,departed_=0;
+    double audit_mass_=0.;
+    std::shared_ptr<const HullShell> shell_;
+    // Each cut is a spring between the two halves of the hull. Water or
+    // ground load sets them swinging, and the spring carries what the swing
+    // asks for. Beyond its strength the cut opens like a stiff hinge.
+    struct Crease {
+        double rate=0.,slip=0.;    // opening beyond the elastic range
+        HullSection load{},pace{}; // internal load and its rate of change
+        double mass=0.,area=0.;    // stock for which the next line holds
+        double free=0.,give=0.,bend=0.,keep=1.,feed=0.,hold=1.;
+        bool set=false,open=false;
+    };
+    std::array<Crease,hull_cuts> hinge_{};
+    void spring(int cut,Crease&,const Stock& fore,const Stock& all);
+    std::array<double,hull_cuts> tear_{};
+    struct CutState {HullBending bending;double web=1.;};
+    std::array<CutState,hull_cuts> left_{};
+    std::array<double,3> hull_mark_{}; // damage for which left_ holds
+    // Largest load that each tail surface can develop, N.
+    std::array<double,part_count> surface_limit_{};
+    void limit_surfaces();
+    void size_joints();
+    HullDesign hull_design()const;
+    std::shared_ptr<const HullDesign> form_;
+    void weigh_cuts();
+    void bend_hull(const std::array<Stock,hull_bays>& stock);
+    void part_hull(int cut);
+    void lay_out_hull();
+    void trace_hull(const FlightState&,const AirLoads*);
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
@@ -625,7 +743,7 @@ private:
     bool project_batches(double inv_h2,int iterations,bool awake);
     bool project_four(double inv_h2,int iterations,bool awake);
     void project_tie(Link& tie,double inv_h2,double h2);
-    void fracture(Link&);
+    void fracture(Link&,int from=__builtin_LINE());
     void connectivity();
     void detach(int part);
     void load(const FlightState&, const ElasticState&, const AirLoads*);

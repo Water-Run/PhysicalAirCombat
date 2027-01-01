@@ -483,6 +483,8 @@ struct Immersion {
     double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
     bool contact=false,bus_wet=false;
     double peak_pa=0.,crush_work=0.;
+    // Water load on the bottom of each bay of the hull and the area it wets.
+    std::array<double,HullDesign::bays> bed_n{},bed_m2{};
     int first=-1;
 };
 
@@ -641,6 +643,15 @@ struct AircraftSlot {
     void advance_free_body(Terrain&,const Mission&);
     void resolve_free_body();
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
+    // Impulse of the water on one length of the fuselage in a step.
+    struct HullPatch {int part=0;Vec at,normal{},impulse{};double pressure=0.,area=0.,work=0.,entry=0.,speed=0.;};
+    bool sheltered(Vec)const;
+    void plane_hull(const Motion&,double level,Vec up,double h,std::vector<HullPatch>& out);
+    // Share of the hull bottom where the water has let air in, bay by bay.
+    std::array<double,HullDesign::bays> hull_air=dry_hull();
+    static constexpr std::array<double,HullDesign::bays> dry_hull(){
+        std::array<double,HullDesign::bays> air{};air.fill(1.);return air;
+    }
     DamageEffects failures() const;
     void command(std::string_view key,double value,bool apply=true);
     // Why an operation would have no effect now, or an empty string.

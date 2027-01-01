@@ -178,6 +178,12 @@ struct Airframe {
     // Published travel of the struts from full extension to full compression,
     // for a type without its own leg table. Zero leaves it to strut_stroke().
     double nose_stroke_m=0.,main_stroke_m=0.;
+    double cabin_pa=0.; // relief pressure over the ambient, zero for a cockpit alone
+    // Half the width of the body alone. The first rib of a swing wing stands
+    // at the edge of its glove, far outside. Zero leaves it to that rib.
+    double body_radius_m=0.;
+    double nose_m=0.; // station of the nose, zero leaves it to the overall length
+    double body_radius()const{return body_radius_m>0.?body_radius_m:plan.ribs[0].span;}
     // Part of the weight on the nose leg when standing on three supports.
     double nose_load(double centre_m)const{return (main_x_m-centre_m)/(main_x_m-nose_x_m);}
     // Travel of tyre and strut of a main leg at rest under this mass.
@@ -413,6 +419,7 @@ struct Wheel {
     // are summed. Old single-resultant supports have no resolved parts.
     double piston_m=0.,tyre_m=0.,buffer_m=0.;
     double elastic_j=0.,dissipation_w=0.,buffer_n=0.;
+    Vec point{},force{}; // resultant of a support without resolved tyres
 };
 
 struct FlightState {
@@ -440,7 +447,8 @@ struct FlightState {
     std::array<double,max_legs> leg_fraction{-1.,-1.,-1.,-1.,-1.,-1.,-1.};
     std::array<Wheel,max_legs> wheels{}; // one resultant per mechanical support
     std::array<double, 3> tanks_kg{};
-    bool wow = false;
+    bool wow = false;     // any part of the aircraft rests on ground or water
+    bool on_gear = false; // a landing gear strut carries load, as its switch reports
 };
 
 // Only this adapter may access the FlightGear property tree. Every instance

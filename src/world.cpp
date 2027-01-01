@@ -1668,6 +1668,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
                              Vec point,Vec j,double energy,double radius,int interval,int panel,int stock){
         const Vec momentum=body.basis.body(j);
         const auto& cell=actor.structure.part(id);
+        actor.structure.reaction(id,point,momentum);
         const double relative=saturate(1.-cell.mass*body.inverse_mass(point,j.normalized()));
         // Only the fraction invested in differential material motion can
         // drive the beam lattice. The gross translation is already applied.
@@ -1883,6 +1884,7 @@ void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
         if(j.squared()<.00001)continue;
         budget[h.id_a]+=j.length();
         const Vec local=body.basis.body(j);
+        a.structure.reaction(h.id_a,h.arm_a,local);
         const double work=std::max(0.,-.5*j.dot(v+body.point_velocity(h.arm_a)));
         const double limit=std::sqrt(.417*work*member.mass);
         const double previous_opening=member.opened_m2;

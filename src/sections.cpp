@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cstdlib>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
 #include <aircombat/shell.hpp>
@@ -964,6 +966,29 @@ std::vector<SkinLoss> Structure::take_skin(){
 
 // A local tear can isolate an arbitrary patch on either side of the
 // nominal inner/outer panel split. Only connected material carries load.
+// Cover thickness at which an intact section of the wing yields at the
+// ultimate load of its own station.
+double Structure::cover_gauge(const Rib& rib,const SectionMaterial& mat)const{
+    constexpr double ultimate=1.5,thinnest=.0010;
+    // The same box as size_joints() gives the root, with its middle at .383 of
+    // the chord and the lift at a quarter of it.
+    constexpr double wide=.48,deep=.79,ahead=.133;
+    const auto& ribs=spec_.plan.ribs;
+    const auto& first=ribs[0];const auto& last=ribs[spec_.plan.count-1];
+    const double length=std::max(.1,last.span-first.span),u=(rib.span-first.span)/length;
+    const double root=ElasticAirframe::design_moment(spec_);
+    // A designer gives every station the metal for bending, shear and twist
+    // at once. Sweep puts the lift outboard of a station behind its box, the
+    // quarter chord puts it ahead.
+    const double moment=root*outboard_moment(u);
+    const double shear=root/length*1.5*(std::acos(saturate(u))-saturate(u)*std::sqrt(1.-saturate(u)*saturate(u)));
+    const double sweep=((last.leading+.25*last.chord())-(first.leading+.25*first.chord()))/length;
+    const double twist=std::abs(moment*sweep-shear*ahead*rib.chord());
+    const double depth=std::max(1.e-3,rib.depth),chord=std::max(1.e-3,rib.chord());
+    const double normal=moment/(depth*chord),across=shear/(2.*depth)+twist/(2.*wide*chord*deep*depth);
+    return std::max(thinnest,ultimate/mat.yield*std::sqrt(normal*normal+3.*across*across));
+}
+
 void Structure::prune_span(int side,bool reload){
     auto& w=lifting_[side];
     const auto& plan=spec_.plan;
@@ -997,10 +1022,21 @@ void Structure::prune_span(int side,bool reload){
             for(int parent=id;parent>Keel;parent=parts_[parent].parent)
                 if(parent==RootL+side){carried[id]=true;break;}
         }
+        // What a mount cannot hold does not reach the wing.
+        std::array<double,part_count> share{};
+        share.fill(1.);
+        for(int i=0;i<spec_.engine_count;++i){
+            const int id=engine_part(i);
+            if(!carried[id] || mount_hold_[id]<=0.)continue;
+            Vec total{};
+            for(int k=0;k<cell_nodes;++k)total+=nodes_[begin_[id]+k].force;
+            share[id]=std::min(1.,mount_hold_[id]/std::max(1.,total.length()));
+        }
         for(const auto& node:nodes_)if(node.connected && carried[node.part]){
             const int k=material_row(node);
-            force[k]+=node.force;
-            moment[k]+=node.base.cross(node.force);
+            const Vec push=node.force*share[node.part];
+            force[k]+=push;
+            moment[k]+=node.base.cross(push);
         }
     }
     Vec shear{},couple{};
@@ -1013,7 +1049,9 @@ void Structure::prune_span(int side,bool reload){
         const auto& member=parts_[id];
         if(member.detached)continue;
         shear+=force[row];couple+=moment[row];
-        double web=0.,full=0.,width=0.,centroid=0.;
+        double web=0.,full=0.,width=0.,centroid=0.,sheet=0.,webs=0.;
+        std::array<double,depth_cells> skins{},caps{};
+        std::array<bool,depth_cells> box{},spar{};
         for(int j=0;j<depth_cells;++j){
             const int cell=row*depth_cells+j;
             const double u=(j+.5)/depth_cells;
@@ -1034,7 +1072,12 @@ void Structure::prune_span(int side,bool reload){
             }
             const double stock=depth*depth*(skin+cap)*(1.-w.damage[cell]);
             web_area[cell]=stock;
+            box[j]=true;
+            skins[j]=depth*depth*skin*(1.-w.damage[cell]);
+            caps[j]=depth*depth*cap*(1.-w.damage[cell]);
+            spar[j]=caps[j]>0.;
             full+=depth*depth*(1.+cap);
+            sheet+=depth*depth;webs+=depth*depth*cap;
             web+=stock;
             width+=depth*(1.-w.damage[cell])*(skin+cap)/(1.+cap);
             centroid+=stock*u;
@@ -1042,23 +1085,57 @@ void Structure::prune_span(int side,bool reload){
         // A completely absent station has already been traversed by
         // the connectivity pass. Do not re-release an empty interval.
         if(!reload || web<=0. || web>=full)continue;
-        const auto pin=rib.point(side,centroid/web);
-        const auto torque=couple-pin.cross(shear);
         const auto mat=section_material(spec_,id);
-        const double gauge=.32*.076*spec_.dry_mass/(mat.density*spec_.area_m2);
-        const double bearing=gauge*std::max(.000001,web/full);
-        const double modulus=bearing*rib.depth*rib.chord();
-        const double cell_area=rib.chord()*rib.depth*width/depth_cells;
-        // Resolve in-plane bending and centrifugal tension as well as
-        // out-of-plane bending. All use the same surviving cap stock.
-        const double axial=std::abs(shear.x)/std::max(1.e-9,2.*bearing*rib.chord());
-        const double chordwise=std::abs(torque.y)/std::max(1.e-9,bearing*rib.chord()*rib.chord()/3.);
-        const double normal=std::abs(torque.z)/std::max(1.e-9,modulus)+axial+chordwise;
-        const double transverse=std::hypot(shear.y,shear.z)/std::max(1.e-9,2.*rib.depth*bearing);
-        const double twist=torque.x/std::max(1.e-9,2.*cell_area*gauge);
-        const double stress=std::sqrt(normal*normal+3.*(transverse*transverse+twist*twist));
+        const double gauge=cover_gauge(rib,mat);
         const double yield=mat.yield*(1.-.79*member.fire)*(1.-.68*member.fatigue);
+        // Equivalent stress of what is left, and the one far from the gaps.
+        // Lift runs down the webs of the spars, drag through the two covers.
+        // A torn cover leaves the webs as they were, and the other way round.
+        const auto stressed=[&](double left,double middle){
+            double skin_left=0.,spar_left=0.;
+            for(int j=0;j<depth_cells;++j){skin_left+=skins[j];spar_left+=caps[j];}
+            skin_left=std::max(.000001,skin_left/std::max(1.e-9,sheet));
+            spar_left=std::max(.000001,spar_left/std::max(1.e-9,webs));
+            const auto pin=rib.point(side,middle);
+            const auto torque=couple-pin.cross(shear);
+            const double bearing=gauge*std::max(.000001,left/full);
+            const double modulus=bearing*rib.depth*rib.chord();
+            const double cell_area=rib.chord()*rib.depth*width/depth_cells;
+            // Resolve in-plane bending and centrifugal tension as well as
+            // out-of-plane bending. All use the same surviving cap stock.
+            const double axial=std::abs(shear.x)/std::max(1.e-9,2.*bearing*rib.chord());
+            const double chordwise=std::abs(torque.y)/std::max(1.e-9,bearing*rib.chord()*rib.chord()/3.);
+            const double normal=std::abs(torque.z)/std::max(1.e-9,modulus*cover_hold_[side])+axial+chordwise;
+            const double upright=std::abs(shear.y)/std::max(1.e-9,2.*rib.depth*gauge*spar_left);
+            const double along=std::abs(shear.z)/std::max(1.e-9,2.*rib.chord()*gauge*skin_left);
+            const double twist=torque.x/std::max(1.e-9,2.*cell_area*gauge);
+            const double across=std::max(upright,along)+std::abs(twist);
+            return std::pair{std::sqrt(normal*normal+3.*across*across),
+                             std::hypot(normal*left/full,along*skin_left+std::abs(twist))};
+        };
+        auto [stress,far]=stressed(web,centroid/web);
+        // Torn sheet parts at the ends of a gap long before the metal beside it
+        // yields, at K = s sqrt(pi a) with the stress s far from the gap. The
+        // stringers across the gap are gone with the skin. A standing spar
+        // stops the crack, and then has to carry what the skin no longer does.
+        if(mat.toughness>0.)for(int j=0;j<depth_cells;++j)if(box[j] && skins[j]<=0. && !spar[j]){
+            int first=j,last=j;
+            while(last+1<depth_cells && box[last+1] && skins[last+1]<=0. && !spar[last+1])++last;
+            j=last;
+            const bool fore=first==0 || !box[first-1],aft=last+1==depth_cells || !box[last+1];
+            const bool runs_fore=!fore && !spar[first-1],runs_aft=!aft && !spar[last+1];
+            if(!runs_fore && !runs_aft)continue;
+            const bool open=fore || aft;
+            const double reach=(last-first+1)*rib.chord()/depth_cells*(open?1.:.5);
+            if((open?1.12:1.)*far*std::sqrt(std::numbers::pi*reach)<mat.toughness)continue;
+            if(runs_fore)for(int i=first-1;i>=0 && box[i] && !spar[i];--i)skins[i]=0.;
+            if(runs_aft)for(int i=last+1;i<depth_cells && box[i] && !spar[i];++i)skins[i]=0.;
+        }
+        double left=0.,middle=0.;
+        for(int j=0;j<depth_cells;++j){const double s=skins[j]+caps[j];left+=s;middle+=s*(j+.5)/depth_cells;}
+        if(left<web)stress=left>0.?stressed(left,middle/left).first:yield*2.*rupture_ratio;
         const double ratio=stress/yield;
+        if(std::getenv("FRAC") && ratio>.3)std::printf("SPAN %s side %d row %d ratio %.2f far %.0f MPa web %.2f left %.2f gauge %.2f mm V %.0f kN M %.0f kNm\n",std::string(spec_.id).c_str(),side,row,ratio,far/1e6,web/full,left/full,gauge*1e3,shear.y/1e3,couple.z/1e3);
         auto& part=parts_[id];
         part.bending_ratio=std::max(part.bending_ratio,ratio);
         part.stress=std::max(part.stress,std::min(ratio,rupture_ratio));

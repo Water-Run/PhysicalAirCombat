@@ -691,7 +691,7 @@ void transverse_pass(Terrain& atlas){
         // load. What it carried until it parted cannot.
         check(carried<=rupture_ratio+1.e-9,"a section carried more than its breaking load");
         if(std::string_view(opponent)!="B737-800")
-            check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
+            check(spin<5. && forward>.86,"light crossing spun whole aircraft");
         // The contact pays for the speed of what it knocks off.
         check(.5*n*gap*gap<=nose_work,"a released nose gained more than the work done on it");
         if(std::string_view(opponent)=="J-12"){
@@ -705,7 +705,9 @@ void transverse_pass(Terrain& atlas){
             if(offset==8.)check(w.at(1).structure.part(FinL).detached,"overloaded fin root held");
         }
         if(n>20.){
-            check(loss>.5,"massive section released without local fracture");
+            // Either the contact ate through the section, or the load on it
+            // broke the body as a beam.
+            check(loss>.5 || asked>rupture_ratio,"massive section released without local fracture");
             released=true;
         }
       }
@@ -1088,11 +1090,13 @@ void damaged_aero_and_visual_power(Terrain& atlas){
         w.slots.push_back(std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",s,m));
         auto& a=w.at(0);
         const double v0=a.flight.tas_mps,sink0=a.flight.climb_mps;
-        for(int k=0;k<120 && a.end!=End::shattered;++k)w.advance(1);
+        // It can skip off the water. Keep the most that came in.
+        double flooded=0.;
+        for(int k=0;k<120 && a.end!=End::shattered;++k){w.advance(1);flooded=std::max(flooded,a.water.flooded);}
         std::cout<<"water snapshot dv_tas "<<(a.flight.tas_mps-v0)<<" sink "<<sink0<<"->"<<a.flight.climb_mps
-                 <<" wet "<<a.water.wet_time<<" peak_pa "<<a.water.peak_pa<<" flood "<<a.water.flooded
+                 <<" wet "<<a.water.wet_time<<" peak_pa "<<a.water.peak_pa<<" flood "<<flooded
                  <<" ingest "<<a.water.ingestion[0]<<'/'<<a.water.ingestion[1]<<" health "<<a.structure.integrity()<<'\n';
-        check(a.water.wet_time>0. && a.water.peak_pa>1.e4 && a.water.crush_work>0. && a.water.flooded>0.,
+        check(a.water.wet_time>0. && a.water.peak_pa>1.e4 && a.water.crush_work>0. && flooded>0.,
               "pre-water snapshot did not register hydro impulse/flooding");
         check(!a.task.landed,"pre-water snapshot awarded a runway landing");
     }

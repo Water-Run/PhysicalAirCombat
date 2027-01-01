@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Every aircraft put down on water at the speed its own weight and wing ask
+// for, wheels up, and followed until it has stopped and floated for a while.
+// What breaks, how it pitches and how long it floats is solver output.
+//   ditching ROOT survey [TYPE,TYPE]   all types, several sink rates
+//   ditching ROOT trace TYPE SINK      one run, line by line
+//   ditching ROOT real                 reported ditchings with known figures
+#include <aircombat/flight.hpp>
+#include <aircombat/shell.hpp>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <stdexcept>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace aircombat;
+namespace {
+struct Case {std::string model;double sink=1.,pitch=0.,speed=0.,seconds=40.;int hz=360;bool held=true;Weather sea=Weather::clear;double trim=0.,fuel=.3,flaps=.6;};
+// Flight before the touch, so that the controls have settled.
+constexpr double approach=.3;
+struct Result {
+    Case c;
+    std::string off,error;
+    std::array<double,HullDesign::bays> bed{},tear{};
+    double aft=0.,aft_n=0.,aft_m2=0.,aft_at=0.;
+    double decel=0.,normal=0.,low=90.,high=-90.,roll=0.,stop=-1.,afloat=0.,under=-1.,health=0.,peak=0.,crush=0.,energy=0.,touch=0.,fill=0.;
+    bool down=false,alive=false;int end=0;
+};
+// The incidence of a slow approach, clear of the stall.
+double incidence(const Airframe& type){return std::min(10.,.72*type.critical_aoa_deg);}
+double touch_speed(const Airframe& type,double mass){
+    return std::clamp(std::sqrt(2.*mass*gravity/(1.225*type.area_m2*std::max(.2,1.12*type.plan.lift(incidence(type))))),38.,112.);
+}
+double depth(const Airframe& type,double pitch){
+    const Frame pose(0.,pitch,0.);
+    double low=0.;
+    for(const auto& cell:collision_skin(Structure(type),FlightState{},0.))if(!gear_part_id(cell.bounds.part) && cell.rotor<0)
+        for(const auto& p:cell.point)low=std::max(low,-pose.world(p).y);
+    return low;
+}
+Mission mission(const Case& c,double sink){
+    const auto& type=airframe(c.model);
+    Mission m;
+    m.aircraft=c.model;m.weather=c.sea;m.physics_hz=c.hz;m.fuel=c.fuel;m.assist=false;m.assist_level=0;
+    auto& t=m.test;
+    t.kind=TestConditions::Kind::flight;t.sea=true;t.gear=false;t.flaps=c.flaps;t.power=0.;
+    t.speed=std::hypot(c.speed,sink);t.sink=sink;t.pitch=c.pitch;t.height=depth(type,c.pitch)+.03+sink*approach;
+    return m;
+}
+// The pilot holds the attitude of the touch with the stick until the
+// aircraft is slow. Only the stick moves.
+struct Pilot {
+    double stick=0.;
+    void fly(AircraftSlot& a,const Case& c,double h){
+        InputFrame in;in.source=InputSource::stick;
+        in.touch.throttle=0.;in.touch.roll=0.;in.touch.pitch=0.;
+        if(c.held && a.flight.tas_mps>20.){
+            const double error=c.pitch-a.flight.pitch_deg;
+            stick=std::clamp(stick+error*h*.3,-1.,1.);
+            in.touch.pitch=std::clamp(stick+error*.2-a.flight.q_rad_s*2.,-1.,1.);
+        }
+        a.input=in;
+    }
+};
+// The stick that holds the attitude in free air at this speed.
+double trimmed(Terrain& atlas,Case c){
+    auto m=mission(c,c.sink);m.test.height+=400.;
+    World w("data/fdm",atlas,m);
+    auto& a=w.at(0);a.control=Control::pilot;
+    Pilot pilot;double sum=0.;int n=0;
+    for(int k=0;k<4*w.hz;++k){pilot.fly(a,c,1./w.hz);w.step();if(k>=3*w.hz){sum+=pilot.stick;++n;}}
+    return sum/n;
+}
+Result run(Terrain& atlas,Case c,bool trace=false){
+    const auto& type=airframe(c.model);
+    if(c.speed<=0.)c.speed=touch_speed(type,type.dry_mass+.3*type.fuel_capacity_kg);
+    if(c.pitch==0.)c.pitch=incidence(type)-std::atan2(c.sink,c.speed)/radians;
+    c.trim=trimmed(atlas,c);
+    double set=c.sink;
+    for(int trial=0;trial<4;++trial){
+        World w("data/fdm",atlas,mission(c,set));
+        auto& a=w.at(0);a.control=Control::pilot;
+        double sink=set;Pilot pilot{c.trim};
+        for(int k=0;k<4*w.hz && !a.water_contact;++k){sink=-a.flight.climb_mps;pilot.fly(a,c,1./w.hz);w.step();}
+        if(std::abs(sink-c.sink)<.03)break;
+        set-=sink-c.sink;
+    }
+    World w("data/fdm",atlas,mission(c,set));
+    auto& a=w.at(0);a.control=Control::pilot;
+    Result r;r.c=c;Pilot pilot{c.trim};
+    std::vector<bool> gone(part_count);
+    const double mass=a.flight.mass_kg;
+    r.energy=.5*mass*c.speed*c.speed;
+    double start=0.,smooth=0.;
+    std::array<double,HullDesign::bays> bed{},wet{};
+    // A solid model, as in a towing tank.
+    const bool solid=std::getenv("SOLID");
+    const Structure whole=a.structure;
+    for(int k=0;k<int(c.seconds*w.hz);++k){
+        const Vec before=a.velocity();
+        pilot.fly(a,c,1./w.hz);w.step();
+        if(solid && a.water_contact){std::destroy_at(&a.structure);std::construct_at(&a.structure,whole);}
+        const double t=double(k)/w.hz;
+        if(!r.down && a.water_contact){r.down=true;start=t;r.touch=a.velocity().length();}
+        if(a.end==End::shattered){r.off+=" SHATTERED";break;}
+        if(!r.down)continue;
+        // Felt over a tenth of a second, which is what a seat passes on.
+        const Vec dv=a.velocity()-before;
+        smooth+=(std::hypot(dv.x,dv.z)*w.hz/gravity-smooth)*std::min(1.,10./w.hz);
+        r.decel=std::max(r.decel,smooth);
+        r.normal=std::max(r.normal,a.structure.pilot().peak_positive);
+        {   // Mean pressure over 30 ms, as a yielding skin would show it.
+            const auto& f=a.structure.hull_form();
+            const double blend=std::min(1.,1./(.03*w.hz));
+            double load=0.,area=0.;
+            for(int i=0;i<HullDesign::bays;++i){
+                const double at=(.5*(f.edge[i]+f.edge[i+1])-f.edge.front())/type.length_m;
+                bed[i]+=(a.water.bed_n[i]-bed[i])*blend;wet[i]+=(a.water.bed_m2[i]-wet[i])*blend;
+                if(wet[i]>.5*f.half[i]*(f.edge[i+1]-f.edge[i]))r.bed[i]=std::max(r.bed[i],bed[i]/wet[i]);
+                if(at>.56 && at<.82){load+=bed[i];area+=wet[i];}
+            }
+            // At the moment of the largest load on the aft fuselage.
+            if(load>r.aft_n){r.aft_n=load;r.aft_m2=area;r.aft_at=t-start;r.aft=load/area;}
+        }
+        r.low=std::min(r.low,a.flight.pitch_deg);r.high=std::max(r.high,a.flight.pitch_deg);
+        r.roll=std::max(r.roll,std::abs(a.flight.roll_deg));
+        const double speed=std::hypot(a.flight.east_mps,a.flight.north_mps);
+        if(r.stop<0. && speed<3.)r.stop=t-start;
+        if(r.under<0. && a.water.underwater>.5)r.under=t-start;
+        for(int id=0;id<part_count;++id)if(!gone[id] && a.structure.part(id).active && a.structure.part(id).detached){
+            gone[id]=true;
+            char at[24];std::snprintf(at,sizeof at," %d@%.2f",id,t-start);r.off+=at;
+        }
+        if(trace && getenv("CUTS") && k%3==0 && t-start<std::atof(getenv("CUTS"))){
+            int top=0;double most=0.;
+            for(int i=0;i<Structure::hull_cuts;++i){
+                const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
+                const double x=std::max(std::max(c.moment.x/h.sag,-c.moment.x/h.hog),std::hypot(c.force.x,c.force.y)/h.shear);
+                if(x>most){most=x;top=i;}
+            }
+            const auto& c=a.structure.hull_sections()[top];const auto& h=a.structure.hull_shell().cut[top];
+            std::printf("  t %.3f pitch %.2f nz %.2f q %.3f worst %.2f at %2d z %.1f shear %.0f kN of %.0f M %.0f kNm of %.0f/%.0f tear %.2f links %d |",t-start,a.flight.pitch_deg,a.flight.nz,a.flight.q_rad_s,most,top,h.station,c.force.y/1e3,h.shear/1e3,c.moment.x/1e3,h.sag/1e3,h.hog/1e3,a.structure.hull_tears()[top],a.structure.broken_links());
+            for(int q=0;q<part_count;++q){const auto& p=a.structure.part(q);if(p.active && (p.detached || p.mount<.985))std::printf(" %d:%.2f",q,p.detached?0.:p.mount);}
+            std::printf("\n");
+        }
+        if(trace && k%(w.hz/5)==0)std::printf("%6.2f s  stick %5.2f v %5.1f climb %6.2f pitch %6.1f roll %6.1f  nz %6.1f  ax %5.2f g  draught %5.2f  carried %.2f  flooded %6.2f m3  keel %.2f nose %.2f tail %.2f  peak %6.0f kPa  health %.3f\n",
+            t-start,pilot.stick,speed,a.flight.climb_mps,a.flight.pitch_deg,a.flight.roll_deg,a.flight.nz,smooth,-a.flight.agl_m,a.water.displaced*1024./a.flight.mass_kg,
+            a.water.flooded,a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail],a.water.peak_pa/1000.,a.structure.integrity());
+    }
+    for(int i=0;i<HullDesign::bays;++i)r.tear[i]=i<Structure::hull_cuts?a.structure.hull_tears()[i]:0.;
+    r.end=int(a.end);r.alive=a.alive();r.health=a.structure.integrity();
+    r.afloat=a.water.displaced*1024./a.flight.mass_kg;r.peak=a.water.peak_pa/1000.;r.crush=a.water.crush_work;
+    r.fill=std::max({a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail]});
+    return r;
+}
+void print(const Result& r){
+    if(!r.error.empty()){std::printf("%-12s sink %.1f ERROR %s\n",r.c.model.c_str(),r.c.sink,r.error.c_str());return;}
+    std::printf("%-12s v %5.1f pitch %4.1f sink %.1f | ax %5.1f g nz %5.1f  pitch %6.1f..%5.1f roll %5.1f  stop %5.1f s  under %5.1f s  carried %.2f fill %.2f  peak %6.0f kPa crush %.4f health %.2f  %s%s\n",
+        r.c.model.c_str(),r.touch,r.c.pitch,r.c.sink,r.decel,r.normal,r.low,r.high,r.roll,r.stop,r.under,r.afloat,r.fill,r.peak,r.crush/r.energy,r.health,
+        r.alive?"alive":"lost",r.off.empty()?"":(" off"+r.off).c_str());
+}
+} // namespace
+int main(int argc,char** argv){
+    if(argc>2 && std::string(argv[2])=="span"){
+        for(const auto& id:airframe_ids()){
+            const auto& a=airframe(id);const Structure s(a);const auto& f=s.hull_form();
+            std::printf("%-14s rows %zu len %6.2f hull %7.2f .. %6.2f stab %6.2f %5.2f fin %6.2f %5.2f main %6.2f\n",std::string(id).c_str(),ShellProfile::lookup(a,Keel).rows.size(),a.length_m,f.edge.front(),f.edge.back(),s.part(StabL).active?s.part(StabL).center.z:0.,s.part(StabL).center.y,s.part(FinL).center.z,s.part(FinL).center.y,a.main_x_m);
+        }
+        return 0;
+    }
+    if(argc>3 && std::string(argv[2])=="form"){
+        const Structure s(airframe(argv[3]));const auto& f=s.hull_form();
+        for(int i=0;i<HullDesign::bays;++i)std::printf("%2d z %7.2f..%7.2f half %.2f depth %.2f axis %6.2f keel %6.2f\n",i,f.edge[i],f.edge[i+1],f.half[i],f.depth[i],f.axis[i],f.axis[i]-f.depth[i]);
+        for(int q=0;q<part_count;++q){const auto& p=s.part(q);if(p.active)std::printf("part %d  %.2f %.2f %.2f half %.2f %.2f %.2f\n",q,p.center.x,p.center.y,p.center.z,p.half.x,p.half.y,p.half.z);}
+        return 0;
+    }
+
+    std::filesystem::current_path(argc>1?argv[1]:".");
+    const std::string mode=argc>2?argv[2]:"survey";
+    if(mode=="trace"){
+        Terrain atlas("data/terrain/strait.acd");
+        Case c{argv[3],argc>4?std::stod(argv[4]):1.07};
+        if(argc>5)c.pitch=std::stod(argv[5]);
+        if(argc>6)c.speed=std::stod(argv[6]);
+        if(argc>7)c.fuel=std::stod(argv[7]);
+        if(argc>8)c.flaps=std::stod(argv[8]);
+        print(run(atlas,c,true));
+        return 0;
+    }
+    if(mode=="real"){
+        // NTSB/AAR-10/03 table 2 gives the figures of the A320 certification and
+        // of US Airways 1549. Water damage began at frame 49, 0.56 of the length,
+        // and grew to the pressure bulkhead at frame 70, 0.82. The pressures are
+        // averages over the bottom of the aft fuselage.
+        // Flaps for landing in the certification, 15 of 35 degrees on the Hudson.
+        struct Known {const char* name;Case c;double mass,mean,most,flaps;};
+        const Known known[]{{"A320 certification",{"A320-214",1.067,11.,60.7},66000.,50.3,75.2,1.},
+                            {"US Airways 1549",{"A320-214",3.81,9.5,64.3},68500.,104.1,155.8,.43}};
+        Terrain atlas("data/terrain/strait.acd");
+        for(auto k:known){
+            const auto& type=airframe(k.c.model);
+            k.c.flaps=k.flaps;
+            k.c.fuel=std::clamp((k.mass-type.dry_mass)/type.fuel_capacity_kg,.05,1.);
+            const auto r=run(atlas,k.c);
+            std::printf("%s, %.0f kg of %.0f\n  ",k.name,type.dry_mass+k.c.fuel*type.fuel_capacity_kg,k.mass);print(r);
+            const Structure s(type);const auto& f=s.hull_form();
+            const double nose=f.edge.front(),length=type.length_m;
+            double most=0.;
+            for(int i=0;i<HullDesign::bays;++i){
+                const double at=(.5*(f.edge[i]+f.edge[i+1])-nose)/length;
+                std::printf("  %4.2f %5.0f kPa tear %.2f\n",at,r.bed[i]/1e3,r.tear[i]);
+                if(at>.56 && at<.82)most=std::max(most,r.bed[i]);
+            }
+            std::printf("  aft fuselage mean %.0f kPa of %.0f reported, highest %.0f of %.0f, %.0f kN on %.1f m2 at %.2f s\n",r.aft/1e3,k.mean,most/1e3,k.most,r.aft_n/1e3,r.aft_m2,r.aft_at);
+        }
+        return 0;
+    }
+    std::vector<Case> jobs;
+    for(const auto id:airframe_ids())
+        if(argc<4 || (","+std::string(argv[3])+",").find(","+std::string(id)+",")!=std::string::npos)
+            for(double sink:{.6,1.5,3.5})jobs.push_back({std::string(id),sink});
+    std::vector<Result> out(jobs.size());
+    std::atomic<size_t> next{0};
+    std::vector<std::thread> team;
+    for(unsigned i=0;i<std::clamp(std::thread::hardware_concurrency(),1u,8u);++i)team.emplace_back([&]{
+        Terrain atlas("data/terrain/strait.acd");
+        for(size_t k;(k=next++)<jobs.size();)
+            try{out[k]=run(atlas,jobs[k]);}catch(const std::exception& e){out[k].c=jobs[k];out[k].error=e.what();}
+    });
+    for(auto& t:team)t.join();
+    int whole=0;
+    for(const auto& r:out){print(r);whole+=r.alive && r.off.empty();}
+    std::printf("%d of %zu kept every part and the crew\n",whole,out.size());
+}

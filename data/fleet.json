@@ -202,18 +202,6 @@
       "reference": "F-5E design objective used as a family proxy, prototype life unverified"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          2.2,
-          112.0,
-          0.58
-        ],
-        "wing": [
-          3.28,
-          105.0,
-          0.595
-        ]
-      },
       "division": 2,
       "hinge": 0.709,
       "ribs": [
@@ -792,18 +780,6 @@
       "reference": "Baseline MiG-29 assigned life, Take-Off Aero India 2011 p24"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          2.0,
-          124.0,
-          0.56
-        ],
-        "wing": [
-          3.28,
-          122.0,
-          0.535
-        ]
-      },
       "division": 3,
       "hinge": 0.734,
       "ribs": [
@@ -1462,18 +1438,6 @@
       "reference": "Aircraft Commerce 70, 737-800 utilisation 3300 FH per year over a simulated 20-year example. Not the FAA cycle limit"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.48,
-          216.0,
-          0.31
-        ],
-        "wing": [
-          2.66,
-          235.0,
-          0.375
-        ]
-      },
       "division": 3,
       "hinge": 0.746,
       "full_wing_fuel_sag_m": 0.1,
@@ -4305,18 +4269,6 @@
       "reference": "USAF Air Combat Command, Nellis F-15 flight-hours report, 2017. F-15C extended limit after structural testing"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          2.31,
-          127.0,
-          0.589
-        ],
-        "wing": [
-          3.38,
-          118.0,
-          0.612
-        ]
-      },
       "division": 3,
       "hinge": 0.768,
       "aileron_end_m": 5.821,
@@ -5550,18 +5502,6 @@
       "reference": "F-5E design objective used as a family proxy"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.99,
-          111.0,
-          0.525
-        ],
-        "wing": [
-          2.76,
-          101.0,
-          0.573
-        ]
-      },
       "division": 4,
       "hinge": 0.739,
       "ribs": [
@@ -7724,18 +7664,6 @@
           ]
         ]
       },
-      "panel_support": {
-        "hull": [
-          1.69,
-          265,
-          0.31
-        ],
-        "wing": [
-          2.94,
-          238,
-          0.38
-        ]
-      },
       "ribs": [
         [
           1.469,
@@ -9639,18 +9567,6 @@
       "aileron_end_m": 4.286,
       "fence_m": 3.072,
       "full_wing_fuel_sag_m": 0.039,
-      "panel_support": {
-        "hull": [
-          2.21,
-          141,
-          0.515
-        ],
-        "wing": [
-          3.27,
-          137,
-          0.56
-        ]
-      },
       "ribs": [
         [
           0.97,
@@ -13341,18 +13257,6 @@
       "reference": "IDF family design hours reported in the NCSIST interview, Liberty Times 5290130. No A-batch certification assumed"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.92,
-          113.0,
-          0.52
-        ],
-        "wing": [
-          2.94,
-          109.0,
-          0.569
-        ]
-      },
       "division": 5,
       "hinge": 0.767,
       "flap_start_m": 1.423,
@@ -13689,18 +13593,6 @@
       "reference": "J-7 family fatigue programme, Aviation News profile of Lu Yingyu, 2005. Family proxy, no G-specific limit"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.84,
-          117.0,
-          0.53
-        ],
-        "wing": [
-          2.94,
-          113.0,
-          0.531
-        ]
-      },
       "division": 3,
       "hinge": 0.759,
       "ribs": [
@@ -14003,18 +13895,6 @@
       "reference": "Early J-8A structural-life estimate, Sina Military, 2017. Pre-extension family proxy"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          2.08,
-          118.0,
-          0.54
-        ],
-        "wing": [
-          3.18,
-          121.0,
-          0.542
-        ]
-      },
       "division": 5,
       "hinge": 0.821,
       "flap_start_m": 1.207,
@@ -14962,18 +14842,6 @@
       "reference": "Prototype with no verified fleet life. Early J-7 programme figure as a contemporary light-fighter proxy"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.57,
-          108.0,
-          0.466
-        ],
-        "wing": [
-          2.72,
-          119.0,
-          0.517
-        ]
-      },
       "division": 4,
       "hinge": 0.759,
       "flap_start_m": 1.57,
@@ -16512,18 +16380,6 @@
       "reference": "Illustrative simulator usage of 400 flight hours per year for 20 years. No verified N-series airframe limit."
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.451,
-          213.0,
-          0.33
-        ],
-        "wing": [
-          2.85,
-          234.0,
-          0.39
-        ]
-      },
       "division": 6,
       "hinge": 0.731,
       "full_wing_fuel_sag_m": 0.184,
@@ -19313,18 +19169,6 @@
       "reference": "Farnborough Air Sciences Trust, G-AWZI Trident 3 accumulated hours rounded down. Family proxy for the 1E"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.5,
-          210.0,
-          0.31
-        ],
-        "wing": [
-          2.65,
-          236.0,
-          0.375
-        ]
-      },
       "division": 6,
       "hinge": 0.739,
       "full_wing_fuel_sag_m": 0.094,
@@ -19671,18 +19515,6 @@
       "reference": "Polish state aviation commission, Tu-154M No. 101 technical annex 4, p. 84. Individual allocation used as a family proxy"
     },
     "plan": {
-      "panel_support": {
-        "hull": [
-          1.55,
-          214.0,
-          0.33
-        ],
-        "wing": [
-          2.82,
-          246.0,
-          0.38
-        ]
-      },
       "division": 6,
       "hinge": 0.724,
       "full_wing_fuel_sag_m": 0.163,
@@ -20030,18 +19862,6 @@
       "slat_start_m": 5.31,
       "flap_start_m": 1.105,
       "aileron_end_m": 5.051,
-      "panel_support": {
-        "hull": [
-          1.78,
-          135,
-          0.47
-        ],
-        "wing": [
-          2.83,
-          148,
-          0.49
-        ]
-      },
       "ribs": [
         [
           0.613,
@@ -20393,18 +20213,6 @@
       "slat_start_m": 1.161,
       "flap_start_m": 0.942,
       "aileron_end_m": 4.337,
-      "panel_support": {
-        "hull": [
-          1.81,
-          112,
-          0.53
-        ],
-        "wing": [
-          3.01,
-          126,
-          0.51
-        ]
-      },
       "ribs": [
         [
           0.708,
@@ -20835,18 +20643,6 @@
         "vane_ratio": 0.548,
         "vane_track": 0.074,
         "main_track": 0.178
-      },
-      "panel_support": {
-        "hull": [
-          1.85,
-          243,
-          0.46
-        ],
-        "wing": [
-          3.42,
-          211,
-          0.52
-        ]
       },
       "ribs": [
         [
