@@ -8,7 +8,7 @@ uniform float clock_s;
 uniform float humidity;
 #include "res://shaders/cloud_field.gdshaderinc"
 
-// Slant optical depth from a drop toward the Sun. Estimate the layer at
+// Slant optical depth from a drop toward the key light. Estimate the layer at
 // the intercept, then sample its broad density (no sub-voxel erosion).
 float beam_visibility(vec3 p,float rain){
     float inv_sine=1./max(.045,sunlight.y);
@@ -17,19 +17,24 @@ float beam_visibility(vec3 p,float rain){
     vec4 cell=textureLod(climate,uv,0.);
     float base=5100.*cell.r;
     float width=max(80.,15300.*cell.g-base);
+    if(p.y>=base+width)return 1.;
     float sample_m=max(0.,base+.34*width-p.y)*inv_sine;
     float depth=density(p+sunlight*sample_m,false,sample_m)*humidity*.0063*
-        clamp((base+width-max(base,p.y))*.68*inv_sine,0.,12000.);
+        min((base+width-max(base,p.y))*.68*inv_sine,12000.);
     // Within a rain shaft, attenuate the incident leg as well.
     return exp(-depth-rain*min(6000.,max(0.,base-p.y)*inv_sine));
 }
 
 // Primary bow. One internal reflection between two refractions; the
-// red caustic is farther from the antisolar axis. RGB band centres and
-// widths approximate dispersion convolved with the finite solar disc.
+// stationary deviation gives sin²(i)=(4-n²)/3. The spectral indices are
+// fixed for liquid water, so the driver can fold the three peak angles.
 vec3 primary_bow(float mu){
+    const vec3 n=vec3(1.331,1.336,1.343);
+    vec3 sine_i=sqrt((4.-n*n)/3.);
+    vec3 radius=degrees(4.*asin(sine_i/n)-2.*asin(sine_i));
     float angle=degrees(acos(clamp(-mu,-1.,1.)));
-    vec3 offset=(angle-vec3(42.36,41.55,40.65))/vec3(.43,.46,.51);
+    // Fitted bandwidth includes the finite solar disc.
+    vec3 offset=(angle-radius)/vec3(.43,.46,.51);
     return exp(-.5*offset*offset);
 }
 

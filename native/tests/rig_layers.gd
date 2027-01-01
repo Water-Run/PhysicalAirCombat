@@ -101,7 +101,7 @@ func run()->void:
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
     if args.is_empty():
         for key in profiles:
-            if key!="F-5E" and ResourceLoader.exists("res://generated/"+key+".scn"):args.append(key)
+            if ResourceLoader.exists("res://generated/"+key+".scn"):args.append(key)
     bay.resize_for(Vector2(1360,850))
     bay.choose_backdrop(2)
     for id in args:

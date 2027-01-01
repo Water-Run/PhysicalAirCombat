@@ -291,6 +291,7 @@ func surface_wetness(lon:float,lat:float,height_m:=0.)->float:
     return 1.-exp(-.15*float(local_column(lon,lat,height_m).rain)) if preset>=3 else 0.
 
 func sync(geo:GEO,time:float,focus:GEO=null) -> void:
+    var rewinding:=time<weather_time
     weather_time=time
     frame_id+=1
     if focus==null:focus=geo
@@ -342,14 +343,15 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var bounce:=urban_glow*(.68+.32*muted)
     var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]
     var haze_depth:=attenuation*2100.*exp(-maxf(0.,focus.alt)/2100.)
-    var city_light:=urban_glow*occupancy(current_hour).z
+    var room_use:=occupancy(current_hour)
+    var city_light:=urban_glow*room_use.z
     environment.ambient_light_color=Color("404e69").lerp(Color("887965"),bounce)
     environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
     environment.ambient_light_energy=lerpf(.69+.25*moonlight,.886+.092*muted-.08*high,day)
     environment.tonemap_exposure=lerpf(1.48,.917+.058*dusk-.032*high,day)
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
-    if absf(time-last_reflection)>1.61 or time<last_reflection:
+    if absf(time-last_reflection)>1.61 or rewinding:
         last_reflection=time
         sky.set_shader_parameter("sun_dir",sun_dir)
         sky.set_shader_parameter("moon_dir",moon_direction)
@@ -424,7 +426,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"clock_s":time,"sunshine":sunshine,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":direction,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation,
-        "room_use":occupancy(current_hour),"sea_plan":sea_plan,"rain_rate":local_rain}
+        "room_use":room_use,"sea_plan":sea_plan,"rain_rate":local_rain}
 
 # Visibility of 11.6 R^-0.63 km, as in rain.hpp.
 static func rain_extinction(rate:float)->float:

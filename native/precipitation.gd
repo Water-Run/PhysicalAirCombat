@@ -154,8 +154,14 @@ static func incident(drops:Dictionary,velocity:Vector3,wind:Vector3)->Vector3:
 
 func _coatings(frame:Dictionary,air:ATM,aircraft:Dictionary)->void:
     var rainy:=air.preset>=3 or float(frame.state.get("atmosphere",{}).get("rain",0.))>0.
-    if not rainy and not had_rain:return
-    had_rain=rainy
+    if not rainy:
+        # Hidden peers can reappear on a replay seek after the weather
+        # changes. Flush them too, once on leaving the wet field.
+        if had_rain:
+            for rig in aircraft.values():rig.set_rain_flux(Vector3.ZERO,0.)
+        had_rain=false
+        return
+    had_rain=true
     var breeze:=-air.shift_wind
     var wind:Array=frame.state.get("wind",[-breeze.y,breeze.x,0.])
     for rig in aircraft.values():
@@ -167,7 +173,7 @@ func _coatings(frame:Dictionary,air:ATM,aircraft:Dictionary)->void:
         if int(p.slot)==int(frame.own.slot) and frame.state.get("atmosphere",{}).has("rain"):
             rate=float(frame.state.atmosphere.rain)
             wind_mps=Vector3(wind[1],wind[2],-wind[0])
-        elif rainy:rate=float(air.local_column(at[1],at[0],at[2]).rain)
+        else:rate=float(air.local_column(at[1],at[0],at[2]).rain)
         if rate<=0.:
             rig.set_rain_flux(Vector3.ZERO,0.)
             continue

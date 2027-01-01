@@ -44,10 +44,39 @@ func run()->void:
                 var active:bool=method=="forward_plus" and factor<1.
                 check((mode==Viewport.SCALING_3D_MODE_FSR2)==(active and k==2),"temporal selection")
                 check((mode==Viewport.SCALING_3D_MODE_FSR)==(active and k==1),"spatial selection")
+    illumination()
     if DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="forward_plus":
         await graphics()
     print("Optics checks ",checks," OK ",not failed)
     quit(1 if failed else 0)
+
+func illumination()->void:
+    var air:=preload("res://atmosphere.gd").new()
+    var geo:=preload("res://geo.gd").new()
+    geo.set_origin([26.07,119.31,720.])
+    root.add_child(air)
+    if not air.open(ProjectSettings.globalize_path("res://../data"),1,true):
+        check(false,"missing atmosphere data")
+        air.free()
+        return
+    air.setup({"weather":0,"weatherSeed":3,"day":20813,"hour":21.3})
+    air.sync(geo,0.)
+    var lit:=air.sun.light_energy
+    check(lit>.005 and air.sun.basis.z.dot(air.moon_direction)>.99999,"moonlit aircraft")
+    check(air.parameters.sunlight.dot(air.moon_direction)>.99999,"moonlit ground")
+    check(air.cloud.get_shader_parameter("solar_gate")==0.,"no solar rim at night")
+    air.sync(geo,1.)
+    check(air.last_reflection==0.,"reuse probe while time advances")
+    air.sync(geo,.5)
+    check(air.last_reflection==.5,"rewind disc and reflection together")
+    air.setup({"weather":0,"weatherSeed":3,"day":20796,"hour":21.3})
+    air.sync(geo,0.)
+    check(air.sun.light_energy<lit*.01,"dark moon control")
+    air.setup({"weather":0,"weatherSeed":3,"day":20813,"hour":12.})
+    air.sync(geo,0.)
+    check(air.sun.light_energy>1. and air.sun.basis.z.dot(air.sun_direction)>.99999,"sunlit aircraft")
+    check(air.cloud.get_shader_parameter("lunar_filter")==Vector3.ZERO,"no lunar beam at noon")
+    air.free()
 
 func solid(c:Color)->Image:
     var im:=Image.create_empty(4,4,false,Image.FORMAT_RGBA8)
@@ -73,6 +102,15 @@ func peak(im:Image,channel:int)->int:
             best=y
             maximum=v
     return best
+
+# Independent numerical check of the analytic stationary point. Sweep
+# incidence over the drop using Snell's law and one internal reflection.
+func radius(index:float)->float:
+    var largest:=0.
+    for i in 1801:
+        var incidence:=deg_to_rad(i*.05)
+        largest=maxf(largest,4.*asin(sin(incidence)/index)-2.*incidence)
+    return rad_to_deg(largest)
 
 func graphics()->void:
     var view:=SubViewport.new()
@@ -109,7 +147,7 @@ func graphics()->void:
         var ray:=eye.project_ray_normal(Vector2(192.,row+.5))
         var angle:=rad_to_deg(ray.angle_to(-params.sunlight))
         print("Primary bow ",k," peak ",angle)
-        check(row>=0 and absf(angle-[42.36,41.55,40.65][k])<.23,"antisolar dispersion")
+        check(row>=0 and absf(angle-radius([1.331,1.336,1.343][k]))<.12,"antisolar dispersion")
     mat.set_shader_parameter("volume",volume(Color.WHITE))
     check(peak(await capture(view),0)<0,"shadowed rain")
     mat.set_shader_parameter("volume",params.volume)
@@ -134,4 +172,8 @@ func graphics()->void:
     check(view.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 and not view.use_taa,"no second TAA")
     SCALE.apply(view,{"upscaler":2,"resolution":1.},2)
     check(view.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR and view.use_taa,"restore native TAA")
+    SCALE.apply(view,{"upscaler":1,"resolution":.8,"taa":false},2)
+    check(view.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and not view.use_taa,"FSR1 honours TAA preference")
+    SCALE.apply(view,{"upscaler":2,"resolution":1.15,"taa":false},2)
+    check(view.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR and view.scaling_3d_scale>1.,"supersampling")
     view.free()
