@@ -209,7 +209,7 @@ func setup(runtime:Node)->void:
     caption.add_theme_color_override("font_color",Color.WHITE)
     caption.clip_text=true
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    var close:=C.button(viewer,"关闭",0.,6.,95.,36.,_close_image,"dark","close",15)
+    var close:=C.button(viewer,"关闭图片",0.,6.,118.,36.,_close_image,"dark","close",15)
     close.name="CloseImage"
     viewer.hide()
     resized.connect(_layout)
@@ -422,7 +422,7 @@ func _layout()->void:
     more.size.x=w-85.
     latest.position=Vector2(w-latest.size.x-51.,transcript.position.y+transcript.size.y-latest.size.y-7.)
     caption.size.x=maxf(64.,w-144.)
-    viewer.get_node("CloseImage").position.x=w-110.
+    viewer.get_node("CloseImage").position.x=w-133.
     visible_picks=n
     first_pick=clampi(first_pick,0,maxi(0,offered.size()-n))
     pick_bar.visible=n>0 and offered.size()>n

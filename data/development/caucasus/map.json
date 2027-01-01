@@ -1,0 +1,19 @@
+{
+  "id": "caucasus",
+  "name": "高加索",
+  "version": "2027.01.01.0",
+  "airport_catalog": "airports.json",
+  "format": "survey-1",
+  "crs": "WGS84",
+  "bounds_deg": {"west": 26, "south": 38, "east": 50, "north": 49},
+  "projection": {
+    "proj": "tmerc", "ellps": "WGS84", "lon_0": 33, "lat_0": 0,
+    "x_0": -99517, "y_0": -4998115, "k": 0.9996, "units": "m"
+  },
+  "frame_m": {"west": -560000, "south": -600000, "east": 1130000, "north": 380000},
+  "water_labels": [["黑海",34.2,43.22],["亚速海",36.7,46.0]],
+  "sea_levels": [{"lon": 34.2, "lat": 43.22, "metres": 0}, {"lon": 48.12, "lat": 44.20, "metres": -28}],
+  "sample_m": 500,
+  "vector_zoom": 9,
+  "terrain_zoom": 8
+}

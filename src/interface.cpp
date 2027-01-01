@@ -247,6 +247,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
     m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
     m.crew_injury=optional_index(j,"crewInjury",1,1)!=0;
+    if(j.contains("flightConvenience"))m.convenience=j.at("flightConvenience").get<bool>();
     m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):live_physics_hz,min_physics_hz,max_physics_hz);
     if(m.pilot_tolerance>0. && m.pilot_tolerance<.5)throw std::invalid_argument("Invalid pilot tolerance");
     if(j.contains("wind_north") && j.contains("wind_east")){

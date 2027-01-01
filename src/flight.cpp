@@ -589,9 +589,10 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         commands.pedal={input.brake_left,input.brake_right};
         commands.runup=input.runup;
         commands.overrule=input.overrule;
-        // Release only the default chocks of an assisted runway start.
+        // Release only the default parking brake of a runway start.
         // A deliberate parking command, pedal or run-up always wins.
-        if(mission.scenario==Scenario::runway && keyboard_help() && !manual_parking &&
+        if(mission.scenario==Scenario::runway && control!=Control::computer &&
+           mission.convenience.value_or(keyboard_help()) && !manual_parking &&
            commands.parking && before.wow && commands.stick.throttle>.55 && !commands.runup &&
            commands.brake<.01 && commands.pedal[0]<.01 && commands.pedal[1]<.01)
             commands.parking=false;

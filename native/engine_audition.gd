@@ -80,7 +80,7 @@ func _build(title:String)->void:
     heading.name="Title"
     close_button=C.button(sheet,"",wide-pad-40.,12.,40.,40.,close,"secondary","close",16)
     close_button.name="Close"
-    close_button.tooltip_text="关闭"
+    close_button.tooltip_text="关闭面板"
     var gauges:=[["thrust","推力"],["fuel","燃油流量"],["egt","排气温度"],["n1","N1"],["n2","N2"],
         ["blade","桨距"] if reply.shaft else ["nozzle","喷口开度"]]
     for i in gauges.size():

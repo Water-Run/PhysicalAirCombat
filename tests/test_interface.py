@@ -319,6 +319,22 @@ class Contract(unittest.TestCase):
             with self.subTest(config=wrong), self.assertRaises(Rejected):
                 self.sim.start(**wrong)
 
+    def test_take_off_convenience(self):
+        # source: 0 keyboard, 2 stick. A recording made before the setting
+        # leaves it out and keeps the rule of its time.
+        for extra,level,source,held in [({"flightConvenience":False},2,0,True),({"flightConvenience":False},0,2,True),
+                                        ({"flightConvenience":True},2,0,False),({"flightConvenience":True},0,2,False),
+                                        ({},2,0,False),({},0,0,True),({},2,2,True)]:
+            with self.subTest(extra=extra,level=level,source=source):
+                start=self.sim.start(scenario=2,weather=0,assist=level>0,assistLevel=level,**extra)
+                self.assertTrue(start["state"]["parking"])
+                frame=self.sim.frame(30,axes={"throttle":.9,"source":source})
+                self.assertEqual(frame["state"]["parking"],held)
+        # A brake the pilot has set stays set.
+        self.sim.start(scenario=2,weather=0,flightConvenience=True)
+        frame=self.sim.frame(30,axes={"throttle":.9,"source":2},buttons=[["parking",1]])
+        self.assertTrue(frame["state"]["parking"])
+
     def test_inspect_does_not_advance(self):
         self.sim.start(aircraft="MiG-29A")
         a=self.sim.frame(12)
