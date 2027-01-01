@@ -2191,6 +2191,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
         intervals=std::max(intervals,std::clamp(int(std::ceil(duration*1440.*scale-1.e-9)),1,24));
     }
+    intervals*=std::max(1,divisions);
     // A short input interval can already fit a pressure step. One
     // interval still needs its sweep when a crossing is active.
     if(intervals==1)airframe_step(interacting,jobs);

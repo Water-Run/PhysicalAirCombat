@@ -827,6 +827,9 @@ public:
     int tick=0,serial=0,event_sequence=0;
     int hz=default_physics_hz;
     double step_dt=1.0/double(default_physics_hz);
+    // Every interval again in this many equal parts. A reference for the
+    // error of the step beyond the rates offered by the game.
+    int divisions=1;
     std::vector<std::unique_ptr<AircraftSlot>> slots;
     std::vector<FlightEvent> history;
     std::vector<Discharge> flashes;
