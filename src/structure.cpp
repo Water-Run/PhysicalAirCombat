@@ -460,7 +460,7 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     return scale;
 }
 
-void Structure::station(int index,double kg,Vec envelope,double drag_m2,double tank_seat){
+void Structure::station(int index,double kg,Vec envelope,double drag_m2,double tank_seat,double center_z){
     if(index<0||index>=max_stations||!std::isfinite(kg)||kg<0.||kg>3000.)
         throw std::invalid_argument("Invalid hardpoint load");
     const auto id=Pylon0+index;
@@ -491,8 +491,8 @@ void Structure::station(int index,double kg,Vec envelope,double drag_m2,double t
         baseline_mass_[Keel]-=hardware;
         baseline_mass_[id]=hardware;
     }
-    if(kg<=0.){p.payload_half={};p.payload_drag_m2=0.;}
-    else if(envelope.squared()>0.){p.payload_half=envelope;p.payload_drag_m2=drag_m2;}
+    if(kg<=0.){p.payload_half={};p.payload_drag_m2=0.;p.payload_center_z=0.;}
+    else if(envelope.squared()>0.){p.payload_half=envelope;p.payload_drag_m2=drag_m2;p.payload_center_z=center_z;}
     if(kg!=p.payload){
         const double hardware=p.mass-p.payload;
         p.payload=kg;

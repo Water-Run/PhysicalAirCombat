@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include <aircombat/flight.hpp>
+#include <aircombat/store_flight.hpp>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -64,8 +64,7 @@ public:
             if(preview_->tick!=before+1 || !actor.alive())return false;
             // Let a marker carried by the free-fall frame advance on the
             // same clock as the exercise. Observe the aircraft in that frame.
-            velocity_.y-=gravity*preview_->step_dt;
-            reference_=(velocity_*preview_->step_dt).added_to(reference_);
+            reference_=free_fall(reference_,velocity_,preview_->step_dt);
             recorded_.push_back(axes_.body(Vec::between(reference_,actor.geo())));
         }
         return true;

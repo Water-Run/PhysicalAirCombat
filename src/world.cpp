@@ -493,6 +493,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         for(const auto& shift:trial.pattern()){
             const auto start=runway_frame.world(path.start+shift).added_to(owner.geo());
             Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};
+            if(sample.type==Weapon::gun)sample.gun=trial.gun;
             sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
             sample.test_body=true;
             objects.push_back(sample);
@@ -513,15 +514,17 @@ AircraftSlot& World::at(int id){
     if(id<0 || id>=static_cast<int>(slots.size())) throw std::invalid_argument("Unknown seat");
     return *slots[id];
 }
-void FlightEvent::account(int receiver_part,double joules,double opening){
+void FlightEvent::account(int receiver_part,double joules,double opening,double direct_m){
     if(!(joules>0.))return;
     deposited+=joules;
     for(auto& receipt:received)if(receipt.part==receiver_part){
         receipt.work+=joules;
         receipt.opening+=opening;
+        receipt.path_m+=direct_m;
+        if(direct_m>0.)receipt.direct_j+=joules;
         return;
     }
-    received.push_back({receiver_part,joules,opening});
+    received.push_back({receiver_part,joules,opening,direct_m>0.?joules:0.,direct_m});
 }
 
 void World::record(std::string name,const AircraftSlot& actor,int target,int part,double value,
@@ -674,6 +677,7 @@ bool World::terrain_masked(Geo a,Geo b) const {
 }
 
 void World::separate(AircraftSlot& a,double fraction) {
+    separate_stores(a,fraction);
     const auto frame=a.frame();
     const bool fdm_active=a.alive() && !a.structure.exhausted() && !a.structure.lost() &&
                           !a.structure.part(Nose).detached;
@@ -862,7 +866,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             const auto h=part.payload_half;
             piece.half={std::max(part.half.x+std::abs(shift.x),h.x+std::abs(d.x)),
                         std::max(part.half.y+std::abs(shift.y),h.y+std::abs(d.y)),
-                        std::max(part.half.z+std::abs(shift.z),h.z+std::abs(d.z))};
+                        std::max(part.half.z+std::abs(shift.z),h.z+std::abs(d.z+part.payload_center_z))};
         }
         // The position above is that of the mass centre. Without this shift
         // the ties between a wing and the engine on it start out of line,
@@ -873,7 +877,21 @@ void World::separate(AircraftSlot& a,double fraction) {
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
         piece.spray=a.structure.release_spray(event.part);
         piece.leak_point=part.breached?part.breach-part.center:Vec{};
-        if(carried)piece.inherit_store(*carried,event.part-Pylon0,carried->location-piece.source_center);
+        if(carried && carried->broken()){
+            // A failed rail can leave in the same interval as a torn
+            // store. Split the aggregate before handing it to debris.
+            // The parent mass change below still owns the full event.
+            const auto load_arm=carried->location-piece.source_center;
+            const auto joint=frame.world(load_arm).added_to(piece.pos);
+            fracture_store(a,event.part-Pylon0,joint,piece.vel+frame.world(piece.spin.cross(load_arm)),
+                           piece.attitude,fraction);
+            piece.pos=frame.world(-shift).added_to(piece.pos);
+            piece.vel-=frame.world(piece.spin.cross(shift));
+            piece.work_capacity*=std::max(0.,1.-part.payload/piece.mass);
+            piece.mass-=part.payload;
+            piece.source_center=part.center;
+            piece.half=part.half;
+        }else if(carried)piece.inherit_store(*carried,event.part-Pylon0,carried->location-piece.source_center);
         if(tank>=0 && spray>0.){
             const auto& outlet=a.systems.state().tanks[tank];
             piece.spray.vent_area=std::max(piece.spray.vent_area,outlet.vent_m2);
@@ -1616,6 +1634,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
     const double h=fixed_dt;
     const auto contacts=crossings(a,b,h,jobs);
     if(contacts.empty())return;
+    MountReactions supports_a{},supports_b{};
     const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
                              Vec point,Vec j,double energy,double radius,int interval,int panel,int stock){
         const Vec momentum=body.basis.body(j);
@@ -1629,6 +1648,13 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
                                radius,energy,interval,panel,stock);
         report.account(id,energy,std::max(0.,cell.opened_m2-before));
         actor.absorb(id,point,momentum,energy);
+        // Record the requested bearing load before a broken payload can
+        // unload the supporting truss. Use the same lug and lever-arm law
+        // as runway contact. The rigid pair already exchanged this impulse.
+        if(pylon(id)){
+            auto& supports=(&actor==&a?supports_a:supports_b);
+            actor.structure.contact_limit(id,point,momentum/h,supports[id-Pylon0]);
+        }
         if(actor.alive())actor.dynamics.impulse(point,momentum);
         auto& f=actor.flight;
         f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;

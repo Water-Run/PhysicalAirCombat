@@ -1,0 +1,87 @@
+{
+  "F-15C": {"year": "2003", "operator": "美国空军", "rows": [
+    {"weapon": "AIM-7F", "operator": "美国空军", "from": "1979", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle", "note": "1979 为 F-15C 形成战斗力的年份，该弹 1976 年服役", "code": 42},
+    {"weapon": "AIM-9L", "operator": "美国空军", "from": "1979", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/McDonnell_Douglas_F-15_Eagle", "note": "1979 为 F-15C 形成战斗力的年份", "code": 2},
+    {"weapon": "AIM-7M", "operator": "美国空军", "from": "1982", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/AIM-7_Sparrow", "note": "1982 为该弹服役年份。现行公开挂载已不列", "code": 6},
+    {"weapon": "AIM-9M", "operator": "美国空军", "from": "1983", "to": "现役", "basis": "有记录", "confidence": "高", "source": "https://www.airandspaceforces.com/weapons/aim-9/", "note": "", "code": 3},
+    {"weapon": "AIM-120A", "operator": "美国空军", "from": "1991", "to": "未查到", "basis": "有记录", "confidence": "高", "source": "https://www.airandspaceforces.com/weapons/aim-120/", "note": "1991 年 9 月由 F-15 中队首先装备。该页现役型号不列 A 型", "code": 16},
+    {"weapon": "AIM-120B", "operator": "美国空军", "from": "1994", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://www.airandspaceforces.com/weapons/aim-120/", "note": "1994 为首批交付年份", "code": 37},
+    {"weapon": "AIM-120C-5", "operator": "美国空军", "from": "2000", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://www.designation-systems.net/dusrm/m-120.html", "note": "2000 年 7 月开始交付。C 型首批 1996 年交付", "code": 38},
+    {"weapon": "AIM-9X", "operator": "美国空军", "from": "2003", "to": "现役", "basis": "有记录", "confidence": "高", "source": "https://www.airandspaceforces.com/weapons/aim-9/", "note": "2003 年 11 月形成初始作战能力", "code": 41},
+    {"weapon": "AIM-120C-7", "operator": "美国空军", "from": "2006", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://www.designation-systems.net/dusrm/m-120.html", "note": "2006 年初开始列装", "code": 0},
+    {"weapon": "AIM-120D", "operator": "美国空军", "from": "2015", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://www.airandspaceforces.com/weapons/aim-120/", "note": "2015 年 7 月形成初始作战能力。适配表列 F-15C，没有找到 F-15C 挂 D 型的实拍", "code": 0},
+    {"weapon": "AIM-9X Block II", "operator": "美国空军", "from": "2016", "to": "现役", "basis": "有记录", "confidence": "高", "source": "https://www.airandspaceforces.com/weapons/aim-9/", "note": "2016 年 9 月形成初始作战能力", "code": 0}
+  ]},
+  "F-20": {"year": "1985", "operator": "诺斯罗普试飞", "rows": [
+    {"weapon": "70 mm 火箭弹", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "试射过", "code": 0},
+    {"weapon": "AGM-65B", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "试射过 AGM-65，没有写改型。B 型按年代取用", "code": 0},
+    {"weapon": "AIM-7M", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "1985 年 2 月试射 AIM-7，没有写改型。F 型 1976 年服役、M 型 1982 年投产，都在试飞之前。程序的外形和质量按 M 型", "code": 6},
+    {"weapon": "AIM-9L", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "该页写试射过 AIM-9，没有写改型。L 型 1978 年投产，按年代取用", "code": 2},
+    {"weapon": "AIM-9M", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "按年代推断", "confidence": "低", "source": "https://www.designation-systems.net/dusrm/m-9.html", "note": "1982 年投产，晚于首架原型机设计。只作可选，不作默认", "code": 3},
+    {"weapon": "AIM-9P-3", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "按年代推断", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AIM-9_Sidewinder", "note": "美国空军主办的外销型，1978 年起交付，F-20 也以外销为主。未见配装记录", "code": 0},
+    {"weapon": "AIM-9P-4", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "按年代推断", "confidence": "低", "source": "https://www.secretprojects.co.uk/threads/the-aim-9-sidewinder-family.33436/", "note": "外销型，1986 年推出，同年 F-20 计划终止。只作可选，不作默认", "code": 31},
+    {"weapon": "GPU-5/A 吊舱", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "试射过，机腹一具", "code": 0},
+    {"weapon": "Mk 82", "operator": "诺斯罗普试飞", "from": "试飞", "to": "试飞", "basis": "试射过", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark", "note": "试投过", "code": 0}
+  ]},
+  "F-5A": {"year": "1966", "operator": "美国空军", "rows": [
+    {"weapon": "AIM-9B", "operator": "美国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Northrop_F-5", "note": "该页只写 AIM-9", "code": 10}
+  ]},
+  "F-CK-1A": {"year": "1999", "operator": "台湾空军", "rows": [
+    {"weapon": "天剑一型 TC-1", "operator": "台湾空军", "from": "1993", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍一型飛彈", "note": "英文条目写 1991 年与 1993 年两种", "code": 29},
+    {"weapon": "天剑二型 TC-2", "operator": "台湾空军", "from": "1999", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍二型飛彈", "note": "1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道", "code": 30},
+    {"weapon": "万剑弹", "operator": "台湾空军", "from": "2015", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/萬劍彈", "note": "英文条目写 2011 年服役，两处不一致。需升级后的机体", "code": 0},
+    {"weapon": "天剑二型增程型 TC-2C", "operator": "台湾空军", "from": "2021", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://def.ltn.com.tw/article/breakingnews/5148437", "note": "2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体", "production": true, "code": 0},
+    {"weapon": "雄风三型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "低", "source": "https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html", "note": "2025 年 2 月拍到挂试验弹，列装时间未定", "code": 0},
+    {"weapon": "雄风二型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo", "note": "只试验，不提供", "code": 0},
+    {"weapon": "AGM-65B", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AGM-65_Maverick", "note": "只有使用方名单", "code": 0},
+    {"weapon": "AIM-9P-4", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍一型飛彈", "note": "该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到", "code": 31},
+    {"weapon": "Mk 82", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo", "note": "", "code": 0},
+    {"weapon": "Mk 84", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo", "note": "", "code": 0},
+    {"weapon": "天剑二 A 型 TC-2A", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://zh.wikipedia.org/wiki/天劍二型飛彈", "note": "2014 年报道试射成功，是否列装未查到", "code": 0}
+  ]},
+  "J-10A": {"year": "2005", "operator": "中国空军", "rows": [
+    {"weapon": "PL-12", "operator": "中国空军", "from": "2005", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://chinese-military-aviation.blogspot.com/p/missiles-i.html", "note": "2005 为该弹服役年份。该刊称 2023 年 7 月图片显示有改进型 PL-12A，机型未写明", "code": 26},
+    {"weapon": "PL-10", "operator": "中国空军", "from": "2018", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://chinese-military-aviation.blogspot.com/p/fighters-ii.html", "note": "2018 年 9 月图片显示部分 J-10A 改装后可用。英文条目只写 J-10C", "code": 0},
+    {"weapon": "KD-88", "operator": "中国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Chengdu_J-10", "note": "该页没有区分 J-10 各型", "code": 0},
+    {"weapon": "LS-500J（JG-500）", "operator": "中国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://chinese-military-aviation.blogspot.com/p/missiles-ii.html", "note": "该页写 J-10 系列可用，配 K/JDC01A 吊舱", "code": 0},
+    {"weapon": "PL-8B", "operator": "中国空军", "from": "未查到", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://chinese-military-aviation.blogspot.com/p/missiles-i.html", "note": "PL-10 装备后逐步替换", "code": 14},
+    {"weapon": "YJ-91", "operator": "中国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Chengdu_J-10", "note": "该页没有区分 J-10 各型", "code": 0}
+  ]},
+  "J-12": {"year": "1975", "operator": "南昌试飞", "rows": [
+    {"weapon": "PL-2", "operator": "南昌试飞", "from": "试飞", "to": "试飞", "basis": "按年代推断", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Nanchang_J-12", "note": "该页只写预留 2 枚 PL-2，未见试射记录。1970 年起成批生产，1975 年改进型试飞时已列装", "code": 12}
+  ]},
+  "J-7G": {"year": "2004", "operator": "中国空军", "rows": [
+    {"weapon": "PL-5E", "operator": "中国空军", "from": "2003", "to": "2023", "basis": "有记录", "confidence": "低", "source": "https://www.mitchellaerospacepower.org/weapons/j-7/", "note": "该页只写 PL-5 系列，并写该机 2023 年已退役。2003 为该机服役年份", "code": 13},
+    {"weapon": "PL-5EII", "operator": "中国空军", "from": "未查到", "to": "2023", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/PL-5", "note": "该弹 1990 年代初出现，配 J-7G 的直接出处未查到", "code": 0},
+    {"weapon": "PL-8B", "operator": "中国空军", "from": "未查到", "to": "2023", "basis": "有记录", "confidence": "低", "source": "https://www.mitchellaerospacepower.org/weapons/j-7/", "note": "该页写 PL-8，改型未写明", "code": 14}
+  ]},
+  "J-8I": {"year": "1985", "operator": "中国空军", "rows": [
+    {"weapon": "PL-2B", "operator": "中国空军", "from": "1985", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Shenyang_J-8", "note": "PL-4 没有成功，改用 PL-2B 与 PL-5。1985 为该型批准投产年份，起始年份待核", "code": 43},
+    {"weapon": "PL-5B", "operator": "中国空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Shenyang_J-8", "note": "该页只写 PL-5，改型未写明", "code": 0}
+  ]},
+  "Lightning-F6": {"year": "", "operator": "", "rows": [
+    {"weapon": "Firestreak", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Firestreak", "note": "与 Red Top 互换", "code": 0},
+    {"weapon": "Red Top", "operator": "英国皇家空军", "from": "未查到", "to": "1988", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Red_Top_(missile)", "note": "1988 为该弹退役年份", "code": 0}
+  ]},
+  "MiG-29A": {"year": "1987", "operator": "苏联与俄罗斯空军", "rows": [
+    {"weapon": "FAB-500", "operator": "苏联与俄罗斯空军", "from": "1983", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Mikoyan_MiG-29", "note": "该页只写无制导炸弹，具体型号未写", "code": 0},
+    {"weapon": "R-60M", "operator": "苏联与俄罗斯空军", "from": "1983", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/Mikoyan_MiG-29", "note": "1983 为该机服役年份", "code": 4},
+    {"weapon": "R-73", "operator": "苏联与俄罗斯空军", "from": "1984", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/R-73_(missile)", "note": "1984 为该弹服役年份", "code": 5},
+    {"weapon": "R-27R", "operator": "苏联与俄罗斯空军", "from": "1987", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/R-27_(air-to-air_missile)", "note": "正文写 1987 年可列装，信息栏写 1983 年", "code": 7},
+    {"weapon": "R-27T", "operator": "苏联与俄罗斯空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/R-27_(air-to-air_missile)", "note": "使用方名单有该弹，9.12 批次能否使用待核", "code": 15},
+    {"weapon": "R-27R", "operator": "波兰空军", "from": "1989", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/R-27_(air-to-air_missile)", "note": "1989 为该机开始交付年份", "code": 7},
+    {"weapon": "AGM-88", "operator": "乌克兰空军", "from": "2022", "to": "现役", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Mikoyan_MiG-29", "note": "2022 年 8 月公开。所用机体批次未核对，可能是 9.13", "code": 0}
+  ]},
+  "Mirage-2000-5": {"year": "1997", "operator": "台湾空军", "rows": [
+    {"weapon": "MICA EM", "operator": "台湾空军", "from": "1997", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057", "note": "报道只写 MICA，没有写雷达型还是红外型。2022 至 2026 年有技术支援合约", "code": 35},
+    {"weapon": "Magic 2", "operator": "台湾空军", "from": "1997", "to": "现役", "basis": "有记录", "confidence": "高", "source": "https://news.ltn.com.tw/amp/news/politics/breakingnews/3785057", "note": "该报道写 MICA 480 枚、Magic 2 960 枚，英文条目写的数目正好相反", "code": 40},
+    {"weapon": "MICA IR", "operator": "希腊空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/MICA_(missile)", "note": "希腊同时使用雷达型与红外型。台湾是否采购红外型未查到", "code": 39}
+  ]},
+  "Su-15TM": {"year": "1985", "operator": "苏联国土防空军", "rows": [
+    {"weapon": "R-98MR", "operator": "苏联国土防空军", "from": "1975", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://military.wikireading.ru/54620", "note": "1973 年通过国家试验，1975 年 1 月正式采用。原表按试验年份记，改用正式采用年份。两型未完成机体挂架与外形复验。", "code": 0},
+    {"weapon": "R-98MT", "operator": "苏联国土防空军", "from": "1975", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://military.wikireading.ru/54620", "note": "1973 年通过国家试验，1975 年 1 月正式采用。原表按试验年份记，改用正式采用年份。两型未完成机体挂架与外形复验。", "code": 0},
+    {"weapon": "FAB-500", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Sukhoi_Su-15", "note": "", "code": 0},
+    {"weapon": "R-60M", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "2 枚 R-98M 加 2 枚 R-60M", "code": 4},
+    {"weapon": "UPK-23-250 吊舱", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "两个，占用副油箱挂点", "code": 0}
+  ]}
+}

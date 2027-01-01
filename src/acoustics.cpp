@@ -6,6 +6,7 @@
 #include <aircombat/motion.hpp>
 #include <aircombat/structure.hpp>
 #include <aircombat/instruments.hpp>
+#include <aircombat/flight.hpp>
 #include <json.hpp>
 #include <array>
 #include <atomic>
@@ -1577,12 +1578,23 @@ struct Scene::Impl {
     void feedback(const Emitter& a,const Source& s,const Json& state){
         if(!listener.inside && !listener.cockpit_feedback)return;
         if(!listener.inside)annunciator(a,s,Path{},26000+a.id*4,true);
-        if(!state.value("powered",false) || s.alarm || state.value("mode",1)==1)return;
-        const double level=state.value("signal",0.);
-        if(level>.02)for(int ear=0;ear<2;++ear){
+        // The cockpit and optional monitor hear the same recorded channel.
+        // Never infer a selected sensor from heat on an unrelated contact.
+        if(!state.value("powered",false) || !state.value("armed",false))return;
+        const auto weapon=Weapon(state.value("weapon",0));
+        if(receiver(weapon)==Receiver::none)return;
+        const auto phase=Seeker(state.value("seeker",0));
+        if(phase==Seeker::safe || phase==Seeker::standby || phase==Seeker::preparing)return;
+        const bool thermal=infrared(weapon);
+        const bool lock=phase==Seeker::tracking && state.value("locked",false);
+        const bool searching=phase==Seeker::searching;
+        const double level=saturate(state.value(thermal?"signal":"quality",0.));
+        const double background=thermal?.19:.07;
+        const double gain=(s.alarm?.18:1.)*(lock?.043:.03)*(background+(searching?.35:.81)*level);
+        const double f=thermal?(lock?281.:88.+level*64.):(lock?447.:174.+level*98.);
+        for(int ear=0;ear<2;++ear){
             const double side=ear?1.:-1.;
-            const double f=state.value("locked",false)?281.:88.+level*64.;
-            sustain(3+ear,Pulse,.0432*(.24+level),f*(1.+side*.019),side*.09,2910.);
+            sustain(3+ear,thermal?Pulse:Tone,gain,f*(1.+side*.019),side*.09,2910.);
         }
     }
     double hz=120.;
@@ -1810,7 +1822,7 @@ struct Scene::Impl {
             const double work=e.value("workJ",fallback);
             resonance(e,spec,part,pos,t,work,connected && key!="part_impact");
             if(key=="part_impact" && work>0.)++status.loose_contacts;
-        }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="strut_loss"){
+        }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="store_break" || key=="strut_loss"){
             if(key=="separation" && pylon(part))return;
             const double q=found==emitters.end()?0.:found->second.history.front().qbar;
             // Dynamic pressure on an exposed piece can excite a torn edge.
@@ -1837,7 +1849,7 @@ struct Scene::Impl {
             console_sound(Relay,.511,.88+.14*saturate(aircraft.volts/28.),-.392);
         }else if(mine && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
                         key=="mode" || key=="canopy" || key=="airbrake" || key=="parking" ||
-                        key=="nav_lights" || key=="landing_lights" || key=="taxi_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="assist")){
+                        key=="nav_lights" || key=="landing_lights" || key=="taxi_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="next_type" || key=="default_weapon" || key=="assist")){
             console_sound(Switch,.428,val>.5?1.08:.94,key=="gear"?-.38:key=="flaps"?-.45:.178);
         }
         const bool expansion=(key=="fuel_flash" && val>0.) || key=="direct" || key=="proximity" || key=="surface";

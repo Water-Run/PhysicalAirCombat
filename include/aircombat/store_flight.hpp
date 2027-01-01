@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <aircombat/flight.hpp>
+
+namespace aircombat {
+
+// Synthetic exercise curves, deliberately separate from published masses.
+// Rates are fractions of the initial motor inventory per simulated second.
+// A lower rate for the last portion gives a boost and a sustaining phase.
+struct MotorFit {
+    double fraction,initial_rate,tail_share,tail_rate,smoke,drag_m2;
+    double duration() const;
+};
+MotorFit motor_fit(Weapon);
+void advance_motor(Effector&,const Air&,double dt);
+// Advance a free-fall marker with the exact constant-gravity displacement.
+// Call after any change of velocity from the motor or the surrounding air.
+inline Geo free_fall(Geo pos,Vec& velocity,double dt){
+    const auto travel=velocity*dt-Vec{0.,.5*gravity*dt*dt,0.};
+    velocity.y-=dt*gravity;
+    return travel.added_to(pos);
+}
+
+// Samples represent broad-band brightness in the simulated scene. No
+// seeker electronics, radar cross sections or measured lock ranges.
+StoreSignal observe_store(const World&,const Effector&,const AircraftSlot& carrier,
+                          const AircraftSlot& subject);
+struct BurstFit {
+    double inventory_kg=0.,ring=0.;
+    Spread distribution=Spread::uniform;
+    double energy_j()const;
+
+};
+BurstFit burst_fit(Weapon);
+inline double store_clearance(double nose){return nose+.32;}
+struct StoreContact {
+    FlightSurface surface;
+    bool proximity=false;
+};
+StoreContact store_contact(const std::vector<SkinCell>&,Vec from,Vec to,Vec old_tip,Vec tip,
+                           double armed_fraction,bool allow_proximity);
+struct StoreReaction {
+    Passage contact;
+    BurstWork burst;
+    double kinetic_j=0.,source_j=0.,reach=0.;
+    Vec origin{};
+};
+StoreReaction receive_store(Structure&,const FlightState&,double gear,const std::vector<SkinCell>&,
+                            const StoreContact&,Weapon,int gun,Vec direction,Vec relative,
+                            double reduced_kg,bool active);
+} // namespace aircombat

@@ -69,21 +69,25 @@ struct Sweep {
            (a-c).cross(p-c).dot(cross)<-1.e-11)return;
         accept(cell,t,p,n);
     }
+    void faces(const SkinCell& cell){
+        const auto& v=cell.point;
+        for(int axis=0;axis<3;++axis){
+            const int u=1<<((axis+1)%3),w=1<<((axis+2)%3);
+            for(int j:{0,1<<axis}){
+                face(cell,v[j],v[j|u],v[j|u|w]);
+                face(cell,v[j],v[j|u|w],v[j|w]);
+                if(radius>0.)edge(cell,v[j],v[j|u|w]);
+            }
+        }
+    }
 };
 }
 FlightSurface sweep_skin(const std::vector<SkinCell>& skin,Vec start,Vec end,double clearance){
     Sweep test{start,end-start,std::max(0.,clearance),{}};
     for(const auto& cell:skin){
         if(!test.overlaps(cell.bounds))continue;
+        test.faces(cell);
         const auto& v=cell.point;
-        for(int axis=0;axis<3;++axis){
-            const int u=1<<((axis+1)%3),w=1<<((axis+2)%3);
-            for(int j:{0,1<<axis}){
-                test.face(cell,v[j],v[j|u],v[j|u|w]);
-                test.face(cell,v[j],v[j|u|w],v[j|w]);
-                if(clearance>0.)test.edge(cell,v[j],v[j|u|w]);
-            }
-        }
         if(clearance>0.)for(int i=0;i<8;++i){
             for(int bit:{1,2,4})if(!(i&bit))test.edge(cell,v[i],v[i|bit]);
             const auto t=Sweep::entry(start-v[i],test.delta,clearance);
@@ -93,12 +97,218 @@ FlightSurface sweep_skin(const std::vector<SkinCell>& skin,Vec start,Vec end,dou
     return test.first;
 }
 
+std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>& skin,Vec start,Vec end){
+    std::vector<SkinSpan> spans;
+    const auto length=(end-start).length();
+    if(!start.finite() || !end.finite() || !(length>1.e-8))return spans;
+    const auto dir=(end-start)/length;
+    const Sweep segment{start,end-start,0.,{}};
+    for(const auto& cell:skin){
+        const auto& box=cell.bounds;
+        if(!segment.overlaps(box))continue;
+        // Find both faces from outside the cell. The actual segment may
+        // start inside the cell or terminate before reaching the far side.
+        const double mid=(box.center-start).dot(dir),r=box.half.length()+1.e-5;
+        Sweep in{start+dir*(mid-r),dir*(2.*r),0.,{}};
+        Sweep out{start+dir*(mid+r),dir*(-2.*r),0.,{}};
+        in.faces(cell);out.faces(cell);
+        if(in.first.part<0 || out.first.part<0)continue;
+        const double begin=std::max(0.,mid-r+2.*r*in.first.fraction);
+        const double stop=std::min(length,mid+r-2.*r*out.first.fraction);
+        if(stop-begin<1.e-7)continue;
+        spans.push_back({begin,stop,box.part,cell.interval,cell.panel,cell.bearing_cell,cell.store_band});
+    }
+    std::sort(spans.begin(),spans.end(),[](const SkinSpan& a,const SkinSpan& b){
+        if(a.start_m!=b.start_m)return a.start_m<b.start_m;
+        if(a.end_m!=b.end_m)return a.end_m>b.end_m;
+        if(a.part!=b.part)return a.part<b.part;
+        if(a.store_band!=b.store_band)return a.store_band>b.store_band;
+        if(a.interval!=b.interval)return a.interval<b.interval;
+        if(a.panel!=b.panel)return a.panel<b.panel;
+        return a.bearing_cell<b.bearing_cell;
+    });
+    // Curved lofts, wheel patches and neighbouring cells can overlap.
+    // Clip seams before doing any work. Never bridge a gap in a carrier.
+    std::array<double,part_count> covered{};
+    size_t used=0;
+    for(auto span:spans){
+        auto& prior=covered.at(span.part);
+        span.start_m=std::max(span.start_m,prior);
+        if(span.end_m-span.start_m<1.e-7)continue;
+        prior=span.end_m;
+        if(used){
+            auto& last=spans[used-1];
+            if(last.part==span.part && last.panel==span.panel && last.interval==span.interval &&
+               last.store_band==span.store_band && span.start_m-last.end_m<1.e-7){
+                last.end_m=span.end_m;
+                continue;
+            }
+        }
+        spans[used++]=span;
+    }
+    spans.resize(used);
+    // Clipping a duplicate may have moved its leading edge past a
+    // different carrier. Restore path order before distributing work.
+    std::stable_sort(spans.begin(),spans.end(),[](const auto& a,const auto& b){return a.start_m<b.start_m;});
+    return spans;
+}
+
+namespace {
+// A swept column displaces stock over its length. Spread this volume
+// over the footprint corresponding to the grid's fitted plastic stroke.
+// Unloaded travel and voids have zero resistance. No armour or ammunition
+// performance curves enter the exercise.
+struct Column {
+    Vec point;
+    double depth,area,pressure,stroke;
+    double capacity()const{return depth*area*pressure;}
+    double width()const{return std::sqrt(area/(std::numbers::pi*stroke));}
+};
+Column column(const Structure& body,const SkinSpan& span,Vec origin,Vec dir,double radius){
+    const int id=span.part;
+    const auto& part=body.part(id);
+    if(!part.active || part.detached || !(radius>0.))return {};
+    double enter=span.start_m;
+    if(id<Pylon0){
+        // Existing skin openings remove only their own local support.
+        // The backing material, when present, can still take work.
+        for(const auto& cut:body.openings(id)){
+            const auto delta=body.material_point(id,cut.center)-origin;
+            const double along=delta.dot(dir);
+            const double square=cut.radius*cut.radius-(delta-dir*along).squared();
+            if(square<=0.)continue;
+            const double half=std::sqrt(square);
+            if(enter>=along-half-1.e-7 && enter<along+half)enter=along+half;
+        }
+    }
+    if(enter>=span.end_m)return {};
+    const auto law=body.compaction(id);
+    double pressure=law.plateau_pa;
+    const auto point=origin+dir*enter;
+    if(span.store_band>=0){
+        // The load and the pylon share an attachment, not a density.
+        // The removable inventory is carried separately from dry stock.
+        const auto h=part.payload_half;
+        const double volume=8.*h.x*h.y*h.z;
+        const auto material=section_material(body.spec(),id);
+        pressure=volume>0.?law.dense_pa*saturate(part.payload/(material.density*volume)):0.;
+    }else if(id<Pylon0 && (id<RootL || id>WingR)){
+        const auto& grid=body.volume(id);
+        if(grid.changed || grid.lost){
+            const auto mid=point+dir*((span.end_m-enter)*.5);
+            const auto local=mid+(mid-body.material_point(id,mid));
+            const int cell=span.bearing_cell>=0?span.bearing_cell:MaterialGrid::at(part,local);
+            pressure*=saturate(1.-grid.strain.at(cell));
+        }
+    }
+    return {point,span.end_m-enter,std::numbers::pi*radius*radius,pressure,law.stroke_fraction};
+}
+
+ContactSample apply_column(Structure& body,const SkinSpan& span,const Column& patch,
+                           double work,Vec impulse,double width,bool facing=true){
+    const auto& part=body.part(span.part);
+    const double before=part.opened_m2;
+    const double travelled=patch.depth*saturate(work/patch.capacity());
+    body.crush(span.part,patch.point,impulse,width,work,span.interval,span.panel,span.bearing_cell,facing);
+    return {span.part,patch.point,impulse,work,std::max(0.,part.opened_m2-before),travelled,span.store_band};
+}
+
+// A loft encloses several internal cells. Pull a chord back into the
+// undeformed carrier, then intersect its actual 12 by 4 by 4 grid planes.
+// The wing already has separate conformal rib/panel intervals.
+struct Layer {
+    SkinSpan span;
+    Column patch;
+    bool entry,exit;
+};
+void material_layers(std::vector<Layer>& layers,const Structure& body,SkinSpan span,Vec start,Vec dir,double radius){
+    const int id=span.part;
+    const auto patch=column(body,span,start,dir,radius);
+    if(!(patch.depth>0.))return;
+    if((id>=RootL && id<=WingR) || pylon(id)){
+        if(patch.capacity()>0.)layers.push_back({span,patch,true,true});
+        return;
+    }
+    const auto& part=body.part(id);
+    auto rest=[&](Vec p){return p+(p-body.material_point(id,p))-part.center;};
+    const auto a=rest(patch.point),b=rest(patch.point+dir*patch.depth);
+    const double from[]{a.x,a.y,a.z},to[]{b.x,b.y,b.z};
+    const double extent[]{part.half.x,part.half.y,part.half.z};
+    const int longest=MaterialGrid::axis(part.half);
+    std::array<double,MaterialGrid::length+2*MaterialGrid::across> cuts{0.,1.};
+    int count=2;
+    for(int axis=0;axis<3;++axis){
+        const double delta=to[axis]-from[axis];
+        if(std::abs(delta)<1.e-8)continue;
+        const int divisions=axis==longest?MaterialGrid::length:MaterialGrid::across;
+        for(int k=1;k<divisions;++k){
+            const double at=(extent[axis]*(2.*k/divisions-1.)-from[axis])/delta;
+            if(at>1.e-7 && at<1.-1.e-7)cuts[count++]=at;
+        }
+    }
+    std::sort(cuts.begin(),cuts.begin()+count);
+    const auto& cells=body.volume(id);
+    const auto law=body.compaction(id);
+    for(int i=1;i<count;++i){
+        const double lo=cuts[i-1],hi=cuts[i];
+        if(hi-lo<1.e-7)continue;
+        const int index=MaterialGrid::at(part,part.center+a+(b-a)*(.5*(lo+hi)));
+        const double pressure=law.plateau_pa*saturate(1.-cells.strain[index]);
+        if(!(pressure>0.))continue;
+        auto piece=span;
+        piece.start_m=span.end_m-patch.depth*(1.-lo);
+        piece.end_m=span.end_m-patch.depth*(1.-hi);
+        piece.bearing_cell=index;
+        Column slice{patch.point+dir*(lo*patch.depth),patch.depth*(hi-lo),patch.area,pressure,patch.stroke};
+        layers.push_back({piece,slice,lo==0.,hi==1.});
+    }
+}
+}
+
+Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec start,Vec end,
+                       double radius,double kinetic,double reduced_kg){
+    Passage result;
+    if(!(kinetic>0.) || !std::isfinite(kinetic))return result;
+    result.remaining_j=kinetic;
+    if(!(radius>0.) || !(reduced_kg>0.) || !std::isfinite(radius+reduced_kg))return result;
+    const auto dir=(end-start).normalized();
+    std::vector<Layer> layers;
+    for(const auto& span:skin_spans(skin,start,end))
+        material_layers(layers,body,span,start,dir,radius);
+    std::stable_sort(layers.begin(),layers.end(),[](const auto& a,const auto& b){
+        return a.span.start_m<b.span.start_m;
+    });
+    for(auto [span,patch,entry,exit]:layers){
+        if(body.part(span.part).detached)continue;
+        const double work=std::min(result.remaining_j,patch.capacity());
+        if(!(work>0.))continue;
+        const double next=result.remaining_j-work;
+        // The same relative momentum is shared across all traversed
+        // sections. An exiting body retains its unused kinetic energy.
+        const double loss=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(next));
+        const bool back=exit && next>0.;
+        const double travel=patch.depth*(work/patch.capacity());
+        if(!entry)patch.point+=dir*(back?travel:.5*travel);
+        // A very short first/last layer cannot mobilise the full lateral
+        // footprint of a deep column. Limit spread by actual travel.
+        const double width=std::min(patch.width(),radius+travel);
+        const auto hit=apply_column(body,span,patch,work,dir*loss,width,entry || back);
+        if(entry || back)body.warm_edge(hit);
+        result.samples.push_back(hit);
+        result.last_m=std::max(result.last_m,span.start_m+travel);
+        result.remaining_j=next;
+        if(next<=0.)break;
+    }
+    return result;
+}
+
 namespace {
 // A finite set of connected arc samples and a spherical pressure sample.
 // Each fraction of the simulated effect can do work at most once. Sectors
 // escaping through open air and pre-existing holes do not redistribute it.
 BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec origin,
-                   Vec axis,double reach,double energy,double ring,int exclude,Vec nearest={}){
+                   Vec axis,double reach,double energy,double ring,int exclude,Vec nearest={},
+                   Spread distribution=Spread::uniform){
     BurstWork out;
     if(!(energy>0.) || !(reach>0.) || !origin.finite() || !axis.finite())return out;
     const auto forward=axis.squared()>1.e-12?axis.normalized():Vec{0,0,1};
@@ -109,23 +319,39 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
-        const auto hit=sweep_skin(skin,origin,origin+dir*reach);
-        if(hit.part<0 || hit.part==exclude)return;
-        const auto& part=structure.part(hit.part);
-        if(part.detached)return;
-        const auto cosine=std::abs(dir.dot(hit.normal));
-        if(sector<0)width=std::max(width,2.*hit.fraction*reach/std::sqrt(double(samples)));
-        const double work=allocation*saturate(1.-.68*hit.fraction)*(.35+.65*cosine);
-        const double area_mass=part.mass*std::min(1.,width*width/std::max(.01,part.half.squared()));
-        // Most incident work goes into local tearing and heat, not bulk
-        // acceleration of the entire carrier.
-        const auto impulse=dir*std::sqrt(2.*work*.08*area_mass);
-        const double before=part.opened_m2;
-        structure.crush(hit.part,hit.surface,impulse,width,work,hit.interval,hit.panel);
-        out.samples.push_back({hit.part,hit.surface,impulse,work,std::max(0.,part.opened_m2-before)});
-        if(sector>=0){out.contacts|=1u<<sector;out.arc[sector]=hit.fraction*reach;}
-        out.work+=work;
-        out.impulse+=impulse;out.moment+=hit.surface.cross(impulse);
+        // Project the contribution onto the axial plane. These bins
+        // are passive diagnostics and never select a direction of travel.
+        const double theta=std::atan2(dir.dot(x),dir.dot(forward));
+        const int bin=(int(std::lround(theta*segments/(2.*std::numbers::pi)))+int(segments))%int(segments);
+        out.incident_j[bin]+=allocation;
+        bool touched=false;
+        double remaining=allocation;
+        for(const auto& span:skin_spans(skin,origin,origin+dir*reach)){
+            if(span.part==exclude)continue;
+            const auto& part=structure.part(span.part);
+            // Each spherical sample subtends a fixed solid angle. Its
+            // footprint increases with distance. Open air consumes no work.
+            const double footprint=sector<0?std::max(width,2.*span.start_m/std::sqrt(double(samples))):width;
+            auto patch=column(structure,span,origin,dir,footprint);
+            patch.pressure*=patch.stroke;
+            const double work=std::min(remaining,patch.capacity());
+            if(!(work>0.))continue;
+            const double area_mass=part.mass*std::min(1.,patch.area/std::max(.01,part.half.squared()));
+            // Only part of the dissipated work accelerates the receiver.
+            const auto impulse=dir*std::sqrt(2.*work*.08*area_mass);
+            auto hit=apply_column(structure,span,patch,work,impulse,footprint);
+            out.samples.push_back(hit);
+            if(sector>=0 && !touched){
+                out.contacts|=1u<<sector;
+                out.arc[sector]=(hit.point-origin).length();
+            }
+            touched=true;
+            out.work+=work;
+            out.absorbed_j[bin]+=work;
+            out.impulse+=impulse;out.moment+=hit.point.cross(impulse);
+            remaining-=work;
+            if(remaining<=0.)break;
+        }
     };
     for(unsigned j=0;j<segments;++j){
         const double angle=2.*std::numbers::pi*j/segments;
@@ -136,42 +362,63 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     const Vec pole=nearest.squared()>1.e-10?nearest.normalized():forward;
     const Vec tangent=pole.cross(std::abs(pole.y)<.9?Vec{0,1,0}:Vec{1,0,0}).normalized();
     const Vec bitangent=pole.cross(tangent);
+    // Normalise before any intersection is known. A ray that crosses
+    // empty space takes its allocation with it. Coarse demonstration
+    // shapes only, without measured fragment or material distributions.
+    std::array<Vec,samples> rays;
+    std::array<double,samples> weights;
+    double sum=0.;
     for(int j=0;j<samples;++j){
         const double u=1.-2.*j/(samples-1.);
         const double angle=std::numbers::pi*(3.-std::sqrt(5.))*j;
         const Vec radial=tangent*std::cos(angle)+bitangent*std::sin(angle);
-        trace(pole*u+radial*std::sqrt(1.-u*u),energy*(1.-ring)/samples,.156,-1);
+        rays[j]=pole*u+radial*std::sqrt(1.-u*u);
+        const double d=rays[j].dot(forward);
+        const double transverse=saturate(1.-d*d);
+        double weight=1.;
+        if(distribution==Spread::annular)weight=.5+transverse;
+        if(distribution==Spread::focused)weight=.25+transverse*transverse;
+        weights[j]=weight;
+        sum+=weight;
     }
+    for(int j=0;j<samples;++j)
+        trace(rays[j],energy*(1.-ring)*weights[j]/sum,.156,-1);
     return out;
 }
 }
 BurstWork Structure::rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part){
     return transfer(*this,collision_skin(*this,{},0.),origin,axis,radius,energy_j,1.,skip_part);
 }
-BurstWork Structure::burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest){
-    auto result=transfer(*this,collision_skin(*this,{},0.),origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest);
-    // A hot pulse leaves a heated strip on a newly torn edge. Track a
-    // fitted share of the dissipated work there, not a second impulse.
-    // The cold mechanical slice above never supplies this heat.
-    for(const auto& sample:result.samples){
-        if(sample.opening<=0. || sample.part>=Pylon0)continue;
-        const auto& part=parts_[sample.part];
-        const auto h=part.half;
-        const auto material=section_material(spec_,sample.part);
-        const double sheet=std::min((part.mass+removed_[sample.part])*.12/
-            std::max(.01,8.*(h.x*h.y+h.y*h.z+h.z*h.x)),material.density*.0024);
-        auto& cuts=openings_[sample.part];
-        double gap=std::numeric_limits<double>::max();
-        Opening* edge=nullptr;
-        for(auto& cut:cuts){
-            const double d=(material_point(sample.part,cut.center)-sample.point).length();
-            if(d<gap){edge=&cut;gap=d;}
-        }
-        if(!edge || gap>edge->radius+.04)continue;
-        const double rim_kg=std::max(.001,2.*std::numbers::pi*edge->radius*.009*sheet);
-        const double capacity=material.density>5000.?480.:890.;
-        edge->rim_heat=saturate(edge->rim_heat+.055*sample.work/(rim_kg*capacity*480.));
-    }
+BurstWork Structure::burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest,Spread distribution){
+    return burst(collision_skin(*this,{},0.),origin,axis,radius,energy_j,ring_fraction,nearest,distribution);
+}
+BurstWork Structure::burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis,double radius,
+                           double energy_j,double ring_fraction,Vec nearest,Spread distribution){
+    auto result=transfer(*this,skin,origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest,distribution);
+    for(const auto& sample:result.samples)warm_edge(sample);
     return result;
+}
+
+// Local heat is an accounting of already dissipated work. A pulse can
+// heat the edge opened by first contact, even if it did not enlarge it.
+// Cold structural slices and a path through a void supply no heat.
+void Structure::warm_edge(const ContactSample& sample){
+    if(!(sample.work>0.) || sample.part<0 || sample.part>=Pylon0)return;
+    const auto& part=parts_[sample.part];
+    const auto h=part.half;
+    const auto material=section_material(spec_,sample.part);
+    const double sheet=std::min((part.mass+removed_[sample.part])*.12/
+        std::max(.01,8.*(h.x*h.y+h.y*h.z+h.z*h.x)),material.density*.0024);
+    auto& cuts=openings_[sample.part];
+    double gap=std::numeric_limits<double>::max();
+    Opening* edge=nullptr;
+    for(auto& cut:cuts){
+        const double d=(material_point(sample.part,cut.center)-sample.point).length();
+        if(d<gap){edge=&cut;gap=d;}
+    }
+    if(!edge || gap>edge->radius+.04)return;
+    const double rim_kg=std::max(.001,2.*std::numbers::pi*edge->radius*.009*sheet);
+    const double capacity=material.density>5000.?480.:890.;
+    edge->rim_heat=saturate(edge->rim_heat+.055*sample.work/(rim_kg*capacity*480.));
 }
 } // namespace aircombat

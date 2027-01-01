@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/store_flight.hpp>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace aircombat {
+namespace {
+#include "aircraft/guns.inc"
+}
+int gun_type_count(){return int(std::size(gun_models));}
+const GunType& gun_type(int id){
+    if(id<0 || id>=gun_type_count())throw std::invalid_argument("Unknown trial gun");
+    return gun_models[id];
+}
+const GunMount& gun_mount(std::string_view id){
+    static constexpr GunMount empty{};
+    for(const auto& mount:fixed_guns)if(mount.aircraft==id)return mount;
+    return empty;
+}
+
+namespace {
+MotorFit two_phase(double inventory,double initial_s,double sustained_s,double smoke,double area){
+    // The historical exercise had independent velocity and fuel clocks.
+    // Their cumulative shares disagree at the transition. Fit one common
+    // split to the mean of the two, conserving the durations of the two
+    // virtual bench phases. No real motor constants enter this curve.
+    constexpr double early=.74,late=1.-early;
+    return {inventory,early/initial_s,late,late/sustained_s,smoke,area};
+}
+}
+
+MotorFit motor_fit(Weapon w){
+    // Fitted for the game's existing light and heavy exercise bodies.
+    // The inventories, normalised curves and drag areas are gameplay
+    // approximations. They are not manufacturer or test-stand figures.
+    switch(w){
+    case Weapon::aim9b:case Weapon::r3s:case Weapon::pl2:case Weapon::pl2b:return {.22,.35,0.,0.,.87,.006};
+    case Weapon::r60:return {.23,.39,0.,0.,.65,.004};
+    case Weapon::aim9l:return {.25,.31,0.,0.,.76,.006};
+    case Weapon::aim9x:return {.25,.31,0.,0.,.076,.004};
+    case Weapon::aim9m:return {.25,.31,0.,0.,.076,.006};
+    case Weapon::aim9p4:return {.24,.32,0.,0.,.48,.006};
+    case Weapon::r73:return {.26,.30,0.,0.,.48,.008};
+    case Weapon::pl5e:case Weapon::tc1:return {.25,.31,0.,0.,.55,.006};
+    case Weapon::pl8:case Weapon::magic2:return {.26,.32,0.,0.,.68,.008};
+    case Weapon::aim7f:case Weapon::aim7:return two_phase(.32,2.286,4.727,.84,.016);
+    case Weapon::r27:case Weapon::r27t:return two_phase(.34,2.286,4.727,.84,.018);
+    case Weapon::aim120:case Weapon::aim120b:return two_phase(.31,2.174,4.545,.42,.011);
+    case Weapon::aim120c5:return two_phase(.33,2.174,4.545,.42,.010);
+    case Weapon::pl12:return two_phase(.32,2.364,4.000,.49,.013);
+    case Weapon::tc2:return two_phase(.32,2.217,4.083,.46,.012);
+    case Weapon::mica:case Weapon::mica_ir:return two_phase(.29,2.375,3.308,.45,.008);
+    case Weapon::pod:return {.15,.89,0.,0.,.87,.025};
+    default:return {};
+    }
+}
+
+double MotorFit::duration() const {
+    return initial_rate>0.?(1.-tail_share)/initial_rate+(tail_share>0.?tail_share/tail_rate:0.):0.;
+}
+
+double Effector::mass_kg() const {
+    if(type==Weapon::gun)return gun_type(gun).projectile_kg;
+    if(attached_to>=0 && retained_kg>0.)return retained_kg;
+    return Avionics::weight_of(type)*(1.-motor_fit(type).fraction*(1.-saturate(reserve)));
+}
+
+void advance_motor(Effector& body,const Air& air,double dt){
+    const auto fit=motor_fit(body.type);
+    body.thrust_n=body.motor=body.plume=0.;
+    if(dt<=0. || !fit.fraction || body.test_body || body.attached_to>=0)return;
+    const double initial=body.mass_kg();
+    if(body.fault!=2 && body.reserve>0.){
+        // Integrate either side of a rate change separately, including a
+        // last partial step. Motor failure leaves the unused mass aboard.
+        const double first=std::min(std::max(0.,body.reserve-fit.tail_share),dt*fit.initial_rate);
+        const double residual=std::max(0.,dt-first/fit.initial_rate);
+        const double used=std::min(body.reserve,first+fit.tail_rate*residual);
+        body.reserve=std::max(0.,body.reserve-used);
+        body.motor=saturate(used/(dt*fit.initial_rate));
+        body.plume=body.motor*fit.smoke;
+    }
+    const double final=body.mass_kg();
+    // One shared game scale fitted to the legacy no-target trials.
+    // See store_flight::legacy_bench. No contact time enters this fit.
+    constexpr double exhaust_mps=2065.;
+    body.thrust_n=exhaust_mps*(initial-final)/dt;
+    const Vec axis=body.vel.normalized();
+    body.vel+=axis*(exhaust_mps*std::log(initial/final));
+    // Integrate quadratic drag in the moving air mass. The analytic
+    // factor cannot reverse the relative velocity on a coarse step.
+    const Vec relative=body.vel-air.wind;
+    const double drag=.5*std::max(0.,air.density)*fit.drag_m2*relative.length()*dt/final;
+    body.vel-=relative*(drag/(1.+drag));
+}
+
+const char* StoreSignal::name() const {
+    switch(source){
+    case SignalSource::external:return "illumination";
+    case SignalSource::echo:return "active";
+    case SignalSource::heat:return "infrared";
+    case SignalSource::imager:return "imaging";
+    case SignalSource::link:return "carrier";
+    case SignalSource::decoy:return "decoy";
+    default:return "none";
+    }
+}
+
+namespace {
+// Relative scene brightness. The model observes a group of emitting or
+// reflecting components; losing a wing or running one engine changes the
+// apparent centre. No per-airframe detection/damage lookup table.
+struct Image {
+    Vec first{};
+    double light=0.;
+    void add(Vec point,double weight){
+        if(weight>0.){first+=point*weight;light+=weight;}
+    }
+};
+
+Image silhouette(const AircraftSlot& subject,Vec look,bool radio){
+    Image image;
+    for(int i=Keel;i<Pylon0;++i){
+        const auto& part=subject.structure.part(i);
+        if(!part.active || part.detached || gear_part_id(i))continue;
+        const auto center=subject.structure.material_point(i,part.center);
+        if(radio){
+            if(part.internal_engine)continue;
+            // Project a coarse box, subtract existing holes and weight
+            // the surviving patch. No absolute radar cross sections.
+            const auto h=part.half;
+            const double area=4.*(std::abs(look.x)*h.y*h.z+std::abs(look.y)*h.x*h.z+
+                                  std::abs(look.z)*h.x*h.y);
+            image.add(center,std::max(0.,area-part.opened_m2));
+        }else if(part.fire>0.){
+            image.add(center,part.fire);
+        }
+    }
+    if(!radio){
+        const double facing=.35+.65*std::max(0.,look.z);
+        for(int i=0;i<subject.spec.engine_count;++i){
+            const int id=engine_part(i);
+            const auto& part=subject.structure.part(id);
+            if(!part.active || part.detached)continue;
+            const auto& engine=subject.flight.engines[i];
+            const double heat=.56*saturate((engine.egt_c-30.)/585.)+(engine.afterburner?.61:0.);
+            // Sample the hot end of the installed volume, not the aircraft origin.
+            image.add(subject.structure.material_point(id,part.center+Vec{0.,0.,.8*part.half.z}),heat*facing);
+        }
+    }
+    return image;
+}
+}
+
+StoreSignal observe_store(const World& world,const Effector& body,const AircraftSlot& carrier,
+                          const AircraftSlot& subject){
+    const auto kind=receiver(body.type);
+    if(kind==Receiver::none || !subject.alive() || body.test_body || body.attached_to>=0 ||
+       body.fault==1 || body.charge<=0. || body.target!=subject.id)return {};
+    const auto& v=carrier.avionics;
+    const auto* track=v.target();
+    const bool radio=radio_store(body.type);
+    const bool assisted=radio && carrier.alive() && carrier.scanner_drive(false)>0. &&
+        v.locked && v.track==subject.id && track && track->id==subject.id && !track->shared &&
+        !track->friendly && track->signal>0. && track->age<.41;
+    if(kind==Receiver::reflected && !assisted)return {};
+    const Vec delta=Vec::between(body.pos,subject.geo());
+    const auto facing=body.vel.normalized();
+    const auto basis=subject.frame();
+    const auto image=silhouette(subject,basis.body(-delta.normalized()),radio);
+    StoreSignal result;
+    if(image.light>0.){
+        const auto center=image.first/image.light;
+        const auto offset=delta+basis.world(center);
+        const auto point=offset.added_to(body.pos);
+        const double field=saturate((facing.dot(offset.normalized())-.35)/.65);
+        if(field>0. && !world.terrain_masked(body.pos,point)){
+            const auto path=transmission(world.mission,body.pos,point,world.time());
+            double signal;
+            if(radio){
+                const auto incident=kind==Receiver::active ? path.radio :
+                    transmission(world.mission,carrier.geo(),point,world.time()).radio;
+                const double area=image.light/(image.light+6.);
+                signal=field*area*incident*path.radio/(1.+offset.squared()/36.e6);
+            }else{
+                // Use the same daylight and ground contrast convention as
+                // the onboard display. Clouds attenuate the source first.
+                const double sky=world.mission.hour>6 && world.mission.hour<19?.153:.062;
+                const double contrast=saturate(image.light*path.infrared-(offset.y<0.?.17:sky));
+                signal=field*contrast/(1.+offset.squared()/36.e6);
+            }
+            if(signal>.045){
+                auto source=radio?SignalSource::external:SignalSource::heat;
+                if(kind==Receiver::active)source=SignalSource::echo;
+                if(kind==Receiver::imaging)source=SignalSource::imager;
+                result={source,offset,Motion::flight(subject.flight).point_velocity(center),signal};
+            }
+        }
+    }
+    // Only a fresh, first-hand report can bridge a missing local echo.
+    // Never refresh its position from the aircraft's true state.
+    if(kind==Receiver::active && assisted && result.source==SignalSource::none){
+        const auto offset=Vec::between(body.pos,track->position)+track->velocity*track->age;
+        if(facing.dot(offset)>0. && !world.terrain_masked(carrier.geo(),body.pos))
+            result={SignalSource::link,offset,track->velocity,saturate(track->signal)};
+    }
+    // Compare transient illumination in the same game bands. A decoy can
+    // pass through the field, fade or be obscured without permanently
+    // replacing the tracked entity. No serial-number lottery.
+    for(const auto& lure:world.decoys){
+        if(lure.owner!=subject.id || lure.hot==radio)continue;
+        const Vec offset=Vec::between(body.pos,lure.pos);
+        const double field=saturate((facing.dot(offset.normalized())-.35)/.65);
+        if(field<=0. || world.terrain_masked(body.pos,lure.pos))continue;
+        const auto path=transmission(world.mission,body.pos,lure.pos,world.time());
+        const double brightness=std::exp(-lure.age)*(radio?path.radio*path.radio:path.infrared);
+        const double level=field*brightness/(1.+offset.squared()/36.e6);
+        if(level>std::max(.045,result.strength))result={SignalSource::decoy,offset,lure.vel,level};
+    }
+    return result;
+}
+
+// One mechanical work allowance for the entire family of virtual test
+// articles. This is a game scale. It is neither a charge weight nor a
+// chemical yield. The historical mass includes the case and other hardware.
+double BurstFit::energy_j()const{
+    // Preserve the scale of the original heavy exercise article, but
+    // interpolate continuously on the accounted inventory. No TNT data.
+    constexpr double reference_j=1.76e8,reference_kg=40.;
+    return reference_j*(inventory_kg/reference_kg);
+}
+
+BurstFit burst_fit(Weapon w){
+    const auto* module=payload(w);
+    if(!module)return {};
+    // Unknown assemblies use a common fraction of the fitted dry load.
+    // Do not back-fill the historical catalogue with this estimate.
+    const double dry=Avionics::weight_of(w)*(1.-motor_fit(w).fraction);
+    const double inventory=module->assembly_kg>0.?module->assembly_kg:dry*.12;
+    switch(w){
+    case Weapon::r60:case Weapon::r73:return {inventory,.35,Spread::rods};
+    case Weapon::aim7f:case Weapon::r27:case Weapon::r27t:return {inventory,.58,Spread::continuous};
+    case Weapon::aim7:case Weapon::aim9l:case Weapon::aim9m:case Weapon::aim9x:
+        return {inventory,0.,Spread::annular};
+    case Weapon::mica:case Weapon::mica_ir:return {inventory,0.,Spread::focused};
+    default:return {inventory,0.};
+    }
+}
+
+StoreContact store_contact(const std::vector<SkinCell>& skin,Vec from,Vec to,Vec old_tip,Vec tip,
+                           double armed_fraction,bool allow_proximity){
+    StoreContact result{sweep_skin(skin,from+old_tip,to+tip)};
+    if(!allow_proximity || armed_fraction>1.)return result;
+    const double begin=std::max(0.,armed_fraction);
+    // Exercise clearance from the visible nose. Both flight and the
+    // handbook use this simplified swept shell, not a real fuze beam.
+    const double clearance=store_clearance(tip.length());
+    auto field=sweep_skin(skin,from+(to-from)*begin,to,clearance);
+    if(field.part>=0){
+        field.fraction=begin+(1.-begin)*field.fraction;
+        if(field.fraction<result.surface.fraction)result={field,true};
+    }
+    return result;
+}
+
+StoreReaction receive_store(Structure& body,const FlightState& state,double gear,
+                            const std::vector<SkinCell>& skin,const StoreContact& encounter,
+                            Weapon model,int gun,Vec direction,Vec relative,double reduced_kg,bool active){
+    StoreReaction result;
+    if(encounter.surface.part<0)return result;
+    const Vec point=encounter.surface.surface;
+    const auto outline=Avionics::envelope(model);
+    if(!encounter.proximity){
+        const double radius=model==Weapon::gun?.0005*gun_type(gun).bore_mm:Avionics::body_radius(model);
+        const double length=2.*(body.spec().length_m+body.spec().span_m+outline.z);
+        // A single traversal in the pose at first contact. Material travel
+        // does not depend on the length of a simulation tick.
+        result.kinetic_j=.5*reduced_kg*relative.squared();
+        result.contact=cross_sections(body,skin,point,point+relative.normalized()*length,
+                                      radius,result.kinetic_j,reduced_kg);
+        if(result.contact.samples.empty())return result;
+    }
+    if(!active)return result;
+    const auto effect=burst_fit(model);
+    result.source_j=effect.energy_j();
+    if(!(result.source_j>0.))return result;
+    result.origin=encounter.proximity?encounter.surface.local:point-direction*.01;
+    // Trace up to the bounds of the actual receiver. This is a geometric
+    // cut-off for the samples, not a type-specific damage radius.
+    const auto refresh=result.contact.samples.empty()?std::vector<SkinCell>{}:collision_skin(body,state,gear);
+    const auto& current=result.contact.samples.empty()?skin:refresh;
+    for(const auto& cell:current)
+        result.reach=std::max(result.reach,(cell.bounds.center-result.origin).length()+cell.bounds.half.length());
+    result.burst=body.burst(current,result.origin,direction,result.reach,result.source_j,
+                            effect.ring,point-result.origin,effect.distribution);
+    return result;
+}
+} // namespace aircombat

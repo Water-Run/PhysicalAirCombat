@@ -62,12 +62,19 @@ struct ContactSample {
     int part;
     Vec point, impulse; // Body axes at the actual surface
     double work, opening; // J and newly lost sheet area (m²)
+    double travel_m=0.; // Distinct material path in the collision grid.
+    int store_band=-1;
 };
+// Relative angular weighting of the finite game samples. A belt of
+// fragments does not create a connected rod ring.
+enum class Spread { uniform, annular, focused, rods, continuous };
 struct BurstWork {
     std::vector<ContactSample> samples;
     double work=0.;
     unsigned contacts=0;
     std::array<double,32> arc{};
+    // Side-view histogram for the reader. Derived from the game samples.
+    std::array<double,32> incident_j{},absorbed_j{};
     Vec first_axis{};
     Vec impulse{},moment{};
 };
@@ -114,6 +121,7 @@ struct PartState : FuelSpray {
     double mass=0;
     double payload=0, load_factor=0, payload_drag_m2=-1., lug_area_m2=0.;
     Vec applied_load{},payload_half{};
+    double payload_center_z=0.; // envelope centre measured from the rack datum
     Vec air_force{},air_moment{},incident{};
     // Load asked of the weakest section over its yield load, as an elastic
     // trial. It may exceed anything the metal could carry.
@@ -307,7 +315,7 @@ public:
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
-    void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.);
+    void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.,double center_z=0.);
     Vec station_point(int index) const;
     double rack_setback(int index) const; // from a mount back to its fittings on the spar
     double cowl(int side) const {return intake_.at(side);}
@@ -338,7 +346,8 @@ public:
     // and contact radius, not a damage percentage or an animation timer.
     void strike(int part, Vec point, Vec impulse, double radius);
     void crush(int part,Vec point,Vec impulse,double radius,double work,
-               int interval=-1,int panel=-1,int bearing_cell=-1);
+               int interval=-1,int panel=-1,int bearing_cell=-1,bool facing=true);
+    void warm_edge(const ContactSample&);
     std::vector<SkinLoss> take_skin();
     Vec material_point(int part,Vec) const;
     static constexpr int surface_width=64,surface_height=64;
@@ -351,7 +360,10 @@ public:
     double collapse_work()const;
     void nearby(Vec point,double severity);
     BurstWork rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part=-1);
-    BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
+    BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={},
+                    Spread distribution=Spread::uniform);
+    BurstWork burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis,double radius,
+                    double energy_j,double ring_fraction,Vec nearest,Spread distribution);
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     void spill_external(int index,Vec point,double opening,double mass,double mist);
     int leak_carrier(int tank,Vec exit_point) const;

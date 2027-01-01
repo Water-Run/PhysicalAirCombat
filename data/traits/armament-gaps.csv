@@ -5,20 +5,17 @@ F-105D,AIM-9B,挂架不接受
 F-14B,AIM-54C,没有这个型号
 F-14B,AIM-7M,挂架不接受
 F-14B,AIM-9M,挂架不接受
-F-15C,AIM-120B,没有这个型号
-F-15C,AIM-120C-5,没有这个型号
 F-15C,AIM-120C-7,没有这个型号
 F-15C,AIM-120D,没有这个型号
-F-15C,AIM-9X,没有这个型号
 F-15C,AIM-9X Block II,没有这个型号
 F-16C,AIM-120A,挂架不接受
-F-16C,AIM-120B,没有这个型号
-F-16C,AIM-120C-5,没有这个型号
+F-16C,AIM-120B,挂架不接受
+F-16C,AIM-120C-5,挂架不接受
 F-16C,AIM-120C-7,没有这个型号
 F-16C,AIM-120D,没有这个型号
 F-16C,AIM-9L,挂架不接受
 F-16C,AIM-9M,挂架不接受
-F-16C,AIM-9X,没有这个型号
+F-16C,AIM-9X,挂架不接受
 F-16C,AIM-9X Block II,没有这个型号
 F-20,70 mm 火箭弹,没有这个型号
 F-20,AGM-65B,没有这个型号
@@ -41,7 +38,7 @@ F-CK-1A,Mk 84,没有这个型号
 F-CK-1A,万剑弹,没有这个型号
 F-CK-1A,天剑二 A 型 TC-2A,没有这个型号
 F-CK-1A,天剑二型增程型 TC-2C,没有这个型号
-FA-18A,AIM-120C-5,没有这个型号
+FA-18A,AIM-120C-5,挂架不接受
 FA-18A,AIM-7F,挂架不接受
 FA-18A,AIM-7M,挂架不接受
 FA-18A,AIM-9L,挂架不接受
@@ -80,9 +77,8 @@ MiG-31B,R-60M,挂架不接受
 MiG-31B,R-73,挂架不接受
 MiG-35S,R-73,挂架不接受
 MiG-35S,R-77,没有这个型号
-Mirage-2000-5,MICA IR,没有这个型号
-Mirage-2000-5,Magic 2,没有这个型号
-Mirage-2000C,Magic 2,没有这个型号
+Mirage-2000-5,MICA IR,挂架不接受
+Mirage-2000C,Magic 2,挂架不接受
 Mirage-2000C,Super 530D,没有这个型号
 Su-15TM,FAB-500,没有这个型号
 Su-15TM,R-60M,年份未查到

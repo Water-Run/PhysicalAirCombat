@@ -201,6 +201,29 @@ void rack_vibration(bool record){
 }
 
 void panel_and_pass(){
+    auto signal=[](int weapon,int seeker,bool armed,bool powered,bool inside,bool monitor){
+        Scene scene("data");
+        Capture capture(false);
+        Json body={{"slot",0},{"id","F-20"},{"angles",{0,0,0}},{"velocity",{0,0,0}},
+                   {"position",{25.,119.,1350.}},{"motors",Json::array()}};
+        Json state={{"armed",armed},{"powered",powered},{"weapon",weapon},{"seeker",seeker},
+                    {"signal",.71},{"quality",.9},{"locked",seeker==5},{"mode",6}};
+        for(int i=0;i<30;++i){
+            const Json data={{"tick",2*i},{"hz",120},{"own",body},{"state",state}};
+            scene.listen(data.dump(),{{0,0,inside?0.:16.},{1,0,0},{},inside,monitor});
+            capture.append(scene);
+        }
+        return capture.energy;
+    };
+    const double silent=signal(12,0,false,true,true,false);
+    const double search=signal(12,3,true,true,true,false);
+    const double locked=signal(12,5,true,true,true,false);
+    require(locked>search && search>silent+.0001,"no contrast between safe, search and tracked IR");
+    require(signal(38,5,true,true,true,false)>silent+.0001,"missing radar feedback");
+    require(signal(38,5,true,true,false,true)>signal(38,5,true,true,false,false)+.0001,"monitor routing");
+    require(signal(12,5,true,false,true,false)<=silent+.0001,"feedback without power");
+    for(int type:{0,1,8,9,17,36})
+        require(signal(type,5,true,true,true,false)<=silent+.0001,"sensor feedback on inert selection");
     auto render=[](bool inside,bool feedback,int mode,const char* event="gear",int rate=120,int offset=0){
         Scene scene("data");
         Capture capture(false);

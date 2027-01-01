@@ -1,0 +1,605 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// One change at a time. Exercise installed aircraft and the same observations
+// and balances used by the flight loop. No prescribed intercept or breakup.
+#include <aircombat/store_flight.hpp>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using namespace aircombat;
+namespace {
+void check(bool ok,const std::string& message){if(!ok)throw std::runtime_error(message);}
+void near(double a,double b,double tolerance,const std::string& message){
+    if(!(std::abs(a-b)<=tolerance))
+        throw std::runtime_error(message+" "+std::to_string(a)+" vs "+std::to_string(b));
+}
+Effector round_for(Weapon w){return {1,0,1,w,{25.,119.,1800.},{0.,0.,-190.}};}
+
+// Independent archival check for the common exercise scale. The old
+// unsteered speed update is replayed in a straight, target-free bench.
+// Only original air articles are included. Solve one least-squares fit
+// to the changes in speed at cutoff. Do not use any mission or target.
+double legacy_bench(){
+    double cross=0.,square=0.;
+    for(int index:{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,35}){
+        const bool long_body=index==6 || index==7 || index==16 || index==26 || index==30 || index==35;
+        const bool early=index>=10 && index<=12;
+        constexpr double h=1./120.;
+        double speed=1.,reserve=1.;
+        for(int tick=1;tick<840;++tick){
+            const double age=tick*h;
+            const double motor=saturate(((long_body?6.7:3.28)-age)/.25)*(long_body && age>2.2?.48:1.);
+            reserve=saturate(reserve-h*motor/(early?2.89:long_body?5.94:3.22));
+            if(!reserve || !motor)break;
+            // Exclude the old per-step drag: the new flight loop
+            // integrates resistance separately from this vacuum fit.
+            speed=std::lerp(speed,long_body?840.:581.,h*1.52*motor);
+        }
+        const double reference=-std::log1p(-motor_fit(Weapon(index)).fraction);
+        cross+=reference*(speed-1.);
+        square+=reference*reference;
+    }
+    return cross/square;
+}
+
+void motors(){
+    near(legacy_bench(),2065.,.5,"common scale drifted from the historical bench");
+    const double fuel_share=2.2/(2.2+(6.7-2.2-.125)*.48);
+    const double response=1.-std::pow(1.-1.52/120.,2.2*120.);
+    near(1.-motor_fit(Weapon::aim7).tail_share,.5*(fuel_share+response),.005,"independent bench split");
+    for(int rate:{30,120,540,720}){
+        Geo p{25.,119.,1700.};
+        Vec v{3.,.5,-180.};
+        for(int step=0;step<rate;++step)p=free_fall(p,v,1./rate);
+        near(p.alt,1700.+.5-.5*gravity,1.e-8,"vertical drift within a trial step");
+        near(v.y,.5-gravity,1.e-9,"free fall velocity");
+    }
+    int count=0;
+    Air vacuum;
+    vacuum.density=0.;
+    for(int i=0;i<int(Weapon::count);++i){
+        const auto w=Weapon(i);
+        if(receiver(w)==Receiver::none)continue;
+        const auto fit=motor_fit(w);
+        const double loaded=Avionics::weight_of(w);
+        const auto effect=burst_fit(w);
+        check(fit.duration()>0. && fit.fraction>0. && fit.fraction<1. && fit.drag_m2>0.,"missing flight article "+std::to_string(i));
+        check(payload(w) && effect.energy_j()>0. && effect.ring>=0. && effect.ring<=1.,"missing burst class");
+        check((payload(w)->kind==PayloadKind::rod)==(effect.ring>0.),"payload and sample family disagree");
+        double reference=0.;
+        for(int hz:{30,120,540,720}){
+            auto body=round_for(w);
+            double impulse=0.,fuel=0.;
+            bool tail=false;
+            const double dt=1./hz;
+            for(int j=0;j<int(std::ceil(fit.duration()*hz))+2;++j){
+                const double before=body.mass_kg();
+                advance_motor(body,vacuum,dt);
+                check(body.reserve>=0. && body.reserve<=1. && body.mass_kg()<=before,"inventory reversed");
+                check(body.vel.finite() && body.motor>=0. && body.motor<=1.,"non-finite or unbounded power");
+                impulse+=body.thrust_n*dt;
+                fuel+=before-body.mass_kg();
+                if(body.motor>0. && body.motor<.9 && body.reserve>.05)tail=true;
+                near(body.plume,body.motor*fit.smoke,1.e-10,"empty plume or ghost emission");
+            }
+            near(body.reserve,0.,1.e-10,"stranded inventory");
+            near(body.motor+body.plume+body.thrust_n,0.,1.e-8,"thrust after depletion");
+            near(fuel,fit.fraction*loaded,1.e-8,"mass did not leave the moving body");
+            near(impulse,2065.*fuel,1.e-5,"impulse accounting");
+            check(tail==(fit.tail_share>0.),"incorrect sustaining phase");
+            if(hz==30)reference=body.vel.length();
+            else near(body.vel.length(),reference,1.e-7,"vacuum step sensitivity");
+        }
+        auto failed=round_for(w);
+        failed.fault=2;
+        advance_motor(failed,vacuum,.4);
+        near(failed.mass_kg(),loaded,1.e-9,"failed motor lost mass");
+        near(failed.vel.length(),190.,1.e-9,"failed motor changed speed in vacuum");
+        auto trial=round_for(w);
+        trial.test_body=true;
+        advance_motor(trial,Air{},.5);
+        near(trial.mass_kg(),loaded,1.e-9,"powered test body");
+        near(trial.vel.length(),190.,1.e-9,"trial diverged from ballistic preview");
+        ++count;
+    }
+    Air windy;
+    windy.wind={25.,0.,60.};
+    auto calm=round_for(Weapon::aim120c5);
+    calm.reserve=0.;
+    auto wind=calm;
+    advance_motor(calm,Air{},.1);
+    advance_motor(wind,windy,.1);
+    check(wind.vel.x>0. && wind.vel.z>calm.vel.z && calm.vel.z>-190.,"drag ignored wind or coast");
+    near(motor_fit(Weapon::red_top_training).duration(),0.,0.,"inert exhibit gained thrust");
+    near(burst_fit(Weapon::r27).energy_j(),burst_fit(Weapon::r27t).energy_j(),0.,"receiver changed a common payload");
+    near(burst_fit(Weapon::mica).energy_j(),burst_fit(Weapon::mica_ir).energy_j(),0.,"receiver changed a common payload");
+    check(burst_fit(Weapon::aim120c5).energy_j()!=burst_fit(Weapon::aim120b).energy_j(),"different assemblies collapsed");
+    std::cout<<count<<" motor inventories at 30/120/540/720 Hz, coast, failure and trial checks passed\n";
+}
+
+void observations(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="F-15C";m.opponent="MiG-29A";m.scenario=Scenario::duel;m.weather=Weather::clear;
+    World world(root+"/data/fdm",terrain,m);
+    auto& carrier=world.at(0);
+    auto& target=world.at(1);
+    auto& v=carrier.avionics;
+    auto body=round_for(Weapon::aim7);
+    const auto basis=target.frame();
+    body.pos=(basis.back*1000.).added_to(target.geo());
+    body.vel=-basis.back*300.;
+    v.contacts={{1,target.geo(),target.velocity(),false,false,true,1.,1.,0.,true}};
+    v.track=v.selected=1;v.radar=true;v.locked=true;
+    const auto read=[&](){return observe_store(world,body,carrier,target);};
+    check(read().source==SignalSource::external,"missing external illumination");
+    v.contacts.front().shared=true;
+    check(read().source==SignalSource::none,"shared cue became illumination");
+    v.contacts.front().shared=false;
+    v.radar=false;
+    check(read().source==SignalSource::none,"unpowered illuminator supplied a return");
+    body.type=Weapon::aim120c5;
+    check(read().source==SignalSource::echo,"nearby active echo incorrectly needed a carrier");
+    body.vel=-body.vel;
+    check(read().source==SignalSource::none,"receiver saw through its back");
+    body.vel=-body.vel;
+    body.charge=0.;
+    check(read().source==SignalSource::none,"empty battery supplied a sample");
+    body.charge=1.;
+    body.pos=(basis.back*38000.).added_to(target.geo());
+    check(read().source==SignalSource::none,"unobserved distant body tracked by truth");
+    v.radar=true;
+    const auto stale=v.contacts.front().position;
+    v.contacts.front().position=(basis.right*23.).added_to(stale);
+    const auto reports=read();
+    check(reports.source==SignalSource::link,"missing fresh report");
+    near((reports.offset-Vec::between(body.pos,v.contacts.front().position)).length(),0.,.001,"carrier report secretly refreshed");
+    v.contacts.front().age=1.;
+    check(read().source==SignalSource::none,"stale report kept updating");
+    body.pos=(basis.back*1000.).added_to(target.geo());
+    body.type=Weapon::r73;
+    auto& left=target.flight.engines[0];
+    auto& right=target.flight.engines[1];
+    left.afterburner=right.afterburner=false;
+    left.egt_c=right.egt_c=20.;
+    check(read().source==SignalSource::none,"cold aircraft generated a heat source");
+    left.egt_c=700.;
+    const auto lhs=read();
+    left.egt_c=20.;right.egt_c=700.;
+    const auto rhs=read();
+    check(lhs.source==SignalSource::heat && rhs.source==SignalSource::heat,"missing single-engine emission");
+    const auto delta=Vec::between(body.pos,target.geo());
+    const auto l=basis.body(lhs.offset-delta),r=basis.body(rhs.offset-delta);
+    check(l.x*r.x<0. && std::abs(l.x-r.x)>.4,"both engines observed at the aircraft origin");
+    near(lhs.strength,rhs.strength,.001,"asymmetric brightness in mirror case");
+    body.type=Weapon::mica_ir;
+    check(read().source==SignalSource::imager,"imaging source misclassified");
+    world.decoys.push_back({1,false,target.geo(),target.velocity()});
+    check(read().source==SignalSource::imager,"wrong-band decoy");
+    world.decoys[0].hot=true;
+    check(read().source==SignalSource::decoy,"luminous source invisible");
+    world.decoys[0].age=3.;
+    check(read().source==SignalSource::imager,"expired source permanently stole the image");
+    std::cout<<"Single-engine offsets "<<l.x<<" / "<<r.x<<" m, source and lost-signal controls passed\n";
+}
+
+void firing(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    for(int rate:{30,120,540}){
+        for(const auto& name:{"F-15C","F-20","J-12","MiG-29A"}){
+            Mission m;
+            m.aircraft=name;m.scenario=Scenario::free;m.loadout=3;
+            m.physics_hz=rate;m.weather=Weather::clear;
+            World w(root+"/data/fdm",terrain,m);
+            auto& av=w.at(0).avionics;
+            av.mode=Mode::seeker;
+            InputFrame controls{};
+            controls.cannon=true;
+            w.issue(0,controls);
+            const int capacity=av.gun_rounds;
+            w.step();
+            check(av.gun_rounds==capacity && w.objects.empty(),"safe gun produced a shot");
+            const auto dry_before=w.at(0).flight.mass_kg-w.at(0).flight.fuel_kg;
+            const auto carrier_before=w.at(0).structure.part(Keel).mass;
+            w.command(0,"arm",1);
+            w.advance(rate/5);
+            int rounds=0,expended=0;
+            const auto& initial=gun_mount(name).feeds;
+            for(int slot=0;slot<4;++slot){
+                const auto& feed=av.feeds[slot];
+                const auto fired=initial[slot].rounds-feed.rounds;
+                const int expected=int(std::ceil(.2*gun_type(feed.type).rpm/60.-1.e-8));
+                check(fired==expected,std::string(name)+" cycle count at "+std::to_string(rate)+
+                      " Hz "+std::to_string(fired)+" vs "+std::to_string(expected));
+                expended+=fired;
+                rounds+=feed.rounds;
+            }
+            check(rounds==av.gun_rounds && expended==capacity-rounds,"round counter drift");
+            check(int(w.objects.size())==expended,"discarded or duplicated projectile");
+            const int events=int(std::count_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="gun";}));
+            check(events==expended,"release event count differs from physical projectiles");
+            double outgoing=0.;
+            for(const auto& shot:w.objects){
+                check(shot.type==Weapon::gun && shot.gun>0,"anonymous live projectile");
+                near(shot.mass_kg(),gun_type(shot.gun).projectile_kg,0.,"incorrect in-flight projectile mass");
+                outgoing+=shot.mass_kg();
+            }
+            near(w.at(0).flight.mass_kg-w.at(0).flight.fuel_kg+outgoing,dry_before,.01,
+                 "spent rounds still on carrier");
+            near(w.at(0).structure.part(Keel).mass+outgoing,carrier_before,1.e-6,
+                 "airframe volume retained expended mass");
+            if(m.aircraft=="J-12"){
+                check(initial[0].rounds==80 && initial[1].rounds==120,"mixed magazines combined");
+                check(w.objects[0].mass_kg()!=w.objects[1].mass_kg(),"mixed calibres collapsed");
+            }
+            if(m.aircraft=="F-15C"){
+                for(size_t j=1;j<w.objects.size();++j)
+                    near(w.objects[j-1].age-w.objects[j].age,.01,1.e-7,"coarse step collapsed multiple releases");
+            }
+        }
+    }
+    std::cout<<"Independent magazines, events and projectile count at 30/120/540 Hz passed\n";
+}
+
+void separation(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;
+    World w(root+"/data/fdm",terrain,m),hold(root+"/data/fdm",terrain,m);
+    auto& aircraft=w.at(0);
+    auto& v=aircraft.avionics;
+    v.armed=true;
+    for(int k:{0,6}){
+        v.mounts[k].state=Rack::opening;
+        v.mounts[k].phase=.99999;
+    }
+    hold.step();
+    w.step();
+    check(w.objects.size()==2,"two rails did not separate");
+    const auto& a=w.objects.front();
+    const auto& b=w.objects.back();
+    near(hold.at(0).flight.mass_kg-aircraft.flight.mass_kg,2.*157.,.001,"delayed carrier mass transfer");
+    check(aircraft.structure.part(Pylon0).payload==0. && aircraft.structure.part(Pylon0+6).payload==0.,
+          "rack kept its payload");
+    const auto before=Motion::flight(hold.at(0).flight);
+    const auto after=Motion::flight(aircraft.flight);
+    Vec momentum=after.velocity*after.mass-before.velocity*before.mass;
+    for(const auto& body:w.objects){
+        // Restore each velocity to the instant of release. All subsequent
+        // motor impulse, wind drag and gravity act on the free body.
+        const auto slot=body.serial==a.serial?0:6;
+        momentum+=(before.point_velocity(v.mounts[slot].location)+before.basis.world({0.,-1.4,-6.}))*157.;
+    }
+    // The second point departs from a carrier that received the first
+    // recoil, so a small difference from the simultaneous limit is expected.
+    check(momentum.length()<60.,"missing or reversed rack recoil");
+    near(a.up.dot(b.up),std::sqrt(.5),.002,"lost nacelle clocking on release");
+    for(const auto& body:w.objects){
+        near(body.up.dot(body.vel.normalized()),0.,1.e-8,"release frame is not orthogonal");
+        check(body.mass_kg()<157. && body.thrust_n>0.,"first powered step failed");
+    }
+}
+
+void selection(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="F-15C";m.scenario=Scenario::duel;m.weather=Weather::clear;m.physics_hz=120;
+    World w(root+"/data/fdm",terrain,m);
+    auto& v=w.at(0).avionics;
+    w.command(0,"arm");
+    w.command(0,"mode",2);
+    w.command(0,"lock");
+    w.advance(160);
+    check(v.rack==0 && v.selected_weapon()==Weapon::aim120c5 && v.seeker==Seeker::tracking,"initial request did not acquire");
+    const double prepared=v.mounts[2].preparation;
+    w.command(0,"next_type");
+    check(infrared(v.selected_weapon()) && v.lock_request,"type change must skip all other radar stations");
+    near(v.cooling,prepared,1.e-10,"unselected thermal station did not prepare");
+    w.command(0,"next_type");
+    check(v.selected_weapon()==Weapon::gun,"gun missing from type cycle");
+    w.command(0,"default_weapon");
+    check(v.rack==0 && v.cooling==1.,"default selection lost or reset station power");
+    w.command(0,"next_weapon");
+    check(v.rack==1,"manual station cycle changed");
+    w.command(0,"default_weapon");
+    w.advance(120);
+    check(v.seeker==Seeker::tracking && v.inhibit(true,false,false).empty(),"not ready for simultaneous request");
+    auto input=w.at(0).input;
+    input.cannon=input.trigger=true;
+    const int before=v.gun_rounds;
+    w.issue(0,input);w.step();
+    check(v.mounts[0].state==Rack::opening && v.gun_rounds<before,"triggers blocked each other");
+    check(v.release_wait>0. && v.inhibit(true,false,true).empty(),"rail delay inhibited the cannon");
+    input.trigger=false;w.issue(0,input);
+    w.advance(21);
+    check(v.gun_rounds<before-5 && v.rack==1 && v.cooling==1.,"follow-up not on the balanced ready rail");
+    w.command(0,"next_type");
+    w.command(0,"default_weapon");
+    check(v.rack==1 && !v.mounts[0].attached(),"default resurrected a spent store");
+    w.command(0,"lock",0.);
+    w.step();
+    check(!v.lock_request && !v.locked,"cancelled request returned");
+    w.command(0,"mode",1);
+    w.command(0,"lock");
+    check(v.lock_request && v.mode==Mode::search,"explicit lock did not leave navigation");
+    w.command(0,"arm",0.);
+    const int left=v.gun_rounds;
+    w.advance(4);
+    check(v.gun_rounds==left && v.cooling<1.,"master safe did not interrupt power and ammunition");
+
+    Mission optical;
+    optical.aircraft="J-12";optical.opponent="F-5A";optical.scenario=Scenario::acm;
+    World j(root+"/data/fdm",terrain,optical);
+    auto& s=j.at(0).avionics;
+    j.command(0,"arm");j.advance(3*j.hz);
+    check(s.inhibit(true,false,false)=="request","missing optical request explanation");
+    j.command(0,"lock");
+    check(s.mode==Mode::seeker && s.lock_request && !s.radar,"radarless lock used a radar");
+    j.command(0,"lock",0.);
+    j.step();
+    check(!s.lock_request,"optical mode silently re-locked");
+}
+
+SkinCell slab(int part,double begin,double end){
+    SkinCell cell;
+    for(int i=0;i<8;++i)cell.point[i]={i&1?.75:-.75,i&2?.55:-.55,i&4?end:begin};
+    cell.fit(part);
+    return cell;
+}
+
+void columns(){
+    const Vec from{0.,0.,-1.},to{0.,0.,1.};
+    // Overlap and duplicate a cell on purpose, leave an air gap, then
+    // change the supporting section without changing the path.
+    const std::vector<SkinCell> skin{slab(Nose,.24,.42),slab(Keel,-.33,-.17),slab(Keel,-.24,-.13),
+                                     slab(Keel,-.24,-.13),slab(Keel,-.04,.04)};
+    const auto spans=skin_spans(skin,from,to);
+    check(spans.size()==3 && spans.front().part==Keel && spans.back().part==Nose,"loft seam or gap counted twice");
+    near(spans[0].end_m-spans[0].start_m,.2,1.e-8,"wrong overlapping chord");
+    near(spans[1].end_m-spans[1].start_m,.08,1.e-8,"gap charged as material");
+    const auto back=skin_spans(skin,to,from);
+    check(back.size()==3 && back.front().part==Nose,"reverse sweep changed layer order");
+    for(int i=0;i<3;++i)near(spans[i].end_m+back[2-i].start_m,2.,1.e-8,"reverse chord");
+    const auto clipped=skin_spans(skin,{0.,0.,-.21},{0.,0.,-.16});
+    check(clipped.size()==1,"inside clip");
+    near(clipped[0].end_m-clipped[0].start_m,.05,1.e-8,"outside segment did work");
+    check(skin_spans(skin,from,from).empty(),"motionless chord");
+    const Vec offset{.8,0.,0.};
+    check(skin_spans(skin,from+offset,to+offset).empty(),"air chord");
+    auto trial=[&](const std::vector<SkinCell>& layers,double work,double x=0.,double bore=.01){
+        auto body=std::make_unique<Structure>(airframe("F-15C"));
+        return cross_sections(*body,layers,from+Vec{x,0.,0.},to-Vec{x,0.,0.},bore,work,.102);
+    };
+    const std::vector<SkinCell> single{slab(Keel,-.1,.1)};
+    auto straight=trial(single,1.e5),oblique=trial(single,1.e5,.46),mirror=trial(single,1.e5,-.46);
+    auto depth=[](const Passage& run){
+        double distance=0.;
+        for(const auto& sample:run.samples)distance+=sample.travel_m;
+        return distance;
+    };
+    check(!straight.samples.empty() && oblique.samples.size()>=2 && mirror.samples.size()==oblique.samples.size(),
+          "oblique path must cross both half cells");
+    near(depth(straight),.2,1.e-8,"straight chord");
+    near(depth(oblique),.2*std::hypot(1.,.46),1.e-8,"slanted chord");
+    near(depth(mirror),depth(oblique),1.e-8,"mirror chord");
+    check(oblique.remaining_j<straight.remaining_j,"slant column had same length");
+    near(mirror.remaining_j,oblique.remaining_j,1.e-7,"mirror work");
+    near(mirror.samples[0].impulse.x,-oblique.samples[0].impulse.x,1.e-7,"mirror impulse");
+    check(trial(single,1.e5,0.,.015).remaining_j<straight.remaining_j,"contact area ignored");
+    const auto diff=trial({slab(Nose,-.1,.1)},1.e5);
+    check(std::abs(diff.remaining_j-straight.remaining_j)>1.e-4,"support and materials ignored");
+    const auto stop=trial(skin,.5);
+    check(stop.samples.size()==1 && stop.remaining_j==0. && stop.last_m<spans.front().end_m,"spent body crossed empty space");
+    const auto passage=trial(skin,1.e5);
+    check(passage.samples.size()>=3 && passage.remaining_j>0. && passage.samples.back().part==Nose,
+          "excess energy not carried to rear section");
+    const auto through=trial({slab(Keel,-.9,.9)},1.e5);
+    check(through.samples.size()>2,"a thick carrier charged all work to its first face");
+    near(depth(through),1.8,1.e-8,"internal planes duplicated stock");
+    check(through.samples.front().opening>0. && through.samples.back().opening>0.,"missing entry or exit face");
+    for(size_t k=1;k+1<through.samples.size();++k){
+        check(through.samples[k].work>0. && through.samples[k].opening==0.,"interior web shed a fictitious skin");
+        check(through.samples[k-1].point.z<through.samples[k].point.z,"work applied out of order");
+    }
+    double work=0.,length=0.;
+    Vec impulse{};
+    for(const auto& sample:passage.samples){
+        work+=sample.work;length+=sample.travel_m;impulse+=sample.impulse;
+    }
+    near(length,.46,1.e-8,"air gap consumed work");
+    near(work+passage.remaining_j,1.e5,1.e-7,"contact work not conserved");
+    near(impulse.z,std::sqrt(2.*.102)*(std::sqrt(1.e5)-std::sqrt(passage.remaining_j)),1.e-7,"momentum not conserved");
+    std::cout<<"Section path "<<length<<" m, "<<work<<" J received, "<<passage.remaining_j<<" J left\n";
+}
+
+void carried_sections(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    int tested=0;
+    for(int rate:{30,120,540,720})for(int side:{0,1})for(bool lug_load:{false,true}){
+        Mission m;
+        m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;m.physics_hz=rate;
+        World w(root+"/data/fdm",terrain,m);
+        auto& a=w.at(0);
+        auto& station=a.avionics.mounts[side];
+        const auto model=station.store;
+        const auto kg=station.weight_kg;
+        check(model==Weapon::aim120c5 && kg>0.,"missing test store");
+        const auto h=Avionics::envelope(model);
+        auto skin=collision_skin(a.structure,a.flight,0.);
+        std::array<int,3> present{};
+        for(const auto& c:skin)if(c.bounds.part==Pylon0+side && c.store_band>=0)++present[c.store_band];
+        check(present==std::array<int,3>{1,1,1},"three mounted sections not in posed skin");
+        const Vec outside=station.location+Vec{2.*h.x,0.,0.};
+        station.dent_store(a.spec,side,outside,5.e5,-2);
+        check(!station.broken() && station.shell_strain[1]==0.,"off-store strike spent stock");
+        const auto z=h.z*(side?.32:-.32);
+        const Vec point=station.location+Vec{0.,-.3*h.y,z};
+        station.dent_store(a.spec,side,point,2.e5,-1);
+        check(station.shell_strain[1]==0.,"rail-only contact charged payload");
+        a.absorb(Pylon0+side,point,{0.,1.,0.},5.);
+        check(station.shell_strain[1]>0. && station.shell_strain[1]<1. &&
+              !station.shell_strain[0] && !station.shell_strain[2],"light load spread to remote band");
+        check(station.selectable(),"light load detached store");
+        const auto before=a.flight.mass_kg-a.flight.fuel_kg;
+        const auto slot_before=a.structure.part(Pylon0+side).mass;
+        a.avionics.select_station(side);
+        a.absorb(Pylon0+side,point,{0.,1.,0.},2.e5);
+        check(station.broken() && !station.selectable() && station.attached(),"failed shell still selectable");
+        if(lug_load){
+            Structure::Bearing carried{};
+            const auto load=a.structure.station_strength(side);
+            a.structure.contact_limit(Pylon0+side,point,{0.,-2.*load,0.},carried);
+            check(carried.force.length()<=load+.01,"bearing exceeded capacity");
+        }
+        w.step();
+        check(station.state==(lug_load?Rack::damaged:Rack::empty) && !station.attached() &&
+              station.weight_kg==0. && a.avionics.rack!=side,"broken body left selectable mass");
+        check(a.avionics.mounts[1-side].attached() && !a.avionics.mounts[1-side].broken(),"other side affected");
+        if(!lug_load)near(slot_before-a.structure.part(Pylon0+side).mass,kg,1.e-6,"rail dry mass changed");
+        near(before-a.flight.mass_kg+a.flight.fuel_kg,lug_load?slot_before:kg,.2,"aircraft inventory after split");
+        const auto rail=std::find_if(w.debris.begin(),w.debris.end(),[&](const Debris& d){return d.part==Pylon0+side;});
+        check((rail!=w.debris.end())==lug_load,"rack appeared without bearing failure");
+        if(lug_load){
+            check(rail->store==Weapon::none && rail->station<0,"broken store still on loose rack");
+            near(rail->mass,slot_before-kg,1.e-6,"loose rack kept the missing payload");
+        }
+        double total=0.,first=0.,length=0.,kinetic=0.;
+        int count=0;
+        Vec momentum{};
+        for(const auto& d:w.debris)if(d.store==model && d.station==side){
+            check(d.store_hi>d.store_lo && d.mass>0.,"zero material shard");
+            total+=d.mass;first+=d.source_center.z*d.mass;length+=d.store_hi-d.store_lo;
+            momentum+=d.vel*d.mass;
+            kinetic+=.5*d.mass*d.vel.squared();
+            ++count;
+        }
+        check(count==2,"rupture did not make two owned sections");
+        near(total,kg,1.e-6,"store duplicated or lost");
+        near(first,0.,1.e-6,"split moved centroid");
+        near(length,2.*h.z,1.e-6,"trim intervals overlap or leave gap");
+        near(kinetic-.5*momentum.squared()/total,station.separation_j,.01,"unfunded relative velocity");
+        w.step();
+        check(std::count_if(w.history.begin(),w.history.end(),[](const FlightEvent& e){
+            return e.name=="store_break";
+        })==1,"duplicate store separation");
+        ++tested;
+    }
+    std::cout<<tested<<" mounted fractures, paired impulse and ownership passed\n";
+}
+
+void asymmetric_store(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="MiG-29A";m.weather=Weather::clear;m.scenario=Scenario::free;
+    auto& fit=m.fit.emplace();
+    fit.fill(Weapon::none);
+    fit[0]=fit[1]=Weapon::r27t;
+    World w(root+"/data/fdm",terrain,m);
+    auto& a=w.at(0);
+    auto& mount=a.avionics.mounts[0];
+    const auto type=mount.store;
+    const auto arm=mount.location;
+    const auto half=Avionics::envelope(type);
+    const double nose=Avionics::nose(type),aft=2.*half.z-nose;
+    check(type==Weapon::r27t && aft>nose+.2,"receiver change lost asymmetry");
+    const auto skin=collision_skin(a.structure,a.flight,0.);
+    double low=1.e5,high=-1.e5;
+    for(const auto& cell:skin)if(cell.bounds.part==Pylon0 && cell.store_band>=0)
+        for(const auto vertex:cell.point){
+            low=std::min(low,vertex.z-arm.z);
+            high=std::max(high,vertex.z-arm.z);
+        }
+    near(low,-nose,1.e-5,"nose offset");
+    near(high,aft,1.e-5,"tail offset");
+    const auto kg=mount.weight_kg;
+    const auto strike=arm+Vec{0.,0.,(nose+aft)*.5};
+    mount.dent_store(a.spec,0,strike,5.e5,-2);
+    check(mount.broken(),"omitted aft section did not receive the contact");
+    w.step();
+    double moment=0.,mass=0.;
+    int count=0;
+    for(const auto& d:w.debris)if(d.store==type && d.station==0){
+        if(d.source_center.z<0.)near(d.store_lo,-nose,1.e-6,"missing forward section");
+        else near(d.store_hi,aft,1.e-6,"missing tail section");
+        moment+=d.source_center.z*d.mass;
+        mass+=d.mass;++count;
+    }
+    check(count==2,"lost or duplicated detached shell");
+    near(mass,kg,1.e-6,"asymmetric mass");
+    near(moment,0.,1.e-6,"asymmetric centre");
+}
+
+void dry_control(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="F-20";m.assist=false;m.assist_level=0;m.loadout=3;
+    m.weather=Weather::clear;m.physics_hz=live_physics_hz;
+    m.test={TestConditions::Kind::ring,1250.,179.,0.,0.,1.,1.6,.85,245.,2};
+    m.test.distance=117.;m.test.azimuth=-38.;m.test.elevation=14.;m.test.contact_only=true;
+    m.fuel=0.;
+    World w(root+"/data/fdm",terrain,m);
+    const auto& frame=w.at(0);
+    check(frame.flight.fuel_kg<1.e-5,"dry control not empty");
+    w.advance(w.hz);
+    bool contact=false;
+    for(const auto& event:w.history){
+        if(event.name=="direct")contact=event.deposited>0. && event.burst_work_j>0.;
+        check(event.name!="fuel_flash" && event.name!="fire","burned fuel absent from the dry article");
+    }
+    check(contact,"empty-tank control never met the receiver");
+    for(const auto& part:frame.structure.parts())check(part.fire==0.,"heat alone forced a sustained fire");
+}
+
+void bursts(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;
+    constexpr double budget=200000.;
+    double first=-1.;
+    for(auto model:{Weapon::aim120b,Weapon::aim9m,Weapon::mica,Weapon::r60,Weapon::r27}){
+        World w(root+"/data/fdm",terrain,m);
+        auto& s=w.at(0).structure;
+        const auto effect=burst_fit(model);
+        auto run=[&](double height){
+            return s.burst({0.,height,0.},{1.,0.,0.},3.,budget,effect.ring,{},effect.distribution);
+        };
+        const auto clear=run(30.);
+        check(clear.samples.empty() && clear.work==0. && !clear.contacts,"open space did work");
+        const auto local=run(1.);
+        check(local.work>0. && local.work<=budget && !local.samples.empty(),"burst outside finite work budget");
+        double work=0.;
+        for(const auto& sample:local.samples)work+=sample.work;
+        near(work,local.work,1.e-6,"sample work added more than once");
+        double allocated=0.,captured=0.;
+        for(size_t j=0;j<local.incident_j.size();++j){
+            check(local.absorbed_j[j]>=0. && local.absorbed_j[j]<=local.incident_j[j]+1.e-8,
+                  "direction credited more work than issued");
+            allocated+=local.incident_j[j];
+            captured+=local.absorbed_j[j];
+        }
+        near(allocated,budget,1.e-6,"angular work changed input");
+        near(captured,work,1.e-6,"display does not match receiver");
+        if(first<0.)first=work;
+        else check(std::abs(work-first)>1.e-3,"different distribution had no physical effect");
+        if(!effect.ring)check(!local.contacts && local.first_axis.squared()==0.,"fragments drew rod sectors");
+    }
+}
+}
+
+int main(int argc,char** argv)try{
+    motors();
+    observations(argc>1?argv[1]:".");
+    firing(argc>1?argv[1]:".");
+    separation(argc>1?argv[1]:".");
+    selection(argc>1?argv[1]:".");
+    columns();
+    carried_sections(argc>1?argv[1]:".");
+    asymmetric_store(argc>1?argv[1]:".");
+    dry_control(argc>1?argv[1]:".");
+    bursts(argc>1?argv[1]:".");
+    return 0;
+}catch(const std::exception& error){
+    std::cerr<<error.what()<<'\n';
+    return 1;
+}

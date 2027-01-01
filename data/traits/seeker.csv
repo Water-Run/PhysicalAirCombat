@@ -13,9 +13,7 @@ aim9b,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp
 aim9b,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim9b,seeker,lateral_limit,14,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim9b,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim9b,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim9b,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim9b,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+aim9b,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 aim9l,seeker,guidance,红外，氩气制冷锑化铟，全向,,published,https://www.designation-systems.net/dusrm/m-9.html,,
 aim9l,seeker,mass_reference,86,kg,published,https://www.designation-systems.net/dusrm/m-9.html,,
 aim9l,seeker,length_reference,2.85,m,published,https://www.designation-systems.net/dusrm/m-9.html,,
@@ -29,9 +27,7 @@ aim9l,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp
 aim9l,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim9l,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim9l,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim9l,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim9l,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim9l,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+aim9l,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 aim9m,seeker,guidance,红外，制冷锑化铟，全向，WGU-4/B,,published,https://www.designation-systems.net/dusrm/m-9.html,,
 aim9m,seeker,mass_reference,86,kg,published,https://www.designation-systems.net/dusrm/m-9.html,,
 aim9m,seeker,length_reference,2.85,m,published,https://www.designation-systems.net/dusrm/m-9.html,,
@@ -45,9 +41,7 @@ aim9m,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp
 aim9m,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim9m,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim9m,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim9m,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim9m,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim9m,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+aim9m,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 aim9p4,seeker,guidance,,,missing,,,
 aim9p4,seeker,mass_reference,,kg,missing,,,
 aim9p4,seeker,length_reference,,m,missing,,,
@@ -61,14 +55,12 @@ aim9p4,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cp
 aim9p4,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim9p4,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim9p4,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim9p4,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim9p4,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim9p4,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+aim9p4,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 r3s,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/K-13_(missile),,
 r3s,seeker,mass_reference,,kg,missing,,,同族 R-13M 为 90 kg，本型未查到
-r3s,seeker,length_reference,,m,missing,,,
-r3s,seeker,diameter_reference,0.127,m,published,https://en.wikipedia.org/wiki/K-13_(missile),,
-r3s,seeker,wingspan_reference,,m,missing,,,
+r3s,seeker,length_reference,2.838,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r3s,seeker,diameter_reference,0.127,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r3s,seeker,wingspan_reference,0.528,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,外廓取 Б. Ф. Щербаков 教材表中 Р-3С 一栏。年份仍是系列服役时间。
 r3s,seeker,gimbal_limit_reference,,deg,missing,,,
 r3s,seeker,mass,75.0,kg,shared,多型同值的程序默认值,src/stores.cpp#case Weapon::pl2:return 75.,
 r3s,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
@@ -77,14 +69,12 @@ r3s,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 r3s,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 r3s,seeker,lateral_limit,14,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 r3s,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-r3s,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-r3s,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-r3s,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+r3s,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 pl2,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/PL-2,,
 pl2,seeker,mass_reference,,kg,missing,,,公开值 60 至 152 kg，口径不一
-pl2,seeker,length_reference,,m,missing,,,
-pl2,seeker,diameter_reference,0.127,m,published,https://en.wikipedia.org/wiki/PL-2,,
-pl2,seeker,wingspan_reference,,m,missing,,,
+pl2,seeker,length_reference,2.84,m,published,https://k.sina.com.cn/article_7233345911_1af24197700100i13f.html,,
+pl2,seeker,diameter_reference,0.127,m,published,https://k.sina.com.cn/article_7233345911_1af24197700100i13f.html,,
+pl2,seeker,wingspan_reference,0.609,m,published,https://k.sina.com.cn/article_7233345911_1af24197700100i13f.html,,霹雳二型的公开二手资料。另有 0.528 m 一说，暂按包含尾端外廓的宽度拟合。
 pl2,seeker,gimbal_limit_reference,,deg,missing,,,
 pl2,seeker,mass,75.0,kg,shared,多型同值的程序默认值,src/stores.cpp#case Weapon::pl2:return 75.,
 pl2,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
@@ -93,9 +83,7 @@ pl2,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 pl2,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 pl2,seeker,lateral_limit,14,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 pl2,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-pl2,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-pl2,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-pl2,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+pl2,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 pl5e,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/PL-5,,
 pl5e,seeker,mass_reference,83,kg,published,https://en.wikipedia.org/wiki/PL-5,,
 pl5e,seeker,length_reference,2.893,m,published,https://en.wikipedia.org/wiki/PL-5,,
@@ -109,9 +97,7 @@ pl5e,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#
 pl5e,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 pl5e,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 pl5e,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-pl5e,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-pl5e,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-pl5e,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+pl5e,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 pl8,seeker,guidance,红外，全向,,published,https://www.globalsecurity.org/military/world/china/pl-8.htm,,
 pl8,seeker,mass_reference,115,kg,published,https://en.wikipedia.org/wiki/PL-8_(missile),,
 pl8,seeker,length_reference,2.95,m,published,https://en.wikipedia.org/wiki/PL-8_(missile),,
@@ -125,9 +111,7 @@ pl8,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 pl8,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 pl8,seeker,lateral_limit,38,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 pl8,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-pl8,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-pl8,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-pl8,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+pl8,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 r60,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/R-60_(missile),,
 r60,seeker,mass_reference,44,kg,published,https://en.wikipedia.org/wiki/R-60_(missile),,
 r60,seeker,length_reference,2.09,m,published,https://en.wikipedia.org/wiki/R-60_(missile),,
@@ -141,14 +125,12 @@ r60,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 r60,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 r60,seeker,lateral_limit,26,g,unsourced,,src/stores.cpp#max_g=early(shot.type),
 r60,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-r60,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-r60,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-r60,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+r60,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 r73,seeker,guidance,红外，制冷，离轴,,published,https://en.wikipedia.org/wiki/R-73_(missile),,
 r73,seeker,mass_reference,105,kg,published,https://en.wikipedia.org/wiki/R-73_(missile),,
-r73,seeker,length_reference,2.93,m,published,https://en.wikipedia.org/wiki/R-73_(missile),,
-r73,seeker,diameter_reference,0.165,m,published,https://en.wikipedia.org/wiki/R-73_(missile),,另有 170 mm 的说法
-r73,seeker,wingspan_reference,,m,missing,,,
+r73,seeker,length_reference,2.9,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r73,seeker,diameter_reference,0.17,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r73,seeker,wingspan_reference,0.51,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,按教材中 Р-73 的最大舵面展宽核对。另有长 2.93 m、弹径 0.165 m 的记载。
 r73,seeker,gimbal_limit_reference,,deg,missing,,,
 r73,seeker,off_boresight_reference,40,deg,published,https://en.wikipedia.org/wiki/R-73_(missile),,
 r73,seeker,mass,102.0,kg,unsourced,,src/stores.cpp#Weapon::r73:return 102.,
@@ -158,14 +140,12 @@ r73,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 r73,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 r73,seeker,lateral_limit,38,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 r73,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-r73,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-r73,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-r73,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+r73,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 r27t,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),,
 r27t,seeker,mass_reference,,kg,missing,,,
-r27t,seeker,length_reference,,m,missing,,,
-r27t,seeker,diameter_reference,,m,missing,,,
-r27t,seeker,wingspan_reference,,m,missing,,,
+r27t,seeker,length_reference,3.795,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r27t,seeker,diameter_reference,0.23,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r27t,seeker,wingspan_reference,0.772,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,后翼展 0.772 m，舵面展宽 0.972 m。年表沿用系列服役年份。
 r27t,seeker,gimbal_limit_reference,,deg,missing,,,
 r27t,seeker,mass,245.0,kg,unsourced,,src/stores.cpp#Weapon::r27t:return 245.,
 r27t,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
@@ -174,25 +154,21 @@ r27t,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#
 r27t,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 r27t,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 r27t,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-r27t,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-r27t,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-r27t,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+r27t,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 tc1,seeker,guidance,红外,,published,https://en.wikipedia.org/wiki/Sky_Sword_I,,
-tc1,seeker,mass_reference,,kg,missing,,,只查到自动生成百科的 90 kg，不采用
-tc1,seeker,length_reference,,m,missing,,,
-tc1,seeker,diameter_reference,,m,missing,,,
+tc1,seeker,mass_reference,90,kg,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=73&sub_id=13,,馆方给出弹径和全长，翼展为原表参考值，实拍拟合
+tc1,seeker,length_reference,2.87,m,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=73&sub_id=13,,馆方给出弹径和全长，翼展为原表参考值，实拍拟合
+tc1,seeker,diameter_reference,0.127,m,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=73&sub_id=13,,馆方给出弹径和全长，翼展为原表参考值，实拍拟合
 tc1,seeker,wingspan_reference,,m,missing,,,
 tc1,seeker,gimbal_limit_reference,,deg,missing,,,
-tc1,seeker,mass,86.0,kg,shared,多型同值的程序默认值,src/stores.cpp#case Weapon::aim9p4:return 86.,
+tc1,seeker,mass,90,kg,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=73&sub_id=13,src/stores.cpp#Weapon::tc1,馆方给出弹径和全长，翼展为原表参考值，实拍拟合
 tc1,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
 tc1,seeker,elevation_limit,55,deg,shared,程序常数,src/stores.cpp#v.seeker_elevation=towards,
 tc1,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v.seeker_azimuth=towards,
 tc1,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 tc1,seeker,lateral_limit,32,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 tc1,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-tc1,seeker,burn_time,3.28,s,shared,程序分类值,src/stores.cpp#length=long_body,
-tc1,seeker,run_speed,581,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-tc1,seeker,after_launch,目标红外透过率大于 0.11,,shared,不计视场与背景,src/stores.cpp#visible=beam,
+tc1,seeker,after_launch,红外热源亮度、背景和遮挡,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 aim7,seeker,guidance,半主动雷达，单脉冲,,published,https://www.designation-systems.net/dusrm/m-7.html,,
 aim7,seeker,mass_reference,231,kg,published,https://www.designation-systems.net/dusrm/m-7.html,,
 aim7,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-7.html,,
@@ -206,14 +182,12 @@ aim7,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#
 aim7,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim7,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim7,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim7,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim7,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim7,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,
+aim7,seeker,after_launch,半主动，载机照射与弹上回波同时有效,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 r27,seeker,guidance,惯导加半主动雷达,,published,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),,
 r27,seeker,mass_reference,253,kg,published,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),,
-r27,seeker,length_reference,4.08,m,published,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),,
-r27,seeker,diameter_reference,0.23,m,published,https://en.wikipedia.org/wiki/R-27_(air-to-air_missile),,
-r27,seeker,wingspan_reference,,m,missing,,,
+r27,seeker,length_reference,4.08,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r27,seeker,diameter_reference,0.23,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,
+r27,seeker,wingspan_reference,0.772,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,后翼展 0.772 m，前部舵面展宽 0.972 m。
 r27,seeker,gimbal_limit_reference,,deg,missing,,,
 r27,seeker,mass,249.0,kg,unsourced,,src/stores.cpp#Weapon::r27:return 249.,
 r27,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
@@ -222,73 +196,65 @@ r27,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v
 r27,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 r27,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 r27,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-r27,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-r27,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-r27,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,
+r27,seeker,after_launch,半主动，载机照射与弹上回波同时有效,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 aim120,seeker,guidance,惯导、数据链，末段主动雷达,,published,https://www.designation-systems.net/dusrm/m-120.html,,
-aim120,seeker,mass_reference,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,,A、B 与 C-5 同值
-aim120,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
-aim120,seeker,diameter_reference,0.178,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120,seeker,mass_reference,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展 0.635 m
+aim120,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展 0.635 m
+aim120,seeker,diameter_reference,0.178,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展 0.635 m
 aim120,seeker,wingspan_reference,0.533,m,published,https://www.designation-systems.net/dusrm/m-120.html,,A、B 型翼展。C-5 为 0.447 m
 aim120,seeker,gimbal_limit_reference,,deg,missing,,,
-aim120,seeker,mass,158.0,kg,shared,多型同值的程序默认值,src/stores.cpp#Weapon::red_top_training:return 158.,
+aim120,seeker,mass,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,src/stores.cpp#Weapon::aim120,尾翼展 0.635 m
 aim120,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
 aim120,seeker,elevation_limit,55,deg,shared,程序常数,src/stores.cpp#v.seeker_elevation=towards,
 aim120,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v.seeker_azimuth=towards,
 aim120,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 aim120,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 aim120,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-aim120,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-aim120,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-aim120,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,主动弹末段应自行跟踪，根因 6
+aim120,seeker,after_launch,主动回波，缺失时仅可读取载机的新鲜航迹,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 pl12,seeker,guidance,主动雷达,,published,https://en.wikipedia.org/wiki/PL-12,,
-pl12,seeker,mass_reference,180,kg,published,https://en.wikipedia.org/wiki/PL-12,,
-pl12,seeker,length_reference,,m,missing,,,3.85 至 3.93 m、203 mm，未找到同页出处
-pl12,seeker,diameter_reference,,m,missing,,,3.85 至 3.93 m、203 mm，未找到同页出处
+pl12,seeker,mass_reference,180,kg,published,https://en.wikipedia.org/wiki/PL-12,,整弹质量取二手资料。尺寸参照 SD-10，PL-12 本型精确值未核实
+pl12,seeker,length_reference,,m,missing,,,本型未核实
+pl12,seeker,model_length,3.85,m,fitted,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,,整弹质量取二手资料。尺寸参照 SD-10，PL-12 本型精确值未核实
+pl12,seeker,diameter_reference,,m,missing,,,本型未核实
+pl12,seeker,model_diameter,0.203,m,fitted,https://chinese-military-aviation.blogspot.com/p/missiles-i.html,,整弹质量取二手资料。尺寸参照 SD-10，PL-12 本型精确值未核实
 pl12,seeker,wingspan_reference,,m,missing,,,
 pl12,seeker,gimbal_limit_reference,,deg,missing,,,
-pl12,seeker,mass,158.0,kg,shared,多型同值的程序默认值,src/stores.cpp#Weapon::red_top_training:return 158.,
+pl12,seeker,mass,180,kg,published,https://en.wikipedia.org/wiki/PL-12,src/stores.cpp#Weapon::pl12,整弹质量取二手资料。尺寸参照 SD-10，PL-12 本型精确值未核实
 pl12,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
 pl12,seeker,elevation_limit,55,deg,shared,程序常数,src/stores.cpp#v.seeker_elevation=towards,
 pl12,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v.seeker_azimuth=towards,
 pl12,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 pl12,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 pl12,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-pl12,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-pl12,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-pl12,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,主动弹末段应自行跟踪，根因 6
+pl12,seeker,after_launch,主动回波，缺失时仅可读取载机的新鲜航迹,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 tc2,seeker,guidance,惯导、数据链，末段主动雷达,,published,https://en.wikipedia.org/wiki/Sky_Sword_II,,
-tc2,seeker,mass_reference,184,kg,published,https://en.wikipedia.org/wiki/Sky_Sword_II,,
-tc2,seeker,length_reference,3.694,m,published,https://en.wikipedia.org/wiki/Sky_Sword_II,,
-tc2,seeker,diameter_reference,0.19,m,published,https://en.wikipedia.org/wiki/Sky_Sword_II,,
+tc2,seeker,mass_reference,182,kg,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=72&sub_id=13,,取航空教育展示馆的 3.593 m、182 kg。另有 3.694 m、184 kg 记载。馆方合述 1994，保留原表 1999 批次
+tc2,seeker,length_reference,3.593,m,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=72&sub_id=13,,取航空教育展示馆的 3.593 m、182 kg。另有 3.694 m、184 kg 记载。馆方合述 1994，保留原表 1999 批次
+tc2,seeker,diameter_reference,0.19,m,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=72&sub_id=13,,取航空教育展示馆的 3.593 m、182 kg。另有 3.694 m、184 kg 记载。馆方合述 1994，保留原表 1999 批次
 tc2,seeker,wingspan_reference,,m,missing,,,
 tc2,seeker,gimbal_limit_reference,,deg,missing,,,
-tc2,seeker,mass,158.0,kg,shared,多型同值的程序默认值,src/stores.cpp#Weapon::red_top_training:return 158.,
+tc2,seeker,mass,182,kg,published,https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=72&sub_id=13,src/stores.cpp#Weapon::tc2,取航空教育展示馆的 3.593 m、182 kg。另有 3.694 m、184 kg 记载。馆方合述 1994，保留原表 1999 批次
 tc2,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
 tc2,seeker,elevation_limit,55,deg,shared,程序常数,src/stores.cpp#v.seeker_elevation=towards,
 tc2,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v.seeker_azimuth=towards,
 tc2,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 tc2,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 tc2,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-tc2,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-tc2,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-tc2,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,主动弹末段应自行跟踪，根因 6
-mica,seeker,guidance,EM 型主动雷达，IR 型双波段红外成像,,published,https://en.wikipedia.org/wiki/MICA_(missile),,
-mica,seeker,mass_reference,112,kg,published,https://en.wikipedia.org/wiki/MICA_(missile),,
-mica,seeker,length_reference,3.1,m,published,https://en.wikipedia.org/wiki/MICA_(missile),,
-mica,seeker,diameter_reference,0.16,m,published,https://en.wikipedia.org/wiki/MICA_(missile),,
+tc2,seeker,after_launch,主动回波，缺失时仅可读取载机的新鲜航迹,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
+mica,seeker,guidance,主动雷达 EM / RF,,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,include/aircombat/flight.hpp#Weapon::mica,
+mica,seeker,mass_reference,112,kg,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,厂商资料只列全长、弹径和质量。展宽按二手资料拟合
+mica,seeker,length_reference,3.1,m,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,厂商资料只列全长、弹径和质量。展宽按二手资料拟合
+mica,seeker,diameter_reference,0.16,m,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,厂商资料只列全长、弹径和质量。展宽按二手资料拟合
 mica,seeker,wingspan_reference,,m,missing,,,
 mica,seeker,gimbal_limit_reference,,deg,missing,,,
-mica,seeker,mass,158.0,kg,shared,多型同值的程序默认值,src/stores.cpp#Weapon::red_top_training:return 158.,
+mica,seeker,mass,112,kg,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,src/stores.cpp#Weapon::mica,厂商资料只列全长、弹径和质量。展宽按二手资料拟合
 mica,seeker,azimuth_limit,78,deg,shared,程序常数,src/stores.cpp#v.seeker_azimuth=towards,
 mica,seeker,elevation_limit,55,deg,shared,程序常数,src/stores.cpp#v.seeker_elevation=towards,
 mica,seeker,slew_rate,116,deg/s,shared,程序常数，俯仰 101,src/stores.cpp#v.seeker_azimuth=towards,
 mica,seeker,lock_threshold,0.621,,shared,程序常数，保持 0.295,src/stores.cpp#v.quality>(v.locked?.295:.621),
 mica,seeker,lateral_limit,28,g,shared,程序分类值,src/stores.cpp#max_g=early(shot.type),
 mica,seeker,navigation_gain,3.5,,shared,比例导引的教科书取值,src/stores.cpp#los_rate.cross(line)*(3.5*closing),
-mica,seeker,burn_time,6.7,s,shared,程序分类值,src/stores.cpp#length=long_body,
-mica,seeker,run_speed,840,m/s,shared,程序分类值,src/stores.cpp#run=radio_store(shot.type)?840.:581.,
-mica,seeker,after_launch,载机锁定保持,,shared,主动与半主动没有区分,src/stores.cpp#visible=beam,主动弹末段应自行跟踪，根因 6
+mica,seeker,after_launch,主动回波，缺失时仅可读取载机的新鲜航迹,,shared,游戏观测近似,src/store_flight.cpp#observe_store,视场、云雨和地形沿实际路径取样。
 red_top_training,seeker,guidance,红外，有限全向,,published,https://en.wikipedia.org/wiki/Red_Top_(missile),,
 red_top_training,seeker,mass_reference,154,kg,published,https://en.wikipedia.org/wiki/Red_Top_(missile),,
 red_top_training,seeker,length_reference,3.32,m,published,https://en.wikipedia.org/wiki/Red_Top_(missile),,
@@ -309,3 +275,50 @@ r98mt,seeker,length_reference,4.22,m,published,https://missilery.info/node/13157
 r98mt,seeker,diameter_reference,0.275,m,published,https://missilery.info/node/13157,,
 r98mt,seeker,wingspan_reference,1.22,m,published,https://missilery.info/node/13157,,
 r98mt,seeker,designation_limit_reference,60,deg,published,https://missilery.info/node/13157,,
+aim120b,seeker,guidance,惯性、数据链加主动雷达,,published,https://www.designation-systems.net/dusrm/m-120.html,include/aircombat/flight.hpp#Weapon::aim120b,
+aim120b,seeker,mass_reference,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120b,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120b,seeker,diameter_reference,0.178,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120b,seeker,wingspan_reference,0.533,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展 0.635 m
+aim120b,seeker,mass,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,src/stores.cpp#Weapon::aim120b,
+aim120c5,seeker,guidance,惯性、数据链加主动雷达,,published,https://www.designation-systems.net/dusrm/m-120.html,include/aircombat/flight.hpp#Weapon::aim120c5,
+aim120c5,seeker,mass_reference,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120c5,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120c5,seeker,diameter_reference,0.178,m,published,https://www.designation-systems.net/dusrm/m-120.html,,
+aim120c5,seeker,wingspan_reference,0.447,m,published,https://www.designation-systems.net/dusrm/m-120.html,,翼面与尾翼展同为 0.447 m
+aim120c5,seeker,mass,157,kg,published,https://www.designation-systems.net/dusrm/m-120.html,src/stores.cpp#Weapon::aim120c5,
+mica_ir,seeker,guidance,惯性、数据链加红外成像,,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,include/aircombat/flight.hpp#Weapon::mica_ir,
+mica_ir,seeker,mass_reference,112,kg,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,
+mica_ir,seeker,length_reference,3.1,m,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,
+mica_ir,seeker,diameter_reference,0.16,m,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,
+mica_ir,seeker,wingspan_reference,,m,missing,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,,厂商资料只列全长、弹径和质量。展宽按二手资料拟合
+mica_ir,seeker,mass,112,kg,published,https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf,src/stores.cpp#Weapon::mica_ir,
+magic2,seeker,guidance,红外,,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,include/aircombat/flight.hpp#Weapon::magic2,
+magic2,seeker,mass_reference,90,kg,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,,
+magic2,seeker,length_reference,2.75,m,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,,
+magic2,seeker,diameter_reference,0.157,m,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,,
+magic2,seeker,wingspan_reference,0.66,m,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,,型号资料为 2.75 m 和 90 kg，其他来源有 2.72 m 和 89 kg
+magic2,seeker,mass,90,kg,published,https://odin.t2com.army.mil/WEG/Asset/4b9d75c575e2554bf05b6e292ff43223,src/stores.cpp#Weapon::magic2,
+aim9x,seeker,guidance,成像红外,,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,,
+aim9x,seeker,mass_reference,84,kg,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,,
+aim9x,seeker,length_reference,3.02,m,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,,
+aim9x,seeker,diameter_reference,0.127,m,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,,
+aim9x,seeker,wingspan_reference,0.45,m,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,,
+aim9x,seeker,mass,84,kg,published,https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/,src/stores.cpp#Weapon::aim9x,
+aim7f,seeker,guidance,半主动雷达,,published,https://www.designation-systems.net/dusrm/m-7.html,include/aircombat/flight.hpp#Receiver,
+aim7f,seeker,mass_reference,231,kg,published,https://www.designation-systems.net/dusrm/m-7.html,,
+aim7f,seeker,length_reference,3.66,m,published,https://www.designation-systems.net/dusrm/m-7.html,,
+aim7f,seeker,diameter_reference,0.203,m,published,https://www.designation-systems.net/dusrm/m-7.html,,
+aim7f,seeker,wingspan_reference,1.02,m,published,https://www.designation-systems.net/dusrm/m-7.html,,
+aim7f,seeker,mass,231,kg,published,https://www.designation-systems.net/dusrm/m-7.html,src/stores.cpp#Weapon::aim7f,
+pl2b,seeker,guidance,红外,,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,include/aircombat/flight.hpp#Receiver,
+pl2b,seeker,mass_reference,76,kg,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,,
+pl2b,seeker,length_reference,2.99,m,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,,
+pl2b,seeker,diameter_reference,0.127,m,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,,
+pl2b,seeker,wingspan_reference,0.528,m,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,,
+pl2b,seeker,mass,76,kg,published,https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html,src/stores.cpp#Weapon::pl2b,尺寸和质量采用公开二手资料，翼根与舱段位置按馆藏照拟合。
+aim120,seeker,finspan_reference,0.635,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展宽，与中翼分列
+aim120b,seeker,finspan_reference,0.635,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展宽，与中翼分列
+aim120c5,seeker,finspan_reference,0.447,m,published,https://www.designation-systems.net/dusrm/m-120.html,,尾翼展宽，与中翼分列
+r27,seeker,control_span_reference,0.972,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,舵面展宽，与后翼分列
+r27t,seeker,control_span_reference,0.972,m,published,https://library.voenmeh.ru/cnau/cfSFeUSDSjO0vcl.pdf#page=22,,舵面展宽，与后翼分列

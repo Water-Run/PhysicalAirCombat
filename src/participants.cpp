@@ -206,7 +206,7 @@ void check_trial_bodies(const Mission& m,Geo lead,double heading,Scenery& scene)
     half={std::max(half.x,.01),std::max(half.y,.01),std::max(half.z,.01)};
     SkinCell cell;
     for(int bit=0;bit<8;++bit)
-        cell.point[bit]=right*((bit&1)?half.x:-half.x)+up*((bit&2)?half.y:-half.y)+ahead*((bit&4)?-half.z:half.z);
+        cell.point[bit]=right*((bit&1)?half.x:-half.x)+up*((bit&2)?half.y:-half.y)+ahead*(((bit&4)?-half.z:half.z)-Avionics::axial_offset(path.model));
     cell.fit(0);
     std::vector<SkinCell> solids;
     for(const auto& shift:m.test.pattern()){

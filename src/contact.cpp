@@ -385,9 +385,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             // Tapered store envelope under the rail. It shares its carrier's
             // deformation, attachment and load budget, not an extra mass.
             const auto half=p.payload_half;
-            const auto base=spec.stations[id-Pylon0];
-            constexpr double stations[]={-1.,-.57,.64,1.};
-            constexpr double widths[]={.06,.55,1.,.58};
+            const auto base=spec.stations[id-Pylon0]+Vec{0.,0.,p.payload_center_z};
+            const auto& stations=store_stations;
+            const auto& widths=store_widths;
             for(int j=0;j<3;++j){
                 auto& store=result.emplace_back();
                 for(int k=0;k<8;++k){
@@ -395,6 +395,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const Vec q{(k&1?1.:-1.)*half.x*widths[end],(k&2?1.:-1.)*half.y*widths[end],half.z*stations[end]};
                     store.point[k]=structure.material_point(id,base+q)+load;
                 }
+                store.store_band=static_cast<int8_t>(j);
                 store.fit(id);
             }
         }
