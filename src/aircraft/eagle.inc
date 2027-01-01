@@ -6,7 +6,9 @@ namespace aircombat::eagle {
 inline constexpr Vec cowl_pivot{0,0.18,-3.58};
 inline constexpr double cowl_travel=0.225;
 inline constexpr double cowl_lipSweep=1.838;
-inline constexpr Vec dorsal_pivot{0,1.052,-2.646};
+inline constexpr Vec dorsal_pivot{0,1.183,-2.646};
 inline constexpr double dorsal_length=2.585;
 inline constexpr double dorsal_travel=0.7853981633974483;
+inline constexpr double dorsal_fall=0.27;
+inline constexpr double dorsal_sag=0.01;
 }

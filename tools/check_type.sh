@@ -43,6 +43,9 @@ for k in "$@"; do one "$k"; done
 "$P" tools/strut_fit.py "$@"
 "$P" tools/surface_fit.py --check "$@"
 "$P" tools/crew_guard.py
+case " $* " in *" F-15C "*)
+  if [ -x build/brake_panel ]; then "$P" tools/brake_contact.py build/brake_panel; else echo "F-15C speed brake not compared: build brake_panel first"; fi
+esac
 for m in clean down brake; do
   flag=(); [ $m = clean ] || flag=("--$m")
   nice "$G" --path native --audio-driver Dummy --resolution 640x400 -s res://tests/shell_leaks.gd -- "check-$m" ${flag[@]+"${flag[@]}"} "$@" > "$O/leak-$m.log" 2>&1

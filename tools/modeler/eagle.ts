@@ -65,12 +65,14 @@ function fairCollar(m:T.Mesh,end:number,steps=56){
 // the inner end of the flap.
 function shoulder(s:number):Station[]{
   return [
+    // The photographs have the tip at .65 and the top 0.2 m higher ahead of
+    // z -2.9. The muzzle stands on this surface, so both wait for it.
     [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
     [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
-    [-2.467,.455,.221,.582,s*1.508,.612],
-    [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
-    [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
-    [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
+    [-2.467,.455,.221,.66,s*1.508,.612],
+    [-1.873,.52,.123,.71,s*1.528,.569],[.837,.54,.073,.7,s*1.544,.575],
+    [2.785,.455,.072,.62,s*1.553,.652],[3.652,.369,.066,.53,s*1.55,.679],
+    [4.561,.209,.059,.37,s*1.618,.777],[5.416,.146,.056,.28,s*1.662,.859],
     [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
 }
 function nacelle(side:number):Station[]{
@@ -176,8 +178,8 @@ export class Eagle {
     const deck=loft(nose,p.body,rows.slice(radar,split+1),64,undefined,undefined,bodyRange);
     const shell=loft(keel,p.body,rows.slice(split,rear+1),64,undefined,undefined,bodyRange);
     loft(aft,p.body,rows.slice(rear),56,undefined,undefined,bodyRange);
-    openWell(deck,[[-.361,.332,-7.434],[.361,1.44,-5.629]]);
-    openWell(deck,[[-.338,.701,-5.629],[.338,1.44,-4.771]]);
+    openWell(deck,[[-.43,.332,-7.434],[.43,1.44,-5.629]]);
+    openWell(deck,[[-.365,.701,-5.629],[.365,1.44,-4.771]]);
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
     noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.379,-4.463]],-.315,0.,(x,z)=>stationBottomY(rows,x,z)??-.397);
     for(const side of [-1,1])for(const [a,b,from,to] of mainWell)
@@ -201,14 +203,14 @@ export class Eagle {
     // The short turtledeck terminates ahead of the brake hinge.
     // The aft bow rotates over the hinge. Start the stationary fairing
     // below the crown, aft of that swept envelope, not inside the glazing.
-    const spine:Station[]=[[-4.167,.067,1.169,1.228],[-4.132,.102,1.118,1.232],
-      [-4.106,.146,1.069,1.234],[-4.078,.18,1.036,1.246],
-      [-4.015,.321,.955,1.286],[-3.827,.39,.956,1.271],[-3.2,.35,.883,1.19],
-      [-2.82,.401,.807,1.127],[-2.68,.414,.803,1.092],[-2.655,.41,.792,1.074]];
+    const spine:Station[]=[[-3.929,.067,1.323,1.382],[-3.894,.102,1.272,1.386],
+      [-3.868,.146,1.223,1.388],[-3.84,.18,1.19,1.4],
+      [-3.777,.321,1.109,1.428],[-3.6,.385,1.08,1.385],[-3.2,.35,1.,1.312],
+      [-2.82,.401,.938,1.258],[-2.68,.414,.934,1.223],[-2.655,.41,.923,1.205]];
     loft(keel,p.body,smoothLoft(spine,3),28,undefined,undefined,bodyRange);
     this.animate.push(eagleBrake(keel,shell,p,bodyRange));
-    box(keel,p.strut,[0,1.181,-3.06],[.037,.25,.096],.013).rotation.x=.41;
-    const beacon=group(keel,"beacon",[0,1.257,-3.017]);
+    box(keel,p.strut,[0,1.307,-3.06],[.037,.25,.096],.013).rotation.x=.41;
+    const beacon=group(keel,"beacon",[0,1.383,-3.017]);
     bulb(beacon,p.red,[0,0,0],[.037,.035,.065],12);
   }
 

@@ -10,7 +10,7 @@ import type {Animate} from "./mechanics";
 // Local X runs across the brake. The x-axis through the knuckles is the
 // real pivot, rather than the centre of the chord or of the actuator.
 export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[number,number]):Animate {
-  const {hinge,length,travel:stroke}=shape.dorsal;
+  const {hinge,length,travel:stroke,fall,sag}=shape.dorsal;
   const pivot=hinge as V;
   const panel=group(root,"dorsal brake",pivot);
   panel.userData.side=1;
@@ -20,7 +20,7 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
   const gauge=color("#475360",.53,.38);
   const crown=(x:number,z:number)=>{
     const t=z/length;
-    return .052-.405*t-.026*Math.sin(Math.PI*t)-(.445-.096*t)*x*x;
+    return .052-fall*t-sag*Math.sin(Math.PI*t)-(.445-.096*t)*x*x;
   };
   const width=(z:number)=>{
     const t=clamp(z/length);
@@ -60,7 +60,7 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
 
   // Recess the centre of the original loft. The saddle is continuous
   // across the spine except for the piston slot, which has walls and a floor.
-  openWell(body,[[-.563,.39,pivot[2]],[.563,1.31,pivot[2]+length]]);
+  openWell(body,[[-.563,pivot[1]-.662,pivot[2]],[.563,pivot[1]+.258,pivot[2]+length]]);
   const bed=(x:number,z:number):V=>[x,crown(x,z)-.143,z];
   // The floor stops just behind the side walls. A wider one came out
   // through the shoulder where that sweeps down in front.
@@ -151,12 +151,12 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
     }
     box(panel,rib,[x,-.043,.128],[.115,.061,.26],.015);
   }
-  const base:V=[0,-.622,2.129],eye:V=[0,-.321,1.053];
+  const base:V=[0,-.622,2.129],eye:V=[0,-.251,1.053];
   const barrel=group(seat,"brake cylinder",base);
   const piston=group(seat,"brake piston",eye);
   for(const joint of [barrel,piston])joint.userData.motion={base,eye,stroke};
   for(const side of [-1,1]){
-    box(panel,rib,[side*.065,-.28,eye[2]],[.032,.157,.143],.015);
+    box(panel,rib,[side*.065,eye[1]+.041,eye[2]],[.032,.157,.143],.015);
     box(seat,p.frame,[side*.085,-.663,base[2]],[.028,.108,.152],.012);
     line(seat,p.darkMetal,[[side*.117,-.522,2.21],[side*.106,-.541,2.16],[side*.097,-.593,2.133],[side*.084,-.625,2.12]],.011);
   }

@@ -44,7 +44,7 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
       // The two pane edges terminate under their respective bows. Leave
       // room for the bottom corners to travel forward as the hood lifts.
       const row:Station=[...r];
-      row[0]+=(rear?.052:-.026)*smooth(1-Math.abs(row[0]-separation)/.162);
+      row[0]+=(rear?.06:-.026)*smooth(1-Math.abs(row[0]-separation)/.162);
       return row;
     });
     const off=rear?hinge:zero;
@@ -112,7 +112,7 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
   };
   arch(wind,"front seal",sample[0],zero,.022,0,false);
   arch(wind,"windscreen hoop",sample[bow],zero,.048,-.026,true);
-  arch(bubble,"hood catch",sample[bow],hinge,.026,.054,false);
+  arch(bubble,"hood catch",sample[bow],hinge,.026,.062,false);
   arch(bubble,"rear hoop",sample[brace],hinge,.026,0,true);
   arch(bubble,"aft seal",sample.at(-1)!,hinge,.044,-.004,false);
   // Narrow rails on each side. The locking hooks travel with the hood;
@@ -130,7 +130,7 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
     for(const i of [bow+7,bow+17,brace-4,brace+9]){
       const [x,y,z]=edge[i];
       box(frame,metal,[x-s*.011,y-.075,z],[.038,.03,.074],.005);
-      box(moving,seal,[x-s*.017,y-hinge[1]-.022,z-hinge[2]],[.017,.034,.053],.005);
+      box(moving,seal,[x-s*.017,y-hinge[1]-.014,z-hinge[2]],[.017,.034,.053],.005);
     }
     if(internal){
       for(const i of [bow+1,bow+5,brace-1]){
