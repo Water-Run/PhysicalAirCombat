@@ -195,7 +195,7 @@
     "tanks": "b6c5b2de89323d0f"
   },
   "F-15C": {
-    "exterior": 361555,
+    "exterior": 362419,
     "inside": 129132,
     "cockpit": 215502,
     "pads": 52,
@@ -219,7 +219,7 @@
     "tanks": "a6ba95320612fceb"
   },
   "F-20": {
-    "exterior": 185858,
+    "exterior": 186898,
     "inside": 70566,
     "cockpit": 108502,
     "pads": 44,
@@ -350,7 +350,7 @@
     "tanks": "32646660ff3528bc"
   },
   "J-10A": {
-    "exterior": 245097,
+    "exterior": 246249,
     "inside": 107772,
     "cockpit": 51464,
     "pads": 44,
@@ -494,7 +494,7 @@
     "tanks": "d7fcc4f4365c9d65"
   },
   "MiG-29A": {
-    "exterior": 309145,
+    "exterior": 310113,
     "inside": 136515,
     "cockpit": 121166,
     "pads": 64,
