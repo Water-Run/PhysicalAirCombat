@@ -790,9 +790,11 @@ struct Dynamics::Impl {
         s.qbar_pa = aux->Getqbar() * force / (foot * foot);
         s.alpha_deg = s.tas_mps < 1 ? 0 : aux->Getalpha() * degrees;
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;
-        s.nz = aux->GetNz();
         auto* accel=exec.GetAccelerations();
         s.acceleration={accel->GetBodyAccel(2)*foot,-accel->GetBodyAccel(3)*foot,-accel->GetBodyAccel(1)*foot};
+        // JSBSim runs Auxiliary before Accelerations, so its own Nz belongs
+        // to the step before. The load factor goes with the forces read here.
+        s.nz = s.acceleration.y/gravity;
         s.angular_accel={accel->GetPQRdot(2),-accel->GetPQRdot(3),-accel->GetPQRdot(1)};
         const auto& aero=exec.GetAerodynamics()->GetForces();
         s.aero_force={aero(2)*force,-aero(3)*force,-aero(1)*force};
