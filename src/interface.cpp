@@ -157,6 +157,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
             if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
             if(test.kind==TestConditions::Kind::cannon){
                 test.gun=optional_index(j,"testGun",0,gun_type_count()-1);
+                test.gun_air=j.value("testGunAir",false);
                 if(j.contains("testRoundCount"))test.rounds=integer(j.at("testRoundCount"),1,64);
                 if(j.contains("testRoundDensity"))test.rounds_per_m2=scalar(j.at("testRoundDensity"),.1,100.);
             }
@@ -1341,6 +1342,11 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.forward()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
+            objects.back()["airDrag"]=!o.test_body || w.mission.test.gun_air;
+            objects.back()["airLossJ"]=rounded(o.drag_j,100.);
+            objects.back()["windWorkJ"]=rounded(o.wind_j,100.);
+            objects.back()["pathM"]=rounded(o.path_m,100.);
+            objects.back()["kineticJ"]=rounded(.5*o.mass_kg()*o.vel.squared(),100.);
             if(o.crossed>=0)objects.back()["crossed"]=o.crossed;
             objects.back()["boreMm"]=gun_type(o.gun).bore_mm;
             objects.back()["massKg"]=o.mass_kg();
@@ -1755,17 +1761,18 @@ struct Session {
         return *plan_scene;
     }
 
-    bool rehearse(const Mission& m,const json& config){
+    bool rehearse(const Mission& m,const json& config,bool initial_only=false){
         // Timed test fixtures opt in. In-flight stores and legacy recordings
         // never pass through this path. Key only on aircraft/environment:
         // a new camera, slider, material sample or marker can reuse the run.
-        if(m.test.kind<TestConditions::Kind::cannon || !config.value("testRunIn",false))return false;
+        if(m.test.kind<TestConditions::Kind::cannon || (!initial_only && !config.value("testRunIn",false)))return false;
         auto identity=config;
         for(const auto key:{"trialSpeed","testRange","testOffset","testVertical","testAlong","testRelative",
                 "testDirection","testAzimuth","testElevation","testRoundCount","testRoundDensity","testWeapon","testGun",
-                "testContact","trialPreset","sandbox"})identity.erase(key);
+                "testContact","testGunAir","trialPreset","sandbox"})identity.erase(key);
         identity["physicsHz"]=m.physics_hz;
-        return reference.measure(identity.dump(),m,model_root,terrain,m.test.path(airframe(m.aircraft)).duration);
+        const double duration=initial_only?1./m.physics_hz:m.test.path(airframe(m.aircraft)).duration;
+        return reference.measure(identity.dump(),m,model_root,terrain,duration);
     }
 
     json process(const json& request,bool recording) {
@@ -1808,6 +1815,23 @@ struct Session {
                         samples.push_back(vector(path.start+path.velocity*t+drift-reference.at(t)));
                     }
                 }
+            }
+            if(path.model==Weapon::gun && m.test.gun_air){
+                const bool moved=result.value("rehearsed",false);
+                if(!moved && !rehearse(m,request.at("config"),true))
+                    throw std::invalid_argument("Cannot establish air-trial reference frame");
+                const auto air=reference.gun_track(m,terrain,path,moved);
+                if(moved)result["baseline"]=std::move(result["samples"]);
+                else result["marker"]=vector(path.start+path.velocity*path.duration);
+                auto& samples=result["samples"]=json::array();
+                auto& loss=result["airLossJ"]=json::array();
+                auto& wind=result["windWorkJ"]=json::array();
+                for(size_t i=0;i<air.samples.size();++i){
+                    samples.push_back(vector(air.samples[i]));
+                    loss.push_back(rounded(air.loss[i],100.));
+                    wind.push_back(rounded(air.wind[i],100.));
+                }
+                result["airDrag"]=true;
             }
             return result;
         }

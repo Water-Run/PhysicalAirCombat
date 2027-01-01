@@ -19,7 +19,7 @@ const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","oppo
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect","testRunIn","trialPreset",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
-    "testAlong","testFinalDistanceM","testTouchdown","testGun","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
+    "testAlong","testFinalDistanceM","testTouchdown","testGun","testGunAir","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess

@@ -153,6 +153,7 @@ var other:Node3D
 var other_id:=""
 var path:Dictionary={}
 var run_in:Button
+var gun_air:Button
 var rehearsal:=true
 var scrub:HSlider
 var view_zoom:=1.
@@ -194,6 +195,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
     draft.erase("peerPhase")
     if draft.get("sandbox",0)==2:
         draft.testGun=int(draft.get("testGun",0))
+        draft.testGunAir=bool(draft.get("testGunAir",false))
         draft.testRoundCount=int(draft.get("testRoundCount",1))
         draft.testRoundDensity=draft.get("testRoundDensity",4.)
     aircraft=options
@@ -231,7 +233,7 @@ func _launch_scene()->void:
 func snapshot()->Dictionary:
     var id:int=draft.trialPreset
     var values:={}
-    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer","testGun","testRoundCount","testRoundDensity",
+    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer","testGun","testGunAir","testRoundCount","testRoundDensity",
             "airStart","hour","day","weatherSeed","seed","environmentRate"]+ENVIRONMENT.OBSERVATIONS:
         if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
@@ -261,6 +263,8 @@ func configure(args:Dictionary)->Dictionary:
             changes[key]=int(v)
         elif key in ["aircraft","testPeer"]:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
+        elif key=="testGunAir":
+            if int(PRESETS[i][1])!=2 or not v is bool:return {"ok":false,"error":"空气作用仅适用于机炮试验"}
         elif key in ["testGear","testCold","testRunIn"]:
             if not v is bool:return {"ok":false,"error":"开关应使用布尔值"}
         elif key=="hour":
@@ -329,7 +333,7 @@ func _apply(i:int)->void:
         draft.erase("beforeTestFuel")
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
-            "testWeapon","testAzimuth","testElevation","testContact","testRange","testGun","testRoundCount","testRoundDensity"]:draft.erase(key)
+            "testWeapon","testAzimuth","testElevation","testContact","testRange","testGun","testGunAir","testRoundCount","testRoundDensity"]:draft.erase(key)
     if draft.testPair:
         draft.testPeer=flags.get("peer",draft.aircraft)
         draft.testPeerSpeed=draft.testRelative
@@ -355,6 +359,7 @@ func _apply(i:int)->void:
         draft.testRange=1.5*(13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.)
         if draft.sandbox==2:
             draft.testGun=0
+            draft.testGunAir=true
             draft.testRoundCount=1
             draft.testRoundDensity=4.
         else:
@@ -656,6 +661,7 @@ func _build()->void:
     scrub=null
     _reset_frame()
     run_in=null
+    gun_air=null
     path.clear()
     panel=Control.new()
     C.full(self,panel)
@@ -717,6 +723,12 @@ func _build()->void:
             run_in.name="Rehearsal"
             run_in.toggle_mode=true
             run_in.tooltip_text=tr("预演只校准试验初始位置。开始后按自由运动计算。")
+            if draft.sandbox==2:
+                gun_air=C.button(panel,"空气作用",preview.position.x+preview.size.x-224.,above+48.,132.,32.,
+                    func():_value("testGunAir",not draft.testGunAir),"dark","",14)
+                gun_air.name="TrialAtmosphere"
+                gun_air.toggle_mode=true
+                gun_air.tooltip_text=tr("空气作用计入风和阻力。重力基线保留早期试验条件，橙圈始终标记手动位置。")
         readout=C.label(preview,"",16.,preview.size.y-43.,230.,34.,15,C.PALE,2)
         scrub=HSlider.new()
         scrub.min_value=0.
@@ -833,7 +845,7 @@ func _aircraft_pose(cfg:Dictionary)->Dictionary:
     var key:=cfg.duplicate()
     if int(key.get("sandbox",0))>1:
         for setting in ["testOffset","testVertical","testAlong","testRange","testAzimuth",
-                "testElevation","testDirection","testRunIn","testRelative","testRoundDensity"]:
+                "testElevation","testDirection","testRunIn","testGunAir","testRelative","testRoundDensity"]:
             key.erase(setting)
     return key
 
@@ -904,6 +916,10 @@ func _refresh()->void:
         run_in.text=tr("轨迹预演") if rehearsal else tr("匀速布置")
         run_in.set_pressed_no_signal(rehearsal)
         C.skin(run_in,"selected" if rehearsal else "dark")
+    if is_instance_valid(gun_air):
+        gun_air.text=tr("空气作用") if draft.testGunAir else tr("重力基线")
+        gun_air.set_pressed_no_signal(draft.testGunAir)
+        C.skin(gun_air,"selected" if draft.testGunAir else "dark")
     if is_instance_valid(scrub) and issue.is_empty():
         path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
         if not path.get("ok",false):
@@ -1068,7 +1084,7 @@ func _place_pair()->void:
     var line:=RIG.vec(path.velocity)
     relative_marker=RIG.vec(path.marker) if path.has("marker") else RIG.vec(path.start)+line*float(path.duration)
     var point:=_track_point(scrub.value)
-    if path.get("rehearsed",false):
+    if path.get("rehearsed",false) or path.get("airDrag",false):
         line=_track_point(scrub.value+.01)-_track_point(scrub.value-.01)
     var centre:=point*.5
     other.position=point
@@ -1085,6 +1101,7 @@ func _place_pair()->void:
         studio.camera.set_orthogonal(extent,.03,height*2.)
         _capture_fit()
     var status:=tr("无接触预演") if path.get("rehearsed",false) else tr("匀速预览")
+    if path.get("airDrag",false):status=tr("空气作用") if path.get("rehearsed",false) else tr("空气对照")
     readout.text=status+"   %.2f / %.2f s"%[scrub.value*path.duration,path.duration]
     readout.add_theme_font_size_override("font_size",_fit_line(readout.text,readout.size.x-3.))
     _redraw()
@@ -1185,11 +1202,29 @@ func _overlay(target:Control)->void:
         var shift:=RIG.vec(offset)
         target.draw_circle(_screen(other.position+shift),2.3,color)
         target.draw_circle(_screen(relative_marker+shift),1.6,Color(color,.76))
-    var dir:=p.direction_to(t)
-    var arrow:=minf(p.distance_to(t)-8.,124.)
-    if path.get("rehearsed",false) and arrow>16.:
-        # Reserve the endpoint for the draggable marker. The large arrow
-        # follows the local tangent, the finer dashes continue to the mark.
+    var next:=t
+    var air:bool=path.get("airDrag",false)
+    if air:
+        next=_screen(_track_point(1.))
+        var reference:Array=path.get("baseline",[])
+        var step:=int(roundf(scrub.value*float(path.airLossJ.size()-1)))
+        if reference.size()>1:
+            for i in range(0,reference.size()-1,2):
+                target.draw_line(_screen(RIG.vec(reference[i])),_screen(RIG.vec(reference[i+1])),Color(C.MUTED,.55),1.3,true)
+        if bounds.has_point(next):
+            target.draw_line(next+Vector2(-5.,-5.),next+Vector2(5.,5.),C.TEAL,2.,true)
+            target.draw_line(next+Vector2(5.,-5.),next+Vector2(-5.,5.),C.TEAL,2.,true)
+        if drag_state.is_empty():
+            var loss:=tr("空气耗散")+"  %.1f J"%path.airLossJ[step]
+            var transfer:=tr("风做功")+"  %+.1f J"%path.windWorkJ[step]
+            var values:=loss+"     "+transfer
+            var width:=maxf(100.,target.size.x-258.)
+            target.draw_string(C.font(2),Vector2(16.,68.),values,HORIZONTAL_ALIGNMENT_LEFT,width,_fit_line(values,width),C.MUTED)
+    var dir:=p.direction_to(next)
+    var arrow:=minf(p.distance_to(next)-8.,124.)
+    if (path.get("rehearsed",false) or air) and arrow>16.:
+        # The tangent follows the computed path. The manual marker remains
+        # independent of the unimpeded endpoint in the moving air.
         var pts:=PackedVector2Array()
         for j in 33:pts.append(_screen(_track_point(lerpf(scrub.value,1.,j/32.))))
         for j in range(0,32,2):
@@ -1251,7 +1286,7 @@ func _handle(point:Vector2)->String:
         if not side_view and tip.distance_to(point)<14.:return "heading"
         if point.distance_to(p)<clampf(_extent(other_id)*.41*preview.size.y/studio.camera.size,18.,94.):return "target"
     elif scrub.value<1.:
-        var end:=p.move_toward(t,124.)
+        var end:=p.move_toward(_screen(_track_point(1.)) if path.get("airDrag",false) else t,124.)
         if point.distance_to(p)<18. or Geometry2D.get_closest_point_to_segment(point,p,end).distance_to(point)<11.:
             return "rod"
     return ""

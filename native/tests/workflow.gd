@@ -806,6 +806,16 @@ func _trial(which:int)->void:
             editor._value("aircraft",model)
             editor._build()
     if not ensure(int(editor.draft.physicsHz)==540,"sandbox clock drift"):return
+    if which==3:
+        var air_toggle:=editor.panel.get_node("TrialAtmosphere") as Button
+        if not ensure(air_toggle.button_pressed and editor.path.airDrag and
+                      editor.path.samples!=editor.path.baseline,"missing physical path"):return
+        await grab("trial-airflow",5)
+        var previous:Dictionary=editor.path.duplicate(true)
+        air_toggle.pressed.emit()
+        if not ensure(editor.path.samples==previous.baseline and editor.path.marker==previous.marker,
+                      "gravity baseline drift"):return
+        if "--trial-rehearsal-qa" not in app.arguments:air_toggle.pressed.emit()
     if "--trial-rehearsal-qa" in app.arguments:
         var toggle:Button=editor.panel.get_node("Rehearsal")
         if not ensure(toggle.button_pressed and editor.path.get("rehearsed",false),"missing rehearsal"):return

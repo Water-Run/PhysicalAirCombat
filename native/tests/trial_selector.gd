@@ -301,6 +301,7 @@ func _run()->void:
 func _gun_tapes()->void:
     for g in [0,3,5]:
         var config:={"aircraft":"B737-800","sandbox":2,"testGun":g,"testRoundCount":3,"testRelative":325.,"testRange":60.}
+        if g>0:config["testGunAir"]=g==5
         var saved:=stores.snapshot(config)
         var trace:=TAPE.new()
         if not check(trace.begin(config,"gun-check",false,"user://trial-selector","",480,saved),"gun tape"):continue
@@ -313,5 +314,7 @@ func _gun_tapes()->void:
         check(viewer.header.get("trialGun",{}).get("gun")==g,"lost gun identity")
         check(STORES.replay_note(viewer.header).contains(saved.name),"gun label not recorded")
         check(viewer.rerun_config().testGun==g and viewer.result(0).frame.objects==first.objects,"gun rerun")
+        check(viewer.rerun_config().get("testGunAir")==config.get("testGunAir") and
+              first.objects[0].airDrag==(g==5),"air motion changed on gun rerun")
         check(STORES.replay_note({"config":config})=="","filled absent gun from current catalogue")
         viewer.finish()

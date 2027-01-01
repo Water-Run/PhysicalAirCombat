@@ -3,6 +3,13 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "空气作用":["Air + gravity","Air et gravité","Luft und Schwere","空気と重力","공기·중력","С воздухом","Aire y gravedad"],
+    "重力基线":["Gravity only","Gravité seule","Nur Schwerkraft","重力のみ","중력만","Без воздуха","Solo gravedad"],
+    "空气对照":["Air comparison","Comparaison air","Luftvergleich","空気の比較","공기 비교","Сравнение","Comparar aire"],
+    "空气耗散":["Air loss","Pertes dans l’air","Luftverlust","空気抵抗損失","항력 손실","Потери в воздухе","Pérdida en aire"],
+    "风做功":["Wind work","Travail du vent","Windarbeit","風の仕事","바람의 일","Работа ветра","Trabajo del viento"],
+    "空气作用仅适用于机炮试验":["Air comparison requires a cannon trial","Le test d’air nécessite un essai canon","Dieser Vergleich erfordert einen Kanonentest","空気の比較は機関砲試験のみです","공기 비교는 기관포 시험만 가능합니다","Сравнение воздуха доступно для пушки","Comparación solo en pruebas de cañón"],
+    "空气作用计入风和阻力。重力基线保留早期试验条件，橙圈始终标记手动位置。":["Include wind and drag or retain the original gravity-only trial. The orange circle stays on your mark.","Activez le vent et la traînée ou gardez le test initial. Le cercle orange reste sur le repère.","Wind und Widerstand einbeziehen oder den ursprünglichen Versuch behalten. Der orange Kreis markiert Ihre Vorgabe.","風と抗力を含めるか、元の重力のみの試験を選びます。橙色の円は指定位置です。","바람과 항력을 넣거나 기존 중력 시험을 선택합니다. 주황색 원은 지정한 위치입니다.","Учитывайте ветер и сопротивление или оставьте исходный опыт. Оранжевый круг остаётся на отметке.","Incluye viento y resistencia o mantén la prueba original. El círculo naranja señala tu marca."],
     "总冲量":["Total impulse","Impulsion totale","Gesamtimpuls","総力積","총 충격량","Полный импульс","Impulso total"],
     "点火前":["Before ignition","Avant allumage","Vor der Zündung","点火前","점화 전","До запуска","Antes del encendido"],
     "燃尽滑行":["Coasting","Vol sans poussée","Freiflug","燃焼終了","연소 종료","Инерционный полёт","Vuelo sin empuje"],

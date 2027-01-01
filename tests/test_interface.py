@@ -1139,6 +1139,46 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.request("trial_path",config=dict(cfg,testGun=invalid))
 
+    def test_gun_air_track(self):
+        for hz in (30,120,540,720):
+            cfg=dict(aircraft="F-15C",sandbox=2,weather=0,loadout=3,assist=False,assistLevel=0,
+                     testGun=5,testRelative=400.,testRange=200.,testVertical=44.,testAzimuth=90.,
+                     testHeight=2400.,testSpeed=160.,testRunIn=True,physicsHz=hz)
+            reference=self.sim.request("trial_path",config=cfg)
+            cfg["testGunAir"]=True
+            measured=self.sim.request("trial_path",config=cfg)
+            self.assertTrue(measured["airDrag"])
+            self.assertEqual(reference["samples"],measured["baseline"])
+            self.assertEqual(reference["velocity"],measured["velocity"])
+            self.assertEqual(reference["marker"],measured["marker"])
+            self.assertEqual(reference["start"],measured["start"])
+            self.assertEqual(measured["samples"][0],reference["start"])
+            self.assertGreater(math.dist(measured["marker"],measured["samples"][-1]),.1)
+            self.assertGreater(measured["airLossJ"][-1],0.)
+            self.assertTrue(all(x<=y for x,y in zip(measured["airLossJ"],measured["airLossJ"][1:])))
+            first=self.sim.start(**cfg)
+            last=self.sim.frame(hz//2)
+            self.assertEqual(len(last["objects"]),1)
+            shot=last["objects"][0]
+            self.assertTrue(shot["airDrag"])
+            self.assertAlmostEqual(shot["airLossJ"],measured["airLossJ"][-1],delta=.02)
+            self.assertAlmostEqual(shot["windWorkJ"],measured["windWorkJ"][-1],delta=.02)
+            altitude=shot["position"][2]-last["own"]["position"][2]
+            self.assertAlmostEqual(altitude,measured["samples"][-1][1],delta=.003)
+            launch=first["objects"][0]
+            drop=launch["position"][2]-shot["position"][2]
+            self.assertAlmostEqual(launch["kineticJ"]+9.80665*drop*shot["massKg"]+shot["windWorkJ"],
+                                   shot["kineticJ"]+shot["airLossJ"],delta=.035)
+            self.assertEqual(measured,self.sim.request("trial_path",config=cfg))
+            self.assertEqual(last["tick"],self.sim.request("observe")["tick"])
+            flat=self.sim.request("trial_path",config=dict(cfg,testRunIn=False))
+            self.assertTrue(flat["airDrag"] and "baseline" not in flat)
+            frozen=self.sim.start(**dict(cfg,testGunAir=False))
+            self.assertFalse(frozen["objects"][0]["airDrag"])
+            self.assertEqual(self.sim.frame(2)["objects"][0]["airLossJ"],0.)
+        with self.assertRaises(Rejected):
+            self.sim.request("trial_path",config=dict(cfg,testGunAir=1))
+
     def test_gun_exit_ownership(self):
         for hz in (30,120,540,720):
             cfg=dict(aircraft="B737-800",sandbox=2,scenario=0,weather=0,loadout=3,
