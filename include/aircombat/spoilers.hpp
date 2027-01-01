@@ -27,7 +27,6 @@ struct SpoilerSet {
     double rate=1.84;
     double fade_from=0.,fade_to=0.; // shares of the wing sweep, zero without it
     double tail_roll=0.;         // each side of a differential tail
-    double aileron_up=0.,aileron_down=0.; // zero where no figure was found
     bool brakes()const{for(int i=0;i<count;++i)if(panel[i].brake>0.)return true;return false;}
     // Angle that panel i of one wing is asked for. drop is the share of the
     // stick that lowers this wing, negative on the rising one.
@@ -49,6 +48,9 @@ struct SpoilerWake {
     // the hinge that of a spring: spring * sin(angle), as measured on the 747.
     static double pressure(double angle);
     static constexpr double spring=.92;
+    // The flow beside a panel is slowed too, over this many chords of the wing
+    // past each free end.
+    static constexpr double spill=.05;
     static constexpr double couple=.08; // moment of the lost lift, chords aft of the quarter point
 };
 
@@ -61,6 +63,8 @@ public:
         double inertia=0.,torque=0.;
         bool outboard=false;        // mounted beyond the seam of the wing
         std::array<double,lift_strips> cover{},part{}; // share of the strip, share of the panel
+        std::array<std::array<double,lift_strips>,2> spill{}; // share of the strip past the inner and the outer end
+        std::array<bool,2> joined{}; // another panel begins within that reach
     };
     explicit SpoilerBank(const Airframe&);
     const SpoilerSet& data()const{return set_;}

@@ -347,7 +347,9 @@ void local_hydraulics(){
             Actuators command;command.roll=.9;
             rig->aerodynamics(f,sys,{},command,{},0.);
         }
-        return std::abs(rig->wing_state(0).aileron.angle);
+        // The outboard one is locked at this speed with the flaps up.
+        check(std::abs(rig->wing_state(0).aileron.angle)<1.e-6,"outboard aileron is not locked");
+        return std::abs(rig->aileron(0,0).angle);
     };
     const double high=deflection(one,40000.),low=deflection(one,1500.),lost=deflection(two,1500.);
     std::cout<<"A340 line cut "<<1.e6*full.hydraulic_opening_m2[0]<<" mm2 P="<<one.hydraulic[0]

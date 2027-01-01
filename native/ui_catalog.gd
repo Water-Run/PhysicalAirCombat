@@ -3,7 +3,10 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "中段副翼":["Mid ailerons","Ailerons médians","Mittlere Querruder","中央補助翼","중간 보조 날개","Средние элероны","Alerones centrales"],
     "供油管存油":["Feed line fuel","Carburant en conduite","Leitungsinhalt","供給管内の燃料","공급관 연료","Топливо в магистрали","Combustible en línea"],
+    "内侧副翼":["Inboard ailerons","Ailerons internes","Innere Querruder","内側補助翼","안쪽 보조 날개","Внутренние элероны","Alerones interiores"],
+    "外侧副翼":["Outboard ailerons","Ailerons externes","Äußere Querruder","外側補助翼","바깥쪽 보조 날개","Внешние элероны","Alerones exteriores"],
     "燃油蓄压器":["Fuel accumulator","Accumulateur de carburant","Kraftstoffspeicher","燃料蓄圧器","연료 축압기","Топливный аккумулятор","Acumulador de combustible"],
     "蓄压器存油":["Accumulator fuel","Réserve de carburant","Kraftstoff im Speicher","蓄圧器内の燃料","축압기 연료","Топливо в аккумуляторе","Combustible acumulado"],
     "隔膜气压":["Diaphragm gas pressure","Pression du gaz","Gasdruck am Speicher","膜のガス圧","격막 가스 압력","Давление газа","Presión del gas"],

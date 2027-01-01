@@ -688,7 +688,7 @@ func inside(enable: bool) -> void:
 func _field_map() -> Image:
     return Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,displacements.to_byte_array())
 
-func _rails(rails:Array,servos:Array) -> void:
+func _rails(rails:Array,servos:Array,ailerons:Array) -> void:
     if field==null:return
     var update:bool=rails.size()==2 and rails[0].size()==66 and rails[1].size()==66
     if update:
@@ -708,7 +708,19 @@ func _rails(rails:Array,servos:Array) -> void:
     if servos.size()!=2:return
     for side in 2:
         for surface in wing_surfaces[side]:
-            surface[0].set_instance_shader_parameter("modal",Vector3(servos[side][int(surface[1])],0.,0.))
+            var angle:float=servos[side][int(surface[1])]
+            # A wing with several roll surfaces sends the ends and the angle of
+            # each. The model may have fewer, so each follows the nearest.
+            if surface[1]==1 and ailerons.size()==2 and not ailerons[side].is_empty():
+                var row:Array=ailerons[side]
+                if surface.size()<3:
+                    var middle:=_station(surface[0])
+                    var best:=0
+                    for k in range(0,row.size(),3):
+                        if absf(row[k]+row[k+1]-2.*middle)<absf(row[best]+row[best+1]-2.*middle):best=k
+                    surface.append(best+2)
+                angle=row[surface[2]]
+            surface[0].set_instance_shader_parameter("modal",Vector3(angle,0.,0.))
 
 func _point(i:int,frozen:Variant=null) -> Vector3:
     if frozen!=null:
@@ -959,7 +971,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             compression[index]=sample.compression
             releases[int(sample.part)]=sample
     var escape:Dictionary=p.get("escape",{})
-    _rails(p.get("rails",[]),servos)
+    _rails(p.get("rails",[]),servos,p.get("ailerons",[]))
     _wear(p.damage)
     for action in actuators:
         var node: Node3D=action.node
@@ -1394,6 +1406,15 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     bind_fragment(clone,index,last_lattice.duplicate(),frozen_rails,not panel.is_empty())
     return clone
 
+# Distance of the middle of a mesh from the plane of symmetry, metres.
+func _station(face:MeshInstance3D)->float:
+    var at:Vector3=face.get_aabb().get_center()
+    var step:Node=face
+    while step is Node3D and step!=self:
+        at=step.transform*at
+        step=step.get_parent()
+    return absf(at.x)
+
 # Angle of a panel on the upper surface of the wing, negative for any other
 # part. The core lists the middle of each panel along the span and its angle,
 # the model may show fewer panels than it has.
@@ -1404,13 +1425,7 @@ func _raised(action:Dictionary,p:Dictionary)->float:
     if row.is_empty():return -1.
     if not action.has("panel"):
         var middle:=0.
-        for face in action.node.find_children("*","MeshInstance3D",true,false):
-            var at:Vector3=face.get_aabb().get_center()
-            var step:Node=face
-            while step is Node3D and step!=self:
-                at=step.transform*at
-                step=step.get_parent()
-            middle=maxf(middle,absf(at.x))
+        for face in action.node.find_children("*","MeshInstance3D",true,false):middle=maxf(middle,_station(face))
         var best:=0
         for k in range(0,row.size(),2):
             if absf(float(row[k])-middle)<absf(float(row[best])-middle):best=k

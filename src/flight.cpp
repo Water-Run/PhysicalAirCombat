@@ -803,7 +803,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     double litres=0.;
     for(int side=0;side<2;++side){
         const auto& w=structure.wing_state(side);
-        litres+=.079*std::abs(w.aileron.rate)+.124*std::abs(w.elevator.rate)+
+        litres+=.079*structure.aileron_rate(side)+.124*std::abs(w.elevator.rate)+
             .069*std::abs(w.rudder.rate)*(spec.twin_fin?1.:.5)+
             .127*std::abs(w.flap.rate)+.046*std::abs(w.slat.rate);
         // Panel drives are sized by their own load. The flow above is for an

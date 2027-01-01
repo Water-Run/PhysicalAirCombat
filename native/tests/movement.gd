@@ -17,6 +17,7 @@ var kinds:Dictionary={}
 var max_slip:=0.
 var raised_spoilers:Dictionary={}
 var wing_panels:Dictionary={}
+var aileron_parts:Dictionary={}
 
 func _initialize()->void:
     DirAccess.make_dir_recursive_absolute(folder)
@@ -109,6 +110,17 @@ func sample(packet:Dictionary,phase:="travel")->void:
             check(n.transform.origin.distance_to(action.base.origin)<.0001 and n.scale.is_equal_approx(Vector3.ONE),"unseated nozzle")
         if action.label=="runway lens" and n.visible:
             check(packet.own.gear>.99,"exposed lamp before downlock")
+
+    # Each aileron of the model turns with the one of the core at its station.
+    for side in 2:
+        var row:Array=packet.own.ailerons[side]
+        for surface in rig.wing_surfaces[side]:
+            if surface[1]!=1 or row.is_empty():continue
+            var station:float=rig._station(surface[0])
+            for k in range(0,row.size(),3):
+                if station<row[k] or station>=row[k+1]:continue
+                aileron_parts[surface[0].name]=k/3
+                check(absf(surface[0].get_instance_shader_parameter("modal").x-row[k+2])<.0001,"aileron angle")
 
     var bogies:=[]
     for index in packet.own.legs.size():
@@ -216,6 +228,7 @@ func run()->void:
         kinds.clear()
         raised_spoilers.clear()
         wing_panels.clear()
+        aileron_parts.clear()
         max_slip=0.
         frames=0
         motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
@@ -334,6 +347,7 @@ func run()->void:
             check(item[2]>.1 or float(panel.roll)+float(panel.brake)==0.,"wing panel never rose")
         check(followed.size()==wing_panels.size(),"two wing panels follow the same one")
         if not wing_panels.is_empty():print(model," wing panels ",wing_panels.size())
+        if not aileron_parts.is_empty():print(model," ailerons by segment ",aileron_parts.values())
         if model=="Su-15TM":
             req_labels.append_array(["landing lamp","inlet cowl","intake ramp","canopy hinge",
                 "dorsal brake","brake cylinder","brake piston","front fan","variable nozzle"])

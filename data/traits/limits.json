@@ -1,7 +1,7 @@
 {
-  "aileron/down": 55,
-  "aileron/travel_rate": 58,
-  "aileron/up": 53,
+  "aileron/down": 54,
+  "aileron/travel_rate": 57,
+  "aileron/up": 52,
   "airbrake/deflection": 6,
   "airbrake/hold_pressure": 40,
   "avionics/display_pages": 7,

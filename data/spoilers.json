@@ -43,16 +43,15 @@
     "B737-200": {
       "mix": "sum", "onset": 0.115, "full": 1.0,
       "panels": [
-        {"span": [2.5, 4.4], "chord": [0.6, 0.735], "roll": 0, "brake": 0, "ground": 60, "circuit": 0},
-        {"span": [5.55, 6.95], "chord": [0.6, 0.735], "roll": 40, "brake": 40, "ground": 40, "circuit": 1},
-        {"span": [7.0, 8.4], "chord": [0.6, 0.735], "roll": 40, "brake": 40, "ground": 40, "circuit": 0},
-        {"span": [8.45, 9.425], "chord": [0.6, 0.735], "roll": 0, "brake": 0, "ground": 60, "circuit": 0},
-        {"span": [9.475, 10.45], "chord": [0.6, 0.735], "roll": 0, "brake": 0, "ground": 60, "circuit": 0}
+        {"span": [2.02, 4.35], "chord": [0.647, 0.741], "roll": 0, "brake": 0, "ground": 60, "circuit": 0},
+        {"span": [5.32, 6.54], "chord": [0.596, 0.741], "roll": 40, "brake": 40, "ground": 40, "circuit": 1},
+        {"span": [6.54, 7.79], "chord": [0.596, 0.741], "roll": 40, "brake": 40, "ground": 40, "circuit": 0},
+        {"span": [7.79, 9.06], "chord": [0.596, 0.741], "roll": 0, "brake": 0, "ground": 60, "circuit": 0}
       ],
       "basis": {
-        "count": "Boeing 737-400 FCOM 9.20（同一合集）。-200 未查到，按同系列估计：飞行 2、3、6、7，地面 0、1、4、5、8、9",
-        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
-        "chord": "estimate: 后缘贴襟翼前缘，弦长 14%",
+        "count": "俯视图每侧内侧 1 片、外侧 3 片。外侧内边两片参与横滚按 737-400 估计",
+        "span": "波音 D6-58325-6（2023 年 11 月 E 版）第 2-11 页俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "estimate",
         "brake": "estimate",
         "ground": "estimate",
@@ -64,17 +63,17 @@
     "B747-400": {
       "mix": "sum", "onset": 0.114, "full": 0.85,
       "panels": [
-        {"span": [5.9, 8.9], "chord": [0.6, 0.735], "roll": 0, "brake": 22.5, "ground": 45, "circuit": 1},
-        {"span": [9.0, 12.0], "chord": [0.6, 0.735], "roll": 20, "brake": 22.5, "ground": 45, "circuit": 1},
-        {"span": [14.3, 15.812], "chord": [0.6, 0.735], "roll": 45, "brake": 45, "ground": 45, "circuit": 1},
-        {"span": [15.863, 17.375], "chord": [0.6, 0.735], "roll": 45, "brake": 45, "ground": 45, "circuit": 0},
-        {"span": [17.425, 18.938], "chord": [0.6, 0.735], "roll": 45, "brake": 0, "ground": 45, "circuit": 0},
-        {"span": [18.988, 20.5], "chord": [0.6, 0.735], "roll": 45, "brake": 0, "ground": 45, "circuit": 1}
+        {"span": [6.37, 7.8], "chord": [0.619, 0.741], "roll": 0, "brake": 22.5, "ground": 45, "circuit": 1},
+        {"span": [7.8, 9.37], "chord": [0.619, 0.741], "roll": 20, "brake": 22.5, "ground": 45, "circuit": 1},
+        {"span": [14.26, 15.59], "chord": [0.521, 0.741], "roll": 45, "brake": 45, "ground": 45, "circuit": 1},
+        {"span": [15.59, 17.04], "chord": [0.521, 0.741], "roll": 45, "brake": 45, "ground": 45, "circuit": 0},
+        {"span": [17.04, 18.77], "chord": [0.521, 0.741], "roll": 45, "brake": 0, "ground": 45, "circuit": 0},
+        {"span": [18.77, 20.46], "chord": [0.521, 0.741], "roll": 45, "brake": 0, "ground": 45, "circuit": 1}
       ],
       "basis": {
         "count": "Boeing 747-400 FCOM 9.20.10、13.20：每侧 6 片，最内侧一片不参与横滚",
-        "span": "estimate: 内侧襟翼前 2 片、外侧襟翼前 4 片均分",
-        "chord": "estimate: 后缘贴襟翼前缘，弦长 14%",
+        "span": "波音 D6-58326 第 2.2 节 747-100B/-200/-300 俯视图（2023 年版 PDF 第 28 页）量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：1 至 4 片 45 度，5 片 20 度",
         "brake": "Boeing 747-400 FCOM 9.20.10、13.20：内侧 2 片半程，中间 2 片全程",
         "ground": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：45 度，内侧两片按同角度估计",
@@ -86,15 +85,15 @@
     "B707-320B": {
       "mix": "sum", "onset": 0.114, "full": 0.85,
       "panels": [
-        {"span": [5.7, 7.325], "chord": [0.6, 0.735], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
-        {"span": [7.375, 9.0], "chord": [0.6, 0.735], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
-        {"span": [10.55, 12.55], "chord": [0.6, 0.735], "roll": 40, "brake": 60, "ground": 60, "circuit": 1},
-        {"span": [12.6, 14.6], "chord": [0.6, 0.735], "roll": 40, "brake": 60, "ground": 60, "circuit": 1}
+        {"span": [4.33, 5.76], "chord": [0.658, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
+        {"span": [5.76, 7.24], "chord": [0.658, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
+        {"span": [11.62, 13.19], "chord": [0.591, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 1},
+        {"span": [13.19, 14.69], "chord": [0.591, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 1}
       ],
       "basis": {
         "count": "estimate",
-        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
-        "chord": "estimate: 后缘贴襟翼前缘，弦长 14%",
+        "span": "波音 D6-58322 第 2.2 节俯视图（2023 年版 PDF 第 16 页）量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "estimate",
         "brake": "Captain Sim 707 手册（非一手资料）：手柄 0 至 60 度",
         "ground": "同上",
@@ -104,18 +103,18 @@
       }
     },
     "A320-214": {
-      "mix": "roll_first", "onset": 0.0, "full": 1.0, "aileron_deg": [25, 25],
+      "mix": "roll_first", "onset": 0.0, "full": 1.0,
       "panels": [
-        {"span": [3.9, 5.9], "chord": [0.62, 0.735], "roll": 0, "brake": 0, "ground": 50, "circuit": 0},
-        {"span": [6.55, 8.175], "chord": [0.62, 0.735], "roll": 35, "brake": 20, "ground": 50, "circuit": 1},
-        {"span": [8.225, 9.85], "chord": [0.62, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
-        {"span": [9.9, 11.525], "chord": [0.62, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
-        {"span": [11.575, 13.2], "chord": [0.62, 0.735], "roll": 35, "brake": 0, "ground": 50, "circuit": 0}
+        {"span": [4.93, 6.33], "chord": [0.588, 0.741], "roll": 0, "brake": 0, "ground": 50, "circuit": 0},
+        {"span": [6.94, 8.61], "chord": [0.536, 0.741], "roll": 35, "brake": 20, "ground": 50, "circuit": 1},
+        {"span": [8.61, 10.27], "chord": [0.536, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [10.27, 11.8], "chord": [0.536, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [11.8, 13.29], "chord": [0.536, 0.741], "roll": 35, "brake": 0, "ground": 50, "circuit": 0}
       ],
       "basis": {
         "count": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P1：每侧 5 片",
-        "span": "estimate: 第 1 片在内侧襟翼前，2 至 5 片在外侧襟翼前均分",
-        "chord": "estimate: 弦长 11.5%",
+        "span": "空客 A320 Aircraft Characteristics（2017-05-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P5：2 至 5 片，最大 35 度",
         "brake": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P9：3、4 片 40 度，2 片 20 度",
         "ground": "estimate: 1 至 5 片全放，角度手册未写，按 A340 第 2 至 6 片 50 度",
@@ -125,21 +124,21 @@
       }
     },
     "A340-313": {
-      "mix": "roll_first", "onset": 0.0, "full": 1.0, "aileron_deg": [25, 25],
+      "mix": "roll_first", "onset": 0.0, "full": 1.0,
       "panels": [
-        {"span": [4.85, 7.6], "chord": [0.6, 0.775], "roll": 0, "brake": 30, "ground": 35, "circuit": 2},
-        {"span": [9.4, 11.35], "chord": [0.6, 0.775], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
-        {"span": [11.4, 13.35], "chord": [0.6, 0.775], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
-        {"span": [13.4, 15.35], "chord": [0.6, 0.775], "roll": 35, "brake": 30, "ground": 50, "circuit": 1},
-        {"span": [15.4, 17.35], "chord": [0.6, 0.775], "roll": 35, "brake": 30, "ground": 50, "circuit": 2},
-        {"span": [17.4, 19.35], "chord": [0.6, 0.775], "roll": 35, "brake": 30, "ground": 50, "circuit": 1}
+        {"span": [5.43, 8.17], "chord": [0.66, 0.78], "roll": 0, "brake": 25, "ground": 35, "circuit": 2},
+        {"span": [9.38, 11.58], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
+        {"span": [11.58, 13.64], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
+        {"span": [13.64, 15.68], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 1},
+        {"span": [15.68, 17.71], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 2},
+        {"span": [17.71, 19.68], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 1}
       ],
       "basis": {
         "count": "A340 FCOM 卷 1 1.27.10 P5：每侧 6 片",
-        "span": "模型外形 tools/modeler/fleet/A340-313.ts 的总范围，外侧改为 5 片均分",
-        "chord": "同一模型",
+        "span": "空客 A340-200/-300 Aircraft Characteristics（2013-04-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "A340 FCOM 卷 1 1.27.10 P9：2 至 6 片，最大 35 度",
-        "brake": "A340 FCOM 卷 1 1.27.10 图示 1 至 6 片参与，角度为估计",
+        "brake": "A340 FCOM 卷 1 1.27.10 P11：1 片 25 度，2 至 6 片 30 度",
         "ground": "A340 FCOM 卷 1 1.27.10 P11：1 片 35 度，2 至 6 片 50 度",
         "circuit": "A340 FCOM 卷 1 1.27.10：1 绿、2 蓝、3 蓝、4 黄、5 绿、6 黄。绿由三台发动机供压，记两侧取高，蓝记左侧，黄记右侧",
         "mix": "A340 FCOM 卷 1 1.27.10 P12：横滚优先",
@@ -149,19 +148,19 @@
     "A380-841": {
       "mix": "roll_first", "onset": 0.0, "full": 1.0,
       "panels": [
-        {"span": [6.4, 9.225], "chord": [0.61, 0.735], "roll": 0, "brake": 40, "ground": 50, "circuit": 0},
-        {"span": [9.275, 12.1], "chord": [0.61, 0.735], "roll": 0, "brake": 40, "ground": 50, "circuit": 1},
-        {"span": [14.9, 17.242], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
-        {"span": [17.292, 19.633], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
-        {"span": [19.683, 22.025], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
-        {"span": [22.075, 24.417], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
-        {"span": [24.467, 26.808], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
-        {"span": [26.858, 29.2], "chord": [0.61, 0.735], "roll": 35, "brake": 40, "ground": 50, "circuit": 1}
+        {"span": [6.9, 9.25], "chord": [0.646, 0.741], "roll": 0, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [9.25, 11.54], "chord": [0.646, 0.741], "roll": 0, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [11.54, 13.32], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [13.32, 15.3], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [15.3, 17.2], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [17.2, 19.75], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [19.75, 22.07], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [22.07, 25.0], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1}
       ],
       "basis": {
         "count": "ICAS 2006 论文 048：每侧 8 片，外侧 6 片参与横滚",
-        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
-        "chord": "estimate",
+        "span": "空客 A380 Aircraft Characteristics（2012-11-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
         "roll": "estimate: 按 A340",
         "brake": "estimate: 全部作减速，角度按 A320",
         "ground": "estimate: 按 A340",
@@ -194,7 +193,7 @@
       }
     },
     "Tu-154": {
-      "mix": "sum", "onset": 0.075, "full": 1.0, "aileron_deg": [20, 20],
+      "mix": "sum", "onset": 0.075, "full": 1.0,
       "panels": [
         {"span": [2.452, 4.713], "chord": [0.533, 0.687], "roll": 0, "brake": 0, "ground": 45, "circuit": 0},
         {"span": [6.935, 9.241], "chord": [0.533, 0.687], "roll": 0, "brake": 45, "ground": 45, "circuit": 0},
@@ -277,7 +276,7 @@
       }
     },
     "F-4E": {
-      "mix": "sum", "onset": 0.0, "full": 1.0, "aileron_deg": [1, 30],
+      "mix": "sum", "onset": 0.0, "full": 1.0,
       "panels": [
         {"span": [2.05, 3.025], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2},
         {"span": [3.075, 4.05], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2}

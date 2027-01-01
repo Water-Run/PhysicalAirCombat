@@ -91,10 +91,7 @@ int main(int argc,char** argv)try{
         const double density=std::pow(1.-6.8756e-6*t.feet,4.2559);
         const auto r=fly(root,ground,{"B747-400",t.pounds*pound,t.knots*knot/std::sqrt(density),t.feet*foot,t.flaps,t.gear,t.wheel/88.});
         std::printf("B747 %s wheel %.0f: peak %.1f deg/s, measured %.1f, 60 deg in %.1f s, start %.0f alpha %.1f beta %.1f\n",t.name,t.wheel,r.peak,t.peak,r.time,r.start,r.alpha,r.beta);
-        // The model has no inboard ailerons. They matter most at small wheel
-        // angles, where few of the panels have left their seats.
-        const double least=t.wheel>=80.?.7:.5;
-        if(mode=="check")require(r.alive && !r.broken && r.peak>least*t.peak && r.peak<1.4*t.peak,
+        if(mode=="check")require(r.alive && !r.broken && r.peak>.8*t.peak && r.peak<1.25*t.peak,
                                  std::string("roll rate of the 747, ")+t.name);
     }
     if(mode=="check"){std::printf("roll rate OK\n");return 0;}

@@ -89,8 +89,8 @@ Change added(const Structure& body,std::span<const double> up,double flaps,doubl
     return out;
 }
 // NASA CR-114494, the 747-100 on 511 m2 and 59.64 m. Lift and roll are brought
-// to these sizes. Group 2-4 with flaps up and the flap loss are fitted, the
-// other lines are not.
+// to these sizes. The lines with flaps up and the flap loss are fitted. Panels
+// 6 and 7 were only measured together and have no roll.
 void jumbo(bool strict){
     const Structure body(airframe("B747-400"));
     const auto& a=body.spec();
@@ -98,6 +98,7 @@ void jumbo(bool strict){
     struct Case {const char* name;int from,to;double flaps,alpha,lift,roll;};
     for(const Case& c:{Case{"2-4",2,4,0.,0.,-.041,.0115},Case{"2-4",2,4,0.,5.,-.047,.0113},Case{"2-4",2,4,0.,10.,-.054,.0122},
                        Case{"2-4",2,4,1.,0.,-.105,.024},Case{"2-4",2,4,1.,5.,-.129,.029},Case{"2-4",2,4,1.,10.,-.153,.033},
+                       Case{"1",5,5,0.,5.,-.018,.0046},Case{"6",0,0,0.,5.,-.030,0.},
                        Case{"5",1,1,0.,5.,-.036,.0046},Case{"5",1,1,1.,5.,-.102,.0071},
                        // Hydraulic system 2 off leaves panel 4, system 3 off panels 2 and 3.
                        Case{"4",2,2,0.,5.,-.047*.40,.0113*.32},Case{"2-3",3,4,0.,5.,-.047*.60,.0113*.68}}){
@@ -106,10 +107,9 @@ void jumbo(bool strict){
         const auto got=added(body,up,c.flaps,c.alpha);
         std::printf("  747 panels %-3s at 45 deg, flaps %2.0f alpha %2.0f: lift %.4f measured %.4f, roll %.4f measured %.4f\n",
                     c.name,30.*c.flaps,c.alpha,got.lift*area,c.lift,got.roll*lever,c.roll);
-        // Panel 5 in front of the lowered inner flap rolls 1.8 times as much as
-        // measured, the one line outside the band. See docs/physical-world.md.
-        const double band=c.from==1 && c.to==1 && c.flaps>0.?.85:.55;
-        if(strict)require(std::abs(got.lift*area/c.lift-1.)<.55 && std::abs(got.roll*lever/c.roll-1.)<band,
+        // Panel 5 loses half the measured lift, see docs/physical-world.md.
+        const double band=c.from==1 && c.to==1?.55:.4;
+        if(strict)require(std::abs(got.lift*area/c.lift-1.)<band && (c.roll==0. || std::abs(got.roll*lever/c.roll-1.)<.4),
                           std::string("lift or roll of the 747 panels ")+c.name);
     }
     // Panels 2 to 4 blow back as the speed rises, page 9.3-5. The first point

@@ -108,9 +108,6 @@ struct Planform {
         if(fixed_tip)return 0.;
         return saturate(((aileron_end_m>0.?std::min(b,aileron_end_m):b)-std::max(a,aileron_from()))/(b-a));
     }
-    bool movable_tip(double span) const {
-        return !fixed_tip && span>=aileron_from() && (aileron_end_m<=0. || span<aileron_end_m);
-    }
     double flap_gap_inner_m=0.,flap_gap_outer_m=0.; // fixed aft wheel fairing
     bool fixed_tip=false; // no ailerons, see data/spoilers.json
     // Span station, chordwise position, half width and adjacent blend

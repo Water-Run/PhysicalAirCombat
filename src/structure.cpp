@@ -171,7 +171,7 @@ void Physiology::update(double nz) {
     if(reserve>.32 && blackout<.71 && injury<.72 && hypoxia<.28)incapacitated=false;
 }
 
-Structure::Structure(const Airframe& a):spec_(a),devices_(a),spoilers_(a),tail_trim_(tail_trim(a)) {
+Structure::Structure(const Airframe& a):spec_(a),devices_(a),spoilers_(a),ailerons_(a),tail_trim_(tail_trim(a)) {
     ligament_.fill(1.);
     for(auto& paths:continuity_)paths.fill(1.);
     nodes_.reserve(part_count*cell_nodes);
@@ -1256,10 +1256,9 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             const auto rib=spec_.plan.at(strip.span);
             const double share=strip.area*strip.fraction/span_weight;
             const double pressure=strip.normal+share*(target-wing.normal);
-            const auto& device=outer?wing.aileron:wing.flap;
             // The two bearing rows transmit an equal and opposite force
             // couple. Servo motion and its reaction never add net lift.
-            const double couple=(device.torque-wing.panel_torque[outer]+wing.slat.torque*.5)/
+            const double couple=((outer?0.:wing.flap.torque)+wing.aileron_torque[outer]-wing.panel_torque[outer]+wing.slat.torque*.5)/
                 ((rings-1)*std::max(.1,rib.chord()));
             const double aft=.285+.137*(1.-strip.attached);
             for(int j=0;j<8;++j){

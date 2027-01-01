@@ -2,6 +2,7 @@
 #pragma once
 #include <numbers>
 
+#include <aircombat/ailerons.hpp>
 #include <aircombat/flex.hpp>
 #include <aircombat/high_lift.hpp>
 #include <aircombat/atmosphere.hpp>
@@ -299,6 +300,8 @@ struct LiftingSurface {
     std::array<WingEdge,section_count+1> edge{};
     std::array<SpanLoad,section_count> strip{};
     Hinge flap,aileron,slat,elevator,rudder;
+    std::array<Hinge,AileronSet::most-1> inner_aileron{}; // the others from the root, aileron is the last one
+    std::array<double,2> aileron_torque{};        // drives within and beyond the seam
     std::array<Hinge,SpoilerSet::most> spoiler{}; // from the root outwards, raised positive
     std::array<double,2> panel_torque{};          // drives of the panels within and beyond the seam
     std::array<double,section_count> panel_drag{};// square metres at unit dynamic pressure
@@ -374,6 +377,16 @@ public:
     const Airframe& spec() const {return spec_;}
     const HighLiftWing& high_lift()const{return devices_;}
     const SpoilerBank& spoilers()const{return spoilers_;}
+    const AileronBank& ailerons()const{return ailerons_;}
+    // One roll surface of a wing, counted from the root.
+    const Hinge& aileron(int side,int i)const{
+        const auto& wing=lifting_.at(side);
+        return i==ailerons_.last()?wing.aileron:wing.inner_aileron.at(i);
+    }
+    // Speed of the roll surfaces of a wing by their size, rad/s.
+    double aileron_rate(int side)const;
+    // Angle of the trailing edge at a span station.
+    double trailing_angle(int side,double span)const;
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
     void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.,double center_z=0.);
@@ -555,6 +568,11 @@ private:
     const Airframe& spec_;
     HighLiftWing devices_;
     SpoilerBank spoilers_;
+    AileronBank ailerons_;
+    // Lock of each roll surface, for the way up and the way down.
+    struct Lock {bool held=false;double shut=0.;};
+    std::array<std::array<Lock,2>,AileronSet::most> locks_{};
+    bool locks_set_=false;
     // Steady tail angle that the crew or the flight controls hold against the
     // moment of the flaps. Aircraft with a fixed stabilizer use the remaining
     // travel of their elevator for it, counted here as incidence. It follows
@@ -671,6 +689,7 @@ private:
     void recover_shape();
     void pod_loads(AeroCondition&) const;
     void frame_rails(int side,const ElasticState&,double sweep);
+    void lock_ailerons(const FlightState&,const Actuators&);
     bool raise_panels(int side,const Actuators&,const FlightState&,const SystemsState&,double sweep,
                       const std::array<double,2>& bearing,HighLiftWing::Losses&);
     void refresh();

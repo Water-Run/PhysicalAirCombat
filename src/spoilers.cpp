@@ -38,12 +38,14 @@ double SpoilerSet::demand(int i,double drop,double lever,bool ground,double swee
 // Two-dimensional tests of a spoiler at 0.75 chord that rises square to the
 // skin: loss of lift 0.31, 0.49, 0.635 and 0.78 for heights of 1.55, 2.85,
 // 4.05 and 5.5 % of the chord (NACA MR L5C29, figures 6 and 12, flap up,
-// Reynolds number 6 million). Above that height the curve is extended.
+// Reynolds number 6 million). The curve meets them within 2.5 %. Above that
+// height it is extended towards a section that has lost the upper side.
 // A flat panel hinged at its front edge is no wall. It stops the flow in
-// proportion to the sine of its angle up to 45 degrees, where it reaches .85
-// of the wall. Both are fitted to the 747 with flaps up, CR-114494 2.0-20.
+// proportion to the sine of its angle up to 45 degrees, where it reaches .64
+// of the wall. This and the reach past the ends are fitted to the 747 with
+// flaps up, CR-114494 2.0-21.
 double SpoilerWake::lift(double height,double angle){
-    return height>0.?6.44*std::pow(height,.73)*.85*std::min(1.,std::sin(angle)/half_right):0.;
+    return height>0.?1.234*(1.-std::exp(-height/.055))*.64*std::min(1.,std::sin(angle)/half_right):0.;
 }
 // The flap loses the flow over its upper side. A compromise, above the same
 // tests with the slotted flap down and below the 747 with flaps 30, which
@@ -80,6 +82,16 @@ SpoilerBank::SpoilerBank(const Airframe& a):set_(spoilers(a.id)){
             p.part[k]=shared/p.span;
             if(s.roll>0.)roll_cover_[k]=std::min(1.,roll_cover_[k]+p.cover[k]);
         }
+        for(int end=0;end<2;++end){
+            const double edge=end?s.outer:s.inner,reach=SpoilerWake::spill*plan.at(edge).chord();
+            const int next=i+(end?1:-1);
+            p.joined[end]=next>=0 && next<set_.count &&
+                (end?set_.panel[next].inner-edge:edge-set_.panel[next].outer)<reach;
+            for(int k=0;k<lift_strips;++k){
+                const double from=strip_edge(plan,k),to=strip_edge(plan,k+1);
+                p.spill[end][k]=std::max(0.,std::min(to,end?edge+reach:edge)-std::max(from,end?edge:edge-reach))/(to-from);
+            }
+        }
     }
 }
 
@@ -93,9 +105,14 @@ std::array<SpoilerLoss,lift_strips> SpoilerBank::losses(std::span<const double> 
         // flow and has the shorter chord.
         const double height=(s.rear-s.front)*std::sin(angles[i])/std::sqrt(p.normal2);
         const double cut=p.normal2*SpoilerWake::lift(height,angles[i]),lost=SpoilerWake::flap(height);
+        // Next to a panel that is up as far there is no free end.
+        std::array<double,2> open{1.,1.};
+        for(int end=0;end<2;++end)if(p.joined[end])
+            open[end]=1.-std::min(1.,std::sin(angles[i+(end?1:-1)])/std::sin(angles[i]));
         for(int k=0;k<lift_strips;++k){
-            out[k].cut+=p.cover[k]*cut;
-            out[k].flap+=p.cover[k]*lost;
+            const double cover=p.cover[k]+open[0]*p.spill[0][k]+open[1]*p.spill[1][k];
+            out[k].cut+=cover*cut;
+            out[k].flap+=cover*lost;
         }
     }
     return out;
