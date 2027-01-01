@@ -1108,7 +1108,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 if(cell.rotor<0)airflow(body,local,area,local_wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
-                    const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions,&f);
+                    const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions,&f,k);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         if(cell.rotor>=0)

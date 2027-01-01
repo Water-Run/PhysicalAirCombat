@@ -1134,9 +1134,10 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         const Vec base=body.basis.world(cell.bounds.center);
         if(cell.rotor<0 && f.agl_m*surface.normal.y+base.dot(surface.normal)>cell.bounds.half.length()+
                 fixed_dt*body.point_velocity(cell.bounds.center).length())continue;
-        for(const auto& arm:cell.point){
+        for(int k=0;k<8;++k){
             if(section.detached)break;
-            const auto patch=ground_contact(body,surface,a.structure,cell,arm,fixed_dt,reactions,&f);
+            const Vec arm=cell.point[k];
+            const auto patch=ground_contact(body,surface,a.structure,cell,arm,fixed_dt,reactions,&f,k);
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);

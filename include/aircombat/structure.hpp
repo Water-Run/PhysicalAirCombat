@@ -410,6 +410,11 @@ public:
     void wet_section(int id,double submerged,double h);
     bool release_equipment(int id,double kg);
     const MaterialGrid& volume(int id)const{return volumes_.at(id);}
+    // The ground has pressed the barrel flat up to a plane through each cell,
+    // in body axes. Crushed metal does not spring back, so a second landing
+    // meets the flattened belly. Moves the point and returns the travel.
+    double flatten(int id,int cell,Vec& point)const;
+    void press(int id,int cell,Vec normal,double offset);
     double cycle_damage(int id)const;
     double max_strain(int id)const;
     double integrity() const;
@@ -621,6 +626,9 @@ private:
     double sound_=1.;
     std::array<double,part_count> removed_{};
     std::array<MaterialGrid,part_count> volumes_{};
+    struct Flat {std::array<float,3> normal{};float offset=0.f;};
+    std::array<std::array<Flat,MaterialGrid::size>,3> flats_{};
+    std::array<bool,3> pressed_{};
     struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; double held=0.,lag=0.; };
     std::vector<Element> solids_;
     void solid_elements(int id);

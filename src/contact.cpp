@@ -116,7 +116,7 @@ void ShellProfile::bounds(Vec& center,Vec& half)const{
     center=(lo+hi)*.5;half=(hi-lo)*.5;
 }
 
-void SkinCell::fit(int id){
+void SkinCell::enclose(int id){
     Vec lo=point[0],hi=lo;
     for(const auto& p:point){
         lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
@@ -128,6 +128,20 @@ void SkinCell::fit(int id){
     const auto mid=(lo+hi)*.5;
     bounds={mid,{std::max(mid.x-lo.x,hi.x-mid.x),std::max(mid.y-lo.y,hi.y-mid.y),
                  std::max(mid.z-lo.z,hi.z-mid.z)},id};
+}
+
+void SkinCell::flatten(const Structure& structure){
+    const int id=bounds.part;
+    bool moved=false;
+    for(int k=0;k<8;++k)if(stock[k]<MaterialGrid::size){
+        crushed[k]=float(structure.flatten(id,stock[k],point[k]));
+        moved|=crushed[k]>0.f;
+    }
+    if(moved)enclose(id);
+}
+
+void SkinCell::fit(int id){
+    enclose(id);
     // Measure the midsurface on both ends of a taper. Choosing the
     // first edge made pressure depend on the direction of enumeration,
     // and treated one side of a curved fuselage as almost zero thickness.
@@ -162,6 +176,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     const bool tail=id==StabL || id==StabR;
     const bool fin=id==FinL || id==FinR;
     const bool split=fin || (tail && shell.elevator_sweep!=0.);
+    const bool barrel=id<=Tail;
     Vec pin{},axis{};
     if(tail){
         pin=shell.tail_pin;
@@ -262,6 +277,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                 }
                 if(shell.axis!=ShellProfile::Body)cell.chord_bit=1;
                 const bool moving=leaf || (tail && !split);
+                if(barrel)for(int bit=0;bit<8;++bit)cell.stock[bit]=uint8_t(MaterialGrid::at(part,cell.point[bit]));
                 for(int bit=0;bit<8;++bit){
                     const int station=row+((bit>>2)&1);
                     const int key=((j+(bit&1))*(layers+1)+layer+((bit>>1)&1))*2+(station&1);
@@ -273,6 +289,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     cell.point[bit]=posed[key];
                 }
                 cell.fit(id);
+                if(barrel)cell.flatten(structure);
                 layer_number[cells.size()-first]=layer;
                 cells.push_back(cell);
             }
@@ -328,9 +345,12 @@ void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile
             const int i=k/(across*across)+((bit>>axis)&1);
             const int j=k/across%across+((bit>>((axis+1)%3))&1);
             const int l=k%across+((bit>>((axis+2)%3))&1);
-            cell.point[bit]=point(MaterialGrid::point(part,i,j,l));
+            const auto sound=MaterialGrid::point(part,i,j,l);
+            cell.stock[bit]=uint8_t(MaterialGrid::at(part,sound));
+            cell.point[bit]=point(sound);
         }
         cell.fit(Keel);
+        cell.flatten(structure);
     }
 }
 } // namespace

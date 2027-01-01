@@ -187,13 +187,13 @@ void Patch::measure(Vec before,Vec after,Vec normal,Compaction law,double depth,
     friction_heat_j=(slide_j-wear)*(1.-gouging);
 }
 
-Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,Compaction law){
+Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,Compaction law,double crushed){
     const Vec n=floor.normal;
     const Vec r=body.basis.world(local);
     const Vec v=body.point_velocity(local);
     const double gap=(body.pos.alt-floor.elevation)*n.y+n.dot(r);
     const double vn=v.dot(n);
-    Patch patch{local,{},std::max(0.,-vn),std::max(0.,-gap),floor.water};
+    Patch patch{local,{},std::max(0.,-vn),crushed+std::max(0.,-gap),floor.water};
     if(gap+std::min(0.,vn*h)>0.)return patch;
     if(gap>0. && vn<0. && h>0.)patch.fraction=saturate(gap/(-vn*h));
     const double inverse=body.inverse_mass(local,n);
@@ -245,7 +245,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
                 const double stroke=std::max(.001,law.stroke_fraction*depth);
                 const auto capacity=[&](double trial){
                     const double closing=std::max(0.,-vn-.5*change(trial));
-                    const double compression=std::max(0.,-gap)+.5*closing*active;
+                    const double compression=crushed+std::max(0.,-gap)+.5*closing*active;
                     return limit/std::clamp(1.-compression/stroke,solid,1.);
                 };
                 if(j>capacity(j)){
@@ -268,7 +268,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
 }
 
 Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const SkinCell& cell,
-                     Vec local,double h,MountReactions& reactions,FlightState* state){
+                     Vec local,double h,MountReactions& reactions,FlightState* state,int corner){
     const int id=cell.bounds.part;
     if(state && cell.rotor>=0 && !floor.water){
         const auto patch=structure.blade_ground(body,floor,cell,local,h,*state);
@@ -279,7 +279,17 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id,local,body.basis.body(floor.normal));
     if(!pylon(id) || floor.water){
-        const auto patch=strike_floor(body,floor,local,cell.area,cell.depth,h,law);
+        double crushed=0.;
+        if(corner>=0 && !floor.water && cell.stock[corner]<MaterialGrid::size){
+            crushed=cell.crushed[corner];
+            // What lies below the surface now was pressed in on the way here.
+            // Once the voids have closed the rest remains an overlap.
+            const Vec n=body.basis.body(floor.normal);
+            const double rise=(body.pos.alt-floor.elevation)*floor.normal.y,into=-rise-n.dot(local);
+            const double left=law.stroke_fraction*cell.depth-crushed;
+            if(into>0. && left>0.)structure.press(id,cell.stock[corner],n,n.dot(local)+std::min(into,left));
+        }
+        const auto patch=strike_floor(body,floor,local,cell.area,cell.depth,h,law,crushed);
         structure.reaction(id,local,body.basis.body(patch.impulse));
         return patch;
     }

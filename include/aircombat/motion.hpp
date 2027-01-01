@@ -91,7 +91,8 @@ struct SurfaceWork {
 
 // Ground interaction evaluated at a point on the deformed skin. Drag and
 // buoyancy over water use submerged depth rather than an invisible runway.
-Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h,Compaction={});
+// crushed is the travel that an earlier contact has already pressed in.
+Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h,Compaction={},double crushed=0.);
 void airflow(Motion&,Vec local,Vec projected,Vec wind,double rho,double h);
 // Lift of attached airfoils after handover to the free-body integrator.
 // Pressure on broad faces is still handled by airflow, even in a tumble.
@@ -142,10 +143,16 @@ struct SkinCell {
     int8_t rotor=-1,blade=-1,segment=-1;
     uint8_t layers=1; // consecutive thickness slices backed by intact metal
     int8_t store_band=-1; // Tapered load beneath the rail, from nose to tail.
+    // Travel in metres by which the ground has flattened each corner, and the
+    // material cell behind it. area and depth are those of the sound section.
+    std::array<float,8> crushed{};
+    std::array<uint8_t,8> stock{255,255,255,255,255,255,255,255};
     void fit(int id);
+    void enclose(int id); // bounds only
+    void flatten(const Structure&);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;
-Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&,FlightState* state=nullptr);
+Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&,FlightState* state=nullptr,int corner=-1);
 struct FlightSurface {
     int part=-1;
     double fraction=2.;

@@ -228,6 +228,22 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
     return spent+std::max(0.,relative);
 }
 
+double Structure::flatten(int id,int cell,Vec& point)const{
+    if(id>Tail || !pressed_[id])return 0.;
+    const auto& flat=flats_[id][cell];
+    const Vec n{flat.normal[0],flat.normal[1],flat.normal[2]};
+    const double travel=flat.offset-n.dot(point);
+    if(travel<=0. || n.squared()<.5)return 0.;
+    point+=n*travel;
+    return travel;
+}
+
+void Structure::press(int id,int cell,Vec normal,double offset){
+    if(id>Tail)return;
+    pressed_[id]=true;
+    flats_[id][cell]={{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
+}
+
 // Distribute dissipated energy locally. A cell reaching its local work
 // limit becomes a void. Flood from intact fasteners instead of severing the
 // named section at its nominal parent joint.
