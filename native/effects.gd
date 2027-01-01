@@ -346,18 +346,25 @@ static func _plume_shift(point:Array,age:float)->Vector3:
 
 # Visual fit: fuel per metre of mixed exhaust. A stationary jet
 # entrains a significant amount of air even at zero groundspeed.
-static func soot_strength(motor:Array,speed:float)->float:
+static func soot_strength(motor:Array,speed:float,smoky_core:=true)->float:
     if motor.size()<8 or motor[5]<=0. or motor[7]<=0.:return 0.
     var spool:=clampf(float(motor[0]),0.,1.)
     var dry:=1.-smoothstep(.035,.48,float(motor[2]))
     var mixed:=Vector2(speed,.58*(42.+92.*spool)).length()
-    var column:=float(motor[5])/(3600.*mixed)
+    var fuel:=float(motor[5])/3600.
+    var column:=fuel/mixed
     var richness:=smoothstep(.37,.81,spool)
-    return minf(.66,(1.-exp(-column*168.))*richness*dry)
+    # Optical fit only. Use fuel per unit of delivered thrust as a proxy
+    # for incomplete combustion. Do not assign an RD-33 smoke signature
+    # to every dry jet. Older tapes may lack exhaust temperature.
+    var loading:=smoothstep(.014,.038,1000.*fuel/maxf(1.,float(motor[7])))
+    var hot:=smoothstep(150.,460.,motor[11]) if motor.size()>11 else 1.
+    var source:=.62+.38*loading if smoky_core else .035+.19*loading
+    return .45*(1.-exp(-column*96.*source))*richness*dry*hot
 
 static func soot_visibility(age:float,jet_speed:float,speed:float)->float:
     var distance:=speed*age+.19*jet_speed*(1.-exp(-age/.19))
-    return smoothstep(4.,27.,distance)*smoothstep(.015,.16,age)
+    return smoothstep(9.,42.,distance)*smoothstep(.041,.218,age)
 
 func orient_trails(geo:GEO,view:Camera3D)->void:
     ribbons.clear_surfaces()
@@ -736,17 +743,19 @@ func _combustion(subject:RIG,geo:GEO)->void:
     var frame:=RIG.orientation(p.angles)
     var origin:=geo.local(p.position)
     var velocity:=RIG.vec(p.velocity)
-    if subject.mig and int(p.end)==0:
-        # Early RD-33 engines can leave two soot columns at dry power.
-        # Fitted opacity follows measured fuel per metre and N1, fades
-        # with reheating. Hot metal or windmilling alone makes no smoke.
+    if not subject.emitters.is_empty():
+        # Only attached engines with live fuel flow and thrust emit.
+        # A change of airframe status alone cannot ignite or stop a jet.
         var speed:=(velocity-drift).length()
         for jet in subject.emitters:
             var k:int=jet.index
-            if k>=p.motors.size() or subject.broken.has(7+k) or not jet.frame.is_visible_in_tree():continue
-            var motor:Array=p.motors[k]
-            var opacity:=soot_strength(motor,speed)
             var trail:="soot%d-%d"%[p.slot,k]
+            var part:=7+k if k<2 else 14+k
+            if k>=p.motors.size() or subject.broken.has(part) or not jet.frame.is_visible_in_tree():
+                if tracks.has(trail):tracks[trail].stopped=true
+                continue
+            var motor:Array=p.motors[k]
+            var opacity:=soot_strength(motor,speed,subject.mig)
             if opacity<.008:
                 if tracks.has(trail):tracks[trail].stopped=true
                 continue

@@ -20,6 +20,11 @@ func run()->void:
 	var wet:=[1.,1.,1.,1.,0,12600.8,1.,80438.4]
 	check(FX.soot_strength(idle,0.)<.008,"stationary low-power streak")
 	check(FX.soot_strength(dry,145.)>.1,"missing dry-power plume")
+	check(FX.soot_strength(dry,145.)<.24,"too much dry-power soot")
+	check(FX.soot_strength(dry,145.,false)<FX.soot_strength(dry,145.),"identical core emissions")
+	check(FX.soot_visibility(.035,134.,280.)==0.,"dense soot at the nozzle")
+	var cold_gas:=dry+[0.,0.,0.,25.]
+	check(FX.soot_strength(cold_gas,145.)==0.,"cold exhaust emitted soot")
 	check(FX.soot_strength(dry,145.)>FX.soot_strength(dry,281.),"no dilution")
 	check(FX.soot_strength(wet,55.)==0.,"afterburner soot")
 	var windmill:=dry.duplicate()
@@ -37,7 +42,7 @@ func run()->void:
 	fx._sample(trail,[26.,119.,18.],.5,.25,Color.GRAY,3.5,.018,Vector3.BACK*128.,10.)
 	check(fx.tracks.size()==2 and fx.tracks[trail].points.size()==1,"joined separated emissions")
 	# This unit fixture does not open the render scene.
-	for item in [fx.strip_node,fx.hazard,fx.fragments_batch]:
+	for item in [fx.strip_node,fx.hazard,fx.fragments_batch,fx.mist,fx.pressure_sheet]:
 		if not item.get_parent():item.free()
 	fx.free()
 
