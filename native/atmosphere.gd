@@ -53,6 +53,7 @@ var top_height:=4360.
 var base_height:=2010.
 var weather_cover:=.58
 var last_reflection:=-99.
+var last_depth:=0.
 var frame_id:=0
 var maps:Array[SubViewport]=[]
 var integrators:Array[ShaderMaterial]=[]
@@ -389,10 +390,14 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     environment.tonemap_exposure=lerpf(1.48,.917+.058*dusk-.032*high,day)
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
-    var refresh:=absf(time-last_reflection)>1.61 or rewinding
+    # Inside a layer the light depends on how much of it is left above and below,
+    # so there it follows the height, or it would change in leaps.
+    var depth:=clampf((focus.alt-local_base)/maxf(1.,local_top-local_base),0.,1.)
+    var refresh:=absf(time-last_reflection)>1.61 or rewinding or absf(depth-last_depth)>.012
     _city_light(geo,room_use,attenuation,refresh)
     if refresh:
         last_reflection=time
+        last_depth=depth
         sky.set_shader_parameter("sun_dir",sun_dir)
         sky.set_shader_parameter("moon_dir",moon_direction)
         sky.set_shader_parameter("moon_north",positions.moon_north)
