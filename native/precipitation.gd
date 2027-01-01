@@ -23,6 +23,7 @@ var levels:=PackedFloat32Array()
 ## Set by the scene. Heights of the ground and water for the splashes.
 var surface:Callable
 var active:=false
+var eye_rain:=0.
 var had_rain:=false
 
 func _batch(count:int,code:Shader)->MultiMeshInstance3D:
@@ -81,6 +82,7 @@ func _shower(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM)->void:
     var here:=geo.geo(eye.global_position)
     var column:=air.local_column(here[1],here[0],here[2])
     var rate:=float(column.rain)
+    eye_rain=rate
     active=rate>.03
     for node in falling:node.visible=active
     if not active:
@@ -100,7 +102,9 @@ func _shower(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM)->void:
     # Brightness of the sky that a drop gathers.
     var haze:Vector3=air.parameters.get("haze",Vector3.ONE*.5)
     var glow:=haze*1.12+Vector3.ONE*.02
-    var clock:=fposmod(t,256.)
+    # Wrapping time here made all drop sizes jump together every 256 s.
+    # The vertex shader wraps the distance for each fall speed separately.
+    var clock:=t
     for i in falling.size():
         var edge:float=SHELLS[i][0]
         var total:float=float(drops.number)*edge*edge*edge
@@ -247,3 +251,7 @@ func update_weather(frame:Dictionary,geo:GEO,eye:CAMERA,air:ATM,aircraft:Diction
     # Always clear this on the first packet after the last flash, including
     # reverse seeks to a tick with no active discharge.
     air.cloud.set_shader_parameter("discharge",source)
+    # The near rain scatters the same pulse as the cloud deck.
+    if active:
+        for node in falling:
+            node.material_override.set_shader_parameter("flash",strongest)

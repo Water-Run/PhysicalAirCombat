@@ -845,6 +845,86 @@ void systems(Scene& scene){
     require(spill.rms()>0. && spill.metrics.pressure_pulses==0,"cold fuel release exploded");
 }
 
+void local_effects(Scene& scene){
+    auto shower=[&](const char* name,double rate,double lateral,bool inside=false){
+        return render(scene,name,[&](int,Json& packet,Observer& ear){
+            ear.offset={0.,0.,1100.};ear.rain_mm_h=rate;ear.inside=inside;
+            packet["state"]["wind"]={0.,lateral,0.};
+            packet["state"]["windscreen"]={{"caughtKgM2S",0.}};
+        });
+    };
+    const auto light=shower("eye-drizzle",1.,0.);
+    const auto wet=shower("eye-shower",32.,0.);
+    const auto east=shower("eye-east",32.,18.);
+    const auto west=shower("eye-west",32.,-18.);
+    require(shower("eye-clear",0.,0.).peak==0. && light.rms()>0. && wet.rms()>light.rms()
+            && wet.first<block && east.left>east.right && west.right>west.left,
+            "local rain followed a distant aircraft or lost its approach direction");
+    require(shower("eye-inside",32.,0.,true).peak==0.,"outside drops bypassed windscreen catch");
+    auto leak=[&](const char* name,double side,double area,double q,double watts,bool twin=false){
+        return render(scene,name,[&](int,Json& packet,Observer& ear){
+            ear.offset={0.,0.,5.};
+            packet["state"]["qbar"]=q;
+            Json hit={{"id",WingL},{"openedM2",area},{"breach",{side,0.,0.}},
+                      {"vent",{side,0.,0.}},{"burnW",watts},{"burnKgS",watts/jet_fuel_heat_j_kg}};
+            auto& damage=packet["own"]["damage"]=Json::array({hit});
+            if(twin){
+                hit["id"]=WingR;
+                hit["vent"]={-side,0.,0.};
+                damage.push_back(hit);
+            }
+        });
+    };
+    const auto a=leak("breach-left",-7.,.24,17400.,0.);
+    const auto b=leak("breach-right",7.,.24,17400.,0.);
+    require(a.left>a.right && b.right>b.left && leak("breach-still",7.,.24,0.,0.).peak==0.,
+            "torn edge ignored relative flow or breach position");
+    const auto pair=leak("fire-pair",-7.,0.,0.,4.e6,true);
+    const auto centre=leak("fire-centre",0.,0.,0.,8.e6);
+    require(pair.metrics.burning_w==centre.metrics.burning_w && pair.metrics.burning_w==8.e6 &&
+            !pair.same(centre) && pair.rms()<1.4*centre.rms(),"vent separation or heat budget lost");
+    const auto wreck=[&](const char* name,double watts){
+        return render(scene,name,[&](int i,Json& packet,Observer& ear){
+            ear.offset={68.,0.,0.};
+            packet["own"]["end"]=6;
+            packet["wreckage"]=Json::array({{{"id",8},{"owner",0},{"at",position()},
+                {"work",1.e7},{"age",i/60.},{"hotGasKg",.14},{"burnW",watts}},
+                {{"rangeOnly",true},{"owner",0},{"count",7}}});
+        });
+    };
+    const auto hot=wreck("wreck-burning",3.e6);
+    require(wreck("wreck-cooling",0.).peak==0. && hot.metrics.burning_w==3.e6 &&
+            hot.first>=int(.18*sample_rate) && hot.first<int(.25*sample_rate) &&
+            hot.left>hot.right && hot.metrics.pressure_pulses==0,
+            "wreck did not keep its measured fire, path and propagation delay");
+    const auto hit=[&](const char* name,Soil soil){
+        return render(scene,name,[&](int i,Json& packet,Observer&){
+            if(i!=16)return;
+            const auto bed=Subsoil::of(soil);
+            auto e=event("part_impact");
+            e["workJ"]=16000.;
+            e["ground"]={{"shear",bed.shear_mps},{"density",bed.density},{"loose",bed.loose}};
+            e["resonator"]={{"massKg",17.},{"half",{.48,.05,.26}}};
+            packet["events"]=Json::array({e});
+        });
+    };
+    const auto pavement=hit("sheet-pavement",Soil::paved);
+    const auto bog=hit("sheet-marsh",Soil::marsh);
+    require(pavement.metrics.mode_hz==bog.metrics.mode_hz && pavement.slope>bog.slope*1.05,
+            "ground compliance did not filter the metal excitation");
+    for(double release:{0.,2.e6,66.88e6}){
+        const auto burst=render(scene,"expansion-"+std::to_string(int(release)),[&](int i,Json& packet,Observer&){
+            if(i!=16 && i!=17)return;
+            auto e=event("proximity");
+            e["sourceJ"]=release;
+            e["workJ"]=0.;
+            packet["events"]=Json::array({e});
+        });
+        require(burst.metrics.pressure_pulses==(release>0.?1u:0u) && (burst.peak>0.)==(release>0.),
+                "release without deposited work lost or repeated its pressure wave");
+    }
+}
+
 void weather(Scene& scene){
     auto air=[&](const char* name,double q,double rain,double shear){
         return render(scene,name,[&](int,Json& p,Observer& listener){
@@ -882,6 +962,8 @@ void weather(Scene& scene){
         p["lightning"]=Json::array({{{"channel",{position({0.,270.,0.}),position({0.,136.,0.}),position(),position({0.,-70.,0.})}}}});
     },160);
     require(thunder.metrics.thunder_sources==3 && thunder.first>int(.44*sample_rate) && thunder.rms()>0.,"discharge channel timing");
+    require(duration90(thunder)>.5 && thunder.left>thunder.right && thunder.metrics.pressure_pulses==0,
+            "discharge lost its distributed tail or became an instantaneous blast");
 }
 
 void contact_flight(Scene& scene,bool rollout=false,bool high=false,bool fixed=false){
@@ -1020,6 +1102,7 @@ int main(int argc,char** argv){
             return 0;
         }
         if(argc==4 && std::string_view(argv[3])=="--weather"){
+            local_effects(scene);
             weather(scene);
             return 0;
         }
@@ -1059,6 +1142,7 @@ int main(int argc,char** argv){
         runway_pass(scene);
         work_intervals(scene);
         systems(scene);
+        local_effects(scene);
         weather(scene);
         contact_flight(scene);
         if(output.empty())contact_flight(scene,false,false,true);
