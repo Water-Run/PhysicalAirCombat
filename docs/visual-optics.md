@@ -6,16 +6,35 @@
 
 福州上空 720 米，当地 21:18，视线朝东偏北，垂直视场角 48°。保持天气种子和机位不动，先换日期，再单独换云图。用[实飞镜头](../tools/optics_stills.json)检查机身、航灯、机翼遮挡与背景的相互关系。生成图片留在本机的 `build/pictures/optics` 和 `build/captures`。
 
+按[远端运行说明](remote.md)使用专项测试机。实飞和材质检查需要对应机体已烘焙。只有具备图形设备的运行才能实测像素与帧时间。
+
 ```powershell
-godot --path native -s res://tests/scattered_light.gd
-godot --headless --path native -s res://tests/rig_layers.gd
-godot --headless --path native -s res://tests/airspace_weather.gd
-godot --path native -s res://tests/optics_views.gd -- 2 night moonrise@3 moonless@3 moonrise@7 harbour@4 mist@5 moonlit@2 moon
-godot --path native -s res://tests/optics_views.gd -- 2 day noon sunset low@7 top rain shower@1 scale
-$shots = (Resolve-Path tools/optics_stills.json).Path
-godot --path native -s res://tests/flight_stills.gd -- $shots moon optics 1600 2 24
-godot --path native -s res://tests/flight_stills.gd -- $shots rain optics 1600 2 24
+python tools/remote.py godot -- -s res://tests/scattered_light.gd
+python tools/remote.py godot -- -s res://tests/city_glow.gd
+python tools/remote.py godot -- --headless -s res://tests/rig_layers.gd
+python tools/remote.py godot -- --headless -s res://tests/airspace_weather.gd
+python tools/remote.py godot --get build/pictures/optics/night -- -s res://tests/optics_views.gd -- 2 night moonrise@3 moonless@3 moonrise@7 harbour@4 mist@5 moonlit@2 moon
+python tools/remote.py godot --get build/pictures/optics/city -- -s res://tests/optics_views.gd -- 2 city urban ceiling inland offshore coast_cloud ocean_cloud
+python tools/remote.py godot --get build/pictures/optics/day -- -s res://tests/optics_views.gd -- 2 day noon sunset low@7 top rain shower@1 scale
+python tools/remote.py godot --get build/captures/optics/moon -- -s res://tests/flight_stills.gd -- res://../tools/optics_stills.json moon optics 1600 2 24
+python tools/remote.py godot --get build/captures/optics/rain -- -s res://tests/flight_stills.gd -- res://../tools/optics_stills.json rain optics 1600 2 24
 ```
+
+## 城市光污染
+
+地形的 `night.atlas` 用两个通道保存建筑立面与道路的灯源密度。GPU 复用正在显示的地图页和各级缩小纹理。住宅与办公照明采用窗灯已有的时段曲线，路灯取公共照明时段。随散射点升高，用两个不同大小的采样范围近似地面漫射源对该处的贡献。光源强度、配色和时段为拟合，未逐栋测光。
+
+沿相机视线按距离取 4 或 8 段，最远 60 公里，低画质受自身可视距离限制。积分包含地球曲率、气溶胶随高度衰减、雨中向上与返回的透射。近处由场景深度截断。厚云按自身下方的灯图补入云底反照，云顶看到的上行光更少。晴夜也作深度合成，跳过体积云步进。地形只遮挡观察路径，尚未逐条求解每盏灯到散射点的遮挡。降雨散射沿近处雨柱估算。
+
+对照依据是[城乡人工天光研究](https://www.nature.com/articles/srep08409)与[全天空测光的城乡剖面](https://arxiv.org/abs/2202.08258)。观察低云下方变亮的程度要区分市区和郊野。开发提交 `4c20b6f9` 的 Windows 实景如下。取样单位和下方本机对照相同。
+
+| 只改变的条件 | 相同机位与取样范围 | 结果 |
+| --- | --- | --- |
+| 视线转 180° | 25.89°N、119.77°E、800 米，晴夜。近地平线 (460, 360)，360 × 50 | 朝岸 25.15，朝外海 4.14 |
+| 晴夜换阴天 | 福州城区 420 米，天空 (410, 100)，460 × 160 | 晴夜 24.18，低云 77.86 |
+| 只换日期 | 福州城区 720 米，云缘 (560, 226)，190 × 62 | 月夜 85.75，无月对照 33.27 |
+
+合成灯源台架把同一片灯源从东侧移到西侧，两边亮区随之交换。亮侧红通道均值在 0 到 1 范围内约 0.076，深夜约 0.039，升至 9,800 米约 0.0035。只将坐标原点移动 512 米，亮侧变化低于 0.0001。空图、正午和近处不透明遮挡也分别复验。台架检验变化方向，未将相对数值换算成天空亮度等级。
 
 ## 画面从哪里来
 
