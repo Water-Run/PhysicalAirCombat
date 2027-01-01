@@ -562,6 +562,10 @@ private:
         // force while both fade.
         double held=0.,lag=0.;
         Vec grip{},drift{};
+        // Multipliers of the interval before, to tell what the tie had
+        // stretched beyond its force already.
+        double carried=0.;
+        Vec slid{};
         double softening()const{return 1.+plastic*8.+fatigue*3.;}
         double capacity(double fire)const{
             return strength*(1.-.79*fire)*std::max(.13,1.-.68*fatigue-1.16*plastic);

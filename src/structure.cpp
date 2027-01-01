@@ -1503,9 +1503,14 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
             c.grip+=c.shear*per;
             c.lag=c.rest-d.length();
             c.drift=relative-c.tangent*c.tangent.dot(relative);
+            c.accumulated=0.;c.shear={};
         }
         keep_volume(per);
         lag_=1.;
+    }else if(interval_>0. && interval_!=h){
+        // The multipliers are forces times the square of the interval.
+        const double same=h*h/(interval_*interval_);
+        for(auto& c:links_){c.accumulated*=same;c.shear*=same;}
     }
     const bool changed=std::abs(interval_*rate-1.)>1.e-6;
     interval_=h;
@@ -1537,6 +1542,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
             n.pos+=n.velocity*h;
         }
         for(auto& c:links_){
+            c.carried=c.accumulated;c.slid=c.shear;
             c.accumulated=0;c.shear={};c.yielding=false;
             if(!free_body)c.seat={};
         }
@@ -1678,17 +1684,26 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098);
             if(c.yielding){
                 // The solve stopped at the yield load. What the tie moved
-                // beyond the elastic part of that load is permanent.
-                const auto d=nodes_[c.a].pos-nodes_[c.b].pos;
-                const Vec relative=d-(c.set+c.drift);
-                const Vec across=relative-c.tangent*c.tangent.dot(relative);
-                const Vec shift=across+c.shear*(c.transverse*inv_h2*soft);
-                const double change=std::clamp(d.length()-c.rest+c.lag+c.accumulated*c.compliance*inv_h2*soft,
-                                               -.29*c.nominal,.29*c.nominal);
-                c.set+=shift;
-                c.rest=std::clamp(c.rest+change,.37*c.nominal,1.61*c.nominal);
-                // Work of the yield load over this step, as strain at it.
-                c.plastic+=std::hypot(change*compression,shift.length()/std::sqrt(1.4))/c.gauge;
+                // beyond the elastic part of that load is permanent. A few
+                // passes leave a tie longer than its force accounts for, also
+                // while it is elastic. What was left before this interval is
+                // not flow, and metal flows only the way it is pushed.
+                const double give=c.compliance*inv_h2*soft,slide=c.transverse*inv_h2*soft;
+                struct Excess {double along;Vec across;};
+                const auto excess=[&](Vec d,double force,Vec side)->Excess{
+                    const Vec relative=d-(c.set+c.drift);
+                    return {d.length()-c.rest+c.lag+force*give,relative-c.tangent*c.tangent.dot(relative)+side*slide};
+                };
+                const auto before=excess(nodes_[c.a].previous-nodes_[c.b].previous,c.carried,c.slid);
+                const auto after=excess(nodes_[c.a].pos-nodes_[c.b].pos,c.accumulated,c.shear);
+                const double change=std::clamp(after.along-before.along,-.29*c.nominal,.29*c.nominal);
+                const Vec shift=after.across-before.across;
+                if(axial*change+transverse.dot(shift)<0.){
+                    c.set+=shift;
+                    c.rest=std::clamp(c.rest+change,.37*c.nominal,1.61*c.nominal);
+                    // Work of the yield load over this step, as strain at it.
+                    c.plastic+=std::hypot(change*compression,shift.length()/std::sqrt(1.4))/c.gauge;
+                }
                 if(c.plastic>.001)cell.bent=true;
             }
             if(level>3.62 || c.fatigue>=1. ||

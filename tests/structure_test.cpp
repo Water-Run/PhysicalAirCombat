@@ -636,15 +636,15 @@ void exercise(const char* id) {
     const auto& panel=s.part(WingL);
     const Vec impact=panel.center+panel.half;
     // Enough to bend the outer panel: 18 m/s. At 5 m/s the box takes the blow
-    // as a spring. Half a millimetre of set tells the two apart.
-    constexpr double set=.0005;
+    // as a spring. What is left of that swing is the scale for a set.
+    double spring=0;
     {
         auto mild=s;
         mild.hit(WingL,{impact,{0,1,.26},.4});
         for(int k=0;k<164;k++)mild.update(state,sys,flex);
-        double left=0;
-        for(auto d:mild.part(WingL).delta)left=std::max(left,d.length());
-        test(left<set && !mild.broken_links() && mild.plastic_work(WingL)<=0.,"elastic response");
+        for(auto d:mild.part(WingL).delta)spring=std::max(spring,d.length());
+        std::cout<<"left after an elastic blow="<<spring<<'\n';
+        test(spring<.0005 && !mild.broken_links() && mild.plastic_work(WingL)<=0.,"elastic response");
     }
     s.hit(WingL,{impact,{0,1,.26},.75});
     for(int k=0;k<164;k++)s.update(state,sys,flex);
@@ -653,7 +653,7 @@ void exercise(const char* id) {
         test(d.finite(),"non-finite skin");permanent=std::max(permanent,d.length());
     }
     std::cout<<"residual deflection="<<permanent<<" broken="<<s.broken_links()<<'\n';
-    test(permanent>set && permanent<1 && s.plastic_work(WingL)>0. && panel.bent && !panel.detached,"plastic response");
+    test(permanent>5.*spring && permanent<1 && s.plastic_work(WingL)>0. && panel.bent && !panel.detached,"plastic response");
     test(s.effects().aero.roll<1 && s.effects().aero.roll_bias<0,"asymmetric aero coupling");
     s.hit(RootL,{s.part(RootL).center,{.5,-.3,.1},2.});
     test(!s.part(RootL).detached,"exercise bypassed solver");

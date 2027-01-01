@@ -96,6 +96,7 @@ Result run(Terrain& atlas,Case c,bool trace=false){
     const double mass=a.flight.mass_kg;
     r.energy=.5*mass*c.speed*c.speed;
     double start=0.,smooth=0.;
+    std::size_t lost=0;
     std::array<double,HullDesign::bays> bed{},wet{};
     for(int k=0;k<int(c.seconds*w.hz);++k){
         const Vec before=a.velocity();
@@ -131,13 +132,22 @@ Result run(Terrain& atlas,Case c,bool trace=false){
             gone[id]=true;
             char at[24];std::snprintf(at,sizeof at," %d@%.2f",id,t-start);r.off+=at;
         }
-        if(trace && k%(w.hz/5)==0)std::printf("%6.2f s  stick %5.2f v %5.1f climb %6.2f pitch %6.1f roll %6.1f  nz %6.1f  ax %5.2f g  draught %5.2f  carried %.2f  flooded %6.2f m3  keel %.2f nose %.2f tail %.2f  peak %6.0f kPa  health %.3f\n",
+        // Every step of a blow, and of the breaks that follow it.
+        const bool blow=a.flight.nz>8. || a.flight.nz<-5. || r.off.size()!=lost;
+        lost=r.off.size();
+        if(trace && (k%(w.hz/5)==0 || blow))std::printf("%6.3f s  stick %5.2f v %5.1f climb %6.2f pitch %6.1f roll %6.1f  nz %6.1f  ax %5.2f g  draught %5.2f  carried %.2f  flooded %6.2f m3  keel %.2f nose %.2f tail %.2f  peak %6.0f kPa  health %.3f\n",
             t-start,pilot.stick,speed,a.flight.climb_mps,a.flight.pitch_deg,a.flight.roll_deg,a.flight.nz,smooth,-a.flight.agl_m,a.water.displaced*1024./a.flight.mass_kg,
             a.water.flooded,a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail],a.water.peak_pa/1000.,a.structure.integrity());
+        if(trace && blow){
+            const auto& tears=a.structure.hull_tears();
+            std::printf("        mass %.0f off%s tears",a.flight.mass_kg,r.off.c_str());
+            for(int i=0;i<Structure::hull_cuts;++i)if(tears[i]>0.)std::printf(" %d:%.2f",i,tears[i]);
+            std::printf("\n");
+        }
     }
     for(int i=0;i<HullDesign::bays;++i)r.tear[i]=i<Structure::hull_cuts?a.structure.hull_tears()[i]:0.;
     r.end=int(a.end);r.alive=a.alive();r.health=a.structure.integrity();
-    r.afloat=a.water.displaced*1024./a.flight.mass_kg;r.peak=a.water.peak_pa/1000.;r.crush=a.water.crush_work;
+    r.afloat=a.flight.mass_kg>1.?a.water.displaced*1024./a.flight.mass_kg:0.;r.peak=a.water.peak_pa/1000.;r.crush=a.water.crush_work;
     r.fill=std::max({a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail]});
     return r;
 }

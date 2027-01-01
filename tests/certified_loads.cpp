@@ -61,9 +61,13 @@ Result run(Terrain& ground,const std::string& id,Kind kind,double show=-1.,doubl
     World w("data/fdm",ground,m);
     auto& a=w.at(0);a.control=Control::pilot;
     if(kind==landing && pace==1.){
-        // 25.473: the lift equals the weight. Find the speed for it.
+        // 25.473: the lift equals the weight. Find the speed for it. The rear
+        // wheels of a hanging truck may touch already, and they carry no lift.
         w.step();
-        return run(ground,id,kind,show,std::clamp(std::sqrt(1./std::max(.3,a.flight.nz)),.8,1.4));
+        double wheels=0.;
+        for(int i=0;i<type.leg_count;++i)wheels+=a.flight.wheels[i].load_n*tyre_count(type,i);
+        const double lift=a.flight.nz-wheels/(a.flight.mass_kg*gravity);
+        return run(ground,id,kind,show,std::clamp(std::sqrt(1./std::max(.3,lift)),.8,1.4));
     }
     Result r;r.type=id;r.kind=kind;
     InputFrame in;in.source=InputSource::stick;in.touch.throttle=kind==landing?.25:a.initial.starting_power*.84;
