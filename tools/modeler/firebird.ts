@@ -6,7 +6,7 @@ import fleet from "../../data/fleet.json";
 import planforms from "../../data/planforms.json";
 import shell from "../../data/shells/J-10A.json";
 import gear from "../../data/gear/J-10A.json";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
+import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
   station,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottomY,wingBottomY,type PanelRow} from "./bays";
 import {smoothLoft} from "./sections";
@@ -443,7 +443,7 @@ export class Firebird {
           panel.userData.side=side;
           panel.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),
             side*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
-          foil(panel,material,rows,side,{pivot:at,front:start,rear:end,uvScale:4.875,chordUV:true});
+          foil(panel,material,clearEnds(rows),side,{pivot:at,front:start,rear:end,uvScale:4.875,chordUV:true});
         };
         mov("leading edge",0,.114,.115);
         mov(part===inner?"flap":"aileron",wing.hinge+.0014,1.,wing.hinge);

@@ -1,74 +1,122 @@
 {
+ "A340-313": {
+  "fitting": 0,
+  "overlap": 15.78,
+  "bulge": 1.84,
+  "leak": 491.0
+ },
+ "An-22": {
+  "fitting": 0,
+  "overlap": 13.56,
+  "bulge": 8.3,
+  "leak": 233.0
+ },
+ "B-52H": {
+  "fitting": 0,
+  "overlap": 12.62,
+  "bulge": 2.04,
+  "leak": 300.0
+ },
+ "B737-800": {
+  "fitting": 0,
+  "overlap": 31.2,
+  "bulge": 0.0,
+  "leak": 10105.0
+ },
  "F-15C": {
   "fitting": 0,
-  "overlap": 20.36,
-  "bulge": 1.58,
-  "leak": 121.0
+  "overlap": 12.78,
+  "bulge": 0.0,
+  "leak": 104.0
  },
  "F-20": {
   "fitting": 52,
-  "overlap": 15.24,
-  "bulge": 5.88,
-  "leak": 194.0
+  "overlap": 14.58,
+  "bulge": 0.08,
+  "leak": 0.0
  },
  "F-5A": {
-  "fitting": 9,
-  "overlap": 5.06,
-  "bulge": 35.3,
-  "leak": 205.0
+  "fitting": 2,
+  "overlap": 4.8,
+  "bulge": 28.92,
+  "leak": 4.0
  },
  "F-5E": {
-  "fitting": 6,
-  "overlap": 22.8,
-  "bulge": 8.4,
-  "leak": 63.0
+  "fitting": 2,
+  "overlap": 17.44,
+  "bulge": 1.26,
+  "leak": 5.0
  },
  "F-CK-1A": {
   "fitting": 0,
-  "overlap": 10.52,
-  "bulge": 13.8,
+  "overlap": 7.98,
+  "bulge": 6.9,
   "leak": 10.0
+ },
+ "H-6N": {
+  "fitting": 0,
+  "overlap": 5.8,
+  "bulge": 0.0,
+  "leak": 124.0
  },
  "J-10A": {
   "fitting": 0,
-  "overlap": 9.68,
-  "bulge": 8.7,
-  "leak": 103.0
+  "overlap": 8.8,
+  "bulge": 3.0,
+  "leak": 91.0
  },
  "J-12": {
   "fitting": 0,
-  "overlap": 13.9,
-  "bulge": 0.24,
-  "leak": 363.0
+  "overlap": 6.46,
+  "bulge": 0.1,
+  "leak": 59.0
  },
  "J-7G": {
   "fitting": 0,
-  "overlap": 13.2,
+  "overlap": 10.94,
   "bulge": 0.2,
   "leak": 71.0
  },
  "J-8I": {
   "fitting": 47,
-  "overlap": 8.44,
+  "overlap": 8.14,
   "bulge": 0.14,
   "leak": 88.0
  },
+ "Lightning-F6": {
+  "fitting": 0,
+  "overlap": 10.22,
+  "bulge": 1.52,
+  "leak": 41.0
+ },
  "MiG-29A": {
   "fitting": 0,
-  "overlap": 21.62,
-  "bulge": 7.54,
+  "overlap": 20.78,
+  "bulge": 6.78,
   "leak": 123.0
  },
  "Mirage-2000-5": {
   "fitting": 0,
-  "overlap": 16.34,
-  "bulge": 3.26,
+  "overlap": 15.36,
+  "bulge": 0.74,
   "leak": 10.0
  },
  "Su-15TM": {
   "fitting": 0,
-  "overlap": 14.7,
+  "overlap": 14.68,
   "bulge": 12.62,
   "leak": 90.0
+ },
+ "Trident-1E": {
+  "fitting": 0,
+  "overlap": 11.12,
+  "bulge": 0.26,
+  "leak": 143.0
+ },
+ "Tu-154": {
+  "fitting": 0,
+  "overlap": 8.02,
+  "bulge": 0.26,
+  "leak": 74.0
  }
 }

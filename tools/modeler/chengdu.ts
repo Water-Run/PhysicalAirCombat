@@ -7,7 +7,7 @@
 import * as T from "three";
 import {bayBearings,noseAxis,contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingTopY} from "./bays";
 import {strutBay,legFairing,type Plan} from "./skew_bay";
-import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
+import {batch,box,bulb,canvas,texture,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {alongSill,j7Glazing} from "./chengdu_glass";
@@ -541,7 +541,7 @@ export class Chengdu {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
+          foil(g,mat,clearEnds(slice),side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
         if(j===0){

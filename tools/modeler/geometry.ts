@@ -290,6 +290,13 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
   }
   return mesh(p,surface(pos,uv,idx),m);
 }
+/** The ribs of a moving panel, short of its neighbours at both ends. Two end
+ * caps in one plane flicker, and rub as soon as the panel turns. Two gaps of
+ * 0.8 mm side by side stay too narrow to look into the wing. */
+export function clearEnds(ribs:Rib[],gap=.0008):Rib[]{
+  const cut=(a:Rib,b:Rib)=>a.map((v,i)=>lerp(v,b[i],gap/Math.abs(b[0]-a[0]))) as Rib;
+  return [cut(ribs[0],ribs[1]),...ribs.slice(1,-1),cut(ribs.at(-1)!,ribs.at(-2)!)];
+}
 /** A constant chord fraction describes a curved line on a tapered fin.
  * Each station is cut against one straight shaft instead. Keep the cap,
  * antennas and dorsal fillet on the fixed side of the joint. */

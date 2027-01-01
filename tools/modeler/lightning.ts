@@ -2,7 +2,7 @@
 // English Electric Lightning F.6, late grey finish. The lower Avon is
 // forward of the upper Avon, with two independent jet pipes under one fin.
 import * as T from "three";
-import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,
+import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,
         station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {smoothLoft} from "./sections";
 import {glaze} from "./glazing";
@@ -132,7 +132,9 @@ function shoulder(parent:T.Group,p:LightningFinish,index:number){
     for(const [j,[x,y,z]] of arc.entries()){
       const a=Math.atan2(x,y-exit[1]);
       const t=u*(2-u);
-      verts.push(lerp(x,.439*Math.sin(a),t),lerp(y,exit[1]+.439*Math.cos(a),t),lerp(z,7.159,u));
+      // The rim stands 6 mm outside the nozzle bearing. On one circle
+      // the two outlines wove through each other all the way round.
+      verts.push(lerp(x,.4435*Math.sin(a),t),lerp(y,exit[1]+.4435*Math.cos(a),t),lerp(z,7.159,u));
       uv.push(u,j/count);
       if(k){
         const p=k*count+j,q=k*count+(j+1)%count;
@@ -141,7 +143,14 @@ function shoulder(parent:T.Group,p:LightningFinish,index:number){
     }
   }
   mesh(parent,surface(verts,uv,idx),p.exhaust);
-  ring(parent,p.alloy,[0,exit[1],7.159],.438,.007,72);
+  ring(parent,p.alloy,[0,exit[1],7.159],.4505,.007,72);
+  // Each petal is flat and leaves a sickle of up to 15 mm inside that ring.
+  // A plate just ahead of the hinges closes it between two rings of the pipe, 1.5 mm clear of its wall.
+  const plate=(a:number,r:number):V=>[r*Math.sin(a),exit[1]+r*Math.cos(a),7.1455];
+  for(let i=0;i<72;i++){
+    const a=tau*i/72,b=tau*(i+1)/72;
+    quad(parent,p.exhaust,[plate(a,.4385),plate(a,.445),plate(b,.445),plate(b,.4385)]);
+  }
 }
 
 function powerplants(parts:T.Group[],p:LightningFinish){
@@ -324,7 +333,7 @@ export class Lightning {
       start.userData.hinge=hinge;start.userData.side=s;
       const axis=new T.Vector3(last[0]-first[0],s*(last[3]-first[3]),s*(edge(last)-edge(first))).normalize();
       start.userData.axis=axis.toArray();
-      foil(start,coat,moving,s,{...uv,pivot:pin,front:hinge+.0015});
+      foil(start,coat,clearEnds(moving),s,{...uv,pivot:pin,front:hinge+.0015});
       const spar=group(owner,"wing ribs");spar.userData.internals=true;
       for(const q of strip){
         if(q[0]>5.28||(q[0]>1.65&&q[0]<3.81))continue;

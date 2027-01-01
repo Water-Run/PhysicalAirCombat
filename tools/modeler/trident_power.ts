@@ -30,7 +30,8 @@ function compressor(parent:T.Group,p:TridentPaint,index:number,r:number,z:number
 function exhaust(parent:T.Group,p:TridentPaint,z:number,r:number){
   const pipe=group(parent,"jet pipe",[0,0,z]);
   rod(pipe,p.cavity,[0,0,-1.181],[0,0,-.031],r*1.12,r*.89,48,true);
-  rod(pipe,p.alloy,[0,0,-.031],[0,0,0],r*.89,r,48,true);
+  // The pipe ends just inside the casing lip, not on the same circle.
+  rod(pipe,p.alloy,[0,0,-.031],[0,0,-.002],r*.89,r-.0025,48,true);
   disc(pipe,p.dark,[0,0,-1.176],r*1.129,48);
   for(const t of [-.828,-.616,-.485])ring(pipe,p.trim,[0,0,t],r*(.855-t*.215),.013,56);
   rod(pipe,p.steel,[0,0,-1.172],[0,0,-.562],r*.383,r*.062,22);

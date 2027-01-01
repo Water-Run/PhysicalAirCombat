@@ -252,7 +252,20 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const y0=f20?-.567:-.365, y1=f20?-.122:-.152;
     const half=doorLength*.5;
     const front=hz-half;
-    box(lip,p.frame,[side*u,(y0+y1)*.5,(front+bayAft)*.5],[.016,y1-y0,bayAft-front]);
+    // The lower edge follows the skin. A straight edge hung below the
+    // belly where the intake rises away from it.
+    const spans=48,ring=(i:number):V[]=>{
+      const z=lerp(front,bayAft,i/spans),a=side*u-.008,b=side*u+.008;
+      const low=(x:number)=>Math.max(y0,envelope(x,z)+.005);
+      return [[a,low(a),z],[a,y1,z],[b,y1,z],[b,low(b),z]];
+    };
+    for(let i=0;i<spans;i++){
+      const a=ring(i),b=ring(i+1);
+      for(let j=0;j<4;j++){const k=(j+1)%4;quad(lip,p.frame,[a[j],b[j],b[k],a[k]]);}
+    }
+    const nearEnd=ring(0),farEnd=ring(spans);
+    quad(lip,p.frame,[nearEnd[0],nearEnd[1],nearEnd[2],nearEnd[3]]);
+    quad(lip,p.frame,[farEnd[3],farEnd[2],farEnd[1],farEnd[0]]);
     if(f20)tigerFrames(lip,side,envelope,p.frame,p.strut);
     else {
       // Continue both end frames to the outer shoulder. A short
@@ -260,10 +273,10 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
       for(const end of [-1,1]){
         const point=(i:number,k:number):V=>{
           const x=side*lerp(.268,Math.abs(hx)-.008,i/54);
-          const z=end<0?front+.021:bayAft-.011;
+          const z=end<0?front+.0115:bayAft-.006;
           if(k===0)return [x,-.171,z];
-          if(k===1)return [x,envelope(x,end<0?front+.038:bayAft-.024)+.002,z];
-          return [x,envelope(x,z+end*.015)+.001,z+end*.015];
+          if(k===1)return [x,envelope(x,z-end*.005)+.002,z];
+          return [x,envelope(x,z+end*.008)+.001,z+end*.008];
         };
         for(let i=0;i<54;i++)for(const j of [0,1]){
           const [a,b]=side===end?[i,i+1]:[i+1,i];
@@ -293,18 +306,18 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // This lets the inner leaf turn inward clear of the rotating tyre.
     const xB=lx+side*dir*entry.width;
     const seam=compact?.016:mig?.010:.003,meeting=eagle?.002:.006;
-    const endGap=compact?.038:mig?.012:.003;
+    const endGap=compact?.016:mig?.012:.003;
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*meeting,
-                 lz-entry.length*.5+endGap,freedomMain?bayAft-.015:lz+entry.length*.5-endGap,
+                 lz-entry.length*.5+endGap,freedomMain?bayAft-.010:lz+entry.length*.5-endGap,
                  envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
     if(f20&&!nose)tigerSeal(leaf,[lx,ly,lz],side,envelope,p.strut,"inner");
     if(freedomMain){
       const flange=group(leaf,"meeting strip",[-lx,-ly,-lz]);
       for(let j=0;j<32;j++){
         const edge=(k:number,upper:boolean):V=>{
-          const z=lerp(lz-entry.length*.5+.043,bayAft-.03,k/32);
+          const z=lerp(lz-entry.length*.5+.022,bayAft-.016,k/32);
           const x=upper?1.043:.993;
-          return [side*x,envelope(x,z)+(upper?.047:.008),z];
+          return [side*x,envelope(x,z)+(upper?.047:.0155),z];
         };
         quad(flange,p.strut,[edge(j,false),edge(j,true),edge(j+1,true),edge(j+1,false)]);
       }
@@ -344,12 +357,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
   const leading=f20&&!nose?wellFront:undefined;
   const gap=f20&&!nose?.008:compact&&!nose?.015:.006;
-  const endGap=nose?(freedom?.008:f20?.006:.004):compact?.036:mig?.012:.003;
+  const endGap=nose?(freedom?.008:f20?.006:.004):freedom?.016:compact?.036:mig?.012:.003;
   const cut=nose&&freedom?.046:0.;
   // Leave 9 mm between the Eagle's meeting edges when stowed.
   const freeEdge=eagle&&!nose?.003:mig&&!nose?.039:compact&&!nose?.018:.007;
   contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-freeEdge),
-               pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:freedomMain?bayAft-.018:pz+doorLength*.5-endGap,
+               pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:freedomMain?bayAft-.010:pz+doorLength*.5-endGap,
                envelope,.016,32,40,leading);
   if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");
   return s=>{

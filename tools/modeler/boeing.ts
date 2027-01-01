@@ -8,7 +8,7 @@ import * as T from "three";
 import {fitElevators} from "./liner_parts";
 import {wiper} from "./wipers";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
-import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
+import {batch,box,bulb,clamp,color,disc,foil,clearEnds,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints,wingletPaint,nacellePaint} from "./livery";
 import {equipment} from "./aircraft";
@@ -716,7 +716,7 @@ export class Boeing {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          const sheet=foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
+          const sheet=foil(g,mat,clearEnds(slice),side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
           if(!j&&label==="flap"){
             const [lo,hi]=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
             openWell(sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],

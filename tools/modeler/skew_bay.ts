@@ -50,6 +50,8 @@ export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],pai
   const span=thickness(skin),box=bounds(plan,-.6,.6);
   wingBayRoof(parent,skin,box,paint);
   const lining=group(parent,"bay lining"),inside=sides(plan);
+  // The walls reach down to the skin. A slot of a few millimetres there let
+  // the wing tank show from behind.
   for(const i of walled){
     const a=plan[i],b=plan[(i+1)%plan.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.04);
     const row=Array.from({length:n+1},(_,k)=>{
@@ -62,7 +64,7 @@ export function lineBay(parent:T.Group,skin:T.Mesh,plan:Plan,walled:number[],pai
     for(let k=0;k<n;k++){
       const p=row[k],q=row[k+1];
       if(!p.h||!q.h)continue;
-      const f:[V,V,V,V]=[[p.x,p.h[0]+.005,p.z],[q.x,q.h[0]+.005,q.z],[q.x,q.h[1]-.004,q.z],[p.x,p.h[1]-.004,p.z]];
+      const f:[V,V,V,V]=[[p.x,p.h[0]+.0015,p.z],[q.x,q.h[0]+.0015,q.z],[q.x,q.h[1]-.004,q.z],[p.x,p.h[1]-.004,p.z]];
       if((q.z-p.z)*p.gx-(q.x-p.x)*p.gz<0)f.reverse();
       quad(lining,paint,f);
     }

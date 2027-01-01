@@ -45,8 +45,8 @@ export function tigerFrames(parent:T.Group,side:number,skin:Height,wall:Paint,fi
     ...Array.from({length:50},(_,k)=>lerp(1.157,1.978,(k+1)/50))];
   for(const fore of [true,false]){
     const flange=(x:number):V=>{
-      const leading=lerp(.117,wellFront(x),smooth((x-1.135)/.022));
-      const trailing=lerp(1.139,wellBack,smooth((x-1.135)/.022));
+      const leading=lerp(.095,wellFront(x),smooth((x-1.135)/.022));
+      const trailing=lerp(1.161,wellBack,smooth((x-1.135)/.022));
       const z=fore?leading-.005:trailing+.005;
       return [side*x,skin(side*x,z),z];
     };

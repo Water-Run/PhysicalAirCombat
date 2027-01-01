@@ -388,7 +388,7 @@ export function wingBayWalls(parent:T.Group,skin:T.Mesh,cut:Cut,paint:T.Material
       const y=v.getY(j)+s*(v.getY(j+1)-v.getY(j))+t*(v.getY(j+2)-v.getY(j));
       low=Math.min(low,y);high=Math.max(high,y);
     }
-    return high-low>.02?[low+.006,high-.004]:null;
+    return high-low>.02?[low+.0015,high-.004]:null;
   };
   const wall=group(parent,"bay lining");
   const inboard=left?hi[0]:lo[0],outboard=left?lo[0]-out:hi[0]+out;
@@ -563,5 +563,18 @@ export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening
   for(let side=0;side<4;side++)for(let j=0;j<steps[side];j++){
     const a=side+j/steps[side],b=side+(j+1)/steps[side]-1.e-9;
     quad(well,p.frame,[ring(a,false),ring(b,false),ring(b,true),ring(a,true)]);
+  }
+  // A compression seal all round the rim. The closed doors rest under it, so
+  // the gap at their edge ends on rubber and not in the open bay.
+  const seal=group(parent,"door seal",[0,bottom,centre]);
+  const press=(t:number):V=>{
+    const side=Math.floor(t)%4,f=t-Math.floor(t);
+    const [u,v]=[[f,0],[1,f],[1-f,1],[0,1-f]][side];
+    const x=lerp(lo[0]+.012,hi[0]-.012,u),z=lerp(lo[2]+.012,hi[2]-.012,v);
+    return [x,skin(x,z)-bottom+.023,z-centre];
+  };
+  for(let side=0;side<4;side++)for(let j=0;j<steps[side];j++){
+    const a=side+j/steps[side],b=side+(j+1)/steps[side]-1.e-9;
+    quad(seal,p.black,[ring(a,false),ring(b,false),press(b),press(a)]);
   }
 }

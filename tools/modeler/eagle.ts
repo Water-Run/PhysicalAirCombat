@@ -2,7 +2,7 @@
 // Original single-seat Eagle exterior. Stations in metres, right/up/aft.
 // Station choices and registration to the simulation are in docs/geometry.md.
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,type Paint,
+import {batch,box,bulb,clamp,clearEnds,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,type Paint,
         sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
@@ -24,12 +24,12 @@ const labels=["keel","forward body","aft deck","left wing box","right wing box",
 
 // The top lip leads the lower lip. Continue the slope through the inner
 // wall so that the view through the inlet reaches the compressor.
-function slopingIntake(m:T.Mesh){
+function slopingIntake(m:T.Mesh,end=-2.89){
   const p=m.geometry.getAttribute("position");
   for(let i=0;i<p.count;++i){
     const z=p.getZ(i);
     const lower=clamp((.726-p.getY(i))/1.352);
-    p.setZ(i,z+shape.cowl.lipSweep*lower*clamp((-2.89-z)/2.615));
+    p.setZ(i,z+shape.cowl.lipSweep*lower*clamp((end-z)/(end+5.505)));
   }
   m.geometry.computeVertexNormals();
 }
@@ -266,9 +266,17 @@ export class Eagle {
     const joint=station(rows,hinge[2]);
     const sleeve=(z:number,scale:number):Station=>[z,joint[1]*scale,lerp(.18,joint[2],scale),
         lerp(.18,joint[3],scale),joint[4],joint[5]];
-    loft(m,p.steel,[sleeve(-3.81,.951),sleeve(-3.603,.972),sleeve(-3.58,1.)],56);
+    // The fixed rub strip under the collar follows the collar's own swept
+    // outline. Cut from the joint section alone it stood proud of the chin.
+    const strip=(z:number,scale:number):Station=>{
+      const r=station(rows,z);
+      return [z,r[1]*scale,lerp(.18,r[2],scale),lerp(.18,r[3],scale),r[4],r[5]];
+    };
+    slopingIntake(loft(m,p.steel,[strip(-3.81,.951),strip(-3.603,.972),strip(-3.58,1.)],56),hinge[2]);
     const hood=loft(moving,p.intake,rows.slice(0,seam+1),56,undefined,undefined,[z0,z1]);
-    slopingIntake(hood);
+    // The collar ends square at its bearing. A swept rear edge ran half a
+    // metre over the fixed skin in the very same surface.
+    slopingIntake(hood,hinge[2]);
     loft(moving,p.steel,[sleeve(-3.581,1.001),sleeve(-3.574,.951)],56);
     this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
     for(const [a,b,from,to] of mainWell)openWell(skin,handed(s,[a,-1.,from],[b,-.104,to]),true);
@@ -283,7 +291,7 @@ export class Eagle {
     loft(channel,p.darkMetal,smoothLoft(inlet.slice(4),3).reverse(),56);
     // A flared transition overlaps both travel extremes. Without the
     // lower return the open lip can expose the forward gear-bay wall.
-    loft(channel,p.darkMetal,[lip(1.779,.953),lip(2.058,.879),lip(2.16,.778)].reverse(),56);
+    loft(channel,p.darkMetal,[lip(1.803,.953),lip(2.058,.879),lip(2.16,.778)].reverse(),56);
     const fan=group(channel,"front fan",[s*1.08,.017,z0+2.817]);
     fan.userData.engine=i;
     disc(channel,p.cavity,[s*1.08,.017,z0+2.859],.362,40).rotation.y=Math.PI;
@@ -327,9 +335,12 @@ export class Eagle {
       [3.239,.401,-.189,.384,s*1.343,.547],
       [4.18,.419,-.226,.344,s*1.368,.55],
       [5.138,.346,-.183,.286,s*1.481,.609],
-      [5.728,.273,-.127,.251,s*1.553,.59],
-      [6.164,.221,-.093,.236,s*1.611,.586],
-      [6.506,.201,-.069,.229,s*1.629,.524],
+      // Aft of the last nacelle ring the inner edge clears the petals and
+      // their actuators. The outer edge keeps its line.
+      [5.56,.231,-.146,.262,s*1.596,.594],
+      [5.728,.198,-.127,.251,s*1.628,.59],
+      [6.164,.201,-.093,.236,s*1.631,.586],
+      [6.506,.196,-.069,.229,s*1.634,.524],
       [6.818,.166,-.033,.216,s*1.657,.633],
       [7.058,.129,.014,.211,s*1.675,.744],
       [7.209,.058,.114,.196,s*1.694,.876],
@@ -342,7 +353,9 @@ export class Eagle {
     const tail=profile.at(-2)!;
     const nozzle:V=[tail[4]!, (tail[2]+tail[3])*.5,5.531];
     const band:Station[]=[profile.at(-4)!,profile.at(-3)!,tail,[5.711,.592,nozzle[1]-.592,nozzle[1]+.592,nozzle[0]]];
-    loft(m,p.heat,band.slice(-2),64);
+    // The same steps as the nacelle skin. With any other count the two
+    // outlines weave through each other along the joint.
+    loft(m,p.heat,band.slice(-2),56);
     for(let j=0;j<11;j++){
       const z=4.529+.098*j;
       const [q,w,l,h,x]=station(profile,z);
@@ -366,7 +379,7 @@ export class Eagle {
       if(stop<=0)throw new Error("Eagle trailing-edge hinge has no end rib");
       const blade=strip.slice(0,stop+1);
       hinge.userData.axis=new T.Vector3(...at(blade.at(-1)!,plan.hinge)).sub(hinge.position).normalize().toArray();
-      foil(hinge,mat,blade,s,{front:plan.hinge+.001,rear:1.,pivot:at(first,plan.hinge),uvScale:span});
+      foil(hinge,mat,clearEnds(blade),s,{front:plan.hinge+.001,rear:1.,pivot:at(first,plan.hinge),uvScale:span});
       if(j)foil(owner,mat,strip.slice(stop),s,{front:plan.hinge,rear:1.,uvScale:span});
       for(let m=0;m<blade.length-1;++m){
         const q=at(blade[m],plan.hinge);
@@ -374,9 +387,16 @@ export class Eagle {
       }
       const spars=group(owner,"airframe frames");
       spars.userData.internals=true;
+      const inside=end[0]-.06;
       for(let k=0;k<strip.length-1;k++){
         const a=strip[k],b=strip[k+1];
-        for(const f of [.225,.625])rod(spars,p.frame,at(a,f),at(b,f),a[4]*.11,b[4]*.11,8);
+        // The spars stop at the closing rib, inside the tip skin.
+        if(a[0]>=inside)break;
+        const reach=Math.min(1,(inside-a[0])/(b[0]-a[0]));
+        for(const f of [.225,.625]){
+          const from=at(a,f),to=at(b,f);
+          rod(spars,p.frame,from,from.map((v,q)=>lerp(v,to[q],reach)) as V,a[4]*.11,lerp(a[4],b[4],reach)*.11,8);
+        }
         rod(spars,p.steel,at(a,.165),at(a,.738),a[4]*.084,a[4]*.066,8);
       }
     }

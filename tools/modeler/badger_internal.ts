@@ -71,7 +71,7 @@ export function badgerPower(parts:T.Group[],p:BadgerPaint){
     fan(mouth,p,index,-4.45,.716,34);
     machine(body,p,index);
     const pipe=group(body,"jet pipe",[0,-.1075,0]);
-    const stations:Station[]=[[5.258,.652,-.6535,.6535],[5.203,.609,-.608,.608],
+    const stations:Station[]=[[5.256,.6495,-.651,.651],[5.203,.609,-.608,.608],
       [4.594,.617,-.616,.616],[3.628,.581,-.58,.58],[2.791,.567,-.567,.567]];
     loft(pipe,p.trim,stations.slice(0,2),68);
     loft(pipe,p.cavity,stations.slice(1),68);

@@ -17,7 +17,7 @@ export function crownProfile(profile:Station[]){
 }
 
 export function crownGlazing(parent:T.Group,frame:T.Group,profile:ReturnType<typeof crownProfile>,
-                             clear:Paint,rim:Paint,steel:Paint){
+                             clear:Paint,rim:Paint,steel:Paint,railStart=-Infinity){
   const {glass,joint,hinge,hood,slice}=profile;
   const nose=slice(glass[0][0],joint-.016);
   const black=color("#222629",.84,.093);
@@ -98,9 +98,16 @@ export function crownGlazing(parent:T.Group,frame:T.Group,profile:ReturnType<typ
       const p=point(r,side*halfAngle);
       return [p[0]+side*x,p[1]+y,p[2]];
     };
-    const track=glass.map(([z,w,y]):V=>[side*w,y-.011,z]);
+    // A rail that starts under the nose skin begins where it comes clear.
+    const track=glass.filter(r=>r[0]>=railStart).map(([z,w,y]):V=>[side*w,y-.011,z]);
     line(parent,rim,track,.021,9,1);
-    line(parent,black,track.map(([x,y,z]):V=>[x+side*.014,y+.008,z]),.008,7,1);
+    // Offset the gasket square to the rail. Straight sideways, it sank
+    // into the rail where that swings in towards the nose.
+    line(parent,black,track.map(([x,y,z],i):V=>{
+      const a=track[Math.max(0,i-1)],b=track[Math.min(track.length-1,i+1)];
+      const dx=b[0]-a[0],dz=b[2]-a[2],n=.014/Math.hypot(dx,dz);
+      return [x+side*dz*n,y+.008,z-side*dx*n];
+    }),.008,7,1);
     // The lower flange is a return on the inside of the fixed sill.
     // Leave running clearance on the outside and overlap the moving
     // skirt in side view, including at the highest part of the crown.

@@ -40,6 +40,7 @@ from skin import BAKE, ROOT, gather
 MOTION = ROOT / "build/pictures/motion"
 LIMITS = ROOT / "data/skin-limits.json"
 CELL, SHALLOW, VIEWS, STEP = .02, 20., 96, .01
+SEAM = 2e-5  # m, corners closer than this are one corner
 SLACK = {"fitting": 0, "overlap": .06, "bulge": .06, "leak": 4.}
 
 
@@ -59,6 +60,7 @@ class Closed:
     def __init__(self, key):
         doc = json.loads((BAKE / f"{key}.json").read_text("utf8"))
         self.nodes = nodes = doc["nodes"]
+        self.materials = doc["materials"]
         frames, xyz, _, _ = gather(doc, (BAKE / f"{key}.bin").read_bytes())
         self.xyz = xyz = np.asarray(xyz, np.float64).copy()
         pose = closed_pose(key)
@@ -121,6 +123,38 @@ class Closed:
             return np.empty((0, 3)), np.empty(0, int), np.empty(0, int)
         return np.concatenate(points), np.concatenate(left), np.concatenate(right)
 
+    def sewn(self, points, left, right):
+        """Contacts where two meshes only meet along a seam they share.
+
+        Two sheets sewn vertex to vertex touch at every seam edge, and rounding
+        decides which of those touches a ray finds. They count as sewn when the
+        point lies on a shared corner, or on a shared edge with the two faces
+        on either side of it. A face folded back over the other still counts."""
+        out = np.zeros(len(points), bool)
+        if not len(points):
+            return out
+        a, b = self.xyz[self.faces[left]], self.xyz[self.faces[right]]
+        same = np.linalg.norm(a[:, :, None] - b[:, None], axis=3) < SEAM
+        near = np.linalg.norm(a - points[:, None], axis=2) < 10. * SEAM
+        out |= (same.any(2) & near).any(1)
+        # A ray that grazes a face can also report it from a millimetre beside it.
+        beside = np.zeros(len(points))
+        for k in range(3):
+            side = np.cross(b[:, (k + 1) % 3] - b[:, k], self.normal[right])
+            side /= np.maximum(1e-12, np.linalg.norm(side, axis=1))[:, None]
+            turn = np.sign(((b[:, (k + 2) % 3] - b[:, k]) * side).sum(1))
+            beside = np.maximum(beside, -turn * ((points - b[:, k]) * side).sum(1))
+        out |= same.any((1, 2)) & (beside > 10. * SEAM)
+        for i in np.flatnonzero((same.sum((1, 2)) == 2) & ~out):
+            m, n = np.nonzero(same[i])
+            p, along = a[i][m[0]], a[i][m[1]] - a[i][m[0]]
+            along /= max(1e-12, np.linalg.norm(along))
+            def off(v):
+                return (v - p) - ((v - p) @ along) * along
+            if np.linalg.norm(off(points[i])) < 10. * SEAM:
+                out[i] = off(a[i][3 - m.sum()]) @ off(b[i][3 - n.sum()]) < 0.
+        return out
+
     def exposed(self, points):
         """Whether at least three directions of the sphere leave the airframe."""
         count = np.zeros(len(points), int)
@@ -136,8 +170,8 @@ class Closed:
         cells = collections.defaultdict(set)
         for p, a, b in zip(np.floor(points / CELL).astype(int), self.owner[left], self.owner[right]):
             cells[min(a, b), max(a, b)].add(tuple(p))
-        return sorted(((len(c), pair, np.mean(list(c), axis=0) * CELL + CELL / 2) for pair, c in cells.items()),
-                      key=lambda row: -row[0])
+        return sorted(((len(c), pair, np.mean(list(c), axis=0) * CELL + CELL / 2, np.ptp(list(c), axis=0) * CELL + CELL)
+                       for pair, c in cells.items()), key=lambda row: -row[0])
 
     def fittings(self):
         groups = collections.defaultdict(list)
@@ -162,6 +196,8 @@ class Closed:
     def overlaps(self):
         faces = self.pick([i for i, kind in self.kind.items() if kind == "skin"])
         p, a, b = self.crossings(faces)
+        apart = ~self.sewn(p, a, b)
+        p, a, b = p[apart], a[apart], b[apart]
         if not len(p):
             return []
         flat = np.abs((self.normal[a] * self.normal[b]).sum(1)) > math.cos(math.radians(SHALLOW))
@@ -179,6 +215,8 @@ class Closed:
         inside = {i for i, kind in self.kind.items() if inner(i, kind)}
         skin = {i for i, kind in self.kind.items() if kind == "skin"}
         p, a, b = self.crossings(self.pick(inside | skin))
+        apart = ~self.sewn(p, a, b)
+        p, a, b = p[apart], a[apart], b[apart]
         if not len(p):
             return []
         mixed = np.isin(self.owner[a], list(inside)) != np.isin(self.owner[b], list(inside))
@@ -223,7 +261,8 @@ class Closed:
 
     def name(self, node):
         names = [n for n in ancestor_names(self.nodes, node) if n]
-        return " < ".join(names[:3]) + f" #{node}"
+        paint = self.materials[self.nodes[node]["mat"]].get("label") if "mat" in self.nodes[node] else ""
+        return " < ".join(names[:3]) + f" #{node}" + (f" ({paint})" if paint else "")
 
 
 def survey(key, listing):
@@ -235,8 +274,8 @@ def survey(key, listing):
               "leak": round(max((row[0] for row in leak), default=0.), 1)}
     print(key, *(f"{name} {value}" for name, value in result.items()), flush=True)
     for title, rows in (("fitting", fitting), ("overlap", overlap), ("bulge", bulge)):
-        for n, (a, b), at in rows[:listing]:
-            print(f"  {title} {n:4d} {np.round(at, 2).tolist()}  {shut.name(a)}  |  {shut.name(b)}")
+        for n, (a, b), at, size in rows[:listing]:
+            print(f"  {title} {n:4d} {np.round(at, 2).tolist()} over {np.round(size, 2).tolist()}  {shut.name(a)}  |  {shut.name(b)}")
     for area, node, ray, at in leak[:listing]:
         print(f"  leak {area:7.1f} {np.round(at, 2).tolist()} looking {np.round(ray, 2).tolist()}  {shut.name(node)}")
     return result

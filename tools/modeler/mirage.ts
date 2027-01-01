@@ -3,7 +3,7 @@
 // Both lower wing bays cross the chine. The diagonal intake strakes are fixed,
 // and all pitch control belongs to the two trailing surfaces on each wing.
 import * as T from "three";
-import {batch,box,bulb,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,surface,
+import {batch,box,bulb,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,surface,
         station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {smoothLoft} from "./sections";
 import {openWell,handed,wingBottomY,stationBottomY} from "./bays";
@@ -63,14 +63,22 @@ function powerplant(parts:T.Group[],p:MirageFinish){
   const engine=profile.engines[0],fit=shell.engineCases[0],y=engine.point[2];
   axialCore(parts[7],p,0,0,y,fit,true);
   const at=group(parts[2],"jet pipe support",[0,y,0]);
-  const frame:Station[]=[[5.492,.589,-.558,.558],[5.633,.578,-.541,.544],
-    [5.673,.559,-.53,.53],[5.711,.526,-.52,.523]];
+  // The ring starts inside the last skin section and comes out behind it. An
+  // oval of its own used to stand proud of the skin on both lower sides.
+  // Its front edge meets the skin, or the fuselage is open to the rear.
+  const edge=hull.at(-1)![0];
+  const inset=(z:number,d:number):Station=>{
+    const [,w,lo,hi]=station(hull,Math.min(z,edge));
+    return [z,w-d,lo+d-y,hi-d-y];
+  };
+  const frame:Station[]=[inset(edge-.055,.001),inset(edge-.045,.011),inset(edge+.004,.011),
+    [5.673,.556,-.521,.53],[5.711,.526,-.513,.523]];
   loft(at,p.petal,frame,76);
-  for(const q of frame.slice(1))hoop(at,p.wall,q,.007,-Math.PI,Math.PI,64);
+  for(const q of frame.slice(2))hoop(at,p.wall,q,.007,-Math.PI,Math.PI,64);
   for(let i=0;i<36;i++){
     const a=tau*i/36;
-    rod(at,p.silver,[.579*Math.sin(a),.538*Math.cos(a),5.589],
-      [.548*Math.sin(a),.527*Math.cos(a),5.683],.0041,.0046,7);
+    rod(at,p.silver,[.564*Math.sin(a),.005+.525*Math.cos(a),5.653],
+      [.548*Math.sin(a),.005+.52*Math.cos(a),5.686],.0041,.0046,7);
   }
   jetPipe(parts[7],p,0,[0,y,engine.point[0]],.521,(engine.point[0]-5.709)/.82,21);
 }
@@ -292,7 +300,7 @@ export class Mirage{
         const g=group(owner,label,at);
         g.userData.hinge=hinge;g.userData.side=s;
         g.userData.axis=new T.Vector3(b[0]-a[0],s*(b[3]-a[3]),s*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
-        foil(g,paint,list,s,{...uv,front:start,rear:end,pivot:at});
+        foil(g,paint,clearEnds(list),s,{...uv,front:start,rear:end,pivot:at});
       };
       move("leading edge",inside?rows.slice(2):rows,0,.114,.115);
       move(inside?"flap":"aileron",inside?rows.slice(1):rows.slice(0,-1),h+.0013,1.,h);

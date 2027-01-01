@@ -51,7 +51,9 @@ function burner(parent:T.Group,p:TupolevPaint,id:number,start:number,finish:numb
 function turbine(parent:T.Group,p:TupolevPaint,z:number,r:number){
   const pipe=group(parent,"jet pipe",[0,0,z]);
   rod(pipe,p.cavity,[0,0,-1.834],[0,0,-.044],1.03*r,.936*r,60,true);
-  rod(pipe,p.steel,[0,0,-.044],[0,0,0],.936*r,r,60,true);
+  // The pipe ends just inside the casing lip. Two outlines of unlike steps
+  // on one circle weave through each other.
+  rod(pipe,p.steel,[0,0,-.044],[0,0,-.002],.936*r,r-.0025,60,true);
   disc(pipe,p.dark,[0,0,-1.831],1.045*r,60);
   for(const q of [-1.263,-.864,-.411])ring(pipe,p.trim,[0,0,q],r*(.91-q*.056),.011,56);
   rod(pipe,p.trim,[0,0,-1.787],[0,0,-.821],r*.413,r*.07,24);
@@ -105,6 +107,11 @@ export function tupolevPower(parts:T.Group[],p:TupolevPaint){
   rotor(engine,p,2,.638,-4.862,32);
   burner(engine,p,2,-4.86,-1.868,.626);
   turbine(engine,p,0,.581);
-  loft(rear,p.midnight,[[17.129,.892,-.875,.928],[17.713,.841,-.81,.878],[18.174,.747,-.731,.749],
-    [18.613,.638,-.626,.648],[18.791,.581,-.568,.594]],48);
+  // The dark end cone is a sleeve 4 mm outside the tail skin, on the same
+  // stations and steps. An outline of its own wove in and out of the skin.
+  const skin=smoothLoft(shape.barrel as Station[],4).filter(r=>r[0]>=17.5);
+  loft(rear,p.midnight,skin.map(([a,w,lo,hi,c,k],j)=>{
+    const d=j?.004:.0005;
+    return [a,w+d,lo-d,hi+d,c,k] as Station;
+  }),80);
 }

@@ -4,7 +4,7 @@
 // from the project mass reference, right / up / aft. No Tiger II meshes.
 import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
-import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
+import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
@@ -37,10 +37,34 @@ const fuselage:Station[]=[
   [.209,.452,-.393,.555],[1.015,.489,-.403,.482],[2.055,.556,-.428,.405],
   [2.684,.604,-.422,.362,0,.92],[3.331,.638,-.394,.322,0,.86],
   [4.206,.621,-.372,.276,0,.786],[4.997,.59,-.349,.223,0,.831],
-  [5.318,.573,-.324,.216,0,.734],[5.48,.556,-.311,.208,0,.742],
-  [5.579,.508,-.296,.152,0,.778]
+  // The barrel stops inside the engine cases, ahead of the hot collars.
+  // boatTail() carries on through the valley between the two pipes.
+  [5.318,.566,-.324,.216,0,.78],[5.37,.5,-.322,.213,0,.84]
 ];
-const limits:[number,number]=[fuselage[0][0],fuselage.at(-1)![0]];
+const limits:[number,number]=[fuselage[0][0],5.579];
+// The closed tail of the barrel. Its sides are hollowed to follow the two
+// round exhausts, whose axes are at x .311, y -.057, and it ends in a
+// vertical edge. Fitted to the gap between the nozzles.
+function boatTail(parent:T.Group,skin:T.Material,hot:T.Material){
+  const rows:[Station,number][]=[[fuselage.at(-1)!,.2845],[[5.44,.47,-.317,.208,0,.84],.2845],
+    [[5.5,.44,-.306,.186,0,.84],.2855],[[5.56,.4,-.289,.15,0,.86],.288],[[5.6,.34,-.268,.112,0,.9],.291],
+    [[5.63,.3,-.24,.07,0,.9],1]];
+  const steps=80,rings=rows.map(([row,round])=>Array.from({length:steps+1},(_,i):V=>{
+    const [x,y,z]=sectionPoint(row,lerp(-Math.PI,Math.PI,i/steps));
+    const reach=Math.max(0,.311-Math.sqrt(Math.max(0,round**2-(y+.057)**2)));
+    return [Math.sign(x)*Math.min(Math.abs(x),reach),y,z];
+  }));
+  for(const [from,to,paint] of [[0,3,skin],[3,5,hot]] as [number,number,T.Material][]){
+    const xyz:number[]=[],uv:number[]=[],tri:number[]=[];
+    for(let k=from;k<=to;k++)for(let i=0;i<=steps;i++){
+      xyz.push(...rings[k][i]);uv.push((rings[k][i][2]-limits[0])/(limits[1]-limits[0]),1-i/steps);
+      if(k===from||!i)continue;
+      const c=(k-from)*(steps+1)+i,b=c-steps-1;
+      tri.push(b-1,c-1,c,b-1,c,b);
+    }
+    mesh(parent,surface(xyz,uv,tri),paint);
+  }
+}
 const ribs=smoothLoft(fuselage,4);
 const toStation=(z:number)=>station(ribs,z);
 const ductStations=(side:number):Station[]=>smoothLoft([
@@ -130,8 +154,7 @@ export class Freedom {
     ],5),28,undefined,undefined,limits);
     // The lower centre barrel ends in a narrow, closed boat-tail
     // between the two exhaust sockets. Leave each gas path open.
-    loft(aft,p.darkMetal,[fuselage.at(-1)!,[5.605,.16,-.293,.142,0,.83],
-      [5.632,.059,-.241,.097],[5.641,.002,-.072,-.068]],52);
+    boatTail(aft,p.body,p.darkMetal);
     rod(aft,p.steel,[0,.146,5.221],[0,.162,5.616],.098,.079,24);
     disc(aft,p.darkMetal,[0,.163,5.62],.067);
     box(center,p.darkMetal,[0,.955,-1.381],[.052,.056,.174],.009);
@@ -158,7 +181,7 @@ export class Freedom {
     const crown=crownProfile(section),hinge=crown.hinge;
     const pivot=group(f,"canopy hinge",hinge);
     const moving=group(pivot,"canopy frame",[0,-hinge[1],-hinge[2]]);
-    crownGlazing(f,moving,crown,p.glass,p.plain,p.steel);
+    crownGlazing(f,moving,crown,p.glass,p.plain,p.steel,-3.98);
     hoop(f,p.frame,glass[0],.019,-Math.PI*.5,Math.PI*.5);
     for(const side of [-1,1]){
       const points:number[]=[],uv:number[]=[],indices:number[]=[];
@@ -275,7 +298,7 @@ export class Freedom {
         // Stop the movable slat at the nacelle. The structural planform
         // still carries the buried root, but no blade enters the inlet.
         const section=(!j&&label==="leading edge")?rows.slice(1):rows;
-        foil(g,mat,section,side,{front:a,rear:b,pivot:at,uvScale:4.046});
+        foil(g,mat,clearEnds(section),side,{front:a,rear:b,pivot:at,uvScale:4.046});
       };
       const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046,
         underside:j?undefined:(_x,_z,y)=>y});
@@ -298,8 +321,13 @@ export class Freedom {
       for(let n=0;n<rows.length-1;n++){
         const a=rows[n],b=rows[n+1];
         const at=(r:Rib,t:number):V=>[side*r[0],r[3],lerp(r[1],r[2],t)];
-        for(const t of [.21,.64])rod(structure,p.steel,at(a,t),at(b,t),.014,.011,8);
-        rod(structure,p.darkMetal,at(a,.16),at(a,.734),.014,.012,8);
+        // Follow the thinning section, and stop inside the tip rib and ahead
+        // of the wall that faces the flap.
+        const reach=Math.min(1,(array.at(-1)![0]-.04-a[0])/(b[0]-a[0]));
+        const outer=b.map((v,k)=>lerp(a[k],v,reach)) as Rib;
+        for(const t of [.21,.64])
+          rod(structure,p.steel,at(a,t),at(outer,t),Math.min(.014,.17*a[4]),Math.min(.011,.17*outer[4]),8);
+        rod(structure,p.darkMetal,at(a,.17),at(a,hinge-.022),Math.min(.014,.17*a[4]),Math.min(.012,.17*a[4]),8);
       }
     }
     const end=array.at(-1)!;

@@ -13,7 +13,7 @@ const SWEEP=preload("res://tests/gear_sweep.gd")
 const EDGE:=900
 const LEVELS:=8
 ## Pipes are single sheets meant to be seen from inside. Listed, not counted.
-const PIPES:=["variable nozzle","jet pipe","intake duct","upper intake duct","exhaust","hot ring","bypass vent","louvre"]
+const PIPES:=["variable nozzle","jet pipe","mixed exhaust","intake duct","upper intake duct","exhaust","hot ring","bypass vent","louvre"]
 var bay:=STAGE.new()
 var sim:RefCounted
 var data:=ProjectSettings.globalize_path("res://../data")

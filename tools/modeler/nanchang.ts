@@ -2,7 +2,7 @@
 // Original museum-inspired J-12 exterior. The intake, wing and tail stations
 // are fitted to the revised prototype, in the common right/up/aft coordinates.
 import * as T from "three";
-import {batch,box,bulb,color,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
+import {batch,box,bulb,color,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,surface,
         sectionPoint,smooth,station,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {handed,noseWell,openWell,stationBottomY,wingBottomY,wingBayRoof,wingBayWalls} from "./bays";
 import {equipment} from "./aircraft";
@@ -78,7 +78,9 @@ export class Nanchang {
   fuselage(){
     const [center,fore,aft]=this.parts,p=this.p;
     const [a,b]=body.seams.map(v=>rows.findIndex(row=>row[0]===v));
-    const front=loft(fore,p.body,rows.slice(0,a+1),80,undefined,undefined,limits);
+    const front=loft(fore,p.body,rows.slice(0,a+1),56,undefined,undefined,limits);
+    // One count of steps for all three lengths, or their outlines weave
+    // through each other at the two joints.
     const mid=loft(center,p.body,rows.slice(a,b+1),56,undefined,undefined,limits);
     loft(aft,p.body,rows.slice(b),56,undefined,undefined,limits);
     openWell(front,[[-.183,-.765,-4.066],[.183,-.141,-2.274]],true);
@@ -264,7 +266,7 @@ export class Nanchang {
       const joint=group(part,k?"aileron":"flap",start);
       joint.userData.axis=new T.Vector3(...point(ribs.at(-1)!,plan.hinge)).sub(new T.Vector3(...start)).normalize().toArray();
       joint.userData.hinge=plan.hinge;
-      foil(joint,mat,ribs,s,{front:plan.hinge+.001,rear:1.,pivot:start,uvScale:3.596,depthUV:5.2});
+      foil(joint,mat,clearEnds(ribs),s,{front:plan.hinge+.001,rear:1.,pivot:start,uvScale:3.596,depthUV:5.2});
       for(let i=1;i<ribs.length;i++){
         rod(part,p.darkMetal,point(ribs[i-1],plan.hinge),point(ribs[i],plan.hinge),.013,.011,10);
       }
@@ -307,9 +309,9 @@ export class Nanchang {
       crown.push([lerp(section[1],section[2],u),.0054,surfaceY-.006,surfaceY+y,s*atFence,.379]);
     }
     loft(fence,p.plain,smoothLoft(crown,3),16);
-    line(fence,aluminum,crown.map(r=>[s*atFence,r[3],r[0]] as V),.0052,7,3);
+    line(fence,aluminum,crown.slice(2).map(r=>[s*atFence,r[3],r[0]] as V),.0064,8,3);
     for(const dir of [-1,1]){
-      line(fence,anodized,crown.slice(1,-1).map(r=>[s*atFence+dir*.006,r[2]+.008,r[0]] as V),.0057,7,2);
+      line(fence,anodized,crown.slice(3,-1).map(r=>[s*atFence+dir*.006,r[2]+.008,r[0]] as V),.0057,7,2);
     }
     // Shallow gun-port fairings on both sides at the roots. Open
     // muzzles and rear blister are continuous with the barrel.
@@ -363,7 +365,7 @@ export class Nanchang {
     const sleeve=group(motor,"tailpipe socket");
     // The rear cover extends over the pipe as far as its rolled edge.
     // Leave an annular clearance around the moving petals.
-    loft(sleeve,aluminum,[[4.358,.392,-.33,.454],[4.427,.388,-.326,.45],
+    loft(sleeve,aluminum,[[4.35,.3935,-.331,.4545],[4.368,.385,-.323,.447],[4.427,.384,-.322,.446],
       [4.646,.372,-.31,.434],[4.761,.358,-.296,.42],[4.783,.354,-.292,.416]],72);
     loft(sleeve,p.heat,[[4.783,.354,-.292,.416],[4.789,.342,-.280,.404],
       [4.775,.337,-.275,.399],[4.506,.333,-.271,.395],[4.418,.311,-.249,.373]],72);
@@ -412,13 +414,16 @@ export function nanchangGlazing(front:T.Group,p:Paints<"J-12">,internal:boolean)
       for(const rib of [slice[0],slice.at(-1)!]){
         const rim=Array.from({length:49},(_,k)=>local(rib,Math.PI*(k/48-.5),shift));
         const back=rear && rib===slice.at(-1);
+        // The bright rim stands well out of the seal. Two tubes on nearly the
+        // same axis cross at a shallow angle and show a ragged edge.
         line(parent,jointSeal,rim,back?.021:.017,10,1);
-        line(parent,railGray,rim.map(([x,y,z])=>[x*1.018,y+.006,z] as V),back?.017:.012,10,1);
+        const out=back?.013:.010;
+        line(parent,railGray,rim.map(([x,y,z])=>[x*(1.+2.75*out),y+out,z] as V),out,10,1);
       }
       for(const dir of [-1,1]){
         const sillPath=slice.map(r=>local(r,dir*Math.PI/2,shift));
         line(parent,jointSeal,sillPath,.016,10,1);
-        line(parent,p.plain,sillPath.map(([x,y,z])=>[x,y-.007,z] as V),.012,8,1);
+        line(parent,p.plain,sillPath.map(([x,y,z])=>[x,y-.011,z] as V),.011,10,1);
       }
     }
     const back=group(sill,"rear pressure frame");
@@ -467,7 +472,8 @@ export function nanchangGlazing(front:T.Group,p:Paints<"J-12">,internal:boolean)
         if(i%4===0 && i>9 && i<trim.length-2)
           bulb(apron,anodized,[x+dir*.016,y-.047,z],[.004,.006,.006],8);
       }
-      line(sill,aluminum,trim.map(([x,y,z])=>[x,y-.051,z] as V),.018,8,1);
-      line(sill,jointSeal,trim.map(([x,y,z])=>[x*.986,y-.028,z] as V),.0075,8,1);
+      // A bead on top of the skirt, with the seal beside it.
+      line(sill,aluminum,trim.map(([x,y,z])=>[x,y-.037,z] as V),.010,8,1);
+      line(sill,jointSeal,trim.map(([x,y,z])=>[x*.955,y-.028,z] as V),.0075,8,1);
     }
 }

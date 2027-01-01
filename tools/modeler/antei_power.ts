@@ -91,7 +91,8 @@ function propellers(nacelle:T.Group,p:AnteiFinish,i:number){
       disc(hub,p.rim,[0,0,-1.075],.029,20).rotation.y=Math.PI;
       hoop(hub,p.rim,profile[3],.0045);
     }
-    rod(hub,p.wall,[0,0,profile.at(-1)![0]-.006],[0,0,profile.at(-1)![0]+.08],row?.518:.443,row?.52:.443,44);
+    // The rear hub stops 2.5 mm ahead of the fixed gearbox ring.
+    rod(hub,p.wall,[0,0,profile.at(-1)![0]-.006],[0,0,profile.at(-1)![0]+(row?.0015:.08)],row?.518:.443,row?.52:.443,44);
     for(let k=0;k<fit.row_blades;k++){
       const theta=tau*k/fit.row_blades;
       const cuff=group(hub,"pitch bearing");cuff.rotation.z=theta;

@@ -2,7 +2,7 @@
 // Four paired main gears plus the two folding wing outriggers.
 // Physical leg order is shared with the native contact solver.
 import * as T from "three";
-import {box,disc,group,lerp,line,mesh,ring,rod,sectionPoint,station, type Station,type Rib,type V} from "./geometry";
+import {box,disc,group,lerp,line,mesh,quad,ring,rod,sectionPoint,station, type Station,type Rib,type V} from "./geometry";
 import {glaze} from "./glazing";
 import {openWell,wingBottomY} from "./bays";
 import {tyreRow} from "./liner_parts";
@@ -132,8 +132,11 @@ function mainBay(body:T.Group,skin:T.Mesh,hull:Station[],part:T.Group,p:Paint,n:
           const clearance=outer?.00068:.00039;
           const x=pos.getX(k),tip=outer?0.:.005*Math.max(0,1.-Math.abs(x)/.072);
           const t=(pos.getZ(k)-z)/row.length;
+          // Both leaves turn about fore-and-aft pins, so the line between them
+          // stays as it is and needs 1 mm a side. The far ends keep 4 mm.
+          const trim=t*(leaves[1-j].hinge[2]-z)>0?.002:.008;
           pos.setXYZ(k,x+side*tip+normal.getX(k)*clearance,pos.getY(k)+normal.getY(k)*clearance,
-            pos.getZ(k)-t*.008);
+            pos.getZ(k)-t*trim);
         }
       }
       for(const u of [-.33,0,.33]){
@@ -150,6 +153,41 @@ function mainBay(body:T.Group,skin:T.Mesh,hull:Station[],part:T.Group,p:Paint,n:
         gate.rotation.z=j?side*sense*q.leaves:-sense*q.door;
       });
     }
+  }
+  // The leaves stop 4 mm short of each transverse edge. A rubber strip
+  // closes that line from the inside, or the bay shows all the way across
+  // the belly. They sit at the two ends only: the wheel passes through
+  // the line between the leaves.
+  const seal=group(body,"door seal"),ends:number[]=[];
+  for(const row of leaves)for(const e of [-.5,.5]){
+    const at=row.hinge[2]+e*row.length;
+    if(!ends.some(v=>Math.abs(v-at)<.05))ends.push(at);
+  }
+  for(const at of [Math.min(...ends),Math.max(...ends)]){
+    const strip=(k:number,v:number):V=>{
+      const row=station(hull,at),q=sectionPoint(row,side*lerp(1.66,Math.PI-.03,k/40));
+      const dy=q[1]-.5*(row[2]+row[3]),f=1-.03/Math.hypot(q[0],dy);
+      return [q[0]*f,q[1]+dy*(f-1),at+v];
+    };
+    for(let k=0;k<40;k++){
+      const four:[V,V,V,V]=[strip(k,-.016),strip(k+1,-.016),strip(k+1,.016),strip(k,.016)];
+      if(side<0)four.reverse();
+      quad(seal,p.dark,four);
+    }
+  }
+  // The pin line beside the keel web. The leaf drops away from this strip.
+  const keelStrip=(x:number,zz:number):V=>{
+    const row=station(hull,zz);
+    let lo=Math.PI*.75,hi=Math.PI;
+    for(let i=0;i<30;i++){const m=.5*(lo+hi);if(sectionPoint(row,m)[0]>x)lo=m;else hi=m;}
+    return [side*x,sectionPoint(row,hi)[1]+.02,zz];
+  };
+  const from=Math.min(...ends),to=Math.max(...ends);
+  for(let k=0;k<40;k++){
+    const a=lerp(from,to,k/40),b=lerp(from,to,(k+1)/40);
+    const four:[V,V,V,V]=[keelStrip(.036,a),keelStrip(.092,a),keelStrip(.092,b),keelStrip(.036,b)];
+    if(side<0)four.reverse();
+    quad(seal,p.dark,four);
   }
   const z0=Math.min(...leaves.map(l=>l.hinge[2]-.5*l.length));
   const z1=Math.max(...leaves.map(l=>l.hinge[2]+.5*l.length));

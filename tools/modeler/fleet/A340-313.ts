@@ -962,7 +962,7 @@ export class Model {
         if (j && k) tr.push(v-98,v-97,v,v-98,v,v-1);
       }
       mesh(pipe, surface(mix,st,tr), titanium);
-      rod(pipe, graphite, [x,y0,z0+2.109],[x,y0,z0+2.733],.32,.263,40);
+      rod(pipe, graphite, [x,y0,z0+2.109],[x,y0,z0+2.733],.32,.263,40,true);
       rod(pipe, p.heat, [x,y0,z0+2.733],[x,y0,z0+3.344],.263,.034,40);
       // Pylon: a thin slab from the nacelle crown up into the wing's lower surface.
       const topAt = (z: number) => z >= r[1] ? under(x, z) + .05 : lerp(y0 + 1.07, under(x, r[1] + .02) + .03, (z - zA) / (r[1] - zA));
@@ -1205,7 +1205,11 @@ export class Model {
         rod(fixed,p.steel,bearing(-.054),bearing(.054),.0045,.0045,10);
         for (const dz of [-.041,.041])
           rod(fixed,p.darkMetal,bearing(dz),[mid[0]-direction*.032,row.pts[0][1]+.016+slope*dz,z+dz],.007,.009,8);
-        rod(moving,p.steel,loc(mid[0],y),loc(mid[0]+direction*.017,row.pts[0][1]+.009),lugRadius,.005,10);
+        // The pin lies under the skin line, so the clevis is a strap on the
+        // outer face. Driven into the edge it cut through the door skin.
+        const at = Math.max(1, row.pts.findIndex(q => Math.hypot(q[0]-row.pts[0][0],q[1]-row.pts[0][1]) > .04));
+        const [px,py] = row.pts[at], [nx,ny] = row.nrm[at];
+        rod(moving,p.steel,loc(mid[0],y),loc(px+nx*.0082,py+ny*.0082),lugRadius,.005,10);
       }
       if (d.leaf && d.side !== undefined) node.userData.side = d.side;
       if (d.leg > 2) node.userData.leg = d.leg;

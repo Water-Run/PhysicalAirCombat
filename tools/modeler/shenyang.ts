@@ -3,7 +3,7 @@
 // right / up / aft from the FDM reference. The low probe is included in
 // overall length but the main inlet stops at the annular lip.
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
+import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
         sectionPoint,smooth,station,surface,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
@@ -250,7 +250,7 @@ export class Shenyang {
         s*(lerp(last[1],last[2],hinge)-start[2])).normalize();
       const panel=group(owner,inner?"flap":"aileron",start);
       panel.userData.hinge=hinge;panel.userData.side=s;panel.userData.axis=axis.toArray();
-      foil(panel,color,moving,s,{uvScale:4.672,depthUV:8.5,front:hinge+.0013,pivot:start});
+      foil(panel,color,clearEnds(moving),s,{uvScale:4.672,depthUV:8.5,front:hinge+.0013,pivot:start});
       const spars=group(owner,"wing ribs");spars.userData.internals=true;
       for(const q of rows){
         if(q[0]<2.15)continue;

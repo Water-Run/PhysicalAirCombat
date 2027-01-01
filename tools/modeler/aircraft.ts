@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
+import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
@@ -76,7 +76,8 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   }else{
     const bay:Cut=[[-.22,-.771,-5.842],[.22,.139,-3.952]];
     openWell(fore,bay,true);openWell(barrel,bay,true);
-    noseWell(parts[Part.NoseGear],paint,mig,[[-.22,-.46,-5.842],[.22,.139,-3.952]],-.326);
+    noseWell(parts[Part.NoseGear],paint,mig,[[-.22,-.46,-5.842],[.22,.139,-3.952]],-.326,0.,
+      (x,z)=>stationBottomY(sections,x,z)??-.44);
     for(const side of [-1,1])openWell(barrel,mainBay(side,-.122),true);
   }
   // The Fulcrum's body closes under its two petal brakes, around the chute tube.
@@ -84,7 +85,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   loft(tail,paint.body,stern,48,undefined,undefined,uv);
   if(!mig&&!shark){
     // Firewall between the two jet pipes. The skin ends open behind it.
-    const [z,w,lo,hi,x,k]=station(sections,5.30);
+    const [z,w,lo,hi,x,k]=station(sections,5.399);
     loft(tail,paint.frame,[[z,w,lo,hi,x,k],[z+.002,.001,(lo+hi)*.5-.001,(lo+hi)*.5+.001,x,k]],48);
   }
   hoop(nose,paint.black,rows[radome],.007);
@@ -635,11 +636,11 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.677,.101,-1.17],[1.7,.263,.081]));
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
-    foil(hinge,mat,ribs,side,{front:end+.004,pivot:anchor,uvScale:span});
+    foil(hinge,mat,clearEnds(ribs),side,{front:end+.004,pivot:anchor,uvScale:span});
     const axis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],end)-anchor[2])).normalize();
     const front:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],slatLine)];
     const slat=group(g,"leading edge",front);
-    foil(slat,mat,ribs,side,{rear:slatLine-.002,pivot:front,uvScale:span});
+    foil(slat,mat,clearEnds(ribs),side,{rear:slatLine-.002,pivot:front,uvScale:span});
     const slatAxis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],slatLine)-front[2])).normalize();
     hinge.userData.axis=axis.toArray();
     slat.userData.axis=slatAxis.toArray();
@@ -824,7 +825,9 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     return;
   }
   const top=ribs[ribs.length-1];
-  rod(parent,p.black,[top[3]*side,max-.009,top[1]],[top[3]*side,max-.009,top[2]],.044,.041);
+  // The dark cap stops just inside the blunt front of the light fairing.
+  // Carried on, it came out again through the fairing's slow taper.
+  rod(parent,p.black,[top[3]*side,max-.009,top[1]],[top[3]*side,max-.009,top[2]-.28],.044,.042);
   rod(parent,p.plain,[top[3]*side,max-.01,top[2]-.319],[top[3]*side,max-.01,top[2]+.277],.054,.022);
   const strobe=bulb(parent,p.light,[top[3]*side,max,top[2]+.28],[.034,.03,.049],10);
   strobe.userData.live=true;
@@ -868,15 +871,19 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
       const at=(f:number,q:number):V=>[s*lerp(a[0],b[0],f),lerp(a[3],b[3],f),
         lerp(lerp(a[1],a[2],q),lerp(b[1],b[2],q),f)];
       // A constant 22 mm flange used to emerge through the thin
-      // outboard sections of the F-20. Follow both terminal ribs.
-      const radius=(f:number,nominal:number,scale:number)=>id==="F-20"?
-        Math.min(nominal,scale*lerp(a[4],b[4],f)):nominal;
+      // outboard sections. Follow both terminal ribs.
+      const radius=(f:number,nominal:number,scale:number)=>
+        Math.min(nominal,scale*lerp(a[4],b[4],f));
+      // Nothing of the frame crosses the closing wall ahead of the flap, or
+      // the rib that closes the tip.
+      const edge=Math.min(1,(plan.ribs.at(-1)![0]-.04-a[0])/(b[0]-a[0]));
+      if(edge<=0)break;
       for(const q of [.185,.419,.686]){
         const scale=q>.55?.164:.234;
-        rod(g,p.steel,at(0,q),at(1,q),radius(0,.022,scale),radius(1,.017,scale),8);
+        rod(g,p.steel,at(0,q),at(edge,q),radius(0,.022,scale),radius(edge,.017,scale),8);
       }
       for(const f of [0,.333,.667])
-        rod(g,p.frame,at(f,.146),at(f,.725),radius(f,.014,.194),radius(f,.014,.143),6);
+        rod(g,p.frame,at(f,.146),at(f,Math.min(.725,plan.hinge-.022)),radius(f,.014,.194),radius(f,.014,.143),6);
       if(wide){
         // Carry the spar webs into the root. The outboard flanges taper
         // with the thinning wing section, clear of the tip light.
@@ -1091,8 +1098,6 @@ export class Jet {
         quad(trim,p.strut,q);
       }
     };
-    if(id==="F-5E")for(const [i,side] of [-1,1].entries())
-      reveal(parts[Part.RootL+i],side*.93,1.133,side*1.94,1.186,-.005);
     if(mig){
       const [lo,hi]=noseOpening(true);
       reveal(parts[Part.Center],lo[0]-.008,lo[2]-.013,hi[0]+.008,lo[2]+.021,.024);
@@ -1102,6 +1107,8 @@ export class Jet {
         const parent=parts[Part.MotorL+i];
         reveal(parent,side*1.369,-1.263,side*1.69,-1.215,.027);
         reveal(parent,side*1.367,.127,side*1.432,.984,.032);
+        // The line behind the forward leaf, outboard of the strut's lane.
+        reveal(parts[Part.RootL+i],side*1.93,.106,side*2.38,.146,.022);
       }
     }
     for(const [i,side] of [-1,1].entries()){

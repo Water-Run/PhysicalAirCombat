@@ -100,8 +100,9 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
     mesh(hoop,surface(pos,uv,index),internal?insideTrim:skin);
     line(hoop,seal,inner,.017,9,1);
     for(const sign of [-1,1]){
-      line(hoop,seal,path(-.005,sign*width*.51),.0094,10,1);
-      line(hoop,internal?insideTrim:metal,path(.003,sign*width*.423),.0041,8,1);
+      line(hoop,seal,path(-.0068,sign*width*.51),.0094,10,1);
+      // The bright bead stays on the outer face, clear of both edges.
+      line(hoop,internal?insideTrim:metal,path(.003,sign*(width*.5-.0062)),.0041,8,1);
     }
     if(bolts){
       const rivets=path(internal?-.032:.006,internal?.015:0);
