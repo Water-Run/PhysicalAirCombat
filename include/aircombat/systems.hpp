@@ -81,6 +81,7 @@ struct Commands {
     // autopilot controller, direct input is distinguished by assist=false.
     int augmentation_law=0;
     double nz_rate=0.;
+    double nz_gain=0.; // change of load factor within this step
     // The roll demand comes from a loop that already holds a bank of its own.
     bool steering=false;
     double max_g = 9., min_g = -3.;

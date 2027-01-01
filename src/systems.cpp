@@ -788,7 +788,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             // from one unit of elevator grows with the dynamic pressure.
             pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*unit(.5/pitch_scale)*
                 unit(12200./std::max(12000.,f.qbar_pa))*
-                std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
+                std::clamp(.036*(1.-f.nz-in.nz_gain)-.13*f.q_rad_s,-.019,.019),-.175,.205);
         pitch+=pitch_integral_;
         if(in.augmentation_law==4){
             pitch-=std::clamp(std::max(.29,.29*std::min(pitch_scale/.5,8.))*f.q_rad_s,-.16,.16);
@@ -823,7 +823,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // needs it as much as an airliner does.
         const bool assisted_transport=spec_.limit_g<4.;
         const double horizon=assisted_transport?.40:limit_g?.135:0.;
-        const double predicted=f.nz+horizon*in.nz_rate;
+        const double predicted=f.nz+in.nz_gain+horizon*in.nz_rate;
         const double error=std::clamp(target_g-predicted,-5.,6.);
         // Dynamic-pressure-scaled rate damping keeps the inner loop well damped
         // across low-speed approach and high-qbar dash without exciting servo lag.

@@ -69,6 +69,8 @@ public:
     void equilibrate(const FlightState&,const Actuators&,std::array<double,2> integrity={1.,1.});
     void couple(AeroCondition&) const;
     const ElasticState& state() const {return state_;}
+    // Shape of the surfaces h later, where the forces of that step act.
+    ElasticState arriving(double h)const;
 
     // One half of the horizontal tail as a cantilever, from its own sections.
     // Lengths and arms are relative to the exposed semispan. Stiffness is per

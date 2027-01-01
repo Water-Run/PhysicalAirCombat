@@ -654,6 +654,7 @@ private:
     friend class World;
     std::array<const Installation*,2> scanners_{};
     std::array<double,2> scanner_phase_{};
+    FlightState arriving(double h)const; // where the forces of a step of h act
     void advance_motion(const Mission& mission,Terrain& atlas);
     void resolve_structure();
 };

@@ -316,8 +316,12 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     // attitude to first order put it off by 21 in the airliner and by 32 when
     // the airliner follows the stick.
     smooth("cruise",{{"nz",.15},{"low.nz",.005},{"y",7.}});
-    smooth("cruise737",{{"nz",.6},{"low.nz",.35},{"tip",.55},{"y",17.}});
-    smooth("stick737",{{"nz",.8},{"y",18.}});
+    // With pressures of a wing shape one step old the airliner was off by 15.
+    smooth("cruise737",{{"nz",.35},{"low.nz",.35},{"tip",.55},{"y",9.}});
+    // With pressures of a rotation one step old both rolled early, by 88 and
+    // 23 degrees times the rate.
+    smooth("stick",{{"roll",35.},{"y",55.}});
+    smooth("stick737",{{"nz",.8},{"y",18.},{"roll",12.}});
     // A hard landing. The struts carried a first-order error of their own.
     smooth("hard737",{{"peak.nz",2.},{"peak.legs",1.e6}});
     // Wheels up on the runway. These rates divide the contact clock and must
