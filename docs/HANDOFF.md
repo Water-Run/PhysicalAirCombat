@@ -9,9 +9,10 @@
 | Claude | 直接操纵、电传与超越控制 | `src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp`、`src/dynamics.cpp`、`src/sections.cpp` 及对应头文件，`tools/aircraft.py` 和它生成的全部文件，`native/input.gd`、`native/hardware.gd`、`native/axis_widget.gd`、`server/room.py`，`tests/control_feel.cpp` | U1234 至 U1239 |
 | Claude | 蒙皮检查收尾（U1190、U1231、U1232） | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及全部烘焙出来的机体文件 | 沿用 |
 | Claude | 树林明暗与闪动（U1222） | `native/atmosphere.gd`、`native/terrain.gd`、`native/shaders/canopy.gdshaderinc`、`native/shaders/ground.gdshader` | 沿用 |
+| Claude | 机场补全与三期扩图（U1188、U1219 至 U1221），含 `wip/airfields`、`wip/road-tiers` | `data/terrain/`、`data/city/`、`data/airfields.json`、`data/` 里的道路、桥梁、地标与水体文件，以及生成它们的脚本、航图 | 沿用 |
 | Codex | 待填写 | 待填写 | 从 U1240 起 |
 
-没有人占用、可以直接认领的有：残骸埋地后反弹（`src/motion.cpp`）、入水受力接上波面（`src/hydrodynamics.cpp`）、`wip/airfields` 与 `wip/road-tiers`、回放红光、Windows 实机画面与性能复测。
+没有人占用、可以直接认领的有：残骸埋地后反弹（`src/motion.cpp`）、入水受力接上波面（`src/hydrodynamics.cpp`）、回放红光、Windows 实机画面与性能复测。
 
 约定：
 
