@@ -832,7 +832,9 @@ func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
     var meter:Dictionary=s.get("storeMeter",{})
     var split_meter:=left<570.
     var meter_h:=0. if meter.is_empty() else 56. if split_meter else 41.
-    var row:=minf(77.,(h-184.-meter_h)/float(pairs.size()))
+    var feeds:Array=s.get("combat",{}).get("feeds",[])
+    var show_feeds:bool=not feeds.is_empty() and feeds[0].has("heat") and h>=410.
+    var row:=minf(77.,(h-184.-meter_h-(38. if show_feeds else 0.))/float(pairs.size()))
     for i in pairs.size():
         for k in 2:
             var slot:int=pairs[i]+k
@@ -869,6 +871,24 @@ func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
         if not split_meter:line.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         line.tooltip_text="挂载演示仪表，随供电和环境变化。可在回放中按物理步查看。"
         start+=meter_h
+    if show_feeds:
+        var stride:=(left-24.)/feeds.size()
+        for i in feeds.size():
+            var feed:Dictionary=feeds[i]
+            var level:=clampf(float(feed.heat),0.,1.)
+            var x:=14.+stride*i
+            var area:=stride-6.
+            var caption:="%d mm   × %d"%[feed.boreMm,feed.rounds]
+            var tone:=C.DANGER if not feed.connected or level>.95 else C.WARN if level>.65 else C.TEAL
+            var note:=C.label(battle,caption,x,start,area-55.,25.,15,C.INK,2)
+            note.name="GunFeed"+str(i)
+            note.mouse_filter=Control.MOUSE_FILTER_PASS
+            note.tooltip_text=C.UI.text("供弹组断开") if not feed.connected else "%.1f kJ    %.1f W"%[feed.heatJ*.001,feed.coolingW]
+            var status_:="%.0f %%"%(level*100.) if feed.connected else "×"
+            C.label(battle,status_,x+area-57.,start,57.,25.,14,tone,2).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            C.divider(battle,x,start+26.,area,3.,C.RULE)
+            if level>0.:C.divider(battle,x,start+26.,area*level,3.,tone)
+        start+=38.
     var values:=[["机炮余弹","%d"%s.rounds],["热焰弹","%d"%s.flares],["箔条","%d"%s.chaff],
         ["总保险","接通" if s.armed else "安全"],["雷达","供电" if s.radar and s.powered else "关闭"],
         ["本机观测","%d 条"%s.tracks.filter(func(t):return not t.shared).size()]]

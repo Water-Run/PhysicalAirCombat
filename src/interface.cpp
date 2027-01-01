@@ -741,7 +741,10 @@ json instruments(const AircraftSlot& a) {
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
     for(const auto& feed:v.feeds)if(feed.type)
-        state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds}});
+        state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds},
+            {"boreMm",gun_type(feed.type).bore_mm},{"connected",feed.connected},
+            {"heat",rounded(feed.level(),1.e6)},{"heatJ",rounded(feed.heat_j,100.)},
+            {"coolingW",rounded(feed.heat_j*feed.cooling_rate,10.)}});
     auto instrument=[&](int n){
         return n>=0 && n<max_stations && v.mounts[n].selectable() &&
                receiver(v.mounts[n].store)!=Receiver::none;
@@ -1049,6 +1052,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.article_serial>0)result["articleId"]=e.article_serial;
+    if(e.feed>=0)result["feed"]=e.feed;
     if(e.metal){
         const auto& contact=*e.metal;
         result["airLossJ"]=rounded(contact.air_j,100.);
@@ -1974,7 +1978,8 @@ struct Session {
             }
             auto feeds=json::array();
             for(const auto& feed:v.feeds)if(feed.type)
-                feeds.push_back({{"gun",feed.type},{"name",gun_type(feed.type).label},{"rounds",feed.rounds}});
+                feeds.push_back({{"gun",feed.type},{"name",gun_type(feed.type).label},{"rounds",feed.rounds},
+                                 {"muzzle",vector(feed.muzzle)},{"support",feed.support}});
             return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
                     {"guns",std::move(feeds)},
                     {"dryWeights",dry},{"capacity",capacity},{"externalFuel",m.external_fuel},

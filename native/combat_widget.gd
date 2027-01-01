@@ -6,7 +6,7 @@ const N=preload("res://designations.gd")
 const ITEMS=preload("res://app_catalog.gd").ITEMS
 const SEEKER:=["保险","待机","准备中","搜索中","捕获中","跟踪中","丢失"]
 const BLOCK:={"":"就绪","safe":"保险","power":"未供电","empty":"耗尽","ground":"地面联锁",
-    "heat":"过热","wait":"间隔","preparing":"准备中","tracking":"等待跟踪","target":"无本机目标",
+    "heat":"过热","feed":"供弹组断开","wait":"间隔","preparing":"准备中","tracking":"等待跟踪","target":"无本机目标",
     "rack":"挂架忙","navigation":"导航模式","request":"未请求锁定","view":"视场外",
     "echo":"无雷达回波","contrast":"热对比不足"}
 var lock_hint:=""
@@ -133,7 +133,16 @@ func _stores()->void:
     var gun:String=BLOCK.get(block,"—")
     if block=="" and systems.get("cannon",false):gun="扳机按下"
     _pair("机炮",gun+"   %d"%rounds if fitted else "未安装",204,C.GOOD if fitted and block=="" else C.INK)
-    if fitted:_bar(float(systems.get("gunHeat",0.)),214,C.DANGER if block=="heat" else C.WARN)
+    var feeds:Array=systems.get("feeds",[])
+    if fitted and not feeds.is_empty() and feeds[0].has("heat"):
+        var step:=272./feeds.size()
+        for i in feeds.size():
+            var unit:Dictionary=feeds[i]
+            var strip:=Rect2(16.+step*i,214.,step-4.,4.)
+            draw_rect(strip,C.RULE if unit.connected else C.DANGER)
+            strip.size.x*=clampf(float(unit.heat),0.,1.)
+            draw_rect(strip,C.DANGER if unit.heat>.95 else C.WARN)
+    elif fitted:_bar(float(systems.get("gunHeat",0.)),214,C.DANGER if block=="heat" else C.WARN)
     _pair("热焰弹",str(int(packet.get("flares",0))),246,C.INK if packet.get("flares",0)>0 else C.WARN)
     _pair("箔条",str(int(packet.get("chaff",0))),274,C.INK if packet.get("chaff",0)>0 else C.WARN)
 

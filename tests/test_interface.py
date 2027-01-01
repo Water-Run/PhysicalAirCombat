@@ -532,6 +532,30 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
+    def test_feed_meters(self):
+        for aircraft,capacity in (("J-7G",[60]),("J-12",[80,120]),("F-15C",[940])):
+            cfg=dict(aircraft=aircraft,scenario=0,loadout=3,physicsHz=120,weather=0)
+            fixture=self.sim.request("loadout",config=cfg)["guns"]
+            first=self.sim.start(**cfg)
+            self.assertEqual([row["rounds"] for row in fixture],capacity)
+            self.assertEqual(first["state"]["rounds"],sum(capacity))
+            f=self.sim.frame(1,axes={"cannon":True},buttons=[["arm",1]])
+            loads=f["state"]["combat"]["feeds"]
+            self.assertEqual([row["rounds"] for row in loads],[n-1 for n in capacity])
+            self.assertTrue(all(row["heatJ"]>0 and row["connected"] and row["coolingW"]>0. for row in loads))
+            events=[ev for ev in f["events"] if ev["key"]=="gun"]
+            self.assertEqual([e["feed"] for e in events],list(range(len(capacity))))
+            self.assertEqual([e["articleId"] for e in events],[o["id"] for o in f["objects"]])
+            if aircraft=="J-12":
+                self.assertEqual([row["boreMm"] for row in loads],[30,23])
+                self.assertGreater(loads[0]["heatJ"],loads[1]["heatJ"])
+                self.assertLess(fixture[0]["muzzle"][0],0.)
+                self.assertGreater(fixture[1]["muzzle"][0],0.)
+            cool=self.sim.frame(60,axes={"cannon":False},buttons=[["arm",0]])["state"]["combat"]["feeds"]
+            for before,after in zip(loads,cool):
+                self.assertLess(after["heatJ"],before["heatJ"])
+                self.assertEqual(after["rounds"],before["rounds"])
+
     def test_store_receiver(self):
         # A rail spends cooling capacity, not the cell carried into flight.
         start=self.sim.start(aircraft="J-7G",scenario=0,weather=0,physicsHz=120)

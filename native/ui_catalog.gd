@@ -3,6 +3,7 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "供弹组断开":["Feed disconnected","Alimentation coupée","Zufuhr getrennt","給弾系統切断","급탄 장치 분리","Подача отключена","Alimentación cortada"],
     "持续照射":["Illuminating","Illumination","Beleuchtung","照射継続","조사 중","Подсветка","Iluminación"],
     "外照中断":["Illumination lost","Éclairage perdu","Beleuchtung aus","外部照射停止","외부 조사 끊김","Нет подсветки","Sin iluminación"],
     "地形遮挡":["Terrain mask","Masque terrain","Geländeschatten","地形遮蔽","지형 차폐","Рельеф","Terreno"],
