@@ -242,6 +242,7 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
                 event.to_surface=-pulse.release;
                 event.air_j=impact.air_j;event.escaped_j=impact.escaped_j;
                 event.propagation_s=impact.travel_s;
+                event.transfer=impact.transfer;
                 event.burst_work_j=impact.burst_j;
                 event.deposited+=impact.burst_j;
             }

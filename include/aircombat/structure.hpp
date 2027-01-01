@@ -82,7 +82,17 @@ struct BurstMedium {
 // Relative angular weighting of the finite game samples. A belt of
 // fragments does not create a connected rod ring.
 enum class Spread { uniform, annular, focused, rods, continuous };
+// Arrival is measured from the release of the samples, independent
+// of the approach time and of their eventual departure or exhaustion.
+struct TransferWindow {
+    double first_s=-1.,last_s=-1.;
+    void include(double seconds){
+        if(first_s<0. || seconds<first_s)first_s=seconds;
+        if(seconds>last_s)last_s=seconds;
+    }
+};
 struct BurstWork {
+    TransferWindow transfer{};
     std::vector<ContactSample> samples;
     double work=0.;
     unsigned contacts=0;

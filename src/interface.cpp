@@ -1045,6 +1045,13 @@ const char* spread_name(Spread pattern){
     }
 }
 
+void transfer_times(json& report,const TransferWindow& window,double duration){
+    report["spreadMs"]=rounded(duration*1000.,1.e5);
+    if(window.first_s<0.)return;
+    report["firstTransferMs"]=rounded(window.first_s*1000.,1.e5);
+    report["lastTransferMs"]=rounded(window.last_s*1000.,1.e5);
+}
+
 // A fresh, unpowered exhibit crossing an isolated mesh. Its only inputs
 // are the catalogue ID, exercise mode and transverse offset. No flight
 // slot, random stream, event queue or recorded damage is read or changed.
@@ -1103,7 +1110,7 @@ json store_exhibit(const json& request){
     report["escapedJ"]=rounded(result.burst.escaped,100.);
     report["movingKg"]=rounded(result.burst.mass,1.e6);
     report["remnantKg"]=rounded(kg-result.burst.mass,1.e6);
-    report["spreadMs"]=rounded(result.burst.last_s*1000.,1.e5);
+    transfer_times(report,result.burst.transfer,result.burst.last_s);
     report["transitMs"]=rounded(result.contact.last_s*1000.,1.e5);
     report["separated"]=result.casing.broken();
     if(result.casing.broken() && kg>result.burst.mass){
@@ -1216,7 +1223,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["airJ"]=rounded(e.air_j,100.);
         result["escapedJ"]=rounded(e.escaped_j,100.);
         result["movingKg"]=rounded(e.cloud_kg,1.e6);
-        result["spreadMs"]=rounded(e.propagation_s*1000.,1.e5);
+        transfer_times(result,e.transfer,e.propagation_s);
         result["toSurface"]=vector(e.to_surface);
     }
     if(e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){

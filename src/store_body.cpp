@@ -290,6 +290,7 @@ void shell_on_store(StoreImpact& result,Motion& body,Effector& article,const Eff
             if(!(work>0.))break;
             const double travel=work/force;
             const double tail=std::max(0.,speed-impulse/packet.kg);
+            result.transfer.include(packet.age);
             packet.lose(std::max(0.,packet.remaining-.5*packet.kg*tail*tail),travel);
             body.apply(arm,world*impulse);
             result.transferred+=n*impulse;

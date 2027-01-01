@@ -1048,6 +1048,16 @@ class Contract(unittest.TestCase):
             self.assertGreater(near["airJ"],0.)
             self.assertGreater(near["escapedJ"],0.)
             self.assertGreater(near["spreadMs"],0.)
+            self.assertNotIn("firstTransferMs",inert)
+            self.assertNotIn("lastTransferMs",inert)
+            for trial in (near,direct):
+                times=[v[6] for v in trial["samples"] if not v[4]]
+                if times:
+                    self.assertEqual(trial["firstTransferMs"],min(times))
+                    self.assertEqual(trial["lastTransferMs"],max(times))
+                    self.assertLessEqual(trial["lastTransferMs"],trial["spreadMs"])
+                else:
+                    self.assertNotIn("firstTransferMs",trial)
             self.assertAlmostEqual(near["airJ"]+near["escapedJ"]+near["burstWorkJ"],near["sourceJ"],delta=.03)
             self.assertAlmostEqual(near["movingKg"]+near["remnantKg"],inert["remnantKg"],delta=.00001)
             self.assertEqual(len(near["casing"]),2)
@@ -1297,6 +1307,9 @@ class Contract(unittest.TestCase):
             if "reserveJ" in hit:
                 self.assertEqual(hit["exitJ"],0.)
                 self.assertNotIn("backJ",hit)
+                self.assertLessEqual(0.,hit["firstTransferMs"])
+                self.assertLessEqual(hit["firstTransferMs"],hit["lastTransferMs"])
+                self.assertLessEqual(hit["lastTransferMs"],hit["spreadMs"])
                 self.assertFalse(any(o.get("gun")==16 for o in frame["objects"]))
                 self.assertAlmostEqual(hit["movingKg"],first["massKg"],delta=1e-6)
                 self.assertNotIn("sourceJ",hit)

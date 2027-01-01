@@ -587,6 +587,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
             // fraction actually intercepted here. No pooling at a miss.
             hit.heat_j=medium.thermal_j*share*(work/allocation);
             out.samples.push_back(hit);
+            out.transfer.include(hit.arrival_s);
             if(sector>=0 && !touched){
                 out.contacts|=1u<<sector;
                 out.arc[sector]=(hit.point-origin).length();

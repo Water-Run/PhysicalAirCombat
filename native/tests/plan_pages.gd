@@ -538,6 +538,20 @@ func _armament()->void:
         page.show_section(page.titles.find("战斗部"))
         var board=page.payload_board
         if not _ok(board.record.get("directions",[]).size()==32 and not board.ranked.is_empty(),"no direction data"):return
+        if not _ok(board.record.has("firstTransferMs") and board.arrival.text!="" and
+                board.record.firstTransferMs<=board.record.lastTransferMs and
+                board.record.lastTransferMs<=board.record.spreadMs,"transport time window"):return
+        var tally:Dictionary=board.visible_hits.duplicate()
+        board._seek(.19)
+        if not _ok(board.visible_hits.is_empty() and board.direct_j==0. and board.spread_j==0.,"work before release"):return
+        board._seek(.7)
+        var expected_j:=0.
+        for row in board.record.samples:
+            if float(row[6])<=board.elapsed_ms()+.000001:expected_j+=float(row[2])
+        if not _ok(absf(board.direct_j+board.spread_j-expected_j)<.01,"timeline work"):return
+        board._seek(1.)
+        if not _ok(board.visible_hits==tally and absf(board.spread_j-board.record.burstWorkJ)<.01,
+                   "scrubbing changed final receipt"):return
         await probe.grab("armament-load-"+str(code),3)
         if code==7:
             var orbit:=Vector2(page.yaw,page.tilt)

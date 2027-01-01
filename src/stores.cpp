@@ -1072,6 +1072,7 @@ void World::update_objects(){
             event.kinetic_j=reaction.kinetic_j;
             event.remaining_j=path.remaining_j;
             event.burst_work_j=blast.work;
+            event.transfer=blast.transfer;
             event.effect_axis=axis;event.reach=reaction.reach;event.sectors=blast.contacts;event.source_energy=reaction.source_j;
             for(const auto& hit:path.samples)event.account(hit.part,hit.work,hit.opening,hit.travel_m);
             for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening,0.,hit.heat_j);

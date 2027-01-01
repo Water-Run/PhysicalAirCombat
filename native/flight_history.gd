@@ -109,6 +109,11 @@ static func energy(joules:float)->String:
     if joules>=1.e6:return "%.2f MJ"%(joules*1.e-6)
     return "%.0f J"%joules if joules<1000. else "%.1f kJ"%(joules*.001)
 
+static func transfer_note(event:Dictionary)->String:
+    if not event.has("firstTransferMs") or not event.has("lastTransferMs") or not event.has("spreadMs"):return ""
+    return "%s %.3f ms    %s %.3f ms    %s %.3f ms"%[C.UI.text("释放后首达"),event.firstTransferMs,
+        C.UI.text("末次受力"),event.lastTransferMs,C.UI.text("传播结束"),event.spreadMs]
+
 static func area(square_m:float)->String:
     if square_m>=.1:return "%.3f m²"%square_m
     return "%.1f cm²"%(square_m*10000.)
@@ -161,6 +166,8 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
                 lines.append(C.UI.text("破口受热")+" "+energy(event.rimJ)+"    "+C.UI.text("未吸收热量")+" "+energy(maxf(0.,event.thermalJ-event.rimJ)))
         if event.get("airLossJ",0.)>0.:
             lines.append(C.UI.text("弹道空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
+    var transit:=transfer_note(event)
+    if not transit.is_empty():lines.append(transit)
     var summary:=VIEW.label(int(largest.part),model)
     if received.size()>1:summary+="等%d处"%received.size()
     return {"sections":summary,"cut":total,"model":model,"lines":lines,
