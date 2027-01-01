@@ -145,12 +145,12 @@ F-CK-1A,gun,rate,6000,发/min,shared,按各门模拟循环速率合计,src/store
 F-CK-1A,gun,muzzle_speed,740,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 F-CK-1A,gun,model,M61A1 20 mm,,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,
 F-CK-1A,gun,count,1,门,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,
-J-7G,gun,rounds,120,发,fitted,https://en.wikipedia.org/wiki/Chengdu_J-7,src/stores.cpp#Avionics::gun_capacity,该页数值属于外销型 F-7BGI，每门 60 发。G 型是否减为一门待核
-J-7G,gun,muzzle,"[0.193, 0.099, -5.8945]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
-J-7G,gun,rate,1700,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
+J-7G,gun,rounds,60,发,published,https://mil.news.sina.com.cn/2004-10-30/1207238673.html,src/stores.cpp#Avionics::gun_capacity,文中另列歼‑7G 单门 60 发。原表的 120 发来自出口型 F‑7BGI
+J-7G,gun,muzzle,"[0.32, -0.49, -2.9]",m,fitted,tools/modeler/chengdu.ts 右侧机腹炮口圆柱的前端,src/stores.cpp#gun_location,游戏模型材料坐标，未作实机测量
+J-7G,gun,rate,850,发/min,fitted,沿用 30‑1 型单门模拟循环速率,src/stores.cpp#gun_type,按歼‑7G 一门计
 J-7G,gun,muzzle_speed,600,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
-J-7G,gun,model,30-1 型 30 mm,,published,https://en.wikipedia.org/wiki/Chengdu_J-7,,该页数值属于外销型 F-7BGI
-J-7G,gun,count,2,门,published,https://en.wikipedia.org/wiki/Chengdu_J-7,,该页数值属于外销型 F-7BGI
+J-7G,gun,model,30-1 型 30 mm,,published,https://mil.news.sina.com.cn/2004-10-30/1207238673.html,,取文中单列的歼‑7G 说明
+J-7G,gun,count,1,门,published,https://k.sina.com.cn/article_7233345911_1af24197700100i13f.html,,歼‑7E 和歼‑7G 均恢复为单门
 J-8I,gun,rounds,200,发,fitted,https://en.wikipedia.org/wiki/Shenyang_J-8,src/stores.cpp#Avionics::gun_capacity,该页写 23-III 型取代 30-1 型，没有写备弹。借米格-21bis 同类炮的 200 发
 J-8I,gun,muzzle,"[0.193, 0.099, -8.5219]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
 J-8I,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
@@ -170,7 +170,7 @@ J-10A,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型
 J-10A,gun,model,GSh-23 23 mm,,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
 J-10A,gun,count,1,门,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
 J-12,gun,rounds,200,发,published,https://zh.wikipedia.org/wiki/歼-12,src/stores.cpp#Avionics::gun_capacity,30 mm 炮 80 发，23 mm 炮 120 发，分别计数
-J-12,gun,muzzle,"[0.193, 0.099, -4.2214]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+J-12,gun,muzzle,"[0.546, -0.2045, -2.711]",m,fitted,tools/modeler/nanchang.ts 两侧翼根炮口前缘,src/stores.cpp#gun_location,横坐标取绝对值。左右口径按 https://tvd.im/aviation/1519-nanchang-j-12-jianjiji-12.html 暂列
 J-12,gun,rate,1700,发/min,shared,两种口径按各自备弹与循环速率消耗,src/stores.cpp#gun_type,
 J-12,gun,muzzle_speed,600,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 J-12,gun,model,30 mm 与 23 mm 各一,,published,https://zh.wikipedia.org/wiki/歼-12,,

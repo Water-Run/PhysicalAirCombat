@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Join the published airframe inventory to the exercise ammunition table."""
 import csv
+import json
+import math
 from collections import defaultdict
 
 
@@ -30,7 +32,18 @@ def catalogue(data):
             feeds = [(ids[record["model"]], n+int(i<extra)) for i in range(count)]
         if sum(n for _,n in feeds) != rounds or len(feeds)>4 or any(not i for i,_ in feeds):
             raise ValueError(f"bad forward gun installation for {key}")
-        racks[key] = feeds
+        # The same point is used for the visible departure and the
+        # reaction on the carrier. A pair lists the absolute lateral
+        # offset once. A single installation keeps its signed position.
+        x,y,z = json.loads(record["muzzle"])
+        if not all(math.isfinite(v) for v in (x,y,z)) or z>=0:
+            raise ValueError(f"invalid muzzle for {key}")
+        ports = []
+        for index,(kind,n) in enumerate(feeds):
+            lateral=x if len(feeds)==1 else (-1 if index%2==0 else 1)*(abs(x)+.093*(index//2))
+            member=("RootL" if index==0 else "RootR") if key=="J-12" else "Keel"
+            ports.append((kind,n,(lateral,y,z),member))
+        racks[key] = ports
     return models, racks
 
 
@@ -43,7 +56,8 @@ def generate(data):
         lines.append('    {"%(model)s", %(caliber_mm)s, %(rpm)s, %(slug_kg)s, %(speed_mps)s},' % m)
     lines.extend(["};","constexpr GunMount fixed_guns[]{"])
     for key, feeds in racks.items():
-        row = ", ".join(f"{{{i}, {n}}}" for i,n in feeds)
+        row = ", ".join(f"{{{i}, {n}, 0., {{{x:g},{y:g},{z:g}}}, {member}}}"
+                        for i,n,(x,y,z),member in feeds)
         lines.append('    {"'+key+'", {{'+row+'}}},')
     lines.append("};")
     return "\n".join(lines)+"\n"

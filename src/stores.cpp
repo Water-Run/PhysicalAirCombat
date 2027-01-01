@@ -427,8 +427,13 @@ std::string_view Avionics::inhibit(bool powered,bool on_ground,bool gun_trigger)
     if(selected_store==Weapon::none)return "empty";
     if(selected_store==Weapon::gun){
         if(gun_rounds<=0)return "empty";
-        if(gun_heat>.95)return "heat";
-        return {};
+        bool online=false;
+        for(const auto& feed:feeds)if(feed.type && feed.connected && feed.rounds>0){
+            online=true;
+            if(feed.level()<=.95)return {};
+        }
+        if(!online)return "feed";
+        return "heat";
     }else if(mounts[rack].state!=Rack::loaded)return "rack";
     if(release_wait>0.)return "wait";
     if(seeker==Seeker::preparing)return "preparing";
@@ -608,8 +613,15 @@ void World::avionics(AircraftSlot& a) {
     auto& v=a.avionics;
     const bool bus=a.systems.state().powered;
     v.prepare_stations(bus);
+    v.gun_heat=0.;
+    for(auto& feed:v.feeds)if(feed.type){
+        const auto& section=a.structure.part(feed.support);
+        feed.connected=section.active && !section.detached && section.integrity()>0.;
+        if(feed.heat_j>0. || v.cannon)feed.cool(store_air_density(a.flight),a.flight.tas_mps,fixed_dt);
+        if(feed.connected)v.gun_heat=std::max(v.gun_heat,feed.level());
+        if(!bus)feed.cycling_s=std::max(0.,feed.cycling_s-fixed_dt);
+    }
     if(!bus){rail_sensors(a,false,nullptr);v.power_down(false);return;}
-    v.gun_heat=std::max(0.,v.gun_heat-fixed_dt*.145);
     v.release_wait=std::max(0.,v.release_wait-fixed_dt);
     if(v.lock_request && (!v.target() || v.target()->shared || v.target()->age>=.41))v.cycle_track();
     const auto* contact=v.target();
@@ -730,11 +742,10 @@ void World::avionics(AircraftSlot& a) {
 }
 
 namespace {
-Vec gun_location(const Airframe& a,int index,int count){
-    // Approximate installation in aircraft coordinates. Preserve the old
-    // datum for one feed. Multiple feeds have distinct reflected origins.
-    const double x=count==1?.193:(index%2?1.:-1.)*(.193+.093*(index/2));
-    return {x,.099,-a.length_m*.396};
+Vec gun_location(const AircraftSlot& a,const GunFeed& feed){
+    // The nozzle, the outgoing mass and the reaction share the same
+    // point on the moving support, including a bent wing root.
+    return a.structure.material_point(feed.support,feed.muzzle);
 }
 }
 void World::fire(AircraftSlot& a){
@@ -744,37 +755,42 @@ void World::fire(AircraftSlot& a){
         const int count=int(std::count_if(v.feeds.begin(),v.feeds.end(),[](const auto& feed){return feed.type!=0;}));
         // Advance all magazines on the same clock. Ties have stable feed
         // order. Even a coarse tick can contain several individual rounds.
-        while(v.gun_rounds>0 && v.gun_heat<=.95){
+        while(v.gun_rounds>0){
             int next=-1;
+            double release=fixed_dt;
             for(int i=0;i<count;++i){
-                const auto& candidate=v.feeds[i];
-                if(candidate.rounds && candidate.cycling_s+1.e-10<fixed_dt &&
-                   (next<0 || candidate.cycling_s<v.feeds[next].cycling_s))next=i;
+                const double candidate=v.feeds[i].ready_time(fixed_dt);
+                if(candidate+1.e-10<release){next=i;release=candidate;}
             }
             if(next<0)break;
             auto& feed=v.feeds[next];
             const auto& gun=gun_type(feed.type);
-            const auto muzzle=gun_location(a.spec,next,count);
+            const auto muzzle=gun_location(a,feed);
+            const auto back=a.structure.material_point(feed.support,feed.muzzle+Vec{0.,0.,.1});
+            const auto out=(muzzle-back).normalized()*gun.speed_mps;
+            if(out.squared()<1.){feed.connected=false;continue;}
             // Full magazines are included in the starting airframe mass.
             // Their structural support is a fitted fuselage lump. No casing
             // or propellant mass is inferred from the projectile weight.
             if(!a.structure.release_equipment(Keel,gun.projectile_kg))break;
             const auto rigid=Motion::flight(a.flight);
             const auto carried=rigid.point_velocity(muzzle);
-            const double birth=feed.cycling_s/fixed_dt;
+            const double birth=release/fixed_dt;
             const auto start=departure_point(a,muzzle,birth);
-            objects.push_back({++serial,a.id,-1,type,start,carried-rigid.basis.back*gun.speed_mps});
+            objects.push_back({++serial,a.id,-1,type,start,carried+rigid.basis.world(out)});
             auto& projectile=objects.back();
             projectile.gun=feed.type;
             projectile.born_fraction=birth;
-            transfer_round(a,muzzle,gun.projectile_kg,{0.,0.,-gun.speed_mps},true);
+            transfer_round(a,muzzle,gun.projectile_kg,out,true);
             --feed.rounds;
             --v.gun_rounds;
-            v.gun_heat+=.012*gun.projectile_kg/(.102*count);
-            v.last_shot=time()+feed.cycling_s;
+            feed.cycle(fixed_dt-release);
+            v.gun_heat=std::max(v.gun_heat,feed.level());
+            v.last_shot=time()+release;
             record("gun",a,v.selected,-1,v.gun_heat,type,start,birth);
             history.back().gun=feed.type;
-            feed.cycling_s+=60./gun.rpm;
+            history.back().feed=next;history.back().article_serial=projectile.serial;
+            feed.cycling_s=release+60./gun.rpm;
         }
         for(auto& feed:v.feeds)feed.cycling_s=std::max(0.,feed.cycling_s-fixed_dt);
         return;

@@ -81,6 +81,17 @@ struct GunType {
 struct GunFeed {
     int type=0,rounds=0;
     double cycling_s=0.;
+    Vec muzzle{};
+    int support=Keel;
+    bool connected=true;
+    // Retained heat over the local cooling bath. The old generic feed
+    // provides the simulation scale; no gun temperature is inferred.
+    double heat_j=0.,input_j=0.,released_j=0.,cooling_rate=0.;
+    static constexpr double scale_j=.5*.102*641.*641.*.06/.012;
+    double level()const{return heat_j/scale_j;}
+    void cool(double density,double speed,double dt);
+    double ready_time(double dt)const;
+    void cycle(double offset_to_end);
 };
 struct GunMount {
     std::string_view aircraft;
@@ -276,7 +287,7 @@ struct FlightEvent {
     // An operation the aircraft could not carry out, and the reason.
     std::string operation{},cause{};
     int gun=0;
-    int article_serial=0,other_serial=0,store_plate=0;
+    int article_serial=0,other_serial=0,store_plate=0,feed=-1;
     Weapon struck=Weapon::none;
     std::shared_ptr<const RoundContact> metal{};
     double burst_work_j=0.;

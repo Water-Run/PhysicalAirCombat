@@ -13,6 +13,34 @@ const GunType& gun_type(int id){
     if(id<0 || id>=gun_type_count())throw std::invalid_argument("Unknown trial gun");
     return gun_models[id];
 }
+void GunFeed::cool(double density,double speed,double dt){
+    // Shared game heat-transfer fit. Only the excess above the ambient
+    // bath is tracked; the feed cools after release of the trigger or bus.
+    cooling_rate=.025+.12*std::sqrt(std::max(0.,density*speed)/(1.225*160.));
+    if(heat_j<=0. || dt<=0.)return;
+    const double lost=heat_j*(-std::expm1(-cooling_rate*dt));
+    heat_j-=lost;released_j+=lost;
+}
+
+double GunFeed::ready_time(double dt)const{
+    if(!connected || !rounds || !type)return dt;
+    if(!heat_j || cooling_rate<=0.)return cycling_s;
+    // heat_j has already advanced to the end of this interval. Determine
+    // when a hot feed first falls back below the common exercise limit.
+    const double limit=.95*scale_j;
+    if(heat_j>=limit)return dt;
+    // 1-x is a conservative lower bound on exp(-x).
+    if(heat_j<=limit*(1.-cooling_rate*dt))return cycling_s;
+    return std::max(cycling_s,dt+std::log(heat_j/limit)/cooling_rate);
+}
+
+void GunFeed::cycle(double offset_to_end){
+    const auto& cartridge=gun_type(type);
+    const double supplied=.06*.5*cartridge.projectile_kg*cartridge.speed_mps*cartridge.speed_mps;
+    const double left=supplied*std::exp(-cooling_rate*offset_to_end);
+    input_j+=supplied;released_j+=supplied-left;heat_j+=left;
+}
+
 const GunMount& gun_mount(std::string_view id){
     static constexpr GunMount empty{};
     for(const auto& mount:fixed_guns)if(mount.aircraft==id)return mount;

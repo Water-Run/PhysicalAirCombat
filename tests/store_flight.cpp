@@ -418,10 +418,59 @@ void ballistics(){
     std::cout<<feeds<<" round profiles, vacuum, wind, work and step-rate checks passed\n";
 }
 
+void independent_feeds(const std::string& root){
+    const auto& single=gun_mount("J-7G").feeds;
+    check(single[0].type==14 && single[0].rounds==60 && !single[1].type,"export variant used on J-7G");
+    near((single[0].muzzle-Vec{.32,-.49,-2.90}).length(),0.,1.e-8,"ventral barrel alignment");
+    const auto& pair=gun_mount("J-12").feeds;
+    near((pair[0].muzzle-Vec{-.546,-.2045,-2.711}).length(),0.,1.e-8,"port lip");
+    near((pair[1].muzzle-Vec{.546,-.2045,-2.711}).length(),0.,1.e-8,"starboard lip");
+    check(pair[0].support==RootL && pair[1].support==RootR,"both feeds share one root");
+    auto quiet=pair[0],stream=pair[0];
+    quiet.cycle(0.);stream.cycle(0.);
+    quiet.cool(1.,0.,.6);
+    for(int i=0;i<72;++i)stream.cool(1.,170.,1./120.);
+    check(stream.heat_j<quiet.heat_j && stream.released_j>quiet.released_j,"air motion had no thermal effect");
+    near(stream.input_j,stream.heat_j+stream.released_j,1.e-8,"gun heat ledger");
+
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    double reference_heat=0.;
+    for(int hz:{30,120,540,720}){
+        Mission m;m.aircraft="J-12";m.scenario=Scenario::free;m.weather=Weather::clear;
+        m.physics_hz=hz;m.loadout=3;
+        World w(root+"/data/fdm",terrain,m);
+        auto& pilot=w.at(0);
+        auto& av=pilot.avionics;
+        av.armed=true;
+        InputFrame input{};
+        input.cannon=true;
+        w.issue(0,input);
+        av.feeds[0].input_j=av.feeds[0].heat_j=1.5*GunFeed::scale_j;
+        const auto before=pilot.geo();
+        const auto frame=pilot.frame();
+        const auto port=pilot.structure.material_point(RootR,av.feeds[1].muzzle);
+        w.advance(hz/5);
+        check(av.feeds[0].rounds==80 && av.feeds[1].rounds<120,"hot barrel blocked another feed");
+        const auto first=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="gun";});
+        check(first!=w.history.end() && first->feed==1 && first->article_serial>0,"missing live feed");
+        const auto delta=frame.body(Vec::between(before,first->point))-port;
+        near(delta.length(),0.,.006,"projectile and visible lip diverged");
+        const auto& right=av.feeds[1];
+        near(right.input_j,right.heat_j+right.released_j,1.e-7,"hot/cold feed balance");
+        if(hz==30)reference_heat=right.heat_j;
+        else near(right.heat_j/reference_heat,1.,.0001,"cycling heat drift");
+        av.feeds[1].connected=false;
+        check(av.inhibit(true,false,true)=="heat","disconnected support continued firing");
+        av.feeds[0].connected=false;
+        check(av.inhibit(true,false,true)=="feed","total support loss not reported");
+    }
+    std::cout<<"Port, starboard and ventral origins, isolated cooling and single-side failure passed\n";
+}
+
 void firing(const std::string& root){
     Terrain terrain(root+"/data/terrain/strait.acd");
     for(int rate:{30,120,540}){
-        for(const auto& name:{"F-15C","F-20","J-12","MiG-29A"}){
+        for(const auto& name:{"F-15C","F-20","J-12","J-7G","MiG-29A"}){
             Mission m;
             m.aircraft=name;m.scenario=Scenario::free;m.loadout=3;
             m.physics_hz=rate;m.weather=Weather::clear;
@@ -890,6 +939,7 @@ int main(int argc,char** argv)try{
     sight_frames();
     receiver_continuity(argc>1?argv[1]:".");
     ballistics();
+    independent_feeds(argc>1?argv[1]:".");
     firing(argc>1?argv[1]:".");
     separation(argc>1?argv[1]:".");
     selection(argc>1?argv[1]:".");
