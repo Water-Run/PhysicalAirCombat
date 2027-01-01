@@ -175,7 +175,9 @@ static func fuel_ink(coat:ShaderMaterial,reading:Dictionary,body:bool,chamber:=-
         var d:Array=reading.get("panelDown",[])
         var levels:Array=reading.get("panelLevels",[])
         var index:=-2-chamber
-        if d.size()==3 and index<levels.size():
+        var individual:Array=reading.get("panelFills",[])
+        if index<individual.size():fill=float(individual[index])
+        if d.size()==3 and index<levels.size() and fill>0. and fill<1. and vec(d).length_squared()>.5:
             plane=[d[0],d[1],d[2],levels[index]]
     elif not body and reading.has("rootFill"):
         fill=reading.rootFill

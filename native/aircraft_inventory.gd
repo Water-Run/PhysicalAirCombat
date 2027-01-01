@@ -35,7 +35,21 @@ static func engine_name(model:String,index:int)->String:
             return "左外涡桨发动机" if x<0. else "右外涡桨发动机"
         if inboard:return "左内发动机" if x<0. else "右内发动机"
         return "左外发动机" if x<0. else "右外发动机"
-    return ("左发动机" if x<0. else "右发动机")+" %d"%(index+1)
+    # Eight engines are stored in port/starboard pairs, inboard first.
+    # Airframe station numbers run from the port tip to starboard.
+    var ordinal:=1
+    for unit in engines:
+        var site:Array=unit.get("point",[])
+        if site.size()!=3:return numbered
+        if float(site[1])<x:ordinal+=1
+    return ("左发动机" if x<0. else "右发动机")+" %d"%ordinal
+
+static func switch_name(model:String,index:int)->String:
+    REG.ready()
+    var motors:Array=REG.profiles.get(model,{}).get("engines",[])
+    if index<0 or index>=motors.size():return ""
+    if motors.size()>=4 and index<2:return "左侧发动机" if index==0 else "右侧发动机"
+    return engine_name(model,index)
 
 static func visible(id:String,profile:Dictionary,registered:bool,exterior:bool,flight_model:bool)->bool:
     return not id.is_empty() and id!="F-5E" and registered and exterior and flight_model and not profile.get("engines",[]).is_empty()

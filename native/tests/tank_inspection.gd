@@ -55,6 +55,56 @@ func capture_view(view:VIEW,id:String,tag:String)->void:
     var image:Image=view.stage.get_texture().get_image()
     check(image.save_png(folder+id+"-"+tag+".png")==OK,id+" save")
 
+func _box(size_:Vector3,center:Vector3,v:PackedVector3Array,t:PackedInt32Array)->void:
+    var a:=AABB(center-size_*.5,size_)
+    var first:=v.size()
+    for i in 8:v.append(a.get_endpoint(i))
+    for i in [0,2,3,0,3,1,4,5,7,4,7,6,0,1,5,0,5,4,2,6,7,2,7,3,0,4,6,0,6,2,1,3,7,1,7,5]:
+        t.append(first+i)
+
+func _area(v:PackedVector3Array)->float:
+    var total:=0.
+    for k in range(0,v.size(),3):total+=.5*(v[k+1]-v[k]).cross(v[k+2]-v[k]).length()
+    return total
+
+func section_geometry()->void:
+    var v:=PackedVector3Array()
+    var t:=PackedInt32Array()
+    _box(Vector3(2.,2.,2.),Vector3.ZERO,v,t)
+    check(is_equal_approx(_area(VIEW.SECTION.section(v,t,Vector4(0,1,0,0))),4.),"half-full box")
+    check(is_equal_approx(_area(VIEW.SECTION.section(v,t,Vector4(1,1,0,0))),sqrt(2.)*4.),"tilted surface")
+    _box(Vector3.ONE,Vector3.ZERO,v,t)
+    check(is_equal_approx(_area(VIEW.SECTION.section(v,t,Vector4(0,1,0,0))),3.),"liquid bridged a dry tunnel")
+    _box(Vector3.ONE,Vector3(0.,0.,3.),v,t)
+    check(is_equal_approx(_area(VIEW.SECTION.section(v,t,Vector4(0,1,0,0))),4.),"separated regions joined")
+    check(VIEW.SECTION.section(v,t,Vector4(0,1,0,4)).is_empty(),"surface outside vessel")
+
+func framing(view:VIEW,id:String)->void:
+    var start:=view.center
+    var seen:=0
+    for key in view.components:
+        var fitted:Dictionary=view.components[key]
+        if not fitted.tag in ["generator1","battery","hydraulic1"] and not fitted.has("chamber"):continue
+        view.select(fitted.owner,key)
+        if not seen:check(view.focus_selection(),id+" cannot focus "+fitted.tag)
+        check(view.focused and view.zoom<1.,id+" no detailed framing "+fitted.tag)
+        var count:=0
+        for item in view.surfaces:
+            if not item.chosen:continue
+            var node:MeshInstance3D=item.node
+            if not node.is_visible_in_tree():continue
+            count+=1
+            var box:AABB=node.global_transform*node.get_aabb()
+            for i in 8:
+                var pixel:=view.cam.unproject_position(box.get_endpoint(i))
+                check(Rect2(Vector2.ZERO,Vector2(view.stage.size)).has_point(pixel),
+                    id+" inspection detail clipped "+fitted.tag)
+        check(count>0,id+" no highlighted surfaces "+fitted.tag)
+        seen+=1
+    check(seen>=2,id+" missing equipment or chambers")
+    view.select(-1)
+    check(not view.focused and is_equal_approx(view.zoom,1.) and view.center.is_equal_approx(start),id+" lost datum")
+
 func check_cells(view:VIEW,id:String,packet:Dictionary)->void:
     var slots:Dictionary={}
     for key in view.components:
@@ -74,11 +124,38 @@ func check_cells(view:VIEW,id:String,packet:Dictionary)->void:
             if chosen:focused+=1
         check(focused==1,id+" selection misses or duplicates a physical vessel")
         if biggest<0 or row.chambers[index].litres>row.chambers[biggest].litres:biggest=index
-    if not capture or not details or biggest<0:return
+    if biggest<0:return
     # Open the same inspection at a useful working fill even when this
     # circuit is dry at half total fuel, for example on an A340.
     var working:=stand(id,.8 if row.fill<.1 else .5)
     view.refresh(working,VIEW.group_data(working,working.get("members",[])),PackedFloat32Array())
+    var target:Dictionary=view.components[slots[biggest]]
+    view.select(target.owner,slots[biggest])
+    view.show_section(true)
+    var exposed:=0
+    var sensors:=0
+    for item in view.surfaces:
+        if item.chamber>=0:
+            var plane:Vector4=item.shade.get_shader_parameter("service_cut")
+            check((plane!=Vector4.ZERO)==(item.chamber==biggest),id+" cut crossed the adjacent shell")
+        if item.probe==biggest and item.chosen:sensors+=1
+    for cap in view.cut_faces:
+        if cap.name=="Free surface":
+            exposed+=1
+            var face:PackedVector3Array=cap.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+            check(_area(face)>1.e-6,id+" empty fuel surface")
+            var wet:Array=working.state.tanks[2].chambers[biggest].surface
+            var ref:=VIEW.SECTION.rest_transform(cap.get_parent())
+            for vertex in face:
+                var p:Vector3=ref*vertex
+                var error:=p.x*float(wet[0])+p.y*float(wet[1])+(p.z-ref.origin.z)*float(wet[2])+float(wet[3])
+                check(absf(error)<.00005,id+" section and outlet disagree")
+    check(sensors>0,id+" pickup missing in section")
+    if working.state.tanks[2].chambers[biggest].has("surface"):
+        check(exposed==1,id+" expected one physical free surface")
+    view.show_section(false)
+    check(view.cut_faces.is_empty(),id+" cut persisted")
+    if not capture or not details:return
     var bounds:=AABB()
     var any:=false
     for item in view.surfaces:
@@ -88,7 +165,6 @@ func check_cells(view:VIEW,id:String,packet:Dictionary)->void:
         any=true
     view.center=bounds.get_center()
     view.zoom=clampf(bounds.size.length()*.82/view.length_,.07,.83)
-    var target:Dictionary=view.components[slots[biggest]]
     view.select(target.owner,view.tank_sections[Vector2i(target.owner,2)])
     for pose in [[-1.18,.43,"cells"],[-1.57,.04,"profile"],[-1.26,-.6,"underside"]]:
         view.yaw=pose[0]
@@ -98,21 +174,19 @@ func check_cells(view:VIEW,id:String,packet:Dictionary)->void:
     view.select(target.owner,slots[biggest])
     view.yaw=-.97
     view.elev=.36
-    var unit:MeshInstance3D=target.node
-    var cell_box:AABB=unit.global_transform*unit.get_aabb()
-    view.center=cell_box.get_center()
-    view.zoom=clampf(cell_box.size.length()/view.length_,.05,.68)
-    view._position()
+    check(view.focus_selection(),id+" selected vessel close-up")
     await capture_view(view,id,"cell")
-    for key in view.components:
-        var entry:Dictionary=view.components[key]
-        if entry.tag!="generator1":continue
-        view.select(entry.owner,key)
-        view.center=entry.node.global_position
-        view.zoom=clampf(1.5/view.length_,.022,.16)
-        view._position()
-        await capture_view(view,id,"generator")
-        break
+    view.show_section(true)
+    await capture_view(view,id,"cutaway")
+    view.show_section(false)
+    for shot in ["generator","transfer","hydraulic","battery"]:
+        for key in view.components:
+            var entry:Dictionary=view.components[key]
+            if not entry.tag.begins_with(shot):continue
+            view.select(entry.owner,key)
+            await capture_view(view,id,shot)
+            break
+    view.reset_view()
 
 func inspect_airframe(id:String)->void:
     var packet:=stand(id,.5)
@@ -131,6 +205,10 @@ func inspect_airframe(id:String)->void:
     view.yaw=-1.05
     view.elev=.38
     view._position()
+    framing(view,id)
+    for motor in packet.state.engines:
+        check(motor.has("meter") and motor.controlLink==1. and motor.feedLink==1. and motor.lineLossKgS==0.,
+            id+" engine connections missing or leaking on stand")
     var mass:=0.
     var capacity:=0.
     for i in 3:
@@ -162,7 +240,8 @@ func inspect_airframe(id:String)->void:
             if item.chamber<=-2:
                 actual=tank.panelFill
                 var slot:=-2-int(item.chamber)
-                joined=tank.has("panelLevels")
+                if tank.has("panelFills"):actual=tank.panelFills[slot]
+                joined=tank.has("panelLevels") and actual>0. and actual<1. and VIEW.RIG.vec(tank.panelDown).length_squared()>.5
                 if joined:
                     check(slot<tank.panelLevels.size(),id+" no liquid level for rib")
                     check(is_equal_approx(plane.w,float(tank.panelLevels[slot])),id+" wing liquid level")
@@ -183,7 +262,8 @@ func inspect_airframe(id:String)->void:
         for entry in view.mesh.tank_coats[i]:
             var reading:Dictionary=packet.state.tanks[i]
             var value:float=reading.chambers[entry[2]].fill if entry[2]>=0 else reading.get("rootFill",reading.fill)
-            if entry[2]<=-2:value=reading.panelFill
+            if entry[2]<=-2:
+                value=reading.panelFills[-2-int(entry[2])] if reading.has("panelFills") else reading.panelFill
             check(is_equal_approx(entry[0].get_shader_parameter("fuel_fraction"),value),id+" in-flight section")
     # Display the same airframe before and after loading an older snapshot.
     var legacy:=packet.duplicate(true)
@@ -193,6 +273,7 @@ func inspect_airframe(id:String)->void:
         row.erase("chambers")
         row.erase("rootFill")
         row.erase("panelFill")
+        row.erase("panelFills")
         row.erase("panelDown")
         row.erase("panelLevels")
         row.erase("capacityKg")
@@ -203,7 +284,8 @@ func inspect_airframe(id:String)->void:
             var current:Dictionary=sample.state.tanks[item.tank]
             var expected:float=current.get("rootFill",current.get("fill",-1.))
             if item.chamber>=0 and current.has("chambers"):expected=current.chambers[item.chamber].fill
-            if item.chamber<=-2:expected=current.get("panelFill",-1.)
+            if item.chamber<=-2:
+                expected=current.panelFills[-2-int(item.chamber)] if current.has("panelFills") else current.get("panelFill",-1.)
             check(is_equal_approx(item.shade.get_shader_parameter("fuel_fraction"),expected),id+" seek")
         if capture:
             var tag:="live" if sample.state.tanks[2].has("fill") else "legacy"
@@ -216,6 +298,7 @@ func inspect_airframe(id:String)->void:
     view.free()
 
 func run()->void:
+    section_geometry()
     var ids:=Array(OS.get_cmdline_user_args())
     capture=ids.has("--capture")
     ids.erase("--capture")

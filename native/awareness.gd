@@ -308,16 +308,19 @@ func _alerts(data:Dictionary)->void:
     if last_stages.size()==aircraft.size() and int(p.end)==0 and not s.wow:
         var stopped:=0
         var reason:=""
+        var engine:=""
         for i in aircraft.size():
             var motor:Dictionary=aircraft[i]
             if last_stages[i]==3 and motor.stage!=3:
                 stopped+=1
+                engine=preload("res://aircraft_inventory.gd").engine_name(str(p.id),i)
                 reason=["","电源异常","油门未回慢车","供油中断","发动机损伤","启动超时","等待启动机"][int(motor.inhibit)]
                 if reason.is_empty():reason="转速下降"
             elif last_stages[i]!=3 and motor.stage==3:
-                announce("%d 号发动机已恢复运转"%(i+1),C.GOOD)
+                announce(preload("res://aircraft_inventory.gd").engine_name(str(p.id),i)+" · 恢复运转",C.GOOD)
         if stopped:
-            announce(("双发熄火" if stopped==2 else "发动机停转")+"  ·  "+reason,C.DANGER,7.)
+            var source:=engine if stopped==1 else "%d 台发动机"%stopped
+            announce(source+" · 熄火  ·  "+reason,C.DANGER,7.)
         if last_pressure<.48 and pressure>=.48 and loss.is_empty():
             announce("液压回升  ·  检查舵面响应",C.GOOD)
     if loss!=last_reason and not loss.is_empty():announce("失控  ·  "+loss,C.DANGER,9.)

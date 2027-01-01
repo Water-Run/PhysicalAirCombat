@@ -501,7 +501,14 @@ func _structure(x:float,y:float,w:float,h:float)->void:
         var top:=y+(i/stride)*26.
         C.divider(ui,pos,top+15.,10.,10.,order[idx])
         C.label(ui,VIEW.CAPTIONS[idx],pos+16.,top+5.,54.,30.,14,C.contrast(order[idx]))
-    C.label(ui,"旋转 / 缩放    点选部件    再点看内层    点空白还原" if int(packet.own.end)!=6 else "残骸分布    拖动旋转    滚轮缩放    列表筛选来源",x,y+h-41.,left,36.,15,C.MUTED)
+    if int(packet.own.end)!=6:
+        var reserve:=minf(190.,left*.48)
+        var help:="旋转 / 缩放    点选部件    再点看内层    点空白还原" if left-reserve>370. else "点选部件"
+        C.label(ui,help,x,y+h-41.,left-reserve-6.,36.,15,C.MUTED)
+        C.button(ui,"查看细节",x+left-reserve,y+h-41.,reserve*.56-3.,36.,model_view.focus_selection,"default","",15)
+        C.button(ui,"全机",x+left-reserve*.44,y+h-41.,reserve*.44,36.,model_view.reset_view,"default","",15)
+    else:
+        C.label(ui,"残骸分布    拖动旋转    滚轮缩放    列表筛选来源",x,y+h-41.,left,36.,15,C.MUTED)
     var names:Array=[]
     for item in part_numbers:names.append(VIEW.label(item,packet.own.id))
     detail_choice=C.field(ui,names,part_numbers.find(detail),x+w-b,y-61.,b,45.,
@@ -597,6 +604,24 @@ func _select_part(part:int,child:=-1)->void:
     if choices.size()>1 and not data.get("destroyed",false):
         C.field(info,names,choices.find(child),13.,offset-3.,w-26.,39.,func(i):_select_part(part,choices[i]))
         offset+=45.
+    if model_view.can_cut() and not data.get("destroyed",false):
+        var cut:=model_view.section_open
+        C.button(info,"合上油舱" if cut else "剖开油舱",13.,offset,108.,35.,func():
+            model_view.show_section(not cut,model_view.section_fraction)
+            if not cut:model_view.focus_selection()
+            _select_part(part,child),"selected" if cut else "default","",15)
+        if cut:
+            var slider:=HSlider.new()
+            slider.min_value=5
+            slider.max_value=95
+            slider.step=1
+            slider.value=model_view.section_fraction*100.
+            slider.tooltip_text="保留宽度"
+            slider.value_changed.connect(func(n):model_view.show_section(true,n*.01))
+            C.place(info,slider,133.,offset,w-151.,35.)
+        else:
+            C.label(info,"沿机身纵向剖开",132.,offset,w-145.,35.,14,C.MUTED)
+        offset+=41.
     var values:Array=[]
     if VIEW.EQUIPMENT.has(tag) or tag.begins_with("transfer"):
         var device:Dictionary=data.get("equipment",{}).get(tag,{})
@@ -615,6 +640,9 @@ func _select_part(part:int,child:=-1)->void:
                 if chamber.has("transferKgS"):values.append(["分舱流量","%+.3f kg/s"%chamber.transferKgS])
             if tank.has("capacityKg"):
                 values.append_array([["全箱可用容量","%.2f kg"%tank.capacityKg],["全箱余量","%.1f %%"%(100.*tank.fill)]])
+            if tank.has("outboardKg"):
+                values.append_array([["外段余油","%.2f kg"%tank.outboardKg],
+                    ["外段可用容量","%.2f kg"%tank.outboardCapacityKg]])
             values.append_array([["全箱余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
                 ["吸油口浸没","%.0f %%"%(100.*tank.pickup)],["供油压力","%.0f %%"%(100.*tank.pressure)],
                 ["供油通路","可用" if tank.open else "中断"]])
@@ -624,6 +652,8 @@ func _select_part(part:int,child:=-1)->void:
             if tank.has("wallM2"):
                 values.append_array([["油箱壁破口","%.2f cm²"%(float(tank.wallM2)*10000.)],
                     ["破口流量","%.3f kg/s"%float(tank.wallKgS)]])
+            if tank.get("branchKgS",0.)>0.:
+                values.append(["供油管外泄","%.4f kg/s"%float(tank.branchKgS)])
         elif tag.begins_with("transfer"):
             var j:=int(tag.trim_prefix("transfer"))-1
             var cells:Array=s.tanks[2].get("chambers",[]) if s.get("tanks",[]).size()>2 else []
@@ -698,6 +728,9 @@ func _select_part(part:int,child:=-1)->void:
             values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
         if data.get("openedM2",0.)>0.:
             values.append(["蒙皮撕开面积","%.1f cm²"%(data.openedM2*10000.)])
+        if data.has("wearMm3"):
+            values.append_array([["累计磨损量","%.3f mm³"%data.wearMm3],
+                ["磨损耗功","%.3f J"%data.wearWorkJ],["摩擦热","%.2f J"%data.rubHeatJ]])
         if child<0 and detail in [3,4] and s.has("hydraulics"):
             var line:=detail-3
             if s.has("pressure"):values.append(["主供回路压力","%.1f %%"%(100.*s.pressure[line])])
@@ -713,6 +746,13 @@ func _select_part(part:int,child:=-1)->void:
                 values.append_array([["低压 / 高压","%.1f / %.1f %%"%[motor[0]*100.,motor[3]*100.]],
                     ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],["供油压力","%.1f %%"%(s.feed[m]*100.)],
                     ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
+                if m<s.get("engines",[]).size():
+                    var route:Dictionary=s.engines[m]
+                    if route.has("controlLink"):
+                        values.append_array([["油门传动","%.1f %%"%(route.controlLink*100.)],
+                            ["计量阀指令","%.1f %%"%(route.meter*100.)],
+                            ["供油管完整度","%.1f %%"%(route.feedLink*100.)],
+                            ["供油管外泄","%.4f kg/s"%route.lineLossKgS]])
         elif detail>=24 and detail-24<p.mounts.size():
             var attachment:Array=p.mounts[detail-24]
             values.append(["挂载",LABELS.store_title(int(attachment[0]),true)])
@@ -743,17 +783,28 @@ func _select_part(part:int,child:=-1)->void:
                     ["弹性储能","%.1f kJ"%(stroke.springJ*.001)],["阻尼耗散","%.1f kW"%(stroke.lossW*.001)]])
         else:values.append(["进水比例","%.1f %%"%(100.*data.get("water",0.))])
         if data.get("fire",0.)>0.:values.append(["火情","%.1f %%"%(data.fire*100.)])
-    var gap:=minf(51.,(info.size.y-19.-offset)/values.size())
+    var rows:Control=info
+    var gap:=minf(51.,(info.size.y-19.-offset)/maxi(1,values.size()))
+    if gap<26.:
+        var scroll:=ScrollContainer.new()
+        scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+        C.place(info,scroll,0.,offset,w,info.size.y-19.-offset)
+        rows=Control.new()
+        scroll.add_child(rows)
+        w-=20.
+        gap=31.
+        rows.custom_minimum_size=Vector2(w,values.size()*gap)
+        offset=0.
     for j in values.size():
         var top:=offset+j*gap
-        C.divider(info,14.,top,w-28.)
+        C.divider(rows,14.,top,w-28.)
         var px:=14 if gap<34. else 16
-        C.label(info,values[j][0],16.,top,w*.43,gap,px,C.MUTED)
+        C.label(rows,values[j][0],16.,top,w*.43,gap,px,C.MUTED)
         if values[j][0]=="机组":
             var crew:Array=s.get("crew",[])
-            _crew_display(info,Rect2(99. if crew.size()<3 else 66.,top+2.,w-(117. if crew.size()<3 else 77.),gap-5.),crew)
+            _crew_display(rows,Rect2(99. if crew.size()<3 else 66.,top+2.,w-(117. if crew.size()<3 else 77.),gap-5.),crew)
             continue
-        var value:=C.label(info,values[j][1],w*.39,top,w*.61-18.,gap,px+1,C.INK,2)
+        var value:=C.label(rows,values[j][1],w*.39,top,w*.61-18.,gap,px+1,C.INK,2)
         value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func _combat(x:float,y:float,w:float,h:float)->void:
@@ -810,7 +861,7 @@ func _combat_readings()->void:
         card.custom_minimum_size.y=55.+lines.size()*25.
         feed.add_child(card)
         var mine:bool=event.actor==packet.slot
-        var note:=HISTORY.describe(event,int(packet.slot))
+        var note:=HISTORY.describe(event,int(packet.slot),packet)
         if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
         if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
         C.divider(card,0.,0.,right-12.)
@@ -941,7 +992,7 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
         row.custom_minimum_size.y=40. if detail_.is_empty() else 65.
         list.add_child(row)
         C.label(row,HISTORY.event_stamp(event,packet.hz),0.,0.,122.,36.,14,C.PALE,2)
-        var text_:=HISTORY.describe(event,int(packet.slot))
+        var text_:=HISTORY.describe(event,int(packet.slot),packet)
         var idx:=int(event.part)
         if idx>=0 and event.key in ["separation","failure","shedding","impact"]:
             text_+=" · "+VIEW.label(idx,packet.own.id)

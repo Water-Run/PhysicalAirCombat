@@ -49,7 +49,15 @@ func record(frame:Dictionary)->void:
     var latest:=event_tick
     for event in frame.get("events",[]):
         if event.has("seq"):
-            if int(event.seq)<=sequence:continue
+            if int(event.seq)<=sequence:
+                if event.has("lastTick") and event.key=="collision":
+                    # Same event, additional pressure samples. Update its
+                    # work without moving the event or replaying the sound.
+                    for i in logs.size():
+                        if logs[i].get("seq",-1)!=event.seq:continue
+                        if event.lastTick>=logs[i].get("lastTick",-1):logs[i]=event
+                        break
+                continue
             sequence=int(event.seq)
         elif int(event.tick)<=event_tick:continue
         latest=maxi(latest,int(event.tick))
@@ -61,8 +69,14 @@ func record(frame:Dictionary)->void:
 
 # Event work belongs to the receiving aircraft. Old tapes can lack
 # a measurement. In particular a missing field does not imply a miss.
-static func describe(event:Dictionary,slot:=-1)->String:
+static func describe(event:Dictionary,slot:=-1,frame:Dictionary={})->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key in ["engine_on","engine_off"] and int(event.get("part",-1))>=0:
+        # Engine events carry a zero-based drive index. Damage events
+        # carry the structural part number instead.
+        var model:="" if frame.is_empty() else receiver_model(event,frame)
+        var motor:=preload("res://aircraft_inventory.gd").engine_name(model,int(event.part))
+        return motor+" · "+("启动" if event.key=="engine_on" else "熄火")
     if event.key=="refused":
         var reason:=preload("res://operations.gd").refusal(event)
         return title if reason.is_empty() else reason
@@ -81,6 +95,7 @@ static func describe(event:Dictionary,slot:=-1)->String:
     return subject+title+" · "+energy(joules)
 
 static func energy(joules:float)->String:
+    if joules>0. and joules<1.:return "%.3f J"%joules if joules>=.001 else "%.3f mJ"%(joules*1000.)
     if joules>=1.e6:return "%.2f MJ"%(joules*1.e-6)
     return "%.0f J"%joules if joules<1000. else "%.1f kJ"%(joules*.001)
 
@@ -114,13 +129,18 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         var title:=VIEW.label(int(record.part),model)+"    "+energy(record.workJ)
         if cut>0.:title+="    新增破口 "+area(cut)
         lines.append(title)
+    if event.has("patches"):
+        lines.append("接触采样数    %d"%int(event.patches))
+        lines.append("滑动耗功    "+energy(float(event.slideJ)))
+        lines.append("摩擦热    "+energy(float(event.frictionHeatJ)))
+        if event.has("wearWorkJ"):lines.append("磨损耗功    "+energy(float(event.wearWorkJ)))
     var summary:=VIEW.label(int(largest.part),model)
     if received.size()>1:summary+="等%d处"%received.size()
     return {"sections":summary,"cut":total,"model":model,"lines":lines,
         "summary":summary+"    "+("新增破口 "+area(total) if total>0. else "未新增破口")}
 
 static func replay_note(event:Dictionary,frame:Dictionary)->String:
-    var note:=describe(event,int(frame.slot))
+    var note:=describe(event,int(frame.slot),frame)
     var details:=receipt(event,frame)
     return note+("    "+str(details.summary) if not details.is_empty() else "")
 

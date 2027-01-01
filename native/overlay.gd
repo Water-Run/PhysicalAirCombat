@@ -323,6 +323,15 @@ func sync(packet:Dictionary,dt:float) -> void:
             if btn.get_meta("phase",-1)!=flag:
                 btn.set_meta("phase",flag)
                 C.skin(btn,"active" if flag==1 else "default")
+        var id:=str(p.get("id",mission.get("aircraft","")))
+        if buttons.engine1.get_meta("layout_id","")!=id:
+            for i in 2:
+                var item:Button=buttons["engine"+str(i+1)]
+                var name_:=preload("res://aircraft_inventory.gd").switch_name(id,i)
+                item.set_meta("layout_id",id)
+                item.text=name_
+                item.visible=not name_.is_empty()
+                item.tooltip_text=name_
         buttons.engine2.disabled=state.engines.size()<2
     queue_redraw()
 

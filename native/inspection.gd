@@ -3,6 +3,7 @@ extends Control
 ## Independent render-only copy. Selection and orbit never issue flight inputs.
 const C=preload("res://carbon.gd")
 const RIG=preload("res://rig.gd")
+const SECTION=preload("res://fuel_section.gd")
 const PARTS:=["中央机身","座舱与前机身","后机身","左翼根","右翼根","左外翼","右外翼",
     "左发动机","右发动机","左平尾","右平尾","左垂尾","右垂尾","前起落架","左主起落架","右主起落架"]
 const OK:=Color("67d3bf")
@@ -33,6 +34,14 @@ var yaw:=-.911
 var elev:=.64
 var zoom:=1.
 var center:Vector3
+var rest_center:Vector3
+var focused:=false
+var section_open:=false
+var section_fraction:=.59
+var section_axis:=Vector3.LEFT
+var cut_faces:Array=[]
+var wall_parts:Dictionary={}
+var primary_pump:=-1
 var length_:float
 var drag:=false
 var distance:=0.
@@ -55,6 +64,7 @@ const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
     "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
     "fuel compartment structure":"油箱托架与隔框",
+    "internal intake duct":"机内进气管","centre keel web":"中央龙骨腹板",
     "exterior cockpit":"座舱设备","ejection seat":"弹射座椅","landing fixture":"着陆灯组件",
     "intake cone":"进气锥","taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"机背减速板","inlet cowl":"活动进气口","brake piston":"减速板活塞杆","brake cylinder":"减速板作动筒","fan case":"风扇机匣",
     "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
@@ -345,6 +355,7 @@ func refresh(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array)->vo
             if is_instance_valid(pair[0]):pair[1].transform=inverse*pair[0].global_transform
         reference_stage.render_target_update_mode=SubViewport.UPDATE_ONCE
     select(selected,selected_component)
+    if section_open:_cut()
     _redraw_projections()
 
 func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:int)->void:
@@ -384,12 +395,15 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     for node in mesh.internal:node.show()
     for jet in mesh.emitters:jet.frame.hide()
     if int(state.own.end)==6:_wreckage()
+    rest_center=center
     if tint_shader==null:
         tint_shader=Shader.new()
         # An opaque selected wall needs depth testing against its own
         # straps and fittings. Otherwise both sides of every hoop show
         # through the entire tank in the transparent pass.
         var source:String=RIG.SKIN.code.replace("render_mode cull_disabled,", "render_mode depth_prepass_alpha, cull_disabled,")
+        source=source.replace("uniform vec3 pigment","uniform vec4 service_cut=vec4(0.);\nuniform vec3 pigment")
+        source=source.replace("void fragment(){","void fragment(){\n    if(dot(service_cut,vec4(location,1.))>0.)discard;")
         source=source.replace("uniform vec3 pigment","uniform vec4 status_tint : source_color;\nuniform bool installed_selected=false;\nuniform vec3 pigment")
         tint_shader.code=source.substr(0,source.rfind("}"))+"""
     if(!installed_selected){
@@ -403,6 +417,15 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     ALPHA=installed_selected?1.:min(.95,status_tint.a+(status_tint.a<.06?.065:.29)*edge);
 }"""
     _surfaces(mesh.asset,0,false)
+    # A primary pickup and a transfer screen are different physical
+    # objects. Chamber numbering comes from the same installation list.
+    var transfers:={}
+    for entry in components.values():
+        if entry.tag.begins_with("transfer"):transfers[entry.tag.trim_prefix("transfer").to_int()-1]=true
+    for n in wall_parts:
+        if not transfers.has(n):primary_pump=n
+    for item in surfaces:
+        if item.probe==-2:item.probe=primary_pump
     picture=TextureRect.new()
     C.full(self,picture)
     picture.texture=stage.get_texture()
@@ -541,11 +564,20 @@ func _wreckage()->void:
     wreck.multimesh=cloud
     stage.add_child(wreck)
 
-func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
+func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1,fitting:=-1,probe:=-1)->void:
     var part:=int(node.get_meta("part",parent_part))
     if part<0:part=parent_part
     var tag:=str(node.get_meta("label",""))
     var bay:=RIG.bay_tag(tag)
+    if tag.begins_with("vessel "):
+        var readings:Array=state.state.get("tanks",[])
+        var chambers:Array=readings[2].get("chambers",[]) if readings.size()>2 else []
+        for j in chambers.size():
+            if tag=="vessel "+str(chambers[j].id):
+                fitting=j
+                break
+    if tag=="tank3":probe=-2
+    if tag.begins_with("transfer"):probe=tag.trim_prefix("transfer").to_int()-1
     if tag=="crew member" or parent_part>=CREW:
         part=CREW
         component=-1
@@ -565,6 +597,7 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
         var tanks:Array=state.state.get("tanks",[])
         var chambers:Array=tanks[2].get("chambers",[]) if tanks.size()>2 else []
         if n>=0 and n<chambers.size():
+            wall_parts[n]=part
             var title:=("配平油箱" if part in [9,10] else "分舱")+" "+str(chambers[n].id)
             component=CHILD+components.size()
             components[component]={"owner":part,"label":title,"tag":"tank3","node":node,"chamber":n}
@@ -604,21 +637,24 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
             node.material_override=shade
             var circuit:=RIG.bay_tag(str(node.get_parent().get_meta("label","")))
             surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null,"component":component,
-                "chamber":RIG.wall_number(tag),
+                "chamber":RIG.wall_number(tag),"fitting":fitting,"probe":probe,
                 "tank":-1 if circuit.is_empty() else int(circuit.right(1))-1})
         else:
             node.hide()
     for child in node.get_children():
-        if child is Node3D:_surfaces(child,part,inner,component)
+        if child is Node3D:_surfaces(child,part,inner,component,fitting,probe)
 
 func select(index:int,component:=-1)->void:
-    if index!=selected or component!=selected_component:_redraw_projections()
+    var changed:=index!=selected or component!=selected_component
+    if changed:_redraw_projections()
     selected=index
     selected_component=component
     var circuit:String=components.get(component,{}).get("tag","")
     var fuel_focus:=circuit in ["tank1","tank2","tank3"]
     var equipment_focus:=EQUIPMENT.has(circuit) or circuit.begins_with("transfer")
     var vessel:=int(components.get(component,{}).get("chamber",-1))
+    var previous_section:=section_open
+    if not can_cut():section_open=false
     var tanks:Array=state.state.get("tanks",[])
     for item in surfaces:
         var part:int=item.part
@@ -630,7 +666,9 @@ func select(index:int,component:=-1)->void:
         var severity:=code(status)
         var match_part:bool=part==index and (component<0 or item.component==component or
             (components.has(component) and components[component].node.is_ancestor_of(item.node)))
-        if fuel_focus and tag==circuit:match_part=vessel<0 or item.chamber==vessel
+        if fuel_focus and tag==circuit:match_part=vessel<0 or item.chamber==vessel or item.fitting==vessel
+        if section_open and item.probe>=0:match_part=vessel<0 or item.probe==vessel
+        item.chosen=match_part
         # A long tank can sort behind every skin and frame in the alpha
         # pass. Draw just the selected wet walls and then their pickup.
         item.shade.render_priority=(1 if item.tank>=0 else 2) if fuel_focus and match_part else 0
@@ -656,7 +694,76 @@ func select(index:int,component:=-1)->void:
         item.shade.set_shader_parameter("status_tint",color)
     if wreck:
         wreck.multimesh.mesh.material.set_shader_parameter("focus_part",index)
+    if changed and focused and not focus_selection():reset_view()
+    if previous_section!=section_open or (changed and section_open):_cut()
     if stage:stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func can_cut()->bool:
+    var tanks:Array=state.state.get("tanks",[])
+    return components.get(selected_component,{}).get("tag","")=="tank3" and not wall_parts.is_empty() and \
+        tanks.size()>2 and tanks[2].has("chambers") and wreck==null
+
+func show_section(opened:bool,amount:=.59)->void:
+    section_open=opened and can_cut()
+    if section_open:
+        section_axis=Vector3.LEFT if sin(yaw)<0. else Vector3.RIGHT
+        section_fraction=clampf(amount,.05,.95)
+    select(selected,selected_component)
+    _cut()
+
+func _cut()->void:
+    for cap in cut_faces:
+        if is_instance_valid(cap):cap.free()
+    cut_faces.clear()
+    var planes:={}
+    if section_open:
+        for item in surfaces:
+            if item.chamber<0 or not item.chosen:continue
+            var node:MeshInstance3D=item.node
+            if not node.is_visible_in_tree():continue
+            var ref:=SECTION.rest_transform(node)
+            var box:AABB=ref*node.get_aabb()
+            var cut_at:=box.get_center().dot(section_axis)+box.size.x*(section_fraction-.5)
+            var plane:=Vector4(section_axis.x,section_axis.y,section_axis.z,-cut_at)
+            planes[item.chamber]=plane
+            var wet:Vector4=item.shade.get_shader_parameter("fuel_plane")
+            var fill:float=item.shade.get_shader_parameter("fuel_fraction")
+            cut_faces.append_array(SECTION.attach(node,plane,wet,fill))
+    for item in surfaces:
+        if item.chamber<0 and item.fitting<0:continue
+        var index:int=item.chamber if item.chamber>=0 else item.fitting
+        item.shade.set_shader_parameter("service_cut",planes.get(index,Vector4.ZERO))
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+# Frame the actual assembly, including the selected feet, with the current
+# orbit angles. A circuit can span several carriers and the inspection of
+# one bladder must not include its neighbours. No baked camera offsets.
+func focus_selection()->bool:
+    if selected<0 or wreck!=null or length_<=0.:return false
+    var bounds:=AABB()
+    var found:=false
+    for item in surfaces:
+        var node:MeshInstance3D=item.node
+        if not item.get("chosen",false) or not node.is_visible_in_tree():continue
+        var box:AABB=node.global_transform*node.get_aabb()
+        bounds=bounds.merge(box) if found else box
+        found=true
+    if not found:return false
+    center=bounds.get_center()
+    # Fit the diagonal at all orbit angles, with a small margin on
+    # narrow windows as well as on the wide desktop viewport.
+    var aspect:=size.x/maxf(1.,size.y)
+    var height:=maxf(.12,bounds.size.length()*1.125)/minf(1.,maxf(.1,aspect))
+    zoom=clampf(height/(length_*maxf(.885,1.21/maxf(.1,aspect))),.001,3.5)
+    focused=true
+    _position()
+    return true
+
+func reset_view()->void:
+    focused=false
+    center=rest_center
+    zoom=1.
+    _position()
 
 func _position()->void:
     if not is_instance_valid(cam) or size.y<=0:return
@@ -710,7 +817,8 @@ func _gui_input(e:InputEvent)->void:
             drag=e.pressed
             distance=0.
         if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            zoom=clampf(zoom*(.867 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.154),.11,3.5)
+            var minimum:=.074/maxf(1.,length_) if focused else .11
+            zoom=clampf(zoom*(.867 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.154),minimum,3.5)
             _position()
     if e is InputEventMouseMotion and drag:
         distance+=e.relative.length()
