@@ -49,9 +49,13 @@ function liner(parent:T.Group,p:ChingKuoFinish,from:number,to:number,lo:number,h
       const x=from+(to-from)*i,z=lo+(hi-lo)*i;
       const along=(u:number)=>lo+(hi-lo)*u,across=(u:number)=>from+(to-from)*u;
       const profile=(x_:number,z_:number):V=>[x_,floor(x_,z_)+.025,z_];
-      const plate=(v:V,h:V)=>quad(wall,inside,[v,h,[h[0],roof(h[2]),h[2]],[v[0],roof(v[2]),v[2]]]);
-      plate(profile(x,along(a)),profile(x,along(b)));
-      plate(profile(across(a),z),profile(across(b),z));
+      // Every plate faces into the bay.
+      const plate=(v:V,h:V,turn:boolean)=>{
+        const f:[V,V,V,V]=[v,h,[h[0],roof(h[2]),h[2]],[v[0],roof(v[2]),v[2]]];
+        quad(wall,inside,turn?[f[3],f[2],f[1],f[0]]:f);
+      };
+      plate(profile(x,along(a)),profile(x,along(b)),i===0);
+      plate(profile(across(a),z),profile(across(b),z),i===1);
     }
   }
   for(let j=0;j<36;j++){

@@ -3,6 +3,7 @@ import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
+import {lineBay,thickness,type Plan} from "./skew_bay";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
 import {tigerWell} from "./tigershark_well";
 import {hull,smoothLoft,tigerDuct} from "./sections";
@@ -59,12 +60,18 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
       }
       barrel.geometry.computeVertexNormals();
     }
+    const spans=[fore,barrel].map(thickness);
+    const belly=(x:number,z:number)=>{
+      const y=spans.map(f=>f(x,z)?.[0]).find(v=>v!==undefined);
+      if(y===undefined)throw new Error("No belly skin beside the nose wheel bay");
+      return y;
+    };
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
     seatAperture([fore,barrel],eye);
     // The pointed upper cheek reaches its lowest section at the
     // forward end of the Tigershark bay. Retain the full tyre aperture.
     noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44,shark?.042:0.,
-      shark?(x,z)=>stationBottomY(sections,x,z)??-.44:undefined);
+      shark?(x,z)=>stationBottomY(sections,x,z)??-.44:belly);
     if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }else{
     const bay:Cut=[[-.22,-.771,-5.842],[.22,.139,-3.952]];
@@ -528,6 +535,8 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
     const front=(k:number)=>lerp(exhaust.x+.40,shelf,k/10);
     wall(lipOf(front(j),3.58,true),lipOf(front(j),3.58,false),lipOf(front(j+1),3.58,false),lipOf(front(j+1),3.58,true));
   }
+  // Line the deck over the wheel bay before its lower face is opened.
+  wingBayRoof(root,shoulder,handed(side,[.89,-.62,-1.59],[1.69,.95,.974]),p.strut);
   openWell(shoulder,handed(side,[.43,-.62,-1.65],[1.38,.241,.974]),true);
   openWell(shoulder,handed(side,[1.379,-.62,-1.252],[1.696,.209,.139]),true);
   openWell(shoulder,handed(side,[1.382,-.62,.12],[1.696,.203,.98]),true);
@@ -579,6 +588,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
     if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
     else {
+      // The fillet has its own upper skin below that of the wing.
+      wingBayRoof(root,filletSkin,handed(side,[.80,-.82,.261],[1.686,.4,1.149]),p.strut);
       // Both faces go where the duct hides them, only the lower one outboard.
       openWell(filletSkin,mainBay(side,.06,.722));
       openWell(filletSkin,mainBay(side,-.15));
@@ -605,10 +616,19 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       wingBayRoof(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
       wingBayWalls(root,mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),p.strut);
     }
+    if(!mig&&!shark&&g===root)
+      lineBay(root,mainSkin,([[.72,.261],[2.056,.261],[2.056,1.149],[.72,1.149]] as Plan).map(([x,z])=>[side*x,z]),[0,1,2],p.strut);
     if(!mig&&!shark&&g===root){
       openWell(mainSkin,mainBay(side,-.043,2.056),true);
       openWell(mainSkin,handed(side,[.703,-.34,.337],[.724,-.052,1.207]));
       wheelRoof(mainSkin,.795,.063,1.149);
+    }
+    if(mig&&g===root){
+      // Two boxes: the swept wheel slot and the strut lane behind it.
+      const at=(plan:Plan)=>plan.map(([x,z])=>[side*x,z]) as Plan,x0=begin[0]+.004;
+      lineBay(root,mainSkin,at([[x0,-1.25],[bayEdge(-1.25),-1.25],[2.45,(2.45-1.888)*.811-1.226],
+        [2.45,.137],[1.895,.137],[x0,.137]]),[0,1,2,3],p.strut);
+      lineBay(root,mainSkin,at([[x0,.137],[1.895,.137],[1.895,.977],[x0,.977]]),[1,2],p.strut);
     }
     if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.116],[1.895,.179,.977]),true);
