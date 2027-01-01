@@ -3,6 +3,7 @@
 """Installed equipment lies inside the airframe, clear of the tanks, and agrees with the tables."""
 import csv
 import json
+import math
 from pathlib import Path
 import unittest
 
@@ -13,9 +14,6 @@ WINGS = 3, 4, 5, 6
 # Stations copied from tools/modeler/lightning.ts.
 CENTRE_BODY = {"Lightning-F6": [[-7.394, .004, -.012, -.004], [-7.091, .155, -.163, .147], [-6.828, .269, -.277, .261],
                                 [-6.733, .301, -.308, .294], [-6.58, .327, -.334, .32], [-6.397, .351, -.357, .345]]}
-# Still to be fitted: share of the section now used. These may only fall.
-KNOWN = {("Mirage-2000-5", "radar"): 1.044, ("MiG-29A", "radar"): 1.276,
-         ("MiG-29A", "battery"): 1.008, ("F-15C", "radar"): 1.004}
 
 # Boxes moved off the published panel station to stay ahead of the hinge line, metres.
 MOVED = {("A380-841", "hydraulic1"): .52, ("A380-841", "hydraulic2"): .52, ("B707-320B", "hydraulic1"): 1.5}
@@ -87,6 +85,22 @@ def overlap(a, b):
     return min(p+q-abs(u-v) for u, v, p, q in zip(a[2], b[2], a[3], b[3]))
 
 
+def winding(body,at):
+    """Independent inclusion test for a submerged pump, by solid angle.
+    This works for saddle tanks, tail halves, fairings and internal bores."""
+    rel=[(x*.0001-at[0],y*.0001-at[1],z*.0001-at[2]) for x,y,z in body["v"]]
+    sizes=[math.hypot(*p) for p in rel]
+    def dot(a,b):
+        return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+    angle=0.
+    for i,j,k in body["f"]:
+        a,b,c=rel[i],rel[j],rel[k]
+        x,y,z=sizes[i],sizes[j],sizes[k]
+        det=(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))
+        angle+=math.atan2(det,x*y*z+dot(a,b)*z+dot(b,c)*x+dot(c,a)*y)
+    return angle/(2.*math.pi)
+
+
 class Installations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -96,13 +110,69 @@ class Installations(unittest.TestCase):
         for name, fit in self.fits.items():
             for key, part, center, half in fit:
                 # The infrared head looks out of the skin on purpose.
-                if part in (KEEL, NOSE, TAIL) and key != "irst" and not key.startswith("tank"):
+                if part in (KEEL, NOSE, TAIL) and key != "irst" and not key.startswith(("tank","transfer")):
                     with self.subTest(aircraft=name, item=key):
                         outline = Outline(name, self.fleet[name], key)
                         if not outline.known:
                             continue
                         used = outline.share(key, center, half)
-                        self.assertLessEqual(used, KNOWN.get((name, key), 1.))
+                        self.assertLessEqual(used,1.)
+
+    def test_submerged_installations(self):
+        tanks = read("data/fuel-tanks.json")["aircraft"]
+        for name,mounts in read("data/installation-mounts.json").items():
+            vessels=read(f"data/tank-forms/{name}.json")["chambers"]
+            row=tanks[name]
+            self.assertEqual(set(row["ports"]),{v["name"] for v in vessels}-{row["feed"]})
+            for i,body in enumerate(vessels):
+                primary=body["name"]==row["feed"]
+                key="tank3" if primary else f"transfer{i+1}"
+                _,part,center,half=next(item for item in self.fits[name] if item[0]==key)
+                with self.subTest(aircraft=name,item=key):
+                    self.assertEqual(body["part"],part)
+                    at=[center,*mounts[key]["feet"]]
+                    if not primary:
+                        x,y,z,r,roof=row["ports"][body["name"]]
+                        self.assertEqual(center,[x,y,z])
+                        self.assertGreater(roof,y+half[1])
+                        at.extend(([x,roof,z],[x,y-half[1],z],[x,(y+roof)*.5,z]))
+                    for point in at:self.assertAlmostEqual(winding(body,point),1.,places=5)
+
+    def test_supports(self):
+        mounts = read("data/installation-mounts.json")
+        self.assertEqual(mounts.keys(),{p.stem for p in (ROOT/"native/components/known/aircraft").glob("*.json")})
+        sources = read("data/equipment-drives.json")["aircraft"]
+        for name,items in mounts.items():
+            spec = self.fleet[name]
+            default = [[i] for i in range(spec["engine_count"])]
+            drives = sources.get(name,{}).get("generators",default)
+            self.assertEqual({k for k in items if k.startswith("generator")},
+                             {f"generator{i+1}" for i in range(len(drives))})
+            self.assertEqual(set(items),{row[0] for row in self.fits[name]})
+            self.assertTrue({"power","battery","hydraulic1","hydraulic2","tank3"}<=items.keys())
+            for key,part,center,half in self.fits[name]:
+                row=items[key]
+                with self.subTest(aircraft=name,item=key):
+                    feet = row["feet"]
+                    self.assertEqual(len(feet),4)
+                    self.assertEqual(len(set(map(tuple,feet))),4)
+                    self.assertGreater(row["mass_kg"],0.)
+                    self.assertGreater(row["bolt_m"],0.)
+                    axis = row["axis"]
+                    self.assertEqual(len({p[axis] for p in feet}),1)
+                    for k in range(3):
+                        if k!=axis:self.assertEqual(len({p[k] for p in feet}),2)
+                        for at in feet:
+                            self.assertLessEqual(abs(at[k]-center[k]),half[k]+1.e-5)
+                    if key.startswith("generator"):
+                        self.assertEqual(row["engines"],drives[int(key[-1])-1])
+                        self.assertIn(row["bus"],[0,1])
+                        for i in row["engines"]:self.assertIn(i,range(spec["engine_count"]))
+                        if len(row["engines"])==1:
+                            i=row["engines"][0]
+                            self.assertEqual(part,i+7 if i<2 else i+14)
+                    if key.startswith("battery"):
+                        self.assertGreater(row["ah"],0.)
 
     def test_wing(self):
         """Boxes in the wing stay ahead of the hinge line and inside a biconvex section."""
@@ -142,6 +212,7 @@ class Installations(unittest.TestCase):
 
     def test_equipment_table(self):
         """equipment.csv repeats the boxes in use, row for row."""
+        verified = set()
         with (ROOT/"data/traits/equipment.csv").open(encoding="utf8", newline="") as source:
             for row in csv.DictReader(source):
                 if not row["used_by"]:
@@ -149,6 +220,10 @@ class Installations(unittest.TestCase):
                 with self.subTest(aircraft=row["aircraft"], item=row["item"]):
                     index = int(row["used_by"].split("#")[1])
                     self.assertEqual(json.loads(row["value"]), self.fits[row["aircraft"]][index])
+                    self.assertEqual(row["item"],self.fits[row["aircraft"]][index][0])
+                    verified.add((row["aircraft"],row["item"]))
+        for key,units in read("data/installation-mounts.json").items():
+            self.assertTrue({(key,name) for name in units}<=verified)
 
     def test_panel_station(self):
         """Service panels are published from the nose, so their boxes follow it when it is corrected."""

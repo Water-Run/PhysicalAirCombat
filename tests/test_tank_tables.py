@@ -9,11 +9,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 import fuel_tanks
+import fuel_surface
 import airframe_baseline
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
-# The rated fuel of the J-7G has no published source, and its photographed hull is slimmer than the old one.
-SHORT = {"B707-320B": 17040, "A340-313": 8215, "F-16C": 566, "F-5A": 535, "A-7E": 893, "U-2S": 1946, "MiG-27K": 90, "J-7G": 251}
+SHORT = {"B707-320B": 17040, "F-16C": 566, "A-7E": 893, "U-2S": 1946, "MiG-27K": 90}
 # Share of a tank that tools/tank_bays.py check may find inside something else.
 LIMIT = .02
 
@@ -37,6 +37,121 @@ class FuelTanks(unittest.TestCase):
 
     def test_component_baseline(self):
         self.assertGreater(airframe_baseline.run(), 0)
+
+    def test_units_and_configuration(self):
+        plans = read("data/tank-plans.json")["aircraft"]
+        for key in ("A340-313", "F-5A", "J-7G"):
+            with self.subTest(aircraft=key):
+                q = plans[key]["quantity"]
+                litres = q.get("litres", q.get("us_gallons", 0.)*3.785411784)
+                kg = q.get("kg", litres*fuel_tanks.DENSITY/1000.)
+                self.assertAlmostEqual(self.fleet[key]["fuel_capacity_kg"], kg, delta=.001)
+                self.assertNotIn("short", self.table[key])
+        airbus = plans["A340-313"]["quantity"]
+        self.assertEqual(airbus["wing_pair"]+airbus["centre"]+airbus["trim"], airbus["litres"])
+        tail = [c for c in self.layouts["A340-313"]["chambers"] if c["part"] in (9,10)]
+        self.assertEqual({c["part"] for c in tail}, {9,10})
+        self.assertGreaterEqual(sum(c["volume"] for c in tail)*1000, airbus["trim"])
+        self.assertAlmostEqual(sum(c["volume"]*c["center"][0] for c in tail), 0., places=6)
+
+    def test_structural_chambers(self):
+        plans = read("data/tank-plans.json")["aircraft"]
+        self.assertEqual(plans.keys(), airframe_baseline.roster().keys())
+        for key, plan in plans.items():
+            with self.subTest(aircraft=key):
+                layout = self.layouts[key]
+                self.assertFalse(layout["cells"], "a visible aircraft still uses blocks")
+                vessels = layout["chambers"]
+                self.assertIn(self.table[key]["feed"], {v["name"] for v in vessels})
+                expected = sum((2 if plan.get("paired") or s in plan.get("split", []) else 1)*
+                               (2 if s in plan.get("dorsal",{}) else 1) for s in plan["names"])
+                self.assertEqual(len([v for v in vessels if v["part"] < 3]), expected)
+                for c in vessels:
+                    self.assertGreater(len(c["points"]), 32)
+                    self.assertGreater(c["volume"], 0.)
+                    if self.fleet[key]["role"] == "liner" and c["part"] < 3:
+                        self.assertLess(max(p[1] for p in c["points"]), .1*self.fleet[key]["body_radius"])
+
+    def test_topology(self):
+        p = [(0,0,0),(1,0,0),(0,1,0),(0,0,1)]
+        t = [(0,2,1),(0,1,3),(1,2,3),(2,0,3)]
+        fuel_surface.watertight(p,t)
+        self.assertAlmostEqual(fuel_surface.properties(p,t)[0],1./6.)
+        with self.assertRaises(ValueError):
+            fuel_surface.watertight(p,t[:-1])
+        with self.assertRaises(ValueError):
+            fuel_surface.watertight(p,t+[t[0]])
+        split = p+[(x+3,y,z) for x,y,z in p]
+        with self.assertRaises(ValueError):
+            fuel_surface.watertight(split,t+[tuple(i+4 for i in a) for a in t])
+        pinch = p+[(-x,-y,-z) for x,y,z in p[1:]]
+        with self.assertRaises(ValueError):
+            fuel_surface.watertight(pinch,t+[tuple(i+3 if i else i for i in a) for a in t])
+
+    def test_air_passages(self):
+        # A section can fit behind the external skin and still block an
+        # engine. Measure the air path without needing a pre-existing bake.
+        for key,plan in read("data/tank-plans.json")["aircraft"].items():
+            if "barrel_fan" in plan:
+                self.assertEqual(plan["barrel_fan"],self.fleet[key]["engines"][1]["point"])
+            for duct in plan.get("passages",[]):
+                self.assertTrue(all(a[0]<b[0] for a,b in zip(duct,duct[1:])))
+                layout=self.layouts[key]
+                for v in layout["chambers"]+layout["panels"]:
+                    points=v["points"]
+                    centres=[tuple((x+y+z)/3 for x,y,z in zip(points[i],points[j],points[k]))
+                             for i,j,k in v["faces"]]
+                    for x,y,z in [*points,*centres]:
+                        if not duct[0][0]<=z<=duct[-1][0]:continue
+                        a,b=next((a,b) for a,b in zip(duct,duct[1:]) if z<=b[0])
+                        u=(z-a[0])/(b[0]-a[0])
+                        w,lo,hi,mid,k=(q+u*(r-q) for q,r in zip(a[1:],b[1:]))
+                        radial=abs((abs(x)-mid)/w)**(2/k)+abs((2*y-lo-hi)/(hi-lo))**(2/k)
+                        self.assertGreater(radial,1.,(key,v["name"],x,y,z))
+
+    def test_installation_variants(self):
+        a=self.layouts["F-5A"]["chambers"]
+        by_name={c["name"]:c for c in a}
+        self.assertEqual(by_name.keys(),{"DORSAL-FWD","CENTRE","DORSAL-AFT","AFT"})
+        for upper,lower in (("DORSAL-FWD","CENTRE"),("DORSAL-AFT","AFT")):
+            self.assertGreater(by_name[upper]["center"][1],by_name[lower]["center"][1])
+        duct=next(c for c in self.layouts["J-8I"]["chambers"] if c["name"]=="FEED")
+        self.assertLess(max(p[2] for p in duct["points"]),-.30)
+        glider=self.layouts["Lightning-F6"]
+        self.assertEqual(len([c for c in glider["panels"] if c["style"]=="flap"]),1)
+        self.assertAlmostEqual(self.fleet["Lightning-F6"]["fuel_capacity_kg"],1251*4.54609*.79,delta=.001)
+        self.assertAlmostEqual(glider["tanks"][2]["share"],535/1251,places=8)
+        strat=self.layouts["B-52H"]
+        self.assertEqual({x["name"] for x in strat["panels"]},{"ROOT","MAIN-IN","MAIN-OUT","OUTBOARD","EXT"})
+        self.assertAlmostEqual(strat["tanks"][2]["share"],20908/48030,places=8)
+        tf=self.layouts["Tu-154"]
+        two=sum(x["volume"] for x in tf["panels"] if x["name"]=="2")
+        self.assertAlmostEqual(two/tf["volume"][1],9500/14925,delta=.0005)
+        tail=sum(c["volume"] for c in self.layouts["A340-313"]["chambers"] if c["style"]=="trim")
+        self.assertAlmostEqual(tail/self.layouts["A340-313"]["volume"][2]*47582,6114,delta=.2)
+
+    def test_baffled_wings(self):
+        for key in airframe_baseline.roster():
+            model=self.fleet[key]
+            layout=self.layouts[key]
+            seam=model["plan"]["ribs"][model["plan"]["division"]][0]
+            self.assertEqual(bool(layout["panels"]),bool(layout["wing"]))
+            for panel in layout["panels"]:
+                with self.subTest(model=key,section=panel["name"]):
+                    self.assertTrue(panel["part"] in (4,6))
+                    xs=[p[0] for p in panel["points"]]
+                    if panel["part"]==4:self.assertLessEqual(max(xs),seam+.0001)
+                    else:self.assertGreaterEqual(min(xs),seam-.0001)
+                    self.assertGreater(panel["volume"],0.)
+            for i,bay in enumerate(layout["wing"]+layout["root"]):
+                panels=[p for p in layout["panels"] if p["bay"]==i]
+                self.assertTrue(panels)
+                for a,b in zip(panels,panels[1:]):
+                    self.assertEqual(a["outer"],b["inner"])
+                    self.assertLess(max(p[0] for p in a["points"]),min(p[0] for p in b["points"]))
+                actual=sum(p["volume"] for p in panels)
+                target=fuel_tanks.bay_volume(model["plan"]["ribs"],bay)
+                self.assertAlmostEqual(actual,target,delta=max(target*.004,1.e-6))
 
     def test_moving_leading_edges(self):
         edges = [(1., 2., .115), (1.8, 2.8, .14)]

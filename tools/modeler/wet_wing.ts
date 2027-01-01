@@ -25,11 +25,27 @@ function detail(parent:T.Group,v:T.Vector3[],section:Section){
   // Thirty-four points per section: upper side from front to rear
   // followed by the lower side in the other direction, then two cap hubs.
   const ends=v.length-2-34;
-  const height=v[8].distanceTo(v[25]);
-  const width=Math.min(.0055,.017*height,.012*span);
-  const p=(i:number)=>v[i].toArray() as V;
+  const mate=(i:number)=>i+33-2*(i%34);
+  const height=Math.min(v[8].distanceTo(v[25]),v[42].distanceTo(v[59]));
+  // The web occupies the gap excluded from the wet volume on each end
+  // of the interval. Fold each flange back along its own sheet. A round
+  // bead centred on the outboard corner can cross the adjacent wing skin
+  // even when all liquid vertices are inside it.
+  const land=Math.min(.0025,.003*span);
+  const width=Math.min(.0038,.013*height,.86*land);
+  function seat(i:number,r:number){
+    const p=v[i],u=v[mate(i)];
+    const q=p.clone().lerp(u,Math.min(.14,.87*r/Math.max(.0001,p.distanceTo(u))));
+    if(i>=ends){
+      const inboard=v[i-34];
+      q.lerp(inboard,Math.min(.12,1.25*r/Math.max(.0001,p.distanceTo(inboard))));
+    }
+    return q.toArray() as V;
+  }
   function run(i:number,j:number,r:number,mat:T.Material){
-    if(v[i].distanceToSquared(v[j])>1.e-9)rod(parent,mat,p(i),p(j),r,r,6);
+    const radius=Math.min(r,.026*v[i].distanceTo(v[mate(i)]),.026*v[j].distanceTo(v[mate(j)]));
+    if(radius>1.e-5 && v[i].distanceToSquared(v[j])>1.e-9)
+      rod(parent,mat,seat(i,radius),seat(j,radius),radius,radius,6);
   }
   // Spar flanges and the outboard rib. The thinner return is visible on
   // either side of a torn panel, without obstructing the inside of the bay.
@@ -39,23 +55,23 @@ function detail(parent:T.Group,v:T.Vector3[],section:Section){
       run(i+chord,i+chord+34,width*.53,bare);
   }
   for(let k=0;k<34;k++)run(ends+k,ends+(k+1)%34,width*.92,bare);
-  const radius=Math.min(.087,span*.075,height*.14,v[0].distanceTo(v[16])*.092);
+  const radius=Math.min(.064,v[24].distanceTo(v[58])*.073,span*.074,height*.115,v[0].distanceTo(v[16])*.07);
   if(radius<.011 || section.style==="flap")return;
   // A bolted inspection plate on the lower cover, lying in its local
   // tangent plane even on a swept or heavily dihedral wing.
   const a=v[24],b=v[58],c=v[23];
   const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
   if(n.y>0)n.negate();
-  const q=a.clone().lerp(b,.47);
+  const q=a.clone().lerp(b,.47).addScaledVector(n,-.048*radius);
   const point=(k:number)=>q.clone().addScaledVector(n,radius*k).toArray() as V;
   rod(parent,rubber,point(-.03),point(.021),radius,radius,16);
-  rod(parent,bare,point(.021),point(.072),.87*radius,.84*radius,16);
+  rod(parent,bare,point(.021),point(.065),.87*radius,.84*radius,16);
   const e=c.clone().sub(a).normalize(),f=n.clone().cross(e);
   for(let j=0;j<6;j++){
     const t=tau*j/6;
     const bolt=q.clone().addScaledVector(e,.65*radius*Math.cos(t)).addScaledVector(f,.65*radius*Math.sin(t));
-    rod(parent,brass,bolt.clone().addScaledVector(n,.072*radius).toArray() as V,
-      bolt.addScaledVector(n,.12*radius).toArray() as V,radius*.065,radius*.065,6);
+    rod(parent,brass,bolt.clone().addScaledVector(n,.065*radius).toArray() as V,
+      bolt.addScaledVector(n,.098*radius).toArray() as V,radius*.065,radius*.065,6);
   }
 }
 

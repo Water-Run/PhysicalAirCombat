@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import * as T from "three";
 import {batch, color, group, mesh, rod, surface, tau, vec, type V, type Paint} from "./geometry";
 import plans from "../../data/tank-plans.json";
-import {dryBay} from "./fuel_bay_structure";
+import {centreTie,dryBay,passages} from "./fuel_bay_structure";
 
 type Chamber = {name:string;part:number;style:string;v:V[];f:V[]};
 type TankFile = {id:string;scale:number;chambers:Chamber[]};
@@ -58,7 +58,7 @@ function belts(carrier:T.Group,shell:SkinPoint[],faces:V[],pitch:number,trim:boo
   const count=Math.min(18,Math.max(1,Math.round((high-low)/pitch)));
   const verts:number[]=[],uv:number[]=[],idx:number[]=[];
   const width=Math.min(pitch*(soft?.072:.045),(high-low)*.089);
-  const depth=Math.min(.006,pitch*.009);
+  const depth=Math.min(.0025,pitch*.0033);
   for(let k=0;k<=count;k++){
     const station=low+(high-low)*(.095+.81*k/count);
     for(const [a,b,c] of faces){
@@ -77,29 +77,45 @@ function belts(carrier:T.Group,shell:SkinPoint[],faces:V[],pitch:number,trim:boo
   if(idx.length)mesh(carrier,surface(verts,uv,idx),coat);
 }
 
-// Pick a supported surface patch. The plate, raised cover and bolts all
-// share its normal. Avoid the thin aft and inboard tips of tapered tanks.
-function port(frame:T.Group,shell:SkinPoint[],box:T.Box3,seal:Paint,metal:Paint,cap:Paint){
+// A flange needs a continuous land for the gasket. Sample around its
+// outer rim in the tangent plane. Do not bridge a step or an inlet trough.
+function seats(s:SkinPoint,r:number,shell:SkinPoint[],faces:V[]){
+  const across=new T.Vector3().crossVectors(s.n,new T.Vector3(0,0,1)).normalize();
+  const along=new T.Vector3().crossVectors(across,s.n);
+  const ray=new T.Ray(s.p.clone(),s.n.clone().negate()),intersection=new T.Vector3();
+  for(let i=0;i<12;++i){
+    const angle=tau*i/12;
+    ray.origin.copy(s.p).addScaledVector(across,r*Math.cos(angle))
+      .addScaledVector(along,r*Math.sin(angle)).addScaledVector(s.n,.1*r);
+    if(!faces.some(([a,b,c])=>ray.intersectTriangle(shell[a].p,shell[b].p,shell[c].p,true,intersection)
+      && ray.origin.distanceToSquared(intersection)<(.20*r)**2))return false;
+  }
+  return true;
+}
+
+function port(frame:T.Group,shell:SkinPoint[],faces:V[],box:T.Box3,seal:Paint,metal:Paint,cap:Paint){
   const c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
-  const r=Math.min(.105,d.x*.085,d.y*.105,d.z*.082);
-  if(r<.015)return;
+  let r=Math.min(.086,d.x*.054,d.y*.068,d.z*.047);
+  if(r<.012)return;
   const target=new T.Vector3(0,c.y+d.y*.29,c.z-d.z*.095);
-  target.x=c.x+(c.x<0?-.17:.17)*d.x;
-  let best=-Infinity,chosen:SkinPoint|undefined;
-  for(const s of shell){
-    if(s.n.y<.42)continue;
-    const score=s.n.y*.33-s.p.distanceToSquared(target)/(d.lengthSq()+.01);
-    if(score>best){best=score;chosen=s;}
+  target.x=c.x+(c.x<0?-.061:.061)*d.x;
+  const score=(s:SkinPoint)=>s.n.y*.33-s.p.distanceToSquared(target)/(d.lengthSq()+.01);
+  const candidates=shell.filter(s=>s.n.y>.88).sort((a,b)=>score(b)-score(a)).slice(0,18);
+  let chosen:SkinPoint|undefined;
+  while(r>=.012){
+    chosen=candidates.find(s=>seats(s,r,shell,faces));
+    if(chosen)break;
+    r*=.76;
   }
   if(!chosen)return;
   const mount=group(frame,"inspection cover",chosen.p.toArray() as V);
   mount.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),chosen.n);
-  rod(mount,seal,[0,-.13*r,0],[0,.019*r,0],r,r,24);
-  rod(mount,metal,[0,.019*r,0],[0,.069*r,0],.86*r,.86*r,24);
-  rod(mount,cap,[0,.069*r,0],[0,.126*r,0],.56*r,.50*r,18);
+  rod(mount,seal,[0,-.115*r,0],[0,.012*r,0],r,r,24);
+  rod(mount,metal,[0,.012*r,0],[0,.048*r,0],.86*r,.86*r,24);
+  rod(mount,cap,[0,.048*r,0],[0,.085*r,0],.56*r,.50*r,18);
   for(let i=0;i<8;i++){
     const x=.706*r*Math.cos(i*tau/8),z=.706*r*Math.sin(i*tau/8);
-    rod(mount,seal,[x,.065*r,z],[x,.136*r,z],r*.074,r*.074,6);
+    rod(mount,seal,[x,.048*r,z],[x,.089*r,z],r*.074,r*.074,6);
   }
   batch(mount);
   return {center:chosen.p,r};
@@ -109,6 +125,8 @@ export function vessels(key:string,parts:T.Group[]){
   const data=JSON.parse(readFileSync("data/tank-forms/"+key+".json","utf8")) as TankFile;
   if(data.id!==key || !data.chambers.length || data.scale!==10000)throw new Error("Fuel file mismatch "+key);
   const plan=plans.aircraft[key as keyof typeof plans.aircraft];
+  if("passages" in plan)passages(parts[0],plan.passages);
+  if(key==="J-10A")centreTie(parts[0]);
   const pitch=plan.pitch;
   const seal=color("#30373a",.78,.09),metal=color("#b4b5a3",.37,.75),cap=color("#91523a",.48,.43);
   for(const [i,volume] of data.chambers.entries()){
@@ -123,7 +141,7 @@ export function vessels(key:string,parts:T.Group[]){
     const shell=offset.map((p,k)=>({p,n:new T.Vector3().fromBufferAttribute(wall.getAttribute("normal"),k)}));
     const frame=group(node,"vessel "+volume.name);
     belts(frame,shell,volume.f,pitch,volume.style==="trim",color(tape,.53,alloy),alloy<.2);
-    const cover=port(frame,shell,new T.Box3().setFromPoints(offset),seal,metal,cap);
+    const cover=port(frame,shell,volume.f,new T.Box3().setFromPoints(offset),seal,metal,cap);
     dryBay(parts[volume.part],at,shell,volume.f,volume.style,plan,cover);
   }
 }

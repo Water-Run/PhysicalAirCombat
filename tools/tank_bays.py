@@ -28,7 +28,7 @@ import fuel_tanks
 
 ROOT = Path(__file__).resolve().parents[1]
 # Drawn for show, or fitted around the tanks. Equipment boxes come from the table.
-SOFT = re.compile(r"^(tank\d|radar|irst|battery|power|hydraulic|generator|airframe frames|station|pylon|rack|"
+SOFT = re.compile(r"^(tank\d|transfer\d|weather_radar|radar|irst|battery|power|hydraulic|generator|airframe frames|station|pylon|rack|"
                   r"tank adapter|dry adapter|tank latch|store)|^B\d+.*pit$")
 CABIN = re.compile(r"cabin(?! ports)|cockpit (?!sill)|crew (?!ports)|(?<!door )\bseat\b(?! release)|pressur|console|flight deck(?! glazing)|"
                    r"navigation deck|cargo deck|headrest|coaming|survival")
@@ -57,6 +57,42 @@ def clean_pose(folder, key):
     return {int(k): np.asarray(v, float).reshape(4, 3) for k, v in best.items()} if best else {}
 
 
+def carrier_poses(nodes, pose):
+    """Transform body coordinates to the measured clean-pose carriers.
+
+    A stabiliser-mounted trim tank follows the complete flexible carrier.
+    It does not swing with its elevator. Each root here has parent 0, as
+    written by modeler/export.ts. Descendant actuators do not qualify.
+    """
+    out = {}
+    for index, now in pose.items():
+        if index >= len(nodes):
+            raise ValueError("movement sample belongs to an older assembly")
+        node = nodes[index]
+        if node["parent"] != 0 or node["part"] < 0:
+            continue
+        rest = np.asarray(node["absolute"],float).reshape(4,3)
+        basis = np.linalg.solve(rest[:3],now[:3])
+        out[node["part"]] = (basis, now[3]-rest[3]@basis)
+    return out
+
+
+def carried(craft, part, points):
+    pose = getattr(craft, "carriers", {}).get(part)
+    return points@pose[0]+pose[1] if pose is not None else points
+
+
+def panel_points(craft,panel,sign,points):
+    """Use the exact clean-pose carrier for the flap and the fixed pod."""
+    p=points*np.array([sign,1.,1.])
+    part=panel["part"]-int(sign<0)
+    if panel["style"]!="rib" and craft.scene:
+        frame=craft.accessories.get((part,panel["style"]))
+        if frame is None:raise ValueError(craft.key+": missing wet wing attachment")
+        if frame:return p@frame[0]+frame[1]
+    return carried(craft,part,p)
+
+
 def load(folder, key):
     """Triangles of one type by role, gear up when the poses are at hand."""
     from skin import gather
@@ -71,7 +107,7 @@ def load(folder, key):
             j = nodes[j]["parent"]
         names[id(node)] = chain
     frames, xyz, _, _ = gather(meta, (folder/(key+".bin")).read_bytes())
-    groups = {k: [] for k in ("skin", "cabin", "engine", "well", "gear")}
+    groups = {k: [] for k in ("skin", "cabin", "engine", "well", "gear", "trays")}
     shells = {}
     pose, order = clean_pose(folder, key), {id(node): i for i, node in enumerate(nodes)}
     for node, vertices, _, offset in frames if pose else ():
@@ -85,6 +121,9 @@ def load(folder, key):
     for node, _, faces, offset in frames:
         chain, part = names[id(node)], node.get("part")
         if any(SOFT.search(n) for n in chain[:-1] or chain) or (part is not None and part >= 24):
+            continue
+        if "fuel compartment structure" in chain:
+            groups["trays"].append(faces+offset)
             continue
         near = [n for n in chain if n != "airframe frames"][:1]
         if pose and any(DOOR.search(n) for n in chain):
@@ -147,13 +186,13 @@ VIEWS = np.array([v for axis in np.eye(3) for v in (axis, -axis)] +
                  [[x, y, z] for x in (-.82, .82) for y in (-.32, .32) for z in (-.47, .47)], np.float32)
 
 
-def exposed(craft, points, chunk=20000, slit=.003):
+def exposed(craft, points, chunk=20000, slit=.003, scene=None):
     """Points that can be seen from outside in one of the views. The share of
     blocked directions misses a point under the belly between two nacelles.
     A ray that slips through the hairline between two panels does not count:
     three of four parallel rays beside it must get out as well."""
     views = VIEWS/np.linalg.norm(VIEWS, axis=1, keepdims=True)
-    scene = craft.scene["all"]
+    if scene is None:scene = craft.scene["all"]
     out = np.zeros(len(points), bool)
     for i in range(0, len(points), chunk):
         p = points[i:i+chunk].astype(np.float32)
@@ -212,7 +251,69 @@ def showing(craft, wing, root, cells):
 def stands_out(craft, layout, n):
     wing = [dict(b) for b in layout["wing"]] if n < 2 else []
     root, cells = ([dict(b) for b in layout["root"]], [(c, h) for _, c, h, _ in layout["cells"]]) if n == 2 else ([], [])
-    return sum(map(len, showing(craft, wing, root, cells)))
+    count = sum(map(len, showing(craft, wing, root, cells)))
+    if craft.scene:
+        for panel in layout.get("panels",[]):
+            if (n==2)!=(panel["circuit"]==2):continue
+            probes=wall_samples(panel,.036 if craft.step<.06 else .118)
+            for s in (-1,1) if n==2 else (2*n-1,):
+                count+=int(exposed(craft,panel_points(craft,panel,s,probes)).sum())
+    if n == 2 and craft.scene:
+        for vessel in layout["chambers"]:
+            probes = wall_samples(vessel, .014 if craft.step < .06 else .041)
+            points = carried(craft,vessel["part"],probes)
+            count += int(wall_exposure(craft,points).sum())
+        # A liner may close a view through an open hatch, but it cannot
+        # create space outside the fuselage. Independently inspect the
+        # outermost brackets, returns and sheets against the bare airframe.
+        if len(craft.group["trays"]):
+            dry = np.unique(craft.xyz[craft.group["trays"].ravel()],axis=0)
+            count += int(clear_of_hull(craft,dry).sum())
+    return count
+
+
+def clear_of_hull(craft,points):
+    """No tank or supporting structure participates in this test."""
+    return surrounded(craft.scene["all"],points,192)<.93
+
+
+def wall_exposure(craft,points,record=None):
+    # Keep both measurements. Retain the original 14 views, reflected
+    # diagonal eyes and 3 mm aperture rays. Any escape in the installed
+    # airframe fails. Check individual exposed points again without ANY
+    # tray or cell, independently of the visual occlusion.
+    raw=exposed(craft,points)
+    which=np.flatnonzero(raw)
+    if not len(which):return raw
+    bare=clear_of_hull(craft,points[which])
+    visible=exposed(craft,points[which],scene=craft.scene["assembled"])
+    if record is not None:record.update(naked=len(which),outer=int(bare.sum()),visible=int(visible.sum()))
+    raw[which]=visible|bare
+    return raw
+
+
+def wall_samples(vessel, step):
+    points = np.asarray(vessel["points"])
+    faces = np.asarray(vessel["faces"])
+    return np.concatenate((points, cloud(points, faces, step)))
+
+
+def chamber_samples(vessel, step):
+    """Evenly spaced interior samples, not the bounding box of a concave
+    chamber. On a consistently wound surface the first exit faces out."""
+    vertices = np.asarray(vessel["points"], np.float32)
+    faces = np.asarray(vessel["faces"], np.int32)
+    lo, hi = vertices.min(0), vertices.max(0)
+    points = box_grid(.5*(hi+lo), .5*(hi-lo), step).astype(np.float32)
+    ray = np.array([.91287, .35137, .18433], np.float32)
+    scene = cast(vertices, faces)
+    first = scene.run(points, np.tile(ray, (len(points), 1)))
+    a,b,c = np.moveaxis(vertices[faces], 1, 0)
+    outward = np.cross(b-a,c-a)@ray > 0.
+    inside = points[(first >= 0) & outward[np.maximum(first, 0)]]
+    if not len(inside):
+        raise ValueError(vessel["name"]+": no occupied samples")
+    return inside
 
 
 def in_voids(craft, points, margin=0.):
@@ -386,14 +487,30 @@ class Airframe:
         # Places where an earlier layout could be seen from outside.
         self.leaks, self.room, self.spars = {"wing": [], "body": []}, None, None
         self.xyz, self.group, shells = load(folder, key)
-        self.edges = swept_edges(root, folder, key, spec, json.loads((folder/(key+".json")).read_text("utf8"))["nodes"])
+        nodes = json.loads((folder/(key+".json")).read_text("utf8"))["nodes"]
+        pose=clean_pose(folder,key)
+        self.carriers = carrier_poses(nodes,pose)
+        self.accessories={}
+        for index,node in enumerate(nodes):
+            tag={"flap":"flap","fixed wing tank":"fixed"}.get(node["name"])
+            if not tag:continue
+            frame=()
+            if index in pose:
+                base=np.asarray(node["absolute"],float).reshape(4,3)
+                now=pose[index]
+                basis=np.linalg.solve(base[:3],now[:3])
+                frame=(basis,now[3]-base[3]@basis)
+            self.accessories.setdefault((node["part"],tag),frame)
+        self.edges = swept_edges(root, folder, key, spec, nodes)
         self.shells = {k: (cast(self.xyz, v), self.xyz[np.unique(v)].min(0), self.xyz[np.unique(v)].max(0))
                        for k, v in shells.items()}
         self.scene = {k: cast(self.xyz, v) for k, v in self.group.items()}
         self.scene["all"] = cast(self.xyz, np.concatenate([self.group[k] for k in ("skin", "cabin", "engine", "well")]))
+        self.scene["assembled"] = cast(self.xyz,np.concatenate([self.group[k] for k in
+            ("skin","cabin","engine","well","trays")])) if len(self.group["trays"]) else self.scene["all"]
         self.fine = {k: cloud(self.xyz, self.group[k], .5*self.step) for k in ("cabin", "engine", "well")}
         self.gear = gear_space(root, key, spec, self.step)
-        self.boxes = [r for r in fits if not r[0].startswith("tank")]
+        self.boxes = [r for r in fits if not r[0].startswith(("tank","transfer"))]
         # Ducts and engines that exist but are not drawn.
         path = fuel_tanks.table(root/"data").get(key, {}).get("fit", {}).get("voids", [])
         self.voids = [(r, np.array([[side*x, y, z] for x, y, z in line], float))
@@ -447,7 +564,7 @@ class Plain(Airframe):
         self.step, self.margin = (.08, .08) if big else (.04, .02)
         self.fine = {k: np.zeros((0, 3)) for k in ("cabin", "engine", "well")}
         self.gear = simple_gear(spec)
-        self.boxes = [r for r in fits if not r[0].startswith("tank")]
+        self.boxes = [r for r in fits if not r[0].startswith(("tank","transfer"))]
         self.radius, self.nose, self.length = spec["body_radius"], spec["nose_m"], spec["length_m"]
         eye = spec["eye_m"][0]
         r = self.radius
@@ -978,14 +1095,18 @@ def census(root, folder, keys):
         spec = fleet[key]
         need = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY*1000.
         craft = open_craft(root, folder, key, spec, fits.get(key, []))
-        layout = fuel_tanks.layout(key, spec)
+        layout = fuel_tanks.layout(key, spec, data=root/"data")
         for n in range(3):
             share, volume = layout["tanks"][n]["share"], 1000*layout["volume"][n]
             if n < 2:
                 points = [wing_points(spec["plan"], bay, 2*n-1) for bay in layout["wing"]]
             else:
                 points = [box_grid(c, h, craft.step) for _, c, h, _ in layout["cells"]]
+                points += [carried(craft,v["part"],chamber_samples(v, craft.step)) for v in layout["chambers"]]
                 points += [wing_points(spec["plan"], bay, side) for bay in layout["root"] for side in (-1, 1)]
+            if n<2:
+                points += [panel_points(craft,p,2*n-1,chamber_samples(p,craft.step))
+                           for p in layout["panels"] if p["style"]!="rib"]
             if not points:
                 continue
             points = np.concatenate(points)
@@ -1100,15 +1221,38 @@ def place_pumps(root, fleet, table):
         if key not in drawn:
             continue
         rows = fits.get(key, [])
-        pumps = fuel_tanks.layout(key, fleet[key], table[key])["pumps"]
-        kept = [r for r in rows if not r[0].startswith("tank")]
+        layout=fuel_tanks.layout(key, fleet[key], table[key])
+        pumps = layout["pumps"]
+        kept = [r for r in rows if not r[0].startswith(("tank","transfer"))]
         fits[key] = kept+[[f"tank{i+1}", *pump] for i, pump in enumerate(pumps) if pump]
+        fits[key] += layout["transfers"]
     out = ["{"]
     for i, (key, rows) in enumerate(fits.items()):
         out.append(f"  {json.dumps(key)}: [")
         out += ["    "+json.dumps(r, separators=(",", ":"))+("," if j+1 < len(rows) else "") for j, r in enumerate(rows)]
         out.append("  ]"+("," if i+1 < len(fits) else ""))
-    path.write_text("\n".join([*out, "}", ""]), "utf8")
+    path.write_text("\n".join([*out, "}", ""]), encoding="utf8", newline="\n")
+    # An adopted pickup changes the installation evidence too. Keep the
+    # source and notes authored by the modeller and replace only its value.
+    import csv
+    register_path = root/"data/traits/equipment.csv"
+    with register_path.open("r",encoding="utf8",newline="") as stream:
+        traits=list(csv.reader(stream))
+    traits=[row for row in traits if not (row[2].startswith("transfer") and row[0] in drawn)]
+    for row in traits[1:]:
+        if row[2].startswith("tank") and row[0] in drawn and row[7]:
+            items=fits[row[0]]
+            index=next(i for i,item in enumerate(items) if item[0]==row[2])
+            row[3]=json.dumps(items[index],separators=(",",":"))
+            row[7]=f"data/installations.json#{index}"
+    for key,rows in sorted(fits.items()):
+        for index,item in enumerate(rows):
+            if not item[0].startswith("transfer"):continue
+            traits.append([key,"equipment",item[0],json.dumps(item,separators=(",",":")),"m","fitted",
+                           "按对应分舱的最低可安装剖面和连续液柱拟合",
+                           f"data/installations.json#{index}","滤网、阀体及转输装置。导管延伸至舱顶以下"])
+    with register_path.open("w",encoding="utf8",newline="") as stream:
+        csv.writer(stream,lineterminator="\n").writerows(traits)
 
 
 def record(root, rows, keys):
@@ -1134,7 +1278,7 @@ def record(root, rows, keys):
     bad = [f"{r['aircraft']} tank {r['tank']}: {k} {v:.1%}" for r in rows for k, v in r["faults"].items()
            if k == "leading edge" or v > LIMIT]
     bad += [f"{r['aircraft']} tank {r['tank']}: {r['seen']} wall points seen from outside" for r in rows if r["seen"]]
-    print("\n".join(bad) or "every tank lies in free space")
+    print("\n".join(bad) or "no tank exceeds the clearance thresholds")
     return int(bool(bad))
 
 

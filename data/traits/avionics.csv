@@ -215,7 +215,7 @@ Mirage-2000C,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instr
 Mirage-2000C,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,
 Mirage-2000C,avionics,warmup,1.23,s,shared,程序常数,src/instruments.cpp#d.warmup=approach,
 F-CK-1A,avionics,displays_reference,Bendix-King 平视显示器，H423 惯导,,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,下视显示器配置未查到
-F-CK-1A,avionics,display_pages,英制单色双屏,,shared,同一套画法按国别和单位切换,native/screens.gd,
+F-CK-1A,avionics,display_pages,独立备用地平仪、双发油耗窗与告警矩阵,,fitted,https://commons.wikimedia.org/wiki/File:AIDC_F-CK-1A_(cockpit).jpg,native/idf_instruments.gd,双屏导航页沿用共用逻辑。按实拍定位表框，灯文和阈值为拟合
 F-CK-1A,avionics,static_pressure_model,飞机所在处的静压,,shared,读飞行状态，随当天气压和气温变化,src/instruments.cpp#d.static_pressure=approach,各型同一物理量，共用是正确的
 F-CK-1A,avionics,radar_altimeter_limit,1550,m,shared,程序常数,src/instruments.cpp#d.radar_valid=,
 F-CK-1A,avionics,gyro_spinup,3.76,s,shared,程序常数,src/instruments.cpp#electric>.25?3.76:26.,

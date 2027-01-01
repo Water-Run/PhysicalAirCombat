@@ -2,11 +2,56 @@
 // Dry parts of the fuel bay. Distinguish the load-bearing tray, transverse
 // webs and folded returns from the liquid volume and from the removable bag.
 import * as T from "three";
-import {batch, color, group, mesh, rod, surface, type V} from "./geometry";
+import {batch, color, group, hoop, loft, mesh, quad, rod, station, surface, type Station, type V} from "./geometry";
+import dragon from "../../data/shells/J-10A.json";
 
 type Point={p:T.Vector3;n:T.Vector3};
 const web=color("#596350",.62,.49),alloy=color("#829196",.38,.71);
 const bead=color("#353d3b",.77,.18),rib=color("#a1aba5",.48,.57);
+
+// The same sections are subtracted from the working space in chamber_fit.
+// The trunk arcs over the stowed leg and turns inward at the rear frame.
+// Keep the existing lip, intake ramp and compressor assembly.
+export function passages(part:T.Group,paths:number[][][]){
+  for(const sections of paths)for(const side of [-1,1]){
+    const rows=sections.map(([z,w,b,t,x,k])=>[z,w,b,t,side*x,k] as Station);
+    const body=group(part,"internal intake duct");
+    body.userData.internals=true;
+    loft(body,alloy,rows,48);
+    loft(body,web,rows.map(([z,w,b,t,x,k])=>[z,w-.004,b+.004,t-.004,x,k] as Station).reverse(),48);
+    for(const [z,w,b,t,x,k] of rows){
+      hoop(body,rib,[z,w-.001,b+.001,t-.001,x,k],.003,undefined,undefined,48);
+    }
+    batch(body,false);
+  }
+}
+
+// The forward and aft frames of the J-10 centre cell are separated by
+// two wheel openings. A narrow hat section supports the inboard sills
+// beneath the existing centre partition. It stays on the keel when
+// either leaf swings away and uses the local belly height throughout.
+export function centreTie(parent:T.Group){
+  const tie=group(parent,"centre keel web");
+  tie.userData.internals=true;
+  const sections=dragon.barrel as Station[];
+  const at=(x:number,z:number,rise:number):V=>[x,station(sections,z)[2]+rise,z];
+  // The inner rebate of each moving door starts at 17 mm off centre.
+  // Nest the lower flange between these seats, clear of both lip strips.
+  const profile=[[-.015,.032],[-.013,.032],[-.009,.041],[-.009,.062],
+    [.009,.062],[.009,.041],[.013,.032],[.015,.032],[.015,.021],[-.015,.021]];
+  const ring=(z:number)=>profile.map(([x,h])=>at(x,z,h));
+  let start=ring(-.666);
+  for(let j=1;j<=28;j++){
+    const z=-.666+.0605*j,end=ring(z);
+    for(let k=0;k<profile.length;k++){
+      const n=(k+1)%profile.length;
+      quad(tie,k===8?bead:alloy,[start[k],start[n],end[n],end[k]]);
+    }
+    if(j%2===1)rod(tie,rib,at(0,z,.021),at(0,z,.018),.0033,.0042,6);
+    start=end;
+  }
+  batch(tie,false);
+}
 
 // Skirts protect against rubbing and carry pressure loads at the wheel
 // wells, frames and hot passages. Leave the top of the bay open for the
