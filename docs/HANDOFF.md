@@ -9,6 +9,7 @@
 | Claude | 蒙皮检查收尾（U1190、U1231、U1232） | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及全部烘焙出来的机体文件 | 沿用 |
 | Claude | 树林明暗与闪动（U1222） | `native/atmosphere.gd`、`native/terrain.gd`、`native/shaders/canopy.gdshaderinc`、`native/shaders/ground.gdshader` | 沿用 |
 | Claude | 机场补全与三期扩图（U1188、U1219 至 U1221），含 `wip/airfields`、`wip/road-tiers` | `data/terrain/`、`data/city/`、`data/airfields.json`、`data/` 里的道路、桥梁、地标与水体文件，以及生成它们的脚本、航图 | 沿用 |
+| Codex（机体系统） | 全部可飞与 AI 的内外饰、设备及油箱对齐，先查容积、供油和剖视。只读蒙皮线占用文件 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/systems.cpp`、`src/dynamics.cpp` 的油箱相关段和相应头文件、油箱剖视脚本与着色器、相关测试和机队差距表 | 沿用 U1214–U1216、U1190 |
 | Codex | 待填写 | 待填写 | 从 U1240 起 |
 
 没有人占用、可以直接认领的有：残骸埋地后反弹（`src/motion.cpp`）、入水受力接上波面（`src/hydrodynamics.cpp`）、回放红光、Windows 实机画面与性能复测。
