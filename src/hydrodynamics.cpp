@@ -283,6 +283,19 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     const auto up=floor.normal;
     const double level=floor.elevation-body.pos.alt;
     double first_depth=-1.;
+    // Length of the torn stretch of the fuselage around each bay, zero where
+    // the shell still stands and plane_hull() carries the moving water. What
+    // is left of a torn stretch is an open stump in the stream.
+    const auto& form=structure.hull_form();
+    constexpr int bays=HullDesign::bays;
+    const auto owner=[](int i){return i<bays/3?Nose:i<2*bays/3?Keel:Tail;};
+    std::array<double,bays> torn{};
+    for(int first=0;first<bays;){
+        int end=first;
+        while(end<bays && structure.part(owner(end)).active && !structure.part(owner(end)).detached && structure.hull_left(end)<=.35)++end;
+        for(int i=first;i<end;++i)torn[i]=form.edge[end]-form.edge[first];
+        first=std::max(end,first+1);
+    }
     for(const auto& cell:cells){
         const int id=cell.bounds.part;
         const auto& piece=structure.part(id);
@@ -315,6 +328,9 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const Vec facing=body.basis.world(chord.cross(width).normalized());
         const Vec normal=facing.dot(up)>0.?facing:-facing;
         const Vec middle=cell.bounds.center;
+        int bay=0;
+        while(bay+1<bays && middle.z>=form.edge[bay+1])++bay;
+        const double stump=barrel(id)?torn[bay]:0.;
         for(int k:{0,1,4,5}){
             const Vec arm=middle*.30+(p[k]+p[k+2])*.35;
             const Vec initial_v=body.point_velocity(arm);
@@ -331,7 +347,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double sealed=displaced*held;
             water.displaced+=sealed;
             const Vec lift=up*(rho*gravity*sealed*h);
-            if(barrel(id) || sheltered(arm)){
+            if((barrel(id) && stump<=0.) || sheltered(arm)){
                 // The sections of plane_hull() carry the moving water.
                 body.apply(arm,lift);
                 const auto local=body.basis.body(lift);
@@ -371,9 +387,12 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double thin=projected/std::max(.05,across);
             const double nose=std::abs(body.basis.back.dot(dir));
             const double lateral=std::abs(body.basis.right.dot(dir));
-            const double frontal=std::min(1.,projected/std::max(.2,chord.length()));
-            const double blunt=gear?.61:engine?.104:solid?.053:0.;
-            const double factor=blunt*frontal*nose+(solid?.198*lateral:0.)+
+            const double frontal=std::min(1.,projected/std::max(.2,stump>0.?stump:chord.length()));
+            // A stump stops the stream like a short open cylinder, end on or
+            // from the side (Hoerner, Fluid-Dynamic Drag, 1965, chapter 3).
+            const double blunt=gear?.61:engine?.104:solid?.053:stump>0.?.8:0.;
+            const double flank=solid?.198:stump>0.?.8*std::min(1.,projected/(2.*form.half[bay])):0.;
+            const double factor=blunt*frontal*nose+flank*lateral+
                 .003*(1.+saturate(depth/projected-1.))+(solid?0.:std::numbers::pi*.125*std::min(.25,thin*thin));
             const Vec drag=-dir*(.5*rho*wetted*factor*speed*speed*std::sqrt(fraction)*h);
             // Quadratic resistance on the mass felt at this point, integrated
@@ -404,8 +423,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double ram=.5*rho*speed*speed*std::sqrt(fraction);
             const double incidence=saturate(entering/std::max(.01,speed));
             const double rake=std::max(incidence,saturate(std::max(0.,down)/std::max(.01,speed)));
-            const double exposure=solid?std::clamp(1.-.0067/factor,0.,1.):rake;
-            const double load=pressure+(solid?ram*exposure*std::lerp(.58,.93,rake):0.);
+            const double exposure=solid || stump>0.?std::clamp(1.-.0067/factor,0.,1.):rake;
+            const double load=pressure+(solid || stump>0.?ram*exposure*std::lerp(.58,.93,rake):0.);
             water.peak_pa=std::max(water.peak_pa,load);
             const double plastic=saturate(1.-capacity/std::max(load,1.));
             const double normal_work=std::max(0.,-.5*eased*thrust.dot(initial_v+body.point_velocity(arm)));

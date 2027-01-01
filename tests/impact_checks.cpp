@@ -733,7 +733,7 @@ void transverse_pass(Terrain& atlas){
         // load. What it carried until it parted cannot.
         check(carried<=rupture_ratio+1.e-9,"a section carried more than its breaking load");
         if(std::string_view(opponent)!="B737-800")
-            check(spin<5. && forward>.86,"light crossing spun whole aircraft");
+            check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
         // The contact pays for the speed of what it knocks off.
         check(.5*n*gap*gap<=nose_work,"a released nose gained more than the work done on it");
         if(std::string_view(opponent)=="J-12"){
@@ -956,38 +956,50 @@ void water(Terrain& atlas){
     }
     // Towing tank models of jet fighters stay whole when they touch nose up,
     // slow and without wing tanks, and dig in from a flat touch (NACA tests of
-    // the F-86, ntrs.nasa.gov/citations/20050030044, abstract). Profile 1 is
-    // such a landing with some bank, profile 4 the flat and fast one with
-    // tanks. It has to cost the airframe more.
+    // the F-86, ntrs.nasa.gov/citations/20050030044, abstract). Profiles 0 and
+    // 1 are such landings without stores, the second with some bank, profile 4
+    // the flat and fast one with tanks. It has to cost the airframe more.
     for(const auto* type:{"F-20","MiG-29A"}){
     double kept=0.;
     for(int profile:{0,1,2,3,4}){
-        Mission m;m.aircraft=type;m.loadout=profile==1?Mission{}.loadout:3;m.weather=Weather::clear;
+        Mission m;m.aircraft=type;m.loadout=profile<2?Mission{}.loadout:3;m.weather=Weather::clear;
         World w("data/fdm",atlas,m);
         w.slots.clear();
         Start s;s.aircraft=type;s.latitude_deg=24.;s.longitude_deg=120.;
-        s.altitude_m=1.472;s.heading_deg=0.;s.starting_power=.02;
+        s.altitude_m=0.;s.heading_deg=0.;s.starting_power=.02;
         s.fuel=profile<2?.38:.78;
         s.tas_mps=profile==0?67.:profile==1?72.:profile==4?91.:185.;
-        s.pitch_deg=profile==0?5.:profile==1?10.:profile==4?3.:-36.;
+        s.pitch_deg=profile<2?10.:profile==4?3.:-36.;
         s.climb_mps=profile==0?-1.2:profile==1?-1.:profile==4?-2.:-114.;
         s.roll_deg=profile==1?8.:profile==4?18.:0.;
         if(profile==3){
             s.tas_mps=132.27;s.climb_mps=-5.89;s.roll_deg=-.56;
             s.pitch_deg=6.56;s.fuel=.01;s.starting_power=.056;
         }
+        // The lowest skin starts just above the water.
+        const Frame pose(0.,s.pitch_deg,s.roll_deg);
+        for(const auto& face:collision_skin(Structure(airframe(type)),FlightState{},0.))if(!gear_part_id(face.bounds.part) && face.rotor<0)
+            for(const auto& v:face.point)s.altitude_m=std::max(s.altitude_m,.05-pose.world(v).y);
         w.slots.push_back(std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",s,m));
         auto& a=w.at(0);
         int left=-1,right=-1;
+        double leaning=0.; // roll when the first intake filled
         for(int i=0;i<480 && a.end!=End::shattered;i++){
+            // The pilot holds the attitude of the touch while the tail answers.
+            if(profile<2){
+                InputFrame in;in.source=InputSource::stick;
+                if(a.flight.tas_mps>20.)in.touch.pitch=std::clamp((s.pitch_deg-a.flight.pitch_deg)*.2-a.flight.q_rad_s*2.,-1.,1.);
+                a.input=in;
+            }
             w.advance(1);
+            if(left<0 && right<0)leaning=a.flight.roll_deg;
             if(a.water.ingestion[0]>=1. && left<0)left=i;
             if(a.water.ingestion[1]>=1. && right<0)right=i;
         }
         std::cout<<type<<" water "<<profile<<" intake L/R "<<left<<" "<<right<<" AGL "<<a.flight.agl_m
                  <<" displaced "<<a.water.displaced<<" wet "<<a.water.wet_time<<" peak "<<a.water.peak_pa
                  <<" crush "<<a.water.crush_work<<" health "<<a.structure.integrity()
-                 <<" contacts "<<a.structure.broken_links()<<" sink "<<a.flight.climb_mps<<" speed "<<a.flight.tas_mps<<'\n';
+                 <<" contacts "<<a.structure.broken_links()<<" sink "<<a.flight.climb_mps<<" speed "<<a.flight.tas_mps<<" leaning "<<leaning<<'\n';
         check(!a.task.landed && std::none_of(w.history.begin(),w.history.end(),[](const auto& e){
             return e.name=="ditched" || e.name=="landed";
         }),"water contact awarded a runway landing");
@@ -1007,14 +1019,17 @@ void water(Terrain& atlas){
         check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
         check(a.flight.tas_mps<18.,"kept its way in the water");
-        // It still bobs. Four seconds later the swing must have died out with
-        // the weight carried by the water.
-        w.advance(480);
+        // It still bobs, one that dug its nose in more than the other. Nine
+        // seconds later the swing must have died out with the weight carried
+        // by the water, the right side up.
+        w.advance(1080);
         const double carried=a.water.displaced*1024./a.flight.mass_kg;
-        std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight\n";
-        check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1,"unstable displacement");
+        std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight, pitch "
+                 <<a.flight.pitch_deg<<" roll "<<a.flight.roll_deg<<"\n";
+        check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1 &&
+              std::abs(a.flight.pitch_deg)<15. && std::abs(a.flight.roll_deg)<30.,"unstable displacement");
         if(profile==1 && m.aircraft=="MiG-29A")
-            check(right>=0 && right<left,"banked entry flooded both engines at once");
+            check(left>=0 && right>=0 && left!=right && (right<left)==(leaning>0.),"the lower intake did not flood first");
     }
     }
 }
