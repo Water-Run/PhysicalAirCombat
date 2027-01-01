@@ -417,7 +417,9 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("altitude",focus.alt)
         sky.set_shader_parameter("daylight",day)
         sky.set_shader_parameter("dusk",dusk)
-        sky.set_shader_parameter("origin_uv",wind_uv)
+        # The clouds around the aircraft itself. The scene origin lies up to half
+        # a kilometre from it and would jump with it.
+        sky.set_shader_parameter("origin_uv",column.uv)
         sky.set_shader_parameter("haze_depth",haze_depth)
         sky.set_shader_parameter("reflected_cover",cloud_scale if clouds_enabled and weather_cover>.0 else 0.)
         sky.set_shader_parameter("reflection_floor",local_base)
