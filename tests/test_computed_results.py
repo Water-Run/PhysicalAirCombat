@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Physical results are computed. Places that still switch or time them may only become fewer."""
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -31,7 +32,7 @@ def places(rule):
 
 
 def shared_coefficients():
-    """Numbers and curves of the flight models that no airframe has for itself."""
+    """Numbers and curves of the flight models that nearly every airframe shares."""
     fleet = []
     for path in sorted((ROOT/"data/fdm/aircraft").glob("*/*.xml")):
         values = {}
@@ -47,7 +48,9 @@ def shared_coefficients():
         walk(ET.parse(path).getroot().find("aerodynamics"), "aerodynamics")
         fleet.append(values)
     common = set.intersection(*(set(v) for v in fleet))
-    return sorted(k for k in common if len({v[k] for v in fleet}) == 1)
+    # One or two exceptions do not make the rest individual.
+    most = lambda k: Counter(v[k] for v in fleet).most_common(1)[0][1]
+    return sorted(k for k in common if most(k) >= .9*len(fleet))
 
 
 class ComputedResults(unittest.TestCase):
