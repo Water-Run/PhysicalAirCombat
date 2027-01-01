@@ -269,6 +269,6 @@ Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。
 - **软件**　PAC 按 [GPLv3 或更高版本](LICENSE)分发。[第三方清单](third_party/README.md)列出 FlightGear、JSBSim、SimGear、Expat、Godot 相关组件及其他依赖的来源与许可。
 - **界面**　交互与视觉参考 [IBM Carbon Design System](https://carbondesignsystem.com/)，使用 [Carbon 图标](native/icons/Carbon-LICENSE.txt)和 IBM Plex 字体。参见[设计与实现](docs/build.md#开源基础与设计)。
 - **地理资料**　© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。另见[高程与机场](data/terrain/NOTICE.txt)、[ESA WorldCover 与 Copernicus 地表](data/surface/NOTICE.txt)、[卫星影像](data/airfield-guide/NOTICE.md)。
-- **照片与声音**　[飞机照片](docs/aircraft-photographs.md)、[发动机和挂载照片](docs/component-photographs.md)逐项列出作者和许可。原生场景画面与模拟试听另见[取景记录](docs/photographs.md)和[声场说明](docs/physical-audio.md)。
+- **照片与声音**　[飞机照片](docs/aircraft-photographs.md)、[发动机和挂载照片](docs/component-photographs.md)逐项列出作者和许可。原生场景画面与模拟试听另见[取景记录](docs/photographs.md)、[声场说明](docs/physical-audio.md)和[烟火、撞击与气流复验](docs/effect-field.md)。
 
 PAC 是实验性模拟软件。材料、故障、机组和传感器模型存在拟合与简化，部分高强度碰撞仍慢于实时。不能将模拟结果用于真实飞行、导航、设备操作或事故鉴定。
