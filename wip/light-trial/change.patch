@@ -1,0 +1,440 @@
+diff --git a/native/atmosphere.gd b/native/atmosphere.gd
+index dd982a3e..efed99a4 100644
+--- a/native/atmosphere.gd
++++ b/native/atmosphere.gd
+@@ -5,6 +5,12 @@ const EPHEMERIS=preload("res://ephemeris.gd")
+ var date:=EPHEMERIS.today()
+ var moonlight:=0.
+ var urban_glow:=0.
++## Reflectance of the ground below in linear red, green and blue. Alpha is
++## the share of land. Zero leaves the open sea as the lower hemisphere.
++var ground_below:=Color(0.,0.,0.,0.)
++# Trial only. 0 keeps the present look, 1 changes the colour of the lower
++# hemisphere, 2 also lets the ground reach up to the horizon.
++var trial:=int(OS.get_environment("LIGHT_TRIAL")) if OS.has_environment("LIGHT_TRIAL") else 1
+ var phase:=0.
+ var sun_direction:=Vector3.UP
+ var moon_direction:=Vector3.UP
+@@ -324,6 +330,14 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
+         sky.set_shader_parameter("sun_color",sun_ink)
+         sky.set_shader_parameter("zenith",blue)
+         sky.set_shader_parameter("horizon",horizon)
++        # Sunlight and skylight falling on level ground, in the units of the
++        # sky. The dome is close to horizon+(zenith-horizon)*y^0.411, whose
++        # cosine-weighted mean is 0.83 of the way to the zenith.
++        var falling:=sun_ink*sun.light_energy*maxf(0.,sy)+horizon.lerp(blue,.83)
++        var lit:=Vector3(ground_below.r,ground_below.g,ground_below.b)*falling
++        sky.set_shader_parameter("ground_light",lit)
++        sky.set_shader_parameter("land_share",ground_below.a*day if trial>0 else 0.)
++        sky.set_shader_parameter("ground_reach",float(trial>1))
+         sky.set_shader_parameter("altitude",focus.alt)
+         sky.set_shader_parameter("daylight",day)
+         sky.set_shader_parameter("dusk",dusk)
+diff --git a/native/flight_scene.gd b/native/flight_scene.gd
+index ed7defa4..bc348066 100644
+--- a/native/flight_scene.gd
++++ b/native/flight_scene.gd
+@@ -373,6 +373,7 @@ static func cockpit_available(p:Dictionary,s:Dictionary,station:=0)->bool:
+ func landscape(seconds:float,time:float,solar_time:float)->void:
+     air.adapt(seconds)
+     air.urban_glow=ground.urban_light(geo)
++    air.ground_below=ground.ground_below(tracked if tracked!=null else geo)
+     air.sync(geo,solar_time,tracked)
+     ground.sync(geo,time,air.parameters)
+     city.sync(geo,air.parameters)
+diff --git a/native/shaders/skydome.gdshader b/native/shaders/skydome.gdshader
+index 51ca5d91..10c2fc82 100644
+--- a/native/shaders/skydome.gdshader
++++ b/native/shaders/skydome.gdshader
+@@ -15,6 +15,10 @@ uniform vec3 horizon=vec3(.523,.674,.79);
+ uniform float daylight=1.;
+ uniform float dusk=0.;
+ uniform float altitude=0.;
++// Light leaving the ground below, and how much of it is land.
++uniform vec3 ground_light=vec3(0.);
++uniform float land_share=0.;
++uniform float ground_reach=0.;
+ uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
+ uniform vec2 origin_uv;
+ uniform float overcast=0.;
+@@ -117,7 +121,16 @@ void sky(){
+         color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.)*star_mask;
+     } else {
+         float down=smoothstep(.007,-.431,y);
+-        color=mix(color,horizon*vec3(.164,.206,.276),down);
++        vec3 above=color;
++        color=mix(above,horizon*vec3(.164,.206,.276),down);
++        // Only light on objects changes. The visible dome stays as it was.
++        if(AT_CUBEMAP_PASS && land_share>0.){
++            // Haze between the ground and the observer, same as buildings.
++            float path=altitude/max(.02,-ray.y);
++            vec3 ground=mix(horizon,ground_light,exp(-path*.000025));
++            float cover=mix(down,smoothstep(.007,-.03,ray.y),ground_reach);
++            color=mix(color,mix(above,ground,cover),land_share);
++        }
+     }
+     // The solar disk subtends about half a degree. Keep it out of the
+     // radiance cache to avoid double lighting and sparkling specular dots.
+diff --git a/native/terrain.gd b/native/terrain.gd
+index a1ef396c..66802a2e 100644
+--- a/native/terrain.gd
++++ b/native/terrain.gd
+@@ -64,6 +64,46 @@ func urban_light(at:GEO)->float:
+     var color:=upper.lerp(lower,py-y)
+     return minf(1.,color.r*3.3+color.g*1.7)*exp(-maxf(0.,at.alt)/4300.)
+ 
++## Median Sentinel-2 L2A reflectance of pure land cover cells in Fujian and
++## Jiangxi, six scenes, in linear red, green and blue.
++const FOREST:=Vector3(.034,.046,.028)
++const FIELDS:=Vector3(.079,.074,.049)
++const TOWN:=Vector3(.114,.102,.087)
++const BARE:=Vector3(.121,.107,.080)
++var cover_below:Image
++
++## Mean reflectance within about the height of the observer, at least 1.5 km,
++## so that crossing a shore is gradual. Alpha is the share of land.
++func ground_below(at:GEO)->Color:
++    if cover_below==null:return Color(0.,0.,0.,0.)
++    var edge:=cover_below.get_width()/3.
++    var reach:=clampf(at.alt*1.2,1500.,9000.)
++    var dx:=reach/(111320.*cos(deg_to_rad(at.lat)))
++    var dy:=reach/110790.
++    var sum:=Vector3.ZERO
++    var land:=0.
++    var total:=0.
++    for j in range(-2,3):
++        for i in range(-2,3):
++            var weight:=exp(-.5*(i*i+j*j)*.6)
++            var px:=clampf((at.lon+i*.5*dx-origin.x)*edge-.5,0.,cover_below.get_width()-1.001)
++            var py:=clampf((origin.y+3.-at.lat-j*.5*dy)*edge-.5,0.,cover_below.get_height()-1.001)
++            var x:=floori(px)
++            var y:=floori(py)
++            var c:=cover_below.get_pixel(x,y).lerp(cover_below.get_pixel(x+1,y),px-x).lerp(
++                cover_below.get_pixel(x,y+1).lerp(cover_below.get_pixel(x+1,y+1),px-x),py-y)
++            var dry:=clampf((.96-c.g)/.92,0.,1.)
++            var town:=smoothstep(.05,.7,c.a)
++            var trees:=c.r*(1.-town)
++            var sand:=smoothstep(.45,.95,c.b)*(1.-town)*(1.-c.r)
++            var open_:=maxf(0.,1.-town-trees-sand)
++            sum+=(FOREST*trees+FIELDS*open_+TOWN*town+BARE*sand)*dry*weight
++            land+=dry*weight
++            total+=weight
++    if land<=.0001:return Color(0.,0.,0.,0.)
++    sum/=land
++    return Color(sum.x,sum.y,sum.z,land/total)
++
+ var field:Dictionary
+ var compact:=false
+ var size_m:=80
+@@ -364,7 +404,12 @@ func _pages(start:Vector2i) -> Dictionary:
+     tiles.generate_mipmaps()
+     var images:={"map":tiles,"height":data,"origin":start}
+     var ecology:=COVER.read(data_root,start,compact)
+-    if ecology!=null:images["landcover"]=ecology
++    if ecology!=null:
++        images["landcover"]=ecology
++        var small:Image=ecology.duplicate()
++        small.resize(420,420,Image.INTERPOLATE_TRILINEAR)
++        if small.has_mipmaps():small.clear_mipmaps()
++        images["below"]=small
+     if paged_civil:
+         var water:=CIVIL.read(data_root+"/city/metro.grid","WG02",start,compact)
+         var lights:=CIVIL.read(data_root+"/city/night.atlas","NL02",start,compact)
+@@ -389,6 +434,7 @@ func _commit(data:Dictionary) -> void:
+     far_color=ImageTexture.create_from_image(b)
+     ground_material.set_shader_parameter("detailed",detailed)
+     ground_material.set_shader_parameter("satellite",far_color)
++    cover_below=data.get("below")
+     if data.has("landcover"):
+         landcover=ImageTexture.create_from_image(data.landcover)
+         ground_material.set_shader_parameter("landcover",landcover)
+diff --git a/native/tests/light_views.gd b/native/tests/light_views.gd
+new file mode 100644
+index 00000000..db4c327f
+--- /dev/null
++++ b/native/tests/light_views.gd
+@@ -0,0 +1,144 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++extends "res://tests/land.gd"
++## Trial of light reflected from the ground. LIGHT_TRIAL=0 is the present
++## look. Each place gives a picture, GPU time and the light on a grey box.
++##   LIGHT_TRIAL=1 godot --path native -s res://tests/light_views.gd -- 2 <label> [place ...]
++## Position, metres above the ground or sea, course, pitch, local hour.
++const PLACES:={
++    "noon":[26.0700,119.3130,260.,185.,-16.,12.05],
++    "noon-sunlit":[26.0700,119.3130,260.,5.,-16.,12.05],
++    "afternoon":[26.0700,119.3130,260.,238.,-16.,15.],
++    "sunset":[26.0700,119.3130,260.,268.,-12.,17.75],
++    "sea":[24.9000,119.9500,60.,238.,-6.,15.],
++    "night":[26.0700,119.3130,260.,150.,-16.,22.],
++}
++var box:=MeshInstance3D.new()
++
++func step(at:Array,moment:float,probe:=false)->void:
++    geo.set_origin(at)
++    air.urban_glow=land.urban_light(geo)
++    air.ground_below=land.ground_below(geo)
++    air.sync(geo,moment)
++    if probe:
++        # Linear, dimmed four times, so that eight bits resolve the light.
++        air.environment.tonemap_mode=Environment.TONE_MAPPER_LINEAR
++        air.environment.tonemap_exposure=.25
++        air.environment.glow_enabled=false
++    land.sync(geo,moment,air.parameters)
++    port.sync(geo,air.parameters)
++    city.sync(geo,air.parameters)
++    await RenderingServer.frame_post_draw
++
++func light(at:Array,moment:float,toward:Vector3)->Color:
++    # Face of the box whose normal is `toward`, seen square on.
++    box.position=Vector3.ZERO
++    box.basis=Basis.looking_at(-toward if absf(toward.y)<.9 else Vector3.FORWARD,Vector3.UP)
++    camera.position=toward*14.
++    camera.basis=Basis.looking_at(-toward,Vector3.UP if absf(toward.y)<.9 else Vector3.FORWARD)
++    camera.fov=20.
++    for i in 14:await step(at,moment,true)
++    var im:=scene.get_texture().get_image()
++    var sum:=Color(0.,0.,0.)
++    for y in range(-20,21,4):
++        for x in range(-20,21,4):
++            sum+=im.get_pixel(im.get_width()/2+x,im.get_height()/2+y).srgb_to_linear()
++    return sum/121.*8.
++
++func show_light(label:String,c:Color)->String:
++    return "%s rgb %.3f %.3f %.3f Y %.3f b/r %.2f"%[label,c.r,c.g,c.b,.2126*c.r+.7152*c.g+.0722*c.b,c.b/maxf(1e-4,c.r)]
++
++func shore(stamp:String)->void:
++    # Inbound over the beach at 250 m/s and 120 m, with the box ahead. The
++    # shade on the box must change without jumps.
++    var from:=[25.905,119.725,120.]
++    geo.set_origin(from)
++    air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":15.,"wind_east":4.,"wind_north":-2.})
++    var ok:=land.prepare_position(from)
++    for _k in 900:
++        if ok!=0:break
++        await process_frame
++        ok=land.prepare_position(from)
++    if ok<=0:push_error("Pages missing");quit(3);return
++    box.visible=true
++    var last:=-1.
++    var largest:=0.
++    var first:=0.
++    var row:=PackedStringArray()
++    for i in 60*52:
++        var t:=i/60.
++        var at:=[from[0],from[1]-250.*t/100200.,120.]
++        await step(at,t,true)
++        var side:=Vector3(air.sun_direction.x,0.,air.sun_direction.z).normalized()
++        box.position=Vector3.ZERO
++        box.basis=Basis.looking_at(side,Vector3.UP)
++        camera.position=-side*14.
++        camera.basis=Basis.looking_at(side,Vector3.UP)
++        camera.fov=20.
++        if i<40 or i%3!=0:continue
++        var im:=scene.get_texture().get_image()
++        var c:=Color(0.,0.,0.)
++        for y in range(-20,21,8):
++            for x in range(-20,21,8):c+=im.get_pixel(im.get_width()/2+x,im.get_height()/2+y).srgb_to_linear()
++        var level:=(.2126*c.r+.7152*c.g+.0722*c.b)/36.*8.
++        if last>0.:largest=maxf(largest,absf(level/last-1.))
++        else:first=level
++        last=level
++        if i%240==0:row.append("%.1fkm land %.2f Y %.3f b/r %.2f"%[250.*t/1000.,air.ground_below.a,level,c.b/c.r])
++    print("%s shore first %.3f last %.3f largest change in 0.05 s %.2f%%"%[stamp,first,last,largest*100.])
++    print("  ","\n   ".join(row))
++
++func run()->void:
++    var cli:=OS.get_cmdline_user_args()
++    var stamp:String="light" if cli.size()<2 else cli[1]
++    if not stamp.is_valid_filename():quit(2);return
++    var cube:=BoxMesh.new()
++    cube.size=Vector3.ONE*6.
++    var grey:=StandardMaterial3D.new()
++    grey.albedo_color=Color(.5,.5,.5).linear_to_srgb()
++    grey.roughness=1.
++    grey.metallic_specular=0.
++    box.mesh=cube
++    box.material_override=grey
++    box.visible=false
++    scene.add_child(box)
++    var rid:=scene.get_viewport_rid()
++    RenderingServer.viewport_set_measure_render_time(rid,true)
++    var folder:=ProjectSettings.globalize_path("res://../build/pictures/light/")
++    DirAccess.make_dir_recursive_absolute(folder)
++    var mapper:=air.environment.tonemap_mode
++    var glow:=air.environment.glow_enabled
++    if cli.has("shore"):await shore(stamp);quit();return
++    var names:Array=PLACES.keys() if cli.size()<3 else Array(cli.slice(2))
++    for key in names:
++        if not PLACES.has(key):push_error("Unknown place "+str(key));quit(2);return
++        var v:Array=PLACES[key]
++        var at:=[v[0],v[1],maxf(0.,land.provider.elevation(v[0],v[1]))+v[2]]
++        geo.set_origin(at)
++        air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":v[5],"wind_east":4.,"wind_north":-2.})
++        var ok:=land.prepare_position(at)
++        for _k in 900:
++            if ok!=0:break
++            await process_frame
++            ok=land.prepare_position(at)
++        if ok<=0:push_error("Pages missing at "+str(key));quit(3);return
++        camera.position=Vector3.ZERO
++        camera.rotation_degrees=Vector3(v[4],-v[3],0.)
++        camera.fov=54.
++        var gpu:=PackedFloat64Array()
++        for i in 220:
++            await step(at,i/60.)
++            if i>=60:gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
++        gpu.sort()
++        if scene.get_texture().get_image().save_png(folder+"%s-%s.png"%[stamp,key])!=OK:quit(4);return
++        var side:=Vector3(air.sun_direction.x,0.,air.sun_direction.z).normalized()
++        if key=="night":side=Vector3(0.,0.,-1.)
++        box.visible=true
++        var shade:=await light(at,220./60.,-side)
++        var bright:=await light(at,220./60.,side)
++        var level:=await light(at,220./60.,Vector3.UP)
++        box.visible=false
++        air.environment.tonemap_mode=mapper
++        air.environment.glow_enabled=glow
++        print("%s %s land %.2f gpu ms p50 %.2f p95 %.2f sun %.1f deg | %s | %s | %s"%[stamp,key,air.ground_below.a,gpu[80],gpu[152],
++            rad_to_deg(asin(air.sun_direction.y)),show_light("shade",shade),show_light("sunlit",bright),show_light("top",level)])
++    quit()
+diff --git a/tools/light_trial.json b/tools/light_trial.json
+new file mode 100644
+index 00000000..8755798e
+--- /dev/null
++++ b/tools/light_trial.json
+@@ -0,0 +1,133 @@
++{
++ "fulcrum": {
++  "start": {
++   "weather": 0,
++   "weatherSeed": 20,
++   "hour": 15.0,
++   "day": 20706,
++   "scenario": 8,
++   "physicsHz": 240,
++   "assist": true,
++   "airStart": {
++    "height": 500,
++    "speed": 190,
++    "latitude": 28.7,
++    "longitude": 115.87,
++    "heading": 330
++   },
++   "aircraft": "MiG-29A"
++  },
++  "stride": 8,
++  "inputs": [
++   [
++    0,
++    {
++     "throttle": 0.8
++    }
++   ]
++  ],
++  "ticks": [
++   240
++  ],
++  "cameras": [
++   [
++    22.5,
++    2.2,
++    -13,
++    0,
++    0,
++    0,
++    36,
++    0,
++    {
++     "level": true
++    }
++   ]
++  ]
++ },
++ "eagle": {
++  "start": {
++   "weather": 0,
++   "weatherSeed": 20,
++   "hour": 15.0,
++   "day": 20706,
++   "scenario": 8,
++   "physicsHz": 240,
++   "assist": true,
++   "airStart": {
++    "height": 500,
++    "speed": 190,
++    "latitude": 28.7,
++    "longitude": 115.87,
++    "heading": 330
++   },
++   "aircraft": "F-15C"
++  },
++  "stride": 8,
++  "inputs": [
++   [
++    0,
++    {
++     "throttle": 0.8
++    }
++   ]
++  ],
++  "ticks": [
++   240
++  ],
++  "cameras": [
++   [
++    22.5,
++    2.2,
++    -13,
++    0,
++    0,
++    0,
++    36,
++    0,
++    {
++     "level": true
++    }
++   ]
++  ]
++ },
++ "tiger": {
++  "start": {
++   "weather": 0,
++   "weatherSeed": 20,
++   "hour": 15.0,
++   "day": 20706,
++   "scenario": 8,
++   "physicsHz": 240,
++   "assist": true,
++   "airStart": {
++    "height": 500,
++    "speed": 190,
++    "latitude": 28.7,
++    "longitude": 115.87,
++    "heading": 330
++   },
++   "aircraft": "F-20"
++  },
++  "stride": 8,
++  "inputs": [
++   [
++    0,
++    {
++     "throttle": 0.8
++    }
++   ]
++  ],
++  "ticks": [
++   240
++  ],
++  "cockpit": true,
++  "cameras": [
++   [
++    0,
++    -14,
++    68
++   ]
++  ]
++ }
++}
+\ No newline at end of file

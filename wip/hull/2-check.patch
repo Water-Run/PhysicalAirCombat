@@ -1,0 +1,57 @@
+From 69a9ec6006d2a92f8cde980ce70312bbc66f517c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 17:00:59 +0700
+Subject: [PATCH] =?UTF-8?q?=E6=9C=BA=E8=BA=AB=E6=88=AA=E9=9D=A2=E8=BD=BD?=
+ =?UTF-8?q?=E8=8D=B7=E7=9A=84=E6=A3=80=E6=9F=A5=E6=94=B9=E7=94=A8=E5=B9=B3?=
+ =?UTF-8?q?=E8=A1=A1=E8=BD=BD=E8=8D=B7=EF=BC=8C=E8=A1=A5=E4=B8=8A=E9=80=90?=
+ =?UTF-8?q?=E4=BD=8D=E6=AF=94=E5=AF=B9=E5=92=8C=E8=80=97=E6=97=B6=E7=BB=93?=
+ =?UTF-8?q?=E6=9E=9C=EF=BC=88U1196=E3=80=81U1197=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+78fbca32 提交时未测，现已补测：
+
+- 用同一份代码去掉载荷记录作参考，撞击、海峡接触、737-800 着陆与着水、事故对照和受损状态散列共 241 行，逐字节相同
+- hull_loads 通过：三点弯曲、侧弯、扭转与手算一致，最外侧载荷之外严格为零，左右镜像一致；360 与 540 Hz 的首尾不平衡量都低于 1%
+- 三叉戟的前起落架偏在左侧，飞机本身不对称，不做镜像检查
+- 每架飞机每步约多 0.7 微秒，四架机动飞行的平均步长变化在测量起伏之内
+
+encounters 仍有一行不过（720 Hz、歼-12、偏移 7 m），与合入油箱后相同，等机身截面表。
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ tests/hull_loads.cpp | 17 ++++++++++-------
+ 1 file changed, 10 insertions(+), 7 deletions(-)
+
+diff --git a/tests/hull_loads.cpp b/tests/hull_loads.cpp
+index 6a493598..1180708a 100644
+--- a/tests/hull_loads.cpp
++++ b/tests/hull_loads.cpp
+@@ -56,13 +56,16 @@ void statics(const char* id){
+                                     {Tail,{r,0.,c},{0.,-push,0.}},{Tail,{-r,0.,c},{0.,push,0.}}},b);
+     near(twist.force,{},"shear under torsion");
+     near(twist.moment,{0.,0.,2.*r*push},"torsion");
+-    // A single push. What lies ahead of the first cut and behind the last one
+-    // is only held back by its own inertia.
+-    Structure free(type);
+-    between(free,{{Keel,{0.,0.,b},{0.,push,0.}}},b);
+-    const auto& cuts=free.hull_sections();
+-    check(std::abs(cuts.front().force.y)<.05*push && std::abs(cuts.back().force.y)<.05*push,std::string(id)+" a free end carries load");
+-    // Mirrored loads on the two wings leave mirrored sections.
++    // Loads in balance leave nothing beyond the outermost of them.
++    for(const auto* end:{&body.hull_sections().front(),&body.hull_sections().back()}){
++        near(end->force,{},"load beyond the last force");
++        near(end->moment,{},"moment beyond the last force");
++    }
++    // Mirrored loads on the two wings leave mirrored sections, if the aircraft
++    // is its own mirror image. The nose leg of the Trident stands to port.
++    double lean=0.;
++    for(const auto& part:whole.parts())if(part.active)lean+=part.mass*part.center.x;
++    if(std::abs(lean)>1.e-9*type.dry_mass){std::cout<<id<<" is not symmetric, "<<lean<<" kg m to starboard\n";return;}
+     Structure left(type),right(type);
+     const auto& wing=whole.part(WingR);
+     const auto l=between(left,{{WingL,{-wing.center.x,wing.center.y,wing.center.z},{0.,push,-push}}},.5*(a+b));
+-- 
+2.56.1
+

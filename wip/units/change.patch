@@ -1,0 +1,336 @@
+diff --git a/data/traits/equipment.csv b/data/traits/equipment.csv
+index 0a656c1d..fd015f57 100644
+--- a/data/traits/equipment.csv
++++ b/data/traits/equipment.csv
+@@ -94,3 +94,8 @@ Tu-154,equipment,hydraulic2,"[""hydraulic2"",4,[4.389,-0.978,1.628],[0.365,0.127
+ B737-800,equipment,ground_power_panel,"[2.6,0.9,2.3]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf,,依次为距机头、偏右、离地。外接电源插座
+ B737-800,equipment,power,"[""power"",1,[0.54,-0.8,-12.614],[0.28,0.19,0.41]]",m,fitted,放在插座和前起落架之后的电子设备舱，确切站位未查到,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+ B737-800,equipment,battery,"[""battery"",1,[-0.46,-0.8,-12.614],[0.22,0.19,0.38]]",m,fitted,放在插座和前起落架之后的电子设备舱，确切站位未查到,data/installations.json#1,依次为名称、所在部件、中心、半尺寸
++Trident-1E,equipment,engine_case,"[1.092,5.204]",m,published,https://en.wikipedia.org/wiki/Rolls-Royce_Spey,,依次为直径、长度。斯贝系列的外廓，含附件。未按 Mk 511 单独核对
++Tu-154,equipment,engine_case,"[1.455,5.698]",m,published,https://en.wikipedia.org/wiki/Soloviev_D-30,,依次为直径、长度。D-30KU-154 风扇直径，长度含反推
++H-6N,equipment,engine_case,"[1.455,5.448]",m,published,https://en.wikipedia.org/wiki/Soloviev_D-30,,依次为直径、长度。D-30KP-2 风扇直径，长度含反推
++F-5A,equipment,engine_case,"[0.45,2.858]",m,published,https://en.wikipedia.org/wiki/General_Electric_J85,,依次为直径、长度。17.7 英寸为基本型机匣直径，长度取含加力的 112.5 英寸
++B737-800,equipment,engine_case,"[1.55,2.508]",m,published,https://en.wikipedia.org/wiki/CFM_International_CFM56,,依次为直径、长度。CFM56-7B 风扇直径
+diff --git a/tools/unit_bays.py b/tools/unit_bays.py
+new file mode 100644
+index 00000000..240f09db
+--- /dev/null
++++ b/tools/unit_bays.py
+@@ -0,0 +1,317 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-3.0-or-later
++"""Find free space for the installed equipment of data/installations.json.
++
++`check` measures how much of each box lies outside the skin, in the cabin, in a
++duct, in the rotors of an engine, in the path of the landing gear, in a tank or
++in another unit. `fit` moves the boxes that fail by the least distance that
++clears them. The volume of a box never changes, its sides may by up to a factor
++of two, because no maker's drawing gives them.
++
++A wheel well is not a fault: pumps and reservoirs often stand in one. The gear
++is swept through its whole travel instead. The infrared head looks out of the
++skin on purpose.
++
++Needs a bake. Results go to data/validation/unit-fit.json, which
++tests/test_installations.py compares with the boxes in use.
++"""
++import argparse
++import csv
++import hashlib
++import json
++from pathlib import Path
++import re
++import sys
++
++import numpy as np
++
++import fuel_tanks
++import tank_bays
++
++ROOT = Path(__file__).resolve().parents[1]
++CORE = re.compile(r"\bfan\b|compressor|turbine|combustor|engine core|engine module|chamber|power section")
++# Share of a box that may touch something. The points stand 25 mm apart or less.
++LIMIT = .02
++FORBIDDEN = "outside", "cabin", "engine", "gear", "tank", "unit"
++
++
++def fingerprint(rows):
++    """Changes with every number that places a unit."""
++    kept = [r for r in rows if not r[0].startswith("tank")]
++    return hashlib.sha256(json.dumps(kept).encode()).hexdigest()[:16]
++
++
++def published(root):
++    """Engine diameter and length by type, for engines that are not drawn."""
++    with (root/"data/traits/equipment.csv").open(encoding="utf8", newline="") as source:
++        return {r["aircraft"]: json.loads(r["value"]) for r in csv.DictReader(source) if r["item"] == "engine_case"}
++
++
++def cases(root, folder, key, craft):
++    """Cylinders around the rotors: axis x, y, radius, front, back."""
++    from skin import gather
++    meta = json.loads((folder/(key+".json")).read_text("utf8"))
++    frames, xyz, _, _ = gather(meta, (folder/(key+".bin")).read_bytes())
++    nodes, names = meta["nodes"], {}
++    for i, node in enumerate(nodes):
++        chain, j = [], i
++        while j is not None and j >= 0:
++            if nodes[j]["name"]:
++                chain.append(nodes[j]["name"])
++            j = nodes[j]["parent"]
++        names[id(node)] = chain
++    found = {}
++    for node, _, faces, offset in frames:
++        near = [n for n in names[id(node)] if CORE.search(n)][:1]
++        if near and node.get("part") in (7, 8, 16, 17):
++            found.setdefault((near[0], node["part"]), []).append(xyz[np.unique(faces)+offset])
++    out = []
++    for rows in found.values():
++        p = np.concatenate(rows)
++        low, high = p.min(0), p.max(0)
++        out.append([*(.5*(low+high))[:2], .5*max(high[:2]-low[:2]), low[2], high[2]])
++    if key in published(root):
++        across, long = published(root)[key]
++        for engine in craft.spec["engines"]:
++            aft, x, y = engine["point"]
++            fronts = [low[2] for (kind, name, side), (_, low, high) in craft.shells.items()
++                      if kind == "engine" and low[0] <= x <= high[0] and low[2] < aft]
++            # The case starts behind the lip of its nacelle and ends near the nozzle.
++            back = aft+.25*long if not fronts else min(aft+.5*long, max(fronts)+1.25*long)
++            out.append([x, y, .5*across, back-long, back])
++    return out
++
++
++def points_of(name, half, step=.025):
++    """Points of a unit around its centre. An antenna is round, a case has corners."""
++    p = tank_bays.box_grid([0., 0., 0.], half, step)
++    if name.endswith("radar"):
++        p = p[np.hypot(p[:, 0]/half[0], p[:, 1]/half[1]) <= 1.]
++    return p
++
++
++def in_boxes(points, boxes):
++    out = np.zeros(len(points), bool)
++    for centre, half in boxes:
++        out |= (np.abs(points-centre) < half).all(1)
++    return out
++
++
++def in_wing(plan, bays, points):
++    """Points between the spars of a wing tank."""
++    ribs = np.array([row[:5] for row in plan["ribs"]])
++    x = np.abs(points[:, 0])
++    lead, trail, height, thick = (np.interp(x, ribs[:, 0], ribs[:, k]) for k in range(1, 5))
++    u = (points[:, 2]-lead)/(trail-lead)
++    out = np.zeros(len(points), bool)
++    for bay in bays:
++        depth = bay["depth_fraction"]*fuel_tanks.profile(np.clip(u, 0, 1))/fuel_tanks.fullness(bay["front"], bay["back"])
++        out |= ((x > bay["inner_m"]) & (x < bay["outer_m"]) & (u > bay["front"]) & (u < bay["back"])
++                & (np.abs(points[:, 1]-height) < .5*thick*depth))
++    return out
++
++
++class Bay:
++    """One type with everything that keeps a unit out."""
++    def __init__(self, root, key, spec, fits):
++        folder = root/"local/bake"
++        self.key, self.spec, self.rows = key, spec, [list(r) for r in fits]
++        self.craft = tank_bays.open_craft(root, folder, key, spec, [])
++        self.cases = cases(root, folder, key, self.craft)
++        layout = fuel_tanks.layout(key, spec)
++        self.cells = [(np.array(c), np.array(h)) for _, c, h, _ in layout["cells"]]
++        self.wet = [*layout["wing"], *layout["root"]]
++
++    def masks(self, name, points):
++        """What each point meets."""
++        craft = self.craft
++        near = [(np.array(c), np.array(h)) for n, _, c, h in self.rows if n != name and not n.startswith("tank")]
++        out = {"outside": tank_bays.outside(craft, points), "cabin": tank_bays.enclosed(craft, "cabin", points)}
++        rotor = np.zeros(len(points), bool)
++        for x, y, radius, front, back in self.cases:
++            rotor |= ((np.hypot(points[:, 0]-x, points[:, 1]-y) < radius)
++                      & (points[:, 2] > front) & (points[:, 2] < back))
++        if name.startswith("generator"):
++            # It hangs on the engine, inside the cowling.
++            out["engine"] = rotor | tank_bays.in_voids(craft, points)
++        elif name == "radar" and self.nose_intake():
++            out["engine"] = rotor
++        else:
++            out["engine"] = rotor | tank_bays.in_voids(craft, points) | tank_bays.enclosed(craft, "engine", points)
++        out["tank"] = in_boxes(points, self.cells) | in_wing(self.spec["plan"], self.wet, points)
++        out["unit"] = in_boxes(points, near)
++        return out
++
++    def nose_intake(self):
++        """The antenna stands in the centre body, with the duct all around."""
++        nose = self.spec["nose_m"]
++        return any(kind == "engine" and side == 0 and low[2] < nose+1.6
++                   for (kind, _, side), (_, low, _) in self.craft.shells.items())
++
++    def gear(self, points, reach=.015):
++        from scipy.spatial import cKDTree
++        cloud = self.craft.gear
++        if not len(cloud):
++            return np.zeros(len(points), bool)
++        return cKDTree(cloud).query(points, distance_upper_bound=reach)[0] < reach
++
++    def faults(self, row):
++        name, _, centre, half = row
++        points = points_of(name, half)+centre
++        found = self.masks(name, points)
++        found["gear"] = self.gear(points)
++        return {k: round(float(found[k].mean()), 3) for k in FORBIDDEN if found[k].mean() > .002}
++
++
++def shapes(half):
++    """Boxes of equal volume, the given one first."""
++    out = [np.array(half, float)]
++    for a in (.5, .63, .8, 1.25, 1.6, 2.):
++        for b in (1., .8, 1.25):
++            s = np.array([a, b, 1./(a*b)])
++            for turned in {tuple(np.roll(s, k)) for k in range(3)}:
++                if .5 <= min(turned) and max(turned) <= 2.:
++                    out.append(half*np.array(turned))
++    return out
++
++
++def place(bay, rows, reach, step):
++    """Least move that frees a unit, or a pair of them that mirror each other."""
++    name, carrier, centre, half = rows[0]
++    centre, half = np.array(centre, float), np.array(half, float)
++    signs = [np.array([1. if np.sign(r[2][0]) == np.sign(centre[0]) else -1., 1., 1.]) for r in rows]
++    antenna = name.endswith("radar")
++    span = np.array([0., .3*reach, reach]) if antenna else np.array([reach]*3)
++    grid = tank_bays.Grid(centre-span-1.6*half-step, centre+span+1.6*half+step, step)
++    points = grid.points()
++    bad = np.zeros(grid.shape, bool)
++    for row, sign in zip(rows, signs):
++        for mask in bay.masks(row[0], points*sign).values():
++            bad |= mask.reshape(grid.shape)
++        bad |= grid.stamp(bay.craft.gear*sign, .02)
++    options = [half] if antenna else shapes(half)
++    shift = [np.arange(-round(s/step), round(s/step)+1)*step for s in span]
++    moves = np.stack([v.ravel() for v in np.meshgrid(*shift, indexing="ij")], 1)
++    ribs = bay.spec["plan"]["ribs"]
++    best = None
++    for shape in options:
++        body = points_of(name, shape, step)
++        strain = float(np.abs(np.log(shape/half)).max())
++        price = np.linalg.norm(moves, axis=1)+.12*strain
++        for i in np.argsort(price):
++            if best is not None and best[0] <= LIMIT and price[i] >= best[1]:
++                break
++            at = centre+moves[i]
++            if carrier in (3, 4, 5, 6) and not in_section(bay.spec["plan"], ribs, at, shape):
++                continue
++            cells = np.floor((body+at-grid.low)/step).astype(int)
++            if (cells < 0).any() or (cells >= grid.shape).any():
++                continue
++            share = float(bad[tuple(cells.T)].mean())
++            if best is None or max(share, LIMIT) < max(best[0], LIMIT)-1e-9 or (
++                    share <= LIMIT and best[0] <= LIMIT and price[i] < best[1]):
++                best = share, price[i], at, shape
++    return best
++
++
++def in_section(plan, ribs, at, half):
++    """The rule of tests/test_installations.py: ahead of the hinge, inside a biconvex section."""
++    for side in (-1, 1):
++        x = abs(at[0])+side*half[0]
++        if not ribs[0][0] <= x <= ribs[-1][0]:
++            return False
++        lead, trail, middle, depth = fuel_tanks.between(ribs, x)[1:5]
++        for end in (-1, 1):
++            u = (at[2]+end*half[2]-lead)/(trail-lead)
++            if not .02 < u < plan["hinge"]-.01 or abs(at[1]-middle)+half[1] >= 1.96*u*(1-u)*depth:
++                return False
++    return True
++
++
++def pairs(rows):
++    """Units to move together: the mirrored ones, then each of the others."""
++    out, used = [], set()
++    for i, a in enumerate(rows):
++        if i in used or a[0].startswith("tank") or a[0] == "irst":
++            continue
++        group = [i]
++        for j in range(i+1, len(rows)):
++            b = rows[j]
++            if (b[0][:-1] == a[0][:-1] and b[3] == a[3] and abs(a[2][0]) > .02
++                    and np.allclose([-a[2][0], *a[2][1:]], b[2], atol=2e-3)):
++                group.append(j)
++                break
++        used |= set(group)
++        out.append(group)
++    return out
++
++
++def fit(bay):
++    changed = []
++    for group in pairs(bay.rows):
++        rows = [bay.rows[i] for i in group]
++        before = [bay.faults(r) for r in rows]
++        if max([sum(f.values()) for f in before], default=0.) <= LIMIT:
++            continue
++        big = bay.spec["role"] in ("liner", "transport", "bomber")
++        found = None
++        for reach in (.3, .6, 1.2):
++            found = place(bay, rows, reach, .04 if big else .02)
++            if found and found[0] <= LIMIT:
++                break
++        if not found:
++            print(f"{bay.key} {rows[0][0]}: nothing fits")
++            continue
++        share, _, at, half = found
++        for i, row in zip(group, rows):
++            side = 1. if np.sign(row[2][0]) == np.sign(rows[0][2][0]) else -1.
++            bay.rows[i] = [row[0], row[1], [round(float(v), 3) for v in at*[side, 1., 1.]],
++                           [round(float(v), 3) for v in half]]
++            changed.append((row, bay.rows[i], before[group.index(i)], bay.faults(bay.rows[i])))
++    return changed
++
++
++def write_rows(root, fits):
++    out = ["{"]
++    for i, (key, rows) in enumerate(fits.items()):
++        out.append(f"  {json.dumps(key)}: [")
++        out += ["    "+json.dumps(r, separators=(",", ":"))+("," if j+1 < len(rows) else "") for j, r in enumerate(rows)]
++        out.append("  ]"+("," if i+1 < len(fits) else ""))
++    (root/"data/installations.json").write_text("\n".join([*out, "}", ""]), "utf8")
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("action", choices=("check", "fit"))
++    parser.add_argument("models", nargs="*")
++    parser.add_argument("--root", type=Path, default=ROOT)
++    args = parser.parse_args(argv)
++    fleet, fits = tank_bays.rows_of(args.root)
++    path = args.root/"data/validation/unit-fit.json"
++    kept = json.loads(path.read_text("utf8")) if path.exists() else {}
++    bad = []
++    for key in args.models or fits:
++        if not (args.root/"local/bake"/(key+".bin")).exists() or all(r[0].startswith("tank") for r in fits[key]):
++            continue
++        bay = Bay(args.root, key, fleet[key], fits[key])
++        if args.action == "fit":
++            for old, new, before, after in fit(bay):
++                move = np.linalg.norm(np.subtract(old[2], new[2]))
++                print(f"{key} {old[0]} {old[2]} {old[3]} -> {new[2]} {new[3]} moved {move:.2f} m {before} -> {after}")
++            fits[key] = bay.rows
++        else:
++            faults = {r[0]: bay.faults(r) for r in bay.rows if not r[0].startswith("tank") and r[0] != "irst"}
++            kept[key] = dict(units=fingerprint(bay.rows),
++                             faults={k: v for k, v in faults.items() if v})
++            bad += [f"{key} {n}: {k} {v:.1%}" for n, f in faults.items() for k, v in f.items() if v > LIMIT]
++        sys.stdout.flush()
++    if args.action == "fit":
++        write_rows(args.root, fits)
++        return 0
++    path.write_text("{\n"+",\n".join(f"  {json.dumps(k)}: {json.dumps(kept[k])}" for k in sorted(kept))+"\n}\n", "utf8")
++    print("\n".join(bad) or "every unit lies in free space")
++    return int(bool(bad))
++
++
++if __name__ == "__main__":
++    sys.exit(main())

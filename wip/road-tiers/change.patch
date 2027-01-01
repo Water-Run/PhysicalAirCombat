@@ -1,0 +1,903 @@
+diff --git a/native/shaders/road.gdshader b/native/shaders/road.gdshader
+index 27e3b92c..ac21a604 100644
+--- a/native/shaders/road.gdshader
++++ b/native/shaders/road.gdshader
+@@ -130,6 +130,64 @@ float stripe(float x,float half_width,float filter_width) {
+     return (1.-smoothstep(half_width-filter_width,half_width+filter_width,abs(x)))*
+         min(1.,half_width/max(filter_width,.0002));
+ }
++// Surface of one road tier: 1 motorway, 2 expressway or main road, 3 secondary,
++// 4 street, 5 lane or village road. Paint follows GB 5768.3, 0.15 m wide on the
++// first two and 0.10 to 0.15 m on the third. Each term returns to its average
++// over the pixel, so a line fades before it can flicker.
++vec4 tier_look(float tier,bool oneway,bool link,float lanes,float pavement,vec2 uv,vec2 aa,float gap,vec4 coarse,vec4 fine_grain,float near){
++    float detail=1.-smoothstep(.14,1.32,max(aa.x,aa.y*.19));
++    float opening=smoothstep(.97,1.04,abs(gap));
++    float half_width=pavement*.5;
++    float wear=coarse.r-.5;
++    if(tier>4.5){
++        // Cast cement panels. Soil covers the edges.
++        vec3 cement=vec3(.246,.236,.211)*(1.+.34*wear);
++        float joint=stripe(mod(uv.y,5.)-2.5,.018,aa.y)+.6*stripe(uv.x,.012,aa.x)*step(4.4,pavement);
++        float soil=smoothstep(half_width-.55-.5*coarse.g,half_width-.02,abs(uv.x));
++        cement=mix(cement,vec3(.075,.071,.062),min(1.,joint)*.75*detail);
++        return vec4(mix(cement,vec3(.152,.128,.092),soil*.72),1.);
++    }
++    if(tier>3.5){
++        // Patched town asphalt without paint, between two pale kerbs.
++        vec3 street=vec3(.121,.119,.115)*(1.+.42*wear+.1*(fine_grain.g-.5)*near);
++        float kerb=smoothstep(half_width-.34-aa.x,half_width-.3+aa.x,abs(uv.x))*opening;
++        return vec4(mix(street,vec3(.262,.255,.24),kerb*.86),1.);
++    }
++    bool motorway=tier<1.5;
++    bool main_road=!motorway && tier<2.5;
++    vec3 tar=motorway?vec3(.058,.061,.066):main_road?vec3(.076,.078,.081):vec3(.101,.101,.1);
++    float lane=motorway?3.75:main_road?min(3.6,(pavement-.8)/lanes):min(3.35,(pavement-.5)/lanes);
++    float carriage=min(lanes*lane,pavement-.5);
++    lane=carriage/lanes;
++    // One-way lanes keep to the median. The hard shoulder or cycle strip is outside.
++    float left=(oneway && !link)?-half_width+min(motorway?.65:.45,(pavement-carriage)*.5):-carriage*.5;
++    float x=uv.x-left;
++    float paint_width=motorway||main_road?.09:.065;
++    float line=stripe(x,paint_width,aa.x)+stripe(x-carriage,paint_width,aa.x);
++    float inside=step(lane*.5,x)*step(x,carriage-lane*.5);
++    float side=abs(mod(x+lane*.5,lane)-lane*.5);
++    // 6 m marks and 9 m gaps at speed, 2 m and 4 m in town.
++    float period=motorway?15.:6.;
++    float dash=stripe(mod(uv.y,period)-period*.5,motorway?3.:1.,aa.y);
++    float divide=stripe(side,motorway?.075:.06,aa.x)*inside*dash;
++    float middle=0.;
++    if(!oneway && lanes>1.5){
++        float off=x-carriage*.5;
++        // Two solid lines from four lanes up, else one broken line.
++        middle=lanes>3.5?stripe(abs(off)-.15,.06,aa.x):stripe(off,.06,aa.x)*stripe(mod(uv.y,10.)-5.,2.,aa.y);
++        divide*=step(.9,abs(off));
++    }
++    float groove=exp(-pow(abs(side-lane*.27)/.36,2.))*step(0.,x)*step(x,carriage);
++    vec3 color=tar*(1.+(motorway?.12:.24)*wear-.11*groove*opening);
++    float shoulder=step(carriage+.1,x);
++    if(motorway)color=mix(color,vec3(.092,.093,.094),.55*shoulder);
++    vec3 white=vec3(.69,.69,.65)*(motorway?1.:main_road?.94:.78)*(1.-.24*coarse.b);
++    float marks=min(1.,line*(tier>2.5?.55:1.)+divide)*opening;
++    vec3 near_color=mix(mix(color,white,marks),vec3(.82,.55,.09),.9*middle*opening);
++    float share=(2.*paint_width*2.*(tier>2.5?.55:1.)+(lanes-1.)*.12*(motorway?.4:.33))/pavement;
++    return vec4(mix(mix(tar,white,share),near_color,detail),1.);
++}
++
+ void fragment(){
+     DEPTH=FRAGCOORD.z;
+     // A long road triangle may span several terrain faces. Intersect
+@@ -228,7 +286,7 @@ void fragment(){
+             float separation=abs(mod(x+edge+tyre_width*.5,tyre_width)-tyre_width*.5);
+             float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
+             float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
+-            float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
++            float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-mod(floor(flags/64.),2.));
+             float opening=smoothstep(.97,1.04,abs(junction));
+             division*=opening;
+             center*=opening;
+@@ -244,6 +302,16 @@ void fragment(){
+             color=mix(color,vec3(.849,.563,.079),.91*center);
+             color=mix(average,color,detail);
+         }
++        // tools/road_tiers.py adds a tier above the lane and one-way bits.
++        // Zero is a road that was installed without one.
++        float tier=mod(floor(flags/128.),8.);
++        bool oneway=mod(floor(flags/64.),2.)>.5;
++        if(tier>.5 && !dedicated){
++            vec4 look=tier_look(tier,oneway,mod(floor(flags/1024.),2.)>.5,lanes,pavement,UV,aa,junction,grain_a,sand,fine);
++            // Meet the colour that ground.gdshader gives this road once the mesh ends.
++            vec3 far=tier<2.5?vec3(.083,.085,.087):vec3(.141,.134,.126);
++            color=mix(look.rgb,far,smoothstep(2400.,9400.,d)*.85);
++        }
+         color*=1.-.32*rain;
+         rough=.802-.394*rain;
+         if(night>.001){
+@@ -259,6 +327,11 @@ void fragment(){
+             float supply=mix(.091,1.,occupied);
+             supply=max(supply,(trunk?.29:.07)+raised*(trunk?.58:.31));
+             if(dedicated)supply=max(.77,supply);
++            // Mean illuminance of CJJ 45-2015 against a secondary road: 30, 20 and 10 lx.
++            // A motorway is lit at its bridges, and a village road by few lamps.
++            // The difference fades where the ground's own corridor lights take over.
++            float share=tier<1.5?mix(.34,1.5,raised):tier<2.5?1.5:tier<3.5?1.:tier<4.5?.5:.25;
++            if(tier>.5)supply*=mix(share,1.,smoothstep(2400.,9400.,d));
+             float reach=trunk?14.:10.;
+             // Periodic Gaussian shoulder lamps. Keep the mean and the
+             // first two Fourier terms; blur only the terms that a pixel
+@@ -275,6 +348,8 @@ void fragment(){
+             float pool=energy.x*(1.+energy.y*first*filter_k+energy.z*second*fine_k*fine_k);
+             pool*=exp(-outboard*outboard/(reach*reach));
+             vec3 lamp=trunk?vec3(1.,.69,.394):vec3(.96,.529,.193);
++            // The colour that ground.gdshader keeps for the main routes far away.
++            if(tier>.5 && tier<2.5)lamp=vec3(1.,.69,.394);
+             if(dedicated)lamp=vec3(.815,.82,.727);
+             float lit=trunk?.123:.086;
+             float diffuse=dot(color,vec3(.2126,.7152,.0722));
+@@ -285,9 +360,20 @@ void fragment(){
+         // Web, soffit, narrow reflective rail cap and barrier paint.
+         float stain=1.-.121*stripe(mod(UV.y,5.42)-2.71,.034,aa.y);
+         color=vec3(.19,.184,.175)*stain;
++        // Steel guard rail, clipped hedge and planted strip of a divided road.
++        float added=style<-4.5?floor(.5-style):0.;
+         if(style> -1.5)color*=.53;
+         if(style< -2.5)color=vec3(.47,.483,.454);
+-        if(style< -3.5){
++        if(added>5.5){
++            color=(added>6.5?vec3(.066,.104,.041):vec3(.038,.078,.029))*(.72+.66*grain_a.g+.5*(sand.r-.5)*fine);
++            rough=.93;
++        }else if(added>4.5){
++            // Posts every two metres under a pressed steel beam.
++            float beam=smoothstep(.36,.4,UV.x);
++            float post=stripe(mod(UV.y,2.)-1.,.07,aa.y);
++            color=vec3(.42,.435,.44)*(.8+.2*beam);
++            if(max(beam,post)<.5 && aa.y<.3)discard;
++        }else if(style< -3.5){
+             float paint=stripe(mod(UV.y,5.)-2.5,.34,aa.y);
+             color=mix(vec3(.39,.408,.397),vec3(.926,.605,.06),paint);
+             bulb=paint*night*vec3(.39,.265,.13);
+@@ -297,6 +383,10 @@ void fragment(){
+         float spill=style< -2.5?.162:(style< -1.5?.073:.024);
+         float repeat_m=abs(mod(UV.y+4.,8.)-4.);
+         float reflector=stripe(repeat_m,.16,aa.y)*float(style< -2.5);
++        if(added>5.5){
++            spill=.05;
++            reflector=0.;
++        }
+         bulb+=night*vec3(1.,.687,.415)*(spill+.42*reflector);
+     }
+     // Match the column-density approximation used by the terrain.
+diff --git a/native/tests/layer_edges.gd b/native/tests/layer_edges.gd
+new file mode 100644
+index 00000000..f3b1fb50
+--- /dev/null
++++ b/native/tests/layer_edges.gd
+@@ -0,0 +1,169 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++extends "res://tests/land.gd"
++## How far the picture jumps where a scenery layer changes its level of detail
++## or is switched off. The camera stands still. One switching distance at a time
++## is shortened by six per cent, so the pages in that band change over as they
++## do in flight, and the two pictures are compared. A layer that has faded out
++## before its limit changes nothing.
++##   godot --path native -s res://tests/layer_edges.gd -- 2 <label> [site...]
++## Writes build/pictures/<label>.jsonl and the pairs with the largest change.
++## Latitude, longitude, height of the camera, course.
++const SITES:={
++    "fuzhou":[25.985,119.250,900.,55.],
++    "xiamen":[24.435,118.020,900.,45.],
++    "taipei":[25.090,121.440,1200.,135.],
++    "fuzhou-low":[26.020,119.225,220.,75.],
++    "taipei-high":[24.930,121.330,4200.,40.],
++}
++## Share of a switching distance that the band covers.
++const BAND:=.06
++var log_file:FileAccess
++
++## Every switching distance of a layer, with the pages that begin or end there.
++## Layers that a script switches off are listed under "limit", by their pages.
++func _groups()->Dictionary:
++    var out:={}
++    for child in city.get_children():
++        var script:Script=child.get_script()
++        var label:String=script.resource_path.get_file().get_basename() if script!=null else String(child.name)
++        _gather(child,label,out)
++    for child in land.get_children():
++        var script:Script=child.get_script()
++        if script!=null and script.resource_path.ends_with("woodland.gd"):_gather(child,"woodland",out)
++    return out
++
++func _gather(node:Node,label:String,out:Dictionary)->void:
++    if node is Node3D and not node.visible:return
++    if node is GeometryInstance3D:
++        var name_:=label
++        if label=="district":name_=String(node.name).get_slice("_",0).rstrip("0123456789")
++        var from:float=node.visibility_range_begin
++        var to:float=node.visibility_range_end
++        for limit in [from,to]:
++            if limit>0.:out.get_or_add("%s %.1f km"%[name_,limit*.001],[]).append(node)
++        if to<=0.:
++            var box:AABB=node.global_transform*node.get_aabb()
++            if _seen(box):out.get_or_add(name_+" limit",[]).append([box.get_center().length(),node])
++    for child in node.get_children():_gather(child,label,out)
++
++## Shortens one switching distance. Returns what puts it back, and the band.
++func _shorten(key:String,pages:Array)->Dictionary:
++    if key.ends_with(" limit"):
++        var far:=0.
++        for p in pages:far=maxf(far,p[0])
++        var hidden:=pages.filter(func(p):return p[0]>=far*(1.-BAND))
++        for p in hidden:p[1].visible=false
++        return {"count":hidden.size(),"to":far,"undo":func():
++            for p in hidden:p[1].visible=true}
++    var limit:=float(key.get_slice(" ",key.get_slice_count(" ")-2))*1000.
++    var changed:=[]
++    var band:=0
++    for node in pages:
++        var d:float=(node.global_transform*node.get_aabb()).get_center().length()
++        if d>limit*(1.-BAND) and d<limit:band+=1
++        for side in ["visibility_range_begin","visibility_range_end"]:
++            var value:float=node.get(side)
++            if absf(value-limit)<51.:
++                changed.append([node,side,value])
++                node.set(side,value*(1.-BAND))
++    return {"count":band,"to":limit,"undo":func():
++        for c in changed:c[0].set(c[1],c[2])}
++
++func _seen(box:AABB)->bool:
++    for plane in camera.get_frustum():
++        if plane.is_point_over(box.get_support(-plane.normal)):return false
++    return true
++
++func _settle(at:Array)->bool:
++    for i in 900:
++        geo.set_origin(at)
++        air.sync(geo,15.)
++        land.sync(geo,0.,air.parameters)
++        city.sync(geo,air.parameters)
++        port.sync(geo,air.parameters)
++        await RenderingServer.frame_post_draw
++        if i>40 and land.worker==null and land.street_worker==null and city.landmarks.settled and city.index_tasks.is_empty() and \
++                city.indexes.is_empty() and city.loader.queue.is_empty() and city.arriving()==0:return true
++    return false
++
++func _picture()->Image:
++    for i in 3:await RenderingServer.frame_post_draw
++    var shot:=scene.get_texture().get_image()
++    shot.convert(Image.FORMAT_RGBF)
++    return shot
++
++## Cells of 4 x 4 pixels: share that changed by more than two steps of 255,
++## mean and largest change of brightness in them, and the mean colour change.
++func _compare(a:Image,b:Image)->Dictionary:
++    var p:=a.duplicate() as Image
++    var q:=b.duplicate() as Image
++    for i in 2:
++        p.shrink_x2()
++        q.shrink_x2()
++    var u:=p.get_data().to_float32_array()
++    var v:=q.get_data().to_float32_array()
++    var n:=0
++    var sum:=0.
++    var signed:=0.
++    var top:=0.
++    var tint:=Vector3.ZERO
++    var first:=u.size()
++    var last:=0
++    for i in range(0,u.size(),3):
++        var c:=Vector3(v[i]-u[i],v[i+1]-u[i+1],v[i+2]-u[i+2])
++        var d:=c.dot(Vector3(.2126,.7152,.0722))
++        if absf(d)<=.0079:continue
++        n+=1
++        sum+=absf(d)
++        signed+=d
++        tint+=c
++        top=maxf(top,absf(d))
++        first=mini(first,i)
++        last=maxi(last,i)
++    var width:=p.get_width()*3
++    return {"share":snappedf(3.*n/u.size(),.00001),"mean":snappedf(sum/maxi(1,n),.0001),"bias":snappedf(signed/maxi(1,n),.0001),
++        "max":snappedf(top,.0001),"tint":[snappedf(tint.x/maxi(1,n),.0001),snappedf(tint.y/maxi(1,n),.0001),snappedf(tint.z/maxi(1,n),.0001)],
++        "rows":[first/width*4,last/width*4]}
++
++func _save(shot:Image,name_:String)->void:
++    var out:=shot.duplicate() as Image
++    out.convert(Image.FORMAT_RGB8)
++    out.save_jpg(base+name_+".jpg",.94)
++
++func run()->void:
++    var cli:=OS.get_cmdline_user_args()
++    var label:String="edges" if cli.size()<2 else cli[1]
++    var chosen:=cli.slice(2) if cli.size()>2 else PackedStringArray(SITES.keys())
++    scene.use_taa=false
++    DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
++    log_file=FileAccess.open(base+label+".jsonl",FileAccess.WRITE)
++    camera.position=Vector3.ZERO
++    camera.fov=46.
++    for hour in [14.3,21.]:
++        air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":hour,"wind_east":0.,"wind_north":0.})
++        for key in chosen:
++            var s:Array=SITES[key]
++            var at:=[s[0],s[1],s[2]]
++            camera.rotation_degrees=Vector3(-9.,-s[3],0.)
++            if not await _settle(at):push_error("Scenery never settled at "+key)
++            var whole:=await _picture()
++            var again:=await _picture()
++            var stem:="%s-%s-%s"%[label,key,"day" if hour<18. else "night"]
++            _save(whole,stem)
++            var still:=_compare(whole,again)
++            log_file.store_line(JSON.stringify({"site":key,"hour":hour,"layer":"(nothing hidden)","change":still}))
++            var groups:=_groups()
++            for name_ in groups:
++                var pages:Array=groups[name_]
++                var step:=_shorten(name_,pages)
++                var part:=await _picture()
++                step.undo.call()
++                var change:=_compare(whole,part)
++                log_file.store_line(JSON.stringify({"site":key,"hour":hour,"layer":name_,"pages":pages.size(),"ring":step.count,
++                    "from":snappedf(step.to*(1.-BAND),1.),"to":snappedf(step.to,1.),"change":change}))
++                if change.share*change.mean>.00001:_save(part,stem+"-without-"+name_.replace(" ","").replace(".","_"))
++            var restored:=_compare(whole,await _picture())
++            if restored.share>still.share+.0001:push_error("A layer was not put back at "+key)
++            print("%s %s hour %.1f: %d layers"%[label,key,hour,groups.size()])
++    log_file.close()
++    quit()
+diff --git a/tools/road_tiers.py b/tools/road_tiers.py
+new file mode 100644
+index 00000000..92c416d6
+--- /dev/null
++++ b/tools/road_tiers.py
+@@ -0,0 +1,573 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++"""Give installed roads one of five tiers, with the width and median that go with it.
++
++python tools/road_tiers.py KEY... --extract FILE.osm.pbf [--output DIR]
++
++  1 motorway          hard shoulder, barrier and planted strip, no crossings
++  2 expressway, main  several lanes a side, planted median
++  3 secondary         centre line, no median unless mapped as two carriageways
++  4 street            no lane paint
++  5 lane, village     narrow cement surface
++
++The installed ways lost their class after the first bake. Each road quad is
++matched again with its OpenStreetMap way by position, direction and the width
++that way was given. A new width moves both edges, the parapets, the deck volume
++and the lamps together, so a bridge still meets its approach. A quad that finds
++no way keeps tier 0 and its present look. Data © OpenStreetMap contributors,
++ODbL 1.0. Lane and shoulder sizes follow JTG B01-2014 and CJJ 37-2012.
++"""
++import argparse
++from collections import Counter, defaultdict
++import json
++from pathlib import Path
++import struct
++import zlib
++
++import numpy as np
++from scipy.spatial import cKDTree
++
++import city
++import road_lamps
++from road_corridors import CITY, GRID, SX, SZ, offsets
++
++MOTORWAY, MAIN, SECONDARY, STREET, LANE = range(1, 6)
++TIER = {"motorway": 1, "trunk": 2, "primary": 2, "secondary": 3, "tertiary": 3, "unclassified": 4, "residential": 4,
++        "living_street": 4, "service": 4, "pedestrian": 4, "busway": 4}
++# Lane width, sum of both margins, lanes for one direction and for both when a
++# way has no lane count, and the cycle strip on the outer side of each
++# direction. In Fuzhou 62 % of the counted primary carriageways have three
++# lanes, 59 % of the trunk ones three and 64 % of the secondary ones two. Of
++# the counted one-way tertiary roads in Fujian 59 % have two lanes, 14 % one.
++SIZE = {"motorway": (3.75, 3.75, 2, 4, 0.), "trunk": (3.6, 1.5, 3, 6, 0.), "primary": (3.5, 1., 3, 4, 2.5),
++        "secondary": (3.35, .6, 2, 2, 2.5), "tertiary": (3.25, .5, 2, 2, 1.)}
++# Flag bits above lanes and one-way travel. See native/shaders/road.gdshader.
++TIER_BIT, LINK = 128, 1024
++RAIL, HEDGE, VERGE = -5., -6., -7.
++
++
++def ways(path, box):
++    """Tags, first widths, lanes, one-way, metric points and nodes of the ways inside a box in degrees."""
++    import osmium
++    west, south, east, north = box
++    out = []
++    for way in osmium.FileProcessor(str(path)).with_locations().with_filter(osmium.filter.KeyFilter("highway")):
++        if not way.is_way():
++            continue
++        nodes = [n for n in way.nodes if n.location.valid()]
++        if len(nodes) < 2 or not any(west <= n.lon <= east and south <= n.lat <= north for n in nodes):
++            continue
++        tags = {t.k: t.v for t in way.tags}
++        kind = tags["highway"]
++        if kind not in city.ROAD or tags.get("tunnel", "no") != "no" or tags.get("location") == "underground":
++            continue
++        one = tags.get("oneway") in ("yes", "1", "-1") or (tags.get("oneway") != "no" and (kind == "motorway" or kind.endswith("_link")))
++        lanes = min(9, int(city.number(tags.get("lanes"))))
++        # Two bakers gave the default width, and one of them halved a divided road.
++        first = city.number(tags.get("width")) or lanes*3.4
++        first = (first, first) if first else (city.ROAD[kind], city.ROAD[kind]*(.5 if one and kind in ("motorway", "trunk") else 1.))
++        xy = np.array([((n.lon-119.)*SX, (26.-n.lat)*SZ) for n in nodes])
++        out.append((tags, first, lanes, one, xy, [n.ref for n in nodes]))
++    return out
++
++
++def size(tags, lanes, one):
++    """Paved width without the cycle strips, painted lanes and width of the strips."""
++    kind = tags["highway"]
++    mapped = city.number(tags.get("width"))
++    if kind.endswith("_link"):
++        lanes = lanes or 1
++        return mapped or lanes*3.6+(3.4 if kind == "motorway_link" and lanes == 1 else 1.4), lanes, 0.
++    if kind in SIZE:
++        lane, margin, single, double, strip = SIZE[kind]
++        lanes = lanes or (single if one else double)
++        return mapped or lanes*lane+margin, lanes, 0. if mapped else strip*(1 if one else 2)
++    lanes = lanes or (1 if one else 2)
++    return mapped or {"unclassified": 6., "residential": 5.5, "living_street": 4.8, "service": 4., "pedestrian": 5.}.get(kind, 7.), lanes, 0.
++
++
++class Page:
++    """One 2 km batch of quads: position 3, normal 3, UV 2, style and ground."""
++    def __init__(self, head, body):
++        self.x, self.z, vertices, self.indices = head[:4]
++        n = vertices
++        f = np.frombuffer(body, "<f4", n*10)
++        self.q = np.concatenate([f[:n*3].reshape(-1, 3), f[n*3:n*6].reshape(-1, 3), f[n*6:n*8].reshape(-1, 2), f[n*8:].reshape(-1, 2)], axis=1
++                                ).reshape(-1, 4, 10).astype("<f4")
++        self.top = int(np.count_nonzero(self.q[:, 0, 8] > 0.))
++
++    def packed(self):
++        v = self.q.reshape(-1, 10)
++        index = 4*np.arange(len(self.q), dtype="<u4")[:, None]+np.array([0, 1, 2, 0, 2, 3], dtype="<u4")
++        body = b"".join(v[:, a:b].tobytes() for a, b in ((0, 3), (3, 6), (6, 8), (8, 10)))+index.tobytes()
++        packed = zlib.compress(body, 5)
++        return struct.pack("<iiIIII", self.x, self.z, len(v), index.size, len(body), len(packed))+packed
++
++
++def pages(path):
++    with path.open("rb") as f:
++        tag, n = struct.unpack("<4sI", f.read(8))
++        if tag != b"WL01":
++            raise ValueError(path.name)
++        for _ in range(n):
++            head = struct.unpack("<iiIIII", f.read(24))
++            yield Page(head, zlib.decompress(f.read(head[5])))
++
++
++def rural(xy, city_folder):
++    """No occupied blocks around: below the level that road lamps ask for."""
++    return road_lamps.luminous_density(city_folder)(xy) < 14
++
++
++class Network:
++    """Sampled way centre lines for matching, and the crossings between them."""
++    def __init__(self, rows, city_folder):
++        self.tier, self.width, self.strip, self.old, self.lanes, self.link, self.one = ([] for _ in range(7))
++        at, direction, owner = [], [], []
++        meet = defaultdict(set)
++        for i, (tags, old, lanes, one, xy, refs) in enumerate(rows):
++            kind = tags["highway"]
++            width, painted, strip = size(tags, lanes, one)
++            tier = TIER[kind.removesuffix("_link")]
++            if tier == 2 and kind == "trunk" and tags.get("motorroad") == "yes":
++                tier = 1
++            self.tier.append(tier)
++            self.width.append(width)
++            self.strip.append(strip)
++            self.old.append(np.clip(old, 2.8, 32.))
++            self.lanes.append(min(painted, 15))
++            self.link.append(kind.endswith("_link"))
++            self.one.append(one)
++            step = np.diff(xy, axis=0)
++            length = np.hypot(*step.T)
++            for a, d, n in zip(xy, step, length):
++                if n < .05:
++                    continue
++                t = np.arange(0., n, 6.)[:, None]
++                at.append(a+d/n*t)
++                direction.append(np.repeat(d[None]/n, len(t), axis=0))
++                owner.append(np.full(len(t), i))
++            for j, ref in enumerate(refs):
++                meet[ref].add((i, 0 < j < len(refs)-1))
++                if j in (0, len(refs)-1):
++                    meet[ref].add((i, True, "end"))
++        self.at, self.direction, self.owner = np.concatenate(at), np.concatenate(direction), np.concatenate(owner)
++        self.tree = cKDTree(self.at)
++        for name in ("tier", "width", "strip", "old", "lanes", "link", "one"):
++            setattr(self, name, np.array(getattr(self, name)))
++        nodes = {}
++        for *_, xy, refs in rows:
++            nodes.update(zip(refs, xy))
++        cross = [ref for ref, users in meet.items() if len({u[0] for u in users}) > 2 or (len({u[0] for u in users}) == 2 and any(u[1] is True and len(u) == 2 for u in users))]
++        self.crossings = cKDTree(np.array([nodes[r] for r in cross]))
++
++    def match(self, middle, heading, width):
++        """Index of the way under each quad, or -1."""
++        found = np.full(len(middle), -1)
++        cost = np.full(len(middle), np.inf)
++        near, ids = self.tree.query(middle, k=24, distance_upper_bound=9., workers=2)
++        for k in range(ids.shape[1]):
++            ok = np.isfinite(near[:, k])
++            i = np.flatnonzero(ok)
++            s = ids[i, k]
++            d = middle[i]-self.at[s]
++            side = np.abs(d[:, 0]*self.direction[s, 1]-d[:, 1]*self.direction[s, 0])
++            turn = np.abs((heading[i]*self.direction[s]).sum(1))
++            o = self.owner[s]
++            fit = side+3.*np.minimum(np.abs(self.old[o]-width[i, None]).min(1), 2.)
++            use = (turn > .92) & (side < 2.2) & (fit < cost[i])
++            cost[i[use]], found[i[use]] = fit[use], o[use]
++        return found
++
++
++def shift(points, start, end, side0, side1, move):
++    """Push points outward, away from the axis of their quad, by one length at its start and one at its end."""
++    out = points.copy()
++    for k, (centre, side) in enumerate(((start, side0), (start, side0), (end, side1), (end, side1))):
++        across = ((points[:, k, ::2]-centre)*side).sum(1)
++        out[:, k, ::2] += side*(np.sign(across)*move[:, k//2])[:, None]
++    return out
++
++
++def widen(book, key, net, city_folder):
++    meta = json.loads((city_folder/(key+".json")).read_text("utf8"))
++    lat, lon = meta["origin"]
++    delta, scale = offsets(lon, lat, *meta["scale"])
++    batch = list(pages(city_folder/(key+".roads")))
++    stats = Counter()
++    tops = np.concatenate([p.q[:p.top] for p in batch]).astype(float)
++    page = np.repeat(np.arange(len(batch)), [p.top for p in batch])
++    start, end = tops[:, :2, :3:2].mean(1), tops[:, 2:, :3:2].mean(1)
++    half0, half1 = (tops[:, 1, :3:2]-tops[:, 0, :3:2])*.5, (tops[:, 2, :3:2]-tops[:, 3, :3:2])*.5
++    side0, side1 = (h/np.maximum(1e-6, np.hypot(*h.T))[:, None] for h in (half0, half1))
++    axis = end-start
++    axis /= np.maximum(1e-6, np.hypot(*axis.T))[:, None]
++    middle = (start+end)*.5
++    style = tops[:, 0, 8]
++    flags = np.floor(style/64.).astype(int)
++    width = style-64.*flags
++    raised = np.max(tops[:, ::2, 1]-tops[:, ::2, 9], axis=1) > .05
++    way = net.match(middle*scale+delta, axis*scale/np.hypot(*(axis*scale).T)[:, None], width)
++    known = way >= 0
++    dedicated = (flags & 3) == 3
++    known &= ~dedicated
++    tier = np.where(known, net.tier[way], 0)
++    # One answer for a whole way, so that its surface does not change at every
++    # gap between the houses.
++    span = np.hypot(*(end-start).T)
++    country = rural(middle*scale+delta, city_folder)
++    share = np.bincount(way[known], (span*country)[known], len(net.tier))/np.maximum(.01, np.bincount(way[known], span[known], len(net.tier)))
++    country = np.where(known, share[way] > .5, country)
++    tier[(tier == STREET) & country] = LANE
++    # Outside the built-up area the strip is a narrow paved shoulder.
++    target = np.where(known, np.minimum(32., net.width[way]+net.strip[way]*np.where(country, .4, 1.)), width)
++    target[(tier == LANE)] = np.minimum(target[tier == LANE], 5.)
++    stats.update({f"tier {t}": int((tier == t).sum()) for t in range(6)})
++    # Leave a metre to each wall, and a metre between two carriageways.
++    grow = (target-width)*.5
++    walls = wall_points(city_folder, key)
++    near = walls.query(middle, k=1, distance_upper_bound=40., workers=2)[0]
++    reach = np.hypot(*(end-start).T)*.5
++    close = np.flatnonzero((grow > 0) & (near < width*.5+grow+1.+reach))
++    room = np.full(len(grow), np.inf)
++    for i in close:
++        q = walls.data[walls.query_ball_point(middle[i], width[i]*.5+grow[i]+1.+reach[i])]-middle[i]
++        if len(q):
++            along, across = np.abs(q@axis[i]), np.abs(q[:, 0]*axis[i, 1]-q[:, 1]*axis[i, 0])
++            use = (along < reach[i]+.5) & (across > width[i]*.3)
++            if use.any():
++                room[i] = max(0., across[use].min()-1.-width[i]*.5)
++                grow[i] = min(grow[i], room[i])
++    gap, pair = neighbours(middle, axis, width, raised, tops[:, 0, 1])
++    both = np.isfinite(gap)
++    spare = gap[both]-1.
++    want = grow[both]+grow[pair[both]]
++    tight = want > np.maximum(0., spare)
++    part = np.where(tight, np.maximum(0., spare)/np.maximum(.01, want), 1.)
++    i = np.flatnonzero(both)
++    grow[i] = np.where(grow[i] > 0, grow[i]*np.clip(part, 0., 1.), grow[i])
++    # One width along each way: a street does not pinch at every house.
++    grow = np.minimum(settle(grow, way, known, middle), room)
++    new = np.round(width+2.*grow, 1)
++    new = np.where(known, new, width)
++    ends = taper(new, start, end, axis, tops[:, 0, 1], tops[:, 2, 1], span)
++    ends[~known] = width[~known, None]
++    grow = (ends-width[:, None])*.5
++    new = np.where(known, np.round(ends.mean(1), 1), width)
++    lanes = np.where(known, np.clip(net.lanes[way], 1, 15), (flags >> 2) & 15)
++    lanes = np.where(known & (tier <= 3), np.minimum(lanes, np.maximum(1, np.round(new/3.2).astype(int))), lanes)
++    code = np.where(known, (flags & 3) | (lanes << 2) | (flags & 64) | tier*TIER_BIT | net.link[way]*LINK, flags)
++    cut = openings(start*scale+delta, end*scale+delta, net.crossings)
++    strips = medians(middle, start, end, axis, span*(cut[:, 1]-cut[:, 0]), new, raised, tops[:, 0, 1], tier, way, net)
++    first = 0
++    for number, p in enumerate(batch):
++        n = p.top
++        s = slice(first, first+n)
++        first += n
++        q = p.q.astype(float)
++        top = q[:n]
++        top[:, :, :3] = shift(top[:, :, :3], start[s], end[s], side0[s], side1[s], grow[s])
++        top[:, :, 6] *= (ends[s]/width[s][:, None])[:, [0, 0, 1, 1]]
++        top[:, :, 8] = (code[s]*64.+new[s])[:, None]
++        if len(q) > n:
++            rest = q[n:]
++            a = rest[:, :2, :3:2].mean(1)
++            tree = cKDTree(start[s])
++            d, ids = tree.query(a, k=min(24, n), distance_upper_bound=24., workers=2)
++            best, cost = np.full(len(rest), -1), np.full(len(rest), np.inf)
++            for k in range(ids.shape[1]):
++                ok = np.flatnonzero(np.isfinite(d[:, k]))
++                j = ids[ok, k]
++                same = np.abs(tops[s][j, 0, 7]-rest[ok, 0, 7])+np.abs(tops[s][j, 2, 7]-rest[ok, 2, 7])
++                along = np.abs(((a[ok]-start[s][j])*axis[s][j]).sum(1))
++                across = np.abs(((a[ok]-start[s][j])*side0[s][j]).sum(1))-width[s][j]*.5
++                fit = same*10.+along+np.maximum(0., across)*5.
++                use = (fit < cost[ok]) & (same < .02) & (along < .3) & (across < .1)
++                cost[ok[use]], best[ok[use]] = fit[use], j[use]
++            use = best >= 0
++            stats["bridge faces"] += len(rest)
++            stats["bridge faces without a road"] += int((~use).sum())
++            j = best[use]
++            rest[use, :, :3] = shift(rest[use, :, :3], start[s][j], end[s][j], side0[s][j], side1[s][j], grow[s][j])
++            soffit = use & (rest[:, 0, 8] == -1.)
++            rest[soffit, 1:3, 6] = ends[s][best[soffit]]
++        added = furniture(top, start[s], end[s], side0[s], side1[s], ends[s], tier[s], net, way[s], strips[s], cut[s], raised[s])
++        stats["median and rail faces"] += len(added)
++        p.q = np.concatenate([top, q[n:], added]).astype("<f4")
++    book["stats"] = dict(stats)
++    return batch, dict(start=start, end=end, side0=side0, side1=side1, axis=axis, grow=grow, width=width, new=new, corner=tops[:, :, :3], page=page)
++
++
++def wall_points(city_folder, key):
++    """Ground outline of every building, about every two metres."""
++    out = []
++    with (city_folder/(key+".walls")).open("rb") as f:
++        _, count = struct.unpack("<4sI", f.read(8))
++        for _ in range(count):
++            _, _, nv, ni, _, packed = struct.unpack("<ii4I", f.read(24))
++            body = zlib.decompress(f.read(packed))
++            v = np.frombuffer(body, "<f4", nv*3).reshape(-1, 3)
++            out.append(v[:, ::2])
++    with (city_folder/(key+".blocks")).open("rb") as f:
++        n = struct.unpack("<4sI4d", f.read(40))[1]
++        b = np.fromfile(f, "<f4").reshape(n, 10)
++    b = b[b[:, 9] < 2.]
++    c, s = np.cos(b[:, 6]), np.sin(b[:, 6])
++    for u in np.linspace(-.5, .5, 7):
++        for v in (-.5, .5):
++            for x, z in ((u*b[:, 3], v*b[:, 5]), (v*b[:, 3], u*b[:, 5])):
++                out.append(np.stack([b[:, 0]+c*x+s*z, b[:, 1]-s*x+c*z], axis=1))
++    return cKDTree(np.unique(np.round(np.concatenate(out).astype(float), 1), axis=0))
++
++
++def neighbours(middle, axis, width, raised, level):
++    """Clear strip to the closest parallel road on the left at the same height."""
++    tree = cKDTree(middle)
++    gap, pair = np.full(len(middle), np.inf), np.full(len(middle), -1)
++    ids = tree.query(middle, k=28, distance_upper_bound=46., workers=2)[1]
++    for k in range(1, ids.shape[1]):
++        i = np.flatnonzero(ids[:, k] < len(middle))
++        j = ids[i, k]
++        d = middle[j]-middle[i]
++        # The side vector of a quad is to the right of travel.
++        left = d[:, 0]*axis[i, 1]-d[:, 1]*axis[i, 0]
++        along = np.abs((d*axis[i]).sum(1))
++        parallel = np.abs((axis[i]*axis[j]).sum(1)) > .97
++        clear = left-(width[i]+width[j])*.5
++        use = parallel & (left > 2.) & (along < 24.) & (np.abs(level[i]-level[j]) < 1.5) & (raised[i] == raised[j]) & (clear < gap[i])
++        gap[i[use]], pair[i[use]] = clear[use], j[use]
++    return gap, pair
++
++
++def settle(grow, way, known, middle):
++    """Lower quartile over 120 m along one way, so a limit is approached gently."""
++    out = grow.copy()
++    order = np.argsort(way, kind="stable")
++    order = order[known[order]]
++    for ids in np.split(order, np.flatnonzero(np.diff(way[order]))+1):
++        if len(ids) < 2 or np.ptp(grow[ids]) < .05:
++            continue
++        near = cKDTree(middle[ids]).query_ball_point(middle[ids], 60.)
++        out[ids] = [np.quantile(grow[ids[n]], .25) for n in near]
++    return out
++
++
++def openings(start, end, crossings, clear=16., steps=33):
++    """First and last fraction of each quad that keeps clear of the crossings."""
++    cut = np.tile([0., 1.], (len(start), 1))
++    reach = np.hypot(*(end-start).T)*.5
++    ids = np.flatnonzero(crossings.query((start+end)*.5, workers=2)[0] < clear+reach)
++    t = np.linspace(0., 1., steps)
++    at = start[ids, None]+(end-start)[ids, None]*t[:, None]
++    free = crossings.query(at.reshape(-1, 2), workers=2)[0].reshape(-1, steps) >= clear
++    for i, row in zip(ids, free):
++        edge = np.flatnonzero(np.diff(np.concatenate([[False], row, [False]]).astype(int)))
++        runs = edge.reshape(-1, 2)
++        a, b = runs[np.argmax(runs[:, 1]-runs[:, 0])] if len(runs) else (0, 1)
++        cut[i] = t[a], t[b-1]
++    return cut
++
++
++def taper(width, start, end, axis, low, high, span, rate=.1):
++    """Widths at both ends of each quad, so that roads that continue meet at one width.
++
++    The wider one narrows by a metre in ten, a taper of 1:20 on each side.
++    """
++    n = len(width)
++    ends = np.repeat(width[:, None], 2, axis=1).astype(float)
++    at = np.concatenate([np.column_stack([start, low]), np.column_stack([end, high])])
++    # Direction in which the road leaves each end.
++    out = np.concatenate([-axis, axis])
++    pairs = cKDTree(at).query_pairs(.06, output_type="ndarray")
++    pairs = pairs[(out[pairs[:, 0]]*out[pairs[:, 1]]).sum(1) < -.94]
++    # A road that splits in two keeps its step at the fork.
++    use = np.bincount(pairs.ravel(), minlength=2*n)
++    pairs = pairs[(use[pairs] == 1).all(1)]
++    flat = ends.T.ravel()
++    other = np.concatenate([np.arange(n, 2*n), np.arange(n)])
++    limit = np.tile(rate*span, 2)
++    for _ in range(80):
++        before = flat.copy()
++        flat[pairs] = flat[pairs].min(1)[:, None]
++        flat = np.minimum(flat, flat[other]+limit)
++        if np.array_equal(before, flat):
++            break
++    flat[pairs] = flat[pairs].min(1)[:, None]
++    return flat.reshape(2, n).T
++
++
++def medians(middle, start, end, axis, span, width, raised, level, tier, way, net):
++    """Width of the strip each quad lays on its left, at its start and its end.
++
++    Two carriageways in opposite directions each lay half of the strip between
++    them. Beside a carriageway in the same direction the right one lays it all.
++    """
++    gap, pair = neighbours(middle, axis, width, raised, level)
++    one = np.zeros(len(tier), bool)
++    one[way >= 0] = net.one[way[way >= 0]] & ~net.link[way[way >= 0]]
++    use = np.isfinite(gap) & (gap > .8) & (gap < 14.) & (tier > 0) & (tier <= 3) & one & ~raised & (span > .5)
++    use[use] &= one[pair[use]] & (tier[pair[use]] <= 3)
++    out = np.zeros((len(tier), 2))
++    ids = np.flatnonzero(use)
++    facing = (axis[ids]*axis[pair[ids]]).sum(1) < 0.
++    part = np.where(facing, .5, 1.)*gap[ids]
++    order = np.argsort(way[ids], kind="stable")
++    ids, part = ids[order], part[order]
++    for q in np.split(np.arange(len(ids)), np.flatnonzero(np.diff(way[ids]))+1):
++        if not len(q):
++            continue
++        at = middle[ids[q]]
++        near = cKDTree(at).query_ball_point(at, 45.)
++        run = np.array([span[ids[q[n]]].sum() for n in near])
++        smooth = np.array([np.quantile(part[q[n]], .25) for n in near])
++        smooth[run < 40.] = 0.
++        # Neighbouring quads meet at one width.
++        shared = defaultdict(list)
++        ends = [[(round(p[0], 1), round(p[1], 1)) for p in e[ids[q]]] for e in (start, end)]
++        for e in ends:
++            for key, w in zip(e, smooth):
++                shared[key].append(w)
++        for k, e in enumerate(ends):
++            out[ids[q], k] = [np.mean(shared[key]) if min(shared[key]) > 0. else w for key, w in zip(e, smooth)]
++    return out
++
++
++def furniture(top, start, end, side0, side1, width, tier, net, way, strips, cut, raised):
++    """Barrier, planted median and roadside rail of divided surface roads."""
++    faces = []
++
++    def add(use, offsets_, heights, style, normal=None):
++        # Offsets along the side vectors, each a number, one per quad, or one
++        # per quad for the start and for the end.
++        q = np.zeros((len(use), 4, 10))
++        a, b = (np.broadcast_to(np.asarray(o, float).reshape(-1, 2) if np.ndim(o) == 2 else np.asarray(o, float).reshape(-1, 1), (len(use), 2)) for o in offsets_)
++        def between(first, last, side):
++            t = cut[use, side].reshape((-1,)+(1,)*(first.ndim-1))
++            return first+(last-first)*t
++
++        for k, (off, y) in enumerate(((a, heights[0]), (b, heights[1]), (b, heights[1]), (a, heights[0]))):
++            n = k//2
++            q[:, k, :3:2] = between(start[use], end[use], n)+between(side0[use], side1[use], n)*between(off[:, 0], off[:, 1], n)[:, None]
++            for m in (1, 7, 9):
++                q[:, k, m] = between(top[use, 0, m], top[use, 2, m], n)
++            q[:, k, 1] += y
++        if normal is None:
++            q[:, :, 4] = 1.
++        else:
++            q[:, :2, 3:6:2], q[:, 2:, 3:6:2] = side0[use, None]*normal, side1[use, None]*normal
++        # Across the strip, or up a standing face.
++        q[:, 1, 6], q[:, 2, 6] = np.abs(b-a).T if normal is None else np.full((2, len(use)), abs(heights[1]-heights[0]))
++        q[:, :, 8] = style
++        # The renderer turns the normal of a face seen from behind. Its front
++        # is the side from which the corners run clockwise.
++        across = np.cross(q[:, 1, :3]-q[:, 0, :3], q[:, 2, :3]-q[:, 0, :3])
++        back = (across*q[:, 0, 3:6]).sum(1) > 0.
++        q[back] = q[back][:, [3, 2, 1, 0]]
++        faces.append(q)
++
++    def wall(use, inner, thick, height, style):
++        inner = np.broadcast_to(np.asarray(inner, float).reshape(len(use), -1), (len(use), 2))
++        outer = inner-np.broadcast_to(np.asarray(thick, float).reshape(-1, 1) if np.ndim(thick) < 2 else thick, (len(use), 2))
++        add(use, (inner, inner), (0., height), style, 1.)
++        add(use, (outer, outer), (0., height), style, -1.)
++        add(use, (outer, inner), (height, height), style)
++
++    one = np.zeros(len(tier), bool)
++    one[way >= 0] = net.one[way[way >= 0]]
++    link = np.zeros(len(tier), bool)
++    link[way >= 0] = net.link[way[way >= 0]]
++    clear = ((cut[:, 1]-cut[:, 0])*np.hypot(*(end-start).T) > .5) & ~raised & one & ~link
++    half = width*.5  # at the start and at the end
++    strip = np.flatnonzero(strips.max(1) > 0.)
++    if len(strip):
++        edge = -half[strip]
++        add(strip, (edge-strips[strip], edge), (.12, .12), VERGE)
++        body = strip[(tier[strip] >= 2) & (strips[strip].min(1) > .7)]
++        if len(body):
++            deep = np.minimum(strips[body]-.35, .9)
++            wall(body, -half[body]-strips[body]+deep, deep, .86, HEDGE)
++    motor = np.flatnonzero(clear & (tier == 1))
++    if len(motor):
++        wall(motor, half[motor]+.42, .1, .74, RAIL)
++        divided = motor[strips[motor].min(1) > .5]
++        if len(divided):
++            wall(divided, -half[divided]-.32, .1, .74, RAIL)
++    return np.concatenate(faces) if faces else np.zeros((0, 4, 10))
++
++
++def volumes(city_folder, output, key, road):
++    """Move the contact spans and deck boxes of the same quads."""
++    corner = {}
++    for i, c in enumerate(np.round(road["corner"][:, [0, 1, 2]].reshape(-1, 9), 2)):
++        corner[c[:3].tobytes(), c[6:9].tobytes()] = i
++    raw = bytearray((city_folder/(key+".spans")).read_bytes())
++    n = struct.unpack_from("<I", raw, 4)[0]
++    rows = np.frombuffer(raw, "<f4", n*25, 8).reshape(n, 25).astype(float)
++    p = rows[:, :24].reshape(n, 2, 4, 3)
++    found = np.array([corner.get((np.round(a, 2).tobytes(), np.round(b, 2).tobytes()), -1) for a, b in zip(p[:, 0, 0], p[:, 1, 1])])
++    use = np.flatnonzero(found >= 0)
++    j = found[use]
++    for k, side in enumerate((road["side0"], road["side1"])):
++        for m, sign in enumerate((-1, 1, -1, 1)):
++            p[use, k, m, ::2] += side[j]*(sign*road["grow"][j, k])[:, None]
++    rows[:, :24] = p.reshape(n, 24)
++    (output/(key+".spans")).write_bytes(bytes(raw[:8])+rows.astype("<f4").tobytes()+bytes(raw[8+n*100:]))
++    head = (city_folder/(key+".blocks")).read_bytes()
++    b = np.frombuffer(head, "<f4", offset=40).reshape(-1, 10).copy()
++    deck = np.flatnonzero((b[:, 9] >= 2.) & (b[:, 7] == 5.))
++    centre = (road["start"]+road["end"])*.5
++    d, i = cKDTree(centre).query(b[deck, :2].astype(float), distance_upper_bound=.35)
++    ok = np.isfinite(d)
++    ratio = road["new"][i[ok]]/road["width"][i[ok]]
++    b[deck[ok], 5] *= ratio.astype("<f4")
++    (output/(key+".blocks")).write_bytes(head[:40]+b.astype("<f4").tobytes())
++    return {"spans": n, "spans without a road": int((found < 0).sum()), "deck boxes": len(deck), "deck boxes without a road": int((~ok).sum())}
++
++
++def lamps(before, after, key):
++    """Exchange the lamps of one district for those of its new kerbs."""
++    import shards
++    raw = shards.read(before, "roadlights.batches")
++    at, rows = 8, []
++    for _ in range(struct.unpack_from("<I", raw, 4)[0]):
++        x, z, n, size_ = struct.unpack_from("<iiII", raw, at)
++        v = np.frombuffer(zlib.decompress(raw[at+16:at+16+size_]), "<f4").reshape(n, 16)
++        rows.append(np.column_stack((v[:, [3, 11]]+(np.array([x, z])+.5)*road_lamps.TILE, v[:, 7], v[:, 12], v[:, 10]*-1., v[:, 2], v[:, 13:15],
++                                     (v[:, 7]-v[:, 12]) > .55, v[:, 15])))
++        at += 16+size_
++    rows = np.concatenate(rows).astype(float)
++    own = road_lamps.propose(before, [key])
++    d = cKDTree(own[:, :2]).query(rows[:, :2], distance_upper_bound=.3)[0]
++    keep = rows[~np.isfinite(d)]
++    new = road_lamps.prune(after, [key], road_lamps.propose(after, [key]))
++    near = cKDTree(keep[:, :3]).query(new[:, :3], distance_upper_bound=8.)[0]
++    road_lamps.write(np.concatenate([keep, new[~np.isfinite(near)]]), after)
++
++
++def main():
++    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    cli.add_argument("keys", nargs="+")
++    cli.add_argument("--extract", type=Path, required=True)
++    cli.add_argument("--city", type=Path, default=CITY)
++    cli.add_argument("--output", type=Path, required=True, help="a copy of the city folder")
++    args = cli.parse_args()
++    records = {r["key"]: r for r in json.loads((args.city/"districts.json").read_text("utf8"))}
++    for key in args.keys:
++        r = records[key]
++        x, y = r["width"]/2/100000+.02, r["height"]/2/110000+.02
++        net = Network(ways(args.extract, (r["lon"]-x, r["lat"]-y, r["lon"]+x, r["lat"]+y)), args.city)
++        book = {}
++        batch, road = widen(book, key, net, args.city)
++        with (args.output/(key+".roads")).open("wb") as f:
++            f.write(struct.pack("<4sI", b"WL01", len(batch)))
++            for p in batch:
++                f.write(p.packed())
++        print(key, book["stats"], volumes(args.city, args.output, key, road), flush=True)
++        for t in range(1, 6):
++            use = np.floor(np.concatenate([p.q[:p.top, 0, 8] for p in batch])/64.).astype(int)//TIER_BIT % 8 == t
++            if use.any():
++                print("  tier", t, "width m before", np.round(np.percentile(road["width"][use], [10, 50, 90]), 1), "after", np.round(np.percentile(road["new"][use], [10, 50, 90]), 1))
++        lamps(args.city, args.output, key)
++
++
++if __name__ == "__main__":
++    main()

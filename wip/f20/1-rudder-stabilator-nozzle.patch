@@ -1,0 +1,719 @@
+From a7bbccd1722b634842dc38e8808ef29e1f5f6d2e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 12:43:16 +0700
+Subject: [PATCH] =?UTF-8?q?=E6=8C=89=2082-0062=20=E5=AE=9E=E6=8B=8D?=
+ =?UTF-8?q?=E9=87=8D=E5=81=9A=20F-20=20=E6=96=B9=E5=90=91=E8=88=B5?=
+ =?UTF-8?q?=E3=80=81=E5=B9=B3=E5=B0=BE=E5=B9=B3=E5=8F=B0=E3=80=81=E5=96=B7?=
+ =?UTF-8?q?=E5=8F=A3=E5=92=8C=E8=BF=9B=E6=B0=94=E9=81=93=E5=B0=BE=E6=AE=B5?=
+ =?UTF-8?q?=EF=BC=88U1096=E3=80=81U1156=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+方向舵上缘降到 1.63 m，以上为固定翼面。平尾、转轴和接触剖面一起下移到
+机身下缘平台，删去实机没有的腹鳍。喷口分为两段金属环和收敛片，喷流起点
+与边界跟随喷口末端。shells.inc 只有 F-20 一段变化，另外 15 型重烘逐字节不变。
+
+CTest 41 项过 40 项。breakup 未过：收轮、6 m/s、0.8 m 平摔的完好度由 0.9453
+降到 0.9375，门槛 0.94。每千克吸收功 5.96 升到 8.19 J，脱落质量 716 降到 649 kg。
+原因是平尾下移后先触地，而机身接触仍是偏高的通用箱体。把平尾单独抬回原高度，
+完好度回到 0.9449。门槛和几何没有为此调整，等结构求解更新合入后用新基线判断。
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ data/shells/F-20.json        |  12 +--
+ docs/model-verification.md   |  87 ++++++++++++++++++-
+ native/rig.gd                |   8 +-
+ native/shaders/skin.gdshader |   3 +-
+ src/aircraft/shells.inc      |  22 +++--
+ tools/modeler/aircraft.ts    | 160 ++++++++++++++++++++++++++---------
+ tools/modeler/export.ts      |   2 +-
+ tools/modeler/livery.ts      |  35 ++++----
+ tools/modeler/mechanics.ts   |   6 ++
+ tools/modeler/nozzle.ts      |  18 ++--
+ tools/modeler/sections.ts    |   6 +-
+ 11 files changed, 266 insertions(+), 93 deletions(-)
+
+diff --git a/data/shells/F-20.json b/data/shells/F-20.json
+index 28b4bae8..7c4a606a 100644
+--- a/data/shells/F-20.json
++++ b/data/shells/F-20.json
+@@ -1,14 +1,14 @@
+ {
+   "tailOnly": true,
+   "tailplane": [
+-    [0.38,2.94,4.94,0.020,0.122],[0.78,3.00,4.90,0.020,0.114],
+-    [1.06,3.16,4.86,0.007,0.092],[2.304,4.341,4.807,-0.067,0.046]
++    [0.715,3.345,4.94,-0.452,0.096],[1.06,3.56,4.94,-0.470,0.083],
++    [2.304,4.335,4.93,-0.535,0.040]
+   ],
+-  "tailPin": [0.38,0.020,4.001],
++  "tailPin": [0.715,-0.452,4.001],
+   "tailSlope": 0,
+   "fin": [
+-    [0.36,1.56,4.90,0,0.190],[0.875,2.372,4.798,0,0.145],
+-    [1.484,2.832,4.678,0,0.101],[2.625,3.547,4.329,0,0.067]
++    [0.36,1.62,4.872,0,0.190],[0.865,2.209,4.758,0,0.146],
++    [1.484,2.733,4.615,0,0.104],[2.55,3.637,4.368,0,0.067]
+   ],
+-  "rudder": [0.752,0.865,2.545]
++  "rudder": [0.7552,0.865,1.63]
+ }
+diff --git a/docs/model-verification.md b/docs/model-verification.md
+index 0ca4f04a..53098a29 100644
+--- a/docs/model-verification.md
++++ b/docs/model-verification.md
+@@ -40,7 +40,86 @@
+ - 收放、折返、静载转向和接地共 4 579 帧，双向边面检查余 13 组关节接合，与改前相同。外壳检查的内构外露、收轮外露和门缝均为零，背面像素 26，与改前相同。
+ - 方向舵下沿高 0.877 m，此处整流罩顶高 0.856 m，偏转全程留约 2 cm。
+ - 只改显示外形。接触剖面、质量、铰轴和气动数据未动，因此没有重跑 CTest。
+-- 俯视宽度 0.31 m 由一张透视照估算，误差可能有几厘米。排气口内部的导流片看不清，未建模。照片里喷口前还有一段更长的金属锥筒，本次没有改喷口。
++- 俯视宽度 0.31 m 由一张透视照估算，误差可能有几厘米。排气口内部的导流片看不清，未建模。照片里喷口前还有一段更长的金属锥筒，下一节补上。
++
++### F‑20 垂尾、平尾和喷口（U1096、U1156）
++
++以在飞的 82‑0062 为准。左侧的 AGM‑65 发射照和右侧的红白涂装照是同一架，两张照片只用机长 14.17 m 联合解算相机，残差约 3.4 px，合 3 cm。展机 82‑0064 的喷口外露长度不同，不用作尺寸依据。
++
++| 部位 | 实拍解算 | 改前 | 改后 |
++| --- | --- | --- | --- |
++| 方向舵上下缘 y | 1.63 m，0.865 m，以上的后缘是固定翼面 | 几乎到翼尖 | 1.63 m，0.865 m |
++| 方向舵弦长 | 下端 0.62 m，上端 0.45 m | 按 26% 等比 | 下端吻合，上端暂按等比 |
++| 垂尾顶 | 薄黑顶盖，无伸出的灯杆 | 宽黑带加灯杆 | 薄顶盖，位置灯移到翼面 |
++| 平尾 | 装在机身下缘平台上，转轴 y −0.45 m | 机身中部，y −0.004 m | 平台与转轴一起下移到 −0.452 m |
++| 腹鳍 | 无 | 两片 | 删除 |
++| 漆面终点 z | 4.81 m | 约 5.3 m | 4.81 m，后接两段金属环 |
++| 收敛片铰接面与末端 z | 5.385 m，5.989 m | 5.41 m，5.96 m | 5.385 m，5.989 m |
++| 巡航时喷口末端 | 约为铰接处直径的六成 | 约八成 | 约六成，全加力时接近等径 |
++| 机身侧面 | 进气道向后平顺收进机身 | 尾端像凸出的弹头，带黑色百叶 | 平顺收口，百叶删除 |
++
++![F‑20 机尾，左为改前，右为改后](media/dec31/f20-tail.webp)
++*图 16　上排与 AGM‑65 发射照同相机，下排与红白涂装照同相机。*
++
++**形状与运动**
++
++- 收放、折返、转向和接地共 4 579 帧，双向边面检查只有 13 组关节接合。外壳检查的内构外露、收轮外露、门缝和背面像素均为零。
++- 平尾按 3° 一档从 −24° 转到 24°，与机身、平台、喷口和放下的主起没有相交。转轴 80 mm 以外最近处相距 37 mm。
++- 方向舵下缘与固定件顶端静态相距约 6 mm，偏转全程无相交。
++- 喷流的起点和边界改为跟随喷口末端，与收敛片用同一组行程。以前起点在末端前 12 cm，半径固定为 0.435 m，新喷口半收时会比出口宽。
++- 另外 15 型重新烘焙，结果逐字节不变。`shells.inc` 只有 F‑20 一段变化。
++
++**对物理的影响**
++
++| 项目 | 改前 | 改后 |
++| --- | --- | --- |
++| 单片平尾质量 | 73.78 kg | 73.78 kg |
++| 平尾部件中心 (右, 上, 后) | (1.342, −0.004, 3.940) m | (1.510, −0.479, 4.143) m |
++| 完好时重心与惯量 | — | 不变 |
++| 失去左平尾后重心 | (0.013, −0.050, 0.049) m | (0.015, −0.046, 0.047) m |
++| 失去左平尾后惯量 | 12047 / 56603 / 67998 kg·m² | 12005 / 56479 / 67859 kg·m² |
++| 失去左平尾后滚转力矩 | 592 N·m | 894 N·m |
++| 垂尾可承弯矩，0.5 / 0.9 / 1.3 / 1.6 m | 310 / 226 / 152 / 111 kN·m | 307 / 237 / 159 / 115 kN·m |
++| 垂尾可承弯矩，1.9 / 2.3 m | 85 / 55 kN·m | 72 / 43 kN·m |
++
++- 完好飞机的气动力矩由系数算出，没有用到平尾高度。同一段拉杆，前后俯仰力矩为 38930.9 与 38931.0 N·m，差别只来自结构弹性。平尾高度带来的下洗变化没有模拟。
++- 舵面几何已按实拍修正，舵效仍是独立拟合系数，`yaw_power` 保持 0.048。侧力系数和舵机负载也没有随舵面积改动。
++- 垂尾承弯用的是现有剖面算法。新算法合入后要重算，上端舵弦也在那时一起改。
++- 推力线高 −0.058 m，喷口中心高 0.106 m，两者相差 0.16 m。这是原有数据的差异，本次没有改。
++
++**擦尾角**，轮胎触地点按主轮半径 0.33 m 计算：
++
++| 主支柱 | 改前最先触地 | 改后最先触地 | 改后平尾翼尖 |
++| --- | --- | --- | --- |
++| 全伸 | 腹鳍 13.1° | 喷口下缘 13.9° | 14.5° |
++| 压缩 0.125 m，静态 | 腹鳍 11.4° | 平台尾锥 12.5° | 12.9° |
++| 压缩 0.22 m | 腹鳍 10.1° | 平台尾锥 11.4° | 11.7° |
++
++平尾中立时，先触地的都不是平尾。抬头操纵时平尾后缘向上，翼根前缘下移，对应角度更大。75% 油、带挂载全加力起飞，拉满杆时离地前最大俯仰 9.2°，六成杆量 7.2°，都不会擦尾。带坡度接地和大下沉率着陆没有算。
++
++**未过的检查。** 完整 CTest 过 40 项，共 41 项。`breakup` 断在“收轮、以 6 m/s 从 0.8 m 平摔”这一项，要求完好度高于 0.94。
++
++| 平摔过程 | 改前 | 改后 |
++| --- | --- | --- |
++| 0.008 s | 两枚内侧挂载连挂架触地脱落 | 相同 |
++| 0.025 s | — | 左平尾触地，接触功 17.7 kJ，平均约 570 kN，外段断开 |
++| 0.033 s | 一枚外侧挂载脱落 | — |
++| 0.050 s | 机腹和发动机舱触地，106 kJ，平均约 3.8 MN | — |
++| 0.058 s | — | 机腹触地 109 kJ，右平尾 15.9 kJ，平均约 4.7 MN，一枚外侧挂载脱落 |
++| 0.17 s 完好度 | 0.9453 | 0.9375 |
++| 每千克吸收功 | 5.96 J | 8.19 J |
++| 脱落质量 | 716 kg | 649 kg |
++
++- 649 kg 里有 609 kg 是三枚挂载和它们的挂架，32 kg 是平尾外段，7 kg 是碎屑。改前掉了四枚挂载，所以总数反而更大。
++- 对照试验只把新平尾抬回原高度，其余不变，完好度回到 0.9449，平尾不再触地。原因就是平尾高度，转轴支承和部件归属都已跟着下移。
++- 试验地面向左抬高 2.5°。左平尾翼尖在原点离地 0.668 m 时触地，机腹要到 0.524 m，平尾独自承受了 14 cm 的行程。这段差距被接触模型放大了。F‑20 的机身接触仍是通用箱体，底面在 −0.48 到 −0.50 m，实机和显示外形的机腹在 −0.60 到 −0.63 m。
++- 换成与显示同源的机身剖面试算，机腹在 0.660 m 就接住，6 m/s 时完好度为 0.954，7 m/s 时为 0.933。这项改动牵涉机头、中段和尾段的接触，未纳入本次提交。
++- 门槛和几何都没有为通过这一项而调整。结构求解更新合入后再用新基线判断。
++
++**已知缺口**
++
++- 机翼平面形状偏窄。用同一台解算相机初量，右翼前缘后掠约 32°，翼尖弦长 0.7–0.9 m，模型为 30° 和 0.35 m。改动会牵涉气动、油箱、轮舱、襟副翼、挂点和翼盒，单独处理。
++- 喷口内壁的收敛段和火焰稳定器没有同型号近照，按比例拟合。
+ 
+ ### 米格‑29A 机尾（U1098）
+ 
+@@ -65,7 +144,7 @@
+ | 方向舵上缘与下缘 y | 1.77 m，0.55 m | 2.24 m，0.62 m | 1.77 m，0.55 m |
+ 
+ ![米格‑29A 机尾，左为改前，右为改后](media/dec31/mig29-tail.webp)
+-*图 16　从右后上方和正后方看机尾。改后两台喷口之间是带减速伞筒的扁平尾锥，尾梁止于垂尾后缘。*
++*图 17　从右后上方和正后方看机尾。改后两台喷口之间是带减速伞筒的扁平尾锥，尾梁止于垂尾后缘。*
+ 
+ - [喷口参数表](../tools/modeler/nozzle.ts)按机型给出环段、收敛比、片数和色调。换用这张表后，F‑15C、F‑20、F‑5A、歼‑7G、歼‑10A 和歼‑12 重新烘焙，结果逐字节不变。
+ - 喷流起点、发热面和随开度收拢的起始站位都取自同一个喷口深度，随新站位移动。环段和收敛片仍属左右发动机，伞筒和减速板仍属尾段。
+@@ -95,10 +174,10 @@
+ | 前轮挡泥罩 | 有 | 无 | 有，宽 0.44 m |
+ 
+ ![米格‑29A 起落架，上排为改前，下排为改后](media/dec31/mig29-gear.webp)
+-*图 17　依次为主起正侧、前起正侧和主起正前。*
++*图 18　依次为主起正侧、前起正侧和主起正前。*
+ 
+ ![米格‑29A 收放四帧](media/dec31/mig29-gear-swing.webp)
+-*图 18　从左到右依次为放下、收放中途两帧和收起。*
++*图 19　从左到右依次为放下、收放中途两帧和收起。*
+ 
+ - 收放、折返、转向和接地共 6 942 帧，双向边面检查只有 17 组关节接合。弯臂全程不碰轮胎、舱门和轮舱。初版有 11 处干涉，处理办法是侧撑移到支柱内侧，外筒减径，挡泥罩收窄。
+ - 外筒若做到实拍的 0.155 m，中途会擦到翼根蒙皮的开口边。轮位修正后可以再放大。
+diff --git a/native/rig.gd b/native/rig.gd
+index 3c7ad401..2245f645 100644
+--- a/native/rig.gd
++++ b/native/rig.gd
+@@ -379,6 +379,9 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
+             if collar.get_meta("label","")=="variable nozzle":
+                 var origin:Vector3=collar.get_parent().position
+                 coat.set_shader_parameter("outlet",Vector4(origin.x,origin.y,origin.z,float(collar.get_meta("extension",.7))))
++                if collar.has_meta("travel"):
++                    var stroke:Array=collar.get_meta("travel")
++                    coat.set_shader_parameter("outlet_travel",Vector2(stroke[0],stroke[1]))
+             if node.get_meta("spar",false):
+                 var channel:=["flap","aileron","leading edge"].find(str(node.get_meta("joint","")))
+                 if channel>=0:wing_surfaces[0 if side<0 else 1].append([node,channel])
+@@ -540,7 +543,8 @@ func _jet(frame: Node3D,index: int) -> void:
+     glow.shadow_enabled=false
+     frame.add_child(glow)
+     emitters.append({"node":plume,"lamp":glow,"index":index,"frame":frame,
+-        "exit_m":float(frame.get_meta("motion",{}).get("exit_m",0.))})
++        "exit_m":float(frame.get_meta("motion",{}).get("exit_m",0.)),
++        "travel":frame.get_meta("travel",[-.117,.012])})
+ 
+ func inside(enable: bool) -> void:
+     if flight_deck==null or in_pit==enable:
+@@ -1168,7 +1172,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
+             jet.node.set_instance_shader_parameter("rotor",float(e[0]))
+             if jet.exit_m>0.:
+                 # Same outlet displacement as the last ring of petals.
+-                var travel:=lerpf(-.117,.012,clampf(float(e[1]),0.,1.))
++                var travel:=lerpf(float(jet.travel[0]),float(jet.travel[1]),clampf(float(e[1]),0.,1.))
+                 jet.frame.position.z=jet.exit_m*(1.-.24*travel*travel)-.004
+                 jet.node.set_instance_shader_parameter("aperture",1.+travel)
+         jet.lamp.light_energy=e[2]*2.44 if mode==0 else 0.
+diff --git a/native/shaders/skin.gdshader b/native/shaders/skin.gdshader
+index 2006a2e2..84652d3d 100644
+--- a/native/shaders/skin.gdshader
++++ b/native/shaders/skin.gdshader
+@@ -18,6 +18,7 @@ uniform bool has_grain = false;
+ uniform bool finish_map = false;
+ uniform mat4 reference;
+ uniform vec4 outlet=vec4(0.);
++uniform vec2 outlet_travel=vec2(-.117,.012); // lip radius change, shut and open
+ uniform vec3 spar; // inboard, shared seam, outboard
+ uniform vec4 bearing_zone=vec4(0.); // span, chord fraction, half width, transition
+ uniform vec4 ribs[10]; // x, leading z, trailing z, y
+@@ -264,7 +265,7 @@ void vertex(){
+     }
+     if(outlet.w>.001){
+         float run=clamp(((p.z-outlet.z)/outlet.w-.18)/.82,0.,1.);
+-        float travel=mix(-.117,.012,clamp(modal.x,0.,1.));
++        float travel=mix(outlet_travel.x,outlet_travel.y,clamp(modal.x,0.,1.));
+         offset.xy+=(p.xy-outlet.xy)*travel*run;
+         offset.z-=run*travel*travel*outlet.w*.24;
+     }
+diff --git a/src/aircraft/shells.inc b/src/aircraft/shells.inc
+index 25edaf6c..b8d2cfde 100644
+--- a/src/aircraft/shells.inc
++++ b/src/aircraft/shells.inc
+@@ -473,22 +473,20 @@
+     }
+     if(spec.id=="F-20"){
+         static constexpr Section fin[]={
+-            {0.36, 0.0969, 1.56, 4.9, 0},
+-            {0.865, 0.07439563107, 2.35623301, 4.799980583, 0},
+-            {0.875, 0.07395, 2.372, 4.798, 0},
+-            {1.484, 0.05151, 2.832, 4.678, 0},
+-            {2.545, 0.03538577564, 3.496868536, 4.353469763, 0},
+-            {2.625, 0.03417, 3.547, 4.329, 0},
++            {0.36, 0.0969, 1.62, 4.872, 0},
++            {0.865, 0.07446, 2.209, 4.758, 0},
++            {1.484, 0.05304, 2.733, 4.615, 0},
++            {1.63, 0.05045555347, 2.856812383, 4.581170732, 0},
++            {2.55, 0.03417, 3.637, 4.368, 0},
+         };
+         static constexpr Section horizontal[]={
+-            {0.38, 0.06222, 2.94, 4.94, 0.02},
+-            {0.78, 0.05814, 3, 4.9, 0.02},
+-            {1.06, 0.04692, 3.16, 4.86, 0.007},
+-            {2.304, 0.02346, 4.341, 4.807, -0.067},
++            {0.715, 0.04896, 3.345, 4.94, -0.452},
++            {1.06, 0.04233, 3.56, 4.94, -0.47},
++            {2.304, 0.0204, 4.335, 4.93, -0.535},
+         };
+         switch(id){
+-        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{0.38, 0.02, 4.001},0};
+-        case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.752, 0.865, 2.545}};
++        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{0.715, -0.452, 4.001},0};
++        case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.7552, 0.865, 1.63}};
+         default:break;
+         }
+     }
+diff --git a/tools/modeler/aircraft.ts b/tools/modeler/aircraft.ts
+index eaf17bbf..b15a1286 100644
+--- a/tools/modeler/aircraft.ts
++++ b/tools/modeler/aircraft.ts
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ import * as T from "three";
+-import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
++import {sectionPoint,batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,smooth,station,surface,mesh,
+         type Station,type Rib,type V} from "./geometry";
+ import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY,wheelRoof} from "./bays";
+ import {tigerWell} from "./tigershark_well";
+@@ -64,7 +64,9 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
+   }
+   // The Fulcrum's body closes under its two petal brakes, around the chute tube.
+   const stern=mig?sections.filter((r,i)=>i>=aft*3&&r[0]<3.5):sections.slice(aft*3);
+-  loft(tail,paint.body,stern,48,undefined,undefined,uv);
++  const bare=shark?stern.findIndex(r=>r[0]>=4.809):stern.length-1;
++  loft(tail,paint.body,stern.slice(0,bare+1),48,undefined,undefined,uv);
++  if(shark)sharkTail(tail,paint,stern.slice(bare));
+   hoop(nose,paint.black,rows[radome],.007);
+   if(!shark){
+     hoop(nose,paint.steel,rows[radome+1],.0035);
+@@ -111,7 +113,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
+     mesh(canister,door,paint.darkMetal,[0,0,4.40]).scale.z=.86;
+     ring(canister,paint.steel,[0,0,4.402],.111,.005,40);
+   }
+-  if(!mig)for(const s of [-1,1])
++  if(!mig&&!shark)for(const s of [-1,1])
+     ventralStrake(tail,paint.plain,[s*.185,-.392,3.146],[s*.205,-.397,4.79],
+                   [s*.218,-.702,4.683],[s*.213,-.71,4.46]);
+   if (!shark) {
+@@ -135,6 +137,84 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
+   }
+ }
+ 
++// Aft end of 82-0062. Paint stops well ahead of the engine. Two bare rings
++// follow, and a flat ledge along the lower corners of the barrel carries the
++// tailplane. Solved from a left and a right photograph taken in flight.
++// See docs/model-verification.md for the camera fit and its residuals.
++function sharkTail(tail:T.Group,p:Paints,rows:Station[]) {
++  const metal=tones(),rings=casing(),shield=group(tail,"exhaust heat shield");
++  const seam=rows.findIndex(r=>r[0]>=5.129),end=rows.at(-1)!;
++  loft(shield,rings.bright,rows.slice(0,seam+1),64);
++  loft(shield,rings.slate,rows.slice(seam),64);
++  hoop(shield,p.darkMetal,rows[0],.0045);
++  hoop(shield,metal.slate,rows[seam],.004);
++  hoop(shield,metal.bright,end,.0035);
++  // Turned in onto the fixed collar of the nozzle.
++  const [z,w,lo,hi]=end;
++  loft(shield,p.darkMetal,[end,[z-.006,w-.024,lo+.024,hi-.024]],64);
++  for(const at of [4.838,4.97,5.1])for(let j=0;j<52;j++){
++    const q=sectionPoint(station(rows,at),j*Math.PI/26);
++    box(shield,metal.slate,q,[.0065,.0065,.0065]);
++  }
++  // The ledge is one flat floor. Each corner ends in a slim cone.
++  const ledge=group(tail,"tailplane ledge");
++  loft(ledge,p.plain,smoothLoft([[2.02,.40,-.585,-.33,0,.6],[2.35,.50,-.574,-.34,0,.46],
++    [3.2,.545,-.556,-.355,0,.38],[4.,.55,-.538,-.372,0,.36],[4.7,.55,-.52,-.386,0,.34],
++    [4.98,.55,-.51,-.394,0,.34],[5.06,.545,-.498,-.41,0,.4],[5.075,.53,-.47,-.44,0,.5]],3),56);
++  for(const side of [-1,1]){
++    loft(ledge,p.plain,smoothLoft([[1.2,.012,-.43,-.39,side*.6,.8],[1.23,.06,-.47,-.36,side*.605,.76],
++      [1.32,.105,-.497,-.342,side*.61,.68],[1.55,.128,-.504,-.335,side*.615,.6],[1.9,.14,-.505,-.335,side*.615,.56],
++      [2.6,.155,-.53,-.366,side*.565,.5],[3.3,.145,-.527,-.386,side*.543,.5],
++      [4.,.136,-.522,-.39,side*.549,.52],[4.55,.112,-.513,-.391,side*.569,.62],
++      [4.85,.079,-.508,-.394,side*.589,.86],[5.02,.056,-.507,-.395,side*.594]],3),36);
++    loft(ledge,p.plain,smoothLoft([[4.98,.0555,-.506,-.396,side*.594],[5.09,.055,-.505,-.396,side*.594],
++      [5.2,.048,-.497,-.402,side*.594],[5.3,.035,-.483,-.414,side*.594],[5.37,.019,-.467,-.429,side*.594],
++      [5.4,.008,-.456,-.44,side*.594],[5.405,.001,-.449,-.447,side*.594]],3),28);
++    hoop(ledge,p.darkMetal,[5.09,.0555,-.5055,-.3955,side*.594],.0018,-Math.PI,Math.PI,32);
++  }
++}
++
++// Texture chart of the F-20 fin. Everything lies ahead of its centre line, so
++// each side has its own half and the marking stays clear of the rudder.
++const finChart:[number,number]=[4.92,6.7];
++
++function sharkFin(parent:T.Group,p:Paints,ribs:Rib[],animate:Animate[]) {
++  const [h,le,te]=ribs.at(-1)!;
++  // Skin half thickness at a point of the fin, as in foil().
++  const skin=(y:number,z:number)=>{
++    const n=ribs.findIndex(r=>r[0]>=y),t=(y-ribs[n-1][0])/(ribs[n][0]-ribs[n-1][0]);
++    const r=ribs[n].map((v,k)=>lerp(ribs[n-1][k],v,t)),u=(z-r[1])/(r[2]-r[1]);
++    return r[4]*(1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4+.012);
++  };
++  // Flat dark cap, slightly longer and wider than the tip of the fin.
++  loft(parent,p.black,smoothLoft([[le-.045,.002,h-.002,h+.004],[le-.032,.017,h-.012,h+.018],
++    [le+.03,.034,h-.017,h+.027],[le+.3,.041,h-.018,h+.03],[te-.05,.036,h-.018,h+.03],
++    [te+.03,.022,h-.013,h+.025],[te+.046,.003,h+.002,h+.012]],3),28);
++  // Sealed strip along the upper leading edge.
++  const strip=[2.29,2.35,h-.012].map(y=>{
++    const t=(y-ribs[2][0])/(h-ribs[2][0]);
++    return ribs[2].map((v,k)=>lerp(v,ribs[3][k],t)*(k===4?1.03:1)-(k===1?.004:0)) as Rib;
++  });
++  foil(parent,p.black,strip,1,{vertical:true,rear:.05,flatCaps:true});
++  for(const side of [-1,1]){
++    // Flush red anti-collision light, one in each skin.
++    const [z,y]=[3.605,1.934],face=skin(y,z);
++    box(parent,p.black,[side*(face-.003),y,z],[.012,.086,.156],.004);
++    box(parent,p.red,[side*(face-.001),y,z],[.012,.07,.14],.004);
++    const strobe=box(parent,p.port,[side*(face+.0012),y,z],[.012,.07,.14],.004);
++    strobe.userData.live=true;
++    animate.push(s=>{strobe.visible=s.lamps && (s.time%1.25)<.095;});
++    // Position light hung from a short stalk.
++    const root:V=[side*skin(2.2,3.99),2.2,3.99],lamp:V=[side*(skin(2.1,3.99)+.045),2.105,3.995];
++    rod(parent,p.steel,root,[lamp[0],2.128,3.993],.011,.013,12);
++    bulb(parent,p.darkMetal,[lamp[0],2.117,3.993],[.02,.016,.031],14);
++    bulb(parent,p.chrome,[lamp[0],2.1,3.999],[.016,.015,.024],14);
++    for(const [bz,by] of [[3.6,2.258],[4.075,2.255]])bulb(parent,p.plain,[side*(skin(by,bz)+.001),by,bz],[.013,.013,.045],14);
++    // Upper hinge fairing above the rudder.
++    bulb(parent,p.plain,[side*(skin(1.682,4.42)-.001),1.682,4.42],[.02,.026,.13],16);
++  }
++}
++
+ // Intake lip sections are not perpendicular to the engine centreline.
+ // The outer shell, lip radius, inner walls and ramp share a single boundary.
+ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,animate:Animate[]) {
+@@ -144,9 +224,11 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
+     [-2.411,.226,-.541,.173,.828*side,.429],[-2.31,.247,-.561,.192,.835*side,.487],
+     [-2.079,.274,-.572,.209,.839*side,.571],[-1.516,.299,-.571,.253,.821*side,.687],
+     [-.87,.325,-.52,.274,.776*side,.789],[.07,.336,-.48,.304,.706*side,.88],
+-    [.861,.302,-.443,.345,.648*side,.94],[1.798,.297,-.418,.344,.569*side],
+-    [2.722,.227,-.385,.277,.564*side],[3.459,.207,-.327,.277,.494*side],
+-    [4.485,.163,-.246,.222,.361*side],
++    [.861,.302,-.443,.345,.648*side,.94],
++    // The duct fairs into the slab side level with the trailing edge.
++    [1.45,.285,-.428,.348,.6*side],[1.85,.262,-.415,.338,.56*side],
++    [2.3,.23,-.38,.31,.515*side],[2.9,.18,-.33,.28,.48*side],
++    [3.459,.14,-.3,.26,.45*side],[4.485,.1,-.2,.2,.36*side],
+   ]:[
+     [-2.844,.238,-.361,.264,side*.746,.633],[-2.616,.257,-.399,.288,side*.748,.737],
+     [-2.234,.281,-.421,.319,side*.726,.856],[-1.556,.291,-.448,.351,side*.683,.896],
+@@ -351,26 +433,15 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
+     // Flat splitter with a boundary-layer gap and inboard support lugs.
+     box(parent,p.plain,[x*side,y,z],[.021,.627,.355],.009).rotation.x=-.157;
+     for(const k of [-1,1])rod(parent,p.darkMetal,[side*(x-.066),y+k*.2,z],[side*x,y+k*.2,z],.012);
+-    for(let j=0;j<5;++j) {
+-      const zz=2.022+j*.108;
+-      const yy=shark?-.016:.029;
+-      const xx=shark?.834-j*.01:.766;
+-      box(parent,p.darkMetal,[xx*side,yy,zz],[.011,.174,.092],.005);
+-    }
++    if(!shark)for(let j=0;j<5;++j)
++      box(parent,p.darkMetal,[.766*side,.029,2.022+j*.108],[.011,.174,.092],.005);
+   }
+   const last=rows[rows.length-1];
+   if(!shark) animate.push(jetPipe(parent,p,side,
+     mig?[exhaust.x*side,exhaust.y,exhaust.z-exhaust.depth]:[last[4]!,-.033,last[0]-.063]));
+   if(shark && i===0) {
+     const motor=parts[Part.MotorL];
+-    animate.push(jetPipe(motor,p,-1,[0,.111,5.28]));
+-    // Taper from the elliptic tail station to the nozzle bearing.
+-    const end=hull[p.id].at(-1)!;
+-    loft(motor,p.darkMetal,[end,[5.364,.448,-.337,.559]],48);
+-    hoop(motor,p.darkMetal,end,.015);
+-    // Roll the outer lip back to the inside of the liner. Keep the
+-    // centre of the pipe and the moving nozzle entirely open.
+-    rod(motor,p.heat,[0,.111,5.331],[0,.111,5.352],.463,.381,72,true);
++    animate.push(jetPipe(motor,p,-1,[0,.106,5.252]));
+   }
+ }
+ 
+@@ -535,7 +606,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
+     [2.15,4.638,5.146,-.042,.027],
+   ];
+   const pivot:V=tail?[side*tail.tailPin[0],tail.tailPin[1],tail.tailPin[2]]:[0,horizontal[0][3],4.388];
+-  if(shark)rod(stab,p.plain,[side*.34,.020,4.001],[side*.50,.020,4.001],.085,.068,14);
++  if(shark)rod(stab,p.steel,[side*(pivot[0]*side-.17),pivot[1],pivot[2]],[side*(pivot[0]*side+.03),pivot[1],pivot[2]],.036,.031,20);
+   const movable=group(stab,"stabilator",pivot);
+   const spindle=new T.Vector3(1,side*(tail?.tailSlope??0),0).normalize();
+   movable.userData.axis=spindle.toArray();
+@@ -604,40 +675,42 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+     const skin=(m:T.Mesh)=>{
+       const {position,uv}=m.geometry.attributes;
+       for(let i=0;i<uv.count;i++)
+-        uv.setXY(i,.745+(position.getZ(i)-2.118)*.0552,.5+(uv.getY(i)-.5)*.34);
++        uv.setXY(i,.73+(position.getZ(i)-1.975)*.0552,.5+(uv.getY(i)-.5)*.34);
+       return m;
+     };
+-    const contour:Station[]=[[2.118,.121,.54,.88,0,.4],[2.3,.14,.53,.891,0,.4],
+-      [2.62,.153,.5,.892,0,.42],[3.2,.15,.48,.882,0,.44],[4.1,.132,.46,.856,0,.5],
+-      [4.75,.116,.46,.838,0,.64],[5.,.108,.5,.822,0,.82],[5.17,.1,.585,.806,0,.96],
+-      [5.3,.089,.61,.79],[5.42,.064,.638,.765],[5.5,.038,.666,.738],
+-      [5.545,.014,.689,.715],[5.556,.002,.7,.704]];
++    const contour:Station[]=[[1.975,.121,.5,.873,0,.4],[2.2,.142,.49,.886,0,.4],
++      [2.52,.153,.48,.889,0,.42],[3.2,.15,.47,.884,0,.44],[4.1,.134,.455,.873,0,.5],
++      [4.7,.118,.455,.862,0,.62],[4.95,.11,.5,.848,0,.8],[5.08,.102,.585,.829,0,.95],
++      [5.19,.094,.612,.824],[5.28,.079,.642,.81],[5.35,.058,.669,.792],
++      [5.4,.033,.697,.769],[5.42,.014,.717,.752],[5.426,.002,.732,.738]];
+     const shell=smoothLoft(contour,4);
+     const cheek=skin(loft(fairing,p.body,shell,56));
+     // Closed bow below the lip. It keeps the slow air next to the
+     // spine out of the scoop and is painted black on all three aircraft.
+-    loft(fairing,p.black,smoothLoft([[1.95,.0004,.55,.812,0,.4],[1.957,.031,.55,.812,0,.4],
+-      [1.985,.059,.55,.812,0,.4],[2.03,.086,.55,.812,0,.4],[2.08,.106,.55,.812,0,.4],
+-      [2.122,.12,.545,.826,0,.4]],3),40);
+-    const upper:Station[]=smoothLoft([[1.902,.105,.798,.865,0,.52],[1.915,.11,.796,.869,0,.5],
+-      [1.972,.115,.795,.873,0,.46],[2.12,.119,.79,.8785,0,.4],[2.27,.134,.8,.888,0,.4]],4);
++    loft(fairing,p.black,smoothLoft([[1.775,.0004,.55,.79,0,.4],[1.782,.031,.55,.79,0,.4],
++      [1.81,.059,.55,.79,0,.4],[1.855,.086,.55,.79,0,.4],[1.915,.106,.55,.793,0,.4],
++      [1.98,.12,.52,.82,0,.4]],3),40);
++    const upper:Station[]=smoothLoft([[1.7,.105,.784,.848,0,.52],[1.713,.11,.782,.853,0,.5],
++      [1.77,.115,.781,.859,0,.46],[1.95,.1195,.779,.8725,0,.4],[2.16,.136,.8,.884,0,.4]],4);
+     loft(fairing,p.black,upper.slice(0,9),40);
+     skin(loft(fairing,p.body,upper.slice(8),40));
+-    const throat:Station=[1.911,.094,.808,.856,0,.55];
+-    loft(fairing,p.black,[upper[0],[1.897,.0995,.803,.8605,0,.54]],40);
++    const throat:Station=[1.709,.094,.794,.84,0,.55];
++    loft(fairing,p.black,[upper[0],[1.695,.0995,.789,.8435,0,.54]],40);
+     // The lining is seen from inside, so it runs forward.
+-    loft(fairing,p.cavity,[[2.25,.002,.827,.829],[2.24,.082,.806,.85,0,.7],
+-      [2.02,.09,.809,.854,0,.6],throat],40);
+-    loft(fairing,p.black,[throat,[1.897,.0995,.803,.8605,0,.54]],40);
++    loft(fairing,p.cavity,[[2.09,.002,.815,.817],[2.08,.082,.795,.838,0,.7],
++      [1.84,.09,.796,.84,0,.6],throat],40);
++    loft(fairing,p.black,[throat,[1.695,.0995,.789,.8435,0,.54]],40);
++    // Joint of the detachable tail cone.
++    hoop(fairing,p.darkMetal,station(shell,5.098),.0024);
+     // Cheek louvres are deepest at the front and run out flush aft.
+     const wall=(z:number,y:number)=>{
+       const [,w,lo,hi,,k]=station(shell,z),t=Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5);
+       return w*Math.pow(Math.max(0,1-Math.pow(t,2/k)),k*.5);
+     };
+-    const vent={a:2.71,b:2.885,lo:.712,hi:.85,depth:.074};
++    const vent={a:2.672,b:2.832,lo:.68,hi:.838,depth:.074};
+     for(const sign of [-1,1]){
+       openWell(cheek,handed(sign,[.1,vent.lo,vent.a],[.2,vent.hi,vent.b]));
+-      openWell(cheek,handed(sign,[.046,.846,2.682],[.134,.94,2.71]));
++      openWell(cheek,handed(sign,[.046,.835,2.644],[.134,.94,2.672]));
+       const inner=(y:number):V=>[sign*(wall(vent.a,y)-vent.depth),y,vent.a];
+       const outer=(z:number,y:number):V=>[sign*wall(z,y),y,z];
+       const rise=[0,.35,.7,1].map(t=>lerp(vent.lo,vent.hi,t));
+@@ -652,10 +725,11 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+       for(const [k,y] of [vent.lo,vent.hi].entries())
+         mesh(fairing,surface([...inner(y),...outer(vent.a,y),...outer(vent.b,y)],
+           [0,0,1,0,1,1],(sign>0)===(k===0)?[0,2,1]:[0,1,2]),p.darkMetal);
+-      box(fairing,p.cavity,[sign*.088,.829,2.694],[.104,.012,.031]);
++      box(fairing,p.cavity,[sign*.088,.817,2.656],[.104,.012,.031]);
+     }
+     // The leading edge flares forward into the crown of the fairing.
+-    outline=[ribs[0],...[[.86,2.2],[.9,2.255],[.93,2.33],[.97,2.408],[1.03,2.475],[1.1,2.542]].map(([h,le])=>{
++    outline=[ribs[0],...[[.86,1.93],[.89,1.975],[.915,2.043],[.93,2.11],[.952,2.176],[.982,2.243],
++      [1.028,2.3],[1.082,2.357],[1.144,2.428]].map(([h,le])=>{
+       const n=ribs.findIndex(r=>r[0]>=h),q=(h-ribs[n-1][0])/(ribs[n][0]-ribs[n-1][0]);
+       return ribs[n].map((x,k)=>k===1?le:lerp(ribs[n-1][k],x,q)) as Rib;
+     }),...ribs.slice(2)];
+@@ -671,7 +745,8 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+     }
+   }
+   const mat=p.fins[side>0 ? 1:0];
+-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,undefined,outline);
++  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,
++    p.id==="F-20"?finChart:undefined,outline);
+   const axis=new T.Vector3(...rudder.userData.axis);
+   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
+   if(mig){
+@@ -680,6 +755,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+     animate.push(s=>{light.visible=s.lamps && (s.time%1.25)<.095;});
+     return;
+   }
++  if(p.id==="F-20"){sharkFin(parent,p,ribs,animate);return;}
+   const top=ribs[ribs.length-1];
+   rod(parent,p.black,[top[3]*side,max-.009,top[1]],[top[3]*side,max-.009,top[2]],.044,.041);
+   rod(parent,p.plain,[top[3]*side,max-.01,top[2]-.319],[top[3]*side,max-.01,top[2]+.277],.054,.022);
+diff --git a/tools/modeler/export.ts b/tools/modeler/export.ts
+index 803baaf3..76201791 100644
+--- a/tools/modeler/export.ts
++++ b/tools/modeler/export.ts
+@@ -111,7 +111,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
+     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
+       absolute:transform(o.matrixWorld),props:{}};
+     const id=nodes.push(c)-1;
+-    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg","guide"])
++    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","travel","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg","guide"])
+       if(k in o.userData)c.props[k]=o.userData[k];
+     if(o.name==="jet pipe" || (parent>=0 && nodes[parent].props.exhaustAssembly))
+       c.props.exhaustAssembly=true;
+diff --git a/tools/modeler/livery.ts b/tools/modeler/livery.ts
+index b74833bd..e5c860ed 100644
+--- a/tools/modeler/livery.ts
++++ b/tools/modeler/livery.ts
+@@ -341,7 +341,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
+   const mig=id==="MiG-29A", shark=id==="F-20";
+   const wonsan=mig&&slot===1;
+   const main=type==="body", fin=type==="fin";
+-  const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
++  const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : fin&&shark?2048:1024;
+   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
+   const c=canvas(w,h);
+   prime(c);
+@@ -416,7 +416,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
+     const laps:Partial<Record<ExteriorId,number[]>>={
+       "J-7G":[-6.65,-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35,5.365],
+       "F-5A":[-7.734,-6.57,-5.367,-4.185,-1.82,2.68,5.318,5.579],
+-      "F-20":[-8.18,-6.43,-4.784,-2.27,.05,2.24,3.413,4.99,5.318]
++      "F-20":[-8.18,-6.43,-4.784,-2.27,.05,2.24,3.413,4.281,5.335]
+     };
+     const stations=laps[id];
+     if(stations){
+@@ -571,26 +571,29 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
+     c.restore();
+     c.save();c.translate(.813*w,.46*h);c.scale(.59,.52);
+     c.rotate(-Math.PI*.5);mark(c,0,0,113,palette[4]);c.restore();
++  } else if (type==="fin"&&shark) {
++    // Both sides of the F-20 fin carry the type name ahead of the rudder.
++    // Metres above the datum run along x, metres ahead of the chart's centre
++    // line run from the middle outwards. The letters lean the way they read.
++    for(const s of [-1,1]){
++      c.save();c.translate(1.345/2.55*w,h*(.5-s*1.395/6.7));c.rotate(-Math.PI*.5);c.scale(.815,-1);
++      c.transform(1,0,-.25,1,0,0);
++      c.lineJoin="round";lettering(c,"F-20",0,0,204,"#e5eaea","#e5eaea");c.restore();
++    }
++    seam(c,0,h*.36,w*.62,h*.29,true);seam(c,0,h*.64,w*.62,h*.71,true);
+   } else if (type==="fin") {
+     // A swept identification band and original unit insignia.
+     c.fillStyle=palette[5];c.fillRect(.94*w,0,.06*w,h);
+-    if(!shark) {
+-      c.fillStyle=palette[4];c.fillRect(.88*w,0,.034*w,h);
+-      c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
+-    }
++    c.fillStyle=palette[4];c.fillRect(.88*w,0,.034*w,h);
++    c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
+     c.save();c.translate(.672*w,.5*h);c.rotate(-Math.PI*.5);
+-    c.scale(.78,-1);if(!shark&&id!=="F-15C"&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
++    c.scale(.78,-1);if(id!=="F-15C"&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
+     const airliner=!!marks?.liner;
+     c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
+-    const ink=shark?"#e5eaea":palette[5];
+-    if(shark)c.transform(1,0,-.18,1.,0,-16);
+-    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":marks?.fin??"085",0,0,shark?151:88,ink);
+-    if(shark){
+-      c.fillStyle="#3f474b";c.fillRect(-47,-239,73,27);
+-      c.fillStyle="#ae3332";c.fillRect(-42,-235,63,19);
+-    }
++    const ink=palette[5];
++    lettering(c,mig?"217":id==="F-5A"?"015":marks?.fin??"085",0,0,88,ink);
+     const sub=id==="F-5A"?"F-5A":marks?.sub??"AC   /   07";
+-    if(!shark&&sub)lettering(c,sub,0,68,28,ink);c.restore();
++    if(sub)lettering(c,sub,0,68,28,ink);c.restore();
+     seam(c,0,h*.24,w*.7,h*.24,true);
+   } else if(type==="wing" || type==="tail") {
+     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
+@@ -634,7 +637,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
+         c.closePath();c.fill();c.restore();
+       }
+     }
+-    for (let i=0;i<12;++i){
++    if(!shark)for (let i=0;i<12;++i){
+       c.fillStyle="#202a35b4";c.fillRect(w*.56+i*10,h*.28,5,h*.09);
+       c.fillRect(w*.56+i*10,h*.63,5,h*.09);
+     }
+diff --git a/tools/modeler/mechanics.ts b/tools/modeler/mechanics.ts
+index 604ed9c9..8e41c03f 100644
+--- a/tools/modeler/mechanics.ts
++++ b/tools/modeler/mechanics.ts
+@@ -332,6 +332,7 @@ export function jetPipe(parent:Parent,p:Paints,side:number,pos:V):Animate {
+     const liner=group(base,"nozzle liner");
+     rod(liner,p.cavity,[0,0,-depth*.19],[0,0,hinge],r*.89,r*.842,72,true);
+     outside.userData.extension=depth;
++    if(form.shroud.travel)outside.userData.travel=form.shroud.travel;
+     shroud(base,outside,form,tones(),p.darkMetal,p.cavity);
+   }else{
+     if(p.id==="J-7G"||p.id==="J-12"){
+@@ -389,6 +390,11 @@ export function jetPipe(parent:Parent,p:Paints,side:number,pos:V):Animate {
+     }
+   }
+   const plume=group(base,"plume",[0,0,depth*.84]);
++  // Petals with a measured stroke carry the jet boundary on their lip.
++  if(form.shroud?.travel){
++    plume.userData.motion={exit_m:depth};
++    plume.userData.travel=form.shroud.travel;
++  }
+   // Axial optical depth, shock cells and turbulent edges. A soft profile
+   // prevents the afterburner from appearing as an opaque triangular mesh.
+   const exhaust = new T.ShaderMaterial({
+diff --git a/tools/modeler/nozzle.ts b/tools/modeler/nozzle.ts
+index c1bd7653..4a34960e 100644
+--- a/tools/modeler/nozzle.ts
++++ b/tools/modeler/nozzle.ts
+@@ -10,6 +10,8 @@ export interface Shroud {
+   overlap:number; // share of the travel covered by the outer petals
+   throat:number;  // narrowest inner radius, share of the pipe radius
+   spokes:number;  // radial gutters of the flame holder
++  travel?:[number,number]; // share of the lip radius added when shut and when fully open
++  clean?:boolean; // unsooted plates that end in one even lip
+   // Fixed metal rings ahead of the petals, as distances from the hinge plane.
+   bands?:{from:number;to:number;start:number;end:number;tone:Tone}[];
+ }
+@@ -19,7 +21,11 @@ export type Tone="burnt"|"straw"|"slate"|"bright";
+ const hinge=.18;
+ const plain=(radius:number,depth:number,petals=18):Nozzle=>({radius,depth,petals});
+ const forms:Record<string,Nozzle>={
+-  "F-15C":plain(.594,1.067,15),"F-20":plain(.446,.709),"F-5A":plain(.287,.618),
++  "F-15C":plain(.594,1.067,15),"F-5A":plain(.287,.618),
++  // F404 of 82-0062 and 82-0064. Nearly parallel with full reheat, and down
++  // to six tenths of the hinge radius in cruise.
++  "F-20":{radius:.462,depth:.737,petals:12,
++    shroud:{exit:.92,overlap:.975,throat:.62,spokes:12,travel:[-.35,.0],clean:true}},
+   // Polish 105 in side view and N29UB from astern: sixteen broad petals over
+   // a longer inner set, one metre from the last ring to the lip.
+   "MiG-29A":{radius:.506,depth:1.224,petals:16,
+@@ -43,7 +49,7 @@ export function shroud(fixed:T.Object3D,moving:T.Object3D,form:Nozzle,
+   const {radius:r,depth,petals,shroud:s}=form;
+   if(!s)return;
+   const seat=hinge*depth;
+-  const rings=casing();
++  const rings=casing(),plates=s.clean?rings:metal;
+   for(const b of s.bands??[])
+     rod(fixed,rings[b.tone],[0,0,seat-b.from],[0,0,seat-b.to],b.start,b.end,72,true);
+   const at=(a:number,rad:number,f:number):V=>[Math.cos(a)*rad,Math.sin(a)*rad,lerp(seat,depth,f)];
+@@ -66,7 +72,7 @@ export function shroud(fixed:T.Object3D,moving:T.Object3D,form:Nozzle,
+         }
+       }
+     }
+-    mesh(moving,surface(pts,uv,idx),metal[tone]);
++    mesh(moving,surface(pts,uv,idx),plates[tone]);
+   }
+   for(let j=0;j<petals;j++){
+     const a=j*step;
+@@ -82,10 +88,10 @@ export function shroud(fixed:T.Object3D,moving:T.Object3D,form:Nozzle,
+   // Inner petals project past the plates with a serrated lip.
+   const leaves=petals*2,arc=tau/leaves;
+   for(let j=0;j<leaves;j++){
+-    const a=j*arc,reach=j%2?.985:1.,q=outer(1.)-(j%2?.019:.013);
++    const a=j*arc,odd=j%2&&!s.clean,reach=odd?.985:1.,q=outer(1.)-(odd?.019:.013);
+     const front=outer(.62)-.026;
+-    const plate:[V,V,V,V]=[at(a-.02*arc,front,.62),at(a+1.04*arc,front,.62),at(a+.97*arc,q,reach),at(a+.05*arc,q,reach)];
+-    quad(moving,j%2?metal.straw:metal.burnt,plate);
++    const plate:[V,V,V,V]=[at(a-.02*arc,front,.62),at(a+1.04*arc,front,.62),at(a+(s.clean?1.02:.97)*arc,q,reach),at(a+(s.clean?-.02:.05)*arc,q,reach)];
++    quad(moving,j%2?plates.straw:plates.burnt,plate);
+   }
+   // Converging and diverging walls, seen from astern.
+   const inside=(f:number)=>r*(f<.42?lerp(.842,s.throat,Math.sin(f/.42*Math.PI*.5)):
+diff --git a/tools/modeler/sections.ts b/tools/modeler/sections.ts
+index 8724ac93..45226bd3 100644
+--- a/tools/modeler/sections.ts
++++ b/tools/modeler/sections.ts
+@@ -24,9 +24,9 @@ export const hull:Record<AircraftId,Station[]>={
+     [-3.131,.582,-.601,.39,0,.732],[-2.6,.576,-.594,.403,0,.757],
+     [-2.271,.56,-.579,.408,0,.81],[-2.06,.548,-.565,.422,0,.91],
+     [-1.58,.556,-.578,.472],[-.8,.61,-.593,.491],[.05,.71,-.613,.468,0,.865],
+-    [1.144,.785,-.628,.504,0,.836],[2.24,.737,-.598,.572,0,.875],
+-    [3.12,.673,-.579,.625],[3.413,.633,-.558,.638],[4.281,.561,-.517,.623],
+-    [4.99,.533,-.446,.584],[5.318,.502,-.339,.546],
++    [1.144,.8,-.628,.504,0,.8],[2.24,.785,-.598,.572,0,.82],
++    [3.12,.688,-.579,.625,0,.95],[3.413,.633,-.558,.638],[4.281,.561,-.517,.623],
++    [4.81,.531,-.466,.592],[5.13,.497,-.402,.58],[5.335,.47,-.364,.576],
+   ],
+   "MiG-29A":fulcrum.barrel as Station[],
+ };
+-- 
+2.56.1
+

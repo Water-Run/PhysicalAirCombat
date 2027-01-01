@@ -1,0 +1,56 @@
+diff --git a/include/aircombat/hull.hpp b/include/aircombat/hull.hpp
+index 41c232d6..1b0766ed 100644
+--- a/include/aircombat/hull.hpp
++++ b/include/aircombat/hull.hpp
+@@ -16,7 +16,7 @@ struct HullDesign {
+     double front=0.,rear=0.;              // frames that carry the wing
+     double tail=0.,fin=0.,fin_arm=0.;     // stations of the tail loads, height of the fin load
+     double fin_base=0.;                   // the two fin spars stand this far either side of it
+-    double gear=0.;                       // main leg station
++    double gear=0.,stroke=.42;            // main leg station and piston travel
+     double wing_kg=0.;                    // hung on the wing frames, no load for the hull
+     double takeoff_kg=0.,landing_kg=0.;
+     double limit_g=2.5,speed_mps=130.;    // manoeuvring speed
+diff --git a/src/hull_loads.cpp b/src/hull_loads.cpp
+index 09b0a421..eea72117 100644
+--- a/src/hull_loads.cpp
++++ b/src/hull_loads.cpp
+@@ -424,8 +424,8 @@ HullDesign Structure::hull_design()const{
+     d.rear=rib.leading+(box.back>0.?box.back:.65)*rib.chord();
+     d.tail=parts_[StabL].active && !spec_.canard?parts_[StabL].center.z:d.rear;
+     d.takeoff_kg=takeoff_mass(spec_);
+-    // Landing masses of the tabulated airliners stand 6% above zero fuel.
+-    d.landing_kg=spec_.zero_fuel_kg>0.?1.06*spec_.zero_fuel_kg:empty+.35*spec_.fuel_capacity_kg;
++    d.landing_kg=landing_mass(spec_);
++    d.stroke=strut_stroke(spec_,1);
+     d.gear=spec_.main_x_m;
+     d.limit_g=spec_.limit_g;d.speed_mps=spec_.reference_speed;
+     d.pressure_pa=spec_.cabin_pa;
+diff --git a/src/hull_shell.cpp b/src/hull_shell.cpp
+index 566b0277..9c950754 100644
+--- a/src/hull_shell.cpp
++++ b/src/hull_shell.cpp
+@@ -133,10 +133,8 @@ HullShell size_hull(const HullDesign& d,const std::array<SectionMaterial,3>& met
+         }
+     }
+     // 25.473 lands at 10 ft/s, 25.723(b) must absorb 12 ft/s without failure.
+-    // Leg stroke by weight, fitted to the eight strokes of table 8.
+-    const double stroke=.42*std::pow(d.landing_kg/70000.,.2);
+     for(const auto [sink,factor]:{std::pair{3.048,ultimate},std::pair{3.658,1.}}){
+-        const double legs=d.landing_kg*sink*sink/(2.*.8*stroke);
++        const double legs=d.landing_kg*sink*sink/(2.*.8*d.stroke);
+         envelope(solve({{d.gear,legs}},gravity*d.landing_kg),factor);
+     }
+     // Front and rear spar of the fin. Nothing aft of a spar feels its load.
+diff --git a/tests/hull_sizing.cpp b/tests/hull_sizing.cpp
+index 8619c5be..bc8cee09 100644
+--- a/tests/hull_sizing.cpp
++++ b/tests/hull_sizing.cpp
+@@ -94,6 +94,7 @@ int main(int argc,char** argv){
+             d.gear=leg;d.rear=leg-.6;d.front=d.rear-.13*length;
+             d.tail=.95*length;d.fin=.92*length;d.fin_arm=1.7*r;
+             d.takeoff_kg=t.takeoff*lb;d.landing_kg=.9*d.takeoff_kg;
++            d.stroke=.42*std::pow(d.landing_kg/70000.,.2);
+             d.limit_g=2.5;d.speed_mps=130.;d.pressure_pa=t.ultimate_psi/1.5*psi;
+             d.fin_force_n=.17*2.5*gravity*d.takeoff_kg; // fin of 17% of the wing area
+             const auto shell=size_hull(d,{metal,metal,metal});

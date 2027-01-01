@@ -1,0 +1,250 @@
+From 9436d8e2163db63fa3e39935f1ba86f5bbb6171a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 13:08:52 +0700
+Subject: [PATCH] =?UTF-8?q?=E6=9C=AA=E9=AA=8C=E8=AF=81=EF=BC=9A=E6=96=B9?=
+ =?UTF-8?q?=E5=90=91=E8=88=B5=E9=93=B0=E7=BA=BF=E4=B8=8A=E4=B8=8B=E7=AB=AF?=
+ =?UTF-8?q?=E5=88=86=E5=88=AB=E5=8F=96=E5=BC=A6=E6=AF=94=EF=BC=8C=E6=98=BE?=
+ =?UTF-8?q?=E7=A4=BA=E3=80=81=E6=8E=A5=E8=A7=A6=E5=92=8C=E5=8F=97=E6=8D=9F?=
+ =?UTF-8?q?=E5=89=96=E9=9D=A2=E5=85=B1=E7=94=A8=E4=B8=80=E4=B8=AA=E6=9D=A5?=
+ =?UTF-8?q?=E6=BA=90=EF=BC=88U1096=E3=80=81U1098=E3=80=81U1156=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+shell.hpp 末尾加可选的上端弦比，铰线统一由 shaft() 按上下轴承插值，
+没填的机型返回原值。F-20 取 .7552/.7407，米格-29A 取 .7784/.7133。
+shells.inc 只有这两型各变一行。
+
+已做：TypeScript 检查，本机和另一台机器都编译通过。
+缺：合并 424149d5 后的完整 CTest（含 surface_hinges、damage、breakup），
+F-20 与米格-29A 重烘、活动件扫描、crossing、shell_audit、guard，
+其他机型烘焙逐字节比对，F-20 舵面站位受力比和米格 1.9 m 弯矩重算，
+验收记录更新。补齐前不要合入 main。
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ data/shells/F-20.json       |  2 +-
+ data/shells/MiG-29A.json    |  2 +-
+ include/aircombat/shell.hpp | 10 +++++++++-
+ src/aircraft/shells.inc     |  4 ++--
+ src/contact.cpp             |  2 +-
+ tests/structure_test.cpp    |  8 +++++++-
+ tests/surface_hinges.cpp    |  2 +-
+ tools/aircraft.py           | 15 +++++++++++----
+ tools/modeler/aircraft.ts   |  4 ++--
+ tools/modeler/geometry.ts   | 10 ++++++----
+ 10 files changed, 41 insertions(+), 18 deletions(-)
+
+diff --git a/data/shells/F-20.json b/data/shells/F-20.json
+index 7c4a606a..315bdaf1 100644
+--- a/data/shells/F-20.json
++++ b/data/shells/F-20.json
+@@ -10,5 +10,5 @@
+     [0.36,1.62,4.872,0,0.190],[0.865,2.209,4.758,0,0.146],
+     [1.484,2.733,4.615,0,0.104],[2.55,3.637,4.368,0,0.067]
+   ],
+-  "rudder": [0.7552,0.865,1.63]
++  "rudder": [0.7552,0.865,1.63,0.7407]
+ }
+diff --git a/data/shells/MiG-29A.json b/data/shells/MiG-29A.json
+index 92231b65..c21eb91d 100644
+--- a/data/shells/MiG-29A.json
++++ b/data/shells/MiG-29A.json
+@@ -36,7 +36,7 @@
+     [2.244,4.105,5.188,1.858,0.085],[2.478,4.362,5.188,1.883,0.064],
+     [2.667,4.583,4.768,1.903,0.041],[2.718,4.632,4.676,1.908,0.023]
+   ],
+-  "rudder":[0.75,0.55,1.77],
++  "rudder":[0.7784,0.55,1.77,0.7133],
+   "tailplane":[
+     [1.886,3.384,5.595,-0.066,0.124],[1.979,3.486,5.642,-0.071,0.119],
+     [2.391,3.966,5.874,-0.093,0.103],[3.318,5.044,6.383,-0.145,0.078],
+diff --git a/include/aircombat/shell.hpp b/include/aircombat/shell.hpp
+index b98bea76..adf68b63 100644
+--- a/include/aircombat/shell.hpp
++++ b/include/aircombat/shell.hpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ #pragma once
+ #include <aircombat/structure.hpp>
++#include <cmath>
+ #include <span>
+ 
+ namespace aircombat {
+@@ -32,13 +33,20 @@ struct ShellProfile {
+     // A split rudder leaves the horizontal stabilizer free to pass through.
+     std::array<double,2> rudder_gap{};
+     Vec trim_pivot{}; // incidence bearing on the airframe, separate from tail_pin
++    // Chord fraction of the hinge at the upper bearing. Zero repeats the
++    // lower one, which leaves a shaft raked with the taper of the fin.
++    double rudder_head{};
+     explicit operator bool()const{return !rows.empty();}
+     static ShellProfile lookup(const Airframe& spec,int id);
+     void bounds(Vec& center,Vec& half)const;
+     // Chord fraction of the fixed fin at a station. The rudder behind it
+     // reacts through its bearings and is no part of the bending box.
+     double hinge(double station)const{
+-        return axis==Upright && rudder.x>0. && station>rudder.y && station<rudder.z?rudder.x:1.;
++        return axis==Upright && rudder.x>0. && station>rudder.y && station<rudder.z?shaft(station):1.;
++    }
++    // The hinge line itself, both bearings included.
++    double shaft(double station)const{
++        return rudder_head>0.?std::lerp(rudder.x,rudder_head,(station-rudder.y)/(rudder.z-rudder.y)):rudder.x;
+     }
+     Vec point(const Section& row,double u,double v)const;
+ };
+diff --git a/src/aircraft/shells.inc b/src/aircraft/shells.inc
+index b8d2cfde..2eac9b09 100644
+--- a/src/aircraft/shells.inc
++++ b/src/aircraft/shells.inc
+@@ -486,7 +486,7 @@
+         };
+         switch(id){
+         case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{0.715, -0.452, 4.001},0};
+-        case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.7552, 0.865, 1.63}};
++        case FinL:{ ShellProfile result{fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.7552, 0.865, 1.63}};result.rudder_head=0.7407;return result; }
+         default:break;
+         }
+     }
+@@ -1198,7 +1198,7 @@
+         case Tail:return {aft};
+         case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{1.895, -0.066, 4.584},-0.055};
+         case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};
+-        case FinL:case FinR:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.75, 0.55, 1.77}};
++        case FinL:case FinR:{ ShellProfile result{fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.7784, 0.55, 1.77}};result.rudder_head=0.7133;return result; }
+         default:break;
+         }
+     }
+diff --git a/src/contact.cpp b/src/contact.cpp
+index 0a9fdb91..e354919e 100644
+--- a/src/contact.cpp
++++ b/src/contact.cpp
+@@ -115,7 +115,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
+         const auto bearing=[&](double y){
+             auto it=std::find_if(rows.begin(),rows.end(),[&](const auto& r){return r.station>=y;});
+             const auto& r=it==rows.end()?rows.back():*it;
+-            return Vec{shell.side*r.shift,y,std::lerp(r.low,r.high,shell.rudder.x)};
++            return Vec{shell.side*r.shift,y,std::lerp(r.low,r.high,shell.shaft(y))};
+         };
+         pin=bearing(shell.rudder.y);
+         axis=(bearing(shell.rudder.z)-pin).normalized();
+diff --git a/tests/structure_test.cpp b/tests/structure_test.cpp
+index fa4937ca..0e7e3bed 100644
+--- a/tests/structure_test.cpp
++++ b/tests/structure_test.cpp
+@@ -359,7 +359,13 @@ void tapered_plate(){
+ void rudder_cutout(){
+     const auto& spec=airframe("F-20");
+     const auto shell=ShellProfile::lookup(spec,FinL);
+-    test(shell.rudder.x>0. && shell.hinge(.5*(shell.rudder.y+shell.rudder.z))==shell.rudder.x &&
++    const auto middle=[](const ShellProfile& fin){return fin.hinge(.5*(fin.rudder.y+fin.rudder.z));};
++    // The upper bearing sits at its own share of the chord. A model that
++    // gives only one share keeps it over the whole height of the rudder.
++    const auto plain=ShellProfile::lookup(airframe("F-15C"),FinL);
++    test(plain.rudder_head==0. && middle(plain)==plain.rudder.x &&
++         std::abs(middle(shell)-.5*(shell.rudder.x+shell.rudder_head))<1.e-12,"hinge line left its bearings");
++    test(shell.rudder.x>0. &&
+          shell.hinge(shell.rudder.z+.01)==1. && shell.hinge(shell.rudder.y-.01)==1. &&
+          ShellProfile::lookup(spec,StabL).hinge(1.)==1.,"fixed chord ignores the hinge");
+     double ratio[2]{};
+diff --git a/tests/surface_hinges.cpp b/tests/surface_hinges.cpp
+index 2a7276fc..1124c07c 100644
+--- a/tests/surface_hinges.cpp
++++ b/tests/surface_hinges.cpp
+@@ -28,7 +28,7 @@ void check_skin(const Structure& structure,const std::vector<SkinCell>& rest,
+     const auto& servo=structure.wing_state(id==StabR || id==FinR);
+     auto point=[&](double y){
+         for(const auto& row:shell.rows)if(row.station==y)
+-            return Vec{row.shift*shell.side,y,std::lerp(row.low,row.high,shell.rudder.x)};
++            return Vec{row.shift*shell.side,y,std::lerp(row.low,row.high,shell.shaft(y))};
+         throw std::runtime_error("missing rudder bearing station");
+     };
+     const auto pin=fin?point(shell.rudder.y):Vec{shell.tail_pin.x*shell.side,shell.tail_pin.y,shell.tail_pin.z};
+diff --git a/tools/aircraft.py b/tools/aircraft.py
+index bd07ff15..626ab503 100644
+--- a/tools/aircraft.py
++++ b/tools/aircraft.py
+@@ -361,7 +361,13 @@ def exterior_sections(profiles):
+         # Put cell boundaries at the bearings. Without these the last
+         # moving rib twists back into a neighbouring fixed fin section.
+         fin_rows=list(shell["fin"])
+-        hinge=shell.get("rudder",[.74,2.55,9.18])
++        # Chord fraction, lower and upper bearing. An optional fourth value
++        # gives the fraction at the upper bearing when the shaft is not
++        # raked along one constant share of the chord.
++        hinge,head=shell.get("rudder",[.74,2.55,9.18]),0.
++        if len(hinge)==4:
++            hinge,head=hinge[:3],hinge[3]
++            assert 0.<head<1. and head!=hinge[0]
+         gap=[]
+         if "rudderClearance" in shell:
+             mount=next(row for row in shell["tailplane"] if row[0]==fin_rows[0][3])
+@@ -462,9 +468,10 @@ def exterior_sections(profiles):
+             out.append("        case RootL:case RootR:return {gear_pod,Body,{(id==RootL?-1.:1.)*spec.main_y_m,0.,0.}};")
+         sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
+         profile="{fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}}"
+-        if gap:
+-            out.append("        "+sides+"{ ShellProfile result"+profile+";result.rudder_gap={"+
+-                       ", ".join(val(x) for x in gap)+"};return result; }")
++        extra=""
++        if gap:extra+="result.rudder_gap={"+", ".join(val(x) for x in gap)+"};"
++        if head:extra+="result.rudder_head="+val(head)+";"
++        if extra:out.append("        "+sides+"{ ShellProfile result"+profile+";"+extra+"return result; }")
+         else:out.append("        "+sides+"return "+profile+";")
+         if "tip" in arrays:
+             out.append("        case WingL:case WingR:return {tip,Upright,{},id==WingL?-1.:1.};")
+diff --git a/tools/modeler/aircraft.ts b/tools/modeler/aircraft.ts
+index f6db256f..228b17b1 100644
+--- a/tools/modeler/aircraft.ts
++++ b/tools/modeler/aircraft.ts
+@@ -664,7 +664,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+     [1.231,3.269,5.228,0,.129],[2.49,4.111,4.832,0,.076],
+   ];
+   const max=ribs.at(-1)![0];
+-  const [split,lower,upper]=tail?.rudder??[.752,ribs[0][0],max-.08];
++  const [split,lower,upper,head=split]=tail?.rudder??[.752,ribs[0][0],max-.08];
+   let outline=ribs;
+   if(!mig && p.id==="F-20"){
+     // The slab-sided fairing under the fin of 82-0062, 82-0063 and 82-0064.
+@@ -748,7 +748,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
+     }
+   }
+   const mat=p.fins[side>0 ? 1:0];
+-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,
++  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,[split,head],lower,upper,
+     p.id==="F-20"?finChart:undefined,outline);
+   const axis=new T.Vector3(...rudder.userData.axis);
+   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
+diff --git a/tools/modeler/geometry.ts b/tools/modeler/geometry.ts
+index 7eb4f275..3ac16b03 100644
+--- a/tools/modeler/geometry.ts
++++ b/tools/modeler/geometry.ts
+@@ -289,10 +289,11 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
+   return mesh(p,surface(pos,uv,idx),m);
+ }
+ /** A constant chord fraction describes a curved line on a tapered fin.
+- * Each station is cut against one straight shaft instead. Keep the cap,
++ * Each station is cut against one straight shaft instead. Two fractions
++ * place its lower and upper bearing separately. Keep the cap,
+  * antennas and dorsal fillet on the fixed side of the joint. */
+ export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[],side:number,
+-                               fraction:number,bottom:number,top:number,uvRange?:[number,number],
++                               fraction:number|[number,number],bottom:number,top:number,uvRange?:[number,number],
+                                outline:Rib[]=rows) {
+   // The shaft always follows the structural rows. An outline may add a
+   // root fillet ahead of them without moving the hinge.
+@@ -303,8 +304,9 @@ export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[
+     return a.map((v,j)=>lerp(v,b[j],(height-a[0])/(b[0]-a[0]))) as Rib;
+   };
+   const at=(height:number)=>cut(rows,height);
+-  const pivot=(r:Rib):V=>[side*r[3],r[0],lerp(r[1],r[2],fraction)];
+-  const a=at(bottom),b=at(top),start=pivot(a),end=pivot(b);
++  const [low,high]=typeof fraction==="number"?[fraction,fraction]:fraction;
++  const pivot=(r:Rib,f:number):V=>[side*r[3],r[0],lerp(r[1],r[2],f)];
++  const a=at(bottom),b=at(top),start=pivot(a,low),end=pivot(b,high);
+   const axis:[V,V]=[start,end];
+   const uvScale=rows.at(-1)![0];
+   const uvMid=uvRange?.[0]??(uvScale>5?(rows[0][1]+rows[0][2])*.5:undefined);
+-- 
+2.56.1
+
