@@ -195,6 +195,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
     draft.erase("peerPhase")
     if draft.get("sandbox",0)==2:
         draft.testGun=int(draft.get("testGun",0))
+        draft.testRoundKind=clampi(int(draft.get("testRoundKind",0)),0,STORES.ROUNDS.size()-1)
         draft.testGunAir=bool(draft.get("testGunAir",false))
         draft.testRoundCount=int(draft.get("testRoundCount",1))
         draft.testRoundDensity=draft.get("testRoundDensity",4.)
@@ -233,7 +234,7 @@ func _launch_scene()->void:
 func snapshot()->Dictionary:
     var id:int=draft.trialPreset
     var values:={}
-    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer","testGun","testGunAir","testRoundCount","testRoundDensity",
+    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer","testGun","testRoundKind","testGunAir","testRoundCount","testRoundDensity",
             "airStart","hour","day","weatherSeed","seed","environmentRate"]+ENVIRONMENT.OBSERVATIONS:
         if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
@@ -263,6 +264,10 @@ func configure(args:Dictionary)->Dictionary:
             changes[key]=int(v)
         elif key in ["aircraft","testPeer"]:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
+        elif key=="testRoundKind":
+            if int(PRESETS[i][1])!=2 or not (v is int or v is float) or not is_finite(v) or v<0 or v>=STORES.ROUNDS.size() or int(v)!=v:
+                return {"ok":false,"error":C.UI.text("请选择有效弹种")}
+            changes[key]=int(v)
         elif key=="testGunAir":
             if int(PRESETS[i][1])!=2 or not v is bool:return {"ok":false,"error":"空气作用仅适用于机炮试验"}
         elif key in ["testGear","testCold","testRunIn"]:
@@ -333,7 +338,7 @@ func _apply(i:int)->void:
         draft.erase("beforeTestFuel")
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
-            "testWeapon","testAzimuth","testElevation","testContact","testRange","testGun","testGunAir","testRoundCount","testRoundDensity"]:draft.erase(key)
+            "testWeapon","testAzimuth","testElevation","testContact","testRange","testGun","testRoundKind","testGunAir","testRoundCount","testRoundDensity"]:draft.erase(key)
     if draft.testPair:
         draft.testPeer=flags.get("peer",draft.aircraft)
         draft.testPeerSpeed=draft.testRelative
@@ -359,6 +364,7 @@ func _apply(i:int)->void:
         draft.testRange=1.5*(13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.)
         if draft.sandbox==2:
             draft.testGun=0
+            draft.testRoundKind=0
             draft.testGunAir=true
             draft.testRoundCount=1
             draft.testRoundDensity=4.
@@ -418,6 +424,12 @@ func _value(key:String,v:Variant)->void:
         draft[phase_key]=0
         if phase_pickers.has(phase_key):phase_pickers[phase_key].select(0)
     _refresh()
+
+func _gun_speed()->void:
+    var value:=float(guns[int(draft.testGun)].get("speedMps",0.))
+    if value<=0.:return
+    _value("testRelative",value)
+    _sync_speeds()
 
 func _speed_id(key:String)->String:
     return draft.testPeer if key=="testPeerSpeed" else draft.aircraft
@@ -792,7 +804,7 @@ func _build()->void:
             var field:=C.field(settings,names,int(draft.get("testGun",0)),0.,y+23.,half,38.,
                 func(i):_value("testGun",i))
             field.name="TrialGun"
-            field.tooltip_text="与受试飞机独立。质量按口径拟合，相对速度由右侧数值指定。"
+            field.tooltip_text=C.UI.text("更换机炮保留相对速度，可另选炮口初速。")
             for k in guns.size():
                 field.set_item_metadata(k,int(guns[k].id))
                 field.set_item_tooltip(k,"%s   %.0f g（模拟）"%[names[k],guns[k].massKg*1000.])
@@ -803,6 +815,15 @@ func _build()->void:
         _speed_number("testRelative",right,y,half,1.)
         y+=row+store_h
         if draft.sandbox==2:
+            C.label(settings,"模拟弹种",0.,y,half,22.,15,C.PALE)
+            var kind:=C.field(settings,STORES.ROUNDS,int(draft.testRoundKind),0.,y+23.,half,38.,
+                func(i):_value("testRoundKind",i))
+            kind.name="TrialRoundKind"
+            C.label(settings,"炮口初速",right,y,half,22.,15,C.MUTED)
+            var use:=C.button(settings,"",right,y+23.,half,38.,_gun_speed,"secondary","",15)
+            use.name="UseMuzzleSpeed"
+            use.tooltip_text=C.UI.text("将炮口初速代入相对速度。试验不叠加发射机速度。")
+            y+=row
             _number("弹丸数  /  枚","testRoundCount",0.,y,half,1.,64.,1.)
             _number("分布密度  /  枚/m²","testRoundDensity",right,y,half,.1,100.,.1)
             y+=row
@@ -955,7 +976,19 @@ func _refresh()->void:
     elif draft.sandbox==2:
         var index:=int(draft.get("testGun",0))
         var model:String=guns[index].name if index>0 and index<guns.size() else "通用 20 mm"
-        title="%s   %d 枚　%.1f 枚/m²"%[model,draft.testRoundCount,draft.testRoundDensity]
+        var kind:=int(draft.get("testRoundKind",0))
+        if index>=0 and index<guns.size():
+            var preset:=int(guns[index].get("roundKind",1))
+            if not kind:kind=preset
+            var options:=settings.get_node("TrialRoundKind") as OptionButton
+            options.set_item_text(0,STORES.round_name(0)+" · "+STORES.round_name(preset))
+            C.fit_choice(options,16)
+            options.tooltip_text=C.UI.text("只有弹体破裂才释放破片。燃烧型把部分能量用于加热破口。")
+            var use:=settings.get_node("UseMuzzleSpeed") as Button
+            var mps:=float(guns[index].get("speedMps",0.))
+            use.disabled=mps<=0.
+            use.text=C.UI.text("代入")+"  "+SPD.format_speed(mps,draft.aircraft)
+        title="%s · %s   %d 枚　%.1f 枚/m²"%[model,STORES.round_name(kind),draft.testRoundCount,draft.testRoundDensity]
     elif draft.sandbox>2 and issue.is_empty():
         var entry:Dictionary=stores.entries[int(draft.testWeapon)]
         title="%s · %s · %s"%[DESIGN.store_title(draft.testWeapon),entry.family,

@@ -969,7 +969,7 @@ func _normalize(config:Dictionary,recorded:=false)->Dictionary:
         else:result.aiLiveries=paints
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testGun","testRoundCount","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testGun","testRoundKind","testRoundCount","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 

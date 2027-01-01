@@ -10,6 +10,11 @@ const KINDS:={FRAGMENT:"fragment",ROD:"rod"}
 const LABELS:={"fragment":"破片式","rod":"杆式","unknown":"分类待核"}
 var entries:Dictionary={}
 var guns:Dictionary={}
+const UI=preload("res://ui_language.gd")
+const ROUNDS:=["随炮型","实心对照","破片","破片燃烧"]
+
+static func round_name(kind:int)->String:
+    return UI.text(ROUNDS[kind]) if kind>=0 and kind<ROUNDS.size() else ""
 
 static func _id(value:Variant)->int:
     if not (value is int or value is float) or not is_finite(value):return -1
@@ -35,7 +40,8 @@ func install(rows:Variant,cannon_types:Array=[])->void:
     guns.clear()
     for item in cannon_types:
         if item is Dictionary and item.get("name") is String and item.get("id",-1)==guns.size():
-            guns[guns.size()]={"gun":int(item.id),"name":item.name,"massKg":item.massKg}
+            guns[guns.size()]={"gun":int(item.id),"name":item.name,"massKg":item.massKg,
+                "roundKind":int(item.get("roundKind",1))}
     if not rows is Array:return
     var seen:={}
     for item in rows:
@@ -86,7 +92,10 @@ func matches(config:Dictionary)->bool:
 
 func snapshot(config:Dictionary)->Dictionary:
     if int(config.get("sandbox",0))==2:
-        return guns.get(int(config.get("testGun",0)),{}).duplicate()
+        var gun:Dictionary=guns.get(int(config.get("testGun",0)),{}).duplicate()
+        var kind:=int(config.get("testRoundKind",0))
+        if not gun.is_empty() and kind>0 and kind<ROUNDS.size():gun.roundKind=kind
+        return gun
     if not matches(config):return {}
     var row:Dictionary=entries[int(config.testWeapon)].duplicate()
     row.erase("default")
@@ -113,7 +122,11 @@ static func replay_note(header:Dictionary)->String:
         var saved:Variant=header.get("trialGun")
         if not saved is Dictionary or saved.get("gun",-1)!=config.get("testGun",0):return ""
         if not saved.get("name") is String or not (saved.get("massKg") is float or saved.get("massKg") is int):return ""
-        return "%s · 模拟弹丸 %.0f g · %d 枚"%[saved.name,float(saved.massKg)*1000.,int(config.get("testRoundCount",1))]
+        var note:="%s · 模拟弹丸 %.0f g · %d 枚"%[saved.name,float(saved.massKg)*1000.,int(config.get("testRoundCount",1))]
+        var kind:Variant=saved.get("roundKind")
+        if (kind is int or kind is float) and kind>0 and kind<ROUNDS.size() and int(kind)==kind:
+            note+=" · "+round_name(int(kind))
+        return note
     if mode not in [FRAGMENT,ROD,INERT]:return ""
     var code:=_id(config.get("testWeapon"))
     var title:=NAMES.store_title(code) if code>0 else "型号未记录"

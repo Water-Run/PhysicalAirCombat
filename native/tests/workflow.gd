@@ -807,6 +807,23 @@ func _trial(which:int)->void:
             editor._build()
     if not ensure(int(editor.draft.physicsHz)==540,"sandbox clock drift"):return
     if which==3:
+        if "--gsh-qa" in app.arguments:
+            var choice:=editor.settings.get_node("TrialGun") as OptionButton
+            choice.select(16)
+            choice.item_selected.emit(16)
+            var round_kind:=editor.settings.get_node("TrialRoundKind") as OptionButton
+            var previous_speed:float=editor.draft.testRelative
+            for key in [1,2,3,0]:
+                round_kind.select(key)
+                round_kind.item_selected.emit(key)
+                if not ensure(editor.path.roundKind==(3 if key==0 else key) and
+                        editor.draft.testRelative==previous_speed,"round controls changed relative speed"):return
+            editor.settings.get_node("UseMuzzleSpeed").pressed.emit()
+            if not ensure(editor.draft.testRelative==editor.guns[16].speedMps,"gun reference speed"):return
+            await get_tree().process_frame
+            var scroller:=editor.settings.get_parent() as ScrollContainer
+            scroller.scroll_vertical=roundi(choice.position.y)-65
+            await grab("trial-gsh-choice",6)
         var air_toggle:=editor.panel.get_node("TrialAtmosphere") as Button
         if not ensure(air_toggle.button_pressed and editor.path.airDrag and
                       editor.path.samples!=editor.path.baseline,"missing physical path"):return
@@ -942,6 +959,12 @@ func _trial(which:int)->void:
             var received:=preload("res://flight_history.gd").receipt(ev,app.frame)
             if not ensure(not received.is_empty(),"lost contact metadata during replay"):return
             print("RECEIVED ",received.model," ",received.summary," J ",shares)
+            if "--gsh-qa" in app.arguments:
+                if not ensure(ev.gun==16 and ev.roundKind==3 and ev.has("shellJ"),"round metadata missing"):return
+                print("GSH CONTACT ",received.lines)
+                if ev.has("reserveJ"):
+                    if not ensure(ev.exitJ==0. and not ev.has("backJ") and ev.rimJ<=ev.thermalJ,
+                                  "replay duplicated an outgoing round or heat"):return
             ledger=true
         if strike<0 and ev.key in ["impact","scrape","structure","water","collision","bridge","touchdown","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
         if ev.key not in ["part_impact","shedding"]:print("TRIAL ",ev.key," at ",ev.tick+ev.get("fraction",0.)," part ",ev.part)

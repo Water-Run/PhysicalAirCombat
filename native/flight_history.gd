@@ -3,6 +3,7 @@ extends RefCounted
 const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const VIEW=preload("res://inspection.gd")
+const STORES=preload("res://trial_stores.gd")
 const GROUPS:=["运动","操纵","系统"]
 const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
 const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["机内燃油","母线电压","动压"]]
@@ -64,6 +65,8 @@ func record(frame:Dictionary)->void:
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
     if event.key=="direct" and event.actor==event.target:title=C.UI.text("试件受击")
+    if event.key=="direct" and event.has("roundKind"):
+        title+=" · "+STORES.round_name(int(event.roundKind))
     if event.key=="store_strike" and event.has("articleId"):
         var model:=preload("res://designations.gd").store_title(int(event.struckStore))
         var face:=C.UI.text("翼片") if int(event.get("fin",0))>0 else C.UI.text("壳体")
@@ -116,12 +119,21 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         var title:=VIEW.label(int(record.part),model)+"    "+energy(record.workJ)
         if record.has("pathM"):title+="    穿过材料 %.3f m"%float(record.pathM)
         if cut>0.:title+="    新增破口 "+area(cut)
+        if record.get("rimJ",0.)>0.:title+="    "+C.UI.text("破口受热")+" "+energy(record.rimJ)
         lines.append(title)
     if event.has("entryJ") and event.has("kineticJ"):
         var face:=C.UI.text("相对动能")+" "+energy(event.kineticJ)+"    "+C.UI.text("材料吸收")+" "+energy(event.contactWorkJ)
-        if event.get("exitJ",0.)>0.:face+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+        if event.get("shellJ",0.)>0.:face+="    "+C.UI.text("弹体变形")+" "+energy(event.shellJ)
+        if event.has("reserveJ"):face+="    "+C.UI.text("弹体破裂")+"  %.2f ms"%(event.releaseDelay*1000.)
+        elif event.get("exitJ",0.)>0.:face+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
         else:face+="    "+C.UI.text("未穿出")
         lines.append(face)
+        if event.has("reserveJ"):
+            lines.append(C.UI.text("破裂前余能")+" "+energy(event.carryJ)+"    "+C.UI.text("模拟储能")+" "+energy(event.reserveJ))
+            lines.append(C.UI.text("破片做功")+" "+energy(event.burstWorkJ)+"    "+C.UI.text("空气耗散")+" "+energy(event.airJ)
+                +"    "+C.UI.text("逸出")+" "+energy(event.escapedJ)+"    "+C.UI.text("反冲")+" "+energy(event.recoilJ))
+            if event.thermalJ>0.:
+                lines.append(C.UI.text("破口受热")+" "+energy(event.rimJ)+"    "+C.UI.text("未吸收热量")+" "+energy(maxf(0.,event.thermalJ-event.rimJ)))
         if event.get("airLossJ",0.)>0.:
             lines.append(C.UI.text("空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
     var summary:=VIEW.label(int(largest.part),model)
@@ -139,6 +151,7 @@ static func replay_note(event:Dictionary,frame:Dictionary)->String:
         if event.has("spread"):
             var group:String={"continuous":"连续杆","rods":"杆式","annular":"环形破片","focused":"定向破片"}.get(event.spread,"破片")
             note+="    "+group+"做功 "+energy(event.burstWorkJ)
+        if event.get("rimJ",0.)>0.:note+="    "+C.UI.text("破口受热")+" "+energy(event.rimJ)
     var details:=receipt(event,frame)
     return note+("    "+str(details.summary) if not details.is_empty() else "")
 

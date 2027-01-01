@@ -318,9 +318,11 @@ func _run()->void:
     quit(0 if failed==0 else 1)
 
 func _gun_tapes()->void:
-    for g in [0,3,5]:
+    for g in [0,3,5,9,16]:
         var config:={"aircraft":"B737-800","sandbox":2,"testGun":g,"testRoundCount":3,"testRelative":325.,"testRange":60.}
         if g>0:config["testGunAir"]=g==5
+        if g==9:config["testRoundKind"]=2
+        if g==16:config["testRoundKind"]=0
         var saved:=stores.snapshot(config)
         var trace:=TAPE.new()
         if not check(trace.begin(config,"gun-check",false,"user://trial-selector","",480,saved),"gun tape"):continue
@@ -336,4 +338,9 @@ func _gun_tapes()->void:
         check(viewer.rerun_config().get("testGunAir")==config.get("testGunAir") and
               first.objects[0].airDrag==(g==5),"air motion changed on gun rerun")
         check(STORES.replay_note({"config":config})=="","filled absent gun from current catalogue")
+        check(viewer.rerun_config().testRoundKind==first.objects[0].roundKind,"lost ammunition on rerun")
+        check(STORES.replay_note(viewer.header).contains(STORES.round_name(int(first.objects[0].roundKind))),"missing round label")
+        viewer.header.config.erase("testRoundKind")
+        viewer.header.trialGun.erase("roundKind")
+        check(viewer.rerun_config().testRoundKind==1,"legacy input changed projectile")
         viewer.finish()
