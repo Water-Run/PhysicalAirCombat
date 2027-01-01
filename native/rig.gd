@@ -147,6 +147,27 @@ var last_rain:=Color(0.,0.,0.,0.)
 var livery:=0
 var factory_paint:Dictionary[ShaderMaterial,Texture2D]={}
 var internal:Array[Node3D]=[]
+# Each entry is a set of independent, per-instance materials. An outer
+# panel and a centre section can share fuel without sharing a carrier.
+var tank_coats:Array=[[],[],[]]
+var tank_readings:Array=[]
+
+static func bay_tag(label:String)->String:
+    var key:=label.left(5)
+    if key in ["tank1","tank2","tank3"] and label in [key+" bay",key+" bay outer"]:return key
+    return ""
+
+static func fuel_ink(coat:ShaderMaterial,reading:Dictionary,body:bool)->void:
+    # Old tapes and remote aircraft without instrument data stay unpainted.
+    var fill:=float(reading.get("fill",-1.))
+    var plane:Array=reading.get("bodySurface",[]) if body else []
+    coat.set_shader_parameter("fuel_fraction",fill)
+    coat.set_shader_parameter("fuel_plane",Vector4(plane[0],plane[1],plane[2],plane[3]) if plane.size()==4 else Vector4.ZERO)
+
+func _show_fuel()->void:
+    for i in tank_coats.size():
+        var reading:Dictionary=tank_readings[i] if i<tank_readings.size() else {}
+        for entry in tank_coats[i]:fuel_ink(entry[0],reading,entry[1])
 var active_field:=false
 var remote_cuts:Array=[]
 var mode:=0
@@ -386,6 +407,9 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
                 node.set_meta("spar",true)
             coat.set_shader_parameter("reference",Projection(rest))
             var collar:Node3D=node.get_parent()
+            var bay:=bay_tag(str(collar.get_meta("label","")))
+            if not bay.is_empty():
+                tank_coats[int(bay.right(1))-1].append([coat,part in [0,1,2]])
             if collar.get_meta("label","")=="variable nozzle":
                 var origin:Vector3=collar.get_parent().position
                 coat.set_shader_parameter("outlet",Vector4(origin.x,origin.y,origin.z,float(collar.get_meta("extension",.7))))
@@ -535,6 +559,7 @@ func inspect(which:int)->void:
         var target:Shader=transparent_skin if mode==5 else SKIN
         for coat in shell_coats:coat.shader=target
     for m in materials:m.set_shader_parameter("inspection",choice)
+    if choice==5:_show_fuel()
 
 static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
     var plume:=MeshInstance3D.new()
@@ -834,6 +859,8 @@ func _grip(node:Node3D,side:int,controls:Array)->void:
 
 func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     last_pose=p
+    tank_readings=telemetry.get("tanks",[])
+    if mode==5:_show_fuel()
     var age:=clampf(float(p.get("finishAge",0.)),0.,1.)
     if finish_age!=age:
         finish_age=age

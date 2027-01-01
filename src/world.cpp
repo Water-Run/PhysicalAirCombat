@@ -374,6 +374,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                 s.gear_down=mission.test.peer_gear.value_or(mission.test.gear);
                 s.initial_flaps=mission.test.peer_flaps.value_or(mission.test.flaps);
                 s.starting_power=mission.test.peer_power.value_or(mission.test.power);
+                if(mission.test.peer_fuel_kg){
+                    const double kg=*mission.test.peer_fuel_kg;
+                    if(!(kg>=0. && kg<=spec.fuel_capacity_kg) || spec.fuel_capacity_kg<=0.)
+                        throw std::invalid_argument("Trial peer fuel outside usable capacity");
+                    s.fuel=kg/spec.fuel_capacity_kg;
+                }
                 s.tas_mps=peer.speed;
                 s.climb_mps=-peer.sink;
                 s.pitch_deg=peer.pitch;

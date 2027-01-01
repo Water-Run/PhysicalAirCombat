@@ -31,6 +31,10 @@ uniform vec2 flap_track=vec2(1.,0.);
 uniform sampler2D skeleton : filter_nearest,repeat_disable;
 uniform int member=-1;
 uniform int inspection=0;
+// Internal tank walls in section view. A negative fraction means there
+// is no measurement for this aircraft or replay frame.
+uniform float fuel_fraction=-1.;
+uniform vec4 fuel_plane=vec4(0.);
 uniform bool interior=false;
 uniform bool structure_active=false;
 uniform bool openings_only=false;
@@ -405,7 +409,23 @@ void fragment(){
     EMISSION=lamp+hot.rgb+albedo*(backlight+hot.w);
     bool store=store_field.x>.5;
     int display_mode=store?int(store_field.x+.5):inspection;
-    if(display_mode==1){
+    if(display_mode==5 && fuel_fraction>=0.){
+        // Baffled wing bays show the circuit's fill by colour. Body cells
+        // share a transverse surface, with pitch relative to each frame.
+        float wet=fuel_fraction;
+        float rim=0.;
+        if(dot(fuel_plane.xyz,fuel_plane.xyz)>.5){
+            vec3 at=location-vec3(0.,0.,reference[3].z);
+            float head=dot(at,fuel_plane.xyz)+fuel_plane.w;
+            float aa=max(fwidth(head),.001);
+            wet=smoothstep(-aa,aa,head);
+            rim=1.-smoothstep(.002,.002+aa,abs(head));
+        }
+        vec3 ink=mix(vec3(.145,.092,.043),vec3(.009,.335,.409),wet);
+        ALBEDO=mix(ink,vec3(.47,.98,.88),rim)*(.55+.45*light);
+        EMISSION=ink*.27+vec3(.19,.69,.53)*rim;
+        METALLIC=.16;ROUGHNESS=.54;
+    }else if(display_mode==1){
         ALBEDO=vec3(.652,.684,.713)*(.47+.53*light);
         METALLIC=.035;ROUGHNESS=.71;EMISSION=vec3(0.);
     }else if(display_mode==2){

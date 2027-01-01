@@ -18,6 +18,9 @@ inline double hydraulic_scale(const Airframe& spec){
 }
 double tank_level_at(Vec pull,Vec half,Vec point);
 double surface_coordinate(Vec down,Vec half,double fill);
+// Joined body cells use aircraft x/y and longitudinal distance from the
+// cell's own frame. The wet side satisfies dot(down, point) >= this level.
+double body_fuel_level(std::span<const FuelCell> cells,Vec down,double fill);
 
 enum class EngineStage { off, cranking, ignition, running, winddown, failed };
 enum class Inhibit { none, power, idle, fuel, damaged, timeout, waiting };

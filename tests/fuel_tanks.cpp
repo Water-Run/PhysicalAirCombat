@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One tank definition for the flight model, the feed system, the drain walls
-// and the wing bending. Every type holds its rated fuel in its wing box and
+// and the wing bending. Every type holds its usable fuel in its wing box and
 // body. tests/test_tank_tables.py and tools/tank_bays.py compare the volumes
 // with the skin, the cabin, the engines and the wheel wells.
 #include <aircombat/flex.hpp>
@@ -19,10 +19,6 @@
 
 using namespace aircombat;
 namespace {
-// The rated fuel does not fit in the room that the data leave. All but the
-// F-5A, A340 and J-7G have no mesh, only a round body and an estimated wing.
-// The missing volume is in data/fuel-tanks.json. Remove a type here when it fits.
-constexpr std::string_view tight[]={"A-7E","A340-313","B707-320B","F-16C","F-5A","J-7G","MiG-27K","U-2S"};
 constexpr double litre=.001;
 
 void check(bool ok,const std::string& what){
@@ -97,14 +93,14 @@ void geometry(const Airframe& spec){
         }
     }
     for(auto& b:bay)if(b.volume>0.)b.center*=1./b.volume;
-    const bool full=std::ranges::find(tight,spec.id)==std::end(tight);
     double shares=0.,held=0.;
     for(int i=0;i<3;++i){
         const auto& t=tanks.tank[i];
         shares+=t.share;held+=bay[i].volume;
         const double needed=t.share*spec.fuel_capacity_kg/fuel_density_kg_m3;
         check((t.share>0.)==(bay[i].volume>0.),id+" tank "+std::to_string(i)+" has a share without a volume");
-        check(!full || bay[i].volume>=needed,id+" tank "+std::to_string(i)+" is smaller than its fuel");
+        // Midpoint quadrature here is independent of the piecewise exact integral in the generator.
+        check(bay[i].volume+1.e-6*needed>=needed,id+" tank "+std::to_string(i)+" is smaller than its fuel");
         check(t.share==0. || (bay[i].center-t.center).length()<.005,id+" tank "+std::to_string(i)+" centre is not its volume");
         // The pump stands in the liquid it draws from.
         if(t.share==0.)continue;
@@ -120,7 +116,7 @@ void geometry(const Airframe& spec){
         check(inside>=.9*all,id+" pump bay "+std::to_string(i)+" is outside its tank");
     }
     check(std::abs(shares-1.)<1.e-9,id+" tank shares do not add to the rated fuel");
-    check((held*fuel_density_kg_m3>=spec.fuel_capacity_kg)==full,id+(full?" cannot hold its rated fuel":" holds its fuel now, remove it from the tight list"));
+    check(held*fuel_density_kg_m3>=spec.fuel_capacity_kg*(1.-1.e-6),id+" usable fuel exceeds the tanks");
 }
 
 // Batteries, pumps and radios do not stand in the fuel.
@@ -134,6 +130,25 @@ void equipment(const Airframe& spec){
         for(int x=-2;x<=2;++x)for(int y=-2;y<=2;++y)for(int z=-2;z<=2;++z)for(int i=0;i<3;++i)
             wet|=in_tank(spec,tanks,i,unit->center+Vec{x*.48*unit->half.x,y*.48*unit->half.y,z*.48*unit->half.z});
         check(!wet,std::string(spec.id)+" "+key+" stands inside a tank");
+    }
+}
+
+// Reconstruct how much of each irregular body lies under the plane used
+// for both inspection and leakage. Fore-aft distances start at each frame.
+void liquid(const Airframe& spec){
+    const auto cells=fuel_tanks(spec).cells();
+    if(cells.empty())return;
+    for(Vec down:{Vec{0.,-1.,0.},Vec{0.,1.,0.},Vec{.6,-.8,0.},Vec{-.6,-.8,0.},Vec{.48,-.64,.6}}){
+        for(double fraction:{.01,.25,.5,.75,.99}){
+            const auto level=body_fuel_level(cells,down,fraction);
+            double total=0.,held=0.;
+            for(const auto& cell:cells){
+                const double local=level-down.x*cell.center.x-down.y*cell.center.y;
+                total+=volume(cell.half);
+                held+=volume(cell.half)*tank_level_at(down,cell.half,down*local);
+            }
+            check(std::abs(held/total-fraction)<.0001,std::string(spec.id)+" body surface volume");
+        }
     }
 }
 
@@ -261,7 +276,7 @@ int main(int argc,char** argv){
         for(const auto& id:fleet){
             const auto& spec=airframe(id);
             std::cout<<id<<'\n';
-            geometry(spec);equipment(spec);travel(spec);readers(spec);
+            geometry(spec);equipment(spec);liquid(spec);travel(spec);readers(spec);
             // The tanks of a type without a mesh have no wall to open.
             if(installation(spec.id,"tank3") || installation(spec.id,"tank1"))balance(spec);
         }

@@ -130,6 +130,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
             if(j.contains("testPeerGear"))test.peer_gear=j.at("testPeerGear").get<bool>();
             if(j.contains("testPeerFlaps"))test.peer_flaps=scalar(j.at("testPeerFlaps"),0.,1.);
             if(j.contains("testPeerPower"))test.peer_power=scalar(j.at("testPeerPower"),0.,1.);
+            if(j.contains("testPeerFuelKg"))test.peer_fuel_kg=scalar(j.at("testPeerFuelKg"),0.,airframe(b.aircraft).fuel_capacity_kg);
             b.speed=scalar(j.value("testPeerSpeed",test.speed),25.,470.);
             b.sink=scalar(j.value("testPeerSink",0.),-180.,180.);
             b.heading=scalar(j.value("testAspect",180.),-180.,180.);
@@ -636,14 +637,25 @@ json instruments(const AircraftSlot& a) {
     }
     const auto waypoint=relative(a.geo(),task.waypoint);
     auto fuel_cells=json::array();
+    const auto& layout=fuel_tanks(a.spec);
     const auto& electric=s.electrical;
     const auto& fluid=s.hydraulics;
     for(int i=0;i<3;i++){
         const auto& tank=s.tanks[i];
+        const double capacity=layout.tank[i].share*a.spec.fuel_capacity_kg;
+        const double fill=capacity>0.?saturate(f.tanks_kg[i]/capacity):0.;
         fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
+            {"capacityKg",rounded(capacity,1000.)},{"fill",rounded(fill,1.e6)},
             {"wallM2",rounded(tank.vent_m2,1.e7)},{"wallKgS",rounded(tank.outflow_kg_s,10000.)},
             {"apparentG",vector(tank.apparent)},
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
+        // Same free surface and baffle convention as wall discharge. A
+        // root bay on the centre circuit still has its own wing baffles.
+        const double g=tank.apparent.length();
+        if(i==2 && !layout.cells().empty() && g>1.e-5 && fill>0. && fill<1.){
+            const auto down=tank.apparent/g;
+            fuel_cells.back()["bodySurface"]={down.x,down.y,down.z,-body_fuel_level(layout.cells(),down,fill)};
+        }
     }
     json state={
         {"id",a.model()},{"time",rounded(a.life)},{"powered",s.powered},{"generator",s.generator},

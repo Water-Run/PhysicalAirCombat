@@ -599,11 +599,12 @@ void separated_spray(){
 
 void wing_collision_fuel(){
     Terrain terrain("data/terrain/strait.acd");
-    // At about one offset in ten the aft body holds on with its section below
-    // yield, before and after any change of the masses. It must part at 5.6 m:
-    // the crossing hull cuts it off at every step of 0.2 m from 6.2 to 5.2 m.
-    // The neighbours check the ledgers, and that what holds is not overloaded.
-    for(double fuel:{.75,0.}){
+    // Preserve the original loaded crossing mass (5350 + 1800 kg) and the
+    // empty reference. A separate run at the same percentage now carries
+    // less mass. Check the ledgers and remaining support in both trials.
+    struct Load { double fraction; std::optional<double> peer_kg; };
+    for(const auto& load:{Load{.75,1800.},Load{0.,0.},Load{.75,std::nullopt}}){
+        const double fuel=load.fraction;
         for(double offset:{-5.6,-4.8,-4.6}){
             Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
             m.loadout=3;m.weather=Weather::clear;
@@ -611,8 +612,11 @@ void wing_collision_fuel(){
             t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;
             t.offset=offset;
             t.peer=TestConditions::Peer{"J-7G",176.,0.,90.,0.,1.,.675};
+            t.peer_fuel_kg=load.peer_kg;
             World w("data/fdm",terrain,m);
             const auto& a=w.at(0);
+            const double peer_fuel=load.peer_kg.value_or(fuel*w.at(1).spec.fuel_capacity_kg);
+            check(std::abs(w.at(1).flight.fuel_kg-peer_fuel)<.005,"crossing peer fuel");
             const auto initial=a.flight.fuel_kg;
             double debit=0.,released=0.,peak=0.;
             double electric_error=0.,fluid_error=0.,volume_error=0.;
@@ -663,7 +667,10 @@ void wing_collision_fuel(){
             check(a.flight.fuel_kg+debit<=initial+.005,"lost mass debit");
             check((after!=w.debris.end())==a.structure.part(Tail).detached,"aft body lost from the count");
             const auto& tail=a.structure.part(Tail);
-            check(tail.detached || (offset!=-5.6 && tail.stress<1. && tail.integrity()>0.),"aft body still anchored");
+            std::cout<<"crossing peer "<<peer_fuel<<" kg fuel, offset "<<offset<<" m, tail detached "
+                     <<tail.detached<<", stress "<<tail.stress<<", integrity "<<tail.integrity()<<'\n';
+            if(load.peer_kg && offset==-5.6)check(tail.detached,"aft body still anchored at reference mass");
+            if(!tail.detached)check(tail.stress<1. && tail.integrity()>0.,"aft body held without remaining support");
             if(!tail.detached)continue;
             check(w.at(1).structure.part(Nose).detached,"crossing nose retained");
             const Vec predicted=a.frame().world(after->source_center);

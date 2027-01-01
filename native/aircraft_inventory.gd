@@ -7,6 +7,36 @@ extends RefCounted
 # Which ones have no pilot seat is stated in components/known, field seat.
 const REG=preload("res://components/registry.gd")
 
+# The engine array is in simulation order, which is not necessarily
+# left-to-right. Installation points are [aft, starboard, up] in metres.
+static func engine_name(model:String,index:int)->String:
+    REG.ready()
+    var engines:Array=REG.profiles.get(model,{}).get("engines",[])
+    var numbered:="发动机 %d"%(index+1)
+    if index<0 or index>=engines.size():return numbered
+    if engines.size()==1:return "发动机"
+    var point:Array=engines[index].get("point",[])
+    if point.size()!=3:return numbered
+    var x:=float(point[1])
+    if is_zero_approx(x):
+        if engines.size()==2:
+            var other:Array=engines[1-index].get("point",[])
+            if other.size()==3 and is_zero_approx(float(other[1])) and not is_equal_approx(float(point[2]),float(other[2])):
+                return "上置发动机" if point[2]>other[2] else "下置发动机"
+        return "中央发动机"
+    if engines.size()<=3:return "左发动机" if x<0. else "右发动机"
+    if engines.size()==4:
+        var inboard:=true
+        for unit in engines:
+            var pos:Array=unit.get("point",[])
+            if pos.size()==3 and float(pos[1])*x>0. and absf(pos[1])<absf(x):inboard=false
+        if engines[index].get("drive","jet")!="jet":
+            if inboard:return "左内涡桨发动机" if x<0. else "右内涡桨发动机"
+            return "左外涡桨发动机" if x<0. else "右外涡桨发动机"
+        if inboard:return "左内发动机" if x<0. else "右内发动机"
+        return "左外发动机" if x<0. else "右外发动机"
+    return ("左发动机" if x<0. else "右发动机")+" %d"%(index+1)
+
 static func visible(id:String,profile:Dictionary,registered:bool,exterior:bool,flight_model:bool)->bool:
     return not id.is_empty() and id!="F-5E" and registered and exterior and flight_model and not profile.get("engines",[]).is_empty()
 

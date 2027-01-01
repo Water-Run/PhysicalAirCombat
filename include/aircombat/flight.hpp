@@ -103,6 +103,9 @@ struct TestConditions {
     double rounds_per_m2=4.;
     std::optional<bool> peer_gear{};
     std::optional<double> peer_flaps{},peer_power{};
+    // Fixed mass for matched collision trials. Absent: use the mission
+    // fraction of the peer's own usable fuel, as in existing recordings.
+    std::optional<double> peer_fuel_kg{};
 
     // Both the editor and World consume this relative pose in metres.
     // Coordinates are runway aligned, with -Z pointing along the runway.

@@ -58,6 +58,7 @@ const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"
     "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
     "drive shaft":"传动轴","store":"挂载与释放机构","jet pipe":"尾喷管","hub":"轮毂"}
 var components:Dictionary={}
+var tank_sections:Dictionary={}
 var piece_counts:Dictionary={}
 var wreck:MultiMeshInstance3D
 
@@ -67,19 +68,16 @@ static func label(idx:int,model:String)->String:
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
     if model=="J-10A" and idx in [9,10]:return "左鸭翼" if idx==9 else "右鸭翼"
     if model in SINGLE_FIN and idx==11:return "垂尾"
-    if model in ["F-20","J-7G","J-10A","J-12","Mirage-2000-5"] and idx==7:return "发动机"
+    if idx in [7,8] or (idx>=16 and idx<24):
+        return preload("res://aircraft_inventory.gd").engine_name(model,idx-7 if idx<16 else idx-14)
     if idx==35 and model=="A340-313":return "中央起落架"
-    if model=="Lightning-F6" and idx in [7,8]:return "下置发动机 1" if idx==7 else "上置发动机 2"
     if model=="An-22":
-        const ANTEI:={7:"左内涡桨发动机",8:"右内涡桨发动机",16:"左外涡桨发动机",17:"右外涡桨发动机",
-            14:"左前主轮架",15:"右前主轮架",35:"左中主轮架",36:"右中主轮架",37:"左后主轮架",38:"右后主轮架"}
+        const ANTEI:={14:"左前主轮架",15:"右前主轮架",35:"左中主轮架",36:"右中主轮架",37:"左后主轮架",38:"右后主轮架"}
         if ANTEI.has(idx):return ANTEI[idx]
     if model=="B-52H":
         const SUPPORTS:={13:"左前主轮架",35:"右前主轮架",14:"左后主轮架",15:"右后主轮架",36:"左外翼辅助轮",37:"右外翼辅助轮"}
         if SUPPORTS.has(idx):return SUPPORTS[idx]
-        if idx in [7,8]:return "发动机 %d"%(idx-6)
     if idx>=24:return preload("res://aircraft_inventory.gd").role_name(model,idx-24)
-    if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
 static func control_loss(p:Dictionary,_s:Dictionary)->String:
@@ -388,9 +386,9 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
         tint_shader=Shader.new()
         var source:String=RIG.SKIN.code.replace("uniform vec3 pigment","uniform vec4 status_tint : source_color;\nuniform vec3 pigment")
         tint_shader.code=source.substr(0,source.rfind("}"))+"""
-    ALBEDO=mix(ALBEDO,status_tint.rgb,.7);
+    ALBEDO=mix(ALBEDO,status_tint.rgb,fuel_fraction>=0.?.12:.7);
     ROUGHNESS=.65; METALLIC=.13; CLEARCOAT=0.;
-    EMISSION=status_tint.rgb*.234;
+    EMISSION=fuel_fraction>=0.?EMISSION:status_tint.rgb*.234;
     float edge=pow(1.-abs(dot(NORMAL,VIEW)),2.);
     ALPHA=min(.95,status_tint.a+.29*edge);
 }"""
@@ -537,9 +535,19 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
     var part:=int(node.get_meta("part",parent_part))
     if part<0:part=parent_part
     var tag:=str(node.get_meta("label",""))
+    var bay:=RIG.bay_tag(tag)
     if tag=="crew member" or parent_part>=CREW:
         part=CREW
         component=-1
+    elif (not bay.is_empty() or tag in ["tank1","tank2","tank3"]) and inventory.has(part):
+        # One entry per carrier and supply circuit. The pump and the cells
+        # are siblings in the assembly, often on different structural parts.
+        var circuit:=tag if bay.is_empty() else bay
+        var key:=Vector2i(part,int(circuit.right(1))-1)
+        if not tank_sections.has(key):
+            tank_sections[key]=CHILD+components.size()
+            components[tank_sections[key]]={"owner":part,"label":EQUIPMENT[circuit],"tag":circuit,"node":node}
+        component=tank_sections[key]
     elif (NODES.has(tag) or EQUIPMENT.has(tag)) and inventory.has(part):
         component=CHILD+components.size()
         var caption:String=NODES.get(tag,EQUIPMENT.get(tag,""))
@@ -562,7 +570,9 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
                 var value=coat.get_shader_parameter(uniform_.name)
                 if value!=null:shade.set_shader_parameter(uniform_.name,value)
             node.material_override=shade
-            surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null,"component":component})
+            var circuit:=RIG.bay_tag(str(node.get_parent().get_meta("label","")))
+            surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null,"component":component,
+                "tank":-1 if circuit.is_empty() else int(circuit.right(1))-1})
         else:
             node.hide()
     for child in node.get_children():
@@ -572,16 +582,28 @@ func select(index:int,component:=-1)->void:
     if index!=selected or component!=selected_component:_redraw_projections()
     selected=index
     selected_component=component
+    var circuit:String=components.get(component,{}).get("tag","")
+    var fuel_focus:=circuit in ["tank1","tank2","tank3"]
+    var tanks:Array=state.state.get("tanks",[])
     for item in surfaces:
         var part:int=item.part
         var status:Dictionary=inventory.get(part,{})
         var tag:String=components.get(item.component,{}).get("tag","")
         var device:Dictionary=status.get("equipment",{}).get(tag,{})
-        if not device.is_empty() and not status.get("detached",false):status=device
+        if item.tank<0 and not device.is_empty() and not status.get("detached",false):status=device
         var color:=tint(status)
         var severity:=code(status)
         var match_part:bool=part==index and (component<0 or item.component==component or
             (components.has(component) and components[component].node.is_ancestor_of(item.node)))
+        if fuel_focus and tag==circuit:match_part=true
+        # A long tank can sort behind every skin and frame in the alpha
+        # pass. Draw just the selected wet walls and then their pickup.
+        item.shade.render_priority=(1 if item.tank>=0 else 2) if fuel_focus and match_part else 0
+        if item.tank>=0:
+            # A detached or damaged carrier keeps its structural warning.
+            var reading:Dictionary=tanks[item.tank] if severity==0 and item.tank<tanks.size() else {}
+            item.shade.set_shader_parameter("inspection",5)
+            RIG.fuel_ink(item.shade,reading,part in [0,1,2])
         if severity==0:
             color=Color("8bb3ce") if not item.internal else OK
             if tag.begins_with("tank"):color=Color("3c92e7")
@@ -592,6 +614,7 @@ func select(index:int,component:=-1)->void:
             if match_part:color=Color("64d7ff")
         color.a=.87 if match_part else .069 if index>=0 else .60 if item.internal or severity>0 else .22
         if (part>=CREW or not device.is_empty()) and index<0:color.a=.92
+        if fuel_focus and not match_part and severity==0:color.a=.035
         item.shade.set_shader_parameter("status_tint",color)
     if wreck:
         wreck.multimesh.mesh.material.set_shader_parameter("focus_part",index)

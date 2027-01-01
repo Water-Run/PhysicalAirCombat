@@ -592,9 +592,12 @@ func _select_part(part:int,child:=-1)->void:
         var device:Dictionary=data.get("equipment",{}).get(tag,{})
         var remaining:=float(device.get("health",data.get("health",0.)))
         values=[["设备完整度","%.1f %%"%(remaining*100.)],["安装区完整度","%.1f %%"%(100.*data.get("health",0.))]]
-        if tag.begins_with("tank") and s.has("tanks"):
+        if tag.begins_with("tank") and s.get("tanks",[]).size()>=int(tag.right(1)):
             var tank:Dictionary=s.tanks[int(tag.right(1))-1]
-            values.append_array([["余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
+            if device.is_empty():values.pop_front()
+            if tank.has("capacityKg"):
+                values.append_array([["全箱可用容量","%.2f kg"%tank.capacityKg],["全箱余量","%.1f %%"%(100.*tank.fill)]])
+            values.append_array([["全箱余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
                 ["吸油口浸没","%.0f %%"%(100.*tank.pickup)],["供油压力","%.0f %%"%(100.*tank.pressure)],
                 ["供油通路","可用" if tank.open else "中断"]])
             if tank.has("apparentG"):

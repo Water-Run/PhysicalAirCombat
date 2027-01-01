@@ -8,7 +8,7 @@ const KEYS:=["meter_a","meter_b","meter_c","meter_d"]
 const SOURCES:={"cas":"校准空速","tas":"真空速","ground":"地速","mach":"马赫数",
     "altitude":"海拔高度","agl":"离地高度","climb":"升降率","heading":"航向",
     "nz":"法向过载","alpha":"迎角","beta":"侧滑角","fuel":"机内油量",
-    "qbar":"动压","rpm":"左发转速","temperature":"左发排温","volts":"母线电压"}
+    "qbar":"动压","rpm":"1 号发动机转速","temperature":"1 号发动机排温","volts":"母线电压"}
 const UNITS:={"auto":"跟随设置","kmh":"km/h","knots":"kt","mps":"m/s","mph":"mph",
     "m":"m","ft":"ft","fpm":"ft/min","kg":"kg","lb":"lb","kpa":"kPa","psi":"psi","c":"°C","f":"°F"}
 const STYLES:={"dial":"指针表","digital":"数字表","tape":"垂直带式","cluster":"三表组合"}
@@ -123,6 +123,7 @@ static func measure(source:String,choice:String,h:Dictionary,p:Dictionary,system
         "volts":unit="V";hi=32.;decimals=1
         "rpm","temperature":
             var engines:Array=h.get("engines",[])
+            label=preload("res://aircraft_inventory.gd").engine_name(str(p.get("id","")),0)+(" 转速" if source=="rpm" else " 排温")
             var e:Dictionary={} if engines.is_empty() else engines[0]
             if source=="rpm":
                 unit="%";value=e.get("n2",0.);hi=115.;decimals=1

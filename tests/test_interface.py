@@ -838,8 +838,13 @@ class Contract(unittest.TestCase):
                 self.assertTrue(-2.1<x<-1.55 and .1<y<.46 and -2.45<z<-1.86,(x,y,z))
                 x,y,z=local_hit(previous["peers"][0],frame["peers"][0],hits[1])
                 self.assertTrue(abs(x)<.18 and -.28<y<-.05 and -9.73<z<-9.37,(x,y,z))
-        for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0)]:
+        for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0),
+                          ("testPeerFuelKg",-1),("testPeerFuelKg",1.e6)]:
             with self.assertRaises(Rejected):self.sim.start(**{**cfg,field:bad})
+        # A fixed mass is independent of the lead aircraft's fuel fraction.
+        for kg in (0., 1800.):
+            trial=self.sim.start(**{**cfg,"testPeerFuelKg":kg})
+            self.assertEqual(trial["peers"][0]["id"],cfg["testPeer"])
 
     def test_payload_catalog(self):
         rows=self.sim.request("info")["trialStores"]

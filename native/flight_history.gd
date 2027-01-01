@@ -91,15 +91,19 @@ static func area(square_m:float)->String:
 static func _receiver(event:Dictionary)->int:
     return int(event.target if event.key in ["direct","proximity","inert_contact","inert_exit","ricochet"] else event.actor)
 
+static func receiver_model(event:Dictionary,frame:Dictionary)->String:
+    var slot:=_receiver(event)
+    if int(frame.slot)==slot:return str(frame.own.id)
+    for peer in frame.get("peers",[]):
+        if int(peer.slot)==slot:return str(peer.id)
+    return ""
+
 # The first surface at trigger time can differ from the receiving surfaces.
 # Older tapes lack this breakdown. Do not infer it from later damage.
 static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
     var received:Array=event.get("received",[])
     if received.is_empty():return {}
-    var slot:=_receiver(event)
-    var model:=str(frame.own.id) if int(frame.slot)==slot else ""
-    for peer in frame.get("peers",[]):
-        if int(peer.slot)==slot:model=str(peer.id)
+    var model:=receiver_model(event,frame)
     var total:=0.
     var largest:Dictionary=received[0]
     var lines:=PackedStringArray()

@@ -345,11 +345,11 @@ double surface_coordinate(Vec down,Vec half,double fill){
     return .5*(low+high);
 }
 
-namespace {
 // The cells of a body tank are joined at each frame, so the liquid stands at
 // one level across and up the body. The bulkheads between them hold it back
 // along the body: there each cell sees only the slope of its own surface.
-double common_level(std::span<const FuelCell> cells,Vec down,double fill){
+double body_fuel_level(std::span<const FuelCell> cells,Vec down,double fill){
+    if(cells.empty() || down.squared()<1.e-12)return 0.;
     double low=1.e9,high=-1.e9,total=0.;
     for(const auto& c:cells){
         const double at=down.x*c.center.x+down.y*c.center.y;
@@ -358,6 +358,7 @@ double common_level(std::span<const FuelCell> cells,Vec down,double fill){
         total+=c.half.x*c.half.y*c.half.z;
     }
     if(fill>=1.)return low;
+    if(fill<=0.)return high;
     for(int step=0;step<18;++step){
         const double mid=.5*(low+high);
         double held=0.;
@@ -371,6 +372,7 @@ double common_level(std::span<const FuelCell> cells,Vec down,double fill){
     return .5*(low+high);
 }
 
+namespace {
 void discharge(TankFeed& tank,const DamageEffects& damage,int index,std::span<const FuelCell> cells,Vec center,Vec half,
                double fuel,double capacity){
     tank.vent_m2=0.;
@@ -394,7 +396,7 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,std::span<co
         }
         double head=0.;
         if(cut.connected){
-            if(!joined)joined=common_level(cells,down,saturate(fuel/capacity));
+            if(!joined)joined=body_fuel_level(cells,down,saturate(fuel/capacity));
             const Vec at=cut.bay_center+cut.offset;
             head=down.x*at.x+down.y*at.y+down.z*cut.offset.z-*joined;
         }else head=down.dot(cut.offset)-(compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level);
