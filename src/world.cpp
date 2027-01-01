@@ -873,7 +873,10 @@ void World::separate(AircraftSlot& a,double fraction) {
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
         // parent used to create kinetic energy, especially at long arms.
-        const auto kick=frame.world(event.impulse);
+        // The nodes carry the metal alone. Fuel in its tank takes a share of
+        // that momentum. At the speed of the metal the two wings of a 747
+        // with 65 t each left with 17 MJ out of nothing.
+        const auto kick=frame.world(event.impulse)*(event.mass/std::max(1.e-9,mass));
         const double recoil_ratio=mass*motion.inverse_mass(offset,kick.normalized());
         const auto separation=kick/std::sqrt(1.+recoil_ratio);
         Debris piece{a.id,event.part,frame.world(offset).added_to(a.geo()),
