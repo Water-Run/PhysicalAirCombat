@@ -1,0 +1,94 @@
+{
+  "about": "Right half in aircraft axes. Each pickup lies in a model rib interval between spars. mirror for port. Station values are fits unless explicitly sourced. Published feed-tank litres are distinct from the much smaller local pickup station. No endurance or load-factor thresholds.",
+  "model_spars": {
+    "MiG-29A": {"at":[0.185,0.419,0.686],"drawing":"tools/modeler/aircraft.ts"},
+    "F-15C": {"at":[0.225,0.625],"drawing":"tools/modeler/eagle.ts"},
+    "F-CK-1A": {"at":[0.203,0.619],"drawing":"tools/modeler/chingkuo.ts"},
+    "J-7G": {"at":[0.26,0.62],"drawing":"tools/modeler/chengdu.ts"},
+    "J-12": {"at":[0.165,0.625],"drawing":"tools/modeler/nanchang.ts"},
+    "H-6N": {"at":[0.174,0.352,0.622],"drawing":"tools/modeler/badger_internal.ts"},
+    "B-52H": {"at":[0.214,0.473,0.683],"drawing":"tools/modeler/strato.ts"},
+    "Tu-154": {"at":[0.216,0.434,0.681],"drawing":"tools/modeler/tupolev_interior.ts"},
+    "An-22": {"at":[0.178,0.423,0.613],"outer":[0.178,0.613],"drawing":"tools/modeler/antei_interior.ts"}
+  },
+  "aircraft": {
+    "Tu-144D": {
+      "ribs_m": [2.62, 3.03, 3.47, 4.26, 4.82, 5.39, 5.99, 6.73, 7.49],
+      "spars": [0.146, 0.202, 0.254, 0.304, 0.35, 0.383, 0.417, 0.45, 0.496, 0.546, 0.598, 0.654],
+      "ports": [[2.83, 0.4], [3.25, 0.4]],
+      "feed_boxes": [[2.62,3.03,0.254,0.496],[3.03,3.47,0.254,0.496]],
+      "transfer": "electric",
+      "comparison": "https://reaa.ru/threads/restavratsiya-tu-144-sssr-77115-v-zhukovskom.109509/page-14",
+      "evidence": "Four engine supply tanks in tank system 4. D aircraft studied as converted Tu-144LL. Feed volume, web stations, bores and service pumps fitted to the D simulation envelope.",
+      "source": "https://www.nasa.gov/wp-content/uploads/2015/01/601333main_NASAsContributionsToAeronauticsVolume2-ebook.pdf#page=94"
+    },
+    "C-130H": {
+      "ribs_m": [2.84,3.66,4.47,5.88,6.75,7.69,9.46,10.29,11.12,12.81],
+      "spars": [0.27,0.38,0.49,0.58],
+      "ports": [[4.16,0.43],[9.04,0.43]],
+      "feed_ground_us_gal": [1200,1300],
+      "capacity_source": "https://uniforce-sog.org/wp-content/uploads/2024/07/USCG-Lockheed-C-130-Flight-Manual.pdf#page=75",
+      "transfer": "ejector",
+      "evidence": "Four main surge boxes, flappers and scavenge ejectors. USCG C-130 family illustration, not measured box dimensions. Projected stations fitted near the four nacelles.",
+      "source": "https://uniforce-sog.org/wp-content/uploads/2024/07/USCG-Lockheed-C-130-Flight-Manual.pdf#page=74"
+    },
+    "B-36J": {
+      "ribs_m": [3.4,4.8,6.25,8.7,10,11.3,12.6,15.25,16.5,17.75],
+      "spars": [0.22,0.335,0.43,0.52,0.61],
+      "ports": [[5.77,0.38],[11.36,0.38],[17.02,0.38]],
+      "feed_usable_us_gal": [4205.5,4073,2248],
+      "transfer": "electric",
+      "evidence": "AN 01-5EU-1, Fig. 1-20. Usable US gal per main tank, inboard (3/4), centre (2/5), outboard (1/6). Six mains total 21053 US gal. Positions fitted to piston-engine stations. Remaining model fuel pools auxiliary and outer panel tanks. Jet booster and manual manifold selection are simplified.",
+      "source": "https://www.generalstaff.org/CDA/Air/B-36/B-36J_Flight_Manual_11-SEP-1953.pdf#page=33"
+    },
+    "A380-841": {
+      "feed_usable_l": [29349, 27632],
+      "spars": [0.23,0.337,0.421,0.526],
+      "rib_pitch_m": 0.93,
+      "transfer": "electric",
+      "evidence": "EASA.A.110 issue 16, usable litres per feed tank in the order inner then outer. Feed 2/3 inboard, 1/4 outboard. The boundaries within the model wing and surge baffles are fits. The pre-existing total includes the unseparated trim system.",
+      "source": "https://www.easa.europa.eu/sites/default/files/dfu/TCDS_EASA_A_110_A380_Iss_16_0.pdf#page=13"
+    },
+    "B747-400": {
+      "rib_pitch_m": 0.87,
+      "spars": [0.215,0.31,0.396,0.485,0.565],
+      "ports": [[11.54,0.351],[21.88,0.351]],
+      "feed_usable_l": [47492,16550],
+      "capacity_source": "https://landrover.narod.ru/gershon/AIRPLANTANK/747-400_operations_manual.pdf#page=872",
+      "transfer": "electric",
+      "evidence": "UK AAIB, two mains and a reserve per wing with inboard override pumps. Sump stations and chamber sizes fitted, reserves on their parent circuit.",
+      "source": "https://assets.publishing.service.gov.uk/media/5a7db849ed915d2ac884d242/Bulletin_6-2006.pdf#page=24"
+    },
+    "A320-214": {
+      "rib_pitch_m": 0.625,
+      "spars": [0.252,0.373,0.493],
+      "ports": [[2.321,0.31],[2.321,0.43]],
+      "engine_masks": [1,1],
+      "rib_checks": 7,
+      "evidence": "ATA 28. Receiver between RIB1 and RIB2 across both spars, with two pumps. Seven clacks in the A320 family training figure. Web pitch and bores fitted.",
+      "source": "https://airbusflightinstructor.com/a320/ata-28/ata-28-03-engine-feed-and-main-pumps",
+      "comparison": "https://wiki-airline.de/wikiline/a320neo/training_manual/28/images/28%20Fuel.pdf#page=18"
+    },
+    "SH-5": {
+      "ribs_m": [3.52,4.24,4.94,6.1,6.82,7.54,9.05,9.77,10.49],
+      "spars": [0.24,0.357,0.472,0.581],
+      "ports": [[4.29,0.412],[8.77,0.412]],
+      "evidence": "Fit only. Two engine installations on each side, using the actual model nacelle stations and wing outline. Original internal drawings not located."
+    },
+    "Su-17M4": {
+      "spars": [0.22,0.32,0.41,0.50,0.60],
+      "ports": [[2.22,0.36]],
+      "evidence": "Fit only. Forward fixed-root supply, separate movable outer part at the model sweep hinge. Fuselage circuit retained."
+    },
+    "Su-22M4": {
+      "spars": [0.22,0.32,0.41,0.50,0.60],
+      "ports": [[2.22,0.36]],
+      "evidence": "Su-22M4 fuel distribution in W. Zielinski, Fig. 5.11, p.118. Two wing tanks and four body tanks; only the wing partition is fitted here. Actual reversible-sweep pipe joint remains an equivalent transfer line.",
+      "source": "https://www.wim.wat.edu.pl/wp-content/uploads/2024/01/2_Rozprawa_doktorska_Wojciech_Zielinski.pdf#page=118"
+    },
+    "Lightning-F6": {
+      "evidence": "Collector in the outboard main-tank compartment. Flap transfer and main pumps retained on each side. Original mounting in the model is the reference for position.",
+      "source": "https://scottbouch.com/rtfm/codified/ap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5"
+    }
+  }
+}

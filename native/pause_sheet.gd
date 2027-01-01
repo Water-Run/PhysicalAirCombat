@@ -646,6 +646,17 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["全箱余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
                 ["吸油口浸没","%.0f %%"%(100.*tank.pickup)],["供油压力","%.0f %%"%(100.*tank.pressure)],
                 ["供油通路","可用" if tank.open else "中断"]])
+            if tank.has("collectorLitres"):
+                values.append(["集油格容积","%.2f L"%tank.collectorLitres])
+                values.append(["翼内分格数",str(tank.wingCells)])
+                if tank.has("feedZoneEquivalentL"):
+                    values.append(["供油区折合容积","%.1f L"%tank.feedZoneEquivalentL])
+                    values.append(["供油舱油量","%.2f kg"%tank.feedTankKg])
+                for port in tank.intakeCells:
+                    var no:="  %d"%(int(port.cell)+1)
+                    values.append([C.UI.text("吸油口浸没")+no,"%.0f %%"%(port.wet*100.)])
+                    values.append([C.UI.text("连续露空")+no,"%.3f s"%port.dryS])
+                    values.append([C.UI.text("分舱流量")+no,"%+.3f kg/s"%port.transferKgS])
             if tank.has("apparentG"):
                 var pull:Array=tank.apparentG
                 values.append(["右 / 上 / 后","%+.2f %+.2f %+.2f g"%pull])

@@ -13,6 +13,7 @@ import fuel_tanks
 import equipment_mounts
 import cabin_volume
 import wing_cells
+import wing_feed
 import guns
 import store_history
 import gear as landing_gear
@@ -266,7 +267,9 @@ def airframe(name, a, legs=None, tanks=None):
     for i,unit in enumerate(a["engines"]):
         eng = child(prop, "engine", file=unit["id"])
         child(eng, "feed", i%2)
-        if len(a["engines"])==1:
+        # Keep Airframe::shared_wing_feed and the JSBSim source list in
+        # agreement. In particular the centre engine is not a port motor.
+        if len(a["engines"])%2 and i==len(a["engines"])-1 and abs(unit["point"][1])<1.e-6:
             child(eng, "feed", 1)
         child(eng, "feed", 2)
         shaft=unit["drive"]!="jet"
@@ -602,6 +605,9 @@ def generate():
             a["mass_x_m"],a["mass_y_m"]=round(centre,5),round(height,5)
     yield ROOT/"src/aircraft/tanks.inc",fuel_tanks.source(tanks,val)
     yield ROOT/"src/aircraft/fuel_walls.inc",fuel_tanks.wall_source(tanks)
+    feed,measurements=wing_feed.generate(profiles,tanks,val)
+    yield ROOT/"src/aircraft/wing_feed.inc",feed
+    yield DATA/"validation/wing-feed.csv",measurements
     yield DATA/"wing-forms.json",wing_cells.serialise(tanks)
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
     blade=json.loads((DATA/"av90.json").read_text("utf8"))

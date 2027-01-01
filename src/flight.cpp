@@ -812,6 +812,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // debit to the FDM copy only; the wall ledger must not count it again.
     for(int i=0;i<3;++i)a.leak_kg_s[i]+=systems.state().service_loss_kg_s[i];
     flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    systems.settle_wings(flight);
     structure.release_line_fuel(flight,systems.state(),damage);
     for(int i=0;i<3;++i)fuel_released_kg+=std::min(before.tanks_kg[i],a.leak_kg_s[i]*fixed_dt);
     flight.leg_fraction=leg_travel;
@@ -975,6 +976,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                        gust.gradient.at(pod.center-body.mass_center);
         dynamics.residual_engine(i,f,controls,air,density);
     }
+    systems.settle_wings(f);
     structure.release_line_fuel(f,systems.state(),damage);
     f.fuel_kg=0.;
     for(int i=0;i<3;++i){

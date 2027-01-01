@@ -222,6 +222,21 @@ func inspect_airframe(id:String)->void:
             if key.y==i:owners.append(key.x)
         check(exists!=owners.is_empty(),id+" tank sections "+str(i))
         if not exists or owners.is_empty():continue
+        if i<2:
+            var retained:=0.
+            var litres:=0.
+            for port in tank.get("intakeCells",[]):
+                check(port.cell>=0 and port.cell<int(tank.wingCells),id+" receiver missing")
+                check(port.riserKg<=port.kg+.001 and port.riserKg<=port.riserCapacityKg+.00001,
+                    id+" riser volume counted twice")
+                check(port.wet>=0. and port.wet<=1. and port.dryS>=0.,id+" suction screen")
+                retained+=float(port.kg)
+                litres+=float(port.litres)
+            check(litres>0. and absf(litres-float(tank.get("collectorLitres",0.)))<.01,
+                id+" wing collector volume")
+            check(absf(retained-float(tank.collector))<.01 and retained<=tank.kg+.01,
+                id+" wing collector inventory")
+            check(tank.has("panelFills") and not tank.panelFills.is_empty(),id+" rib inventory not sent")
         var accounted:=float(tank.get("rootKg",0.))
         for volume in tank.get("chambers",[]):
             accounted+=float(volume.kg)

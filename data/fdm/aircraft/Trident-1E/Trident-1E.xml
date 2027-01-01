@@ -177,6 +177,7 @@
     </engine>
     <engine file="Spey511-5">
       <feed>0</feed>
+      <feed>1</feed>
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">

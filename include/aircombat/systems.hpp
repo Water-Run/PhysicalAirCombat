@@ -5,6 +5,7 @@
 #include <aircombat/inlet.hpp>
 #include <aircombat/controls.hpp>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/wing_feed.hpp>
 #include <vector>
 
 namespace aircombat {
@@ -129,6 +130,7 @@ struct TankFeed {
     Vec exit_point{};
     std::array<double,2> ports{};
     bool open=false;
+    WingFeed wing;
     // The forward, aft, saddle, trim and wing-root compartments are
     // subdivisions of a JSBSim circuit. They never add mass to it.
     std::vector<CellCharge> charges;
@@ -244,6 +246,9 @@ public:
     explicit Systems(const Start& start);
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
+    // Settle the authoritative measured debit, including wall and delivery
+    // losses, before damage, display or recording read the new inventory.
+    void settle_wings(const FlightState&);
     void receive_surge(double joules);
     // Isolated maintenance rig only. Never inferred from ground contact,
     // electrical power or an engine stopping in flight.
@@ -289,6 +294,7 @@ public:
         // The transfer is not negative engine consumption: keep the
         // collector's next balance referenced to the enlarged inventory.
         if(t.last_kg>=0.)t.last_kg+=kg;
+        if(t.wing.plan)t.wing.credit_kg+=kg;
     }
     void clamp_tank(int tank,double kg){
         if(tank<0 || tank>=3)return;
@@ -296,6 +302,7 @@ public:
         if(tank==2)state_.controls.fuel_shift={};
         if(kg<=1.e-6){t={};t.last_kg=0.;return;}
         if(!t.charges.empty())t.settle(kg);
+        if(t.wing.plan)t.wing.settle(kg);
         t.collector=std::min(t.collector,kg);
         if(t.last_kg>kg)t.last_kg=kg;
     }

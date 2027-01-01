@@ -546,7 +546,7 @@ def source(layouts, val):
         tanks = []
         for t, pump in zip(entry["tanks"], entry["pumps"]):
             _, at, size = pump or [0, [0., 0., 0.], [0., 0., 0.]]
-            tanks.append(f"{{{val(t['share'])}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}}}")
+            tanks.append(f"{{{t['share']:.16g}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}}}")
         out.append(f'    {{"{name}", {{{{')
         out += [f"        {t}," for t in tanks]
         schedule=""

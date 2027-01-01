@@ -190,6 +190,12 @@ struct Airframe {
     // Installed mass of one engine without its own weighed case. A share of
     // empty mass, not a manufacturer figure.
     double engine_mass() const {return .176*dry_mass/engine_count;}
+    // Single installations and the unpaired centre engine of a trijet
+    // may draw from either manifold. Paired engines, including tandem
+    // Avon installations, retain their independent supply sides.
+    bool shared_wing_feed(int engine)const{
+        return engine_count%2 && engine==engine_count-1 && std::abs(units[engine].point.x)<1.e-6;
+    }
 };
 
 const Airframe& airframe(std::string_view id);
@@ -339,6 +345,9 @@ struct Start {
     // Along the flight path, negative when full dry thrust cannot hold the
     // requested speed. Lift and pitch are balanced all the same.
     double unbalanced_mps2=0.;
+    // Specific force of a steady flight initial condition. An untrimmed
+    // launch has no such equilibrium and retains its specified loading.
+    std::optional<Vec> settled_gravity{};
 };
 
 struct EngineCommand {
@@ -368,6 +377,7 @@ struct Actuators {
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
     Vec fuel_shift{}; // displacement of the central circuit's fuel centroid (m)
+    std::array<Vec,2> wing_fuel_shift{}; // hydraulic redistribution in addition to the nominal loading
     bool fuel_measured=false;
     // One leg carries load while it is attached, its downlock is engaged and it
     // is fully down. Position runs from 0 stowed to 1 down. At -1 the leg moves

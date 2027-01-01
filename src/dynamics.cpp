@@ -679,13 +679,13 @@ struct Dynamics::Impl {
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
             }
             const auto& tanks=fuel_tanks(*type);
-            if(i==2 || tanks.auxiliary.share>0.){
+            if(i==2 || tanks.tank[i].share>0.){
                 // FGTank interpolates between the fixed drain location and
                 // its full location by Contents/Capacity. The XML starts
                 // both at the static centroid. Apply only the displacement
                 // due to inter-cell transfer; no extra tank or point mass.
                 const double fraction=tank->GetContents()/tank->GetCapacity();
-                const Vec shift=i<2?tanks.wing_shift(i,tank->GetCapacity()*pound,tank->GetContents()*pound):
+                const Vec shift=i<2?tanks.wing_shift(i,tank->GetCapacity()*pound,tank->GetContents()*pound)+a.wing_fuel_shift[i]:
                     a.fuel_measured?a.fuel_shift:
                     tanks.initial_shift(tank->GetCapacity()*pound,tank->GetContents()*pound);
                 const Vec offset=fraction>1.e-7?shift/fraction:Vec{};
@@ -1257,6 +1257,10 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             result.pitch_deg = x[0]+gamma;
             result.starting_power = x[1];
             result.elevator_bias = x[2];
+            // The registered mass curve already represents a settled
+            // load. Initialise the communicating cells at the same support
+            // acceleration, then pass *changes* of their moment to the FDM.
+            result.settled_gravity=Frame(result.heading_deg,result.pitch_deg,result.roll_deg).body({0.,-1.,0.});
             if(profile && !corrected){
                 // Evaluate loaded equilibrium once after the rigid-body solve.
                 // Hold the resulting increments fixed while differentiating

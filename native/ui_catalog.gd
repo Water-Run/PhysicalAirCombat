@@ -3,6 +3,13 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "集油格容积":["Collector volume","Volume du collecteur","Sammlervolumen","集合槽容積","집유칸 용적","Объём расходного отсека","Volumen del colector"],
+    "翼内分格数":["Wing compartments","Compartiments d’aile","Flügelkammern","翼内区画数","날개 구획 수","Отсеки крыла","Celdas del ala"],
+    "供油区折合容积":["Equivalent feed volume","Volume équivalent d’alimentation","Äquivalentes Speisevolumen","供給区画の換算容積","공급 구획 환산 용적","Расчётный объём расходных отсеков","Volumen equivalente de alimentación"],
+    "供油舱油量":["Feed tank fuel","Carburant des nourrices","Kraftstoff im Speisetank","供給タンク残量","공급 탱크 잔량","Топливо расходных баков","Combustible de alimentación"],
+    "连续露空":["Time uncovered","Temps à découvert","Zeit ohne Benetzung","露出継続時間","연속 노출 시간","Время вне топлива","Tiempo en seco"],
+    "吸油口浸没":["Pickup immersion","Immersion de la crépine","Eintauchtiefe","吸入口の浸漬率","흡입구 잠김 비율","Погружение заборника","Inmersión de la toma"],
+    "集油余量":["Collector fuel","Carburant du collecteur","Sammlerinhalt","集合槽残量","집유칸 잔량","Топливо в расходном отсеке","Combustible del colector"],
     "外段余油":["Outboard fuel","Carburant externe d’aile","Außentankinhalt","外翼残量","외측 탱크 잔량","Топливо внешней секции","Combustible exterior"],
     "外段可用容量":["Outboard capacity","Capacité extérieure","Äußere Kapazität","外翼使用可能量","외측 탱크 용량","Ёмкость внешней секции","Capacidad exterior"],
     "剖开油舱":["Cut away","Coupe","Schnitt","断面表示","단면 보기","Разрез","Sección"],

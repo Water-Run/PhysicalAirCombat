@@ -166,7 +166,8 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         if(resolved)for(int j=i;j<max_stations;j+=2)if(arms_[j]>=0.)suspended+=a.mounts_kg[j];
         const double storeLoad=std::clamp(s.nz,-8.,20.)*g*suspended;
         const double fuel=std::max(0.,s.tanks_kg[i])*intact;
-        const double fuel_arm=grouped_?std::max(0.,fuel_arm_+grouped_->wing_shift(1,side_capacity_,s.tanks_kg[i]).x):fuel_arm_;
+        const double nominal=grouped_?grouped_->wing_shift(1,side_capacity_,s.tanks_kg[i]).x:0.;
+        const double fuel_arm=std::max(0.,fuel_arm_+nominal+(i?1.:-1.)*a.wing_fuel_shift[i].x);
         const double proper=std::clamp(s.nz,-8.,20.)*g;
         const double inertia=proper*(wing_mass_*intact+fuel);
         const auto* cut=measured?&measured->wing[i]:nullptr;
