@@ -380,8 +380,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         mounts.push_back({int(m.store),int(m.state),rounded(m.phase),rounded(p.load_factor),
                           rounded(p.integrity()),vector(p.applied_load),
                           m.attached()?m.weight_kg:0.,vector(m.location)});
-        if(m.attached() && (m.shell_strain[0]+m.shell_strain[1]+m.shell_strain[2])>0.)
-            store_damage.push_back({j,rounded(m.shell_strain[0]),rounded(m.shell_strain[1]),rounded(m.shell_strain[2])});
+        if(m.attached() && (m.damage.strain[0]+m.damage.strain[1]+m.damage.strain[2])>0.)
+            store_damage.push_back({j,rounded(m.damage.strain[0]),rounded(m.damage.strain[1]),rounded(m.damage.strain[2])});
         if(!m.tank())continue;
         const bool attached=m.attached();
         auto& row=mounts.back();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/store_flight.hpp>
+#include <aircombat/store_body.hpp>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -246,10 +246,15 @@ void Station::dent_store(const Airframe& spec,int number,Vec point,double work,i
     // Tanks have their own wall. The pod and the inert training articles
     // are not assumed to contain any of the powered-store modules.
     if(!payload(store) || weight_kg<=0.)return;
+    // Structure::crush allocates one fifth to motion on this path.
+    damage.deform(store,section_material(spec,Pylon0+number),point-location,.8*work,band);
+}
+
+void StoreDamage::deform(Weapon store,const SectionMaterial& shell,Vec r,double available,int band){
+    if(broken() || !(available>0.) || !std::isfinite(available))return;
     const auto half=Avionics::envelope(store);
     const auto waist=Avionics::body_radius(store);
     if(!(half.z>waist) || !(waist>0.))return;
-    const Vec r=point-location;
     const double mid=Avionics::axial_offset(store);
     const double u=(r.z-mid)/half.z;
     if(band==-2){
@@ -261,9 +266,8 @@ void Station::dent_store(const Airframe& spec,int number,Vec point,double work,i
         const double extent=half.x*std::lerp(store_widths[band],store_widths[band+1],t);
         if(std::max(std::abs(r.x),std::abs(r.y))>extent+1.e-5)return;
     }
-    if(band<0 || band>=int(shell_strain.size()))return;
-    const auto shell=section_material(spec,Pylon0+number);
-    const double dry=weight_kg*(1.-motor_fit(store).fraction);
+    if(band<0 || band>=int(strain.size()))return;
+    const double dry=Avionics::weight_of(store)*(1.-motor_fit(store).fraction);
     const double stock=std::max(0.,dry-burst_fit(store).inventory_kg);
     // Fit the dry load along its length. Only a collar one body diameter
     // wide resists the local tear. No real casing or failure table.
@@ -271,14 +275,11 @@ void Station::dent_store(const Airframe& spec,int number,Vec point,double work,i
     const double kg=stock*std::min(length,2.*waist)/(2.*half.z);
     const double needed=kg*shell.specific_work();
     if(!(needed>0.))return;
-    double& strain=shell_strain[band];
-    // Structure::crush routes one fifth to motion. Pylons have no solid
-    // voxel or sheet erosion. The remaining local work pays for this
-    // collar exactly once, including any relative motion of the shards.
-    const double available=.8*work;
-    const double due=needed*(1.-strain);
-    strain=available>=due?1.:strain+available/needed;
-    if(strain>=1.){
+    work_j+=available;
+    double& local=strain[band];
+    const double due=needed*(1.-local);
+    local=available>=due?1.:local+available/needed;
+    if(local>=1.){
         // Keep both centres on opposite sides of the installed point
         // mass even for an optical nose shorter than the rear section.
         const double span=half.z-std::abs(mid)-waist;
@@ -290,32 +291,10 @@ void Station::dent_store(const Airframe& spec,int number,Vec point,double work,i
 
 void World::fracture_store(AircraftSlot& a,int n,Geo center,Vec velocity,Vec attitude,double fraction){
     const auto& station=a.avionics.mounts[n];
-    const auto frame=a.frame();
-    const auto model=station.store;
-    const auto h=Avionics::envelope(model);
-    const double cut=station.split_z;
+    const auto frame=Frame{-attitude.y/radians,attitude.x/radians,-attitude.z/radians};
     const auto kg=station.weight_kg;
-    const double mid=Avionics::axial_offset(model);
-    const double front=kg*(mid+h.z+cut)/(2.*h.z);
-    const double impulse=std::sqrt(2.*station.separation_j*front*(kg-front)/kg);
-    // The FDM installed the article as a point load. Preserve its first
-    // moment. Relative motion is axial, so it creates no net torque.
-    for(int side:{-1,1}){
-        const double lo=side<0?mid-h.z:cut,hi=side<0?cut:mid+h.z;
-        const Vec offset{0.,0.,(lo+hi)*.5};
-        const double mass=side<0?front:kg-front;
-        const auto site=frame.world(offset).added_to(center);
-        const auto departure=velocity+frame.world({0.,0.,side*impulse/mass});
-        Debris shard{a.id,-1,site,departure,attitude,{}};
-        shard.serial=++serial;
-        shard.mass=mass;shard.store=model;shard.station=n;
-        shard.half={h.x,h.y,(hi-lo)*.5};
-        shard.source_center=offset;
-        shard.store_lo=lo;shard.store_hi=hi;
-        debris.push_back(shard);
-    }
-    const auto site=frame.world({0.,0.,cut}).added_to(center);
-    record("store_break",a,-1,Pylon0+n,cut,model,site,fraction);
+    const Motion body{center,frame,velocity,{},Motion::box_tensor(kg,Avionics::envelope(station.store)),kg};
+    split_store(*this,body,a.id,n,station.store,station.damage,fraction);
 }
 
 void World::separate_stores(AircraftSlot& a,double fraction){
@@ -703,6 +682,8 @@ void World::avionics(AircraftSlot& a) {
                 auto& token=objects.back();
                 token.born_fraction=birth;
                 token.detector=station.detector;
+                token.rail=i;
+                token.damage=station.damage;
                 token.charge=token.detector.energy/DetectorState::capacity_j;
                 // The four nacelle launchers on the Eagle clock the fins
                 // by 45 degrees. Carry their roll through the handover,

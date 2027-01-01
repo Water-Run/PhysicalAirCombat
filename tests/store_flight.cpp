@@ -346,11 +346,16 @@ void separation(const std::string& root){
         v.mounts[k].state=Rack::opening;
         v.mounts[k].phase=.99999;
     }
+    v.mounts[0].dent_store(aircraft.spec,0,v.mounts[0].location,60.,1);
+    const double prior_strain=v.mounts[0].damage.strain[1];
+    check(prior_strain>0. && !v.mounts[0].broken(),"light wear fixture");
     hold.step();
     w.step();
     check(w.objects.size()==2,"two rails did not separate");
     const auto& a=w.objects.front();
     const auto& b=w.objects.back();
+    near(a.damage.strain[1],prior_strain,1.e-14,"premature structural repair on release");
+    near(b.damage.strain[1],0.,0.,"damage leaked between rails");
     const auto& meter=a.detector;
     const auto period=DetectorState::step_s;
     const auto elapsed=period*std::round((meter.spent_j-prepared.spent_j)/(1.50*period))
@@ -532,14 +537,14 @@ void carried_sections(const std::string& root){
         check(present==std::array<int,3>{1,1,1},"three mounted sections not in posed skin");
         const Vec outside=station.location+Vec{2.*h.x,0.,0.};
         station.dent_store(a.spec,side,outside,5.e5,-2);
-        check(!station.broken() && station.shell_strain[1]==0.,"off-store strike spent stock");
+        check(!station.broken() && station.damage.strain[1]==0.,"off-store strike spent stock");
         const auto z=h.z*(side?.32:-.32);
         const Vec point=station.location+Vec{0.,-.3*h.y,z};
         station.dent_store(a.spec,side,point,2.e5,-1);
-        check(station.shell_strain[1]==0.,"rail-only contact charged payload");
+        check(station.damage.strain[1]==0.,"rail-only contact charged payload");
         a.absorb(Pylon0+side,point,{0.,1.,0.},5.);
-        check(station.shell_strain[1]>0. && station.shell_strain[1]<1. &&
-              !station.shell_strain[0] && !station.shell_strain[2],"light load spread to remote band");
+        check(station.damage.strain[1]>0. && station.damage.strain[1]<1. &&
+              !station.damage.strain[0] && !station.damage.strain[2],"light load spread to remote band");
         check(station.selectable(),"light load detached store");
         const auto before=a.flight.mass_kg-a.flight.fuel_kg;
         const auto slot_before=a.structure.part(Pylon0+side).mass;
@@ -578,7 +583,7 @@ void carried_sections(const std::string& root){
         near(total,kg,1.e-6,"store duplicated or lost");
         near(first,0.,1.e-6,"split moved centroid");
         near(length,2.*h.z,1.e-6,"trim intervals overlap or leave gap");
-        near(kinetic-.5*momentum.squared()/total,station.separation_j,.01,"unfunded relative velocity");
+        near(kinetic-.5*momentum.squared()/total,station.damage.separation_j,.01,"unfunded relative velocity");
         w.step();
         check(std::count_if(w.history.begin(),w.history.end(),[](const FlightEvent& e){
             return e.name=="store_break";

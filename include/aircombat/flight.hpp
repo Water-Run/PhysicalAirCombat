@@ -264,6 +264,18 @@ struct FlightEvent {
     void account(int receiver_part,double joules,double opening,double direct_m=0.);
 };
 
+// Stored work follows the article across the release joint.
+struct StoreDamage {
+    std::array<double,3> strain{};
+    double split_z=0.,separation_j=0.;
+    enum Part {receiver,controller,battery,load,motor,count};
+    std::array<double,count> loss{};
+    double fin_j=0.,work_j=0.;
+    bool broken()const{return strain[0]>=1. || strain[1]>=1. || strain[2]>=1.;}
+    bool disconnected()const{return loss[receiver]>=1. || loss[controller]>=1. || loss[battery]>=1.;}
+    void deform(Weapon,const SectionMaterial&,Vec point,double work,int band);
+};
+
 struct Station {
     Weapon store=Weapon::none;
     Rack state=Rack::empty;
@@ -277,9 +289,8 @@ struct Station {
     TankWall wall{};
     // Localised accumulated plastic work on the three tapered store cells.
     // A failed cross section is released separately from its rail.
-    std::array<double,3> shell_strain{};
-    double split_z=0.,separation_j=0.;
-    bool broken() const {return shell_strain[0]>=1. || shell_strain[1]>=1. || shell_strain[2]>=1.;}
+    StoreDamage damage{};
+    bool broken() const {return damage.broken();}
     void dent_store(const Airframe&,int station,Vec point,double work,int band);
     bool attached() const {return state==Rack::loaded || state==Rack::opening;}
     bool tank() const {return capacity_kg>0.;}
@@ -645,6 +656,11 @@ struct Effector {
     double born_fraction=0.;
     DetectorState detector{};
     int crossed=-1; // Last material traversal already settled on this trajectory.
+    StoreDamage damage{};
+    int rail=-1;
+    Vec free_axis{},spin{};
+    int crossed_store=-1;
+    Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
     double mass_kg() const;
     const char* observation() const;
 };
