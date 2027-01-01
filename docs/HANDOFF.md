@@ -10,7 +10,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | --- | --- | --- |
 | Claude 主会话 | 水上迫降与机体断裂 U1276、U1277，连带 U1196、U1197、U1223、U1224，合并与复核 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
 | Claude 操纵与 AI 线 | 便利辅助 U1242、AI 放轮 U1254、尾流 U1239、增稳分档 U1241 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`native/input.gd`、`native/hardware.gd` |
-| Claude 机体线 | 20 型蒙皮已推送，正在复查放轮与减速板状态 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 机体线 | 20 型蒙皮已推送，放轮与减速板状态已复查完 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
 | Claude 环境线 | 树林 U1222，之后是疏云、云图演变、天气预设 U1250 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp` |
 | Claude 地图线 | 机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，擦撞 U1264，三叉戟结构 U1265，残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/structure.cpp`、`src/breakup.cpp`、`src/contact.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段 |
@@ -128,6 +128,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 
 **机体**
 - 20 型都已登记蒙皮限额，`skin_audit.py --check` 全过。数值较大的几处已逐一看过，都不是破口：737 的 10,105 平方厘米是没有轮舱门的主轮，F‑5A 凸起 28.9 是发动机外罩与机身、机翼的正常交线，F‑20 和歼‑8I 的 fitting 是门板内侧结构件与门皮的搭接。能再减时只降不升。
+- 放轮和减速板张开已按修形后的机体重查 20 型。`transit_contacts.py check` 仍有超出登记数的飞行中接触，改前烘焙（746abb09）里的数与现在相同或只差几点，与蒙皮修形无关：F‑20、F‑5A、F‑5E 的挂架与襟副翼、缝翼，F‑15C 挂架之间，幻影 2000‑5 主支柱与机身（790、616 点，登记 392、294），苏‑15TM 仪表 1 点，安‑22 机组的手与驾驶盘（1,816、1,894 点，未登记，从外面看不到）。登记数没有改。
 - 换涂装或新增颜色会让合批的零件拆成独立网格，节点编号随之改变。这时也要重录 `movement.gd` 和 `gear_sweep.gd` 的姿态，否则 `shell_audit`、`tank_bays` 会大量误报。
 - 歼‑7G 3 号机身油箱有 312 个取样点露在外面。用本轮改动前的外形重扫也是这个数，留给机体系统专项（U1216、U1238）。
 - 歼‑8I 进气管道后段仍不够。z −9.3 至 −0.35 每发已有 0.276 平方米（需 0.274），再往后被 3 号机身油箱和主轮舱挤住，z 1.13 处只有 0.029 平方米。以前的检查只量到前段，所以没发现。先让 3 号油箱在 z −0.3 之前结束（机体系统专项的数据），再在 `tools/modeler/shenyang_interior.ts` 把后段移到主轮内侧。`data/installations.json` 里的 power 和 battery 也挡在原来的管道位置，现在管道从它们下方绕过。

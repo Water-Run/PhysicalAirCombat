@@ -83,5 +83,9 @@ export function wellFinish(moving:boolean){
     if((i+j)%3===0)cover(c,x+47,y+57,103,90);
     else for(const t of [.3,.7])seam(c,x+22,y+210*t,x+176,y+210*t);
   }
-  return painted(c,.61,.18);
+  // Sheet lining with the same finish on both faces. The skin itself carries
+  // primer on its inner face, see skin.gdshader.
+  const material=painted(c,.61,.18);
+  material.name="lining finish";
+  return material;
 }
