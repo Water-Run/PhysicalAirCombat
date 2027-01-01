@@ -191,6 +191,58 @@ Result run(Terrain& atlas,Case c,int trace=0){
     r.fill=std::max({a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail]});
     return r;
 }
+// Water thrown aside from touch to rest. Its energy comes out of the motion of
+// the aircraft, both sides of a level hull throw alike, and the step rate of
+// the world does not matter.
+struct Thrown {double early=0.,left=0.,right=0.,energy=0.,spent=0.,late=0.,fast=0.,high=0.,peak=0.;};
+Thrown thrown(Terrain& atlas,Case c,bool show){
+    const auto& type=airframe(c.model);
+    const auto planned=touch(type,type.dry_mass+c.fuel*type.fuel_capacity_kg,c.flaps);
+    c.speed=planned.speed;c.pitch=planned.incidence-std::atan2(c.sink,c.speed)/radians;
+    c.trim=trimmed(atlas,c);
+    World w("data/fdm",atlas,mission(c,c.sink));
+    auto& a=w.at(0);a.control=Control::pilot;
+    Pilot pilot{c.trim};Thrown t;double first=0.;int met=-1;
+    for(int k=0;k<20*w.hz;++k){
+        pilot.fly(a,c,1./w.hz);w.step();
+        if(!a.water_contact && first==0.)continue;
+        if(first==0.){first=.5*a.flight.mass_kg*a.velocity().squared();met=k;}
+        const double speed=a.velocity().length();
+        double flow=0.;
+        for(const auto& j:a.water_jets()){
+            const double kg=j.kg_s/w.hz;
+            (j.key%2?t.right:t.left)+=kg;flow+=j.kg_s;
+            if(k-met<2*w.hz)t.early+=kg;
+            t.energy+=.5*kg*j.velocity.squared();
+            if(speed<2.)t.late+=kg;
+            t.fast=std::max(t.fast,j.velocity.length());t.high=std::max(t.high,j.velocity.y);
+            if(show && k%(w.hz/4)==0)std::printf("   key %3d at %5.1f %5.1f %6.1f  out %6.1f up %5.1f  %7.0f kg/s\n",j.key,j.at.x,j.at.y,j.at.z,std::hypot(j.velocity.x,j.velocity.z),j.velocity.y,j.kg_s);
+        }
+        t.peak=std::max(t.peak,flow);
+        if(show && k%(w.hz/4)==0)std::printf("%5.2f s  %5.1f m/s  %8.0f kg/s\n",double(k)/w.hz,speed,flow);
+        t.spent=first-.5*a.flight.mass_kg*speed*speed;
+    }
+    return t;
+}
+int spray(Terrain& atlas,bool show){
+    int bad=0;
+    for(const char* model:{"B737-800","A320-214","C-130H","An-22"}){
+        std::array<Thrown,2> t;
+        for(int k=0;k<2;++k){Case c{model,1.07};c.hz=k?720:360;t[k]=thrown(atlas,c,show && !k);}
+        for(const auto& x:t)std::printf("%-10s first two seconds %6.0f  left %7.0f right %7.0f kg  energy %5.1f of %5.1f MJ  fastest %4.1f highest %4.1f m/s  peak %6.0f kg/s  after stop %3.0f kg\n",
+            model,x.early,x.left,x.right,x.energy/1e6,x.spent/1e6,x.fast,x.high,x.peak,x.late);
+        const double all=t[0].left+t[0].right;
+        const auto expect=[&](bool ok,const char* what){if(!ok){++bad;std::printf("FAILED %s: %s\n",model,what);}};
+        expect(all>1000.,"a ditching throws water");
+        expect(t[0].energy<.2*t[0].spent,"the spray holds no more than its share of the lost energy");
+        expect(std::abs(t[0].left-t[0].right)<.05*all,"a level hull throws alike to both sides");
+        // Later on a hull that skips goes its own way, as the pilot of this
+        // test corrects it once a step.
+        expect(std::abs(t[0].early-t[1].early)<.1*t[0].early,"the same water at twice the step rate");
+        expect(t[0].late<.02*all,"no spray from a floating wreck");
+    }
+    return bad?1:0;
+}
 void print(const Result& r){
     if(!r.error.empty()){std::printf("%-12s sink %.1f ERROR %s\n",r.c.model.c_str(),r.c.sink,r.error.c_str());return;}
     std::printf("%-12s v %5.1f pitch %4.1f sink %.1f | ax %5.1f g nz %5.1f  pitch %6.1f..%5.1f roll %5.1f  stop %5.1f s  under %5.1f s  carried %.2f fill %.2f  peak %6.0f kPa crush %.4f health %.2f  %s%s\n",
@@ -226,6 +278,7 @@ int main(int argc,char** argv){
         print(run(atlas,c,mode=="trace"?1:2));
         return 0;
     }
+    if(mode=="spray"){Terrain atlas("data/terrain/strait.acd");return spray(atlas,argc>3);}
     if(mode=="real"){
         // NTSB/AAR-10/03 table 2 gives the figures of the A320 certification and
         // of US Airways 1549. Water damage began at frame 49, 0.56 of the length,

@@ -507,6 +507,26 @@ struct Immersion {
     // Water load on the bottom of each bay of the hull and the area it wets.
     std::array<double,HullDesign::bays> bed_n{},bed_m2{};
     int first=-1;
+    // Power that the pressure of the hull, in thirds of a compartment, and of
+    // every other part spends on the water near the surface, W. Mean over the
+    // last few hundredths of a second, with the place and the velocity it came
+    // from, both weighted by the power.
+    struct Stir {
+        double watt=0.,beam=0.;
+        Vec at{},speed{};
+        void fade(double keep){watt*=keep;beam*=keep;at*=keep;speed*=keep;}
+        void add(double w,Vec where,Vec v,double half){watt+=w;beam+=w*half;at+=where*w;speed+=v*w;}
+    };
+    static constexpr int hull_stirs=12;
+    std::array<Stir,hull_stirs+part_count> stir{};
+};
+// A sheet of water that leaves the side of a hull, an engine or a wing.
+struct WaterJet {
+    int key=0;
+    Vec at{};      // body axes, at the edge of the wetted face
+    Vec velocity{};// world axes, m/s
+    Vec reach{};   // half length of the edge it leaves, body axes
+    double kg_s=0.;
 };
 
 // Approximate game profiles, shared between the stand and live dynamics.
@@ -674,8 +694,9 @@ struct AircraftSlot {
     void resolve_free_body();
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     // Impulse of the water on one length of the fuselage in a step.
-    struct HullPatch {int part=0;Vec at,normal{},impulse{};double pressure=0.,area=0.,work=0.,entry=0.,speed=0.;};
+    struct HullPatch {int part=0;Vec at,normal{},impulse{};double pressure=0.,area=0.,work=0.,entry=0.,speed=0.,beam=0.;int bay=-1;};
     bool sheltered(Vec)const;
+    std::vector<WaterJet> water_jets()const;
     void plane_hull(const Motion&,double level,Vec up,double h,std::vector<HullPatch>& out);
     // Share of the hull bottom where the water has let air in, bay by bay.
     std::array<double,HullDesign::bays> hull_air=dry_hull();

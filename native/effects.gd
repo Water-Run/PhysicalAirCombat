@@ -32,6 +32,7 @@ var bolt_mat:=StandardMaterial3D.new()
 var hazard:=OmniLight3D.new()
 var bursts:Array=[]
 var weapon_sparks:=preload("res://weapon_sparks.gd").new()
+var sea:=preload("res://water_spray.gd").new()
 var sprites:=MultiMesh.new()
 var sprite_node:MultiMeshInstance3D
 var pressure_pa:=101325.
@@ -113,6 +114,8 @@ func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     hazard.light_energy=0.
     add_child(hazard)
     add_child(weapon_sparks)
+    sea.open(noise_,performance)
+    add_child(sea)
     var skin:=ShaderMaterial.new()
     skin.shader=preload("res://shaders/fragment.gdshader")
     var sheet:=BoxMesh.new()
@@ -606,6 +609,7 @@ func recall(rows:Array,geo:GEO,actor:RIG)->void:
         var frame:=RIG.orientation(row.own.angles)
         if int(row.own.end)==0:
             _air(geo,actor,row.state,row.own,origin,frame)
+        sea.feed(int(row.own.get("slot",0)),row.own,geo,origin,frame,clock,drift)
         if not row.own.get("damage",[]).is_empty():
             _damage(row.own,geo,origin,frame,RIG.vec(row.own.velocity))
         for entry in row.get("objects",[]):
@@ -639,12 +643,6 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary,origin:Vector3,frame:B
             _sample("ice%d"%int(plume[0]),geo.geo(tail),1.24,float(plume[2]),Color(.86,.892,.936),12.,.06)
     else:
         _legacy_wake(geo,actor,origin,frame,s,pose_)
-    if pose_.get("water",false) and s.tas>4.:
-        var rush:=smoothstep(4.,92.,s.tas)
-        for side in [-1.,1.]:
-            var foam:=origin+frame*Vector3(side*(1.16+2.7*rush),0.,1.53)
-            foam.y=origin.y-float(s.agl)+.135
-            _sample("foam"+str(side),geo.geo(foam),.21+1.2*rush,.41+.34*rush,Color("cddfe9"),1.76,.036)
     if pose_.get("water",false) or not s.wow:return
     if s.has("tyres"):
         _tyre_trails(geo,origin,frame,s,pose_)
@@ -1355,6 +1353,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         for ring in rings:ring.node.queue_free()
         rings.clear()
         weapon_sparks.reset()
+        sea.reset()
         clouds.clear()
         clock=-1.
     hazard.light_energy=0.
@@ -1376,7 +1375,10 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     _pieces(packet,geo,aircraft,actor.mode)
     _moving(packet,geo,actor.mode)
     for subject in aircraft.values():
-        if subject.visible and not subject.last_pose.is_empty():_combustion(subject,geo)
+        if not subject.visible or subject.last_pose.is_empty():continue
+        _combustion(subject,geo)
+        sea.feed(int(subject.last_pose.get("slot",0)),subject.last_pose,geo,subject.position,subject.basis,clock,drift)
+    sea.draw_at(geo,clock,daylight,sunward)
     for key in fuel_volumes.keys():
         if active_fuel.has(key):continue
         fuel_volumes[key].queue_free()

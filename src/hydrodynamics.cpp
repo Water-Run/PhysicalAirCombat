@@ -219,7 +219,7 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         p.part=owner(i);p.at=c.at;p.normal=c.out;p.entry=std::max(0.,c.entry);p.speed=speed;
         if(l.weight>0.)p.at.z+=l.moment/l.weight;
         p.pressure=std::max(0.,l.force)/(2.*std::max(l.wet,.25*c.beam));
-        p.area=2.*l.wet*length;
+        p.area=2.*l.wet*length;p.beam=l.wet;p.bay=i;
         double push=l.force*shared*length*h;
         if(push*c.entry>0.)push/=1.+std::abs(push)*body.inverse_mass(c.at,c.out)/std::abs(c.entry);
         p.impulse=-c.out*push;
@@ -308,6 +308,57 @@ bool AircraftSlot::sheltered(Vec p)const{
     return false;
 }
 
+// Where the water goes that a hull pushes aside. Pressure at the edge of the
+// wetted face falls to that of the air, so the sheet leaves with the full speed
+// of the stream past the hull (Bernoulli) and only its direction changes. Seen
+// from still water it then runs along with the hull and out to the side. The
+// power spent on a sheet fixes its mass. A fifth of the power of the pressure
+// goes into it, the rest stays behind as waves and turbulence. That share and
+// the two angles are fitted.
+std::vector<WaterJet> AircraftSlot::water_jets()const{
+    std::vector<WaterJet> out;
+    if(!water.contact)return out;
+    constexpr double share=.2,turned=70.*radians,raised=40.*radians,least=.2,crest=.4;
+    const Frame basis=frame();
+    const auto& form=structure.hull_form();
+    for(int k=0;k<int(water.stir.size());++k){
+        const auto& s=water.stir[k];
+        if(s.watt<1.)continue;
+        const Vec at=s.at/s.watt,v=s.speed/s.watt;
+        const double speed=v.length();
+        if(speed<1.)continue;
+        const bool hull=k<Immersion::hull_stirs;
+        const int id=k-Immersion::hull_stirs;
+        const bool panel=!hull && ((id>=RootL && id<=WingR) || id==StabL || id==StabR);
+        const Vec level{v.x,0.,v.z};
+        Vec out_side=basis.right;out_side.y=0.;
+        out_side=out_side.squared()>1.e-6?out_side.normalized():Vec{1.,0.,0.};
+        const Vec rise{0.,1.,0.};
+        for(int side:{-1,1}){
+            if(panel && side*at.x<0.)continue;
+            WaterJet j;
+            j.key=2*k+(side>0);
+            j.velocity=level*(1.-std::cos(turned))+
+                (out_side*(side*std::cos(raised))+rise*std::sin(raised))*(speed*std::sin(turned));
+            // A sheet that gravity stops within a hand's breadth never leaves
+            // the surface. It is a bow wave. The height is a fit.
+            const double rise_m=j.velocity.y*j.velocity.y/(2.*gravity);
+            j.kg_s=share*s.watt*(panel?1.:.5)/(.5*j.velocity.squared())*-std::expm1(-rise_m*rise_m/(crest*crest));
+            if(j.kg_s<least)continue;
+            j.at=at+Vec{side*s.beam/s.watt,0.,0.};
+            if(hull){
+                constexpr int group=HullDesign::bays/Immersion::hull_stirs;
+                j.reach={0.,0.,.5*(form.edge[(k+1)*group]-form.edge[k*group])};
+            }else{
+                const auto& half=structure.part(id).half;
+                j.reach=panel?Vec{.6*half.x,0.,0.}:Vec{0.,0.,.5*half.z};
+            }
+            out.push_back(j);
+        }
+    }
+    return out;
+}
+
 // Integration over the surviving, deformed surface. Lift on a moving
 // inclined bottom is evaluated separately from displacement at rest. Only
 // part of the work lost to spray and wake is transmitted to the truss.
@@ -319,6 +370,9 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     water.contact=false;
     water.displaced=water.flooded=water.impact=0.;
     water.surface=floor.elevation;
+    constexpr double blur=.03; // s, over which the spray is averaged
+    const double fresh=-std::expm1(-h/blur);
+    for(auto& s:water.stir)s.fade(1.-fresh);
     const auto up=floor.normal;
     const double level=floor.elevation-body.pos.alt;
     double first_depth=-1.;
@@ -430,8 +484,9 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             // from the side (Hoerner, Fluid-Dynamic Drag, 1965, chapter 3).
             const double blunt=gear?.61:engine?.104:solid?.053:stump>0.?.8:0.;
             const double flank=solid?.198:stump>0.?.8*std::min(1.,projected/(2.*form.half[bay])):0.;
+            const double rubbing=.003*(1.+saturate(depth/projected-1.));
             const double factor=blunt*frontal*nose+flank*lateral+
-                .003*(1.+saturate(depth/projected-1.))+(solid?0.:std::numbers::pi*.125*std::min(.25,thin*thin));
+                rubbing+(solid?0.:std::numbers::pi*.125*std::min(.25,thin*thin));
             const Vec drag=-dir*(.5*rho*wetted*factor*speed*speed*std::sqrt(fraction)*h);
             // Quadratic resistance on the mass felt at this point, integrated
             // over the step: u' = -k u^2. It slows the water entry and never
@@ -450,7 +505,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             structure.reaction(id,arm,local);
             if(live)dynamics.impulse(arm,local);
             structure.water_impulse(id,arm,local);
-            const double work=std::max(0.,-.5*reaction.dot(initial_v+body.point_velocity(arm)));
+            const Vec passing=(initial_v+body.point_velocity(arm))*.5;
+            const double work=std::max(0.,-reaction.dot(passing));
+            // Friction throws nothing up, and neither does what a face does
+            // well below the surface.
+            const double parted=-eased*(thrust+drag*(1.-rubbing/factor)).dot(passing);
+            if(parted>0.)water.stir[Immersion::hull_stirs+id].add(
+                parted/h*fresh*std::exp(-sheet/std::max(.1,projected)),arm,passing,panel?0.:piece.half.x);
             // Friction heats water. Only the normal impact and the
             // intercepted frontal flow are available to deform the shell.
             // The gathered mass is that of the whole face, not of the sliver
@@ -546,6 +607,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const double plastic=saturate(1.-capacity/std::max(s.pressure,1.));
         const double rake=saturate(s.entry/std::max(.01,s.speed));
         const double transferred=s.work*plastic*plastic*std::lerp(.36,.71,rake);
+        if(s.bay>=0 && s.work>0.)water.stir[s.bay*Immersion::hull_stirs/HullDesign::bays].add(
+            s.work/h*fresh,s.at,body.point_velocity(s.at),s.beam);
         const auto d=s.at-piece.center;
         const int bin=std::clamp(int(1.5*(d.z/std::max(.01,piece.half.z)+1.)),0,2)*2+int(d.x>0.);
         auto& patch=sum[s.part].patches[bin];

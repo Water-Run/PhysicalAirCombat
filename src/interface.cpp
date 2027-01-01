@@ -506,7 +506,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         if(const auto* leg=gear_leg(a.spec.id,i);leg && leg->axles>1)angles.push_back(pose.bogie_pitch);
         kinematics.push_back(std::move(angles));
     }
-    json rail=json::array(), servos=json::array(), forces=json::array(), panels=json::array(), ailerons=json::array();
+    json rail=json::array(), servos=json::array(), forces=json::array(), panels=json::array(), ailerons=json::array(), sheets=json::array();
+    for(const auto& j:a.water_jets())if(j.kg_s>2.)sheets.push_back({j.key,vector(j.at),vector(j.velocity),vector(j.reach),rounded(j.kg_s,10.)});
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);
         auto& points=rail.emplace_back(json::array());
@@ -571,6 +572,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"finishAge",rounded(-std::expm1(-a.hours_at_start/std::max(1.,a.spec.service_hours>0.?a.spec.service_hours:10000.)))},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
+        {"spray",std::move(sheets)},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
         {"rails",std::move(rail)},{"servos",std::move(servos)},{"ailerons",std::move(ailerons)},{"spoilers",std::move(panels)},{"loads",std::move(forces)},
         {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
