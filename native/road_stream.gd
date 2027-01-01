@@ -37,7 +37,7 @@ class Packet extends RefCounted:
 
     static func unpack(file:FileAccess,desc:Dictionary,covers:Array)->Array:
         file.seek(desc.offset)
-        var payload:=file.get_buffer(desc.encoded).decompress(desc.size,FileAccess.COMPRESSION_DEFLATE)
+        var payload:=page(file.get_buffer(desc.encoded),desc)
         if payload.size()!=desc.size:
             return []
         var nv:int=desc.vertices
@@ -76,6 +76,12 @@ class Packet extends RefCounted:
             arrays[Mesh.ARRAY_INDEX]=keep
         return arrays
 
+    # Both archive forms give the same bytes: vertex arrays, then the indices.
+    static func page(packed:PackedByteArray,desc:Dictionary)->PackedByteArray:
+        if int(desc.get("layout",-1))<0:return packed.decompress(desc.size,FileAccess.COMPRESSION_DEFLATE)
+        var body:=packed.decompress(desc.stored,FileAccess.COMPRESSION_ZSTD)
+        return FlightAtlas.street_page(body,desc.vertices,desc.indices,desc.layout)
+
     static func _data_block(buffer:PackedByteArray,offset:int,empty,count_:int,bytes:int):
         var header:=var_to_bytes(empty)
         header.encode_u32(4,count_)
@@ -87,7 +93,7 @@ func issue(zone:Node,desc:Dictionary,path:String,covers:Array)->bool:
     var packet:=Packet.new()
     packet.path=path
     packet.spec={"offset":desc.offset,"encoded":desc.encoded,"size":desc.size,
-        "vertices":desc.vertices,"point":desc.point}
+        "vertices":desc.vertices,"indices":desc.indices,"layout":desc.layout,"stored":desc.stored,"point":desc.point}
     if desc.has("omit"):packet.spec.omit=desc.omit
     packet.covers=covers
     var id:=WorkerThreadPool.add_task(packet.decode,false,"City mesh page")

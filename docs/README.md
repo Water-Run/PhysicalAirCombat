@@ -80,6 +80,7 @@
 | 想追到哪里 | 资料与复现 |
 | --- | --- |
 | 启动、操纵、外设、显示与命名 | [按键与操作](quick-flight.md) · [飞行百科](handbook.md) · [界面验收](ui-checklist.md) |
+| 在别的电脑上编译、测试和渲染 | [远端工具用法与约定](remote.md) |
 | 飞行动力学与机载系统 | [物理设计](physical-world.md) · [动力学来源](flight-model.md) · [机载操纵系统](flight-controls.md) · [电力与液压](accessory-power.md) · [收放作动](actuators.md) · [发动机转子](engine-shafts.md) · [挂架与外油](external-stores.md) |
 | 结构、碰撞与声音 | [翼段与接触](structural-flight.md) · [飞行与碰撞验收](flight-regressions.md) · [声场与录音](physical-audio.md) · [基础音效库](sound.md) |
 | 机型、资料和验证 | [机型总表](requirements/aircraft.md) · [批次计划](fleet-plan.md) · [原型核查](route-models.md) · [加载图与重拍](photographs.md) · [几何记录](geometry.md) · [活动件、受力与破坏](model-verification.md) |

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include <aircombat/weather_kinds.hpp>
 #include "aircraft/av90.inc"
 #include "frame_jobs.hpp"
 #include "participants.hpp"
@@ -248,7 +249,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     mission.validate_participants();
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
-        mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>unsigned(Weather::cyclone) || unsigned(mission.scenario)>unsigned(Scenario::acm))
+        mission.fuel<0 || mission.fuel>1 || std::size_t(mission.weather)>=weather_kinds.size() || unsigned(mission.scenario)>unsigned(Scenario::acm))
         throw std::invalid_argument("Invalid scenario");
     hz=std::clamp(mission.physics_hz,min_physics_hz,max_physics_hz);
     step_dt=1.0/double(hz);

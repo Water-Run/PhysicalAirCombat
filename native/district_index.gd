@@ -39,8 +39,11 @@ func decode()->void:
 
 func _directory(path:String,network:bool)->bool:
     var file:=FileAccess.open(path,FileAccess.READ)
-    if file==null or file.get_buffer(4).get_string_from_ascii()!="WL01":
-        return false
+    if file==null:return false
+    var tag:=file.get_buffer(4).get_string_from_ascii()
+    # WL02 keeps the vertex columns of each page together. See street_pages.hpp.
+    var columns:=tag=="WL02"
+    if not columns and tag!="WL01":return false
     var n:=file.get_32()
     if n>1000:return false
     for k in n:
@@ -52,10 +55,13 @@ func _directory(path:String,network:bool)->bool:
         var ni:=file.get_32()
         var size_bytes:=file.get_32()
         var encoded:=file.get_32()
-        if nv<1 or ni<3 or size_bytes!=nv*40+ni*4 or size_bytes>64*1024*1024 or encoded>size_bytes+4128:
+        var layout:=file.get_32() if columns else -1
+        var full:=nv*40+ni*4
+        var stored:=nv*40 if columns and layout&2==0 else full
+        if nv<1 or ni<3 or size_bytes!=stored or full>64*1024*1024 or encoded>size_bytes+4128 or layout>3:
             return false
         var desc:={"point":Vector2((x+.5)*2000.,(z+.5)*2000.),"offset":file.get_position(),
-            "vertices":nv,"size":size_bytes,"encoded":encoded,"node":null,"distance":0.,
+            "vertices":nv,"indices":ni,"layout":layout,"size":full,"stored":size_bytes,"encoded":encoded,"node":null,"distance":0.,
             "network":network,"range":road_range if network else reach}
         if desc.offset+encoded>file.get_length():return false
         # A dense urban district can contain hundreds of thousands of

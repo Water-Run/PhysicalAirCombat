@@ -5,6 +5,7 @@
 #include <aircombat/flight.hpp>
 #include <aircombat/water.hpp>
 #include <aircombat/housing.hpp>
+#include <aircombat/street_pages.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
@@ -176,6 +177,7 @@ protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root","terrain_file"), &FlightAtlas::open,DEFVAL(String()));
         ClassDB::bind_static_method("FlightAtlas",D_METHOD("chart_batch","cells"), &FlightAtlas::chart_batch);
+        ClassDB::bind_static_method("FlightAtlas",D_METHOD("street_page","body","vertices","indices","mode"), &FlightAtlas::street_page);
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
         ClassDB::bind_method(D_METHOD("horizon"), &FlightAtlas::horizon);
@@ -194,6 +196,15 @@ public:
                 std::string(root.utf8().get_data())+"/terrain/strait.acd":std::string(terrain.utf8().get_data()));
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
+    }
+    // Vertex arrays of a street or facade page kept in columns. An empty
+    // array means that the sizes in the directory do not fit the page.
+    static PackedByteArray street_page(const PackedByteArray& body,int64_t vertices,int64_t indices,int64_t mode) {
+        PackedByteArray raw;
+        if(vertices<4 || indices<3 || vertices>2000000 || indices>6000000 || mode<0)return raw;
+        raw.resize(vertices*40+indices*4);
+        if(!aircombat::street_pages::weave(body.ptr(),std::size_t(body.size()),std::uint32_t(vertices),std::uint32_t(indices),std::uint32_t(mode),raw.ptrw()))raw.clear();
+        return raw;
     }
     // An RLM page is already a set of projected line segments. Keep a
     // unit normal and an unscaled lengthwise axis per segment so changing

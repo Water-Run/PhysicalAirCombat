@@ -8,6 +8,7 @@ from pathlib import Path
 import json,struct,zlib
 import numpy as np
 from scipy.ndimage import gaussian_filter
+import street_pages
 
 CITY=Path(__file__).resolve().parents[1]/"data"/"city"
 W,H=5120,5120
@@ -37,7 +38,7 @@ def raster(city,records,west,north,span_x,span_y,w_px,h_px,clearance):
         facade=(w+d)*np.maximum(h,1.)*.00091
         use=np.where(style<1.5,1.,.34)
         add(buildings,x,z,np.minimum(facade,5.)*use*(.74+.42*np.mod(seed,1)))
-        with (city/(key+".roads")).open("rb") as f:
+        with street_pages.open_pages(city/(key+".roads")) as f:
             mark,count=struct.unpack("<4sI",f.read(8))
             if mark!=b"WL01":raise ValueError(key)
             for k in range(count):

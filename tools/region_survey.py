@@ -20,6 +20,7 @@ import sys
 import zlib
 
 import numpy as np
+import street_pages
 
 from gazetteer_check import phase, scales, table
 import prefectures
@@ -62,7 +63,7 @@ class Grid:
 
 def tiers(path):
     """Length of the paved quads and of those that carry a road tier, by 2 km page."""
-    with path.open("rb") as f:
+    with street_pages.open_pages(path) as f:
         _, n = struct.unpack("<4sI", f.read(8))
         for _ in range(n):
             x, z, nv, _, _, size = struct.unpack("<ii4I", f.read(24))

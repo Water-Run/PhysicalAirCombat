@@ -196,7 +196,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-11或名称)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 与 F-CK-1A 为 8 项整数挂载码，经国号最后两项为中线前后位)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截或编队 BVR 对方僚机 opposingWingman。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-11或名称)、机场 runway(索引或名称/ICAO)、天气 weather("+"/".join(range(HOME.WEATHER.size()).map(func(i:int)->String:return str(i)+HOME.WEATHER[i]))+"或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 与 F-CK-1A 为 8 项整数挂载码，经国号最后两项为中线前后位)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截或编队 BVR 对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -213,7 +213,7 @@ func _register_all(k: Node, scope) -> void:
 					"description":"空中开局任务均可用 map 选点。自由飞行用 low / medium / high，进近用 short_final / long_final，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
 				"scenario": {"description": "任务编号 0-11 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗/超视距 BVR/编队 BVR/近距 ACM）"},
 				"runway": {"description": "机场索引、ICAO 或中文名称"},
-				"weather": {"description": "天气编号 0-5 或名称（晴空/疏云/阴天/阵雨/强对流/台风）"},
+				"weather": {"description": "天气编号 0-%d 或名称（%s）"%[HOME.WEATHER.size()-1,"/".join(HOME.WEATHER)]},
 				"hour": {"type": "number", "description": "当地时间小时数 0.0 - 23.99"},
 				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
 				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},

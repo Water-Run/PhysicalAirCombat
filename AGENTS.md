@@ -6,6 +6,7 @@
 
 本仓库是原生、基于物理的飞行战斗模拟器。启动新任务时先读 [交接记录](docs/HANDOFF.md)、[按输入顺序逐条对照](docs/requirements/inputs.md)、[完整机队](docs/requirements/aircraft.md) 与 [近期顺序](docs/development-log.md)。用户的后续更正优先。同一编号在本机 `local/handoff/comparison.md` 对应原话、原始附图和解释。只在本机可用时读这些私有材料，绝不能加入 Git、公开说明、截图或网络请求。
 
+- **重活不在用户的电脑上跑。** 编译、CTest、烘焙、Godot 测试和渲染一律用 `python tools/remote.py` 交给别的电脑，见 [在别的电脑上跑重活](docs/remote.md)。跑完清理自己的中间产物。
 - 先确认所在分支、工作区变更和 `VERSION`。区分已交付标签、开发提交和未来意向。不要把生成参数、入口、概念图或通过编译等同可驾驶机型。
 - 每条后续反馈保留原意、条件、图片证据、替代关系和验收方式。不要用概括性进度报告覆盖原始要求。涉及机型先查全表与实装列表，新增型号同步登记。
 - 建模前读[活动件、结构与穿模验收](docs/model-verification.md)，保留动作扫描、受载试飞、逐帧截图和相交复查。读本机 `local/handoff/dumps.md` 获取案例与第一处分歧。旧版与新包数据目录有别。

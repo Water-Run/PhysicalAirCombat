@@ -258,6 +258,12 @@ void numbers(bool print){
     bool refused=false;
     try{climate_grid(Weather(weather_kinds.size()),20,0);}catch(const std::invalid_argument&){refused=true;}
     check(refused,"a weather number beyond the list was accepted");
+    Terrain terrain("data/terrain/strait.acd");
+    Mission m;m.weather=Weather(weather_kinds.size()-1);
+    World last("data/fdm",terrain,m);
+    m.weather=Weather(weather_kinds.size());refused=false;
+    try{World beyond("data/fdm",terrain,m);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"the world accepted a weather number beyond the list");
 }
 }
 int main(int argc,char** argv){

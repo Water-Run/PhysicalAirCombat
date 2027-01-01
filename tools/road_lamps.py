@@ -16,6 +16,7 @@ import zlib
 import numpy as np
 import shards
 from scipy.spatial import cKDTree
+import street_pages
 
 from road_corridors import CITY, GRID, SX, SZ, offsets
 
@@ -27,7 +28,7 @@ def road_pages(city, key):
     meta=json.loads((city/(key+".json")).read_text("utf8"))
     lat,lon=meta["origin"]
     delta,scale=offsets(lon,lat,*meta["scale"])
-    with (city/(key+".roads")).open("rb") as f:
+    with street_pages.open_pages(city/(key+".roads")) as f:
         mark,n=struct.unpack("<4sI",f.read(8))
         if mark!=b"WL01":raise ValueError(key)
         for _ in range(n):

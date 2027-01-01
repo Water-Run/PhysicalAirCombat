@@ -22,6 +22,7 @@ import shards
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
+import street_pages
 
 from strait_pages import CITY
 
@@ -323,7 +324,7 @@ def patch_roads(path, old, new, *, lanes=None, openings=None):
     area=0
     surfaces=0
     result=bytearray()
-    with path.open("rb") as file:
+    with street_pages.open_pages(path) as file:
         header=file.read(8)
         tag,pages=struct.unpack("<4sI",header)
         if tag!=b"WL01":raise ValueError(path)
@@ -408,7 +409,7 @@ def patch_roads(path, old, new, *, lanes=None, openings=None):
         if file.read(1):raise ValueError("Trailing bytes in WL01")
     if count!=len(old) or area!=len(old) or surfaces!=2*len(old):
         raise ValueError(f"Missing bridge faces at {path.name}: {count}/{area}/{surfaces} expected {len(old)}")
-    path.write_bytes(result)
+    street_pages.save(path,bytes(result))
 
 
 def patch_supports(city, key, old, new, free, rail):

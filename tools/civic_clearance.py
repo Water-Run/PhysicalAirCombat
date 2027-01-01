@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Clear trunks from the actual street mesh and the retained walls."""
+from io import BytesIO
 from math import floor
 import json
 import struct
 import zlib
 import numpy as np
 import shapely as sp
+import street_pages
 
 
 def rectangles(rows):
@@ -26,7 +28,7 @@ class Municipal:
         self.omit=set(replaced.get("skip",[]))
         self.pages={}
         self.roads={}
-        with path.with_suffix(".roads").open("rb") as file:
+        with self.streets() as file:
             tag,count=struct.unpack("<4sI",file.read(8))
             if tag!=b"WL01":raise ValueError("Street directory missing")
             for _ in range(count):
@@ -34,11 +36,16 @@ class Municipal:
                 self.pages[(x,z)]=(file.tell(),nv,ni,size,packed)
                 file.seek(packed,1)
 
+    def streets(self):
+        # Both forms of the archive are read as WL01, kept for the many lookups.
+        if not hasattr(self,"raw"):self.raw=street_pages.open_pages(self.path.with_suffix(".roads")).getvalue()
+        return BytesIO(self.raw)
+
     def road_edges(self,key):
         if key not in self.pages:return None
         if key in self.roads:return self.roads[key]
         offset,nv,ni,size,packed=self.pages[key]
-        with self.path.with_suffix(".roads").open("rb") as source:
+        with self.streets() as source:
             source.seek(offset)
             raw=zlib.decompress(source.read(packed))
         if len(raw)!=size:raise ValueError("Incomplete street tile")

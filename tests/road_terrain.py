@@ -16,11 +16,12 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from civic_geometry import tile
+import street_pages
 from strait_pages import WEST, SOUTH, WIDTH, HEIGHT
 
 
 def series(city,key):
-    with (city/(key+".roads")).open("rb") as f:
+    with street_pages.open_pages(city/(key+".roads")) as f:
         tag,n=struct.unpack("<4sI",f.read(8))
         if tag!=b"WL01":raise ValueError(key)
         for _ in range(n):

@@ -19,6 +19,7 @@ import zlib
 
 import numpy as np
 from scipy.spatial import cKDTree
+import street_pages
 
 import city
 from strait_pages import ROOT, CITY
@@ -158,7 +159,7 @@ def reface(path,rows,changes):
         tile=(math.floor(x/2000.),math.floor(z/2000.))
         if seed in by_page[tile]:raise ValueError("Ambiguous wall token")
         by_page[tile][seed]=(base,h,height)
-    with path.open("rb") as source:
+    with street_pages.open_pages(path) as source:
         mark,count=struct.unpack("<4sI",source.read(8))
         if mark!=b"WL01":raise ValueError(path)
         dest=bytearray(struct.pack("<4sI",mark,count))
@@ -186,7 +187,8 @@ def reface(path,rows,changes):
             dest.extend(struct.pack("<ii4I",i,j,nv,ni,size,len(payload)))
             dest.extend(payload)
         if source.read(1) or by_page:raise ValueError("Missing facade pages")
-    return dest
+    with path.open("rb") as source:
+        return street_pages.compact(bytes(dest)) if source.read(4)==b"WL02" else dest
 
 
 def reindex(path,rows):

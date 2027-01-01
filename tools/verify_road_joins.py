@@ -12,6 +12,7 @@ import struct
 import zlib
 
 import numpy as np
+import street_pages
 
 from road_furniture import Reservations
 from road_network import ELEVATED, FORMAT, START, SPOOLS
@@ -103,7 +104,7 @@ def verify(folder):
             centre=((mid-offset[::2])*scale[::2]).astype(np.float64)
             page=tuple(np.floor(centre/2000.).astype(int))
             keys[page].append((i,expected,at_start))
-        with (folder/(key+".roads")).open("rb") as src:
+        with street_pages.open_pages(folder/(key+".roads")) as src:
             mark,count=struct.unpack("<4sI",src.read(8))
             if mark!=b"WL01":raise ValueError(key)
             for _ in range(count):

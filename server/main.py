@@ -14,6 +14,10 @@ from websockets.exceptions import ConnectionClosed
 from room import Room, Simulator, Rejected, checked_index, key_set
 
 
+# The place of a row is the number of the preset, here as on every page.
+WEATHER=json.loads((Path(__file__).resolve().parents[1]/"native/weather.json").read_text("utf8"))
+
+
 async def send_updates(peer,client):
     while True:
         await peer.send(await client.inbox.get())
@@ -95,7 +99,7 @@ if __name__=="__main__":
     cli.add_argument("--library",type=Path,help="Path to a local aircombat_host library")
     cli.add_argument("--aircraft",default="F-20",help="Player airframe registered in the selected simulation library")
     cli.add_argument("--runway",type=int,default=0)
-    cli.add_argument("--weather",type=int,choices=range(6),default=1)
+    cli.add_argument("--weather",type=int,choices=range(len(WEATHER)),metavar=f"0-{len(WEATHER)-1}",help="，".join(f"{i} {w['name']}" for i,w in enumerate(WEATHER)),default=1)
     cli.add_argument("--paused",action="store_true")
     cli.add_argument("--local",default=str(Path(__file__).resolve().parents[1]/"local/server"))
     cli.add_argument("--cert",help="TLS certificate chain for WSS")

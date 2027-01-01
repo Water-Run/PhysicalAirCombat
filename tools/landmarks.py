@@ -19,6 +19,7 @@ import zlib
 
 import numpy as np
 import shapely as sp
+import street_pages
 
 import shards
 from civic_geometry import CITY, Site, remember, scales
@@ -40,7 +41,8 @@ def excluded_faces(code,rows,removed,folder=CITY):
         by_tile.setdefault(tile,set()).add(float(a[8]))
     if not by_tile:return {}
     runs={}
-    with (folder/f"{code}.walls").open('rb') as file:
+    encoded=street_pages.sizes(folder/f"{code}.walls")
+    with street_pages.open_pages(folder/f"{code}.walls") as file:
         magic,count=struct.unpack('<4sI',file.read(8))
         if magic!=b'WL01':raise ValueError(code+' wall header')
         for _ in range(count):
@@ -63,7 +65,8 @@ def excluded_faces(code,rows,removed,folder=CITY):
                 raise ValueError("Mixed wall face")
             ends=np.flatnonzero(np.diff(np.r_[False,delete,False].astype('i1'))).tolist()
             if any(v%3 for v in ends):raise ValueError("Misaligned wall cut")
-            runs[f"{x},{z}"]=[nv,ni,size,ends]
+            # The game checks the size that its directory gives for the page.
+            runs[f"{x},{z}"]=[nv,ni,encoded[key],ends]
     if by_tile:raise ValueError(f"{code} missing wall page {list(by_tile)}")
     return runs
 

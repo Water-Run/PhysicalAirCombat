@@ -13,6 +13,7 @@ import struct
 import zlib
 
 import numpy as np
+import street_pages
 
 from civic_geometry import CITY, ROOT, surface
 from civic_terminals import strip_index
@@ -27,7 +28,7 @@ def walls(path,offsets):
         layer=pending[address]
         if seed in layer:raise ValueError("Ambiguous building tag")
         layer[seed]=dy
-    with path.open("rb") as source:
+    with street_pages.open_pages(path) as source:
         header=source.read(8)
         magic,count=struct.unpack("<4sI",header)
         if magic!=b"WL01":raise ValueError("Invalid facade archive")
@@ -49,7 +50,7 @@ def walls(path,offsets):
             output.extend(struct.pack("<ii4I",i,j,nv,ni,size,len(block)))
             output.extend(block)
     if pending:raise ValueError("Missing wall page in "+path.name)
-    path.write_bytes(output)
+    street_pages.save(path,bytes(output))
 
 
 def update(zone,near,counters):

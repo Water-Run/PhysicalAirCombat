@@ -649,7 +649,7 @@ func _pick_view()->void:
     var hours:=[6.5,9.5,12.,15.,17.5,20.]
     var sun:=int(preferences.scene_hour)-1
     if sun<0:sun=rng.randi_range(0,4)
-    preview_air={"weather":clampi(forecast,0,5),"hour":hours[clampi(sun,0,5)],"weatherSeed":rng.randi_range(0,10000000),"runway":int(selection.runway)}
+    preview_air={"weather":clampi(forecast,0,HOME.WEATHER.size()-1),"hour":hours[clampi(sun,0,5)],"weatherSeed":rng.randi_range(0,10000000),"runway":int(selection.runway)}
     # Preview and mission share the active weather and time.
     var base:float=[7020.,3280.,1150.,626.,610.,455.][int(preview_air.weather)]
     if loc!=5:preview_point[2]=minf(float(preview_point[2]),base*.68)

@@ -10,6 +10,7 @@ import json
 import shutil
 import struct
 import zlib
+import street_pages
 from collections import Counter
 
 import outer_municipal as towns
@@ -96,7 +97,7 @@ def report():
         counters["piers"]+=stats.get("piers",0)
         counters["piers_omitted"]+=stats.get("piers_omitted",0)
         counters["housing_removed"]+=stats.get("transport_clearance",0)
-        with (source/(key+".roads")).open("rb") as stream:
+        with street_pages.open_pages(source/(key+".roads")) as stream:
             magic,tiles=struct.unpack("<4sI",stream.read(8))
             if magic!=b"WL01":raise ValueError("Invalid roads "+key)
             for _ in range(tiles):

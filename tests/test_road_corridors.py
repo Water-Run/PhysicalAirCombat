@@ -14,6 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 
 import shards
+import street_pages
 from road_corridors import Coverage, EDGE
 from road_levels import SITES, far_points, json_at, nearby, spans
 from strait_pages import CITY, WEST, SOUTH, WIDTH, HEIGHT
@@ -364,7 +365,7 @@ class Transport(unittest.TestCase):
                 self.assertLess(error.max(),.02)
                 tops=[]
                 bottoms=[]
-                with (CITY/(key+".roads")).open("rb") as f:
+                with street_pages.open_pages(CITY/(key+".roads")) as f:
                     tag,n=struct.unpack("<4sI",f.read(8))
                     self.assertEqual(tag,b"WL01")
                     for _ in range(n):

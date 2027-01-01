@@ -206,6 +206,8 @@ python tools/bay_municipal.py --refresh
 
 道路、墙面和远景桥梁只在接近时读入。桥梁远景按 12 km 方格建立目录，桥面顶点仍取自物理接触截面。碰撞按查询位置独立筛选分区，不依赖画面是否完成加载。旧版 32 页城镇高分辨率影像继续使用。台湾岛地表目前读取全图的一度遥感页，已有的分区地类掩膜与后续近景细化分开验收。
 
+道路页与墙面页（`.roads`、`.walls`）有两种存法，游戏都能读。WL01 是 DEFLATE 压缩的顶点数组。WL02 把同样的数值按列排好，再用 Zstandard 压缩，全图 3,178 个文件从 2,512 MB 减到 1,023 MB，解码每页 0.06 毫秒，原来 0.15 毫秒。两种存法解出的字节完全相同，`tests/street_pages.cpp`、`tests/test_street_pages.py` 和 `native/tests/street_pages.gd` 会逐页比较。新烘焙的分区用 `python tools/street_pages.py pack 分区号` 转换，需要 Python 的 zstandard 包。其他脚本经 `street_pages.open_pages` 读取，不必区分存法。
+
 ### 狭窄河道与桥下水面
 
 原始河流估宽可小于一个接触格。斜向穿越格界时，同一条河在桥两侧会分成断续水斑。在基础水域和交通文件生成后，运行 `python tools/river_coverage.py --city BASE --output PATCH`，把差量目录里的 `metro.water` 和 `metro.grid` 一起覆盖到制作副本，再拟合桥面。原始提取文件保留在本机缓存，校验值见城市目录。该步骤保留公开地图上明河中心线实际穿过的格子，不跨越河道之间的空白，也不延伸到隧渠、季节性水道或渡槽。候选格中有 241 格触及机场预留带或楼心，另有 16,071 格与地面道路的中心或路肩样点重叠，均维持原干地状态。
