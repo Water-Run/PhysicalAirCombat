@@ -5,7 +5,7 @@ extends Node3D
 const LAB=preload("res://detector_lab.gd")
 var optics:StandardMaterial3D
 var cell:StandardMaterial3D
-var dial:Node3D
+var receiver:Node3D
 var ink:=Color.WHITE
 var length_m:=1.
 var start:=0.
@@ -77,25 +77,15 @@ func build(id:int,extent:Array)->void:
     cell=_finish("f4bb55")
     var board:=_finish("b39afb")
     var radius:=.017 if id in [6,7,15,16,26,30,35,37,38,39,42] else .014
-    # Outer attachment bands, a lens or receiver exhibit and a rotating
-    # indicator in the aperture colour used by the instrument graph.
-    _barrel(.188,.112,radius*.91,case_)
-    _barrel(.114,.042,radius*.84,optics,.57)
-    for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
-    if LAB.MODELS[id][2]==6:
-        # Imaging exhibit. Fixed detector array in place of a wheel.
-        for x in range(-2,3):
-            for y in range(-2,3):
-                var chip:=BoxMesh.new()
-                chip.size=Vector3(.0035,.0035,.001)*length_m
-                var pixel:=_shape(self,chip,optics,.14)
-                pixel.position+=Vector3(x,y,0.)*.004*length_m
-    elif not LAB.radio_type(id):
-        dial=Node3D.new()
-        add_child(dial)
-        for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)
-    else:
-        for i in 7:_barrel(.15+i*.009,.004,radius*.97,optics)
+    var layout:=LAB.profile(id)
+    if not layout.is_empty():
+        receiver=preload("res://receiver_head.gd").new()
+        receiver.build(layout,ink)
+        add_child(receiver)
+        receiver.position.z=start+length_m*.14
+        receiver.scale=Vector3.ONE*length_m*radius*.83
+    _barrel(.203,.095,radius*.91,case_)
+    for z in [.159,.187,.219,.251]:_barrel(z,.007,radius,rim)
     _barrel(.327,.133,radius*.41,case_)
     for i in 5:
         var rotation_:=TAU*i/5.
@@ -169,7 +159,10 @@ func set_fuel_fraction(fill:float,transfer_kg_s:float,leak_kg_s:float)->void:
 
 func display(lab:LAB)->void:
     if optics==null or not visible:return
-    if dial!=null:dial.rotation.z=lab.phase
+    if receiver!=null:receiver.show_sample(lab)
     optics.emission_energy_multiplier=.09+lab.signal_level*.92
     optics.albedo_color=ink if lab.running() else ink.darkened(.62)
     cell.emission_energy_multiplier=.06+.38*(lab.energy/240.)
+
+func focus_receiver(focused:bool)->void:
+    for part in get_children():part.visible=not focused or part==receiver

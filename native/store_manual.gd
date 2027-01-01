@@ -75,6 +75,13 @@ var readings:Dictionary={}
 var power:Button
 var illumination:Button
 var refrigeration:Button
+var pair_control:Button
+var original_centre:=Vector3.ZERO
+var original_half:=Vector3.ONE
+var original_orbit:=Vector3.ZERO
+var original_preset:=-1
+var face_view:=false
+var exterior_visibility:Array[bool]=[]
 var pause:Button
 var intensity:HSlider
 var empty_mass:=0.
@@ -98,7 +105,9 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     var tank:=code in NAMES.TANK_TYPES
     var source:String=NAMES.title(note[0]) if tank else note[0]
     open_view(NAMES.store_title(code),"挂载图鉴    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
-    bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
+    var looks:=[["外观","color-palette"],["内构","layers"]]
+    if lab.enabled:looks.append(["探测头","center--circle"])
+    bind_model(RIG.component(code),looks,Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
     if tank:
@@ -213,14 +222,69 @@ func _geometry_panel()->float:
     var caption:=C.UI.text("尺寸取自展品模型的外接框，包含伸出壳体的部件。拖动滑块，从正面转向侧面观察轮廓。")
     return _paragraph(caption,115.,true)+12.
 
+func _focus_detector(visible_:bool)->void:
+    if face_view==visible_:return
+    var core:=specimen.get_node_or_null("FunctionalGroups")
+    if core==null or not core.has_node("ReceiverFace"):return
+    var face:Node3D=core.get_node("ReceiverFace")
+    var shells:Array=specimen.get_meta("shells",[])
+    if visible_:
+        original_centre=frame_centre
+        original_half=frame_half
+        original_orbit=Vector3(yaw,tilt,scale_view)
+        original_preset=preset_index
+        exterior_visibility.clear()
+        for part:MeshInstance3D in shells:
+            exterior_visibility.append(part.visible)
+            part.hide()
+        _presets(-1)
+        frame_centre=face.position
+        frame_half=Vector3(1.19,1.19,.46)*face.scale.x
+        yaw=-.12
+        tilt=.04
+        scale_view=1.
+    else:
+        for i in mini(shells.size(),exterior_visibility.size()):shells[i].visible=exterior_visibility[i]
+        frame_centre=original_centre
+        frame_half=original_half
+        _presets(original_preset)
+        yaw=original_orbit.x
+        tilt=original_orbit.y
+        scale_view=original_orbit.z
+    face_view=visible_
+    core.focus_receiver(face_view)
+    _position()
+
+func _reset_view()->void:
+    if not face_view:
+        super._reset_view()
+        return
+    _presets(-1)
+    yaw=0.
+    tilt=0.
+    scale_view=1.
+    _position()
+
+func _gesture_help()->String:
+    if mode==2 and lab!=null and lab.enabled:
+        return C.UI.text("探测器放大示意    /    拖动下方光点改变读数")
+    if mode==1:
+        if TYPES[choice] in NAMES.TANK_TYPES:return C.UI.text("湿舱  /  挡板  /  输油管")
+        if lab!=null and lab.enabled:return C.UI.text("前端为探测区，紫色为控制，黄色为储能，灰色为动力")
+        return C.UI.text("训练载荷    /    支撑结构")
+    return super._gesture_help()
+
 func _set_view(which:int)->void:
+    if which!=2 and face_view:_focus_detector(false)
     super._set_view(which)
-    hint.text="前端为探测区，紫色为控制，黄色为储能，灰色为动力" if which==1 and lab.enabled else (
-        "训练载荷    /    支撑结构" if which==1 else "拖动旋转    滚轮缩放    双击复位")
-    if which==1 and TYPES[choice] in NAMES.TANK_TYPES:
-        hint.text="湿舱  /  挡板  /  输油管"
-        _update_section()
-    if lab.enabled and which==1:
+    _place_hint()
+    if which==1 and TYPES[choice] in NAMES.TANK_TYPES:_update_section()
+    if lab.enabled and which in [1,2]:
+        if which==2:
+            RIG.show_core(specimen,true)
+            _focus_detector(true)
+            var demo:=titles.find("演示")
+            if demo>=0 and current!=demo:show_section(demo)
         var core:=specimen.get_node_or_null("FunctionalGroups")
         if core!=null:core.display(lab)
 
@@ -356,6 +420,7 @@ func _bench()->float:
     var x:=20. if stack else chart+40.
     var y:=chart_h+26. if stack else 11.
     plate=GRAPH.new()
+    plate.field_changed.connect(_read)
     plate.lab=lab
     C.place(panel,plate,20.,12.,chart,chart_h)
     var title:="弹上发射与回波" if lab.active_radar() else "外部照射与回波" if lab.radar() else "成像红外" if lab.imaging() else "红外探测演示"
@@ -377,7 +442,10 @@ func _bench()->float:
     intensity.max_value=1.
     intensity.step=.01
     intensity.value=lab.source
-    intensity.value_changed.connect(func(v):lab.source=v)
+    intensity.value_changed.connect(func(v):
+        lab.source=v
+        lab.refresh()
+        _read())
     C.place(panel,intensity,x+w*.34,y+6.,w*.66,29.)
     y+=42.
     var end:=y
@@ -389,15 +457,16 @@ func _bench()->float:
         var temp:float=[-8.,22.,42.][i]
         C.button(panel,["低温","常温","高温"][i],x+i*(w+4.)/3.,y,(w-8.)/3.,35.,_ambient.bind(temp),"default","",15)
     y+=39.
-    var bw:=(w-8.)/3.
+    var bw:=(w-12.)/4.
     power=C.button(panel,"断电",x,y,bw,35.,_power,"secondary","",15)
     illumination=C.button(panel,"遮挡",x+bw+4.,y,bw,35.,_cover,"secondary","",15)
     refrigeration=C.button(panel,"停冷",x+2.*(bw+4.),y,bw,35.,_cool,"secondary","",15)
     refrigeration.disabled=lab.cooling==0
+    pair_control=C.button(panel,"双光点",x+3.*(bw+4.),y,bw,35.,_pair,"secondary","",15)
+    pair_control.name="DetectorPair"
     _read()
-    if stack:return _paragraph("盘面、色彩、冷却与响应均为展台示意。",y+42.,true)+8.
-    C.label(panel,"盘面与响应为展台示意。",chart+40.,end,span-chart-76.,28.,14,C.MUTED)
-    return maxf(y+42.,end+30.)
+    var note:="拖动亮点改变入射方向，十字表示测得的中心。展台和飞行共用接收器，光路和温度参数为模拟拟合。"
+    return _paragraph(note,maxf(y+42.,end+3.),true)+8.
 
 func _reset()->void:
     lab=LAB.new(TYPES[choice])
@@ -410,16 +479,23 @@ func _pause()->void:
     animated=not animated
     _read()
 
+func _pair()->void:
+    lab.paired=not lab.paired
+    lab.refresh()
+    _read()
+
 func _ambient(value:float)->void:
     lab.ambient=value
     _read()
 
 func _cover()->void:
     lab.illuminated=not lab.illuminated
+    lab.refresh()
     _read()
 
 func _power()->void:
     lab.power=not lab.power
+    lab.refresh()
     _read()
 
 func _cool()->void:
@@ -428,17 +504,18 @@ func _cool()->void:
 
 func _read()->void:
     pause.text="暂停" if animated else "继续"
+    pair_control.text="单光点" if lab.paired else "双光点"
     power.text="断电" if lab.power else "接通"
     illumination.text="遮挡" if lab.illuminated else "移开"
     refrigeration.text="被动" if not lab.cooling else "停冷" if lab.cooler else "制冷"
     readings["元件"].text=LAB.MODELS[lab.code][0]
     readings["调制"].text=LAB.PATTERNS[lab.pattern]
     var cooling:String=LAB.COOLING[lab.cooling]
-    if lab.cooling==1:cooling+="  %.0f %%"%(100.*lab.cold_store/440.)
+    if lab.cooling==1:cooling+="  %.0f %%"%(100.*lab.cold_store/lab.sink)
     if lab.cooling>0 and not (lab.running() and lab.cooler):cooling+="   已停"
     readings["冷却"].text=cooling
     readings["温度"].text="环境 %.0f °C    元件 %.1f °C"%[lab.ambient,lab.element]
-    readings["电源"].text="%.1f %%    %.2f W"%[lab.energy*100./240.,lab.power_draw]
+    readings["电源"].text="%.1f %%    %.2f W"%[lab.energy*100./lab.battery,lab.power_draw]
     var core:=specimen.get_node_or_null("FunctionalGroups")
     if core!=null and core.visible:
         core.display(lab)
@@ -455,6 +532,9 @@ func save_reader()->Dictionary:
     saved["motor_sample"]=motor_sample
     saved["motor_failure"]=motor_failure
     saved["payload_state"]=payload_state.duplicate()
+    if face_view:
+        saved["whole_orbit"]=original_orbit
+        saved["whole_preset"]=original_preset
     return saved
 
 func restore_reader(saved:Dictionary)->void:
@@ -466,6 +546,9 @@ func restore_reader(saved:Dictionary)->void:
         lab=saved.lab
         animated=saved.animated
     super.restore_reader(saved)
+    if face_view and saved.has("whole_orbit"):
+        original_orbit=saved.whole_orbit
+        original_preset=saved.get("whole_preset",-1)
 
 func _process(delta:float)->void:
     if not animated or not is_instance_valid(plate) or not plate.is_inside_tree():return

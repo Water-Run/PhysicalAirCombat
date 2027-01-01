@@ -10,13 +10,13 @@ namespace {
 constexpr double tau=2.*std::numbers::pi;
 using L=ReceiverLayout;
 constexpr L dark{};
-constexpr L radial{L::radial,0,{{{.13,.98,5,.48,0.}}}};
-constexpr L staggered{L::staggered,0,{{{.13,.55,4,.47,0.},{.55,.98,4,.59,.64}}}};
+constexpr L radial{L::radial,0,{{{L::hub,.98,5,.48,0.}}}};
+constexpr L staggered{L::staggered,0,{{{L::hub,.55,4,.47,0.},{.55,.98,4,.59,.64}}}};
 constexpr L short_staggered{L::staggered,1,staggered.bands};
-constexpr L stripes{L::striped,1,{{{.13,.40,7,.38,.12},{.40,.70,7,.49,.25},{.70,.98,7,.61,.39}}}};
+constexpr L stripes{L::striped,1,{{{L::hub,.40,7,.38,.12},{.40,.70,7,.49,.25},{.70,.98,7,.61,.39}}}};
 constexpr L dry_stripes{L::striped,0,stripes.bands};
 constexpr L cooled_stripes{L::striped,2,stripes.bands};
-constexpr L crosses{L::interleaved,1,{{{.13,.33,3,.62,.1},{.33,.62,6,.45,.4},{.62,.98,9,.56,.14}}}};
+constexpr L crosses{L::interleaved,1,{{{L::hub,.33,3,.62,.1},{.33,.62,6,.45,.4},{.62,.98,9,.56,.14}}}};
 constexpr L cooled_crosses{L::interleaved,2,crosses.bands};
 constexpr L reflected{L::external,0};
 constexpr L active{L::active,0};
@@ -140,8 +140,8 @@ DetectorReading DetectorState::expose(const ReceiverLayout& layout,const Detecto
             if(layout.wheel()){
                 double field_sum=0.,halo=0.;
                 for(const auto& tap:circle){
-                    field_sum+=layout.mask(light.x+tap[0]*.052,light.y+tap[1]*.052,phase);
-                    halo+=layout.mask(light.x+tap[0]*.16,light.y+tap[1]*.16,phase);
+                    field_sum+=layout.mask(light.x+tap[0]*L::core,light.y+tap[1]*L::core,phase);
+                    halo+=layout.mask(light.x+tap[0]*L::skirt,light.y+tap[1]*L::skirt,phase);
                 }
                 received=.2*received+.05*(field_sum+halo);
             }

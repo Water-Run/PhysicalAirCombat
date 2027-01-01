@@ -16,6 +16,9 @@ struct OpticalBand {
 };
 struct ReceiverLayout {
     enum Pattern { radial,staggered,striped,interleaved,external,active,imaging,none };
+    // A visible spot has a compact bright core and a diffuse skirt.
+    // Both are smaller than a vane gap at the demonstration radius.
+    static constexpr double hub=.070,core=.045,skirt=.090;
     Pattern pattern=none;
     int cooling=0;
     std::array<OpticalBand,3> bands{};

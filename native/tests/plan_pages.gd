@@ -369,6 +369,29 @@ func _armament()->void:
         var page=h.reader.get_node("StoreManual")
         var fits:int=page.titles.find("适用机型")
         if not _ok(page.sections[fits][1].size()==h.store_links.get(code,{}).size(),"catalogue links "+str(code)):return
+        var full_size:Vector3=page.frame_half
+        page.controls[2].pressed.emit()
+        if not _ok(page.face_view and page.current==page.titles.find("演示") and
+                page.frame_half.length()<full_size.length()*.5,"receiver closeup"):return
+        var head=page.specimen.get_node("FunctionalGroups/ReceiverFace")
+        if not _ok(head.pattern==page.lab.pattern,"different physical and manual patterns"):return
+        page.pair_control.pressed.emit()
+        page.lab.advance(.51)
+        page._read()
+        if not _ok(page.lab.paired and head.spots[1].visible,"missing comparison light"):return
+        if page.lab.imaging():
+            if not _ok(head.elements!=null and head.pixel_index.size()>100 and
+                       head.elements.instance_count==head.pixel_index.size(),"missing active cells"):return
+        elif not page.lab.radar():
+            if not _ok(absf(angle_difference(head.dial.rotation.z,page.lab.phase))<.00001,
+                       "drawing has an independent wheel clock"):return
+        await probe.grab("receiver-"+str(code),5)
+        page._cover()
+        if not _ok(page.lab.transmitted==0. and not head.spots[0].visible,"obscured light visible"):return
+        page._cover()
+        page._reset()
+        page.controls[0].pressed.emit()
+        if not _ok(not page.face_view and page.frame_half==full_size,"receiver did not restore exterior"):return
         page.show_section(fits)
         if not _ok(page.panel.has_node("StoreHistory"),"no reverse reference "+str(code)):return
         if code==39:

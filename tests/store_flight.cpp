@@ -144,6 +144,13 @@ void detector_benches(){
             int visible=0;
             for(int n=0;n<360;++n)visible+=layout.mask(.69,-.32,n*std::numbers::pi/180.)>0.;
             check(visible!=0 && visible<360,"wheel failed to modulate");
+            int open=0;
+            DetectorState cycle;
+            for(int n=0;n<360;++n){
+                cycle.step(layout,field);
+                open+=cycle.reading.transmitted>0.;
+            }
+            check(open>0 && open<360,"finite spot never cleared or darkened");
         }else check(fast.angular_speed==0. && fast.reading.transmitted>0.,"static receiver");
         field.cooler=false;
         warm.advance(layout,field,3.);
