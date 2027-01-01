@@ -112,9 +112,11 @@ export function idfCanopy(parent:T.Group,p:ChingKuoFinish,inside:boolean):Animat
 
 export function idfPilot(front:T.Group,p:ChingKuoFinish){
   const pit=group(front,"pilot tub",eye);
-  box(pit,p.cavity,[0,-.531,.069],[.669,.123,1.807],.038);
+  // The pan is 0.64 m below the eye. Keep the floor under it, above the
+  // nose wheel bay, and the side walls outside the elbows.
+  box(pit,p.cavity,[0,-.673,.069],[.669,.05,1.807],.02);
   for(const s of [-1,1]){
-    box(pit,p.cockpit,[s*.271,-.405,.104],[.087,.249,1.338],.022);
+    box(pit,p.cockpit,[s*.292,-.471,.104],[.066,.381,1.338],.022);
   }
   optics(pit,p);
   flightCrew(pit,"F-CK-1A");

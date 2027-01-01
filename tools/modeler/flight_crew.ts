@@ -29,6 +29,10 @@ const lens=color("#182934",.108,.53);
 lens.name="visor";lens.userData.dynamic=true;
 type Slice=[number,number,number,number,number?];
 
+// Knees clear the instrument block of the Mirage and the battery bay of the J-12.
+const kneeAt=(id:SeatType|Kit,s:number,floor:number):V=>
+  [s*(id==="J-12"?.104:.124),floor+.148,id==="Mirage-2000-5"?-.402:-.433];
+
 // Horizontal rings, over a vertical centreline. Vary both radii with
 // height and shift the centres fore/aft. Keep continuous normals at the back.
 function form(parent:T.Group,mat:Paint,rows:Slice[],count=22){
@@ -195,24 +199,28 @@ function headBox(seat:T.Group,id:SeatType){
   }
 }
 
+// The elbows stay inside the consoles and the right hand comes to the
+// centre stick. The Ching-kuo has its stick on the starboard console.
+const hand=(side:number,idf:boolean):V=>[side<0?-.199:idf?.185:.022,-.401,-.289];
 function figure(pilot:T.Group,id:SeatType|Kit,floor:number,canvas:Paint,nylon:Paint,dark:Paint){
-  const idf=id==="F-CK-1A";
+  const idf=id==="F-CK-1A",tight=id==="J-12";
   form(pilot,canvas,[[floor+.049,.146,.12,-.073],[floor+.151,.177,.154,-.078,.86],
     [-.362,.178,.148,-.069,.79],[-.232,.198,.142,-.048,.75],[-.18,.185,.117,-.039,.867],
     [-.138,.123,.087,-.018],[-.119,.096,.078,-.018]],24);
   bulb(pilot,rubber,[0,-.133,0],[.096,.099,.092],16);
   helmet(id in suits?group(pilot,"flight helmet"):pilot,id);
   for(const s of [-1,1]){
-    const shoulder:V=[s*.169,-.217,-.044],elbow:V=[s*.19,-.389,-.046],wrist:V=[s<0?-.221:idf?.206:.062,-.401,-.289];
+    const shoulder:V=[s*(tight?.16:.169),-.217,-.044],elbow:V=[s*.171,-.389,-.046],wrist=hand(s,idf);
     bulb(pilot,canvas,shoulder,[.068,.073,.095],17);
     sleeve(pilot,canvas,shoulder,elbow,.066,.053);
     bulb(pilot,canvas,elbow,[.056,.056,.06],13);
     sleeve(pilot,canvas,elbow,wrist,.053,.037);
-    bulb(pilot,charcoal,wrist,[.042,.038,.051],13);
-    for(let k=0;k<4;k++)rod(pilot,rubber,[wrist[0]-.023+k*.014,-.397,-.308],
-      [wrist[0]-.022+k*.014,-.417,-.332],.008,.006,7);
-    const thigh:V=[s*.107,floor+.117,-.091],knee:V=[s*.124,floor+.148,-.433];
-    sleeve(pilot,canvas,thigh,knee,.077,.066);
+    const glove=group(pilot,"pilot hand",wrist);
+    bulb(glove,charcoal,[0,0,0],[.042,.038,.051],13);
+    for(let k=0;k<4;k++)rod(glove,rubber,[-.023+k*.014,.004,-.019],
+      [-.022+k*.014,-.016,-.043],.008,.006,7);
+    const thigh:V=[s*(tight?.096:.107),floor+.117,-.091],knee=kneeAt(id,s,floor);
+    sleeve(pilot,canvas,thigh,knee,tight?.071:.077,tight?.059:.066);
     bulb(pilot,dark,knee,[.065,.072,.068],14);
     // Collar, yoke, two webbing layers and the metal adjustment slides.
     line(pilot,nylon,[[s*.076,-.169,.056],[s*.124,-.14,.006],[s*.155,-.204,-.1],[s*.154,-.28,-.15]],.027,10,3);
@@ -226,8 +234,9 @@ function figure(pilot:T.Group,id:SeatType|Kit,floor:number,canvas:Paint,nylon:Pa
     }
     box(pilot,nylon,[s*.124,-.349,-.187],[.077,.106,.041],.012).rotation.y=-s*.253;
     box(pilot,dark,[s*.124,-.317,-.207],[.077,.023,.013],.005);
-    box(pilot,nylon,[s*.226,-.252,-.058],[.027,.065,.093],.01);
-    for(let j=0;j<3;j++)box(pilot,j===1?web:dark,[s*.241,-.238-.011*j,-.05],[.003,.006,.053]);
+    const cuff=s*(tight?.214:.226);
+    box(pilot,nylon,[cuff,-.252,-.058],[.027,.065,.093],.01);
+    for(let j=0;j<3;j++)box(pilot,j===1?web:dark,[cuff+s*.015,-.238-.011*j,-.05],[.003,.006,.053]);
   }
   rod(pilot,steel,[0,-.45,-.198],[0,-.45,-.223],.033,.033,12);
   rod(pilot,charcoal,[0,-.45,-.224],[0,-.45,-.23],.023,.023,12);
@@ -240,22 +249,41 @@ export function seatAperture(skins:T.Mesh[],eye:V){
   for(const skin of skins)openWell(skin,[[x-.297,y-.623,z-.565],[x+.297,y+.03,z+.385]]);
 }
 
+// A fuselage frame stops at the cockpit sides. Take the closed loop of one
+// frame and leave out the part that would cross the seat and the pilot.
+export function frameAround(loop:V[],eye:V):V[]{
+  const [x,y,z]=eye,points=loop.slice(0,-1),n=points.length;
+  const clear=points.map(q=>Math.abs(q[0]-x)>.332||q[1]<y-1.09||q[2]<z-.77||q[2]>z+.47);
+  if(clear.every(v=>v))return loop;
+  const first=points.findIndex((_,i)=>clear[i]&&!clear[(i+n-1)%n]);
+  if(first<0)return [];
+  const open:V[]=[];
+  for(let i=first;clear[i%n]&&open.length<n;i++)open.push(points[i%n]);
+  return open.length>2?open:[];
+}
+
 export function seatTub(layout:T.Group,lip:number){
   const pit=group(layout,"seat well");
   const deep=-1.052,h=lip-deep;
-  box(pit,charcoal,[0,deep,-.091],[.64,.042,1.184],.014);
-  box(pit,charcoal,[0,deep+h*.5,-.581],[.624,h,.071],.012);
+  // The boots reach 80 mm beyond the front wall, so the lower half of the
+  // well carries on below a shelf to its own toe board.
+  const shelf=-.557;
+  box(pit,charcoal,[0,deep,-.126],[.64,.042,1.254],.014);
+  box(pit,charcoal,[0,(lip+shelf)*.5,-.581],[.624,lip-shelf,.071],.012);
+  box(pit,charcoal,[0,shelf,-.664],[.624,.028,.172],.008);
+  box(pit,charcoal,[0,(deep+shelf)*.5,-.731],[.624,shelf-deep,.038],.01);
   box(pit,alloy,[0,deep+h*.5,.412],[.624,h,.069],.01);
   for(const s of [-1,1]){
     box(pit,charcoal,[s*.294,deep+h*.5,-.1],[.071,h,.998],.013);
+    box(pit,charcoal,[s*.294,(deep+shelf)*.5,-.664],[.071,shelf-deep,.17],.01);
     box(pit,rubber,[s*.288,lip+.003,-.15],[.055,.011,.779],.004);
     for(let i=0;i<8;i++){
       const z=-.407+i*.063;
       rod(pit,alloy,[s*.283,lip+.005,z],[s*.283,lip+.017,z],.012,.012,10);
       rod(pit,i===1?oxide:steel,[s*.283,lip+.013,z],[s*.279,lip+.034,z-.003],.004,.005,8);
     }
-    line(pit,charcoal,[[s*.263,lip-.065,-.417],[s*.235,lip-.076,-.383],
-       [s*.236,lip-.121,-.298],[s*.243,lip-.164,-.15]],.008,7,3);
+    line(pit,charcoal,[[s*.264,lip-.065,-.417],[s*.258,lip-.076,-.383],
+       [s*.257,lip-.121,-.298],[s*.259,lip-.164,-.15]],.008,7,3);
   }
 }
 
@@ -270,22 +298,21 @@ export function seatedFighter(pilot:T.Group,name:string,drop:number){
   const floor=shallow?-.724:-.697-drop;
   figure(pilot,id,floor,canvas,nylon,dark);
   for(const side of [-1,1]){
-    const knee:V=[side*.124,floor+.148,-.433];
+    const knee=kneeAt(id,side,floor),narrow=id==="J-12";
     // In the two cabins above the nose well, the feet reach forward
     // over its roof. Dropping the boots vertically put them in the bay.
-    const shin:V=[side*.142,shallow?-.648:floor-.208,shallow?-.751:-.507];
-    sleeve(pilot,canvas,knee,shin,.067,.048);
-    box(pilot,leather,[shin[0],shin[1]-.047,shin[2]-.055],[.106,.109,.197],.024).rotation.x=shallow?.197:0.;
-    box(pilot,rubber,[shin[0],shin[1]-.097,shin[2]-.043],[.111,.02,.201],.008).rotation.x=shallow?.197:0.;
+    // The J-12 pilot's feet stand on either side of the tyre recess.
+    const shin:V=[side*(narrow?.132:.142),shallow?-.648:floor-.167,shallow?-.751:-.507];
+    sleeve(pilot,canvas,knee,shin,narrow?.061:.067,narrow?.044:.048);
+    box(pilot,leather,[shin[0],shin[1]-.047,shin[2]-.055],[narrow?.084:.106,.109,.197],.024).rotation.x=shallow?.197:0.;
+    box(pilot,rubber,[shin[0],shin[1]-.097,shin[2]-.043],[narrow?.088:.111,.02,.201],.008).rotation.x=shallow?.197:0.;
     for(const p of [.048,.086]){
-      line(pilot,nylon,[[side*.169,knee[1]-p,knee[2]-.011],
-        [side*.123,knee[1]-p,knee[2]-.077],[side*.083,knee[1]-p,knee[2]-.028]],.004,6,2);
+      line(pilot,nylon,[[knee[0]+side*.045,knee[1]-p,knee[2]-.011],
+        [knee[0]-side*.001,knee[1]-p,knee[2]-.077],[knee[0]-side*.041,knee[1]-p,knee[2]-.028]],.004,6,2);
     }
-    const left=side<0;
-    const grip:V=[left?-.221:.062,-.402,-.29];
-    bulb(pilot,rubber,[grip[0]-side*.031,grip[1]+.006,grip[2]-.016],[.017,.019,.033],12);
-    rod(pilot,leather,[grip[0],grip[1],grip[2]+.024],
-      [grip[0]+side*.009,grip[1],grip[2]+.053],.043,.045,14);
+    const glove=group(pilot,"pilot hand",hand(side,false));
+    bulb(glove,rubber,[-side*.031,.005,-.017],[.017,.019,.033],12);
+    rod(glove,leather,[0,-.001,.023],[side*.009,-.001,.052],.043,.045,14);
   }
 }
 
@@ -397,18 +424,19 @@ function coaming(tub:T.Group,id:SeatType){
     // Side console combs, stepped switch rails and a throttle quadrant.
     const ry=old?-.35:idf?-.268:-.425;
     for(let n=0;n<5;n++){
-      const x=s*(old?.291:idf?.276:.298),base=.16-.131*n;
-      box(tub,fascia,[x,ry-.018,base],[.085,.068,.122],.006);
-      box(tub,charcoal,[x,ry+.018,base],[.079,.006,.114],.003);
+      const x=s*(old?.296:idf?.287:.302),base=.16-.131*n,w=idf?.06:.077;
+      box(tub,fascia,[x,ry-.018,base],[w,.068,.122],.006);
+      box(tub,charcoal,[x,ry+.018,base],[w-.006,.006,.114],.003);
       for(const dz of [-.031,0,.031]){
         box(tub,steel,[x+s*.014,ry+.022,base+dz],[.022,.004,.003]);
         const pin:V=[x-s*.016,ry+.036,base+dz-.004];
         rod(tub,n===1?oxide:pale,[pin[0],ry+.018,pin[2]+.004],pin,.004,.0035,6);
       }
     }
-    const x=s===1?(idf?.203:.059):-.216;
-    rod(tub,alloy,[x,ry-.191,-.276],[x,-.412,-.306],.016,.012,10);
-    box(tub,shroud,[x,-.391,-.307],[.041,.09,.055],.012).rotation.x=.122;
+    const x=s===1?(idf?.182:.019):-.194,grip=group(tub,"control grip",[x,-.401,-.306]);
+    // The throttle arm comes in from the console, outside the thigh.
+    rod(grip,alloy,[s<0?-.04:0,ry+.21,.03],[0,-.011,0],.016,.012,10);
+    box(grip,shroud,[0,.01,-.001],[.041,.09,.055],.012).rotation.x=.122;
   }
   const w=idf?.145:old?.093:.144;
   for(const s of [-1,1]){

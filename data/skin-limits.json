@@ -69,7 +69,7 @@
   "fitting": 0,
   "overlap": 6.46,
   "bulge": 0.1,
-  "leak": 59.0
+  "leak": 48.0
  },
  "J-7G": {
   "fitting": 0,
@@ -98,7 +98,7 @@
  "Mirage-2000-5": {
   "fitting": 0,
   "overlap": 15.36,
-  "bulge": 0.74,
+  "bulge": 0.72,
   "leak": 10.0
  },
  "Su-15TM": {

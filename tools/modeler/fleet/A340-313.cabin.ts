@@ -23,9 +23,10 @@ function flightDeck(part: T.Group, p: Paint) {
   box(deck, p.frame, [0, .506, -25.996], [.33, .628, 1.16]);
   for (const side of [-1, 1]) {
     const x = .53 * side, z = -25.98;
-    box(deck, fabric, [x, .54, z], [.49, .13, .48], .037);
-    box(deck, fabric, [x, .98, z + .191], [.49, .87, .117], .036).rotation.x = .13;
-    box(deck, fabric, [x, 1.40, z + .246], [.298, .23, .139], .044);
+    const chair = group(deck, "crew seat", [x, 0, z]);
+    box(chair, fabric, [0, .54, 0], [.49, .13, .48], .037);
+    box(chair, fabric, [0, .98, .191], [.49, .87, .117], .036).rotation.x = .13;
+    box(chair, fabric, [0, 1.40, .246], [.298, .23, .139], .044);
     const crew = group(deck, "crew member", [x, 1.357, z - .052]);
     bulb(crew, uniform, [0, -.43, .043], [.199, .337, .139], 10);
     bulb(crew, face, [0, -.05, -.044], [.102, .143, .122], 12);

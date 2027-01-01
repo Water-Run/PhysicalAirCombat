@@ -37,13 +37,18 @@ export function mirageNose(nose:T.Group,skin:T.Mesh,stations:Station[],part:T.Gr
   // The two cut surfaces stop just short of one another. Remove the
   // corresponding narrow strip of stationary skin between the leaves too.
   openWell(skin,[[-.00055,-1.3,a],[.00055,-.313,b]],true);
-  const support=jamb(nose,p,outline,floor,()=>-.084,.017);
-  box(support,p.wall,[0,-.078,(a+b)/2],[2*w,.014,b-a]);
+  // The leg lies under the seat and the tyres come to rest behind it. The
+  // roof is low below the pilot and steps up ahead of the tyres.
+  const step=-3.29,deck=-.184,loft=-.084;
+  const support=jamb(nose,p,outline,floor,(_,z)=>z<step+.07?deck:loft,.017);
+  box(support,p.wall,[0,deck+.006,(a+step)/2],[2*w,.014,step-a]);
+  box(support,p.wall,[0,loft+.006,(step+b)/2],[2*w,.014,b-step]);
+  box(support,p.wall,[0,(deck+loft)/2+.006,step],[2*w,loft-deck+.014,.014]);
   for(const s of [-1,1]){
-    rod(support,p.light,[s*.269,-.179,a+.041],[s*.269,-.179,b-.05],.011,.011,12);
+    rod(support,p.light,[s*.269,-.239,a+.041],[s*.269,-.239,b-.05],.011,.011,12);
     for(let j=0;j<5;j++){
       const z=a+.151+j*.345;
-      rod(support,p.gear,[s*.277,-.553,z],[s*.277,-.152,z],.009,.008,8);
+      rod(support,p.gear,[s*.277,-.553,z],[s*.277,z<step?-.226:-.152,z],.009,.008,8);
     }
   }
   fighterLeg(trucks,0,part,p,actions);
@@ -61,7 +66,9 @@ export function mirageMain(parent:T.Group,hull:T.Mesh,stations:Station[],panel:T
   };
   // The bay crosses the wing root. Trim the overlapping internal portions
   // of both surfaces and fit the inboard leaf to the combined outer skin.
-  openWell(hull,handed(s,[inside,-1.36,a],[middle,-.383,b]));
+  // The wing carries the leg. In flight it bends up with the panel and
+  // takes the folded piston with it, so the barrel is cut back further.
+  openWell(hull,handed(s,[inside,-1.36,a],[middle,-.347,b]));
   openWell(panel,handed(s,[inside,-1.36,a],[middle,-.215,b]),true);
   const innerSill=group(parent,"main bay reveal");
   const seal=Array.from({length:29},(_,i):V=>{

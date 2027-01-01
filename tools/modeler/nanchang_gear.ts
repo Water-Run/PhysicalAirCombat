@@ -95,7 +95,7 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   const door=group(parent,"hinged door",[x,h,z]);
   const finish=p.covers[nose?0:1],far=x+(nose?1:-side)*hinge.width;
   const dir=nose?1:-side;
-  contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*.009,z-len*.5+(nose?.004:.009),z+len*.5-(nose?.004:.009),lower,.009,34,72);
+  contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*(nose?.0055:.009),z-len*.5+(nose?.004:.009),z+len*.5-(nose?.004:.009),lower,.009,34,72);
   bayBearings(parent,door,p.belly,p.strut,lower,len,dir,doorPin.slope,nose?[.115,.51,.9]:[.18,.78],nose?.0033:.008);
   if(!nose)door.userData.motion={closed_y:h,door_axis:[0,0,1],
     unseat_m:0.,open_rad:Math.abs(hinge.angle_deg)*Math.PI/180};

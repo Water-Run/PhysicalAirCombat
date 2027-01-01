@@ -515,8 +515,39 @@ export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],l
 export function noseOpening(mig:boolean):Cut{
   return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.058],[.241,.121,-4.114]];
 }
+// Under a cockpit the roof is no higher than the leg needs. The stowed tyre
+// has its own recess, `half` wide either side of the centreline over `z`, up
+// to the top of the opening. Elsewhere the roof lies at `deck`.
+export interface TyreRecess { deck:number; half:number; z:[number,number] }
+function recessedRoof(well:T.Group,p:Paints<ExteriorId>,width:number,depth:number,bottom:number,
+                      height:number,recess:TyreRecess){
+  const middle=well.position.z,low=recess.deck-bottom,thick=.017;
+  const a=Math.max(-depth*.5,recess.z[0]-middle),b=Math.min(depth*.5,recess.z[1]-middle);
+  const half=Math.min(width*.5,recess.half),open=half<width*.5-thick;
+  const slab=(x:number,y:number,from:number,to:number,w:number)=>{
+    if(to-from>.001&&w>.001)box(well,p.darkMetal,[x,y,(from+to)*.5],[w,.021,to-from]);
+  };
+  slab(0,height,a,b,2*half);
+  slab(0,low,-depth*.5,a,width);slab(0,low,b,depth*.5,width);
+  for(const s of [-1,1]){
+    box(well,p.strut,[s*width*.5,low*.5,0],[thick,low,depth]);
+    const wall=open?.009:thick,x=open?s*(half+wall*.5):s*width*.5;
+    box(well,p.strut,[x,(low+height)*.5,(a+b)*.5],[wall,height-low,b-a]);
+    if(open)slab(s*(half+width*.5)*.5,low,a,b,width*.5-half);
+    const end=s<0?-depth*.5:depth*.5,edge=s<0?a:b;
+    box(well,p.frame,[0,low*.5,end],[width,low,thick]);
+    box(well,p.frame,[0,(low+height)*.5,edge],[2*half,height-low,thick]);
+    for(let j=0;j<5;j++){
+      const z=depth*(j*.21-.42),y=!open&&z>a&&z<b?height:low;
+      box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
+    }
+    rod(well,p.heat,[s*(width*.5-.026),low*.82,-depth*.4],[s*(width*.5-.026),low*.82,depth*.4],.01);
+  }
+}
+/** `recess` gives the roof a low deck with a raised space for the tyre. Without
+ *  it the roof is one plate at the top of the opening, as before. */
 export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number,
-                         forwardDrop=0.,skin?:(x:number,z:number)=>number){
+                         forwardDrop=0.,skin?:(x:number,z:number)=>number,recess?:TyreRecess){
   const [lo,hi]=opening??noseOpening(mig);
   const bottom=floorY??(mig?.031:-.552);
   // Inset bay sidewalls slightly inside the fuselage skin opening so they
@@ -524,27 +555,30 @@ export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening
   const inset=.018;
   const width=Math.max(.1,hi[0]-lo[0]-inset*2),depth=Math.max(.2,hi[2]-lo[2]-inset*2),height=hi[1]-bottom;
   const well=group(parent,"nose wheel well",[0,bottom,(hi[2]+lo[2])*.5]);
-  const ceiling=(z:number)=>height-forwardDrop*(.5-z/depth);
-  const top=box(well,p.darkMetal,[0,ceiling(0),0],[width,.021,Math.hypot(depth,forwardDrop)]);
-  top.rotation.x=-Math.atan2(forwardDrop,depth);
-  for(const s of [-1,1]){
-    const side=box(well,p.strut,[s*width*.5,height*.5,0],[.017,height,depth]);
-    if(forwardDrop){
-      const v=side.geometry.attributes.position;
-      for(let i=0;i<v.count;i++)if(v.getY(i)>0)v.setY(i,ceiling(v.getZ(i))-height*.5);
-      side.geometry.computeVertexNormals();
+  if(recess)recessedRoof(well,p,width,depth,bottom,height,recess);
+  else{
+    const ceiling=(z:number)=>height-forwardDrop*(.5-z/depth);
+    const top=box(well,p.darkMetal,[0,ceiling(0),0],[width,.021,Math.hypot(depth,forwardDrop)]);
+    top.rotation.x=-Math.atan2(forwardDrop,depth);
+    for(const s of [-1,1]){
+      const side=box(well,p.strut,[s*width*.5,height*.5,0],[.017,height,depth]);
+      if(forwardDrop){
+        const v=side.geometry.attributes.position;
+        for(let i=0;i<v.count;i++)if(v.getY(i)>0)v.setY(i,ceiling(v.getZ(i))-height*.5);
+        side.geometry.computeVertexNormals();
+      }
+      const h=ceiling(s*depth*.5);
+      box(well,p.frame,[0,h*.5,s*depth*.5],[width,h,.017]);
+      for(let j=0;j<5;j++){
+        const z=depth*(j*.21-.42),y=ceiling(z);
+        box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
+      }
+      rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.4],[s*(width*.5-.026),height*.82,depth*.4],.01);
     }
-    const h=ceiling(s*depth*.5);
-    box(well,p.frame,[0,h*.5,s*depth*.5],[width,h,.017]);
-    for(let j=0;j<5;j++){
-      const z=depth*(j*.21-.42),y=ceiling(z);
-      box(well,p.steel,[s*(width*.5-.008),y*.48,z],[.014,y*.952,.024]);
+    for(let j=0;j<4;j++){
+      const z=(j-1.5)*depth*(forwardDrop?.307:.26);
+      box(well,p.steel,[0,ceiling(z)-.011,z],[width,.025,.033]);
     }
-    rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.4],[s*(width*.5-.026),height*.82,depth*.4],.01);
-  }
-  for(let j=0;j<4;j++){
-    const z=(j-1.5)*depth*(forwardDrop?.307:.26);
-    box(well,p.steel,[0,ceiling(z)-.011,z],[width,.025,.033]);
   }
   if(!skin)return;
   // The walls stop above the curved skin. A return runs from their lower
