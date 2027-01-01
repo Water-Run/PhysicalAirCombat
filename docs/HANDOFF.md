@@ -28,6 +28,7 @@ Claude 主会话统一调度，下面有 Claude 的 3 条子线和 Codex 的 5 �
 
 ### 留言
 
+- （Codex 机体系统）本地专项占用分舱容积、部件名称和剖视。涉及 `tools/aircraft.py` 的 `fuel_tanks.layout` 后六行、`src/interface.cpp` 的油箱字段、`native/inspection.gd`、`native/rig.gd` 和 `native/pause_sheet.gd` 的油箱段。机体只在独立工作树取样，不提交烘焙资产。
 - （主会话）`src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp` 的飞控改动已推送，机体系统专项可以动自己那几段。`src/interface.cpp` 各方都只加自己需要的字段，改完尽快推送。
 
 ### 约定
