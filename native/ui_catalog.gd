@@ -3,6 +3,11 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "持续照射":["Illuminating","Illumination","Beleuchtung","照射継続","조사 중","Подсветка","Iluminación"],
+    "外照中断":["Illumination lost","Éclairage perdu","Beleuchtung aus","外部照射停止","외부 조사 끊김","Нет подсветки","Sin iluminación"],
+    "地形遮挡":["Terrain mask","Masque terrain","Geländeschatten","地形遮蔽","지형 차폐","Рельеф","Terreno"],
+    "信号弱":["Weak signal","Signal faible","Signal schwach","信号微弱","약한 신호","Слабый сигнал","Señal débil"],
+    "光路遮断":["Aperture closed","Diaphragme fermé","Blende zu","遮光","광로 차단","Путь перекрыт","Apertura cerrada"],
     "前端探测　紫色控制　黄色储能　橙色战斗部　蓝色推进剂":["Sensor at front · Controls purple · Battery yellow · Payload orange · Propellant blue","Capteur avant · Commandes violettes · Batterie jaune · Charge orange · Propergol bleu","Sensor vorn · Steuerung violett · Batterie gelb · Nutzlast orange · Treibstoff blau","前方は検出部、紫は制御、黄は電池、橙は弾頭、青は推進剤","앞쪽 감지부 · 보라색 제어부 · 노란색 전지 · 주황색 탄두 · 파란색 추진제","Датчик спереди · Управление фиолетовое · Батарея жёлтая · Боевая часть оранжевая · Топливо синее","Sensor delante · Control morado · Batería amarilla · Carga naranja · Propelente azul"],
     "切换同一试件周围的空气密度":["Change air density around this specimen","Changer la densité de l’air autour de l’éprouvette","Luftdichte am selben Prüfkörper ändern","同じ試験体で空気密度を変更","같은 시편의 공기 밀도 변경","Изменить плотность воздуха у образца","Cambiar la densidad del aire"],
     "逸出":["Escaped","Sortie","Austritt","範囲外","이탈","Ушло","Salida"],

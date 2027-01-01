@@ -148,6 +148,10 @@ static func object_info(item:Dictionary,range_m:float,units_for:String)->Diction
             if NAMES.locale=="zh_CN":label+=" · "+str(names[source])
             elif NAMES.locale=="zh_TW":label+=" · "+preload("res://zh_script.gd").convert(names[source],"zh_TW")
             elif NAMES.locale=="en":label+=" · "+source
+    if status in ["lost","interrupted"]:
+        var gap:String=item.get("signalGap","")
+        var reasons:={"illumination":"外照中断","view":"视场外","terrain":"地形遮挡","contrast":"信号弱","aperture":"光路遮断"}
+        if reasons.has(gap):label+=" · "+C.UI.text(reasons[gap])
     return {"metrics":"   ".join(metrics),"status":status,"label":label}
 
 func _track_symbol(at:Vector2,status:String)->void:

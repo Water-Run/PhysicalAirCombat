@@ -152,7 +152,8 @@ func _tracks()->void:
     _print(mode,16,72,160,C.INK,21,1)
     _print(C.UI.text("航迹")+"   %02d"%packet.get("tracks",[]).size(),172,72,112,C.PALE,16,1,true)
     var radar:=_sensor("radarFit","radar","radarDrive")
-    if radar_lock:radar="雷达锁定"
+    if systems.get("illuminating",false) and not radar_lock:radar="持续照射"
+    elif radar_lock:radar="雷达锁定"
     elif radar=="开启":radar="雷达跟踪" if contact.get("radar",false) and not contact.get("shared",false) else "搜索中"
     _pair("雷达",radar,101,C.GOOD if radar_lock else C.INK)
     var ir:=_sensor("irstFit","irst","infraredDrive")

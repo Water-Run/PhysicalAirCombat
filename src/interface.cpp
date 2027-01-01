@@ -724,6 +724,7 @@ json instruments(const AircraftSlot& a) {
             {"gunCapacity",Avionics::gun_capacity(a.spec)},{"gunHeat",rounded(v.gun_heat)},
             {"radarFit",installation(a.spec.id,"radar")!=nullptr},{"irstFit",installation(a.spec.id,"irst")!=nullptr},
             {"requested",v.lock_request},{"trigger",v.trigger},{"cannon",v.cannon},
+            {"illuminating",v.supported>=0 && v.lock_request && v.supported==v.selected && a.scanner_drive(false)>0.},
             {"readyIn",rounded(v.release_wait)},{"preparation",rounded(v.cooling)},
             {"inhibit",v.inhibit(s.powered,a.flight.wow,false)},{"gunInhibit",v.inhibit(s.powered,a.flight.wow,true)}}},
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
@@ -1417,6 +1418,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                 item["motorImpulseNs"]=rounded(o.drive.impulse_ns,10.);
             }
             item["signalSource"]=o.sample.name();
+            if(o.sample.gap!=SignalGap::none)item["signalGap"]=o.sample.cause();
             item["signalLevel"]=rounded(o.sample.strength);
             if(!o.test_body && receiver(o.type)!=Receiver::none && o.attached_to<0)
                 item["detector"]=receiver_meter(o.detector,!o.offline() && o.charge>0.);
