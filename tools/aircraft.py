@@ -10,6 +10,7 @@ import csv
 import math
 import fleet
 import fuel_tanks
+import cabin_volume
 import gear as landing_gear
 import shaft_power
 from collections import defaultdict
@@ -562,6 +563,7 @@ def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
+    cabin_volume.install(DATA,profiles)
     validate_service(profiles)
     installed=json.loads((DATA/"installations.json").read_text("utf-8"))
     supports={}
@@ -728,11 +730,12 @@ def generate():
         fit=[a.get("service",{}).get("hours",0)]
         fit+=[a["reference_compression_m"],a["box_height_m"]]
         if name in supports:fit.append(len(supports[name]))
+        elif "pressure_volume_m3" in a:fit.append(3) # standard tricycle without an optional contact table
         if "crew_eyes" in a:
             assert len(fit)==4 and 0<len(a["crew_eyes"])<=5
             fit.extend((len(a["crew_eyes"]),rows(a["crew_eyes"])))
-            if "tailplane_fins" in a:
-                fit.extend((str(a["tailplane_fins"]).lower(),str(a["fixed_landing_lights"]).lower(),
+            if "pressure_volume_m3" in a:
+                fit.extend((str(a.get("tailplane_fins",False)).lower(),str(a.get("fixed_landing_lights",False)).lower(),
                             val(a["pressure_volume_m3"])))
         elif "pressure_volume_m3" in a:
             assert len(fit)==4 and a["pressure_volume_m3"]>0.
