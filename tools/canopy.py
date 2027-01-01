@@ -7,8 +7,8 @@ The tree lattice repeats after PERIOD fine cells. Beyond the range of the crown
 meshes the ground shader reads this tile at the same lattice coordinates, so
 each crown keeps its place, tone and light when its mesh has gone.
 Red and green hold the horizontal normal, blue the brightness of the leaves and
-alpha the lowest draw of any crown over the texel: with a woodland share above
-it the texel is under a tree. Nothing here is measured. The shapes, sizes and
+alpha .7 of the lowest draw of any crown over the texel: with a woodland share
+above that draw the texel is under a tree. Gaps between the crowns hold 1. Nothing here is measured. The shapes, sizes and
 colours are those of the shader and must be baked again when it changes.
 """
 import argparse
@@ -18,10 +18,12 @@ import numpy as np
 
 PERIOD = 512
 CELL = 8.25
-# Rings of the "Ridge" mesh in native/woodland.gd: radius and height.
-RINGS = ((.25, .27), (.41, .6), (.02, 1.))
-SIDES, LEAN = 4, .031
-SPREAD, LIFT = 2., 1.24
+# The last mesh in native/woodland.gd: radius and height of its rings, and the
+# rise of the normal against height. Every tree of the lattice is drawn.
+RINGS = ((.245, .31), (.405, .66), (.02, 1.))
+RISE = ((.26, .41, .618, .902, 1.), (-1.101, -.461, .179, .819, 1.459))
+SIDES, LEAN = 5, .031
+ROUGH = .3
 LUMA = np.array([.2126, .7152, .0722], np.float32)
 FULL = .16
 
@@ -46,18 +48,15 @@ def variation(x, y):
 
 
 def crowns():
-    """Vertices, normals and tone of every merged crown, in metres from its parent cell."""
-    n = PERIOD//2
-    pz, px = np.meshgrid(np.arange(n, dtype=np.float32), np.arange(n, dtype=np.float32), indexing="ij")
-    a, b, _ = variation(px+np.float32(2.17), pz+np.float32(10.36))
-    cx, cz = px*2.+np.floor(a*2.), pz*2.+np.floor(b*2.)
+    """Vertices, normals and tone of every crown of a closed stand, in metres from its cell."""
+    cz, cx = np.meshgrid(np.arange(PERIOD, dtype=np.float32), np.arange(PERIOD, dtype=np.float32), indexing="ij")
     r = variation(cx, cz)
     j = variation(cx+np.float32(.649), cz+np.float32(87.02))
-    x = (cx-2.*px+.06+.88*r[0])*CELL
-    z = (cz-2.*pz+.06+.88*r[1])*CELL
+    x = (.06+.88*r[0])*CELL
+    z = (.06+.88*r[1])*CELL
     height = 6.4+9.9*j[1]
     slender = smoothstep(.67, .95, r[0])
-    radius = height*(.83+.43*j[2])*1.14*(1.-.28*slender)*1.27*SPREAD
+    radius = height*(.83+.43*j[2])*1.14*(1.-.28*slender)*1.27
     turn = 2.*np.pi*j[0]
     green = np.clip(.64*r[0]+.41*j[2], 0., 1.)[..., None]*(np.array([.073, .143, .039])-[.017, .041, .015])+[.017, .041, .015]
     green = green+(np.array([.013, .054, .039])-green)*(.66*slender)[..., None]
@@ -68,25 +67,26 @@ def crowns():
             lobe = .92+.15*np.sin(3.*t+.71*k)+.094*np.cos(2.*t-1.1*k)
             vx, vz = np.cos(t)*wide*lobe+LEAN*high, np.sin(t)*wide*lobe
             vy = high+.17*wide*np.sin(t*4.+k*.418)
-            normal = np.array([np.cos(t), (k/(len(RINGS)-1)-.43)*2.56, np.sin(t)])
+            normal = np.array([np.cos(t), np.interp(high, *RISE), np.sin(t)])
             normal /= np.linalg.norm(normal)
             l = variation(np.floor(vx*97.+vz*43.)+cx, np.floor(vy*97.+vz*43.)+cz)
+            l = [m+ROUGH*(v-m) for m, v in zip((.46, .5, .5), l)]
             grow = (1.+(l[0]-.46)*.47)*(1.+slender*(.42-vy))
             ex, ez = vx*grow, vz*grow
             ey = vy+(l[1]-.5)*.12
             ey = ey+slender*np.maximum(0., ey-.5)*.48
             c, s = np.cos(turn), np.sin(turn)
-            points.append(np.stack([x+(c*ex-s*ez)*radius, ey*height*LIFT, z+(s*ex+c*ez)*radius], -1))
+            points.append(np.stack([x+(c*ex-s*ez)*radius, ey*height, z+(s*ex+c*ez)*radius], -1))
             normals.append(np.stack([c*normal[0]-s*normal[2], np.full_like(c, normal[1]), s*normal[0]+c*normal[2]], -1))
             tones.append((green*(.86+.26*l[2])[..., None]*(.48+smoothstep(.11, .95, vy)*.71))@LUMA)
     return np.stack(points, 2), np.stack(normals, 2), np.stack(tones, 2), r[2]
 
 
 def bake(size):
-    n = PERIOD//2
+    n = PERIOD
     per = size//n
     P, N, T, rank = crowns()
-    step = 2.*CELL/per
+    step = CELL/per
     offset = (np.arange(per)+.5)*step
     tz, tx = offset[:, None], offset[None, :]
     top = np.zeros((n, n, per, per), np.float32)
@@ -94,7 +94,7 @@ def bake(size):
     normal[..., 1] = 1.
     tone = np.zeros((n, n, per, per), np.float32)
     least = np.ones((n, n, per, per), np.float32)
-    reach = int(np.ceil(np.abs(P[..., ::2]).max()/(2.*CELL)))
+    reach = int(np.ceil(np.abs(P[..., ::2]).max()/CELL))
     faces = []
     for k in range(1, len(RINGS)):
         for i in range(SIDES):
@@ -103,11 +103,11 @@ def bake(size):
     for dz in range(-reach, reach+1):
         for dx in range(-reach, reach+1):
             q, m, t, r = (np.roll(v, (-dz, -dx), (0, 1)) for v in (P, N, T, rank))
-            ox, oz = dx*2.*CELL, dz*2.*CELL
+            ox, oz = dx*CELL, dz*CELL
             for f in faces:
                 v = [q[:, :, i, :, None, None] for i in f]
                 X, Z = [c[:, :, 0]+ox for c in v], [c[:, :, 2]+oz for c in v]
-                near = (min(map(np.min, X)) <= 2.*CELL) and (max(map(np.max, X)) >= 0.) and (min(map(np.min, Z)) <= 2.*CELL) and (max(map(np.max, Z)) >= 0.)
+                near = (min(map(np.min, X)) <= CELL) and (max(map(np.max, X)) >= 0.) and (min(map(np.min, Z)) <= CELL) and (max(map(np.max, Z)) >= 0.)
                 if not near:
                     continue
                 area = (X[1]-X[0])*(Z[2]-Z[0])-(X[2]-X[0])*(Z[1]-Z[0])
@@ -134,6 +134,8 @@ def bake(size):
 
     def sheet(v):
         return np.moveaxis(v, 2, 1).reshape(size, size, *v.shape[4:])
+    # Apart from every crown, so that the edge stays in place between texels.
+    least = np.where(bare, 1., least*.7)
     return tuple(map(sheet, (top, normal, tone, least)))
 
 

@@ -15,6 +15,8 @@ extends "res://tests/land.gd"
 ## fixed spot of the wood. At every stop it compares the picture with the one
 ## whose LOD centre is a frame behind, with the one after the loaders have come
 ## to rest, and the mean colour of the same ground with that of the last stop.
+## "--also=7,10@3,22@0@20722" looks at every stop again at that hour, weather
+## and day. The last is a clear night with a full moon.
 ## "--fault=tier" and "--fault=trail" prove that this check can fail: the middle
 ## mesh is missing until the camera stops, or every range follows 33 m behind.
 ## "--tones" compares the light of the meshes with that of the painted canopy
@@ -54,6 +56,7 @@ const SITES:={
     "citypark":[26.0880,119.2830,20.,90.],
     "farmland":[23.4713,116.1447,60.,90.],
 }
+const KINDS:=preload("res://weather_kinds.gd")
 const STATIONS:=13
 const STRIDE:=130.
 var folder:String
@@ -61,9 +64,11 @@ var label:String
 var shift:=Vector3.ZERO
 var painted:=false
 var part:=0
+var grounded:=[] # take the light at this place, not at the camera
 var clear:=false
 var hour:=14.6
 var fault:=""
+var skies:=[] # hour, weather and day
 var reach:=0.
 var weather:=0
 var plain:=Environment.new()
@@ -88,9 +93,9 @@ const PARTS:=["all","mesh exchange","shadow and its tone","leaf detail","far sin
 
 static func _separate(code:String)->String:
     var pick:="(part==0||part==%d?lagged:still)"
-    for row in [["sink","dist"],["wood_range","d"],["wood_paint","d"]]:
-        code=code.replace("smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],row[1]],"smoothstep(%s.x,%s.y,%s)"%[row[0],row[0],pick%4])
-    for row in [["cast","dist",2],["cast","d",2],["shade","d",2],["wood_shade","d",2]]:
+    code=code.replace("smoothstep(wood_range.x,wood_range.y,d)","smoothstep(wood_range.x,wood_range.y,%s)"%(pick%4))
+    code=code.replace("crown_gone(wood_share(ecology),d,","crown_gone(wood_share(ecology),%s,"%(pick%4))
+    for row in [["sink","dist",4],["cast","dist",2],["cast","d",2],["shade","d",2],["wood_shade","d",2]]:
         code=code.replace("clamp((%s-%s.x)"%[row[1],row[0]],"clamp((%s-%s.x)"%[pick%row[2],row[0]])
     var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
     code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
@@ -119,15 +124,22 @@ func _instrument()->void:
         var code:String=m.shader.code
         var at:=code.find(";",code.find("render_mode"))+1
         var copy:=Shader.new()
-        code=code.replace("float wood_range_m=length(p);","float wood_range_m=length(p-(part==0||part==6?lod_shift.xz:vec2(0.)));")
+        code=code.replace("float wood_range_m=length(vec3(p.x,source-origin_height,p.y));","float wood_range_m=length(vec3(p.x,source-origin_height,p.y)-(part==0||part==6?lod_shift:vec3(0.)));")
         copy.code=_finish(_separate(_behind(code.substr(0,at)+"\nuniform vec3 lod_shift=vec3(0.);uniform bool paint=false;uniform int part=0;\n"+code.substr(at))),"    if(paint){ALBEDO=vec3(0.);EMISSION=vec3(0.);SPECULAR=0.;}\n")
         m.shader=copy
         originals[m]=true
 
+# The light and the haze belong to where the eye is, as in the game. The origin
+# of the scene alone is off by up to 256 m.
+var eye:=GEO.new()
+
 func _settle(frames:int)->void:
     for i in frames:
-        air.sync(geo,0.)
+        eye.set_origin(geo.geo(camera.position,false) if grounded.is_empty() else grounded)
+        air.sync(geo,0.,eye)
         air.parameters.breeze=Vector2.ZERO
+        # The fog volume keeps four fifths of itself from frame to frame.
+        air.environment.volumetric_fog_enabled=not clear and air.fidelity>=2
         if clear:air.parameters.extinction=0.
         land.sync(geo,0.,air.parameters)
         port.sync(geo,air.parameters)
@@ -326,8 +338,13 @@ func _descent(home:GEO,course:float,site:String)->bool:
         h*=.88
     stops.append(60.)
     var good:=true
-    var past:=Vector3.ZERO
-    var worst:=Vector3.ZERO
+    var past:=[]
+    var below:=[]
+    var worst:=[]
+    for sky_ in skies:
+        past.append(Vector3.ZERO)
+        below.append(Vector3.ZERO)
+        worst.append(Vector3.ZERO)
     var base_:=GEO.new()
     base_.set_origin(aim)
     var place:=func(height:float)->void:
@@ -339,6 +356,9 @@ func _descent(home:GEO,course:float,site:String)->bool:
         camera.look_at(geo.local(aim,false),Vector3.UP)
     var height_now:=stops[0]
     place.call(height_now)
+    # Clouds and rain in front of the wood would only hide what it does. Their
+    # shade on it stays.
+    air.shell.visible=false
     await _settle(2)
     _instrument()
     await _settle(120)
@@ -357,37 +377,67 @@ func _descent(home:GEO,course:float,site:String)->bool:
         middle.visible=true
         shift=Vector3.ZERO
         await _settle(40)
-        var here:=await _frame(Vector3.ZERO,false)
-        var next:=await _frame(-along*200./60.,false)
-        shift=Vector3.ZERO
-        var late:=100.*_coloured(here,arrived)
-        var one:=100.*_coloured(here,next)
-        # Haze thins on the way down. Take it away to compare the wood itself.
-        clear=true
-        var tone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
-        clear=false
-        var causes:=""
-        if one>DESCENT_LIMITS.x:
-            for k in range(1,PARTS.size()):
-                part=k
-                causes+="  %s %.3f"%[PARTS[k],100.*_coloured(here,await _frame(-along*200./60.,false))]
-            part=0
-        shift=Vector3.ZERO
-        var jump:=0. if n==0 else (tone-past).length()
-        past=tone
-        worst=worst.max(Vector3(one,late,jump))
-        var passed:bool=one<=DESCENT_LIMITS.x and late<=DESCENT_LIMITS.y and jump<=DESCENT_LIMITS.z
-        good=good and passed
-        here.save_png(folder+"%s-descent-%02d.png"%[site,n])
-        next.save_png(folder+"%s-descent-%02d-lagged.png"%[site,n])
-        if not passed:
-            arrived.save_png(folder+"%s-descent-%02d-arrived.png"%[site,n])
-        print("%s %s descent %4.0f m  one frame %.4f%%  late %.4f%%  colour (%.0f %.0f %.0f) step %.1f  %s"%[
-            label,site,stops[n],one,late,tone.x,tone.y,tone.z,jump,("ok" if passed else "ABOVE LIMIT")+causes])
-    print("%s %s descent worst: one frame %.4f%%  late %.4f%%  colour step %.1f"%[label,site,worst.x,worst.y,worst.z])
+        # The same stop under every sky asked for. What arrives late depends on
+        # the flight alone and is taken once, under the first of them.
+        for m in skies.size():
+            var tag:=""
+            if skies.size()>1:
+                air.setup(_sky(skies[m]))
+                air.shell.visible=false
+                air.last_reflection=-99.
+                await _settle(90 if n==0 else 30)
+                tag=" %04.1f h %s"%[skies[m].x,KINDS.NAMES[int(skies[m].y)]]
+            var here:=await _frame(Vector3.ZERO,false)
+            var next:=await _frame(-along*200./60.,false)
+            shift=Vector3.ZERO
+            var late:=100.*_coloured(here,arrived) if m==0 else 0.
+            var one:=100.*_coloured(here,next)
+            # Haze thins on the way down. Take it away to compare the wood itself.
+            clear=true
+            var tone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
+            # The light of sun and sky is that at the height of the eye, for the
+            # ground below as well. It changes in a cloud and under a low sun.
+            # Take the step again in the light at the ground, to tell what the
+            # wood adds. The limit holds for both together.
+            grounded=aim
+            air.last_reflection=-99.
+            await _settle(24)
+            var alone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
+            grounded=[]
+            air.last_reflection=-99.
+            await _settle(24)
+            clear=false
+            var causes:=""
+            if one>DESCENT_LIMITS.x:
+                for k in range(1,PARTS.size()):
+                    part=k
+                    causes+="  %s %.3f"%[PARTS[k],100.*_coloured(here,await _frame(-along*200./60.,false))]
+                part=0
+            shift=Vector3.ZERO
+            var jump:float=0. if n==0 else (tone-past[m]).length()
+            var own:float=0. if n==0 else (alone-below[m]).length()
+            past[m]=tone
+            below[m]=alone
+            worst[m]=worst[m].max(Vector3(one,late,jump))
+            var passed:bool=one<=DESCENT_LIMITS.x and late<=DESCENT_LIMITS.y and jump<=DESCENT_LIMITS.z
+            good=good and passed
+            var name_:=folder+"%s-descent-%02d%s"%[site,n,"" if m==0 else "-%d"%m]
+            here.save_png(name_+".png")
+            next.save_png(name_+"-lagged.png")
+            if m==0 and not passed:
+                arrived.save_png(name_+"-arrived.png")
+            print("%s %s%s descent %4.0f m  one frame %.4f%%  late %.4f%%  colour (%.0f %.0f %.0f) step %.1f, in the light at the ground %.1f  %s"%[
+                label,site,tag,stops[n],one,late,tone.x,tone.y,tone.z,jump,own,("ok" if passed else "ABOVE LIMIT")+causes])
+        if skies.size()>1:
+            air.setup(_sky(skies[0]))
+            air.shell.visible=false
+            air.last_reflection=-99.
+            await _settle(30)
+    for m in skies.size():
+        print("%s %s %04.1f h %s descent worst: one frame %.4f%%  late %.4f%%  colour step %.1f"%[label,site,skies[m].x,KINDS.NAMES[int(skies[m].y)],worst[m].x,worst[m].y,worst[m].z])
     if fault!="":
-        print("%s %s fault %s %s"%[label,site,fault,"reported" if worst.y>DESCENT_LIMITS.y else "MISSED"])
-        return worst.y>DESCENT_LIMITS.y
+        print("%s %s fault %s %s"%[label,site,fault,"reported" if worst[0].y>DESCENT_LIMITS.y else "MISSED"])
+        return worst[0].y>DESCENT_LIMITS.y
     return good
 
 static func _luminance(code:Vector3)->float:
@@ -438,7 +488,7 @@ func _tones(home:GEO,course:float,site:String)->bool:
                     for k in 4:
                         scene.size=Vector2i(1200,750) if k<2 else Vector2i(200,125)
                         for t in woods.tiers:t.root.visible=k%2==0
-                        ground_.set_shader_parameter("wood_paint",Vector2(0.,1.) if k%2==1 else Vector2(1e5,2e5))
+                        ground_.set_shader_parameter("wood_paint",0. if k%2==1 else 1e5)
                         ground_.set_shader_parameter("wood_range",Vector2(0.,1.) if k%2==1 else Vector2(1e5,2e5))
                         await _settle(4)
                         var image:=scene.get_texture().get_image()
@@ -552,23 +602,21 @@ func _cost(home:GEO,course:float,height:float,site:String)->void:
         RenderingServer.viewport_get_render_info(rid,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
         RenderingServer.viewport_get_render_info(rid,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 
-func run()->void:
+static func _sky(at:Vector3)->Dictionary:
+    return {"weather":int(at.y),"weatherSeed":20,"day":int(at.z),"hour":at.x,"wind_east":0.,"wind_north":0.}
+
+func _prepare()->bool:
     var cli:=OS.get_cmdline_user_args()
     label=cli[1] if cli.size()>1 else "pass"
     var site:String=cli[2] if cli.size()>2 else "guling"
-    var lag:=float(cli[3]) if cli.size()>3 else 75.
     for word in cli:
-        if word.begins_with("--hour="):hour=clampf(word.trim_prefix("--hour=").to_float(),6.,18.)
-        if word.begins_with("--weather="):weather=clampi(word.trim_prefix("--weather=").to_int(),0,5)
+        if word.begins_with("--hour="):hour=clampf(word.trim_prefix("--hour=").to_float(),0.,24.)
+        if word.begins_with("--weather="):weather=clampi(word.trim_prefix("--weather=").to_int(),0,KINDS.NAMES.size()-1)
         if word.begins_with("--fault="):fault=word.trim_prefix("--fault=")
         if word.begins_with("--shadow="):reach=word.trim_prefix("--shadow=").to_float()
-    if not label.is_valid_filename() or not SITES.has(site):quit(2);return
+    if not label.is_valid_filename() or not SITES.has(site):quit(2);return false
     folder=base+"woodland/"+label+"/"
     DirAccess.make_dir_recursive_absolute(folder)
-    # Only the lagged pass writes rows. Opening the file in another mode
-    # would empty the results of an earlier run.
-    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights") or cli.has("--descent") or cli.has("--tones")):
-        report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
     scene.size=Vector2i(1280,720)
     scene.use_taa=false
     plain.background_mode=Environment.BG_COLOR
@@ -583,9 +631,28 @@ func run()->void:
         if ready!=0:break
         await process_frame
         ready=land.prepare_position(start)
-    if ready<=0:push_error("woodland pages");quit(3);return
-    air.setup({"weather":weather,"weatherSeed":20,"day":20706,"hour":hour,"wind_east":0.,"wind_north":0.})
+    if ready<=0:push_error("woodland pages");quit(3);return false
+    skies=[Vector3(hour,weather,20706)]
+    for word in cli:
+        if word.begins_with("--also="):
+            for item in word.trim_prefix("--also=").split(","):
+                var pair:=item.split("@")
+                skies.append(Vector3(clampf(pair[0].to_float(),0.,24.),clampi(pair[1].to_int(),0,KINDS.NAMES.size()-1) if pair.size()>1 else weather,pair[2].to_int() if pair.size()>2 else 20706))
+    air.setup(_sky(skies[0]))
     camera.fov=54.
+    return true
+
+func run()->void:
+    if not await _prepare():return
+    var cli:=OS.get_cmdline_user_args()
+    var site:String=cli[2] if cli.size()>2 else "guling"
+    var lag:=float(cli[3]) if cli.size()>3 else 75.
+    # Only the lagged pass writes rows. Opening the file in another mode
+    # would empty the results of an earlier run.
+    if not (cli.has("--flight") or cli.has("--parts") or cli.has("--cost") or cli.has("--heights") or cli.has("--descent") or cli.has("--tones")):
+        report=FileAccess.open(folder+site+".jsonl",FileAccess.WRITE)
+    var row:Array=SITES[site]
+    var start:=[row[0],row[1],0.]
     var home:=GEO.new()
     home.set_origin(start)
     if cli.has("--flight"):

@@ -31,10 +31,22 @@ class Tier:
 var tiers:Array[Tier]=[]
 var surfaces:Array[ShaderMaterial]=[]
 var sink:=Vector2.ZERO
-var paint:=Vector2.ZERO
+var single:=0. # end of the first mesh
+var paint:=0.
 # A tall crown stands six metres above the raised ground. It covers two pixels
 # at three times the focal length of the picture, counted in pixels.
 const FOCAL_LENGTHS:=3.
+# In parts of that range: where the crowns sink, where the ground rises to their
+# mean height, and from where on painted crowns may come up between them. Every
+# one of these moves outlines in each frame, so they are spread over a long way.
+const SINK:=Vector2(.8,1.)
+const RISING:=Vector2(.0,1.)
+const PAINT:=.15
+# Where the last two meshes have taken the light of the painted canopy. They
+# begin as soon as the first mesh is gone.
+const MERGED:=.8
+# Part of the random shape of single crowns that the last mesh keeps.
+const ROUGH:=.3
 var bounds:=Vector2.ZERO
 var fitted:=0.
 var painted:=false
@@ -52,7 +64,16 @@ var waiting:Array=[]
 var previous_map:Texture2D
 var road_map:Texture2D
 
-func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,lean:float)->void:
+# Rise of the normal against height along the main crown of the first two
+# meshes. The last one has fewer rings and takes its normals from here.
+const RISE:=[Vector2(.26,-1.101),Vector2(.41,-.461),Vector2(.618,.179),Vector2(.902,.819),Vector2(1.,1.459)]
+static func _rise(y:float)->float:
+    for k in range(1,RISE.size()):
+        if y<=RISE[k].x or k==RISE.size()-1:
+            return lerpf(RISE[k-1].y,RISE[k].y,(y-RISE[k-1].x)/(RISE[k].x-RISE[k-1].x))
+    return 0.
+
+func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,lean:float,coarse:=false)->void:
     # Independent flat rings give the trunks and crowns different normals.
     var vertices:Array[Vector3]=[]
     var normals:Array[Vector3]=[]
@@ -65,7 +86,8 @@ func _form(builder:SurfaceTool,profile:Array,sides:int,wood:bool,centre:Vector2,
             var z:=sin(a)*sample.x*lobe+centre.y
             var y:=sample.y+(.0 if wood else .17*sample.x*sin(a*4.+k*.418))
             vertices.append(Vector3(x,y,z))
-            normals.append(Vector3(cos(a),0. if wood else (float(k)/float(profile.size()-1)-.43)*2.56,sin(a)).normalized())
+            var rise:=_rise(sample.y) if coarse else (float(k)/float(profile.size()-1)-.43)*2.56
+            normals.append(Vector3(cos(a),0. if wood else rise,sin(a)).normalized())
     for k in range(1,profile.size()):
         for i in sides:
             var a:=(k-1)*sides+i
@@ -87,16 +109,17 @@ func _tree(detail:int)->ArrayMesh:
             _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
                 Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
             _form(builder,[Vector2(.021,.31),Vector2(.219,.52),Vector2(.128,.713),Vector2(.002,.784)],
-                5,false,Vector2(-.163,.135),.003)
+                5,false,Vector2(-.147,.122),.003)
             _form(builder,[Vector2(.039,.376),Vector2(.181,.54),Vector2(.128,.81),Vector2(.003,.87)],
-                5,false,Vector2(.183,-.119),-.017)
+                5,false,Vector2(.165,-.107),-.017)
         1:
             _form(builder,[Vector2(.026,-.165),Vector2(.013,.5)],3,true,Vector2.ZERO,.013)
             # The same main crown, vertex for vertex. Only side limbs go.
             _form(builder,[Vector2(.07,.26),Vector2(.314,.41),Vector2(.361,.618),
                 Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
         _:
-            _form(builder,[Vector2(.235,.31),Vector2(.388,.6),Vector2(.02,1.)],5,false,Vector2.ZERO,.031)
+            # Wider than the others by what a ring of five sides cuts off.
+            _form(builder,[Vector2(.245,.31),Vector2(.405,.66),Vector2(.02,1.)],5,false,Vector2.ZERO,.031,true)
     builder.index()
     return builder.commit()
 
@@ -107,16 +130,17 @@ func setup(low:bool)->void:
     painted=RenderingServer.get_current_rendering_method()=="forward_plus"
     bounds=Vector2(1500.,3600.) if low else Vector2(2400.,6200.)
     sink=Vector2(1080.,1720.) if low else Vector2(2600.,3900.)
-    if painted:sink=Vector2(.65,1.)*bounds.y
-    paint=Vector2(.35,.94)*sink.x
+    if painted:sink=SINK*bounds.y
+    paint=PAINT*sink.y
     fitted=sink.y
     # First and last distance of each mesh, as centre and half-width of
     # the exchange. 1.06 covers the per-tree spread used by the shader. The
     # length of an exchange sets how many trees change in one frame.
     var turns:=[Vector2(210.,70.),Vector2(700.,260.)] if low else [
-        Vector2(520.,260.),Vector2(1700.,650.)]
+        Vector2(520.,260.),Vector2(1900.,900.)]
+    single=(turns[0].x+turns[0].y)/.95
     # Low quality casts no crown shadows, so their loss applies from zero.
-    shade=Vector2(-2.,-1.) if low else Vector2(60.,560.)
+    shade=Vector2(-2.,-1.) if low else Vector2(60.,380.)
     cast=shade if low else Vector2(380.,770.)
     var names:=["Grove","Stand","Canopy"]
     var blocks:=[20,28,80]
@@ -147,8 +171,10 @@ func setup(low:bool)->void:
         if i>0:mat.set_shader_parameter("arrive",turns[i-1])
         if i<2:mat.set_shader_parameter("depart",turns[i])
         # The first two meshes share the main crown, vertex for vertex.
-        mat.set_shader_parameter("tuck",[Vector2(0.,.02),Vector2(.02,.10),Vector2(.10,0.)][i])
+        mat.set_shader_parameter("tuck",[Vector2(0.,.02),Vector2(.02,.07),Vector2(.07,0.)][i])
+        mat.set_shader_parameter("rough",ROUGH if i==2 else 1.)
         mat.set_shader_parameter("sink",sink)
+        if painted and i>0:mat.set_shader_parameter("merge",Vector2(single,MERGED*sink.y))
         mat.set_shader_parameter("shade",shade)
         mat.set_shader_parameter("cast",cast)
         mat.set_shader_parameter("openings",Vector2(20.,272.))
@@ -207,11 +233,13 @@ func _range(eye:Camera3D,base:ShaderMaterial)->void:
     var focal:=.5*side/tan(deg_to_rad(eye.fov*.5))
     var far:=clampf(focal*FOCAL_LENGTHS,bounds.x,bounds.y)
     if absf(far-sink.y)<1.:return
-    sink=Vector2(.65,1.)*far
-    paint=Vector2(.35,.94)*sink.x
+    sink=SINK*far
+    paint=PAINT*far
     base.set_shader_parameter("wood_range",sink)
     base.set_shader_parameter("wood_paint",paint)
+    base.set_shader_parameter("wood_rise",RISING*far)
     for mat in surfaces:mat.set_shader_parameter("sink",sink)
+    for i in [1,2]:surfaces[i].set_shader_parameter("merge",Vector2(single,MERGED*sink.y))
     if far<=fitted and far>fitted*.88:return
     # Blocks follow in steps, a little beyond the crowns.
     fitted=minf(far*1.06,bounds.y)
@@ -264,8 +292,11 @@ func sync(terrain:Node,geo:RefCounted)->void:
         previous_map=terrain.landcover
         base.set_shader_parameter("wood_range",sink)
         base.set_shader_parameter("wood_paint",paint)
-        base.set_shader_parameter("wood_shade",cast)
+        base.set_shader_parameter("wood_rise",RISING*sink.y)
+        base.set_shader_parameter("wood_shade",shade)
         base.set_shader_parameter("wood_cell",tiers[0].spacing)
+        # Width of the terrain mesh per metre of range, from _mesh in terrain.gd.
+        base.set_shader_parameter("wood_grid",1.4/terrain.size_m)
     if moved:
         road_map=streets
         base.set_shader_parameter("tree_clearance",terrain.tree_clearance)
@@ -274,7 +305,7 @@ func sync(terrain:Node,geo:RefCounted)->void:
     _range(eye,base)
     for mat in surfaces:
         if changed:
-            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin","climate"]:
+            for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin","climate","wood_grid"]:
                 mat.set_shader_parameter(key,base.get_shader_parameter(key))
         if changed or moved:
             mat.set_shader_parameter("local_streets",streets)

@@ -34,11 +34,10 @@ uniform vec3 canopy_tone=vec3(.0392,.075,.0273);
 uniform bool has_canopy=false;
 uniform sampler2D crown_map:filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D tree_clearance:hint_default_white,filter_linear_mipmap,repeat_disable;
-uniform vec2 wood_paint=vec2(1700.,2500.);
+uniform float wood_paint=700.;
+uniform vec2 wood_rise=vec2(290.,4300.);
 uniform vec2 grid_origin;
 uniform float wood_cell=8.25;
-const float CANOPY_RISE=11.;
-const float CANOPY_LEAF=.93;
 #endif
 uniform vec2 breeze;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
@@ -65,8 +64,6 @@ uniform vec3 sunlight;
 uniform float origin_height;
 uniform float latitude_factor;
 uniform float cloud_cover=.45;
-// Share of the direct sunlight that passes the clouds, atmosphere.gd.
-uniform float sunshine=1.;
 uniform float surface_wetness=0.;
 uniform float sim_clock=0.;
 uniform float night=0.;
@@ -88,6 +85,7 @@ varying vec2 real_st;
 varying vec3 world_n;
 varying float measured;
 varying float road;
+varying float risen;
 
 #include "res://shaders/road_clip.gdshaderinc"
 #include "res://shaders/canopy.gdshaderinc"
@@ -126,19 +124,18 @@ void vertex(){
     road=corridor;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
     // Seen from afar a closed wood is a surface at the height of its crowns.
-    // Leave every road, house and shore a valley as wide as a mesh cell.
-    float wood_range_m=length(p);
-    float far_stand=smoothstep(wood_paint.x,wood_paint.y,wood_range_m)*(1.-smoothstep(7600.,11000.,wood_range_m));
+    float wood_range_m=length(vec3(p.x,source-origin_height,p.y));
+    float far_stand=crown_lift(wood_range_m,wood_rise);
+    risen=0.;
     if(has_canopy && far_stand>0.){
         vec4 land=textureLod(landcover,vec2(geo.x,3.-geo.y)/3.,0.);
-        float share=smoothstep(.45,.85,wood_share(land));
+        float share=wood_share(land);
         vec2 local_uv=(geo+street_map.xy)*street_map.zw;
-        if(share>0. && max(abs(local_uv.x-.5),abs(local_uv.y-.5))<.499){
-            float lod=log2(max(1.,step_m/13.))+.6;
-            share*=1.-smoothstep(.004,.05,textureLod(tree_clearance,local_uv,lod).r);
-            share*=1.-smoothstep(.008,.05,textureLod(local_streets,local_uv,lod).r);
-            share*=1.-smoothstep(.02,.16,textureLod(rivers,(geo+water_map.xy)*water_map.zw,1.).r);
-            elevation+=CANOPY_RISE*share*far_stand*(1.-corridor);
+        if(share>.45 && max(abs(local_uv.x-.5),abs(local_uv.y-.5))<.499){
+            float lod=floor_lod(wood_range_m);
+            risen=crown_floor(share,textureLod(tree_clearance,local_uv,lod).r,textureLod(local_streets,local_uv,lod).r,
+                textureLod(rivers,(geo+water_map.xy)*water_map.zw,1.).r)*(1.-corridor);
+            elevation+=risen*far_stand;
         }
     }
 #endif
@@ -434,17 +431,16 @@ void fragment(){
     albedo*=1.+upper_canopy*(crown_tone-.53)*.37;
     relief.xz+=upper_canopy*(detail.br-.5)*.58;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-    float painted=smoothstep(wood_paint.x,wood_paint.y,d);
-    if(has_canopy && painted>0. && ecology.r+ecology.g+garden+vegetation>.02){
+    if(has_canopy && d>wood_paint && ecology.r+ecology.g+garden+vegetation>.02){
         const vec2 LATTICE=vec2(100120.,-110790.);
         vec2 cell=((real_st-patch)*LATTICE+grid_origin)/wood_cell;
         vec2 du=a*LATTICE/(wood_cell*512.);
         vec2 dv=b*LATTICE/(wood_cell*512.);
         vec4 crown=textureGrad(crown_map,cell/512.,du,dv);
         // From single crowns to the average of a stand, by the footprint of
-        // the pixel in texels of two metres.
+        // the pixel in texels of two metres. A crown is five of them wide.
         float footprint=sqrt(length(du)*length(dv))*2048.;
-        float blur=smoothstep(1.2,7.,footprint);
+        float blur=smoothstep(.6,3.,footprint);
         float share=max(wood_share(ecology),grove_share(ecology,cover.g,parcel.r,photo,cell));
         // The refusals of the crown meshes, softened over a pixel.
         share*=(1.-smoothstep(.02,.056,cover.r))*(1.-smoothstep(.5,.72,cover.g))*(1.-smoothstep(.1,.28,basin));
@@ -452,27 +448,37 @@ void fragment(){
         share*=1.-felled;
         // Low quality plants wider apart, but its trees are no larger.
         share*=68.0625/(wood_cell*wood_cell);
-        // Crowns overlap: 79 % of the ground lies under one in a full stand.
-        crowned=mix(clamp((share-crown.a)/.07+.5,0.,1.),1.-exp(-1.56*share),blur)*painted*step(.004,share);
-        float height=clamp(sunlight.y,.1,1.);
-        // Single painted crowns came out a tenth darker than the meshes and
-        // than the average further out. Fitted to one dive over the same hill.
-        float tone=crown.b*.16*mix(1.09,1.,blur);
-        leaf=mix(vec3(.45,1.21,.49),vec3(.57,1.19,.36),smoothstep(.035,.11,tone))*tone;
-        vec2 lit_side=crown_phase(mat3(INV_VIEW_MATRIX)*VIEW,sunlight,sunshine,night);
-        leaf*=mix(lit_side.x,lit_side.y,blur);
-        float hillside=slope_light(world_n,sunlight,night);
-        vec2 slope=crown.rg*2.-1.;
-        vec3 face=vec3(slope.x,sqrt(max(.04,1.-dot(slope,slope))),slope.y);
-        // A stand returns .267 to .52 of the light on it, whatever the height
-        // of the sun. Tilt one average face so that it does the same.
-        float gain=.267+.217*height+.04*pow(height,6.);
-        vec3 toward_sun=normalize(vec3(sunlight.x,height,sunlight.z)+vec3(1e-4,0.,0.));
-        vec3 aside=normalize(vec3(0.,1.,0.)-toward_sun.y*toward_sun+vec3(-1e-3,1e-3,0.));
-        vec3 average=gain*toward_sun+sqrt(1.-gain*gain)*aside;
-        relief=normalize(mix(relief,normalize(mix(face,average,blur)),crowned));
-        // The mean of the leaf pattern on the meshes, and their own shade.
-        albedo=mix(albedo,leaf*CANOPY_LEAF*hillside*(1.-.078/clamp(sunlight.y,.22,1.)),crowned);
+        // Single crowns keep their places: the map holds .7 of the least share
+        // at which one covers the texel, and 1 in the gaps. The gaps seen from
+        // above widen or close with the slant of the view.
+        vec3 to_eye=mat3(INV_VIEW_MATRIX)*VIEW;
+        vec3 flank=max(abs(real_st.x-1.5),abs(real_st.y-1.5))<1.49?hillside_at(detailed,real_st,scales):world_n;
+        float girth=crown_girth(wood_share(ecology));
+        float above=crowns_met(share,girth,vec3(0.,1.,0.),vec3(0.,1.,0.));
+        float met=crowns_met(share,girth,to_eye,flank);
+        float full=1.-exp(-above);
+        float hit=mix(clamp((.7*share-crown.a)/.04+.5,0.,1.)*full/max(.01,1.-exp(-crowns_above(share))),full,blur);
+        crowned=met>above?1.-(1.-hit)*exp(above-met):hit*(1.-exp(-met))/max(.01,full);
+        crowned*=crown_gone(wood_share(ecology),d,wood_rise,wood_range,risen,to_eye.y)*step(.004,share);
+        float tone=crown.b*.16*stand_tone(to_eye,flank);
+        leaf=mix(vec3(.49,1.204,.465),vec3(.583,1.189,.355),smoothstep(.033,.104,tone))*tone;
+        // Single crowns vary about the light of the stand by the tilt of their
+        // faces, which averages to zero over the tile, so the mean holds at
+        // every size of pixel.
+        float sky_gain=stand_sky(to_eye,flank);
+        float gain=stand_gain(sunlight,to_eye,flank,.45*dot(crown.rg*2.-1.,sunlight.xz));
+        vec3 face=stand_face(sunlight,to_eye,flank,gain/sky_gain);
+        // Each returns light by its own area and face. To mix the two faces and
+        // the two colours apart would give a thin wood a light of neither.
+        vec3 stand_color=leaf*sky_gain*slope_light(flank,sunlight,night);
+        const vec3 LUMA=vec3(.2126,.7152,.0722);
+        float woody=crowned*dot(stand_color,LUMA);
+        woody/=max(1e-5,woody+(1.-crowned)*dot(albedo,LUMA));
+        float lit=mix(max(0.,dot(relief,sunlight)),max(0.,dot(face,sunlight)),woody);
+        vec3 both=mix(relief,face,woody);
+        vec3 aside=normalize(both-dot(both,sunlight)*sunlight+vec3(1e-4,1e-4,-1e-4));
+        relief=lit*sunlight+sqrt(max(0.,1.-lit*lit))*aside;
+        albedo=mix(albedo,stand_color,crowned);
     }
 #endif
     // Resolve the shelf from the sampled height and the local normal.
@@ -693,7 +699,7 @@ void fragment(){
     if(sea_rough>=0.){sky_rough=sea_rough;glancing=0.;}
     ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street)-.28*wet_sand,sky_rough,sea);
     METALLIC=.008;
-    EMISSION=air*(1.-transmission)+leaf*crowned*.12*(1.-night)*transmission;
+    EMISSION=air*(1.-transmission)+crowned*(leaf*.12*(1.-night)+leaf_sheen(haze,cloud_cover))*transmission;
     EMISSION+=air*sea*glancing*(.11+.15*(1.-shadow))*transmission;
     EMISSION+=air*sea*mirror*(1.-froth)*.62*transmission;
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
