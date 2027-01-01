@@ -605,6 +605,17 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     if(!store_damage.empty())result["storeDamage"]=std::move(store_damage);
     return result;
 }
+json receiver_meter(const DetectorState& unit,bool active){
+    const auto& r=unit.reading;
+    return {{"active",active},{"temperature",rounded(unit.element)},{"housingC",rounded(unit.housing)},
+            {"charge",rounded(unit.energy/DetectorState::capacity_j,1.e6)},
+            {"cold",rounded(unit.cold_store/DetectorState::cooling_j,1.e6)},
+            {"reading",rounded(unit.output,1.e6)},{"phase",rounded(unit.phase,1.e6)},
+            {"gain",rounded(r.gain,1.e6)},{"input",rounded(r.input,1.e6)},
+            {"through",rounded(r.transmitted,1.e6)},{"powerW",rounded(unit.draw_w)},
+            {"spot",{rounded(r.x,1.e6),rounded(r.y,1.e6)}}};
+}
+
 json instruments(const AircraftSlot& a) {
     const auto& s=a.systems.state();
     const auto& f=a.flight;
@@ -728,6 +739,21 @@ json instruments(const AircraftSlot& a) {
     };
     for(const auto& feed:v.feeds)if(feed.type)
         state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds}});
+    auto instrument=[&](int n){
+        return n>=0 && n<max_stations && v.mounts[n].selectable() &&
+               receiver(v.mounts[n].store)!=Receiver::none;
+    };
+    int slot=v.rack;
+    if(!instrument(slot)){
+        slot=-1;
+        for(int i=0;i<a.spec.carrier_count();++i)if(instrument(i)){slot=i;break;}
+    }
+    if(slot>=0){
+        const auto& article=v.mounts[slot];
+        auto& meter=state["storeMeter"]=receiver_meter(article.detector,
+            s.powered && v.armed && a.structure.part(Pylon0+slot).integrity()>0.);
+        meter["slot"]=slot;meter["code"]=int(article.store);
+    }
     if(a.spec.id=="B737-800"){
         const auto& gyro=d.standby;
         state["standbyGyro"]={{"roll",rounded(gyro.roll)},{"pitch",rounded(gyro.pitch)},
@@ -1316,6 +1342,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["thrustN"]=rounded(o.thrust_n,10.);
             item["signalSource"]=o.sample.name();
             item["signalLevel"]=rounded(o.sample.strength);
+            if(!o.test_body && receiver(o.type)!=Receiver::none && o.attached_to<0)
+                item["detector"]=receiver_meter(o.detector,o.fault!=1 && o.charge>0.);
             if(o.load_g>=0. && std::isfinite(o.load_g) && o.attached_to<0)
                 objects.back()["loadG"]=rounded(o.load_g,100.);
         }

@@ -516,6 +516,44 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
+    def test_store_receiver(self):
+        # A rail spends cooling capacity, not the cell carried into flight.
+        start=self.sim.start(aircraft="J-7G",scenario=0,weather=0,physicsHz=120)
+        initial=start["state"]["storeMeter"]
+        self.assertEqual(initial["code"],14)
+        self.assertFalse(initial["active"])
+        running=self.sim.frame(60,buttons=[["arm",1]])["state"]["storeMeter"]
+        self.assertTrue(running["active"])
+        self.assertLess(running["cold"],initial["cold"])
+        self.assertLess(running["temperature"],initial["temperature"])
+        self.assertEqual(running["charge"],1.)
+        for _ in range(3):
+            self.assertEqual(running,self.sim.request("observe")["state"]["storeMeter"])
+        off=self.sim.frame(30,buttons=[["arm",0]])["state"]["storeMeter"]
+        self.assertGreater(off["phase"],running["phase"])  # motor coasts
+        self.assertEqual(off["powerW"],0.)
+        self.assertEqual(off["cold"],running["cold"])
+        self.assertNotIn("storeMeter",self.sim.start(aircraft="B737-800",loadout=3)["state"])
+
+        def replay(batches):
+            self.sim.start(aircraft="F-15C",scenario=8,weather=0,physicsHz=120)
+            ready=self.sim.frame(168,buttons=[["arm",1],["mode",2],["lock",1]])["state"]["storeMeter"]
+            self.assertGreater(ready["reading"],0.)
+            self.sim.frame(1,axes={"trigger":True})
+            for n in batches:
+                f=self.sim.frame(n,axes={"trigger":False})
+            shot=next(x for x in f["objects"] if x["owner"]==0)
+            sensor=shot["detector"]
+            self.assertEqual(shot["type"],ready["code"])
+            self.assertEqual(shot["signalSource"],"active")
+            self.assertAlmostEqual(shot["signalLevel"],sensor["reading"],places=4)
+            self.assertAlmostEqual(shot["battery"],sensor["charge"],places=4)
+            self.assertLess(sensor["charge"],ready["charge"])
+            self.assertLess(sensor["housingC"],ready["housingC"])
+            self.assertEqual(f["state"]["storeMeter"]["charge"],1.)
+            return ready,sensor
+        self.assertEqual(replay([50]),replay([1,16,15,18]))
+
     def test_station_choices_round_trip(self):
         for aircraft in ("F-20","MiG-29A","J-7G","F-15C"):
             for preset in range(4):
