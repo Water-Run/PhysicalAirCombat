@@ -42,6 +42,7 @@ void TankFeed::boost(double pump,double pneumatic,double demand,double ambient,d
     const double air=body.ambient_pa=std::max(1000.,ambient);
     wet=0.;
     ports={};
+    body.received_kg=body.metered_kg={};
     body.available_kg=body.flow_kg_s=body.line_draw_kg=body.standby_kg_s=body.air_in_kg_s=0.;
     if(!body.primed){
         const auto& spec=airframe(plan->id);
@@ -57,7 +58,7 @@ void TankFeed::boost(double pump,double pneumatic,double demand,double ambient,d
             // The branch ends at the top of the local installation.
             // Size its cross-section from the installed maximum flow.
             const double height=std::max(2.*screen.radius_m,source.center.y+source.half.y-screen.inlet.y);
-            const double kg_s=body.rated_kg_s*c.capacity_kg/feeds;
+            const double kg_s=plan->combined_kg_s>0.?.5*plan->combined_kg_s:body.rated_kg_s*c.capacity_kg/feeds;
             c.column_capacity_kg=std::min(c.capacity_kg,height*kg_s/delivery_velocity_mps);
             if(prime)c.column_kg=std::min(c.kg,c.column_capacity_kg);
         }
@@ -88,6 +89,7 @@ void TankFeed::boost(double pump,double pneumatic,double demand,double ambient,d
         const double column=c.column_capacity_kg>0.?c.column_kg/c.column_capacity_kg:0.;
         charged=std::max(charged,column);
         c.outlet_kg_s=pump>0.?std::min(c.column_kg/dt+c.pump_kg_s,c.kg/dt):0.;
+        if(plan->combined_kg_s>0.)c.outlet_kg_s=std::min(c.outlet_kg_s,.5*plan->combined_kg_s*pump);
         capacity+=c.outlet_kg_s;
         body.available_kg+=c.outlet_kg_s*dt;
     }
@@ -199,11 +201,19 @@ void TankFeed::settle_outlets(double debit){
             c.column_kg=std::max(0.,c.column_kg-kg);
             c.kg-=kg;
             c.outlet_kg_s=std::max(0.,c.outlet_kg_s-kg/dt);
+            if(plan->proportioned() && i<2)body.metered_kg[i]+=kg;
             body.line_draw_kg+=kg;
             debit-=kg;
         }
     };
-    if(sequence.leading){
+    if(plan->proportioned()){
+        // Two equal-displacement sections on the same shaft. As drive
+        // is lost, or one branch dries, the remaining flow passes through
+        // the available bypass check valves below.
+        const double half=.5*debit*body.hydraulic;
+        draw(half,1,false);
+        draw(half,2,false);
+    }else if(sequence.leading){
         double early=0.,late=0.;
         for(std::size_t i=0;i<charges.size();++i)
             ((sequence.leading&(1u<<i))?early:late)+=charges[i].kg;
@@ -228,5 +238,45 @@ void TankFeed::settle_outlets(double debit){
     for(const auto& c:charges)total+=c.kg;
     const double keep=total>0.?std::max(0.,1.-debit/total):0.;
     for(auto& c:charges){c.kg*=keep;c.column_kg*=keep;c.stored_kg*=keep;}
+}
+
+void Systems::replenish(FlightState& f,Dynamics* live){
+    auto& centre=state_.tanks[2];
+    auto& feed=centre.body;
+    const double drive=feed.transfer_drive;
+    feed.transfer_drive=0.; // settle the measured interval only once
+    if(drive<=0.)return;
+    for(int side=0;side<2;++side){
+        auto& tank=state_.tanks[side];
+        auto& wing=tank.wing;
+        if(!wing.plan || !wing.pumps[0].open)continue;
+        const auto& pump=wing.pumps[0];
+        const int port=wing.plan->pickups()[0].cell;
+        const auto& pickup=wing.cells[port];
+        auto& dest=centre.charges[feed.plan->wing_inlet[side]];
+        const double space=dest.capacity_kg-dest.kg;
+        if(space<=1.e-10 || pickup.riser_kg<=0.)continue;
+        auto from=wing.plan->cells()[port].center;
+        if(!side)from.x=-from.x;
+        const double head=boost_pa*std::min(pump.pressure,sq(drive))
+                         +rho*gravity*centre.apparent.dot(dest.center-from);
+        const double flow=valve(pump.section_m2,head);
+        // Transfer only liquid already through the pickup. Any wall
+        // loss or external receipt has been paid before this step.
+        const double requested=std::min({space,pickup.riser_kg,flow*feed.seconds,f.tanks_kg[side]});
+        if(requested<=0.)continue;
+        const double kg=live?live->wing_transfer(side,requested):requested;
+        if(kg<=0.)continue;
+        f.tanks_kg[side]-=kg;
+        f.tanks_kg[2]+=kg;
+        dest.kg+=kg;
+        feed.received_kg[side]=kg;
+        wing.pumps[0].rate_kg_s=kg/feed.seconds;
+        wing.settle(f.tanks_kg[side]);
+        wing.moment(fuel_tanks(spec_),side);
+        state_.controls.wing_fuel_shift[side]=wing.shift;
+        tank.collector=wing.trapped_kg;
+        tank.last_kg=f.tanks_kg[side];
+    }
 }
 } // namespace aircombat

@@ -472,6 +472,7 @@ public:
     Vec tank_position(int index)const;
     void release_tank(int index);
     double refill(int tank,double requested_kg);
+    double wing_transfer(int side,double requested_kg);
     void release_engine(int index);
     void propeller_contact(int index,double rpm,std::array<double,2> rows);
     void impulse(Vec offset, Vec newton_seconds);

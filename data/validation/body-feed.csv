@@ -26,8 +26,11 @@ F-15C,1,1,0,FEED-L / FEED-R,1,13.253,-0.23502,,,installed mesh and pump
 F-15C,AUX,1,0,FEED-L / FEED-R,1,13.311,-0.26549,,,installed mesh and pump
 F-15C,FEED-L,1,0,,1,11.803,-0.2203,,,installed mesh and pump
 F-15C,FEED-R,1,0,,1,8.9349,-0.22199,,,installed mesh and pump
-F-16C,FWD,5,0,,4,13.178,-0.21672,,,https://info.publicintelligence.net/USAF-F16.pdf#page=498
-F-16C,AFT,8,0,,4,13.178,0.26328,,,https://info.publicintelligence.net/USAF-F16.pdf#page=498
+F-16C,FWD,5,0,,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,AFT,5,0,,4,13.178,0.26328,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,F-2,5,1,FWD,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,F-1,5,2,F-2,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
+F-16C,A-1,8,1,AFT,4,13.178,0.26328,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
 F-14B,BODY,7,0,,2,17.578,-0.78432,,,connected volume fit
 F-4E,1-SUMP,1,0,,2,19.0,-0.7189,,,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970
 F-4E,1,7,1,1-SUMP,2,19.0,-0.31109,,,https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970
@@ -111,7 +114,11 @@ H-6N,AFT,1,0,2-L / 2-R,1,21.402,-0.91983,,,installed mesh and pump
 SH-5,none,0,,,0,,,,,no body account
 A380-841,none,0,,,0,,,,,no body account
 B737-200,BODY,4,0,,2,19.0,-1.6979,,,connected volume fit
-F-2A,BODY,36,0,,4,17.578,-0.49932,,,connected volume fit
+F-2A,FWD,6,0,,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,AFT,7,0,,4,13.178,-0.26372,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,F-2,6,1,FWD,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,F-1,6,2,F-2,4,17.578,-0.49932,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
+F-2A,A-1,30,1,AFT,4,8.778,-0.30812,,,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3
 Su-17M4,BODY,10,0,,2,13.178,-0.64372,,,connected volume fit
 Su-22M4,BODY,10,0,,2,13.178,-0.64372,,,connected volume fit
 MiG-29M,BODY,23,0,,2,17.578,-0.63932,,,connected volume fit

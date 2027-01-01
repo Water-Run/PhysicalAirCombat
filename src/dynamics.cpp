@@ -1129,6 +1129,18 @@ double Dynamics::refill(int index,double requested_kg){
     tank->SetContents(std::min(tank->GetCapacity(),before+requested_kg/pound));
     return std::clamp((tank->GetContents()-before)*pound,0.,requested_kg);
 }
+double Dynamics::wing_transfer(int side,double requested_kg){
+    if(side<0 || side>1 || !(requested_kg>0.))return 0.;
+    auto& d=*impl_;
+    auto* wing=d.exec.GetPropulsion()->GetTank(side);
+    const double before=wing->GetContents()*pound;
+    const double kg=refill(2,std::min(before,requested_kg));
+    if(kg<=0.)return 0.;
+    wing->SetContents((before-kg)/pound);
+    d.s.tanks_kg[side]-=kg;
+    d.s.tanks_kg[2]+=kg;
+    return kg;
+}
 const FlightState& Dynamics::step(const Actuators& a, double ground) {
     impl_->step(a, ground);
     return state();

@@ -166,6 +166,71 @@ void endurance(){
     set_physics_hz(default_physics_hz);
 }
 
+void metered(){
+    // Vary only the metered request. This is a delivery stand, not an
+    // assertion about the thrust or fuel flow at a particular RPM.
+    std::cout<<"model,charge,load,design_kg_s,fraction,demand_kg_s,init_kg,total_needed_kg,initial_body_kg,"
+                "final_body_kg,burn_kg,transfer_kg_s,start_cut_s,dry_s,pressure,body_bypass_kg,wing_bypass_kg,max_err_kg\n";
+    for(const auto key:airframe_ids()){
+        const auto& f=airframe(key);
+        const auto rating=design_fuel_flow(f.units[0]);
+        require(rating>0.,"missing design fuel rate");
+        for(double level:{.01,.05,.10})for(double part:{0.,.15,.5,1.})for(const auto& c:loads)if(c.y>0.){
+            const double demand=part>0.?rating*part:.5;
+            const auto r=exercise(f,level,c,120,9,demand);
+            std::cout<<key<<','<<level<<','<<c.name<<','<<rating<<','<<part<<','<<demand<<','
+                     <<level*f.fuel_capacity_kg<<','<<demand*f.engine_count*9<<','<<r.body_initial<<','
+                     <<r.body_last<<','<<r.used<<','<<r.peak_body_flow<<','<<r.off<<','<<r.body_dry<<','
+                     <<r.body_pressure<<','<<r.body_bypass<<','<<r.unassigned<<','<<r.max_error<<'\n';
+            require(r.body_bypass<1.e-8 && r.unassigned<1.e-8,std::string(key)+" unassigned demand");
+        }
+    }
+    set_physics_hz(default_physics_hz);
+}
+
+void paired_flight(int hz){
+    set_physics_hz(hz);
+    for(const char* id:{"F-2A","F-16C"}){
+        const auto& spec=airframe(id);
+        const double rate=design_fuel_flow(spec.units[0]);
+        for(const auto& c:loads)if(c.y>0.){
+            const auto r=exercise(spec,.10,c,hz,9,rate);
+            require(!r.stopped && std::abs(r.used-9.*rate)<1.e-6,std::string(id)+" "+c.name+" rated draw");
+        }
+        Start start;
+        start.aircraft=id;
+        start.fuel=.8;
+        Dynamics dynamics("data/fdm",start);
+        Systems systems(start);
+        auto cmd=Systems::initial(start);
+        cmd.assist=false;
+        auto f=dynamics.state();
+        const auto initial=f.tanks_kg;
+        const double before=f.fuel_kg;
+        double burn=0.;
+        std::array<double,2> moved{};
+        for(int k=0;k<2*physics_hz;++k){
+            const auto& act=systems.update(f,cmd);
+            f=dynamics.step(act,start.ground_m);
+            systems.settle_fuel(f,&dynamics);
+            const auto& line=systems.state().tanks[2].body;
+            require(f.engines[0].running && line.unassigned_kg<1.e-7,"paired live supply");
+            burn+=f.engines[0].fuel_kg_h/3600.*fixed_dt;
+            for(int i=0;i<2;++i){
+                moved[i]+=line.received_kg[i];
+                require(std::abs(initial[i]-f.tanks_kg[i]-moved[i])<1.e-6,"FDM wing debited twice");
+            }
+            require(dynamics.state().tanks_kg==f.tanks_kg,"FDM transfer not published");
+            require(std::abs(f.tanks_kg[0]+f.tanks_kg[1]+f.tanks_kg[2]-f.fuel_kg)<1.e-7,"FDM total fuel");
+        }
+        require(moved[0]>0. && moved[1]>0. && burn>0. && std::abs(before-f.fuel_kg-burn)<.01,
+                std::string(id)+" live cross-circuit balance");
+        std::cout<<id<<" "<<hz<<" Hz FDM left/right "<<moved[0]<<'/'<<moved[1]<<" kg, burn "<<burn
+                 <<" kg, net debit "<<before-f.fuel_kg<<" kg\n";
+    }
+    set_physics_hz(default_physics_hz);
+}
+
 void survey(bool full,std::ostream* details=nullptr,std::ostream* body=nullptr){
     int circuits=0,models=0,trials=0,violations=0;
     double largest=0.;
@@ -453,6 +518,11 @@ int main(int argc,char** argv){
         if(argc>1)std::filesystem::current_path(argv[1]);
         const std::string mode=argc>2?argv[2]:"check";
         if(mode=="endurance"){endurance();return 0;}
+        if(mode=="metered"){metered();return 0;}
+        if(mode=="paired"){
+            for(int hz:{30,60,120,240,540,720})paired_flight(hz);
+            return 0;
+        }
         if(mode=="survey"){
             std::ofstream details,body;
             if(argc>3){
@@ -474,7 +544,7 @@ int main(int argc,char** argv){
             for(int hz:{30,360,540,720})approach(false,"Tu-144D",8,hz);
             return 0;
         }
-        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();survey(false);}
+        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();paired_flight(120);survey(false);}
         approach(mode=="trace");
     }catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
 }

@@ -71,7 +71,7 @@ class FuelTanks(unittest.TestCase):
         self.assertEqual(plan["accumulator"]["capacity_l"],40)
 
     def test_body_order(self):
-        for key in ("A-7E","B-47E","MiG-21bis","F-16C","FA-18A","F-4E"):
+        for key in ("A-7E","B-47E","MiG-21bis","F-16C","F-2A","FA-18A","F-4E"):
             body=self.layouts[key]["tanks"][2]
             profile=body["fuselage"]
             self.assertAlmostEqual(profile["limit"],body["share"]*self.fleet[key]["fuel_capacity_kg"])
@@ -92,7 +92,7 @@ class FuelTanks(unittest.TestCase):
                 if portion>0.:
                     moment=sum(m*row["center"][2] for m,row in zip(masses,profile["rows"]))
                     self.assertAlmostEqual(moment/charge,fuel_tanks.load_position(body,portion),delta=1.e-6)
-        for key in ("A-7E","B-47E","MiG-29A","J-12","F-CK-1A"):
+        for key in ("A-7E","B-47E","MiG-29A","J-12","F-CK-1A","F-16C","F-2A"):
             self.assertAlmostEqual(fuel_tanks.partial(self.layouts[key]["tanks"],.10)[2],1.,msg=key)
         layout=self.layouts["J-7G"]
         tanks=layout["tanks"]
@@ -319,6 +319,24 @@ class FuelTanks(unittest.TestCase):
         self.assertLess(max(p["back"] for p in four if p["name"]=="FWD"),
                         min(p["front"] for p in four if p["name"]=="AFT"))
         self.assertLess(max(p["outer"] for p in four),self.fleet["A340-313"]["plan"]["ribs"][-1][0]-2.)
+
+    def test_paired_reservoirs(self):
+        for key in ("F-2A","F-16C"):
+            layout=self.layouts[key]
+            body=layout["tanks"][2]
+            profile=body["fuselage"]
+            reservoirs=profile["rows"][:2]
+            self.assertEqual([t["name"] for t in profile["rows"]],["FWD","AFT","F-2","F-1","A-1"])
+            for bay in reservoirs:
+                self.assertAlmostEqual(bay["volume"]*fuel_tanks.DENSITY,480.*.45359237)
+            for part in (.01,.05,.10,.35,.75,1.):
+                share=fuel_tanks.partial(layout["tanks"],part)
+                kg=part*share[2]*self.fleet[key]["fuel_capacity_kg"]
+                amounts=body_feed.contents(profile,kg)
+                self.assertAlmostEqual(amounts[0],amounts[1])
+                if any(amounts[2:]):self.assertAlmostEqual(amounts[0],reservoirs[0]["kg"])
+                if share[0]>0.:self.assertAlmostEqual(kg,profile["limit"])
+            self.assertAlmostEqual(fuel_tanks.reference_centre(self.fleet[key],layout,.75),0.,delta=1.e-5)
 
     def test_baffled_wings(self):
         for key in airframe_baseline.roster():

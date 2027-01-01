@@ -157,8 +157,11 @@ void TankFeed::inventory(const FuelTanks& layout,double capacity,double fuel){
                 const double mass=ratio*(c.capacity_kg-c.kg);
                 c.kg+=mass;left-=mass;
             }
+            if(ratio<1.)break;
         }
-        for(auto& c:charges)c.level_kg=c.kg;
+        // Float level in a reservoir system is set by its own volume.
+        // A partially loaded start must not pin it to a lower level.
+        for(auto& c:charges)c.level_kg=body.plan->proportioned()?c.capacity_kg:c.kg;
         return;
     }
     // The small wing-root portion connected to a caisson uses the

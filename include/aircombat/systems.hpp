@@ -136,6 +136,9 @@ struct BodyPlan {
     std::string_view id;
     int first,count,accumulator;
     double volume_m3,precharge_pa,air_bore_m,aft_margin_kg;
+    std::array<int,2> wing_inlet{-1,-1}; // left / right storage destinations
+    double combined_kg_s{};
+    bool proportioned()const{return wing_inlet[0]>=0;}
     std::span<const BodyBay> bays()const;
     int zone(int wall)const;
 };
@@ -169,6 +172,8 @@ struct BodySupply {
     double accumulator_kg{},gas_pa{},gas_charge_pa{},flow_kg_s{},dry_s{};
     double available_kg{},line_draw_kg{},air_in_kg_s{},standby_kg_s{};
     double seconds{},ambient_pa=101325.;
+    double hydraulic{},transfer_drive{};
+    std::array<double,2> received_kg{},metered_kg{};
     double gas_pressure(double stored_kg)const;
 };
 
@@ -309,7 +314,7 @@ public:
     const SystemsState& state() const noexcept { return state_; }
     // Settle the authoritative measured debit, including wall and delivery
     // losses, before damage, display or recording read the new inventory.
-    void settle_fuel(const FlightState&);
+    void settle_fuel(FlightState&,Dynamics* live=nullptr);
     void receive_surge(double joules);
     void ingest(int engine,double joules);
     // Isolated maintenance rig only. Never inferred from ground contact,
@@ -372,6 +377,7 @@ public:
 
 private:
     void fuel_network(const FlightState&,const Commands&,const DamageEffects&);
+    void replenish(FlightState&,Dynamics*);
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;

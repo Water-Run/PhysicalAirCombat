@@ -189,6 +189,90 @@ void changeover(){
           !active.engines[0].cutoff,"held fuel unavailable after wing isolation");
 }
 
+void proportioner(){
+    set_physics_hz(120);
+    for(const char* id:{"F-2A","F-16C"}){
+        const auto& spec=airframe(id);
+        const auto& tanks=fuel_tanks(spec);
+        const auto plan=body_plan(id);
+        check(plan && plan->proportioned() && plan->count==5 && wing_plan(id)->ports==1,
+              "two reservoir layout");
+        const auto bays=plan->bays();
+        check(bays[0].name=="FWD" && !bays[0].outlets && bays[1].name=="AFT" && !bays[1].outlets &&
+              bays[plan->wing_inlet[0]].name=="A-1" && bays[plan->wing_inlet[1]].name=="F-1" &&
+              bays[4].outlets==2 && bays[3].outlets==4 && bays[2].outlets==1,"incorrect transfer bank");
+        const auto inventory=fuel_load(spec,.1*spec.fuel_capacity_kg);
+        check(inventory[0]==0. && inventory[1]==0.,"wing filled before the reservoirs");
+        Stand supply(id,inventory[2]/(tanks.tank[2].share*spec.fuel_capacity_kg));
+        const auto& cells=supply.line.charges;
+        check(std::abs(cells[0].kg-cells[1].kg)<1.e-6 && std::abs(cells[0].kg*2.-inventory[2])<1.e-6,
+              "unequal or empty initial receiver bank");
+        supply.line.body.hydraulic=1.;
+        supply.solve({0.,-1.,0.},2.);
+        supply.pay(2.*fixed_dt);
+        check(std::abs(supply.line.body.metered_kg[0]-fixed_dt)<1.e-10 &&
+              std::abs(supply.line.body.metered_kg[1]-fixed_dt)<1.e-10,"metering ratio");
+        // A single operable reservoir must be able to supply the bypass.
+        for(int empty:{0,1}){
+            auto isolated=supply;
+            auto& branch=isolated.line.charges[empty];
+            isolated.mass-=branch.kg;
+            isolated.start-=branch.kg;
+            branch.kg=branch.column_kg=0.;
+            isolated.line.body.hydraulic=0.;
+            isolated.solve({0.,-1.,0.},1.);
+            check(isolated.line.open,"lost check bypass");
+            isolated.pay(fixed_dt);
+            check(isolated.line.body.metered_kg[empty]==0. &&
+                  std::abs(isolated.line.body.metered_kg[1-empty]-fixed_dt)<1.e-9,"bypass drew from empty side");
+        }
+        supply.solve({0.,-1.,0.},1.,0.);
+        check(!supply.line.open,"hydraulic drive replaced both electric pumps");
+        if(plan->combined_kg_s>0.){
+            supply.solve({0.,-1.,0.},plan->combined_kg_s*1.01);
+            check(!supply.line.open,"supply exceeded the installed combined rating");
+        }
+        for(int shut:{-1,0,1,2}){
+            Start start;
+            start.aircraft=id;start.hot=true;start.fuel=.8;
+            Systems system(start);
+            FlightState f;
+            f.fuel_kg=spec.fuel_capacity_kg*start.fuel;
+            f.tanks_kg=fuel_load(spec,f.fuel_kg);
+            f.nz=1.;f.engines[0].n2=90.;f.engines[0].running=true;f.engines[0].fuel_kg_h=3600.;
+            DamageEffects damage;
+            if(shut>=0)damage.fuel_path[shut]=0.;
+            const auto ctl=Systems::initial(start);
+            const auto initial=f.tanks_kg;
+            double used=0.;
+            std::array<double,2> sent{};
+            for(int j=0;j<physics_hz;++j){
+                const auto& out=system.update(f,ctl,damage);
+                check(!out.tank_priority[0] && !out.tank_priority[1],"wing connected directly to engine");
+                check(out.engines[0].cutoff==(shut==2),"wrong isolating valve");
+                if(shut!=2){
+                    f.tanks_kg[2]-=fixed_dt;
+                    f.fuel_kg-=fixed_dt;
+                    used+=fixed_dt;
+                }
+                system.settle_fuel(f);
+                const auto& body=system.state().tanks[2];
+                check(body.body.unassigned_kg<1.e-8,"unaccounted receiver mass");
+                for(int i=0;i<2;++i){
+                    sent[i]+=body.body.received_kg[i];
+                    check(std::abs(f.tanks_kg[i]+sent[i]-initial[i])<1.e-7,"transfer debit");
+                }
+                check(std::abs(f.tanks_kg[2]+used-initial[2]-sent[0]-sent[1])<1.e-7,"transfer receipt");
+                auto settled=f.tanks_kg;
+                system.settle_fuel(f);
+                check(f.tanks_kg==settled,"repeated transfer without a new step");
+            }
+            for(int i=0;i<2;++i)check((shut==2 || shut==i)?sent[i]==0.:sent[i]>.1,
+                                      std::string(id)+" wing isolation");
+        }
+    }
+}
+
 void credit_and_losses(){
     set_physics_hz(120);
     Stand a("A-7E",.45);
@@ -308,6 +392,7 @@ int main(){
         fuel_order();
         priority();
         changeover();
+        proportioner();
         credit_and_losses();
         fairings();
         isolation();

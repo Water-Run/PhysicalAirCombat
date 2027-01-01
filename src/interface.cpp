@@ -732,6 +732,14 @@ json instruments(const AircraftSlot& a) {
                 const auto& line=tank.body;
                 reading["supplyLineKg"]=rounded(line.column_kg,1.e6);
                 reading["supplyDryS"]=rounded(line.dry_s,1.e5);
+                if(plan->proportioned() && line.seconds>0.){
+                    reading["proportioner"]={
+                        {"hydraulic",rounded(line.hydraulic,1.e5)},
+                        {"leftToAftKgS",rounded(line.received_kg[0]/line.seconds,1.e6)},
+                        {"rightToForwardKgS",rounded(line.received_kg[1]/line.seconds,1.e6)},
+                        {"forwardKgS",rounded(line.metered_kg[0]/line.seconds,1.e6)},
+                        {"aftKgS",rounded(line.metered_kg[1]/line.seconds,1.e6)}};
+                }
                 if(plan->accumulator>=0){
                     reading["fuelAccumulator"]={
                         {"host",plan->bays()[plan->accumulator].name},

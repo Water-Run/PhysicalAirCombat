@@ -71,12 +71,20 @@
       "evidence":"Three bags in each main gear fairing are the first donors to their own side. Follow the U1186 measured volumes. Other centre bladders can replenish the feed when the fairing boost is unavailable."
     },
     "F-16C": {
-      "groups": [
-        {"name":"FWD","end":5},
-        {"name":"AFT","end":13}
-      ],
-      "source": "https://info.publicintelligence.net/USAF-F16.pdf#page=498",
-      "evidence": "The manual distinguishes forward and aft reservoirs. Storage volume on each side of the model break is combined with its corresponding feed circuit."
+      "proportioner": {
+        "front_sections":5, "rear_sections":5, "reference_lb":480,
+        "volume_reference":"https://falcon.blu3wolf.com/Docs/USAF-F16.pdf#page=114"
+      },
+      "source":"https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107",
+      "evidence":"F-16A T.O. 1F-16A-1, fuel transfer and engine supply. Right wing to forward and left to aft. Two boost pumps, system A proportioner and check bypass. JP-8 reservoir indications are a family reference. Locations, valves and applicability to the C model are fits."
+    },
+    "F-2A": {
+      "proportioner": {
+        "front_sections":6, "rear_sections":7, "reference_lb":480, "combined_lb_h":100000,
+        "volume_reference":"https://falcon.blu3wolf.com/Docs/USAF-F16.pdf#page=114"
+      },
+      "source":"https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3",
+      "evidence":"XF-2 equipment design sections 3.3 and 3.4. Seven internal tanks, two electric pumps and a hydraulic system A proportioner. The combined supply rating belongs to the XF-2. Reservoir volume uses the F-16A family reference as a fit within the existing F-2A envelope. Neither reservoir volume nor location is a production measurement."
     },
     "MiG-21bis": {
       "groups": [

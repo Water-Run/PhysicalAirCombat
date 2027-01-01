@@ -90,7 +90,7 @@ F-15C,fuel,body_tank_litres,4080.674,l,fitted,模拟器资料，非技令：http
 F-15C,fuel,mass_center_range_mac,,%,missing,,,
 F-16C,fuel,capacity_kg,3249.0,kg,unsourced,,data/fleet.json#rated_fuel_capacity_kg,
 F-16C,fuel,tank_share,"[0.35059, 0.35059, 0.29882]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.F-16C.share,左翼、右翼、机身占内油的比例
-F-16C,fuel,feed_order,"[1, 1, 1]",,fitted,https://info.publicintelligence.net/USAF-F16.pdf#page=498,data/fuel-tanks.json#aircraft.F-16C.order,前后储油组共用机身总账，位置按现有湿舱拟合。
+F-16C,fuel,feed_order,"[1, 1, 2]",,fitted,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107,data/fuel-tanks.json#aircraft.F-16C.order,左翼向后组转输，右翼向前组转输。两只供油箱正常时等量供油。装油顺序与舱界由近型资料拟合。
 F-16C,fuel,short_litres,561,l,fitted,可用空间减去登记内油,data/fuel-tanks.json#aircraft.F-16C.short,翼盒和机身里装不下的容积，待核对内油或外形
 F-16C,fuel,wing_tank_litres,,l,missing,,,
 F-16C,fuel,body_tank_litres,,l,missing,,,
@@ -342,7 +342,7 @@ B737-200,fuel,body_tank_litres,,l,missing,,,
 B737-200,fuel,mass_center_range_mac,,%,missing,,,
 F-2A,fuel,capacity_kg,3710.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 F-2A,fuel,tank_share,"[0.23858, 0.23858, 0.52284]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.F-2A.share,左翼、右翼、机身占内油的比例
-F-2A,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-2A.order,左翼、右翼、机身。数字小的先用
+F-2A,fuel,feed_order,"[1, 1, 2]",,fitted,https://www.jstage.jst.go.jp/article/kjsass/48/555/48_246/_pdf/-char/en#page=3,data/fuel-tanks.json#aircraft.F-2A.order,左翼向后组转输，右翼向前组转输。两只供油箱正常时等量供油。装油顺序与舱界由近型资料拟合。
 F-2A,fuel,wing_tank_litres,,l,missing,,,
 F-2A,fuel,body_tank_litres,,l,missing,,,
 F-2A,fuel,mass_center_range_mac,,%,missing,,,

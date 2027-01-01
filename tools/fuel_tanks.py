@@ -188,7 +188,7 @@ def layout(name, a, entry=None, data=DATA):
     assert len(share) == 3 and share[0] == share[1] and min(share) >= 0. and abs(sum(share)-1.) < 1e-4, name
     assert len(entry["order"]) == 3 and set(entry["order"]) <= {1, 2, 3}, name
     wing, root, cells = (entry.get(k, []) for k in ("wing", "root", "cells"))
-    cells=body_feed.partition(name,cells,rated_kg(a)*share[2]/sum(share))
+    cells=body_feed.partition(name,cells,rated_kg(a)*share[2]/sum(share),DENSITY)
     chambers = fuel_surface.load(name, entry["form"], data) if entry.get("form") else []
     if chambers and cells:
         raise ValueError(f"{name}: a compartment has two definitions")

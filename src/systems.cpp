@@ -559,13 +559,15 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,const FuelTa
 }
 } // namespace
 
-void Systems::settle_fuel(const FlightState& f){
+void Systems::settle_fuel(FlightState& f,Dynamics* live){
+    auto& centre=state_.tanks[2];
+    const bool paired=centre.body.plan && centre.body.plan->proportioned();
     for(int side=0;side<2;++side){
         auto& tank=state_.tanks[side];
         auto& wing=tank.wing;
         if(!wing.plan)continue;
         for(auto& p:wing.pumps)p.rate_kg_s=0.;
-        for(int e=0;e<spec_.engine_count;++e)if(spec_.shared_wing_feed(e) || side==e%2){
+        for(int e=0;e<spec_.engine_count && !paired;++e)if(spec_.shared_wing_feed(e) || side==e%2){
             const double burn=std::max(0.,f.engines[e].fuel_kg_h/3600.);
             wing.request(e,burn+state_.engines[e].line_loss_kg_s);
         }
@@ -573,9 +575,9 @@ void Systems::settle_fuel(const FlightState& f){
         tank.collector=wing.trapped_kg;
         tank.last_kg=f.tanks_kg[side];
     }
-    auto& centre=state_.tanks[2];
     if(centre.body.plan){
         centre.settle(f.tanks_kg[2]);
+        if(paired)replenish(f,live);
         centre.last_kg=f.tanks_kg[2];
         state_.controls.fuel_shift=centre.moment();
     }
@@ -616,17 +618,21 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         const double pump=std::max(electric,driven*.91)*damage.fuel_path[i];
         if(i==2 && capacity>0.){
             tank.inventory(layout,capacity,fuel);
+            const bool paired=tank.body.plan->proportioned();
+            const double boost=paired?electric*unit(state_.bus_volts/28.)*damage.fuel_path[i]:pump;
+            tank.body.hydraulic=paired?unit(state_.hydraulic[0]):0.;
+            tank.body.transfer_drive=paired?boost:0.;
             const double g=local.length();
             double inlet=0.;
             const auto bays=tank.body.plan->bays();
             for(const auto& bay:bays)if(!bay.outlets)
                 inlet+=std::numbers::pi*bay.radius_m*bay.radius_m;
-            const double rate=.66*inlet*std::sqrt(2.*fuel_density_kg_m3*240000.)*pump;
+            const double rate=.66*inlet*std::sqrt(2.*fuel_density_kg_m3*240000.)*boost;
             tank.transfer(layout,g>1.e-5?rate:0.,damage.transfer_health);
             double demand=0.;
             for(int e=0;e<spec_.engine_count;++e)
                 demand+=std::max(0.,f.engines[e].fuel_kg_h/3600.)+state_.engines[e].line_loss_kg_s;
-            tank.boost(pump,driven,demand,f.static_pressure_pa,damage.fuel_path[i]);
+            tank.boost(boost,driven,demand,f.static_pressure_pa,damage.fuel_path[i]);
             state_.controls.fuel_shift=tank.moment();
             state_.controls.fuel_measured=true;
         }else if(i<2 && capacity>0.){
@@ -660,7 +666,13 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(capacity<=0.){tank.open=false;tank.pressure=tank.wet=tank.collector=0.;}
         state_.controls.tank_priority[i]=tank.open?store.order:0;
     }
-    if(layout.tank[2].hold>0.){
+    const auto* plan=state_.tanks[2].body.plan;
+    const bool paired=plan && plan->proportioned();
+    if(paired){
+        // Separate wing transfer lines end at the fuselage storage tanks.
+        // Only the two reservoirs have connections to the engine header.
+        state_.controls.tank_priority[0]=state_.controls.tank_priority[1]=0;
+    }else if(layout.tank[2].hold>0.){
         // The body feeds first above the changeover, then holds the
         // equivalent of one feed bay while the wings are available.
         const double retained=spec_.fuel_capacity_kg*layout.tank[2].share*layout.tank[2].hold;
@@ -681,10 +693,12 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
     for(int i=0;i<spec_.engine_count;i++){
         const auto& left=state_.tanks[i%2];
         const auto& common=state_.tanks[2];
-        double pressure=left.wing.pressure(i);
+        double pressure=common.open?common.pressure:0.;
         const bool shared=spec_.shared_wing_feed(i);
-        if(shared)pressure=std::max(pressure,state_.tanks[1].wing.pressure(i));
-        if(common.open)pressure=std::max(pressure,common.pressure);
+        if(!paired){
+            pressure=std::max(pressure,left.wing.pressure(i));
+            if(shared)pressure=std::max(pressure,state_.tanks[1].wing.pressure(i));
+        }
         const double flow=std::max(0.,f.engines[i].fuel_kg_h/3600.);
         constexpr double line_pa=240000.;
         const double section=delivery_area_[i];
@@ -708,8 +722,10 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
                 }
             }
         }
-        state_.tanks[i%2].wing.request(i,flow+lost);
-        if(shared)state_.tanks[1].wing.request(i,flow+lost);
+        if(!paired){
+            state_.tanks[i%2].wing.request(i,flow+lost);
+            if(shared)state_.tanks[1].wing.request(i,flow+lost);
+        }
         // Use the velocity head in the same bore that can rupture.
         const double speed=section>0.?(flow+lost)/(fuel_density_kg_m3*section):0.;
         supply[i]=saturate(pressure-.5*fuel_density_kg_m3*speed*speed/line_pa)*unit(path.delivery);
