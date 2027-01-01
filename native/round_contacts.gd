@@ -43,11 +43,11 @@ func _paint(rig:RIG,part:int,rest:Vector3,centre:Vector3)->Vector3:
     return radial*best if absf(best)<span else Vector3.ZERO
 
 func _offset(row:Array,aircraft:Dictionary)->Vector3:
-    if row.size()!=9 or row[7].size()!=5:return Vector3.ZERO
+    if row.size()<9 or row[7].size()!=5:return Vector3.ZERO
     var ref:Array=row[7]
     var rig:=aircraft.get(int(ref[0])) as RIG
     if not is_instance_valid(rig):return Vector3.ZERO
-    var key:=int(row[0])*2+int(row[8])
+    var key:=int(row[0])*16+(int(row[9])+1 if row.size()==11 else int(row[8]))
     var cached:Array=offsets.get(key,[])
     if cached.is_empty() or cached[0]!=rig.get_instance_id() or cached[1]!=ref:
         var rest:=RIG.vec(ref[2])
@@ -102,11 +102,13 @@ func _light(point:Vector3,axis:Vector3,radius:float,length_:float,heat:float,bri
     count+=1
 
 func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
-    if not row.size() in [8,9]:return
+    if not row.size() in [8,9,11]:return
     var t:=float(row[1])
     var work:=float(row[5])
     if work<=0. or t<0. or t>=.18:return
-    var strength:=1.-exp(-sqrt(work*.00031))
+    var fragment:=row.size()==11
+    var heat:=float(row[10]) if fragment else 0.
+    var strength:=1.-exp(-sqrt((work+heat)*.00031))
     var normal:=RIG.vec(row[4]).normalized()
     if normal.length_squared()<.5:return
     var carrier:=RIG.vec(row[3])
@@ -114,8 +116,8 @@ func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
     var width:=float(row[6])*.001
     var duration:=.18*sqrt(strength)
     if t>=duration:return
-    var rear:=bool(row[-1])
-    var seed:=float(int(row[0])%991)*.739+(1.45 if rear else 0.)
+    var rear:=bool(row[8] if fragment else row[-1])
+    var seed:=float(int(row[0])%991)*.739+(1.45 if rear else 0.)+(.413*int(row[9]) if fragment else 0.)
     var right:=normal.cross(Vector3.UP if absf(normal.y)<.95 else Vector3.RIGHT).normalized()
     var up:=right.cross(normal)
     # An optical envelope at the first or last paid face. Exit delay
@@ -123,7 +125,10 @@ func _contact(row:Array,geo:GEO,wind:Vector3,aircraft:Dictionary)->void:
     var flash:=strength*exp(-t*96.)
     var center:=start+normal*.015+carrier*t
     _light(center,normal,width*(1.+2.8*flash),width*1.75,1.,flash)
-    var samples:=ceili(strength*12.)
+    if heat>0.:
+        var glow:=(1.-exp(-heat*.014))*exp(-t*22.)
+        _light(center,normal,width*(1.7+glow),width*1.4,.42,glow)
+    var samples:=ceili(strength*(4. if fragment else 12.))
     for k in samples:
         var u:=(float(k)+.5)/samples
         var age:=t/(duration*(.48+.52*u))

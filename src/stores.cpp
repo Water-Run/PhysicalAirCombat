@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <array>
 
 namespace aircombat {
@@ -1101,6 +1102,24 @@ void World::update_objects(){
                     return result;
                 };
                 flash.near_sheet=facing(path.samples.front());
+                if(path.fractured){
+                    for(const auto& hit:blast.samples){
+                        if(!(hit.opening>0.) || hit.impulse.squared()<=0.)continue;
+                        const auto outward=frame.world(hit.impulse).normalized()*(hit.outward?1.:-1.);
+                        flash.glints.push_back({facing(hit),frame.world(hit.point-point),outward,
+                            path.last_s+hit.arrival_s,hit.work,hit.heat_j,
+                            2000.*std::sqrt(hit.opening/std::numbers::pi),hit.outward});
+                    }
+                    // Bound display traffic only. The receipt above includes
+                    // every paid contact, including internal, non-luminous ones.
+                    constexpr size_t visible=8;
+                    if(flash.glints.size()>visible){
+                        std::stable_sort(flash.glints.begin(),flash.glints.end(),[](const auto& a,const auto& b){
+                            return a.work+a.heat>b.work+b.heat;
+                        });
+                        flash.glints.resize(visible);
+                    }
+                }
                 if(path.remaining_j>0. && path.last_m>0.){
                     // A single sheet can be both entry and exit. Split
                     // that one debit between the two visible faces.
@@ -1114,7 +1133,7 @@ void World::update_objects(){
                 }
                 flash.air_j=entry_drag;flash.wind_j=entry_wind;flash.distance_m=entry_path;
                 event.article_serial=shot.serial;
-                event.metal=std::make_shared<const RoundContact>(flash);
+                event.metal=std::make_shared<const RoundContact>(std::move(flash));
             }
             event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
             if(shot.type!=Weapon::gun && reaction.source_j>0. && reaction.casing.broken()){

@@ -1070,9 +1070,10 @@ json event_json(const FlightEvent& e,double dt,const World& world){
             result["carryJ"]=rounded(contact.carry_j,100.);
             result["recoilJ"]=rounded(contact.recoil_j,100.);
             result["thermalJ"]=rounded(contact.thermal_j,100.);
-            result["rimJ"]=rounded(contact.heat_j,100.);
+            result[e.name=="store_strike"?"wallHeatJ":"rimJ"]=rounded(contact.heat_j,100.);
             result["releaseOffset"]=vector(contact.release);
             result["releaseDelay"]=rounded(contact.release_s,1.e6);
+            result["visibleFragments"]=contact.glints.size();
         }
         if(contact.far_j>0.){
             result["backJ"]=rounded(contact.far_j,100.);
@@ -1084,11 +1085,17 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["otherId"]=e.other_serial;
         result["struckStore"]=int(e.struck);
         result["fin"]=e.store_plate;
-        result["contactWorkJ"]=rounded(e.deposited,100.);
+        result["contactWorkJ"]=rounded(e.deposited-e.burst_work_j,100.);
+        if(e.burst_work_j>0.)result["burstWorkJ"]=rounded(e.burst_work_j,100.);
         result["kineticJ"]=rounded(e.kinetic_j,100.);
         result["exitJ"]=rounded(e.remaining_j,100.);
     }
-    if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,e.weapon==Weapon::gun?100.:1.);
+    // The game's cannon reserve accelerates fragments. A pressure
+    // wave would spend it a second time in the sound and image paths.
+    if(e.source_energy>0.){
+        if(e.weapon==Weapon::gun)result["scatterJ"]=rounded(e.source_energy,100.);
+        else result["sourceJ"]=rounded(e.source_energy,1.);
+    }
     if(e.cloud_kg>0.){
         result["caseJ"]=rounded(e.case_j,100.);
         result["airJ"]=rounded(e.air_j,100.);
@@ -1110,7 +1117,9 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     }
     if(e.weapon==Weapon::gun){
         result["gun"]=e.gun;
-        result["roundKind"]=int(gun_type(e.gun).resolve(e.ammunition));
+        const auto& weapon=gun_type(e.gun);
+        result["roundKind"]=int(weapon.resolve(e.ammunition));
+        if(e.gun>0 && (e.metal || e.name=="gun"))result["gunName"]=weapon.label;
     }
     if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
@@ -1538,19 +1547,27 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         const double age=(w.tick-e.tick-e.fraction)*w.step_dt;
         // Store only luminous faces in a short interval. In particular a
         // seek need not visit earlier ticks to recreate the same glints.
-        auto show=[&](Vec offset,Vec axis,double work,double delay){
+        auto show=[&](Vec offset,Vec axis,double work,double delay,const RoundContact::Facing& paint,
+                      bool rear,int slot=0,double diameter=0.,double heat=0.){
             const double t=age-delay;
-            if(!(work>0.) || t<0. || t>=.18)return;
-            const auto& paint=delay>0.?r.far_sheet:r.near_sheet;
+            if(!(work>=.005) || t<0. || t>=.18)return;
             auto reference=json::array();
             if(paint.part>=0)
                 reference={e.target,paint.part,vector(paint.rest),rounded(paint.axis.x),rounded(paint.axis.y)};
             frame["metal"].push_back({e.sequence,rounded(t,1.e6),
                 location((offset+r.carrier*delay).added_to(e.point)),vector(r.carrier),
-                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,std::move(reference),delay>0.});
+                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,std::move(reference),rear});
+            if(slot){
+                auto& sample=frame["metal"].back();
+                sample[6]=rounded(diameter,100.);
+                sample.push_back(slot);sample.push_back(rounded(heat,100.));
+            }
         };
-        show({},r.normal,r.near_j,0.);
-        if(r.far_j>0.)show(r.back,r.travel,r.far_j,r.delay_s);
+        show({},r.normal,r.near_j,0.,r.near_sheet,false);
+        if(r.far_j>0.)show(r.back,r.travel,r.far_j,r.delay_s,r.far_sheet,true);
+        int slot=0;
+        for(const auto& g:r.glints)
+            show(g.offset,g.axis,g.work,g.delay_s,g.sheet,g.outward,++slot,g.diameter_mm,g.heat);
     }
     return frame;
 }

@@ -206,7 +206,9 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
         const auto where=frame.world(site).added_to(b.pos);
         const auto velocity=b.vel;
         const auto direction=(a.vel-velocity).normalized();
-        const auto impact=gun?cross_store(a,b,stock(*this,b),first.face,sweep_radius(a)):
+        const double density=gun && a.round_kind()!=RoundKind::solid?
+            air_at(mission,where,time()+fixed_dt*first.time,ground.surface(where.lat,where.lon)).density:0.;
+        const auto impact=gun?cross_store(a,b,stock(*this,b),first.face,sweep_radius(a),density):
                                body_contact(*this,a,b,first.crossing);
         if(!(impact.work_j>0.))continue;
         a.crossed_store=b.serial;
@@ -222,10 +224,29 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
             pulse.normal=frame.world(first.face.normal);
             pulse.travel=direction;pulse.carrier=velocity;
             pulse.near_j=impact.work_j;
+            pulse.shell_j=impact.shell_j;
+            const auto& wave=impact.release;
+            if(wave.reserve_j>0.){
+                pulse.carry_j=impact.carry_j;
+                pulse.recoil_j=wave.recoil_j;
+                pulse.reserve_j=wave.reserve_j;
+                pulse.thermal_j=wave.medium.thermal_j;
+                pulse.heat_j=impact.heat_j;
+                pulse.release=frame.world(impact.origin-site);
+                pulse.release_s=impact.open_s;
+                event.source_energy=wave.radial_j();
+                event.cloud_kg=wave.medium.kg;
+                event.to_surface=-pulse.release;
+                event.air_j=impact.air_j;event.escaped_j=impact.escaped_j;
+                event.propagation_s=impact.travel_s;
+                event.burst_work_j=impact.burst_j;
+                event.deposited+=impact.burst_j;
+            }
             pulse.air_j=a.drag_j;pulse.wind_j=a.wind_j;pulse.distance_m=a.path_m;
             event.metal=std::make_shared<const RoundContact>(pulse);
         }
-        if(impact.stopped)release_slug(*this,a,first.time);
+        if(impact.release.reserve_j>0.)a.age=-1.;
+        else if(impact.stopped)release_slug(*this,a,first.time);
         disconnect(*this,a,old_a,first.time);
         disconnect(*this,b,old_b,first.time);
     }

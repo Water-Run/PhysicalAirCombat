@@ -82,8 +82,8 @@ def run(sim, rate, case, rounds):
         if "reserveJ" in e:
             assert not e["exitJ"] and "backJ" not in e
             assert 0. <= e["rimJ"] <= e["thermalJ"]
-            assert abs(e["reserveJ"] - e["sourceJ"] - e["thermalJ"]) < .04, e
-            assert abs(e["sourceJ"] + e["carryJ"] - e["recoilJ"] - e["airJ"]
+            assert abs(e["reserveJ"] - e["scatterJ"] - e["thermalJ"]) < .04, e
+            assert abs(e["scatterJ"] + e["carryJ"] - e["recoilJ"] - e["airJ"]
                        - e["burstWorkJ"] - e["escapedJ"]) < .05, e
         else:
             assert e["burstWorkJ"] <= e.get("sourceJ", 0.) + .51, e

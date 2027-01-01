@@ -102,6 +102,40 @@ void geometry(const char* id,std::ostream* trace=nullptr){
     }
 }
 
+void shells(const char* id){
+    const auto& spec=airframe(id);
+    const auto& gun=gun_type(16);
+    const auto skin=collision_skin(*std::make_unique<Structure>(spec),{},0.);
+    for(RoundKind mode:{RoundKind::solid,RoundKind::fragment,RoundKind::incendiary}){
+        Measure elapsed{std::string(id)+".round"+std::to_string(int(mode))};
+        double direct=0.,burst=0.,escaped=0.,heat=0.,gaps=0.,release=0.;
+        int ruptures=0,paths=0;
+        for(int i=0;i<96;++i){
+            auto body=std::make_unique<Structure>(spec);
+            FlightState air;air.static_pressure_pa=101325.;
+            const Vec from{spec.span_m,0.,(i%12-5.5)*spec.length_m*.045};
+            const Vec to{-from.x,.14*std::sin(i),from.z};
+            const auto axis=(to-from).normalized();
+            const auto contact=store_contact(skin,from,to,{},{},0.,false);
+            const auto start=Clock::now();
+            const auto r=receive_store(*body,air,0.,skin,contact,Weapon::gun,16,axis,
+                                       axis*gun.speed_mps,gun.projectile_kg,false,{},{mode});
+            elapsed.add(start,1,r.burst.work+r.contact.shell_j+r.contact.remaining_j);
+            for(const auto& row:r.contact.samples)direct+=row.work;
+            ruptures+=r.contact.fractured;
+            burst+=r.burst.work;
+            heat+=r.burst.heat_j;
+            escaped+=r.burst.escaped;
+            gaps+=r.burst.air_work;
+            release+=r.source_j+r.contact.carried_j;
+            paths+=int(r.burst.samples.size());
+        }
+        elapsed.report();
+        std::cout<<" Material "<<direct<<" rupture "<<ruptures<<" paths "<<paths<<" work "<<burst
+                 <<" heat "<<heat<<" out "<<escaped<<" air "<<gaps<<" released "<<release<<'\n';
+    }
+}
+
 void receivers(Terrain& ground){
     Mission m;m.aircraft="F-15C";m.opponent="MiG-29A";m.scenario=Scenario::duel;m.weather=Weather::clear;
     World world("data/fdm",ground,m);
@@ -184,6 +218,10 @@ int main(int argc,char** argv)try{
     if(argc>1)std::filesystem::current_path(argv[1]);
     std::cout<<std::fixed<<std::setprecision(3);
     Terrain terrain("data/terrain/strait.acd");
+    if(argc>2 && std::string_view(argv[2])=="--rounds"){
+        for(auto id:{"F-20","F-15C","B737-800"})shells(id);
+        return 0;
+    }
     if(argc>2){
         std::ofstream trace(argv[2]);
         trace<<std::hexfloat;

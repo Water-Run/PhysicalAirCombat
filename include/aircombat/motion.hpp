@@ -173,6 +173,17 @@ struct ShellStock {
     };
     Debit debit(double kinetic,double capacity,double other_young)const;
 };
+// A moving sample entrains air at rest in the local exercise frame.
+// Air, solid work and outward energy belong to one packet throughout.
+struct WorkPacket {
+    double remaining,kg,air_per_m;
+    double distance=0.,age=0.,air_j=0.,air_kg=0.;
+    void gap(double end);
+    double lose(double work,double depth);
+};
+inline constexpr int round_packets=96;
+std::array<Vec,round_packets> round_axes(Vec forward);
+
 struct Passage {
     std::vector<ContactSample> samples;
     double remaining_j=0.,last_m=0.,last_s=0.;

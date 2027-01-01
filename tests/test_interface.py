@@ -1270,13 +1270,20 @@ class Contract(unittest.TestCase):
                 self.assertNotIn("backJ",hit)
                 self.assertFalse(any(o.get("gun")==16 for o in frame["objects"]))
                 self.assertAlmostEqual(hit["movingKg"],first["massKg"],delta=1e-6)
-                self.assertAlmostEqual(hit["reserveJ"],hit["sourceJ"]+hit["thermalJ"],delta=.02)
-                self.assertAlmostEqual(hit["carryJ"]+hit["sourceJ"],hit["burstWorkJ"]+hit["airJ"]+
+                self.assertNotIn("sourceJ",hit)
+                self.assertAlmostEqual(hit["reserveJ"],hit["scatterJ"]+hit["thermalJ"],delta=.02)
+                self.assertAlmostEqual(hit["carryJ"]+hit["scatterJ"],hit["burstWorkJ"]+hit["airJ"]+
                                        hit["escapedJ"]+hit["recoilJ"],delta=.04)
                 self.assertAlmostEqual(hit["rimJ"],sum(r.get("rimJ",0.) for r in hit["received"]),delta=.06)
                 self.assertLessEqual(hit["rimJ"],hit["thermalJ"])
                 self.assertGreater(hit["releaseDelay"],0.)
-                self.assertTrue(all(not m[8] for m in frame.get("metal",[]) if m[0]==hit["seq"]))
+                lights=[m for m in frame.get("metal",[]) if m[0]==hit["seq"]]
+                self.assertTrue(all(not m[8] for m in lights if len(m)==9))
+                spots=[m for m in lights if len(m)==11]
+                self.assertEqual(len(spots),hit["visibleFragments"])
+                self.assertLessEqual(len(spots),8)
+                self.assertEqual(len(spots),len({m[9] for m in spots}))
+                self.assertTrue(all(m[5]>0. and m[6]>0. and m[10]>=0. for m in spots))
             else:
                 self.assertEqual(hit["burstWorkJ"],0.)
                 self.assertNotIn("sourceJ",hit)

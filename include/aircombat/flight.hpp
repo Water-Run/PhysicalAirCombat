@@ -286,6 +286,13 @@ struct RoundContact {
     double shell_j=0.,carry_j=0.,recoil_j=0.,reserve_j=0.,thermal_j=0.,heat_j=0.;
     Vec release{};
     double release_s=0.;
+    struct Glint {
+        Facing sheet{};
+        Vec offset{},axis{};
+        double delay_s=0.,work=0.,heat=0.,diameter_mm=0.;
+        bool outward=false;
+    };
+    std::vector<Glint> glints;
 };
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;

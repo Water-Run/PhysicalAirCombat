@@ -2,6 +2,7 @@
 #include <aircombat/store_body.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 namespace aircombat {
@@ -584,7 +585,7 @@ RoundRelease round_release(const GunType& gun,RoundKind kind,Vec axis,double car
     out.recoil_j=carried_j*(1.-share);
     const auto drift=axis.normalized()*std::sqrt(2.*carried_j*share/mass);
     out.medium={mass,4.*std::numbers::pi*radius*radius,std::max(0.,density),
-                drift,radius,mode==RoundKind::incendiary?.25*out.reserve_j:0.};
+                drift,true,mode==RoundKind::incendiary?.25*out.reserve_j:0.};
     return out;
 }
 

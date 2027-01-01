@@ -116,6 +116,80 @@ void passages(const SectionMaterial& material){
     check(first.residual_j>0. && first.work_j>=second.work_j,"remaining mass ignored");
     std::cout<<"Miss, bevel, mirrored work, five inner volumes and tangential controls passed\n";
 }
+void shell_contacts(const SectionMaterial& material,const std::string& root,Terrain& terrain){
+    const auto model=Weapon::aim120c5;
+    const auto& type=gun_type(16);
+    const auto& motor=store_units[StoreDamage::motor];
+    const auto station=Avionics::envelope(model).z*(motor.start+motor.stop)-Avionics::nose(model);
+    const double radius=.0005*type.bore_mm;
+    int count=0;
+    auto trial=[&](int sign,RoundKind mode,double speed,double air,Vec carrier){
+        auto article=blank(model),round=blank(Weapon::gun);
+        article.free_axis={0.,0.,-1.};article.vel=carrier;
+        const Vec from{-double(sign),0.,station},to{double(sign),0.,station};
+        const auto site=sweep_skin(store_skin(model),from,to,radius);
+        round.gun=16;round.ammunition=mode;
+        round.vel=carrier+Vec{sign*speed,0.,0.};
+        const auto before=store_motion(article);
+        const auto r=cross_store(round,article,material,site,radius,air);
+        const auto after=store_motion(article);
+        const auto& wave=r.release;
+        near(r.work_j+r.shell_j+r.residual_j+r.carry_j,r.incident_j,1.e-7,"free shell contact balance");
+        near(article.damage.work_j,r.work_j+r.burst_j,1.e-6,"duplicate damage in free article");
+        near(round.shell_work_j,r.shell_j,1.e-6,"carried shell work");
+        near(article.drive.wall_j,r.heat_j,1.e-7,"wall heat");
+        near(article.drive.supplied_j,r.heat_j,1.e-7,"heat source counted twice");
+        if(wave.reserve_j>0.){
+            near(r.carry_j+wave.radial_j(),r.air_j+r.burst_j+r.escaped_j+wave.recoil_j,1.e-6,"free packet work");
+            near((r.emitted-r.transferred-r.departed).length(),0.,1.e-6,"packet momentum");
+            near((before.basis.world(r.transferred)+r.impulse-(after.velocity-before.velocity)*after.mass).length(),
+                0.,1.e-7,"momentum did not reach free store");
+            near((r.emitted-wave.medium.drift*type.projectile_kg).length(),0.,1.e-6,"directional bias");
+            check(r.stopped && !r.residual_j && r.burst_j>0. && r.travel_s>0.,"intact slug escaped breakup");
+            check(r.heat_j<=wave.medium.thermal_j+1.e-6,"hot reserve exceeded");
+        }
+        ++count;
+        return r;
+    };
+    const auto cold=trial(1,RoundKind::fragment,type.speed_mps,1.225,{});
+    const auto warm=trial(1,RoundKind::incendiary,type.speed_mps,1.225,{});
+    const auto reverse=trial(-1,RoundKind::incendiary,type.speed_mps,1.225,{});
+    const auto empty=trial(1,RoundKind::incendiary,type.speed_mps,0.,{});
+    const auto ground=trial(1,RoundKind::incendiary,type.speed_mps,1.225,{33.,11.,-100.});
+    const auto slow=trial(1,RoundKind::incendiary,7.,1.225,{});
+    const auto solid=trial(1,RoundKind::solid,type.speed_mps,1.225,{});
+    check(!solid.shell_j && !solid.release.reserve_j && solid.residual_j>0.,"solid free control");
+    check(!slow.release.reserve_j && slow.shell_j>0.,"weak contact released shell");
+    check(warm.release.reserve_j>0. && warm.heat_j>0. && !cold.heat_j,"wall exposure");
+    check(empty.air_j==0. && warm.air_j>0.,"missing air response");
+    near(warm.work_j,cold.work_j,1.e-7,"reserve changed casing stock");
+    near(warm.work_j,reverse.work_j,1.e-7,"mirrored work");
+    near(warm.origin.x,-reverse.origin.x,1.e-7,"mirrored opening");
+    near(warm.burst_j,ground.burst_j,1.e-6,"moving frame changed relative work");
+    near(warm.heat_j,ground.heat_j,1.e-6,"moving frame changed heating");
+    for(int hz:{30,120,540,720})for(bool reverse_order:{false,true}){
+        Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.weather=Weather::clear;m.physics_hz=hz;
+        World w(root+"/data/fdm",terrain,m);
+        auto article=blank(model),round=blank(Weapon::gun);
+        article.owner=0;article.reserve=0.;article.free_axis={0.,0.,-1.};article.vel={};
+        round.owner=0;round.serial=3;round.gun=16;round.born_fraction=.18;
+        round.vel={type.speed_mps,0.,0.};
+        round.pos=Vec{-(Avionics::body_radius(model)+radius+.35*type.speed_mps/hz),0.,station}.added_to(article.pos);
+        w.serial=3;w.objects={article,round};
+        if(reverse_order)std::reverse(w.objects.begin(),w.objects.end());
+        w.step();
+        const auto event=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="store_strike";});
+        check(event!=w.history.end() && event->metal && event->metal->reserve_j>0. &&
+              !event->remaining_j && event->burst_work_j>0.,"missing airborne rupture receipt");
+        check(std::none_of(w.objects.begin(),w.objects.end(),[](const auto& o){return o.serial==3;}),
+              "ruptured bullet remained in world");
+        check(std::none_of(w.debris.begin(),w.debris.end(),[&](const auto& d){return d.mass==type.projectile_kg;}),
+              "ruptured bullet returned as whole slug");
+        ++count;
+    }
+    std::cout<<count<<" free shell contacts, packet work, moving receivers and single ownership passed\n";
+}
+
 void time_of_contact(const std::string& root,Terrain& terrain){
     int cases=0;
     for(int hz:{30,120,540,720})for(int side:{-1,1})for(bool reverse:{false,true})for(bool gap:{false,true}){
@@ -370,6 +444,7 @@ int main(int argc,char** argv){
         World w(root+"/data/fdm",terrain,m);
         passages(section_material(w.at(0).spec,Pylon0));
         time_of_contact(root,terrain);
+        shell_contacts(section_material(w.at(0).spec,Pylon0),root,terrain);
         discharge(root,terrain);
         split_in_flight(root,terrain);
         screens(root,terrain);

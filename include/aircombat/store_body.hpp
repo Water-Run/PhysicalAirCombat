@@ -23,9 +23,12 @@ struct StoreImpact {
     Vec impulse{};
     int plate=0;
     bool stopped=false;
+    double shell_j=0.,carry_j=0.,burst_j=0.,air_j=0.,escaped_j=0.,heat_j=0.,travel_s=0.,open_s=0.;
+    Vec origin{},emitted{},transferred{},departed{};
+    RoundRelease release{};
 };
 StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&,
-                        const FlightSurface& site,double radius);
+                        const FlightSurface& site,double radius,double air_density=0.);
 struct AirframeEncounter {
     Vec axis{},tip{};
     double nose=0.,armed=2.;

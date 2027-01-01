@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <mutex>
 #include <numbers>
 
@@ -215,10 +216,113 @@ void mark_store(Effector& article,const SectionMaterial& material,Vec start,Vec 
     if(damage.broken())damage.work_j+=work-inside;
     else damage.deform(model,material,start,work-inside,collar(model,start.z));
 }
+
+struct RoundChord {
+    Vec from;
+    double start,end,force,share;
+    bool fin;
+};
+
+// Integrate the seven parallel strips in order of depth. With only a
+// few thin strips in contact the casing can leave dented but intact.
+// A strip which misses material keeps its share of kinetic energy.
+double opening_point(const std::vector<RoundChord>& chords,double threshold){
+    struct Change {double z,force;};
+    std::vector<Change> changes;
+    changes.reserve(chords.size()*2);
+    for(const auto& c:chords){
+        changes.push_back({c.start,c.force});changes.push_back({c.end,-c.force});
+    }
+    std::stable_sort(changes.begin(),changes.end(),[](Change a,Change b){return a.z<b.z;});
+    double start=0.,slope=0.;
+    for(auto e:changes){
+        const double work=slope*(e.z-start);
+        if(slope>0. && work>=threshold)return start+threshold/slope;
+        threshold-=work;
+        start=e.z;
+        slope+=e.force;
+    }
+    return std::numeric_limits<double>::infinity();
+}
+
+void shell_on_store(StoreImpact& result,Motion& body,Effector& article,const Effector& round,
+                    const SectionMaterial& metal,Vec dir,double density,double reduced,double air){
+    const auto& gun=gun_type(round.gun);
+    auto& wave=result.release;
+    wave=round_release(gun,round.round_kind(),dir,result.carry_j,reduced,air);
+    const auto& medium=wave.medium;
+    const auto center=round.vel-body.basis.world(medium.drift);
+    // Work in the common translating frame at breakup, including the
+    // rotation of the receiving article. No second intact slug survives.
+    body.velocity-=center;
+    const double before=body.kinetic_energy();
+    const auto type=article.type;
+    const auto& skin=store_skin(type);
+    const auto bounds=Avionics::envelope(type);
+    const double reach=2.*bounds.length()+std::abs(Avionics::axial_offset(type));
+    const double kg=medium.kg/round_packets;
+    const double area=medium.area_m2/round_packets;
+    const double radial=std::sqrt(2.*wave.radial_j()/medium.kg);
+    for(const auto& ray:round_axes(dir)){
+        const auto velocity=medium.drift+ray*radial;
+        const auto n=velocity.normalized();
+        const auto world=body.basis.world(n);
+        const double initial=.5*kg*velocity.squared();
+        result.emitted+=velocity*kg;
+        WorkPacket packet{initial,kg,area*medium.density};
+        const auto spans=skin_spans(skin,result.origin,result.origin+n*reach);
+        for(const auto& span:spans){
+            packet.gap(span.start_m);
+            if(!(packet.remaining>0.))break;
+            const auto arm=result.origin+n*span.start_m;
+            const auto speed=std::sqrt(2.*packet.remaining/packet.kg);
+            const double closing=speed-world.dot(body.point_velocity(arm));
+            if(!(closing>0.))continue;
+            const double inverse=1./packet.kg+body.inverse_mass(arm,world);
+            const bool fin=span.interval>0;
+            const double force=area*metal.yield*(fin?1.:density);
+            if(!(force>0.))continue;
+            const double needed=std::min(.5*closing*closing/inverse,force*(span.end_m-span.start_m));
+            // Bound the reaction by the moving packet's own momentum.
+            const double impulse=std::min(packet.kg*speed,2.*needed/
+                (closing+std::sqrt(std::max(0.,closing*closing-2.*inverse*needed))));
+            const double work=impulse*(closing-.5*inverse*impulse);
+            if(!(work>0.))break;
+            const double travel=work/force;
+            const double tail=std::max(0.,speed-impulse/packet.kg);
+            packet.lose(std::max(0.,packet.remaining-.5*packet.kg*tail*tail),travel);
+            body.apply(arm,world*impulse);
+            result.transferred+=n*impulse;
+            result.burst_j+=work;
+            mark_store(article,metal,arm,n,travel,work,fin);
+            if(!fin && medium.thermal_j>0.){
+                // Only the motor wall currently has a thermal reservoir
+                // on a free article. Other packets export unused heat.
+                const auto& motor=store_units[StoreDamage::motor];
+                const double z=Avionics::nose(type);
+                const double chord=cut_length(arm,n,travel,2.*bounds.z*motor.start-z,
+                    2.*bounds.z*motor.stop-z,motor.radius*Avionics::body_radius(type));
+                const double share=saturate(chord/travel);
+                const double accepted=medium.thermal_j/round_packets*share*
+                    saturate((impulse*.5*(speed+tail))/initial);
+                article.drive.wall_j+=accepted;
+                article.drive.supplied_j+=accepted;
+                result.heat_j+=accepted;
+            }
+        }
+        packet.gap(reach);
+        result.escaped_j+=packet.remaining;
+        result.air_j+=packet.air_j;
+        result.travel_s=std::max(result.travel_s,packet.age);
+        result.departed+=n*std::sqrt(2.*packet.remaining*packet.kg);
+    }
+    wave.recoil_j+=body.kinetic_energy()-before;
+    body.velocity+=center;
+}
 }
 
 StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial& material,
-                        const FlightSurface& site,double radius){
+                        const FlightSurface& site,double radius,double air_density){
     StoreImpact result;
     if(site.part<0 || round.type!=Weapon::gun || !(radius>0.) || !payload(article.type))return result;
     auto body=store_motion(article);
@@ -241,6 +345,9 @@ StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&
     const auto v=dir.cross(u);
     const auto& surface=store_skin(model);
     const double area=pi*radius*radius;
+    const auto casing=RoundLoad{round.ammunition,round.shell_work_j}.stock(gun_type(round.gun),material);
+    std::vector<RoundChord> chords;
+    const double ratio=casing.young>0.?material.young/casing.young:0.;
     // Quadrature across the footprint, not seven full-energy projectiles.
     // A narrow bevel pays only for the columns it actually intersects.
     for(int i=0;i<7;++i){
@@ -248,7 +355,7 @@ StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&
         const double angle=(i-1)*pi/3.;
         const auto offset=(u*std::cos(angle)+v*std::sin(angle))*(i?radius*std::sqrt(2./3.):0.);
         const auto from=arm+offset-dir*(2.*radius);
-        double budget=result.incident_j*share;
+        double budget=result.incident_j*share/(1.+ratio);
         const auto spans=skin_spans(surface,from,from+dir*(2.*h.length()+6.*radius));
         for(const auto& span:spans){
             const double length=span.end_m-span.start_m;
@@ -258,23 +365,48 @@ StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&
             if(!(paid>0.))continue;
             const auto start=from+dir*span.start_m;
             const double travel=paid/force;
-            mark_store(article,material,start,dir,travel,paid,plate);
-            result.depth_m+=travel*share;
-            result.work_j+=paid;
+            if(ratio>0.)chords.push_back({from,span.start_m,span.start_m+travel,force,share,plate});
+            else{
+                mark_store(article,material,start,dir,travel,paid,plate);
+                result.depth_m+=travel*share;
+                result.work_j+=paid;
+            }
             budget-=paid;
             if(budget<=0.)break;
         }
     }
+    bool fractured=false;
+    if(!chords.empty()){
+        const double stop=opening_point(chords,casing.available_j/ratio);
+        fractured=std::isfinite(stop);
+        if(fractured)result.origin=arm+dir*(stop-2.*radius);
+        for(const auto& c:chords){
+            const auto d=std::min(stop,c.end)-c.start;
+            if(!(d>0.))continue;
+            const auto paid=d*c.force;
+            mark_store(article,material,c.from+dir*c.start,dir,d,paid,c.fin);
+            result.depth_m+=d*c.share;
+            result.work_j+=paid;
+        }
+        result.shell_j=std::min(casing.available_j,result.work_j*ratio);
+        round.shell_work_j+=result.shell_j;
+    }
     if(!(result.work_j>0.))return {};
-    result.work_j=std::min(result.incident_j,result.work_j);
-    result.residual_j=result.incident_j-result.work_j;
+    result.work_j=std::min(result.incident_j-result.shell_j,result.work_j);
+    result.residual_j=result.incident_j-result.work_j-result.shell_j;
     if(result.residual_j<result.incident_j*1.e-12)result.residual_j=0.;
     const double tail=std::sqrt(2.*result.residual_j/reduced);
     // Work is the difference in kinetic energy measured at the common
     // point. Account for translation and rotation on the struck side.
-    result.impulse=incoming*(2.*result.work_j/(speed+tail));
+    result.impulse=incoming*(2.*(result.work_j+result.shell_j)/(speed+tail));
     round.vel-=result.impulse/small;
     body.apply(arm,result.impulse);
+    if(fractured){
+        result.open_s=2.*(result.origin-site.surface).length()/(speed+tail);
+        result.carry_j=result.residual_j;
+        result.residual_j=0.;
+        shell_on_store(result,body,article,round,material,dir,density,reduced,air_density);
+    }
     article.vel=body.velocity;article.spin=body.omega;
     article.free_axis=-body.basis.back;article.up=body.basis.up;
     result.stopped=result.residual_j<=0.;

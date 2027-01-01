@@ -67,6 +67,7 @@ struct ContactSample {
     double arrival_s=0.; // Propagation within one resolved material pass.
     int sector=-1; // Projected angular receipt. Direct material contacts stay unbinned.
     double heat_j=0.; // Additional energy delivered to an existing material edge.
+    bool outward=false; // Fragment reached a free face from inside the volume.
 };
 // A finite mass of virtual samples in the exercise. Its footprint is
 // taken from the displayed module. A zero inventory is the legacy
@@ -75,7 +76,8 @@ struct BurstMedium {
     double kg=0.,area_m2=0.,density=0.;
     // Translation in the receiver's frame, independent of radial motion.
     Vec drift{};
-    double patch_m=.156,thermal_j=0.;
+    bool discrete=false;
+    double thermal_j=0.;
 };
 // Relative angular weighting of the finite game samples. A belt of
 // fragments does not create a connected rod ring.
