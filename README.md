@@ -233,7 +233,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 | ![歼‑7G 模型、分栏和观察视角](docs/media/dec30/book-j7.webp)<br>*图 50　从机体展台可以切换视角与结构显示。* | ![波音 737-800 资料页](docs/media/wiki/737.png)<br>*图 51　从福州航空的 737‑800 实拍读到主轮舱构造。* |
 | ![歼‑7G 驾驶席内的仪表板](docs/media/dec30/book-j7-interior.webp)<br>*图 52　座舱视线可以独立转动，回到外观后恢复原机位。* | ![APG-63 雷达资料页](docs/media/wiki/radar.png)<br>*图 53　1985 年更换天线的照片可见阵面与后方支架。[机体](docs/aircraft-photographs.md)和[部件](docs/component-photographs.md)各有实拍授权记录。* |
 
-游戏界面支持简体中文、繁体中文、英语、法语、德语、日语、韩语、俄语和西班牙语。机型与部件的长篇沿革以简体、繁体和英文为主。其他语言下部分技术文字仍会回退。[手册操作](docs/handbook30.md)　·　[语言与命名](docs/language30.md)
+游戏界面支持简体中文、繁体中文、英语、法语、德语、日语、韩语、俄语和西班牙语。机型与部件的长篇沿革、原理正文和术语注释以简体、繁体和英文为主。其他语言下部分技术文字仍会回退。[手册操作](docs/handbook30.md)　·　[语言与命名](docs/language30.md)
 
 ## 文档导航
 
