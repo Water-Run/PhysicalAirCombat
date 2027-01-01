@@ -157,4 +157,12 @@ std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,
 
 std::optional<Crossing> intersect(const Motion&,const Shape&,const Motion&,const Shape&,double dt);
 Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction,double limit=1.e30);
+// A preloaded sliding patch can have zero closing speed. It remains a
+// compressive, unilateral constraint, and cannot do work without slip.
+std::optional<Crossing> sliding_patch(const Motion&,const std::vector<SkinCell>&,
+                                      const Motion&,const std::vector<SkinCell>&,double dt);
+bool resolve_sliding(std::vector<Crossing>&,const Motion&,const std::vector<SkinCell>&,
+                     const Motion&,const std::vector<SkinCell>&,double dt);
+Vec slide_impulse(Motion&,Motion&,const Crossing&,double friction,double radius,
+                  Compaction first,Compaction second,double dt);
 } // namespace aircombat

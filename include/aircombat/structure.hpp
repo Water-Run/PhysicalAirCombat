@@ -124,6 +124,7 @@ struct PartState : FuelSpray {
     Vec breach{};
     double local_work=0.;
     double frame_shear_j=0.; // cumulative share of contact work in pierced bulkheads
+    double rub_heat_j=0.,rub_work_j=0.,wear_m3=0.;
     double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false,contained=false,internal_engine=false;
@@ -328,6 +329,7 @@ public:
     const std::vector<Opening>& openings(int id)const{return openings_.at(id);}
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
     const std::vector<HydraulicRun>& hydraulic_runs()const{return hydraulic_runs_;}
+    void abrade(int part,Vec point,double radius,double wear_j,double heat_j);
     void reliability(unsigned seed,int mode);
     void retire();
     void wet_section(int id,double submerged,double h);
@@ -539,6 +541,8 @@ private:
     bool topology_dirty_=false;
     std::vector<InstalledUnit> equipment_;
     std::vector<HydraulicRun> hydraulic_runs_;
+    struct Scuff {int part,cell;Vec point{};double joules=0.;};
+    std::vector<Scuff> scuffs_;
     std::array<std::vector<Opening>,2> line_tears_;
     void fit_hydraulics();
     double damage_lines(int id,Vec hit,double radius,double work,double weights);

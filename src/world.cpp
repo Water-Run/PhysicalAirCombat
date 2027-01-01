@@ -1528,7 +1528,8 @@ void World::update_wreckage(unsigned previous_serial){
 }
 
 namespace {
-std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,double dt,FrameWorkers* jobs){
+std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,double dt,FrameWorkers* jobs,
+                                bool* overlapping=nullptr){
     std::array<std::vector<SkinCell>,2> skins;
     auto build=[&](unsigned i){
         const auto& body=i?b:a;
@@ -1536,7 +1537,11 @@ std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,doub
     };
     if(jobs && jobs->size())jobs->for_each(2,build);
     else {build(0);build(1);}
-    return manifold(Motion::flight(a.flight),skins[0],Motion::flight(b.flight),skins[1],dt,jobs);
+    const auto ma=Motion::flight(a.flight),mb=Motion::flight(b.flight);
+    auto hits=manifold(ma,skins[0],mb,skins[1],dt,jobs);
+    const bool touching=resolve_sliding(hits,ma,skins[0],mb,skins[1],dt);
+    if(overlapping)*overlapping=touching;
+    return hits;
 }
 
 constexpr double pressure_hz=1440.;
@@ -1620,8 +1625,22 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
     if(!encounter_rate(a,b,fixed_dt))return;
     auto body_a=Motion::flight(a.flight),body_b=Motion::flight(b.flight);
     const double h=fixed_dt;
-    const auto contacts=crossings(a,b,h,jobs);
+    bool overlapping=false;
+    const auto contacts=crossings(a,b,h,jobs,&overlapping);
+    // Normal velocity can reverse several times during one tangential
+    // pass. Keep the receipt while the surfaces actually overlap. This
+    // adds neither a new impulse nor heat on a separating face.
+    if(overlapping){
+        for(const auto& [id,other]:{std::pair{a.id,b.id},std::pair{b.id,a.id}}){
+            for(auto it=history.rbegin();it!=history.rend();++it)
+                if(it->name=="collision" && it->actor==id && it->target==other){
+                    if(it->contact_until==tick-1)it->contact_until=tick;
+                    break;
+                }
+        }
+    }
     if(contacts.empty())return;
+    double heat_share=0.,normal_load_distance=0.,slip_share=0.;
     const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
                              Vec point,Vec j,double energy,double radius,int interval,int panel,int stock){
         const Vec momentum=body.basis.body(j);
@@ -1629,12 +1648,27 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
         const double relative=saturate(1.-cell.mass*body.inverse_mass(point,j.normalized()));
         // Only the fraction invested in differential material motion can
         // drive the beam lattice. The gross translation is already applied.
-        const double available=std::sqrt(2.*energy*cell.mass*.264);
+        // Archard volume k*Fn*s/(3*yield), half the sliding interface
+        // charged to each material. Turn it into work using this sheet's
+        // own flow stress and ductility, independently of its backing.
+        const double sliding=energy*slip_share;
+        const double wear=normal_load_distance>0.?std::min(sliding,
+            .001*normal_load_distance*section_material(actor.spec,id).work_strain()/6.):0.;
+        const double heat=std::min(energy*heat_share,sliding-wear);
+        const double mechanical=std::max(0.,energy-heat-wear);
+        const double available=std::sqrt(2.*mechanical*cell.mass*.264);
         const double before=cell.opened_m2;
+        if(heat>0. || wear>0.)actor.structure.abrade(id,point,radius,wear,heat);
         actor.structure.crush(id,point,momentum.normalized()*std::min(j.length()*relative,available),
-                               radius,energy,interval,panel,stock);
+                               radius,mechanical,interval,panel,stock);
+        report.friction_heat_j+=heat;
+        report.sliding_j+=sliding;
+        report.wear_j+=wear;
+        ++report.contact_patches;
         report.account(id,energy,std::max(0.,cell.opened_m2-before));
-        actor.absorb(id,point,momentum,energy);
+        actor.absorb(id,point,momentum,mechanical);
+        actor.contact_energy+=heat+wear;
+        actor.contact_work[id]+=heat+wear;
         if(actor.alive())actor.dynamics.impulse(point,momentum);
         auto& f=actor.flight;
         f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
@@ -1650,7 +1684,8 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
         const auto n=hit.normal;
         const auto approach=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
         const double closing=approach.dot(n);
-        if(closing<=.005)continue;
+        const bool loaded=hit.fraction==0. && hit.depth>1.e-7 && closing>=-1.e-8 && closing<=.005;
+        if(closing<=.005 && !loaded)continue;
         const auto ha=a.structure.part(hit.id_a).half,hb=b.structure.part(hit.id_b).half;
         const auto axis=approach.normalized();
         // Compression across aligned bulkheads engages their common
@@ -1714,15 +1749,42 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
             }
             return std::max(0.,budget-used);
         };
-        const double max_j=std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a],hit.face_a),
+        const double max_j=loaded?0.:std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a],hit.face_a),
                                     limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b],hit.face_b));
         const auto v_start=body_a.velocity;
-        const auto impulse=exchange_impulse(body_a,body_b,hit,.11/(1.+.037*closing),.306,max_j);
+        const auto law_a=a.structure.compaction(hit.id_a),law_b=b.structure.compaction(hit.id_b);
+        const auto impulse=loaded?slide_impulse(body_a,body_b,hit,.306,radius,law_a,law_b,dt):
+            exchange_impulse(body_a,body_b,hit,.11/(1.+.037*closing),.306,max_j);
         if(impulse.squared()<1.e-7)continue;
         used_a[hit.id_a]+=impulse.length();
         used_b[hit.id_b]+=impulse.length();
         const auto after=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
-        const double dissipated=std::max(0.,.5*impulse.dot(approach+after));
+        Patch measurement;
+        measurement.impulse=impulse;
+        measurement.penetration=hit.depth;
+        const Compaction law{std::min(law_a.plateau_pa,law_b.plateau_pa),
+                              std::min(law_a.dense_pa,law_b.dense_pa),
+                              .5*(law_a.stroke_fraction+law_b.stroke_fraction)};
+        measurement.measure(-approach,-after,n,law,crush_radius,dt);
+        const double dissipated=measurement.dissipated;
+        // Archard wear and flash heating describe two surfaces still
+        // sliding over one another. Once normal work yields either sheet,
+        // the moving edge is ploughing through material. In that regime
+        // the crush solver already charges for shear and its local heat.
+        const auto elastic_limit=[&](const AircraftSlot& actor,int id){
+            const auto& face=actor.structure.part(id);
+            const auto h=face.half;
+            const auto metal=section_material(actor.spec,id);
+            const double area=8.*(h.x*h.y+h.y*h.z+h.z*h.x);
+            const double stock=std::min(face.mass*.12/std::max(1.e-8,area),metal.density*.0024);
+            const double footprint=std::numbers::pi*crush_radius*crush_radius;
+            return .5*stock*footprint*metal.yield*metal.yield/(metal.young*metal.density);
+        };
+        const bool rubbing=dissipated-measurement.slide_j<=
+            std::min(elastic_limit(a,hit.id_a),elastic_limit(b,hit.id_b));
+        heat_share=rubbing && dissipated>0.?measurement.friction_heat_j/dissipated:0.;
+        slip_share=dissipated>0.?measurement.slide_j/dissipated:0.;
+        normal_load_distance=rubbing?std::max(0.,impulse.dot(n))*measurement.slide_mps:0.;
         // Both faces see the same traction and footprint. Approximate
         // plastic compliance by the reciprocal local collapse pressure.
         // Rigid translation and rotation already enter exchange_impulse.
@@ -1734,18 +1796,30 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
         transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,crush_radius,hit.interval_b,hit.panel_b,hit.face_b.stock);
         if(!first){
             point=(body_a.basis.world(hit.arm_a)+v_start*(hit.fraction*h)).added_to(body_a.pos);
-            first=hit;entry_speed=closing;
+            first=hit;entry_speed=std::max(0.,closing);
         }
     }
     if(!first)return;
-    // One pair of receipts for this step, including every participating
-    // patch. The first crossing gives the time and initial material IDs.
-    record("collision",a,b.id,first->id_a,entry_speed,Weapon::none,point,first->fraction);
-    history.back().deposited=report_a.deposited;
-    history.back().received=std::move(report_a.received);
-    record("collision",b,a.id,first->id_b,entry_speed,Weapon::none,point,first->fraction);
-    history.back().deposited=report_b.deposited;
-    history.back().received=std::move(report_b.received);
+    // Pair by participants and retain the first physical stamp. Repeated
+    // pressure subdivisions do not manufacture additional collision sounds.
+    const auto publish=[&](AircraftSlot& actor,int other,int part,const FlightEvent& report){
+        auto prior=std::find_if(history.rbegin(),history.rend(),[&](const FlightEvent& e){
+            return e.name=="collision" && e.actor==actor.id && e.target==other;
+        });
+        if(prior==history.rend() || prior->contact_until!=tick){
+            record("collision",actor,other,part,entry_speed,Weapon::none,point,first->fraction);
+            prior=history.rbegin();
+        }
+        prior->contact_until=tick;
+        prior->value=std::max(prior->value,entry_speed);
+        prior->friction_heat_j+=report.friction_heat_j;
+        prior->wear_j+=report.wear_j;
+        prior->sliding_j+=report.sliding_j;
+        prior->contact_patches+=report.contact_patches;
+        for(const auto& patch:report.received)prior->account(patch.part,patch.work,patch.opening);
+    };
+    publish(a,b.id,first->id_a,report_a);
+    publish(b,a.id,first->id_b,report_b);
     a.last_collision=b.last_collision=tick;
 }
 

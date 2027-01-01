@@ -44,7 +44,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/terrain.cpp src/flex.cpp
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)
@@ -139,6 +139,10 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(fuel_trials PRIVATE aircombat_sim)
     add_test(NAME fuel_trials COMMAND fuel_trials ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(fuel_trials PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(sliding_contact tests/sliding_contact.cpp)
+    target_link_libraries(sliding_contact PRIVATE aircombat_sim)
+    add_test(NAME sliding_contact COMMAND sliding_contact ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(sliding_contact PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(shake_survey tests/shake_survey.cpp)
     target_link_libraries(shake_survey PRIVATE aircombat_sim)
     add_test(NAME shake_survey COMMAND shake_survey ${CMAKE_CURRENT_SOURCE_DIR} check)

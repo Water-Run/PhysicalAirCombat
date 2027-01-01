@@ -902,6 +902,11 @@ void member_fields(Row& row,const AircraftSlot& a,int i){
     row.put("parent",int(p.parent));
     row.put("health",rounded(a.structure.section_health(i)));
     row.put("lostSkin",rounded(a.structure.missing(i)));
+    if(p.rub_heat_j>0. || p.rub_work_j>0.){
+        row.put("wearMm3",rounded(p.wear_m3*1.e9,1000.));
+        row.put("rubHeatJ",rounded(p.rub_heat_j,1000.));
+        row.put("wearWorkJ",rounded(p.rub_work_j,1000.));
+    }
     row.put("plastic",rounded(p.plastic_loss,1.e6));
     row.put("detached",p.detached);
     row.put("fire",rounded(p.fire));
@@ -959,12 +964,19 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
+    if(e.contact_patches){
+        result["patches"]=e.contact_patches;
+        result["lastTick"]=e.contact_until;
+        result["slideJ"]=rounded(e.sliding_j,1.e6);
+        result["frictionHeatJ"]=rounded(e.friction_heat_j,1.e6);
+        result["wearWorkJ"]=rounded(e.wear_j,1.e6);
+    }
     if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
     if(!e.received.empty()){
         auto& work=result["received"]=json::array();
         for(const auto& r:e.received)
-            work.push_back({{"part",r.part},{"workJ",rounded(r.work,100.)},{"openingM2",rounded(r.opening,1.e6)}});
+            work.push_back({{"part",r.part},{"workJ",rounded(r.work,e.contact_patches?1.e6:100.)},{"openingM2",rounded(r.opening,1.e6)}});
     }
     const bool contact=e.name=="collision" || e.name=="scrape" || e.name=="impact" ||
         e.name=="bridge" || e.name=="structure" || e.name=="railway" ||
@@ -973,7 +985,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         const auto soil=Subsoil::of(world.ground.soil(e.point.lat,e.point.lon));
         result["ground"]={{"shear",soil.shear_mps},{"density",soil.density},{"loose",soil.loose}};
     }
-    if(contact)result["workJ"]=rounded(e.deposited,100.);
+    if(contact)result["workJ"]=rounded(e.deposited,e.contact_patches?1.e6:100.);
     else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);
         result["reach"]=rounded(e.reach);
@@ -1330,7 +1342,9 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     }
     flush();
     if(sites && !sites->empty())frame["siteCount"]=sites->size()/10;
-    for(const auto& e:w.history)if(e.tick>=since &&
+    // A pressure train can continue after the first receipt was delivered.
+    // Publish its new cumulative data under the same sequence number.
+    for(const auto& e:w.history)if(std::max(e.tick,e.contact_until)>=since &&
         (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
         ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
           e.name=="collision" || e.name=="separation") && can_see(e.point))))

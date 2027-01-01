@@ -227,6 +227,9 @@ struct FlightEvent {
     ResonatorSample resonator{};
     // An operation the aircraft could not carry out, and the reason.
     std::string operation{},cause{};
+    double sliding_j=0.,friction_heat_j=0.,wear_j=0.;
+    int contact_until=-1;
+    unsigned contact_patches=0;
     void account(int receiver_part,double joules,double opening);
 };
 
