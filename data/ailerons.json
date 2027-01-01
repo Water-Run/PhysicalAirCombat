@@ -1,0 +1,126 @@
+{
+  "about": {
+    "meaning": "机翼后缘的横滚舵面，由内向外排列，左右对称。受力、铰链、碰撞外形、画面角度和遥测都读这一份。没有列出的型号只有一段，展向和铰链取机翼外形，角度用全机队共用的 22.4 度。",
+    "units": "span 为离对称面的米数，hinge 为铰链在当地弦长上的份额，deg 为上偏和下偏的最大角度，rate_deg_s 为上偏和下偏的速率",
+    "lock": "up_kt、down_kt 为超过后不再上偏、下偏的校正空速，free_kt 为减速后恢复的空速。clean_only 表示放襟翼时始终可用。没有速度时只看襟翼。seconds 为锁定机构走完全程的时间",
+    "gearing": "横杆份额对舵面行程份额，逐点直线相连。没有列出的为正比",
+    "gear_stop": "收起起落架后的行程份额",
+    "hold_kpa": "助力器在最大角度还能顶住的动压",
+    "basis": "每格的出处。estimate 开头的没有找到资料，secondary 开头的只有转引",
+    "shared": "没有写 deg 的舵面用共用的 22.4 度",
+    "without": "图-22K 后期机型另有兼作副翼的外段襟翼，没有查到角度和使用速度。B-47E 的襟副翼没有查到资料。图-95MS、An-22 的副翼分段但同时偏转，按一段计算。幻影 2000、F-117A、SR-71A、图-144D 用升降副翼，不在这份表里"
+  },
+  "types": {
+    "B747-400": {
+      "segments": [
+        {"span": [11.15, 13.67], "hinge": 0.741, "deg": [20, 20], "rate_deg_s": [45, 40]},
+        {"span": [21.82, 28.48], "hinge": 0.744, "deg": [25, 15], "rate_deg_s": [55, 45],
+         "lock": {"up_kt": 238, "down_kt": 238, "free_kt": [238, 238], "clean_only": false, "seconds": 15}}
+      ],
+      "gearing": [[0.227, 0.5], [0.455, 0.88], [0.568, 1.0]],
+      "hold_kpa": 20,
+      "basis": {
+        "span": "波音 D6-58326 第 2.2 节 747-100B/-200/-300 俯视图（2023 年版 PDF 第 28 页）量取，误差约 0.1 米。-400 的翼盒与 -200 相同，翼尖加长不影响这两段",
+        "hinge": "外段按同一俯视图，前缘线在 74% 到 75% 弦长。内段图上的方框含固定部分，铰链按机翼外形估计",
+        "deg": "NASA CR-114494 第 1.3-7 页",
+        "rate": "NASA CR-114494 第 1.3-7 页，两套液压都在时",
+        "lock": "Boeing 747-400 FCOM 9.20.7：238 节锁定在中立位置。锁定用时取 NASA CR-114494 第 9.2-1 页 747-100 的 15 秒",
+        "gearing": "NASA CR-114494 第 9.2-3 页，内外段和上下偏取平均。满盘 88 度，50 度时到头",
+        "hold": "NASA CR-114494 第 9.3-2 页：内侧副翼 20 度在海平面马赫 0.56、10,000 英尺 0.65、20,000 英尺 0.73 开始被压回，动压 17 到 22 千帕"
+      }
+    },
+    "B707-320B": {
+      "segments": [
+        {"span": [9.09, 10.98], "hinge": 0.85},
+        {"span": [15.1, 20.3], "hinge": 0.86,
+         "lock": {"clean_only": true, "seconds": 15}}
+      ],
+      "hold_kpa": 20,
+      "basis": {
+        "span": "波音 D6-58322 第 2.2 节俯视图（2023 年版 PDF 第 16 页）量取，误差约 0.1 米",
+        "hinge": "同一俯视图",
+        "lock": "estimate: 收襟翼时锁定外段，与 747-100、727 相同。锁定用时取 747-100",
+        "hold": "estimate: 按 747"
+      }
+    },
+    "A340-313": {
+      "segments": [
+        {"span": [20.36, 24.15], "hinge": 0.73, "deg": [25, 25]},
+        {"span": [24.15, 28.48], "hinge": 0.73, "deg": [25, 25],
+         "lock": {"up_kt": 190, "down_kt": 190, "free_kt": [190, 190], "clean_only": true, "seconds": 1}}
+      ],
+      "hold_kpa": 20,
+      "basis": {
+        "span": "空客 A340-200/-300 Aircraft Characteristics（2013-04-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "hinge": "同一俯视图",
+        "deg": "A340 FCOM 卷 1 1.27.10 P9",
+        "lock": "A340 FCOM 卷 1 1.27.10 P10：CONF 0 且高于 190 节时外段回零。锁定用时为估计。自动驾驶时到 300 节没有建",
+        "hold": "estimate: 按 747"
+      }
+    },
+    "A380-841": {
+      "segments": [
+        {"span": [26.52, 28.56], "hinge": 0.8},
+        {"span": [28.56, 31.23], "hinge": 0.8},
+        {"span": [31.23, 34.92], "hinge": 0.8,
+         "lock": {"up_kt": 300, "down_kt": 240, "free_kt": [300, 240], "clean_only": false, "seconds": 1}}
+      ],
+      "hold_kpa": 20,
+      "basis": {
+        "span": "空客 A380 Aircraft Characteristics（2012-11-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "hinge": "同一俯视图",
+        "lock": "secondary: PPRuNe 帖子 428751 转引的空客培训手册，外段 240 节以上不下偏，300 节以上不上偏。锁定用时为估计",
+        "hold": "estimate: 按 747"
+      }
+    },
+    "A320-214": {
+      "segments": [{"span": [13.74, 16.39], "hinge": 0.69, "deg": [25, 25]}],
+      "basis": {
+        "span": "空客 A320 Aircraft Characteristics（2017-05-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "hinge": "同一俯视图",
+        "deg": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P5"
+      }
+    },
+    "B737-200": {
+      "segments": [{"span": [10.52, 13.16], "hinge": 0.82}],
+      "basis": {
+        "span": "波音 D6-58325-6（2023 年 11 月 E 版）第 2-11 页俯视图量取，误差约 0.05 米",
+        "hinge": "同一俯视图"
+      }
+    },
+    "Tu-154": {
+      "segments": [{"deg": [20, 20]}],
+      "basis": {"deg": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页"}
+    },
+    "F-4E": {
+      "segments": [{"deg": [1, 30]}],
+      "basis": {"deg": "T.O. 1F-4E-1 第 1-20 页"}
+    },
+    "F-105D": {
+      "segments": [{"lock": {"up_kt": 695, "down_kt": 695, "free_kt": [685, 685], "clean_only": false, "seconds": 1}}],
+      "basis": {"lock": "T.O. 1F-105D-1 横滚操纵系统一节：加速到 695 节校正空速时锁定，减速到低 7 至 13 节时恢复。锁定用时为估计"}
+    },
+    "F-5E": {
+      "segments": [{"deg": [35, 25]}],
+      "gear_stop": 0.5,
+      "basis": {
+        "deg": "DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf",
+        "gear_stop": "T.O. 1F-5E-1 副翼限制器：收轮后行程减半，加力压杆可以越过"
+      }
+    },
+    "F-5A": {
+      "segments": [{"deg": [35, 25]}],
+      "gear_stop": 0.5,
+      "basis": {"deg": "estimate: 沿用同系列 F-5E", "gear_stop": "estimate: 沿用同系列 F-5E"}
+    },
+    "F-20": {
+      "segments": [{"deg": [35, 25]}],
+      "gear_stop": 0.5,
+      "basis": {"deg": "estimate: 沿用同系列 F-5E", "gear_stop": "estimate: 沿用同系列 F-5E"}
+    },
+    "Su-15TM": {
+      "segments": [{"deg": [18.5, 18.5]}],
+      "basis": {"deg": "《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst"}
+    }
+  }
+}

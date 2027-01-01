@@ -3,6 +3,7 @@
 #include <aircombat/flex.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/shell.hpp>
+#include <aircombat/spoilers.hpp>
 #include <aircombat/systems.hpp>
 #include <algorithm>
 #include <cmath>
@@ -224,18 +225,19 @@ double HighLiftWing::schedule(double incidence,double qbar,double mach)const{
 // gives the slope of the aircraft's own polar.
 double HighLiftWing::induce(double slope){
     constexpr int n=lift_strips;
-    std::array<std::array<double,n>,n> flow{};
+    std::array<std::array<double,n>,n> flow{},opposed{};
     for(int i=0;i<n;++i){
         const double y=strips_[i].span;
         for(int j=0;j<n;++j){
             const double a=strip_edge(spec_.plan,j),b=strip_edge(spec_.plan,j+1);
             const double pull=1./(y-a)+1./(b-y)+1./(y+b)-1./(y+a);
             flow[i][j]=strips_[j].chord/(8.*pi)*pull;
+            opposed[i][j]=strips_[j].chord/(8.*pi)*(1./(y-a)+1./(b-y)-1./(y+b)+1./(y+a));
         }
         const double r=strip_edge(spec_.plan,0);
         flow[i][0]+=carry_*strips_[0].chord/(8.*pi)*(1./(y+r)-1./(y-r));
     }
-    const auto solve=[&](double scale){
+    const auto solve=[&](double scale,const auto& flow){
         // (1 + 2 pi flow) lift = 2 pi incidence, for one unit source per strip.
         std::array<std::array<double,2*n>,n> m{};
         for(int i=0;i<n;++i){
@@ -262,9 +264,18 @@ double HighLiftWing::induce(double slope){
     double lo=0.,hi=8.;
     for(int i=0;i<40;++i){
         const double mid=.5*(lo+hi);
-        (solve(mid)>slope?lo:hi)=mid;
+        (solve(mid,flow)>slope?lo:hi)=mid;
     }
-    return .5*(lo+hi);
+    // Opposed lift on the two wings leaves no lift on the body between them.
+    const auto level=wash_;
+    const double scale=.5*(lo+hi);
+    solve(scale,opposed);
+    for(int i=0;i<n;++i)for(int j=0;j<n;++j){
+        near_[i][j]=.5*(level[i][j]+wash_[i][j]);
+        far_[i][j]=.5*(level[i][j]-wash_[i][j]);
+    }
+    wash_=level;
+    return scale;
 }
 
 // The same vortices far behind the wing, averaged over the span of the tail
@@ -296,9 +307,10 @@ double permitted_flaps(const Airframe& spec,double cas_mps){
     return flap.retract_mps>0.?saturate((flap.retract_mps-cas_mps)/(flap.retract_mps-flap.hold_mps)):1.;
 }
 
-std::array<Camber,lift_strips> HighLiftWing::camber(const std::array<Setting,lift_strips>& settings)const{
+std::array<Camber,lift_strips> HighLiftWing::camber(const std::array<Setting,lift_strips>& settings,
+                                                    const Losses* own,const Losses* other)const{
     std::array<Camber,lift_strips> out{};
-    std::array<double,lift_strips> source{};
+    std::array<double,lift_strips> source{},here{},there{};
     const double inverse=1./plane_;
     bool active=false;
     for(int i=0;i<lift_strips;++i){
@@ -312,9 +324,12 @@ std::array<Camber,lift_strips> HighLiftWing::camber(const std::array<Setting,lif
             const double turned=flap_turning(set.flap,flap.split?1:flap.slots,set.blown).angle*s.sweep*s.flap;
             const double arc=std::lerp(tail_.arc,extended_.arc,x),sine=std::lerp(tail_.sine,extended_.sine,x);
             source[i]+=turned*(arc+sine)/pi;
-            bent.shift+=inverse*turned*s.front*arc/pi;
-            bent.rear+=2.*turned*(sine+(1.-s.front)*arc);
-            bent.couple+=turned*std::lerp(tail_.couple,extended_.couple,x);
+            const double kept=own?1.-std::min(1.,(*own)[i].flap):1.;
+            if(own)here[i]-=(1.-kept)*turned*(arc+sine)/pi;
+            if(other)there[i]-=std::min(1.,(*other)[i].flap)*turned*(arc+sine)/pi;
+            bent.shift+=kept*inverse*turned*s.front*arc/pi;
+            bent.rear+=kept*2.*turned*(sine+(1.-s.front)*arc);
+            bent.couple+=kept*turned*std::lerp(tail_.couple,extended_.couple,x);
             // Tracks run aft first and turn down last.
             bent.growth=flap.aft*std::sin(.5*pi*x)*s.flap;
         }
@@ -329,10 +344,19 @@ std::array<Camber,lift_strips> HighLiftWing::camber(const std::array<Setting,lif
             bent.couple-=.5*droop*edge_.sine*(1.-std::cos(edge_.arc));
         }
     }
-    if(!active)return out;
+    if(own)for(int i=0;i<lift_strips;++i){
+        const double cut=(*own)[i].cut;
+        here[i]-=cut/(2.*pi);
+        out[i].rear-=cut;
+        out[i].couple+=SpoilerWake::couple*cut;
+    }
+    if(other)for(int i=0;i<lift_strips;++i)there[i]-=(*other)[i].cut/(2.*pi);
+    if(!active && !own && !other)return out;
     for(int i=0;i<lift_strips;++i){
         double wash=0.;
         for(int j=0;j<lift_strips;++j)wash+=wash_[i][j]*source[j];
+        if(own)for(int j=0;j<lift_strips;++j)wash+=near_[i][j]*here[j];
+        if(other)for(int j=0;j<lift_strips;++j)wash+=far_[i][j]*there[j];
         out[i].shift=(out[i].shift-inverse*wash)*degrees;
     }
     return out;

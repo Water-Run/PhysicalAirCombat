@@ -65,10 +65,7 @@
     "aft": 0.06,
     "to": 0.67,
     "area_m2": 44.22,
-    "gap": [
-     0.41,
-     0.47
-    ]
+    "gap": [0.409, 0.494]
    },
    "nose": {
     "kind": "slat",
@@ -83,7 +80,7 @@
     "flap.to",
     "flap.area_m2"
    ],
-   "source": "NASA CR-4746（Rudolph，1996）第 2 章：固定导流片双开缝，后退量很小，前缘内段克鲁格、外段缝翼。50° 和缝翼弦长比为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）（-320C）。两段之间的内侧高速副翼见 CR-4746，位置为估计",
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：固定导流片双开缝，后退量很小，前缘内段克鲁格、外段缝翼。50° 和缝翼弦长比为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）（-320C）。两段之间的内侧高速副翼见 CR-4746，位置取波音 D6-58322 俯视图",
    "tail": {
     "area_m2": 58.06,
     "span_m": 13.95,
@@ -114,10 +111,7 @@
     "turn_deg": 36,
     "to": 0.639,
     "area_m2": 78.7,
-    "gap": [
-     0.385,
-     0.44
-    ]
+    "gap": [0.346, 0.424]
    },
    "nose": {
     "kind": "krueger",
@@ -133,7 +127,7 @@
     "flap.to",
     "flap.area_m2"
    ],
-   "source": "NASA CR-4746（Rudolph，1996）第 2 章：三开缝，导流片 23°、主襟翼 32°、后襟翼 52°，按弦长加权 36°。变弯度克鲁格 68°。弦长比和后退量为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）。两段之间的内侧高速副翼见 CR-4746，位置为估计",
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：三开缝，导流片 23°、主襟翼 32°、后襟翼 52°，按弦长加权 36°。变弯度克鲁格 68°。弦长比和后退量为估计；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）。两段之间的内侧高速副翼见 CR-4746，位置取波音 D6-58326 俯视图",
    "tail": {
     "area_m2": 136.6,
     "span_m": 22.08,
@@ -1015,7 +1009,7 @@
     "slots": 1,
     "deg": 33,
     "aft": 0.155,
-    "to": 0.737
+    "to": 0.642
    },
    "nose": {
     "kind": "slat",
@@ -1024,7 +1018,7 @@
     "auto": false
    },
    "checked": [],
-   "source": "单开缝襟翼，内段下垂前缘、外段缝翼，公开资料中的构造说明，偏角未在原始手册上核到；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a）（A3XX-100 方案值），无面积",
+   "source": "单开缝襟翼，内段下垂前缘、外段缝翼，公开资料中的构造说明，偏角未在原始手册上核到；襟翼外端取空客 A380 Aircraft Characteristics（2012-11-01）第 2-2-0 节俯视图，无面积",
    "tail": {
     "area_m2": 205.6,
     "span_m": 30.37,

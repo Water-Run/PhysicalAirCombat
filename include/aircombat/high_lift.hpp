@@ -77,6 +77,10 @@ struct Camber {
     double couple=0.;           // moment about the quarter chord, nose up positive
 };
 
+// What a raised spoiler takes from one strip: section lift, and the share of
+// the lift of the flap behind it.
+struct SpoilerLoss {double cut=0.,flap=0.;};
+
 class HighLiftWing {
 public:
     explicit HighLiftWing(const Airframe&);
@@ -92,8 +96,11 @@ public:
     // clean polar already contains.
     struct Setting {double flap=0.,nose=0.,scheduled=0.,blown=0.;};
     // The strips act on each other through their trailing vortices. The other
-    // wing is taken as a mirror image.
-    std::array<Camber,lift_strips> camber(const std::array<Setting,lift_strips>&)const;
+    // wing is taken as a mirror image, except for the spoilers, which rise on
+    // one wing to roll. own and other are the losses of the two wings.
+    using Losses=std::array<SpoilerLoss,lift_strips>;
+    std::array<Camber,lift_strips> camber(const std::array<Setting,lift_strips>&,
+                                          const Losses* own=nullptr,const Losses* other=nullptr)const;
     // Lift of the strip with its devices. flow is the incidence in degrees and
     // grip the attached share of the lift behind the nose.
     double lift(const Camber&,double incidence,double stall)const;
@@ -143,6 +150,8 @@ private:
     std::array<Strip,lift_strips> strips_{};
     // Induced angle at one strip for unit equivalent incidence of another.
     std::array<std::array<double,lift_strips>,lift_strips> wash_{};
+    // The same with the source on one wing only, felt there and on the other.
+    std::array<std::array<double,lift_strips>,lift_strips> near_{},far_{};
     std::array<double,lift_strips> tail_wash_{};
     double tail_lift_=0.,tail_z_=0.; // lift slope of both tail panels on the wing area, and their station
     HingedPlate tail_{},extended_{},edge_{};

@@ -664,9 +664,15 @@ void World::decide(AircraftSlot& a){
         // On the slope a few m/s too many matter. The brakes are in again
         // for the flare, where they would spill the lift that ends the descent.
         // They come out once the power is off and never work against it.
-        if(flare || axes.throttle>.4)cmd.speed_brake=0.;
-        else if(axes.throttle<.25 && speed_error<(landing?-8.:gentle?-15.:lining?-10.:-25.) && slowing<(gentle?.06:.3)*gravity)cmd.speed_brake=.72;
-        else if(speed_error>(landing?-3.:-8.))cmd.speed_brake=0.;
+        // Brakes on the wing take its lift as well. Their lever is moved
+        // through its travel in two seconds and is back in by 1,000 ft above
+        // the ground (Boeing 737 FCOM, non-AFM limitations, page L.10.6).
+        const bool spills=a.structure.spoilers().data().brakes();
+        double lever=cmd.speed_brake;
+        if(flare || axes.throttle>.4 || (spills && f.agl_m<305.))lever=0.;
+        else if(axes.throttle<.25 && speed_error<(landing?-8.:gentle?-15.:lining?-10.:-25.) && slowing<(gentle?.06:.3)*gravity)lever=.72;
+        else if(speed_error>(landing?-3.:-8.))lever=0.;
+        cmd.speed_brake=spills?cmd.speed_brake+std::clamp(lever-cmd.speed_brake,-.5*dt,.5*dt):lever;
         if(slowing>(gentle?.12:.4)*gravity)cmd.speed_brake=std::max(0.,cmd.speed_brake-.5*dt);
     }
     if(!landing && !f.wow && f.agl_m>120.){cmd.gear_down=false;cmd.flaps=0.;}

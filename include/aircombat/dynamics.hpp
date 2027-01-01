@@ -105,26 +105,11 @@ struct Planform {
     double aileron_from()const{return aileron_start_m>0.?aileron_start_m:seam();}
     // Share of the span between two stations that carries the roll surface.
     double aileron_share(double a,double b) const {
-        if(spoiler.count){
-            double moving=0.;
-            for(int k=0;k<spoiler.count;++k){
-                const auto& panel=spoiler.range[k];
-                moving+=std::max(0.,std::min(panel.to,b)-std::max(panel.from,a));
-            }
-            return saturate(moving/(b-a));
-        }
+        if(fixed_tip)return 0.;
         return saturate(((aileron_end_m>0.?std::min(b,aileron_end_m):b)-std::max(a,aileron_from()))/(b-a));
     }
-    bool movable_tip(double span) const {
-        return !spoiler.count && span>=aileron_from() && (aileron_end_m<=0. || span<aileron_end_m);
-    }
     double flap_gap_inner_m=0.,flap_gap_outer_m=0.; // fixed aft wheel fairing
-    struct RollSpoiler {
-        struct Limits {double from,to;};
-        double front{},rear{},stop{};
-        int count{};
-        std::array<Limits,8> range{};
-    } spoiler{};
+    bool fixed_tip=false; // no ailerons, see data/spoilers.json
     // Span station, chordwise position, half width and adjacent blend
     // of a wheel bay carried on the outer spar. Distances in metres.
     struct Bay {double span=0.,aft=0.,half=0.,blend=0.;} reinforced{};

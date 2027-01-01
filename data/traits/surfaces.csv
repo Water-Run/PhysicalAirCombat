@@ -1,9 +1,9 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
 F-20,flap,full_deflection,20,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-20.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-20,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-20,aileron,up,35,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_up=linkage,沿用同系列 F-5E 数据
-F-20,aileron,down,25,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_down=linkage,沿用同系列 F-5E 数据
-F-20,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-20,aileron,up,35,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-20.segments.0.deg.0,沿用同系列 F-5E 数据
+F-20,aileron,down,25,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-20.segments.0.deg.1,沿用同系列 F-5E 数据
+F-20,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-20,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-20,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-20,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -16,9 +16,9 @@ F-20,fin,root_thickness_ratio,0.0569,1,unsourced,,"data/shells/F-20.json#""fin""
 F-20,wing,nose_to_tip_leading,,m,missing,,,
 F-5E,flap,full_deflection,20,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 81、363、386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-5E.flap.deg,
 F-5E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-5E,aileron,up,35,deg,published,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_up=linkage,收轮后行程减半
-F-5E,aileron,down,25,deg,published,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_down=linkage,收轮后行程减半
-F-5E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-5E,aileron,up,35,deg,published,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-5E.segments.0.deg.0,收轮后行程减半
+F-5E,aileron,down,25,deg,published,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-5E.segments.0.deg.1,收轮后行程减半
+F-5E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-5E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-5E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-5E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -29,9 +29,9 @@ F-5E,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#
 F-5E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-29A,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-29A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-29A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-29A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-29A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-29A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-29A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-29A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-29A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-29A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-29A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-29A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -42,9 +42,9 @@ MiG-29A,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=act
 MiG-29A,airbrake,hold_pressure,47270,Pa,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 7 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,include/aircombat/jack.hpp#constexpr double hold=47270.;,540 KIAS 对应的动压，超过后被气流推回
 B707-320B,flap,full_deflection,50,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B707-320B.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B707-320B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B707-320B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B707-320B,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B707-320B,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B707-320B,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B707-320B,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B707-320B,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 B707-320B,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B707-320B,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B707-320B,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -52,11 +52,16 @@ B707-320B,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 
 B707-320B,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B707-320B,slat,full_deflection,30,deg,unsourced,,data/high-lift.json#types.B707-320B.nose.deg,缝翼
 B707-320B,wing,nose_to_tip_leading,30.7,m,published,波音 D6-58322 第 12 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/707.pdf,,图上没有标注，按全长 46.61 m 的比例量取，前缘直线延长到翼尖，误差约 0.15 m
+B707-320B,spoiler,count,,,missing,,data/spoilers.json,每侧片数。程序按 4 片，estimate
+B707-320B,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 40 度，estimate
+B707-320B,spoiler,brake_angle,,deg,missing,,data/spoilers.json,没有一手资料，程序取 60 度，依据 Captain Sim 707 手册的手柄行程
+B707-320B,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 60 度，同上
+B707-320B,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 B737-800,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B737-800.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B737-800,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B737-800,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B737-800,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B737-800,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B737-800,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B737-800,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B737-800,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 B737-800,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B737-800,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B737-800,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -65,11 +70,16 @@ B737-800,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常�
 B737-800,slat,full_deflection,30,deg,unsourced,,data/high-lift.json#types.B737-800.nose.deg,缝翼
 B737-800,fin,root_thickness_ratio,0.1205,1,unsourced,,"data/shells/B737-800.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 B737-800,wing,nose_to_tip_leading,23.88,m,published,波音 D6-58325-6 第 39 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,带小翼构型，原图注明近似
+B737-800,spoiler,count,6,1,published,Boeing 737NG FCOM 9.20（boeing-fcom-ftcm-qrh-2010，archive.org）：每侧 4 片飞行扰流板、2 片地面扰流板,data/spoilers.json,每侧片数
+B737-800,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 38 度，estimate: 手册只写与副翼成比例
+B737-800,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 25 度，estimate: 手柄飞行卡位，角度未查到
+B737-800,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 60 度，estimate
+B737-800,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 B747-400,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B747-400.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B747-400,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B747-400,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B747-400,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B747-400,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B747-400,aileron,up,25,deg,published,NASA CR-114494 第 1.3-7 页,data/ailerons.json#types.B747-400.segments.1.deg.0,外段，内段上下各 20 度
+B747-400,aileron,down,15,deg,published,NASA CR-114494 第 1.3-7 页,data/ailerons.json#types.B747-400.segments.1.deg.1,外段，内段上下各 20 度
+B747-400,aileron,travel_rate,45,deg/s,published,NASA CR-114494 第 1.3-7 页,data/ailerons.json#types.B747-400.segments.1.rate_deg_s.1,外段下偏，上偏 55
 B747-400,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B747-400,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B747-400,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -77,11 +87,16 @@ B747-400,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 B747-400,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B747-400,slat,full_deflection,68,deg,published,NASA CR-4746（Rudolph，1996）第 2 章：三开缝，导流片 23°、主襟翼 32°、后襟翼 52°，按弦长加权 36°。变弯度克鲁格 68°。弦长比和后退量为估计,data/high-lift.json#types.B747-400.nose.deg,克鲁格襟翼
 B747-400,wing,nose_to_tip_leading,46.51,m,published,波音 D6-58326-1 Rev F 2.2 节，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf,,
+B747-400,spoiler,count,6,1,published,Boeing 747-400 FCOM 9.20.10、13.20：每侧 6 片，最内侧一片不参与横滚,data/spoilers.json,每侧片数
+B747-400,spoiler,roll_angle,45,deg,published,NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：1 至 4 片 45 度，5 片 20 度,data/spoilers.json#types.B747-400.panels.2.roll,横滚最大角，各片见该文件
+B747-400,spoiler,brake_angle,45,deg,published,Boeing 747-400 FCOM 9.20.10、13.20：内侧 2 片半程，中间 2 片全程,data/spoilers.json#types.B747-400.panels.2.brake,减速最大角，各片见该文件
+B747-400,spoiler,ground_angle,45,deg,published,NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：45 度，内侧两片按同角度估计,data/spoilers.json#types.B747-400.panels.0.ground,接地最大角，各片见该文件
+B747-400,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 A320-214,flap,full_deflection,40,deg,published,NASA CR-4746（Rudolph，1996）第 2 章：单开缝 40°，缝翼 27°，弦长比翼根 10.6%、翼尖 28.5%，按面积取 17%。后退量取图 3.22 归一化所用的 15.5%,data/fleet.json#full_flap_deg; data/high-lift.json#types.A320-214.flap.deg,
 A320-214,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A320-214,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A320-214,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A320-214,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A320-214,aileron,up,25,deg,published,A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P1,data/ailerons.json#types.A320-214.segments.0.deg.0,
+A320-214,aileron,down,25,deg,published,A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P1,data/ailerons.json#types.A320-214.segments.0.deg.1,
+A320-214,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A320-214,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A320-214,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A320-214,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -89,26 +104,34 @@ A320-214,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 A320-214,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A320-214,slat,full_deflection,27,deg,published,NASA CR-4746（Rudolph，1996）第 2 章：单开缝 40°，缝翼 27°，弦长比翼根 10.6%、翼尖 28.5%，按面积取 17%。后退量取图 3.22 归一化所用的 15.5%,data/high-lift.json#types.A320-214.nose.deg,缝翼
 A320-214,wing,nose_to_tip_leading,20.58,m,published,空客 A320 AC 图 2-2-0-991-004，https://mediaassets.airbus.com/pm_38_916_916266-iujedqawwy.pdf,,翼尖小翼后端 22.40 m 减小翼长 1.82 m
+A320-214,spoiler,count,5,1,published,A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P1：每侧 5 片,data/spoilers.json,每侧片数
+A320-214,spoiler,roll_angle,35,deg,published,A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P5：2 至 5 片，最大 35 度,data/spoilers.json#types.A320-214.panels.1.roll,横滚最大角，各片见该文件
+A320-214,spoiler,brake_angle,40,deg,published,A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P9：3、4 片 40 度，2 片 20 度,data/spoilers.json#types.A320-214.panels.2.brake,减速最大角，各片见该文件
+A320-214,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 50 度，estimate: 1 至 5 片全放，角度手册未写，按 A340 第 2 至 6 片 50 度
+A320-214,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 A340-313,flap,full_deflection,32,deg,published,NASA CR-4746（Rudolph，1996）第 2 章：单开缝 32°，缝翼内段 20.6°、外段 24°，弦长比 12% 至 23.5%。后退量同 A320,data/fleet.json#full_flap_deg; data/high-lift.json#types.A340-313.flap.deg,
 A340-313,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A340-313,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A340-313,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A340-313,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A340-313,aileron,up,25,deg,published,A340 FCOM 卷 1 1.27.10 P5,data/ailerons.json#types.A340-313.segments.1.deg.0,
+A340-313,aileron,down,25,deg,published,A340 FCOM 卷 1 1.27.10 P5,data/ailerons.json#types.A340-313.segments.1.deg.1,
+A340-313,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A340-313,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A340-313,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A340-313,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
 A340-313,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 A340-313,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A340-313,slat,full_deflection,23,deg,published,NASA CR-4746（Rudolph，1996）第 2 章：单开缝 32°，缝翼内段 20.6°、外段 24°，弦长比 12% 至 23.5%。后退量同 A320,data/high-lift.json#types.A340-313.nose.deg,缝翼
-A340-313,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-A340-313,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 A340-313,fin,root_thickness_ratio,0.0936,1,unsourced,,"data/shells/A340-313.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 A340-313,wing,nose_to_tip_leading,39.1,m,published,空客 A340-200/-300 AC 图 2-2-0-991-007，https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,
+A340-313,spoiler,count,6,1,published,A340 FCOM 卷 1 1.27.10 P5：每侧 6 片,data/spoilers.json,每侧片数
+A340-313,spoiler,roll_angle,35,deg,published,A340 FCOM 卷 1 1.27.10 P9：2 至 6 片，最大 35 度,data/spoilers.json#types.A340-313.panels.1.roll,横滚最大角，各片见该文件
+A340-313,spoiler,brake_angle,,deg,missing,,data/spoilers.json,手册图示 1 至 6 片参与，没有写角度，程序取 30 度
+A340-313,spoiler,ground_angle,50,deg,published,A340 FCOM 卷 1 1.27.10 P11：1 片 35 度，2 至 6 片 50 度,data/spoilers.json#types.A340-313.panels.1.ground,接地最大角，各片见该文件
+A340-313,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 C-130H,flap,full_deflection,36,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.C-130H.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 C-130H,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-C-130H,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-C-130H,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-C-130H,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+C-130H,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+C-130H,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+C-130H,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 C-130H,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 C-130H,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 C-130H,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -118,9 +141,9 @@ C-130H,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有�
 C-130H,wing,nose_to_tip_leading,,m,missing,,,
 F-100D,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-100D.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-100D,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-100D,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-100D,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-100D,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-100D,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-100D,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-100D,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-100D,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-100D,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-100D,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -132,9 +155,9 @@ F-100D,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS
 F-100D,wing,nose_to_tip_leading,,m,missing,,,
 F-104G,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-104G.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-104G,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-104G,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-104G,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-104G,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-104G,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-104G,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-104G,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-104G,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-104G,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-104G,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -146,9 +169,9 @@ F-104G,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS
 F-104G,wing,nose_to_tip_leading,,m,missing,,,
 F-105D,flap,full_deflection,34.5,deg,published,T.O. 1F-105D-1：局部翼展富勒襟翼 34.5°，约 275 节自动收起、260 节以下再放。前缘襟翼偏角未核到,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-105D.flap.deg,
 F-105D,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-105D,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-105D,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-105D,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-105D,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-105D,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-105D,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-105D,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-105D,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-105D,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -158,11 +181,11 @@ F-105D,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.F-105D.n
 F-105D,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 F-105D,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-105D,wing,nose_to_tip_leading,,m,missing,,,
+F-105D,spoiler,count,5,1,published,T.O. 1F-105D-1：每侧 5 段,data/spoilers.json,每侧片数
+F-105D,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 60 度，estimate
+F-105D,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
 F-111F,flap,full_deflection,37.5,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-111F.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-111F,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-111F,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-111F,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-111F,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 F-111F,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-111F,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-111F,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -172,11 +195,16 @@ F-111F,slat,full_deflection,45,deg,unsourced,,data/high-lift.json#types.F-111F.n
 F-111F,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 F-111F,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-111F,wing,nose_to_tip_leading,,m,missing,,,
+F-111F,spoiler,count,2,1,published,airvectors.net F-111,data/spoilers.json,每侧片数
+F-111F,spoiler,roll_angle,45,deg,published,MIT 16.885 课程报告 6.3.10.4 第 72 页：45 度,data/spoilers.json#types.F-111F.panels.0.roll,横滚最大角，各片见该文件
+F-111F,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 45 度，estimate: 接地后全放
+F-111F,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
+F-111F,stabilator,differential,,deg,missing,,data/spoilers.json,没有资料，程序取每侧 8 度。estimate: 资料只写满杆时用四分之一差动行程，按 ±8 度
 F-15C,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-15C.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-15C,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-15C,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-15C,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-15C,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-15C,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-15C,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-15C,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-15C,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-15C,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-15C,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -187,9 +215,9 @@ F-15C,airbrake,deflection,45.0,deg,unsourced,,native/rig.gd#sweep:float=action.e
 F-15C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-16C,flap,full_deflection,20,deg,published,T.O. 1F-16A-1：襟副翼最大下偏 20°，240 节以下全放、370 节收完，前缘襟翼自动，25° 未核到,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-16C.flap.deg,
 F-16C,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-16C,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-16C,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-16C,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-16C,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-16C,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-16C,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-16C,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-16C,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-16C,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -201,9 +229,6 @@ F-16C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,
 F-16C,wing,nose_to_tip_leading,,m,missing,,,
 F-14B,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-14B.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-14B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-14B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-14B,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-14B,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 F-14B,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-14B,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-14B,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -213,11 +238,16 @@ F-14B,slat,full_deflection,17,deg,published,NAVAIR 01-F14AAP-1：单开缝，每
 F-14B,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 F-14B,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-14B,wing,nose_to_tip_leading,,m,missing,,,
+F-14B,spoiler,count,4,1,published,F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-103：每侧 4 片,data/spoilers.json,每侧片数
+F-14B,spoiler,roll_angle,55,deg,published,F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-104：55 度,data/spoilers.json#types.F-14B.panels.0.roll,横滚最大角，各片见该文件
+F-14B,spoiler,ground_angle,55,deg,published,F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-108：地面刹车 55 度,data/spoilers.json#types.F-14B.panels.0.ground,接地最大角，各片见该文件
+F-14B,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
+F-14B,stabilator,differential,7,deg,published,F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-103 图 260：差动平尾 ±7 度,data/spoilers.json#types.F-14B.tail_roll_deg,每侧
 F-4E,flap,full_deflection,30,deg,published,T.O. 1F-4E-1：带缝翼的机型，约 230 节由空速开关收起，后缘襟翼放下 30°，每侧两段缝翼。缝翼偏角为估计,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-4E.flap.deg,
 F-4E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-4E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-4E,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-4E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-4E,aileron,up,1,deg,published,T.O. 1F-4E-1 第 1-20 页,data/ailerons.json#types.F-4E.segments.0.deg.0,
+F-4E,aileron,down,30,deg,published,T.O. 1F-4E-1 第 1-20 页,data/ailerons.json#types.F-4E.segments.0.deg.1,
+F-4E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-4E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-4E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-4E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -227,11 +257,14 @@ F-4E,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.F-4E.nose.
 F-4E,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 F-4E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 F-4E,wing,nose_to_tip_leading,,m,missing,,,
+F-4E,spoiler,count,2,1,published,T.O. 1F-4E-1 第 1-20 页：每侧 2 片,data/spoilers.json,每侧片数
+F-4E,spoiler,roll_angle,45,deg,published,T.O. 1F-4E-1 第 1-20 页：45 度,data/spoilers.json#types.F-4E.panels.0.roll,横滚最大角，各片见该文件
+F-4E,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
 F-5A,flap,full_deflection,20,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-5A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-5A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-5A,aileron,up,35,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_up=linkage,沿用同系列 F-5E 数据
-F-5A,aileron,down,25,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,src/sections.cpp#aileron_down=linkage,沿用同系列 F-5E 数据
-F-5A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-5A,aileron,up,35,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-5A.segments.0.deg.0,沿用同系列 F-5E 数据
+F-5A,aileron,down,25,deg,fitted,DCS F-5E-3 手册第 48 页，https://www.digitalcombatsimulator.com/upload/iblock/528/DCS%20F-5%D0%95-3%20Flight%20Manual_ENG.pdf,data/ailerons.json#types.F-5A.segments.0.deg.1,沿用同系列 F-5E 数据
+F-5A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-5A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-5A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-5A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -244,9 +277,9 @@ F-5A,fin,root_thickness_ratio,0.0432,1,unsourced,,"data/shells/F-5A.json#""fin""
 F-5A,wing,nose_to_tip_leading,,m,missing,,,
 A-7E,flap,full_deflection,40,deg,published,T.O. 1A-7D-1：单开缝襟翼 0 至 40°，全翼展前缘襟翼两位置。前缘偏角的扫描文字不清，按 35° 估计,data/fleet.json#full_flap_deg; data/high-lift.json#types.A-7E.flap.deg,
 A-7E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A-7E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A-7E,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A-7E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A-7E,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-7E,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-7E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A-7E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-7E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-7E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -256,11 +289,14 @@ A-7E,slat,full_deflection,35,deg,unsourced,,data/high-lift.json#types.A-7E.nose.
 A-7E,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 A-7E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 A-7E,wing,nose_to_tip_leading,,m,missing,,,
+A-7E,spoiler,count,1,1,published,navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：每侧 1 块，下方另有导流板,data/spoilers.json,每侧片数
+A-7E,spoiler,roll_angle,60,deg,published,navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：60 度,data/spoilers.json#types.A-7E.panels.0.roll,横滚最大角，各片见该文件
+A-7E,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
 A-4E,flap,full_deflection,50,deg,published,NAVAIR 01-40AVC-1：开裂襟翼 50°，前缘气动力自动缝翼，缝翼偏角为估计,data/fleet.json#full_flap_deg; data/high-lift.json#types.A-4E.flap.deg,
 A-4E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A-4E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A-4E,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A-4E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A-4E,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-4E,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-4E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A-4E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-4E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-4E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -272,9 +308,9 @@ A-4E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,i
 A-4E,wing,nose_to_tip_leading,,m,missing,,,
 A-10A,flap,full_deflection,20,deg,published,T.O. 1A-10A-1：着陆襟翼 20°，185 至 210 节自动收起，内侧机翼自动缝翼。后退量为估计,data/fleet.json#full_flap_deg; data/high-lift.json#types.A-10A.flap.deg,
 A-10A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A-10A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A-10A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A-10A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A-10A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-10A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A-10A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A-10A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-10A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A-10A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -286,9 +322,9 @@ A-10A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,
 A-10A,wing,nose_to_tip_leading,,m,missing,,,
 B-36J,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B-36J.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B-36J,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B-36J,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B-36J,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B-36J,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B-36J,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B-36J,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B-36J,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 B-36J,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-36J,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-36J,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -298,9 +334,9 @@ B-36J,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有�
 B-36J,wing,nose_to_tip_leading,,m,missing,,,
 B-47E,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B-47E.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B-47E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B-47E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B-47E,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B-47E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B-47E,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B-47E,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B-47E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 B-47E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-47E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-47E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -310,9 +346,6 @@ B-47E,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有�
 B-47E,wing,nose_to_tip_leading,,m,missing,,,
 B-52H,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B-52H.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B-52H,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B-52H,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B-52H,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B-52H,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 B-52H,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-52H,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-52H,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -321,11 +354,13 @@ B-52H,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,s
 B-52H,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有前缘增升装置
 B-52H,fin,root_thickness_ratio,0.0785,1,unsourced,,"data/shells/B-52H.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 B-52H,wing,nose_to_tip_leading,,m,missing,,,
+B-52H,spoiler,count,7,1,published,弗吉尼亚理工 B-52 课程资料 B52S05.pdf：每侧 7 片，无副翼,data/spoilers.json,每侧片数
+B-52H,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 56 度，fitted: 沿用模型外形的 56 度
+B-52H,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 56 度，同上
+B-52H,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 56 度，同上
+B-52H,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 B-1B,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B-1B.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B-1B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B-1B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B-1B,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B-1B,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 B-1B,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-1B,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B-1B,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -333,25 +368,34 @@ B-1B,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 B-1B,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B-1B,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.B-1B.nose.deg,缝翼
 B-1B,wing,nose_to_tip_leading,,m,missing,,,
+B-1B,spoiler,count,4,1,published,airwar.ru bomber/b1b：每侧 4 段，无副翼,data/spoilers.json,每侧片数
+B-1B,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 45 度，estimate
+B-1B,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 45 度，estimate
+B-1B,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 45 度，estimate
+B-1B,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
+B-1B,stabilator,differential,,deg,missing,,data/spoilers.json,没有资料，程序取每侧 10 度。airwar.ru bomber/b1b：横滚时平尾 ±20 度，与俯仰合用行程。按两侧差动 ±10 度估计
 U-2S,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.U-2S.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 U-2S,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-U-2S,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-U-2S,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-U-2S,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+U-2S,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+U-2S,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+U-2S,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 U-2S,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 U-2S,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 U-2S,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
 U-2S,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 U-2S,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 U-2S,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有前缘增升装置
-U-2S,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
-U-2S,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 U-2S,wing,nose_to_tip_leading,,m,missing,,,
+U-2S,spoiler,count,,,missing,,data/spoilers.json,每侧片数。程序按 2 片，estimate: 只有论坛说法，内侧减升、外侧辅助横滚
+U-2S,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 45 度，estimate
+U-2S,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 45 度，estimate
+U-2S,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 45 度，estimate
+U-2S,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 SR-71A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,没有襟翼，这里是内侧升降副翼的行程
 SR-71A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
-SR-71A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-SR-71A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-SR-71A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+SR-71A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+SR-71A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+SR-71A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 SR-71A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 SR-71A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 SR-71A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -363,9 +407,9 @@ SR-71A,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/ai
 SR-71A,wing,nose_to_tip_leading,,m,missing,,,
 F-117A,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,没有襟翼，这里是内侧升降副翼的行程
 F-117A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
-F-117A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-117A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-117A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-117A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-117A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-117A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-117A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-117A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-117A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -377,9 +421,9 @@ F-117A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS
 F-117A,wing,nose_to_tip_leading,,m,missing,,,
 MiG-21bis,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-21bis.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-21bis,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-21bis,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-21bis,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-21bis,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-21bis,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-21bis,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-21bis,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-21bis,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-21bis,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-21bis,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -391,9 +435,9 @@ MiG-21bis,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 K
 MiG-21bis,wing,nose_to_tip_leading,,m,missing,,,
 Su-15TM,flap,full_deflection,45,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst ，结构资料 https://wofmd.com/2018/08/02/suxoj-su-15/,data/fleet.json#full_flap_deg; data/high-lift.json#types.Su-15TM.flap.deg,
 Su-15TM,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Su-15TM,aileron,up,18.5,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst,src/sections.cpp#aileron_up=linkage,
-Su-15TM,aileron,down,18.5,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst,src/sections.cpp#aileron_down=linkage,
-Su-15TM,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Su-15TM,aileron,up,18.5,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst,data/ailerons.json#types.Su-15TM.segments.0.deg.0,
+Su-15TM,aileron,down,18.5,deg,published,《苏-15》专著着陆试验注记，https://ru.djvu.online/file/2CJHCaQXwyfst,data/ailerons.json#types.Su-15TM.segments.0.deg.1,
+Su-15TM,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Su-15TM,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-15TM,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-15TM,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -404,9 +448,9 @@ Su-15TM,airbrake,deflection,50.0,deg,unsourced,,native/rig.gd#sweep:float=action
 Su-15TM,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-27S,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Su-27S.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Su-27S,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Su-27S,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Su-27S,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Su-27S,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Su-27S,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-27S,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-27S,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Su-27S,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-27S,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-27S,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -418,9 +462,6 @@ Su-27S,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS
 Su-27S,wing,nose_to_tip_leading,,m,missing,,,
 MiG-23MLD,flap,full_deflection,50,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-23MLD.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-23MLD,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-23MLD,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-23MLD,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-23MLD,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 MiG-23MLD,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-23MLD,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-23MLD,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -430,11 +471,15 @@ MiG-23MLD,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.MiG-2
 MiG-23MLD,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 MiG-23MLD,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-23MLD,wing,nose_to_tip_leading,,m,missing,,,
+MiG-23MLD,spoiler,count,2,1,published,airwar.ru fighter/mig23mld：每侧 2 段，无副翼,data/spoilers.json,每侧片数
+MiG-23MLD,spoiler,roll_angle,45,deg,published,airwar.ru fighter/mig23mld：45 度,data/spoilers.json#types.MiG-23MLD.panels.0.roll,横滚最大角，各片见该文件
+MiG-23MLD,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
+MiG-23MLD,stabilator,differential,,deg,missing,,data/spoilers.json,没有资料，程序取每侧 10 度。estimate: 按 ±10 度
 MiG-25PD,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-25PD.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-25PD,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-25PD,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-25PD,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-25PD,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-25PD,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-25PD,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-25PD,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-25PD,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-25PD,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-25PD,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -446,9 +491,9 @@ MiG-25PD,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KI
 MiG-25PD,wing,nose_to_tip_leading,,m,missing,,,
 MiG-31B,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-31B.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-31B,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-31B,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-31B,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-31B,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-31B,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-31B,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-31B,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-31B,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-31B,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-31B,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -460,9 +505,6 @@ MiG-31B,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIA
 MiG-31B,wing,nose_to_tip_leading,,m,missing,,,
 MiG-27K,flap,full_deflection,50,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-27K.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-27K,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-27K,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-27K,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-27K,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 MiG-27K,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-27K,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-27K,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -472,11 +514,15 @@ MiG-27K,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.MiG-27K
 MiG-27K,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 MiG-27K,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 MiG-27K,wing,nose_to_tip_leading,,m,missing,,,
+MiG-27K,spoiler,count,,,missing,,data/spoilers.json,每侧片数。程序按 2 片，estimate: 同一机翼，按 MiG-23MLD。airwar.ru fighter/mig23mld：每侧 2 段，无副翼
+MiG-27K,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 45 度，estimate: 同一机翼，按 MiG-23MLD。airwar.ru fighter/mig23mld：45 度
+MiG-27K,spoiler,blow_back_pressure,47270,Pa,shared,借用米格-29 减速板的 540 KIAS,src/spoilers.cpp#hold_fighter=47270.,45 度能顶住的动压，再高就被气流压下
+MiG-27K,stabilator,differential,,deg,missing,,data/spoilers.json,没有资料，程序取每侧 10 度。estimate: 同一机翼，按 MiG-23MLD。按 ±10 度
 MiG-35S,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-35S.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-35S,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-35S,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-35S,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-35S,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-35S,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-35S,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-35S,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-35S,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-35S,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-35S,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -488,9 +534,9 @@ MiG-35S,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIA
 MiG-35S,wing,nose_to_tip_leading,,m,missing,,,
 Tu-144D,flap,full_deflection,39,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,没有襟翼，这里是内侧升降副翼的行程
 Tu-144D,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
-Tu-144D,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Tu-144D,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Tu-144D,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Tu-144D,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-144D,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-144D,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Tu-144D,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-144D,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-144D,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -500,9 +546,9 @@ Tu-144D,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有
 Tu-144D,wing,nose_to_tip_leading,,m,missing,,,
 Tu-95MS,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Tu-95MS.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Tu-95MS,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Tu-95MS,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Tu-95MS,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Tu-95MS,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Tu-95MS,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-95MS,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-95MS,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Tu-95MS,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-95MS,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-95MS,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -512,9 +558,9 @@ Tu-95MS,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有
 Tu-95MS,wing,nose_to_tip_leading,,m,missing,,,
 Tu-22K,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Tu-22K.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Tu-22K,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Tu-22K,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Tu-22K,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Tu-22K,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Tu-22K,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-22K,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Tu-22K,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Tu-22K,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-22K,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-22K,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -524,9 +570,6 @@ Tu-22K,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有�
 Tu-22K,wing,nose_to_tip_leading,,m,missing,,,
 Tu-22M3,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Tu-22M3.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Tu-22M3,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Tu-22M3,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Tu-22M3,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Tu-22M3,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
 Tu-22M3,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-22M3,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-22M3,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -534,11 +577,17 @@ Tu-22M3,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.
 Tu-22M3,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Tu-22M3,slat,full_deflection,30,deg,unsourced,,data/high-lift.json#types.Tu-22M3.nose.deg,缝翼
 Tu-22M3,wing,nose_to_tip_leading,,m,missing,,,
+Tu-22M3,spoiler,count,3,1,published,airwar.ru bomber/tu22m3：每侧 3 段，无副翼,data/spoilers.json,每侧片数
+Tu-22M3,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 45 度，estimate
+Tu-22M3,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 45 度，estimate
+Tu-22M3,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 45 度，estimate
+Tu-22M3,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
+Tu-22M3,stabilator,differential,,deg,missing,,data/spoilers.json,没有资料，程序取每侧 8 度。estimate: 按 ±8 度
 Mirage-2000C,flap,full_deflection,32,deg,shared,tools/fleet.py 默认值，战斗机 32，大型机 39,data/fleet.json#full_flap_deg,没有襟翼，这里是内侧升降副翼的行程
 Mirage-2000C,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.flap,
-Mirage-2000C,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Mirage-2000C,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Mirage-2000C,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Mirage-2000C,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Mirage-2000C,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Mirage-2000C,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Mirage-2000C,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Mirage-2000C,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Mirage-2000C,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -550,9 +599,9 @@ Mirage-2000C,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 54
 Mirage-2000C,wing,nose_to_tip_leading,,m,missing,,,
 F-CK-1A,flap,full_deflection,22,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-CK-1A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-CK-1A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-CK-1A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-CK-1A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-CK-1A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-CK-1A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-CK-1A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-CK-1A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-CK-1A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-CK-1A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-CK-1A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -565,9 +614,9 @@ F-CK-1A,fin,root_thickness_ratio,0.0551,1,unsourced,,"data/shells/F-CK-1A.json#"
 F-CK-1A,wing,nose_to_tip_leading,,m,missing,,,
 J-7G,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.J-7G.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 J-7G,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-J-7G,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-J-7G,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-J-7G,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+J-7G,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-7G,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-7G,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 J-7G,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-7G,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-7G,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -580,9 +629,9 @@ J-7G,fin,root_thickness_ratio,0.0574,1,unsourced,,"data/shells/J-7G.json#""fin""
 J-7G,wing,nose_to_tip_leading,,m,missing,,,
 J-8I,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.J-8I.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 J-8I,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-J-8I,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-J-8I,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-J-8I,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+J-8I,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-8I,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-8I,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 J-8I,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-8I,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-8I,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -595,9 +644,9 @@ J-8I,fin,root_thickness_ratio,0.0653,1,unsourced,,"data/shells/J-8I.json#""fin""
 J-8I,wing,nose_to_tip_leading,,m,missing,,,
 J-8II-PC,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.J-8II-PC.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 J-8II-PC,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-J-8II-PC,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-J-8II-PC,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-J-8II-PC,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+J-8II-PC,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-8II-PC,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-8II-PC,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 J-8II-PC,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-8II-PC,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-8II-PC,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -609,9 +658,9 @@ J-8II-PC,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KI
 J-8II-PC,wing,nose_to_tip_leading,,m,missing,,,
 J-10A,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.J-10A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 J-10A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-J-10A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-J-10A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-J-10A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+J-10A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-10A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-10A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 J-10A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-10A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-10A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -624,9 +673,9 @@ J-10A,fin,root_thickness_ratio,0.0712,1,unsourced,,"data/shells/J-10A.json#""fin
 J-10A,wing,nose_to_tip_leading,,m,missing,,,
 J-12,flap,full_deflection,30,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.J-12.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 J-12,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-J-12,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-J-12,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-J-12,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+J-12,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-12,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+J-12,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 J-12,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-12,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 J-12,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -639,9 +688,9 @@ J-12,fin,root_thickness_ratio,0.0548,1,unsourced,,"data/shells/J-12.json#""fin""
 J-12,wing,nose_to_tip_leading,,m,missing,,,
 Q-5A,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Q-5A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Q-5A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Q-5A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Q-5A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Q-5A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Q-5A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Q-5A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Q-5A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Q-5A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Q-5A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Q-5A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -653,9 +702,9 @@ Q-5A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,i
 Q-5A,wing,nose_to_tip_leading,,m,missing,,,
 JH-7A,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.JH-7A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 JH-7A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-JH-7A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-JH-7A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-JH-7A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+JH-7A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+JH-7A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+JH-7A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 JH-7A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 JH-7A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 JH-7A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -665,11 +714,12 @@ JH-7A,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.JH-7A.nos
 JH-7A,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 JH-7A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 JH-7A,wing,nose_to_tip_leading,,m,missing,,,
+JH-7A,spoiler,count,,,missing,,,airwar.ru 和查到的中文资料没有写清横滚操纵面
 H-5,flap,full_deflection,50,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.H-5.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 H-5,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-H-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-H-5,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-H-5,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+H-5,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-5,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-5,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 H-5,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-5,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-5,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -679,9 +729,9 @@ H-5,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有前�
 H-5,wing,nose_to_tip_leading,,m,missing,,,
 H-6K,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.H-6K.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 H-6K,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-H-6K,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-H-6K,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-H-6K,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+H-6K,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-6K,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-6K,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 H-6K,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-6K,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-6K,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -691,9 +741,9 @@ H-6K,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有前
 H-6K,wing,nose_to_tip_leading,,m,missing,,,
 H-6N,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.H-6N.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 H-6N,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-H-6N,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-H-6N,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-H-6N,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+H-6N,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-6N,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+H-6N,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 H-6N,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-6N,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 H-6N,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -704,9 +754,9 @@ H-6N,fin,root_thickness_ratio,0.1058,1,unsourced,,"data/shells/H-6N.json#""fin""
 H-6N,wing,nose_to_tip_leading,,m,missing,,,
 SH-5,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.SH-5.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 SH-5,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-SH-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-SH-5,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-SH-5,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+SH-5,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+SH-5,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+SH-5,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 SH-5,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 SH-5,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 SH-5,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -714,11 +764,12 @@ SH-5,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417
 SH-5,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 SH-5,slat,full_deflection,0,deg,unsourced,,src/high_lift.cpp#drooped(),没有前缘增升装置
 SH-5,wing,nose_to_tip_leading,,m,missing,,,
+SH-5,spoiler,count,,,missing,,,没有查到扰流板资料
 A380-841,flap,full_deflection,33,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.A380-841.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 A380-841,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-A380-841,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-A380-841,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-A380-841,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+A380-841,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A380-841,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+A380-841,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 A380-841,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A380-841,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 A380-841,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -726,11 +777,16 @@ A380-841,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 A380-841,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 A380-841,slat,full_deflection,23,deg,unsourced,,data/high-lift.json#types.A380-841.nose.deg,缝翼
 A380-841,wing,nose_to_tip_leading,46.97,m,published,空客 A380 AC 图 2-2-0-991-001，https://mediaassets.airbus.com/pm_38_947_947448-2ahmdopq8d.pdf,,
+A380-841,spoiler,count,8,1,published,ICAS 2006 论文 048：每侧 8 片，外侧 6 片参与横滚,data/spoilers.json,每侧片数
+A380-841,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 35 度，estimate: 按 A340
+A380-841,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 40 度，estimate: 全部作减速，角度按 A320
+A380-841,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 50 度，estimate: 按 A340
+A380-841,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 B737-200,flap,full_deflection,40,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B737-200.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 B737-200,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-B737-200,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-B737-200,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-B737-200,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+B737-200,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B737-200,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+B737-200,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 B737-200,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B737-200,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 B737-200,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -738,11 +794,16 @@ B737-200,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0
 B737-200,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 B737-200,slat,full_deflection,30,deg,unsourced,,data/high-lift.json#types.B737-200.nose.deg,缝翼
 B737-200,wing,nose_to_tip_leading,17.88,m,published,波音 D6-58325-6 第 29 页，https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737.pdf,,原图注明近似
+B737-200,spoiler,count,5,1,published,Boeing 737-400 FCOM 9.20（同一合集）。-200 未查到，按同系列估计：飞行 2、3、6、7，地面 0、1、4、5、8、9,data/spoilers.json,每侧片数
+B737-200,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 40 度，estimate
+B737-200,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 40 度，estimate
+B737-200,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 60 度，estimate
+B737-200,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 F-2A,flap,full_deflection,20,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.F-2A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 F-2A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-F-2A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-F-2A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-F-2A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+F-2A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-2A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+F-2A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 F-2A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-2A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 F-2A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -754,9 +815,9 @@ F-2A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,i
 F-2A,wing,nose_to_tip_leading,,m,missing,,,
 Su-17M4,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Su-17M4.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Su-17M4,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Su-17M4,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Su-17M4,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Su-17M4,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Su-17M4,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-17M4,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-17M4,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Su-17M4,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-17M4,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-17M4,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -766,11 +827,12 @@ Su-17M4,slat,full_deflection,12,deg,unsourced,,data/high-lift.json#types.Su-17M4
 Su-17M4,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 Su-17M4,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-17M4,wing,nose_to_tip_leading,,m,missing,,,
+Su-17M4,spoiler,count,,,missing,,,没有查到扰流板资料
 Su-22M4,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Su-22M4.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Su-22M4,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Su-22M4,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Su-22M4,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Su-22M4,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Su-22M4,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-22M4,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Su-22M4,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Su-22M4,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-22M4,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Su-22M4,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -780,11 +842,12 @@ Su-22M4,slat,full_deflection,12,deg,unsourced,,data/high-lift.json#types.Su-22M4
 Su-22M4,airbrake,deflection,,deg,missing,,,外形没有减速板，程序仍计入减速阻力
 Su-22M4,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 Su-22M4,wing,nose_to_tip_leading,,m,missing,,,
+Su-22M4,spoiler,count,,,missing,,,没有查到扰流板资料
 MiG-29M,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-29M.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 MiG-29M,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-MiG-29M,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-MiG-29M,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-MiG-29M,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+MiG-29M,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-29M,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+MiG-29M,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 MiG-29M,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-29M,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 MiG-29M,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -796,9 +859,9 @@ MiG-29M,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIA
 MiG-29M,wing,nose_to_tip_leading,,m,missing,,,
 FA-18A,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.FA-18A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 FA-18A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-FA-18A,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-FA-18A,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-FA-18A,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+FA-18A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+FA-18A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+FA-18A,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 FA-18A,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 FA-18A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 FA-18A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -810,39 +873,45 @@ FA-18A,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS
 FA-18A,wing,nose_to_tip_leading,,m,missing,,,
 Trident-1E,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Trident-1E.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Trident-1E,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Trident-1E,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Trident-1E,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Trident-1E,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Trident-1E,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Trident-1E,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Trident-1E,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Trident-1E,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Trident-1E,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Trident-1E,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
 Trident-1E,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 Trident-1E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Trident-1E,slat,full_deflection,25,deg,unsourced,,data/high-lift.json#types.Trident-1E.nose.deg,缝翼
-Trident-1E,airbrake,deflection,35.8672,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Trident-1E,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 Trident-1E,fin,root_thickness_ratio,0.2172,1,unsourced,,"data/shells/Trident-1E.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Trident-1E,wing,nose_to_tip_leading,,m,missing,,,
+Trident-1E,spoiler,count,,,missing,,data/spoilers.json,每侧片数。程序按 4 片，模型外形 tools/modeler/trident.ts：每侧 4 片
+Trident-1E,spoiler,roll_angle,,deg,missing,,data/spoilers.json,横滚最大角没有资料，程序取 36 度，fitted: 模型外形的 0.626 弧度
+Trident-1E,spoiler,brake_angle,,deg,missing,,data/spoilers.json,减速最大角没有资料，程序取 36 度，同上
+Trident-1E,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 36 度，同上
+Trident-1E,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 Tu-154,flap,full_deflection,45,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Tu-154.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Tu-154,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Tu-154,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Tu-154,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Tu-154,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Tu-154,aileron,up,20,deg,published,萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页,data/ailerons.json#types.Tu-154.segments.0.deg.0,
+Tu-154,aileron,down,20,deg,published,萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页,data/ailerons.json#types.Tu-154.segments.0.deg.1,
+Tu-154,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Tu-154,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-154,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Tu-154,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
 Tu-154,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 Tu-154,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Tu-154,slat,full_deflection,22,deg,unsourced,,data/high-lift.json#types.Tu-154.nose.deg,缝翼
-Tu-154,airbrake,deflection,43.8313,deg,unsourced,,native/rig.gd#sweep:float=action.extension,
-Tu-154,airbrake,hold_pressure,16600,Pa,shared,借用 737 的 320 KIAS,include/aircombat/jack.hpp#16600.,超过后被气流推回
 Tu-154,fin,root_thickness_ratio,0.1684,1,unsourced,,"data/shells/Tu-154.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Tu-154,wing,nose_to_tip_leading,,m,missing,,,
+Tu-154,spoiler,count,4,1,published,萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：副翼扰流板 1 片、中扰流板 2 片、内扰流板 1 片,data/spoilers.json,每侧片数
+Tu-154,spoiler,roll_angle,45,deg,published,萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：45 度,data/spoilers.json#types.Tu-154.panels.3.roll,横滚最大角，各片见该文件
+Tu-154,spoiler,brake_angle,45,deg,published,萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：中扰流板 0 至 45 度,data/spoilers.json#types.Tu-154.panels.1.brake,减速最大角，各片见该文件
+Tu-154,spoiler,ground_angle,,deg,missing,,data/spoilers.json,接地最大角没有资料，程序取 45 度，estimate: 内扰流板角度按 45 度
+Tu-154,spoiler,blow_back_pressure,13700,Pa,shared,NASA CR-114494 第 9.3-5 页的 747,src/spoilers.cpp#hold_large=13700.,45 度能顶住的动压，再高就被气流压下
 Lightning-F6,flap,full_deflection,28,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.Lightning-F6.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 Lightning-F6,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-Lightning-F6,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Lightning-F6,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Lightning-F6,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Lightning-F6,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Lightning-F6,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Lightning-F6,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Lightning-F6,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Lightning-F6,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 Lightning-F6,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -854,9 +923,9 @@ Lightning-F6,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 54
 Lightning-F6,fin,root_thickness_ratio,0.0510,1,unsourced,,"data/shells/Lightning-F6.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Lightning-F6,wing,nose_to_tip_leading,,m,missing,,,
 Mirage-2000-5,flap,full_deflection,25.0,deg,unsourced,,data/fleet.json#full_flap_deg,幻影没有襟翼，这里是内侧升降副翼的行程
-Mirage-2000-5,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-Mirage-2000-5,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-Mirage-2000-5,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+Mirage-2000-5,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Mirage-2000-5,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+Mirage-2000-5,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 Mirage-2000-5,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 Mirage-2000-5,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
 Mirage-2000-5,slat,full_deflection,17.5,deg,unsourced,,data/high-lift.json#types.Mirage-2000-5.nose.deg,缝翼
@@ -864,9 +933,9 @@ Mirage-2000-5,airbrake,deflection,45.3783,deg,unsourced,,native/rig.gd#sweep:flo
 Mirage-2000-5,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
 An-22,flap,full_deflection,35,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.An-22.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
 An-22,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
-An-22,aileron,up,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_up=linkage,
-An-22,aileron,down,22.4026,deg,shared,src/sections.cpp 全机队常数 0.391 rad,src/sections.cpp#aileron_down=linkage,
-An-22,aileron,travel_rate,105.4242,deg/s,shared,src/sections.cpp 全机队常数,"src/sections.cpp#1.84,std::max(.069,aileron_inertia)",无载时的上限
+An-22,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+An-22,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
+An-22,aileron,travel_rate,105.4242,deg/s,shared,include/aircombat/ailerons.hpp 全机队常数,"include/aircombat/ailerons.hpp#rate_up=1.84,rate_down=1.84",无载时的上限
 An-22,stabilator,trailing_edge_up,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 An-22,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机队常数 0.406 rad,src/sections.cpp#elevator_stop=.406,
 An-22,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
@@ -909,12 +978,12 @@ Mirage-2000-5,elevon,inner_roll_share,0.282,1,unsourced,,src/sections.cpp#delta_
 Mirage-2000-5,elevon,outer_roll_share,0.826,1,unsourced,,src/sections.cpp#delta_inner_roll=.282,
 Mirage-2000-5,fin,root_thickness_ratio,0.0340,1,unsourced,,"data/shells/Mirage-2000-5.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Mirage-2000-5,wing,nose_to_tip_leading,,m,missing,,,
-F-15C,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#differential=flagon,
+F-15C,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#double differential=raised.tail_roll,
 F-15C,fin,root_thickness_ratio,0.0724,1,unsourced,,"data/shells/F-15C.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 F-15C,wing,nose_to_tip_leading,,m,missing,,,
-MiG-29A,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#differential=flagon,
+MiG-29A,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#double differential=raised.tail_roll,
 MiG-29A,fin,root_thickness_ratio,0.0475,1,unsourced,,"data/shells/MiG-29A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 MiG-29A,wing,nose_to_tip_leading,,m,missing,,,
-Su-15TM,stabilator,differential,9.0527,deg,unsourced,,src/sections.cpp#differential=flagon,
+Su-15TM,stabilator,differential,9.0527,deg,unsourced,,src/sections.cpp#double differential=raised.tail_roll,
 Su-15TM,fin,root_thickness_ratio,0.0641,1,unsourced,,"data/shells/Su-15TM.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Su-15TM,wing,nose_to_tip_leading,,m,missing,,,

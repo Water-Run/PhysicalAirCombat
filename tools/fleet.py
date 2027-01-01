@@ -321,6 +321,7 @@ def generate(original,power):
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
     service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
     devices=json.loads((DATA/"high-lift.json").read_text(encoding="utf8"))["types"]
+    spoilers=json.loads((DATA/"spoilers.json").read_text(encoding="utf8"))["types"]
     # Written by tests/high_lift.cpp from the strip solution, for the editors.
     polar=json.loads((DATA/"high-lift-polar.json").read_text(encoding="utf8"))
     for name,a in original.items():
@@ -330,6 +331,15 @@ def generate(original,power):
         if devices[name]["flap"]:a["full_flap_deg"]=devices[name]["flap"]["deg"]
         if name in service:a["service"]=service[name]
         a["plan"]=stations[name] if name in stations else planform(a)
+        leaves=spoilers.get(name,{})
+        if name in stations and not leaves.get("aileron",True):
+            # The modeler hangs these panels from the ribs.
+            first=leaves["panels"][0]
+            assert all(leaf["chord"]==first["chord"] and leaf["roll"]==first["roll"] for leaf in leaves["panels"])
+            strip={"front":first["chord"][0],"rear":first["chord"][1],"limit_deg":float(first["roll"]),
+                   "panels":[leaf["span"] for leaf in leaves["panels"]]}
+            a["plan"]={key:value for k,v in a["plan"].items()
+                       for key,value in ((("spoiler",strip),(k,v)) if k=="ribs" else ((k,v),))}
         wing=a["plan"]
         ribs=wing["ribs"]
         assert 0<wing["division"]<len(ribs)-1 and len(ribs)<=10 and len(a["lift"])<=32

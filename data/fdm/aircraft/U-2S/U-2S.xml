@@ -353,10 +353,6 @@
               <property>ac/gear-out</property>
             </product>
             <product>
-              <value>0.079</value>
-              <property>fcs/speedbrake-cmd-norm</property>
-            </product>
-            <product>
               <value>0.39</value>
               <property>aero/beta-rad</property>
               <property>aero/beta-rad</property>
@@ -530,10 +526,6 @@
               <property>aero/ci2vel</property>
               <property>velocities/q-aero-rad_sec</property>
               <property>ac/pitch-damp</property>
-            </product>
-            <product>
-              <value>-0.012</value>
-              <property>fcs/speedbrake-cmd-norm</property>
             </product>
             <property>ac/pitch-bias</property>
             <product>

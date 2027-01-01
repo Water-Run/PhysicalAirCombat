@@ -201,7 +201,7 @@ def mass_stations(name, a):
     return positions
 
 
-def airframe(name, a, legs=None, tanks=None):
+def airframe(name, a, legs=None, tanks=None, wing_brakes=False):
     tanks = tanks or fuel_tanks.layout(name,a)
     root = ET.Element("fdm_config", name=name, version="2.0", release="ALPHA")
     header = child(root, "fileheader")
@@ -324,7 +324,7 @@ def airframe(name, a, legs=None, tanks=None):
         ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
         ("airframe", add(mul(.023, "ac/gear-out"),
-                         mul(.079, BRAKE), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
+                         *([] if wing_brakes else [mul(.079, BRAKE)]), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
         ("separation", lookup(AOA,[(-180,.21),(-100,1.42),(-60,.96),(-30,.24),(-15,.032),
                                    (0,0),(12,.006),(19,.03),(26,.136),(38,.46),(60,1.05),
                                    (90,1.38),(130,.87),(180,.21)])),
@@ -338,7 +338,7 @@ def airframe(name, a, legs=None, tanks=None):
         mul(-.012,RUDDER,"ac/fin-eff"), mul("ac/roll-bias","ac/clean-CL"),"ac/roll-increment")))
     terms["PITCH"].append(("longitudinal",add(
         lookup(AOA, a["pitch_moment"]), mul(-a["pitch_power"],ELEVATOR,"ac/tail-eff",lookup(AOA,TAIL_STALL)),
-        mul(-11.8,c2v,Q,"ac/pitch-damp"), mul(-.012,BRAKE), "ac/pitch-bias",
+        mul(-11.8,c2v,Q,"ac/pitch-damp"), *([] if wing_brakes else [mul(-.012,BRAKE)]), "ac/pitch-bias",
         mul(lookup(MACH,[(0,0),(.8,0),(1.08,-.00092),(1.6,-.00052),(2.6,-.00033)]),aoa_abs))))
     terms["YAW"].append(("directional", add(
         mul("ac/fin-eff",add(mul(.164,BETA),mul(-a["yaw_power"],RUDDER),mul(-.31,b2v,R))),
@@ -364,6 +364,88 @@ def planform_area(ribs, inner, outer):
         return a[2]-a[1]+(b[2]-b[1]-a[2]+a[1])*(x-a[0])/(b[0]-a[0])
     cuts = sorted({inner, outer, *(r[0] for r in ribs if inner < r[0] < outer)})
     return sum((b-a)*(chord(a)+chord(b))*.5 for a, b in zip(cuts, cuts[1:]))
+
+
+def spoiler_table():
+    return json.loads((DATA/"spoilers.json").read_text("utf-8"))["types"]
+
+
+SPOILER_CELLS = ("count", "span", "chord", "roll", "brake", "ground", "circuit", "mix", "onset")
+
+
+def spoilers(profiles, table):
+    """Panels on the upper surface of the wing, angles in radians and spans in metres."""
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated from data/spoilers.json by tools/aircraft.py.",
+           "constexpr SpoilerFit spoiler_sets[] = {"]
+    for name, row in table.items():
+        a = profiles[name]
+        wing = a["plan"]
+        ribs, basis, leaves = wing["ribs"], row["basis"], row["panels"]
+        needed = SPOILER_CELLS+(("sweep",) if "sweep_deg" in row else ())+(("tail",) if "tail_roll_deg" in row else ())
+        assert all(basis.get(cell) for cell in needed), name+" has a figure without a source"
+        assert 0 < len(leaves) <= 8 and row["mix"] in ("sum", "roll_first") and 0. <= row["onset"] < row["full"] <= 1.
+        assert row.get("aileron", True) or any(leaf["roll"] for leaf in leaves), name+" has no roll surface"
+        text, previous = [], ribs[0][0]
+        for leaf in leaves:
+            (start, end), (front, rear) = leaf["span"], leaf["chord"]
+            assert previous <= start < end <= ribs[-1][0] and .3 < front < rear < 1., name+" panels overlap"
+            # A raised panel must not cut the leading part of the flap.
+            assert rear <= wing["hinge"]+1.e-9, name+" panel reaches over the hinge line"
+            angles = [leaf[use] for use in ("roll", "brake", "ground")]
+            assert all(0. <= angle < 90. for angle in angles) and max(angles) > 0. and leaf["circuit"] in (0, 1, 2, 3)
+            previous = end
+            text.append("{"+", ".join(map(val, (start, end, front, rear, *map(math.radians, angles))))+", "+str(leaf["circuit"])+"}")
+        fade = (0., 0.)
+        if "sweep_deg" in row:
+            # Share of the travel of the wing, which the program steers by.
+            fade = [(angle-a["wing_sweep"])/a["sweep_delta"] for angle in row["sweep_deg"]]
+            fade = (max(0., fade[0]), fade[1])
+            assert 0. <= fade[0] < fade[1] <= 1.05, name
+        numbers = [row["onset"], row["full"], math.radians(row.get("rate_deg_s", math.degrees(1.84))), *fade,
+                   math.radians(row.get("tail_roll_deg", 0.))]
+        out.append('    {"'+name+'", {'+str(len(leaves))+", {{"+", ".join(text)+"}}, "+str(row["mix"] == "roll_first").lower()+", "+
+                   str(row.get("aileron", True)).lower()+", "+", ".join(map(val, numbers))+"}},")
+    out.append("};")
+    return ROOT/"src/aircraft/spoilers.inc", "\n".join(out)+"\n"
+
+
+def ailerons(profiles, flaps):
+    """Roll surfaces on the trailing edge, angles in radians, spans in metres and speeds in m/s."""
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated from data/ailerons.json by tools/aircraft.py.",
+           "constexpr AileronFit aileron_sets[] = {"]
+    knot = 1852./3600.
+    for name, row in json.loads((DATA/"ailerons.json").read_text("utf-8"))["types"].items():
+        wing, half = profiles[name]["plan"], profiles[name]["span_m"]*.5
+        ribs, parts, flap = wing["ribs"], row["segments"], flaps[name]["flap"] or {}
+        cells = {name for part in parts for name in part}
+        needed = {"rate" if cell == "rate_deg_s" else cell for cell in cells} | {
+            {"hold_kpa": "hold"}.get(cell, cell) for cell in ("gearing", "gear_stop", "hold_kpa") if cell in row}
+        assert all(row["basis"].get(cell) for cell in needed), name+" has a figure without a source"
+        assert 0 < len(parts) <= 3 and (len(parts) == 1 or all("span" in part for part in parts)), name
+        text, previous = [], ribs[0][0]
+        for part in parts:
+            start, end = part.get("span", (0., 0.))
+            if end:
+                assert previous <= start < end <= ribs[-1][0] and .5 < part["hinge"] < .95, name+" roll surfaces overlap"
+                # The flaps end inboard of a roll surface or leave a gap for it.
+                if "to" in flap and start < flap["to"]*half:
+                    assert flap["gap"][0]*half <= start+.02 and end <= flap["gap"][1]*half+.02, name+" flap and aileron overlap"
+                previous = end
+            lock = part.get("lock", {})
+            speeds = [lock.get("up_kt", 0.), lock.get("down_kt", 0.), *lock.get("free_kt", (0., 0.))]
+            assert speeds[2] <= speeds[0] and speeds[3] <= speeds[1] and lock.get("seconds", 1.) > 0.
+            numbers = [start, end, part.get("hinge", wing["hinge"]), *map(math.radians, part.get("deg", (0., 0.))),
+                       *map(math.radians, part.get("rate_deg_s", (math.degrees(1.84),)*2)), *(v*knot for v in speeds)]
+            text.append("{"+", ".join(map(val, numbers))+", "+str(lock.get("clean_only", False)).lower()+", "+val(lock.get("seconds", 1.))+"}")
+        curve = row.get("gearing", [])
+        assert len(curve) <= 3 and curve == sorted(curve) and (not curve or curve[-1][1] == 1. and curve[-1][0] <= 1.), name
+        out.append('    {"'+name+'", {'+str(len(parts))+", {{"+", ".join(text)+"}}, {{"+
+                   ", ".join("{"+val(a)+", "+val(b)+"}" for a, b in curve)+"}}, "+str(len(curve))+", "+
+                   val(row.get("gear_stop", 1.))+", "+val(row.get("hold_kpa", 0.)*1000.)+"}},")
+    out.append("};")
+    return ROOT/"src/aircraft/ailerons.inc", "\n".join(out)+"\n"
 
 
 def high_lift(profiles):
@@ -622,6 +704,7 @@ def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
+    panels=spoiler_table()
     cabin_volume.install(DATA,profiles)
     validate_service(profiles)
     installed=json.loads((DATA/"installations.json").read_text("utf-8"))
@@ -703,7 +786,9 @@ def generate():
             definition=engine(name,spec)
         yield MODEL / "engine" / (name + ".xml"), xml(definition)
     for name, spec in profiles.items():
-        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name), tanks[name]))
+        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(
+            name, spec, supports.get(name), tanks[name],
+            any(leaf["brake"] for leaf in panels.get(name, {}).get("panels", ()))))
 
     weights = json.loads((DATA/"design-weights.json").read_text("utf8"))["aircraft"]
     cabins = json.loads((DATA/"cabin-pressure.json").read_text("utf8"))["aircraft"]
@@ -774,27 +859,21 @@ def generate():
             else:
                 assert x==0. or wing["ribs"][0][0]<=x<split
             plan+=", "+val(x)
-        if "flap_gap_m" in wing:
+        bare=not panels.get(name,{}).get("aileron",True)
+        gap="flap_gap_m" in wing
+        if gap:
             assert "slat_start_m" in wing
-            plan+=(", "+val(0.))*(len(stops)-1-last)
             inside,outside=wing["flap_gap_m"]
             assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
-            plan+=", "+val(inside)+", "+val(outside)
-        if "spoiler" in wing:
-            strip=wing["spoiler"]
-            assert "flap_gap_m" in wing and 0.<strip["front"]<strip["rear"]<wing["hinge"]
-            panels=strip["panels"]
-            assert 0<len(panels)<=8 and 0.<strip["limit_deg"]<90.
-            previous=wing["ribs"][0][0]
-            for start,end in panels:
-                assert previous<=start<end<=wing["ribs"][-1][0]
-                previous=end
-            angles=map(val,(strip["front"],strip["rear"],math.radians(strip["limit_deg"])))
-            plan+=", {"+", ".join(angles)+", "+str(len(panels))+", "+rows(panels)+"}"
+        if gap or bare:
+            # Optional fields keep their defaults up to the last one in use.
+            plan+=(", "+val(0.))*(len(stops)-1-last)
+            plan+=", "+", ".join(map(val,wing.get("flap_gap_m",(0.,0.))))
+        if bare:plan+=", true"
         if "reinforced_bay" in wing:
             x,z,half,blend=wing["reinforced_bay"]
-            if "spoiler" not in wing:plan+=", {}"
-            assert half>0 and blend>0 and x-half>wing["ribs"][wing["division"]][0]
+            if not bare:plan+=", false"
+            assert gap and half>0 and blend>0 and x-half>wing["ribs"][wing["division"]][0]
             assert x+half<wing["ribs"][-1][0]
             for side in (-1,1):
                 assert any(abs(side*x-leg["pivot"][0])<.001 and abs(z-leg["pivot"][2])<.001
@@ -802,9 +881,9 @@ def generate():
             plan+=", {"+", ".join(map(val,(x,z,half,blend)))+"}"
         if "double_slot" in wing:
             slot=wing["double_slot"]
-            assert "flap_gap_m" in wing and wing["hinge"]<slot["split"]<1.
+            assert gap and wing["hinge"]<slot["split"]<1.
             assert 0.<slot["vane_ratio"]<1. and 0.<slot["vane_track"]<slot["main_track"]<1.
-            if "spoiler" not in wing and "reinforced_bay" not in wing:plan+=", {}"
+            if not bare and "reinforced_bay" not in wing:plan+=", false"
             if "reinforced_bay" not in wing:plan+=", {}"
             plan+=", {"+", ".join(val(slot[k]) for k in ("split","vane_ratio","vane_track","main_track"))+"}"
         fit=[a.get("service",{}).get("hours",0)]
@@ -859,6 +938,8 @@ def generate():
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
 
     yield high_lift(profiles)
+    yield spoilers(profiles, panels)
+    yield ailerons(profiles, json.loads((DATA/"high-lift.json").read_text("utf-8"))["types"])
 
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Generated by tools/aircraft.py."]
     for name, a in profiles.items():

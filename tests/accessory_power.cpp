@@ -347,7 +347,9 @@ void local_hydraulics(){
             Actuators command;command.roll=.9;
             rig->aerodynamics(f,sys,{},command,{},0.);
         }
-        return std::abs(rig->wing_state(0).aileron.angle);
+        // The outboard one is locked at this speed with the flaps up.
+        check(std::abs(rig->wing_state(0).aileron.angle)<1.e-6,"outboard aileron is not locked");
+        return std::abs(rig->aileron(0,0).angle);
     };
     const double high=deflection(one,40000.),low=deflection(one,1500.),lost=deflection(two,1500.);
     std::cout<<"A340 line cut "<<1.e6*full.hydraulic_opening_m2[0]<<" mm2 P="<<one.hydraulic[0]
@@ -405,6 +407,9 @@ void tail_engine_and_lines(){
                     demand+=.079*std::abs(wing.aileron.rate)+.124*std::abs(wing.elevator.rate)+
                             .0345*std::abs(wing.rudder.rate)+.127*std::abs(wing.flap.rate)+
                             .046*std::abs(wing.slat.rate);
+                    const auto& bank=frame.spoilers();
+                    for(int p=0;p<bank.count();++p)
+                        demand+=bank.litres_per_rad(p)*std::abs(wing.spoiler[p].rate)/hydraulic_scale(frame.spec());
                     result.loss[i]+=s.hydraulics.leak_l_s[i]*fixed_dt;
                     if(k>=4*hz)result.joules+=s.hydraulics.actuator_w[i]*fixed_dt;
                     near(inventory[i]-s.hydraulics.inventory_l[i],result.loss[i],1.e-8,

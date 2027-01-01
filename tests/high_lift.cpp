@@ -94,7 +94,15 @@ void fleet(){
         // One station carries either a flap or an aileron.
         for(int k=0;k<400;++k){
             const double x=std::lerp(a.plan.ribs[0].span,a.plan.ribs[a.plan.count-1].span,(k+.5)/400.);
-            require(a.elevons() || !(a.plan.flap_at(x) && a.plan.movable_tip(x)),name+" flap and aileron overlap");
+            const auto& set=body.ailerons();
+            const int surface=set.at(x);
+            if(a.elevons() || surface<0)continue;
+            // Types with measured ailerons hold them against the lifting flap,
+            // a few centimetres of reading allowed. The others meet at the seam.
+            const auto& flap=wing.data().flap;
+            const bool lifts=wing.flapped() && x>flap.inner && x<flap.outer && !(x>=flap.gap_inner-.03 && x<flap.gap_outer+.03);
+            const auto* fit=ailerons(a.id);
+            require(fit && fit->segment[surface].outer>0.?!lifts:!a.plan.flap_at(x),name+" flap and aileron overlap");
         }
         if(!wing.flapped()){require(std::abs(wing.total(8.,1.,0.)-wing.total(8.,0.,0.))<1.e-12,name+" has no flap");continue;}
         ++flapped;

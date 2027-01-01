@@ -302,7 +302,8 @@ void Structure::fit_hydraulics(){
     const auto& tail=parts_[Tail];
     const double root=plan.ribs[0].span,seam=plan.ribs[plan.division].span;
     const double tip=plan.ribs[plan.count-1].span;
-    const double end=std::lerp(plan.aileron_from(),plan.aileron_end_m>seam?std::min(tip,plan.aileron_end_m):tip,.58);
+    const auto& roll=ailerons_.data();
+    const double end=roll.count?std::lerp(roll.segment[roll.count-1].inner,roll.segment[roll.count-1].outer,.58):std::lerp(seam,tip,.58);
     // Constant design flow velocity, matching the installed pump scaling.
     const double bore=.0052*std::sqrt(hydraulic_scale(spec_));
     for(int side=0;side<2;++side){

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
 #include <aircombat/high_lift.hpp>
+#include <aircombat/spoilers.hpp>
 #include "aircraft/eagle.inc"
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/systems.hpp>
@@ -1118,7 +1119,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.flaps = approach(a.flaps,unit(in.flaps)*permitted_flaps(spec_,f.cas_mps),actuation/4.2);
     const double utility=gear_pressure();
     brake_flow_=0.;
-    if(spec_.plan.spoiler.count){
+    if(spoilers(spec_.id).brakes()){
         // Wing panels. The lever only sets the demand, the hinge solver in
         // the wing section moves each panel against its own air load.
         a.speed_brake=unit(in.speed_brake);

@@ -1144,8 +1144,8 @@
     "box_height_m": 3.61,
     "flap_lift": {
       "clean": 1.48,
-      "peak": 2.643,
-      "gain": 0.877
+      "peak": 2.621,
+      "gain": 0.854
     },
     "plan": {
       "division": 4,
@@ -1811,8 +1811,8 @@
     "box_height_m": 5.15,
     "flap_lift": {
       "clean": 1.54,
-      "peak": 2.875,
-      "gain": 0.804
+      "peak": 2.845,
+      "gain": 0.777
     },
     "plan": {
       "division": 4,
@@ -17341,8 +17341,8 @@
     "box_height_m": 5.86,
     "flap_lift": {
       "clean": 1.55,
-      "peak": 2.928,
-      "gain": 1.06
+      "peak": 2.845,
+      "gain": 0.937
     },
     "plan": {
       "division": 4,

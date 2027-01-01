@@ -787,7 +787,10 @@ func _select_part(part:int,child:=-1)->void:
             if p.id=="Mirage-2000-5":
                 surface_names[0]="内侧升降副翼"
                 surface_names[1]="外侧升降副翼"
-            values.append([surface_names[channel],"%+.1f°"%rad_to_deg(wing[channel])])
+            var roll:Array=p.get("ailerons",[[],[]])[side] if channel==1 else []
+            if roll.is_empty():values.append([surface_names[channel],"%+.1f°"%rad_to_deg(wing[channel])])
+            for k in range(0,roll.size(),3):
+                values.append(["内侧副翼" if k==0 else "外侧副翼" if k+3==roll.size() else "中段副翼","%+.1f°"%rad_to_deg(roll[k+2])])
             if detail<7 and p.get("loads",[]).size()>side:
                 values.append(["蒙皮损失","%.1f %%"%(100.*data.get("lostSkin",0.))])
                 values.append(["单侧升力","%+.2f kN"%(p.loads[side][1]*.001)])

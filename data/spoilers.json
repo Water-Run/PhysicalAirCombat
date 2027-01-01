@@ -1,0 +1,436 @@
+{
+  "about": {
+    "meaning": "机翼上表面的扰流板，由内向外排列，左右对称。受力、铰链、碰撞外形、画面角度和遥测都读这一份。",
+    "units": "span 为离对称面的米数，chord 为当地弦长的份额，角度为度，rate_deg_s 为度每秒",
+    "circuit": {
+      "0": "左侧液压",
+      "1": "右侧液压",
+      "2": "两侧取高，含双腔助力器",
+      "3": "独立电动液压"
+    },
+    "mix": {
+      "sum": "上升侧为减速角加横滚角，下降侧为减速角减横滚角",
+      "roll_first": "减速角先让出行程，保证两侧之差等于横滚指令"
+    },
+    "stick": "onset 为开始抬起的横杆份额，full 为到最大横滚角的份额",
+    "ground": "轮载后手柄放到底时的角度",
+    "basis": "每格的出处。estimate 开头的没有找到资料，fitted 开头的由模型外形拟合",
+    "without": "C-130H、An-22、Tu-95MS、H-6K、H-6N、H-5、Tu-22K、B-36J、B-47E 的资料没有提到扰流板。JH-7A、SH-5、Su-17M4、Su-22M4 没有查到可用资料，缺口登记在 data/traits/surfaces.csv"
+  },
+  "types": {
+    "B737-800": {
+      "mix": "sum", "onset": 0.115, "full": 1.0,
+      "panels": [
+        {"span": [2.5, 4.5], "chord": [0.6, 0.74], "roll": 0, "brake": 0, "ground": 60, "circuit": 0},
+        {"span": [5.98, 7.235], "chord": [0.6, 0.74], "roll": 38, "brake": 25, "ground": 38, "circuit": 0},
+        {"span": [7.285, 8.54], "chord": [0.6, 0.74], "roll": 38, "brake": 25, "ground": 38, "circuit": 1},
+        {"span": [8.59, 9.845], "chord": [0.6, 0.74], "roll": 38, "brake": 25, "ground": 38, "circuit": 0},
+        {"span": [9.895, 11.15], "chord": [0.6, 0.74], "roll": 38, "brake": 25, "ground": 38, "circuit": 1},
+        {"span": [11.2, 12.38], "chord": [0.6, 0.74], "roll": 0, "brake": 0, "ground": 52, "circuit": 0}
+      ],
+      "basis": {
+        "count": "Boeing 737NG FCOM 9.20（boeing-fcom-ftcm-qrh-2010，archive.org）：每侧 4 片飞行扰流板、2 片地面扰流板",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate: 后缘贴襟翼前缘，弦长 14%",
+        "roll": "estimate: 手册只写与副翼成比例",
+        "brake": "estimate: 手柄飞行卡位，角度未查到",
+        "ground": "estimate",
+        "circuit": "737 MAX FCOM 系统页的 A/B 系统分组：2、4、9、11 与地面片归 A，3、5、8、10 归 B",
+        "mix": "Boeing 737NG FCOM 9.20（boeing-fcom-ftcm-qrh-2010，archive.org）：飞行扰流板同时作减速板和横滚",
+        "onset": "Boeing 737NG FCOM 9.20（boeing-fcom-ftcm-qrh-2010，archive.org）：驾驶盘约 10 度开始。满盘角按 87.5 度折算，为估计"
+      }
+    },
+    "B737-200": {
+      "mix": "sum", "onset": 0.115, "full": 1.0,
+      "panels": [
+        {"span": [2.02, 4.35], "chord": [0.647, 0.741], "roll": 0, "brake": 0, "ground": 60, "circuit": 0},
+        {"span": [5.32, 6.54], "chord": [0.596, 0.741], "roll": 40, "brake": 40, "ground": 40, "circuit": 1},
+        {"span": [6.54, 7.79], "chord": [0.596, 0.741], "roll": 40, "brake": 40, "ground": 40, "circuit": 0},
+        {"span": [7.79, 9.06], "chord": [0.596, 0.741], "roll": 0, "brake": 0, "ground": 60, "circuit": 0}
+      ],
+      "basis": {
+        "count": "俯视图每侧内侧 1 片、外侧 3 片。外侧内边两片参与横滚按 737-400 估计",
+        "span": "波音 D6-58325-6（2023 年 11 月 E 版）第 2-11 页俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "estimate",
+        "brake": "estimate",
+        "ground": "estimate",
+        "circuit": "Boeing 737-400 FCOM 9.20（同一合集）。-200 未查到，按同系列估计：地面片归 A。飞行片内外分组为估计",
+        "mix": "Boeing 737-400 FCOM 9.20（同一合集）。-200 未查到，按同系列估计",
+        "onset": "estimate: 沿用 737NG"
+      }
+    },
+    "B747-400": {
+      "mix": "sum", "onset": 0.114, "full": 0.85,
+      "panels": [
+        {"span": [6.37, 7.8], "chord": [0.619, 0.741], "roll": 0, "brake": 22.5, "ground": 45, "circuit": 1},
+        {"span": [7.8, 9.37], "chord": [0.619, 0.741], "roll": 20, "brake": 22.5, "ground": 45, "circuit": 1},
+        {"span": [14.26, 15.59], "chord": [0.521, 0.741], "roll": 45, "brake": 45, "ground": 45, "circuit": 1},
+        {"span": [15.59, 17.04], "chord": [0.521, 0.741], "roll": 45, "brake": 45, "ground": 45, "circuit": 0},
+        {"span": [17.04, 18.77], "chord": [0.521, 0.741], "roll": 45, "brake": 0, "ground": 45, "circuit": 0},
+        {"span": [18.77, 20.46], "chord": [0.521, 0.741], "roll": 45, "brake": 0, "ground": 45, "circuit": 1}
+      ],
+      "basis": {
+        "count": "Boeing 747-400 FCOM 9.20.10、13.20：每侧 6 片，最内侧一片不参与横滚",
+        "span": "波音 D6-58326 第 2.2 节 747-100B/-200/-300 俯视图（2023 年版 PDF 第 28 页）量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：1 至 4 片 45 度，5 片 20 度",
+        "brake": "Boeing 747-400 FCOM 9.20.10、13.20：内侧 2 片半程，中间 2 片全程",
+        "ground": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型）：45 度，内侧两片按同角度估计",
+        "circuit": "Boeing 747-400 FCOM 9.20.10、13.20：2 系统供 2、3、10、11，3 系统供 1、4、9、12，4 系统供 5、6、7、8。程序只有两套回路，2 系统记左侧，3 和 4 记右侧",
+        "mix": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型） 9.3 节：上升侧相加，下降侧相减",
+        "onset": "NASA CR-114494（Boeing D6-30643 卷 II，747-100 飞行模型） 9.2-7：盘 10 度开始，75 度到 45 度。满盘 88 度"
+      }
+    },
+    "B707-320B": {
+      "mix": "sum", "onset": 0.114, "full": 0.85,
+      "panels": [
+        {"span": [4.33, 5.76], "chord": [0.658, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
+        {"span": [5.76, 7.24], "chord": [0.658, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 0},
+        {"span": [11.62, 13.19], "chord": [0.591, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 1},
+        {"span": [13.19, 14.69], "chord": [0.591, 0.741], "roll": 40, "brake": 60, "ground": 60, "circuit": 1}
+      ],
+      "basis": {
+        "count": "estimate",
+        "span": "波音 D6-58322 第 2.2 节俯视图（2023 年版 PDF 第 16 页）量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "estimate",
+        "brake": "Captain Sim 707 手册（非一手资料）：手柄 0 至 60 度",
+        "ground": "同上",
+        "circuit": "同上：外侧归 utility，内侧归 auxiliary",
+        "mix": "estimate: 同为波音混合器",
+        "onset": "estimate: 沿用 747"
+      }
+    },
+    "A320-214": {
+      "mix": "roll_first", "onset": 0.0, "full": 1.0,
+      "panels": [
+        {"span": [4.93, 6.33], "chord": [0.588, 0.741], "roll": 0, "brake": 0, "ground": 50, "circuit": 0},
+        {"span": [6.94, 8.61], "chord": [0.536, 0.741], "roll": 35, "brake": 20, "ground": 50, "circuit": 1},
+        {"span": [8.61, 10.27], "chord": [0.536, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [10.27, 11.8], "chord": [0.536, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [11.8, 13.29], "chord": [0.536, 0.741], "roll": 35, "brake": 0, "ground": 50, "circuit": 0}
+      ],
+      "basis": {
+        "count": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P1：每侧 5 片",
+        "span": "空客 A320 Aircraft Characteristics（2017-05-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P5：2 至 5 片，最大 35 度",
+        "brake": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P9：3、4 片 40 度，2 片 20 度",
+        "ground": "estimate: 1 至 5 片全放，角度手册未写，按 A340 第 2 至 6 片 50 度",
+        "circuit": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20：1 绿、2 黄、3 蓝、4 黄、5 绿。绿记左侧回路，黄记右侧，蓝记两侧取高",
+        "mix": "A319/A320/A321 FCOM 2023-05-02 DSC-27-10-20 P10：横滚优先",
+        "onset": "estimate: 指令律按滚转率给定，无死区"
+      }
+    },
+    "A340-313": {
+      "mix": "roll_first", "onset": 0.0, "full": 1.0,
+      "panels": [
+        {"span": [5.43, 8.17], "chord": [0.66, 0.78], "roll": 0, "brake": 25, "ground": 35, "circuit": 2},
+        {"span": [9.38, 11.58], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
+        {"span": [11.58, 13.64], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 0},
+        {"span": [13.64, 15.68], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 1},
+        {"span": [15.68, 17.71], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 2},
+        {"span": [17.71, 19.68], "chord": [0.657, 0.78], "roll": 35, "brake": 30, "ground": 50, "circuit": 1}
+      ],
+      "basis": {
+        "count": "A340 FCOM 卷 1 1.27.10 P5：每侧 6 片",
+        "span": "空客 A340-200/-300 Aircraft Characteristics（2013-04-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "A340 FCOM 卷 1 1.27.10 P9：2 至 6 片，最大 35 度",
+        "brake": "A340 FCOM 卷 1 1.27.10 P11：1 片 25 度，2 至 6 片 30 度",
+        "ground": "A340 FCOM 卷 1 1.27.10 P11：1 片 35 度，2 至 6 片 50 度",
+        "circuit": "A340 FCOM 卷 1 1.27.10：1 绿、2 蓝、3 蓝、4 黄、5 绿、6 黄。绿由三台发动机供压，记两侧取高，蓝记左侧，黄记右侧",
+        "mix": "A340 FCOM 卷 1 1.27.10 P12：横滚优先",
+        "onset": "estimate: 无死区"
+      }
+    },
+    "A380-841": {
+      "mix": "roll_first", "onset": 0.0, "full": 1.0,
+      "panels": [
+        {"span": [6.9, 9.25], "chord": [0.646, 0.741], "roll": 0, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [9.25, 11.54], "chord": [0.646, 0.741], "roll": 0, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [11.54, 13.32], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [13.32, 15.3], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1},
+        {"span": [15.3, 17.2], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [17.2, 19.75], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 2},
+        {"span": [19.75, 22.07], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 0},
+        {"span": [22.07, 25.0], "chord": [0.666, 0.741], "roll": 35, "brake": 40, "ground": 50, "circuit": 1}
+      ],
+      "basis": {
+        "count": "ICAS 2006 论文 048：每侧 8 片，外侧 6 片参与横滚",
+        "span": "空客 A380 Aircraft Characteristics（2012-11-01）第 2-2-0 节俯视图量取，误差约 0.1 米",
+        "chord": "同一俯视图的弦长。图上后缘在襟翼上方，模型的襟翼从铰链线开始，所以整片前移到铰链线之前",
+        "roll": "estimate: 按 A340",
+        "brake": "estimate: 全部作减速，角度按 A320",
+        "ground": "estimate: 按 A340",
+        "circuit": "同一论文：5、6 片带自备电动泵，记两侧取高。其余分组为估计",
+        "mix": "estimate: 按 A340",
+        "onset": "estimate: 无死区"
+      }
+    },
+    "B-52H": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "aileron": false,
+      "panels": [
+        {"span": [8.64, 10.29], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [10.322, 12.083], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [12.126, 13.886], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [13.927, 15.819], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [16.041, 17.791], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [17.84, 19.69], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2},
+        {"span": [19.74, 21.646], "chord": [0.542, 0.694], "roll": 56, "brake": 56, "ground": 56, "circuit": 2}
+      ],
+      "basis": {
+        "count": "弗吉尼亚理工 B-52 课程资料 B52S05.pdf：每侧 7 片，无副翼",
+        "span": "模型外形，照片对照见 docs/model-verification.md",
+        "chord": "同上",
+        "roll": "fitted: 沿用模型外形的 56 度",
+        "brake": "同上",
+        "ground": "同上",
+        "circuit": "estimate: 分组未查到，两侧取高",
+        "mix": "estimate: 两侧相加减",
+        "onset": "estimate: 无死区"
+      }
+    },
+    "Tu-154": {
+      "mix": "sum", "onset": 0.075, "full": 1.0,
+      "panels": [
+        {"span": [2.452, 4.713], "chord": [0.533, 0.687], "roll": 0, "brake": 0, "ground": 45, "circuit": 0},
+        {"span": [6.935, 9.241], "chord": [0.533, 0.687], "roll": 0, "brake": 45, "ground": 45, "circuit": 0},
+        {"span": [9.327, 11.462], "chord": [0.533, 0.687], "roll": 0, "brake": 45, "ground": 45, "circuit": 0},
+        {"span": [11.515, 13.982], "chord": [0.533, 0.687], "roll": 45, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：副翼扰流板 1 片、中扰流板 2 片、内扰流板 1 片",
+        "span": "模型外形 tools/modeler/tupolev.ts",
+        "chord": "同上",
+        "roll": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：45 度",
+        "brake": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：中扰流板 0 至 45 度",
+        "ground": "estimate: 内扰流板角度按 45 度",
+        "circuit": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：内、中扰流板只接 1 系统。副翼扰流板三腔助力器分接三套系统，记两侧取高",
+        "mix": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：各片用途分开",
+        "onset": "萨马拉大学 1984 年教材《Система управления самолёта Ту-154》第 29 至 36 页：副翼上偏超过 1.5 度后随动，副翼 20 度"
+      }
+    },
+    "Trident-1E": {
+      "mix": "sum", "onset": 0.67, "full": 1.0,
+      "panels": [
+        {"span": [2.95, 4.62], "chord": [0.546, 0.706], "roll": 36, "brake": 36, "ground": 36, "circuit": 0},
+        {"span": [4.68, 6.63], "chord": [0.546, 0.706], "roll": 36, "brake": 36, "ground": 36, "circuit": 1},
+        {"span": [6.71, 8.79], "chord": [0.546, 0.706], "roll": 36, "brake": 36, "ground": 36, "circuit": 0},
+        {"span": [8.87, 10.96], "chord": [0.546, 0.706], "roll": 36, "brake": 36, "ground": 36, "circuit": 1}
+      ],
+      "basis": {
+        "count": "模型外形 tools/modeler/trident.ts：每侧 4 片",
+        "span": "同上",
+        "chord": "同上",
+        "roll": "fitted: 模型外形的 0.626 弧度",
+        "brake": "同上",
+        "ground": "同上",
+        "circuit": "estimate",
+        "mix": "estimate",
+        "onset": "airwar.ru aliner/trident：副翼偏角超过 15 度才抬起。满偏按共用的 22.4 度折算"
+      }
+    },
+    "F-14B": {
+      "mix": "sum", "onset": 0.143, "full": 1.0, "rate_deg_s": 250, "sweep_deg": [61.5, 62.0], "aileron": false, "tail_roll_deg": 7,
+      "panels": [
+        {"span": [4.0, 5.2], "chord": [0.62, 0.73], "roll": 55, "brake": 0, "ground": 55, "circuit": 0},
+        {"span": [5.25, 6.45], "chord": [0.62, 0.73], "roll": 55, "brake": 0, "ground": 55, "circuit": 0},
+        {"span": [6.5, 7.7], "chord": [0.62, 0.73], "roll": 55, "brake": 0, "ground": 55, "circuit": 3},
+        {"span": [7.75, 8.95], "chord": [0.62, 0.73], "roll": 55, "brake": 0, "ground": 55, "circuit": 3}
+      ],
+      "basis": {
+        "count": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-103：每侧 4 片",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-104：55 度",
+        "brake": "不作空中减速板",
+        "ground": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-108：地面刹车 55 度",
+        "circuit": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-105：内侧接 combined 系统，外侧由独立电动液压模块",
+        "mix": "不与减速板混用",
+        "onset": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-104：3.5 英寸行程中有 0.5 英寸死区",
+        "sweep": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-105：后掠超过 62 度收平",
+        "tail": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-103 图 260：差动平尾 ±7 度",
+        "rate": "F-14B/D NATOPS NAVAIR 01-F14AAD-1 2-103 图 260：250 度/秒"
+      }
+    },
+    "F-111F": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "sweep_deg": [16, 45], "aileron": false, "tail_roll_deg": 8,
+      "panels": [
+        {"span": [4.1, 6.225], "chord": [0.62, 0.73], "roll": 45, "brake": 0, "ground": 45, "circuit": 2},
+        {"span": [6.275, 8.4], "chord": [0.62, 0.73], "roll": 45, "brake": 0, "ground": 45, "circuit": 2}
+      ],
+      "basis": {
+        "count": "airvectors.net F-111",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "MIT 16.885 课程报告 6.3.10.4 第 72 页：45 度",
+        "brake": "不作空中减速板",
+        "ground": "estimate: 接地后全放",
+        "circuit": "estimate: 分组未查到，两侧取高",
+        "mix": "不与减速板混用",
+        "onset": "estimate: 无死区",
+        "sweep": "MIT 16.885 课程报告 6.3.10.4 第 72 页：后掠 16 度时 45 度，45 度时为 0",
+        "tail": "estimate: 资料只写满杆时用四分之一差动行程，按 ±8 度"
+      }
+    },
+    "F-4E": {
+      "mix": "sum", "onset": 0.0, "full": 1.0,
+      "panels": [
+        {"span": [2.05, 3.025], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [3.075, 4.05], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "T.O. 1F-4E-1 第 1-20 页：每侧 2 片",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "T.O. 1F-4E-1 第 1-20 页：45 度",
+        "brake": "不作减速板，机翼下另有减速板",
+        "ground": "不用",
+        "circuit": "T.O. 1F-4E-1 第 1-20 页：双腔，一腔 PC，一腔 utility",
+        "mix": "不与减速板混用",
+        "onset": "estimate: 副翼上偏 1 度即随动"
+      }
+    },
+    "F-105D": {
+      "mix": "sum", "onset": 0.0, "full": 1.0,
+      "panels": [
+        {"span": [1.55, 2.0], "chord": [0.6, 0.73], "roll": 60, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [2.05, 2.5], "chord": [0.6, 0.73], "roll": 60, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [2.55, 3.0], "chord": [0.6, 0.73], "roll": 60, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [3.05, 3.5], "chord": [0.6, 0.73], "roll": 60, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [3.55, 4.0], "chord": [0.6, 0.73], "roll": 60, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "T.O. 1F-105D-1：每侧 5 段",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "estimate",
+        "brake": "不作减速板，尾部另有减速板",
+        "ground": "不用",
+        "circuit": "T.O. 1F-105D-1：双腔助力器 P1、P2",
+        "mix": "不与减速板混用",
+        "onset": "estimate: 无死区"
+      }
+    },
+    "A-7E": {
+      "mix": "sum", "onset": 0.112, "full": 1.0,
+      "panels": [
+        {"span": [1.7, 3.55], "chord": [0.6, 0.72], "roll": 60, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：每侧 1 块，下方另有导流板",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：60 度",
+        "brake": "不作减速板，机腹另有减速板",
+        "ground": "不用",
+        "circuit": "navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：PC1、PC2 双腔",
+        "mix": "不与减速板混用",
+        "onset": "navyaviation.tpub.com 14018 第 9-16 页、14315 第 16-15 页：副翼上偏 2.5 度后开始。满偏按 22.4 度折算"
+      }
+    },
+    "MiG-23MLD": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "sweep_deg": [16, 72], "aileron": false, "tail_roll_deg": 10,
+      "panels": [
+        {"span": [3.2, 4.625], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [4.675, 6.1], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "airwar.ru fighter/mig23mld：每侧 2 段，无副翼",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "airwar.ru fighter/mig23mld：45 度",
+        "brake": "不作空中减速板",
+        "ground": "不用",
+        "circuit": "俄文维基 МиГ-23：双腔助力器接两套系统",
+        "mix": "不与减速板混用",
+        "onset": "estimate: 无死区",
+        "sweep": "airwar.ru fighter/mig23mld：16 度时 45 度，72 度时收平",
+        "tail": "estimate: 按 ±10 度"
+      }
+    },
+    "MiG-27K": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "sweep_deg": [16, 72], "aileron": false, "tail_roll_deg": 10,
+      "panels": [
+        {"span": [3.2, 4.625], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2},
+        {"span": [4.675, 6.1], "chord": [0.6, 0.73], "roll": 45, "brake": 0, "ground": 0, "circuit": 2}
+      ],
+      "basis": {
+        "count": "estimate: 同一机翼，按 MiG-23MLD。airwar.ru fighter/mig23mld：每侧 2 段，无副翼",
+        "span": "estimate: 同一机翼，按 MiG-23MLD。按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate: 同一机翼，按 MiG-23MLD。estimate",
+        "roll": "estimate: 同一机翼，按 MiG-23MLD。airwar.ru fighter/mig23mld：45 度",
+        "brake": "estimate: 同一机翼，按 MiG-23MLD。不作空中减速板",
+        "ground": "estimate: 同一机翼，按 MiG-23MLD。不用",
+        "circuit": "estimate: 同一机翼，按 MiG-23MLD。俄文维基 МиГ-23：双腔助力器接两套系统",
+        "mix": "estimate: 同一机翼，按 MiG-23MLD。不与减速板混用",
+        "onset": "estimate: 同一机翼，按 MiG-23MLD。无死区",
+        "sweep": "estimate: 同一机翼，按 MiG-23MLD。airwar.ru fighter/mig23mld：16 度时 45 度，72 度时收平",
+        "tail": "estimate: 同一机翼，按 MiG-23MLD。按 ±10 度"
+      }
+    },
+    "Tu-22M3": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "sweep_deg": [20, 65], "aileron": false, "tail_roll_deg": 8,
+      "panels": [
+        {"span": [6.0, 8.9], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [8.95, 11.85], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [11.9, 14.8], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2}
+      ],
+      "basis": {
+        "count": "airwar.ru bomber/tu22m3：每侧 3 段，无副翼",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "estimate",
+        "brake": "estimate",
+        "ground": "estimate",
+        "circuit": "estimate: 分组未查到，两侧取高",
+        "mix": "estimate",
+        "onset": "estimate: 无死区",
+        "sweep": "estimate: 按 MiG-23 随后掠减小",
+        "tail": "estimate: 按 ±8 度"
+      }
+    },
+    "B-1B": {
+      "mix": "sum", "onset": 0.0, "full": 1.0, "sweep_deg": [20, 67.5], "aileron": false, "tail_roll_deg": 10,
+      "panels": [
+        {"span": [8.4, 10.762], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [10.812, 13.175], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [13.225, 15.587], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [15.637, 18.0], "chord": [0.6, 0.73], "roll": 45, "brake": 45, "ground": 45, "circuit": 2}
+      ],
+      "basis": {
+        "count": "airwar.ru bomber/b1b：每侧 4 段，无副翼",
+        "span": "estimate: 按襟翼展向范围和俯视照片的片数均分",
+        "chord": "estimate",
+        "roll": "estimate",
+        "brake": "estimate",
+        "ground": "estimate",
+        "circuit": "estimate: 分组未查到，两侧取高",
+        "mix": "estimate",
+        "onset": "estimate: 无死区",
+        "sweep": "estimate: 随后掠减小。超音速时锁定外侧两片没有实现",
+        "tail": "airwar.ru bomber/b1b：横滚时平尾 ±20 度，与俯仰合用行程。按两侧差动 ±10 度估计"
+      }
+    },
+    "U-2S": {
+      "mix": "sum", "onset": 0.3, "full": 1.0,
+      "panels": [
+        {"span": [3.4, 5.0], "chord": [0.62, 0.73], "roll": 0, "brake": 45, "ground": 45, "circuit": 2},
+        {"span": [7.2, 8.6], "chord": [0.62, 0.73], "roll": 45, "brake": 0, "ground": 45, "circuit": 2}
+      ],
+      "basis": {
+        "count": "estimate: 只有论坛说法，内侧减升、外侧辅助横滚",
+        "span": "estimate",
+        "chord": "estimate",
+        "roll": "estimate",
+        "brake": "estimate",
+        "ground": "estimate",
+        "circuit": "estimate",
+        "mix": "estimate",
+        "onset": "estimate"
+      }
+    }
+  }
+}

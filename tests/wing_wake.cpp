@@ -178,6 +178,10 @@ void opposing(const std::string& root){
         m.participants={a,b};
         auto& start=m.airborne.emplace();start.height=2500.;start.speed=170.;start.separation=1700.;start.offset=0.;
         World w(root+"/data/fdm",ground,m);
+        // Both keep straight on. Left to itself the heavy one would bank to
+        // turn away, and lower an engine into the path of the other.
+        w.at(1).control=Control::pilot;
+        w.at(1).input.touch.throttle=w.at(1).initial.starting_power;
         Met before,after;
         double closest=1.e9;bool passed=false;
         for(int i=0;i<14*540;++i){

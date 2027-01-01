@@ -506,7 +506,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         if(const auto* leg=gear_leg(a.spec.id,i);leg && leg->axles>1)angles.push_back(pose.bogie_pitch);
         kinematics.push_back(std::move(angles));
     }
-    json rail=json::array(), servos=json::array(), forces=json::array();
+    json rail=json::array(), servos=json::array(), forces=json::array(), panels=json::array(), ailerons=json::array();
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);
         auto& points=rail.emplace_back(json::array());
@@ -518,6 +518,19 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         }
         servos.push_back({rounded(wing.flap.angle),rounded(wing.aileron.angle),
                           rounded(wing.slat.angle),rounded(wing.elevator.angle),rounded(wing.rudder.angle)});
+        // Each of several roll surfaces: its ends and its angle.
+        const auto& roll=a.structure.ailerons();
+        auto& turned=ailerons.emplace_back(json::array());
+        if(roll.count()>1)for(int i=0;i<roll.count();++i)
+            for(double v:{roll.data().segment[i].inner,roll.data().segment[i].outer,a.structure.aileron(side,i).angle})
+                turned.push_back(rounded(v));
+        auto& raised=panels.emplace_back(json::array());
+        // Span station of the middle of each panel and its angle.
+        const auto& bank=a.structure.spoilers();
+        for(int i=0;i<bank.count();++i){
+            raised.push_back(rounded(.5*(bank.data().panel[i].inner+bank.data().panel[i].outer)));
+            raised.push_back(rounded(wing.spoiler[i].angle));
+        }
         if(detail)forces.push_back({rounded(wing.fraction),rounded(wing.normal,1.),
                         rounded(wing.drag,1.),rounded(wing.moment,1.),rounded(wing.control),
                         rounded(wing.actuator_watts,1.),rounded(wing.aileron.moment,10.),
@@ -559,7 +572,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
-        {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
+        {"rails",std::move(rail)},{"servos",std::move(servos)},{"ailerons",std::move(ailerons)},{"spoilers",std::move(panels)},{"loads",std::move(forces)},
         {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
                  rounded(f.aero_pitch_nm,1.),rounded(f.aero_yaw_nm,1.)}},
         {"alarm",cabin_power?int(a.equipment.alerts().active):0},
