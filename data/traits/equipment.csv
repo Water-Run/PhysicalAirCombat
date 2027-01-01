@@ -68,13 +68,13 @@ F-5E,equipment,hydraulic2,"[""hydraulic2"",4,[1.99,-0.14,0.93],[0.225,0.041,0.33
 B737-800,equipment,ground_power_panel,"[2.6,0.9,2.3]",m,published,https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf,,依次为距机头、偏右、离地。外接电源插座
 A340-313,equipment,power,"[""power"",1,[0.598,-1.25,-19.75],[0.322,0.218,0.471]]",m,fitted,插座后方的电子设备舱，尺寸由 737-800 放大,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,battery,"[""battery"",1,[-0.563,-1.25,-19.516],[0.188,0.15,0.224]]",m,fitted,Airbus A340 系统简报，主电池两组与一组独立 APU 电池,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-A340-313,equipment,hydraulic1,"[""hydraulic1"",0,[-0.83,-0.577,5.94],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-A340-313,equipment,hydraulic2,"[""hydraulic2"",0,[1.0,-1.5,0.04],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+A340-313,equipment,hydraulic1,"[""hydraulic1"",0,[-0.699,-0.255,5.94],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+A340-313,equipment,hydraulic2,"[""hydraulic2"",0,[1.989,0.031,0.04],[0.25,0.2,0.4]]",m,fitted,站位与左右取公开面板，向机身内收,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,generator1,"[""generator1"",7,[-9.3,-2.603,-4.285],[0.099,0.106,0.24]]",m,fitted,Airbus A340 系统简报，CFM56 短舱下部的恒速发电机组,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,generator2,"[""generator2"",8,[9.3,-2.603,-4.285],[0.099,0.106,0.24]]",m,fitted,Airbus A340 系统简报，CFM56 短舱下部的恒速发电机组,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,generator3,"[""generator3"",16,[-19.2,-1.64,1.785],[0.099,0.106,0.24]]",m,fitted,Airbus A340 系统简报，CFM56 短舱下部的恒速发电机组,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,generator4,"[""generator4"",17,[19.2,-1.64,1.785],[0.099,0.106,0.24]]",m,fitted,Airbus A340 系统简报，CFM56 短舱下部的恒速发电机组,data/installations.json#7,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-A340-313,equipment,weather_radar,"[""weather_radar"",1,[0.0,-0.04,-27.283],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+A340-313,equipment,weather_radar,"[""weather_radar"",1,[0.0,-0.142,-27.614],[0.36,0.36,0.1]]",m,fitted,雷达罩内，天线大小按 0.72 m 推算，只承担损伤,data/installations.json#8,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,battery2,"[""battery2"",1,[-0.563,-1.25,-20.041],[0.188,0.15,0.224]]",m,fitted,Airbus A340 系统简报，主电池两组与一组独立 APU 电池,data/installations.json#9,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,battery3,"[""battery3"",1,[-0.563,-1.25,-20.56],[0.188,0.15,0.224]]",m,fitted,Airbus A340 系统简报，主电池两组与一组独立 APU 电池,data/installations.json#10,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 A340-313,equipment,tank1,"[""tank1"",3,[-3.2317,-0.7978,-2.0391],[0.0648,0.5098,1.3043]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#11,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
@@ -94,8 +94,8 @@ An-22,equipment,tank3,"[""tank3"",0,[0.3216,2.5768,0.5009],[0.155,0.2185,0.155]]
 B-52H,equipment,power,"[""power"",1,[0.996,-0.186,-14.137],[0.285,0.174,0.426]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,battery,"[""battery"",1,[-1.066,-0.166,-13.51],[0.191,0.137,0.243]]",m,fitted,B-52H 电气系统，前后应急母线各配一组镍镉电池,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,battery2,"[""battery2"",2,[0.624,0.248,12.77],[0.191,0.137,0.243]]",m,fitted,B-52H 电气系统，前后应急母线各配一组镍镉电池,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-B-52H,equipment,hydraulic1,"[""hydraulic1"",3,[-2.961,1.297,-0.7276],[0.131,0.086,0.099]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-B-52H,equipment,hydraulic2,"[""hydraulic2"",4,[2.961,1.297,-0.7276],[0.131,0.086,0.099]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+B-52H,equipment,hydraulic1,"[""hydraulic1"",3,[-1.735,1.348,-1.553],[0.131,0.086,0.099]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+B-52H,equipment,hydraulic2,"[""hydraulic2"",4,[1.735,1.348,-1.553],[0.131,0.086,0.099]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,generator1,"[""generator1"",20,[-18.937,-1.105,1.08],[0.098,0.087,0.184]]",m,fitted,B-52H 每个吊舱一台发电机，动力单元按机体横向排序核对,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,generator2,"[""generator2"",16,[-11.07,-0.652,-4.79],[0.098,0.087,0.184]]",m,fitted,B-52H 每个吊舱一台发电机，动力单元按机体横向排序核对,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,generator3,"[""generator3"",8,[9.59,-0.652,-4.79],[0.098,0.087,0.184]]",m,fitted,B-52H 每个吊舱一台发电机，动力单元按机体横向排序核对,data/installations.json#7,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
@@ -126,14 +126,14 @@ F-15C,equipment,tank3,"[""tank3"",0,[0.2096,-0.1115,-0.3142],[0.079,0.1114,0.079
 F-20,equipment,radar,"[""radar"",1,[0,-0.266,-6.513],[0.242,0.232,0.353]]",m,fitted,机首雷达罩的有效截面，避开座舱和前轮舱,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,power,"[""power"",0,[0.398,-0.083,-2.335],[0.125,0.121,0.249]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,battery,"[""battery"",0,[-0.339,-0.115,-2.357],[0.131,0.125,0.234]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-20,equipment,hydraulic1,"[""hydraulic1"",3,[-1.44,-0.247,0.944],[0.25,0.019,0.089]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-20,equipment,hydraulic2,"[""hydraulic2"",4,[1.44,-0.247,0.944],[0.25,0.019,0.089]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-20,equipment,hydraulic1,"[""hydraulic1"",3,[-2.085,-0.218,1.025],[0.078,0.033,0.166]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-20,equipment,hydraulic2,"[""hydraulic2"",4,[2.085,-0.218,1.025],[0.078,0.033,0.166]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,generator1,"[""generator1"",7,[0.595,0.138,2.691],[0.089,0.115,0.22]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,tank3,"[""tank3"",0,[-0.0,-0.4084,-1.2124],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#6,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
-F-5A,equipment,power,"[""power"",1,[0.19,-0.066,-5.595],[0.104,0.1,0.22]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-5A,equipment,battery,"[""battery"",1,[-0.213,-0.138,-5.502],[0.108,0.11,0.206]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-5A,equipment,hydraulic1,"[""hydraulic1"",3,[-1.326,-0.191,0.586],[0.31,0.037,0.139]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-5A,equipment,hydraulic2,"[""hydraulic2"",4,[1.326,-0.191,0.586],[0.31,0.037,0.139]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-5A,equipment,power,"[""power"",1,[0.19,-0.066,-5.625],[0.104,0.1,0.22]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-5A,equipment,battery,"[""battery"",1,[-0.213,-0.138,-5.612],[0.108,0.11,0.206]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-5A,equipment,hydraulic1,"[""hydraulic1"",3,[-1.326,-0.191,0.067],[0.31,0.037,0.139]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-5A,equipment,hydraulic2,"[""hydraulic2"",4,[1.326,-0.191,0.067],[0.31,0.037,0.139]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-5A,equipment,generator1,"[""generator1"",7,[-0.34,0.08,2.81],[0.075,0.075,0.21]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-5A,equipment,generator2,"[""generator2"",8,[0.34,0.08,2.81],[0.075,0.075,0.21]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-5A,equipment,tank3,"[""tank3"",0,[0.0,-0.2385,-0.9118],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#6,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
@@ -176,7 +176,7 @@ J-12,equipment,tank2,"[""tank2"",4,[0.5239,-0.1892,-1.3507],[0.0944,0.0451,0.671
 J-12,equipment,tank3,"[""tank3"",0,[-0.0385,0.5035,0.3499],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#7,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 J-7G,equipment,radar,"[""radar"",1,[0,0.015,-6.087],[0.131,0.131,0.126]]",m,fitted,进气锥内的天线、转动框和后座,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 J-7G,equipment,power,"[""power"",1,[0.356,0.445,-2.614],[0.086,0.071,0.166]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-J-7G,equipment,battery,"[""battery"",1,[-0.303,0.464,-2.575],[0.091,0.075,0.165]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+J-7G,equipment,battery,"[""battery"",1,[-0.361,0.442,-2.688],[0.091,0.075,0.165]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 J-7G,equipment,hydraulic1,"[""hydraulic1"",3,[-0.729,0.056,0.356],[0.119,0.04,0.137]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 J-7G,equipment,hydraulic2,"[""hydraulic2"",4,[0.729,0.056,0.356],[0.119,0.04,0.137]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 J-7G,equipment,generator1,"[""generator1"",7,[0.545,0.144,3.168],[0.068,0.061,0.18]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
@@ -218,8 +218,8 @@ MiG-29A,equipment,tank3,"[""tank3"",0,[-0.0006,-0.0162,-0.638],[0.079,0.1114,0.0
 Mirage-2000-5,equipment,radar,"[""radar"",1,[0.0,-0.458,-6.213],[0.374,0.356,0.292]]",m,fitted,机首雷达罩的有效截面，避开座舱和前轮舱,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Mirage-2000-5,equipment,power,"[""power"",1,[0.231,-0.359,-5.431],[0.101,0.128,0.166]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Mirage-2000-5,equipment,battery,"[""battery"",1,[-0.229,-0.363,-5.571],[0.094,0.106,0.199]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Mirage-2000-5,equipment,hydraulic1,"[""hydraulic1"",3,[-1.284,-0.534,1.02],[0.126,0.062,0.174]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Mirage-2000-5,equipment,hydraulic2,"[""hydraulic2"",4,[1.284,-0.534,1.02],[0.126,0.062,0.174]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Mirage-2000-5,equipment,hydraulic1,"[""hydraulic1"",3,[-1.378,-0.539,1.482],[0.126,0.062,0.174]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Mirage-2000-5,equipment,hydraulic2,"[""hydraulic2"",4,[1.378,-0.539,1.482],[0.126,0.062,0.174]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Mirage-2000-5,equipment,generator1,"[""generator1"",7,[-0.533,-0.369,2.652],[0.075,0.068,0.157]]",m,fitted,幻影 2000 单座型电气系统，M53 驱动双交流发电机,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Mirage-2000-5,equipment,generator2,"[""generator2"",7,[0.533,-0.369,2.652],[0.075,0.068,0.157]]",m,fitted,幻影 2000 单座型电气系统，M53 驱动双交流发电机,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Mirage-2000-5,equipment,tank1,"[""tank1"",3,[-2.2081,-0.5841,1.5906],[0.0369,0.0564,1.2049]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#7,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
@@ -237,8 +237,8 @@ Su-15TM,equipment,tank2,"[""tank2"",4,[1.0041,-0.0237,-0.7462],[0.0226,0.1175,0.
 Su-15TM,equipment,tank3,"[""tank3"",0,[0.0,-0.5978,-0.2045],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 Trident-1E,equipment,power,"[""power"",1,[0.774,-0.555,-13.45],[0.236,0.234,0.467]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Trident-1E,equipment,battery,"[""battery"",1,[-0.678,-0.547,-13.466],[0.278,0.226,0.369]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Trident-1E,equipment,hydraulic1,"[""hydraulic1"",3,[-3.35,-0.746,1.758],[0.261,0.096,0.155]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Trident-1E,equipment,hydraulic2,"[""hydraulic2"",4,[3.35,-0.746,1.758],[0.261,0.096,0.155]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Trident-1E,equipment,hydraulic1,"[""hydraulic1"",3,[-3.43,-0.739,1.15],[0.166,0.096,0.244]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Trident-1E,equipment,hydraulic2,"[""hydraulic2"",4,[3.43,-0.739,1.15],[0.166,0.096,0.244]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Trident-1E,equipment,generator1,"[""generator1"",7,[-2.43,-0.275,8.517],[0.091,0.108,0.205]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Trident-1E,equipment,generator2,"[""generator2"",8,[2.43,-0.275,8.517],[0.091,0.108,0.205]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Trident-1E,equipment,generator3,"[""generator3"",16,[0.39,0.556,10.512],[0.091,0.108,0.205]]",m,fitted,发动机 3 的附件机匣与转子外缘,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
@@ -247,8 +247,8 @@ Trident-1E,equipment,tank2,"[""tank2"",4,[1.4834,-0.9132,-1.6784],[0.1158,0.256,
 Trident-1E,equipment,tank3,"[""tank3"",0,[0.0,-1.5193,-1.7397],[0.155,0.2185,0.155]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 Tu-154,equipment,power,"[""power"",1,[0.711,-0.78,-18.179],[0.319,0.209,0.438]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Tu-154,equipment,battery,"[""battery"",1,[-0.734,-0.781,-18.249],[0.283,0.233,0.397]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Tu-154,equipment,hydraulic1,"[""hydraulic1"",3,[-4.389,-0.978,1.628],[0.365,0.127,0.192]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-Tu-154,equipment,hydraulic2,"[""hydraulic2"",4,[4.389,-0.978,1.628],[0.365,0.127,0.192]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Tu-154,equipment,hydraulic1,"[""hydraulic1"",3,[-4.461,-0.983,1.362],[0.365,0.127,0.192]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+Tu-154,equipment,hydraulic2,"[""hydraulic2"",4,[4.461,-0.983,1.362],[0.365,0.127,0.192]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Tu-154,equipment,generator1,"[""generator1"",7,[-2.835,0.4,10.507],[0.143,0.131,0.253]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Tu-154,equipment,generator2,"[""generator2"",8,[2.835,0.4,10.507],[0.143,0.131,0.253]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 Tu-154,equipment,generator3,"[""generator3"",16,[0.46,0.322,15.612],[0.136,0.11,0.249]]",m,fitted,发动机 3 的附件机匣与转子外缘,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md

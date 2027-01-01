@@ -13,6 +13,7 @@ import re
 import numpy as np
 from scipy.spatial import cKDTree
 
+import cove
 import fuel_tanks
 import equipment_mounts
 import tank_bays as tb
@@ -105,6 +106,46 @@ class Space:
             wet |= edge & (np.abs(p[:,1]-y) < .5*thick*d*fuel_tanks.profile(u.clip(0.,1.)))
         return wet
 
+    def in_cove(self, p):
+        """Points past the wall of the cove in which the flap and the aileron
+        turn. The rule is that of the rear wall of the wing tanks."""
+        plan = self.spec["plan"]
+        ribs, hinge = plan["ribs"], plan["hinge"]
+        x = np.abs(p[:,0])
+        reach = np.linspace(ribs[0][0],ribs[-1][0],240)
+        wall = np.interp(x,reach,[cove.cove_limit(ribs,hinge,v) for v in reach])
+        rows = np.asarray([r[:3] for r in ribs])
+        lead,trail = (np.interp(x,rows[:,0],rows[:,k]) for k in (1,2))
+        return (x>=plan.get("flap_start_m",ribs[0][0]))&(x<=ribs[-1][0])&(p[:,2]>lead+wall*(trail-lead))
+
+    def in_slat(self, p):
+        """Points ahead of the hinge of a leading edge that turns. The line is
+        the one that the wing tanks keep behind, see fuel_tanks.clear_hinges."""
+        ribs = np.asarray([r[:3] for r in self.spec["plan"]["ribs"]])
+        x = np.abs(p[:,0])
+        lead,trail = (np.interp(x,ribs[:,0],ribs[:,k]) for k in (1,2))
+        u = (p[:,2]-lead)/(trail-lead)
+        out = np.zeros(len(p),bool)
+        for inner,outer,hinge in self.craft.edges:
+            out |= (x>=inner)&(x<=outer)&(u<hinge+fuel_tanks.HINGE_CLEARANCE)
+        return out
+
+    def in_bay(self, p):
+        """Points in the room of a wheel bay, which may be open below: in four
+        or more of the six axial directions the next wall turns its face here.
+        Some linings are wound right on one side only, so the mirror image of
+        a point counts as well. Wheel bays are symmetric."""
+        faces = self.craft.group["well"]
+        if not len(faces):
+            return np.zeros(len(p),bool)
+        q = np.ascontiguousarray(np.vstack((p,p*[-1.,1.,1.])),np.float32)
+        seen = np.zeros(len(q),int)
+        for way in np.vstack((np.eye(3),-np.eye(3))).astype(np.float32):
+            hit = np.asarray(self.craft.scene["well"].run(q,np.tile(way,(len(q),1))))
+            a,b,c = np.moveaxis(self.craft.xyz[faces[np.maximum(0,hit)]],1,0)
+            seen += (hit>=0)&(np.cross(b-a,c-a)@way<0.)
+        return (seen>=4).reshape(2,-1).any(0)
+
     def obstacles(self, name, part, p):
         other = np.zeros(len(p),bool)
         for tag,_,at,half in self.rows:
@@ -135,9 +176,42 @@ class Space:
             # INSIDE this compartment. Its support and swept tyres are
             # checked independently, including the full retraction path.
             well = ~well
-        return dict(outer=beyond, rotor_or_duct=shaft, cabin=tb.enclosed(self.craft,"cabin",p),
+        else:
+            well = well|self.in_bay(p)
+        nook = self.in_cove(p) if part in (3,4,5,6) else np.zeros(len(p),bool)
+        slat = self.in_slat(p) if part in (3,4,5,6) else np.zeros(len(p),bool)
+        return dict(outer=beyond, cove=nook, slat=slat, rotor_or_duct=shaft, cabin=tb.enclosed(self.craft,"cabin",p),
                     well=well, gear=self.gear.query(p,distance_upper_bound=.02)[0]<.02,
                     fuel=self.in_fuel(p), adjacent=other)
+
+    def pierced(self, name, at, half, n=13):
+        """Share of the lines through a unit that cross the wall of a wheel well
+        or of the cabin. A point test misses a case whose end stands in such a
+        wall: a thin double wall encloses next to no points."""
+        at,h = np.asarray(at,float),np.asarray(half,float)*.99
+        turned = name.endswith("radar") or name.startswith("generator") or name=="irst"
+        origins,ways,far = [],[],[]
+        for ax in range(3):
+            u,v = (i for i in range(3) if i!=ax)
+            a,b = (q.ravel() for q in np.meshgrid(*[np.linspace(-1.,1.,n)]*2))
+            o = np.zeros((len(a),3))
+            o[:,u],o[:,v] = a*h[u],b*h[v]
+            reach = np.full(len(o),h[ax])
+            if turned:
+                o = o[np.hypot(o[:,0]/h[0],o[:,1]/h[1])<=.99]
+                reach = (np.full(len(o),h[2]) if ax==2 else
+                         h[ax]*np.sqrt(np.maximum(0.,1.-(o[:,1-ax]/h[1-ax])**2)))
+            o[:,ax] = -reach
+            way = np.zeros_like(o)
+            way[:,ax] = 1.
+            origins.append(o+at);ways.append(way);far.append(2.*reach)
+        origins,ways = (np.ascontiguousarray(np.concatenate(q),np.float32) for q in (origins,ways))
+        far,crossed = np.concatenate(far),np.zeros(len(origins),bool)
+        for kind in ("well","cabin"):
+            if kind=="well" and (self.key,name) in equipment_mounts.WELL_MOUNTS or not len(self.craft.group[kind]):
+                continue
+            crossed |= np.asarray(self.craft.scene[kind].run(origins,ways,query="DISTANCE"))<far
+        return float(crossed.mean())
 
     def survey(self, mounts):
         out = {}
@@ -157,6 +231,8 @@ class Space:
                 gap = np.sum(normals*(a-pads),axis=1)/(normals@n+1.e-12)
                 risks["unsupported"] = (hits<0)|(gap<0.)|(gap>.012)
             faults = {k:round(float(v.mean()),4) for k,v in risks.items() if v.any()}
+            wall = self.pierced(name,at,half)
+            if wall:faults["wall"] = round(wall,4)
             if faults:out[name] = faults
         return out
 
@@ -252,6 +328,8 @@ class Space:
                             break
                     nearby = np.concatenate(valid)
                 for point in nearby:
+                    if self.pierced(name,point,half+.003):
+                        continue
                     proposal = [name,part,point.tolist(),half.tolist()]
                     mount = equipment_mounts.mount(self.spec,proposal,pad["engines"],pad["bus"],self.key)
                     if any(b.any() for b in self.obstacles(name,part,np.array(mount["feet"])).values()):
@@ -275,9 +353,14 @@ def main():
     fleet,rows = tb.rows_of(ROOT)
     mounts=json.loads((ROOT/"data/installation-mounts.json").read_text("utf8"))
     report={}
-    for k in args.keys or sorted(mounts):
+    for k in args.keys or sorted(k for k in rows if (ROOT/"local/bake"/(k+".json")).exists()):
         space=Space(k,fleet[k],rows[k])
-        result=space.suggest(mounts[k]) if args.suggest else space.survey(mounts[k])
+        pads=mounts.get(k)
+        if pads is None:
+            # No component model, so no registered supports. The case still needs its room.
+            drives=equipment_mounts.drive_map(k,fleet[k])
+            pads={r[0]:equipment_mounts.mount(fleet[k],r,*drives.get(r[0],([],-1)),model=k) for r in rows[k]}
+        result=space.suggest(pads) if args.suggest else space.survey(pads)
         print(k,result,flush=True)
         report[k]=result
     if args.out:args.out.write_text(json.dumps(report,indent=2),encoding="utf8")
