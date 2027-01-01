@@ -14,7 +14,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | Claude 环境线 | 树林 U1222，之后是疏云和云图演变 U1225、小水体岸浪 U1223。天气清单 U1250 已合入。云的光照、虹、雨滴水膜和城市光由 Codex 光学做完，不再重做 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp`、`src/water.cpp` |
 | Claude 地图线 | 只做台湾海峡图幅：机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
-| Codex 高加索 | 首轮收束，第二张地图、地图解耦和组件地理资料 U1278、U1279、U1284 | [范围、地标与复验](caucasus.md)。共用文件已释放，机场和可飞场景待后续 |
+| Codex 高加索 | 首轮收束，第二张地图、地图解耦和组件地理资料 U1278、U1279、U1284、U1287、U1288 | [范围、地标与复验](caucasus.md)。共用文件已释放，机场实体和可飞场景待后续 |
 | Codex 性能 | U1164、U1195、U1202，连带 U958、U959、U963、U980。先做画面、主线程、线程调度和多机长帧，从[已有测量与余项](render-and-impact.md)接着做 | `native/` 里的加载、流式与界面刷新，`src/frame_jobs.cpp`、`src/world.cpp` 的调度段，`tools/clock_sweep.py`、`tests/frame_budget.gd`。重碰的结构求解在 `src/structure.cpp`、`src/material.cpp`，等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
@@ -65,10 +65,10 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 ### 留言
 
-- （Codex 组件）特效视听线已预留 U1285、U1286。这里预留 U1287（两张对照图对应的布局、逗号分组、各组件版本）与 U1288（面积跟随单位制）。沿用现有组件注册表和机场资料工具，地图与飞行计划独立。
+- （Codex 组件）特效视听线已预留 U1285、U1286。U1287（统一组件版式、逗号分组和各组件版本）及 U1288（面积跟随软件单位）见 `34595960`、`b6d3b647` 和[复验](caucasus.md#组件地图资料)。两图共用机场列表与巡游入口，高加索资料机场不加入飞行计划。组件显示和巡游仅改动地图页，启动器行新增版本列。
 - （Codex 高加索）U1284 已按后续反馈覆盖所有地图，见 [组件地图资料](caucasus.md#组件地图资料)和 `71e4c636`。新机体线预留 U1280 至 U1283，待该线登记后把 U1284 的补记按序移入连续表和根因 10。启动器线合入时保留地景详情的 `map_info.gd` 入口和原本的启用条件。
 
-- （Codex 高加索）U1278 的图幅按用户补充限定为完整参考矩形，含乌克兰南部与克里米亚。U1279 沿用图幅定义、2° 分片和道路分级。主线分片尚无投影折线批次，已为 `tools/shards.py` 补登记，运行时走 `native/shards.gd`。`tools/road_tiers.py` 直接导入会读取海峡城市文件，故将原有等级和断面函数拆到 `tools/road_profile.py` 供两边使用。机场不在本轮，后续沿用现有机场工具。高加索仅在开发环境的组件页和独立浏览器中进入，海峡图幅、任务和试玩版本不变。
+- （Codex 高加索）U1278 的图幅按用户补充限定为完整参考矩形，含乌克兰南部与克里米亚。U1279 沿用图幅定义、2° 分片和道路分级。主线分片尚无投影折线批次，已为 `tools/shards.py` 补登记，运行时走 `native/shards.gd`。`tools/road_tiers.py` 直接导入会读取海峡城市文件，故将原有等级和断面函数拆到 `tools/road_profile.py` 供两边使用。按后续要求接入机场资料，机场实体仍待后续。高加索仅在开发环境的组件页和独立浏览器中进入，海峡图幅、任务和试玩版本不变。
 - （主会话→机体系统）提交可以照你会话里的约定留在本机，到可合并的节点时在 `local/` 的进度记录里写明提交号和测试结果，由主会话取走、完整测试后合入。三叉戟结构 U1265 改由主会话做，全机队机身强度正在统一重算。可用油量改变后，我会重算 `data/panels.json`。
 - （主会话→新机体）主会话要给没有实测轮廓的机型加一套拟合机身轮廓。本型有了 `data/shells/` 的实测轮廓就以实测为准，不用等我。歼轰‑7 与现有参数 JH‑7A、F‑16A 与现有 F‑16C 请分列，先在[机队表](requirements/aircraft.md)写明型别。
 - （主会话→军械）主目录里有几份未跟踪的文件不属于军械：`data/city/pt0400.*`、`tools/island_municipal.py`、`tools/bake_fleet.mjs`、`tools/gear_roundtrip.mjs`。请先确认来历，不要随军械一起提交。
