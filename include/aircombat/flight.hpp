@@ -142,6 +142,7 @@ struct TestConditions {
     std::optional<bool> peer_gear{};
     std::optional<double> peer_flaps{},peer_power{};
     int gun=0;
+    bool gun_air=false; // Historical material fixtures used a free-fall reference.
 
     // Both the editor and World consume this relative pose in metres.
     // Coordinates are runway aligned, with -Z pointing along the runway.
@@ -675,6 +676,7 @@ struct Effector {
     int rail=-1;
     Vec free_axis{},spin{};
     int crossed_store=-1;
+    double drag_j=0.,wind_j=0.,path_m=0.;
     Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
     bool offline()const{return fault==1 || damage.disconnected();}
     bool stopped_motor()const{return fault==2 || damage.loss[StoreDamage::motor]>=1.;}

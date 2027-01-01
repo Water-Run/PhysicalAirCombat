@@ -821,7 +821,8 @@ void World::fly_object(Effector& shot,double flight_dt,bool preview){
     }
     // Gravity continues under power. Non-steering trial bodies keep
     // the same ballistic path as the independent editor preview.
-    shot.pos=free_fall(prior,shot.vel,flight_dt);
+    if(shot.type==Weapon::gun)travel_round(shot,mission,ground,time()+shot.born_fraction*fixed_dt,flight_dt);
+    else shot.pos=free_fall(prior,shot.vel,flight_dt);
     // Specific force magnitude. Axes are east, up and south. A free
     // fall therefore reads zero even when a camera is following it.
     if(seek)shot.load_g=((shot.vel-previous_velocity)/flight_dt+Vec{0.,gravity,0.}).length()/gravity;
@@ -913,10 +914,12 @@ void World::update_objects(){
         const bool range_body=shot.test_body && ground_exhibit(shot.type);
         const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
         const auto birth=shot.born_fraction;
-        shot.born_fraction=0.;
         const double flight_dt=(1.-birth)*fixed_dt;
-        if(flight_dt<=0.)continue;
+        if(flight_dt<=0.){shot.born_fraction=0.;continue;}
+        const Vec initial_velocity=shot.vel;
+        const double initial_drag=shot.drag_j,initial_wind=shot.wind_j,initial_path=shot.path_m;
         fly_object(shot,flight_dt);
+        shot.born_fraction=0.;
         bool resolved=false;
         const auto [axis,tip,nose,armed,first,target,nearby,target_skin]=
             airframe_encounter(*this,shot,prior,birth,posed);
@@ -929,7 +932,18 @@ void World::update_objects(){
             const auto age=shot.age-(1.-fraction)*fixed_dt;
             const Vec point=first.surface;
             const int part=first.part;
-            const auto arrival=shot.vel+Vec{0.,(1.-first.fraction)*flight_dt*gravity,0.};
+            auto arrival=shot.vel+Vec{0.,(1.-first.fraction)*flight_dt*gravity,0.};
+            double entry_drag=shot.drag_j,entry_wind=shot.wind_j,entry_path=shot.path_m;
+            if(shot.type==Weapon::gun){
+                // Only the part of the path before the skin owns this
+                // air work. A continuing round starts a second interval.
+                auto partial=shot;
+                partial.pos=prior;partial.vel=initial_velocity;
+                partial.drag_j=initial_drag;partial.wind_j=initial_wind;partial.path_m=initial_path;
+                travel_round(partial,mission,ground,time()+birth*fixed_dt,flight_dt*first.fraction);
+                if(!shot.test_body || mission.test.gun_air)arrival=partial.vel;
+                entry_drag=partial.drag_j;entry_wind=partial.wind_j;entry_path=partial.path_m;
+            }
             auto rigid=Motion::flight(target->flight);
             const Vec relative=arrival-rigid.point_velocity(point);
             const auto incoming=frame.body(relative);
@@ -1004,8 +1018,10 @@ void World::update_objects(){
                     // Do not teleport the round to the far side of a large
                     // carrier or charge that carrier a second time.
                     shot.crossed=target->id;
+                    shot.drag_j=entry_drag;shot.wind_j=entry_wind;shot.path_m=entry_path;
                     shot.vel=departure;
-                    shot.pos=free_fall(event_pos,shot.vel,(1.-fraction)*fixed_dt);
+                    shot.pos=event_pos;
+                    travel_round(shot,mission,ground,time()+fraction*fixed_dt,(1.-fraction)*fixed_dt);
                 }else resolved=true;
             }
             auto& event=history.back();

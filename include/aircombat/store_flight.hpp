@@ -25,6 +25,15 @@ inline Geo free_fall(Geo pos,Vec& velocity,double dt){
     return travel.added_to(pos);
 }
 
+// Per interval in one moving air parcel. Work on the projectile by the
+// moving air is signed. Dissipation in that parcel is non-negative.
+struct GunTravel {
+    Vec delta{},exit{};
+    double drag_j=0.,wind_j=0.;
+};
+GunTravel gun_travel(const GunType&,Vec velocity,const Air&,double dt);
+void travel_round(Effector&,const Mission&,Terrain&,double time,double dt);
+
 // Samples represent broad-band brightness in the simulated scene. No
 // seeker electronics, radar cross sections or measured lock ranges.
 StoreSignal observe_store(const World&,const Effector&,const AircraftSlot& carrier,

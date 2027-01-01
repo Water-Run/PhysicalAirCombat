@@ -298,6 +298,60 @@ void observations(const std::string& root){
     std::cout<<"Single-engine offsets "<<l.x<<" / "<<r.x<<" m, source and lost-signal controls passed\n";
 }
 
+void ballistics(){
+    const Vec initial{390.,-6.,9.};
+    const auto& gun=gun_type(5);
+    Air vacuum;vacuum.density=0.;
+    const auto free=gun_travel(gun,initial,vacuum,.75);
+    near((free.delta-initial*.75+Vec{0.,.5*gravity*.75*.75,0.}).length(),0.,1.e-9,"vacuum has resistance");
+    near(free.drag_j+free.wind_j,0.,0.,"vacuum heat");
+    Air tail,cross,head;
+    tail.wind={460.,0.,0.};cross.wind={0.,0.,16.};head.wind={-30.,0.,0.};
+    const auto strong=gun_travel(gun,initial,head,.12);
+    const auto calm=gun_travel(gun,initial,Air{},.12);
+    const auto draft=gun_travel(gun,initial,tail,.12);
+    tail.wind.x=30.;
+    const auto following=gun_travel(gun,initial,tail,.12);
+    // Wind work is drag impulse dotted with wind, not a signed speed.
+    // A weak following flow moves against the impulse, while a flow
+    // overtaking the body adds more work than is dissipated.
+    check(strong.exit.x<calm.exit.x && following.exit.x>calm.exit.x && draft.exit.x>initial.x &&
+          draft.wind_j>draft.drag_j && following.wind_j<0. && strong.wind_j>0.,"wind and drag sign");
+    const auto side=gun_travel(gun,initial,cross,.12);
+    check(side.exit.z>initial.z && side.exit.z<cross.wind.z,"cross-flow or drag reversal");
+    const auto dense=gun_travel(gun,{140.,0.,0.},Air{},.05);
+    Air thin;thin.density=.35;
+    check(gun_travel(gun,{140.,0.,0.},thin,.05).exit.x>dense.exit.x,"density ignored");
+    int feeds=0;
+    for(int k=0;k<gun_type_count();++k){
+        const auto& round=gun_type(k);
+        const double mass=round.projectile_kg;
+        const Vec v0{4.,-15.,-round.speed_mps};
+        Vec fastest{},reference{};
+        for(int hz:{720,540,120,30}){
+            auto v=v0;
+            Vec distance{};
+            double air_loss=0.,wind=0.;
+            for(int i=0;i<hz;++i){
+                const auto step=gun_travel(round,v,cross,1./hz);
+                check(step.drag_j>=0. && step.exit.finite(),"negative heat or unbounded velocity");
+                v=step.exit;
+                distance+=step.delta;
+                wind+=step.wind_j;air_loss+=step.drag_j;
+            }
+            near(.5*mass*(v.squared()-v0.squared())+mass*gravity*distance.y+air_loss-wind,
+                 0.,1.e-6,"inertial + potential + dissipated - wind");
+            if(hz==720){fastest=v;reference=distance;}
+            else{
+                near((v-fastest).length()/fastest.length(),0.,.0001,"exit speed integration");
+                near((distance-reference).length()/reference.length(),0.,.0001,"projectile integration");
+            }
+        }
+        ++feeds;
+    }
+    std::cout<<feeds<<" round profiles, vacuum, wind, work and step-rate checks passed\n";
+}
+
 void firing(const std::string& root){
     Terrain terrain(root+"/data/terrain/strait.acd");
     for(int rate:{30,120,540}){
@@ -722,6 +776,7 @@ int main(int argc,char** argv)try{
     motors();
     detector_benches();
     observations(argc>1?argv[1]:".");
+    ballistics();
     firing(argc>1?argv[1]:".");
     separation(argc>1?argv[1]:".");
     selection(argc>1?argv[1]:".");

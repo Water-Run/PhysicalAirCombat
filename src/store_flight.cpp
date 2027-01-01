@@ -162,6 +162,50 @@ void advance_motor(Effector& body,const Air& air,double dt){
     body.vel-=relative*(drag/(1.+drag));
 }
 
+namespace {
+// One smooth compressibility shoulder for the simulator's generic metal
+// rounds. This is a display fit shared by all feeds, not a firing table.
+double exercise_drag(double mach){
+    const double d=(mach-1.)/.285;
+    return .225+.169/(1.+d*d);
+}
+}
+GunTravel gun_travel(const GunType& type,Vec velocity,const Air& air,double dt){
+    if(!(dt>0.) || !std::isfinite(dt))return {{},velocity};
+    const Vec gravity_step{0.,-gravity*dt,0.};
+    const auto u=velocity+gravity_step*.5-air.wind;
+    const double speed=u.length();
+    const double radius=type.bore_mm*.0005;
+    const double mass=type.projectile_kg;
+    const double factor=.5*std::max(0.,air.density)*std::numbers::pi*radius*radius*speed*dt/mass;
+    const double mach=speed/std::max(1.,air.sound_mps);
+    const double midpoint=mach/(1.+.5*factor*exercise_drag(mach));
+    const double drag=factor*exercise_drag(midpoint);
+    // Exact quadratic decay at this density and midpoint form factor.
+    // Half gravity kicks and trapezoidal travel give one work identity,
+    // including a following wind, even in the last fractional step.
+    const auto loss=u*(drag/(1.+drag));
+    const auto exit=velocity+gravity_step-loss;
+    const auto mean=(velocity+exit)*.5;
+    return {mean*dt,exit,mass*loss.dot(mean-air.wind),-mass*loss.dot(air.wind)};
+}
+
+void travel_round(Effector& o,const Mission& m,Terrain& terrain,double time,double dt){
+    if(!(dt>0.))return;
+    if(o.test_body && !m.test.gun_air){
+        o.path_m+=(o.vel-Vec{0.,.5*gravity*dt,0.}).length()*dt;
+        o.pos=free_fall(o.pos,o.vel,dt);
+        return;
+    }
+    const auto air=air_at(m,o.pos,time,terrain.surface(o.pos.lat,o.pos.lon));
+    const auto step=gun_travel(gun_type(o.gun),o.vel,air,dt);
+    o.pos=step.delta.added_to(o.pos);
+    o.vel=step.exit;
+    o.drag_j+=step.drag_j;
+    o.wind_j+=step.wind_j;
+    o.path_m+=step.delta.length();
+}
+
 const char* StoreSignal::name() const {
     switch(source){
     case SignalSource::external:return "illumination";
