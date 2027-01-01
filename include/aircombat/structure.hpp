@@ -836,7 +836,9 @@ private:
     // rips from its stretched side on, and what still holds keeps its load.
     // The pressed side folds meanwhile, over the same length, and carries less.
     std::array<std::array<float,hull_fibres>,hull_cuts> rip_{},fold_{};
-    struct CutState {HullBending bending;double web=1.;HullMetal metal{};};
+    // Share of the sheet left that carries a force across the body (x), an
+    // upright one (y) and a twist (z).
+    struct CutState {HullBending bending;Vec web{1.,1.,1.};HullMetal metal{};};
     std::array<CutState,hull_cuts> left_{};
     std::array<double,3> hull_mark_{}; // damage for which left_ holds
     // Largest load that each tail surface can develop, N.

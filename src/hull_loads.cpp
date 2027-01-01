@@ -740,6 +740,7 @@ void Structure::weigh_cuts(){
             }
         if(mark==hull_mark_[k])continue;
         hull_mark_[k]=mark;
+        if(k<2)hull_mark_[k+1]=-1.; // weigh the shared seam again
         const auto metal=section_material(spec_,id);
         // Folded sheet keeps what it bears in a crash. See compaction().
         const double folded=compressive_fraction(id);
@@ -749,7 +750,9 @@ void Structure::weigh_cuts(){
             const double z=std::clamp(cut.station,h.joint[k]+delta,h.joint[k+1]-delta);
             HullMetal held;
             auto& share=held.share;
-            double sum=0.;
+            // A force runs in the sheet that lies along it: an upright one in
+            // the sides, one across in the crown and the belly.
+            Vec sheet{},whole{};
             for(int j=0;j<hull_fibres;++j){
                 const auto f=hull_fibre(cut,j);
                 const Vec skin{p.center.x+f.x,p.center.y+f.y,z};
@@ -770,13 +773,19 @@ void Structure::weigh_cuts(){
                 share[j]=std::max(0.,(cut.skin*solid+cut.stringer*web)/(cut.skin+cut.stringer));
                 if(rip_[i][j]>=1.f)share[j]=0.;
                 held.press[j]=std::lerp(1.,folded,double(fold_[i][j]));
-                sum+=share[j]/hull_fibres;
+                const Vec lies{std::abs(f.y)*cut.half,std::abs(f.x)*cut.depth,1.};
+                sheet+=lies*share[j];whole+=lies;
             }
+            sheet={sheet.x/whole.x,sheet.y/whole.y,sheet.z/whole.z};
             // A seam belongs to both of its neighbours. Keep the weaker.
             const auto bending=hull_bending(cut,shell_->pitch,metal,held);
             const bool shared=i==k*bands-1 && k>0;
-            if(shared && left_[i].bending.area<bending.area)left_[i].web=std::min(sum,left_[i].web);
-            else left_[i]={bending,sum,held};
+            if(shared){
+                const auto& other=left_[i].web;
+                sheet={std::min(sheet.x,other.x),std::min(sheet.y,other.y),std::min(sheet.z,other.z)};
+            }
+            if(shared && left_[i].bending.area<bending.area)left_[i].web=sheet;
+            else left_[i]={bending,sheet,held};
         }
     }
 }
@@ -839,11 +848,11 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         const double up=c.moment.x>0.?have.bending.sag:have.bending.hog;
         const double bend=std::hypot(c.moment.x/std::max(1.,up),c.moment.y/std::max(1.,have.bending.side))+
             std::abs(c.force.z)/(have.bending.area*section_material(spec_,fore).yield*rupture_ratio);
-        const double web=std::max(1.e-6,have.web);
+        const auto held=[](double share){return std::max(1.e-6,share);};
         // Bending works the crown and the belly, a transverse force the sides,
         // a twist all of them alike.
-        const double twist=std::abs(c.moment.z)/(cut.torque*web);
-        const double shear=std::hypot(c.force.x,c.force.y)/(cut.shear*web)+twist;
+        const double twist=std::abs(c.moment.z)/(cut.torque*held(have.web.z));
+        const double shear=std::hypot(c.force.x/held(have.web.x),c.force.y/held(have.web.y))/cut.shear+twist;
         return std::max(std::hypot(bend,twist),std::cbrt(bend*bend*bend+shear*shear*shear))/sound;
     };
     for(int i=0;i<hull_cuts;++i){
