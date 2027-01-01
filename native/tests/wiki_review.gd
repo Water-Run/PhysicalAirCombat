@@ -73,9 +73,11 @@ func run()->void:
     check(page.article!=null and not page.article.visible and page.model_view.visible,"open on model")
     page.get_node("ReturnArticle").pressed.emit()
     check(page.article.visible and not page.model_view.visible,"dedicated history")
+    check(page.get_node("ArticlePath").text.contains(preload("res://handbook.gd").words("资料","資料","Reference")),"reference breadcrumb")
     check(app.manual_back() and page.model_view.visible,"return to original model")
-    page.get_node("HistoryTab").pressed.emit()
-    check(page.article.visible,"history tab")
+    page.get_node("ReturnArticle").pressed.emit()
+    check(page.article.visible,"reference button")
+    await shot("reference")
     page.article.get_node("InspectModel").pressed.emit()
     await shot("bench")
     check(page.model_view.visible and app.manual_back() and page.article.visible,"return from 3D")
@@ -100,7 +102,12 @@ func run()->void:
     for _i in 3:await process_frame
     page=app.reader.get_node("AircraftGuide")
     check(page.article.visible and page.article.scroll.scroll_vertical==167,"return lost reading position")
-    page.article.get_node("OpenSection2").pressed.emit()
+    if page.article.has_node("OpenSection2"):
+        page.article.get_node("OpenSection2").pressed.emit()
+    else:
+        var chapters:=page.article.get_node("ModelChapters") as OptionButton
+        for i in chapters.item_count:
+            if chapters.get_item_text(i)==page.tabs[2].text:chapters.item_selected.emit(i)
     check(page.current==2 and page.scroll.visible,"engine chapter")
     page.get_node("ReturnArticle").pressed.emit()
     check(page.article.visible,"return from chapter")
@@ -108,11 +115,17 @@ func run()->void:
     for _i in 3:await process_frame
     check(app.shelf.compact and app.reader.get_node("AircraftGuide").article.visible,"fold directory")
     app.shelf.toggle.pressed.emit()
-    for key in ["air/MiG-29A","air/J-7G","air/J-8I","air/B737-800","air/A340-313","wiki/engine-F404-GE-100","wiki/aileron","load/5"]:
+    for key in ["air/MiG-29A","air/J-7G","air/J-8I","air/B737-800","air/F-15C","air/A340-313","wiki/engine-F404-GE-100","wiki/sensor-F-15C","wiki/seat-F-15C","wiki/aileron","wiki/gear","wiki/engine-D30KU154-II","load/5","load/21"]:
         if not app.book.rows.has(key):continue
         app._wiki_follow(key)
         await shot(key.replace("/","-"))
-        if key=="wiki/aileron":
+        if key in ["wiki/gear","wiki/engine-D30KU154-II"]:
+            var photo:=app.reader.find_child("ReferenceView",true,false) as Button
+            check(photo!=null,"concept photograph "+key)
+            if photo:
+                photo.pressed.emit()
+                check(app.manual_back() and app.entry==key,"concept photograph return "+key)
+        elif key=="wiki/aileron":
             var diagram=app.reader.find_child("DiagramPosition",true,false)
             if diagram:
                 diagram.value=.17
@@ -130,6 +143,19 @@ func run()->void:
             var node_name:="StoreManual" if key.begins_with("load/") else "WikiPage" if key.begins_with("wiki/") else "AircraftGuide"
             var active=app.reader.get_node_or_null(node_name)
             check(active!=null and active.article!=null and not active.article.visible and active.model_view.visible,"model reader "+key)
+            active.get_node("ReturnArticle").pressed.emit()
+            await shot(key.replace("/","-")+"-reference")
+            var reader_index:=active.article.index as OptionButton
+            reader_index.item_selected.emit(1)
+            await shot(key.replace("/","-")+"-detail")
+            var photo:=active.article.find_child("StudyView",true,false) as Button
+            if photo:
+                var offset:int=active.article.scroll.scroll_vertical
+                photo.pressed.emit()
+                check(app.manual_back() and active.article.visible,"detail photo return "+key)
+                await process_frame
+                check(offset==active.article.scroll.scroll_vertical,"photo lost position "+key)
+            check(app.manual_back() and active.model_view.visible,"return to bench "+key)
     app.shelf._filter(4)
     check(app.shelf.first==app.entry,"recent ordering")
     app.shelf.get_node("ManualHome").pressed.emit()

@@ -6,8 +6,8 @@ const C=preload("res://carbon.gd")
 const B=preload("res://handbook.gd")
 const PHOTO=preload("res://handbook_photo.gd")
 const N=preload("res://designations.gd")
-var scroll:=ScrollContainer.new()
-var sheet:=Control.new()
+var scroll:ScrollContainer
+var sheet:Control
 var heights:Array[Label]=[]
 var zoom:Control
 var id:=""
@@ -119,7 +119,7 @@ const TERMS:={
     "挂载":["掛載","Stores"],"试算":["試算","Performance"],"接地":["接地","Landing"],
     "原理":["原理","Principle"],"转子":["轉子","Rotors"],"适用机型":["適用機型","Aircraft"],
     "其他挂载":["其他掛載","Other stores"],"演示":["演示","Demo"],"充填":["充填","Fuel"],
-    "历史":["歷史","History"],"机长":["機長","Length"],"翼展":["翼展","Span"],
+    "查看资料":["查看資料","Reference"],"机长":["機長","Length"],"翼展":["翼展","Span"],
     "翼面积":["翼面積","Wing area"],"机内燃油":["機內燃油","Internal fuel"],
     "设计正过载":["設計正過載","Load limit"],"动力":["動力","Powerplant"],
     "装备空重":["裝備空重","Equipped empty mass"],"满内油质量":["滿內油質量","Full-fuel mass"],
@@ -154,117 +154,166 @@ static func term(label:String)->String:
     if not TERMS.has(label):return label
     return B.words(label,TERMS[label][0],TERMS[label][1])
 
-func _action(i:int)->void:
-    open_section.call(i)
+const STUDIES=preload("res://wiki_studies.gd")
+const REFERENCES=preload("res://wiki_references.gd")
+var headings:Array=[]
+var offsets:Array[int]=[]
+var index:OptionButton
+var previous_focus:Control
+
+func _mark(title:String,y:float)->void:
+    headings.append(title)
+    offsets.append(maxi(0,roundi(y-14.)))
+
+func _jump(i:int)->void:
+    scroll.scroll_vertical=offsets[i]
+    _locate()
+
+func _locate(_value:=0.)->void:
+    if index==null:return
+    var top:=scroll.scroll_vertical
+    var at_end:=top>0 and top+scroll.size.y>=sheet.size.y-2.
+    var i:=offsets.size()-1
+    while i>0 and offsets[i]>top+2 and not at_end:i-=1
+    if i!=index.selected:index.select(i)
 
 func _actions(titles:Array)->void:
-    var total:=titles.size()
-    var primary:=minf(168.,span*.25)
+    var primary:=clampf(span*.17,104.,164.)
     var open:=C.button(self,B.words("查看模型","查看模型","View model"),margin,8.,primary,42.,
-        _action.bind(-1),"primary","cube" if primary>146. else "",16)
+        open_section.bind(-1),"primary","cube" if primary>146. else "",16)
     open.name="InspectModel"
-    var width:=(span-primary-10.)/maxi(total,1)
-    var order:=range(total)
+    var nav:=clampf(span*.19,128.,200.)
+    var x:=margin+primary+8.
+    index=C.field(self,headings,0,x,8.,nav,42.,_jump)
+    index.name="ArticleIndex"
+    index.accessibility_name=B.words("页内目录","頁內目錄","Contents")
+    index.tooltip_text=index.accessibility_name
+    index.add_theme_font_size_override("font_size",15)
+    scroll.get_v_scroll_bar().value_changed.connect(_locate)
+    x+=nav+8.
+    var room:=span+margin-x
+    var order:=range(titles.size())
     var inside:=titles.find("内饰")
     if inside>0:
         order.erase(inside)
         order.insert(1,inside)
-    for slot in total:
-        var i:int=order[slot]
+    var names:=[]
+    var needed:=0.
+    for i in order:
         var label:=term("参数" if i==0 else titles[i])
-        if N.locale=="en" and width<99. and titles[i]=="试算":label="Calc."
-        var button:=C.button(self,label,margin+primary+10.+width*slot,8.,width-2.,42.,
-            _action.bind(i),"ghost","",16)
-        button.name="OpenSection"+str(i)
-        button.tooltip_text=label
-        button.add_theme_font_size_override("font_size",B.point_size(label,C.font(),width-12.,16,12))
-        for state in ["normal","pressed","hover","disabled"]:
-            var box:=button.get_theme_stylebox(state).duplicate()
-            box.content_margin_left=3.
-            box.content_margin_right=3.
-            button.add_theme_stylebox_override(state,box)
+        names.append(label)
+        needed+=B.text_width(label,C.font(),14)+18.
+    # Keep every chapter reachable on narrow screens and in wider translations.
+    if needed>room:
+        var chapters:=C.field(self,names,0,x,8.,room,42.,func(slot:int):open_section.call(order[slot]))
+        chapters.name="ModelChapters"
+        chapters.allow_reselect=true
+        chapters.add_theme_font_size_override("font_size",15)
+        chapters.tooltip_text=B.words("模型分栏","模型分欄","Model sections")
+    else:
+        var extra:=(room-needed)/maxi(1,order.size())
+        for slot in order.size():
+            var label:String=names[slot]
+            var width:=B.text_width(label,C.font(),14)+18.+extra
+            var button:=C.button(self,label,x,8.,width-2.,42.,open_section.bind(order[slot]),"ghost","",14)
+            button.name="OpenSection"+str(order[slot])
+            button.tooltip_text=label
+            for state in ["normal","pressed","hover","disabled"]:
+                var box:=button.get_theme_stylebox(state).duplicate()
+                box.content_margin_left=3.
+                box.content_margin_right=3.
+                button.add_theme_stylebox_override(state,box)
+            x+=width
     C.divider(self,margin,57.,span,1.,C.RULE)
 
-# Additional photographs have their own captions, rights and enlargement
-# target. They can appear within an individual period of an article.
+# Additional plates illustrate a particular passage. Index 0 is the first
+# paragraph after the overview. They never shift when another image is absent.
 const PLATES:={
-    "F-15C":["eagle-tail","engine-F100-PW-220"],"B737-800":["engine-CFM56-7B26"],
-    "MiG-29A":["engine-RD-33","store-7"],"An-22":["antei-props","engine-NK12MA"],
-    "Lightning-F6":["lightning-xr758","store-36"],"F-CK-1A":["idf-sword","store-30"],
-    "F-20":["engine-F404-GE-100"],"J-10A":["engine-AL31FN"],"Su-15TM":["engine-R13-300"],
-    "B-52H":["engine-TF33-P-3"],"Trident-1E":["engine-Spey511-5"],
-    "engine-NK12MA":["antei-props"],"store-11":["store-10"],"store-36":["lightning-xr758"],
-    "store-16":["amraam-b"],"store-30":["idf-sword"],"store-7":["store-15"]}
+    "F-15C":{0:"engine-F100-PW-220",3:"eagle-tail"},
+    "B737-800":{0:"engine-CFM56-7B26"},
+    "MiG-29A":{2:"store-7"},
+    "An-22":{2:"engine-NK12MA"},
+    "Lightning-F6":{2:"store-36"},
+    "F-CK-1A":{0:"store-30"}}
 
 func _open_photo(code:="")->void:
     if is_instance_valid(zoom):return
-    zoom=Control.new()
-    zoom.name="Photograph"
-    C.full(self,zoom)
-    C.divider(zoom,0.,0.,size.x,size.y,B.paper())
-    C.button(zoom,B.words("返回正文","返回正文","Back to article"),margin,5.,184.,42.,close_photo,
-        "secondary","arrow--left",16).name="ClosePhoto"
-    var reader:=ScrollContainer.new()
-    reader.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(zoom,reader,margin,56.,size.x-margin-4.,size.y-60.)
-    var body:=Control.new()
-    body.size_flags_horizontal=SIZE_EXPAND_FILL
-    reader.add_child(body)
-    var captions:Array[Label]=[]
-    body.custom_minimum_size.y=PHOTO.draw(body,id if code.is_empty() else code,0.,0.,span,maxf(size.y-199.,240.),captions,Callable(),"Full")
+    previous_focus=get_viewport().gui_get_focus_owner()
+    for child in get_children():child.hide()
+    zoom=PHOTO.viewer(self,id if code.is_empty() else code,close_photo)
 
 func close_photo()->bool:
     if not is_instance_valid(zoom):return false
     remove_child(zoom)
     zoom.queue_free()
     zoom=null
+    for child in get_children():child.show()
+    if is_instance_valid(previous_focus) and previous_focus.is_visible_in_tree():previous_focus.grab_focus()
+    previous_focus=null
     return true
 
-func _timeline(history:Array,x:float,y:float,w:float)->float:
-    y=B.chapter(sheet,B.words("历史沿革","歷史沿革","History"),x,y,w,heights)
+func _photo(code:String,tag:String,x:float,y:float,w:float)->float:
+    if code.is_empty() or not PHOTO.available(code):return y
+    return PHOTO.draw(sheet,code,x,y,w,minf(326.,w*.71),heights,_open_photo.bind(code),tag)+12.
+
+func _cover(preview:Texture2D,y:float,w:float)->float:
+    if FORM.has(id) or PHOTO.available(id):
+        return PHOTO.draw(sheet,id,0.,y,w,clampf(size.y*.48,222.,396.),heights,_open_photo)
+    if preview==null:return y
+    var area:=minf(w*.6,clampf(size.y*.47,185.,340.))
+    C.divider(sheet,0.,y,w,area,C.CANVAS)
+    var model:=TextureRect.new()
+    model.name="ModelPlate"
+    model.texture=preview
+    model.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    model.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    model.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    C.place(sheet,model,0.,y,w,area)
+    return B.paragraph(sheet,B.words("模拟器三维模型 · 暂无对应实拍","模擬器三維模型 · 暫無對應實拍",
+        "Simulator model · No matching photograph"),0.,y+area+9.,w,15,C.MUTED,heights)+15.
+
+func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
+    var wide:=gutter>0.
+    var w:=floorf((span-gutter)*.55) if wide else span
+    var x:=w+gutter if wide else 0.
+    var other:=span-x
+    var aux:=y
+    var title:=B.words("发展沿革","發展沿革","Development")
+    if id.begins_with("seat-") or id.begins_with("sensor-") or id in ["store-8","store-9"] or (id.begins_with("store-") and int(id.trim_prefix("store-")) in N.TANK_TYPES):
+        title=B.words("装配与使用","裝配與使用","Installation")
+    _mark(title,y)
+    y=B.chapter(sheet,title,0.,y,w,heights)
     heights.back().name="Chronology"
-    var n:=0
-    var plates:Array=PLATES.get(id,[])
-    var entries:=history.filter(func(row):return row[0] not in ["资料","資料","Sources"] and not row[1].is_empty()).size()
-    var placed:=0
+    var plates:Dictionary=PLATES.get(id,{})
+    var count:=0
+    if study.size()>2 and study[2]!="":
+        aux=_photo(study[2],"Study",x,aux if wide else y,other)
+        if not wide:y=aux
     for row in history:
-        var source:bool=row[0] in ["资料","資料","Sources"]
-        var text:String=row[1]
-        if text.is_empty():continue
-        if source:
-            C.divider(sheet,x,y,w,1.,C.RULE)
-            y=B.paragraph(sheet,term(row[0])+"    "+text,x,y+11.,w,14,C.MUTED,heights)+12.
-            continue
-        var dx:=x+22.
-        var top:=y
-        var heading:String=row[0]
-        y=B.prose(sheet,heading,dx,y+2.,w-22.,heights,19,C.PALE,true,3)
-        heights.back().name="Period"+str(n)
-        y=B.prose(sheet,text,dx,y+3.,w-22.,heights,18,C.INK,false,7)+16.
-        heights.back().name="Event"+str(n)
-        C.divider(sheet,x+3.,top+12.,1.,y-top-6.,C.RULE)
-        C.divider(sheet,x,top+10.,7.,7.,C.PALE)
-        n+=1
-        while placed<plates.size() and n>=ceili(float(placed+1)*entries/(plates.size()+1.)):
-            var code:String=plates[placed]
-            if not PHOTO.description(code).is_empty():
-                y=PHOTO.draw(sheet,code,x+20.,y+6.,w-20.,minf(335.,w*.64),heights,_open_photo.bind(code),"PeriodPhoto"+str(placed))+15.
-            placed+=1
-    return y
+        if row[0] in ["资料","資料","Sources"] or row[1].is_empty():continue
+        var start:=y
+        y=B.prose(sheet,row[0],21.,y+3.,w-21.,heights,19,C.PALE,true,3)
+        heights.back().name="Period"+str(count)
+        y=B.prose(sheet,row[1],21.,y+5.,w-21.,heights,18,C.INK,false,6)+19.
+        heights.back().name="Event"+str(count)
+        C.divider(sheet,3.,start+14.,1.,y-start-9.,C.RULE)
+        C.divider(sheet,0.,start+12.,7.,7.,C.PALE)
+        if plates.has(count):
+            aux=_photo(plates[count],"PeriodPhoto"+str(count),x,maxf(aux,start) if wide else y,other)
+            if not wide:y=aux
+        count+=1
+    return maxf(y,aux)+8.
 
 func _facts(items:Array,x:float,y:float,w:float)->float:
     if items.is_empty():return y
-    y=B.chapter(sheet,B.words("模拟参数","模擬參數","Simulation data"),x,y+8.,w,heights)
-    for i in mini(items.size(),6):
-        var row:Array=items[i]
+    y=B.chapter(sheet,B.words("模拟参数","模擬參數","Simulation data"),x,y,w,heights)
+    for row in items:
         if row.size()<3:continue
         C.divider(sheet,x,y,w)
-        var title:=term(str(row[1]))
-        var end:=B.paragraph(sheet,title,x,y+8.,w*.42,15,C.MUTED,heights)
-        var value:=str(row[2])
-        var right:=B.paragraph(sheet,value,x+w*.435,y+8.,w*.565,16,C.INK,heights)
+        var end:=B.paragraph(sheet,term(str(row[1])),x,y+8.,w*.42,15,C.MUTED,heights)
+        var right:=B.paragraph(sheet,term(str(row[2])),x+w*.435,y+8.,w*.565,16,C.INK,heights)
         heights.back().horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-        y=maxf(end,right)+3.
+        y=maxf(end,right)+5.
     return y+14.
 
 func _related(sections:Array,x:float,y:float,w:float)->float:
@@ -274,63 +323,77 @@ func _related(sections:Array,x:float,y:float,w:float)->float:
         for row in chapter[1]:
             if row.size()<4 or row[3]=="" or targets.has(row[3]):continue
             var key:=str(row[3])
-            var title:=str(row[2])
-            if key.begins_with("wiki/") and str(row[1])!=title:
-                title=term(str(row[1]))+"    "+title
-            targets[key]=title
+            # The switcher lists every unrelated store. Keep the actual aircraft
+            # and subject links here instead.
+            if id.begins_with("store-") and key.begins_with("load/"):continue
+            var label:=term(str(row[2]))
+            if key.begins_with("wiki/") and term(str(row[1]))!=label:
+                label=term(str(row[1]))+"    "+label
+            targets[key]=label
             if targets.size()==8:break
         if targets.size()==8:break
     if targets.is_empty():return y
-    y=B.chapter(sheet,B.words("参阅","參閱","See also"),x,y+6.,w,heights)
+    y=B.chapter(sheet,B.words("参阅","參閱","See also"),x,y,w,heights)
     for key in targets:
         var link:=B.link(sheet,str(targets[key]),x,y,w,go.bind(key))
         y+=link.size.y+2.
     return y+14.
+
+func _sources(history:Array,x:float,y:float,w:float)->float:
+    var links:Array=REFERENCES.SOURCES.get(id,[])
+    var note:=""
+    for row in history:
+        if row[0] in ["资料","資料","Sources"]:note=row[1]
+    if links.is_empty() and note.is_empty():return y
+    y=B.chapter(sheet,B.words("资料来源","資料來源","Sources"),x,y,w,heights)
+    y=B.paragraph(sheet,note,x,y,w,15,C.MUTED,heights)+5.
+    for source in links:
+        y=B.source(sheet,source,x,y,w)
+    return y
 
 func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture2D,inspect:Callable,follow:Callable)->void:
     name="ModelArticle"
     id=code
     open_section=inspect
     go=follow
-    margin=clampf(size.x*.036,26.,56.)
+    margin=clampf(size.x*.036,22.,56.)
     span=size.x-2.*margin
     C.divider(self,0.,0.,size.x,size.y,B.paper())
-    _actions(titles)
+    scroll=ScrollContainer.new()
+    sheet=Control.new()
     scroll.name="Reading"
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     C.place(self,scroll,margin,58.,size.x-margin-5.,size.y-60.)
     sheet.size_flags_horizontal=SIZE_EXPAND_FILL
     scroll.add_child(sheet)
-    var wide:=span>=625.
-    var left:=floorf(span*.49) if wide else span
-    var gutter:=clampf(span*.044,29.,64.)
-    var right:=span-left-gutter if wide else span
+    var wide:=span>=685.
+    var gutter:=clampf(span*.04,28.,64.) if wide else 0.
+    var left:=floorf((span-gutter)*.46) if wide else span
     var column:=left+gutter if wide else 0.
-    var y:=24.
-    if FORM.has(code) or not PHOTO.description(code).is_empty():
-        y=PHOTO.draw(sheet,code,0.,y,left,clampf(size.y*.54,227.,440.),heights,_open_photo)
-    elif preview!=null:
-        var area:=minf(left*.58,clampf(size.y*.5,200.,394.))
-        C.divider(sheet,0.,y,left,area,C.CANVAS)
-        var model:=TextureRect.new()
-        model.name="ModelPlate"
-        model.texture=preview
-        model.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        model.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        model.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        C.place(sheet,model,0.,y,left,area)
-        y=B.paragraph(sheet,B.words("图 1    模拟器三维模型","圖 1    模擬器三維模型","Fig. 1    Simulator model"),0.,y+area+9.,left,15,C.MUTED,heights)+14.
-    var lead:String=sections[0][0]
-    y=B.chapter(sheet,B.words("简介","簡介","Overview"),0.,y+4.,left,heights)
-    y=B.prose(sheet,lead,0.,y,left,heights,18,C.INK)+12.
-    var aux:=24. if wide else y+8.
-    if not history.is_empty():
-        aux=_timeline(history,column,aux,right)
+    var right:=span-column
+    var y:=_cover(preview,22.,left)
+    var overview:=B.words("简介","簡介","Overview")
+    _mark(overview,0.)
+    var aux:=B.chapter(sheet,overview,column,22. if wide else y,right,heights)
+    aux=B.prose(sheet,sections[0][0],column,aux,right,heights,19,C.INK)+18.
+    var study:=STUDIES.study(id,N.locale)
+    if not study.is_empty():
+        aux=B.prose(sheet,study[0],column,aux,right,heights,20,C.PALE,true,4)+4.
+        heights.back().name="StudyTitle"
+        aux=B.prose(sheet,study[1],column,aux,right,heights,18,C.INK,false,6)+16.
+        heights.back().name="StudyText"
+    y=maxf(y,aux)+10.
+    if not history.is_empty():y=_timeline(history,study,y,gutter)
     else:
-        aux=B.chapter(sheet,B.words("工作原理","工作原理","Operation"),column,aux,right,heights)
         for i in range(1,sections.size()):
-            if not str(sections[i][0]).is_empty():
-                aux=B.prose(sheet,sections[i][0],column,aux,right,heights,18,C.INK)+14.
-    y=_facts(sections[0][1],0.,y if wide else aux+8.,left)
-    aux=_related(sections,column,aux if wide else y,right)
-    sheet.custom_minimum_size.y=maxf(y,aux)+36.
+            if str(sections[i][0]).is_empty():continue
+            y=B.chapter(sheet,term(titles[i]),0.,y,span,heights)
+            y=B.prose(sheet,sections[i][0],0.,y,span,heights,18,C.INK)+14.
+    _mark(B.words("模拟参数","模擬參數","Simulation data"),y)
+    aux=_facts(sections[0][1],0.,y,left)
+    y=_related(sections,column,y if wide else aux,right)
+    y=maxf(y,aux)+14.
+    _mark(B.words("资料来源","資料來源","Sources"),y)
+    y=_sources(history,0.,y,span)
+    sheet.custom_minimum_size.y=y+36.
+    _actions(titles)

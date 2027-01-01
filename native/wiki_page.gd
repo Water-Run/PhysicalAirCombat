@@ -7,6 +7,12 @@ const BOOK=preload("res://handbook.gd")
 const CATALOG=preload("res://wiki_catalog.gd")
 const FIGURE=preload("res://wiki_figure.gd")
 const LABELS=preload("res://designations.gd")
+const LANDMARKS=preload("res://wiki_landmarks.gd")
+const STUDIES=preload("res://wiki_studies.gd")
+const PHOTO=preload("res://handbook_photo.gd")
+const PLATES:={"gear":"ng-bay","hydraulic":"ng-bay","radar":"sensor-F-15C","escape":"seat-F-15C",
+    "canard":"J-10A","mixer":"Mirage-2000-5","inlet":"MiG-29A","turbofan":"engine-CFM56-7B26",
+    "turbojet":"engine-J85-GE-13","burner":"engine-F404-GE-100","spool":"engine-RD-33"}
 signal follow(key:String)
 var sheet:Control
 var content_width:=0.
@@ -14,6 +20,12 @@ var heights:Array[Label]=[]
 var illustration:FIGURE
 var enlarged:Control
 var expanded_figure:FIGURE
+var photo_view:Control
+
+func _open_photo(subject:String)->void:
+    if is_instance_valid(photo_view):return
+    get_node("Article").hide()
+    photo_view=PHOTO.viewer(self,subject,step_back)
 
 func _enlarge(event:InputEvent=null)->void:
     if event!=null and not (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):return
@@ -34,6 +46,14 @@ func _enlarge(event:InputEvent=null)->void:
     get_viewport().set_input_as_handled()
 
 func step_back()->bool:
+    if is_instance_valid(photo_view):
+        remove_child(photo_view)
+        photo_view.queue_free()
+        photo_view=null
+        get_node("Article").show()
+        var picture:=find_child("ReferenceView",true,false) as Button
+        if picture!=null:picture.grab_focus()
+        return true
     if not is_instance_valid(enlarged):return false
     illustration.get_node("DiagramPosition").value=expanded_figure.t
     if illustration.swept!=expanded_figure.swept:illustration.get_node("Sweep").pressed.emit()
@@ -92,17 +112,27 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         note+=BOOK.words("示意图。滑块控制图中的变化。","示意圖。滑桿控制圖中的變化。","  ·  Interactive diagram")
         aux=BOOK.paragraph(sheet,note,x,aux,aside,15,C.MUTED,heights)+14.
         heights.back().name="DiagramCaption"
+    var study:=STUDIES.study(code,LABELS.locale)
+    var plate:String=PLATES.get(code,"") if study.is_empty() else study[2]
+    if PHOTO.available(plate):
+        aux=PHOTO.draw(sheet,plate,x,aux,aside,288.,heights,_open_photo.bind(plate))
     if not wide:y=aux
-    var story:=preload("res://wiki_history.gd").concept(code)
+    var story:=preload("res://wiki_history.gd").concept(code,LABELS.locale)
     var sections:=[
         [BOOK.words("工作原理","工作原理","Principle"),record.principle],
-        [BOOK.words("历史沿革","歷史沿革","History"),story],
+        [BOOK.words("资料与沿革","資料與沿革","Reference"),story],
         [BOOK.words("模拟观察","模擬觀察","In the simulator"),record.observe],
         [BOOK.words("适用范围","適用範圍","Scope"),record.limits]]
+    if not study.is_empty():sections.insert(1,study)
     for row in sections:
         if str(row[1]).is_empty():continue
         y=BOOK.chapter(sheet,row[0],0.,y,w,heights)
         y=BOOK.prose(sheet,row[1],0.,y,w,heights,18,C.INK)+21.
+    var sources:=LANDMARKS.sources(code)
+    if sources.is_empty():sources=preload("res://wiki_references.gd").SOURCES.get(code,[])
+    if not sources.is_empty():
+        y=BOOK.chapter(sheet,BOOK.words("资料来源","資料來源","Sources"),0.,y,w,heights)
+        for source in sources:y=BOOK.source(sheet,source,0.,y,w)
     aux=_references(catalog,record,x,aux if wide else y,aside)
     sheet.custom_minimum_size.y=maxf(y,aux)+29.
 

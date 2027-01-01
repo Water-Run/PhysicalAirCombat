@@ -3,6 +3,54 @@
 extends RefCounted
 
 const DATA:={
+    "sensor-F-15C": {
+        "path": "res://reference_components/sensor-F-15C.jpg",
+        "title": "APG-63 radar of F-15 1985.JPEG",
+        "credit": "MSgt. Michael Harrington, USAF",
+        "license": "Public domain · USAF",
+        "source": "https://commons.wikimedia.org/wiki/File:APG-63_radar_of_F-15_1985.JPEG",
+        "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
+        "caption": "1985 年 10 月 15 日，美空军地勤人员更换 F‑15C 的 AN/APG‑63 天线。平板后方可见支架。",
+        "caption_en": "USAF personnel replacing an F-15C AN/APG-63 antenna, 15 October 1985. The frame is visible behind the array.",
+        "related": false,
+        "sha256": "6b52b529f3f83339ffd4c788340674f842f12031b7b48ba79a264334ab0ffd63"
+    },
+    "seat-F-15C": {
+        "path": "res://reference_components/seat-F-15C.jpg",
+        "title": "Aces 2 ejection seat.jpg",
+        "credit": "A1C Gino Reyes, USAF",
+        "license": "Public domain · USAF",
+        "source": "https://commons.wikimedia.org/wiki/File:Aces_2_ejection_seat.jpg",
+        "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
+        "caption": "检修中的 ACES II 弹射座椅。照片未注明装机批次。",
+        "caption_en": "An ACES II seat undergoing maintenance. The aircraft variant is unidentified.",
+        "related": true,
+        "sha256": "758cf24337d940cdea535194375341d41f6ba4511f600c872aceeddd93e46142"
+    },
+    "ng-bay": {
+        "path": "res://reference_components/ng-bay.jpg",
+        "title": "737-800 main gear bay (3858029769).jpg",
+        "credit": "RAF-YYC",
+        "license": "CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:737-800_main_gear_bay_%283858029769%29.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "caption": "737‑800 的主轮舱。管路沿舱壁绕开轮组占用的空间。",
+        "caption_en": "A 737-800 main gear bay. Lines run around the space occupied by the retracted wheels.",
+        "related": false,
+        "sha256": "9991e1794a9d86049209d5161312ae4d86ac8c5b9860a0ddadaf540b9a82200b"
+    },
+    "engine-CFM56-5C4": {
+        "path": "res://reference_components/engine-CFM56-5C4.jpg",
+        "title": "CFM56 engine of an Airbus A340.jpg",
+        "credit": "Cory Barnes",
+        "license": "CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:CFM56_engine_of_an_Airbus_A340.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "caption": "A340 翼下的 CFM56。照片未标明具体推力级别。",
+        "caption_en": "A CFM56 under an A340 wing. The exact thrust rating is unidentified.",
+        "related": true,
+        "sha256": "fef3c5f430180a595c12332ac51ba531cec138a069a7c097d6f7da1900d170be"
+    },
     "engine-RD-33": {
         "path": "res://reference_components/engine-RD-33.jpg",
         "title": "Collections of the UMMC Museum (May 2024) - 5.jpg",

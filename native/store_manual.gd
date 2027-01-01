@@ -125,10 +125,7 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     for k in TYPES:
         if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.store_title(k),"load/"+str(k)])
     add_tab("其他挂载","grid","选择另一件展品，对照外形、质量和内部功能分区。",switcher)
-    if tank:
-        finish([["用途","机内油箱容量有限时，外挂油箱可以增加燃油储量。满油、空箱和离架后的重量及阻力条件不同。"],
-            ["模拟范围","手册说明采用模拟器配置。装机时外油按实际剩余量参与总重，抛掉油箱也会带走箱体及剩余燃油。"],["资料",note[3]]])
-    else:finish(STORIES.history(photo_subject,NAMES.locale))
+    finish(STORIES.history(photo_subject,NAMES.locale))
 
 func _set_view(which:int)->void:
     super._set_view(which)

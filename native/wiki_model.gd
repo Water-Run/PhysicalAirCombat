@@ -9,6 +9,8 @@ var article:ARTICLE
 var return_book:Button
 var from_article:=false
 var bench_subtitle:=""
+var article_offset:=0
+var model_path:=""
 const RIG=preload("res://rig.gd")
 const STUDIO=preload("res://bay.gd")
 signal follow(key:String)
@@ -101,6 +103,7 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     grid.name="Blueprint"
     C.place(self,grid,0.,119.,size.x,data_y-162.)
     BOOK.header(self,title,BOOK.words("模型","模型","MODEL")+"    /    "+group,subtitle,back,inset,span,controls_span+15.)
+    model_path=get_node("ArticlePath").text
     stage=STUDIO.new()
     add_child(stage)
     stage.choose_backdrop(3)
@@ -484,9 +487,8 @@ func finish(story:Array)->void:
     if is_instance_valid(specimen):
         article=ARTICLE.new()
         C.place(self,article,0.,119.,size.x,size.y-119.)
-        article.setup(str(get("story_code")) if scene_aircraft else photo_subject,titles,sections,history,
-            stage.get_texture(),_inspect_chapter,follow.emit)
-        var action:=BOOK.words("查看历史","查看歷史","History") if not history.is_empty() else BOOK.words("查看资料","查看資料","Article")
+        article.name="ModelArticle"
+        var action:=ARTICLE.term("查看资料")
         return_book=C.button(self,action,
             size.x-inset-367.,6.,118.,34.,_book,"ghost","arrow--up-right",15)
         return_book.name="ReturnArticle"
@@ -511,6 +513,11 @@ func _inspect_chapter(index:int)->void:
 
 func _book()->void:
     if article==null:return
+    # Opening the 3D bench need not load photographs or shape a long article.
+    if article.sheet==null:
+        article.setup(str(get("story_code")) if scene_aircraft else photo_subject,titles,sections,history,
+            stage.get_texture(),_inspect_chapter,follow.emit)
+        BOOK.restore_scroll(article.scroll,article_offset)
     if pane_mode!=0:_layout(0)
     if custom.has(current):show_section(0)
     if is_instance_valid(extra_action):extra_action.hide()
@@ -518,6 +525,8 @@ func _book()->void:
         child.hide()
     article.show()
     return_book.hide()
+    get_node("ArticlePath").text=model_path.replace(BOOK.words("模型","模型","MODEL")+"    /    ",
+        BOOK.words("资料","資料","Reference")+"    /    ")
     get_node("ArticlePath").size.x=span-252.
     get_node("ArticleTitle").size.x=span
     var summary:=get_node("ArticleSubtitle") as Label
@@ -530,6 +539,7 @@ func _bench_view()->void:
     article.close_photo()
     article.hide()
     return_book.show()
+    get_node("ArticlePath").text=model_path
     if is_instance_valid(extra_action):extra_action.show()
     for child in [bar,scroll,model_view,table,section_bar,get_node("Blueprint")]+controls+tools:
         child.show()
@@ -622,7 +632,7 @@ func _read_all()->void:
         if i+1<tabs.size():C.divider(panel,20.,y,span-57.)
     if not history.is_empty():
         C.divider(panel,20.,y,span-57.)
-        C.label(panel,BOOK.words("历史沿革","歷史沿革","History"),36.,y+4.,span-85.,43.,21,C.INK,1)
+        C.label(panel,BOOK.words("资料与沿革","資料與沿革","Reference"),36.,y+4.,span-85.,43.,21,C.INK,1)
         y=_story(y+53.)
     panel.custom_minimum_size.y=y+13.
     _read_position(int(chapters.get(current,0.)))
@@ -681,7 +691,7 @@ func save_reader()->Dictionary:
     return {"tab":current,"mode":mode,"rotation":Vector2(yaw,tilt),"zoom":scale_view,"scroll":scroll.scroll_vertical,
         "outside":outside_orbit,"preset":preset_index,"inside":Vector3(stage.camera.azimuth,stage.camera.elevation,stage.camera.fov_target) if interior else inside_orbit,
         "last_outside":outside_preset,"last_inside":inside_preset,"offsets":section_offsets.duplicate(),"layout":pane_mode,"article":article!=null and article.visible,
-        "direct":from_article,"article_y":article.scroll.scroll_vertical if article!=null else 0}
+        "direct":from_article,"article_y":article.scroll.scroll_vertical if article!=null and article.scroll!=null else article_offset}
 
 func restore_reader(saved:Dictionary)->void:
     if saved.is_empty():return
@@ -701,6 +711,7 @@ func restore_reader(saved:Dictionary)->void:
     _position()
     _read_position(int(saved.scroll))
     if article!=null:
-        BOOK.restore_scroll(article.scroll,int(saved.get("article_y",0)))
+        article_offset=int(saved.get("article_y",0))
+        BOOK.restore_scroll(article.scroll,article_offset)
         from_article=saved.get("direct",false)
         if saved.get("article",false) or legacy:_book()

@@ -359,42 +359,96 @@ static func keywords(code:String)->String:
         for row in archive.get(code,[]):
             words.append(row[0])
             words.append(row[1])
-    return "历史 歷史 沿革 history "+" ".join(words)
+    return "资料 資料 reference 历史 歷史 沿革 history "+preload("res://wiki_studies.gd").keywords(code)+" "+" ".join(words)
+
+const FIT_EN:={
+    "sensor-F-20":[["1984 · The APG-67 programme",
+        "The F-20 needed a multimode radar small enough for a light fighter. SAE published a development account in 1984 and an account of test instrumentation in 1986. The exhibit represents the programme rather than an individual test fit."],
+        ["Sources","SAE Technical Papers 841453 and 861823"]],
+    "sensor-F-15C":[["From mechanical to electronic scanning",
+        "The early APG-63 used a mechanically steered flat array. Some later upgrades introduced active electronic scanning. The model retains the mechanical mount and the simulator’s common sweep display."],
+        ["Sources","USAF F-15 radar modernisation records"]],
+    "sensor-MiG-29A":[["The early single-seater",
+        "The N019 installation belongs to the early MiG-29. Later upgrade programmes changed equipment across several national fleets. The mounting frame illustrates the early layout, with individual details estimated."],
+        ["Sources","USAF Museum and MiG-29 aircraft references"]],
+    "sensor-J-7G":[["2004 · Changes in service",
+        "Accounts of the G entering service describe radar and head-up display improvements. The KLJ-6E designation follows the project configuration. Internal dimensions are estimates for the nose cone."],
+        ["Sources","China Aviation News, J-7G introduction"]],
+    "sensor-J-8I":[["1981 · An all-weather J-8",
+        "The J-8I prototype flew in April 1981. A centrebody installation kept the intake at the nose. The later J-8II moved the ducts out to the sides, changing the available volume."],
+        ["Sources","China Aviation News, J-8 history"]],
+    "sensor-J-10A":[["The early single-seater",
+        "A chin inlet freed the nose for a radar. The simulated unit represents a pulse-Doppler class using the space modelled in the early A. The exact production variant remains unconfirmed."],
+        ["Sources","J-10 development history and model installation data"]],
+    "sensor-F-CK-1A":[["The A model and later upgrades",
+        "The first single-seat production IDF carried a radar between the side intakes. Subsequent C/D development included avionics changes. This display retains the early A layout."],
+        ["Sources","AIDC, IDF development history"]],
+    "sensor-H-6N":[["2024 · A dated view of the nose",
+        "The public photograph of 29 November 2024 shows the dark radome below the probe. The display illustrates mounting and power connections. The internal equipment batch remains unknown."],
+        ["Sources","Japan Air Self-Defense Force, 29 November 2024"]],
+    "sensor-Mirage-2000-5":[["An EI installation",
+        "The single-seat 2000-5EI introduced RDY equipment to this fleet. A common simulated antenna illustrates movement inside the forward fuselage. Its dimensions are estimates."],
+        ["Sources","Air Force M2000-5 aircraft record"]],
+    "sensor-Su-15TM":[["A separate radar compartment",
+        "Side intakes left room for the Taifun-M. The mounting frame illustrates the position inside the radome. The simulator uses its shared sensor display."],
+        ["Sources","Museum Fund of Ukraine and Su-15TM photographs"]],
+    "seat-F-20":[["The prototype record",
+        "Stencel developed the S-III-S. Later records also use the name UPCo. This is a reference installation, with the precise equipment of each F-20 prototype still uncertain."],
+        ["Sources","The Ejection Site and Dziennik Zbrojny"]],
+    "seat-MiG-29A":[["The German fleet record",
+        "The German flight manual describes two stabilising drogues preceding main canopy deployment. The headrest assembly and rear guides help identify the K-36DM family."],
+        ["Sources","GAF T.O. 1F-MIG29-1 and The Ejection Site"]],
+    "seat-F-15C":[["1982 · A seat in several fleets",
+        "By 1982 USAF safety publications described ACES II installations on the F-15, F-16 and A-10. Simulated trials illustrate why deployment timing can vary with conditions."],
+        ["Sources","Flying Safety, August 1982 and TAC Attack, February 1985"]],
+    "seat-J-7G":[["Development of rocket assistance",
+        "A booster can continue accelerating a seat after it leaves the rails. This domestic zero-zero fit remains a family estimate. Seat designations from export variants cannot identify an individual J-7G."],
+        ["Sources","Published J-7 accounts and simulator seat installation"]],
+    "seat-J-8I":[["The canopy and the rail axis",
+        "The three-part windscreen remains fixed as the hinged hood clears. The simulated trials compare clearance at different attitudes. The seat batch and actual sequencing of the early all-weather J-8 remain uncertain."],
+        ["Sources","Simulator escape trials and J-8 family records"]],
+    "seat-J-10A":[["A single-seat cockpit",
+        "The canopy must clear the path above the seat. The display uses a generic domestic zero-zero configuration with estimated masses and timings. No batch-specific escape envelope has been established."],
+        ["Sources","Simulator cockpit and escape installation"]],
+    "seat-F-CK-1A":[["The Mk12 family",
+        "Martin-Baker lists the F-CK-1 among Mk12 aircraft. The right-hand stick, reclined seat and canopy locate the pilot in the model. Timings depend on simulated conditions."],
+        ["Sources","Martin-Baker Mk12 and Taiwan Air Power"]],
+    "seat-J-12":[["A narrow experimental cockpit",
+        "A single pilot sits on the centreline between a fixed windscreen and a moving canopy. The museum record establishes the prototype history. The rails and timing are estimates from contemporary layouts."],
+        ["Sources","Nanjing University of Aeronautics and Astronautics museum"]],
+    "seat-H-6N":[["A family reference",
+        "The four simulated stations follow published layouts of related aircraft. The captain sits at the front left under a separate hatch. Public accounts of the K model do not establish the N seat batch."],
+        ["Sources","China News Service, H-6K crew layout, 3 March 2016"]],
+    "seat-B-52H":[["The five-person crew",
+        "The pilots sit at the front on the upper deck. Two more crew positions are below and one is farther aft. Each position records its own simulated loads."],
+        ["Sources","USAF B-52H fact sheet and museum photographs"]],
+    "seat-Mirage-2000-5":[["Canopy clearance",
+        "The EI hood hinges behind the pilot during normal access. Its release during escape is a separate motion. Position and timing in this Mk10 reference are estimates for the single-seater."],
+        ["Sources","Martin-Baker Mk10 family and M2000-5 aircraft record"]],
+    "seat-Su-15TM":[["The KS-4 reference",
+        "The sliding hood moves aft for routine access. During simulated escape the canopy and seat separate independently. The KS-4 family informed the appearance. Mass, timing and clearances are estimates."],
+        ["Sources","KS-4 family reference and Kyiv museum records"]],
+    "seat-Lightning-F6":[["The Lightning’s narrow cockpit",
+        "A catapult and drogue system represents the single-seat installation. The model coasts after rail exit. Changes to individual aircraft such as XR728 have not been verified in full."],
+        ["Sources","Lightning F.6 airframe records and Mk4 family data"]],
+}
 
 static func equipment(code:String,lang:String)->Array:
-    if code=="seat-Lightning-F6":
-        if lang=="zh_CN":return [["闪电单座舱","座椅和舱盖在模型中分别运动。与带火箭助推的座椅相比，离轨后不再有持续推力。"],
-            ["资料","本项目闪电 F.6 座椅和机体资料。展品为模拟近似，未核实 XR728 各批次内构。"]]
-        if lang=="zh_TW":return [["閃電單座艙","座椅和艙蓋分開運動。模擬座椅離軌後沒有持續推力。"],
-            ["資料","本項目閃電 F.6 座椅與機體資料。展品為模擬近似。"]]
-        return [["A single-seat cockpit","The model separates the canopy before the seat. After it leaves the rails the seat coasts until the drogue opens."],
-            ["Sources","Lightning F.6 airframe and seat records in this simulator. The internal geometry is approximate."]]
-    var reference:=preload("res://equipment_stories.gd").history(code,lang)
-    if not reference.is_empty():return reference
-    if lang=="en" and code=="seat-Su-15TM":return [
-        ["Seat and canopy","The canopy slides aft for normal access. In the escape sequence, the removable hood and the seat travel separately."],
-        ["Sources","KS-4 family reference. Seat mass, timing and clearances are estimates for this simulation."]]
-    if lang=="zh_TW" and code=="seat-Su-15TM":return [
-        ["座椅與艙蓋","正常進出時艙蓋向後滑動。緊急離機時，活動艙蓋和座椅分別運動。"],
-        ["資料","外觀參考 KS-4 系列。質量、時序和淨空只用於遊戲模擬。"]]
-    if lang=="en" and code=="sensor-Su-15TM":return [
-        ["Nose compartment","Side intakes leave the nose available for the Taifun-M. The exhibit shows the antenna mount relative to the radome."],
-        ["Sources","Museum Fund of Ukraine and Su-15TM photographs. The display uses the simulator’s existing sensor model."]]
-    if lang=="zh_TW" and code=="sensor-Su-15TM":return [
-        ["機鼻設備艙","進氣口移至兩側後，機鼻留給颱風-M。展臺顯示天線支座和雷達罩的相對位置。"],
-        ["資料","烏克蘭國家博物館藏品目錄及蘇-15TM 實拍。顯示沿用模擬器通用感測器。"]]
-    if code=="engine-NK12MA":
-        if lang=="en":return [
-            ["One gearbox", "A single gearbox drives two four-bladed propellers in opposite directions. Both rows work on the same stream of air."],
-            ["Pitch and speed", "Turn the exhibit slowly to compare the rows. During flight, the governor alters blade pitch to regulate speed. Thrust affects the airflow over the wing behind each engine."],
-            ["Sources", "Antonov aircraft history, Kuznetsov NK-12MA data sheet and N. V. Yakubovich on the An-22. The blade sections and transmission losses are estimates."]]
-        if lang=="zh_TW":return [
-            ["兩副槳共用一具減速器","前槳和後槳各有四片葉片。減速器讓兩排槳反向轉動，對同一股氣流做功。"],
-            ["槳距與轉速","慢轉展品可以觀察兩排葉片的相對位置。飛行中，調速器透過改變槳距調節負載。機翼上位於槳流中的部分會隨推力變化。"],
-            ["資料","安東諾夫公司機型沿革、庫茲涅佐夫 NK-12MA 資料表及雅庫博維奇《安-22 安泰》。葉片型面和傳動效率按遊戲擬合。"]]
-    return EQUIPMENT.get(code,[])
+    var story:=preload("res://equipment_stories.gd").history(code,lang)
+    if not story.is_empty():return story
+    if not lang.begins_with("zh") and FIT_EN.has(code):return FIT_EN[code]
+    var rows:Array=EQUIPMENT.get(code,[])
+    if lang!="zh_TW":return rows
+    var result:=[]
+    for row in rows:
+        result.append([preload("res://zh_script.gd").convert(row[0],lang),
+            preload("res://zh_script.gd").convert(row[1],lang)])
+    return result
 
 const EQUIPMENT:={
+    "seat-Lightning-F6":[
+        ["闪电单座舱","座椅和舱盖分别运动。模拟器采用弹射筒与稳定伞，离轨后不再有持续推力。XR728 各批次的具体内构仍待核实。"],
+        ["资料","英国皇家空军博物馆闪电 F.6 档案与 Martin-Baker Mk4 系列资料。"]],
     "engine-R13-300":[
         ["双转子","低压与高压压气机各有转轴，可对照座舱转速表上的两根指针。"],
         ["襟翼引气","襟翼放下后，压气机引气可沿襟翼前缘上方的缝口排出。模拟器按压力、活门开度与外界气压计算流量。"],
@@ -430,10 +484,10 @@ const EQUIPMENT:={
     "sensor-H-6N":[["机头外形","黑色雷达罩位于受油管下方。模型内的扫描机构只说明安装、供电与转动关系。"],["资料","日本航空自卫队，2024 年 11 月 29 日公开照片。内部设备批次待核实。"]],
     "seat-J-12":[
         ["窄机身里的单座","歼-12 是单座试飞原型。模拟座舱以内外共用的风挡、活动舱盖和舱沿为边界，驾驶员眼位在机身中线上。"],
-        ["资料与局限","南京航空航天大学航空航天馆的馆藏说明介绍了原型机的来历。缺少可核实的座椅型号和完整座舱测绘，座椅、导轨、仪表位置和离机时序按同年代飞机推定。"]],
+        ["资料","南京航空航天大学航空航天馆的馆藏说明介绍了原型机的来历。缺少可核实的座椅型号和完整座舱测绘，座椅、导轨、仪表位置和离机时序按同年代飞机推定。"]],
     "seat-B-52H":[
         ["分层机组","机长与副驾驶在上层左右两侧。两名成员在下层，后部还有一个工作席。通过成员视角切换位置可观察层间高度与视线差异。"],
-        ["当前范围","美国空军公开机型资料及博物馆照片用于核对布局。此版只有机长顶盖与座椅可以单独离机，其余四名成员保留受载记录，尚未模拟每个位置的离机过程。"]],
+        ["资料","美国空军公开机型资料及博物馆照片用于核对布局。此版只有机长顶盖与座椅可以单独离机，其余四名成员保留受载记录，尚未模拟每个位置的离机过程。"]],
     "seat-H-6N":[["前排左座","机长上方有单独的顶盖。俯视时可观察顶盖脱离和左前席离机，机身其他位置仍保留乘员。"],["资料","中国新闻网，2016 年 3 月 3 日轰-6K 机组布局。N 型座椅采用通用模拟参数。"]],
     "engine-WP7B":[
         ["1967 年 6 月","涡喷-7 基本型生产定型，后来形成多个改型。系列采用双转子轴流压气机，并带有加力段。"],
@@ -545,31 +599,10 @@ const EQUIPMENT:={
         ["资料","国产火箭弹射座椅公开报道、歼-7 机型资料"]]
 }
 
-static func concept(code:String)->String:
-    match code:
-        "engine-D30KU154-II":
-            return "图-154M 采用 D-30KU-154 系列发动机。联合发动机集团分别记录了装机试飞和量产经过。这里的 D30KU154-II 是模拟动力表的名称，展台用通用双转子图解释工作过程。"
-        "canard":return "歼-10 首架原型机于 1998 年 3 月完成首飞。手册采用早期单座型介绍鸭式布局，展台可以直接比较前翼和主翼的位置。"
-        "lift","drag","aoa","stall":
-            return "1901 年，莱特兄弟重新检查滑翔试验使用的气动数据。他们在风洞中换用不同翼型，用两副天平分别比较升力和阻力。"
-        "aileron","roll","rudder","sideslip":
-            return "莱特兄弟早期用扭转机翼来控制滚转。1902 年的滑翔试验又让可动方向舵与机翼扭转配合，帮助修正转弯时机头偏向另一侧的问题。"
-        "trim","mixer","hydraulic","electric","elevator","stabilator","spoileron":
-            return "1972 年 5 月，NASA 的 F-8 研究机用数字电传系统完成飞行。飞行员和舵面之间加入计算机后，操纵杆的位移与各片舵面的偏角可以有不同的对应关系。"
-        "mach","buffet":
-            return "1947 年，贝尔 X-1 完成超声速飞行。跨声速研究需要试飞员记录速度变化时的操纵响应，并与仪器测到的压力和振动对照。"
-        "thrust","inlet","burner","spool","turbojet":
-            return "早期涡喷试验中，弗兰克·惠特尔团队把压气机、燃烧室和涡轮组合成连续工作的动力装置。与活塞发动机带动螺旋桨的布局相比，气流经过发动机本身就能产生推力。"
-        "turbofan":
-            return "1990 年代，CFM56-7 系列随新一代 737 进入试验和交付。对照手册中的涡喷-13F 和 CFM56-7B26，前级风扇与核心机的直径差十分明显。"
-        "radar","weatherRadar","doppler","track":
-            return "美国从 1992 年开始部署新一代地面天气雷达。多普勒观测增加了降水粒子沿视线运动的信息。这里举的是地面气象观测实例，和机鼻内的机载设备用途不同。"
-        "weather":
-            return "NASA 曾让装备大量仪器的 F-106B 进入雷暴，记录飞机受到雷击时的现象。只观察云的轮廓，很难判断内部的气流和电场。"
-        "escape","chute","canopy":
-            return "1982 年的美国空军飞行安全刊物已经记录了 ACES II 在多种机型上的应用。随着弹射座椅的发展，抛盖、稳定和人椅分离逐步交给自动装置协调。"
-        "airspeed","altitude","heading","pitot":
-            return "20 世纪七八十年代，NASA 试验了把多块仪表的信息汇总在电子屏幕上的座舱。空速和高度的呈现方式变了，背后仍需要压力测量。"
-        "structure","flex":
-            return "早期飞机常用木材和织物。金属结构普及后，铝合金长期是主要材料。后来采用的纤维复合材料，能通过纤维方向改变构件在不同方向上的刚度。"
-    return ""
+static func concept(code:String,lang:="zh_CN")->String:
+    if code.begins_with("engine-"):
+        var lines:=PackedStringArray()
+        for row in equipment(code,lang):
+            if row[0] not in ["资料","資料","Sources"]:lines.append(row[1])
+        return "\n\n".join(lines)
+    return preload("res://wiki_landmarks.gd").passage(code,lang)

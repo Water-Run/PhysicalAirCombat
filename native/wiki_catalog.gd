@@ -425,11 +425,15 @@ func rows()->Array:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
             var terms:=[a.title,a.term,a.lead,a.principle,a.observe,a.limits]
-            if a.has("model"):
-                terms.append("历史 歷史 沿革 history 三维 模型 参数")
+            terms.append("资料 資料 沿革 历史 歷史 history reference")
+            if a.has("model") or id.begins_with("engine-"):
+                terms.append(preload("res://equipment_stories.gd").keywords(id))
+                if a.has("model"):terms.append("三维 模型 参数")
                 for event in ARCHIVE.EQUIPMENT.get(id,[]):terms.append_array(event)
+                for event in ARCHIVE.FIT_EN.get(id,[]):terms.append_array(event)
             else:
                 terms.append(ARCHIVE.concept(id))
+                terms.append(ARCHIVE.concept(id,"en"))
             terms.append_array(a.aircraft.map(LABELS.keywords))
             list.append(["wiki/"+id,group,title_for(id)," ".join(terms)])
     return list
