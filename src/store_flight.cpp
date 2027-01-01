@@ -60,6 +60,72 @@ double MotorFit::duration() const {
     return initial_rate>0.?(1.-tail_share)/initial_rate+(tail_share>0.?tail_share/tail_rate:0.):0.;
 }
 
+namespace {
+// Exact integral of a smooth rate transition. The ramps are exhibition
+// fits, expressed relative to the old exercise phase lengths. Correct the
+// plateau areas so there is no phantom last impulse at coarse step rates.
+double ramp_area(double t,double width){
+    if(t<=0.)return 0.;
+    if(t>=width)return t-.5*width;
+    const double u=t/width;
+    return width*u*u*u*(1.-.5*u);
+}
+constexpr double start_fraction=.045,cutoff_fraction=.076;
+}
+
+double MotorFit::peak_rate()const{
+    return initial_rate/(1.-.5*(start_fraction+(tail_share>0.?0.:cutoff_fraction)));
+}
+
+double MotorFit::consumption(double t)const{
+    if(!(initial_rate>0.) || t<=0.)return 0.;
+    const double end=duration();
+    if(t>=end)return 1.;
+    const double first=transition();
+    const double rise=first*start_fraction;
+    const double last=(tail_share>0.?end-first:end)*cutoff_fraction;
+    const double peak=peak_rate();
+    double consumed=peak*ramp_area(t,rise);
+    if(tail_share>0.){
+        const double sustain=tail_rate/(1.-.5*cutoff_fraction);
+        const double blend=.095*std::min(first,end-first);
+        consumed-=(peak-sustain)*ramp_area(t-first+.5*blend,blend);
+        consumed-=sustain*ramp_area(t-end+last,last);
+    }else consumed-=peak*ramp_area(t-end+last,last);
+    return saturate(consumed);
+}
+
+double StoreMotor::capacity(Weapon type){
+    const double dry=Avionics::weight_of(type)*(1.-motor_fit(type).fraction);
+    // Fitted hot casing mass and a common teaching material.
+    return std::max(1.,dry*.16*500.);
+}
+double StoreMotor::temperature(Weapon type)const{return 15.+wall_j/capacity(type);}
+
+namespace {
+void wall_heat(Effector& body,const Air& air,double dt,double kg){
+    auto& drive=body.drive;
+    if(kg<=0. && drive.supplied_j==0.)return;
+    const auto type=body.type;
+    const double capacity=StoreMotor::capacity(type);
+    const double area=2.*std::numbers::pi*Avionics::body_radius(type)*(.6*Avionics::envelope(type).z);
+    // The simulation's source includes a bounded heat share in addition
+    // to the exhaust kinetic energy. No real propellant properties enter.
+    constexpr double hot_fraction=.048;
+    const double supplied=.5*kg*store_exhaust_mps*store_exhaust_mps*hot_fraction/(1.-hot_fraction);
+    const double warm=drive.temperature(type)+.5*supplied/capacity;
+    const double t=std::max(1.,warm+273.15),sky=std::max(1.,air.temperature_c+273.15);
+    const double radiation=.78*5.670374419e-8*(t+sky)*(t*t+sky*sky);
+    const double density=std::max(0.,air.density);
+    const double convection=6.*density+8.*std::sqrt(density*(body.vel-air.wind).length());
+    const double exchange=-std::expm1(-dt*area*(radiation+convection)/capacity);
+    const double lost=(warm-air.temperature_c)*capacity*exchange;
+    drive.wall_j+=supplied-lost;
+    drive.supplied_j+=supplied;
+    drive.shed_j+=lost;
+}
+}
+
 double Effector::mass_kg() const {
     if(type==Weapon::gun)return gun_type(gun).projectile_kg;
     if(attached_to>=0 && retained_kg>0.)return retained_kg;
@@ -72,19 +138,21 @@ void advance_motor(Effector& body,const Air& air,double dt){
     if(dt<=0. || !fit.fraction || body.test_body || body.attached_to>=0)return;
     const double initial=body.mass_kg();
     if(!body.stopped_motor() && body.reserve>0.){
-        // Integrate either side of a rate change separately, including a
-        // last partial step. Motor failure leaves the unused mass aboard.
-        const double first=std::min(std::max(0.,body.reserve-fit.tail_share),dt*fit.initial_rate);
-        const double residual=std::max(0.,dt-first/fit.initial_rate);
-        const double used=std::min(body.reserve,first+fit.tail_rate*residual);
-        body.reserve=std::max(0.,body.reserve-used);
-        body.motor=saturate(used/(dt*fit.initial_rate));
+        auto& drive=body.drive;
+        const double next=std::min(drive.elapsed+dt,fit.duration());
+        const double used=next>=fit.duration()?body.reserve:
+            std::clamp(fit.consumption(next)-fit.consumption(drive.elapsed),0.,body.reserve);
+        body.reserve-=used;
+        drive.elapsed=next;
+        body.motor=saturate(used/(dt*fit.peak_rate()));
         body.plume=body.motor*fit.smoke;
     }
     const double final=body.mass_kg();
     // One shared game scale fitted to the legacy no-target trials.
     // See store_flight::legacy_bench. No contact time enters this fit.
     body.thrust_n=store_exhaust_mps*(initial-final)/dt;
+    body.drive.impulse_ns+=body.thrust_n*dt;
+    wall_heat(body,air,dt,initial-final);
     const Vec axis=body.forward();
     body.vel+=axis*(store_exhaust_mps*std::log(initial/final));
     // Integrate quadratic drag in the moving air mass. The analytic

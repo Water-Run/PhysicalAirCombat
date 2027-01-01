@@ -70,10 +70,20 @@ void motors(){
         check(payload(w) && effect.energy_j()>0. && effect.ring>=0. && effect.ring<=1.,"missing burst class");
         check((payload(w)->kind==PayloadKind::rod)==(effect.ring>0.),"payload and sample family disagree");
         double reference=0.;
+        near(fit.consumption(0.),0.,0.,"fuel used before ignition");
+        near(fit.consumption(fit.duration()),1.,0.,"fuel not exhausted");
+        check(fit.consumption(.001)<.001*fit.peak_rate()*.1,"no pressure build-up");
+        check(1.-fit.consumption(fit.duration()-.001)<.001*fit.peak_rate()*.1,"abrupt cutoff");
+        if(fit.tail_share>0.){
+            const double p=fit.transition(),d=.0001;
+            const double forward=(fit.consumption(p+d)-fit.consumption(p))/d;
+            const double prior=(fit.consumption(p)-fit.consumption(p-d))/d;
+            near(forward,prior,.001,"discontinuous changeover");
+        }
         for(int hz:{30,120,540,720}){
             auto body=round_for(w);
             double impulse=0.,fuel=0.;
-            bool tail=false;
+            bool tail=false,plateau=false;
             const double dt=1./hz;
             for(int j=0;j<int(std::ceil(fit.duration()*hz))+2;++j){
                 const double before=body.mass_kg();
@@ -82,14 +92,17 @@ void motors(){
                 check(body.vel.finite() && body.motor>=0. && body.motor<=1.,"non-finite or unbounded power");
                 impulse+=body.thrust_n*dt;
                 fuel+=before-body.mass_kg();
-                if(body.motor>0. && body.motor<.9 && body.reserve>.05)tail=true;
+                if(body.motor>.99)plateau=true;
+                if(plateau && body.motor>0. && body.motor<.9 && body.reserve>.05)tail=true;
+                near(body.drive.wall_j+body.drive.shed_j,body.drive.supplied_j,1.e-6,"wall heat ledger");
                 near(body.plume,body.motor*fit.smoke,1.e-10,"empty plume or ghost emission");
             }
             near(body.reserve,0.,1.e-10,"stranded inventory");
             near(body.motor+body.plume+body.thrust_n,0.,1.e-8,"thrust after depletion");
             near(fuel,fit.fraction*loaded,1.e-8,"mass did not leave the moving body");
+            near(body.drive.impulse_ns,impulse,1.e-5,"impulse accumulator");
             near(impulse,2065.*fuel,1.e-5,"impulse accounting");
-            check(tail==(fit.tail_share>0.),"incorrect sustaining phase");
+            check(plateau && tail==(fit.tail_share>0.),"incorrect sustaining phase");
             if(hz==30)reference=body.vel.length();
             else near(body.vel.length(),reference,1.e-7,"vacuum step sensitivity");
         }
@@ -98,6 +111,19 @@ void motors(){
         advance_motor(failed,vacuum,.4);
         near(failed.mass_kg(),loaded,1.e-9,"failed motor lost mass");
         near(failed.vel.length(),190.,1.e-9,"failed motor changed speed in vacuum");
+        check(failed.drive.supplied_j==0. && failed.drive.elapsed==0.,"cold motor gained heat");
+        auto burn=round_for(w);
+        advance_motor(burn,vacuum,1.);
+        const auto warm=burn.drive.temperature(w);
+        const auto left=burn.reserve;
+        auto blown=burn;
+        burn.fault=2;blown.fault=2;
+        advance_motor(burn,vacuum,.2);
+        advance_motor(blown,Air{},.2);
+        check(warm>15. && burn.drive.temperature(w)<warm &&
+              blown.drive.temperature(w)<burn.drive.temperature(w),"cooling independent of airflow");
+        near(burn.reserve,left,0.,"failed motor lost residual mass");
+        check(!burn.plume && !burn.thrust_n,"failed motor still emitting");
         auto trial=round_for(w);
         trial.test_body=true;
         advance_motor(trial,Air{},.5);

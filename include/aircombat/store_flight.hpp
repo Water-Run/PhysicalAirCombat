@@ -10,6 +10,9 @@ namespace aircombat {
 struct MotorFit {
     double fraction,initial_rate,tail_share,tail_rate,smoke,drag_m2;
     double duration() const;
+    double transition()const{return initial_rate>0.?(1.-tail_share)/initial_rate:0.;}
+    double peak_rate()const;
+    double consumption(double t)const;
 };
 MotorFit motor_fit(Weapon);
 inline constexpr double store_exhaust_mps=2065.; // Common no-target exercise scale.

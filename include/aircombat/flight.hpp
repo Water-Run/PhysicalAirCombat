@@ -628,6 +628,14 @@ struct StoreSignal {
     double strength=0.;
     const char* name() const;
 };
+struct StoreMotor {
+    // Burn progress only advances while the motor consumes inventory.
+    double elapsed=0.,impulse_ns=0.;
+    // Sensible energy relative to 15 C, heat received and heat rejected.
+    double wall_j=0.,supplied_j=0.,shed_j=0.;
+    static double capacity(Weapon);
+    double temperature(Weapon)const;
+};
 struct Effector {
     int serial,owner,target;
     Weapon type;
@@ -659,6 +667,7 @@ struct Effector {
     DetectorState detector{};
     int crossed=-1; // Last material traversal already settled on this trajectory.
     StoreDamage damage{};
+    StoreMotor drive{};
     int rail=-1;
     Vec free_axis{},spin{};
     int crossed_store=-1;
