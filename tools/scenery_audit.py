@@ -18,6 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import street_pages
 
 SUFFIXES=("blocks","walls","roads","cells","sfc","spans","json")
 CITY=Path(__file__).resolve().parents[1]/"data/city"
@@ -28,7 +29,7 @@ def read(path):
 
 
 def meshes(data,deep):
-    f=io.BytesIO(data)
+    f=io.BytesIO(street_pages.classic(data))
     tag,count=struct.unpack("<4sI",f.read(8))
     if tag!=b"WL01":raise ValueError("Expected WL01 mesh pages")
     for _ in range(count):

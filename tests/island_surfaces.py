@@ -7,13 +7,17 @@ from hashlib import sha256
 import math
 from pathlib import Path
 import struct
+import sys
 import zlib
 
 import numpy as np
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+import street_pages
+
 
 def pages(path):
-    with path.open("rb") as f:
+    with street_pages.open_pages(path) as f:
         tag,n=struct.unpack("<4sI",f.read(8))
         assert tag==b"WL01"
         for _ in range(n):

@@ -10,6 +10,7 @@ import zlib
 
 import numpy as np
 import shards
+import street_pages
 
 from strait_pages import ROOT, Reader, verify_source
 
@@ -20,7 +21,7 @@ def require(condition, label):
 
 
 def mesh(path):
-    with path.open("rb") as stream:
+    with street_pages.open_pages(path) as stream:
         tag, count = struct.unpack("<4sI", stream.read(8))
         require(tag == b"WL01" and count <= 1000, path.name)
         vertices = 0

@@ -18,6 +18,7 @@ import numpy as np
 import shards
 from scipy.spatial import cKDTree
 import shapely as sp
+import street_pages
 
 
 def read(path):
@@ -361,7 +362,7 @@ def land_roads(city,site):
         lat,lon=info["origin"]
         origin=([lon,lat]-ORIGIN)*METRES-offset
         factor=np.abs(METRES)/info["scale"]
-        with (city/(name+".roads")).open("rb")as f:
+        with street_pages.open_pages(city/(name+".roads")) as f:
             magic,count=struct.unpack("<4sI",f.read(8))
             if magic!=b"WL01":raise ValueError(name)
             for _ in range(count):

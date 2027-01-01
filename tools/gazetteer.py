@@ -22,6 +22,7 @@ import zlib
 import numpy as np
 from scipy.spatial import cKDTree
 import shapely as sp
+import street_pages
 
 import shards
 from civic_geometry import surface
@@ -194,7 +195,7 @@ class Scenery:
                 near, i = cKDTree(rows[:, :2]).query(xy)
                 out[use] = np.minimum(out[use], near-np.hypot(rows[i, 3], rows[i, 5])*.5)
             pages = {(int(a), int(b)) for a, b in np.floor(xy/2000)}
-            with (CITY/(tile["key"]+".walls")).open("rb") as f:
+            with street_pages.open_pages(CITY/(tile["key"]+".walls")) as f:
                 _, count = struct.unpack("<4sI", f.read(8))
                 for _ in range(count):
                     x, z, nv, _, _, packed = struct.unpack("<ii4I", f.read(24))

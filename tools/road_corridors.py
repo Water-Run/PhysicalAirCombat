@@ -17,6 +17,7 @@ import struct
 import zlib
 
 import numpy as np
+import street_pages
 import shards
 
 from strait_pages import CITY, HEIGHT, NORTH, Pages, WEST, WIDTH
@@ -39,7 +40,7 @@ def roads(city: Path, key: str):
     meta = json.loads((city / (key + ".json")).read_text("utf8"))
     lat, lon = meta["origin"]
     shift, scale = offsets(lon, lat, *meta["scale"])
-    with (city / (key + ".roads")).open("rb") as f:
+    with street_pages.open_pages(city / (key + ".roads")) as f:
         tag, count = struct.unpack("<4sI", f.read(8))
         if tag != b"WL01":
             raise ValueError(key)

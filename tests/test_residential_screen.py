@@ -14,6 +14,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from residential_screen import read,origin
+import street_pages
 CITY=ROOT/"data/city"
 PROOF=read(ROOT/"tools/tainan_homes.json")
 
@@ -76,7 +77,7 @@ class Tainan(unittest.TestCase):
         # Each rendered side must rise from the original foundation to
         # the collision top. Check the vertical UV as well as the roof.
         tested=0
-        with (CITY/(key+".walls")).open("rb")as file:
+        with street_pages.open_pages(CITY/(key+".walls")) as file:
             mark,pages=struct.unpack("<4sI",file.read(8))
             self.assertEqual(mark,b"WL01")
             for _ in range(pages):

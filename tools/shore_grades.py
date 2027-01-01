@@ -21,6 +21,7 @@ import shards
 import osmium
 import shapely as sp
 from scipy.spatial import cKDTree
+import street_pages
 
 from bake_terrain import R, WEST, SOUTH, EAST, NORTH, AIRFIELDS, CACHE
 from civic_geometry import tile, CITY
@@ -39,7 +40,7 @@ def roads(city,key):
     meta=json.loads((city/(key+".json")).read_text("utf8"))
     lat,lon=meta["origin"]
     shift,scale=offsets(lon,lat,*meta["scale"])
-    with (city/(key+".roads")).open('rb') as stream:
+    with street_pages.open_pages(city/(key+".roads")) as stream:
         tag,count=struct.unpack("<4sI",stream.read(8))
         if tag!=b"WL01":raise ValueError(key)
         for _ in range(count):

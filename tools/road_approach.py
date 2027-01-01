@@ -10,6 +10,7 @@ import struct
 import zlib
 
 import numpy as np
+import street_pages
 
 from road_corridors import GRID
 from road_rivers import terrain
@@ -77,7 +78,7 @@ def tie_in(path,meta,site,peak):
     """Retain the two exact road ribbons and join them to the raised span."""
     out=bytearray()
     segments=0
-    with path.open("rb") as f:
+    with street_pages.open_pages(path) as f:
         header=f.read(8)
         label,n=struct.unpack("<4sI",header)
         if label!=b"WL01":raise ValueError("Road archive missing")
@@ -117,7 +118,7 @@ def tie_in(path,meta,site,peak):
             out+=packet
             out+=compressed
     if segments!=4:raise ValueError(("Unexpected east approach",segments))
-    path.write_bytes(out)
+    street_pages.save(path,bytes(out))
 
 
 def fill_body(shape,a,b,width,finish=9):
