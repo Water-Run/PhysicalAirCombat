@@ -4,7 +4,7 @@
 
 Claude 主会话统一调度，下面有 Claude 的 5 条子线和 Codex 的各个专项。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
 
-> **2027 年 1 月 1 日晚**　Codex 各专项已由用户暂停。军械线和机体系统线已全部合入 main。正在打包 2027.01.01.1，main 暂停合入，直到这里写明解除。新机体线（U1299）、高加索和启动器没有进包。
+> **2027 年 1 月 1 日晚**　Codex 各专项已由用户暂停。军械线和机体系统线已全部合入 main。[2027.01.01.1](requirements/delivery-2027.01.01.1.md) 已于北京时间 20:00 交付，main 已解除冻结。新机体线（U1299）、高加索和台海扩图没有进包。下表里 Codex 各行是暂停前的归属，恢复前由主会话代管，恢复时先看最新提交再接。
 
 ### 派工
 
@@ -226,7 +226,7 @@ U1142–U1152 对应[简单任务清单](requirements/ui-tasks-2026.12.30.md)。
 
 ## 交付与主线请分开看
 
-当前交付是 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)，7 型有驾驶席，幻影和 737 按 U1134、U1138 转为 AI。上一版是 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
+当前交付是 [2027.01.01.1](requirements/delivery-2027.01.01.1.md)，7 型有驾驶席，幻影和 737 按 U1134、U1138 转为 AI。上一版是 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
 
 ## 2026.12.30.2
 

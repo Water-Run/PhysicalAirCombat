@@ -84,9 +84,13 @@ def script(conf, text, stream=False):
 
 
 def tracked():
-    names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
-                           capture_output=True, check=True).stdout.decode().split("\0")
-    return sorted({n for n in names if n and not n.endswith(".uid") and not n.startswith(("local/", "data/city/"))
+    def names(*which):
+        return subprocess.run(["git", "ls-files", "-z", *which], cwd=ROOT,
+                              capture_output=True, check=True).stdout.decode().split("\0")
+    # The engine makes a .uid for every script. Those in the repository go along,
+    # or an export would carry numbers that no longer match.
+    found = names("--cached")+[n for n in names("--others", "--exclude-standard") if not n.endswith(".uid")]
+    return sorted({n for n in found if n and not n.startswith(("local/", "data/city/"))
                    and (ROOT/n).is_file() and not (ROOT/n).is_symlink()})
 
 
@@ -110,7 +114,8 @@ find . \\( {prune} \\) -prune -o -type f -print0 | xargs -0 -n 200 $(command -v 
 """).splitlines():
         there[line[66:].removeprefix("./")] = line[:64]
     send = [n for n in files if there.get(n) != here[n]]
-    gone = [n for n in there if n not in here]
+    # A .uid made over there stays for as long as its script does.
+    gone = [n for n in there if n not in here and not (n.endswith(".uid") and n[:-4] in here)]
     if gone:
         script(conf, f"cd ~/{conf['root']}/{conf['name']} && python3 - <<'X'\nimport os\nfor f in {gone!r}:os.remove(f)\nX\n")
     if send:
