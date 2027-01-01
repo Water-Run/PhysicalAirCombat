@@ -613,6 +613,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("breeze",atmosphere.get("breeze",Vector2.ZERO))
     for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
         m.set_shader_parameter(key,atmosphere[key])
+    m.set_shader_parameter("sunshine",atmosphere.get("sunshine",1.))
     var wet:float=atmosphere.surface_wetness.call(geo.lon,geo.lat) if atmosphere.has("surface_wetness") else 0.
     m.set_shader_parameter("surface_wetness",wet)
     var origin_pt:=geo.delta(field.lat,field.lon,field.alt,false)

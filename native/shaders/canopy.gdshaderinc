@@ -29,3 +29,17 @@ float slope_light(vec3 slope,vec3 sun,float dark){
     float ratio=(max(0.,dot(slope,sun))+.24)/(max(.08,sun.y)+.24);
     return mix(clamp(ratio,.3,2.1),1.,dark);
 }
+
+// Light that crowns send to the eye, against that of the flat painted ones. A
+// crown shows its lit side to an observer who has the sun behind, and its own
+// shade to one who looks into the sun. The painted crown is a view from above
+// and has neither. The logarithm is linear in the cosine between the eye and
+// the sun and in the height of the sun. Under a cloud there is no lit side and
+// a constant remains. Fitted to paired renders of three woods in clear and
+// cloudy air: x for single crowns, y for the average of a stand. "--tones" in
+// tests/woodland_pass.gd measures what is left.
+vec2 crown_phase(vec3 to_eye,vec3 sun,float direct,float dark){
+    float height=clamp(sun.y,.1,1.);
+    vec2 lit=vec2(.15,.25)+vec2(.44,.35)*dot(to_eye,sun)-vec2(.81,.61)*height;
+    return mix(exp(mix(vec2(.15,.34),lit,smoothstep(.2,1.,direct))),vec2(1.),dark);
+}
