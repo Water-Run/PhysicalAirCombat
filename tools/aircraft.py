@@ -372,9 +372,12 @@ def exterior_sections(profiles):
         # Some legacy airframes have a measured tail profile but only
         # approximate fuselage boxes. Do not manufacture a new barrel.
         arrays={}
-        if shell.get("tailOnly"):
+        if shell.get("tailOnly") or shell.get("surfaceSegments"):
+            # These exterior drawings describe the facing, not the
+            # load-carrying frames or the displacement volume. Leave
+            # the structural bounds alone and compile the facing below.
             assert {"fin","rudder","tailplane","tailPin","tailSlope"} <= shell.keys()
-            assert "barrel" not in shell
+            assert ("barrel" in shell)==bool(shell.get("surfaceSegments"))
         else:
             barrel = shell["barrel"]
             a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
@@ -852,6 +855,7 @@ def generate():
             kit.append(f'    {{"{model}", "{key}", {part}, {fmt(center)}, {fmt(half)}{mount}}},')
     yield ROOT/"src/aircraft/installations.inc","\n".join(kit)+"\n"
     yield ROOT/"src/aircraft/guns.inc", guns.generate(DATA)
+    yield ROOT/"src/aircraft/store-barrels.inc", guns.facing_sections(DATA)
     yield ROOT/"native/handbook/armament.json", store_history.generate(ROOT)
 
     runways = json.loads((DATA / "airfields.json").read_text("utf-8"))

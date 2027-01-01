@@ -564,6 +564,45 @@ class Contract(unittest.TestCase):
             self.assertAlmostEqual(meter["heatJ"],sum(meter["barrelJ"]),delta=.04)
             self.assertTrue(all(value>0. for value in meter["barrelJ"]))
 
+    def test_gun_belts(self):
+        # Loadouts choose a response per real feed. Test bodies keep a
+        # separate identity, even when the receiver also carries a gun.
+        def active(frame):
+            return [g["roundKind"] for g in frame["state"]["combat"]["feeds"]]
+        for airframe,selected in (("F-20",[1,3]),("J-12",[3,2]),("J-10A",[1]),
+                                  ("F-15C",[3]),("F-CK-1A",[2]),("J-7G",[3]),("MiG-29A",[2])):
+            base=dict(aircraft=airframe,scenario=0,weather=0,loadout=3,physicsHz=120)
+            plan=dict(base,gunBelts=selected)
+            normal=self.sim.request("loadout",config=base)
+            fit=self.sim.request("loadout",config=plan)
+            self.assertEqual([g["roundKind"] for g in fit["guns"]],selected)
+            self.assertEqual([g["standardKind"] for g in fit["guns"]],
+                             [g["roundKind"] for g in normal["guns"]])
+            self.assertEqual(fit["mass"],normal["mass"])
+            self.assertEqual(fit["stations"],normal["stations"])
+            initial=self.sim.start(**plan)
+            self.assertEqual(active(initial),selected)
+            event=self.sim.frame(1,axes={"cannon":True},buttons=[["arm",1]])
+            self.assertEqual([e["roundKind"] for e in event["events"] if e["key"]=="gun"],selected)
+            self.assertEqual([o["roundKind"] for o in event["objects"]],selected)
+            self.assertEqual(event["state"]["rounds"],initial["state"]["rounds"]-len(selected))
+            self.assertEqual(active(self.sim.start(**base)),[g["roundKind"] for g in normal["guns"]])
+        for invalid in (False,{},[3],[0,0,0],[True,1],[0,"2"],[0,2.5],[-1,0],[3,4]):
+            with self.assertRaises(Rejected):
+                self.sim.request("loadout",config=dict(aircraft="F-20",gunBelts=invalid))
+        with self.assertRaises(Rejected):
+            self.sim.start(aircraft="B737-800",gunBelts=[1])
+        dual=self.sim.start(aircraft="F-20",scenario=4,wingman="F-20",gunBelts=[3,2])
+        self.assertEqual(active(dual),[3,2])
+        self.assertEqual(active(self.sim.request("observe",slot=1)),[1,1])
+        pair=[dict(aircraft="F-20",team=0,control=0,gunBelts=[1,3]),
+              dict(aircraft="J-10A",team=1,control=1,gunBelts=[2])]
+        self.assertEqual(active(self.sim.start(aircraft="F-20",scenario=8,participants=pair)),[1,3])
+        self.assertEqual(active(self.sim.request("observe",slot=1)),[2])
+        trial=self.sim.start(aircraft="J-10A",sandbox=2,gunBelts=[1],testGun=16,testRoundKind=2)
+        self.assertEqual(active(trial),[1])
+        self.assertEqual(trial["objects"][0]["roundKind"],2)
+
     def test_feed_meters(self):
         for aircraft,capacity in (("J-7G",[60]),("J-12",[80,120]),("F-15C",[940])):
             cfg=dict(aircraft=aircraft,scenario=0,loadout=3,physicsHz=120,weather=0)
@@ -616,6 +655,8 @@ class Contract(unittest.TestCase):
                 f=self.sim.frame(n,axes={"trigger":False})
             shot=next(x for x in f["objects"] if x["owner"]==0)
             sensor=shot["detector"]
+            self.assertGreater(shot["motorSeconds"],0.)
+            self.assertAlmostEqual(shot["motorSeconds"],shot["age"],delta=.001)
             self.assertEqual(shot["type"],ready["code"])
             self.assertEqual(shot["signalSource"],"active")
             self.assertAlmostEqual(shot["signalLevel"],sensor["reading"],places=4)
@@ -1048,6 +1089,16 @@ class Contract(unittest.TestCase):
             self.assertGreater(near["airJ"],0.)
             self.assertGreater(near["escapedJ"],0.)
             self.assertGreater(near["spreadMs"],0.)
+            self.assertNotIn("firstTransferMs",inert)
+            self.assertNotIn("lastTransferMs",inert)
+            for trial in (near,direct):
+                times=[v[6] for v in trial["samples"] if not v[4]]
+                if times:
+                    self.assertEqual(trial["firstTransferMs"],min(times))
+                    self.assertEqual(trial["lastTransferMs"],max(times))
+                    self.assertLessEqual(trial["lastTransferMs"],trial["spreadMs"])
+                else:
+                    self.assertNotIn("firstTransferMs",trial)
             self.assertAlmostEqual(near["airJ"]+near["escapedJ"]+near["burstWorkJ"],near["sourceJ"],delta=.03)
             self.assertAlmostEqual(near["movingKg"]+near["remnantKg"],inert["remnantKg"],delta=.00001)
             self.assertEqual(len(near["casing"]),2)
@@ -1297,6 +1348,9 @@ class Contract(unittest.TestCase):
             if "reserveJ" in hit:
                 self.assertEqual(hit["exitJ"],0.)
                 self.assertNotIn("backJ",hit)
+                self.assertLessEqual(0.,hit["firstTransferMs"])
+                self.assertLessEqual(hit["firstTransferMs"],hit["lastTransferMs"])
+                self.assertLessEqual(hit["lastTransferMs"],hit["spreadMs"])
                 self.assertFalse(any(o.get("gun")==16 for o in frame["objects"]))
                 self.assertAlmostEqual(hit["movingKg"],first["massKg"],delta=1e-6)
                 self.assertNotIn("sourceJ",hit)

@@ -6,6 +6,8 @@ Run after building aircombat_host. No input specifies which part must yield.
 from __future__ import annotations
 
 import argparse
+import math
+import subprocess
 from collections import Counter
 import json
 from pathlib import Path
@@ -105,6 +107,53 @@ def run(sim, rate, case, rounds):
                 samples=samples, first=hits[0] if hits else {})
 
 
+def section_gaps(executable):
+    """Compare each rendered barrel table with the actual posed sweep.
+    One midspan section per interval and 48 uniformly spaced azimuths.
+    Nominal profile only: no glass, inlet, seam or deflected door.
+    """
+    data=Path(__file__).resolve().parents[1]/"data/shells"
+    batch=[]
+    expected=[]
+    for file in sorted(data.glob("*.json")):
+        shell=json.loads(file.read_text(encoding="utf8"))
+        if "barrel" not in shell:continue
+        rows=shell["barrel"]
+        first,last=shell["seams"]
+        for a,b in zip(rows,rows[1:]):
+            def sample(i,fallback=0.):
+                return .5*((a[i] if i<len(a) else fallback)+(b[i] if i<len(b) else fallback))
+            z,half,base,top,x,p=sample(0),sample(1),sample(2),sample(3),sample(4),sample(5,1.)
+            y=.5*(base+top)
+            member=1 if z<first else 2 if z>last else 0
+            for k in range(48):
+                t=math.tau*k/48
+                def signed(v):
+                    return 0. if abs(v)<1.e-12 else math.copysign(abs(v)**p,v)
+                px,py=x+half*signed(math.sin(t)),y+.5*(top-base)*signed(math.cos(t))
+                batch.append(f"{file.stem} {member} {x} {y} {z} {px} {py}")
+                expected.append((file.stem,member,z,k))
+    proc=subprocess.run([str(executable.resolve()),".","--sections"],check=True,text=True,
+                        input="\n".join(batch)+"\n",stdout=subprocess.PIPE)
+    out=[line.split() for line in proc.stdout.splitlines() if line.startswith("surface ")]
+    if len(out)!=len(expected):raise ValueError("incomplete section samples")
+    cases={}
+    for (name,part,z,k),(_,actual,label,hit,delta) in zip(expected,out):
+        if name!=actual or part!=int(label):raise ValueError("section labels changed")
+        cases.setdefault(name,[]).append([part,z,k,None if int(hit)<0 else float(delta)])
+    result=[]
+    for name,samples in cases.items():
+        error=sorted(abs(s[3]) for s in samples if s[3] is not None)
+        missing=len(samples)-len(error)
+        if not error:raise ValueError("no barrel contacts for "+name)
+        if missing:raise ValueError(f"{name} missed {missing} reference barrel samples")
+        def quantile(fraction):return error[round((len(error)-1)*fraction)]
+        print(f"{name:15} points {len(samples):4} missing {missing:3} median {1000*quantile(.5):7.2f} mm p95 {1000*quantile(.95):7.2f} mm")
+        result.append({"aircraft":name,"missing":missing,"medianM":quantile(.5),"p95M":quantile(.95),
+                       "samples":samples})
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hz", nargs="+", default=[30, 120, 540, 720], type=int)
@@ -112,8 +161,15 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--encounters", action="store_true")
     mode.add_argument("--shells", action="store_true", help="Compare simulated cannon ammunition")
+    mode.add_argument("--sections", type=Path, metavar="BENCH", help="Measure barrel gaps with armament_bench")
     parser.add_argument("--save", type=Path, help="Local JSON report outside the tracked tree")
     args = parser.parse_args()
+    if args.sections:
+        rows=section_gaps(args.sections)
+        if args.save:
+            args.save.parent.mkdir(exist_ok=True,parents=True)
+            args.save.write_text(json.dumps(rows,ensure_ascii=False),"utf8")
+        return
     rows = []
     with Simulator() as sim:
         for rate in args.hz:

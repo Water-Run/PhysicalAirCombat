@@ -323,6 +323,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             aircraft_mission.fit.reset();
             aircraft_mission.center_tank=Weapon::none;
             aircraft_mission.wing_tanks={};
+            aircraft_mission.gun_belts={};
         }
         a.set_loadout(aircraft_mission,spec);
         const auto weights=a.weight();
@@ -1816,11 +1817,16 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
             const auto metal=section_material(actor.spec,id);
             const double area=8.*(h.x*h.y+h.y*h.z+h.z*h.x);
             const double stock=std::min(face.mass*.12/std::max(1.e-8,area),metal.density*.0024);
-            const double footprint=std::numbers::pi*crush_radius*crush_radius;
-            return .5*stock*footprint*metal.yield*metal.yield/(metal.young*metal.density);
+            return .5*stock*metal.yield*metal.yield/(metal.young*metal.density);
         };
-        const bool rubbing=dissipated-measurement.slide_j<=
-            std::min(elastic_limit(a,hit.id_a),elastic_limit(b,hit.id_b));
+        // The sheet under the contact adds up the work of every interval that
+        // it spends there. The work of a single one is smaller on a finer clock.
+        const double pressed=std::max(0.,dissipated-measurement.slide_j)/(std::numbers::pi*crush_radius*crush_radius);
+        const auto yields=[&](AircraftSlot& actor,int id){
+            return actor.bearing_work[id].press(pressed,measurement.slide_mps,crush_radius,dt,h)>elastic_limit(actor,id);
+        };
+        const bool first_yields=yields(a,hit.id_a),second_yields=yields(b,hit.id_b);
+        const bool rubbing=!first_yields && !second_yields;
         heat_share=rubbing && dissipated>0.?measurement.friction_heat_j/dissipated:0.;
         slip_share=dissipated>0.?measurement.slide_j/dissipated:0.;
         normal_load_distance=rubbing?std::max(0.,impulse.dot(n))*measurement.slide_mps:0.;
@@ -1997,6 +2003,7 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
     }
     if(interacting)for(unsigned i=0;i<slots.size();++i)
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j],jobs);
+    for(auto& actor:slots)for(auto& sheet:actor->bearing_work)sheet.close(fixed_dt);
     for(auto& actor:slots)static_contact(*actor,jobs);
     // Contacts, shared scenery and commands have settled. Each slot owns
     // its flight model, controls, fluid inventory and material. Terrain

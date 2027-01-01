@@ -25,6 +25,81 @@ func _pick(name:String,id:Variant)->bool:
             return true
     return _check(false,"value %s absent from %s"%[id,name])
 
+func _belt_layout(data:Dictionary)->void:
+    var prior:=C.UI.language
+    var sample:=data.duplicate(true)
+    sample.guns[1].belt=3
+    for tag in ["zh_CN","zh_TW"]+C.UI.DATA.LANGUAGES:
+        C.UI.install(tag)
+        for width in [320.,405.]:
+            var body:=Control.new()
+            root.add_child(body)
+            var needed:=FIT.belt_fields(body,sample,0.,0.,width,func(_kind,_slot):pass)
+            for i in sample.guns.size():
+                var field:=body.get_node("GunBelt"+str(i)) as OptionButton
+                var available:=field.size.x-field.get_theme_stylebox("normal").get_minimum_size().x-\
+                    field.get_theme_icon("arrow").get_width()-field.get_theme_constant("h_separation")
+                var face:=field.get_theme_font("font")
+                var rendered:=C.UI.text(field.text)
+                var measured:=face.get_string_size(rendered,HORIZONTAL_ALIGNMENT_LEFT,-1,field.get_theme_font_size("font_size"))
+                _check(measured.x<=available,"round choice clipped in %s at %d"%[tag,width])
+            var info:=body.get_node("BeltInventory") as Label
+            var font:=info.get_theme_font("font")
+            var px:=info.get_theme_font_size("font_size")
+            for line in info.text.split("\n"):
+                var ink:=font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
+                _check(ink.x<=info.size.x,"ammunition totals clipped in %s at %d"%[tag,width])
+            var note:=body.get_child(-1) as Label
+            _check(note.position.y>=info.position.y+info.size.y and
+                   needed>=note.position.y+note.get_minimum_size().y,
+                   "belt explanation clipped in %s at %d"%[tag,width])
+            body.free()
+    C.UI.install(prior)
+
+func _belts()->void:
+    if not _check(h.page.has_node("GunTab"),"missing gun tab"):return
+    var original:=h._stores_for(h.config)
+    h.page.get_node("GunTab").pressed.emit()
+    for i in 2:
+        var pick:=h.page.find_child("GunBelt"+str(i),true,false) as OptionButton
+        if not _check(pick!=null and pick.item_count==4 and pick.selected==0,"missing belt choice"):return
+        pick.select(3-i)
+        pick.item_selected.emit(3-i)
+    if not _check(h.config.get("gunBelts")==[3,2],"independent feeds coupled"):return
+    var inventory:=h.page.find_child("BeltInventory",true,false) as Label
+    if not _check(inventory!=null and "560" in inventory.text and "57.12 kg" in inventory.text,"belt inventory"):return
+    var modified:=h._stores_for(h.config)
+    if not _check(modified.stations==original.stations and modified.mass==original.mass,"belt changed rails"):return
+    h._template(true)
+    h._preset(0)
+    if not _check(h.config.get("gunBelts")==[3,2],"rail preset cleared magazine"):return
+    h._select_model("J-10A")
+    if not _check(not h.config.has("gunBelts"),"gun configuration followed new aircraft"):return
+    h._select_model("F-20")
+    h._template(false)
+    if not _check(h.config.get("gunBelts")==[3,2],"template lost magazine"):return
+    var tape:=preload("res://flight_tape.gd").new()
+    if not _check(tape.begin(h.config,"feed-test",false,"user://feed-qa","",120),"cannot record gun type"):return
+    var raw:String=sim.exchange(JSON.stringify({"op":"start","config":h.config,"archive":true}))
+    var first:Dictionary=JSON.parse_string(raw)
+    tape.capture(first,raw,sim,{"op":"start","config":h.config})
+    tape.finish()
+    var viewer:=preload("res://flight_tape.gd").new()
+    if not _check(viewer.load_index(tape.template+".acr"),"cannot read belt snapshot"):return
+    var rerun:=viewer.rerun_config()
+    if not _check(rerun.get("gunBelts")==[3,2] and typeof(rerun.gunBelts[0])==TYPE_INT,"replay belt types"):return
+    var snapshot:Dictionary=viewer.result(0).frame
+    if not _check(snapshot.state.combat.feeds[1].roundKind==2,"wrong feed on tape"):return
+    viewer.finish()
+    for i in 2:
+        var field:=h.page.find_child("GunBelt"+str(i),true,false) as OptionButton
+        field.select(0)
+        field.item_selected.emit(0)
+    if not _check(not h.config.has("gunBelts"),"default did not clear overrides"):return
+    h.page.get_node("StationTab").pressed.emit()
+    h._preset(3)
+    print("Independent feed choices, templates and ACR playback passed")
+
 func _initialize()->void:
     call_deferred("_run")
 
@@ -56,6 +131,8 @@ func _run()->void:
     h.size=Vector2(1600,900)
     h.model=h.config.aircraft
     h.redraw_page()
+    _belts()
+    _belt_layout(h._stores_for(h.config))
     var old:=[6,6,3,3,6,6]
     var migrated:=FIT.saved_stations("F-15C",old)
     _check(migrated==[0,0,3,3,6,6,6,6] and old==[6,6,3,3,6,6],"six-slot template mutation")

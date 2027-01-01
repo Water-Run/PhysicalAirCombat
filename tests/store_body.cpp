@@ -319,7 +319,7 @@ void discharge(const std::string& root,Terrain& terrain){
         const auto item=burst_fit(model);
         auto solve=[&](bool proximity,bool live,double pressure,StoreDamage prior={}){
             auto shell=std::make_unique<Structure>(spec);
-            const auto skin=collision_skin(*shell,{},0.);
+            const auto skin=receiver_skin(*shell,{},0.);
             const auto contact=store_contact(skin,-heading*spec.length_m,heading*spec.length_m,
                                              heading*nose,heading*nose,0.,proximity);
             check(contact.surface.part>=0 && contact.proximity==proximity,"charge support");
@@ -347,8 +347,11 @@ void discharge(const std::string& root,Terrain& terrain){
                 near(wave.absorbed_j[k]+wave.air_j[k]+wave.escaped_j[k],wave.incident_j[k],.00001,
                      "angular ledger");
             }
-            for(const auto& hit:wave.samples)
+            for(const auto& hit:wave.samples){
                 check(hit.arrival_s>=0. && hit.arrival_s<=wave.last_s,"material contact outside propagation");
+                check(hit.arrival_s>=wave.transfer.first_s && hit.arrival_s<=wave.transfer.last_s,
+                      "missing sample in transfer window");
+            }
             const double offset=module_station(model);
             const auto pieces=cut_store(model,kg-wave.mass,result.casing.split_z,-wave.mass*offset/(kg-wave.mass));
             near(pieces[0].mass+pieces[1].mass+wave.mass,kg,1.e-8,"spent assembly returned to casing");
@@ -363,7 +366,39 @@ void discharge(const std::string& root,Terrain& terrain){
         near(direct.contact.remaining_j,cold.contact.remaining_j,.0001,"crossing charged twice");
         const auto vacuum=solve(true,true,0.);
         const auto normal=solve(true,true,101325.);
+        // Keep the original end-of-travel regression for this fixture.
         check(normal.burst.last_s>=vacuum.burst.last_s,"no delay in air");
+        // Compare the same ray at the same receiver. A packet which
+        // stops in a layer can finish earlier than one that traverses
+        // that layer in vacuum. Their final ages are then not comparable.
+        check(!normal.burst.samples.empty() && !vacuum.burst.samples.empty(),"missing arrival sample");
+        const auto& dry_hit=vacuum.burst.samples.front();
+        const auto& air_hit=normal.burst.samples.front();
+        check(dry_hit.part==air_hit.part && dry_hit.sector==air_hit.sector,"first contact changed");
+        near((air_hit.point-dry_hit.point).length(),0.,1.e-9,"first contact moved with density");
+        const auto gap=(air_hit.point-normal.origin).length();
+        FlightState sea;sea.static_pressure_pa=101325.;
+        const auto medium=burst_medium(model,store_air_density(sea));
+        const double speed=std::sqrt(2.*normal.source_j/medium.kg);
+        const auto travel=[&](double d){
+            return d/speed*(1.+.5*d*medium.density*medium.area_m2/medium.kg);
+        };
+        check(gap>0. && air_hit.arrival_s>dry_hit.arrival_s,"missing first-arrival delay");
+        near(dry_hit.arrival_s,gap/speed,1.e-10,"vacuum arrival");
+        near(air_hit.arrival_s,travel(gap),1.e-10,"air arrival");
+        // Also check the last sample when every direction covers the
+        // same full distance. The open control must do no solid work.
+        auto free=std::make_unique<Structure>(spec);
+        auto open=[&](double density){
+            auto parcel=medium;parcel.density=density;
+            return free->burst({},normal.origin,heading,normal.reach,normal.source_j,
+                               item.ring,{},item.distribution,parcel);
+        };
+        const auto empty=open(0.),gas=open(medium.density);
+        check(!empty.work && !gas.work && gas.last_s>empty.last_s,"no delay in free air");
+        check(gas.transfer.first_s<0. && gas.transfer.last_s<0.,"free path reported a receiver");
+        near(empty.last_s,normal.reach/speed,1.e-10,"free vacuum duration");
+        near(gas.last_s,travel(normal.reach),1.e-10,"free air duration");
         StoreDamage worn;
         worn.strain[1]=.5;
         const auto used=solve(true,true,101325.,worn);

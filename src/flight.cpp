@@ -607,6 +607,32 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     resolve_structure();
 }
 
+// JSBSim first moves the aircraft by the accelerations of the step before and
+// then adds up the forces where it arrives. The pressure on the strips goes
+// into that sum, so it is taken with the speed, rotation and wing shape of the
+// same moment. With those at the start of the step the damping in roll came one
+// step late, and the aircraft rolled early.
+FlightState AircraftSlot::arriving(double h)const{
+    auto f=flight;
+    const double tas=f.tas_mps;
+    const Vec turn{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    f.q_rad_s+=f.angular_accel.x*h;
+    f.r_rad_s-=f.angular_accel.y*h;
+    f.p_rad_s-=f.angular_accel.z*h;
+    if(tas<1.)return f;
+    const double alpha=f.alpha_deg*radians,beta=f.beta_deg*radians;
+    Vec v=Vec{std::sin(beta),-std::sin(alpha)*std::cos(beta),-std::cos(alpha)*std::cos(beta)}*tas;
+    v+=(f.acceleration+frame().body({0.,-gravity,0.})-turn.cross(v))*h;
+    const double speed=v.length();
+    if(speed<1.)return f;
+    f.tas_mps=speed;
+    f.alpha_deg=std::atan2(-v.y,-v.z)/radians;
+    f.beta_deg=std::asin(std::clamp(v.x/speed,-1.,1.))/radians;
+    f.mach*=speed/tas;
+    f.qbar_pa*=speed*speed/(tas*tas);
+    return f;
+}
+
 void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     const auto before=flight;
     if(control!=Control::computer && !escape.launched){
@@ -693,9 +719,11 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // so there is no competing outer bang-bang override causing limit cycles.
     // The increment belongs to the step that has just passed. Near another
     // aircraft that one can be longer or shorter than the present step.
-    if(prior_dt>0.)average_rate=std::lerp(average_rate,(before.nz-prior_nz)/prior_dt,-std::expm1(-prior_dt/.10));
+    const double load_rate=prior_dt>0.?(before.nz-prior_nz)/prior_dt:0.;
+    if(prior_dt>0.)average_rate=std::lerp(average_rate,load_rate,-std::expm1(-prior_dt/.10));
     prior_nz=before.nz;prior_dt=fixed_dt;
     physical.nz_rate=std::clamp(average_rate,-12.,12.);
+    physical.nz_gain=std::clamp(load_rate,-12.,12.)*fixed_dt;
     physical.bare=mission.bare_controls;
     if(keyboard_help() && !task.autopilot){
         physical.augmentation_law=mission.assist_level;
@@ -737,7 +765,9 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         ((landing_lights||taxi_lights)&&leg_travel[0]>.99);
     physical.landing_selection=landing_lights;
     physical.taxi_selection=taxi_lights;
-    auto a=systems.update(before,physical,damage);
+    // The commands reached at the end of the step answer the motion there.
+    const auto ahead=arriving(fixed_dt);
+    auto a=systems.update(ahead,physical,damage);
     const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
     avionics.sensor_cooling+=(cold-avionics.sensor_cooling)*
         (-std::expm1(-fixed_dt*(cold>avionics.sensor_cooling?.056:.119)));
@@ -756,7 +786,7 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         const double target=a.gear>.1?0.:saturate((before.mach-.43)/.95);
         sweep=move(sweep,target,.111);
     }
-    structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.gradient,sweep);
+    structure.aerodynamics(ahead,systems.state(),elastic.arriving(fixed_dt),a,gust.gradient,sweep);
     if(spec.plan.spoiler.count){
         // Drag follows the panels, not the lever.
         double raised=1.;

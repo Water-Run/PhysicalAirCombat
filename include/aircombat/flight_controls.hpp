@@ -40,6 +40,13 @@ struct ControlKit {
 // time. 25.397(c): a stick or wheel system carries at least 100 lbf.
 // Lag of arm and grip behind the demand, a fit.
 inline constexpr double hand_lag_s=.09;
+// A first-order lag after an input that moved evenly from one value to the
+// next in h seconds. A link that took the last value for the whole step
+// answered half a step early, and a chain of them by the sum.
+inline double follow(double state,double from,double to,double h,double tau){
+    const double reached=-std::expm1(-h/tau);
+    return state+(from-state)*reached+(to-from)*(1.-reached*tau/h);
+}
 inline constexpr double one_hand_n=222.4,two_hands_n=333.6,hardest_n=444.8;
 // Dynamic pressure at 850 km/h indicated, where the MiG-21 linkage reaches
 // its small arm. 450 km/h indicated is the end of the large arm.

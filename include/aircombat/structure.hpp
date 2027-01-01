@@ -87,7 +87,17 @@ struct BurstMedium {
 // Relative angular weighting of the finite game samples. A belt of
 // fragments does not create a connected rod ring.
 enum class Spread { uniform, annular, focused, rods, continuous };
+// Arrival is measured from the release of the samples, independent
+// of the approach time and of their eventual departure or exhaustion.
+struct TransferWindow {
+    double first_s=-1.,last_s=-1.;
+    void include(double seconds){
+        if(first_s<0. || seconds<first_s)first_s=seconds;
+        if(seconds>last_s)last_s=seconds;
+    }
+};
 struct BurstWork {
+    TransferWindow transfer{};
     std::vector<ContactSample> samples;
     double work=0.;
     unsigned contacts=0;
@@ -266,6 +276,8 @@ struct WingEdge {
 struct Hinge {
     double angle=0.,rate=0.,moment=0.,torque=0.,pressure=0.,power=0.;
     bool jammed=false;
+    double asked=0.; // demand at the end of the step before
+    bool driven=false;
     void drive(double demand,double stop,double max_rate,double inertia,double capacity,
                double pressure,double integrity,double restoring,double flow_angle);
 };
@@ -655,7 +667,6 @@ private:
     AirGradient wind_gradient_{};
     std::array<double,part_count> gust_normal_{};
     bool aero_sampled_=false;
-    double strip_dt_=0.; // step taken since the strips were last sampled
     double last_sweep_=0.;
     std::array<double,2> intake_{};
     double speed_brake_=0.;

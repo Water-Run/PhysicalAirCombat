@@ -359,12 +359,16 @@ void Hinge::drive(double demand,double stop,double max_rate,double inertia,doubl
     // Broken bearing paths can jam under a load. A pressure loss alone
     // instead lets the aerodynamic moment drive the unpowered servo.
     jammed|=integrity<.21;
-    const double command=std::clamp(demand,-stop,stop);
+    const double goal=std::clamp(demand,-stop,stop),from=driven?asked:std::clamp(angle,-stop,stop);
+    asked=goal;driven=true;
     const double available=capacity*pressure*integrity;
     const double max_speed=max_rate*std::sqrt(pressure);
     const double damping=2.*inertia*53.;
     const double h=fixed_dt*.25;
     for(int i=0;i<4;++i){
+        // The demand moves through the step like everything else here, which
+        // starts each part from its first instant.
+        const double command=std::lerp(from,goal,i*.25);
         const double speed=std::clamp(51.*(command-angle),-max_speed,max_speed);
         const double resist=restoring*std::sin(angle-flow_angle);
         const double valve=damping*(speed-rate)+resist;
@@ -774,13 +778,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double dz=std::hypot(axis.x,axis.z);
             const double twist=std::atan2(-axis.y,std::max(.05,dz));
             const double eta=strip.span/(width*.5);
-            // The strip moved in the step before, which can have been longer
-            // or shorter than this one.
-            const double moved_s=strip_dt_>0.?strip_dt_:fixed_dt;
-            const double local_up=strip.valid?std::clamp((center.y-strip.previous)/moved_s,-19.,19.):0.;
+            // The shape is the one at the end of this step.
+            const double local_up=strip.valid?std::clamp((center.y-strip.previous)/fixed_dt,-19.,19.):0.;
             strip.previous=center.y;
             strip.point=center;
-            strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-moved_s/.042));
+            strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-fixed_dt/.042));
             strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity,0.}
                          -gradient.at(center-f.mass_center);
             double wash=0.;
@@ -951,7 +953,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.induced_scale=1./std::max(.26,(1.-.65*area_loss)*(.45+.55*projection*projection));
     aero.drag+=.014*(1.-projection)*std::max(.2,1.-f.mach*.63);
     aero_sampled_=true;
-    strip_dt_=fixed_dt;
     last_sweep_=sweep;
 }
 

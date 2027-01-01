@@ -13,7 +13,7 @@ const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","opponentLoadout","stations","fuel","assist","assistLevel",
-    "centerTank","wingTanks","externalFuel","finalDistanceM",
+    "centerTank","wingTanks","gunBelts","externalFuel","finalDistanceM",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","crewInjury","initialHealth","wearMode","lifeHours","environmentRate","reliability","flightConvenience","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
@@ -63,6 +63,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     var safe:={}
     for key in CONFIG:
         if config.has(key) and not config[key] is Dictionary:safe[key]=config[key]
+    if config.get("gunBelts") is Array:safe.gunBelts=config.gunBelts.duplicate()
     safe.wingWake=int(config.get("wingWake",1))
     if int(safe.get("scenario",0))==preload("res://mission_types.gd").DUEL:
         safe.duelLayout=int(config.get("duelLayout",1))
@@ -205,7 +206,7 @@ func rerun_config()->Dictionary:
         config.duelLayout=int(config.get("duelLayout",0))
     # Earlier recordings were flown in air that wings left at rest.
     config.wingWake=int(config.get("wingWake",0))
-    for field in ["stations","wingTanks"]:
+    for field in ["stations","wingTanks","gunBelts"]:
         if config.has(field):config[field]=config[field].map(func(x):return int(x))
     if config.has("wind_north") and not config.has("pressure_msl"):
         config["pressure_msl"]=config.get("pressure",1013.25)

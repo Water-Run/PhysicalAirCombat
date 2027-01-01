@@ -26,6 +26,7 @@ struct StoreImpact {
     double shell_j=0.,carry_j=0.,burst_j=0.,air_j=0.,escaped_j=0.,heat_j=0.,travel_s=0.,open_s=0.;
     Vec origin{},emitted{},transferred{},departed{};
     RoundRelease release{};
+    TransferWindow transfer{};
 };
 StoreImpact cross_store(Effector& round,Effector& article,const SectionMaterial&,
                         const FlightSurface& site,double radius,double air_density=0.);

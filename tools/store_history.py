@@ -25,9 +25,10 @@ def generate(root):
         key = row["aircraft"]
         if key not in installed:
             continue
-        era = eras.get(key, {})
-        page = service.setdefault(key, {"year": era.get("fit_year", ""),
-                                       "operator": era.get("operator", ""), "rows": []})
+        era = eras.get(key)
+        if not era or not era["operator"] or not era["fit_year"].isdigit():
+            raise ValueError("missing reference operator or year for " + key)
+        page = service.setdefault(key, {"year": era["fit_year"], "operator": era["operator"], "rows": []})
         model = articles[row["weapon"]]
         code = codes[model] if model and not model.startswith("~") else 0
         entry = {k: row[k] for k in ("weapon", "operator", "from", "to", "basis", "confidence", "source", "note")}

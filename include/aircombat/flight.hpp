@@ -95,6 +95,8 @@ struct GunFeed {
     int support=Keel;
     Vec half_spacing{};
     std::string_view installed_name{};
+    RoundKind belt=RoundKind::standard;
+    RoundKind round_kind()const{return gun_type(type).resolve(belt);}
     bool connected=true;
     // One magazine clock for the entire mechanism. Rotating groups
     // index a new tube at the same aperture. A fixed pair alternates.
@@ -216,6 +218,7 @@ struct Participant {
     std::optional<std::array<Weapon,max_stations>> fit;
     Weapon center_tank=Weapon::none;
     std::array<Weapon,2> wing_tanks{};
+    std::array<RoundKind,4> gun_belts{};
     std::optional<double> right_m,trail_m,up_m,speed_mps;
     void configure(Mission&)const;
 };
@@ -232,6 +235,7 @@ struct Mission {
     std::optional<std::array<Weapon,max_stations>> fit;
     Weapon center_tank=Weapon::none;
     std::array<Weapon,2> wing_tanks{};
+    std::array<RoundKind,4> gun_belts{};
     double external_fuel=1.;
     std::string opponent="MiG-29A", wingman="F-5A";
     // An empty value preserves the paired type in legacy intercepts.
@@ -336,6 +340,7 @@ struct FlightEvent {
     std::shared_ptr<const RoundContact> metal{};
     double burst_work_j=0.;
     double case_j=0.,cloud_kg=0.,air_j=0.,escaped_j=0.,propagation_s=0.;
+    TransferWindow transfer{};
     Vec to_surface{};
     double kinetic_j=0.,remaining_j=0.;
     void account(int receiver_part,double joules,double opening,double direct_m=0.,double heat_j=0.);
@@ -559,6 +564,7 @@ struct AircraftSlot {
     double contact_energy=0.;
     SurfaceWork surface_work{};
     std::array<double,part_count> contact_work{};
+    std::array<BearingWork,part_count> bearing_work{};
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
     double fuel_released_kg=0.;
@@ -662,6 +668,7 @@ private:
     friend class World;
     std::array<const Installation*,2> scanners_{};
     std::array<double,2> scanner_phase_{};
+    FlightState arriving(double h)const; // where the forces of a step of h act
     void advance_motion(const Mission& mission,Terrain& atlas);
     void resolve_structure();
 };

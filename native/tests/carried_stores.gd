@@ -118,12 +118,58 @@ func _test()->void:
             if rig.parts[i]!=null:check(not rig.parts[i].visible,"clean configuration retained rail "+model+" "+str(i))
         rig.free()
     _broken_shells()
+    _paired_motors()
     _cheeks()
     await _fragment_ownership()
     _replay()
     runtime.close()
     print("Carried stores checks=",checks," failures=",failures)
     quit(0 if failures==0 else 3)
+
+func _paired_motors()->void:
+    # Pass exactly the same physical readings through both native views.
+    # A different object id or simulation clock must not move the nozzle.
+    var fx:=FX.new()
+    root.add_child(fx)
+    fx.open(null,0)
+    var geo:=preload("res://geo.gd").new()
+    var visible_models:=0
+    var samples:=0
+    for article in run_request({"op":"info"}).trialStores:
+        var model:=int(article.id)
+        var query:={"op":"store_curve","type":model,"height":0.}
+        var table:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify(query)))
+        if not table.get("ok",false):continue
+        var asset:=RIG.component(model)
+        var aft:float=asset.get_meta("extent")[1][2]
+        asset.free()
+        var display:=preload("res://store_drive.gd").new()
+        root.add_child(display)
+        display.setup(model,aft)
+        visible_models+=1
+        for height in [0.,12000.]:
+            if height!=0.:
+                query.height=height
+                table=run_request(query)
+            for tick in [0,17,62,85,17]:
+                var row:Array=table.samples[tick]
+                display.sample(row,float(table.pressurePa))
+                var entry:={"id":model+900,"type":model,"ambientPa":table.pressurePa,
+                    "velocity":[0.,0.,-1.],"position":[26.,119.,height],"axis":[0.,0.,-1.],
+                    "power":row[1],"smoke":row[3],"motorSeconds":row[0]}
+                fx.clock=12.+float(samples)
+                fx._moving({"objects":[entry],"decoys":[]},geo,0)
+                var plume:=fx.sources[model+900].get_node("Burn") as MeshInstance3D
+                check(plume.visible==display.visible,"motor heat visibility")
+                if display.visible:
+                    check(plume.transform.is_equal_approx(display.transform),"airborne and manual nozzle mismatch")
+                    check(plume.get_instance_shader_parameter("motor")==display.get_instance_shader_parameter("motor"),
+                        "burn clock did not survive a reverse seek")
+                samples+=1
+        display.free()
+    fx.free()
+    check(visible_models>=25,"missing live motor families")
+    print("Shared exhaust ",visible_models," motors, ",samples," flight and manual comparisons")
 
 func _broken_shells()->void:
     var costs:=PackedInt64Array()

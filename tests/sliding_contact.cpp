@@ -136,6 +136,33 @@ void comparisons(){
     }
 }
 
+// Whether a sheet is still rubbed or already ploughed must not depend on how
+// finely the time is divided.
+void bearing(){
+    constexpr double power=9.e4,limit=1700.,radius=.09; // W/m2, J/m2, m
+    for(double slip:{0.,.4,8.,120.}){
+        const double k=slip/(2.*radius);
+        const auto exact=[&](double t){return k>0.?power/k*-std::expm1(-k*t):power*t;};
+        for(int hz:{30,120,540,1440,5760}){
+            const double h=1./hz;BearingWork sheet;double crossed=-1.;
+            for(int n=1;n<=hz;++n){
+                const double sum=sheet.press(power*h,slip,radius,h,h);sheet.close(h);
+                require(std::abs(sum-exact(n*h))<1.e-9*power,"even work adds up differently on another clock");
+                if(crossed<0. && sum>limit)crossed=n*h;
+            }
+            if(exact(1.)>limit){
+                const double due=k>0.?-std::log1p(-limit*k/power)/k:limit/power;
+                require(crossed>=due-1.e-9 && crossed<due+h+1.e-9,"the clock decided when a sheet yields");
+            }else require(crossed<0.,"fresh sheet yielded");
+        }
+    }
+    // One blow, whole or in parts.
+    BearingWork whole,parts;
+    const double once=whole.press(2400.,0.,radius,.01,.01);double sum=0.;
+    for(int i=0;i<8;++i){sum=parts.press(300.,0.,radius,.00125,.00125);parts.close(.00125);}
+    require(std::abs(once-sum)<1.e-9 && once>limit && 300.<limit,"a divided blow was taken for rubbing");
+}
+
 double wingtip(Terrain& atlas,int hz,int side,double overlap,double speed,bool wakes){
     Mission m;
     m.aircraft="J-7G";m.weather=Weather::clear;m.loadout=3;m.physics_hz=hz;
@@ -211,7 +238,7 @@ double wingtip(Terrain& atlas,int hz,int side,double overlap,double speed,bool w
 int main(int argc,char** argv){
     try{
         if(argc>1)std::filesystem::current_path(argv[1]);
-        comparisons();wear();
+        comparisons();wear();bearing();
         drawbar(120,22.,-.001);
         const auto volume=drawbar(540,22.,.013);
         for(int hz:{30,120,480}){

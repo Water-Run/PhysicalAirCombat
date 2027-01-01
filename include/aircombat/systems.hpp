@@ -81,6 +81,7 @@ struct Commands {
     // autopilot controller, direct input is distinguished by assist=false.
     int augmentation_law=0;
     double nz_rate=0.;
+    double nz_gain=0.; // change of load factor within this step
     // The roll demand comes from a loop that already holds a bank of its own.
     bool steering=false;
     double max_g = 9., min_g = -3.;
@@ -312,6 +313,7 @@ private:
     ControlKit kit_{};
     double gain_=10.; // load in g from the whole travel of the pitch surface
     double frame_clock_=0.,grip_=0.,demand_=0.;
+    double wish_=0.,held_grip_=0.; // what those two followed a step ago
     std::array<double,3> held_{}; // last output of the flight computer
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;

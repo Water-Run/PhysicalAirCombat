@@ -356,6 +356,8 @@ func _loads(p:Dictionary,w:float)->void:
             C.label(panel,"左翼油箱" if side==0 else "右翼油箱",x,y,half,23.,14,C.MUTED)
             _stores("WingTank"+str(side),data.wingOptions,data.wingTanks[side],x,y+26.,half,_tank.bind(side))
         y+=75.
+    y=FIT.belt_fields(panel,data,0.,y,w,func(kind,slot):
+        _apply_fit(FIT.with_belt(plan.participants[selected],data,kind,slot)))
     panel.custom_minimum_size.y=y+6.
 
 func _mass(data:Dictionary)->void:
@@ -643,7 +645,7 @@ func _fit(i:int)->void:
         var data:Dictionary=source._stores_for(p)
         if not data.is_empty():p.stations=data.stations.duplicate()
     else:
-        FIT.clear(p)
+        FIT.clear(p,true)
         p.loadout=i
     station_scroll=0
     _change()

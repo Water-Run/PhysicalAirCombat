@@ -356,7 +356,8 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var muted:=smoothstep(.4,1.,local_cover)*overhead
     # Use the same slant through the advected field as the active light.
     # Even a clear local column can be shaded by a remote cloud at moonrise.
-    var sunlight:=sun_dir if sy>0. else moon_direction
+    var sun_up:=sy>-LIGHT.DISC
+    var sunlight:=sun_dir if sun_up else moon_direction
     var direction:=sunlight if sunlight.y>0. else Vector3(sunlight.x,.01,sunlight.z).normalized()
     var path:=clampf((local_base-focus.alt)/maxf(.12,direction.y),0.,34000.)
     var upwind:=_column(Vector2(column.uv)+Vector2(direction.x,direction.z)*path/ATLAS_WIDTH)
@@ -371,12 +372,12 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     var blue:=Vector3(.038,.145,.372).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
     blue=(Vector3(.0008,.0018,.005)+Vector3(.003,.006,.017)*moonlight).lerp(blue,day)
     sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
-    # The single shadow map follows one body. Let its energy reach zero
-    # at handover so a below-horizon Sun cannot illuminate from the Moon.
-    var ink:=sun_ink if sy>0. else Vector3(.279,.474,1.)*lunar_filter
+    # The single shadow map follows one body. The sun gives its light in
+    # proportion to the disc above the horizon, and hands over when it has set.
+    var ink:=sun_ink if sun_up else Vector3(.279,.474,1.)*lunar_filter
     sun.light_color=Color(ink.x,ink.y,ink.z).linear_to_srgb()
-    var solar_gate:=smoothstep(0.,.045,sy)
-    var lunar_gate:=smoothstep(0.,.045,-sy)
+    var solar_gate:=LIGHT.disc(sy)*LIGHT.exposure(sy,focus.alt)
+    var lunar_gate:=smoothstep(0.,.045,-sy-LIGHT.DISC)
     sun.light_energy=(1.956+.346*high)*solar_gate*sunshine+.074*moonlight*(1.-.96*scatter)*(1.-day)*lunar_gate
     # Reflected urban skyglow depends on the local footprint density and
     # cloud deck, independent of the direction of the external camera.
@@ -404,7 +405,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("moon_radius",positions.moon_radius)
         sky.set_shader_parameter("moonlight",moonlight)
         sky.set_shader_parameter("lunar_filter",lunar_filter)
-        sky.set_shader_parameter("sun_color",sun_ink)
+        sky.set_shader_parameter("sun_color",sun_ink*LIGHT.exposure(sy,focus.alt))
         sky.set_shader_parameter("zenith",blue)
         sky.set_shader_parameter("horizon",horizon)
         # Sunlight and skylight falling on level ground, in the units of the

@@ -1,7 +1,7 @@
 aircraft,operator,weapon,from,to,basis,confidence,source,note
 F-CK-1A,台湾空军,天剑一型 TC-1,1993,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,英文条目写 1991 年与 1993 年两种
 F-CK-1A,台湾空军,天剑二型 TC-2,1999,现役,有记录,中,https://zh.wikipedia.org/wiki/天劍二型飛彈,1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道
-F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,有记录,中,https://news.ebc.net.tw/news/living/414045,报道把 2021 年列作量产年份。2024 年出现四枚标有 TC2C 字样的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。
+F-CK-1A,台湾空军,天剑二型增程型 TC-2C,2021,现役,有记录,中,https://news.ebc.net.tw/news/living/414045,2021 年报道已通过测评，另有报道将其列作量产年份。2024 年出现带 TC2C 标记的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。
 F-CK-1A,台湾空军,天剑二 A 型 TC-2A,未查到,未查到,有记录,低,https://zh.wikipedia.org/wiki/天劍二型飛彈,2014 年报道试射成功，是否列装未查到
 F-CK-1A,台湾空军,AIM-9P-4,未查到,未查到,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写服役期间比 TC-1 更常见。随该机 1994 年成军起的确切年份未查到
 F-CK-1A,台湾空军,AGM-65B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
@@ -43,7 +43,7 @@ Mirage-2000-5,希腊空军,MICA IR,未查到,未查到,有记录,中,https://en.
 Su-15TM,苏联国土防空军,R-98MR,1975,1991,有记录,中,https://www.16va.be/page_taran_r98.html,1975 年 1 月按改进型截击系统正式采用年份计。右侧雷达型，1989 年另有档案照片 DN-ST-89-08430。1991 年仅为该使用方机型上限。
 Su-15TM,苏联国土防空军,R-98MT,1975,1991,有记录,中,https://www.16va.be/page_taran_r98.html,1975 年 1 月按改进型截击系统正式采用年份计。左侧红外型，不能用右侧雷达型的照片代替。1991 年仅为该使用方机型上限。
 Su-15TM,苏联国土防空军,R-60M,未查到,1991,有记录,中,https://ru.wikipedia.org/wiki/Су-15,公开资料提到 70 年代末至 80 年代初增设 R‑60 系列挂点，M 型具体装机年份待核。1991 年仅为该使用方机型上限。
-Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1991,有记录,中,https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/,胜利博物馆列有两个机炮吊舱。1991 年仅为该使用方机型上限。
+Su-15TM,苏联国土防空军,UPK-23-250 吊舱,未查到,1991,有记录,中,https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/,胜利博物馆列有两个配备 GSh-23 的机炮吊舱，不并入内置机炮弹仓。1991 年仅为该使用方机型上限。
 Su-15TM,苏联国土防空军,FAB-500,未查到,1991,有记录,低,https://en.wikipedia.org/wiki/Sukhoi_Su-15,1991 年仅为该使用方机型上限。
 F-20,诺斯罗普试飞,AIM-9L,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,该页写试射过 AIM-9，没有写改型。L 型 1978 年投产，按年代取用
 F-20,诺斯罗普试飞,AIM-7M,试飞,试飞,试射过,低,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,1985 年 2 月试射 AIM-7，没有写改型。F 型 1976 年服役、M 型 1982 年投产，都在试飞之前。程序的外形和质量按 M 型
@@ -121,8 +121,8 @@ MiG-21bis,东德空军,R-60M,未查到,1990,有记录,中,https://ru.wikipedia.o
 F-5E,台湾空军,AIM-9P-4,未查到,未查到,有记录,中,https://zh.wikipedia.org/wiki/天劍一型飛彈,该页写随 F-5E/F 大量采购
 F-5E,台湾空军,AGM-65B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/AGM-65_Maverick,只有使用方名单
 F-5A,美国空军,AIM-9B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Northrop_F-5,该页只写 AIM-9
-Lightning-F6,英国皇家空军,Red Top,未查到,1988,有记录,中,https://en.wikipedia.org/wiki/Red_Top_(missile),1988 为该弹退役年份
-Lightning-F6,英国皇家空军,Firestreak,未查到,1988,有记录,中,https://en.wikipedia.org/wiki/Firestreak,与 Red Top 互换
+Lightning-F6,英国皇家空军,Red Top,未查到,1988,有记录,中,https://www.baesystems.com/heritage/page/english-electric-lightning,制造方在 F.6 条目列有 Red Top。现有展品为训练型。1988 年仅为使用方机型上限。
+Lightning-F6,英国皇家空军,Firestreak,未查到,1988,有记录,中,https://en.wikipedia.org/wiki/Firestreak,与 Red Top 分列，具体换装时间待核。1988 年仅为使用方机型上限。
 J-12,南昌试飞,PL-2,试飞,试飞,按年代推断,低,https://en.wikipedia.org/wiki/Nanchang_J-12,该页只写预留 2 枚 PL-2，未见试射记录。1970 年起成批生产，1975 年改进型试飞时已列装
 J-8I,中国空军,PL-2B,1985,未查到,有记录,中,https://en.wikipedia.org/wiki/Shenyang_J-8,PL-4 没有成功，改用 PL-2B 与 PL-5。1985 为该型批准投产年份，起始年份待核
 J-8I,中国空军,PL-5B,未查到,未查到,有记录,低,https://en.wikipedia.org/wiki/Shenyang_J-8,该页只写 PL-5，改型未写明

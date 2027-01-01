@@ -3,6 +3,18 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "机炮余弹":["Rounds remaining","Obus restants","Restmunition","機関砲の残弾","기관포 잔탄","Остаток снарядов","Proyectiles restantes"],
+    "弹丸总质量":["Total projectile mass","Masse totale des projectiles","Geschossmasse gesamt","弾体の総質量","탄체 총질량","Масса снарядов","Masa de proyectiles"],
+    "晚于本构型":["Later version","Version ultérieure","Spätere Version","後の仕様","이후 사양","Поздняя версия","Versión posterior"],
+    "早于本构型":["Earlier version","Version antérieure","Frühere Version","以前の仕様","이전 사양","Ранняя версия","Versión anterior"],
+    "挂点不兼容":["No matching station","Aucun point adapté","Keine passende Station","対応取付点なし","맞는 장착점 없음","Нет узла подвески","Sin estación compatible"],
+    "释放后首达":["First arrival","Première arrivée","Erste Ankunft","放出後の初到達","방출 후 첫 도달","Первый контакт","Primera llegada"],
+    "末次受力":["Last transfer","Dernier transfert","Letzte Last","最後の受力","마지막 하중","Последняя нагрузка","Última carga"],
+    "传播结束":["End of travel","Fin du trajet","Ausbreitungsende","伝播終了","전파 종료","Конец движения","Fin del recorrido"],
+    "材料内历时":["Time in material","Temps dans la matière","Materialdurchgang","材料内の時間","재료 내 시간","Время в материале","Tiempo en el material"],
+    "拖动十字改变经过位置。橙点和部件做功随时间更新，青色弧段表示杆式样本。上方色条保留整次能量合计。":["Drag the cross to change the path. Orange contacts and work by part follow the clock. Teal arcs show rod samples. The top bar gives totals for the whole event.","Déplacez la croix pour modifier la trajectoire. Les points orange et le travail suivent le temps. Les arcs verts montrent les barreaux. La barre du haut donne le bilan final.","Kreuz verschieben, um die Bahn zu ändern. Orange Punkte und die Arbeit je Bauteil folgen der Zeit. Türkise Bögen zeigen Stäbe. Oben steht die Gesamtbilanz.","十字をドラッグして経路を変えます。橙色の点と各部の仕事は時刻に連動します。青緑の弧はロッドで、上の帯は全体の合計です。","십자선을 끌어 경로를 바꿉니다. 주황색 점과 부품별 일은 시간에 따라 바뀝니다. 청록색 호는 봉을, 위 막대는 전체 합계를 나타냅니다.","Перетащите крест для изменения пути. Оранжевые точки и работа на деталях следуют за временем. Бирюзовые дуги показывают стержни. Верхняя полоса даёт итог.","Arrastre la cruz para cambiar la trayectoria. Los puntos naranjas y el trabajo por pieza siguen el reloj. Los arcos turquesa representan las varillas. La barra superior indica el total."],
+    "机炮弹种":["Gun ammunition","Munitions","Bordmunition","機関砲弾","기관포 탄종","Боекомплект","Munición"],
+    "每组供弹单独选择模拟弹种。弹重、初速和备弹数不变。":["Choose the simulated round for each feed. Mass, muzzle speed and count stay fixed.","Choisissez la munition simulée de chaque alimentation. La masse, la vitesse initiale et la quantité restent fixes.","Munition je Zuführung wählen. Masse, Anfangsgeschwindigkeit und Vorrat bleiben gleich.","給弾系統ごとに模擬弾種を選びます。弾量、初速、弾数は変わりません。","급탄 계통마다 모의 탄종을 선택합니다. 질량, 초속, 탄수는 유지됩니다.","Выберите тип снаряда для каждой ленты. Масса, начальная скорость и количество сохраняются.","Elija la munición simulada de cada cinta. No cambian la masa, la velocidad inicial ni la cantidad."],
     "外段余油":["Outboard fuel","Carburant externe d’aile","Außentankinhalt","外翼残量","외측 탱크 잔량","Топливо внешней секции","Combustible exterior"],
     "外段可用容量":["Outboard capacity","Capacité extérieure","Äußere Kapazität","外翼使用可能量","외측 탱크 용량","Ёмкость внешней секции","Capacidad exterior"],
     "剖开油舱":["Cut away","Coupe","Schnitt","断面表示","단면 보기","Разрез","Sección"],

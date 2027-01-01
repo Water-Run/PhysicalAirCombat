@@ -33,6 +33,10 @@ var elapsed:Label
 var max_ms:=0.
 var altitude:Button
 var shown:=PackedFloat64Array()
+var visible_hits:Dictionary={}
+var direct_j:=0.
+var spread_j:=0.
+var arrival:Label
 
 # Only identify a sensing principle where the cited historical article
 # supports it. This text never drives the geometric game trigger.
@@ -87,7 +91,9 @@ func setup(engine:RefCounted,subject:Dictionary,values:Dictionary)->float:
     C.place(self,clock_slider,0.,row_y,size.x-189.,32.)
     elapsed=C.label(self,"",size.x-185.,row_y,185.,32.,14,C.MUTED,2)
     elapsed.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    size.y=stats.end.y+36.
+    arrival=C.label(self,"",0.,row_y+32.,size.x,27.,14,C.MUTED,2)
+    arrival.name="TransferWindow"
+    size.y=stats.end.y+62.
     shown.resize(32)
     middle=chart.get_center()+Vector2(0.,3.)
     metres=minf((chart.size.x-24.)/13.2,(chart.size.y-25.)/7.4)
@@ -118,6 +124,8 @@ func _solve()->void:
     var result:Variant=JSON.parse_string(runtime.exchange(JSON.stringify(query)))
     if not result is Dictionary or not result.get("ok",false):
         record.clear()
+        arrival.text=""
+        elapsed.text=""
         replay.disabled=true
         queue_redraw()
         return
@@ -128,6 +136,12 @@ func _solve()->void:
     altitude.text=UI.text("高度")+"  "+("12 km" if state.height>0. else "0 m")
     altitude.tooltip_text=UI.text("切换同一试件周围的空气密度")+"   %.3f kg/m³"%record.density
     C.skin(altitude,"selected" if state.height>0. else "secondary")
+    arrival.text=HISTORY.transfer_note(record)
+    if arrival.text.is_empty() and record.get("transitMs",0.)>0.:
+        arrival.text=UI.text("材料内历时")+"  %.3f ms"%record.transitMs
+    arrival.tooltip_text=arrival.text
+    elapsed.tooltip_text=arrival.text
+    arrival.add_theme_font_size_override("font_size",preload("res://handbook.gd").point_size(arrival.text,C.font(2),size.x-5.,14,11))
     totals.clear()
     max_ms=maxf(float(record.get("transitMs",0.)),float(record.get("spreadMs",0.)))
     for row in record.samples:
@@ -158,8 +172,28 @@ func elapsed_ms()->float:
 func _shown(row:Array)->bool:
     return state.phase>=.42 and (state.phase>=1. or row.size()<=6 or row[6]<=elapsed_ms()+.000001)
 
+# Keep the section colours, direction sectors and live work display on
+# one cursor. Seeking backwards removes all later contacts immediately.
+func _accumulate()->void:
+    visible_hits.clear()
+    shown.fill(0.)
+    direct_j=0.
+    spread_j=0.
+    for sample in record.samples:
+        if not _shown(sample):continue
+        var id:=int(sample[0])
+        var amount:=float(sample[2])
+        visible_hits[id]=float(visible_hits.get(id,0.))+amount
+        if bool(sample[4]):direct_j+=amount
+        else:spread_j+=amount
+        if sample.size()>7 and int(sample[7])>=0:shown[int(sample[7])]+=amount
+    if state.phase>=1.:
+        direct_j=float(record.contactWorkJ)
+        spread_j=float(record.burstWorkJ)
+
 func _progress()->void:
     if record.is_empty():return
+    _accumulate()
     clock_slider.set_value_no_signal(state.phase)
     var advancing:bool=state.phase<.42
     var time_ms:=float(record.timeMs)*minf(1.,float(state.phase)/.42)
@@ -263,13 +297,6 @@ func _diagram()->void:
     var reveal:=clampf((phase-.42)/.58,0.,1.)
     var centre:=_point(record.centre)
     var origin:=_point(record.get("origin",record.get("surface",record.centre)))
-    var visible_hits:Dictionary={}
-    shown.fill(0.)
-    for sample in record.samples:
-        if not _shown(sample):continue
-        var id:=int(sample[0])
-        visible_hits[id]=float(visible_hits.get(id,0.))+float(sample[2])
-        if sample.size()>7 and int(sample[7])>=0:shown[int(sample[7])]+=float(sample[2])
     var maximum:=float(totals[ranked[0]]) if not ranked.is_empty() else 1.
     for cell in shapes:
         var tint:=C.PALE.lerp(C.BASE,.62)
@@ -351,7 +378,7 @@ func _readings()->void:
     var x:=stats.position.x
     var y:=stats.position.y
     var width:=stats.size.x
-    var status:String=UI.text(OUTCOME[record.outcome])
+    var status:String=UI.text(OUTCOME[record.outcome] if state.phase>=.42 else "行进中")
     var extra:="%.1f ms"%record.timeMs
     if record.has("gap"):extra+="    %.2f m"%record.gap
     _text(Vector2(x,y+17.),status,width*.52,C.PALE if record.outcome=="miss" else C.TRAJECTORY,17)
@@ -359,18 +386,20 @@ func _readings()->void:
     for k in 3:
         var left:=x+k*width/3.
         _text(Vector2(left,y+43.),UI.text(FIELDS[k]),width/3.-4.,C.MUTED,13)
-        var joules:=float(record[["contactWorkJ","burstWorkJ","exitJ"][k]])
-        _text(Vector2(left,y+65.),HISTORY.energy(joules),width/3.-4.,C.INK,17)
-    if ranked.is_empty():
+        var available:bool=state.phase>=.42 and elapsed_ms()+.000001>=float(record.get("transitMs",0.))
+        var value:=HISTORY.energy(direct_j if k==0 else spread_j if k==1 else float(record.exitJ))
+        _text(Vector2(left,y+65.),"—" if k==2 and not available else value,width/3.-4.,C.INK,17)
+    if visible_hits.is_empty():
         _text(Vector2(x,y+112.),UI.text("没有材料受力"),width,C.MUTED)
-    var rows:=mini(ranked.size(),4)
+    var reached:=ranked.filter(func(id):return visible_hits.has(id))
+    var rows:=mini(reached.size(),4)
     for k in rows:
-        var part:=int(ranked[k])
-        var work:=float(totals[part])
+        var part:=int(reached[k])
+        var work:=float(visible_hits[part])
         var label:=UI.text(VIEW.label(part,record.model))
-        if k==3 and ranked.size()>4:
+        if k==3 and reached.size()>4:
             label=UI.text("其余部件")
-            for j in range(4,ranked.size()):work+=float(totals[ranked[j]])
+            for j in range(4,reached.size()):work+=float(visible_hits[reached[j]])
         var top:=y+80.+24.*k
         _text(Vector2(x,top+13.),label,width*.36,C.INK,14)
         var bar:=Rect2(x+width*.37,top+4.,width*.32,7.)
@@ -392,6 +421,9 @@ func draw_ledger(area:Control)->void:
         if w>.01:area.draw_rect(Rect2(edge,top,w,5.),colors[j])
         edge+=w
     var cols:=4 if area.size.x>=740. else 2
+    if cols==4 and not arrival.visible:
+        area.draw_string(C.font(2),Vector2(0.,top+48.),arrival.text,HORIZONTAL_ALIGNMENT_LEFT,
+            area.size.x,preload("res://handbook.gd").point_size(arrival.text,C.font(2),area.size.x,14,11),C.INK)
     var width:=area.size.x/float(cols)
     for j in 4:
         var x:=width*(j%cols)

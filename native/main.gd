@@ -974,7 +974,7 @@ func _normalize(config:Dictionary,recorded:=false)->Dictionary:
         var paints:=preload("res://liveries.gd").companions(preferences)
         if paints.is_empty():result.erase("aiLiveries")
         else:result.aiLiveries=paints
-    for key in ["stations","wingTanks"]:
+    for key in ["stations","wingTanks","gunBelts"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testGun","testRoundKind","testRoundCount","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])

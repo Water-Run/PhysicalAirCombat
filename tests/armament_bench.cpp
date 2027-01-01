@@ -40,11 +40,11 @@ void geometry(const char* id,std::ostream* trace=nullptr){
     Structure aircraft(airframe(id));
     const auto& spec=aircraft.spec();
     Measure build{std::string(id)+".skin"},sweep{std::string(id)+".sweep"},material{std::string(id)+".materials"};
-    auto skin=collision_skin(aircraft,{},0.);
+    auto skin=receiver_skin(aircraft,{},0.);
     constexpr int batch=32;
     for(int j=0;j<(trace?0:50);++j){
         auto start=Clock::now();
-        auto sample=collision_skin(aircraft,{},j%2?1.:0.);
+        auto sample=receiver_skin(aircraft,{},j%2?1.:0.);
         build.add(start,1,double(sample.size()));
         for(int k:{0,1}){
             double sum=0.;
@@ -105,7 +105,7 @@ void geometry(const char* id,std::ostream* trace=nullptr){
 void shells(const char* id){
     const auto& spec=airframe(id);
     const auto& gun=gun_type(16);
-    const auto skin=collision_skin(*std::make_unique<Structure>(spec),{},0.);
+    const auto skin=receiver_skin(*std::make_unique<Structure>(spec),{},0.);
     for(RoundKind mode:{RoundKind::solid,RoundKind::fragment,RoundKind::incendiary}){
         Measure elapsed{std::string(id)+".round"+std::to_string(int(mode))};
         double direct=0.,burst=0.,escaped=0.,heat=0.,gaps=0.,release=0.;
@@ -133,6 +133,59 @@ void shells(const char* id){
         elapsed.report();
         std::cout<<" Material "<<direct<<" rupture "<<ruptures<<" paths "<<paths<<" work "<<burst
                  <<" heat "<<heat<<" out "<<escaped<<" air "<<gaps<<" released "<<release<<'\n';
+    }
+}
+
+// Read material-frame probes on stdin. The caller supplies only points
+// on the drawn sections, not a hit ID or a desired response.
+void surface_samples(){
+    std::string model;
+    std::array<std::vector<SkinCell>,3> pieces;
+    std::string label;
+    double x,y,z,dx,dy;
+    int part;
+    std::cout<<std::setprecision(9);
+    while(std::cin>>label>>part>>x>>y>>z>>dx>>dy){
+        if(part<Keel || part>Tail)throw std::invalid_argument("not a barrel");
+        if(label!=model){
+            model=label;
+            const auto body=std::make_unique<Structure>(airframe(model));
+            for(auto& cells:pieces)cells.clear();
+            for(const auto& cell:receiver_skin(*body,{},0.))
+                if(cell.bounds.part>=Keel && cell.bounds.part<=Tail)pieces[cell.bounds.part].push_back(cell);
+        }
+        const Vec centre{x,y,z},point{dx,dy,z};
+        const auto radial=(point-centre).normalized();
+        const auto hit=sweep_skin(pieces[part],point+radial*8.,centre);
+        std::cout<<"surface "<<label<<' '<<part<<' '<<hit.part<<' '
+                 <<(hit.part>=0?(hit.surface-point).dot(radial):0.)<<'\n';
+    }
+}
+
+void transport(){
+    const auto& spec=airframe("F-20");
+    const Vec heading{0.,0.,-1.};
+    for(int code=2;code<int(Weapon::count);++code){
+        const auto model=Weapon(code);
+        const auto* unit=payload(model);
+        if(!unit || unit->kind==PayloadKind::unknown)continue;
+        const double kg=Avionics::weight_of(model),nose=Avionics::nose(model);
+        for(const double pressure:{0.,101325.}){
+            auto body=std::make_unique<Structure>(spec);
+            const auto skin=receiver_skin(*body,{},0.);
+            const auto crossing=store_contact(skin,-heading*spec.length_m,heading*spec.length_m,
+                                              heading*nose,heading*nose,0.,true);
+            FlightState state;state.static_pressure_pa=pressure;
+            auto result=receive_store(*body,state,0.,skin,crossing,model,0,heading,heading*130.,kg,true);
+            const auto& burst=result.burst;
+            if(burst.samples.empty())throw std::runtime_error("missing sample "+std::to_string(code));
+            const auto& first=burst.samples.front();
+            double latest=0.;
+            for(const auto& hit:burst.samples)latest=std::max(latest,hit.arrival_s);
+            std::cout<<std::setprecision(13)<<"transit "<<code<<' '<<pressure<<' '<<burst.last_s
+                     <<' '<<first.arrival_s<<' '<<(first.point-result.origin).length()<<' '<<latest
+                     <<' '<<burst.samples.size()<<' '<<burst.work<<' '<<burst.escaped<<' '<<burst.air_work<<'\n';
+        }
     }
 }
 
@@ -217,6 +270,14 @@ void exercise(Terrain& ground,const char* id,int rounds,std::ostream* trace=null
 int main(int argc,char** argv)try{
     if(argc>1)std::filesystem::current_path(argv[1]);
     std::cout<<std::fixed<<std::setprecision(3);
+    if(argc>2 && std::string_view(argv[2])=="--transport"){
+        transport();
+        return 0;
+    }
+    if(argc>2 && std::string_view(argv[2])=="--sections"){
+        surface_samples();
+        return 0;
+    }
     Terrain terrain("data/terrain/strait.acd");
     if(argc>2 && std::string_view(argv[2])=="--rounds"){
         for(auto id:{"F-20","F-15C","B737-800"})shells(id);

@@ -55,6 +55,8 @@ inline double store_air_density(const FlightState& f){
     return f.static_pressure_pa/(287.0529*std::max(150.,273.15+f.static_air_c));
 }
 inline double store_clearance(double nose){return nose+.32;}
+// Outer facing in the loaded material pose, shared with the exhibit.
+std::vector<SkinCell> receiver_skin(const Structure&,const FlightState&,double gear);
 struct StoreContact {
     FlightSurface surface;
     bool proximity=false;

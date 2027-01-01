@@ -406,6 +406,9 @@ func _release_view()->void:
     if paid:
         payload_strip.size=Vector2(maxf(240.,model_view.size.x-inset*2.-142.),62.)
         payload_strip.queue_redraw()
+    # A four-column energy strip leaves a second line directly on the
+    # exhibit. Narrow readers keep this row with the timeline instead.
+    payload_board.arrival.visible=not (paid and payload_strip.size.x>=740.)
     expand_shell.position=Vector2(model_view.size.x-123.-inset,15.)
     expand_shell.visible=paid and mode==0
     var expanded:=bool(payload_state.get("expanded",true))
@@ -457,7 +460,7 @@ func _payload_panel()->float:
     if payload_entry.kind=="unknown":
         y=_paragraph("战斗部类别待核，只演示弹体的机械接触。",y,true)+3.
     else:
-        y=_paragraph("拖动十字改变经过位置。橙点为受力点，青色弧段为杆式样本。重放按演示时间展开，右侧给出本次总量。",y,true)+3.
+        y=_paragraph("拖动十字改变经过位置。橙点和部件做功随时间更新，青色弧段表示杆式样本。上方色条保留整次能量合计。",y,true)+3.
         y=_paragraph("青圈是游戏近炸判定区。试验弹已解除保险，沿直线掠过。飞行时需先解除保险，未模拟实物波束和电路。",y,true)+3.
         y=_paragraph("方向图正上方为弹头朝向。蓝色面积表示各方向分到的功，橙色表示网格实际吸收的功。",y,true)+3.
         y=_paragraph(PAYLOAD.fuze_note(int(payload_entry.id)),y,true)+3.

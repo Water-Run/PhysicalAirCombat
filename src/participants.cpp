@@ -12,6 +12,7 @@ void Participant::configure(Mission& m)const{
     m.fit=fit;
     m.center_tank=center_tank;
     m.wing_tanks=wing_tanks;
+    m.gun_belts=gun_belts;
     m.external_fuel=external_fuel;
 }
 
