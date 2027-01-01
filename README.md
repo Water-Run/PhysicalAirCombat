@@ -213,7 +213,7 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 | --- | --- |
 | 台湾海峡与河源 | 当前可飞。继续复核省界两侧、岛岸、建筑估高、机场净空和地图流畅度。 |
 | 珠三角与港澳 | 已开工，新分区尚未生成。图幅定为东经 109.75° 至 125°、北纬 20° 至 30°，肇庆以西约留 164 公里。广州、深圳、香港和澳门分别检查城市、机场、水域和交通。当前包未包含完整扩展。 |
-| 高加索 | 后续规划覆盖完整区域及乌克兰方向。图幅与详细建模范围待确定。 |
+| [高加索](docs/caucasus.md) | 第二张地图，开发预览。黑海东西两侧共用 1,690 × 980 公里图幅，含乌克兰南部与克里米亚。首轮有地形、基础路网和 21 处地标街区。尚未开放飞行。 |
 | 高丽半岛、马里亚纳群岛 | 后续候选区域，尚未作为可飞地图交付。 |
 
 后续还将评估广东大部、北部邻区、南方海域和更东侧岛屿。范围与数据进度见[地图计划](docs/requirements/map-plan.md)。
@@ -268,7 +268,7 @@ Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。
 
 - **软件**　PAC 按 [GPLv3 或更高版本](LICENSE)分发。[第三方清单](third_party/README.md)列出 FlightGear、JSBSim、SimGear、Expat、Godot 相关组件及其他依赖的来源与许可。
 - **界面**　交互与视觉参考 [IBM Carbon Design System](https://carbondesignsystem.com/)，使用 [Carbon 图标](native/icons/Carbon-LICENSE.txt)和 IBM Plex 字体。参见[设计与实现](docs/build.md#开源基础与设计)。
-- **地理资料**　© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。另见[高程与机场](data/terrain/NOTICE.txt)、[ESA WorldCover 与 Copernicus 地表](data/surface/NOTICE.txt)、[卫星影像](data/airfield-guide/NOTICE.md)。
+- **地理资料**　© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。另见[高程与机场](data/terrain/NOTICE.txt)、[ESA WorldCover 与 Copernicus 地表](data/surface/NOTICE.txt)、[卫星影像](data/airfield-guide/NOTICE.md)和[高加索开发地景](data/development/caucasus/NOTICE.md)。
 - **照片与声音**　[飞机照片](docs/aircraft-photographs.md)、[发动机和挂载照片](docs/component-photographs.md)逐项列出作者和许可。原生场景画面与模拟试听另见[取景记录](docs/photographs.md)和[声场说明](docs/physical-audio.md)。
 
 PAC 是实验性模拟软件。材料、故障、机组和传感器模型存在拟合与简化，部分高强度碰撞仍慢于实时。不能将模拟结果用于真实飞行、导航、设备操作或事故鉴定。
