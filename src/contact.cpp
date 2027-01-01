@@ -645,7 +645,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 const double t=(row+(bit>>2))/6.;
                 const double width=.58+.066*std::sin(std::numbers::pi*t)-.029*t;
                 const double x=width*(.5*(span+(bit&1))-1.);
-                const double h=.052-.405*t-.026*std::sin(std::numbers::pi*t)-(.445-.096*t)*x*x;
+                const double h=.052-eagle::dorsal_fall*t-eagle::dorsal_sag*std::sin(std::numbers::pi*t)-(.445-.096*t)*x*x;
                 const Vec local{x,h-(bit&2?0.:.06),eagle::dorsal_length*t};
                 panel.point[bit]=structure.material_point(Keel,eagle::dorsal_pivot)+
                     rotate(local,{1.,0.,0.},-eagle::dorsal_travel*structure.brake());
