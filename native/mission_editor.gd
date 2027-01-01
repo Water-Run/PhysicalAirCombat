@@ -11,7 +11,7 @@ const INV=preload("res://aircraft_inventory.gd")
 const GEO=preload("res://geo.gd")
 const START=preload("res://start_map.gd")
 const ZONES=preload("res://ephemeris.gd")
-const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
+static var WEATHER:Array=preload("res://weather_kinds.gd").NAMES
 const FITS:=["标准制空","近距制空","对地挂载","无外挂"]
 const DIMS:=["向右  m","向后  m","高差  m","真空速  m/s"]
 signal launch(plan:Dictionary)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include <aircombat/weather_kinds.hpp>
 #include <cmath>
 #include <iostream>
 #include <algorithm>
@@ -206,9 +207,63 @@ void column(){
     check(worst<.002,"shared air differs from the flight model");
     std::cout<<"shared column error "<<worst<<'\n';
 }
+// Saved plans and tapes store the number of a preset. Its meaning, its cloud
+// field and its wind must not move when presets are added. "weather_test
+// reference" prints this table. Change it only together with the weather
+// of an old number, and say so in the commit.
+struct Reference {int kind;unsigned seed;int runway;std::array<double,4> mean;std::array<int,8> texels;std::array<double,8> air;};
+Reference measure(int kind,unsigned seed,int runway){
+    Reference r{kind,seed,runway,{},{},{}};
+    const auto& grid=climate_grid(Weather(kind),seed,runway);
+    for(std::size_t i=0;i<grid.pixels.size();++i)r.mean[i%4]+=grid.pixels[i]*4./double(grid.pixels.size());
+    for(std::size_t i=0;i<r.texels.size();++i)r.texels[i]=grid.pixels[(i*33179+2621)%grid.pixels.size()];
+    Mission m;m.weather=Weather(kind);m.seed=seed;m.runway=runway;
+    const auto site=runways()[std::size_t(runway)].threshold;
+    for(int i=0;i<2;++i){
+        const auto s=wind_at(m,{site.lat+.03*i,site.lon-.05*i,site.alt+400.+2100.*i},37.+600.*i);
+        const std::array v{s.north,s.east,s.cover,s.rain};
+        std::copy(v.begin(),v.end(),r.air.begin()+4*i);
+    }
+    return r;
 }
-int main(){
+const std::array<Reference,12> references{
+#include "weather_reference.inc"
+};
+void numbers(bool print){
+    if(print){
+        std::cout.precision(9);
+        for(int kind=0;kind<6;++kind)for(unsigned seed:{20u,8107u}){
+            const auto r=measure(kind,seed,kind*7);
+            std::cout<<"    Reference{"<<kind<<','<<seed<<','<<r.runway;
+            const auto list=[](const auto& v){char c='{';std::cout<<',';for(auto x:v){std::cout<<c<<x;c=',';}std::cout<<'}';};
+            list(r.mean);list(r.texels);list(r.air);
+            std::cout<<"},\n";
+        }
+        return;
+    }
+    constexpr std::array<std::string_view,6> first{"clear","scattered","overcast","squall","thunder","cyclone"};
+    check(weather_kinds.size()>=first.size() && std::equal(first.begin(),first.end(),weather_kinds.begin()),"an old weather number changed its meaning");
+    double worst=0.;
+    for(const auto& r:references){
+        const auto now=measure(r.kind,r.seed,r.runway);
+        // One step of the eight bits is left to another compiler's rounding.
+        for(std::size_t i=0;i<4;++i)check(std::abs(now.mean[i]-r.mean[i])<.01,"an old weather number has another cloud field");
+        for(std::size_t i=0;i<8;++i){
+            check(std::abs(now.texels[i]-r.texels[i])<=1,"an old weather number has another cloud field");
+            worst=std::max(worst,std::abs(now.air[i]-r.air[i])/(1.+std::abs(r.air[i])));
+        }
+    }
+    std::cout<<"old weather numbers: air differs by "<<worst<<'\n';
+    check(worst<.02,"an old weather number has another wind, cloud or rain");
+    bool refused=false;
+    try{climate_grid(Weather(weather_kinds.size()),20,0);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"a weather number beyond the list was accepted");
+}
+}
+int main(int argc,char** argv){
     try{
+        if(argc>1){numbers(true);return 0;}
+        numbers(false);
         column();compare();organisation();span_gradient();discharge();
         Mission m;m.weather=Weather::clear;
         m.humidity=24.;

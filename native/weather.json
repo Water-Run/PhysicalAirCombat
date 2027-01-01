@@ -1,0 +1,8 @@
+[
+  {"key": "clear", "name": "晴空"},
+  {"key": "scattered", "name": "疏云"},
+  {"key": "overcast", "name": "阴天"},
+  {"key": "squall", "name": "阵雨"},
+  {"key": "thunder", "name": "强对流"},
+  {"key": "cyclone", "name": "台风"}
+]

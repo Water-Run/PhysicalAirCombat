@@ -14,6 +14,7 @@ var moon_direction:=Vector3.UP
 const SKY=preload("res://shaders/skydome.gdshader")
 const CLOUDS=preload("res://shaders/clouds.gdshader")
 const GEO=preload("res://geo.gd")
+const KINDS=preload("res://weather_kinds.gd")
 var sun:=DirectionalLight3D.new()
 var environment:=Environment.new()
 var volume:=ImageTexture3D.new()
@@ -211,7 +212,7 @@ func open(root:String,quality:int,offshore:=false) -> bool:
 
 func setup(config:Dictionary) -> void:
     if physics==null:physics=ClassDB.instantiate("FlightRuntime")
-    preset=clampi(int(config.get("weather",1)),0,5)
+    preset=clampi(int(config.get("weather",1)),0,KINDS.last())
     var seed:=int(config.get("weatherSeed",config.get("seed",20)))
     var runway:=int(config.get("runway",0))
     if grid_key!=[preset,seed,runway]:

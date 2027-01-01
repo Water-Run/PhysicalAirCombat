@@ -5,7 +5,7 @@ extends RefCounted
 const PROFILE=preload("res://start_profile.gd")
 const OBSERVATIONS=preload("res://forecast.gd").KEYS+["pressure"]
 const OVERRIDES:=["trialRunway","trialPoint","trialWaterPoint","trialWeather","trialHour"]
-const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
+static var WEATHER:Array=preload("res://weather_kinds.gd").NAMES
 var plan:Dictionary
 var runtime:RefCounted
 var reason:=""

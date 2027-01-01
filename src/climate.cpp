@@ -6,6 +6,7 @@
 // with outer bands. The layouts follow textbook structure and satellite
 // pictures. They are not solutions of the moist equations of motion.
 #include <aircombat/flight.hpp>
+#include <aircombat/weather_kinds.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -309,7 +310,7 @@ WeatherGrid generate(Weather preset,unsigned seed,int runway){
 } // namespace
 
 const WeatherGrid& climate_grid(Weather preset,unsigned seed,int runway){
-    if(unsigned(preset)>unsigned(Weather::cyclone) || unsigned(runway)>=runways().size())
+    if(std::size_t(preset)>=weather_kinds.size() || unsigned(runway)>=runways().size())
         throw std::invalid_argument("Invalid weather grid");
     // Threads share recent fields. Each keeps its own alive while it reads.
     struct Entry {Weather preset{};unsigned seed=0;int runway=-1;std::shared_ptr<const WeatherGrid> data;};

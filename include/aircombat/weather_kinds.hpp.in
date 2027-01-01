@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// Written by CMake from native/weather.json.
+#include <array>
+#include <string_view>
+
+namespace aircombat {
+inline constexpr std::array<std::string_view,@weather_count@> weather_kinds{@weather_keys@};
+} // namespace aircombat

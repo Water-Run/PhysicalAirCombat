@@ -6,7 +6,7 @@ const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const TASK=preload("res://mission_types.gd")
 const START_PROFILE=preload("res://start_profile.gd")
 const MISSION:=TASK.CN
-const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
+static var WEATHER:Array=preload("res://weather_kinds.gd").NAMES
 const STORES:=["标准制空","近距制空","对地挂载","无外挂"]
 const INVENTORY=preload("res://aircraft_inventory.gd")
 # Older command tools may ask for the fallback before a catalogue exists.

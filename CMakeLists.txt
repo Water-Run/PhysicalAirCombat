@@ -18,6 +18,20 @@ else()
   target_compile_options(aircombat_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# The pages and the flight model share one list of weather presets. A row's
+# place is its number, so the header takes the keys in the order of the file.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS native/weather.json)
+file(READ native/weather.json weather_rows)
+string(JSON weather_count LENGTH "${weather_rows}")
+math(EXPR weather_last "${weather_count}-1")
+set(weather_keys "")
+foreach(row RANGE ${weather_last})
+  string(JSON key GET "${weather_rows}" ${row} key)
+  string(APPEND weather_keys "\"${key}\",")
+endforeach()
+configure_file(include/aircombat/weather_kinds.hpp.in generated/aircombat/weather_kinds.hpp @ONLY)
+target_include_directories(aircombat_core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 # Compile in a known set of plugins on mobile. The core has no dependency
 # on the aircraft catalogue, FlightGear headers or a platform window system.
 add_library(aircombat_aircraft STATIC src/aircraft/initial.cpp)
