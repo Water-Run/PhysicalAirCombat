@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Individually painted HS.121 1E-103, serial 2131, later Chinese 256.
 // All markings and panel joints are procedural. No reference bitmap is used.
+import {selectable} from "./finish";
 import {LinerMaterials} from "./liner_parts";
 import {canvas,clamp,station,tau,type Station} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
@@ -54,18 +55,23 @@ function wingBadge(c:Sheet){
   }
   c.fillStyle="#bf3530";star(c,0,-.033,.113);c.restore();
 }
-function title(c:Sheet,width:number,height:number){
+import {airlineMark} from "./liner_colours";
+const operators=["中国民航","海岸航空","北辰航空"];
+const colours=["#315e91","#146b78","#782d36"],trim=["#4475a5","#db8a2e","#bf994f"];
+const numbers=["256","312","169"];
+
+function title(c:Sheet,width:number,height:number,slot:number){
   c.save();c.scale(width/4.,height);
   c.fillStyle="#1c456e";c.font="bold 100px KaiTi, Noto Sans SC, sans-serif";
   c.textAlign="center";c.textBaseline="middle";
-  for(const [i,letter] of [..."中国民航"].entries()){
+  for(const [i,letter] of [...operators[slot]].entries()){
     c.save();c.translate(i-1.5,0);c.scale(.0108,.0103);c.transform(1,0,-.107,1,0,0);
     c.fillText(letter,0,0);c.restore();
   }
   c.restore();
 }
 
-function fuselage(){
+function fuselage(slot:number){
   const w=4096,h=1536,c=start(w,h,"#b9c4c8"),length=bounds[1]-bounds[0];
   const u=(z:number)=>w*(z-bounds[0])/length;
   const vertical=(z:number,y:number)=>{
@@ -78,7 +84,7 @@ function fuselage(){
     c.save();c.translate(0,h*(sign<0?.25:.75));c.scale(1,sign);
     // A narrow line above a broader blue stripe, rolled down at the
     // radome. Both sides share longitudinal stations.
-    for(const [y,depth,col] of [[.104,.049,"#4475a5"],[-.044,.301,"#315e91"]] as const){
+    for(const [y,depth,col] of [[.104,.049,trim[slot]],[-.044,slot===2?.43:.301,colours[slot]]] as const){
       c.beginPath();
       for(const edge of [0,1])for(let i=0;i<=360;i++){
         const z=-17.509+(edge?360-i:i)*.076;
@@ -89,12 +95,13 @@ function fuselage(){
       }
       c.closePath();c.fillStyle=col;c.fill();
     }
-    c.save();c.translate(u(-14.136),96);c.scale(-sign*w/length,h/tau/1.835);wingBadge(c);c.restore();
+    c.save();c.translate(u(-14.136),96);c.scale(-sign*w/length,h/tau/1.835);
+    if(slot)airlineMark(c,operators[slot],colours[slot],trim[slot],.38);else wingBadge(c);c.restore();
     for(let k=0;k<4;k++){
       c.save();c.translate(u(-10.716+k*2.084),-132);c.scale(-sign*.83,.81);
       c.font="bold 95px KaiTi, Noto Sans SC, sans-serif";c.textAlign="center";
       c.textBaseline="middle";c.transform(1,0,-.106,1,0,0);
-      c.fillStyle="#1d405f";c.fillText([..."中国民航"][sign<0?k:3-k],0,0);
+      c.fillStyle=slot?colours[slot]:"#1d405f";c.fillText([...operators[slot]][sign<0?k:3-k],0,0);
       c.restore();
     }
     for(const z of doors){
@@ -132,30 +139,32 @@ function fuselage(){
   return painted(c,.424,.166);
 }
 
-function fin(){
-  const c=start(1152,3072,"#e7e5d9");
+function fin(slot:number){
+  const c=start(1152,3072,slot?colours[slot]:"#e7e5d9");
   const paint=(side:number,y:number,z:number)=>{
     c.translate(1152*y/4.53,3072*(.5+side*(z-10.)/13.));
     c.transform(0,-3072/13.,-1152/4.53,0,0,0);
   };
   for(const side of [-1,1]){
-    c.save();paint(side,3.574,12.446);flag(c,side);c.restore();
+    c.save();paint(side,slot?2.91:3.574,slot?13.17:12.446);
+    if(slot)airlineMark(c,operators[slot],"#f7f1df",trim[slot],1.03);else flag(c,side);
+    c.restore();
   }
   for(const u of [1.78,2.315,2.808,3.149,3.868,4.22])seam(c,1152*u/4.53,0,1152*u/4.53,3072);
   for(let i=0;i<24;i++)seam(c,0,i*128,1152,i*128);
   return painted(c,.387,.12);
 }
-function spine(){
+function spine(slot:number){
   const c=start(2048,1152,"#e7e5d9");
   for(const side of [-1,1]){
     c.save();c.translate(877,side<0?288:864);c.scale(-side*1.134,side);
     c.fillStyle="#182430";c.textAlign="center";c.textBaseline="middle";
-    c.font="bold 183px Arial, sans-serif";c.fillText("256",0,-51);c.restore();
+    c.font="bold 183px Arial, sans-serif";c.fillText(numbers[slot],0,-51);c.restore();
   }
   for(const u of [71,247,558,1154,1501,1662,1867])seam(c,u,0,u,1152);
   return painted(c,.398,.11);
 }
-function wing(side:number){
+function wing(side:number,slot:number){
   const top=start(2048,1024,"#b8bfc2"),bottom=start(2048,1024,"#bac1c1");
   for(const [index,c] of [top,bottom].entries()){
     const upper=index===0;
@@ -166,11 +175,11 @@ function wing(side:number){
     for(let x=171;x<1688;x+=165)access(c,x,454,104,174);
     const sign=upper?side:-side;
     c.save();c.translate(1471,571);c.scale(sign*142,-311);
-    if(sign<0)title(c,4.19,.96);
+    if(sign<0)title(c,4.19,.96,slot);
     else{
       c.scale(.009,.009);
       c.fillStyle="#242c31";c.textAlign="center";c.textBaseline="middle";
-      c.font="bold 135px Arial, sans-serif";c.fillText("256",0,0);
+      c.font="bold 135px Arial, sans-serif";c.fillText(numbers[slot],0,0);
     }
     c.restore();
   }
@@ -178,8 +187,8 @@ function wing(side:number){
 }
 
 export class TridentPaint extends LinerMaterials {
-  readonly body=fuselage();
-  readonly wing=[wing(-1),wing(1)];
-  readonly fin=fin();
-  readonly spine=spine();
+  readonly body=selectable(fuselage);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
+  readonly fin=selectable(fin);
+  readonly spine=selectable(spine);
 }

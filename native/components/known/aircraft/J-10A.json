@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "J-10A.scn",
     "plan": "J-10A.plan.res",
-    "cockpit": "J-10A.pit.scn"
+    "cockpit": "J-10A.pit.scn",
+    "liveries": {
+      "1": "J-10A.livery-1.res",
+      "2": "J-10A.livery-2.res"
+    }
   },
   "bytes": 9968120,
   "files": [
     {"path": "J-10A.scn"},
     {"path": "J-10A.plan.res"},
-    {"path": "J-10A.pit.scn"}
+    {"path": "J-10A.pit.scn"},
+    {"path": "J-10A.livery-1.res", "optional": true},
+    {"path": "J-10A.livery-2.res", "optional": true}
   ]
 }

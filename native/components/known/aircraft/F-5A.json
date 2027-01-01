@@ -14,11 +14,17 @@
   },
   "roles": {
     "exterior": "F-5A.scn",
-    "plan": "F-5A.plan.res"
+    "plan": "F-5A.plan.res",
+    "liveries": {
+      "1": "F-5A.livery-1.res",
+      "2": "F-5A.livery-2.res"
+    }
   },
   "bytes": 28201801,
   "files": [
     {"path": "F-5A.scn"},
-    {"path": "F-5A.plan.res"}
+    {"path": "F-5A.plan.res"},
+    {"path": "F-5A.livery-1.res", "optional": true},
+    {"path": "F-5A.livery-2.res", "optional": true}
   ]
 }

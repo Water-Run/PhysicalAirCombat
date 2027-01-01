@@ -2,7 +2,8 @@
 // Independent blue-grey scheme for the single-seat 2046. All markings
 // and material relief are drawn here. No photograph is mapped to the mesh.
 import {canvas,color,randomSource,tau} from "./geometry";
-import {joint,hatch,prime,painted} from "./finish";
+import {joint,hatch,prime,painted,selectable} from "./finish";
+import {insignia} from "./squadron";
 import {LinerMaterials} from "./liner_parts";
 import shell from "../../data/shells/Mirage-2000-5.json";
 import fleet from "../../data/fleet.json";
@@ -70,7 +71,7 @@ function patch(c:Sheet,x:number,y:number,rx:number,ry:number,a:number,seed:numbe
   }
   c.restore();
 }
-function fuselage(){
+function fuselage(slot:number){
   const w=4096,h=1536,c=sheet(w,h,grey),random=randomSource(2046);
   const at=(z:number)=>w*(z-bodyUV[0])/(bodyUV[1]-bodyUV[0]);
   const wash=c.createLinearGradient(0,0,0,h);
@@ -125,7 +126,13 @@ function fuselage(){
     c.beginPath();c.moveTo(-37,-21);c.lineTo(37,-21);c.lineTo(0,41);c.closePath();c.fill();c.stroke();
     c.fillStyle="#f4e9c7";c.textAlign="center";c.font="bold 11px Arial";
     c.fillText("DANGER",0,-6,47);c.fillText("SEAT",0,9,22);c.restore();
-    roundel(c,at(4.416),y(-10),72);
+    if(slot){
+      insignia(c,slot===1?"tw":"fr",at(4.416),y(-10),76);
+      if(slot===2){
+        c.save();c.translate(at(-5.123),y(151));c.scale(-side,side);
+        c.fillStyle="#435163";c.font="bold 62px Arial";c.textAlign="center";c.fillText("2‑EA",0,0);c.restore();
+      }
+    }else roundel(c,at(4.416),y(-10),72);
     c.save();c.translate(at(-6.011),y(25));c.scale(-side,side);
     c.font="bold 18px Arial";c.fillStyle=ink;c.fillText("R D Y",-27,7,57);c.restore();
     c.fillStyle="#3e4e5b";c.fillRect(at(4.026),y(91),171,14);
@@ -164,7 +171,7 @@ function dorsal(){
   weather(c,610);
   return painted(c,.545,.187);
 }
-function vertical(){
+function vertical(slot:number){
   const w=1392,h=3072,c=sheet(w,h,grey);
   const scale=shell.fin.at(-1)![0];
   const x=(n:number)=>n*w/scale;
@@ -172,6 +179,19 @@ function vertical(){
     const y=(z:number)=>h*(.5+s*(z-finUV[0])/finUV[1]);
     patch(c,x(1.72),y(5.12),500,205,-s*.24,4);
     patch(c,x(.5),y(1.72),130,175,s*.2,5);
+    if(slot===1){
+      for(const [d,tone] of [[0,"#cfaa57"],[.075,"#f3eee3"],[.132,"#203f71"]] as const){
+        c.beginPath();c.moveTo(x(.37+d),y(1.125));
+        c.bezierCurveTo(x(.91+d),y(3.928),x(.065+d),y(4.09),x(1.02+d),y(5.84));
+        c.lineTo(w,y(5.84));c.lineTo(w,y(1.125));c.closePath();c.fillStyle=tone;c.fill();
+      }
+      c.save();c.translate(x(1.948),y(4.634));c.scale(w/scale,h/finUV[1]);
+      insignia(c,"tw",0,0,.329);c.restore();
+    }else if(slot===2){
+      for(const [k,col] of ["#213e73","#efefea","#b7353f"].entries()){
+        c.fillStyle=col;c.fillRect(x(.52),y(5.045+.174*k),x(2.09),s*.175*h/finUV[1]);
+      }
+    }
     for(const t of [1.934,2.884,3.438,4.213,5.01,5.173])
       stroke(c,x(.61),y(t),x(2.85),y(t+.12));
     for(const v of [.817,1.254,1.623,1.943,2.22,2.361,2.496,2.734,2.883])
@@ -179,15 +199,15 @@ function vertical(){
     for(const v of [1.081,2.083])door(c,x(v),y(4.651),59,29);
     c.save();c.translate(x(1.332),y(4.241));
     c.transform(0,-h/finUV[1]*.01,-w/scale*.01,0,0,0);
-    c.fillStyle="#66727f";c.font="bold 35px Arial";c.textAlign="center";
-    c.fillText("2046",0,0,84);c.font="bold 18px Arial";c.fillText("EI46",0,28,49);
+    c.fillStyle=slot===1?"#faf3df":slot===2?"#353f4d":"#66727f";c.font="bold 35px Arial";c.textAlign="center";
+    c.fillText(["2046","2035","46"][slot],0,0,84);c.font="bold 18px Arial";c.fillText(["EI46","EI35","5F"][slot],0,28,49);
     c.restore();
     for(let j=0;j<18;j++)stroke(c,x(1.935+.023*j),y(3.892+.026*j),
       x(2.011+.023*j),y(3.809+.026*j));
   }
   weather(c,849);return painted(c,.561,.198);
 }
-function wings(s:number){
+function wings(s:number,slot:number){
   const w=1536,h=2944,upper=sheet(w,h,grey),lower=sheet(w,h,light);
   const ribs=fleet["Mirage-2000-5"].plan.ribs;
   const u=(x:number)=>w*x/span,v=(z:number)=>h*(.5+z/planDepth);
@@ -221,7 +241,8 @@ function wings(s:number){
       for(const [x,z]of [[1.454,2.811],[2.154,2.808],[2.486,1.193],[3.106,2.147],[3.337,3.576]]){
         c.fillStyle=ink;c.font="bold 12px Arial";c.fillText("NO STEP",u(x),v(z),63);
       }
-      roundel(c,u(2.981),v(2.416),133);
+      if(slot)insignia(c,slot===1?"tw":"fr",u(2.981),v(2.416),133);
+      else roundel(c,u(2.981),v(2.416),133);
     }
     weather(c,644+s);
   }
@@ -248,11 +269,11 @@ function diffuser(side:number){
   return painted(c,.536,.21);
 }
 export class MirageFinish extends LinerMaterials{
-  readonly body=fuselage();
+  readonly body=selectable(fuselage);
   readonly spine=dorsal();
   readonly diffuser=[diffuser(-1),diffuser(1)];
-  readonly fin=vertical();
-  readonly wing=[wings(-1),wings(1)];
+  readonly fin=selectable(vertical);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wings(s,slot)));
   readonly upper=color(grey,.531,.223);
   readonly slate=color(blue,.539,.238);
   readonly belly=color(light,.548,.233);

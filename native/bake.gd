@@ -84,7 +84,7 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
     m.set_shader_parameter("lamp",light)
     if d.map:
         m.set_shader_parameter("paint",image(d.map))
-        if not pit:
+        if not pit and not d.get("solid",false):
             m.set_shader_parameter("panel_scale",0.00084)
             m.set_shader_parameter("lacquer",0.178)
     if d.grain:
@@ -243,7 +243,7 @@ func _paint_sets(key:String,packs:Array)->void:
     if packs.size()!=titles.size()-1:
         push_error("Incomplete livery source for "+key+"; run the model generator again")
         failed=true
-    for slot in range(1,5):
+    for slot in range(1,LIVERIES.MAX_SLOTS):
         # The registry names only files that exist, which a first bake lacks.
         var destination:="res://generated/%s.livery-%d.res"%[key,slot]
         if slot>packs.size() or slot>=titles.size():
@@ -263,12 +263,15 @@ func _paint_sets(key:String,packs:Array)->void:
                 push_error("Livery does not match aircraft "+key)
                 failed=true
                 return
+            var cached:=textures.has(entries[source])
             var replacement:=image(entries[source])
             if replacement==null or replacement.get_size()!=textures[source].get_size():
                 push_error("Invalid paint sheet "+key)
                 failed=true
                 return
             sheets["AC_"+source]=replacement
+            # Keep the model textures, release this slot after saving.
+            if not cached:textures.erase(entries[source])
         if sheets.is_empty():
             push_error("Empty paint pack "+key)
             failed=true

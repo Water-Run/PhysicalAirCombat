@@ -304,11 +304,21 @@ func suspend(release:=false)->void:
         frame={}
         _config={}
 
+func set_livery(index:int)->void:
+    rig.set_livery(index)
+    frame.own.livery=rig.livery
+    repaint()
+
 func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,chart:Dictionary,section:String)->bool:
     engine=runtime
     var options:=selection.duplicate(true)
     options.aircraft=model
     options.scenario=0
+    # Paint is local to the rig. Changing it must not restart the stand,
+    # reset moving controls or disturb a camera composed for comparison.
+    var paint_slot:=int(options.get("livery",0))
+    options.erase("livery")
+    options.erase("aiLiveries")
     var pilot:=not preload("res://components/registry.gd").cockpit(model).is_empty()
     var new_model:=subject!=model or not is_instance_valid(rig)
     var parked:=backdrop<2 and section in ["hangar","stores"]
@@ -331,8 +341,8 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
             next.queue_free()
             return false
         if is_instance_valid(rig):
-            rig.hide()
-            rig.queue_free()
+            # Keep only the current preview alive through rapid swaps.
+            rig.free()
         rig=next
         subject=model
         length_m=chart.get("length_m",14.)
@@ -356,7 +366,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     mode=section
     choose_backdrop(backdrop)
     awake=true
-    if reset:rig.set_livery(int(options.get("livery",0)))
+    set_livery(paint_slot)
     if new_view:
         view=viewpoint if pilot or viewpoint not in [1,2] else 0
         camera.switch(0 if view==1 else 4 if view==2 else 2)

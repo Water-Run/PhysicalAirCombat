@@ -14,11 +14,17 @@
   },
   "roles": {
     "exterior": "An-22.scn",
-    "plan": "An-22.plan.res"
+    "plan": "An-22.plan.res",
+    "liveries": {
+      "1": "An-22.livery-1.res",
+      "2": "An-22.livery-2.res"
+    }
   },
   "bytes": 28228072,
   "files": [
     {"path": "An-22.scn"},
-    {"path": "An-22.plan.res"}
+    {"path": "An-22.plan.res"},
+    {"path": "An-22.livery-1.res", "optional": true},
+    {"path": "An-22.livery-2.res", "optional": true}
   ]
 }

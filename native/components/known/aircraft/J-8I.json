@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "J-8I.scn",
     "plan": "J-8I.plan.res",
-    "cockpit": "J-8I.pit.scn"
+    "cockpit": "J-8I.pit.scn",
+    "liveries": {
+      "1": "J-8I.livery-1.res",
+      "2": "J-8I.livery-2.res"
+    }
   },
   "bytes": 15411962,
   "files": [
     {"path": "J-8I.scn"},
     {"path": "J-8I.plan.res"},
-    {"path": "J-8I.pit.scn", "optional": true, "development": true}
+    {"path": "J-8I.pit.scn", "optional": true, "development": true},
+    {"path": "J-8I.livery-1.res", "optional": true},
+    {"path": "J-8I.livery-2.res", "optional": true}
   ]
 }

@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "F-CK-1A.scn",
     "plan": "F-CK-1A.plan.res",
-    "cockpit": "F-CK-1A.pit.scn"
+    "cockpit": "F-CK-1A.pit.scn",
+    "liveries": {
+      "1": "F-CK-1A.livery-1.res",
+      "2": "F-CK-1A.livery-2.res"
+    }
   },
   "bytes": 15428599,
   "files": [
     {"path": "F-CK-1A.scn"},
     {"path": "F-CK-1A.plan.res"},
-    {"path": "F-CK-1A.pit.scn"}
+    {"path": "F-CK-1A.pit.scn"},
+    {"path": "F-CK-1A.livery-1.res", "optional": true},
+    {"path": "F-CK-1A.livery-2.res", "optional": true}
   ]
 }

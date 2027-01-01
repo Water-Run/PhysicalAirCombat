@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "J-12.scn",
     "plan": "J-12.plan.res",
-    "cockpit": "J-12.pit.scn"
+    "cockpit": "J-12.pit.scn",
+    "liveries": {
+      "1": "J-12.livery-1.res",
+      "2": "J-12.livery-2.res"
+    }
   },
   "bytes": 27175623,
   "files": [
     {"path": "J-12.scn"},
     {"path": "J-12.plan.res"},
-    {"path": "J-12.pit.scn"}
+    {"path": "J-12.pit.scn"},
+    {"path": "J-12.livery-1.res", "optional": true},
+    {"path": "J-12.livery-2.res", "optional": true}
   ]
 }

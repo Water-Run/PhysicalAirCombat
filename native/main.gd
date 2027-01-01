@@ -949,16 +949,23 @@ func _menu_frame(delta:float)->void:
     flight.present(frame,delta,"",false,-1.,true)
     home.preview_axes=driver.desired
 
-func _normalize(config:Dictionary)->Dictionary:
+func _normalize(config:Dictionary,recorded:=false)->Dictionary:
     var result:=selection.duplicate(true)
     HOME.FIT.clear(result)
     result.merge(config,true)
     result.erase("startPreset")
     result.erase("startPoint")
     result.physicsHz=540
-    if not config.has("livery") or config.get("aircraft",selection.aircraft)!=selection.aircraft:
+    if recorded:
+        result.livery=int(config.get("livery",0))
+        result.aiLiveries=config.get("aiLiveries",{})
+    elif not config.has("livery") or config.get("aircraft",selection.aircraft)!=selection.aircraft:
         result.livery=preload("res://liveries.gd").active(str(result.aircraft),preferences)
     else:result.livery=int(config.livery)
+    if not recorded and not config.has("aiLiveries"):
+        var paints:=preload("res://liveries.gd").companions(preferences)
+        if paints.is_empty():result.erase("aiLiveries")
+        else:result.aiLiveries=paints
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
@@ -1418,7 +1425,7 @@ func _load_replay(filename:String)->void:
     if first.is_empty():
         _fail("回放首帧无法读取")
         return
-    run_config=_normalize(tape.rerun_config())
+    run_config=_normalize(tape.rerun_config(),true)
     run_config.physicsHz=int(tape.header.hz)
     var lacks:=_absent(first.frame,[run_config.aircraft])
     if not lacks.is_empty():

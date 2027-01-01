@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Boeing 60-0024. Paint and relief are authored in station coordinates.
 // The photographic reference is never used as a texture atlas.
+import {selectable} from "./finish";
 import {canvas,color,randomSource,tau} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 import {LinerMaterials} from "./liner_parts";
@@ -36,13 +37,26 @@ function insignia(c:Sheet,x:number,y:number,r:number){
   }
   c.closePath();c.fill();c.restore();
 }
-function livery(){
+import {camouflage,insignia as starAndBar} from "./squadron";
+function strategic(c:Sheet,slot:number,body=false){
+  if(slot===1)camouflage(c,["#656d72","#434f57","#55616b","#484f55"],body,1.76);
+  if(slot===2){
+    const {width:w,height:h}=c.canvas;
+    c.fillStyle="#b4b9b8";c.fillRect(0,0,w,h);
+    if(body){
+      c.fillStyle="#f0f0e6";c.fillRect(0,0,w,h*.25);c.fillRect(0,h*.75,w,h*.25);
+    }
+  }
+}
+
+function livery(slot:number){
   const w=4096,h=1152,c=field(w,h),seed=randomSource(600024);
   const pos=(z:number)=>w*(z-bodyUV[0])/(bodyUV[1]-bodyUV[0]);
   const paint=c.createLinearGradient(0,0,0,h);
   for (const [u,tone] of [[0,"#49525f"],[.22,"#505966"],[.405,"#566171"],
     [.5,"#5a6574"],[.66,"#545e6e"],[.89,"#4c5665"],[1,"#49525f"]] as const)paint.addColorStop(u,tone);
   c.fillStyle=paint;c.fillRect(0,0,w,h);
+  strategic(c,slot,true);
   for(let z=-19.05;z<27.9;z+=.663){
     const x=pos(z);
     for(let j=0;j<14;j++){
@@ -66,7 +80,7 @@ function livery(){
     }
     c.save();c.translate(pos(-14.573),y-side*29);c.scale(-side,.726*side);
     c.textAlign="center";c.textBaseline="middle";c.font="bold 43px Arial, sans-serif";
-    c.fillStyle=dark;c.fillText("0024",0,0,92);
+    c.fillStyle=dark;c.fillText(["0024","0036","0058"][slot],0,0,92);
     c.fillStyle="#303743";c.fillRect(3,42,37,1.3);c.fillRect(13,46,25,1.3);
     c.restore();
     c.save();c.translate(pos(-15.516),y-side*38);c.scale(-side,.86*side);
@@ -79,7 +93,7 @@ function livery(){
     c.save();c.translate(pos(-16.025),y-side*146);c.scale(-side,side);
     c.fillStyle="#9c584c";c.beginPath();c.moveTo(-15,-6);c.lineTo(14,-5);
     c.lineTo(8,9);c.lineTo(3,2);c.closePath();c.fill();c.restore();
-    c.save();c.translate(pos(11.754),y);c.scale(-side,1.22*side);insignia(c,0,0,28);c.restore();
+    c.save();c.translate(pos(11.754),y);c.scale(-side,1.22*side);if(slot===2)starAndBar(c,"us",0,0,28);else insignia(c,0,0,28);c.restore();
     for(const z of [-15.96,-15.37,-7.181,-5.5,1.271,3.97,11.177,13.81,19.24,22.44,24.41]){
       c.fillStyle="#9da596";c.fillRect(pos(z),y+44,11,2);
       c.fillStyle=ink;c.fillRect(pos(z),y+47,10,1);
@@ -91,8 +105,10 @@ function livery(){
   c.strokeStyle="#91968c";c.lineWidth=2;c.strokeRect(pos(-14.74),h*.5-23,118,46);
   return painted(c,.648,.133);
 }
-function tail(){
+function tail(slot:number){
   const w=1536,h=3072,c=field(w,h,"#56616f");
+  strategic(c,slot);
+  if(slot){c.fillStyle=slot===1?"#792f2b":"#24476c";c.fillRect(w*.875,0,w*.093,h);}
   const height=shape.fin.at(-1)![0];
   const x=(y:number)=>w*y/height;
   for(let k=0;k<=12;k++)seam(c,x(1.7+k*.589),0,x(1.7+k*.589),h,k%4===0);
@@ -103,8 +119,8 @@ function tail(){
     c.save();c.translate(x(5.274),at(22.942));
     c.transform(0,-h/finUV[1],-w/height,0,0,0);c.scale(.01,.01);
     c.fillStyle="#1d2632";c.textAlign="center";c.textBaseline="middle";
-    c.font="bold 97px Arial, sans-serif";c.fillText("LA",0,-64,129);
-    c.font="bold 57px Arial, sans-serif";c.fillText("024",-2,38,128);
+    c.font="bold 97px Arial, sans-serif";c.fillText(["LA","MT","USAF"][slot],0,-64,129);
+    c.font="bold 57px Arial, sans-serif";c.fillText(["024","036","058"][slot],-2,38,128);
     c.font="bold 19px Arial, sans-serif";c.fillText("AF",-75,25,31);c.fillText("60",-75,47,31);
     c.restore();
   }
@@ -112,8 +128,10 @@ function tail(){
   c.fillStyle="#887d48";c.fillRect(w-47,0,8,h);
   return painted(c,.603,.128);
 }
-function wing(side:number){
+function wing(side:number,slot:number){
   const upper=field(2048,768,"#596574"),lower=field(2048,768,"#515b69");
+  strategic(upper,slot);
+  if(slot===2){lower.fillStyle="#eeeede";lower.fillRect(0,0,2048,768);}
   for(const c of [upper,lower]){
     c.fillStyle="#47515c";c.fillRect(0,0,2048,67);
     for(const y of [46,71,182,217,244,358,476,536,576,645,733])seam(c,0,y,2048,y,y===217||y===536);
@@ -123,17 +141,17 @@ function wing(side:number){
       c.strokeStyle="#263744";c.lineWidth=2;c.beginPath();c.arc(x,294,15,0,tau);c.stroke();
     }
     if((c===upper)===(side<0)){
-      c.save();c.translate(1392,486);c.scale(side,1.84);insignia(c,0,0,69);c.restore();
+      c.save();c.translate(1392,486);c.scale(side,1.84);if(slot===2)starAndBar(c,"us",0,0,69);else insignia(c,0,0,69);c.restore();
     }
     c.fillStyle="#293646";c.fillRect(2042,0,6,768);
   }
   return painted(upper,.592,.134,lower);
 }
 export class StratofortressFinish extends LinerMaterials {
-  readonly body=livery();
+  readonly body=selectable(livery);
   readonly rim=color("#858c92",.433,.611);
-  readonly wing=[wing(-1),wing(1)];
-  readonly fin=tail();
+  readonly wing=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
+  readonly fin=selectable(tail);
   override readonly bare=color("#505e69",.564,.172);
   override readonly silver=color("#54606d",.588,.142);
   readonly edge=color("#454e59",.523,.203);

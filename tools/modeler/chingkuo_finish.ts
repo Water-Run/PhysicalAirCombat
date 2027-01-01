@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A production F-CK-1A. All markings are procedural. Paint and lettering
 // affect colour only. Joint relief is stored on a separate material layer.
+import {selectable} from "./finish";
 import * as T from "three";
 import {canvas,color,randomSource,tau,texture,unlit} from "./geometry";
 import {prime,painted,joint,hatch} from "./finish";
@@ -39,7 +40,7 @@ function roundel(c:Sheet,x:number,y:number,r:number){
   }
   c.beginPath();c.arc(0,0,.421,0,tau);c.fill();c.restore();
 }
-function fuselage(){
+function fuselage(slot:number){
   const w=4096,h=1536,c=field(w,h,under);
   const u=(z:number)=>(z-BARREL[0])/(BARREL[1]-BARREL[0])*w;
   const rng=randomSource(1435);
@@ -58,7 +59,9 @@ function fuselage(){
     }
     c.closePath();c.fill();
   };
-  cloud(mist,1.366,1.34,.21);cloud(blue,.929,.914,1.473);cloud(shadow,.356,.399,2.12);
+  cloud(mist,1.366,1.34,.21);
+  cloud(slot===2?"#909ca8":blue,.929,.914,1.473);
+  cloud(["", "#344e71","#8795a2"][slot]||shadow,.356,.399,2.12);
   for(let i=0;i<1000;i++){
     const x=rng()*w,y=rng()*h;
     c.fillStyle=i%2?"#20221706":"#e4dfd407";
@@ -131,7 +134,7 @@ function strake(){
   for(const y of [38,105,139,231,309,377,405,470])seam(c,14,y,2031,y);
   return painted(c,.437,.107);
 }
-function wing(s:number,top:boolean){
+function wing(s:number,top:boolean,slot:number){
   const w=1536,h=1792,c=field(w,h,top?blue:under);
   const x=(v:number)=>v/4.67*w,y=(z:number)=>(.5+z/6)*h;
   if(top){
@@ -143,6 +146,10 @@ function wing(s:number,top:boolean){
     c.bezierCurveTo(x(1.4),y(.415),x(2.791),y(2.452),x(4.9),y(1.069));
     c.lineTo(w,h);c.fill();
   }
+  if(slot===1){
+    c.fillStyle="#203c62";c.fillRect(w*.829,0,w*.171,h);
+    c.fillStyle="#d2b364";c.fillRect(w*.802,0,w*.017,h);
+  }else if(slot===2&&top){c.fillStyle="#909ca8";c.fillRect(0,0,w,h);}
   for(let i=0;i<16;i++){
     const u=x(.875+i*.246),front=y(-1.372+.163*i);
     seam(c,u,front,u,h,i===5||i===9);
@@ -156,19 +163,23 @@ function wing(s:number,top:boolean){
   for(const v of [1.755,2.276,3.016,3.72])panel(c,x(v),y(1.051),59,144);
   return c;
 }
-function tail(side:number){
+function tail(side:number,slot:number){
   const c=field(1024,1512,blue);
   c.fillStyle=mist;c.beginPath();c.moveTo(449,0);c.lineTo(1024,0);c.lineTo(1024,1512);c.lineTo(633,1512);
   c.bezierCurveTo(873,943,396,830,449,0);c.fill();
+  if(slot){
+    c.fillStyle=slot===1?"#213c64":"#929eaa";c.fillRect(0,0,1024,1512);
+    c.fillStyle=slot===1?"#d2b364":"#758390";c.fillRect(864,0,78,1512);c.fillRect(840,0,12,1512);
+  }
   const x=(h:number)=>1024*h/2.96;
   const y=(z:number)=>1512*(.5+side*(z-FIN[0])/FIN[1]);
   for(const h of [.68,1.096,1.631,1.978,2.554,2.774])seam(c,x(h),0,x(h),1512);
   for(const z of [2.01,2.55,3.209,3.657,4.197,4.994])seam(c,138,y(z),1024,y(z));
   c.save();c.translate(x(1.424),y(4.047));c.rotate(-Math.PI/2);c.scale(1,-1);
   c.fillStyle="#edeadf";c.font="bold 92px IBM Plex Sans, Noto Sans SC";c.textAlign="center";
-  c.fillText("1435",0,19);c.font="bold 47px IBM Plex Sans, Noto Sans SC";c.fillText("84-8053",0,77);
+  c.fillText(["1435","1422","1462"][slot],0,19);c.font="bold 47px IBM Plex Sans, Noto Sans SC";c.fillText(slot?"F-CK-1A":"84-8053",0,77);
   c.fillStyle="#b8923a";c.save();c.translate(38,-95);c.rotate(-side*.51);c.fillRect(-9,-55,18,96);c.restore();
-  c.translate(-side*114,-277);c.fillStyle="#335676";c.strokeStyle="#d2b75f";c.lineWidth=6;
+  c.translate(-side*114,-277);c.fillStyle=slot===2?"#667380":"#335676";c.strokeStyle=slot===2?"#bec6cb":"#d2b75f";c.lineWidth=6;
   c.beginPath();c.arc(0,0,76,0,tau);c.fill();c.stroke();
   c.fillStyle="#f0f2ec";c.font="bold 99px IBM Plex Sans, Noto Sans SC";c.fillText("3",0,32);
   c.restore();
@@ -184,10 +195,10 @@ export function label(text:string,w:number,h:number,background:string,ink:string
   return live(new T.MeshStandardMaterial({map:texture(c),metalness:.081,roughness:.623}),"legend");
 }
 export class ChingKuoFinish{
-  readonly hull=fuselage();
+  readonly hull=selectable(fuselage);
   readonly strake=strake();
-  readonly wings=[-1,1].map(s=>painted(wing(s,true),.486,.099,wing(s,false)));
-  readonly fin=painted(tail(1),.482,.093,tail(-1));
+  readonly wings=[-1,1].map(s=>selectable(slot=>painted(wing(s,true,slot),.486,.099,wing(s,false,slot))));
+  readonly fin=selectable(slot=>painted(tail(1,slot),.482,.093,tail(-1,slot)));
   readonly upper=color(blue,.492,.126);
   readonly pale=color(mist,.486,.131);
   readonly belly=color(under,.491,.133);

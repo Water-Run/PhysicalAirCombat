@@ -14,11 +14,17 @@
   },
   "roles": {
     "exterior": "Trident-1E.scn",
-    "plan": "Trident-1E.plan.res"
+    "plan": "Trident-1E.plan.res",
+    "liveries": {
+      "1": "Trident-1E.livery-1.res",
+      "2": "Trident-1E.livery-2.res"
+    }
   },
   "bytes": 15589804,
   "files": [
     {"path": "Trident-1E.scn"},
-    {"path": "Trident-1E.plan.res"}
+    {"path": "Trident-1E.plan.res"},
+    {"path": "Trident-1E.livery-1.res", "optional": true},
+    {"path": "Trident-1E.livery-2.res", "optional": true}
   ]
 }

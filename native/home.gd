@@ -1384,7 +1384,7 @@ func _hangar()->void:
     level.tooltip_text=standards.detail(model)
     var scroll:=ScrollContainer.new()
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(page,scroll,x,204.,w,size.y-506.)
+    C.place(page,scroll,x,204.,w,size.y-556.)
     var list:=VBoxContainer.new()
     list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     list.add_theme_constant_override("separation",2)
@@ -1410,6 +1410,10 @@ func _hangar()->void:
             chip.anti_aliasing=true
             badge.add_theme_stylebox_override("normal",chip)
             b.tooltip_text+="    /    仅 AI 驾驶 · 可查看三维外形"
+    # This catalogue includes the aircraft without a selectable cockpit.
+    var label_w:=maxf(58.,ceilf(C.font().get_string_size(tr("涂装"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+12.)
+    C.label(page,"涂装",x,size.y-339.,label_w,45.,16,C.MUTED)
+    _livery_picker(x+label_w,size.y-339.,w-label_w)
     _field_title("查看视角",x,size.y-276.,w)
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
@@ -1432,6 +1436,7 @@ func _hangar()->void:
         func():
             if model in aircraft_options and config.aircraft!=model:
                 config.aircraft=model
+                config.livery=preload("res://liveries.gd").active(model,preferences)
                 FIT.clear(config)
             _navigate(0),
         "primary","arrow--right",22)
@@ -2237,16 +2242,30 @@ func _set_livery(index:int,update:=true)->void:
     if index<0 or index>=preload("res://liveries.gd").choices(model).size():return
     if not preferences.has("liveries"):preferences.liveries={}
     preferences.liveries[model]=index
-    config.livery=index
+    if model==config.aircraft:config.livery=index
     settings_changed.emit()
-    if update:preview.emit(model,display)
+    if not update:return
+    if section in [2,6] and bay.awake and bay.subject==model and is_instance_valid(bay.rig):
+        bay.set_livery(index)
+    else:preview.emit(model,display)
+
+func _livery_picker(x:float,y:float,width:float)->void:
+    var paint=preload("res://liveries.gd")
+    var colors:=paint.choices(model)
+    var picker:=C.field(page,colors,paint.active(model,preferences),x,y,width,45.,_set_livery)
+    picker.name="AirframeLivery"
+    var fit:=func(i:int):
+        var label:=tr(colors[i])
+        var length:=C.font().get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+        picker.add_theme_font_size_override("font_size",clampi(floori(16.*(picker.size.x-48.)/maxf(1.,length)),12,16))
+        picker.tooltip_text=label+"\n"+tr("涂装按机型保存，机库和飞行使用同一选择。") if colors.size()>1 else tr("当前机型仅一套涂装 · ")+label
+    fit.call(picker.selected)
+    picker.item_selected.connect(fit)
 
 func _configure()->void:
     var x:=side+32.
     var w:=width_-64.
     var half:=(w-12.)*.5
-    var paint=preload("res://liveries.gd")
-    var colors:=paint.choices(model)
     var font_:Font=C.font()
     var ac_lw:=maxf(44.,ceilf(font_.get_string_size(tr("机型"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
     var lv_lw:=maxf(44.,ceilf(font_.get_string_size(tr("涂装"),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+10.)
@@ -2259,12 +2278,7 @@ func _configure()->void:
     for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     var lx:=x+ac_lw+aircraft_width+18.
     C.label(page,"涂装",lx,81.,lv_lw,45.,16,C.MUTED)
-    var picker:=C.field(page,colors,paint.active(model,preferences),lx+lv_lw,81.,maxf(1.,x+w-(lx+lv_lw)),45.,_set_livery)
-    var longest:=0.
-    for color in colors:longest=maxf(longest,C.font().get_string_size(color,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
-    picker.add_theme_font_size_override("font_size",clampi(floori(16.*(picker.size.x-48.)/maxf(1.,longest)),12,16))
-    picker.name="AirframeLivery"
-    picker.tooltip_text="涂装按机型保存，机库和飞行使用同一选择。" if colors.size()>1 else "当前机型仅一套涂装 · "+str(colors[0])
+    _livery_picker(lx+lv_lw,81.,maxf(1.,x+w-(lx+lv_lw)))
     var data:=_stores_for(config)
     if data.is_empty() and FIT.KEYS.any(func(key):return config.has(key)):
         FIT.clear(config)

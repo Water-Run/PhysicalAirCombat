@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Individual 55334. Fitted grey paint, panels and markings use the same
 // station coordinates as the hull, rather than photographic texture maps.
+import {selectable} from "./finish";
 import {canvas,color,randomSource,tau} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 import {star} from "./firebird_finish";
@@ -25,13 +26,24 @@ function hatchMark(c:Sheet,x:number,y:number,w:number,h:number){
   c.fillStyle="#2533430c";c.strokeStyle="#293e495f";c.lineWidth=1.57;
   c.beginPath();c.roundRect(x,y,w,h,Math.min(w*.14,11));c.fill();c.stroke();hatch(c,x,y,w,h);
 }
-function fuselage(){
+import {camouflage} from "./squadron";
+function maritime(c:Sheet,slot:number,barrel=false){
+  const {width:w,height:h}=c.canvas;
+  if(slot===2)camouflage(c,["#8195a5","#516d84","#94aaba","#c3cbcf"],barrel,3.);
+  if(slot===1){
+    c.fillStyle="#de612b";c.fillRect(w*.85,0,w*.1,h);
+    c.fillStyle="#f3ebe0";c.fillRect(w*.838,0,w*.012,h);c.fillRect(w*.95,0,w*.012,h);
+  }
+}
+
+function fuselage(slot:number){
   const w=4096,h=1280,c=base(w,h),rand=randomSource(55334);
   const u=(z:number)=>w*(z-hullRange[0])/(hullRange[1]-hullRange[0]);
   const fill=c.createLinearGradient(0,0,0,h);
   fill.addColorStop(0,"#b7c2c7");fill.addColorStop(.25,middle);
   fill.addColorStop(.5,"#a6b0b7");fill.addColorStop(.75,middle);fill.addColorStop(1.,"#b7c2c7");
   c.fillStyle=fill;c.fillRect(0,0,w,h);
+  maritime(c,slot,true);
   for(let z=-14.644;z<17.77;z+=.579){
     const x=u(z);seam(c,x,0,x,h);
     for(const side of [-1,1]){
@@ -63,8 +75,10 @@ function fuselage(){
   }
   return painted(c,.469,.203);
 }
-function fin(){
+function fin(slot:number){
   const w=1536,h=3072,c=base(w,h,"#adbac2");
+  maritime(c,slot);
+  const serial=["55334","6021","55267"][slot];
   c.fillStyle="#c4c9cb";c.fillRect(w*6.418/6.62,0,w*.031,h);
   for(const y of [.83,1.766,2.945,3.962,4.872,5.644,6.175,6.419]){
     const x=w*y/6.62;seam(c,x,0,x,h,y>6.);
@@ -77,8 +91,8 @@ function fin(){
     c.save();
     c.translate(w*3.728/6.62,at(13.404));c.transform(0,-h/finUV[1],-w/6.62,0,0,0);
     c.scale(.01,.01);c.textAlign="center";c.textBaseline="middle";c.font="bold 64px Arial, sans-serif";
-    c.lineWidth=4.;c.strokeStyle="#8b512f";c.strokeText("55334",0,0,201);
-    c.fillStyle="#e7b656";c.fillText("55334",0,0,201);
+    c.lineWidth=4.;c.strokeStyle="#8b512f";c.strokeText(serial,0,0,201);
+    c.fillStyle="#e7b656";c.fillText(serial,0,0,201);
     c.fillStyle=red;c.fillRect(-27,39,5,69);
     c.restore();
     for(const y of [3.87,5.98]){
@@ -87,8 +101,9 @@ function fin(){
   }
   return painted(c,.473,.174);
 }
-function nacelle(){
+function nacelle(slot:number){
   const c=base(2048,1280,"#adb9bf");
+  maritime(c,slot,true);
   for(const x of [28,67,149,257,469,686,834,1060,1275,1361,1504,1802,1933]){
     seam(c,x,0,x,1280,x===67||x===1275);
   }
@@ -103,8 +118,9 @@ function nacelle(){
   }
   return painted(c,.425,.278);
 }
-function wing(side:number){
+function wing(side:number,slot:number){
   const a=base(2048,1024,"#a6b3ba"),b=base(2048,1024,"#b5bfc1");
+  maritime(a,slot);if(slot===1)maritime(b,slot);
   for(const panel of [a,b]){
     panel.fillStyle="#bdc7cb";panel.fillRect(0,0,2048,120);
     for(const x of [305,412,494,563,671,743,844,934,1060,1214,1376,1512,1610,1720,1830,1940,2007])
@@ -126,10 +142,10 @@ function wing(side:number){
 }
 
 export class BadgerPaint extends LinerMaterials {
-  readonly body=fuselage();
-  readonly wing=[wing(-1),wing(1)];
-  readonly engines=nacelle();
-  readonly fin=fin();
+  readonly body=selectable(fuselage);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
+  readonly engines=selectable(nacelle);
+  readonly fin=selectable(fin);
   readonly grey=color(grey,.47,.194);
   readonly belly=color("#b7c2c7",.478,.164);
   readonly black=color("#20272b",.579,.116);

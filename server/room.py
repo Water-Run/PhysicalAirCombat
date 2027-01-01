@@ -147,7 +147,7 @@ class Room:
             if not isinstance(code,str) or code not in self.piloted:
                 raise Rejected("unknown livery aircraft")
             client.paint_model=code
-            client.livery=checked_index(request["livery"],5)
+            client.livery=checked_index(request["livery"],8)
         if role in ("pilot","agent"):
             self.acquire(client,slot)
         self.clients.add(client)

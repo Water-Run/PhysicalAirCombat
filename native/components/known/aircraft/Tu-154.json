@@ -14,11 +14,17 @@
   },
   "roles": {
     "exterior": "Tu-154.scn",
-    "plan": "Tu-154.plan.res"
+    "plan": "Tu-154.plan.res",
+    "liveries": {
+      "1": "Tu-154.livery-1.res",
+      "2": "Tu-154.livery-2.res"
+    }
   },
   "bytes": 18666107,
   "files": [
     {"path": "Tu-154.scn"},
-    {"path": "Tu-154.plan.res"}
+    {"path": "Tu-154.plan.res"},
+    {"path": "Tu-154.livery-1.res", "optional": true},
+    {"path": "Tu-154.livery-2.res", "optional": true}
   ]
 }

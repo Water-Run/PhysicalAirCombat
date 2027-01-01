@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Station-authored markings of UR-09307, September 2016. No photograph
 // is projected on the aircraft. The relief map only contains metalwork.
+import {selectable} from "./finish";
 import shape from "../../data/shells/An-22.json";
 import {canvas,clamp,color,lerp,randomSource,station,tau,type Station} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
@@ -69,8 +70,14 @@ function skyline(curve:number[][],x:number){
   };
   return lerp(a[1],b[1],t*t*(3-2*t))+d*t*(1-t)*((1-t)*at(k-1)-t*at(k));
 }
-function livery(){
+import {airlineMark} from "./liner_colours";
+const serial=["UR-09307","PX-022","HX-220"];
+const cargo=["ANTONOV   AIRLINES","POLAR   FREIGHT","HORIZON   CARGO"];
+const bands=[blue,"#c44324","#244650"],trim=[yellow,"#ed8e24","#70a69d"];
+
+function livery(slot:number){
   const w=6144,h=2048,c=make(w,h),rng=randomSource(9307);
+  const blue=bands[slot],yellow=trim[slot];
   const scale=w/(bodyUV[1]-bodyUV[0]);
   const x=(z:number)=>(z-bodyUV[0])*scale;
   const at=(z:number,y:number,s:number)=>{
@@ -94,7 +101,7 @@ function livery(){
     const base=(z:number)=>skyline(waterline,z);
     const thick=(z:number)=>clamp((z+19.63)/5.9)*clamp((23.3-z)/13.2);
     const up=(z:number,v:number)=>base(z)+v*thick(z);
-    ribbon(-20.18,26,base,()=>-5,slate);
+    ribbon(-20.18,26,base,()=>-5,slot===2?"#637478":slate);
     ribbon(-19.63,22.9,z=>up(z,.092),z=>up(z,.442),blue);
     ribbon(-19.02,21.93,z=>up(z,.512),z=>up(z,.891),yellow);
     // Fork into two long, narrow pennants over the upswept ramp.
@@ -110,18 +117,18 @@ function livery(){
     };
     stamp(-16.762,.33,()=>legend(c,"ANTONOV  22A",0,0,22,229,blue));
     stamp(-10.88,1.146,()=>{
-      legend(c,"ANTONOV   AIRLINES",0,0,33,379,"#102961");
-      mark(c,0,-57,32);
+      legend(c,cargo[slot],0,0,33,379,slot?blue:"#102961");
+      if(slot===0)mark(c,0,-57,32);
     });
     stamp(-10.597,-1.114,()=>{
       legend(c,"INTERNATIONAL  CARGO  TRANSPORTER",0,0,18,445,ivory);
-      legend(c,"WWW.ANTONOV.COM",0,25,17,278,ivory);
+      legend(c,slot?"AN-22A":"WWW.ANTONOV.COM",0,25,17,278,ivory);
     });
-    stamp(-8.263,1.788,()=>{
+    if(!slot)stamp(-8.263,1.788,()=>{
       c.fillStyle="#006ab1";c.fillRect(-42,-19,84,19);
       c.fillStyle=yellow;c.fillRect(-42,0,84,19);mark(c,130,0,19);
     });
-    stamp(12.563,1.298,()=>legend(c,"UR-09307",0,0,64,335,ink));
+    stamp(12.563,1.298,()=>legend(c,serial[slot],0,0,64,335,ink));
     for(const z of [-5.963,-5.273]){
       c.fillStyle=red;c.fillRect(x(z)-3,Math.min(at(z,-1.498,s),at(z,1.064,s)),6,Math.abs(at(z,1.064,s)-at(z,-1.498,s)));
     }
@@ -154,15 +161,17 @@ function livery(){
   }
   return painted(c,.421,.108);
 }
-function tail(){
+function tail(slot:number){
   const w=1536,h=3072,c=make(w,h);
+  const blue=bands[slot],yellow=trim[slot];
+  if(slot===1){c.fillStyle=blue;c.fillRect(w*.84,0,w*.16,h);}
   const sx=w/shape.fin.at(-1)![0],sy=h/finUV[1];
   for(const s of [-1,1]){
     const pos=(z:number)=>h*.5+s*sy*(z-finUV[0]);
     for(let z=25.55;z<31.295;z+=.545)seam(c,0,pos(z),w,pos(z));
     for(let y=0;y<7.58;y+=.523)seam(c,y*sx,pos(25.46),y*sx,pos(31.27),y===0);
     c.save();c.translate(5.298*sx,pos(27.759));c.transform(0,-sy/100,-sx/100,0,0,0);
-    mark(c,0,0,121);c.restore();
+    if(slot)airlineMark(c,cargo[slot],blue,yellow,119);else mark(c,0,0,121);c.restore();
     for(const [height,tone] of [[.813,blue],[.027,yellow]] as const){
       c.fillStyle=tone;c.beginPath();
       c.moveTo(2.82*sx,pos(26.035));
@@ -178,8 +187,12 @@ function tail(){
   }
   return painted(c,.43,.146);
 }
-function wing(s:number){
+function wing(s:number,slot:number){
   const top=make(2048,768,"#dedfdc"),bottom=make(2048,768,"#d2d3d1");
+  if(slot)for(const c of [top,bottom]){
+    c.fillStyle=bands[slot];c.fillRect(1829,0,219,768);
+    c.fillStyle=trim[slot];c.fillRect(1783,0,32,768);
+  }
   for(const c of [top,bottom]){
     const face=c===top;
     c.fillStyle="#adb1b4";c.fillRect(0,701,2048,68);
@@ -199,7 +212,7 @@ function wing(s:number){
     }
     if(face===(s>0)){
       c.save();c.translate(1567,456);c.scale(s,(face?-1:1)*2.77);
-      legend(c,"UR-09307",0,0,90,438);c.restore();
+      legend(c,serial[slot],0,0,90,438);c.restore();
     }
     c.fillStyle=red;c.fillRect(2017,0,31,768);
     c.fillStyle="#f8f6ef";c.fillRect(2012,0,5,768);
@@ -232,8 +245,9 @@ function pods(){
   }
   return painted(c,.487,.22);
 }
-function cowl(){
+function cowl(slot:number){
   const c=make(1024,1536,"#e2e3de");
+  if(slot){c.fillStyle=bands[slot];c.fillRect(15,0,276,1536);}
   const x=(z:number)=>(z-fanUV[0])*1024/(fanUV[1]-fanUV[0]);
   for(const z of [.822,1.085,1.442,2.04,2.469,3.111,3.587,4.166])seam(c,x(z),0,x(z),1536,true);
   for(let j=1;j<16;j++)seam(c,0,1536*j/16,1024,1536*j/16);
@@ -248,11 +262,11 @@ function cowl(){
   return painted(c,.396,.148);
 }
 export class AnteiFinish extends LinerMaterials{
-  readonly body=livery();
+  readonly body=selectable(livery);
   readonly pod=pods();
-  readonly nacelle=cowl();
-  readonly fin=tail();
-  readonly wing=[wing(-1),wing(1)];
+  readonly nacelle=selectable(cowl);
+  readonly fin=selectable(tail);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
   readonly horizontal=tailSurface("#dedfdb");
   readonly elevator=tailSurface("#bdc1c2");
   readonly prop=color("#242527",.412,.249);

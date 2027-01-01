@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "Mirage-2000-5.scn",
     "plan": "Mirage-2000-5.plan.res",
-    "cockpit": "Mirage-2000-5.pit.scn"
+    "cockpit": "Mirage-2000-5.pit.scn",
+    "liveries": {
+      "1": "Mirage-2000-5.livery-1.res",
+      "2": "Mirage-2000-5.livery-2.res"
+    }
   },
   "bytes": 25795483,
   "files": [
     {"path": "Mirage-2000-5.scn"},
     {"path": "Mirage-2000-5.plan.res"},
-    {"path": "Mirage-2000-5.pit.scn", "optional": true, "development": true}
+    {"path": "Mirage-2000-5.pit.scn", "optional": true, "development": true},
+    {"path": "Mirage-2000-5.livery-1.res", "optional": true},
+    {"path": "Mirage-2000-5.livery-2.res", "optional": true}
   ]
 }

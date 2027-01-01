@@ -19,7 +19,9 @@
     "liveries": {
       "1": "B737-800.livery-1.res",
       "2": "B737-800.livery-2.res",
-      "3": "B737-800.livery-3.res"
+      "3": "B737-800.livery-3.res",
+      "4": "B737-800.livery-4.res",
+      "5": "B737-800.livery-5.res"
     }
   },
   "bytes": 20580293,
@@ -29,6 +31,8 @@
     {"path": "B737-800.pit.scn", "optional": true, "development": true},
     {"path": "B737-800.livery-1.res", "optional": true},
     {"path": "B737-800.livery-2.res", "optional": true},
-    {"path": "B737-800.livery-3.res", "optional": true}
+    {"path": "B737-800.livery-3.res", "optional": true},
+    {"path": "B737-800.livery-4.res", "optional": true},
+    {"path": "B737-800.livery-5.res", "optional": true}
   ]
 }

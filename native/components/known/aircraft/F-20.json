@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "F-20.scn",
     "plan": "F-20.plan.res",
-    "cockpit": "F-20.pit.scn"
+    "cockpit": "F-20.pit.scn",
+    "liveries": {
+      "1": "F-20.livery-1.res",
+      "2": "F-20.livery-2.res"
+    }
   },
   "bytes": 31554273,
   "files": [
     {"path": "F-20.scn"},
     {"path": "F-20.plan.res"},
-    {"path": "F-20.pit.scn"}
+    {"path": "F-20.pit.scn"},
+    {"path": "F-20.livery-1.res", "optional": true},
+    {"path": "F-20.livery-2.res", "optional": true}
   ]
 }

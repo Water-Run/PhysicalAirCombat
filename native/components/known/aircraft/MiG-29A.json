@@ -17,7 +17,12 @@
     "plan": "MiG-29A.plan.res",
     "cockpit": "MiG-29A.pit.scn",
     "liveries": {
-      "1": "MiG-29A.livery-1.res"
+      "1": "MiG-29A.livery-1.res",
+      "2": "MiG-29A.livery-2.res",
+      "3": "MiG-29A.livery-3.res",
+      "4": "MiG-29A.livery-4.res",
+      "5": "MiG-29A.livery-5.res",
+      "6": "MiG-29A.livery-6.res"
     }
   },
   "bytes": 70499919,
@@ -25,6 +30,11 @@
     {"path": "MiG-29A.scn"},
     {"path": "MiG-29A.plan.res"},
     {"path": "MiG-29A.pit.scn"},
-    {"path": "MiG-29A.livery-1.res", "optional": true}
+    {"path": "MiG-29A.livery-1.res", "optional": true},
+    {"path": "MiG-29A.livery-2.res", "optional": true},
+    {"path": "MiG-29A.livery-3.res", "optional": true},
+    {"path": "MiG-29A.livery-4.res", "optional": true},
+    {"path": "MiG-29A.livery-5.res", "optional": true},
+    {"path": "MiG-29A.livery-6.res", "optional": true}
   ]
 }

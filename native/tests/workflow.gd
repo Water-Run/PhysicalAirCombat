@@ -3136,6 +3136,9 @@ func _ui_batch_qa()->void:
     guide.get_node("Display0").pressed.emit()
     if not ensure(guide.stage.rig.mode==0,"wiki reset to standard failed"):return
     h._navigate(0)
+    # Let the two retired Wiki viewports leave the scene tree before
+    # opening the hangar. Exercise rapid in-hangar swaps below.
+    await app.get_tree().process_frame
     if not ensure(RIG.STATIC_MODES==[0,5,6,4],"STATIC_MODES mutated"):return
     var cover=h.page.get_node_or_null("FlightCover")
     if cover!=null and not ensure(cover.display_buttons.keys()==[0,5,6,4],"home cover modes changed"):return
@@ -3194,12 +3197,11 @@ func _ui_batch_qa()->void:
     if not ensure(ac.item_count==h.aircraft_options.size(),"AI-only aircraft leaked into LoadoutAircraft"):return
     for i in ac.item_count:
         if not ensure(ac.get_item_metadata(i) in h.aircraft_options,"non-pilot option in LoadoutAircraft"):return
-    var single_id:=""
-    for id in h.aircraft_options:
-        if paint.choices(id).size()==1:
-            single_id=id
-            break
-    if not ensure(not single_id.is_empty(),"expected a single-livery pilot aircraft"):return
+    # Simulate installing just the stock model and no optional sheets.
+    var single_id:="F-20"
+    var entry:=preload("res://components/registry.gd").entry("aircraft",single_id)
+    var packs:Dictionary=entry.manifest.roles.liveries
+    entry.manifest.roles.liveries={}
     h._select_model(single_id)
     lv=h.page.get_node("AirframeLivery")
     ac=h.page.get_node("LoadoutAircraft")
@@ -3211,9 +3213,10 @@ func _ui_batch_qa()->void:
     lv.get_popup().hide()
     if not ensure(popup_ok,"single livery popup not openable with one item"):return
     await grab("u-batch-single-livery",5)
+    entry.manifest.roles.liveries=packs
     h._select_model("MiG-29A")
     lv=h.page.get_node("AirframeLivery")
-    if not ensure(lv.item_count==2,"MiG two liveries expected"):return
+    if not ensure(lv.item_count==paint.TITLES["MiG-29A"].size(),"MiG liveries expected"):return
     lv.item_selected.emit(1)
     h._template(true)
     lv.item_selected.emit(0)
@@ -3327,38 +3330,54 @@ func _paint_check()->void:
     await grab("mig-liveries",8)
     var field:OptionButton=home.page.get_node("AirframeLivery")
     var expected:int=paint.choices("MiG-29A").size()
-    if not ensure(field.item_count==expected and expected>=2,"MiG liveries unavailable (bake packs first)"):return
-    field.select(1)
-    field.item_selected.emit(1)
-    await grab("mig-livery-1",9)
-    if not ensure(app.bay.rig.livery==1 and paint.active("MiG-29A",app.preferences)==1,"MiG preview mismatch"):return
+    if not ensure(field.item_count==expected and expected==7,"MiG liveries unavailable (bake packs first)"):return
+    var last:=expected-1
+    var before_paint:Dictionary=app.bay.frame
+    field.select(last)
+    field.item_selected.emit(last)
+    if not ensure(is_same(app.bay.frame,before_paint),"paint restarted the stand"):return
+    await grab("mig-livery-last",9)
+    if not ensure(app.bay.rig.livery==last and paint.active("MiG-29A",app.preferences)==last,"MiG preview mismatch"):return
     home._template(true)
     field.item_selected.emit(0)
     home._template(false)
-    if not ensure(app.bay.rig.livery==1,"template lost paint"):return
-    var single_id:=""
-    for id in home.aircraft_options:
-        if paint.choices(id).size()==1:
-            single_id=id
-            break
-    if not ensure(single_id!="","no single-livery pilot aircraft"):return
-    home._select_model(single_id)
-    if not ensure(app.bay.rig.livery==0 and home.page.get_node("AirframeLivery").item_count==1,"paint leaked to other model"):return
+    if not ensure(app.bay.rig.livery==last,"template lost paint"):return
+    home._navigate(2)
+    home._select_model("B737-800")
+    var ai:OptionButton=home.page.get_node("AirframeLivery")
+    if not ensure(ai.item_count==6,"missing VIP liveries"):return
+    ai.select(5)
+    ai.item_selected.emit(5)
+    await grab("vip-catalogue",7)
+    if not ensure(app.bay.rig.livery==5 and home.config.aircraft=="MiG-29A" and int(home.config.livery)==last,"AI selection changed pilot"):return
+    home._navigate(6)
+    home._select_model("F-20")
+    if not ensure(app.bay.rig.livery==paint.active("F-20",home.preferences) and home.page.get_node("AirframeLivery").item_count==3,"paint leaked to other model"):return
     home._select_model("MiG-29A")
-    if not ensure(app.bay.rig.livery==1 and home.page.get_node("AirframeLivery").selected==1,"model memory"):return
+    if not ensure(app.bay.rig.livery==last and home.page.get_node("AirframeLivery").selected==last,"model memory"):return
     home._select_model("MiG-29A")
     var path:="user://qa-paints.ini"
     var settings:=ConfigFile.new()
-    if not ensure(app._write_options(path)==OK and settings.load(path)==OK and app._read_options(settings).liveries["MiG-29A"]==1,"paint save"):return
+    if not ensure(app._write_options(path)==OK and settings.load(path)==OK and app._read_options(settings).liveries["MiG-29A"]==last,"paint save"):return
     home._navigate(0)
     await grab("mig-livery-in-plan",23)
-    if not ensure(app.flight.ownship.livery==1,"live preview lost skin"):return
+    if not ensure(app.flight.ownship.livery==last,"live preview lost skin"):return
     var draft:Dictionary=app._normalize(app.selection)
-    var first:Dictionary=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"start","config":draft})))
-    if not ensure(first.get("ok",false) and first.own.livery==1,"snapshot paint"):return
+    var raw:String=app.runtime.exchange(JSON.stringify({"op":"start","config":draft}))
+    var first:Dictionary=JSON.parse_string(raw)
+    if not ensure(first.get("ok",false) and first.own.livery==last,"snapshot paint"):return
     var tape=preload("res://flight_tape.gd").new()
-    tape.header={"config":draft.duplicate(true),"hz":540}
-    if not ensure(tape.rerun_config().get("livery",0)==1,"rerun changed livery"):return
+    if not ensure(tape.begin(draft,"test",false,"user://qa-paint-tapes"),"recording start"):return
+    tape.capture(first,raw,app.runtime,{})
+    tape.finish()
+    if not ensure(tape.load_index(tape.path) and tape.result(0).frame.own.livery==last,"recorded snapshot"):return
+    home._select_model("F-20")
+    var replay:Dictionary=app._normalize(tape.rerun_config(),true)
+    if not ensure(paint.selected({"id":"B737-800"},replay)==5 and paint.selected({"id":"B737-800","livery":2},replay)==2,"AI tape selection"):return
+    if not ensure(replay.get("livery",0)==last,"rerun changed livery"):return
+    var legacy:Dictionary=app._normalize({"aircraft":"MiG-29A"},true)
+    if not ensure(legacy.livery==0 and paint.selected({"id":"B737-800"},legacy)==0,"legacy recording inherited paint"):return
+    home._select_model("MiG-29A")
     home._set_livery(0)
     print("PAINT PLAN COMPLETE")
     app._quit(0 if app.error_count==0 else 1)

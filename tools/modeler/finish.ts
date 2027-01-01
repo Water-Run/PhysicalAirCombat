@@ -6,9 +6,47 @@ import * as T from "three";
 import {canvas,randomSource,texture} from "./geometry";
 
 type Sheet=CanvasRenderingContext2D;
+// Keep the recipe on the factory texture. Cloned materials share the
+// texture, and unreferenced charts (including cockpit-only ones) cost no
+// alternate renders. The exporter visits each distinct image once.
+type Recipe=(slot:number)=>T.MeshStandardMaterial;
+const editions=new WeakMap<T.Texture,Recipe>();
+export function selectable(draw:Recipe){
+  const stock=draw(0);
+  editions.set(stock.map!,draw);
+  return stock;
+}
+
+export function replacement(map:T.Texture,slot:number){
+  return editions.get(map)?.(slot).map;
+}
+
+// A fairing or a door lip may have no UV chart. A constant swatch uses the
+// same reversible paint path without turning on panel relief or clearcoat.
+const swatches=new WeakMap<T.Material,T.Texture>();
+export function solidPaint(material:T.MeshStandardMaterial,colour:(slot:number)=>string){
+  // batch() normally folds solid colours into a single vertex-coloured
+  // mesh. Keep switchable paint separate from permanent metal fittings.
+  material.userData.dynamic=true;
+  const stock=selectable(slot=>{
+    const c=canvas(2,2);
+    c.fillStyle=colour(slot);c.fillRect(0,0,2,2);
+    return new T.MeshStandardMaterial({map:texture(c)});
+  });
+  swatches.set(material,stock.map!);
+}
+export function swatch(material:T.Material){return swatches.get(material);}
+
+// Baking is synchronous. Skip relief generation for replacement albedos.
+let colourOnly=false;
+export function albedos(draw:()=>void){
+  colourOnly=true;
+  try{draw();}finally{colourOnly=false;}
+}
 const finishes=new WeakMap<Sheet,Sheet>();
 const scale=.5;
 export function prime(c:Sheet) {
+  if(colourOnly)return;
   const {width:w,height:h}=c.canvas;
   const layer=canvas(Math.ceil(w*scale),Math.ceil(h*scale));
   layer.scale(scale,scale);

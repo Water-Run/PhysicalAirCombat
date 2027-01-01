@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "J-7G.scn",
     "plan": "J-7G.plan.res",
-    "cockpit": "J-7G.pit.scn"
+    "cockpit": "J-7G.pit.scn",
+    "liveries": {
+      "1": "J-7G.livery-1.res",
+      "2": "J-7G.livery-2.res"
+    }
   },
   "bytes": 30866968,
   "files": [
     {"path": "J-7G.scn"},
     {"path": "J-7G.plan.res"},
-    {"path": "J-7G.pit.scn"}
+    {"path": "J-7G.pit.scn"},
+    {"path": "J-7G.livery-1.res", "optional": true},
+    {"path": "J-7G.livery-2.res", "optional": true}
   ]
 }

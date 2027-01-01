@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "Su-15TM.scn",
     "plan": "Su-15TM.plan.res",
-    "cockpit": "Su-15TM.pit.scn"
+    "cockpit": "Su-15TM.pit.scn",
+    "liveries": {
+      "1": "Su-15TM.livery-1.res",
+      "2": "Su-15TM.livery-2.res"
+    }
   },
   "bytes": 24840172,
   "files": [
     {"path": "Su-15TM.scn"},
     {"path": "Su-15TM.plan.res"},
-    {"path": "Su-15TM.pit.scn", "optional": true, "development": true}
+    {"path": "Su-15TM.pit.scn", "optional": true, "development": true},
+    {"path": "Su-15TM.livery-1.res", "optional": true},
+    {"path": "Su-15TM.livery-2.res", "optional": true}
   ]
 }

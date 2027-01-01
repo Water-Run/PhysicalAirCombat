@@ -14,11 +14,17 @@
   },
   "roles": {
     "exterior": "A340-313.scn",
-    "plan": "A340-313.plan.res"
+    "plan": "A340-313.plan.res",
+    "liveries": {
+      "1": "A340-313.livery-1.res",
+      "2": "A340-313.livery-2.res"
+    }
   },
   "bytes": 24203072,
   "files": [
     {"path": "A340-313.scn"},
-    {"path": "A340-313.plan.res"}
+    {"path": "A340-313.plan.res"},
+    {"path": "A340-313.livery-1.res", "optional": true},
+    {"path": "A340-313.livery-2.res", "optional": true}
   ]
 }

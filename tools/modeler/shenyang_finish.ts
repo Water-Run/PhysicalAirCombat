@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Original J-8I white service scheme. The serial, lettering and unit marks
 // are drawn in the colour plane only, independently from the metal finish.
+import {selectable} from "./finish";
 import * as T from "three";
 import {canvas,color,randomSource,tau,texture,unlit} from "./geometry";
 import {prime,painted,joint,hatch} from "./finish";
@@ -49,9 +50,14 @@ function emblem(c:Sheet,x:number,y:number,r:number){
   c.fillStyle="#ffdd88";c.scale(.01,.01);c.textAlign="center";
   c.font="bold 33px Noto Sans SC";c.fillText("八一",0,12);c.restore();
 }
-function fuselage(){
+function fuselage(slot:number){
   const w=4096,h=1280;
   const c=sheet(w,h);
+  if(slot===1){
+    c.fillStyle="#ba392c";c.fillRect(w*.743,0,w*.035,h);
+  }else if(slot===2){
+    c.fillStyle="#9caeb7";c.fillRect(0,h*.213,w,h*.574);
+  }
   const u=(z:number)=>(z-BODY_RANGE[0])/(BODY_RANGE[1]-BODY_RANGE[0])*w;
   const random=randomSource(72063);
   const rain=c.createLinearGradient(0,0,0,h);
@@ -88,7 +94,7 @@ function fuselage(){
     c.scale(port?1:-1,port?-1:1);
     c.fillStyle="#b03525";c.textAlign="center";
     c.font="bold 169px IBM Plex Sans, Noto Sans SC";
-    c.fillText("72063",0,62,419);
+    c.fillText(["72063","811","72132"][slot],0,62,419);
     c.font="bold 13px Noto Sans SC";c.fillStyle="#3e473f";
     c.fillText("救援",153,-113);c.fillText("注意进气", -584,-21);
     c.restore();
@@ -106,8 +112,12 @@ function fuselage(){
   return painted(c,.458,.114);
 }
 
-function verticalFace(s:number){
+function verticalFace(s:number,slot:number){
   const c=sheet(1024,2176);
+  if(slot){
+    c.fillStyle=slot===1?"#ad2e27":"#91a3ae";c.fillRect(0,0,1024,2176);
+    if(slot===1){c.fillStyle="#f0e9d9";c.fillRect(221,0,532,2176);}
+  }
   {
     for(const z of [4.014,4.721,5.48,6.306,6.841,7.685,8.518,9.194]){
       const y=1088+s*(z-FIN_RANGE[0])*2176/FIN_RANGE[1];rivets(c,47,y,1024,y);
@@ -130,8 +140,10 @@ function verticalFace(s:number){
   }
   return c;
 }
-function panel(side:number,span:number,extent:number,wing:boolean){
+function panel(side:number,span:number,extent:number,wing:boolean,slot:number){
   const c=sheet(1152,2048,side<0?"#cfd0ca":"#cfd0cb");
+  if(slot===1){c.fillStyle="#b4382a";c.fillRect(961,0,191,2048);}
+  if(slot===2){c.fillStyle="#9caeb7";c.fillRect(0,0,1152,2048);}
   const random=randomSource(side<0?87:235);
   for(let i=1;i<=14;i++){
     const x=1152*i/15;
@@ -170,10 +182,10 @@ function ventral(){
   return painted(c,.492,.121);
 }
 export class ShenyangFinish {
-  readonly body=fuselage();
+  readonly body=selectable(fuselage);
   readonly keel=ventral();
-  readonly wing=[panel(-1,4.672,8.5,true),panel(1,4.672,8.5,true)];
-  readonly fin=painted(verticalFace(1),.447,.097,verticalFace(-1));
+  readonly wing=[-1,1].map(s=>selectable(slot=>panel(s,4.672,8.5,true,slot)));
+  readonly fin=selectable(slot=>painted(verticalFace(1,slot),.447,.097,verticalFace(-1,slot)));
   readonly plain=color(ivory,.46,.11);
   readonly belly=color("#cdcec5",.51,.137);
   readonly cover=color("#b7bdae",.52,.239);

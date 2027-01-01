@@ -89,7 +89,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
     m.loadout=optional_index(j,"loadout",0,3);
-    m.livery=optional_index(j,"livery",0,4);
+    m.livery=optional_index(j,"livery",0,7);
     m.opponent_loadout=optional_index(j,"opponentLoadout",0,3);
     m.players=optional_index(j,"players",1,8);
     auto& test=m.test;

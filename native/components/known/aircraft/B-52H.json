@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "B-52H.scn",
     "plan": "B-52H.plan.res",
-    "cockpit": "B-52H.pit.scn"
+    "cockpit": "B-52H.pit.scn",
+    "liveries": {
+      "1": "B-52H.livery-1.res",
+      "2": "B-52H.livery-2.res"
+    }
   },
   "bytes": 15465687,
   "files": [
     {"path": "B-52H.scn"},
     {"path": "B-52H.plan.res"},
-    {"path": "B-52H.pit.scn", "optional": true, "development": true}
+    {"path": "B-52H.pit.scn", "optional": true, "development": true},
+    {"path": "B-52H.livery-1.res", "optional": true},
+    {"path": "B-52H.livery-2.res", "optional": true}
   ]
 }

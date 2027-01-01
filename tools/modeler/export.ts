@@ -37,7 +37,8 @@ import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
 import {initialPanel} from "./state";
-import {alternativePaints,type AircraftId,type PlayerId} from "./livery";
+import {type AircraftId,type PlayerId} from "./livery";
+import {albedos,replacement,swatch} from "./finish";
 
 const target="local/bake";
 mkdirSync(target,{recursive:true});
@@ -65,6 +66,8 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   const materialIndex=new Map<T.Material,number>();
   const paintIndex=new Map<T.Texture,string>();
   const liveries:Record<string,string>[]=[];
+  const manifest="native/components/known/aircraft/"+key+".json";
+  const slots=existsSync(manifest)?Object.keys(JSON.parse(readFileSync(manifest,"utf8")).roles.liveries??{}).length:0;
   const painted=new Set<string>();
   const add=(array:Float32Array|Uint32Array)=>{
     const offset=bytes;
@@ -85,17 +88,22 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     if(materialIndex.has(m))return materialIndex.get(m)!;
     const matId=mats.length;
     const screen=["primary","alerts","powerplant","alpha_g","rpm_pair","tape","checks"].includes(m.name);
-    const sheet=screen?"":paint(m.map);
-    if(sheet&&!painted.has(sheet)&&!key.endsWith(".pit")){
+    const solid=slots&&!m.map?swatch(m):undefined;
+    const map=solid??m.map;
+    const sheet=screen?"":paint(map);
+    if(sheet&&slots&&!painted.has(sheet)){
       painted.add(sheet);
-      alternativePaints(key,m,(slot,variant)=>{
-        const replacement=paint(variant);
-        if(!replacement||sheet===replacement)return;
-        (liveries[slot-1]??={})[sheet]=replacement;
-        paintIndex.delete(variant);
+      albedos(()=>{
+        for(let slot=1;slot<=slots;slot++){
+          const variant=replacement(map!,slot);
+          if(!variant)break;
+          const tag=paint(variant);
+          if(tag&&sheet!==tag)(liveries[slot-1]??={})[sheet]=tag;
+          paintIndex.delete(variant);
+        }
       });
     }
-    mats.push({label:m.name,color:m.color.toArray().map(compact),rough:m.roughness??.58,
+    mats.push({label:m.name,color:solid?[1,1,1]:m.color.toArray().map(compact),solid:solid?true:undefined,rough:m.roughness??.58,
       metal:m.metalness??.08,alpha:m.transparent?m.opacity:1,glass:m.transparent,
       light:m.emissive?.toArray().map(compact)??[0,0,0],
       map:sheet,grain:m.bumpMap&&m.bumpMap!==m.map?paint(m.bumpMap):"",
@@ -160,6 +168,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   }
   root.updateMatrixWorld(true);
   visit(root,-1,-1);
+  for(let i=0;i<slots;i++)if(!liveries[i])throw Error("Missing paint "+key+" / "+(i+1));
   const info={format:1,key,eye,nodes,materials:mats,liveries};
   writeFileSync(target+"/"+key+".json",JSON.stringify(info));
   writeFileSync(target+"/"+key+".bin",Buffer.concat(arrays));

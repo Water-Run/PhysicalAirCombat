@@ -260,6 +260,7 @@ func release_previews()->void:
 
 func _prepare(p:Dictionary,pilot:bool=false,planner:=false) -> RIG:
     var index:=int(p.slot)
+    var selected:=preload("res://liveries.gd").selected(p,config)
     if planner and index==slot and aircraft.has(index) and aircraft[index].id!=p.id:
         var old:RIG=aircraft[index]
         old.hide()
@@ -278,7 +279,6 @@ func _prepare(p:Dictionary,pilot:bool=false,planner:=false) -> RIG:
             _display_pool.erase(victim)
     if aircraft.has(index) and aircraft[index].id==p.id:
         var old:RIG=aircraft[index]
-        var selected:=int(p.get("livery",0))
         if int(old.get_meta("requested_livery",0))!=selected:
             old.set_livery(selected)
             old.set_meta("requested_livery",selected)
@@ -293,7 +293,6 @@ func _prepare(p:Dictionary,pilot:bool=false,planner:=false) -> RIG:
     if not rig.open(p.id,pilot and not preload("res://components/registry.gd").cockpit(p.id).is_empty()):
         rig.queue_free()
         return null
-    var selected:=int(p.get("livery",0))
     rig.set_livery(selected)
     rig.set_meta("requested_livery",selected)
     if quality>=2:rig.prepare_exposure(quality)

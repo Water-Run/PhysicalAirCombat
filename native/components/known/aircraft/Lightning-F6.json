@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "Lightning-F6.scn",
     "plan": "Lightning-F6.plan.res",
-    "cockpit": "Lightning-F6.pit.scn"
+    "cockpit": "Lightning-F6.pit.scn",
+    "liveries": {
+      "1": "Lightning-F6.livery-1.res",
+      "2": "Lightning-F6.livery-2.res"
+    }
   },
   "bytes": 22833348,
   "files": [
     {"path": "Lightning-F6.scn"},
     {"path": "Lightning-F6.plan.res"},
-    {"path": "Lightning-F6.pit.scn", "optional": true, "development": true}
+    {"path": "Lightning-F6.pit.scn", "optional": true, "development": true},
+    {"path": "Lightning-F6.livery-1.res", "optional": true},
+    {"path": "Lightning-F6.livery-2.res", "optional": true}
   ]
 }

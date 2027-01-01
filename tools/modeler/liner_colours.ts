@@ -6,8 +6,8 @@ import {clamp,station,tau,type Station} from "./geometry";
 import shape from "../../data/shells/B737-800.json";
 
 type Context=CanvasRenderingContext2D;
-export const registrations=["B-1348","B-5743","B-5350","B-1791"];
-const tailPaint=["#c7092c","#138cc5","#09203f","#ecedec"];
+export const registrations=["B-1348","B-5743","B-5350","B-1791","0119","VP-738"];
+const tailPaint=["#c7092c","#138cc5","#09203f","#ecedec","#edf0ed","#162f50"];
 const blue="#10284d",red="#bb2433",gold="#dfab47",orange="#e95d17";
 
 function path(c:Context,ink:string,points:number[][],width=0){
@@ -65,20 +65,93 @@ function eastern(c:Context){
     [-.152,.456,.293,.496,.716,.524],[.173,.348,.128,.273,.236,.115],[.382,-.031,.815,-.138,1.05,-.216]]);
 }
 
+// Checkerboard with a counterchanged border. The fictional VIP aircraft
+// keeps the stock cabin window spacing, doors and 737-800 wing geometry.
+function checker(c:Context){
+  const crimson="#bb1d36",white="#f9f6ec";
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+    c.fillStyle=i===j?crimson:white;c.fillRect(i-1,j-1,1,1);
+    c.fillStyle=i===j?white:crimson;c.fillRect(i?0:-.83,j?0:-.83,.83,.83);
+  }
+}
+
+export function pennant(c:Context,ink:string,light:string,r=1){
+  c.save();c.scale(r,r);
+  path(c,ink,[[-1,.47],[-.24,.07,.35,-.74,.93,-.93],[.46,-.46,.31,.14,.28,.59],[.04,.22,-.38,.32,-1,.47]]);
+  path(c,light,[[-.91,.65],[-.27,.4,.27,.44,.86,.82],[.12,.66,-.39,.67,-.91,.65]]);
+  path(c,light,[[-.22,.12],[.17,-.12,.44,-.52,.64,-.63],[.26,-.11],[-.22,.12]]);
+  c.restore();
+}
+
+// Original operator devices. All are centred on the same local origin,
+// with scale calibrated separately for each fin, wing or fuselage stamp.
+export function airlineMark(c:Context,operator:string,ink:string,accent:string,r=1){
+  c.save();c.scale(r,r);
+  switch(operator){
+    case "POLAR   FREIGHT":
+    case "北辰航空":
+      if(operator==="POLAR   FREIGHT"){
+        dot(c,0,0,.84,ink);dot(c,0,0,.73,"#faf6eb");
+      }
+      for(let i=0;i<8;i++){
+        const length=i%2?.547:1;
+        path(c,ink,[[0,-length],[-.19,0],[0,.08]]);
+        path(c,accent,[[0,-length],[.19,0],[0,.08]]);
+        c.rotate(tau/8);
+      }
+      dot(c,0,0,.097,accent);
+      break;
+    case "HORIZON   CARGO":
+      dot(c,0,0,.89,ink);
+      path(c,accent,[[-.82,.15],[-.63,-.44,.37,-.92,.73,-.38],[.31,-.62,-.34,-.12,-.82,.15]]);
+      path(c,"#faf6eb",[[-1.13,.45],[-.51,.51,.53,-.12,1.19,-.11],[.11,.33,-.16,.79,-1.13,.45]]);
+      break;
+    case "海岸航空":
+      path(c,ink,[[-1,-.49],[-.72,-.56,-.31,-.45,0,-.07],[.37,-.55,.65,-.68,1,-.62],
+        [.63,-.34,.35,-.16,.02,.31],[-.41,-.17,-.61,-.27,-1,-.49]]);
+      path(c,accent,[[-1,.63],[-.42,.18,.35,.83,1,.36],[.31,1,-.37,.44,-1,.63]]);
+      break;
+    case "VOLGA EXPRESS":
+      for(const side of [-1,1]){
+        c.save();c.scale(side,1);
+        path(c,ink,[[0,.74],[-1,-.66],[-.65,-.66],[0,.23]]);
+        path(c,accent,[[0,.04],[-.48,-.66],[-.25,-.66],[0,-.31]]);
+        c.restore();
+      }
+      break;
+    case "AURORA":
+      for(let i=0;i<3;i++){
+        c.save();c.translate(0,i*.26);
+        path(c,i===1?accent:ink,[[-1,.32],[-.43,-1.23,-.15,.65,.96,-.91],
+          [.02,.97,-.43,-.82,-1,.32]]);
+        c.restore();
+      }
+      break;
+    default:throw Error("No device for "+operator);
+  }
+  c.restore();
+}
+
 export function airlinerTail(c:Context,slot:number,winglet=false){
   const w=c.canvas.width,h=c.canvas.height;
   c.fillStyle=tailPaint[slot];c.fillRect(0,0,w,h);
   c.save();
   if(winglet){c.translate(w*.487,h*.523);c.scale(.55,1);c.rotate(-Math.PI*.5);c.scale(175,175);}
   else{
-    const z=[0,18.05,18.051,17.948][slot],y=[0,5.23,5.235,5.136][slot];
-    const r=[0,1.425,1.383,1.756][slot];
+    const z=[0,18.05,18.051,17.948,18.09,18][slot],y=[0,5.23,5.235,5.136,5.63,5.28][slot];
+    const r=[0,1.425,1.383,1.756,.85,1.78][slot];
     c.translate(w*(z-10.94)/9.91,h*(1.-(y-1.68)/7.85));
     c.scale(w*r/9.91,h*r/7.85);
   }
   if(slot===1)kapok(c);
   if(slot===2)shandong(c);
   if(slot===3)eastern(c);
+  if(slot===4){
+    if(winglet)c.scale(.65,.65);
+    path(c,"#bd243b",[[-5,3.4],[4,.98],[4,2.59],[-5,4.79]]);
+    checker(c);
+  }
+  if(slot===5)pennant(c,"#d6af68","#f8f3dd");
   c.restore();
 }
 
@@ -152,13 +225,25 @@ export function airlinerBody(c:Context,slot:number){
       title("山东航空公司",.297,.461,-153,zh,"#161e2d");
       title("SHANDONG AIRLINES",.485,.682,-153,en,"#161e2d");
       title("BOEING 737-800",.723,.79,26,"italic bold 33px Arial","#26374a");
+    }else if(slot===4){
+      line(-.124,-.349,.837,"#b62236");
+      line(-.411,-.475,.833,"#b62236");
+      title(s<0?"RZECZPOSPOLITA POLSKA":"REPUBLIC OF POLAND",.177,.501,-159,"600 68px serif","#323942");
+      c.save();c.translate(x(.104),23);c.scale(15,24);checker(c);c.restore();
+    }else if(slot===5){
+      line(-.42,-2.45,.806,tailPaint[5]);
+      line(-.323,-.397,.812,"#cd9d51");
+      for(const [offset,col] of [[0,"#162f50"],[18,"#d3ae6d"],[26,"#162f50"]] as const)
+        path(c,col,[[x(.075),128+offset],[x(.4),60+offset,x(.744),192+offset,x(.859),-395],
+          [x(1),-395],[x(1),381],[x(.803),381],[x(.78),48+offset,x(.38),131+offset,x(.075),128+offset]]);
+      c.save();c.translate(x(.187),-143);c.scale(33,48);pennant(c,"#162f50","#c1974d");c.restore();
     }else{
       plumage(c,x,s);
       title("中国东方航空",.266,.39,-161,zh,red);
       title("CHINA EASTERN",.416,.583,-161,"bold 73px Arial",blue);
       title("云南公司",.609,.685,-154,zh,red);
     }
-    if(slot!==3){
+    if(slot<3){
       path(c,tailPaint[slot],[[x(.676),-389],[x(.727),-316,x(.807),-216,x(.948),-295],
         [x(1.01),-383],[x(1.01),-391]]);
     }

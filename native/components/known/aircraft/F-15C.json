@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "F-15C.scn",
     "plan": "F-15C.plan.res",
-    "cockpit": "F-15C.pit.scn"
+    "cockpit": "F-15C.pit.scn",
+    "liveries": {
+      "1": "F-15C.livery-1.res",
+      "2": "F-15C.livery-2.res"
+    }
   },
   "bytes": 44275747,
   "files": [
     {"path": "F-15C.scn"},
     {"path": "F-15C.plan.res"},
-    {"path": "F-15C.pit.scn"}
+    {"path": "F-15C.pit.scn"},
+    {"path": "F-15C.livery-1.res", "optional": true},
+    {"path": "F-15C.livery-2.res", "optional": true}
   ]
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Independently drawn late-service RA-85684. The white cabin, blue
 // lower bands and serial are separate from the material relief layer.
+import {selectable} from "./finish";
 import {canvas,clamp,color,station,tau,type Station} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 import {LinerMaterials} from "./liner_parts";
@@ -26,8 +27,14 @@ function seam(c:Sheet,x:number,y:number,w:number,h:number,r=6){
   c.fillStyle="#454C4F09";c.strokeStyle="#26394d77";c.lineWidth=1.5;
   c.beginPath();c.roundRect(x,y,w,h,r);c.fill();c.stroke();hatch(c,x,y,w,h);
 }
-function fuselage(){
-  const w=4096,h=1536,c=field(w,h,deep),span=range[1]-range[0];
+import {airlineMark} from "./liner_colours";
+const operator=["ALROSA","VOLGA EXPRESS","AURORA"];
+const registration=["RA-85684","RA-85139","RA-85761"];
+const stripe=["#192b50","#7d2c2c","#224954"];
+const accent=["#9cc2d6","#e69433","#55b79e"];
+
+function fuselage(slot:number){
+  const w=4096,h=1536,c=field(w,h,slot?stripe[slot]:deep),span=range[1]-range[0];
   const u=(z:number)=>w*(z-range[0])/span;
   const angle=(z:number,y:number)=>{
     const [,,low,high,,k=1]=station(shell.barrel as Station[],z);
@@ -43,7 +50,7 @@ function fuselage(){
       const z=range[0]+span*(side<0?k:450-k)/450;
       c.lineTo(u(z),h*(.5+side*(.25-angle(z,hem(z))/tau)));
     }
-    c.closePath();c.fillStyle=coat;c.fill();
+    c.closePath();c.fillStyle=slot&&coat!==snow?(delta<-.21?accent[slot]:stripe[slot]):coat;c.fill();
   }
   for(let z=-20.541;z<17.;z+=.521)cut(c,u(z),0,u(z),h);
   for(const z of [...shell.seams,-22.457,-20.705,10.829,17.109])cut(c,u(z),0,u(z),h,true);
@@ -67,7 +74,7 @@ function fuselage(){
     c.save();c.translate(u(-11.759),-138);c.scale(-side*1.442,1.);
     c.fillStyle="#122952";c.font="900 96px Arial, sans-serif";c.textBaseline="middle";
     c.textAlign="center";c.transform(1.,0.,-.139,1.,0.,0.);
-    c.fillText(side<0?"АЛРОСА":"ALROSA",0,0,470);c.restore();
+    c.fillText(slot?operator[slot]:side<0?"АЛРОСА":"ALROSA",0,0,470);c.restore();
     c.save();c.translate(u(-18.319),-5);c.scale(-side,1);
     c.font="bold 34px Arial, sans-serif";c.fillStyle=deep;c.textAlign="center";c.fillText("Ту-154М",0,0);
     for(const [i,col] of ["#f5f4ee","#174786","#b12c28"].entries()){
@@ -78,20 +85,20 @@ function fuselage(){
   }
   return painted(c,.417,.153);
 }
-function intakes(){
+function intakes(slot:number){
   const c=field(2048,1280,snow);
   for(const sign of [-1,1]){
     c.save();c.translate(0,sign<0?320:960);c.scale(1,sign);
     for(const [offset,coat] of [[-28,"#d0e6ed"],[3,"#afd4e8"],[28,"#85bada"],[53,"#588db6"]] as const){
       c.beginPath();c.moveTo(683,286+offset);
       c.bezierCurveTo(1178,127+offset,1502,133+offset,1728,-212+offset);
-      c.lineTo(2000,313);c.lineTo(683,313);c.closePath();c.fillStyle=coat;c.fill();
+      c.lineTo(2000,313);c.lineTo(683,313);c.closePath();c.fillStyle=slot?(offset<20?accent[slot]:stripe[slot]):coat;c.fill();
     }
     c.restore();
     c.save();c.translate(462,sign<0?320:960);c.scale(-sign*.759,sign);
     c.fillStyle="#132136";c.font="bold 144px Arial, sans-serif";
     c.textAlign="center";c.textBaseline="middle";
-    c.fillText("RA-85684",0,-31,998);c.restore();
+    c.fillText(registration[slot],0,-31,998);c.restore();
   }
   for(const u of [81,158,801,985,1360,1656])cut(c,u,0,u,1280);
   for(const v of [127,472,789,1149])cut(c,0,v,2048,v);
@@ -112,7 +119,7 @@ function diamond(c:Sheet){
   }
   c.restore();
 }
-function tail(){
+function tail(slot:number){
   const w=1536,h=3072,c=field(w,h,snow);
   for(const sign of [-1,1]){
     c.save();c.translate(0,h*.5);c.scale(1,sign);
@@ -121,29 +128,33 @@ function tail(){
         [.69,"#346a9d"],[1.04,navy],[1.66,deep]] as const){
       c.beginPath();c.moveTo(x(.833),z(20.842));c.lineTo(x(.833),z(12.451+bias));
       c.bezierCurveTo(x(3.807),z(19.926+bias),x(6.04),z(16.571+bias),x(7.137),z(14.836+bias));
-      c.lineTo(x(7.137),z(20.84));c.closePath();c.fillStyle=tint;c.fill();
+      c.lineTo(x(7.137),z(20.84));c.closePath();c.fillStyle=slot?(bias<0?accent[slot]:stripe[slot]):tint;c.fill();
     }
     c.restore();
     c.save();c.translate(x(5.047),h*(.5+sign*(16.978-finUV[0])/finUV[1]));
     c.transform(0,-.948*h/finUV[1],-.948*w/6.926,0,0,0);
-    diamond(c);c.restore();
+    if(slot){
+      c.beginPath();c.arc(0,0,1.176,0,Math.PI*2);c.fillStyle=snow;c.fill();
+      airlineMark(c,operator[slot],stripe[slot],accent[slot],1.06);
+    }else diamond(c);
+    c.restore();
   }
   for(let i=0;i<18;i++)cut(c,0,i*h/18,w,i*h/18);
   for(const h1 of [2.334,3.127,4.275,6.118])cut(c,w*h1/6.926,0,w*h1/6.926,h);
   return painted(c,.397,.162);
 }
-function nacelle(){
-  const c=field(1536,1152,"#192b50");
+function nacelle(slot:number){
+  const c=field(1536,1152,stripe[slot]);
   for(const sign of [-1,1]){
     c.save();c.translate(627,sign<0?288:864);c.scale(-sign,sign);
     c.fillStyle="#ededeb";c.font="bold 118px Arial, sans-serif";c.textAlign="center";
-    c.textBaseline="middle";c.fillText("alrosa.aero",0,0,857);c.restore();
+    c.textBaseline="middle";c.fillText(slot?operator[slot]:"alrosa.aero",0,0,857);c.restore();
   }
   for(const x of [111,205,1058,1373,1478])cut(c,x,0,x,1152,true);
   for(let k=0;k<8;k++)seam(c,1242,44+k*139,62,84,9);
   return painted(c,.382,.235);
 }
-function wing(side:number){
+function wing(side:number,slot:number){
   const top=field(2048,1024,"#a4aeb5"),bottom=field(2048,1024,"#b8c0c4");
   for(const c of [top,bottom]){
     c.fillStyle="#c5c9c7";c.fillRect(0,0,2048,283);
@@ -155,29 +166,29 @@ function wing(side:number){
     for(let i=0;i<13;i++)seam(c,611+i*101,391,59,108);
     if(side===(c===top?1:-1)){
       c.save();c.translate(1456,626);c.scale(1,-1.64);c.fillStyle="#24374b";
-      c.font="bold 106px Arial, sans-serif";c.textAlign="center";c.fillText("RA-85684",0,0);c.restore();
+      c.font="bold 106px Arial, sans-serif";c.textAlign="center";c.fillText(registration[slot],0,0);c.restore();
     }
   }
   return painted(top,.478,.401,bottom);
 }
 
-function noseDoor(side:number){
+function noseDoor(side:number,slot:number){
   const c=field(256,768,deep);
   // Width maps across the body and the second UV axis runs aft.
   // Mirror both axes to keep the serial upright on opposite open leaves.
   c.translate(128,384);c.transform(0,side,-side,0,0,0);
   c.fillStyle="#e6eff4";c.textAlign="center";c.textBaseline="middle";
-  c.font="bold 172px Arial, sans-serif";c.fillText("85684",0,6,617);
+  c.font="bold 172px Arial, sans-serif";c.fillText(registration[slot].slice(-5),0,6,617);
   return painted(c,.413,.135);
 }
 
 export class TupolevPaint extends LinerMaterials {
-  readonly body=fuselage();
-  readonly wing=[wing(-1),wing(1)];
-  readonly fin=tail();
-  readonly spine=intakes();
-  readonly engines=nacelle();
-  readonly noseDoors=[noseDoor(-1),noseDoor(1)];
+  readonly body=selectable(fuselage);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
+  readonly fin=selectable(tail);
+  readonly spine=selectable(intakes);
+  readonly engines=selectable(nacelle);
+  readonly noseDoors=[-1,1].map(s=>selectable(slot=>noseDoor(s,slot)));
   readonly blue=color(blue,.413,.258);
   readonly midnight=color(deep,.406,.154);
   readonly blueGrey=color("#587080",.457,.27);

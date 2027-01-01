@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Original fitted J-10A finish. Insignia and stencils affect the colour
 // atlas only. The separate linear finish map holds fasteners and seams.
+import {selectable} from "./finish";
 import * as T from "three";
 import {canvas,color,randomSource,tau,texture,unlit} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
@@ -51,8 +52,19 @@ export function star(c:Drawing,x:number,y:number,r:number){
   c.scale(.01,.01);c.font="bold 34px Noto Sans SC";c.fillText("八一",0,14);
   c.restore();
 }
-function barrel(){
+import {camouflage} from "./squadron";
+function exercise(c:Drawing,slot:number,barrel=false){
+  if(slot===1){
+    const {width:w,height:h}=c.canvas;
+    c.fillStyle="#e1e4dd";c.fillRect(0,0,w,h);
+    c.fillStyle="#ce4923";c.fillRect(w*.826,0,w*.174,h);c.fillRect(w*.79,0,w*.016,h);
+    if(barrel)c.fillRect(w*.14,0,w*.047,h);
+  }else if(slot===2)camouflage(c,["#8199ae","#466580","#afc4cd","#c6cfd1"],barrel,1.5);
+}
+
+function barrel(slot:number){
   const c=field(3072,1024,"#8d9aa9","#b5c0c9");
+  exercise(c,slot,true);
   const random=randomSource(314106);
   for(const x of [156,318,466,548,619,824,922,1054,1166,1296,1427,1568,1688,1862,2012,2220,2439,2615,2750,2860,2964]){
     seam(c,x,0,x,1024,[318,1054,2220,2860].includes(x));
@@ -86,8 +98,9 @@ function barrel(){
   }
   return painted(c,.44,.087);
 }
-function wing(side:number){
+function wing(side:number,slot:number){
   const top=field(1280,1024,"#91a0ae"),lower=field(1280,1024,"#b6c2cc");
+  exercise(top,slot);if(slot===1)exercise(lower,slot);
   for(const c of [top,lower]){
     for(const x of [232,305,382,525,597,716,841,1001,1157,1247])seam(c,x,0,x,1024);
     for(const y of [84,200,346,561,724,906])seam(c,0,y,1280,y,y===200||y===906);
@@ -100,8 +113,9 @@ function wing(side:number){
   }
   return painted(top,.459,.094,lower);
 }
-function canard(){
+function canard(slot:number){
   const top=field(768,768,"#97a6b0"),lower=field(768,768,"#b5c2cb");
+  exercise(top,slot);if(slot===1)exercise(lower,slot);
   for(const c of [top,lower]){
     // Chord fraction on the vertical axis, distance from centreline on U.
     // The tip carries a narrow metal cap. Keep the bearing panel inboard.
@@ -118,16 +132,17 @@ function canard(){
   }
   return painted(top,.456,.131,lower);
 }
-function fin(){
+function fin(slot:number){
   const c=field(1024,1152,"#8998a9");
+  exercise(c,slot);
   // foil() maps span along U and chord along V with mirrored back faces.
   seam(c,222,0,222,1152);seam(c,512,0,512,1152);seam(c,906,0,906,1152,true);
   for(const y of [140,218,297,341,407,563,612,784,931,1033])seam(c,0,y,1024,y);
   for(const sign of [-1,1]){
     c.save();c.translate(635,576+sign*405);c.rotate(Math.PI*.5);
     c.scale(-1,2.21);
-    c.fillStyle="#e6992d";c.font="bold 34px Noto Sans SC";c.textAlign="center";
-    c.fillText("50655",0,0);
+    c.fillStyle=slot===1?"#363f47":"#e6992d";c.font="bold 34px Noto Sans SC";c.textAlign="center";
+    c.fillText(["50655","1031","61159"][slot],0,0);
     c.restore();
   }
   return painted(c,.446,.084);
@@ -144,10 +159,10 @@ export function named(ink:T.MeshStandardMaterial,name:string){
 }
 
 export class DragonFinish {
-  readonly body=barrel();
-  readonly planes=[wing(-1),wing(1)];
-  readonly canard=canard();
-  readonly fin=fin();
+  readonly body=selectable(barrel);
+  readonly planes=[-1,1].map(s=>selectable(slot=>wing(s,slot)));
+  readonly canard=selectable(canard);
+  readonly fin=selectable(fin);
   readonly door=door();
   readonly slate=color("#9eacb6",.438,.095);
   readonly light=color("#bdc9d1",.471,.117);

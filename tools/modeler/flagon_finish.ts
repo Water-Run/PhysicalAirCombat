@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sukhoi Su-15TM, silver/red 16 at Kyiv. Paint, rivets, fasteners,
 // placards and changing metal grain are drawn in the model's own UVs.
+import {selectable} from "./finish";
 import * as T from "three";
 import {canvas,clamp,color,lerp,randomSource,station,tau,texture,type Station} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
@@ -66,8 +67,18 @@ function star(c:Sheet,x:number,y:number,r:number){
   c.strokeStyle="#eee2bd";c.lineWidth=.035*r;c.stroke();c.fill();c.restore();
 }
 
-function fuselage(){
+function defence(c:Sheet,slot:number,band:number,width:number){
+  const {width:w,height:h}=c.canvas;
+  if(slot===1){c.fillStyle="#8298aac7";c.fillRect(0,0,w,h);}
+  if(slot===2&&width){
+    c.fillStyle="#d95726";c.fillRect(w*band,0,w*width,h);
+    c.fillStyle="#fbf2e6";c.fillRect(w*(band-.018),0,w*.01,h);
+  }
+}
+
+function fuselage(slot:number){
   const w=6144,h=2048,c=base(w,h,1516);
+  defence(c,slot,.794,.049);
   const px=w/(hullUV[1]-hullUV[0]),x=(z:number)=>(z-hullUV[0])*px;
   const at=(z:number,e:number,s:number)=>{
     const [, ,lo,hi,,q]=station(shell.barrel as Station[],z);
@@ -126,8 +137,9 @@ function fuselage(){
   return painted(c,.402,.452);
 }
 
-function cheek(s:number){
+function cheek(s:number,slot:number){
   const c=base(1536,2048,3961);
+  defence(c,slot,0,0);
   const x=(z:number)=>(z-intakeUV[0])*1536/(intakeUV[1]-intakeUV[0]);
   const y=1071;
   for(const z of [-4.919,-4.748,-4.251,-3.872,-3.346,-2.893,-2.386])
@@ -139,6 +151,10 @@ function cheek(s:number){
     for(let k=0;k<9;k++)c.fillRect(x(-3.636)+k*6,y+off*132-17,1.4,34);
   }
   c.save();c.translate(x(-4.416),y);c.scale(-s,3.14);
+  if(slot){
+    c.textAlign="center";c.textBaseline="middle";
+    tag(c,slot===1?"32":"08",343,0,0,226,slot===1?"#913029":"#2d435f");
+  }else{
   // Thin condensed numerals on the outer wall of each intake.
   c.fillStyle="#92292a";c.beginPath();
   c.moveTo(-105,-96);c.lineTo(-78,-143);c.lineTo(-52,-143);c.lineTo(-52,141);
@@ -153,12 +169,14 @@ function cheek(s:number){
   c.quadraticCurveTo(19,-114,39,-114);c.lineTo(45,-114);c.quadraticCurveTo(65,-114,65,-96);
   c.lineTo(65,-76);c.closePath();
   c.roundRect(19,2,49,108,16);c.fill("evenodd");
+  }
   tag(c,"НЕ ВСТАВАТЬ",11,8,173,106);c.restore();
   return painted(c,.444,.364);
 }
 
-function vertical(s:number){
+function vertical(s:number,slot:number){
   const c=base(1190,2784,1957);
+  defence(c,slot,.811,.19);
   const x=(y:number)=>y*1190/3.291,z=(v:number)=>1392+s*(v-finUV[0])*2784/finUV[1];
   for(const h of [.871,1.172,1.308,1.592,1.973,2.269,2.608,2.865,3.101])seam(c,x(h),0,x(h),2784);
   for(const [a,b] of [[4.04,7.26],[4.739,7.633],[5.617,7.814],[6.286,7.96]])
@@ -171,8 +189,9 @@ function vertical(s:number){
   c.closePath();c.fill();
   return c;
 }
-function wing(s:number,bottom:boolean){
+function wing(s:number,bottom:boolean,slot:number){
   const c=base(1536,2510,4137);
+  defence(c,slot,.866,.137);
   const x=(v:number)=>1536*v/4.67,z=(q:number)=>2510*(.5+q/wingDepth);
   const plan=fleet["Su-15TM"].plan,rows=plan.ribs;
   for(const [j,a] of rows.entries()){
@@ -224,8 +243,8 @@ export class FlagonPalette extends LinerMaterials {
 }
 
 export class FlagonFinish extends FlagonPalette {
-  readonly body=fuselage();
-  readonly intake=[cheek(-1),cheek(1)];
-  readonly wing=[-1,1].map(s=>painted(wing(s,false),.406,.429,wing(s,true)));
-  readonly fin=painted(vertical(1),.438,.408,vertical(-1));
+  readonly body=selectable(fuselage);
+  readonly intake=[-1,1].map(s=>selectable(slot=>cheek(s,slot)));
+  readonly wing=[-1,1].map(s=>selectable(slot=>painted(wing(s,false,slot),.406,.429,wing(s,true,slot))));
+  readonly fin=selectable(slot=>painted(vertical(1,slot),.438,.408,vertical(-1,slot)));
 }

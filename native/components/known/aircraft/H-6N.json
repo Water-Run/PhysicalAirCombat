@@ -15,12 +15,18 @@
   "roles": {
     "exterior": "H-6N.scn",
     "plan": "H-6N.plan.res",
-    "cockpit": "H-6N.pit.scn"
+    "cockpit": "H-6N.pit.scn",
+    "liveries": {
+      "1": "H-6N.livery-1.res",
+      "2": "H-6N.livery-2.res"
+    }
   },
   "bytes": 16048255,
   "files": [
     {"path": "H-6N.scn"},
     {"path": "H-6N.plan.res"},
-    {"path": "H-6N.pit.scn", "optional": true, "development": true}
+    {"path": "H-6N.pit.scn", "optional": true, "development": true},
+    {"path": "H-6N.livery-1.res", "optional": true},
+    {"path": "H-6N.livery-2.res", "optional": true}
   ]
 }

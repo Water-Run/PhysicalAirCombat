@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Independent late-service grey F.6 markings. Panel and stencil positions
 // use airframe stations. The Bruntingthorpe photograph is a reference only.
+import {selectable} from "./finish";
 import {canvas,color,randomSource,tau} from "./geometry";
 import {joint,hatch,prime,painted} from "./finish";
 import {LinerMaterials} from "./liner_parts";
@@ -42,7 +43,17 @@ function grime(c:Sheet,seed:number){
     c.fillRect(next()*c.canvas.width,next()*c.canvas.height,.8+next()**5*18,.61+next()*1.26);
   }
 }
-function body(){
+import {camouflage} from "./squadron";
+function interceptor(c:Sheet,slot:number,body=false){
+  if(slot===1)camouflage(c,["#657178","#4b5846","#526051","#a5adb2"],body,2);
+  if(slot===2){
+    const {width:w,height:h}=c.canvas;
+    c.fillStyle="#c2c5c3";c.fillRect(0,0,w,h);
+    if(body){c.fillStyle="#b73a30";c.fillRect(0,h*.465,w,h*.07);}
+  }
+}
+
+function body(slot:number){
   const w=4096,h=1536,c=paint(w,h,"#6c7884"),rng=randomSource(728);
   const loc=(z:number)=>w*(z-lengthUV[0])/(lengthUV[1]-lengthUV[0]);
   const g=c.createLinearGradient(0,0,0,h);
@@ -50,6 +61,7 @@ function body(){
     [.288,"#596776"],[.499,"#62717f"],[.706,"#596877"],[.784,"#697582"],[.792,"#8a959f"],
     [.902,"#989fa6"],[1,"#a5aaad"]] as const)g.addColorStop(u,col);
   c.fillStyle=g;c.fillRect(0,0,w,h);
+  interceptor(c,slot,true);
   c.fillStyle="#aeb5b9";c.fillRect(0,0,loc(-6.45),h);
   c.fillStyle="#53616e";c.fillRect(loc(6.892),0,w,h);
   const frames=[-6.701,-6.45,-6.05,-5.644,-5.176,-4.903,-4.423,-4.017,-3.704,-3.244,-2.925,
@@ -84,7 +96,7 @@ function body(){
     roundel(c,loc(-4.232),up(-31),62);
     c.save();c.translate(loc(5.792),up(-127));c.scale(-side,side);
     c.fillStyle="#e1e0d2";c.textAlign="center";c.textBaseline="middle";
-    c.font="bold 58px Arial, sans-serif";c.fillText("XR728",0,0,246);
+    c.font="bold 58px Arial, sans-serif";c.fillText(["XR728","XS901","XR771"][slot],0,0,246);
     c.restore();
     c.save();c.translate(loc(-3.975),up(142));c.scale(-side,side);
     c.strokeStyle="#ddcb97";c.lineWidth=2.3;c.fillStyle="#b85546";
@@ -104,8 +116,10 @@ function body(){
   }
   grime(c,6501);return painted(c,.482,.252);
 }
-function fin(){
+function fin(slot:number){
   const w=1536,h=3072,c=paint(w,h,"#636f7d");
+  interceptor(c,slot);
+  if(slot===2){c.fillStyle="#ae342e";c.fillRect(0,0,w,h);}
   const x=(y:number)=>w*y/shell.fin.at(-1)![0];
   for(const y of [.941,1.12,1.44,1.82,2.253,2.688,2.837,3.126,3.581,3.701,3.837])seam(c,x(y),0,x(y),h);
   for(const sign of [-1,1]){
@@ -120,14 +134,15 @@ function fin(){
     c.lineTo(1,-45);c.lineTo(11,-47);c.lineTo(7,-43);c.lineTo(12,-35);c.lineTo(5,-38);
     c.lineTo(-1,-41);c.lineTo(-10,-36);c.closePath();c.fill();
     c.fillStyle="#d2d1bf";c.textAlign="center";c.textBaseline="middle";
-    c.font="bold 40px Arial, sans-serif";c.fillText("JS",-sign*59,-147,56);
+    c.font="bold 40px Arial, sans-serif";c.fillText(["JS","A","G"][slot],-sign*59,-147,56);
     c.restore();
   }
   c.fillStyle="#3a4656";c.fillRect(w-69,0,69,h);grime(c,1201);
   return painted(c,.497,.203);
 }
-function wings(side:number){
+function wings(side:number,slot:number){
   const w=1536,h=3008,top=paint(w,h,"#637180"),underside=paint(w,h,"#969fa6");
+  interceptor(top,slot);if(slot===2)interceptor(underside,slot);
   const pos=(x:number)=>w*x/5.31,at=(z:number)=>h*(.5+z/planDepth);
   const ribs=fleet["Lightning-F6"].plan.ribs;
   for(const c of [top,underside]){
@@ -163,7 +178,7 @@ function wings(side:number){
       c.lineTo(pos(2.192),at(2.263));c.lineTo(pos(.831),at(.684));c.stroke();
     }else{
       c.save();c.translate(pos(3.941),at(3.746));c.scale(-side,1);
-      c.fillStyle="#273041";c.font="bold 98px Arial, sans-serif";c.textAlign="center";c.fillText("XR728",0,0,433);c.restore();
+      c.fillStyle="#273041";c.font="bold 98px Arial, sans-serif";c.textAlign="center";c.fillText(["XR728","XS901","XR771"][slot],0,0,433);c.restore();
     }
     grime(c,992+side);
   }
@@ -182,10 +197,10 @@ function tank(){
   grime(c,88);return painted(c,.487,.224);
 }
 export class LightningFinish extends LinerMaterials{
-  readonly barrel=body();
+  readonly barrel=selectable(body);
   readonly reservoir=tank();
-  readonly fin=fin();
-  readonly wing=[wings(-1),wings(1)];
+  readonly fin=selectable(fin);
+  readonly wing=[-1,1].map(s=>selectable(slot=>wings(s,slot)));
   readonly camo=color("#61707e",.447,.246);
   readonly edge=color("#788493",.416,.324);
   readonly belly=color("#979fa3",.515,.256);

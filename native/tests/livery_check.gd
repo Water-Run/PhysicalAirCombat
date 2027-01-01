@@ -60,6 +60,24 @@ func frame(key:String,focus:Vector3,offset:Vector3,fov:float)->Image:
         "width":img.get_width(),"height":img.get_height()}))
     return img
 
+# Use a constant background and ambient term for the byte comparison.
+# Keep the physical sky, probes and haze in all the inspection views.
+func profile(key:String,span:float)->PackedByteArray:
+    var outdoor:=bay.studio.environment
+    var reference:=Environment.new()
+    reference.background_mode=Environment.BG_COLOR
+    reference.background_color=Color("29374b")
+    reference.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+    reference.ambient_light_color=Color.WHITE
+    reference.ambient_light_energy=.75
+    reference.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
+    reference.tonemap_mode=Environment.TONE_MAPPER_ACES
+    reference.tonemap_exposure=.64
+    bay.studio.environment=reference
+    var img:=await frame(key,Vector3(0.,.045*span,bay.rig.framing_center.z),Vector3(-2.06*span,.0,.0),-.735*span)
+    bay.studio.environment=outdoor
+    return img.get_data()
+
 func views(span:float)->void:
     var centre:=Vector3(0.,0.,bay.rig.framing_center.z)
     for side in [-1,1]:
@@ -163,13 +181,26 @@ func run(models:PackedStringArray)->void:
         require(not stock.is_empty(),"missing albedos")
         var span:=float(fleet[id].length_m)
         var names:=LIB.choices(id)
-        require(names.size()==LIB.TITLES[id].size() and names.size()>=2 and names.size()<=5,"incomplete menu")
+        require(names.size()==LIB.TITLES[id].size() and names.size()>=3 and names.size()<=LIB.MAX_SLOTS,"incomplete menu")
+        var seen:Dictionary={}
+        var titles:Dictionary={}
+        var visible:Dictionary={}
         var original:PackedByteArray
         for i in names.size():
             number=i
+            require(not names[i].is_empty() and not titles.has(names[i]),"duplicate or blank title")
+            titles[names[i]]=true
+            require(LIB.active(id,{"liveries":{id:i}})==i,"per-model selection")
             var start:=Time.get_ticks_usec()
             rig.set_livery(i)
             var elapsed:=Time.get_ticks_usec()-start
+            var pack:=LIB.sheets(id,i)
+            var maps:=PackedStringArray()
+            for source in pack:maps.append(source+"="+pack[source].resource_name)
+            maps.sort()
+            var signature:=",".join(maps)
+            require(not seen.has(signature),"duplicate set")
+            seen[signature]=true
             rig.inspect(5)
             rig.inspect(0)
             rig.pose(bay.frame.own,bay.frame.state.time,bay.frame.state)
@@ -177,16 +208,19 @@ func run(models:PackedStringArray)->void:
             print(id," ",i," ",names[i]," load ",elapsed*.001," ms, ",checks," checks")
             if graphics:
                 await views(span)
-                var proof:=await frame("profile",Vector3(0.,.045*span,rig.framing_center.z),Vector3(-2.06*span,.0,.0),-.735*span)
-                if i==0:original=proof.get_data()
-                else:require(original!=proof.get_data(),"visually identical option")
+                var proof:=await profile("profile",span)
+                if i==0:original=proof
+                else:require(original!=proof,"visually identical option")
+                var digest:=hash(proof)
+                require(not visible.has(digest),"duplicate rendered profile")
+                visible[digest]=true
         for invalid in [-1,names.size(),999]:
             rig.set_livery(invalid)
             number=0
             await verify(rig,stock,other)
         if graphics:
-            var back:=await frame("restored",Vector3(0.,.045*span,rig.framing_center.z),Vector3(-2.06*span,.0,.0),-.735*span)
-            require(back.get_data()==original,"factory image not restored")
+            var back:=await profile("restored",span)
+            require(back==original,"factory image not restored")
         controls.free()
     if book!=null:book.close()
     bay.free()

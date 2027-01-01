@@ -15,6 +15,33 @@ from main import connection
 from agent import Client,Intent
 
 
+class PaintProtocol(unittest.TestCase):
+    def test_visual_slot_does_not_change_flight(self):
+        sim=Simulator(os.environ.get("PAC_TEST_HOST"))
+        self.addCleanup(sim.close)
+
+        def trace(slot):
+            frame=sim.start(aircraft="MiG-29A",livery=slot,weather=0,weatherSeed=31,
+                            seed=82,scenario=0,players=1,physicsHz=540)
+            rows=[]
+            for steps in (0,12,36,60):
+                if steps:
+                    frame=sim.frame(steps,axes={"pitch":.04,"roll":-.11})
+                plane,state=frame["own"],frame["state"]
+                self.assertEqual(plane.get("livery",0),slot)
+                rows.append((frame["tick"],plane["position"],plane["angles"],
+                             state["fuel"],state["tas"],state["mass"]))
+            return rows
+
+        # The host carries the slot even when a client lacks that artwork.
+        stock=trace(0)
+        for slot in range(1,8):
+            self.assertEqual(trace(slot),stock)
+        for invalid in (-1,8,9):
+            with self.assertRaises(Rejected):
+                sim.start(aircraft="MiG-29A",livery=invalid)
+
+
 class RoomTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         sim=Simulator(os.environ.get("PAC_TEST_HOST"))
@@ -48,7 +75,12 @@ class RoomTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.room.snapshot(client)["own"]["livery"],2)
         self.room.release(pilot)
         self.assertEqual(self.room.snapshot(watcher)["own"]["livery"],1)
-        for bad in ("2",-1,5,True):
+        for high in (5,6,7):
+            pilot=self.room.join(dict(op="join",version=1,key=self.keys["pilot"],role="pilot",slot=0,
+                                      paint_model="B737-800",livery=high))
+            self.assertEqual(self.room.snapshot(watcher)["own"]["livery"],high)
+            self.room.release(pilot)
+        for bad in ("2",-1,8,True):
             with self.assertRaises(Rejected):
                 self.room.join(dict(op="join",version=1,key=self.keys["pilot"],role="pilot",slot=0,
                                     paint_model="B737-800",livery=bad))
