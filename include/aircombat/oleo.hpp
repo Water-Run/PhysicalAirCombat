@@ -99,6 +99,18 @@ public:
         }
         return low+(high-low)*a/(a-b);
     }
+    struct Stroke {double position_m=0.,speed_mps=0.;};
+    // The piston after `h` seconds in which the wheel goes from x0 to x1 at a
+    // steady speed. Two implicit stages, SDIRK2 (Alexander, SIAM J. Numer. Anal.
+    // 14, 1977): second order, and stable against the stiff seals like one.
+    Stroke advance(double x0,double x1,double piston,double h)const{
+        constexpr double part=1.-.5*std::numbers::sqrt2;
+        if(h<=0.)return {piston,0.};
+        const double first=follow(std::lerp(x0,x1,part),piston,part*h);
+        const double base=std::max(0.,piston+(1.-part)/part*(first-piston));
+        const double last=follow(x1,base,part*h);
+        return {last,(last-base)/(part*h)};
+    }
     // Forces and stored work with the piston at s and moving at w.
     StrutResponse at(double x,double s,double w)const{
         StrutResponse r;

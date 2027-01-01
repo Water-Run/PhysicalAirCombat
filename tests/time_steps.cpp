@@ -286,6 +286,8 @@ void compare(Terrain& ground,const std::vector<Case>& all){
     // by 0.012 g at 240 Hz, and was off by as much at 360 Hz in the airliner.
     smooth("cruise",{{"nz",.005},{"low.nz",.005}});
     smooth("cruise737",{{"nz",.05},{"low.nz",.5},{"tip",.07}});
+    // A hard landing. The struts carried a first-order error of their own.
+    smooth("hard737",{{"peak.nz",4.},{"peak.legs",1.e6}});
     // A wreck arrives flat on hard ground. Nine starts within 2 mm of one
     // another end with 1533 to 1549 broken ties and 124 to 127 kg.
     const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);

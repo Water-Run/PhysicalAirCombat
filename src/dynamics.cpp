@@ -85,25 +85,26 @@ struct Dynamics::Impl {
     struct OleoPatch {
         Oleo spring;
         JSBSim::FGLGear* contact=nullptr;
-        double piston=0.,step=0.; // state at the end of the last step in m, length of this one in s
+        double pushed=0.,piston=0.,step=0.; // wheel and piston at the end of the last step in m, length of this one in s
         bool parked=false;        // start at rest under the first load
-        mutable double moved=0.;
+        mutable double reached=0.,moved=0.;
         mutable bool pressed=false;
         mutable StrutResponse last{};
         double reaction()const{
             if(!contact)return 0.;
             const double x=contact->GetCompLen()*foot;
-            moved=spring.follow(x,piston,parked?INFINITY:step);
-            last=spring.at(x,moved,step>0. && !parked?(moved-piston)/step:0.);
+            const auto now=parked?Oleo::Stroke{spring.follow(x,piston,INFINITY),0.}:spring.advance(pushed,x,piston,step);
+            reached=x;moved=now.position_m;
+            last=spring.at(x,moved,now.speed_mps);
             pressed=true;
             return -last.load_n/force;
         }
         // Once per step. A wheel in the air lets the gas push the piston out.
         void commit(){
             if(!spring)return;
-            if(!pressed){last={};moved=spring.follow(0.,piston,step);}
+            if(!pressed){last={};reached=0.;moved=spring.advance(pushed,0.,piston,step).position_m;}
             else parked=false;
-            piston=moved;pressed=false;
+            pushed=reached;piston=moved;pressed=false;
         }
     };
     // One step of the flight model together with the pistons it moved.

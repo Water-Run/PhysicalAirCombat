@@ -25,11 +25,11 @@ void row(const char* part,const char* what,double value){std::printf("%s,%s,%d,%
 // drives the mass over that step, as in the flight model.
 void strut(){
     const Oleo leg(25000.,.45,2.6e6,.55);
-    double y=0.,v=3.,piston=0.,load=0.,travel=0.,peak=0.,heat=0.,late=0.;
+    double y=0.,v=3.,piston=0.,load=0.,travel=0.,peak=0.,heat=0.,late=0.,before=0.;
     for(int n=0;n<rate;++n){
-        const double s=leg.follow(y,piston,fixed_dt);
-        const auto r=leg.at(y,s,(s-piston)*rate);
-        piston=s;heat+=r.dissipation_w*fixed_dt;
+        const auto s=leg.advance(before,y,piston,fixed_dt);
+        const auto r=leg.at(y,s.position_m,s.speed_mps);
+        piston=s.position_m;before=y;heat+=r.dissipation_w*fixed_dt;
         v-=r.load_n/25000.*fixed_dt;y+=v*fixed_dt; // lift carries the weight
         travel=std::max(travel,y);peak=std::max(peak,r.load_n);load=r.load_n;
         if(n+1==rate/5)late=y;
@@ -37,12 +37,13 @@ void strut(){
     row("strut","travel_max",travel);row("strut","load_max",peak);row("strut","heat",heat);
     row("strut","travel_at_0.2",late);row("strut","load_end",load);
     // The strut by itself, its wheel pushed in along a given curve.
-    piston=heat=peak=0.;
+    piston=heat=peak=before=late=0.;
     for(int n=0;n<rate/2;++n){
         const double x=.35*.5*(1.-std::cos(turn*2.*(n+1)*fixed_dt));
-        const double s=leg.follow(x,piston,fixed_dt);
-        const auto r=leg.at(x,s,(s-piston)*rate);
-        piston=s;heat+=r.dissipation_w*fixed_dt;peak=std::max(peak,r.load_n);
+        const auto s=leg.advance(before,x,piston,fixed_dt);
+        const auto r=leg.at(x,s.position_m,s.speed_mps);
+        const double now=leg.at(std::max(x,1.e-9),s.position_m,s.speed_mps).dissipation_w;
+        piston=s.position_m;before=x;heat+=.5*(late+now)*fixed_dt;late=now;peak=std::max(peak,r.load_n);
     }
     row("strut_driven","heat",heat);row("strut_driven","load_max",peak);
 }
