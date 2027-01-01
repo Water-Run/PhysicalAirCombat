@@ -21,6 +21,49 @@ using namespace aircombat;
 
 namespace {
 void check(bool ok,const std::string& what){if(!ok)throw std::runtime_error(what);}
+// A pair turning inside the same 2 km circle can fly past each other
+// repeatedly without ever leaving it. Count a close pass only after the
+// range has both closed and opened by the hysteresis distance. Require a
+// bearing reversal and 2.5 km of relative travel between successive passes.
+struct ClosePasses {
+    static constexpr double near_m=2000., rearm_m=2500., swing_m=rearm_m-near_m;
+    Vec previous{},approach{};
+    double peak=-1.,bottom=0.,travel=0.,at_bottom=0.;
+    bool closing=false;
+    int count=0;
+    void sample(Vec displacement){
+        const double range=displacement.length();
+        if(peak>=0.)travel+=(displacement-previous).length();
+        previous=displacement;
+        if(!closing){
+            if(range>peak){peak=range;approach=displacement;}
+            if(peak-range<swing_m)return;
+            closing=true;
+            bottom=range;
+            at_bottom=travel;
+        }
+        if(range<bottom){bottom=range;at_bottom=travel;}
+        if(range-bottom<swing_m)return;
+        if(bottom<near_m && (count==0 || at_bottom>=rearm_m) && approach.dot(displacement)<0.){
+            ++count;
+            travel-=at_bottom;
+        }
+        closing=false;
+        peak=range;
+        approach=displacement;
+    }
+};
+
+void pass_examples(){
+    ClosePasses close,formation,parallel,far;
+    for(double x:{-3500.,-900.,-120.,180.,1400.,900.,300.,-40.,-900.,-1600.,-500.,0.,800.}){
+        close.sample({x,120.,0.});
+        formation.sample({80.+x*.001,150.,0.});
+        parallel.sample({std::abs(x),150.,0.});
+        far.sample({x,2001.,0.});
+    }
+    check(close.count==3 && !formation.count && !parallel.count && !far.count,"close pass geometry");
+}
 struct Case {
     std::string own,opponent;
     Scenario scenario=Scenario::duel;
@@ -29,8 +72,8 @@ struct Case {
 };
 struct Outcome {
     double closest=1.e9,lowest=1.e9,longest_blind=0.,ghost_error=0.;
-    // Closest approaches inside 2 km, each after opening beyond 2.5 km.
-    int passes=0,ghosts=0;
+    // Keep the original 2 km / 2.5 km range entries as a separate measure.
+    int passes=0,crossings=0,ghosts=0;
     std::array<double,2> load{},fighting{};
     std::array<int,2> fired{},released{};
     std::array<bool,2> alive{true,true},returned{},switched{},echoes{};
@@ -45,12 +88,15 @@ Outcome fly(const std::string& root,const Case& c){
     w.set_control(0,Control::computer);
     if(c.prepare)c.prepare(w);
     Outcome out;
+    ClosePasses close;
     bool open=true,met=false;
     std::array<double,2> blind{};
     size_t seen=0;
     for(int i=0;i<w.hz*c.seconds && w.at(0).alive() && w.at(1).alive();++i){
         w.step();
-        const double range=Vec::between(w.at(0).geo(),w.at(1).geo()).length();
+        const auto relative=Vec::between(w.at(0).geo(),w.at(1).geo());
+        close.sample(relative);
+        const double range=relative.length();
         out.closest=std::min(out.closest,range);
         met=met || range<2000.;
         if(open && range<2000.){++out.passes;open=false;}
@@ -82,12 +128,13 @@ Outcome fly(const std::string& root,const Case& c){
             out.fired[e.actor]+=e.name=="gun";out.released[e.actor]+=e.name=="release";
         }
     }
+    out.crossings=close.count;
     for(int k=0;k<2;++k){out.alive[k]=w.at(k).alive();out.load[k]/=std::max(1.e-9,out.fighting[k]);}
     return out;
 }
 void print(const Case& c,const Outcome& o){
     std::cout<<c.own<<" / "<<c.opponent<<" scenario "<<int(c.scenario)<<" height "<<c.height<<": closest "<<o.closest
-             <<" m, passes "<<o.passes<<", longest without contact "<<o.longest_blind<<" s, load in turns "
+             <<" m, range entries "<<o.passes<<", crossings "<<o.crossings<<", longest without contact "<<o.longest_blind<<" s, load in turns "
              <<o.load[0]<<" / "<<o.load[1]<<", gun "<<o.fired[0]<<" / "<<o.fired[1]<<", released "<<o.released[0]
              <<" / "<<o.released[1]<<", return "<<o.returned[0]<<" / "<<o.returned[1]<<", lowest "<<o.lowest
              <<" m, remembered "<<o.ghosts<<"\n";
@@ -126,6 +173,7 @@ void disarm(World& w,int id){
 }
 
 int main(int argc,char** argv)try{
+    pass_examples();
     const std::string root=argc>1?argv[1]:".";
     const std::vector<Case> cases{
         {"J-12","F-5A",Scenario::duel,150.,0.,{}},
@@ -155,7 +203,7 @@ int main(int argc,char** argv)try{
     for(size_t i=0;i<cases.size();++i)print(cases[i],result[i]);
 
     const auto& duel=result[0];
-    check(duel.passes>=3,"a pass ended the encounter");
+    check(duel.crossings>=3,"a pass ended the encounter");
     check(duel.longest_blind<30.,"computer pilot lost the opponent for good");
     check(duel.load[0]>3.5 && duel.load[1]>3.5,"turning fight flown as a level cruise turn");
     check(duel.ghosts>0 && duel.ghost_error<15.,"search does not follow the last own observation");

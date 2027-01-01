@@ -7,7 +7,6 @@
 #include <future>
 #include <iomanip>
 #include <iostream>
-#include <semaphore>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -72,21 +71,24 @@ std::string describe(const Trial& t,const Outcome& o){
     return s.str();
 }
 std::vector<Outcome> all(const std::string& root,const std::vector<Trial>& trials){
-    // All trials at once would exceed the open files of a process on macOS.
-    std::counting_semaphore<6> seats(6);
     std::vector<Outcome> out(trials.size());
     // The step length is one variable for the whole process. Trials with
     // different rates must never run at the same time.
     std::set<int> rates;
     for(const auto& t:trials)rates.insert(t.hz);
     for(const int hz:rates){
-        std::vector<std::pair<std::size_t,std::future<Outcome>>> jobs;
-        for(std::size_t i=0;i<trials.size();++i)if(trials[i].hz==hz)
-            jobs.emplace_back(i,std::async(std::launch::async,[&root,&seats,t=trials[i]]{
-                seats.acquire();
-                try{auto o=fly(root,t);seats.release();return o;}catch(...){seats.release();throw;}
+        // Limit both open terrain files and native threads. A semaphore
+        // inside async still started a thread for every waiting trial.
+        std::vector<std::size_t> batch;
+        for(std::size_t i=0;i<trials.size();++i)if(trials[i].hz==hz)batch.push_back(i);
+        const auto workers=std::min<std::size_t>(6,batch.size());
+        std::vector<std::future<void>> jobs;
+        for(std::size_t slot=0;slot<workers;++slot)
+            jobs.push_back(std::async(std::launch::async,[&,slot]{
+                for(std::size_t k=slot;k<batch.size();k+=workers)
+                    out[batch[k]]=fly(root,trials[batch[k]]);
             }));
-        for(auto& [i,job]:jobs)out[i]=job.get();
+        for(auto& job:jobs)job.get();
     }
     for(std::size_t i=0;i<out.size();++i)std::cout<<describe(trials[i],out[i])<<std::endl;
     return out;
