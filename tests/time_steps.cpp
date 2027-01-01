@@ -4,6 +4,7 @@
 //   time_steps ROOT CASE HZ[,HZ...]   one CSV row per sample
 //   time_steps ROOT list              names of the cases
 //   time_steps ROOT CASE HZ FROM:TO   also every outer step between two times
+//   time_steps ROOT check             pass or fail, for the automatic tests
 // STEP_SHIFT_MM moves the second aircraft, or the height of a drop, so that a
 // spread from the start can be told from a spread made by the step.
 // Inputs and samples fall on multiples of 1/60 s, a whole number of steps at
@@ -166,7 +167,9 @@ Sum tally(const World& w,double floor){
     return s;
 }
 
-void run(Terrain& ground,const Case& c,int fine,double from,double to){
+using Result=std::map<std::string,double>; // last value of each quantity
+Result run(Terrain& ground,const Case& c,int fine,double from,double to,bool quiet=false){
+    Result result;
     auto m=c.plan();
     const int parts=(fine+max_physics_hz-1)/max_physics_hz,hz=fine/parts;
     if(hz*parts!=fine)throw std::invalid_argument("No whole division of a game rate");
@@ -183,7 +186,8 @@ void run(Terrain& ground,const Case& c,int fine,double from,double to){
     double strut_heat=0.,pushed=0.,legs_ns=0.;
     const double climb=w.at(0).flight.climb_mps*w.at(0).flight.mass_kg;
     const auto print=[&](double t,const char* key,double value){
-        std::printf("%s,%d,%.6f,%s,%.12g\n",c.name.c_str(),fine,t,key,value);
+        result[key]=value;
+        if(!quiet)std::printf("%s,%d,%.6f,%s,%.12g\n",c.name.c_str(),fine,t,key,value);
     };
     const auto sample=[&](double t){
         for(const auto& p:w.slots){
@@ -255,6 +259,25 @@ void run(Terrain& ground,const Case& c,int fine,double from,double to){
     print(c.seconds,"peak.legs",peak_leg);print(c.seconds,"peak.stroke",stroke);
     print(c.seconds,"peak.nz",peak_nz);print(c.seconds,"low.nz",low_nz);print(c.seconds,"peak.root",peak_bend);
     print(c.seconds,"peak.crew",w.at(0).structure.pilot().peak_positive);
+    return result;
+}
+
+// The rate must not decide what happens. A hull that breaks up is compared
+// with the spread from starts within 2 mm of each other.
+void compare(Terrain& ground,const std::vector<Case>& all){
+    const auto pick=[&](std::string_view name)->const Case&{
+        return *std::find_if(all.begin(),all.end(),[&](const Case& c){return c.name==name;});
+    };
+    const auto check=[](bool pass,const std::string& note){if(!pass)throw std::runtime_error(note);};
+    // A wreck arrives flat on hard ground. Nine starts within 2 mm of one
+    // another end with 1533 to 1549 broken ties and 124 to 127 kg.
+    const auto flat=run(ground,pick("flat12"),1440,1.,0.,true);
+    for(int hz:{120,240,360,480,540,720}){
+        const auto now=run(ground,pick("flat12"),hz,1.,0.,true);
+        std::printf("flat12 %d Hz: %g ties, %.2f kg, %g pieces\n",hz,now.at("broken"),now.at("mass"),now.at("all.pieces"));
+        check(std::abs(now.at("broken")-flat.at("broken"))<=16. && std::abs(now.at("mass")-flat.at("mass"))<4.,
+              "the rate decided how a wreck breaks at "+std::to_string(hz)+" Hz");
+    }
 }
 }
 
@@ -268,6 +291,7 @@ int main(int argc,char** argv){
         if(argc>4 && std::sscanf(argv[4],"%lf:%lf",&from,&to)!=2)throw std::invalid_argument("FROM:TO in seconds");
         if(const char* mm=std::getenv("STEP_SHIFT_MM"))shift_m=std::atof(mm)*.001;
         Terrain ground("data/terrain/strait.acd");
+        if(pick=="check"){compare(ground,all);return 0;}
         std::printf("case,hz,t,key,value\n");
         bool found=false;
         for(const auto& c:all){

@@ -2168,7 +2168,9 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // the contact clock. A rotating wing can travel much farther
         // than the CG. The immersion solver instead integrates pressure
         // over displacement and needs the surface travel bound alone.
-        if(item->alive() && item->flight.agl_m<item->spec.length_m &&
+        // So does a hull without a crew or without wings, whose first touch
+        // comes before any contact is on record.
+        if(item->flight.agl_m<item->spec.length_m &&
            !rolling_support(*item,{0.,1.,0.})){
             const double radius=.5*std::hypot(item->spec.length_m,item->spec.span_m);
             const auto body=Motion::flight(item->flight);
