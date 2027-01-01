@@ -1032,6 +1032,26 @@ void World::update_objects(){
             event.effect_axis=axis;event.reach=reaction.reach;event.sectors=blast.contacts;event.source_energy=reaction.source_j;
             for(const auto& hit:path.samples)event.account(hit.part,hit.work,hit.opening,hit.travel_m);
             for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening);
+            if(shot.type==Weapon::gun && !path.samples.empty() && event.deposited>0.){
+                RoundContact flash;
+                flash.normal=frame.world(first.normal);
+                flash.travel=relative.normalized();
+                flash.carrier=arrival-relative;
+                flash.near_j=path.samples.front().work;
+                if(path.remaining_j>0. && path.last_m>0.){
+                    // A single sheet can be both entry and exit. Split
+                    // that one debit between the two visible faces.
+                    if(path.samples.size()==1)flash.near_j*=.5;
+                    flash.far_j=path.samples.size()==1?flash.near_j:path.samples.back().work;
+                    flash.back=flash.travel*path.last_m;
+                    const double closing=(departure-flash.carrier).dot(flash.travel);
+                    if(closing>0.)flash.delay_s=path.last_m/closing;
+                    else flash.far_j=0.;
+                }
+                flash.air_j=entry_drag;flash.wind_j=entry_wind;flash.distance_m=entry_path;
+                event.article_serial=shot.serial;
+                event.metal=std::make_shared<const RoundContact>(flash);
+            }
             event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
             separate(*target,fraction);
             if(!shot.test_body && !target->alive()){++source.task.defeats;source.task.score+=200;}

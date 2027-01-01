@@ -12,6 +12,7 @@
 #include <aircombat/instruments.hpp>
 #include <aircombat/jack.hpp>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace aircombat {
@@ -245,6 +246,13 @@ struct ResonatorSample {
     double liquid_kg=0.,aperture_m2=0.;
 };
 
+// A sparse receipt from a real material pass. The renderer uses this
+// pose even if the aircraft has moved or the part has separated since.
+struct RoundContact {
+    Vec normal{},travel{},carrier{},back{};
+    double near_j=0.,far_j=0.,delay_s=0.;
+    double air_j=0.,wind_j=0.,distance_m=0.;
+};
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
     std::string name;
@@ -266,6 +274,7 @@ struct FlightEvent {
     int gun=0;
     int article_serial=0,other_serial=0,store_plate=0;
     Weapon struck=Weapon::none;
+    std::shared_ptr<const RoundContact> metal{};
     double burst_work_j=0.;
     double kinetic_j=0.,remaining_j=0.;
     void account(int receiver_part,double joules,double opening,double direct_m=0.);

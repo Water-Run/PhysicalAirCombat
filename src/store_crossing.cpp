@@ -204,6 +204,8 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
         const auto frame=store_frame(b);
         const auto site=gun?first.face.surface:first.crossing.arm_b;
         const auto where=frame.world(site).added_to(b.pos);
+        const auto velocity=b.vel;
+        const auto direction=(a.vel-velocity).normalized();
         const auto impact=gun?cross_store(a,b,stock(*this,b),first.face,sweep_radius(a)):
                                body_contact(*this,a,b,first.crossing);
         if(!(impact.work_j>0.))continue;
@@ -214,6 +216,14 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
         event.store_plate=impact.plate;event.gun=a.gun;
         event.kinetic_j=impact.incident_j;event.remaining_j=impact.residual_j;
         event.effect_axis=impact.impulse.normalized();event.deposited=impact.work_j;
+        if(gun){
+            RoundContact pulse;
+            pulse.normal=frame.world(first.face.normal);
+            pulse.travel=direction;pulse.carrier=velocity;
+            pulse.near_j=impact.work_j;
+            pulse.air_j=a.drag_j;pulse.wind_j=a.wind_j;pulse.distance_m=a.path_m;
+            event.metal=std::make_shared<const RoundContact>(pulse);
+        }
         if(impact.stopped)release_slug(*this,a,first.time);
         disconnect(*this,a,old_a,first.time);
         disconnect(*this,b,old_b,first.time);

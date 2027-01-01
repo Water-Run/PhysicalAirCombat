@@ -1012,6 +1012,18 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.article_serial>0)result["articleId"]=e.article_serial;
+    if(e.metal){
+        const auto& contact=*e.metal;
+        result["airLossJ"]=rounded(contact.air_j,100.);
+        result["windWorkJ"]=rounded(contact.wind_j,100.);
+        result["pathM"]=rounded(contact.distance_m,100.);
+        result["entryJ"]=rounded(contact.near_j,100.);
+        if(contact.far_j>0.){
+            result["backJ"]=rounded(contact.far_j,100.);
+            result["backOffset"]=vector(contact.back);
+            result["backDelay"]=rounded(contact.delay_s,1.e6);
+        }
+    }
     if(e.name=="store_strike"){
         result["otherId"]=e.other_serial;
         result["struckStore"]=int(e.struck);
@@ -1439,11 +1451,27 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     }
     flush();
     if(sites && !sites->empty())frame["siteCount"]=sites->size()/10;
-    for(const auto& e:w.history)if(e.tick>=since &&
-        (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
-        ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
-          e.name=="collision" || e.name=="separation") && can_see(e.point))))
-        events.push_back(event_json(e,w.step_dt,w));
+    for(const auto& e:w.history){
+        const bool involved=director || e.actor==a.id || e.target==a.id;
+        if(e.tick>=since && (involved || e.name=="lightning" ||
+          ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
+            e.name=="collision" || e.name=="separation") && can_see(e.point))))
+            events.push_back(event_json(e,w.step_dt,w));
+        if(!e.metal || !involved)continue;
+        const auto& r=*e.metal;
+        const double age=(w.tick-e.tick-e.fraction)*w.step_dt;
+        // Store only luminous faces in a short interval. In particular a
+        // seek need not visit earlier ticks to recreate the same glints.
+        auto show=[&](Vec offset,Vec axis,double work,double delay){
+            const double t=age-delay;
+            if(!(work>0.) || t<0. || t>=.18)return;
+            frame["metal"].push_back({e.sequence,rounded(t,1.e6),
+                location((offset+r.carrier*delay).added_to(e.point)),vector(r.carrier),
+                vector(axis),rounded(work,100.),gun_type(e.gun).bore_mm,delay>0.});
+        };
+        show({},r.normal,r.near_j,0.);
+        if(r.far_j>0.)show(r.back,r.travel,r.far_j,r.delay_s);
+    }
     return frame;
 }
 

@@ -1179,6 +1179,44 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.request("trial_path",config=dict(cfg,testGunAir=1))
 
+    def test_round_surfaces(self):
+        # Observe the same contact on arrival, from a paused frame and
+        # after the visible edge emissions have decayed.
+        cfg=dict(aircraft="B737-800",sandbox=2,scenario=0,weather=0,loadout=3,
+                 assist=False,testGun=3,testRoundCount=1,testRelative=325.,testRange=60.,
+                 testAzimuth=-90,testSpeed=160.,testHeight=1150.,physicsHz=120)
+        recorded=[]
+        for _ in range(2):
+            launch=self.sim.start(**cfg)
+            self.assertNotIn("metal",launch)
+            marks=[]
+            direct=None
+            for i in range(60):
+                frame=self.sim.frame(1)
+                for e in frame["events"]:
+                    if e["key"]=="direct":direct=e
+                if "metal" in frame:
+                    marks.append((frame["tick"],frame["metal"]))
+                    self.assertEqual(frame["metal"],self.sim.request("observe")["metal"])
+                    self.assertTrue(all(0<=r[1]<=.18 and r[5]>0 for r in frame["metal"]))
+            self.assertNotIn("metal",frame)
+            self.assertIsNotNone(direct)
+            self.assertTrue(marks)
+            self.assertEqual(direct["articleId"],launch["objects"][0]["id"])
+            self.assertGreater(direct["backDelay"],0.)
+            self.assertLessEqual(direct["entryJ"]+direct["backJ"],direct["workJ"]+.02)
+            self.assertGreater(math.dist(direct["backOffset"],[0.,0.,0.]),.1)
+            front=next((t,r) for t,row in marks for r in row if not r[-1])
+            back=next((t,r) for t,row in marks for r in row if r[-1])
+            self.assertGreaterEqual(back[0],front[0])
+            self.assertEqual(front[1][2],direct["position"])
+            self.assertNotEqual(back[1][2],front[1][2])
+            self.assertAlmostEqual((back[0]-front[0])/120.-back[1][1]+front[1][1],direct["backDelay"],delta=.000003)
+            recorded.append(marks)
+        self.assertEqual(*recorded)
+        self.sim.start(**dict(cfg,testVertical=48.))
+        self.assertNotIn("metal",self.sim.frame(25))
+
     def test_gun_exit_ownership(self):
         for hz in (30,120,540,720):
             cfg=dict(aircraft="B737-800",sandbox=2,scenario=0,weather=0,loadout=3,
