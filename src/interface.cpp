@@ -728,6 +728,33 @@ json instruments(const AircraftSlot& a) {
             auto& reading=fuel_cells.back();
             const bool level=g>1.e-5 && fill>0. && fill<1.;
             const auto down=g>1.e-5?tank.apparent/g:Vec{};
+            if(const auto* plan=tank.body.plan){
+                const auto& line=tank.body;
+                reading["supplyLineKg"]=rounded(line.column_kg,1.e6);
+                reading["supplyDryS"]=rounded(line.dry_s,1.e5);
+                if(plan->accumulator>=0){
+                    reading["fuelAccumulator"]={
+                        {"host",plan->bays()[plan->accumulator].name},
+                        {"vesselL",1000.*plan->volume_m3},
+                        {"kg",rounded(line.accumulator_kg,1.e6)},
+                        {"capacityKg",rounded(line.capacity_kg,1.e6)},
+                        {"pressureKPa",rounded(line.gas_pa*.001,1.e4)},
+                        {"flowKgS",rounded(line.flow_kg_s,1.e6)}};
+                }
+                auto& sources=reading["bodyGroups"]=json::array();
+                for(int j=0;j<plan->count;++j){
+                    const auto& bay=plan->bays()[j];
+                    const auto& c=tank.charges[j];
+                    sources.push_back({{"id",bay.name},{"kg",rounded(c.kg,1.e5)},
+                        {"mobileKg",rounded(c.mobile_kg(),1.e5)},{"feed",!bay.outlets},
+                        {"ports",c.port_wet},{"pipeKg",rounded(c.column_kg,1.e6)},
+                        {"transferKgS",rounded(c.transfer_kg_s,1.e5)}});
+                }
+                if(tank.charges.size()>std::size_t(plan->count)){
+                    reading["rootKg"]=rounded(tank.charges.back().kg,1.e5);
+                    reading["rootFill"]=rounded(tank.charges.back().wet_fraction(),1.e6);
+                }
+            }
             if(layout.cells().front().face_count){
                 // The FDM has already debited this step's burns and leaks.
                 // Reconcile a copy. Rendering must never advance a pump.
@@ -741,8 +768,10 @@ json instruments(const AircraftSlot& a) {
                                {"kg",rounded(c.kg,1000.)},{"capacityKg",rounded(c.capacity_kg,1000.)},
                                {"pickup",rounded(c.immersion,1.e4)},{"outlets",cell.outlets},
                                {"fill",rounded(fraction,1.e6)},{"transferKgS",rounded(c.transfer_kg_s,1.e5)}};
-                    if(g>1.e-5 && fraction>0. && fraction<1.)
-                        item["surface"]={down.x,down.y,down.z,-body_fuel_level({&cell,1},down,fraction)};
+                    const double pool=c.mobile_fraction();
+                    item["mobileFill"]=rounded(pool,1.e6);
+                    if(g>1.e-5 && pool>0. && pool<1.)
+                        item["surface"]={down.x,down.y,down.z,-body_fuel_level({&cell,1},down,pool)};
                     chambers.push_back(std::move(item));
                 }
                 if(sample.charges.size()>layout.cells().size()){

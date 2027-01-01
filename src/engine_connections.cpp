@@ -2,11 +2,24 @@
 // Fitted command and delivery routes. The two paths are independently
 // carried by the structure. Neither takes its state from a mission outcome.
 #include <aircombat/structure.hpp>
+#include <aircombat/rotor.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace aircombat {
+double design_fuel_flow(const EngineFit& engine){
+    const auto* shaft=rotor::design(engine.id);
+    const auto* map=cycle::map(engine.id);
+    if(shaft && map){
+        const auto& fit=shaft->fit;
+        return cycle::consumed(*map,0.,rotor::standard_k,fit.dry_n,fit.dry_n,fit.wet_n);
+    }
+    // Fitted shaft brake efficiency at rating. The two propeller rows
+    // of a paired gearbox have a single metering unit.
+    return engine.rated_kw*1000./(.30*rotor::fuel_heat);
+}
+
 void Structure::fit_engine_runs(){
     const auto& fuselage=parts_[Keel];
     const auto& cockpit=parts_[Nose];
@@ -19,8 +32,7 @@ void Structure::fit_engine_runs(){
         const double sign=motor.center.x<0.?-1.:motor.center.x>0.?1.:i%2?1.:-1.;
         // A representative line velocity at maximum steady fuel demand
         // sets the bore. The cable bundle and its sheath are separate.
-        const double kg_s=std::clamp(spec_.fuel_capacity_kg*.0013/spec_.engine_count,.13,4.8);
-        const double bore=std::sqrt(kg_s/(fuel_density_kg_m3*4.1*std::numbers::pi));
+        const double bore=std::sqrt(delivery_section(spec_.units[i])/std::numbers::pi);
         const auto segment=[&](int part,bool wet,Vec a,Vec b){
             if((a-b).squared()<1.e-10)return;
             engine_runs_.push_back({i,part,wet,a,b,wet?bore:.0045,wet?.0007+.056*bore:.0011});

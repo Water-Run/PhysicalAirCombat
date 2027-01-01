@@ -176,7 +176,7 @@
       </location>
       <capacity unit="LBS">740.5628538</capacity>
       <contents unit="LBS">555.4221404</contents>
-      <priority>2</priority>
+      <priority>1</priority>
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
@@ -186,7 +186,7 @@
       </location>
       <capacity unit="LBS">740.5628538</capacity>
       <contents unit="LBS">555.4221404</contents>
-      <priority>2</priority>
+      <priority>1</priority>
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">

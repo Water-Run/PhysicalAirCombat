@@ -26,6 +26,8 @@ struct Result {
     };
     Port ports[2][max_engines/2]{};
     double dry[2]{},both{},off=-1.,used{},max_error{},retained[2]{},max_transfer{},unassigned{};
+    double body_initial{},body_last{},body_dry{},body_pressure=1.,body_bypass{},peak_body_flow{};
+    double accumulator{},delivered{},recharged{};
     int stopped=0;
 };
 
@@ -50,6 +52,7 @@ Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seco
         f.engines[i].fuel_kg_h=initial>0.?demand*3600.:0.;
     }
     Result r;
+    r.body_initial=f.tanks_kg[2];
     for(int tick=0;tick<seconds*hz;++tick){
         const auto& load=tick<hz/2?loads[0]:c;
         f.nz=load.y;
@@ -81,7 +84,30 @@ Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seco
                 engine.fuel_kg_h+=pay(j,demand/(hz*count))*hz*3600.;
         }
         f.fuel_kg=f.tanks_kg[0]+f.tanks_kg[1]+f.tanks_kg[2];
-        system.settle_wings(f);
+        system.settle_fuel(f);
+        const auto& centre=system.state().tanks[2];
+        if(centre.body.plan){
+            const auto& line=centre.body;
+            double total=0.,net=0.,held=0.;
+            for(const auto& cell:centre.charges){
+                if(!std::isfinite(cell.kg) || cell.kg< -1.e-7 || cell.kg>cell.capacity_kg+1.e-5 ||
+                   cell.column_kg<0. || cell.stored_kg<0. || cell.column_kg+cell.stored_kg>cell.kg+1.e-7)
+                    throw std::runtime_error(start.aircraft+" "+c.name+" invalid fuselage charge");
+                total+=cell.kg;
+                net+=cell.transfer_kg_s;
+                held+=cell.column_kg+cell.stored_kg;
+                r.peak_body_flow=std::max(r.peak_body_flow,std::abs(cell.transfer_kg_s));
+            }
+            r.max_error=std::max({r.max_error,std::abs(total-f.tanks_kg[2]),std::abs(net*fixed_dt),
+                                  std::abs(centre.collector-held)});
+            if(centre.wet==0.)r.body_dry+=fixed_dt;
+            r.body_pressure=std::min(r.body_pressure,centre.pressure);
+            r.body_bypass=std::max(r.body_bypass,line.unassigned_kg);
+            r.body_last=total;
+            r.accumulator=std::max(r.accumulator,line.accumulator_kg);
+            r.delivered+=std::max(0.,-line.flow_kg_s)*fixed_dt;
+            r.recharged+=std::max(0.,line.flow_kg_s)*fixed_dt;
+        }
         r.max_error=std::max(r.max_error,std::abs(initial-r.used-f.fuel_kg));
         int dry=0;
         for(int side=0;side<2;++side){
@@ -118,15 +144,40 @@ Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seco
     return r;
 }
 
-void survey(bool full,std::ostream* details=nullptr){
-    int circuits=0,models=0,trials=0;
+void endurance(){
+    // At 0.5 kg/s the A-7 consumes more than the initial sump charge.
+    // A filled sump with a closed transfer path cannot pass this test.
+    constexpr double flow=.5;
+    constexpr int seconds=240;
+    std::cout<<"model,charge,load,hz,seconds,initial_body_kg,final_body_kg,burn_kg,transfer_kg_s,start_cut_s,bypass_kg,max_err_kg\n";
+    for(const auto* key:{"A-7E","B-47E"}){
+        const auto& spec=airframe(key);
+        const double required=seconds*flow*spec.engine_count;
+        for(int hz:{30,120,540})for(const auto& c:loads)if(c.y>0.){
+            const auto r=exercise(spec,.1,c,hz,seconds,flow);
+            std::cout<<key<<",0.1,"<<c.name<<','<<hz<<','<<seconds<<','<<r.body_initial<<','<<r.body_last
+                     <<','<<r.used<<','<<r.peak_body_flow<<','<<r.off<<','<<r.body_bypass<<','<<r.max_error<<'\n';
+            const auto label=std::string(key)+" "+c.name+" "+std::to_string(hz)+" Hz";
+            require(!r.stopped && std::abs(r.used-required)<1.e-5,label+" interrupted fuel delivery");
+            require(r.body_bypass<1.e-8 && r.unassigned<1.e-8,label+" unassigned fuel debit");
+            if(spec.id=="A-7E")require(r.peak_body_flow>0.,label+" no sump replenishment");
+        }
+    }
+    set_physics_hz(default_physics_hz);
+}
+
+void survey(bool full,std::ostream* details=nullptr,std::ostream* body=nullptr){
+    int circuits=0,models=0,trials=0,violations=0;
     double largest=0.;
     if(full)std::cout<<"model,charge,case,left_dry_s,right_dry_s,both_dry_s,first_stop_s,stopped_mask,consumed_kg,max_error_kg,peak_exchange_kg_s,unassigned_kg\n";
     if(details)*details<<"model,charge,case,side,port,cell,engine_pair_mask,first_dry_s,total_dry_s,longest_dry_s,min_pressure_fraction\n";
+    if(body)*body<<"model,charge,case,initial_kg,last_kg,dry_s,min_pressure_fraction,max_transfer_kg_s,accumulator_peak_kg,recharged_kg,delivered_kg,unassigned_kg,max_error_kg,first_stop_s,stopped_mask\n";
     for(const auto id:airframe_ids()){
         const auto& a=airframe(id);
         const auto& t=fuel_tanks(a);
         const WingPlan* p=wing_plan(id);
+        const auto* centre=body_plan(id);
+        require(bool(centre)==(t.tank[2].share>0.),std::string(id)+" body account mismatch");
         ++models;
         require(bool(p)==(t.tank[1].share>0.),std::string(id)+" wing account mismatch");
         if(p){
@@ -144,12 +195,23 @@ void survey(bool full,std::ostream* details=nullptr){
             for(const auto& c:loads){
                 if(!full && c.z!=.14)continue;
                 const auto r=exercise(a,level,c,full?120:60,full?9:2);
+                if(body && centre)*body<<id<<','<<level<<','<<c.name<<','<<r.body_initial<<','<<r.body_last
+                    <<','<<r.body_dry<<','<<r.body_pressure<<','<<r.peak_body_flow<<','<<r.accumulator
+                    <<','<<r.recharged<<','<<r.delivered<<','<<r.body_bypass<<','<<r.max_error<<','<<r.off<<','<<r.stopped<<'\n';
                 ++trials;largest=std::max(largest,r.max_error);
-                require(r.unassigned<1.e-8,std::string(id)+" debit outside the active pump cells");
-                if(level>=.35 && c.y>0.)require(!r.stopped,std::string(id)+" "+c.name+" unexpected starvation");
+                // Complete the matrix before failing so that a bad port
+                // does not hide a similar defect in another aircraft.
+                const auto verify=[&](bool ok,const char* reason){
+                    if(ok)return;
+                    std::cerr<<id<<' '<<level<<' '<<c.name<<' '<<reason<<'\n';
+                    ++violations;
+                };
+                verify(r.unassigned<1.e-8,"debit outside the active wing pump cells");
+                verify(r.body_bypass<1.e-8,"debit outside the active fuselage pickups");
+                if(level>=.10 && c.y>0.)verify(!r.stopped,"unexpected starvation");
                 if(level==0.)require(r.used==0.,std::string(id)+" fuel from empty tanks");
                 if(c.x>0.)mirror=r.retained[0];
-                if(c.x<0.)require(std::abs(mirror-r.retained[1])<.0001,std::string(id)+" mirror inventory");
+                if(c.x<0.)verify(std::abs(mirror-r.retained[1])<.0001,"mirror inventory");
                 if(p)for(int side=0;side<2;++side)for(int j=0;j<p->ports;++j){
                     const auto& tap=p->pickups()[j];
                     const auto& entry=r.ports[side][j];
@@ -165,6 +227,7 @@ void survey(bool full,std::ostream* details=nullptr){
     }
     std::cerr<<models<<" aircraft, "<<circuits<<" with wing fuel, "<<trials<<" runs, peak residual "<<largest<<" kg\n";
     set_physics_hz(default_physics_hz);
+    require(!violations,std::to_string(violations)+" fuel checks failed");
 }
 
 
@@ -389,13 +452,19 @@ int main(int argc,char** argv){
     try{
         if(argc>1)std::filesystem::current_path(argv[1]);
         const std::string mode=argc>2?argv[2]:"check";
+        if(mode=="endurance"){endurance();return 0;}
         if(mode=="survey"){
-            std::ofstream details;
+            std::ofstream details,body;
             if(argc>3){
                 details.open(argv[3]);
                 require(details.is_open(),"cannot open per-pickup CSV");
             }
-            survey(true,details.is_open()?&details:nullptr);
+            if(argc>4){
+                body.open(argv[4]);
+                require(body.is_open(),"cannot open fuselage CSV");
+            }
+            survey(true,details.is_open()?&details:nullptr,body.is_open()?&body:nullptr);
+            if(body.is_open())require(bool(body.flush()),"incomplete fuselage CSV");
             if(details.is_open())require(bool(details.flush()),"incomplete per-pickup CSV");
             return 0;
         }

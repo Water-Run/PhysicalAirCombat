@@ -14,6 +14,7 @@ import equipment_mounts
 import cabin_volume
 import wing_cells
 import wing_feed
+import body_feed
 import guns
 import store_history
 import gear as landing_gear
@@ -608,6 +609,9 @@ def generate():
             a["mass_x_m"],a["mass_y_m"]=round(centre,5),round(height,5)
     yield ROOT/"src/aircraft/tanks.inc",fuel_tanks.source(tanks,val)
     yield ROOT/"src/aircraft/fuel_walls.inc",fuel_tanks.wall_source(tanks)
+    manifold,positions=body_feed.generate(tanks,val)
+    yield ROOT/"src/aircraft/body_feed.inc",manifold
+    yield DATA/"validation/body-feed.csv",positions
     feed,measurements=wing_feed.generate(profiles,tanks,val)
     yield ROOT/"src/aircraft/wing_feed.inc",feed
     yield DATA/"validation/wing-feed.csv",measurements

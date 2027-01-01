@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 import fuel_surface
+import body_feed
 import wing_cells
 
 DATA = Path(__file__).resolve().parents[1]/"data"
@@ -187,6 +188,7 @@ def layout(name, a, entry=None, data=DATA):
     assert len(share) == 3 and share[0] == share[1] and min(share) >= 0. and abs(sum(share)-1.) < 1e-4, name
     assert len(entry["order"]) == 3 and set(entry["order"]) <= {1, 2, 3}, name
     wing, root, cells = (entry.get(k, []) for k in ("wing", "root", "cells"))
+    cells=body_feed.partition(name,cells,rated_kg(a)*share[2]/sum(share))
     chambers = fuel_surface.load(name, entry["form"], data) if entry.get("form") else []
     if chambers and cells:
         raise ValueError(f"{name}: a compartment has two definitions")
@@ -223,8 +225,16 @@ def layout(name, a, entry=None, data=DATA):
                 for k in range(3)]
         tanks.append(dict(share=share[i]/total, center=[round(v, 6) for v in centre],
                           half=[round(v, 5) for v in half], order=entry["order"][i], volume=volume[i]))
+    profile=body_feed.loading(name,cells,usable_kg(a,{"tanks":tanks})*tanks[2]["share"])
+    if profile:tanks[2]["fuselage"]=profile
     transfer=[]
     plan=wing_cells.plans().get(name,{})
+    hold=body_feed.CONFIG.get(name,{}).get("hold_body")
+    if hold:
+        kept=sum(c["volume"] for c in chambers if c["name"]==hold)
+        if not 0.<kept<volume[2] or not wing or len(set(entry["order"]))!=1:
+            raise ValueError(name+": missing retained feed volume")
+        tanks[2]["hold"]=kept/volume[2]
     branch=plan.get("wing_branch")
     def subset(rows,capacity,limit,threshold):
         held=sum(p["volume"] for p in rows)
@@ -254,8 +264,9 @@ def layout(name, a, entry=None, data=DATA):
         tanks[0]["branch"]=dict(aux,center=[-x,y,z])
     sequence=plan.get("sequence")
     reserve=plan.get("overload",[])
-    if plan.get("feed_priority") or reserve:
-        if sequence or not wing or root or len(set(entry["order"]))!=1 or (reserve and plan.get("feed_priority")):
+    protected=plan.get("feed_priority") or body_feed.CONFIG.get(name,{}).get("feed_priority")
+    if protected or reserve:
+        if sequence or not wing or root or len(set(entry["order"]))!=1 or (reserve and protected):
             raise ValueError(name+": expected a common set of transfer tanks")
         # Prioritise either just the feed cells or the standard internal
         # load. An optional overload volume receives the last fuel.
@@ -379,6 +390,10 @@ def load_position(tank, fraction, axis=2):
     """Full charge, first donor, simultaneous draw and last collector.
     The initial loading assumption is the automatic sequence from full."""
     mean=tank["center"][axis]
+    if "fuselage" in tank and 0.<fraction<1.:
+        active=tank["fuselage"]
+        weights=body_feed.contents(active,fraction*active["limit"])
+        return sum(v*r["center"][axis] for v,r in zip(weights,active["rows"]))/sum(weights)
     s=tank.get("branch") or tank.get("receiver")
     if s and 0.<fraction<1.:
         kg=fraction*s["limit"]
@@ -408,6 +423,10 @@ def reference_centre(a, tanks, fill=REFERENCE):
 
 def partial(tanks, fill):
     """Shares of a part load. Tanks that feed last are filled first."""
+    if fill and "hold" in tanks[2]:
+        minimum=tanks[2]["share"]*tanks[2]["hold"]
+        side=min(tanks[0]["share"],max(0.,fill-minimum)*.5)/fill
+        return [side,side,1.-2.*side]
     if fill and "receiver" in tanks[2]:
         # Feed cells stay full as long as the three transfer pumps can
         # supply them. The remaining inventory shares the donor capacity.
@@ -449,6 +468,9 @@ def travel(a, tanks):
         levels.extend(2.*wing["share"]*v for v in
                       (b["threshold"]/b["limit"],b["threshold"]/b["limit"]+b["share"]))
     body=tanks["tanks"][2]
+    if "hold" in body:
+        minimum=body["share"]*body["hold"]
+        levels.extend((minimum,minimum+2.*tanks["tanks"][0]["share"]))
     if "receiver" in body:
         group=body["receiver"]
         levels.append(body["share"]*group["share"]+(1.-body["share"] if group["overload"] else 0.))
@@ -546,7 +568,8 @@ def source(layouts, val):
         tanks = []
         for t, pump in zip(entry["tanks"], entry["pumps"]):
             _, at, size = pump or [0, [0., 0., 0.], [0., 0., 0.]]
-            tanks.append(f"{{{t['share']:.16g}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}}}")
+            held=f", {t['hold']:.16g}" if "hold" in t else ""
+            tanks.append(f"{{{t['share']:.16g}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}{held}}}")
         out.append(f'    {{"{name}", {{{{')
         out += [f"        {t}," for t in tanks]
         schedule=""

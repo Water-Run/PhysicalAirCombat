@@ -278,6 +278,7 @@ struct FuelTanks {
         int order;      // 1 feeds first, equal numbers feed together
         Vec pump,bay;   // centre and half size of the bay around the pickup
         double volume_m3=0.;
+        double hold=0.; // protected mass as a fraction of this circuit's capacity
     };
     std::string_view model;
     std::array<Tank,3> tank;

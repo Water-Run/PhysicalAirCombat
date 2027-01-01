@@ -229,6 +229,12 @@ bool WetPanel::vertical_cut(double span,double z,double& bottom,double& top)cons
 }
 std::array<double,3> FuelTanks::fill(double fraction) const {
     fraction=saturate(fraction);
+    if(tank[2].hold>0.){
+        const double minimum=tank[2].hold*tank[2].share;
+        const double side=std::clamp(.5*(fraction-minimum),0.,tank[0].share);
+        const double level=side/tank[0].share;
+        return {level,level,saturate((fraction-2.*side)/tank[2].share)};
+    }
     if(receiver.share>0.){
         const double primary=tank[2].share*receiver.share;
         if(receiver.overload){
@@ -480,7 +486,7 @@ void Structure::route_body_tank(){
             port.bay_center=cell.center;
             port.bay_half=cell.half;
             port.connected=true;
-            if(cell.face_count)port.chamber=int(&cell-cells.data());
+            port.chamber=int(&cell-cells.data());
             effects_.apertures.push_back(port);
         }
     }

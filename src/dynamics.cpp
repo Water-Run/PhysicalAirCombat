@@ -360,7 +360,7 @@ struct Dynamics::Impl {
             tank->SetContents(tank->GetCapacity() * level[i]);
             if(level[i]>1.e-7){
                 const auto& tanks=fuel_tanks(spec);
-                if((i==2 && (tanks.sequence.leading || tanks.receiver.share>0.)) || (i<2 && tanks.auxiliary.share>0.)){
+                if(i==2 || tanks.auxiliary.share>0.){
                     const auto cap=tank->GetCapacity()*pound,fuel=tank->GetContents()*pound;
                     const auto shift=i==2?tanks.initial_shift(cap,fuel):tanks.wing_shift(i,cap,fuel);
                     const auto at=(tanks.tank[i].center+shift/level[i])*(12./foot);

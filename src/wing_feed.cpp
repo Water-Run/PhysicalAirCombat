@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/systems.hpp>
-#include <aircombat/rotor.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -11,18 +10,6 @@ namespace {
 #include "aircraft/wing_feed.inc"
 constexpr double rho=fuel_density_kg_m3;
 constexpr double delivery_pa=240000.; // common line rating, same as a delivery breach
-
-double design_flow(const EngineFit& engine){
-    const auto* shaft=rotor::design(engine.id);
-    const auto* map=cycle::map(engine.id);
-    if(shaft && map){
-        const auto& fit=shaft->fit;
-        return cycle::consumed(*map,0.,rotor::standard_k,fit.dry_n,fit.dry_n,fit.wet_n);
-    }
-    // Fitted shaft brake efficiency at rating. The two propeller rows
-    // of a paired gearbox have a single metering unit.
-    return engine.rated_kw*1000./(.30*rotor::fuel_heat);
-}
 
 // Exact central branch of the cuboid volume integral. Away from this
 // branch use the same inversion as the other free surfaces. The projection
@@ -139,13 +126,13 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
         const auto& tap=plan->pickups()[j];
         const auto& chamber=geometry[index];
         double rated=0.;
-        for(int e=0;e<spec.engine_count;e+=2)if(tap.pairs&(1u<<(e/2)))rated+=design_flow(spec.units[e]);
+        for(int e=0;e<spec.engine_count;e+=2)if(tap.pairs&(1u<<(e/2)))rated+=design_fuel_flow(spec.units[e]);
         // Size the local delivery tube from the sum of engine ratings
         // and the same representative line velocity as the engine runs.
         // The vertical riser ends at the upper wall above its strainer.
         const double length=(chamber.host>=0?2.*geometry[chamber.host].half.y:2.*chamber.half.y)-
             (tap.point.y+chamber.half.y);
-        pump.section_m2=rated/(rho*4.1);
+        pump.section_m2=rated/(rho*delivery_velocity_mps);
         pump.riser_capacity_kg=rho*length*pump.section_m2;
         if(!(pump.riser_capacity_kg>0. && pump.riser_capacity_kg<box.limit_kg))
             throw std::logic_error(std::string(layout.model)+" fuel riser outside pickup bay");

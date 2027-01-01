@@ -14,6 +14,7 @@ import fuel_tanks
 import fuel_surface
 import wing_feed
 import airframe_baseline
+import body_feed
 
 # Volume that the round body and the estimated wing of these types leave out, litres. These may only fall.
 SHORT = {"B707-320B": 17040, "F-16C": 566, "A-7E": 893, "U-2S": 1946, "MiG-27K": 90}
@@ -40,6 +41,65 @@ class FuelTanks(unittest.TestCase):
 
     def test_component_baseline(self):
         self.assertGreater(airframe_baseline.run(), 0)
+
+    def test_body_stations(self):
+        for key,layout in self.layouts.items():
+            with self.subTest(aircraft=key):
+                ports=list(body_feed.stations(key,layout))
+                self.assertEqual(bool(ports),layout["tanks"][2]["share"]>0.)
+                pieces=[]
+                for tag,start,count,idx,mask,rank,p,q,r in ports:
+                    pieces.extend(range(start,start+count))
+                    self.assertIn(idx,range(start,start+count))
+                    self.assertGreater(r,0.)
+                    self.assertTrue(0<=rank<=2)
+                    endpoints=[p,q]
+                    if p[0]!=q[0] and p[2]!=q[2]:
+                        endpoints.extend([[-v[0],v[1],v[2]] for v in (p,q)])
+                    for xyz in endpoints:
+                        if layout["cells"]:
+                            for _,at,h,_ in layout["cells"][start:start+count]:
+                                if all(abs(v-a)+r<=b+1.e-7 for v,a,b in zip(xyz,at,h)):break
+                            else:self.fail(key+" "+tag+" screen outside fitted volume")
+                        else:
+                            low,high=fuel_surface.column(layout["chambers"][idx],xyz)
+                            self.assertLessEqual(low,xyz[1]-r)
+                            self.assertGreaterEqual(high,xyz[1]+r)
+                self.assertEqual(pieces,list(range(len(layout["cells"])+len(layout["chambers"]))))
+        plan=body_feed.CONFIG["MiG-29A"]
+        self.assertNotEqual(plan["paired_vertical"],plan["accumulator"]["installed_in"])
+        self.assertEqual(plan["accumulator"]["capacity_l"],40)
+
+    def test_body_order(self):
+        for key in ("A-7E","B-47E","MiG-21bis","F-16C","FA-18A","F-4E"):
+            body=self.layouts[key]["tanks"][2]
+            profile=body["fuselage"]
+            self.assertAlmostEqual(profile["limit"],body["share"]*self.fleet[key]["fuel_capacity_kg"])
+            pieces=self.table[key]["cells"]
+            masses=[8.*math.prod(b[2]) for b in pieces]
+            self.assertAlmostEqual(sum(masses),body["volume"],places=7)
+            for dim in range(3):
+                original=sum(v*b[1][dim] for v,b in zip(masses,pieces))
+                divided=sum(row["volume"]*row["center"][dim] for row in profile["rows"])
+                self.assertAlmostEqual(original,divided,places=7)
+            for portion in (0.,.01,.05,.10,.35,.55,.75,1.):
+                charge=profile["limit"]*portion
+                masses=body_feed.contents(profile,charge)
+                self.assertAlmostEqual(sum(masses),charge)
+                for m,vessel in zip(masses,profile["rows"]):
+                    self.assertGreaterEqual(m,0.)
+                    self.assertLessEqual(m,vessel["kg"]+1.e-8)
+                if portion>0.:
+                    moment=sum(m*row["center"][2] for m,row in zip(masses,profile["rows"]))
+                    self.assertAlmostEqual(moment/charge,fuel_tanks.load_position(body,portion),delta=1.e-6)
+        for key in ("A-7E","B-47E","MiG-29A","J-12","F-CK-1A"):
+            self.assertAlmostEqual(fuel_tanks.partial(self.layouts[key]["tanks"],.10)[2],1.,msg=key)
+        layout=self.layouts["J-7G"]
+        tanks=layout["tanks"]
+        retained=tanks[2]["share"]*tanks[2]["hold"]
+        for f in (.05,retained,retained+.01,.40,.75,1.):
+            body=f*fuel_tanks.partial(tanks,f)[2]
+            self.assertAlmostEqual(body,max(min(retained,f),f-2.*tanks[0]["share"]))
 
     def test_wing_feed_paths(self):
         for key,aircraft in self.fleet.items():

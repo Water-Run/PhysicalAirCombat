@@ -1,0 +1,113 @@
+{
+  "about": "The flight model keeps its three mass accounts. Members in a fitted group are portions of the existing vessel, not extra tanks. Ranges use zero-based volume indices, end excluded. Earlier fill ranks are supplied last.",
+  "aircraft": {
+    "MiG-29A": {
+      "paired_vertical": "2",
+      "feed_priority": true,
+      "accumulator": {
+        "installed_in": "3", "capacity_l": 40, "air_feed_kpa": 55, "air_bore_mm": 8,
+        "capacity_source": "https://ru.scribd.com/document/849569531/",
+        "regulator_source": "https://lektsia.com/4x8a22.html"
+      },
+      "source": "https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=55",
+      "evidence": "Tank 2 feeds both engines. Opposed screens in tank 2 and an air-backed diaphragm in tank 3, in parallel behind check valves. Screen heights and oil-side conductance are fits."
+    },
+    "F-CK-1A": {
+      "feed_priority": true,
+      "source": "data/tank-plans.json#F-CK-1A",
+      "evidence": "Fitted pair of engine feed chambers between inlet trunks. Keep fuel in the two receivers before filling donors. No measured changeover quantity."
+    },
+    "J-12": {
+      "feed_priority": true,
+      "drains": {"FEED":[[-0.2736,0.3,-0.31423],[0.2736,0.3,1.01393]]},
+      "source": "data/tank-plans.json#J-12",
+      "evidence": "The fitted FEED chamber serves the engine. Intake duct separates the lower lobes. Use non-return drains in both lobes, not the height of the motor over the duct. Actual valve settings unknown."
+    },
+    "F-5A": {
+      "drains": {"CENTRE":[[0,-0.30,-1.455],[0,-0.28,-0.278]]},
+      "source": "data/tank-plans.json#F-5A",
+      "evidence": "Two checked openings into the pump gallery in the centre bladder. Low points measured on the installed tank. The second drain is a fit."
+    },
+    "F-4E": {
+      "trap_lb": 850,
+      "groups": [
+        {"name":"1-SUMP","end":1,"fill":0,"paired_fore_aft":true},
+        {"name":"1","end":8,"fill":1,"to":["1-SUMP"]},
+        {"name":"STORAGE","end":15,"fill":2,"to":["1"]}
+      ],
+      "source":"https://www.scribd.com/document/369552314/T-O-1F-4C-1-Flight-Manual-F-4C-F-4D-F-4E-01-10-1970",
+      "evidence":"T.O. 1F-4C-1 describes two bottom boost pumps and about 850 lb held by baffles and check valves in the lower feed cell. Other transfer cells are combined within the existing envelope."
+    },
+    "FA-18A": {
+      "split_forward": 5,
+      "groups":[
+        {"name":"1","end":5,"to":["2","3"],"fill":1},
+        {"name":"2","end":10,"fill":0,"paired_fore_aft":true},
+        {"name":"3","end":18,"fill":0,"paired_fore_aft":true},
+        {"name":"4","end":25,"to":["2","3"],"fill":1}
+      ],
+      "source":"https://airwar.ru/other/bibl/A1-F18AC-NFM-000%20%2815_01_1997%20%2B%20perf%20data%29.pdf#page=90",
+      "evidence":"Four fuselage tanks. Transfers supply 2 and 3. Partition positions, baffle openings and shared manifold are fitted. The 800 lb indication is not used as a capacity."
+    },
+    "Su-15TM": {
+      "feed_priority": true,
+      "source": "data/tank-plans.json#Su-15TM",
+      "evidence": "Tank 2 is the receiving tank in the installed plan. The supply order follows its non-return connections, not an original selector schedule."
+    },
+    "Mirage-2000-5": {
+      "feed_priority": true,
+      "source": "data/tank-plans.json#Mirage-2000-5",
+      "evidence": "Retain the installed feed bladder before filling storage. Receiver priority and float levels are inferred."
+    },
+    "J-7G": {
+      "hold_body": "2",
+      "drains": {"2":[[0,-0.45,-1.0272],[0,-0.45,-0.1777]]},
+      "source": "data/tank-plans.json#J-7G",
+      "evidence": "Retain one feed chamber's worth in the body while drawing down the wings. Preserve the existing body-first high load schedule. The changeover level is a fit based on the volume of 2, not a measured G-model selector setting."
+    },
+    "An-22": {
+      "transfer_first":["POD1","POD2","POD3"],
+      "source":"data/tank-plans.json#An-22",
+      "evidence":"Three bags in each main gear fairing are the first donors to their own side. Follow the U1186 measured volumes. Other centre bladders can replenish the feed when the fairing boost is unavailable."
+    },
+    "F-16C": {
+      "groups": [
+        {"name":"FWD","end":5},
+        {"name":"AFT","end":13}
+      ],
+      "source": "https://info.publicintelligence.net/USAF-F16.pdf#page=498",
+      "evidence": "The manual distinguishes forward and aft reservoirs. Storage volume on each side of the model break is combined with its corresponding feed circuit."
+    },
+    "MiG-21bis": {
+      "groups": [
+        {"name":"FWD","end":2,"to":["3"],"fill":1},
+        {"name":"3","end":4,"fill":0},
+        {"name":"UPPER","end":7,"to":["3"],"fill":1},
+        {"name":"AFT","end":27,"to":["3"],"fill":1}
+      ],
+      "source": "https://www.sgvavia.ru/forum/931-462-6",
+      "evidence": "MiG-21 family reference only. Lower feed group in tank 3, with electric transfer from the other body cells. Location, partition, and volume are fits, not a dimensioned bis schematic."
+    },
+    "A-7E": {
+      "groups": [
+        {"name":"FWD","end":5,"to":["SUMP"],"fill":1},
+        {"name":"SUMP","end":6,"fill":0},
+        {"name":"MID","end":19,"to":["SUMP"],"fill":1},
+        {"name":"AFT","end":45,"to":["SUMP"],"fill":2}
+      ],
+      "source": "https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=10",
+      "comparison": "https://www.gruppofalchi.com/files/Profile-Publications-Aircraft-239---Vought-A7-A-E-Corsair-II.pdf#page=15",
+      "evidence": "A-7D family arrangement with low sump, forward and mid pairs modelled as two connected banks, aft tank and wing transfer. The E differs in foam and capacity. Group boundaries, float schedule and pickups are fitted to the existing simulator volume."
+    },
+    "B-47E": {
+      "groups": [
+        {"name":"FWD","end":4,"paired_fore_aft":true},
+        {"name":"CENTRE","end":8,"paired_fore_aft":true},
+        {"name":"AFT","end":12,"paired_fore_aft":true}
+      ],
+      "aft_margin_lb": 3000,
+      "source": "https://www.airuniversity.af.mil/Portals/10/AUPress/Books/B_0110_CASEY_VELOCITY_SPEED_DIRECTION.pdf#page=83",
+      "evidence": "Three inline main tanks and manifold. The aft balance margin is a B-47 crew rule of thumb. Paired low manifold pickups, distribution among the remaining volumes and the auxiliary wing account are model fits."
+    }
+  }
+}
