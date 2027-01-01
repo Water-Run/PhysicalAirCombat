@@ -40,6 +40,7 @@ for k in "$@"; do one "$k"; done
 "$P" tools/skin_audit.py --check "$@"
 "$P" tools/tank_bays.py check "$@"
 "$P" tools/unit_bays.py --check "$@"
+"$P" tools/unit_cuts.py --check "$@"
 "$P" tools/strut_fit.py "$@"
 "$P" tools/surface_fit.py --check "$@"
 "$P" tools/crew_guard.py

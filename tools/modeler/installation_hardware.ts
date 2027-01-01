@@ -4,7 +4,7 @@
 // physical unit and the carrier that react its load.
 import * as T from "three";
 import {readFileSync} from "node:fs";
-import {batch,box,color,disc,group,line,ring,rod,tau,vec,type V} from "./geometry";
+import {batch,box,color,disc,group,line,ring,rod,runsBeside,tau,vec,type V} from "./geometry";
 import installed from "../../data/installations.json";
 
 type Item=[string,number,V,V];
@@ -235,6 +235,15 @@ function fittings(unit:T.Group,m:Mount){
     }
   }
   batch(g,false);
+}
+
+// Ribs and ring frames are built around an installed case: the web stops short
+// of it and the case is carried on its own rails. Spars and longerons run on,
+// so a case that meets one of those has to move instead.
+export function openRuns(key:string,path:V[],r:number):V[][]{
+  const cases=(installed as unknown as Record<string,Item[]>)[key]
+    .filter(([tag])=>!tag.startsWith("tank")&&!tag.startsWith("transfer"));
+  return runsBeside(path,r+.008,cases.map(([,,at,half])=>[at,half]));
 }
 
 export function installHardware(key:string,parts:T.Group[]){

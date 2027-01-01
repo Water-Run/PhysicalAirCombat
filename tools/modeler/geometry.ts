@@ -67,6 +67,44 @@ export function rod(p:T.Object3D,m:Paint,a:V,b:V,r:number, rEnd=r, seg=12, open=
 export function line(p:T.Object3D,m:Paint,points:V[],radius:number, segments=6, smoothing=2) {
   return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(vec)),Math.max(2,points.length*smoothing),radius,segments,false),m);
 }
+// The parts of a polyline that keep a gap to every box [centre, half size].
+// Scraps shorter than 30 mm are dropped.
+export function runsBeside(path:V[],gap:number,boxes:[V,V][]):V[][]{
+  const runs:V[][]=[];
+  let run:V[]=[];
+  const close=()=>{
+    let length=0;
+    for(let i=1;i<run.length;i++)length+=vec(run[i]).distanceTo(vec(run[i-1]));
+    if(length>.03)runs.push(run);
+    run=[];
+  };
+  for(let i=0;i+1<path.length;i++){
+    const a=path[i],b=path[i+1],blocked:[number,number][]=[];
+    for(const [at,half] of boxes){
+      let lo=0,hi=1;
+      for(let k=0;k<3;k++){
+        const reach=half[k]+gap,d=b[k]-a[k],from=a[k]-at[k];
+        if(Math.abs(d)<1.e-9){if(Math.abs(from)>=reach)hi=-1;continue;}
+        const p=(-reach-from)/d,q=(reach-from)/d;
+        lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q));
+      }
+      if(hi>lo)blocked.push([lo,hi]);
+    }
+    blocked.sort((u,v)=>u[0]-v[0]);
+    const point=(f:number):V=>f===0?a:f===1?b:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
+    let from=0;
+    for(const [lo,hi] of [...blocked,[1,1] as [number,number]]){
+      if(lo>from||(lo===1&&from<1)){
+        if(!run.length)run.push(point(from));
+        run.push(point(lo));
+      }
+      if(lo<1||hi>lo)close();
+      from=Math.max(from,hi);
+    }
+  }
+  close();
+  return runs;
+}
 export function ring(p:T.Object3D,m:Paint,pos:V,r:number,t:number,segments=36) {
   return mesh(p,new T.TorusGeometry(r,t,7,segments),m,pos);
 }

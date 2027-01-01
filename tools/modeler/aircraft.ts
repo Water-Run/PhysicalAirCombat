@@ -19,6 +19,7 @@ import {casing,tailLip,tones} from "./nozzle";
 import {jetPipe,landingGear,parked,stores,ventralStrake,type Animate,type JetPose} from "./mechanics";
 import {frameAround,seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
+import {openRuns} from "./installation_hardware";
 
 // Right / up / aft in metres from the reference CG. The exterior and
 // aerodynamics use the same wheel positions, span and eye station.
@@ -874,6 +875,14 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
     return part;
   };
   const nose=make(Part.Nose),center=make(Part.Center),tail=make(Part.Tail);
+  // Rings and ribs stop at a case that is built into them.
+  const hoopFrame=(g:T.Group,loop:V[],r:number)=>{
+    for(const run of openRuns(id,loop,r))line(g,p.steel,run,r,6,1);
+  };
+  const web=(g:T.Group,m:T.Material,a:V,b:V,r0:number,r1:number)=>{
+    const along=(q:V)=>Math.hypot(q[0]-a[0],q[1]-a[1],q[2]-a[2])/Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    for(const [u,v] of openRuns(id,[a,b],Math.max(r0,r1)))rod(g,m,u,v,lerp(r0,r1,along(u)),lerp(r0,r1,along(v)),6);
+  };
   const members=body.filter((r,i)=>i>2 && i<body.length-1 && (!wide||r[0]<3.42));
   for(let j=0;j<members.length-1;j++){
     const r=members[j],next=members[j+1];
@@ -886,11 +895,11 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
         return [tunnel(x,py,r[0])*.923,py,r[0]];
       });
       const open=frameAround(frame,eye);
-      if(open.length)line(g,p.steel,open,.012,6,1);
+      if(open.length)hoopFrame(g,open,.012);
     }else{
       const row:Station=[r[0],half,y-h,y+h];
       const open=frameAround(Array.from({length:21},(_,j)=>sectionPoint(row,(j/10-1)*Math.PI)),eye);
-      if(open.length)line(g,p.steel,open,.014,6,1);
+      if(open.length)hoopFrame(g,open,.014);
     }
     for(const side of [-1,1])for(const lower of [-1,1]){
       const spar=(row:Station):V=>{
@@ -921,7 +930,7 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
         rod(g,p.steel,spar(0),spar(edge),radius(0,.022,scale),radius(edge,.017,scale),8);
       }
       for(const f of [0,.333,.667])
-        rod(g,p.frame,at(f,.146),at(f,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(f,.014,.143)+.003)),radius(f,.014,.194),radius(f,.014,.143),6);
+        web(g,p.frame,at(f,.146),at(f,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(f,.014,.143)+.003)),radius(f,.014,.194),radius(f,.014,.143));
       if(wide){
         // Carry the spar webs into the root. The outboard flanges taper
         // with the thinning wing section, clear of the tip light.
@@ -945,9 +954,11 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
             const L=point(0,q),R=point(0,q+.118);
             const centre:V=[L[0],L[1],(L[2]+R[2])*.5];
             const radius=Math.min(.017,.115*lerp(a[4],b[4],f));
+            const open=openRuns(id,[L,R],radius+.003);
+            if(open.length!==1||open[0][0][2]!==L[2]||open[0][1][2]!==R[2])continue;
             const hub=ring(g,p.steel,centre,radius,.003,12);
             hub.rotation.y=Math.PI/2;
-            rod(g,p.frame,point(.21,q),point(-.21,q+.118),.005,.005,6);
+            web(g,p.frame,point(.21,q),point(-.21,q+.118),.005,.005);
           }
         }
       }
