@@ -125,9 +125,10 @@ struct SpanIndex {
     }
 };
 
-template<bool grouped>
+struct FacedSpan:SkinSpan { Vec normal{}; };
+template<bool grouped,class Span>
 void trace_spans(const std::vector<SkinCell>& skin,Vec start,Vec end,
-                 const SpanIndex* groups,std::vector<SkinSpan>& spans){
+                 const SpanIndex* groups,std::vector<Span>& spans){
     spans.clear();
     const auto length=(end-start).length();
     if(!start.finite() || !end.finite() || !(length>1.e-8))return;
@@ -156,7 +157,9 @@ void trace_spans(const std::vector<SkinCell>& skin,Vec start,Vec end,
         const double begin=std::max(0.,mid-r+2.*r*in.first.fraction);
         const double stop=std::min(length,mid+r-2.*r*out.first.fraction);
         if(stop-begin<1.e-7)continue;
-        spans.push_back({begin,stop,box.part,cell.interval,cell.panel,cell.bearing_cell,cell.store_band});
+        const SkinSpan span{begin,stop,box.part,cell.interval,cell.panel,cell.bearing_cell,cell.store_band};
+        if constexpr(grouped)spans.push_back({span,in.first.normal});
+        else spans.push_back(span);
     }
     if(spans.size()<2)return;
     std::sort(spans.begin(),spans.end(),[](const SkinSpan& a,const SkinSpan& b){
@@ -469,7 +472,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     constexpr int samples=384;
     if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
     const SpanIndex groups{skin,origin};
-    std::vector<SkinSpan> spans;
+    std::vector<FacedSpan> spans;
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
         const double share=allocation/energy;
@@ -502,6 +505,18 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
             const double capacity=patch.capacity();
             if(!(capacity>0.))continue;
             parcel.gap((patch.point-origin).dot(dir));
+            // Only the normal velocity compresses a face under pressure.
+            // A grazing sector retains its tangential kinetic energy.
+            // An internal origin has no intervening free surface.
+            const double normal=sector<0 && !medium.discrete && span.start_m>1.e-7?
+                saturate(std::abs(dir.dot(span.normal))):1.;
+            if(normal<1.){
+                // The sliding share leaves along this face. It cannot
+                // encounter an internal bulkhead on the original ray.
+                const double bypass=parcel.remaining*(1.-normal*normal);
+                out.escaped+=bypass;out.escaped_j[bin]+=bypass;
+                parcel.remaining-=bypass;
+            }
             const double work=std::min(parcel.remaining,capacity);
             if(!(work>0.))break;
             const double when=parcel.age;
