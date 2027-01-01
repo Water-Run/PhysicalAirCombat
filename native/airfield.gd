@@ -127,7 +127,8 @@ func _edge_lights(l:float,w:float) -> void:
             for row in profile.rows:
                 _rack(row,z+sign_*float(row[0]),white)
         for i in 4:
-            var at:=Vector3(-sign_*(w*.5+17.+i*7.9),.861,z-sign_*minf(326.,l*.21))
+            # The inner side 15 m from the edge, then 9 m apart. UFC 3-535-01.
+            var at:=Vector3(-sign_*(w*.5+15.8+i*9.),.861,z-sign_*minf(326.,l*.21))
             blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
             lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
 
@@ -201,11 +202,12 @@ func _hangars(l:float) -> void:
         lamps.light(position_+Vector3(0.,17.,0.),.77,Color("ffe0bb"),1.24)
 
 func _signs(l:float) -> void:
-    var dist:=clampf(l*.035,61.,93.)
-    var spacing:=(l-2.*dist)/4.
+    # Scenery::airport has the contact bodies at the same places.
+    var entry:=clampf(l*.035,61.,93.) if training_yard else 120.
+    var spacing:=(l-2.*entry)/4.
     for i in 5:
-        var z:=-dist-spacing*i+21.2
-        var point:=Vector3(state.width*.5+9.,.94,z)
+        var z:=21.2-entry-spacing*i
+        var point:=Vector3(state.width*.5+23.545,.94,z)
         blocks.block(point,Vector3(4.09,1.05,.189),Color("271e1b"))
         for x in [-1.52,1.52]:
             blocks.block(point+Vector3(x,-.65,0.),Vector3(.13,.64,.127),Color("787a73"))

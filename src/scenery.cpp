@@ -434,8 +434,14 @@ std::vector<SkinCell> Scenery::airport(const Runway& r){
         }
         add({-62.,.83,43.},{1.61,1.66,19.91},SolidKind::sign);
     }
-    const auto dist=std::clamp(length*.035,61.,93.);
-    for(int j=0;j<5;++j)add({r.width_m*.5+9.,.94,-dist-(length-2.*dist)*.25*j+21.2},
+    // A panel this high stands 15 to 22.5 m from the pavement, FAA AC
+    // 150/5340-18G table 2-1, size 4. Its near side is 21.5 m out: the
+    // outer nacelles of a 747 reach 18.1 m with the wheels on the edge, and
+    // 3 m are for a wander beyond it. Every sign comes 21.2 m before a taxi
+    // link: terminal_hubs.py starts them at 120 m, the training yard's shader
+    // at its own entry. airfield.gd draws the same.
+    const auto entry=r.airport=="YIXU"?std::clamp(length*.035,61.,93.):120.;
+    for(int j=0;j<5;++j)add({r.width_m*.5+23.545,.94,21.2-entry-(length-2.*entry)*.25*j},
                                 {4.09,1.05,.189},SolidKind::sign);
     return pieces;
 }
