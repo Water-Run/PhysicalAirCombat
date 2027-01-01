@@ -40,8 +40,42 @@ def measurements(signal):
             "rms": np.sqrt((signal ** 2).mean()),
             "rms_left": np.sqrt((signal[:, 0] ** 2).mean()),
             "rms_right": np.sqrt((signal[:, 1] ** 2).mean()),
+            "below_125hz_fraction": power[hz < 125].sum() / max(1e-12, power.sum()),
+            "500_2000hz_fraction": power[(hz >= 500) & (hz < 2000)].sum() / max(1e-12, power.sum()),
             "above_4khz_fraction": power[hz >= 4000].sum() / max(1e-12, power.sum()),
             "tail_250ms_rms": np.sqrt((signal[-RATE // 4:] ** 2).mean())}
+
+
+def compare(before, after):
+    """Only compare equal source histories. Voice counts may change."""
+    fields = ("seconds", "tas_mps", "dynamic_pa", "sliding_mps", "sliding_w",
+              "normal_w", "fragment_slide_w", "fragment_impacts", "thermal_w")
+
+    def history(path):
+        with path.open(encoding="utf8") as stream:
+            return [tuple(float(row[key]) for key in fields) for row in csv.DictReader(stream)]
+
+    rows = []
+    for case in ("contact-737", "contact-737-39m"):
+        a, b = [history(path / (case + "-state.csv")) for path in (before, after)]
+        if len(a) != len(b) or not a or a[-1][0] < 9:
+            raise ValueError(f"{case} needs two complete 9-second trials")
+        for old, new in zip(a, b):
+            for key, x, y in zip(fields, old, new):
+                if x != y:
+                    raise ValueError(f"{case} at {new[0]} s differs in {key}: {x} vs {y}")
+        for label, folder in (("before", before), ("after", after)):
+            audio = samples(folder / (case + ".wav"))
+            if len(audio) != 9 * RATE:
+                raise ValueError(f"unexpected duration for {case}")
+            for start, end in ((0, 9), (1, 2.2), (2.2, 4), (4, 9)):
+                part = audio[round(start * RATE):round(end * RATE)]
+                rows.append({"case": case, "mix": label, "start": start, "end": end, **measurements(part)})
+        print(f"{case}: matched {len(a)} samples of {len(fields)} physics fields")
+    with (after / "comparison.csv").open("w", encoding="utf8", newline="") as out:
+        writer = csv.DictWriter(out, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def draw_report(folder):
@@ -139,7 +173,11 @@ def draw_report(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?", default=ROOT / "local/acoustic-review")
-    folder = parser.parse_args().folder
+    parser.add_argument("--before", type=Path, help="check matching physics and compare both 737 trials")
+    args = parser.parse_args()
+    folder = args.folder
+    if args.before:
+        compare(args.before, folder)
     values = {f.stem: measurements(samples(f)) for f in sorted(folder.glob("*.wav"))}
     if not values:
         raise ValueError("render the acoustic fixtures first")
