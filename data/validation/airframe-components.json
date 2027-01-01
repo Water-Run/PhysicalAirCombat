@@ -1,10 +1,10 @@
 {
   "A340-313": {
     "exterior": 347758,
-    "inside": 121629,
+    "inside": 257574,
     "cockpit": 0,
     "pads": 64,
-    "panels": 50,
+    "panels": 120,
     "surfaces": {
       "aileron": 16,
       "flap": 22,
@@ -96,7 +96,7 @@
         0.150105
       ]
     ],
-    "inputs": "5daba865dd3f4acb",
+    "inputs": "ef9bfb5848219eef",
     "legs": [
       13,
       14,
@@ -104,11 +104,11 @@
       35
     ],
     "missing": [],
-    "tanks": "58abcfc71657bb27"
+    "tanks": "f2df1af369fca8ce"
   },
   "An-22": {
-    "exterior": 573922,
-    "inside": 330352,
+    "exterior": 619210,
+    "inside": 348824,
     "cockpit": 0,
     "pads": 96,
     "panels": 126,
@@ -120,7 +120,7 @@
     },
     "engines": 4,
     "leading": [],
-    "inputs": "6f6c2caaa2eb051a",
+    "inputs": "b52a7948641985bc",
     "legs": [
       13,
       14,
@@ -134,8 +134,8 @@
     "tanks": "cf4392748d5fb2b1"
   },
   "B-52H": {
-    "exterior": 366302,
-    "inside": 212744,
+    "exterior": 406742,
+    "inside": 253024,
     "cockpit": 0,
     "pads": 60,
     "panels": 54,
@@ -147,7 +147,7 @@
     },
     "engines": 8,
     "leading": [],
-    "inputs": "d78d657daf29b8c8",
+    "inputs": "ed29c2ea01161fb7",
     "legs": [
       13,
       14,
@@ -157,11 +157,11 @@
       37
     ],
     "missing": [],
-    "tanks": "e359b020c40855d7"
+    "tanks": "92c4fc0a2abebf0b"
   },
   "B737-800": {
     "exterior": 415004,
-    "inside": 107069,
+    "inside": 119564,
     "cockpit": 0,
     "pads": 40,
     "panels": 48,
@@ -185,18 +185,18 @@
         0.135446
       ]
     ],
-    "inputs": "496f48bd601dee00",
+    "inputs": "5511c8fc4c3bad37",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "2e704014e1346854"
+    "tanks": "b6c5b2de89323d0f"
   },
   "F-15C": {
-    "exterior": 354887,
-    "inside": 115203,
+    "exterior": 361555,
+    "inside": 129132,
     "cockpit": 215502,
     "pads": 52,
     "panels": 24,
@@ -209,20 +209,20 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "76bd9b959e4d6ea8",
+    "inputs": "4cba8712823bae1d",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "1138a8ff85f573bb"
+    "tanks": "a6ba95320612fceb"
   },
   "F-20": {
-    "exterior": 185426,
-    "inside": 44396,
+    "exterior": 185858,
+    "inside": 70566,
     "cockpit": 108502,
-    "pads": 32,
+    "pads": 44,
     "panels": 0,
     "surfaces": {
       "aileron": 2,
@@ -245,18 +245,18 @@
         0.128594
       ]
     ],
-    "inputs": "a66f0bd74cf5468e",
+    "inputs": "df061f36e96b38b8",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "40f99715ddf3e034"
+    "tanks": "a387a776281cd962"
   },
   "F-5A": {
-    "exterior": 199485,
-    "inside": 45611,
+    "exterior": 199917,
+    "inside": 58466,
     "cockpit": 0,
     "pads": 40,
     "panels": 0,
@@ -281,18 +281,18 @@
         0.154722
       ]
     ],
-    "inputs": "0d8bf2086d17d0b4",
+    "inputs": "7531f028bbd07a46",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "7fb3a39ba8d3e8a8"
+    "tanks": "d97133d851e9bdd6"
   },
   "F-CK-1A": {
     "exterior": 269167,
-    "inside": 106004,
+    "inside": 118611,
     "cockpit": 82162,
     "pads": 52,
     "panels": 14,
@@ -317,18 +317,18 @@
         0.143534
       ]
     ],
-    "inputs": "d0eb9f4bef17eb52",
+    "inputs": "c80f6879117549c2",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "f691bd3d64688fc5"
+    "tanks": "680b48bd1fbf83c5"
   },
   "H-6N": {
     "exterior": 346492,
-    "inside": 145507,
+    "inside": 157160,
     "cockpit": 0,
     "pads": 60,
     "panels": 24,
@@ -340,18 +340,18 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "edf48d6cd6023a52",
+    "inputs": "cd0baf05d9ae29fc",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "64df7834bc97d987"
+    "tanks": "32646660ff3528bc"
   },
   "J-10A": {
     "exterior": 245097,
-    "inside": 92314,
+    "inside": 107772,
     "cockpit": 51464,
     "pads": 44,
     "panels": 14,
@@ -376,20 +376,20 @@
         0.130591
       ]
     ],
-    "inputs": "41ede0a11306ba42",
+    "inputs": "f0dede39505b410c",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "10fb2e98c3e93ed6"
+    "tanks": "3b733e3c7bdc1329"
   },
   "J-12": {
-    "exterior": 209065,
-    "inside": 65218,
+    "exterior": 209137,
+    "inside": 79260,
     "cockpit": 78782,
-    "pads": 44,
+    "pads": 48,
     "panels": 12,
     "surfaces": {
       "aileron": 2,
@@ -400,18 +400,18 @@
     },
     "engines": 1,
     "leading": [],
-    "inputs": "ff75cbff480e5a2a",
+    "inputs": "c57d144895d3e77e",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "fe30fb455aea8759"
+    "tanks": "672897bcc722ca94"
   },
   "J-7G": {
     "exterior": 135411,
-    "inside": 137341,
+    "inside": 145192,
     "cockpit": 100490,
     "pads": 56,
     "panels": 34,
@@ -436,21 +436,21 @@
         0.14999
       ]
     ],
-    "inputs": "7c142d7c898dc6c3",
+    "inputs": "7c91f8919006b015",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "6b10b40ac15dfe3e"
+    "tanks": "c4f5fc4ce171b239"
   },
   "J-8I": {
-    "exterior": 324421,
-    "inside": 128950,
+    "exterior": 328261,
+    "inside": 160174,
     "cockpit": 0,
-    "pads": 56,
-    "panels": 18,
+    "pads": 64,
+    "panels": 24,
     "surfaces": {
       "aileron": 2,
       "flap": 2,
@@ -460,18 +460,18 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "fb7651a7fcde344a",
+    "inputs": "ed6a46c4aef4f83a",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "fc3ed262bc2fa209"
+    "tanks": "79706f2c73e867d4"
   },
   "Lightning-F6": {
     "exterior": 298571,
-    "inside": 176548,
+    "inside": 189396,
     "cockpit": 0,
     "pads": 48,
     "panels": 48,
@@ -484,18 +484,18 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "3ea8c777347753a3",
+    "inputs": "84983bf8d7f980af",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "fae5cb5a1e6ad17a"
+    "tanks": "d7fcc4f4365c9d65"
   },
   "MiG-29A": {
-    "exterior": 308713,
-    "inside": 122625,
+    "exterior": 309145,
+    "inside": 136515,
     "cockpit": 121166,
     "pads": 64,
     "panels": 10,
@@ -520,7 +520,7 @@
         0.130903
       ]
     ],
-    "inputs": "6137c93124758589",
+    "inputs": "70726b33843d17d3",
     "legs": [
       13,
       14,
@@ -530,8 +530,8 @@
     "tanks": "2fec9c85e88635c6"
   },
   "Mirage-2000-5": {
-    "exterior": 315002,
-    "inside": 113125,
+    "exterior": 314992,
+    "inside": 125238,
     "cockpit": 0,
     "pads": 52,
     "panels": 20,
@@ -555,18 +555,18 @@
         0.134631
       ]
     ],
-    "inputs": "255c97b7d494fba9",
+    "inputs": "75a0fa48d4188e59",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "71ae997e6c236723"
+    "tanks": "6a381fe71e5c8e69"
   },
   "Su-15TM": {
     "exterior": 343555,
-    "inside": 134838,
+    "inside": 152810,
     "cockpit": 0,
     "pads": 48,
     "panels": 20,
@@ -579,18 +579,18 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "db8704075a42e7fa",
+    "inputs": "b4131d5954e3a3fc",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "1bcd6ff2fd6813b2"
+    "tanks": "ed079fc1cff6e030"
   },
   "Trident-1E": {
     "exterior": 361553,
-    "inside": 151485,
+    "inside": 167500,
     "cockpit": 0,
     "pads": 40,
     "panels": 42,
@@ -615,18 +615,18 @@
         0.136395
       ]
     ],
-    "inputs": "e67fe32c4cc6ccf3",
+    "inputs": "0cff898ac9c4b397",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "da74306bbd7f78ce"
+    "tanks": "bec5a05b92e25f8c"
   },
   "Tu-154": {
     "exterior": 445193,
-    "inside": 152635,
+    "inside": 172106,
     "cockpit": 0,
     "pads": 44,
     "panels": 34,
@@ -651,13 +651,13 @@
         0.134028
       ]
     ],
-    "inputs": "12aeba50039f7766",
+    "inputs": "8d02384257aab33f",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "813e43b763ba8bad"
+    "tanks": "cccab34f67a02478"
   }
 }
