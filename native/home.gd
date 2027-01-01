@@ -22,6 +22,7 @@ const LABELS=preload("res://designations.gd")
 const RIG=preload("res://rig.gd")
 const FIT=preload("res://loadout.gd")
 const MAPS=preload("res://map_packages.gd")
+const INFO=preload("res://map_info.gd")
 const ZONES=preload("res://ephemeris.gd")
 var runtime:RefCounted
 var manual_item:=0
@@ -92,7 +93,7 @@ var wheel:=0.
 var closing:=false
 
 const SIM_DEFAULTS:={"pilotTolerance":1.,"crewInjury":1,"environmentRate":1.,"assistLevel":2,"initialHealth":1.,
-    "lifeHours":0.,"wearMode":0,"reliability":0}
+    "lifeHours":0.,"wearMode":0,"reliability":0,"flightConvenience":false}
 const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 # Stable stored IDs keep existing controls and recordings intact.
@@ -134,6 +135,13 @@ func _value(key:String,v:Variant)->void:
     preferences[key]=v
     if key=="assistLevel":config.assist=int(v)>0
     settings_changed.emit()
+
+func _toggle(key:String)->void:
+    if key in SIM_DEFAULTS:_value(key,not bool(preferences[key]))
+    else:
+        preferences[key]=not bool(preferences[key])
+        settings_changed.emit()
+    redraw_page()
 
 func _numeric(key:String,x:float,y:float,w:float,minimum:float,maximum:float,suffix:String,scale:=1.)->void:
     var box:=SpinBox.new()
@@ -377,7 +385,7 @@ func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     C.label(page,label_,x,y,edge-x-122.,51,18)
     var enabled:=bool(preferences[key])
     var switch:=C.button(page,"已启用" if enabled else "关闭",edge-118.,y+6,118.,39.,
-        func():preferences[key]=not bool(preferences[key]);settings_changed.emit();redraw_page(),
+        func():_toggle(key),
         "active" if enabled else "default","checkmark" if enabled else "",16)
     switch.tooltip_text=label_
     C.divider(page,x,y+52.,edge-x)
@@ -691,6 +699,7 @@ const SETTING_ITEMS:=[
     ["crew:pilotTolerance","模拟","乘员 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
     ["crew:crewInjury","模拟","乘员 · 乘员伤情","injury immortal invulnerable wound"],
     ["controls:assistLevel","控制","操纵与辅助 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
+    ["controls:flightConvenience","控制","操纵与辅助 · 飞行便利性辅助","起飞 给油 自动松刹车 驻车制动 convenience"],
     ["physics:wearMode","模拟","机体 · 机体初始状态","手动 随机 临近退役 wear"],
     ["physics:initialHealth","模拟","机体 · 初始健康度","健康度 完好"],
     ["physics:reliability","模拟","机体 · 部件可靠性","绝对可靠 真实 高故障率 极不可靠 故障"],
@@ -967,6 +976,8 @@ func _extra_settings(group:String)->void:
             _settings_line("显示操纵轴","axes",266.,true)
             _settings_line("陀螺仪操纵","gyro",319.,true)
             _settings_line("触屏控制面板","touch",372.,true)
+            _settings_line("飞行便利性辅助","flightConvenience",425.,true)
+            C.label(page,"起飞时推油门自动松开驻车制动。下一次飞行生效。",x,478.,w,28.,16,C.MUTED)
         "sound":
             for i in 3:
                 var key:String=["volume","bgm","ui_gain"][i]
@@ -1246,7 +1257,7 @@ func _component_kind(maps:bool)->void:
     preview.emit(model,display)
 
 func _component_tabs(x:float,w:float)->void:
-    var counts:=[catalog.size(),MAPS.installed(REG.ground(bay.data_root)).size()]
+    var counts:=[catalog.size(),MAPS.browse(REG.ground(bay.data_root),bay.data_root).size()]
     var each:=minf(126.,(w-120.)*.5)
     for i in 2:
         var active:=showing_maps==(i==1)
@@ -1268,7 +1279,7 @@ func _map_place(runway:int)->void:
     map_view.recenter()
 
 func _map_choice()->Dictionary:
-    var maps:=MAPS.installed(REG.ground(bay.data_root))
+    var maps:=MAPS.browse(REG.ground(bay.data_root),bay.data_root)
     return maps[clampi(map_index,0,maps.size()-1)] if not maps.is_empty() else {}
 
 # Airport rows start from the flight plan's strip and do not write to it.
@@ -1282,7 +1293,7 @@ func _map_runway(places:Array)->int:
 func _map_parts()->void:
     var x:=side+32.
     var w:=width_-64.
-    var maps:=MAPS.installed(REG.ground(bay.data_root))
+    var maps:=MAPS.browse(REG.ground(bay.data_root),bay.data_root)
     _title("组件",x,88,w)
     _component_tabs(x,w)
     C.label(page,"%02d   /   已装载地图"%maps.size(),x,158,w,30,16,C.MUTED,2)
@@ -1301,56 +1312,30 @@ func _map_parts()->void:
         item.name="Map_"+str(maps[i].id)
         item.alignment=HORIZONTAL_ALIGNMENT_LEFT
         item.tooltip_text=MAPS.extent(maps[i])
+        var version:String=maps[i].get("version","") if maps[i].get("preview_only",false) else REG.entry(REG.LANDSCAPE,maps[i].id).get("version",maps[i].get("version",""))
+        INFO.version(item,version)
         y+=54.
     var map:=_map_choice()
+    var units:=int(preferences.get("units",0))
+    if map.get("preview_only",false):
+        map_view.panel(page,x,y,w,size.y-90.,model,units)
+        return
+    INFO.panel(page,map,x,y,w,model,units)
     var places:=MAPS.airports(map,fields)
-    var strips:=0
-    for row in places:strips+=int(row.runways)
-    C.label(page,MAPS.extent(map),x,y+6.,w,26.,15,C.INK,2).name="MapExtent"
-    var facts:=["%d 个机场"%places.size(),"%d 条跑道"%strips]
-    if int(map.regions)>0:facts.append("%d 个地景分区"%int(map.regions))
-    var summary:=C.label(page,"  /  ".join(facts),x,y+31.,w,26.,15,C.MUTED)
-    summary.name="MapFacts"
-    summary.tooltip_text="另有 %d 处场址仅收录资料，不能起降"%AIRFIELD_GUIDE.references.size()
-    summary.mouse_filter=Control.MOUSE_FILTER_PASS
-    y+=70.
-    _field_title("图内机场",x,y,w)
-    var chosen:=_map_runway(places)
-    var scroll:=ScrollContainer.new()
-    scroll.name="MapPlaces"
-    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(page,scroll,x,y+29.,w,size.y-y-29.-150.)
-    var list:=VBoxContainer.new()
-    list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    list.add_theme_constant_override("separation",2)
-    scroll.add_child(list)
-    var current:Button
-    map_rows.clear()
     for row in places:
-        var f:Dictionary=fields[row.runway]
-        var active:bool=chosen>=0 and fields[chosen].id==row.id
-        var b:=C.button(list,AIRFIELD_GUIDE.field_name(f,true)+"   "+str(row.id),0,0,w,43.,_map_place.bind(int(row.runway)),
-            "selected" if active else "default","",16)
-        b.custom_minimum_size.y=44.
-        b.name="Place_"+str(row.id)
-        b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        b.tooltip_text=AIRFIELD_GUIDE.field_name(f)
-        map_rows[row.id]=b
-        if active:current=b
-        if int(row.runways)>1:
-            var count:=C.label(b,"%d 条跑道"%int(row.runways),0.,0.,110.,43.,14,C.MUTED)
-            count.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-            count.offset_left=-126.
-            count.offset_right=-14.
-            count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    if current!=null:scroll.ensure_control_visible.call_deferred(current)
-    if chosen<0:return
-    var tour:=C.button(page,"巡游地图",x,size.y-136.,w,46.,func():tour_requested.emit(_map_runway(places)),"secondary","map",17)
-    tour.name="MapPartTour"
-    tour.tooltip_text="从选中的机场进入巡游"
+        row.title=AIRFIELD_GUIDE.field_name(fields[row.runway],true)
+        row.tooltip=AIRFIELD_GUIDE.field_name(fields[row.runway])
+    var chosen:=_map_runway(places)
+    var panel:=INFO.airport_list(page,map,places,x,y+INFO.HEIGHT,w,size.y-90.,
+        fields[chosen].id if chosen>=0 else "",_map_place,func():tour_requested.emit(_map_runway(places)),
+        "另有 %d 处场址仅收录资料，不能起降"%AIRFIELD_GUIDE.references.size())
+    map_rows=panel.rows
 
 func _map_hero()->void:
     var map:=_map_choice()
+    if map.get("preview_only",false):
+        map_view=preload("res://survey/view.gd").mount(page,map,Rect2(0.,64.,side,size.y-64.))
+        return
     if map.is_empty() or atlas_image==null:return
     var chosen:=_map_runway(MAPS.airports(map,fields))
     var chart:=preload("res://navmap.gd").new()
@@ -1406,6 +1391,7 @@ func _hangar()->void:
         b.name="Catalogue_"+str(name_)
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
         b.tooltip_text=LABELS.full_name(name_)+"    ·    "+standards.level(name_)+"\n"+standards.detail(name_)
+        INFO.version(b,REG.entry(REG.AIRCRAFT,name_).get("version",""),56. if name_ not in aircraft_options else 0.)
         if not name_ in aircraft_options:
             var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
             badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)

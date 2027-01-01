@@ -147,6 +147,20 @@ class Operations(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(ui_text.main(["check"]), 0)
 
+    def test_switch_words(self):
+        """A switch that is off reads "off" in every language, never "close"."""
+        rows = re.findall(r'^    "([^"]+)":(\[.*\]),$', (ROOT/"native/ui_catalog.gd").read_text("utf8"), re.M)
+        words = {key: ast.literal_eval(value) for key, value in rows}
+        for off, on in [("关闭", "开启"), ("关闭", "已启用"), ("关闭", "已开启")]:
+            self.assertEqual((words[off][0], len(words[off]), len(words[on])), ("Off", 7, 7))
+            for state, other, shut in zip(words[off], words[on], words["关闭图片"]):
+                self.assertNotIn(state, (other, shut))
+        # Buttons that carry the closing cross need the other word.
+        for path in (ROOT/"native").rglob("*.gd"):
+            for line in path.read_text("utf8").splitlines():
+                if "C.button(" in line and '"close"' in line:
+                    self.assertNotIn('"关闭"', line, path.name)
+
 
 if __name__ == "__main__":
     unittest.main()

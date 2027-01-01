@@ -131,8 +131,12 @@ func _draw()->void:
         var ink:=C.RULE.lerp(C.MUTED,.35*warmth) if absent else C.MUTED.lerp(C.INK,.6*warmth).lerp(C.PALE,pick)
         draw_texture_rect(picture,Rect2(room.get_center()-fit*.5,fit),false,ink)
     else:draw_texture_rect(glyph("map" if entry.kind==REG.LANDSCAPE else "plane"),Rect2(columns.thumb+32.,middle-12.,24.,24.),false,C.RULE if absent else C.MUTED)
-    _write(title,columns.name,middle-11.,columns.seat-columns.name-12.,18,C.MUTED if absent else C.INK)
-    _write(note,columns.name,middle+13.,columns.seat-columns.name-12.,15,C.MUTED)
+    _write(title,columns.name,middle-11.,columns.version-columns.name-10.,18,C.MUTED if absent else C.INK)
+    var note_room:float=columns.version-columns.name-10.
+    var note_px:=15
+    while note_px>12 and C.font().get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_px).x>note_room:note_px-=1
+    _write(note,columns.name,middle+13.,note_room,note_px,C.MUTED)
+    _write("v"+str(entry.version),columns.version,middle,columns.seat-columns.version-8.,14,C.MUTED,2)
     if entry.kind==REG.AIRCRAFT:_write(WORDS.say("pilot" if entry.seat=="pilot" else "ai"),columns.seat,middle,columns.size-columns.seat-8.,16,C.MUTED if absent or entry.seat!="pilot" else C.INK)
     _write(String.humanize_size(entry.bytes),columns.size,middle,columns.state-columns.size-28.,16,C.MUTED,2,true)
     if absent or not entry.problem.is_empty():_status(entry.state,1.)

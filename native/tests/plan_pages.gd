@@ -167,22 +167,38 @@ func _stand()->void:
     await probe.grab("stand-cockpit",12)
 
 func _maps()->void:
+    var units:int=app.preferences.units
+    app.preferences.units=1
     app.home._navigate(2)
     app.home._select_model("F-15C")
     app.home._select_view(4)
     app.home._inspection(1)
     await probe.grab("parts-aircraft",8)
     var page=app.home.page
+    for id in app.home.catalog:
+        var row_version:String=app.home.REG.entry(app.home.REG.AIRCRAFT,id).version
+        var version:=page.find_child("Catalogue_"+id,true,false).get_node_or_null("ComponentVersion") as Label
+        if not _ok(version!=null and version.text=="v"+row_version,"aircraft component version "+id):return
     var packages:Array=app.home.MAPS.installed(app.data_root)
     var atlases:=Array(DirAccess.get_files_at(app.data_root+"/terrain")).filter(func(f):return f.ends_with(".acd"))
     if not _ok(packages.size()==atlases.size() and packages.size()==1 and packages[0].id=="strait","installed maps "+str(packages)):return
-    if not _ok(page.get_node("AircraftParts").get_meta("count")==app.home.catalog.size() and page.get_node("MapParts").get_meta("count")==packages.size(),"counts"):return
+    var previews:Array=preload("res://survey/catalog.gd").discover(app.data_root)
+    if not _ok(page.get_node("AircraftParts").get_meta("count")==app.home.catalog.size() and page.get_node("MapParts").get_meta("count")==packages.size()+previews.size(),"counts"):return
     var plan:Dictionary=app.selection.duplicate(true)
     page.get_node("MapParts").pressed.emit()
     await probe.grab("parts-map",24)
     page=app.home.page
     if not _ok(app.home.showing_maps and page.has_node("Map_strait") and page.has_node("MapSheet"),"map page"):return
     if not _ok(not app.bay.awake and app.preview_model.is_empty(),"airframe stage still running"):return
+    var area:String=page.get_node("MapArea").text
+    var strait_version:String=app.home.REG.entry(app.home.REG.LANDSCAPE,"strait").version
+    if not _ok(page.get_node("Map_strait/ComponentVersion").text=="v"+strait_version,"landscape version"):return
+    if not _ok(area.contains(","),"thousands separator"):return
+    var b:Dictionary=packages[0].chart
+    if is_equal_approx(b.west,113.75) and is_equal_approx(b.south,21.) and is_equal_approx(b.north,29.) and is_equal_approx(b.east,125.):
+        if not _ok(absf(app.home.MAPS.area_km2(packages[0])-1005616.994)<.01,"used atlas padding in chart area"):return
+    var climate:String=page.get_node("MapClimate").text
+    if not _ok(area.contains("km²") and not climate.is_empty() and not page.get_node("MapTerrain").text.is_empty(),"flight map geography"):return
     for name in ["Backdrop","ExhibitFuel","SkyTime","ModelMode0","WingOffsets"]:
         if not _ok(page.find_child(name,true,false)==null,"airframe control on the map "+name):return
     for text in app.home.VIEW:
@@ -199,6 +215,37 @@ func _maps()->void:
     var centre:Array=app.home.map_view.location_at(app.home.map_view.size*.5)
     if not _ok(absf(centre[0]-target.lat)<.01 and absf(centre[1]-target.lon)<.01,"chart centre "+str(centre)):return
     if not _ok(absf(app.home.map_view.span-118000.)<1.,"chart scale %.0f"%app.home.map_view.span):return
+    for entry in previews:
+        page.get_node("Map_"+entry.id).pressed.emit()
+        await probe.grab("survey-"+entry.id,6)
+        page=app.home.page
+        if not _ok(page.has_node("SurveyMap") and page.has_node("MapPartTour") and page.has_node("MapPlaces"),"missing shared map controls"):return
+        if entry.id=="caucasus":
+            if not _ok(page.get_node("MapArea").text=="1,642,009 km²" and page.get_node("MapClimate").text!=climate,"stale map profile"):return
+            if not _ok(page.get_node("Map_caucasus/ComponentVersion").text=="v"+entry.version,"survey version"):return
+            if not _ok(page.get_node("MapPlaces").get_child(0).get_child_count()==entry.airports.size(),"reference rows"):return
+            page.find_child("Place_UKOO",true,false).pressed.emit()
+            page.get_node("MapPartTour").pressed.emit()
+            await probe.grab("airport-caucasus",6)
+            if not _ok(app.mode!=app.State.TOUR and app.selection==plan and is_instance_valid(app.home.map_view.orbit),"reference opened a flight scene"):return
+            page.get_node("SurveyMap/BackToChart").pressed.emit()
+            page.get_node("SurveyList").pressed.emit()
+        for site in [entry.sites.front(),entry.sites.back()]:
+            page.find_child("Site_"+site.id,true,false).pressed.emit()
+            await probe.grab("survey-"+site.id,6)
+            if not _ok(is_instance_valid(app.home.map_view.orbit) and app.selection==plan,"survey wrote to flight plan"):return
+        if entry.id=="caucasus":
+            app.preferences.units=2
+            app.home.redraw_page()
+            page=app.home.page
+            await probe.grab("survey-imperial",6)
+            if not _ok(page.get_node("MapArea").text=="633,983 mi²","imperial area"):return
+            app.preferences.units=1
+        page.get_node("Map_strait").pressed.emit()
+        await probe.grab("survey-return",6)
+        page=app.home.page
+        if not _ok(page.has_node("MapSheet") and app.selection==plan,"chart not restored"):return
+        if not _ok(page.get_node("MapArea").text==area and page.get_node("MapClimate").text==climate,"map profile not restored"):return
     page.get_node("AircraftParts").pressed.emit()
     await probe.grab("parts-back",8)
     if not _ok(app.home.model=="F-15C" and app.home.display==4 and app.home.inspection==1 and app.bay.awake and app.bay.rig.mode==1 and app.selection==plan,"airframe selection not restored"):return
@@ -213,6 +260,7 @@ func _maps()->void:
     app.home._navigate(0)
     await probe.get_tree().process_frame
     if not _ok(app.home.section==0 and app.home.model==app.selection.aircraft,"flight plan return"):return
+    app.preferences.units=units
     for tag in ["en","ru"]:
         app.preferences.language=tag
         app._save_settings()
