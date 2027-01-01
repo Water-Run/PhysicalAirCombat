@@ -68,7 +68,12 @@ def navigation():
     if not all(markers.values()):
         raise ValueError("site outside map")
     seas = [[name, *chart_xy(x, y)] for name, x, y in MAP["water_labels"]]
-    return {"coords": [nx, ny], "markers": markers, "seas": seas}
+    # Sample all four inverse-projected edges, not just the enclosing degree box.
+    def perimeter(grid):
+        return np.concatenate([grid[0, :-1], grid[:-1, -1], grid[-1, :0:-1], grid[:0:-1, 0]])
+
+    area, _ = PROJ.crs.get_geod().polygon_area_perimeter(perimeter(lon), perimeter(lat))
+    return {"coords": [nx, ny], "markers": markers, "seas": seas, "area_km2": round(abs(area)/1e6, 2)}
 
 
 def relief(h, water):

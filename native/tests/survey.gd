@@ -17,6 +17,31 @@ func photograph(label:String)->void:
     var image:=root.get_texture().get_image()
     check(image.save_png(folder+"/"+label+".png")==OK,"screenshot "+label)
 
+func _profiles(packages:Array)->void:
+    const INFO=preload("res://map_info.gd")
+    const UI=preload("res://ui_language.gd")
+    var custom:={"id":"example","chart":{"west":179.,"east":-179.,"south":-1.,"north":1.}}
+    check(absf(FLIGHT_MAPS.area_km2(custom)-49233.86)<1.,"dateline span")
+    check(FLIGHT_MAPS.area_km2({})==0.,"missing area")
+    check(INFO.describe(custom,"climate")==INFO.WORDS.pick(INFO.CAPTIONS.unknown),"missing climate")
+    custom.geography={"climate":{"en":"Marine","zh_CN":"海洋性气候"},"terrain":"Coast"}
+    var lang:=UI.language
+    UI.install("en")
+    check(INFO.describe(custom,"climate")=="Marine" and INFO.describe(custom,"terrain")=="Coast","package profile")
+    var maps:=packages+[pack]
+    for tag in ["zh_CN","zh_TW","en","fr","de","ja","ko","ru","es"]:
+        UI.install(tag)
+        for map in maps:
+            var card:=Control.new()
+            var width:=350. if map.get("preview_only",false) else 418.
+            INFO.panel(card,map,0.,0.,width)
+            for id in ["MapArea","MapClimate","MapTerrain","MapExtent"]:
+                var label:=card.get_node(id) as Label
+                var need:=label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x
+                check(need<=label.size.x+1.,tag+" "+map.id+" "+id+" overflow")
+            card.free()
+    UI.install(lang)
+
 func _start()->void:
     var data:=ProjectSettings.globalize_path("res://../data")
     var before:=FLIGHT_MAPS.installed(data).duplicate(true)
@@ -24,10 +49,16 @@ func _start()->void:
     check(CATALOG.describe(data+"/development/missing").is_empty(),"missing map")
     super._start()
     if view==null or not view.loaded:return
+    _profiles(before)
     rendered=DisplayServer.get_name()!="headless"
     if rendered:DirAccess.make_dir_recursive_absolute(folder)
     await process_frame
     var chart:=view.chart
+    var sidebar:=page.get_node("Sidebar")
+    check(sidebar.get_node("MapArea").text.contains("km²"),"area")
+    check(not sidebar.get_node("MapClimate").text.is_empty() and not sidebar.get_node("MapTerrain").text.is_empty(),"geography")
+    check(not FLIGHT_MAPS.extent(pack).contains("开发预览"),"placeholder in extent")
+    check(absf(FLIGHT_MAPS.area_km2(pack)-1642008.43)<1.,"area from projected perimeter")
     check(view.atlas.roads.pages.size()==pack.summary.road_pages,"index length")
     for i in view.atlas.roads.pages.size():
         check(not view.atlas.roads.lines(i).is_empty(),"empty page %d"%i)

@@ -618,7 +618,10 @@ func _details(turned:=false)->void:
     if row.is_empty():return
     preview.show_entry(row)
     var width:=detail.size.x
-    var top:=_preview_height()
+    const INFO=preload("res://map_info.gd")
+    var geography:bool=row.kind==REG.LANDSCAPE and row.state!=REG.State.MISSING and not preview.map_about.is_empty()
+    var top:=_preview_height()-(INFO.HEIGHT if geography else 0.)
+    preview.size.y=top
     var shade:=TextureRect.new()
     shade.texture=preload("res://module_card.gd").gradient(Color(C.BASE,0.),Color(C.BASE,.94))
     shade.stretch_mode=TextureRect.STRETCH_SCALE
@@ -639,6 +642,9 @@ func _details(turned:=false)->void:
     kind.name="Kind"
     C.label(detail,name_,EDGE,top-78.,width-EDGE*2.,60.,px,C.INK,1).name="Title"
     C.divider(detail,0.,top,width,PARTS.hair(self))
+    if geography:
+        INFO.panel(detail,preview.map_about,EDGE,top,width-2.*EDGE)
+        top+=INFO.HEIGHT
     var facts:=[[WORDS.say("state"),ROW.state_text(row)],[WORDS.say("version"),row.version],[WORDS.say("room"),String.humanize_size(row.bytes)]]
     if row.kind==REG.AIRCRAFT:facts.append([WORDS.say("seat"),WORDS.say("seat_pilot" if row.seat=="pilot" else "ai")])
     elif row.state!=REG.State.MISSING:facts.append([WORDS.say("airfields"),str(preview.map_fields.size())])

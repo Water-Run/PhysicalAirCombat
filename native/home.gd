@@ -1309,14 +1309,16 @@ func _map_parts()->void:
     var places:=MAPS.airports(map,fields)
     var strips:=0
     for row in places:strips+=int(row.runways)
-    C.label(page,MAPS.extent(map),x,y+6.,w,26.,15,C.INK,2).name="MapExtent"
+    const INFO=preload("res://map_info.gd")
+    INFO.panel(page,map,x,y,w)
+    y+=INFO.HEIGHT
     var facts:=["%d 个机场"%places.size(),"%d 条跑道"%strips]
     if int(map.regions)>0:facts.append("%d 个地景分区"%int(map.regions))
-    var summary:=C.label(page,"  /  ".join(facts),x,y+31.,w,26.,15,C.MUTED)
+    var summary:=C.label(page,"  /  ".join(facts),x,y,w,26.,15,C.MUTED)
     summary.name="MapFacts"
     summary.tooltip_text="另有 %d 处场址仅收录资料，不能起降"%AIRFIELD_GUIDE.references.size()
     summary.mouse_filter=Control.MOUSE_FILTER_PASS
-    y+=70.
+    y+=36.
     _field_title("图内机场",x,y,w)
     var chosen:=_map_runway(places)
     var scroll:=ScrollContainer.new()

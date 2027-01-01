@@ -58,6 +58,9 @@ class Survey(unittest.TestCase):
         self.assertEqual((f["west"], f["south"], f["east"], f["north"]),
                          (-560000, -600000, 1130000, 380000))
         info = read(REGION/"summary.json")
+        # Ground area from a densely sampled WGS84 perimeter, distinct from
+        # the product of projected spans and the much larger source envelope.
+        self.assertAlmostEqual(info["area_km2"], 1642008.43, delta=1.)
         nx, ny = info["coords"]
         coords = np.fromfile(REGION/"coordinates.bin", "<f4").reshape(ny, nx, 2)
         np.testing.assert_allclose(coords[[0, 0, -1, -1], [0, -1, 0, -1]],

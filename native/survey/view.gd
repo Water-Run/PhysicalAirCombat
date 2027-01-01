@@ -72,18 +72,18 @@ func _layout()->void:
 
 func panel(parent:Control,x:float,y:float,width:float,bottom:float)->void:
     if not loaded:return
-    var span:=atlas.bounds.size/1000
+    const INFO=preload("res://map_info.gd")
+    INFO.panel(parent,map,x,y,width)
+    y+=INFO.HEIGHT
     var km:=0.
     for v in map.summary.km:km+=float(v)
-    var note:="%.0f × %.0f 公里     /     开发预览"%[span.x,span.y]
-    C.label(parent,note,x,y+4,width,28,15,C.PALE,1).name="MapExtent"
-    var facts:="道路约 %.1f 万公里    /    %d 处地标    /    暂未开放飞行"%[km/10000.,map.sites.size()]
-    C.label(parent,facts,x,y+33,width,28,15,C.MUTED).name="MapFacts"
-    C.label(parent,"三维地标",x,y+69,width,30,16,C.INK,1)
+    var facts:="道路约 %.1f 万公里    /    %d 处地标"%[km/10000.,map.sites.size()]
+    C.label(parent,facts,x,y,width,26,15,C.MUTED).name="MapFacts"
+    C.label(parent,"三维地标",x,y+36,width,30,16,C.INK,1)
     scroll=ScrollContainer.new()
     scroll.name="SurveyPlaces"
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(parent,scroll,x,y+101,width,maxf(24.,bottom-y-101))
+    C.place(parent,scroll,x,y+68,width,maxf(24.,bottom-y-68))
     var list:=VBoxContainer.new()
     list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     list.add_theme_constant_override("separation",2)
