@@ -1,0 +1,66 @@
+{
+  "F-20": {
+    "center": [
+      0.223,
+      0.15,
+      -6.015
+    ],
+    "support": "Nose",
+    "fairing": "paired",
+    "width": 0.061,
+    "run": 0.414,
+    "bore": 20
+  },
+  "MiG-29A": {
+    "center": [
+      -0.855,
+      0.274,
+      -4.686
+    ],
+    "support": "RootL",
+    "fairing": "louvres",
+    "width": 0.094,
+    "run": 0.685,
+    "bore": 30
+  },
+  "F-15C": {
+    "center": [
+      1.62,
+      0.602,
+      -3.827
+    ],
+    "support": "RootR",
+    "fairing": "shoulder",
+    "width": 0.091,
+    "run": 0.462,
+    "bore": 20
+  },
+  "F-CK-1A": {
+    "center": [
+      -0.81,
+      0.2795,
+      -3.067
+    ],
+    "support": "Nose",
+    "fairing": "existing",
+    "bore": 20
+  },
+  "J-10A": {
+    "center": [
+      -0.462,
+      -0.81,
+      -3.746
+    ],
+    "support": "Nose",
+    "fairing": "ventral",
+    "width": 0.115,
+    "run": 0.495,
+    "bore": 23,
+    "halfSpacing": [
+      0.034,
+      -0.006,
+      0.002
+    ],
+    "label": "23-3 型 · GSh-23 系"
+  }
+}

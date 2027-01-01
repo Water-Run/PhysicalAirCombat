@@ -431,7 +431,7 @@ std::string_view Avionics::inhibit(bool powered,bool on_ground,bool gun_trigger)
         bool online=false;
         for(const auto& feed:feeds)if(feed.type && feed.connected && feed.rounds>0){
             online=true;
-            if(feed.level()<=.95)return {};
+            if(feed.active_heat()<.95*GunFeed::scale_j)return {};
         }
         if(!online)return "feed";
         return "heat";
@@ -745,7 +745,7 @@ namespace {
 Vec gun_location(const AircraftSlot& a,const GunFeed& feed){
     // The nozzle, the outgoing mass and the reaction share the same
     // point on the moving support, including a bent wing root.
-    return a.structure.material_point(feed.support,feed.muzzle);
+    return a.structure.material_point(feed.support,feed.lip());
 }
 }
 void World::fire(AircraftSlot& a){
@@ -760,7 +760,8 @@ void World::fire(AircraftSlot& a){
             auto& feed=v.feeds[next];
             const auto& gun=gun_type(feed.type);
             const auto muzzle=gun_location(a,feed);
-            const auto back=a.structure.material_point(feed.support,feed.muzzle+Vec{0.,0.,.1});
+            const int fired_from=feed.barrel;
+            const auto back=a.structure.material_point(feed.support,feed.lip()+Vec{0.,0.,.1});
             const auto out=(muzzle-back).normalized()*gun.speed_mps;
             if(out.squared()<1.){feed.connected=false;continue;}
             // Full magazines are included in the starting airframe mass.
@@ -775,6 +776,7 @@ void World::fire(AircraftSlot& a){
             auto& projectile=objects.back();
             projectile.gun=feed.type;
             projectile.ammunition=gun.kind;
+            projectile.feed=next;projectile.barrel=fired_from;
             projectile.born_fraction=birth;
             transfer_round(a,muzzle,gun.projectile_kg,out,true);
             feed.discharge(fixed_dt,release);
@@ -785,6 +787,7 @@ void World::fire(AircraftSlot& a){
             history.back().gun=feed.type;
             history.back().ammunition=gun.kind;
             history.back().feed=next;history.back().article_serial=projectile.serial;
+            history.back().barrel=fired_from;
         }
         advance_feeds(v.feeds,fixed_dt);
         return;
@@ -1062,7 +1065,10 @@ void World::update_objects(){
             }
             auto& event=history.back();
             event.gun=shot.gun;
-            if(shot.type==Weapon::gun)event.ammunition=shot.round_kind();
+            if(shot.type==Weapon::gun){
+                event.ammunition=shot.round_kind();
+                event.feed=shot.feed;event.barrel=shot.barrel;
+            }
             event.kinetic_j=reaction.kinetic_j;
             event.remaining_j=path.remaining_j;
             event.burst_work_j=blast.work;

@@ -82,21 +82,32 @@ struct GunType {
     int bore_mm,rpm;
     double projectile_kg,speed_mps;
     RoundKind kind=RoundKind::solid;
+    int barrels=1;
     RoundKind resolve(RoundKind requested)const{
         return requested==RoundKind::standard?kind:requested;
     }
 };
+const GunType& gun_type(int);
 struct GunFeed {
     int type=0,rounds=0;
     double cycling_s=0.;
     Vec muzzle{};
     int support=Keel;
+    Vec half_spacing{};
+    std::string_view installed_name{};
     bool connected=true;
+    // One magazine clock for the entire mechanism. Rotating groups
+    // index a new tube at the same aperture. A fixed pair alternates.
+    int barrel=0;
+    std::array<double,7> retained{};
+    Vec lip()const{return muzzle+half_spacing*(barrel==0?-1.:1.);}
+    std::string_view label()const{return installed_name.empty()?gun_type(type).label:installed_name;}
     // Retained heat over the local cooling bath. The old generic feed
     // provides the simulation scale; no gun temperature is inferred.
     double heat_j=0.,input_j=0.,released_j=0.,cooling_rate=0.;
     static constexpr double scale_j=.5*.102*641.*641.*.06/.012;
-    double level()const{return heat_j/scale_j;}
+    double active_heat()const{return gun_type(type).barrels==1?heat_j:retained[barrel];}
+    double level()const;
     void cool(double density,double speed,double dt);
     double ready_time(double dt)const;
     void cycle(double offset_to_end);
@@ -110,7 +121,6 @@ struct GunMount {
     std::array<GunFeed,4> feeds;
 };
 int gun_type_count();
-const GunType& gun_type(int);
 const GunMount& gun_mount(std::string_view);
 constexpr Weapon default_trial(PayloadKind kind){
     return kind==PayloadKind::rod ? Weapon::r27 : Weapon::aim9b;
@@ -315,6 +325,7 @@ struct FlightEvent {
     int gun=0;
     RoundKind ammunition=RoundKind::standard;
     int article_serial=0,other_serial=0,store_plate=0,feed=-1;
+    int barrel=-1;
     Weapon struck=Weapon::none;
     std::shared_ptr<const RoundContact> metal{};
     double burst_work_j=0.;
@@ -742,6 +753,7 @@ struct Effector {
     double drag_j=0.,wind_j=0.,path_m=0.;
     RoundKind ammunition=RoundKind::standard;
     double shell_work_j=0.;
+    int feed=-1,barrel=-1;
     RoundKind round_kind()const{return gun_type(gun).resolve(ammunition);}
     Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
     bool offline()const{return fault==1 || damage.disconnected();}

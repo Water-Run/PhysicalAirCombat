@@ -742,12 +742,19 @@ json instruments(const AircraftSlot& a) {
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
-    for(const auto& feed:v.feeds)if(feed.type)
+    for(const auto& feed:v.feeds)if(feed.type){
         state["combat"]["feeds"].push_back({{"gun",feed.type},{"rounds",feed.rounds},
             {"boreMm",gun_type(feed.type).bore_mm},{"connected",feed.connected},
             {"roundKind",int(gun_type(feed.type).kind)},
             {"heat",rounded(feed.level(),1.e6)},{"heatJ",rounded(feed.heat_j,100.)},
             {"coolingW",rounded(feed.heat_j*feed.cooling_rate,10.)}});
+        const auto barrels=gun_type(feed.type).barrels;
+        if(barrels>1){
+            auto& row=state["combat"]["feeds"].back();
+            row["nextBarrel"]=feed.barrel;
+            for(int k=0;k<barrels;++k)row["barrelJ"].push_back(rounded(feed.retained[k],100.));
+        }
+    }
     auto instrument=[&](int n){
         return n>=0 && n<max_stations && v.mounts[n].selectable() &&
                receiver(v.mounts[n].store)!=Receiver::none;
@@ -1058,6 +1065,7 @@ json event_json(const FlightEvent& e,double dt,const World& world){
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.article_serial>0)result["articleId"]=e.article_serial;
     if(e.feed>=0)result["feed"]=e.feed;
+    if(e.barrel>=0)result["barrel"]=e.barrel;
     if(e.metal){
         const auto& contact=*e.metal;
         result["airLossJ"]=rounded(contact.air_j,100.);
@@ -1119,7 +1127,12 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["gun"]=e.gun;
         const auto& weapon=gun_type(e.gun);
         result["roundKind"]=int(weapon.resolve(e.ammunition));
-        if(e.gun>0 && (e.metal || e.name=="gun"))result["gunName"]=weapon.label;
+        if(e.gun>0 && (e.metal || e.name=="gun")){
+            const auto& spec=world.slots.at(e.actor)->spec;
+            const auto& feeds=gun_mount(spec.id).feeds;
+            result["gunName"]=e.feed>=0 && e.feed<int(feeds.size()) && feeds[e.feed].type==e.gun?
+                feeds[e.feed].label():weapon.label;
+        }
     }
     if(!e.cause.empty()){result["operation"]=e.operation;result["cause"]=e.cause;}
     if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
@@ -1437,6 +1450,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
             objects.back()["roundKind"]=int(o.round_kind());
+            if(o.barrel>=0){
+                objects.back()["barrel"]=o.barrel;
+                objects.back()["feed"]=o.feed;
+            }
             if(o.shell_work_j>0.)objects.back()["shellJ"]=rounded(o.shell_work_j,100.);
             objects.back()["airDrag"]=!o.test_body || w.mission.test.gun_air;
             objects.back()["airLossJ"]=rounded(o.drag_j,100.);
@@ -2022,9 +2039,9 @@ struct Session {
             }
             auto feeds=json::array();
             for(const auto& feed:v.feeds)if(feed.type)
-                feeds.push_back({{"gun",feed.type},{"name",gun_type(feed.type).label},{"rounds",feed.rounds},
-                    {"roundKind",int(gun_type(feed.type).kind)},
-                                 {"muzzle",vector(feed.muzzle)},{"support",feed.support}});
+                feeds.push_back({{"gun",feed.type},{"name",feed.label()},{"rounds",feed.rounds},
+                                 {"roundKind",int(gun_type(feed.type).kind)},{"barrels",gun_type(feed.type).barrels},
+                                 {"muzzle",vector(feed.muzzle)},{"halfSpacing",vector(feed.half_spacing)},{"support",feed.support}});
             return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
                     {"guns",std::move(feeds)},
                     {"dryWeights",dry},{"capacity",capacity},{"externalFuel",m.external_fuel},
@@ -2081,7 +2098,7 @@ struct Session {
             for(int id=0;id<gun_type_count();++id){
                 const auto& gun=gun_type(id);
                 guns.push_back({{"id",id},{"name",gun.label},{"boreMm",gun.bore_mm},
-                    {"rpm",gun.rpm},{"massKg",gun.projectile_kg},{"speedMps",gun.speed_mps},{"roundKind",int(gun.kind)}});
+                    {"rpm",gun.rpm},{"massKg",gun.projectile_kg},{"speedMps",gun.speed_mps},{"roundKind",int(gun.kind)},{"barrels",gun.barrels}});
             }
             return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)},
                     {"guns",std::move(guns)},

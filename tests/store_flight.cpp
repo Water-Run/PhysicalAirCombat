@@ -467,10 +467,56 @@ void independent_feeds(const std::string& root){
     std::cout<<"Port, starboard and ventral origins, isolated cooling and single-side failure passed\n";
 }
 
+void barrel_cycles(){
+    const auto& pair=gun_mount("J-10A").feeds[0];
+    const auto& rotor=gun_mount("F-15C").feeds[0];
+    check(pair.type==16 && gun_type(pair.type).barrels==2 && pair.support==Nose,"twin mounting");
+    check(gun_type(rotor.type).barrels==6 && rotor.support==RootR,"rotary mounting");
+    check(gun_mount("MiG-29A").feeds[0].support==RootL,"left extension");
+    check(gun_mount("F-CK-1A").feeds[0].support==Nose,"forward service shroud");
+    for(const auto& original:{pair,rotor}){
+        const auto& spec=gun_type(original.type);
+        double previous=-1.;
+        for(int hz:{30,120,540,720}){
+            const auto dt=1./hz;
+            std::array<GunFeed,4> bank{original};
+            auto& feed=bank[0];
+            int count=0;
+            for(int i=0;i<hz;++i){
+                feed.cool(1.2,160.,dt);
+                for(;;){
+                    auto [id,at]=next_feed(bank,dt);
+                    if(id<0)break;
+                    check(id==0 && feed.barrel==count%spec.barrels,"barrel order");
+                    const auto delta=feed.lip()-original.muzzle;
+                    if(spec.barrels==2){
+                        check(delta.x*(count%2?1.:-1.)>0.,"fixed pair used the same lip");
+                        near(delta.length(),original.half_spacing.length(),1.e-10,"lip spacing");
+                    }else near(delta.length(),0.,0.,"rotary group moved its firing aperture");
+                    const auto old=feed.retained;
+                    feed.discharge(dt,at);
+                    for(int k=0;k<spec.barrels;++k)
+                        check((feed.retained[k]>old[k])==(k==count%spec.barrels),"shared barrel heat");
+                    ++count;
+                }
+                advance_feeds(bank,dt);
+            }
+            check(count==spec.rpm/60 && count==original.rounds-feed.rounds,"barrel count multiplied feed rate");
+            near(std::accumulate(feed.retained.begin(),feed.retained.end(),0.),feed.heat_j,1.e-6,"unassigned heat");
+            near(feed.released_j+feed.heat_j,feed.input_j,1.e-6,"cooling balance");
+            if(previous>=0.)near(feed.heat_j,previous,1.e-5,"barrel heat depends on rate");
+            previous=feed.heat_j;
+            feed.retained[feed.barrel]=1.1*GunFeed::scale_j;
+            check(next_feed(bank,dt).slot<0,"skipped hot tube in coupled feed");
+        }
+    }
+    std::cout<<"Twin and rotary groups, per-tube heat, common feed and four clocks passed\n";
+}
+
 void firing(const std::string& root){
     Terrain terrain(root+"/data/terrain/strait.acd");
     for(int rate:{30,120,540}){
-        for(const auto& name:{"F-15C","F-20","J-12","J-7G","MiG-29A"}){
+        for(const auto& name:{"F-15C","F-20","J-12","J-7G","MiG-29A","J-10A","F-CK-1A"}){
             Mission m;
             m.aircraft=name;m.scenario=Scenario::free;m.loadout=3;
             m.physics_hz=rate;m.weather=Weather::clear;
@@ -503,8 +549,11 @@ void firing(const std::string& root){
             const int events=int(std::count_if(w.history.begin(),w.history.end(),[](const auto& e){return e.name=="gun";}));
             check(events==expended,"release event count differs from physical projectiles");
             double outgoing=0.;
+            std::array<int,4> phase{};
             for(const auto& shot:w.objects){
                 check(shot.type==Weapon::gun && shot.gun>0,"anonymous live projectile");
+                check(shot.feed>=0 && shot.feed<int(phase.size()) &&
+                      shot.barrel==phase[shot.feed]++%gun_type(shot.gun).barrels,"wrong release port");
                 near(shot.mass_kg(),gun_type(shot.gun).projectile_kg,0.,"incorrect in-flight projectile mass");
                 outgoing+=shot.mass_kg();
             }
@@ -1020,6 +1069,7 @@ int main(int argc,char** argv)try{
     receiver_continuity(argc>1?argv[1]:".");
     ballistics();
     independent_feeds(argc>1?argv[1]:".");
+    barrel_cycles();
     firing(argc>1?argv[1]:".");
     separation(argc>1?argv[1]:".");
     selection(argc>1?argv[1]:".");

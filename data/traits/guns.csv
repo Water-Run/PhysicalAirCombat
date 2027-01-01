@@ -1,6 +1,6 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
 F-20,gun,rounds,560,发,published,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,src/stores.cpp#Avionics::gun_capacity,每门 280 发
-F-20,gun,muzzle,"[0.193, 0.099, -5.6113]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+F-20,gun,muzzle,"[0.223, 0.15, -6.015]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,左右各一门，横坐标取绝对值
 F-20,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
 F-20,gun,muzzle_speed,641,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 F-20,gun,model,M39A3 20 mm,,published,https://en.wikipedia.org/wiki/Northrop_F-20_Tigershark,,
@@ -12,7 +12,7 @@ F-5E,gun,muzzle_speed,641,m/s,shared,游戏拟合，按炮型而非目标机型�
 F-5E,gun,model,M39A2 20 mm,,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 272、275 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,两门合计 560 发
 F-5E,gun,count,2,门,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 272、275 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,,
 MiG-29A,gun,rounds,150,发,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,src/stores.cpp#Avionics::gun_capacity,
-MiG-29A,gun,muzzle,"[0.193, 0.099, -6.8587]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+MiG-29A,gun,muzzle,"[-0.855, 0.274, -4.686]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,右、上、后，按炮口外缘拟合
 MiG-29A,gun,rate,1500,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
 MiG-29A,gun,muzzle_speed,600,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 MiG-29A,gun,model,GSh-301 30 mm,,published,DCS MiG-29A 手册第 86 页，https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf,,左翼根边条
@@ -37,7 +37,7 @@ F-105D,gun,model,M61A1 20 mm,,published,https://en.wikipedia.org/wiki/Republic_F
 F-105D,gun,count,1,门,published,https://en.wikipedia.org/wiki/Republic_F-105_Thunderchief,,
 F-111F,gun,rounds,0,发,fitted,https://en.wikipedia.org/wiki/General_Dynamics_F-111_Aardvark,src/stores.cpp#Avionics::gun_capacity,弹舱内可换装 M61A1，很少使用，按不装处理
 F-15C,gun,rounds,940,发,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,src/stores.cpp#Avionics::gun_capacity,
-F-15C,gun,muzzle,"[0.193, 0.099, -7.6982]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+F-15C,gun,muzzle,"[1.62, 0.602, -3.827]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,右、上、后，按炮口外缘拟合
 F-15C,gun,rate,6000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
 F-15C,gun,muzzle_speed,740,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 F-15C,gun,model,M61A1 20 mm,,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,右翼根，进气口后方，见 https://www.gd-ots.com/wp-content/uploads/2017/11/F-15E.pdf 。射速可选 4000
@@ -140,7 +140,7 @@ Mirage-2000C,gun,muzzle_speed,600,m/s,shared,游戏拟合，按炮型而非目�
 Mirage-2000C,gun,model,DEFA 554 30 mm,,published,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,,
 Mirage-2000C,gun,count,2,门,published,https://en.wikipedia.org/wiki/Dassault_Mirage_2000,,
 F-CK-1A,gun,rounds,515,发,fitted,https://www.airvectors.net/avf16_4.html,src/stores.cpp#Avionics::gun_capacity,只读到检索摘要，备弹待核
-F-CK-1A,gun,muzzle,"[0.193, 0.099, -5.6272]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+F-CK-1A,gun,muzzle,"[-0.81, 0.2795, -3.067]",m,fitted,tools/modeler/chingkuo.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,右、上、后，按炮口外缘拟合
 F-CK-1A,gun,rate,6000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
 F-CK-1A,gun,muzzle_speed,740,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 F-CK-1A,gun,model,M61A1 20 mm,,published,https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo,,
@@ -163,11 +163,11 @@ J-8II-PC,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stor
 J-8II-PC,gun,muzzle_speed,565,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 J-8II-PC,gun,model,23-III 型 23 mm,,published,https://en.wikipedia.org/wiki/Shenyang_J-8,,
 J-8II-PC,gun,count,1,门,published,https://en.wikipedia.org/wiki/Shenyang_J-8,,
-J-10A,gun,rounds,200,发,fitted,https://en.wikipedia.org/wiki/Chengdu_J-10,src/stores.cpp#Avionics::gun_capacity,该页没有写备弹。借米格-21bis 同类炮的 200 发。外形注释写 30-1 型 30 mm，待查
-J-10A,gun,muzzle,"[0.193, 0.099, -6.5063]",m,shared,机体局部发射点拟合，表中为首门绝对横距，双门左右分置,src/stores.cpp#gun_location,右、上、后，相对重心
+J-10A,gun,rounds,200,发,fitted,https://en.wikipedia.org/wiki/Chengdu_J-10,src/stores.cpp#Avionics::gun_capacity,该页没有写备弹。借米格-21bis 同类炮的 200 发。实际备弹量及弹带组成待核
+J-10A,gun,muzzle,"[-0.462, -0.81, -3.746]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,歼-10A 进气道左下双管中心，半间距另列
 J-10A,gun,rate,3000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
-J-10A,gun,muzzle_speed,715,m/s,published,https://en.wikipedia.org/wiki/Gryazev-Shipunov_GSh-23,src/store_flight.cpp#gun_type,取炮型公开标称值。具体批次及弹种未核
-J-10A,gun,model,GSh-23 23 mm,,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
+J-10A,gun,muzzle_speed,715,m/s,fitted,https://en.wikipedia.org/wiki/Gryazev-Shipunov_GSh-23,src/store_flight.cpp#gun_type,按同族 GSh-23 标称值拟合。具体批次及弹种未核
+J-10A,gun,model,GSh-23 23 mm,,fitted,https://www.armyrecognition.com/military-products/air/fighter/chengdu-j-10,src/aircraft/guns.inc,23-3 型按 GSh-23 系模拟。英文资料亦用 GSh-23 总称
 J-10A,gun,count,1,门,published,https://en.wikipedia.org/wiki/Chengdu_J-10,,
 J-12,gun,rounds,200,发,published,https://zh.wikipedia.org/wiki/歼-12,src/stores.cpp#Avionics::gun_capacity,30 mm 炮 80 发，23 mm 炮 120 发，分别计数
 J-12,gun,muzzle,"[0.546, -0.2045, -2.711]",m,fitted,tools/modeler/nanchang.ts 两侧翼根炮口前缘,src/stores.cpp#gun_location,横坐标取绝对值。左右口径按 https://tvd.im/aviation/1519-nanchang-j-12-jianjiji-12.html 暂列

@@ -216,7 +216,10 @@ void World::store_crossings(std::vector<std::vector<SkinCell>>& posed){
         auto& event=history.back();
         event.article_serial=b.serial;event.other_serial=a.serial;event.struck=b.type;
         event.store_plate=impact.plate;event.gun=a.gun;
-        if(gun)event.ammunition=a.round_kind();
+        if(gun){
+            event.ammunition=a.round_kind();
+            event.feed=a.feed;event.barrel=a.barrel;
+        }
         event.kinetic_j=impact.incident_j;event.remaining_j=impact.residual_j;
         event.effect_axis=impact.impulse.normalized();event.deposited=impact.work_j;
         if(gun){

@@ -14,25 +14,34 @@ const GunType& gun_type(int id){
     if(id<0 || id>=gun_type_count())throw std::invalid_argument("Unknown trial gun");
     return gun_models[id];
 }
+double GunFeed::level()const{
+    const auto n=gun_type(type).barrels;
+    return (n==1?heat_j:*std::max_element(retained.begin(),retained.begin()+n))/scale_j;
+}
+
 void GunFeed::cool(double density,double speed,double dt){
     // Shared game heat-transfer fit. Only the excess above the ambient
     // bath is tracked; the feed cools after release of the trigger or bus.
     cooling_rate=.025+.12*std::sqrt(std::max(0.,density*speed)/(1.225*160.));
     if(heat_j<=0. || dt<=0.)return;
-    const double lost=heat_j*(-std::expm1(-cooling_rate*dt));
+    const auto fraction=-std::expm1(-cooling_rate*dt);
+    const double lost=heat_j*fraction;
     heat_j-=lost;released_j+=lost;
+    for(int i=0;i<gun_type(type).barrels;++i)retained[i]*=1.-fraction;
 }
 
 double GunFeed::ready_time(double dt)const{
     if(!connected || !rounds || !type)return dt;
-    if(!heat_j || cooling_rate<=0.)return cycling_s;
-    // heat_j has already advanced to the end of this interval. Determine
+    const auto active=active_heat();
+    if(!active)return cycling_s;
+    // Cooling has already advanced to the end of this interval. Determine
     // when a hot feed first falls back below the common exercise limit.
     const double limit=.95*scale_j;
-    if(heat_j>=limit)return dt;
+    if(active>=limit)return dt;
+    if(cooling_rate<=0.)return cycling_s;
     // 1-x is a conservative lower bound on exp(-x).
-    if(heat_j<=limit*(1.-cooling_rate*dt))return cycling_s;
-    return std::max(cycling_s,dt+std::log(heat_j/limit)/cooling_rate);
+    if(active<=limit*(1.-cooling_rate*dt))return cycling_s;
+    return std::max(cycling_s,dt+std::log(active/limit)/cooling_rate);
 }
 
 void GunFeed::cycle(double offset_to_end){
@@ -40,12 +49,15 @@ void GunFeed::cycle(double offset_to_end){
     const double supplied=.06*.5*cartridge.projectile_kg*cartridge.speed_mps*cartridge.speed_mps;
     const double left=supplied*std::exp(-cooling_rate*offset_to_end);
     input_j+=supplied;released_j+=supplied-left;heat_j+=left;
+    retained[barrel]+=left;
 }
 
 void GunFeed::discharge(double dt,double at){
     --rounds;
     cycle(dt-at);
-    cycling_s=at+60./gun_type(type).rpm;
+    const auto& gun=gun_type(type);
+    barrel=(barrel+1)%gun.barrels;
+    cycling_s=at+60./gun.rpm;
 }
 
 FeedEvent next_feed(const std::array<GunFeed,4>& feeds,double dt){

@@ -540,6 +540,30 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
+    def test_barrel_history(self):
+        for model,count,support in (("F-15C",6,4),("J-10A",2,1),("F-CK-1A",6,1)):
+            cfg=dict(aircraft=model,scenario=0,loadout=3,physicsHz=120,weather=0)
+            f=self.sim.request("loadout",config=cfg)["guns"][0]
+            self.assertEqual((f["barrels"],f["support"]),(count,support))
+            if model=="J-10A":
+                self.assertIn("GSh-23",f["name"])
+                self.assertLess(f["muzzle"][0],0.)
+                self.assertLess(f["muzzle"][1],0.)
+                self.assertGreater(f["halfSpacing"][0],0.)
+            else:
+                self.assertEqual(f["halfSpacing"],[0.,0.,0.])
+            self.sim.start(**cfg)
+            frame=self.sim.frame(29,axes={"cannon":True},buttons=[["arm",1]])
+            shots=[ev for ev in frame["events"] if ev["key"]=="gun"]
+            self.assertGreater(len(shots),count)
+            self.assertEqual([e["barrel"] for e in shots],[i%count for i in range(len(shots))])
+            self.assertTrue(all(e["gunName"]==f["name"] for e in shots))
+            self.assertEqual([o["barrel"] for o in frame["objects"]],[e["barrel"] for e in shots])
+            meter=frame["state"]["combat"]["feeds"][0]
+            self.assertEqual(meter["nextBarrel"],len(shots)%count)
+            self.assertAlmostEqual(meter["heatJ"],sum(meter["barrelJ"]),delta=.04)
+            self.assertTrue(all(value>0. for value in meter["barrelJ"]))
+
     def test_feed_meters(self):
         for aircraft,capacity in (("J-7G",[60]),("J-12",[80,120]),("F-15C",[940])):
             cfg=dict(aircraft=aircraft,scenario=0,loadout=3,physicsHz=120,weather=0)
