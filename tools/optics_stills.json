@@ -1,0 +1,24 @@
+{
+  "moon": {
+    "start": {
+      "aircraft": "F-20", "scenario": 0, "loadout": 3, "runway": 0,
+      "weather": 1, "weatherSeed": 3, "day": 20813, "hour": 21.3,
+      "airStart": {"latitude": 26.07, "longitude": 119.31, "height": 720, "heading": 77, "speed": 163}
+    },
+    "ticks": [0],
+    "cameras": [
+      [-6.8, 2.8, 20, 0, 1.6, 0, 44],
+      [6.2, -1.2, 19, 0, 2.2, 0, 34],
+      [15, 3, -10, 0, 0, 0, 35]
+    ]
+  },
+  "rain": {
+    "start": {
+      "aircraft": "F-20", "scenario": 0, "loadout": 3, "runway": 0,
+      "weather": 4, "weatherSeed": 3, "day": 20813, "hour": 14.5,
+      "airStart": {"latitude": 26.07, "longitude": 119.31, "height": 480, "heading": 43, "speed": 163}
+    },
+    "ticks": [0],
+    "cameras": [[7.4, 4.2, -11, 0, 0, -1, 35], [-4.2, -1.6, 17, 0, 1.4, 0, 48]]
+  }
+}
