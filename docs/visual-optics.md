@@ -38,7 +38,7 @@ python tools/remote.py godot --get build/captures/optics/rain -- -s res://tests/
 
 ## 画面从哪里来
 
-- 日月方位、月距、照亮比例和朝向由 `ephemeris.gd` 提供。直射光按 [Kasten–Young 相对气团质量](https://pvlib-python.readthedocs.io/en/stable/_modules/pvlib/atmosphere.html)与指数大气衰减。用几何高度角近似视高度角，分子和气溶胶的尺度高度及三通道系数为拟合值。太阳接近地平线时，蓝光先减弱。主平行光共用一张阴影图，日月换向时直射能量降至零。地平线折射和两个天体的同时投影尚未计算。
+- 日月方位、月距、照亮比例和朝向由 `ephemeris.gd` 提供。直射光按指数大气衰减，分子和气溶胶各用自己的相对气团质量，公式沿用 [Kasten–Young](https://pvlib-python.readthedocs.io/en/stable/_modules/pvlib/atmosphere.html) 的形式。用几何高度角近似视高度角，两层的尺度高度及三通道系数为拟合值。太阳接近地平线时，蓝光先减弱。日轮落下时直射按露出的面积减少，与散射的比例见[低太阳的直射与散射](terrain.md#低太阳的直射与散射)。主平行光共用一张阴影图，日月换向时直射能量降至零。地平线折射和两个天体的同时投影尚未计算。
 - 天空保留原月面数据与实际角直径。月光沿视线的散射取决于气溶胶柱厚、月相与夹角。天空辐照缓存含宽角散射，月盘只在可见天空里绘制。月光在云内沿月向积分。低云底部和雨雾还收到当地城市的上行光，强度由建筑覆盖、时刻和高度估计，未逐盏追迹。
 - 高画质和精细体积云档沿观察射线积分。每个样点向光源投影，读取与体积云相同的风移天气网格和三维噪声，按光学厚度指数衰减。用 [Henyey–Greenstein 相函数](https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions)近似前向散射，光束随云隙移动。光源侧只取代表高度，视线侧取 6 或 10 段，云体遮挡使用加权散射距离。未沿太阳方向逐段求解地形遮挡，急转、复杂多层云和低太阳角仍需查重影与漏光。
 - 主虹按[水滴折射和一次内反射](https://www.eoas.ubc.ca/books/Practical_Meteorology/prmet102/Ch22-Optics-v102.pdf)的反太阳角分色。按[水的可见光色散](https://bingweb.binghamton.edu/~suzuki/SeniorLab_pdf/14_Physics_on_rainbow.pdf#page=8)取三档代表折射率 1.331、1.336、1.343。由偏向角的驻点求入射角，再用斯涅尔定律求出三色虹半径。只在可能出现主虹的角区取 12 段，按云下蒸发后的降水和入射、出射两程透过率加权。红在外、蓝在内，前景深度截断积分。三通道带宽为近似，未模拟副虹、干涉和彩色月虹。
