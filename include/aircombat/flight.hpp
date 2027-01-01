@@ -843,6 +843,8 @@ public:
     bool practice_hit=false;
     int objective=0;
     double time() const {return (tick+input_phase_)*step_dt;}
+    // Whether more than this many seconds have gone by since a step.
+    bool since(int then,double seconds)const{return (tick-then)*step_dt>seconds+1.e-9;}
     bool observing()const{
         return !mission.participants.empty() && !slots.empty() && slots.front()->control==Control::computer;
     }

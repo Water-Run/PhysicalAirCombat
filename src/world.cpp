@@ -814,7 +814,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             }
             f.mass_kg=std::max(0.,f.mass_kg-kg);
             const bool repeated=std::any_of(history.rbegin(),history.rend(),[&](const auto& e){
-                return tick-e.tick<=std::max(1,int(std::round(.08*hz))) &&
+                return !since(e.tick,.08) &&
                        e.name=="shedding" && e.actor==a.id && e.part==id;
             });
             if(!repeated){
@@ -1083,7 +1083,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.water_contact=a.water.contact;
         if(!a.water_contact)return;
         a.wheels=false;
-        if(!previously_in_water && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.17*hz))))){
+        if(!previously_in_water && (a.last_scrape<0 || since(a.last_scrape,.17))){
             a.previous_sink=std::max(0.,-old.climb_mps);
             record("water",a,-1,a.water.first,a.previous_sink);
             history.back().deposited=std::max(0.,a.water.crush_work-previous_work);
@@ -1170,7 +1170,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         // in separate(), even with intact struts.
         a.enter_wreck(End::wreck);
         report("impact",sink);
-    }else if(a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
+    }else if(a.last_scrape<0 || since(a.last_scrape,.20)) {
         double energy=0.;
         for(double joules:work)energy+=joules;
         report("scrape",energy);
@@ -1186,7 +1186,7 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
         const double sink=-previous.climb_mps;
         for(int i=0;i<a.spec.engine_count;++i)if(previous.engines[i].running!=a.flight.engines[i].running)
             record(a.flight.engines[i].running?"engine_on":"engine_off",a,-1,i,0.,Weapon::none,{},1.);
-        if(!on_surface && a.flight.wow && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.27*hz))))) {
+        if(!on_surface && a.flight.wow && (a.last_scrape<0 || since(a.last_scrape,.27))) {
             const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
             const auto part=measured?a.surface_work.part:a.impact_part;
             const auto point=measured?a.surface_work.point:a.impact_site;
@@ -1212,7 +1212,7 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
     }
     examine_ground(a,previous);
     a.ground_time=f.wow && !a.water_contact?a.ground_time+fixed_dt:0;
-    if(a.ground_time>1.7 && speed(f)<18. && !a.task.landed && tick>1200 && a.initial.airborne) {
+    if(a.ground_time>1.7 && speed(f)<18. && !a.task.landed && time()>10. && a.initial.airborne) {
         a.task.landed=true;
         record("landed",a);
     }
@@ -1890,7 +1890,7 @@ void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
             sheet?.116+.226*span:.164+.14*member.half.length(),work,h.interval_a,h.panel_a);
         if(a.alive())a.dynamics.impulse(h.arm_a,local);
         a.absorb(h.id_a,h.arm_a,local,work);
-        if(tick-a.last_collision>std::max(1,int(std::round(.06*hz)))) {
+        if(since(a.last_collision,.06)) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
             record(h.id_b>=int(SolidKind::track)?"railway":bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
             history.back().account(h.id_a,work,std::max(0.,member.opened_m2-previous_opening));

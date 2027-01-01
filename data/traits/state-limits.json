@@ -31,5 +31,14 @@
     ],
     "pattern": "[!=]= *End::(?:wreck|water|flying)",
     "most": 5
+  },
+  "decisions_by_step_count": {
+    "about": "按步数而不是时间判定，步率一变结果就变",
+    "files": [
+      "src/*.cpp",
+      "include/aircombat/*.hpp"
+    ],
+    "pattern": "\\btick\\s*(?:[<>]=?\\s*\\d|%)|\\btick *- *[\\w.]+ *[<>]=? *\\w|round\\([^()\\n]*\\* *(?:physics_)?hz\\)",
+    "most": 3
   }
 }
