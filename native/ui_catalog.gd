@@ -1678,6 +1678,8 @@ const WORDS:={
     "阻力与能量":["Drag and energy","Traînée et énergie","Widerstand und Energie","抗力とエネルギー","항력과 에너지","Сопротивление и энергия","Resistencia y energía"],
     "陀螺仪":["Tilt","Gyroscope","Neigung","ジャイロ","자이로","Гироскоп","Giroscopio"],
     "陀螺仪开关":["Tilt control on or off","Gyroscope","Neigungssteuerung","ジャイロ切替","자이로 전환","Гироскоп вкл./выкл.","Giroscopio"],
+    "飞行便利性辅助":["Flight conveniences","Aides pratiques","Komforthilfen","操作の簡略化","비행 편의 보조","Удобства в полёте","Ayudas prácticas"],
+    "起飞时推油门自动松开驻车制动。下一次飞行生效。":["Opening the throttle for take-off releases the parking brake. Takes effect on the next flight.","Le frein de parc se desserre à la mise des gaz au décollage. Effectif au prochain vol.","Die Parkbremse löst sich beim Gasgeben zum Start. Wirksam ab dem nächsten Flug.","離陸時にスロットルを開くと駐機ブレーキを解除します。次回の飛行から有効です。","이륙할 때 스로틀을 열면 주차 브레이크가 풀립니다. 다음 비행부터 적용됩니다.","При взлёте стояночный тормоз отпускается с подачей газа. Действует со следующего полёта.","Al dar gas en el despegue se suelta el freno de estacionamiento. Se aplica en el próximo vuelo."],
     "陀螺仪操纵":["Gyro control","Gyroscope","Gyro-Steuerung","ジャイロ操作","자이로 조작","Гироскоп","Giroscopio"],
     "附件":["Attachments","Pièces jointes","Anhänge","添付","첨부","Вложения","Adjuntos"],
     "降低座椅":["Lower seat","Baisser le siège","Sitz tiefer","座席を下げる","좌석 내리기","Кресло ниже","Bajar asiento"],
