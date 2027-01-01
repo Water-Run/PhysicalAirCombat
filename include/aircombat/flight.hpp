@@ -562,6 +562,7 @@ struct AircraftSlot {
     double contact_energy=0.;
     SurfaceWork surface_work{};
     std::array<double,part_count> contact_work{};
+    std::array<BearingWork,part_count> bearing_work{};
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
     double fuel_released_kg=0.;
