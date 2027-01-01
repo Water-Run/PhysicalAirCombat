@@ -49,12 +49,12 @@ func _sample(mark:String,lat:float,lon:float,alt:float,seconds:float)->bool:
                     if not region.visible:continue
                     var current:=Vector2(region.position.x/region.scale.x,region.position.z/region.scale.z)
                     for page in region.pages:
-                        if not page.network:continue
-                        if page.node==null:
-                            if (current+Vector2(page.point)).length()<page.range+1550.:
-                                push_error("Resident set is missing a road surface")
-                                return false
-                            continue
+                        var distance:float=(current+Vector2(page.point)).length()
+                        var inside:bool=distance<page.range+(1580. if page.network else 1770.)
+                        if inside and (page.node==null or not page.node.visible):
+                            push_error("Resident set is missing a visible road or facade")
+                            return false
+                        if not page.network or page.node==null:continue
                         if page.node.mesh.surface_get_array_len(0)!=page.vertices:
                             push_error("Decoded geometry changed vertex count")
                             return false

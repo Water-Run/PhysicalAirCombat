@@ -414,6 +414,11 @@ func _trail_point(geo:GEO,point:Array,smoke:bool)->Vector3:
 
 func orient_trails(geo:GEO,view:Camera3D)->void:
     ribbons.clear_surfaces()
+    # Each cross-section contributes a pair. Repeating the last vertex
+    # of one strip and the first of the next keeps winding unchanged.
+    # All four connecting triangles have zero area, even across a gap.
+    var drawing:=false
+    var tail:=Vector3.ZERO
     wake_material.set_shader_parameter("seconds",clock)
     wake_material.set_shader_parameter("daylight",daylight)
     for key in tracks.keys():
@@ -431,15 +436,16 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             points=points.duplicate()
             points.append(path.tip)
         if points.size()<2:continue
-        ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,wake_material)
+        if drawing:ribbons.surface_add_vertex(tail)
+        else:ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,wake_material)
         var prior:=Vector3.ZERO
         var tangent:=Vector3.RIGHT
+        var following:=_trail_point(geo,points[0],fire)
         for i in points.size():
             var point:Array=points[i]
             var age:float=clock-point[1]
             var t:float=age/path.life
-            var pos:=_trail_point(geo,point,fire)
-            var following:=pos
+            var pos:=following
             if i+1<points.size():following=_trail_point(geo,points[i+1],fire)
             if i==0:prior=2.*pos-following
             var ray:Vector3=(pos-view.position).normalized()
@@ -488,8 +494,11 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             for j in 2:
                 ribbons.surface_set_color(color)
                 ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
-                ribbons.surface_add_vertex(pos+side*(radius*(2.*j-1.)))
-        ribbons.surface_end()
+                tail=pos+side*(radius*(2.*j-1.))
+                if drawing and i==0 and j==0:ribbons.surface_add_vertex(tail)
+                ribbons.surface_add_vertex(tail)
+        drawing=true
+    if drawing:ribbons.surface_end()
 
 func _pressure_front(actor:RIG,s:Dictionary,pose:Dictionary)->void:
     # Weak-wave angle sin(mu)=1/M. The near-field extent and distortion

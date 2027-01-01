@@ -8,6 +8,8 @@ PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源
 
 [远景与碰撞耗时复验](docs/render-and-impact.md)记录了镜头换位、万米俯视、跑道可见性和多线程重碰对照，附本机复测命令。开发中的改动尚未打入试玩包。
 
+[远景、航图和多机性能复验](docs/performance-2027.01.01.md)记录连续下降时的逐页对照、交通图首开、受损编队调度和逐步录制检查。默认物理步率仍为 540 Hz。
+
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
 *图 1　米格-29 9.12「支点-A」与 R-73，离架后 0.70 秒。换到[沿航迹的机位](docs/simulation/sensors.md)可以看[离架后转向的连续慢放](docs/simulation/sensors.md#从机翼下方到云层上方)。*

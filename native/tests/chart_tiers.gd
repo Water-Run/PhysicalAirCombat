@@ -24,6 +24,7 @@ func view(tag:String,span:float,frame_size:Vector2)->void:
     else:
         chart.span=span
         chart.recenter()
+    await settle()
     for i in 3:await process_frame
     if DisplayServer.get_name()!="headless":
         for i in 3:await RenderingServer.frame_post_draw
@@ -39,6 +40,11 @@ func view(tag:String,span:float,frame_size:Vector2)->void:
             for rect:Rect2 in chart.overlay.drawn.values():
                 expect(chart.frame_rect.encloses(rect),"label over north/south scale at "+tag)
     print("scale ",tag," ",chart.span," origin ",chart.center)
+
+func settle()->void:
+    var until:=Time.get_ticks_msec()+15000
+    while not chart.transport_ready() and Time.get_ticks_msec()<until:await process_frame
+    expect(chart.transport_ready(),"chart loading timed out")
 
 func run()->void:
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
@@ -63,6 +69,8 @@ func run()->void:
     chart.enable_overlays()
     LAYERS.configure({"places":true,"stations":true})
     chart.sync({"state":{},"atlas_only":true,"selected_runway":0})
+    await settle()
+    expect(chart.chart.get_shader_parameter("has_relief")==true,"relief missing")
     for code in ["1729A","199","7","F109","GMB81","43M","QZJ2","JJG5","65-A","无名岛JJG5","無名島QZJ2","32A Green Minibus","route F512","Bus 52"]:
         expect(LAYERS.is_short_code(code),"bare route identifier "+code)
     for label in ["3号航站楼","Taipei","虹桥2号航站楼","West Kowloon","D2 Place ONE","Terminal 2","南平北","出口 5A"]:

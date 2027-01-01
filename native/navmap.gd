@@ -3,24 +3,46 @@ extends Control
 const GEO=preload("res://geo.gd")
 const C=preload("res://carbon.gd")
 const AIR=preload("res://atmosphere.gd")
+const JOBS=preload("res://chart_jobs.gd")
 static var satellite:Texture2D
-static var relief:Texture2D
+static var relief_maps:Dictionary={}
+var relief_root:=""
+var relief_pending:=false
+var names_pending:=false
+
+static func _read_relief(path:String,extent:Vector2i,result:Array)->void:
+    var f:=FileAccess.open(path,FileAccess.READ)
+    if f==null or f.get_buffer(4).get_string_from_ascii()!="AR01":return
+    var w:=f.get_16()
+    var h:=f.get_16()
+    if Vector2i(w,h)!=extent:return
+    var bytes:=f.get_buffer(f.get_length()-8).decompress(w*h,FileAccess.COMPRESSION_DEFLATE)
+    if bytes.size()!=w*h:return
+    var im:=Image.create_from_data(w,h,false,Image.FORMAT_R8,bytes)
+    im.generate_mipmaps()
+    result[0]=im
+
+static func _publish_relief(path:String,result:Array)->void:
+    relief_maps[path]=ImageTexture.create_from_image(result[0]) if result[0]!=null else null
 
 func _install_relief()->void:
-    if chart.get_shader_parameter("has_relief")==true:return
-    if relief==null or relief.get_width()!=roundi((GEO.east-GEO.atlas_west)*450.):
-        var f:=FileAccess.open(source_root+"/terrain/chart.relief",FileAccess.READ)
-        if f==null or f.get_buffer(4).get_string_from_ascii()!="AR01":return
-        var w:=f.get_16()
-        var h:=f.get_16()
-        if w!=roundi((GEO.east-GEO.atlas_west)*450.) or h!=roundi((GEO.north-GEO.south)*450.):return
-        var bytes:=f.get_buffer(f.get_length()-8).decompress(w*h,FileAccess.COMPRESSION_DEFLATE)
-        if bytes.size()!=w*h:return
-        var im:=Image.create_from_data(w,h,false,Image.FORMAT_R8,bytes)
-        im.generate_mipmaps()
-        relief=ImageTexture.create_from_image(im)
-    chart.set_shader_parameter("relief",relief)
-    chart.set_shader_parameter("has_relief",true)
+    if relief_root==source_root:
+        relief_pending=false
+        return
+    if not relief_root.is_empty():
+        relief_root=""
+        chart.set_shader_parameter("has_relief",false)
+    var path:=source_root+"/terrain/chart.relief"
+    relief_pending=not relief_maps.has(path)
+    if relief_pending:
+        if not JOBS.pending(path):
+            var extent:=Vector2i(roundi((GEO.east-GEO.atlas_west)*450.),roundi((GEO.north-GEO.south)*450.))
+            var result:=[null]
+            JOBS.request(path,_read_relief.bind(path,extent,result),_publish_relief.bind(path,result))
+        return
+    relief_root=source_root
+    chart.set_shader_parameter("relief",relief_maps[path])
+    chart.set_shader_parameter("has_relief",relief_maps[path]!=null)
 
 static func install_satellite(image:Image)->void:
     if satellite==null or satellite.get_width()!=image.get_width():
@@ -235,12 +257,13 @@ func _select_option(index:int)->void:
 var name_language:=""
 var local_names:=false
 func transport_ready()->bool:
-    return not rail_map.pending() and not road_map.pending() and not public_map.pending()
-
-func _exit_tree()->void:
-    if not transport_ready():NETWORK.finish_jobs()
+    return not relief_pending and not names_pending and not rail_map.pending() and not road_map.pending() and not public_map.pending()
 
 func _process(_delta:float)->void:
+    if relief_pending:_install_relief()
+    if names_pending and OVERLAYS.prepare(source_root):
+        names_pending=false
+        canvas.queue_redraw()
     if not transport_ready():
         var changed:=false
         for network in [rail_map,road_map,public_map]:
@@ -337,7 +360,7 @@ func sync(frame:Dictionary)->void:
         if layer_index==5 or OVERLAYS.flags.stations:rail_map.request(source_root)
         if layer_index==5 or OVERLAYS.flags.stations:road_map.request(source_root,"roads-map.rlm")
         if layer_index==5:public_map.request(source_root,"public-map.rlm")
-        if OVERLAYS.flags.places or OVERLAYS.flags.stations:OVERLAYS.prepare(source_root)
+        names_pending=(OVERLAYS.flags.places or OVERLAYS.flags.stations) and not OVERLAYS.prepare(source_root)
     _sync_networks()
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
@@ -488,7 +511,7 @@ func _paint()->void:
     for i in ceili(size.y/d)+1:
         var y:=fposmod(center.y,d)+i*d
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
-    var avoid:Array[Rect2]=[]
+    var avoid:=OVERLAYS.LabelBoxes.new()
     if not packet.get("atlas_only",false):avoid.append(Rect2(center-Vector2(19.,19.),Vector2(38.,38.)))
     var room:=Rect2(9.,55. if embedded else 67.,size.x-18.,maxf(8.,size.y-(114. if embedded else 132.)))
     var chosen:=int(packet.get("selected_runway",-1))
@@ -540,8 +563,14 @@ func _paint()->void:
                 var arm:=Vector2(sin(bearing),-cos(bearing))*maxf(6.,float(site.length)*unit)
                 avoid.append(Rect2(t+Vector2(11.,1.),Vector2(31.,23.)))
                 avoid.append(Rect2(t+arm-Vector2(19.,30.),Vector2(31.,23.)))
-    if room.has_area():overlay.paint_names(canvas,geo,center,unit,avoid,room)
-    if OVERLAYS.flags.stations:
+    # A second map can finish a different catalogue between sync and draw.
+    if OVERLAYS.flags.places or OVERLAYS.flags.stations:
+        names_pending=not OVERLAYS.prepare(source_root)
+    if names_pending:
+        overlay.drawn.clear()
+        overlay.visible_labels=0
+    elif room.has_area():overlay.paint_names(canvas,geo,center,unit,avoid,room)
+    if not names_pending and OVERLAYS.flags.stations:
         var flags:=OVERLAYS.flags
         var rail_mask:=int(flags.rail)+2*int(flags.metro)+4*int(flags.hsr) if layer_index==5 else 7
         var road_mask:=3*int(flags.arterials or flags.motorways)+4*int(flags.brt) if layer_index==5 else 7
@@ -570,7 +599,7 @@ func _paint()->void:
             # An airfield symbol wider than the city it serves must not
             # displace the city. Mark once per airport when space permits.
             var pin:=Rect2(t-Vector2(4.,4.),Vector2(8.,8.))
-            if seen.has(site.id) or not room.encloses(pin) or avoid.any(func(rect):return rect.intersects(pin)):continue
+            if seen.has(site.id) or not room.encloses(pin) or avoid.occupied(pin):continue
             seen[site.id]=true
             avoid.append(pin)
             canvas.draw_circle(t,3.4,Color("14232c"))
@@ -581,7 +610,7 @@ func _paint()->void:
             canvas.draw_arc(t,4.6 if span>460000. else 10.,0.,TAU,28,Color("d3e6ed"),1.4,true)
             var fs:=13 if span>180000. else 15
             var bounds:=C.font(2).get_string_size(site.id,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).ceil()+Vector2(6.,3.)
-            var spot:=OVERLAYS.position_label(t,bounds,room,avoid,13.)
+            var spot:=avoid.position(t,bounds,room,13.)
             if spot.has_area():
                 avoid.append(spot)
                 _label(spot.position+Vector2(3.,1.+C.font(2).get_ascent(fs)),site.id,Color("d5efff"),fs)

@@ -29,10 +29,11 @@ var index_tasks:Dictionary={}
 var indexes:Dictionary={}
 var deferred_frames:=0
 # Time one frame may spend looking for pages that came into range, in
-# microseconds. Nearer districts go first, the others follow in the next
-# frames. Districts still waiting are counted in scans_due.
+# microseconds. Scans resume at the first deferred district. Reads and
+# uploads retain their independent distance and view priorities.
 const SCAN_US:=900
 var scans_due:=0
+var resume_scan:=""
 var indexing:=true
 var materials:=preload("res://urban_materials.gd").new()
 var candidates:=[]
@@ -119,6 +120,29 @@ func _directories()->void:
         if needed.has(key):continue
         indexes.erase(key)
     indexing=not needed.is_empty() or not index_tasks.is_empty()
+
+func _scan(zones:Array[DISTRICT],eye:Vector3,allowance:=SCAN_US)->void:
+    var first:=0
+    if not resume_scan.is_empty():
+        for i in zones.size():
+            if zones[i].code==resume_scan:
+                first=i
+                break
+    resume_scan=""
+    scans_due=0
+    var scanning:=0
+    for i in zones.size():
+        var zone:=zones[(first+i)%zones.size()]
+        # Both indexes share the same turn. A large block scan must not
+        # repeatedly defer the road scan in its own district.
+        var may_scan:=i==0 or scanning<allowance
+        zone.scan_buildings(may_scan)
+        scanning+=zone.scan_us
+        zone.scan_mesh(eye,may_scan)
+        scanning+=zone.scan_us
+        if zone.overdue:
+            if scans_due==0:resume_scan=zone.code
+            scans_due+=1
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
@@ -207,8 +231,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         batch_budget-=owner_.install_blocks(item[1],item[2])
         if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
     var birth:=1
-    var scanning:=0
-    scans_due=0
+    var zones:Array[DISTRICT]=[]
     for v in candidates:
         var key:String=v[1]
         if not districts.has(key) and birth>0 and (loader==null or indexes.has(key)):
@@ -233,16 +256,23 @@ func sync(geo:GEO,air:Dictionary) -> void:
             continue
         var zone:DISTRICT=districts[key]
         zone.sync(geo,air,eye,focus,cone,lens_scale,ridge_range)
+        zones.append(zone)
+    _scan(zones,eye)
+    for zone in zones:
         # Real page selection remains metric. Spreading a particularly
         # costly submission over frames does not lower the visible range.
         if batch_budget>2 and Time.get_ticks_usec()-start>6000:batch_budget=2
-        batch_budget-=zone.buildings(batch_budget,scanning<SCAN_US)
-        scanning+=zone.scan_us
-        budget-=zone.stream(eye,budget,scanning<SCAN_US)
-        scanning+=zone.scan_us
-        if zone.overdue:scans_due+=1
+        batch_budget-=zone.issue_buildings(batch_budget)
+        budget-=zone.issue(zone.need,budget)
         if not zone.need.is_empty() or not zone.pending_blocks.is_empty():complete=false
         if deck_cover>0.:deck_cover=minf(deck_cover,zone.deck_coverage())
+    # Finish the visible queues of every district before spending any
+    # unused slots on the next pages along the camera's path.
+    if complete and not indexing:
+        for zone in zones:
+            if budget<=0:break
+            if zone.overdue or zone.approaching.is_empty():continue
+            budget-=zone.issue(zone.approaching,budget)
     decks.material.set_shader_parameter("filled",deck_cover)
     if complete and scans_due==0 and arrived.is_empty() and block_reader.jobs.is_empty() and \
             (loader==null or (not indexing and loader.queue.is_empty())):

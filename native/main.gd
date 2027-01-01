@@ -1167,7 +1167,7 @@ func _present(dt:float,wall:float=-1.)->void:
     driver.look=Vector2.ZERO
     if not frame.has("shards") and not frame.get("wreckage",[]).is_empty() and not run_config.has("generation") and not frame.has("recorded_fields"):
         frame["shards"]=runtime.fragments(int(frame.slot))
-    flight.present(frame,dt,packet,true,wall)
+    flight.present(frame,dt,packet,true,wall,false,_display_fields())
     hud.sync(frame,dt)
     if frame.get("allAI",false) and hud.has_node("WatchSeat"):
         var picker:=hud.get_node("WatchSeat") as OptionButton
@@ -1182,7 +1182,7 @@ func _present(dt:float,wall:float=-1.)->void:
 const LOCAL_BUDGET_US:=16000
 var step_cost_us:=0.
 # Microseconds of the last display frame, read by tests/frame_budget.gd.
-var spent:={"simulate":0,"present":0,"wait":0}
+var spent:={"simulate":0,"present":0,"wait":0,"overlap":0,"worker":0,"commit":0}
 # Steps for the coming frame are solved while this one is being drawn. ahead
 # counts those already in frame but not yet shown.
 const AHEAD=preload("res://step_ahead.gd")
@@ -1196,6 +1196,13 @@ var draw_started:=0
 var draw_overlap_us:=0.
 # Sampled axes which no step has carried yet.
 var held_axes:Dictionary={}
+var captured_frame:Dictionary={}
+var captured_fields:Dictionary={}
+
+func _display_fields()->Dictionary:
+    # Tick numbers can repeat after a restart or a seek. Only the exact
+    # packet decoded alongside these buffers may use them for live drawing.
+    return captured_fields if is_same(frame,captured_frame) else {}
 
 func _reset_ahead()->void:
     _collect_ahead()
@@ -1208,6 +1215,8 @@ func _reset_ahead()->void:
     frame_pace=0.
     step_cost_us=0.
     held_axes={}
+    captured_frame={}
+    captured_fields={}
 
 # Exactly one thread advances the world. While it does so the previous
 # immutable snapshot can already be decoded. Commit in tick order, including
@@ -1253,6 +1262,9 @@ func _commit_steps(frames:Array[Array],crossed:Array)->String:
         meter.sample(frame)
         tape.capture(frame,packet,null,row[5],row[1],row[2])
         crossed.append_array(frame.events)
+    if not frames.is_empty():
+        captured_frame=frame
+        captured_fields=frames.back()[2]
     return ""
 
 # The picture and the sound need every event since the last frame shown.
@@ -1302,13 +1314,20 @@ func _step_ahead()->void:
 
 func _collect_ahead()->void:
     spent.wait=0
+    spent.overlap=0
+    spent.worker=0
+    spent.commit=0
     if not stepper.out:return
     var began:=Time.get_ticks_usec()
     var overlap:=float(began-draw_started)
     draw_overlap_us=overlap if draw_overlap_us<=0. else minf(overlap,lerpf(draw_overlap_us,overlap,.25))
     var rows:=stepper.collect()
-    spent.wait=Time.get_ticks_usec()-began
+    var joined:=Time.get_ticks_usec()
+    spent.wait=joined-began
+    spent.overlap=overlap
+    spent.worker=stepper.elapsed_us
     _take_ahead(rows)
+    spent.commit=Time.get_ticks_usec()-joined
 
 func _take_ahead(rows:Array[Array])->void:
     ahead+=rows.size()
@@ -1379,6 +1398,8 @@ func _advance(dt:float,sim_hz:int)->int:
     return steps
 
 func _local(dt:float)->void:
+    spent.simulate=0
+    spent.present=0
     var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
     var steps:=_advance(dt,sim_hz)
     if steps<0:return
