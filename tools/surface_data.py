@@ -27,6 +27,7 @@ OUT=ROOT/"data/surface"
 RGB="https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/"
 COVER="https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/"
 SIZE=1500
+KEEP=False  # leave installed colour tiles as they are
 
 
 def segment(url,start,end):
@@ -91,6 +92,7 @@ def build_tile(pair):
         print(key,"ocean",flush=True)
         return
     dst=OUT/(key+".webp")
+    if KEEP and dst.exists():return
     url=RGB+key[:3]+"/ESA_WorldCover_10m_2021_v200_"+key+"_S2RGBNIR.tif"
     rgb=sample(url,CACHE/(key+".npy"),4,SIZE)
     if rgb is None:
@@ -140,7 +142,10 @@ def build_cover(pair):
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--jobs",type=int,default=4)
+    cli.add_argument("--missing",action="store_true",help="only add colour tiles that are not installed")
     args=cli.parse_args()
+    global KEEP
+    KEEP=args.missing
     OUT.mkdir(parents=True,exist_ok=True)
     CACHE.mkdir(parents=True,exist_ok=True)
     sequence=[(n,e)for n in range(SOUTH,NORTH)for e in range(WEST,EAST)]

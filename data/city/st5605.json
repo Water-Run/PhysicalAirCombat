@@ -2,19 +2,20 @@
   "extract": "guangdong-261225.osm.pbf",
   "origin": [
     21.98,
-    113.775
+    113.7
   ],
   "scale": [
     103276.62245855016,
     110730.00324835897
   ],
   "cell_m": 4,
-  "width_m": 5168,
+  "width_m": 20656,
   "height_m": 17720,
   "patch_m": 2000,
   "stats": {
+    "buildings": 30,
     "infill": 0,
-    "road_m": 3398.73,
+    "road_m": 37985.62,
     "bridge_m": 0.0,
     "decks": 0,
     "piers": 0,

@@ -19,6 +19,7 @@ import transport_bake as transport
 from road_furniture import Reservations,fittings,rail_index
 from road_network import Owners,STAGE,SPOOLS,FORMAT
 from strait_pages import CITY
+from map_edges import AREA
 
 OUT=transport.OUTPUT
 
@@ -63,7 +64,7 @@ def report():
     profile=json.loads((STAGE/"controls.json").read_text("utf8"))
     counters=Counter(profile["stats"])
     seams=json.loads((STAGE/"seams.json").read_text("utf8"))
-    if seams.get("outside_segments",0):
+    if seams.get("outside_segments",0) and not AREA:
         raise ValueError("Unowned road panels")
     counters.update(seams)
     expected=seams["bridge_segments"]+seams["flat_segments"]

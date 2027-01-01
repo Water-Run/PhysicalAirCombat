@@ -164,8 +164,9 @@ def buildings():
         if not plan.is_valid:raise ValueError("Broken site ring "+key+" "+str(i))
         label=entry.get("name","") or ("住宅组团" if entry["kind"] in HOMES else
               "公共商业建筑" if entry["kind"] in BAYS else "场地建筑")
+        # The ground under the lot may have moved since the entry was written.
         s=Site(f"community_mass_{key}_{i}",label,entry["lat"],entry["lon"],
-               source=[entry.get("osm",f"{key}.blocks/{i}")],base=entry["base"],
+               source=[entry.get("osm",f"{key}.blocks/{i}")],base=round(float(row[2]),3),
                near=1910.,far=12600.)
         s.source_block=(key,i)
         s.mask.append(plan)

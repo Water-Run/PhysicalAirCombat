@@ -13,7 +13,7 @@ from shapely.affinity import affine_transform
 from grounds import catalogue,ROOT,CITY
 from civic_geometry import scales,surface
 from housing import rail_index
-from map_edges import contains
+from map_edges import AREA,contains,owned
 
 GROUPS={
     "train_station":"rail","station":"rail","bus_station":"bus","ferry_terminal":"port",
@@ -90,6 +90,7 @@ def plan(item):
 
 def main():
     from map_edges import PROVINCES
+    target=CITY/"civic-plans.json"
     civic_geometry.tile=lru_cache(maxsize=96)(civic_geometry.tile.__wrapped__)
     candidates=[]
     blocked=[sp.box(site["lon"]-.0008,site["lat"]-.0008,site["lon"]+.0008,site["lat"]+.0008)
@@ -103,9 +104,16 @@ def main():
     # cells a separate allowance, so a high concentration of stations
     # in one new city cannot remove facilities elsewhere in the strait.
     seen=set()
-    for batch,regions in enumerate((PROVINCES[:2],PROVINCES[2:])):
+    kept=[]
+    batches=(PROVINCES[:2],PROVINCES[2:])
+    if AREA:
+        # Sites outside the new sectors stay as they are. The new ones have
+        # an allowance of their own, for the same reason.
+        kept=[s for s in json.loads(target.read_text("utf8")) if not owned(s["lon"],s["lat"])]
+        batches=(PROVINCES,)
+    for batch,regions in enumerate(batches):
         for item in catalogue(regions):
-            if item[1] in seen:continue
+            if item[1] in seen or not owned(item[3],item[4]):continue
             seen.add(item[1])
             fit=plan(item)
             if fit is not None:candidates.append((batch,*fit))
@@ -136,9 +144,8 @@ def main():
         counts[batch,kind]+=1
         bins.setdefault((i,j),[]).append(shape)
         selected.append(site)
-    data=sorted(selected,key=lambda r:(r["group"],r["id"]))
+    data=sorted(kept+selected,key=lambda r:(r["group"],r["id"]))
     print(len(data),totals,Counter(s["evidence"] for s in data),flush=True)
-    target=CITY/"civic-plans.json"
     target.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("},{","},\n{")+"\n",
                       encoding="utf8",newline="\n")
 

@@ -42,10 +42,8 @@ def scales(lat):
 
 def phase(lon, lat):
     """Installed area first, then the three steps in docs/requirements/map-plan.md."""
-    if 113.75 <= lon < 125 and 21 <= lat < 29:
+    if 112 <= lon < 125 and 21 <= lat < 29:
         return "now"
-    if 112 <= lon < 113.75 and 21 <= lat < 24:
-        return "phase1"
     if 109.75 <= lon < 125 and 29 <= lat < 30:
         return "phase3"
     if 109.75 <= lon < 125 and 20 <= lat < 29:

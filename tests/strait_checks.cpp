@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flight.hpp>
 #include <aircombat/scenery.hpp>
 #include <aircombat/housing.hpp>
 #include <aircombat/motion.hpp>
+#include <aircombat/water.hpp>
 #include <json.hpp>
 #include "undivided.hpp"
 #include <algorithm>
@@ -43,40 +45,48 @@ unsigned records(std::istream& source,const std::string& tag){
 // the renderer and the native contact queries against the same lattice.
 void extent(const std::string& root){
     Terrain t(root+"/terrain/strait.acd");
-    const auto width=t.columns();
-    require(t.coarse().size()==static_cast<std::size_t>((width*75+1)*601),"Overview dimensions");
+    const auto width=t.columns(),height=t.rows();
+    const double north=t.south()+height;
+    const int east=t.west()+width;
+    std::ifstream definition(root+"/strait.json");
+    const auto map=Json::parse(definition);
+    const auto frame=map.at("bounds_deg"),sheet=map.at("chart_bounds_deg");
+    require(t.west()==frame.at("west").get<int>() && east==frame.at("east").get<int>() &&
+            t.south()==frame.at("south").get<int>() && north==frame.at("north").get<double>() &&
+            t.chart().west==sheet.at("west").get<double>(),"Atlas and map definition");
+    require(t.coarse().size()==static_cast<std::size_t>((width*75+1)*(height*75+1)),"Overview dimensions");
     double seam=0.,overview=0.;
-    for(int lat=21;lat<29;++lat)for(int lon=t.west();lon<125;++lon){
+    for(int lat=t.south();lat<north;++lat)for(int lon=t.west();lon<east;++lon){
         for(int i=0;i<75;++i){
             const double u=i/75.,h=t.elevation(lat+u,lon+u);
             overview=std::max(overview,std::abs(h-t.overview(lat+u,lon+u)));
             if(lon>t.west())seam=std::max(seam,std::abs(t.elevation(lat+u,lon)-t.elevation(lat+u,lon-1e-10)));
-            if(lat>21)seam=std::max(seam,std::abs(t.elevation(lat,lon+u)-t.elevation(lat-1e-10,lon+u)));
+            if(lat>t.south())seam=std::max(seam,std::abs(t.elevation(lat,lon+u)-t.elevation(lat-1e-10,lon+u)));
         }
     }
     require(seam<.001 && overview<.001 && t.resident()==4,"Terrain seams or eviction");
-    if(width==12){
+    {
         const auto margin=relative({24.4,t.chart().west,0.},{24.4,114.+14./60.,0.}).horizontal();
-        require(margin>30000. && margin<50000.,"Heyuan margin");
-        if(t.north_limit()>29.){
-            require(t.coarse(true).size()==901*639,"Approach overview height");
-            for(int lon=t.west();lon<125;++lon){
-                auto chart=t.region(lon,28,1,2);
+        require(margin>30000.,"Heyuan margin");
+        if(t.north_limit()>north){
+            require(t.coarse(true).size()==static_cast<std::size_t>((width*75+1)*(height*75+39)),"Approach overview height");
+            for(int lon=t.west();lon<east;++lon){
+                auto chart=t.region(lon,int(north)-1,1,2);
                 for(unsigned sample=0;sample<900;sample+=12){
                     const auto x=lon+sample/900.;
-                    const auto y=29.+(sample%456)/900.;
-                    require(std::abs(t.elevation(29.,x)-t.elevation(29.-1e-10,x))<.001,"North join");
+                    const auto y=north+(sample%456)/900.;
+                    require(std::abs(t.elevation(north,x)-t.elevation(north-1e-10,x))<.001,"North join");
                     require(std::abs(t.overview(y,x)-t.elevation(y,x))<.001,"Approach far terrain");
                     require(std::abs(t.elevation(y,x)-chart[(900+sample%456)*901+sample])<.001,"Near and physical terrain");
                 }
             }
-            require(t.contains(29.5,118.) && !t.contains(29.51,118.),"Approach clipping");
+            require(t.contains(north+.5,118.) && !t.contains(north+.51,118.),"Approach clipping");
         }
         require(t.surface(23.746777,114.695448)>10. && t.surface(24.376142,114.488513)>50.,
                 "Missing elevation in western Guangdong");
         std::cout<<"Western chart margin "<<margin<<" m ";
     }
-    std::cout<<width*8<<" pages, seam "<<seam<<" m, overview "<<overview<<" m"<<std::endl;
+    std::cout<<width*height<<" pages, seam "<<seam<<" m, overview "<<overview<<" m"<<std::endl;
 }
 
 // SG01 is optional for old atlases, mandatory for this packaged region.
@@ -86,24 +96,24 @@ void shore_grades(const std::string& root){
     std::ifstream file(root+"/city/shore-grades.bin",std::ios::binary);
     require(get<std::array<char,4>>(file)==std::array<char,4>{'S','G','0','1'},"Missing SG01");
     Terrain ground(root+"/terrain/strait.acd");
-    const int cols=ground.columns(),origin=ground.west();
+    const int cols=ground.columns(),rows=ground.rows(),origin=ground.west(),base=ground.south();
     const unsigned stride=unsigned(cols*900+1);
-    for(const int v:std::array<int,5>{origin,21,cols,8,900})
+    for(const int v:std::array<int,5>{origin,base,cols,rows,900})
         require(get<unsigned short>(file)==v,"Shore grade dimensions");
     const auto count=get<unsigned>(file);
     require(count>0 && count<=1000000,"Shore grade count");
     const auto distant=ground.coarse();
     struct Probe{unsigned address;float value;};
-    std::vector<std::vector<Probe>> pages(cols*8);
+    std::vector<std::vector<Probe>> pages(cols*rows);
     unsigned previous=0,edges=0,coarse=0;
     for(unsigned i=0;i<count;++i){
         const auto id=get<unsigned>(file);
         const int before=get<std::int8_t>(file),after=get<std::int8_t>(file);
-        require(id<stride*7201U && (i==0 || id>previous),"Shore grade index");
+        require(id<stride*unsigned(rows*900+1) && (i==0 || id>previous),"Shore grade index");
         require(before<=0 && before>=-6 && after>=1 && after<=5,"Shore grade range");
         previous=id;
         const int x=int(id%stride),y=int(id/stride);
-        for(int ty=std::max(0,(y-1)/900);ty<=std::min(7,y/900);++ty)
+        for(int ty=std::max(0,(y-1)/900);ty<=std::min(rows-1,y/900);++ty)
             for(int tx=std::max(0,(x-1)/900);tx<=std::min(cols-1,x/900);++tx){
                 const auto offset=unsigned((y-ty*900)*901+x-tx*900);
                 pages[ty*cols+tx].push_back({offset,float(after)});
@@ -114,9 +124,9 @@ void shore_grades(const std::string& root){
             ++coarse;
         }
     }
-    for(int k=0;k<cols*8;++k){
+    for(int k=0;k<cols*rows;++k){
         if(pages[k].empty())continue;
-        const auto h=ground.region(origin+k%cols,21+k/cols,1,1);
+        const auto h=ground.region(origin+k%cols,base+k/cols,1,1);
         for(auto probe:pages[k])require(h[probe.address]==probe.value,"Incorrect near shore elevation");
     }
     require(file.peek()==std::char_traits<char>::eof() && coarse,"Missing coarse grades");
@@ -197,6 +207,52 @@ void reclaimed(const std::string& root){
     std::cout<<"reclaimed ground and wheel samples checked\n";
 }
 
+// Land newer than the land cover, listed by tools/reclaimed.py. The ground
+// contact, the water surface and the depth beside it must all follow the one
+// list. A node raised for a road may still lie in a pond, above the sea.
+void new_shore(const std::string& root){
+    Terrain ground(root+"/terrain/strait.acd");
+    std::ifstream file(root+"/terrain/reclaimed.json"),extent(root+"/strait.json");
+    const auto record=Json::parse(file);
+    const auto bounds=Json::parse(extent).at("bounds_deg");
+    const double step=record.at("step"),west=record.at("west"),south=record.at("south");
+    const auto columns=std::int64_t((bounds.at("east").get<double>()-west)*step)+1;
+    const Mission mission{};
+    unsigned land=0,ditches=0,banks=0,ponds=0,shores=0;
+    double deepest=0.;
+    for(const auto* name:{"filled","roads","ponds"}){
+        const bool filled=std::string(name)=="filled";
+        const auto& ids=record.at(name).at(0);
+        const auto& heights=record.at(name).at(1);
+        require(ids.size()==heights.size() && !ids.empty(),"Reclaimed land without heights");
+        for(const auto& id:ids){
+            const auto n=id.get<std::int64_t>();
+            const double x=double(n%columns),y=double(n/columns);
+            const auto at=[&](double dx,double dy){return Geo{south+(y+dy)/step,west+(x+dx)/step,0.};};
+            const Geo place=at(0.,0.);
+            const auto floor=Floor::sample(ground,place);
+            const auto water=water_surface(mission,ground,place,0.);
+            require(ground.surface(place.lat,place.lon)>=.5,"Reclaimed land below the sea");
+            require(floor.water==water.water,"Contact and water surface disagree on reclaimed land");
+            // A mapped ditch or pond is the only water left, and it lies above the sea.
+            require(!water.water || (ground.river(place.lat,place.lon) && water.level>=.5),"Reclaimed land still answers as sea");
+            ++(filled?land:std::string(name)=="roads"?banks:ponds);
+            ditches+=filled && water.water;
+            // One node further out the sea goes on, and its floor rises to the new shore.
+            for(const auto& [dx,dy]:{std::pair{1.,0.},{-1.,0.},{0.,1.},{0.,-1.}}){
+                const Geo off=at(dx,dy);
+                if(ground.surface(off.lat,off.lon)>0.)continue;
+                const auto sea=water_surface(mission,ground,off,0.);
+                require(sea.water && sea.level<=0. && sea.body.depth_m>0.,"The sea beside reclaimed land is gone");
+                require(sea.body.depth_m<=beach_depth(125.,sea.body.bank)+1.e-6,"Deep water at the foot of reclaimed land");
+                deepest=std::max(deepest,sea.body.depth_m);
+                ++shores;
+            }
+        }
+    }
+    require(land>100 && 20*ditches<land && shores>100,"Reclaimed land is mostly water");
+    std::cout<<"reclaimed nodes="<<land<<" in ditches="<<ditches<<" road banks="<<banks<<" ponds="<<ponds<<" shore nodes="<<shores<<" deepest="<<deepest<<'\n';
+}
 void water(const std::string& root){
     Terrain ground(root+"/terrain/strait.acd");
     // Two adjoining open-river edges between the Ruyi and South Gate
@@ -229,7 +285,7 @@ void water(const std::string& root){
         require(ground.river(q.latitude,q.water),"River absent");
         require(!ground.river(q.latitude,q.bank),"River extends onto bank");
     }
-    require(!ground.river(20.9,119.31) && !ground.river(25.,125.),"River beyond map");
+    require(!ground.river(ground.south()-.1,119.31) && !ground.river(25.,125.),"River beyond map");
     // Six former positive DEM samples on open water. Exercise the actual
     // physics floor and the raw page supplied to the renderer separately.
     struct Channel {int lon,lat,x,y;};
@@ -360,6 +416,7 @@ void railways(const std::string& root){
     Terrain terrain(root+"/terrain/strait.acd");
     std::vector<SkinCell> hits;
     double max_error=0.;
+    Geo worst;
     unsigned endpoints=0,footings=0;
     for(unsigned i=0;i<pages;++i){
         const double cx=(get<std::int32_t>(file)+.5)*4000.;
@@ -382,7 +439,8 @@ void railways(const std::string& root){
                 const double rise=pier?-.48:std::abs(r[12+k]);
                 const double floor=terrain.surface(lat,lon);
                 require(std::isfinite(height) && std::isfinite(rise),"Non-finite railway elevation");
-                max_error=std::max(max_error,std::abs(height-floor-rise));
+                const double error=std::abs(height-floor-rise);
+                if(error>max_error){max_error=error;worst={lat,lon,height};}
                 if(pier)++footings;else ++endpoints;
             }
         }
@@ -405,7 +463,8 @@ void railways(const std::string& root){
         }
     }
     require(endpoints>550000 && footings>70000,"Incomplete rail bed or pier coverage");
-    require(max_error<.01,"Rail atlas and terrain disagree by "+std::to_string(max_error)+" m");
+    require(max_error<.01,"Rail atlas and terrain disagree by "+std::to_string(max_error)+" m at "+
+            std::to_string(worst.lat)+", "+std::to_string(worst.lon)+", height "+std::to_string(worst.alt));
     shoreline_tracks(scene,terrain);
     require(tested.size()>8,"Missing mixed railway geometry");
     std::cout<<"track profiles="<<tested.size()<<" endpoints="<<endpoints
@@ -776,6 +835,7 @@ int main(int argc,char** argv){
         shore_grades(argv[1]);
         grade_limits(argv[1]);
         reclaimed(argv[1]);
+        new_shore(argv[1]);
         water(argv[1]);
         islands(argv[1]);
         houses(argv[1]);

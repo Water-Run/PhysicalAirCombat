@@ -604,5 +604,154 @@
     "notes": {
       "11": "The runway follows the public map and the public list of airports. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
     }
+  },
+  "ZGGG": {
+    "construction": "Aug 2000",
+    "opened": "5 Aug 2004",
+    "story": "Baiyun lies north of Guangzhou, about 28 km from the centre. Its five runways all point the same way, with three terminals between them and the Huadu plain to the north.",
+    "history": "The airport replaced the old Baiyun field in August 2004. A third runway followed in 2015 and Terminal 2 in 2018. The fourth runway opened in January 2025, the fifth and Terminal 3 in October 2025. Terminal outlines follow the public map and their heights are fitted.",
+    "notes": {
+      "02L": "Formerly 02R. All five strips share one scene elevation of 12 m. The published field elevation is 15 m.",
+      "02R": "The third runway, opened in 2015, about 400 m from 02L.",
+      "01R": "Formerly 01, west of the terminals.",
+      "01L": "The fourth runway, in use since January 2025.",
+      "03": "The fifth runway, in use since October 2025, east of Terminal 3."
+    }
+  },
+  "VMMC": {
+    "construction": "Nov 1989",
+    "opened": "9 Nov 1995",
+    "story": "The runway is a narrow artificial island in the sea east of Taipa and Coloane. Two taxiway bridges cross the water to the terminal on the Taipa shore.",
+    "history": "The northern extension of the terminal opened in February 2018 and the southern one in stages from 2023. The real links stand on piles. The elevation grid here has cells of about 120 m, so they are drawn as embankments and the runway island is wider than it is.",
+    "notes": {
+      "16": "The runway, the parallel lane and the links follow the centre lines of the public map."
+    }
+  },
+  "ZGSD": {
+    "construction": "Late 1992",
+    "opened": "18 Jun 1995",
+    "story": "Jinwan Airport is at the southwestern end of Sanzao Island, with the sea off both runway ends. The China International Aviation and Aerospace Exhibition takes place beside it every two years.",
+    "history": "The opening ceremony was on 31 May 1995 and flights began on 18 June. Work on a second terminal started in 2019. No record of its opening was found and the public map has no outline, so only Terminal 1 is in the scene.",
+    "notes": {
+      "05": "Public sources give 7 m and 10 m for the elevation. The scene uses 7 m."
+    }
+  },
+  "ZGFS": {
+    "construction": "Built in 1954",
+    "opened": "Civil trial flights in Jan 1987",
+    "story": "Shadi Airport is northwest of central Foshan among factories, fish ponds and housing. The civil apron is west of the southern runway end.",
+    "history": "Civil flights stopped in 2002 and returned in 2009. A new terminal of about 8,060 square metres opened in December 2024. Only the civil passenger area is shown.",
+    "notes": {
+      "01": "The published length is 2,800 m. The map measures 2,790 m, which the scene uses. The width of 45 m comes from the public map."
+    }
+  },
+  "ZGHA": {
+    "construction": "Jun 1986",
+    "opened": "29 Aug 1989",
+    "story": "Huanghua lies on low hills east of Changsha. Two runways about 380 m apart have the terminals on their west side. A new terminal area is being built to the east.",
+    "history": "Civil flights moved here from Datuopu in August 1989. Terminal 2 opened in July 2011 and the second runway in March 2017. Terminal 3 and a third runway are due to enter service in 2027 and are not in the scene.",
+    "notes": {
+      "18R": "The first runway, extended in 2009.",
+      "18L": "The second runway, in use since 30 March 2017."
+    }
+  },
+  "ZGHY": {
+    "construction": "30 May 2012",
+    "opened": "23 Dec 2014",
+    "story": "Nanyue Airport stands on low hills at Yunji in Hengnan County, with the Xiang River to the east. It is named after Mount Heng, the Southern Mountain, about 60 km to the north.",
+    "history": "It took over from Bajialing Airport, which had been closed for years. The terminal has about 14,000 square metres of floor.",
+    "notes": {
+      "04": "The public map shows 04/22 and the encyclopedia entry 05/23. The scene follows the map."
+    }
+  },
+  "ZGCZ": {
+    "construction": "Jan 2019",
+    "opened": "16 Sep 2021",
+    "story": "Beihu Airport was built on hills southwest of Chenzhou by cutting summits and filling valleys. The ground falls away beyond both runway ends.",
+    "history": "Public sources give 312 m and 326 m for the elevation. The stored terrain predates the airport, so the scene is graded to 312 m.",
+    "notes": {
+      "07": "The mapped line includes paved overruns. The published length is centred on it."
+    }
+  },
+  "ZGSG": {
+    "construction": "Rebuilding from Jun 2019",
+    "opened": "27 Nov 2021",
+    "story": "Danxia Airport lies in the valley of the Wu River at Guitou, with mountains on both sides. It is named after Mount Danxia to the northeast.",
+    "history": "It began as Guitou airfield, built in 1970, which had civil flights from 1986 to 1989. After rebuilding it reopened in November 2021 with a terminal of about 13,300 square metres.",
+    "notes": {
+      "15": "The map measures 2,790 m, which the scene uses. The width of 45 m comes from the public map."
+    }
+  },
+  "ZGYJ": {
+    "construction": "",
+    "opened": "",
+    "story": "Heshan Airport is on flat land north of Yangjiang. Its single runway of about 600 m serves general aviation.",
+    "history": "No reliable date of construction was found. A report from March 2019 mentions a flight from Lianzhou in Zhuhai and back.",
+    "notes": {
+      "17": "The position and length follow the public map. The width of 30 m is an estimate."
+    }
+  },
+  "XGSJ": {
+    "construction": "",
+    "opened": "",
+    "story": "Sanjiao Airport is among creeks, fish ponds and workshops in the northeast of Zhongshan. Its runway of about 640 m serves general aviation.",
+    "history": "No reliable date or published size was found. The stored terrain is close to sea level, so the scene uses 2 m. XGSJ is a code used only in this simulator.",
+    "notes": {
+      "01": "The position and length follow the public map. The width of 23 m is an estimate."
+    }
+  },
+  "XGLZ": {
+    "construction": "First phase finished in late 2018",
+    "opened": "11 Mar 2019",
+    "story": "Lianzhou Airport is in the waterways of northern Doumen, about 50 km from Jinwan Airport.",
+    "history": "It passed inspection on 22 February 2019 and opened on 11 March for training, rescue and other general aviation. The public map has no terminal, so the small building is an estimate. XGLZ is a code used only in this simulator.",
+    "notes": {
+      "01": "The map measures 896 m, which the scene uses. The width of 30 m is an estimate."
+    }
+  },
+  "XHLS": {
+    "construction": "",
+    "opened": "",
+    "story": "Lusong Airport lies among hills south of Zhuzhou, next to an aviation industry park.",
+    "history": "It is a class A1 general airport with a runway. The public map measures 914 m but labels it 800 m, and the rest may be paved overrun. No reliable opening date was found. XHLS is a code used only in this simulator.",
+    "notes": {
+      "03": "The scene uses 914 m, the distance between the mapped ends."
+    }
+  },
+  "XHDP": {
+    "construction": "",
+    "opened": "",
+    "story": "Dapu Airport is on low hills at Dapu in Hengdong County. Its runway of about 800 m serves general aviation.",
+    "history": "No reliable opening date or elevation was found. The stored terrain runs from 71 to 81 m along the strip and the scene uses 76 m. XHDP is a code used only in this simulator.",
+    "notes": {
+      "18": "The position and length follow the public map."
+    }
+  },
+  "XGCC": {
+    "construction": "",
+    "opened": "",
+    "story": "Cencun airfield is in the northeast of Guangzhou's Tianhe District, with Huolu Hill to the north and the city on the other sides.",
+    "history": "No reliable date or published size was found. The stored terrain runs from 7 to 21 m along the strip and the scene uses 13 m. XGCC is a code used only in this simulator.",
+    "notes": {
+      "14": "The runway position and length follow the public map and its width is an estimate. The taxi lane, apron, lights and small buildings are a common simulator layout, not the real facilities."
+    }
+  },
+  "XGFH": {
+    "construction": "",
+    "opened": "",
+    "story": "Fanhu airfield is on the plain of Sanshui in Foshan among fish ponds and villages.",
+    "history": "No reliable date or published size was found. A public list gives 8 m for the elevation while the stored terrain is mostly near 3 m, so the scene uses 5 m. XGFH is a code used only in this simulator.",
+    "notes": {
+      "01": "The runway position and length follow the public map and its width is an estimate. The taxi lane, apron, lights and small buildings are a common simulator layout, not the real facilities."
+    }
+  },
+  "XHLY": {
+    "construction": "",
+    "opened": "",
+    "story": "Leiyang airfield is on hills north of Leiyang, with the Lei River to the east.",
+    "history": "No reliable date or published size was found. The stored terrain runs from 84 to 97 m along the strip and the scene uses 92 m. XHLY is a code used only in this simulator.",
+    "notes": {
+      "04": "The runway position and length follow the public map and its width is an estimate. The taxi lane, apron, lights and small buildings are a common simulator layout, not the real facilities."
+    }
   }
 }

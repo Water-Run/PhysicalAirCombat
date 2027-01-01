@@ -14,6 +14,10 @@ jiangxi-261225.osm.pbf https://download.geofabrik.de/asia/china/jiangxi.html
 zhejiang-261225.osm.pbf https://download.geofabrik.de/asia/china/zhejiang.html
 kyushu-261225.osm.pbf https://download.geofabrik.de/asia/japan/kyushu.html
 hunan-261225.osm.pbf https://download.geofabrik.de/asia/china/hunan.html
+guangxi-261225.osm.pbf https://download.geofabrik.de/asia/china/guangxi.html
+hainan-261225.osm.pbf https://download.geofabrik.de/asia/china/hainan.html
+hubei-261225.osm.pbf https://download.geofabrik.de/asia/china/hubei.html
+anhui-261225.osm.pbf https://download.geofabrik.de/asia/china/anhui.html
 
 The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
 *.json), bridges.batches, metro.water, metro.grid, towns.grid, streets.grid, districts.json,

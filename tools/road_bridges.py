@@ -14,6 +14,8 @@ import json
 
 import numpy as np
 
+import road_delta
+from map_edges import owned
 from road_levels import Crossing, SITES, nearby
 from strait_pages import CITY
 
@@ -435,6 +437,8 @@ class Structure:
     def finish(self):
         if hasattr(self,self.key):
             getattr(self,self.key)()
+        elif self.key in road_delta.TOWERS:
+            road_delta.build(self)
         else:
             from road_crossings import build
             build(self)
@@ -515,12 +519,14 @@ def steelwork(city):
 def build(city: Path, target: Path):
     group=[]
     for site in SITES:
+        if not owned(site.lon,site.lat):continue
         rows=Structure(city,site).finish()
         group.append(rows)
         print(site.key,len(rows["hulls"]),"solid parts",len(rows["wires"]),"visual spans")
-    from road_county import districts
-    group.extend(districts(city,Structure))
-    group.extend(steelwork(city))
+    from road_county import CROSSINGS,districts
+    from road_pairs import PAIR_AXES
+    if owned(CROSSINGS[0][3],CROSSINGS[0][2]):group.extend(districts(city,Structure))
+    if any(owned(lon,lat) for _,lat,lon,*_ in PAIR_AXES):group.extend(steelwork(city))
     if (city/"hongtang.json").is_file():
         from road_hongtang import crossing
         group.append(crossing(city,Structure))

@@ -27,7 +27,7 @@ import street_pages
 import shards
 from civic_geometry import surface
 from gazetteer_check import FIELDS, phase
-from strait_pages import Reader
+from strait_pages import SOUTH, WEST, Reader
 
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT/"data/city"
@@ -165,7 +165,7 @@ class Scenery:
     def street(self, lon, lat):
         """True when the street mask has a road within one cell, about 28 m."""
         r = self.streets
-        x, y = (lon-113)*r.divisions, (lat-21)*r.divisions
+        x, y = (lon-WEST)*r.divisions, (lat-SOUTH)*r.divisions
         key = int(x), int(y)
         if key not in self.pages:
             if len(self.pages) > 400:
@@ -426,7 +426,7 @@ def coast(extracts, regions):
         if when == "now":
             wet = kind in ("bay", "strait")
             around = [surface(lat+y*.0009, lon+x*.0009) for y in (-1, 0, 1) for x in (-1, 0, 1)
-                      if 21 <= lat+y*.0009 < 29 and 113 <= lon+x*.0009 < 125]
+                      if 21 <= lat+y*.0009 < 29 and 112 <= lon+x*.0009 < 125]
             seen = min(around) <= 0 if wet else max(around) > 0
             model = "generic" if seen or kind == "archipelago" else "missing"
             if not seen and kind != "archipelago":

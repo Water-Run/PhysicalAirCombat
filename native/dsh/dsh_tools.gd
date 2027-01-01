@@ -1328,7 +1328,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				point[key]=args[key]
 		point=HOME.START_PROFILE.resolve_point(point,next_plan.aircraft)
 		var limits:=preload("res://geo.gd")
-		if not (point.latitude>=limits.south and point.latitude<limits.north and point.longitude>=limits.chart_west and point.longitude<limits.east and
+		if not (point.latitude>=limits.chart_south and point.latitude<limits.chart_north and point.longitude>=limits.chart_west and point.longitude<limits.east and
 				point.height>=480. and point.height<=14600. and point.heading>=0. and point.heading<=360. and
 				point.speed>=105. and point.speed<=405.):
 			return {"ok":false,"error":"起点超出地图或速度、高度、航向范围"}

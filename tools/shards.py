@@ -11,6 +11,12 @@ folder that holds both forms of one layer is refused: one of them is stale.
   shards.py split [--city DIR] [--source DIR]
   shards.py join DIR [--city DIR]
   shards.py check [--city DIR]
+  shards.py keep BEFORE [--city DIR]
+
+Run keep after a bake, with the city folder from before it. Another build of
+zlib, or another order of rows, writes different bytes for the same content.
+Such pages take their earlier bytes again. A new region then only adds files
+and pages, and the history of the repository does not store the map twice.
 """
 from pathlib import Path
 import argparse
@@ -20,6 +26,7 @@ import json
 import math
 import struct
 import tempfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT/"data/city"
@@ -377,6 +384,84 @@ def join(city, target):
     (target/"landmarks.json").write_bytes(encode(index))
 
 
+HEIGHTS = [5, 6, 7, 12, 13]    # of a railway row: size upwards, rise, foot, height above the ground at both ends
+
+
+def _alike(layer, now, before):
+    """Same content of two pages. Night light may round one step apart, and
+    fitted rows of a railway page may come in another order. Their heights
+    have to agree with the ground to a centimetre, so those stay exact."""
+    if now == before:
+        return True
+    if layer == "railways.rls":
+        import numpy as np
+        from scipy.spatial import cKDTree
+        if len(now) != len(before) or now[:16] != before[:16]:
+            return False
+        a, b = (np.frombuffer(v, "<f4", offset=16).reshape(-1, 16) for v in (now, before))
+        d, i = cKDTree(b).query(a)
+        return d.max() < .06 and len(np.unique(i)) == len(b) and np.abs((a-b[i])[:, HEIGHTS]).max() < .002
+    if not now or not before:
+        return False
+    skip = 16 if layer in BATCHES else 0
+    if now[:skip-4 if skip else 0] != before[:skip-4 if skip else 0]:
+        return False
+    a, b = zlib.decompress(now[skip:]), zlib.decompress(before[skip:])
+    if layer == "night.atlas" and len(a) == len(b):
+        import numpy as np
+        return int(np.abs(np.frombuffer(a, "u1").astype(int)-np.frombuffer(b, "u1")).max()) <= 1
+    return a == b
+
+
+PAGED = ("grounds.grid", "corridors.grid", "tree-clearance.grid", "littoral.grid", "night.atlas")
+
+
+def keep(city, before):
+    """Give every page whose content did not change its earlier bytes."""
+    city, before = Path(city), Path(before)
+    for layer in ("railways.rls", "roadlights.batches"):
+        old = {_key(layer, h): d for h, d in _pages(read(before, layer), layer)}
+        out, count = [], 0
+        for head, data in _pages(read(city, layer), layer):
+            was = old.get(_key(layer, head))
+            if was is not None and was != data and _alike(layer, data, was):
+                data, count = was, count+1
+            out.append(data)
+        (city/layer).write_bytes(BATCHES[layer][0]+struct.pack("<I", len(out))+b"".join(out))
+        print(f"{layer:20s} {count} of {len(out)} pages restored", flush=True)
+        if book(city):
+            _replace(city, layer)
+    for layer in (*GRIDS, *PAGED):
+        if not exists(before, layer):
+            continue
+        (_, west, south, nx, _, div, *form), at = _grid(was := read(before, layer))
+        old = {(south*div+k//(nx*div), west*div+k % (nx*div)): was[a:b] for k, (a, b) in enumerate(zip(at, at[1:]))}
+        raw = read(city, layer)
+        head, at = _grid(raw)
+        _, west, south, nx, _, div, *same = head
+        if same != form:
+            continue
+        pages, count = [], 0
+        for k, (a, b) in enumerate(zip(at, at[1:])):
+            data = raw[a:b]
+            was = old.get((south*div+k//(nx*div), west*div+k % (nx*div)))
+            if was is not None and was != data and _alike(layer, data, was):
+                data, count = was, count+1
+            pages.append(data)
+        (city/layer).write_bytes(_pack_grid(head, pages))
+        print(f"{layer:20s} {count} of {len(pages)} pages restored", flush=True)
+        if layer in GRIDS and book(city):
+            _replace(city, layer)
+
+
+def _replace(city, layer):
+    """Divide one undivided layer that stands beside its own stale shards."""
+    with tempfile.TemporaryDirectory(dir=city.parent) as folder:
+        target = Path(folder)/layer
+        (city/layer).replace(target)
+        split(city, folder, layers=(layer,))
+
+
 def check(city):
     """Every shard is intact, and together they are the recorded layer."""
     data = book(city)
@@ -402,7 +487,7 @@ def check(city):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cli.add_argument("action", choices=("split", "join", "check"))
+    cli.add_argument("action", choices=("split", "join", "check", "keep"))
     cli.add_argument("target", nargs="?", type=Path)
     cli.add_argument("--city", type=Path, default=CITY)
     cli.add_argument("--source", type=Path)
@@ -417,6 +502,10 @@ def main():
         if args.target is None:
             cli.error("join needs a target directory")
         join(args.city, args.target)
+    elif args.action == "keep":
+        if args.target is None:
+            cli.error("keep needs the earlier city folder")
+        keep(args.city, args.target)
     data = check(args.city)
     for name, entry in data["layers"].items():
         sizes = [r["bytes"] for r in entry["files"]]

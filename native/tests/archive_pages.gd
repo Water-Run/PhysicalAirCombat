@@ -22,10 +22,11 @@ func _initialize()->void:
     var args:=OS.get_cmdline_user_args()
     var step:=int(args[0]) if not args.is_empty() else 5
     var missing:=0
+    var sheet:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(root+"/strait.json")).chart_bounds_deg
     for layer in LAYERS:
         var div:int=layer[2]
-        for lat in range(21,29):
-            for lon in range(113,125):
+        for lat in range(int(sheet.south),int(sheet.north)):
+            for lon in range(int(sheet.west),int(sheet.east)):
                 # Every page of the coarse layers, a fixed scatter of the fine ones.
                 for i in div*div:
                     if div>1 and (i*7+lat*3+lon)%step!=0:continue
@@ -33,8 +34,8 @@ func _initialize()->void:
                     var image:Image=CIVIL.read(root+"/city/"+layer[0],layer[1],tile,false)
                     if image==null:missing+=1
                     else:_add(layer[0],Vector2i(lon,lat),image.get_data())
-    for lat in range(21,29):
-        for lon in range(113,125):
+    for lat in range(int(sheet.south),int(sheet.north)):
+        for lon in range(int(sheet.west),int(sheet.east)):
             for i in [0,27,45,63]:
                 var cells:Image=WATER.read(root+"/city/metro.water",Vector2i(lon*8+i%8-1,lat*8+i/8-1))
                 if cells==null:missing+=1

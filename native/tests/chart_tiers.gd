@@ -141,12 +141,13 @@ func run()->void:
     expect(chart.overview and absf(chart.location_at(chart._paper().get_center())[1]-(GEO.chart_west+GEO.east)*.5)<.0001,"zoom did not fit")
     if GEO.chart_west<115.:
         var width:float=(114.+14./60.-GEO.chart_west)*geo.east_scale
-        expect(width>30000. and width<50000.,"western margin")
+        var map:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(source+"/strait.json"))
+        expect(GEO.chart_west==float(map.chart_bounds_deg.west) and width>30000.,"western margin")
         geo.set_origin([23.746777,114.695448,0.])
         chart.layer(5)
         await view("heyuan-transport",196000.,Vector2(1190.,690.))
         var region:=Image.load_from_file(source+"/surface/strait.webp")
-        expect(region!=null and region.get_size()==Vector2i(6000,4000),"regional satellite image")
+        expect(region!=null and region.get_size()==GEO.atlas_cells(source).size*500,"regional satellite image")
         region.generate_mipmaps()
         VIEW.install_satellite(region)
         chart.chart.set_shader_parameter("regional",VIEW.satellite)

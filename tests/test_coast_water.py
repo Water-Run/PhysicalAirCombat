@@ -55,6 +55,48 @@ class Coast(unittest.TestCase):
         self.assertFalse(wet[30,-1])
         self.assertFalse(wet[chart!=80].any())
 
+    def test_dry_samples_are_land_and_not_a_bridge(self):
+        chart = np.full((40,40),80,np.uint8)
+        chart[20:,:] = 40
+        chart[10,:] = 50    # a deck or a dyke one cell wide
+        chart[30:,30:] = 90 # tidal marsh
+        dry = coast.dry_samples(chart,np.arange(40),np.arange(40))
+        self.assertTrue(dry[21:29,1:39].all())
+        self.assertFalse(dry[:20].any())
+        self.assertFalse(dry[31:,31:].any())
+
+    def test_ponds_are_not_tidal_rivers(self):
+        ocean = np.zeros((80,80),bool)
+        ocean[:,:10] = True
+        water = ocean.copy()
+        water[20:32,10:60] = True   # an estuary of 12 cells, 1.4 km
+        water[50:53,10:60] = True   # a creek of three cells
+        water[60:75,40:60] = True   # wide ponds without a mouth
+        river = coast.channels(water,ocean)
+        self.assertTrue(river[20:32,12:55].all())
+        self.assertFalse(river[50:53,16:].any())
+        self.assertFalse(river[60:75,13:].any())
+
+    def test_dykes_rise_with_the_ponds_and_bridges_do_not(self):
+        solid = np.zeros((20,30),bool)
+        solid[:,5] = solid[:,10] = solid[:,20] = True
+        pond = np.zeros_like(solid)
+        pond[:,6:10] = True             # the sea lies west of 5 and east of 10
+        rise = coast.dykes(solid,pond)
+        self.assertTrue(rise[1:-1,[5,10]].all())
+        self.assertFalse(rise[:,20].any())
+
+    def test_embanked_land_stands_above_the_sea(self):
+        from civic_geometry import tile
+        # The ponds of Haiou island in the Pearl River and the polders south of Shunde.
+        for lat,lon in ((22,113),(23,113),(22,112)):
+            low = dem.lattice(dem.coast_bits("strait.low",b"LL01"),lon,lat)
+            land = tile(lat,lon)
+            self.assertGreater(int(low.sum()),100)
+            # The grading of a runway may cut one sample lower.
+            self.assertGreater(float((land[low]>=dem.LOWLAND).mean()),.999)
+            self.assertFalse((low & dem.strait_sea(lon,lat)).any())
+
     def test_worldcover_rejects_one_wet_pixel_on_land(self):
         land = np.full((15,15),40,np.uint8)
         land[7,7] = 80

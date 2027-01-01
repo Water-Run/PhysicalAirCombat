@@ -4,6 +4,9 @@
 Use the same OSM source as strait_water.py. Work in the WT02 grid, where
 each row uses half-open wet intervals. WG02 is the exact 2x2 coverage of
 that same grid. Leave uncharted cells, covered conduits and runways alone.
+
+--dykes does the reverse for the banks between ponds. A cell is wet where its
+centre lies in the water, so a bank thinner than a cell falls apart into dots.
 """
 import argparse
 import json
@@ -44,7 +47,8 @@ def supercover(a,b):
 def evidence(cache):
     import osmium
     cells=[]
-    for name in ("fujian-261225.osm.pbf","taiwan-261225.osm.pbf"):
+    from map_edges import SOURCES, owned
+    for name in (path.name for path in SOURCES):
         path=cache/name
         verify_source(path)
         keep=osmium.filter.KeyFilter("waterway")
@@ -66,7 +70,8 @@ def evidence(cache):
         valid=np.all((p.min(axis=1)<[W,H])&(p.max(axis=1)>=0.),axis=1)
         cells.append(supercover(p[valid,0],p[valid,1]))
         print(name,len(ends),"edges",len(cells[-1]),"cells",flush=True)
-    return np.unique(np.concatenate(cells))
+    cells=np.unique(np.concatenate(cells))
+    return cells[owned(WEST+(cells%(W+1)+.5)/STEP,NORTH-(cells//(W+1)+.5)/STEP)]
 
 
 def intervals(path):
@@ -183,6 +188,85 @@ def dry_strips(city,output):
     return len(selected)
 
 
+DYKE=24.    # m, between two waters. A wider bank has cell centres on it all along.
+BLOCK=16    # boxes to a degree, whole cells each
+FINE=6      # samples across a cell
+
+
+def thin_banks(box,ponds,others):
+    """Cells of a box, rows from the north, that lie in a pond but carry a thin bank on a sixth or more.
+
+    Shapes are in degrees and may reach beyond the box. A cell in any other water stays wet."""
+    import shapely as sp
+    from rasterio.features import rasterize
+    from rasterio.transform import from_bounds
+    west,south,east,north=box
+    n=STEP//BLOCK
+    metres=np.array([111320.*np.cos(np.radians(.5*(south+north))),110790.])
+    local=lambda g:sp.transform(g,lambda p:(p-[west,south])*metres)
+    width,height=(east-west)*metres[0],(north-south)*metres[1]
+    ponds,others=(sp.clip_by_rect(local(g),-60.,-60.,width+60.,height+60.) for g in (ponds,others))
+    water=sp.union_all(np.concatenate((ponds,others)))
+    banks=sp.difference(sp.buffer(sp.buffer(water,.5*DYKE,quad_segs=4),-.5*DYKE,quad_segs=4),water)
+    def raster(shapes,size):
+        shapes=[g for g in np.atleast_1d(shapes) if not sp.is_empty(g) and sp.area(g)>0.]
+        if not shapes:return np.zeros((size,size),np.uint8)
+        return rasterize(shapes,out_shape=(size,size),transform=from_bounds(0.,0.,width,height,size,size),dtype="uint8")
+    share=raster(banks,n*FINE).reshape(n,FINE,n,FINE).sum(axis=(1,3))
+    return (share*6>=FINE*FINE)&(raster(ponds,n)>0)&(raster(others,n)==0)
+
+
+def _box(key):
+    i,j=key
+    box=(WEST+i/BLOCK,NORTH-(j+1)/BLOCK,WEST+(i+1)/BLOCK,NORTH-j/BLOCK)
+    import shapely as sp
+    near=sp.box(box[0]-.001,box[1]-.001,box[2]+.001,box[3]+.001)
+    y,x=np.nonzero(thin_banks(box,*(t.geometries[t.query(near,predicate="intersects")] for t in _box.trees)))
+    n=STEP//BLOCK
+    return (y+j*n).astype(np.int64)*(W+1)+x+i*n
+
+
+def dykes(city,output,cache,jobs):
+    """Dry the cells under the thin banks between ponds. Rivers keep theirs."""
+    import multiprocessing
+    import shapely as sp
+    from map_edges import PROVINCES
+    from reclaimed import ponds
+    header,edges=intervals(city/"metro.water")
+    _box.trees=ponds(cache,PROVINCES,(WEST,NORTH-HEIGHT,WEST+WIDTH,NORTH))
+    b=(sp.bounds(_box.trees[0].geometries)-[WEST,NORTH,WEST,NORTH])*[BLOCK,-BLOCK,BLOCK,-BLOCK]
+    low,high=np.floor(b[:,[0,3]]).astype(int),np.floor(b[:,[2,1]]).astype(int)
+    keys=sorted({(i,j) for (x,y),(u,v) in zip(low,high) for i in range(max(x,0),min(u,WIDTH*BLOCK-1)+1)
+                 for j in range(max(y,0),min(v,HEIGHT*BLOCK-1)+1)})
+    with multiprocessing.get_context("fork").Pool(jobs) as pool:
+        cells=np.unique(np.concatenate(pool.map(_box,keys,chunksize=4)))
+    wet=cells[np.searchsorted(edges,cells,side="right")%2==1]
+    wet=wet[~np.isin(wet,evidence(cache))]
+    total=update_cells(city,output,header,edges,wet,-1)
+    recount(city,output)
+    print(len(_box.trees[0]),"ponds in",len(keys),"boxes,",len(wet),"cells of thin banks dried,",total,"wet cells left")
+
+
+def recount(city,output):
+    """The record of the river bridges counts the chords with water under the middle."""
+    from road_corridors import offsets
+    from road_rivers import wet_centres
+    text=(city/"bridge-profiles.json").read_text("utf8")
+    rivers=json.loads(text)["rivers"]
+    middle=[]
+    for key,parts in rivers["routes"].items():
+        rows=np.fromfile(city/(key+".spans"),"<f4",offset=8).reshape(-1,25)[:,:24].reshape(-1,2,4,3)
+        points=np.concatenate([rows[a:a+n] for a,n in parts])[:,:,:2].mean(axis=(1,2),dtype=float)
+        profile=json.loads((city/(key+".json")).read_text("utf8"))
+        origin,scale=offsets(profile["origin"][1],profile["origin"][0],*profile["scale"])
+        middle.append(points[:,::2]*scale+origin)
+    count=int(wet_centres(output,np.concatenate(middle)).sum())
+    entry='"wet_chords": %d'
+    if text.count(entry%rivers["wet_chords"])!=1:raise ValueError("Unexpected bridge record")
+    (output/"bridge-profiles.json").write_text(text.replace(entry%rivers["wet_chords"],entry%count),"utf8")
+    print("river chords over water",rivers["wet_chords"],"->",count)
+
+
 def update_cells(city,output,header,edges,selected,sign):
     # Symmetric difference cancels boundaries between adjacent cells.
     # All additions are dry and all removals are wet on input.
@@ -224,8 +308,12 @@ if __name__=="__main__":
     ap.add_argument("--output",type=Path,required=True)
     ap.add_argument("--cache",type=Path,default=ROOT/"local/cache")
     ap.add_argument("--dry-strips",action="store_true",help="Remove wet runway cells in both simulation layers")
+    ap.add_argument("--dykes",action="store_true",help="Keep the banks between ponds that are thinner than a cell")
+    ap.add_argument("--jobs",type=int,default=1)
     args=ap.parse_args()
-    if args.dry_strips:
+    if args.dykes:
+        dykes(args.city,args.output,args.cache,args.jobs)
+    elif args.dry_strips:
         dry_strips(args.city,args.output)
     else:
         build(args.city,args.output,evidence(args.cache))

@@ -67,6 +67,14 @@ class Tapers(unittest.TestCase):
         self.assertAlmostEqual(ends[0, 1], 11.)
         self.assertAlmostEqual(ends[9, 1], 15.)
 
+    def test_road_widens_towards_a_fixed_neighbour(self):
+        hold = np.zeros(60)
+        hold[59] = 9.
+        ends = self.solve(hold=hold)
+        self.assertAlmostEqual(ends[29, 1], 9.)
+        self.assertAlmostEqual(ends[29, 0], 7.)
+        self.assertTrue(np.allclose(ends[20:29], 7.))
+
     def test_walls_stay_clear(self):
         *shape, span = self.geometry
         most = np.full(30, 40.)
@@ -76,17 +84,29 @@ class Tapers(unittest.TestCase):
 
 
 class Borders(unittest.TestCase):
+    """Rows: place, height, new width, width before."""
     def test_two_districts_take_the_narrower_width(self):
-        west = np.array([[0., 0., 2., 12.], [500., 0., 2., 9.]])
-        east = np.array([[500.05, 0., 2., 7.5], [900., 0., 2., 7.5]])
+        west = np.array([[0., 0., 2., 12., 9.], [500., 0., 2., 9., 7.]])
+        east = np.array([[500.05, 0., 2., 7.5, 7.], [900., 0., 2., 7.5, 7.]])
         rows, gap = road_tiers.shared({"west": west, "empty": None, "east": east})
         self.assertEqual(len(gap), 1)
         for key in ("west", "east"):
-            self.assertEqual(rows[key].shape, (1, 4))
-            self.assertAlmostEqual(rows[key][0, 3], 7.5)
+            self.assertEqual(rows[key].shape, (1, 6))
+            self.assertAlmostEqual(rows[key][0, 4], 7.5)
+            self.assertEqual(rows[key][0, 5], 0.)
+
+    def test_a_fixed_district_keeps_its_width(self):
+        rows, _ = road_tiers.shared({"old": np.array([[0., 0., 2., 12., 12.]]), "new": np.array([[0., 0., 2., 9., 12.]])}, fixed={"old"})
+        self.assertAlmostEqual(rows["new"][0, 5], 12.)
+        self.assertEqual(rows["old"][0, 5], 0.)
+
+    def test_a_fork_on_the_border_goes_on_as_the_same_road(self):
+        old = np.array([[0., 0., 2., 7.3, 7.3], [0., 0., 2., 10.2, 10.2]])
+        rows, _ = road_tiers.shared({"old": old, "new": np.array([[0., 0., 2., 12., 10.2]])}, fixed={"old"})
+        self.assertAlmostEqual(rows["new"][0, 5], 10.2)
 
     def test_a_road_above_is_another_road(self):
-        rows, gap = road_tiers.shared({"a": np.array([[0., 0., 2., 12.]]), "b": np.array([[0., 0., 9., 7.]])})
+        rows, gap = road_tiers.shared({"a": np.array([[0., 0., 2., 12., 12.]]), "b": np.array([[0., 0., 9., 7., 7.]])})
         self.assertEqual(len(gap), 0)
 
 

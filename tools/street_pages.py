@@ -8,7 +8,8 @@ WL01 pages are deflated vertex arrays. WL02 keeps the same words by column in
 a Zstandard frame at about a quarter of the size. The game reads both, see
 include/aircombat/street_pages.hpp for the layout. Every tool goes through
 open_pages(), which hands out the WL01 form of either, and through save(),
-which keeps the form a file already has. WL02 needs the zstandard package.
+which keeps the form a file already has. WL02 needs the
+zstandard package. Python 3.14 reads it without.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -83,16 +84,31 @@ def pages(raw):
             yield tuple(head), body
             at += 24+packed
     elif tag == b"WL02":
-        from zstandard import ZstdDecompressor
-        unpack = ZstdDecompressor()
+        expand = reader()
+        if not expand:
+            raise ModuleNotFoundError("These street pages need the zstandard package", name="zstandard")
         for _ in range(n):
             *head, size, packed, mode = struct.unpack_from("<iiIIIII", raw, at)
-            yield tuple(head), weave(unpack.decompress(raw[at+28:at+28+packed], max_output_size=size), *head[2:], mode)
+            yield tuple(head), weave(expand(raw[at+28:at+28+packed], size), *head[2:], mode)
             at += 28+packed
     else:
         raise ValueError("Unknown street archive")
     if at != len(raw):
         raise ValueError("Trailing bytes in a street archive")
+
+
+def reader():
+    """A function of a frame and its size, or None without a Zstandard library."""
+    try:
+        from zstandard import ZstdDecompressor
+        return lambda frame, size: ZstdDecompressor().decompress(frame, max_output_size=size)
+    except ModuleNotFoundError:
+        pass
+    try:
+        from compression import zstd
+        return lambda frame, size: zstd.decompress(frame)
+    except ModuleNotFoundError:
+        return None
 
 
 def classic(raw, level=1):

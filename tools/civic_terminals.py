@@ -15,7 +15,7 @@ from shapely.affinity import translate
 
 from civic_geometry import (
     Site, ROOT, PLAIN, STONE, SCREEN, CANOPY, GLASS, LOUVRE, PAVING, GRID,
-    MARK, LAMP, ROOF, BEACON, WALL, TILE, rect, LAWN, LANE
+    MARK, LAMP, ROOF, BEACON, WALL, TILE, rect, LAWN, LANE, scales
 )
 from civic_airports import APRON, SKYLIGHT, terminal, finger, garage
 from airport_furniture import (
@@ -32,6 +32,7 @@ FITTED = {
     "ZSYH": (944., -411., 106., 50., 12.3),
     "RORH": (400., -113., 42., 16., 6.3),
     "TZGA": (432., 128., 77., 26., 7.8),
+    "XGLZ": (450., 128., 42., 14., 6.5),
 }
 
 
@@ -284,7 +285,17 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
     offset=field["width"]*.5
     small=length<1800 or frontage<153.
     span=min(max(width*1.14,46.),length*.68)
-    center=min(max(-(z0+z1)*.5,span*.5+8.),length-span*.5-8.)
+    near,away=-z1,-z0
+    if near<0. or away>length:
+        # A hall that reaches past the end of the strip keeps its apron in
+        # front of it. The apron then runs on to the end of the taxiway.
+        reach=min(93.,max(61.,length*.035))+22.
+        middle=(near+away)*.5
+        low=max(middle-span*.5,near-8.) if near<0. else min(middle-span*.5,length-reach)
+        high=min(middle+span*.5,away+8.) if away>length else max(middle+span*.5,reach)
+        center,span=(low+high)*.5,high-low
+    else:
+        center=min(max(-(z0+z1)*.5,span*.5+8.),length-span*.5-8.)
     end=frontage-3.
     lane=min(126.,frontage*.51)
     begin=max(offset+8.,lane-9.5) if not small else max(offset+8.,end-71.)
@@ -376,7 +387,7 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
     # The point samples above the terminal must use the same ground
     # polygon as the furniture, not an independent protruding rectangle.
     recesses=public_recesses(site,shape,side,end) if field["id"] in (
-        "ZSCN","ZGOW","ZSWZ","ZSGZ","ZGHZ","RCKH","RCSS","ROIG") else []
+        "ZSCN","ZGOW","ZSWZ","ZSGZ","ZGHZ","RCKH","RCSS","ROIG","ZGGG","ZGSD","ZGHA","VMMC") else []
     for k in range(slots):
         z=z0+width*(k+.5)/slots
         span_section=sp.LineString([(0.,z),(side*3200.,z)]).intersection(shape)
@@ -543,7 +554,7 @@ def xiangan(field):
 
 def strip_index():
     """Preselect districts intersecting a runway or an approach corridor."""
-    from civic_geometry import CITY, scales
+    from civic_geometry import CITY
     fields=json.loads((ROOT/"data/airfields.json").read_text("utf8"))
     districts=json.loads((CITY/"districts.json").read_text("utf8"))
     which={}
@@ -583,6 +594,46 @@ def runway_exclusions(rows,lon,lat,east,north,fields):
     return removed
 
 
+def seen_from(site,field,other,hall):
+    """The outline of a hall that is listed with another strip, in the frame of this site."""
+    east,north=scales(other["lat"])
+    a=other["heading"]*pi/180.
+    ring=[]
+    for u,v in np.array(hall["footprint"]).reshape(-1,2):
+        dx,dz=site.local(other["lat"]+(u*cos(a)-v*sin(a))/north,other["lon"]+(u*sin(a)+v*cos(a))/east)
+        ring.append((dx*site.cs+dz*site.sn,dz*site.cs-dx*site.sn))
+    return sp.Polygon(ring)
+
+
+def end_to_end(shape,front):
+    """Whether a hall joined to the front one continues it along the strip.
+
+    The apron of the front hall ends with that hall. One beside it, in the
+    other direction, already stands behind the same apron."""
+    z0,z1=shape.bounds[1],shape.bounds[3]
+    shared=min(z1,front.bounds[3])-max(z0,front.bounds[1])
+    return shared<.25*(z1-z0)
+
+
+def far_side(field,info,fields,table):
+    """The apron on the other face of halls that stand between two strips."""
+    site=Site("terminal_%s_%s"%(field["id"].lower(),field["end"].lower()),field["name"]+"机场站坪",
+              field["lat"],field["lon"],base=field["alt"],near=1980.,far=17200.)
+    with site.at(angle=field["heading"]):
+        halls=[seen_from(site,field,f,h) for f in fields if f["id"]==field["id"]
+               for h in table[f["id"]+"-"+f["end"]].get("halls",[]) if h["osm"] in info["fronts"]]
+        for k,poly in enumerate(sorted(halls,key=lambda p:min(abs(p.bounds[0]),abs(p.bounds[2])))):
+            forecourt(site,field,info["side"],poly,network=k==0)
+        join(site,field,info,fields)
+    return site
+
+
+def join(site,field,info,fields):
+    from service_fields import link
+    for end in info.get("links",()):
+        link(site,field,next(f for f in fields if f["id"]==field["id"] and f["end"]==end))
+
+
 def public_terminals():
     fields=json.loads((ROOT/"data/airfields.json").read_text("utf8"))
     table=plans()
@@ -595,14 +646,28 @@ def public_terminals():
             entries.append(xiangan(field))
             continue
         halls=info.get("halls",[])
-        if "fitted" in info:
+        # "fitted": a strip without a public terminal. "ramp": a civil field whose building stands apart.
+        if "fitted" in info or "ramp" in info:
             from service_fields import service
-            entries.append(service(field,info,[f for f in fields if f["id"]==code and f is not field],cab))
+            site=service(field,info,[f for f in fields if f["id"]==code and f is not field],cab)
+            with site.at(angle=field["heading"]):
+                # A mapped building away from the strip keeps its place without an apron.
+                for h in halls:
+                    poly=sp.Polygon(np.array(h["footprint"]).reshape(-1,2)[:,[1,0]]*np.array([1.,-1.]))
+                    site.mask.append(sp.Polygon([site.point((x,0.,z))[::2] for x,z in list(poly.exterior.coords)[:-1]]).buffer(2.,join_style="mitre"))
+                    shell(site,poly,h["height"],field["name"]+"机场",info["side"],code=code,small=True,regional=False)
+            entries.append(site)
+            continue
+        if "fronts" in info:
+            entries.append(far_side(field,info,fields,table))
             continue
         if not halls and code not in FITTED:
             continue
         side=info["side"]
-        site=Site("terminal_"+code.lower(),field["name"]+"机场航站区",
+        name="terminal_"+code.lower()
+        if any(s.key==name for s in entries):
+            name+="_"+field["end"].lower()
+        site=Site(name,field["name"]+"机场航站区",
                   field["lat"],field["lon"],base=field["alt"],near=1980.,far=17200.,
                   source=[int(h["osm"][1:]) for h in halls])
         small=field["length"]<1800
@@ -623,7 +688,9 @@ def public_terminals():
                 if code.startswith("RC"):name=field["name"]+"航空站"
                 if code.startswith("RO"):name=field["name"]+"空港"
                 shell(site,poly,h,name,side,code=code,small=small,regional=code in ("ZSSM","ZSQZ","RCLY","RCCM"))
-            front=min((a[0] for a in outlines),key=lambda p:min(abs(p.bounds[0]),abs(p.bounds[2])))
+            # A hall behind another one, or with its other face to the next strip, has no apron here.
+            shown=[a[0] for a,h in zip(outlines,halls or [{"osm":""}]) if h["osm"] in info.get("aprons",[h["osm"]])]
+            front=min(shown,key=lambda p:min(abs(p.bounds[0]),abs(p.bounds[2])))
             if code in ("ZGSZ","VHHH"):
                 from terminal_hubs import complex_apron
                 complex_apron(site,field,fields,outlines,cab)
@@ -654,13 +721,16 @@ def public_terminals():
                 site.paving(701.,-1898.,16.,673.,.29,"666b69",LANE,18.)
             else:
                 forecourt(site,field,side,front,route=info.get("taxi",{}).get("lines",()))
-                if len(outlines)==1:
+                join(site,field,info,fields)
+                if not info.get("access",True):
+                    pass
+                elif len(outlines)==1:
                     forecourt_access(site,front,side,small)
-                else:
-                    for poly,_ in outlines:
-                        if poly is not front and poly.distance(front)>16.:
+                if len(outlines)>1:
+                    for poly in shown:
+                        if poly is not front and (poly.distance(front)>16. or end_to_end(poly,front)):
                             forecourt(site,field,side,poly,network=False)
-                    if len(outlines)<=3:
+                    if len(outlines)<=3 and info.get("access",True):
                         forecourt_access(site,max(outlines,key=lambda a:a[0].area)[0],side,small)
             x0,z0,x1,z1=front.bounds
             x,z=(x0+x1)*.5,z0-21.

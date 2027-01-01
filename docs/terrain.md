@@ -1,6 +1,6 @@
 # 台湾海峡地景
 
-[区域定义](../data/strait.json)采用 WGS84。航图覆盖东经 113°45′ 至 125°、北纬 21° 至 29°，包括福建、台湾本岛、海峡诸岛、河源及周边省份落在图内的部分。航图和 96 个高程分块的范围有差别。整度地形西界是东经 113°，北缘另保留进近用的高程采样。详见[航图范围](chart30.md)、[逐区清单](scenery30-sectors.csv)与[逐方向余量](scenery30-margins.csv)。
+[区域定义](../data/strait.json)采用 WGS84。航图覆盖东经 112° 至 125°、北纬 21° 至 29°，包括福建、台湾本岛、海峡诸岛、珠三角、湘江中下游及周边省份落在图内的部分。160 个高程分块的范围更大，从东经 109° 到 125°、北纬 20° 到 30°，为后续扩图和图边进近留出地形。详见[航图范围](chart30.md)、[逐区清单](scenery30-sectors.csv)与[逐方向余量](scenery30-margins.csv)。
 
 下文保留早期图幅的生成与对照方法。扩区后应按[本轮地景复测](scenery30.md#复拍和复测)和各数据目录的来源清单复建。
 
@@ -47,7 +47,7 @@ python -B tests/test_plan_terrain.py
 
 ## 离线高程包
 
-[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 96 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，76 条场景跑道记录分布于 65 个场址。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
+[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 160 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，97 条场景跑道记录分布于 81 个场址。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
 
 重建时在独立 Python 环境安装 NumPy，执行 `python tools/bake_terrain.py`。工具从公共数据源拉取缺少的原始块并缓存在 `local/cache/`，检验哈希后才重建。若修改[机场数据](../data/airfields.json)，还应执行 `python tools/aircraft.py` 以同步 C++ 跑道定义。
 
@@ -87,7 +87,7 @@ SG01 使用小端序。表头 `<4s5HI` 依次保存标识、西南角经纬度�
 
 ```text
 git show 5f7fdd53:data/city/shore-grades.bin > local/shore-base.bin
-python -B tools/shore_grades.py --source local/cache --base local/shore-base.bin --extend fujian guangdong --output data/city/shore-grades.bin --check
+python -B tools/shore_grades.py --source local/cache --base local/shore-base.bin --extend fujian guangdong guangxi --output data/city/shore-grades.bin --check
 ```
 
 去掉 `--check` 即写出文件。不带 `--extend` 会从头生成，因为岸线闭合方式已变，结果与已发布的 38,666 条不同，不能拿来核对。
@@ -108,7 +108,7 @@ python -B tools/shore_grades.py --source local/cache --base local/shore-base.bin
 | 潮汕 | 60.6 千米 | 57.8 千米 | 55.5 千米 |
 | 厦门湾 | 120.1 千米 | 110.9 千米 | 104.1 千米 |
 
-粤闽两省还剩 698 千米。其中 325 千米落在已标注水体及其边缘、岸线外侧或孤立格点，185 千米受低桥面和引桥限制，94 千米受楼体基座限制，72 千米受轨道支承限制，20 千米在跑道保护带内，2 千米受地标限制。浙江与台湾的岸线尚未处理。
+粤闽两省还剩 698 千米。其中 325 千米落在已标注水体及其边缘、岸线外侧或孤立格点，185 千米受低桥面和引桥限制，94 千米受楼体基座限制，72 千米受轨道支承限制，20 千米在跑道保护带内，2 千米受地标限制。浙江与台湾的岸线当时没有处理。这张表是 2026 年 12 月那次修订的记录，此后全图的低地和新围垦区一起改过，现状见[道路落海检查](coast.md#道路落海检查)。
 
 后海塔楼东侧（北纬 22.5125° 至 22.5215°，东经 113.940° 至 113.952°）约 2.2 千米道路仍画在水上。那里的引桥从 0 米地面起坡，跨底最低 −0.08 米，任何补高都会进入净空保护范围。解决它要连同桥面数据一起重烘，本次未做。前海立交桥下也有同类情形。
 
@@ -212,6 +212,8 @@ python tools/bay_municipal.py --refresh
 
 原始河流估宽可小于一个接触格。斜向穿越格界时，同一条河在桥两侧会分成断续水斑。在基础水域和交通文件生成后，运行 `python tools/river_coverage.py --city BASE --output PATCH`，把差量目录里的 `metro.water` 和 `metro.grid` 一起覆盖到制作副本，再拟合桥面。原始提取文件保留在本机缓存，校验值见城市目录。该步骤保留公开地图上明河中心线实际穿过的格子，不跨越河道之间的空白，也不延伸到隧渠、季节性水道或渡槽。候选格中有 241 格触及机场预留带或楼心，另有 16,071 格与地面道路的中心或路肩样点重叠，均维持原干地状态。
 
+塘堤相反，窄于一格时会断成一串沙点。水体文件定稿后运行 `python tools/river_coverage.py --dykes --output PATCH`，在标明是鱼塘或盐田的水面里，把两片水之间窄于 24 米的堤按实际轮廓找出来，堤占到六分之一以上的格子改为干地。河流、运河和其他水面不受影响。全图 117,026 口塘，共改 224,916 格，占水面格数的 0.25%，不足 12 格的碎地块从 43,133 处减到 22,328 处。改后堤宽一至两格，即 17 至 36 米，比多数真实塘堤宽，这是格距所限。已知边界：堤占不到六分之一的格子没有补，个别塘堤仍断成几段。水面、接触和水深都读同一份水格，改后要重跑 `tools/water_body.py`。`bridge-profiles.json` 里桥下有水的弦数会一起重数，差量目录里的这个文件也要覆盖过去。
+
 永泰清凉溪在城区沿原河线每米取一点，共取 3,461 点，原先 634 点落在干格，修订后为零。原生接触验收另沿如意桥至南门桥方向抽查两段共 402 个中心点和 804 个两岸点。远景与近景在同一份湿格上估算砾滩、护岸和浅水边界。边缘圆整仅作用于画面。河道中心与宽度受公开图精度、16 至 18 米格距及枯水季差异限制，未加入实测水深或实时水位。
 
 ### 狭窄内河的可见边界与接触边界
@@ -275,16 +277,17 @@ godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/wi
 
 | 图层 | 归档 | 片数 | 最大一片 |
 | --- | --- | ---: | ---: |
-| 地标与承载体 | LM01 · `landmarks.lmk` | 20 | 42.3 MB |
-| 居住区网格 | CH01 · `communities.lmk` | 16 | 25.3 MB |
-| 远景桥面 | BR01 · `bridges.batches` | 27 | 11.0 MB |
-| 铁路 | RR02 · `railways.rls` | 23 | 12.0 MB |
-| 路灯 | RL01 · `roadlights.batches` | 27 | 7.0 MB |
+| 地标与承载体 | LM01 · `landmarks.lmk` | 20 | 41.2 MB |
+| 居住区网格 | CH01 · `communities.lmk` | 18 | 24.5 MB |
+| 远景桥面 | BR01 · `bridges.batches` | 27 | 23.0 MB |
+| 铁路 | RR02 · `railways.rls` | 28 | 14.7 MB |
+| 路灯 | RL01 · `roadlights.batches` | 31 | 12.1 MB |
 | 街道覆盖 | SC02 · `streets.grid` | 23 | 13.6 MB |
 
 - 代码托管的单文件上限是 100 MB。扩图后这些文件都会超出，而且改动任何一处都要重传整份。
 - 方格接缝取偶数经度和奇数纬度，与扩容各期的边界重合。后一期只新增或改写相关方格，不必重做全图。
 - 每一片都是同一格式的完整小文件，记录逐字节保留。`landmarks.json` 的每个站点另记所在片号。
+- 扩图后运行 `python tools/shards.py keep 旧城市目录`。内容没有变的分页会换回原来的字节，仓库只增加真正变化的部分。
 - 烘焙脚本仍写整份文件，写完由 `shards.settle` 拆开。Python 统一从 [`tools/shards.py`](../tools/shards.py) 读取，C++ 用 `src/shards.hpp`，Godot 用 `native/shards.gd`。整份与分片同时存在时会报错，避免误读旧数据。
 
 ```sh
@@ -315,9 +318,9 @@ python -B tools/verify_strait.py --sources
 
 从两份公开地物提取中读取闭合海岸轮廓，多段海岸只在真实端点相接时闭合。按游戏使用的高程网格和双线性插值复查。原来轮廓内没有采样点的岛屿，有一部分在插值后仍高于海平面。这些地物沿用原地形，不重复加高。
 
-余下 1,464 个闭合小轮廓补充独立地表。269 个有原始 1 角秒 Skadi 正高程样点，按距离插值并在岸边收至海面。其余 1,195 个以距岸距离估算低矮露岩，最高 6 米。轮廓来自 OSM，估高不反映实测海拔和潮汐。没有闭合轮廓或只有地名标记的礁石不凭空增加陆地。记录的投影面积不作海岛统计。
+共 8,211 个闭合小轮廓补充独立地表。2,800 个有原始 1 角秒 Skadi 正高程样点，按距离插值并在岸边收至海面。其余 5,411 个以距岸距离估算低矮露岩，最高 6 米。轮廓来自 OSM，估高不反映实测海拔和潮汐。没有闭合轮廓或只有地名标记的礁石不凭空增加陆地。记录的投影面积不作海岛统计。
 
-可用 `python -B tools/strait_islets.py --extract` 重建。SI01 保存 138 组共 110,160 个三角面。飞行核心根据查询位置选择相邻面片，在三角形内插值地表高度。地面和水面接触都读取这项高度。图像按区域接近时加载同一组面片，沿用远景桥面的经线收敛校正。C++ 检查每个三角形中心的高度，另对照七星岩的干地与旁边水面。无窗口客户端在北纬 22° 以南和福建近海分别复核 72 和 48 个面片，投影偏差峰值约 2.2 厘米。
+可用 `python -B tools/strait_islets.py --extract` 重建。扩图时随后运行 `python -B tools/annex.py --islets 旧城市目录 --edge 接缝经度`，放回旧图幅已补的江心洲和隧道口岸线。SI01 保存 464 组共 535,406 个三角面。飞行核心根据查询位置选择相邻面片，在三角形内插值地表高度。地面和水面接触都读取这项高度。图像按区域接近时加载同一组面片，沿用远景桥面的经线收敛校正。C++ 检查每个三角形中心的高度，另对照七星岩的干地与旁边水面。无窗口客户端在北纬 22° 以南和福建近海分别复核 72 和 48 个面片，投影偏差峰值约 2.2 厘米。
 
 ## 住宅与院落
 

@@ -19,12 +19,15 @@ Coastal masks and corrected samples of strait.acd:
 https://esa-worldcover.org/en/data-access
 https://creativecommons.org/licenses/by/4.0/
 tools/bay_water.py retains the original Xiamen Bay survey in bay.sea.
-tools/coast_water.py derives strait.sea across the region from fourteen Map
+tools/coast_water.py derives strait.sea across the region from twenty-one Map
 overviews. coast.sha256 covers the 4,500 x 4,500 unsigned class values of
 each overview in row-major order, excluding the NumPy file header.
 tools/bake_terrain.py applies the masks before runway grading. A sparse list
 of prior shoreline foundations is credited separately in ../city/NOTICE.txt.
 The negative values encode water coverage, not surveyed bathymetry.
+strait.low marks the land of the same overviews and the ponds and creeks that do
+not open to the sea. Where the source elevation there is below one metre, one
+metre stands in for it. This is an estimate, not a survey.
 
 approach.band is a reduced terrain strip for the northern airport approaches. The elevation tiles in approach.sha256 and the WorldCover sheets in coast.sha256 use the same credits as the main grid. The chart remains bounded by 21–29 N.
 

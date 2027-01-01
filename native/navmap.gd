@@ -106,11 +106,11 @@ func _paper()->Rect2:
 
 func overview_span()->float:
     var box:=_paper()
-    return size.y*maxf((GEO.east-GEO.chart_west)*geo.east_scale/box.size.x,(GEO.north-GEO.south)*geo.north_scale/box.size.y)
+    return size.y*maxf((GEO.east-GEO.chart_west)*geo.east_scale/box.size.x,(GEO.chart_north-GEO.chart_south)*geo.north_scale/box.size.y)
 
 func _fit()->void:
     span=overview_span()
-    var shift:=Vector2(((GEO.chart_west+GEO.east)*.5-geo.lon)*geo.east_scale,(geo.lat-(GEO.south+GEO.north)*.5)*geo.north_scale)
+    var shift:=Vector2(((GEO.chart_west+GEO.east)*.5-geo.lon)*geo.east_scale,(geo.lat-(GEO.chart_south+GEO.chart_north)*.5)*geo.north_scale)
     offset=_paper().get_center()-size*.5-shift*size.y/span
 
 func show_all()->void:
@@ -134,14 +134,14 @@ static func edge_lengths()->Vector3:
     var north:=GEO.new()
     var mid:=GEO.new()
     var south:=GEO.new()
-    north.set_origin([GEO.north,GEO.chart_west,0.])
-    mid.set_origin([.5*(GEO.north+GEO.south),GEO.chart_west,0.])
-    south.set_origin([GEO.south,GEO.chart_west,0.])
-    var meridian:=(north.north_scale+4.*mid.north_scale+south.north_scale)*(GEO.north-GEO.south)/6.
+    north.set_origin([GEO.chart_north,GEO.chart_west,0.])
+    mid.set_origin([.5*(GEO.chart_north+GEO.chart_south),GEO.chart_west,0.])
+    south.set_origin([GEO.chart_south,GEO.chart_west,0.])
+    var meridian:=(north.north_scale+4.*mid.north_scale+south.north_scale)*(GEO.chart_north-GEO.chart_south)/6.
     return .001*Vector3(north.east_scale*(GEO.east-GEO.chart_west),meridian,south.east_scale*(GEO.east-GEO.chart_west))
 
 func _border()->void:
-    var corners:=Rect2(_point([GEO.north,GEO.chart_west]),_point([GEO.south,GEO.east])-_point([GEO.north,GEO.chart_west]))
+    var corners:=Rect2(_point([GEO.chart_north,GEO.chart_west]),_point([GEO.chart_south,GEO.east])-_point([GEO.chart_north,GEO.chart_west]))
     frame_rect=corners
     var lengths:=edge_lengths()
     var ink:=Color("bad2e6")
@@ -172,7 +172,10 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     if not source_root.is_empty():GEO.use_map(source_root)
     chart.set_shader_parameter("longitude_grid",Vector2(GEO.atlas_west,GEO.east-GEO.atlas_west))
     chart.set_shader_parameter("latitude_grid",Vector2(GEO.south,GEO.north-GEO.south))
-    chart.set_shader_parameter("west_clip",(GEO.chart_west-GEO.atlas_west)/(GEO.east-GEO.atlas_west))
+    var cells:=Vector2(GEO.east-GEO.atlas_west,GEO.north-GEO.south)
+    var low:=Vector2(GEO.chart_west-GEO.atlas_west,GEO.chart_south-GEO.south)/cells
+    var high:=Vector2(1.,(GEO.chart_north-GEO.south)/cells.y)
+    chart.set_shader_parameter("chart_clip",Vector4(low.x,low.y,high.x,high.y))
     chart.set_shader_parameter("atlas",atlas)
     if satellite!=null:
         chart.set_shader_parameter("regional",satellite)
@@ -421,7 +424,7 @@ func _sync_networks()->void:
     route_key=signature
     route_clip.visible=layer_index==5
     if route_clip.visible:
-        var border:=Rect2(_point([GEO.north,GEO.chart_west]),_point([GEO.south,GEO.east])-_point([GEO.north,GEO.chart_west]))
+        var border:=Rect2(_point([GEO.chart_north,GEO.chart_west]),_point([GEO.chart_south,GEO.east])-_point([GEO.chart_north,GEO.chart_west]))
         var clip:=border.intersection(Rect2(Vector2.ZERO,size))
         route_clip.position=clip.position
         route_clip.size=clip.size
@@ -537,7 +540,7 @@ func _paint()->void:
         avoid.append(Rect2(waypoint+Vector2(-10.,-28.),Vector2(92.,41.)))
     if overview:_border()
     else:frame_rect=Rect2()
-    var paper:=Rect2(_point([GEO.north,GEO.chart_west]),_point([GEO.south,GEO.east])-_point([GEO.north,GEO.chart_west]))
+    var paper:=Rect2(_point([GEO.chart_north,GEO.chart_west]),_point([GEO.chart_south,GEO.east])-_point([GEO.chart_north,GEO.chart_west]))
     if not paper.encloses(room):
         var inside:=paper.grow(-2.).intersection(Rect2(Vector2.ZERO,size))
         room=room.intersection(inside)

@@ -66,9 +66,10 @@ if __name__=="__main__":
     if p.southwest:bounds.update(southwest_west=p.southwest[0],southwest_north=p.southwest[1])
     rows=table(json.loads(p.fields.read_text("utf8")),bounds)
     if p.out:
-        with p.out.open("w",encoding="utf-8-sig",newline="") as f:
-            writer=csv.writer(f)
-            writer.writerow(["场景","代号","起飞方向","出跑道后至图边公里","图边"])
-            writer.writerows(rows)
+        ground={tuple(r[:3]):r[3:] for r in table(json.loads(p.fields.read_text("utf8")),area["bounds_deg"])}
+        with p.out.open("w",encoding="utf8",newline="") as f:
+            writer=csv.writer(f,lineterminator="\n")
+            writer.writerow(["airport","id","direction","chart_km","chart_edge","terrain_km","terrain_edge"])
+            writer.writerows([*r,*ground[tuple(r[:3])]] for r in rows)
     print(len(rows),"directions",sum(r[3]<40 for r in rows),"shorter than 40 km")
     for row in rows[:12]:print(*row)

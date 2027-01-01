@@ -4,8 +4,8 @@ import argparse
 from pathlib import Path
 import json
 import osmium
-from strait_pages import ROOT,CITY,EAST,SOUTH,NORTH,verify_source
-from map_edges import WEST
+from strait_pages import ROOT,CITY,verify_source
+from map_edges import WEST,SOUTH,EAST,NORTH
 
 
 def extract(cache):
