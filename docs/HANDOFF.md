@@ -17,7 +17,19 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | Codex 渲染 | 本轮收尾。远景与机场 U1260、镜头加载 U1261、排气 U1257 和碰撞耗时的[复验记录与余项](render-and-impact.md) | 文件已释放 |
 | Codex Wiki | 救生页 U1237，试听标签 U1258，挂载演示 U1259 的页面部分 | `native/wiki*.gd`、`native/handbook*.gd`、`native/equipment_*.gd`、`native/store_manual.gd` |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
-| Codex 调试 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，原有调试工作 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
+| Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
+| Codex 新机体甲 | B747‑400，AI 机，U1200 | 见下面“新机体怎么做” |
+| Codex 新机体乙 | 苏‑30MKK，AI 机，U1200。先做外形和 AI，座舱以后再说 | 见下面“新机体怎么做” |
+
+#### 新机体怎么做
+
+- 每型一个独立工作树和临时分支，从最新 main 建。远端算力的设置从已收工的工作树复制 `local/remote.json`，把 `name` 换成自己的名字：甲用 wiki 那份，乙用 liveries 那份，启动器与回放沿用 debug 那份。
+- 新建的文件放 `tools/modeler/fleet/`，以机型标识开头。本型的数据放 `data/shells/`、`data/gear/` 和各数据表里自己的那一行。
+- 不改 `mechanics.ts`、`bays.ts`、`sections.ts`、`geometry.ts` 这些共用文件，机体线正在用。需要新的共用能力时先在留言里写明。`aircraft.ts` 和 `export.ts` 里只加登记本型的几行。
+- 不改 `src/structure.cpp`、`src/hull_loads.cpp`、`src/hydrodynamics.cpp`、`src/contact.cpp`，主会话正在改。`src/aircraft/*.inc` 是生成文件，冲突时重新生成。
+- 先找本型实拍与三视图，按[实拍验收](model-verification.md#实拍对照是发布条件)留同角度对照。验收包括 `skin_audit`、`crossing`、`shell_audit`、`model_guard`、收放轮扫描、油箱与机内设备。
+- 先作为 AI 机接入，不进可驾驶名单。挂架外形归建模，挂载配置归军械专项。
+- 分三段推送：参数与外形、起落架与活动件、机内设备与涂装。每段完整测试通过再推。
 
 同一型的外形由机体线改，内部设备由机体系统专项改。机体系统专项要重烘机体时先留言，等机体线推送后再烘，避免两边各出一份。
 
