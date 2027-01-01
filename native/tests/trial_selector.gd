@@ -89,7 +89,12 @@ func _select_route(page:EDITOR,preset:int,contact:bool,kind:String)->void:
         var first:Dictionary=JSON.parse_string(lib.exchange(JSON.stringify({"op":"start","config":sent})))
         if not check(first.get("ok",false) and first.objects.size()==1 and int(first.objects[0].type)==code,
                 "runtime mismatch "+str(code)):return
-        if preset==6:_inert_trial(config)
+        if preset==6:
+            _inert_trial(config)
+            if code==default_id:
+                var miss:=config.duplicate(true)
+                miss.testVertical=.55
+                _inert_trial(miss,false)
     page.panel.get_node("RestoreTrial").pressed.emit()
     check(page.conditions().testWeapon==default_id,"reset did not restore preset "+str(preset))
 
@@ -119,7 +124,7 @@ func _record(config:Dictionary,legacy:bool)->void:
     else:check(note.contains(recorded.family) and note.contains(STORES.mass(recorded)),"missing archived fields")
     viewer.finish()
 
-func _inert_trial(config:Dictionary)->void:
+func _inert_trial(config:Dictionary,expected:=true)->void:
     var packet:Dictionary=JSON.parse_string(lib.exchange(JSON.stringify({"op":"start","config":config})))
     if not check(packet.get("ok",false),"inert start"):return
     var contact:=false
@@ -129,7 +134,7 @@ func _inert_trial(config:Dictionary)->void:
         for event in packet.events:
             check(event.key not in ["direct","proximity"],"unexpected detonation of an inert item")
             if event.key in ["inert_contact","inert_exit","ricochet"]:contact=true
-    check(contact,"inert contact was not exercised")
+    check(contact==expected,"inert contact mismatch for %d at vertical offset %.2f"%[config.testWeapon,config.testVertical])
 
 func _native_matrix(page:EDITOR)->void:
     page._apply(45)
