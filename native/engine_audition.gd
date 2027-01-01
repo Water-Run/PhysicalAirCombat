@@ -148,7 +148,7 @@ func dashboard(panel:Control,width:float)->float:
     var half:=minf(150.,floorf((width-8.)*.5))
     quick_play=C.button(panel,"播放",20.,9.,half,39.,toggle,"primary","play--filled",15)
     quick_play.name="PlayEngine"
-    C.button(panel,BOOK.words("试车设置","試車設定","Test settings"),28.+half,9.,half,39.,_expand,
+    C.button(panel,C.UI.text("试车设置"),28.+half,9.,half,39.,_expand,
         "secondary","settings--adjust",15).name="EngineSettings"
     var x:=20. if compact else 42.+2.*half
     var y:=53. if compact else 9.

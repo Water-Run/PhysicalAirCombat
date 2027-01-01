@@ -34,6 +34,8 @@ static func caption(code:String)->String:
     var key:="caption_en" if not LABELS.locale.begins_with("zh") else "caption_tw" if LABELS.locale=="zh_TW" else "caption"
     var prefix:=BOOK.words("近型实拍","近型實拍","Related variant") if data.get("related",false) else BOOK.words("实拍","實拍","Photograph")
     var line:=str(data.get(key,data.get("caption","")))
+    if not LABELS.locale.begins_with("zh") and C.UI.DATA.WORDS.has(data.get("caption","")):
+        line=C.UI.text(data.caption)
     if LABELS.locale=="zh_TW" and not data.has("caption_tw"):line=preload("res://zh_script.gd").convert(line,"zh_TW")
     if data.get("related",false):
         line=line.trim_prefix("近型参照 · ").trim_prefix("近型參照 · ").trim_prefix("Related variant · ")
@@ -43,7 +45,7 @@ static func unavailable()->String:
     return BOOK.words("暂无可用实拍，图为模拟机型俯视轮廓。","暫無可用實拍，圖為模擬機型俯視輪廓。","No photograph available. Simulator plan view.")
 
 static func legend(number:int,description_text:String)->String:
-    return BOOK.words("图 %d","圖 %d","Fig. %d")%number+"    "+description_text
+    return C.UI.text("图 %d")%number+"    "+description_text
 
 static func number(sheet:Control,code:String)->int:
     var figures:Dictionary=sheet.get_meta("figures",{})
@@ -139,7 +141,7 @@ static func viewer(parent:Control,code:String,close:Callable,figure:=1)->Control
     var area:=parent.size
     var margin:=clampf(area.x*.036,22.,56.)
     C.divider(zoom,0.,0.,area.x,area.y,BOOK.paper())
-    var back:=C.button(zoom,BOOK.words("返回正文","返回正文","Back to article"),margin,5.,184.,42.,close,
+    var back:=C.button(zoom,C.UI.text("返回正文"),margin,5.,184.,42.,close,
         "secondary","arrow--left",16)
     back.name="ClosePhoto"
     back.grab_focus()

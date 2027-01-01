@@ -32,8 +32,7 @@ func _listen_panel()->float:
     if not bench.setup(bench_source.runtime,bench_source.root,bench_source.aircraft,bench_source.title,bench_source.level):
         bench.queue_free()
         bench=null
-        return _paragraph(BOOK.words("此发动机的试听数据不可用。","此發動機的試聽資料不可用。",
-            "Audio data for this engine is unavailable."),16.)
+        return _paragraph(C.UI.text("此发动机的试听数据不可用。"),16.)
     bench.closed.connect(func():
         bench=null
         if current==listen_index:show_section(0))

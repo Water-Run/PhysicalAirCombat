@@ -118,9 +118,8 @@ const TERMS:={
     "发动机":["發動機","Engines"],"雷达":["雷達","Radar"],"传感器":["感測器","Sensors"],"救生":["救生","Escape"],
     "挂载":["掛載","Stores"],"试算":["試算","Performance"],"接地":["接地","Landing"],
     "原理":["原理","Principle"],"转子":["轉子","Rotors"],"适用机型":["適用機型","Aircraft"],
-    "试听":["試聽","Listen"],"展品说明":["展品說明","Exhibit"],
     "其他挂载":["其他掛載","Other stores"],"演示":["演示","Demo"],"充填":["充填","Fuel"],
-    "查看资料":["查看資料","Reference"],"机长":["機長","Length"],"翼展":["翼展","Span"],
+    "机长":["機長","Length"],"翼展":["翼展","Span"],
     "翼面积":["翼面積","Wing area"],"机内燃油":["機內燃油","Internal fuel"],
     "设计正过载":["設計正過載","Load limit"],"动力":["動力","Powerplant"],
     "装备空重":["裝備空重","Equipped empty mass"],"满内油质量":["滿內油質量","Full-fuel mass"],
@@ -152,6 +151,7 @@ const TERMS:={
     "组成":["構造","Structure"],"结构":["結構","Structure"],"工作原理":["工作原理","Operation"]}
 
 static func term(label:String)->String:
+    if label in ["试听","展品说明","查看资料"]:return C.UI.text(label)
     if not TERMS.has(label):return label
     return B.words(label,TERMS[label][0],TERMS[label][1])
 
@@ -189,7 +189,7 @@ func _actions(titles:Array)->void:
     var x:=margin+primary+8.
     index=C.field(self,headings,0,x,8.,nav,42.,_jump)
     index.name="ArticleIndex"
-    index.accessibility_name=B.words("页内目录","頁內目錄","Contents")
+    index.accessibility_name=C.UI.text("页内目录")
     index.tooltip_text=index.accessibility_name
     index.add_theme_font_size_override("font_size",15)
     scroll.get_v_scroll_bar().value_changed.connect(_locate)
@@ -212,7 +212,7 @@ func _actions(titles:Array)->void:
         chapters.name="ModelChapters"
         chapters.allow_reselect=true
         chapters.add_theme_font_size_override("font_size",15)
-        chapters.tooltip_text=B.words("模型分栏","模型分欄","Model sections")
+        chapters.tooltip_text=C.UI.text("模型分栏")
     else:
         var extra:=(room-needed)/maxi(1,order.size())
         for slot in order.size():
@@ -242,10 +242,10 @@ const PLATES:={
 # These are reading cues. The photographer's caption and licence stay
 # attached to the image even when it is opened from another article.
 const DETAILS:={
-    "engine-F100-PW-220":["双发中的一台","One of the two engines"],
-    "eagle-tail":["双垂尾与检修空间","Twin fins and maintenance access"],
-    "seat-MiG-29A":["K‑36DM 的头靠与约束带","K-36DM headrest and restraints"],
-    "store-7":["翼下的挂架与导轨","Underwing pylon and rail"]}
+    "engine-F100-PW-220":"双发中的一台",
+    "eagle-tail":"双垂尾与检修空间",
+    "seat-MiG-29A":"K‑36DM 的头靠与约束带",
+    "store-7":"翼下的挂架与导轨"}
 
 func _open_photo(code:="")->void:
     if is_instance_valid(zoom):return
@@ -268,10 +268,10 @@ func _photo(code:String,tag:String,x:float,y:float,w:float)->float:
     if code.is_empty() or not PHOTO.available(code):return y
     if tag=="Study" and FORM.has(code):
         var fit:=id.begins_with("seat-") or id.begins_with("sensor-") or id.begins_with("engine-")
-        var cue:=B.words("装机参考","裝機參考","Installation") if fit else B.words("机型对照","機型對照","Aircraft comparison")
+        var cue:=B.words("装机参考","裝機參考","Installation") if fit else C.UI.text("机型对照")
         y=B.paragraph(sheet,cue+"    /    "+N.title(code),x,y,w,14,C.PALE,heights)+5.
     if tag.begins_with("PeriodPhoto") and DETAILS.has(code):
-        y=B.prose(sheet,STUDIES.localized(DETAILS[code],N.locale),x,y,w,heights,18,C.PALE,true,4)+7.
+        y=B.prose(sheet,C.UI.text(DETAILS[code]),x,y,w,heights,18,C.PALE,true,4)+7.
     return PHOTO.draw(sheet,code,x,y,w,minf(316.,w*.68),heights,_open_photo.bind(code),tag)+12.
 
 func _cover(preview:Texture2D,y:float,w:float)->float:
@@ -288,8 +288,7 @@ func _cover(preview:Texture2D,y:float,w:float)->float:
     model.mouse_filter=Control.MOUSE_FILTER_IGNORE
     C.place(sheet,model,0.,y,w,area)
     var subject:=get_parent().get_node_or_null("ArticleTitle") as Label
-    var caption:=(subject.text+"    " if subject!=null else "")+B.words("模拟器三维模型 · 暂无对应实拍",
-        "模擬器三維模型 · 暫無對應實拍","Simulator model · No matching photograph")
+    var caption:=(subject.text+"    " if subject!=null else "")+C.UI.text("模拟器三维模型 · 暂无对应实拍")
     var bottom:=B.paragraph(sheet,PHOTO.legend(PHOTO.number(sheet,id),caption),0.,y+area+9.,w,15,C.MUTED,heights)
     heights.back().name="ModelCaption"
     return bottom+15.
@@ -303,9 +302,9 @@ func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
     var x:=w+gutter if wide else 0.
     var other:=span-x
     var aux:=y
-    var title:=B.words("发展沿革","發展沿革","Development")
+    var title:=C.UI.text("发展沿革")
     if id.begins_with("seat-") or id.begins_with("sensor-") or id in ["store-8","store-9"] or (id.begins_with("store-") and int(id.trim_prefix("store-")) in N.TANK_TYPES):
-        title=B.words("装配与使用","裝配與使用","Installation")
+        title=C.UI.text("装配与使用")
     _mark(title,y)
     y=B.chapter(sheet,title,0.,y,w,heights)
     heights.back().name="Chronology"
@@ -375,7 +374,7 @@ func _sources(history:Array,x:float,y:float,w:float)->float:
     for row in history:
         if row[0] in ["资料","資料","Sources"]:note=row[1]
     if links.is_empty() and note.is_empty():return y
-    y=B.chapter(sheet,B.words("资料来源","資料來源","Sources"),x,y,w,heights)
+    y=B.chapter(sheet,C.UI.text("资料来源"),x,y,w,heights)
     y=B.paragraph(sheet,note,x,y,w,15,C.MUTED,heights)+5.
     for source in links:
         y=B.source(sheet,source,x,y,w)
@@ -425,9 +424,9 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     y=_related(sections,column,y if wide else aux,right)
     y=maxf(y,aux)+14.
     if not notes.items.is_empty():
-        _mark(B.words("注释","註釋","Notes"),y)
+        _mark(C.UI.text("注释"),y)
         y=notes.draw(sheet,y,span,heights)
-    _mark(B.words("资料来源","資料來源","Sources"),y)
+    _mark(C.UI.text("资料来源"),y)
     y=_sources(history,0.,y,span)
     sheet.custom_minimum_size.y=y+36.
     _actions(titles)

@@ -43,7 +43,7 @@ func _marker(label:Label,i:int)->void:
     button.flat=true
     button.name="NoteMark"+str(i+1)
     button.tooltip_text=item.title+"\n"+item.body
-    button.accessibility_name=B.words("注","註","Note ")+str(i+1)+" · "+item.title
+    button.accessibility_name=C.UI.text("注释")+" "+str(i+1)+" · "+item.title
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     button.pressed.connect(_jump.bind(i))
     button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
@@ -92,7 +92,7 @@ func prose(parent:Control,text:String,x:float,y:float,w:float,heights:Array[Labe
 
 func draw(parent:Control,y:float,w:float,heights:Array[Label])->float:
     if items.is_empty():return y
-    y=B.chapter(parent,B.words("注释","註釋","Notes"),0.,y,w,heights)
+    y=B.chapter(parent,C.UI.text("注释"),0.,y,w,heights)
     heights.back().name="NotesTitle"
     for i in items.size():
         var item:=items[i]

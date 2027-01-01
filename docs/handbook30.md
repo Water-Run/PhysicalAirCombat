@@ -74,4 +74,6 @@
 
 每张实拍都能查看来源和许可。文献入口与图片许可分别维护，部分站点会拒绝自动访问或需要特定网络环境。正文、图注和文献名随游戏保存。没有逐机实测资料时，读数仍标为模拟参数。
 
+专题、注释、图解文字和副油箱沿革保存在 [handbook](../native/handbook/) 下的四份 JSON 中。每组译文依次为简体中文、英文，繁体版沿用项目字形转换。只有特定条目需要固定选词时才指定注释 ID。同一篇文献可以支持多个术语，正文按选词和出现顺序编号。用 `python tests/test_handbook_text.py` 检查配对、注释和照片记录，用 `python tools/ui_text.py check` 检查界面词表。
+
 以准备好运行库和烘焙资源的仓库为起点，运行 `godot --headless --path native -s res://tests/wiki_reference.gd` 核对实装清单、三语正文、出处、图像和版面。用同一命令分别运行 `aircraft_history.gd`、`engine_audition_ui.gd` 和 `airfield_pages.gd`，复验机队、视图、音源、退出和机场图号。用 `godot --path native -s res://tests/wiki_review.gd -- --capture` 拍摄阅读路径，另测 `--small --tw`、`--small --en --dim`。

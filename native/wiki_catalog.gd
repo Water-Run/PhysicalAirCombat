@@ -430,7 +430,8 @@ func rows()->Array:
             if a.group!=group:continue
             var terms:=[a.title,a.term,a.lead,a.principle,a.observe,a.limits]
             if id in ["turbofan","engine-CFM56-7B26"]:terms.append("737 NG 737NG Next-Generation 737")
-            terms.append("资料 資料 沿革 历史 歷史 history reference")
+            terms.append("资料 沿革 历史 history reference")
+            terms.append(preload("res://zh_script.gd").convert("资料 历史","zh_TW"))
             if a.has("model") or id.begins_with("engine-"):
                 terms.append(preload("res://equipment_stories.gd").keywords(id))
                 if a.has("model"):terms.append("三维 模型 参数")
