@@ -83,6 +83,9 @@ static func inspect_airborne(item:Node3D,which:int,entry:Dictionary)->void:
             strain=Vector4(values[0],values[1],values[2],.5*(high-low))
             q=.5*(high+low)
     inspect_store(item,which,entry.get("recoveryHeat",-1.),q,-1.,strain)
+    if which==5:
+        var core:=item.get_node_or_null("FunctionalGroups")
+        if core!=null:core.snapshot(entry)
 
 static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.,strain:=Vector4.ZERO)->void:
     # A removed section must never display a new, full-length cutaway.

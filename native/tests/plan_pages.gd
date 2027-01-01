@@ -415,8 +415,31 @@ func _armament()->void:
         board.reset()
         if code==38:
             page.show_section(page.titles.find("动力"))
+            var core=page.specimen.get_node("FunctionalGroups")
+            if not _ok(page.drive_view and page.exhaust.visible and core.units.size()==5 and
+                       not page.face_view and page.frame_half.z>full_size.z,"motor stage opening"):return
+            var base_expansion:float=page.exhaust.expansion
+            page.height_controls[2].pressed.emit()
+            if not _ok(page.exhaust.expansion>base_expansion,"ambient pressure ignored"):return
+            page.motor_slider.value=roundf(.16*page.motor_slider.max_value)
+            var sample:Array=page.curve.rows[int(page.motor_slider.value)]
+            if not _ok(absf(pow(core.charge.scale.x,2.)-float(sample[2]))<.0001,"remaining volume mismatch"):return
+            await probe.grab("armament-motor-high",3)
+            page.height_controls[0].pressed.emit()
             page.motor_slider.value=roundf(.48*page.motor_slider.max_value)
             await probe.grab("armament-motor",3)
+            page.motor_toggle.pressed.emit()
+            if not _ok(not page.exhaust.visible and core.charge.scale.is_equal_approx(Vector3.ONE),"failed ignition residual"):return
+            await probe.grab("armament-motor-fault",3)
+            page.motor_toggle.pressed.emit()
+            page.play_drive.pressed.emit()
+            page._tick_drive(14.)
+            if not _ok(not page.playing_drive and not page.exhaust.visible and not core.charge.visible and
+                       page.motor_report.wallC[-1]>page.motor_report.ambientC,"spent inventory or cold nozzle"):return
+            page.controls[2].pressed.emit()
+            if not _ok(page.face_view and not page.drive_ground.visible,"drive leaked into sensor view"):return
+            page.controls[0].pressed.emit()
+            if not _ok(page.frame_half.is_equal_approx(full_size),"drive camera did not restore"):return
     if not _ok(original==app.selection,"catalogue changed current plan"):return
     print("Armament complete ",h.catalog.size()," installed, ",h.aircraft_options.size()," pilots, ",routes," station links")
 

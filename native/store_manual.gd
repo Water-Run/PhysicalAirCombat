@@ -54,6 +54,20 @@ var choice:=0
 const LAB=preload("res://detector_lab.gd")
 const GRAPH=preload("res://bench_graph.gd")
 const MOTOR=preload("res://motor_graph.gd")
+const DRIVE=preload("res://store_drive.gd")
+var drive_view:=false
+var playing_drive:=false
+var drive_time:=0.
+var height_index:=0
+var motor_report:Dictionary={}
+var height_controls:Array[Button]=[]
+var exhaust:DRIVE
+var drive_ground:Label
+var saved_environment:Environment
+var motor_values:Array[Label]=[]
+var whole_half:Vector3
+var whole_centre:Vector3
+var play_drive:Button
 const PAYLOAD=preload("res://payload_board.gd")
 var payload_board:PAYLOAD
 var payload_entry:Dictionary
@@ -266,6 +280,7 @@ func _reset_view()->void:
     _position()
 
 func _gesture_help()->String:
+    if drive_view:return C.UI.text("拖动时间轴查看发动机状态")
     if mode==2 and lab!=null and lab.enabled:
         return C.UI.text("探测器放大示意    /    拖动下方光点改变读数")
     if mode==1:
@@ -275,6 +290,7 @@ func _gesture_help()->String:
     return super._gesture_help()
 
 func _set_view(which:int)->void:
+    if which==2 and drive_view:_stage_drive(false)
     if which!=2 and face_view:_focus_detector(false)
     super._set_view(which)
     _place_hint()
@@ -287,6 +303,7 @@ func _set_view(which:int)->void:
             if demo>=0 and current!=demo:show_section(demo)
         var core:=specimen.get_node_or_null("FunctionalGroups")
         if core!=null:core.display(lab)
+        _drive_display()
 
 func _update_section()->void:
     var core:=specimen.get_node_or_null("FunctionalGroups")
@@ -358,13 +375,59 @@ func _payload_panel()->float:
     y=_paragraph("数值取自游戏的 F-20 网格与材料模型。总成质量包括壳体，演示使用统一的模拟做功尺度。",y,true)+3.
     return _paragraph(STORES.source_note(payload_entry),y,true)+11.
 
+func show_section(which:int)->void:
+    if which<0 or which>=titles.size():return
+    if face_view and titles[which]!="演示":_set_view(1)
+    if drive_view and titles[which]!="动力":_stage_drive(false)
+    super.show_section(which)
+
+func _stage_drive(opened:bool)->void:
+    if drive_view==opened:return
+    drive_view=opened
+    if opened:
+        if exhaust==null:
+            exhaust=DRIVE.new()
+            var bounds:Array=specimen.get_meta("extent",[])
+            exhaust.setup(TYPES[choice],float(bounds[1][2]))
+            specimen.add_child(exhaust)
+            drive_ground=C.label(model_view,"",inset,13.,span,31.,16,Color("ccdfed"))
+            drive_ground.name="MotorPhase"
+        saved_environment=stage.studio.environment
+        var studio:=saved_environment.duplicate() as Environment
+        studio.background_mode=Environment.BG_COLOR
+        studio.background_color=Color("253947")
+        studio.background_energy_multiplier=.75
+        stage.studio.environment=studio
+        stage.transparent_bg=false
+        whole_half=frame_half
+        whole_centre=frame_centre
+        # Keep the full-burn envelope on screen as the user scrubs to
+        # ignition and shutdown. The camera never chases the flame tip.
+        var allowance:=2.93*sqrt(1.85)*.5
+        frame_half.z+=allowance
+        frame_centre.z+=allowance
+        if mode!=1:_set_view(1)
+    else:
+        frame_half=whole_half
+        frame_centre=whole_centre
+        playing_drive=false
+        exhaust.hide()
+        stage.transparent_bg=true
+        stage.studio.environment=saved_environment
+        saved_environment=null
+        var core:=specimen.get_node_or_null("FunctionalGroups")
+        if core!=null:core.drive(1.,0.,15.)
+    _place_hint()
+    drive_ground.visible=opened
+    _position()
+
 func _motor_panel()->float:
     var w:=span-57.
-    var h:=clampf(data_h-142.,155.,237.)
+    var h:=clampf(data_h-147.,156.,237.)
     var wide:=w>670.
-    var chart:=w-286. if wide else w
+    var chart:=w-304. if wide else w
     var x:=chart+42. if wide else 20.
-    var y:=12. if wide else h+65.
+    var y:=10. if wide else h+59.
     var controls:=w-chart-22. if wide else w
     curve=MOTOR.new()
     curve.name="MotorCurve"
@@ -374,43 +437,117 @@ func _motor_panel()->float:
     motor_slider.step=1.
     motor_slider.tooltip_text="沿曲线查看同一时刻的推力和剩余质量"
     C.place(panel,motor_slider,20.,h+14.,chart,36.)
-    motor_summary=C.label(panel,"",x,y,controls,138.,16,C.INK)
+    motor_summary=C.label(panel,"",x,y,controls,150.,15,C.INK)
     motor_summary.name="MotorSummary"
-    var button_y:=y+maxf(142.,motor_summary.get_combined_minimum_size().y+6.)
-    motor_toggle=C.button(panel,"模拟点火失败",x,button_y,controls,36.,_toggle_motor,"secondary","",15)
+    motor_values.clear()
+    var terms:=["时间","推力","整弹","消耗","余量","壳温"]
+    for i in terms.size():
+        var row:=25.*i
+        C.label(motor_summary,C.UI.text(terms[i]),0.,row,controls*.53,25.,14,C.MUTED)
+        var reading:=C.label(motor_summary,"",controls*.53,row,controls*.47,25.,15,C.INK,2)
+        reading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        motor_values.append(reading)
+        if i<terms.size()-1:C.divider(motor_summary,0.,row+24.,controls)
+    var button_y:=y+158.
+    play_drive=C.button(panel,"播放",x,button_y,controls*.34-3.,35.,_play_drive,"primary","",15)
+    play_drive.name="MotorPlay"
+    motor_toggle=C.button(panel,"模拟点火失败",x+controls*.34,button_y,controls*.66,35.,_toggle_motor,"secondary","",15)
     motor_toggle.name="MotorFault"
+    height_controls.clear()
+    for i in 3:
+        var button:=C.button(panel,["0 m","6 km","12 km"][i],x+controls*i/3.,button_y+39.,controls/3.-3.,34.,
+            _altitude.bind(i),"default","",14)
+        height_controls.append(button)
+    _stage_drive(true)
     _motor_run()
-    motor_slider.value_changed.connect(_motor_read)
-    return _paragraph("曲线采用游戏拟合参数。橙线是相对推力，蓝线是剩余推进剂占比，灰线是烟迹强度。拖动时间轴，比较正常工作和点火失败时的质量变化。",maxf(h+52.,button_y+44.),true)+10.
+    motor_slider.value_changed.connect(_scrub_drive)
+    var note:="曲线采用游戏拟合参数。橙线是相对推力，蓝线是剩余推进剂占比，灰线是烟迹强度。拖动时间轴，比较正常工作和点火失败时的质量变化。"
+    var extra:="切换高度，观察相同推力下尾焰的膨胀。蓝色柱体的体积表示推进剂余量。停机后喷口仍会散热。"
+    if wide:
+        var copy:=C.label(panel,extra,20.,h+53.,chart,56.,14,C.MUTED)
+        copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    return _paragraph(note if wide else note+"\n"+extra,maxf(h+56.,button_y+81.),true)+10.
+
+func _play_drive()->void:
+    if curve.rows.is_empty():return
+    if motor_sample>=curve.rows.size()-1:_scrub_drive(0.)
+    drive_time=float(curve.rows[motor_sample][0])
+    playing_drive=not playing_drive
+    play_drive.text=C.UI.text("暂停" if playing_drive else "播放")
+
+func _scrub_drive(index:float)->void:
+    if playing_drive:
+        playing_drive=false
+        play_drive.text=C.UI.text("播放")
+    _motor_read(index)
+
+func _altitude(index:int)->void:
+    height_index=index
+    _motor_run()
+
+func _tick_drive(delta:float)->void:
+    if not playing_drive or not is_instance_valid(curve) or not curve.is_visible_in_tree():return
+    drive_time+=delta
+    var i:=motor_sample
+    while i<curve.rows.size()-1 and float(curve.rows[i+1][0])<=drive_time:i+=1
+    if i!=motor_sample:_motor_read(i)
+    if i==curve.rows.size()-1:
+        playing_drive=false
+        play_drive.text=C.UI.text("播放")
 
 func _toggle_motor()->void:
     motor_failure=not motor_failure
     _motor_run()
 
 func _motor_run()->void:
-    var request:={"op":"store_curve","type":TYPES[choice],"failed":motor_failure}
+    var request:={"op":"store_curve","type":TYPES[choice],"failed":motor_failure,"height":6000.*height_index}
     var response:Variant=JSON.parse_string(flight_runtime.exchange(JSON.stringify(request)))
     if not response is Dictionary or not response.get("ok",false) or response.get("samples",[]).size()<2:
         curve.rows.clear()
         curve.queue_redraw()
         motor_summary.text="当前模拟核心没有动力记录"
         motor_toggle.disabled=true
+        play_drive.disabled=true
         motor_slider.editable=false
+        exhaust.hide()
         return
+    motor_report=response
+    for i in 3:C.skin(height_controls[i],"selected" if i==height_index else "default")
     curve.rows=response.samples
+    curve.transition=float(response.get("transition",0.))
+    curve.duration=float(response.get("duration",0.))
     motor_slider.max_value=curve.rows.size()-1
-    motor_slider.set_value_no_signal(motor_sample)
-    motor_toggle.text="恢复点火" if motor_failure else "模拟点火失败"
-    _motor_read(motor_slider.value)
+    motor_toggle.text=C.UI.text("恢复点火" if motor_failure else "模拟点火失败")
+    _motor_read(motor_sample)
 
 func _motor_read(index:float)->void:
+    if curve.rows.is_empty():return
     motor_sample=clampi(roundi(index),0,curve.rows.size()-1)
     var row:Array=curve.rows[motor_sample]
     curve.cursor=motor_sample
     curve.queue_redraw()
+    motor_slider.set_value_no_signal(motor_sample)
     var consumed:=maxf(0.,float(curve.rows[0][4])-float(row[4]))
-    motor_summary.text="时间     %.2f s\n推力     %.2f kN\n整弹     %.2f kg\n消耗     %.2f kg\n余量     %.1f %%"%[
-        row[0],row[5]*.001,row[4],consumed,row[2]*100.]
+    var wall:Array=motor_report.get("wallC",[])
+    var temperature:=float(wall[motor_sample]) if wall.size()==curve.rows.size() else 15.
+    var pressure:=float(motor_report.get("pressurePa",101325.))
+    var measures:=["%.2f s"%row[0],"%.2f kN"%(row[5]*.001),"%.2f kg"%row[4],
+        "%.2f kg"%consumed,"%.1f %%"%(row[2]*100.),"%.1f °C"%temperature]
+    for i in measures.size():motor_values[i].text=measures[i]
+    var phase:="点火失败" if motor_failure else "点火前" if motor_sample==0 else "燃尽滑行" if row[1]<=0. else (
+        "续航段" if row[0]>curve.transition and curve.transition<curve.duration else "助推段")
+    drive_ground.text=C.UI.text(phase)+"     /     "+C.UI.text("气压")+" %.1f kPa     /     "%(pressure*.001)+C.UI.text("总冲量")+" %.2f kN·s"%(float(motor_report.impulseNs[motor_sample])*.001)
+    _drive_display()
+
+func _drive_display()->void:
+    if not drive_view or not is_instance_valid(curve) or curve.rows.is_empty():return
+    var row:Array=curve.rows[motor_sample]
+    var wall:Array=motor_report.get("wallC",[])
+    var temperature:=float(wall[motor_sample]) if wall.size()==curve.rows.size() else 15.
+    exhaust.sample(row,float(motor_report.get("pressurePa",101325.)))
+    var core:=specimen.get_node_or_null("FunctionalGroups")
+    if core!=null:core.drive(row[2],row[1],temperature)
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _bench()->float:
     var stack:=span<765.
@@ -531,6 +668,7 @@ func save_reader()->Dictionary:
     saved["fuel_fraction"]=fuel_fraction
     saved["motor_sample"]=motor_sample
     saved["motor_failure"]=motor_failure
+    saved["motor_height"]=height_index
     saved["payload_state"]=payload_state.duplicate()
     if face_view:
         saved["whole_orbit"]=original_orbit
@@ -541,6 +679,7 @@ func restore_reader(saved:Dictionary)->void:
     fuel_fraction=float(saved.get("fuel_fraction",.5))
     motor_sample=int(saved.get("motor_sample",20))
     motor_failure=bool(saved.get("motor_failure",false))
+    height_index=clampi(int(saved.get("motor_height",0)),0,2)
     payload_state=saved.get("payload_state",{}).duplicate()
     if saved.has("lab"):
         lab=saved.lab
@@ -551,6 +690,7 @@ func restore_reader(saved:Dictionary)->void:
         original_preset=saved.get("whole_preset",-1)
 
 func _process(delta:float)->void:
+    if drive_view:_tick_drive(delta)
     if not animated or not is_instance_valid(plate) or not plate.is_inside_tree():return
     lab.advance(delta)
     elapsed+=delta

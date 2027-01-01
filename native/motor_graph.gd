@@ -4,6 +4,8 @@ extends Control
 const C=preload("res://carbon.gd")
 var rows:Array=[]
 var cursor:=0
+var transition:=0.
+var duration:=0.
 
 func _draw()->void:
     if rows.size()<2:return
@@ -19,6 +21,14 @@ func _draw()->void:
         var x:=chart.position.x+.2*i*chart.size.x
         draw_line(Vector2(x,chart.position.y),Vector2(x,chart.end.y),C.GRID)
         draw_string(C.font(),Vector2(x-17.,size.y-6.),"%.1f"%(.2*i*float(rows.back()[0])),HORIZONTAL_ALIGNMENT_CENTER,34,13,C.MUTED)
+    var range_s:=float(rows.back()[0])
+    if transition>0. and transition+.001<duration:
+        var k:=chart.position.x+chart.size.x*transition/range_s
+        draw_rect(Rect2(chart.position,Vector2(k-chart.position.x,chart.size.y)),Color(C.TRAJECTORY,.08))
+        draw_dashed_line(Vector2(k,chart.position.y),Vector2(k,chart.end.y),C.MUTED,1.,4.)
+    if duration>0. and duration<range_s:
+        var k:=chart.position.x+chart.size.x*duration/range_s
+        draw_rect(Rect2(Vector2(k,chart.position.y),Vector2(chart.end.x-k,chart.size.y)),Color(C.INK,.08))
     for row in rows:
         var x:=chart.position.x+chart.size.x*float(row[0])/float(rows.back()[0])
         for k in 3:

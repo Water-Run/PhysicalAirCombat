@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include <aircombat/flight.hpp>
+#include <aircombat/store_body.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
@@ -44,6 +44,10 @@ public:
         for(const auto& b:layout->bands)if(b.apertures)
             bands.push_back(Array::make(b.inner,b.outer,b.apertures,b.fraction,b.offset));
         out["bands"]=bands;
+        Array units;
+        for(const auto& part:aircombat::store_units)units.push_back(Array::make(part.start,part.stop,part.radius));
+        out["units"]=units;
+        out["radius"]=aircombat::Avionics::body_radius(aircombat::Weapon(type));
         return out;
     }
 

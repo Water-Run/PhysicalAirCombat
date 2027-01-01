@@ -180,3 +180,15 @@ func show_sample(lab:LAB)->void:
         var source:=lab.spot if k==0 else lab.second
         spots[k].visible=lab.illuminated and (k==0 or lab.paired) and source.length_squared()<=1. and lab.source>0.
         spots[k].position=Vector3(-source.x,-source.y,-.122)
+
+# In a recording only the measured centre, voltage and phase are needed.
+# Do not synthesize an array image from the true pose of another actor.
+func show_frame(meter:Dictionary)->void:
+    if dial:dial.rotation.z=float(meter.get("phase",0.))
+    var powered:bool=meter.get("active",false)
+    aperture.emission_energy_multiplier=.06+.77*float(meter.get("reading",0.))
+    aperture.albedo_color=tint.darkened(.42 if powered else .86)
+    spots[1].hide()
+    var location:Array=meter.get("spot",[])
+    spots[0].visible=powered and location.size()==2 and float(meter.get("through",0.))>0.
+    if spots[0].visible:spots[0].position=Vector3(-location[0],-location[1],-.122)

@@ -3,6 +3,16 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "总冲量":["Total impulse","Impulsion totale","Gesamtimpuls","総力積","총 충격량","Полный импульс","Impulso total"],
+    "点火前":["Before ignition","Avant allumage","Vor der Zündung","点火前","점화 전","До запуска","Antes del encendido"],
+    "燃尽滑行":["Coasting","Vol sans poussée","Freiflug","燃焼終了","연소 종료","Инерционный полёт","Vuelo sin empuje"],
+    "续航段":["Sustain","Poussée réduite","Marschphase","持続燃焼","지속 연소","Маршевый режим","Sostenimiento"],
+    "助推段":["Boost","Accélération","Beschleunigung","初期燃焼","가속","Разгон","Aceleración"],
+    "整弹":["Total mass","Masse totale","Gesamtmasse","全体質量","전체 질량","Общая масса","Masa total"],
+    "消耗":["Used","Consommé","Verbraucht","消費","소모량","Расход","Consumido"],
+    "壳温":["Casing","Enveloppe","Gehäuse","外殻温度","외피 온도","Корпус","Carcasa"],
+    "拖动时间轴查看发动机状态":["Scrub to inspect the motor","Faites glisser pour examiner la propulsion","Zum Prüfen des Antriebs die Zeitachse verschieben","時間軸をドラッグして推進部を確認","시간을 끌어 추진부 상태 확인","Перемещайте бегунок для осмотра двигателя","Desliza el cursor para ver el motor"],
+    "切换高度，观察相同推力下尾焰的膨胀。蓝色柱体的体积表示推进剂余量。停机后喷口仍会散热。":["Change altitude to see the plume expand at the same thrust. Blue volume shows remaining propellant. The nozzle cools after cutoff.","Changez d’altitude pour observer le jet à poussée égale. Le volume bleu représente la réserve. La tuyère refroidit après l’arrêt.","Bei gleicher Schubkraft ändert sich der Abgasstrahl mit der Höhe. Blau zeigt den Treibstoffvorrat. Nach Brennschluss kühlt die Düse ab.","高度を変えると同じ推力でも噴流の広がりが変化します。青い体積は推進剤残量です。停止後もノズルは放熱します。","고도를 바꾸면 같은 추력에서도 분사가 달라집니다. 파란 부피는 남은 추진제이며 정지 후에도 노즐은 식습니다.","Меняйте высоту при той же тяге. Синий объём показывает остаток топлива. После отсечки сопло остывает.","Cambia la altitud para ver el chorro con el mismo empuje. El volumen azul indica el propelente restante. La tobera se enfría tras el corte."],
     "翼片":["Fin","Ailette","Flosse","翼板","날개","Перо","Aleta"],
     "壳体":["Shell","Enveloppe","Hülle","外殻","외피","Корпус","Carcasa"],
     "动力段中断":["Motor interrupted","Propulsion interrompue","Antrieb ausgefallen","推進部停止","추진부 중단","Остановка двигателя","Propulsión interrumpida"],
