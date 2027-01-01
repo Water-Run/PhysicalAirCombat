@@ -17,6 +17,7 @@ uniform bool cockpit = false;
 uniform bool stencilled = false;
 uniform bool has_grain = false;
 uniform bool finish_map = false;
+uniform bool both_faces = false; // lining sheet, same coat on either side
 uniform mat4 reference;
 uniform vec4 outlet=vec4(0.);
 uniform vec3 spar; // inboard, shared seam, outboard
@@ -286,6 +287,12 @@ void vertex(){
 }
 
 #include "res://shaders/wing_sheet.gdshaderinc"
+// The inside of a skin panel carries primer. Panel lines, stains and national
+// markings belong to the outer face.
+vec3 primer_coat(float light,float dust){
+    return vec3(.084,.119,.116)*(.72+.28*light+.063*dust);
+}
+
 void fragment(){
     if(blade_tip>0. && blade_coordinate>blade_tip)discard;
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
@@ -325,7 +332,15 @@ void fragment(){
     }
     float reflection=clamp(rough+dust*(finish_map?.88:.23)+micro*.115,0.075,0.987);
     vec3 albedo=ink.rgb*dye*max(0.61,1.0+dust*.096);
-    if(finish_age>0. && !cockpit && !under_skin && metal<.7 && inspection==0){
+    // Seen through an open wheel bay, from under a raised spoiler or on the
+    // inner side of a door. finish_map marks the painted airframe skin.
+    bool inner_face=finish_map && !both_faces && !cockpit && !FRONT_FACING;
+    if(inner_face){
+        albedo=primer_coat(clamp(cavity,0.,1.),dust);
+        reflection=clamp(.66+dust*.23+micro*.115,.075,.987);
+        bare=0.;
+    }
+    if(finish_age>0. && !inner_face && !cockpit && !under_skin && metal<.7 && inspection==0){
         float fade=finish_age*(.69+.24*tear_noise(location*1.51)+.07*near_detail);
         float grey=dot(albedo,vec3(.23,.68,.09));
         albedo=mix(albedo,vec3(grey),.12*fade);
@@ -335,7 +350,7 @@ void fragment(){
     }
     float light=clamp(cavity,0.0,1.0);
     float luminance=dot(ink.rgb,vec3(.2126,.7152,.0722));
-    float detail=panel_scale*(finish_map?finish.b:luminance)+dust*.000086+micro*.000063;
+    float detail=(inner_face?0.:panel_scale*(finish_map?finish.b:luminance))+dust*.000086+micro*.000063;
     // Derivative bump mapping works even on parametric surfaces without
     // a tangent chart. Fade subpixel scratches with the texture mip chain.
     vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
@@ -372,14 +387,13 @@ void fragment(){
     // Looking through one lost facing exposes the primer, not the
     // national markings on the exterior of the opposite sheet.
     if(backing>0. && !FRONT_FACING){
-        vec3 primer=vec3(.084,.119,.116)*(.72+.28*light+.063*dust);
-        ALBEDO=mix(ALBEDO,primer,smoothstep(.0,.32,backing));
+        ALBEDO=mix(ALBEDO,primer_coat(light,dust),smoothstep(.0,.32,backing));
     }
-    METALLIC=stencilled?.036:mix(metal,.87,bare)*(1.-soot*.91);
+    METALLIC=stencilled || inner_face?.036:mix(metal,.87,bare)*(1.-soot*.91);
     float stain=finish_map?.0:panel_scale*(.27-luminance)*290.0;
     ROUGHNESS=clamp(mix(reflection,.32,bare)+soot*.23+stain,.067,.966);
     SPECULAR=cockpit?.354:.453;
-    CLEARCOAT=lacquer*(1.-bare)*(1.-soot);
+    CLEARCOAT=(inner_face?0.:lacquer)*(1.-bare)*(1.-soot);
     CLEARCOAT_ROUGHNESS=clamp(rough*.78,.099,.65);
     if(!cockpit && !under_skin && !interior && !detached_piece && inspection==0 && FRONT_FACING){
         // Equilibrium coverage. Project liquid mass flux onto the actual
