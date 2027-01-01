@@ -54,6 +54,13 @@ SHELF = 15_000.          # how far off the coast the river water is followed
 MIXING = 150.            # m2/s, along a channel
 TIDAL_MIXING = 1500.     # m2/s, on a coast with four metres of tide
 SETTLING = 1.e-5         # m/s, fine silt
+# Silt in the runoff by the slope of the land: what a field or a town on a plain
+# gives is a tenth of what comes from hills. The young mountains of Taiwan lose
+# many times more than the mainland. Estimates.
+PLAIN, HILLS, TAIWAN = .1, .08, 3.
+# Ponds and basins that hardly flow are dug or dammed, not cut by a stream.
+# Fish ponds on the plains of the south are kept one and a half to two metres deep.
+POND, IDLE = 1.5, .02    # m, m/s
 # Slope of the floor at the water line. Representative values, not soundings.
 SAND, MUD, WALL, ROCK = .022, .005, .4, .15
 SLOPES = .004, .6        # range of the stored plane, logarithmic
@@ -394,17 +401,23 @@ def main():
     lon = WEST+(np.arange(W)+.5)/N
     taiwan = (lon[None, :] > 119.9) & (lat[:, None] < 25.4)
     gain = (np.where(taiwan, RUNOFF_TAIWAN, RUNOFF)*area*~sea).ravel()
+    ground = nd.uniform_filter(np.maximum(height, 0).astype(np.float32), 3)
+    rise, run = np.gradient(ground)
+    slope = nd.uniform_filter(np.hypot(rise/DY, run/dx), 5)
+    load = gain*(np.clip(slope/HILLS, PLAIN, 1.)*np.where(taiwan & (slope > HILLS), TAIWAN, 1.)).ravel()
     for a, o, q in INFLOW:
         j, i = int((NORTH-a)*N), int((o-WEST)*N)
         window = share[j-60:j+61, max(0, i-60):i+61]
         dj, di = np.unravel_index(np.argmax(nd.uniform_filter(window, 3)), window.shape)
         gain[(j-60+dj)*W+max(0, i-60)+di] += q
-    flux = gain.copy().tolist()
+        load[(j-60+dj)*W+max(0, i-60)+di] += q
+    flux, mud = gain.copy().tolist(), load.copy().tolist()
     give = receiver.tolist()
     for k in reversed(order.tolist()):
         if give[k] >= 0:
             flux[give[k]] += flux[k]
-    flux = np.array(flux)
+            mud[give[k]] += mud[k]
+    flux, mud = np.array(flux), np.array(mud)
     say("largest discharge m3/s", [round(v) for v in np.sort(flux)[-3:]])
 
     reach = np.maximum(nd.distance_transform_edt(share > .5, sampling=(DY, float(dx.mean())))-.5*DY,
@@ -470,6 +483,10 @@ def main():
     same = (ik >= 0) & (it >= 0)
     same[same] = parts[ik[same]] == parts[it[same]]
     np.add.at(source, it[(it >= 0) & ~same], flux[k[(it >= 0) & ~same]])
+    # Silt of the water that comes in over land, as a share of that water.
+    brought, water = load[cells].copy(), gain[cells].copy()
+    np.add.at(brought, it[(it >= 0) & ~same], mud[k[(it >= 0) & ~same]])
+    np.add.at(water, it[(it >= 0) & ~same], flux[k[(it >= 0) & ~same]])
     np.add.at(source, ik[(ik >= 0) & ~same], -flux[k[(ik >= 0) & ~same]])
     # A path that cuts a corner over land comes back to the same water. The
     # river takes that share through its own bed.
@@ -487,6 +504,10 @@ def main():
     kept = (b >= 0) & (parts[a] == parts[b])
     np.add.at(source, a[kept], flux[away[back][kept]])
     np.add.at(source, b[kept], -flux[away[back][kept]])
+    for end in (a[kept], b[kept]):
+        np.add.at(brought, end, mud[away[back][kept]])
+        np.add.at(water, end, flux[away[back][kept]])
+    brought /= np.maximum(water, 1e-12)
     say("paths that return", int(kept.sum()))
     source += gain[cells]
     leaves = (receiver[cells] < 0) & ~sea.ravel()[cells]
@@ -525,6 +546,10 @@ def main():
     pace = np.hypot(speed_e, speed_n)
     limit = np.minimum(1., 3.5/np.maximum(pace, 1e-9))
     speed_e, speed_n, pace = speed_e*limit, speed_n*limit, pace*limit
+    idle = np.zeros(H*W, bool)
+    idle[cells] = (pace < IDLE) & (wet > .25) & (inland.ravel()[cells] > .1)
+    depth = np.where(idle.reshape(H, W), np.maximum(depth, POND), depth)
+    say("standing water", int(idle.sum()), "cells")
     say("speed m/s median, p95, max", np.round(np.percentile(pace, [50, 95, 100]), 3))
 
     # Upwind advection with mixing. Rows balance what a cell gains and loses.
@@ -539,10 +564,10 @@ def main():
     vals = np.r_[-(down+mix), -(up+mix)]
     tracers = []
     still = np.clip(1.-(pace/.3)**2, 0., 1.)*SETTLING*(area.ravel()[cells]*wet)
-    for sink in (0., still):
+    for sink, carried in ((0., 1.), (still, brought)):
         keep = loss+enters+sink+1e-6+np.where(outer, 1e9, 0.)
         m = sp.coo_matrix((np.r_[vals, keep], (np.r_[rows, np.arange(n)], np.r_[cols, np.arange(n)])), (n, n)).tocsr()
-        c = solve(m, enters+1e-6*~held[parts], parts)
+        c = solve(m, (enters+1e-6*~held[parts])*carried, parts)
         tracers.append(np.clip(c, 0., 1.))
     fresh, silt = tracers
     fresh[~held[parts]] = 1.
@@ -605,7 +630,7 @@ def main():
         f.write(offsets.astype("<u4").tobytes())
         for b in blobs:
             f.write(b)
-    np.savez_compressed(args.cache/"waters.npz", code=code, flux=flux.reshape(H, W).astype(np.float32))
+    np.savez_compressed(args.cache/"waters.npz", code=code, share=np.rint(share*100).astype(np.uint8), flux=flux.reshape(H, W).astype(np.float32))
     say("written", TARGET.stat().st_size)
 
 

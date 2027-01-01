@@ -138,7 +138,7 @@ class AirportScenery(unittest.TestCase):
         """A field without a public terminal has the common layout and says so."""
         places,sites=read(BOOK/"places.json"),{s["key"]:s for s in read(CITY/"landmarks.json")["sites"]}
         plain={code for code,entry in places.items() if entry["status"]=="跑道场景"}
-        self.assertGreaterEqual(len(plain),17)
+        self.assertGreaterEqual(len(plain),19)
         self.assertEqual(plain,{key[:4] for key,plan in PLANS.items() if "fitted" in plan})
         for key,plan in PLANS.items():
             if key[:4] in plain:

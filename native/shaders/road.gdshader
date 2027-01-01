@@ -131,6 +131,64 @@ float stripe(float x,float half_width,float filter_width) {
     return (1.-smoothstep(half_width-filter_width,half_width+filter_width,abs(x)))*
         min(1.,half_width/max(filter_width,.0002));
 }
+// Surface of one road tier: 1 motorway, 2 expressway or main road, 3 secondary,
+// 4 street, 5 lane or village road. Paint follows GB 5768.3, 0.15 m wide on the
+// first two and 0.10 to 0.15 m on the third. Each term returns to its average
+// over the pixel, so a line fades before it can flicker.
+vec4 tier_look(float tier,bool oneway,bool link,float lanes,float pavement,vec2 uv,vec2 aa,float gap,vec4 coarse,vec4 fine_grain,float near){
+    float detail=1.-smoothstep(.14,1.32,max(aa.x,aa.y*.19));
+    float opening=smoothstep(.97,1.04,abs(gap));
+    float half_width=pavement*.5;
+    float wear=coarse.r-.5;
+    if(tier>4.5){
+        // Cast cement panels. Soil covers the edges.
+        vec3 cement=vec3(.246,.236,.211)*(1.+.34*wear);
+        float joint=stripe(mod(uv.y,5.)-2.5,.018,aa.y)+.6*stripe(uv.x,.012,aa.x)*step(4.4,pavement);
+        float soil=smoothstep(half_width-.55-.5*coarse.g,half_width-.02,abs(uv.x));
+        cement=mix(cement,vec3(.075,.071,.062),min(1.,joint)*.75*detail);
+        return vec4(mix(cement,vec3(.152,.128,.092),soil*.72),1.);
+    }
+    if(tier>3.5){
+        // Patched town asphalt without paint, between two pale kerbs.
+        vec3 street=vec3(.121,.119,.115)*(1.+.42*wear+.1*(fine_grain.g-.5)*near);
+        float kerb=smoothstep(half_width-.34-aa.x,half_width-.3+aa.x,abs(uv.x))*opening;
+        return vec4(mix(street,vec3(.262,.255,.24),kerb*.86),1.);
+    }
+    bool motorway=tier<1.5;
+    bool main_road=!motorway && tier<2.5;
+    vec3 tar=motorway?vec3(.058,.061,.066):main_road?vec3(.076,.078,.081):vec3(.101,.101,.1);
+    float lane=motorway?3.75:main_road?min(3.6,(pavement-.8)/lanes):min(3.35,(pavement-.5)/lanes);
+    float carriage=min(lanes*lane,pavement-.5);
+    lane=carriage/lanes;
+    // One-way lanes keep to the median. The hard shoulder or cycle strip is outside.
+    float left=(oneway && !link)?-half_width+min(motorway?.65:.45,(pavement-carriage)*.5):-carriage*.5;
+    float x=uv.x-left;
+    float paint_width=motorway||main_road?.09:.065;
+    float line=stripe(x,paint_width,aa.x)+stripe(x-carriage,paint_width,aa.x);
+    float inside=step(lane*.5,x)*step(x,carriage-lane*.5);
+    float side=abs(mod(x+lane*.5,lane)-lane*.5);
+    // 6 m marks and 9 m gaps at speed, 2 m and 4 m in town.
+    float period=motorway?15.:6.;
+    float dash=stripe(mod(uv.y,period)-period*.5,motorway?3.:1.,aa.y);
+    float divide=stripe(side,motorway?.075:.06,aa.x)*inside*dash;
+    float middle=0.;
+    if(!oneway && lanes>1.5){
+        float off=x-carriage*.5;
+        // Two solid lines from four lanes up, else one broken line.
+        middle=lanes>3.5?stripe(abs(off)-.15,.06,aa.x):stripe(off,.06,aa.x)*stripe(mod(uv.y,10.)-5.,2.,aa.y);
+        divide*=step(.9,abs(off));
+    }
+    float groove=exp(-pow(abs(side-lane*.27)/.36,2.))*step(0.,x)*step(x,carriage);
+    vec3 color=tar*(1.+(motorway?.12:.24)*wear-.11*groove*opening);
+    float shoulder=step(carriage+.1,x);
+    if(motorway)color=mix(color,vec3(.092,.093,.094),.55*shoulder);
+    vec3 white=vec3(.69,.69,.65)*(motorway?1.:main_road?.94:.78)*(1.-.24*coarse.b);
+    float marks=min(1.,line*(tier>2.5?.55:1.)+divide)*opening;
+    vec3 near_color=mix(mix(color,white,marks),vec3(.82,.55,.09),.9*middle*opening);
+    float share=(2.*paint_width*2.*(tier>2.5?.55:1.)+(lanes-1.)*.12*(motorway?.4:.33))/pavement;
+    return vec4(mix(mix(tar,white,share),near_color,detail),1.);
+}
+
 void fragment(){
     DEPTH=FRAGCOORD.z;
     // A long road triangle may span several terrain faces. Intersect
@@ -229,7 +287,7 @@ void fragment(){
             float separation=abs(mod(x+edge+tyre_width*.5,tyre_width)-tyre_width*.5);
             float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
             float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
-            float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
+            float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-mod(floor(flags/64.),2.));
             float opening=smoothstep(.97,1.04,abs(junction));
             division*=opening;
             center*=opening;
@@ -244,6 +302,16 @@ void fragment(){
             color=mix(color,vec3(.668,.668,.608),max(boundary,division)*(.92-.218*grain_a.b));
             color=mix(color,vec3(.849,.563,.079),.91*center);
             color=mix(average,color,detail);
+        }
+        // tools/road_tiers.py adds a tier above the lane and one-way bits.
+        // Zero is a road that was installed without one.
+        float tier=mod(floor(flags/128.),8.);
+        bool oneway=mod(floor(flags/64.),2.)>.5;
+        if(tier>.5 && !dedicated){
+            vec4 look=tier_look(tier,oneway,mod(floor(flags/1024.),2.)>.5,lanes,pavement,UV,aa,junction,grain_a,sand,fine);
+            // Meet the colour that ground.gdshader gives this road once the mesh ends.
+            vec3 far=tier<2.5?vec3(.083,.085,.087):vec3(.141,.134,.126);
+            color=mix(look.rgb,far,smoothstep(2400.,9400.,d)*.85);
         }
         color*=1.-.32*rain;
         rough=.802-.394*rain;
@@ -260,6 +328,11 @@ void fragment(){
             float supply=mix(.091,1.,occupied);
             supply=max(supply,(trunk?.29:.07)+raised*(trunk?.58:.31));
             if(dedicated)supply=max(.77,supply);
+            // Mean illuminance of CJJ 45-2015 against a secondary road: 30, 20 and 10 lx.
+            // A motorway is lit at its bridges, and a village road by few lamps.
+            // The difference fades where the ground's own corridor lights take over.
+            float share=tier<1.5?mix(.34,1.5,raised):tier<2.5?1.5:tier<3.5?1.:tier<4.5?.5:.25;
+            if(tier>.5)supply*=mix(share,1.,smoothstep(2400.,9400.,d));
             float reach=trunk?14.:10.;
             // Periodic Gaussian shoulder lamps. Keep the mean and the
             // first two Fourier terms; blur only the terms that a pixel
@@ -276,6 +349,8 @@ void fragment(){
             float pool=energy.x*(1.+energy.y*first*filter_k+energy.z*second*fine_k*fine_k);
             pool*=exp(-outboard*outboard/(reach*reach));
             vec3 lamp=trunk?vec3(1.,.69,.394):vec3(.96,.529,.193);
+            // The colour that ground.gdshader keeps for the main routes far away.
+            if(tier>.5 && tier<2.5)lamp=vec3(1.,.69,.394);
             if(dedicated)lamp=vec3(.815,.82,.727);
             float lit=trunk?.123:.086;
             float diffuse=dot(color,vec3(.2126,.7152,.0722));
@@ -286,9 +361,20 @@ void fragment(){
         // Web, soffit, narrow reflective rail cap and barrier paint.
         float stain=1.-.121*stripe(mod(UV.y,5.42)-2.71,.034,aa.y);
         color=vec3(.19,.184,.175)*stain;
+        // Steel guard rail, clipped hedge and planted strip of a divided road.
+        float added=style<-4.5?floor(.5-style):0.;
         if(style> -1.5)color*=.53;
         if(style< -2.5)color=vec3(.47,.483,.454);
-        if(style< -3.5){
+        if(added>5.5){
+            color=(added>6.5?vec3(.066,.104,.041):vec3(.038,.078,.029))*(.72+.66*grain_a.g+.5*(sand.r-.5)*fine);
+            rough=.93;
+        }else if(added>4.5){
+            // Posts every two metres under a pressed steel beam.
+            float beam=smoothstep(.36,.4,UV.x);
+            float post=stripe(mod(UV.y,2.)-1.,.07,aa.y);
+            color=vec3(.42,.435,.44)*(.8+.2*beam);
+            if(max(beam,post)<.5 && aa.y<.3)discard;
+        }else if(style< -3.5){
             float paint=stripe(mod(UV.y,5.)-2.5,.34,aa.y);
             color=mix(vec3(.39,.408,.397),vec3(.926,.605,.06),paint);
             bulb=paint*night*vec3(.39,.265,.13);
@@ -298,6 +384,10 @@ void fragment(){
         float spill=style< -2.5?.162:(style< -1.5?.073:.024);
         float repeat_m=abs(mod(UV.y+4.,8.)-4.);
         float reflector=stripe(repeat_m,.16,aa.y)*float(style< -2.5);
+        if(added>5.5){
+            spill=.05;
+            reflector=0.;
+        }
         bulb+=night*vec3(1.,.687,.415)*(spill+.42*reflector);
     }
     // Match the column-density approximation used by the terrain.

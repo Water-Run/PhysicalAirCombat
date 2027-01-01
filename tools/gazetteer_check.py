@@ -80,6 +80,15 @@ def strips(rows):
     return out
 
 
+def pavements(notes):
+    """Parallel pavements that a scene runway follows although the public map does not call them one."""
+    for key, n in notes.items():
+        if "strip" in n:
+            a = n["strip"]["ends"]
+            heading, length = line(a[:2], a[2:])
+            yield {"id": "", "code": key.split("-")[0], "name": n["strip"]["name"], "heading": heading, "length": length, "first": tuple(a[:2]), "last": tuple(a[2:])}
+
+
 def compare(fields, mapped):
     """Offsets of each scene runway from the closest mapped one of the same site."""
     sites = defaultdict(list)
@@ -113,7 +122,7 @@ def outside(offset):
 def runway_faults(fields, rows, notes):
     """Runways off the public map without a finding, and findings that no longer apply."""
     out = []
-    offsets = compare(fields, strips(rows))
+    offsets = compare(fields, strips(rows)+list(pavements(notes)))
     for key, o in offsets.items():
         listed = notes.get(key, {}).get("status")
         if outside(o) and not listed:
@@ -222,7 +231,8 @@ def main():
     cli.add_argument("--runways", action="store_true", help="offsets of every scene runway")
     args = cli.parse_args()
     if args.runways:
-        for key, o in compare(json.loads((ROOT/"data/airfields.json").read_text("utf8")), strips(table("airfields"))).items():
+        notes = json.loads((FOLDER/"runway-notes.json").read_text("utf8"))["runways"]
+        for key, o in compare(json.loads((ROOT/"data/airfields.json").read_text("utf8")), strips(table("airfields"))+list(pavements(notes))).items():
             print(key, "no mapped runway" if o is None else f"{o['side']:+.0f} m  {o['turn']:+.2f} deg  ends {o['start']:+.0f} {o['end']:+.0f} m{'  <<' if outside(o) else ''}")
         return
     summary(args.missing)

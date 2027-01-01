@@ -12,7 +12,7 @@
   {"id":"RCSS","name":"台北松山","end":"10","opposite":"28","lat":25.069901,"lon":121.540001,"heading":91.94,"length":2623,"width":60,"alt":4},
   {"id":"RCKH","name":"高雄","end":"09","opposite":"27","lat":22.5776,"lon":120.334999,"heading":92.06,"length":3085,"width":60,"alt":8},
   {"id":"RCYU","name":"花莲","end":"03","opposite":"21","lat":24.0126,"lon":121.611,"heading":26.49,"length":2735,"width":45,"alt":15},
-  {"id":"RCYU","name":"花莲","end":"03R","opposite":"21L","lat":24.011,"lon":121.613,"heading":26.18,"length":2765,"width":23,"alt":15},
+  {"id":"RCYU","name":"花莲","end":"03R","opposite":"21L","lat":24.011638,"lon":121.613079,"heading":26.26,"length":2765,"width":23,"alt":15},
   {"id":"RCFN","name":"台东","end":"04","opposite":"22","lat":22.746262,"lon":121.094189,"heading":38.75,"length":2449,"width":45,"alt":42},
   {"id":"ZSSM","name":"三明沙县","end":"06","opposite":"24","lat":26.4195785,"lon":117.8229764,"heading":55.234,"length":2600,"width":45,"alt":253},
   {"id":"ZSWY","name":"南平武夷山","end":"03","opposite":"21","lat":27.6909204,"lon":117.9954077,"heading":23.667,"length":2400,"width":45,"alt":187},
@@ -72,5 +72,7 @@
   {"id":"XFHA","name":"惠安","end":"04","opposite":"22","lat":25.017169,"lon":118.800156,"heading":35.11,"length":2505,"width":45,"alt":23},
   {"id":"XFLX","name":"漳州龙溪","end":"09","opposite":"27","lat":24.561696,"lon":117.641699,"heading":90.18,"length":3065,"width":45,"alt":13},
   {"id":"XFLT","name":"福清龙田","end":"04","opposite":"22","lat":25.564785,"lon":119.454018,"heading":40.56,"length":2394,"width":45,"alt":6},
-  {"id":"VHSK","name":"香港石岗","end":"11","opposite":"29","lat":22.439674,"lon":114.071818,"heading":111.45,"length":1884,"width":34,"alt":13}
+  {"id":"VHSK","name":"香港石岗","end":"11","opposite":"29","lat":22.439674,"lon":114.071818,"heading":111.45,"length":1884,"width":34,"alt":13},
+  {"id":"XFSM","name":"霞浦水门","end":"11","opposite":"29","lat":26.944835,"lon":120.06574,"heading":107.31,"length":2602,"width":45,"alt":365},
+  {"id":"XFZP","name":"漳浦","end":"07","opposite":"25","lat":24.042911,"lon":117.842204,"heading":70.64,"length":1617,"width":30,"alt":34}
 ]

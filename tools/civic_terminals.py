@@ -252,7 +252,25 @@ def public_recesses(site,shape,side,edge):
     return polygons
 
 
-def forecourt(site,field,side,shape,*,network=True):
+def taxi_route(site,points):
+    """The public route from a remote passenger apron to the runway.
+
+    Only the lane airliners use is drawn, along the centre line of the public
+    map. Its width and markings are fitted."""
+    way=[]
+    for lat,lon in points:
+        dx,dz=site.local(lat,lon)
+        way.append((dx*site.cs+dz*site.sn,dz*site.cs-dx*site.sn))
+    site.path(way,23.,.064,"777977",APRON)
+    site.path(way,.72,.19,"eeb655")
+    for (x0,z0),(x1,z1) in zip(way,way[1:]):
+        # Overlapping squares along the lane follow its bends.
+        n=max(1,ceil(hypot(x1-x0,z1-z0)/18.))
+        for k in range(n+1):
+            site.clearance(x0+(x1-x0)*k/n,z0+(z1-z0)*k/n,31.,31.)
+
+
+def forecourt(site,field,side,shape,*,network=True,route=()):
     """Place an apron only on the terminal side, outside the runway.
 
     Island strips have a stub from the actual terminal projection. Do not
@@ -283,6 +301,8 @@ def forecourt(site,field,side,shape,*,network=True):
     isolated=frontage>980.
     if isolated:
         begin=end-93.
+        for points in route:
+            taxi_route(site,points)
     d=end-begin
     site.paving(side*(begin+end)*.5,-center,d,span,.071,"858881",APRON,27.)
     site.clearance(side*(begin+end)*.5,-center,d+4.,span+3.)
@@ -633,7 +653,7 @@ def public_terminals():
                     garage(site,x,-1912.,112.,168.,14.3)
                 site.paving(701.,-1898.,16.,673.,.29,"666b69",LANE,18.)
             else:
-                forecourt(site,field,side,front)
+                forecourt(site,field,side,front,route=info.get("taxi",{}).get("lines",()))
                 if len(outlines)==1:
                     forecourt_access(site,front,side,small)
                 else:

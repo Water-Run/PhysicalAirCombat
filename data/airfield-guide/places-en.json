@@ -100,8 +100,8 @@
     "story": "Hualien Airport sits on the narrow strip of land between the Pacific coast and the mountains. The abrupt rise of the terrain is particularly apparent from the sea.",
     "history": "The present passenger terminal opened on 19 March 2004.",
     "notes": {
-      "03": "Both surfaces retain their original simulator IDs. The actual use and size of the second surface remain unverified.",
-      "03R": "Both surfaces retain their original simulator IDs. The actual use and size of the second surface remain unverified."
+      "03": "The public map marks this parallel surface as taxiway E, about 2,805 m long, and no public list calls it a runway. The scene keeps its old runway ID as a spare strip. The 23 m width is an estimate.",
+      "03R": "The public map marks this parallel surface as taxiway E, about 2,805 m long, and no public list calls it a runway. The scene keeps its old runway ID as a spare strip. The 23 m width is an estimate."
     }
   },
   "RCFN": {
@@ -551,6 +551,15 @@
       "06": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
     }
   },
+  "XFSM": {
+    "construction": "Built from 2009 to about 2012",
+    "opened": "",
+    "story": "Shuimen stands on hills in northeastern Xiapu at about 365 m, only a few kilometres from the shore. The ground falls quickly to the sea beyond the eastern end of the runway.",
+    "history": "No elevation is published. The Copernicus 30 m model postdates construction and shows the runway rising from about 357 m in the west to 372 m in the east, 365 m on average. The scene is level at 365 m. XFSM is a simulator ID.",
+    "notes": {
+      "11": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
   "XFHA": {
     "construction": "Built over about two years from 1955",
     "opened": "",
@@ -558,6 +567,15 @@
     "history": "It is one of several airfields built along the Fujian coast from 1955. XFHA is a simulator ID.",
     "notes": {
       "04": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
+    }
+  },
+  "XFZP": {
+    "construction": "",
+    "opened": "",
+    "story": "Zhangpu lies at the edge of the hills south of the county town, with a runway of about 1,600 m. Jiuzhen Bay and the Gulei Peninsula are to the southeast.",
+    "history": "Public lists give an elevation of 26 m. A 30 m elevation model from before construction shows the ground along the runway between 19 and 42 m, about 35 m on average, and the scene uses 34 m. The finished elevation and the width are not published and are estimates. XFZP is a simulator ID. Public lists give no international code.",
+    "notes": {
+      "07": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
     }
   },
   "XFLX": {

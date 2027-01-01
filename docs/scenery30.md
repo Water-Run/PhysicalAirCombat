@@ -128,13 +128,13 @@
 
 ## 机场和图鉴
 
-[资料索引](../data/airfield-guide/catalog.json)共 115 条，63 条连到游戏场景，另有 52 条仅供查阅或仍待核实。来源包括 [OurAirports](https://ourairports.com/data/) 公共快照，其中图幅内有 372 条记录。筛选出 94 条大、中、小型机场记录与 19 条非直升机类的停用记录。龙潭、新社在名录中归为直升机场，因有跑道场景另行收入。原始的停用、定期服务和起降点类别有时滞，需要逐条核对。例如[屏东航空站](https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183)已停止民航运营。[中国民航局公布的汕头外砂转场](https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html)与揭阳潮汕分列，香港[启德旧址](https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm)与现今的赤鱲角分列。
+[资料索引](../data/airfield-guide/catalog.json)共 115 条，65 条连到游戏场景，另有 50 条仅供查阅或仍待核实。来源包括 [OurAirports](https://ourairports.com/data/) 公共快照，其中图幅内有 372 条记录。筛选出 94 条大、中、小型机场记录与 19 条非直升机类的停用记录。龙潭、新社在名录中归为直升机场，因有跑道场景另行收入。原始的停用、定期服务和起降点类别有时滞，需要逐条核对。例如[屏东航空站](https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183)已停止民航运营。[中国民航局公布的汕头外砂转场](https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html)与揭阳潮汕分列，香港[启德旧址](https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm)与现今的赤鱲角分列。
 
-74 条场景跑道保留前 15 个选择索引以兼容旧存档。42 个客运场景、2 个通用航空场景、1 个转场预览、1 个历史训练场景和 17 个跑道场景由[机场详情](../data/airfield-guide/places.json)标注。军民合用机场仅描绘民用客运区。缺少可靠资料的场址保留名称、地区和核查状态。在手册中查到场址名称并不能据此选择跑道起飞。
+76 条场景跑道保留前 15 个选择索引以兼容旧存档。42 个客运场景、2 个通用航空场景、1 个转场预览、1 个历史训练场景和 19 个跑道场景由[机场详情](../data/airfield-guide/places.json)标注。军民合用机场仅描绘民用客运区。缺少可靠资料的场址保留名称、地区和核查状态。在手册中查到场址名称并不能据此选择跑道起飞。
 
 ### 只有跑道的场景
 
-共 17 处、19 条跑道标为「跑道场景」。跑道的位置、方向和长度取自[开放街图](https://www.openstreetmap.org/copyright)（ODbL 1.0）和 [OurAirports](https://ourairports.com/data/)（公有领域）。有公布长宽时用公布值并在图上跑道居中。新竹、屏东南和龙潭的图上长度比公布值短 11 至 17 米，长度用图上值，宽度用公布值。没有公布值的用图上长度，宽度按 45 米或 30 米估计。卫星图裁自 [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access)（CC BY 4.0），模型图是游戏内截图。沿革参考维基百科条目（CC BY-SA 4.0）自行撰写。
+共 19 处、21 条跑道标为「跑道场景」。跑道的位置、方向和长度取自[开放街图](https://www.openstreetmap.org/copyright)（ODbL 1.0）和 [OurAirports](https://ourairports.com/data/)（公有领域）。有公布长宽时用公布值并在图上跑道居中。新竹、屏东南和龙潭的图上长度比公布值短 11 至 17 米，长度用图上值，宽度用公布值。没有公布值的用图上长度，宽度按 45 米或 30 米估计。卫星图裁自 [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access)（CC BY 4.0），模型图是游戏内截图。沿革参考维基百科条目（CC BY-SA 4.0）自行撰写。
 
 | 机场 | 跑道 | 长 × 宽（米） | 场景标高（米） | 长宽依据 | 地图编号 | 沿革来源 |
 | --- | --- | --- | ---: | --- | --- | --- |
@@ -155,6 +155,10 @@
 | 漳州龙溪 XFLX | 09/27 | 3065 × 45 | 13 | 地图 | [51808054](https://www.openstreetmap.org/way/51808054) | 无 |
 | 福清龙田 XFLT | 04/22 | 2394 × 45 | 6 | 地图 | [51845175](https://www.openstreetmap.org/way/51845175) | [条目](https://zh.wikipedia.org/wiki/%E7%A6%8F%E6%B8%85%E9%BE%99%E7%94%B0%E6%9C%BA%E5%9C%BA) |
 | 香港石岗 VHSK | 11/29 | 1884 × 34 | 13 | 公布 | [160073854](https://www.openstreetmap.org/way/160073854) | [条目](https://zh.wikipedia.org/wiki/%E7%9F%B3%E5%B4%97%E6%A9%9F%E5%A0%B4) |
+| 霞浦水门 XFSM | 11/29 | 2602 × 45 | 365 | 地图 | [205204308](https://www.openstreetmap.org/way/205204308) | [条目](https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%97%A8%E6%9C%BA%E5%9C%BA) |
+| 漳浦 XFZP | 07/25 | 1617 × 30 | 34 | 地图 | [919099959](https://www.openstreetmap.org/way/919099959) | 无 |
+
+霞浦水门没有公开标高。随仓高程早于建场，改用建成后的[哥白尼 30 米高程模型](https://registry.opendata.aws/copernicus-dem/)读取：道面由西端约 357 米升到东端约 372 米，平均 365 米，场景按 365 米整平。漳浦名录记 26 米，同一模型测于建场之前，跑道沿线地面 19 至 42 米，平均约 35 米，场景取 34 米。漳浦建成后的标高和宽度没有公开资料，两项都是估计。高程模型只用来读这两处标高，数据没有收进仓库。© DLR e.V. 2010–2014，© Airbus Defence and Space GmbH 2014–2018，由欧盟和欧空局通过哥白尼计划提供。
 
 - 平行滑行道、机坪、小型建筑、灯杆和塔台由 [service_fields.py](../tools/service_fields.py) 按同一种布局生成，用来滑行和停放。它们不对应现场，也没有画真实的滑行道、机库、掩体或驻场单位。
 - 每条跑道取一个设计标高，按现有地形拟合。与名录标高的差别在 4 米以内，樟树低 6 米，志航名录取高端标高。归仁、兴宁、大余新城和漳州龙溪没有名录标高。志航两端实际相差约 24 米，石岗约 12 米，场景都取平。
@@ -181,6 +185,8 @@ python tools/airfield_views.py views.json ZSAM-05       # 改前改后对照机�
 python tools/airfield_strips.py --airports airports.csv --runways runways.csv --osm osm_runways.json --write
 python tools/gazetteer_check.py --runways && python tools/region_survey.py --write
 ```
+
+检查报出道路或路灯与地面不符时，运行 `python tools/city_regrade.py --reseat ZSAM`，按现在的地面重新落座，可以重复运行。改过地形后再跑 `python tools/water_body.py --cache 缓存目录` 更新水体。
 
 `city_regrade.py --before` 对同一份改动只能运行一次。中途失败时先恢复 `data/city` 与旧的 `strait.acd` 再重来。
 

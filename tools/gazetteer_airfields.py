@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 import pickle
 
-from gazetteer_check import CODE, ENDS, FIELDS, FOLDER, ROOT, compare, line, phase, strips
+from gazetteer_check import CODE, ENDS, FIELDS, FOLDER, ROOT, compare, line, pavements, phase, strips
 
 def build(args):
     from gazetteer import Regions
@@ -58,9 +58,11 @@ def build(args):
     # Attach the finding on each scene runway to the mapped strip it was compared with.
     mapped = strips([{"id": row[0], "note": "；".join(row[10])} for row in rows])
     index = {row[0]: row for row in rows}
-    for key, offset in compare(fields, mapped).items():
+    offsets = compare(fields, mapped)
+    offsets.update({k: v for k, v in compare(fields, mapped+list(pavements(notes))).items() if v and not v["row"]})
+    for key, offset in offsets.items():
         if key in notes and offset:
-            row = index[offset["row"]]
+            row = index.get(offset["row"]) or next(r for r in rows if r[10][0] == "代号 "+key.split("-")[0])
             row[10].append(f"场景 {key.split('-')[1]}：{notes[key]['note']}")
             for link in notes[key].get("source", []):
                 if link not in row[9]:

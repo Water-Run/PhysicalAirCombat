@@ -300,12 +300,12 @@
     "reference": "https://www.hulairport.gov.tw/HualienAirport?program=170",
     "runways": {
       "03": {
-        "note": "两条道面沿用原有场景编号，第二条的实际用途和尺寸待核。",
+        "note": "公开地图把这条平行道面标为滑行道 E，长约 2,805 米，公布资料没有把它列为跑道。场景沿用旧编号作备用道面，宽 23 米为估计。",
         "photo": "RCYU",
         "published": ""
       },
       "03R": {
-        "note": "两条道面沿用原有场景编号，第二条的实际用途和尺寸待核。",
+        "note": "公开地图把这条平行道面标为滑行道 E，长约 2,805 米，公布资料没有把它列为跑道。场景沿用旧编号作备用道面，宽 23 米为估计。",
         "photo": "RCYU",
         "published": ""
       }
@@ -1693,6 +1693,34 @@
     "model": "XJXC-model",
     "satellite": "XJXC-satellite"
   },
+  "XFSM": {
+    "place": "福建 · 宁德",
+    "story": "水门机场建在霞浦东北部的山上，海拔约 365 米，离海岸只有几公里。跑道东端外地面很快降到海边。",
+    "reference": "https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%97%A8%E6%9C%BA%E5%9C%BA",
+    "runways": {
+      "11": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFSM-satellite",
+        "published": "约 2,602 米（公开地图量得）"
+      }
+    },
+    "local_name": "霞浦水门机场",
+    "english_name": "Shuimen Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "2009 年开工，约 2012 年竣工",
+    "opened": "",
+    "history": "没有公开标高。哥白尼 30 米高程模型测于建成之后，道面由西端约 357 米升到东端约 372 米，平均 365 米。场景整平为 365 米，没有做出这段坡度。XFSM 为游戏内码。",
+    "status": "跑道场景",
+    "sources": [
+      "https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%97%A8%E6%9C%BA%E5%9C%BA",
+      "https://www.openstreetmap.org/way/205204308",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFSM-model",
+    "satellite": "XFSM-satellite"
+  },
   "XFHA": {
     "place": "福建 · 泉州",
     "story": "惠安机场在惠安县城以东的半岛上，泉州湾与湄洲湾之间。周围是低丘、村镇和石材加工场，三面离海都不远。",
@@ -1720,6 +1748,33 @@
     ],
     "model": "XFHA-model",
     "satellite": "XFHA-satellite"
+  },
+  "XFZP": {
+    "place": "福建 · 漳州",
+    "story": "漳浦机场在漳浦县城以南的丘陵边上，跑道约 1,600 米。东南面是旧镇湾和古雷半岛。",
+    "reference": "https://www.openstreetmap.org/way/919099959",
+    "runways": {
+      "07": {
+        "note": "跑道位置和长度取自公开地图，宽度为估计值。滑行道、机坪、灯光和小型建筑是模拟器通用布置，不表示实际设施。",
+        "photo": "XFZP-satellite",
+        "published": "约 1,617 米（公开地图量得）"
+      }
+    },
+    "local_name": "漳浦机场",
+    "english_name": "Zhangpu Airfield",
+    "iata": "",
+    "category": "军用",
+    "standard": "",
+    "construction": "",
+    "opened": "",
+    "history": "公开名录记场面标高 26 米。建成前的 30 米高程模型显示，跑道沿线地面在 19 至 42 米之间，平均约 35 米，场景取 34 米。建成后的标高和跑道宽度没有公开资料，均为估计。XFZP 为游戏内码，公开名录没有国际代号。",
+    "status": "跑道场景",
+    "sources": [
+      "https://www.openstreetmap.org/way/919099959",
+      "https://ourairports.com/data/"
+    ],
+    "model": "XFZP-model",
+    "satellite": "XFZP-satellite"
   },
   "XFLX": {
     "place": "福建 · 漳州",

@@ -602,8 +602,8 @@
     "license": "CC BY 4.0",
     "terms": "https://creativecommons.org/licenses/by/4.0/",
     "frame": {
-      "centre_lon": 121.60202202,
-      "centre_lat": 24.02292603,
+      "centre_lon": 121.60207001,
+      "centre_lat": 24.02324118,
       "width_m": 5450.0,
       "height_m": 3065.62,
       "north_up": true,
@@ -2788,6 +2788,50 @@
       "grid_per_degree": 12000
     }
   },
+  "XFSM-model": {
+    "caption": "霞浦水门机场 · 模拟器航拍",
+    "year": "2027.01",
+    "artist": "PhysicalAirCombat",
+    "name": "霞浦水门机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        685,
+        150,
+        190
+      ],
+      "local_target": [
+        1365,
+        -150,
+        5.0
+      ],
+      "fov": 40.0,
+      "hour": 11.29,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "11"
+    }
+  },
+  "XFSM-satellite": {
+    "caption": "霞浦水门机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "霞浦水门机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 120.07824791,
+      "centre_lat": 26.94134139,
+      "width_m": 4074.14,
+      "height_m": 2291.7,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
   "XFHA-model": {
     "caption": "惠安机场 · 模拟器航拍",
     "year": "2027.01",
@@ -2828,6 +2872,50 @@
       "centre_lat": 25.0264186,
       "width_m": 4795.17,
       "height_m": 2697.28,
+      "north_up": true,
+      "grid_per_degree": 12000
+    }
+  },
+  "XFZP-model": {
+    "caption": "漳浦机场 · 模拟器航拍",
+    "year": "2027.01",
+    "artist": "PhysicalAirCombat",
+    "name": "漳浦机场 / 游戏内机场模型",
+    "source": "https://github.com/Water-Run/PhysicalAirCombat",
+    "license": "GPL-3.0-or-later · 地图署名见随附说明",
+    "terms": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "capture": {
+      "local_eye": [
+        544,
+        -70,
+        95
+      ],
+      "local_target": [
+        824,
+        60,
+        5.0
+      ],
+      "fov": 40.0,
+      "hour": 11.29,
+      "day": 20817,
+      "weather": 0,
+      "seed": 7319,
+      "runway": "07"
+    }
+  },
+  "XFZP-satellite": {
+    "caption": "漳浦机场 · 场址与周边，北向上",
+    "year": "2021 年度合成",
+    "artist": "© ESA WorldCover project 2021 / Copernicus Sentinel-2",
+    "name": "漳浦机场 / Sentinel-2 年度反射率中值合成",
+    "source": "https://esa-worldcover.org/en/data-access",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": {
+      "centre_lon": 117.84970299,
+      "centre_lat": 24.04533085,
+      "width_m": 3150.0,
+      "height_m": 1771.88,
       "north_up": true,
       "grid_per_degree": 12000
     }

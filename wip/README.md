@@ -5,8 +5,6 @@
 | 目录 | 内容 |
 | --- | --- |
 | [units](units/README.md) | 机内设备位置普查工具 |
-| [airfields](airfields/README.md) | 霞浦水门、漳浦两处机场 |
-| [road-tiers](road-tiers/README.md) | 五级道路外观 |
 | [hull](hull/README.md) | 机身截面受力 |
 | [f20](f20/README.md) | F‑20 机尾与机身站位 |
 | [light-trial](light-trial/README.md) | 陆地环境光样片 |
