@@ -572,6 +572,13 @@ void columns(){
     near(mirror.remaining_j,oblique.remaining_j,1.e-7,"mirror work");
     near(mirror.samples[0].impulse.x,-oblique.samples[0].impulse.x,1.e-7,"mirror impulse");
     check(trial(single,1.e5,0.,.015).remaining_j<straight.remaining_j,"contact area ignored");
+    const auto sheet=trial({slab(Keel,.065,.19)},1.e5);
+    check(sheet.samples.size()==2 && sheet.samples.front().opening>0. &&
+          sheet.samples.back().opening>0.,"thin material lost an exit");
+    near(sheet.samples[0].point.z,.065,1.e-8,"thin entry on wrong face");
+    near(sheet.samples[1].point.z,.19,1.e-8,"thin exit on wrong face");
+    near(depth(sheet),.125,1.e-8,"thin chord paid twice");
+    near(sheet.samples[0].work+sheet.samples[1].work+sheet.remaining_j,1.e5,1.e-8,"thin work ledger");
     const auto diff=trial({slab(Nose,-.1,.1)},1.e5);
     check(std::abs(diff.remaining_j-straight.remaining_j)>1.e-4,"support and materials ignored");
     const auto stop=trial(skin,.5);
@@ -736,6 +743,44 @@ void dry_control(const std::string& root){
     for(const auto& part:frame.structure.parts())check(part.fire==0.,"heat alone forced a sustained fire");
 }
 
+void entry_coordinates(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    for(int hz:{30,120,540}){
+        Mission m;
+        m.aircraft="F-20";m.loadout=3;m.physics_hz=hz;m.scenario=Scenario::free;
+        m.weather=Weather::clear;m.assist=false;m.assist_level=0;
+        auto& t=m.test;
+        t={TestConditions::Kind::cannon,1250.,179.,0.,0.,1.,.3,.28,715.,0};
+        t.azimuth=-66.;t.elevation=9.;t.distance=157.5;t.gun_air=true;
+        World w(root+"/data/fdm",terrain,m);
+        auto& aircraft=w.at(0);
+        bool seen=false;
+        for(int j=0;j<hz&&!seen;++j){
+            w.step();
+            for(const auto& event:w.history){
+                if(!event.metal || event.name!="direct")continue;
+                const auto& r=*event.metal;
+                const auto elapsed=(w.tick-event.tick-event.fraction)*w.step_dt;
+                const auto lo=aircraft.frame().body(Vec::between(aircraft.geo(),event.point)+r.carrier*elapsed);
+                const auto hi=lo+aircraft.frame().body(r.back);
+                double entry=100.,exit=100.;
+                for(int part=0;part<Pylon0;++part){
+                    for(const auto& cut:aircraft.structure.openings(part)){
+                        const auto point=aircraft.structure.material_point(part,cut.center);
+                        entry=std::min(entry,(point-lo).length());
+                        exit=std::min(exit,(point-hi).length());
+                    }
+                }
+                std::cout<<"Surface test "<<hz<<" Hz: entry "<<entry<<" exit "<<exit<<" m\n";
+                check(entry<.003 && exit<.003,"contact face and the paid opening separated");
+                seen=true;
+                break;
+            }
+        }
+        check(seen,"missing surface test record");
+    }
+}
+
 void bursts(const std::string& root){
     Terrain terrain(root+"/data/terrain/strait.acd");
     Mission m;
@@ -784,6 +829,7 @@ int main(int argc,char** argv)try{
     carried_sections(argc>1?argv[1]:".");
     asymmetric_store(argc>1?argv[1]:".");
     dry_control(argc>1?argv[1]:".");
+    entry_coordinates(argc>1?argv[1]:".");
     bursts(argc>1?argv[1]:".");
     return 0;
 }catch(const std::exception& error){

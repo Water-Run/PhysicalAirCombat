@@ -342,9 +342,24 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
         // A very short first/last layer cannot mobilise the full lateral
         // footprint of a deep column. Limit spread by actual travel.
         const double width=std::min(patch.width(),radius+travel);
-        const auto hit=apply_column(body,span,patch,work,dir*loss,width,entry || back);
-        if(entry || back)body.warm_edge(hit);
-        result.samples.push_back(hit);
+        if(entry && back && span.part<Pylon0 && !gear_part_id(span.part)){
+            // A thin chord can cross both faces without crossing a grid
+            // boundary. Divide the same pressure work and momentum at
+            // mid-depth; never charge another full column at the exit.
+            const double middle=result.remaining_j-.5*work;
+            const double first=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(middle));
+            const auto front=apply_column(body,span,patch,.5*work,dir*first,width);
+            body.warm_edge(front);
+            result.samples.push_back(front);
+            patch.point+=dir*travel;
+            const auto far=apply_column(body,span,patch,.5*work,dir*(loss-first),width);
+            body.warm_edge(far);
+            result.samples.push_back(far);
+        }else{
+            const auto hit=apply_column(body,span,patch,work,dir*loss,width,entry || back);
+            if(entry || back)body.warm_edge(hit);
+            result.samples.push_back(hit);
+        }
         result.last_m=std::max(result.last_m,span.start_m+travel);
         result.remaining_j=next;
         if(next<=0.)break;
