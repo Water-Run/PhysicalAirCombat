@@ -56,6 +56,13 @@ func _run()->void:
     h.size=Vector2(1600,900)
     h.model=h.config.aircraft
     h.redraw_page()
+    var old:=[6,6,3,3,6,6]
+    var migrated:=FIT.saved_stations("F-15C",old)
+    _check(migrated==[0,0,3,3,6,6,6,6] and old==[6,6,3,3,6,6],"six-slot template mutation")
+    _check(FIT.saved_stations("J-8I",[12,12,0,0,0,0])==[43,43,0,0,0,0],"legacy PL-2B fit")
+    _check(FIT.saved_stations("J-12",[12,12,0,0,0,0])==[12,12,0,0,0,0],"migrated the early PL-2")
+    _check(FIT.saved_stations("F-15C",[6,6,3,3,6,6,37,38])==[37,38,3,3,6,6,6,6],"Sparrow exchange lost a store")
+    _check(FIT.saved_stations("F-20",old)==old,"legacy migration changed another aircraft")
     for row in [["F-15C",17,17],["MiG-29A",18,0],["J-7G",21,22],["F-20",19,19],["J-10A",24,25]]:
         if row[0] not in h.aircraft_options:continue
         if not _pick("LoadoutAircraft",row[0]):break

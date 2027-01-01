@@ -8,7 +8,7 @@ const MODES_EN:=["NAV","RWS","VSL","BST","HMS","SKR","A/G"]
 const MODES_RU:=["МРШ","ДВБ","ВЕРТ","ОПТ","ШЛМ","ТО","ЗМЛ"]
 const MODES_ZH:=["导航","搜索","竖扫","格斗","头瞄","截获","对地"]
 const STORES:=["—","GUN","9L","9M","R60","R73","7","27R","POD","TRN","9B","R3S","PL2","PL5E","PL8","27T","120",
-    "EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","PL12","EXT","EXT","TC1","TC2","9P4","—","—","—","MICA","TRN"]
+    "EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","PL12","EXT","EXT","TC1","TC2","9P4","—","—","—","EM","TRN","120B","120C5","M-IR","MAG2","9X"]
 var ink:=Color.WHITE
 var glow:=Color(1.,1.,1.,.141)
 var own:Dictionary

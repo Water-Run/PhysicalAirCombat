@@ -7,7 +7,9 @@ const ITEMS=preload("res://app_catalog.gd").ITEMS
 const SEEKER:=["保险","待机","准备中","搜索中","捕获中","跟踪中","丢失"]
 const BLOCK:={"":"就绪","safe":"保险","power":"未供电","empty":"耗尽","ground":"地面联锁",
     "heat":"过热","wait":"间隔","preparing":"准备中","tracking":"等待跟踪","target":"无本机目标",
-    "rack":"挂架忙","navigation":"导航模式"}
+    "rack":"挂架忙","navigation":"导航模式","request":"未请求锁定","view":"视场外",
+    "echo":"无雷达回波","contrast":"热对比不足"}
+var lock_hint:=""
 var kind:="combat_stores"
 var packet:Dictionary={}
 var own:Dictionary={}
@@ -23,8 +25,8 @@ var radar_lock:=false
 var thermal_lock:=false
 var worst:=""
 var severity:=0.
-const RADIO:=[6,7,16,26,30,35]
-const INFRARED:=[2,3,4,5,10,11,12,13,14,15,29,31]
+const RADIO:=[6,7,16,26,30,35,37,38,42]
+const INFRARED:=[2,3,4,5,10,11,12,13,14,15,29,31,39,40,41,43]
 const PARTS=preload("res://inspection.gd").PARTS
 
 func read(hud:Control)->void:
@@ -34,6 +36,12 @@ func read(hud:Control)->void:
     possible=systems.get("capable",false)
     selected=int(packet.get("weapon",0))
     inhibit=str(systems.get("inhibit","unknown"))
+    lock_hint=""
+    if inhibit=="request" and hud.get("input")!=null:
+        for token in hud.input.hotas.buttons.get("lock",[]):
+            if not ":" in token:
+                lock_hint=preload("res://hardware.gd").caption(token)
+                break
     mode=hud.MODES[clampi(int(packet.get("mode",1))-1,0,hud.MODES.size()-1)]
     contact={}
     for t in packet.get("tracks",[]):
@@ -96,6 +104,7 @@ func _stores()->void:
     var phase:=clampi(int(packet.get("seeker",0)),0,SEEKER.size()-1)
     var available:=inhibit==""
     var status:String=BLOCK.get(inhibit,"—")
+    if inhibit=="request" and not lock_hint.is_empty():status=C.UI.text("锁定")+"  "+lock_hint
     if inhibit=="wait":status+="  %.2f s"%float(systems.get("readyIn",0.))
     if inhibit=="empty" and selected==0:status="无可用挂载"
     if available and systems.get("trigger",false):status="扳机按下"

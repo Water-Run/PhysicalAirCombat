@@ -27,7 +27,7 @@ static var ACTIONS:=APPS.register({
     "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"全部配平回中","reset_roll":"仅横滚配平回中","reset_pitch":"仅俯仰配平回中","reset_yaw":"仅方向舵配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
     "rudder_l":"方向舵左配平","rudder_r":"方向舵右配平","level":"保持平飞","afcs_off":"断开自动驾驶",
     "assist":"键鼠飞行辅助","radar":"雷达开关","irst":"红外搜索跟踪","radar_off":"关闭雷达","lock":"锁定 / 解锁","unlock":"解除锁定",
-    "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
+    "track":"切换航迹","store":"切换武器类型","store_station":"逐挂点切换挂载","default_weapon":"恢复默认武器","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
     "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
     "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",
     "wipers":"雨刷档位","window_heat":"风挡加温","mirrors":"折叠或展开后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","taxi_lights":"滑行灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
@@ -51,8 +51,8 @@ const FALLBACK_KEYS:={
     "instrument":"Shift+5","reset_mirror":"Shift+M",
     "mode_prev":"Shift+BracketLeft","mode_next":"Shift+BracketRight",
     "look_left":"Alt+Left","look_right":"Alt+Right","look_up":"Alt+Up","look_down":"Alt+Down",
-    "center":"Shift+C","cursor":"Alt+C","pan_head":"Alt+V"}
-const LAYOUT_VERSION:=11
+    "center":"Ctrl+Home","cursor":"Alt+C","pan_head":"Alt+V"}
+const LAYOUT_VERSION:=12
 
 static func _with_keyboard(defaults:Dictionary)->Dictionary:
     for action in FALLBACK_KEYS:
@@ -70,7 +70,8 @@ static var STICK_PRESET:=_with_keyboard(APPS.register({
     "flaps_mid":["TWCS:B3"],"flaps_down":["TWCS:B2"],"assist":["Ctrl+U"],"level":["Shift+A","VKB:B4"],
     "afcs_off":["VKB:B5"],"irst":["Alt+I"],"radar":["R","VKB:B11","VKB:B13"],"radar_off":["Ctrl+R"],"track":["Ctrl+Tab"],
     "lock":["Enter","VKB:B10","TWCS:B6","TWCS:B10"],"unlock":["VKB:B7"],"arm":["Shift+S","VKB:B9"],
-    "store":["C","VKB:B6"],"trigger":["Space","VKB:B3","T16:B1"],"cannon":["VKB:B2"],
+    "store":["Shift+C","VKB:B6"],"store_station":["Ctrl+C"],"default_weapon":["Ctrl+Shift+C"],
+    "trigger":["Space","VKB:B3","T16:B1"],"cannon":["C","VKB:B2"],
     "flare":["Alt+D","TWCS:B7"],"chaff":["Ctrl+D"],"waypoint":["N"],"home":["Ctrl+I"],
     "trim_up":["Down","BracketRight","VKB:H1D"],"trim_down":["Up","BracketLeft","VKB:H1U"],"trim_reset":["Ctrl+Up","Backspace"],
     "reset_roll":["Ctrl+Down"],"reset_pitch":["Ctrl+PageUp"],"reset_yaw":["Ctrl+PageDown"],
@@ -231,6 +232,22 @@ static func migrate_camera_keys(keys:Dictionary,version:int)->void:
     if version<5 and keys.get("camera1",[])==["F2"] and keys.get("camera2",[])==["F3"]:
         for role in ["camera1","camera2"]:keys[role]=STICK_PRESET[role].duplicate()
 
+# Move only unchanged keyboard defaults. A saved blank or a competing
+# custom chord wins, including bindings from before the two new actions.
+static func migrate_stores(keys:Dictionary,cfg:ConfigFile)->void:
+    if int(cfg.get_value("controls","layout_version",0))>=12:return
+    var old:={"store":["C","VKB:B6"],"cannon":["VKB:B2","Shift+Space"],
+        "center":["Kp 5","VKB:B20","T16:B2","Shift+C"]}
+    var change:=[]
+    for role in ["store","cannon","center","store_station","default_weapon"]:
+        if not keys.has(role):continue
+        if not cfg.has_section_key("buttons",role) or (old.has(role) and keys[role]==old[role]):
+            change.append(role)
+    for role in change:keys[role]=[]
+    for role in change:
+        for token in STICK_PRESET[role]:
+            if not keys.values().any(func(b):return b is Array and token in b):keys[role].append(token)
+
 # Explicitly cleared rows and user remaps belong to the pilot. Add the
 # new alternative only on an unchanged row and never steal another key.
 static func migrate_keyboard(keys:Dictionary,cfg:ConfigFile)->void:
@@ -289,6 +306,7 @@ func open(reset_local:=false)->void:
                 migrate_trim(cfg)
             migrate_camera_keys(buttons,int(cfg.get_value("controls","layout_version",0)))
             migrate_keyboard(buttons,cfg)
+            migrate_stores(buttons,cfg)
     migrate_modifiers()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":

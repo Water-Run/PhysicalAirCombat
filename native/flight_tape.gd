@@ -19,7 +19,7 @@ const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","oppo
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect","testRunIn","trialPreset",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
-    "testAlong","testFinalDistanceM","testTouchdown","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
+    "testAlong","testFinalDistanceM","testTouchdown","testGun","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess
@@ -99,7 +99,9 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         "stream":"server" if remote else "physics","platform":OS.get_name(),
         "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
     # Optional readout is kept outside the numerical rerun configuration.
-    if not trial_store.is_empty() and trial_store.get("id",-1)==safe.get("testWeapon",0):
+    if safe.get("sandbox",0)==2 and trial_store.get("gun",-1)==safe.get("testGun",0):
+        header.trialGun=trial_store.duplicate(true)
+    elif not trial_store.is_empty() and trial_store.get("id",-1)==safe.get("testWeapon",0):
         header.trialStore=trial_store.duplicate(true)
     file.store_32(MAGIC)
     file.store_pascal_string(JSON.stringify(header))
@@ -176,7 +178,7 @@ static func _number(value:Variant)->bool:
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","livery","opponentLoadout","reliability","centerTank",
-            "assistLevel","wearMode","day","sandbox","trialPreset","testWeapon","testRoundCount","testDirection"]:
+            "assistLevel","wearMode","day","sandbox","trialPreset","testWeapon","testGun","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     if config.get("participants") is Array:
         config.participants=preload("res://mission_roster.gd").restore_rows(config.participants)
