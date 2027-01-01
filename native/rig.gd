@@ -68,6 +68,22 @@ static func tank_reading(item:Node3D,kg:float,capacity:float,flow:float,leak:flo
     if inset!=null and inset.has_method("set_fuel_fraction"):
         inset.call("set_fuel_fraction",clampf(kg/capacity,0.,1.),flow,leak)
 
+# A released store has the same three structural intervals as it did on
+# the rail. The inspection shader receives model-space lengths, including
+# on an asymmetric shell. Older snapshots have no damage field.
+static func inspect_airborne(item:Node3D,which:int,entry:Dictionary)->void:
+    var q:=float(entry.get("qbar",-1.))
+    var strain:=Vector4.ZERO
+    if which==6 and entry.has("storeStrain"):
+        var bounds:Array=item.get_meta("extent",[])
+        var values:Array=entry.storeStrain
+        if bounds.size()==2 and values.size()==3:
+            var low:=float(bounds[0][2])
+            var high:=float(bounds[1][2])
+            strain=Vector4(values[0],values[1],values[2],.5*(high-low))
+            q=.5*(high+low)
+    inspect_store(item,which,entry.get("recoveryHeat",-1.),q,-1.,strain)
+
 static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.,strain:=Vector4.ZERO)->void:
     # A removed section must never display a new, full-length cutaway.
     if which==5 and item.has_meta("store_slice"):which=0

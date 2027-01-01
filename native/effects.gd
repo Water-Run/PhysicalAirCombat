@@ -1025,7 +1025,7 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
                 item.basis=Basis.looking_at(velocity,up)
             else:
                 item.basis=Basis(Quaternion(Vector3.FORWARD,velocity.normalized()))
-        RIG.inspect_store(item,mode,entry.get("recoveryHeat",-1.),entry.get("qbar",-1.))
+        RIG.inspect_airborne(item,mode,entry)
         if tracer:
             var streak:Node3D=item.get_node("Tracer")
             streak.visible=mode==0
