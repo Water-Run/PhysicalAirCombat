@@ -67,7 +67,7 @@ Compaction Structure::compaction(int id,Vec point,Vec normal)const{
     const auto mat=section_material(spec_,id);
     // The wing box stiffens the belly or the crown only where it lies there.
     const auto& root=spec_.plan.ribs[0];
-    const bool box=std::abs(point.y-root.height)<root.depth;
+    const bool box=std::abs(point.y-root.height)<.5*root.depth;
     const double stock=barrel(id)?hull_stock_[hull_.bay(point.z)]+(box?box_stock_[hull_.bay(point.z)]:0.):
         std::clamp(baseline_mass_[id]/(mat.density*8.*part.half.x*part.half.y*part.half.z),0.,1.);
     const double across=.5*law.dense_pa*stock*stock;
@@ -300,7 +300,7 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
             if(hung[id].mass<=0. || parting[id] || mount_hold_[id]<=0.)continue;
             auto w=joint[id];
             relieve(w,hung[id]);
-            const double hold=mount_hold_[id]*std::max(.05,parts_[id].mount*(1.-.79*parts_[id].fire));
+            const double hold=mount_strength(id);
             const double asked=w.force.length();
             if(asked<=hold)continue;
             joint[id].force=w.force*(hold/asked);

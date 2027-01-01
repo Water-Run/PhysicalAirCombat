@@ -137,7 +137,10 @@ void yielded_joint(Terrain&){
 }
 void flat_falls(Terrain& atlas){
     // Ground does no work on what falls on it. Most of the motion must go
-    // into the metal, and no piece may leave much faster than it came.
+    // into the metal, and no piece may leave faster than it came. A nose
+    // that whips down around a stopped tail does come faster: a rigid body
+    // alone reaches 1.8 times the speed of the fall at its far end. What all
+    // the pieces hold together never grows.
     struct Case{const char* id;double speed,pitch;int hz;};
     for(const auto& c:{Case{"J-12",60.,8.,480},Case{"MiG-29A",115.,0.,540},Case{"MiG-29A",60.,0.,120},Case{"F-20",60.,0.,240},Case{"B737-800",60.,0.,540},Case{"B-52H",115.,0.,540}}){
         Mission m;m.aircraft=c.id;m.weather=Weather::clear;m.physics_hz=c.hz;
@@ -156,22 +159,38 @@ void flat_falls(Terrain& atlas){
         f.agl_m=.3-low;f.altitude_m=f.ground_m+f.agl_m;
         const double inbound=.5*f.mass_kg*c.speed*c.speed;
         p.enter_wreck(End::wreck);
-        double rise=0.,fastest=0.;
+        double rise=0.,fastest=0.,prior=0.,gained=0.;
         for(int i=0;i<c.hz*3/4;++i){
+            const auto clouds=w.wreckage.size();
             w.advance(1);
+            const auto height=[&](const Motion& body){
+                return body.mass*gravity*(body.basis.world(body.mass_center).y+body.pos.alt-f.ground_m);
+            };
+            double held=0.,chips=0.;
+            if(p.end!=End::shattered){const auto body=Motion::flight(f);held=body.kinetic_energy()+height(body);}
+            for(const auto& d:w.debris){
+                const Frame frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians);
+                const Motion body{d.pos,frame,d.vel,d.spin,d.inertia(),d.mass};
+                held+=body.kinetic_energy()+body.mass*gravity*(d.pos.alt-f.ground_m);
+            }
+            for(auto k=clouds;k<w.wreckage.size();++k)
+                for(const auto& s:w.wreckage[k].shards)chips+=.5*s.mass*s.velocity.squared();
+            if(i && p.end!=End::shattered)gained+=std::max(0.,held+chips-prior);
+            prior=held;
             double up=f.mass_kg>0. && f.climb_mps>0.?.5*f.mass_kg*f.climb_mps*f.climb_mps:0.;
             auto add=[&](double mass,Vec v){
                 if(v.y>0.)up+=.5*mass*v.y*v.y;
-                if(mass>1.)fastest=std::max(fastest,v.length());
+                if(mass>1. && v.y>0.)fastest=std::max(fastest,v.length());
             };
             for(const auto& d:w.debris)add(d.mass,d.vel);
             for(const auto& set:w.wreckage)for(const auto& s:set.shards)add(s.mass,s.velocity);
             rise=std::max(rise,up);
         }
         std::cout<<"flat fall "<<c.id<<' '<<c.speed<<" m/s, "<<c.hz<<" Hz, pitch "<<c.pitch<<": "<<100.*rise/inbound
-                 <<"% of the energy turned upward, fastest piece "<<fastest<<" m/s\n";
+                 <<"% of the energy turned upward, fastest piece up "<<fastest<<" m/s, gained "<<100.*gained/inbound<<"%\n";
+        check(gained<.0015*inbound,"the wreck and its pieces gained energy");
         check(rise<.03*inbound,"ground threw the wreck back up");
-        check(fastest<1.7*c.speed,"a piece left the ground much faster than the aircraft came");
+        check(fastest<c.speed,"a piece left the ground faster than the aircraft came");
     }
     set_physics_hz(120);
 }
@@ -215,7 +234,7 @@ void connected_pieces(Terrain& atlas){
     // one, so two crashes are too few to look at.
     int largest=0;
     bool across=false;
-    for(double bank:{46.,-46.,38.,-38.,30.,-30.}){
+    for(double bank:{46.,-46.,38.,-38.,30.,-30.,54.,-54.,22.,-22.}){
         if(across)break;
         Mission m;m.aircraft="J-12";m.physics_hz=360;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
         m.test.kind=TestConditions::Kind::flight;

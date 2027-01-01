@@ -280,7 +280,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id,local,body.basis.body(floor.normal));
-    if(!pylon(id) || floor.water){
+    if(!(pylon(id) || engine(id)) || floor.water){
         double crushed=0.;
         if(corner>=0 && !floor.water && cell.stock[corner]<MaterialGrid::size){
             crushed=cell.crushed[corner];
@@ -298,11 +298,16 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     // The unconstrained response is a demand only. Apply the bounded
     // impulse exactly once, and recompute work from actual point speeds.
     auto candidate=body;
+    // An engine whose mounts have given way stands that much higher.
+    if(engine(id))local+=body.basis.body(floor.normal)*structure.mount_open(id);
     auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,law);
     if(patch.impulse.squared()<1.e-16)return patch;
     const auto v=body.point_velocity(local);
-    patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0),
-                                           body.inverse_mass(local,patch.impulse.normalized()),h);
+    const Vec demand=body.basis.body(patch.impulse)/h;
+    patch.impulse*=engine(id)?
+        structure.mount_limit(id,local,demand,reactions.at(id),std::max(0.,-v.dot(floor.normal)),h):
+        structure.contact_limit(id,local,demand,reactions.at(id),
+                                body.inverse_mass(local,patch.impulse.normalized()),h);
     body.apply(local,patch.impulse);
     structure.reaction(id,local,body.basis.body(patch.impulse));
     patch.measure(v,body.point_velocity(local),floor.normal,law,cell.depth,h);

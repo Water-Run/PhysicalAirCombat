@@ -323,6 +323,37 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     }
 }
 
+// The box around an engine inside the body has corners that reach past the
+// tapered skin. Its case ends at the frames around it, so the ground has to
+// flatten these before it meets the engine. Frame depth is a fitted share of
+// the section: 4 cm on a light fighter, 14 cm on a wide body.
+Vec behind_frames(const Airframe& spec,Vec q){
+    constexpr double frame=.07;
+    for(int id:{Keel,Tail}){
+        const auto shell=ShellProfile::lookup(spec,id);
+        const auto& rows=shell.rows;
+        if(rows.size()<2 || shell.axis!=ShellProfile::Body)continue;
+        const double z=q.z-shell.origin.z;
+        if(z<rows.front().station-1.e-6 || (z>rows.back().station && id==Keel))continue;
+        size_t i=1;
+        while(i+1<rows.size() && rows[i].station<z)++i;
+        const auto& a=rows[i-1];
+        const auto& b=rows[i];
+        const double t=saturate((z-a.station)/(b.station-a.station));
+        const double half=std::lerp(a.half,b.half,t),low=std::lerp(a.low,b.low,t),high=std::lerp(a.high,b.high,t);
+        const double power=2./std::lerp(a.power,b.power,t);
+        const Vec middle{shell.origin.x,shell.origin.y+.5*(low+high),q.z};
+        const double x=std::abs(q.x-middle.x)/std::max(.01,half*(1.-frame));
+        const double y=std::abs(q.y-middle.y)/std::max(.01,.5*(high-low)*(1.-frame));
+        const double reach=std::pow(std::pow(x,power)+std::pow(y,power),1./power);
+        return reach>1.?middle+(q-middle)/reach:q;
+    }
+    return q;
+}
+
+// Engines beside the centre barrel have a skin of their own.
+bool within_body(const Airframe& spec,Vec q){return (behind_frames(spec,q)-q).squared()<1.e-12;}
+
 // Each remaining core cell can carry a reaction even when the curved
 // exterior above it has been stripped. Map uncovered stock into its
 // original barrel cross-section. Waiting until *all* exterior contacts
@@ -471,7 +502,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         double stroke=wheel?f.wheels[leg].compression_m:0.;
         const auto hinge=wheel?gear_pose(spec,leg,travel,stroke):GearPose{};
         const bool fuselage=id==Nose||id==Keel||id==Tail;
-        const int count=fuselage?4:1;
+        const int count=fuselage || p.internal_engine?4:1;
         Vec load{};
         if(wing(p.parent)){
             const int side=(p.parent-RootL)%2;
@@ -557,6 +588,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             // while other, measured exterior surfaces still bear load.
             if(start!=result.size() || !grid.lost)continue;
         }
+        const bool inside=p.internal_engine && within_body(spec,p.center);
         if(grid.lost>0){
             // Greedy parallelepiped covering of the surviving voxels. The
             // narrow phase sees the actual gap, not a full parent AABB.
@@ -586,7 +618,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 for(int bit=0;bit<8;bit++){
                     Vec q=MaterialGrid::point(p,bit&(1<<axis)?x:i,bit&(1<<((axis+1)%3))?y:j,
                                               bit&(1<<((axis+2)%3))?z:k);
-                    auto location=structure.material_point(id,q)+load;
+                    auto location=structure.material_point(id,inside?behind_frames(spec,q):q)+load;
                     if(fuselage){
                         const double t=saturate(.5+.5*(q.z-p.center.z)/p.half.z);
                         const double scale=id==Nose?.114+.886*std::pow(t,.661):id==Tail?1.-.38*t:1.-.14*std::abs(2.*t-1.);
@@ -612,7 +644,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 const double t=(j+(bit>>2))/double(count);
                 const int pair=bit&3;
                 const auto start=nominal.corner(pair),end=nominal.corner(pair+4);
-                auto point=structure.material_point(id,start+(end-start)*t)+load;
+                const auto rest=start+(end-start)*t;
+                auto point=structure.material_point(id,inside?behind_frames(spec,rest):rest)+load;
                 if(fuselage) {
                     const double scale=id==Nose?.114+.886*std::pow(t,.661):id==Tail?1.-.38*t:1.-.14*std::abs(2.*t-1.);
                     point.x*=scale;

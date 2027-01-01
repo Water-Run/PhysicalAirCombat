@@ -15,7 +15,6 @@ namespace aircombat {
 namespace {
 constexpr bool wing(int part){return part>=RootL && part<=WingR;}
 constexpr bool gear(int part){return gear_part_id(part);}
-constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
 
 int principal(Vec h) {
     return h.x>h.y && h.x>h.z ? 0 : h.y>h.z ? 1 : 2;
@@ -462,6 +461,23 @@ double Structure::bearing_capacity(int index)const{
     return station_strength(index)*p.integrity()*(1.-.78*p.fire);
 }
 
+// Share of one more force that still fits within the capacity of a support,
+// together with what it carries already. arm turns a moment into a force.
+namespace {
+double fitting(const Structure::Bearing& carried,Vec demand,Vec moment,double arm,double capacity){
+    const auto equivalent=[&](double scale){
+        return (carried.force+demand*scale).length()+(carried.moment+moment*scale).length()/arm;
+    };
+    if(equivalent(1.)<=capacity)return 1.;
+    double high=1.,low=0.;
+    for(int n=0;n<24;++n){
+        const double mid=.5*(low+high);
+        if(equivalent(mid)>capacity)high=mid;else low=mid;
+    }
+    return low;
+}
+}
+
 double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried,double inverse,double h,bool settled){
     auto& p=parts_.at(id);
     if(!pylon(id) || !p.active || p.detached)return 0.;
@@ -471,38 +487,74 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried,dou
     anchor.y=p.lug_area_m2>0.?p.center.y+p.half.y:rib.point(i%2,.5,-1.).y;
     anchor+=station_point(i)-spec_.stations[i];
     const auto moment=(point-anchor).cross(demand);
-    const auto equivalent=[&](double scale){
-        return (carried.force+demand*scale).length()+(carried.moment+moment*scale).length()/.864;
-    };
+    constexpr double arm=.864;
     const double capacity=bearing_capacity(i);
-    const double requested=equivalent(1.);
-    const double ratio=requested/std::max(.01,capacity);
-    double scale=1.;
-    if(requested>capacity){
-        // Only the reaction up to ultimate bearing load can pass through
-        // the joint. All contact vertices share this one capacity.
-        double high=1.,low=0.;
-        for(int n=0;n<24;++n){
-            const double mid=.5*(low+high);
-            if(equivalent(mid)>capacity)high=mid;else low=mid;
-        }
-        scale=low;
-    }
+    const double ratio=((carried.force+demand).length()+(carried.moment+moment).length()/arm)/std::max(.01,capacity);
+    // Only the reaction up to ultimate bearing load can pass through the
+    // joint. All contact vertices share this one capacity.
+    const double scale=fitting(carried,demand,moment,arm,capacity);
     carried.force+=demand*scale;
     carried.moment+=moment*scale;
     p.load_factor=std::max(p.load_factor,ratio);
     p.applied_load=carried.force;
-    if(requested>capacity){
+    if(scale<1.){
         // The aircraft keeps the speed that this reaction could not stop,
         // and the lugs stretch by it. The corners of one rack move together.
         const double slip=(1.-scale)*demand.length()*h*inverse;
         const double more=std::max(0.,slip-carried.slip);
         rack_open_[i]+=settled?.5*more*more/std::max(1.e-9,inverse*capacity):more*h;
         carried.slip=std::max(carried.slip,slip);
-        if(capacity<=0. || rack_open_[i]>=section_material(spec_,id).ductility*2.*p.half.y){
-            for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
-            connectivity();
-        }
+        if(capacity<=0. || rack_open_[i]>=section_material(spec_,id).ductility*2.*p.half.y)part_ways(id);
+    }
+    return scale;
+}
+
+// The ties of a mount share its load unevenly. Their strengths do not add
+// up: the whole holds the design load it was sized for.
+double Structure::mount_strength(int id)const{
+    const auto& p=parts_.at(id);
+    return mount_hold_[id]*std::max(.05,p.mount*(1.-.79*p.fire));
+}
+
+void Structure::part_ways(int id){
+    for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
+    connectivity();
+}
+
+// The ground acts on the engine, and the engine on the aircraft through its
+// mounts. They yield at what they can bear, and the case then moves against
+// the aircraft with the force left over and its own mass. A case that has
+// come off inside the hull lies against the frames around it.
+double Structure::mount_limit(int id,Vec point,Vec demand,Bearing& carried,double closing,double h){
+    auto& p=parts_.at(id);
+    if(!engine(id) || !p.active || p.detached)return 0.;
+    double capacity=mount_strength(id),length=0.;
+    Vec anchor{};
+    int count=0;
+    for(const auto& c:links_)if(c.part==id && c.joint && !c.broken){
+        length+=c.rest;
+        anchor+=(nodes_[c.a].base+nodes_[c.b].base)*.5;++count;
+    }
+    if(count){anchor=anchor/count;length/=count;}
+    else if(!p.contained)return 0.;
+    else{
+        const int hull=p.center.z<parts_[Tail].center.z-parts_[Tail].half.z?Keel:Tail;
+        anchor=p.center;
+        capacity=compaction(hull,p.center,{0.,1.,0.}).plateau_pa*4.*p.half.x*p.half.z;
+    }
+    const auto moment=(point-anchor).cross(demand);
+    const double scale=fitting(carried,demand,moment,p.half.z,capacity);
+    carried.force+=demand*scale;
+    carried.moment+=moment*scale;
+    if(count){
+        auto& slide=mount_slide_[id];
+        if(carried.slip==0.)carried.start=slide.rate;
+        const auto speed=[&]{return std::clamp(carried.start+(carried.slip-capacity)*h/p.mass,0.,closing);};
+        const double before=carried.slip==0.?0.:speed();
+        carried.slip+=demand.length();
+        slide.rate=speed();
+        slide.open+=(slide.rate-before)*h;
+        if(slide.open>=section_material(spec_,id).ductility*length)part_ways(id);
     }
     return scale;
 }
@@ -1724,6 +1776,19 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     recover_shape();
     connectivity();
     return left;
+}
+
+bool Structure::exhausted()const{
+    const auto& grid=volumes_[Keel];
+    if(!grid.lost)return false;
+    if(grid.lost==MaterialGrid::size || parts_[Keel].integrity()<=0.)return true;
+    const auto sound=[&](int i,int j,int k){
+        return i<MaterialGrid::length && j<MaterialGrid::across && k<MaterialGrid::across &&
+               grid.strain[MaterialGrid::index(i,j,k)]<1.f;
+    };
+    for(int i=0;i<MaterialGrid::length;++i)for(int j=0;j<MaterialGrid::across;++j)for(int k=0;k<MaterialGrid::across;++k)
+        if(sound(i,j,k) && (sound(i+1,j,k) || sound(i,j+1,k) || sound(i,j,k+1)))return false;
+    return true;
 }
 
 void Structure::recover_shape() {

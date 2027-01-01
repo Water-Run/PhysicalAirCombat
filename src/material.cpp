@@ -241,14 +241,29 @@ double Structure::flatten(int id,int cell,Vec& point)const{
 void Structure::press(int id,int cell,Vec normal,double offset){
     if(id>Tail)return;
     pressed_[id]=true;
-    const Flat flat{{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
-    flats_[id][cell]=flat;
-    // The surface is one plane. All stock of this slice of the barrel that it
-    // has passed is flat too, the layers behind the face among it.
+    flats_[id][cell]=Flat{{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
+    constexpr int slice=MaterialGrid::across*MaterialGrid::across;
+    const int row=cell/slice;
+    press_slice(id,row,normal,offset,cell);
+    // Three parts make one barrel. Where two of them meet both are flat, or
+    // the loss of one would uncover a round belly below the ground.
+    constexpr std::array<int,3> order{Nose,Keel,Tail};
+    for(int k=0;k<3;++k)if(order[k]==id){
+        if(row==0 && k>0)press_slice(order[k-1],MaterialGrid::length-1,normal,offset);
+        if(row==MaterialGrid::length-1 && k<2)press_slice(order[k+1],0,normal,offset);
+    }
+}
+
+// The surface is one plane. All stock of this slice of the barrel that it
+// has passed is flat too, the layers behind the face among it.
+void Structure::press_slice(int id,int row,Vec normal,double offset,int cell){
     constexpr int slice=MaterialGrid::across*MaterialGrid::across;
     const auto& part=parts_[id];
+    if(!part.active || part.detached)return;
+    const Flat flat{{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
+    pressed_[id]=true;
     const auto center=[&](int k){return MaterialGrid::point(part,k/slice+.5,k/4%4+.5,k%4+.5);};
-    const int first=cell-cell%slice;
+    const int first=row*slice;
     const Vec half=(center(first+slice-1)-center(first))*(.5/(MaterialGrid::across-1));
     for(int k=first;k<first+slice;++k){
         if(k==cell)continue;

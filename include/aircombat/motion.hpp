@@ -153,7 +153,7 @@ struct SkinCell {
     void enclose(int id); // bounds only
     void flatten(const Structure&);
 };
-using MountReactions=std::array<Structure::Bearing,max_stations>;
+using MountReactions=std::array<Structure::Bearing,part_count>;
 Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&,FlightState* state=nullptr,int corner=-1);
 struct FlightSurface {
     int part=-1;

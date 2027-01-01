@@ -29,6 +29,7 @@ enum Part {
 };
 static_assert(AuxGear0-Pylon0==max_stations && part_count-AuxGear0==max_legs-3);
 constexpr bool pylon(int part){return part>=Pylon0 && part<AuxGear0;}
+constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
 constexpr int gear_part(int index){return index<3?NoseGear+index:AuxGear0+index-3;}
 constexpr int gear_index(int id){
     return id>=NoseGear && id<=GearR?id-NoseGear:id>=AuxGear0 && id<part_count?3+id-AuxGear0:-1;
@@ -400,13 +401,18 @@ public:
     double tail_incidence() const {return tail_incidence_rad_;}
     // Summed contact force and moment for a single solver subdivision.
     // Reaction through one rack within a step, and the speed at which the
-    // aircraft still moves on against a rack that is held.
-    struct Bearing { Vec force{},moment{}; double slip=0.; };
+    // aircraft still moves on against a rack that is held. For an engine slip
+    // is the sum of the forces on it and start the speed of its mounts.
+    struct Bearing { Vec force{},moment{}; double slip=0.,start=0.; };
     // `inverse` is the inverse mass of the aircraft felt at the point, 1/kg.
     // `settled` if the whole demand has already changed the motion. The lugs
     // then run out at once the distance in which their own hold would have
     // stopped it.
     double contact_limit(int id,Vec point,Vec demand,Bearing& carried,double inverse,double h,bool settled=false);
+    // The same for an engine against the ground, with the speed of approach.
+    double mount_limit(int id,Vec point,Vec demand,Bearing& carried,double closing,double h);
+    double mount_strength(int id)const; // N, with its damage and fire
+    double mount_open(int id)const{return mount_slide_[id].open;}
     double station_strength(int index) const;
     void age(double condition,double consumed,unsigned seed);
     struct Opening { Vec center; double radius; double rim_heat=0.; };
@@ -429,6 +435,7 @@ public:
     // meets the flattened belly. Moves the point and returns the travel.
     double flatten(int id,int cell,Vec& point)const;
     void press(int id,int cell,Vec normal,double offset);
+    void press_slice(int id,int row,Vec normal,double offset,int cell=-1);
     double cycle_damage(int id)const;
     double max_strain(int id)const;
     double integrity() const;
@@ -508,9 +515,7 @@ public:
     bool transient_load()const{return awake_s_>0. || !fronts_.empty();}
     // Nothing is left to carry a load: every block of the body has gone, or
     // the last few have no sound tie between them. Those are loose chips.
-    bool exhausted() const {
-        return volumes_[Keel].lost==MaterialGrid::size || (volumes_[Keel].lost && parts_[Keel].integrity()<=0.);
-    }
+    bool exhausted() const;
     void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
     void water_impulse(int id,Vec point,Vec local);
     // Report an impulse that the rigid body has already received from the
@@ -699,6 +704,10 @@ private:
     std::array<std::array<Parting,span_cells>,2> span_open_{};
     std::array<std::vector<Parting>,part_count> band_open_{};
     std::array<double,max_stations> rack_open_{}; // m that the lugs have stretched
+    // The same for the mounts of an engine, and the speed at which they open.
+    struct Slide {double open=0.,rate=0.;};
+    std::array<Slide,part_count> mount_slide_{};
+    void part_ways(int id);
     std::vector<Tear> load_damaged_sections();
     // Share of its own load that each part can still pass through its tears.
     std::array<double,part_count> passes_{};
