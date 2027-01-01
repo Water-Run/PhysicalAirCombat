@@ -90,8 +90,11 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     var pad:=clampf(size.x*.036,26.,56.)
     var span:=size.x-pad*2.
     C.divider(self,0.,0.,size.x,size.y,BOOK.paper())
-    BOOK.header(self,catalog.title_for(code),BOOK.words("知识","知識","REFERENCE")+"    /    "+record.group,
-        record.term,has_back,pad,span)
+    var title:=catalog.title_for(code)
+    var term:String=record.term
+    if title.to_lower().trim_suffix("s")==term.to_lower():term=BOOK.subject(record.group)
+    BOOK.header(self,title,BOOK.words("知识","知識","REFERENCE")+"    /    "+record.group,
+        term,has_back,pad,span)
     var scroller:=ScrollContainer.new()
     notes.prepare(code,scroller)
     scroller.name="Article"

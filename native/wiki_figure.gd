@@ -30,6 +30,27 @@ const CAPTIONS:={
 static func explanation(mode:String,lang:String)->String:
     return preload("res://wiki_studies.gd").localized(CAPTIONS[mode],lang) if CAPTIONS.has(mode) else ""
 
+const KEYS:={
+    "左翼":"Left","右翼":"Right","俯视示意    ·    机头朝上":"Plan view · Nose up",
+    "平尾差动":"Differential tails","亮色板面展开   ·   橙色长箭头指示阻力":"Raised panels · Orange arrows show drag",
+    "来流":"Airflow","橙色弧    弦线与来流的夹角":"Orange arc · Incidence to flow",
+    "转轴":"Pivot","整片转动":"Whole surface pivots","前段固定    ·    后缘绕轴转动":"Fixed front · Moving rear",
+    "鸭翼":"Canard","重心":"CG","主翼":"Wing","侧视示意    ·    橙色箭头表示前翼受力变化":"Side view · Change in foreplane force",
+    "压气机":"Compressor","燃烧室":"Combustor","涡轮":"Turbine","外涵道":"Bypass","进气":"Inlet","喷口":"Nozzle",
+    "天线在扇区内扫过":"Antenna sweep","示意回波":"Echo",
+    "差动平尾":"Tails","扰流板与平尾":"Panels + tails","右滚":"Right","左滚":"Left","回中":"Neutral",
+    "右滚  ·  左下 / 右上":"Roll right · L down / R up","左滚  ·  左上 / 右下":"Roll left · L up / R down",
+    "两侧回中":"Both neutral","抬头力矩":"Nose-up moment","低头力矩":"Nose-down moment","前翼中立":"Canard neutral",
+    "机头右偏":"Nose right","机头左偏":"Nose left","方向舵回中":"Rudder neutral",
+    "后缘上偏  ·  抬头力矩":"Edge up · Nose up","后缘下偏  ·  低头力矩":"Edge down · Nose down","中立位置":"Neutral",
+    "迎角":"Angle of attack","天线方位":"Antenna bearing","抛盖":"Canopy release","离轨":"Rail exit","助推":"Boost",
+    "人椅分离":"Separation","主伞充气":"Main inflation","转子与喷流":"Spool and jet","展开比例":"Extension",
+    "展开机翼":"Wings out","大后掠":"Swept","拖动滑块查看变化":"Drag the slider to compare settings"}
+
+static func legend(text:String)->String:
+    if C.UI.language.begins_with("zh"):return C.UI.text(text)
+    return KEYS.get(text,text)
+
 func setup(mode:String)->void:
     kind=mode
     name="Diagram"
@@ -39,15 +60,16 @@ func setup(mode:String)->void:
     slider.max_value=1.
     slider.step=.01
     slider.value=t
-    slider.tooltip_text="拖动滑块查看变化"
+    slider.tooltip_text=legend("拖动滑块查看变化")
     C.place(self,slider,19.,size.y-49.,size.x-38.,32.)
     caption=C.label(self,"",19.,9.,size.x-36.,32.,15,C.TEAL,1)
     if kind=="spoileron":
-        var sweep:=C.button(self,"展开机翼",size.x-119.,8.,109.,31.,Callable(),"dark","",14)
+        caption.size.x=size.x-148.
+        var sweep:=C.button(self,legend("展开机翼"),size.x-119.,8.,109.,31.,Callable(),"dark","",14)
         sweep.name="Sweep"
         sweep.pressed.connect(func():
             swept=not swept
-            sweep.text="大后掠" if swept else "展开机翼"
+            sweep.text=legend("大后掠" if swept else "展开机翼")
             _update_value(t))
     slider.value_changed.connect(_update_value)
     _update_value(t)
@@ -56,17 +78,18 @@ func _update_value(value:float)->void:
     t=value
     var note:=""
     match kind:
-        "spoileron":note=("差动平尾" if swept else "扰流板与平尾")+("  ·  右滚" if t>.04 else "  ·  左滚" if t<-.04 else "  ·  回中")
+        "spoileron":note=legend("差动平尾" if swept else "扰流板与平尾")+" · "+legend("右滚" if t>.04 else "左滚" if t<-.04 else "回中")
         "aileron":note="右滚  ·  左下 / 右上" if t>.04 else "左滚  ·  左上 / 右下" if t<-.04 else "两侧回中"
         "canard":note="抬头力矩" if t>.04 else "低头力矩" if t<-.04 else "前翼中立"
         "rudder":note="机头右偏" if t>.04 else "机头左偏" if t<-.04 else "方向舵回中"
         "elevator","stabilator":note="后缘上偏  ·  抬头力矩" if t>.04 else "后缘下偏  ·  低头力矩" if t<-.04 else "中立位置"
-        "aoa":note="迎角    %+.1f°"%(t*20.)
-        "radar":note="天线方位    %+.0f°"%(t*60.)
+        "aoa":note=legend("迎角")+"    %+.1f°"%(t*20.)
+        "radar":note=legend("天线方位")+"    %+.0f°"%(t*60.)
         "seat":note=["抛盖","离轨","助推","人椅分离","主伞充气"][mini(int(t*5.),4)]
-        "jet","turbojet":note="转子与喷流    %d %%"%roundi(t*100.)
-        _:note="展开比例    %d %%"%roundi(t*100.)
-    caption.text=note
+        "jet","turbojet":note=legend("转子与喷流")+"    %d %%"%roundi(t*100.)
+        _:note=legend("展开比例")+"    %d %%"%roundi(t*100.)
+    caption.text=legend(note)
+    caption.add_theme_font_size_override("font_size",preload("res://handbook.gd").point_size(caption.text,C.font(1),caption.size.x,15,11))
     queue_redraw()
 
 func _shape(points:Array,fill:Color,edge:=C.MUTED)->void:
@@ -84,7 +107,7 @@ func _arrow(a:Vector2,b:Vector2,ink:Color)->void:
     draw_colored_polygon(PackedVector2Array([b,b-tip+tip.orthogonal()*.55,b-tip-tip.orthogonal()*.55]),ink)
 
 func _text(x:float,y:float,note:String,ink:=C.INK)->void:
-    draw_string(C.font(0),Vector2(x,y),note,HORIZONTAL_ALIGNMENT_LEFT,-1,14,ink)
+    draw_string(C.font(0),Vector2(x,y),legend(note),HORIZONTAL_ALIGNMENT_LEFT,-1,14,ink)
 
 func _plane()->void:
     for sign_ in [-1.,1.]:
