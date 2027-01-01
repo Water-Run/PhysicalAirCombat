@@ -710,13 +710,21 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(!a.structure.part(root).detached)rest.add(a.flight.tanks_kg[i],a.dynamics.tank_position(i),tank_box(i));
     }
     MassSum joined=rest;
+    std::array<WingRelease,2> departing_fuel{};
     for(const auto& event:released){
         const auto& part=a.structure.part(event.part);
         const int tank=event.part==RootL?0:event.part==RootR?1:-1;
         const double load=pylon(event.part)?part.payload:0.;
         joined.add(event.mass-load,tank>=0?event.offset:part.center,part.half);
         if(load>0.)joined.add(load,a.avionics.mounts[event.part-Pylon0].location,{});
-        if(tank>=0)joined.add(a.flight.tanks_kg[tank],a.dynamics.tank_position(tank),tank_box(tank));
+        if(tank>=0){
+            const double kg=a.flight.tanks_kg[tank];
+            const auto& wing=a.systems.state().tanks[tank].wing;
+            auto& load=departing_fuel[tank];
+            if(wing.plan && kg>0.)load=wing.uncouple(fuel_tanks(a.spec),tank,kg);
+            else load.attached=load.carried=a.dynamics.tank_position(tank);
+            joined.add(kg,load.attached,tank_box(tank));
+        }
     }
     std::vector<unsigned> sheet_serial;
     const auto losses=a.structure.take_skin();
@@ -842,12 +850,8 @@ void World::separate(AircraftSlot& a,double fraction) {
         // No dry carrier then remains to hold the tank's point mass.
         const bool uncontained=tank>=0 && event.mass<=1.e-6;
         const double mass=event.mass+fuel;
-        const auto fuel_at=tank>=0?a.dynamics.tank_position(tank):Vec{};
-        double spray=0.;
-        if(tank>=0){
-            const auto& line=a.systems.state().tanks[tank];
-            if(line.open)spray=std::min(fuel,line.collector*saturate(line.pressure));
-        }
+        const auto fuel_at=tank>=0?departing_fuel[tank].carried:Vec{};
+        const double spray=tank>=0?departing_fuel[tank].discharge_kg:0.;
         // A material island can carry the entire outer wing, including
         // its ribs. An empty former carrier has no second separation.
         if((event.part==WingL || event.part==WingR) && mass<=1.e-6)continue;
@@ -958,7 +962,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(tank>=0){
             // Fuel and dry structural mass are independent JSB inputs.
             // Always clear the tank, including when dry was zero.
-            if(fdm_active)a.dynamics.release_tank(tank);
+            if(fdm_active)a.dynamics.release_tank(tank,fuel_at);
             f.tanks_kg[tank]=0;
             f.fuel_kg=std::max(0.,f.fuel_kg-fuel);
             a.systems.clamp_tank(tank,0.);

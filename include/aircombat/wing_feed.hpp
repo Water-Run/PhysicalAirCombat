@@ -68,6 +68,10 @@ struct WingSupply {
     double section_m2{},riser_capacity_kg{},refill_kg_s{};
     bool open{};
 };
+struct WingRelease {
+    Vec attached{},carried{}; // aircraft axes, before and after the coupling empties
+    double discharge_kg{};
+};
 struct WingFeed {
     const WingPlan* plan=nullptr;
     std::vector<WingCharge> cells;
@@ -88,6 +92,7 @@ struct WingFeed {
     void fill(const FuelTanks&,double capacity,double fuel);
     void equilibrate(const FuelTanks&,int side,Vec gravity_at_datum);
     void moment(const FuelTanks&,int side);
+    WingRelease uncouple(const FuelTanks&,int side,double fuel_kg)const;
     void settle(double fuel);
     void step(const FuelTanks&,int side,Vec at_datum,double power,double dt,
               Vec omega={},Vec alpha={},double electrical=0.);

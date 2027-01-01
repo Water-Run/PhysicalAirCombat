@@ -620,6 +620,12 @@ void wing_tear_fire_and_rod(Terrain& t){
         Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=.75;
         World w("data/fdm",t,m);
         w.advance(30);
+        // The fracture can occur on a later step. Even a fully recharged
+        // line cannot spill the liquid behind the pickup check valves.
+        const auto& inlet=w.at(0).systems.state().tanks[1];
+        double line_capacity=0.;
+        for(const auto& p:inlet.wing.pumps)line_capacity+=p.riser_capacity_kg;
+        require(line_capacity>0. && inlet.collector>line_capacity,"wing delivery column fixture");
         w.fault(0,RootR,1.95);
         w.advance(120);
         const auto& s=w.at(0).structure;
@@ -627,6 +633,8 @@ void wing_tear_fire_and_rod(Terrain& t){
         const auto& plane=w.at(0);
         require(plane.fuel_released_kg>0. && plane.fuel_released_kg<5.,
                 "severed coupling discharged more than the available collector");
+        require(plane.fuel_released_kg<=line_capacity+1.e-8,"severed coupling drained the pickup bay");
+        std::cerr<<"wing coupling released "<<plane.fuel_released_kg<<" of "<<line_capacity<<" kg line capacity\n";
         require(std::any_of(w.debris.begin(),w.debris.end(),[](const auto& d){
             return d.part==RootR && d.fuel>0. && d.fuel<=d.mass;
         }),"detached tank lost its contents");
