@@ -4,6 +4,8 @@
 
 ![组件页的高加索全图](media/caucasus/overview.png)
 
+*图 1　组件页中的高加索全图。*
+
 ## 范围
 
 采用 [pydcs 的公开外框](https://github.com/pydcs/dcs/blob/c6e16c862faf8063daff190a2495f3d3f60ad11e/dcs/terrain/caucasus/caucasus.py#L26-L32)，按[坐标轴顺序](https://github.com/pydcs/dcs/blob/c6e16c862faf8063daff190a2495f3d3f60ad11e/dcs/mapping.py#L199-L215)和[横轴墨卡托参数](https://github.com/pydcs/dcs/blob/c6e16c862faf8063daff190a2495f3d3f60ad11e/dcs/terrain/caucasus/projection.py)换算。东西 −560 至 +1,130 公里，南北 −600 至 +380 公里。**1,690 × 980 公里**是投影平面尺寸。四角是换算值，未拿到当前游戏版本的官方四至。[官方产品介绍](https://www.digitalcombatsimulator.com/en/products/terrains/caucasus_terrain/)给出了主要场景和尺寸下限。
@@ -51,7 +53,7 @@ U1287、U1288 沿用台湾海峡的布局，统一机场、跑道、地景分区
 
 | 西侧 · 敖德萨歌剧院 | 东侧 · 第比利斯圣三一主教座堂 |
 | --- | --- |
-| ![歌剧院](media/caucasus/odesa.png) | ![主教座堂](media/caucasus/tbilisi.png) |
+| ![歌剧院](media/caucasus/odesa.png)<br>*图 2　西侧的敖德萨歌剧院。* | ![主教座堂](media/caucasus/tbilisi.png)<br>*图 3　东侧的第比利斯圣三一主教座堂。* |
 | [克里米亚 · 燕子堡](media/caucasus/yalta.png) | [第比利斯周边分级路网](media/caucasus/roads.png) |
 
 原始资料点有时只落在街区内。敖德萨与格罗兹尼按主体轮廓分别修正约 37 米和 54 米。燕子堡在抽稀后的岸线附近缺少完整轮廓，初拟底面约 7.4% 越过水陆边界。按岸线向西约 12 米、向北约 4 米拟合。复核 21 处地标的旋转包围矩形，街区水域栅格中均无底面入水。悬崖、实物基座和承力未验证。
