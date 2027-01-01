@@ -22,6 +22,11 @@ var close_button:Button
 var sheet:Control
 var rows:Control
 var note:Label
+var quick_play:Button
+var quick_speed:HSlider
+var speed_text:Label
+var quick_readings:Dictionary={}
+var meters:Dictionary={}
 
 func setup(simulator:RefCounted,root:String,aircraft:String,title:String,volume:float)->bool:
     name="EngineAudition"
@@ -29,11 +34,15 @@ func setup(simulator:RefCounted,root:String,aircraft:String,title:String,volume:
     level=volume
     mouse_filter=MOUSE_FILTER_STOP
     reply=_ask({"aircraft":aircraft})
-    if not reply.get("ok",false):return false
+    if not reply.get("ok",false) or float(reply.limit)<=float(reply.idle):return false
     player=SOUND.new()
     player.name="EngineVoice"
-    add_child(player)
-    if not player.open(root):return false
+    if not player.open(root):
+        player.free()
+        return false
+    # Let a short gain ramp finish even when switching to a different article
+    # removes the whole page in one frame. The mixer receives no more packets.
+    get_tree().root.add_child(player)
     _build(title)
     return true
 
@@ -130,7 +139,49 @@ func _build(title:String)->void:
     reset_button.focus_next=reset_button.get_path_to(close_button)
     _show_dials()
     _show_engine()
-    play_button.grab_focus.call_deferred()
+
+func dashboard(panel:Control,width:float)->float:
+    mouse_filter=MOUSE_FILTER_IGNORE
+    get_node("Scrim").hide()
+    sheet.hide()
+    var compact:=width<622.
+    var half:=minf(150.,floorf((width-8.)*.5))
+    quick_play=C.button(panel,"播放",20.,9.,half,39.,toggle,"primary","play--filled",15)
+    quick_play.name="PlayEngine"
+    C.button(panel,C.UI.text("试车设置"),28.+half,9.,half,39.,_expand,
+        "secondary","settings--adjust",15).name="EngineSettings"
+    var x:=20. if compact else 42.+2.*half
+    var y:=53. if compact else 9.
+    C.label(panel,"N2",x,y,32.,39.,15,C.MUTED)
+    quick_speed=HSlider.new()
+    quick_speed.name="EngineTarget"
+    quick_speed.accessibility_name=C.UI.text("转速 N2")
+    dials.speed.slider.share(quick_speed)
+    C.place(panel,quick_speed,x+35.,y+4.,width-x-91.,31.)
+    speed_text=C.label(panel,"",width-57.,y,77.,39.,15,C.PALE,2)
+    speed_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    var columns:=2 if compact else 4
+    var w:=width/columns
+    var top:=y+49.
+    var metrics:=[["n1","N1"],["n2","N2"],["thrust","推力"],["fuel","燃油流量"]]
+    for i in metrics.size():
+        var id:String=metrics[i][0]
+        x=20.+w*(i%columns)
+        y=top+floorf(float(i)/columns)*68.
+        C.label(panel,metrics[i][1],x,y,w-9.,21.,13,C.MUTED)
+        quick_readings[id]=C.label(panel,"",x,y+21.,w-10.,31.,18,C.INK,2)
+        if id in ["n1","n2"]:
+            var track:=C.divider(panel,x,y+54.,w-15.,4.,C.RULE)
+            meters[id]=C.divider(track,0.,0.,0.,4.,C.PALE if i==1 else C.TEAL)
+    _show_dials()
+    _show_engine()
+    return y+72.
+
+func _expand()->void:
+    mouse_filter=MOUSE_FILTER_STOP
+    get_node("Scrim").show()
+    sheet.show()
+    play_button.grab_focus()
 
 func amount(key:String)->float:
     return dials[key].slider.value if dials.has(key) else {"recovery":100.}.get(key,0.)
@@ -144,6 +195,7 @@ func _show_dials()->void:
         "warm":"%+.0f °C"%amount("warm") if amount("warm")!=0. else "0 °C","mach":"%.2f"%amount("mach"),
         "recovery":"%.0f %%"%amount("recovery"),"azimuth":"%.0f°"%amount("azimuth"),"range":"%.0f m"%amount("range")}
     for key in dials:dials[key].value.text=text[key]
+    if is_instance_valid(speed_text):speed_text.text=text.speed
     if dials.has("reheat"):
         # Same interlock as the throttle quadrant.
         var ready:bool=dials.speed.slider.value>=dials.speed.slider.max_value-.06
@@ -165,6 +217,13 @@ func _show_engine()->void:
     for key in readings:
         var line:Label=readings[key]
         line.add_theme_font_size_override("font_size",BOOK.point_size(line.text,C.font(2),line.size.x,19,12))
+    for key in quick_readings:
+        var value:Label=quick_readings[key]
+        value.text=readings[key].text
+        value.add_theme_font_size_override("font_size",BOOK.point_size(value.text,C.font(2),value.size.x,18,12))
+    for key in meters:
+        var meter:Control=meters[key]
+        meter.size.x=meter.get_parent().size.x*clampf(motor[0 if key=="n1" else 3],0.,1.)
 
 func _advance(seconds:float)->void:
     var request:=_setting()
@@ -175,6 +234,7 @@ func _advance(seconds:float)->void:
         return
     reply=next
     _show_engine()
+    if not playing and fade<=0.:return
     var angle:=deg_to_rad(amount("azimuth"))
     var way:=Vector3(sin(angle),0.,-cos(angle))
     player.submit(JSON.stringify(reply,"",false,true),Vector3(reply.mount[0],reply.mount[1],reply.mount[2])+way*amount("range"),
@@ -182,6 +242,7 @@ func _advance(seconds:float)->void:
 
 func play()->void:
     if playing or player==null:return
+    get_tree().call_group("engine_audition_release","stop")
     playing=true
     if not is_in_group("engine_audition"):add_to_group("engine_audition")
     _show_state()
@@ -199,6 +260,9 @@ func _show_state()->void:
     if play_button==null:return
     play_button.text="停止" if playing else "播放"
     play_button.icon=C.icon("pause" if playing else "play--filled")
+    if is_instance_valid(quick_play):
+        quick_play.text=play_button.text
+        quick_play.icon=play_button.icon
 
 func restore()->void:
     for key in dials:dials[key].slider.value=dials[key].initial
@@ -209,13 +273,27 @@ func silence()->void:
     if is_in_group("engine_audition"):remove_from_group("engine_audition")
     if is_instance_valid(player):player.reset()
 
+func release()->void:
+    playing=false
+    fade=0.
+    if is_in_group("engine_audition"):remove_from_group("engine_audition")
+    if not is_instance_valid(player):return
+    if player.playing and player.is_inside_tree():
+        player.add_to_group("engine_audition_release")
+        var tail:=player.create_tween()
+        tail.tween_property(player,"volume_linear",0.,FADE)
+        tail.tween_callback(player.queue_free)
+    else:player.queue_free()
+    player=null
+    set_process(false)
+
 func close()->void:
-    silence()
+    release()
     closed.emit()
     queue_free()
 
 func _exit_tree()->void:
-    silence()
+    release()
 
 func _input(event:InputEvent)->void:
     if not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.keycode!=KEY_ESCAPE:return
@@ -223,11 +301,11 @@ func _input(event:InputEvent)->void:
     if not event.echo:close()
 
 func _process(delta:float)->void:
-    if playing and not is_visible_in_tree():silence()
+    if playing and not is_visible_in_tree():stop()
     var target:=1. if playing else 0.
     fade=move_toward(fade,target,delta/FADE)
     if fade<=0.:
-        if player!=null and player.active:silence()
+        if is_in_group("engine_audition"):silence()
         return
     player.set_level(level*fade)
     # Keep the rotor turning through the short release after a stop.

@@ -89,7 +89,12 @@ func _select_route(page:EDITOR,preset:int,contact:bool,kind:String)->void:
         var first:Dictionary=JSON.parse_string(lib.exchange(JSON.stringify({"op":"start","config":sent})))
         if not check(first.get("ok",false) and first.objects.size()==1 and int(first.objects[0].type)==code,
                 "runtime mismatch "+str(code)):return
-        if preset==6:_inert_trial(config)
+        if preset==6:
+            _inert_trial(config)
+            if code==default_id:
+                var miss:=config.duplicate(true)
+                miss.testVertical=.55
+                _inert_trial(miss,false)
     page.panel.get_node("RestoreTrial").pressed.emit()
     check(page.conditions().testWeapon==default_id,"reset did not restore preset "+str(preset))
 
@@ -119,7 +124,7 @@ func _record(config:Dictionary,legacy:bool)->void:
     else:check(note.contains(recorded.family) and note.contains(STORES.mass(recorded)),"missing archived fields")
     viewer.finish()
 
-func _inert_trial(config:Dictionary)->void:
+func _inert_trial(config:Dictionary,expected:=true)->void:
     var packet:Dictionary=JSON.parse_string(lib.exchange(JSON.stringify({"op":"start","config":config})))
     if not check(packet.get("ok",false),"inert start"):return
     var contact:=false
@@ -129,7 +134,7 @@ func _inert_trial(config:Dictionary)->void:
         for event in packet.events:
             check(event.key not in ["direct","proximity"],"unexpected detonation of an inert item")
             if event.key in ["inert_contact","inert_exit","ricochet"]:contact=true
-    check(contact,"inert contact was not exercised")
+    check(contact==expected,"inert contact mismatch for %d at vertical offset %.2f"%[config.testWeapon,config.testVertical])
 
 func _native_matrix(page:EDITOR)->void:
     page._apply(45)
@@ -181,6 +186,10 @@ func _manual(id:int)->void:
     check(first[1].any(func(cell:Array):return cell[1]=="战斗部总质量" and cell[2]==STORES.mass(row)),
         "handbook mass "+str(id))
     check(page.titles[1]==("展品说明" if id in [32,33,34] else "演示"),"moved exhibit")
+    check(page.titles.count("演示")==1,"missing demo "+str(id))
+    if id in [32,33,34]:
+        page.show_section(page.titles.find("演示"))
+        check(page.panel.has_node("ExhibitOrbit") and page.plate==null and not page.lab.enabled,"ground exhibit should only demonstrate geometry")
     page.free()
 
 func _run()->void:
@@ -206,7 +215,7 @@ func _run()->void:
         var defaults:=rows.filter(func(row):return row.kind==kind and row.default)
         if not check(defaults.size()==1,"missing or duplicate default "+kind):quit(2);return
         check(stores.preferred(3 if kind=="fragment" else 4,false)==int(defaults[0].id),"default metadata")
-    var config:={"aircraft":"F-20","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
+    var config:={"aircraft":"F-20","scenario":0,"runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
     var page:=_new_editor(stores,config)
     _native_matrix(page)
     for r in [[4,false,"fragment"],[14,false,"fragment"],[5,false,"rod"],[15,false,"rod"],

@@ -7,6 +7,12 @@ const BOOK=preload("res://handbook.gd")
 const CATALOG=preload("res://wiki_catalog.gd")
 const FIGURE=preload("res://wiki_figure.gd")
 const LABELS=preload("res://designations.gd")
+const LANDMARKS=preload("res://wiki_landmarks.gd")
+const STUDIES=preload("res://wiki_studies.gd")
+const PHOTO=preload("res://handbook_photo.gd")
+const PLATES:={"gear":"ng-bay","hydraulic":"ng-bay","radar":"sensor-F-15C","escape":"seat-MiG-29A","chute":"seat-F-15C",
+    "canard":"J-10A","mixer":"Mirage-2000-5","inlet":"MiG-29A","turbofan":"engine-CFM56-7B26",
+    "turbojet":"engine-J85-GE-13","burner":"engine-F404-GE-100","spool":"engine-RD-33"}
 signal follow(key:String)
 var sheet:Control
 var content_width:=0.
@@ -14,6 +20,13 @@ var heights:Array[Label]=[]
 var illustration:FIGURE
 var enlarged:Control
 var expanded_figure:FIGURE
+var photo_view:Control
+var notes:=preload("res://handbook_notes.gd").new()
+
+func _open_photo(subject:String)->void:
+    if is_instance_valid(photo_view):return
+    get_node("Article").hide()
+    photo_view=PHOTO.viewer(self,subject,step_back,PHOTO.number(sheet,subject))
 
 func _enlarge(event:InputEvent=null)->void:
     if event!=null and not (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):return
@@ -34,7 +47,15 @@ func _enlarge(event:InputEvent=null)->void:
     get_viewport().set_input_as_handled()
 
 func step_back()->bool:
-    if not is_instance_valid(enlarged):return false
+    if is_instance_valid(photo_view):
+        remove_child(photo_view)
+        photo_view.queue_free()
+        photo_view=null
+        get_node("Article").show()
+        var picture:=find_child("ReferenceView",true,false) as Button
+        if picture!=null:picture.grab_focus()
+        return true
+    if not is_instance_valid(enlarged):return notes.back()
     illustration.get_node("DiagramPosition").value=expanded_figure.t
     if illustration.swept!=expanded_figure.swept:illustration.get_node("Sweep").pressed.emit()
     remove_child(enlarged)
@@ -58,12 +79,24 @@ func _references(catalog:CATALOG,record:Dictionary,x:float,y:float,w:float)->flo
 func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     name="WikiPage"
     var record:Dictionary=catalog.articles[code]
+    if not LABELS.locale.begins_with("zh"):
+        record=CATALOG.ENGLISH.article(code,record)
+        if code=="engine-D30KU154-II":
+            record=record.merged({"term":"Tu-154M · Turbofan",
+                "lead":preload("res://equipment_stories.gd").intro(code,"en",record.lead),
+                "principle":"Each of the three engines has its own duct. A reduction in inlet pressure changes what reaches the fan, even at the same throttle setting.",
+                "observe":"Compare the left, centre and right engine indications. The airframe page lists the count and combined static thrust.",
+                "limits":"This engine uses a performance table and a generic turbofan diagram. No separate three-dimensional exhibit is installed."},true)
     var pad:=clampf(size.x*.036,26.,56.)
     var span:=size.x-pad*2.
     C.divider(self,0.,0.,size.x,size.y,BOOK.paper())
-    BOOK.header(self,catalog.title_for(code),BOOK.words("知识","知識","REFERENCE")+"    /    "+record.group,
-        record.term,has_back,pad,span)
+    var title:=catalog.title_for(code)
+    var term:String=record.term
+    if title.to_lower().trim_suffix("s")==term.to_lower():term=BOOK.subject(record.group)
+    BOOK.header(self,title,BOOK.words("知识","知識","REFERENCE")+"    /    "+record.group,
+        term,has_back,pad,span)
     var scroller:=ScrollContainer.new()
+    notes.prepare(code,scroller)
     scroller.name="Article"
     scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     C.place(self,scroller,pad,119.,size.x-pad-5.,size.y-123.)
@@ -76,7 +109,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     var w:=span-aside-gutter if wide else span
     content_width=w
     var x:=span-aside
-    var y:=BOOK.prose(sheet,record.lead,0.,24.,w,heights,21,C.INK,false,8)+16.
+    var y:=notes.prose(sheet,record.lead,0.,24.,w,heights,21,8)+16.
     var aux:=24. if wide else y
     if not str(record.figure).is_empty():
         var figure:=FIGURE.new()
@@ -88,21 +121,32 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         var expand:=C.button(sheet,BOOK.words("展开图示","展開圖示","Enlarge"),x+aside-131.,aux+338.,131.,32.,_enlarge,"ghost","expand-all",14)
         expand.name="OpenDiagram"
         aux+=375.
-        var note:String=BOOK.words("图 1    ","圖 1    ","Fig. 1    ")+record.title
-        note+=BOOK.words("示意图。滑块控制图中的变化。","示意圖。滑桿控制圖中的變化。","  ·  Interactive diagram")
+        var note:=PHOTO.legend(PHOTO.number(sheet,"diagram"),BOOK.words("示意图","示意圖","Diagram")+
+            "    "+FIGURE.explanation(record.figure,LABELS.locale))
         aux=BOOK.paragraph(sheet,note,x,aux,aside,15,C.MUTED,heights)+14.
         heights.back().name="DiagramCaption"
+    var study:=STUDIES.study(code,LABELS.locale)
+    var plate:String=PLATES.get(code,"") if study.is_empty() else study[2]
+    if PHOTO.available(plate):
+        aux=PHOTO.draw(sheet,plate,x,aux,aside,288.,heights,_open_photo.bind(plate))
     if not wide:y=aux
-    var story:=preload("res://wiki_history.gd").concept(code)
+    var story:=preload("res://wiki_history.gd").concept(code,LABELS.locale)
     var sections:=[
         [BOOK.words("工作原理","工作原理","Principle"),record.principle],
-        [BOOK.words("历史沿革","歷史沿革","History"),story],
+        [BOOK.words("资料与沿革","資料與沿革","Reference"),story],
         [BOOK.words("模拟观察","模擬觀察","In the simulator"),record.observe],
         [BOOK.words("适用范围","適用範圍","Scope"),record.limits]]
+    if not study.is_empty():sections.insert(1,study)
     for row in sections:
         if str(row[1]).is_empty():continue
         y=BOOK.chapter(sheet,row[0],0.,y,w,heights)
-        y=BOOK.prose(sheet,row[1],0.,y,w,heights,18,C.INK)+21.
+        y=notes.prose(sheet,row[1],0.,y,w,heights)+21.
+    y=notes.draw(sheet,y,w,heights)
+    var sources:=LANDMARKS.sources(code)
+    if sources.is_empty():sources=preload("res://wiki_references.gd").SOURCES.get(code,[])
+    if not sources.is_empty():
+        y=BOOK.chapter(sheet,BOOK.words("资料来源","資料來源","Sources"),0.,y,w,heights)
+        for source in sources:y=BOOK.source(sheet,source,0.,y,w)
     aux=_references(catalog,record,x,aux if wide else y,aside)
     sheet.custom_minimum_size.y=maxf(y,aux)+29.
 

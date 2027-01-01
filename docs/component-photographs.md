@@ -4,6 +4,13 @@
 
 | 用途 | 照片与来源 | 作者 | 许可 |
 | --- | --- | --- | --- |
+| engine-D30KP2 | [Д-30КП-2 цех.jpg](https://commons.wikimedia.org/wiki/File:%D0%94-30%D0%9A%D0%9F-2_%D1%86%D0%B5%D1%85.jpg) | Margmila | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| seat-MiG-29A | [K-36DM ejection seat.jpg](https://commons.wikimedia.org/wiki/File:K-36DM_ejection_seat.jpg) | Nickel nitride | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| store-6 | [AIM 7 HAFB Museum.jpg](https://commons.wikimedia.org/wiki/File:AIM_7_HAFB_Museum.jpg) | Wilson44691 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| sensor-F-15C | [APG-63 radar of F-15 1985.JPEG](https://commons.wikimedia.org/wiki/File:APG-63_radar_of_F-15_1985.JPEG) | MSgt. Michael Harrington, USAF | [Public domain · USAF](https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force) |
+| seat-F-15C | [Aces 2 ejection seat.jpg](https://commons.wikimedia.org/wiki/File:Aces_2_ejection_seat.jpg) | A1C Gino Reyes, USAF | [Public domain · USAF](https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force) |
+| ng-bay | [737-800 main gear bay (3858029769).jpg](https://commons.wikimedia.org/wiki/File:737-800_main_gear_bay_%283858029769%29.jpg) | RAF-YYC | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| engine-CFM56-5C4 | [CFM56 engine of an Airbus A340.jpg](https://commons.wikimedia.org/wiki/File:CFM56_engine_of_an_Airbus_A340.jpg) | Cory Barnes | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
 | engine-RD-33 | [Collections of the UMMC Museum (May 2024) - 5.jpg](https://commons.wikimedia.org/wiki/File:Collections_of_the_UMMC_Museum_%28May_2024%29_-_5.jpg) | Vyacheslav Bukharov | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | store-36 | [Red Top missile at Explosion Museum.jpg](https://commons.wikimedia.org/wiki/File:Red_Top_missile_at_Explosion_Museum.jpg) | The wub | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | store-2 | [Aim-9l.jpg](https://commons.wikimedia.org/wiki/File:Aim-9l.jpg) | Original uploader was مبتدئ at ar.wikipedia | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |

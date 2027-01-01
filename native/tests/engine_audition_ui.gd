@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends SceneTree
-## Audition button and dialog in every language and at several sizes, with
+## Audition tab, dashboard and settings in every language at several sizes, with
 ## the real simulator and mixer. Run with -s and any audio driver.
 const C=preload("res://carbon.gd")
 const PERF=preload("res://performance.gd")
@@ -43,7 +43,7 @@ func fits(line:Control,text:String,tag:String)->void:
 # Icon and caption side by side where both fit, clear of the neighbours.
 func button(page:Control,tag:String)->void:
     var a:Button=page.audition
-    check(is_instance_valid(a) and a.icon!=null,"audition button missing "+tag)
+    check(is_instance_valid(a) and a.get_parent()==page.section_body and a.text!="","audition tab missing "+tag)
     var area:=a.get_global_rect()
     if a.text.is_empty():
         check(a.icon_alignment==HORIZONTAL_ALIGNMENT_CENTER and a.theme_type_variation.ends_with("Icon"),"icon not centred "+tag)
@@ -114,6 +114,16 @@ func run()->void:
             button(page,tag)
             page.audition.pressed.emit()
             await process_frame
+            if not is_instance_valid(page.bench):
+                check(false,"invalid engine data "+tag)
+                page.free()
+                quit(1)
+                return
+            check(is_instance_valid(page.bench) and not page.bench.playing and not page.bench.sheet.visible,"audition autoplay "+tag)
+            silent("before play "+tag)
+            check(page.bench.quick_speed.min_value==page.bench.reply.idle and page.bench.quick_speed.max_value==page.bench.reply.limit and page.bench.reply.limit>page.bench.reply.idle,"speed range "+tag)
+            page.bench.quick_play.pressed.emit()
+            page.panel.get_node("EngineSettings").pressed.emit()
             check(is_instance_valid(page.bench) and page.bench.playing and get_nodes_in_group("engine_audition").size()==1,"did not start "+tag)
             dialog(page,tag)
             page.bench._advance(1.)
@@ -121,6 +131,10 @@ func run()->void:
             if page.bench.dials.has("reheat"):page.bench.dials.reheat.slider.value=100.
             for i in 40:page.bench._advance(1.)
             dialog(page,tag+" full")
+            check(page.bench.meters.n2.size.x>0. and page.bench.quick_readings.thrust.text==page.bench.readings.thrust.text,"stale gauges "+tag)
+            page.show_section(0)
+            silent("after tab switch "+tag)
+            check(page.bench==null,"bench retained after tab switch "+tag)
             page.free()
             silent(tag)
 
@@ -138,6 +152,7 @@ func run()->void:
     var page:=new_page(cat,sim,"engine-RD-33",Vector2(1280.,656.),"zh_CN")
     page.open_bench()
     var bench:Control=page.bench
+    bench.quick_play.pressed.emit()
     var first:Array=bench.reply.own.motors[0]
     check(bench.dials.reheat.slider.editable==false,"reheat before full speed")
     bench.dials.speed.slider.value=bench.dials.speed.slider.max_value
@@ -173,12 +188,17 @@ func run()->void:
     check(not is_instance_valid(page.bench),"escape did not close")
     silent("after escape")
     page.open_bench()
+    page.panel.get_node("EngineSettings").pressed.emit()
     page.bench.close_button.pressed.emit()
     silent("after close")
     await process_frame
     page.open_bench()
+    page.bench.quick_play.pressed.emit()
+    await process_frame
     root.remove_child(page)
     silent("after leaving the page")
+    await create_timer(.2).timeout
+    check(get_nodes_in_group("engine_audition_release").is_empty(),"release did not finish")
     page.free()
     print("Engine audition ",engines.size()," articles, errors ",errors)
     quit(1 if errors else 0)
