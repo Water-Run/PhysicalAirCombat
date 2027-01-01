@@ -131,8 +131,9 @@ void bearing_motion(){
 void neighbouring_sinks(Terrain& terrain){
     constexpr double limit=3.048,reserve=3.6576;
     // Computed with this model, not published. On every clock the leg is whole
-    // at 9.3 m/s and parts at 9.5. See docs/structural-validation.md.
-    constexpr double held=9.2,parted=10.2;
+    // at 7.25 m/s, at twice the load of the limit case, loses its first tie at
+    // 7.5 and parts at 8.5. See docs/structural-validation.md.
+    constexpr double held=7.2,parted=8.7;
     const auto& spec=airframe("H-6N");
     for(int hz:{30,60,120,240,360,480,540,720}){
         auto m=approach("H-6N",hz);

@@ -33,6 +33,10 @@ struct GearPose {
     }
 };
 
+// Distance along the body between the two frames that take the drag of a leg.
+// The trunnion holds its top, a brace at about 45 degrees holds its middle.
+// Fitted to drawings of common legs, the real lengths differ by type.
+inline double brace_base(const GearLegData& leg){return std::max(.3,.5*(leg.pivot.y-leg.axle.y));}
 inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
     return i==0?.228:.33;

@@ -1,5 +1,3 @@
-#include <cstdio>
-#include <cstdlib>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
 #include <aircombat/shell.hpp>
@@ -1148,7 +1146,6 @@ void Structure::prune_span(int side,bool reload){
         for(int j=0;j<depth_cells;++j){const double s=skins[j]+caps[j];left+=s;middle+=s*(j+.5)/depth_cells;}
         if(left<web)stress=left>0.?stressed(left,middle/left).first:yield*2.*rupture_ratio;
         const double ratio=stress/yield;
-        if(std::getenv("FRAC") && ratio>.3)std::printf("SPAN %s side %d row %d ratio %.2f far %.0f MPa web %.2f left %.2f gauge %.2f mm V %.0f kN M %.0f kNm\n",std::string(spec_.id).c_str(),side,row,ratio,far/1e6,web/full,left/full,gauge*1e3,shear.y/1e3,couple.z/1e3);
         auto& part=parts_[id];
         part.bending_ratio=std::max(part.bending_ratio,ratio);
         part.stress=std::max(part.stress,std::min(ratio,rupture_ratio));

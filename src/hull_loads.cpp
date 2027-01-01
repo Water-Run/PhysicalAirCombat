@@ -322,9 +322,11 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
             front=rib.leading+.15*rib.chord();
             back=rib.leading+.65*rib.chord();
             high=rib.height;
-        }else if(const auto* leg=gear_part_id(id)?gear_leg(spec_.id,gear_index(id)):nullptr){
-            const double half=.5*std::max(.3,leg->width);
-            front=leg->pivot.z-half;back=leg->pivot.z+half;high=leg->pivot.y;
+        }else if(gear_part_id(id)){
+            const auto* leg=gear_leg(spec_.id,gear_index(id));
+            const double half=.5*(leg?brace_base(*leg):std::max(.3,p.half.y)),at=leg?leg->pivot.z:p.center.z;
+            front=at-half;back=at+half;
+            if(leg)high=leg->pivot.y;
         }
         front=std::clamp(front,h.joint.front(),h.joint.back()-.1);
         back=std::clamp(back,front+.1,h.joint.back());
@@ -552,6 +554,12 @@ void Structure::size_joints(){
             return c.tangent*(along/c.compliance)+(d-c.tangent*along)/c.transverse;
         };
         const auto unit=[](int i){return Vec{double(i==0),double(i==1),double(i==2)};};
+        // More metal is stronger and stiffer in the same measure, and the
+        // stiffer tie then draws more of the load. Repeat until both agree.
+        const auto thicken=[](Link& c,double share){c.strength*=share;c.compliance/=share;c.transverse/=share;};
+        const auto stock=[&]{double sum=0.;for(const auto* c:ties)sum+=c->strength;return sum;};
+        const double before=stock();
+        for(int round=0;round<12;++round){
         std::array<Row,6> stiffness{};
         double scale=0.;
         for(int k=0;k<6;++k){
@@ -581,13 +589,20 @@ void Structure::size_joints(){
                 need[k]=std::max(need[k],std::sqrt(along*along+1.4*(f-ties[k]->tangent*along).squared()));
             }
         }
-        double mean=0.,before=0.;
-        for(std::size_t k=0;k<ties.size();++k){mean+=need[k]/double(ties.size());before+=ties[k]->strength/double(ties.size());}
-        if(mean<=0.)continue;
-        for(std::size_t k=0;k<ties.size();++k)ties[k]->strength=ultimate*fitting*crushed*std::max(need[k],least*mean);
+        double mean=0.;
+        for(std::size_t k=0;k<ties.size();++k)mean+=need[k]/double(ties.size());
+        if(mean<=0.)break;
+        double moved=0.;
+        for(std::size_t k=0;k<ties.size();++k){
+            const double share=ultimate*fitting*crushed*std::max(need[k],least*mean)/ties[k]->strength;
+            moved=std::max(moved,std::abs(share-1.));
+            // A step of half the way, in proportion, does not swing about.
+            thicken(*ties[k],round?std::sqrt(share):share);
+        }
+        if(moved<.01)break;
+        }
         // The lattice behind the joint carries the same loads.
-        const double follow=ultimate*fitting*crushed*mean/before;
-        for(auto& c:links_)if(c.part==id && !c.joint)c.strength*=follow;
+        for(auto& c:links_)if(c.part==id && !c.joint)thicken(c,stock()/before);
     }
 }
 
@@ -690,6 +705,9 @@ HullDesign Structure::hull_design()const{
         const double foot=leg && leg->support.active()?leg->axle.y-leg->radius:
             parts_[GearL].center.y-parts_[GearL].half.y;
         d.drop=std::max(0.,d.axis[h.bay(d.gear)]-foot-.5*d.stroke);
+        d.gear_base=leg?brace_base(*leg):std::max(.3,parts_[GearL].half.y);
+        const auto* front=gear_leg(spec_.id,0);
+        d.nose_base=front?brace_base(*front):std::max(.3,parts_[NoseGear].half.y);
     }
     d.braked_share=std::min(1.,d.nose_share+.8*spec_.gear_height_m/(spec_.main_x_m-spec_.nose_x_m));
     d.limit_g=spec_.limit_g;d.speed_mps=spec_.reference_speed;

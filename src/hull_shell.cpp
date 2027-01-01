@@ -161,13 +161,21 @@ HullShell size_hull(const HullDesign& d,const std::array<SectionMaterial,3>& met
         envelope(solve(l,{{d.tail-d.tail_base,tail},{d.tail+d.tail_base,tail}},gravity*l.mass,l.centre),ultimate);
     }
     // 25.473 lands at 10 ft/s, 25.723(b) must absorb 12 ft/s without failure,
-    // 25.479 on the main legs alone and on all of them.
+    // 25.479 on the main legs alone and on all of them, while the wheels spin
+    // up and while the legs spring back. Friction need not exceed 0.8. The
+    // drag at the ground turns into a pair of forces on the frames of the leg.
     for(const auto& l:loadings)for(const auto [sink,factor]:{std::pair{3.048,ultimate},std::pair{3.658,1.}}){
         const double mass=std::min(l.mass,d.landing_kg),legs=mass*sink*sink/(2.*.8*d.stroke);
         for(double share:{0.,d.nose_share,d.braked_share}){
             const double main=(1.-share)*legs,wing=d.wing_gear?main:0.,lift=gravity*mass+wing;
-            envelope(solve(l,{{d.gear,main-wing},{d.nose,share*legs}},lift,
-                           (gravity*mass*l.centre+wing*d.gear)/lift),factor);
+            const double fore=d.wing_gear?d.front:d.gear-.5*d.gear_base,aft=d.wing_gear?d.rear:d.gear+.5*d.gear_base;
+            for(double drag:{-.8,0.,.8}){
+                if(share==d.braked_share && drag<=0.)continue; // the brakes only pull aft
+                const double pair=drag*main*d.drop/(aft-fore),front=drag*share*legs*d.drop/d.nose_base;
+                envelope(solve(l,{{d.gear,main-wing},{d.nose,share*legs},{fore,-pair},{aft,pair},
+                                  {d.nose-.5*d.nose_base,-front},{d.nose+.5*d.nose_base,front}},lift,
+                               (gravity*mass*l.centre+wing*d.gear)/lift),factor);
+            }
         }
     }
     // Front and rear spar of the fin. Nothing aft of a spar feels its load.

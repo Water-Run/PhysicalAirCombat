@@ -943,15 +943,9 @@ void water(Terrain& atlas){
         std::cout<<"F-15C "<<rate<<" Hz entry "<<steep<<" work "<<a.water.crush_work
             <<" J, initial "<<initial<<" J, remaining "<<a.structure.integrity()
             <<" crew "<<crew.condition()<<" peak "<<crew.peak_positive<<" alt "<<a.flight.altitude_m<<'\n';
-        if(std::getenv("PARTS")){ // TEMP
-            for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<' '<<e.name<<" part "<<e.part<<" v "<<e.value<<'\n';
-            for(size_t i=0;i<a.structure.hull_tears().size();++i)std::cout<<(i%12?' ':'\n')<<a.structure.hull_tears()[i];
-            std::cout<<'\n';
-        }
         check(a.water.wet_time>0. && a.water.crush_work<initial*1.02,"water work overflow");
         if(steep){
-            // Nobody leaves an airframe that came apart around the seats.
-            check((crew.dead || a.end==End::shattered) && crew.peak_positive>12.,"restraint shock missing");
+            check(crew.dead && crew.peak_positive>12.,"restraint shock missing");
             check(a.structure.integrity()<.45 && !a.alive(),"dive left the cabin in flight");
             check(a.end==End::shattered || a.water_contact,"wreck fell through water");
         }else for(const auto& e:w.history)if(e.name=="water"){
@@ -960,17 +954,24 @@ void water(Terrain& atlas){
         }
         if(!steep)check(!crew.dead && a.structure.integrity()>.86,"controlled entry destroyed cabin");
     }
-    for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2,3}){
-        Mission m;m.aircraft=type;m.loadout=3;m.weather=Weather::clear;
+    // Towing tank models of jet fighters stay whole when they touch nose up,
+    // slow and without wing tanks, and dig in from a flat touch (NACA tests of
+    // the F-86, ntrs.nasa.gov/citations/20050030044, abstract). Profile 1 is
+    // such a landing with some bank, profile 4 the flat and fast one with
+    // tanks. It has to cost the airframe more.
+    for(const auto* type:{"F-20","MiG-29A"}){
+    double kept=0.;
+    for(int profile:{0,1,2,3,4}){
+        Mission m;m.aircraft=type;m.loadout=profile==1?Mission{}.loadout:3;m.weather=Weather::clear;
         World w("data/fdm",atlas,m);
         w.slots.clear();
         Start s;s.aircraft=type;s.latitude_deg=24.;s.longitude_deg=120.;
         s.altitude_m=1.472;s.heading_deg=0.;s.starting_power=.02;
-        s.fuel=profile==0?.38:.78;
-        s.tas_mps=profile==0?67.:profile==1?91.:185.;
-        s.pitch_deg=profile==0?5.:profile==1?3.:-36.;
-        s.climb_mps=profile==0?-1.2:profile==1?-2.:-114.;
-        s.roll_deg=profile==1?18.:0.;
+        s.fuel=profile<2?.38:.78;
+        s.tas_mps=profile==0?67.:profile==1?72.:profile==4?91.:185.;
+        s.pitch_deg=profile==0?5.:profile==1?10.:profile==4?3.:-36.;
+        s.climb_mps=profile==0?-1.2:profile==1?-1.:profile==4?-2.:-114.;
+        s.roll_deg=profile==1?8.:profile==4?18.:0.;
         if(profile==3){
             s.tas_mps=132.27;s.climb_mps=-5.89;s.roll_deg=-.56;
             s.pitch_deg=6.56;s.fuel=.01;s.starting_power=.056;
@@ -998,21 +999,23 @@ void water(Terrain& atlas){
             check(a.end==End::shattered && !w.wreckage.empty() && a.water_contact,"high energy entry survived");
             continue;
         }
-        if(std::getenv("PARTS"))for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<" "<<e.name<<" part "<<e.part<<" v "<<e.value<<"\n"; // TEMP
+        if(profile==4){
+            check(a.water_contact && a.structure.integrity()<=kept,"a flat fast touch did less harm than a slow one");
+            continue;
+        }
+        if(profile==1)kept=a.structure.integrity();
         check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
         check(a.flight.tas_mps<18.,"kept its way in the water");
         // It still bobs. Four seconds later the swing must have died out with
         // the weight carried by the water.
-        if(std::getenv("PARTS"))for(int k=0;k<12;++k){ // TEMP
-            w.advance(120);
-            std::cout<<"  t "<<k+5<<" sink "<<a.flight.climb_mps<<" pitch "<<a.flight.pitch_deg<<" roll "<<a.flight.roll_deg<<" carried "<<a.water.displaced*1024./a.flight.mass_kg<<" flooded "<<a.water.flooded<<" agl "<<a.flight.agl_m<<" speed "<<a.flight.tas_mps<<" alive "<<a.alive()<<'\n';
-        }else w.advance(480);
+        w.advance(480);
         const double carried=a.water.displaced*1024./a.flight.mass_kg;
         std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight\n";
         check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1,"unstable displacement");
         if(profile==1 && m.aircraft=="MiG-29A")
             check(right>=0 && right<left,"banked entry flooded both engines at once");
+    }
     }
 }
 void scenery(Terrain&){
@@ -1121,16 +1124,6 @@ void rack_ground(Terrain& atlas){
     check(broken>0,"belly slide used hanging loads as landing gear");
 }
 void ground(Terrain& atlas){
-    if(std::getenv("PARTS"))for(const char* type:{"B707-320B","B737-800","A340-313","B747-400","A320-214","C-130H","Tu-154","F-20","F-5E","F-15C","MiG-29A","J-7G","J-10A"}){ // TEMP
-        const auto& spec=airframe(type);const Structure s(spec);
-        {double body=0.,box=0.;for(int id:{Nose,Keel,Tail}){const auto& p=s.part(id);body+=p.mass;box+=8.*p.half.x*p.half.y*p.half.z;}
-         std::cout<<"SHELL "<<type<<" twice shell "<<2.*s.hull_shell_kg()<<" body "<<body<<" share "<<2.*s.hull_shell_kg()/body<<" body/box "<<body/box<<" dry "<<spec.dry_mass<<'\n';}
-        for(int id:{Nose,Keel,Tail,WingL})for(double f:{-.5,0.,.5}){
-            const auto& p=s.part(id);const Vec at=p.center+Vec{0.,0.,f*p.half.z};
-            const auto belly=s.compaction(id,at,{0.,1.,0.}),end=s.compaction(id,at,{0.,0.,1.});
-            std::cout<<"CRUSH "<<type<<" part "<<id<<" z "<<at.z<<" belly "<<belly.plateau_pa/1e3<<" kPa stroke "<<belly.stroke_fraction<<" end "<<end.plateau_pa/1e3<<" kPa stroke "<<end.stroke_fraction<<" half "<<p.half.x<<' '<<p.half.y<<'\n';
-        }
-    }
     Mission m;m.weather=Weather::clear;
     for(double speed:{6.,115.}){
         World w("data/fdm",atlas,m);
@@ -1148,12 +1141,6 @@ void ground(Terrain& atlas){
         w.advance(20);
         std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" mass "<<f.mass_kg<<" health "<<p.structure.integrity()
                  <<" lost "<<p.structure.volume(Keel).lost<<" fragments "<<sum_masses(w,p.id)<<" work/kg "<<p.crush_joules/inbound<<'\n';
-        if(std::getenv("PARTS")){ // TEMP
-            for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<' '<<e.name<<" part "<<e.part<<" v "<<e.value<<'\n';
-            for(int i=0;i<part_count;++i)if(p.structure.part(i).active)std::cout<<"  part "<<i<<" det "<<p.structure.part(i).detached<<" mass "<<p.structure.part(i).mass<<" int "<<p.structure.part(i).integrity()<<" mount "<<p.structure.part(i).mount<<" stress "<<p.structure.part(i).stress<<" lost "<<p.structure.volume(i).lost<<'\n';
-            for(size_t i=0;i<p.structure.hull_tears().size();++i)std::cout<<(i%12?' ':'\n')<<p.structure.hull_tears()[i];
-            std::cout<<'\n';
-        }
         if(speed>90.){
             // Force a vertical drop. Material that did not intersect the
             // ground and is still connected must continue under load.

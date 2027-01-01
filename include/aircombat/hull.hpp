@@ -26,6 +26,7 @@ struct HullDesign {
     double nose=0.,nose_share=0.;         // nose leg station and its part of the weight
     double braked_share=0.;               // the same while the aircraft pitches on to it
     double drop=0.;                       // axis of the body above the ground, legs half compressed
+    double gear_base=.5,nose_base=.5;     // between the frames that take the drag of a leg
     double wing_kg=0.,wing_z=0.;          // wings, pods and legs hung on the wing frames
     double wing_fuel_kg=0.,wing_fuel_z=0.;
     double takeoff_kg=0.,landing_kg=0.;

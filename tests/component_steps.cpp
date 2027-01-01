@@ -103,7 +103,7 @@ void lug(){
             Structure::Bearing carried;
             const Vec demand{0.,mass*v*rate,0.}; // stops the mass in this step
             const double before=v;
-            v-=s.contact_limit(id,at,demand,carried)*v;
+            v-=s.contact_limit(id,at,demand,carried,1./mass,fixed_dt)*v;
             stroke+=.5*(before+v)*fixed_dt;
             work+=.5*mass*(before*before-v*v);
             if(s.part(id).detached)return true;
