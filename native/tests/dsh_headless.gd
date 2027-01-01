@@ -149,6 +149,7 @@ func _run() -> void:
 	await _check_cancel()
 	await _check_approval()
 	await _check_continuation()
+	await _check_recovery()
 	await _check_panel()
 	await _check_replay()
 	await _check_recording()
@@ -223,8 +224,13 @@ func _check_capture() -> void:
 	dsh.update_config(cfg, false)
 	var rejected: Dictionary = await dsh.loop._execute_tool("capture_screenshot", {}, "c1", cfg)
 	check(not rejected.ok and app.captures == 1, "text model executed a hidden image tool")
+	# Start the first HTTP deadline after the fixture's cold startup frame.
+	# All three adapters still use the same ten-second request timeout.
+	await process_frame
+	await process_frame
 	var answer := await dsh.loop.run_turn("TEXT_ONLY", [image_one])
-	check(answer.ok and answer.text == "NO_IMAGES" and app.captures == 1, "text fallback uploaded an image")
+	check(answer.ok and answer.text == "NO_IMAGES" and app.captures == 1,
+		"text fallback failed "+str(answer.get("error",""))+" "+str(answer.get("stats",{})))
 	cfg.supports_vision = true
 	cfg.auto_screenshot = false
 	dsh.update_config(cfg, false)
@@ -311,7 +317,7 @@ func _check_protocols() -> void:
 			dsh.session.reset_session()
 		dsh.update_config(cfg, false)
 		var prev := dsh.session.session_id
-		var answer := await dsh.loop.run_turn("COUNT", [image_one, image_two])
+		var answer := await dsh.loop.run_turn("COUNT 截图", [image_one, image_two])
 		check(answer.ok and answer.text == "1,2,3", "invalid " + proto + " image sequence or tool replies")
 		check(dsh.session.session_id != prev, "different provider reused history")
 		check(not TEST_KEY in dsh.session.export_markdown(), "model key in exported history")
@@ -351,6 +357,7 @@ func _check_continuation() -> void:
 		cfg.auto_screenshot=true
 		dsh.update_config(cfg,false)
 		var reply:=await dsh.loop.run_turn("LONG_STORY 查航图操作按键")
+		check(reply.stats.requests==2 and reply.stats.tools==0,proto+" unaccounted continuation request")
 		check(reply.ok and reply.text=="开头\n| 键 | 动作 |\n|---|---|\n| M | 航图 |\n结尾",proto+" overlap on truncation "+str(reply))
 		check(dsh.session.events.filter(func(e):return e.type=="assistant/message").size()==1,proto+" continuation split into turns")
 		check(dsh.session.events.filter(func(e):return e.type=="tool/call").is_empty(),"continuation executed a tool")
@@ -361,6 +368,7 @@ func _check_continuation() -> void:
 	var finish:=await dsh.loop.run_turn("LONG_TOOLS 逐项核对配置和按键，不要截图")
 	var calls:=dsh.session.events.filter(func(e):return e.type=="tool/result")
 	check(finish.ok and finish.text=="FINISHED" and calls.size()==18,"eighteen-step goal "+str(finish))
+	check(finish.stats.requests==19 and finish.stats.tools==18,"wrong request/tool count")
 	check(app.captures==previous,"text-only queries acquired a picture")
 	dsh.session.reset_session()
 	cfg.model="repeat"
@@ -374,6 +382,71 @@ func _check_continuation() -> void:
 	check(not aborted.ok and dsh.session.events.filter(func(e):return e.type=="tool/call").is_empty(),"acted on cut-off arguments")
 	dsh.session.reset_session()
 	print("DSH continuation: 3 protocols, 18 tool steps, text captures ",app.captures-previous)
+
+func _check_recovery()->void:
+	var before:=app.captures
+	for proto in ["openai","anthropic","gemini"]:
+		dsh.session.reset_session()
+		var cfg:=_config(proto,"recover")
+		cfg.auto_screenshot=true
+		dsh.update_config(cfg,false)
+		var reply:=await dsh.loop.run_turn("RECOVER_TABLE 只查读数，不要截图")
+		var sid:=dsh.session.session_id
+		check(not reply.ok and "503" in reply.error and reply.stats.requests==2,proto+" interrupted continuation")
+		check(reply.stats.metered==1 and reply.stats.tokens==17,proto+" reported usage")
+		check(dsh.session.load_session(sid),"restore interrupted session")
+		var point:=dsh.loop.recovery("menu")
+		check(not point.is_empty() and point.partial.text.ends_with("电压 | "),proto+" missing partial after reload")
+		if point.is_empty():continue
+		check(dsh.loop.recovery("pause").is_empty(),"recovery crossed scenes")
+		var mismatch:=cfg.duplicate(true)
+		mismatch.base_url+="/other"
+		dsh.update_config(mismatch,false)
+		check(dsh.loop.recovery("menu").is_empty(),"recovery crossed providers")
+		dsh.update_config(cfg,false)
+		reply=await dsh.loop.resume_answer("menu",sid,point.endSeq)
+		check(reply.ok and reply.text=="| 仪表 | 读数 |\n|---|---|\n| 电压 | 27 V |",proto+" joined recovery "+str(reply))
+		check(dsh.loop.recovery("menu").is_empty() and dsh.session.build_model_messages(true).size()==2,"stale partial in model history")
+		check(dsh.session.export_markdown().count("电压 |")==1,"duplicate partial in export")
+		check(not (await dsh.loop.resume_answer("menu",sid,point.endSeq)).ok,"duplicate recovery allowed")
+	dsh.session.reset_session()
+	var settings:=_config("openai","receipt")
+	settings.auto_screenshot=true
+	dsh.update_config(settings,false)
+	var start:=dsh.commands.executed
+	var panel:=PANEL.new()
+	panel.size=Vector2(1280,720)
+	panel.theme=C.theme()
+	root.add_child(panel)
+	panel.open(dsh,app,"menu",false)
+	panel._input.text="RECOVER_RECEIPT 修改视场再报告，不要截图"
+	await panel._do_send()
+	var failed:Dictionary=dsh.session.events.back()
+	check(failed.status=="error" and "429" in panel._last_error and failed.stats.tools==1 and failed.stats.failedTools==0,"missing receipt before rate limit")
+	check(panel._input.text=="" and panel._feed.has_node("ResumeAnswer"),"UI requeued a mutation or omitted recovery")
+	var point:=dsh.loop.recovery("menu")
+	if point.is_empty():
+		check(false,"missing tool recovery")
+		panel.free()
+		return
+	var sid:=dsh.session.session_id
+	var blocked:=await dsh.loop.resume_answer("menu",sid,point.endSeq)
+	check(not blocked.ok and "未执行" in blocked.error,"accepted tool on recovery")
+	panel._input.text="下一步我想了解油量"
+	await panel._resume_answer(sid,dsh.loop.recovery("menu").endSeq)
+	var done:Dictionary=dsh.session.events.back()
+	check(done.status=="ok" and dsh.session.build_model_messages(false).back().content=="RECEIPT_OK" and done.stats.tools==0 and done.stats.requests==1,"tool-only recovery")
+	check(panel._input.text=="下一步我想了解油量" and not panel._feed.has_node("ResumeAnswer"),"resume consumed a new draft or survived success")
+	panel.free()
+	check(dsh.commands.executed==start+1 and int(app.preferences.fov)==73,"repeated or lost write")
+	app.preferences.fov=64
+	dsh.session.reset_session()
+	settings.model="unrequested"
+	dsh.update_config(settings,false)
+	var refused:=await dsh.loop.run_turn("报告当前机况，不需要截图")
+	check(refused.ok and refused.stats.failedTools==1 and app.captures==before and dsh.commands.executed==start+1,"ordinary query captured pixels")
+	dsh.session.reset_session()
+	print("DSH recovery: 3 adapters, interrupted table, one write, no replay, no captures")
 
 func _check_approval() -> void:
 	var cfg := _config("openai", "limits")
@@ -460,6 +533,18 @@ func _check_replay() -> void:
 	var query:Dictionary=await dsh.commands.line('Get-Frame -Fields ["state.tas","objects#88.loadG","objects#72.trackState","objects#71.position","state.absent"]')
 	check(query.ok and query.source=="replay" and int(query.tick)==150 and query.fields["state.tas"].value==100. and query.fields["objects#88.loadG"].value==0.,"source frame, measured zero")
 	check(query.fields["objects#72.trackState"].value=="tracking" and query.fields["objects#71.position"].status=="not_visible" and query.fields["state.absent"].status=="absent","object ownership")
+	var first:Dictionary=await dsh.commands.line("Get-Frame -Find LOADg -Limit 1")
+	var second:Dictionary=await dsh.loop._execute_tool("get_frame_fields",{"find":"loadg","offset":1},"page",dsh.config)
+	check(first.ok and first.tick==150 and first.next_offset==1 and first.fields["objects.0.loadG"].unit=="g","first field page")
+	check(second.ok and second.fields["objects.1.loadG"].value==0 and second.next_offset==null,"last field page")
+	var hidden:Dictionary=await dsh.commands.line("Get-Frame -Find tracking")
+	check(hidden.ok and hidden.fields.is_empty(),"field search leaked values")
+	app.playback.frame.own.end=6
+	hidden=await dsh.commands.line("Get-Frame -Find fuel")
+	check(hidden.ok and hidden.fields.is_empty(),"retired body in search results")
+	app.playback.frame.own.end=0
+	for bad in ["-Find x -Offset -1","-Limit 2","-Find x -Fields []","-Find x -Limit 65","-Find x -Tick 151"]:
+		check(not (await dsh.commands.line("Get-Frame "+bad)).ok,"invalid field query "+bad)
 	var future_query:Dictionary=await dsh.commands.line("Get-Frame -Tick 151")
 	check(not future_query.ok and app.captures==original_captures and app.playback.cursor==0,"field lookup moved cursor or read pixels")
 	var cfg := _config("openai", "replay")
@@ -590,6 +675,8 @@ func _check_recording() -> void:
 		return
 	app.tape.capture(app.frame, app.packet, app.runtime, {"op": "start"})
 	var initial := app.frame.duplicate(true)
+	var fuel_search:=await dsh.commands.line("Get-Frame -Find state.fuel")
+	check(fuel_search.ok and fuel_search.tick==initial.tick and fuel_search.fields["state.fuel"].value==initial.state.fuel and fuel_search.fields["state.fuel"].unit=="kg","live frame search did not read physical fuel")
 	var gear := await dsh.commands.line("Set-Gear 1")
 	check(gear.ok and gear.state_after.gear_down and gear.state_after.gear_extension == 0., "selector moved the actuator without a physics step")
 	var second_engine := await dsh.commands.line('Invoke-Aircraft -Commands [{"key":"gear","value":0},{"key":"engine2","value":1}]')
@@ -649,6 +736,15 @@ func _check_recording() -> void:
 	check(not progress.complete_through_cursor and progress.through_tick == 15, "partial event index reported as complete")
 	app.tape.finish()
 	app.mode = Host.State.PAUSE
+	var path_before:Dictionary=app.frame.state.controlPath.duplicate()
+	var off:=await dsh.commands.line("Set-Augmentation off")
+	var readback:=await dsh.loop._execute_tool("get_flight_telemetry",{"include_peers":false},"controls",dsh.config)
+	var fields:=await dsh.commands.line('Get-Frame -Fields ["state.controlPath.augmentation","state.controlPath.force","state.controlPath.mostG"]')
+	check(path_before.switchable and off.ok and off.state_after.control_path.augmentation==false,"F-20 augmentation command was not applied")
+	check(readback.systems.get("control_path")==off.state_after.control_path and fields.fields["state.controlPath.augmentation"].value==false,"augmentation receipt differs from telemetry")
+	check(fields.fields["state.controlPath.force"].unit=="N" and fields.fields["state.controlPath.mostG"].unit=="g","control path units")
+	var restored:=await dsh.commands.line("Set-Augmentation -Value "+str(int(path_before.augmentation)))
+	check(restored.ok and restored.state_after.control_path==path_before and app.frame.tick==48,"restoring switch advanced or changed control path")
 	var five := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 5")
 	check(five.ok and app.frame.tick == 2448 and five.advanced_seconds == 5., "five seconds were silently clipped at 480 Hz")
 	print("DSH physical record ticks=", viewer.ticks.size(), " start=", initial.tick, " finish=", final.tick,
@@ -738,7 +834,7 @@ func _check_wet_archive() -> void:
 	dsh.update_config(cfg,false)
 	var response := await dsh.loop.run_turn("TANK_CASE 截图",[],"replay")
 	check(response.ok and response.text=="TANK/40" and viewer.cursor==5,
-		"loopback screenshot, physical telemetry and damage cursor did not agree")
+		"loopback screenshot, physical telemetry and damage cursor did not agree "+str(response))
 	viewer.cursor=0
 	viewer.frame=tape.result(0).frame
 	var earlier := await dsh.commands.line("Get-FlightTelemetry")

@@ -11,6 +11,10 @@ const CONFIG = preload("res://dsh/dsh_config.gd")
 signal _reply_received(reply: Array)
 
 var _http: HTTPRequest
+# Count actual submissions, including review and short-answer requests.
+var requests_sent := 0
+var reported_tokens := 0
+var metered_requests := 0
 
 func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
 	k.provide(scope, "llm", self)
@@ -68,6 +72,7 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 	var err := _http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
 	var reply: Array = []
 	if err == OK:
+		requests_sent += 1
 		reply = await _reply_received
 	_http.queue_free()
 	_http = null
@@ -80,6 +85,10 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 		response = _parse_response(reply[0], reply[1], reply[2], clean)
 		response["status_code"] = reply[1]
 	response["latency_ms"] = Time.get_ticks_msec() - start_ms
+	var total := token_count(response.get("usage"))
+	if total >= 0:
+		metered_requests += 1
+		reported_tokens += total
 	# A length stop is not an executable turn. Keep any usable answer
 	# visible, never dispatch partially generated arguments. For a budget
 	# exhausted before any visible text, request one concise text-only reply
@@ -102,6 +111,15 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 			answer["latency_ms"]=Time.get_ticks_msec()-start_ms
 			return answer
 	return response
+
+static func token_count(usage: Variant) -> int:
+	if not usage is Dictionary:return -1
+	var total:Variant=usage.get("total_tokens",usage.get("totalTokenCount"))
+	var input:Variant=usage.get("input_tokens")
+	if total==null and (input is float or input is int):
+		var output:Variant=usage.get("output_tokens")
+		if output is float or output is int:total=input+output
+	return int(total) if (total is int or total is float) and total>=0 else -1
 
 func _on_http_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, sender: HTTPRequest) -> void:
 	if sender == _http:
@@ -394,6 +412,11 @@ static func _parse_response(result: int, code: int, body: PackedByteArray, cfg: 
 		return out
 	# Empty/truncated responses are not proof of vision, success or permission
 	# to dispatch a partial function call. Validate the entire batch first.
+	if not out.usage is Dictionary:
+		out.usage = {}
+	var key := str(cfg.api_key)
+	if key.length() >= 6 and JSON.stringify(out).contains(key):
+		return {"ok": false, "error": "服务端答复包含敏感配置，已丢弃"}
 	var reason := str(out.get("stop_reason", "")).to_lower()
 	if reason in ["length", "max_tokens", "max_output_tokens"]:
 		var visible := str(out.get("text","")) if out.get("tool_calls",[]).is_empty() else ""
@@ -406,11 +429,6 @@ static func _parse_response(result: int, code: int, body: PackedByteArray, cfg: 
 		if str(call.id).is_empty() or str(call.name).is_empty() or ids.has(call.id):
 			return {"ok": false, "error": "模型返回无效或重复的工具调用标识"}
 		ids[call.id] = true
-	if not out.usage is Dictionary:
-		out.usage = {}
-	var key := str(cfg.api_key)
-	if key.length() >= 6 and JSON.stringify(out).contains(key):
-		return {"ok": false, "error": "服务端答复包含敏感配置，已丢弃"}
 	return out
 
 static func _parse_openai(data: Dictionary) -> Dictionary:

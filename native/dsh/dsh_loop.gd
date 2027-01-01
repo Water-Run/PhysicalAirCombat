@@ -31,10 +31,53 @@ var _player_text:=""
 var _reviewed:Dictionary={}
 var _image_receipt:Dictionary={}
 var _capture_key:Dictionary={}
+var _allow_capture:=false
+var _start_ms:=0
+var _start_requests:=0
+var _start_metered:=0
+var _start_tokens:=0
+
+func _begin_turn(read_only:bool)->void:
+	var llm=kernel.inject("llm")
+	_start_ms=Time.get_ticks_msec()
+	_start_requests=llm.requests_sent
+	_start_metered=llm.metered_requests
+	_start_tokens=llm.reported_tokens
+	running=true
+	_read_only=read_only
+	_cancelled=false
+	_allow_capture=false
+	_image_receipt={}
+	_capture_key={}
+	_reviewed.clear()
+
+func recovery(context_tag:String)->Dictionary:
+	if running:return {}
+	var cfg:=CONFIG.sanitize(kernel.get_config())
+	var sess=kernel.inject("session")
+	if sess.needs_new_session(CONFIG.service_scope(cfg)):return {}
+	var point:Dictionary=sess.recovery_point()
+	if point.is_empty() or point.context!=context_tag or point.replay!=kernel.inject("sim_tools").replay_context():return {}
+	return point
+
+func resume_answer(context_tag:String,session_id:String,end_seq:int)->Dictionary:
+	var sess=kernel.inject("session")
+	var point:=recovery(context_tag)
+	if point.is_empty() or sess.session_id!=session_id or int(point.endSeq)!=end_seq:
+		return {"ok":false,"error":"对话、服务或回放位置已变化，请重新核对。"}
+	var cfg:=CONFIG.sanitize(kernel.get_config())
+	var ready:=CONFIG.is_ready(cfg)
+	if not ready.ok:return {"ok":false,"error":ready.reason}
+	if kernel.inject("llm").is_busy():return {"ok":false,"error":"模型正在处理其他请求"}
+	_begin_turn(true)
+	var fields:={"turnId":point.turnId,"afterSeq":end_seq}
+	sess.append_event("turn/resume",fields)
+	kernel.emit_event("turn/start",fields)
+	return await _complete_turn(cfg,context_tag,point.replay,point.turnId,point)
 
 static func visual_request(question:String)->bool:
 	var request:=question.to_lower().replace(" ","")
-	for denied in ["不要截","不用截","无需截","不截图","別截","别截","不拍","noscreenshot","withoutascreenshot","donotscreenshot","donotcapture","don'tcapture"]:
+	for denied in ["不要截","不用截","无需截","无需取图","不截图","不截屏","不截圖","禁止截","別截","别截","不拍","不能截","不需要截","noscreenshot","withoutscreenshot","withoutascreenshot","donotscreenshot","don'tscreenshot","donotcapture","don'tcapture","donottakeascreenshot","don'ttakeascreenshot"]:
 		if request.contains(denied):return false
 	for cue in ["截屏","截圖","截图","截一","拍一张","拍一張","看图","画面","畫面","穿模","遮挡","遮擋","是否悬空","外观","外觀","screenshot","screenview","whatdoyousee","visualinspection","clipping","スクリーンショット","화면","скриншот","capturadepantalla","captured’écran","bildschirmfoto"]:
 		if request.contains(cue):return true
@@ -148,22 +191,18 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		return ready
 	var cfg := CONFIG.sanitize(kernel.get_config())
 	var sess = kernel.inject("session")
-	var llm = kernel.inject("llm")
 	var sim_tools = kernel.inject("sim_tools")
 	var timeline: Dictionary = sim_tools.replay_context()
 
-	running = true
-	_read_only = context_tag == "replay" or not timeline.is_empty()
-	_cancelled = false
+	_begin_turn(context_tag == "replay" or not timeline.is_empty())
 	_turn_counter += 1
 	var turn_id := "turn_%d_%d" % [Time.get_ticks_msec(), _turn_counter]
 
 	# A model with vision can still answer most questions from recorded
 	# fields. Do not acquire pixels merely because the model can use them.
-	_image_receipt={}
-	_capture_key={}
+	_allow_capture=bool(cfg.supports_vision) and visual_request(user_text)
 	var blocks: Array[Dictionary] = []
-	if bool(cfg.auto_screenshot) and visual_request(user_text) and attached_images.is_empty() and bool(cfg.supports_vision):
+	if bool(cfg.auto_screenshot) and _allow_capture and attached_images.is_empty():
 		var snap: Dictionary = await commands.dispatch("capture_screenshot", {"label":"auto_"+context_tag},"dsh")
 		if _cancelled:
 			running = false
@@ -187,7 +226,6 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 			blocks.append(image)
 	var clean_text := user_text.strip_edges()
 	_player_text=clean_text
-	_reviewed.clear()
 	if not clean_text.is_empty():
 		blocks.append({"type": "text", "text": clean_text})
 	elif not blocks.is_empty():
@@ -201,16 +239,25 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	sess.append_event("user/message", {"turnId": turn_id, "content": blocks})
 	kernel.emit_event("turn/start", {"turnId": turn_id, "contextTag": context_tag})
 	kernel.emit_event("user/message", {"turnId": turn_id, "content": blocks})
+	return await _complete_turn(cfg,context_tag,timeline,turn_id)
 
+func _complete_turn(cfg:Dictionary,context_tag:String,timeline:Dictionary,turn_id:String,point:Dictionary={})->Dictionary:
+	var sess=kernel.inject("session")
+	var llm=kernel.inject("llm")
+	var sim_tools=kernel.inject("sim_tools")
+	var resuming:=not point.is_empty()
+	var partial:Dictionary=point.get("partial",{})
+	var tool_count:=0
+	var tool_failures:=0
 	var max_steps := maxi(0,int(cfg.max_steps))
 	var final_text := ""
 	var final_status := "ok"
 	var last_error := ""
 
-	var step_idx:=0
+	var step_idx:=int(point.get("steps",0))
 	var repeated:=0
 	var last_results:=""
-	var finish_reason:=""
+	var finish_reason:="仅依据原对话与已保存的回执继续回答，不重新执行操作" if resuming else ""
 	var request_cfg:Dictionary=cfg.duplicate(true)
 	request_cfg["_conversation"]=true
 	while true:
@@ -230,7 +277,8 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		kernel.emit_event("step/start", {"turnId": turn_id, "stepIndex": step_idx, "maxSteps": max_steps, "summary": summary_only,"reason":finish_reason})
 
 		# Run Cordis before_request hooks to assemble live simulator context
-		var hook_ctx: Dictionary = kernel.run_hooks("before_request", {
+		# Do not mix a newly sampled scene into a historical answer.
+		var hook_ctx: Dictionary = {} if resuming else kernel.run_hooks("before_request", {
 			"turnId": turn_id,
 			"stepIndex": step_idx,
 			"contextTag": context_tag,
@@ -247,18 +295,30 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 
 		var model_msgs: Array[Dictionary] = sess.build_model_messages(bool(cfg.supports_vision), int(cfg.max_context_images))
 		_read_only = _read_only or hook_ctx.get("read_only", false)
-		var tools_schema := available_tools(cfg, _read_only)
+		var tools_schema:Array[Dictionary]=[]
+		if not summary_only:tools_schema=available_tools(cfg, _read_only)
+		if not _allow_capture and not tools_schema.is_empty():
+			tools_schema=tools_schema.filter(func(tool):return tool.name!="capture_screenshot")
 		if summary_only:
-			tools_schema = []
 			system_prompt += "\n工具调用已结束。"+finish_reason+"。请根据已有结果总结已执行的操作、实测结果和未完成的事项。不要调用工具或假定未验证的结果。"
-		var resp: Dictionary = await llm.request_completion(system_prompt, model_msgs, tools_schema, request_cfg)
+		var resp:Dictionary
+		if not partial.is_empty():
+			# _continue_answer supplies the previous text as its own message.
+			model_msgs.pop_back()
+			resp={"ok":true,"text":str(partial.text),"truncated":true,"tool_calls":[],"usage":{}}
+		else:
+			resp=await llm.request_completion(system_prompt, model_msgs, tools_schema, request_cfg)
+		if resuming and not resp.get("tool_calls",[]).is_empty():
+			resp={"ok":false,"error":"续答请求含操作，未执行。"}
 		if resp.get("ok",false) and resp.get("truncated",false):
 			resp=await _continue_answer(resp,system_prompt,model_msgs,request_cfg,timeline,turn_id)
 		if not resp.get("ok",false) and not str(resp.get("partial","")).is_empty() and timeline==sim_tools.replay_context():
 			final_text=str(resp.partial)
 			var kept:={"turnId":turn_id,"stepIndex":step_idx,"text":final_text,"incomplete":true,"toolCalls":[]}
-			sess.append_event("assistant/message",kept)
-			kernel.emit_event("assistant/message",kept)
+			if not partial.is_empty():kept["replacesSeq"]=partial.seq
+			if final_text!=str(partial.get("text","")):
+				sess.append_event("assistant/message",kept)
+				kernel.emit_event("assistant/message",kept)
 		if timeline != sim_tools.replay_context():
 			resp = {"ok": false, "error": "回放光标已变化，本次答复已丢弃"}
 
@@ -297,6 +357,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 			"latencyMs": latency_ms,
 			"parts":int(resp.get("parts",1))
 		}
+		if not partial.is_empty():amsg_fields["replacesSeq"]=partial.seq
 		sess.append_event("assistant/message", amsg_fields)
 		kernel.emit_event("assistant/message", amsg_fields)
 
@@ -328,6 +389,8 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 
 			var exec_res := await _execute_tool(tool_name, tool_args, call_id, cfg)
 			var ok_flag := bool(exec_res.get("ok", false))
+			tool_count+=1
+			if not ok_flag:tool_failures+=1
 			var output_payload: Variant = exec_res.get("output", exec_res)
 			var atts: Array = exec_res.get("attachments", []) if exec_res.get("attachments", []) is Array else []
 
@@ -356,14 +419,20 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 			final_status = "cancelled"
 			break
 
-	sess.append_event("turn/end", {"turnId": turn_id, "status": final_status,"reason":finish_reason,"steps":step_idx})
+	var stats:={"requests":llm.requests_sent-_start_requests,"metered":llm.metered_requests-_start_metered,
+		"tokens":llm.reported_tokens-_start_tokens,"elapsedMs":Time.get_ticks_msec()-_start_ms,
+		"tools":tool_count,"failedTools":tool_failures}
+	var ending:={"turnId":turn_id,"status":final_status,"reason":finish_reason,"steps":step_idx,"stats":stats,"resumed":resuming}
+	sess.append_event("turn/end",ending)
 	_image_receipt={}
 	_capture_key={}
 	_player_text=""
+	_allow_capture=false
 	_reviewed.clear()
 	running = false
-	kernel.emit_event("turn/end", {"turnId": turn_id, "status": final_status, "error": last_error})
+	kernel.emit_event("turn/end", {"turnId": turn_id, "status": final_status, "error": last_error,"stats":stats})
 	return {
+		"stats":stats,"hasReceipt":tool_count>0 or not final_text.is_empty(),
 		"ok": final_status == "ok",
 		"status": final_status,
 		"text": final_text,
@@ -384,6 +453,8 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 		return {"ok": false, "output": {"ok": false, "error": "未注册工具: " + tool_name}}
 	if kernel.get_tool(tool_name).category == "multimodal" and not cfg.get("supports_vision", false):
 		return {"ok": false, "error": "当前模型仅接收文字，未截取画面"}
+	if running and tool_name=="capture_screenshot" and not _allow_capture:
+		return {"ok":false,"error":"本轮没有请求现场画面。请使用遥测或 Get-Frame 直接查询。"}
 	var prepared:Dictionary=commands.prepare(tool_name,tool_args)
 	if not prepared.ok:return prepared
 	if _read_only and not prepared.read_only:return {"ok":false,"error":"回放只允许查询"}
@@ -395,6 +466,7 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 	var method:=""
 	var sim=kernel.inject("sim_tools")
 	var context:=APPROVAL.snapshot(sim) if prompt else {}
+	var target:=APPROVAL.target(sim) if prompt else {}
 	if prompt and policy=="auto":
 		method="fallback"
 		var permit_key:=JSON.stringify([tool_name,args])
@@ -405,7 +477,7 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 			if _cancelled:
 				return {"ok":false,"error":"本次操作已取消"}
 			confirmed=await APPROVAL.check(kernel.inject("llm"),cfg,token,_player_text,context.scene,tool_name,args)
-			if _cancelled or context!=APPROVAL.snapshot(sim):
+			if _cancelled or target!=APPROVAL.target(sim):
 				return {"ok":false,"error":"操作已取消或本机状态已变更，请重新发起。"}
 			if confirmed:method="auto"
 		if not confirmed:reason="自动审查未能确认本次授权，请手动决定。"+reason
@@ -422,7 +494,7 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 			return {"ok":false,"output":{"ok":false,"denied_by_user":true,"error":"未批准操作 "+tool_name}}
 	if running and _cancelled:
 		return {"ok":false,"error":"本次操作已取消"}
-	if confirmed and not context.is_empty() and context!=APPROVAL.snapshot(sim):
+	if confirmed and target!=APPROVAL.target(sim):
 		return {"ok":false,"error":"审批期间本机状态已改变，请重新发起。"}
 	# Dispatch always revalidates the schema, live replay restrictions and
 	# hooks. Never pre-authorise a later escalation of a low-risk call.

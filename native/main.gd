@@ -1841,10 +1841,19 @@ func _show_commands(agent:bool)->void:
         C.full(command_page.body,agent_panel)
         agent_panel.closed.connect(_close_commands)
         agent_panel.activity_changed.connect(command_page.status)
+        agent_panel.edit_command.connect(_edit_tool_command)
         agent_panel.open_settings.connect(_open_agent_settings)
         agent_panel.request_capture.connect(_attach_viewport_screenshot)
     var context:="replay" if mode==State.REPLAY else "pause" if mode in [State.LOCAL,State.PAUSE] else "menu"
     agent_panel.open(dsh,self,context,C.LIGHT)
+
+func _edit_tool_command(line:String)->void:
+    if not command_page.opened or not command_page.current_agent or dsh.loop.is_running():return
+    if not command_console.stage(line):
+        agent_panel.status_text="控制台正在执行或已有输入。请先处理原命令，也可复制这条命令。"
+        agent_panel._rebuild()
+        return
+    _show_commands(false)
 
 func _close_commands()->void:
     if not command_page.opened:return

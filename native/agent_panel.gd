@@ -14,35 +14,9 @@ signal closed
 signal open_settings
 signal request_capture
 signal activity_changed(waiting:bool,running:bool)
+signal edit_command(line:String)
 
-const TOOL_LABELS := {
-	"get_sim_context": "读取模拟器上下文",
-	"get_frame_fields": "查询同帧读数",
-	"get_flight_telemetry": "读取实时飞行遥测",
-	"get_damage_report": "生成逐部件受损报告",
-	"get_aircraft_catalog": "查询机队性能图鉴",
-	"get_runways": "查询机场与跑道",
-	"get_settings": "读取模拟器设置",
-	"search_manual": "检索飞行手册与键位",
-	"capture_screenshot": "截取实时 3D 画面",
-	"update_settings": "修改模拟器设置",
-	"update_flight_plan": "修改飞行计划",
-	"set_chart_layers": "设置航图图层",
-	"export_flight_dump": "导出飞行 Dump",
-	"start_or_restart_sortie": "架次起飞 / 重开",
-	"aircraft_command": "执行飞机座舱指令",
-	"set_flight_controls": "设置飞行控制与推进",
-	"set_camera_view": "切换视角 / 检查视图",
-	"assign_ai_order": "下达 AI 僚机战术指令",
-	"inject_fault": "注入特情故障",
-	"get_simulation_rate": "查询仿真速率",
-	"set_simulation_rate": "设置仿真速率",
-	"get_flight_panel": "查看小应用布局",
-	"set_flight_panel": "设置仪表和小应用",
-	"get_trials":"查看试验场景",
-	"set_trial":"修改试验草稿",
-	"launch_trial":"开始本地试验"
-}
+const COMMANDS=preload("res://console/commands.gd")
 
 const HOME_PROMPTS := [
 	"对比当前可驾驶机型的特点并推荐一架适合缠斗的战机",
@@ -109,7 +83,15 @@ var _latest:Button
 var _partial:=""
 var _pending_delete:=""
 var _new_content:=false
+var _rendered_events:=0
+var _settled_rows:=0
+var _unresolved:={}
+var _turn_rows_ready:=false
+var _transcript_width:=0.
+var _first_event:=-1
+const HISTORY_PAGE:=80
 var _sidebar_rows:VBoxContainer
+var _sidebar_sessions:Array=[]
 var _history_limit:=40
 var _turn_start := -1
 var _turn_elapsed:Label
@@ -300,6 +282,7 @@ func _clear_draft() -> void:
 	_follow_tail=true
 	_scroll_position=0
 	_new_content=false
+	_first_event=-1
 	_partial=""
 	_history_scroll=0
 	expanded_tools.clear()
@@ -386,6 +369,7 @@ func _rebuild() -> void:
 
 	var rx := pw - 16.
 	var busy: bool = dsh != null and bool(dsh.loop.is_running())
+	_turn_rows_ready=busy and _turn_start>=0
 	var sidebar:=history_open or (pw>=1030. and not _hide_sidebar)
 	var actions := [
 		["设置", 96., func(): open_settings.emit(), "default", "settings"],
@@ -543,6 +527,7 @@ func _stash_draft()->void:
 	_remember_view()
 	_drafts[dsh.session.session_id]={"text":_input.text,"state":_input_state.duplicate(true),
 		"attachments":pending_images.duplicate(true),"follow":_follow_tail,"scroll":_scroll_position,
+		"first":_first_event,
 		"tools":expanded_tools.duplicate(),"reasoning":expanded_reasoning.duplicate()}
 	if _drafts.size()>64:_drafts.erase(_drafts.keys()[0])
 
@@ -564,6 +549,7 @@ func _visit_session(sid:String)->void:
 			pending_images.assign(draft.attachments)
 			_follow_tail=draft.follow
 			_scroll_position=draft.scroll
+			_first_event=draft.get("first",-1)
 			expanded_tools=draft.tools.duplicate()
 			expanded_reasoning=draft.reasoning.duplicate()
 		_switching=true
@@ -588,6 +574,8 @@ func _delete_session(sid:String)->void:
 	_rebuild()
 
 func _build_history_drawer(x:float,y:float,w:float,h:float)->void:
+	# Filtering an open drawer must not reopen every JSONL file on each key.
+	_sidebar_sessions=dsh.session.list_sessions(0) if dsh!=null else []
 	_history_drawer=Control.new()
 	_history_drawer.name="Conversations"
 	C.place(_panel,_history_drawer,x,y,w,h)
@@ -631,10 +619,9 @@ func _history_items()->void:
 	for child in _sidebar_rows.get_children():
 		_sidebar_rows.remove_child(child)
 		child.queue_free()
-	var sessions:Array=dsh.session.list_sessions(0) if dsh!=null else []
 	var filter:=_history_query.strip_edges().to_lower()
 	var count:=0
-	for info in sessions:
+	for info in _sidebar_sessions:
 		var sid:=str(info.id)
 		if not filter.is_empty() and not str(info.title).to_lower().contains(filter):continue
 		if count>=_history_limit:
@@ -742,6 +729,8 @@ static func _tool_id(ev: Dictionary) -> String:
 func _populate_transcript(w: float) -> void:
 	if dsh == null:
 		return
+	_transcript_width=w
+	_unresolved.clear()
 	var ready := DSH_CFG.is_ready(dsh.config)
 	if not bool(ready.ok):
 		_add_notice_card(w, "尚未完成 LLM 服务配置", str(ready.reason), true)
@@ -749,38 +738,120 @@ func _populate_transcript(w: float) -> void:
 		_add_notice_card(w, "当前记录仅供查阅", "服务已变化或旧版记录没有服务信息。继续发送将新建对话，保留原记录。", false)
 
 	var evs: Array = dsh.session.events
+	var replaced:Dictionary=dsh.session.superseded_answers()
+	if _first_event<0 or _first_event>=evs.size():
+		_first_event=_page_start(evs,evs.size())
+	if _first_event>0:
+		var earlier:=Button.new()
+		earlier.name="EarlierMessages"
+		earlier.text="加载更早的消息"
+		C.skin(earlier,"secondary")
+		earlier.pressed.connect(_earlier_messages)
+		_feed.add_child(earlier)
 	var visible_count := 0
 	var results_by_call: Dictionary = {}
-	for ev in evs:
+	for i in range(_first_event,evs.size()):
+		var ev:Dictionary=evs[i]
 		if str(ev.get("type", "")) == "tool/result":
 			results_by_call[_tool_id(ev)] = ev
 
-	for ev in evs:
-		var et := str(ev.get("type", ""))
-		if et == "user/message":
-			visible_count += 1
-			_add_user_card(w, ev)
-		elif et == "assistant/message":
-			visible_count += 1
-			_add_assistant_card(w, ev)
-		elif et == "tool/call":
-			visible_count += 1
-			_add_tool_card(w, ev, results_by_call.get(_tool_id(ev), {}))
-		elif et == "surface/replace":
-			visible_count += 1
-			_add_notice_card(w, "已压缩上下文 (DSH surface/replace)", str(ev.get("summary", "")).left(240), false)
-		elif et == "turn/error":
-			visible_count += 1
-			_add_error_card(w, str(ev.get("error", "请求失败")))
+	for i in range(_first_event,evs.size()):
+		var ev:Dictionary=evs[i]
+		if replaced.has(int(ev.get("seq",0))):continue
+		if _render_event(ev,results_by_call):visible_count+=1
+	if visible_count==0 and _partial.is_empty():_add_welcome_and_prompts(w)
+	_rendered_events=evs.size()
+	_settled_rows=_feed.get_child_count()
+	_live_rows()
+	var point:Dictionary=dsh.loop.recovery(context_tag) if dsh.loop.has_method("recovery") else {}
+	if not point.is_empty():
+		var resume:=Button.new()
+		resume.name="ResumeAnswer"
+		resume.text="继续回答" if not point.partial.is_empty() else "根据回执生成总结"
+		resume.tooltip_text="只向当前服务请求答复，不会重复执行操作或重新截屏。"
+		resume.custom_minimum_size.y=39.
+		resume.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		resume.custom_minimum_size.x=minf(w-32.,C.font(1).get_string_size(C.UI.text(resume.text),HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+48.)
+		resume.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		resume.add_theme_font_size_override("font_size",16)
+		C.skin(resume,"primary")
+		resume.pressed.connect(_resume_answer.bind(dsh.session.session_id,int(point.endSeq)))
+		_feed.add_child(resume)
 
-	if not _partial.is_empty():
-		_add_assistant_card(w,{"text":_partial,"partial":true})
-	elif visible_count == 0:
-		_add_welcome_and_prompts(w)
+static func _page_start(evs:Array,end:int)->int:
+	var rows:=0
+	for i in range(end-1,-1,-1):
+		if evs[i].get("type") in ["user/message","assistant/message","tool/call","turn/error","surface/replace"]:
+			rows+=1
+			if rows==HISTORY_PAGE:return i
+	return 0
+
+func _earlier_messages()->void:
+	_remember_view()
+	var from_end:=_feed.size.y-_scroll.scroll_vertical
+	_first_event=_page_start(dsh.session.events,_first_event)
+	_switching=true
+	_follow_tail=false
+	_rebuild()
+	var generation:=_scroll_generation
+	await get_tree().process_frame
+	if generation==_scroll_generation and is_instance_valid(_scroll):
+		_scroll.scroll_vertical=maxi(0,roundi(_feed.size.y-from_end))
+
+func _render_event(ev:Dictionary,results:Dictionary)->bool:
+	var w:=_transcript_width
+	match ev.get("type",""):
+		"user/message":_add_user_card(w,ev)
+		"assistant/message":_add_assistant_card(w,ev)
+		"surface/replace":_add_notice_card(w,"已压缩上下文",str(ev.get("summary","")),false)
+		"turn/error":_add_error_card(w,str(ev.get("error","请求失败")))
+		"turn/end":_turn_summary(ev)
+		"tool/call":
+			var cid:=_tool_id(ev)
+			_add_tool_card(w,ev,results.get(cid,{}))
+			if not results.has(cid):_unresolved[cid]=[ev,_feed.get_child(-1)]
+		"tool/result":
+			var cid:=_tool_id(ev)
+			if not _unresolved.has(cid):return false
+			var pair:Array=_unresolved[cid]
+			var prior:Control=pair[1]
+			var at:=prior.get_index()
+			_feed.remove_child(prior)
+			prior.queue_free()
+			_unresolved.erase(cid)
+			_add_tool_card(w,pair[0],ev)
+			_feed.move_child(_feed.get_child(-1),at)
+		_:return false
+	return true
+
+func _turn_summary(ev:Dictionary)->void:
+	var stats:Dictionary=ev.get("stats",{})
+	var parts:=PackedStringArray()
+	if ev.get("resumed",false):parts.append(C.UI.text("续答"))
+	if ev.get("status")=="cancelled":parts.append(C.UI.text("已停止"))
+	if not stats.is_empty():
+		parts.append(C.UI.text("%d 次请求")%int(stats.requests))
+		if stats.tools>0:parts.append(C.UI.text("工具成功 %d/%d")%[int(stats.tools)-int(stats.failedTools),int(stats.tools)])
+		parts.append("%.1f %s"%[float(stats.elapsedMs)*.001,C.UI.text("秒")])
+		if stats.metered>0:
+			parts.append("%d tokens"%int(stats.tokens)+(C.UI.text("（部分请求）") if stats.metered<stats.requests else ""))
+	if parts.is_empty():return
+	var summary:=Label.new()
+	summary.name="TurnSummary"
+	summary.text="   ·   ".join(parts)
+	summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	summary.add_theme_font_size_override("font_size",13)
+	summary.add_theme_color_override("font_color",_muted())
+	summary.tooltip_text=str(ev.get("reason",""))
+	_feed.add_child(summary)
+
+func _live_rows()->void:
+	var w:=_transcript_width
+	if not _partial.is_empty():_add_assistant_card(w,{"text":_partial,"partial":true})
 
 	if not pending_approval.is_empty():
 		_add_approval_card(w, pending_approval)
-	elif not _last_error.is_empty() and (evs.is_empty() or not evs.any(func(ev): return ev.get("type") == "turn/error" and ev.get("error") == _last_error)):
+	elif not _last_error.is_empty() and not dsh.session.events.any(func(ev): return ev.get("type") == "turn/error" and ev.get("error") == _last_error):
 		_add_error_card(w, _last_error)
 
 func _add_welcome_and_prompts(w: float) -> void:
@@ -870,6 +941,18 @@ func _add_error_card(_w: float, err_txt: String) -> void:
 	card.add_child(lbl)
 	_feed.add_child(card)
 
+func _copy_button(parent:Container,caption:String,raw:String)->void:
+	var b:=Button.new()
+	b.text=caption
+	b.add_theme_font_size_override("font_size",13)
+	C.skin(b,"inline")
+	_compact_btn_pad(b,8.)
+	b.disabled=not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
+	b.pressed.connect(func():
+		DisplayServer.clipboard_set(raw)
+		b.text="已复制")
+	parent.add_child(b)
+
 func _add_user_card(_w: float, ev: Dictionary) -> void:
 	var card := _make_card(_layer_col(), C.BLUE)
 	var vbox := VBoxContainer.new()
@@ -927,7 +1010,13 @@ func _add_assistant_card(_w: float, ev: Dictionary) -> void:
 	head.add_theme_font_override("font", C.font(2))
 	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", _muted())
-	vbox.add_child(head)
+	var top:=HBoxContainer.new()
+	head.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	head.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	top.add_child(head)
+	vbox.add_child(top)
+	if not text.is_empty() and not ev.get("partial",false):
+		_copy_button(top,"复制原文",str(ev.text))
 
 	if not reasoning.is_empty():
 		var open_r := bool(expanded_reasoning.get(seq_key, false))
@@ -955,7 +1044,7 @@ func _add_assistant_card(_w: float, ev: Dictionary) -> void:
 func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	var cid := _tool_id(call_ev)
 	var tname := str(call_ev.get("name", ""))
-	var label_cn: String = str(TOOL_LABELS.get(tname, tname))
+	var label_cn: String = COMMANDS.caption(tname)
 	var has_res := not res_ev.is_empty()
 	var ok_res := bool(res_ev.get("ok", false))
 	var border_col := C.GOOD if (has_res and ok_res) else C.DANGER if (has_res and not ok_res) else C.WARN
@@ -964,14 +1053,17 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	vbox.add_theme_constant_override("separation", 6)
 	card.add_child(vbox)
 
-	var status_word := "✓ 完成" if (has_res and ok_res) else "✗ 失败" if has_res else "… 执行中" if dsh.loop.is_running() else "未取得结果"
+	var status_word := "完成" if (has_res and ok_res) else "未完成" if has_res else "执行中" if dsh.loop.is_running() else "未取得结果"
+	if has_res and res_ev.get("output") is Dictionary and res_ev.output.get("denied_by_user",false):
+		status_word="已拒绝"
 	var top := HBoxContainer.new()
 	vbox.add_child(top)
 	var title := Label.new()
 	var decision:=str(res_ev.get("approval",""))
 	if decision=="auto":status_word+=" · 自动批准"
 	elif decision in ["manual","each","fallback"]:status_word+=" · 手动批准"
-	title.text = "工具 · %s (%s)   [%s]" % [label_cn, tname, status_word]
+	title.text = "%s   ·   %s   ·   %s" % [label_cn, COMMANDS.NAMES.get(tname,tname), status_word]
+	title.tooltip_text=tname
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", C.font(2))
@@ -1000,14 +1092,36 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 					_append_image_thumb(row, att)
 
 	if is_exp:
-		var detail := Label.new()
-		var args_str := JSON.stringify(call_ev.get("arguments", {}))
-		var out_str := JSON.stringify(res_ev.get("output", {})) if has_res else "(等待返回)"
-		detail.text = "参数: %s\n结果: %s" % [args_str.left(320), out_str.left(480)]
-		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		detail.add_theme_font_override("font", C.font(2))
-		detail.add_theme_font_size_override("font_size", 12)
-		detail.add_theme_color_override("font_color", _muted())
+		var args:Dictionary=call_ev.get("arguments",{})
+		var line:String=dsh.commands.editable_line(tname,args)
+		var output:=JSON.stringify(res_ev.get("output",{}),"  ",false)
+		var bar:=HFlowContainer.new()
+		vbox.add_child(bar)
+		if has_res:_copy_button(bar,"复制结果",output)
+		if not line.is_empty():
+			_copy_button(bar,"复制命令",line)
+			var edit:=Button.new()
+			edit.name="EditInConsole"
+			edit.text="在控制台编辑"
+			edit.disabled=dsh.loop.is_running()
+			edit.tooltip_text="仅填入空白命令行，按 Enter 才会执行。"
+			edit.add_theme_font_size_override("font_size",13)
+			C.skin(edit,"inline")
+			_compact_btn_pad(edit,8.)
+			edit.pressed.connect(func():edit_command.emit(line))
+			bar.add_child(edit)
+		# Receipts are plain data. Do not interpret Markdown, links or markup.
+		var detail:=RichTextLabel.new()
+		detail.name="ToolReceipt"
+		detail.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+		detail.selection_enabled=true
+		detail.bbcode_enabled=false
+		detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_theme_font_override("normal_font",C.font(2))
+		detail.add_theme_font_size_override("normal_font_size",14)
+		detail.add_theme_color_override("default_color",_ink())
+		detail.text=(line if not line.is_empty() else tname+" "+JSON.stringify(args))+"\n"+(output if has_res else C.UI.text("等待返回"))
+		detail.custom_minimum_size.y=clampf(22.*(detail.text.count("\n")+2),80.,clampf(size.y*.36,112.,340.))
 		vbox.add_child(detail)
 	_feed.add_child(card)
 
@@ -1272,10 +1386,24 @@ func _paste_objects(paths:PackedStringArray,image:Image)->bool:
 	return true
 
 func _on_composer_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo:
+	if e is InputEventKey and e.pressed and not _input.has_ime_text():
 		if e.keycode in [KEY_ENTER, KEY_KP_ENTER] and not e.shift_pressed:
 			get_viewport().set_input_as_handled()
-			_do_send()
+			if not e.echo:_do_send()
+
+func _resume_answer(sid:String,end_seq:int)->void:
+	if dsh==null or dsh.loop.is_running():return
+	_last_error=""
+	_follow_tail=true
+	_new_content=false
+	_switching=true
+	if size.x<725.:history_open=false
+	var result:Dictionary=await dsh.loop.resume_answer(context_tag,sid,end_seq)
+	_last_error=str(result.get("error",""))
+	_partial=""
+	status_text=""
+	_rebuild()
+	if visible and is_instance_valid(_input):_input.grab_focus()
 
 func _do_send() -> void:
 	if _reading_bitmap:return
@@ -1292,6 +1420,7 @@ func _do_send() -> void:
 	_last_error = ""
 	_partial=""
 	_switching=true
+	_first_event=-1
 	_follow_tail=true
 	_new_content=false
 	_input_state.clear()
@@ -1303,9 +1432,11 @@ func _do_send() -> void:
 	status_text = "DSH 内核正在准备回合…"
 	_rebuild()
 	var res: Dictionary = await dsh.loop.run_turn(text, imgs, context_tag)
-	if not bool(res.get("ok", false)) and not str(res.get("error", "")).is_empty():
+	if not bool(res.get("ok", false)):
 		_last_error = str(res.get("error", ""))
-		if is_instance_valid(_input) and _input.text.is_empty() and pending_images.is_empty():
+		# A second Enter must not replay a write that has a receipt. Preserve
+		# any new draft typed during the request, even when it was cancelled.
+		if not res.get("hasReceipt",false) and is_instance_valid(_input) and _input.text.is_empty() and pending_images.is_empty():
 			_input.text=text
 			_input.set_caret_line(_input.get_line_count()-1)
 			_input.set_caret_column(_input.get_line(_input.get_caret_line()).length())
@@ -1387,8 +1518,30 @@ func _on_files_selected(paths: PackedStringArray) -> void:
 	_rebuild()
 
 func _refresh_feed() -> void:
-	if _refresh_queued:
+	if not _refresh_queued:return
+	_refresh_queued=false
+	if not visible:return
+	# During multi-step tasks only update appended events, unfinished tool
+	# cards and the ephemeral tail. Keep the editor, IME, selection and
+	# history sidebar alive instead of reopening every conversation file.
+	if not _turn_rows_ready or not dsh.loop.is_running() or not is_instance_valid(_feed):
 		_rebuild()
+		return
+	_dirty=false
+	_turn_stage.text=status_text
+	_turn_stage.tooltip_text=status_text
+	_restoring=true
+	while _feed.get_child_count()>_settled_rows:
+		var item:=_feed.get_child(-1)
+		_feed.remove_child(item)
+		item.queue_free()
+	var events:Array=dsh.session.events
+	for i in range(_rendered_events,events.size()):
+		_render_event(events[i],{})
+	_rendered_events=events.size()
+	_settled_rows=_feed.get_child_count()
+	_live_rows()
+	_restore_view.call_deferred(_scroll_generation)
 
 func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 	if event_name in ["turn/start","step/start"] and _turn_start<0:
@@ -1397,6 +1550,7 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 	match event_name:
 		"turn/start":
 			_partial=""
+			_turn_rows_ready=false
 			_follow_tail=true
 			_switching=true
 		"step/start":
@@ -1413,7 +1567,7 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 			status_text="正在核对本轮授权…"
 		"tool/call":
 			var tn := str(payload.get("name", ""))
-			status_text = "正在执行工具: %s…" % str(TOOL_LABELS.get(tn, tn))
+			status_text = C.UI.text("正在执行工具 · %s…") % C.UI.text(COMMANDS.caption(tn))
 		"tool/approval_required":
 			pending_approval = payload.duplicate(true)
 			status_text = "等待你确认本次操作…"
@@ -1423,7 +1577,7 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 				if not is_instance_valid(console) or not console.visible:app._open_agent()
 		"tool/result":
 			pending_approval.clear()
-			status_text = "工具已完成，生成答复中…"
+			status_text = "已收到工具回执，生成答复中…" if payload.get("ok",false) else "工具未完成，正在核对原因…"
 		"turn/end", "turn/error":
 			_partial=""
 			_turn_start=-1

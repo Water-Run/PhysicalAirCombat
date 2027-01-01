@@ -93,6 +93,49 @@ class Model(BaseHTTPRequestHandler):
         assert KEY not in self.path and KEY not in text and "filename.png" not in text
         images = list(observations(body))
         model = body.get("model", "observe")
+        if "RECOVER_TABLE" in text:
+            assert not images and "capture_screenshot" not in text
+            index = self.server.recoveries.get(proto, 0)
+            self.server.recoveries[proto] = index + 1
+            if index == 0:
+                assert body.get("tools")
+                data = answer(proto, "| 仪表 | 读数 |\n|---|---|\n| 电压 | ")
+                if proto == "anthropic":
+                    data.update(stop_reason="max_tokens", usage={"input_tokens": 7, "output_tokens": 10})
+                elif proto == "gemini":
+                    data["candidates"][0]["finishReason"] = "MAX_TOKENS"
+                    data["usageMetadata"] = {"totalTokenCount": 17}
+                else:
+                    data["choices"][0]["finish_reason"] = "length"
+                    data["usage"] = {"total_tokens": 17}
+                return 200, data
+            assert not body.get("tools") and text.count("电压 | ") == 1 and "接着上一条" in text
+            if index == 1:
+                return 503, {"error": "temporary"}
+            assert index == 2 and "当前模拟器实时上下文" not in text
+            return 200, answer(proto, "| 电压 | 27 V |")
+        if model == "receipt":
+            assert not images and "capture_screenshot" not in text
+            index = self.server.receipts
+            self.server.receipts += 1
+            if index == 0:
+                data = answer(proto, tools=["update_settings"])
+                data["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = '{"changes":{"fov":73}}'
+                return 200, data
+            assert sum(m["role"] == "tool" for m in body["messages"]) == 1
+            if index == 1:
+                return 429, {"error": "rate limited"}
+            assert not body.get("tools") and "已保存的回执" in text
+            if index == 2:
+                return 200, answer(proto, tools=["update_settings"])
+            assert index == 3
+            return 200, answer(proto, "RECEIPT_OK")
+        if model == "unrequested":
+            assert not images and all(t["function"]["name"] != "capture_screenshot" for t in body["tools"])
+            if body["messages"][-1]["role"] == "tool":
+                assert "没有请求现场画面" in text
+                return 200, answer(proto, "READ_ONLY")
+            return 200, answer(proto, tools=["capture_screenshot"])
         if "LONG_STORY" in text:
             assert not images
             if "接着上一条" in text:
@@ -211,6 +254,8 @@ def main():
             ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
         server.failures = []
         server.verified = set()
+        server.recoveries = {}
+        server.receipts = 0
         server.wet_requests = 0
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

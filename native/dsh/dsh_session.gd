@@ -133,6 +133,41 @@ func _append_line(path: String, line: String) -> void:
 		f.store_line(line)
 		f.close()
 
+# Recover only the most recent, uncompressed turn. A summary request has
+# no tools. In particular, an unpaired tool call is never dispatched again.
+func recovery_point() -> Dictionary:
+	if events.is_empty() or service_scope.is_empty():return {}
+	var last:=events.back() as Dictionary
+	if last.type!="turn/end" or last.get("status") not in ["error","cancelled"]:return {}
+	var id:=str(last.get("turnId",""))
+	if id.is_empty():return {}
+	var partial:={}
+	var calls:=0
+	var has_question:=false
+	for i in range(events.size()-2,-1,-1):
+		var ev:=events[i]
+		if ev.type=="surface/replace":return {}
+		if str(ev.get("turnId",""))!=id:continue
+		match ev.type:
+			"tool/call":calls+=1
+			"user/message":has_question=true
+			"assistant/message":
+				if partial.is_empty() and ev.get("incomplete",false):partial=ev
+			"turn/start":
+				if not has_question or (partial.is_empty() and calls==0):return {}
+				return {"turnId":id,"context":ev.get("contextTag",""),"replay":ev.get("replay",{}),
+					"calls":calls,"partial":partial,"steps":int(last.get("steps",0)),"endSeq":last.seq}
+	return {}
+
+# Only the new, joined text belongs in the transcript and model history.
+# Keep the interrupted versions in the append-only log.
+func superseded_answers() -> Dictionary:
+	var replaced:={}
+	for ev in events:
+		if ev.type=="assistant/message" and ev.has("replacesSeq"):
+			replaced[int(ev.replacesSeq)]=true
+	return replaced
+
 func load_session(sid: String) -> bool:
 	if not sid.is_valid_filename():
 		return false
@@ -427,9 +462,11 @@ func _active_events() -> Array[Dictionary]:
 					"seq": int(ev.get("seq", 0))
 				})
 
+	var replaced:=superseded_answers()
 	var active: Array[Dictionary] = []
 	for ev in events:
 		var sq := int(ev.get("seq", 0))
+		if replaced.has(sq):continue
 		var hidden := false
 		for hr in hidden_ranges:
 			if sq >= hr.start and sq <= hr.end and sq < hr.seq:
@@ -566,7 +603,9 @@ func export_markdown() -> String:
 	lines.append("- Session ID: `%s`" % session_id)
 	lines.append("- Format Version: `DSH v%d`" % SESSION_FORMAT_VERSION)
 	lines.append("")
+	var replaced:=superseded_answers()
 	for ev in events:
+		if replaced.has(int(ev.get("seq",0))):continue
 		var et := str(ev.get("type", ""))
 		if et == "user/message":
 			lines.append("## 用户")
@@ -578,7 +617,7 @@ func export_markdown() -> String:
 						lines.append("_[图片: %s (%dx%d)]_" % [str(b.get("label", "image")), int(b.get("width", 0)), int(b.get("height", 0))])
 			lines.append("")
 		elif et == "assistant/message":
-			lines.append("## 智能体")
+			lines.append("## 智能体" + ("（未完成）" if ev.get("incomplete", false) else ""))
 			var r := str(ev.get("reasoning", "")).strip_edges()
 			if not r.is_empty():
 				lines.append("> 思考: " + r.replace("\n", "\n> "))
@@ -589,5 +628,10 @@ func export_markdown() -> String:
 		elif et == "tool/call":
 			lines.append("- 调用工具 `%s`: `%s`" % [str(ev.get("name", "")), JSON.stringify(ev.get("arguments", {}))])
 		elif et == "tool/result":
-			lines.append("- 工具结果 `%s` (%s): `%s`" % [str(ev.get("name", "")), "OK" if bool(ev.get("ok", false)) else "ERR", JSON.stringify(ev.get("output", {})).left(240)])
+			lines.append("- 工具结果 `%s` (%s)" % [str(ev.get("name", "")), "OK" if bool(ev.get("ok", false)) else "ERR"])
+			lines.append("```json\n"+JSON.stringify(ev.get("output", {}),"  ")+"\n```")
+		elif et == "turn/error":
+			lines.append("请求中断 · "+str(ev.get("error","")))
+		elif et == "turn/end" and ev.get("status")=="cancelled":
+			lines.append("本轮已停止")
 	return "\n".join(lines)
