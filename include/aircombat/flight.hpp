@@ -93,7 +93,11 @@ struct GunFeed {
     void cool(double density,double speed,double dt);
     double ready_time(double dt)const;
     void cycle(double offset_to_end);
+    void discharge(double dt,double at);
 };
+struct FeedEvent {int slot;double time;};
+FeedEvent next_feed(const std::array<GunFeed,4>&,double dt);
+void advance_feeds(std::array<GunFeed,4>&,double dt);
 struct GunMount {
     std::string_view aircraft;
     std::array<GunFeed,4> feeds;

@@ -41,6 +41,26 @@ void GunFeed::cycle(double offset_to_end){
     input_j+=supplied;released_j+=supplied-left;heat_j+=left;
 }
 
+void GunFeed::discharge(double dt,double at){
+    --rounds;
+    cycle(dt-at);
+    cycling_s=at+60./gun_type(type).rpm;
+}
+
+FeedEvent next_feed(const std::array<GunFeed,4>& feeds,double dt){
+    FeedEvent next{-1,dt};
+    for(int i=0;i<int(feeds.size());++i){
+        const auto& feed=feeds[i];
+        if(!feed.type)continue;
+        const double when=feed.ready_time(dt);
+        if(when+1.e-10<next.time)next={i,when};
+    }
+    return next;
+}
+void advance_feeds(std::array<GunFeed,4>& feeds,double dt){
+    for(auto& feed:feeds)if(feed.type)feed.cycling_s=std::max(0.,feed.cycling_s-dt);
+}
+
 const GunMount& gun_mount(std::string_view id){
     static constexpr GunMount empty{};
     for(const auto& mount:fixed_guns)if(mount.aircraft==id)return mount;

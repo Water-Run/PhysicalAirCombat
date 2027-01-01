@@ -24,6 +24,7 @@
 #include "clipboard_files.hpp"
 #include "receiver_display.hpp"
 #include "store_section.hpp"
+#include "magazine_display.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 
 namespace godot {
@@ -520,6 +521,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(FlightRuntime);
         GDREGISTER_CLASS(FlightDetector);
         GDREGISTER_CLASS(FlightStoreSection);
+        GDREGISTER_CLASS(FlightMagazine);
         GDREGISTER_CLASS(FlightAtlas);
         GDREGISTER_CLASS(FlightDevices);
         GDREGISTER_CLASS(FlightPlayback);

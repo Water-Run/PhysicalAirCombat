@@ -619,9 +619,8 @@ void World::avionics(AircraftSlot& a) {
         feed.connected=section.active && !section.detached && section.integrity()>0.;
         if(feed.heat_j>0. || v.cannon)feed.cool(store_air_density(a.flight),a.flight.tas_mps,fixed_dt);
         if(feed.connected)v.gun_heat=std::max(v.gun_heat,feed.level());
-        if(!bus)feed.cycling_s=std::max(0.,feed.cycling_s-fixed_dt);
     }
-    if(!bus){rail_sensors(a,false,nullptr);v.power_down(false);return;}
+    if(!bus){advance_feeds(v.feeds,fixed_dt);rail_sensors(a,false,nullptr);v.power_down(false);return;}
     v.release_wait=std::max(0.,v.release_wait-fixed_dt);
     if(v.lock_request && (!v.target() || v.target()->shared || v.target()->age>=.41))v.cycle_track();
     const auto* contact=v.target();
@@ -694,7 +693,7 @@ void World::avionics(AircraftSlot& a) {
         fire(a);
         v.rack=prior;
     }else{
-        for(auto& feed:v.feeds)feed.cycling_s=std::max(0.,feed.cycling_s-fixed_dt);
+        advance_feeds(v.feeds,fixed_dt);
     }
     if(v.trigger && v.rack>=0 && v.inhibit(bus,a.flight.wow,false).empty())fire(a);
     for(int i=0;i<max_stations;++i){
@@ -752,16 +751,10 @@ void World::fire(AircraftSlot& a){
     auto& v=a.avionics;
     const Weapon type=v.selected_weapon();
     if(type==Weapon::gun){
-        const int count=int(std::count_if(v.feeds.begin(),v.feeds.end(),[](const auto& feed){return feed.type!=0;}));
         // Advance all magazines on the same clock. Ties have stable feed
         // order. Even a coarse tick can contain several individual rounds.
         while(v.gun_rounds>0){
-            int next=-1;
-            double release=fixed_dt;
-            for(int i=0;i<count;++i){
-                const double candidate=v.feeds[i].ready_time(fixed_dt);
-                if(candidate+1.e-10<release){next=i;release=candidate;}
-            }
+            const auto [next,release]=next_feed(v.feeds,fixed_dt);
             if(next<0)break;
             auto& feed=v.feeds[next];
             const auto& gun=gun_type(feed.type);
@@ -782,17 +775,15 @@ void World::fire(AircraftSlot& a){
             projectile.gun=feed.type;
             projectile.born_fraction=birth;
             transfer_round(a,muzzle,gun.projectile_kg,out,true);
-            --feed.rounds;
+            feed.discharge(fixed_dt,release);
             --v.gun_rounds;
-            feed.cycle(fixed_dt-release);
             v.gun_heat=std::max(v.gun_heat,feed.level());
             v.last_shot=time()+release;
             record("gun",a,v.selected,-1,v.gun_heat,type,start,birth);
             history.back().gun=feed.type;
             history.back().feed=next;history.back().article_serial=projectile.serial;
-            feed.cycling_s=release+60./gun.rpm;
         }
-        for(auto& feed:v.feeds)feed.cycling_s=std::max(0.,feed.cycling_s-fixed_dt);
+        advance_feeds(v.feeds,fixed_dt);
         return;
     }
     if(type==Weapon::none || v.rack<0 || v.rack>=max_stations || v.mounts[v.rack].state!=Rack::loaded)return;

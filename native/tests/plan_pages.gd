@@ -408,9 +408,65 @@ func _armament()->void:
                 "unverified R-98M article treated as installed"):return
         if id=="Mirage-2000-5" and not _ok(archived.any(func(r):return r.code==39 and r.href==""),
                 "foreign fit inherited by current airframe"):return
-        if id in ["J-8I","F-CK-1A","F-15C","Mirage-2000-5"]:
+        if id in ["J-8I","F-CK-1A","F-15C","Mirage-2000-5","Su-15TM"]:
             guide.scroll.scroll_vertical=roundi(history.position.y)
             await probe.grab("service-"+id,3)
+        if id=="Su-15TM":
+            if not _ok(archived.all(func(r):return r.upper and "1991" in r.dates),"operator cut-off"):return
+            guide._book()
+            await probe.get_tree().process_frame
+            var plate:=guide.article.find_child("PeriodPhoto3View",true,false) as Button
+            if not _ok(plate!=null,"missing archive photograph"):return
+            plate.pressed.emit()
+            if not _ok(is_instance_valid(guide.article.zoom),"archive image did not open"):return
+            await probe.grab("service-flagon-photo",6)
+            guide.article.close_photo()
+    for id in ["F-20","F-15C","MiG-29A","F-CK-1A","J-7G","J-12","J-10A"]:
+        h._pick_entry("air/"+id)
+        await probe.get_tree().process_frame
+        var page=h.reader.get_node("AircraftGuide")
+        var before:=Vector3(page.yaw,page.tilt,page.scale_view)
+        if not _ok(page.gun_tab>=0 and page.feed_count==h.forward_guns[id].size(),"missing gun bench "+id):return
+        page.show_section(page.service_tab)
+        var shortcut=page.panel.get_node_or_null("OpenFeed0")
+        if not _ok(shortcut!=null,"gun feed has no link"):return
+        shortcut.pressed.emit()
+        var bench=page.gun_lab
+        if not _ok(page.gun_view and page.current==page.gun_tab and page.port_marker.visible,"muzzle focus"):return
+        var original_total:=0
+        for row in bench.session.guns:original_total+=int(row.count)
+        bench.trigger.button_down.emit()
+        bench.tick(66)
+        bench.trigger.button_up.emit()
+        bench.pause_bench()
+        var remaining:=0
+        for row in bench.session.meter.feeds:
+            remaining+=int(row.rounds)
+            if not _ok(absf(row.heldJ+row.outJ-row.inputJ)<.00001,"gun heat drift"):return
+        if not _ok(remaining<original_total and bench.session.pulses.size()==original_total-remaining,"round history mismatch"):return
+        await probe.grab("gun-bench-"+id,4)
+        if bench.session.guns.size()>1:
+            bench.selectors[1].pressed.emit()
+            bench.toggles[0].pressed.emit()
+            var prior:Dictionary=bench.session.meter
+            bench.pause_bench()
+            bench.press()
+            bench.tick(30)
+            bench.release()
+            bench.pause_bench()
+            var updated:Dictionary=bench.session.meter
+            if not _ok(updated.feeds[0].rounds==prior.feeds[0].rounds and updated.feeds[1].rounds<prior.feeds[1].rounds,
+                       "independent gun feeds coupled"):return
+            if id=="J-12":await probe.grab("gun-split",4)
+        var saved:Dictionary=page.save_reader()
+        page.show_section(0)
+        if not _ok(not page.port_marker.visible and before.is_equal_approx(Vector3(page.yaw,page.tilt,page.scale_view)),
+                   "gun camera restore"):return
+        page.restore_reader(saved)
+        if not _ok(page.gun_view and page.gun_state.paused and page.gun_state.meter==saved.gun.meter,"magazine history lost"):return
+        page.gun_lab.reset()
+        if not _ok(page.gun_state.pulses.is_empty() and page.gun_state.meter.outgoingKg==0.,"reset did not clear bench"):return
+        page.show_section(0)
     for code in [43,42,38,39,14,7]:
         h._pick_entry("load/"+str(code))
         await probe.get_tree().process_frame

@@ -7,6 +7,15 @@ const LABELS=preload("res://designations.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
 const PHOTO=preload("res://handbook_photo.gd")
 var story_code:=""
+const GUNS=preload("res://gun_bench.gd")
+var gun_tab:=-1
+var gun_lab:GUNS
+var gun_state:Dictionary={}
+var gun_view:=false
+var feed_count:=0
+var port_marker:Control
+var full_orbit:=Vector3.ZERO
+var full_preset:=-1
 var service_tab:=-1
 var service_options:Dictionary={}
 const SERVICE=preload("res://armament_history.gd")
@@ -260,6 +269,10 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             "Select the instrument view for the main panel. Drag to look along the consoles and behind the seat.")
         if a.role=="liner":detail=BOOK.words("从机长席查看主飞行仪表和中央操纵台。","從機長席查看主飛行儀表和中央操縱臺。","The captain’s seat faces the primary flight instruments, with the centre pedestal on the right.")
         interior_index=add_tab("内饰","view",detail,[["pilot","驾驶席",LABELS.title(code)],["view","观察角度","前方 · 仪表 · 左右侧"]])
+    if not feeds.is_empty() and is_instance_valid(stage.rig) and ClassDB.class_exists("FlightMagazine"):
+        feed_count=feeds.size()
+        gun_tab=add_tab("机炮","activity","")
+        custom[gun_tab]=_gun_panel
     _finish_aircraft(code)
 
 func _translated_sections(code:String,a:Dictionary,count:int,engine_id:String,seat:Dictionary)->void:
@@ -318,9 +331,115 @@ func _antei_text()->void:
     sections[4][0]=BOOK.words("","駕駛員在上層，領航員在下層。模擬器按每個座位的受力和艙內狀態記錄傷情。",
         "The pilots sit above the navigator. Loads and cabin conditions at each seat determine injuries.")
 
+func _gun_panel()->float:
+    gun_lab=GUNS.new()
+    C.place(panel,gun_lab,20.,11.,span-57.,12.)
+    var h:=gun_lab.setup(story_code,gun_state)
+    gun_lab.size.y=h
+    if h<=0.:return _paragraph(C.UI.text("未安装"),9.)
+    gun_lab.focus_changed.connect(_focus_port)
+    if not is_instance_valid(port_marker):
+        port_marker=Control.new()
+        port_marker.name="GunIndicator"
+        port_marker.mouse_filter=MOUSE_FILTER_IGNORE
+        C.full(model_view,port_marker)
+        port_marker.draw.connect(_mark_port)
+    gun_lab.sampled.connect(port_marker.queue_redraw)
+    if not gun_view:
+        full_orbit=Vector3(yaw,tilt,scale_view)
+        full_preset=preset_index
+        gun_view=true
+    port_marker.show()
+    _focus_port(int(gun_state.index))
+    var note:=C.UI.text("点选供弹组查看炮口。按住试射键，观察各组的余弹和散热。电源图标能单独断开一组供弹。展台独立计数，不影响飞行计划。")
+    var reached:=_paragraph(note,h+16.,true)
+    var limit:=C.UI.text("标记对应游戏的弹丸起点。热负荷为相对读数。炮口位置按模型拟合，缺少同型资料时沿用共用布置。")
+    return _paragraph(limit,reached+2.,true)+10.
+
+func _port_link(index:int)->void:
+    show_section(gun_tab)
+    if is_instance_valid(gun_lab):gun_lab.select(index)
+
+func _focus_port(index:int)->void:
+    if not gun_view or index<0 or index>=gun_state.guns.size():return
+    var point:Vector3=gun_state.guns[index].muzzle
+    var side:float=signf(point.x) if point.x!=0. else -1.
+    yaw=side*.92
+    tilt=-.43 if point.y<0. else .48
+    if story_code=="F-20":tilt=.69
+    if story_code=="MiG-29A":tilt=1.12
+    if story_code=="F-15C":tilt=.74
+    if story_code=="F-CK-1A":tilt=.37
+    if story_code=="J-10A":tilt=-.99
+    scale_view=1.
+    _presets(-1)
+    _position()
+
+func _mark_port()->void:
+    if not gun_view or not is_instance_valid(gun_lab) or not is_instance_valid(stage.rig):return
+    var spot:Vector3=stage.rig.global_transform*Vector3(gun_state.guns[gun_state.index].muzzle)
+    var p:=camera.unproject_position(spot)*port_marker.size/Vector2(stage.size)
+    var ink:=C.TRAJECTORY
+    var hot:=false
+    var pulses:PackedVector2Array=gun_state.pulses
+    for i in range(pulses.size()-1,-1,-1):
+        if float(gun_state.meter.time)-pulses[i].x>.06:break
+        if int(pulses[i].y)==gun_state.index:hot=true;break
+    var label:String=gun_state.guns[gun_state.index].title
+    var hand:=Vector2(55.,-48.)
+    if p.x>port_marker.size.x*.61:hand.x=-hand.x
+    var w:=minf(257.,C.font(2).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+25.)
+    var corner:=p+hand-Vector2(w if hand.x<0. else 0.,30.)
+    var box:=Rect2(corner,Vector2(w,30.))
+    port_marker.draw_line(p+hand.normalized()*13.,p+hand,ink,1.6,true)
+    port_marker.draw_circle(p,12.,Color(C.CANVAS,.82),false,4.,true)
+    port_marker.draw_circle(p,12.,ink,false,1.8,true)
+    if hot:port_marker.draw_circle(p,5.,ink)
+    port_marker.draw_rect(box,Color(C.BASE,.92))
+    port_marker.draw_rect(Rect2(box.position,Vector2(3.,30.)),ink)
+    port_marker.draw_string(C.font(2),corner+Vector2(12.,21.),label,HORIZONTAL_ALIGNMENT_LEFT,w-20.,15,C.INK)
+
+func _position()->void:
+    if not gun_view or interior or gun_state.is_empty():
+        super._position()
+        return
+    var spot:Vector3=stage.rig.global_transform*Vector3(gun_state.guns[gun_state.index].muzzle)
+    var arm:=Vector3(sin(yaw)*cos(tilt),sin(tilt),-cos(yaw)*cos(tilt))
+    camera.look_at_from_position(spot+arm*11.,spot,Vector3.UP)
+    var height:=1.46 if story_code in ["F-15C","MiG-29A","J-10A"] else 1.16
+    camera.set_orthogonal(maxf(.02,height*scale_view),.005,38.)
+    camera.force_update_transform()
+    magnification.text="%d%%"%roundi(100./scale_view)
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+    if is_instance_valid(port_marker):port_marker.queue_redraw()
+
+func _reset_view()->void:
+    if gun_view:_focus_port(int(gun_state.index))
+    else:super._reset_view()
+
+func show_section(which:int)->void:
+    if gun_view and which!=gun_tab:
+        gun_view=false
+        if is_instance_valid(gun_lab):gun_lab.release()
+        if is_instance_valid(port_marker):port_marker.hide()
+        yaw=full_orbit.x
+        tilt=full_orbit.y
+        scale_view=full_orbit.z
+        _presets(full_preset)
+        _position()
+    super.show_section(which)
+
 func _section(which:int,y:float)->float:
     var end:=super._section(which,y)
-    if which==service_tab:return SERVICE.table(panel,span,end,story_code,0,service_options,follow.emit)
+    if which==service_tab:
+        for k in feed_count:
+            var label:=panel.get_node_or_null("SpecValue"+str(k)) as Label
+            if not label:continue
+            var link:=BOOK.link(panel,label.text,label.position.x,label.position.y,label.size.x-4.,_port_link.bind(k))
+            link.name="OpenFeed"+str(k)
+            link.size.y=label.size.y
+            label.hide()
+        return SERVICE.table(panel,span,end,story_code,0,service_options,follow.emit)
     return end
 
 func _finish_aircraft(code:String)->void:
@@ -448,9 +567,17 @@ func save_reader()->Dictionary:
     var state:=super.save_reader()
     state["lab"]=lab_values.duplicate()
     state["landing"]=landing_state
+    if not gun_state.is_empty():
+        state["gun"]=gun_state
+        state["full_port_view"]=full_orbit
+        state["full_port_preset"]=full_preset
     return state
 
 func restore_reader(saved:Dictionary)->void:
     if saved.has("lab"):lab_values=saved.lab.duplicate()
     if saved.has("landing"):landing_state=saved.landing
+    if saved.has("gun"):gun_state=saved.gun
     super.restore_reader(saved)
+    if gun_view and saved.has("full_port_view"):
+        full_orbit=saved.full_port_view
+        full_preset=saved.full_port_preset
