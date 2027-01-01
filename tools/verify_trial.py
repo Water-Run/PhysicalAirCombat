@@ -111,6 +111,44 @@ def validate(name, log):
     return {"frames": int(done[2]), "events": events}
 
 
+def gun_receipts(profile, log):
+    """Compare the replay captions with the trial's own saved events."""
+    totals = []
+    for path in profile.rglob("flight-*.jsonl"):
+        with path.open(encoding="utf8") as tape:
+            header = json.loads(tape.readline())
+            gun = (header.get("trialGun") or {}).get("gun")
+            if gun is None:
+                continue
+            for line in tape:
+                events = json.loads(line).get("events")
+                if not isinstance(events, list):
+                    continue
+                for event in events:
+                    if event.get("key")!="direct" or not event.get("received") or event.get("gun")!=gun:
+                        continue
+                    parts = event["received"]
+                    area = sum(round(p["openingM2"]*1e6) for p in parts)
+                    # The total and each part were rounded to the nearest centijoule.
+                    delta = abs(sum(p["workJ"] for p in parts)-event["workJ"])
+                    if delta > .005*(len(parts)+1)+1e-7:
+                        raise RuntimeError("recorded work differs from the sum of the receiving parts")
+                    if not 0 <= event["firstTransferMs"] <= event["lastTransferMs"] <= event["spreadMs"]:
+                        raise RuntimeError("inconsistent transfer times in the saved event")
+                    totals.append(area)
+    shown = []
+    for line in log.splitlines():
+        if not line.startswith("RECEIVED "):
+            continue
+        match = re.search(r"(\d+(?:\.\d+)?) (cm²|m²) J ",line)
+        shown.append(round(float(match[1])*(100 if match[2]=="cm²" else 1e6)) if match else 0)
+    # Square metres use three decimals. Square centimetres can show every mm².
+    expected = [a if a<100000 else (a+500)//1000*1000 for a in totals]
+    if not totals or expected!=shown:
+        raise RuntimeError(f"replay openings in mm² {shown}, expected {expected} from recording")
+    return totals
+
+
 def run():
     arg = argparse.ArgumentParser(description=__doc__)
     target = arg.add_mutually_exclusive_group()
@@ -151,11 +189,14 @@ def run():
             with log.open("wb") as out:
                 child = subprocess.run(cmd,env=env,cwd=cwd,timeout=cfg.timeout,
                     stdout=out,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-            result=validate(name,log.read_text(encoding="utf8",errors="replace"))
+            text=log.read_text(encoding="utf8",errors="replace")
+            result=validate(name,text)
+            if name=="trial-gsh":
+                result["opening_mm2"]=gun_receipts(profile,text)
             if child.returncode:
                 raise RuntimeError(f"exit {child.returncode}")
             summary[name]={"ok":True,**result}
-        except (OSError,subprocess.TimeoutExpired,RuntimeError) as err:
+        except (OSError,subprocess.TimeoutExpired,RuntimeError,ValueError,KeyError) as err:
             summary[name]={"ok":False,"error":str(err)}
             failed=True
         summary[name]["seconds"]=round(monotonic()-start,2)
