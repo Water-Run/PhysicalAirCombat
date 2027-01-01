@@ -250,6 +250,8 @@ struct AeroCondition {
     bool sectional=false;
     std::array<double,2> twist_torque_nm{};
     std::array<double,2> pod_first_kg_m{},pod_modal_kg{};
+    // Net air load and installed mass of each horizontal surface.
+    std::array<double,2> tail_normal_n{},tail_kg{};
 };
 
 struct Start {

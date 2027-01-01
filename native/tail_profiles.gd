@@ -33,6 +33,8 @@ static func _source(model:String)->Dictionary:
             var b:Array=rows[mini(i+1,rows.size()-1)]
             pairs[i>>1]=Vector4(a[0],a[3],b[0],b[3])
         profiles[section]=[rows.size(),pairs]
+        # Root rib: span, height, and the exposed length outboard of it.
+        if section=="tailplane":profiles.root=[rows[0][0],rows[0][3],rows[-1][0]-rows[0][0]]
     return profiles
 
 static func bind(coat:ShaderMaterial,model:String,member:int)->void:
@@ -41,3 +43,6 @@ static func bind(coat:ShaderMaterial,model:String,member:int)->void:
     if row.is_empty():return
     coat.set_shader_parameter("tail_count",row[0])
     coat.set_shader_parameter("ribs",row[1])
+
+static func root_rib(model:String)->Array:
+    return _source(model).get("root",[])

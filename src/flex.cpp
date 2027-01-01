@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
 #include <aircombat/gear.hpp>
+#include <aircombat/shell.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 namespace aircombat {
 namespace {
@@ -34,6 +36,7 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
       sweep_(std::clamp((a.plan.ribs[a.plan.count-1].leading-a.plan.ribs[0].leading)/
                (a.span_m*.5),.01,1.21)) {
     wing_share_=wing_fraction(a);
+    if(!a.elevons())tail_box_=tail_box(a);
     // Legacy fits use an effective tank arm. A measured relative travel
     // supplies the moment compliance with the same tank station as JSB.
     fuel_arm_=tank_arm(a);
@@ -85,6 +88,44 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
         if(root_strain>alloy.yield/alloy.young)
             bending_=bending_per_gauge*thickness*length/(.212*span_);
     }
+}
+
+ElasticAirframe::TailBox ElasticAirframe::tail_box(const Airframe& a){
+    // Sections of the rendered and structural tail. Types without a table use
+    // the plain rectangle of their structural module.
+    std::vector<std::array<double,3>> rows; // span, chord, depth
+    for(const auto& row:ShellProfile::lookup(a,StabL).rows)
+        rows.push_back({row.station,row.high-row.low,2.*row.half});
+    if(rows.size()<2){
+        const double chord=.116*a.length_m;
+        rows={{.21*a.span_m,chord,.1*chord},{.42*a.span_m,chord,.1*chord}};
+    }
+    TailBox box;
+    box.length=rows.back()[0]-rows.front()[0];
+    const auto alloy=section_material(a,StabL);
+    constexpr int n=24;
+    const double dx=box.length/n;
+    double wall=0.,rigidity=0.,chord_sum=0.,air=0.,stock=0.,mass=0.,modal=0.;
+    size_t k=1;
+    for(int j=0;j<n;++j){
+        const double u=(j+.5)/n,x=rows.front()[0]+u*box.length;
+        while(k+1<rows.size() && x>rows[k][0])++k;
+        const double v=(x-rows[k-1][0])/std::max(1.e-9,rows[k][0]-rows[k-1][0]);
+        const double chord=std::lerp(rows[k-1][1],rows[k][1],v),depth=std::lerp(rows[k-1][2],rows[k][2],v);
+        const double width=.48*chord,height=.79*depth;
+        const double shape=.5*u*u*(3.-u),curvature=3.*(1.-u)/(box.length*box.length);
+        wall+=2.*(width+height)*dx;
+        rigidity+=alloy.young*height*height*(.5*width+height/6.)*curvature*curvature*dx;
+        chord_sum+=chord;air+=chord*shape;
+        const double section=chord*depth;
+        stock+=section;mass+=section*shape;modal+=section*shape*shape;
+    }
+    box.air_arm=air/chord_sum;box.mass_arm=mass/stock;
+    // The same share of the mass works in the box as in the wing.
+    box.stiffness_per_kg=.32*rigidity/(alloy.density*wall);
+    box.hz=std::sqrt(box.stiffness_per_kg*stock/modal)/(2.*std::numbers::pi);
+    box.yield_m=alloy.yield/alloy.young*box.length*box.length/(3.*.5*.79*rows.front()[2]);
+    return box;
 }
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
@@ -164,8 +205,18 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         sample.root_moment_nm=moment;
         sample.torsion_nm=section_torque;
     }
-    const double tail_eq=std::clamp(-s.aero_pitch_nm*3.45e-7 - a.pitch*q*2.e-7,-.054,.054);
-    state_.tail_m=settle(stabilizer_,tail_eq,frequency_*1.6,.148);
+    // The root stays on its fitting. Only the difference between the air load
+    // and the weight of the surface itself bends it.
+    const double held=std::max(.165,std::clamp(a.aero.tail*a.aero.tail,0.,1.));
+    if(tail_box_.hz>0.)for(int i=0;i<2;++i){
+        const double kg=a.aero.tail_kg[i];
+        state_.tail_normal_n[i]=a.aero.tail_normal_n[i];
+        const double bend=kg>0.?(a.aero.tail_normal_n[i]*tail_box_.air_arm-
+            std::clamp(s.nz,-8.,20.)*g*kg*tail_box_.mass_arm)/(kg*tail_box_.stiffness_per_kg*held):0.;
+        state_.tail[i]=settle(stabilizers_[i],std::clamp(bend,-tail_box_.yield_m,tail_box_.yield_m),
+            tail_box_.hz*std::sqrt(held),.073+.116*std::min(1.,q/32000.));
+    }
+    state_.tail_m=.5*(state_.tail[0]+state_.tail[1]);
 }
 
 void ElasticAirframe::couple(AeroCondition& a) const {

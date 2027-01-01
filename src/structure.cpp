@@ -2112,7 +2112,10 @@ void Structure::residual(const FlightState& f,const SystemsState& sys,const AirL
         cut.root_moment_nm+=(side?moment.z:-moment.z);
         cut.torsion_nm+=moment.x;
     }
-    if(modes)modes->step(f,sys.controls,wing_integrity(),&measured);
+    auto controls=sys.controls;
+    pod_loads(controls.aero);
+    controls.aero.tail_normal_n={flow.force[StabL].y,flow.force[StabR].y};
+    if(modes)modes->step(f,controls,wing_integrity(),&measured);
     const auto& response=modes?modes->state():measured;
     // distribute_air() uses the per-part flow. The cut moments are a
     // stress check on the same forces, never another external wrench.

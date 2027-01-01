@@ -89,9 +89,10 @@ func observe_joints(p:Dictionary)->void:
                 index+=1
             "stabilator":
                 var value:float=p.servos[0 if a.side<0 else 1][3]
-                var expected:Basis=Basis(a.axis,value)*a.base.basis
+                var bend:Transform3D=stage.rig._tail_bend(p,int(a.side))
+                var expected:Basis=bend.basis*Basis(a.axis,value)*a.base.basis
                 check(obj.basis.is_equal_approx(expected),"tailplane roll / pitch mismatch")
-                check(absf(obj.position.y-a.base.origin.y-float(p.tailFlex))<.0001,"tailplane displacement")
+                check(obj.position.distance_to(bend*a.base.origin)<.0001,"tailplane displacement")
                 swing+=1
     check(panels.size()==6 and hinges.size()==4 and strokes==4 and lamps==2 and nozzles==2,"mechanism counts")
     check(index==3 and swing==2,"support and tailplane counts")

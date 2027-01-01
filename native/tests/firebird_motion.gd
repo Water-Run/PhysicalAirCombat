@@ -16,13 +16,14 @@ func measured(t:Dictionary,phase:="travel")->void:
         if action.label!="stabilator":continue
         var arm:Node3D=action.node
         var rest:Transform3D=action.base
-        var rest_pin:=rest.origin+Vector3.UP*float(t.own.tailFlex)
+        var bend:Transform3D=stage.rig._tail_bend(t.own,int(action.side))
+        var rest_pin:=rest.origin
         var angle:=float(t.own.servos[0 if action.side<0 else 1][3])
         check(arm.get_parent().get_meta("carries_elevator",false),"unsupported foreplane")
         check(arm.basis.is_equal_approx(Basis(action.axis,angle)*rest.basis),"foreplane angle")
         for end in [-.015,.053]:
             var pin:Vector3=action.axis*end
-            journal_error=maxf(journal_error,(arm.global_transform*pin).distance_to(rest_pin+pin))
+            journal_error=maxf(journal_error,(arm.global_transform*pin).distance_to(bend*(rest_pin+pin)))
         check(journal_error<.0001,"foreplane bearing slip")
         journal_count+=1
     check(stage.rig.rails_live,"no wing deformation field")

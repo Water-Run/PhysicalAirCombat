@@ -133,6 +133,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         if(start.steady_air.sectional){
             structure.initialize_trim(controls.pitch,systems.state().trim_incidence);
             controls.aero=start.steady_air;
+            // The increments above were held from before the last solve. The
+            // tailplane bends under the load of the attitude finally reached.
+            if(!spec.elevons())controls.aero.tail_normal_n=balanced_air(start,flight).tail_normal_n;
         }
         controls.mounts_kg=carried;
         structure.settle_wings(flight,controls,elastic,sweep);

@@ -13,6 +13,8 @@ struct WingFlex {
 
 struct ElasticState {
     std::array<WingFlex,2> wing{};
+    // Tip travel of each horizontal surface about its fixed root, and the mean.
+    std::array<double,2> tail{},tail_normal_n{};
     double tail_m=0;
 };
 
@@ -63,6 +65,14 @@ public:
     void couple(AeroCondition&) const;
     const ElasticState& state() const {return state_;}
 
+    // One half of the horizontal tail as a cantilever, from its own sections.
+    // Lengths and arms are relative to the exposed semispan. Stiffness is per
+    // kilogram: the gauge follows from the installed mass, as for the wing.
+    struct TailBox {
+        double length=0.,air_arm=0.,mass_arm=0.,stiffness_per_kg=0.,hz=0.,yield_m=0.;
+    };
+    static TailBox tail_box(const Airframe&);
+
 private:
     void solve(const FlightState&,const Actuators&,std::array<double,2>,bool equilibrium,const ElasticState* measured=nullptr);
     struct Mode {
@@ -71,7 +81,8 @@ private:
     };
     struct Spar { Mode primary, secondary, torsion; };
     std::array<Spar,2> spars_{};
-    Mode stabilizer_{};
+    TailBox tail_box_;
+    std::array<Mode,2> stabilizers_{};
     ElasticState state_{};
     double span_,wing_mass_,bending_,frequency_,sweep_,wing_share_,fuel_arm_;
     std::array<double,max_stations> arms_{};
