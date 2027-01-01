@@ -324,14 +324,14 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     cell.fit(id);
                 }
             }
-            // The fixed rear edge of a spoiler-controlled wing remains
-            // stationary. Only the upper leaves project above its skin.
-            if(plan.spoiler.count && skin.aileron.angle<-.005){
-                const auto& roll=plan.spoiler;
-                for(int j=0;j<roll.count;++j){
-                    const auto& leaf=roll.range[j];
-                    if(leaf.to<=xl || leaf.from>=xr)continue;
-                    const auto mid=.5*(leaf.to+leaf.from);
+            // Raised panels project above the fixed skin of the wing.
+            {
+                const auto& set=structure.spoilers().data();
+                for(int j=0;j<set.count;++j){
+                    const auto& leaf=set.panel[j];
+                    const double up=skin.spoiler[j].angle;
+                    const auto mid=.5*(leaf.outer+leaf.inner);
+                    if(up<.005 || mid<xl || mid>=xr)continue;
                     const int k=std::clamp(int((mid-xl)*(ring_count-1)/(xr-xl)),0,ring_count-2);
                     const int band=k+(outer?ring_count-1:0);
                     if(skin.area_loss[band]>.999)continue;
@@ -341,14 +341,14 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                         const Vec pos=r.point(side,u,y);
                         return pos+skin.offset(plan,pos);
                     };
-                    const auto pivot=base(leaf.from,roll.front);
-                    const auto axis=(base(leaf.to,roll.front)-pivot).normalized()*(side?1.:-1.);
+                    const auto pivot=base(leaf.inner,leaf.front);
+                    const auto axis=(base(leaf.outer,leaf.front)-pivot).normalized()*(side?1.:-1.);
                     auto& panel=result.emplace_back();
                     panel.panel=1;panel.interval=band;panel.chord_bit=4;
                     for(int n=0;n<8;++n){
-                        Vec local=base((n&1)?leaf.to:leaf.from,(n&4)?roll.rear:roll.front);
+                        Vec local=base((n&1)?leaf.outer:leaf.inner,(n&4)?leaf.rear:leaf.front);
                         if(n&2)local.y+=.011;
-                        panel.point[n]=pivot+rotate(local-pivot,axis,skin.aileron.angle);
+                        panel.point[n]=pivot+rotate(local-pivot,axis,-up);
                     }
                     panel.fit(id);
                 }

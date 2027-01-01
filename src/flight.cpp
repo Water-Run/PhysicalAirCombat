@@ -786,12 +786,16 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(ahead,systems.state(),elastic.arriving(fixed_dt),a,gust.gradient,sweep);
-    if(spec.plan.spoiler.count){
-        // Drag follows the panels, not the lever.
-        double raised=1.;
-        for(int side=0;side<2;++side)
-            raised=std::min(raised,saturate(-structure.wing_state(side).aileron.angle/spec.plan.spoiler.stop));
-        a.speed_brake=raised;
+    const auto& bank=structure.spoilers();
+    if(bank.data().brakes()){
+        // Shown is what the panels do, not the lever.
+        double raised=0.,full=0.;
+        for(int side=0;side<2;++side)for(int i=0;i<bank.count();++i){
+            const double most=before.wow?std::max(bank.data().panel[i].brake,bank.data().panel[i].ground):bank.data().panel[i].brake;
+            raised+=std::min(most,structure.wing_state(side).spoiler[i].angle);
+            full+=most;
+        }
+        a.speed_brake=raised/full;
     }
     align_stores(a);
     // Displaced oil follows hinge travel. Holding a displaced stick
@@ -802,6 +806,11 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
         litres+=.079*std::abs(w.aileron.rate)+.124*std::abs(w.elevator.rate)+
             .069*std::abs(w.rudder.rate)*(spec.twin_fin?1.:.5)+
             .127*std::abs(w.flap.rate)+.046*std::abs(w.slat.rate);
+        // Panel drives are sized by their own load. The flow above is for an
+        // aircraft of scale 1, this one is not.
+        for(int i=0;i<bank.count();++i)
+            if(bank.data().panel[i].feed!=SpoilerPanel::electric)
+                litres+=bank.litres_per_rad(i)*std::abs(w.spoiler[i].rate)/hydraulic_scale(spec);
     }
     if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);

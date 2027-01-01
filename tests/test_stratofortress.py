@@ -59,17 +59,19 @@ class Stratofortress(unittest.TestCase):
         self.assertEqual([contact[k]["parent"] for k in (13,14,15,35,36,37)],[0,0,0,0,5,6])
 
     def test_spoilers(self):
-        stop=math.radians(PROFILE["plan"]["spoiler"]["limit_deg"])
+        spoiler=PROFILE["plan"]["spoiler"]
+        stop,count=math.radians(spoiler["limit_deg"]),len(spoiler["panels"])
         for roll in (-1.,0.,1.):
             self.sim.request("stand",config=BASE,steps=2)
             for _ in range(7):p=self.sim.request("stand",steps=48,axes={"roll":roll})
-            left,right=(side[1] for side in p["own"]["servos"])
-            self.assertAlmostEqual(left,min(0.,roll)*stop,places=3)
-            self.assertAlmostEqual(right,min(0.,-roll)*stop,places=3)
+            left,right=(side[1::2] for side in p["own"]["spoilers"])
+            self.assertEqual((len(left),len(right)),(count,count))
+            for up,want in [(left,max(0.,-roll)),(right,max(0.,roll))]:
+                for angle in up:self.assertAlmostEqual(angle,want*stop,places=3)
         self.sim.request("stand",config=BASE,steps=2)
         for _ in range(9):
             p=self.sim.request("stand",steps=48,buttons=[["airbrake",1]])
-        self.assertTrue(all(side[1]<-.2 for side in p["own"]["servos"]))
+        self.assertTrue(all(angle>.2 for side in p["own"]["spoilers"] for angle in side[1::2]))
 
     def collect_arrival(self,**conditions):
         cfg=dict(ARRIVAL,**conditions)

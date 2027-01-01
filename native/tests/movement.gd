@@ -16,6 +16,7 @@ var motion:FileAccess
 var kinds:Dictionary={}
 var max_slip:=0.
 var raised_spoilers:Dictionary={}
+var wing_panels:Dictionary={}
 
 func _initialize()->void:
     DirAccess.make_dir_recursive_absolute(folder)
@@ -78,6 +79,16 @@ func sample(packet:Dictionary,phase:="travel")->void:
         check(n.global_transform.is_finite(),"invalid pose "+str(action.label))
         if action.label=="roll spoiler" and n.basis.get_rotation_quaternion().get_angle()>.04:
             raised_spoilers[n.name]=true
+        if action.has("panel"):
+            # Each panel of the model follows one of the core, and upwards.
+            var wing:=(int(action.part)+1)%2
+            var up:float=packet.own.spoilers[wing][action.panel]
+            wing_panels[n.name]=[wing,action.panel,maxf(up,wing_panels.get(n.name,[0,0,0.])[2])]
+            check(absf(n.basis.get_rotation_quaternion().angle_to(action.base.basis.get_rotation_quaternion())-up)<.001,"panel angle")
+            if up>.05:
+                var middle:=Vector3.ZERO
+                for face in n.find_children("*","MeshInstance3D",true,false):middle=face.transform*face.get_aabb().get_center()
+                check((n.transform*middle).y>(action.base*middle).y,"panel turned into the wing")
         if action.label=="rudder":
             var axis:Array=n.get_meta("bearing",[])
             check(axis.size()==3,"missing upper bearing")
@@ -204,6 +215,7 @@ func run()->void:
         model=id
         kinds.clear()
         raised_spoilers.clear()
+        wing_panels.clear()
         max_slip=0.
         frames=0
         motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
@@ -260,6 +272,15 @@ func run()->void:
                 if float(clean.own.gear)<=.0005 and float(clean.own.surfaces[4])<=.001 and float(clean.own.surfaces[5])<=.001:break
         await _capture_orbit("clean",dist)
         await _details("clean")
+        if not wing_panels.is_empty():
+            for state in [["brake",0.,1.],["roll",1.,0.],["both",.5,1.]]:
+                var out:Dictionary={}
+                for _i in 12:
+                    out=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","axes":{"yaw":0.,"pitch":0.,"roll":state[1]},"buttons":[["airbrake",state[2]]],"steps":24})))
+                sample(out,"panels")
+                await shot("panels-"+state[0],Vector3(.02,dist*.34,dist*.42),Vector3(0.,0.,scale_m*.03))
+            for _i in 24:
+                sim.exchange(JSON.stringify({"op":"stand","axes":{"yaw":0.,"pitch":0.,"roll":0.},"buttons":[["airbrake",0.]],"steps":14}))
         await shot("loaded-ventral",Vector3(-.28,-.825,-.63)*dist*.67,Vector3.ZERO)
         if model=="MiG-29A":
             await shot("loaded-main",Vector3(3.5,-3.83,-1.52),Vector3(1.96,-.06,-.22))
@@ -304,6 +325,15 @@ func run()->void:
             req_labels.append("roll spoiler")
             check(not kinds.has("aileron") and raised_spoilers.size()==2*panels.size(),
                 "incomplete spoiler roll travel "+str(raised_spoilers.size()))
+        var followed:={}
+        var wing_rows:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/spoilers.json")).types.get(model,{"panels":[]}).panels
+        for item in wing_panels.values():
+            followed[[item[0],item[1]]]=true
+            # Some panels only open on the ground, which this stand is not.
+            var panel:Dictionary=wing_rows[(int(item[1])-1)/2]
+            check(item[2]>.1 or float(panel.roll)+float(panel.brake)==0.,"wing panel never rose")
+        check(followed.size()==wing_panels.size(),"two wing panels follow the same one")
+        if not wing_panels.is_empty():print(model," wing panels ",wing_panels.size())
         if model=="Su-15TM":
             req_labels.append_array(["landing lamp","inlet cowl","intake ramp","canopy hinge",
                 "dorsal brake","brake cylinder","brake piston","front fan","variable nozzle"])

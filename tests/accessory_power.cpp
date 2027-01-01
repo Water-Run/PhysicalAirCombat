@@ -405,6 +405,9 @@ void tail_engine_and_lines(){
                     demand+=.079*std::abs(wing.aileron.rate)+.124*std::abs(wing.elevator.rate)+
                             .0345*std::abs(wing.rudder.rate)+.127*std::abs(wing.flap.rate)+
                             .046*std::abs(wing.slat.rate);
+                    const auto& bank=frame.spoilers();
+                    for(int p=0;p<bank.count();++p)
+                        demand+=bank.litres_per_rad(p)*std::abs(wing.spoiler[p].rate)/hydraulic_scale(frame.spec());
                     result.loss[i]+=s.hydraulics.leak_l_s[i]*fixed_dt;
                     if(k>=4*hz)result.joules+=s.hydraulics.actuator_w[i]*fixed_dt;
                     near(inventory[i]-s.hydraulics.inventory_l[i],result.loss[i],1.e-8,
