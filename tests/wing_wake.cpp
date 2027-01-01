@@ -186,6 +186,9 @@ void opposing(const std::string& root){
             const double apart=Vec::between(w.at(0).geo(),w.at(1).geo()).length();
             if(apart<closest)closest=apart;
             passed=passed || apart>closest+20.;
+            // Side by side the field of the wing itself is already there. The
+            // air ahead of it is what the last 40 m before the meeting bound.
+            if(!passed && apart<40.)continue;
             const auto& f=w.at(0).flight;
             auto& out=passed?after:before;
             out.nz_low=std::min(out.nz_low,f.nz);out.nz_high=std::max(out.nz_high,f.nz);
