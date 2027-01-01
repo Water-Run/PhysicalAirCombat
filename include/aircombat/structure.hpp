@@ -509,7 +509,6 @@ public:
     // been stretched there beyond yield, as a share of what tears it.
     const HullShell& hull_shell()const{return *shell_;}
     const HullDesign& hull_form()const{return *form_;}
-    double hull_shell_kg()const{return shell_->kg;}
     // Share of the metal left in the weaker end of a bay.
     double hull_left(int bay)const{
         double left=1.;
@@ -798,7 +797,7 @@ private:
     bool project_batches(double inv_h2,int iterations,bool awake);
     bool project_four(double inv_h2,int iterations,bool awake);
     void project_tie(Link& tie,double inv_h2,double h2);
-    void fracture(Link&,int from=__builtin_LINE());
+    void fracture(Link&);
     void connectivity();
     void detach(int part);
     void load(const FlightState&, const ElasticState&, const AirLoads*);

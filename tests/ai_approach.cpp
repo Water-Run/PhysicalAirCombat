@@ -78,11 +78,6 @@ Result fly(Terrain& ground,const std::string& model,const Case& c,double limit,b
     for(double t=0.;t<limit;t+=.25){
         if(int(t*4.)%40==0)w.assign(0,Intent::return_home,60.);
         if(dead>=0)a.commands.run[dead]=false;
-        if(trace && std::getenv("LEGS"))for(int k=0;k<m.physics_hz/4;++k){ // TEMP
-            w.advance(1);
-            bool any=false;for(const auto& x:a.flight.wheels)any|=x.load_n>0.;
-            if(any && a.alive()){std::printf("LEG %7.3f climb %.2f pitch %.2f q %.3f nz %.2f",t+double(k)/m.physics_hz,a.flight.climb_mps,a.flight.pitch_deg,a.flight.q_rad_s,a.flight.nz);for(int i=0;i<a.spec.leg_count;++i)std::printf(" | %.0f kN %.3f m",a.flight.wheels[i].load_n/1e3,a.flight.wheels[i].compression_m);std::puts("");}
-        }else
         w.advance(m.physics_hz/4);
         r.time=t;r.end=int(a.end);
         if(!a.alive())break;

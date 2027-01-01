@@ -1,5 +1,3 @@
-#include <cstdio>
-#include <cstdlib>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
 #include <aircombat/hull.hpp>
@@ -649,8 +647,7 @@ void Structure::join(int a,int b,int part,bool joint) {
     c.transverse=c.compliance*(joint?15.:22.);
     if(joint)++joints_[part];
 }
-void Structure::fracture(Link& bond,int from) {
-    static const bool why=std::getenv("FRAC");if(why && !bond.broken)std::printf("CUT part %d joint %d from line %d plastic %.3f fat %.2f strength %.0f kN give %.2e\n",bond.part,int(bond.joint),from,bond.plastic,bond.fatigue,bond.strength/1e3,bond.compliance);
+void Structure::fracture(Link& bond) {
     if(bond.broken)return;
     // Keep this last set of load paths until the connectivity pass
     // transfers their recoverable strain energy to the separation.
@@ -1340,8 +1337,6 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         n.force-=relief;
         cell.applied_load-=relief;
     }
-    if(std::getenv("ENG")){Vec s{};for(int j=0;j<cell_nodes;++j)s+=nodes_[begin_[MotorL]+j].force;const auto& c=parts_[MotorL]; // TEMP
-        std::printf("ENG mass %.0f w %.0f kN nodes %.0f %.0f %.0f kN center %.2f %.2f %.2f nz %.2f acc %.1f %.1f %.1f angacc %.2f %.2f %.2f applied %.0f %.0f %.0f contact %.0f parent %d gearparent %d\n",c.mass,c.mass*gravity/1e3,s.x/1e3,s.y/1e3,s.z/1e3,c.center.x,c.center.y,c.center.z,f.nz,f.acceleration.x,f.acceleration.y,f.acceleration.z,f.angular_accel.x,f.angular_accel.y,f.angular_accel.z,c.applied_load.x/1e3,c.applied_load.y/1e3,c.applied_load.z/1e3,contact_seen_[MotorL].y/1e3,c.parent,parts_[GearL].parent);}
     // The rigid body has already taken these impulses. The ties hold the
     // part against them, and the nodes carry force and moment as one frame.
     for(int id=0;id<part_count;++id){
@@ -1691,10 +1686,6 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                 c.plastic+=std::hypot(change*compression,shift.length()/std::sqrt(1.4))/c.gauge;
                 if(c.plastic>.001)cell.bent=true;
             }
-            static const bool fracs=std::getenv("FRAC");
-            if(fracs && c.joint && c.part>=Nose && c.part<=MotorR && (resolved>.9 || level>1. || c.plastic>.001))
-                std::printf("FRAC part %d pad %.2f %.2f %.2f level %.2f resolved %.2f axial %.0f kN across %.0f %.0f %.0f cap %.0f plastic %.3f/%.3f modal %.3f ratio %.2f fat %.2f M %.2f\n",c.part,nodes_[c.a].base.x,nodes_[c.a].base.y,nodes_[c.a].base.z,level,resolved,
-                    -axial*inv_h2/1e3,transverse.x*inv_h2/1e3,transverse.y*inv_h2/1e3,transverse.z*inv_h2/1e3,capacity/1e3,c.plastic,c.ductility*thermal,c.cap_strain,cell.bending_ratio,c.fatigue,bending_load_[c.part==RootR||c.part==WingR]);
             if(level>3.62 || c.fatigue>=1. ||
                c.plastic>c.ductility*thermal*(1.-.55*c.fatigue))fracture(c);
         }

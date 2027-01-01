@@ -1,5 +1,3 @@
-#include <cstdio>
-#include <cstdlib>
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Shear, bending and torsion along the fuselage. Everything that touches the
 // aircraft is summed against the inertia it causes, so that both free ends
@@ -57,7 +55,7 @@ int Structure::HullLayout::bay(double z)const{
 // plane). Pressed endwise, they carry the load as columns.
 // A 707 barrel dropped at 6.1 m/s folded by 0.6 m below its floor at a mean of
 // 4 g, its centre section with box and wheel wells was several times as hard
-// (NASA TM-85704 and TP-2589).
+// (three sections dropped at Langley, NASA TM-85679 and TM-89025).
 Compaction Structure::compaction(int id,Vec point,Vec normal)const{
     auto law=compaction(id);
     const bool motor=id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0);
@@ -261,7 +259,6 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
     }
     for(int i=0;i<hull_bays;++i){
         auto& c=hull_contact_[i];
-        if(std::getenv("CUTS") && c.force.squared()>1.)std::printf("BAY %d F %.0f %.0f %.0f kN z %.2f\n",i,c.force.x/fixed_dt/1e3,c.force.y/fixed_dt/1e3,c.force.z/fixed_dt/1e3,h.middle[i]); // TEMP
         bays[i].force+=c.force/fixed_dt;
         bays[i].moment+=c.moment/fixed_dt;
         c={};
@@ -301,7 +298,6 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
             relieve(w,hung[id]);
             const double hold=mount_hold_[id]*std::max(.05,parts_[id].mount*(1.-.79*parts_[id].fire));
             const double asked=w.force.length();
-            if(std::getenv("CUTS") && asked>1e4)std::printf("JOINT %d asked %.0f hold %.0f kN raw %.0f %.0f %.0f h %.5f\n",id,asked/1e3,hold/1e3,joint[id].force.x/1e3,joint[id].force.y/1e3,joint[id].force.z/1e3,fixed_dt); // TEMP
             if(asked<=hold)continue;
             joint[id].force=w.force*(hold/asked);
             joint[id].moment=w.moment*(hold/asked);
@@ -911,7 +907,6 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         }
         tear_[i]=sum/hull_fibres;
         if(tear_[i]>.9999)tear_[i]=1.;
-        if(std::getenv("CUTS"))std::printf("CUT %d asked F %.0f %.0f %.0f M %.0f %.0f %.0f kN r %.2f rate %.2f slip %.2f metal %.4f depth %.2f area %.5f free %.2e give %.2e tear %.2f sag %.0f hog %.0f mass %.0f\n",i,asked.force.x/1e3,asked.force.y/1e3,asked.force.z/1e3,asked.moment.x/1e3,asked.moment.y/1e3,asked.moment.z/1e3,r,hinge.rate,hinge.slip,metal,cut.depth,have.bending.area,hinge.free,hinge.give,tear_[i],have.bending.sag/1e3,have.bending.hog/1e3,ahead[i+1].mass); // TEMP
         if(tear_[i]>=1.)torn.push_back(i);
         if(tear_[i]>.02)p.bent=true;
         if(hinge.rate<=0. && hinge.slip<=0.)hinge.open=false;

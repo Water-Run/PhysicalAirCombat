@@ -3,8 +3,6 @@
 #include <aircombat/hull.hpp>
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <numbers>
 
 namespace aircombat {
@@ -91,8 +89,7 @@ DamageEffects AircraftSlot::failures()const {
 void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,std::vector<HullPatch>& out){
     const auto& form=structure.hull_form();
     constexpr int bays=HullDesign::bays;
-    static const double scale=std::getenv("BOIL")?std::atof(std::getenv("BOIL")):1.;
-    const double boil=98.e3*scale;
+    constexpr double boil=98.e3;
     constexpr double friction=.003,cross_flow=.8,front=1.8;
     constexpr int slices=4;
     struct Cut {
@@ -223,9 +220,7 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
         p.pressure=std::max(0.,l.force)/(2.*std::max(l.wet,.25*c.beam));
         p.area=2.*l.wet*length;
         double push=l.force*shared*length*h;
-        static const bool capped=std::getenv("TRY") && std::atoi(std::getenv("TRY"))&8;
-        if(push*c.entry>0. && capped)push=std::copysign(std::min(std::abs(push),.4*std::abs(c.entry)/body.inverse_mass(c.at,c.out)),push);
-        else if(push*c.entry>0.)push/=1.+std::abs(push)*body.inverse_mass(c.at,c.out)/std::abs(c.entry);
+        if(push*c.entry>0.)push/=1.+std::abs(push)*body.inverse_mass(c.at,c.out)/std::abs(c.entry);
         p.impulse=-c.out*push;
         water.bed_n[i]=push/h;water.bed_m2[i]=p.area;
         p.work=std::max(0.,push*c.entry);
@@ -275,7 +270,6 @@ bool AircraftSlot::sheltered(Vec p)const{
 void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vector<SkinCell>& cells,
                                   double h,bool live) {
     std::array<Wetted,part_count> sum{};
-    std::array<Vec,part_count> tally{};std::array<double,part_count> turn{};
     const Vec initial_cabin=body.point_velocity(spec.eye);
     water.contact=false;
     water.displaced=water.flooded=water.impact=0.;
@@ -366,7 +360,6 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             // latter falls to .88, a plate square to the stream with its
             // wake open. Water reaches the upper face only once that is
             // covered too.
-            static const int mask=std::getenv("TRY")?std::atoi(std::getenv("TRY")):0;
             const double across=std::min(chord.length()*(panel?3.:1.),2.*(panel?piece.half.x:piece.half.z));
             const double slope=std::min(1.,std::abs(down)/std::max(1.e-6,speed)),level_share=1.-slope*slope;
             const double aspect=panel?spec.span_m*spec.span_m/spec.area_m2:2.*piece.half.x/std::max(.1,2.*piece.half.z);
@@ -375,12 +368,12 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             // The sheet of water above a face under way turns with it and can
             // push no harder than its own momentum allows.
             const double sheet=std::max(0.,depth-projected);
-            const double cover=down>=0.?1.:mask&2?0.:mask&16?saturate(depth/projected-1.):
+            const double cover=down>=0.?1.:
                 saturate(2.*sheet*slope/std::max(1.e-6,std::max(.05,across)*lifting));
-            const double face=mask&1?.5*rho*wetted*std::pow(std::max(0.,down),2.)*1.5:.5*rho*wetted*cover*speed*speed*lifting;
+            const double face=.5*rho*wetted*cover*speed*speed*lifting;
             // While it sinks in, a plate gathers the added mass of its lower
             // face, rho pi/8 c for each square metre of a strip of width c.
-            const double gathered=!(mask&4) && fraction<1.?rho*std::numbers::pi*.125*across*area*entering/projected:0.;
+            const double gathered=fraction<1.?rho*std::numbers::pi*.125*across*area*entering/projected:0.;
             const Vec thrust=(normal*std::copysign(face,down)+up*(gathered*entering))*h;
             // Skin friction on both wetted faces and, for a section with its
             // wake open to the air, pi/8 (t/c)^2 of its plan area (Tulin).
@@ -409,7 +402,6 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const Vec impulse=reaction+lift;
             body.apply(arm,impulse);
             const auto local=body.basis.body(impulse);
-            tally[id]+=local;turn[id]+=arm.cross(local).x;
             structure.reaction(id,arm,local);
             if(live)dynamics.impulse(arm,local);
             structure.water_impulse(id,arm,local);
@@ -484,7 +476,6 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const Vec impulse=body.basis.back*(stopped/(1.+stopped*body.inverse_mass(at,body.basis.back)/ahead));
         body.apply(at,impulse);
         const auto local=body.basis.body(impulse);
-        tally[id]+=local;turn[id]+=at.cross(local).x;
         structure.reaction(id,at,local);
         structure.water_impulse(id,at,local);
         if(live)dynamics.impulse(at,local);
@@ -501,7 +492,6 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     for(const auto& s:strips){
         body.apply(s.at,s.impulse);
         const auto local=body.basis.body(s.impulse);
-        tally[s.part]+=local;turn[s.part]+=s.at.cross(local).x;
         structure.reaction(s.part,s.at,local);
         if(live)dynamics.impulse(s.at,local);
         water.contact=true;
@@ -518,8 +508,6 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         patch.work+=transferred;patch.impulse+=local;
         patch.where+=s.at*weight;patch.weight+=weight;patch.area+=s.area;
     }
-    if(getenv("PARTS") && int(water.wet_time/h)%2==0 && water.contact)for(int i=0;i<part_count;++i)if(tally[i].length()>0.)
-        std::printf("    part %2d  up %8.0f kN aft %8.0f kN pitch %9.0f kNm\n",i,tally[i].y/h/1e3,tally[i].z/h/1e3,turn[i]/h/1e3);
     if(!water.contact)return;
     water.wet_time+=h;
     const Vec change=body.point_velocity(spec.eye)-initial_cabin;

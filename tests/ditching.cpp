@@ -97,13 +97,9 @@ Result run(Terrain& atlas,Case c,bool trace=false){
     r.energy=.5*mass*c.speed*c.speed;
     double start=0.,smooth=0.;
     std::array<double,HullDesign::bays> bed{},wet{};
-    // A solid model, as in a towing tank.
-    const bool solid=std::getenv("SOLID");
-    const Structure whole=a.structure;
     for(int k=0;k<int(c.seconds*w.hz);++k){
         const Vec before=a.velocity();
         pilot.fly(a,c,1./w.hz);w.step();
-        if(solid && a.water_contact){std::destroy_at(&a.structure);std::construct_at(&a.structure,whole);}
         const double t=double(k)/w.hz;
         if(!r.down && a.water_contact){r.down=true;start=t;r.touch=a.velocity().length();}
         if(a.end==End::shattered){r.off+=" SHATTERED";break;}
@@ -134,18 +130,6 @@ Result run(Terrain& atlas,Case c,bool trace=false){
         for(int id=0;id<part_count;++id)if(!gone[id] && a.structure.part(id).active && a.structure.part(id).detached){
             gone[id]=true;
             char at[24];std::snprintf(at,sizeof at," %d@%.2f",id,t-start);r.off+=at;
-        }
-        if(trace && getenv("CUTS") && k%3==0 && t-start<std::atof(getenv("CUTS"))){
-            int top=0;double most=0.;
-            for(int i=0;i<Structure::hull_cuts;++i){
-                const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
-                const double x=std::max(std::max(c.moment.x/h.sag,-c.moment.x/h.hog),std::hypot(c.force.x,c.force.y)/h.shear);
-                if(x>most){most=x;top=i;}
-            }
-            const auto& c=a.structure.hull_sections()[top];const auto& h=a.structure.hull_shell().cut[top];
-            std::printf("  t %.3f pitch %.2f nz %.2f q %.3f worst %.2f at %2d z %.1f shear %.0f kN of %.0f M %.0f kNm of %.0f/%.0f tear %.2f links %d |",t-start,a.flight.pitch_deg,a.flight.nz,a.flight.q_rad_s,most,top,h.station,c.force.y/1e3,h.shear/1e3,c.moment.x/1e3,h.sag/1e3,h.hog/1e3,a.structure.hull_tears()[top],a.structure.broken_links());
-            for(int q=0;q<part_count;++q){const auto& p=a.structure.part(q);if(p.active && (p.detached || p.mount<.985))std::printf(" %d:%.2f",q,p.detached?0.:p.mount);}
-            std::printf("\n");
         }
         if(trace && k%(w.hz/5)==0)std::printf("%6.2f s  stick %5.2f v %5.1f climb %6.2f pitch %6.1f roll %6.1f  nz %6.1f  ax %5.2f g  draught %5.2f  carried %.2f  flooded %6.2f m3  keel %.2f nose %.2f tail %.2f  peak %6.0f kPa  health %.3f\n",
             t-start,pilot.stick,speed,a.flight.climb_mps,a.flight.pitch_deg,a.flight.roll_deg,a.flight.nz,smooth,-a.flight.agl_m,a.water.displaced*1024./a.flight.mass_kg,
