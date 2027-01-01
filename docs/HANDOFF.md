@@ -14,7 +14,8 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | Claude 环境线 | 树林 U1222，之后是疏云、云图演变、天气预设 U1250 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp` |
 | Claude 地图线 | 机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，擦撞 U1264，三叉戟结构 U1265，残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/structure.cpp`、`src/breakup.cpp`、`src/contact.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段 |
-| Codex 渲染 | 本轮收尾。远景与机场 U1260、镜头加载 U1261、排气 U1257 和碰撞耗时的[复验记录与余项](render-and-impact.md) | 文件已释放 |
+| Codex 性能 | U1164、U1195、U1202，连带 U958、U959、U963、U980。先做画面、主线程、线程调度和多机长帧，从[已有测量与余项](render-and-impact.md)接着做 | `native/` 里的加载、流式与界面刷新，`src/frame_jobs.cpp`、`src/world.cpp` 的调度段，`tools/clock_sweep.py`、`tests/frame_budget.gd`。重碰的结构求解在 `src/structure.cpp`、`src/material.cpp`，等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
+| Codex 渲染 | 远景与机场 U1260、镜头加载 U1261、排气 U1257 的首轮已合入，余项暂无人做 | 文件已释放 |
 | Codex Wiki | 救生页 U1237，试听标签 U1258，挂载演示 U1259 的页面部分 | `native/wiki*.gd`、`native/handbook*.gd`、`native/equipment_*.gd`、`native/store_manual.gd` |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
