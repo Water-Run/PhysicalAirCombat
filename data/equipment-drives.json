@@ -1,0 +1,54 @@
+{
+  "about": "发动机按 data/fleet.json 中的顺序从 0 编号。列表顺序为设备编号，支路从 0 编号。轴驱动和引气涡轮均按实际动力源的可用性供电。无单独记录的机型按装机表中的发电机支承轴拟合。",
+  "aircraft": {
+    "MiG-29A": {
+      "type": "common_gearbox",
+      "generators": [[0,1],[0,1]],
+      "buses": [0,1],
+      "dc_ampere": [400,0],
+      "battery_ah": [11,11],
+      "silver_zinc": true,
+      "source": "GAF T.O. 1F-MIG29-1, accessory gearbox and electrical power. DC 400 A and AC 30 kVA. Two 27.6 V silver-zinc batteries, no in-flight recharge. Ah per cell assembly is a fit."
+    },
+    "B737-800": {
+      "type": "shaft",
+      "generators": [[0],[1]],
+      "buses": [0,1],
+      "battery_ah": [48,48],
+      "standby": true,
+      "source": "737 NG Electrical, dual-battery fit. Auxiliary battery under E3, forward of main. ATA 29 reservoirs on forward main wheel-well bulkhead."
+    },
+    "B-52H": {
+      "type": "shaft",
+      "generators": [[6],[2],[1],[5]],
+      "buses": [0,0,1,1],
+      "rating_kva": 120,
+      "battery_ah": [22,22],
+      "source": "MIT B-52 case study 6.3.4 and Redefining Airmanship. One generator per pod, engine numbers 1, 3, 5 and 7 counted from port."
+    },
+    "Lightning-F6": {
+      "type": "air_turbine",
+      "generators": [[0,1],[0,1]],
+      "buses": [0,1],
+      "battery_ah": [25],
+      "dc_ampere": [160.714286,0],
+      "source": "BAC Aircraft Service School, Lightning Mk 3/5/6, section 6. DC generator and AC alternator share an air-turbine-driven gearbox."
+    },
+    "Mirage-2000-5": {
+      "type": "shaft",
+      "generators": [[0],[0]],
+      "buses": [0,1],
+      "rating_kva": 20,
+      "source": "Dassault Mirage 2000 single-seat family, electrical generation chapter. Two alternators driven by the M53. Bay positions fitted."
+    },
+    "A340-313": {
+      "type": "shaft",
+      "generators": [[0],[1],[2],[3]],
+      "buses": [0,1,0,1],
+      "rating_kva": 75,
+      "battery_ah": [37,37,37],
+      "apu_battery": 3,
+      "source": "Airbus A340-200/-300 systems briefing. Four CFM56-driven generators. AC systems aggregated into two modelled feeds."
+    }
+  }
+}

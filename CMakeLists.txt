@@ -44,7 +44,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/terrain.cpp src/flex.cpp
     src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp
     src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/participants.cpp src/bench.cpp)
   if(MSVC)

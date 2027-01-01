@@ -48,16 +48,184 @@ TankAperture wet_wall(Vec center,Vec half,int tank,const Structure::Opening& cut
     return result;
 }
 
+// Signed area swept out from a circular tear's centre to a triangle edge.
+// Split the edge at the circle. The inner pieces contribute triangles and
+// the outer pieces contribute sectors. Shared edges cancel on a flat wall.
+double clipped_edge(Vec a,Vec b,Vec normal,double r2){
+    const Vec d=b-a;
+    const double aa=d.squared(),ab=a.dot(d);
+    if(aa<1.e-20)return 0.;
+    double cuts[4]{0.};
+    int count=1;
+    const double discr=ab*ab-aa*(a.squared()-r2);
+    if(discr>0.){
+        const double root=std::sqrt(discr);
+        for(double t:{(-ab-root)/aa,(-ab+root)/aa})if(t>0. && t<1.)cuts[count++]=t;
+    }
+    cuts[count++]=1.;
+    double sum=0.;
+    for(int i=1;i<count;++i){
+        const Vec p=a+d*cuts[i-1],q=a+d*cuts[i];
+        const double twice=normal.dot(p.cross(q));
+        sum+=(p+q).squared()<=4.*r2?twice:r2*std::atan2(twice,p.dot(q));
+    }
+    return .5*sum;
+}
+
+TankAperture chamber_wall(const FuelCell& cell,const Structure::Opening& cut){
+    if(!cell.face_count)return wet_wall(cell.center,cell.half,2,cut,cell.walls);
+    TankAperture port{2,{},0.};
+    const auto d=cut.center-cell.center;
+    const double r=cut.radius;
+    if(std::abs(d.x)>cell.half.x+r || std::abs(d.y)>cell.half.y+r || std::abs(d.z)>cell.half.z+r)return port;
+    const auto points=cell.vertices();
+    Vec weighted{};
+    for(const auto f:cell.faces()){
+        const Vec a=points[f.a].xyz()-cut.center,b=points[f.b].xyz()-cut.center,c=points[f.c].xyz()-cut.center;
+        const auto apart=[r](double x,double y,double z){return (x>r && y>r && z>r) || (x<-r && y<-r && z<-r);};
+        if(apart(a.x,b.x,c.x)||apart(a.y,b.y,c.y)||apart(a.z,b.z,c.z))continue;
+        const Vec cross=(b-a).cross(c-a);
+        const double length=cross.length();
+        if(length<1.e-12)continue;
+        const Vec n=cross/length;
+        const double height=n.dot(a),radius2=r*r-height*height;
+        if(radius2<=0.)continue;
+        const Vec foot=n*height;
+        const double area=clipped_edge(a-foot,b-foot,n,radius2)+clipped_edge(b-foot,c-foot,n,radius2)
+                         +clipped_edge(c-foot,a-foot,n,radius2);
+        if(area<1.e-10)continue;
+        // Clip the head sample to the facet as well. A hole near a bend
+        // can intersect both surfaces without reaching either centroid.
+        Vec sample=foot;
+        double distance=1.e30;
+        const auto edge=[&](Vec u,Vec v){
+            const auto e=v-u;
+            if(e.cross(foot-u).dot(n)>=0.)return;
+            const Vec q=u+e*saturate(e.dot(foot-u)/e.squared());
+            if(q.squared()<distance){distance=q.squared();sample=q;}
+        };
+        edge(a,b);edge(b,c);edge(c,a);
+        port.area_m2+=area;
+        weighted+=sample*area;
+    }
+    if(port.area_m2>0.)port.offset=d+weighted/port.area_m2;
+    port.area_m2=std::min(port.area_m2,std::numbers::pi*r*r);
+    return port;
+}
+
 constexpr Installation catalog[]={
 #include "aircraft/installations.inc"
 };
 #include "aircraft/tanks.inc"
+#include "aircraft/fuel_walls.inc"
 }
+std::span<const FuelVertex> FuelCell::vertices()const{
+    return {wet_points+first_vertex,std::size_t(vertex_count)};
+}
+std::span<const FuelTriangle> FuelCell::faces()const{
+    return {wet_faces+first_face,std::size_t(face_count)};
+}
+bool FuelCell::contains(Vec p)const{
+    const auto d=p-center;
+    if(std::abs(d.x)>half.x+1.e-7 || std::abs(d.y)>half.y+1.e-7 || std::abs(d.z)>half.z+1.e-7)return false;
+    if(!face_count)return true;
+    const auto points=vertices();
+    // Off-axis ray avoids coincident edges on the flat end ribs.
+    constexpr Vec ray{1.,.473231,.217539};
+    bool odd=false;
+    for(const auto f:faces()){
+        const Vec a=points[f.a].xyz(),ab=points[f.b].xyz()-a,ac=points[f.c].xyz()-a;
+        const auto cross=ray.cross(ac);
+        const double det=ab.dot(cross);
+        if(std::abs(det)<1.e-15)continue;
+        const Vec q=p-a;
+        const double u=q.dot(cross)/det;
+        if(u<0. || u>1.)continue;
+        const Vec perp=q.cross(ab);
+        const double v=ray.dot(perp)/det;
+        if(v<0. || u+v>1.)continue;
+        const double t=ac.dot(perp)/det;
+        if(std::abs(t)<1.e-7)return true;
+        if(t>0.)odd=!odd;
+    }
+    return odd;
+}
+double FuelCell::volume_inside(Vec at,Vec size) const{
+    const auto d=at-center;
+    const auto width=[](double delta,double a,double b){
+        return std::max(0.,std::min(a+b-std::abs(delta),2.*std::min(a,b)));
+    };
+    const double broad=width(d.x,half.x,size.x)*width(d.y,half.y,size.y)*width(d.z,half.z,size.z);
+    if(broad<=0. || !face_count)return broad;
+    if(std::abs(d.x)+half.x<=size.x && std::abs(d.y)+half.y<=size.y &&
+       std::abs(d.z)+half.z<=size.z)return volume_m3;
+    // The vertical flux of clamp(y-bottom,0,height) equals the volume
+    // inside the material tile. Clip x/z first, then integrate the two
+    // positive ramps. This retains holes and re-entrant walls exactly.
+    struct Patch {
+        std::array<Vec,10> points;
+        int n;
+        Patch clip(double Vec::*axis,double bound,int sign) const {
+            Patch out{{},0};
+            for(int i=0;i<n;++i){
+                const auto a=points[i?i-1:n-1],b=points[i];
+                const double da=(a.*axis-bound)*sign,db=(b.*axis-bound)*sign;
+                if((da<0. && db>0.) || (da>0. && db<0.))
+                    out.points[out.n++]=a+(b-a)*(da/(da-db));
+                if(db>=0.)out.points[out.n++]=b;
+            }
+            return out;
+        }
+        double ramp(double y) const {
+            const auto wet=clip(&Vec::y,y,1);
+            double result=0.;
+            for(int i=2;i<wet.n;++i){
+                const auto a=wet.points[0],b=wet.points[i-1],c=wet.points[i];
+                result+=(b-a).cross(c-a).y*(a.y+b.y+c.y-3.*y);
+            }
+            return result/6.;
+        }
+    };
+    const auto v=vertices();
+    double result=0.;
+    for(const auto face:faces()){
+        const auto a=v[face.a].xyz()-at,b=v[face.b].xyz()-at,c=v[face.c].xyz()-at;
+        if(std::max({a.y,b.y,c.y})<=-size.y ||
+           std::min({a.x,b.x,c.x})>=size.x || std::max({a.x,b.x,c.x})<=-size.x ||
+           std::min({a.z,b.z,c.z})>=size.z || std::max({a.z,b.z,c.z})<=-size.z)continue;
+        const auto tile=Patch{{a,b,c},3}.clip(&Vec::x,-size.x,1).clip(&Vec::x,size.x,-1)
+                                         .clip(&Vec::z,-size.z,1).clip(&Vec::z,size.z,-1);
+        result+=tile.ramp(-size.y)-tile.ramp(size.y);
+    }
+    return std::clamp(result,0.,std::min(broad,volume_m3));
+}
+
 std::span<const FuelCell> FuelTanks::cells() const {
     return {aircombat::cells+first,std::size_t(count)};
 }
 std::span<const FuelBay> FuelTanks::bays() const {
     return {aircombat::bays+first_bay,std::size_t(bay_count)};
+}
+std::span<const WetPanel> FuelTanks::panels() const {
+    return {wet_panels+first_panel,std::size_t(panel_count)};
+}
+bool WetPanel::vertical_cut(double span,double z,double& bottom,double& top)const{
+    // Lies entirely within a single local wing section. Intersect the
+    // de-cambered drawing at the pierced station rather than extending
+    // the section's maximum height to both spars.
+    const auto v=wall.vertices();
+    bottom=1.e9;top=-1.e9;
+    for(const auto f:wall.faces()){
+        const auto a=v[f.a].xyz(),b=v[f.b].xyz()-a,c=v[f.c].xyz()-a;
+        const double area=b.x*c.z-b.z*c.x;
+        if(std::abs(area)<1.e-15)continue;
+        const double u=((span-a.x)*c.z-(z-a.z)*c.x)/area;
+        const double w=((z-a.z)*b.x-(span-a.x)*b.z)/area;
+        if(u< -1.e-7 || w< -1.e-7 || u+w>1.+1.e-7)continue;
+        const double y=a.y+u*b.y+w*c.y;
+        top=std::max(top,y);bottom=std::min(bottom,y);
+    }
+    return top>bottom;
 }
 std::array<double,3> FuelTanks::fill(double fraction) const {
     fraction=saturate(fraction);
@@ -227,17 +395,43 @@ void Structure::damage_equipment(int id,Vec hit,double radius,double work){
     for(auto& item:equipment_)if(item.fit->carrier==id){
         const auto& fit=*item.fit;
         const auto h=fit.half;
-        const double mass=std::max(.8,std::min(part.mass*.22,8.*h.x*h.y*h.z*485.));
+        const double mass=fit.mass_kg>0.?fit.mass_kg:std::max(.8,std::min(part.mass*.22,8.*h.x*h.y*h.z*485.));
         const double ductile=fit.key.starts_with("tank")?.24:fit.key.starts_with("hydraulic")?.63:.45;
-        item.health=saturate(item.health-.28*work*weight(fit)/
-            (denominator*mass*matter.specific_work()*ductile));
+        double budget=.28*work*weight(fit)/denominator;
+        if(fit.bolt_m>0.){
+            // Shearing a fastener consumes a share of the case's contact
+            // work. A near miss to one support cannot break the other three.
+            const double r=.5*fit.bolt_m;
+            const double area=std::numbers::pi*r*r;
+            const double capacity=area*220.e6*(.24*fit.bolt_m);
+            const double per_pin=budget*std::min(.25,r*r/std::max(1.e-14,radius*radius));
+            for(int i=0;i<4;++i){
+                const double distance=(material_point(id,fit.feet[i])-hit).length();
+                const double cover=saturate((radius+r-distance)/(2.*r));
+                const double lost=std::min(item.fasteners[i],cover*per_pin/capacity);
+                item.fasteners[i]-=lost;
+                budget-=lost*capacity;
+            }
+        }
+        item.health=saturate(item.health-std::max(0.,budget)/(mass*matter.specific_work()*ductile));
+        if(item.attachment()<=0.)item.health=0.;
     }
 }
 void Structure::age_equipment(const FlightState&) {
     for(auto& item:equipment_){
         const auto& mount=parts_[item.fit->carrier];
-        if(mount.detached){item.health=0.;continue;}
+        if(mount.detached){item.health=0.;item.fasteners.fill(0.);continue;}
         if(item.health<=0.)continue;
+        if(item.fit->bolt_m>0.){
+            const double d=item.fit->bolt_m;
+            const double resistance=std::numbers::pi*d*d*item.attachment()*220.e6;
+            const double demand=item.fit->mass_kg*gravity*mount.load_factor;
+            if(demand>resistance){
+                item.fasteners.fill(0.);
+                item.health=0.;
+                continue;
+            }
+        }
         const double stress=std::min(4.,mount.stress);
         const double over=std::max(0.,mount.load_factor-1.);
         item.health=saturate(item.health-fixed_dt*(.064*mount.fire*mount.fire+
@@ -255,14 +449,16 @@ void Structure::route_body_tank(){
     const auto& tanks=fuel_tanks(spec_);
     for(const auto& bay:tanks.bays())if(bay.tank==2)for(int side=0;side<2;++side)
         if(!parts_[RootL+side].detached)route_wet_box(side,bay);
-    for(const auto& cell:tanks.cells()){
+    const auto cells=tanks.cells();
+    for(const auto& cell:cells){
         if(parts_[cell.carrier].detached)continue;
         for(const auto& cut:openings_[cell.carrier]){
-            auto port=wet_wall(cell.center,cell.half,2,cut,cell.walls);
+            auto port=chamber_wall(cell,cut);
             if(port.area_m2<=0.)continue;
             port.bay_center=cell.center;
             port.bay_half=cell.half;
             port.connected=true;
+            if(cell.face_count)port.chamber=int(&cell-cells.data());
             effects_.apertures.push_back(port);
         }
     }
@@ -284,13 +480,17 @@ void Structure::route_equipment(){
         const auto& fit=*unit.fit;
         const double h=terminal_||parts_[fit.carrier].detached?0.:unit.health;
         const auto name=fit.key;
-        if(name=="radar")effects_.radar_health=h;
+        if(fit.chamber>=0 && std::size_t(fit.chamber)<effects_.transfer_health.size())
+            effects_.transfer_health[fit.chamber]=h;
+        else if(name=="radar")effects_.radar_health=h;
         else if(name=="irst")effects_.infrared_health=h;
-        else if(name=="battery")effects_.battery_health=h;
+        else if(name=="battery")effects_.battery_path[0]=h;
+        else if(name=="battery2" || name=="battery3")effects_.battery_path[name.back()-'1']=h;
         else if(name=="power")effects_.distribution=h;
         else if(name.starts_with("hydraulic"))effects_.hydro_health[name.back()-'1']*=h;
         else if(name.starts_with("generator")){
-            for(int i=0;i<spec_.engine_count;++i)if(engine_part(i)==fit.carrier)
+            if(fit.drives)effects_.generator_health[name.back()-'1']=h;
+            else for(int i=0;i<spec_.engine_count;++i)if(engine_part(i)==fit.carrier)
                 effects_.generator_health[i]=h;
         }
         else if(name.starts_with("tank")){
@@ -306,7 +506,25 @@ void Structure::route_equipment(){
             }
             if(parts_[fit.carrier].detached)continue;
             const auto old=effects_.apertures.size();
-            for(const auto& bay:fuel_tanks(spec_).bays())if(bay.tank==0)route_wet_box(tank,bay);
+            const auto& layout=fuel_tanks(spec_);
+            for(const auto& bay:layout.bays())if(bay.tank==0)route_wet_box(tank,bay);
+            for(const auto& panel:layout.panels()){
+                if(panel.style==WetPanel::flap){
+                    route_wet_box(tank,{0,panel.inner,panel.outer,panel.front,panel.back,0.},&panel);
+                }else if(panel.style==WetPanel::fixed && !parts_[WingL+tank].detached){
+                    for(auto cut:openings_[WingL+tank]){
+                        if(!tank)cut.center.x=-cut.center.x;
+                        auto port=chamber_wall(panel.wall,cut);
+                        if(port.area_m2<=0.)continue;
+                        if(!tank)port.offset.x=-port.offset.x;
+                        port.bay_center=panel.center(tank);
+                        port.bay_half=panel.wall.half;
+                        port.panel=int(&panel-layout.panels().data());
+                        port.side=port.tank=tank;
+                        effects_.apertures.push_back(port);
+                    }
+                }
+            }
             if(effects_.apertures.size()>old)continue;
             for(const auto& cut:openings_[fit.carrier]){
                 auto port=wet_wall(fit.center,fit.half,tank,cut);

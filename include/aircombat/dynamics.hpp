@@ -2,6 +2,7 @@
 #pragma once
 #include <aircombat/math.hpp>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -197,26 +198,65 @@ const Airframe& airframe(std::string_view id);
 double control_gain(std::string_view id);
 std::vector<std::string_view> airframe_ids();
 
+enum class BatteryService { main, standby, apu, silver_zinc };
+
 struct Installation {
     std::string_view model,key;
     int carrier;
     Vec center,half;
+    // Mass is already present in the supporting part. Never add it to
+    // JSBSim a second time. Feet and reaction loads use airframe axes.
+    double mass_kg=0.,bolt_m=0.;
+    std::array<Vec,4> feet{};
+    unsigned drives=0; // contributing engine indices, not generator indices
+    int bus=-1;
+    double dc_ampere=0.,capacity_ah=0.;
+    BatteryService service=BatteryService::main;
+    int chamber=-1;
 };
 const Installation* installation(std::string_view model,std::string_view key);
 
 // Internal tanks 0 left wing, 1 right wing, 2 body. The flight model, the
 // feed system, the drain walls and the wing bending all read this table. It
 // is generated from data/fuel-tanks.json by tools/fuel_tanks.py.
+struct FuelVertex {
+    std::int32_t x,y,z; // tenths of a millimetre in airframe coordinates
+    Vec xyz() const {return {x*.0001,y*.0001,z*.0001};}
+};
+struct FuelTriangle {std::uint16_t a,b,c;};
 struct FuelCell {
     enum Wall : unsigned {left=1,right=2,below=4,above=8,front=16,back=32};
     int carrier;
-    Vec center,half;
-    unsigned walls; // the other faces open into the next cell
+    Vec center,half; // volume centroid and conservative bounds
+    unsigned walls; // parameter-only boxes use a six-face mask
+    double volume_m3=0.;
+    int first_vertex=0,vertex_count=0,first_face=0,face_count=0;
+    std::string_view name{};
+    unsigned outlets=0; // destination cell bits, zero for engine feed cells
+    double valve_m3=0.; // receiver level valve, displaced liquid since filling
+    Vec screen{}; // pickup above the local sump in body axes
+    double inlet_radius_m=0.;
+    double volume() const {return face_count?volume_m3:8.*half.x*half.y*half.z;}
+    std::span<const FuelVertex> vertices() const;
+    std::span<const FuelTriangle> faces() const;
+    bool contains(Vec p) const;
+    double volume_inside(Vec box_center,Vec half_size) const;
 };
 // Integral tank between two spars, in rib coordinates. The left wing mirrors it.
 struct FuelBay {
     int tank;           // 0 for the tank of each wing, 2 for a part of the body tank
     double inner,outer,front,back,depth;
+};
+struct WetPanel {
+    int bay,circuit;
+    double inner,outer,front,back;
+    enum Style {rib,fixed,flap} style;
+    FuelCell wall; // starboard drawing, mirrored in x for the left side
+    Vec center(int side)const{
+        return {side?wall.center.x:-wall.center.x,wall.center.y,wall.center.z};
+    }
+    double level(int side,Vec down,double fraction) const;
+    bool vertical_cut(double span,double z,double& bottom,double& top) const;
 };
 struct FuelTanks {
     struct Tank {
@@ -225,13 +265,16 @@ struct FuelTanks {
         Vec half;       // box with the same inertia as the full tank
         int order;      // 1 feeds first, equal numbers feed together
         Vec pump,bay;   // centre and half size of the bay around the pickup
+        double volume_m3=0.;
     };
     std::string_view model;
     std::array<Tank,3> tank;
     int first,count;    // body cells
     int first_bay,bay_count;
+    int first_panel=0,panel_count=0;
     std::span<const FuelCell> cells() const;
     std::span<const FuelBay> bays() const;
+    std::span<const WetPanel> panels() const;
     // Filled fraction of each tank for a part load of the whole aircraft.
     // The tanks that feed last are filled first.
     std::array<double,3> fill(double fraction) const;
@@ -303,6 +346,7 @@ struct Actuators {
     std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
+    Vec fuel_shift{}; // displacement of the central circuit's fuel centroid (m)
     // One leg carries load while it is attached, its downlock is engaged and it
     // is fully down. Position runs from 0 stowed to 1 down. At -1 the leg moves
     // with `gear`, which otherwise only sets the drag shared by all legs.

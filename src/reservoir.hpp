@@ -6,6 +6,35 @@
 #include <span>
 
 namespace aircombat {
+// The ballast held by each structural tile is geometric and independent
+// of the current load. Reuse only on the same unchanging reference grid.
+// Never use an enclosing box to decide if a tile in a dry duct is wet.
+inline double retained_cell_volume(const FuelCell& c,const PartState& shell,int i){
+    struct Map {
+        int first;
+        Vec origin,extent;
+        std::array<double,MaterialGrid::size> volumes{};
+    };
+    const auto half=MaterialGrid::point(shell,6.5,2.5,2.5)-shell.center;
+    const auto measure=[&](int tile){
+        const auto at=MaterialGrid::point(shell,tile/16+.5,tile/4%4+.5,tile%4+.5);
+        return c.volume_inside(at,half);
+    };
+    if(!c.face_count)return measure(i);
+    static thread_local std::vector<Map> maps;
+    auto found=std::ranges::find(maps,c.first_vertex,&Map::first);
+    if(found==maps.end()){
+        maps.push_back({c.first_vertex,{},{}});
+        found=maps.end()-1;
+    }
+    if((found->origin-shell.center).squared()>0. || (found->extent-shell.half).squared()>0.){
+        found->origin=shell.center;
+        found->extent=shell.half;
+        for(int j=0;j<MaterialGrid::size;++j)found->volumes[j]=measure(j);
+    }
+    return found->volumes[i];
+}
+
 // Share of the body tank that still has material of the airframe around it.
 // Each block of the shell keeps the liquid within its own bounds. When it
 // goes, that liquid goes too, whatever the blocks beside it do. A block that
@@ -13,18 +42,15 @@ namespace aircombat {
 inline double held_share(const Structure& frame,std::span<const FuelCell> tank){
     double all=0.,held=0.;
     for(const auto& c:tank){
-        const double volume=c.half.x*c.half.y*c.half.z;
+        const double volume=c.volume();
         all+=volume;
         const auto& shell=frame.part(c.carrier);
         if(shell.detached)continue;
         const auto& grid=frame.volume(c.carrier);
         if(!grid.lost){held+=volume;continue;}
-        const auto half=MaterialGrid::point(shell,6.5,2.5,2.5)-shell.center;
-        const auto shared=[](double gap,double a,double b){return std::clamp(a+b-std::abs(gap),0.,2.*std::min(a,b));};
         double within=0.,backed=0.;
         for(int i=0;i<MaterialGrid::size;++i){
-            const auto d=MaterialGrid::point(shell,i/16+.5,i/4%4+.5,i%4+.5)-c.center;
-            const double part=shared(d.x,c.half.x,half.x)*shared(d.y,c.half.y,half.y)*shared(d.z,c.half.z,half.z);
+            const double part=retained_cell_volume(c,shell,i);
             within+=part;
             if(grid.strain[i]<1.f)backed+=part;
         }
@@ -68,25 +94,21 @@ inline std::optional<Vec> empty_unbacked_tank(Motion& body,const PartState& shel
     const double dry=body.mass-liquid;
     if(!grid.lost || grid.lost>=MaterialGrid::size || liquid<=0. || dry<=0. ||
        std::abs(dry-shell.mass)>1.e-6*body.mass)return {};
-    const auto half=MaterialGrid::point(shell,6.5,2.5,2.5)-shell.center;
-    const auto point=[&](int i){return MaterialGrid::point(shell,i/16+.5,i/4%4+.5,i%4+.5);};
-    const auto covers=[&](Vec p){
+    const auto covers=[&](int tile){
         return std::ranges::any_of(tank,[&](const FuelCell& c){
-            const auto d=p-c.center,h=c.half+half;
-            return c.carrier==Keel && std::abs(d.x)<h.x && std::abs(d.y)<h.y && std::abs(d.z)<h.z;
+            return c.carrier==Keel && retained_cell_volume(c,shell,tile)>1.e-10;
         });
     };
     bool pierced=false;
     int count=0;
     for(int i=0;i<MaterialGrid::size;++i){
-        const auto p=point(i);
-        if(grid.strain[i]>=1.f){pierced|=covers(p);continue;}
-        if(covers(p))return {};
+        if(grid.strain[i]>=1.f){pierced|=covers(i);continue;}
+        if(covers(i))return {};
         ++count;
     }
     if(!pierced || !count)return {};
     for(const auto& piece:pieces)if(piece.owner==owner && piece.part==Keel){
-        for(const auto& cell:piece.cluster)if(cell.tile>=0 && covers(point(cell.tile)))return {};
+        for(const auto& cell:piece.cluster)if(cell.tile>=0 && cell.tile<MaterialGrid::size && covers(cell.tile))return {};
     }
     return free_shell(body,shell,grid,liquid_at,liquid);
 }

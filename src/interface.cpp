@@ -642,6 +642,12 @@ json instruments(const AircraftSlot& a) {
     const auto& layout=fuel_tanks(a.spec);
     const auto& electric=s.electrical;
     const auto& fluid=s.hydraulics;
+    auto packs=json::array();
+    for(const auto& b:s.batteries){
+        if(b.capacity_ah<=0.)break;
+        packs.push_back({{"ratedAh",b.capacity_ah},{"charge",b.charge},{"batteryA",b.current_a},
+                         {"storedJ",b.stored_j},{"cellHeatW",b.heat_w}});
+    }
     for(int i=0;i<3;i++){
         const auto& tank=s.tanks[i];
         const double capacity=layout.tank[i].share*a.spec.fuel_capacity_kg;
@@ -654,9 +660,54 @@ json instruments(const AircraftSlot& a) {
         // Same free surface and baffle convention as wall discharge. A
         // root bay on the centre circuit still has its own wing baffles.
         const double g=tank.apparent.length();
-        if(i==2 && !layout.cells().empty() && g>1.e-5 && fill>0. && fill<1.){
-            const auto down=tank.apparent/g;
-            fuel_cells.back()["bodySurface"]={down.x,down.y,down.z,-body_fuel_level(layout.cells(),down,fill)};
+        if(i==2 && !layout.cells().empty()){
+            auto& reading=fuel_cells.back();
+            const bool level=g>1.e-5 && fill>0. && fill<1.;
+            const auto down=g>1.e-5?tank.apparent/g:Vec{};
+            if(layout.cells().front().face_count){
+                // The FDM has already debited this step's burns and leaks.
+                // Reconcile a copy. Rendering must never advance a pump.
+                auto sample=tank;
+                sample.inventory(layout,capacity,f.tanks_kg[i]);
+                auto& chambers=reading["chambers"]=json::array();
+                for(const auto& cell:layout.cells()){
+                    const auto& c=sample.charges[chambers.size()];
+                    const double fraction=c.wet_fraction();
+                    json item={{"id",cell.name},{"part",cell.carrier},{"litres",rounded(cell.volume()*1000.,10.)},
+                               {"kg",rounded(c.kg,1000.)},{"capacityKg",rounded(c.capacity_kg,1000.)},
+                               {"pickup",rounded(c.immersion,1.e4)},{"outlets",cell.outlets},
+                               {"fill",rounded(fraction,1.e6)},{"transferKgS",rounded(c.transfer_kg_s,1.e5)}};
+                    if(g>1.e-5 && fraction>0. && fraction<1.)
+                        item["surface"]={down.x,down.y,down.z,-body_fuel_level({&cell,1},down,fraction)};
+                    chambers.push_back(std::move(item));
+                }
+                if(sample.charges.size()>layout.cells().size()){
+                    const auto& roots=sample.charges.back();
+                    reading["rootKg"]=rounded(roots.kg,1000.);
+                    reading["rootFill"]=rounded(roots.wet_fraction(),1.e6);
+                }
+                reading["shift"]=vector(s.controls.fuel_shift);
+            }else if(level){
+                reading["bodySurface"]={down.x,down.y,down.z,-body_fuel_level(layout.cells(),down,fill)};
+            }
+        }
+        auto& reading=fuel_cells.back();
+        const double volume=layout.tank[i].volume_m3;
+        if(!layout.panels().empty() && volume>0. && (i!=2 || reading.contains("rootFill"))){
+            const double fraction=i==2?reading.at("rootFill").get<double>():
+                saturate(f.tanks_kg[i]/(fuel_density_kg_m3*volume));
+            reading["panelFill"]=rounded(fraction,1.e6);
+            if(g>1.e-5 && fraction>0. && fraction<1.){
+                // One acceleration vector for the circuit. Only a signed
+                // intercept is needed per rib, including both centre roots.
+                const auto down=tank.apparent/g;
+                reading["panelDown"]=vector(down);
+                auto& planes=reading["panelLevels"]=json::array();
+                for(const auto& panel:layout.panels())if(panel.circuit==(i==2?2:0)){
+                    for(int side=0;side<2;++side)if(side==i || i==2)
+                        planes.push_back(rounded(-panel.level(side,down,fraction),1.e6));
+                }
+            }
         }
     }
     json state={
@@ -671,6 +722,7 @@ json instruments(const AircraftSlot& a) {
         {"approach",a.task.waypoint_index<0},
         {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},{"supplySamples",s.supply_samples},
         {"electrical",{{"charge",s.charge},{"sourceV",electric.source_v},{"batteryA",electric.battery_a},
+            {"packs",std::move(packs)},{"sourceA",s.generator_current},{"drive",s.generator_drive},
             {"faultA",electric.fault_a},{"storedJ",electric.stored_j},{"generatorW",electric.generator_w},
             {"loadW",electric.load_w},{"cellHeatW",electric.cell_heat_w},
             {"feederHeatW",electric.feeder_heat_w},{"faultHeatW",electric.fault_heat_w}}},
@@ -804,6 +856,12 @@ public:
             out+=':';
             RowWriter field(out);
             field.put("health",health);
+            field.put("mount",rounded(unit.attachment()));
+            field.put("massKg",unit.fit->mass_kg);
+            field.put("boltMm",unit.fit->bolt_m*1000.);
+            field.put("dcAmps",unit.fit->dc_ampere);
+            field.put("driveMask",int(unit.fit->drives));
+            field.put("bus",unit.fit->bus);
             field.put("center",unit.fit->center);
             field.put("half",unit.fit->half);
         });
@@ -821,6 +879,12 @@ struct RowObject {
         emit([&](const auto& unit,double health){
             auto& field=children[unit.fit->key];
             field["health"]=health;
+            field["mount"]=rounded(unit.attachment());
+            field["massKg"]=unit.fit->mass_kg;
+            field["boltMm"]=unit.fit->bolt_m*1000.;
+            field["dcAmps"]=unit.fit->dc_ampere;
+            field["driveMask"]=unit.fit->drives;
+            field["bus"]=unit.fit->bus;
             field["center"]=vector(unit.fit->center);
             field["half"]=vector(unit.fit->half);
         });

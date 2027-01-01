@@ -33,9 +33,9 @@
     <izz unit="SLUG*FT2">30373947.22</izz>
     <emptywt unit="LBS">285002.5894</emptywt>
     <location name="CG" unit="IN">
-      <x>-44.81653543</x>
+      <x>-56.98976378</x>
       <y>0</y>
-      <z>3.862992126</z>
+      <z>1.025984252</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
@@ -127,7 +127,7 @@
       <location unit="IN">
         <x>81.38188976</x>
         <y>-237.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -145,7 +145,7 @@
       <location unit="IN">
         <x>81.38188976</x>
         <y>-182.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -163,7 +163,7 @@
       <location unit="IN">
         <x>159.3740157</x>
         <y>-237.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -181,7 +181,7 @@
       <location unit="IN">
         <x>159.3740157</x>
         <y>-182.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -199,7 +199,7 @@
       <location unit="IN">
         <x>81.38188976</x>
         <y>182.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -217,7 +217,7 @@
       <location unit="IN">
         <x>81.38188976</x>
         <y>237.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -235,7 +235,7 @@
       <location unit="IN">
         <x>159.3740157</x>
         <y>182.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -253,7 +253,7 @@
       <location unit="IN">
         <x>159.3740157</x>
         <y>237.8149606</y>
-        <z>-197.2047244</z>
+        <z>-197.1653543</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -271,7 +271,7 @@
       <location unit="IN">
         <x>159.6299213</x>
         <y>-18.99606299</y>
-        <z>-186.8110236</z>
+        <z>-186.7716535</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -289,7 +289,7 @@
       <location unit="IN">
         <x>159.6299213</x>
         <y>18.99606299</y>
-        <z>-186.8110236</z>
+        <z>-186.7716535</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -371,32 +371,32 @@
     </engine>
     <tank type="FUEL" number="0">
       <location unit="IN">
-        <x>93.94775591</x>
-        <y>-416.0820472</y>
-        <z>2.318622047</z>
+        <x>88.12248031</x>
+        <y>-411.3551969</y>
+        <z>1.762362205</z>
       </location>
-      <capacity unit="LBS">77206.93663</capacity>
-      <contents unit="LBS">57905.20247</contents>
+      <capacity unit="LBS">79293.92638</capacity>
+      <contents unit="LBS">59470.44479</contents>
       <priority>2</priority>
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
-        <x>93.94775591</x>
-        <y>416.0820472</y>
-        <z>2.318622047</z>
+        <x>88.12248031</x>
+        <y>411.3551969</y>
+        <z>1.762362205</z>
       </location>
-      <capacity unit="LBS">77206.93663</capacity>
-      <contents unit="LBS">57905.20247</contents>
+      <capacity unit="LBS">79293.92638</capacity>
+      <contents unit="LBS">59470.44479</contents>
       <priority>2</priority>
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>-56.39598425</x>
-        <y>0</y>
-        <z>-47.45173228</z>
+        <x>100.7313386</x>
+        <y>0.007244094488</y>
+        <z>-25.41177165</z>
       </location>
-      <capacity unit="LBS">92466.61991</capacity>
-      <contents unit="LBS">69349.96493</contents>
+      <capacity unit="LBS">82871.27937</capacity>
+      <contents unit="LBS">62153.45953</contents>
       <priority>1</priority>
     </tank>
   </propulsion>

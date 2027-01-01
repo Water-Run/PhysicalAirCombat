@@ -291,6 +291,10 @@ struct HydraulicRun {
 struct InstalledUnit {
     const Installation* fit;
     double health=1.,exposure=0.,threshold=1.;
+    std::array<double,4> fasteners{1.,1.,1.,1.};
+    double attachment()const{
+        return .25*(fasteners[0]+fasteners[1]+fasteners[2]+fasteners[3]);
+    }
 };
 
 class Structure {
@@ -554,7 +558,7 @@ private:
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
-    void route_wet_box(int side,const FuelBay& box);
+    void route_wet_box(int side,const FuelBay& box,const WetPanel* moving=nullptr);
     void route_body_tank();
     void module(int id,int parent,Vec center,Vec half,double installed_kg=0.);
     void join(int a,int b,int part,bool joint);

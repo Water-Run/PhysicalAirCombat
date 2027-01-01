@@ -603,10 +603,22 @@ struct Dynamics::Impl {
             exec.SetPropertyValue("inertia/pointmass-location-Z"+suffix,point.y);
         }
         for (int i=0; i<3; ++i) {
-            exec.GetPropulsion()->GetTank(i)->SetPriority(a.tank_priority[i]);
+            auto* tank=exec.GetPropulsion()->GetTank(i);
+            tank->SetPriority(a.tank_priority[i]);
             if (a.leak_kg_s[i]>0) {
-                auto* tank = exec.GetPropulsion()->GetTank(i);
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
+            }
+            if(i==2){
+                // FGTank interpolates between the fixed drain location and
+                // its full location by Contents/Capacity. The XML starts
+                // both at the static centroid. Apply only the displacement
+                // due to inter-cell transfer; no extra tank or point mass.
+                const double fraction=tank->GetContents()/tank->GetCapacity();
+                const Vec offset=fraction>1.e-7?a.fuel_shift/fraction:Vec{};
+                const Vec at=(fuel_tanks(*type).tank[i].center+offset)*(12./foot);
+                tank->SetLocationX(at.z);
+                tank->SetLocationY(at.x);
+                tank->SetLocationZ(at.y);
             }
         }
         if(balance_pending)balance_release();

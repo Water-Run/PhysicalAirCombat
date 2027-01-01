@@ -141,7 +141,7 @@ A340-313,gear,main_static_drop,0.635,m,published,空客 A340-200/-300 AC，https
 A340-313,gear,nose_static_drop,0.235,m,published,空客 A340-200/-300 AC，https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf 图 2-14-0-991-012 与 2-9-0-991-003,,顶升后前轮离地 1.56 m，按同页高度换算到前轮站位得 0.21 至 0.26 m，取中点。对应空重到 152 吨，不是最大重量。84% 加轮胎算得 0.53 m，停放时小得多。84% 按参考重量计（空重加 75% 油，前轮承重 12%）。前轮承重随重心变化远大于主轮，改按哪个载荷定待裁定
 C-130H,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
 C-130H,gear,wheel_speed,0.31,m/s,shared,只来自 F-14A 手册的 9 s，借用到本型,include/aircombat/jack.hpp#constexpr double wheel_speed=.31;,无载荷时机轮沿轨迹的平均线速度，没有本型资料
-A340-313,gear,static_compression,0.571,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
+A340-313,gear,static_compression,0.57,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,
 A340-313,gear,static_stroke_share,0.84,1,shared,Currey，转引自 https://archive.aoe.vt.edu/mason/Mason_f/M96SC05.pdf 第 5 章：运输机静止后约剩 16% 行程；4:1 压力比加 10% 余气推算为 0.825,include/aircombat/gear.hpp#.84,
 C-130H,gear,nose_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成
 C-130H,gear,main_wheel_radius,,m,missing,,,没有逐型起落架表，外形由通用部件生成

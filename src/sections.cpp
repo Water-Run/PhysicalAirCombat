@@ -1293,51 +1293,91 @@ void Structure::prune_span(int side,bool reload){
 // A through-tear removes both facing sheets of a wet bay. Track only
 // intersections with the actual fuel box. The pressure work that tore the
 // sheets has already been charged by crush(), not by the fuel network.
-void Structure::route_wet_box(int side,const FuelBay& box){
+void Structure::route_wet_box(int side,const FuelBay& box,const WetPanel* moving){
     const int tank=box.tank==2?2:side;
+    const auto& layout=fuel_tanks(spec_);
+    const int bay=moving?-1:int(&box-layout.bays().data());
     const auto& plan=spec_.plan;
     const auto& skin=lifting_[side];
     if(!skin.pierced && !parts_[WingL+side].detached)return;
-    // Each rib bay is a baffle. All bays still draw from one recorded tank
-    // on that side, so a lost outer section cannot duplicate its contents.
-    for(int i=0;i<span_cells;++i){
-        const bool outer=i>=span_cells/2;
-        const int first=outer?split:0;
-        const double start=span_at(plan,first),end=span_at(plan,first+split);
-        const double dx=(end-start)/(span_cells/2);
-        const double x0=std::max(box.inner,start+dx*(i%(span_cells/2)));
-        const double x1=std::min(box.outer,start+dx*(i%(span_cells/2)+1));
-        if(x0>=x1)continue;
-        const double x=.5*(x0+x1);
-        const auto rib=plan.at(x);
-        const auto half=Vec{(x1-x0)*.5,.5*rib.depth*box.depth,.5*(box.back-box.front)*rib.chord()};
-        auto centre=rib.point(side,(box.front+box.back)*.5);
-        const bool severed=outer&&parts_[WingL+side].detached;
-        if(severed){
-            // At a broken transverse spar only the inboard cross section
-            // can drain. Do not count the absent downstream walls.
-            const double flow_area=4.*half.y*half.z;
-            effects_.apertures.push_back({tank,{(side?-1.:1.)*half.x,-.5*half.y,0.},
-                                           flow_area*.5,centre,half});
-            break;
+    bool opened_spar=false;
+    // Clip each damaged grid square to the actual diaphragm interval.
+    // One broad tear may enter more than one bay but no two bays can
+    // claim the same width of torn material.
+    auto cut_panel=[&](const WetPanel* panel){
+        const int index=panel?int(panel-layout.panels().data()):-1;
+        const double inner=panel?panel->inner:box.inner;
+        const double outer_end=panel?panel->outer:box.outer;
+        for(int i=0;i<span_cells;++i){
+            const bool outer=i>=span_cells/2;
+            const int first=outer?split:0;
+            const double start=span_at(plan,first),end=span_at(plan,first+split);
+            const double dx=(end-start)/(span_cells/2);
+            const double x0=std::max(inner,start+dx*(i%(span_cells/2)));
+            const double x1=std::min(outer_end,start+dx*(i%(span_cells/2)+1));
+            if(x0>=x1)continue;
+            const double x=.5*(x0+x1);
+            const auto rib=plan.at(x);
+            const auto half=Vec{(x1-x0)*.5,.5*rib.depth*box.depth,.5*(box.back-box.front)*rib.chord()};
+            const auto centre=rib.point(side,.5*(box.front+box.back));
+            const bool severed=outer && parts_[WingL+side].detached;
+            if(severed && opened_spar)break;
+            double area=0.,moment=0.;
+            if(!severed){
+                for(int j=0;j<depth_cells;++j){
+                    if(!skin.hole(i,j))continue;
+                    const double u0=std::max(box.front,double(j)/depth_cells);
+                    const double u1=std::min(box.back,double(j+1)/depth_cells);
+                    if(u1<=u0)continue;
+                    const double face=(x1-x0)*(u1-u0)*rib.chord();
+                    area+=face;
+                    moment+=face*.5*(u0+u1);
+                }
+                if(area==0.)continue;
+            }
+            const double chord=box.back-box.front;
+            const double u=severed?.5*(box.front+box.back):moment/area;
+            const double cut_span=severed?x0:x;
+            if(panel){
+                // The last few millimetres of a section are occupied by
+                // the web. Bound the withdrawal by the clear throat there.
+                const double xwet=std::clamp(cut_span,inner+.009*(outer_end-inner),outer_end-.009*(outer_end-inner));
+                const auto station=plan.at(xwet);
+                const double q=std::clamp(u,box.front+.004*chord,box.back-.004*chord);
+                Vec site=station.point(side,q);
+                const auto datum=panel->center(side);
+                double low,high;
+                if(!panel->vertical_cut(xwet,site.z,low,high))continue;
+                const double throat=(high-low)*chord*station.chord();
+                const auto add=[&](double y,double opening){
+                    site.y=y;
+                    effects_.apertures.push_back({tank,site-datum,opening,datum,panel->wall.half,false,-1,bay,index,side});
+                };
+                if(severed){
+                    add(std::lerp(low,high,.25),.5*throat);
+                    opened_spar=true;
+                    break;
+                }
+                add(low,std::min(area,throat));
+                add(high,std::min(area,throat));
+                continue;
+            }
+            // Uninstalled parameter studies have only the old section.
+            if(severed){
+                const double flow_area=4.*half.y*half.z;
+                effects_.apertures.push_back({tank,{(side?-1.:1.)*half.x,-.5*half.y,0.},
+                                               flow_area*.5,centre,half,false,-1,bay});
+                break;
+            }
+            const double clear=std::min(area,4.*half.y*half.z);
+            for(double surface:{-1.,1.})
+                effects_.apertures.push_back({tank,{0.,surface*half.y,(u-.5*(box.front+box.back))*rib.chord()},
+                                               clear,centre,half,false,-1,bay});
         }
-        double area=0.,moment=0.;
-        for(int j=0;j<depth_cells;++j){
-            if(!skin.hole(i,j))continue;
-            const double u0=std::max(box.front,double(j)/depth_cells);
-            const double u1=std::min(box.back,double(j+1)/depth_cells);
-            if(u1<=u0)continue;
-            const double face=(x1-x0)*(u1-u0)*rib.chord();
-            area+=face;
-            moment+=face*rib.chord()*.5*(u0+u1-box.front-box.back);
-        }
-        if(area==0.)continue;
-        // Folded edges and ribs throttle discharge through a torn sheet.
-        // Effective flow cannot exceed the supply cross-section of the bay.
-        const double clear=std::min(area,4.*half.y*half.z);
-        for(double surface:{-1.,1.})
-            effects_.apertures.push_back({tank,{0.,surface*half.y,moment/area},clear,centre,half});
-    }
+    };
+    if(moving)cut_panel(moving);
+    else if(layout.panels().empty())cut_panel(nullptr);
+    else for(const auto& panel:layout.panels())if(panel.bay==bay)cut_panel(&panel);
 }
 
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,

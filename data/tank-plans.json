@@ -1,0 +1,157 @@
+{
+  "about": "按实装机体坐标拟合。window 为可布置舱段的前后站位，height 为上下边界，stations 为隔框或分舱界面，单位米。每型分别说明依据和简化，见 docs/tank-sources.md。",
+  "aircraft": {
+    "MiG-29A": {
+      "window": [-3.06, 3.51], "height": [-0.32, 0.89], "stations": [-1.24, -0.035, 1.658],
+      "names": ["1", "2", "3", "3A"], "split": ["3A"], "feed": "2",
+      "materials": {"1":"bladder","2":"bladder"},
+      "transfer": {"1":["2",0],"3":["1",250],"3A":["3",200]},
+      "profile": [[-3.06,0.74,0.04,0.8],[-2.63,0.792,-0.078,0.79],[-1.529,0.83,-0.16,0.75],[-1.24,1.42,-0.17,0.73],[0.53,1.53,-0.2,0.55],[1.658,1.68,-0.16,0.52],[3.51,1.68,-0.21,0.315]],
+      "outboard": {"3A":1.51},
+      "upper_panel":true,
+      "inboard": {"3A": 1.068}, "allowance": {"3A": 0.019}, "style": "integral", "pitch": 0.43, "ribs": [5], "source": "GAF T.O. 1F-MIG29-1, 1-40 to 1-43, Figs. 1-18 and 1-19"
+    },
+    "F-20": {
+      "window": [-1.93, 2.67], "height": [-0.65, 0.8], "stations": [0.1],
+      "tray_gap_m":0.0028,
+      "profile": [[-1.93,0.54,-0.42,0.69],[-1.24,0.67,-0.56,0.76],[0.18,0.74,-0.5,0.67],[1.15,0.73,-0.48,0.61],[2.67,0.54,-0.43,0.46]],
+      "names": ["FWD", "AFT"], "feed": "FWD", "style": "bladder", "pitch": 0.52,
+      "source": "F-20 aircraft summary and project inlet, inferred interduct cells"
+    },
+    "F-5A": {
+      "quantity": {"us_gallons": 583, "unit": "US liquid gallon", "status": "secondary"},
+      "window": [-1.95, 3.86], "height": [-0.47, 0.95], "stations": [0.1],
+      "profile": [[-1.95,0.425,-0.335,0.761],[-1.47,0.46,-0.374,0.851],[-0.75,0.441,-0.37,0.791],[0.06,0.349,-0.325,0.704],[1.21,0.316,-0.24,0.642],[2.63,0.302,0.052,0.558],[3.12,0.16,0.235,0.461]],
+      "envelope": [
+        [[-2.229,0.512,-0.463,0.558],[-1.828,0.51,-0.458,0.589],[-1.54,0.499,-0.45,0.665],[-1.22,0.492,-0.435,0.638],[-0.633,0.476,-0.417,0.611],[0.209,0.452,-0.393,0.555],[1.015,0.489,-0.403,0.482],[2.055,0.556,-0.428,0.405],[2.684,0.604,-0.422,0.362],[3.331,0.638,-0.394,0.322]],
+        [[-2.191,0.254,0.292,0.742],[-1.899,0.346,0.254,0.843],[-1.83,0.382,0.239,0.964],[-1.466,0.398,0.178,0.976],[-1.19,0.372,0.147,0.942],[-0.64,0.33,0.186,0.874],[0.295,0.293,0.243,0.753],[1.339,0.221,0.223,0.652],[2.116,0.177,0.198,0.591],[2.702,0.143,0.214,0.582],[3.347,0.064,0.296,0.544]]
+      ],
+      "names": ["CENTRE", "AFT"], "feed": "CENTRE", "feeds":["CENTRE","AFT"],
+      "dorsal": {"CENTRE":"DORSAL-FWD","AFT":"DORSAL-AFT"},
+      "shelf": [[-1.95,0.357],[-1.32,0.391],[-0.37,0.334],[0.84,0.295],[2.17,0.247],[3.15,0.218]],
+      "transfer":{"DORSAL-FWD":["CENTRE",0],"DORSAL-AFT":["AFT",0]},
+      "style": "bladder", "pitch": 0.45, "step": 0.019,
+      "source": "Flight International, December 1964, F-5A cutaway and characteristics. Two lower cells, two dorsal cells. Feed grouping inferred."
+    },
+    "F-15C": {
+      "window": [-2.34, 1.64], "height": [-0.76, 0.91], "stations": [-1.16, 0.42],
+      "upper_panel":true,
+      "profile": [[-2.34,0.85,-0.18,0.8],[-1.75,1.16,-0.3,0.77],[-0.6,1.23,-0.29,0.74],[0.46,1.13,-0.34,0.61],[1.63,0.72,-0.3,0.48]],
+      "names": ["1", "FEED", "AUX"], "split": ["FEED"], "feed": "FEED", "style": "integral",
+      "pitch": 0.39, "ribs": [5, 6], "source": "Eagle Talk II, figure 2 and model C additional fuel"
+    },
+    "J-7G": {
+      "divisions":[1.704],"wing_names":["IN","OUT"],
+      "quantity": {"kg": 1926, "status": "secondary, conflicting reports"},
+      "window": [-2.45, 4.57], "height": [-0.6, 0.76], "stations": [-1.58, -1.11, -0.09, 0.8, 1.85],
+      "profile": [[-2.45,0.58,-0.49,0.668],[-1.3,0.59,-0.55,0.679],[0.4,0.59,-0.558,0.69],[1.87,0.59,-0.543,0.659],[2.63,0.58,-0.52,0.619],[3.31,0.53,-0.45,0.583]],
+      "names": ["1", "2A", "2", "3", "4", "5"], "feed": "2", "style": "saddle",
+      "pitch": 0.37, "step": 0.019, "ribs": [3,4],
+      "source": "2004-12-15 J-7G mass, F-7M related airframe, annular duct and double delta wing"
+    },
+    "J-10A": {
+      "window": [-2.91, 2.27], "height": [-0.8, 0.9], "stations": [-1.15, 0.48],
+      "profile": [[-2.91,0.55,-0.63,0.72],[-2.18,0.71,-0.73,0.89],[-0.27,0.73,-0.7,0.85],[1.3,0.72,-0.69,0.79],[2.27,0.69,-0.63,0.71]], "corner": 2.55,
+      "names": ["FWD", "FEED", "AFT"], "feed": "FEED", "style": "integral", "pitch": 0.48,
+      "ribs": [5], "source": "Airframe 50655, intake and forward main spar; bay count inferred"
+    },
+    "F-CK-1A": {
+      "window": [-1.7, 4.37], "height": [-0.57, 0.57], "stations": [0.3, 2.303],
+      "profile": [[-1.7,0.599,-0.479,0.42],[-1.05,0.731,-0.504,0.426],[0.06,0.77,-0.49,0.411],[1.28,0.79,-0.46,0.422],[1.83,0.79,-0.45,0.443],[1.95,0.79,-0.42,0.445],[2.303,0.69,-0.42,0.44],[3.47,0.619,-0.409,0.466],[4.16,0.505,-0.375,0.452]],
+      "duct_clearance":[[1.807,1.996],[2.303,3.362]],
+      "names": ["FWD", "PAIR", "AFT"], "split": ["PAIR"], "feed": "PAIR", "style": "bladder",
+      "inboard": {"PAIR":[[0.3,0.014],[1.815,0.014],[2.08,0.146],[2.303,0.177]]},
+      "pitch": 0.46, "ribs": [5], "source": "F-CK-1A fuselage and wings, paired feeds fitted between the inlet trunks"
+    },
+    "J-12": {
+      "window": [-2.12, 3.15], "height": [-0.52, 0.65], "stations": [-0.58, 1.28, 2.22],
+      "profile": [[-2.12,0.34,-0.44,0.53],[-1.0,0.38,-0.46,0.58],[-0.54,0.364,-0.36,0.55],[-0.12,0.32,0.05,0.52],[1.28,0.321,0.056,0.54],[2.22,0.36,-0.42,0.56],[3.15,0.31,-0.38,0.55]],
+      "names": ["FWD", "FEED", "REAR", "SPINE"], "feed": "FEED", "style": "saddle",
+      "pitch": 0.37, "step": 0.021, "ribs": [5], "source": "Museum aircraft, intake and single engine; inferred stations"
+    },
+    "J-8I": {
+      "window": [-3.18, 3.31], "height": [-0.83, 0.89], "stations": [-1.75, -0.482, 1.49],
+      "frame_limits": {"MAIN":[0.22,1.49]},
+      "profile": [[-3.18,0.66,-0.513,0.731],[-2.39,0.694,-0.534,0.732],[-1.95,0.71,-0.695,0.739],[-1.37,0.71,-0.72,0.765],[0.45,0.74,-0.76,0.75],[1.49,0.72,-0.68,0.73],[3.31,0.64,-0.63,0.68]], "corner": 2.9,
+      "well_clearance_m": 0.027,
+      "names": ["FWD", "FEED", "MAIN", "AFT"], "split": ["AFT"], "feed": "FEED", "style": "saddle",
+      "pitch": 0.47, "ribs": [6], "source": "Shenyang J-8I centrebody and paired ducts, stations inferred"
+    },
+    "Mirage-2000-5": {
+      "window": [-3.18, 2.24], "height": [-0.83, 0.63], "stations": [-2.495, -0.44, 0.99],
+      "profile": [[-3.18,0.49,-0.69,0.44],[-2.495,0.59,-0.76,0.52],[-1.1,0.7,-0.77,0.51],[0.32,0.67,-0.8,0.51],[1.57,0.69,-0.68,0.49],[2.24,0.51,-0.63,0.44]],
+      "names": ["FWD", "MAIN", "FEED", "AFT"], "feed": "FEED", "style": "bladder",
+      "pitch": 0.43, "ribs": [6], "source": "Jane's Mirage 2000 single-seat split and 2046 inlet, stations inferred"
+    },
+    "Su-15TM": {
+      "window": [-3.06, 3.16], "height": [-0.82, 0.88], "stations": [-1.11, 0.7],
+      "profile": [[-3.06,0.73,-0.71,0.67],[-2.13,0.87,-0.76,0.78],[0.58,0.95,-0.75,0.75],[2.67,0.77,-0.76,0.66],[3.16,0.64,-0.64,0.59]], "corner": 2.65,
+      "names": ["1", "2", "3"], "feed": "2", "style": "integral",
+      "pitch": 0.51, "ribs": [5], "source": "Victory Museum Su-15TM: three fuselage and two wing tanks"
+    },
+    "Lightning-F6": {
+      "quantity": {"imperial_gallons":1251,"ventral":535,"main_per_side":325,"flap_per_side":33,"status":"AP 101B, gun pack installed"},
+      "flap":{"inner_m":1.138,"outer_m":2.874,"front":0.823,"back":0.967,"depth_fraction":0.225},
+      "window": [-2.6, 4.19], "height": [-1.75, -0.56], "stations": [-0.87, 1.24],
+      "names": ["FRONT", "VENTRAL", "REAR"], "feed": "VENTRAL", "style": "ventral",
+      "pitch": 0.48, "step": 0.022, "ribs": [7], "source": "AP 101B F Mk 6 with guns, three ventral sections. Moving flap and adjacent aft spar volume share each wing circuit."
+    },
+    "B737-800": {
+      "window": [-2.68, 0.17], "height": [-1.85, -0.88], "stations": [],
+      "profile": [[-2.68,1.09,-1.62,-1.02],[-2.09,1.77,-1.8,-0.95],[-1.25,1.86,-1.85,-0.92],[-0.42,1.84,-1.83,-0.91],[0.17,1.57,-1.6,-0.93]], "corner": 5.7,
+      "names": ["CTR"], "feed": "CTR", "style": "caisson", "pitch": 0.61,
+      "step": 0.042, "ribs": [10], "source": "NG centre wing box between the front spar and wheel well"
+    },
+    "A340-313": {
+      "divisions":[20.5],"wing_names":["INNER","OUTER"],
+      "quantity": {"litres": 138638, "wing_pair": 91056, "centre": 41468, "trim": 6114, "status": "EASA.A.015 i28 p34, standard, no ACT"},
+      "window": [-3.48, 1.48], "height": [-2.71, 0.13], "stations": [],
+      "profile": [[-3.48,2.55,-2.04,-0.14],[-2.38,2.724,-2.35,-0.124],[-0.88,2.73,-2.38,-0.097],[0.35,2.68,-2.25,-0.14],[1.48,2.55,-1.83,-0.27]],
+      "well_clearance_m": 0.061,
+      "names": ["CTR"], "feed": "CTR", "style": "caisson", "pitch": 0.72,
+      "step": 0.061, "ribs": [16, 6], "source": "EASA.A.015 issue 28 standard A340-313, separate horizontal trim tank"
+    },
+    "Trident-1E": {
+      "divisions":[6.67],"wing_names":["INNER","OUTER"],
+      "window": [-3.73, 0.25], "height": [-1.83, -0.37], "stations": [],
+      "profile": [[-3.73,0.46,-1.31,-0.69],[-3.04,0.78,-1.62,-0.51],[-1.89,0.83,-1.76,-0.46],[-0.84,0.83,-1.78,-0.43],[0.25,0.62,-1.52,-0.59]], "corner": 4.5,
+      "names": ["CENTRE"], "feed": "CENTRE", "style": "caisson", "pitch": 0.56,
+      "step": 0.043, "ribs": [7, 6], "source": "HS121: centre and two integral tanks each side"
+    },
+    "Tu-154": {
+      "wing_names":["2","3"], "divisions":[7.33511],
+      "window": [-4.25, 0.78], "height": [-2.02, -0.57], "stations": [-0.784],
+      "profile": [[-4.25,0.93,-1.68,-0.69],[-3.48,1.146,-1.9,-0.593],[-2.89,1.16,-1.91,-0.59],[-1.64,1.16,-1.937,-0.58],[-0.52,1.16,-1.911,-0.58],[0.24,1.16,-1.92,-0.6],[0.78,0.94,-1.73,-0.71]], "corner": 5.1,
+      "names": ["4", "1"], "feed": "1", "style": "caisson", "pitch": 0.58,
+      "step": 0.049, "ribs": [8, 6], "source": "Tu-154M six tank system, centre tanks 4 and 1"
+    },
+    "H-6N": {
+      "window": [-5.81, 0.93], "height": [-1.26, 1.39], "stations": [-4.02, -2.14, -0.52],
+      "profile": [[-5.81,1.02,-0.88,1.22],[-4.32,1.21,-1.16,1.34],[-2.18,1.22,-1.2,1.39],[-0.6,1.21,-1.11,1.36],[0.93,1.06,-0.77,1.32]], "corner": 3.5,
+      "names": ["FWD", "1", "2", "AFT"], "split": ["1", "2"], "feed": "2", "style": "bladder",
+      "pitch": 0.66, "step": 0.056, "ribs": [7, 5], "source": "H-6 family grouped flexible tanks; N centreline lower bay excluded"
+    },
+    "B-52H": {
+      "upper_panel":true,
+      "quantity":{"us_gallons":48030,"wing_per_side":[6809,4899,1153],"fixed_per_side":700,"auxiliary":[2049,3228,7140,8491],"status":"B-52H case study, table 4, usable JP-4"},
+      "wing_names":["MAIN-IN","MAIN-OUT","OUTBOARD"], "divisions":[8.734965,17.517351],
+      "fixed_pod":{"station":24.582,"chord":0.406,"vertical":-0.391,"litres":2691.01,
+        "stations":[[-3.302,0.129],[-2.766,0.391],[-2.023,0.456],[-0.24,0.45],[0.78,0.444],[2.0,0.359],[3.31,0.086],[3.5,0.036]]},
+      "window": [-7.25, 10.14], "height": [0.19, 2.07], "stations": [-4.784, -4.239, 2.131],
+      "deck": [[-7.25,1.812],[-6.21,1.853],[-4.49,1.844],[-0.35,1.835],[0.12,2.05],[10.14,2.063]],
+      "profile": [[-7.25,1.07,0.71,1.81],[-6.21,1.39,0.39,2.04],[-4.49,1.45,0.2,2.06],[1.71,1.46,0.2,2.07],[4.43,1.454,0.21,2.065],[6.3,1.43,0.38,2.055],[10.14,1.26,0.47,1.94]], "corner": 4.7,
+      "names": ["FWD", "CENTRE-WING", "MID", "AFT"], "feed": "MID",
+      "materials":{"CENTRE-WING":"caisson"},
+      "style": "bladder", "pitch": 0.67, "step": 0.072, "ribs": [8, 6, 4],
+      "source": "MIT B-52 case study, table 4; four main and eight auxiliary tanks, stations fitted above the bays"
+    },
+    "An-22": {
+      "divisions":[6.938,13.433,16.33,21.81],"wing_names":["1","2","3","4","5"],
+      "window": [-2.29, 3.59], "height": [2.28, 3.25], "stations": [-1.33, -0.62, 0.1, 0.9, 1.69, 2.53],
+      "profile": [[-2.29,1.22,2.53,3.17],[-1.33,1.62,2.4,3.24],[0.1,1.735,2.3,3.235],[1.69,1.73,2.28,3.201],[3.59,1.58,2.42,3.079]], "corner": 4.6,
+      "names": ["1", "2", "3", "4", "5", "6", "7"], "paired": true, "feed": "4", "style": "bladder",
+      "pitch": 0.41, "step": 0.051, "ribs": [8, 6, 6, 6, 5],
+      "source": "An-22 centre-section bladder rows and wing caissons; fairing reserve is not separately fitted"
+    }
+  }
+}

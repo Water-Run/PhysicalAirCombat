@@ -21,6 +21,7 @@ double surface_coordinate(Vec down,Vec half,double fill);
 // Joined body cells use aircraft x/y and longitudinal distance from the
 // cell's own frame. The wet side satisfies dot(down, point) >= this level.
 double body_fuel_level(std::span<const FuelCell> cells,Vec down,double fill);
+double body_fuel_fraction(std::span<const FuelCell> cells,Vec down,double level);
 
 enum class EngineStage { off, cranking, ignition, running, winddown, failed };
 enum class Inhibit { none, power, idle, fuel, damaged, timeout, waiting };
@@ -35,8 +36,13 @@ struct TankAperture {
     // A baffled wing bay has its own local level and exit location.
     // Empty extents retain the original single-cell model.
     Vec bay_center{},bay_half{};
-    // Cell of the body tank, which shares one liquid level with the others.
+    // Index into the actual hull or trim wall table. Older joined cells
+    // use -1 and have a common liquid surface.
     bool connected=false;
+    int chamber=-1;
+    int wing_bay=-1; // index in the installed spar bays, including centre-tank roots
+    int panel=-1; // index of the actual baffled wet panel
+    int side=-1;
 };
 
 struct DamageEffects {
@@ -46,6 +52,10 @@ struct DamageEffects {
     // Generators are separate machines. Only their downstream buses are paired.
     std::array<double,max_engines> generator_health{1,1,1,1,1,1,1,1,1,1};
     double distribution=1.,battery_health=1.,radar_health=1.,infrared_health=1.;
+    std::array<double,3> battery_path{1.,1.,1.};
+    std::array<double,32> transfer_health=[]{
+        std::array<double,32> health{};health.fill(1.);return health;
+    }();
     std::array<double,2> hydro_health{1,1};
     std::array<double,2> hydraulic_opening_m2{};
     std::array<double,3> leak_kg_s{};
@@ -91,6 +101,18 @@ struct Powerplant {
     double lever = 0; // individual throttle handle before engine limits
 };
 
+struct CellCharge {
+    Vec center{};
+    double kg{},capacity_kg{},volume_m3{},level_kg{};
+    double last_loss_kg{},transfer_kg_s{};
+    unsigned outlets{};
+    double valve_m3{};
+    Vec sampled_down{};
+    double threshold{},immersion{},available_kg{};
+    double fill() const {return capacity_kg>0.?std::clamp(kg/capacity_kg,0.,1.):0.;}
+    double wet_fraction() const {return volume_m3>0.?std::clamp(kg/(fuel_density_kg_m3*volume_m3),0.,1.):0.;}
+};
+
 struct TankFeed {
     double last_loss_kg=0.;
     Vec apparent{0.,-1.,0.};
@@ -99,6 +121,13 @@ struct TankFeed {
     Vec exit_point{};
     std::array<double,2> ports{};
     bool open=false;
+    // The forward, aft, saddle, trim and wing-root compartments are
+    // subdivisions of a JSBSim circuit. They never add mass to it.
+    std::vector<CellCharge> charges;
+    void inventory(const FuelTanks&,double capacity,double fuel);
+    void settle(double fuel);
+    Vec transfer(const FuelTanks&,double rate,std::span<const double> health={});
+    double at_collector(double fallback) const;
 };
 struct Inlet {
     // A row of auxiliary doors: passive spring hinges which duct pressure opens.
@@ -142,6 +171,10 @@ struct ElectricalBalance {
     double stored_j{}, generator_w{}, load_w{};
     double cell_heat_w{}, feeder_heat_w{}, fault_heat_w{};
 };
+struct BatteryState {
+    double capacity_ah{},charge{},current_a{},stored_j{},heat_w{};
+    BatteryService service=BatteryService::main;
+};
 struct HydraulicBalance {
     std::array<double,2> stored_j{}, pump_w{}, actuator_w{}, return_w{};
     std::array<double,2> actuator_l_s{}, return_l_s{}, unmet_l_s{};
@@ -156,6 +189,8 @@ struct SystemsState {
     std::array<TankFeed,3> tanks{};
     std::array<double,max_engines> feed{};
     std::array<double,2> generator_load{};
+    std::array<double,max_engines> generator_current{},generator_drive{};
+    std::array<BatteryState,3> batteries{};
     double bus_current=0.;
     Actuators controls{};
     std::array<Powerplant,max_engines> engines{};
@@ -245,7 +280,9 @@ public:
     void clamp_tank(int tank,double kg){
         if(tank<0 || tank>=3)return;
         auto& t=state_.tanks[tank];
+        if(tank==2)state_.controls.fuel_shift={};
         if(kg<=1.e-6){t={};t.last_kg=0.;return;}
+        if(!t.charges.empty())t.settle(kg);
         t.collector=std::min(t.collector,kg);
         if(t.last_kg>kg)t.last_kg=kg;
     }
@@ -255,6 +292,8 @@ private:
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;
+    std::array<const Installation*,max_engines> generators_{};
+    int generator_count_=0;
     SystemsState state_;
     double pitch_integral_ = 0;
     ControlKit kit_{};

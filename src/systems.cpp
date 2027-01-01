@@ -34,13 +34,14 @@ void enter(Powerplant& plant, EngineStage next) {
     plant.time = 0;
 }
 
-// Existing 11 Ah equivalent pack. Integrating the fitted open-circuit
-// voltage over charge gives chemical energy, not the terminal voltage
-// multiplied by the remaining charge.
-constexpr double capacity_c=11.*3600.;
-constexpr double empty_v=19.2, span_v=5.6;
-double stored_charge_j(double soc){
-    return capacity_c*soc*(empty_v+.5*span_v*soc);
+// Integral of the fitted open-circuit voltage over charge. A disconnected
+// battery retains its own energy and cannot contribute through a dead relay.
+constexpr double empty_v=19.2;
+double voltage_span(const BatteryState& b){
+    return (b.service==BatteryService::silver_zinc?27.6:24.8)-empty_v;
+}
+double stored_charge_j(const BatteryState& b){
+    return 3600.*b.capacity_ah*b.charge*(empty_v+.5*voltage_span(b)*b.charge);
 }
 
 // Gas accumulator and compliant line share a pressure. Below the gas
@@ -253,11 +254,25 @@ void Inlet::breathe(const intake::Fit& fit,const FlightState& f,int side,const i
 }
 
 Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
+    for(int i=0;i<max_engines;++i){
+        const auto* unit=installation(spec_.id,"generator"+std::to_string(i+1));
+        if(!unit || !unit->drives)break;
+        generators_[generator_count_++]=unit;
+    }
     // Both cold and hot starts carry the same usable fluid. A hot
     // accumulator already contains part of this inventory.
     state_.hydraulics.inventory_l.fill(12.*hydraulic_scale(spec_));
     const auto in = initial(start);
-    state_.electrical.stored_j=stored_charge_j(state_.charge);
+    for(int i=0;i<int(state_.batteries.size());++i){
+        const auto* fit=installation(spec_.id,i==0?"battery":i==1?"battery2":"battery3");
+        if(!fit && i)break;
+        auto& cell=state_.batteries[i];
+        cell.capacity_ah=fit && fit->capacity_ah>0.?fit->capacity_ah:11.;
+        if(fit)cell.service=fit->service;
+        cell.charge=1.;
+        cell.stored_j=stored_charge_j(cell);
+        state_.electrical.stored_j+=cell.stored_j;
+    }
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.gear_selected=state_.gear_least=state_.controls.gear;
     state_.controls.flaps = in.flaps;
@@ -291,7 +306,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
         state_.hydraulics.stored_j.fill(accumulator.energy(accumulator.capacity,1.));
     } else if (start.hot) {
         // Hot airborne spawn with empty fuel still starts on live battery bus.
-        state_.bus_volts = 24.8;
+        state_.bus_volts=empty_v+voltage_span(state_.batteries[0]);
         state_.powered = true;
     }
     state_.electrical.source_v=state_.bus_volts;
@@ -345,66 +360,154 @@ double surface_coordinate(Vec down,Vec half,double fill){
     return .5*(low+high);
 }
 
-// The cells of a body tank are joined at each frame, so the liquid stands at
-// one level across and up the body. The bulkheads between them hold it back
-// along the body: there each cell sees only the slope of its own surface.
+namespace {
+// Integrate the wet part without voxelising the vessel. On a closed mesh,
+// the flux of down * max(dot(p,down)-level,0) equals the volume below
+// the free surface. The linear head clipped on one triangle has an exact
+// cubic integral. This also works for saddle tanks with an internal duct.
+struct WettedFace {
+    double low,mid,high,area;
+    double flux(double level)const{
+        if(level>=high)return 0.;
+        const double a=low-level,b=mid-level,c=high-level;
+        if(level<=low)return area*(a+b+c);
+        if(level>=mid)return area*c*c*c/((high-low)*(high-mid));
+        return area*(a+b+c-a*a*a/((high-low)*(mid-low)));
+    }
+};
+
+struct LiquidSection {
+    double low=1.e9,high=-1.e9,total=0.;
+    std::vector<WettedFace> faces;
+    std::span<const FuelCell> boxes;
+    Vec down;
+    LiquidSection(std::span<const FuelCell> cells,Vec direction):down(direction.normalized()){
+        std::size_t size=0;
+        for(const auto& c:cells)size+=c.face_count;
+        if(!size)boxes=cells;
+        faces.reserve(size);
+        for(const auto& c:cells){
+            total+=c.volume();
+            if(!c.face_count){
+                const double at=down.x*c.center.x+down.y*c.center.y;
+                const double reach=std::abs(down.x)*c.half.x+std::abs(down.y)*c.half.y+std::abs(down.z)*c.half.z;
+                low=std::min(low,at-reach);high=std::max(high,at+reach);
+                continue;
+            }
+            const auto points=c.vertices();
+            for(const auto t:c.faces()){
+                const auto a=points[t.a].xyz(),b=points[t.b].xyz(),d=points[t.c].xyz();
+                const double base=down.z*c.center.z;
+                double x=down.dot(a)-base,y=down.dot(b)-base,z=down.dot(d)-base;
+                if(x>y)std::swap(x,y);
+                if(x>z)std::swap(x,z);
+                if(y>z)std::swap(y,z);
+                low=std::min(low,x);
+                high=std::max(high,z);
+                // Oriented projected area divided by three for barycentric integration.
+                faces.push_back({x,y,z,(b-a).cross(d-a).dot(down)/6.});
+            }
+        }
+    }
+    double fraction(double level)const{
+        if(!total)return 0.;
+        if(level>=high)return 0.;
+        if(level<=low)return 1.;
+        double held=0.;
+        for(const auto& face:faces)held+=face.flux(level);
+        for(const auto& c:boxes){
+            const double rest=level-down.x*c.center.x-down.y*c.center.y;
+            held+=c.volume()*tank_level_at(down,c.half,down*rest);
+        }
+        return saturate(held/total);
+    }
+};
+}
+
+double body_fuel_fraction(std::span<const FuelCell> cells,Vec down,double level){
+    return LiquidSection(cells,down).fraction(level);
+}
+
 double body_fuel_level(std::span<const FuelCell> cells,Vec down,double fill){
     if(cells.empty() || down.squared()<1.e-12)return 0.;
-    double low=1.e9,high=-1.e9,total=0.;
-    for(const auto& c:cells){
-        const double at=down.x*c.center.x+down.y*c.center.y;
-        const double reach=std::abs(down.x)*c.half.x+std::abs(down.y)*c.half.y+std::abs(down.z)*c.half.z;
-        low=std::min(low,at-reach);high=std::max(high,at+reach);
-        total+=c.half.x*c.half.y*c.half.z;
-    }
+    const LiquidSection section(cells,down);
+    double low=section.low,high=section.high;
     if(fill>=1.)return low;
     if(fill<=0.)return high;
-    for(int step=0;step<18;++step){
+    for(int step=0;step<19;++step){
         const double mid=.5*(low+high);
-        double held=0.;
-        for(const auto& c:cells){
-            const double rest=mid-down.x*c.center.x-down.y*c.center.y;
-            held+=c.half.x*c.half.y*c.half.z*tank_level_at(down,c.half,down*(rest/down.squared()));
-        }
-        if(held>fill*total)low=mid;
+        if(section.fraction(mid)>fill)low=mid;
         else high=mid;
     }
     return .5*(low+high);
 }
 
+double WetPanel::level(int side,Vec down,double fraction) const{
+    if(!side)down.x=-down.x;
+    return body_fuel_level({&wall,1},down,fraction);
+}
+
 namespace {
-void discharge(TankFeed& tank,const DamageEffects& damage,int index,std::span<const FuelCell> cells,Vec center,Vec half,
+void discharge(TankFeed& tank,const DamageEffects& damage,int index,const FuelTanks& layout,Vec center,Vec half,
                double fuel,double capacity){
     tank.vent_m2=0.;
     tank.outflow_kg_s=0.;
     tank.exit_point=center;
     if(damage.apertures.empty())return;
+    const auto cells=layout.cells();
     const double g=tank.apparent.length();
     const auto down=g>1.e-5?tank.apparent/g:Vec{};
     Vec centroid{};
     double level=0.;
     bool sampled=false;
     std::optional<double> joined;
+    std::vector<std::optional<double>> levels,wing_levels;
     for(const auto& cut:damage.apertures){
         if(cut.tank!=index || cut.area_m2<=0.)continue;
         tank.vent_m2+=cut.area_m2;
         if(fuel<=0. || g<=1.e-5 || capacity<=0.)continue;
         const bool compartment=cut.bay_half.y>0.;
+        CellCharge* local=nullptr;
+        if(cut.chamber>=0 && std::size_t(cut.chamber)<tank.charges.size())
+            local=&tank.charges[cut.chamber];
+        else if(cut.wing_bay>=0 && index==2 && tank.charges.size()>cells.size())
+            local=&tank.charges.back();
+        if(local && local->kg<=local->last_loss_kg)continue;
+        const double fill=local?local->wet_fraction():saturate(fuel/capacity);
         if(!compartment && !sampled){
             level=surface_coordinate(down,half,saturate(fuel/capacity));
             sampled=true;
         }
         double head=0.;
-        if(cut.connected){
-            if(!joined)joined=body_fuel_level(cells,down,saturate(fuel/capacity));
+        if(cut.panel>=0 && std::size_t(cut.panel)<layout.panels().size() && cut.side>=0 && cut.side<2){
+            if(wing_levels.empty())wing_levels.resize(2*layout.panels().size());
+            const auto& panel=layout.panels()[cut.panel];
+            auto& surface=wing_levels[2*cut.panel+cut.side];
+            const double fraction=local?fill:saturate(fuel/(layout.tank[index].volume_m3*fuel_density_kg_m3));
+            if(!surface)surface=panel.level(cut.side,down,fraction);
+            const auto point=cut.bay_center+cut.offset;
+            head=point.x*down.x+point.y*down.y+cut.offset.z*down.z-*surface;
+        }else if(cut.connected){
+            auto* surface=&joined;
+            auto vessel=cells;
+            if(cut.chamber>=0 && std::size_t(cut.chamber)<cells.size()){
+                if(levels.empty())levels.resize(cells.size());
+                surface=&levels[cut.chamber];
+                vessel=cells.subspan(cut.chamber,1);
+            }
+            if(!*surface)*surface=body_fuel_level(vessel,down,fill);
             const Vec at=cut.bay_center+cut.offset;
-            head=down.x*at.x+down.y*at.y+down.z*cut.offset.z-*joined;
-        }else head=down.dot(cut.offset)-(compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level);
+            head=down.x*at.x+down.y*at.y+down.z*cut.offset.z-**surface;
+        }else head=down.dot(cut.offset)-(compartment?surface_coordinate(down,cut.bay_half,fill):level);
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
         constexpr double contraction=.54,density=fuel_density_kg_m3;
-        const double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
+        double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
+        if(local){
+            flow=std::min(flow,(local->kg-local->last_loss_kg)/fixed_dt);
+            local->last_loss_kg+=flow*fixed_dt;
+        }
         tank.outflow_kg_s+=flow;
         centroid+=(cut.offset+(compartment?cut.bay_center-center:Vec{}))*flow;
     }
@@ -431,14 +534,25 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         const double fuel=aggregate_only?spread[i]:tanks[i];
         // The installed box is the bay around the pump. The acceleration
         // that moves the fuel belongs to the mass centre of the tank.
-        const Vec center=store.pump,mass=store.center,half=store.bay;
+        const Vec center=store.pump,mass=store.center+(i==2?state_.controls.fuel_shift:Vec{}),half=store.bay;
         const Vec pickup{-.53*side*half.x,-.991*half.y,.018*half.z};
         const Vec local=-(load+f.angular_accel.cross(mass)+omega.cross(omega.cross(mass)))/gravity;
         // Baffles delay migration. No change of Euler angle alone can
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
+        double driven=0.;
+        for(int e=0;e<spec_.engine_count;++e)
+            if(i==2 || e%2==i || spec_.engine_count==1)
+                driven=std::max(driven,saturate((f.engines[e].n2-9.)/33.)*unit(damage.engine_health[e]));
+        const double electric=state_.powered?1.:0.;
+        const double pump=std::max(electric,driven*.91)*damage.fuel_path[i];
+        const double height=saturate(tank.apparent.length()*3.);
+        if(i==2){
+            tank.inventory(layout,capacity,fuel);
+            state_.controls.fuel_shift=tank.transfer(layout,flow_scale*3.48*pump*height,damage.transfer_health);
+        }
         const double prior_loss=tank.last_loss_kg;
-        discharge(tank,damage,i,layout.cells(),center,half,fuel,capacity);
+        discharge(tank,damage,i,layout,center,half,fuel,capacity);
         state_.controls.leak_kg_s[i]=std::clamp(tank.outflow_kg_s+damage.leak_kg_s[i],0.,std::max(0.,fuel/fixed_dt));
         // The previous sample may have used a different integration
         // interval. Retain its true mass debit, not a rate at the new dt.
@@ -458,8 +572,8 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and
         // preferentially filled within, the lumped fuselage fuel mass.
-        const double fill=capacity>0.?std::min(1.,fuel/(capacity*(dual?.42:1.))):0.;
-        const double height=saturate(tank.apparent.length()*3.);
+        const double local_fill=tank.at_collector(capacity>0.?fuel/capacity:0.);
+        const double fill=std::min(1.,local_fill/(dual?.42:1.));
         tank.ports={height*saturate((fill-threshold)/.031),height*saturate((fill-other)/.031)};
         tank.wet=std::max(tank.ports[0],tank.ports[1]);
         const double collector_cap=flow_scale*(agile?(i==2?5.1:1.37):(i==2?.83:.32));
@@ -468,12 +582,6 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(tank.last_kg<0.)tank.collector=std::min(fuel,collector_cap);
         const double drawn=std::max(0.,tank.last_kg-fuel-prior_loss);
         tank.last_kg=fuel;
-        double driven=0.;
-        for(int e=0;e<spec_.engine_count;++e)
-            if(i==2 || e%2==i || spec_.engine_count==1)
-                driven=std::max(driven,saturate((f.engines[e].n2-9.)/33.)*unit(damage.engine_health[e]));
-        const double electric=state_.powered?1.:0.;
-        const double pump=std::max(electric,driven*.91)*damage.fuel_path[i];
         const double inflow=flow_scale*(i==2?3.48:2.34)*pump*tank.wet;
         tank.collector=std::clamp(tank.collector+inflow*fixed_dt-drawn,0.,std::min(collector_cap,fuel));
         const double charge=tank.collector/std::max(.001,collector_cap);
@@ -987,43 +1095,90 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
 
     // Integrate the linear battery voltage at the midpoint of this step.
     // The current limit also respects the exact remaining charge/headroom.
-    const double pack=in.battery?unit(damage.battery_health):0.;
-    const double before=state_.charge;
-    const double charge_limit=std::min(21.5*pack,(1.-before)*capacity_c/fixed_dt);
-    const double draw_limit=std::min(155.*pack,before*capacity_c/fixed_dt);
-    const double cell_r=.025/std::max(pack*pack,1.e-9)+.5*span_v*fixed_dt/capacity_c;
-    const double open_v=empty_v+span_v*before;
+    struct Branch {
+        double charge_limit{},draw_limit{},r=1.,open_v{};
+        double at(double volts) const{
+            return std::clamp((open_v-volts)/r,-charge_limit,draw_limit);
+        }
+    };
+    std::array<Branch,3> branches{};
+    int count=0;
+    double unloaded=0.;
+    for(const auto& cell:state_.batteries){
+        if(cell.capacity_ah<=0.)break;
+        const double pack=in.battery?unit(damage.battery_health*damage.battery_path[count]):0.;
+        auto& feed=branches[count++];
+        const double capacity=3600.*cell.capacity_ah;
+        const bool zinc=cell.service==BatteryService::silver_zinc;
+        // A 737 standby battery joins the DC supply after loss of the normal
+        // source. The dedicated APU battery has a charger but no link to
+        // flight loads. Silver-zinc cells cannot be recharged in flight.
+        const bool isolated=cell.service==BatteryService::apu ||
+            (cell.service==BatteryService::standby && amps>=regulated*conductance);
+        if(!zinc && amps>0.)feed.charge_limit=std::min(21.5*pack,(1.-cell.charge)*capacity/fixed_dt);
+        if(!isolated)feed.draw_limit=std::min(155.*pack,cell.charge*capacity/fixed_dt);
+        const double span=voltage_span(cell);
+        feed.r=(zinc?.056:.025)/std::max(pack*pack,1.e-9)+.5*span*fixed_dt/capacity;
+        feed.open_v=empty_v+span*cell.charge;
+        if(feed.draw_limit>0.)unloaded=std::max(unloaded,feed.open_v);
+    }
     const auto battery_at=[&](double volts){
-        return std::clamp((open_v-volts)/cell_r,-charge_limit,draw_limit);
+        double sum=0.;
+        for(int i=0;i<count;++i)sum+=branches[i].at(volts);
+        return sum;
     };
     double terminal=regulated;
-    double battery=battery_at(terminal);
-    if(terminal*conductance-battery>amps){
-        // Current-limited source. First solve the two linear branches,
-        // then clamp the battery and recompute voltage from current balance.
-        terminal=(open_v+cell_r*amps)/(1.+cell_r*conductance);
-        battery=battery_at(terminal);
-        if(conductance>0.)terminal=(amps+battery)/conductance;
-    }else if(amps==0. && conductance==0.){
-        terminal=pack>0.?open_v:0.;
+    if(amps==0. && (conductance==0. || unloaded==0.))terminal=unloaded;
+    else if(terminal*conductance-battery_at(terminal)>amps){
+        if(count==1 && conductance>0.){
+            const auto& feed=branches[0];
+            terminal=(feed.open_v+feed.r*amps)/(1.+feed.r*conductance);
+            terminal=(amps+feed.at(terminal))/conductance;
+        }else{
+            // Monotone Kirchhoff residual also covers differently charged
+            // batteries hitting their current or charge limits separately.
+            double low=0.,high=regulated;
+            for(int n=0;n<48;++n){
+                const double v=.5*(low+high);
+                if(v*conductance>amps+battery_at(v))high=v;
+                else low=v;
+            }
+            terminal=.5*(low+high);
+        }
+    }
+    auto& balance=state_.electrical;
+    balance.stored_j=balance.cell_heat_w=0.;
+    double total=0.,held=0.,battery=0.;
+    for(int i=0;i<count;++i){
+        auto& cell=state_.batteries[i];
+        const double before=cell.charge;
+        cell.current_a=branches[i].at(terminal);
+        cell.charge=unit(before-cell.current_a*fixed_dt/(cell.capacity_ah*3600.));
+        const double midpoint=empty_v+.5*voltage_span(cell)*(before+cell.charge);
+        cell.heat_w=std::max(0.,(midpoint-terminal)*cell.current_a);
+        cell.stored_j=stored_charge_j(cell);
+        battery+=cell.current_a;
+        balance.stored_j+=cell.stored_j;
+        balance.cell_heat_w+=cell.heat_w;
+        if(cell.service!=BatteryService::apu){
+            held+=cell.charge*cell.capacity_ah;
+            total+=cell.capacity_ah;
+        }
     }
     const double delivered=terminal*conductance;
     const double generated=std::clamp(delivered-battery,0.,amps);
     for(auto& branch:state_.generator_load)branch*=amps>0.?generated/amps:0.;
-    state_.charge=unit(before-battery*fixed_dt/capacity_c);
+    for(auto& source:state_.generator_current)source*=amps>0.?generated/amps:0.;
+    state_.charge=total>0.?held/total:0.;
     state_.bus_volts=damage.bus_short?0.:delivered*device_r;
     state_.bus_current=damage.bus_short?0.:delivered;
     state_.generator=amps>1.;
     state_.powered=state_.bus_volts>=20;
-    auto& balance=state_.electrical;
     balance.source_v=terminal;
     balance.battery_a=battery;
     balance.fault_a=damage.bus_short?delivered:0.;
-    balance.stored_j=stored_charge_j(state_.charge);
     balance.generator_w=generated*terminal;
     balance.load_w=state_.bus_volts*state_.bus_current;
-    const double midpoint_v=empty_v+.5*span_v*(before+state_.charge);
-    balance.cell_heat_w=std::max(0.,(midpoint_v-terminal)*battery);
     balance.feeder_heat_w=feeder_r*delivered*delivered;
     balance.fault_heat_w=fault_r*balance.fault_a*balance.fault_a;
 }
@@ -1083,17 +1238,37 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
     state_.supply_samples=1;
     double amps=0.;
     state_.generator_load.fill(0.);
+    state_.generator_drive.fill(0.);
+    state_.generator_current.fill(0.);
     std::array<double,2> pumps{};
     int starter=-1;
     for (int i=0;i<spec_.engine_count;++i) {
         const auto& e=f.engines[i];
         const double drive=unit(damage.engine_health[i]);
-        if(e.running){
+        if(!generator_count_ && e.running){
             const double available=148.*unit((e.n2-40.)/16.)*unit(damage.generator_health[i])*drive;
+            state_.generator_drive[i]=available/148.;
+            state_.generator_current[i]=available;
             amps+=available;state_.generator_load[i%2]+=available;
         }
         pumps[i%2]=std::max(pumps[i%2],e.n2*drive);
         if (state_.controls.engines[i].starter && in.run[i]) starter=i;
+    }
+    // A common air turbine can be supplied from either side. A pod with
+    // two engines may have only one generator. Each source contributes
+    // to the represented low-voltage loads only once.
+    for(int j=0;j<generator_count_;++j){
+        const auto& source=*generators_[j];
+        double speed=0.;
+        for(int i=0;i<spec_.engine_count;++i)if((source.drives & (1u<<i)) && f.engines[i].running){
+            const double drive=unit(damage.engine_health[i]);
+            speed=std::max(speed,unit((f.engines[i].n2-40.)/16.)*drive);
+        }
+        state_.generator_drive[j]=speed*unit(damage.generator_health[j]);
+        const double available=source.dc_ampere*state_.generator_drive[j];
+        state_.generator_current[j]=available;
+        amps+=available;
+        state_.generator_load[source.bus]+=available;
     }
     hydraulics(damage,pumps);
     electrical(in,damage,amps,starter>=0);

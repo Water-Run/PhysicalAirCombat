@@ -48,14 +48,17 @@ bool in_wing(const Airframe& spec,const FuelBay& box,Vec p){
     return u>=box.front && u<=box.back && std::abs(p.y-rib.height)<=.5*rib.depth*box.depth+1.e-6;
 }
 bool in_cells(const FuelTanks& tanks,Vec p){
-    return std::ranges::any_of(tanks.cells(),[&](const FuelCell& c){
-        const auto d=p-c.center;
-        return std::abs(d.x)<=c.half.x+1.e-6 && std::abs(d.y)<=c.half.y+1.e-6 && std::abs(d.z)<=c.half.z+1.e-6;
-    });
+    return std::ranges::any_of(tanks.cells(),[&](const FuelCell& c){return c.contains(p);});
 }
 bool in_tank(const Airframe& spec,const FuelTanks& tanks,int tank,Vec p){
     if(tank<2 && (p.x>0.)!=(tank==1))return false;
     if(tank==2 && in_cells(tanks,p))return true;
+    if(!tanks.panels().empty()){
+        p.x=std::abs(p.x);
+        return std::ranges::any_of(tanks.panels(),[&](const WetPanel& panel){
+            return panel.circuit==(tank==2?2:0) && panel.wall.contains(p);
+        });
+    }
     return std::ranges::any_of(tanks.bays(),[&](const FuelBay& b){return b.tank==(tank==2?2:0) && in_wing(spec,b,p);});
 }
 
@@ -73,16 +76,81 @@ void geometry(const Airframe& spec){
             check(box.inner>=bays[j].outer-1.e-4 || box.outer<=bays[j].inner+1.e-4 ||
                   box.front>=bays[j].back-1.e-4 || box.back<=bays[j].front+1.e-4,id+" wing bays overlap");
         const auto part=wing_bay(spec,box);
+        if(!tanks.panels().empty()){
+            double measured=0.;
+            for(const auto& q:tanks.panels())if(q.bay==int(i)){
+                check(q.inner>=box.inner-1.e-6 && q.outer<=box.outer+1.e-6 &&
+                      q.front==box.front && q.back==box.back && q.circuit==box.tank,id+" wrong rib interval");
+                measured+=q.wall.volume();
+            }
+            check(std::abs(part.volume-measured)<std::max(1.e-6,.004*part.volume),id+" wing rib volume versus quadrature");
+            continue;
+        }
         for(int side=0;side<2;++side){
             auto& b=bay[box.tank==2?2:side];
             b.volume+=part.volume;
             b.center+=Vec{side?part.center.x:-part.center.x,part.center.y,part.center.z}*part.volume;
         }
     }
+    for(const auto& panel:tanks.panels()){
+        const auto& wall=panel.wall;
+        const auto vertices=wall.vertices();
+        Vec first{};
+        double volume=0.;
+        for(const auto f:wall.faces()){
+            const auto a=vertices[f.a].xyz(),b=vertices[f.b].xyz(),c=vertices[f.c].xyz();
+            const auto dv=a.dot(b.cross(c))/6.;
+            first+=(a+b+c)*(.25*dv);
+            volume+=dv;
+        }
+        check(volume>0. && std::abs(volume-wall.volume())<volume*1.e-7 &&
+              (first/volume-wall.center).length()<1.e-5,id+" wing signed volume or moment");
+        if(panel.style==WetPanel::flap)
+            check(panel.front>spec.plan.hinge && panel.back<1.,id+" moving tank ahead of hinge");
+        if(panel.style==WetPanel::fixed)
+            check(spec.id=="B-52H" && panel.wall.carrier==WingR && volume>2.64,id+" non-jettisonable pod");
+        for(int side=0;side<2;++side){
+            auto& b=bay[panel.circuit==2?2:side];
+            b.volume+=volume;
+            b.center+=Vec{side?first.x:-first.x,first.y,first.z};
+        }
+        const Vec direction{.48,-.64,.6};
+        const double right=panel.level(1,direction,.33);
+        const double left=panel.level(0,{-direction.x,direction.y,direction.z},.33);
+        check(std::abs(left-right)<1.e-8 &&
+              std::abs(body_fuel_fraction({&wall,1},direction,right)-.33)<.0001,id+" mirrored rib fill");
+    }
     auto& body=bay[2];
     const auto cells=tanks.cells();
     for(std::size_t i=0;i<cells.size();++i){
         const auto& c=cells[i];
+        if(c.face_count){
+            // Reintegrate from the native wall data about the aircraft datum.
+            // Its envelope may include an inlet or a wheel bay.
+            double v=0.;
+            Vec first{};
+            const auto points=c.vertices();
+            for(const auto face:c.faces()){
+                const Vec a=points[face.a].xyz(),b=points[face.b].xyz(),d=points[face.c].xyz();
+                const double dv=a.dot(b.cross(d))/6.;
+                v+=dv;
+                first+=(a+b+d)*(.25*dv);
+            }
+            check(v>0. && std::abs(v-c.volume())<1.e-7*v && (first/v-c.center).length()<1.e-6,
+                  id+" signed volume or first moment");
+            check(c.contains(c.screen),id+" transfer pickup in a dry pocket");
+            double tiled=0.;
+            const auto tile=c.half*.5;
+            for(double x:{-tile.x,tile.x})for(double y:{-tile.y,tile.y})for(double z:{-tile.z,tile.z}){
+                const auto part=c.volume_inside(c.center+Vec{x,y,z},tile);
+                check(part>=0. && part<=volume(tile),id+" support cell out of range");
+                tiled+=part;
+            }
+            check(std::abs(v-tiled)<1.e-7*v,id+" structural subdivision duplicated fuel");
+            body.volume+=v;
+            body.center+=first;
+            continue;
+        }
         body.volume+=volume(c.half);
         body.center+=c.center*volume(c.half);
         for(std::size_t j=0;j<i;++j){
@@ -122,8 +190,8 @@ void geometry(const Airframe& spec){
 // Batteries, pumps and radios do not stand in the fuel.
 void equipment(const Airframe& spec){
     const auto& tanks=fuel_tanks(spec);
-    for(const char* key:{"radar","irst","battery","power","hydraulic1","hydraulic2",
-                         "generator1","generator2","generator3","generator4"}){
+    for(const char* key:{"radar","weather_radar","irst","battery","battery2","battery3","power","hydraulic1","hydraulic2",
+                         "generator1","generator2","generator3","generator4","generator5","generator6","generator7","generator8"}){
         const auto* unit=installation(spec.id,key);
         if(!unit)continue;
         bool wet=false;
@@ -144,8 +212,16 @@ void liquid(const Airframe& spec){
             double total=0.,held=0.;
             for(const auto& cell:cells){
                 const double local=level-down.x*cell.center.x-down.y*cell.center.y;
-                total+=volume(cell.half);
-                held+=volume(cell.half)*tank_level_at(down,cell.half,down*local);
+                total+=cell.volume();
+                if(cell.face_count){
+                    const std::span<const FuelCell> one{&cell,1};
+                    const double wet=body_fuel_fraction(one,down,level);
+                    held+=cell.volume()*wet;
+                    check(std::abs(wet+body_fuel_fraction(one,-down,-level)-1.)<1.e-6,"complementary cuts");
+                    const double individual=body_fuel_level(one,down,fraction);
+                    check(std::abs(body_fuel_fraction(one,down,individual)-fraction)<.0001,
+                          std::string(spec.id)+" individual chamber level");
+                }else held+=cell.volume()*tank_level_at(down,cell.half,down*local);
             }
             check(std::abs(held/total-fraction)<.0001,std::string(spec.id)+" body surface volume");
         }
@@ -196,6 +272,87 @@ void readers(const Airframe& spec){
 }
 
 // Fuel leaves only through an engine or a hole.
+void compartments(const Airframe& spec){
+    const auto& t=fuel_tanks(spec);
+    if(t.cells().empty() || !t.cells().front().face_count)return;
+    const double limit=spec.fuel_capacity_kg*t.tank[2].share;
+    const std::string id(spec.id);
+    TankFeed circuit;
+    double total=.64*limit;
+    circuit.inventory(t,limit,total);
+    check(circuit.charges.size()>=t.cells().size(),id+" missing chamber");
+    check(circuit.transfer(t,5.).length()<1.e-9,id+" initial centroid displaced");
+    const auto verify=[&](const TankFeed& test,Vec shift){
+        double kg=0.,capacity=0.,net=0.;
+        Vec first{};
+        for(const auto& c:test.charges){
+            check(c.kg>=-1.e-8 && c.kg<=c.capacity_kg+1.e-5,id+" compartment overflow");
+            check(c.capacity_kg<=c.volume_m3*fuel_density_kg_m3+.001,id+" volume lost in transfer");
+            first+=c.center*c.kg;
+            net+=c.transfer_kg_s;
+            kg+=c.kg;
+            capacity+=c.capacity_kg;
+        }
+        check(std::abs(capacity-limit)<1.e-6 && std::abs(total-kg)<1.e-6 && std::abs(net)<1.e-8,
+              id+" net fuel appeared in the pipework");
+        if(kg>0.)check((first/kg-t.tank[2].center-shift).length()<.00002,id+" chamber mass arm");
+    };
+    verify(circuit,{});
+    if(circuit.charges.size()>1){
+        auto driven=circuit;
+        const auto stationary=driven.charges;
+        auto isolated=driven;
+        const std::array<double,32> shut{};
+        total-=.35;
+        circuit.settle(total);
+        driven.settle(total);
+        isolated.settle(total);
+        for(int k=0;k<physics_hz;++k){
+            auto no_pressure=circuit.transfer(t,0.);
+            auto pumped=driven.transfer(t,.24);
+            auto closed=isolated.transfer(t,.24,shut);
+            verify(circuit,no_pressure);
+            verify(driven,pumped);
+            verify(isolated,closed);
+        }
+        check(driven.at_collector(0.)>circuit.at_collector(0.),id+" no pressure-dependent transfer");
+        for(std::size_t j=0;j<stationary.size();++j)if(stationary[j].outlets){
+            check(stationary[j].kg==circuit.charges[j].kg,id+" unpowered donor emptied");
+            if(j<t.cells().size())
+                check(stationary[j].kg==isolated.charges[j].kg,id+" severed transfer branch emptied");
+        }
+        total+=.15;
+        driven.settle(total);
+        verify(driven,driven.transfer(t,0.));
+    }
+    // A tear can empty only the cell whose wall it crossed. Keep the
+    // transfer pump disconnected, change time step across the debit.
+    if(t.cells().size()<2)return;
+    const int old=physics_hz;
+    set_physics_hz(120);
+    Start start;start.aircraft=spec.id;start.hot=true;
+    Systems sys(start);
+    FlightState f;
+    f.nz=1.;
+    f.tanks_kg[2]=f.fuel_kg=.55*limit;
+    DamageEffects cut;
+    cut.fuel_path[2]=0.;
+    const auto& first=t.cells().front();
+    const auto point=std::ranges::min_element(first.vertices(),{},&FuelVertex::y)->xyz();
+    cut.apertures.push_back({2,point-first.center,1.e4,first.center,first.half,true,0});
+    const auto cmd=Systems::initial(start);
+    const double loss=sys.update(f,cmd,cut).leak_kg_s[2]*fixed_dt;
+    auto before=sys.state().tanks[2].charges;
+    check(loss>0. && std::abs(loss-before.front().kg)<1.e-6,id+" leak escaped adjacent chamber");
+    set_physics_hz(360);
+    f.tanks_kg[2]=f.fuel_kg-=loss;
+    check(sys.update(f,cmd,cut).leak_kg_s[2]<1.e-6,id+" dry chamber drew through a closed transfer valve");
+    const auto& after=sys.state().tanks[2].charges;
+    for(std::size_t i=1;i<after.size();++i)
+        check(std::abs(after[i].kg-before[i].kg)<1.e-6,id+" remote chamber changed after wall loss");
+    set_physics_hz(old);
+}
+
 void balance(const Airframe& spec){
     set_physics_hz(120);
     const auto& tanks=fuel_tanks(spec);
@@ -221,8 +378,21 @@ void balance(const Airframe& spec){
     hull.update(fdm.state(),{},{});
     const auto cut=hull.effects();
     check(!cut.apertures.empty(),id+" torn wall did not open a tank");
-    for(const auto& hole:cut.apertures)
-        check(in_tank(spec,tanks,hole.tank,hole.bay_center),id+" opening is away from its tank");
+    for(const auto& hole:cut.apertures){
+        if(hole.panel>=0){
+            check(std::size_t(hole.panel)<tanks.panels().size(),id+" absent baffle");
+            const auto& panel=tanks.panels()[hole.panel];
+            check((panel.center(hole.side)-hole.bay_center).length()<1.e-6,id+" aperture in adjacent wing bay");
+            const auto p=hole.offset+hole.bay_center;
+            double bottom,top;
+            check(panel.vertical_cut(std::abs(p.x),p.z,bottom,top)&&
+                  p.y>=bottom-1.e-6 && p.y<=top+1.e-6,id+" dry wing wall");
+        }
+        else if(hole.chamber<0)check(in_tank(spec,tanks,hole.tank,hole.bay_center),id+" opening is away from its tank");
+        else check(hole.tank==2 && std::size_t(hole.chamber)<tanks.cells().size() &&
+                   (tanks.cells()[hole.chamber].center-hole.bay_center).length()<1.e-6,
+                   id+" opening on wrong vessel");
+    }
     const auto& s=fdm.state();
     const auto first=s.tanks_kg;
     const double rest=s.mass_kg-s.fuel_kg;
@@ -276,7 +446,7 @@ int main(int argc,char** argv){
         for(const auto& id:fleet){
             const auto& spec=airframe(id);
             std::cout<<id<<'\n';
-            geometry(spec);equipment(spec);liquid(spec);travel(spec);readers(spec);
+            geometry(spec);equipment(spec);liquid(spec);travel(spec);readers(spec);compartments(spec);
             // The tanks of a type without a mesh have no wall to open.
             if(installation(spec.id,"tank3") || installation(spec.id,"tank1"))balance(spec);
         }

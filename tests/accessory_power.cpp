@@ -52,6 +52,17 @@ struct Bench {
         const auto& e=s.electrical;
         const auto& h=s.hydraulics;
         const double generation=s.generator_load[0]+s.generator_load[1];
+        double cells=0.,heat=0.,chemical=0.,sources=0.;
+        for(const auto& pack:s.batteries){
+            cells+=pack.current_a;
+            heat+=pack.heat_w;
+            chemical+=pack.stored_j;
+        }
+        for(double amps:s.generator_current)sources+=amps;
+        near(sources,generation,1.e-8,"individual generator current does not reach buses");
+        near(cells,e.battery_a,1.e-8,"unaccounted battery current");
+        near(heat,e.cell_heat_w,1.e-8,"unaccounted battery heat");
+        near(chemical,e.stored_j,1.e-8,"unaccounted chemical energy");
         near(generation+e.battery_a,s.bus_current+e.fault_a,1.e-8,"electric current balance");
         near(generation*e.source_v,e.generator_w,1.e-7,"generator terminals");
         near(s.bus_current*s.bus_volts,e.load_w,1.e-7,"bus terminals");
@@ -207,11 +218,21 @@ void electrical_loads(){
         check(!s.powered && s.electrical.fault_heat_w>0. && s.electrical.fault_a>0. && s.bus_current==0.,"short is not an open circuit");
         b.damage.bus_short=false;
         b.damage.generator_health.fill(1.);
+        const double before_recovery=s.charge;
         b.step();
-        check(s.electrical.battery_a<0. && s.powered,"charging did not resume");
-        for(int i=0;i<50;++i)b.step();
-        near(s.charge,1.,1.e-12,"battery failed to reach full charge");
-        near(s.electrical.battery_a,0.,1.e-9,"charge limiter failed at full capacity");
+        if(std::string_view(id)=="MiG-29A"){
+            // GAF T.O. 1F-MIG29-1, Electrical power, Batteries. The
+            // charging voltage exceeds the onboard generator voltage.
+            check(s.powered && before_recovery<1.,"silver-zinc source was not used");
+            for(int i=0;i<50;++i)b.step();
+            near(s.charge,before_recovery,1.e-12,"silver-zinc pack recharged in flight");
+            near(s.electrical.battery_a,0.,1.e-9,"unexpected reverse battery current");
+        }else{
+            check(s.electrical.battery_a<0. && s.powered,"charging did not resume");
+            for(int i=0;i<50;++i)b.step();
+            near(s.charge,1.,1.e-12,"battery failed to reach full charge");
+            near(s.electrical.battery_a,0.,1.e-9,"charge limiter failed at full capacity");
+        }
         b.damage.generator_health.fill(.02);
         b.command.battery=false;
         b.step();
@@ -491,6 +512,61 @@ void generator_branches(){
     }
 }
 
+void installed_sources(){
+    for(auto id:{"MiG-29A","Lightning-F6"}){
+        Bench b(id);
+        b.command.battery=false;
+        for(int side=0;side<2;++side){
+            b.flight.engines[side].running=false;
+            const auto& s=b.step();
+            check(s.powered && s.generator_drive[0]>.99 && s.generator_drive[1]>.99,
+                  "one stopped engine disabled the common drive");
+            check(s.generator_current[0]>0. && s.generator_current[1]==0.,
+                  "AC alternator supplying direct current");
+            b.flight.engines[side].running=true;
+        }
+        b.damage.generator_health[0]=0.;
+        check(!b.step().powered && b.system.state().generator_drive[1]>.99,
+              "AC alternator back-fed a disconnected DC system");
+    }
+    {
+        Bench b("Mirage-2000-5");
+        const auto& s=b.step();
+        check(s.generator_current[0]>0. && s.generator_current[1]>0.,"one M53, two machines");
+        b.damage.generator_health[0]=0.;
+        check(b.step().generator_current[0]==0. && s.generator_current[1]>0.,"shared shaft, separate machines");
+        b.flight.engines[0].running=false;
+        check(!b.step().generator && s.electrical.battery_a>0.,"stopped common shaft");
+    }
+    {
+        Bench b("B-52H");
+        for(auto& e:b.flight.engines)e.running=false;
+        b.flight.engines[0].running=true;
+        const auto& s=b.step();
+        check(!s.generator && s.batteries[0].current_a>0. && s.batteries[1].current_a>0.,
+              "non-generator shaft supplied a generator");
+        b.damage.battery_path[0]=0.;
+        const double left=s.batteries[0].stored_j;
+        b.step();
+        near(s.batteries[0].stored_j,left,1.e-8,"isolated battery drained");
+        check(s.batteries[1].current_a>0. && s.batteries[0].capacity_ah==22.,"second battery not independent");
+        b.flight.engines[5].running=true;
+        b.step();
+        check(s.generator_current[3]>0. && s.generator_current[2]==0. && s.generator_load[0]==0.,
+              "pod generator routed to wrong bus");
+    }
+    {
+        Bench b("A340-313");
+        b.damage.generator_health.fill(0.);
+        const auto& s=b.step();
+        check(s.batteries[0].capacity_ah==37. && s.batteries[1].current_a>0. &&
+              s.batteries[2].capacity_ah==37. && !s.batteries[2].current_a,"APU isolation or main pair");
+        b.damage.battery_path.fill(0.);
+        b.damage.battery_path[2]=1.;
+        check(!b.step().powered,"APU battery driving the aircraft bus");
+    }
+}
+
 void depletion(){
     set_physics_hz(30);
     Bench b("F-20");
@@ -618,6 +694,7 @@ int main(){
         moving_line();
         flow_rates();
         generator_branches();
+        installed_sources();
         depletion();
         const double supported=pickup_test(480,0.,1.6);
         const double uncovered=pickup_test(480,1.3,1.6);

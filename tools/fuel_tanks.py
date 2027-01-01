@@ -3,7 +3,7 @@
 
 data/fuel-tanks.json gives each type the share of the rated fuel in the left
 wing, the right wing and the body, the bays of the wing box that hold it, and
-boxes for the body tank. tools/tank_bays.py fits them to the room that the
+the signature of its closed chambers. tools/chamber_fit.py fits them to the room that the
 drawn airframe leaves. The flight model, the feed system, the drain walls, the
 wing bending and the drawn tanks all take their numbers from here.
 """
@@ -11,6 +11,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import fuel_surface
+import wing_cells
 
 DATA = Path(__file__).resolve().parents[1]/"data"
 STEPS = 200
@@ -34,7 +36,13 @@ def table(data=DATA):
 
 def fingerprint(entry):
     """Changes with every number that places a tank."""
-    kept = {k: entry[k] for k in ("share", "wing", "root", "cells") if k in entry}
+    kept = {k: entry[k] for k in ("share", "wing", "root", "cells", "form", "pickup","feed","ports") if k in entry}
+    if entry.get("form"):
+        for key,value in table().items():
+            if value.get("form")==entry["form"]:
+                plan=wing_cells.plans()[key]
+                kept["partitions"]={k:plan[k] for k in ("flap","fixed_pod","wing_names","ribs","divisions","upper_panel","tray_gap_m") if k in plan}
+                break
     return hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -172,25 +180,39 @@ def walls(cells):
     return out
 
 
-def layout(name, a, entry=None):
+def layout(name, a, entry=None, data=DATA):
     """Share, centre and feed order of the three tanks, plus the volumes that hold them."""
     entry = entry or table()[name]
     ribs, share = a["plan"]["ribs"], entry["share"]
     assert len(share) == 3 and share[0] == share[1] and min(share) >= 0. and abs(sum(share)-1.) < 1e-4, name
     assert len(entry["order"]) == 3 and set(entry["order"]) <= {1, 2, 3}, name
     wing, root, cells = (entry.get(k, []) for k in ("wing", "root", "cells"))
-    # Slices of volume for the first and second moments of each tank.
+    chambers = fuel_surface.load(name, entry["form"], data) if entry.get("form") else []
+    if chambers and cells:
+        raise ValueError(f"{name}: a compartment has two definitions")
+    # Actual closed rib volumes and their second moments. Only parameter
+    # studies without an installed airframe retain the slice approximation.
+    panels=wing_cells.build(name,a["plan"],wing,root) if chambers else []
     parts = [[], [], []]
-    for bay in wing:
-        parts[1] += slices(ribs, bay)
+    if panels:
+        for p in panels:
+            v,c,h=p["volume"],p["center"],p["equivalent"]
+            if p["circuit"]==0:parts[1].append((v,c,h))
+            else:parts[2].extend(((v,c,h),(v,(-c[0],*c[1:]),h)))
+    else:
+        for bay in wing:
+            parts[1] += slices(ribs, bay)
+        for bay in root:
+            half = slices(ribs, bay)
+            parts[2] += half+[(v, (-c[0], *c[1:]), h) for v, c, h in half]
     parts[0] = [(v, (-c[0], *c[1:]), h) for v, c, h in parts[1]]
-    for bay in root:
-        half = slices(ribs, bay)
-        parts[2] += half+[(v, (-c[0], *c[1:]), h) for v, c, h in half]
     parts[2] += [(8.*math.prod(h), c, h) for _, c, h in cells]
+    parts[2] += [(c["volume"], c["center"], c["equivalent"]) for c in chambers]
     side = sum(bay_volume(ribs, b) for b in wing)
     body = sum(8.*math.prod(h) for _, _, h in cells)+2.*sum(bay_volume(ribs, b) for b in root)
+    body += sum(c["volume"] for c in chambers)
     volume = [side, side, body]
+    if panels:volume=[sum(v for v,_,_ in group) for group in parts]
     tanks, total = [], sum(share)
     for i, rows in enumerate(parts):
         held = sum(v for v, _, _ in rows)
@@ -201,8 +223,15 @@ def layout(name, a, entry=None):
                 for k in range(3)]
         tanks.append(dict(share=share[i]/total, center=[round(v, 6) for v in centre],
                           half=[round(v, 5) for v in half], order=entry["order"][i], volume=volume[i]))
-    return dict(wing=wing, root=root, cells=[[*c, w] for c, w in zip(cells, walls(cells))],
-                volume=[t["volume"] for t in tanks], tanks=tanks, pumps=pumps(ribs, entry, tanks))
+    transfer=[]
+    for i,c in enumerate(chambers):
+        if c["name"]==entry["feed"] or "ports" not in entry:
+            continue
+        x,y,z,r,_=entry["ports"][c["name"]]
+        transfer.append(["transfer"+str(i+1),c["part"],[x,y,z],[r,round(.97*r,5),r]])
+    return dict(wing=wing, root=root, cells=[[*c, w] for c, w in zip(cells, walls(cells))], chambers=chambers,
+                transfers=transfer,ports=entry.get("ports",{}),panels=panels,
+                volume=[t["volume"] for t in tanks], tanks=tanks, pumps=pumps(ribs, entry, tanks, panels))
 
 
 def wing_pump(ribs, bays):
@@ -233,13 +262,24 @@ def wing_pump(ribs, bays):
     return best[1], best[2]
 
 
-def pumps(ribs, entry, tanks):
+def pumps(ribs, entry, tanks, panels=()):
     """The box around each pickup, which the feed system lets slosh: carrier, centre, half size."""
     out = [None]*3
     if entry.get("wing"):
-        (x, y, z), half = wing_pump(ribs, entry["wing"])
+        bays=entry["wing"]
+        if panels:
+            # The boost unit belongs to an inner rib interval. An outer
+            # wing must never leave its pump suspended on the root.
+            options=[p for p in panels if p["style"]=="rib" and p["circuit"]==0 and p["part"]==4]
+            if not options:raise ValueError("no inboard pump bay")
+            best=max(options,key=lambda p:p["volume"]/(1.+p["inner"]-ribs[0][0]))
+            bays=[dict(bays[best["bay"]],inner_m=best["inner"]+.003,outer_m=best["outer"]-.003)]
+        (x, y, z), half = wing_pump(ribs, bays)
+        if panels:half=[.955*h for h in half]
         out[:2] = [3, [-x, y, z], half], [4, [x, y, z], half]
-    if entry.get("cells"):
+    if entry.get("form"):
+        out[2] = entry["pickup"]
+    elif entry.get("cells"):
         # The collector is the largest cell near the centre of the tank.
         at = tanks[2]["center"][2]
         # Tanks on both sides feed the one on the right. The pump draws from it.
@@ -247,7 +287,10 @@ def pumps(ribs, entry, tanks):
     elif entry.get("root"):
         (x, y, z), half = wing_pump(ribs, entry["root"])
         out[2] = [4, [x, y, z], half]
-    return [r and [r[0], [round(v, 4) for v in r[1]], [math.floor(v*1e4)/1e4 for v in r[2]]] for r in out]
+    placed = [r and [r[0], [round(v, 4) for v in r[1]], [math.floor(v*1e4)/1e4 for v in r[2]]] for r in out]
+    if entry.get("form"):
+        placed[2] = entry["pickup"]
+    return placed
 
 
 def empty_centre(a, tanks):
@@ -301,18 +344,69 @@ def travel(a, tanks):
     return max(abs(reference_centre(a, tanks, fill)-reference) for fill in levels)
 
 
+def transfers(name, bodies, plan):
+    """Downstream valves per chamber. Paired feeds stay on their own side.
+    A common source splits its flow over the receiving check valves. Empty
+    outlets identify the chambers that supply the engine collector."""
+    if not bodies:
+        return []
+    if len(bodies)>31:
+        raise ValueError(name+": too many fuel transfer nodes")
+    def tag(c):
+        return c["name"].removesuffix("-L").removesuffix("-R")
+    def side(c):
+        return c["name"][-1] if c["name"].endswith(("-L","-R")) else ""
+    links = []
+    for item in bodies:
+        if tag(item) in plan.get("feeds",[plan["feed"]]):
+            links.append((0,0.))
+            continue
+        dest, threshold = plan.get("transfer",{}).get(tag(item),(plan["feed"],0.))
+        outlets = [j for j,c in enumerate(bodies) if tag(c)==dest and
+                   (not side(item) or not side(c) or side(item)==side(c))]
+        if not outlets or threshold<0.:
+            raise ValueError(f"{name}: missing downstream cell {dest}")
+        links.append((sum(1<<i for i in outlets),threshold*.001))
+    def visit(i, seen):
+        if i in seen:
+            raise ValueError(f"{name}: cyclic fuel transfer")
+        for j in range(len(bodies)):
+            if links[i][0]&(1<<j):
+                visit(j,seen|{i})
+    for i in range(len(bodies)):
+        visit(i,set())
+    return links
+
+
 def source(layouts, val):
     """Generated table for src/installations.cpp."""
     row = lambda v: "{"+", ".join(map(val, v))+"}"
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
            "// Generated by tools/aircraft.py from data/fuel-tanks.json.",
            "constexpr FuelCell cells[] = {"]
-    where, count = {}, 0
+    where, count, points, faces = {}, 0, 0, 0
+    plans=json.loads((DATA/"tank-plans.json").read_text("utf8"))["aircraft"]
     for name, entry in layouts.items():
-        where[name] = [count, len(entry["cells"])]
+        where[name] = [count, len(entry["cells"])+len(entry["chambers"])]
         for carrier, centre, half, sides in entry["cells"]:
             out.append(f"    {{{carrier}, {row(centre)}, {row(half)}, {sides}}},")
         count += len(entry["cells"])
+        valves=transfers(name,entry["chambers"],plans.get(name,{}))
+        for c,(mask,threshold) in zip(entry["chambers"],valves):
+            if c["name"] in entry["ports"]:
+                x,y,z,r,_=entry["ports"][c["name"]]
+                screen=[x,y-.90*r,z]
+                radius=.29*r
+            else:
+                _,(x,y,z),(w,h,d)=entry["pumps"][2]
+                screen=[x,y-.991*h,z+.018*d]
+                radius=.29*min(.115,w*.39,d*.51,h*.70)
+            out.append(f'    {{{c["part"]}, {row(c["center"])}, {row(c["half"])}, 0, {val(c["volume"])}, '
+                       f'{points}, {len(c["points"])}, {faces}, {len(c["faces"])}, {json.dumps(c["name"])}, '
+                       f'{mask}, {val(threshold)}, {row(screen)}, {val(radius)}}},')
+            points += len(c["points"])
+            faces += len(c["faces"])
+            count += 1
     out += ["};", "// Wing bays: 0 for the tank of each wing, 2 for the part that belongs to the body tank.",
             "constexpr FuelBay bays[] = {"]
     count = 0
@@ -322,13 +416,45 @@ def source(layouts, val):
         for tank, bay in ours:
             out.append(f"    {{{tank}, {', '.join(val(bay[k]) for k in BAY)}}},")
         count += len(ours)
+    out+=["};","constexpr WetPanel wet_panels[] = {"]
+    count=0
+    for name,entry in layouts.items():
+        where[name]+=[count,len(entry["panels"])]
+        for p in entry["panels"]:
+            fields=", ".join(val(p[k]) for k in ("inner","outer","front","back"))
+            out.append(f'    {{{p["bay"]}, {p["circuit"]}, {fields}, WetPanel::{p["style"]}, '
+                       f'{{{p["part"]}, {row(p["center"])}, {row(p["half"])}, 0, {val(p["volume"])}, '
+                       f'{points}, {len(p["points"])}, {faces}, {len(p["faces"])}, {json.dumps(p["name"])}}}}},')
+            points+=len(p["points"])
+            faces+=len(p["faces"])
+            count+=1
     out += ["};", "constexpr FuelTanks layouts[] = {"]
     for name, entry in layouts.items():
         tanks = []
         for t, pump in zip(entry["tanks"], entry["pumps"]):
             _, at, size = pump or [0, [0., 0., 0.], [0., 0., 0.]]
-            tanks.append(f"{{{val(t['share'])}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}}}")
+            tanks.append(f"{{{val(t['share'])}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}}}")
         out.append(f'    {{"{name}", {{{{')
         out += [f"        {t}," for t in tanks]
         out.append(f'    }}}}, {", ".join(map(str, where[name]))}}},')
     return "\n".join([*out, "};", ""])
+
+
+def wall_source(layouts):
+    """Fixed point geometry is local to the simulation translation unit."""
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated by tools/aircraft.py from data/tank-forms. Local triangle indices."]
+    for kind, decl in (("points", "FuelVertex wet_points"), ("faces", "FuelTriangle wet_faces")):
+        out.append(f"constexpr {decl}[] = {{")
+        for members in ("chambers","panels"):
+          for key, entry in layouts.items():
+            for chamber in entry[members]:
+                out.append(f'    // {key} {chamber["name"]}')
+                values = chamber[kind]
+                for i in range(0, len(values), 8):
+                    rows = values[i:i+8]
+                    if kind == "points":
+                        rows = [[round(v*fuel_surface.SCALE) for v in p] for p in rows]
+                    out.append("    "+"".join("{%d,%d,%d}," % tuple(r) for r in rows))
+        out.append("};")
+    return "\n".join([*out, ""])
