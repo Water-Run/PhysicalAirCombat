@@ -5,6 +5,5 @@
 | 目录 | 内容 |
 | --- | --- |
 | [units](units/README.md) | 机内设备位置普查工具 |
-| [hull](hull/README.md) | 机身截面受力 |
-| [f20](f20/README.md) | F‑20 机尾与机身站位 |
+| [f20](f20/README.md) | F‑20 机尾、方向舵和喷口外形 |
 | [light-trial](light-trial/README.md) | 陆地环境光样片 |
