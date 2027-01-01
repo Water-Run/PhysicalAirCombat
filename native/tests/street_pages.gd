@@ -8,6 +8,10 @@ const STREAM:=preload("res://road_stream.gd")
 
 func _init()->void:
     var args:=OS.get_cmdline_user_args()
+    if args.size()<2:
+        printerr("Expected OLD_DATA NEW_DATA [KEY ...]")
+        quit(2)
+        return
     var keys:=args.slice(2)
     if keys.is_empty():
         for record in JSON.parse_string(FileAccess.get_file_as_string(args[1]+"/city/districts.json")):keys.append(record.key)
