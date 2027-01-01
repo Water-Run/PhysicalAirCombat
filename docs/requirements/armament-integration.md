@@ -30,11 +30,18 @@
 - `ebb40267` 将模拟弹种按供弹组存入计划、模板、编队成员和录像。固定双管或旋转多管只共用本门的弹仓。歼‑12 的 30 mm 和 23 mm 组分别选取，独立扣弹。外部挂载预设不覆盖弹带，换机时清除。弹丸总质量已计入备弹，不另加到外挂合计。
 - 「随炮型」采用目录设定。其余选择用于比较材料响应，保持弹重、参考初速和数量不变。实际历史弹带、装药、引信和穿透能力仍未标定，不能把选择项当作某批次实际配弹清单。武备试验中的来弹独立于受试飞机的弹带。
 - `2e3c484d` 分别记录释放后首个受力点、末次受力点和采样传播结束。最后一项还包括穿出后到达观测边界的路程。验算空气作用时保留原用例，另比较同一受力点和无遮挡全程，避免将不同终点的停止时间当作同程时延。战斗部展台拖动游标时，受力点与分部件做功同步增减，上方色条给出整次合计。
+- [战斗部目录](../../src/stores.cpp)共 28 条，其中 PL‑12 和 AIM‑9P4 的分类待核。两件可做未起爆对照。其余 26 件在无空气和有空气条件下各运行一次，52 组均满足首次受力不晚于末次受力、末次受力不晚于传播结束。这里验证时序关系，不能据此认定实物毁伤能力。
 - `5f67b28b` 让展台和飞行共用喷口变换与发动机燃烧时钟。25 种动力展品在两种气压下核对起动、工作、燃尽和倒序回看，共 250 次对照。旧录像保留原有画面时钟。尾焰几何和发光仍为显示拟合，传感器也仍采用简化的光信号与回波模型。
 
 ![机炮受击明细](../media/armament/20-gsh-ledger.png)
 
 *图 3　一次试验中的材料功、弹体变形、传热和三个传播时刻。不同接触条件会改变结果。*
+
+![歼‑12 的两组机炮和余弹合计](../media/armament/21-j12-ammunition.png)
+
+*图 4　Windows 导出包中，歼‑12 两组机炮分别装入 80 发和 120 发，弹丸合计 41.80 kg。右下方的 150.0 kg 是外挂质量。*
+
+`9ec6465f` 用字体实际宽度检查简体、繁体和另外七种语言。对照 320 与 405 像素宽的面板，长选项移到炮型下方，余弹与弹丸总质量按需分行。弹种菜单保留完整选项。对照项覆盖 F‑20 的默认弹种与破片燃烧，以及歼‑12 与歼‑10A 在配置页换机后的实际数值。
 
 ## 型号与年代
 
@@ -50,12 +57,18 @@
 
 ```sh
 python tools/aircraft.py --check
-cmake --build build-sim --target armament_bench impact_checks store_flight store_body armament_checks
+cmake --build build-sim --target armament_bench impact_checks store_flight store_body armament_checks time_steps
 build-sim/armament_bench . --transport
 python tools/armament_survey.py --sections build-sim/armament_bench --save local/receiver-skin.json
-ctest --test-dir build-sim --output-on-failure -R "^(breakup|encounters|cabin|store_flight|store_body|armament_service)$"
+ctest --test-dir build-sim --output-on-failure -R "^(breakup|encounters|cabin|store_flight|store_body|armament_service|time_steps)$"
 godot --headless --path native -s res://tests/loadout_ui.gd -- --qa
 godot --headless --path native -s res://tests/carried_stores.gd -- --gear-motion --every-tick
 godot --path native -- --qa --offline --trial-qa=3 --step-qa --metal-qa --gsh-qa
 godot --path native -- --qa --offline --armament-qa
+```
+
+`701c873c` 增加独立的 `trial-gsh` 检查。将参数中的文件换为待测包的主程序。结果保存在每次新建的测试目录里，包含配弹画面、同帧的烟尘和材料分层、回放明细及蒙皮偏差。
+
+```sh
+python tools/verify_trial.py --exe out/windows/PhysicalAirCombat.exe --case armament --case controls --case trial-gsh --case exhibits --case missions
 ```
