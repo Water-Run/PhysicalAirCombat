@@ -91,6 +91,11 @@ void fleet(){
                 if(const double c=wing.total(x,flaps,nose?-1.:wing.schedule(x,3000.,.2));c>best){best=c;alpha=x;}
             return std::pair(best,alpha);
         };
+        // One station carries either a flap or an aileron.
+        for(int k=0;k<400;++k){
+            const double x=std::lerp(a.plan.ribs[0].span,a.plan.ribs[a.plan.count-1].span,(k+.5)/400.);
+            require(a.elevons() || !(a.plan.flap_at(x) && a.plan.movable_tip(x)),name+" flap and aileron overlap");
+        }
         if(!wing.flapped()){require(std::abs(wing.total(8.,1.,0.)-wing.total(8.,0.,0.))<1.e-12,name+" has no flap");continue;}
         ++flapped;
         const auto still=crest(0.,false),flap=crest(1.,false),both=crest(1.,true);

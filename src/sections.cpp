@@ -641,7 +641,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // moment depends on surviving surface, pressure and actual angle.
         double aileron_volume=0.,aileron_inertia=0.;
         const bool roll_spoiler=plan.spoiler.count>0;
-        for(int k=roll_spoiler?0:split;k<section_count;++k){
+        for(int k=0;k<section_count;++k){
             const double x=span_at(plan,k),y=span_at(plan,k+1);
             const double chord=(roll_spoiler?plan.spoiler.rear-plan.spoiler.front:1.-plan.hinge)*plan.at(.5*(x+y)).chord();
             const double stock=(y-x)*plan.aileron_share(x,y)*chord*(1.-wing.trailing_loss[k]);
@@ -764,7 +764,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.span=mid;
             strip.area=(y-x)*rib.chord();
             total+=strip.area;
-            if(k>=split || roll_spoiler)outer_arm+=strip.area*mid*plan.aileron_share(x,y);
+            outer_arm+=strip.area*mid*plan.aileron_share(x,y);
         }
         // Jet momentum over this side's flap, debited from its own engine.
         double jet=0.;
@@ -853,8 +853,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double missing=1.-surviving;
             const double clean_cl=plan.lift(incidence);
             const double inboard_edge=span_at(plan,k),outboard_edge=span_at(plan,k+1);
-            const double moving=outboard || roll_spoiler?plan.aileron_share(inboard_edge,outboard_edge):
-                elevons?saturate((outboard_edge-std::max(inboard_edge,plan.flap_start_m))/(outboard_edge-inboard_edge)):0.;
+            const double moving=outboard || !elevons?plan.aileron_share(inboard_edge,outboard_edge):
+                saturate((outboard_edge-std::max(inboard_edge,plan.flap_start_m))/(outboard_edge-inboard_edge));
             const double actual=elevons&&!outboard?wing.flap.angle:wing.aileron.angle;
             const double deflection=actual*(1.-wing.trailing_loss[k])*moving;
             // Lift that the flap and the nose device add to this section.
@@ -1106,8 +1106,10 @@ void Structure::prune_span(int side,bool reload){
             const double u=(j+.5)/depth_cells;
             if(u<.115 && rib.span>=plan.slat_start_m)device[cell]=1;
             if(u>=plan.hinge){
-                if(k<split && plan.flap_at(rib.span))device[cell]=2;
-                if(k>=split && plan.movable_tip(rib.span))device[cell]=3;
+                // Flaps on either side of the structural seam are separate
+                // panels. One does not hold the other in place.
+                if(plan.flap_at(rib.span))device[cell]=row<span_cells/2?2:4;
+                else if(plan.movable_tip(rib.span))device[cell]=3;
             }
             if(device[cell])continue;
             const double depth=std::sqrt(4.*u*(1.-u))*(1.-.47*u);
@@ -1578,8 +1580,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
             const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
-                                    part<WingL?(plan.flap_at(x)?wing.flap.angle:0.):
-                                    plan.movable_tip(x)?wing.aileron.angle:0.;
+                                    plan.flap_at(x)?wing.flap.angle:plan.movable_tip(x)?wing.aileron.angle:0.;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection,part<WingL?u:0.);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be

@@ -1455,7 +1455,7 @@
     "flap_lift": {
       "clean": 1.51,
       "peak": 2.989,
-      "gain": 0.945
+      "gain": 0.946
     },
     "service": {
       "hours": 66000,
@@ -1463,6 +1463,9 @@
       "reference": "Aircraft Commerce 70, 737-800 utilisation 3300 FH per year over a simulated 20-year example. Not the FAA cycle limit"
     },
     "plan": {
+      "flap_end_m": 12.43,
+      "aileron_start_m": 12.43,
+      "aileron_end_m": 16.2,
       "division": 3,
       "hinge": 0.746,
       "full_wing_fuel_sag_m": 0.1,

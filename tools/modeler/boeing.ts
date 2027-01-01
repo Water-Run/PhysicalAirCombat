@@ -742,9 +742,11 @@ export class Boeing {
         };
         const wheel=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
         // The outer flap runs on to just past the last track fairing. Aileron
-        // and fixed tip follow. The ends are read from the fairings (fit).
+        // and fixed tip follow. The ends are read from the fairings (fit) and
+        // kept with the wing, where the forces take them from as well.
+        const {flap_end_m,aileron_start_m,aileron_end_m}=spec.plan;
         const inner=slice[0][0],last=slice.at(-1)![0];
-        const trailing:[string,number,number][]=j?[["flap",inner,12.43],["aileron",12.43,16.2],["",16.2,last]]:[["flap",inner,last]];
+        const trailing:[string,number,number][]=j?[["flap",inner,flap_end_m],["aileron",aileron_start_m,aileron_end_m],["",aileron_end_m,last]]:[["flap",inner,last]];
         const fixed=trailing.map(([label,from,to])=>foil(carrier,mat,ribsBetween(slice,from,to),side,{...socket("B737-800","leading edge",.123),
           ...(label?socket("B737-800",label,hinge):{}),uvScale:17.9,chordUV:true}));
         if(!j){

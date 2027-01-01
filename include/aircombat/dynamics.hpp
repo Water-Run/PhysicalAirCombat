@@ -98,6 +98,12 @@ struct Planform {
     double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
     double slat_start_m=0.; // fixed inboard leading edge
     double aileron_end_m=0.; // optional fixed tip
+    // Where the structural seam of the wing lies under the flaps. Zero
+    // for flaps that end at the seam, with the ailerons outboard of it.
+    double aileron_start_m=0.,flap_end_m=0.;
+    double seam()const{return ribs[division].span;}
+    double aileron_from()const{return aileron_start_m>0.?aileron_start_m:seam();}
+    // Share of the span between two stations that carries the roll surface.
     double aileron_share(double a,double b) const {
         if(spoiler.count){
             double moving=0.;
@@ -107,10 +113,10 @@ struct Planform {
             }
             return saturate(moving/(b-a));
         }
-        return aileron_end_m>0.?saturate((aileron_end_m-a)/(b-a)):1.;
+        return saturate(((aileron_end_m>0.?std::min(b,aileron_end_m):b)-std::max(a,aileron_from()))/(b-a));
     }
     bool movable_tip(double span) const {
-        return !spoiler.count && (aileron_end_m<=0. || span<aileron_end_m);
+        return !spoiler.count && span>=aileron_from() && (aileron_end_m<=0. || span<aileron_end_m);
     }
     double flap_gap_inner_m=0.,flap_gap_outer_m=0.; // fixed aft wheel fairing
     struct RollSpoiler {
@@ -126,7 +132,8 @@ struct Planform {
     // fractions of local chord per sine of the measured flap stroke.
     struct Slot {double split{},vane_ratio{},vane_track{},main_track{};} slot{};
     bool flap_at(double span)const{
-        return span>=flap_start_m && (span<flap_gap_inner_m || span>=flap_gap_outer_m);
+        return span>=flap_start_m && span<(flap_end_m>0.?flap_end_m:seam()) &&
+               (span<flap_gap_inner_m || span>=flap_gap_outer_m);
     }
     bool wheel_fairing(double span)const{
         return flap_gap_inner_m>0. && span>=flap_gap_inner_m && span<flap_gap_outer_m;

@@ -180,7 +180,7 @@ int main(int argc,char** argv){
     // vulnerable ventral tail, and the high-aspect wing on short final.
     constexpr std::pair<const char*,int> quick[]{
         {"F-15C",3},{"Mirage-2000-5",7},{"Su-15TM",5},{"B737-800",4},{"B-52H",5},{"C-130H",8},{"J-7G",9},{"MiG-29A",10},
-        {"B-1B",0},{"J-8I",0},{"U-2S",0},
+        {"Tu-144D",0},{"Tu-144D",10},{"B-1B",0},{"J-8I",0},{"U-2S",0},
         {"MiG-31B",10},{"SR-71A",10},
         // Nose-first on a light wing, roll lost to the brakes, slow roll
         // trim, and a run along the runway on one engine.

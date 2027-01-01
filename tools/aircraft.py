@@ -381,7 +381,9 @@ def high_lift(profiles):
         if flap:
             assert 0 <= flap["slots"] <= 3 and 0. < flap["deg"] <= 60. and 0. <= flap["aft"] <= .3
             inner = max(ribs[0][0], wing.get("flap_start_m", 0.))
-            outer = flap["to"]*half if "to" in flap else ribs[wing["division"]][0]
+            # The model and the forces share this station where the wing has it.
+            assert not ("to" in flap and "flap_end_m" in wing), name
+            outer = flap["to"]*half if "to" in flap else wing.get("flap_end_m", ribs[wing["division"]][0])
             assert inner < outer <= ribs[-1][0]+1.e-6
             gap = [share*half for share in flap["gap"]] if "gap" in flap else wing.get("flap_gap_m", (0., 0.))
             # The published area of the flaps gives their chord.
@@ -754,14 +756,18 @@ def generate():
                 gauge_mm,width_mm,framed=sheets[name][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
                 plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
-        stops=("flap_start_m","slat_start_m","aileron_end_m")
+        stops=("flap_start_m","slat_start_m","aileron_end_m","aileron_start_m","flap_end_m")
         last=max((i for i,k in enumerate(stops) if k in wing),default=-1)
         for key in stops[:last+1]:
             assert name in sheets
             x=wing.get(key,0.)
             split=wing["ribs"][wing["division"]][0]
             if key=="aileron_end_m":
-                assert split<x<=wing["ribs"][-1][0]
+                assert x==0. or split<x<=wing["ribs"][-1][0]
+            elif key in ("aileron_start_m","flap_end_m"):
+                # The flaps run past the structural seam, up to the ailerons.
+                assert x==0. or split<x<wing["ribs"][-1][0]
+                if x:assert wing["flap_end_m"]<=wing["aileron_start_m"]<wing["aileron_end_m"]
             elif key=="slat_start_m":
                 # A fixed leading edge has no exposed span beyond this point.
                 assert x==0. or wing["ribs"][0][0]<=x<=wing["ribs"][-1][0]
@@ -770,7 +776,7 @@ def generate():
             plan+=", "+val(x)
         if "flap_gap_m" in wing:
             assert "slat_start_m" in wing
-            if "aileron_end_m" not in wing:plan+=", "+val(0.)
+            plan+=(", "+val(0.))*(len(stops)-1-last)
             inside,outside=wing["flap_gap_m"]
             assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
             plan+=", "+val(inside)+", "+val(outside)

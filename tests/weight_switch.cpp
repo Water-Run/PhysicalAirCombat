@@ -105,7 +105,7 @@ int main(int argc,char** argv){
         if(argc>1)std::filesystem::current_path(argv[1]);
         slow_flight("U-2S",44.);
         slow_flight("U-2S",60.);
-        for(const char* id:{"U-2S","SH-5","F-20","B737-800"})for(bool rejected:{false,true})ground_run(id,rejected,std::string(id)=="SH-5"?1.:.5);
+        for(const char* id:{"U-2S","C-130H","SH-5","F-20","B737-800"})for(bool rejected:{false,true})ground_run(id,rejected,std::string(id)=="SH-5"?1.:.5);
         for(double stick:{0.,.4})afloat("SH-5",stick);
         std::cout<<failures<<" failed\n";
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
