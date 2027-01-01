@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,sectionPoint,smooth,station,surface,mesh,
-        type Station,type Rib,type V} from "./geometry";
+        type Station,type Rib,type V,boxEnd,halfDepth,ribsBetween} from "./geometry";
+import {RUDDER,socket,tailRoot,tongue} from "./travel";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
@@ -592,9 +593,21 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     [.479,-2.396,2.036,-.143,.175],[1.067,-1.732,2.091,-.135,.172],
     [1.431,-1.161,2.02,-.133,.147],[1.698,-.333,1.98,-.14,.119],
   ];
+  const plan=plans[p.id];
+  const shape=plan.ribs as Rib[], split=plan.division;
+  const inner=shape.slice(0,split+1), outer=shape.slice(split);
+  const end=plan.hinge,slatLine=mig?.084:.115;
+  // Flaps start at the body side, leading edges outboard of the root extension.
+  // The foot of the MiG-29 fin stands 30 mm outboard of the wing root.
+  const flapStart=mig?1.724:shark?.835:.815,slatStart=mig?2.60:shark?1.67:1.71;
   if(mig)fulcrumShoulder(root,p,side);
   else {
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
+    // The flap sweeps the space behind its cove. The fillet ends there.
+    openWell(filletSkin,handed(side,[flapStart,-.7,.9],[1.9,.4,2.3]),false,undefined,undefined,[(x,z)=>{
+      const [r]=ribsBetween(shape,Math.abs(x));
+      return lerp(r[1],r[2],boxEnd(r,end))-z;
+    }]);
     if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
     else {
       // The fillet has its own upper skin below that of the wing.
@@ -608,13 +621,10 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       quad(group(root,"well lining"),p.darkMetal,roof);
     }
   }
-  const plan=plans[p.id];
-  const shape=plan.ribs as Rib[], split=plan.division;
-  const inner=shape.slice(0,split+1), outer=shape.slice(split);
-  const end=plan.hinge,slatLine=mig?.084:.115;
   for(const [g,ribs,character] of [[root,inner,"flap"],[wing,outer,"aileron"]] as const) {
     const begin=ribs[0], last=ribs[ribs.length-1];
-    const mainSkin=foil(g,mat,ribs,side,{front:slatLine+.001,rear:end,uvScale:span,
+    const mainSkin=foil(g,mat,ribs,side,{...socket(p.id,"leading edge",slatLine),
+      ...socket(p.id,character,end),uvScale:span,
       underside:g===root&&mig?gearSkin:g===root&&!mig?(_x,_z,y)=>y:undefined});
     if(shark && g===root){
       // Cut only the lower wing skin above the retracting main strut/oleo.
@@ -642,24 +652,26 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.116],[1.895,.179,.977]),true);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.677,.101,-1.17],[1.7,.263,.081]));
-    const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
-    const hinge=group(g,character,anchor);
-    foil(hinge,mat,clearEnds(ribs),side,{front:end+.004,pivot:anchor,uvScale:span});
-    const axis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],end)-anchor[2])).normalize();
-    const front:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],slatLine)];
-    const slat=group(g,"leading edge",front);
-    foil(slat,mat,clearEnds(ribs),side,{rear:slatLine-.002,pivot:front,uvScale:span});
-    const slatAxis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],slatLine)-front[2])).normalize();
-    hinge.userData.axis=axis.toArray();
-    slat.userData.axis=slatAxis.toArray();
-    // Native skinning resolves the axis at every rib from the live beams.
-    hinge.userData.hinge=end;
-    slat.userData.hinge=slatLine;
+    for(const [label,line,from] of [[character,end,flapStart],["leading edge",slatLine,slatStart]] as const){
+      // Inboard of the body side or the root extension nothing can turn.
+      // That part of the edge belongs to the wing.
+      const strip=g===root&&from>begin[0]?ribsBetween(ribs,from):ribs,first=strip[0];
+      if(strip!==ribs)foil(g,mat,ribsBetween(ribs,begin[0],from),side,{...tongue(p.id,label,line),uvScale:span});
+      const anchor:V=[first[0]*side,first[3],lerp(first[1],first[2],line)];
+      const panel=group(g,label,anchor);
+      foil(panel,mat,clearEnds(strip),side,{...tongue(p.id,label,line),free:[true,true],pivot:anchor,uvScale:span});
+      panel.userData.axis=new T.Vector3(last[0]-first[0],side*(last[3]-first[3]),
+        side*(lerp(last[1],last[2],line)-anchor[2])).normalize().toArray();
+      // Native skinning resolves the axis at every rib from the live beams.
+      panel.userData.hinge=line;
+    }
   }
-  for(const rib of shape.slice(1,-1)) {
-    const z=lerp(rib[1],rib[2],end);
+  // The jacks under the wing end ahead of the cove, clear of the panel.
+  for(const rib of mig?shape.slice(1,-1):[]) {
+    // Half of the fairing stands out of the lower skin.
+    const z=lerp(rib[1],rib[2],boxEnd(rib,end))-.211;
     const holder=rib[0]<shape[split][0]?root:wing;
-    const actuator=group(holder,"flap actuator",[side*rib[0],rib[3]-.035,z]);
+    const actuator=group(holder,"flap actuator",[side*rib[0],rib[3]-halfDepth(rib,(z-rib[1])/(rib[2]-rib[1]))-.004,z]);
     actuator.userData.followsWing=true;
     bulb(actuator,p.belly,[0,0,0],[.05,.042,.211],10);
   }
@@ -676,11 +688,13 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     [2.15,4.638,5.146,-.042,.027],
   ];
   const pivot:V=tail?[side*tail.tailPin[0],tail.tailPin[1],tail.tailPin[2]]:[0,horizontal[0][3],4.388];
-  if(shark)rod(stab,p.plain,[side*.34,.020,4.001],[side*.50,.020,4.001],.085,.068,14);
+  // Torque tube, from inside the tail cone into the root rib.
+  if(!mig)rod(stab,p.plain,[side*(shark?.34:.5),pivot[1],pivot[2]],[side*(shark?.72:.82),pivot[1],pivot[2]],shark?.052:.042,shark?.046:.036,14);
   const movable=group(stab,"stabilator",pivot);
   const spindle=new T.Vector3(1,side*(tail?.tailSlope??0),0).normalize();
   movable.userData.axis=spindle.toArray();
-  foil(movable,p.tail,horizontal,side,{pivot,uvScale:horizontal.at(-1)![0]});
+  const fit=mig?{ribs:horizontal}:tailRoot([parts[0],parts[2],parts[7],parts[8]],side,pivot,horizontal);
+  foil(movable,p.tail,fit.ribs,side,{root:"root" in fit?fit.root:undefined,pivot,uvScale:horizontal.at(-1)![0]});
   anim.push(s=>{
     movable.setRotationFromAxisAngle(spindle,-.406*s.pitch-(mig?.084:0)*side*s.roll);
     movable.position.y=pivot[1]+s.tailFlex;
@@ -811,7 +825,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     }
   }
   const mat=p.fins[side>0 ? 1:0];
-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,undefined,outline);
+  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper,undefined,outline,RUDDER);
   const axis=new T.Vector3(...rudder.userData.axis);
   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
   if(mig){
@@ -893,10 +907,11 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId,eye:V){
       if(edge<=0)break;
       for(const q of [.185,.419,.686]){
         const scale=q>.55?.164:.234;
-        rod(g,p.steel,at(0,q),at(edge,q),radius(0,.022,scale),radius(edge,.017,scale),8);
+        const spar=(f:number)=>at(f,Math.min(q,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(0,.022,scale)+.003)));
+        rod(g,p.steel,spar(0),spar(edge),radius(0,.022,scale),radius(edge,.017,scale),8);
       }
       for(const f of [0,.333,.667])
-        rod(g,p.frame,at(f,.146),at(f,Math.min(.725,plan.hinge-.022)),radius(f,.014,.194),radius(f,.014,.143),6);
+        rod(g,p.frame,at(f,.146),at(f,boxEnd(a.map((v,k)=>lerp(v,b[k],f)) as Rib,plan.hinge,radius(f,.014,.143)+.003)),radius(f,.014,.194),radius(f,.014,.143),6);
       if(wide){
         // Carry the spar webs into the root. The outboard flanges taper
         // with the thinning wing section, clear of the tip light.

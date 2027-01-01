@@ -157,7 +157,8 @@ export function badgerInterior(parts:T.Group[],p:BadgerPaint,hull:Station[],wing
   }
   const fin=inside(11);
   rod(fin,p.steel,[0,.981,10.348],[0,6.417,15.712],.112,.059,20);
-  rod(fin,p.wall,[0,1.091,13.465],[0,6.359,16.483],.089,.051,16);
+  // The rear post stands ahead of the cove of the rudder.
+  rod(fin,p.wall,[0,1.091,13.176],[0,6.359,16.483],.089,.051,16);
   for(const [name,id,point,half] of equipment["H-6N"]){
     const v=half as V,key=String(name);
     if(key.startsWith("tank"))continue;

@@ -205,10 +205,35 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // Wing and stabilizer station [span coordinate, leading Z, trailing Z,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
+/** One side of a hinge line at chord fraction `at`. A nose turns with the
+ * surface: round about the hinge, as deep as the section there, and flat in
+ * front where no travel brings it into view. A cove faces it on the fixed side,
+ * a few millimetres away all round, and ends in two lips. `down` and `up` are
+ * the largest turn towards the lower and the upper face, in radians. A lip on
+ * the closing side stands back far enough for the skin that swings past it. */
+export interface Joint { at:number; kind:"nose"|"cove"; down:number; up:number }
+/** Both sides of a joint need the same two turns. */
+export const roundNose=(at:number,down:number,up=down):Joint=>({at,kind:"nose",down,up});
+export const cove=(at:number,down:number,up:number):Joint=>({at,kind:"cove",down,up});
+/** Clearance between nose and cove for half a depth of `h`. */
+export const slotGap=(h:number)=>.0015+.02*h;
+const faired=(u:number)=>1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4+.012;
+/** Half the depth of a foil() section at chord fraction `u`, in metres. */
+export const halfDepth=(r:Rib,u:number)=>r[4]*faired(u);
+/** Chord fraction just clear of the cove at `at`, towards the wing box. Spars
+ * and ribs end here. `room` is the half thickness of such a part, in metres. */
+export function boxEnd(r:Rib,at:number,room=.006):number{
+  const h=r[4]*faired(at),way=at<.5?1:-1;
+  return at+way*(1.25*(h+slotGap(h))+room)/(r[2]-r[1]);
+}
+
+/** Stations of a foil() section along the chord between its two cuts. */
+export const CHORD=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1];
+
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
+                     opts:{frontJoint?:Joint,rearJoint?:Joint,free?:[boolean,boolean],root?:(z:number)=>number,vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
-  const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
+  const steps=CHORD.map(x=>lerp(front,rear,x));
   if(opts.underside) {
     // Match the curved outline of a retracting wheel, including the web
     // between the two door apertures. Keep the original end profiles.
@@ -228,28 +253,95 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
   const pos:number[]=[],uv:number[]=[],idx:number[]=[];
   const caps:[number[],boolean][]=[];
   const cols=steps.length;
+  // Hinge line, half depth and sweep of every rib, for the two rounded ends.
+  const fore=opts.frontJoint,back=opts.rearJoint;
+  const shaft=(r:Rib,at:number)=>{
+    if(!opts.axis)return at;
+    const [a,b]=opts.axis;
+    return (lerp(a[2],b[2],(r[0]-a[1])/(b[1]-a[1]))-r[1])/(r[2]-r[1]);
+  };
+  const ends=([[fore,-1],[back,1]] as const).map(([joint,way])=>joint&&ribs.map((r,j)=>{
+    const at=shaft(r,joint.at),chord=r[2]-r[1];
+    const a=ribs[Math.max(0,j-1)],b=ribs[Math.min(ribs.length-1,j+1)];
+    const line=(q:Rib)=>lerp(q[1],q[2],shaft(q,joint.at));
+    const slope=(line(b)-line(a))/Math.hypot(b[0]-a[0],b[3]-a[3]);
+    // A raked tip turns the line almost along the chord. Nothing swings there.
+    const stretch=Math.min(1.7,Math.hypot(1,slope));
+    const round=joint.kind==="nose",ahead=round?way:-way;
+    // Where the section thins ahead of the hinge the round touches its skin a
+    // little further on, and is that much smaller.
+    const lean=Math.atan(Math.max(0,halfDepth(r,at)-halfDepth(r,at+ahead*.002))*stretch/(.002*chord));
+    const h=halfDepth(r,at)*Math.cos(lean),radius=round?h:h+slotGap(h);
+    // Ahead of the lip a swung skin keeps a third of the clearance.
+    const rest=Math.acos(h/radius),spare=round?0:Math.acos((h+slotGap(h)/3)/radius);
+    const lip=(turn:number)=>lean+(round?0:Math.max(rest,Math.min(1.35-lean,turn-spare)));
+    const top=lip(joint.up),low=lip(joint.down),out=ahead*stretch;
+    // The round part covers the whole turn and four degrees more. Ahead of it
+    // the nose is cut flat.
+    const swing=Math.max(joint.down,joint.up),cover=lean+.07+swing*(round?1:2);
+    const wall=cover<Math.PI/2?h*Math.sin(cover)+(round?0:1.5*slotGap(h)):radius;
+    return {at,radius,top,low,out,wall,z:lerp(r[1],r[2],at),line:new T.Vector3(b[0]-a[0],b[3]-a[3],line(b)-line(a)).normalize(),
+      limit:(sign:number)=>at+out*radius*Math.sin(sign>0?top:low)/chord};
+  }));
+  // A panel on a swept hinge slides along it as it turns: inboard where a
+  // point moves aft, outboard where it moves forward. With dihedral it slides
+  // inboard where a point rises. A free end beside fixed skin stands back by as
+  // much, as a share of the last strip.
+  const ease=(j:number,z:number,rise:number)=>{
+    if(!j&&opts.root)return (opts.root(z)-ribs[0][0])/(ribs[1][0]-ribs[0][0]);
+    const tip=j>0,joint=fore??back,q=ends[fore?0:1]?.[j];
+    if(!joint||!q||!opts.free?.[tip?1:0]||j&&j<ribs.length-1)return 0;
+    const from=new T.Vector3(0,rise,z-q.z),depth=halfDepth(ribs[j],joint.at);
+    let most=0;
+    for(const [turn,sign] of [[joint.down,1],[joint.up,-1]])for(let k=1;k<=8;k++){
+      const moved=from.clone().applyAxisAngle(q.line,sign*(fore?1:-1)*turn*k/8);
+      // A point that leaves the fixed section through its face meets nothing.
+      if(Math.abs(moved.y)<1.02*depth)most=Math.max(most,tip?moved.x:-moved.x);
+    }
+    const next=ribs[tip?j-1:1];
+    return most/Math.abs(next[0]-ribs[j][0]);
+  };
+  // The chord stations of a plain cut at the hinge, or at `front` and `rear`
+  // where the caller gives them, so that the skin keeps its facets. Only
+  // those the joint takes away move up to its edge.
+  const along=(j:number,i:number,sign:number)=>{
+    const head=ends[0]?.[j],tail=ends[1]?.[j],r=ribs[j];
+    if(!head&&!tail)return steps[i];
+    const slit=opts.axis?(.002+.036*r[4])/(r[2]-r[1]):.002,x=(steps[i]-front)/(rear-front);
+    const u=lerp(head?opts.front??head.at+slit:front,tail?opts.rear??tail.at-slit:rear,x),last=cols-1;
+    const low=head?.limit(sign),high=tail?.limit(sign);
+    if(low!==undefined&&(!i||u<low+i*.0008))return low+i*.0008;
+    if(high!==undefined&&(i===last||u>high-(last-i)*.0008))return high-(last-i)*.0008;
+    return u;
+  };
   for (let j=0;j<ribs.length;++j) {
     const [span,le,te,height,thickness]=ribs[j];
     for (const sign of [1,-1]) {
       for(let i=0;i<cols;++i) {
-        let u=steps[i];
+        let u=along(j,i,sign);
         let centre=side*height;
         if(opts.axis){
           const [a,b]=opts.axis;
           const r=(span-a[1])/(b[1]-a[1]);
           const hinge=lerp(a[2],b[2],r);
           const clearance=.002+.036*thickness;
-          const cut=(hinge+(opts.moving?clearance:-clearance)-le)/(te-le);
-          if(cut<=0||cut>=1)throw new Error("Fin spar lies outside the section");
-          u=opts.moving?lerp(cut,1,u):u*cut;
+          if(!fore&&!back){
+            const cut=(hinge+(opts.moving?clearance:-clearance)-le)/(te-le);
+            if(cut<=0||cut>=1)throw new Error("Fin spar lies outside the section");
+            u=opts.moving?lerp(cut,1,u):u*cut;
+          }
           centre=lerp(a[0],b[0],r);
         }
         const profile=1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4;
         const offset=sign*thickness*(profile+.012);
         const tilt=opts.incline?.[j]??0;
-        const x=vertical ? centre+Math.cos(tilt)*offset : side*span;
-        const y=vertical ? span-side*Math.sin(tilt)*offset : height+offset;
-        const z=lerp(le,te,u);
+        const near=j?j-1:1,slip=ease(j,lerp(le,te,u),offset),[outer,,,above,full]=ribs[near];
+        // A free end is cut back within its own strip, along the hinge line.
+        const far=slip&&(j||!opts.root)?along(near,i,sign):undefined;
+        const x=vertical ? centre+Math.cos(tilt)*offset : side*lerp(span,outer,slip);
+        const y=vertical ? span-side*Math.sin(tilt)*offset
+          : lerp(height+offset,above+(far===undefined?offset*full/thickness:sign*halfDepth(ribs[near],far)),slip);
+        const z=lerp(lerp(le,te,u),far===undefined?lerp(le,te,u):lerp(ribs[near][1],ribs[near][2],far),slip);
         const skinY=sign<0&&opts.underside?opts.underside(span,z,y):y;
         pos.push(x-pivot[0],skinY-pivot[1],z-pivot[2]);
         if(opts.incline)uv.push(.012+.976*span/uvScale,.02+.96*u);
@@ -270,12 +362,12 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         // The two cap edges must oppose the adjacent upper and lower
         // faces. The leading cap points forward, the trailing cap aft. Only
         // the nose of a whole section is round. A web at a cut is flat.
-        if (sign<0 && j && (i===0 || i===cols-1)){
+        if (sign<0 && j && (i===0&&!fore || i===cols-1&&!back)){
           const flip=reverse!==(i===0);
           if(i===0 && front<=0 && !opts.moving)face(a-cols,a,n,n-cols,flip);
           else caps.push([[a-cols,a,n,n-cols],flip]);
         }
-        if (sign<0 && i && ((j===0&&!opts.openSpan?.[0]) || (j===ribs.length-1&&!opts.openSpan?.[1]))){
+        if (sign<0 && i && !fore && !back && ((j===0&&!opts.openSpan?.[0]) || (j===ribs.length-1&&!opts.openSpan?.[1]))){
           // A cap sharing its rim with the skin bends the skin's normals and
           // draws a dark band along every joint between two spans.
           caps.push([[n-cols-1,n-cols,n,n-1],reverse!==(j===0)]);
@@ -283,12 +375,90 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
       }
     }
   }
+  // The rounded ends. Each has its own vertices, so the lips stay sharp.
+  const corner=(i:number)=>new T.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]);
+  const face=(a:number,b:number,c:number,out:T.Vector3)=>{
+    const normal=corner(b).sub(corner(a)).cross(corner(c).sub(corner(a)));
+    if(normal.lengthSq()<1e-20)return;
+    idx.push(...(normal.dot(out)>=0?[a,b,c]:[a,c,b]));
+  };
+  const arcs:[number[],number[]]=[[],[]];
+  for(const [which,joint] of [fore,back].entries()){
+    const rows=ends[which];
+    if(!joint||!rows)continue;
+    const edge=which?cols-1:0,arc=14,first=arcs[which];
+    for(let j=0;j<ribs.length;j++){
+      const q=rows[j],span=ribs[j][0],height=ribs[j][3],tilt=opts.incline?.[j]??0;
+      const rim=[(2*j)*cols+edge,(2*j+1)*cols+edge];
+      let middle=side*height;
+      if(opts.axis){const [a,b]=opts.axis;middle=lerp(a[0],b[0],(span-a[1])/(b[1]-a[1]));}
+      first.push(pos.length/3);
+      for(let k=-1;k<=arc+1;k++){
+        const end=k<0?rim[0]:k>arc?rim[1]:-1;
+        if(end>=0){
+          pos.push(pos[end*3],pos[end*3+1],pos[end*3+2]);uv.push(uv[end*2],uv[end*2+1]);
+          continue;
+        }
+        const round=(q:typeof rows[number])=>{
+          const turn=lerp(q.top,Math.PI-q.low,k/arc);
+          return [q.radius*Math.cos(turn),q.z+q.out*Math.min(q.wall,q.radius*Math.sin(turn))];
+        };
+        const [rise,own]=round(q);let z=own;
+        if(vertical)pos.push(middle+Math.cos(tilt)*rise-pivot[0],span-side*Math.sin(tilt)*rise-pivot[1],z-pivot[2]);
+        else{
+          const slip=ease(j,z,rise),next=j?j-1:1,near=ribs[next],free=slip&&(j||!opts.root);
+          const [up,to]=free?round(rows[next]):[rise,z];
+          z=lerp(z,to,slip);
+          pos.push(side*lerp(span,near[0],slip)-pivot[0],lerp(height+rise,near[3]+up,slip)-pivot[1],z-pivot[2]);
+        }
+        // The paint carries on round the corner from the nearer skin.
+        const from=rim[rise>=0?0:1],next=from+(which?-1:1);
+        const run=(z-pivot[2]-pos[from*3+2])/((pos[next*3+2]-pos[from*3+2])||1);
+        for(const c of [0,1])uv.push(uv[from*2+c]+(uv[next*2+c]-uv[from*2+c])*run);
+      }
+    }
+    const way=joint.kind==="nose"?1:-1;
+    const centre=(j:number)=>{
+      const a=first[j]+1,b=a+arc;
+      return corner(a).add(corner(b)).multiplyScalar(.5).setZ(rows[j].z-pivot[2]);
+    };
+    for(let j=1;j<ribs.length;j++){
+      const heart=centre(j-1).add(centre(j)).multiplyScalar(.5);
+      for(let k=0;k<arc+2;k++){
+        const a=first[j-1]+k,b=first[j]+k;
+        const out=corner(a).add(corner(a+1)).add(corner(b)).add(corner(b+1)).multiplyScalar(.25).sub(heart).multiplyScalar(way);
+        // The short steps at the lips face the hinge line too.
+        face(a,a+1,b,out);face(a+1,b+1,b,out);
+      }
+    }
+  }
+  // Each end of a jointed strip closes along its whole outline, round the nose
+  // or the cove, so the plate stands clear of whatever turns in the cove.
+  if(fore||back)for(const j of [0,ribs.length-1]){
+    if(opts.openSpan?.[j?1:0])continue;
+    const upper=Array.from({length:cols},(_,i)=>2*j*cols+i),lower=upper.map(i=>i+cols);
+    const round=(at:number[])=>at.length?Array.from({length:15},(_,k)=>at[j]+1+k):[];
+    const loop=[...upper,...round(arcs[1]),...lower.reverse(),...round(arcs[0]).reverse()]
+      .filter((i,k,all)=>corner(i).distanceTo(corner(all[(k+all.length-1)%all.length]))>1e-6);
+    const flat=loop.map(i=>new T.Vector2(pos[i*3+2],pos[i*3+(vertical?0:1)]));
+    const outward=corner(upper[0]).sub(corner(2*(j?j-1:1)*cols)),base=pos.length/3;
+    for(const i of loop){pos.push(pos[i*3],pos[i*3+1],pos[i*3+2]);uv.push(uv[i*2],uv[i*2+1]);}
+    for(const [a,b,c] of T.ShapeUtils.triangulateShape(flat,[]))face(base+a,base+b,base+c,outward);
+  }
   for(const [rim,flip] of caps){
     const n=pos.length/3;
     for(const k of rim){pos.push(pos[k*3],pos[k*3+1],pos[k*3+2]);uv.push(uv[k*2],uv[k*2+1]);}
     idx.push(...(flip?[n,n+2,n+1,n,n+3,n+2]:[n,n+1,n+2,n,n+2,n+3]));
   }
   return mesh(p,surface(pos,uv,idx),m);
+}
+/** The part of a rib table between two span stations. */
+export function ribsBetween(ribs:Rib[],from:number,to=ribs.at(-1)![0]):Rib[]{
+  const at=(x:number)=>{
+    const i=Math.max(1,ribs.findIndex(r=>r[0]>=x)),a=ribs[i-1],b=ribs[i];
+    return a.map((v,k)=>lerp(v,b[k],(x-a[0])/(b[0]-a[0]))) as Rib;
+  };
+  return [at(from),...ribs.filter(r=>r[0]>from+1e-6&&r[0]<to-1e-6),at(to)];
 }
 /** The ribs of a moving panel, short of its neighbours at both ends. Two end
  * caps in one plane flicker, and rub as soon as the panel turns. Two gaps of
@@ -299,10 +469,12 @@ export function clearEnds(ribs:Rib[],gap=.0008):Rib[]{
 }
 /** A constant chord fraction describes a curved line on a tapered fin.
  * Each station is cut against one straight shaft instead. Keep the cap,
- * antennas and dorsal fillet on the fixed side of the joint. */
+ * antennas and dorsal fillet on the fixed side of the joint. `travel`, the
+ * largest turn in radians, gives the joint a round nose in a cove. Without it
+ * both sides are cut flat. */
 export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[],side:number,
                                fraction:number,bottom:number,top:number,uvRange?:[number,number],
-                               outline:Rib[]=rows) {
+                               outline:Rib[]=rows,travel=0) {
   // The shaft always follows the structural rows. An outline may add a
   // root fillet ahead of them without moving the hinge.
   const cut=(table:Rib[],height:number):Rib=>{
@@ -321,12 +493,15 @@ export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[
   const strip=(lo:number,hi:number)=>[cut(outline,lo),...outline.filter(r=>r[0]>lo&&r[0]<hi),cut(outline,hi)];
   if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale,uvMid,uvSpan});
   if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale,uvMid,uvSpan});
-  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,uvMid,uvSpan,axis});
+  const joint=travel>0;
+  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,uvMid,uvSpan,axis,
+    rearJoint:joint?cove(fraction,travel,travel):undefined});
   const rudder=group(parent,"rudder",start);
   rudder.userData.axis=new T.Vector3(...end).sub(new T.Vector3(...start)).normalize().toArray();
   rudder.userData.bearing=new T.Vector3(...end).sub(new T.Vector3(...start)).toArray();
   const span=strip(bottom+.012,top-.012);
-  foil(rudder,skin,span,side,{vertical:true,uvScale,uvMid,uvSpan,axis,moving:true,pivot:start});
+  foil(rudder,skin,span,side,{vertical:true,uvScale,uvMid,uvSpan,axis,moving:true,pivot:start,
+    frontJoint:joint?roundNose(fraction,travel):undefined});
   rod(parent,metal,start,end,a[4]*.116,b[4]*.116,16);
   return rudder;
 }

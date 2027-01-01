@@ -5,10 +5,11 @@ import * as T from "three";
 import shape from "../../data/shells/B-52H.json";
 import fleet from "../../data/fleet.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
-  sectionPoint,station,surface,tau,type V,type Rib,type Station} from "./geometry";
+  sectionPoint,station,surface,tau,type V,type Rib,type Station,boxEnd} from "./geometry";
+import {socket,tongue} from "./travel";
 import {noseFit,stratoGlazing} from "./strato_nose";
 import {smoothLoft} from "./sections";
-import {wingBottomY} from "./bays";
+import {backed,wingBottomY} from "./bays";
 import {fitElevators,fitRudder} from "./liner_parts";
 import {makeParts} from "./fleet/kit";
 import type {Animate,JetPose} from "./mechanics";
@@ -51,6 +52,7 @@ function blendNormals(panel:T.Mesh,side:number,cuts:number[]){
     const dx=at(x+.01,u,face).sub(at(x-.01,u,face));
     const dz=at(x,clamp(u+.002),face).sub(at(x,clamp(u-.002),face));
     const normal=dz.cross(dx).normalize().multiplyScalar(face*side);
+    if(normal.dot(new T.Vector3().fromBufferAttribute(n,i))<.5)continue; // the round end at a hinge
     n.setXYZ(i,normal.x,normal.y,normal.z);
   }
 }
@@ -232,14 +234,8 @@ function spoiler(owner:T.Group,p:StratofortressFinish,side:number,a:number,b:num
       else tri.push(i-7,i,i-6,i-7,i-1,i);
     }
   }
-  // Both faces of the thin hinged spoiler are visible when raised.
-  const outer=surface(points,uv,tri);
-  mesh(panel,outer,p.edge);
-  const reverse:number[]=[];
-  for(let k=0;k<tri.length;k+=3)reverse.push(tri[k],tri[k+2],tri[k+1]);
-  const under=[...points];
-  for(let k=1;k<under.length;k+=3)under[k]-=.011;
-  mesh(panel,surface(under,uv,reverse),p.trim);
+  // Both faces and the rim of the thin spoiler are visible when raised.
+  backed(mesh(panel,surface(points,uv,tri),p.edge),p.trim,.011);
 }
 export class Stratofortress {
   readonly root=new T.Group();
@@ -298,7 +294,7 @@ export class Stratofortress {
       const h=plan.hinge;
       const cap=[...wing[0]] as Rib;cap[0]=.491;
       foil(inner,coat,[cap,wing[0]],s,{uvScale:end,chordUV:true});
-      blendNormals(foil(inner,coat,piece(wing[0][0],divide),s,{front:0,rear:h-.0015,uvScale:end,chordUV:true}),s,[divide]);
+      blendNormals(foil(inner,coat,piece(wing[0][0],divide),s,{...socket("B-52H","flap",h),uvScale:end,chordUV:true}),s,[divide]);
       // A short, reinforced structural sleeve surrounds the outrigger.
       // Its roof and both side walls must follow the same local trunnion
       // as the wheel and door under wing load.
@@ -316,10 +312,8 @@ export class Stratofortress {
         [8.49,9.129,false],[9.159,divide-.018,true]] as const){
         const flap=move?group(inner,"flap"):inner;
         if(move){flap.userData.hinge=h;flap.userData.side=s;}
-        foil(flap,coat,piece(a,b),s,{front:h+.0015,uvScale:end,chordUV:true});
+        foil(flap,coat,piece(a,b),s,{...tongue("B-52H","flap",h),free:[true,true],uvScale:end,chordUV:true});
       }
-      const ribs=piece(wing[0][0],divide).map(q=>[q[0],q[1],q[2],q[3],q[4]*.84] as Rib);
-      foil(inner,p.trim,ribs,s,{front:h-.0015,rear:h+.0015,uvScale:end,chordUV:true});
       for(const [a,b] of plan.spoiler.panels){
         spoiler(a<divide?inner:tip,p,s,a,b,true);
       }
@@ -367,20 +361,21 @@ export class Stratofortress {
       for(let k=1;k<ribs.length;k++){
         for(const t of [.214,.473,.683]){
           if(ribs[k-1][0]<23.5&&ribs[k][0]>21.768)continue;
-          rod(frame,p.steel,point(ribs[k-1],t),point(ribs[k],t),.038,.034,12);
+          const at=(r:Rib)=>point(r,Math.min(t,boxEnd(r,plan.hinge,.044)));
+          rod(frame,p.steel,at(ribs[k-1]),at(ribs[k]),.038,.034,12);
         }
       }
       const count=Math.floor((b-a)/.549);
       for(let j=1;j<count;j++){
         const r=ribAt(lerp(a,b,j/count));
         if(Math.abs(r[0]-shape.outriggerX)<.796)continue;
-        rod(frame,p.rim,point(r,.153),point(r,.677),.024,.021,10);
+        rod(frame,p.rim,point(r,.153),point(r,Math.min(.677,boxEnd(r,plan.hinge))),.024,.021,10);
       }
     }
     const fin=inside(11);
     for(let j=1;j<shape.fin.length-1;j++){
       const [h,a,b]=shape.fin[j];
-      rod(fin,p.steel,[0,h,lerp(a,b,.205)],[0,h,lerp(a,b,.768)],.034,.028,12);
+      rod(fin,p.steel,[0,h,lerp(a,b,.205)],[0,h,lerp(a,b,Math.min(.768,boxEnd(shape.fin[j] as Rib,shape.rudder[0],.032)))],.034,.028,12);
     }
   }
 }

@@ -2,7 +2,8 @@
 // Shared tyre profiles and bearing construction. Each liner supplies its
 // own reference sections, swept hinge, wheel centres and articulation.
 import * as T from "three";
-import {clamp,color,foil,group,lerp,mesh,ring,rod,tau,unlit,vec,verticalHinge,type Paint,type Rib,type V} from "./geometry";
+import {clamp,color,foil,group,lerp,mesh,ring,rod,tau,unlit,vec,verticalHinge,type Paint,type Rib,type V,cove,roundNose,clearEnds} from "./geometry";
+import {ELEVATOR,RUDDER} from "./travel";
 import type {Animate} from "./mechanics";
 
 interface WheelRow {radius:number;width:number;spacing:number;count:number;centre_spacing?:number;}
@@ -69,18 +70,24 @@ export function tyreRow(axle:T.Group,p:LinerMaterials,w:WheelRow){
 export function fitRudder(fin:T.Group,p:LinerMaterials&{fin:T.Material},shape:Empennage,
                           motions:Animate[],uv:[number,number]){
   const [fraction,lo,hi]=shape.rudder;
-  const rudder=verticalHinge(fin,p.fin,p.trim,shape.fin as Rib[],1,fraction,lo,hi,uv);
+  const rudder=verticalHinge(fin,p.fin,p.trim,shape.fin as Rib[],1,fraction,lo,hi,uv,undefined,RUDDER);
   const axis=vec(rudder.userData.axis as V).normalize();
-  // Round the leading face around its swept shaft. A blunt planar
-  // face would drive its corner into the fin during yaw.
+  const depthAt=(h:number)=>{
+    const rows=shape.fin,j=clamp(rows.findIndex(r=>r[0]>=h),1,rows.length-1),[a,b]=[rows[j-1],rows[j]];
+    return lerp(a[4],b[4],clamp((h-a[0])/(b[0]-a[0])));
+  };
+  // The shaft leans aft, so the two ends sweep up and down with yaw.
+  // Shorten the leaf there.
   for(const leaf of rudder.children)if(leaf instanceof T.Mesh){
     const pos=leaf.geometry.attributes.position;
     for(let i=0;i<pos.count;i++){
       const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
-      const relief=(1.-2.*y/(hi-lo))*(.019+.218*x);
-      const gap=(.013+.486*x)*clamp(1.-(z-y*axis.z/axis.y)/.88);
+      const relief=(1.-2.*y/(hi-lo))*(.024+.218*x);
+      // At its new height the fin is thinner or thicker. Keep the leaf in step.
+      const swell=depthAt(lo+y+relief)/depthAt(lo+y);
+      pos.setX(i,pos.getX(i)*swell);
       pos.setY(i,y+relief);
-      pos.setZ(i,z+relief*axis.z/axis.y+gap);
+      pos.setZ(i,(z<0?z*swell:z)+relief*axis.z/axis.y);
     }
     leaf.geometry.computeVertexNormals();
   }
@@ -120,30 +127,16 @@ export function fitElevators(parts:T.Group[],p:{silver:Paint,bare:Paint,trim:Pai
     cap[0]-=rootClearance;
     foil(tail,p.silver,[stock[0],cap],side,{uvScale:span,chordUV});
     foil(tail,p.silver,[cap,root],side,{rear:.703,uvScale:span,chordUV});
+    // One straight spar through both bearings, as [height, span, station].
+    const shaftLine:[V,V]=[[y,x,z],[y+shape.tailSlope,x+1,z+shape.elevatorSweep]];
     for(const moving of [false,true]){
       const pivot:V=moving?pin:[0,0,0];
-      const mesh=foil(moving?elevator:tail,moving?p.bare:p.silver,stock.slice(1),side,
-        {front:moving?split+.004:0,rear:moving?1.:split-.004,pivot,uvScale:span,chordUV});
-      // Use one straight spar through both bearings. Correct a curved
-      // constant-chord cut without shifting the leading or trailing edge.
-      const pos=mesh.geometry.attributes.position;
-      for(let j=0;j<pos.count;j++){
-        const radius=Math.abs(pos.getX(j)+pivot[0]);
-        let k=1;while(k<shape.tailplane.length-1&&shape.tailplane[k][0]<radius)k++;
-        const a=shape.tailplane[k-1],b=shape.tailplane[k],u=(radius-a[0])/(b[0]-a[0]);
-        const front=lerp(a[1],b[1],u),rear=lerp(a[2],b[2],u),q=pos.getZ(j)+pivot[2];
-        const nominal=lerp(front,rear,split);
-        const exact=z+(radius-x)*shape.elevatorSweep;
-        const weight=moving?(rear-q)/(rear-nominal):(q-front)/(nominal-front);
-        const corrected=q+clamp(weight)*(exact-nominal);
-        const dy=pos.getY(j)+pivot[1]-y-(radius-x)*shape.tailSlope;
-        const z0=moving?corrected+clamp(weight)*(.009+.481*Math.abs(dy)):corrected;
-        pos.setZ(j,z0-pivot[2]);
-      }
-      mesh.geometry.computeVertexNormals();
+      foil(moving?elevator:tail,moving?p.bare:p.silver,moving?clearEnds(stock.slice(1)):stock.slice(1),side,
+        {frontJoint:moving?roundNose(split,ELEVATOR):undefined,rearJoint:moving?undefined:cove(split,ELEVATOR,ELEVATOR),
+          axis:shaftLine,moving,pivot,uvScale:span,chordUV});
     }
     const shaft=group(tail,"elevator journal");
-    rod(shaft,p.trim,pin,vec(pin).addScaledVector(axis,side*shaftLength).toArray(),.029,.022,14);
+    rod(shaft,p.trim,pin,vec(pin).addScaledVector(axis,side*shaftLength).toArray(),.018,.014,14);
     motions.push(s=>elevator.setRotationFromAxisAngle(axis,s.pitch*(chordUV?-.406:-.338)));
   }
 }

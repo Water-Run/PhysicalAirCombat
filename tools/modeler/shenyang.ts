@@ -4,7 +4,8 @@
 // overall length but the main inlet stops at the annular lip.
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
-        sectionPoint,smooth,station,surface,verticalHinge,type Rib,type Station,type V} from "./geometry";
+        sectionPoint,smooth,station,surface,verticalHinge,type Rib,type Station,type V,boxEnd} from "./geometry";
+import {RUDDER,socket as hingeBay,tongue} from "./travel";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -224,7 +225,8 @@ export class Shenyang {
     const root=this.parts[3+index],tip=this.parts[5+index],color=p.wing[index];
     for(const [owner,rows] of [[root,wing.slice(0,division+1)],[tip,wing.slice(division)]] as const){
       const inner=owner===root,hinge=plan.hinge;
-      const fixed=foil(owner,color,rows,s,{uvScale:4.672,depthUV:8.5,rear:hinge-.0013,underside:inner?glove:undefined});
+      const fixed=foil(owner,color,rows,s,{uvScale:4.672,depthUV:8.5,
+        ...hingeBay("J-8I",inner?"flap":"aileron",hinge),underside:inner?glove:undefined});
       if(inner){
         openWell(fixed,handed(s,[.279,-.905,.631],[bayEdge,-.114,1.775]),true);
         openWell(fixed,handed(s,[.691,-.187,1.084],[.89,-.029,1.322]));
@@ -238,24 +240,22 @@ export class Shenyang {
         openWell(fixed,handed(s,[.671,-.279,1.803],[.979,.213,3.714]));
         const fillet=rows.slice(0,fixedEnd+1).map(r=>r.slice() as Rib);
         fillet.at(-1)![0]-=.004;
-        const fair=foil(owner,color,fillet,s,{front:hinge-.0013,uvScale:4.672,depthUV:8.5});
+        const fair=foil(owner,color,fillet,s,{...tongue("J-8I","flap",hinge),uvScale:4.672,depthUV:8.5});
         openWell(fair,handed(s,[.671,-.279,1.803],[.979,.213,4.625]));
       }
       const moving=rows.slice(fixedEnd);
-      const web=moving.map(q=>[q[0],q[1],q[2],q[3],q[4]*.64] as Rib);
-      foil(owner,p.blueSteel,web,s,{front:hinge-.0013,rear:hinge+.00047,uvScale:4.672});
       const first=moving[0],last=moving.at(-1)!;
       const start:V=[s*first[0],first[3],lerp(first[1],first[2],hinge)];
       const axis=new T.Vector3(last[0]-first[0],s*(last[3]-first[3]),
         s*(lerp(last[1],last[2],hinge)-start[2])).normalize();
       const panel=group(owner,inner?"flap":"aileron",start);
       panel.userData.hinge=hinge;panel.userData.side=s;panel.userData.axis=axis.toArray();
-      foil(panel,color,clearEnds(moving),s,{uvScale:4.672,depthUV:8.5,front:hinge+.0013,pivot:start});
+      foil(panel,color,clearEnds(moving),s,{uvScale:4.672,depthUV:8.5,...tongue("J-8I",inner?"flap":"aileron",hinge),free:[true,true],pivot:start});
       const spars=group(owner,"wing ribs");spars.userData.internals=true;
       for(const q of rows){
         if(q[0]<2.15)continue;
         const y=q[3],x=(q[0]-.024)*s;
-        rod(spars,p.cover,[x,y,lerp(q[1],q[2],.126)],[x,y,lerp(q[1],q[2],.789)],
+        rod(spars,p.cover,[x,y,lerp(q[1],q[2],.126)],[x,y,lerp(q[1],q[2],boxEnd(q,hinge))],
           q[4]*.114,q[4]*.069,9);
       }
     }
@@ -319,7 +319,7 @@ export class Shenyang {
   private tail(){
     const p=this.finish,base=this.parts[11],aft=this.parts[2];
     const [fraction,bottom,top]=shell.rudder;
-    const rudder=verticalHinge(base,p.fin,p.steel,shell.fin as Rib[],1,fraction,bottom,top,FIN_RANGE);
+    const rudder=verticalHinge(base,p.fin,p.steel,shell.fin as Rib[],1,fraction,bottom,top,FIN_RANGE,undefined,RUDDER);
     const axis=new T.Vector3(...rudder.userData.axis as V).normalize();
     this.actions.push(state=>{rudder.setRotationFromAxisAngle(axis,state.yaw*.331);});
     const chute:Station[]=[[3.371,.106,.689,.973],[4.317,.146,.653,1.091],

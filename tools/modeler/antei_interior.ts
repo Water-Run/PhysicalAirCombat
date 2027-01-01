@@ -6,7 +6,7 @@ import installations from "../../data/installations.json";
 import fit from "../../data/shells/An-22.json";
 import fleet from "../../data/fleet.json";
 import {box,bulb,canvas,disc,group,hoop,lerp,line,quad,ring,rod,sectionPoint,
-  station,texture,type Station,type V} from "./geometry";
+  station,texture,type Station,type V,boxEnd,type Rib} from "./geometry";
 import {harness} from "./harness";
 import type {AnteiFinish} from "./antei_finish";
 
@@ -337,10 +337,10 @@ function hullFrames(parts:T.Group[],rows:Station[],p:AnteiFinish){
         const a=ribs[i],b=[...ribs[i+1]],n=Math.ceil((b[0]-a[0])/.67);
         if(i+1===ribs.length-1)b[0]-=.094;
         for(const t of (start?[.178,.613]:[.178,.423,.613]))
-          rod(frame,p.bare,at(a,t),at(b,t),Math.min(.097,a[4]*.169),Math.min(.073,b[4]*.154),12);
+          rod(frame,p.bare,at(a,Math.min(t,boxEnd(a as Rib,plan.hinge,.1))),at(b,Math.min(t,boxEnd(b as Rib,plan.hinge,.08))),Math.min(.097,a[4]*.169),Math.min(.073,b[4]*.154),12);
         for(let k=0;k<n;k++){
           const station=a.map((v,u)=>lerp(v,b[u],k/n));
-          rod(frame,p.wall,at(station,.159),at(station,.636),.029,.023,9);
+          rod(frame,p.wall,at(station,.159),at(station,Math.min(.636,boxEnd(station as Rib,plan.hinge))),.029,.023,9);
         }
       }
     }

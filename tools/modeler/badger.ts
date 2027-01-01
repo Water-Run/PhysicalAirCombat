@@ -9,6 +9,7 @@ import shape from "../../data/shells/H-6N.json";
 import gear from "../../data/gear/H-6N.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,ring,rod,station,
   type Rib,type Station,type V} from "./geometry";
+import {socket,tongue,trackFairing} from "./travel";
 import {stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import {glaze,type Window} from "./glazing";
@@ -60,6 +61,7 @@ function continuousSeam(sheet:T.Mesh,side:number){
     const dx=point(x+.006,t,f).sub(point(x-.006,t,f));
     const dz=point(x,clamp(t+.002),f).sub(point(x,clamp(t-.002),f));
     const normal=dz.cross(dx).normalize().multiplyScalar(f*side);
+    if(normal.dot(new T.Vector3().fromBufferAttribute(n,i))<.5)continue; // the round end at a hinge
     n.setXYZ(i,normal.x,normal.y,normal.z);
   }
 }
@@ -208,26 +210,26 @@ export class Badger{
     for(const [n,side] of [-1,1].entries()){
       const inner=this.parts[3+n],outer=this.parts[5+n],leg=gear.legs[n+1];
       const hinge=plan.hinge;
-      const sheet=(root:T.Group,a:number,b:number,front:number,back:number,tag="")=>{
+      const skins:T.Mesh[]=[];
+      const sheet=(root:T.Group,a:number,b:number,joints:Parameters<typeof foil>[4],tag="")=>{
         const support=tag?group(root,tag):root;
         if(tag){support.userData.hinge=hinge;support.userData.side=side;}
-        const part=foil(support,p.wing[n],strip(a,b),side,{front,rear:back,uvScale:end,chordUV:true});
+        const part=foil(support,p.wing[n],strip(a,b),side,{...joints,free:[!!tag,!!tag],uvScale:end,chordUV:true});
+        if(!tag)skins.push(part);
         if(root===inner&&!tag)aperture(part,leg,-1.991,.072);
         if(a===split||b===split)continuousSeam(part,side);
       };
       // Both intake ducts occupy the inboard volume. The fixed shoulder
       // starts at their outside wall, without a plate across the airstream.
       for(const [owner,x0,x1] of [[inner,3.013,split],[outer,split,end]] as const){
-        sheet(owner,x0,x1,0,hinge-.0016);
-        const web=foil(owner,p.trim,strip(x0,x1).map(r=>[...r.slice(0,4),r[4]*.825] as Rib),
-          side,{front:hinge-.0016,rear:hinge+.0016,uvScale:end});
-        if(owner===inner)aperture(web,leg,-1.991,.072);
+        sheet(owner,x0,x1,{...socket("H-6N",owner===inner?"flap":"aileron",hinge)});
       }
-      sheet(inner,3.013,plan.flap_start_m-.007,hinge+.0016,1.);
-      sheet(inner,plan.flap_start_m+.007,startGap-.011,hinge+.0016,1.,"flap");
-      sheet(inner,startGap,stopGap,hinge+.0016,1.);
-      sheet(inner,stopGap+.011,split,hinge+.0016,1.,"flap");
-      sheet(outer,split,end,hinge+.0016,1.,"aileron");
+      const aft=tongue("H-6N","flap",hinge);
+      sheet(inner,3.013,plan.flap_start_m-.007,aft);
+      sheet(inner,plan.flap_start_m+.007,startGap-.011,aft,"flap");
+      sheet(inner,startGap,stopGap,aft);
+      sheet(inner,stopGap+.011,split,aft,"flap");
+      sheet(outer,split,end,tongue("H-6N","aileron",hinge),"aileron");
       const nacelle=group(inner,"wheel fairing",[side*spec.contact_m[3],0,0]);
       wingBearing(nacelle,leg);
       const cover=loft(nacelle,p.grey,pod,68);
@@ -244,12 +246,10 @@ export class Badger{
       for(const x of [3.73,6.328,8.438,10.912]){
         const rib=atRib(x),z=lerp(rib[1],rib[2],hinge);
         const h=wingBottomY(wing,x,z)??rib[3]-.122;
-        const fixed=group(inner,"flap guide",[side*x,h-.052,z]);
-        loft(fixed,p.grey,[[-.689,.012,.005,.028],[-.351,.065,-.068,.083],[-.017,.065,-.083,.096]],18);
-        const slide=group(inner,"flap",[side*x,h-.051,z]);
+        const at:V=[side*x,h-.052,z],fixed=group(inner,"flap guide",at),slide=group(inner,"flap",at);
         slide.userData.side=side;slide.userData.hinge=hinge;
-        const dz=rib[2]-z;
-        loft(slide,p.grey,[[.007,.063,-.079,.094],[dz*.621,.056,-.12,.052],[dz,.021,-.077,-.031]],16);
+        trackFairing(fixed,slide,[p.grey,p.grey],{id:"H-6N",ribs:wing,hinge,side,at,skins,
+          front:.689,tail:.02,depth:.135,width:.095});
       }
       const tip=group(outer,"wingtip nav light",[side*(end-.043),-.818,7.052]);
       tip.userData.followsWing=true;

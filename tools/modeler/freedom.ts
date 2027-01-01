@@ -5,7 +5,8 @@
 import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {batch,box,bulb,disc,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,rod,
-  sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
+  sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V,boxEnd,ribsBetween} from "./geometry";
+import {RUDDER,socket,tailRoot,tongue} from "./travel";
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
@@ -278,18 +279,21 @@ export class Freedom {
     for(const [j,rows] of wing.entries()){
       const carrier=j===0?root:tip;
       const mat=p.wings[i],hinge=plan.hinge;
-      const begin=rows[0],last=rows.at(-1)!;
-      const pivot=(f:number):V=>[side*begin[0],begin[3],lerp(begin[1],begin[2],f)];
-      const panel=(label:string,a:number,b:number,f:number)=>{
-        const at=pivot(f),g=group(carrier,label,at);
+      const last=rows.at(-1)!;
+      const panel=(label:string,f:number)=>{
+        // The flap starts at the body side, the leading edge where the root
+        // extension meets the wing. The stubs inboard stay with the wing.
+        const from=label==="leading edge"?1.135:.70;
+        const strip=j?rows:ribsBetween(rows,from),begin=strip[0];
+        const at:V=[side*begin[0],begin[3],lerp(begin[1],begin[2],f)],g=group(carrier,label,at);
+        // No blade enters the inlet: the leading edge stops at the nacelle.
+        if(!j)foil(carrier,mat,ribsBetween(rows,rows[label==="leading edge"?1:0][0],from),side,{...tongue("F-5A",label,f),uvScale:4.046});
         g.userData.hinge=f;
         g.userData.axis=new T.Vector3(last[0]-begin[0],0.,side*(lerp(last[1],last[2],f)-at[2])).normalize().toArray();
-        // Stop the movable slat at the nacelle. The structural planform
-        // still carries the buried root, but no blade enters the inlet.
-        const section=(!j&&label==="leading edge")?rows.slice(1):rows;
-        foil(g,mat,clearEnds(section),side,{front:a,rear:b,pivot:at,uvScale:4.046});
+        foil(g,mat,clearEnds(strip),side,{...tongue("F-5A",label,f),free:[true,true],pivot:at,uvScale:4.046});
       };
-      const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046,
+      const skin=foil(carrier,mat,rows,side,{...socket("F-5A","leading edge",.15),
+        ...socket("F-5A",j?"aileron":"flap",hinge),uvScale:4.046,
         underside:j?undefined:(_x,_z,y)=>y});
       if(!j){
         openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),true);
@@ -298,13 +302,8 @@ export class Freedom {
         wingBayRoof(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
         wingBayWalls(root,skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),p.strut);
       }
-      panel("leading edge",0,.149,.15);
-      panel(j?"aileron":"flap",hinge+.001,1.,hinge);
-      // Compression seals link the fixed box to each moving surface.
-      // Keep them recessed, visible through the hinge line only.
-      const sealed=rows.map(r=>[r[0],r[1],r[2],r[3],r[4]*.816] as Rib);
-      for(const t of [.15,hinge])
-        foil(carrier,p.frame,sealed,side,{front:t-.0016,rear:t+.0016,uvScale:4.046});
+      panel("leading edge",.15);
+      panel(j?"aileron":"flap",hinge);
       const structure=group(carrier,"airframe frames");
       structure.userData.internals=true;
       for(let n=0;n<rows.length-1;n++){
@@ -316,7 +315,7 @@ export class Freedom {
         const outer=b.map((v,k)=>lerp(a[k],v,reach)) as Rib;
         for(const t of [.21,.64])
           rod(structure,p.steel,at(a,t),at(outer,t),Math.min(.014,.17*a[4]),Math.min(.011,.17*outer[4]),8);
-        rod(structure,p.darkMetal,at(a,.17),at(a,hinge-.022),Math.min(.014,.17*a[4]),Math.min(.012,.17*a[4]),8);
+        rod(structure,p.darkMetal,at(a,boxEnd(a,.15)),at(a,boxEnd(a,hinge)),Math.min(.014,.17*a[4]),Math.min(.012,.17*a[4]),8);
       }
     }
     const end=array.at(-1)!;
@@ -332,11 +331,12 @@ export class Freedom {
       this.animate.push(stores(Math.abs(where[0])<=array[seam][0]?root:tip,p,side,k,where,k===1,height));
     }
     const pivot:V=[side*tail.tailPin[0],tail.tailPin[1],tail.tailPin[2]];
-    rod(this.parts[9+i],p.plain,[side*.48,-.198,4.425],[side*.64,-.206,4.425],.075,.058,14);
+    rod(this.parts[9+i],p.plain,[side*.48,-.198,4.425],[side*.79,-.212,4.425],.048,.042,14);
     const plane=group(this.parts[9+i],"stabilator",pivot);
     plane.userData.axis=[1,side*tail.tailSlope,side*tail.tailSweep];
     const stabilator=tail.tailplane as Rib[];
-    foil(plane,p.tail,stabilator,side,{pivot,uvScale:2.256});
+    const fit=tailRoot([this.parts[0],this.parts[2],this.parts[7+i]],side,pivot as V,stabilator);
+    foil(plane,p.tail,fit.ribs,side,{root:fit.root,pivot,uvScale:2.256});
     rod(plane,p.frame,[-.02,0,0],[.14,0,0],.038,.038,16);
     const marker=bulb(plane,p.plain,[side*.238,.031,.223],[.054,.039,.211],13);
     marker.rotation.y=.036*side;
@@ -346,7 +346,7 @@ export class Freedom {
     const base=this.parts[11];
     const ribs=tail.fin as Rib[];
     const [fraction,bottom,topBearing]=tail.rudder;
-    verticalHinge(base,p.fins[0],p.frame,ribs,1,fraction,bottom,topBearing);
+    verticalHinge(base,p.fins[0],p.frame,ribs,1,fraction,bottom,topBearing,undefined,ribs,RUDDER);
     const top=group(base,"cap");
     rod(top,p.stripe,[0,2.527,4.098],[0,2.54,4.604],.034,.029,15);
     const lamp=bulb(base,p.light,[0,2.581,4.368],[.032,.036,.069],12);

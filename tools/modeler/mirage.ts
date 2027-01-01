@@ -4,9 +4,10 @@
 // and all pitch control belongs to the two trailing surfaces on each wing.
 import * as T from "three";
 import {batch,box,bulb,foil,clearEnds,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,surface,
-        station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
+        station,tau,verticalHinge,ribsBetween,type V,type Rib,type Station} from "./geometry";
+import {RUDDER,socket,tongue,trackFairing} from "./travel";
 import {smoothLoft} from "./sections";
-import {openWell,handed,wingBottomY,stationBottomY} from "./bays";
+import {backed,openWell,handed,wingBottomY,stationBottomY} from "./bays";
 import type {JetPose,Animate} from "./mechanics";
 import {axialCore,jetPipe} from "./axial";
 import {mirageGlass,mirageCrew} from "./mirage_glass";
@@ -199,7 +200,7 @@ function brake(owner:T.Group,skin:T.Mesh,p:MirageFinish,side:number,sense:number
   sheet.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
   sheet.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
   sheet.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-  mesh(moving,sheet,p.wing[side>0?1:0]);
+  backed(mesh(moving,sheet,p.wing[side>0?1:0]),p.trim,.009);
   const at=(x:number,z:number,drop:number):V=>[side*(x-mid),surfaceY(x,z)-pin[1]-sense*drop,z-f];
   for(let j=0;j<12;j++)for(let k=0;k<8;k++){
     const x0=lerp(lo,hi,j/12),x1=lerp(lo,hi,(j+1)/12);
@@ -250,7 +251,7 @@ export class Mirage{
   private tail(){
     const p=this.p,fin=this.parts[11];
     const [f,a,b]=shell.rudder;
-    const rudder=verticalHinge(fin,p.fin,p.trim,shell.fin as Rib[],1,f,a,b,finUV);
+    const rudder=verticalHinge(fin,p.fin,p.trim,shell.fin as Rib[],1,f,a,b,finUV,undefined,RUDDER);
     const axis=new T.Vector3(...rudder.userData.axis as V);
     this.actions.push(q=>rudder.setRotationFromAxisAngle(axis,q.yaw*.417));
     // Fin fittings read off a side photograph of 2038 with the nose tip and
@@ -291,30 +292,27 @@ export class Mirage{
   private delta(i:number,s:number,barrel:T.Mesh){
     const p=this.p,inner=this.parts[3+i],outer=this.parts[5+i],paint=p.wing[i];
     const uv={uvScale:tip,depthUV:planDepth};
-    const cut=plan.division,h=plan.hinge;
+    const cut=plan.division,h=plan.hinge,skins:T.Mesh[]=[];
     for(const [inside,owner,rows]of [[true,inner,ribs.slice(0,cut+1)],[false,outer,ribs.slice(cut)]] as const){
-      const skin=foil(owner,paint,rows,s,{...uv,front:.116,rear:h-.0013,openSpan:[inside,false],underside:(_x,_z,y)=>y});
-      const move=(label:string,list:Rib[],start:number,end:number,hinge:number)=>{
+      const skin=foil(owner,paint,rows,s,{...uv,...socket("Mirage-2000-5","leading edge",.115),
+        ...socket("Mirage-2000-5",inside?"flap":"aileron",h),openSpan:[inside,false],underside:(_x,_z,y)=>y});
+      skins.push(skin);
+      const move=(label:string,list:Rib[],hinge:number)=>{
         const a=list[0],b=list.at(-1)!;
         const at:V=[s*a[0],a[3],lerp(a[1],a[2],hinge)];
         const g=group(owner,label,at);
         g.userData.hinge=hinge;g.userData.side=s;
         g.userData.axis=new T.Vector3(b[0]-a[0],s*(b[3]-a[3]),s*(lerp(b[1],b[2],hinge)-at[2])).normalize().toArray();
-        foil(g,paint,clearEnds(list),s,{...uv,front:start,rear:end,pivot:at});
+        foil(g,paint,clearEnds(list),s,{...uv,free:[true,true],pivot:at,...tongue("Mirage-2000-5",label,hinge)});
       };
-      move("leading edge",inside?rows.slice(2):rows,0,.114,.115);
-      move(inside?"flap":"aileron",inside?rows.slice(1):rows.slice(0,-1),h+.0013,1.,h);
+      move("leading edge",inside?rows.slice(2):rows,.115);
+      move(inside?"flap":"aileron",inside?rows.slice(1):rows.slice(0,-1),h);
       if(inside){
         clearPassage(skin,s);
-        const leading=foil(owner,paint,rows.slice(0,3),s,{...uv,front:0,rear:.114});
+        const leading=foil(owner,paint,rows.slice(0,3),s,{...uv,...tongue("Mirage-2000-5","leading edge",.115)});
         clearPassage(leading,s);
       }
-      foil(owner,paint,inside?rows.slice(0,2):rows.slice(-2),s,{...uv,front:h+.0013});
-      const deeper=rows.map(row=>[row[0],row[1],row[2],row[3],row[4]*.721] as Rib);
-      for(const hinge of [.115,h]){
-        const spar=foil(owner,p.trim,deeper,s,{...uv,front:hinge-.0013,rear:hinge+.0013});
-        if(inside&&hinge<h)clearPassage(spar,s);
-      }
+      foil(owner,paint,inside?rows.slice(0,2):rows.slice(-2),s,{...uv,...tongue("Mirage-2000-5",inside?"flap":"aileron",h)});
       if(inside){
         for(const d of [-1,1])brake(inner,skin,p,s,d);
         mirageMain(inner,barrel,hull,skin,ribs,this.parts[14+i],p,this.actions,i);
@@ -329,11 +327,14 @@ export class Mirage{
     }
     for(const x of [1.376,2.144,2.888,3.586]){
       const seat=x<ribs[cut][0]?inner:outer;
-      const z=3.857-.069*(x-1.72);
-      const y=wingBottomY(ribs,x,z-.207)!;
-      const hump=group(seat,"elevon housing",[x*s,y-.005,z-.178]);
-      hump.userData.followsWing=true;
-      bulb(hump,p.upper,[0,0,0],[.037,.026,.222],16);
+      const [r]=ribsBetween(ribs,x),z=lerp(r[1],r[2],h);
+      // Elevon actuators. The rear half of each fairing turns with the elevon.
+      const at:V=[x*s,wingBottomY(ribs,x,z)!,z];
+      const housing=group(seat,"elevon housing",at),hump=group(seat,seat===inner?"flap":"aileron",at);
+      housing.userData.followsWing=true;
+      hump.userData.hinge=h;hump.userData.side=s;
+      trackFairing(housing,hump,[p.upper,p.upper],{id:"Mirage-2000-5",ribs,hinge:h,side:s,at,skins,
+        front:.26,tail:.02,depth:.031,width:.037});
     }
     const end=ribs.at(-1)!;
     const cap=group(outer,"tip",[s*end[0],end[3],end[1]+.157]);

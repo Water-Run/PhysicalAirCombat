@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {box,group,hoop,lerp,line,rod,sectionPoint,station,tau,type V,type Rib,type Station} from "./geometry";
+import {box,group,hoop,lerp,line,rod,sectionPoint,station,tau,type V,type Rib,type Station,boxEnd} from "./geometry";
 import type {TupolevPaint} from "./tupolev_finish";
 import equipment from "../../data/installations.json";
 import shape from "../../data/shells/Tu-154.json";
+import fleet from "../../data/fleet.json";
+
+const hinge=fleet["Tu-154"].plan.hinge;
 
 export function tupolevInterior(parts:T.Group[],p:TupolevPaint,hull:Station[],plan:Rib[],division:number){
   const groups=new Map<number,T.Group>();
@@ -85,13 +88,14 @@ export function tupolevInterior(parts:T.Group[],p:TupolevPaint,hull:Station[],pl
       const a=plan[k-1],b=plan[k],carrier=inside((k<=division?3:5)+index);
       for(const fraction of [.216,.434,.681]){
         if(fraction>.55&&a[0]<6.81&&b[0]>4.72)continue;
-        rod(carrier,p.steel,pressure(a,fraction),pressure(b,fraction),
+        const at=(r:Rib)=>pressure(r,Math.min(fraction,boxEnd(r,hinge,.07)));
+        rod(carrier,p.steel,at(a),at(b),
           Math.min(.065,a[4]*.103),Math.min(.041,b[4]*.095),10);
       }
       for(let j=0;j<5;j++){
         const rib=a.map((x,i)=>lerp(x,b[i],j/5)) as Rib;
         const clear=rib[0]<4.727||rib[0]>6.787;
-        rod(carrier,p.wall,pressure(rib,.176),pressure(rib,clear?.817:.483),.025,.019,10);
+        rod(carrier,p.wall,pressure(rib,.176),pressure(rib,clear?boxEnd(rib,hinge):.483),.025,.019,10);
       }
     }
     const tail=inside(9+index);

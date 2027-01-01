@@ -8,6 +8,7 @@
 # movement.gd and shell_leaks.gd need a window. The logs are in local/audit.
 # Each type gives one line of exit codes, all 0 when it passes. Then follow
 # the closed-skin figures against data/skin-limits.json, the tanks, the struts,
+# the control surfaces at both stops against data/traits/surface_fit.json,
 # the crews of all baked types against their cockpits, and the area that shows through with the gear up, the gear down and the
 # airbrake out. Do not bake while it runs: the poses name nodes by number.
 set -u
@@ -39,6 +40,7 @@ for k in "$@"; do one "$k"; done
 "$P" tools/skin_audit.py --check "$@"
 "$P" tools/tank_bays.py check "$@"
 "$P" tools/strut_fit.py "$@"
+"$P" tools/surface_fit.py --check "$@"
 "$P" tools/crew_guard.py
 for m in clean down brake; do
   flag=(); [ $m = clean ] || flag=("--$m")

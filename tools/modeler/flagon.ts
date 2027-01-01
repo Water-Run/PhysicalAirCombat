@@ -5,9 +5,10 @@ import shell from "../../data/shells/Su-15TM.json";
 import fleet from "../../data/fleet.json";
 import kit from "../../data/installations.json";
 import {batch,box,bulb,clamp,deg,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,sectionPoint,
-  smooth,station,tau,vec,verticalHinge,type Rib,type Station,type V} from "./geometry";
+  smooth,station,tau,vec,verticalHinge,type Rib,type Station,type V,halfDepth,ribsBetween,slotGap} from "./geometry";
+import {RUDDER,socket,tongue} from "./travel";
 import {smoothLoft} from "./sections";
-import {openWell} from "./bays";
+import {backed,openWell} from "./bays";
 import type {Animate,JetPose} from "./mechanics";
 import {FlagonFinish,finUV,hullUV,wingDepth} from "./flagon_finish";
 import {propulsion} from "./flagon_drive";
@@ -30,9 +31,9 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
   const first=ribs.slice(0,plan.division+1),second=ribs.slice(plan.division);
   // A structural boundary passes through the wheel fairing. Both panels
   // must end on exactly the same section, without two opposing end caps.
-  const shell={...uv,rear:hinge-.0016,underside:profile};
-  const fixed=foil(inner,material,first,s,{...shell,openSpan:[false,true]});
-  const tip=foil(outer,material,second,s,{...shell,openSpan:[true,false]});
+  const shell={...uv,underside:profile};
+  const fixed=foil(inner,material,first,s,{...shell,...socket("Su-15TM","flap",hinge),openSpan:[false,true]});
+  const tip=foil(outer,material,second,s,{...shell,...socket("Su-15TM","aileron",hinge),openSpan:[true,false]});
   // Drooped outer leading edge beyond the crank. The chord remains
   // continuous through the fixed fence, well ahead of either actuator.
   const r=ribs.find(v=>v[0]===plan.fence_m)!;
@@ -50,7 +51,7 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
     const end=rows.findIndex(v=>v[0]===(inside?plan.flap_start_m:plan.aileron_end_m));
     const still=(inside?rows.slice(0,end+1):rows.slice(end)).map(row=>[...row] as Rib);
     still[inside?still.length-1:0][0]+=inside?-.005:.005;
-    foil(side,material,still,s,{...uv,front:hinge-.0016});
+    foil(side,material,still,s,{...uv,...tongue("Su-15TM",inside?"flap":"aileron",hinge)});
     const free=(inside?rows.slice(end):rows.slice(0,end+1)).map(row=>[...row] as Rib);
     const root=free[0],last=free.at(-1)!;
     const bearing=(r:Rib):V=>[s*r[0],r[3],lerp(r[1],r[2],hinge)];
@@ -60,27 +61,28 @@ function wing(parts:T.Group[],p:FlagonFinish,s:number,actions:Animate[]):T.Mesh{
     moving.userData.hinge=hinge;moving.userData.side=s;moving.userData.axis=axis.toArray();
     moving.userData.bearing=vec(endPin).sub(vec(pin)).toArray();
     free[0][0]+=.006;free.at(-1)![0]-=.006;
-    const face=foil(moving,material,free,s,{...uv,front:hinge+.0028,pivot:pin});
-    const xyz=face.geometry.attributes.position;
-    for(let j=0;j<xyz.count;j++){
-      const x=xyz.getX(j),y=xyz.getY(j)-x*axis.y/axis.x,z=xyz.getZ(j)-x*axis.z/axis.x;
-      xyz.setZ(j,xyz.getZ(j)+.52*Math.abs(y)*clamp(1-z/.151));
-    }
-    face.geometry.computeVertexNormals();
+    foil(moving,material,free,s,{...uv,...tongue("Su-15TM",inside?"flap":"aileron",hinge),free:[true,true],pivot:pin});
     rod(side,p.steel,pin,endPin,inside?.017:.013,inside?.012:.009,16);
     for(let i=0;i<3;i++){
       const a=vec(pin).lerp(vec(endPin),.147+i*.353);
+      // The hinge line bends with the ribs.
+      const [r]=ribsBetween(rows,Math.abs(a.x));
+      a.set(a.x,r[3],lerp(r[1],r[2],hinge));
       const b=a.clone().addScaledVector(axis,.037*s);
-      rod(side,p.steel,a.toArray(),b.toArray(),.026,.026,14);
+      const radius=.55*halfDepth(r,hinge);
+      rod(side,p.steel,a.toArray(),b.toArray(),radius,radius,14);
     }
     if(inside){
-      // Continuous supply manifold alongside a row of narrow slots.
-      const plenum=group(side,"flap plenum");
+      // Continuous supply manifold alongside a row of narrow slots. They lie
+      // in the wall of the cove, under the lip, and blow along the round nose
+      // of the flap when it turns away.
+      const plenum=group(side,"flap plenum"),slope=Math.atan(axis.z/axis.x),lift=40*deg;
       for(let i=0;i<24;i++){
         const point=vec(pin).lerp(vec(endPin),.021+.958*i/23);
-        const y=lerp(.045,.032,i/23);
-        const vent=box(plenum,p.trim,[point.x,point.y+y,point.z-.022],[.049,.007,.027],.0026);
-        vent.rotation.y=-Math.atan(axis.z/axis.x);
+        const [r]=ribsBetween(rows,Math.abs(point.x)),h=halfDepth(r,hinge),out=h+slotGap(h)+.0048;
+        const vent=box(plenum,p.trim,[point.x,r[3]+out*Math.cos(lift),
+          lerp(r[1],r[2],hinge)-out*Math.sin(lift)/Math.cos(slope)],[.049,.007,.012],.0008);
+        vent.rotation.set(Math.PI/2-lift,-slope,0,"YXZ");
       }
     }
     const spars=group(side,"wing ribs");spars.userData.internals=true;
@@ -164,8 +166,8 @@ function brakeBays(tail:T.Group,p:FlagonFinish,actions:Animate[]){
     reduced[0][0]-=.016;reduced.at(-1)![0]+=.016;
     loft(tail,p.wall,reduced,14,[a-.021,b+.021]);
     const plate=band.map(r=>[...r] as Station);
-    plate[0][0]+=.008;plate.at(-1)![0]-=.006;
-    loft(brake,p.body,plate,18,[a+.004,b-.004],mid.toArray(),hullUV);
+    plate[0][0]+=.012;plate.at(-1)![0]-=.006;
+    backed(loft(brake,p.body,plate,18,[a+.004,b-.004],mid.toArray(),hullUV),p.nickel,.012);
     for(const z of [z0,z1]){
       for(let i=0;i<15;i++){
         const f=lerp(a,b,i/15),g=lerp(a,b,(i+1)/15);
@@ -182,7 +184,7 @@ function brakeBays(tail:T.Group,p:FlagonFinish,actions:Animate[]){
       const t=lerp(a,b,j/4+.121);
       rod(brake,p.nickel,q(z0+.048,t,.018).toArray(),q(z1-.038,t,.018).toArray(),.009,.009,10);
     }
-    const foot=q(z0+.058,angle,.113),eye=q(z0+.777,angle,.026);
+    const foot=q(z0+.058,angle,.113),eye=q(z0+.777,angle,.035);
     const sleeve=group(carrier,"brake cylinder",foot.toArray());
     const rodEnd=group(carrier,"brake piston",eye.toArray());
     for(const segment of [sleeve,rodEnd]){
@@ -194,7 +196,7 @@ function brakeBays(tail:T.Group,p:FlagonFinish,actions:Animate[]){
     }
     rod(sleeve,p.gear,[0,0,0],[0,.486,0],.028,.027,14);
     rod(rodEnd,p.piston,[0,-.478,0],[0,0,0],.018,.018,14);
-    bulb(rodEnd,p.steel,[0,0,0],[.033,.032,.033],12);
+    bulb(rodEnd,p.steel,[0,0,0],[.022,.03,.022],12);
     actions.push(state=>{
       brake.setRotationFromAxisAngle(axis,-stroke*state.speedBrake);
       const tip=eye.clone().applyQuaternion(brake.quaternion);
@@ -209,16 +211,8 @@ function brakeBays(tail:T.Group,p:FlagonFinish,actions:Animate[]){
 function tailgroup(parts:T.Group[],p:FlagonFinish,actions:Animate[]){
   const aft=parts[2],fin=parts[11];
   const [fraction,lo,hi]=shell.rudder;
-  const flap=verticalHinge(fin,p.fin,p.steel,shell.fin as Rib[],1,fraction,lo,hi,finUV);
+  const flap=verticalHinge(fin,p.fin,p.steel,shell.fin as Rib[],1,fraction,lo,hi,finUV,undefined,RUDDER);
   const journal=vec(flap.userData.axis as V).normalize();
-  for(const child of flap.children)if(child instanceof T.Mesh){
-    const pos=child.geometry.attributes.position;
-    for(let i=0;i<pos.count;i++){
-      const forward=pos.getZ(i)-pos.getY(i)*journal.z/journal.y;
-      pos.setZ(i,pos.getZ(i)+.237*Math.abs(pos.getX(i))*clamp(1-forward/.227));
-    }
-    child.geometry.computeVertexNormals();
-  }
   actions.push(state=>flap.setRotationFromAxisAngle(journal,.417*state.yaw));
   const chute:Station[]=[[3.671,.153,.681,1.215],[4.387,.168,.657,1.115],[5.902,.173,.665,1.055],
     [6.644,.172,.723,1.056],[7.377,.168,.733,1.047],[7.711,.129,.763,1.014],[7.978,.018,.871,.914]];
