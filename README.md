@@ -1,5 +1,7 @@
 # PhysicalAirCombat
 
+[开发中的机队内外模型与系统差距表](docs/airframe-baseline.md)　·　[油箱容积、供油和剖视复验](docs/fuel-fit.md)
+
 PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
 [第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[试玩版 2027.01.01.0](docs/2027.01.01.0.md)　·　[主线最新进展](docs/requirements/progress-2026.12.31.md)　·　[本轮验收与余项](docs/requirements/delivery-2027.01.01.0.md)　·　[飞控路线图](docs/flight-controls-roadmap.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
