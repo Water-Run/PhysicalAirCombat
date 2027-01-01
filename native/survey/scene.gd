@@ -20,8 +20,10 @@ class DrapedChart extends Node2D:
     var source:ATLAS
     var window:Rect2
     var network:bool
+    var fields:Array
     func _draw()->void:
         CHART.paint(self,source,window,Rect2(0,0,1536,1536),network,true)
+        CHART.strips(self,window,Rect2(0,0,1536,1536),fields)
 
 class Streets extends Node2D:
     var ground:Texture2D
@@ -155,7 +157,7 @@ func site(source:ATLAS,entry:Dictionary)->bool:
     _pose()
     return true
 
-func region(source:ATLAS,point:Vector2,network:bool)->bool:
+func region(source:ATLAS,point:Vector2,network:bool,fields:Array=[],near_field:=false)->bool:
     if not source.load_relief():return false
     var step:=source.bounds.size/Vector2(source.grid-Vector2i.ONE)
     var cell:=Vector2i(((point-source.bounds.position)/step).round())
@@ -170,11 +172,12 @@ func region(source:ATLAS,point:Vector2,network:bool)->bool:
     layer.window=bounds
     layer.source=source
     layer.network=network
+    layer.fields=fields
     _drape(layer,1536)
     var aim:=(cell-corner).clamp(Vector2i.ZERO,Vector2i(count-1,count-1))
     var local:=Vector2(aim)/float(count-1)-Vector2(.5,.5)
     focus=Vector3(local.x*span.x,heights[aim.y*count+aim.x],local.y*span.y)
-    distance=28500.
+    distance=9800. if near_field else 28500.
     pitch=.84
     _lighting()
     _pose()

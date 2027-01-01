@@ -245,7 +245,7 @@ func _density()->void:
 func _read_preferences()->void:
     var store:=ConfigFile.new()
     if not staged and store.load("user://display.ini")==OK:
-        for key in ["palette","accent","naming","language","localized_names","domestic_aliases","local_place_names","ui_gain"]:
+        for key in ["palette","accent","naming","language","localized_names","domestic_aliases","local_place_names","ui_gain","units"]:
             if store.has_section_key("flight",key):preferences[key]=store.get_value("flight",key)
     NAMES.configure(preferences)
     system_light=_light()
@@ -459,7 +459,8 @@ func _head()->void:
 
 func _columns(width:float)->Dictionary:
     var right:=width-EDGE
-    return {"thumb":EDGE-8.,"name":EDGE+94.,"switch":right-52.,"state":right-216.,"size":right-344.,"seat":right-476.}
+    return {"thumb":EDGE-8.,"name":EDGE+94.,"version":right-542.,"seat":right-419.,
+        "size":right-307.,"state":right-184.,"switch":right-52.}
 
 func _table(width:float)->void:
     var y:=HEAD+24.
@@ -474,7 +475,8 @@ func _table(width:float)->void:
     y+=60.
     var at:=_columns(width)
     C.divider(body,0.,y,width,36.,C.LAYER)
-    C.label(body,WORDS.say("name"),at.name,y,240.,36.,15,C.MUTED,1)
+    C.label(body,WORDS.say("name"),at.name,y,at.version-at.name-8.,36.,15,C.MUTED,1)
+    C.label(body,WORDS.say("version"),at.version,y,at.seat-at.version-8.,36.,15,C.MUTED,1)
     C.label(body,WORDS.say("seat"),at.seat,y,at.size-at.seat-8.,36.,15,C.MUTED,1)
     C.label(body,WORDS.say("size"),at.size,y,at.state-at.size-28.,36.,15,C.MUTED,1).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     C.label(body,WORDS.say("state"),at.state,y,160.,36.,15,C.MUTED,1)
@@ -643,7 +645,7 @@ func _details(turned:=false)->void:
     C.label(detail,name_,EDGE,top-78.,width-EDGE*2.,60.,px,C.INK,1).name="Title"
     C.divider(detail,0.,top,width,PARTS.hair(self))
     if geography:
-        INFO.panel(detail,preview.map_about,EDGE,top,width-2.*EDGE)
+        INFO.panel(detail,preview.map_about,EDGE,top,width-2.*EDGE,"",int(preferences.get("units",0)))
         top+=INFO.HEIGHT
     var facts:=[[WORDS.say("state"),ROW.state_text(row)],[WORDS.say("version"),row.version],[WORDS.say("room"),String.humanize_size(row.bytes)]]
     if row.kind==REG.AIRCRAFT:facts.append([WORDS.say("seat"),WORDS.say("seat_pilot" if row.seat=="pilot" else "ai")])

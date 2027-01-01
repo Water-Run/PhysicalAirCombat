@@ -40,5 +40,19 @@ static func describe(path:String)->Dictionary:
         seen[site.id]=true
         for file in ["roads.bin","surface.webp","height.bin","blocks.bin","landmark.bin"]:
             if not FileAccess.file_exists(path+"/districts/"+site.id+"/"+file):return {}
-    about.merge({"chart":about.bounds_deg,"root":path,"sites":sites,"summary":info,"preview_only":true},true)
+    var fields:Array=[]
+    if about.has("airport_catalog"):
+        if about.airport_catalog!="airports.json" or not FileAccess.file_exists(path+"/airports.json"):return {}
+        var records:Variant=JSON.parse_string(FileAccess.get_file_as_string(path+"/airports.json"))
+        if not records is Array:return {}
+        for f in records:
+            if not f is Dictionary or not f.has_all(["id","name","point","runways"]):return {}
+            if not f.point is Array or f.point.size()!=2 or not f.runways is Array or f.runways.is_empty():return {}
+            for strip in f.runways:
+                if not strip is Array or strip.size()!=2:return {}
+                for end in strip:
+                    if not end is Array or end.size()!=2:return {}
+        fields=records
+    about.merge({"chart":info.get("chart_bounds_deg",about.bounds_deg),"root":path,"sites":sites,
+        "summary":info,"preview_only":true,"airports":fields,"regions":sites.size()},true)
     return about

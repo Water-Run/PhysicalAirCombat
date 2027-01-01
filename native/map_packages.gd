@@ -81,9 +81,6 @@ static func area_km2(map:Dictionary)->float:
     return deg_to_rad(arc)*(_strip(box.north)-_strip(box.south))
 
 static func extent(map:Dictionary)->String:
-    if map.has("frame_m"):
-        var f:Dictionary=map.frame_m
-        return "%.0f × %.0f km"%[(f.east-f.west)/1000.,(f.north-f.south)/1000.]
     var b:Dictionary=map.chart
     return _range(b.south,b.north,"N","S")+"  "+_range(b.west,b.east,"E","W")
 

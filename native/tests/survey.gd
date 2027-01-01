@@ -25,6 +25,13 @@ func _profiles(packages:Array)->void:
     check(FLIGHT_MAPS.area_km2({})==0.,"missing area")
     check(INFO.describe(custom,"climate")==UI.text(INFO.CAPTIONS.unknown),"missing climate")
     custom.geography={"climate":{"en":"Marine","zh_CN":"海洋性气候"},"terrain":"Coast"}
+    check(INFO.grouped(1000)=="1,000" and INFO.grouped(999)=="999","comma grouping")
+    check(INFO.area(pack,"MiG-29A",0)=="1,642,009 km²","follow metric aircraft")
+    check(INFO.area(pack,"F-15C",0)=="633,983 mi²","follow imperial aircraft")
+    check(INFO.area(pack,"F-15C",1)==INFO.area(pack,"MiG-29A",0),"metric override")
+    check(INFO.area(pack,"MiG-29A",2)==INFO.area(pack,"F-15C",0),"imperial override")
+    var sample:={"chart":{"west":113.75,"east":125.,"south":21.,"north":29.}}
+    check(INFO.area(sample,"F-20",1)=="1,005,617 km²" and INFO.area(sample,"F-20",2)=="388,271 mi²","chart area conversion")
     var lang:=UI.language
     UI.install("en")
     check(INFO.describe(custom,"climate")=="Marine" and INFO.describe(custom,"terrain")=="Coast","package profile")
@@ -55,7 +62,7 @@ func _start()->void:
     await process_frame
     var chart:=view.chart
     var sidebar:=page.get_node("Sidebar")
-    check(sidebar.get_node("MapArea").text.contains("km²"),"area")
+    check(sidebar.get_node("MapArea").text in ["1,642,009 km²","633,983 mi²"],"area")
     check(not sidebar.get_node("MapClimate").text.is_empty() and not sidebar.get_node("MapTerrain").text.is_empty(),"geography")
     check(not FLIGHT_MAPS.extent(pack).contains("开发预览"),"placeholder in extent")
     check(absf(FLIGHT_MAPS.area_km2(pack)-1642008.43)<1.,"area from projected perimeter")
@@ -64,7 +71,15 @@ func _start()->void:
         check(not view.atlas.roads.lines(i).is_empty(),"empty page %d"%i)
     check(view.atlas.roads.cache.size()<=64 and view.atlas.roads.shards.held.size()<=4,"page cache bounds")
     check(view.scroll.get_child(0).get_child_count()==pack.sites.size(),"site buttons")
+    check(sidebar.get_node("MapPlaces").get_child(0).get_child_count()==pack.airports.size(),"airport rows")
+    check(sidebar.get_node("MapExtent").text.contains("°"),"geographic extent")
     await photograph("overview")
+    sidebar.find_child("Place_UGTB",true,false).pressed.emit()
+    sidebar.get_node("MapPartTour").pressed.emit()
+    check(is_instance_valid(view.orbit) and not view.orbit.district,"airport tour")
+    await photograph("airport")
+    view.back_to_chart()
+    chart.show_all()
     var anchor:=chart.size*Vector2(.57,.42)
     var at:=chart.location(anchor)
     chart.zoom_at(anchor,12.)

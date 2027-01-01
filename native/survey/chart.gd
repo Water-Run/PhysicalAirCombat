@@ -5,6 +5,10 @@ const ATLAS=preload("res://survey/atlas.gd")
 const C=preload("res://carbon.gd")
 const TIERS:=[Color("a5ada7"),Color("ffae58"),Color("ffd077"),Color("fff4c6"),Color("ecdaba"),Color("b6beb9")]
 signal selected(index:int)
+signal airport_selected(index:int)
+var airport:=-1
+var airports:Array=[]
+var field_targets:Dictionary={}
 signal inspect(point:Vector2)
 var atlas:ATLAS
 var sites:Array
@@ -22,6 +26,7 @@ var reserved:Array[Rect2]=[]
 func open(source:ATLAS,map:Dictionary)->void:
     atlas=source
     sites=map.sites
+    airports=map.airports
     markers=map.summary.markers
     seas=map.summary.seas
     clip_contents=true
@@ -69,7 +74,13 @@ func _gui_input(event:InputEvent)->void:
                     inspect.emit(location(event.position))
             else:
                 var index:=_hit(event.position)
-                if index>=0 and drag_start.distance_to(event.position)<5:selected.emit(index)
+                if drag_start.distance_to(event.position)<5:
+                    if index>=0:selected.emit(index)
+                    else:
+                        for key_ in field_targets:
+                            if field_targets[key_].has_point(event.position):
+                                airport_selected.emit(key_)
+                                break
                 drag_start=Vector2.INF
         accept_event()
     if event is InputEventMouseMotion:
@@ -121,6 +132,18 @@ func _caption(label:String,p:Vector2,px:int,ink:Color)->Rect2:
         return r
     return Rect2()
 
+# Chart strokes mark the published thresholds, not graded landing surfaces.
+static func strips(canvas:CanvasItem,window:Rect2,area:Rect2,fields:Array)->void:
+    var scale:=area.size/window.size*Vector2(1,-1)
+    var offset:=area.position+Vector2(0,area.size.y)-window.position*scale
+    for field in fields:
+        if not window.grow(6000.).has_point(Vector2(field.point[0],field.point[1])):continue
+        for line in field.runways:
+            var a:=Vector2(line[0][0],line[0][1])*scale+offset
+            var b:=Vector2(line[1][0],line[1][1])*scale+offset
+            canvas.draw_line(a,b,Color("172932"),4.,true)
+            canvas.draw_line(a,b,Color("d6f3fb"),1.6,true)
+
 func _scale_bar()->void:
     var metres_per_pixel:=extent().size.x/size.x
     var target:=metres_per_pixel*132.
@@ -142,7 +165,9 @@ func _draw()->void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("101e28"))
     var window:=extent()
     paint(self,atlas,window,Rect2(Vector2.ZERO,size),network,zoom>=8.)
+    if zoom>=4.:strips(self,window,Rect2(Vector2.ZERO,size),airports)
     targets.clear()
+    field_targets.clear()
     reserved.clear()
     _scale_bar()
     reserved.append(Rect2(size.x-165,size.y-84,165,45))
@@ -160,6 +185,18 @@ func _draw()->void:
         draw_circle(p,6. if active else 4.,Color("ffd16a"),true,-1,true)
         var box:=_caption(sites[i].get("label",sites[i].city),p,16 if active else 14,Color("ffda82") if active else Color.WHITE)
         if box.has_area():targets[i]=targets[i].merge(box)
+    for i in airports.size():
+        var field:Dictionary=airports[i]
+        var p:=screen(Vector2(field.point[0],field.point[1]))
+        if not Rect2(0,50,size.x,size.y-90).has_point(p):continue
+        if zoom<4. and targets.values().any(func(r:Rect2):return r.grow(3).has_point(p)):continue
+        field_targets[i]=Rect2(p-Vector2(6,6),Vector2(12,12))
+        if i==airport:draw_arc(p,9.,0,TAU,32,Color("6deacb"),2.,true)
+        draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Color("11212b"))
+        draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),Color("e6fffc"))
+        if zoom>=2. or i==airport:
+            var caption:=_caption(field.id,p,13,Color("d9fffb"))
+            if caption.has_area():field_targets[i]=field_targets[i].merge(caption)
     for sea in seas:
         var p:=screen(Vector2(sea[1],sea[2]))
         _caption(C.UI.text(sea[0]),p,17,Color("9adaf2"))

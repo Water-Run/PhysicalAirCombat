@@ -34,8 +34,12 @@ func _start()->void:
     C.place(page,side,page.size.x-400,0,400,page.size.y)
     C.divider(side,0,0,400,page.size.y,C.BASE)
     C.label(side,pack.name,25,14,254,61,30,C.INK,1)
+    if pack.has("version"):C.label(side,"v"+str(pack.version),148,23,139,42,14,C.MUTED,2).name="ComponentVersion"
     C.button(side,"退出",290,24,86,40,quit,"dark","close",15)
-    view.panel(side,25,73,350,page.size.y-21.)
+    var settings:=ConfigFile.new()
+    var units:=0
+    if settings.load("user://display.ini")==OK:units=int(settings.get_value("flight","units",0))
+    view.panel(side,25,73,350,page.size.y-21.,"",units)
     page.resized.connect(_layout)
 
 func _layout()->void:
@@ -44,4 +48,4 @@ func _layout()->void:
     side.size.y=page.size.y
     side.get_child(0).size.y=page.size.y
     view.size=Vector2(side.position.x,page.size.y)
-    view.scroll.size.y=maxf(24.,page.size.y-view.scroll.position.y-21)
+    view.layout_panel(page.size.y-21.)
