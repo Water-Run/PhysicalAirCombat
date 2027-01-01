@@ -599,10 +599,9 @@ void separated_spray(){
 
 void wing_collision_fuel(){
     Terrain terrain("data/terrain/strait.acd");
-    // At about one offset in ten the aft body holds on with its section below
-    // yield, before and after any change of the masses. It must part at 5.6 m:
-    // the crossing hull cuts it off at every step of 0.2 m from 6.2 to 5.2 m.
-    // The neighbours check the ledgers, and that what holds is not overloaded.
+    // At about one offset in four (11 of 40, 5 cm apart) the aft body holds on
+    // with its section below yield. It must part at 5.6 m, in still air. The
+    // neighbours check the ledgers, and that what holds is not overloaded.
     for(double fuel:{.75,0.}){
         for(double offset:{-5.6,-4.8,-4.6}){
             Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
