@@ -185,7 +185,7 @@ void parallel_wrecks(Terrain& t) {
         m.test.crossing=true;m.test.height=900.;m.test.speed=210.;m.test.offset=1.;m.test.vertical=.7;
         m.test.peer=TestConditions::Peer{"J-12",230.,0.,90.,0.,1.,1.};
         World serial("data/fdm",t,m),concurrent("data/fdm",t,m);
-        for(int batch=0;batch<20;++batch){
+        for(int batch=0;batch<28;++batch){
             serial.advance(27);
             concurrent.advance(27,&jobs);
             same(serial,concurrent);
@@ -279,7 +279,10 @@ void trimmed_transport(Terrain& terrain) {
         World w("data/fdm",terrain,m);
         const auto& jet=w.at(0);
         const double parked=tip(jet);
-        require(parked<light-.01 && std::abs(jet.structure.tail_incidence())<1.e-12,
+        // The tail stands where the trim and the flaps ask for it.
+        const auto& state=jet.systems.state();
+        require(parked<light-.01 && std::abs(jet.structure.tail_incidence()-state.trim_incidence-
+                    tail_trim(jet.spec).follow(state.controls.flaps))<1.e-12,
                 "parked wing omitted its load or moved the stabilizer");
         light=parked;
         for(int i=0;i<30;i++){

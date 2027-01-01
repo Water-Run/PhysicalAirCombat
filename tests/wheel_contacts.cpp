@@ -212,6 +212,7 @@ void scrape(Terrain& terrain){
         // Hanging free the main wheels are 0.31 m below their parked height,
         // so the tail needs 16 degrees to reach the runway with them.
         m.test.pitch=16.;
+        m.test.speed=64.; // slow enough not to float with the flaps out
         m.test.sink=.5;
         const auto wheels=execute(terrain,m,.7);
         m.test.sink=1.;
