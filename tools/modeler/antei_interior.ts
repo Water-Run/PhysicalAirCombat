@@ -7,6 +7,7 @@ import fit from "../../data/shells/An-22.json";
 import fleet from "../../data/fleet.json";
 import {box,bulb,canvas,disc,group,hoop,lerp,line,quad,ring,rod,sectionPoint,
   station,texture,type Station,type V} from "./geometry";
+import {harness} from "./harness";
 import type {AnteiFinish} from "./antei_finish";
 
 const spec=fleet["An-22"];
@@ -104,7 +105,7 @@ function operator(root:T.Group,p:AnteiFinish,index:number,eye:V){
   }
   const person=group(chair,"crew member");
   person.userData.slot=index;
-  bulb(person,p.jacket,[0,-.285-sink*.5,.077],[.193,.24+sink*.5,.133],14);
+  const trunk=bulb(person,p.jacket,[0,-.285-sink*.5,.077],[.193,.24+sink*.5,.133],14),thighs:T.Mesh[]=[];
   rod(person,p.face,[0,-.139,.046],[0,-.071,.037],.068,.062);
   bulb(person,p.face,[0,-.023,.012],[.087,.119,.107],17);
   bulb(person,p.face,[0,-.034,-.086],[.016,.026,.028],9);
@@ -123,13 +124,12 @@ function operator(root:T.Group,p:AnteiFinish,index:number,eye:V){
     }
     // Knees apart, so the wheel can come down between them.
     const out=.141+.32*sink;
-    rod(person,p.jacket,[s*.1,-.437-sink,.048],[s*out,knee,-.329],.079,.068,12);
+    thighs.push(rod(person,p.jacket,[s*.1,-.437-sink,.048],[s*out,knee,-.329],.079,.068,12));
     bulb(person,p.jacket,[s*out,knee,-.329],[.068,.066,.068],12);
     rod(person,p.jacket,[s*out,knee,-.329],[s*.141,-legs,-.393],.062,.053,11);
     bulb(person,p.dark,[s*.14,-legs-.034,-.428],[.061,.052,.106],10);
-    line(person,p.cream,[[s*.126,-.118,.142],[s*.154,-.155,-.031],[s*.107,-.334,-.058],
-      [s*.058,-.466-sink,-.061]],.014,6,2);
   }
+  harness(person,trunk,thighs,{webbing:p.cream,metal:p.steel},{back:.19,pan:-.472-sink});
   const ox=group(root,"oxygen station",[eye[0],eye[1]+(nav?.416:.299),eye[2]+.236]);
   ox.userData.slot=1;
   box(ox,p.cream,[0,0,0],[.144,.037,.146],.012);
