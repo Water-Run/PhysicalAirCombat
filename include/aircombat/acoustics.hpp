@@ -18,6 +18,7 @@ struct Observer {
     Vec offset, right, velocity; // metres from ownship, world right, world m/s
     bool inside=false;
     bool cockpit_feedback=false; // personal instrument bus, independent of world microphones
+    double rain_mm_h=-1.; // sampled at the eye, independent of the distant aircraft
 };
 
 struct Path {

@@ -31,10 +31,17 @@ func _add_source()->MeshInstance3D:
     add_child(mesh)
     return mesh
 
+static func tilt(wind:Vector3,span:float,strength:float)->Vector2:
+    var breeze:=Vector2(wind.x,wind.z)
+    var updraft:=sqrt(9.80665*maxf(.01,span)*(.5+strength))
+    return breeze/sqrt(breeze.length_squared()+updraft*updraft)
+
 func sync(packet:Dictionary,geo:RefCounted)->void:
     var groups:Array=packet.get("wreckage",[])
     var sites:PackedFloat64Array=packet.get("burnSites",PackedFloat64Array())
     if not marked and groups.is_empty() and sites.is_empty():return
+    var wind:Array=packet.get("state",{}).get("wind",[0.,0.,0.])
+    var breeze:=Vector3(wind[1],wind[2],-wind[0])
     var marks:=[]
     for i in range(0,sites.size()-9,10):
         var point:Vector3=geo.delta(sites[i+1],sites[i+2],sites[i+3])+Vector3(sites[i+4],sites[i+5],sites[i+6])
@@ -66,9 +73,11 @@ func sync(packet:Dictionary,geo:RefCounted)->void:
         seen[key]=true
         if not active.has(key):active[key]=_add_source()
         var item:MeshInstance3D=active[key]
-        item.position=pos
         var span:=radius*(.72+strength*.52)
-        item.scale=Vector3.ONE*span
+        var lean:=tilt(breeze,span,strength)
+        var shear:=Basis(Vector3.RIGHT,Vector3(lean.x,1.,lean.y),Vector3.BACK)
+        item.transform=Transform3D(shear.scaled(Vector3.ONE*span),pos)
+        item.set_instance_shader_parameter("tilt",lean)
         item.set_instance_shader_parameter("fire",Vector4(mark[4],span,strength,float(key%31)*.137))
     for key in active.keys():
         if not seen.has(key):

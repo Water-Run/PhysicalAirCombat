@@ -354,13 +354,19 @@ void fragment(){
     }
     float light=clamp(cavity,0.0,1.0);
     float luminance=dot(ink.rgb,vec3(.2126,.7152,.0722));
-    float detail=(inner_face?0.:panel_scale*(finish_map?finish.b:luminance))+dust*.000086+micro*.000063;
+    // Evaluate both gradients before picking the illuminated face. A cut
+    // sheet can leave opposite faces and discarded cells in one pixel
+    // quad. Differentiating the face selection left black blocks on Metal.
+    float grain_height=dust*.000086+micro*.000063;
+    vec2 detail=vec2(panel_scale*(finish_map?finish.b:luminance)+grain_height,grain_height);
     // Derivative bump mapping works even on parametric surfaces without
     // a tangent chart. Fade subpixel scratches with the texture mip chain.
     vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
     vec3 r1=cross(dy,NORMAL), r2=cross(NORMAL,dx);
     float determinant_uv=dot(dx,r1);
-    vec3 grad=sign(determinant_uv)*(dFdx(detail)*r1+dFdy(detail)*r2);
+    vec2 slope_x=dFdx(detail),slope_y=dFdy(detail);
+    vec3 grad=sign(determinant_uv)*((inner_face?slope_x.y:slope_x.x)*r1+
+                                   (inner_face?slope_y.y:slope_y.x)*r2);
     vec3 before=NORMAL;
     if(abs(determinant_uv)>0.0000000000001)
         NORMAL=normalize(before-clamp(grad/max(abs(determinant_uv),.0000000000001),vec3(-.186),vec3(.186)));
