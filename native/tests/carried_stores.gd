@@ -7,15 +7,16 @@ const FX=preload("res://effects.gd")
 const FITS:={
     "Su-15TM":[[4,4,9,9,8,8],0,[0,0]],
     "Lightning-F6":[[36,36,0,0,0,0],0,[0,0]],
-    "Mirage-2000-5":[[8,9,35,35,35,35],0,[0,0]],
-    "F-15C":[[16,16,16,16,16,16,16,16],17,[17,17]],
+    "Mirage-2000-5":[[40,40,35,35,35,35],0,[0,0]],
+    "F-15C":[[37,38,38,37,16,37,38,16],17,[17,17]],
     "MiG-29A":[[7,7,5,5,5,5],18,[0,0]],
     "F-20":[[19,19,2,2,3,3],19,[0,0]],
     "J-7G":[[22,22,13,13,0,0],21,[0,0]],
     "J-10A":[[25,25,26,26,14,14],24,[0,0]],
-    "J-8I":[[12,12,12,12,0,0],27,[0,0]],
+    "J-8I":[[43,43,43,43,0,0],27,[0,0]],
     "F-CK-1A":[[28,28,31,31,29,29,30,30],0,[0,0]],
     "F-5A":[[20,20,10,10,0,0],20,[0,0]],
+    "F-5E":[[31,31,31,31,31,31],0,[0,0]],
     "J-12":[[23,23,0,0,0,0],0,[0,0]],
     "B737-800":[[0,0,0,0,0,0],0,[0,0]]
 }
@@ -91,6 +92,9 @@ func _test()->void:
         if model=="Mirage-2000-5":
             check(wet_count==0 and packet.mounts.size()==6,"unexpected drop tank on "+model)
             for k in range(2,6):check(packet.mounts[k][0]==35,"missing MICA "+str(k))
+        elif model=="F-5E":
+            check(wet_count==0 and packet.mounts.size()==6,"F-5E dry pylons")
+            for k in 6:check(packet.mounts[k][0]==31,"missing P4 on "+str(k))
         elif model=="Su-15TM":
             check(wet_count==0 and packet.mounts.size()==6,"unexpected station on "+model)
             for k in 6:check(packet.mounts[k][0]==cfg.stations[k],"missing training fixture "+str(k))
@@ -113,12 +117,51 @@ func _test()->void:
         for i in range(24,rig.parts.size()):
             if rig.parts[i]!=null:check(not rig.parts[i].visible,"clean configuration retained rail "+model+" "+str(i))
         rig.free()
+    _broken_shells()
     _cheeks()
     await _fragment_ownership()
     _replay()
     runtime.close()
     print("Carried stores checks=",checks," failures=",failures)
     quit(0 if failures==0 else 3)
+
+func _broken_shells()->void:
+    var articles:Array=run_request({"op":"info"}).trialStores
+    for info in articles:
+        var original:=RIG.component(int(info.id))
+        var bounds:Array=original.get_meta("extent")
+        var front:float=bounds[0][2]
+        var back:float=bounds[1][2]
+        var original_surface:Mesh=original.get_meta("shells")[0].mesh
+        for u in [.25,.5,.78]:
+            var cut:=lerpf(front,back,u)
+            for left in [true,false]:
+                var item:=RIG.component(int(info.id))
+                var limits:=[front,cut] if left else [cut,back]
+                preload("res://store_fragment.gd").trim(item,limits,(limits[0]+limits[1])*.5)
+                RIG.inspect_store(item,5)
+                check(not item.has_node("FunctionalGroups"),"full core drawn on fragment")
+                var low:=INF
+                var high:=-INF
+                for shell:MeshInstance3D in item.get_meta("shells"):
+                    var pose:=shell.transform
+                    var parent:=shell.get_parent()
+                    while parent!=item:
+                        pose=parent.transform*pose
+                        parent=parent.get_parent()
+                    for k in shell.mesh.get_surface_count():
+                        var arr:=shell.mesh.surface_get_arrays(k)
+                        for index in arr[Mesh.ARRAY_INDEX]:
+                            var local:Vector3=pose*arr[Mesh.ARRAY_VERTEX][index]
+                            low=minf(low,local.z)
+                            high=maxf(high,local.z)
+                check(absf(low-limits[0])<.003 and absf(high-limits[1])<.003,
+                    "invalid detached section "+str([info.id,low,high,limits]))
+                item.free()
+        var fresh:=RIG.component(int(info.id))
+        check(fresh.get_meta("shells")[0].mesh==original_surface,"shared mesh clipped")
+        fresh.free()
+        original.free()
 
 func _cheeks()->void:
     var model:="Lightning-F6"
@@ -203,7 +246,9 @@ func _gear_motion(model:String,rig:Node3D,packet:Dictionary)->void:
         if row[0]<=1:continue
         hooks[action.slot]=action.node
         types[action.slot]=int(row[0])
-    out.store_line(JSON.stringify({"model":model,"stores":types,"members":members.keys()}))
+    var loadout:=run_request({"op":"loadout","config":config_for(model)})
+    out.store_line(JSON.stringify({"model":model,"stores":types,"members":members.keys(),
+        "options":loadout.options,"weights":loadout.weights}))
     var count:=0
     var step:=1 if OS.get_cmdline_user_args().has("--every-tick") else 4
     for target in [1,0]:
@@ -308,7 +353,7 @@ func _replay()->void:
         if i<12:
             check(frame.own.externalFuelKg>0. and frame.debris.is_empty(),"future jettison leaked into past")
         else:
-            check(frame.own.externalFuelKg==0. and frame.debris.size()==3 and frame.state.weapon==16,"selective release lost a rail")
+            check(frame.own.externalFuelKg==0. and frame.debris.size()==3 and frame.state.weapon==FITS["F-15C"][0][0],"selective release lost a rail")
             for piece in frame.debris:
                 var obj:=fx._part(piece,{})
                 var shell:Node3D=obj.get_child(0)

@@ -328,6 +328,9 @@ func _navigate(index:int)->void:
         index=4
     if index==section:return
     if index!=2:exhibit_fill=-1.
+    # Free the loaded station rig before the reader constructs a second
+    # aircraft and cockpit. Hidden meshes still occupy shader slots.
+    if index==4 and is_instance_valid(bay):bay.suspend(true)
     navigated.emit()
     if index==5 and section!=9:task_state.clear()
     section=index
@@ -719,6 +722,7 @@ var manual_saved:Dictionary={}
 var bookmarked:Button
 var store_links:Dictionary={}
 var aircraft_links:Dictionary={}
+var forward_guns:Dictionary={}
 var store_weights:Array=[]
 var store_dry:Array=[]
 var store_capacity:Array=[]
@@ -1467,6 +1471,7 @@ func _index_stores()->void:
         var fit:=_stores_for({"aircraft":id,"loadout":3})
         if fit.is_empty():continue
         aircraft_links[id]={}
+        forward_guns[id]=fit.get("guns",[])
         store_weights=fit.weights
         store_dry=fit.get("dryWeights",[])
         store_capacity=fit.get("capacity",[])
@@ -1497,7 +1502,7 @@ func _guide_index()->void:
         rows.append(["key/"+group,"操作",group," ".join(words)])
     for id in catalog:
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构",LABELS.keywords(id)])
+            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" "+AIRCRAFT_GUIDE.SERVICE.keywords(id)+" 飞机 图鉴 历史 沿革 内构",LABELS.keywords(id)])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
         var aliases:=LABELS.keywords(LABELS.STORES[code])
@@ -1627,7 +1632,7 @@ func _read_entry()->void:
         C.place(page,manual,0.,64.,side,size.y-64.)
         manual.follow.connect(_wiki_follow)
         manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),
-            store_links.get(int(code),{}),store_dry,store_capacity,trial_stores.entries.get(int(code),{}))
+            store_links.get(int(code),{}),store_dry,store_capacity,trial_stores.entries.get(int(code),{}),runtime)
     elif entry.begins_with("site/") and AIRFIELD_GUIDE.references.has(code):
         var ref:=AIRFIELD_GUIDE.new()
         C.place(page,ref,0.,64.,side,size.y-64.)
@@ -1646,7 +1651,8 @@ func _read_entry()->void:
         C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
         specs.display_changed.connect(func(value:int):guide_display=value)
-        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights,bay.data_root)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,
+            aircraft_links.get(code,{}),store_weights,bay.data_root,forward_guns.get(code,[]))
 
     if entry!="start":
         var pad:=clampf(side*.036,26.,56.)
@@ -2235,6 +2241,8 @@ func _template(save:bool)->void:
         if not FIT.valid_fields(trial):
             notice.emit("挂载模板的站位或油量无效，当前配置已保留")
             return
+        var old_stations:Array=trial.stations
+        trial.stations=FIT.saved_stations(model,old_stations)
         var fitted:=_stores_for(trial)
         if not FIT.matches(trial,fitted):
             notice.emit("挂载模板与机型或对称规则不兼容，当前配置已保留")
@@ -2242,6 +2250,8 @@ func _template(save:bool)->void:
         FIT.compact(trial,fitted)
         FIT.clear(config)
         config.merge(trial,true)
+        if trial.stations!=old_stations and old_stations.slice(0,2).has(6):
+            notice.emit("旧模板中的麻雀已移至同侧机腹挂架，原模板保留。")
         if entry.has("livery") and entry.livery is int and entry.livery>=0 and entry.livery<preload("res://liveries.gd").choices(model).size():
             _set_livery(entry.livery,false)
         redraw_page()

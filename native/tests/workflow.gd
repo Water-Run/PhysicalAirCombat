@@ -31,7 +31,7 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
-    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa","--trial-fits-qa"].any(func(flag):return flag in app.arguments):
+    if ["--plan-clock-qa","--stand-light-qa","--component-maps-qa","--maker-marks-qa","--trial-fits-qa","--armament-qa"].any(func(flag):return flag in app.arguments):
         await preload("res://tests/plan_pages.gd").new().run(self)
         return
     if "--condensation-qa" in app.arguments:
@@ -1257,9 +1257,11 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7,16,26,30,35]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26,30,35,37,38,42]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
+            elif fast.imaging():
+                if not ensure(fast.phase==0. and fast.transmitted>0. and fast.bands.is_empty(),"imager must sample without a rotating mask"):return
             else:
                 var open:=0
                 for entry in fast.trace:
@@ -1285,7 +1287,34 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8,16,26,29,30,31,35] or code in preload("res://designations.gd").TANK_TYPES:
+        if exhibit.lab.enabled:
+            var motor_tab:int=exhibit.titles.find("动力")
+            if not ensure(motor_tab>=0,"missing motor bench "+str(code)):return
+            exhibit.show_section(motor_tab)
+            if not ensure(exhibit.curve.rows.size()>2,"empty motor curve "+str(code)):return
+            if not ensure(exhibit.motor_summary.get_rect().end.y<=exhibit.motor_toggle.position.y,"motor control overlaps remaining mass"):return
+            var normal:Array=exhibit.curve.rows
+            exhibit.motor_slider.value=exhibit.motor_slider.max_value
+            if not ensure(exhibit.curve.cursor==normal.size()-1 and normal.back()[2]==0. and normal.back()[4]<normal[0][4],"spent mass "+str(code)):return
+            exhibit.motor_toggle.pressed.emit()
+            if not ensure(exhibit.curve.rows.back()[4]==normal[0][4] and exhibit.curve.rows[1][1]==0.,"failed motor consumed inventory"):return
+            exhibit.motor_toggle.pressed.emit()
+            exhibit.motor_slider.value=roundf(.58*exhibit.motor_slider.max_value)
+            if not ensure(exhibit.curve.rows==normal,"different curve after reset"):return
+            if code in [3,38,39]:await grab("motor-"+str(code),4)
+        var payload_tab:int=exhibit.titles.find("战斗部")
+        if not ensure((payload_tab>=0)==app.home.trial_stores.entries.has(int(code)),"unexpected payload tab "+str(code)):return
+        if payload_tab>=0:
+            exhibit.show_section(payload_tab)
+            var board=exhibit.payload_board
+            if not ensure(board!=null and board.record.get("ok",false),"missing payload samples"):return
+            if code in [7,14,26,35]:
+                await grab("payload-"+str(code),4)
+                board.move_to(Vector2(1.7,0.))
+                board.select(1)
+                await grab("payload-cross-"+str(code),4)
+                board.reset()
+        if code in [2,5,7,15,8,16,26,29,30,31,35,37,38,39,40,41,42,43] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)
@@ -3239,12 +3268,12 @@ func _ui_batch_qa()->void:
     h._select_model("F-15C")
     h._preset(0)
     var eagle_fit:Dictionary=h._stores_for(h.config)
-    var eagle_expected:=[16,16,3,3,16,16,16,16]
+    var eagle_expected:=[38,38,3,3,38,38,38,38]
     var eagle_stations:Array=eagle_fit.get("stations",[])
     if not ensure(eagle_stations==eagle_expected,"F-15C standard loadout stations "+str(eagle_stations)):return
     var st0:OptionButton=h.page.get_node_or_null("station_0")
     var st2:OptionButton=h.page.get_node_or_null("station_2")
-    if not ensure(st0!=null and st2!=null and st0.text.contains("AIM-120A") and st2.text.contains("AIM-9M"),"specific subtype labels missing: "+(st0.text if st0!=null else "null")+" / "+(st2.text if st2!=null else "null")):return
+    if not ensure(st0!=null and st2!=null and st0.text.contains("AIM-120C-5") and st2.text.contains("AIM-9M"),"specific subtype labels missing: "+(st0.text if st0!=null else "null")+" / "+(st2.text if st2!=null else "null")):return
     if not ensure(LABELS.STORES[16]=="AIM-120A","STORES label missing AIM-120A subtype"):return
     var eagle_total:float=float(eagle_fit.mass[0])+float(eagle_fit.mass[1])
     if not ensure(h.page.get_node("ExternalMass").text=="%.1f kg"%eagle_total and eagle_total>0.,"F-15C loadout mass summary"):return
@@ -3259,7 +3288,7 @@ func _ui_batch_qa()->void:
     var found_span:=false
     for lbl in manual.find_children("*","Label",true,false):
         if "3.66" in (lbl as Label).text:found_ref_len=true
-        if "0.564" in (lbl as Label).text:found_span=true
+        if "0.635" in (lbl as Label).text:found_span=true
     if not ensure(found_ref_len and found_span,"manual lacks AIM-120A reference numbers"):return
     await grab("u-batch-amraam-manual",6)
     manual.scroll.scroll_vertical=20000

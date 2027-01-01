@@ -69,7 +69,9 @@ static func valid(task:int,key:String)->bool:
 
 static func selected(plan:Dictionary)->String:
     var requested:=str(plan.get("startPreset",DEFAULT))
-    return requested if valid(int(plan.scenario),requested) else DEFAULT
+    # Independent weapon trials can be opened from a saved draft without
+    # a mission. Their own conditions() uses the free-flight environment.
+    return requested if valid(int(plan.get("scenario",0)),requested) else DEFAULT
 
 static func describe(key:String,id:String="")->String:
     if key==DEFAULT:

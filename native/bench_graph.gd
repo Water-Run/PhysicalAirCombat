@@ -28,13 +28,23 @@ func _draw()->void:
     draw_circle(origin,r+3.,C.RULE)
     draw_circle(origin,r,C.CANVAS)
     if lab.radar():
-        # Show external illumination as a bar graph, never an optical mask.
+        # The two radio sources have different power paths.
         for j in range(-4,5):
             var xx:=float(j)*.2
             var height:=r*sqrt(.92-xx*xx)
             var ink:=C.RULE.lerp(C.contrast(lab.tint),lab.transmitted)
             draw_line(origin+Vector2(xx*r,-height),origin+Vector2(xx*r,height),ink,4.,true)
         for ring in 3:draw_circle(origin,r*(ring+1)/3.,C.MUTED,false,1.,true)
+    elif lab.imaging():
+        var pitch:=2.*r/LAB.GRID
+        for y in LAB.GRID:
+            for i in LAB.GRID:
+                var at:=origin+Vector2(i+.5-LAB.GRID*.5,y+.5-LAB.GRID*.5)*pitch
+                if at.distance_to(origin)>r:continue
+                var value:=lab.cell_input(i,y) if lab.running() else 0.
+                var ink:=C.RULE.lerp(C.contrast(lab.tint),clampf(value,0.,1.))
+                draw_rect(Rect2(at-Vector2.ONE*(pitch*.46),Vector2.ONE*(pitch*.92)),ink)
+        draw_circle(origin+lab.spot*r,r*.14,C.INK,false,1.,true)
     else:
         for band in lab.bands:
             var rad:=.5*(float(band[0])+float(band[1]))*r
@@ -48,7 +58,7 @@ func _draw()->void:
         draw_circle(spot,8.,C.BLACK)
         draw_circle(spot,6.,C.TRAJECTORY if lab.illuminated else C.MUTED)
         draw_circle(spot,10.,C.INK,false,1.,true)
-    var caption:="外部照射" if lab.radar() else "拖动光点"
+    var caption:="自身回波" if lab.active_radar() else "外部照射" if lab.radar() else "拖动光点"
     _write(Vector2(origin.x-32.,size.y-13.),caption,C.MUTED)
     var x:=division+22.
     var w:=size.x-x-22.
@@ -57,7 +67,7 @@ func _draw()->void:
     draw_line(Vector2(division,16.),Vector2(division,size.y-16.),C.RULE)
     var input:=C.PALE if lab.tint.b<.5 else C.TRAJECTORY
     var output:=C.contrast(lab.tint)
-    _write(Vector2(x,28.),"入射" if lab.radar() else "透过",input)
+    _write(Vector2(x,28.),"入射" if lab.radar() else "峰值" if lab.imaging() else "透过",input)
     _write(Vector2(x+63.,28.),"输出",output)
     _write(Vector2(x+w-84.,28.),"%5.1f %%"%(lab.signal_level*100.),output,17)
     for j in 7:

@@ -4,23 +4,30 @@ extends "res://wiki_model.gd"
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
-const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,35,36,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
+const CANDIDATES:=[10,11,12,43,13,14,2,3,41,4,5,42,6,7,15,16,37,38,8,9,26,29,30,31,35,39,40,36,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
 static var TYPES:Array=CANDIDATES.filter(func(code):return not preload("res://components/registry.gd").store(code).is_empty())
 const NOTES:={
+    42:["美国","半主动雷达","AIM-7F 在 1976 年进入美国空军装备序列。展台采用白色外壳，F-15C 可在机腹挂位选用。","USAF · AIM-7 / Designation Systems · AIM-7F"],
+    43:["中国","早期红外","霹雳二乙是霹雳二型的后续改型。歼-8I 使用乙型，歼-12 继续按早期型展示。","海军博物馆 · 青岛 / 霹雳二型沿革"],
+    16:["美国","主动雷达","早期 AMRAAM 保留全展长尾翼。可与 B 型和后来的截尖翼 C 型并排比较。","USAF · AIM-120 / Designation-Systems"],
+    37:["美国","主动雷达","B 型更新数字电子设备，沿用早期的全展长尾翼。","Designation-Systems · AIM-120B"],
+    38:["美国","主动雷达","C-5 的中翼和尾翼均截短。F-15C 标准制空携带六枚，外轨配两枚 AIM-9M。","Designation-Systems · AIM-120C-5 / 美国空军"],
+    35:["法国","主动雷达","米卡 EM 的白色整流罩下是雷达天线，机腹前后各有一对挂位。","MBDA · MICA 2022 / 空军 M2000-5 机型介绍"],
+    39:["法国","成像红外","米卡 IR 的光学头与雷达型外形不同。现有机队未确认装机，可在试验与展台中查看。","MBDA · MICA 2022"],
+    41:["美国","成像红外","早期 AIM-9X 换用成像红外探测器。小型头部翼面和紧凑尾舵是外形特征。","US Navy · AIM-9X / 美国空军 · F-15C 2002 年试验照"],
+    40:["法国","红外","魔术二型的两排小翼位于头罩后方，安装在幻影 2000-5EI 翼下。","Forecast International · R.550 Magic / 空军 M2000-5 机型介绍"],
     32:["中国","地空导弹","红旗九号属于远程地面防空系统。公开照片中，发射筒按组装在轮式底盘上。","中国军网 · 红旗九号实拍"],
     36:["英国","训练展示件","英国电气闪电 F.6 的两侧机身支架位于座舱后下方。展品采用 Red Top 外形，计入飞机质量和阻力，仅用于挂载展示。","闪电 F.6 机队图鉴和外观资料"],
-    35:["法国","雷达训练挂载","幻影 2000-5 的 MICA 训练展品，用蓝色标带和细长边条标识。机腹前后两对安装座随各自的机身段运动。","空军 M2000-5 机型介绍与本项目挂载表"],
     33:["美国","地空导弹","爱国者系统的早期任务是防空。PAC-2 沿用了修长的弹体，尾段有四片三角形翼面。","美国导弹防御局 · PAC-2 影像资料"],
     34:["俄罗斯","地空导弹","48N6E 是 S-300PMU-1 系统使用的一种弹。系统名称还包括地面雷达、指挥和发射车辆。","S-300PMU-1 公开型号介绍"],
     28:["F-CK-1A","副油箱","经国号的两个翼下内侧挂点各可带一只 275 美制加仑级副油箱。俯视时能看到挂架与机翼的位置，侧视时可比较主轮舱和箱体的高度。","Taiwan Air Power · IDF 翼下油箱近照"],
-    29:["经国号","红外训练挂载","模拟器中的 TC-1 可选在外翼或翼尖挂位。试着在两处装上同一型号，对比载荷到翼根的距离。","空军 IDF 机型资料与公开翼下照片"],
-    30:["经国号","雷达训练挂载","TC-2 在本型机腹沿中线前后串列。前后座分别计入俯仰惯量，使用模拟器已有的雷达训练类别。","Air International · 1996 年 6 月经国号示意图"],
+    29:["经国号","红外","天剑一型在经国号上可装外翼和翼尖，前翼呈三角形，后翼外缘截平。","航空教育展示馆 · 天剑一型 / 成功岭展品"],
+    30:["经国号","主动雷达","天剑二型沿机腹中线前后串列，两个挂点对重心的影响不同。","航空教育展示馆 · 天剑二型 / RudolphChen · 空射型天剑二型"],
     31:["经国号","红外训练挂载","AIM-9P4 采用本项目的近距训练模型。用同一视角观察它与 TC-1 的前后翼面。","空军 IDF 机型资料与公开展品照片"],
     27:["J-8I","副油箱","在这架机头进气的全天候型上，油箱安装在机身中线，位于两侧主轮舱之间。手册按 800 L 估算，容量和空箱质量均为模拟拟合。","1985 年 Air Force Magazine 4 月号，早期歼-8 概述与 72063 号机侧照"],
     24:["J-10A","副油箱","机腹 800 L 副油箱独立于左右机翼的挂点。装到机腹后检查机体中线和两侧挂载的相对位置。","项目机队挂点与外置燃油表"],
     25:["J-10A","副油箱","翼下油箱在模拟器中采用 1600 L 的拟合值。不同资料对容量的记述有差异，展品数据只对应当前模拟器配置。","项目机队挂点与外置燃油表"],
-    26:["中国","雷达训练挂载","用于歼-10A 的模拟雷达训练挂载。展品可与 PL-8 做外形对照，内部功能区和演示读数采用模拟器的通用模型。","项目机队挂点表与歼-10A 外观资料"],
-    16:["美国","雷达训练挂载","编码 16 标为 AIM-120A 参照构型：主图为 AIM-120A 馆藏照，A 与 B 外形布局相同，属未截尖大翼路线而非 AIM-120C 截尖翼。3D 模型实为与 PL-12、TC-2 共用的训练展品骨架拟合，158 kg 为拟合质量，战斗部质量待核，飞行与导引共用抽象雷达弹模型。","Designation-Systems AIM-120 分型表 · AIM-120A 馆藏参照照"],
+    26:["中国","主动雷达","霹雳-12 与霹雳-8 的翼面布置不同。弹体色彩参考珠海航展照片，尺寸参照同系列 SD-10，具体批次仍待核实。","Alert5 · 2018 珠海航展 / Chinese Military Aviation"],
     17:["F-15C","副油箱","610 美制加仑级副油箱。在中线和左右翼下可用的位置分别选择，观察重量和左右分配。","项目机队挂点与外置燃油表"],
     18:["MiG-29A","副油箱","1500 L 机身中线油箱，安装位置在两台发动机舱之间，翼下导轨保持独立。","项目机队挂点与外置燃油表"],
     19:["F-20","副油箱","275 美制加仑级副油箱。可在中心线或翼下兼容站位试装，外油滑块同时调整已装油箱的初始充填比例。","项目机队挂点与外置燃油表"],
@@ -46,6 +53,20 @@ const STORIES=preload("res://equipment_stories.gd")
 var choice:=0
 const LAB=preload("res://detector_lab.gd")
 const GRAPH=preload("res://bench_graph.gd")
+const MOTOR=preload("res://motor_graph.gd")
+const PAYLOAD=preload("res://payload_board.gd")
+var payload_board:PAYLOAD
+var payload_entry:Dictionary
+var payload_state:Dictionary={}
+var carrier_links:Dictionary={}
+var fit_tab:=-1
+var flight_runtime:RefCounted
+var curve:MOTOR
+var motor_sample:=20
+var motor_failure:=false
+var motor_summary:Label
+var motor_slider:HSlider
+var motor_toggle:Button
 var lab:LAB
 var animated:=true
 var elapsed:=0.
@@ -65,9 +86,11 @@ var tank_kg:Label
 var tank_total:Label
 
 func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[],capacity:Array=[],
-        trial_store:Dictionary={})->void:
+        trial_store:Dictionary={},engine:RefCounted=null)->void:
     name="StoreManual"
     choice=index
+    flight_runtime=engine
+    payload_entry=trial_store
     var code:int=TYPES[choice]
     photo_subject="store-"+str(code)
     var note:Array=NOTES[code]
@@ -108,21 +131,42 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         detail="战斗部结构　%s。战斗部总质量包含壳体等构件，不等于装药量。整件挂载的质量已包含战斗部，损伤响应是模拟估算。"%trial_store.family
         if kind=="unknown":detail+="类别尚未核实，试验中只可选择未爆接触。"
         detail+="\n"+STORES.source_note(trial_store)
-    if code==16:
-        values.append_array([["layers","参照公开弹长","3.66 m"],["windy","参照翼展/尾展","0.533 / 0.635 m"],["cube","参照公开质量","约 157 kg"]])
-        detail=BOOK.words("编码 16 按 AIM-120A 作外形参照标识（A 与 B 弹体外形相同，主图为 AIM-120A 馆藏照），编码不变以兼容旧存档与回放。当前模型实测全长见上表（3.49 m），弹径 0.18 m，45° 十字中弹翼对角跨距 0.564 m、尾翼对角跨距 0.533 m（公开 A 型分别为 0.533 m、0.635 m），并非批次测绘；158 kg 为通用训练质量类拟合（公开 A/B 约 157 kg），战斗部质量待核。发射后与 AIM-7、R-27、PL-12 等共用抽象雷达弹参数并依赖本机雷达锁定，并非 AIM-120A 实物主动雷达制导或动力模型。\n","編碼 16 按 AIM-120A 作外形參照標識（A 與 B 彈體外形相同，主圖為 AIM-120A 館藏照），編碼不變以相容舊存檔與回放。目前模型實測全長見上表（3.49 m），彈徑 0.18 m，45° 十字中彈翼對角跨距 0.564 m、尾翼對角跨距 0.533 m（公開 A 型分別為 0.533 m、0.635 m），並非批次測繪；158 kg 為通用訓練質量類擬合（公開 A/B 約 157 kg），戰鬥部質量待核。發射後與 AIM-7、R-27、PL-12 等共用抽象雷達彈參數並依賴本機雷達鎖定，並非 AIM-120A 實物主動雷達制導或動力模型。\n","Store code 16 is labelled with the AIM-120A external reference (A and B share the airframe layout; the main photo is an AIM-120A museum example), keeping code 16 unchanged for save and replay compatibility. Measured exhibit length is listed above (3.49 m), body diameter 0.18 m, 45-degree cruciform mid-wing tip-to-tip span 0.564 m and tail span 0.533 m (public AIM-120A figures: 0.533 m and 0.635 m); this is a fitted training exhibit, not a batch measurement. Mass uses the 158 kg common training class (public A/B figure about 157 kg), and warhead mass remains unverified. Flight and guidance use the shared abstract radar-weapon parameters requiring ownship radar lock, not the real AIM-120A active radar seeker or motor model.\n")+detail
+    if code in [42,43]:
+        values.append_array([["layers","参照公开弹长","3.66 m" if code==42 else "2.99 m"],
+            ["cube","参照弹径","203 mm" if code==42 else "127 mm"],
+            ["windy","参照翼展","1.02 m" if code==42 else "0.528 m"]])
+    if code in [16,37,38]:
+        var spans:="0.447 / 0.447 m" if code==38 else "0.533 / 0.635 m"
+        values.append_array([["layers","参照公开弹长","3.66 m"],["windy","参照翼展/尾展",spans],["cube","参照公开质量","约 157 kg"]])
+    if code==41:
+        values.append_array([["layers","参照公开弹长","约 3.02 m"],["windy","参照翼展","约 0.45 m"]])
+    if code in [35,39,40]:
+        values.append_array([["layers","参照公开弹长","2.75 m" if code==40 else "3.10 m"],
+            ["cube","参照弹径","157 mm" if code==40 else "160 mm"]])
+    if code in [26,29,30]:
+        var dim:Array={26:["3.85 m","203 mm"],29:["2.87 m","127 mm"],30:["3.593 m","190 mm"]}[code]
+        values.append_array([["layers","同系列拟合全长" if code==26 else "馆方标称全长",dim[0]],["cube","参照弹径",dim[1]]])
+        if code!=26:
+            detail+="\n航空教育展示馆列出的弹头质量为 %s kg，未说明是否按整个总成计量。"%("10.34" if code==29 else "22")
+    if lab.enabled:
+        detail+="\n"+lab.principle()
     add_tab("参数","analytics",STORIES.intro(photo_subject,NAMES.locale,note[2]),values,detail)
-    if lab.enabled:custom[add_tab("演示","activity","")]=_bench
+    if lab.enabled:
+        custom[add_tab("演示","activity","")]=_bench
+        if flight_runtime:custom[add_tab("动力","chart--line","")]=_motor_panel
     elif code in [32,33,34]:
         add_tab("展品说明","activity","仅用于弹药毁伤试验，不提供空中挂点。",[],STORIES.history(photo_subject,NAMES.locale)[1][1])
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     # Inert displays and tanks have no detector. Demonstrate the geometry
     # of their installed model without inventing a seeker or a launch mode.
     if not lab.enabled:custom[add_tab("演示","activity","")]=_geometry_panel
+    if flight_runtime and not payload_entry.is_empty() and payload_entry.id==code:
+        custom[add_tab("战斗部","center--circle","")]=_payload_panel
+    carrier_links=aircraft
     var fits:=[]
     for id in aircraft:
         fits.append(["plane","挂点    "+NAMES.station_list(aircraft[id]),NAMES.title(id),"air/"+id])
-    add_tab("适用机型","plane","地面发射系统专用，试验页可选。机载挂点不适用。" if code in [32,33,34] else "本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
+    fit_tab=add_tab("适用机型","plane","地面发射系统专用，试验页可选。机载挂点不适用。" if code in [32,33,34] else "本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
         "编号与配置页一致。对称约束和预设组合以该机型的配置页为准。")
     var switcher:=[]
     for k in TYPES:
@@ -228,6 +272,82 @@ func _fill_panel()->float:
     var y:=_paragraph("青色显示外油。液位按水平圆筒的等体积分数换算，未模拟燃油晃动。展台调整不改飞行计划。",159.,true)
     return _paragraph("飞行中查看内构时，绿色管路表示正在向机内输油，橙色标记提示油箱正在漏油。",y+3.,true)+12.
 
+func _section(which:int,y:float)->float:
+    var end:=super._section(which,y)
+    if which!=fit_tab:return end
+    return preload("res://armament_history.gd").table(panel,span,end,"",int(TYPES[choice]),carrier_links,follow.emit)
+
+func _payload_panel()->float:
+    payload_board=PAYLOAD.new()
+    C.place(panel,payload_board,20.,8.,span-57.,10.)
+    var y:=payload_board.setup(flight_runtime,payload_entry,payload_state)+14.
+    var kind:String=STORES.LABELS[payload_entry.kind]
+    var subject:=kind+"    /    "+str(payload_entry.family)+"    ·    "+STORES.mass(payload_entry)
+    y=_paragraph(subject,y)+2.
+    if payload_entry.kind=="unknown":
+        y=_paragraph("战斗部类别待核，只演示弹体的机械接触。",y,true)+3.
+    else:
+        y=_paragraph("拖动十字改变经过位置。橙点为受力点，青色弧段为杆式样本。重放按演示时间展开，右侧给出本次总量。",y,true)+3.
+        y=_paragraph("青圈是游戏近炸判定区。试验弹已解除保险，沿直线掠过。飞行时需先解除保险，未模拟实物波束和电路。",y,true)+3.
+        y=_paragraph("方向图正上方为弹头朝向。蓝色面积表示各方向分到的功，橙色表示网格实际吸收的功。",y,true)+3.
+        y=_paragraph(PAYLOAD.fuze_note(int(payload_entry.id)),y,true)+3.
+    y=_paragraph("数值取自游戏的 F-20 网格与材料模型。总成质量包括壳体，演示使用统一的模拟做功尺度。",y,true)+3.
+    return _paragraph(STORES.source_note(payload_entry),y,true)+11.
+
+func _motor_panel()->float:
+    var w:=span-57.
+    var h:=clampf(data_h-142.,155.,237.)
+    var wide:=w>670.
+    var chart:=w-286. if wide else w
+    var x:=chart+42. if wide else 20.
+    var y:=12. if wide else h+65.
+    var controls:=w-chart-22. if wide else w
+    curve=MOTOR.new()
+    curve.name="MotorCurve"
+    C.place(panel,curve,20.,12.,chart,h)
+    motor_slider=HSlider.new()
+    motor_slider.name="MotorCursor"
+    motor_slider.step=1.
+    motor_slider.tooltip_text="沿曲线查看同一时刻的推力和剩余质量"
+    C.place(panel,motor_slider,20.,h+14.,chart,36.)
+    motor_summary=C.label(panel,"",x,y,controls,138.,16,C.INK)
+    motor_summary.name="MotorSummary"
+    var button_y:=y+maxf(142.,motor_summary.get_combined_minimum_size().y+6.)
+    motor_toggle=C.button(panel,"模拟点火失败",x,button_y,controls,36.,_toggle_motor,"secondary","",15)
+    motor_toggle.name="MotorFault"
+    _motor_run()
+    motor_slider.value_changed.connect(_motor_read)
+    return _paragraph("曲线采用游戏拟合参数。橙线是相对推力，蓝线是剩余推进剂占比，灰线是烟迹强度。拖动时间轴，比较正常工作和点火失败时的质量变化。",maxf(h+52.,button_y+44.),true)+10.
+
+func _toggle_motor()->void:
+    motor_failure=not motor_failure
+    _motor_run()
+
+func _motor_run()->void:
+    var request:={"op":"store_curve","type":TYPES[choice],"failed":motor_failure}
+    var response:Variant=JSON.parse_string(flight_runtime.exchange(JSON.stringify(request)))
+    if not response is Dictionary or not response.get("ok",false) or response.get("samples",[]).size()<2:
+        curve.rows.clear()
+        curve.queue_redraw()
+        motor_summary.text="当前模拟核心没有动力记录"
+        motor_toggle.disabled=true
+        motor_slider.editable=false
+        return
+    curve.rows=response.samples
+    motor_slider.max_value=curve.rows.size()-1
+    motor_slider.set_value_no_signal(motor_sample)
+    motor_toggle.text="恢复点火" if motor_failure else "模拟点火失败"
+    _motor_read(motor_slider.value)
+
+func _motor_read(index:float)->void:
+    motor_sample=clampi(roundi(index),0,curve.rows.size()-1)
+    var row:Array=curve.rows[motor_sample]
+    curve.cursor=motor_sample
+    curve.queue_redraw()
+    var consumed:=maxf(0.,float(curve.rows[0][4])-float(row[4]))
+    motor_summary.text="时间     %.2f s\n推力     %.2f kN\n整弹     %.2f kg\n消耗     %.2f kg\n余量     %.1f %%"%[
+        row[0],row[5]*.001,row[4],consumed,row[2]*100.]
+
 func _bench()->float:
     var stack:=span<765.
     var w:=span-57. if stack else clampf(span*.366,303.,442.)
@@ -238,7 +358,7 @@ func _bench()->float:
     plate=GRAPH.new()
     plate.lab=lab
     C.place(panel,plate,20.,12.,chart,chart_h)
-    var title:="照射与接收" if lab.radar() else "红外探测演示"
+    var title:="弹上发射与回波" if lab.active_radar() else "外部照射与回波" if lab.radar() else "成像红外" if lab.imaging() else "红外探测演示"
     C.label(panel,title,x,y,w-145.,36.,17,C.INK,1)
     pause=C.button(panel,"暂停",x+w-139.,y,68.,34.,_pause,"secondary","",14)
     C.button(panel,"复位",x+w-69.,y,69.,34.,_reset,"default","",14)
@@ -251,7 +371,7 @@ func _bench()->float:
         value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         readings[k]=value
         y+=26.
-    C.label(panel,"照射强度" if lab.radar() else "光源亮度",x,y+3.,w*.34,34.,15,C.MUTED)
+    C.label(panel,"反射强度" if lab.active_radar() else "照射强度" if lab.radar() else "光源亮度",x,y+3.,w*.34,34.,15,C.MUTED)
     intensity=HSlider.new()
     intensity.min_value=0.
     intensity.max_value=1.
@@ -332,10 +452,16 @@ func save_reader()->Dictionary:
     saved["lab"]=lab
     saved["animated"]=animated
     saved["fuel_fraction"]=fuel_fraction
+    saved["motor_sample"]=motor_sample
+    saved["motor_failure"]=motor_failure
+    saved["payload_state"]=payload_state.duplicate()
     return saved
 
 func restore_reader(saved:Dictionary)->void:
     fuel_fraction=float(saved.get("fuel_fraction",.5))
+    motor_sample=int(saved.get("motor_sample",20))
+    motor_failure=bool(saved.get("motor_failure",false))
+    payload_state=saved.get("payload_state",{}).duplicate()
     if saved.has("lab"):
         lab=saved.lab
         animated=saved.animated

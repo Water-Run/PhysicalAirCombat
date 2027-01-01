@@ -165,9 +165,11 @@ const SOURCES:={
         ["Martin-Baker · Mk4", "https://martin-baker.com/ejection-seats/mk4/"],
         ["RAF Museum · Lightning F.6", "https://www.rafmuseum.org.uk/london/exhibition-items/british-aircraft-corporation-lightning-f6/"]],
     "store-10": [
+        ["Designation Systems · AIM-9", "https://www.designation-systems.net/dusrm/m-9.html"],
         ["USAF · AIM-9", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/"],
         ["Designation Systems · AIM-9", "https://www.designation-systems.net/dusrm/m-9.html"]],
     "store-2": [
+        ["Designation Systems · AIM-9", "https://www.designation-systems.net/dusrm/m-9.html"],
         ["USAF · AIM-9", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/"],
         ["Designation Systems · AIM-9", "https://www.designation-systems.net/dusrm/m-9.html"]],
     "store-3": [
@@ -196,19 +198,49 @@ const SOURCES:={
     "store-6": [
         ["USAF · AIM-7", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/"]],
     "store-7": [
+        ["Rosoboronexport · R-27", "https://roe.ru/pdfs/pdf_4712.pdf"],
         ["R-27R1 / T1", "https://roe.ru/pdfs/pdf_292.pdf"]],
     "store-15": [
+        ["Rosoboronexport · R-27", "https://roe.ru/pdfs/pdf_4712.pdf"],
         ["R-27R1 / T1", "https://roe.ru/pdfs/pdf_292.pdf"]],
     "store-16": [
         ["USAF · AIM-120", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104576/aim-120-amraam/"],
         ["Designation Systems · AIM-120", "https://www.designation-systems.net/dusrm/m-120.html"]],
+    "store-42": [
+        ["USAF · AIM-7", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/"],
+        ["Designation Systems · AIM-7F", "https://www.designation-systems.net/dusrm/m-7.html"],
+        ["F-15 · AIM-7F (1975)", "https://commons.wikimedia.org/wiki/File:Sparrow_AIM-7F_being_launched_from_the_Air_Force_F-15.png"]],
+    "store-43": [
+        ["霹雳二乙 · 型号沿革", "https://mil.sina.cn/sd/2017-10-03/detail-ifymkwwk8107993.d.html"],
+        ["PL-2B · 2025", "https://commons.wikimedia.org/wiki/File:PLA_naval_officer_cadets_inspect_PL-2B_missile.jpg"]],
+    "store-37": [
+        ["Designation Systems · AIM-120B", "https://www.designation-systems.net/dusrm/m-120.html"],
+        ["USAF · F-15C", "https://commons.wikimedia.org/wiki/File:F-15C_AIM-9_AIM-120_m02006120700063.jpg"]],
+    "store-38": [
+        ["Designation Systems · AIM-120C-5", "https://www.designation-systems.net/dusrm/m-120.html"],
+        ["104th Fighter Wing · F-15 Eagle", "https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/"],
+        ["USAF · 030515-F-7709A-003", "https://commons.wikimedia.org/wiki/File:Aim-120_030515-F-7709A-003.jpg"]],
+    "store-39": [
+        ["MBDA · MICA RF / IR", "https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf"],
+        ["MBDA · MICA", "https://www.mbda-systems.com/products/air-dominance/mica-family/mica"]],
+    "store-40": [
+        ["空軍 · M2000-5", "https://air.mnd.gov.tw/tw/weapon/weapon_detail.aspx?cid=55&id=7"],
+        ["Forecast International · R.550", "https://www.forecastinternational.com/archive/disp_pdf.cfm?DACH_RECNO=592"],
+        ["ROCAF · 2046", "https://commons.wikimedia.org/wiki/File:Matra_R550_Loaded_on_Pylon_of_Mirage_2000-5EI_2046_20120811.jpg"]],
+    "store-41": [
+        ["US Navy · AIM-9X", "https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168989/aim-9-sidewinder-missile/aim-9x-sidewinder-missile/"],
+        ["USAF · F-15C (2002)", "https://commons.wikimedia.org/wiki/File:AIM-9X_F-15C_2002.JPEG"],
+        ["Air & Space Forces · AIM-9", "https://www.airandspaceforces.com/weapons/aim-9/"]],
     "store-26": [
         ["国防部 · 霹雳", "https://www.mod.gov.cn/gfbw/tp_214132/jskj/4829012.html"]],
     "store-29": [
+        ["航空教育展示館 · 天劍", "https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=73&sub_id=13"],
         ["NCSIST · TC-1", "https://www.ncsist.org.tw/csistdup/products/product.aspx?catalog=29&product_Id=87"]],
     "store-30": [
+        ["航空教育展示館 · 天劍", "https://www.aeeh.com.tw/tw/index.asp?au_id=3&id=72&sub_id=13"],
         ["NCSIST · TC-2", "https://www.ncsist.org.tw/csistdup/products/product.aspx?catalog=29&product_id=88"]],
     "store-35": [
+        ["MBDA · MICA RF / IR", "https://www.mbda-systems.com/sites/mbda/files/2024-07/2022%20MICA%20datasheet.pdf"],
         ["MBDA · MICA", "https://www.mbda-systems.com/products/air-dominance/mica-family/mica"]],
     "store-36": [
         ["RAF Museum · Red Top", "https://assets.rafmuseum.org.uk/documents/LargePrintGuides/Defend.pdf#page=17"]],

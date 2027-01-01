@@ -80,7 +80,7 @@
     "body": ["MICA 是法国导弹家族的名称。制造商分别列出采用雷达与红外传感器的型号。资料只写 MICA 时，还需要更多信息才能确定具体分支。", "MICA is a French missile family. The manufacturer lists both radar and infrared versions. A reference to the family alone leaves the sensor variant open."],
     "source": "mica",
     "only": [
-      "store-35"
+      "store-35", "store-39"
     ]
   },
   {
@@ -433,7 +433,7 @@
     "body": ["“半主动”说的是发射与接收设备的分工。这里用于区分麻雀和后来的 AMRAAM 两条技术路线。模拟展品采用的简化规则另列在参数说明中。", "Semi-active describes the division between a transmitter and a receiver. This distinction separates the Sparrow and AMRAAM families. The exhibit uses a simplified model."],
     "source": "sparrow",
     "only": [
-      "store-6"
+      "store-6", "store-42"
     ]
   },
   {

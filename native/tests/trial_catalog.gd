@@ -52,6 +52,17 @@ func run()->void:
             done[id]=true
             await process_frame
     check(done.size()==PAGE.PRESETS.size(),"catalogue count")
+    var cannon_id:=PAGE.PRESETS.find_custom(func(p):return p[1]==2)
+    var result:=page.configure({"preset":cannon_id,"changes":{"testGun":3}})
+    check(result.ok and page.conditions().get("testGun",-1)==3,"trial gun not retained")
+    var selector:=page.settings.get_node("TrialGun") as OptionButton
+    check(selector!=null and selector.selected==3 and selector.item_count==info.guns.size(),"gun picker incomplete")
+    if selector:
+        selector.select(5)
+        selector.item_selected.emit(5)
+        check(page.initial.objects[0].gun==5 and page.conditions().testGun==5,"projectile did not change with selector")
+    var malformed:=page.configure({"changes":{"testGun":info.guns.size()}})
+    check(not malformed.ok and page.conditions().testGun==5,"bad gun changed trial")
     var before:=page.draft.duplicate(true)
     var bad:=page.configure({"preset":53,"changes":{"testSink":45.,"testSpeed":32.}})
     check(not bad.ok and page.draft==before,"partial trial edit")

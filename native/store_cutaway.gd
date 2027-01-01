@@ -76,13 +76,21 @@ func build(id:int,extent:Array)->void:
     optics=_finish(LAB.MODELS[id][1])
     cell=_finish("f4bb55")
     var board:=_finish("b39afb")
-    var radius:=.017 if id in [6,7,15,16,26,30,35] else .014
+    var radius:=.017 if id in [6,7,15,16,26,30,35,37,38,39,42] else .014
     # Outer attachment bands, a lens or receiver exhibit and a rotating
     # indicator in the aperture colour used by the instrument graph.
     _barrel(.188,.112,radius*.91,case_)
     _barrel(.114,.042,radius*.84,optics,.57)
     for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
-    if id not in [6,7,16,26,30,35]:
+    if LAB.MODELS[id][2]==6:
+        # Imaging exhibit. Fixed detector array in place of a wheel.
+        for x in range(-2,3):
+            for y in range(-2,3):
+                var chip:=BoxMesh.new()
+                chip.size=Vector3(.0035,.0035,.001)*length_m
+                var pixel:=_shape(self,chip,optics,.14)
+                pixel.position+=Vector3(x,y,0.)*.004*length_m
+    elif not LAB.radio_type(id):
         dial=Node3D.new()
         add_child(dial)
         for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)

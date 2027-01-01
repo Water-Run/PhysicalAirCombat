@@ -7,6 +7,9 @@ const LABELS=preload("res://designations.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
 const PHOTO=preload("res://handbook_photo.gd")
 var story_code:=""
+var service_tab:=-1
+var service_options:Dictionary={}
+const SERVICE=preload("res://armament_history.gd")
 const PERFORMANCE=preload("res://performance.gd")
 const LANDING=preload("res://landing_lab.gd")
 var performance:=PERFORMANCE.new()
@@ -82,7 +85,7 @@ const MODELS:={
     "Mirage-2000-5":[
         "达索 · 幻影 2000-5EI  2046","单座三角翼战斗机",
         "侧面可见进气口上沿的小翼片。机尾只有一片垂尾。拉杆时，两侧升降副翼一起上偏。横向压杆时，它们再叠加左右相反的偏转量。地面检查还可以观察主轮向内折叠、前方双轮向后收起。",
-        "加力涡扇","M53-P2 装在机身内，两个侧进气口通往一台发动机。座舱右屏的转速、排温、油量和流量跟随当前飞行状态。MICA 外形使用项目的通用训练挂载。",
+        "加力涡扇","M53-P2 装在机身内，两个侧进气口通往一台发动机。座舱右屏的转速、排温、油量和流量跟随当前飞行状态。机腹前后两对挂座装米卡雷达型，两翼各有一个魔术二型挂位。",
         "RDY","多模式雷达","机鼻内雷达以通用扫描模型演示。座舱中上方的显示器呈现航迹，下方三屏分别显示飞行姿态、航向和动力读数。显示布局参考同系列资料。"],
     "H-6N":[
         "西安 · 轰-6N  55334","双发远程轰炸机",
@@ -128,7 +131,7 @@ static func keywords(code:String,info:Dictionary)->String:
     for text in ARTICLE.FORM.get(code,[]):terms.append(text)
     return " ".join(terms)+" 发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
 
-func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
+func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="",feeds:Array=[])->void:
     name="AircraftGuide"
     scene_aircraft=true
     experiment_root=data_root
@@ -224,18 +227,30 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if code=="Su-15TM":_flagon_text(count)
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
-    if not stores.is_empty():
+    if not stores.is_empty() or not feeds.is_empty():
         var choices:=[]
+        for feed in feeds:
+            var count_text:=BOOK.words("前射机炮  /  %d 发","前射機炮  /  %d 發","Forward gun  /  %d rounds")%int(feed.rounds)
+            choices.append(["activity",count_text,str(feed.name)])
         for kind in stores:
             var slots:=LABELS.station_list(stores[kind])
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
             var basis:=LABELS.store_basis(code,kind)
             if not basis.is_empty():mass+="    /    "+basis
             choices.append(["cube",mass+"    /    挂点 "+slots,LABELS.store_title(kind,true),"load/"+str(kind)])
-        add_tab("挂载","grid",BOOK.words("点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",
+        var load_tab:=add_tab("挂载","grid",BOOK.words("点选外挂型号查看单件展台。机炮按供弹组分列，外挂质量和挂点来自本机的装配表。",
             "點選型號查看單件展臺。掛點編號和單件質量取自本機型的配置表。","Choose an item to inspect it. Station numbers and masses come from this aircraft’s configuration."),choices,
             BOOK.words("可用组合还受左右联动与对称安装限制。","可用組合還受左右聯動與對稱安裝限制。","Some stations must be used in pairs.") if not LABELS.TEST_FITS.has(code) else
-            preload("res://ui_language.gd").text("推断配置。这型飞机没有服役，挂载按 %d 年的同期弹种推断，不是实际装备记录。")%int(LABELS.TEST_FITS[code].year))
+            preload("res://ui_language.gd").text("该型未服役。表中按 %d 年可用弹种推断，试射记录另列。")%int(LABELS.TEST_FITS[code].year))
+        service_options=stores
+        service_tab=load_tab
+        if code=="Su-15TM":
+            sections[load_tab][2]+="\n"+BOOK.words(
+                "历史挂载　R‑98M 在 1973 年完成国家试验，1975 年正式采用。常见搭配是左翼红外型 R‑98MT 和右翼半主动雷达型 R‑98MR。两型尚未实装，外侧挂位的练习弹只供试验。",
+                "歷史掛載　R‑98M 在 1973 年完成國家試驗，1975 年正式採用。常見搭配是左翼紅外型 R‑98MT 和右翼半主動雷達型 R‑98MR。兩型尚未實裝，外側掛位的練習彈只供試驗。",
+                "R-98M trials concluded in 1973. Formal adoption followed in 1975. A typical pair had an infrared R-98MT on the left and a semi-active radar R-98MR on the right. Both variants remain absent. The outer practice stores are for exercises only.")
+        elif code=="F-15C":
+            sections[load_tab][2]+="\n"+BOOK.words("翼下导轨可装响尾蛇或 AMRAAM。四个机腹挂位可装麻雀或 AMRAAM。","翼下導軌可裝響尾蛇或 AMRAAM。四個機腹掛位可裝麻雀或 AMRAAM。","Wing rails carry Sidewinders or AMRAAMs. The four fuselage launchers carry Sparrows or AMRAAMs.")
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
@@ -302,6 +317,11 @@ func _antei_text()->void:
     sections[3][2]=BOOK.words("","此頁描述實機設備的類別。","This page describes the broad role of the equipment.")
     sections[4][0]=BOOK.words("","駕駛員在上層，領航員在下層。模擬器按每個座位的受力和艙內狀態記錄傷情。",
         "The pilots sit above the navigator. Loads and cabin conditions at each seat determine injuries.")
+
+func _section(which:int,y:float)->float:
+    var end:=super._section(which,y)
+    if which==service_tab:return SERVICE.table(panel,span,end,story_code,0,service_options,follow.emit)
+    return end
 
 func _finish_aircraft(code:String)->void:
     story_code=code

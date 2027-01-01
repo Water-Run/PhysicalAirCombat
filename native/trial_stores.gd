@@ -9,6 +9,7 @@ const INERT:=5
 const KINDS:={FRAGMENT:"fragment",ROD:"rod"}
 const LABELS:={"fragment":"破片式","rod":"杆式","unknown":"分类待核"}
 var entries:Dictionary={}
+var guns:Dictionary={}
 
 static func _id(value:Variant)->int:
     if not (value is int or value is float) or not is_finite(value):return -1
@@ -29,8 +30,12 @@ static func _clean(row:Variant)->Dictionary:
         "massKg":float(mass),"massVerified":mass>0. and row.get("massVerified",false) is bool and bool(row.get("massVerified",false)),
         "source":source,"default":row.get("default",false) is bool and bool(row.get("default",false))}
 
-func install(rows:Variant)->void:
+func install(rows:Variant,cannon_types:Array=[])->void:
     entries.clear()
+    guns.clear()
+    for item in cannon_types:
+        if item is Dictionary and item.get("name") is String and item.get("id",-1)==guns.size():
+            guns[guns.size()]={"gun":int(item.id),"name":item.name,"massKg":item.massKg}
     if not rows is Array:return
     var seen:={}
     for item in rows:
@@ -80,6 +85,8 @@ func matches(config:Dictionary)->bool:
     return mode in KINDS and entries[code].kind==KINDS[mode]
 
 func snapshot(config:Dictionary)->Dictionary:
+    if int(config.get("sandbox",0))==2:
+        return guns.get(int(config.get("testGun",0)),{}).duplicate()
     if not matches(config):return {}
     var row:Dictionary=entries[int(config.testWeapon)].duplicate()
     row.erase("default")
@@ -102,6 +109,11 @@ static func replay_note(header:Dictionary)->String:
     # a missing historical ID must never change or reject recorded results.
     var config:Dictionary=header.get("config",{})
     var mode:=int(config.get("sandbox",0))
+    if mode==2:
+        var saved:Variant=header.get("trialGun")
+        if not saved is Dictionary or saved.get("gun",-1)!=config.get("testGun",0):return ""
+        if not saved.get("name") is String or not (saved.get("massKg") is float or saved.get("massKg") is int):return ""
+        return "%s · 模拟弹丸 %.0f g · %d 枚"%[saved.name,float(saved.massKg)*1000.,int(config.get("testRoundCount",1))]
     if mode not in [FRAGMENT,ROD,INERT]:return ""
     var code:=_id(config.get("testWeapon"))
     var title:=NAMES.store_title(code) if code>0 else "型号未记录"

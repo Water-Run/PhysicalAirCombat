@@ -173,6 +173,7 @@ var location_button:Button
 var site_note:Label
 var origin_selector:OptionButton
 var preview_error:=""
+var guns:Array=[]
 
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_light:bool)->void:
@@ -181,6 +182,9 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
         C.label(self,"无法读取试验数据，请检查安装目录。",32.,32.,size.x-64.,52.,20,C.DANGER)
         C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
         return
+    var info:Dictionary=JSON.parse_string(runtime.exchange('{"op":"info"}'))
+    guns=info.get("guns",[])
+    if guns.is_empty():guns=[{"id":0,"name":"20 mm","boreMm":20,"massKg":.102}]
     draft=values
     if environment.plan.is_empty():environment.plan=values.duplicate(true)
     environment.runtime=runtime
@@ -189,6 +193,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
     draft.testAlong=draft.get("testAlong",0.)
     draft.erase("peerPhase")
     if draft.get("sandbox",0)==2:
+        draft.testGun=int(draft.get("testGun",0))
         draft.testRoundCount=int(draft.get("testRoundCount",1))
         draft.testRoundDensity=draft.get("testRoundDensity",4.)
     aircraft=options
@@ -226,7 +231,7 @@ func _launch_scene()->void:
 func snapshot()->Dictionary:
     var id:int=draft.trialPreset
     var values:={}
-    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer",
+    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer","testGun","testRoundCount","testRoundDensity",
             "airStart","hour","day","weatherSeed","seed","environmentRate"]+ENVIRONMENT.OBSERVATIONS:
         if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
@@ -250,7 +255,11 @@ func configure(args:Dictionary)->Dictionary:
             return {"ok":false,"error":"当前试验没有对象机"}
         if key=="testRelative" and (paired or int(PRESETS[i][1])<=1):
             return {"ok":false,"error":"当前试验没有来弹相对速度"}
-        if key in ["aircraft","testPeer"]:
+        if key=="testGun":
+            if int(PRESETS[i][1])!=2 or not (v is int or v is float) or not is_finite(v) or v<0 or v>=guns.size() or int(v)!=v:
+                return {"ok":false,"error":"请选择机炮试验中的有效型号"}
+            changes[key]=int(v)
+        elif key in ["aircraft","testPeer"]:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
         elif key in ["testGear","testCold","testRunIn"]:
             if not v is bool:return {"ok":false,"error":"开关应使用布尔值"}
@@ -320,7 +329,7 @@ func _apply(i:int)->void:
         draft.erase("beforeTestFuel")
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
-            "testWeapon","testAzimuth","testElevation","testContact","testRange","testRoundCount","testRoundDensity"]:draft.erase(key)
+            "testWeapon","testAzimuth","testElevation","testContact","testRange","testGun","testRoundCount","testRoundDensity"]:draft.erase(key)
     if draft.testPair:
         draft.testPeer=flags.get("peer",draft.aircraft)
         draft.testPeerSpeed=draft.testRelative
@@ -345,6 +354,7 @@ func _apply(i:int)->void:
         draft.testVertical=approach[3]
         draft.testRange=1.5*(13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.)
         if draft.sandbox==2:
+            draft.testGun=0
             draft.testRoundCount=1
             draft.testRoundDensity=4.
         else:
@@ -765,8 +775,15 @@ func _build()->void:
         y+=row
     else:
         if draft.sandbox==2:
-            C.label(settings,"弹种",0.,y,half,22.,15,C.PALE)
-            C.label(settings,"机炮弹丸",0.,y+23.,half,38.,17,C.INK,1)
+            C.label(settings,"来袭机炮  /  模拟弹丸",0.,y,half,22.,15,C.PALE)
+            var names:=guns.map(func(g):return str(g.name) if g.id else "通用试验弹 · 20 mm")
+            var field:=C.field(settings,names,int(draft.get("testGun",0)),0.,y+23.,half,38.,
+                func(i):_value("testGun",i))
+            field.name="TrialGun"
+            field.tooltip_text="与受试飞机独立。质量按口径拟合，相对速度由右侧数值指定。"
+            for k in guns.size():
+                field.set_item_metadata(k,int(guns[k].id))
+                field.set_item_tooltip(k,"%s   %.0f g（模拟）"%[names[k],guns[k].massKg*1000.])
         else:
             C.label(settings,"来弹型号",0.,y,half,22.,15,C.PALE)
             _store_picker(y,half)
@@ -919,7 +936,10 @@ func _refresh()->void:
     panel.get_node("LaunchTrial").disabled=not issue.is_empty()
     var title:String=GROUPS[group_index][0]
     if draft.testPair:title="%s    ·    %+.1f°    ·    %s"%[DESIGN.short_name(draft.testPeer),draft.testAspect,SPD.format_speed(draft.testPeerSpeed,draft.testPeer)]
-    elif draft.sandbox==2:title="机炮  %d 枚　%.1f 枚/m²"%[draft.testRoundCount,draft.testRoundDensity]
+    elif draft.sandbox==2:
+        var index:=int(draft.get("testGun",0))
+        var model:String=guns[index].name if index>0 and index<guns.size() else "通用 20 mm"
+        title="%s   %d 枚　%.1f 枚/m²"%[model,draft.testRoundCount,draft.testRoundDensity]
     elif draft.sandbox>2 and issue.is_empty():
         var entry:Dictionary=stores.entries[int(draft.testWeapon)]
         title="%s · %s · %s"%[DESIGN.store_title(draft.testWeapon),entry.family,
@@ -945,6 +965,7 @@ func _extent(id:String)->float:
 
 func _prepare_other()->bool:
     var id:String=draft.testPeer if draft.testPair else "store-%d"%int(path.model)
+    if not draft.testPair and path.model==1:id+="/"+str(int(path.get("gun",0)))
     if other_id==id and is_instance_valid(other):
         if draft.testPair:_pose_peer(other)
         return true
@@ -958,7 +979,9 @@ func _prepare_other()->bool:
         if not peer.open(id):return false
         _pose_peer(peer)
     else:
-        other=RIG.component(int(path.model))
+        var gun:=int(path.get("gun",-1))
+        var diameter:=float(guns[gun].boreMm) if gun>=0 and gun<guns.size() else 24.
+        other=RIG.component(int(path.model),diameter)
         if not other.has_meta("shells") or other.get_meta("shells").is_empty():
             other.free()
             other=null

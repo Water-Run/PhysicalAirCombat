@@ -10,6 +10,7 @@ const MODELS:={
     10:["硫化铅类","eeac56",0,0],
     11:["早期红外","df8a52",1,0],
     12:["早期红外","ffbc70",1,0],
+    43:["早期红外","ffbc70",1,0],
     13:["红外","48caad",2,1],
     14:["红外","85dfc2",3,1],
     2:["锑化铟类","64c8ff",2,1],
@@ -18,15 +19,21 @@ const MODELS:={
     5:["红外","c7a3fb",3,2],
     15:["红外","7bd8d6",2,2],
     6:["半主动雷达","95cf90",4,0],
+    42:["半主动雷达","95cf90",4,0],
     7:["半主动雷达","b6d782",4,0],
-    16:["雷达训练模型","95cddc",4,0],
-    26:["雷达训练模型","99d6b1",4,0],
+    16:["主动雷达","95cddc",5,0],
+    26:["主动雷达","99d6b1",5,0],
     29:["红外训练模型","80ced9",2,0],
-    30:["雷达训练模型","99d6b1",4,0],
-    35:["雷达训练模型","a9cfe1",4,0],
+    30:["主动雷达","99d6b1",5,0],
+    35:["主动雷达","a9cfe1",5,0],
+    37:["主动雷达","95cddc",5,0],
+    38:["主动雷达","95cddc",5,0],
+    39:["成像红外","92dbc4",6,2],
+    40:["红外","f4bb80",2,1],
+    41:["成像红外","64c8ff",6,2],
     31:["红外训练模型","80ced9",2,0]}
 const COOLING:=["自然散热","有限冷源","循环制冷"]
-const PATTERNS:=["径向扇区","错位双环","斜纹盘","交错环带","外部照射"]
+const PATTERNS:=["径向扇区","错位双环","斜纹盘","交错环带","外部照射","自身回波","光敏阵列"]
 var code:=0
 var tint:=Color.WHITE
 var pattern:=0
@@ -66,8 +73,42 @@ func _init(type:int)->void:
     bands=rings()
     trace.resize(WINDOW)
 
+static func radio_type(id:int)->bool:
+    return MODELS.has(id) and MODELS[id][2] in [4,5]
+
 func radar()->bool:
-    return pattern==4
+    return radio_type(code)
+
+func active_radar()->bool:
+    return pattern==5
+
+func imaging()->bool:
+    return pattern==6
+
+func principle()->String:
+    if active_radar():
+        return "主动雷达自带发射器，接收目标反射回来的信号。展台可改变反射强度，断电时发射和接收都会停止。"
+    if radar():
+        return "半主动雷达接收来自其他发射器的照射回波。遮挡照射路径，观察接收信号的衰减。"
+    if imaging():
+        return "成像红外通过阵列记录各方向的亮度。拖动光点观察不同单元的读数。展台将双波段简化为一幅图像。"
+    return "红外展台用转动的遮光盘演示光信号调制。拖动光点、改变冷却条件，观察入射和输出。盘面是教学示意。"
+
+# The diagram samples the same source as the bench. A point spread over a
+# few adjacent cells shows the transition at the edge of the field.
+const GRID:=13
+func cell_input(x:int,y:int)->float:
+    var q:=Vector2(2*x+1-GRID,2*y+1-GRID)/float(GRID)
+    if not illuminated or q.length_squared()>1.:return 0.
+    return source*exp(-q.distance_squared_to(spot)*44.)
+
+func _brightest()->float:
+    var centre:=Vector2i((spot+Vector2.ONE)*(.5*GRID))
+    var peak:=0.
+    for y in range(maxi(0,centre.y-1),mini(GRID,centre.y+2)):
+        for x in range(maxi(0,centre.x-1),mini(GRID,centre.x+2)):
+            peak=maxf(peak,cell_input(x,y))
+    return peak
 
 func running()->bool:
     return enabled and power and energy>0.
@@ -84,7 +125,8 @@ func rings()->Array:
 func aperture(point:Vector2)->float:
     var r:=point.length()
     if r>=1.:return 0.
-    if radar():return 1. if illuminated else 0.
+    if radar():return 1. if illuminated and (not active_radar() or running()) else 0.
+    if imaging():return 1. if illuminated else 0.
     for band in bands:
         if r<band[0] or r>=band[1]:continue
         var angle:=fposmod(point.angle()-phase-float(band[4]),TAU)
@@ -105,7 +147,7 @@ func _step()->void:
     var active:=cooler and powered and cooling>0 and cold_store>0.
     var demand:=0.
     if powered:
-        demand=(.95 if radar() else .72)+(.91 if active else 0.)
+        demand=(1.5 if active_radar() else .95 if radar() else .72)+(.91 if active else 0.)
     var drawn:=minf(energy,demand*DT)
     energy-=drawn
     joules_used+=drawn
@@ -123,19 +165,19 @@ func _step()->void:
     heat_pumped+=pumped
     housing+=(natural-conduction+pumped+.85*drawn)/HOUSING_CAPACITY
     element+=(conduction-pumped+.15*drawn)/SENSOR_CAPACITY
-    if not radar():
+    if not radar() and not imaging():
         angular_speed=lerpf(angular_speed,1.27 if powered else 0.,1.-exp(-DT/.22))
         phase=fposmod(phase+angular_speed*DT,TAU)
     # Integrate a finite light spot over the actual mask. The radio bench
     # shows a varying external illumination sample without an optical wheel.
     var fraction:=0.
-    if radar():fraction=1. if illuminated else 0.
-    elif illuminated:
+    if radar():fraction=aperture(Vector2.ZERO)
+    elif illuminated and not imaging():
         fraction=aperture(spot)*2.
         for k in 8:
             fraction+=aperture(spot+Vector2.from_angle(k*TAU/8.)*.052)
         fraction*=.1
-    transmitted=source*fraction
+    transmitted=_brightest() if imaging() else source*fraction
     var thermal_gain:=1. if radar() else clampf(.76-.009*(element-12.),.12,1.)
     var target:=transmitted*thermal_gain if powered else 0.
     signal_level=lerpf(signal_level,target,1.-exp(-DT/(.049 if cooling==0 else .032)))

@@ -454,7 +454,7 @@ func _boot()->void:
     home.input_profile=driver.hotas
     home.runtime=runtime
     home.charts=fleet
-    home.trial_stores.install(info.get("trialStores",[]))
+    home.trial_stores.install(info.get("trialStores",[]),info.get("guns",[]))
     home.aircraft_options.assign(inventory.pilots)
     dsh=DSH_RUNTIME.new()
     dsh.name="DshRuntime"
@@ -969,7 +969,7 @@ func _normalize(config:Dictionary,recorded:=false)->Dictionary:
         else:result.aiLiveries=paints
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testGun","testRoundCount","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 

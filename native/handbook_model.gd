@@ -148,7 +148,7 @@ const TERMS:={
     "标准":["標準","Normal"],"材料应力":["材料應力","Stress"],"气动载荷":["氣動載荷","Aerodynamic loads"],
     "透明结构":["透明結構","X-ray"],"外观":["外觀","Exterior"],"内构":["內構","Cutaway"],
     "构造":["構造","Structure"],"相关":["相關","Related"],"扫描":["掃描","Scan"],"试验":["試驗","Test"],
-    "组成":["構造","Structure"],"结构":["結構","Structure"],"工作原理":["工作原理","Operation"]}
+    "战斗部":["戰鬥部","Warhead"],"组成":["構造","Structure"],"结构":["結構","Structure"],"工作原理":["工作原理","Operation"]}
 
 static func term(label:String)->String:
     if label in ["试听","展品说明","查看资料"]:return C.UI.text(label)
@@ -237,7 +237,10 @@ const PLATES:={
     "MiG-29A":{1:"seat-MiG-29A",2:"store-7"},
     "An-22":{2:"engine-NK12MA"},
     "Lightning-F6":{2:"store-36"},
-    "F-CK-1A":{0:"store-30"}}
+    "F-CK-1A":{0:"store-30"},
+    "store-7":{0:"alamo-r"},"store-15":{0:"alamo-t"},"store-10":{0:"early-dome"},
+    "store-41":{0:"store-2"},"store-37":{0:"amraam-b"},"store-38":{0:"store-37"},
+    "store-40":{1:"magic-flight"},"store-39":{0:"mica-nose"},"store-35":{0:"store-39"}}
 
 # These are reading cues. The photographer's caption and licence stay
 # attached to the image even when it is opened from another article.

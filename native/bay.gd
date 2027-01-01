@@ -298,7 +298,9 @@ func suspend(release:=false)->void:
     awake=false
     render_target_update_mode=SubViewport.UPDATE_DISABLED
     if release and is_instance_valid(rig):
-        rig.queue_free()
+        # The next display may allocate another full rig in this frame.
+        # A queued deletion keeps all the instance uniforms until too late.
+        rig.free()
         rig=null
         subject=""
         frame={}
