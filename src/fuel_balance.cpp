@@ -7,6 +7,73 @@
 #include <numbers>
 
 namespace aircombat {
+double FuelTanks::FuelGroup::mass(double capacity,double kg)const{
+    // A protected outer group empties once the main fuel falls to the
+    // valve level. A receiving cell with a zero threshold empties last.
+    return std::clamp(kg-transfer_at_kg,0.,capacity*share);
+}
+
+Vec FuelTanks::wing_shift(int side,double capacity,double fuel)const{
+    if(!auxiliary.share || fuel<=0. || fuel>=capacity)return {};
+    auto out=auxiliary.center;
+    if(!side)out.x=-out.x;
+    return (out-tank[side].center)*((auxiliary.mass(capacity,fuel)/fuel-auxiliary.share)/(1.-auxiliary.share));
+}
+
+Vec FuelTanks::spread(int circuit,double capacity,double kg)const{
+    if(!measured())return {};
+    const auto h=tank[circuit].half;
+    const auto& group=circuit==2?receiver:auxiliary;
+    if(!group.share || kg<=0. || kg>=capacity)return h;
+    const double nominal=group.share,actual=group.mass(capacity,kg)/kg;
+    const auto delta=(group.center-tank[circuit==2?2:1].center)/(1.-nominal);
+    const auto span=[&](double all,double outer,double d){
+        // Undo the parallel-axis term at full charge, then form the
+        // variance about the current centroid from the two inventories.
+        const double inner=(all*all-nominal*outer*outer)/(1.-nominal)-3.*nominal*d*d;
+        return std::sqrt(std::max(0.,std::lerp(inner,outer*outer,actual)+3.*actual*(1.-actual)*d*d));
+    };
+    const auto ext=group.half;
+    return {span(h.x,ext.x,delta.x),span(h.y,ext.y,delta.y),span(h.z,ext.z,delta.z)};
+}
+
+double FuelTanks::panel_fraction(bool outer,double capacity,double fuel)const{
+    const double out=auxiliary.mass(capacity,fuel);
+    const double share=outer?auxiliary.share:1.-auxiliary.share;
+    const double mass=outer?out:fuel-out;
+    const double room=share*tank[1].volume_m3*fuel_density_kg_m3;
+    return room>0.?std::clamp(mass/room,0.,1.):0.;
+}
+
+double FuelTanks::FeedSequence::withdraw(double kg,double early,double late,double limit)const{
+    // Float-controlled draw from the first group, common delivery, then
+    // the second group. A substep can straddle either level valve.
+    // At depletion use any physically available reserve as a last resort.
+    const double solo=std::min(kg,std::max(0.,early-(limit-initial_kg)));
+    const double both=std::min({.5*(kg-solo),std::max(0.,early-solo-reserve_kg),late});
+    return std::clamp(std::max(solo+both,kg-late),0.,early);
+}
+
+Vec FuelTanks::initial_shift(double capacity,double fuel)const{
+    if(fuel<=0. || fuel>=capacity)return {};
+    if(!sequence.leading && !receiver.share)return {};
+    const auto walls=cells();
+    const double volume=tank[2].volume_m3;
+    double early=0.;
+    Vec first{},last{};
+    const unsigned active=receiver.share?receiver.mask:sequence.leading;
+    for(std::size_t i=0;i<walls.size();++i)if(active&(1u<<i)){
+        const double kg=capacity*walls[i].volume()/volume;
+        early+=kg;
+        first+=walls[i].center*kg;
+    }else last+=walls[i].center*(capacity*walls[i].volume()/volume);
+    const double late=capacity-early;
+    if(early<=0. || late<=0.)return {};
+    const double left=receiver.share?std::min(fuel,early):
+                      early-sequence.withdraw(capacity-fuel,early,late,early);
+    return (first/early-last/late)*(left/fuel-early/capacity);
+}
+
 void TankFeed::inventory(const FuelTanks& layout,double capacity,double fuel){
     const auto walls=layout.cells();
     if(walls.empty() || !walls.front().face_count || capacity<=0.)return;
@@ -18,6 +85,8 @@ void TankFeed::inventory(const FuelTanks& layout,double capacity,double fuel){
     // caisson's fuel circuit but does not occupy its fuselage volume.
     const auto& body=layout.tank[2];
     const double total=body.volume_m3;
+    sequence=layout.sequence;
+    early_capacity=0.;
     double root=total;
     Vec first=body.center*total;
     unsigned feeds=0;
@@ -26,12 +95,24 @@ void TankFeed::inventory(const FuelTanks& layout,double capacity,double fuel){
         root-=c.volume();
         first-=c.center*c.volume();
         if(!c.outlets)feeds|=1u<<i;
+        if(sequence.leading&(1u<<i))early_capacity+=capacity*c.volume()/total;
     }
     const bool roots=root>total*1.e-7;
     charges.reserve(walls.size()+int(roots));
+    const double late=capacity-early_capacity;
+    const double before=sequence.leading?
+        early_capacity-sequence.withdraw(capacity-fuel,early_capacity,late,early_capacity):0.;
+    const double receiving=layout.receiver.mass(capacity,fuel);
     auto add=[&](Vec at,double volume,unsigned to,double limit){
         const double share=volume/total;
-        const double kg=share*fuel;
+        double kg=share*fuel;
+        if(sequence.leading){
+            const bool group=sequence.leading&(1u<<charges.size());
+            kg=share*capacity*(group?before/early_capacity:(fuel-before)/late);
+        }else if(layout.receiver.share>0.){
+            const bool first=layout.receiver.mask&(1u<<charges.size());
+            kg=share*(first?receiving/layout.receiver.share:(fuel-receiving)/(1.-layout.receiver.share));
+        }
         charges.push_back({at,kg,share*capacity,volume,kg,0.,0.,to,limit});
     };
     for(const auto& c:walls)add(c.center,c.volume(),c.outlets,c.valve_m3);
@@ -59,7 +140,8 @@ void TankFeed::settle(double fuel){
     }
     const double paid=std::clamp(debit,0.,escaped);
     const double refill=space>0.?std::clamp(-debit/space,0.,1.):0.;
-    double feed=0.,source=0.;
+    std::array<double,2> feed{},source{};
+    unsigned i=0;
     for(auto& c:charges){
         if(escaped>0.)c.kg=std::max(0.,c.kg-c.last_loss_kg*(paid/escaped));
         c.last_loss_kg=0.;
@@ -67,15 +149,23 @@ void TankFeed::settle(double fuel){
             c.kg+=(c.capacity_kg-c.kg)*refill;
             c.level_kg=std::max(c.level_kg,c.kg);
         }
-        (c.outlets?source:feed)+=c.kg;
+        const bool early=sequence.leading&(1u<<i++);
+        (c.outlets?source:feed)[int(early)]+=c.kg;
     }
     if(debit<=paid)return;
     debit-=paid;
     // Engine and line withdrawals leave the collector first. Instant
     // inventory removals (a lost panel, for example) can exceed that pool.
-    const double from_feed=feed>0.?std::min(1.,debit/feed):0.;
-    const double from_source=source>0.?std::clamp((debit-feed)/source,0.,1.):0.;
-    for(auto& c:charges)c.kg*=1.-(c.outlets?from_source:from_feed);
+    const double early=sequence.leading?
+        sequence.withdraw(debit,feed[1]+source[1],feed[0]+source[0],early_capacity):0.;
+    const double out[]={debit-early,early};
+    for(std::size_t j=0;j<charges.size();++j){
+        auto& c=charges[j];
+        const int group=(sequence.leading&(1u<<j))?1:0;
+        const double draw=c.outlets?out[group]-feed[group]:out[group];
+        const double available=(c.outlets?source:feed)[group];
+        if(available>0.)c.kg*=1.-std::clamp(draw/available,0.,1.);
+    }
 }
 
 Vec TankFeed::transfer(const FuelTanks& layout,double rate,std::span<const double> health){

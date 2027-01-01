@@ -165,6 +165,50 @@ def compress(v, f, pitch, target):
     raise ValueError("cannot simplify the surface without introducing a leak")
 
 
+def symmetric_shell(v, f):
+    """Cut through the centre plane and share the cut vertices on reflection.
+
+    A symmetric clearance field still acquires a lateral first moment from
+    the voxel diagonal and the order of edge collapses. For a centre bay,
+    close a half shell against its own reflection. Compute the new volume
+    and moments from those triangles, including saddles around dry voids.
+    """
+    source = [tuple(map(int, p)) for p in v]
+    original = triangle_volume(np.asarray(v)/fs.SCALE, np.asarray(f))
+    candidates = []
+    for side in (1, -1):
+        verts, tri = {}, []
+        def vertex(p):
+            return verts.setdefault(p, len(verts))
+        for face in f:
+            corners = [source[i] for i in face]
+            if max(p[0]*side for p in corners) <= 0:
+                continue
+            rim = []
+            for a,b in zip(corners[-1:]+corners[:-1], corners):
+                if a[0]*b[0]<0:
+                    # Use the same integer numerator in either direction.
+                    rim.append((0, *(round((b[0]*a[j]-a[0]*b[j])/(b[0]-a[0])) for j in (1,2))))
+                if b[0]*side>=0:
+                    rim.append(b)
+            rim = list(dict.fromkeys(rim))
+            for i in range(2,len(rim)):
+                half = [rim[0],rim[i-1],rim[i]]
+                tri.append([vertex(p) for p in half])
+                tri.append([vertex((-x,y,z)) for x,y,z in reversed(half)])
+        try:
+            fs.watertight(list(verts),tri)
+        except ValueError:
+            continue
+        points, faces = np.asarray(list(verts)),np.asarray(tri)
+        volume = triangle_volume(points/fs.SCALE,faces)
+        if volume>0. and not crossings(points,faces):
+            candidates.append((abs(volume-original),points,faces))
+    if not candidates:
+        raise ValueError("centre plane splits the tank or pinches a corner")
+    return min(candidates,key=lambda item:item[0])[1:]
+
+
 def chamber_grid(craft, plan):
     spec = craft.spec
     width = spec["plan"]["ribs"][0][0]
@@ -253,7 +297,9 @@ def limit_shape(grid, plan, shape):
             for sections in envelopes:
                 combined = np.maximum(combined,contours(z,x,y,sections))
             room = np.minimum(room,combined-.003)
-        for duct in plan.get("passages",[]):
+        ducts=list(plan.get("passages",[]))
+        if "paired_duct" in plan:ducts.append(plan["paired_duct"])
+        for duct in ducts:
             room=np.minimum(room,-contours(z,x,y,duct)-.006)
         return room
     return np.broadcast_to(1.e6, grid.shape)
@@ -414,6 +460,8 @@ def rounded_component(c, gap, name, labels, index):
         target = max(420, min(1320, int(len(verts)**.60*2.7)))
         try:
             v, f = compress(verts, triangles, c["step"], target)
+            if not c["paired"]:
+                v, f = symmetric_shell(v, f)
             break
         except ValueError:
             continue
@@ -587,7 +635,9 @@ def transfer_port(vessel):
         radius=round(r*scale,4)
         if radius<.005:continue
         options=[]
-        for x,_,z in targets[:80]:
+        # A centre-plane split can add many slim triangles along the
+        # bottom seam. Do not let those exhaust a fixed candidate count.
+        for x,_,z in targets:
             bands=[ray_heights(v,ids,x+sx*radius,z+sz*radius)
                    for sx,sz in [(0,0),(-1,-1),(-1,1),(1,1),(1,-1),(0,-1),(0,1),(-1,0),(1,0)]]
             if any(len(h)<2 or len(h)%2 for h in bands):continue

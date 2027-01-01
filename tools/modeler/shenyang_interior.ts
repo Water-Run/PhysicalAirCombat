@@ -5,6 +5,7 @@ import * as T from "three";
 import fleet from "../../data/fleet.json";
 import equipment from "../../data/installations.json";
 import hull from "../../data/shells/J-8I.json";
+import plans from "../../data/tank-plans.json";
 import {box,bulb,disc,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,station,
         surface,tau,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
@@ -21,10 +22,10 @@ const BRANCH=48;
 // of the skin less its frames, centre of the skin, bottom, top].
 const beside:[number,number,number,number,number,number,number][]=[
   [FORK.z,FORK.wall,FORK.a,FORK.b,FORK.y,-.62,.66],[-8.13,.219,.643,.606,.018,-.53,.545],
-  [-7.87,.221,.654,.606,.02,-.455,.43],[-7.5,.221,.67,.626,.024,-.42,.366],
+  [-7.87,.221,.654,.606,.02,-.455,.43],[-7.5,.221,.67,.626,.024,-.427,.367],
   // It dips below the battery and the power unit from z -5.97 to -5.49.
-  [-6.84,.221,.697,.655,.027,-.40,.36],[-6.35,.221,.708,.664,.028,-.455,.27],
-  [-5.97,.219,.729,.684,.03,-.527,.13],[-5.49,.19,.733,.689,.03,-.527,.13]];
+  [-6.84,.221,.697,.655,.027,-.411,.36],[-6.35,.219,.713,.670,.028,-.504,.27],
+  [-5.97,.216,.729,.684,.03,-.555,.166],[-5.49,.19,.733,.689,.03,-.55,.157]];
 const corner=([z,wall,a,b,y,lo,hi]:typeof beside[number],s:number,i:number):V=>{
   const t=lerp(-Math.PI,Math.PI,(i%BRANCH)/BRANCH),dx=s*Math.sin(t),dy=Math.cos(t);
   const cx=.5*(wall+a*.96),cy=.5*(lo+hi);
@@ -89,7 +90,7 @@ export function shenyangInlet(parent:T.Group,p:ShenyangFinish){
     [-9.473,.551,-.548,.554]];
   loft(duct,p.bright,lip,96);
   const liner:Station[]=[lip.at(-1)!,[-9.283,.548,-.545,.551],[-8.934,.565,-.552,.567],
-    [-8.667,.553,-.519,.546],[-8.472,.594,-.567,.595],[-8.264,FORK.a,FORK.y-FORK.b,FORK.y+FORK.b]];
+    [-8.667,.561,-.529,.554],[-8.472,.602,-.576,.602],[-8.264,FORK.a,FORK.y-FORK.b,FORK.y+FORK.b]];
   loft(duct,p.blueSteel,smoothLoft(liner,5).reverse(),96);
   for(const r of liner.slice(1,-1))hoop(duct,p.steel,r,.0034,-Math.PI,Math.PI,72);
   // The round centre body grows into an upright wedge ahead of the nose
@@ -227,30 +228,38 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
     }
     return group_;
   }
-  for(const [id,a,b] of [[1,-8.288,-8.203],[0,-5.163,.417],[0,1.84,3.622],[2,3.668,6.428]]){
+  for(const [id,a,b] of [[1,-8.288,-8.203],[0,-4.866,.417],[0,1.84,3.622],[2,3.668,6.428]]){
     const frame=structure(id);
     const n=Math.max(1,Math.round((b-a)/.446));
     const stations:Station[]=[];
-    for(let i=0;i<=n;i++){
-      const [z,w,lo,hi,c,k]=station(skin,lerp(a,b,i/n));
-      // Jog the stringers and ring inboard of the two shoulder ports.
-      const bypass=id===0?Math.max(0.,Math.min(1.,(z+4.79)/.58,(-3.042-z)/.54)):0.;
-      const row:Station=[z,w*(.931-.185*bypass),lo+.093,hi-.072,c,k];
+    const pitch=Array.from({length:n+1},(_,i)=>lerp(a,b,i/n));
+    // Carry the shoulder opening on fore and aft frames. The former
+    // continuous hoop ran across the air path beside the auxiliary door.
+    const port=id===0&&a< -4.1;
+    const spans=port?[...pitch.filter(z=>z< -4.22||z> -3.5),-4.058,-3.682].sort((u,v)=>u-v):pitch;
+    for(const at of spans){
+      const [z,w,lo,hi,c,k]=station(skin,at);
+      const recess=port&&z> -3.5&&z< -2.43;
+      const row:Station=port?[z,w*.956,lo+(recess ? .128 : .05),hi-.05,c,k]:
+        [z,w*.931,lo+.093,hi-.072,c,k];
       stations.push(row);
       hoop(frame,p.steel,row,.016,-Math.PI,Math.PI,32);
     }
-    for(let j=0;j<12;j++)line(frame,p.cover,stations.map(r=>sectionPoint(r,(j+.5)*tau/12)),.008,7,2);
+    for(let j=0;j<12;j++){
+      const points=stations.map(r=>sectionPoint(r,(j+.5)*tau/12));
+      const cut=points.findIndex(([x,y,z])=>port&&Math.abs(z+4.058)<.001&&Math.abs(x)>.62&&y>-.12&&y<.30);
+      if(cut<0)line(frame,p.cover,points,.008,7,2);
+      else {
+        line(frame,p.cover,points.slice(0,cut+1),.008,7,2);
+        line(frame,p.cover,points.slice(cut+1),.008,7,2);
+      }
+    }
   }
   for(const [i,s] of [-1,1].entries()){
-    // Between the saddle tank and the skin as far as z -0.3. Behind that the
-    // tank and the main wheel bay leave a throat of 0.04 m2: the tank has to
-    // become shorter before the duct can pass inboard of the wheels.
-    const branch:Station[]=[[-5.204,.232,-.49,.29,s*.445,.9],[-4.01,.212,-.464,.412,.43*s,.9],[-3.7,.212,-.455,.405,.432*s,.9],
-      [-2.823,.2075,-.4,.372,.5225*s,.74],[-1.121,.2125,-.395,.37,.525*s,.74],
-      [-.3,.2175,-.377,.357,.52*s,.68],[-.13,.2225,-.28,.352,.53*s,.72],
-      [.287,.236,-.248,.329,.538*s],[.556,.112,.093,.335,.767*s],
-      [.875,.117,.088,.323,.799*s],[1.626,.128,.088,.345,.823*s],
-      [1.827,.196,.061,.36,.751*s],[2.21,.327,-.297,.361,.562*s],[2.56,.348,-.331,.365,.54*s]];
+    // Each side turns inboard behind the collector and flattens between
+    // the wheel-well webs. Open the section again at the compressor face.
+    const branch:Station[]=plans.aircraft["J-8I"].paired_duct.map(
+      ([z,w,lo,hi,x,k])=>[z,w,lo,hi,s*x,k]);
     forwardBranch(group(parts[1],"intake duct"),p,s,branch[0]);
     loft(group(parts[0],"intake duct"),p.cavity,smoothLoft(branch,5).reverse(),BRANCH);
     shoulder(parts[2],p,skin.at(-1)!,i);

@@ -179,10 +179,19 @@ def verify_hardware(key, nodes, stream, fits):
         if len(rails)!=1 or not any("mesh" in nodes[i] for i in children[rails[0]]):
             raise ValueError(f"{key} {tag}: no visible attachment")
         hardware = mounts[tag]
+        def support(label,position=None):
+            matches=[nodes[i] for i in children[rails[0]] if nodes[i]["name"]==label]
+            if len(matches)!=1 or matches[0]["part"]!=part:
+                raise ValueError(f"{key} {tag}: missing {label}")
+            point=matches[0]["absolute"][9:]
+            if position and max(abs(a-b) for a,b in zip(point,position))>.00003:
+                raise ValueError(f"{key} {tag}: displaced {label}")
+            return point
         for number, at in enumerate(hardware["feet"]):
-            pads = [nodes[i] for i in children[rails[0]] if nodes[i]["name"]==f"installation foot {number}"]
-            if len(pads)!=1 or pads[0]["part"]!=part or max(abs(a-b) for a,b in zip(pads[0]["absolute"][9:],at))>.00003:
-                raise ValueError(f"{key} {tag}: displaced load point {number}")
+            support(f"installation foot {number}",at)
+            if "sockets" in hardware:support(f"sump socket {number}",hardware["sockets"][number])
+            else:support(f"case seat {number}")
+        if "sockets" in hardware:support("outlet union",hardware["union"])
         pending = [i for i in children[index] if i not in rails]
         points, near = 0, 0
         while pending:

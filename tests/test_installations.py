@@ -164,6 +164,14 @@ class Installations(unittest.TestCase):
                         if k!=axis:self.assertEqual(len({p[k] for p in feet}),2)
                         for at in feet:
                             self.assertLessEqual(abs(at[k]-center[k]),half[k]+1.e-5)
+                    if key.startswith(("transfer","tank")):
+                        self.assertTrue(row["wet_cell"])
+                        self.assertEqual(len(row["sockets"]),4)
+                        self.assertGreater(row["union"][1],center[1])
+                        self.assertLess(row["sump"][1],center[1])
+                        for fixed,post in zip(row["sockets"],feet):
+                            self.assertEqual(fixed[::2],post[::2])
+                            self.assertLessEqual(fixed[1],post[1])
                     if key.startswith("generator"):
                         self.assertEqual(row["engines"],drives[int(key[-1])-1])
                         self.assertIn(row["bus"],[0,1])

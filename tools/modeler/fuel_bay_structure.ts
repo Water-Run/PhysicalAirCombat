@@ -3,11 +3,46 @@
 // webs and folded returns from the liquid volume and from the removable bag.
 import * as T from "three";
 import {batch, color, group, hoop, loft, mesh, quad, rod, station, surface, type Station, type V} from "./geometry";
+import {openWell,handed} from "./bays";
 import dragon from "../../data/shells/J-10A.json";
 
 type Point={p:T.Vector3;n:T.Vector3};
 const web=color("#596350",.62,.49),alloy=color("#829196",.38,.71);
 const bead=color("#353d3b",.77,.18),rib=color("#a1aba5",.48,.57);
+
+// A closing rib may cross the duct even if no vertex lies inside it.
+// Clip the fixed return sheets against the wall between consecutive
+// sections. The support function of the superellipse gives tangent
+// half-planes. Interpolating those supports also covers the ruled loft.
+export function ductClearance(sheet:T.Mesh,sections:number[][],side:number,datum=new T.Vector3()){
+  sheet.updateMatrix();
+  const geo=sheet.geometry;
+  if(!geo.boundingBox)geo.computeBoundingBox();
+  const limits=geo.boundingBox!.clone().applyMatrix4(sheet.matrix).translate(datum);
+  const margin=.005;
+  for(let i=1;i<sections.length;i++){
+    const a=sections[i-1],b=sections[i];
+    if(limits.max.z<=a[0] || limits.min.z>=b[0])continue;
+    const xa=Math.min(a[4]-a[1],b[4]-b[1])-margin,xb=Math.max(a[4]+a[1],b[4]+b[1])+margin;
+    const cut=handed(side,[xa,Math.min(a[2],b[2])-margin,a[0]],[xb,Math.max(a[3],b[3])+margin,b[0]]);
+    if(!limits.intersectsBox(new T.Box3(new T.Vector3(...cut[0]),new T.Vector3(...cut[1]))))continue;
+    const planes=Array.from({length:24},(_,n)=>{
+      const t=n*Math.PI/12,nx=Math.cos(t),ny=Math.sin(t);
+      const support=([,w,lo,hi,x,k]:number[])=>{
+        const p=2/(2-k);
+        return x*nx+.5*(lo+hi)*ny+(Math.abs(w*nx)**p+Math.abs(.5*(hi-lo)*ny)**p)**(1/p)+margin;
+      };
+      const r=support(a),dr=(support(b)-r)/(b[0]-a[0]);
+      return (x:number,z:number,y:number)=>nx*side*(x+datum.x)+ny*(y+datum.y)-r-dr*(z+datum.z-a[0]);
+    });
+    for(const p of cut){p[0]-=datum.x;p[1]-=datum.y;p[2]-=datum.z;}
+    openWell(sheet,cut,false,undefined,undefined,planes);
+    if(!sheet.geometry.getAttribute("position").count){
+      sheet.removeFromParent();
+      return;
+    }
+  }
+}
 
 // The same sections are subtracted from the working space in chamber_fit.
 // The trunk arcs over the stowed leg and turns inward at the rear frame.
@@ -17,10 +52,12 @@ export function passages(part:T.Group,paths:number[][][]){
     const rows=sections.map(([z,w,b,t,x,k])=>[z,w,b,t,side*x,k] as Station);
     const body=group(part,"internal intake duct");
     body.userData.internals=true;
-    loft(body,alloy,rows,48);
-    loft(body,web,rows.map(([z,w,b,t,x,k])=>[z,w-.004,b+.004,t-.004,x,k] as Station).reverse(),48);
-    for(const [z,w,b,t,x,k] of rows){
-      hoop(body,rib,[z,w-.001,b+.001,t-.001,x,k],.003,undefined,undefined,48);
+    // Only the dry exterior and its clamps belong to the fuel bay.
+    // The gas-side liner runs continuously from the aircraft's moving
+    // intake return to its fan. Do not duplicate that skin or cap the duct.
+    loft(body,alloy,rows,56);
+    for(const [z,w,b,t,x,k] of rows.slice(1,-1)){
+      hoop(body,rib,[z,w+.002,b-.002,t+.002,x,k],.002,undefined,undefined,56);
     }
     batch(body,false);
   }

@@ -6,6 +6,7 @@ import {batch,box,bulb,clamp,clearEnds,disc,foil,group,hoop,lerp,line,loft,mesh,
         sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
+import {ductClearance} from "./fuel_bay_structure";
 import {smoothLoft} from "./sections";
 import {eagleCanopy} from "./eagle_canopy";
 import {aftBay,eagleSeat} from "./eagle_seat";
@@ -14,6 +15,7 @@ import {equipment} from "./aircraft";
 import {Paints} from "./livery";
 import fleet from "../../data/fleet.json";
 import shape from "../../data/shells/F-15C.json";
+import bays from "../../data/tank-plans.json";
 
 const spec=fleet["F-15C"];
 const span=spec.span_m*.5, plan=spec.plan, wing=plan.ribs as Rib[];
@@ -137,6 +139,15 @@ export class Eagle {
       };
       wellLining(this.parts[14+i],this.p,s,underside);
       this.animate.push(landingGear(this.parts[14+i],this.p,false,1+i,[s*track,0,main],h,underside));
+      // Remove only material inside the fixed air passage. The wing
+      // overlap, root-rib closing sheets and the fixed recess previously
+      // divided the air path, in places all the way down to the well.
+      const trunk=bays.aircraft["F-15C"].passages[0];
+      const root=this.parts[3+i];
+      for(const shelf of [root,root.getObjectByName("airframe frames"),this.parts[0].getObjectByName("brake saddle")]){
+        if(!shelf)continue;
+        for(const n of [...shelf.children])if(n instanceof T.Mesh)ductClearance(n,trunk,s,shelf.position);
+      }
     }
     equipment(this.parts,this.p,"F-15C");
     batch(this.root);
@@ -311,25 +322,30 @@ export class Eagle {
     const lipSkin=loft(moving,p.steel,[lip(.013,.94),lip(-.015,.964),lip(-.012,.997),lip(0.,1)],56);
     slopingIntake(lipSkin);
     const channel=group(m,"intake duct");
-    const inlet=[lip(.013,.94),lip(.241,.92),lip(.783,.893),lip(1.41,.846),lip(2.16,.778),
-        [z0+2.655,.274,-.33,.32,s*1.08,.507],[z0+2.846,.238,-.23,.24,s*1.08,.86]] as Station[];
+    const inlet=[lip(.013,.94),lip(.241,.92),lip(.783,.893),lip(1.41,.846),lip(2.16,.778)];
     const movingDuct=group(moving,"intake duct");
     const inner=loft(movingDuct,p.darkMetal,smoothLoft(inlet.slice(0,5),3).reverse(),56);
     slopingIntake(inner);
-    loft(channel,p.darkMetal,smoothLoft(inlet.slice(4),3).reverse(),56);
+    // The diffuser turns upwards over the wheel well, then meets the
+    // compressor case. Use the same sections as the tank clearance cut.
+    const returnWall=bays.aircraft["F-15C"].passages[0].map(
+      ([z,w,b,t,x,k])=>[z,w-.004,b+.004,t-.004,s*x,k] as Station);
+    const seat=returnWall.at(-1)!;
+    loft(channel,p.darkMetal,[inlet[4],...returnWall].reverse(),56);
     // A flared transition overlaps both travel extremes. Without the
     // lower return the open lip can expose the forward gear-bay wall.
     loft(channel,p.darkMetal,[lip(1.803,.953),lip(2.058,.879),lip(2.16,.778)].reverse(),56);
-    const fan=group(channel,"front fan",[s*1.08,.017,z0+2.817]);
+    const [z,w,b,t,x=0]=seat,y=(b+t)*.5,r=Math.min(w,(t-b)*.5);
+    const fan=group(channel,"front fan",[x,y,z-.042]);
     fan.userData.engine=i;
-    disc(channel,p.cavity,[s*1.08,.017,z0+2.859],.362,40).rotation.y=Math.PI;
+    disc(channel,p.cavity,[x,y,z],r,56).rotation.y=Math.PI;
     for(let k=0;k<26;k++){
-      const t=k*tau/26;
-      const edge=(r:number,a:number,z:number):V=>[r*Math.cos(t+a),r*Math.sin(t+a),z];
-      quad(fan,k%2?p.steel:p.frame,[edge(.06,0,0),edge(.218,.17,.019),
-          edge(.219,.38,.038),edge(.06,.166,.031)]);
+      const theta=k*tau/26;
+      const edge=(f:number,a:number,q:number):V=>[r*f*Math.cos(theta+a),r*f*Math.sin(theta+a),q];
+      quad(fan,k%2?p.steel:p.frame,[edge(.26,0,0),edge(.974,.17,.019),
+          edge(.977,.38,.038),edge(.26,.166,.031)]);
     }
-    rod(fan,p.frame,[0,0,.071],[0,0,-.122],.096,.041,24);
+    rod(fan,p.frame,[0,0,.042],[0,0,-.192],r*.306,r*.105,32);
     // Split intake shoulder, service vents and recessed outer cheek.
     const tower=this.parts[3+i];
     const strake:Station[]=[
@@ -600,10 +616,10 @@ export class Eagle {
       const mid=(lo+hi)*.5,d=(hi-lo)*.38;
       hoop(internal,p.steel,[z,w*.79,mid-d,mid+d],.012,-Math.PI,Math.PI,26);
     }
-    for(const [i,s] of [-1,1].entries()){
+    for(let i=0;i<2;i++){
       const spool=group(this.parts[7+i],"compressor");
       spool.userData.internals=true;
-      const at=(z:number):V=>[s*.795,.016,z];
+      const at=(z:number):V=>[spec.engines[i].point[1],.016,z];
       for(const [z,r,len] of [[2.012,.344,.42],[2.55,.386,.75],[3.4,.422,.64],[4.17,.456,1.104]])
         rod(spool,z<3?p.steel:p.heat,at(z-len*.48),at(z+len*.48),r,r*.98,28);
       for(let j=0;j<9;j++)ring(spool,p.frame,at(2.266+j*.131),.388,.015,36);

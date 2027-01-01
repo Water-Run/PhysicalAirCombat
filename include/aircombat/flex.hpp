@@ -30,11 +30,16 @@ public:
     static double tank_arm(const Airframe& spec){
         return std::max(0.,fuel_tanks(spec).tank[1].center.x-spec.plan.ribs[0].span);
     }
+    static double tank_arm(const Airframe& spec,double kg){
+        const auto& layout=fuel_tanks(spec);
+        const double capacity=spec.fuel_capacity_kg*layout.tank[1].share;
+        return std::max(0.,tank_arm(spec)+layout.wing_shift(1,capacity,kg).x);
+    }
     // Root moment of one wing in steady 1 g flight. Same arms as the
     // distributed lift and structural relief below.
     static double level_moment(const Airframe& spec,double mass,double wing_fuel){
         return gravity*((.106*wing_fraction(spec)*mass-.172*.076*spec.dry_mass)*spec.span_m-
-                        tank_arm(spec)*wing_fuel);
+                        tank_arm(spec,wing_fuel)*wing_fuel);
     }
     // First mass moment of the engines on one wing about the root cut.
     static double pod_moment(const Airframe& spec){
@@ -85,6 +90,8 @@ private:
     std::array<Mode,2> stabilizers_{};
     ElasticState state_{};
     double span_,wing_mass_,bending_,frequency_,sweep_,wing_share_,fuel_arm_;
+    const FuelTanks* grouped_=nullptr;
+    double side_capacity_{};
     std::array<double,max_stations> arms_{};
     std::array<double,max_legs> outrigger_arm_{};
     double torsional_stiffness_=0.; // N m/rad, generalized tip twist

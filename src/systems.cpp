@@ -459,6 +459,8 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,const FuelTa
     const double g=tank.apparent.length();
     const auto down=g>1.e-5?tank.apparent/g:Vec{};
     Vec centroid{};
+    const double outside=index<2?layout.auxiliary.mass(capacity,fuel):0.;
+    std::array<double,2> remaining{fuel-outside,outside};
     double level=0.;
     bool sampled=false;
     std::optional<double> joined;
@@ -484,7 +486,8 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,const FuelTa
             if(wing_levels.empty())wing_levels.resize(2*layout.panels().size());
             const auto& panel=layout.panels()[cut.panel];
             auto& surface=wing_levels[2*cut.panel+cut.side];
-            const double fraction=local?fill:saturate(fuel/(layout.tank[index].volume_m3*fuel_density_kg_m3));
+            const double fraction=local?fill:layout.panel_fraction(panel.auxiliary,capacity,fuel);
+            if(fraction<=0.)continue;
             if(!surface)surface=panel.level(cut.side,down,fraction);
             const auto point=cut.bay_center+cut.offset;
             head=point.x*down.x+point.y*down.y+cut.offset.z*down.z-*surface;
@@ -508,6 +511,10 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,const FuelTa
         if(local){
             flow=std::min(flow,(local->kg-local->last_loss_kg)/fixed_dt);
             local->last_loss_kg+=flow*fixed_dt;
+        }else if(index<2 && cut.panel>=0 && std::size_t(cut.panel)<layout.panels().size()){
+            auto& kg=remaining[int(layout.panels()[cut.panel].auxiliary)];
+            flow=std::min(flow,std::max(0.,kg)/fixed_dt);
+            kg-=flow*fixed_dt;
         }
         tank.outflow_kg_s+=flow;
         centroid+=(cut.offset+(compartment?cut.bay_center-center:Vec{}))*flow;
@@ -535,7 +542,8 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         const double fuel=aggregate_only?spread[i]:tanks[i];
         // The installed box is the bay around the pump. The acceleration
         // that moves the fuel belongs to the mass centre of the tank.
-        const Vec center=store.pump,mass=store.center+(i==2?state_.controls.fuel_shift:Vec{}),half=store.bay;
+        const Vec center=store.pump,half=store.bay;
+        const auto mass=store.center+(i==2?state_.controls.fuel_shift:layout.wing_shift(i,capacity,fuel));
         const Vec pickup{-.53*side*half.x,-.991*half.y,.018*half.z};
         const Vec local=-(load+f.angular_accel.cross(mass)+omega.cross(omega.cross(mass)))/gravity;
         // Baffles delay migration. No change of Euler angle alone can
@@ -551,6 +559,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(i==2){
             tank.inventory(layout,capacity,fuel);
             state_.controls.fuel_shift=tank.transfer(layout,flow_scale*3.48*pump*height,damage.transfer_health);
+            state_.controls.fuel_measured=true;
         }
         const double prior_loss=tank.last_loss_kg;
         discharge(tank,damage,i,layout,center,half,fuel,capacity);
@@ -573,7 +582,10 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and
         // preferentially filled within, the lumped fuselage fuel mass.
-        const double local_fill=tank.at_collector(capacity>0.?fuel/capacity:0.);
+        const double outboard=i<2?layout.auxiliary.mass(capacity,fuel):0.;
+        const double local_fill=i<2 && layout.auxiliary.share>0. && capacity>0.?
+            saturate((fuel-outboard)/(capacity*(1.-layout.auxiliary.share))):
+            tank.at_collector(capacity>0.?fuel/capacity:0.);
         const double fill=std::min(1.,local_fill/(dual?.42:1.));
         tank.ports={height*saturate((fill-threshold)/.031),height*saturate((fill-other)/.031)};
         tank.wet=std::max(tank.ports[0],tank.ports[1]);

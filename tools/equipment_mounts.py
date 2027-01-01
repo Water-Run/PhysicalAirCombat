@@ -8,6 +8,8 @@ the installation. Catalogue and renderer use the same four support points.
 from pathlib import Path
 import json
 import math
+import fuel_surface
+import fuel_tanks
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVES = json.loads((ROOT/"data/equipment-drives.json").read_text("utf8"))["aircraft"]
@@ -97,6 +99,35 @@ def mount(spec, row, sources, bus, model=None):
     return info
 
 
+def wet_mount(layout, tag, info, center):
+    """Carry each stand-off through one wet interval to the real wall.
+
+    In a tapered wing the inboard foot need not have the same length as
+    the outboard one. A paired bladder can have dry space above its sump.
+    A fuel connection is never taken through the next interval.
+    """
+    wing=tag in ("tank1","tank2")
+    options=(p for p in layout["panels"] if not p["circuit"] and p["part"]==4) if wing else layout["chambers"]
+    feet=info["feet"]
+    x,_,z=(sum(coords)/len(coords) for coords in zip(*feet))
+    probe=[x,center[1],z]
+    def project(p):
+        return [abs(p[0]),p[1],p[2]] if wing else p
+    for cell in options:
+        band=fuel_surface.column(cell,project(probe))
+        if not band:continue
+        sides=[fuel_surface.column(cell,project(p)) for p in feet]
+        if not all(sides):continue
+        info["sockets"]=[[p[0],round(s[0],6),p[2]] for p,s in zip(feet,sides)]
+        info["union"]=[round(x,6),round(band[1],6),round(z,6)]
+        info["sump"]=[round(x,6),round(band[0],6),round(z,6)]
+        info["wet_cell"]=cell["name"]
+        if tag.startswith("transfer") and layout["chambers"][info["chamber"]]["name"]!=cell["name"]:
+            raise ValueError(tag+": mounted in a neighbouring cell")
+        return
+    raise ValueError(tag+": the bearing plate does not span a continuous wet section")
+
+
 def build(fleet, installations):
     table = {}
     tanks=json.loads((ROOT/"data/fuel-tanks.json").read_text("utf8"))["aircraft"]
@@ -122,8 +153,11 @@ def build(fleet, installations):
                 if row[1] != (s+7 if s < 2 else s+14):
                     raise ValueError(key+" "+name+": generator detached from its source")
         table[key] = {r[0]:mount(spec,r,*drives.get(r[0],([], -1)),model=key) for r in rows}
-        bodies=json.loads((ROOT/f"data/tank-forms/{key}.json").read_text("utf8"))["chambers"]
+        layout=fuel_tanks.layout(key,spec,tanks[key])
+        bodies=layout["chambers"]
         for tag,_,at,_ in rows:
+            if tag.startswith(("transfer","tank")):
+                wet_mount(layout,tag,table[key][tag],at)
             if tag.startswith("transfer"):
                 info=table[key][tag]
                 vessel=bodies[info["chamber"]]["name"]
@@ -145,6 +179,11 @@ def text(table):
 def cpp(unit, val):
     feet = ", ".join("{"+", ".join(map(val,p))+"}" for p in unit["feet"])
     mask = sum(1 << i for i in unit["engines"])
-    return ", "+", ".join([val(unit["mass_kg"]),val(unit["bolt_m"]),"{{"+feet+"}}",str(mask),str(unit["bus"]),
+    row=[val(unit["mass_kg"]),val(unit["bolt_m"]),"{{"+feet+"}}",str(mask),str(unit["bus"]),
                             val(unit.get("dc_ampere",0.)),val(unit.get("ah",0.)),
-                            "BatteryService::"+unit.get("service","main"),str(unit.get("chamber",-1))])
+                            "BatteryService::"+unit.get("service","main"),str(unit.get("chamber",-1))]
+    if "sockets" in unit:
+        point=lambda p:"{"+", ".join(map(val,p))+"}"
+        row.extend(["{{"+", ".join(point(p) for p in unit["sockets"])+"}}",
+                    point(unit["union"]),point(unit["sump"])])
+    return ", "+", ".join(row)

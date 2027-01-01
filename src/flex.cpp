@@ -40,6 +40,10 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
     // Legacy fits use an effective tank arm. A measured relative travel
     // supplies the moment compliance with the same tank station as JSB.
     fuel_arm_=tank_arm(a);
+    if(const auto& tanks=fuel_tanks(a);tanks.auxiliary.share>0.){
+        grouped_=&tanks;
+        side_capacity_=a.fuel_capacity_kg*tanks.tank[1].share;
+    }
     if(a.plan.moment_per_bend_n>0.)bending_=a.plan.moment_per_bend_n/(.212*span_);
     // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
     // material stations as the lifting surface. Stock fraction, box
@@ -162,6 +166,7 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         if(resolved)for(int j=i;j<max_stations;j+=2)if(arms_[j]>=0.)suspended+=a.mounts_kg[j];
         const double storeLoad=std::clamp(s.nz,-8.,20.)*g*suspended;
         const double fuel=std::max(0.,s.tanks_kg[i])*intact;
+        const double fuel_arm=grouped_?std::max(0.,fuel_arm_+grouped_->wing_shift(1,side_capacity_,s.tanks_kg[i]).x):fuel_arm_;
         const double proper=std::clamp(s.nz,-8.,20.)*g;
         const double inertia=proper*(wing_mass_*intact+fuel);
         const auto* cut=measured?&measured->wing[i]:nullptr;
@@ -186,7 +191,7 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
             if((i?arm:-arm)>0.)support_moment+=std::abs(arm)*s.wheels[j].load_n;
         }
         const double moment=cut?cut->root_moment_nm:.5*span_*(.424*lift-.344*proper*wing_mass_*intact)
-            -proper*(fuel_arm_*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad+support_moment;
+            -proper*(fuel_arm*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad+support_moment;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
         const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84+fuel*.54+a.aero.pod_modal_kg[i]));

@@ -212,7 +212,7 @@ J-8I,inlet,moving_parts,两侧肩部各一扇吸力门，由管内负压拉开,,
 J-8I,inlet,thrust_coupling,推力系数＝实际总压恢复与标称值之比，再计喷口背压,,shared,NASA CR-144866，https://ntrs.nasa.gov/citations/19780022180,src/systems.cpp#Inlet::breathe,公式借自 F-15C
 J-8I,inlet,nominal_state,同马赫数、同高度、当天气温，迎角与侧滑 0，肩部吸力门在自身平衡位置,,fitted,本项目约定,src/systems.cpp#Inlet::breathe,此状态系数为 1，推力表原值不变
 J-8I,inlet,capture_area,0.515,m2,fitted,本项目模型的唇口截面,"include/aircombat/inlet.hpp#Fit{""J-8I""",一个机头进气口供两台，这里是每台的一半
-J-8I,inlet,throat_area,0.304,m2,fitted,按额定流量占壅塞流量 90% 折算,"include/aircombat/inlet.hpp#Fit{""J-8I""",模型入口段 0.2967，全程最窄 0.1893（z=-8.32），额定流量至少要 0.274
+J-8I,inlet,throat_area,0.2952,m2,fitted,本项目模型中两条管道沿程切片的每台最小净截面,"include/aircombat/inlet.hpp#Fit{""J-8I""",入口段每台 0.3021，全程最窄 0.2952（z=-3.52），额定流量至少要 0.274
 J-8I,inlet,design_airflow,66,kg/s,fitted,同族 R-11F2-300 的 66 kg/s，https://www.redstar.gr/en/russian-aerial-means/aero-engines/r11f2-300-turbojet-engine.html,"include/aircombat/inlet.hpp#Fit{""J-8I""",WP-7B 没有查到公开流量，单台
 J-8I,inlet,lip_suction,0.17,,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-8I""",没有本型试验，借用相近唇口
 J-8I,inlet,separation_angle,4,deg,shared,NACA RM A54B08，https://ntrs.nasa.gov/citations/19930088243,"include/aircombat/inlet.hpp#Fit{""J-8I""",没有本型试验，借用相近唇口

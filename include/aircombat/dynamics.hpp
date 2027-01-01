@@ -255,6 +255,7 @@ struct WetPanel {
     double inner,outer,front,back;
     enum Style {rib,fixed,flap} style;
     FuelCell wall; // starboard drawing, mirrored in x for the left side
+    bool auxiliary=false;
     Vec center(int side)const{
         return {side?wall.center.x:-wall.center.x,wall.center.y,wall.center.z};
     }
@@ -275,6 +276,23 @@ struct FuelTanks {
     int first,count;    // body cells
     int first_bay,bay_count;
     int first_panel=0,panel_count=0;
+    struct FeedSequence {
+        unsigned leading{}; // chamber mask, zero for a single manifold
+        double initial_kg{},reserve_kg{};
+        double withdraw(double kg,double early,double late,double limit)const;
+    } sequence{};
+    struct FuelGroup {
+        double share{},transfer_at_kg{};
+        Vec center{},half{}; // starboard for a wing group, body axes for a receiver
+        unsigned mask{}; // receiving body cells
+        bool overload=false; // wings share the first charge with the receivers
+        double mass(double capacity,double kg)const;
+    } auxiliary{},receiver{};
+    bool measured()const{return !panels().empty() || (!cells().empty() && cells().front().face_count>0);}
+    Vec wing_shift(int side,double capacity,double fuel)const;
+    Vec spread(int circuit,double capacity,double kg)const;
+    double panel_fraction(bool outer,double capacity,double fuel)const;
+    Vec initial_shift(double capacity,double fuel)const;
     std::span<const FuelCell> cells() const;
     std::span<const FuelBay> bays() const;
     std::span<const WetPanel> panels() const;
@@ -350,6 +368,7 @@ struct Actuators {
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
     Vec fuel_shift{}; // displacement of the central circuit's fuel centroid (m)
+    bool fuel_measured=false;
     // One leg carries load while it is attached, its downlock is engaged and it
     // is fully down. Position runs from 0 stowed to 1 down. At -1 the leg moves
     // with `gear`, which otherwise only sets the drag shared by all legs.

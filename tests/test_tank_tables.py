@@ -40,7 +40,7 @@ class FuelTanks(unittest.TestCase):
 
     def test_units_and_configuration(self):
         plans = read("data/tank-plans.json")["aircraft"]
-        for key in ("A340-313", "F-5A", "J-7G"):
+        for key in ("A340-313", "F-5A", "J-7G", "J-8I"):
             with self.subTest(aircraft=key):
                 q = plans[key]["quantity"]
                 litres = q.get("litres", q.get("us_gallons", 0.)*3.785411784)
@@ -94,7 +94,9 @@ class FuelTanks(unittest.TestCase):
         for key,plan in read("data/tank-plans.json")["aircraft"].items():
             if "barrel_fan" in plan:
                 self.assertEqual(plan["barrel_fan"],self.fleet[key]["engines"][1]["point"])
-            for duct in plan.get("passages",[]):
+            ducts=list(plan.get("passages",[]))
+            if "paired_duct" in plan:ducts.append(plan["paired_duct"])
+            for duct in ducts:
                 self.assertTrue(all(a[0]<b[0] for a,b in zip(duct,duct[1:])))
                 layout=self.layouts[key]
                 for v in layout["chambers"]+layout["panels"]:
@@ -110,6 +112,13 @@ class FuelTanks(unittest.TestCase):
                         self.assertGreater(radial,1.,(key,v["name"],x,y,z))
 
     def test_installation_variants(self):
+        prototype=self.layouts["F-20"]
+        self.assertEqual({c["name"] for c in prototype["chambers"]},{"FWD","AFT-1","AFT-2","AFT-3","AFT-4"})
+        self.assertFalse(prototype["wing"])
+        schedule=prototype["tanks"][2]["sequence"]
+        self.assertAlmostEqual(schedule["initial"],1500*.45359237)
+        self.assertAlmostEqual(schedule["hold"],150*.45359237)
+        self.assertEqual(schedule["mask"].bit_count(),4)
         a=self.layouts["F-5A"]["chambers"]
         by_name={c["name"]:c for c in a}
         self.assertEqual(by_name.keys(),{"DORSAL-FWD","CENTRE","DORSAL-AFT","AFT"})
@@ -129,6 +138,42 @@ class FuelTanks(unittest.TestCase):
         self.assertAlmostEqual(two/tf["volume"][1],9500/14925,delta=.0005)
         tail=sum(c["volume"] for c in self.layouts["A340-313"]["chambers"] if c["style"]=="trim")
         self.assertAlmostEqual(tail/self.layouts["A340-313"]["volume"][2]*47582,6114,delta=.2)
+
+    def test_outer_tanks(self):
+        spec = self.fleet["J-8I"]
+        layout = self.layouts["J-8I"]
+        body = layout["tanks"][2]
+        profile = body["receiver"]
+        self.assertTrue(profile["overload"])
+        extra = (1.-profile["share"])*body["share"]
+        self.assertAlmostEqual(extra*spec["fuel_capacity_kg"], 620., delta=50.)
+        for charge in (.05,.55,.75,1.-extra,1.):
+            shares = fuel_tanks.partial(layout["tanks"],charge)
+            loaded = charge*shares[2]
+            self.assertAlmostEqual(max(0.,loaded-body["share"]*profile["share"]), max(0.,charge-1.+extra))
+        self.assertAlmostEqual(fuel_tanks.reference_centre(spec,layout,.75),0.,delta=1.e-5)
+        for k,expected,names in [("A340-313",3688/45528,{"OUTER"}),
+                                 ("B-52H",(1153+700)/(6809+4899+1153+700),{"OUTBOARD","EXT"})]:
+            with self.subTest(k=k):
+                spec=self.fleet[k]
+                layout=self.layouts[k]
+                wing=layout["tanks"][1]
+                b=wing["branch"]
+                self.assertAlmostEqual(b["share"],expected,delta=.0001)
+                outer=sum(p["volume"] for p in layout["panels"] if p["name"] in names)
+                self.assertAlmostEqual(outer/wing["volume"],b["share"])
+                for load in (0.,.05,.3,.49,.5,.75,1.):
+                    m=fuel_tanks.partial(layout["tanks"],load)
+                    self.assertAlmostEqual(sum(m),1.)
+                    self.assertEqual(m[0],m[1])
+                    for v,t in zip(m,layout["tanks"]):
+                        self.assertLessEqual(load*v,t["share"]+1.e-9)
+                self.assertAlmostEqual(fuel_tanks.reference_centre(spec,layout,.75),0.,delta=1.e-5)
+        four=self.layouts["A340-313"]["panels"]
+        self.assertEqual({p["name"] for p in four},{"FWD","AFT","ROOT","OUTER"})
+        self.assertLess(max(p["back"] for p in four if p["name"]=="FWD"),
+                        min(p["front"] for p in four if p["name"]=="AFT"))
+        self.assertLess(max(p["outer"] for p in four),self.fleet["A340-313"]["plan"]["ribs"][-1][0]-2.)
 
     def test_baffled_wings(self):
         for key in airframe_baseline.roster():

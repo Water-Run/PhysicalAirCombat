@@ -41,7 +41,7 @@ def fingerprint(entry):
         for key,value in table().items():
             if value.get("form")==entry["form"]:
                 plan=wing_cells.plans()[key]
-                kept["partitions"]={k:plan[k] for k in ("flap","fixed_pod","wing_names","ribs","divisions","upper_panel","tray_gap_m") if k in plan}
+                kept["partitions"]={k:plan[k] for k in ("flap","fixed_pod","wing_names","ribs","divisions","upper_panel","tray_gap_m","sequence","wing_branch","feed_priority","overload") if k in plan}
                 break
     return hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -224,6 +224,71 @@ def layout(name, a, entry=None, data=DATA):
         tanks.append(dict(share=share[i]/total, center=[round(v, 6) for v in centre],
                           half=[round(v, 5) for v in half], order=entry["order"][i], volume=volume[i]))
     transfer=[]
+    plan=wing_cells.plans().get(name,{})
+    branch=plan.get("wing_branch")
+    def subset(rows,capacity,limit,threshold):
+        held=sum(p["volume"] for p in rows)
+        if not 0.<held<capacity or not 0.<=threshold<=limit*(1.-held/capacity):
+            raise ValueError(name+": invalid transfer group")
+        own=[sum(p["center"][i]*p["volume"] for p in rows)/held for i in range(3)]
+        half=[math.sqrt(sum((3.*(p["center"][i]-own[i])**2+p["equivalent"][i]**2)*p["volume"]
+                            for p in rows)/held) for i in range(3)]
+        return dict(share=held/capacity,center=own,half=half,limit=limit,threshold=threshold)
+    if branch:
+        auxiliary=[p for p in panels if p["circuit"]==0 and p["name"] in branch["names"]]
+        if {p["name"] for p in auxiliary}!=set(branch["names"]):
+            raise ValueError(name+": missing outboard group")
+        if "main_limits" in branch:
+            # Safe-level switches on both mains of this wing. Use the
+            # aircraft's mass rating for its actual fuel, not the density
+            # of the servicing chart or the geometric expansion space.
+            q=plan["quantity"]
+            limits=branch["main_limits"]
+            if len(limits)!=len(q["wing_per_side"])-1 or not all(0.<v<1. for v in limits):
+                raise ValueError(name+": missing main tank level switch")
+            threshold=rated_kg(a)*sum(v*size for v,size in zip(limits,q["wing_per_side"]))/q["us_gallons"]
+        else:threshold=branch["transfer_at_kg"]
+        aux=subset(auxiliary,volume[1],rated_kg(a)*tanks[1]["share"],threshold)
+        x,y,z=aux["center"]
+        tanks[1]["branch"]=aux
+        tanks[0]["branch"]=dict(aux,center=[-x,y,z])
+    sequence=plan.get("sequence")
+    reserve=plan.get("overload",[])
+    if plan.get("feed_priority") or reserve:
+        if sequence or not wing or root or len(set(entry["order"]))!=1 or (reserve and plan.get("feed_priority")):
+            raise ValueError(name+": expected a common set of transfer tanks")
+        # Prioritise either just the feed cells or the standard internal
+        # load. An optional overload volume receives the last fuel.
+        if reserve and not set(reserve)<{c["name"] for c in chambers}:
+            raise ValueError(name+": unrecognised overload tank")
+        valves=transfers(name,chambers,plan)
+        priority=[c["name"] not in reserve if reserve else not exits for c,(exits,_) in zip(chambers,valves)]
+        feeds=[c for c,selected in zip(chambers,priority) if selected]
+        if any(not exits and not selected for (exits,_),selected in zip(valves,priority)):
+            raise ValueError(name+": a feed tank cannot be an overload tank")
+        group=subset(feeds,volume[2],rated_kg(a)*tanks[2]["share"],0.)
+        group.update(mask=sum(1<<i for i,on in enumerate(priority) if on),overload=bool(reserve))
+        tanks[2]["receiver"]=group
+    if sequence:
+        mask=0
+        for j,c in enumerate(chambers):
+            if c["name"] in sequence["leading"]:mask|=1<<j
+        if mask.bit_count()!=len(sequence["leading"]) or mask.bit_count()>=len(chambers) or root:
+            raise ValueError(name+": invalid staged feed")
+        valves=transfers(name,chambers,wing_cells.plans()[name])
+        for side in (False,True):
+            if not any(not exits and bool(mask&(1<<j))==side for j,(exits,_) in enumerate(valves)):
+                raise ValueError(name+": each group needs a direct outlet")
+        for j,(exits,_) in enumerate(valves):
+            if exits&(mask if not mask&(1<<j) else ~mask):
+                raise ValueError(name+": check valve bridges independent groups")
+        pounds=.45359237
+        mass=rated_kg(a)*tanks[2]["share"]
+        early=sum(c["volume"] for j,c in enumerate(chambers) if mask&(1<<j))
+        center=[sum(c["center"][k]*c["volume"] for j,c in enumerate(chambers) if mask&(1<<j))/early
+                for k in range(3)]
+        tanks[2]["sequence"]=dict(mask=mask,initial=sequence["initial_lb"]*pounds,
+            hold=sequence["reserve_lb"]*pounds,limit=mass,early=mass*early/tanks[2]["volume"],center=center)
     for i,c in enumerate(chambers):
         if c["name"]==entry["feed"] or "ports" not in entry:
             continue
@@ -306,7 +371,30 @@ def empty_centre(a, tanks):
 
 def arm(tanks, fill, axis=2):
     """Centre of a part load, fore and aft or in height."""
-    return sum(share*t["center"][axis] for share, t in zip(partial(tanks["tanks"], fill), tanks["tanks"]))
+    return sum(share*load_position(t,share*fill/t["share"],axis)
+               for share,t in zip(partial(tanks["tanks"],fill),tanks["tanks"]) if share>0.)
+
+
+def load_position(tank, fraction, axis=2):
+    """Full charge, first donor, simultaneous draw and last collector.
+    The initial loading assumption is the automatic sequence from full."""
+    mean=tank["center"][axis]
+    s=tank.get("branch") or tank.get("receiver")
+    if s and 0.<fraction<1.:
+        kg=fraction*s["limit"]
+        capacity=s["share"]*s["limit"]
+        outside=min(capacity,max(0.,kg-s["threshold"]))
+        return mean+(s["center"][axis]-mean)*(outside/kg-s["share"])/(1.-s["share"])
+    if "sequence" not in tank or fraction<=0. or fraction>=1.:return mean
+    s=tank["sequence"]
+    limit=s["limit"]
+    fuel=limit*fraction
+    first=s["early"]
+    used=limit-fuel
+    solo=min(first-s["hold"],s["initial"],used)
+    early=min(fuel,max(s["hold"],first-solo-.5*(used-solo),fuel-(limit-first)))
+    late=(mean*limit-s["center"][axis]*first)/(limit-first)
+    return (s["center"][axis]*early+late*(fuel-early))/fuel
 
 
 def reference_centre(a, tanks, fill=REFERENCE):
@@ -320,6 +408,16 @@ def reference_centre(a, tanks, fill=REFERENCE):
 
 def partial(tanks, fill):
     """Shares of a part load. Tanks that feed last are filled first."""
+    if fill and "receiver" in tanks[2]:
+        # Feed cells stay full as long as the three transfer pumps can
+        # supply them. The remaining inventory shares the donor capacity.
+        group=tanks[2]["receiver"]
+        feed=tanks[2]["share"]*group["share"]
+        if group["overload"]:
+            donor=min(1.,fill/(1.-tanks[2]["share"]+feed))
+        else:donor=max(0.,fill-feed)/(1.-feed)
+        side=tanks[1]["share"]*donor/fill
+        return [side,side,1.-2.*side]
     left, out = fill, [0.]*3
     for order in (3, 2, 1):
         group = [i for i in range(3) if tanks[i]["order"] == order]
@@ -341,6 +439,19 @@ def travel(a, tanks):
     levels = [0., 1.]
     for order in (3, 2):
         levels.append(sum(t["share"] for t in tanks["tanks"] if t["order"] >= order))
+    if "sequence" in tanks["tanks"][2]:
+        s=tanks["tanks"][2]["sequence"]
+        levels.extend([1.-s["initial"]/s["limit"],s["hold"]/s["limit"],
+                       1.-(2.*(s["early"]-s["hold"])-s["initial"])/s["limit"]])
+    if "branch" in tanks["tanks"][1]:
+        wing=tanks["tanks"][1]
+        b=wing["branch"]
+        levels.extend(2.*wing["share"]*v for v in
+                      (b["threshold"]/b["limit"],b["threshold"]/b["limit"]+b["share"]))
+    body=tanks["tanks"][2]
+    if "receiver" in body:
+        group=body["receiver"]
+        levels.append(body["share"]*group["share"]+(1.-body["share"] if group["overload"] else 0.))
     return max(abs(reference_centre(a, tanks, fill)-reference) for fill in levels)
 
 
@@ -422,9 +533,11 @@ def source(layouts, val):
         where[name]+=[count,len(entry["panels"])]
         for p in entry["panels"]:
             fields=", ".join(val(p[k]) for k in ("inner","outer","front","back"))
+            group=plans.get(name,{}).get("wing_branch",{}).get("names",[])
+            extra=", true" if p["circuit"]==0 and p["name"] in group else ""
             out.append(f'    {{{p["bay"]}, {p["circuit"]}, {fields}, WetPanel::{p["style"]}, '
                        f'{{{p["part"]}, {row(p["center"])}, {row(p["half"])}, 0, {val(p["volume"])}, '
-                       f'{points}, {len(p["points"])}, {faces}, {len(p["faces"])}, {json.dumps(p["name"])}}}}},')
+                       f'{points}, {len(p["points"])}, {faces}, {len(p["faces"])}, {json.dumps(p["name"])}}}{extra}}},')
             points+=len(p["points"])
             faces+=len(p["faces"])
             count+=1
@@ -436,7 +549,21 @@ def source(layouts, val):
             tanks.append(f"{{{val(t['share'])}, {row(t['center'])}, {row(t['half'])}, {t['order']}, {row(at)}, {row(size)}, {val(t['volume'])}}}")
         out.append(f'    {{"{name}", {{{{')
         out += [f"        {t}," for t in tanks]
-        out.append(f'    }}}}, {", ".join(map(str, where[name]))}}},')
+        schedule=""
+        if "sequence" in entry["tanks"][2]:
+            seq=entry["tanks"][2]["sequence"]
+            schedule=', {'+', '.join((str(seq["mask"]),val(seq["initial"]),val(seq["hold"])))+'}'
+        wing=entry["tanks"][1].get("branch")
+        body=entry["tanks"][2].get("receiver")
+        if wing or body:
+            if not schedule:schedule=", {}"
+            for aux in (wing,body):
+                if aux:
+                    fields=[val(aux["share"]),val(aux["threshold"]),row(aux["center"]),row(aux["half"])]
+                    if "mask" in aux:fields+=[str(aux["mask"]),str(aux["overload"]).lower()]
+                    schedule+=', {'+', '.join(fields)+'}'
+                elif body:schedule+=", {}"
+        out.append(f'    }}}}, {", ".join(map(str, where[name]))}{schedule}}},')
     return "\n".join([*out, "};", ""])
 
 

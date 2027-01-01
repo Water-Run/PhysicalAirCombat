@@ -139,6 +139,7 @@ def generate(key,encoded):
                 mid=.5*(lo+hi)
                 group=next(i for i in range(len(counts)) if groups[i]<=mid<groups[i+1])
                 label=labels[group] if group<len(labels) else str(group+1)
+                label=box.get("group",label)
                 index=number+(len(wing) if role==2 else 0)
                 out.append(loft(ribs,box,lo,hi,role,label,4 if mid<seam else 6,index))
     if "fixed_pod" in options:out.append(fixed_tank(ribs,options["fixed_pod"]))

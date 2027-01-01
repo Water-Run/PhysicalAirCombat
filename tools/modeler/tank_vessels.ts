@@ -5,10 +5,13 @@ import {readFileSync} from "node:fs";
 import * as T from "three";
 import {batch, color, group, mesh, rod, surface, tau, vec, type V, type Paint} from "./geometry";
 import plans from "../../data/tank-plans.json";
+import table from "../../data/fuel-tanks.json";
 import {centreTie,dryBay,passages} from "./fuel_bay_structure";
+import {diaphragms} from "./fuel_frames";
 
 type Chamber = {name:string;part:number;style:string;v:V[];f:V[]};
 type TankFile = {id:string;scale:number;chambers:Chamber[]};
+type Installed = {pickup:[number,V,V];feed:string;ports:Record<string,[number,number,number,number,number]>};
 type SkinPoint = {p:T.Vector3;n:T.Vector3};
 
 const finishes:Record<string,[string,string,number,number]>={
@@ -51,14 +54,14 @@ function clip(poly:SkinPoint[],axis:"x"|"z",limit:number,sign:number){
   return out;
 }
 
-function belts(carrier:T.Group,shell:SkinPoint[],faces:V[],pitch:number,trim:boolean,coat:Paint,soft:boolean){
-  const axis=trim?"x":"z";
+function belts(carrier:T.Group,shell:SkinPoint[],faces:V[],pitch:number,axis:"x"|"z",coat:Paint,soft:boolean,
+               widthFactor=1.,heightFactor=1.){
   const values=shell.map(s=>s.p[axis]);
   const low=Math.min(...values),high=Math.max(...values);
   const count=Math.min(18,Math.max(1,Math.round((high-low)/pitch)));
   const verts:number[]=[],uv:number[]=[],idx:number[]=[];
-  const width=Math.min(pitch*(soft?.072:.045),(high-low)*.089);
-  const depth=Math.min(.0025,pitch*.0033);
+  const width=widthFactor*Math.min(pitch*(soft?.072:.045),(high-low)*.089);
+  const depth=heightFactor*Math.min(.0025,pitch*.0033);
   for(let k=0;k<=count;k++){
     const station=low+(high-low)*(.095+.81*k/count);
     for(const [a,b,c] of faces){
@@ -93,14 +96,16 @@ function seats(s:SkinPoint,r:number,shell:SkinPoint[],faces:V[]){
   return true;
 }
 
-function port(frame:T.Group,shell:SkinPoint[],faces:V[],box:T.Box3,seal:Paint,metal:Paint,cap:Paint){
+function port(frame:T.Group,shell:SkinPoint[],faces:V[],box:T.Box3,seal:Paint,metal:Paint,cap:Paint,
+              caisson:boolean,location?:number){
   const c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
-  let r=Math.min(.086,d.x*.054,d.y*.068,d.z*.047);
+  let r=caisson?Math.min(.226,d.x*.077,d.y*.123,d.z*.082):Math.min(.086,d.x*.054,d.y*.068,d.z*.047);
   if(r<.012)return;
   const target=new T.Vector3(0,c.y+d.y*.29,c.z-d.z*.095);
-  target.x=c.x+(c.x<0?-.061:.061)*d.x;
+  target.x=c.x+(location??(c.x<0?-.061:.061))*d.x;
   const score=(s:SkinPoint)=>s.n.y*.33-s.p.distanceToSquared(target)/(d.lengthSq()+.01);
-  const candidates=shell.filter(s=>s.n.y>.88).sort((a,b)=>score(b)-score(a)).slice(0,18);
+  const candidates=shell.filter(s=>s.n.y>.88 && (location===undefined || Math.abs(s.p.x-target.x)<d.x*.16))
+    .sort((a,b)=>score(b)-score(a)).slice(0,18);
   let chosen:SkinPoint|undefined;
   while(r>=.012){
     chosen=candidates.find(s=>seats(s,r,shell,faces));
@@ -112,10 +117,12 @@ function port(frame:T.Group,shell:SkinPoint[],faces:V[],box:T.Box3,seal:Paint,me
   mount.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),chosen.n);
   rod(mount,seal,[0,-.115*r,0],[0,.012*r,0],r,r,24);
   rod(mount,metal,[0,.012*r,0],[0,.048*r,0],.86*r,.86*r,24);
-  rod(mount,cap,[0,.048*r,0],[0,.085*r,0],.56*r,.50*r,18);
-  for(let i=0;i<8;i++){
-    const x=.706*r*Math.cos(i*tau/8),z=.706*r*Math.sin(i*tau/8);
-    rod(mount,seal,[x,.048*r,z],[x,.089*r,z],r*.074,r*.074,6);
+  rod(mount,caisson?metal:cap,[0,.048*r,0],[0,.085*r,0],.56*r,.50*r,18);
+  const count=caisson?16:8;
+  const bolt=caisson?.032*r:.074*r;
+  for(let i=0;i<count;i++){
+    const x=.706*r*Math.cos(i*tau/count),z=.706*r*Math.sin(i*tau/count);
+    rod(mount,seal,[x,.048*r,z],[x,.089*r,z],bolt,bolt,6);
   }
   batch(mount);
   return {center:chosen.p,r};
@@ -125,6 +132,7 @@ export function vessels(key:string,parts:T.Group[]){
   const data=JSON.parse(readFileSync("data/tank-forms/"+key+".json","utf8")) as TankFile;
   if(data.id!==key || !data.chambers.length || data.scale!==10000)throw new Error("Fuel file mismatch "+key);
   const plan=plans.aircraft[key as keyof typeof plans.aircraft];
+  const fit=(table.aircraft as unknown as Record<string,Installed>)[key];
   if("passages" in plan)passages(parts[0],plan.passages);
   if(key==="J-10A")centreTie(parts[0]);
   const pitch=plan.pitch;
@@ -140,8 +148,22 @@ export function vessels(key:string,parts:T.Group[]){
     casing.name="fuel wall "+i;
     const shell=offset.map((p,k)=>({p,n:new T.Vector3().fromBufferAttribute(wall.getAttribute("normal"),k)}));
     const frame=group(node,"vessel "+volume.name);
-    belts(frame,shell,volume.f,pitch,volume.style==="trim",color(tape,.53,alloy),alloy<.2);
-    const cover=port(frame,shell,volume.f,new T.Box3().setFromPoints(offset),seal,metal,cap);
+    const trim=volume.style==="trim",caisson=volume.style==="caisson";
+    const box=new T.Box3().setFromPoints(offset);
+    const spans=box.getSize(new T.Vector3());
+    const main=fit.feed===volume.name;
+    const probe=main?vec(fit.pickup[1]):vec(fit.ports[volume.name].slice(0,3) as V);
+    const keep=main?Math.max(fit.pickup[2][0],fit.pickup[2][2]):fit.ports[volume.name][3];
+    diaphragms(frame,offset,volume.f,volume.style,pitch,at,probe,keep);
+    // The load-carrying box has crossed stringers. A flexible bag has
+    // wide fabric retainers; no transverse metal tray on its wet face.
+    if(caisson || volume.style==="integral"){
+      if(spans.x>pitch*1.5)belts(frame,shell,volume.f,pitch*.79,"x",metal,false,.68,.64);
+      belts(frame,shell,volume.f,pitch,"z",color(tape,.53,alloy),false,1.76);
+    }else belts(frame,shell,volume.f,pitch,trim?"x":"z",color(tape,.53,alloy),alloy<.2);
+    const paired=caisson && spans.x>1.5;
+    const cover=port(frame,shell,volume.f,box,seal,metal,cap,caisson,paired?-.245:undefined);
+    if(paired)port(frame,shell,volume.f,box,seal,metal,cap,true,.245);
     dryBay(parts[volume.part],at,shell,volume.f,volume.style,plan,cover);
   }
 }

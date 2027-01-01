@@ -34,7 +34,7 @@ CABIN = re.compile(r"cabin(?! ports)|cockpit (?!sill)|crew (?!ports)|(?<!door )\
                    r"navigation deck|cargo deck|headrest|coaming|survival")
 ENGINE = re.compile(r"duct|intake (?!strake|cone|brace|guides|shoulder)|inlet (?!guard|cowl)|\bfan\b|compressor|turbine|"
                     r"jet pipe|engine|combustor|afterburner|nozzle|flame ?holder|tailpipe|diffuser|centrebody|drive shaft")
-WELL = re.compile(r"wheel well|wheel bay|bay lining|well lining|well frames|main bay|bay return|bay reveal|"
+WELL = re.compile(r"wheel well|wheel bay|brake (?:well|bay)|bay lining|well lining|well frames|main bay|bay return|bay reveal|"
                   r"gear bay|wheel recess|wheel pocket|wheel wells|forward wheel|bay sill")
 GEAR = {13, 14, 15}
 DOOR = re.compile(r"^(hinged door|forward leaf|inner leaf|sliding door|door plate)$")

@@ -154,6 +154,30 @@ struct Dynamics::Impl {
     std::array<double,3> principal{}, baseline{};
     std::array<double,3> products{};
 
+    void set_fuel_inertia(){
+        // JSBSim translates each liquid tank's point mass from its own
+        // centroid to the aircraft CG. These tanks do not set a spherical
+        // radius. Add only their *central* moments, once, to the current
+        // dry tensor. Half lengths are sqrt(3 times the measured variance).
+        const auto& layout=fuel_tanks(*type);
+        auto j=principal;
+        const auto& p=products;
+        const auto supply=exec.GetPropulsion();
+        // Legacy parameter studies have no measured wet vertices. Their
+        // calibrated tensor already includes the reference loading, and
+        // the proxy collision box is not a measurement of its variance.
+        const bool measured=layout.measured();
+        for(int i=0;i<3 && measured;++i){
+            const double mass=supply->GetTank(i)->GetContents()*pound;
+            const auto h=layout.spread(i,layout.tank[i].share*type->fuel_capacity_kg,mass);
+            j[0]+=mass*(h.x*h.x+h.y*h.y)/3.;
+            j[1]+=mass*(h.z*h.z+h.y*h.y)/3.;
+            j[2]+=mass*(h.z*h.z+h.x*h.x)/3.;
+        }
+        exec.GetMassBalance()->SetAircraftBaseInertias(
+            JSBSim::FGMatrix33(j[0],p[0],p[1],p[0],j[1],p[2],p[1],p[2],j[2])*(1./(force*foot)));
+    }
+
     void prepare_rotor(int i,double lever,bool cutoff,double speed) {
         auto fcs=exec.GetFCS();
         const auto mixture=std::clamp(1.192*exec.GetPropulsion()->in.PressureRatio,.2,1.);
@@ -328,7 +352,17 @@ struct Dynamics::Impl {
         for (int i=0; i<3; ++i) {
             auto tank = prop->GetTank(i);
             tank->SetContents(tank->GetCapacity() * level[i]);
+            if(level[i]>1.e-7){
+                const auto& tanks=fuel_tanks(spec);
+                if((i==2 && (tanks.sequence.leading || tanks.receiver.share>0.)) || (i<2 && tanks.auxiliary.share>0.)){
+                    const auto cap=tank->GetCapacity()*pound,fuel=tank->GetContents()*pound;
+                    const auto shift=i==2?tanks.initial_shift(cap,fuel):tanks.wing_shift(i,cap,fuel);
+                    const auto at=(tanks.tank[i].center+shift/level[i])*(12./foot);
+                    tank->SetLocationX(at.z);tank->SetLocationY(at.x);tank->SetLocationZ(at.y);
+                }
+            }
         }
+        set_fuel_inertia();
         set_stores(setup.store_kg/2,setup.store_kg/2,setup.mounts_kg,setup.stores_cd);
         if(setup.observed_air){
             auto* env=exec.GetAtmosphere();
@@ -638,19 +672,24 @@ struct Dynamics::Impl {
             if (a.leak_kg_s[i]>0) {
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
             }
-            if(i==2){
+            const auto& tanks=fuel_tanks(*type);
+            if(i==2 || tanks.auxiliary.share>0.){
                 // FGTank interpolates between the fixed drain location and
                 // its full location by Contents/Capacity. The XML starts
                 // both at the static centroid. Apply only the displacement
                 // due to inter-cell transfer; no extra tank or point mass.
                 const double fraction=tank->GetContents()/tank->GetCapacity();
-                const Vec offset=fraction>1.e-7?a.fuel_shift/fraction:Vec{};
-                const Vec at=(fuel_tanks(*type).tank[i].center+offset)*(12./foot);
+                const Vec shift=i<2?tanks.wing_shift(i,tank->GetCapacity()*pound,tank->GetContents()*pound):
+                    a.fuel_measured?a.fuel_shift:
+                    tanks.initial_shift(tank->GetCapacity()*pound,tank->GetContents()*pound);
+                const Vec offset=fraction>1.e-7?shift/fraction:Vec{};
+                const Vec at=(tanks.tank[i].center+offset)*(12./foot);
                 tank->SetLocationX(at.z);
                 tank->SetLocationY(at.x);
                 tank->SetLocationZ(at.y);
             }
         }
+        set_fuel_inertia();
         if(balance_pending)balance_release();
         erosion_dv={};
         set_aero(a.aero);
@@ -925,6 +964,7 @@ void Dynamics::release_tank(int index){
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     tank->SetPriority(0);
     tank->SetContents(0.);
+    impl_->set_fuel_inertia();
     impl_->balance_pending=true;
 }
 
@@ -1162,8 +1202,8 @@ void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     mb->SetEmptyWeight(remaining/pound);
     const auto shifted=d.cg+d.gear_shift;
     mb->SetBaseCG(JSBSim::FGColumnVector3(shifted.z,shifted.x,shifted.y)*(12./foot));
-    mb->SetAircraftBaseInertias(JSBSim::FGMatrix33(j[0],p[0],p[1],p[0],j[1],p[2],p[1],p[2],j[2])*(1./(force*foot)));
     if(tank>=0 && tank<3)release_tank(tank);
+    else d.set_fuel_inertia();
 }
 
 std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& start,TrimProfile profile) {

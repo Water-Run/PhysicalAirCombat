@@ -74,9 +74,10 @@ function bellyY(x:number,z:number):number{
 }
 // The main wheels fold into an unpressurized bay below the cabin floor. Close
 // its ceiling, both bulkheads and the beams that carry the cut barrel sides.
+const mainBayHalfLength=.80;
 function mainBay(owner:T.Group,p:Paints<any>,side:number,wz:number){
   const bay=group(owner,"bay lining"),top=-.44,cut=-.85;
-  const front=wz-.80,rear=wz+.80,n=16;
+  const front=wz-mainBayHalfLength,rear=wz+mainBayHalfLength,n=16;
   // Half width of the pressure barrel at a height below its widest point.
   const half=(y:number,z:number)=>{
     let a=0,b=station(ribs,z)[1];
@@ -943,7 +944,13 @@ export class Boeing {
       const size=Math.min(r[1],(r[3]-r[2])*.5);
       if(size<.25)continue;
       const tube=Math.min(.033,.05*size);
-      hoop(g,p.steel,[r[0],r[1]*.82,r[2]+.21*size,r[3]-.21*size],tube,-Math.PI,Math.PI,32);
+      // The sampling station on the constant barrel can lie inside the
+      // open wheel well. Seat the ring against the dry side of the
+      // nearer pressure bulkhead, clear of the tyre and return walls.
+      const axle=shape.openWells["14"][1],clear=mainBayHalfLength+tube;
+      const z=Math.abs(r[0]-axle)<clear?axle+(r[0]<axle?-clear:clear):r[0];
+      const [,w,b,t]=station(ribs,z);
+      hoop(g,p.steel,[z,w*.82,b+.21*size,t-.21*size],tube,-Math.PI,Math.PI,32);
     }
     for(let i=0;i<2;i++){
       const m=make(7+i),[cz,cx,cy]=spec.engines[i].point;

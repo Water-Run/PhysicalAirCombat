@@ -706,15 +706,25 @@ json instruments(const AircraftSlot& a) {
             const double fraction=i==2?reading.at("rootFill").get<double>():
                 saturate(f.tanks_kg[i]/(fuel_density_kg_m3*volume));
             reading["panelFill"]=rounded(fraction,1.e6);
-            if(g>1.e-5 && fraction>0. && fraction<1.){
+            const bool separate=i<2 && layout.auxiliary.share>0.;
+            if(separate){
+                reading["outboardKg"]=rounded(layout.auxiliary.mass(capacity,f.tanks_kg[i]),1000.);
+                reading["outboardCapacityKg"]=rounded(capacity*layout.auxiliary.share,1000.);
+                reading["panelFills"]=json::array();
+            }
+            if(separate || (g>1.e-5 && fraction>0. && fraction<1.)){
                 // One acceleration vector for the circuit. Only a signed
                 // intercept is needed per rib, including both centre roots.
-                const auto down=tank.apparent/g;
+                const auto down=g>1.e-5?tank.apparent/g:Vec{};
                 reading["panelDown"]=vector(down);
                 auto& planes=reading["panelLevels"]=json::array();
                 for(const auto& panel:layout.panels())if(panel.circuit==(i==2?2:0)){
-                    for(int side=0;side<2;++side)if(side==i || i==2)
-                        planes.push_back(rounded(-panel.level(side,down,fraction),1.e6));
+                    const double part=separate?layout.panel_fraction(panel.auxiliary,capacity,f.tanks_kg[i]):fraction;
+                    for(int side=0;side<2;++side)if(side==i || i==2){
+                        if(separate)reading["panelFills"].push_back(rounded(part,1.e6));
+                        const bool head=g>1.e-5 && part>0. && part<1.;
+                        planes.push_back(head?rounded(-panel.level(side,down,part),1.e6):0.);
+                    }
                 }
             }
         }

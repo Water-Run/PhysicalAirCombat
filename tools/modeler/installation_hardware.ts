@@ -8,7 +8,8 @@ import {batch,box,color,disc,group,line,ring,rod,tau,vec,type V} from "./geometr
 import installed from "../../data/installations.json";
 
 type Item=[string,number,V,V];
-type Mount={feet:V[];axis:number;side:number;bolt_m:number;engines:number[];probe_m?:number};
+type Mount={feet:V[];axis:number;side:number;bolt_m:number;engines:number[];probe_m?:number;
+  sockets?:V[];union?:V;sump?:V};
 const fasteners=JSON.parse(readFileSync("data/installation-mounts.json","utf8")) as Record<string,Record<string,Mount>>;
 const alloy=color("#a4b2b5",.43,.63),black=color("#182126",.75,.09),green=color("#586452",.64,.21);
 const cable=color("#2f3735",.85,.12),supply=color("#985737",.61,.32),steel=color("#70848c",.35,.64);
@@ -21,13 +22,25 @@ function alternator(unit:T.Group,half:V){
   rod(unit,black,[0,0,-d],[0,0,-.85*d],r*.42,r*.42,20);
   rod(unit,seal,[0,0,.81*d],[0,0,d],r*.83,r*.72,26);
   for(const z of [-.63,.03,.79])ring(unit,alloy,[0,0,z*d],r,.052*r,24);
-  for(let k=0;k<12;k++){
-    const t=k*tau/12,x=r*Math.sin(t),y=r*Math.cos(t);
-    rod(unit,k%3?steel:alloy,[x,y,-d*.49],[x,y,d*.69],r*.033,r*.033,5);
+  for(let k=0;k<18;k++){
+    const t=k*tau/18,x=r*Math.sin(t),y=r*Math.cos(t);
+    rod(unit,k%3?steel:alloy,[x*.992,y*.992,-d*.59],[x*.985,y*.985,d*.76],r*.032,r*.034,6);
+    // Cooling openings in the end shield. The exposed shaft runs
+    // inside the annular drive flange, with six studs on the face.
+    const slot=box(unit,black,[.604*x,.604*y,d*.992],[r*.09,r*.123,d*.019],d*.006);
+    slot.rotation.z=-t;
+    if(k%3===0)rod(unit,brass,[x*.54,y*.54,-.838*d],[x*.54,y*.54,-.919*d],r*.048,r*.048,6);
   }
+  ring(unit,steel,[0,0,-.868*d],r*.619,r*.053,28);
+  rod(unit,steel,[0,0,-.995*d],[0,0,-.92*d],.31*r,.33*r,20);
+  disc(unit,brass,[0,0,-.998*d],.219*r,18).rotation.y=Math.PI;
   box(unit,black,[0,.78*h,.25*d],[1.1*w,.37*h,.64*d],r*.05);
-  for(const s of [-1,1])
-    line(unit,s<0?cable:supply,[[.28*w*s,.87*h,.38*d],[.61*w*s,.85*h,.65*d],[.69*w*s,.54*h,.86*d]],r*.062,5,4);
+  for(const s of [-1,1]){
+    rod(unit,brass,[.5*w*s,.834*h,.34*d],[.65*w*s,.834*h,.34*d],r*.119,r*.112,8);
+    line(unit,s<0?cable:supply,[[.61*w*s,.834*h,.34*d],[.749*w*s,.801*h,.42*d],
+      [.79*w*s,.61*h,.72*d],[.56*w*s,.42*h,.88*d]],r*.062,7,4);
+    for(const z of [.061,.441])rod(unit,alloy,[.405*w*s,.946*h,z*d],[.405*w*s,.996*h,z*d],.05*r,.05*r,6);
+  }
 }
 
 function accumulator(unit:T.Group,half:V,number:number){
@@ -129,13 +142,19 @@ function fittings(unit:T.Group,m:Mount){
   const g=group(unit,"installation rails");
   const axis=new T.Vector3().setComponent(m.axis,m.side);
   const r=m.bolt_m*.5;
-  unit.updateWorldMatrix(true,false);
+  unit.updateWorldMatrix(true,true);
   const inv=unit.matrixWorld.clone().invert();
   // Use the absolute unposed coordinates, also for equipment under the
   // intake jack or a nacelle mounted with its own local datum.
   const feet=m.feet.map(p=>vec(p).applyMatrix4(inv));
-  const up=axis.transformDirection(inv);
+  const up=axis.clone().transformDirection(inv);
   const centre=feet.reduce((a,p)=>a.add(p),new T.Vector3()).multiplyScalar(.25);
+  // Locate the fixed casing beneath the backing plate, before the
+  // rails themselves exist. The support can be on any of the six faces.
+  const hardware:T.Mesh[]=[];
+  for(const child of unit.children)if(child!==g)child.traverse(node=>{
+    if(node instanceof T.Mesh)hardware.push(node);
+  });
   // A common backing pad transmits the shank reactions. Keep the rails
   // and plate in the same coordinate system as their attachment nodes.
   const ax=feet[1].clone().sub(feet[0]),az=feet[3].clone().sub(feet[0]);
@@ -147,9 +166,73 @@ function fittings(unit:T.Group,m:Mount){
     const at=feet[i];
     const offset=(s:number):V=>at.clone().addScaledVector(up,s*r).toArray() as V;
     group(g,"installation foot "+i,at.toArray() as V);
+    if(m.sockets){
+      const wall=vec(m.sockets[i]).applyMatrix4(inv);
+      const length=wall.distanceTo(at);
+      group(g,"sump socket "+i,wall.toArray() as V);
+      if(length>1.e-5){
+        rod(g,steel,at.toArray() as V,wall.toArray() as V,1.02*r,1.24*r,8);
+        const cap=wall.clone().lerp(at,Math.min(.7,2.1*r/length));
+        rod(g,alloy,wall.toArray() as V,cap.toArray() as V,2.25*r,1.93*r,8);
+        if(length>8*r){
+          const y=wall.clone().lerp(at,.52);
+          const other=feet[i%2===0?i+1:i-1].clone().lerp(at,.18);
+          rod(g,steel,y.toArray() as V,other.toArray() as V,.62*r,.62*r,6);
+        }
+      }
+    }else{
+      // A flat pad only touches the crown of a cylindrical generator;
+      // miss the cooling fins and carry its bolts on recessed saddles.
+      let joined=false;
+      for(const fraction of [.17,.39,.66,.87,1.]){
+        const from=at.clone().lerp(centre,fraction);
+        const world=from.clone().applyMatrix4(unit.matrixWorld);
+        const ray=new T.Raycaster(world.clone().addScaledVector(axis,.06),axis.clone().negate());
+        const hit=ray.intersectObjects(hardware,false)[0];
+        if(!hit)continue;
+        const into=hit.point.clone().applyMatrix4(inv);
+        group(g,"case seat "+i,into.toArray() as V);
+        if(into.distanceTo(from)>r*.4)
+          rod(g,steel,from.toArray() as V,into.toArray() as V,2.32*r,1.96*r,8);
+        joined=true;
+        break;
+      }
+      if(!joined){
+        // On a fork or annular backplate the normal may pass through
+        // the opening. Carry the bracket to the nearest real triangle.
+        const triangle=new T.Triangle(),q=new T.Vector3(),best=new T.Vector3();
+        let distance=Infinity;
+        for(const obj of hardware){
+          const geometry=obj.geometry,index=geometry.index,points=geometry.getAttribute("position");
+          const matrix=inv.clone().multiply(obj.matrixWorld);
+          const point=(v:T.Vector3,j:number)=>v.fromBufferAttribute(points,index?index.getX(j):j).applyMatrix4(matrix);
+          for(let j=0;j<(index?.count??points.count);j+=3){
+            point(triangle.a,j);point(triangle.b,j+1);point(triangle.c,j+2);
+            triangle.closestPointToPoint(at,q);
+            const d=at.distanceTo(q);
+            if(d<distance){distance=d;best.copy(q);}
+          }
+        }
+        if(!Number.isFinite(distance))throw Error(unit.name+": unsupported mounting foot");
+        group(g,"case seat "+i,best.toArray() as V);
+        if(distance>r*.4)rod(g,steel,at.toArray() as V,best.toArray() as V,1.72*r,1.9*r,8);
+      }
+    }
     rod(g,alloy,offset(-1.3),offset(.95),1.83*r,1.83*r,10);
     rod(g,brass,offset(.95),offset(2.1),1.32*r,1.32*r,6);
     if(i%2===0)rod(g,steel,at.toArray() as V,feet[i+1].toArray() as V,1.36*r,1.36*r,6);
+  }
+  if(m.union){
+    const top=vec(m.union).applyMatrix4(inv);
+    const base=top.clone();
+    const leg=Math.max(0.,m.probe_m??0.);
+    base.y=leg>0.?leg:0.;
+    group(g,"outlet union",top.toArray() as V);
+    if(top.y>base.y+.0001){
+      const collar=top.clone().lerp(base,Math.min(.65,2.2*r/(top.y-base.y)));
+      rod(g,alloy,base.toArray() as V,top.toArray() as V,1.62*r,1.62*r,12);
+      rod(g,brass,collar.toArray() as V,top.toArray() as V,2.65*r,2.78*r,8);
+    }
   }
   batch(g,false);
 }

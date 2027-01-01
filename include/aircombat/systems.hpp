@@ -132,6 +132,8 @@ struct TankFeed {
     // The forward, aft, saddle, trim and wing-root compartments are
     // subdivisions of a JSBSim circuit. They never add mass to it.
     std::vector<CellCharge> charges;
+    FuelTanks::FeedSequence sequence{};
+    double early_capacity{};
     void inventory(const FuelTanks&,double capacity,double fuel);
     void settle(double fuel);
     Vec transfer(const FuelTanks&,double rate,std::span<const double> health={});

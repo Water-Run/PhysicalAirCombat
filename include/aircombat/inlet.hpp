@@ -61,9 +61,9 @@ constexpr std::array<Point,6> fixed_throat(double area){
 // the MiG-29A throat with its ramps is borrowed from the F-15C, as are the
 // lips of both. The last MiG-29A points are the shutter which closes the mouth.
 //
-// F-20, F-CK-1A and Mirage throats are the built sections behind the lip. The
-// built ducts of J-7G, J-8I and J-10A are too narrow for their engines. Those
-// throats pass the rated flow at 90 % of choking, Mach .68, which is a fit.
+// F-20, F-CK-1A and Mirage throats are built sections behind the lip.
+// J-8I shares one annular mouth. Each engine takes the measured minimum
+// of its branch. The J-7G and J-10A curves retain their earlier fits.
 // data/traits/inlet_sections.json keeps the measured and the used areas.
 // Lips: F-20 and Mirage from the F-15C, F-CK-1A and J-10A from the shielded
 // intake of NASA TM-104329, J-7G and J-8I from the thin lip 2 of NACA RM A54B08.
@@ -75,7 +75,7 @@ inline constexpr std::array fits{
     Fit{"F-20",70.,.36,.38,5.,0,fixed_throat(.387),0.,1.,1.,true,2,.60},
     Fit{"F-CK-1A",42.5,.36,.38,9.,0,fixed_throat(.229),0.,1.,.5,true,1,.30},
     Fit{"J-7G",66.,.61,.17,4.,0,fixed_throat(.304),.38,1.,1.,false,1,.68,18.9,.436,.24,.472},
-    Fit{"J-8I",66.,.61,.17,4.,0,fixed_throat(.304),.38,1.,1.,false,1,.515,25.,.136,0.,.566},
+    Fit{"J-8I",66.,.61,.17,4.,0,fixed_throat(.2952),.38,1.,1.,false,1,.515,25.,.136,0.,.566},
     Fit{"J-10A",112.,.36,.38,9.,1,{{{0.,.516},{1.3,.505},{2.6,.493},{3.9,.482},{5.2,.470},{6.31,.460}}},0.,1.,.5,false,1,.58},
     Fit{"Mirage-2000-5",92.,.36,.38,5.,0,fixed_throat(.434),0.,1.,1.,true,2,.63,19.5,.449,.181,.45},
 };

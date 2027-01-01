@@ -229,6 +229,18 @@ bool WetPanel::vertical_cut(double span,double z,double& bottom,double& top)cons
 }
 std::array<double,3> FuelTanks::fill(double fraction) const {
     fraction=saturate(fraction);
+    if(receiver.share>0.){
+        const double primary=tank[2].share*receiver.share;
+        if(receiver.overload){
+            const double standard=1.-tank[2].share+primary;
+            const double level=saturate(fraction/standard);
+            const double body=(level*primary+std::max(0.,fraction-standard))/tank[2].share;
+            return {level,level,saturate(body)};
+        }
+        const double donors=saturate((fraction-primary)/(1.-primary));
+        const double body=saturate(fraction/primary)*receiver.share+donors*(1.-receiver.share);
+        return {donors,donors,body};
+    }
     std::array<double,3> level{};
     double left=fraction;
     for(int order=3;order>0;--order){
@@ -258,6 +270,8 @@ double loaded_center(const Airframe& spec,double fuel_kg){
     const auto kg=fuel_load(spec,fuel_kg);
     double moment=spec.dry_mass*spec.mass_x_m;
     for(int i=0;i<3;++i)moment+=kg[i]*tanks.tank[i].center.z;
+    for(int i=0;i<2;++i)moment+=kg[i]*tanks.wing_shift(i,spec.fuel_capacity_kg*tanks.tank[i].share,kg[i]).z;
+    moment+=kg[2]*tanks.initial_shift(spec.fuel_capacity_kg*tanks.tank[2].share,kg[2]).z;
     return moment/(spec.dry_mass+fuel_kg);
 }
 const Installation* installation(std::string_view aircraft,std::string_view name){
@@ -408,7 +422,13 @@ void Structure::damage_equipment(int id,Vec hit,double radius,double work){
             const double capacity=area*220.e6*(.24*fit.bolt_m);
             const double per_pin=budget*std::min(.25,r*r/std::max(1.e-14,radius*radius));
             for(int i=0;i<4;++i){
-                const double distance=(material_point(id,fit.feet[i])-hit).length();
+                const Vec pin=material_point(id,fit.feet[i]);
+                Vec bearing=pin;
+                if(fit.wet_mount()){
+                    const auto post=material_point(id,fit.sockets[i])-pin;
+                    bearing+=post*saturate((hit-pin).dot(post)/std::max(post.squared(),1.e-12));
+                }
+                const double distance=(bearing-hit).length();
                 const double cover=saturate((radius+r-distance)/(2.*r));
                 const double lost=std::min(item.fasteners[i],cover*per_pin/capacity);
                 item.fasteners[i]-=lost;

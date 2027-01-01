@@ -20,7 +20,11 @@ class Sections(unittest.TestCase):
         self.assertEqual(set(self.stored["sections"]), set(sections.PASSAGES))
         faults, _ = sections.judge(self.stored, self.fits)
         self.assertEqual(faults, [])
-        self.assertLessEqual(len(self.stored["short"]), 1)  # only down
+        self.assertEqual(self.stored["short"], [])
+        duct = self.stored["sections"]["J-8I"]
+        flow, used = self.fits["J-8I"]
+        self.assertGreaterEqual(min(duct["least"], duct["mouth"]), flow/sections.FULL_FLOW)
+        self.assertEqual(used, duct["least"])
 
     def test_all_types_are_read(self):
         text = (ROOT/"include/aircombat/inlet.hpp").read_text("utf8")
@@ -33,11 +37,16 @@ class Sections(unittest.TestCase):
         fits["F-20"] = (self.fits["F-20"][0], .45)  # not the built one
         self.assertEqual(len(sections.judge(self.stored, fits)[0]), 1)
         other = copy.deepcopy(self.stored)
-        other["short"].remove("J-8I")
+        other["sections"]["J-8I"]["least"] = .0289  # original rear branch
         self.assertEqual(len(sections.judge(other, self.fits)[0]), 1)
         other = copy.deepcopy(self.stored)
+        other["short"].append("J-8I")
         other["sections"]["J-8I"].update(mouth=.31, least=.31)
-        self.assertIn("take it off", sections.judge(other, self.fits)[0][0])
+        repaired = dict(self.fits)
+        repaired["J-8I"] = (self.fits["J-8I"][0], .31)
+        faults, _ = sections.judge(other, repaired)
+        self.assertEqual(len(faults), 1)
+        self.assertIn("take it off", faults[0])
 
 
 if __name__ == "__main__":

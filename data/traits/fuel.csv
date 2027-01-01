@@ -1,8 +1,8 @@
 aircraft,system,item,value,unit,kind,source,used_by,note
-F-20,fuel,capacity_kg,2050,kg,unsourced,,data/fleet.json#fuel_capacity_kg,"https://man.fas.org/dod-101/sys/ac/f-20.htm 给出 5,050 磅，约 2,291 kg，程序少约 11%，待核对"
-F-20,fuel,tank_share,"[0.0, 0.0, 1.0]",,fitted,F-20 原型参考 F-5E 的机身软油箱，翼箱为零是布局假设。https://www.aircraftinformation.info/JB_AIF/usaf_fighters/f5_51.html,data/fuel-tanks.json#aircraft.F-20.share,左翼、右翼、机身占内油的比例
-F-20,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.F-20.order,左翼、右翼、机身。数字小的先用
-F-20,fuel,wing_tank_litres,,l,missing,,,本型没有独立翼油容量资料。原记 0 L 是由 F-5E 外推的拟合，实际模拟分配见 tank_share。
+F-20,fuel,capacity_kg,2050,kg,fitted,https://www.joebaugher.com/usaf_fighters/f5_51.html,data/fleet.json#fuel_capacity_kg,沿用样机内油质量估算。早期资料 677 美制加仑在 0.8 kg/L 时约 2050 kg。后续宣传资料列 5050 磅。
+F-20,fuel,tank_share,"[0.0, 0.0, 1.0]",,published,Northrop NTM 1F-20A-1 图 1-11 https://www.scribd.com/document/670027625/NTM-1F-20A-1-15-January-1984,data/fuel-tanks.json#aircraft.F-20.share,五个机身软油囊分前后两组
+F-20,fuel,feed_order,"[1, 1, 1]",,fitted,Northrop NTM 1F-20A-1 第 1 节 INTERNAL FUEL SYSTEM,data/fuel-tanks.json#aircraft.F-20.order,仅有机身回路。自动供油先消耗后组 1500 磅再共同供油，后组余 150 磅后由前组供油
+F-20,fuel,wing_tank_litres,0,l,published,Northrop NTM 1F-20A-1 图 1-11,,五个内油囊都在机身
 F-20,fuel,body_tank_litres,2562.7,l,fitted,military.cz（二手）,,677 加仑
 F-20,fuel,mass_center_range_mac,,%,missing,,,
 F-5E,fuel,capacity_kg,2040,kg,unsourced,,data/fleet.json#fuel_capacity_kg,"手册为 677 加仑、4,400 磅，约 1,996 kg，程序多约 2%"
@@ -81,7 +81,7 @@ F-111F,fuel,body_tank_litres,,l,missing,,,
 F-111F,fuel,mass_center_range_mac,,%,missing,,,
 F-15C,fuel,capacity_kg,6103.0,kg,fitted,模拟器资料，非技令：https://www.digitalcombatsimulator.com/en/products/planes/f-15c_flaming_cliffs/,data/fleet.json#fuel_capacity_kg,"13,455 磅"
 F-15C,fuel,tank_share,"[0.23961, 0.23961, 0.52077]",,fitted,各油箱 496/496、655、234、189 美制加仑：DCS F-15C 产品页。输油关系：BMS 版 TO 1F-15C-1 第 12-13 页。两处都是模拟器资料,data/fuel-tanks.json#aircraft.F-15C.share,左翼、右翼、机身占内油的比例
-F-15C,fuel,feed_order,"[1, 1, 1]",,fitted,各油箱 496/496、655、234、189 美制加仑：DCS F-15C 产品页。输油关系：BMS 版 TO 1F-15C-1 第 12-13 页。两处都是模拟器资料,data/fuel-tanks.json#aircraft.F-15C.order,左翼、右翼、机身。数字小的先用
+F-15C,fuel,feed_order,"[1, 1, 1]",,fitted,Eagle Talk 第三卷 https://www.f15sim.com/files/Eagle%20Talk%20Vol%20III.pdf#page=139,data/fuel-tanks.json#aircraft.F-15C.order,两个供油舱优先装满。两翼与 1 号共同转输，供油舱左右配比拟合
 F-15C,fuel,wing_tank_litres,1877.564,l,fitted,模拟器资料，非技令：https://www.digitalcombatsimulator.com/en/products/planes/f-15c_flaming_cliffs/,,每侧 496 加仑
 F-15C,fuel,body_tank_litres,4080.674,l,fitted,模拟器资料，非技令：https://www.digitalcombatsimulator.com/en/products/planes/f-15c_flaming_cliffs/,,1 号 655、右供油 234、左供油 189 加仑
 F-15C,fuel,mass_center_range_mac,,%,missing,,,
@@ -263,11 +263,11 @@ J-7G,fuel,feed_order,"[2, 2, 1]",,fitted,没有公开顺序，取油耗过程中
 J-7G,fuel,wing_tank_litres,,l,missing,,,
 J-7G,fuel,body_tank_litres,,l,missing,,,
 J-7G,fuel,mass_center_range_mac,,%,missing,,,
-J-8I,fuel,capacity_kg,5250.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
-J-8I,fuel,tank_share,"[0.1225, 0.1225, 0.755]",,fitted,机内油分配按翼盒、进气道后段净空和主轮舱拟合，机身集油舱止于分流管道转折之前。,data/fuel-tanks.json#aircraft.J-8I.share,左翼、右翼、机身占内油的比例
-J-8I,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-8I.order,左翼、右翼、机身。数字小的先用
-J-8I,fuel,wing_tank_litres,,l,missing,,,
-J-8I,fuel,body_tank_litres,,l,missing,,,
+J-8I,fuel,capacity_kg,4266.0,kg,fitted,J-8-I Finback-A 机内 5400 L https://www.airwar.ru/enc_e/fighter/j8.html 与 https://testpilot.ru/china/shenyan/j8/2/,data/fleet.json#fuel_capacity_kg,按 0.79 kg/L 换算。二手资料给出的是早期 WP-7A 邻近构型，发动机、批次与可用余量待核
+J-8I,fuel,tank_share,"[0.1643776, 0.1643776, 0.6712448]",,fitted,早期歼-8I 资料列机内 5400 L，分配按翼盒、进气管、减速板与主轮舱拟合。集油舱止于分流管道转折之前。,data/fuel-tanks.json#aircraft.J-8I.share,左翼、右翼、机身占内油的比例
+J-8I,fuel,feed_order,"[1, 1, 1]",,fitted,顾诵芬访谈 https://www.sohu.com/a/1031190873_121118976 说明超载箱的用途，装载顺序为模拟假设,data/fuel-tanks.json#aircraft.J-8I.order,先加常规油箱后加超载箱。三路同级供油
+J-8I,fuel,wing_tank_litres,887.639,l,fitted,分配按本机翼盒、舱门与主轮净空拟合,,单侧可用体积
+J-8I,fuel,body_tank_litres,3624.722,l,fitted,分配按前集油区、分流管和后侧容积拟合,,含两对绕开进气道的侧舱
 J-8I,fuel,mass_center_range_mac,,%,missing,,,
 J-8II-PC,fuel,capacity_kg,5470.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
 J-8II-PC,fuel,tank_share,"[0.18672, 0.18672, 0.62655]",,fitted,没有公开的分箱数据，按机体内的可用空间拟合,data/fuel-tanks.json#aircraft.J-8II-PC.share,左翼、右翼、机身占内油的比例
@@ -282,7 +282,7 @@ J-10A,fuel,wing_tank_litres,,l,missing,,,
 J-10A,fuel,body_tank_litres,,l,missing,,,
 J-10A,fuel,mass_center_range_mac,,%,missing,,,
 J-12,fuel,capacity_kg,1111.0,kg,unsourced,,data/fleet.json#fuel_capacity_kg,
-J-12,fuel,tank_share,"[0.24, 0.24, 0.52]",,fitted,在进气道与收轮区上方保留背部油箱。按本机翼盒与实测安装空间拟合内油分配。,data/fuel-tanks.json#aircraft.J-12.share,左翼、右翼、机身占内油的比例
+J-12,fuel,tank_share,"[0.2, 0.2, 0.6]",,fitted,在进气道与收轮区上方保留背部油箱。按本机翼盒与实测安装空间拟合内油分配。,data/fuel-tanks.json#aircraft.J-12.share,左翼、右翼、机身占内油的比例
 J-12,fuel,feed_order,"[1, 1, 1]",,fitted,没有公开顺序，取油耗过程中重心移动最小的一种,data/fuel-tanks.json#aircraft.J-12.order,左翼、右翼、机身。数字小的先用
 J-12,fuel,wing_tank_litres,,l,missing,,,
 J-12,fuel,body_tank_litres,,l,missing,,,

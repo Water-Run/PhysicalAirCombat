@@ -5,6 +5,7 @@
 // with the skin, the cabin, the engines and the wheel wells.
 #include <aircombat/flex.hpp>
 #include <aircombat/flight.hpp>
+#include <aircombat/motion.hpp>
 #include <aircombat/structure.hpp>
 
 #include <algorithm>
@@ -242,6 +243,25 @@ void readers(const Airframe& spec){
         check(std::abs(fdm.state().tanks_kg[i]-kg)<=1.e-6*std::max(1.,kg),id+" flight model tank mass");
         if(t.share>0.)check((fdm.tank_position(i)-t.center).length()<1.e-6,id+" flight model tank position");
     }
+    // Independent parallel-axis sum. The FDM carries the point masses;
+    // only the distributed central tensors should be added to them.
+    if(!tanks.cells().empty() && tanks.cells().front().face_count){
+        auto dry=start;
+        dry.fuel=0.;
+        Dynamics empty("data/fdm",dry);
+        const auto before=Motion::flight(empty.state());
+        const auto after=Motion::flight(fdm.state());
+        MassSum load;
+        load.add(before.mass,before.mass_center,{});
+        for(int i=0;i<3;++i)
+            load.add(fdm.state().tanks_kg[i],fdm.tank_position(i),tanks.tank[i].half);
+        const auto expected=load.tensor()+before.inertia;
+        const auto error=after.inertia-expected;
+        std::cout<<"  full tensor "<<after.inertia.x<<" "<<after.inertia.y<<" "<<after.inertia.z
+                 <<", residual "<<error.length()<<" kg m2\n";
+        check(error.length()<2.e-5*expected.length(),id+" extended fuel inertia omitted or counted twice");
+        check((load.center()-after.mass_center).length()<1.e-5,id+" fuel CG not at the common centroid");
+    }
     check(std::abs(ElasticAirframe::tank_arm(spec)-std::max(0.,tanks.tank[1].center.x-spec.plan.ribs[0].span))<1.e-9,
           id+" wing bending uses another tank arm");
     const auto cmd=Systems::initial(start);
@@ -271,6 +291,44 @@ void readers(const Airframe& spec){
     }
 }
 
+void feed_groups(){
+    const auto& spec=airframe("F-20");
+    const auto& t=fuel_tanks(spec);
+    const auto& law=t.sequence;
+    const auto capacity=spec.fuel_capacity_kg;
+    check(t.cells().size()==5 && t.cells().front().name=="FWD" && law.leading==0b11110,
+          "one forward and four aft bladders");
+    const double first=t.cells().front().volume()/t.tank[2].volume_m3*capacity;
+    const double start=1500.*.45359237,reserve=150.*.45359237;
+    const double second=2.*(capacity-first-start-reserve);
+    check(second>0. && first>second*.5,"infeasible sequencing limits");
+    for(double used:{0.,.5*start,start,start+1.,start+.5*second,start+second,capacity-100.,capacity-1.}){
+        const double fuel=capacity-used;
+        TankFeed feed;
+        feed.inventory(t,capacity,fuel);
+        // In the common-delivery range both groups give equal mass.
+        const double expected=used<start?first:used<start+second?
+            first-.5*(used-start):std::max(0.,fuel-reserve);
+        check(std::abs(feed.charges.front().kg-expected)<1.e-5,"float valve sequence at initial loading");
+        Vec sum{};
+        double mass=0.;
+        for(const auto& c:feed.charges){sum+=c.center*c.kg;mass+=c.kg;}
+        check(std::abs(fuel-mass)<1.e-6 &&
+              (sum/fuel-t.tank[2].center-t.initial_shift(capacity,fuel)).length()<.00001,
+              "partial loading differs from physical compartments");
+        Start setup;
+        setup.aircraft=spec.id;setup.fuel=fuel/capacity;
+        Dynamics dynamics("data/fdm",setup);
+        check((dynamics.tank_position(2)-sum/fuel).length()<.00001,"FDM initial fuel moment");
+        const double draw=std::min(.005,fuel);
+        feed.settle(fuel-draw);
+        const double remaining=used+draw;
+        const double target=remaining<start?first:remaining<start+second?
+            first-.5*(remaining-start):std::max(0.,fuel-draw-reserve);
+        check(std::abs(feed.charges.front().kg-target)<1.e-5,"wrong group supplied the engine");
+    }
+}
+
 // Fuel leaves only through an engine or a hole.
 void compartments(const Airframe& spec){
     const auto& t=fuel_tanks(spec);
@@ -281,7 +339,8 @@ void compartments(const Airframe& spec){
     double total=.64*limit;
     circuit.inventory(t,limit,total);
     check(circuit.charges.size()>=t.cells().size(),id+" missing chamber");
-    check(circuit.transfer(t,5.).length()<1.e-9,id+" initial centroid displaced");
+    const Vec initial=t.initial_shift(limit,total);
+    check((circuit.transfer(t,5.)-initial).length()<1.e-9,id+" initial centroid displaced");
     const auto verify=[&](const TankFeed& test,Vec shift){
         double kg=0.,capacity=0.,net=0.;
         Vec first{};
@@ -297,7 +356,7 @@ void compartments(const Airframe& spec){
               id+" net fuel appeared in the pipework");
         if(kg>0.)check((first/kg-t.tank[2].center-shift).length()<.00002,id+" chamber mass arm");
     };
-    verify(circuit,{});
+    verify(circuit,initial);
     if(circuit.charges.size()>1){
         auto driven=circuit;
         const auto stationary=driven.charges;
@@ -329,27 +388,34 @@ void compartments(const Airframe& spec){
     // transfer pump disconnected, change time step across the debit.
     if(t.cells().size()<2)return;
     const int old=physics_hz;
-    set_physics_hz(120);
     Start start;start.aircraft=spec.id;start.hot=true;
-    Systems sys(start);
-    FlightState f;
-    f.nz=1.;
-    f.tanks_kg[2]=f.fuel_kg=.55*limit;
-    DamageEffects cut;
-    cut.fuel_path[2]=0.;
-    const auto& first=t.cells().front();
-    const auto point=std::ranges::min_element(first.vertices(),{},&FuelVertex::y)->xyz();
-    cut.apertures.push_back({2,point-first.center,1.e4,first.center,first.half,true,0});
-    const auto cmd=Systems::initial(start);
-    const double loss=sys.update(f,cmd,cut).leak_kg_s[2]*fixed_dt;
-    auto before=sys.state().tanks[2].charges;
-    check(loss>0. && std::abs(loss-before.front().kg)<1.e-6,id+" leak escaped adjacent chamber");
-    set_physics_hz(360);
-    f.tanks_kg[2]=f.fuel_kg-=loss;
-    check(sys.update(f,cmd,cut).leak_kg_s[2]<1.e-6,id+" dry chamber drew through a closed transfer valve");
-    const auto& after=sys.state().tanks[2].charges;
-    for(std::size_t i=1;i<after.size();++i)
-        check(std::abs(after[i].kg-before[i].kg)<1.e-6,id+" remote chamber changed after wall loss");
+    for(double fraction:{.55,1.})for(std::size_t j=0;j<t.cells().size();++j){
+        set_physics_hz(120);
+        Systems sys(start);
+        FlightState f;
+        f.nz=1.;
+        f.tanks_kg[2]=f.fuel_kg=fraction*limit;
+        DamageEffects cut;
+        cut.fuel_path[2]=0.;
+        const auto& target=t.cells()[j];
+        const auto point=std::ranges::min_element(target.vertices(),{},&FuelVertex::y)->xyz();
+        cut.apertures.push_back({2,point-target.center,1.e4,target.center,target.half,true,int(j)});
+        const auto cmd=Systems::initial(start);
+        const double loss=sys.update(f,cmd,cut).leak_kg_s[2]*fixed_dt;
+        auto before=sys.state().tanks[2].charges;
+        const auto name=id+" "+std::string(target.name);
+        const bool extra=t.receiver.overload && !(t.receiver.mask&(1u<<j));
+        if(extra && fraction<=t.receiver.share){
+            check(before[j].kg<1.e-6 && loss==0.,name+" dry overload tank released fuel");
+        }else check(loss>0.,name+" no flow from ruptured sump");
+        check(std::abs(loss-before[j].kg)<1.e-6,name+" leak escaped adjacent chamber");
+        set_physics_hz(360);
+        f.tanks_kg[2]=f.fuel_kg-=loss;
+        check(sys.update(f,cmd,cut).leak_kg_s[2]<1.e-6,name+" dry chamber drew through a closed transfer valve");
+        const auto& after=sys.state().tanks[2].charges;
+        for(std::size_t i=0;i<after.size();++i)if(i!=j)
+            check(std::abs(after[i].kg-before[i].kg)<1.e-6,name+" remote chamber changed after wall loss");
+    }
     set_physics_hz(old);
 }
 
@@ -426,12 +492,93 @@ void travel(const Airframe& spec){
         for(int i=0;i<3;++i){
             check(level[i]>=0. && level[i]<=1.,id+" fill outside its range");
             sum+=level[i]*tanks.tank[i].share;
-            for(int j=0;j<3;++j)if(tanks.tank[i].order<tanks.tank[j].order)
+            for(int j=0;j<3;++j)if(tanks.tank[i].order<tanks.tank[j].order){
                 check(level[i]==0. || level[j]>1.-1.e-9,id+" first tank holds fuel that the last tank needs");
+            }
         }
         check(std::abs(sum-part)<1.e-9,id+" part load does not add up");
         std::cout<<"  fuel "<<part<<": centre "<<loaded_center(spec,part*spec.fuel_capacity_kg)<<" m, nose share "
                  <<spec.nose_load(loaded_center(spec,part*spec.fuel_capacity_kg))<<"\n";
+    }
+}
+
+void outer_group(const Airframe& spec){
+    const auto& layout=fuel_tanks(spec);
+    const auto& group=layout.auxiliary;
+    if(group.share<=0.)return;
+    const std::string id(spec.id);
+    const auto& side=layout.tank[1];
+    const auto limit=side.share*spec.fuel_capacity_kg;
+    double full=0.,extra=0.;
+    for(const auto& cell:layout.panels())if(!cell.circuit){
+        full+=cell.wall.volume();
+        if(cell.auxiliary)extra+=cell.wall.volume();
+    }
+    check(std::abs(extra/full-group.share)<1.e-7,id+" outboard boundary");
+    for(double fraction:{.02,.14,.25,.5,.75,.99,1.}){
+        Start s;
+        s.aircraft=id;s.fuel=fraction;
+        Dynamics loaded("data/fdm",s);
+        const auto& flight=loaded.state();
+        const double kg=flight.tanks_kg[1];
+        double mass=0.;
+        Vec moment{};
+        MassSum physical;
+        for(const auto& cell:layout.panels())if(!cell.circuit){
+            const double liquid=layout.panel_fraction(cell.auxiliary,limit,kg);
+            check(liquid>=0. && liquid<=1.,id+" individual panel filled beyond its walls");
+            const auto wet=cell.wall.volume()*fuel_density_kg_m3*liquid;
+            mass+=wet;moment+=cell.wall.center*wet;
+            physical.add(wet,cell.wall.center,{});
+        }
+        check(std::abs(mass-kg)<.002,id+" sum of both wing groups disagrees with FDM");
+        const auto where=loaded.tank_position(1);
+        check((moment/mass-where).length()<.00005,id+" outboard arm differs from wing mass");
+        check(std::abs(where.x-spec.plan.ribs[0].span-ElasticAirframe::tank_arm(spec,kg))<.00005,
+              id+" spar load and FDM do not use the same arm");
+        const auto shift=layout.wing_shift(0,limit,kg);
+        check(std::abs(shift.x+where.x-side.center.x)<.00005,id+" mirror wing group");
+        const auto tensor=Motion::box_tensor(kg,layout.spread(1,limit,kg));
+        const auto floor=physical.tensor();
+        check(tensor.x+.01>=floor.x && tensor.y+.01>=floor.y && tensor.z+.01>=floor.z,
+              id+" spread less than point-mass lower bound");
+        const double outside=group.mass(limit,kg);
+        check(kg>=group.transfer_at_kg || outside==0.,id+" trapped fuel after float opened");
+        check(kg-outside<=group.transfer_at_kg+.001 || std::abs(outside-limit*group.share)<.001,
+              id+" outer section failed to retain fuel");
+        if(id=="B-52H"){
+            const double safe=(.50*6809.+.30*4899.)*spec.fuel_capacity_kg/48030.;
+            check(std::abs(group.transfer_at_kg-safe)<.001,id+" main tank level switches");
+            if(fraction==.5)check(std::abs(outside-limit*group.share)<.001 && flight.tanks_kg[2]<.001,
+                                  id+" inboard load did not retain outboard fuel");
+        }
+    }
+}
+
+void common_transfer(){
+    const auto& spec=airframe("F-15C");
+    const auto& t=fuel_tanks(spec);
+    const double body=spec.fuel_capacity_kg*t.tank[2].share;
+    double volume=0.;
+    for(const auto& c:t.cells())if(!c.outlets)volume+=c.volume();
+    const double feed=body*volume/t.tank[2].volume_m3;
+    check(feed>0. && feed<body,"engine feed tanks must not contain the transfer tanks");
+    for(double fraction:{.02,.13,.25,.5,.75,1.}){
+        const auto mass=spec.fuel_capacity_kg*fraction;
+        const auto level=t.fill(fraction);
+        TankFeed flow;
+        flow.inventory(t,body,level[2]*body);
+        double direct=0.,transfer=0.;
+        Vec moment{};
+        for(const auto& c:flow.charges){
+            (c.outlets?transfer:direct)+=c.kg;
+            moment+=c.center*c.kg;
+        }
+        check(std::abs(direct-std::min(feed,mass))<.001,"feed tanks ran down before their transfer tanks");
+        check(std::abs(transfer/(body-feed)-level[0])<1.e-6 && level[0]==level[1],"unequal donor charge");
+        Start start;start.aircraft=spec.id;start.fuel=fraction;
+        Dynamics sim("data/fdm",start);
+        check((moment/(direct+transfer)-sim.tank_position(2)).length()<.00001,"feed tanks moment");
     }
 }
 }
@@ -439,6 +586,8 @@ void travel(const Airframe& spec){
 int main(int argc,char** argv){
     try{
         if(argc>1)std::filesystem::current_path(argv[1]);
+        feed_groups();
+        common_transfer();
         std::vector<std::string> fleet;
         for(const auto& entry:std::filesystem::directory_iterator("data/fdm/aircraft"))
             if(entry.is_directory())fleet.push_back(entry.path().filename().string());
@@ -446,7 +595,7 @@ int main(int argc,char** argv){
         for(const auto& id:fleet){
             const auto& spec=airframe(id);
             std::cout<<id<<'\n';
-            geometry(spec);equipment(spec);liquid(spec);travel(spec);readers(spec);compartments(spec);
+            geometry(spec);equipment(spec);liquid(spec);travel(spec);readers(spec);compartments(spec);outer_group(spec);
             // The tanks of a type without a mesh have no wall to open.
             if(installation(spec.id,"tank3") || installation(spec.id,"tank1"))balance(spec);
         }

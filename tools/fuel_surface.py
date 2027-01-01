@@ -98,6 +98,31 @@ def unpack(chamber):
                 equivalent=[math.sqrt(3.*v) for v in variance])
 
 
+def column(cell, point):
+    """Find the uninterrupted vertical interval around an installed part.
+
+    A saddle can cross a vertical ray four or more times. Match only the
+    interval containing the part, never the min/max of the whole shell.
+    """
+    x,y,z=point
+    vertices=cell["points"]
+    hits=[]
+    for i,j,k in cell["faces"]:
+        a,b,c=vertices[i],vertices[j],vertices[k]
+        bx,bz=b[0]-a[0],b[2]-a[2]
+        cx,cz=c[0]-a[0],c[2]-a[2]
+        det=bx*cz-bz*cx
+        if abs(det)<1.e-13:continue
+        u=((x-a[0])*cz-(z-a[2])*cx)/det
+        v=((z-a[2])*bx-(x-a[0])*bz)/det
+        if min(u,v,1.-u-v)<-1.e-8:continue
+        h=a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])
+        if all(abs(q-h)>1.e-7 for q in hits):hits.append(h)
+    hits.sort()
+    if len(hits)%2:return None
+    return next(((low,high) for low,high in zip(hits[::2],hits[1::2]) if low<=y<=high),None)
+
+
 @lru_cache(maxsize=32)
 def load(key, signature, data=DATA):
     raw = json.loads((data/"tank-forms"/(key+".json")).read_text("utf8"))

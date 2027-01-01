@@ -40,7 +40,9 @@ PASSAGES = {
     "F-CK-1A": {"seed": (.89, -.23), "range": (-2.05, 1.55), "mouth": -1.8, "count": 2, "engines": 2},
     "J-7G": {"seed": (.33, 0.), "range": (-6.35, -1.5), "mouth": -5.9, "count": 1, "annular": True},
     "J-8I": {"seed": (.45, 0.), "range": (-9.32, 2.38), "mouth": -8.65, "count": 1, "engines": 2, "annular": True,
-             "path": ((-.3, .45, 0.), (.3, .54, .04), (.55, .767, .21), (1.6, .823, .22), (2.2, .562, .03))},
+             "path": [(-5.204, .45, 0.)]+[(z,x,.5*(bottom+top))
+                 for z,_,bottom,top,x,_ in json.loads((ROOT/"data/tank-plans.json").read_text("utf8"))
+                    ["aircraft"]["J-8I"]["paired_duct"] if z> -5.204]},
     "J-10A": {"seed": (0., -.45), "range": (-4.9, 1.95), "mouth": -4.8, "count": 1},
     "Mirage-2000-5": {"seed": (.9, -.35), "range": (-3.3, -.7), "mouth": -3.25, "count": 2},
 }

@@ -95,8 +95,15 @@ export function fuelCells(key:string,parts:T.Group[]){
     }
     rod(unit,shell,[x,base+.18*r,z],[x,base+.89*r,z],.85*r,.72*r,24);
     rod(unit,coupling,[x,base+.88*r,z],[x,base+1.063*r,z],.47*r,.44*r,8);
-    line(unit,pipe,[[x,base+.97*r,z],[x,-h*.13,z],[x,0,-d*.3],[x,0,-d*.79]],r*.26,9,4);
-    rod(unit,frame,[x,0,-d*.72],[x,0,-d*.84],r*.385,r*.385,12);
+    if(entry.form){
+      // Continue into the standpipe at the measured upper wall. Its
+      // flange and the four supports are part of installation_hardware.
+      rod(unit,pipe,[x,base+.97*r,z],[x,0,z],r*.253,r*.253,12);
+      rod(unit,frame,[x,-.064*h,z],[x,.01*h,z],r*.367,r*.367,8);
+    }else{
+      line(unit,pipe,[[x,base+.97*r,z],[x,-h*.13,z],[x,0,-d*.3],[x,0,-d*.79]],r*.26,9,4);
+      rod(unit,frame,[x,0,-d*.72],[x,0,-d*.84],r*.385,r*.385,12);
+    }
     batch(unit,false);
   }
   installHardware(key,parts);

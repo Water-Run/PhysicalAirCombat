@@ -965,7 +965,11 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.fuel_kg=0.;
     for(int i=0;i<3;++i){
         const double removed=tanks[i]-f.tanks_kg[i];
-        if(removed>0.)body.remove_mass(removed,dynamics.tank_position(i),{});
+        if(removed>0.){
+            const auto& layout=fuel_tanks(spec);
+            const double capacity=layout.tank[i].share*spec.fuel_capacity_kg;
+            body.remove_mass(removed,dynamics.tank_position(i),layout.spread(i,capacity,tanks[i]));
+        }
         f.fuel_kg+=f.tanks_kg[i];
     }
     f.mass_kg=body.mass;
