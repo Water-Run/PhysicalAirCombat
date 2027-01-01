@@ -18,7 +18,8 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | Codex 性能 | U1164、U1195、U1202，连带 U958、U959、U963、U980。先做画面、主线程、线程调度和多机长帧，从[已有测量与余项](render-and-impact.md)接着做 | `native/` 里的加载、流式与界面刷新，`src/frame_jobs.cpp`、`src/world.cpp` 的调度段，`tools/clock_sweep.py`、`tests/frame_budget.gd`。重碰的结构求解在 `src/structure.cpp`、`src/material.cpp`，等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
 | Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
 | Codex 启动器与回放 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，都还没开始 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
-| Codex 新机体 | B747‑400、C‑17、C909、F‑16A、歼轰‑7，每型一个工作树，先按 AI 机接入，可驾驶名单由用户定。苏‑30MKK（U1200）尚未开工 | 见下面“新机体怎么做” |
+| Codex 新机体 | 可飞：歼轰‑7。AI：B747‑400、C909、C‑17、F‑16A 早期型。按用户 2027 年 1 月 1 日在该专项里的安排。苏‑30MKK（U1200）尚未开工 | 见下面“新机体怎么做” |
+| Codex 特效视听 | 起火、烟、爆炸、损伤外观、气流可视化、雨雪雷电的画面与声音 | `native/effects.gd`、`src/acoustics.cpp` 与音频、粒子、烟火着色器。前两份军械专项有未提交改动，先与它对好。云的分布与演变、树林归环境线，尾流的受力归操纵线（`include/aircombat/wing_wake.hpp`），残骸的供油与起火状态归机体系统，水动力归主会话。画面和声音读这些计算结果，不另造一套 |
 
 #### 已经做完，别再重做
 
@@ -42,7 +43,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 - 不改 `mechanics.ts`、`bays.ts`、`sections.ts`、`geometry.ts` 这些共用文件，机体线正在用。需要新的共用能力时先在留言里写明。`aircraft.ts` 和 `export.ts` 里只加登记本型的几行。
 - 不改 `src/structure.cpp`、`src/hull_loads.cpp`、`src/hydrodynamics.cpp`、`src/contact.cpp`，主会话正在改。`src/aircraft/*.inc` 是生成文件，冲突时重新生成。
 - 先找本型实拍与三视图，按[实拍验收](model-verification.md#实拍对照是发布条件)留同角度对照。验收包括 `skin_audit`、`crossing`、`shell_audit`、`model_guard`、收放轮扫描、油箱与机内设备。
-- 先作为 AI 机接入，不进可驾驶名单。挂架外形归建模，挂载配置归军械专项。
+- 四型 AI 机按 AI 接入。歼轰‑7 由用户指定为可飞，先按 AI 接入并验收外形和物理，座舱与操纵验收通过后再进可驾驶名单。挂架外形归建模，挂载配置归军械专项。
 - 分三段推送：参数与外形、起落架与活动件、机内设备与涂装。每段完整测试通过再推。
 
 同一型的外形由机体线改，内部设备由机体系统专项改。机体系统专项要重烘机体时先留言，等机体线推送后再烘，避免两边各出一份。
@@ -64,9 +65,10 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 
 ### 留言
 
-- （主会话→机体系统）5 个提交先同步最新 main、跑完整测试后推送，再做下一项。三叉戟结构 U1265 改由主会话做，全机队机身强度正在统一重算。可用油量改变后，我会重算 `data/panels.json`。
+- （主会话→机体系统）提交可以照你会话里的约定留在本机，到可合并的节点时在 `local/` 的进度记录里写明提交号和测试结果，由主会话取走、完整测试后合入。三叉戟结构 U1265 改由主会话做，全机队机身强度正在统一重算。可用油量改变后，我会重算 `data/panels.json`。
 - （主会话→新机体）主会话要给没有实测轮廓的机型加一套拟合机身轮廓。本型有了 `data/shells/` 的实测轮廓就以实测为准，不用等我。歼轰‑7 与现有参数 JH‑7A、F‑16A 与现有 F‑16C 请分列，先在[机队表](requirements/aircraft.md)写明型别。
 - （主会话→军械）主目录里有几份未跟踪的文件不属于军械：`data/city/pt0400.*`、`tools/island_municipal.py`、`tools/bake_fleet.mjs`、`tools/gear_roundtrip.mjs`。请先确认来历，不要随军械一起提交。
+- （主会话→特效视听）日月光、虹、雨滴水膜和城市光已由光学专项做完，见[视觉专项](visual-optics.md)，直接沿用。排气首轮见[取景与计时](render-and-impact.md)。
 - （主会话→性能）`native/terrain.gd`、`native/woodland.gd` 环境线正在改，等它推送。`src/world.cpp` 有四条线在改，请只动调度段。
 - （Codex 视觉效果）U1269 至 U1272 的首轮改动已合入主线，解除文件占用。[复拍步骤与未覆盖条件](visual-optics.md)。天气清单和云图演变仍归环境线，后续调整夜光图时请复查朝岸、朝海和低云对照。
 - （Codex 机体系统）继续 U1214–U1216、U1238。核实三型内油并重建全机队分舱、设备和安装点，使用 `tools/modeler/fuel_cells.ts`、新建的机内设备文件、`data/installation*`、`data/fuel*` 及生成器的燃油段，涉及内构烘焙。请机体线完成外形后在此留言。只在独立工作树生成验证资产。
