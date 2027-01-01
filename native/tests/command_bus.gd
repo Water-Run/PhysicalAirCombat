@@ -42,6 +42,36 @@ func _test()->void:
     else:dsh.agent_link.session_path=test_root.path_join("mcp-session.json")
     dsh.boot(host,true)
     var cmd=dsh.commands
+    for schema in dsh.kernel.tool_schemas():
+        var id:String=schema.name
+        check(cmd.NAMES.has(id) and cmd.EXAMPLES.has(id) and cmd.caption(id)!=id,"missing shared command descriptor "+id)
+        var sample:Dictionary=cmd.parse(cmd.EXAMPLES[id])
+        check(sample.get("id")==id,"example does not parse "+id+" "+str(sample))
+        if not sample.ok:continue
+        var line:String=cmd.editable_line(id,sample.args)
+        check(line!="" and cmd.parse(line).get("args")==sample.args,"receipt round trip "+id+" "+line)
+    check(cmd.NAMES.size()==dsh.kernel.tool_schemas().size(),"unregistered command in catalogue")
+    var quoted:={"query":"检查 \"襟翼\" | F-20 & 调试"}
+    check(cmd.parse(cmd.editable_line("search_manual",quoted)).get("args")==quoted,"quoted receipt not round trippable")
+    check(cmd.editable_line("search_manual",{"query":"x".repeat(8192)})=="","oversized line silently truncated")
+    check(cmd.editable_line("bogus",{})=="","unknown tool editable")
+    check(cmd.complete("Set-Wipers -Value ")==PackedStringArray(["0","1","2"]),"wipers offered invalid values")
+    var terminal:=preload("res://console/panel.gd").new()
+    root.add_child(terminal)
+    terminal.size=Vector2(720.,400.)
+    terminal.setup(dsh)
+    check(terminal.stage("Invoke-Ejection") and cmd.executed==0 and not terminal.confirm.visible,"staging executed command")
+    check(not terminal.stage("Get-Command") and terminal.command.text=="Invoke-Ejection","staging replaced draft")
+    await terminal._submit(terminal.command.text)
+    check(terminal.confirm.visible and cmd.executed==0,"staged operation bypassed approval")
+    host.mode=Host.State.REPLAY
+    terminal._confirm()
+    check(not terminal.confirm.visible and cmd.executed==0 and terminal.command.text=="Invoke-Ejection","approval crossed scenes")
+    host.mode=Host.State.MENU
+    await terminal._submit(terminal.command.text)
+    terminal.clear()
+    check(terminal.pending.is_empty() and cmd.executed==0,"stale approval retained")
+    terminal.free()
     check(cmd.complete("GeT-A").has("Get-Aircraft"),"command suggestion")
     check(cmd.complete("cl").has("Clear") and cmd.parse("Get-Command clear").info.commands.has("Clear"),"clear discovery")
     check(not cmd.parse("Clear -Force").ok and cmd.parse("Get-Help Clear").info.example=="Clear","clear command arguments")

@@ -27,9 +27,10 @@ func show_text(value:String)->void:
     await process_frame
     await process_frame
 
-func press(code:Key)->void:
+func press(code:Key,ctrl:=false)->void:
     var e:=InputEventKey.new()
     e.keycode=code
+    e.command_or_control_autoremap=ctrl
     e.pressed=true
     expect(pane.receive(e),"unhandled navigation")
 
@@ -64,6 +65,7 @@ func photo(key:String)->void:
 
 func run()->void:
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+    if DisplayServer.get_name()=="headless":root.size=Vector2i(960,600)
     root.add_child(fixture)
     fixture.commands.setup(fixture,fixture)
     root.add_child(pane)
@@ -149,15 +151,55 @@ func run()->void:
     wipe.pressed=true
     expect(not pane.receive(wipe),"plain L taken from typing")
     wipe.ctrl_pressed=true
+    wipe.alt_pressed=true
+    expect(not pane.receive(wipe) and "old transcript" in pane.transcript.get_parsed_text(),"AltGr+L cleared output")
+    wipe.alt_pressed=false
     expect(pane.receive(wipe) and not "old transcript" in pane.transcript.get_parsed_text(),"Ctrl+L")
     await show_text("Get-Help 起落架")
     await pane._submit("Get-Help 起落架")
     await process_frame
     expect(pane.history[-1]=="Get-Help 起落架" and "起落架" in pane.transcript.get_parsed_text(),"Chinese input lost")
+    expect(pane.command.text=="Get-Help 起落架" and pane.command.has_focus(),"failed command was erased")
+    await show_text("未完成的草稿")
+    press(KEY_R,true)
+    expect(pane.finder.visible and pane.query.has_focus(),"history search did not get focus")
+    pane.query.text="起落"
+    pane.query.text_changed.emit(pane.query.text)
+    expect(pane.history_choice.text=="Get-Help 起落架","history match")
+    press(KEY_ESCAPE)
+    expect(pane.command.text=="未完成的草稿" and pane.command.has_focus(),"dismissed search changed prompt")
+    press(KEY_R,true)
+    pane.query.text="canopy"
+    pane.query.text_changed.emit(pane.query.text)
+    var prior:=pane.output_rows.size()
+    press(KEY_ENTER)
+    await process_frame
+    expect(pane.command.text=="Set-Canopy -Value 1" and prior==pane.output_rows.size(),"history Enter executed or lost result")
+    pane.command.undo()
+    expect(pane.command.text=="未完成的草稿","history choice discarded original draft")
+    pane.pending=pane.command.text
+    pane.confirm.show()
+    press(KEY_L,true)
+    expect(not pane.confirm.visible and pane.pending=="" and pane.last_result.is_empty(),"clear retained an actionable approval")
     for i in 200:pane._out("Get-Command   %03d"%i)
     for i in 4:await process_frame
     var bar:=pane.transcript.get_v_scroll_bar()
     expect(bar.max_value>bar.page and bar.value>=bar.max_value-bar.page-2.,"new lines not visible")
+    press(KEY_F,true)
+    pane.query.text="get-command   01"
+    pane.query.text_changed.emit(pane.query.text)
+    for i in 3:await process_frame
+    expect(pane.hit_rows.size()==10 and bar.value<bar.max_value*.5,"search failed to reveal first hit")
+    press(KEY_UP)
+    expect(pane.match_index==9,"reverse search wrap")
+    press(KEY_ENTER)
+    expect(pane.match_index==0,"forward search wrap")
+    await photo("search")
+    pane.query.text="no such output"
+    pane.query.text_changed.emit(pane.query.text)
+    expect(pane.hit_character==-1 and pane.next.disabled,"no-match highlight persisted")
+    press(KEY_ESCAPE)
+    expect(pane.visible and not pane.finder.visible and pane.command.text=="未完成的草稿","search Escape discarded draft")
     bar.value=183.
     var anchor:=bar.value
     pane._out("arrival")
@@ -186,5 +228,10 @@ func run()->void:
     expect(pane.command.suggestion.is_empty(),"unexpected preview")
     await show_text("")
     expect(pane.offered.is_empty(),"stale matches after clearing")
+    bar.value=0
+    for i in 650:pane._out("日志 %d"%i)
+    for i in 4:await process_frame
+    expect(pane.output_rows.size()<=pane.MAX_ROWS and not pane.follow_tail and bar.value<5.,"scrollback while detached")
+    expect("日志 649" in pane.transcript.get_parsed_text(),"last result disappeared")
     print("Console preview checks ",passed)
     quit(0 if passed else 1)
