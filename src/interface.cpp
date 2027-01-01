@@ -7,7 +7,7 @@
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
 #include <aircombat/weather_kinds.hpp>
-#include <aircombat/store_flight.hpp>
+#include <aircombat/store_body.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -323,7 +323,7 @@ json escape_results(const AircraftSlot& a) {
     return state;
 }
 double air_density(const FlightState& f){
-    return f.static_pressure_pa/(287.0529*std::max(150.,273.15+f.static_air_c));
+    return store_air_density(f);
 }
 // Inspection overlay only. Approximate air recovery heating on an unpowered
 // store, not an independent thermal solver or a measured surface temperature.
@@ -958,7 +958,17 @@ json store_exhibit(const json& request){
     const auto contact=store_contact(skin,from,to,direction*nose,direction*nose,0.,mode==0);
     const auto& first=contact.surface;
     const double kg=Avionics::weight_of(type);
-    const auto result=receive_store(*receiver,{},0.,skin,contact,type,0,direction,direction*speed,
+    FlightState environment;
+    if(request.contains("height")){
+        if(!request["height"].is_number())throw std::invalid_argument("Expected an exhibit height");
+        const double height=scalar(request["height"],0.,15000.);
+        Mission background;
+        background.weather=Weather::clear;
+        const auto air=air_at(background,{25.,119.,height},0.,0.);
+        environment.static_pressure_pa=air.pressure_pa;
+        environment.static_air_c=air.temperature_c;
+    }
+    const auto result=receive_store(*receiver,environment,0.,skin,contact,type,0,direction,direction*speed,
                                     kg*mass/(kg+mass),mode!=2);
     const bool miss=first.part<0 || (!contact.proximity && result.contact.samples.empty());
     const double fraction=miss?1.:first.fraction;
@@ -971,6 +981,27 @@ json store_exhibit(const json& request){
         {"kineticJ",rounded(result.kinetic_j,100.)},{"exitJ",rounded(result.contact.remaining_j,100.)},
         {"sourceJ",rounded(result.source_j,100.)},{"contactWorkJ",rounded(work,100.)},
         {"burstWorkJ",rounded(result.burst.work,100.)},{"workJ",rounded(work+result.burst.work,100.)}};
+    report["density"]=rounded(store_air_density(environment),1.e6);
+    report["caseJ"]=rounded(result.case_j,100.);
+    report["airJ"]=rounded(result.burst.air_work,100.);
+    report["escapedJ"]=rounded(result.burst.escaped,100.);
+    report["movingKg"]=rounded(result.burst.mass,1.e6);
+    report["remnantKg"]=rounded(kg-result.burst.mass,1.e6);
+    report["spreadMs"]=rounded(result.burst.last_s*1000.,1.e5);
+    report["transitMs"]=rounded(result.contact.last_s*1000.,1.e5);
+    report["separated"]=result.casing.broken();
+    if(result.casing.broken() && kg>result.burst.mass){
+        auto& pieces=report["casing"]=json::array();
+        const double remaining=kg-result.burst.mass;
+        const double centroid=-result.burst.mass*module_station(type)/remaining;
+        const auto split=cut_store(type,remaining,result.casing.split_z,centroid);
+        const double impulse=std::sqrt(2.*result.casing.separation_j*split[0].mass*split[1].mass/remaining);
+        for(int i:{0,1}){
+            const auto& s=split[i];
+            pieces.push_back({rounded(s.lo,1.e6),rounded(s.hi,1.e6),rounded(s.offset.z,1.e6),
+                              rounded(s.mass,1.e6),rounded((i?impulse:-impulse)/s.mass,1.e6)});
+        }
+    }
     if(mode==0)report["clearance"]=rounded(store_clearance(nose));
     if(!miss){
         report["surface"]=vector(first.surface);
@@ -983,7 +1014,12 @@ json store_exhibit(const json& request){
         auto& bins=report["directions"]=json::array();
         for(size_t i=0;i<blast.incident_j.size();++i)
             bins.push_back({rounded(blast.incident_j[i],100.),rounded(blast.absorbed_j[i],100.)});
+        auto& ledger=report["transfer"]=json::array();
+        for(size_t i=0;i<blast.air_j.size();++i)
+            ledger.push_back({rounded(blast.air_j[i],1.e5),rounded(blast.escaped_j[i],1.e5)});
         if(blast.first_axis.squared()>.5){
+            auto& reach_times=report["arcMs"]=json::array();
+            for(double t:blast.arc_s)reach_times.push_back(rounded(t*1000.,1.e5));
             report["arcStart"]=vector(blast.first_axis);
             auto& arc=report["arc"]=json::array();
             for(double radius:blast.arc)arc.push_back(rounded(radius));
@@ -992,7 +1028,7 @@ json store_exhibit(const json& request){
     auto& samples=report["samples"]=json::array();
     auto append=[&](const ContactSample& hit,bool direct){
         samples.push_back({hit.part,vector(hit.point),rounded(hit.work,1.e5),
-                           rounded(hit.opening,1.e8),direct,rounded(hit.travel_m,1.e6)});
+                           rounded(hit.opening,1.e8),direct,rounded(hit.travel_m,1.e6),rounded(hit.arrival_s*1000.,1.e5),hit.sector});
     };
     for(const auto& hit:result.contact.samples)append(hit,true);
     for(const auto& hit:result.burst.samples)append(hit,false);
@@ -1033,6 +1069,14 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         result["exitJ"]=rounded(e.remaining_j,100.);
     }
     if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
+    if(e.cloud_kg>0.){
+        result["caseJ"]=rounded(e.case_j,100.);
+        result["airJ"]=rounded(e.air_j,100.);
+        result["escapedJ"]=rounded(e.escaped_j,100.);
+        result["movingKg"]=rounded(e.cloud_kg,1.e6);
+        result["spreadMs"]=rounded(e.propagation_s*1000.,1.e5);
+        result["toSurface"]=vector(e.to_surface);
+    }
     if(e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){
         result["contactWorkJ"]=rounded(std::max(0.,e.deposited-e.burst_work_j),100.);
         result["burstWorkJ"]=rounded(e.burst_work_j,100.);

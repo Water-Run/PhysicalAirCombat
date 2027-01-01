@@ -979,6 +979,29 @@ class Contract(unittest.TestCase):
             self.assertLess(near["timeMs"],direct["timeMs"])
             self.assertAlmostEqual(near["gap"],near["clearance"],delta=.001)
             self.assertEqual(near["contactWorkJ"],0)
+            self.assertTrue(near["separated"])
+            self.assertNotIn("casing",inert)
+            self.assertFalse(inert["separated"])
+            self.assertEqual(inert["movingKg"],0.)
+            self.assertGreater(near["caseJ"],0.)
+            self.assertGreater(near["airJ"],0.)
+            self.assertGreater(near["escapedJ"],0.)
+            self.assertGreater(near["spreadMs"],0.)
+            self.assertAlmostEqual(near["airJ"]+near["escapedJ"]+near["burstWorkJ"],near["sourceJ"],delta=.03)
+            self.assertAlmostEqual(near["movingKg"]+near["remnantKg"],inert["remnantKg"],delta=.00001)
+            self.assertEqual(len(near["casing"]),2)
+            self.assertAlmostEqual(sum(s[3] for s in near["casing"]),near["remnantKg"],delta=.00001)
+            self.assertAlmostEqual(sum(s[3]*s[4] for s in near["casing"]),0.,delta=.001)
+            self.assertAlmostEqual(near["origin"][2],near["centre"][2]+near["casing"][0][1],delta=.0002)
+            self.assertTrue(all(0<=v[6]<=near["spreadMs"] and 0<=v[7]<32 for v in near["samples"]))
+            self.assertEqual(len(near["transfer"]),32)
+            for (allocated,spent),(air,escape) in zip(near["directions"],near["transfer"]):
+                self.assertAlmostEqual(allocated,spent+air+escape,delta=.02)
+            high=evaluate(code,0,height=12000.)
+            self.assertLess(high["density"],near["density"])
+            self.assertLess(high["airJ"],near["airJ"])
+            self.assertEqual(high["sourceJ"],near["sourceJ"])
+            self.assertEqual(high["origin"],near["origin"])
             self.assertGreater(near["burstWorkJ"],0)
             self.assertEqual("arc" in near,article["kind"]=="rod")
             self.assertEqual(len(near["directions"]),32)
@@ -996,7 +1019,7 @@ class Contract(unittest.TestCase):
         self.assertNotEqual(evaluate(14,0,x=2)["samples"],initial["samples"])
         self.assertEqual(evaluate(14,0,geometry=True),initial)
         for arg in (dict(type=8),dict(type=36),dict(type=28),dict(type=44),dict(mode=3),dict(mode=.3),
-                    dict(x=True),dict(y=13),dict(x=-13.)):
+                    dict(x=True),dict(y=13),dict(x=-13.),dict(height=True),dict(height=15001)):
             with self.assertRaises(Rejected):
                 self.sim.request("store_exhibit",**({"type":14}|arg))
         observed = self.sim.request("observe")
