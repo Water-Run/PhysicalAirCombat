@@ -3,6 +3,11 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "试件受击":["Specimen struck","Éprouvette touchée","Prüfkörper getroffen","試験体に接触","시편 피격","Контакт с образцом","Impacto en la muestra"],
+    "相对动能":["Relative energy","Énergie relative","Relativenergie","相対運動エネルギー","상대 운동 에너지","Отн. энергия","Energía relativa"],
+    "材料吸收":["Absorbed","Absorption","Aufgenommen","吸収","흡수","Поглощено","Absorbida"],
+    "未穿出":["Stopped","Arrêt","Gestoppt","停止","정지","Без выхода","Sin salida"],
+    "参考时刻位置":["Position at reference time","Position à l’instant de référence","Position zum Referenzzeitpunkt","基準時刻の位置","기준 시점의 위치","Положение в заданный момент","Posición en el instante de referencia"],
     "空气作用":["Air + gravity","Air et gravité","Luft und Schwere","空気と重力","공기·중력","С воздухом","Aire y gravedad"],
     "重力基线":["Gravity only","Gravité seule","Nur Schwerkraft","重力のみ","중력만","Без воздуха","Solo gravedad"],
     "空气对照":["Air comparison","Comparaison air","Luftvergleich","空気の比較","공기 비교","Сравнение","Comparar aire"],

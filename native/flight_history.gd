@@ -63,6 +63,7 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="direct" and event.actor==event.target:title=C.UI.text("试件受击")
     if event.key=="store_strike" and event.has("articleId"):
         var model:=preload("res://designations.gd").store_title(int(event.struckStore))
         var face:=C.UI.text("翼片") if int(event.get("fin",0))>0 else C.UI.text("壳体")
@@ -79,7 +80,7 @@ static func describe(event:Dictionary,slot:=-1)->String:
         return title
     if not event.has("workJ"):return title
     var received:bool=_receiver(event)==slot
-    var subject:="" if slot<0 else ("本机" if received else "对方")
+    var subject:="" if slot<0 or (event.key=="direct" and event.actor==event.target) else ("本机" if received else "对方")
     var joules:=float(event.workJ)
     if event.key=="proximity":title="近炸"
     if joules<=0.:return subject+title+" · 未记录做功"
@@ -116,6 +117,13 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         if record.has("pathM"):title+="    穿过材料 %.3f m"%float(record.pathM)
         if cut>0.:title+="    新增破口 "+area(cut)
         lines.append(title)
+    if event.has("entryJ") and event.has("kineticJ"):
+        var face:=C.UI.text("相对动能")+" "+energy(event.kineticJ)+"    "+C.UI.text("材料吸收")+" "+energy(event.contactWorkJ)
+        if event.get("exitJ",0.)>0.:face+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+        else:face+="    "+C.UI.text("未穿出")
+        lines.append(face)
+        if event.get("airLossJ",0.)>0.:
+            lines.append(C.UI.text("空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
     var summary:=VIEW.label(int(largest.part),model)
     if received.size()>1:summary+="等%d处"%received.size()
     return {"sections":summary,"cut":total,"model":model,"lines":lines,

@@ -1220,6 +1220,10 @@ func _overlay(target:Control)->void:
             var values:=loss+"     "+transfer
             var width:=maxf(100.,target.size.x-258.)
             target.draw_string(C.font(2),Vector2(16.,68.),values,HORIZONTAL_ALIGNMENT_LEFT,width,_fit_line(values,width),C.MUTED)
+            var legend:=tr("参考时刻位置")
+            target.draw_line(Vector2(17.,82.),Vector2(26.,91.),C.TEAL,1.6,true)
+            target.draw_line(Vector2(26.,82.),Vector2(17.,91.),C.TEAL,1.6,true)
+            target.draw_string(C.font(2),Vector2(34.,92.),legend,HORIZONTAL_ALIGNMENT_LEFT,width-16.,14,C.TEAL)
     var dir:=p.direction_to(next)
     var arrow:=minf(p.distance_to(next)-8.,124.)
     if (path.get("rehearsed",false) or air) and arrow>16.:
