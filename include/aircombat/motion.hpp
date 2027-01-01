@@ -163,7 +163,7 @@ struct SkinSpan {
 std::vector<SkinSpan> skin_spans(const std::vector<SkinCell>&,Vec start,Vec end);
 struct Passage {
     std::vector<ContactSample> samples;
-    double remaining_j=0.,last_m=0.;
+    double remaining_j=0.,last_m=0.,last_s=0.;
 };
 Passage cross_sections(Structure&,const std::vector<SkinCell>&,Vec start,Vec end,
                        double radius,double kinetic_j,double reduced_kg);

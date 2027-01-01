@@ -64,6 +64,14 @@ struct ContactSample {
     double work, opening; // J and newly lost sheet area (m²)
     double travel_m=0.; // Distinct material path in the collision grid.
     int store_band=-1;
+    double arrival_s=0.; // Propagation within one resolved material pass.
+    int sector=-1; // Projected angular receipt. Direct material contacts stay unbinned.
+};
+// A finite mass of virtual samples in the exercise. Its footprint is
+// taken from the displayed module. A zero inventory is the legacy
+// isolated pressure test which supplies work directly at the samples.
+struct BurstMedium {
+    double kg=0.,area_m2=0.,density=0.;
 };
 // Relative angular weighting of the finite game samples. A belt of
 // fragments does not create a connected rod ring.
@@ -74,7 +82,10 @@ struct BurstWork {
     unsigned contacts=0;
     std::array<double,32> arc{};
     // Side-view histogram for the reader. Derived from the game samples.
-    std::array<double,32> incident_j{},absorbed_j{};
+    std::array<double,32> incident_j{},absorbed_j{},air_j{},escaped_j{};
+    std::array<double,32> arc_s{};
+    double air_work=0.,escaped=0.,mass=0.,entrained=0.,last_s=0.;
+    Vec emitted_momentum{};
     Vec first_axis{};
     Vec impulse{},moment{};
 };
@@ -363,7 +374,7 @@ public:
     BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={},
                     Spread distribution=Spread::uniform);
     BurstWork burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis,double radius,
-                    double energy_j,double ring_fraction,Vec nearest,Spread distribution);
+                    double energy_j,double ring_fraction,Vec nearest,Spread distribution,BurstMedium medium={});
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     void spill_external(int index,Vec point,double opening,double mass,double mist);
     int leak_carrier(int tank,Vec exit_point) const;

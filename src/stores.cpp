@@ -250,6 +250,19 @@ void Station::dent_store(const Airframe& spec,int number,Vec point,double work,i
     damage.deform(store,section_material(spec,Pylon0+number),point-location,.8*work,band);
 }
 
+double StoreDamage::capacity(Weapon store,const SectionMaterial& shell,int band){
+    const auto half=Avionics::envelope(store);
+    const auto waist=Avionics::body_radius(store);
+    if(!(waist>0. && half.z>waist) || band<0 || band>2)return 0.;
+    const double dry=Avionics::weight_of(store)*(1.-motor_fit(store).fraction);
+    const double stock=std::max(0.,dry-burst_fit(store).inventory_kg);
+    // Fit the dry load along its length. Only a collar one body diameter
+    // wide resists the local tear. No real casing or failure table.
+    const double length=half.z*(store_stations[band+1]-store_stations[band]);
+    const double kg=stock*std::min(length,2.*waist)/(2.*half.z);
+    return kg*shell.specific_work();
+}
+
 void StoreDamage::deform(Weapon store,const SectionMaterial& shell,Vec r,double available,int band){
     if(broken() || !(available>0.) || !std::isfinite(available))return;
     const auto half=Avionics::envelope(store);
@@ -267,13 +280,7 @@ void StoreDamage::deform(Weapon store,const SectionMaterial& shell,Vec r,double 
         if(std::max(std::abs(r.x),std::abs(r.y))>extent+1.e-5)return;
     }
     if(band<0 || band>=int(strain.size()))return;
-    const double dry=Avionics::weight_of(store)*(1.-motor_fit(store).fraction);
-    const double stock=std::max(0.,dry-burst_fit(store).inventory_kg);
-    // Fit the dry load along its length. Only a collar one body diameter
-    // wide resists the local tear. No real casing or failure table.
-    const double length=half.z*(store_stations[band+1]-store_stations[band]);
-    const double kg=stock*std::min(length,2.*waist)/(2.*half.z);
-    const double needed=kg*shell.specific_work();
+    const double needed=capacity(store,shell,band);
     if(!(needed>0.))return;
     work_j+=available;
     double& local=strain[band];
@@ -952,7 +959,7 @@ void World::update_objects(){
             const double effective=1./(1./kg+rigid.inverse_mass(point,relative.normalized()));
             const bool inert=shot.inert_load() || (seek && first.fraction<armed);
             auto reaction=receive_store(target->structure,target->flight,target->systems.state().controls.gear,
-                *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert);
+                *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert,shot.damage);
             // A following projectile in the same step must see openings,
             // flex, missing stores and freshly disconnected material.
             if(!reaction.contact.samples.empty() || !reaction.burst.samples.empty())target_skin->clear();
@@ -1012,7 +1019,9 @@ void World::update_objects(){
                 if(!shot.test_body && (!path.samples.empty() || blast.work>0.)){
                     ++source.task.hits;source.task.score+=nearby?35:65;
                 }
-                record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,event_pos,fraction);
+                const auto origin=reaction.source_j>0.?
+                    frame.world(reaction.origin-(nearby?first.local:point)).added_to(event_pos):event_pos;
+                record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,origin,fraction);
                 if(shot.type==Weapon::gun && path.remaining_j>0.){
                     // Continue from first contact with the outgoing momentum.
                     // Do not teleport the round to the far side of a large
@@ -1060,7 +1069,7 @@ void World::update_objects(){
                     flash.back=flash.travel*path.last_m;
                     flash.far_sheet=facing(path.samples.back());
                     const double closing=(departure-flash.carrier).dot(flash.travel);
-                    if(closing>0.)flash.delay_s=path.last_m/closing;
+                    if(closing>0.)flash.delay_s=path.last_s;
                     else flash.far_j=0.;
                 }
                 flash.air_j=entry_drag;flash.wind_j=entry_wind;flash.distance_m=entry_path;
@@ -1068,6 +1077,28 @@ void World::update_objects(){
                 event.metal=std::make_shared<const RoundContact>(flash);
             }
             event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
+            if(reaction.source_j>0. && reaction.casing.broken()){
+                event.article_serial=shot.serial;event.case_j=reaction.case_j;
+                event.air_j=blast.air_work;event.escaped_j=blast.escaped;
+                event.cloud_kg=blast.mass;event.propagation_s=blast.last_s;
+                event.to_surface=frame.world(point-reaction.origin);
+                // The casing is still moving. Remove the mass assigned to
+                // the angular samples at the same datum before splitting.
+                auto remnant=store_motion(shot);
+                remnant.pos=center.added_to(prior);
+                remnant.velocity=departure;
+                if(shot.test_body){
+                    auto aligned=shot;
+                    aligned.free_axis=axis;
+                    remnant.basis=store_frame(aligned);
+                }
+                const auto& load=store_units[StoreDamage::load];
+                const double r=Avionics::body_radius(shot.type)*load.radius;
+                remnant.remove_mass(blast.mass,{0.,0.,module_station(shot.type)},
+                                    {r,r,envelope.z*(load.stop-load.start)});
+                split_store(*this,remnant,source.id,-1,shot.type,reaction.casing,fraction,(1.-fraction)*fixed_dt);
+                history.back().article_serial=shot.serial;
+            }
             separate(*target,fraction);
             if(!shot.test_body && !target->alive()){++source.task.defeats;source.task.score+=200;}
         }

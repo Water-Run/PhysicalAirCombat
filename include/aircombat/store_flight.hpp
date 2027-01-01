@@ -45,6 +45,9 @@ struct BurstFit {
     double energy_j()const;
 };
 BurstFit burst_fit(Weapon);
+inline double store_air_density(const FlightState& f){
+    return f.static_pressure_pa/(287.0529*std::max(150.,273.15+f.static_air_c));
+}
 inline double store_clearance(double nose){return nose+.32;}
 struct StoreContact {
     FlightSurface surface;
@@ -57,8 +60,10 @@ struct StoreReaction {
     BurstWork burst;
     double kinetic_j=0.,source_j=0.,reach=0.;
     Vec origin{};
+    StoreDamage casing{};
+    double case_j=0.;
 };
 StoreReaction receive_store(Structure&,const FlightState&,double gear,const std::vector<SkinCell>&,
                             const StoreContact&,Weapon,int gun,Vec direction,Vec relative,
-                            double reduced_kg,bool active);
+                            double reduced_kg,bool active,const StoreDamage& wear={});
 } // namespace aircombat

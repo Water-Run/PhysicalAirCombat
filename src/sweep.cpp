@@ -338,6 +338,10 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
         const double loss=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(next));
         const bool back=exit && next>0.;
         const double travel=patch.depth*(work/patch.capacity());
+        const double speed=std::sqrt(2.*result.remaining_j/reduced_kg);
+        const double slower=std::sqrt(2.*next/reduced_kg);
+        const double start_s=result.last_s+std::max(0.,span.start_m-result.last_m)/speed;
+        const double end_s=start_s+2.*travel/(speed+slower);
         if(!entry)patch.point+=dir*(back?travel:.5*travel);
         // A very short first/last layer cannot mobilise the full lateral
         // footprint of a deep column. Limit spread by actual travel.
@@ -348,18 +352,22 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
             // mid-depth; never charge another full column at the exit.
             const double middle=result.remaining_j-.5*work;
             const double first=std::sqrt(2.*reduced_kg)*(std::sqrt(result.remaining_j)-std::sqrt(middle));
-            const auto front=apply_column(body,span,patch,.5*work,dir*first,width);
+            auto front=apply_column(body,span,patch,.5*work,dir*first,width);
+            front.arrival_s=start_s;
             body.warm_edge(front);
             result.samples.push_back(front);
             patch.point+=dir*travel;
-            const auto far=apply_column(body,span,patch,.5*work,dir*(loss-first),width);
+            auto far=apply_column(body,span,patch,.5*work,dir*(loss-first),width);
+            far.arrival_s=end_s;
             body.warm_edge(far);
             result.samples.push_back(far);
         }else{
-            const auto hit=apply_column(body,span,patch,work,dir*loss,width,entry || back);
+            auto hit=apply_column(body,span,patch,work,dir*loss,width,entry || back);
+            hit.arrival_s=entry?start_s:back?end_s:.5*(start_s+end_s);
             if(entry || back)body.warm_edge(hit);
             result.samples.push_back(hit);
         }
+        result.last_s=end_s;
         result.last_m=std::max(result.last_m,span.start_m+travel);
         result.remaining_j=next;
         if(next<=0.)break;
@@ -368,12 +376,44 @@ Passage cross_sections(Structure& body,const std::vector<SkinCell>& skin,Vec sta
 }
 
 namespace {
+// A display-scale parcel sweeps up stationary air in the frame of the
+// burst. Mixing conserves its radial momentum. Energy surrendered to the
+// surrounding air is not available again at a later surface. Distances
+// inside solid material cannot entrain a second volume of air.
+struct Parcel {
+    double remaining,kg,air_per_m;
+    double distance=0.,age=0.,air_j=0.,air_kg=0.;
+    void gap(double end){
+        const double length=end-distance;
+        if(!(length>0.) || !(kg>0.) || !(remaining>0.))return;
+        const double add=length*air_per_m;
+        const double momentum=std::sqrt(2.*remaining*kg);
+        age+=length*(kg+.5*add)/momentum;
+        const double spent=remaining*(add/(kg+add));
+        kg+=add;air_kg+=add;
+        air_j+=spent;remaining-=spent;
+        distance=end;
+    }
+    double lose(double work,double depth){
+        const double after=std::max(0.,remaining-work);
+        double impulse=std::numeric_limits<double>::infinity();
+        if(kg>0.){
+            const double sum=std::sqrt(2.*remaining*kg)+std::sqrt(2.*after*kg);
+            impulse=2.*work*kg/sum;
+            age+=2.*depth*kg/sum;
+            distance+=depth;
+        }
+        remaining=after;
+        return impulse;
+    }
+};
+
 // A finite set of connected arc samples and a spherical pressure sample.
 // Each fraction of the simulated effect can do work at most once. Sectors
 // escaping through open air and pre-existing holes do not redistribute it.
 BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec origin,
                    Vec axis,double reach,double energy,double ring,int exclude,Vec nearest={},
-                   Spread distribution=Spread::uniform){
+                   Spread distribution=Spread::uniform,BurstMedium medium={}){
     BurstWork out;
     if(!(energy>0.) || !(reach>0.) || !origin.finite() || !axis.finite())return out;
     const auto forward=axis.squared()>1.e-12?axis.normalized():Vec{0,0,1};
@@ -392,34 +432,48 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         const int bin=(int(std::lround(theta*segments/(2.*std::numbers::pi)))+int(segments))%int(segments);
         out.incident_j[bin]+=allocation;
         bool touched=false;
-        double remaining=allocation;
+        const double share=allocation/energy;
+        Parcel parcel{allocation,share*medium.kg,share*medium.area_m2*medium.density};
+        out.mass+=parcel.kg;
+        out.emitted_momentum+=dir*std::sqrt(2.*allocation*parcel.kg);
         trace_spans<true>(skin,origin,origin+dir*reach,&groups,spans);
         for(const auto& span:spans){
             if(span.part==exclude)continue;
             const auto& part=structure.part(span.part);
-            // Each spherical sample subtends a fixed solid angle. Its
-            // footprint increases with distance. Open air consumes no work.
             const double footprint=sector<0?std::max(width,2.*span.start_m/std::sqrt(double(samples))):width;
             auto patch=column(structure,span,origin,dir,footprint);
             patch.pressure*=patch.stroke;
-            const double work=std::min(remaining,patch.capacity());
-            if(!(work>0.))continue;
-            const double area_mass=part.mass*std::min(1.,patch.area/std::max(.01,part.half.squared()));
-            // Only part of the dissipated work accelerates the receiver.
-            const auto impulse=dir*std::sqrt(2.*work*.08*area_mass);
+            const double capacity=patch.capacity();
+            if(!(capacity>0.))continue;
+            parcel.gap((patch.point-origin).dot(dir));
+            const double work=std::min(parcel.remaining,capacity);
+            if(!(work>0.))break;
+            const double when=parcel.age;
+            const double mass=part.mass*std::min(1.,patch.area/std::max(.01,part.half.squared()));
+            // Keep the structure's existing translation allowance and
+            // additionally cap it by the impulse lost by this parcel.
+            const double debit=parcel.lose(work,patch.depth*(work/capacity));
+            const auto impulse=dir*std::min(debit,std::sqrt(2.*work*.08*mass));
             auto hit=apply_column(structure,span,patch,work,impulse,footprint);
+            hit.arrival_s=when;hit.sector=bin;
             out.samples.push_back(hit);
             if(sector>=0 && !touched){
                 out.contacts|=1u<<sector;
                 out.arc[sector]=(hit.point-origin).length();
+                out.arc_s[sector]=when;
             }
             touched=true;
             out.work+=work;
             out.absorbed_j[bin]+=work;
             out.impulse+=impulse;out.moment+=hit.point.cross(impulse);
-            remaining-=work;
-            if(remaining<=0.)break;
+            if(parcel.remaining<=0.)break;
         }
+        parcel.gap(reach);
+        if(sector>=0 && !touched)out.arc_s[sector]=parcel.age;
+        out.air_work+=parcel.air_j;out.air_j[bin]+=parcel.air_j;
+        out.escaped+=parcel.remaining;out.escaped_j[bin]+=parcel.remaining;
+        out.entrained+=parcel.air_kg;
+        out.last_s=std::max(out.last_s,parcel.age);
     };
     for(unsigned j=0;j<segments;++j){
         const double angle=2.*std::numbers::pi*j/segments;
@@ -436,18 +490,22 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     std::array<Vec,samples> rays;
     std::array<double,samples> weights;
     double sum=0.;
-    for(int j=0;j<samples;++j){
-        const double u=1.-2.*j/(samples-1.);
+    // Exact opposing pairs in the moving frame. The first ray samples
+    // the closest material and the opposite member balances its momentum.
+    static_assert(samples%2==0);
+    for(int j=0;j<samples/2;++j){
+        const double u=1.-2.*j/samples;
         const double angle=std::numbers::pi*(3.-std::sqrt(5.))*j;
         const Vec radial=tangent*std::cos(angle)+bitangent*std::sin(angle);
-        rays[j]=pole*u+radial*std::sqrt(1.-u*u);
-        const double d=rays[j].dot(forward);
+        const Vec ray=pole*u+radial*std::sqrt(1.-u*u);
+        const double d=ray.dot(forward);
         const double transverse=saturate(1.-d*d);
         double weight=1.;
         if(distribution==Spread::annular)weight=.5+transverse;
         if(distribution==Spread::focused)weight=.25+transverse*transverse;
-        weights[j]=weight;
-        sum+=weight;
+        rays[2*j]=ray;rays[2*j+1]=-ray;
+        weights[2*j]=weights[2*j+1]=weight;
+        sum+=2.*weight;
     }
     for(int j=0;j<samples;++j)
         trace(rays[j],energy*(1.-ring)*weights[j]/sum,.156,-1);
@@ -461,8 +519,8 @@ BurstWork Structure::burst(Vec origin,Vec axis,double radius,double energy_j,dou
     return burst(collision_skin(*this,{},0.),origin,axis,radius,energy_j,ring_fraction,nearest,distribution);
 }
 BurstWork Structure::burst(const std::vector<SkinCell>& skin,Vec origin,Vec axis,double radius,
-                           double energy_j,double ring_fraction,Vec nearest,Spread distribution){
-    auto result=transfer(*this,skin,origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest,distribution);
+                           double energy_j,double ring_fraction,Vec nearest,Spread distribution,BurstMedium medium){
+    auto result=transfer(*this,skin,origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest,distribution,medium);
     for(const auto& sample:result.samples)warm_edge(sample);
     return result;
 }

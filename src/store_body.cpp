@@ -97,12 +97,24 @@ void integrate_store_spin(Effector& o,double dt){
     o.up=body.basis.up;o.free_axis=-body.basis.back;o.spin=body.omega;
 }
 
-std::array<StoreSlice,2> cut_store(Weapon model,double mass,double cut){
+double module_station(Weapon model){
+    const auto& unit=store_units[StoreDamage::load];
+    return Avionics::envelope(model).z*(unit.start+unit.stop)-Avionics::nose(model);
+}
+
+BurstMedium burst_medium(Weapon model,double density){
+    const auto& unit=store_units[StoreDamage::load];
+    const double r=unit.radius*Avionics::body_radius(model);
+    const double length=(unit.stop-unit.start)*2.*Avionics::envelope(model).z;
+    return {burst_fit(model).inventory_kg,2.*pi*r*(length+r),std::max(0.,density)};
+}
+
+std::array<StoreSlice,2> cut_store(Weapon model,double mass,double cut,double centroid_z){
     const Vec h=Avionics::envelope(model);
     const auto mid=Avionics::axial_offset(model);
     // The flight datum carries the original point load. Choose the mass
     // split so that the first moment is unchanged even on offset lofts.
-    const double front=mass*(mid+h.z+cut)/(2.*h.z);
+    const double front=mass*(mid+h.z+cut-2.*centroid_z)/(2.*h.z);
     std::array<StoreSlice,2> halves{};
     for(int k:{0,1}){
         const double lo=k?cut:mid-h.z,hi=k?mid+h.z:cut;
@@ -113,7 +125,7 @@ std::array<StoreSlice,2> cut_store(Weapon model,double mass,double cut){
 
 void split_store(World& w,const Motion& body,int owner,int rail,Weapon type,const StoreDamage& damage,
                  double fraction,double remaining_s){
-    const auto halves=cut_store(type,body.mass,damage.split_z);
+    const auto halves=cut_store(type,body.mass,damage.split_z,body.mass_center.z);
     MassSum joined;
     for(const auto& h:halves)joined.add(h.mass,h.offset,h.half);
     const auto j=joined.tensor();
@@ -128,7 +140,7 @@ void split_store(World& w,const Motion& body,int owner,int rail,Weapon type,cons
         const auto& h=halves[k];
         const auto site=body.basis.world(h.offset).added_to(body.pos);
         const auto kick=Vec{0.,0.,(k?impulse:-impulse)/h.mass};
-        const auto departure=body.velocity+body.basis.world(spin.cross(h.offset)+kick);
+        const auto departure=body.velocity+body.basis.world(spin.cross(h.offset-body.mass_center)+kick);
         Motion slice{site,body.basis,departure,spin,Motion::box_tensor(h.mass,h.half),h.mass};
         if(remaining_s>0.){
             slice.velocity.y-=.5*remaining_s*gravity;

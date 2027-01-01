@@ -42,7 +42,9 @@ struct StoreSlice {
     Vec offset{},half{};
     double mass=0.,lo=0.,hi=0.;
 };
-std::array<StoreSlice,2> cut_store(Weapon,double mass,double cut);
+std::array<StoreSlice,2> cut_store(Weapon,double mass,double cut,double centroid_z=0.);
+double module_station(Weapon);
+BurstMedium burst_medium(Weapon,double density);
 void split_store(World&,const Motion&,int owner,int rail,Weapon,const StoreDamage&,
                  double fraction,double remaining_s=0.);
 } // namespace aircombat

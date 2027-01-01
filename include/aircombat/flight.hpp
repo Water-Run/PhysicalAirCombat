@@ -280,6 +280,8 @@ struct FlightEvent {
     Weapon struck=Weapon::none;
     std::shared_ptr<const RoundContact> metal{};
     double burst_work_j=0.;
+    double case_j=0.,cloud_kg=0.,air_j=0.,escaped_j=0.,propagation_s=0.;
+    Vec to_surface{};
     double kinetic_j=0.,remaining_j=0.;
     void account(int receiver_part,double joules,double opening,double direct_m=0.);
 };
@@ -293,6 +295,7 @@ struct StoreDamage {
     double fin_j=0.,work_j=0.;
     bool broken()const{return strain[0]>=1. || strain[1]>=1. || strain[2]>=1.;}
     bool disconnected()const{return loss[receiver]>=1. || loss[controller]>=1. || loss[battery]>=1.;}
+    static double capacity(Weapon,const SectionMaterial&,int band);
     void deform(Weapon,const SectionMaterial&,Vec point,double work,int band);
 };
 

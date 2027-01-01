@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/store_flight.hpp>
+#include <aircombat/store_body.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -465,7 +465,7 @@ StoreContact store_contact(const std::vector<SkinCell>& skin,Vec from,Vec to,Vec
 
 StoreReaction receive_store(Structure& body,const FlightState& state,double gear,
                             const std::vector<SkinCell>& skin,const StoreContact& encounter,
-                            Weapon model,int gun,Vec direction,Vec relative,double reduced_kg,bool active){
+                            Weapon model,int gun,Vec direction,Vec relative,double reduced_kg,bool active,const StoreDamage& wear){
     StoreReaction result;
     if(encounter.surface.part<0)return result;
     const Vec point=encounter.surface.surface;
@@ -482,9 +482,23 @@ StoreReaction receive_store(Structure& body,const FlightState& state,double gear
     }
     if(!active)return result;
     const auto effect=burst_fit(model);
-    result.source_j=effect.energy_j();
-    if(!(result.source_j>0.))return result;
-    result.origin=encounter.proximity?encounter.surface.local:point-direction*.01;
+    const double inventory=effect.energy_j();
+    if(!(inventory>0.))return result;
+    // Contact is measured at the outside surface. The local work source
+    // is the centre of the illustrated load, in both display and flight.
+    const double position=module_station(model);
+    const auto datum=encounter.proximity?encounter.surface.local:point-direction*Avionics::nose(model);
+    result.origin=datum-direction*position;
+    result.casing=wear;
+    const auto metal=section_material(body.spec(),Pylon0);
+    const double u=(position-Avionics::axial_offset(model))/outline.z;
+    const int collar=u<store_stations[1]?0:u<store_stations[2]?1:2;
+    const double stock=StoreDamage::capacity(model,metal,collar);
+    const double elastic=.5*stock*metal.yield/(metal.young*metal.work_strain());
+    result.case_j=std::min(inventory,stock*(1.-wear.strain[collar])+elastic);
+    result.casing.deform(model,metal,{0.,0.,position},result.case_j,collar);
+    result.source_j=inventory-result.case_j;
+    if(!result.casing.broken() || !(result.source_j>0.))return result;
     // Trace up to the bounds of the actual receiver. This is a geometric
     // cut-off for the samples, not a type-specific damage radius.
     const auto refresh=result.contact.samples.empty()?std::vector<SkinCell>{}:collision_skin(body,state,gear);
@@ -492,7 +506,8 @@ StoreReaction receive_store(Structure& body,const FlightState& state,double gear
     for(const auto& cell:current)
         result.reach=std::max(result.reach,(cell.bounds.center-result.origin).length()+cell.bounds.half.length());
     result.burst=body.burst(current,result.origin,direction,result.reach,result.source_j,
-                            effect.ring,point-result.origin,effect.distribution);
+                            effect.ring,point-result.origin,effect.distribution,
+                            burst_medium(model,store_air_density(state)));
     return result;
 }
 } // namespace aircombat

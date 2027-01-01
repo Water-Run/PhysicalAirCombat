@@ -230,6 +230,98 @@ void isolated_functions(const std::string& root,Terrain& terrain){
     }
     std::cout<<"Five contact-driven interruptions and intact adjacent systems passed\n";
 }
+void discharge(const std::string& root,Terrain& terrain){
+    const auto& spec=airframe("F-20");
+    const auto& section=store_units[StoreDamage::load];
+    const Vec heading{0.,0.,-1.};
+    int count=0;
+    for(int code=2;code<int(Weapon::count);++code){
+        const auto model=Weapon(code);
+        const auto* unit=payload(model);
+        if(!unit || unit->kind==PayloadKind::unknown)continue;
+        const auto h=Avionics::envelope(model);
+        const auto kg=Avionics::weight_of(model);
+        const auto nose=Avionics::nose(model);
+        const auto item=burst_fit(model);
+        auto solve=[&](bool proximity,bool live,double pressure,StoreDamage prior={}){
+            auto shell=std::make_unique<Structure>(spec);
+            const auto skin=collision_skin(*shell,{},0.);
+            const auto contact=store_contact(skin,-heading*spec.length_m,heading*spec.length_m,
+                                             heading*nose,heading*nose,0.,proximity);
+            check(contact.surface.part>=0 && contact.proximity==proximity,"charge support");
+            FlightState state;
+            state.static_pressure_pa=pressure;
+            const auto result=receive_store(*shell,state,0.,skin,contact,model,0,heading,heading*130.,kg,live,prior);
+            const auto& wave=result.burst;
+            if(!live){
+                check(!result.casing.broken() && !wave.mass && !result.source_j && !wave.work && !result.case_j,
+                      "inert contact released contents");
+                return result;
+            }
+            const auto datum=proximity?contact.surface.local:contact.surface.surface-heading*nose;
+            near((result.origin-datum).z,h.z*(section.start+section.stop)-nose,1.e-10,"wrong source datum");
+            near(wave.mass,item.inventory_kg,1.e-9,"sample mass budget");
+            near(wave.emitted_momentum.length(),0.,1.e-8,"unbalanced ejection");
+            near(result.case_j+result.source_j,item.energy_j(),1.e-5,"containment cost");
+            check(result.casing.broken() && result.casing.separation_j<=result.case_j,"unfunded shell release");
+            near(wave.air_work+wave.work+wave.escaped,result.source_j,.0001,"source or transport budget");
+            check(wave.last_s>0. && std::isfinite(wave.last_s),"cloud duration");
+            check(wave.air_work>=0. && wave.escaped>=0.,"negative transport");
+            if(!pressure)check(wave.air_work==0. && !wave.entrained,"gas in vacuum");
+            else check(wave.air_work>0. && wave.entrained>0.,"air had no effect");
+            for(size_t k=0;k<wave.incident_j.size();++k){
+                near(wave.absorbed_j[k]+wave.air_j[k]+wave.escaped_j[k],wave.incident_j[k],.00001,
+                     "angular ledger");
+            }
+            for(const auto& hit:wave.samples)
+                check(hit.arrival_s>=0. && hit.arrival_s<=wave.last_s,"material contact outside propagation");
+            const double offset=module_station(model);
+            const auto pieces=cut_store(model,kg-wave.mass,result.casing.split_z,-wave.mass*offset/(kg-wave.mass));
+            near(pieces[0].mass+pieces[1].mass+wave.mass,kg,1.e-8,"spent assembly returned to casing");
+            near(pieces[0].mass*pieces[0].offset.z+pieces[1].mass*pieces[1].offset.z+wave.mass*offset,
+                 0.,1.e-8,"release changed the first moment");
+            for(auto& piece:pieces)check(piece.mass>0. && piece.hi>piece.lo,"invalid casing ownership");
+            return result;
+        };
+        const auto cold=solve(false,false,101325.);
+        const auto direct=solve(false,true,101325.);
+        near(direct.kinetic_j,cold.kinetic_j,.0001,"contact work depends on release");
+        near(direct.contact.remaining_j,cold.contact.remaining_j,.0001,"crossing charged twice");
+        const auto vacuum=solve(true,true,0.);
+        const auto normal=solve(true,true,101325.);
+        check(normal.burst.last_s>=vacuum.burst.last_s,"no delay in air");
+        StoreDamage worn;
+        worn.strain[1]=.5;
+        const auto used=solve(true,true,101325.,worn);
+        check(used.case_j<normal.case_j && used.source_j>normal.source_j,"shell repaired just before opening");
+        ++count;
+    }
+    std::cout<<count<<" active exhibits: vacuum, air, opposed samples, first moments and worn shells passed\n";
+    for(auto model:{Weapon::aim9m,Weapon::r27t,Weapon::aim120c5}){
+        Mission m;
+        m.aircraft="F-20";m.loadout=3;m.physics_hz=120;m.scenario=Scenario::free;
+        m.weather=Weather::clear;m.assist=false;
+        auto& t=m.test;
+        t.kind=payload(model)->kind==PayloadKind::rod?TestConditions::Kind::ring:TestConditions::Kind::pressure;
+        t.model=model;t.height=2400.;t.sink=0.;t.distance=25.;t.azimuth=-90.;
+        World w(root+"/data/fdm",terrain,m);
+        const auto start=w.objects.at(0);
+        for(int i=0;i<40 && !w.objects.empty();++i)w.step();
+        const auto fired=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){return e.cloud_kg>0.;});
+        check(fired!=w.history.end() && fired->article_serial==start.serial,"missing airborne receipt");
+        double mass=fired->cloud_kg;
+        int pieces=0;
+        for(const auto& d:w.debris)if(d.store==model){
+            check(d.store_hi>d.store_lo && d.mass>0.,"invalid free casing");
+            mass+=d.mass;
+            ++pieces;
+        }
+        check(pieces==2 && w.objects.empty(),"case and original own the same object");
+        near(mass,start.mass_kg(),1.e-7,"world mass ledger");
+        near(fired->burst_work_j+fired->escaped_j+fired->air_j,fired->source_energy,.0001,"world energy ledger");
+    }
+}
+
 void split_in_flight(const std::string& root,Terrain& terrain){
     Mission m;m.aircraft="F-15C";m.scenario=Scenario::free;m.physics_hz=120;m.weather=Weather::clear;
     for(bool meet:{false,true}){
@@ -278,6 +370,7 @@ int main(int argc,char** argv){
         World w(root+"/data/fdm",terrain,m);
         passages(section_material(w.at(0).spec,Pylon0));
         time_of_contact(root,terrain);
+        discharge(root,terrain);
         split_in_flight(root,terrain);
         screens(root,terrain);
         isolated_functions(root,terrain);
