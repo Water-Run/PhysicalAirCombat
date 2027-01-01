@@ -67,6 +67,7 @@ uniform vec3 room_use=vec3(1.);
 uniform float rim=80.;
 uniform vec3 haze=vec3(.51,.63,.73);
 #include "res://shaders/air.gdshaderinc"
+#define WOOD_FLOOR
 #include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction=.000026;
 uniform float cloud_floor=2900.;
@@ -411,9 +412,13 @@ void fragment(){
     // not. Fitted to renders of four stands at 9, 13 and 16:30 local time.
     float low_sun=1./clamp(sunlight.y,.22,1.);
     canopy*=(.5+.3*low_sun)*(1.-.078*low_sun);
-    // Beyond the range of cast shadows the floor would lie in full sun.
-    litter*=1.-.66*(1.-clearing)*clamp((d-wood_shade.x)/(wood_shade.y-wood_shade.x),0.,1.);
+    // Beyond the range of cast shadows the floor would lie in full sun. Like a crown it
+    // goes over from the shadow map to the mean of it, or it would have that shade twice
+    // and show the edges of shadows that shrink with range.
+    float in_shade=(1.-clearing)*clamp((d-wood_shade.x)/(wood_shade.y-wood_shade.x),0.,1.);
+    litter*=1.-.66*in_shade;
     float trees=smoothstep(.21,.79,wooded);
+    wood_floor=trees*in_shade;
     float crowned=0.;
     vec3 leaf=vec3(0.);
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
@@ -734,7 +739,7 @@ void fragment(){
                           mix(.37,1.,max(occupied_land,lane));
         vec3 lamp=mix(amber,cool,.31*range_blend*main_routes.g);
         light+=lamp*max(city_light,major_light);
-        light+=vec3(.005,.007,.012)*(.39+.61*albedo.g);
+        light+=night_glow(albedo);
         EMISSION+=night*transmission*mix(light*land,vec3(.0018,.0043,.008),sea*.83);
     }
     SURFACE_LIGHT;

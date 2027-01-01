@@ -48,6 +48,13 @@ float crown_gone(float share,float range_m,vec2 rising,vec2 sinking,float floor_
     return 1.-left*left*left;
 }
 
+// Normal of a crown around its trunk, from broad below to a point, for the height on
+// it from zero to one. The first mesh has the same at its rings.
+vec3 crown_face(vec2 aside,float height){
+    vec4 rings=clamp((vec4(height)-vec4(.26,.41,.618,.902))/vec4(.15,.208,.284,.098),0.,1.);
+    return normalize(vec3(0.,-1.101+.64*(rings.x+rings.y+rings.z+rings.w),0.)+vec3(aside.x,0.,aside.y)/max(1e-3,length(aside)));
+}
+
 float grove_share(vec4 land,float parks,float garden,vec3 photo,vec2 cell){
     float grass=smoothstep(.18,.33,parks)*(1.-smoothstep(.49,.62,parks));
     float lush=smoothstep(.018,.083,photo.g-photo.r);
@@ -90,6 +97,11 @@ float slope_light(vec3 slope,vec3 sun,float dark){
 float crown_lit(float facing){
     return 1.-.97*exp(-3.3*max(0.,facing));
 }
+
+// What a clear night leaves visible where no lamp is near. It falls on leaves as it
+// does on grass, or a wood would stand out black from its clearings and grow darker
+// on the way down, where the meshes take over from the painted ground.
+vec3 night_glow(vec3 surface){return vec3(.005,.007,.012)*(.39+.61*surface.g);}
 
 // Light of the sky mirrored by the skin of the leaves. It has the colour of the
 // sky and not that of the leaf. The engine gives it to a mesh by its normals and

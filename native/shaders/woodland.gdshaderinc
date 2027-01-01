@@ -35,7 +35,11 @@ uniform float spacing;
 uniform int cells;
 // Every range is in metres from the observer. "arrive" and "depart" hold
 // the centre and half-width of the exchange with the next finer and the
-// next coarser mesh.
+// next coarser mesh. Both meshes of a tree are drawn while it changes. Each tree
+// takes only the part "own" of either exchange, somewhere in it. As many change at
+// any range as if all took the whole of it, and far fewer are drawn twice. A mesh
+// with side limbs has to draw them in until it goes, and needs the whole way for that.
+uniform vec2 own=vec2(1.);
 uniform vec2 arrive=vec2(-1.,1.);
 uniform vec2 depart=vec2(1e6,1.);
 // Contraction at either end of the range. It must hide one mesh inside the
@@ -44,9 +48,10 @@ uniform vec2 tuck=vec2(.07);
 uniform float rough=1.;
 uniform vec2 sink=vec2(2600.,3900.);
 uniform vec2 shade=vec2(60.,380.);
-// Casters contract over this range. By then no crown shows their shadows, so
-// that no outline is seen to move.
-uniform vec2 cast=vec2(380.,770.);
+// Casters contract over this range. By then no crown and no floor of a wood shows
+// their shadows. Roads and clearings do, and the longer the way, the slower the
+// outlines move there.
+uniform vec2 cast=vec2(380.,1000.);
 uniform vec2 openings=vec2(20.,272.);
 // Over this range a crown goes over from its own light to that of its stand.
 // By the logarithm of the range, so that a dive meets the same change at every
@@ -55,18 +60,20 @@ uniform vec2 merge=vec2(1e6,2e6);
 uniform float cloud_cover=.45;
 uniform float surface_wetness=0.;
 instance uniform vec2 block=vec2(0.);
-varying vec3 leaf_color;
+// Some ten million corners of crowns pass through here in a frame, and every
+// number they hand on is stored for each of them. So they hand on next to nothing:
+// the cell of the tree, its share of wood and the place on the crown. What belongs
+// to the tree and to the hill under it, every pixel works out again. UV.x is one on
+// the trunk, and below a half on the leaves, where it holds their own shade.
+varying flat uint tree;
+const float LEAN=.031; // of every crown, over its height
 varying vec3 foliage_coord;
-varying float overcast;
-varying float ground_level;
+// From fragment() to light().
 varying float unshaded;
-varying vec3 hillside;
-#ifdef CLOSED_CROWNS
-varying flat vec3 stand_normal;
-varying flat vec4 stand; // part of it, tone of the leaves, light of the sky and of the sun
+varying float stand_open;
 varying vec3 crown_normal;
 varying vec2 crown_share;
-#endif
+varying float stand_gained;
 
 #include "res://shaders/canopy.gdshaderinc"
 
@@ -76,6 +83,15 @@ vec3 variation(vec2 cell){
     t+=dot(t,t.zxy+27.12);
     return fract((t.xxy+t.yzx)*t.zyx);
 }
+
+// Habit of a tree, from broad to slender.
+float slender_form(vec3 rng,float wooded){return smoothstep(.67,.95,rng.x)*smoothstep(.14,.7,wooded);}
+// Neighbours change a little apart. The spread stays small against the length of
+// each band, so no tree changes faster than its range.
+float range_spread(vec3 rng){return .95+.1*fract(rng.x*3.62+rng.y*.91);}
+
+// Place of a tree within an exchange, from -1 to 1.
+float exchange_turn(vec3 rng){return 2.*fract(rng.x*7.13+rng.y*4.37)-1.;}
 
 float inside_map(vec2 p){
     return 1.-step(.49999,max(abs(p.x-.5),abs(p.y-.5)));
@@ -96,15 +112,16 @@ void vertex(){
     // The node position only serves culling. Leaving the mesh in its own
     // space keeps the crown shape identical when a block is moved.
     vec3 base=MODEL_MATRIX[3].xyz;
-    // Neighbours change a little apart. The spread stays small against
-    // the length of each band, so no tree changes faster than its range.
-    float phase=fract(rng.x*3.62+rng.y*.91);
-    float dist=length(origin-MAIN_CAM_INV_VIEW_MATRIX[3].xyz)*(.95+.1*phase);
+    float dist=length(origin-MAIN_CAM_INV_VIEW_MATRIX[3].xyz)*range_spread(rng);
     // The incoming mesh first grows inside the crown that is still drawn.
     // Only then does the old one contract into it. Neither is ever thin.
-    float incoming=(dist-arrive.x)/arrive.y;
-    float outgoing=(dist-depart.x)/depart.y;
-    float fit=1.-tuck.x*clamp(-incoming,0.,1.)-tuck.y*clamp(outgoing,0.,1.);
+    // Shadows come from copies that are never drawn, the first mesh near by and the
+    // second farther out. Where one follows the other both are the same crown, so
+    // nothing moves.
+    vec2 turn=(1.-own)*exchange_turn(rng);
+    float incoming=IN_SHADOW_PASS?(dist-arrive.x<arrive.y?-2.:0.):(dist-arrive.x-arrive.y*turn.x)/(own.x*arrive.y);
+    float outgoing=IN_SHADOW_PASS?(dist-depart.x)/depart.y:(dist-depart.x-depart.y*turn.y)/(own.y*depart.y);
+    float fit=IN_SHADOW_PASS?1.:1.-tuck.x*clamp(-incoming,0.,1.)-tuck.y*clamp(outgoing,0.,1.);
     // At an even rate, which moves the fewest outlines in any one frame.
     float sunk=clamp((dist-sink.x)/(sink.y-sink.x),0.,1.);
     // Casters contract with range too. Otherwise the shadows of a whole
@@ -144,7 +161,7 @@ void vertex(){
         float height=(6.4+9.9*j.y)*crown_height(wooded);
         // Crowns meet in a closed stand and stay round in open ground.
         float radius=(6.4+9.9*j.y)*crown_girth(wooded)*(.83+.43*j.z)*1.4478;
-        float slender=smoothstep(.67,.95,rng.x)*smoothstep(.14,.7,wooded);
+        float slender=slender_form(rng,wooded);
         radius*=1.-.28*slender;
         float a=6.2831853*j.x;
         mat2 spin=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
@@ -158,9 +175,10 @@ void vertex(){
         v.y+=slender*crown*max(0.,v.y-.5)*.48;
         // The next mesh has no side limbs. Draw them into the main crown
         // before this one is dropped, or they would go all at once.
-        v.xz*=1.-.22*UV2.x*pow(clamp((dist-60.)/(depart.x+depart.y-60.),0.,1.),1.3);
+        v.xz*=1.-.22*UV2.x*pow(clamp((dist-60.)/(depart.x+depart.y*(turn.y+own.y)-60.),0.,1.),1.3);
         v.xz=spin*v.xz;
         NORMAL.xz=spin*NORMAL.xz;
+        foliage_coord=v+vec3(j.x,0.,j.y);
         float strength=clamp(length(breeze)*.064,0.,1.);
         v.xz+=breeze*.0024*max(0.,v.y)*max(0.,v.y)*(.81+.46*sin(sim_clock*(1.18+strength)+a));
         radius*=fit;
@@ -174,42 +192,32 @@ void vertex(){
             height*=1.-mix(1.,.22,risen)*sunk;
         }
         VERTEX=origin-base+v*vec3(radius,height*fit,radius);
-        vec3 green=mix(vec3(.017,.041,.015),vec3(.073,.143,.039),clamp(.64*rng.x+.41*j.z,0.,1.));
-        green=mix(green,vec3(.013,.054,.039),.66*slender);
-        green*=.86+.26*lobe.z;
-        leaf_color=mix(green,vec3(.095,.055,.024),UV.x);
-        foliage_coord=v+vec3(j.x,0.,j.y);
-        RECEIVE(xz,surface)
-        // Wet as in ground.gdshader.
-        overcast=mix(1.,.752,.79*surface_wetness);
-        // The slope of the terrain mesh under this tree.
-        hillside=hillside_at(detailed,coords,scales);
-        overcast*=slope_light(hillside,sunlight,night);
-#ifdef CLOSED_CROWNS
-        stand.x=clamp(log(dist/merge.x)/log(merge.y/merge.x),0.,1.);
-        if(stand.x>0.){
-            vec3 to_eye=normalize(INV_VIEW_MATRIX[3].xyz-origin);
-            float sky_gain=stand_sky(to_eye,hillside);
-            float gain=stand_gain(sunlight,to_eye,hillside,0.)/sky_gain;
-            stand.yzw=vec3(1.08*stand_tone(to_eye,hillside),sky_gain,gain);
-            stand_normal=stand_face(sunlight,to_eye,hillside,gain);
-        }
-#endif
-        ground_level=surface;
+        UV.x=UV.x>.5?1.:.45*lobe.z;
+        tree=uint(known.x)|uint(known.y)<<9u|uint(round(255.*clamp(wooded,0.,1.)))<<18u;
     }else{
         // Collapse a rejected instance before rasterization.
         VERTEX=origin-base;
-        leaf_color=vec3(0.);
         foliage_coord=vec3(0.);
-        overcast=1.;
-        sun_here=vec3(1.);
-        sky_entry=vec4(0.,0.,1.,0.);
-        ground_level=0.;
-        hillside=vec3(0.,1.,0.);
+        tree=0u;
     }
 }
 
 void fragment(){
+    float trunk=step(.5,UV.x);
+    vec3 rng=variation(vec2(float(tree&511u),float(tree>>9u&511u)));
+    vec3 j=variation(vec2(float(tree&511u),float(tree>>9u&511u))+vec2(.649,87.02));
+    vec3 green=mix(vec3(.017,.041,.015),vec3(.073,.143,.039),clamp(.64*rng.x+.41*j.z,0.,1.));
+    green=mix(green,vec3(.013,.054,.039),.66*slender_form(rng,float(tree>>18u)/255.));
+    vec3 leaf_color=mix(green*(.86+.26/.45*UV.x),vec3(.095,.055,.024),trunk);
+    // The slope of the terrain under this pixel. The longitude closes up to the north.
+    vec3 here=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+    vec2 delta=vec2(here.x/scales.x,-here.z/scales.y);
+    delta.x/=1.-latitude_factor*delta.y;
+    vec3 hillside=hillside_at(detailed,delta+patch,scales);
+    float ground_level=here.y+origin_height+dot(here.xz,here.xz)/12742000.;
+    RECEIVE(here.xz,ground_level)
+    // Wet as in ground.gdshader.
+    float overcast=mix(1.,.752,.79*surface_wetness)*slope_light(hillside,sunlight,night);
     vec2 uv=foliage_coord.xz+foliage_coord.y*vec2(.49,.16);
     vec4 leaves=texture(grain,uv*.64);
     float d=length(VERTEX);
@@ -231,35 +239,49 @@ void fragment(){
     float silhouette=clamp(1.-abs(dot(normalize(NORMAL),VIEW)),0.,1.);
     float edge=pow(silhouette,1.65);
     float gap=(.14+.095*detail+edge*(.17+.16*detail))*pow(1.-clamp((d-openings.x)/(openings.y-openings.x),0.,1.),1.5);
-    if(UV.x<.5 && fronds<gap)discard;
+    if(trunk<.5 && fronds<gap)discard;
 #endif
     float local=.38+1.02*smoothstep(.23,.74,fronds);
     local*=1.+(leaves.g-.5)*.63*detail;
     // Leaves deep in the stand see less of the sky. By the height of the pixel
     // itself, or meshes with few rings would come out darker than the others.
-    vec3 leaf=leaf_color*(.48+smoothstep(.11,.95,UV.y)*.71);
+    float aloft=.48+smoothstep(.11,.95,UV.y)*.71;
+    vec3 leaf=leaf_color*aloft;
     unshaded=clamp((d-shade.x)/(shade.y-shade.x),0.,1.);
-    NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-UV.x));
+#ifdef CLOSED_CROWNS
+    if(trunk<.5){
+        // From the middle of the crown at this height. It leans, as in woodland.gd.
+        vec2 middle=LEAN*UV.y*vec2(cos(6.2831853*j.x),sin(6.2831853*j.x));
+        NORMAL=mat3(VIEW_MATRIX)*crown_face(foliage_coord.xz-j.xy-middle,UV.y);
+    }
+#endif
+    NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-trunk));
     vec3 tint=leaf*local;
+    stand_open=crown_lit(dot(hillside,sunlight));
 #ifdef CLOSED_CROWNS
     // light() adds the two in these parts. To mix the normals instead would
     // make both brighter halfway, as less of a crown turns from the sun.
     crown_normal=NORMAL;
     crown_share=vec2(1.,0.);
-    if(stand.x>0.){
+    stand_gained=0.;
+    float merged=clamp(log(d*range_spread(rng)/merge.x)/log(merge.y/merge.x),0.,1.);
+    if(merged>0.){
         const vec3 LUMA=vec3(.2126,.7152,.0722);
-        vec3 mean_leaf=leaf_color*stand.y;
-        vec2 parts=vec2((1.-stand.x)*dot(tint,LUMA),stand.x*stand.z*dot(mean_leaf,LUMA));
+        float sky_gain=stand_sky(view_w,hillside);
+        stand_gained=stand_gain(sunlight,view_w,hillside,0.)/sky_gain;
+        vec3 mean_leaf=leaf_color*1.08*stand_tone(view_w,hillside);
+        vec2 parts=vec2((1.-merged)*dot(tint,LUMA),merged*sky_gain*dot(mean_leaf,LUMA));
         crown_share=parts/max(1e-6,parts.x+parts.y);
-        tint=mix(tint,mean_leaf*stand.z,stand.x);
-        leaf=mix(leaf,mean_leaf,stand.x);
-        NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*stand_normal,stand.x));
+        tint=mix(tint,mean_leaf*sky_gain,merged);
+        leaf=mix(leaf,mean_leaf,merged);
+        aloft=mix(aloft,1.,merged);
+        NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*stand_face(sunlight,view_w,hillside,stand_gained),merged));
     }
 #endif
     ALBEDO=tint*overcast*trans;
     ROUGHNESS=.91;
     SPECULAR=0.;
-    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+leaf_sheen(horizon_here(sky_entry),cloud_cover))*trans;
+    EMISSION=air*(1.-trans)+(leaf*.12*(1.-night)+aloft*night*night_glow(tint)+leaf_sheen(horizon_here(sky_entry),cloud_cover))*trans;
     RECEIVE_SKY;
 }
 
@@ -269,10 +291,7 @@ void light(){
     // so that no outline of it has to move with range. Low quality has no
     // crowns in its shadow map and applies that share from the start.
     float seen=ATTENUATION;
-    if(LIGHT_IS_DIRECTIONAL){
-        float open=crown_lit(dot(hillside,mat3(INV_VIEW_MATRIX)*LIGHT));
-        seen=shade.y<0.?ATTENUATION*open:mix(ATTENUATION,open,unshaded);
-    }
+    if(LIGHT_IS_DIRECTIONAL)seen=shade.y<0.?ATTENUATION*stand_open:mix(ATTENUATION,stand_open,unshaded);
 #ifdef CLOSED_CROWNS
     vec3 normal=crown_normal;
 #else
@@ -286,7 +305,7 @@ void light(){
     lit*=burley*seen;
 #ifdef CLOSED_CROWNS
     // The shade of the neighbours is in the light of the stand already.
-    if(LIGHT_IS_DIRECTIONAL)lit=dot(crown_share,vec2(lit,stand.w));
+    if(LIGHT_IS_DIRECTIONAL)lit=dot(crown_share,vec2(lit,stand_gained));
 #endif
     DIFFUSE_LIGHT+=LIGHT_COLOR*(LIGHT_IS_DIRECTIONAL?sun_here:vec3(1.))*lit/PI;
 }

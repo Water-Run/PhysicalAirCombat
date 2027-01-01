@@ -2,7 +2,7 @@
 extends "res://tests/land.gd"
 ## Tree handover along a fixed low pass, flown out and back over one wood.
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> [site] [lag metres]
-##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --cost
+##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --cost [--tall]
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --flight
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --parts
 ##   -s res://tests/woodland_pass.gd -- <quality> <label> <site> 75 --heights
@@ -97,7 +97,7 @@ static func _separate(code:String)->String:
     code=code.replace("crown_gone(wood_share(ecology),d,","crown_gone(wood_share(ecology),%s,"%(pick%4))
     for row in [["sink","dist",4],["cast","dist",2],["cast","d",2],["shade","d",2],["wood_shade","d",2]]:
         code=code.replace("clamp((%s-%s.x)"%[row[1],row[0]],"clamp((%s-%s.x)"%[pick%row[2],row[0]])
-    var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*(.95+.1*phase);"
+    var here:="length(origin-(MAIN_CAM_INV_VIEW_MATRIX[3].xyz+lod_shift))*range_spread(rng);"
     code=code.replace("float dist="+here,"float lagged="+here+"float still="+here.replace("+lod_shift","")+"float dist="+pick%1+";")
     here="length(VERTEX-(VIEW_MATRIX*vec4(lod_shift,0.)).xyz);"
     return code.replace("float d="+here,"float lagged="+here+"float still=length(VERTEX);float d="+pick%(5 if "wood_range" in code else 3)+";")
@@ -297,26 +297,48 @@ func _heights(home:GEO,course:float,site:String,lag:float)->bool:
                 label,site,view[0],turn,sums[0],peak,lag,sums[1],sums[2],sums[3],"ok" if passed else "ABOVE LIMIT"])
     return good
 
-## Colour of the ground within 150 m of the target, as far as it is in sight.
+## Mean colour of the ground within 150 m of the target, as far as it is in sight.
+## The samples are fixed to the ground. A box of whole pixels is 48 by 24 from
+## 5,000 m, and rounding its edges takes in more or less of a bright road.
 func _patch(image:Image,target:Vector3)->Vector3:
-    var centre:=camera.unproject_position(target)
-    var far:=camera.global_position.distance_to(target)
-    var reach:=150./far/tan(deg_to_rad(camera.fov*.5))*image.get_height()*.5
+    return _patches(image,target,camera.global_transform)[0]
+
+## The same, and the mean of the part that will be in sight from the next stop too.
+## Below 185 m the near edge of that ground leaves the picture, a road with it.
+func _patches(image:Image,target:Vector3,next:Transform3D)->PackedVector3Array:
+    const SIDE:=150
     var size_:=image.get_size()
-    var x0:=clampi(int(centre.x-reach),0,size_.x-1)
-    var x1:=clampi(int(centre.x+reach),x0+1,size_.x)
-    var y0:=clampi(int(centre.y-reach*.5),0,size_.y-1)
-    var y1:=clampi(int(centre.y+reach*.5),y0+1,size_.y)
+    var scale_:=size_.y*.5/tan(deg_to_rad(camera.fov*.5))
+    var right:=camera.global_basis.x*2.
+    var ahead:=Vector3.UP.cross(camera.global_basis.x).normalized()*2.
+    var here:=camera.global_transform.affine_inverse()
+    var there:=next.affine_inverse()
+    var wide:=size_.x*.5/scale_
+    var tall:=size_.y*.5/scale_
     var raw:=image.get_data()
-    var sum:=Vector3.ZERO
-    var count:=0
-    var step_:=maxi(1,(x1-x0)/160)
-    for y in range(y0,y1,step_):
-        for x in range(x0,x1,step_):
-            var k:=(y*size_.x+x)*3
-            sum+=Vector3(raw[k],raw[k+1],raw[k+2])
-            count+=1
-    return sum/maxi(1,count)
+    var sums:=PackedVector3Array([Vector3.ZERO,Vector3.ZERO])
+    var counts:=PackedInt32Array([0,0])
+    for m in SIDE:
+        for n in SIDE:
+            var spot:=target+right*(n-SIDE*.5+.5)+ahead*(m-SIDE*.5+.5)
+            var at:=here*spot
+            if at.z>-1.:continue
+            var x:=size_.x*.5-.5-scale_*at.x/at.z
+            var y:=size_.y*.5-.5+scale_*at.y/at.z
+            if x<0. or y<0. or x>=size_.x-1. or y>=size_.y-1.:continue
+            var k:=(int(y)*size_.x+int(x))*3
+            var below:=k+size_.x*3
+            var u:=x-int(x)
+            var v:=y-int(y)
+            var tone:=Vector3(raw[k],raw[k+1],raw[k+2]).lerp(Vector3(raw[k+3],raw[k+4],raw[k+5]),u).lerp(
+                Vector3(raw[below],raw[below+1],raw[below+2]).lerp(Vector3(raw[below+3],raw[below+4],raw[below+5]),u),v)
+            sums[0]+=tone
+            counts[0]+=1
+            at=there*spot
+            if at.z>-1. or absf(at.x)>-at.z*wide or absf(at.y)>-at.z*tall:continue
+            sums[1]+=tone
+            counts[1]+=1
+    return PackedVector3Array([sums[0]/maxi(1,counts[0]),sums[1]/maxi(1,counts[1])])
 
 ## Per cent of pixels in one frame, per cent that arrives late, and change of
 ## the mean colour between stops that are 12 per cent of the height apart.
@@ -347,10 +369,13 @@ func _descent(home:GEO,course:float,site:String)->bool:
         worst.append(Vector3.ZERO)
     var base_:=GEO.new()
     base_.set_origin(aim)
-    var place:=func(height:float)->void:
+    var where:=func(height:float)->Array:
         # The slope may cross a ridge. Stay 40 m above it.
-        var at:=base_.geo(along*(-height/sin(deg_to_rad(DIVE))),false)
+        var at:Array=base_.geo(along*(-height/sin(deg_to_rad(DIVE))),false)
         at[2]=maxf(float(aim[2])+height,land.provider.elevation(at[0],at[1])+40.)
+        return at
+    var place:=func(height:float)->void:
+        var at:Array=where.call(height)
         geo.anchor_cell(at)
         camera.position=geo.local(at,false)
         camera.look_at(geo.local(aim,false),Vector3.UP)
@@ -377,6 +402,8 @@ func _descent(home:GEO,course:float,site:String)->bool:
         middle.visible=true
         shift=Vector3.ZERO
         await _settle(40)
+        var target:=geo.local(aim,false)
+        var next_eye:=Transform3D(Basis.IDENTITY,geo.local(where.call(stops[mini(n+1,stops.size()-1)]),false)).looking_at(target,Vector3.UP)
         # The same stop under every sky asked for. What arrives late depends on
         # the flight alone and is taken once, under the first of them.
         for m in skies.size():
@@ -394,7 +421,8 @@ func _descent(home:GEO,course:float,site:String)->bool:
             var one:=100.*_coloured(here,next)
             # Haze thins on the way down. Take it away to compare the wood itself.
             clear=true
-            var tone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
+            var tones:=_patches(await _frame(Vector3.ZERO,false),target,next_eye)
+            var tone:=tones[0]
             # The light of sun and sky is that at the height of the eye, for the
             # ground below as well. It changes in a cloud and under a low sun.
             # Take the step again in the light at the ground, to tell what the
@@ -402,7 +430,7 @@ func _descent(home:GEO,course:float,site:String)->bool:
             grounded=aim
             air.last_reflection=-99.
             await _settle(24)
-            var alone:=_patch(await _frame(Vector3.ZERO,false),geo.local(aim,false))
+            var alone:=_patches(await _frame(Vector3.ZERO,false),target,next_eye)
             grounded=[]
             air.last_reflection=-99.
             await _settle(24)
@@ -415,9 +443,9 @@ func _descent(home:GEO,course:float,site:String)->bool:
                 part=0
             shift=Vector3.ZERO
             var jump:float=0. if n==0 else (tone-past[m]).length()
-            var own:float=0. if n==0 else (alone-below[m]).length()
-            past[m]=tone
-            below[m]=alone
+            var own:float=0. if n==0 else (alone[0]-below[m]).length()
+            past[m]=tones[1]
+            below[m]=alone[1]
             worst[m]=worst[m].max(Vector3(one,late,jump))
             var passed:bool=one<=DESCENT_LIMITS.x and late<=DESCENT_LIMITS.y and jump<=DESCENT_LIMITS.z
             good=good and passed
@@ -562,6 +590,10 @@ func _cost(home:GEO,course:float,height:float,site:String)->void:
     # Continuous flight at 150 m/s with the ordinary shaders. GPU time is
     # that of the scene viewport alone, so window and driver waits stay out.
     scene.size=Vector2i(1920,1080)
+    # A screen on which every range of the trees is at its longest.
+    if OS.get_cmdline_user_args().has("--tall"):
+        scene.size=Vector2i(3200,2000)
+        camera.fov=64.
     scene.use_taa=true
     var rid:=scene.get_viewport_rid()
     RenderingServer.viewport_set_measure_render_time(rid,true)
@@ -627,8 +659,9 @@ func _prepare()->bool:
     var start:=[row[0],row[1],0.]
     geo.set_origin(start)
     var ready:=land.prepare_position(start)
-    for _k in 900:
-        if ready!=0:break
+    # By the clock. Without vertical sync 900 frames are over before a busy disk answers.
+    var limit:=Time.get_ticks_msec()+60000
+    while ready==0 and Time.get_ticks_msec()<limit:
         await process_frame
         ready=land.prepare_position(start)
     if ready<=0:push_error("woodland pages");quit(3);return false

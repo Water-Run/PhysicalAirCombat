@@ -4,6 +4,9 @@
 // of fragment() is SURFACE_LIGHT.
 #include "res://shaders/received_light.gdshaderinc"
 varying float specular_here;
+#ifdef WOOD_FLOOR
+varying float wood_floor; // part of the shade of the crowns that the surface has in its own tone
+#endif
 #define SURFACE_LIGHT RECEIVE_SKY;RECEIVE_REFLECTION;specular_here=SPECULAR
 
 float fresnel_rise(float u){float m=1.-u;return m*m*m*m*m;}
@@ -11,7 +14,11 @@ float fresnel_rise(float u){float m=1.-u;return m*m*m*m*m;}
 void light(){
     float lit=clamp(dot(NORMAL,LIGHT),0.,1.);
     if(lit>0.){
-        vec3 lamp=LIGHT_COLOR*ATTENUATION*(LIGHT_IS_DIRECTIONAL?sun_here:vec3(1.));
+        float open=ATTENUATION;
+#ifdef WOOD_FLOOR
+        if(LIGHT_IS_DIRECTIONAL)open=mix(open,1.,wood_floor);
+#endif
+        vec3 lamp=LIGHT_COLOR*open*(LIGHT_IS_DIRECTIONAL?sun_here:vec3(1.));
         float facing=max(dot(NORMAL,VIEW),1e-4);
         vec3 half_way=normalize(VIEW+LIGHT);
         float bend=clamp(dot(LIGHT,half_way),0.,1.);

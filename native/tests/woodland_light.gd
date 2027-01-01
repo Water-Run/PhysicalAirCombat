@@ -19,7 +19,7 @@ func _probe_code()->void:
         if not originals.has(mat) or "probe_h" in mat.shader.code:continue
         var code:String=mat.shader.code
         code=code.replace("uniform int part=0;","uniform int part=0;uniform int probe=0;varying float probe_h;")
-        code=code.replace("ground_level=surface;","ground_level=surface;probe_h=v.y*height;")
+        code=code.replace("foliage_coord=v+vec3(j.x,0.,j.y);","foliage_coord=v+vec3(j.x,0.,j.y);probe_h=v.y*height;")
         var tail:="    if(probe==1){ALBEDO=vec3(0.);EMISSION=mat3(INV_VIEW_MATRIX)*NORMAL*.5+.5;}\n"
         tail+="    if(probe==2){ALBEDO=vec3(0.);EMISSION=vec3(dot(leaf*local,vec3(.2126,.7152,.0722))/.16,probe_h/25.,1.);}\n"
         var copy:=Shader.new()
@@ -59,12 +59,14 @@ func _grab(frames:int)->Image:
 ## Draw the wood with one mesh alone, at any range. -1 leaves the ground.
 func _only(k:int)->void:
     var woods:=land.woodland
-    for i in 3:
+    for i in woods.tiers.size():
         var t:=woods.tiers[i]
-        t.root.visible=i==k
+        # The shadows of the first mesh come from a copy of it.
+        var used:bool=i==k or k==0 and i==3
+        t.root.visible=used
         t.material.set_shader_parameter("arrive",Vector2(-1.,1.))
         t.material.set_shader_parameter("depart",Vector2(1e6,1.))
-        if i==k:
+        if used:
             for node in t.nodes:
                 node.visibility_range_begin=0.
                 node.visibility_range_end=0.
