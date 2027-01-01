@@ -24,6 +24,7 @@ import sys
 
 import numpy as np
 
+import cove
 import fuel_tanks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +41,8 @@ GEAR = {13, 14, 15}
 DOOR = re.compile(r"^(hinged door|forward leaf|inner leaf|sliding door|door plate)$")
 # Share of a tank that may touch something, for the coarse grid of the fit.
 LIMIT = .02
+# Least structural volume over the usable fuel: 2 percent, as in 14 CFR 25.969.
+LEAST_EXPANSION = 1.02
 
 
 def clean_pose(folder, key):
@@ -54,7 +57,30 @@ def clean_pose(folder, key):
                 sample = json.loads(line)
                 if sample.get("phase") == "clean" and max(sample.get("legs", [1.])) < .01 and sample.get("canopy", 1.) < .01:
                     best = sample["matrices"]
-    return {int(k): np.asarray(v, float).reshape(4, 3) for k, v in best.items()} if best else {}
+    return straight_wing(folder, key, {int(k): np.asarray(v, float).reshape(4, 3) for k, v in best.items()}) if best else {}
+
+
+def straight_wing(folder, key, pose):
+    """Take the bending of the wing back out of the parts bolted to it.
+
+    The shader bends the wing skins, so their mesh and the tanks stay on the
+    straight wing here. A fairing or a pod is moved as a whole in the sample,
+    113 mm at the outer track of a parked 737. Left there it would uncover a
+    slot that is shut in the game at every load."""
+    nodes = json.loads((folder/(key+".json")).read_text("utf8"))["nodes"]
+    out = {}
+    for index, now in pose.items():
+        bolted, j = None, index
+        while j is not None and j >= 0 and j < len(nodes):
+            if nodes[j].get("props", {}).get("followsWing") and j in pose:
+                bolted = j
+            j = nodes[j]["parent"]
+        if bolted is not None:
+            rest, bent = np.asarray(nodes[bolted]["absolute"], float).reshape(4, 3), pose[bolted]
+            back = np.linalg.inv(bent[:3])@rest[:3]
+            now = np.vstack((now[:3]@back, (now[3]-bent[3])@back+rest[3]))
+        out[index] = now
+    return out
 
 
 def carrier_poses(nodes, pose):
@@ -1158,6 +1184,9 @@ def adopt(root, folder):
         old = table["aircraft"].get(key, {})
         entry = dict(kind=old.get("kind", "fitted"), source=old.get("source", "没有公开的分箱数据，按机体内的可用空间拟合"),
                      order=old.get("order") or [1, 1, 1], fit=old.get("fit"), short=made.pop("short", 0), **made)
+        if "cells" not in made:
+            # A new wing keeps the closed body chambers and their fittings.
+            entry.update({k: old[k] for k in ("form", "pickup", "feed", "ports") if k in old})
         volume = fuel_tanks.layout(key, spec, entry)["volume"]
         rated = fuel_tanks.rated_kg(spec)/fuel_tanks.DENSITY
         if any(v < s*rated for v, s in zip(volume, entry["share"])):
@@ -1462,11 +1491,20 @@ def main(argv=None):
             proposal = {k: v for k, v in entry.items() if k in ("share", "wing", "root", "cells")}
             for kind in ("wing", "root"):
                 if kind in entry:
-                    proposal[kind] = [fuel_tanks.clear_hinges(edges, b) for b in entry[kind]]
+                    proposal[kind] = [cove.clear_coves(fleet[key]["plan"], fuel_tanks.clear_hinges(edges, b))
+                                      for b in entry[kind]]
+            if "wing" in entry:
+                proposal["wing"] = cove.refill(fleet[key]["plan"]["ribs"], entry["wing"], proposal["wing"],
+                                                     fuel_tanks.wing_cells.plans().get(key, {}).get("divisions", ()))
             if any(v != entry[k] for k, v in proposal.items()):
                 layout = fuel_tanks.layout(key, fleet[key], dict(entry, **proposal))
                 if fuel_tanks.usable_kg(fleet[key], layout) < fleet[key]["fuel_capacity_kg"]:
                     raise ValueError(f"{key}: recess would reduce usable fuel; refit the wing")
+                before = fuel_tanks.layout(key, fleet[key], entry)
+                room, least = (min(q["volume"]*fuel_tanks.DENSITY/q["share"] for q in lay["tanks"][:2] if q["share"])
+                               /fleet[key]["fuel_capacity_kg"] if entry["share"][0] else math.inf for lay in (layout, before))
+                if room < min(least, LEAST_EXPANSION):
+                    raise ValueError(f"{key}: {100*(room-1):.2f} % expansion space left in the wing; refit it")
                 proposals[key] = proposal
         args.out.mkdir(parents=True, exist_ok=True)
         if any(args.out.glob("*.json")):
