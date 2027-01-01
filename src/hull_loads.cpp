@@ -51,6 +51,37 @@ int Structure::HullLayout::bay(double z)const{
     return 0;
 }
 
+// A body or a wing is a bundle of long thin walled cells. Pressed across, the
+// walls fold at plastic hinges, at half the yield stress times the square of
+// the share of volume that is metal (Gibson and Ashby, honeycomb in its own
+// plane). Pressed endwise, they carry the load as columns.
+// A 707 barrel dropped at 6.1 m/s folded by 0.6 m below its floor at a mean of
+// 4 g, its centre section with box and wheel wells was several times as hard
+// (NASA TM-85704 and TP-2589).
+Compaction Structure::compaction(int id,Vec point,Vec normal)const{
+    auto law=compaction(id);
+    const bool motor=id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0);
+    if(motor || gear_part_id(id) || pylon(id) || normal.squared()<1.e-12)return law;
+    const bool fin=id==FinL || id==FinR;
+    const auto& part=parts_[id];
+    const auto mat=section_material(spec_,id);
+    // The wing box stiffens the belly or the crown only where it lies there.
+    const auto& root=spec_.plan.ribs[0];
+    const bool box=std::abs(point.y-root.height)<root.depth;
+    const double stock=barrel(id)?hull_stock_[hull_.bay(point.z)]+(box?box_stock_[hull_.bay(point.z)]:0.):
+        std::clamp(baseline_mass_[id]/(mat.density*8.*part.half.x*part.half.y*part.half.z),0.,1.);
+    const double across=.5*law.dense_pa*stock*stock;
+    if(across<=0. || across>=law.plateau_pa)return law;
+    const auto n=normal.normalized();
+    const double end=barrel(id)?n.z:fin?n.y:n.x,side=std::sqrt(std::max(0.,1.-end*end));
+    law.plateau_pa=1./std::hypot(end/law.plateau_pa,side/across);
+    // The fold ends on what is stowed inside. Equipment packs to about a tonne
+    // per cubic metre.
+    const double full=std::min(.9,1.4*baseline_mass_[id]/(1000.*8.*part.half.x*part.half.y*part.half.z));
+    law.stroke_fraction=std::lerp(1.-full,law.stroke_fraction,end*end);
+    return law;
+}
+
 void Structure::lay_out_hull(){
     auto& h=hull_;
     const auto& nose=parts_[Nose];const auto& keel=parts_[Keel];const auto& tail=parts_[Tail];
@@ -113,6 +144,26 @@ void Structure::lay_out_hull(){
     const double slope=std::clamp(lack/spread,-.9/reach,.9/reach);
     for(int i=0;i<hull_bays;++i)h.fitted[i]=1.+slope*(h.middle[i]-mean);
     h.rise=(spec_.mass_y_m*dry.mass-dry.first.y)/weight;
+}
+
+void Structure::stock_hull(){
+    const auto& h=hull_;
+    // About a third of what the body weighs is its structure, the mean of the
+    // transports whose shell was compared with published weights. Frames and
+    // floors follow the skin and stringers along the body. The covers of the
+    // wing box run through it, and its webs, ribs and the keel beam weigh
+    // about as much again.
+    constexpr double structure=1./3.,framed=2.;
+    const double cover_m=size_wing(spec_).root;
+    const double kg=baseline_mass_[Nose]+baseline_mass_[Keel]+baseline_mass_[Tail];
+    const double frames=structure*kg/std::max(1.,shell_->kg);
+    for(int i=0;i<hull_bays;++i){
+        const auto& cut=shell_->cut[std::min(i,hull_cuts-1)];
+        const double face=std::numbers::pi*cut.half*cut.depth;
+        hull_stock_[i]=std::min(.5,frames*cut.area/face);
+        const bool inside=h.middle[i]>form_->front && h.middle[i]<form_->rear;
+        box_stock_[i]=inside?std::min(.5,framed*4.*cover_m*cut.half/face):0.;
+    }
 }
 
 void Structure::reaction(int id,Vec point,Vec impulse){
@@ -210,6 +261,7 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
     }
     for(int i=0;i<hull_bays;++i){
         auto& c=hull_contact_[i];
+        if(std::getenv("CUTS") && c.force.squared()>1.)std::printf("BAY %d F %.0f %.0f %.0f kN z %.2f\n",i,c.force.x/fixed_dt/1e3,c.force.y/fixed_dt/1e3,c.force.z/fixed_dt/1e3,h.middle[i]); // TEMP
         bays[i].force+=c.force/fixed_dt;
         bays[i].moment+=c.moment/fixed_dt;
         c={};
@@ -249,6 +301,7 @@ void Structure::trace_hull(const FlightState& f,const AirLoads* flow){
             relieve(w,hung[id]);
             const double hold=mount_hold_[id]*std::max(.05,parts_[id].mount*(1.-.79*parts_[id].fire));
             const double asked=w.force.length();
+            if(std::getenv("CUTS") && asked>1e4)std::printf("JOINT %d asked %.0f hold %.0f kN raw %.0f %.0f %.0f h %.5f\n",id,asked/1e3,hold/1e3,joint[id].force.x/1e3,joint[id].force.y/1e3,joint[id].force.z/1e3,fixed_dt); // TEMP
             if(asked<=hold)continue;
             joint[id].force=w.force*(hold/asked);
             joint[id].moment=w.moment*(hold/asked);
@@ -710,16 +763,17 @@ void Structure::spring(int i,Crease& c,const Stock& fore,const Stock& all){
     if(std::abs(all.mass-c.mass)<.005*c.mass && c.area==area)return;
     c.mass=all.mass;c.area=area;
     double turn=0.,cross=0.,reach=0.;
-    c.give=0.;
+    c.give=c.along=0.;
     for(int side=0;side<2;++side){
         const auto& a=side?all:fore;
         const double m=std::max(1.,a.mass-(side?fore.mass:0.));
         const double f=a.first.z-(side?fore.first.z:0.),s=a.square.z-(side?fore.square.z:0.);
         const double own=std::max(1.,s-f*f/m+m*cut.half*cut.half),arm=f/m-cut.station;
-        turn+=1./own;c.give+=1./m+arm*arm/own;cross+=arm/own;
+        turn+=1./own;c.give+=1./m+arm*arm/own;c.along+=1./m;cross+=arm/own;
         reach+=std::sqrt(own/m+arm*arm);
     }
     c.free=std::max(1.e-15,turn-cross*cross/c.give);
+    c.turn=turn;c.cross=cross;
     const double young=section_material(spec_,i<bands?Nose:i<2*bands?Keel:Tail).young;
     c.bend=1.5*young*std::max(1.e-6,area)*.5*cut.depth*cut.depth/reach;
     const double w=std::sqrt(c.bend*c.free),wd=w*std::sqrt(1.-damping*damping);
@@ -776,18 +830,25 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
             hinge.open=true;
             r=use(asked);
         }
-        // Two free halves joined at the cut. The hinge passes shear; its
-        // couple turns them against each other. In motion the strength
-        // brakes it.
-        const auto across=[](const HullSection& c){return std::hypot(c.force.x,c.force.y)+std::abs(c.force.z);};
+        // Two free halves joined at the cut. What the section cannot hold
+        // turns and slides them against each other, force and couple at once.
+        // In motion the strength brakes them.
+        const auto turning=[&](const HullSection& c){
+            return std::hypot(c.moment.x*hinge.turn+c.force.y*hinge.cross,c.moment.y*hinge.turn-c.force.x*hinge.cross);
+        };
+        const auto sliding=[&](const HullSection& c){
+            return std::hypot(c.force.x*hinge.give-c.moment.y*hinge.cross,c.force.y*hinge.give+c.moment.x*hinge.cross)+
+                std::abs(c.force.z)*hinge.along;
+        };
         const double over=1.-1./std::max(1.e-6,r);
         const auto& drive=r>1.?asked:hinge.load;
         const double excess=r>1.?over:std::max(r,0.)-1.;
-        hinge.rate=std::max(0.,hinge.rate+std::hypot(drive.moment.x,drive.moment.y)*excess*hinge.free*fixed_dt);
-        hinge.slip=std::max(0.,hinge.slip+across(drive)*excess*hinge.give*fixed_dt);
+        hinge.rate=std::max(0.,hinge.rate+turning(drive)*excess*fixed_dt);
+        hinge.slip=std::max(0.,hinge.slip+sliding(drive)*excess*fixed_dt);
         if(r>1.){hinge.load.force=asked.force/r;hinge.load.moment=asked.moment/r;}
         const double metal=section_material(spec_,fore).ductility*shell_->pitch;
         tear_[i]+=(hinge.rate*2.*cut.depth+hinge.slip)*fixed_dt/metal;
+        if(std::getenv("CUTS"))std::printf("CUT %d asked F %.0f %.0f %.0f M %.0f %.0f %.0f kN r %.2f rate %.2f slip %.2f metal %.4f depth %.2f area %.5f free %.2e give %.2e tear %.2f sag %.0f hog %.0f mass %.0f\n",i,asked.force.x/1e3,asked.force.y/1e3,asked.force.z/1e3,asked.moment.x/1e3,asked.moment.y/1e3,asked.moment.z/1e3,r,hinge.rate,hinge.slip,metal,cut.depth,have.bending.area,hinge.free,hinge.give,tear_[i],have.bending.sag/1e3,have.bending.hog/1e3,ahead[i+1].mass); // TEMP
         if(have.bending.area<=0.)tear_[i]=1.;
         if(tear_[i]>=1. && (torn<0 || r>0.))torn=torn<0 || tear_[i]>tear_[torn]?i:torn;
         if(tear_[i]>.02)p.bent=true;

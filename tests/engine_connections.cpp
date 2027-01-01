@@ -215,8 +215,9 @@ void airborne(Terrain& ground,int hz,bool residual,Cut cut){
               "loss of flight deck did not open both engine command paths");
         check(sys.engines[0].metering<.02 && sys.engines[1].metering<.02,
               "throttle frozen at full power after flight deck separated");
-        check(left.n2<rpm && right.n2<rpm && std::abs(initial-f.fuel_kg-out-spent)<.002 &&
-              std::abs(a.fuel_released_kg-out)<1.e-5,"deck loss did not preserve rotor and fuel accounting");
+        // The break can open the forward tank, which then spills as well as leaks.
+        check(left.n2<rpm && right.n2<rpm && std::abs(initial-f.fuel_kg-a.fuel_released_kg-spent)<.002 &&
+              a.fuel_released_kg>=out-1.e-5,"deck loss did not preserve rotor and fuel accounting");
         return;
     }
     check(!frame.part(MotorL).detached && right.running && right.thrust_n>0.,"other motor stopped");

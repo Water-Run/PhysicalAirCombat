@@ -885,7 +885,10 @@ void carried_sections(const std::string& root){
         if(lug_load){
             Structure::Bearing carried{};
             const auto load=a.structure.station_strength(side);
-            a.structure.contact_limit(Pylon0+side,point,{0.,-2.*load,0.},carried);
+            for(int k=0;k<60 && !a.structure.part(Pylon0+side).detached;++k){
+                carried={};
+                a.structure.contact_limit(Pylon0+side,point,{0.,-2.*load,0.},carried,1./400.,1./60.);
+            }
             check(carried.force.length()<=load+.01,"bearing exceeded capacity");
         }
         w.step();

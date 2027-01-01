@@ -978,12 +978,13 @@ void scenery(Terrain&){
 void rack_ground(Terrain& atlas){
     const auto& spec=airframe("F-15C");
     const auto base=spec.stations[0];
-    // Equal contact speed, different supported mass. The light contact
-    // stays within the attachment envelope and the heavy one overloads it.
+    // Equal contact speed, different supported mass. Both overload the lugs.
+    // The light one is stopped while they still hold, the heavy one goes on
+    // and uses up their stretch.
     for(double mass:{180.,18000.}){
         Structure shell(spec);
         shell.station(0,86.,Avionics::envelope(Weapon::aim9m));
-        Motion body{{26,119,-base.y},Frame(0,0,0),{0,-.05,0},{},Vec{12.,20.,8.}*mass,mass};
+        Motion body{{26,119,-base.y},Frame(0,0,0),{0,-1.,0},{},Vec{12.,20.,8.}*mass,mass};
         const auto initial=body.kinetic_energy();
         const auto incoming=body.velocity;
         const auto dry=shell.part(Pylon0).mass;
@@ -995,9 +996,16 @@ void rack_ground(Terrain& atlas){
         check(((body.velocity-incoming)*mass-patch.impulse).length()<1.e-6,"mount impulse counted twice");
         check(std::abs(body.kinetic_energy()+patch.dissipated-initial)<1.e-6,"mount contact energy");
         check(patch.impulse.length()*720.<shell.station_strength(0)+.1,"rack carried above ultimate load");
-        const auto detached=shell.take_detached();
+        auto detached=shell.take_detached();
+        const auto closing=[&]{return -body.point_velocity(base).y;};
+        for(int k=0;k<360 && detached.empty() && closing()>1.e-6;++k){
+            body.pos.alt+=body.velocity.y/720.;
+            MountReactions next{};
+            ground_contact(body,{},shell,cell,base,1./720.,next);
+            detached=shell.take_detached();
+        }
         if(mass<200.){
-            check(detached.empty() && shell.part(Pylon0).load_factor<1.,"light station contact torn away");
+            check(detached.empty() && closing()<.01,"light station contact torn away");
         }else{
             check(detached.size()==1 && detached.front().part==Pylon0,"overload did not break local support");
             check(std::abs(detached.front().mass-dry)<1.e-6,"lost store mass");
@@ -1009,13 +1017,23 @@ void rack_ground(Terrain& atlas){
     const double capacity=shell.station_strength(0);
     Structure::Bearing bearing;
     const Vec v{0.,capacity*.6,0.};
-    check(shell.contact_limit(Pylon0,base,v,bearing)==1.,"partial support");
-    check(shell.contact_limit(Pylon0,base,v,bearing)<1. && shell.part(Pylon0).detached,
-          "independent vertex budgets held the airframe up");
+    constexpr double h=1./720.,inverse=1./15000.;
+    check(shell.contact_limit(Pylon0,base,v,bearing,inverse,h)==1.,"partial support");
+    check(shell.contact_limit(Pylon0,base,v,bearing,inverse,h)<1. && !shell.part(Pylon0).detached,
+          "lugs parted before their metal had stretched");
+    // Held under the same overload the aircraft gains speed past the rack.
+    double speed=0.;int steps=0;
+    for(;steps<720 && !shell.part(Pylon0).detached;++steps){
+        speed+=.2*capacity*h*inverse;
+        Structure::Bearing now;
+        const double asked=capacity+speed/(h*inverse);
+        check(shell.contact_limit(Pylon0,base,{0.,asked,0.},now,inverse,h)<1.,"independent vertex budgets held the airframe up");
+    }
+    check(shell.part(Pylon0).detached && steps>3,"a lasting overload did not part the lugs");
     Structure long_arm(spec);
     long_arm.station(0,86.);
     bearing={};
-    check(long_arm.contact_limit(Pylon0,base+Vec{0.,0.,1.},v,bearing)<1.,"eccentric bending ignored");
+    check(long_arm.contact_limit(Pylon0,base+Vec{0.,0.,1.},v,bearing,inverse,h)<1.,"eccentric bending ignored");
     // Same configuration as an unpowered belly slide, followed through
     // load transfer into the deformable free body.
     Mission m;m.aircraft="F-15C";m.fuel=.75;m.physics_hz=720;m.weather=Weather::clear;m.assist=false;
@@ -1028,6 +1046,16 @@ void rack_ground(Terrain& atlas){
     check(broken>0,"belly slide used hanging loads as landing gear");
 }
 void ground(Terrain& atlas){
+    if(std::getenv("PARTS"))for(const char* type:{"B707-320B","B737-800","A340-313","B747-400","A320-214","C-130H","Tu-154","F-20","F-5E","F-15C","MiG-29A","J-7G","J-10A"}){ // TEMP
+        const auto& spec=airframe(type);const Structure s(spec);
+        {double body=0.,box=0.;for(int id:{Nose,Keel,Tail}){const auto& p=s.part(id);body+=p.mass;box+=8.*p.half.x*p.half.y*p.half.z;}
+         std::cout<<"SHELL "<<type<<" twice shell "<<2.*s.hull_shell_kg()<<" body "<<body<<" share "<<2.*s.hull_shell_kg()/body<<" body/box "<<body/box<<" dry "<<spec.dry_mass<<'\n';}
+        for(int id:{Nose,Keel,Tail,WingL})for(double f:{-.5,0.,.5}){
+            const auto& p=s.part(id);const Vec at=p.center+Vec{0.,0.,f*p.half.z};
+            const auto belly=s.compaction(id,at,{0.,1.,0.}),end=s.compaction(id,at,{0.,0.,1.});
+            std::cout<<"CRUSH "<<type<<" part "<<id<<" z "<<at.z<<" belly "<<belly.plateau_pa/1e3<<" kPa stroke "<<belly.stroke_fraction<<" end "<<end.plateau_pa/1e3<<" kPa stroke "<<end.stroke_fraction<<" half "<<p.half.x<<' '<<p.half.y<<'\n';
+        }
+    }
     Mission m;m.weather=Weather::clear;
     for(double speed:{6.,115.}){
         World w("data/fdm",atlas,m);
@@ -1045,6 +1073,12 @@ void ground(Terrain& atlas){
         w.advance(20);
         std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" mass "<<f.mass_kg<<" health "<<p.structure.integrity()
                  <<" lost "<<p.structure.volume(Keel).lost<<" fragments "<<sum_masses(w,p.id)<<" work/kg "<<p.crush_joules/inbound<<'\n';
+        if(std::getenv("PARTS")){ // TEMP
+            for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<' '<<e.name<<" part "<<e.part<<" v "<<e.value<<'\n';
+            for(int i=0;i<part_count;++i)if(p.structure.part(i).active)std::cout<<"  part "<<i<<" det "<<p.structure.part(i).detached<<" mass "<<p.structure.part(i).mass<<" int "<<p.structure.part(i).integrity()<<" mount "<<p.structure.part(i).mount<<" stress "<<p.structure.part(i).stress<<" lost "<<p.structure.volume(i).lost<<'\n';
+            for(size_t i=0;i<p.structure.hull_tears().size();++i)std::cout<<(i%12?' ':'\n')<<p.structure.hull_tears()[i];
+            std::cout<<'\n';
+        }
         if(speed>90.){
             // Force a vertical drop. Material that did not intersect the
             // ground and is still connected must continue under load.

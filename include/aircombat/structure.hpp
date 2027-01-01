@@ -373,8 +373,14 @@ public:
     double tail_displacement() const {return tail_displacement_m_;}
     double tail_incidence() const {return tail_incidence_rad_;}
     // Summed contact force and moment for a single solver subdivision.
-    struct Bearing { Vec force{},moment{}; };
-    double contact_limit(int id,Vec point,Vec demand,Bearing& carried);
+    // Reaction through one rack within a step, and the speed at which the
+    // aircraft still moves on against a rack that is held.
+    struct Bearing { Vec force{},moment{}; double slip=0.; };
+    // `inverse` is the inverse mass of the aircraft felt at the point, 1/kg.
+    // `settled` if the whole demand has already changed the motion. The lugs
+    // then run out at once the distance in which their own hold would have
+    // stopped it.
+    double contact_limit(int id,Vec point,Vec demand,Bearing& carried,double inverse,double h,bool settled=false);
     double station_strength(int index) const;
     void age(double condition,double consumed,unsigned seed);
     struct Opening { Vec center; double radius; double rim_heat=0.; };
@@ -413,6 +419,8 @@ public:
     double missing(int part)const;
     double residual_work(int part)const;
     Compaction compaction(int part)const;
+    // The same for a face pressed along `normal` at a point, body axes.
+    Compaction compaction(int part,Vec point,Vec normal)const;
     double collapse_pressure(int part)const{return compaction(part).plateau_pa;}
     double compressive_fraction(int part)const;
     double collapse_work()const;
@@ -481,6 +489,7 @@ public:
     // been stretched there beyond yield, as a share of what tears it.
     const HullShell& hull_shell()const{return *shell_;}
     const HullDesign& hull_form()const{return *form_;}
+    double hull_shell_kg()const{return shell_->kg;}
     // Share of the metal left in the weaker end of a bay.
     double hull_left(int bay)const{
         double left=1.;
@@ -617,6 +626,24 @@ private:
                     double kg,double joules,Vec axis={},double cut=0.);
     // A section that gives way: the metal beyond the cut leaves.
     struct Tear {int part;Vec outward;double cut;};
+    // A section past its strength hands on no more than that strength. What
+    // it cannot hold drives the two sides apart, and the metal stretches
+    // until its elongation is used up. A short pulse and a sustained load
+    // therefore spend the same work per metre at every step length.
+    struct Parting {
+        double rate=0.,travel=0.,grip=0.; // m/s, m, and the hold as m/s2
+        // `pull` is the relative acceleration that the whole load would give.
+        bool stretch(double ratio,double pull,double length,double h){
+            if(ratio>1.){grip=pull/ratio;rate+=(pull-grip)*h;}
+            else rate=std::max(0.,rate-(1.-std::max(0.,ratio))*grip*h);
+            travel+=rate*h;
+            return travel>=length;
+        }
+        bool moving()const{return rate>0.;}
+    };
+    std::array<std::array<Parting,span_cells>,2> span_open_{};
+    std::array<std::vector<Parting>,part_count> band_open_{};
+    std::array<double,max_stations> rack_open_{}; // m that the lugs have stretched
     std::vector<Tear> load_damaged_sections();
     // Share of its own load that each part can still pass through its tears.
     std::array<double,part_count> passes_{};
@@ -711,6 +738,7 @@ private:
         double rate=0.,slip=0.;    // opening beyond the elastic range
         HullSection load{},pace{}; // internal load and its rate of change
         double mass=0.,area=0.;    // stock for which the next line holds
+        double turn=0.,cross=0.,along=0.; // answer of the two free halves
         double free=0.,give=0.,bend=0.,keep=1.,feed=0.,hold=1.;
         bool set=false,open=false;
     };
@@ -726,10 +754,13 @@ private:
     void size_joints();
     HullDesign hull_design()const;
     std::shared_ptr<const HullDesign> form_;
+    // Metal by volume in each bay, the body itself and the box of the wing.
+    std::array<double,hull_bays> hull_stock_{},box_stock_{};
     void weigh_cuts();
     void bend_hull(const std::array<Stock,hull_bays>& stock);
     void part_hull(int cut);
     void lay_out_hull();
+    void stock_hull();
     void trace_hull(const FlightState&,const AirLoads*);
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);

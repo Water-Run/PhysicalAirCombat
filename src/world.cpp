@@ -1698,7 +1698,8 @@ void World::contact(AircraftSlot& a,AircraftSlot& b,FrameWorkers* jobs) {
         // as runway contact. The rigid pair already exchanged this impulse.
         if(pylon(id)){
             auto& supports=(&actor==&a?supports_a:supports_b);
-            actor.structure.contact_limit(id,point,momentum/h,supports[id-Pylon0]);
+            actor.structure.contact_limit(id,point,momentum/h,supports[id-Pylon0],
+                                          body.inverse_mass(point,j.normalized()),h,true);
         }
         if(actor.alive())actor.dynamics.impulse(point,momentum);
         auto& f=actor.flight;

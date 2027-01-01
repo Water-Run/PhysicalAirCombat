@@ -277,7 +277,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     }
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
-    const auto law=structure.compaction(id);
+    const auto law=structure.compaction(id,local,body.basis.body(floor.normal));
     if(!pylon(id) || floor.water){
         const auto patch=strike_floor(body,floor,local,cell.area,cell.depth,h,law);
         structure.reaction(id,local,body.basis.body(patch.impulse));
@@ -289,7 +289,8 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,law);
     if(patch.impulse.squared()<1.e-16)return patch;
     const auto v=body.point_velocity(local);
-    patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));
+    patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0),
+                                           body.inverse_mass(local,patch.impulse.normalized()),h);
     body.apply(local,patch.impulse);
     structure.reaction(id,local,body.basis.body(patch.impulse));
     patch.measure(v,body.point_velocity(local),floor.normal,law,cell.depth,h);

@@ -1012,6 +1012,9 @@ void Structure::prune_span(int side,bool reload){
     std::array<double,patch_count> web_area{};
     std::array<bool,span_cells> ruptured{};
     std::array<Vec,span_cells> force{},moment{};
+    // Mass, first and second moment along the span: outboard by row, and all.
+    std::array<std::array<double,3>,span_cells> bulk{};
+    std::array<double,3> whole{},beyond{};
     if(reload){
         // Resolve the forces that actually entered the beam solve. This
         // includes signed lift, inertia, pylon reactions and the torques
@@ -1032,8 +1035,13 @@ void Structure::prune_span(int side,bool reload){
             for(int k=0;k<cell_nodes;++k)total+=nodes_[begin_[id]+k].force;
             share[id]=std::min(1.,mount_hold_[id]/std::max(1.,total.length()));
         }
-        for(const auto& node:nodes_)if(node.connected && carried[node.part]){
+        for(const auto& node:nodes_)if(node.connected){
+            const double x=side?node.base.x:-node.base.x;
+            const std::array<double,3> own{node.mass,node.mass*x,node.mass*x*x};
+            for(int q=0;q<3;++q)whole[q]+=own[q];
+            if(!carried[node.part])continue;
             const int k=material_row(node);
+            for(int q=0;q<3;++q)bulk[k][q]+=own[q];
             const Vec push=node.force*share[node.part];
             force[k]+=push;
             moment[k]+=node.base.cross(push);
@@ -1049,6 +1057,7 @@ void Structure::prune_span(int side,bool reload){
         const auto& member=parts_[id];
         if(member.detached)continue;
         shear+=force[row];couple+=moment[row];
+        for(int q=0;q<3;++q)beyond[q]+=bulk[row][q];
         double web=0.,full=0.,width=0.,centroid=0.,sheet=0.,webs=0.;
         std::array<double,depth_cells> skins{},caps{};
         std::array<bool,depth_cells> box{},spar{};
@@ -1141,10 +1150,23 @@ void Structure::prune_span(int side,bool reload){
         part.stress=std::max(part.stress,std::min(ratio,rupture_ratio));
         // The existing bilinear fit hardens to 1.15 times yield at
         // terminal strain. Do not release merely because a hole exists.
-        if(ratio>rupture_ratio){
-            ruptured[row]=release=true;
-            shear=couple={};
+        auto& gap=span_open_[side][row];
+        const double over=ratio/rupture_ratio;
+        if(left<=0.)ruptured[row]=true;
+        else if(over>1. || gap.moving()){
+            double give=0.,swing=0.;
+            for(int end=0;end<2;++end){
+                const auto about=[&](int q){return end?beyond[q]:whole[q]-beyond[q];};
+                give+=1./std::max(.01,about(0));
+                swing+=1./std::max(.0001,about(2)-2.*rib.span*about(1)+rib.span*rib.span*about(0));
+            }
+            const auto lever=couple-rib.point(side,centroid/web).cross(shear);
+            const double pull=shear.length()*give+
+                (std::abs(lever.z)*rib.depth+std::abs(lever.y)*rib.chord())*swing;
+            ruptured[row]=gap.stretch(over,pull,mat.ductility*dx,fixed_dt);
+            if(over>1.){shear=shear/over;couple=couple/over;}
         }
+        if(ruptured[row]){release=true;shear=couple={};}
     }
     if(reload && !release)return;
     auto alive=[&](int i){

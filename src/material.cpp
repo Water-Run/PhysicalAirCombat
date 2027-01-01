@@ -761,7 +761,9 @@ std::vector<Structure::Tear> Structure::load_damaged_sections(){
             max_live=std::max(max_live,position);
         }
         double worst=0.,failed_cut=0.;
-        bool no_path=false;
+        bool no_path=false,parted=false;
+        auto& open=band_open_[id];
+        if(open.empty())open.resize(MaterialGrid::length);
         const auto limit=[&](Vec outward,double cut,double share){
             if(handed.empty())handed.assign(nodes_.size(),1.);
             for(std::size_t k=0;k<nodes_.size();++k)
@@ -894,18 +896,31 @@ std::vector<Structure::Tear> Structure::load_damaged_sections(){
             const double concentration=plate?1.+2.*std::pow(1.-stock/width,4.):1.;
             const double demand=concentration*std::hypot(axial+bending,std::sqrt(3.)*(transverse+torsion));
             const double yield=mat.yield*(1.-.79*p.fire)*(1.-.68*p.fatigue);
-            if(demand>rupture_ratio*yield)limit(outward,cut,rupture_ratio*yield/demand);
+            const double over=demand/(rupture_ratio*std::max(1.,yield));
+            if(over>1.)limit(outward,cut,1./over);
+            if(over>1. || open[plane].moving()){
+                // Both sides turn about the cut and slide along it.
+                double mass[2]{},turn[2]{};
+                for(const auto& n:nodes_)if(n.connected){
+                    const int side=carried[n.part] && n.base.dot(outward)>cut;
+                    mass[side]+=n.mass;turn[side]+=n.mass*(n.base-neutral).squared();
+                }
+                const double give=1./std::max(.01,mass[0])+1./std::max(.01,mass[1]);
+                const double swing=1./std::max(.0001,turn[0])+1./std::max(.0001,turn[1]);
+                const double pull=shear.length()*give+moment.length()*swing*2.*std::max(ru,rv);
+                if(open[plane].stretch(over,pull,mat.ductility*span/bands,fixed_dt) && !parted){
+                    parted=true;failed_cut=cut;failed_direction=outward;
+                }
+            }
             if(demand/yield>worst){
                 worst=demand/yield;
-                failed_cut=cut;
-                failed_direction=outward;
             }
         }
         p.bending_ratio=std::max(p.bending_ratio,worst);
         // The demand is an elastic trial. The metal itself carries no more
         // than its hardened strength, and then parts.
         p.stress=std::max(p.stress,std::min(worst,rupture_ratio));
-        if((no_path || worst>rupture_ratio) && grid.lost<MaterialGrid::size)
+        if((no_path || parted) && grid.lost<MaterialGrid::size)
             tears.push_back({id,failed_direction,failed_cut});
         passed=handed;
     }

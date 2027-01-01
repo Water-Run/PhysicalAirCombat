@@ -84,7 +84,15 @@ void lug_support(){
                 }
                 Structure::Bearing bearing;
                 const Vec force{0.,.5*s.station_strength(station),0.};
-                const double share=s.contact_limit(id,a.stations[station],force,bearing);
+                constexpr double h=1./720.,inverse=1./15000.;
+                const double share=s.contact_limit(id,a.stations[station],force,bearing,inverse,h);
+                // The lugs part once the aircraft has moved past their stretch.
+                double speed=0.;
+                for(int k=0;k<720 && share<1. && !p.detached;++k){
+                    speed+=(1.-share)*force.y*h*inverse;
+                    Structure::Bearing now;
+                    s.contact_limit(id,a.stations[station],force+Vec{0.,speed/(h*inverse),0.},now,inverse,h);
+                }
                 test((first==1 && share==1. && !p.detached) ||
                      (first==4 && share>0. && share<1. && p.detached),
                      "reaction ignored the surviving lug area");

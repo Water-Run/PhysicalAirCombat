@@ -495,10 +495,13 @@ void leak_and_fracture(Terrain& terrain){
     require(tank.leak_kg_s>0. && a.fuel_released_kg>0.,"low breach remained dry");
     near(kg-tank.fuel_kg,(tank.leak_kg_s+tank.transfer_kg_s)*fixed_dt,1.e-8,"leak debit counted twice");
     const double retained=tank.fuel_kg;
-    Structure::Bearing carried{};
     const auto& p=a.structure.part(id);
     const double demand=2.*a.structure.station_strength(6);
-    a.structure.contact_limit(id,bottom,{0.,demand,0.},carried);
+    // The load stays on until the aircraft has moved past the lugs' stretch.
+    for(int k=0;k<60 && !p.detached;++k){
+        Structure::Bearing carried{};
+        a.structure.contact_limit(id,bottom,{0.,demand,0.},carried,1./400.,1./60.);
+    }
     require(p.detached,"failed bracket retained its load");
     w.advance(1);
     require(!w.debris.empty() && tank.state==Rack::damaged,"no released adapter");

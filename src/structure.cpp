@@ -329,6 +329,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const auto& cut=shell_->cut[i];
         left_[i]={{cut.sag,cut.hog,cut.side,cut.area},1.};
     }
+    stock_hull();
     size_joints();
     outfit();
 }
@@ -459,7 +460,7 @@ double Structure::bearing_capacity(int index)const{
     return station_strength(index)*p.integrity()*(1.-.78*p.fire);
 }
 
-double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
+double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried,double inverse,double h,bool settled){
     auto& p=parts_.at(id);
     if(!pylon(id) || !p.active || p.detached)return 0.;
     const auto i=id-Pylon0;
@@ -490,8 +491,16 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     p.load_factor=std::max(p.load_factor,ratio);
     p.applied_load=carried.force;
     if(requested>capacity){
-        for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
-        connectivity();
+        // The aircraft keeps the speed that this reaction could not stop,
+        // and the lugs stretch by it. The corners of one rack move together.
+        const double slip=(1.-scale)*demand.length()*h*inverse;
+        const double more=std::max(0.,slip-carried.slip);
+        rack_open_[i]+=settled?.5*more*more/std::max(1.e-9,inverse*capacity):more*h;
+        carried.slip=std::max(carried.slip,slip);
+        if(capacity<=0. || rack_open_[i]>=section_material(spec_,id).ductility*2.*p.half.y){
+            for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
+            connectivity();
+        }
     }
     return scale;
 }
