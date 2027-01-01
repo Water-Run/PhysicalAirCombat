@@ -94,7 +94,7 @@
 
 - [当前图幅与机场](scenery30.md) · [交通图、比例尺与地名](chart30.md) · [航图范围和后续扩展](requirements/map-plan.md)
 - [最新机体复核](aircraft30.md) · [观察视图与标签](flight-review30.md) · [机体与引擎照片](component-photographs.md)
-- [系统、结构与破坏复验](physics30.md) · [步内时间](input-clock.md) · [处理耗时](clock-profile.md)
+- [系统、结构与破坏复验](physics30.md) · [步内时间](input-clock.md) · [处理耗时](clock-profile.md) · [步率一致性与选择](time-steps.md)
 - [界面语言与当地地名](language30.md) · [手册与试听](handbook30.md) · [试验脚本与镜头](photographs.md)
 
 - [交通与地图更新](map-updates.md)说明如何对照两期 OSM 要素，定位道路、楼群和水域的变化。
