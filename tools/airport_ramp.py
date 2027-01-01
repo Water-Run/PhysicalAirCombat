@@ -292,8 +292,9 @@ def apron_service(s,index):
         for j in range(2):
             x,z=1.28+3.61*j,-9.35
             h=s.earth(x,z)
-            s.box(x,h+.585,z,3.12,.483,1.69,"486574",PLAIN,solid=True)
-            s.box(x,h+1.292,z,2.78,.98,1.61,"aab4b8",LOUVRE,solid=True)
+            with s.rolling():
+                s.box(x,h+.585,z,3.12,.483,1.69,"486574",PLAIN,solid=True)
+                s.box(x,h+1.292,z,2.78,.98,1.61,"aab4b8",LOUVRE,solid=True)
             with s.detail():
                 for sign in (-1.,1.):
                     for axle in (-1.,1.):

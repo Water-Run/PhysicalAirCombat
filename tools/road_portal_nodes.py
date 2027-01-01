@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Find surface gates that lead only to a different underground segment.
 
+A gate in the strip of a runway goes the same way. The tunnel passes below the
+runway there, and its real mouth lies in a cutting narrower than one cell of
+the terrain. At the level of the graded strip its header would stand 6 m high
+beside the runway.
+
 The tunnel nodes, widths and station positions come from the existing
 Geofabrik snapshots. © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -14,10 +19,25 @@ from scipy.spatial import cKDTree
 from strait_pages import verify_source,CITY,ROOT
 
 
+def strips():
+    """A test for points, given in degrees, on the strip of any runway."""
+    import airfield_clearance as clearance
+    from civic_geometry import scales
+    fields=json.loads((ROOT/"data/airfields.json").read_text("utf8"))
+    def inside(lon,lat):
+        for f in fields:
+            if abs(lon-f["lon"])>.06 or abs(lat-f["lat"])>.06:continue
+            along,across=clearance.local(f,0.,0.,lat,lon,*scales(f["lat"]))
+            if abs(across)<clearance.strip(f) and -clearance.BEYOND<along<f["length"]+clearance.BEYOND:return f
+        return None
+    return inside
+
+
 def hidden_nodes(cache):
     import osmium
     from transport_source import mode,UNDERGROUND
     result={}
+    beside=strips()
     from map_edges import SOURCES, contains
     for pbf in SOURCES:
         file=cache/pbf.name
@@ -41,6 +61,9 @@ def hidden_nodes(cache):
                 endings[train,ref].append((obj.id,lon,lat))
             for ref,_,_ in nodes[1:-1]:
                 interior[train,ref]=obj.id
+        for key,found in endings.items():
+            line,lon,lat=found[0]
+            if beside(lon,lat):result[f"{int(key[0])}.{key[1]}"]=[line,0,lon,lat]
         candidates={k for k,v in endings.items() if len(v)==1 and k in interior and interior[k]!=v[0][0]}
         if not candidates:continue
         # A portal on a genuine transition to the surface must survive.
@@ -99,6 +122,7 @@ def claimed(city,source):
     ports,pages=gates(city)
     index=cKDTree(ports[:,[3,11]])
     hits={}
+    beside=strips()
     for code,data in source.items():
         key,ref=code.split(".")
         projected=(np.asarray(data[2:])-[119.,26.])*[GRID[0],-GRID[1]]
@@ -106,6 +130,10 @@ def claimed(city,source):
         if len(pick)>1:raise ValueError("Ambiguous underground junction")
         if not pick:continue
         i=pick[0]
+        # Nothing stands up where the whole gate is below the strip.
+        if not data[1]:
+            field=beside(*data[2:])
+            if ports[i,7]+ports[i,13]+.72<field["alt"]+.3:continue
         hits[i]=[int(ref),*data]
     return ports,pages,hits
 

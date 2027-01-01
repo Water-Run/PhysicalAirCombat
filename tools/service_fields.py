@@ -5,6 +5,7 @@ Only the runway follows a public source. The lane, apron, hut and masts are one
 common layout fitted beside every such runway. They are not copied from the
 site: no real taxiway, shelter, parking or building plan is used here.
 """
+import airfield_clearance as clearance
 from airport_furniture import hatched, hold, light_mast, line, vehicle
 from civic_airports import APRON
 from civic_geometry import CANOPY, GLASS, LOUVRE, ROOF, Site
@@ -36,14 +37,18 @@ def link(site, field, other):
         site.paving((a+b)*.5, -u, b-a+.3, 18.7, .074, "777d7d", APRON, 23.)
         site.clearance((a+b)*.5, -u, b-a, 21.)
         line(site, (a+b)*.5, -u, b-a, .8)
-        if b-a > 90.:
-            hold(site, a+18., -u, 16.5)
-            hold(site, b-18., -u, 16.5)
+        site.lane([(a, -u), (b, -u)])
+        # Distance to hold from the edge of each strip, the left one first.
+        near, far = (clearance.hold(f)-f["width"]*.5 for f in ((field, other) if x > 0 else (other, field)))
+        if b-a > near+far+6.:
+            hold(site, a+near, -u, 16.5, 1)
+            hold(site, b-far, -u, 16.5, -1)
 
 
 def service(field, plan, others, cab):
     side, centre = plan["side"], plan.get("ramp", plan.get("fitted"))
     site = Site("terminal_"+field["id"].lower(), field["name"]+"机场场区", field["lat"], field["lon"], base=field["alt"], near=1980., far=17200.)
+    site.letter = clearance.served([field, *others])
     edge = field["width"]*.5
     full = field["length"] >= LONG and not plan.get("compact")
     with site.at(angle=field["heading"]):
@@ -51,16 +56,20 @@ def service(field, plan, others, cab):
             taxiway(site, field, side)
             begin, end, span = 141.5, 232., 320.
         else:
-            begin, end, span = edge+32., edge+88., 118.
+            # Hut, masts and tower stand behind this apron, clear of the strip.
+            end, span = max(edge+88., clearance.strip(field)+4.), 118.
+            begin = end-56.
             site.paving(side*(edge+begin)*.5, -centre, begin-edge+.4, 15., .074, "777d7d", APRON, 21.)
             site.clearance(side*(edge+begin)*.5, -centre, begin-edge, 18.)
             line(site, side*(edge+begin)*.5, -centre, begin-edge, .7)
-            hold(site, side*(edge+18.), -centre, 13.)
+            hold(site, side*min(clearance.hold(field), begin-4.), -centre, 13., side)
         middle, depth = (begin+end)*.5, end-begin
         site.paving(side*middle, -centre, depth, span, .071, "858881", APRON, 27.)
         site.clearance(side*middle, -centre, depth+4., span+4.)
         lane = begin+(17. if full else 12.)
         line(site, side*lane, -centre, .72, span-14.)
+        site.lane([(side*lane, -centre-span*.5+7.), (side*lane, -centre+span*.5-7.)], stand=True)
+        site.lane([(side*(131. if full else edge), -centre), (side*lane, -centre)])
         bays = 6 if full else 2
         for k in range(bays):
             z = -centre+((k+.5)/bays-.5)*(span-14.)

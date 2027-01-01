@@ -4,6 +4,7 @@
 #include <aircombat/rain.hpp>
 #include <aircombat/flight.hpp>
 #include <aircombat/water.hpp>
+#include <aircombat/wind_cone.hpp>
 #include <aircombat/housing.hpp>
 #include <aircombat/street_pages.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
@@ -51,6 +52,7 @@ protected:
         ClassDB::bind_method(D_METHOD("burn_sites"),&FlightRuntime::burn_sites);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
         ClassDB::bind_method(D_METHOD("weather_grid","preset","seed","runway"),&FlightRuntime::weather_grid);
+        ClassDB::bind_method(D_METHOD("wind_cones","plan","places","seconds"),&FlightRuntime::wind_cones);
         ClassDB::bind_method(D_METHOD("column_rain","base","top","cover","activity","height","deficit"),&FlightRuntime::column_rain);
         ClassDB::bind_method(D_METHOD("drops","rate","density"),&FlightRuntime::drops);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
@@ -105,6 +107,43 @@ public:
         try{
             const auto& pixels=aircombat::climate_grid(aircombat::Weather(preset),unsigned(seed),runway).pixels;
             if(result.resize(pixels.size())==OK)std::copy(pixels.begin(),pixels.end(),result.ptrw());
+        }catch(const std::exception&){return {};}
+        return result;
+    }
+    // The cloth of wind direction indicators in the air of a flight plan, at
+    // rows of latitude, longitude, altitude and ground. Needs no open world.
+    // Per row: wind to the east, to the north, then droop and opening.
+    PackedFloat32Array wind_cones(const Dictionary& plan,const PackedFloat64Array& places,double seconds)const{
+        using aircombat::WindCone;
+        PackedFloat32Array result;
+        try{
+            aircombat::Mission m;
+            m.weather=aircombat::Weather(int(plan.get("weather",1)));
+            m.seed=unsigned(int(plan.get("seed",20)));
+            if(plan.has("weatherSeed"))m.weather_seed=unsigned(int(plan["weatherSeed"]));
+            m.runway=int(plan.get("runway",0));
+            m.cover=plan.get("cover",-1.);
+            m.hour=plan.get("hour",16.5);
+            if(plan.has("wind_east") && plan.has("wind_north")){
+                m.measured=true;
+                m.wind_east=plan["wind_east"];
+                m.wind_north=plan["wind_north"];
+                m.temperature=plan.get("temperature",m.temperature);
+                m.pressure_msl=plan.get("pressure_msl",m.pressure_msl);
+            }
+            const int count=int(places.size()/4),stride=2+2*WindCone::links;
+            if(result.resize(count*stride)!=OK)return {};
+            auto* out=result.ptrw();
+            for(int i=0;i<count;++i,out+=stride){
+                const auto* p=places.ptr()+i*4;
+                const auto air=aircombat::air_at(m,{p[0],p[1],p[2]},seconds,p[3]);
+                const auto cone=aircombat::wind_cone(std::hypot(air.wind.x,air.wind.z),air.density);
+                out[0]=float(air.wind.x);out[1]=float(-air.wind.z);
+                for(int k=0;k<WindCone::links;++k){
+                    out[2+k]=float(cone.droop[k]);
+                    out[2+WindCone::links+k]=float(cone.filled[k]);
+                }
+            }
         }catch(const std::exception&){return {};}
         return result;
     }

@@ -7,11 +7,16 @@ const ITEMS=preload("res://instances.gd")
 const PAVEMENT=preload("res://shaders/pavement.gdshader")
 const STRUCTURES=preload("res://shaders/building.gdshader")
 const BULBS=preload("res://shaders/bulb.gdshader")
+const CONES=preload("res://wind_cones.gd")
 static var approaches:Dictionary={}
+static var sign_places:Dictionary={}
 
 static func install_approaches(root:String)->void:
     var path:=root+"/airfield-guide/approach.json"
     approaches=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+    path=root+"/airfield-guide/signs.json"
+    sign_places=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+    CONES.install(root)
 
 var state:Dictionary
 var tarmac:=ShaderMaterial.new()
@@ -31,6 +36,7 @@ var strip:MeshInstance3D
 var ground_tile:Texture2D
 var ground_origin:Array=[]
 var graded_strip:Dictionary={}
+var cones:CONES
 
 func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
@@ -83,6 +89,10 @@ func _fit_out()->void:
     # them into the scene before the volume pass integrates transmittance.
     lights.render_priority=-91
     _edge_lights(l,float(state.width))
+    for lamp in CONES.lamps(state):lamps.light(lamp,.32,Color("fff0d8"),1.)
+    cones=CONES.new()
+    add_child(cones)
+    cones.open(state)
     if active:
         if training_yard:
             _hangars(l)
@@ -194,20 +204,22 @@ func _hangars(l:float) -> void:
             blocks.block(row+Vector3(-6.+7.*k,13.952,0.),Vector3(3.28,.992,3.12),Color("b7baaf"))
     for n in range(-5,6):
         var col:=Color("f8f3e9") if n%2==0 else Color("c12614")
-        blocks.block(Vector3(-62.,.83,43.-n*1.81),Vector3(1.61,1.66,1.81),col)
+        # Outside the 140 m strip, as tools/airfield_clearance.py has it.
+        blocks.block(Vector3(-141.,.83,43.-n*1.81),Vector3(1.61,1.66,1.81),col)
+    # Between the hangars. 51 m from the centre of the lane at 133 m is the
+    # least distance to an object for the widest aircraft.
     for j in 12:
-        var position_:Vector3=Vector3(153.,0.,-l*(.32+j*.034))
+        var position_:Vector3=Vector3(212.,0.,-(l*.51+(j-5.5)*63.1))
         blocks.block(position_+Vector3.UP*8.5,Vector3(.22,17.,.22),zinc)
         blocks.block(position_+Vector3(0.,17.,0.),Vector3(.61,.55,3.),concrete)
         lamps.light(position_+Vector3(0.,17.,0.),.77,Color("ffe0bb"),1.24)
 
 func _signs(l:float) -> void:
     # Scenery::airport has the contact bodies at the same places.
-    var entry:=clampf(l*.035,61.,93.) if training_yard else 120.
-    var spacing:=(l-2.*entry)/4.
-    for i in 5:
-        var z:=21.2-entry-spacing*i
-        var point:=Vector3(state.width*.5+23.545,.94,z)
+    var row:Dictionary=sign_places.get(str(state.id)+"-"+str(state.end),{"side":1,"at":[]})
+    for i in row.at.size():
+        var z:=-float(row.at[i])
+        var point:=Vector3(float(row.side)*(state.width*.5+23.545),.94,z)
         blocks.block(point,Vector3(4.09,1.05,.189),Color("271e1b"))
         for x in [-1.52,1.52]:
             blocks.block(point+Vector3(x,-.65,0.),Vector3(.13,.64,.127),Color("787a73"))
@@ -283,6 +295,7 @@ func sync(geo:GEO,atmosphere:Dictionary,terrain:MeshInstance3D=null,eye:=Vector3
         if detailed:
             structures.set_shader_parameter(parameter,atmosphere[parameter])
     if detailed:
+        cones.light(atmosphere)
         structures.set_shader_parameter("map_height",geo.alt)
         structures.set_shader_parameter("room_use",atmosphere.get("room_use",Vector3.ONE))
         lights.set_shader_parameter("darkness",atmosphere.night)
@@ -291,3 +304,7 @@ func sync(geo:GEO,atmosphere:Dictionary,terrain:MeshInstance3D=null,eye:=Vector3
         lights.set_shader_parameter("cloud_top",atmosphere.get("cloud_top",4300.))
         lights.set_shader_parameter("cloudiness",atmosphere.cloud_cover)
         lights.set_shader_parameter("eye_height",geo.alt)
+
+## The wind of the world in the cones of this strip, in the words of a flight plan.
+func blow(physics:RefCounted,plan:Dictionary,time:float,eye:Vector3)->void:
+    if visible and detailed:cones.blow(physics,plan,time,eye)

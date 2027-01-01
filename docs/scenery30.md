@@ -182,6 +182,7 @@ python tools/airfield_lights.py && python tools/aircraft.py
 python tools/landmarks.py
 python tools/tree_clearance.py --around 118.114706 24.534941
 python tools/housing.py && python tools/neighbourhoods.py --reseat
+python tools/wind_cones.py && python tools/runway_signs.py   # 风向袋和距离牌的位置，读上面做好的场区
 python tools/airfield_atlas.py --fill-gaps ZSAM         # 卫星图
 godot --path native -s res://tests/scenery_review.gd -- 2 gallery ZSAM   # 模型图
 python tools/airfield_views.py views.json ZSAM-05       # 改前改后对照机位

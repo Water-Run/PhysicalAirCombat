@@ -46,7 +46,10 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         camera.rotation_degrees=Vector3(settings.pitch,-settings.heading,0.)
     else:
         camera.look_at(geo.local(target,false),Vector3.UP)
-    air.setup({"weather":weather,"hour":hour,"day":day,"seed":seed,"runway":current})
+    var sky:={"weather":weather,"hour":hour,"day":day,"seed":seed,"runway":current}
+    for part in ["wind_east","wind_north","temperature","pressure_msl"]:
+        if settings.has(part):sky[part]=settings[part]
+    air.setup(sky)
     var wait_start:=Time.get_ticks_usec()
     for i in 960:
         var status:=land.prepare_position(point)
@@ -70,7 +73,9 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         var t:=float(settings.get("time",0.))
         air.sync(geo,t,focus)
         land.sync(geo,t,air.parameters)
-        for node in all_ports:node.sync(geo,air.parameters)
+        for node in all_ports:
+            node.sync(geo,air.parameters)
+            node.blow(air.physics,sky,t,camera.position)
         city.sync(geo,air.parameters)
         await RenderingServer.frame_post_draw
         now=Time.get_ticks_usec()

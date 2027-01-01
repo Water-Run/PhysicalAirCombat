@@ -8,6 +8,7 @@ operational airport diagram. Angles and deck lengths are in scene units.
 from math import ceil, cos, radians, sin, pi
 import shapely as sp
 
+from airfield_clearance import hold as limit
 from civic_geometry import CANOPY, GLASS, LANE, LAWN, LOUVRE, PAVING, ROOF
 from airport_furniture import line, light_mast, apron_stand, vehicle, link_access, hold, curve
 from civic_airports import APRON, SKYLIGHT, garage
@@ -20,6 +21,7 @@ def taxiway(s,f,side):
     x=131.*side
     s.paving(x,-l*.5,22.,l-222.,.071,"767b7c",APRON,25.)
     s.clearance(x,-l*.5,24.,l-218.)
+    s.lane([(x,-111.),(x,111.-l)])
     line(s,x,-l*.5,.79,l-221.)
     for off in (-9.7,9.7):
         line(s,x+off,-l*.5,.43,l-222.,"d3bf83")
@@ -29,8 +31,9 @@ def taxiway(s,f,side):
         centre=.5*(x+side*b)
         s.paving(centre,-u,width,18.7,.074,"777d7d",APRON,23.)
         s.clearance(centre,-u,width+1.,21.)
+        s.lane([(side*b,-u),(x,-u)])
         line(s,centre,-u,width,.8)
-        hold(s,side*(b+18.),-u,16.5)
+        hold(s,side*limit(f),-u,16.5,side)
         radius=13.6
         if k:
             curve(s,side*(131.-radius),-u+radius,radius,-pi*.5,0. if side>0 else -pi)
@@ -230,24 +233,31 @@ def complex_apron(s,field,fields,outlines,cab):
         cab(s,805.,-1580.,False,True)
         for x in (256.,1268.):
             line(s,x,-2748.,.83,2478.)
+            s.lane([(x,-1509.),(x,-3987.)],stand=True)
             for offs in (-11.,11.):line(s,x+offs,-2748.,.41,2478.,"e4d9a2")
         line(s,753.,-2361.,996.,.88)
+        s.lane([(255.,-2361.),(1251.,-2361.)],stand=True)
         # The middle lane has a link on each side. The northern
         # parcel joins its own runway and a common east-west link.
         s.paving(-131.,-1750.,22.,973.,.07,"778281",APRON,18.)
         for u in (1304.,2177.):
             s.paving(-80.,-u,103.,20.,.074,"747b7e",APRON,18.)
             line(s,-80.,-u,103.,.79)
-            hold(s,-48.,-u,17.)
+            s.lane([(-28.5,-u),(-131.,-u)])
+            hold(s,-limit(field),-u,17.,-1)
         line(s,-131.,-1750.,.78,973.)
+        s.lane([(-131.,-1263.5),(-131.,-2236.5)])
         for x,z in ((-131.,-1950.),(-1502.,-1950.),(1422.,-2401.),
                     (1422.,-1677.),(131.,-2090.),(131.,-3590.)):
             q=(-739. if x<0 else 256. if x<600. else 1268.)
             s.paving((x+q)*.5,z,abs(x-q)+4.,26.,.072,"767b75",APRON,23.)
             line(s,(x+q)*.5,z,abs(x-q),.9)
+            s.lane([(x,z),(q,z)])
         line(s,-739.,-1779.,.83,1148.)
+        s.lane([(-739.,-1205.),(-739.,-2353.)],stand=True)
         for side in (-1.,1.):
             line(s,-739.+side*361.,-1779.,.86,1135.)
+            s.lane([(-739.+side*361.,-1211.5),(-739.+side*361.,-2346.5)],stand=True)
             for k in range(9):
                 apron_stand(s,-739.+side*239.,-1338.-k*108.,-side,93.,slot=k)
     else:
@@ -268,11 +278,13 @@ def complex_apron(s,field,fields,outlines,cab):
         cab(s,596.,-1424.,False,True)
         for x in (319.,1279.):
             line(s,x,-1578.,.85,2458.)
+            s.lane([(x,-349.),(x,-2807.)],stand=True)
             for v in (-13.,13.):line(s,x+v,-1578.,.42,2458.,"e7d7ac")
         for u in (409.,1264.,2312.,2649.):
             for x,q in ((131.,319.),(1279.,1468.)):
                 s.paving((x+q)*.5,-u,q-x,23.,.072,"72797b",APRON,23.)
                 line(s,(x+q)*.5,-u,q-x,.8)
+                s.lane([(x,-u),(q,-u)])
             if u<1500.:
                 # Stop on either side of the middle strip. Its own
                 # surface and touchdown lights keep their original datum.
@@ -280,7 +292,8 @@ def complex_apron(s,field,fields,outlines,cab):
                     s.paving((x+q)*.5,-u,q-x,21.,.072,"747c7a",APRON,23.)
                     s.clearance((x+q)*.5,-u,q-x,23.)
                     line(s,(x+q)*.5,-u,q-x,.8)
-                for x in (1546.,1653.):hold(s,x,-u,18.)
+                    s.lane([(x,-u),(q,-u)])
+                for way in (-1,1):hold(s,1599.3+way*limit(field),-u,18.,way)
     service_edges(s,hk)
     gate_rows(s,polygons)
     # Place each lane in the strip's own local basis. Even a tiny

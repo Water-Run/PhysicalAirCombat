@@ -13,6 +13,8 @@ import numpy as np
 import shapely as sp
 from shapely.affinity import translate
 
+import airfield_clearance as clearance
+
 from civic_geometry import (
     Site, ROOT, PLAIN, STONE, SCREEN, CANOPY, GLASS, LOUVRE, PAVING, GRID,
     MARK, LAMP, ROOF, BEACON, WALL, TILE, rect, LAWN, LANE, scales
@@ -263,6 +265,7 @@ def taxi_route(site,points):
         dx,dz=site.local(lat,lon)
         way.append((dx*site.cs+dz*site.sn,dz*site.cs-dx*site.sn))
     site.path(way,23.,.064,"777977",APRON)
+    site.lane(way)
     site.path(way,.72,.19,"eeb655")
     for (x0,z0),(x1,z1) in zip(way,way[1:]):
         # Overlapping squares along the lane follow its bends.
@@ -320,6 +323,7 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
     if shaxian:
         exits=[1595.]
         lane=231.
+        site.lane([(side*lane,-center-(span-29.)*.5),(side*lane,-center+(span-29.)*.5)],stand=True)
         paint_line(site,side*lane,-center,.74,span-29.)
         for k in range(8):
             z=-1245.-41.*k
@@ -342,6 +346,7 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
         site.clearance(side*lane,-length*.5,25.,turn+22.)
         exits=[station+i*turn*.25 for i in range(5)]
         paint_line(site,side*lane,-length*.5,.72,turn)
+        site.lane([(side*lane,-station),(side*lane,station-length)])
         for offset_m in (-7.74,7.74):
             paint_line(site,side*lane+offset_m,-length*.5,.38,turn,"c9ab72")
     elif not network:
@@ -357,8 +362,11 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
         site.paving(cross,-along,lane-offset+.17,depth,.076,"82837f",APRON,21.)
         site.clearance(cross,-along,lane-offset+.24,depth+2.)
         paint_line(site,cross,-along,lane-offset,.78)
+        site.lane([(side*offset,-along),(side*lane,-along)])
         if lane-offset>=32.:
-            hold(site,side*(offset+18.),-along,depth-1.8)
+            # A lane that the public outline leaves closer than the standard
+            # has its holding line as far out as it can be.
+            hold(site,side*max(offset+18.,min(clearance.hold(field),lane-14.)),-along,depth-1.8,side)
             for direction in (-1.,1.):
                 paint_line(site,cross,-along+direction*(depth*.5-1.3),lane-offset,.44,"dfc778")
             if not shaxian and not small and network:
@@ -377,11 +385,13 @@ def forecourt(site,field,side,shape,*,network=True,route=()):
         spine=231. if shaxian else begin+24.
         if not shaxian:
             paint_line(site,side*spine,-center,.81,span*.96)
+            site.lane([(side*spine,-center-span*.48),(side*spine,-center+span*.48)],stand=True)
             if not isolated:
                 for k in (-1.,1.):
                     pos=center+k*span*.43
                     if lane<spine:
                         paint_line(site,side*(lane+spine)*.5,-pos,spine-lane,.81)
+                        site.lane([(side*lane,-pos),(side*spine,-pos)])
         for edge in (-1.,1.):
             paint_line(site,side*(begin+end)*.5,-center+edge*(span*.5-5.),d*.96,.83,"ece9db")
     # The point samples above the terminal must use the same ground
@@ -430,6 +440,7 @@ def xiangan(field):
     """Original four-wing interpretation of the published terminal massing."""
     site=Site("xiangan_terminals","厦门翔安国际机场航站区",field["lat"],field["lon"],
               base=field["alt"],source=[522140037,1157088819],near=2850.,far=22400.)
+    site.letter=clearance.letter(field)
     with site.at(angle=field["heading"]):
         # Positive local X points towards the south runway. The elevated
         # arrivals curb is on the west of the main concourse.
@@ -437,6 +448,7 @@ def xiangan(field):
         site.paving(1129.,-1645.,1404.,1586.,.04,"888e8b",APRON,27.)
         for xx in (482.,1776.):
             paint_line(site,xx,-1645.,.96,1522.)
+            site.lane([(xx,-884.),(xx,-2406.)],stand=True)
             for edge in (-1,1):
                 paint_line(site,xx+edge*19.,-1645.,.68,1522.,"d9d8ca")
         for u in (916.,1645.,2330.):
@@ -455,8 +467,8 @@ def xiangan(field):
                         paint="eae2cf" if j%2==0 else "71889b")
             for k in range(7):
                 d=809.+k*236.
-                light_mast(site,1129.+side*629.,-d,17.2)
-                vehicle(site,1129.+side*638.,-d+12.,90.,coach=True)
+                light_mast(site,1129.+side*606.,-d,17.2)
+                vehicle(site,1129.+side*603.,-d+12.,90.,coach=True)
 
         for side in (-1,1):
             x=1129.+side*716.
@@ -539,16 +551,20 @@ def xiangan(field):
             end=3800. if x<1000. else 3600.
             site.paving(x,shift-end*.5,22.,end-288.,.055,"797b7a",APRON,25.)
             paint_line(site,x,shift-end*.5,.89,end-288.)
+            site.lane([(x,shift-144.),(x,shift-end+144.)])
             for i in range(5):
                 u=148.+(end-296.)*.25*i
                 start=23. if x<1000. else 2235.
                 site.paving(.5*(start+x),shift-u,abs(start-x),21.,.056,"818281",APRON,25.)
                 paint_line(site,.5*(start+x),shift-u,abs(start-x),.84)
-                hold(site,start+(21. if x<1000. else -21.),shift-u,17.5)
+                site.lane([(start,shift-u),(x,shift-u)])
+                way=1 if x<1000. else -1
+                hold(site,(0. if way>0 else 2258.)+way*clearance.hold(field),shift-u,17.5,way)
             for i in (-1,1):
                 other=1129.+(-1. if x<1000. else 1.)*716.
                 site.paving((x+other)*.5,-1650.+i*724.,abs(x-other),24.,.057,"818281",APRON,25.)
                 paint_line(site,(x+other)*.5,-1650.+i*724.,abs(x-other),.97)
+                site.lane([(x,-1650.+i*724.),(other,-1650.+i*724.)])
     return site
 
 
@@ -571,26 +587,27 @@ def strip_index():
 def runway_exclusions(rows,lon,lat,east,north,fields):
     """Route corrections into the shared visual and contact exclusion.
 
-    Keep measured structures where possible. Restrict the height envelope
-    to synthetic infill and only replace a mapped neighbour if its box
-    actually intersects the modelled strip, including the graded shoulder.
+    Keep measured structures where possible, and only replace a mapped
+    neighbour if its box actually intersects the modelled pavement and its
+    shoulder. Synthetic infill keeps off the whole strip, the safety areas
+    at its ends and the height envelope of the approach.
     """
     removed=set()
     if not fields or not len(rows):return removed
     x,z,base,w,h,d,yaw,_,_,kind=rows.T
     for field in fields:
-        u=field["heading"]*pi/180.
-        s,c=sin(u),cos(u)
-        dx=x+(lon-field["lon"])*east
-        dz=z+(field["lat"]-lat)*north
-        forward=dx*s-dz*c
-        cross=np.abs(dx*c+dz*s)
+        forward,right=clearance.local(field,x,z,lat,lon,east,north)
+        cross=np.abs(right)
         outside=np.maximum(-forward,forward-field["length"])
         radius=np.hypot(w,d)*.5
         pavement=(cross<field["width"]*.5+19.+radius)&(outside<51.+radius)
-        corridor=(kind==1)&(cross<82.+.07*outside+radius)&(outside<3000.)
-        high=corridor&(base+h+1.>field["alt"]+.04*(outside-radius))
-        removed.update(int(i) for i in np.flatnonzero(high|((kind<=1)&pavement)))
+        # The corridor widens from the end of the runway. Beside the runway
+        # it keeps its first width.
+        ahead=np.maximum(0.,outside)
+        corridor=(cross<82.+.07*ahead+radius)&(ahead<3000.)
+        high=corridor&(base+h+1.>field["alt"]+.04*(ahead-radius))
+        estimated=(kind==1)&(high|clearance.within(field,forward,right,radius))
+        removed.update(int(i) for i in np.flatnonzero(estimated|((kind<=1)&pavement)))
     return removed
 
 
@@ -619,6 +636,7 @@ def far_side(field,info,fields,table):
     """The apron on the other face of halls that stand between two strips."""
     site=Site("terminal_%s_%s"%(field["id"].lower(),field["end"].lower()),field["name"]+"机场站坪",
               field["lat"],field["lon"],base=field["alt"],near=1980.,far=17200.)
+    site.letter=clearance.served([f for f in fields if f["id"]==field["id"]])
     with site.at(angle=field["heading"]):
         halls=[seen_from(site,field,f,h) for f in fields if f["id"]==field["id"]
                for h in table[f["id"]+"-"+f["end"]].get("halls",[]) if h["osm"] in info["fronts"]]
@@ -670,6 +688,7 @@ def public_terminals():
         site=Site(name,field["name"]+"机场航站区",
                   field["lat"],field["lon"],base=field["alt"],near=1980.,far=17200.,
                   source=[int(h["osm"][1:]) for h in halls])
+        site.letter=clearance.served([f for f in fields if f["id"]==code])
         small=field["length"]<1800
         with site.at(angle=field["heading"]):
             if halls:
@@ -733,7 +752,7 @@ def public_terminals():
                     if len(outlines)<=3 and info.get("access",True):
                         forecourt_access(site,max(outlines,key=lambda a:a[0].area)[0],side,small)
             x0,z0,x1,z1=front.bounds
-            x,z=(x0+x1)*.5,z0-21.
+            x,z=clearance.beside(field,(x0+x1)*.5,3.1 if small else 7.),z0-21.
             if (z>-field["length"]+5. and abs(x)>field["width"]*.5+36. and
                     all(a[0].distance(sp.Point(x,z))>13. for a in outlines)):
                 cab(site,x,z,small)

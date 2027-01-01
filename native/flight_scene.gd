@@ -421,7 +421,13 @@ func landscape(seconds:float,time:float,solar_time:float)->void:
     city.sync(geo,air.parameters)
     var eye:=camera.get_camera_transform().origin
     var location:=geo.geo(eye,false)
-    for airport in airports:airport.sync(geo,air.parameters,ground,eye,location)
+    # The plan that the weather on the screen was set up with, and its clock.
+    var plan:=air.sea_plan.merged({"cover":air.weather_cover})
+    for name_ in ["hour","temperature","pressure_msl"]:
+        if config.has(name_):plan[name_]=config[name_]
+    for airport in airports:
+        airport.sync(geo,air.parameters,ground,eye,location)
+        airport.blow(air.physics,plan,air.weather_time,eye)
 
 func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->void:
     if not setup_ok or frame.is_empty():return
