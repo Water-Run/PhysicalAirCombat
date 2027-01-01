@@ -29,11 +29,11 @@ export function dragonNozzle(parent:T.Group,p:DragonFinish){
   const base=group(parent,"jet pipe",neck);
   const sleeve=group(base,"exhaust collar");
   const radius=.584,hinge=.18*depth;
-  rod(sleeve,p.dark,[0,0,-.116],[0,0,.042],.625,.598,80,true);
-  rod(sleeve,p.casing,[0,0,.042],[0,0,hinge],.598,radius,80,true);
-  for(const z of [-.055,.043,.117,hinge-.008]){
-    ring(sleeve,p.steel,[0,0,z],.599-.146*(z-.042),.006,72);
-  }
+  // The collar stays 4 mm inside the last skin ring, at z .087 here. The skin
+  // turns in to meet it (firebird.ts). Both have 80 sides.
+  rod(sleeve,p.dark,[0,0,-.116],[0,0,.042],.606,.590,80,true);
+  rod(sleeve,p.casing,[0,0,.042],[0,0,hinge],.590,radius,80,true);
+  for(const z of [.117,hinge-.008])ring(sleeve,p.steel,[0,0,z],.591-.042*(z-.042),.006,80);
   // The liner and petals use an identical zero-motion circle. Native
   // outlet deformation starts here, keeping the collar stationary.
   const throat=group(base,"nozzle liner");
@@ -44,7 +44,7 @@ export function dragonNozzle(parent:T.Group,p:DragonFinish){
   // the fixed sleeve without capping the gas path through the centre.
   for(let j=0;j<80;j++){
     const a=j*tau/80,b=(j+1)*tau/80,z=hinge-.042;
-    quad(sleeve,p.dark,[at(a,.507,z),at(a,.593,z),at(b,.593,z),at(b,.507,z)]);
+    quad(sleeve,p.dark,[at(a,.507,z),at(a,.584,z),at(b,.584,z),at(b,.507,z)]);
   }
   for(let j=0;j<24;j++){
     const a=j*tau/24;
@@ -103,7 +103,7 @@ export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],rib
     const count=Math.ceil((end-start)/.415);
     for(let j=0;j<=count;j++){
       const z=lerp(start,end,j/count);
-      if(part===1 && z< -3.902 && z> -6.0)continue;
+      if(part===1 && z< -3.55 && z> -6.0)continue;
       if(part===0 && z> -1.2 && z<1.1)continue;
       hoop(carrier,p.wall,shellAt(z),.012,-Math.PI,Math.PI,28);
     }
@@ -140,7 +140,7 @@ export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],rib
       const [x,y,z]=along(d);
       rod(canard,p.steel,[x,y,z-.413],[x,y,z+.262],.01,.008,12);
     }
-    const run:V[]=[[side*.376,.261,fore],[side*.438,.348,-2.211],[side*.531,.438,-1.139],
+    const run:V[]=[[side*.622,.300,fore],[side*.632,.348,-2.211],[side*.610,.438,-1.139],
       [side*.614,.352,.446],[side*.652,.242,1.523],[side*.621,.218,aft]];
     for(const shift of [-.052,0,.046]){
       line(inner(0),shift===0?p.brass:p.chrome,run.map(([x,y,z])=>[x,y+shift,z] as V),.011,8);

@@ -12,6 +12,7 @@ import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottom
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
 import {DragonFinish} from "./firebird_finish";
+import {lineBay,type Plan} from "./skew_bay";
 import {dragonGear,dragonSill,noseSill,wheelSlot} from "./firebird_gear";
 import {dragonCanopy,dragonSeat} from "./firebird_cockpit";
 import {dragonInterior,dragonNozzle} from "./firebird_interior";
@@ -40,6 +41,26 @@ const hull=smoothLoft(shells.slice(2,-1).map(row=>{
   return [z,w,lo,top,x,k] as Station;
 }),4);
 const intake=smoothLoft(shell.intake as Station[],4);
+// The passage carries 112 kg/s below choking, 0.46 m2 square to the flow.
+// It stays under the pressure tub, then climbs over the nose wheel bay.
+const inner:Station[]=[[-5.441,.579,-.701,-.269,0,.356],
+  [-5.215,.562,-.689,-.246,0,.375],[-4.802,.556,-.664,-.205,0,.40],
+  [-4.5,.560,-.610,-.108,0,.45],[-4.28,.565,-.575,-.035,0,.48],
+  [-4.13,.568,-.555,.065,0,.50],[-3.95,.572,-.400,.225,0,.50],[-3.8,.574,-.360,.240,0,.51],
+  [-3.5,.575,-.275,.275,0,.54],[-3.22,.578,-.182,.352,0,.58],
+  [-2.661,.572,-.158,.365,0,.67],[-1.876,.553,-.162,.385,0,.77],
+  [-1.241,.529,-.178,.412,0,.87],[-.26,.495,-.190,.448,0,.93],
+  [.747,.482,-.265,.480,0,.98],[1.584,.483,-.393,.565],[2.091,.486,-.4,.572]];
+const channel=smoothLoft(inner,4);
+/** Negative inside the inlet passage. */
+function inPassage(x:number,z:number,y:number){
+  const [,w,lo,hi,,k=1]=station(channel,z-lipLag(z,y));
+  return Math.pow(Math.abs(x)/(w+.003),2/k)+Math.pow(Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5+.003),2/k)-1;
+}
+// The lower lip sits behind the upper one. The offset fades within a metre.
+function lipLag(z:number,y:number){
+  return clamp((-y-.217)/.514)*.466*clamp(1.-(z+5.444)/1.04);
+}
 // Crown of the body between the hood and the fin, from the side outlines of
 // three aircraft of the display team. The skin swells into it on both sides.
 const crest=smoothLoft([[-3.95,0,0,1.06],[-3.5,0,0,1.066],[-3.22,0,0,1.064],[-2.72,0,0,1.056],[-2.15,0,0,1.032],
@@ -258,12 +279,15 @@ export class Firebird {
     const bare=hull.find(r=>r[0]>5.2)![0];
     const tail=segment(aft,seam[1],bare);
     segment(aft,bare,hull.at(-1)![0],p.casing);
+    // The skin turns in onto the exhaust collar, 1 mm clear of it.
+    const end=hull.at(-1)!,[cx,cy]=shell.nozzle;
+    loft(aft,p.casing,[end,[end[0]+.012,.5885,cy-.5885,cy+.5885,cx]],steps);
     hoop(aft,p.dark,station(hull,bare),.006);
     saddle(front);saddle(centre);
     openWell(front,[[-.315,.526,-5.971],[.315,.936,-3.923]]);
     // The curved intake starts below the pressure cell. Trim the lower
     // return of the barrel where it would otherwise cross the flow path.
-    openWell(front,[[-.519,-.691,-4.785],[.519,.052,seam[0]]],true);
+    openWell(front,[[-.65,-.70,-4.785],[.65,.40,seam[0]]],false,undefined,undefined,[inPassage]);
     for(const skin of [front,centre])
       openWell(skin,[[-.244,-.955,-4.1475],[.244,-.183,-2.4945]],true);
     for(const s of [-1,1]){
@@ -304,7 +328,7 @@ export class Firebird {
       // The forward joint stops at the walls of the nose-wheel well.
       // A full hoop would saw through the strut as the leg moved aft.
       const end=z<0?Math.PI-.274:Math.PI;
-      hoop(z<0?nose:aft,p.dark,station(hull,z),.004,-end,end);
+      hoop(z<0?nose:aft,p.dark,station(hull,z),.004,-end,end,steps);
     }
   }
 
@@ -316,8 +340,7 @@ export class Firebird {
       const pos=geo.attributes.position;
       for(let i=0;i<pos.count;i++){
         const z=pos.getZ(i),y=pos.getY(i);
-        const lip=clamp((-y-.217)/.514)*.466*clamp(1.-(z+5.444)/1.04);
-        pos.setZ(i,z+lip);
+        pos.setZ(i,z+lipLag(z,y));
       }
       geo.computeVertexNormals();
     };
@@ -327,20 +350,19 @@ export class Firebird {
       const lower=loft(part,p.belly,rows,64,arc,[0,0,0],limits);
       flare(lower);
       openWell(lower,[[-.244,-.956,-4.1475],[.244,-.331,-2.4945]],true);
+      // Inside the fuselage the passage rises through the roof of the cowl.
+      openWell(lower,[[-.65,-.60,-4.785],[.65,.50,-2.10]],false,undefined,undefined,[inPassage]);
     }
     const lip=intake[0];
-    const inner:Station[]=[[-5.441,.579,-.701,-.269,0,.356],
-      [-5.215,.562,-.689,-.246,0,.375],[-4.802,.546,-.589,-.184,0,.403],
-      [-4.314,.537,-.193,.024,0,.496],[-4.066,.543,-.145,.071,0,.498],
-      [-3.614,.547,-.138,.104,0,.532],[-3.22,.559,-.132,.189,0,.61],
-      [-2.661,.552,-.146,.304,0,.685],[-1.876,.526,-.149,.386,0,.77],
-      [-1.241,.489,-.188,.403,0,.88],[-.26,.435,-.202,.453,0,.94],
-      [.747,.461,-.279,.494,0,.98],[1.584,.481,-.393,.565],[2.091,.486,-.4,.572]];
     flare(loft(duct,p.steel,[lip,inner[0]],64));
-    const channel=smoothLoft(inner,4);
     flare(loft(duct,p.wall,channel.slice(0,5),64));
-    flare(loft(duct,p.cavity,channel.slice(4,25),64));
-    loft(group(core,"intake duct"),p.cavity,channel.slice(24),64);
+    const joint=channel.findIndex(q=>q[0]>=seam[0]-1e-6);
+    flare(loft(duct,p.cavity,channel.slice(4,joint+1),64));
+    loft(group(core,"intake duct"),p.cavity,channel.slice(joint),64);
+    // The passage closes the rear of the diverter slot, between cowl and belly.
+    // Its outer face is painted there. The skins are cut 3 mm outside the wall.
+    flare(loft(group(duct,"intake shoulder"),p.belly,channel.filter(q=>q[0]>-4.85&&q[0]< -3.4)
+      .map(([z,w,lo,hi,x=0,k=1]):Station=>[z,w+.0025,lo-.0025,hi+.0025,x,k]),64));
     // Fixed separator and six supporting struts precede the movable
     // internal ramp. They do not rotate through the cowl lip.
     box(duct,p.dark,[0,-.21,-5.321],[1.134,.018,.427],.008);
@@ -359,21 +381,35 @@ export class Firebird {
       }
       const cheek=group(duct,"intake shoulder");
       loft(cheek,p.slate,[[-5.128,.012,-.25,-.222,.582*side,.778],
-        [-4.714,.055,-.235,.094,.556*side,.77],[-4.047,.078,-.18,.188,.56*side,.75],
-        [-3.228,.092,-.144,.212,.566*side,.85]],21);
+        [-4.714,.050,-.160,.094,.575*side,.77],[-4.50,.028,-.080,.110,.596*side,.75]],21);
     }
     const n=gear.legs[0].door;
     noseSill(nose,p,ventral);
     const tub=group(this.parts[13],"forward wheel bay");
     const z=n.hinge[2];
-    box(tub,p.cavity,[0,-.185,z],[.469,.018,n.length-.012]);
-    for(const s of [-1,1]){
-      box(tub,p.wall,[s*.237,-.435,z],[.010,.482,n.length-.013]);
-      for(const f of [-.35,-.17,.03,.22,.37]){
-        rod(tub,p.strut,[s*.228,-.193,z+n.length*f],[s*.228,-.676,z+n.length*f],.006,.006,8);
+    // The roof steps down ahead of the trunnion, under the climbing duct.
+    const front=z-n.length*.5+.005,back=z+n.length*.5-.005;
+    const roof:[number,number][]=[[front,-.590],[-3.95,-.425],[-3.80,-.385],[-3.15,-.190],[back,-.185]];
+    const top=(at:number)=>{
+      const k=Math.max(1,roof.findIndex(q=>q[0]>=at-1e-9)),[a,b]=[roof[k-1],roof[k]];
+      return lerp(a[1],b[1],clamp((at-a[0])/(b[0]-a[0])));
+    };
+    for(let k=1;k<roof.length;k++){
+      const [a,b]=[roof[k-1],roof[k]];
+      quad(tub,p.cavity,[[-.2345,a[1],a[0]],[.2345,a[1],a[0]],[.2345,b[1],b[0]],[-.2345,b[1],b[0]]]);
+      quad(tub,p.cavity,[[-.2345,b[1]+.012,b[0]],[.2345,b[1]+.012,b[0]],[.2345,a[1]+.012,a[0]],[-.2345,a[1]+.012,a[0]]]);
+      for(const s of [-1,1])for(const [x,inward] of [[.232,true],[.242,false]] as const){
+        const f:[V,V,V,V]=[[s*x,-.676,a[0]],[s*x,-.676,b[0]],[s*x,b[1],b[0]],[s*x,a[1],a[0]]];
+        if((s>0)===inward)f.reverse();
+        quad(tub,p.wall,f);
       }
-      box(tub,p.wall,[0,-.448,z+s*(n.length*.5-.005)],[.47,.504,.012]);
     }
+    for(const s of [-1,1])for(const f of [-.35,-.17,.03,.22,.37]){
+      const at=z+n.length*f;
+      rod(tub,p.strut,[s*.228,top(at)-.008,at],[s*.228,-.676,at],.006,.006,8);
+    }
+    for(const at of [front,back])
+      box(tub,p.wall,[0,(top(at)-.70)*.5,at],[.47,top(at)+.70,.012]);
   }
 
   private surfaces(){
@@ -385,6 +421,10 @@ export class Firebird {
       for(const [part,rows] of [[inner,slices[0]],[outer,slices[1]]] as const){
         const fixed=foil(part,material,rows,side,{front:.116,rear:wing.hinge-.0014,uvScale:4.875,chordUV:true});
         if(part===inner){
+          // The bay is lined up to the upper skin; its outer edge runs aft and out.
+          const [x0,x1,z0,z1]=[rows[0][0]+.004,1.674,-.662,1.018];
+          lineBay(part,fixed,([[x0,z0],[wheelSlot(z0),z0],[x1,(x1-1.059)*1.084-.762],[x1,z1],[x0,z1]] as Plan)
+            .map(([x,z])=>[side*x,z]),[0,1,2,3],p.strut);
           openSlot(fixed,handed(side,[.024,-.955,-.662],[1.674,-.285,1.018]),side,wheelSlot);
         }
         // Recessed hinge webs keep the two control gaps closed in a

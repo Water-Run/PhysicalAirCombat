@@ -5,6 +5,7 @@ import * as T from "three";
 import {box,bulb,disc,group,hoop,lerp,line,loft,mesh,quad,ring,rod,sectionPoint,smooth,station,
   surface,tau,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
+import {openWell} from "./bays";
 import type {ChingKuoFinish} from "./chingkuo_finish";
 import fleet from "../../data/fleet.json";
 import shell from "../../data/shells/F-CK-1A.json";
@@ -18,10 +19,12 @@ function axis(i:number,z:number):V{
 const radial=(a:number,r:number,z:number):V=>[r*Math.sin(a),r*Math.cos(a),z];
 
 const inletCurve:Station[]=[[-2.152,.338,-.239,.239,.895],[-2.07,.329,-.233,.233,.895],[-1.861,.321,-.242,.242,.849],
-    [-1.574,.301,-.248,.248,.767],[-1.28,.279,-.24,.24,.647],
-    [-.894,.222,-.218,.218,.498],[-.559,.172,-.211,.211,.404],
-    [.123,.163,-.21,.21,.405],[.824,.177,-.235,.235,.409],
-    [1.418,.273,-.279,.279,.45],[1.618,.316,-.316,.316,.498]];
+    [-1.574,.301,-.248,.248,.767],[-1.28,.279,-.246,.246,.647],
+    // Between the wheel bays and the fuselage tank each path is tall and
+    // narrow. It keeps 0.19 m2, enough for 42.5 kg/s below choking.
+    [-.894,.205,-.292,.292,.478,.88],[-.76,.190,-.300,.300,.447,.85],
+    [-.559,.187,-.300,.300,.446,.85],[.123,.186,-.300,.300,.446,.85],
+    [.824,.190,-.300,.300,.446,.87],[1.418,.273,-.295,.295,.452,.95],[1.618,.316,-.316,.316,.498]];
 const liner=smoothLoft(inletCurve,4);
 const blendAt=(z:number)=>smooth((z+.656)/2.274);
 const bankAt=(z:number)=>.583*Math.max(0.,Math.min(1.,(-z-.661)/1.108));
@@ -104,7 +107,14 @@ function intake(parent:T.Group,p:ChingKuoFinish,s:number){
     return mesh(inlet,surface(xyz,uv,ix),mat);
   };
   const exterior=shell.intake as Station[];
-  duct(smoothLoft(exterior,5),p.pale);
+  const pod=duct(smoothLoft(exterior,5),p.pale);
+  // The pod skin ends where it enters the fuselage. Its hidden part would
+  // otherwise close the passage behind it.
+  const hull=smoothLoft(shell.barrel as Station[],4),gap=.014;
+  openWell(pod,[[Math.min(0,s*1.4),-.62,-1.75],[Math.max(0,s*1.4),.46,-.70]],false,undefined,undefined,[(x,z,y)=>{
+    const [,w,lo,hi,,k=1]=station(hull,z);
+    return Math.pow(Math.abs(x)/(w-gap),2/k)+Math.pow(Math.abs(y-(lo+hi)*.5)/((hi-lo)*.5-gap),2/k)-1;
+  }]);
   const edges:Station[]=[exterior[0],[-2.162,.355,-.257,.257,x0],[-2.171,.348,-.25,.25,x0],
     [-2.168,.343,-.244,.244,x0],[-2.152,.338,-.239,.239,x0]];
   // Turn the front edge over onto an inward-facing wall.
@@ -145,7 +155,8 @@ function aftShell(tail:T.Group,p:ChingKuoFinish,skin:Station[],i:number,s:number
   const edge=skin.at(-1)!;
   const [x0,y0]=axis(i,0);
   const thread:V[]=[];
-  for(let j=0;j<=42;j++)thread.push(sectionPoint(edge,s*Math.PI*j/42));
+  // The skin ahead has 96 sides. Other steps would weave through its last ring.
+  for(let j=0;j<=48;j++)thread.push(sectionPoint(edge,s*Math.PI*j/48));
   for(let j=1;j<24;j++)thread.push([0,lerp(edge[2],edge[3],j/24),edge[0]]);
   const xyz:number[]=[],uv:number[]=[],ix:number[]=[],count=thread.length;
   for(let k=0;k<=11;k++){
@@ -174,9 +185,10 @@ function jet(parent:T.Group,p:ChingKuoFinish,i:number){
   const base=group(parent,"jet pipe",axis(i,4.915));
   const length=.791,hinge=.18*length;
   const ring_=group(base,"nozzle seating");
-  rod(ring_,p.blueMetal,[0,0,.068],[0,0,hinge-.001],.453,.45,72,true);
+  // Inside the sealing ring that closes the fairing, clear of its tube.
+  rod(ring_,p.blueMetal,[0,0,.068],[0,0,hinge-.001],.443,.441,72,true);
   rod(ring_,p.titanium,[0,0,-.947],[0,0,hinge-.001],.31,.353,72,true);
-  ring(ring_,p.steel,[0,0,hinge-.031],.442,.009,68);
+  ring(ring_,p.steel,[0,0,hinge-.019],.437,.007,72);
   for(let j=0;j<64;j++){
     const a=tau*j/64,b=tau*(j+1)/64,z=hinge-.001;
     quad(ring_,p.dark,[radial(a,.353,z),radial(a,.449,z),radial(b,.449,z),radial(b,.353,z)]);
