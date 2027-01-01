@@ -2,6 +2,7 @@
 """Seat the installed city on the ground again after the terrain atlas changed.
 
 python tools/city_regrade.py --before OLD.acd [--city DIR]
+python tools/city_regrade.py --reseat ID...
 python tools/city_regrade.py --check [--runways ID...]
 
 Buildings, roads, lamps and railways store the height of the ground they were
@@ -31,6 +32,7 @@ import zlib
 
 import numpy as np
 from scipy.spatial import cKDTree
+import street_pages
 
 import civic_geometry
 import grade_blocks
@@ -177,6 +179,42 @@ class Seat:
         return d
 
 
+class Settled(Seat):
+    """Movement of roads and houses whose record differs from the installed ground.
+
+    Several runways were graded after the roads around them were fitted, with
+    no copy of the older atlas. The gap itself is then the movement. Ground
+    under a deck clear of it is only recorded anew, as after any other change.
+    The sea mask came after the roads, so nothing is lowered on a coastal cell.
+    """
+    def __init__(self, fields, ground):
+        self.ground, self.boxes, self.fields = ground, [], fields
+        for f in fields:
+            a, (east, north) = math.radians(f["heading"]), civic_geometry.scales(f["lat"])
+            u = np.array([-1200., -1200., f["length"]+1200., f["length"]+1200.])
+            v = np.array([-1900., 1900., -1900., 1900.])
+            lat, lon = f["lat"]+(u*math.cos(a)-v*math.sin(a))/north, f["lon"]+(u*math.sin(a)+v*math.cos(a))/east
+            self.boxes.append((lat.min(), lon.min(), lat.max(), lon.max()))
+
+    def change(self, lat, lon):
+        return np.zeros(np.size(lat))
+
+    def near(self, lat, lon):
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        return np.any([zone(f, lat, lon) for f in self.fields], axis=0)
+
+    def __call__(self, lat, lon, recorded):
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        d = np.zeros(len(lat))
+        i = np.flatnonzero(self.near(lat, lon))
+        if len(i):
+            level, coast = self.ground(lat[i], lon[i])
+            step = level-recorded[i]
+            use = (step > .11) | (step < -.11) & ~coast
+            d[i[use]] = step[use]
+        return d
+
+
 class Lines:
     """Centre lines of the roads of several districts, on the common origin of the lamps."""
     def __init__(self):
@@ -296,7 +334,7 @@ def district(city, key, seat, count, before, after):
     # Tops first: sides, soffits, contact spans and boxes follow the deck above them.
     # A road stores one height for its whole width, that of its centre line.
     pages, stations, edges = [], [], []
-    raw = (city/(key+".roads")).read_bytes()
+    raw = street_pages.classic((city/(key+".roads")).read_bytes())
     for head, body, packed in road_pages(raw):
         q = np.frombuffer(body, "<f4", head[2]*10)
         n = head[2]
@@ -306,6 +344,10 @@ def district(city, key, seat, count, before, after):
         stations.append(road_stations(v[top], uv[top], u[top]))
         # Corners in the order of their stations, two for each.
         edges += [np.column_stack((v[top][:, a, ::2], uv[top][:, a, 1]*ARC)).astype(float) for pair in zip((0, 3), (1, 2)) for a in pair]
+    bare = not stations
+    if bare:
+        # No road at all: one station beyond every building keeps the lookups below valid.
+        stations, edges = [np.array([[1e7, 1e7, 0., 0., 0.]])], [np.array([[1e7, 1e7, 0.]])]
     stations = np.concatenate(stations)
     drop = seat(*place(stations[:, 0], stations[:, 1]), stations[:, 4])
     at = 0
@@ -318,7 +360,7 @@ def district(city, key, seat, count, before, after):
             after.add(moved, lon, lat, east, north)
         at += n
     near = cKDTree(stations[:, :3]*(1., 1., ARC))
-    order, k = [], 0
+    order, k = [np.zeros(1, int)] if bare else [], 0
     for *_, top in pages:
         n = int(top.sum())
         order += [np.arange(k, k+n)]*2+[np.arange(k+n, k+2*n)]*2
@@ -401,7 +443,8 @@ def district(city, key, seat, count, before, after):
             rise[frame] = follow_deck(plan, rows[frame, :2].astype(float))[0]
         rise[gate] = rise[beam]
         solid = np.setdiff1d(solid, gate)
-        rise[solid], longer[solid] = supports(rows, solid, Decks(*map(np.concatenate, zip(*tops))), seat.change(*place(rows[solid, 0], rows[solid, 1])))
+        if tops:
+            rise[solid], longer[solid] = supports(rows, solid, Decks(*map(np.concatenate, zip(*tops))), seat.change(*place(rows[solid, 0], rows[solid, 1])))
         rows[:, 2] += (rise-longer).astype("<f4")
         rows[:, 4] += longer.astype("<f4")
         count["tunnel mouths"] += int(np.count_nonzero(rise[np.unique(beam)]))
@@ -416,7 +459,10 @@ def district(city, key, seat, count, before, after):
     if walls:
         grade_blocks.walls(city/(key+".walls"), walls)
     for kind, data in ready.items():
-        (city/(key+"."+kind)).write_bytes(data)
+        if kind == "roads":
+            street_pages.save(city/(key+".roads"), bytes(data))
+        else:
+            (city/(key+"."+kind)).write_bytes(data)
 
 
 def railways(city, change, count):
@@ -466,7 +512,7 @@ def lamp_pages(city):
         at += 16+size
 
 
-def lamps(city, change, count, before, after):
+def lamps(city, change, count, before, after, near=None):
     pages = list(lamp_pages(city))
     out = bytearray(struct.pack("<4sI", b"RL01", len(pages)))
     for (x, z, n), packed in pages:
@@ -474,10 +520,15 @@ def lamps(city, change, count, before, after):
         v = np.frombuffer(body, "<f4").reshape(n, 16)
         px, pz = v[:, 3].astype(float)+(x+.5)*LAMPS, v[:, 11].astype(float)+(z+.5)*LAMPS
         d = change(26.-pz/SZ, 119.+px/SX)
-        s = np.flatnonzero(d)
+        s = np.flatnonzero(d if near is None else near(26.-pz/SZ, 119.+px/SX))
         if len(s):
             i, t, error = before.locate(px[s], pz[s], v[s, 12].astype(float))
             use = error < .05
+            if near is not None:
+                # A lamp a little off the road beside it belongs to that road.
+                r = before.rows[i]
+                v[s, 12] += np.where((error < .5) & ~use, r[:, 2]*(1.-t)+r[:, 5]*t-v[s, 12], 0.)
+                use = error < .5
             step = after.rows[i]-before.rows[i]
             d = np.where(use, step[:, 2]*(1.-t)+step[:, 5]*t, d[s])
             v[s, 7] += d*follow(v[s, 7]-v[s, 12])
@@ -530,7 +581,7 @@ def survey(city, fields):
         p = lat-b[:, 1]/north, lon+b[:, 0]/east
         s = near(*p)
         note("houses", p[0][s], p[1][s], b[s, 2])
-        for head, body, _ in road_pages((city/(r["key"]+".roads")).read_bytes()):
+        for head, body, _ in road_pages(street_pages.classic((city/(r["key"]+".roads")).read_bytes())):
             n = head[2]
             q = np.frombuffer(body, "<f4", n*10)
             v, uv, u = q[:3*n].reshape(-1, 4, 3), q[6*n:8*n].reshape(-1, 4, 2), q[8*n:].reshape(-1, 4, 2)
@@ -616,11 +667,12 @@ def main():
     cli.add_argument("--before", type=Path, help="the atlas the city was fitted to")
     cli.add_argument("--check", action="store_true", help="only measure the gaps around the runways")
     cli.add_argument("--runways", nargs="*", default=(), metavar="ID")
+    cli.add_argument("--reseat", nargs="+", default=(), metavar="ID", help="close the gaps that --check finds around these runways, without an older atlas")
     cli.add_argument("--refit", action="store_true", help="accept landmarks on changed ground: landmarks.py runs after this")
     cli.add_argument("--city", type=Path, default=CITY)
     args = cli.parse_args()
-    if args.check == bool(args.before):
-        cli.error("give either --before or --check")
+    if args.check+bool(args.before)+bool(args.reseat) != 1:
+        cli.error("give one of --before, --reseat and --check")
     if args.check:
         faults = check(args.city, args.runways)
         print("\n".join(faults) or "Everything is seated")
@@ -629,6 +681,20 @@ def main():
         # The bakers below resolve their files from these names.
         metro_batches.ROOT = grade_blocks.CITY = args.city
     banks = Banks((args.city/"shore-grades.bin").read_bytes())
+    count = Counter()
+    before, after = Lines(), Lines()
+    if args.reseat:
+        fields = [f for f in json.loads((civic_geometry.ROOT/"data/airfields.json").read_text("utf8")) if f["id"] in args.reseat]
+        seat = Settled(fields, Ground(args.city, banks))
+        for r in json.loads((args.city/"districts.json").read_text("utf8")):
+            if touches(r, seat.boxes):
+                district(args.city, r["key"], seat, count, before, after)
+        lamps(args.city, seat.change, count, before.finish(), after.finish(), seat.near)
+        if count["span ends"]:
+            metro_batches.rebuild_far()
+        if count["tunnel mouths"]:
+            portals(args.city)
+        return print(json.dumps(dict(count)))
     renewed = banks.renewed()
     change = Change(args.before, ATLAS, (banks, Banks(renewed)))
     boxes = list(change.boxes())
@@ -640,8 +706,6 @@ def main():
     ring = [(s, change(s["lat"]+s["radius"]*b/110790., s["lon"]+s["radius"]*a/96000.)[0]) for s in index for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
     if any(d for _, d in ring) and not args.refit:
         raise SystemExit(f"These landmarks need landmarks.py afterwards, add --refit: {sorted({s['key'] for s, d in ring if d})}")
-    count = Counter()
-    before, after = Lines(), Lines()
     seat = Seat(change, Ground(args.city, Banks(renewed)))
     for r in json.loads((args.city/"districts.json").read_text("utf8")):
         if touches(r, boxes):

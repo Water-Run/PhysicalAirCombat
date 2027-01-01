@@ -67,7 +67,7 @@
     {
      "bytes": 3376724,
      "file": "shards/bridges.E116N25.batches",
-     "sha256": "716819acb74c5f9a5f54d6d46028c3367cb63041b1959cc10f85be515db95cd2"
+     "sha256": "67d5be8e85325883a74a74385a033d74b4703675ca8dce34b5413546b8ea5ccc"
     },
     {
      "bytes": 3221132,
@@ -82,17 +82,17 @@
     {
      "bytes": 4576304,
      "file": "shards/bridges.E118N23.batches",
-     "sha256": "6fb681554f9405d0ec9415864118d4b002ae89e706434cf277c10670c6125bfe"
+     "sha256": "dbc94aff6e93d723aef863c96015078c6188018b7c9b607c390b213d1e4ffd67"
     },
     {
      "bytes": 9914276,
      "file": "shards/bridges.E118N25.batches",
-     "sha256": "9c68683c27c465b018e487e6174aa5b39d0f36828d090cb734f0bf946224f68c"
+     "sha256": "263c84b513ca17cacf35ca00f78ae661680a36498bfb5c6f62cb8613004ebe89"
     },
     {
      "bytes": 3694004,
      "file": "shards/bridges.E118N27.batches",
-     "sha256": "e71e23dbac9d37fae493d3c556371b57b67e8e5dc12d3b1bd161ea88c521f624"
+     "sha256": "f3aa12c05117ebf873c71276bd4a231d60e7ea42b7cf7d139a753a6455b79fe2"
     },
     {
      "bytes": 75500,
@@ -102,12 +102,12 @@
     {
      "bytes": 2384648,
      "file": "shards/bridges.E120N21.batches",
-     "sha256": "3c19ab943f6be0200a62ba78a204ca336a8ddb33040f129fd21cb8f09d462b4e"
+     "sha256": "fbf17fa6595c384cfe165a8c27191300fa485a24bfbec0b19e61380d33a0a8e3"
     },
     {
      "bytes": 11016176,
      "file": "shards/bridges.E120N23.batches",
-     "sha256": "1b6168a93f7b2d4181037604c9c49c45d5fe43f4a1712d287cd67e55818aa02a"
+     "sha256": "d92e0f906c83a4fa47673ffbf67c397136a9e0d8a22a2cf70a3a6d4d26bafff2"
     },
     {
      "bytes": 4222580,
@@ -140,7 +140,7 @@
      "sha256": "72bbfa9c045f51196b2e93eb9a30f89c05a280e26c0700d6aaf5fa5252fcad3b"
     }
    ],
-   "sha256": "9950cc860a104dcb269d3c148b081edcb1f427582a48e0b72843330fafddbc43"
+   "sha256": "1b7c22f849034e22135228c5b08103788ff6e995ad3bab7d49fc0613d7d4f5b1"
   },
   "communities.lmk": {
    "bytes": 55446500,
@@ -229,7 +229,7 @@
    "sha256": "e3f5cd40502d1e7ad729967a6f20f78d4e7abe924e02f74dc5eccb0692b03603"
   },
   "landmarks.lmk": {
-   "bytes": 89066473,
+   "bytes": 89281883,
    "files": [
     {
      "bytes": 2227584,
@@ -272,9 +272,9 @@
      "sha256": "7b37ff2839f067c820f55cb8fe8663f1cbd8b5ca194fb8f7391a69688bea81d5"
     },
     {
-     "bytes": 2059240,
+     "bytes": 2077291,
      "file": "shards/landmarks.E116N23.lmk",
-     "sha256": "c1d192867035cac9a466e81eb9fe95fabf57f77d47dfbff96a17d27d217097e3"
+     "sha256": "46644fb7513e1c3cab1eeac0f651f486a9b959b9fb6dee74875e25f094dfe1be"
     },
     {
      "bytes": 1154482,
@@ -307,14 +307,14 @@
      "sha256": "142997cfd1551b141530db7ff0c8e0188e150006dfa530bda2173bf48b91dcbf"
     },
     {
-     "bytes": 4766054,
+     "bytes": 4873553,
      "file": "shards/landmarks.E120N23.lmk",
-     "sha256": "c40225a7b0513c6f9d7fb08d581f5c504fa62ef23b28584981dc030e5d68fadc"
+     "sha256": "4e494aebbd9074e9a4b7fad4e7fb3ad4e7b4d51125c288382782252aab8e9814"
     },
     {
-     "bytes": 3953847,
+     "bytes": 4043707,
      "file": "shards/landmarks.E120N25.lmk",
-     "sha256": "5886918431cfac8dfd757380f1485d48af8504269c7595905efb1571254ec1a8"
+     "sha256": "2c377185a79a16ec23424731e1ca8b9f9ce6abf16059a73a24e9101759631dc5"
     },
     {
      "bytes": 2068726,
@@ -332,7 +332,7 @@
      "sha256": "5ba606e9f8b28c066c0d9af49e65bb266a6ebd8facaeb3e05c5c22f58e41b08a"
     }
    ],
-   "sha256": "92bdffb71b38a7ca3c8499f1a344cca05a6b521a9c5f2fcac7f9dea5b2c155cf"
+   "sha256": "ec34460003c391f751d3465c66fbe164856dcd005b039d51afa07ab1a6019bdd"
   },
   "railways.rls": {
    "bytes": 79707080,
@@ -435,7 +435,7 @@
     {
      "bytes": 7960472,
      "file": "shards/railways.E120N23.rls",
-     "sha256": "724daa903fa4f7d1ca6ab82750208a3501c3020f893f53f339a42223c37bbdb4"
+     "sha256": "0b733ed83d41f39725079a6675094486bac38e73a0815f65976882a7ee5253d5"
     },
     {
      "bytes": 1888344,
@@ -453,15 +453,15 @@
      "sha256": "cbb7c299a4f4aa5d6820025df72062390cf7d3536e4de61f3e65fcea9c851dc6"
     }
    ],
-   "sha256": "a83e21d03fbfcbb7a4f825fd022abc2282a67165a2ee9fe1e6ff1c2c33dda327"
+   "sha256": "ee05607fc8a43a280a2b1238b6a0c8dacb127aa4cd9558336d0bef56609dfe36"
   },
   "roadlights.batches": {
-   "bytes": 59698182,
+   "bytes": 59617395,
    "files": [
     {
-     "bytes": 2677990,
+     "bytes": 2672044,
      "file": "shards/roadlights.E112N21.batches",
-     "sha256": "de039d2c4adfc132db4e79a99c62aac84d77ab6ee38206dae856addb55ba7191"
+     "sha256": "8a9fdd1de3f3378ff1ac5170d4ced6390fd45c372e58ac6e70badb9382672f24"
     },
     {
      "bytes": 1184571,
@@ -484,24 +484,24 @@
      "sha256": "2be11b1a8b5728c020b031be18485d685e5ab9a75e892741b0428eb361d5cfca"
     },
     {
-     "bytes": 4913733,
+     "bytes": 4913208,
      "file": "shards/roadlights.E114N21.batches",
-     "sha256": "53802888231284787010f2eef57e9d5dac0c865310c16fff5847302464c2de52"
+     "sha256": "4c5dc207cb5fa6873b89d82ee404c1b75146360b51751d84decefacf5902805e"
     },
     {
-     "bytes": 3279327,
+     "bytes": 3277463,
      "file": "shards/roadlights.E114N23.batches",
-     "sha256": "c061ec086521a74b46246ff4f2ec4a56e0ee21e616ddf8e6af69de561aa75672"
+     "sha256": "821cff58a6017932618ff514266bc36c781447b1a31b1fd462e232dc4a0995ce"
     },
     {
-     "bytes": 2977007,
+     "bytes": 2974953,
      "file": "shards/roadlights.E114N25.batches",
-     "sha256": "a3958893ffebcdac8bef90d14c5d17ef39a4b1788fa314098f5c4135aef966e9"
+     "sha256": "95b78d61a0a52ee9688c1c49c32633504a8448477905150daeca1f950645ba69"
     },
     {
-     "bytes": 4659730,
+     "bytes": 4658425,
      "file": "shards/roadlights.E114N27.batches",
-     "sha256": "dfb94cb4bbd9f5d0b49f4ce55271681e4b08fc5e28fd043425d7f7d59239aff0"
+     "sha256": "765fae79a33934109d35141b2b32c43b63a6632f0b087ddb0171155f87a763fd"
     },
     {
      "bytes": 12384,
@@ -514,19 +514,19 @@
      "sha256": "f8dd7d5498d021e6151d0452f8b8eece6493f39d7548b5dcdd8bea4f44965b2a"
     },
     {
-     "bytes": 6981155,
+     "bytes": 6973366,
      "file": "shards/roadlights.E116N23.batches",
-     "sha256": "6ebbc9ee6486340b17ead35f465efe819b04aa9bff8f3b3429edd434b3ed9c77"
+     "sha256": "acad559d62c77b6fcee4259fb48e051fb1dffc56408351d0d3c5419603d1cbb6"
     },
     {
-     "bytes": 1754047,
+     "bytes": 1752997,
      "file": "shards/roadlights.E116N25.batches",
-     "sha256": "2ccfb4fff492872ec72336c7c0a2a2a0a3b0d4eb656ead679539f5831c86e33a"
+     "sha256": "01b55aab0c429f6d88a8c31ab0cd3066640bdb89c0c4c58d05b0241fed6fa925"
     },
     {
-     "bytes": 2366046,
+     "bytes": 2364683,
      "file": "shards/roadlights.E116N27.batches",
-     "sha256": "32a6d08bf5fa3dfdf00edaa817a1bb334895c9e88c95e319f4b7f34d79252eaf"
+     "sha256": "6c1652b341bb3a4e8f14c535f45b15939ab4bc6f660fe4d78d0001e3c8a7ee6c"
     },
     {
      "bytes": 16156,
@@ -534,19 +534,19 @@
      "sha256": "c8262b2d3e5e4701d786b732702757d7a49629cd52d5dd7c6c39cfaf7acb4496"
     },
     {
-     "bytes": 4047788,
+     "bytes": 4037353,
      "file": "shards/roadlights.E118N23.batches",
-     "sha256": "596591b6f6adb5bba2acfd3835262852c2136b9bc3b46b9e0cdb4c13ae445e80"
+     "sha256": "c2da56a356badf20eb7115afa4f18700cdb878a9cd50263b76b2137006c6ea40"
     },
     {
-     "bytes": 6231494,
+     "bytes": 6221259,
      "file": "shards/roadlights.E118N25.batches",
-     "sha256": "d563e05b5a9c8d0ff152bdc7fef3e35a5584c51fe33420bf29b119915303f68f"
+     "sha256": "6d65b041533fbcc9aae1cdde53a7ad7c947112b53b9a7fcbe1b3bcad5ede4574"
     },
     {
-     "bytes": 2373667,
+     "bytes": 2369354,
      "file": "shards/roadlights.E118N27.batches",
-     "sha256": "b70bb529c3854d4e6639f616b31ae09389f83dc5e75c98ee44192a392d2eb9c5"
+     "sha256": "12ae38a0291496eb4d88775b5fb4f7557f2a36797f2bdba900548bb4505bdbee"
     },
     {
      "bytes": 18319,
@@ -554,24 +554,24 @@
      "sha256": "b19f5b2ca44a80fc6e516690500fa19e4e27683ba25e4f2224d54bdcb118059f"
     },
     {
-     "bytes": 1491618,
+     "bytes": 1479962,
      "file": "shards/roadlights.E120N21.batches",
-     "sha256": "9e03336801d99c38b60beaef91c13d28cd961a81c709dbe001edde3381db7479"
+     "sha256": "d28ffad3fb03a01acc79378e2938a55190928753547346bace1f8e7f92aa8e89"
     },
     {
-     "bytes": 5482202,
+     "bytes": 5474715,
      "file": "shards/roadlights.E120N23.batches",
-     "sha256": "85a81a4c8c499f135eaecb6d4e9281de45794882b52334b17cb399afc440e9a7"
+     "sha256": "3971f7e4237a14174ede8034e42afa315a4f98d99537cf33b61cf9af7778ac47"
     },
     {
-     "bytes": 1549898,
+     "bytes": 1540720,
      "file": "shards/roadlights.E120N25.batches",
-     "sha256": "4112ba140a00266ad9c6bbf7a1c4441968e8c358ab1cb61deebc14eb90f8ce3f"
+     "sha256": "b0be69f6ec43f58f6095413af14cffe086e0efa8b99ee4ad30317b1680ae5db2"
     },
     {
-     "bytes": 6949619,
+     "bytes": 6944389,
      "file": "shards/roadlights.E120N27.batches",
-     "sha256": "162deca805928ab5aaa47c20eecb59c693b3c7398dbfc8bf8f16b2e5e3274edb"
+     "sha256": "d98c719d2e2d1ea17c0fe77a972c9ca6e0065bbb6f79905473c15647a156cc1e"
     },
     {
      "bytes": 5770,
@@ -579,9 +579,9 @@
      "sha256": "e5df5c2d666bd85b1c10884e714dfb9a1fe5acf013b72f8ce88d600e581284f7"
     },
     {
-     "bytes": 8596,
+     "bytes": 8591,
      "file": "shards/roadlights.E122N23.batches",
-     "sha256": "f71400ca166b00b7769b9baac0bf31b09f2f3bbe050451066bc51783c7cd4f98"
+     "sha256": "5046c9a4c032f2f165cfb3bf525bdcb8fd2b90fe887f388868863d47ec70e05f"
     },
     {
      "bytes": 297,
@@ -589,12 +589,12 @@
      "sha256": "fe9144dcbbf9f48ef03700b592343d543808d6b1c88379eb7f1d269f171a7439"
     },
     {
-     "bytes": 63897,
+     "bytes": 63545,
      "file": "shards/roadlights.E124N23.batches",
-     "sha256": "db28fb5e42ef7215c30871e848826d65cc32a0f6f886fb00f1b3c6e18908d658"
+     "sha256": "7b54fd580f191aef4adb488736243d94546e46f3cea834ea6ff7c61ed81a6018"
     }
    ],
-   "sha256": "0a2550ca0b7f54978fc0708ec44397b0849cc90968538081529ae64da8b4e353"
+   "sha256": "3ea9b662ebd36e470cf6f8f3bd25035ce19af84250c55edb496c1977f884a795"
   },
   "streets.grid": {
    "bytes": 92985244,
