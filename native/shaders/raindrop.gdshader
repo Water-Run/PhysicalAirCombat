@@ -16,6 +16,7 @@ uniform vec3 air_drift;      // air less observer, m/s
 uniform float clock_s;
 uniform float exposure=.02;  // s, persistence of the eye
 uniform vec3 glow;
+uniform float flash=0.;
 uniform float cabin=0.;      // m kept clear of drops around the eye
 varying float strength;
 varying vec2 st;
@@ -34,18 +35,25 @@ void vertex(){
     vec3 offset=mod(place-eye,edge)-.5*edge;
     vec3 motion=air_drift-vec3(0.,fall,0.);
     vec3 trail=motion*exposure;
-    float extent=length(trail);
-    vec3 axis=trail/max(extent,1.e-5);
     // Narrower than a pixel, a drop dims instead of shrinking.
     float range=max(.05,length(offset));
     float pixel=2.*range/(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
     float width=max(size,1.1*pixel);
-    vec3 side=cross(axis,offset);
-    side/=max(1.e-5,length(side));
+    // Only transverse motion spreads the light over multiple pixels.
+    // Looking along a drop's path should leave a small glint, not a
+    // degenerate triangle. Limit the shutter at the edge of the cell.
+    vec3 ray=length(offset)>.0001 ? normalize(offset) : -INV_VIEW_MATRIX[2].xyz;
+    vec3 transverse=trail-ray*dot(trail,ray);
+    float extent=length(transverse);
+    vec3 axis=extent>.0001 ? transverse/extent : (abs(ray.y)>.97?vec3(1.,0.,0.):vec3(0.,1.,0.));
+    vec3 side=normalize(cross(axis,ray));
+    axis=cross(ray,side);
     st=UV*2.-1.;
-    VERTEX=eye_local+offset+axis*st.y*.5*(extent+width)+side*st.x*.5*width;
-    NORMAL=-normalize(offset);
-    float passing=length(offset-axis*dot(offset,axis));
+    float length_m=min(extent,.65*range);
+    VERTEX=eye_local+offset+axis*st.y*.5*(length_m+width)+side*st.x*.5*width;
+    NORMAL=-ray;
+    float nearest=clamp(dot(offset,trail)/max(1.e-8,dot(trail,trail)),-.5,.5);
+    float passing=length(offset-trail*nearest);
     float border=.5*edge-max(max(abs(offset.x),abs(offset.y)),abs(offset.z));
     // Share of the time that the drop covers a point of its trail. A bright
     // refracted sky shows about four times as well as a grey patch would.
@@ -54,6 +62,6 @@ void vertex(){
 }
 void fragment(){
     float body=(1.-st.x*st.x)*(1.-smoothstep(.72,1.,abs(st.y)));
-    ALBEDO=glow;
+    ALBEDO=glow+vec3(.59,.73,1.)*flash;
     ALPHA=clamp(strength*body,0.,.8);
 }

@@ -23,15 +23,18 @@ var sunward:=Vector3.UP
 var ribbons:=ImmediateMesh.new()
 var strip_node:=MeshInstance3D.new()
 var clock:=-1.
-var emission_dt:=0.
 var last_event:=-1
 var visual_limit:=112
 var debris_mat:=StandardMaterial3D.new()
 var flare_mat:=StandardMaterial3D.new()
 var bolt_mat:=StandardMaterial3D.new()
 var hazard:=OmniLight3D.new()
-var flash:Dictionary={}
-var last_flame:Dictionary={}
+var bursts:Array=[]
+var sprites:=MultiMesh.new()
+var sprite_node:MultiMeshInstance3D
+var pressure_pa:=101325.
+var sound_mps:=340.
+var rain_mm_h:=0.
 var quality:=2
 var fragments_batch:=MultiMeshInstance3D.new()
 var breakup_field:=MultiMesh.new()
@@ -75,6 +78,18 @@ func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     cloud_material.shader=PUFF
     cloud_material.set_shader_parameter("noise_tex",noise_)
     cloud_material.render_priority=-38
+    sprites.mesh=QuadMesh.new()
+    sprites.transform_format=MultiMesh.TRANSFORM_3D
+    sprites.use_custom_data=true
+    sprites.use_colors=true
+    sprites.instance_count=visual_limit
+    sprites.visible_instance_count=0
+    sprite_node=MultiMeshInstance3D.new()
+    sprite_node.multimesh=sprites
+    sprite_node.material_override=cloud_material
+    sprite_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    sprite_node.extra_cull_margin=24.
+    add_child(sprite_node)
     strip_node.mesh=ribbons
     strip_node.name="Vortex sheets"
     strip_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -137,16 +152,34 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
             add_child(item)
             blasts[key]=item
         var wet:=bool(group.wet)
-        var fuel:=-1. if wet else 1.-exp(-sqrt(thermal)*.55)
-        var level:=clampf(pow(float(group.work)*.000000015,.256),.14,1.92)
+        var work:=maxf(0.,float(group.work))
+        var heat:=1.-exp(-sqrt(thermal)*.55)
+        var fuel:=-1. if wet else heat
+        var level:=clampf(pow(work*.000000015,.256),.14,1.92)
         var radius:=(4.15+maxf(0.,fuel)*14.47+minf(t,6.)*1.37)*(1.-exp(-6.54*t))*level
         radius=maxf(.61,radius*(1.28 if wet else 1.))
         var gas:MeshInstance3D=blasts[key]
         gas.position=geo.local(group.at)+drift*t+Vector3.UP*(radius*.278+t*(.62+maxf(.13,fuel)*1.98))
         gas.scale=Vector3.ONE*radius*2.06
+        # As the ground cloud expands, its projected area grows while
+        # the available material stays finite. Rain suppresses dry dust.
+        var column:=work/(PI*radius*radius)
+        var dust:=(1.-exp(-column/2.4e6))*exp(-.075*rain_mm_h) if impact else .0
+        var opacity:=maxf(dust,heat) if not wet else 1.-exp(-column/5.e5)
+        if not wet and group.has("burnW"):
+            var power:=maxf(0.,float(group.burnW))
+            fuel*=power/maxf(1.,power+thermal*FUEL_HEAT*1.9)
+        # Current records already include cooling. Old groups without a
+        # rate use the same expansion envelope for the flash and the lamp.
+        if group.has("burnW") and fuel>0.:
+            gas.set_instance_shader_parameter("jet",Vector4(0.,0.,0.,maxf(t,.0001)))
+        else:
+            gas.set_instance_shader_parameter("jet",Vector4.ZERO)
+        gas.set_instance_shader_parameter("opacity_scale",opacity)
         gas.set_instance_shader_parameter("plume",Vector4(t,radius,fuel,float(key%44)*.0751))
-        if fuel>0. and t<1.04:
-            var brightness:=level*fuel*471.*exp(-t*4.8)
+        if fuel>0.:
+            var brightness:=minf(150.,2.5*radius*radius)*fuel*opacity
+            if not group.has("burnW"):brightness*=1.-smoothstep(.281,1.1+fuel*1.41,t)
             if brightness>hazard.light_energy:
                 hazard.position=gas.position
                 hazard.light_energy=brightness
@@ -301,7 +334,7 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void
                 var flame:=flame_level(d,(RIG.vec(d.velocity)-drift).length())
                 _sample(id,geo.geo(point),maxf(.1,radius*.65),flame,Color("282524"),4.2,.020)
             elif d.get("mistKg",0.)>.01:
-                _sample(id,geo.geo(point),.23,minf(.37,float(d.mistKg)),Color("c1bdb7"),1.1,.02)
+                _sample("mist"+id,geo.geo(point),.23,minf(.37,float(d.mistKg)),Color("c1bdb7"),1.1,.02)
     for key in fragments.keys():
         if not seen.has(key):
             fragments[key].queue_free()
@@ -316,19 +349,20 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     var points:Array=track.points
     # Preserve the current exit point even when the renderer samples
     # faster than the wake history. Never modify already emitted points.
+    if track.get("stopped",false) and not points.is_empty():
+        # Ice, spray, smoke and wing sheets all end at the last occupied
+        # frame. Leave the old arc to drift, even if flow resumes quickly.
+        tracks[key+"@"+str(track.time)]=track
+        track={"points":[],"life":max_age,"time":-100.}
+        tracks[key]=track
+        points=track.points
+    track.last=clock
     if clock-track.time<min_interval:
         if clock>track.time:
             track.tip=[start,clock,half,strength,tint,drift,exhaust_jet,relative_speed]
         return
     track.erase("tip")
     if clock-track.time>float(track.life):points.clear()
-    # Never span an interrupted emission with a diagonal sheet. Retain
-    # the emitted trail in its own history until it naturally disperses.
-    if key.begins_with("soot") and not points.is_empty() and track.get("stopped",false):
-        tracks[key+"@"+str(track.time)]=track
-        track={"points":[],"life":max_age,"time":-100.}
-        tracks[key]=track
-        points=track.points
     track.life=max_age
     points.append([start,clock,half,strength,tint,drift,exhaust_jet,relative_speed])
     track.time=clock
@@ -366,9 +400,22 @@ static func soot_visibility(age:float,jet_speed:float,speed:float)->float:
     var distance:=speed*age+.19*jet_speed*(1.-exp(-age/.19))
     return smoothstep(9.,42.,distance)*smoothstep(.041,.218,age)
 
+func _finish_trails()->void:
+    for path in tracks.values():
+        if float(path.get("last",path.time))<clock:path.stopped=true
+
+# Lift is part of the centreline. The tangent and width must use the
+# displaced neighbours as well, especially for smoke in still air.
+func _trail_point(geo:GEO,point:Array,smoke:bool)->Vector3:
+    var age:=maxf(0.,clock-float(point[1]))
+    var pos:=geo.local(point[0])+_plume_shift(point,age)
+    if smoke:pos.y+=1.15*age*age/(1.+.31*age)
+    return pos
+
 func orient_trails(geo:GEO,view:Camera3D)->void:
     ribbons.clear_surfaces()
     wake_material.set_shader_parameter("seconds",clock)
+    wake_material.set_shader_parameter("daylight",daylight)
     for key in tracks.keys():
         var path:Dictionary=tracks[key]
         var points:Array=path.points
@@ -379,7 +426,7 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             continue
         var exhaust:=str(key).begins_with("soot")
         var fire:=str(key).begins_with("fire") or str(key).begins_with("loose-")
-        var plume:=str(key).begins_with("object") or exhaust or fire
+        var plume:=str(key).begins_with("object") or exhaust or fire or str(key).begins_with("mist")
         if path.has("tip") and clock-float(path.tip[1])<.045:
             points=points.duplicate()
             points.append(path.tip)
@@ -391,21 +438,13 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             var point:Array=points[i]
             var age:float=clock-point[1]
             var t:float=age/path.life
-            var pos:=geo.local(point[0])
-            pos+=_plume_shift(point,age)
-            if i==0:
-                var next_point:Array=points[1]
-                prior=2.*pos-geo.local(next_point[0])-_plume_shift(next_point,clock-float(next_point[1]))
+            var pos:=_trail_point(geo,point,fire)
+            var following:=pos
+            if i+1<points.size():following=_trail_point(geo,points[i+1],fire)
+            if i==0:prior=2.*pos-following
             var ray:Vector3=(pos-view.position).normalized()
             var chord:=pos-prior
-            var direction:=chord
-            if fire:
-                # Follow the wind after emission. Buoyancy lifts the older,
-                # cooler smoke even after the outlet stops supplying heat.
-                pos.y+=1.15*age*age/(1.+.31*age)
-            if plume and i+1<points.size():
-                var right:Array=points[i+1]
-                direction=geo.local(right[0])+_plume_shift(right,clock-float(right[1]))-prior
+            var direction:=following-prior
             var across:=direction.normalized().cross(ray)
             var side:=across.normalized()
             if side.length_squared()<.69:side=tangent
@@ -548,10 +587,19 @@ const RECALL:=[[.2,1./120.],[2.1,.07],[12.,.8]]
 func recall(rows:Array,geo:GEO,actor:RIG)->void:
     for row in rows:
         clock=row.time
-        var breeze:Array=row.state.get("wind",[0.,0.,0.])
-        drift=Vector3(breeze[1],breeze[2],-breeze[0])
+        _atmosphere(row.state)
+        var origin:=geo.local(row.own.position)
+        var frame:=RIG.orientation(row.own.angles)
         if int(row.own.end)==0:
-            _air(geo,actor,row.state,row.own,geo.local(row.own.position),RIG.orientation(row.own.angles))
+            _air(geo,actor,row.state,row.own,origin,frame)
+        if not row.own.get("damage",[]).is_empty():
+            _damage(row.own,geo,origin,frame,RIG.vec(row.own.velocity))
+        _finish_trails()
+        # Restore only the still-visible gas pulse. Never enqueue the
+        # historical event on the live sound or damage path.
+        for event in row.get("events",[]):
+            if event.key in ["direct","proximity","surface","fuel_flash"]:
+                _release(event,event_time(event,row))
 
 func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary,origin:Vector3,frame:Basis) -> void:
     if s.has("vapor"):
@@ -575,10 +623,38 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary,origin:Vector3,frame:B
             var foam:=origin+frame*Vector3(side*(1.16+2.7*rush),0.,1.53)
             foam.y=origin.y-float(s.agl)+.135
             _sample("foam"+str(side),geo.geo(foam),.21+1.2*rush,.41+.34*rush,Color("cddfe9"),1.76,.036)
-    if not pose_.get("water",false) and s.wow and s.brake>.18 and s.cas>26.:
+    if pose_.get("water",false) or not s.wow:return
+    if s.has("tyres"):
+        _tyre_trails(geo,origin,frame,s,pose_)
+    elif s.brake>.18 and s.cas>26.:
+        # Old configurations have no individual contact locations.
         for side in [-1,1]:
             var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
             _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
+
+func _tyre_trails(geo:GEO,origin:Vector3,frame:Basis,s:Dictionary,p:Dictionary)->void:
+    var struts:Array=p.get("strutMotion",[])
+    var rates:Array=p.get("wheelRate",[])
+    var damp:=1.-exp(-rain_mm_h*.14)
+    for leg in mini(s.tyres.size(),mini(struts.size(),rates.size())):
+        if struts[leg].size()<4:continue
+        var radius:=float(struts[leg][3])
+        var rim:=absf(float(rates[leg]))*radius
+        for k in s.tyres[leg].size():
+            var tyre:Dictionary=s.tyres[leg][k]
+            var load_n:=float(tyre.loadN)
+            if load_n<=0.:continue
+            var speed:=absf(float(tyre.speed))
+            # Same slip contribution as the mixer. No smoke from a brake
+            # command alone. Spray needs rolling contact and precipitation.
+            var rub:=.24*load_n*absf(speed-rim)
+            var smoke:=(1.-exp(-rub/65000.))*(1.-damp)
+            var spray:=damp*(1.-exp(-speed*load_n/450000.))
+            if maxf(smoke,spray)<.015:continue
+            var point:=origin+frame*RIG.vec(tyre.point)
+            var tint:=Color(.28,.27,.26).lerp(Color(.69,.77,.84),spray/(smoke+spray))
+            _sample("tyre%d-%d"%[leg,k],geo.geo(point+Vector3.UP*.035),radius*(.38+.31*spray),
+                minf(.68,.44*smoke+.57*spray),tint,lerpf(1.32,.48,damp),.012)
 
 # Legacy tapes did not retain humidity or spanwise pressure.
 func _legacy_wake(geo:GEO,actor:RIG,origin:Vector3,frame:Basis,s:Dictionary,pose_:Dictionary)->void:
@@ -621,6 +697,13 @@ func _volume(key:String)->MeshInstance3D:
     var gas:MeshInstance3D=fuel_volumes[key]
     return gas
 
+# Reach of two neighbouring turbulent envelopes. Fade their connecting
+# chord as the envelopes separate. Keep the recorded centre of each
+# volume, even when a camera clips one end of the trail.
+static func parcel_span(chord:Vector3,radius:float,other:float)->Vector3:
+    var separation:=chord.length()/maxf(.001,radius+other)
+    return chord*.56*(1.-smoothstep(1.29,1.84,separation))
+
 # Parcel positions, expansion and residual heat belong to the solver, so
 # a replay seek can restore a cloud even after its parent has disappeared.
 func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
@@ -629,25 +712,36 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
     # entrained in one release interval. Never connect two aircraft or a
     # departing fragment with its parent. No previous video frame needed.
     var previous:={}
-    for plume in packet.get("plumes",[]):
+    var parcels:Array=packet.get("plumes",[])
+    if parcels.is_empty():return
+    var planes:=view.get_frustum()
+    for plume in parcels:
         var point:=geo.local(plume.position)
-        var mass:=float(plume.thermalKg)
-        if mass<=.0005 or not view.is_position_in_frustum(point):continue
-        var radius:=minf(float(plume.radius)*1.42,pow(mass*21.*exp(maxf(.0,float(plume.position[2]))/8500.),1./3.))
-        if radius<.19:continue
-        var screen_area:=radius*radius/maxf(1.,view.global_position.distance_squared_to(point))
-        if screen_area<.000002:continue
         var key:=Vector3i(int(plume.owner),int(plume.part),int(plume.get("source",0)))
-        var half_chord:=Vector3.ZERO
+        var mass:=float(plume.thermalKg)
+        var radius:=minf(float(plume.radius)*1.42,pow(mass*21.*exp(maxf(.0,float(plume.position[2]))/8500.),1./3.))
+        if mass<=.0005 or radius<.19:
+            previous.erase(key)
+            continue
+        var row:=[0.,point,radius,plume,Vector3.ZERO]
         if previous.has(key):
             var last:Array=previous[key]
-            var gap:float=absf(last[0]-plume.age)
-            var chord:Vector3=point-last[1]
-            var link:=minf(6.5,1.8*(radius+float(last[2]))+gap*212.)
-            if gap<.083 and chord.length_squared()<link*link:
-                half_chord=chord*.57
-        previous[key]=[float(plume.age),point,radius]
-        visible_plumes.push_back([screen_area,point,radius,plume,half_chord])
+            var half_chord:=parcel_span(point-Vector3(last[1]),radius,float(last[2]))
+            row[4]=half_chord
+            # Orient the first volume as well. Each volume still carries
+            # just its own recorded heat and no new gas is created.
+            if Vector3(last[4]).is_zero_approx():last[4]=half_chord
+        previous[key]=row
+        var screen_area:=radius*radius/maxf(1.,view.global_position.distance_squared_to(point))
+        if screen_area<.000002:continue
+        var outside:=false
+        for plane in planes:
+            if plane.distance_to(point)>radius*3.:
+                outside=true
+                break
+        if outside:continue
+        row[0]=screen_area
+        visible_plumes.append(row)
     visible_plumes.sort_custom(func(a,b):return a[0]>b[0])
     # Limit fill cost for distant tiny parcels, never the physical release.
     for n in mini(visible_plumes.size(),[8,16,28][clampi(quality,0,2)]):
@@ -656,32 +750,32 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
         var radius:float=row[2]
         var area:=radius*radius
         var power:=maxf(0.,float(p.burnW))
-        var heat:=power+float(p.thermalKg)*10.4e6
-        var temperature:=heat/(heat+area*10.8e6)
-        # Entrainment dilutes the hot products. As the parcel cools the
-        # remaining optical depth belongs to soot instead of another flare.
-        var cooling:=float(p.thermalKg)*42.8e6/maxf(1.,power)
-        temperature*=clampf(1./(1.+cooling*3.2),.04,1.)
+        # Competing heat release and mixing. Estimate the power to heat
+        # entrained air from the solver's radius and slip (airborne_fuel).
+        # The stock sets the optical extent. No reaction means only smoke.
+        var relative:=RIG.vec(p.velocity)-drift
+        var r:=float(p.radius)
+        var rho:=1.225*exp(-maxf(0.,float(p.position[2]))/8500.)
+        var intake:=rho*PI*r*r*(.33*relative.length()+1.4*sqrt(9.80665*r)+.4)
+        var cooling:=float(p.thermalKg)*FUEL_HEAT*3.2+intake*1050.*925.
+        var temperature:=power/maxf(1.,power+cooling)
         var gas:=_volume("wake%d"%int(p.id))
         var chord:Vector3=row[4]
         var direction:=chord.normalized()
-        var extent:=clampf(1.+chord.length()/maxf(.1,radius),1.,6.)
-        var width:=radius*pow(extent,-.162)
+        var extent:=clampf(1.+chord.length()/radius,1.,3.)
+        var width:=radius/sqrt(extent)
         var stretch:=extent*radius/width
         var transform_:=Basis.IDENTITY
         if extent>1.001:
             transform_=Basis.looking_at(direction,Vector3.RIGHT if absf(direction.y)>.97 else Vector3.UP)
-        gas.transform=Transform3D(transform_.scaled_local(Vector3(width,width,width*stretch)*2.06),row[1]-.71*chord)
-        var relative:=RIG.vec(p.velocity)-drift
-        var dilution:=1./(1.+.13*(stretch-1.)+.79*float(p.age))
-        temperature*=dilution
+        gas.transform=Transform3D(transform_.scaled_local(Vector3(width,width,width*stretch)*2.06),row[1])
         gas.set_instance_shader_parameter("strand",Vector4(direction.x,direction.y,direction.z,stretch))
         radius=width
         var axis:=-relative.normalized()*(1.-exp(-relative.length()*.025))
         var phase:=float(p.age)
         gas.set_instance_shader_parameter("plume",Vector4(phase,radius,temperature,float(int(p.id)%67)*.317))
         gas.set_instance_shader_parameter("jet",Vector4(axis.x,axis.y,axis.z,maxf(.0001,phase)))
-        var light:=area*temperature*2.98
+        var light:=area*temperature*1.96
         if hazard.light_energy<light:
             hazard.light_energy=light
             hazard.omni_range=radius*3.5
@@ -707,13 +801,13 @@ static func flame_level(hit:Dictionary,speed:float)->float:
 
 # Follow the instantaneous burning mass and hot products recorded on
 # each part, including when seeking directly to the middle of a replay.
-func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altitude:float)->float:
+func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altitude:float,history:=false)->float:
     var mass:=maxf(0.,float(hit.get("hotGasKg",0.)))
     var relative:=velocity-drift
     var power:=plume_power(hit,relative.length())
     if mass<=0. or power<=0.:return 0.
     # Older tapes carry no density.
-    var density:=float(hit.get("airDensity",1.225*exp(-maxf(0.,altitude)/8500.)))
+    var density:=maxf(.05,float(hit.get("airDensity",1.225*exp(-maxf(0.,altitude)/8500.))))
     # Thermal expansion of entrained air. An approximate visible shell,
     # cooled and carried downstream as burnt products leave the part.
     var volume:=mass*FUEL_HEAT*.56/(density*1050.*930.)*3.78
@@ -723,15 +817,23 @@ func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altit
     var fade:=smoothstep(.0,.35,radius)
     radius*=fade
     if radius<.001:return 0.
+    if history:return radius
+    # The core leans into the relative wind. Elongating it preserves
+    # ellipsoid volume and keeps the vent inside the upwind end.
     var gas:=_volume(key)
-    var vent:=1.-exp(-relative.length()/58.)
-    gas.position=point-relative.normalized()*radius*.58*vent+Vector3.UP*radius*(.48-.31*vent)
-    gas.scale=Vector3.ONE*radius*2.06
+    var vent:=1.-exp(-relative.length()/64.)
+    var axis:=(Vector3.UP*sqrt(9.80665*radius)-relative*.36).normalized()
+    if axis.is_zero_approx():axis=Vector3.UP
+    var stretch:=1.26+2.68*vent
+    var width:=radius*pow(stretch,-1./3.)
+    var local_frame:=Basis.looking_at(axis,Vector3.RIGHT if absf(axis.y)>.97 else Vector3.UP)
+    gas.transform=Transform3D(local_frame.scaled_local(Vector3(width,width,width*stretch)*2.06),
+        point+axis*width*stretch*.48)
     var thermal:=fade*clampf(power/(power+9.7e6*radius*radius),.0,1.)
-    gas.set_instance_shader_parameter("plume",Vector4(.0,radius,thermal,float(key.hash()%181)*.0791))
-    var outflow:=-relative.normalized()*vent
-    gas.set_instance_shader_parameter("jet",Vector4(outflow.x,outflow.y,outflow.z,clock))
-    var radiance:=thermal*radius*radius*4.28
+    gas.set_instance_shader_parameter("strand",Vector4(axis.x,axis.y,axis.z,stretch))
+    gas.set_instance_shader_parameter("plume",Vector4(.0,width,thermal,float(key.hash()%181)*.0791))
+    gas.set_instance_shader_parameter("jet",Vector4(axis.x,axis.y,axis.z,maxf(.0001,clock)))
+    var radiance:=thermal*radius*radius*2.5
     if hazard.light_energy<radiance:
         hazard.position=gas.position
         hazard.omni_range=radius*3.35
@@ -765,6 +867,9 @@ func _combustion(subject:RIG,geo:GEO)->void:
             _sample(trail,geo.geo(emitted),.34+.19*opacity,
                 opacity,Color(.034,.036,.04),lerpf(.78,4.7,smoothstep(4.,58.,speed)),.018,
                 outlet.global_basis.z.normalized()*jet_speed,speed)
+    _damage(p,geo,origin,frame,velocity,subject)
+
+func _damage(p:Dictionary,geo:GEO,origin:Vector3,frame:Basis,velocity:Vector3,subject:RIG=null)->void:
     var airspeed:=(velocity-drift).length()
     for hit in p.damage:
         if hit.detached:continue
@@ -777,7 +882,7 @@ func _combustion(subject:RIG,geo:GEO)->void:
             if hit.has("vent"):site=geo.geo(origin+frame*RIG.vec(hit.vent))
             var idx:=int(hit.id)
             var motor:=idx-7 if idx in [7,8] else (idx-14 if idx>=16 and idx<24 else -1)
-            if motor>=0 and hit.get("openedM2",0.)<.0001:
+            if subject!=null and motor>=0 and hit.get("openedM2",0.)<.0001:
                 for jet in subject.emitters:
                     if jet.index!=motor or not jet.frame.is_visible_in_tree():continue
                     var outlet:Node3D=jet.frame
@@ -785,50 +890,138 @@ func _combustion(subject:RIG,geo:GEO)->void:
                     jet.lamp.light_energy=maxf(jet.lamp.light_energy,fire*(2.4+.69*sin(clock*31.)))
                     break
         var id:="fire%d-%d"%[p.slot,hit.id]
-        var radius:=_burning_gas(id,hit,geo.local(site),velocity,float(site[2]))
+        var radius:=_burning_gas(id,hit,geo.local(site),velocity,float(site[2]),subject==null)
         if fire>.0001:
             var flow:=plume_power(hit,airspeed)/FUEL_HEAT if hit.has("burnW") else maxf(0.,float(hit.get("burnKgS",fire)))
             var fade:=smoothstep(.0,.018,fire)
             var opacity:=fade*((1.-exp(-2.7*flow))*.77+.21*fire)
             _sample(id,site,maxf(.42+fire*.84,radius*.94),minf(.98,opacity),Color(.012,.011,.013),6.7,.016)
-            var t:=floori(clock*45.)
-            if int(last_flame.get(id,-1))==t:continue
-            last_flame[id]=t
-            # Advect parcels from the previous emission site, not from
-            # one stationary fireball per render frame.
-            var speed:=velocity.length()
-            var depth:=clampf(2.8/maxf(1.,speed*.26),.043,.51)
-            var gap:=minf(.042,emission_dt)
-            var count:=clampi(ceili(speed*gap/.6),1,9)
-            for j in count:
-                var lag:=gap*float(j)/count
-                var seed:=float((t*119+int(hit.id)+11*j)%87)/14.
-                var hot_velocity:=velocity*.74+Vector3.UP*(1.3+1.8*fire)
-                var before:=clouds.size()
-                _cloud(geo.geo(geo.local(site)-velocity*lag),hot_velocity,
-                    (.37+fire*1.05)*(.8+.3*sin(seed))*fade,depth,1.54*sqrt(fire),seed)
-                if clouds.size()>before:clouds.back().born=clock-lag
+            # Current tapes already resolve the near flame with a gas
+            # volume. A second train of bright billboards both overexposed
+            # the wake and made its length depend on the render cadence.
+            if subject!=null and not hit.has("hotGasKg") and (not tracks[id].has("legacy") or clock-tracks[id].legacy>.02):
+                tracks[id].legacy=clock
+                _cloud(site,velocity*.74+drift*.26,.5+fire,clampf(3./maxf(1.,airspeed),.05,.42),
+                    1.35*sqrt(fire),float(hit.id),clock)
         elif fuel>.04:
-            _sample(id,site,.22+.38*fuel,.48*fuel,Color("c4bab0"),1.25,.018)
+            _sample("mist"+id,site,.22+.38*fuel,.48*fuel,Color("c4bab0"),1.25,.018)
 
-func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,random:float)->void:
-    if clouds.size()>=visual_limit:return
-    var mesh:=MeshInstance3D.new()
-    var quad:=QuadMesh.new()
-    quad.size=Vector2.ONE
-    mesh.mesh=quad
-    mesh.material_override=cloud_material
-    mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    mesh.extra_cull_margin=diameter*2.
-    add_child(mesh)
-    clouds.append({"origin":center,"vel":velocity,"diameter":diameter,"born":clock,"age":0.,"life":duration,
-        "heat":heat,"seed":random,"node":mesh})
+# All contact aerosols share one bounded draw. Velocity is in world
+# coordinates. Each parcel retains the wind sampled when it was emitted.
+func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,seed:float,
+        born:float,tint:=Color(.29,.255,.21,.58))->void:
+    if diameter<=0. or clock-born>=duration or clouds.size()>=visual_limit:return
+    clouds.append({"origin":center,"vel":velocity,"wind":drift,"diameter":diameter,"born":born,
+        "life":duration,"heat":heat,"seed":seed,"tint":tint})
+
+# Match audio::pulse_seconds. Only the released gas supplies a pressure
+# front. Recorded work delivered to a surface belongs to contact instead.
+static func pulse_seconds(joules:float,pa:float,c:float)->float:
+    if joules<=0. or pa<=0. or c<=0.:return 0.
+    return clampf(pow(joules/pa,1./3.)/c,.001,.085)
+
+func _release(e:Dictionary,instant:float)->void:
+    var width:=pulse_seconds(float(e.get("sourceJ",0.)),pressure_pa,sound_mps)
+    if width<=0.:return
+    var radius:=width*sound_mps
+    var life:=clampf(14.*width+.62*sqrt(radius/9.80665),.16,2.4)
+    if clock-instant>=life:return
+    var flash_only:bool=e.key=="fuel_flash"
+    if flash_only and e.get("value",1.)<=0.:return
+    var id:=int(e.get("seq",e.tick))
+    bursts.append({"id":id,"p":e.position,"wind":drift,"at":instant,"width":width,
+        "radius":radius,"life":life,"flash_only":flash_only})
+    if bursts.size()>12:bursts.pop_front()
+
+func _burst_volumes(geo:GEO)->void:
+    for i in range(bursts.size()-1,-1,-1):
+        var b:Dictionary=bursts[i]
+        var age:=clock-float(b.at)
+        if age>=float(b.life):
+            bursts.remove_at(i)
+            continue
+        if age<0.:continue
+        var t:=age/float(b.life)
+        var front:=age/float(b.width)
+        var scale_m:=float(b.radius)
+        var center:=geo.local(b.p)+Vector3(b.wind)*age
+        var light:=minf(130.,2.7*scale_m*scale_m)*exp(-front*.94)
+        if light>hazard.light_energy:
+            hazard.position=center
+            hazard.light_energy=light
+            hazard.omni_range=4.1*scale_m
+        # A fuel flash is already visible in the solver's gas parcels.
+        if b.flash_only:continue
+        var radius:=scale_m*(.08+.61*(1.-exp(-front*.51))+.42*sqrt(t))
+        var gas:=_volume("release%d"%int(b.id))
+        gas.position=center+Vector3.UP*scale_m*.58*t*t
+        gas.scale=Vector3.ONE*radius*2.06
+        var heat:=exp(-5.6*t)
+        gas.set_instance_shader_parameter("plume",Vector4(t,radius,heat,float(int(b.id)%67)*.317))
+        gas.set_instance_shader_parameter("release_age",t)
+
+func _cloud_burst(e:Dictionary,instant:float,rng:RandomNumberGenerator,radius:float,velocity:Vector3,
+        speed:float,life:float,tint:Color,heat:=0.)->void:
+    var count:=clampi(ceili(radius*3.),2,18)
+    for i in count:
+        if clouds.size()>=visual_limit:break
+        var direction:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(.04,1.),rng.randf_range(-1.,1.))
+        _cloud(e.position,velocity+direction*speed,radius*rng.randf_range(.68,1.59),
+            life*rng.randf_range(.65,1.22),heat,rng.randf()*5.,instant,tint)
+
+func _contact(e:Dictionary,packet:Dictionary,instant:float,rng:RandomNumberGenerator)->void:
+    var ground:bool=e.key in ["impact","scrape","part_impact","structure","bridge","railway"]
+    var wet:bool=e.key in ["water","water_fragment","water_breakup"]
+    var fallback:=0.
+    if e.key=="impact" and e.actor==packet.get("slot",-1):fallback=packet.state.get("contactEnergy",0.)
+    if e.key in ["scrape","part_impact"]:fallback=float(e.value)
+    var work:=maxf(0.,float(e.get("workJ",fallback)))
+    if work<=0.:return
+    var material:Dictionary=e.get("resonator",{})
+    var mass:=maxf(.1,float(material.get("massKg",45.))+float(material.get("liquidKg",0.)))
+    var speed:=sqrt(2.*work/mass)
+    var size:=pow(work/2.e5,1./3.)
+    var grains:=1.-exp(-speed/12.)
+    if wet:
+        var spray:=minf(5.5,size*1.6)
+        _cloud_burst(e,instant,rng,spray,drift*.16,minf(17.,speed*.42),.24+.18*spray,
+            Color(.69,.81,.88,.67*grains))
+    elif ground:
+        # A paved surface releases little soil. Rain suppresses loose
+        # material and adds a separate, shorter-lived water spray.
+        var loose:=clampf(float(e.get("ground",{}).get("loose",.4)),0.,1.)
+        var damp:=1.-exp(-rain_mm_h*.14)
+        var radius:=minf(6.,size*(.52+loose))
+        var opacity:=(.13+.65*loose)*grains*(1.-.86*damp)
+        var tint:=Color(.29,.29,.28).lerp(Color(.36,.263,.154),loose)
+        tint.a=opacity
+        _cloud_burst(e,instant,rng,radius,drift*.12,minf(11.,.18*speed),.18+radius*.43,tint)
+        if damp>.01:
+            _cloud_burst(e,instant,rng,radius*.76,drift*.18,minf(13.,.28*speed),
+                .14+radius*.15,Color(.54,.67,.74,.51*damp*grains))
+    else:
+        # Airborne fracture haze travels with the struck material at first.
+        var area:=float(material.get("openingM2",0.))
+        for deposit in e.get("received",[]):area+=float(deposit.get("openingM2",0.))
+        var target:=int(e.get("target",-1))
+        if target<0:target=int(e.actor)
+        var flow:=drift
+        if packet.own.get("slot",-1)==target:flow=RIG.vec(packet.own.velocity)
+        for peer in packet.get("peers",[]):
+            if peer.get("slot",-1)==target:
+                flow=RIG.vec(peer.velocity)
+                break
+        var dust:=minf(1.65,.31*size+sqrt(maxf(0.,area)))
+        _cloud_burst(e,instant,rng,dust,flow.lerp(drift,.64),minf(14.,speed*.11),
+            .1+.094*dust,Color(.41,.44,.47,.23*grains))
+
+static func event_time(e:Dictionary,packet:Dictionary)->float:
+    if not e.has("fraction") and e.has("timeMs"):return float(e.timeMs)*.001
+    return (e.tick+e.get("fraction",0.))/maxf(30.,packet.get("hz",120.))
 
 func _event(e:Dictionary,packet:Dictionary) -> void:
-    var intensity:=0.
-    var hot:=0.
-    var instant:float=(e.tick+e.get("fraction",0.))/maxf(30.,packet.get("hz",120.))
-    if e.has("arc") and e.arc.size()==32:
+    var instant:=event_time(e,packet)
+    if clock-instant<=.16 and e.has("arc") and e.arc.size()==32:
         var ring:=MeshInstance3D.new()
         ring.mesh=ImmediateMesh.new()
         ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -836,87 +1029,27 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         add_child(ring)
         rings.append({"node":ring,"pos":e.position,"start":instant,
             "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach})
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=int(e.get("seq",e.tick))*71+int(e.actor)+518
     match e.key:
         "proximity","direct","surface":
-            # The flash follows the source. Only absorbed work appears in
-            # the damage report. A miss in open air must not ignite a tank.
-            var source:=float(e.get("sourceJ",0.))
-            intensity=clampf(pow(source/16000000.,1./3.),.16,2.45) if source>0. else clampf(sqrt(maxf(0.,float(e.get("workJ",150000.)))/280000.),.16,1.16)
-            if e.weapon==1:intensity=.12
-            hot=.44 if e.weapon==1 else 1.02
-        "structure","bridge":
-            intensity=clampf(absf(e.value)*.019,.27,1.67)
-            hot=.093
-        "eject","canopy_release","seat_release":
-            intensity=.113 if e.key=="eject" else .061
-            hot=.286 if e.key=="eject" else .03
-        "inert_contact":
-            intensity=.231
-            hot=.068
-        "collision","separation":
-            # Two airborne sheets do not entrain soil. Their fracture,
-            # spray and combustion already have independent emitters.
-            # Retain a small, short-lived metallic haze at the shared hit.
-            var work:=maxf(0.,float(e.get("workJ",0.)))
-            var area:=0.
-            for deposit in e.get("received",[]):area+=float(deposit.get("openingM2",0.))
-            if work<=.0 or area<=.0:return
-            var dust:=clampf(sqrt(area)*.64,.04,1.27)
-            var flow:=RIG.vec(packet.own.velocity)*.26+drift*.74
-            for peer in packet.get("peers",[]):
-                if peer.get("slot",-1)==e.actor:
-                    flow=RIG.vec(peer.velocity)*.26+drift*.74
-                    break
-            var n:=clouds.size()
-            _cloud(e.position,flow,dust,.127+.047*dust,-.38,float(e.get("seq",0)))
-            if clouds.size()>n:clouds.back().born=instant
-            return
-        "impact":
-            var energy:=float(e.get("workJ",packet.state.contactEnergy if e.actor==packet.slot else .0))
-            intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
-            hot=.16 if energy<1.3e6 else .43
-        "water","water_fragment":
-            intensity=clampf(.145+absf(e.value)*.111,.14,1.45)
-        "part_impact":
-            intensity=clampf(sqrt(maxf(0.,e.value)*.00000013),.18,1.26)
-            hot=.124
+            _release(e,instant)
+            _contact(e,packet,instant,rng)
+        "fuel_flash":_release(e,instant)
+        "impact","structure","bridge","railway","scrape","part_impact","water","water_fragment",\
+        "water_breakup","inert_contact","inert_exit","ricochet","collision","separation","shedding":
+            _contact(e,packet,instant,rng)
         "touchdown":
-            if e.value<.68:return
-            intensity=clampf(e.value/12.,.14,.48)
-        "fuel_flash":
-            # The hot volume comes from the current fuel inventory. The
-            # event lights the first spray; do not spawn a second explosion.
-            var joules:=maxf(0.,float(e.get("sourceJ",0.)))
-            if joules>0.:
-                flash={"p":e.position,"level":sqrt(joules/1.0e6),"at":instant}
-            return
-        "spill":
-            # Mist is emitted from the measured leak. A hot flash needs
-            # a separate ignition event, including during playback.
-            return
-        "scrape":intensity=.235;hot=.126
-        "gun":intensity=.043;hot=1.72
-        "release":intensity=.128;hot=1.28
-        _:return
-    var rng:=RandomNumberGenerator.new()
-    rng.seed=int(e.tick)*71+int(e.actor)+518
-    if e.get("sourceJ",0.)>0.:
-        var origin:=RIG.vec(e.get("axis",[0,0,0]))
-        for n in 5:
-            var drift:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.5,1.),rng.randf_range(-1.,1.))
-            var count_before:=clouds.size()
-            _cloud(e.position,(origin*1.4+drift)*intensity*1.7,intensity*rng.randf_range(5.,7.5),.53+.071*n,1.52,rng.randf()*5.)
-            if clouds.size()>count_before:clouds.back().born=instant
-    for i in clampi(int(intensity*18.),3,37):
-        var v:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.18,1.),rng.randf_range(-1.,1.))
-        var speed:=rng.randf_range(4.69,21.7)*intensity
-        var life:float=rng.randf_range(1.63,5.2)*sqrt(intensity)
-        if e.key=="gun":life=.091
-        var before:=clouds.size()
-        _cloud(e.position,v*speed,rng.randf_range(1.7,8.2)*intensity,life,hot,rng.randf()*5.)
-        if clouds.size()>before:clouds.back().born=instant
-    if hot>.78:
-        flash={"p":e.position,"at":instant,"level":intensity}
+            if e.value>.0:
+                _cloud_burst(e,instant,rng,minf(1.3,float(e.value)*.24),drift*.25,
+                    minf(3.,float(e.value)),.56,Color(.31,.32,.33,.36))
+        "eject","canopy_release","seat_release":
+            _cloud_burst(e,instant,rng,.53 if e.key=="eject" else .21,Vector3.UP,
+                2.,.47,Color(.57,.59,.6,.42))
+        "gun":
+            # The departing store's own measured motor flow drives its
+            # plume. The release event alone cannot light a flame.
+            _cloud_burst(e,instant,rng,.29,drift,2.7,.091,Color(.38,.38,.39,.54),1.62)
 
 func _arcs(geo:GEO)->void:
     for i in range(rings.size()-1,-1,-1):
@@ -957,27 +1090,28 @@ func _arcs(geo:GEO)->void:
                     geometry.surface_add_vertex(point)
         geometry.surface_end()
 
-func _particles(geo:GEO)->void:
-    for i in range(clouds.size()-1,-1,-1):
+static func aerosol_shift(p:Dictionary,age:float)->Vector3:
+    # Exponential entrainment. A parcel at rest relative to the air
+    # follows the wind exactly without being displaced twice.
+    var lag:=(1.-exp(-age*2.4))/2.4
+    return Vector3(p.wind)*age+(Vector3(p.vel)-Vector3(p.wind))*lag+Vector3.UP*(.62+p.heat)*age*age/(1.+age)
+
+func _particles(geo:GEO,view:Camera3D)->void:
+    cloud_material.set_shader_parameter("daylight",daylight)
+    for p in clouds:
+        var pos:=geo.local(p.origin)+aerosol_shift(p,clock-float(p.born))
+        p.pos=pos
+        p.depth=(pos-view.global_position).dot(view.global_basis.z)
+    clouds.sort_custom(func(a,b):return a.depth<b.depth)
+    sprites.visible_instance_count=clouds.size()
+    for i in clouds.size():
         var p:Dictionary=clouds[i]
-        p.age=maxf(0.,clock-float(p.born))
-        if p.age>=p.life:
-            p.node.queue_free()
-            clouds.remove_at(i)
-            continue
-        var t:float=p.age/p.life
-        var shift:Vector3=p.vel*(1.-exp(-p.age*1.53))*.66
-        shift.y+=p.age*(1.18+p.heat)*.87
-        p.node.position=geo.local(p.origin)+shift
-        var scale_:float=p.diameter*(.113+.927*sqrt(t)+.43*(1.-exp(-11.*p.age)))
-        p.node.set_instance_shader_parameter("timing",Vector4(t,scale_,p.heat,p.seed))
-    if not flash.is_empty():
-        var energy:float=flash.level*183.*exp(-maxf(.0,clock-flash.at)*10.32)
-        if clock-flash.at>1.3:flash.clear()
-        elif energy>hazard.light_energy:
-            hazard.position=geo.local(flash.p)
-            hazard.omni_range=52.
-            hazard.light_energy=energy
+        var age:=maxf(.0,clock-float(p.born))
+        var t:=age/float(p.life)
+        var diameter:=float(p.diameter)*(.113+.927*sqrt(t)+.43*(1.-exp(-11.*age)))
+        sprites.set_instance_transform(i,Transform3D(Basis.IDENTITY,p.pos))
+        sprites.set_instance_color(i,p.tint)
+        sprites.set_instance_custom_data(i,Color(t,diameter,p.heat,p.seed))
 
 func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
     var seen:={}
@@ -1077,23 +1211,29 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
         sources[id].queue_free()
         sources.erase(id)
 
-func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,_dt:float)->void:
-    var breeze:Array=packet.state.get("wind",[0.,0.,0.])
+func _atmosphere(state:Dictionary)->void:
+    var breeze:Array=state.get("wind",[0.,0.,0.])
     drift=Vector3(breeze[1],breeze[2],-breeze[0])
+    pressure_pa=float(state.get("staticPa",101325.))
+    sound_mps=float(state.get("soundMps",340.))
+    rain_mm_h=maxf(.0,float(state.get("atmosphere",{}).get("rain",0.)))
+
+func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,_dt:float)->void:
+    _atmosphere(packet.state)
     var next:float=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
     if next<clock:
         last_event=-1
         tracks.clear()
-        last_flame.clear()
-        for cloud in clouds:cloud.node.queue_free()
+        bursts.clear()
         for ring in rings:ring.node.queue_free()
         rings.clear()
         clouds.clear()
-        flash.clear()
         clock=-1.
     hazard.light_energy=0.
-    emission_dt=maxf(0.,next-clock) if clock>=0. else 0.
+    blast_gas.set_shader_parameter("daylight",daylight)
     clock=next
+    for i in range(clouds.size()-1,-1,-1):
+        if clock-clouds[i].born>=clouds[i].life:clouds.remove_at(i)
     var newest:=last_event
     for e in packet.events:
         var sequence:=int(e.get("seq",e.tick))
@@ -1101,6 +1241,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         newest=maxi(newest,sequence)
     last_event=newest
     active_fuel.clear()
+    _burst_volumes(geo)
     _fuel_wake(packet,geo,view)
     _pieces(packet,geo,aircraft,actor.mode)
     _moving(packet,geo,actor.mode)
@@ -1114,7 +1255,8 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     _condensation(actor,packet.state,packet.own,view)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own,actor.position,actor.basis)
+    _finish_trails()
     orient_trails(geo,view)
     _arcs(geo)
-    _particles(geo)
+    _particles(geo,view)
     _shatter(packet,geo)
