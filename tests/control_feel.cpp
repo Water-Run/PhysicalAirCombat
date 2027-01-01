@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <iostream>
 #include <semaphore>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 using namespace aircombat;
@@ -73,13 +74,21 @@ std::string describe(const Trial& t,const Outcome& o){
 std::vector<Outcome> all(const std::string& root,const std::vector<Trial>& trials){
     // All trials at once would exceed the open files of a process on macOS.
     std::counting_semaphore<6> seats(6);
-    std::vector<std::future<Outcome>> jobs;
-    for(const auto& t:trials)jobs.push_back(std::async(std::launch::async,[&root,&seats,t]{
-        seats.acquire();
-        try{auto o=fly(root,t);seats.release();return o;}catch(...){seats.release();throw;}
-    }));
-    std::vector<Outcome> out;
-    for(std::size_t i=0;i<jobs.size();++i){out.push_back(jobs[i].get());std::cout<<describe(trials[i],out.back())<<std::endl;}
+    std::vector<Outcome> out(trials.size());
+    // The step length is one variable for the whole process. Trials with
+    // different rates must never run at the same time.
+    std::set<int> rates;
+    for(const auto& t:trials)rates.insert(t.hz);
+    for(const int hz:rates){
+        std::vector<std::pair<std::size_t,std::future<Outcome>>> jobs;
+        for(std::size_t i=0;i<trials.size();++i)if(trials[i].hz==hz)
+            jobs.emplace_back(i,std::async(std::launch::async,[&root,&seats,t=trials[i]]{
+                seats.acquire();
+                try{auto o=fly(root,t);seats.release();return o;}catch(...){seats.release();throw;}
+            }));
+        for(auto& [i,job]:jobs)out[i]=job.get();
+    }
+    for(std::size_t i=0;i<out.size();++i)std::cout<<describe(trials[i],out[i])<<std::endl;
     return out;
 }
 void survey(const std::string& root,const std::string& only){
