@@ -6,6 +6,7 @@ render_mode blend_add, cull_back, unshaded, depth_draw_never, fog_disabled;
 // model is a visual approximation and does not feed force into the solver.
 uniform sampler2D turbulent : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 motor; // power, clock, expansion, seed
+instance uniform float solids=.68;
 varying vec3 local;
 varying vec3 camera;
 void vertex(){
@@ -25,14 +26,18 @@ void fragment(){
         float z=q.z+.5;
         vec2 uv=vec2(z*.67-t*2.2+motor.w,t*.13)+q.xy*.38;
         vec3 wobble=textureLod(turbulent,uv,0.).rgb-.5;
-        float phase=cos(z*27.1/(1.+z*.66)+wobble.r*.68);
+        float phase=cos(z*31.7/(motor.z*(1.+z*.51))+wobble.r*.68);
         float core=.115+.046*phase;
         float envelope=(.161+.258*smoothstep(0.,.574,z))*(1.-.54*smoothstep(.57,1.,z));
         float r=length(q.xy+wobble.gb*(.014+z*.093));
-        float emission=exp(-3.88*z)*(1.-smoothstep(.543,.998,z+.127*wobble.r));
+        float emission=exp(-(3.05-1.26*solids)*z)*(1.-smoothstep(.543,.998,z+.127*wobble.r));
         float hot=exp(-r*r/(core*core))*(.73+.27*phase);
         float jet=1.-smoothstep(.027,envelope,r+wobble.x*.054);
-        flux+=step_m*emission*(vec3(3.4,1.61,.322)*jet+vec3(3.15,4.31,5.39)*hot);
+        // Hot gas and incandescent particles radiate separately. Even a
+        // clean motor has luminous cells near the nozzle at full power.
+        vec3 mantle=mix(vec3(.24,.27,.41),vec3(4.83,2.08,.41),solids);
+        vec3 flame=mix(vec3(2.24,2.84,3.73),vec3(4.65,3.86,2.86),solids);
+        flux+=step_m*emission*(mantle*jet+flame*hot*(1.+.44*phase));
     }
     ALBEDO=flux*(2.37+.36*motor.z)*motor.x;
     // Remove the empty faces of the ray-march box in close-ups.

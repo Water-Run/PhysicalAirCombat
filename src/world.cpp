@@ -510,6 +510,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             if(sample.type==Weapon::gun){
                 sample.gun=trial.gun;
                 sample.ammunition=gun_type(trial.gun).resolve(trial.round_kind);
+                sample.tracer=objects.size()%5==0;
             }
             sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
             sample.test_body=true;

@@ -72,6 +72,13 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1,frame:Dictionary={})->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="surface" and event.get("ground",{}).has("material"):
+        var material:String={"water":"水面","concrete":"混凝土","masonry":"建筑外墙","metal":"金属",
+            "earth":"土层","mud":"湿地","paving":"铺装地面"}.get(event.ground.material,"地表")
+        var action:="未爆" if event.get("fuze","")=="inert" else "触发" if event.get("sourceJ",0.)>0. else "命中"
+        return "%s · %s · %s"%[C.UI.text(material),C.UI.text(action),energy(float(event.get("workJ",0.)))]
+    if event.key=="gun" and event.has("tracer"):
+        return C.UI.text("机炮")+(" · "+C.UI.text("曳光弹") if event.tracer else "")
     if event.key in ["engine_on","engine_off"] and int(event.get("part",-1))>=0:
         # Engine events carry a zero-based drive index. Damage events
         # carry the structural part number instead.
@@ -154,6 +161,11 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         lines.append("滑动耗功    "+energy(float(event.slideJ)))
         lines.append("摩擦热    "+energy(float(event.frictionHeatJ)))
         if event.has("wearWorkJ"):lines.append("磨损耗功    "+energy(float(event.wearWorkJ)))
+    if event.get("sourceJ",0.)>0. and event.has("caseJ") and event.has("spread"):
+        var form:String={"continuous":"连续杆","rods":"杆式","annular":"环形破片",
+            "focused":"定向破片","uniform":"破片"}.get(event.spread,"破片")
+        lines.append(C.UI.text(form)+"    "+C.UI.text("弹壳做功")+" "+energy(event.caseJ)+"    "+C.UI.text("释放")+" "+energy(event.sourceJ))
+        lines.append(C.UI.text("材料吸收")+" "+energy(event.burstWorkJ)+"    "+C.UI.text("空气耗散")+" "+energy(event.airJ)+"    "+C.UI.text("逸出")+" "+energy(event.escapedJ))
     if event.has("entryJ") and event.has("kineticJ"):
         var face:=C.UI.text("相对动能")+" "+energy(event.kineticJ)+"    "+C.UI.text("材料吸收")+" "+energy(event.contactWorkJ)
         if event.get("shellJ",0.)>0.:face+="    "+C.UI.text("弹体变形")+" "+energy(event.shellJ)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mechanical workbench. Inputs are a relative pose, a material and a
 // velocity. No requested event, preferred fracture or target assignment.
-#include <aircombat/store_body.hpp>
+#include <aircombat/weapon_effects.hpp>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -19,6 +19,154 @@ Effector blank(Weapon model){
     article.up={0.,1.,0.};
     return article;
 }
+void exhaust(const std::string& root,Terrain& terrain){
+    SkinCell panel;
+    const Shape coupon{{0.,0.,.001},{1.,1.,.001},Keel};
+    for(int i=0;i<8;++i)panel.point[i]=coupon.corner(i);
+    panel.fit(Keel);
+    auto compare=[&](double offset,double heat,double cool){
+        auto body=std::make_unique<Structure>(airframe("F-20"));
+        body->exhaust_heat(Keel,{offset,0.,0.},.022,heat);
+        body->cool_exhaust(220.,1.225,cool);
+        auto pass=cross_sections(*body,{panel},{0.,0.,-.05},{0.,0.,.05},.011,20000.,.12);
+        check(!pass.samples.empty(),"empty heated coupon");
+        return 20000.-pass.remaining_j;
+    };
+    const auto ambient=compare(0.,0.,0.);
+    const auto warm=compare(0.,47000.,0.);
+    const auto cooled=compare(0.,47000.,32.);
+    check(warm<cooled && cooled<ambient,"thermal strength or recovery");
+    near(ambient,compare(.9,47000.,0.),1.e-6,"local jet softened distant material");
+    const Vec tip{0.,0.,.3};
+    const auto passes=store_contact({panel},{0.,0.,-.45},{0.,0.,-.9},tip,tip,0.,true);
+    const auto approaching=store_contact({panel},{0.,0.,-.45},{0.,0.,-.05},tip,tip,0.,true);
+    const auto safe=store_contact({panel},{0.,0.,-.45},{0.,0.,-.05},tip,tip,2.,true);
+    check(passes.surface.part<0 && approaching.proximity && !safe.proximity && safe.surface.part==Keel,
+          "departure or unarmed overlap generated a burst");
+    Effector tracer=blank(Weapon::gun);tracer.age=.1;
+    check(!tracer_light(tracer),"ordinary slug glowed");
+    tracer.tracer=true;
+    check(tracer_light(tracer)>.9,"insert did not light");
+    tracer.age=2.5;check(!tracer_light(tracer),"insert never expired");
+    auto jet=[](Weapon type,Air air=Air{}){
+        auto o=blank(type);
+        advance_motor(o,air,.25);
+        return exhaust_jet(o,air);
+    };
+    const auto early=jet(Weapon::aim9b),late=jet(Weapon::aim9m);
+    check(early.particles>5.*late.particles && late.watts>0. && late.depth>0.,"low-smoke motor");
+    Air high;high.pressure_pa=24000.;high.temperature_c=-56.;high.humidity=.97;high.wind={16.,0.,0.};
+    auto cold=jet(Weapon::aim9m,high);
+    check(cold.width>late.width && cold.mist>late.mist && cold.axis.x>0.,"ambient jet response");
+    for(int hz:{30,120,540}){
+        auto hull=std::make_unique<Structure>(airframe("F-20"));
+        const auto cells=receiver_skin(*hull,{},0.);
+        auto target=hull->part(Keel).center;
+        const auto face=sweep_skin(cells,target+Vec{0.,8.,0.},target);
+        check(face.part>=0,"no test facing");
+        Jet plume=late;
+        plume.axis={0.,-1.,0.};
+        const Vec exit=face.surface+Vec{0.,.65,0.};
+        const double h=1./hz;
+        auto away=plume;away.axis=-away.axis;
+        check(!expose_jet(*hull,cells,away,exit,h).skin,"reverse exhaust heated panel");
+        Jet off{};
+        check(!expose_jet(*hull,cells,off,exit,h).skin,"cold exhaust heated panel");
+        double paid=0.;
+        for(int i=0;i<hz;++i){
+            hull->cool_exhaust(0.,1.225,h);
+            auto result=expose_jet(*hull,cells,plume,exit,h);
+            check(result.skin>0. && result.skin+result.ingested<=result.incident,"jet budget");
+            paid+=result.skin;
+        }
+        const auto& patch=hull->part(face.part).exhaust;
+        const auto density=section_material(hull->spec(),face.part).density;
+        const auto hot=patch.rise(density);
+        const double charred=patch.char_m2;
+        check(hot>180. && charred>0. && hull->part(face.part).fire==0.,"no scorch or phantom fuel");
+        hull->cool_exhaust(170.,1.225,3.);
+        check(patch.rise(density)<hot && patch.char_m2==charred,"cooling erased paint damage");
+        double stored=0.,lost=0.;
+        for(const auto& p:hull->parts()){stored+=p.exhaust.stored_j;lost+=p.exhaust.lost_j;}
+        near(paid,stored+lost,.001,"jet heat ledger");
+        std::cout<<"fixed jet "<<hz<<" Hz, rise "<<hot<<" K, after cooling "<<patch.rise(density)
+                 <<" K, scorch "<<charred<<" m2, skin "<<paid<<" J\n";
+    }
+    Mission m;m.aircraft="F-20";m.physics_hz=120;m.weather=Weather::clear;
+    World w(root+"/data/fdm",terrain,m);
+    w.advance(5);
+    auto& a=w.at(0);
+    auto cells=receiver_skin(a.structure,a.flight,a.systems.state().controls.gear);
+    const Vec entrance=inlet_mouth(a.spec,a.structure,0);
+    const Vec start=entrance-Vec{0.,0.,1.2};
+    auto feed=early;feed.axis={0.,0.,1.};
+    auto test=[&](Vec from,const std::vector<SkinCell>& skin){
+        return expose_jet(a.structure,skin,feed,from,1./120.,&a.systems,&a.flight);
+    };
+    check(!test(start+Vec{-6.,0.,0.},cells).ingested,"exhaust alongside duct ingested");
+    auto covered=cells;
+    SkinCell block;
+    const Shape shield{start+Vec{0.,0.,.46},{.78,.78,.04},RootR};
+    for(int k=0;k<8;++k)block.point[k]=shield.corner(k);
+    block.fit(RootR);
+    covered.push_back(block);
+    const auto stopped=test(start,covered);
+    check(stopped.skin>0. && !stopped.ingested,"shield failed to intercept jet");
+    const auto baseline=a.systems.state().intake[0].margin;
+    for(int i=0;i<8;++i){
+        const auto r=test(start,cells);
+        check(r.ingested>0. && r.skin+r.ingested<=r.incident,"duct missed or duplicated jet");
+        w.step();
+    }
+    const auto& gas=a.systems.state().exhaust[0];
+    const auto peak=gas.rise_k;
+    const auto margin=a.systems.state().intake[0].margin;
+    check(peak>0. && margin<baseline,"hot gas did not reach compressor");
+    w.advance(80);
+    check(gas.rise_k<.01*peak && a.systems.state().intake[0].margin>margin,"hot gas did not clear");
+    std::cout<<"F-20 inlet rise "<<peak<<" K, margin "<<baseline<<" -> "<<margin<<" -> "
+             <<a.systems.state().intake[0].margin<<"\n";
+}
+
+void surfaces(const std::string& root,Terrain& terrain){
+    Mission m;m.aircraft="F-20";m.physics_hz=120;m.weather=Weather::clear;
+    const auto strips=runways();
+    const auto it=std::find_if(strips.begin(),strips.end(),[](const auto& r){return r.airport=="YIXU";});
+    check(it!=strips.end(),"missing training yard");
+    m.runway=int(it-strips.begin());
+    World w(root+"/data/fdm",terrain,m);
+    const auto station=it->point(780.);
+    const auto tower=it->point(it->length_m*.5,220.,19.);
+    const Frame frame(it->heading_deg,0.,0.);
+    auto wall=w.store_surface(frame.world({-16.,0.,0.}).added_to(tower),frame.world({32.,0.,0.}),0.,.05);
+    check(wall.part==int(SolidKind::tower) && wall.fraction<.5,"wall tunnelling");
+    const auto impact=strike_at(m,terrain,wall,tower,0.,frame.world({300.,0.,0.}),1.);
+    check(std::string_view(impact.material)=="masonry" && impact.normal_j>44000.,"wall material");
+    const Geo sea{24.,120.,0.};
+    for(int hz:{30,120,540})for(int kind=0;kind<4;++kind){
+        m.physics_hz=hz;
+        World run(root+"/data/fdm",terrain,m);
+        const auto type=kind<2?Weapon::gun:Weapon::aim9m;
+        auto o=blank(type);o.owner=0;o.vel={0.,-300.,0.};o.age=1.;
+        o.pos=kind==1?sea:station;
+        o.test_body=true;o.fault=kind==2?3:0;
+        o.pos.alt=terrain.surface(o.pos.lat,o.pos.lon)+Avionics::nose(type)+2.3;
+        run.objects.push_back(o);run.serial=2;
+        run.advance(int(.02*hz)+1);
+        const auto event=std::find_if(run.history.begin(),run.history.end(),[](const auto& e){return e.surface.has_value();});
+        check(event!=run.history.end() && run.objects.empty(),"surface event missing");
+        check(event->surface->material==std::string_view(kind==1?"water":"concrete"),"floor classification");
+        check(event->kinetic_j>0. && (event->source_energy>0.)==(kind==3),"unarmed surface release");
+        near(event->deposited+event->escaped_j,event->kinetic_j+event->source_energy,.001,"terminal work");
+        if(kind==3){
+            double mass=event->cloud_kg;
+            for(const auto& d:run.debris)if(d.store==type)mass+=d.mass;
+            near(mass,o.mass_kg(),.001,"lost surface casing mass");
+        }
+    }
+    std::cout<<"Tower, concrete, waves, safe and active stores at 30/120/540 Hz passed\n";
+}
+
 void contours(){
     int skins=0,plates=0;
     for(int code=2;code<int(Weapon::count);++code){
@@ -428,6 +576,27 @@ void discharge(const std::string& root,Terrain& terrain){
         check(pieces==2 && w.objects.empty(),"case and original own the same object");
         near(mass,start.mass_kg(),1.e-7,"world mass ledger");
         near(fired->burst_work_j+fired->escaped_j+fired->air_j,fired->source_energy,.0001,"world energy ledger");
+        if(burst_fit(model).ring>0.){
+            check(fired->arc_seconds!=nullptr,"rod travel lost in flight");
+            for(const auto& delay:*fired->arc_seconds)
+                check(delay>=0. && delay<=fired->propagation_s,"arc outside simulated time");
+        }
+        World dead(root+"/data/fdm",terrain,m);
+        dead.objects.at(0).damage.loss[StoreDamage::battery]=1.;
+        dead.advance(40);
+        for(const auto& e:dead.history){
+            check(e.name!="proximity" && e.name!="direct","dead article still sensed a target "+e.name);
+            if(e.source_energy<=0.)continue;
+            // A cold casing can still puncture a fuel bay. Account for
+            // the origin of every release, including secondary fires.
+            check(e.name=="fuel_flash" && e.weapon==Weapon::none && e.value>0.,
+                  "unexplained release after electrical isolation "+e.name);
+            near(e.source_energy,e.value*jet_fuel_heat_j_kg,.0001,"fuel pulse accounting");
+            std::cout<<"isolated article, independent "<<e.name<<" "<<e.source_energy<<" J\n";
+        }
+        check(std::any_of(dead.history.begin(),dead.history.end(),[](const auto& e){
+            return e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet";
+        }),"power loss disabled mechanical contact");
     }
 }
 
@@ -484,5 +653,7 @@ int main(int argc,char** argv){
         split_in_flight(root,terrain);
         screens(root,terrain);
         isolated_functions(root,terrain);
+        exhaust(root,terrain);
+        surfaces(root,terrain);
     }catch(const std::exception& e){std::cerr<<"store body: "<<e.what()<<"\n";return 1;}
 }

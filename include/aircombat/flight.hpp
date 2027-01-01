@@ -107,6 +107,7 @@ struct GunFeed {
     // Retained heat over the local cooling bath. The old generic feed
     // provides the simulation scale; no gun temperature is inferred.
     double heat_j=0.,input_j=0.,released_j=0.,cooling_rate=0.;
+    unsigned fired=0; // The luminous insert follows this belt, not the global object id.
     static constexpr double scale_j=.5*.102*641.*641.*.06/.012;
     double active_heat()const{return gun_type(type).barrels==1?heat_j:retained[barrel];}
     double level()const;
@@ -311,6 +312,13 @@ struct RoundContact {
     };
     std::vector<Glint> glints;
 };
+struct SurfaceStrike {
+    const char* material="earth";
+    Subsoil soil{};
+    Vec normal{},velocity{};
+    int solid=-1;
+    double normal_j=0.,silt=0.,rain=0.;
+};
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
     std::string name;
@@ -343,6 +351,10 @@ struct FlightEvent {
     TransferWindow transfer{};
     Vec to_surface{};
     double kinetic_j=0.,remaining_j=0.;
+    std::optional<SurfaceStrike> surface{};
+    Vec carrier{};
+    bool tracer=false;
+    std::shared_ptr<const std::array<double,32>> arc_seconds{};
     void account(int receiver_part,double joules,double opening,double direct_m=0.,double heat_j=0.);
 };
 
@@ -753,6 +765,7 @@ struct StoreMotor {
     double elapsed=0.,impulse_ns=0.;
     // Sensible energy relative to 15 C, heat received and heat rejected.
     double wall_j=0.,supplied_j=0.,shed_j=0.;
+    double jet_j=0.,on_skin_j=0.,inlet_j=0.;
     static double capacity(Weapon);
     double temperature(Weapon)const;
 };
@@ -795,11 +808,16 @@ struct Effector {
     RoundKind ammunition=RoundKind::standard;
     double shell_work_j=0.;
     int feed=-1,barrel=-1;
+    bool tracer=false;
+    Vec vane_deflection{};
     RoundKind round_kind()const{return gun_type(gun).resolve(ammunition);}
     Vec forward()const{return free_axis.squared()>.5?free_axis:vel.normalized();}
     bool offline()const{return fault==1 || damage.disconnected();}
     bool stopped_motor()const{return fault==2 || damage.loss[StoreDamage::motor]>=1.;}
     bool inert_load()const{return fault==3 || damage.loss[StoreDamage::load]>=1.;}
+    // Existing exercise safety delay. Independent trials start released.
+    static constexpr double safe_seconds=.42;
+    bool isolated_load()const{return inert_load() || offline() || charge<=0. || attached_to>=0;}
     double mass_kg() const;
     const char* observation() const;
 };
@@ -882,6 +900,7 @@ public:
     void assign(int id, Intent intent, double duration=20.);
     bool terrain_masked(Geo a,Geo b) const;
     bool visible_from(int slot,Geo target) const;
+    FlightSurface store_surface(Geo start,Vec path,double at,double seconds);
 private:
     void stir_air();
     double wake_clock_=0.; // also runs inside a divided step

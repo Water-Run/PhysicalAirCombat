@@ -36,8 +36,9 @@ bool shielded(World& w,const Effector& initial,Effector& end,double contact,
     const auto birth=initial.born_fraction;
     const auto encounter=airframe_encounter(w,end,initial.pos,birth,posed);
     if(encounter.target && birth+(1.-birth)*encounter.first.fraction<=contact)return true;
-    const auto point=along(initial,end,contact);
-    return point.alt<=std::max(0.,w.ground.surface(point.lat,point.lon));
+    const auto path=Vec::between(initial.pos,along(initial,end,contact));
+    return w.store_surface(encounter.tip.added_to(initial.pos),path,w.time()+birth*fixed_dt,
+                           (contact-birth)*fixed_dt).part>=0;
 }
 
 bool close_pair(const Effector& a,const Effector& b,double size){

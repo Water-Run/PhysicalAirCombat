@@ -163,6 +163,75 @@ func _wreck(fx:FX)->void:
     fx._shatter(packet,geo)
     check(fx.hazard.light_energy==0.,"spray relit the pool")
 
+func _weapons(fx:FX)->void:
+    fx.clouds.clear()
+    fx.bursts.clear()
+    fx.clock=.01
+    var row:={"hz":120,"own":{"slot":0},"events":[]}
+    var event:={"key":"gun","actor":0,"tick":0,"seq":1,"axis":[0.,0.,-1.],"position":geo.geo(Vector3.ZERO),
+        "muzzleJ":31000.,"carrier":[10.,0.,0.]}
+    fx._event(event,row)
+    fx.hazard.light_energy=0.
+    fx.weapon_sparks.draw_at(geo,fx.clock,fx.hazard,1.)
+    check(fx.weapon_sparks.count>0 and fx.hazard.position.z<0. and fx.hazard.light_energy>0.,"muzzle axis")
+    var paused:=fx.weapon_sparks.records.duplicate()
+    fx.weapon_sparks.draw_at(geo,fx.clock,fx.hazard,1.)
+    check(paused==fx.weapon_sparks.records,"paused flash moved")
+    fx.weapon_sparks.draw_at(geo,.15,fx.hazard,1.)
+    check(fx.weapon_sparks.count==0,"stale muzzle flash")
+    var strike:={"key":"surface","actor":0,"weapon":1,"tick":0,"seq":2,"position":event.position,"workJ":23000.,
+        "ground":{"normal":[1.,0.,0.],"incoming":[-320.,0.,120.],"material":"masonry","normalJ":19000.,
+            "loose":.28,"rain":0.,"silt":0.}}
+    for material in ["masonry","water","concrete","earth","metal","mud"]:
+        fx.clouds.clear()
+        strike.ground.material=material
+        fx._event(strike,row)
+        check(fx.bursts.is_empty() and not fx.clouds.is_empty() and fx.clouds[0].vel.x>0.,"wrong face "+material)
+        check(bool(fx.clouds[0].droplets)==(material in ["water","mud"]),"aerosol phase "+material)
+        fx.weapon_sparks.draw_at(geo,.023,fx.hazard,1.)
+        check(fx.weapon_sparks.count>0,"missing grains "+material)
+        check(fx.weapon_sparks.bed.visible_instance_count>0,"no surface mark "+material)
+        var detail:=preload("res://flight_history.gd").describe(strike)
+        check(detail.contains("23.0 kJ") and not detail.contains("本机"),"surface impact charged to pilot")
+    fx.weapon_sparks.draw_at(geo,3.,fx.hazard,1.)
+    check(fx.weapon_sparks.bed.visible_instance_count==0 and fx.weapon_sparks.impulses.is_empty(),"stale surface effects")
+    fx.clouds.clear()
+    strike.workJ=0.
+    fx._event(strike,row)
+    check(fx.clouds.is_empty(),"zero work created dust")
+    var round_:={"type":1,"id":11,"position":event.position,"velocity":[0.,0.,-700.],"tracer":false,"traceLight":0.}
+    var packet:={"objects":[round_],"decoys":[]}
+    fx._moving(packet,geo,0)
+    var trail:=fx.sources[11].get_node("Tracer") as MeshInstance3D
+    check(not trail.visible,"ordinary round glowed")
+    round_.tracer=true
+    round_.traceLight=1.
+    fx._moving(packet,geo,0)
+    check(trail.visible and trail.scale.y>1.,"tracer absent")
+    round_.traceLight=0.
+    fx._moving(packet,geo,0)
+    check(not trail.visible,"spent tracer glowed")
+    var motor:={"id":42,"velocity":[0.,0.,-400.],"axis":event.axis,"jet":[2.,.5,.076,0.],"jetWind":[2.,0.,0.]}
+    fx._motor_wake(motor,geo,Vector3.ZERO,Vector3.BACK,1.5)
+    check(not fx.tracks.has("object42"),"clean motor left persistent smoke")
+    motor.jet[3]=.94
+    fx._motor_wake(motor,geo,Vector3.ZERO,Vector3.BACK,1.5)
+    check(fx.tracks.object42.points[0][5]==Vector3(2.,0.,0.),"local wind or ice missing")
+    var span:=[]
+    var times:=[]
+    for i in 32:
+        span.append(3. if i==0 else 12.)
+        times.append(.004 if i==0 else .014)
+    var ring:={"key":"proximity","actor":0,"tick":0,"seq":43,"position":event.position,"axis":event.axis,
+        "arcStart":[1.,0.,0.],"arc":span,"arcSeconds":times,"reach":12.,"spread":"continuous"}
+    fx._event(ring,row)
+    fx._arcs(geo)
+    var mesh:ImmediateMesh=fx.rings.back().node.mesh
+    check(mesh.get_surface_count()==1 and mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()==30*24,"stopped sectors still bridged")
+    fx.clock=.015
+    fx._arcs(geo)
+    check(mesh.get_surface_count()==0,"completed ring still drawing")
+
 func _run()->void:
     var fx:=FX.new()
     root.add_child(fx)
@@ -172,6 +241,7 @@ func _run()->void:
     _events(fx)
     _flow(fx)
     _wreck(fx)
+    _weapons(fx)
     fx.free()
     print("Effect field ",checks," checks, ",failed," errors")
     quit(1 if failed else 0)

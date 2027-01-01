@@ -147,7 +147,17 @@ struct FuelSpray {
 // Hardened strength at terminal strain over yield. A fitted bilinear curve.
 inline constexpr double rupture_ratio=1.15;
 
+// One exposed patch for the current footprint on a member. Heat which
+// leaves this control volume remains in the loss ledger after cooling.
+struct ExhaustPatch {
+    Vec center{};
+    double area=0.,stored_j=0.,received_j=0.,lost_j=0.,char_m2=0.;
+    double rise(double density)const;
+    void cool(double density,double speed,double air_density,double seconds);
+    void absorb(Vec site,double footprint,double joules,double density);
+};
 struct PartState : FuelSpray {
+    ExhaustPatch exhaust{};
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
@@ -405,6 +415,8 @@ public:
     const std::vector<EngineRun>& engine_runs()const{return engine_runs_;}
     void release_line_fuel(const FlightState&,const SystemsState&,const DamageEffects&);
     void abrade(int part,Vec point,double radius,double wear_j,double heat_j);
+    void exhaust_heat(int part,Vec point,double area,double joules);
+    void cool_exhaust(double speed,double air_density,double seconds);
     void reliability(unsigned seed,int mode);
     void retire();
     void wet_section(int id,double submerged,double h);

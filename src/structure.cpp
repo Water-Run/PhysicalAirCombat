@@ -1802,12 +1802,17 @@ void Structure::field(float* buffer,const FlightState& f)const{
         set(2,row,{std::max(p.stress,p.bending_ratio),p.fatigue,missing(id)},heat);
         // A torn sheet can expose metal without charring its paint.
         // Separate material-space fire exposure from structural fatigue.
-        if(p.scorch_m2>0.)set(id,60,p.breached?p.breach:p.center,p.scorch_m2);
+        if(p.exhaust.char_m2>p.scorch_m2)set(id,60,p.exhaust.center,p.exhaust.char_m2);
+        else if(p.scorch_m2>0.)set(id,60,p.breached?p.breach:p.center,p.scorch_m2);
         // Columns after the ten paired wing strips hold the local heat
         // source and reading. Retain the historical 64-square tape format.
         static_assert(part_count+2*section_count<=surface_width);
         Vec source=p.breached?p.breach:p.center;
         double rim=p.heat;
+        if(p.exhaust.stored_j>0.){
+            const double level=saturate(p.exhaust.rise(section_material(spec_,id).density)/740.);
+            if(level>rim){source=p.exhaust.center;rim=level;}
+        }
         if(id<Pylon0)for(const auto& cut:openings_[id])if(cut.rim_heat>rim){source=cut.center;rim=cut.rim_heat;}
         set(2*section_count+id,34,source,std::max(rim,heat));
         set(2*section_count+id,35,p.breached?p.breach:p.center,1.);
@@ -2006,8 +2011,22 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
             available-=q;
         }
     }
-    for(auto& p:parts_)if(p.active&&!p.detached)
+    cool_exhaust(speed,density,fixed_dt);
+    for(int id=0;id<part_count;++id){
+        auto& p=parts_[id];
+        if(!p.active || p.detached)continue;
+        if(p.exhaust.stored_j>0.){
+            const auto metal=section_material(spec_,id).density;
+            // Only a wet opening in the footprint can take the heat.
+            // Dry skin discolours without creating a leak or a flame.
+            if(p.breached && p.mist_kg>0.){
+                const double d2=(p.breach-p.exhaust.center).squared();
+                const double overlap=std::exp(-std::numbers::pi*d2/std::max(.001,p.exhaust.area));
+                p.heat=std::max(p.heat,overlap*saturate(p.exhaust.rise(metal)/740.));
+            }
+        }
         p.react(air,density,speed,p.opened_m2,p.reference_area);
+    }
 }
 
 void FuelSpray::react(double air,double density,double speed,double opening,double surface){
