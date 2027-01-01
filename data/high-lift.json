@@ -50,13 +50,14 @@
     "kind": "droop",
     "deg": 20,
     "chord": 0.1,
-    "auto": true
+    "auto": true,
+    "to": 0.866
    },
    "checked": [
     "slots",
     "nose.kind"
    ],
-   "source": "GAF T.O. 1F-MIG29-1：单开缝后缘襟翼，前缘襟翼随迎角自动放出。25°/20° 未核到"
+   "source": "GAF T.O. 1F-MIG29-1：单开缝后缘襟翼，前缘襟翼随迎角自动放出。25°/20° 未核到。前缘襟翼外端按手册所用 105 号机的照片量得离中线 4.92 m，翼尖一段固定"
   },
   "B707-320B": {
    "flap": {
@@ -734,7 +735,8 @@
     "kind": "droop",
     "deg": 20,
     "chord": 0.1,
-    "auto": true
+    "auto": true,
+    "to": 0.866
    },
    "checked": [],
    "source": "与 MiG-29A 同系列",
@@ -1129,7 +1131,8 @@
     "kind": "droop",
     "deg": 20,
     "chord": 0.1,
-    "auto": true
+    "auto": true,
+    "to": 0.866
    },
    "checked": [],
    "source": "与 MiG-29A 同系列",

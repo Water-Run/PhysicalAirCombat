@@ -783,7 +783,7 @@ export class Model {
     // panel stations are fitted to the three-view, not structural data.
     const [inner, outer] = [spec.engines[0],spec.engines[2]].map(e => Math.abs(e.point[1]));
     const leading = [[4.6, inner - .32], [inner + .32, 12], [12.018, 15], [15.018, outer - .32],
-      [outer + .32, 22.36], [22.378, 25.8], [25.818, 28.2]].map(([from,to]) => ({from,to}));
+      [outer + .32, 22.36], [22.378, 25.8], [25.818, 28.1]].map(([from,to]) => ({from,to}));
     buildWing(this.parts, p, {...spec.plan, ribs: plan}, {
       leading, leadingHinge: .14,
       flaps: [{from: 6.2, to: 9.2}, {from: 9.35, to: 19.5}],

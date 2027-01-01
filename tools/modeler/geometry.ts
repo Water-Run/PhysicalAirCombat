@@ -310,6 +310,9 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     });
   }
   const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  // Height above the hinge line and station of each vertex before its end
+  // gives way.
+  const rest:[number,number][]=[];
   const caps:[number[],boolean][]=[];
   const cols=steps.length;
   // Hinge line, half depth and sweep of every rib, for the two rounded ends.
@@ -323,24 +326,62 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     const at=shaft(r,joint.at),chord=r[2]-r[1];
     const a=ribs[Math.max(0,j-1)],b=ribs[Math.min(ribs.length-1,j+1)];
     const line=(q:Rib)=>lerp(q[1],q[2],shaft(q,joint.at));
-    const slope=(line(b)-line(a))/Math.hypot(b[0]-a[0],b[3]-a[3]);
+    const wide=Math.hypot(b[0]-a[0],b[3]-a[3]),climb=vertical?0:(b[3]-a[3])/(b[0]-a[0]);
     // A raked tip turns the line almost along the chord. Nothing swings there.
-    const stretch=Math.min(1.7,Math.hypot(1,slope));
+    const slope=clamp((line(b)-line(a))/wide,-1.37,1.37),stretch=Math.hypot(1,slope);
     const round=joint.kind==="nose",ahead=round?way:-way;
+    // The round is a cone about the hinge line, and a rib cuts it aslant. A
+    // point that stands off the line lies outboard of the rib with sweep or
+    // dihedral. So with both of them the cut leans, and with taper it shrinks.
+    const rise=Math.hypot(1,climb),shear=slope*climb/rise;
+    const taper=(halfDepth(b,shaft(b,joint.at))-halfDepth(a,shaft(a,joint.at)))/(wide*stretch);
+    // The skin as the hinge line sees it: angle from square above or below the
+    // line, and distance, both carried along the cone to this rib.
+    const skin=(u:number,sign:number)=>{
+      const depth=halfDepth(r,u),z=(u-at)*chord,y=sign*depth,up=depth/rise,on=ahead*(z-y*shear)/stretch;
+      return {turn:Math.atan2(on,up),far:Math.hypot(on,up)-taper*(y*climb/rise+z*slope)/stretch};
+    };
+    const along=(turn:number,sign:number)=>{
+      // Chord fraction at which the skin passes this angle.
+      let near=clamp(at-ahead*4*halfDepth(r,at)/chord,.001,1),end=clamp(at+ahead*9*halfDepth(r,at)/chord,.001,1);
+      for(let k=0;k<30;k++){const u=(near+end)/2;if(skin(u,sign).turn<turn)near=u;else end=u;}
+      return (near+end)/2;
+    };
+    const far=(turn:number,sign:number)=>skin(along(turn,sign),sign).far;
     // Where the section thins ahead of the hinge the round touches its skin a
     // little further on, and is that much smaller.
-    const lean=Math.atan(Math.max(0,halfDepth(r,at)-halfDepth(r,at+ahead*.002))*stretch/(.002*chord));
-    const h=halfDepth(r,at)*Math.cos(lean),radius=round?h:h+slotGap(h);
-    // Ahead of the lip a swung skin keeps a third of the clearance.
-    const rest=Math.acos(h/radius),spare=round?0:Math.acos((h+slotGap(h)/3)/radius);
-    const lip=(turn:number)=>lean+(round?0:Math.max(rest,Math.min(1.35-lean,turn-spare)));
-    const top=lip(joint.up),low=lip(joint.down),out=ahead*stretch;
+    const touch=(sign:number)=>{
+      let t=0;
+      while(t<1.2&&far(t+.004,sign)<far(t,sign))t+=.004;
+      return t;
+    };
+    const lean=[touch(1),touch(-1)],h=Math.min(far(lean[0],1),far(lean[1],-1));
+    const gap=slotGap(h),radius=round?h:h+gap;
+    // Ahead of the lip a swung skin keeps a third of the clearance. The facets
+    // of the cove take a little of it. Past the touching point the skin of a
+    // thickening section stands out of the round again, so the lip of a slat
+    // stops sooner the further it swings.
+    const sag=radius*(1-Math.cos(Math.PI/28));
+    const lip=(turn:number,sign:number)=>{
+      const own=lean[sign>0?0:1];
+      if(round)return own;
+      let t=own+Math.acos(h/radius);
+      const meets=()=>Math.max(h,t-turn<own?far(t-turn,sign):0)+gap/3>Math.min(radius-sag,far(t,sign));
+      while(t<1.35&&meets())t+=.005;
+      return t;
+    };
+    const top=lip(joint.up,1),low=lip(joint.down,-1),out=ahead*stretch;
     // The round part covers the whole turn and four degrees more. Ahead of it
     // the nose is cut flat.
-    const swing=Math.max(joint.down,joint.up),cover=lean+.07+swing*(round?1:2);
-    const wall=cover<Math.PI/2?h*Math.sin(cover)+(round?0:1.5*slotGap(h)):radius;
-    return {at,radius,top,low,out,wall,z:lerp(r[1],r[2],at),line:new T.Vector3(b[0]-a[0],b[3]-a[3],line(b)-line(a)).normalize(),
-      limit:(sign:number)=>at+out*radius*Math.sin(sign>0?top:low)/chord};
+    const swing=Math.max(joint.down,joint.up),cover=Math.max(...lean)+.07+swing*(round?1:2);
+    const wall=cover<Math.PI/2?h*Math.sin(cover)+(round?0:1.5*gap):radius,z=lerp(r[1],r[2],at);
+    return {at,top,low,z,line:new T.Vector3(b[0]-a[0],b[3]-a[3],line(b)-line(a)).normalize(),
+      limit:(sign:number)=>along(sign>0?top:low,sign),
+      /** Height above the line and station of the round, `turn` from its top. */
+      point:(turn:number):[number,number]=>{
+        const size=1/(1-taper*(Math.cos(turn)*climb*stretch+ahead*Math.sin(turn)*slope)),up=size*radius*Math.cos(turn)*rise;
+        return [up,z+out*size*Math.min(wall,radius*Math.sin(turn))+up*shear];
+      }};
   }));
   // A panel on a swept hinge slides along it as it turns: inboard where a
   // point moves aft, outboard where it moves forward. With dihedral it slides
@@ -413,6 +454,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         const z=lerp(lerp(le,te,u),far===undefined?lerp(le,te,u):lerp(ribs[near][1],ribs[near][2],far),slip);
         const skinY=sign<0&&opts.underside?opts.underside(span,z,y):y;
         pos.push(x-pivot[0],skinY-pivot[1],z-pivot[2]);
+        rest.push([offset,lerp(le,te,u)]);
         if(opts.incline)uv.push(.012+.976*span/uvScale,.02+.96*u);
         else if(vertical) {
           const mid=opts.uvMid??(uvScale>2.7?4.58:4.093);
@@ -466,13 +508,12 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         const end=k<0?rim[0]:k>arc?rim[1]:-1;
         if(end>=0){
           pos.push(pos[end*3],pos[end*3+1],pos[end*3+2]);uv.push(uv[end*2],uv[end*2+1]);
+          rest.push(rest[end]);
           continue;
         }
-        const round=(q:typeof rows[number])=>{
-          const turn=lerp(q.top,Math.PI-q.low,k/arc);
-          return [q.radius*Math.cos(turn),q.z+q.out*Math.min(q.wall,q.radius*Math.sin(turn))];
-        };
+        const round=(q:typeof rows[number])=>q.point(lerp(q.top,Math.PI-q.low,k/arc));
         const [rise,own]=round(q);let z=own;
+        rest.push([rise,own]);
         if(vertical)pos.push(middle+Math.cos(tilt)*rise-pivot[0],span-side*Math.sin(tilt)*rise-pivot[1],z-pivot[2]);
         else{
           const slip=ease(j,z,rise),next=j?j-1:1,near=ribs[next],free=slip&&(j||!opts.root);
@@ -501,6 +542,14 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
       }
     }
   }
+  // A point in the face of a free end, moved to where it clears what stands
+  // beside it.
+  const yielding=(j:number,rise:number,z:number):V=>{
+    const near=j?j-1:1,r=ribs[j],o=ribs[near],q=ends[fore?0:1]![j],far=ends[fore?0:1]![near],slip=ease(j,z,rise);
+    const chord=(o[2]-o[1])/(r[2]-r[1]),at=(fore??back)!.at,deep=halfDepth(o,at)/halfDepth(r,at);
+    return [side*lerp(r[0],o[0],slip)-pivot[0],lerp(r[3]+rise,o[3]+rise*deep,slip)-pivot[1],
+      lerp(z,far.z+(z-q.z)*chord,slip)-pivot[2]];
+  };
   // Each end of a jointed strip closes along its whole outline, round the nose
   // or the cove, so the plate stands clear of whatever turns in the cove.
   if(fore||back)for(const j of [0,ribs.length-1]){
@@ -509,12 +558,10 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     if(opts.free?.[j?1:0]&&fore?.kind==="nose"&&!back){
       // The face of a free end is not flat: its middle gives way by its own
       // measure, which a few triangles between the rims would cut across.
-      const q=ends[0]![j],next=j?j-1:1,r=ribs[j],o=ribs[next],far=ends[0]![next],arc=arcs[0][j]+1,steps=6;
-      const chord=(o[2]-o[1])/(r[2]-r[1]),deep=halfDepth(o,fore.at)/halfDepth(r,fore.at);
+      const q=ends[0]![j],next=j?j-1:1,r=ribs[j],arc=arcs[0][j]+1,steps=6;
       type Spot=[number,number,number];
       const bow=(k:number):Spot=>{
-        const turn=lerp(q.top,Math.PI-q.low,k/14);
-        return [arc+k,q.radius*Math.cos(turn),q.z+q.out*Math.min(q.wall,q.radius*Math.sin(turn))];
+        return [arc+k,...q.point(lerp(q.top,Math.PI-q.low,k/14))];
       };
       const skin=(i:number,sign:number):Spot=>{const u=along(j,i,sign);return [(sign>0?upper:lower)[i],sign*halfDepth(r,u),lerp(r[1],r[2],u)];};
       const columns:[Spot,Spot][]=[...Array.from({length:8},(_,k)=>[bow(7-k),bow(7+k)] as [Spot,Spot]),
@@ -523,11 +570,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
       for(const [a,b] of columns)for(let n=0;n<=steps;n++){
         const rim=n?n===steps?b:undefined:a;
         if(rim)pos.push(pos[rim[0]*3],pos[rim[0]*3+1],pos[rim[0]*3+2]);
-        else{
-          const rise=lerp(a[1],b[1],n/steps),z=lerp(a[2],b[2],n/steps),slip=ease(j,z,rise);
-          pos.push(side*lerp(r[0],o[0],slip)-pivot[0],lerp(r[3]+rise,o[3]+rise*deep,slip)-pivot[1],
-            lerp(z,far.z+(z-q.z)*chord,slip)-pivot[2]);
-        }
+        else pos.push(...yielding(j,lerp(a[1],b[1],n/steps),lerp(a[2],b[2],n/steps)));
         uv.push(uv[a[0]*2],uv[a[0]*2+1]);
       }
       for(let c=1;c<columns.length;c++)for(let n=0;n<steps;n++){
@@ -542,7 +585,21 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     const flat=loop.map(i=>new T.Vector2(pos[i*3+2],pos[i*3+(vertical?0:1)]));
     const outward=corner(upper[0]).sub(corner(2*(j?j-1:1)*cols)),base=pos.length/3;
     for(const i of loop){pos.push(pos[i*3],pos[i*3+1],pos[i*3+2]);uv.push(uv[i*2],uv[i*2+1]);}
-    for(const [a,b,c] of T.ShapeUtils.triangulateShape(flat,[]))face(base+a,base+b,base+c,outward);
+    const bent=opts.free?.[j?1:0]&&!vertical&&!(j===0&&opts.root);
+    for(const tri of T.ShapeUtils.triangulateShape(flat,[])){
+      const [a,b,c]=tri.map(i=>base+i);
+      if(!bent){face(a,b,c,outward);continue;}
+      // Its middle gives way by its own measure, so a triangle from the upper
+      // rim to the lower one would cut across. The rim itself stays straight.
+      const [d,e,f]=[0,1,2].map(k=>{
+        const m=tri[k],n=tri[(k+1)%3],gap=Math.abs(m-n),[p,q]=[rest[loop[m]],rest[loop[n]]];
+        const along=gap===1||gap===loop.length-1;
+        pos.push(...along?corner(loop[m]).lerp(corner(loop[n]),.5).toArray():yielding(j,(p[0]+q[0])/2,(p[1]+q[1])/2));
+        uv.push((uv[loop[m]*2]+uv[loop[n]*2])/2,(uv[loop[m]*2+1]+uv[loop[n]*2+1])/2);
+        return pos.length/3-1;
+      });
+      face(a,d,f,outward);face(d,b,e,outward);face(f,e,c,outward);face(d,e,f,outward);
+    }
   }
   for(const [rim,flip] of caps){
     const n=pos.length/3;

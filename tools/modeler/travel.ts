@@ -3,6 +3,7 @@
 // one needs in the fixed structure. tools/surface_fit.py turns every baked
 // panel to the same stops in data/traits/surfaces.csv and looks for contact.
 import fleet from "../../data/fleet.json";
+import lift from "../../data/high-lift.json";
 import * as T from "three";
 import {CHORD,cove,halfDepth,lerp,mesh,ribsBetween,roundNose,slotGap,surface,station,type FreeEnd,type Joint,type Rib,type Station,type V} from "./geometry";
 import {handed,openWell} from "./bays";
@@ -10,7 +11,11 @@ import {handed,openWell} from "./bays";
 const deg=Math.PI/180;
 /** Travel towards the lower and the upper face of the wing, in radians. */
 export function stops(id:string,label:string):[number,number]{
-  if(label==="leading edge")return [.246,0];
+  if(label==="leading edge"){
+    const nose=(lift.types as unknown as Record<string,{nose:{deg:number}|null}>)[id].nose;
+    if(!nose)throw new Error(id+" has no leading edge device");
+    return [nose.deg*deg,0];
+  }
   if(label==="rudder")return [.417,.417];
   const flap=(fleet as unknown as Record<string,{full_flap_deg:number}>)[id].full_flap_deg*deg;
   // Both trailing panels of the tailless delta are elevons.
@@ -18,6 +23,11 @@ export function stops(id:string,label:string):[number,number]{
   if(label!=="aileron")throw new Error("No travel for "+label);
   if(id.startsWith("F-5")||id==="F-20")return [25*deg,35*deg];
   return id==="Su-15TM"?[18.5*deg,18.5*deg]:[.391,.391];
+}
+/** Outer end of the turning leading edge, metres from the centreline. */
+export function slatEnd(id:string):number{
+  const nose=(lift.types as unknown as Record<string,{nose:{to?:number}|null}>)[id].nose;
+  return nose?.to?nose.to*.5*(fleet as unknown as Record<string,{span_m:number}>)[id].span_m:Infinity;
 }
 /** Which end of a strip a joint closes: the slats lie ahead of the wing box. */
 type Ends={frontJoint?:Joint;rearJoint?:Joint};
@@ -166,7 +176,11 @@ export function trackFairing(fixed:T.Object3D,moving:T.Object3D,paint:[T.Materia
   for(let k=0;k<6;k++)ahead=-(r0[3]-skin(x0,z0+ahead))*Math.tan(down)/cosine;
   // 20 mm to spare, or as much as the wing tank leaves: its rear wall stands
   // 6 mm ahead of the cove, and the lining of the slot stays behind it.
-  ahead=Math.min(ahead-.006,Math.max(ahead-.02,-(H+gap)/cosine-.001));
+  const room=-(H+gap)/cosine-.001;
+  ahead=Math.min(ahead-.006,Math.max(ahead-.02,room));
+  // The front corner of the wedge swings up inside the slot as well.
+  const drop=r0[3]-wedge[0].low;
+  ahead=Math.min(ahead,Math.max(nose*Math.cos(down)-drop*Math.sin(down)/cosine-.005,room));
   const half=(z:number)=>o.width-.001-.8*lean*Math.min(0,Math.max(-tuck,z));
   for(const skinned of o.skins)openWell(skinned,handed(side,[x0-reach,r0[3]-R,z0-tuck-reach*Math.abs(slope)],
     [x0+reach,r0[3]+roofY+Math.abs(rise)*reach,z0+reach*Math.abs(slope)]),false,undefined,undefined,[

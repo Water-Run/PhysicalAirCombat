@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,clearEnds,group,hoop,lerp,line,loft,verticalHinge,quad,rod,sectionPoint,smooth,station,surface,mesh,
         type Station,type Rib,type V,boxEnd,halfDepth,ribsBetween} from "./geometry";
-import {beside,RUDDER,socket,tailRoot,tongue} from "./travel";
+import {beside,RUDDER,slatEnd,socket,tailRoot,tongue} from "./travel";
 import {type Cut,contourPanel,loftSection,openSlot,openWell,handed,noseOpening,noseWell,sectionY,stationBottomY,wingBottomY,wheelRoof,wingBayRoof,wingBayWalls} from "./bays";
 import {lineBay,thickness,type Plan} from "./skew_bay";
 import {petalBrakes,sealCut} from "./fulcrum_tail";
@@ -666,19 +666,24 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     for(const [label,line,from] of [[character,end,flapStart],["leading edge",slatLine,slatStart]] as const){
       // Inboard of the body side or the root extension nothing can turn.
       // That part of the edge belongs to the wing.
-      const strip=g===root&&from>begin[0]?ribsBetween(ribs,from):ribs,first=strip[0];
-      if(strip!==ribs)foil(g,mat,ribsBetween(ribs,begin[0],from),side,{...tongue(p.id,label,line),uvScale:span});
+      // Outboard of the last bearing the leading edge is fixed as well.
+      const own=g===root&&from>begin[0],to=label==="leading edge"?Math.min(last[0],slatEnd(p.id)):last[0];
+      const strip=own||to<last[0]?ribsBetween(ribs,own?from:begin[0],to):ribs,first=strip[0];
+      for(const [a,b] of [[begin[0],first[0]],[to,last[0]]])
+        if(b>a)foil(g,mat,ribsBetween(ribs,a,b),side,{...tongue(p.id,label,line),uvScale:span});
       const anchor:V=[first[0]*side,first[3],lerp(first[1],first[2],line)];
       const panel=group(g,label,anchor);
-      foil(panel,mat,clearEnds(strip,undefined,g===wing?.026:0),side,{...tongue(p.id,label,line),free:beside(p.id,label),pivot:anchor,uvScale:span});
-      panel.userData.axis=new T.Vector3(last[0]-first[0],side*(last[3]-first[3]),
-        side*(lerp(last[1],last[2],line)-anchor[2])).normalize().toArray();
+      foil(panel,mat,clearEnds(strip,undefined,g===wing&&to===last[0]?.026:0),side,{...tongue(p.id,label,line),free:beside(p.id,label),pivot:anchor,uvScale:span});
+      const stop=strip.at(-1)!;
+      panel.userData.axis=new T.Vector3(stop[0]-first[0],side*(stop[3]-first[3]),
+        side*(lerp(stop[1],stop[2],line)-anchor[2])).normalize().toArray();
       // Native skinning resolves the axis at every rib from the live beams.
       panel.userData.hinge=line;
     }
   }
-  // The jacks under the wing end ahead of the cove, clear of the panel.
-  for(const rib of mig?shape.slice(1,-1):[]) {
+  // The jacks under the wing end ahead of the cove, clear of the panel. The
+  // last ribs only trace the rounded tip and carry none.
+  for(const rib of mig?shape.slice(1,5):[]) {
     // Half of the fairing stands out of the lower skin.
     const z=lerp(rib[1],rib[2],boxEnd(rib,end))-.211;
     const holder=rib[0]<shape[split][0]?root:wing;
