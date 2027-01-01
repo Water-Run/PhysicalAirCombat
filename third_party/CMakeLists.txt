@@ -96,6 +96,45 @@ if(NOT contents MATCHES "metered")
     contents "${contents}")
   file(WRITE "${turbine}.cpp" "${contents}")
 endif()
+# The extrapolation of velocity and position takes the earlier steps to have
+# been as long as this one. A step cut short by an input or an encounter is
+# not, and the error of each change of length stays in the position. A much
+# shorter step before this one tells little of the trend: bound the ratio, or
+# the jump of a contact force in it would be multiplied.
+set(propagate "${base}/models/FGPropagate")
+file(READ "${propagate}.h" contents)
+if(NOT contents MATCHES "past_step")
+  string(REPLACE "  eIntegrateType integrator_rotational_rate;"
+    "  double past_step[2] = {0., 0.}; // the last two, aircombat\n  eIntegrateType integrator_rotational_rate;"
+    contents "${contents}")
+  file(WRITE "${propagate}.h" "${contents}")
+endif()
+file(READ "${propagate}.cpp" contents)
+if(NOT contents MATCHES "past_step")
+  string(REPLACE "Integrand += dt*(1.5*ValDot[0] - 0.5*ValDot[1]);"
+    "
+    if (past_step[0] > 0. && past_step[0] != dt) {
+      const double w = 0.5*dt/(past_step[0] > dt/3. ? past_step[0] : dt/3.);
+      Integrand += dt*((1. + w)*ValDot[0] - w*ValDot[1]);
+    } else Integrand += dt*(1.5*ValDot[0] - 0.5*ValDot[1]);"
+    contents "${contents}")
+  string(REPLACE "Integrand += (1/12.0)*dt*(23.0*ValDot[0] - 16.0*ValDot[1] + 5.0*ValDot[2]);"
+    "
+    if (past_step[1] > 0. && (past_step[0] != dt || past_step[1] != dt)) {
+      const double a = past_step[0] > dt/3. ? past_step[0] : dt/3.;
+      const double b = past_step[1] > dt/3. ? past_step[1] : dt/3.;
+      const double k1 = -dt*(2.*dt + 3.*(a + b))/(6.*a*b), k2 = dt*(2.*dt + 3.*a)/(6.*b*(a + b));
+      Integrand += dt*((1. - k1 - k2)*ValDot[0] + k1*ValDot[1] + k2*ValDot[2]);
+    } else Integrand += (1/12.0)*dt*(23.0*ValDot[0] - 16.0*ValDot[1] + 5.0*ValDot[2]);"
+    contents "${contents}")
+  string(REPLACE "VState.dqUVWidot,          dt, integrator_translational_rate);"
+    "VState.dqUVWidot,          dt, integrator_translational_rate);\n    past_step[1] = past_step[0]; past_step[0] = dt;"
+    contents "${contents}")
+  string(REPLACE "  VState.dqQtrndot.assign(5, VState.vQtrndot);"
+    "  VState.dqQtrndot.assign(5, VState.vQtrndot);\n  past_step[0] = past_step[1] = 0.; // nothing but a constant rate before"
+    contents "${contents}")
+  file(WRITE "${propagate}.cpp" "${contents}")
+endif()
 file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
 # Use the pinned upstream revision in the version string, not wall clock time.
 set(version_file "${base}/FGJSBBase.cpp")

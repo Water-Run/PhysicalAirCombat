@@ -1418,15 +1418,7 @@ void Structure::project_tie(Link& c,double inv_h2,double h2){
 }
 
 double Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
-    // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
-    // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
-    // compliance jump back and forth in steady flight.
     const bool awake=awake_s_>0.;
-    // A loaded airframe takes the cadence of a fine flight clock on a
-    // coarse one too, so that both reach a transient from the same state.
-    // Decide on the applied load. The solved one depends on the cadence.
-    const bool stressed=refine_ ||
-        std::max(std::abs(bending_load_[0]),std::abs(bending_load_[1]))>.3;
     // When centripetal acceleration on the envelope exceeds design
     // load, resolve the short transient on a common internal clock.
     const double radius=.5*std::max(spec_.span_m,spec_.length_m);
@@ -1465,20 +1457,30 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
     }
     const bool sharp=awake && std::max(arrival,demand_*demand_)>.36;
     const bool split=sharp || transient;
-    const double fine=1./(sharp?3840.:close?2880.:1440.);
+    // The compliance left by a few passes depends on the interval. One that
+    // followed the flight clock, or the strength of a manoeuvre, gave a
+    // different lattice at every rate and set a level flight swinging. Only a
+    // blow changes it here. In quiet flight the tip of a loaded airliner is
+    // 0.2% from that at 960 Hz.
+    const double rate=sharp?3840.:transient?(close?2880.:1440.):awake?480.:240.;
+    // Whole intervals only. The time of a flight step shorter than one waits
+    // with its impulse, or the lattice would run ahead of the aircraft.
+    const int substeps=int(elapsed*rate+1.e-6);
+    if(!substeps){
+        // Metal that is gone stops carrying at once, not at the next interval.
+        connectivity();
+        recover_shape();
+        return elapsed;
+    }
     transient_=transient;
-    const double rate=awake?480.:stressed?360.:180.;
-    const int substeps=split?std::clamp(int(elapsed/fine+1.e-6),1,96):
-                             std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     // Two passes in opposite order are the least that leave no directional
     // bias. More of them add less accuracy than shorter substeps do.
     const int iterations=sharp?2:awake?8:4;
-    const double h=split?fine:elapsed/substeps,inv_h2=1./(h*h);
+    const double h=1./rate,inv_h2=1./(h*h);
     // Both projection paths derive the square from the same reciprocal, so
     // that a yielding tie rounds alike on every platform.
     const double h2=1./inv_h2;
-    const double rest=split?elapsed-substeps*h:0.;
-    const double left=rest>1.e-9?rest:0.;
+    const double rest=elapsed-substeps*h,left=rest>1.e-9?rest:0.;
     const double damping=std::exp(-h*(awake?8.5:16.));
     if((awake || split) && interval_>1.5*h){
         // Start from the forces in balance, not from zero.
@@ -2117,39 +2119,15 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     pilot_.update(f.nz);
     progress_crush();
     load(f,flex,flow);
-    // The flight clock, contact search and input processing never skip a
-    // tick. Only collect elastic reactions while the individual lattice is
-    // far from contact, onset of yield and changes in angular velocity.
-    const double margin=f.agl_m-std::max(spec_.span_m*.6,spec_.length_m)-
-            std::max(0.,-f.climb_mps)/30.;
-    const double rate=std::hypot(f.p_rad_s,f.q_rad_s,f.r_rad_s);
-    const double excitation=std::max({rate, f.angular_accel.length()*.11,
-        std::abs(f.nz-1.)*.21,std::abs(f.nz-previous_nz_)/fixed_dt*.026});
-    previous_nz_=f.nz;
-    last_excitation_=std::max(excitation,last_excitation_*std::exp(-fixed_dt*11.));
-    bool urgent=awake_s_>0. || topology_dirty_ || !fronts_.empty() || margin<4. || f.wow;
-    for(const auto& part:parts_)if(part.active && !part.detached){
-        urgent|=part.fire>.001 || part.stress>.58 || part.load_factor>.8;
-    }
-    refine_=urgent;
-    // A coarse outer packet may contain high-rate physical intervals.
-    // Resolve those loads at the same cadence as a native fine step.
-    const int desired=fixed_dt<=1./480.+1.e-12 || urgent || last_excitation_>.83 ? physics_hz :
-            last_excitation_>.31 ? 180 : last_excitation_>.047 ? 90 : 30;
-    const int stride=std::max(1,physics_hz/desired);
-    solve_hz_=1./(fixed_dt*stride);
+    // The flight clock brings the loads, the lattice has an interval of its
+    // own. It answers the mean load over the time since its last solution.
     pending_s_+=fixed_dt;
-    const bool due=pending_s_>=fixed_dt*(stride-.00001);
-    if(stride>1 || pending_s_>fixed_dt){
-        for(auto& n:nodes_){
-            n.accumulated_load+=n.force*fixed_dt;
-            if(due){n.force=n.accumulated_load/pending_s_;n.accumulated_load={};}
-        }
+    for(auto& n:nodes_){
+        n.accumulated_load+=n.force*fixed_dt;
+        n.force=n.accumulated_load/pending_s_;
     }
-    if(due){
-        pending_s_=solve(pending_s_,flow!=nullptr,f);
-        if(pending_s_>0.)for(auto& n:nodes_)n.accumulated_load=n.force*pending_s_;
-    }
+    pending_s_=solve(pending_s_,flow!=nullptr,f);
+    for(auto& n:nodes_)n.accumulated_load=n.force*pending_s_;
     age_equipment(f);
     refresh();
     feed_fire(f,sys);

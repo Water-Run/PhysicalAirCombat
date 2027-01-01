@@ -5,6 +5,7 @@ extends Control
 ## shows that the program is alive between two of them.
 const C=preload("res://carbon.gd")
 const MOTION=preload("res://motion.gd")
+const GLASS=preload("res://glass.gd")
 # The lockup in the launcher's header, in design pixels. Every other size
 # is this one enlarged, so one can turn into the other.
 const EMBLEM:=34.
@@ -76,7 +77,12 @@ func enlarged()->float:
     if not is_inside_tree():return 1.
     var width:=EMBLEM+GAP+C.font(1).get_string_size(NAME_,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT).x
     var density:=_density()
+    if GLASS.mark_width>0.:return GLASS.mark_width/density/width
     return minf(clampf(size.x*density*.26,360.,780.)/density,size.x*.82)/width
+
+# Real pixels from the emblem to the last letter.
+func extent()->float:
+    return (EMBLEM+GAP+C.font(1).get_string_size(NAME_,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT).x)*enlarged()*_density()
 
 # The whole mark in real pixels of the window.
 func area()->Rect2:

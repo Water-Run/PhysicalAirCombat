@@ -697,6 +697,65 @@ SkinCell slab(int part,double begin,double end){
     return cell;
 }
 
+void pressure_features(){
+    // Unit work per angular sample in vacuum. The first equal-area ray
+    // passes through the nominated point without an artificial opening.
+    const auto layer=slab(Keel,0.,.74);
+    int runs=0;
+    for(int mirror:{-1,1})for(int feature:{1,2,3})for(int order:{0,1,2}){
+        auto sheet=layer;
+        // Relabel the three local axes, preserving all eight corners.
+        for(int i=0;i<8;++i)sheet.point[i]=layer.point[((i<<order)|(i>>(3-order)))&7];
+        sheet.fit(Keel);
+        const Vec rim{feature>=2?.75*mirror:0.,feature==3?.55:0.,0.};
+        const Vec dir=Vec{-.23*mirror,-.31,1.}.normalized();
+        const double expected=feature==1?dir.z*dir.z:feature==2?1.-dir.y*dir.y:1.;
+        for(double drift:{-1.e-14,0.,1.e-14}){
+            auto body=std::make_unique<Structure>(airframe("F-20"));
+            const auto origin=rim-dir*2.7+Vec{drift,-drift,0.};
+            const auto pulse=body->burst({sheet},origin,dir,6.,384.,0.,dir,Spread::uniform);
+            check(!pulse.samples.empty(),"missing incident face");
+            const auto& first=pulse.samples.front();
+            near((first.point-rim).length(),0.,1.e-9,"contact position changed");
+            near(first.work,expected,1.e-10,"seam selected a single triangle");
+            near(pulse.work+pulse.escaped+pulse.air_work,384.,1.e-8,"normal work was spent twice");
+            ++runs;
+        }
+    }
+    // Repeat the permutation with a real dry cell from each registered
+    // fuselage. Use the largest central cell to avoid a degenerate tip.
+    int models=0;
+    for(const auto id:airframe_ids()){
+        const auto& spec=airframe(id);
+        auto stock=std::make_unique<Structure>(spec);
+        const auto skin=collision_skin(*stock,{},0.);
+        const auto size=[](const SkinCell& cell){
+            const auto h=cell.bounds.half;
+            return cell.bounds.part==Keel?h.x*h.y*h.z:0.;
+        };
+        const auto select=std::max_element(skin.begin(),skin.end(),[&](const auto& a,const auto& b){
+            return size(a)<size(b);
+        });
+        check(select!=skin.end() && size(*select)>0.,"empty fuselage cell "+std::string(id));
+        const auto arm=select->bounds.center-select->point[0];
+        const Vec start=select->point[0]-arm;
+        double reference=-1.;
+        for(int order=0;order<3;++order){
+            auto cell=*select;
+            for(int i=0;i<8;++i)cell.point[i]=select->point[((i<<order)|(i>>(3-order)))&7];
+            auto body=std::make_unique<Structure>(spec);
+            const auto pulse=body->burst({cell},start,arm,arm.length()*4.,384.,0.,arm,Spread::uniform);
+            check(!pulse.samples.empty(),"missed fuselage coupon "+std::string(id));
+            near(pulse.work+pulse.escaped,384.,1.e-8,"fuselage pressure ledger");
+            if(reference<0.)reference=pulse.work;
+            else near(pulse.work,reference,1.e-8,"facet ordering on "+std::string(id));
+        }
+        ++models;
+    }
+    std::cout<<models<<" fuselage coupons, three cyclic axis orders each passed\n";
+    std::cout<<runs<<" planes, creases and vertices: projection, mirror, ordering and energy passed\n";
+}
+
 void columns(){
     const Vec from{0.,0.,-1.},to{0.,0.,1.};
     // Overlap and duplicate a cell on purpose, leave an air gap, then
@@ -1077,6 +1136,7 @@ int main(int argc,char** argv)try{
     separation(argc>1?argv[1]:".");
     selection(argc>1?argv[1]:".");
     columns();
+    pressure_features();
     fragmented_rounds();
     carried_sections(argc>1?argv[1]:".");
     asymmetric_store(argc>1?argv[1]:".");

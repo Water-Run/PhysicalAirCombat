@@ -156,6 +156,41 @@ def check_sliders(rows,nodes,geometry,fixed):
     return errors
 
 
+def port_visibility(name,layout,nodes,geometry,fixed):
+    """Area visible from the exposed side, on the baked triangles.
+    Ignore the black cap inside the bore: it is meant to be recessed.
+    """
+    guards={i for i,n in enumerate(nodes) if n["name"]=="cannon fairing"}
+    if layout["fairing"] not in ("shoulder","louvres","ventral"):return None
+    z0=layout["center"][2]+layout["run"]*.14
+    sign=-1. if layout["fairing"]=="ventral" else 1.
+    exposed=total=0.
+    for _,node,points,faces,pose in geometry:
+        if node["parent"] not in guards:continue
+        # The static batch bakes its finish into linear RGB. Treat only
+        # the dark pocket floor as the mask, never its metal shoulders.
+        offset,n,_,_=node["mesh"]
+        with (BAKE/(name+".bin")).open("rb") as stream:
+            stream.seek(offset)
+            rgb=np.fromfile(stream,"<f4",count=n*11).reshape(n,11)[:,8:11]
+        dark=rgb.max(axis=1)<.006
+        mask=faces[dark[faces].all(axis=1)]
+        if not len(mask):continue
+        p=points[mask]@pose[:3]+pose[3]
+        p=p[p[:,:,2].min(axis=1)>z0]
+        if not len(p):continue
+        area=.5*np.abs(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0])[:,1])
+        # Three interior quadrature points per triangle, avoiding seams.
+        probes=(.5*p+.5*p.mean(axis=1,keepdims=True)).reshape(-1,3)
+        direction=np.zeros(probes.shape,dtype=np.float32)
+        direction[:,1]=-sign
+        origin=np.ascontiguousarray(probes-direction*2.,np.float32)
+        d=fixed.scene.run(origin,direction,query="DISTANCE").reshape(-1,3)
+        exposed+=np.dot(area,(np.abs(d-2.)<.00005).mean(axis=1))
+        total+=area.sum()
+    return total,exposed
+
+
 def check_ports(name, header, rows, nodes, geometry, fixed, members):
     """Trace from the flight origins into the baked lips and past the gear."""
     source=Path(__file__).resolve().parents[1]/"data/gun-ports.json"
@@ -173,6 +208,12 @@ def check_ports(name, header, rows, nodes, geometry, fixed, members):
     disc=np.vstack((np.zeros(3),np.column_stack((np.cos(angles),np.sin(angles),z))))
     inward=np.tile([0.,0.,1.],(len(disc),1)).astype(np.float32)
     errors=[]
+    relief=port_visibility(name,layout,nodes,geometry,fixed)
+    if relief:
+        total,exposed=relief
+        coverage=exposed/total if total>0. else 0.
+        print(name,"recess projected exposure",f"{coverage:.3%}",flush=True)
+        if coverage<.99:errors.append((name,"occluded fairing recess",coverage))
     lips=[]
     for g in header["guns"]:
         if new and not all(nodes[i]["part"]==g["support"] for i in groups):

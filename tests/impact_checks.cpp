@@ -467,7 +467,39 @@ void partition(Terrain&){
     check(body.inertia.x<initial.inertia.x && body.inertia.y<initial.inertia.y,"inertia retained after split");
 }
 
-void local_response(Terrain& atlas){
+// Optional, passive capture of the original encounter fixtures. The
+// first entry, contact work and last state can be diffed across builds.
+void trace_flight(World& w,int shot){
+    const auto& a=w.at(0);
+    const auto& name=w.mission.aircraft;
+    std::cout<<std::setprecision(16);
+    size_t prior=0;
+    for(int n=0;n<=w.hz;++n){
+        const auto& f=a.flight;
+        auto point=[](Vec x){std::cout<<' '<<x.x<<' '<<x.y<<' '<<x.z;};
+        if(!w.objects.empty()){
+            const auto& o=w.objects.front();
+            std::cout<<"path "<<name<<' '<<shot<<' '<<n;
+            point(a.frame().body(Vec::between(a.geo(),o.pos)));
+            point(a.frame().body(o.vel-a.velocity()));
+            std::cout<<' '<<f.mass_kg<<' '<<f.fuel_kg<<' '<<f.roll_deg<<' '<<f.pitch_deg<<' '<<f.heading_deg<<'\n';
+        }
+        for(size_t i=prior;i<w.history.size();++i){
+            const auto& e=w.history[i];
+            if(e.name!="direct" && e.name!="proximity")continue;
+            std::cout<<"hit "<<name<<' '<<shot<<' '<<n<<' '<<e.fraction<<' '<<e.part;
+            point(a.frame().body(Vec::between(a.geo(),e.point)));
+            point(a.frame().body(e.effect_axis));point(a.frame().body(e.first_axis));
+            std::cout<<' '<<e.deposited<<' '<<e.burst_work_j<<' '<<e.air_j<<' '<<e.escaped_j<<' '<<e.sectors
+                     <<' '<<a.structure.broken_links()<<' '<<a.structure.integrity()<<'\n';
+            for(const auto& r:e.received)std::cout<<"part "<<name<<' '<<shot<<' '<<r.part<<' '<<r.work<<' '<<r.opening<<'\n';
+        }
+        prior=w.history.size();
+        if(n<w.hz)w.step();
+    }
+}
+
+void local_trials(Terrain& atlas,bool trace){
     for(const auto* name:{"F-20","F-15C"})for(int shot=0;shot<4;++shot){
         Mission m;m.aircraft=name;m.assist=false;m.assist_level=0;m.loadout=3;
         m.weather=Weather::clear;m.physics_hz=live_physics_hz;
@@ -482,13 +514,19 @@ void local_response(Terrain& atlas){
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
         const double initial=a.flight.mass_kg;
-        w.advance(w.hz);
+        if(trace)trace_flight(w,shot);
+        else w.advance(w.hz);
         double work=0.,area=0.,heat=0.;
         for(const auto& e:w.history)if(e.name=="direct" || e.name=="proximity"){
             work+=e.deposited;
             for(const auto& r:e.received)area+=r.opening;
         }
         for(const auto& p:a.structure.parts())heat=std::max(heat,p.fire);
+        if(trace){
+            std::cout<<"end "<<name<<' '<<shot<<' '<<work<<' '<<area<<' '<<a.structure.integrity()
+                     <<' '<<a.structure.broken_links()<<' '<<heat<<' '<<initial-a.flight.mass_kg<<'\n';
+            continue;
+        }
         if(shot==3)check(work==0. && area==0. && a.structure.integrity()>.999,"clear pass damaged aircraft");
         else check(work>0. && area>0. && a.structure.broken_links()>0,"blast left skin and lattice intact");
         if(shot==1)check(initial-a.flight.mass_kg>50. && a.structure.broken_links()>20,"oblique blast was only cosmetic");
@@ -497,6 +535,10 @@ void local_response(Terrain& atlas){
                  <<a.structure.integrity()<<" kg "<<initial-a.flight.mass_kg<<" breaks "<<a.structure.broken_links()
                  <<" fire "<<heat<<" end "<<int(a.end)<<std::endl;
     }
+}
+
+void local_response(Terrain& atlas){
+    local_trials(atlas,false);
     for(int scenario=0;scenario<3;++scenario){
         Mission m;m.aircraft="F-20";m.loadout=3;m.assist=false;m.assist_level=0;m.physics_hz=live_physics_hz;
         m.test={TestConditions::Kind::flight,4.,91.,2.,18.,3.};
@@ -1217,6 +1259,10 @@ int main(int argc,char** argv){
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
             return 0;
         }
+    if(argc>2 && std::string_view(argv[2])=="trace_stores"){
+        local_trials(t,true);
+        return 0;
+    }
     if(argc>2 && std::string_view(argv[2])=="encounters"){
         for(auto fun:{partition,local_response,liner_trial,pierced_frame,transverse_pass})try{fun(t);}
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}

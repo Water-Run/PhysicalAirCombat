@@ -5,7 +5,9 @@ extends SceneTree
 ## fog takes part. Two stops are one hundredth of the layer apart.
 ## "climb" then goes up through the top at 100 m/s and 60 frames a second, with
 ## the sky refreshed as in the game, and "views" keeps pictures with the clouds.
-##   godot --path native -s res://tests/cloud_top_light.gd -- [LABEL] [climb] [views]
+## "origin" compares the light of one place when the origin of the scene lies in
+## it and when it lies 360 m away, as it may in the game.
+##   godot --path native -s res://tests/cloud_top_light.gd -- [LABEL] [climb] [views] [origin]
 ## Pictures go to build/pictures/cloud_top/LABEL.
 const ATM=preload("res://atmosphere.gd")
 const GEO=preload("res://geo.gd")
@@ -14,6 +16,7 @@ const KINDS=preload("res://weather_kinds.gd")
 ## sphere: between two stops, and in one frame of the climb.
 const STOP_LIMIT:=.1
 const FRAME_LIMIT:=.06
+const ORIGIN_LIMIT:=.01
 # Hour and day. The last is a clear night with a high full moon.
 const SKIES:=[[10.5,20813],[17.2,20813],[22.,20722]]
 var scene:=SubViewport.new()
@@ -137,6 +140,29 @@ func run()->void:
             print("%s %04.1f h  cover %.2f, layer %.0f to %.0f m  light %.4f to %.4f, largest step %.1f%% at %.0f m  %s"%[
                 KINDS.NAMES[kind],sky_[0],most,layer.base,layer.top,ends[0].z,ends[1].z,100.*worst,where,"ok" if worst<=STOP_LIMIT else "ABOVE LIMIT"])
             air.environment.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
+            if "origin" in cli:
+                air.environment.sky.process_mode=Sky.PROCESS_MODE_REALTIME
+                worst=0.
+                var place:=[]
+                for n in 24:
+                    # Below, in and above the layer, 3 km apart.
+                    var at:=[spot[0]+.027*(n%5-2),spot[1]+.03*(n/5-2),maxf(60.,layer.base+slab*[-.1,.3,.7][n%3])]
+                    var pair:Array[Vector3]=[]
+                    for shift:float in [0.,360.]:
+                        _place(at)
+                        if shift==0.:geo.set_origin(at)
+                        else:geo.set_origin([at[0]+shift*.7071/geo.north_scale,at[1]+shift*.7071/geo.east_scale,at[2]])
+                        camera.position=geo.local(at,false)
+                        ball.position=camera.position+camera.basis*Vector3(0.,0.,-40.)
+                        air.last_reflection=-99.
+                        await _draw(0.,4,true)
+                        pair.append(_light())
+                    if _step(pair[0],pair[1])>worst:
+                        worst=_step(pair[0],pair[1])
+                        place=at
+                good=good and worst<=ORIGIN_LIMIT
+                print("    origin 360 m away: largest change %.1f%% at %s  %s"%[100.*worst,place,"ok" if worst<=ORIGIN_LIMIT else "ABOVE LIMIT"])
+                air.environment.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
             if "climb" in cli:
                 air.last_reflection=-99.
                 var start:float=layer.top-.35*slab
