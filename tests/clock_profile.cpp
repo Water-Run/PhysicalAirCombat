@@ -35,7 +35,7 @@ namespace {
 using Clock=std::chrono::steady_clock;
 using Json=nlohmann::json;
 using Name=std::string_view;
-constexpr Name scenarios[]{"single","formation","four","eight","landing720","landing721","skim7","skim73",
+constexpr Name scenarios[]{"single","formation","four","eight","landing720","landing721","belly","skim7","skim73",
                            "skim8","residual","frame","archive"};
 double microseconds(Clock::time_point start){
     return std::chrono::duration<double,std::micro>(Clock::now()-start).count();
@@ -84,6 +84,14 @@ struct Sample {
         double elapsed=0.;
         unsigned slow=0;
         for(double t:ticks){elapsed+=t;slow+=t>1.e6/hz;}
+        // The steps that one picture at 60 per second has to wait for.
+        std::vector<double> pictures;
+        double picture=0.;
+        for(size_t i=0;i<ticks.size();++i){
+            picture+=ticks[i];
+            if((i+1)*60/hz>i*60/hz){pictures.push_back(picture);picture=0.;}
+        }
+        std::sort(pictures.begin(),pictures.end());
         std::sort(ticks.begin(),ticks.end());
         const auto quantile=[&](double p){return ticks.at(size_t(std::ceil(p*ticks.size()))-1);};
         const double seconds=double(ticks.size())/hz;
@@ -92,7 +100,8 @@ struct Sample {
                  <<','<<seconds*1.e6/elapsed<<','<<quantile(.5)<<','<<quantile(.95)<<','<<quantile(.99)
                  <<','<<ticks.back()<<','<<slow<<','<<peak_memory()<<','<<solves<<','<<first
                  <<','<<peak_parts<<','<<peak_chips<<','<<broken<<','<<mass<<','<<height
-                 <<','<<bytes<<','<<cpu/seconds<<std::endl;
+                 <<','<<bytes<<','<<cpu/seconds
+                 <<','<<pictures.at(pictures.size()/2)*.001<<','<<pictures.back()*.001<<std::endl;
     }
 };
 Mission plan(Name scenario,int hz){
@@ -116,6 +125,10 @@ Mission plan(Name scenario,int hz){
         m.aircraft="H-6N";m.hour=14.4958333333333;
         t.height=9.;t.speed=82.;t.pitch=3.;t.bank=-9.;t.gear=true;t.flaps=.5;
         t.sink=scenario=="landing720"?7.20:7.21;
+    }else if(scenario=="belly"){
+        // Wheels up at 70 m/s, dry tanks nearly empty, the belly touches early.
+        m.aircraft="B737-800";m.fuel=.3;
+        t.height=2.6;t.speed=70.;t.pitch=6.;t.sink=3.;t.flaps=.5;t.power=0.;
     }else if(scenario.starts_with("skim")){
         t.crossing=true;t.offset=scenario=="skim7"?7.:scenario=="skim73"?7.3:8.;
         t.peer=TestConditions::Peer{"J-12",276.,0.,90.,0.,1.,1.};
@@ -213,7 +226,8 @@ int main(int argc,char** argv){
         std::unique_ptr<Terrain> terrain;
         std::cout<<"case,hz,trial,actors,workers,setup_ms,steps,sim_s,ms_per_sim_s,realtime,"
             "p50_us,p95_us,p99_us,max_us,over_budget,peak_MiB,supply_samples,first_contact_s,"
-            "peak_parts,peak_chips,links_broken,final_kg,altitude_m,snapshot_bytes,cpu_ms_per_sim_s\n";
+            "peak_parts,peak_chips,links_broken,final_kg,altitude_m,snapshot_bytes,cpu_ms_per_sim_s,"
+            "picture_p50_ms,picture_max_ms\n";
         for(int r=0;r<repeat;++r)for(auto key:scenarios){
             if(scenario!="all" && scenario!=key)continue;
             if(key=="frame" || key=="archive")packets(hz,key=="archive").print(key,r+1);

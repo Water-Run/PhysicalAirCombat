@@ -81,6 +81,37 @@ void initial_pose(Terrain& terrain,int hz){
     std::cout<<hz<<" Hz, position error "<<placement_error<<" m, approach samples "<<samples<<'\n';
 }
 
+// An input inside a step cuts it in two. What is taken from the steps before,
+// the extrapolation of the flight model and the speed of a bending wing, has
+// to know how long they were. What remains is the first-order error of the
+// mean step, which two whole steps measure, and no more than a quarter of it
+// on top. Parts of more than 3 to 1 are left out: there the flight model
+// limits how far it trusts the shorter one.
+void cut_by_inputs(Terrain& terrain){
+    for(const char* id:{"F-15C","B737-800"}){
+        const auto height=[&](int hz,double at){
+            auto m=crossing(hz,4000.,1.);
+            m.aircraft=id;
+            World w("data/fdm",terrain,m);
+            for(int k=0;k<hz*9/10;++k){
+                if(at>0.)w.schedule(0,"nav_lights",k%2,at);
+                w.step();
+            }
+            return w.at(0).flight.altitude_m;
+        };
+        for(int hz:{120,540}){
+            const double whole=height(hz,0.),fine=height(720,0.);
+            for(double at:{.25,.5,.75}){
+                const double mean=(at*at+(1.-at)*(1.-at))/hz;
+                const double expected=fine+(whole-fine)*(mean-1./720.)/(1./hz-1./720.);
+                const double error=height(hz,at)-expected;
+                std::cout<<id<<", "<<hz<<" Hz cut at "<<at<<": "<<error<<" m, whole step "<<whole-fine<<" m\n";
+                check(std::abs(error)<.25*std::abs(whole-fine)+.001,"an input inside a step altered the climb");
+            }
+        }
+    }
+}
+
 // An aircraft that is only passed, and not touched, must fly as if it were
 // alone. The approach refines the step to at least 720 Hz, so the reference
 // is a lone flight at that rate. A refined step may not alter the trajectory.
@@ -171,6 +202,7 @@ int main(int argc,char** argv){
         }else{
             for(int hz:clocks)initial_pose(terrain,hz);
             passed_by(terrain);
+            cut_by_inputs(terrain);
         }
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }

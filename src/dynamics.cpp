@@ -85,25 +85,26 @@ struct Dynamics::Impl {
     struct OleoPatch {
         Oleo spring;
         JSBSim::FGLGear* contact=nullptr;
-        double piston=0.,step=0.; // state at the end of the last step in m, length of this one in s
+        double pushed=0.,piston=0.,step=0.; // wheel and piston at the end of the last step in m, length of this one in s
         bool parked=false;        // start at rest under the first load
-        mutable double moved=0.;
+        mutable double reached=0.,moved=0.;
         mutable bool pressed=false;
         mutable StrutResponse last{};
         double reaction()const{
             if(!contact)return 0.;
             const double x=contact->GetCompLen()*foot;
-            moved=spring.follow(x,piston,parked?INFINITY:step);
-            last=spring.at(x,moved,step>0. && !parked?(moved-piston)/step:0.);
+            const auto now=parked?Oleo::Stroke{spring.follow(x,piston,INFINITY),0.}:spring.advance(pushed,x,piston,step);
+            reached=x;moved=now.position_m;
+            last=spring.at(x,moved,now.speed_mps);
             pressed=true;
             return -last.load_n/force;
         }
         // Once per step. A wheel in the air lets the gas push the piston out.
         void commit(){
             if(!spring)return;
-            if(!pressed){last={};moved=spring.follow(0.,piston,step);}
+            if(!pressed){last={};reached=0.;moved=spring.advance(pushed,0.,piston,step).position_m;}
             else parked=false;
-            piston=moved;pressed=false;
+            pushed=reached;piston=moved;pressed=false;
         }
     };
     // One step of the flight model together with the pistons it moved.
@@ -310,6 +311,11 @@ struct Dynamics::Impl {
         }
         if (!exec.LoadModel(setup.aircraft))
             throw std::runtime_error("Loading flight model failed: " + setup.aircraft);
+        // JSBSim turns the attitude to first order. The local linearization (8)
+        // also takes the angular acceleration of the step, is of second order
+        // and needs no earlier step. The rates stay with Euler: extrapolating
+        // them moved a parked An-22 and a 737 whose steps inputs had cut.
+        exec.SetPropertyValue("simulation/integrator/position/rotational",8);
         auto prop = exec.GetPropulsion();
         engine_count=spec.engine_count;
         if (engine_count<1 || engine_count>max_engines || int(prop->GetNumEngines())!=engine_count ||
@@ -789,9 +795,11 @@ struct Dynamics::Impl {
         s.qbar_pa = aux->Getqbar() * force / (foot * foot);
         s.alpha_deg = s.tas_mps < 1 ? 0 : aux->Getalpha() * degrees;
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;
-        s.nz = aux->GetNz();
         auto* accel=exec.GetAccelerations();
         s.acceleration={accel->GetBodyAccel(2)*foot,-accel->GetBodyAccel(3)*foot,-accel->GetBodyAccel(1)*foot};
+        // JSBSim runs Auxiliary before Accelerations, so its own Nz belongs
+        // to the step before. The load factor goes with the forces read here.
+        s.nz = s.acceleration.y/gravity;
         s.angular_accel={accel->GetPQRdot(2),-accel->GetPQRdot(3),-accel->GetPQRdot(1)};
         const auto& aero=exec.GetAerodynamics()->GetForces();
         s.aero_force={aero(2)*force,-aero(3)*force,-aero(1)*force};
