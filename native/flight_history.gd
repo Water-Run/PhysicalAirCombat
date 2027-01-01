@@ -15,7 +15,7 @@ const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","sp
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
     "spill":"燃油泄出","fuel_flash":"燃油雾闪燃","carried":"随支座脱离","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",
-    "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","store_break":"弹体断裂","engine_on":"发动机启动",
+    "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","store_break":"弹体断裂","store_strike":"空中弹体接触","engine_on":"发动机启动",
     "jettison":"抛弃全部外挂","jettison_tanks":"抛弃副油箱",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
     "refused":"指令未执行","decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
@@ -63,6 +63,11 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="store_strike" and event.has("articleId"):
+        var model:=preload("res://designations.gd").store_title(int(event.struckStore))
+        var face:=C.UI.text("翼片") if int(event.get("fin",0))>0 else C.UI.text("壳体")
+        return "%s #%d  ·  %s  ·  %s"%[model,event.articleId,face,energy(float(event.contactWorkJ))]
+    if event.key=="motor_loss" and event.has("articleId"):return C.UI.text("动力段中断")
     if event.key=="refused":
         var reason:=preload("res://operations.gd").refusal(event)
         return title if reason.is_empty() else reason
@@ -118,6 +123,8 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
 
 static func replay_note(event:Dictionary,frame:Dictionary)->String:
     var note:=describe(event,int(frame.slot))
+    if event.key=="store_strike" and float(event.get("exitJ",0.))>0.:
+        note+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
     if event.has("contactWorkJ") and event.has("burstWorkJ"):
         note+="    碰撞 "+energy(event.contactWorkJ)
         if event.has("exitJ") and float(event.exitJ)>0.:note+="    穿出余能 "+energy(event.exitJ)

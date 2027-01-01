@@ -3,6 +3,10 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "翼片":["Fin","Ailette","Flosse","翼板","날개","Перо","Aleta"],
+    "壳体":["Shell","Enveloppe","Hülle","外殻","외피","Корпус","Carcasa"],
+    "动力段中断":["Motor interrupted","Propulsion interrompue","Antrieb ausgefallen","推進部停止","추진부 중단","Остановка двигателя","Propulsión interrumpida"],
+    "空中弹体接触":["Airborne store contact","Contact en vol avec une charge","Außenlastkontakt im Flug","飛翔中の弾体接触","비행 중 탄체 접촉","Контакт боеприпасов в воздухе","Contacto en vuelo con una carga"],
     "训练载荷    /    支撑结构":["Training load    /    Supports","Charge d’entraînement    /    Supports","Übungslast    /    Halterungen","訓練用ペイロード    /    支持構造","훈련용 탑재물    /    지지대","Учебная нагрузка    /    Опоры","Carga de práctica    /    Soportes"],
     "湿舱  /  挡板  /  输油管":["Wet cell  /  Baffles  /  Feed pipe","Réservoir  /  Cloisons  /  Conduite","Tankzelle  /  Schwallbleche  /  Leitung","燃料室  /  防波板  /  供給管","연료실  /  격벽  /  공급관","Бак  /  Перегородки  /  Трубопровод","Depósito  /  Tabiques  /  Conducto"],
     "前端为探测区，紫色为控制，黄色为储能，灰色为动力":["Sensor at front · Purple controls · Yellow energy store · Grey motor","Capteur à l’avant · Commandes en violet · Réserve en jaune · Moteur en gris","Sensor vorn · Steuerung violett · Speicher gelb · Antrieb grau","前方が検出部、紫は制御、黄は蓄電、灰は推進","앞쪽은 감지부, 보라는 제어부, 노랑은 전력 저장부, 회색은 추진부","Датчик спереди · Управление фиолетовое · Батарея жёлтая · Двигатель серый","Sensor delante · Control en morado · Reserva en amarillo · Motor en gris"],

@@ -769,7 +769,7 @@ func _combat_readings()->void:
     scroll.add_child(feed)
     for event in history.logs:
         if event.key not in ["direct","proximity","gun","release","latch","jettison","jettison_tanks","flare","chaff","decoy","arm","radar",
-            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","store_break","expired","impact","collision","breakup","fire","eject"]:continue
+            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","store_break","store_strike","expired","impact","collision","breakup","fire","eject"]:continue
         var card:=Control.new()
         var detail_:=HISTORY.receipt(event,packet)
         var lines:PackedStringArray=detail_.get("lines",PackedStringArray())

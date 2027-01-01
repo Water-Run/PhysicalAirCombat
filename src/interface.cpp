@@ -1009,6 +1009,15 @@ json store_exhibit(const json& request){
 json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
+    if(e.article_serial>0)result["articleId"]=e.article_serial;
+    if(e.name=="store_strike"){
+        result["otherId"]=e.other_serial;
+        result["struckStore"]=int(e.struck);
+        result["fin"]=e.store_plate;
+        result["contactWorkJ"]=rounded(e.deposited,100.);
+        result["kineticJ"]=rounded(e.kinetic_j,100.);
+        result["exitJ"]=rounded(e.remaining_j,100.);
+    }
     if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
     if(e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet"){
         result["contactWorkJ"]=rounded(std::max(0.,e.deposited-e.burst_work_j),100.);
@@ -1328,7 +1337,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"ambientPa",rounded(air.pressure_pa,1.)},
                           {"qbar",rounded(.5*air.density*v2,10.)},{"recoveryHeat",recovery_heat(air.temperature_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
-                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.forward()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
         if(o.type==Weapon::gun){
             objects.back()["gun"]=o.gun;
             if(o.crossed>=0)objects.back()["crossed"]=o.crossed;
@@ -1343,9 +1352,18 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["signalSource"]=o.sample.name();
             item["signalLevel"]=rounded(o.sample.strength);
             if(!o.test_body && receiver(o.type)!=Receiver::none && o.attached_to<0)
-                item["detector"]=receiver_meter(o.detector,o.fault!=1 && o.charge>0.);
+                item["detector"]=receiver_meter(o.detector,!o.offline() && o.charge>0.);
             if(o.load_g>=0. && std::isfinite(o.load_g) && o.attached_to<0)
                 objects.back()["loadG"]=rounded(o.load_g,100.);
+        }
+        if(o.damage.work_j>0.){
+            auto& item=objects.back();
+            item["storeWorkJ"]=rounded(o.damage.work_j,100.);
+            item["finWorkJ"]=rounded(o.damage.fin_j,100.);
+            item["storeStrain"]=o.damage.strain;
+            item["unitLoss"]=o.damage.loss;
+            item["spin"]=vector(o.spin);
+            item["motorFailed"]=o.stopped_motor();item["inert"]=o.inert_load();
         }
         if(o.up.squared()>.5)objects.back()["up"]=vector(o.attached_to>=0?
             w.at(o.attached_to).frame().world(o.up):o.up);
