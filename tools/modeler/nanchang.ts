@@ -84,7 +84,8 @@ export class Nanchang {
     const mid=loft(center,p.body,rows.slice(a,b+1),56,undefined,undefined,limits);
     loft(aft,p.body,rows.slice(b),56,undefined,undefined,limits);
     openWell(front,[[-.183,-.765,-4.066],[.183,-.141,-2.274]],true);
-    noseWell(this.parts[13],p,false,[[-.183,-.393,-4.066],[.183,.019,-2.274]],-.404,0.,underside);
+    noseWell(this.parts[13],p,false,[[-.183,-.393,-4.066],[.183,.019,-2.274]],-.404,0.,underside,
+      {deck:-.11,half:.0745,z:[-3.98,-3.512]});
     openWell(front,[[-.269,.145,-3.791],[.269,.726,-2.411]]);
     for(const s of [-1,1]){
       // Stop below the wing's upper skin, which falls towards the rear of the

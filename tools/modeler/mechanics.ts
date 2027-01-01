@@ -609,7 +609,7 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
   box(base,p.frame,[0,shallow?-.7:-.826,-.13],[.56,shallow?.048:.167,.573],shallow?.013:.045);
   box(base,p.seat,[0,shallow?-.661:-.718,-.132],[.51,shallow?.063:.132,.525],shallow?.019:.044);
   for(const s of [-1,1]) {
-    rod(base,p.steel,[.209*s,-.935,.192],[.209*s,.117,.361],.031);
+    rod(base,p.steel,[.209*s,shallow?-.708:-.935,shallow?.228:.192],[.209*s,.117,.361],.031);
     box(base,p.darkMetal,[.197*s,.026,.266],[.051,.193,.116],.021);
     if(!mig){
       const grip=[[s*.063,.129,.203],[s*.104,.188,.201],[s*.158,.163,.186],
@@ -645,8 +645,8 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
     [.074,-.611,-.399],[.076,-.714,-.381]],.012,8,5);
   for(const dir of [-1,1]){
     const x=dir*.215;
-    rod(base,p.steel,[x,-.914,.259],[x,.117,.432],.018);
-    rod(base,p.black,[x,-.779,.28],[x,-.425,.342],.031);
+    rod(base,p.steel,[x,shallow?-.708:-.914,shallow?.293:.259],[x,.117,.432],.018);
+    rod(base,p.black,[x,shallow?-.69:-.779,shallow?.295:.28],[x,-.425,.342],.031);
     box(base,p.darkMetal,[x,-.682,-.148],[.055,.106,.38],.015);
     for(let j=0;j<4;j++)
       box(base,p.black,[dir*.071,-.715+j*.028,-.394],[.026,.012,.024]).rotation.z=dir*.43;

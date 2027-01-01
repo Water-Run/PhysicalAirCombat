@@ -10,7 +10,7 @@ Claude 主会话统一调度，下面有 Claude 的 4 条子线和 Codex 的各�
 | --- | --- | --- |
 | Claude 主会话 | 水上迫降与机体断裂 U1276、U1277，连带 U1196、U1197、U1224 和三叉戟结构 U1265，合并与复核 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/structure.cpp`、`src/material.cpp`、`tools/aircraft.py`、`data/panels.json` |
 | Claude 操纵与 AI 线 | AI 放轮 U1254，然后是活动件气动 U1295，先做襟翼增升，水上迫降的验收等它（预留编号，等 U1291 至 U1294 合入后登记）：起落架、舱门、襟翼和减速板的阻力、力矩、铰链载荷按各部件的实际迎风面积、位置、姿态和当地来流计算。现在 65 型共用 `tools/aircraft.py` 里的 0.023、0.057、0.079 三个固定阻力系数和两个固定俯仰系数，要换掉。用户随后说明，所有类似的物理缺口都要补，所以同一项里继续做[全机队共用的 31 个气动系数](physical-world.md#全机队共用的固定系数)和轮胎摩擦。之后是增稳分档 U1241。便利辅助 U1242、尾流 U1239 已合入主线 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`include/aircombat/jack.hpp`、`tools/aircraft.py` 的气动系数段及由它生成的 `data/fdm/`、`native/input.gd`、`native/hardware.gd` |
-| Claude 机体线 | 20 型蒙皮已推送，放轮与减速板状态已复查完 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 机体线 | 20 型蒙皮、放轮与减速板、乘员与座舱相交已完成 U1190、U1231、U1232。正在做活动面深度 U1186 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
 | Claude 环境线 | 树林 U1222，之后是疏云和云图演变 U1225、小水体岸浪 U1223。天气清单 U1250 已合入。云的光照、虹、雨滴水膜和城市光由 Codex 光学做完，不再重做 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp`、`src/water.cpp` |
 | Claude 地图线 | 只做台湾海峡图幅：机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
 | Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266，并把停车后的转速、排气温度、滑油压力和加力点燃改为按惯量、摩擦、换热和燃油流量计算 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
@@ -152,7 +152,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 
 **机体**
 - 20 型都已登记蒙皮限额，`skin_audit.py --check` 全过。数值较大的几处已逐一看过，都不是破口：737 的 10,105 平方厘米是没有轮舱门的主轮，F‑5A 凸起 28.9 是发动机外罩与机身、机翼的正常交线，F‑20 和歼‑8I 的 fitting 是门板内侧结构件与门皮的搭接。能再减时只降不升。
-- 放轮和减速板张开已按修形后的机体重查 20 型。`transit_contacts.py check` 仍有超出登记数的飞行中接触，改前烘焙（746abb09）里的数与现在相同或只差几点，与蒙皮修形无关：F‑20、F‑5A、F‑5E 的挂架与襟副翼、缝翼，F‑15C 挂架之间，幻影 2000‑5 主支柱与机身（790、616 点，登记 392、294），苏‑15TM 仪表 1 点，安‑22 机组的手与驾驶盘（1,816、1,894 点，未登记，从外面看不到）。登记数没有改。
+- 放轮和减速板张开已按修形后的机体重查 20 型。飞行中属于机体本身的三处接触已修掉：幻影 2000‑5 主支柱与机身，安‑22 机组的手与驾驶盘，苏‑15TM 仪表。乘员与座舱固定件的相交用 `tools/crew_guard.py` 查，全机队为 0。`transit_contacts.py check` 仍超出登记数的都与挂架有关，归军械线：F‑20、F‑5A、F‑5E 的挂架、转接座与襟副翼、前缘襟翼，F‑15C 挂架之间。登记数没有放宽。
 - 换涂装或新增颜色会让合批的零件拆成独立网格，节点编号随之改变。这时也要重录 `movement.gd` 和 `gear_sweep.gd` 的姿态，否则 `shell_audit`、`tank_bays` 会大量误报。
 - 歼‑7G 3 号机身油箱有 312 个取样点露在外面。用本轮改动前的外形重扫也是这个数，留给机体系统专项（U1216、U1238）。
 - 歼‑8I 进气管道后段仍不够。z −9.3 至 −0.35 每发已有 0.276 平方米（需 0.274），再往后被 3 号机身油箱和主轮舱挤住，z 1.13 处只有 0.029 平方米。以前的检查只量到前段，所以没发现。先让 3 号油箱在 z −0.3 之前结束（机体系统专项的数据），再在 `tools/modeler/shenyang_interior.ts` 把后段移到主轮内侧。`data/installations.json` 里的 power 和 battery 也挡在原来的管道位置，现在管道从它们下方绕过。

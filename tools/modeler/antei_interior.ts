@@ -89,18 +89,22 @@ function operator(root:T.Group,p:AnteiFinish,index:number,eye:V){
   const left=index===4,right=index===5,nav=index===2;
   if(left||right)chair.rotation.y=left?1.03:-1.03;
   const legs=nav?.82:left||right?.786:index===3?.927:.956;
-  box(chair,p.wall,[0,-.583,.028],[.465,.103,.463],.018);
-  box(chair,p.upholstery,[0,-.518,.024],[.477,.092,.457],.036);
-  box(chair,p.upholstery,[0,-.211,.244],[.457,.656,.093],.032).rotation.x=.086;
+  // The cushion used to lie 0.47 m below the eye at every station. A seated
+  // adult needs nearly 0.8, and the yoke came down into the lap. Put the
+  // pan as low as the floor of each station allows.
+  const pan=legs-.314,sink=pan-.472,knee=-pan+.011+.45*sink;
+  box(chair,p.wall,[0,-.583-sink,.028],[.465,.103,.463],.018);
+  box(chair,p.upholstery,[0,-.518-sink,.024],[.477,.092,.457],.036);
+  box(chair,p.upholstery,[0,-.211-sink*.5,.244],[.457,.656+sink,.093],.032).rotation.x=.086;
   box(chair,p.dark,[0,.049,.219],[.32,.193,.126],.048);
   for(const s of [-1,1]){
-    rod(chair,p.steel,[s*.202,-legs,.084],[s*.202,-.54,.087],.032,.034);
+    rod(chair,p.steel,[s*.202,-legs,.084],[s*.202,-.54-sink,.087],.032,.034);
     box(chair,p.trim,[s*.244,-.377,.161],[.039,.043,.144],.014);
-    line(chair,p.steel,[[s*.207,.075,.275],[s*.207,-.521,.253],[s*.207,-.62,-.181]],.013,8,2);
+    line(chair,p.steel,[[s*.207,.075,.275],[s*.207,-.521-sink,.253],[s*.207,-.62-sink,-.181]],.013,8,2);
   }
   const person=group(chair,"crew member");
   person.userData.slot=index;
-  bulb(person,p.jacket,[0,-.285,.077],[.193,.24,.133],14);
+  bulb(person,p.jacket,[0,-.285-sink*.5,.077],[.193,.24+sink*.5,.133],14);
   rod(person,p.face,[0,-.139,.046],[0,-.071,.037],.068,.062);
   bulb(person,p.face,[0,-.023,.012],[.087,.119,.107],17);
   bulb(person,p.face,[0,-.034,-.086],[.016,.026,.028],9);
@@ -112,16 +116,19 @@ function operator(root:T.Group,p:AnteiFinish,index:number,eye:V){
     bulb(person,p.panel,[s*.091,-.001,.009],[.032,.059,.047],10);
     if(index<2)grip(person,p,s,index);
     else{
-      const hand:V=[s*.166,-.394,-.332];
+      const hand:V=[s*.166,knee+.067,-.332];
       rod(person,p.jacket,[s*.157,-.162,.062],[s*.214,-.371,-.048],.063,.058,12);
       rod(person,p.jacket,[s*.214,-.371,-.048],hand,.059,.042,12);
       bulb(person,p.face,hand,[.047,.041,.056],9);
     }
-    rod(person,p.jacket,[s*.1,-.437,.048],[s*.141,-.461,-.329],.079,.068,12);
-    rod(person,p.jacket,[s*.141,-.461,-.329],[s*.141,-legs,-.393],.062,.053,11);
+    // Knees apart, so the wheel can come down between them.
+    const out=.141+.32*sink;
+    rod(person,p.jacket,[s*.1,-.437-sink,.048],[s*out,knee,-.329],.079,.068,12);
+    bulb(person,p.jacket,[s*out,knee,-.329],[.068,.066,.068],12);
+    rod(person,p.jacket,[s*out,knee,-.329],[s*.141,-legs,-.393],.062,.053,11);
     bulb(person,p.dark,[s*.14,-legs-.034,-.428],[.061,.052,.106],10);
     line(person,p.cream,[[s*.126,-.118,.142],[s*.154,-.155,-.031],[s*.107,-.334,-.058],
-      [s*.058,-.466,-.061]],.014,6,2);
+      [s*.058,-.466-sink,-.061]],.014,6,2);
   }
   const ox=group(root,"oxygen station",[eye[0],eye[1]+(nav?.416:.299),eye[2]+.236]);
   ox.userData.slot=1;

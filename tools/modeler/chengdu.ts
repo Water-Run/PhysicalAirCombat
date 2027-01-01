@@ -458,8 +458,9 @@ export class Chengdu {
     }
     // Exterior pilot tub & HTY-5/6 ejection seat.
     const deck=group(fore,"pilot tub",this.eye);
-    box(deck,p.cavity,[0,-.655,.065],[.644,.07,1.59],.03);
-    for(const side of [-1,1])box(deck,p.frame,[side*.309,-.54,.036],[.046,.25,1.58],.022);
+    // The floor is just above the roof of the nose wheel bay, under the boots.
+    box(deck,p.cavity,[0,-.7865,.065],[.644,.017,1.59],.006);
+    for(const side of [-1,1])box(deck,p.frame,[side*.309,-.605,.036],[.046,.38,1.58],.022);
     box(deck,p.black,[0,-.479,.694],[.621,.32,.113],.025);
     box(deck,p.frame,[0,-.429,.879],[.58,.053,.478],.022).rotation.x=.058;
     for(let j=-3;j<=3;j++)box(deck,p.black,[.06*j,-.396,.91],[.032,.011,.184],.004);

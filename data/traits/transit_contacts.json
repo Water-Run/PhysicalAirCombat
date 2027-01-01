@@ -1,12 +1,4 @@
 {
-  "B737-800": {
-    "leading edge p3 / 7": 1458,
-    "leading edge p4 / 8": 1432
-  },
-  "F-15C": {
-    "inlet cowl p7 / 1": 18,
-    "inlet cowl p8 / 1": 16
-  },
   "F-20": {
     "leading edge p5 / 24": 518,
     "leading edge p5 / 28": 420,
@@ -27,7 +19,7 @@
     "leading edge p5 / 24": 2023,
     "leading edge p6 / 25": 1996,
     "station p28 / 5": 2103,
-    "station p29 / 6": 2170,
+    "station p29 / 6": 2148,
     "tank adapter p24 / 5": 3691,
     "tank adapter p25 / 6": 3581
   },
@@ -40,16 +32,5 @@
     "station p25 / 4": 1348,
     "station p28 / 5": 1773,
     "station p29 / 6": 1738
-  },
-  "Mirage-2000-5": {
-    "oleo p14 / 0": 392,
-    "oleo p15 / 0": 294
-  },
-  "Su-15TM": {
-    "engine gauge p1 / 1": 53
-  },
-  "Tu-154": {
-    "left stabilizer p9 / 11": 487,
-    "right stabilizer p10 / 11": 487
   }
 }

@@ -109,7 +109,8 @@ function crewDeck(nose:T.Group,p:StratofortressFinish){
       rod(occupant,p.olive,[s*.196,-.322,-.046],[s*.136,-.386,-.326],.056,.04,14);
       bulb(occupant,p.trim,[s*.136,-.386,-.343],[.043,.044,.057],9);
       rod(occupant,p.olive,[s*.108,-.493,.03],[s*.133,-.479,-.297],.071,.069);
-      rod(occupant,p.olive,[s*.133,-.479,-.297],[s*.139,-.693,-.436],.066,.056);
+      // The two rear stations have a raised floor.
+      rod(occupant,p.olive,[s*.133,-.479,-.297],[s*.139,j===2||j===3?-.654:-.693,-.436],.066,.056);
       line(occupant,p.brass,[[s*.111,-.121,.083],[s*.123,-.137,-.043],
         [s*.063,-.34,-.074],[s*.134,-.493,-.039]],.012,6,2);
     }

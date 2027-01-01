@@ -49,7 +49,7 @@ export function lightningCabin(nose:T.Group,skin:T.Mesh,p:LightningFinish,action
   box(tub,p.canopy,[0,-.526,.681],[.608,.461,.035],.014);
   for(const s of [-1,1]){
     box(tub,p.dark,[s*.297,-.557,-.041],[.049,.241,1.536],.018);
-    box(tub,p.canopy,[s*.265,-.433,-.115],[.055,.034,1.284],.019);
+    box(tub,p.canopy,[s*.277,-.433,-.115],[.055,.034,1.284],.016);
     for(let i=0;i<6;i++)box(tub,p.white,[s*.295,-.364,-.275+i*.057],[.021,.009,.015],.003);
   }
   flightCrew(tub,"Lightning-F6");
