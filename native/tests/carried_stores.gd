@@ -287,7 +287,7 @@ func _gear_motion(model:String,rig:Node3D,packet:Dictionary)->void:
         types[action.slot]=int(row[0])
     var loadout:=run_request({"op":"loadout","config":config_for(model)})
     out.store_line(JSON.stringify({"model":model,"stores":types,"members":members.keys(),
-        "options":loadout.options,"weights":loadout.weights}))
+        "options":loadout.options,"weights":loadout.weights,"guns":loadout.guns}))
     var count:=0
     var step:=1 if OS.get_cmdline_user_args().has("--every-tick") else 4
     for target in [1,0]:

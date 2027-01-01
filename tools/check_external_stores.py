@@ -156,6 +156,65 @@ def check_sliders(rows,nodes,geometry,fixed):
     return errors
 
 
+def check_ports(name, header, rows, nodes, geometry, fixed, members):
+    """Trace from the flight origins into the baked lips and past the gear."""
+    source=Path(__file__).resolve().parents[1]/"data/gun-ports.json"
+    layout=json.loads(source.read_text("utf8")).get(name)
+    if not layout:return []
+    if not header.get("guns"):
+        raise ValueError(f"{name}: resample gear motion with the installed muzzle catalogue")
+    groups={i for i,n in enumerate(nodes) if n["name"]=="cannon fairing"}
+    new=layout["fairing"]!="existing"
+    if new:
+        assert len(groups)==len(header["guns"]),(name,"visible gun group count")
+        casing=Surface(combine((p,f,m) for _,n,p,f,m in geometry if n["parent"] in groups))
+    angles=np.arange(12)*np.pi/6.
+    z=np.zeros_like(angles)
+    disc=np.vstack((np.zeros(3),np.column_stack((np.cos(angles),np.sin(angles),z))))
+    inward=np.tile([0.,0.,1.],(len(disc),1)).astype(np.float32)
+    errors=[]
+    lips=[]
+    for g in header["guns"]:
+        if new and not all(nodes[i]["part"]==g["support"] for i in groups):
+            errors.append((name,"wrong muzzle carrier"))
+        spacing=np.asarray(g["halfSpacing"])
+        radius=.0005*layout["bore"]
+        for direction in ([-1,1] if np.any(spacing) else [0]):
+            lip=np.asarray(g["muzzle"])+spacing*direction
+            lips.append(lip)
+            face=np.asarray(lip+disc*radius*.81,np.float32)
+            free=fixed.scene.run(face,-inward,query="DISTANCE")
+            near=fixed.scene.run(face-.01*inward,inward,query="DISTANCE")-.01
+            if np.min(free)<1.+lip[2]-fixed.low[2]:
+                errors.append((name,"bore masked forward",lip,float(np.min(free))))
+            if np.min(near)<.005 or np.max(near)>.12:
+                errors.append((name,"closed or missing throat",lip,float(np.min(near)),float(np.max(near))))
+            print(name,"bore",lip.round(4),"recess mm",round(float(np.min(near)*1000),2),
+                  round(float(np.max(near)*1000),2),flush=True)
+    if not new:return errors
+    if len(lips)!=(2 if layout["fairing"] in ("paired","ventral") else 1):
+        errors.append((name,"incorrect number of apertures"))
+    # Every exposed edge on a moving wheel or door is tested against
+    # the fixed fairing. Repeat from the fairing in the moving frame.
+    for index,pts,faces,shown,poses in members:
+        p0=(pts.max(0)+pts.min(0))*.5
+        half=(pts.max(0)-pts.min(0))*.5
+        x=p0@poses[:,:3]+poses[:,3]
+        e=half@np.abs(poses[:,:3])
+        keep=np.flatnonzero(np.all((x+e>=casing.low)&(x-e<=casing.high),axis=1))
+        if not len(keep):continue
+        pose=poses[keep]
+        count,worst=overlaps(pts,faces,pose,casing)
+        if count:errors.append((index,"leg/fairing",count,rows[shown[keep[worst]]]["tick"]))
+        inverse=np.zeros_like(pose)
+        inverse[:,:3]=np.linalg.inv(pose[:,:3])
+        inverse[:,3]=-np.einsum("bi,bij->bj",pose[:,3],inverse[:,:3])
+        other=Surface((np.ascontiguousarray(pts,np.float32),np.ascontiguousarray(faces,np.int32)))
+        count,worst=overlaps(casing.pts,casing.faces,inverse,other)
+        if count:errors.append((index,"fairing/leg",count,rows[shown[keep[worst]]]["tick"]))
+    return errors
+
+
 def inspect(name,variants=False):
     with (BAKE/(name+".carriers.jsonl")).open(encoding="utf8") as stream:
         header=json.loads(next(stream))
@@ -225,6 +284,7 @@ def inspect(name,variants=False):
         if not len(shown):continue
         poses=np.asarray([rows[j]["gear"][str(i)] for j in shown]).reshape(-1,4,3)
         members.append((i,pts,faces,shown,poses))
+    errors.extend(check_ports(name,header,rows,nodes,geometry,fixed,members))
     for slot,code in cases:
         hook=hooks[slot]
         assert hook["part"]==24+int(slot),(name,slot,hook["part"])
