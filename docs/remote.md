@@ -1,6 +1,6 @@
 # 在别的电脑上跑重活
 
-日常用的电脑只做编辑、看图和几秒钟的检查。编译、CTest、烘焙、Godot 测试和渲染都用 `tools/remote.py` 交给别的电脑。它只需要 Python 标准库和 SSH，在 Windows、macOS、Linux 上用法相同。
+用户正在用这台电脑、别处又有合适的算力时，编译、CTest、烘焙、Godot 测试和渲染用 `tools/remote.py` 交给别的电脑，免得卡住。用户只是在等测试结果时，直接在本机跑也可以。它只需要 Python 标准库和 SSH，在 Windows、macOS、Linux 上用法相同。
 
 ## 用法
 
@@ -31,6 +31,6 @@ python tools/remote.py clean                      这条线做完后删掉镜像
 - 有人在用的电脑和跑着模型服务的电脑不拿来编译或渲染。
 - 对方要事先装好 `~/pac-work/tools`（Python、CMake、Ninja、Node、Godot）和城市数据 `~/pac-work/city-next`。
 
-## 还必须在 Windows 上做的
+## 只能在 Windows 上做的
 
 Windows 打包、独显上的实机画面与帧时间。这两项先在交接文档的“留言”里说明，一次只做一项，做完立即退出。

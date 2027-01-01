@@ -361,6 +361,8 @@ if(BUILD_TESTING)
     if(TARGET aircombat_host AND NOT CMAKE_CROSSCOMPILING)
       add_test(NAME interface COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_interface.py $<TARGET_FILE:aircombat_host>)
+      add_test(NAME private_data COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_private.py)
       add_test(NAME local_participants COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_participants.py $<TARGET_FILE:aircombat_host>)
       add_test(NAME map_starts COMMAND ${Python3_EXECUTABLE} -B

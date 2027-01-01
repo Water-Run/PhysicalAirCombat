@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Made there, or private, or too large to compare each time.
-KEPT = ("build", "build-native", "node_modules", "native/.godot", "native/bin", "data/city", "local", "out", "home", ".used")
+KEPT = ("build", "build-native", "node_modules", "native/.godot", "native/bin", "native/generated", "data/city", "local", "out", "home", ".used")
 
 
 def settings():
@@ -50,12 +50,25 @@ def settings():
     return conf
 
 
+def client():
+    """The ssh of Windows itself never ends when its input is a pipe. The one that comes with Git does."""
+    if os.name == "nt":
+        core = Path(subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip())
+        for folder in core.parents:
+            if (folder/"usr/bin/ssh.exe").exists():
+                return str(folder/"usr/bin/ssh.exe")
+    return "ssh"
+
+
+SSH = client()
+
+
 def shell(conf, command):
     """The argument list that runs one command on the far side."""
-    opts = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30"]
+    opts = ["-o", "LogLevel=ERROR", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30"]
     if conf.get("via"):
-        return ["ssh", *opts, conf["via"], shlex.join(["ssh", *opts, conf["host"], command])]
-    return ["ssh", *opts, conf["host"], command]
+        return [SSH, *opts, conf["via"], shlex.join(["ssh", *opts, conf["host"], command])]
+    return [SSH, *opts, conf["host"], command]
 
 
 def script(conf, text, stream=False):
@@ -85,8 +98,15 @@ def sync(conf):
     prune = " -o ".join(f"-path ./{k}" for k in KEPT)
     there = {}
     for line in script(conf, f"""set -e
-mkdir -p ~/{conf['root']}/{conf['name']}; cd ~/{conf['root']}/{conf['name']}
-find . \\( {prune} \\) -prune -o -type f -print0 | xargs -0 -P 8 -n 200 $(command -v sha256sum || echo shasum -a 256)
+cd ~; mkdir -p {conf['root']}; cd {conf['root']}
+if [ ! -e {conf['name']} ]; then
+ # The first time, start from the sources of a mirror that is already there.
+ mkdir -p {conf['name']}; near=$(ls -td */.used 2>/dev/null | head -1)
+ [ -z "$near" ] || (cd "$(dirname "$near")" && tar -cf - --exclude ./data/city $(printf ' --exclude ./%s' {' '.join(KEPT)}) .) | tar -xf - -C {conf['name']}
+ rm -f {conf['name']}/.used
+fi
+cd {conf['name']}
+find . \\( {prune} \\) -prune -o -type f -print0 | xargs -0 -n 200 $(command -v sha256sum || echo shasum -a 256)
 """).splitlines():
         there[line[66:].removeprefix("./")] = line[:64]
     send = [n for n in files if there.get(n) != here[n]]
@@ -227,7 +247,8 @@ def main():
     sync(conf)
     if args.what == "sync":
         return 0
-    words = shlex.join(rest)
+    # One argument with spaces is a line of shell, several are one command.
+    words = rest[0] if len(rest) == 1 and " " in rest[0] else shlex.join(rest)
     body = {
         "test": CONFIGURE.format(targets="")+f"ctest --test-dir build -j $JOBS --timeout 900 --output-on-failure {words} > ctest.log 2>&1; c=$?\n"
                 "grep -E 'tests passed|\\((Failed|Timeout|Not Run)\\)|Total Test time' ctest.log; [ $c = 0 ] || grep -vE 'Passed|Start ' ctest.log | tail -60; exit $c",
