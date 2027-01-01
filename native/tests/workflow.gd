@@ -900,6 +900,16 @@ func _trial(which:int)->void:
         if not ensure(matched and counted>0,"room openings differ from local sheet damage"):return
         print("TRIAL remote openings ",counted)
         plate._change(4)
+        if "--gsh-qa" in app.arguments:
+            var inspected:=0
+            for item in plate.battle.find_children("*","Label",true,false):
+                if not item.has_meta("combat_receipt"):continue
+                var ink:=item as Label
+                var chars:=ink.get_theme_font("font").get_string_size(ink.text,HORIZONTAL_ALIGNMENT_LEFT,-1,
+                    ink.get_theme_font_size("font_size"))
+                if not ensure(chars.x<=ink.size.x,"truncated contact row"):return
+                inspected+=1
+            if not ensure(inspected>0,"no readable gun receipt"):return
         await grab("trial-%d-received"%which,4)
     if which>=3:
         var sheets:=0
@@ -1002,6 +1012,14 @@ func _trial(which:int)->void:
             app.flight.camera.look_at_from_position(centre+offset,centre)
             viewer._pin()
             await grab("round-contact-"+str(i),4)
+            if i==2 and "--gsh-qa" in app.arguments:
+                app.flight.metal.hide()
+                await grab("round-contact-no-glints",3)
+                app.flight.fx.hide()
+                await grab("round-contact-skin",3)
+                app.flight.fx.show()
+                app.flight.metal.show()
+                print("RECORDED LIGHTS ",marks.size(),"  current triangles ",app.flight.metal.count)
             viewer._pin()
         for ms in [13,40,115]:
             var pos:=index

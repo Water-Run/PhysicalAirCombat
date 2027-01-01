@@ -772,18 +772,26 @@ func _combat_readings()->void:
             "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","store_break","store_strike","expired","impact","collision","breakup","fire","eject"]:continue
         var card:=Control.new()
         var detail_:=HISTORY.receipt(event,packet)
-        var lines:PackedStringArray=detail_.get("lines",PackedStringArray())
-        card.custom_minimum_size.y=55.+lines.size()*25.
+        var lines:=HISTORY.receipt_rows(detail_.get("lines",PackedStringArray()),right-37.)
         feed.add_child(card)
         var mine:bool=event.actor==packet.slot
         var note:=HISTORY.describe(event,int(packet.slot))
         if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
-        if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
+        if int(event.weapon)>0:note+="    "+str(event.get("gunName",LABELS.store_title(int(event.weapon))))
+        var stack:=C.font().get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>right-156.
+        var head:=59. if stack else 45.
+        card.custom_minimum_size.y=head+10.+lines.size()*25.
         C.divider(card,0.,0.,right-12.)
-        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
-        C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,25. if stack else 47.,14,C.PALE,2)
+        var note_w:=right-25. if stack else right-152.
+        var caption:=C.label(card,note,3. if stack else 130.,28. if stack else 3.,note_w,28. if stack else 47.,
+            preload("res://handbook.gd").point_size(note,C.font(),note_w-4.,16,11),C.INK if mine else C.WARN)
+        caption.mouse_filter=Control.MOUSE_FILTER_PASS
+        caption.tooltip_text=note+"\n"+"\n".join(lines)
         for k in lines.size():
-            C.label(card,lines[k],12.,45.+25.*k,right-33.,25.,14,C.PALE)
+            var row_px:=preload("res://handbook.gd").point_size(lines[k],C.font(),right-37.,14,11)
+            var value:=C.label(card,lines[k],12.,head+25.*k,right-33.,25.,row_px,C.PALE)
+            value.set_meta("combat_receipt",true)
     if feed.get_child_count()==0:
         C.divider(battle,x,58.,right)
         C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)

@@ -70,7 +70,8 @@ static func describe(event:Dictionary,slot:=-1)->String:
     if event.key=="store_strike" and event.has("articleId"):
         var model:=preload("res://designations.gd").store_title(int(event.struckStore))
         var face:=C.UI.text("翼片") if int(event.get("fin",0))>0 else C.UI.text("壳体")
-        return "%s #%d  ·  %s  ·  %s"%[model,event.articleId,face,energy(float(event.contactWorkJ))]
+        var amount:=float(event.contactWorkJ)+float(event.get("burstWorkJ",0.))
+        return "%s #%d  ·  %s  ·  %s"%[model,event.articleId,face,energy(amount)]
     if event.key=="motor_loss" and event.has("articleId"):return C.UI.text("动力段中断")
     if event.key=="refused":
         var reason:=preload("res://operations.gd").refusal(event)
@@ -130,21 +131,41 @@ static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
         lines.append(face)
         if event.has("reserveJ"):
             lines.append(C.UI.text("破裂前余能")+" "+energy(event.carryJ)+"    "+C.UI.text("模拟储能")+" "+energy(event.reserveJ))
-            lines.append(C.UI.text("破片做功")+" "+energy(event.burstWorkJ)+"    "+C.UI.text("空气耗散")+" "+energy(event.airJ)
+            lines.append(C.UI.text("破片做功")+" "+energy(event.burstWorkJ)+"    "+C.UI.text("破片空气耗散")+" "+energy(event.airJ)
                 +"    "+C.UI.text("逸出")+" "+energy(event.escapedJ)+"    "+C.UI.text("反冲")+" "+energy(event.recoilJ))
             if event.thermalJ>0.:
                 lines.append(C.UI.text("破口受热")+" "+energy(event.rimJ)+"    "+C.UI.text("未吸收热量")+" "+energy(maxf(0.,event.thermalJ-event.rimJ)))
         if event.get("airLossJ",0.)>0.:
-            lines.append(C.UI.text("空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
+            lines.append(C.UI.text("弹道空气耗散")+" "+energy(event.airLossJ)+"    "+C.UI.text("风做功")+" %+.1f J"%event.windWorkJ)
     var summary:=VIEW.label(int(largest.part),model)
     if received.size()>1:summary+="等%d处"%received.size()
     return {"sections":summary,"cut":total,"model":model,"lines":lines,
         "summary":summary+"    "+("新增破口 "+area(total) if total>0. else "未新增破口")}
 
+# Keep each value and its unit together. This runs only when the
+# expanded report opens and uses the actual font at its current size.
+static func receipt_rows(lines:PackedStringArray,width:float,px:=14)->PackedStringArray:
+    var result:=PackedStringArray()
+    var font:=C.font()
+    for line in lines:
+        var used:=""
+        for term in line.split("    ",false):
+            var combined:=term if used.is_empty() else used+"    "+term
+            if not used.is_empty() and font.get_string_size(combined,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+                result.append(used)
+                used="    "+term
+            else:used=combined
+        if not used.is_empty():result.append(used)
+    return result
+
 static func replay_note(event:Dictionary,frame:Dictionary)->String:
     var note:=describe(event,int(frame.slot))
-    if event.key=="store_strike" and float(event.get("exitJ",0.))>0.:
-        note+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+    if event.key=="store_strike":
+        if float(event.get("exitJ",0.))>0.:note+="    "+C.UI.text("穿出余能")+" "+energy(event.exitJ)
+        if event.has("reserveJ"):
+            note+="    "+C.UI.text("弹体破裂")+"    "+C.UI.text("破片做功")+" "+energy(event.get("burstWorkJ",0.))
+        if event.get("wallHeatJ",0.)>0.:note+="    "+C.UI.text("筒壁受热")+" "+energy(event.wallHeatJ)
+        return note
     if event.has("contactWorkJ") and event.has("burstWorkJ"):
         note+="    碰撞 "+energy(event.contactWorkJ)
         if event.has("exitJ") and float(event.exitJ)>0.:note+="    穿出余能 "+energy(event.exitJ)
