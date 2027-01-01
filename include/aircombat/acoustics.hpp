@@ -19,6 +19,7 @@ struct Observer {
     bool inside=false;
     bool cockpit_feedback=false; // personal instrument bus, independent of world microphones
     double rain_mm_h=-1.; // sampled at the eye, independent of the distant aircraft
+    double surface_m=-1.; // eye height above the ground or water under the visible drops
 };
 
 struct Path {
@@ -45,6 +46,8 @@ struct Metrics {
     double impedance=0,mode_hz=0,plate_hz=0,plate_loss=0,pulse_s=0,wheel_w=0,actuator_w=0,burning_w=0;
     double sliding_w=0,normal_w=0,loose_sliding_w=0,slide_speed=0;
     double arrived_slide_j=0.; // mechanical drive newly reaching the air path this update
+    double rain_glass=0.,rain_surface=0.; // incident rain power density, W/m²
+    unsigned thunder_arrivals=0;
 };
 
 class Scene {

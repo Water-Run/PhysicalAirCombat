@@ -45,6 +45,7 @@ struct Discharge {
     double fraction;
     unsigned id;
     std::vector<Geo> channel;
+    double excitation=0.; // same convective drive as the lightning event
 };
 struct WeatherGrid {
     static constexpr int edge=512;

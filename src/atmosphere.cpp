@@ -312,7 +312,7 @@ void World::weather_step(){
         const double ds=(rand01(0,2,phase)-.5)*fall*(grounded?.33:1.56);
         const Geo foot=geo(x+de,z+ds,0.);
         const double base=grounded?ground.surface(foot.lat,foot.lon):top.alt-.38*fall;
-        Discharge flash{tick,1.,++flash_id_,{}};
+        Discharge flash{tick,1.,++flash_id_,{},source};
         for(int i=0;i<=26;++i){
             double t=i/26.;
             double skew=fall*.038*std::sin(std::numbers::pi*t);

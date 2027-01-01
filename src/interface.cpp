@@ -791,6 +791,8 @@ json instruments(const AircraftSlot& a) {
         if(pane.collected>0.){
             const auto& fore=pane.faces[Windscreen::Fore];
             glass["caughtKgM2S"]=rounded(fore.caught,1.e7);
+            auto& rain=glass["rainKgM2S"]=json::array();
+            for(const auto& face:pane.faces)rain.push_back(rounded(face.rain_flux,1.e8));
             glass["water"]=rounded(pane.pane[0].liquid,1.e6);
             glass["ice"]=rounded(pane.pane[0].ice,1.e6);
             glass["travel"]=rounded(fore.run,1.e4);
@@ -1126,7 +1128,7 @@ void flight_visuals(json& frame,World& w,int id,bool remote){
         for(const auto& flash:w.flashes){
             auto channel=json::array();
             for(const auto& p:flash.channel)channel.push_back(location(p));
-            flashes.push_back({{"id",flash.id},{"channel",std::move(channel)},
+            flashes.push_back({{"id",flash.id},{"channel",std::move(channel)},{"excitation",rounded(flash.excitation,1.e6)},
                 {"age",rounded((w.tick-flash.tick-flash.fraction)*w.step_dt,1.e5)}});
         }
     }
