@@ -117,7 +117,7 @@ static func _header(source:FileAccess)->PackedByteArray:
     # Even older headers pass the current recorder's allowlist. No preference
     # blobs, arbitrary nested objects or companion logs leave the source.
     var clean:=_scalars(raw,HEADER_FIELDS)
-    var config:=_scalars(raw.config,TAPE.CONFIG+["duelLayout"])
+    var config:=_scalars(raw.config,TAPE.CONFIG+["duelLayout","wingWake"])
     for key in ["stations","wingTanks"]:
         if not raw.config.has(key):continue
         var slots:Variant=raw.config[key]

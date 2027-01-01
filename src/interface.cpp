@@ -84,6 +84,7 @@ Mission parse_mission(const json& j,const Chart& chart) {
     Mission m;
     m.scenario=Scenario(optional_index(j,"scenario",0,int(Scenario::acm)));
     if(m.scenario==Scenario::duel)m.original_duel=optional_index(j,"duelLayout",1,1)==0;
+    m.wing_wakes=optional_index(j,"wingWake",1,1)!=0;
     m.weather=Weather(optional_index(j,"weather",1,int(weather_kinds.size())-1));
     if(j.contains("weatherSeed"))m.weather_seed=optional_index(j,"weatherSeed",0,10000000);
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
@@ -1021,6 +1022,11 @@ void flight_readings(json& frame,World& w,int id){
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
         {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
         {"wingWindDelta",rounded(2.*gust.shear)},{"cooling",rounded(gust.cooling)}};
+    // The part of that air which wings have set in motion: at the centre, from
+    // one wing tip to the other, and the circulation of the own wing.
+    const auto& wake=a.wake_air;
+    frame["state"]["wingWake"]={{"north",rounded(-wake.centre.z)},{"east",rounded(wake.centre.x)},{"up",rounded(wake.centre.y)},
+        {"across",rounded(a.spec.span_m*wake.gradient.lateral.y)},{"circulation",rounded(a.circulation)}};
     frame["state"]["surgeHeatJ"]=rounded(a.systems.state().surge_heat_j);
 }
 void flight_visuals(json& frame,World& w,int id,bool remote){

@@ -607,6 +607,11 @@ void wing_collision_fuel(){
         for(double offset:{-5.6,-4.8,-4.6}){
             Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
             m.loadout=3;m.weather=Weather::clear;
+            // In still air. The wakes of the two wings move the jet by 6 mm
+            // before it strikes, and whether the aft body parts depends on
+            // millimetres: of 40 offsets 5 cm apart, 29 part with wakes and
+            // 29 without, but not the same ones.
+            m.wing_wakes=false;
             auto& t=m.test;t.kind=TestConditions::Kind::flight;
             t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;
             t.offset=offset;
