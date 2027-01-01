@@ -15,12 +15,12 @@ struct Drop {double peak=0.,back=0.,gap=0.,piston=0.;};
 // Lift carries the weight. Everything that comes back is spring work.
 Drop drop(const Oleo& leg,double mass,double sink,int hz){
     const double h=1./hz,energy=.5*mass*sink*sink;
-    double x=0.,v=sink,piston=0.,heat=0.;
+    double x=0.,v=sink,piston=0.,heat=0.,before=0.;
     Drop r;
     for(int k=0;k<4*hz;++k){
-        const double next=leg.follow(x,piston,h);
-        const auto f=leg.at(x,next,(next-piston)/h);
-        heat+=f.dissipation_w*h;piston=next;
+        const auto next=leg.advance(before,x,piston,h);
+        const auto f=leg.at(x,next.position_m,next.speed_mps);
+        heat+=f.dissipation_w*h;piston=next.position_m;before=x;
         v-=f.load_n/mass*h;x+=v*h;
         r.peak=std::max(r.peak,f.load_n/(mass*gravity));
         r.piston=std::max(r.piston,f.piston_m);
@@ -30,6 +30,21 @@ Drop drop(const Oleo& leg,double mass,double sink,int hz){
     r.back=left/energy;
     r.gap=std::abs(energy-heat-left-leg.at(1.e-9,piston,0.).elastic_j)/energy;
     return r;
+}
+// Heat in the oil while the wheel is pushed in and let out along a given
+// curve, so that the error belongs to the piston alone.
+double pumped(const Oleo& leg,double depth,int hz){
+    const double h=1./hz;
+    double heat=0.,piston=0.,before=0.,power=0.;
+    for(int k=0;k<hz/2;++k){
+        const double x=depth*.5*(1.-std::cos(4.*std::numbers::pi*(k+1)*h));
+        const auto next=leg.advance(before,x,piston,h);
+        // The gas still moves the piston as the tyre lifts off.
+        const double now=leg.at(std::max(x,1.e-9),next.position_m,next.speed_mps).dissipation_w;
+        heat+=.5*(power+now)*h;power=now;
+        piston=next.position_m;before=x;
+    }
+    return heat;
 }
 void check(bool good,std::string_view id,const char* what){
     if(!good)throw std::runtime_error(std::string(id)+": "+what);
@@ -81,7 +96,7 @@ int main(int argc,char** argv)try{
     }
     published();
     Drop worst[2];
-    double least=9.,most=0.;
+    double least=9.,most=0.,pump=0.;
     for(const auto& id:ids){
         const auto& a=airframe(id);
         const double main=static_travel(a,1);
@@ -89,6 +104,12 @@ int main(int argc,char** argv)try{
         for(int i=0;i<a.leg_count;++i)
             check(std::abs(strut(a,i).settled(1.)-parked_travel(a,i))<1.e-9,id,"leg misses its static height");
         const auto leg=strut(a,1);
+        // One implicit stage was off by 1.7 to 2.9 % at 120 Hz and by half of
+        // that at 240 Hz. Half the step now has a quarter of the error or less.
+        const double depth=.8*leg.bottom(),truth=pumped(leg,depth,7680);
+        const double slow=std::abs(pumped(leg,depth,120)/truth-1.),fast=std::abs(pumped(leg,depth,240)/truth-1.);
+        pump=std::max(pump,slow);
+        check(slow<.002 && fast<.0005,id,"work of the strut depends on the clock");
         const double mass=contact_share(a,1)*landing_mass(a)/(a.dry_mass+.75*a.fuel_capacity_kg);
         for(int k:{0,1}){
             const double sink=k?3.048:1.;
@@ -108,6 +129,7 @@ int main(int argc,char** argv)try{
     }
     std::printf("%zu types, energy returned at most %.0f %% at 1 m/s and %.0f %% at 10 ft/s, load factor %.2f to %.2f, unexplained %.2f %%\n",
         ids.size(),100.*worst[0].back,100.*worst[1].back,least,most,100.*std::max(worst[0].gap,worst[1].gap));
+    std::printf("heat of a given stroke at 120 Hz within %.2f %%\n",100.*pump);
 }catch(const std::exception& error){
     std::fprintf(stderr,"%s\n",error.what());
     return 1;

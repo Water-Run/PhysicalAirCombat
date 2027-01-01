@@ -814,7 +814,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             }
             f.mass_kg=std::max(0.,f.mass_kg-kg);
             const bool repeated=std::any_of(history.rbegin(),history.rend(),[&](const auto& e){
-                return tick-e.tick<=std::max(1,int(std::round(.08*hz))) &&
+                return !since(e.tick,.08) &&
                        e.name=="shedding" && e.actor==a.id && e.part==id;
             });
             if(!repeated){
@@ -1083,7 +1083,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.water_contact=a.water.contact;
         if(!a.water_contact)return;
         a.wheels=false;
-        if(!previously_in_water && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.17*hz))))){
+        if(!previously_in_water && (a.last_scrape<0 || since(a.last_scrape,.17))){
             a.previous_sink=std::max(0.,-old.climb_mps);
             record("water",a,-1,a.water.first,a.previous_sink);
             history.back().deposited=std::max(0.,a.water.crush_work-previous_work);
@@ -1170,7 +1170,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         // in separate(), even with intact struts.
         a.enter_wreck(End::wreck);
         report("impact",sink);
-    }else if(a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
+    }else if(a.last_scrape<0 || since(a.last_scrape,.20)) {
         double energy=0.;
         for(double joules:work)energy+=joules;
         report("scrape",energy);
@@ -1186,7 +1186,7 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
         const double sink=-previous.climb_mps;
         for(int i=0;i<a.spec.engine_count;++i)if(previous.engines[i].running!=a.flight.engines[i].running)
             record(a.flight.engines[i].running?"engine_on":"engine_off",a,-1,i,0.,Weapon::none,{},1.);
-        if(!on_surface && a.flight.wow && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.27*hz))))) {
+        if(!on_surface && a.flight.wow && (a.last_scrape<0 || since(a.last_scrape,.27))) {
             const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
             const auto part=measured?a.surface_work.part:a.impact_part;
             const auto point=measured?a.surface_work.point:a.impact_site;
@@ -1212,7 +1212,7 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
     }
     examine_ground(a,previous);
     a.ground_time=f.wow && !a.water_contact?a.ground_time+fixed_dt:0;
-    if(a.ground_time>1.7 && speed(f)<18. && !a.task.landed && tick>1200 && a.initial.airborne) {
+    if(a.ground_time>1.7 && speed(f)<18. && !a.task.landed && time()>10. && a.initial.airborne) {
         a.task.landed=true;
         record("landed",a);
     }
@@ -1569,6 +1569,10 @@ std::vector<Crossing> crossings(const AircraftSlot& a,const AircraftSlot& b,doub
 constexpr double pressure_hz=1440.;
 constexpr double approach_hz=.5*pressure_hz;
 constexpr double surface_travel_m=.31;
+// Whether a surface comes close enough to need shorter intervals is judged
+// over the same time at every step rate. Judged over the step itself, a
+// landing was resolved at 120 Hz and passed over at 240 Hz.
+constexpr double look_ahead_s=1./120.;
 double encounter_rate(const AircraftSlot& a,const AircraftSlot& b,double dt,bool* approaching=nullptr){
     if(a.end==End::shattered || b.end==End::shattered)return 0;
     const auto gap=Vec::between(a.geo(),b.geo());
@@ -1890,7 +1894,7 @@ void World::static_contact(AircraftSlot& a,FrameWorkers* jobs){
             sheet?.116+.226*span:.164+.14*member.half.length(),work,h.interval_a,h.panel_a);
         if(a.alive())a.dynamics.impulse(h.arm_a,local);
         a.absorb(h.id_a,h.arm_a,local,work);
-        if(tick-a.last_collision>std::max(1,int(std::round(.06*hz)))) {
+        if(since(a.last_collision,.06)) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
             record(h.id_b>=int(SolidKind::track)?"railway":bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
             history.back().account(h.id_a,work,std::max(0.,member.opened_m2-previous_opening));
@@ -2158,7 +2162,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
             const auto& f=item->flight;
             const auto& spec=item->spec;
             const double extent=.5*std::max(spec.span_m,spec.length_m);
-            const double travel=duration*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
+            const double travel=std::max(duration,look_ahead_s)*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
             const bool crossing=travel>.125*spec.reference_compression_m &&
                 f.agl_m+lowest_tyre(spec,item->frame())<=travel+spec.reference_compression_m;
             if(crossing || f.strut_overload())
@@ -2168,17 +2172,20 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // the contact clock. A rotating wing can travel much farther
         // than the CG. The immersion solver instead integrates pressure
         // over displacement and needs the surface travel bound alone.
-        if(item->alive() && item->flight.agl_m<item->spec.length_m &&
+        // So does a hull without a crew or without wings, whose first touch
+        // comes before any contact is on record.
+        if(item->flight.agl_m<item->spec.length_m &&
            !rolling_support(*item,{0.,1.,0.})){
             const double radius=.5*std::hypot(item->spec.length_m,item->spec.span_m);
             const auto body=Motion::flight(item->flight);
             const double rotation=body.omega.length()*radius;
-            const double travel=duration*(body.velocity.length()+rotation);
-            const double descent=duration*(rotation-body.velocity.y);
+            const double ahead=std::max(duration,look_ahead_s);
+            const double travel=ahead*(body.velocity.length()+rotation);
+            const double descent=ahead*(rotation-body.velocity.y);
             if(item->flight.agl_m<=radius+travel &&
                (travel>surface_travel_m || descent>.125*item->spec.reference_compression_m)){
-                const double samples=Floor::sample(ground,item->geo()).water?
-                    travel/surface_travel_m:duration*pressure_hz;
+                const double samples=duration*(Floor::sample(ground,item->geo()).water?
+                    travel/(ahead*surface_travel_m):pressure_hz);
                 intervals=std::max(intervals,std::clamp(int(std::ceil(samples-1.e-9)),1,24));
             }
         }
@@ -2191,6 +2198,7 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
         intervals=std::max(intervals,std::clamp(int(std::ceil(duration*1440.*scale-1.e-9)),1,24));
     }
+    intervals*=std::max(1,divisions);
     // A short input interval can already fit a pressure step. One
     // interval still needs its sweep when a crossing is active.
     if(intervals==1)airframe_step(interacting,jobs);
@@ -2200,10 +2208,11 @@ void World::advance_interval(FrameJobs<max_frame_workers>* jobs,bool last){
         // predicted body must never run ahead of a frozen material grid.
         std::vector<StepFlows> flow(slots.size());
         LocalInterval local(intervals);
-        // Equal parts of the enclosing step. The flight model extrapolates
-        // from its previous step and takes it to have been as long as this
-        // one. Whole pressure quanta and a short remainder in turn (1/720 s
-        // and 1/2160 s at 540 Hz) put a climbing 737 off by 5 cm in 0.9 s.
+        // Equal parts of the enclosing step have the smallest first-order
+        // error for their number. Inputs cut a step unevenly and the flight
+        // model allows for that, but less well when one part is a sliver:
+        // 1/720 s and the remainder at 660 Hz put a climbing 737 off by
+        // 5 mm in 0.9 s, equal parts by half a millimetre.
         for(int i=0;i<intervals;++i){
             const auto first_sequence=event_sequence;
             const auto existing=serial;
