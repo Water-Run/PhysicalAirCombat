@@ -176,7 +176,8 @@ func _maps()->void:
     var packages:Array=app.home.MAPS.installed(app.data_root)
     var atlases:=Array(DirAccess.get_files_at(app.data_root+"/terrain")).filter(func(f):return f.ends_with(".acd"))
     if not _ok(packages.size()==atlases.size() and packages.size()==1 and packages[0].id=="strait","installed maps "+str(packages)):return
-    if not _ok(page.get_node("AircraftParts").get_meta("count")==app.home.catalog.size() and page.get_node("MapParts").get_meta("count")==packages.size(),"counts"):return
+    var previews:Array=preload("res://survey/catalog.gd").discover(app.data_root)
+    if not _ok(page.get_node("AircraftParts").get_meta("count")==app.home.catalog.size() and page.get_node("MapParts").get_meta("count")==packages.size()+previews.size(),"counts"):return
     var plan:Dictionary=app.selection.duplicate(true)
     page.get_node("MapParts").pressed.emit()
     await probe.grab("parts-map",24)
@@ -199,6 +200,19 @@ func _maps()->void:
     var centre:Array=app.home.map_view.location_at(app.home.map_view.size*.5)
     if not _ok(absf(centre[0]-target.lat)<.01 and absf(centre[1]-target.lon)<.01,"chart centre "+str(centre)):return
     if not _ok(absf(app.home.map_view.span-118000.)<1.,"chart scale %.0f"%app.home.map_view.span):return
+    for entry in previews:
+        page.get_node("Map_"+entry.id).pressed.emit()
+        await probe.grab("survey-"+entry.id,6)
+        page=app.home.page
+        if not _ok(page.has_node("SurveyMap") and not page.has_node("MapPartTour") and not page.has_node("MapPlaces"),"survey mixed with airport list"):return
+        for site in [entry.sites.front(),entry.sites.back()]:
+            page.find_child("Site_"+site.id,true,false).pressed.emit()
+            await probe.grab("survey-"+site.id,6)
+            if not _ok(is_instance_valid(app.home.map_view.orbit) and app.selection==plan,"survey wrote to flight plan"):return
+        page.get_node("Map_strait").pressed.emit()
+        await probe.grab("survey-return",6)
+        page=app.home.page
+        if not _ok(page.has_node("MapSheet") and app.selection==plan,"chart not restored"):return
     page.get_node("AircraftParts").pressed.emit()
     await probe.grab("parts-back",8)
     if not _ok(app.home.model=="F-15C" and app.home.display==4 and app.home.inspection==1 and app.bay.awake and app.bay.rig.mode==1 and app.selection==plan,"airframe selection not restored"):return

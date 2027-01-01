@@ -5,6 +5,15 @@ extends RefCounted
 ## contents of that map and never count as maps of their own.
 static var folder:=""
 static var listed:Array=[]
+static var survey_folder:=""
+static var previews:Array=[]
+
+# Only the component browser includes development data. Never mutate the installed cache.
+static func browse(root:String,core:String)->Array:
+    if core!=survey_folder:
+        survey_folder=core
+        previews=preload("res://survey/catalog.gd").discover(core)
+    return installed(root)+previews
 
 static func installed(root:String)->Array:
     if root==folder:return listed
@@ -49,6 +58,9 @@ static func airports(map:Dictionary,fields:Array)->Array:
     return rows
 
 static func extent(map:Dictionary)->String:
+    if map.get("preview_only",false):
+        var f:Dictionary=map.frame_m
+        return "%.0f × %.0f 公里    ·    开发预览"%[(f.east-f.west)/1000.,(f.north-f.south)/1000.]
     var b:Dictionary=map.chart
     return "%s–%s° N    %s–%s° E"%[_degrees(b.south),_degrees(b.north),_degrees(b.west),_degrees(b.east)]
 
