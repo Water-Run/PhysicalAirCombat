@@ -1,29 +1,10 @@
 {
- "A340-313": {
-  "flap fairing": {
-   "bite": 17.2,
-   "by": "right root < A340-313"
-  }
- },
- "An-22": {
-  "flap": {
-   "bite": 59.8,
-   "by": "tank2 bay < right root"
-  }
- },
- "B-52H": {
-  "flap": {
-   "bite": 30.4,
-   "by": "tank2 bay < right root"
-  }
- },
+ "A340-313": {},
+ "An-22": {},
+ "B-52H": {},
  "B737-800": {},
  "F-15C": {},
  "F-20": {
-  "flap": {
-   "bite": 5.3,
-   "by": "hydraulic1 < left root"
-  },
   "leading edge": {
    "open": 11.0
   }
@@ -33,9 +14,7 @@
  "F-CK-1A": {},
  "H-6N": {
   "flap": {
-   "bite": 38.8,
-   "open": 29.0,
-   "by": "tank1 bay < port root"
+   "open": 25.0
   }
  },
  "J-10A": {},
@@ -47,10 +26,5 @@
  "Mirage-2000-5": {},
  "Su-15TM": {},
  "Trident-1E": {},
- "Tu-154": {
-  "flap": {
-   "bite": 82.9,
-   "by": "hydraulic1 < internal frames"
-  }
- }
+ "Tu-154": {}
 }
