@@ -998,9 +998,9 @@ class Contract(unittest.TestCase):
             self.assertLessEqual(gain, 0.)
 
     def test_sandbox(self):
-        # Retain the original transverse pass. Lower only the relative
-        # speed for the positive retention control, including the default store.
-        for mode,speed in ((1,260),(2,260),(3,260),(4,260),(5,60),(5,45)):
+        # The original transverse pass stays in the body. One at twice the
+        # speed leaves it again. The change lies between 75 and 90 m/s.
+        for mode,speed in ((1,260),(2,260),(3,260),(4,260),(5,60),(5,120)):
             with self.subTest(mode=mode,speed=speed):
                 cfg=dict(aircraft="F-20",weather=0,scenario=0,loadout=3,sandbox=mode,assist=False,
                          testHeight=35 if mode==1 else 1150,testSpeed=160,testSink=28 if mode==1 else 0,
@@ -1014,7 +1014,7 @@ class Contract(unittest.TestCase):
                     self.assertEqual(stamps,sorted(stamps))
                     events.extend(frame["events"])
                 if mode==5:
-                    self.assert_inert_pass(start,frame,events,"inert_exit" if speed==60 else "inert_contact")
+                    self.assert_inert_pass(start,frame,events,"inert_contact" if speed==60 else "inert_exit")
                 else:
                     self.assertIn(["","impact","direct","proximity","proximity"][mode],[e["key"] for e in events])
         for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
@@ -1473,23 +1473,23 @@ class Contract(unittest.TestCase):
                     self.assertFalse(outgoing)
             return hit
         for rate in (30,120,540,720):
-            # Same speed, gun, target and ammunition. The side chord now
-            # ends before shell failure. The longitudinal pass still
-            # exercises release, fragment arrival and heating of the rim.
-            for azimuth,rupture in ((-90,False),(0,True)):
-                with self.subTest(rate=rate,azimuth=azimuth):
-                    solid,cold,hot=[impact("F-20",k,rate,azimuth) for k in (1,2,0)]
+            # Same speed, gun and ammunition. The fighter breaks the shell
+            # from the side and from ahead, the thin shell of a transport
+            # only when it is passed lengthwise.
+            for model,azimuth,rupture,stops in (("F-20",-90,True,False),("F-20",0,True,True),("B737-800",-90,False,False)):
+                with self.subTest(rate=rate,model=model,azimuth=azimuth):
+                    solid,cold,hot=[impact(model,k,rate,azimuth) for k in (1,2,0)]
                     self.assertEqual(solid["kineticJ"],cold["kineticJ"])
                     self.assertEqual(cold["kineticJ"],hot["kineticJ"])
                     self.assertNotIn("shellJ",solid)
                     self.assertNotIn("reserveJ",solid)
+                    self.assertEqual(solid["exitJ"]==0.,stops)
                     self.assertGreater(cold["shellJ"],0.)
                     self.assertEqual(hot["shellJ"],cold["shellJ"])
                     self.assertEqual(hot["contactWorkJ"],cold["contactWorkJ"])
                     self.assertEqual("reserveJ" in hot,rupture)
                     self.assertEqual("reserveJ" in cold,rupture)
                     if rupture:
-                        self.assertEqual(solid["exitJ"],0.)
                         self.assertEqual(hot["releaseOffset"],cold["releaseOffset"])
                         self.assertEqual(hot["releaseDelay"],cold["releaseDelay"])
                         self.assertEqual(hot["reserveJ"],cold["reserveJ"])
@@ -1581,7 +1581,7 @@ class Contract(unittest.TestCase):
         self.assertAlmostEqual(tilted["velocity"][1],-30)
         for k,bad in [("testAzimuth",270),("testElevation",-100),("testRange",1000),("testWeapon",8)]:
             with self.assertRaises(Rejected):self.sim.start(**{**cfg,k:bad})
-        for mode,contact,event,speed in [(5,False,"inert_exit",60),(5,False,"inert_contact",45),
+        for mode,contact,event,speed in [(5,False,"inert_contact",60),(5,False,"inert_exit",120),
                                          (4,False,"proximity",245),(4,True,"direct",245),(2,False,"direct",245)]:
             model=3 if mode==5 else 7
             start=self.sim.start(**dict(cfg,sandbox=mode,testWeapon=model,testContact=contact,

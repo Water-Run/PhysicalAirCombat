@@ -265,10 +265,9 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
         mission.fuel<0 || mission.fuel>1 || std::size_t(mission.weather)>=weather_kinds.size() || unsigned(mission.scenario)>unsigned(Scenario::acm))
         throw std::invalid_argument("Invalid scenario");
-    hz=std::clamp(mission.physics_hz,min_physics_hz,max_physics_hz);
+    set_physics_hz(mission.physics_hz);
+    hz=mission.physics_hz=physics_hz;
     step_dt=1.0/double(hz);
-    mission.physics_hz=hz;
-    set_physics_hz(hz);
     if(mission.weather>=Weather::thunder)
         charge_=climate_grid(mission.weather,mission.weather_seed.value_or(mission.seed),mission.runway).cells;
     const auto& runway=runways()[mission.runway];
