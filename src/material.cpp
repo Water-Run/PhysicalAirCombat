@@ -241,7 +241,26 @@ double Structure::flatten(int id,int cell,Vec& point)const{
 void Structure::press(int id,int cell,Vec normal,double offset){
     if(id>Tail)return;
     pressed_[id]=true;
-    flats_[id][cell]={{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
+    const Flat flat{{float(normal.x),float(normal.y),float(normal.z)},float(offset)};
+    flats_[id][cell]=flat;
+    // The surface is one plane. All stock of this slice of the barrel that it
+    // has passed is flat too, the layers behind the face among it.
+    constexpr int slice=MaterialGrid::across*MaterialGrid::across;
+    const auto& part=parts_[id];
+    const auto center=[&](int k){return MaterialGrid::point(part,k/slice+.5,k/4%4+.5,k%4+.5);};
+    const int first=cell-cell%slice;
+    const Vec half=(center(first+slice-1)-center(first))*(.5/(MaterialGrid::across-1));
+    for(int k=first;k<first+slice;++k){
+        if(k==cell)continue;
+        const Vec at=center(k);
+        // Half a cell along the barrel does not matter to the height.
+        const double reach=std::abs(normal.x*half.x)+std::abs(normal.y*half.y)+std::abs(normal.z*half.z);
+        if(offset-normal.dot(at)+reach<=0.)continue;
+        auto& other=flats_[id][k];
+        const Vec n{other.normal[0],other.normal[1],other.normal[2]};
+        if(n.dot(normal)>.5 && other.offset>=flat.offset)continue;
+        other=flat;
+    }
 }
 
 // Distribute dissipated energy locally. A cell reaching its local work

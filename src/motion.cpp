@@ -275,6 +275,8 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
         structure.reaction(id,local,body.basis.body(patch.impulse));
         return patch;
     }
+    // A face between two intact slices is no surface.
+    if(corner>=0 && !cell.outside(corner))return {};
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id,local,body.basis.body(floor.normal));

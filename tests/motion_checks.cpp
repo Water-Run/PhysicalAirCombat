@@ -442,6 +442,39 @@ void worn_face(){
         check(grid.strain[i]==before[i],"one contact was charged to multiple remote cells");
 }
 
+// Slices of a hull lie in series under the ground. One cell lost at the crown
+// must not change what the belly bears on, or how far it can fold.
+void stacked_slices(){
+    for(const char* name:{"B737-800","J-10A","F-15C","H-6N"})for(int id:{int(Nose),int(Keel),int(Tail)}){
+        struct Belly {double area=0.,depth=0.;};
+        Structure shell(airframe(name));
+        const auto belly=[&]{
+            Belly b;
+            for(const auto& cell:collision_skin(shell,{},0.))if(cell.bounds.part==id && cell.rotor<0)
+                for(int k:{0,1,4,5})if(cell.outside(k)){b.area+=cell.area;b.depth+=cell.area*cell.depth;}
+            b.depth/=b.area;
+            return b;
+        };
+        const auto pierce=[&](double height){
+            const auto at=MaterialGrid::point(shell.part(id),6.5,1.5,height);
+            const int cell=MaterialGrid::at(shell.part(id),at);
+            for(double work=100.;shell.volume(id).strain[cell]<1.f && work<1.e9;work*=1.3)shell.crush(id,at,{},.03,work);
+            check(shell.volume(id).strain[cell]>=1.f,"no hole in the hull");
+        };
+        const auto whole=belly();
+        pierce(3.5);
+        const auto crown=belly();
+        pierce(.5);
+        const auto keel=belly();
+        std::cout<<name<<" part "<<id<<" bears on "<<whole.area<<", "<<crown.area<<", "<<keel.area<<" m2, folds over "
+                 <<whole.depth<<", "<<crown.depth<<", "<<keel.depth<<" m\n";
+        check(std::abs(crown.area/whole.area-1.)<.002,"a hole in the crown changed the belly's bearing area");
+        check(std::abs(crown.depth/whole.depth-1.)<.05,"a hole in the crown changed the depth of the belly");
+        // The lowest cells of a tapered nose or tail lie outside the loft.
+        if(id==Keel)check(keel.depth<crown.depth,"a hole in the belly left its depth");
+    }
+}
+
 void slope_contact(){
     for(double grade:{-.3,-.08,0.,.08,.3})for(int hz:{120,360,480,720}){
         const Floor floor{17.,Vec{-grade,1.,0.}.normalized(),false};
@@ -537,6 +570,6 @@ void slide(){
 }
 }
 int main(){
-    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();rolling_contact();worn_face();slope_contact();slide();sliding_budget();}
+    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();rolling_contact();worn_face();stacked_slices();slope_contact();slide();sliding_budget();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

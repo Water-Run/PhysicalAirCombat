@@ -574,6 +574,9 @@ struct AircraftSlot {
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
     double contact_energy=0.;
+    // Extremes of the load factor within a step. Contacts run on a finer
+    // clock, and the state holds the last of its intervals alone.
+    double nz_high=1.,nz_low=1.;
     SurfaceWork surface_work{};
     std::array<double,part_count> contact_work{};
     std::array<BearingWork,part_count> bearing_work{};

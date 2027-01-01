@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <limits>
 #include <numbers>
 #include <aircombat/gear.hpp>
 
@@ -2101,6 +2102,8 @@ void World::airframe_step(bool interacting,FrameJobs<max_frame_workers>* jobs){
     for(auto& owned:slots){
         auto& a=*owned;
         if(a.end==End::shattered)continue;
+        a.nz_high=std::max(a.nz_high,a.flight.nz);
+        a.nz_low=std::min(a.nz_low,a.flight.nz);
         for(int i=0;i<3;++i){
             const auto& tank=a.systems.state().tanks[i];
             const double mass=tank.outflow_kg_s*fixed_dt;
@@ -2272,6 +2275,8 @@ void World::step(FrameJobs<max_frame_workers>* jobs){
     if (tick%std::max(1,hz/20)==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer && mission.test.kind==TestConditions::Kind::off)decide(*a);
     for(auto& actor:slots)if(actor->end!=End::shattered){
         actor->contact_energy=0.;
+        actor->nz_high=-std::numeric_limits<double>::infinity();
+        actor->nz_low=std::numeric_limits<double>::infinity();
         actor->surface_work.peak_j=0.;
         actor->entry_velocity=actor->velocity();
     }

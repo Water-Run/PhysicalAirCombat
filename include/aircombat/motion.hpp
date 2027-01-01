@@ -133,8 +133,9 @@ inline constexpr std::array<double,4> store_widths{.06,.55,1.,.58};
 struct SkinCell {
     Shape bounds;
     std::array<Vec,8> point{};
-    double area=0.,depth=0.;
+    double area=0.,depth=0.; // of the whole stack of intact slices
     int interval=-1,panel=-1;
+    bool outside(int corner)const{return !(buried>>corner&1);}
     // A terrain corner can overhang a hole in a curved solid. Track
     // the material supporting the sampled face independently of the
     // wing panel and of an interpolated aircraft-to-aircraft contact.
@@ -142,6 +143,7 @@ struct SkinCell {
     int chord_bit=0; // convex sheet only, bit mask of a chordwise edge
     int8_t rotor=-1,blade=-1,segment=-1;
     uint8_t layers=1; // consecutive thickness slices backed by intact metal
+    uint8_t buried=0; // corners on a face shared with the next intact slice
     int8_t store_band=-1; // Tapered load beneath the rail, from nose to tail.
     // Travel in metres by which the ground has flattened each corner, and the
     // material cell behind it. area and depth are those of the sound section.

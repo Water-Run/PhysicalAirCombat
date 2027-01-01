@@ -154,6 +154,9 @@ void SkinCell::fit(int id){
 }
 
 namespace {
+// Corners of a cell by side of its thickness, bit 1.
+constexpr uint8_t low_face=0b00110011,high_face=0b11001100;
+
 void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                   const Structure& structure,int id,Vec load={}){
     const auto& part=structure.part(id);
@@ -254,6 +257,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
             if(leaf && opening)continue;
             const auto first=cells.size();
             std::array<int,max_layers> layer_number{};
+            std::array<Corners,max_layers> sound{}; // before the ground flattened them
             for(int layer=0;layer<layers;++layer){
                 SkinCell cell;
                 Vec center{};
@@ -289,18 +293,29 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     cell.point[bit]=posed[key];
                 }
                 cell.fit(id);
-                if(barrel)cell.flatten(structure);
                 layer_number[cells.size()-first]=layer;
+                sound[cells.size()-first]=cell.point;
+                if(barrel)cell.flatten(structure);
                 cells.push_back(cell);
             }
             // Refinement of the damaged carrier adds internal faces.
             // A hole elsewhere must not quarter the bearing thickness
             // of an intact edge. Never bridge a missing layer.
-            if(layers>1 && shell.axis!=ShellProfile::Body){
+            // Slices on top of each other fold in series. The ground presses
+            // on the outer one and uses up the depth of them all.
+            if(layers>1){
                 for(size_t lo=first;lo<cells.size();){
                     size_t hi=lo+1;
                     while(hi<cells.size() && layer_number[hi-first]==layer_number[hi-first-1]+1)++hi;
-                    for(size_t k=lo;k<hi;++k)cells[k].layers=static_cast<uint8_t>(hi-lo);
+                    SkinCell stack;
+                    stack.point=sound[lo-first];
+                    for(int bit:{2,3,6,7})stack.point[bit]=sound[hi-1-first][bit];
+                    stack.fit(id);
+                    for(size_t k=lo;k<hi;++k){
+                        cells[k].layers=static_cast<uint8_t>(hi-lo);
+                        cells[k].area=stack.area;cells[k].depth=stack.depth;
+                        cells[k].buried=(k>lo?low_face:0)|(k+1<hi?high_face:0);
+                    }
                     lo=hi;
                 }
             }
@@ -312,7 +327,8 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
 // exterior above it has been stripped. Map uncovered stock into its
 // original barrel cross-section. Waiting until *all* exterior contacts
 // disappear would suddenly add the empty corners of a large box under
-// the runway. A represented cell never receives another bearing patch.
+// the runway. A represented cell never receives another bearing patch,
+// and the stock bears nothing while there is skin at its place.
 void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile& shell,
                     const Structure& structure){
     const auto& part=structure.part(Keel);
@@ -322,7 +338,7 @@ void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile
         const int index=cells[i].bearing_cell;
         if(index>=0)covered[index]=true;
     }
-    const auto point=[&](Vec q){
+    const auto rest=[&](Vec q){
         const double u=std::clamp((q.x-part.center.x)/part.half.x,-1.,1.);
         const double v=std::clamp((q.y-part.center.y)/part.half.y,-1.,1.);
         const double z=q.z-shell.origin.z;
@@ -333,12 +349,25 @@ void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile
         const auto& b=rows[i];
         const double t=saturate((z-a.station)/(b.station-a.station));
         const auto p=shell.point(a,u,v);
-        return structure.material_point(Keel,p+(shell.point(b,u,v)-p)*t);
+        return p+(shell.point(b,u,v)-p)*t;
     };
     constexpr int across=MaterialGrid::across;
     const int axis=MaterialGrid::axis(part.half);
+    std::array<bool,MaterialGrid::size> skin{},bare{};
     for(int k=0;k<MaterialGrid::size;++k){
-        if(covered[k] || grid.strain[k]>=1.f)continue;
+        const Vec middle=MaterialGrid::point(part,k/(across*across)+.5,k/across%across+.5,k%across+.5);
+        skin[k]=grid.strain[MaterialGrid::at(part,rest(middle))]<1.f;
+        bare[k]=!skin[k] && !covered[k] && grid.strain[k]<1.f;
+    }
+    // Cells on top of each other, by the order of oriented().
+    const int step=axis==1?across*across:axis==0?across:1,top=axis==1?MaterialGrid::length:across;
+    for(int k=0;k<MaterialGrid::size;++k){
+        if(!bare[k])continue;
+        const int level=k/step%top;
+        const auto filled=[&](int l){return l>=0 && l<top && (skin[k+(l-level)*step] || bare[k+(l-level)*step]);};
+        int lo=level,hi=level+1;
+        while(filled(lo-1))--lo;
+        while(filled(hi))++hi;
         auto& cell=cells.emplace_back();
         cell.bearing_cell=k;
         for(int bit=0;bit<8;++bit){
@@ -347,10 +376,13 @@ void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile
             const int l=k%across+((bit>>((axis+2)%3))&1);
             const auto sound=MaterialGrid::point(part,i,j,l);
             cell.stock[bit]=uint8_t(MaterialGrid::at(part,sound));
-            cell.point[bit]=point(sound);
+            cell.point[bit]=structure.material_point(Keel,rest(sound));
         }
         cell.fit(Keel);
         cell.flatten(structure);
+        cell.depth*=hi-lo;
+        cell.layers=static_cast<uint8_t>(hi-lo);
+        cell.buried=(filled(level-1)?low_face:0)|(filled(level+1)?high_face:0);
     }
 }
 } // namespace

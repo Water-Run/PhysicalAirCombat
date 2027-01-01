@@ -194,7 +194,7 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double 
     fracture.out.ground_contact=f.wow;
     fracture.out.disperse(hottest,work,structure.spec().area_m2);
     double volume=0.;
-    for(const auto& c:skin)volume+=16.*c.area*c.depth;
+    for(const auto& c:skin)volume+=16.*c.area*c.depth/c.layers;
     fracture.pitch=std::clamp(std::cbrt(volume/1040.)/(.76+std::min(2.7,fracture.severity)*.166),.18,2.46);
     std::array<double,part_count> mass{};
     for(int i=0;i<part_count;++i) {
