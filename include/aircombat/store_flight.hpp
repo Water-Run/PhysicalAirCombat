@@ -34,6 +34,12 @@ struct GunTravel {
 GunTravel gun_travel(const GunType&,Vec velocity,const Air&,double dt);
 void travel_round(Effector&,const Mission&,Terrain&,double time,double dt);
 
+struct SightAngles {double azimuth,elevation,offset;};
+// Contact and sight are expressed in the observer's body coordinates.
+SightAngles sight_angles(Vec local,double yaw,double pitch);
+inline constexpr double receiver_edge=.35;
+inline constexpr double receiver_scale2=1.-receiver_edge*receiver_edge;
+
 // Samples represent broad-band brightness in the simulated scene. No
 // seeker electronics, radar cross sections or measured lock ranges.
 StoreSignal observe_store(const World&,const Effector&,const AircraftSlot& carrier,

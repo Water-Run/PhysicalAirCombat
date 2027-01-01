@@ -415,7 +415,7 @@ std::string_view Avionics::tracking_reason() const {
     if(!c || c->friendly || c->shared || c->age>=.41)return "target";
     if(!in_view)return "view";
     if(radio_store(selected_weapon()) && (!radar || c->signal<=0.))return "echo";
-    if(infrared(selected_weapon()) && (!c->visual || heat_signal<=.02))return "contrast";
+    if(infrared(selected_weapon()) && ((!c->visual && !c->infrared) || heat_signal<=.02))return "contrast";
     return {};
 }
 
@@ -540,7 +540,7 @@ std::array<double,max_stations> Avionics::suspended()const{
 void Avionics::power_down(bool clear_visual){
     radar=locked=lock_request=trigger=armed=false;
     seeker=Seeker::safe;
-    selected=track=-1;
+    selected=track=supported=-1;
     quality=seek_time=heat_signal=0;
     if(clear_visual){contacts.clear();return;}
     for(auto& c:contacts){c.signal=0.;c.infrared=false;c.heat=0.;c.shared=false;}
@@ -565,7 +565,7 @@ const char* Effector::observation() const {
 namespace {
 // The radar/IRST/visual contact is the only cue on the aircraft. The
 // mounted receiver has no access to the observed aircraft's true pose.
-void rail_sensors(AircraftSlot& aircraft,bool bus,const Contact* contact,double az=0.,double el=0.){
+void rail_sensors(AircraftSlot& aircraft,bool bus,const Contact* contact){
     auto& v=aircraft.avionics;
     DetectorField field;
     field.ambient=aircraft.flight.static_air_c;
@@ -579,11 +579,21 @@ void rail_sensors(AircraftSlot& aircraft,bool bus,const Contact* contact,double 
         field.count=0;
         if(field.powered && index==v.rack && contact && contact->age<.41 && v.in_view &&
            !contact->shared && !contact->friendly){
-            const double x=std::sin((az-v.seeker_azimuth)*radians);
-            const double y=-std::sin((el-v.seeker_elevation)*radians);
-            if(layout.radio()){
-                if(v.radar)field.add(x,y,saturate(contact->signal));
-            }else if(contact->visual)field.add(x,y,v.heat_signal);
+            // Resolve the reported point from the actual mounting datum.
+            // Bearing and elevation cannot be subtracted independently
+            // under bank, near the nose or across a heading wrap.
+            const auto centre=station.location-Vec{0.,0.,Avionics::nose(station.store)};
+            const Vec head=aircraft.structure.material_point(Pylon0+index,centre);
+            const auto local=aircraft.frame().body(Vec::between(aircraft.geo(),contact->position))-head;
+            const bool canted=aircraft.spec.id=="F-15C" && index>=4 && index<8;
+            const Frame optical{v.seeker_azimuth,v.seeker_elevation,canted?-45.:0.};
+            const auto image=optical.body(local.normalized());
+            if(-image.z>receiver_edge){
+                const double x=image.x/std::sqrt(receiver_scale2),y=-image.y/std::sqrt(receiver_scale2);
+                if(layout.radio()){
+                    if(v.radar)field.add(x,y,saturate(contact->signal));
+                }else if(contact->visual || contact->infrared)field.add(x,y,v.heat_signal);
+            }
         }
         // Stop the rail clock at the same instant as mass transfer. The
         // free article will integrate the remaining fraction of this step.
@@ -612,15 +622,13 @@ void World::avionics(AircraftSlot& a) {
     double cue=0.;
     v.in_view=false;
     if(contact && !contact->friendly && !contact->shared) {
-        const auto d=relative(a.geo(),contact->position);
-        double bearing=signed_deg(d.bearing_deg()-a.flight.heading_deg);
-        const double elevation=std::atan2(d.up,d.horizontal())/radians-a.flight.pitch_deg;
-        const double angle=std::hypot(signed_deg(az-bearing),el-elevation);
+        const auto d=Vec::between(a.geo(),contact->position);
+        const auto [bearing,elevation,angle]=sight_angles(a.frame().body(d),az,el);
         const bool radar=v.radar && contact->signal>0;
-        const bool visual=contact->visual;
-        if(visual||radar){az=bearing;el=elevation;}
+        const bool optical=contact->visual || contact->infrared;
+        if(optical||radar){az=bearing;el=elevation;}
         const double sky=mission.hour>6 && mission.hour<19?.153:.062;
-        const double background=elevation<0 ? .17 : sky;
+        const double background=d.y<0. ? .17 : sky;
         // Dimensionless contrast curves for the game's thermal display.
         // These are relative play profiles, not measured detector data.
         const double contrast=saturate(contact->heat-background);
@@ -633,14 +641,14 @@ void World::avionics(AircraftSlot& a) {
         const bool fresh=contact->age<.41;
         v.in_view=angle<look;
         if(fresh && v.lock_request && v.in_view) {
-            if(infrared(w) && visual) cue=saturate(v.heat_signal*2.45)*(.7+.3*ray);
+            if(infrared(w) && optical) cue=saturate(v.heat_signal*2.45)*(.7+.3*ray);
             if(radio_store(w) && radar) cue=1.;
-            if(w==Weapon::gun && (visual||radar))cue=.92;
+            if(w==Weapon::gun && (contact->visual||radar))cue=.92;
         }
     } else v.heat_signal=towards(v.heat_signal,0.,1.7);
     v.seeker_azimuth=towards(v.seeker_azimuth,std::clamp(az,-78.,78.),116.);
     v.seeker_elevation=towards(v.seeker_elevation,std::clamp(el,-55.,55.),101.);
-    rail_sensors(a,bus,contact,az,el);
+    rail_sensors(a,bus,contact);
     // The carrier may still hold its own track while the selected optical
     // receiver is dark. Brief interruptions decay in the sensor element.
     if(v.armed && infrared(w) && v.rack>=0){
@@ -650,6 +658,13 @@ void World::avionics(AircraftSlot& a) {
     v.quality=towards(v.quality,cue,cue>v.quality?.82:1.39);
     const bool previous=v.locked;
     v.locked=v.lock_request && v.quality>(v.locked?.295:.621);
+    // The carrier and the store have separate instruments. Switching
+    // stores discards that seeker's quality, but an established local
+    // radar observation persists only while its actual source persists.
+    const bool illuminating=v.lock_request && v.radar && contact && !contact->friendly && !contact->shared &&
+        contact->age<.41 && contact->signal>0. && a.scanner_drive(false)>0.;
+    if(!illuminating || v.supported!=v.track)v.supported=-1;
+    if(illuminating && v.locked && radio_store(w))v.supported=v.track;
     if(v.locked!=previous)record(v.locked?"track":"lost",a,v.selected,-1,v.quality,w);
     if(!v.armed)v.seeker=Seeker::safe;
     else if(w==Weapon::none || w==Weapon::gun)v.seeker=Seeker::standby;
@@ -785,7 +800,7 @@ void World::fly_object(Effector& shot,double flight_dt,bool preview){
         advance_motor(shot,air,flight_dt);
         if(seek)sample_receiver(*this,shot,source,air.temperature_c,flight_dt);
     }
-    if(seek && !shot.test_body && shot.age>.19){
+    if(seek && !shot.test_body && shot.tracking_sample){
         const bool was_diverted=shot.distracted;
         shot.distracted=false;
         if(shot.target>=0){

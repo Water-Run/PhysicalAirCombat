@@ -339,6 +339,7 @@ struct Avionics {
     bool radar=false, lock_request=false, locked=false, armed=false, trigger=false, cannon=false;
     int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
     int initial_rack=-1;
+    int supported=-1; // First-hand carrier illumination survives a selector change.
     Weapon initial_store=Weapon::none;
     bool in_view=false;
     double scan=0,irst_angle=0,quality=0,seek_time=0,heat_signal=0,release_wait=0,gun_heat=0;
@@ -643,11 +644,14 @@ struct Debris {
 // Provenance of a sample, not a flight mode. An interrupted sample has
 // no coordinates or strength. Older tapes simply lack these fields.
 enum class SignalSource { none, external, echo, heat, imager, link, decoy };
+enum class SignalGap { none, power, cue, illumination, view, terrain, contrast, aperture };
 struct StoreSignal {
     SignalSource source=SignalSource::none;
     Vec offset{},velocity{};
     double strength=0.;
+    SignalGap gap=SignalGap::none;
     const char* name() const;
+    const char* cause() const;
 };
 struct StoreMotor {
     // Burn progress only advances while the motor consumes inventory.

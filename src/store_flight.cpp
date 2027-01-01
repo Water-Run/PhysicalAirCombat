@@ -206,6 +206,27 @@ void travel_round(Effector& o,const Mission& m,Terrain& terrain,double time,doub
     o.path_m+=step.delta.length();
 }
 
+SightAngles sight_angles(Vec local,double yaw,double pitch){
+    if(local.squared()<1.e-12)return {0.,0.,180.};
+    const auto d=local.normalized();
+    const auto sight=-Frame{yaw,pitch,0.}.back;
+    const double angle=std::atan2(d.cross(sight).length(),std::clamp(d.dot(sight),-1.,1.));
+    return {std::atan2(d.x,-d.z)/radians,std::atan2(d.y,std::hypot(d.x,d.z))/radians,angle/radians};
+}
+
+const char* StoreSignal::cause() const {
+    switch(gap){
+    case SignalGap::power:return "power";
+    case SignalGap::cue:return "reference";
+    case SignalGap::illumination:return "illumination";
+    case SignalGap::view:return "view";
+    case SignalGap::terrain:return "terrain";
+    case SignalGap::contrast:return "contrast";
+    case SignalGap::aperture:return "aperture";
+    default:return "";
+    }
+}
+
 const char* StoreSignal::name() const {
     switch(source){
     case SignalSource::external:return "illumination";
@@ -229,9 +250,10 @@ struct View {
     StoreSignal report{};
     Vec forward{},right{},down{};
     double brightness=0.;
-    static constexpr double edge=.35;
-    static constexpr double scale2=1.-edge*edge;
+    static constexpr double edge=receiver_edge;
+    static constexpr double scale2=receiver_scale2;
     explicit View(const Effector& article){
+        report.gap=SignalGap::cue;
         forward=article.forward();
         const Vec vertical=article.up.squared()>.5?article.up:
             std::abs(forward.y)<.95?Vec{0.,1.,0.}:Vec{1.,0.,0.};
@@ -256,7 +278,10 @@ struct View {
     StoreSignal measured(const DetectorReading& read,double response,const ReceivedLight& received)const{
         // After the pupil closes, the electrical output may still decay.
         // A residual voltage alone is not a fresh spatial observation.
-        if(!(brightness>.045) || !(read.response>0.) || !(response>0.))return report;
+        if(!(brightness>.045))return report;
+        auto dark=report;
+        if(dark.source==SignalSource::none)dark.gap=SignalGap::aperture;
+        if(!(read.response>0.) || !(response>0.))return dark;
         double lit=0.,total=0.,distance=0.,peak=0.;
         Vec motion{};
         SignalSource source=SignalSource::none;
@@ -270,7 +295,7 @@ struct View {
             motion+=emitter.velocity*strength;
             if(strength>peak){peak=strength;source=emitter.source;}
         }
-        if(!(lit>.045) || !(total>0.))return report;
+        if(!(lit>.045) || !(total>0.))return dark;
         const Vec transverse=(right*read.x+down*read.y)*std::sqrt(scale2);
         const Vec ray=forward*std::sqrt(std::max(0.,1.-transverse.squared()))+transverse;
         return {source,ray*(distance/total),motion/total,response};
@@ -297,9 +322,15 @@ View view_from(const World& world,const Effector& body,const AircraftSlot& carri
     const auto* track=v.target();
     const bool radio=radio_store(body.type);
     const bool assisted=radio && carrier.alive() && carrier.scanner_drive(false)>0. &&
-        v.locked && v.track==subject.id && track && track->id==subject.id && !track->shared &&
+        ((v.locked && radio_store(v.selected_weapon())) || (v.lock_request && v.supported==subject.id)) &&
+        v.track==subject.id &&
+        track && track->id==subject.id && !track->shared &&
         !track->friendly && track->signal>0. && track->age<.41;
-    if(kind==Receiver::reflected && !assisted)return scene;
+    if(kind==Receiver::reflected && !assisted){
+        scene.report.gap=SignalGap::illumination;
+        return scene;
+    }
+    scene.report.gap=SignalGap::view;
     const Vec delta=Vec::between(body.pos,subject.geo());
     const auto basis=subject.frame();
     const auto look=basis.body(-delta.normalized());
@@ -325,9 +356,11 @@ View view_from(const World& world,const Effector& body,const AircraftSlot& carri
             const auto offset=delta+basis.world(center);
             const double visible=scene.visibility(offset);
             const auto point=offset.added_to(body.pos);
+            if(visible>0.)scene.report.gap=SignalGap::terrain;
             if(visible>0. && !world.terrain_masked(body.pos,point) &&
                (kind==Receiver::active || !world.terrain_masked(carrier.geo(),point))){
                 const auto path=transmission(world.mission,body.pos,point,world.time());
+                scene.report.gap=SignalGap::contrast;
                 const auto incident=kind==Receiver::active ? path.radio :
                     transmission(world.mission,carrier.geo(),point,world.time()).radio;
                 const double intensity=visible*(sum/(sum+6.))*incident*path.radio/(1.+offset.squared()/36.e6);
@@ -346,13 +379,19 @@ View view_from(const World& world,const Effector& body,const AircraftSlot& carri
         const auto channel=kind==Receiver::imaging?SignalSource::imager:SignalSource::heat;
         const double sky=world.mission.hour>6 && world.mission.hour<19?.153:.062;
         const double facing=.35+.65*std::max(0.,look.z);
+        bool lit=false;
         auto emit=[&](Vec local,double strength){
             if(!(strength>0.))return;
+            lit=true;
             const auto offset=delta+basis.world(local);
             const double visible=scene.visibility(offset);
             if(!(visible>0.))return;
             const auto point=offset.added_to(body.pos);
-            if(world.terrain_masked(body.pos,point))return;
+            if(world.terrain_masked(body.pos,point)){
+                if(scene.report.gap==SignalGap::view)scene.report.gap=SignalGap::terrain;
+                return;
+            }
+            scene.report.gap=SignalGap::contrast;
             const auto path=transmission(world.mission,body.pos,point,world.time());
             const double contrast=saturate(strength*path.infrared-(offset.y<0.?.17:sky));
             scene.add(channel,offset,motion.point_velocity(local),visible*contrast/(1.+offset.squared()/36.e6));
@@ -370,6 +409,7 @@ View view_from(const World& world,const Effector& body,const AircraftSlot& carri
             if(!part.active || part.detached || part.fire<=0. || gear_part_id(i))continue;
             emit(part.breached?part.breach:subject.structure.material_point(i,part.center),part.fire);
         }
+        if(!lit)scene.report.gap=SignalGap::contrast;
     }
     // Emissions in the same band share the optical field. A brighter
     // transient can shift the displayed centre without replacing a target
@@ -402,13 +442,16 @@ void sample_receiver(const World& world,Effector& article,const AircraftSlot& ca
     if(layout.pattern==ReceiverLayout::none || article.test_body)return;
     const bool on=!article.offline() && article.charge>0. && unit.energy>0.;
     if(!on){
-        article.target=-1;article.charge=0.;article.sample={};
+        article.target=-1;article.charge=0.;article.sample={};article.sample.gap=SignalGap::power;
     }
     if(unit.pending_s+dt+1.e-11<DetectorState::step_s){
         unit.pending_s+=dt;
         return;
     }
-    const bool acquiring=article.age>.19 && article.target>=0 && on;
+    // A powered rail may hand over between exposures. Accept the first
+    // free sample on the sensor clock. The safety interlock has its own
+    // state and cannot blind the receiver while the two bodies separate.
+    const bool acquiring=article.target>=0 && on;
     auto scene=acquiring?view_from(world,article,carrier,*world.slots.at(article.target)):View(article);
     scene.field.powered=on;
     scene.field.ambient=ambient_c;
@@ -417,7 +460,12 @@ void sample_receiver(const World& world,Effector& article,const AircraftSlot& ca
     article.charge=on?saturate(unit.energy/DetectorState::capacity_j):0.;
     if(article.charge<=0.)article.target=-1;
     article.tracking_sample=acquiring;
-    article.sample=acquiring && article.target>=0?scene.measured(unit.reading,unit.output,received):StoreSignal{};
+    if(acquiring && article.target>=0)article.sample=scene.measured(unit.reading,unit.output,received);
+    else{
+        const auto gap=article.sample.gap;
+        article.sample={};
+        article.sample.gap=article.charge<=0.?SignalGap::power:gap==SignalGap::none?SignalGap::cue:gap;
+    }
 }
 
 // One mechanical work allowance for the entire family of virtual test

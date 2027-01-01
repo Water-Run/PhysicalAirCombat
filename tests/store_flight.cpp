@@ -298,6 +298,72 @@ void observations(const std::string& root){
     std::cout<<"Single-engine offsets "<<l.x<<" / "<<r.x<<" m, source and lost-signal controls passed\n";
 }
 
+void sight_frames(){
+    for(double bank:{-170.,-90.,0.,75.,145.})for(double pitch:{-60.,0.,55.})for(double yaw:{-179.,3.,179.}){
+        const Frame body{yaw,pitch,bank};
+        const auto ray=-Frame{-27.,18.,0.}.back;
+        const auto external=body.world(ray*135.);
+        const auto read=sight_angles(body.body(external),-27.,18.);
+        near(read.azimuth,-27.,1.e-10,"bank changed bearing in the mounted frame");
+        near(read.elevation,18.,1.e-10,"bank changed elevation in the mounted frame");
+        near(read.offset,0.,1.e-10,"same ray missed the aperture");
+    }
+    near(sight_angles(-Frame{-179.,0.,0.}.back,179.,0.).offset,2.,1.e-10,"heading wrap");
+    near(sight_angles({},0.,0.).offset,180.,0.,"zero line acquired");
+    Avionics v;
+    auto& mount=v.mounts[0];
+    mount.state=Rack::loaded;mount.store=Weapon::aim9m;
+    v.in_view=true;v.selected=0;v.lock_request=true;v.heat_signal=.4;
+    v.contacts={{0,{},{},false,false,false,0.,.6,0.,true}};
+    check(v.tracking_reason().empty(),"first-hand thermal cue discarded without visual identification");
+    v.contacts[0].shared=true;
+    check(v.tracking_reason()=="target","shared thermal report became first-hand");
+}
+
+void receiver_continuity(const std::string& root){
+    Terrain terrain(root+"/data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="F-15C";m.opponent="MiG-29A";m.scenario=Scenario::duel;m.weather=Weather::clear;m.physics_hz=120;
+    World world(root+"/data/fdm",terrain,m);
+    auto& carrier=world.at(0);
+    auto& subject=world.at(1);
+    auto& v=carrier.avionics;
+    world.command(0,"arm");world.command(0,"mode",2);world.command(0,"lock");
+    world.advance(160);
+    check(v.lock_request && v.locked && carrier.scanner_drive(false)>0.,"initial radar track");
+    const auto basis=subject.frame();
+    auto receiver=round_for(Weapon::aim7);
+    receiver.pos=(basis.back*55.).added_to(subject.geo());
+    receiver.vel=-basis.back*180.;receiver.up=basis.up;
+    auto seen=[&]{return observe_store(world,receiver,carrier,subject).source;};
+    check(seen()==SignalSource::external,"near return not visible");
+    auto fresh=receiver;
+    sample_receiver(world,fresh,carrier,15.,DetectorState::step_s*.5);
+    check(!fresh.tracking_sample && fresh.sample.source==SignalSource::none,"fabricated an early sample");
+    sample_receiver(world,fresh,carrier,15.,DetectorState::step_s*.5);
+    check(fresh.tracking_sample && fresh.sample.source==SignalSource::external,
+          "fresh return was suppressed after release");
+    world.command(0,"next_type");
+    check(!v.locked && v.lock_request && seen()==SignalSource::external,"station switch interrupted the carrier");
+    world.step();
+    check(seen()==SignalSource::external,"contact expired on the selector clock");
+    world.command(0,"lock",0.);
+    check(seen()==SignalSource::none,"explicit unlock kept the transmitter alive");
+    check(observe_store(world,receiver,carrier,subject).gap==SignalGap::illumination,"missing illumination reason");
+    world.step();
+    check(seen()==SignalSource::none,"station restored a cancelled lock");
+    auto optical=round_for(Weapon::aim9m);
+    optical.pos=receiver.pos;optical.vel=receiver.vel;
+    for(auto& engine:subject.flight.engines){engine.egt_c=760.;engine.afterburner=true;}
+    sample_receiver(world,optical,carrier,15.,DetectorState::step_s);
+    check(optical.sample.source==SignalSource::heat,"powered near optical exposure");
+    optical.vel=-optical.vel;
+    sample_receiver(world,optical,carrier,15.,DetectorState::step_s);
+    check(optical.sample.source==SignalSource::none && optical.sample.gap==SignalGap::view && optical.sample.offset.squared()==0. &&
+          optical.detector.output>0.,"residual voltage steered a blind receiver");
+    std::cout<<"Near exposure, carrier continuity, explicit cancellation and residual charge passed\n";
+}
+
 void ballistics(){
     const Vec initial{390.,-6.,9.};
     const auto& gun=gun_type(5);
@@ -821,6 +887,8 @@ int main(int argc,char** argv)try{
     motors();
     detector_benches();
     observations(argc>1?argv[1]:".");
+    sight_frames();
+    receiver_continuity(argc>1?argv[1]:".");
     ballistics();
     firing(argc>1?argv[1]:".");
     separation(argc>1?argv[1]:".");
