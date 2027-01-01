@@ -30,7 +30,14 @@ export const storeCount=ids.length;
 
 type XY=[number,number];
 
-export function component(id:number) {
+// Optional offline record of the same lofts and double-bevelled faces.
+// The shipped scene and its draw batches do not carry the sampling log.
+export interface SurfaceLog {
+  sections:XY[][];
+  fins:{points:XY[];clock:number;t:number}[];
+}
+
+export function component(id:number,log?:SurfaceLog) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
@@ -43,8 +50,14 @@ export function component(id:number) {
   const r=radii[id];
   if(!r)throw Error("Unknown store "+id);
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
-  const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
-  const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
+  const tube=(m:T.Material,a:number,b:number,w=r)=>{
+    log?.sections.push([[a,w],[b,w]]);
+    return rod(p,m,[0,0,a],[0,0,b],w,w,32);
+  };
+  const shell=(m:T.Material,points:XY[],solid=true)=>{
+    if(solid)log?.sections.push(points);
+    return loft(p,m,points.map(a=>radius(...a)),40);
+  };
   function strip(z:number,width=.008,m=pewter,w=r){
     // A service band is an open sleeve. Two adjacent solid cylinders
     // otherwise put opposite, coincident end caps across the whole body.
@@ -64,6 +77,7 @@ export function component(id:number) {
   // A closed, double-bevelled plate with a tapered leading edge. All fins
   // share the shell's draw batches, including fillets and hinge covers.
   function cruciform(points:XY[],m:T.Material,clock=.25,t=.006) {
+    log?.fins.push({points,clock,t});
     const geometry=new T.BufferGeometry(),vertices:number[]=[];
     for(let i=0;i<4;i++) {
       const a=(clock+i*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
@@ -100,7 +114,12 @@ export function component(id:number) {
     // on the glass rather than on the entire nose cap.
     const shield=new T.MeshStandardMaterial({color:"#2d4849",roughness:.128,metalness:.344,
       transparent:true,opacity:.62,depthWrite:false});
-    bulb(p,shield,[0,0,z-.004],[w*1.013,w*1.013,w*.953],24);
+    const axis=w*.953;
+    if(log)log.sections.push(Array.from({length:7},(_,i):XY=>{
+      const a=i*Math.PI/12;
+      return [z-.004-axis*Math.cos(a),w*1.013*Math.sin(a)];
+    }));
+    bulb(p,shield,[0,0,z-.004],[w*1.013,w*1.013,axis],24);
     strip(z+.008,.004,graphite,w*1.034);
     const v=bulb(p,lens,[0,0,z],[w,w,w*.91],24);
     v.material=lens;
@@ -139,7 +158,8 @@ export function component(id:number) {
       c.restore();
     }
     const material=painted(c,.503,.097);
-    shell(material,[[z,r+.00075],[z+length,r+.00075]]);
+    // Printed bands have no load-bearing thickness.
+    shell(material,[[z,r+.00075],[z+length,r+.00075]],false);
   }
   if(id===36){
     // Inert display shape on XR728. Scale and colour are photographic
@@ -355,6 +375,7 @@ export function component(id:number) {
       // readable from both a parked rear view and the flight camera.
       const rim=group(p,"exit collar");
       const soot=color("#27252a",.74,.34);
+      log?.sections.push([[tail-.063,r+.0006],[tail-.031,r],[tail-.006,r*.91],[tail,r*.765]]);
       loft(rim,steel,[[tail-.063,r+.0006,-r-.0006,r+.0006],[tail-.031,r,-r,r],
         [tail-.006,r*.91,-r*.91,r*.91],[tail,r*.765,-r*.765,r*.765]],48);
       loft(rim,soot,[[tail,r*.765,-r*.765,r*.765],[tail-.01,r*.703,-r*.703,r*.703],
