@@ -936,16 +936,27 @@ void local_effects(Scene& scene){
     const auto bog=hit("sheet-marsh",Soil::marsh);
     require(pavement.metrics.mode_hz==bog.metrics.mode_hz && pavement.slope>bog.slope*1.05,
             "ground compliance did not filter the metal excitation");
+    double prior=0.;
     for(double release:{0.,2.e6,66.88e6}){
+        // Follow the decay for the whole audible event. A short, fixed
+        // capture truncated large releases near their maximum rumble.
+        const int seconds=int(std::ceil(1.+10.*expansion({},release).tail_s));
         const auto burst=render(scene,"expansion-"+std::to_string(int(release)),[&](int i,Json& packet,Observer&){
             if(i!=16 && i!=17)return;
             auto e=event("proximity");
             e["sourceJ"]=release;
             e["workJ"]=0.;
             packet["events"]=Json::array({e});
-        });
+        },seconds*60);
         require(burst.metrics.pressure_pulses==(release>0.?1u:0u) && (burst.peak>0.)==(release>0.),
                 "release without deposited work lost or repeated its pressure wave");
+        if(release>0.){
+            const auto length=duration90(burst);
+            require(length>prior && std::all_of(burst.samples.end()-block,burst.samples.end(),[](Stereo x){
+                return std::max(std::abs(x.left),std::abs(x.right))<.001f;
+            }),"large release lost its weight or ended before the tail decayed");
+            prior=length;
+        }
     }
 }
 

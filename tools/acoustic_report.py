@@ -158,13 +158,13 @@ def draw_report(folder):
         curve(np.linspace(126, 808, 751), 884 - 2.75 * (decibels[:751] + 15), [BLUE, ORANGE][n], 2)
     for n in range(5):
         text(111, 884 + 55*n, str(-15 - 20*n), 18, MUTED, "rm")
-        text(970, 884 + 55*n, f"{.4-.2*n:.1f}", 18, MUTED, "rm")
+        text(970, 884 + 55*n, f"{1.-.5*n:.1f}", 18, MUTED, "rm")
     for n in range(4):
         text(126 + 682 * n / 3, 1121, str(n*500), 18, MUTED, "mt")
         text(988 + 682 * n / 3, 1121, str(540 + n*50), 18, MUTED, "mt")
     for suffix, color in [("open", ORANGE), ("breached", TEAL), ("closed", BLUE)]:
         signal = samples(folder / f"flash-{suffix}.wav")[25920:33120, 0]
-        curve(np.linspace(988, 1670, len(signal)), 994 - 275 * np.clip(signal, -.4, .4), color, 2)
+        curve(np.linspace(988, 1670, len(signal)), 994 - 110 * signal, color, 2)
     text(126, 1176, "频率（Hz）    /    数字相对幅度（dB）", 20, MUTED)
     text(988, 1176, "时间（ms）    /    左声道振幅", 20, MUTED)
     canvas.save(folder / "acoustics.png")
