@@ -88,8 +88,8 @@ An-22,equipment,generator1,"[""generator1"",7,[-7.48,1.997,-3.053],[0.162,0.141,
 An-22,equipment,generator2,"[""generator2"",8,[7.48,1.997,-3.053],[0.162,0.141,0.252]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 An-22,equipment,generator3,"[""generator3"",16,[-13.975,1.964,-2.36],[0.162,0.141,0.252]]",m,fitted,发动机 3 的附件机匣与转子外缘,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 An-22,equipment,generator4,"[""generator4"",17,[13.975,1.964,-2.36],[0.162,0.141,0.252]]",m,fitted,发动机 4 的附件机匣与转子外缘,data/installations.json#7,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-An-22,equipment,tank1,"[""tank1"",3,[-1.8967,2.743,-0.1674],[0.098,0.4382,0.7755]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#8,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
-An-22,equipment,tank2,"[""tank2"",4,[1.8967,2.743,-0.1674],[0.098,0.4382,0.7755]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
+An-22,equipment,tank1,"[""tank1"",3,[-1.8967,2.743,-0.1674],[0.098,0.4391,0.7755]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#8,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
+An-22,equipment,tank2,"[""tank2"",4,[1.8967,2.743,-0.1674],[0.098,0.4391,0.7755]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 An-22,equipment,tank3,"[""tank3"",0,[0.3216,2.5768,0.5009],[0.155,0.2185,0.155]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#10,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 B-52H,equipment,power,"[""power"",1,[0.996,-0.186,-14.137],[0.285,0.174,0.426]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 B-52H,equipment,battery,"[""battery"",1,[-1.066,-0.166,-13.51],[0.191,0.137,0.243]]",m,fitted,B-52H 电气系统，前后应急母线各配一组镍镉电池,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
@@ -270,6 +270,12 @@ An-22,equipment,transfer11,"[""transfer11"",0,[-0.7375,2.4068,1.9957],[0.0392,0.
 An-22,equipment,transfer12,"[""transfer12"",0,[0.7375,2.4068,1.9957],[0.0392,0.03802,0.0392]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#21,滤网、阀体及转输装置。导管延伸至舱顶以下
 An-22,equipment,transfer13,"[""transfer13"",0,[-0.7491,2.4558,2.6783],[0.0385,0.03734,0.0385]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#22,滤网、阀体及转输装置。导管延伸至舱顶以下
 An-22,equipment,transfer14,"[""transfer14"",0,[0.7491,2.4558,2.6783],[0.0385,0.03734,0.0385]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#23,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer15,"[""transfer15"",0,[-3.8762,-2.4658,6.4509],[0.0447,0.04336,0.0447]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#24,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer16,"[""transfer16"",0,[3.8762,-2.4658,6.4509],[0.0447,0.04336,0.0447]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#25,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer17,"[""transfer17"",0,[-3.7743,-2.4638,7.1071],[0.0459,0.04452,0.0459]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#26,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer18,"[""transfer18"",0,[3.7743,-2.4638,7.1071],[0.0459,0.04452,0.0459]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#27,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer19,"[""transfer19"",0,[-3.8898,-2.4573,8.0954],[0.045,0.04365,0.045]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#28,滤网、阀体及转输装置。导管延伸至舱顶以下
+An-22,equipment,transfer20,"[""transfer20"",0,[3.8898,-2.4573,8.0954],[0.045,0.04365,0.045]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#29,滤网、阀体及转输装置。导管延伸至舱顶以下
 B-52H,equipment,transfer1,"[""transfer1"",0,[-0.0191,0.3734,-5.0015],[0.075,0.07275,0.075]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#12,滤网、阀体及转输装置。导管延伸至舱顶以下
 B-52H,equipment,transfer2,"[""transfer2"",0,[-0.03,0.3043,-4.4175],[0.0538,0.05219,0.0538]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#13,滤网、阀体及转输装置。导管延伸至舱顶以下
 B-52H,equipment,transfer4,"[""transfer4"",0,[-0.1388,0.3186,4.4013],[0.075,0.07275,0.075]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#14,滤网、阀体及转输装置。导管延伸至舱顶以下

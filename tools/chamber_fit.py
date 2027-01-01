@@ -211,7 +211,7 @@ def symmetric_shell(v, f):
 
 def chamber_grid(craft, plan):
     spec = craft.spec
-    width = spec["plan"]["ribs"][0][0]
+    width = plan.get("width", spec["plan"]["ribs"][0][0])
     step = craft.step
     nx = int(math.ceil(width/step))
     low = np.array([-nx*step, plan["height"][0], plan["window"][0]])-step*2
@@ -219,7 +219,14 @@ def chamber_grid(craft, plan):
     return tb.Grid(low, high, step)
 
 
-def save_space(root, key, spec, fits, plan, work):
+def annexed(plan):
+    """Plan of the bags outside the body, such as those in a wheel fairing.
+    They have their own frames and contour and a published or derived volume."""
+    shared = {k: plan[k] for k in ("step", "pitch", "style") if k in plan}
+    return dict(shared, paired=True, **plan["annex"])
+
+
+def save_space(root, key, spec, fits, plan, work, name=None):
     """Sample the real structure once. Grid caches are local build products."""
     folder = root/"local/bake"
     if not tb.clean_pose(folder, key):
@@ -236,11 +243,11 @@ def save_space(root, key, spec, fits, plan, work):
     craft.spec = dict(craft.spec, role="survey")
     masks = craft.survey(grid, margin)
     x, y, z = np.ix_(*grid.axes)
-    masks["outside"] |= abs(x) > craft.plan["ribs"][0][0]-.009
+    masks["outside"] |= abs(x) > plan.get("width", craft.plan["ribs"][0][0])-.009
     if spec["role"] == "liner":
         masks["cabin"] |= y >= plan["height"][1]
     work.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(work/(key+".npz"), low=grid.low, step=step, **masks)
+    np.savez_compressed(work/((name or key)+".npz"), low=grid.low, step=step, **masks)
     available = ~np.logical_or.reduce(list(masks.values()))
     print(f"{key}: {available.sum()*step**3*1000:.1f} L before frame allowances", flush=True)
 
@@ -277,6 +284,8 @@ def limit_shape(grid, plan, shape):
         w, bottom, top = [np.interp(z, rows[:, 0], rows[:, j]) for j in range(1, 4)]
         h = .5*(top-bottom)
         return (1.-np.hypot(x/w, (y-.5*(bottom+top))/h))*np.minimum(w, h)
+    if "pods" in plan:
+        return contours(z, x, y, plan["pods"])
     if "profile" in plan:
         rows = direct(plan["profile"])
         w, bottom, top = [np.interp(z, rows[:, 0], rows[:, j]) for j in range(1, 4)]
@@ -685,10 +694,16 @@ def propose(key, spec, plan, entry, grid, masks, shape, folder, dry=False):
     roots = 2.*sum(ft.bay_volume(spec["plan"]["ribs"], bay) for bay in entry.get("root", []))
     trim = plan.get("quantity", {}).get("trim", 0.)
     need = share*required-roots/ft.EXPANSION-trim*.001
+    if "annex" in plan:
+        need -= plan["annex"]["litres"]*.001/ft.EXPANSION
     if dry:
         survey(key, groups, need)
         return
     chambers, gap = fit_groups(groups, need)
+    if "annex" in plan:
+        own = {n+s for n in plan["annex"]["names"] for s in ("-L", "-R")}
+        kept = json.loads((ROOT/"data/tank-forms"/(key+".json")).read_text("utf8"))["chambers"]
+        chambers += [c for c in kept if c["name"] in own]
     pickup, feed = collector(chambers, plan)
     if trim:
         # The trim and central box volumes have the same ullage ratio.
@@ -700,6 +715,24 @@ def propose(key, spec, plan, entry, grid, masks, shape, folder, dry=False):
           f'clearance {gap:.4f} m, feed {feed}, {len(chambers)} chambers', flush=True)
     signature = fs.write(folder/"tank-forms"/(key+".json"), key, chambers)
     record = dict(form=signature, pickup=pickup, feed=feed, ports=ports(chambers,feed))
+    (folder/(key+".json")).write_text(json.dumps(record)+"\n", "utf8")
+
+
+def propose_annex(key, entry, sub, grid, masks, shape, folder, dry=False):
+    """Fit only the bags outside the body and keep every other chamber."""
+    groups = compartments(grid, masks, shape, sub)
+    need = sub["litres"]*.001/ft.EXPANSION
+    if dry:
+        survey(key, groups, need)
+        return
+    raw = json.loads((ROOT/"data/tank-forms"/(key+".json")).read_text("utf8"))["chambers"]
+    own = {n+s for n in sub["names"] for s in ("-L", "-R")}
+    added, gap = fit_groups(groups, need)
+    volume = total_volume(added)
+    print(f"{key}: fairing bags {volume*1000:.1f} L, wanted {sub['litres']:.1f}, clearance {gap:.4f} m", flush=True)
+    chambers = [c for c in raw if c["name"] not in own]+added
+    signature = fs.write(folder/"tank-forms"/(key+".json"), key, chambers)
+    record = dict(form=signature, pickup=entry["pickup"], feed=entry["feed"], ports=ports(chambers, entry["feed"]))
     (folder/(key+".json")).write_text(json.dumps(record)+"\n", "utf8")
 
 
@@ -785,6 +818,7 @@ def main():
     p.add_argument("keys", nargs="+")
     p.add_argument("--work", type=Path, default=ROOT/"build/cavity")
     p.add_argument("--out", type=Path, default=ROOT/"build/fitted")
+    p.add_argument("--annex", action="store_true", help="the bags outside the body only")
     args = p.parse_args()
     if args.action=="ports":
         fit_ports(args.keys)
@@ -797,14 +831,19 @@ def main():
         return
     for k in args.keys:
         spec, plan, entry = specs[k], plans[k], tanks[k]
+        sub = annexed(plan) if args.annex else plan
+        name = k+".annex" if args.annex else k
         if args.action == "space":
-            save_space(ROOT, k, spec, installed.get(k, []), plan, args.work)
+            save_space(ROOT, k, spec, installed.get(k, []), sub, args.work, name)
             continue
         if args.action == "inspect":
             inspect_shells(ROOT,k,spec,installed.get(k,[]),entry,args.out)
             continue
-        grid, masks = read_space(args.work/(k+".npz"))
+        grid, masks = read_space(args.work/(name+".npz"))
         shape = json.loads((ROOT/f"data/shells/{k}.json").read_text("utf8"))
+        if args.annex:
+            propose_annex(k, entry, sub, grid, masks, shape, args.out, args.action == "survey")
+            continue
         propose(k, spec, plan, entry, grid, masks, shape, args.out, args.action == "survey")
 
 
