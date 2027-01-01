@@ -229,7 +229,7 @@
    "sha256": "e3f5cd40502d1e7ad729967a6f20f78d4e7abe924e02f74dc5eccb0692b03603"
   },
   "landmarks.lmk": {
-   "bytes": 89174384,
+   "bytes": 89066473,
    "files": [
     {
      "bytes": 2227584,
@@ -272,9 +272,9 @@
      "sha256": "7b37ff2839f067c820f55cb8fe8663f1cbd8b5ca194fb8f7391a69688bea81d5"
     },
     {
-     "bytes": 2077291,
+     "bytes": 2059240,
      "file": "shards/landmarks.E116N23.lmk",
-     "sha256": "ae5f0aaddc953ae39168970b2ac031412cc4ad9d80afb9d005d5af1bee097ccc"
+     "sha256": "c1d192867035cac9a466e81eb9fe95fabf57f77d47dfbff96a17d27d217097e3"
     },
     {
      "bytes": 1154482,
@@ -312,9 +312,9 @@
      "sha256": "c40225a7b0513c6f9d7fb08d581f5c504fa62ef23b28584981dc030e5d68fadc"
     },
     {
-     "bytes": 4043707,
+     "bytes": 3953847,
      "file": "shards/landmarks.E120N25.lmk",
-     "sha256": "2c377185a79a16ec23424731e1ca8b9f9ce6abf16059a73a24e9101759631dc5"
+     "sha256": "5886918431cfac8dfd757380f1485d48af8504269c7595905efb1571254ec1a8"
     },
     {
      "bytes": 2068726,
@@ -332,7 +332,7 @@
      "sha256": "5ba606e9f8b28c066c0d9af49e65bb266a6ebd8facaeb3e05c5c22f58e41b08a"
     }
    ],
-   "sha256": "de1a3212b7a38e986c68c48322250bffdf9d095a21c06b91b657cd32266b0dd6"
+   "sha256": "92bdffb71b38a7ca3c8499f1a344cca05a6b521a9c5f2fcac7f9dea5b2c155cf"
   },
   "railways.rls": {
    "bytes": 79707080,

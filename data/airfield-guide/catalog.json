@@ -2056,9 +2056,9 @@
       ],
       "region": "福建 · 宁德",
       "category": "军用",
-      "status": "跑道场景",
-      "scene_id": "XFSM",
-      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开地图有跑道位置，没有查到场面标高。地形资料早于建场，核实前只列资料。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -2104,9 +2104,9 @@
       "aliases": [],
       "region": "福建 · 漳州",
       "category": "军用",
-      "status": "跑道场景",
-      "scene_id": "XFZP",
-      "reason": "按公开地图制作跑道。滑行道、机坪和建筑是模拟器通用布置，不表示实际设施。",
+      "status": "仅资料",
+      "scene_id": "",
+      "reason": "公开地图有跑道位置，2021 年影像上仍在施工，标高与宽度未核实，暂只列资料。",
       "sources": [
         "https://ourairports.com/data/"
       ],

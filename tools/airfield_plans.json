@@ -992,14 +992,6 @@
    "side": -1,
    "fitted": 1105
   },
-  "XFSM-11": {
-   "osm": "w205204308",
-   "span": 2602,
-   "threshold": "centered",
-   "estimatedAltitude": true,
-   "side": -1,
-   "fitted": 1305
-  },
   "XFHA-04": {
    "osm": "w151874313",
    "span": 2505,
@@ -1007,14 +999,6 @@
    "estimatedAltitude": false,
    "side": -1,
    "fitted": 1245
-  },
-  "XFZP-07": {
-   "osm": "w919099959",
-   "span": 1617,
-   "threshold": "centered",
-   "estimatedAltitude": false,
-   "side": 1,
-   "fitted": 804
   },
   "XFLX-09": {
    "osm": "w51808054",

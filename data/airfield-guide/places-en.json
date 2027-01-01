@@ -551,15 +551,6 @@
       "06": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
     }
   },
-  "XFSM": {
-    "construction": "Built from 2009 to about 2012",
-    "opened": "",
-    "story": "Shuimen stands on hills in northeastern Xiapu at about 365 m, only a few kilometres from the shore. The ground falls quickly to the sea beyond the eastern end of the runway.",
-    "history": "The elevation survey predates construction. The scene grades the site to a single level, so the true height may differ. XFSM is a simulator ID.",
-    "notes": {
-      "11": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
-    }
-  },
   "XFHA": {
     "construction": "Built over about two years from 1955",
     "opened": "",
@@ -567,15 +558,6 @@
     "history": "It is one of several airfields built along the Fujian coast from 1955. XFHA is a simulator ID.",
     "notes": {
       "04": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
-    }
-  },
-  "XFZP": {
-    "construction": "",
-    "opened": "",
-    "story": "Zhangpu lies at the edge of the hills south of the county town, with a runway of about 1,600 m. Jiuzhen Bay and the Gulei Peninsula are to the southeast.",
-    "history": "XFZP is a simulator ID. Public lists give no international code.",
-    "notes": {
-      "07": "The runway follows the public map, and its width is an estimate. The taxiway, apron, lights and small buildings are a common simulator layout and do not show the real site."
     }
   },
   "XFLX": {

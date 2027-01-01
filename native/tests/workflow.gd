@@ -2983,7 +2983,7 @@ func _airport_catalog()->void:
             if not ensure(not seen.has(item.id),"duplicate airport "+str(item.id)):return
             seen[item.id]=key
     var guide=preload("res://airfield_guide.gd")
-    if not ensure(seen.size()==65 and guide.references.size()==50,"missing airport records"):return
+    if not ensure(seen.size()==63 and guide.references.size()==52,"missing airport records"):return
     var links=preload("res://dsh/scene_context.gd")
     for key in guide.references:
         var entry:="site/"+str(key)

@@ -128,20 +128,61 @@
 
 ## 机场和图鉴
 
-[资料索引](../data/airfield-guide/catalog.json)共 115 条，65 条连到游戏场景，另有 50 条仅供查阅或仍待核实。来源包括 [OurAirports](https://ourairports.com/data/) 公共快照，其中图幅内有 372 条记录。筛选出 94 条大、中、小型机场记录与 19 条非直升机类的停用记录。龙潭、新社在名录中归为直升机场，因有跑道场景另行收入。原始的停用、定期服务和起降点类别有时滞，需要逐条核对。例如[屏东航空站](https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183)已停止民航运营。[中国民航局公布的汕头外砂转场](https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html)与揭阳潮汕分列，香港[启德旧址](https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm)与现今的赤鱲角分列。
+[资料索引](../data/airfield-guide/catalog.json)共 115 条，63 条连到游戏场景，另有 52 条仅供查阅或仍待核实。来源包括 [OurAirports](https://ourairports.com/data/) 公共快照，其中图幅内有 372 条记录。筛选出 94 条大、中、小型机场记录与 19 条非直升机类的停用记录。龙潭、新社在名录中归为直升机场，因有跑道场景另行收入。原始的停用、定期服务和起降点类别有时滞，需要逐条核对。例如[屏东航空站](https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183)已停止民航运营。[中国民航局公布的汕头外砂转场](https://www.caac.gov.cn/XWZX/MHYW/201112/t20111219_13076.html)与揭阳潮汕分列，香港[启德旧址](https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm)与现今的赤鱲角分列。
 
-76 条场景跑道保留前 15 个选择索引以兼容旧存档。42 个客运场景、2 个通用航空场景、1 个转场预览、1 个历史训练场景和 19 个跑道场景由[机场详情](../data/airfield-guide/places.json)标注。军民合用机场仅描绘民用客运区。缺少可靠资料的场址保留名称、地区和核查状态。在手册中查到场址名称并不能据此选择跑道起飞。
+74 条场景跑道保留前 15 个选择索引以兼容旧存档。42 个客运场景、2 个通用航空场景、1 个转场预览、1 个历史训练场景和 17 个跑道场景由[机场详情](../data/airfield-guide/places.json)标注。军民合用机场仅描绘民用客运区。缺少可靠资料的场址保留名称、地区和核查状态。在手册中查到场址名称并不能据此选择跑道起飞。
 
 ### 只有跑道的场景
 
-新竹、志航、冈山、屏东南、屏东北、龙潭、左营、新社、归仁、兴宁、南昌向塘、樟树、大余新城、霞浦水门、惠安、漳浦、漳州龙溪、福清龙田和香港石岗共 19 处、21 条跑道，都标为「跑道场景」。
+共 17 处、19 条跑道标为「跑道场景」。跑道的位置、方向和长度取自[开放街图](https://www.openstreetmap.org/copyright)（ODbL 1.0）和 [OurAirports](https://ourairports.com/data/)（公有领域）。有公布长宽时用公布值并在图上跑道居中，没有时用图上长度，宽度按 45 米或 30 米估计。卫星图裁自 [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access)（CC BY 4.0），模型图是游戏内截图。沿革参考维基百科条目（CC BY-SA 4.0）自行撰写。
 
-- 跑道的位置、方向和长度取自[开放街图](https://www.openstreetmap.org/copyright)和 [OurAirports](https://ourairports.com/data/)。有公布长宽时用公布值并在图上跑道居中，没有时用图上长度，宽度按 45 米或 30 米估计。每条的地图出处写在 [airfield_plans.json](../tools/airfield_plans.json) 的 `osm` 字段。
+| 机场 | 跑道 | 长 × 宽（米） | 场景标高（米） | 长宽依据 | 地图编号 | 沿革来源 |
+| --- | --- | --- | ---: | --- | --- | --- |
+| 新竹 RCPO | 05/23 | 3631 × 45 | 7 | 公布 | [92375412](https://www.openstreetmap.org/way/92375412) | [条目](https://zh.wikipedia.org/wiki/%E6%96%B0%E7%AB%B9%E6%A9%9F%E5%A0%B4) |
+| 台东志航 RCQS | 04/22 | 3370 × 45 | 24 | 公布 | [29196996](https://www.openstreetmap.org/way/29196996) | [条目](https://zh.wikipedia.org/wiki/%E5%BF%97%E8%88%AA%E5%9F%BA%E5%9C%B0) |
+| 冈山 RCAY | 36L/18R、36R/18L | 2444 × 44、2266 × 44 | 10 | 公布 | [31963542](https://www.openstreetmap.org/way/31963542)、[421595406](https://www.openstreetmap.org/way/421595406) | [条目](https://zh.wikipedia.org/wiki/%E7%A9%BA%E8%BB%8D%E5%B2%A1%E5%B1%B1%E5%9F%BA%E5%9C%B0) |
+| 屏东南 RCDC | 09/27 | 2369 × 45 | 22 | 公布 | [132951737](https://www.openstreetmap.org/way/132951737) | [条目](https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4) |
+| 屏东北 RCSQ | 08/26 | 2442 × 45 | 27 | 公布 | [116853122](https://www.openstreetmap.org/way/116853122) | [条目](https://zh.wikipedia.org/wiki/%E5%B1%8F%E6%9D%B1%E6%A9%9F%E5%A0%B4) |
+| 龙潭 RCDI | 04/22 | 983 × 30 | 237 | 公布 | [132864665](https://www.openstreetmap.org/way/132864665) | 无 |
+| 左营 XTZY | 36L/18R、36R/18L | 1076 × 30、1202 × 30 | 5 | 地图 | [329864460](https://www.openstreetmap.org/way/329864460)、[329864461](https://www.openstreetmap.org/way/329864461) | 无 |
+| 新社 RCWK | 17/35 | 794 × 30 | 460 | 地图 | [197935236](https://www.openstreetmap.org/way/197935236) | 无 |
+| 归仁 RCXY | 18/36 | 984 × 30 | 20 | 地图 | [119334030](https://www.openstreetmap.org/way/119334030) | 无 |
+| 兴宁 ZGXN | 15/33 | 2563 × 45 | 121 | 地图 | [54683705](https://www.openstreetmap.org/way/54683705) | [条目](https://zh.wikipedia.org/wiki/%E5%85%B4%E5%AE%81%E6%9C%BA%E5%9C%BA) |
+| 南昌向塘 XJXT | 01/19 | 2503 × 45 | 24 | 地图 | [1466353813](https://www.openstreetmap.org/way/1466353813) | [条目](https://zh.wikipedia.org/wiki/%E5%8D%97%E6%98%8C%E5%90%91%E5%A1%98%E6%A9%9F%E5%A0%B4) |
+| 樟树 XJZS | 06/24 | 3672 × 45 | 29 | 地图 | [165618187](https://www.openstreetmap.org/way/165618187) | 无 |
+| 大余新城 XJXC | 06/24 | 2208 × 45 | 144 | 地图 | [50115990](https://www.openstreetmap.org/way/50115990) | 无 |
+| 惠安 XFHA | 04/22 | 2505 × 45 | 23 | 地图 | [151874313](https://www.openstreetmap.org/way/151874313) | [条目](https://zh.wikipedia.org/wiki/%E6%83%A0%E5%AE%89%E6%9C%BA%E5%9C%BA) |
+| 漳州龙溪 XFLX | 09/27 | 3065 × 45 | 13 | 地图 | [51808054](https://www.openstreetmap.org/way/51808054) | 无 |
+| 福清龙田 XFLT | 04/22 | 2394 × 45 | 6 | 地图 | [51845175](https://www.openstreetmap.org/way/51845175) | [条目](https://zh.wikipedia.org/wiki/%E7%A6%8F%E6%B8%85%E9%BE%99%E7%94%B0%E6%9C%BA%E5%9C%BA) |
+| 香港石岗 VHSK | 11/29 | 1884 × 34 | 13 | 公布 | [160073854](https://www.openstreetmap.org/way/160073854) | [条目](https://zh.wikipedia.org/wiki/%E7%9F%B3%E5%B4%97%E6%A9%9F%E5%A0%B4) |
+
 - 平行滑行道、机坪、小型建筑、灯杆和塔台由 [service_fields.py](../tools/service_fields.py) 按同一种布局生成，用来滑行和停放。它们不对应现场，也没有画真实的滑行道、机库、掩体或驻场单位。
-- 每条跑道取一个设计标高。志航两端实际相差约 24 米，石岗约 12 米，场景都取平。霞浦水门的高程资料早于建场，标高约 365 米为估计值。
-- 没有国际代号的场址用 X 开头的游戏内码。
+- 每条跑道取一个设计标高，按现有地形拟合，与名录标高可差几米。志航两端实际相差约 24 米，石岗约 12 米，场景都取平。
+- X 开头的代号是游戏内码，这些场址没有公开的国际代号。
 
 厦门高崎、澎湖、台中和台东四条跑道的中线原来偏离道面 25 至 48 米，已移到公开地图和 10 米卫星影像上的位置。航站楼留在地图轮廓处，滑行道、站坪和进近灯随跑道重做。逐条差别见 [runway-notes.json](../data/gazetteer/runway-notes.json)。
+
+#### 增加或移动一条跑道
+
+先改 `data/airfields.json`、`tools/airfield_plans.json` 和 `data/airfield-guide` 下的 `places.json`、`places-en.json`、`photos.json`、`catalog.json`，再按顺序运行。新场只追加在 `airfields.json` 末尾，旧存档按序号找跑道。
+
+```sh
+cp data/terrain/strait.acd before.acd
+python tools/bake_terrain.py --tiles N24E118            # 跑道及其外 7 公里涉及的全部分块
+python tools/city_regrade.py --before before.acd --refit
+python tools/city_regrade.py --check --runways ZSAM
+python tools/airfield_lights.py && python tools/aircraft.py
+python tools/landmarks.py
+python tools/tree_clearance.py --around 118.114706 24.534941
+python tools/housing.py && python tools/neighbourhoods.py --reseat
+python tools/airfield_atlas.py --fill-gaps ZSAM         # 卫星图
+godot --path native -s res://tests/scenery_review.gd -- 2 gallery ZSAM   # 模型图
+python tools/airfield_views.py views.json ZSAM-05       # 改前改后对照机位
+python tools/airfield_strips.py --airports airports.csv --runways runways.csv --osm osm_runways.json --write
+python tools/gazetteer_check.py --runways && python tools/region_survey.py --write
+```
+
+`city_regrade.py --before` 对同一份改动只能运行一次。中途失败时先恢复 `data/city` 与旧的 `strait.acd` 再重来。
 
 ### 查一座机场
 

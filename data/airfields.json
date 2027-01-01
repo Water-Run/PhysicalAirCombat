@@ -69,9 +69,7 @@
   {"id":"XJXT","name":"南昌向塘","end":"01","opposite":"19","lat":28.410411,"lon":115.921922,"heading":6.93,"length":2503,"width":45,"alt":24},
   {"id":"XJZS","name":"樟树","end":"06","opposite":"24","lat":28.01373,"lon":115.534664,"heading":53.92,"length":3672,"width":45,"alt":29},
   {"id":"XJXC","name":"大余新城","end":"06","opposite":"24","lat":25.543063,"lon":114.608788,"heading":62.08,"length":2208,"width":45,"alt":144},
-  {"id":"XFSM","name":"霞浦水门","end":"11","opposite":"29","lat":26.944835,"lon":120.06574,"heading":107.31,"length":2602,"width":45,"alt":365},
   {"id":"XFHA","name":"惠安","end":"04","opposite":"22","lat":25.017169,"lon":118.800156,"heading":35.11,"length":2505,"width":45,"alt":23},
-  {"id":"XFZP","name":"漳浦","end":"07","opposite":"25","lat":24.042911,"lon":117.842204,"heading":70.64,"length":1617,"width":30,"alt":34},
   {"id":"XFLX","name":"漳州龙溪","end":"09","opposite":"27","lat":24.561696,"lon":117.641699,"heading":90.18,"length":3065,"width":45,"alt":13},
   {"id":"XFLT","name":"福清龙田","end":"04","opposite":"22","lat":25.564785,"lon":119.454018,"heading":40.56,"length":2394,"width":45,"alt":6},
   {"id":"VHSK","name":"香港石岗","end":"11","opposite":"29","lat":22.439674,"lon":114.071818,"heading":111.45,"length":1884,"width":34,"alt":13}
