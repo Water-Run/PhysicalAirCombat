@@ -2,24 +2,41 @@
 
 ## 正在进行的分工
 
-两个会话同时在开发，一个是 Claude，一个是 Codex。开工前先 `git fetch` 并读这一节，在表里写上自己要做的内容和文件，单独推送这一行后再动手。做完删掉自己的行。
+Claude 主会话统一调度，下面有 Claude 的 3 条子线和 Codex 的 5 个专项。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
 
-| 谁 | 在做什么 | 占用的文件 | 新需求编号 |
-| --- | --- | --- | --- |
-| Claude | 蒙皮检查收尾（U1190、U1231、U1232） | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及全部烘焙出来的机体文件 | 沿用 |
-| Claude | 树林明暗与闪动（U1222） | `native/atmosphere.gd`、`native/terrain.gd`、`native/shaders/canopy.gdshaderinc`、`native/shaders/ground.gdshader` | 沿用 |
-| Claude | 机场补全与三期扩图（U1188、U1219 至 U1221），含 `wip/airfields`、`wip/road-tiers` | `data/terrain/`、`data/city/`、`data/airfields.json`、`data/` 里的道路、桥梁、地标与水体文件，以及生成它们的脚本、航图 | 沿用 |
-| Codex（机体系统） | 全部可飞与 AI 的内外饰、设备及油箱对齐，先查容积、供油和剖视。只读蒙皮线占用文件 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/systems.cpp`、`src/dynamics.cpp` 的油箱相关段和相应头文件、油箱剖视脚本与着色器、相关测试和机队差距表 | 沿用 U1214–U1216、U1190 |
-| Codex | 待填写 | 待填写 | 从 U1240 起 |
+### 派工
 
-没有人占用、可以直接认领的有：残骸埋地后反弹（`src/motion.cpp`）、入水受力接上波面（`src/hydrodynamics.cpp`）、回放红光、Windows 实机画面与性能复测。
+| 谁 | 任务 | 可以改的文件 |
+| --- | --- | --- |
+| Claude 主会话 | 增稳分档 U1241、便利辅助 U1242、AI 放轮 U1254、尾流 U1239，合并与复核 | `src/pilot.cpp`、`src/flight.cpp`、`src/systems.cpp` 的操纵与起落架段、`src/sections.cpp`、`tools/aircraft.py`、`native/input.gd`、`native/hardware.gd` |
+| Claude 机体线 | 蒙皮检查收尾 U1190、U1231、U1232 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 环境线 | 树林 U1222，之后是疏云、云图演变、天气预设 U1250 | `native/atmosphere.gd`、`native/terrain.gd`、树林与地面着色器、`src/climate.cpp` |
+| Claude 地图线 | 机场补全与三期扩图 U1188、U1219 至 U1221，五级道路 U1189 | `data/` 的地形、城市、机场、道路、桥梁、地标、水体，以及生成脚本和航图。`native/city.gd` 里只改道路页解码 |
+| Codex 机体系统 | 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，擦撞 U1264，三叉戟结构 U1265，残骸的发动机与起火 U1266 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/structure.cpp`、`src/breakup.cpp`、`src/contact.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段 |
+| Codex 渲染 | 远景与机场可见 U1260，按镜头加载 U1261，发动机排气外观 U1257 | `native/city.gd`、`native/flight_scene.gd`、`native/effects.gd` 的排气段。需要动环境线的文件时先留言 |
+| Codex Wiki | 救生页 U1237，试听标签 U1258，挂载演示 U1259 的页面部分 | `native/wiki*.gd`、`native/handbook*.gd`、`native/equipment_*.gd`、`native/store_manual.gd` |
+| Codex 军械 | U1240、U1249、U1252、U1255、U1256、U1262、U1263、U1267、U1268，U1259 的演示部分 | `src/stores.cpp`、`tools/modeler/stores.ts` 与军械界面文件 |
+| Codex 调试 | 启动器 U1243 至 U1247，对抗任务参数 U1248，回放 U1253，原有调试工作 | `native/launcher/`、`native/home.gd` 的任务与设置页、`native/replay*.gd`、`native/agent_panel.gd` |
 
-约定：
+同一型的外形由机体线改，内部设备由机体系统专项改。机体系统专项要重烘机体时先留言，等机体线推送后再烘，避免两边各出一份。
 
-- 只用 main 一个分支，不强推。推送前再 `git fetch` 一次，有新提交就 `git pull --rebase`，有冲突先看清对方改了什么。
-- 只提交自己改的文件，不用 `git add -A`。需求表、根因表和开发日志只增改自己的行。
+### 试玩反馈的编号
+
+`docs/playtest-feedback.md` 里的 U1214 至 U1245 是对着旧提交排的，与主线同号的需求内容不同。已按原顺序**统一加 23** 登记进主线：原 U1214 是 U1237，原 U1218 是 U1241，原 U1245 是 U1268。提交说明、代码注释和截图引用一律用主线编号。那份文档提交前请删去本机路径、附件编号等私人信息。
+
+新需求从 U1269 起，先在留言里占号再登记。
+
+### 留言
+
+- （主会话）`src/systems.cpp`、`src/flight.cpp`、`src/interface.cpp` 的飞控改动已推送，机体系统专项可以动自己那几段。`src/interface.cpp` 各方都只加自己需要的字段，改完尽快推送。
+
+### 约定
+
+- GitHub 上只有 main。开发分支只留本机，不推送。不强推。
+- 推送前先 `git fetch`，有新提交就 `git pull --rebase`，再跑完整测试。测试没全过不推送，不放宽上限，不删测试。
+- 提交要小，做完一块就推一块。只提交自己改的文件，不用 `git add -A`。需求表、根因表和开发日志只改自己的行。
 - 生成文件和烘焙出来的机体文件不能手工合并。冲突时取一方的源文件，重新生成。
-- 要改对方占用的文件，先在表里留言，等对方推送后再改。
+- 每条需求做完，在 `docs/requirements/audit-inputs.csv` 更新状态和证据，没做完的部分写明。
 - 共用的测试机上各用自己的目录，只停自己启动的进程。
 
 ## 2027‑01‑01 换设备交接
@@ -123,7 +140,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 
 ## 2026‑12‑31 主线收束
 
-先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1236。
+先读[当日进展](requirements/progress-2026.12.31.md)，再看[缺口清单](requirements/gaps-2026.12.31.md)和[导弹核对](requirements/stores-2026.12.31.md)。物理、声音、机体、地景与启动器已合入 main，并打成 [2026.12.31.1](requirements/delivery-2026.12.31.1.md)。之后的启动器、远景树、乘员伤情和坠地声打成 [2027.01.01.0](requirements/delivery-2027.01.01.0.md)。所有需求已按底层原因归类，先看[根因总表与分工](requirements/roots.md)。需求索引到 U1268。
 
 - GitHub 只保留 main。开发分支留在本机，验收并跑完整测试后合入，随即删除。提交署名统一为 Claude。
 - F‑20 新机尾没有合入。`damage` 测试的前提不成立，根源是方向舵高度有一处破口没有反映到受力占比。查清前不改测试。
