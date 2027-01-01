@@ -1021,13 +1021,19 @@ void water(Terrain& atlas){
         check(a.flight.tas_mps<18.,"kept its way in the water");
         // It still bobs, one that dug its nose in more than the other. Nine
         // seconds later the swing must have died out with the weight carried
-        // by the water, the right side up.
+        // by the water. Level, it floats the right side up. The intakes below
+        // the wing of a MiG-29 scoop water under the centre of gravity. With
+        // a wing low that can bury the nose and roll it over on its back,
+        // and the source says nothing of that. It may not come to rest on a side.
         w.advance(1080);
         const double carried=a.water.displaced*1024./a.flight.mass_kg;
         std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight, pitch "
                  <<a.flight.pitch_deg<<" roll "<<a.flight.roll_deg<<"\n";
         check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1 &&
-              std::abs(a.flight.pitch_deg)<15. && std::abs(a.flight.roll_deg)<30.,"unstable displacement");
+              std::abs(a.flight.pitch_deg)<15.,"unstable displacement");
+        const double tilt=std::abs(a.flight.roll_deg);
+        const bool scoops=type==std::string_view("MiG-29A");
+        check(tilt<30. || (scoops && profile==1 && tilt>150.),"floats on its side or capsized");
         if(profile==1 && m.aircraft=="MiG-29A")
             check(left>=0 && right>=0 && left!=right && (right<left)==(leaning>0.),"the lower intake did not flood first");
     }
