@@ -42,8 +42,13 @@ const mainBay=(side:number,top:number,outer=1.939):Cut=>handed(side,[.269,-.82,.
 
 function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[]) {
   const [base,nose,tail]=parts;
-  const shark=paint.id==="F-20", rows=hull[paint.id];
+  const shark=paint.id==="F-20", rows=shark?tigershark.barrel as Station[]:hull[paint.id];
   const radome=mig?4:shark?4:3, split=mig?7:shark?8:7, aft=mig?19:shark?19:16;
+  // The separate finish atlas still references the station drawing.
+  // Reject stale paint or attachment indices before exporting the loft.
+  if(shark && (tigershark.surfaceSegments!==48 || JSON.stringify(rows)!==JSON.stringify(hull[paint.id]) ||
+      rows[split][0]!==tigershark.seams[0] || rows[aft][0]!==tigershark.seams[1]))
+    throw new Error("F-20 pressure shell, finish and section joints disagree");
   const uv:[number,number]=[rows[0][0],rows.at(-1)![0]];
   const sections=smoothLoft(rows);
   loft(nose,paint.radome,sections.slice(0,radome*3+1),48);

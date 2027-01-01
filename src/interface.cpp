@@ -1063,7 +1063,7 @@ json store_exhibit(const json& request){
     };
     const Vec track{offset("x"),offset("y"),0.};
     auto receiver=std::make_unique<Structure>(airframe("F-20"));
-    const auto skin=collision_skin(*receiver,{},0.);
+    const auto skin=receiver_skin(*receiver,{},0.);
     double mass=0.;
     for(const auto& p:receiver->parts())if(p.active && !p.detached)mass+=p.mass;
     const Vec direction{0.,0.,-1.};

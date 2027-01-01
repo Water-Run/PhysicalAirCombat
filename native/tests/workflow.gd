@@ -991,7 +991,12 @@ func _trial(which:int)->void:
             if index<viewer.ticks.size():viewer.seek(index)
         if not ensure(index<viewer.ticks.size(),"no luminous contact in recorded frames"):return
         var marks:Array=viewer.frame.metal.duplicate(true)
-        for cut in app.flight.metal.offsets.values():print("Paint offset m ",Vector3(cut[2]).length())
+        for key in app.flight.metal.offsets:
+            var cut:Array=app.flight.metal.offsets[key]
+            var shift:=Vector3(cut[2]).length()
+            print("Paint offset m ",shift)
+            if "--gsh-qa" in app.arguments and app.frame.own.id=="F-20" and int(key)==16*int(marks[0][0]):
+                if not ensure(shift<=float(marks[0][6])*.0005,"glint more than a bore radius from the facing"):return
         var frame_buffer:PackedFloat32Array=app.flight.metal.records.slice(0,app.flight.metal.count*16)
         viewer.seek(0)
         if not ensure(not app.flight.metal.visible,"residual contact before firing"):return
@@ -1015,6 +1020,17 @@ func _trial(which:int)->void:
             if i==2 and "--gsh-qa" in app.arguments:
                 app.flight.metal.hide()
                 await grab("round-contact-no-glints",3)
+                var fx=app.flight.fx
+                var sheets:bool=fx.fragments_batch.visible
+                var dust:bool=fx.sprite_node.visible
+                fx.fragments_batch.hide()
+                await grab("round-contact-no-sheet",3)
+                fx.fragments_batch.visible=sheets
+                fx.sprite_node.hide()
+                await grab("round-contact-no-dust",3)
+                fx.sprite_node.visible=dust
+                print("CONTACT LAYERS bodies ",viewer.frame.objects.size()," loose ",viewer.frame.debris.size(),
+                    " sheets ",fx.breakup_field.visible_instance_count," sprites ",fx.sprites.visible_instance_count)
                 app.flight.fx.hide()
                 await grab("round-contact-skin",3)
                 app.flight.fx.show()

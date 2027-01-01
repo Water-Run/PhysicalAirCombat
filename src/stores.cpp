@@ -554,7 +554,7 @@ void Avionics::power_down(bool clear_visual){
 }
 
 FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double pad) {
-    return sweep_skin(collision_skin(structure,{},0.),start,end,pad);
+    return sweep_skin(receiver_skin(structure,{},0.),start,end,pad);
 }
 
 const char* Effector::observation() const {
@@ -901,7 +901,7 @@ AirframeEncounter airframe_encounter(World& world,Effector& shot,Geo prior,doubl
         if(posed.empty())posed.resize(world.slots.size());
         auto& skin=posed.at(plane.id);
         if(skin.empty())
-            skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
+            skin=receiver_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
         const auto encounter=store_contact(skin,old,now,plane.previous_basis.body(tip),
             plane.frame().body(tip),armed,!(shot.test_body && world.mission.test.contact_only));
         if(encounter.surface.part<0 || encounter.surface.fraction>=first.fraction)continue;
