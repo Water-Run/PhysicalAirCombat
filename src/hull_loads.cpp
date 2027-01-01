@@ -715,6 +715,8 @@ void Structure::weigh_cuts(){
             mark+=3.*grid.lost;
             for(const auto& o:openings_[id])mark+=1.+o.radius;
         }
+        for(int i=std::max(0,k*bands-1);i<std::min(hull_cuts,(k+1)*bands);++i)if(tear_[i]>0.)
+            for(int j=0;j<hull_fibres;++j)if(rip_[i][j]>=1.f)mark+=1000.*(i+1)+j+1.;
         if(mark==hull_mark_[k])continue;
         hull_mark_[k]=mark;
         const auto metal=section_material(spec_,id);
@@ -742,6 +744,7 @@ void Structure::weigh_cuts(){
                     if(d.squared()<o.radius*o.radius){solid=0.;break;}
                 }
                 share[j]=std::max(0.,(cut.skin*solid+cut.stringer*web)/(cut.skin+cut.stringer));
+                if(rip_[i][j]>=1.f)share[j]=0.;
                 sum+=share[j]/hull_fibres;
             }
             // A seam belongs to both of its neighbours. Keep the weaker.
@@ -847,7 +850,19 @@ void Structure::bend_hull(const std::array<Stock,hull_bays>& stock){
         hinge.slip=std::max(0.,hinge.slip+sliding(drive)*excess*fixed_dt);
         if(r>1.){hinge.load.force=asked.force/r;hinge.load.moment=asked.moment/r;}
         const double metal=section_material(spec_,fore).ductility*shell_->pitch;
-        tear_[i]+=(hinge.rate*2.*cut.depth+hinge.slip)*fixed_dt/metal;
+        // The cut opens about its pressed edge. The sides slide as a whole.
+        const auto& turn=drive.moment;
+        const double level=std::max(1.e-9,std::hypot(turn.x,turn.y));
+        const auto pulled=[&](const Vec& f){return (turn.y*f.x-turn.x*f.y)/level;};
+        double edge=0.,sum=0.;
+        for(int j=0;j<hull_fibres;++j)edge=std::max(edge,-pulled(hull_fibre(cut,j)));
+        for(int j=0;j<hull_fibres;++j){
+            auto& strip=rip_[i][j];
+            strip=float(std::min(1.,strip+(hinge.rate*(edge+pulled(hull_fibre(cut,j)))+hinge.slip)*fixed_dt/metal));
+            sum+=strip;
+        }
+        tear_[i]=sum/hull_fibres;
+        if(tear_[i]>.9999)tear_[i]=1.;
         if(std::getenv("CUTS"))std::printf("CUT %d asked F %.0f %.0f %.0f M %.0f %.0f %.0f kN r %.2f rate %.2f slip %.2f metal %.4f depth %.2f area %.5f free %.2e give %.2e tear %.2f sag %.0f hog %.0f mass %.0f\n",i,asked.force.x/1e3,asked.force.y/1e3,asked.force.z/1e3,asked.moment.x/1e3,asked.moment.y/1e3,asked.moment.z/1e3,r,hinge.rate,hinge.slip,metal,cut.depth,have.bending.area,hinge.free,hinge.give,tear_[i],have.bending.sag/1e3,have.bending.hog/1e3,ahead[i+1].mass); // TEMP
         if(have.bending.area<=0.)tear_[i]=1.;
         if(tear_[i]>=1. && (torn<0 || r>0.))torn=torn<0 || tear_[i]>tear_[torn]?i:torn;

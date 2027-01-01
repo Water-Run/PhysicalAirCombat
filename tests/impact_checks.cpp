@@ -870,24 +870,52 @@ void water(Terrain& atlas){
     for(const int rate:{120,360,480,720})for(const bool steep:{false,true}){
         Mission m;m.aircraft="F-15C";m.loadout=3;m.weather=Weather::clear;
         m.physics_hz=rate;m.pilot_tolerance=0.;m.test.kind=TestConditions::Kind::flight;
-        m.test.sea=true;m.test.height=steep?11.46:4.;m.test.speed=steep?115.7:67.;
-        // The shallow entry has sped up to 5.0 m/s when it reaches the water.
-        m.test.sink=steep?111.8:1.2;m.test.pitch=steep?-73.:5.;
+        m.test.sea=true;m.test.height=steep?11.46:1.7;m.test.speed=steep?115.7:67.;
+        // A ditching is flown on to the water, tail first and nearly level. At
+        // a few m/s of sink this type breaks behind the wing and digs in.
+        m.test.sink=steep?111.8:.3;m.test.pitch=steep?-73.:9.5;m.test.flaps=steep?0.:.6;
+        m.test.gear=false;m.fuel=.3;
+        // Stores are dropped before a ditching.
+        if(!steep){m.loadout=Mission{}.loadout;m.assist=false;m.assist_level=0;}
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
         check(a.structure.pilot().tolerance==0.,"G option changed in water trial");
         const double initial=.5*a.flight.mass_kg*std::pow(a.flight.tas_mps,2);
-        for(int k=0;k<3*rate && a.end!=End::shattered;++k)w.step();
+        // Hold the attitude with the stick, as the crew of a ditching does.
+        double stick=0.;
+        if(!steep)a.control=Control::pilot;
+        for(int k=0;k<3*rate && a.end!=End::shattered;++k){
+            if(!steep){
+                InputFrame in;in.source=InputSource::stick;
+                in.touch.throttle=0.;in.touch.roll=0.;in.touch.pitch=0.;
+                if(a.flight.tas_mps>20.){
+                    const double error=m.test.pitch-a.flight.pitch_deg;
+                    stick=std::clamp(stick+error*.3/rate,-1.,1.);
+                    in.touch.pitch=std::clamp(stick+error*.2-a.flight.q_rad_s*2.,-1.,1.);
+                }
+                a.input=in;
+            }
+            w.step();
+        }
         const auto& crew=a.structure.pilot();
         std::cout<<"F-15C "<<rate<<" Hz entry "<<steep<<" work "<<a.water.crush_work
             <<" J, initial "<<initial<<" J, remaining "<<a.structure.integrity()
             <<" crew "<<crew.condition()<<" peak "<<crew.peak_positive<<" alt "<<a.flight.altitude_m<<'\n';
+        if(std::getenv("PARTS")){ // TEMP
+            for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<' '<<e.name<<" part "<<e.part<<" v "<<e.value<<'\n';
+            for(size_t i=0;i<a.structure.hull_tears().size();++i)std::cout<<(i%12?' ':'\n')<<a.structure.hull_tears()[i];
+            std::cout<<'\n';
+        }
         check(a.water.wet_time>0. && a.water.crush_work<initial*1.02,"water work overflow");
         if(steep){
             check(crew.dead && crew.peak_positive>12.,"restraint shock missing");
             check(a.structure.integrity()<.45 && !a.alive(),"dive left the cabin in flight");
             check(a.end==End::shattered || a.water_contact,"wreck fell through water");
-        }else check(!crew.dead && a.structure.integrity()>.86,"controlled entry destroyed cabin");
+        }else for(const auto& e:w.history)if(e.name=="water"){
+            std::cout<<"  touched at "<<e.value<<" m/s\n";
+            break;
+        }
+        if(!steep)check(!crew.dead && a.structure.integrity()>.86,"controlled entry destroyed cabin");
     }
     for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2,3}){
         Mission m;m.aircraft=type;m.loadout=3;m.weather=Weather::clear;
@@ -1178,6 +1206,12 @@ int main(int argc,char** argv){
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
         return 0;
     }
+    if(argc>2)for(const auto& [name,fun]:{std::pair{"water",water},std::pair{"ground",ground},std::pair{"pieces",connected_pieces},std::pair{"racks",rack_ground}})
+        if(std::string_view(argv[2])==name){
+            try{fun(t);}
+            catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
+            return 0;
+        }
     if(argc>2 && std::string_view(argv[2])=="encounters"){
         for(auto fun:{partition,local_response,liner_trial,pierced_frame,transverse_pass})try{fun(t);}
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}

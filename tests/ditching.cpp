@@ -188,6 +188,7 @@ int main(int argc,char** argv){
         if(argc>6)c.speed=std::stod(argv[6]);
         if(argc>7)c.fuel=std::stod(argv[7]);
         if(argc>8)c.flaps=std::stod(argv[8]);
+        if(argc>9)c.hz=std::stoi(argv[9]);
         print(run(atlas,c,true));
         return 0;
     }

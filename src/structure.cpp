@@ -641,7 +641,7 @@ void Structure::join(int a,int b,int part,bool joint) {
     if(joint)++joints_[part];
 }
 void Structure::fracture(Link& bond,int from) {
-    static const bool why=std::getenv("FRAC");if(why && bond.joint && !bond.broken && bond.part>=RootL && bond.part<=MotorR)std::printf("CUT part %d from line %d\n",bond.part,from);
+    static const bool why=std::getenv("FRAC");if(why && bond.joint && !bond.broken && bond.part>=Nose && bond.part<=MotorR)std::printf("CUT part %d from line %d\n",bond.part,from);
     if(bond.broken)return;
     // Keep this last set of load paths until the connectivity pass
     // transfers their recoverable strain energy to the separation.
@@ -1670,7 +1670,7 @@ double Structure::solve(double elapsed,bool free_body,const FlightState& flight)
                 if(c.plastic>.001)cell.bent=true;
             }
             static const bool fracs=std::getenv("FRAC");
-            if(fracs && c.joint && c.part>=RootL && c.part<=WingR && (resolved>.9 || level>1. || c.plastic>.001))
+            if(fracs && c.joint && c.part>=Nose && c.part<=WingR && (resolved>.9 || level>1. || c.plastic>.001))
                 std::printf("FRAC part %d pad %.2f %.2f %.2f level %.2f resolved %.2f axial %.0f kN across %.0f %.0f %.0f cap %.0f plastic %.3f/%.3f modal %.3f ratio %.2f fat %.2f M %.2f\n",c.part,nodes_[c.a].base.x,nodes_[c.a].base.y,nodes_[c.a].base.z,level,resolved,
                     -axial*inv_h2/1e3,transverse.x*inv_h2/1e3,transverse.y*inv_h2/1e3,transverse.z*inv_h2/1e3,capacity/1e3,c.plastic,c.ductility*thermal,c.cap_strain,cell.bending_ratio,c.fatigue,bending_load_[c.part==RootR||c.part==WingR]);
             if(level>3.62 || c.fatigue>=1. ||

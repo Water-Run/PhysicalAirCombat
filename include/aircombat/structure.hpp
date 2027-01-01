@@ -744,7 +744,10 @@ private:
     };
     std::array<Crease,hull_cuts> hinge_{};
     void spring(int cut,Crease&,const Stock& fore,const Stock& all);
-    std::array<double,hull_cuts> tear_{};
+    std::array<double,hull_cuts> tear_{}; // mean of the next line, 1 when apart
+    // Stretch of each strip of skin over the one at which it tears. A section
+    // rips from its stretched side on, and what still holds keeps its load.
+    std::array<std::array<float,hull_fibres>,hull_cuts> rip_{};
     struct CutState {HullBending bending;double web=1.;};
     std::array<CutState,hull_cuts> left_{};
     std::array<double,3> hull_mark_{}; // damage for which left_ holds
