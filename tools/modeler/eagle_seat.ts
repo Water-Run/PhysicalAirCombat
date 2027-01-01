@@ -96,12 +96,14 @@ function eaglePilot(parent:T.Group){
     bulb(pilot,black,wrist,[.045,.059,.065],16);
     rod(pilot,pack,[s*.113,-.561,-.102],knee,.095,.079,16);
     rod(pilot,pack,knee,[s*.131,-.827,-.62],.078,.052,14);
+    // The knee closes both trouser tubes.
+    bulb(pilot,pack,knee,[.081,.081,.081],14);
     box(pilot,black,[s*.132,-.843,-.664],[.097,.118,.188],.03);
     const belt=group(pilot,"shoulder webbing");
-    line(belt,dry,[[s*.12,-.119,.164],[s*.145,-.122,-.032],[s*.142,-.186,-.136],
+    line(belt,dry,[[s*.12,-.119,.192],[s*.145,-.122,-.032],[s*.134,-.19,-.119],
       [s*.098,-.36,-.184],[s*.068,-.508,-.186]],.022,8,4);
-    box(belt,aluminum,[s*.14,-.206,-.15],[.056,.059,.017],.004);
-    box(belt,black,[s*.14,-.206,-.16],[.039,.037,.01],.002);
+    box(belt,aluminum,[s*.132,-.21,-.139],[.056,.059,.017],.004);
+    box(belt,black,[s*.132,-.21,-.149],[.039,.037,.01],.002);
     for(const j of [0,1,2])rod(belt,web,[s*.197,-.297-j*.024,-.055],[s*.191,-.315-j*.024,-.118],.007);
   }
   box(pilot,oxide,[0,-.5,-.192],[.127,.07,.025],.009);

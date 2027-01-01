@@ -3,7 +3,8 @@
 
 Every crew figure of every baked type is also tested against all other solid
 parts: floors, side walls, consoles, frames, the nose wheel bay. Resting on the
-seat is allowed, and so is a hand closed on its own control."""
+seat is allowed, and so is a hand closed on its own control. Shoulder straps
+and lap belts must lie on the body."""
 import argparse
 import json
 import numpy as np
@@ -20,12 +21,54 @@ SEAT={"ejection seat","crew station","crew seat","seat frame"}
 HANDS={"pilot hand","yoke grip"}
 CONTROLS={"control grip","central grip","linked yoke"}
 REACH=.11
+BELTS={"harness","shoulder webbing"}
+# A strap is at most this wide, and this far from the body underneath.
+LOOP=.045
+LOOSE=.012
 FIGHTERS=("F-20","MiG-29A","F-5A","F-5E","J-7G","J-12")
 
 
 def piercings(surface,lines):
     """Points where edges pass through a surface."""
     return pierce(surface.scene,lines[:,0],lines[:,1]-lines[:,0])[1]
+
+
+def nearest(points,tri,cell=.05):
+    """Distance of each point to a triangle soup, in metres, up to `cell`."""
+    out=np.full(len(points),cell)
+    low,high=tri.min(1)-cell,tri.max(1)+cell
+    home=np.floor(points/cell).astype(int)
+    for c in np.unique(home,axis=0):
+        mine=np.flatnonzero((home==c).all(1));p=points[mine][:,None]
+        box=c*cell
+        t=tri[((low<box+cell)&(high>box)).all(1)]
+        if not len(t):continue
+        a=t[:,0];ab=t[:,1]-a;ac=t[:,2]-a;n=np.cross(ab,ac);area=np.maximum((n**2).sum(1),1e-18)
+        ap=p-a
+        v=(np.cross(ap,ac)*n).sum(-1)/area;w=(np.cross(ab,ap)*n).sum(-1)/area
+        best=np.where((v>=0)&(w>=0)&(v+w<=1),np.abs((ap*n).sum(-1))/np.sqrt(area),np.inf).min(1)
+        for start,along in ((a,ab),(a,ac),(t[:,1],ac-ab)):
+            s=np.clip(((p-start)*along).sum(-1)/np.maximum((along**2).sum(1),1e-18),0,1)
+            best=np.minimum(best,np.linalg.norm(p-start-along*s[...,None],axis=-1).min(1))
+        out[mine]=np.minimum(best,cell)
+    return out
+
+
+def belts(key,rows,chain):
+    """Webbing lies on its wearer or on the seat over its whole length."""
+    straps,base=[],[]
+    for i,_,p,f,m in rows:
+        names=chain[i]
+        tri=(p@m[:3]+m[3])[f]
+        if BELTS&set(names):straps.append(tri)
+        elif (CREW|SEAT)&set(names):base.append(tri)
+    if not straps:return
+    points=np.unique(np.concatenate(straps).reshape(-1,3).round(4),axis=0)
+    gap=nearest(points,np.concatenate(base))
+    # The side of the strap that faces the body decides.
+    worst=max(gap[np.linalg.norm(points-p,axis=1)<LOOP].min() for p in points)
+    print(f"{key} webbing stands off {worst*1000:.0f} mm at most")
+    require(worst<LOOSE,"a strap hangs clear of its wearer")
 
 
 def surroundings(key):
@@ -38,7 +81,9 @@ def surroundings(key):
             names.append(nodes[j]["name"]);j=nodes[j]["parent"]
         chain[i]=names
     figures,others,hands={},[],{}
-    for i,_,*geo in meshes(key):
+    rows=list(meshes(key))
+    belts(key,rows,chain)
+    for i,_,*geo in rows:
         names=chain[i]
         if CREW&set(names):
             j=i

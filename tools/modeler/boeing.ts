@@ -4,6 +4,7 @@
 // with 2.45 m blended winglets, height 12.55 m, 25 deg quarter-chord sweep,
 // 5 deg dihedral, CFM56-7B flattened-bottom nacelles, 3 flap track fairings
 // per wing, wheelbase 15.60 m, track 5.70 m. Coordinates: right / up / aft.
+import {harness} from "./harness";
 import * as T from "three";
 import {fitElevators} from "./liner_parts";
 import {wiper} from "./wipers";
@@ -621,11 +622,13 @@ export class Boeing {
     }
     for(const side of [-1,1]){
       const x=.443*side;
-      box(flight,fabric,[x,-.282,-15.187],[.547,.147,.53],.044);
-      box(flight,fabric,[x,.126,-14.877],[.511,.81,.161],.059).rotation.x=.103;
-      box(flight,fabric,[x,.563,-14.823],[.344,.285,.186],.042);
+      const chair=group(flight,"crew seat");
+      box(chair,fabric,[x,-.282,-15.187],[.547,.147,.53],.044);
+      box(chair,fabric,[x,.126,-14.877],[.511,.81,.161],.059).rotation.x=.103;
+      box(chair,fabric,[x,.563,-14.823],[.344,.285,.186],.042);
       const pilot=group(flight,"crew member",[x,.677,-15.169]);
-      bulb(pilot,jacket,[0,-.451,.02],[.213,.364,.146],18);
+      // The trunk rests on the cushion and against the backrest.
+      const trunk=bulb(pilot,jacket,[0,-.488,.052],[.213,.401,.146],18);
       rod(pilot,face,[0,-.243,0],[0,-.103,0],.061);
       bulb(pilot,face,[0,-.048,-.054],[.101,.137,.111],22);
       bulb(pilot,hair,[0,.022,-.043],[.105,.078,.119],18);
@@ -648,8 +651,11 @@ export class Boeing {
         bulb(pilot,face,[dir*.14,-.523,-.395],[.043,.051,.054],10);
         rod(pilot,jacket,[dir*.164,-.29,.011],[dir*.231,-.539,-.112],.064,.052);
         rod(pilot,face,[dir*.231,-.539,-.112],[dir*.138,-.537,-.396],.045,.032);
-        rod(pilot,p.black,[dir*.15,-.26,-.023],[dir*.096,-.702,-.126],.022);
+        // Shoulder and elbow close the ends of the sleeve.
+        bulb(pilot,jacket,[dir*.168,-.281,.012],[.07,.07,.07],14);
+        bulb(pilot,face,[dir*.231,-.539,-.112],[.049,.049,.049],12);
       }
+      harness(pilot,trunk,[],{webbing:p.black,metal:p.strut},{back:.236,pan:-.886,half:.014});
       rod(flight,p.black,[x,-.435,-15.61],[x,.046,-15.512],.027);
       rod(flight,p.black,[x-.129,.046,-15.512],[x+.129,.046,-15.512],.018);
       bulb(flight,p.black,[x,.046,-15.512],[.048,.045,.044],12);

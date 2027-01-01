@@ -26,7 +26,14 @@ export function harness(person:T.Group,torso:T.Mesh,body:T.Mesh[],paint:{webbing
     const p=hit.point.clone().applyMatrix4(inverse).addScaledVector(out,r*.5);
     return [p.x,p.y,p.z];
   };
-  const low=Math.max(at.pan+.05,c.y-.62*h.y),buckle=touch([0,low,c.z],[0,0,-1],[torso])!;
+  // The buckle lies over the thighs, or low on the trunk where there are none.
+  let low=Math.max(at.pan+.05,c.y-.62*h.y);
+  for(const m of body){
+    m.geometry.computeBoundingBox();
+    const top=m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld.clone().premultiply(inverse)).max.y;
+    low=Math.max(low,top-.004);
+  }
+  const buckle=touch([0,low,c.z],[0,0,-1],[torso])!;
   if(!buckle)throw Error("harness: the buckle misses the trunk");
   for(const s of [-1,1]){
     // From the slot in the backrest over the shoulder and down to the buckle.
@@ -41,8 +48,8 @@ export function harness(person:T.Group,torso:T.Mesh,body:T.Mesh[],paint:{webbing
     // then over the hip to the side of the seat pan.
     const lap:V[]=[[s*.02,buckle[1],buckle[2]]];
     for(const a of [18,36,54,72,90]){
-      const q=a*Math.PI/180,level=lerp(low,at.pan+.06,a/90);
-      const p=touch([s*.1*Math.sin(q),level,c.z],[s*Math.sin(q),.75*Math.cos(q)+.1,-.66*Math.cos(q)],[torso,...body]);
+      const q=a*Math.PI/180,level=lerp(low,Math.min(low,at.pan+.1),a/90);
+      const p=touch([s*.1*Math.sin(q),level,c.z],[s*Math.sin(q),.45*Math.cos(q)+.1,-.85*Math.cos(q)],[torso,...body]);
       if(p)lap.push(p);
     }
     const hip=lap.at(-1)!;

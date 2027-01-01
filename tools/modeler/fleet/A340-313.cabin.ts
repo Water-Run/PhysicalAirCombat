@@ -6,6 +6,7 @@ import type * as T from "three";
 import {box, bulb, clamp, color, group, hoop, line, loft, rod, sectionPoint, station, tau,
   type Station, type V} from "../geometry";
 import {openWell} from "../bays";
+import {harness} from "../harness";
 import {glaze, type Window} from "../glazing";
 import type {LinerMarks, Paints} from "../livery";
 
@@ -28,16 +29,18 @@ function flightDeck(part: T.Group, p: Paint) {
     box(chair, fabric, [0, .98, .191], [.49, .87, .117], .036).rotation.x = .13;
     box(chair, fabric, [0, 1.40, .246], [.298, .23, .139], .044);
     const crew = group(deck, "crew member", [x, 1.357, z - .052]);
-    bulb(crew, uniform, [0, -.43, .043], [.199, .337, .139], 10);
+    const trunk = bulb(crew, uniform, [0, -.43, .043], [.199, .337, .139], 10);
     bulb(crew, face, [0, -.05, -.044], [.102, .143, .122], 12);
     bulb(crew, headset, [0, .007, -.019], [.105, .106, .119], 12);
     rod(crew, fabric, [-.043, -.191, -.084], [.017, -.486, -.101], .012, .031, 7);
     for (const s of [-1, 1]) {
       bulb(crew, headset, [.1 * s, -.048, -.029], [.026, .048, .047], 9);
       rod(crew, uniform, [s * .15, -.251, .032], [s * .211, -.48, -.049], .072, .055, 8);
+      bulb(crew, uniform, [s * .15, -.251, .032], [.072, .072, .072], 10);
+      bulb(crew, face, [s * .211, -.48, -.049], [.05, .05, .05], 10);
       rod(crew, face, [s * .211, -.48, -.049], [s * .20, -.542, -.312], .042, .03, 8);
-      rod(crew, p.black, [s * .133, -.191, -.029], [s * .06, -.57, -.105], .018, .019, 7);
     }
+    harness(crew, trunk, [], {webbing: p.black, metal: p.darkMetal}, {back: .184, pan: -.752, half: .014});
     rod(crew, headset, [side * .118, -.05, -.05], [side * .056, -.109, -.192], .005, .005, 7);
     rod(deck, p.black, [side * .822, .635, -26.35], [side * .811, .89, -26.34], .032, .022, 9);
   }

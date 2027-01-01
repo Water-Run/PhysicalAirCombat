@@ -223,8 +223,9 @@ function figure(pilot:T.Group,id:SeatType|Kit,floor:number,canvas:Paint,nylon:Pa
     sleeve(pilot,canvas,thigh,knee,tight?.071:.077,tight?.059:.066);
     bulb(pilot,dark,knee,[.065,.072,.068],14);
     // Collar, yoke, two webbing layers and the metal adjustment slides.
-    line(pilot,nylon,[[s*.076,-.169,.056],[s*.124,-.14,.006],[s*.155,-.204,-.1],[s*.154,-.28,-.15]],.027,10,3);
-    tape(pilot,web,[[s*.091,-.17,.114],[s*.114,-.129,.023],[s*.126,-.154,-.096],
+    const belts=group(pilot,"harness");
+    line(belts,nylon,[[s*.076,-.169,.056],[s*.124,-.14,.006],[s*.155,-.204,-.1],[s*.154,-.28,-.15]],.027,10,3);
+    tape(belts,web,[[s*.091,-.17,.136],[s*.114,-.129,.023],[s*.126,-.154,-.096],
       [s*.112,-.207,-.184],[s*.092,-.334,-.208],[s*.038,-.452,-.208]],.039);
     for(const y of [-.209,-.252]){
       const x=s*(y<-.221?.102:.113),z=y<-.221?-.209:-.194;

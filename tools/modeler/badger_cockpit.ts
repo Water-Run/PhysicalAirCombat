@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dual flight stations. The six-screen layout is a family approximation.
 // Screen contents, hands and both columns are driven by native telemetry.
+import {harness} from "./harness";
 import * as T from "three";
 import {box,bulb,canvas,color,disc,group,line,mesh,rect,ring,rod,sectionPoint,station as sectionAt,surface,texture,type Station,type V} from "./geometry";
 import {named,legend} from "./firebird_finish";
@@ -112,7 +113,7 @@ function chair(station:T.Group,p:BadgerPaint,inside:boolean,command=false){
   // left front chair and occupant are released by the player command.
   const head=group(station,command?"crew member":"seated crew",[0,shape.eye[1],.045]);
   const crew=group(head,"flight suit",[0,-shape.eye[1],-.045]);
-  bulb(crew,p.canvasSeat,[0,.497,.096],[.211,.351,.156]);
+  const trunk=bulb(crew,p.canvasSeat,[0,.497,.096],[.211,.351,.156]),thighs:T.Mesh[]=[];
   bulb(crew,p.cream,[0,.959,.065],[.102,.141,.119]);
   bulb(crew,p.grey,[0,1.021,.099],[.127,.149,.147]);
   bulb(crew,p.dark,[0,1.025,-.019],[.119,.047,.083]);
@@ -120,15 +121,17 @@ function chair(station:T.Group,p:BadgerPaint,inside:boolean,command=false){
     const rootX=side*.172;
     rod(crew,p.canvasSeat,[rootX,.687,.072],[side*.221,.426,-.047],.056,.063,18);
     rod(crew,p.canvasSeat,[side*.221,.426,-.047],[side*.156,.412,-.315],.062,.047,18);
+    // Shoulder, elbow and knee close the ends of the sleeves and trouser legs.
+    bulb(crew,p.canvasSeat,[rootX,.687,.072],[.057,.057,.057]);
+    bulb(crew,p.canvasSeat,[side*.221,.426,-.047],[.063,.063,.063]);
+    bulb(crew,p.canvasSeat,[side*.15,.174,-.359],[.077,.077,.077]);
     bulb(crew,p.rubber,[side*.149,.412,-.348],[.052,.049,.063]);
     bulb(crew,p.trim,[side*.116,.963,.06],[.023,.059,.047]);
-    rod(crew,p.canvasSeat,[side*.122,.183,.025],[side*.15,.174,-.359],.074,.077,16);
+    thighs.push(rod(crew,p.canvasSeat,[side*.122,.183,.025],[side*.15,.174,-.359],.074,.077,16));
     rod(crew,p.canvasSeat,[side*.15,.174,-.359],[side*.158,-.199,-.667],.066,.054,16);
     box(crew,p.rubber,[side*.158,-.218,-.69],[.099,.136,.224],.029);
-    line(crew,p.wall,[[side*.133,.791,.082],[side*.136,.754,-.019],
-      [side*.089,.53,-.065],[side*.116,.238,-.051]],.019,8,3);
-    box(crew,p.bare,[side*.094,.476,-.069],[.046,.039,.015],.003);
   }
+  harness(crew,trunk,thighs,{webbing:p.wall,metal:p.bare},{back:.241,pan:.147,half:.016});
   bulb(crew,p.rubber,[0,.951,-.041],[.064,.059,.056]);
   line(crew,p.trim,[[.015,.934,-.061],[.045,.865,-.092],[.179,.774,-.117],
     [.204,.626,-.033],[.238,.377,-.091]],.012,9,3);
