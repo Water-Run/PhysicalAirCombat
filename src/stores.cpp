@@ -751,6 +751,10 @@ void World::update_objects(){
         d.pos=(d.vel*fixed_dt).added_to(d.pos);
     }
     std::erase_if(decoys,[](const Decoy& d){return d.age>(d.hot?3.1:5.5);});
+    // A receiver's pose is fixed within this interval until it absorbs
+    // work. Lazily share the posed geometry across all probes. This cache
+    // is never retained by another interval, worker, replay or World.
+    std::vector<std::vector<SkinCell>> posed;
     for(auto& shot:objects) {
         auto& source=at(shot.owner);
         if(shot.attached_to>=0){
@@ -849,7 +853,7 @@ void World::update_objects(){
         FlightSurface first;
         AircraftSlot* target=nullptr;
         bool nearby=false;
-        std::vector<SkinCell> target_skin;
+        std::vector<SkinCell>* target_skin=nullptr;
         for(const auto& candidate:slots) {
             if(!candidate->alive())continue;
             if(shot.test_body?candidate.get()!=&source:candidate->team==source.team)continue;
@@ -868,11 +872,14 @@ void World::update_objects(){
             if(end.length()>radius+(end-start).length())continue;
             const Vec old=plane.previous_basis.body(start);
             const Vec now=plane.frame().body(end);
-            auto skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
+            if(posed.empty())posed.resize(slots.size());
+            auto& skin=posed.at(plane.id);
+            if(skin.empty())
+                skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
             const auto encounter=store_contact(skin,old,now,plane.previous_basis.body(tip),
                 plane.frame().body(tip),armed,!(shot.test_body && mission.test.contact_only));
             if(encounter.surface.part<0 || encounter.surface.fraction>=first.fraction)continue;
-            first=encounter.surface;target=candidate.get();nearby=encounter.proximity;target_skin=std::move(skin);
+            first=encounter.surface;target=candidate.get();nearby=encounter.proximity;target_skin=&skin;
         }
         if(target){
             const double fraction=birth+(1.-birth)*first.fraction;
@@ -892,7 +899,10 @@ void World::update_objects(){
             const double effective=1./(1./kg+rigid.inverse_mass(point,relative.normalized()));
             const bool inert=shot.fault==3 || (seek && first.fraction<armed);
             auto reaction=receive_store(target->structure,target->flight,target->systems.state().controls.gear,
-                target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert);
+                *target_skin,{first,nearby},shot.type,shot.gun,direction,incoming,effective,seek && !inert);
+            // A following projectile in the same step must see openings,
+            // flex, missing stores and freshly disconnected material.
+            if(!reaction.contact.samples.empty() || !reaction.burst.samples.empty())target_skin->clear();
             const auto& path=reaction.contact;
             const auto& blast=reaction.burst;
             if(!nearby && path.samples.empty())continue;

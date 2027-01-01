@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Offline performance observations. Timing never feeds the simulation.
+#include <aircombat/store_flight.hpp>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+using namespace aircombat;
+namespace {
+using Clock=std::chrono::steady_clock;
+struct Measure {
+    std::string name;
+    std::vector<double> samples;
+    double checksum=0.;
+    void add(Clock::time_point start,int count,double value){
+        const auto elapsed=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
+        samples.push_back(elapsed/count);
+        checksum+=value;
+    }
+    void report(){
+        if(samples.empty() || !std::isfinite(checksum))throw std::runtime_error("bad benchmark sample");
+        std::sort(samples.begin(),samples.end());
+        auto percentile=[&](double q){return samples[std::min(samples.size()-1,size_t(q*samples.size()))];};
+        double mean=0.;
+        for(auto cost:samples)mean+=cost;
+        std::cout<<name<<" n "<<samples.size()<<" mean_us "<<mean/samples.size()<<" p50 "<<percentile(.5)
+                 <<" p95 "<<percentile(.95)<<" max "<<samples.back()
+                 <<" sum "<<std::setprecision(9)<<checksum<<std::setprecision(3)<<"\n";
+    }
+};
+
+void geometry(const char* id){
+    Structure aircraft(airframe(id));
+    const auto& spec=aircraft.spec();
+    Measure build{std::string(id)+".skin"},sweep{std::string(id)+".sweep"},material{std::string(id)+".materials"};
+    auto skin=collision_skin(aircraft,{},0.);
+    constexpr int batch=32;
+    for(int j=0;j<50;++j){
+        auto start=Clock::now();
+        auto sample=collision_skin(aircraft,{},j%2?1.:0.);
+        build.add(start,1,double(sample.size()));
+        for(int k:{0,1}){
+            double sum=0.;
+            start=Clock::now();
+            for(int n=0;n<batch;++n){
+                const double angle=(n+j*batch)*.5173;
+                const Vec center{std::sin(angle)*.46*spec.span_m,std::cos(1.31*angle)*1.2,std::sin(.45*angle)*.32*spec.length_m};
+                const Vec delta=Vec{std::cos(angle),-.21,std::sin(angle)}.normalized()*spec.length_m;
+                if(k){
+                    for(const auto& piece:skin_spans(skin,center-delta,center+delta))
+                        sum+=(piece.part+1)*(piece.end_m-piece.start_m);
+                }else{
+                    auto hit=sweep_skin(skin,center-delta,center+delta,n%4==0?.2:0.);
+                    if(hit.part>=0)sum+=(hit.part+1)*hit.fraction;
+                }
+            }
+            (k?material:sweep).add(start,batch,sum);
+        }
+    }
+    build.report();sweep.report();material.report();
+    for(auto type:{Weapon::aim9m,Weapon::r27}){
+        Measure bursts{std::string(id)+(type==Weapon::r27?".ring":".cloud")};
+        for(int j=0;j<12;++j){
+            Structure clean(spec);
+            const auto effect=burst_fit(type);
+            const auto start=Clock::now();
+            const auto result=clean.burst(skin,{.17*(j-6),2.7,0.},{1.,0.,0.},spec.length_m,200000.,
+                                          effect.ring,{},effect.distribution);
+            bursts.add(start,1,result.work+result.samples.size());
+        }
+        bursts.report();
+    }
+}
+
+void receivers(Terrain& ground){
+    Mission m;m.aircraft="F-15C";m.opponent="MiG-29A";m.scenario=Scenario::duel;m.weather=Weather::clear;
+    World world("data/fdm",ground,m);
+    auto& subject=world.at(1);
+    auto& carrier=world.at(0);
+    const auto basis=subject.frame();
+    subject.flight.engines[0].egt_c=650.;
+    subject.flight.engines[1].egt_c=550.;
+    const auto site=(basis.back*1900.).added_to(subject.geo());
+    for(auto w:{Weapon::aim9m,Weapon::mica_ir,Weapon::aim120b}){
+        Measure observation{"observe."+std::to_string(int(w))};
+        Effector body{1,0,1,w,site,-basis.back*250.};
+        constexpr int count=120;
+        for(int i=0;i<40;++i){
+            body.pos=(basis.right*(i-20.)).added_to(site);
+            double sum=0.;
+            auto start=Clock::now();
+            for(int n=0;n<count;++n){
+                auto reading=observe_store(world,body,carrier,subject);
+                sum+=reading.strength+reading.offset.length()*.001;
+            }
+            observation.add(start,count,sum);
+        }
+        observation.report();
+    }
+}
+
+// Preserve the first divergence, rather than accepting a similar final
+// count. All measurements are after the step and outside timed runs.
+void write_frame(std::ostream& out,const World& w){
+    const auto& a=*w.slots.at(0);
+    const auto& f=a.flight;
+    const auto vec=[&](Vec p){out<<' '<<p.x<<' '<<p.y<<' '<<p.z;};
+    const auto geo=[&](Geo p){out<<' '<<p.lat<<' '<<p.lon<<' '<<p.alt;};
+    out<<w.tick<<' '<<f.mass_kg<<' '<<f.fuel_kg<<' '<<a.contact_energy<<' '<<a.structure.broken_links();
+    geo(a.geo());vec(a.velocity());vec(f.mass_center);
+    for(int i=0;i<part_count;++i){
+        const auto& part=a.structure.part(i);
+        if(!part.active)continue;
+        out<<" P"<<i<<' '<<part.mass<<' '<<part.mount<<' '<<part.detached<<' '<<part.opened_m2
+           <<' '<<part.plastic_loss<<' '<<part.heat<<' '<<part.fire<<' '<<part.mist_kg;
+        for(float value:a.structure.volume(i).strain)out<<' '<<value;
+    }
+    for(int side:{0,1})for(float d:a.structure.wing_state(side).damage)out<<' '<<d;
+    for(const auto& o:w.objects){
+        out<<" O"<<o.serial<<' '<<o.age<<' '<<o.mass_kg()<<' '<<o.crossed;
+        geo(o.pos);vec(o.vel);
+    }
+    for(const auto& e:w.history)if(e.tick>=w.tick-1){
+        out<<" E"<<e.sequence<<' '<<e.name<<' '<<e.fraction<<' '<<e.deposited<<' '<<e.remaining_j;
+        for(const auto& row:e.received)out<<' '<<row.part<<' '<<row.work<<' '<<row.opening<<' '<<row.path_m;
+    }
+    out<<'\n';
+}
+void exercise(Terrain& ground,const char* id,int rounds,std::ostream* trace=nullptr){
+    const auto label=std::string(id)+"."+std::to_string(rounds);
+    Measure whole{label+".step"},sum{label+".pass"};
+    for(int repeat=0;repeat<(trace?1:5);++repeat){
+        Mission m;m.aircraft=id;m.loadout=3;m.scenario=Scenario::free;m.assist=false;m.assist_level=0;
+        m.physics_hz=540;m.weather=Weather::clear;
+        auto& t=m.test;
+        t={TestConditions::Kind::cannon,1150.,160.,0.,0.,0.,0.,0.,325.,0};
+        t.azimuth=-90.;t.distance=60.;t.rounds=rounds;t.rounds_per_m2=2.;
+        World w("data/fdm",ground,m);
+        auto began=Clock::now();
+        for(int i=0;i<180;++i){
+            const auto tick=Clock::now();
+            w.step();
+            whole.add(tick,1,double(w.objects.size()));
+            if(trace)write_frame(*trace,w);
+        }
+        double value=0.;
+        for(const auto& e:w.history)if(e.name=="direct")value+=e.deposited;
+        sum.add(began,1,value);
+    }
+    if(!trace){whole.report();sum.report();}
+}
+}
+int main(int argc,char** argv)try{
+    if(argc>1)std::filesystem::current_path(argv[1]);
+    std::cout<<std::fixed<<std::setprecision(3);
+    Terrain terrain("data/terrain/strait.acd");
+    if(argc>2){
+        std::ofstream trace(argv[2]);
+        trace<<std::hexfloat;
+        for(auto id:{"F-20","B737-800","Trident-1E"})
+            for(int count:{1,50})exercise(terrain,id,count,&trace);
+        if(!trace)throw std::runtime_error("could not write armament trace");
+        return 0;
+    }
+    for(const auto id:{"F-20","B737-800"})geometry(id);
+    receivers(terrain);
+    for(const auto id:{"F-20","B737-800"})for(int count:{1,50})exercise(terrain,id,count);
+    return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
