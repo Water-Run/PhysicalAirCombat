@@ -141,6 +141,9 @@ var skeleton:ImageTexture
 var materials:Array[ShaderMaterial]=[]
 var shells:Array[MeshInstance3D]=[]
 var shell_coats:Array[ShaderMaterial]=[]
+var rain_sample:Image
+var rain_field:ImageTexture
+var last_rain:=Color(0.,0.,0.,0.)
 var livery:=0
 var factory_paint:Dictionary[ShaderMaterial,Texture2D]={}
 var internal:Array[Node3D]=[]
@@ -488,6 +491,20 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             coat.set_shader_parameter("casing",Vector4(axle.y,axle.z,rim[0],rim[1]))
             coat.set_meta("axle",axle.x)
             wheel.tyres.append(coat)
+
+# One texel per aircraft. Do not upload one uniform per panel per frame.
+func set_rain_flux(flux:Vector3,speed:float)->void:
+    var sample_:=Color(flux.x,flux.y,flux.z,speed)
+    if sample_==last_rain:return
+    last_rain=sample_
+    if rain_sample==null:
+        rain_sample=Image.create_empty(1,1,false,Image.FORMAT_RGBAF)
+        rain_sample.set_pixel(0,0,sample_)
+        rain_field=ImageTexture.create_from_image(rain_sample)
+        for coat in shell_coats:coat.set_shader_parameter("rain_flux",rain_field)
+    else:
+        rain_sample.set_pixel(0,0,sample_)
+        rain_field.update(rain_sample)
 
 func load_field(values:PackedFloat32Array)->void:
     var valid:=values.size()==64*64*4

@@ -16,7 +16,7 @@ var moment:=0.
 
 func step(at:Array)->Array:
     geo.set_origin(at)
-    air.urban_glow=land.urban_light(geo)
+    air.city_lighting(land,geo)
     air.sync(geo,15.)
     var t0:=Time.get_ticks_usec()
     land.sync(geo,moment,air.parameters)
