@@ -419,19 +419,14 @@ def exterior_sections(profiles):
         model = source.stem
         assert model in profiles
         shell = json.loads(source.read_text(encoding="utf8"))
-        # Some legacy airframes have a measured tail profile but only
-        # approximate fuselage boxes. Do not manufacture a new barrel.
+        # A type with a measured tail only keeps the fitted round body.
         arrays={}
-        if shell.get("tailOnly") or shell.get("surfaceSegments"):
-            # These exterior drawings describe the facing, not the
-            # load-carrying frames or the displacement volume. Leave
-            # the structural bounds alone and compile the facing below.
-            assert {"fin","rudder","tailplane","tailPin","tailSlope"} <= shell.keys()
-            assert ("barrel" in shell)==bool(shell.get("surfaceSegments"))
-        else:
+        if "barrel" in shell:
             barrel = shell["barrel"]
             a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
             arrays.update(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:])
+        else:
+            assert shell.get("tailOnly") and {"fin","rudder","tailplane","tailPin","tailSlope"} <= shell.keys()
         # Put cell boundaries at the bearings. Without these the last
         # moving rib twists back into a neighbouring fixed fin section.
         fin_rows=list(shell["fin"])
