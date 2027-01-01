@@ -206,7 +206,7 @@ SurfaceStrip surface_strip(const Structure& structure,int side,int k,double span
     // Keep the local bearing of the panel's own joints, but do not
     // reduce pressure again for diagonal ties ending in absent cells.
     const bool supported=part.active && !part.detached && (lo.skin>0. || hi.skin>0.);
-    const double seal=std::clamp(1.-1.12*(1.-part.mount),0.,1.);
+    const double seal=std::clamp(1.-1.12*(1.-saturate(part.mount/structure.soundness())),0.,1.);
     const double surviving=supported?seal*std::sqrt((1.-wing.area_loss[k])*pressure_area):0.;
     return {rest,center,axis,normal,chord,1.-surviving,surviving,centre_shift};
 }
@@ -493,8 +493,8 @@ void Structure::frame_rails(int side,const ElasticState& response,double sweep) 
             value.rear=turn(rib.point(side,1),2);
             const double front=.5*(paths[4*k]+paths[4*k+1]);
             const double rear=.5*(paths[4*k+2]+paths[4*k+3]);
-            value.skin=saturate((.573*front+.427*rear)*part.mount);
-            value.hinge=saturate(rear*part.mount);
+            value.skin=saturate((.573*front+.427*rear)*part.mount/(sound_*sound_));
+            value.hinge=saturate(rear*part.mount/(sound_*sound_));
             return value;
         };
         if(j<split)edge=section(RootL+side,j);
@@ -562,8 +562,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.roll_bias=aero.lift_delta=aero.roll_delta=aero.side_delta=0.;
     aero.drag=system_drag;
     aero.yaw_bias=system_yaw;
-    const double carrier=section_health(Tail);
-    const double support[2]={carrier*section_health(StabL),carrier*section_health(StabR)};
+    const double carrier=surface_share(Tail);
+    const double support[2]={carrier*surface_share(StabL),carrier*surface_share(StabR)};
     if(!elevons)aero.tail=.5*(support[0]+support[1]);
     aero.pitch_damping=.243+.757*aero.tail;
     tail_incidence_rad_=sys.trim_incidence;
@@ -589,7 +589,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         if(change.squared()<1.e-18)continue;
         const double stock=std::max(0.,4.*piece.half.x*piece.half.z*(1.-missing(id))-piece.opened_m2);
         const bool tail=id==StabL || id==StabR;
-        const double share=tail?.097*piece.integrity():(1.-lift_fraction)*stock/std::max(.01,whole);
+        const double share=tail?.097*surface_share(id):(1.-lift_fraction)*stock/std::max(.01,whole);
         const Vec baseline=air+angular.cross(arm);
         auto loading=[&](Vec v){
             const double angle=std::atan2(-v.y,-v.z);
