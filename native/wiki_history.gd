@@ -6,6 +6,7 @@ const AIR:={
         ["从机头进气到两侧进气","苏霍伊早先的苏‑9 和苏‑11 使用机头进气，雷达与进气道共用机鼻。后继机型需要容纳更大的雷达天线。设计人员于是把进气口移到两侧，采用双发动力，前机身的空间由此重新分配。"],
         ["1960 年代 · 苏‑15 投产","早期飞机采用简单三角翼。随着试飞和部队使用经验积累，设计人员给机翼增加了后掠角较小的外翼段。增大的翼面积和前缘形状的改变，改善了低速飞行和着陆性能。"],
         ["1970 年代 · TM 型","TM 型把新雷达与 R‑13‑300 发动机结合在一起。发动机还能为吹气襟翼提供压缩空气。雷达罩的轮廓在生产中有所改变，较晚出现的弧形罩也装到了一部分早期飞机上，因此单看机鼻很难判定出厂批次。"],
+        ["翼下两种 R‑98M","早期的苏‑15 和后来的 TM 型分属不同批次。改进系统于 1973 年结束国家试验，1975 年 1 月 21 日正式采用。常见的一对挂弹外形相近，右侧的 R‑98MR 接收载机照射后的雷达回波，左侧的 R‑98MT 感受红外辐射。两侧的识别依据来自配装记录，单张侧面照片只能说明可见的一侧。"],
         ["退役后的红 16 号","苏‑15 系列退出一线后，部分飞机进入博物馆。基辅朱利亚尼收藏的红 16 号在两份机体档案中都对应制造编号 0915346。编号把这架展机同其他使用过相同红色战术号的飞机区分开。"],
         ["资料","乌克兰国家航空博物馆与国家博物馆藏品目录。马尔科夫斯基和普里霍琴科《苏-15 截击机》。《模型设计师》苏-15TM 三视图与仪表图。"]],
     "Mirage-2000-5":[
@@ -79,6 +80,7 @@ const AIR:={
         ["单座与双座","1988 年 12 月 10 日，首架单座原型机 A1 出厂，获名“经国号”。1989 年 5 月 28 日，A1 完成首飞。双座原型机 B1 于次年 7 月首飞。1991 年 6 月，四架原型机第一次编队飞行。"],
         ["从试制到改装","1992 年 2 月，首架先导生产型升空。十架先导机在 1993 年 11 月完成生产，随后转入量产。到 1999 年底，第 130 架已经完工。2010 至 2018 年间，服役机队又实施了“翔展”性能提升。"],
         ["持续改进与训练","双座型为教员提供了直接观察和接替操纵的位置。后来的性能提升则侧重任务计算机和座舱显示，使在役飞机能继续使用原有机体和动力系统。机队中同为单座的飞机也可能处于不同的改装阶段。"],
+        ["天剑二型与后续批次","早期的天剑二型（TC‑2）沿机腹前后布置，当前展品取自这一时期。后来有了增程型 TC‑2C。2024 年的报道展示了四枚带 TC2C 字样的挂弹。报道所列的 2021 年是量产节点，不能用来推定 1999 年出厂飞机当时的装备。"],
         ["资料","汉翔航空工业经国号研制记录及首飞三十周年回顾、空军 IDF 机型资料。"]],
     "J-12":[
         ["“小歼”的设想","20 世纪 60 年代末，南昌飞机制造厂开始研究一种小型歼击机。设计团队希望它能在较短的跑道上起落，便于维护和转场。短机身、单台涡喷发动机和机头进气口都服务于压低重量的目标。"],
@@ -122,6 +124,7 @@ const AIR_TW:={
         ["從機頭進氣到兩側進氣","蘇霍伊早先的蘇‑9 和蘇‑11 使用機頭進氣，雷達與進氣道共用機鼻。後繼機型需要容納更大的雷達天線。設計人員于是把進氣口移到兩側，採用雙發動力，前機身的空間由此重新分配。"],
         ["1960 年代 · 蘇‑15 投產","早期飛機採用簡單三角翼。隨著試飛和部隊使用經驗積累，設計人員給機翼增加了後掠角較小的外翼段。增大的翼面積和前緣形狀的改變，改善了低速飛行和著陸性能。"],
         ["1970 年代 · TM 型","TM 型把新雷達與 R‑13‑300 發動機結合在一起。發動機還能為吹氣襟翼提供壓縮空氣。雷達罩的輪廓在生產中有所改變，較晚出現的弧形罩也裝到了一部分早期飛機上，因此單看機鼻很難判定出廠批次。"],
+        ["翼下兩種 R‑98M","早期的蘇‑15 和後來的 TM 型分屬不同批次。改進系統於 1973 年結束國家試驗，1975 年 1 月 21 日正式採用。常見的一對掛彈外形相近，右側的 R‑98MR 接收載機照射後的雷達回波，左側的 R‑98MT 感受紅外輻射。兩側的識別依據來自配裝紀錄，單張側面照片只能說明可見的一側。"],
         ["退役後的紅 16 號","蘇‑15 系列退出一線後，部分飛機進入博物館。基輔朱利亞尼收藏的紅 16 號在兩份機體檔案中都對應制造編號 0915346。編號把這架展機同其他使用過相同紅色戰術號的飛機區分開。"],
         ["資料","烏克蘭國家航空博物館與國家博物館藏品目錄。馬爾科夫斯基和普里霍琴科《蘇-15 攔截機》。《模型設計師》蘇-15TM 三視圖與儀表圖。"]],
     "Mirage-2000-5":[
@@ -201,6 +204,7 @@ const AIR_TW:={
         ["單座與雙座","1988 年 12 月 10 日，首架單座原型機 A1 出廠，獲名「經國號」。1989 年 5 月 28 日，A1 完成首飛。雙座原型機 B1 於次年 7 月首飛。1991 年 6 月，四架原型機第一次編隊飛行。"],
         ["從試製到改裝","1992 年 2 月，首架先導生產型升空。十架先導機在 1993 年 11 月完成生產，隨後轉入量產。到 1999 年底，第 130 架已經完工。2010 至 2018 年間，服役機隊又實施了「翔展」性能提升。"],
         ["持續改進與訓練","雙座型為教員提供了直接觀察和接替操縱的位置。後來的性能提升則側重任務計算機和座艙顯示，使在役飛機能繼續使用原有機體和動力系統。機隊中同為單座的飛機也可能處于不同的改裝階段。"],
+        ["天劍二型與後續批次","早期的天劍二型（TC‑2）沿機腹前後配置，當前展品取自這一時期。後來有了增程型 TC‑2C。2024 年的報導展示了四枚帶 TC2C 字樣的掛彈。報導所列的 2021 年是量產節點，不能用來推定 1999 年出廠飛機當時的裝備。"],
         ["資料","漢翔航空工業經國號研製記錄及首飛三十周年回顧、空軍 IDF 機型資料。"]],
     "J-12":[
         ["「小殲」的設想","20 世紀 60 年代末，南昌飛機製造廠開始研究一種小型殲擊機。設計團隊希望它能在較短的跑道上起落，便於維護和轉場。短機身、單臺渦噴發動機和機頭進氣口都服務於壓低重量的目標。"],
@@ -238,6 +242,7 @@ const AIR_EN:={
         ["Making room for radar","The Su-9 and Su-11 shared the nose between intake and radar. The next interceptor needed more antenna space. Sukhoi moved the intakes to the sides and adopted two engines, changing the way the whole forward fuselage was arranged."],
         ["1960s · The Su-15 enters production","The first aircraft had a simple delta wing. Testing and service experience led to an outer panel with less leading-edge sweep. Its greater area and revised leading edge improved low-speed handling and landing performance."],
         ["1970s · The TM","The TM paired a revised radar with R-13-300 engines that also supplied compressed air to the flaps. The radome profile changed during production. Some earlier aircraft acquired the curved radome too, so its shape alone cannot establish the production batch."],
+        ["Two R-98M variants","State trials of the revised interception system ended in 1973. Formal acceptance followed on 21 January 1975. One documented Su-15TM fit paired an R-98MR on the right with an R-98MT on the left. The former received radar echoes from illumination by the aircraft. The latter sensed infrared radiation. The identification of the pair comes from the equipment record. Only the near side is clear in this photograph."],
         ["Red 16 in preservation","Some Su-15s went to museums when the fleet retired. Two airframe registers identify Red 16 at Kyiv Zhuliany by construction number 0915346. The factory number distinguishes this airframe from others that once carried the same tactical number."],
         ["Sources","Ukraine State Aviation Museum and Museum Fund of Ukraine. Markovsky and Prikhodchenko on the Su-15. Modelist-Konstruktor drawings of the Su-15TM and its instrument panel."]],
     "Mirage-2000-5":[
@@ -317,6 +322,7 @@ const AIR_EN:={
         ["One seat and two","The first single-seat prototype, A1, rolled out on 10 December 1988 and received the name Ching-kuo. Its first flight came on 28 May 1989. Two-seat prototype B1 followed in July 1990. All four prototypes flew together for the first time in June 1991."],
         ["Production and upgrades","The first pre-production aircraft flew in February 1992. Ten were complete by November 1993, clearing the way for series production. The 130th aircraft was finished by the end of 1999. The fleet underwent a further upgrade programme from 2010 to 2018."],
         ["Training and modernisation","The two-seat version gave the instructor a place to observe and take control. Later upgrades concentrated on the mission computer and cockpit displays, allowing much of the airframe and propulsion system to remain in service."],
+        ["Sky Sword II across two generations","The early TC-2s shown here were carried in tandem under the fuselage. The extended-range TC-2C came later. Footage reported in 2024 shows four stores marked TC2C. The 2021 date reported for production does not establish the equipment of an aircraft as delivered in 1999."],
         ["Sources","AIDC development chronology and first-flight anniversary, and the air force IDF reference page."]],
     "J-12":[
         ["A small fighter","In the late 1960s the Nanchang factory began work on a fighter that could use short runways and would be easy to maintain and relocate. Keeping weight down shaped the short fuselage, single turbojet and nose intake."],

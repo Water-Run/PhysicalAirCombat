@@ -238,6 +238,7 @@ const PLATES:={
     "An-22":{2:"engine-NK12MA"},
     "Lightning-F6":{2:"store-36"},
     "F-CK-1A":{0:"store-30"},
+    "Su-15TM":{3:"flagon-r98"},
     "store-7":{0:"alamo-r"},"store-15":{0:"alamo-t"},"store-10":{0:"early-dome"},
     "store-41":{0:"store-2"},"store-37":{0:"amraam-b"},"store-38":{0:"store-37"},
     "store-40":{1:"magic-flight"},"store-39":{0:"mica-nose"},"store-35":{0:"store-39"}}

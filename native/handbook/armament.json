@@ -30,7 +30,7 @@
     {"weapon": "天剑一型 TC-1", "operator": "台湾空军", "from": "1993", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍一型飛彈", "note": "英文条目写 1991 年与 1993 年两种", "code": 29},
     {"weapon": "天剑二型 TC-2", "operator": "台湾空军", "from": "1999", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/天劍二型飛彈", "note": "1996 年起已有预量产弹担任战备。2025 年 8 月仍有实弹射击报道", "code": 30},
     {"weapon": "万剑弹", "operator": "台湾空军", "from": "2015", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://zh.wikipedia.org/wiki/萬劍彈", "note": "英文条目写 2011 年服役，两处不一致。需升级后的机体", "code": 0},
-    {"weapon": "天剑二型增程型 TC-2C", "operator": "台湾空军", "from": "2021", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://def.ltn.com.tw/article/breakingnews/5148437", "note": "2021 年是量产年份，正式服役日期未查到。2024 年拍到一架挂 4 枚：机腹前后 2 枚、左右翼下各 1 枚。需升级后的机体", "production": true, "code": 0},
+    {"weapon": "天剑二型增程型 TC-2C", "operator": "台湾空军", "from": "2021", "to": "现役", "basis": "有记录", "confidence": "中", "source": "https://news.ebc.net.tw/news/living/414045", "note": "报道把 2021 年列作量产年份。2024 年出现四枚标有 TC2C 字样的挂飞画面。正式列装日期与弹体尺寸待核，本机代表 1999 年构型。", "production": true, "code": 0},
     {"weapon": "雄风三型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "低", "source": "https://www.yahoo.com/news/taiwan-testing-air-launched-supersonic-233328992.html", "note": "2025 年 2 月拍到挂试验弹，列装时间未定", "code": 0},
     {"weapon": "雄风二型空射型", "operator": "台湾空军", "from": "未服役", "to": "未服役", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/AIDC_F-CK-1_Ching-kuo", "note": "只试验，不提供", "code": 0},
     {"weapon": "AGM-65B", "operator": "台湾空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/AGM-65_Maverick", "note": "只有使用方名单", "code": 0},
@@ -78,10 +78,10 @@
     {"weapon": "MICA IR", "operator": "希腊空军", "from": "未查到", "to": "未查到", "basis": "有记录", "confidence": "中", "source": "https://en.wikipedia.org/wiki/MICA_(missile)", "note": "希腊同时使用雷达型与红外型。台湾是否采购红外型未查到", "code": 39}
   ]},
   "Su-15TM": {"year": "1985", "operator": "苏联国土防空军", "rows": [
-    {"weapon": "R-98MR", "operator": "苏联国土防空军", "from": "1975", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://military.wikireading.ru/54620", "note": "1973 年通过国家试验，1975 年 1 月正式采用。原表按试验年份记，改用正式采用年份。两型未完成机体挂架与外形复验。", "code": 0},
-    {"weapon": "R-98MT", "operator": "苏联国土防空军", "from": "1975", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://military.wikireading.ru/54620", "note": "1973 年通过国家试验，1975 年 1 月正式采用。原表按试验年份记，改用正式采用年份。两型未完成机体挂架与外形复验。", "code": 0},
-    {"weapon": "FAB-500", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Sukhoi_Su-15", "note": "", "code": 0},
-    {"weapon": "R-60M", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "2 枚 R-98M 加 2 枚 R-60M", "code": 4},
-    {"weapon": "UPK-23-250 吊舱", "operator": "苏联国土防空军", "from": "未查到", "to": "1996", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "两个，占用副油箱挂点", "code": 0}
+    {"weapon": "R-98MR", "operator": "苏联国土防空军", "from": "1975", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://www.16va.be/page_taran_r98.html", "note": "1975 年 1 月按改进型截击系统正式采用年份计。右侧雷达型，1989 年另有档案照片 DN-ST-89-08430。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0},
+    {"weapon": "R-98MT", "operator": "苏联国土防空军", "from": "1975", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://www.16va.be/page_taran_r98.html", "note": "1975 年 1 月按改进型截击系统正式采用年份计。左侧红外型，不能用右侧雷达型的照片代替。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0},
+    {"weapon": "FAB-500", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "低", "source": "https://en.wikipedia.org/wiki/Sukhoi_Su-15", "note": "1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0},
+    {"weapon": "R-60M", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://ru.wikipedia.org/wiki/Су-15", "note": "公开资料提到 70 年代末至 80 年代初增设 R‑60 系列挂点，M 型具体装机年份待核。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 4},
+    {"weapon": "UPK-23-250 吊舱", "operator": "苏联国土防空军", "from": "未查到", "to": "1991", "basis": "有记录", "confidence": "中", "source": "https://victorymuseum.ru/encyclopedia/technic/voenno-vozdushnye-sily/samolet-istrebitel-perekhvatchik-su-15tm-sssr/", "note": "胜利博物馆列有两个机炮吊舱。1991 年仅为该使用方机型上限。", "upperBound": true, "code": 0}
   ]}
 }

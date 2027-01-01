@@ -38,13 +38,17 @@ class HandbookText(unittest.TestCase):
             source = list(csv.DictReader(file))
         installed = {path.stem for path in (NATIVE / "components/known/aircraft").glob("*.json")}
         archive = article("armament")
-        actual = [dict(aircraft=model, **{k: v for k, v in row.items() if k not in ("code","production")})
+        actual = [dict(aircraft=model, **{k: v for k, v in row.items() if k not in ("code","production","upperBound")})
                   for model, series in archive.items() for row in series["rows"]]
         self.assertCountEqual(actual,[row for row in source if row["aircraft"] in installed])
         for model, series in archive.items():
             for row in series["rows"]:
                 self.assertTrue(row["source"].startswith("https://"))
                 self.assertIsInstance(row["code"],int)
+                self.assertEqual(row.get("upperBound",False),"使用方机型上限" in row["note"])
+                if model=="Su-15TM" and row["operator"]=="苏联国土防空军":
+                    self.assertTrue(row["upperBound"])
+                    self.assertEqual(row["to"],"1991")
         self.assertTrue(any(row.get("production") and row["code"] == 0 and "TC-2C" in row["weapon"]
                             for row in archive["F-CK-1A"]["rows"]))
         self.assertEqual({row["code"] for row in archive["J-8I"]["rows"] if row["weapon"]=="PL-2B"}, {43})

@@ -32,6 +32,7 @@ static func item_rows(id:String,code:int,options:Dictionary)->Array:
             if entry.get("production",false):
                 dates+=" · "+C.UI.text("量产年份")
             elif entry["to"]!=entry["from"]:dates+=" – "+C.UI.text(str(entry["to"]))
+            if entry.get("upperBound",false):dates+=" *"
             var status:="本构型可选" if available else "仅史料" if current else "其他使用方"
             var evidence:String="同系试射" if entry.basis=="试射过" else entry.basis
             var confidence:=C.UI.text("可信度")+ " " + str(entry.confidence)
@@ -40,7 +41,8 @@ static func item_rows(id:String,code:int,options:Dictionary)->Array:
             var info:=C.UI.text(entry.operator)+"    ·    "+C.UI.text(evidence)+"    ·    "+confidence
             var note:String=C.UI.text(entry.note) if N.locale.begins_with("zh") else info
             rows.append({"model":model,"code":kind,"name":name,"dates":dates,"href":href,
-                "status":C.UI.text(status),"available":available,"info":info,"source":entry.source,"note":note})
+                "status":C.UI.text(status),"available":available,"info":info,"source":entry.source,"note":note,
+                "upper":entry.get("upperBound",false)})
     return rows
 
 static func _line(holder:Control,value:String,x:float,y:float,width:float,px:int,color:Color,bold:=0)->Label:
@@ -97,5 +99,8 @@ static func table(parent:Control,span:float,y:float,id:String,code:int,options:D
             button.name="Source"
             button.tooltip_text=row.source
         top+=row_height
+    if rows.any(func(row):return row.upper):
+        var note:=C.UI.text("* 末年是该使用方停止使用这型飞机的年份。各项挂载的确切停用时间仍待核对。")
+        top=BOOK.paragraph(box,note,0.,top+6.,width,14,C.MUTED,labels)+7.
     box.size.y=top
     return y+top+10.

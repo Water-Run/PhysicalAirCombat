@@ -37,6 +37,8 @@ def generate(root):
         # when the operator released that item to a unit.
         if "量产年份" in row["note"]:
             entry["production"] = True
+        if "使用方机型上限" in row["note"]:
+            entry["upperBound"] = True
         entry["code"] = code
         page["rows"].append(entry)
     for key in sorted(service):

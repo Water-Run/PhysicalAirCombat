@@ -135,6 +135,18 @@ const DATA:={
         "related": false,
         "sha256": "4b1d0360c9b073ff5bab0462149521749eb0d6a0c7b37e10cf3cb2b6617ea7b6"
     },
+    "flagon-r98": {
+        "path": "res://reference_components/flagon-r98.jpg",
+        "title": "Su-15 Flagon.jpg",
+        "credit": "U.S. Department of Defense · DN-ST-89-08430",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Su-15_Flagon.jpg",
+        "license_url": "https://commons.wikimedia.org/wiki/File:Su-15_Flagon.jpg#Licensing",
+        "caption": "1989 年，苏‑15 右侧。翼下可见浅色弹体、前部小翼和宽大的后翼，图片说明标为 R‑98MR。远翼和挂架上缘被遮挡，不能据此辨认另一枚挂弹。",
+        "caption_en": "Right side of a Su-15, 1989. The pale store has small foreplanes and broad rear wings. The catalogue labels it R-98MR. The far wing and the upper pylon are obscured.",
+        "related": true,
+        "sha256": "24f9f6de134a2b22f38ae67895da935a909487271b67030599454028dd2d4e9e"
+    },
     "alamo-r": {
         "path": "res://reference_components/alamo-r.jpg",
         "title": "R-27 air-to-air missiles 01.jpg",

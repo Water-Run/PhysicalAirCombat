@@ -3,6 +3,11 @@ extends RefCounted
 ## Display strings only. Keep stable ids, user input and OSM names separate.
 const LANGUAGES:=["en","fr","de","ja","ko","ru","es"]
 const WORDS:={
+    "* 末年是该使用方停止使用这型飞机的年份。各项挂载的确切停用时间仍待核对。":["* The end year marks the operator’s retirement of the aircraft. Individual stores may have left service earlier.","* La dernière année concerne le retrait de l’avion par cet opérateur. Les dates de retrait des charges restent à confirmer.","* Das Endjahr bezieht sich auf die Ausmusterung des Flugzeugs beim Betreiber. Einzelne Außenlasten können früher entfallen sein.","* 末年は運用者が機体の使用を終えた年です。各搭載品の使用終了時期は確認中です。","* 마지막 연도는 이 운용국에서 기종이 퇴역한 해입니다. 각 탑재물의 사용 종료 연도는 미확인입니다.","* Указан последний год службы самолёта у этого оператора. Отдельные подвески могли снять раньше.","* El último año corresponde a la retirada del avión por este operador. Cada carga pudo retirarse antes."],
+    "NCSIST · 天劍二型 TC‑2":["NCSIST · Sky Sword II","NCSIST · Sky Sword II","NCSIST · Sky Sword II","NCSIST · 天剣二型","NCSIST · 톈젠 II","NCSIST · Sky Sword II","NCSIST · Sky Sword II"],
+    "東森新聞 · TC‑2C":["EBC News · TC‑2C","EBC News · TC‑2C","EBC News · TC‑2C","東森新聞 · TC‑2C","EBC 뉴스 · TC‑2C","EBC News · TC‑2C","EBC News · TC‑2C"],
+    "歼七系列 · 军械系统":["J-7 family · Armament","Famille J-7 · Armement","J-7-Reihe · Bewaffnung","J-7 系列の兵装","J-7 계열 무장","Семейство J-7 · Вооружение","Familia J-7 · Armamento"],
+    "歼‑7G · 2004 年构型":["J-7G · 2004 configuration","J-7G · Version 2004","J-7G · Stand 2004","J-7G · 2004 年仕様","J-7G · 2004년 형상","J-7G · Версия 2004 года","J-7G · Versión de 2004"],
     "供弹组断开":["Feed disconnected","Alimentation coupée","Zufuhr getrennt","給弾系統切断","급탄 장치 분리","Подача отключена","Alimentación cortada"],
     "持续照射":["Illuminating","Illumination","Beleuchtung","照射継続","조사 중","Подсветка","Iluminación"],
     "外照中断":["Illumination lost","Éclairage perdu","Beleuchtung aus","外部照射停止","외부 조사 끊김","Нет подсветки","Sin iluminación"],

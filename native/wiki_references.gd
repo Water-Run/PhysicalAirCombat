@@ -13,6 +13,8 @@ const SOURCES:={
         ["USAF · F-15", "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/level/f-15-eagle/"],
         ["USAF · APG-63", "https://www.ang.af.mil/Media/Article-Display/Article/436008/air-guard-rolls-out-new-radar-for-f-15/"]],
     "J-7G": [
+        ["歼七系列 · 军械系统", "https://k.sina.com.cn/article_7233345911_1af24197700100i13f.html"],
+        ["歼‑7G · 2004 年构型", "https://mil.news.sina.com.cn/2004-10-30/1207238673.html"],
         ["中国军网 · 歼-7E", "https://www.81.cn/kj_208559/9876715.html?big=fan"],
         ["中国航空报 · 歼-7G", "https://news.sohu.com/20041201/n223273267.shtml"]],
     "J-8I": [
@@ -28,6 +30,8 @@ const SOURCES:={
         ["USAF Museum · YF-5A", "https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196074/northrop-yf-5a-freedom-fighter/"],
         ["AFLCMC · F-5E", "https://www.aflcmc.af.mil/NEWS/Article-Display/Article/3476495/this-week-in-aflcmc-history-july-31-august-4-2023/"]],
     "F-CK-1A": [
+        ["NCSIST · 天劍二型 TC‑2", "https://www.ncsist.org.tw/csistdup/products/product.aspx?catalog=8&product_Id=88"],
+        ["東森新聞 · TC‑2C", "https://news.ebc.net.tw/news/living/414045"],
         ["AIDC · IDF", "https://www.aidc.com.tw/tw/news20190529.asp"],
         ["空軍 · IDF", "https://air.mnd.gov.tw/TW/Weapon/Weapon_Detail.aspx?CID=55&ID=89"]],
     "H-6N": [
@@ -49,6 +53,8 @@ const SOURCES:={
         ["Ростех · Ту-154", "https://www.rostec.ru/media/news/tu-154-sovershil-posledniy-passazhirskiy-polet-v-rossii/"],
         ["ТАСС · RA-85684", "https://tass.ru/info/6766495"]],
     "Su-15TM": [
+        ["Союз авиапроизводителей · Су‑15‑98М", "https://www.aviationunion.ru/media/news/21063/"],
+        ["16 VA · R‑98MR / R‑98MT", "https://www.16va.be/page_taran_r98.html"],
         ["Kyiv · Су-15ТМ", "https://aviamuseum.com.ua/ua/exposition/exposition/kb-suhogo/152-su-15tm"],
         ["Museum Fund of Ukraine", "https://museum.mincult.gov.ua/en/collections/litak-su-15tm"]],
     "Mirage-2000-5": [
