@@ -291,7 +291,7 @@ func _layout(request:int)->void:
 
 func step_back()->bool:
     if article!=null and article.visible:
-        if article.close_photo():return true
+        if article.close_photo() or article.notes.back():return true
         _bench_view()
         from_article=false
         return true

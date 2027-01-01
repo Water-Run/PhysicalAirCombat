@@ -329,7 +329,7 @@ func _story(y:=14.)->float:
         picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         picture.mouse_filter=MOUSE_FILTER_IGNORE
         C.place(panel,picture,x,y,w,h)
-        var caption:=PHOTO.caption(story_code)+"\n"+PHOTO.credit(story_code)
+        var caption:=PHOTO.legend(1,PHOTO.caption(story_code))+"\n"+PHOTO.credit(story_code)
         bottom=BOOK.paragraph(panel,caption,x,y+h+8.,w,15,C.MUTED,heights)+14.
         heights.back().name="HistoryCaption"
         if wide:col+=w+26.

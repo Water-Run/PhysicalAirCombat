@@ -97,7 +97,7 @@ const ITEMS:={
         ["1982 年，虎鲨原型机开始试飞。飞机最终没有批量生产，‑100 这条分支因而与少数几架原型机紧密相连。F404 的其他型号则继续在作战飞机和高级教练机上使用。","Flight trials of the Tigershark began in 1982. The aircraft never entered production, so the -100 remained closely associated with a handful of prototypes. Other members of the F404 family found long careers in fighters and advanced trainers."],
         "GE Aerospace · F404"],
     "engine-F100-PW-220":[
-        ["F100 是普惠为新一代战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型广为人知的一项改进是数字电子控制，它改变了发动机如何响应飞行员的油门动作。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
+        ["F100 是普惠为美国空军战斗机研制的加力涡扇家族。F‑15 把两台发动机并列装在后机身，F‑16 则采用单发。‑220 型广为人知的一项改进是数字电子控制，它改变了发动机如何响应飞行员的油门动作。","Pratt & Whitney’s F100 afterburning turbofan powered the twin-engine F-15 and the single-engine F-16. The -220 introduced digital electronic control, changing how the engine responded to a pilot’s movement of the throttle."],
         ["机体与发动机并行研制","Developing the Eagle and its engine"],
         ["早期 F‑15 采用 F100‑PW‑100。在试飞和服役中，发动机需要经历从低功率到高推力的反复变化。如何让不同转速的压气机平稳过渡，与最大推力同样影响实际使用。","Early Eagles used the F100-PW-100. Repeated changes between low and high power in trials and service highlighted the importance of smooth transitions between operating points as well as peak thrust."],
         ["电子控制进入机队","Digital control enters service"],
@@ -111,10 +111,10 @@ const ITEMS:={
         ["教练机每天有大量起落和功率变化。随着 T‑38 的使用年限延长，J85 持续接受维修和翻修。早期 F‑5A 的 ‑13 型和后期 F‑5E 的动力来自同一家族，但对应不同的飞机改型。","Training brings frequent takeoffs, landings and changes in power. The long life of the T-38 sustained overhaul work on the J85. The -13 on the early F-5A and the later engines on the F-5E represent different stages of the same family."],
         "GE Aerospace · J85"],
     "engine-CFM56-7B26":[
-        ["CFM56‑7B26 是波音 737 新一代系列使用的高涵道比涡扇之一。它的大风扇需要足够的离地间隙，发动机附件因此更多地布置在侧面。短舱下缘略平，是 737 机翼高度和发动机直径共同留下的特征。","The CFM56-7B26 is a high-bypass turbofan offered on the Boeing 737 Next Generation. Limited ground clearance led to accessories being positioned towards the sides. The slightly flattened underside reflects the relationship between wing height and fan diameter."],
+        ["CFM56‑7B26 是波音在 20 世纪 90 年代推出的“新一代 737”（NG）系列所用的高涵道比涡扇之一。它的大风扇需要足够的离地间隙，发动机附件因此更多地布置在侧面。短舱下缘略平，是 737 机翼高度和发动机直径共同留下的特征。","The CFM56-7B26 is a high-bypass turbofan for the family Boeing marketed in the 1990s as the Next-Generation 737 (NG). Limited ground clearance led to accessories being positioned towards the sides. The slightly flattened underside reflects the relationship between wing height and fan diameter."],
         ["保留低机身","Keeping a low fuselage"],
         ["早期 737 的机身接近地面，有利于在地面设施简单的机场装卸行李。换装直径更大的 CFM56 后，设计人员把发动机向机翼前方移动，并重新安排短舱内部空间。","The original 737 sat low to ease ground handling at airports with limited equipment. The larger CFM56 family brought a more forward engine position and a rearrangement of equipment within the nacelle."],
-        ["新一代 737","The Next Generation"],
+        ["737 NG 的动力","Power for the 737 NG"],
         ["1997 年，737‑800 开始试飞，随后在 1998 年交付首家用户。‑7B 系列配合新机翼进入航线，航空公司按飞机的重量和使用需求选用不同推力等级。‑7B26 就是其中一种。","The 737-800 began flight tests in 1997 and reached its first operator in 1998. The -7B family entered service with the new wing. Airlines chose between thrust ratings according to aircraft weight and route needs, including the -7B26."],
         "CFM International · 737NG"],
     "engine-CFM56-5C4":[
@@ -234,7 +234,7 @@ const ITEMS:={
         ["早期型号的引进与生产","Introduction and production"],
         ["20 世纪 60 年代，中国开始建立配套的设计、生产和试验体系。霹雳‑2 见证了从引进型号到组织国内批量生产的过程，也成为后来若干改型的起点。","During the 1960s China built up a domestic system for design, production and trials. The PL-2 illustrates the transition from an imported type to domestic series production and later variants."],
         ["一个名称，多种批次","One name, several versions"],
-        ["霹雳‑2 这个名称有时泛指整个系列，馆藏记录则可能只对应某一批次。后来的霹雳‑5 等型号在新一代飞机上逐渐接替了早期产品的角色。","The PL-2 name can refer to the whole family, while a museum record may describe one particular production version. Later types such as the PL-5 gradually took over the role on newer aircraft."],
+        ["霹雳‑2 这个名称有时泛指整个系列，馆藏记录则可能只对应某一批次。后来的霹雳‑5 等型号在后续机型上逐渐接替了早期产品的角色。","The PL-2 name can refer to the whole family, while a museum record may describe one particular production version. Later types such as the PL-5 gradually took over the role on newer aircraft."],
         "北京航空航天博物馆 · 霹雳-2"],
     "store-13":[
         ["霹雳‑5E 是霹雳‑5 家族的后期红外改型。这个家族经历了较长的研制和改进过程，相关资料跨越了从早期歼击机到后期出口型飞机的多个年代。","The PL-5E is a later infrared variant of the PL-5 family. Its long development history spans several generations of Chinese fighters and aircraft developed for export."],
@@ -272,9 +272,9 @@ const ITEMS:={
         ["从米格‑21 后期型到米格‑29 的早期服役资料中，都能找到这一家族。后来 R‑73 逐步普及，R‑60M 仍在部分机队和博物馆的馆藏中保留下来。","The family appears in records ranging from late MiG-21s to early MiG-29 service. As the R-73 became more common, the R-60M remained in some fleets and in museum collections."],
         "VHÚ Praha · 航空馆藏 / R-60"],
     "store-5":[
-        ["R‑73 是苏联在 20 世纪 80 年代投入使用的新一代近距红外导弹，常与米格‑29、苏‑27 一同出现。北约识别代号为 AA‑11 Archer，中文资料也常译作“弓箭手”。","The R-73 was a new Soviet short-range infrared missile of the 1980s, often associated with the MiG-29 and Su-27. NATO assigned it the reporting name AA-11 Archer."],
-        ["与新一代战斗机一起出现","A new fighter generation"],
-        ["R‑73 的发展时期与米格‑29 和苏‑27 的研制相近。新一代战斗机开始更紧密地整合座舱显示、飞行员视线和机载传感器。它也因此经常出现在这一时期的座舱技术回顾中。","The R-73 was developed during the same broad period as the MiG-29 and Su-27. Cockpit displays, pilot sight lines and aircraft sensors were becoming more closely integrated, a change often discussed in histories of this generation."],
+        ["R‑73 是苏联在 20 世纪 80 年代投入使用的近距红外导弹，常与米格‑29、苏‑27 一同出现。北约识别代号为 AA‑11 Archer，中文资料也常译作“弓箭手”。","The R-73 was a new Soviet short-range infrared missile of the 1980s, often associated with the MiG-29 and Su-27. NATO assigned it the reporting name AA-11 Archer."],
+        ["与米格‑29、苏‑27 同期研制","A new fighter generation"],
+        ["R‑73 的发展时期与米格‑29 和苏‑27 的研制相近。这两型战斗机开始更紧密地整合座舱显示、飞行员视线和机载传感器。它也因此经常出现在这一时期的座舱技术回顾中。","The R-73 was developed during the same broad period as the MiG-29 and Su-27. Cockpit displays, pilot sight lines and aircraft sensors were becoming more closely integrated, a change often discussed in histories of this generation."],
         ["德国统一后的机队","After German reunification"],
         ["德国统一后，原东德空军的米格‑29 与配套装备转入联邦德国空军。两套航空装备体系在同一支空军中并存，留下了较为特殊的飞行与训练记录。","German reunification transferred East German MiG-29s and their associated equipment to the Luftwaffe. The coexistence of two aviation traditions in one air force left a distinctive record of flying and training."],
         "MiG-29 · R-73 / Luftwaffenmuseum"],
@@ -290,7 +290,7 @@ const ITEMS:={
         ["一个系列的不同分支","Variants of one family"],
         ["R‑27 在发展过程中形成雷达和红外等分支，R 型与 T 型是其中两个常见编号。机身中部醒目的翼面让它们看起来很相似，型号后缀则保留了不同设备的线索。","The R-27 programme produced radar and infrared branches, including the familiar R and T. Their prominent mid-body fins give them a family resemblance while the suffix distinguishes their equipment."],
         ["机队与馆藏","Service and preservation"],
-        ["随着新一代苏制战斗机进入各国空军，R‑27 也出现在海外航空展览和博物馆。展出的训练件往往另有标记，展签所列的批次比涂装更能说明身份。","As the new Soviet fighters entered service abroad, the R-27 also appeared at exhibitions and museums. Training examples often carry different markings, making accession records more useful than paint alone for identification."],
+        ["随着米格‑29、苏‑27 等苏制战斗机进入各国空军，R‑27 也出现在海外航空展览和博物馆。展出的训练件往往另有标记，展签所列的批次比涂装更能说明身份。","As the new Soviet fighters entered service abroad, the R-27 also appeared at exhibitions and museums. Training examples often carry different markings, making accession records more useful than paint alone for identification."],
         "R-27R · 航空馆藏与型号资料"],
     "store-15":[
         ["R‑27T 与 R‑27R 属于同一个家族，T 型采用红外探测。它与近距的 R‑60 和 R‑73 出自不同项目，虽然经常在同一架飞机的挂载资料中出现，机体尺寸和研制背景却有明显差别。","The R-27T is the infrared branch of the family that includes the R-27R. It came from a different programme from the R-60 and R-73, despite often appearing in equipment records for the same aircraft."],
@@ -307,7 +307,7 @@ const ITEMS:={
         ["A、B 早期型采用相同的未截尖大弹翼布局，C 系列起改为截尖翼。本模拟器把编码 16 标为 AIM‑120A 参照构型：主图是 AIM‑120A 馆藏照，三维展品却沿用通用训练骨架的拟合尺寸（比公开 3.66 m 弹长略短），质量、战斗部与导引也未按某一实物批次实装。","Early A and B variants share the same unclipped wing planform, whereas the C series introduced clipped fins. The simulator labels store code 16 with the AIM-120A external reference: its main photo is an AIM-120A museum example, while the 3D exhibit still uses fitted dimensions of the shared training skeleton (shorter than the published 3.66 m length). Mass, warhead and guidance are not modelled to a specific production batch."],
         "USAF · AIM-120 AMRAAM"],
     "store-26":[
-        ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等新一代战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
+        ["霹雳‑12 是中国研制的中距雷达型空对空导弹。它的公开亮相与歼‑10 等战斗机进入公众视野的时间相近，后来也出现在多种飞机的静态展示中。","The PL-12 is a Chinese medium-range radar air-to-air missile. Its public appearance coincided with growing interest in a new generation of fighters including the J-10. It has since appeared on several display aircraft."],
         ["航电系统的转变","A changing avionics suite"],
         ["早期国产战斗机的机鼻空间受到进气道约束。后来飞机改用机腹或两侧进气，更大的机鼻容纳了新的雷达和设备。这一变化与中距雷达型装备的发展处于同一时期。","In many early Chinese fighters the nose intake limited space for equipment. Side or ventral inlets freed the nose for new radar and electronics during the development of medium-range radar weapons."],
         ["2018 年 · 珠海","Zhuhai in 2018"],
@@ -335,7 +335,7 @@ const ITEMS:={
         ["有些公开资料写作 AIM‑9P‑4，有些连写为 AIM‑9P4。检索时，两种写法指向同一件展品。具体飞机能选择的装备仍以该机型的装配表为准。","Records use both AIM-9P-4 and AIM-9P4. The two spellings identify the same exhibit. Aircraft in the simulator use their individual equipment lists."],
         "USAF · AIM-9 / IDF"],
     "store-35":[
-        ["MICA 是法国为新一代战斗机研制的空对空导弹家族，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
+        ["MICA 是法国为幻影 2000‑5 等战斗机研制的空对空导弹家族，包括雷达和红外两个主要分支。幻影 2000‑5 的机腹布置了前后两对挂位，这成为该型机与早期幻影 2000 的区别之一。","MICA is a French air-to-air missile family with radar and infrared branches. Two pairs of fuselage stations are a distinctive feature of the Mirage 2000-5 compared with earlier versions of the Mirage 2000."],
         ["幻影 2000 的改进","Modernising the Mirage 2000"],
         ["法国在发展幻影 2000‑5 时更新了机载雷达、显示设备和挂载组合。MICA 与这批飞机同期进入机队，后来又扩展到阵风等飞机。","Development of the Mirage 2000-5 brought changes to radar, displays and aircraft stores. MICA entered service with this generation and was subsequently adopted on aircraft including the Rafale."],
         ["展品对应的批次","The exhibit"],

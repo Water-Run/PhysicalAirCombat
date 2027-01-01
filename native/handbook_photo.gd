@@ -42,6 +42,16 @@ static func caption(code:String)->String:
 static func unavailable()->String:
     return BOOK.words("暂无可用实拍，图为模拟机型俯视轮廓。","暫無可用實拍，圖為模擬機型俯視輪廓。","No photograph available. Simulator plan view.")
 
+static func legend(number:int,description_text:String)->String:
+    return BOOK.words("图 %d","圖 %d","Fig. %d")%number+"    "+description_text
+
+static func number(sheet:Control,code:String)->int:
+    var figures:Dictionary=sheet.get_meta("figures",{})
+    if not figures.has(code):
+        figures[code]=figures.size()+1
+        sheet.set_meta("figures",figures)
+    return figures[code]
+
 static func credit(code:String)->String:
     var data:=description(code)
     return str(data.credit)+"   ·   "+str(data.license)
@@ -102,7 +112,7 @@ static func draw(sheet:Control,code:String,x:float,y:float,w:float,max_h:float,h
             icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             C.place(tint,icon,6.,6.,20.,20.)
     y+=h+10.
-    var line:=caption(code) if tex!=null else unavailable()
+    var line:=legend(number(sheet,code),caption(code) if tex!=null else unavailable())
     y=BOOK.paragraph(sheet,line,x,y,w,15,C.INK,heights)
     heights.back().name=ident+"Caption"
     if tex!=null:
@@ -122,7 +132,7 @@ static func draw(sheet:Control,code:String,x:float,y:float,w:float,max_h:float,h
         y+=36.
     return y+10.
 
-static func viewer(parent:Control,code:String,close:Callable)->Control:
+static func viewer(parent:Control,code:String,close:Callable,figure:=1)->Control:
     var zoom:=Control.new()
     zoom.name="Photograph"
     C.full(parent,zoom)
@@ -137,6 +147,9 @@ static func viewer(parent:Control,code:String,close:Callable)->Control:
     reader.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     C.place(zoom,reader,margin,56.,area.x-margin-4.,area.y-60.)
     var body:=Control.new()
+    var figures:={}
+    figures[code]=figure
+    body.set_meta("figures",figures)
     body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     reader.add_child(body)
     var captions:Array[Label]=[]

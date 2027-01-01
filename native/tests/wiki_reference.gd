@@ -18,6 +18,8 @@ var plates:Dictionary={}
 var studies:Dictionary={}
 var concepts:Dictionary={}
 var views:=0
+var with_notes:=0
+var annotations:=0
 var data:=ProjectSettings.globalize_path("res://../data")
 
 func _initialize()->void:
@@ -64,6 +66,15 @@ func verify_entry(id:String,air:=false)->void:
     studies[id]=true
 
 func check_layout(page:Control,id:String)->void:
+    if not page.notes.items.is_empty():with_notes+=1
+    for i in page.notes.items.size():
+        var note:Dictionary=page.notes.items[i]
+        annotations+=1
+        check(note.button.size.x>10 and note.button.size.y>10 and note.body.length()>20,"marker "+id)
+        check(note.line.text[note.pos]==page.notes.SUPERSCRIPT[i],"number "+id)
+        for source in note.sources:check(source[1].begins_with("https://"),"note source "+id)
+    if id in ["engine-CFM56-7B26","turbofan"]:
+        check(page.notes.items.any(func(item):return item.title=="737 NG"),"missing NG note "+id)
     var seen:Array[Rect2]=[]
     for label in page.heights:
         var r:Rect2=label.get_rect()
@@ -149,5 +160,6 @@ func run()->void:
             await exercise(page,"store-"+str(code))
         print("Checked ",lang," views ",views)
     sim.close()
+    print("Inline notes ",annotations," across ",with_notes," views")
     print("Wiki studies ",studies.size()," topics ",concepts.size()/LANGS.size()," photos ",plates.size()," views ",views," failures ",failures)
     quit(int(failures>0))

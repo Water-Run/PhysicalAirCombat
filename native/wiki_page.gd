@@ -21,11 +21,12 @@ var illustration:FIGURE
 var enlarged:Control
 var expanded_figure:FIGURE
 var photo_view:Control
+var notes:=preload("res://handbook_notes.gd").new()
 
 func _open_photo(subject:String)->void:
     if is_instance_valid(photo_view):return
     get_node("Article").hide()
-    photo_view=PHOTO.viewer(self,subject,step_back)
+    photo_view=PHOTO.viewer(self,subject,step_back,PHOTO.number(sheet,subject))
 
 func _enlarge(event:InputEvent=null)->void:
     if event!=null and not (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):return
@@ -54,7 +55,7 @@ func step_back()->bool:
         var picture:=find_child("ReferenceView",true,false) as Button
         if picture!=null:picture.grab_focus()
         return true
-    if not is_instance_valid(enlarged):return false
+    if not is_instance_valid(enlarged):return notes.back()
     illustration.get_node("DiagramPosition").value=expanded_figure.t
     if illustration.swept!=expanded_figure.swept:illustration.get_node("Sweep").pressed.emit()
     remove_child(enlarged)
@@ -84,6 +85,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     BOOK.header(self,catalog.title_for(code),BOOK.words("知识","知識","REFERENCE")+"    /    "+record.group,
         record.term,has_back,pad,span)
     var scroller:=ScrollContainer.new()
+    notes.prepare(code,scroller)
     scroller.name="Article"
     scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     C.place(self,scroller,pad,119.,size.x-pad-5.,size.y-123.)
@@ -96,7 +98,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     var w:=span-aside-gutter if wide else span
     content_width=w
     var x:=span-aside
-    var y:=BOOK.prose(sheet,record.lead,0.,24.,w,heights,21,C.INK,false,8)+16.
+    var y:=notes.prose(sheet,record.lead,0.,24.,w,heights,21,8)+16.
     var aux:=24. if wide else y
     if not str(record.figure).is_empty():
         var figure:=FIGURE.new()
@@ -108,7 +110,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         var expand:=C.button(sheet,BOOK.words("展开图示","展開圖示","Enlarge"),x+aside-131.,aux+338.,131.,32.,_enlarge,"ghost","expand-all",14)
         expand.name="OpenDiagram"
         aux+=375.
-        var note:String=BOOK.words("图 1    ","圖 1    ","Fig. 1    ")+record.title
+        var note:String=PHOTO.legend(PHOTO.number(sheet,"diagram"),record.title)
         note+=BOOK.words("示意图。滑块控制图中的变化。","示意圖。滑桿控制圖中的變化。","  ·  Interactive diagram")
         aux=BOOK.paragraph(sheet,note,x,aux,aside,15,C.MUTED,heights)+14.
         heights.back().name="DiagramCaption"
@@ -127,7 +129,8 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     for row in sections:
         if str(row[1]).is_empty():continue
         y=BOOK.chapter(sheet,row[0],0.,y,w,heights)
-        y=BOOK.prose(sheet,row[1],0.,y,w,heights,18,C.INK)+21.
+        y=notes.prose(sheet,row[1],0.,y,w,heights)+21.
+    y=notes.draw(sheet,y,w,heights)
     var sources:=LANDMARKS.sources(code)
     if sources.is_empty():sources=preload("res://wiki_references.gd").SOURCES.get(code,[])
     if not sources.is_empty():

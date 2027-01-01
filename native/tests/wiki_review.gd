@@ -157,6 +157,23 @@ func run()->void:
             active.get_node("ReturnArticle").pressed.emit()
             check(get_nodes_in_group("engine_audition").is_empty(),"audio after opening article")
             await shot(key.replace("/","-")+"-reference")
+            if key=="air/B737-800":
+                var notes=active.article.notes
+                check(notes.items.size()==4 and notes.items[0].title=="737 NG","NG should be footnote 1")
+                if notes.items.size()==4:
+                    var mark:Button=notes.items[0].button
+                    check(mark.size.x>10 and mark.size.y>10 and not mark.tooltip_text.is_empty(),"note target")
+                    var old_y:int=active.article.scroll.scroll_vertical
+                    mark.pressed.emit()
+                    await shot("737-notes")
+                    check(active.article.scroll.scroll_vertical>old_y and "2011" in notes.items[0].body,"missing dated explanation")
+                    check(app.manual_back() and active.article.visible and active.article.scroll.scroll_vertical==old_y,"note back")
+                    notes.items[3].button.pressed.emit()
+                    notes.items[3].back.pressed.emit()
+                    check(active.article.scroll.scroll_vertical==old_y,"note cross-link")
+                for pair in [["ReferenceCaption",1],["StudyCaption",2],["PeriodPhoto0Caption",3]]:
+                    var label:=active.article.sheet.get_node(pair[0]) as Label
+                    check(label.text.begins_with(preload("res://handbook_photo.gd").legend(pair[1],"")),"figure number "+pair[0])
             var reader_index:=active.article.index as OptionButton
             reader_index.item_selected.emit(1)
             await shot(key.replace("/","-")+"-detail")
@@ -168,6 +185,9 @@ func run()->void:
             if photo:
                 var offset:int=active.article.scroll.scroll_vertical
                 photo.pressed.emit()
+                if key=="air/B737-800":
+                    var expanded:=active.article.zoom.find_child("FullCaption",true,false) as Label
+                    check(expanded.text==active.article.sheet.get_node("StudyCaption").text,"enlarged caption changed")
                 check(app.manual_back() and active.article.visible,"detail photo return "+key)
                 await process_frame
                 check(offset==active.article.scroll.scroll_vertical,"photo lost position "+key)

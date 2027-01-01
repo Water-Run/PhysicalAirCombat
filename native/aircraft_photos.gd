@@ -138,9 +138,9 @@ const DATA:={
     },
     "B737-800": {
         "path": "res://reference_aircraft/B737-800.webp",
-        "caption": "福州航空波音 737-800，B-1348，郑州新郑机场。",
-        "caption_en": "Fuzhou Airlines Boeing 737-800 B-1348 at Zhengzhou Xinzheng.",
-        "caption_tw": "福州航空波音 737-800，B-1348，鄭州新鄭機場。",
+        "caption": "福州航空的 737‑800（B‑1348）在郑州新郑机场。机鼻已抬起，主轮仍贴近跑道。",
+        "caption_en": "Fuzhou Airlines 737-800 B-1348 at Zhengzhou Xinzheng. The nose is up and the main wheels are still close to the runway.",
+        "caption_tw": "福州航空的 737‑800（B‑1348）在鄭州新鄭機場。機鼻已抬起，主輪仍貼近跑道。",
         "credit": "Windmemories",
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20240420_Boeing_737-8AL%28WL%29_of_Fuzhou_Airlines_%28B-1348%29_at_CGO_01.jpg",

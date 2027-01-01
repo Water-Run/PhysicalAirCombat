@@ -90,7 +90,7 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
         if enlarge!=null:
             enlarge.pressed.emit()
             check(is_instance_valid(article.zoom) and page.step_back() and article.visible,"photo back navigation")
-    else:check(caption.text==PHOTO.unavailable(),"missing photo not marked")
+    else:check(caption.text==PHOTO.legend(1,PHOTO.unavailable()),"missing photo not marked")
     article.get_node("InspectModel").pressed.emit()
     check(page.pane_mode==1 and not article.visible and page.model_view.visible,"inspection mode")
     check(page.step_back() and article.visible,"inspection did not return to article")

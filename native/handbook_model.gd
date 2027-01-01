@@ -44,9 +44,9 @@ const FORM:={
         "殲‑7G 是殲‑7 系列後期的單座輕型殲擊機。早期殲‑7 的三角翼適合高速飛行，在低速轉彎和進近時卻需要較大的迎角。殲‑7E 改用內外段後掠角不同的雙三角翼，G 型繼承了這副機翼，并把改進重點放在雷達、平視顯示器和駕駛員視野上。",
         "The J-7G was a late single-seat development of the J-7. The original delta favoured high speed but needed a high angle of attack in slow turns and on approach. The J-7E reduced the sweep of the outer wing panels. The G retained this double delta and concentrated on radar, the head-up display and the pilot’s field of view."],
     "B737-800":[
-        "737‑800 是波音新一代 737 系列的加长型，面向客流量较大的中短程航线。它保留了单通道、每排六座的常见客舱布局，换用新机翼和 CFM56‑7B 发动机。较低的机身方便旅客和地勤接近舱门，也给翼下发动机留下了有限的离地空间，因而进气唇下缘较平。",
-        "737‑800 是波音新一代 737 系列的加長型，面向客流量較大的中短程航線。它保留了單通道、每排六座的常見客艙布局，換用新機翼和 CFM56‑7B 發動機。較低的機身方便旅客和地勤接近艙門，也給翼下發動機留下了有限的離地空間，因而進氣唇下緣較平。",
-        "The 737-800 is the stretched member of Boeing’s Next Generation 737 family for busy short and medium routes. It kept the familiar six-abreast, single-aisle cabin and introduced a revised wing and CFM56-7B engines. A low fuselage eases ground handling but leaves little space under the engines, giving the intake lip its flattened lower edge."],
+        "20 世纪 90 年代，波音以“新一代 737”（NG）为名推广一批改进型客机。737‑800 是其中的加长型，面向客流量较大的中短程航线。它保留单通道、每排六座的常见布局，采用面积更大的机翼和 CFM56‑7B 发动机。机翼下方离地空间有限，发动机进气口的下缘因而较平。",
+        "20 世紀 90 年代，波音以「新一代 737」（NG）為名推廣一批改進型客機。737‑800 是其中的加長型，面向客流量較大的中短程航線。它保留單走道、每排六座的常見配置，採用面積更大的機翼和 CFM56‑7B 發動機。機翼下方離地空間有限，發動機進氣口的下緣因而較平。",
+        "In the 1990s Boeing marketed a family of redesigned jets as the Next-Generation 737 (NG). The 737-800 was a stretch for busy short and medium routes. It kept the familiar six-abreast, single-aisle cabin and introduced a revised wing and CFM56-7B engines. A low fuselage eases ground handling but leaves little space under the engines, giving the intake lip its flattened lower edge."],
     "F-5A":[
         "F‑5A 自由战士源于诺斯罗普的轻型飞机研究。两台小型 J85 发动机让设计人员能在紧凑机身中保留双发配置。简单的机载设备和较低的保障需求有利于出口，多个国家后来还建立了本地生产线。F‑5A 是早期单座型，与配有火控雷达、机体也有变化的 F‑5E 分属不同发展阶段。",
         "F‑5A 自由戰士源于諾斯羅普的輕型飛機研究。兩臺小型 J85 發動機讓設計人員能在緊湊機身中保留雙發配置。簡單的機載設備和較低的保障需求有利于出口，多個國家後來還建立了本地生產線。F‑5A 是早期單座型，與配有火控雷達、機體也有變化的 F‑5E 分屬不同發展階段。",
@@ -157,6 +157,7 @@ static func term(label:String)->String:
 
 const STUDIES=preload("res://wiki_studies.gd")
 const REFERENCES=preload("res://wiki_references.gd")
+var notes:=preload("res://handbook_notes.gd").new()
 var headings:Array=[]
 var offsets:Array[int]=[]
 var index:OptionButton
@@ -167,6 +168,7 @@ func _mark(title:String,y:float)->void:
     offsets.append(maxi(0,roundi(y-14.)))
 
 func _jump(i:int)->void:
+    notes.origin=-1
     scroll.scroll_vertical=offsets[i]
     _locate()
 
@@ -249,7 +251,8 @@ func _open_photo(code:="")->void:
     if is_instance_valid(zoom):return
     previous_focus=get_viewport().gui_get_focus_owner()
     for child in get_children():child.hide()
-    zoom=PHOTO.viewer(self,id if code.is_empty() else code,close_photo)
+    var subject:=id if code.is_empty() else code
+    zoom=PHOTO.viewer(self,subject,close_photo,PHOTO.number(sheet,subject))
 
 func close_photo()->bool:
     if not is_instance_valid(zoom):return false
@@ -284,8 +287,11 @@ func _cover(preview:Texture2D,y:float,w:float)->float:
     model.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     model.mouse_filter=Control.MOUSE_FILTER_IGNORE
     C.place(sheet,model,0.,y,w,area)
-    return B.paragraph(sheet,B.words("模拟器三维模型 · 暂无对应实拍","模擬器三維模型 · 暫無對應實拍",
-        "Simulator model · No matching photograph"),0.,y+area+9.,w,15,C.MUTED,heights)+15.
+    var caption:=B.words("模拟器三维模型 · 暂无对应实拍","模擬器三維模型 · 暫無對應實拍",
+        "Simulator model · No matching photograph")
+    var bottom:=B.paragraph(sheet,PHOTO.legend(PHOTO.number(sheet,id),caption),0.,y+area+9.,w,15,C.MUTED,heights)
+    heights.back().name="ModelCaption"
+    return bottom+15.
 
 func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
     var plates:Dictionary=PLATES.get(id,{})
@@ -311,7 +317,7 @@ func _timeline(history:Array,study:Array,y:float,gutter:float)->float:
         var start:=y
         y=B.prose(sheet,row[0],21.,y+3.,w-21.,heights,19,C.PALE,true,3)
         heights.back().name="Period"+str(count)
-        y=B.prose(sheet,row[1],21.,y+5.,w-21.,heights,18,C.INK,false,6)+19.
+        y=notes.prose(sheet,row[1],21.,y+5.,w-21.,heights,18,6)+19.
         heights.back().name="Event"+str(count)
         C.divider(sheet,3.,start+14.,1.,y-start-9.,C.RULE)
         C.divider(sheet,0.,start+12.,7.,7.,C.PALE)
@@ -383,6 +389,7 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     span=size.x-2.*margin
     C.divider(self,0.,0.,size.x,size.y,B.paper())
     scroll=ScrollContainer.new()
+    notes.prepare(code,scroll)
     sheet=Control.new()
     scroll.name="Reading"
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -398,12 +405,12 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     var overview:=B.words("简介","簡介","Overview")
     _mark(overview,0.)
     var aux:=B.chapter(sheet,overview,column,22. if wide else y,right,heights)
-    aux=B.prose(sheet,sections[0][0],column,aux,right,heights,19,C.INK)+18.
+    aux=notes.prose(sheet,sections[0][0],column,aux,right,heights,19)+18.
     var study:=STUDIES.study(id,N.locale)
     if not study.is_empty():
         aux=B.prose(sheet,study[0],column,aux,right,heights,20,C.PALE,true,4)+4.
         heights.back().name="StudyTitle"
-        aux=B.prose(sheet,study[1],column,aux,right,heights,18,C.INK,false,6)+16.
+        aux=notes.prose(sheet,study[1],column,aux,right,heights,18,6)+16.
         heights.back().name="StudyText"
     y=maxf(y,aux)+10.
     if not history.is_empty():y=_timeline(history,study,y,gutter)
@@ -416,6 +423,9 @@ func setup(code:String,titles:Array,sections:Array,history:Array,preview:Texture
     aux=_facts(sections[0][1],0.,y,left)
     y=_related(sections,column,y if wide else aux,right)
     y=maxf(y,aux)+14.
+    if not notes.items.is_empty():
+        _mark(B.words("注释","註釋","Notes"),y)
+        y=notes.draw(sheet,y,span,heights)
     _mark(B.words("资料来源","資料來源","Sources"),y)
     y=_sources(history,0.,y,span)
     sheet.custom_minimum_size.y=y+36.
