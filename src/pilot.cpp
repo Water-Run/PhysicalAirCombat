@@ -31,6 +31,11 @@ double approach_speed(const Airframe& craft,const HighLiftWing& wing,double mass
     const double lift=std::max(.2,wing.approach_lift());
     return std::min(std::sqrt(2.*mass_kg*gravity/(1.225*craft.area_m2*lift)),105.);
 }
+// Indicated speed of the 1 g stall with the flaps in, at this weight, m/s.
+double stall_speed(const Airframe& craft,double mass_kg){
+    const double lift=std::max(.2,craft.plan.lift(craft.critical_aoa_deg));
+    return std::sqrt(2.*mass_kg*gravity/(1.225*craft.area_m2*lift));
+}
 // With an engine lost, flying slower than the least drag asks for more thrust
 // on the live side while the rudder loses its grip. From the induced drag of
 // the wing and the drag of this configuration now: D = q S CD0 + k W^2/(q S)
@@ -197,7 +202,9 @@ void World::decide(AircraftSlot& a){
 
     const double peak=terrain_ahead(ground,a,civilian || a.spec.limit_g<4.);
     const bool avoid=peak+std::max(126.,-f.climb_mps*6.)>f.altitude_m && !f.wow;
-    const bool slow=f.cas_mps<85. || f.alpha_deg>a.spec.critical_aoa_deg-3;
+    // A fifth above the stall is the least speed that is flown clean.
+    const double stall=stall_speed(a.spec,f.mass_kg);
+    const bool slow=f.cas_mps<1.2*stall || f.alpha_deg>a.spec.critical_aoa_deg-3;
     Intent next=task.assigned;
     if(next==Intent::automatic) {
         if(needs_home) next=Intent::return_home;
@@ -584,8 +591,20 @@ void World::decide(AircraftSlot& a){
     }
     if(slow && !cmd.gear_down) axes.pitch=std::min(axes.pitch,-.086);
     if(f.wow) {
-        axes.roll=landing?std::clamp(-.03*f.roll_deg,-1.,1.):0.;axes.pitch=f.cas_mps>76 && !cmd.gear_down?.42:0;
-        axes.yaw=clamp_command(.043*turn);
+        axes.roll=landing?std::clamp(-.03*f.roll_deg,-1.,1.):0.;
+        axes.pitch=f.cas_mps>1.1*stall && !cmd.gear_down?.42:0.;
+        // The pedals ask for the sideways pull that brings the course round
+        // in two and a half seconds, as a share of what dry tyres give.
+        const double rolling=std::hypot(f.north_mps,f.east_mps);
+        axes.yaw=clamp_command(turn*radians*rolling/2.5/(.4*gravity));
+    }
+    cmd.pedal={};
+    if(f.wow && landing){
+        // A tyre that brakes with all its grip has none left to steer. The
+        // wheels on the outside of the turn let go, those inside keep braking.
+        const double eased=saturate((std::abs(axes.yaw)-.1)/.5);
+        cmd.brake=1.-eased;
+        cmd.pedal[axes.yaw>0.]=1.;
     }
     const double cruise=a.initial.starting_power*.84;
     if(path_rate && !avoid && !slow && !f.wow){
@@ -639,7 +658,7 @@ void World::decide(AircraftSlot& a){
     axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
     // Whatever slows the aircraft is put away again once it is not wanted.
     // On the ground the brakes follow the wheel brakes.
-    if(f.wow)cmd.speed_brake=cmd.brake>.5?.72:0.;
+    if(f.wow)cmd.speed_brake=landing?.72:0.;
     else{
         const bool lining=!f.wow && task.circuit==TaskState::Circuit::line && task.behavior==std::string_view("return");
         // On the slope a few m/s too many matter. The brakes are in again
@@ -651,7 +670,7 @@ void World::decide(AircraftSlot& a){
         if(slowing>(gentle?.12:.4)*gravity)cmd.speed_brake=std::max(0.,cmd.speed_brake-.5*dt);
     }
     if(!landing && !f.wow && f.agl_m>120.){cmd.gear_down=false;cmd.flaps=0.;}
-    if(f.wow && cmd.brake>.5)axes.throttle=0;
+    if(f.wow && landing)axes.throttle=0;
     if(a.structure.pilot().incapacitated || a.water_contact)v.trigger=v.cannon=false;
 }
 
