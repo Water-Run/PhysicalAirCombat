@@ -95,8 +95,7 @@
    "flap": {
     "slots": 2,
     "deg": 40,
-    "aft": 0.2,
-    "to": 0.6946
+    "aft": 0.2
    },
    "nose": {
     "kind": "slat",
@@ -105,7 +104,7 @@
     "auto": false
    },
    "checked": [],
-   "source": "NG 系列改为连续双开缝襟翼，公开资料中的构造说明，偏角未在原始手册上核到。襟翼外端 12.43 m 按实拍照片拟合（docs/aircraft-photographs.md 图 10），Jenkinson 数据表的襟翼展长比 0.599 折合 10.3 m，两者不一致，没有手册可判"
+   "source": "NG 系列改为连续双开缝襟翼，公开资料中的构造说明，偏角未在原始手册上核到。襟翼外端 12.43 m 按实拍照片拟合（docs/aircraft-photographs.md 图 10），记在 data/planforms.json，画面和气动共用，Jenkinson 数据表的襟翼展长比 0.599 折合 10.3 m，两者不一致，没有手册可判"
   },
   "B747-400": {
    "flap": {
