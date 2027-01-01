@@ -34,7 +34,12 @@ var wall_path:=""
 var road_range:=10600.
 var scanned_at:=Vector3.INF
 var need:Array[Dictionary]=[]
+var approaching:Array[Dictionary]=[]
+var edge_pages:Array[Dictionary]=[]
 var missing_roads:Array[Dictionary]=[]
+const SCAN_DISTANCE:=243.
+const ROAD_MARGIN:=1580.
+const WALL_MARGIN:=1770.
 var lod_materials:Array[ShaderMaterial]=[]
 var block_pages:Array[Dictionary]=[]
 var pending_blocks:Array[Dictionary]=[]
@@ -78,14 +83,14 @@ func install_page(geometry:ArrayMesh,desc:Dictionary)->void:
         desc.altitude=geometry.get_aabb().get_center().y
         _road_visibility(item,desc.distance,absf(position.y-observer.y+desc.altitude))
     else:
-        item.visible=desc.distance<reach+1770.
+        item.visible=desc.distance<reach+WALL_MARGIN
         item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
     add_child(item)
     desc.node=item
     chunks+=1
 
 func _road_visibility(item:MeshInstance3D,d:float,alt:float)->void:
-    item.visible=d<road_range+1580.
+    item.visible=d<road_range+ROAD_MARGIN
     # Keep the nearby elevated deck shadow. A 2 km tile outside the
     # shadow frustum need not enter the caster list on overflight.
     var shadow:=d<3350. and alt<3400.
@@ -95,43 +100,71 @@ func _road_visibility(item:MeshInstance3D,d:float,alt:float)->void:
 # scans over a few frames. Seven frames at 300 m/s are 35 m, against 243 m
 # between two scans. The first scan of a district never waits.
 func stream(anchor:Vector3,budget:int,may_scan:=true)->int:
+    scan_mesh(anchor,may_scan)
+    return issue(need,budget)
+
+func scan_mesh(anchor:Vector3,may_scan:bool)->void:
     scan_us=0
-    if not started:return 0
+    if not started:return
     var now:=(position-anchor)/scale
-    var due:=not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>pow(243.,2)
+    var due:=not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>SCAN_DISTANCE*SCAN_DISTANCE
     if due and not may_scan and scanned_at.is_finite():overdue=true
     elif due:
         var began:=Time.get_ticks_usec()
+        var offset:=Vector2(now.x,now.z)
+        var motion:=offset-Vector2(scanned_at.x,scanned_at.z) if scanned_at.is_finite() else Vector2.ZERO
         scanned_at=now
         need.clear()
+        approaching.clear()
+        edge_pages.clear()
         missing_roads.clear()
         for page in pages:
-            var p:Vector2=Vector2(now.x,now.z)+page.point
+            var p:Vector2=offset+page.point
             var d:=p.length()
+            var limit:=float(page.range)+(ROAD_MARGIN if page.network else WALL_MARGIN)
+            if d>=limit and d<limit+2.*SCAN_DISTANCE:edge_pages.append(page)
             if page.node!=null:
                 if d>page.range+3350.:
                     page.node.queue_free()
                     page.node=null
                 elif page.network:
                     _road_visibility(page.node,d,absf(now.y+page.altitude))
-                else:page.node.visible=d<reach+1770.
-            elif d<page.range+1550.:
+                else:page.node.visible=d<limit
+            elif d<limit:
                 page.distance=d
                 if page.network:missing_roads.append(page)
                 if not page.get("pending",false):need.append(page)
+            elif loader!=null and d<limit+2.*SCAN_DISTANCE and p.dot(motion)<0. and not page.get("pending",false):
+                # One scan interval to issue a read and one for the worker
+                # to finish. Speculative pages never enter deck_coverage.
+                page.distance=d
+                approaching.append(page)
         missing_roads.sort_custom(func(a,b):return a.distance>b.distance)
         reorder_mesh=true
         scan_us=Time.get_ticks_usec()-began
+    # A prefetched page can cross the visibility boundary between scans.
+    # Reveal it against the current eye, without rescanning the district.
+    if not edge_pages.is_empty():
+        var offset:=Vector2(now.x,now.z)
+        for page in edge_pages:
+            if page.node==null or page.node.visible:continue
+            var d:=offset.distance_to(-Vector2(page.point))
+            if page.network:_road_visibility(page.node,d,absf(now.y+page.altitude))
+            elif d<reach+WALL_MARGIN:page.node.visible=true
     if reorder_mesh:
         var began:=Time.get_ticks_usec()
         for page in need:page.priority=_priority(page.point,page.distance)
         need.sort_custom(func(a,b):return a.priority>b.priority)
+        for page in approaching:page.priority=_priority(page.point,page.distance)
+        approaching.sort_custom(func(a,b):return a.priority>b.priority)
         reorder_mesh=false
         scan_us+=Time.get_ticks_usec()-began
+
+func issue(queue:Array[Dictionary],budget:int)->int:
     var num:=0
-    if not need.is_empty() and budget>0:
-        while not need.is_empty() and num<budget:
-            var entry:Dictionary=need.back()
+    if not queue.is_empty() and budget>0:
+        while not queue.is_empty() and num<budget:
+            var entry:Dictionary=queue.back()
             var path:=road_path if entry.network else wall_path
             var covers:Array=[] if entry.network else rail_clearance.get("covers",[])
             if loader!=null:
@@ -142,7 +175,7 @@ func stream(anchor:Vector3,budget:int,may_scan:=true)->int:
                 if geometry==null:
                     push_error("Truncated urban mesh in "+code)
                 else:install_page(geometry,entry)
-            need.pop_back()
+            queue.pop_back()
             num+=1+int(entry.size)/1048576
     return num
 
@@ -167,6 +200,10 @@ func _block_mesh(page:Dictionary,d:float)->BoxMesh:
     return materials.flat_unit if lateral*lateral+vertical*vertical>limit*limit else unit
 
 func buildings(budget:int,may_scan:=true)->int:
+    scan_buildings(may_scan)
+    return issue_buildings(budget)
+
+func scan_buildings(may_scan:bool)->void:
     scan_us=0
     overdue=false
     var current:=Vector2((observer.x-position.x)/scale.x,(observer.z-position.z)/scale.z)
@@ -201,6 +238,8 @@ func buildings(budget:int,may_scan:=true)->int:
         pending_blocks.sort_custom(func(a,b):return a.priority>b.priority)
         reorder_blocks=false
         scan_us+=Time.get_ticks_usec()-began
+
+func issue_buildings(budget:int)->int:
     if reader==null:
         var used:=0
         while not pending_blocks.is_empty() and used<budget:
