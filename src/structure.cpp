@@ -117,6 +117,15 @@ int Physiology::condition()const{
     return injury>.008 || hypoxia>.08 || (tolerance>0. && (reserve<.89 || blackout>.1 || redout>.1))?1:0;
 }
 
+void Physiology::jolt(Vec change,double nz){
+    peak_positive=std::max(peak_positive,nz);
+    peak_negative=std::min(peak_negative,nz);
+    // Harness-relative velocity relaxes as the occupant catches up.
+    // Only the increase of relative kinetic energy loads the restraint.
+    const double before=slip.squared();
+    slip+=change;
+    trauma(.5*std::max(0.,slip.squared()-before));
+}
 void Physiology::trauma(double work_per_kg){
     // Lumped restraint energy in the game. Spread a pulse over a
     // short compliance time so subdivision cannot bypass the restraint.

@@ -915,6 +915,15 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules,int store_
     contact_energy+=joules;
     crush_joules+=joules*path;
 }
+void AircraftSlot::ride(Vec center,Vec half,Vec change,Vec up){
+    const double nz=change.dot(up)/(gravity*fixed_dt);
+    for(int i=0;i<crew_count;++i){
+        if(i==0 && escape.launched)continue;
+        const Vec seat=seat_eye(i)+torso-center;
+        if(std::abs(seat.x)>half.x || std::abs(seat.y)>half.y || std::abs(seat.z)>half.z)continue;
+        (i?additional_crew[i-1]:structure.pilot()).jolt(change,nz);
+    }
+}
 void AircraftSlot::enter_cabin(const ContactSample& hit){
     if(!(hit.opening>0.) || !(hit.work>0.) || (hit.part!=Nose && hit.part!=Keel))return;
     if(structure.part(hit.part).detached)return;

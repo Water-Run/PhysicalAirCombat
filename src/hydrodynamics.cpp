@@ -187,6 +187,16 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
                     gap=-1.;opened=-1;
                 }
             }
+            // A section that bobs sends waves out to both sides, and they carry
+            // its motion away. Strip theory: rho g^2 A^2 / w^3 per metre and
+            // m/s, with A the height of the wave over that of the motion, at
+            // the frequency at which this section floats.
+            if(const double line=4.*beam*std::sqrt(t*(1.-t));line>.01){
+                const double under=.5*std::numbers::pi*beam*tall*t;
+                const double beat=std::sqrt(gravity*line/(under+.125*std::numbers::pi*line*line));
+                const double wave=-std::expm1(-beat*beat*line/gravity);
+                force+=rho*gravity*gravity*wave*wave/(beat*beat*beat)*entry;
+            }
             l.force+=force/slices;l.slam+=slam/slices;l.mass+=mass/slices;l.wet+=wet/slices;
             l.girth+=(beam+.5*tall)*std::acos(std::clamp(1.-2.*t,-1.,1.))/slices;
             l.side+=std::min(depth,tall)/slices;l.front+=std::numbers::pi*.5*beam*tall*t/slices;
@@ -495,16 +505,9 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
     water.wet_time+=h;
     const Vec change=body.point_velocity(spec.eye)-initial_cabin;
     const double nz=change.dot(body.basis.up)/(gravity*h);
-    for(int i=0;i<crew_count;++i){
+    if(!structure.part(Nose).detached)for(int i=0;i<crew_count;++i){
         if(!i && escape.launched)continue;
-        auto& crew=i?additional_crew[i-1]:structure.pilot();
-        crew.peak_positive=std::max(crew.peak_positive,nz);
-        crew.peak_negative=std::min(crew.peak_negative,nz);
-        // Harness-relative velocity relaxes as the occupant catches up.
-        // Only the increase of relative kinetic energy loads the restraint.
-        const double before=crew.slip.squared();
-        crew.slip+=change;
-        crew.trauma(.5*std::max(0.,crew.slip.squared()-before));
+        (i?additional_crew[i-1]:structure.pilot()).jolt(change,nz);
     }
     for(int id=0;id<part_count;++id){
         const auto& p=sum[id];

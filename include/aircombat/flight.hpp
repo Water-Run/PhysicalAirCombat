@@ -638,6 +638,8 @@ struct AircraftSlot {
     void absorb(int part,Vec point,Vec local_normal,double joules,int store_band=-2);
     // Loose material that a fresh opening lets into an occupied section.
     void enter_cabin(const ContactSample& hit);
+    // The seats inside a piece that broke off, by its centre and half size.
+    void ride(Vec center,Vec half,Vec change,Vec up);
     void ground_load(int part,const Patch&,Vec local_impulse);
     // Motion and contacts of a wreck, then its material and equipment.
     void advance_free_body(Terrain&,const Mission&);

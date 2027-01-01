@@ -1385,6 +1385,9 @@ void World::update_debris(unsigned previous_serial){
         }
         d.crush+=patch_work;
         d.settle_tank(body);
+        // Whoever is strapped into a cabin that broke off stops with it.
+        if(d.part==Nose && d.owner>=0)
+            at(d.owner).ride(d.source_center+d.removed_center,half,body.velocity-d.vel+Vec{0.,gravity*fixed_dt,0.},body.basis.up);
         d.pos=body.pos;d.vel=body.velocity;d.attitude=body.attitude();d.spin=body.omega;
         const double capacity=d.work_capacity>0.?d.work_capacity:section_material(at(d.owner).spec,Pylon0).specific_work()*d.mass*.17;
         if(contact && !(d.work_capacity>0.) && d.crush>capacity){

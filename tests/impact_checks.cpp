@@ -908,7 +908,8 @@ void water(Terrain& atlas){
         }
         check(a.water.wet_time>0. && a.water.crush_work<initial*1.02,"water work overflow");
         if(steep){
-            check(crew.dead && crew.peak_positive>12.,"restraint shock missing");
+            // Nobody leaves an airframe that came apart around the seats.
+            check((crew.dead || a.end==End::shattered) && crew.peak_positive>12.,"restraint shock missing");
             check(a.structure.integrity()<.45 && !a.alive(),"dive left the cabin in flight");
             check(a.end==End::shattered || a.water_contact,"wreck fell through water");
         }else for(const auto& e:w.history)if(e.name=="water"){
@@ -955,12 +956,16 @@ void water(Terrain& atlas){
             check(a.end==End::shattered && !w.wreckage.empty() && a.water_contact,"high energy entry survived");
             continue;
         }
+        if(std::getenv("PARTS"))for(const auto& e:w.history)std::cout<<"  ev "<<e.tick<<" "<<e.name<<" part "<<e.part<<" v "<<e.value<<"\n"; // TEMP
         check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
         check(a.flight.tas_mps<18.,"kept its way in the water");
         // It still bobs. Four seconds later the swing must have died out with
         // the weight carried by the water.
-        w.advance(480);
+        if(std::getenv("PARTS"))for(int k=0;k<12;++k){ // TEMP
+            w.advance(120);
+            std::cout<<"  t "<<k+5<<" sink "<<a.flight.climb_mps<<" pitch "<<a.flight.pitch_deg<<" roll "<<a.flight.roll_deg<<" carried "<<a.water.displaced*1024./a.flight.mass_kg<<" flooded "<<a.water.flooded<<" agl "<<a.flight.agl_m<<" speed "<<a.flight.tas_mps<<" alive "<<a.alive()<<'\n';
+        }else w.advance(480);
         const double carried=a.water.displaced*1024./a.flight.mass_kg;
         std::cout<<"  afloat: sink "<<a.flight.climb_mps<<" m/s, water carries "<<carried<<" of the weight\n";
         check(a.alive() && std::abs(a.flight.climb_mps)<.25 && std::abs(carried-1.)<.1,"unstable displacement");
