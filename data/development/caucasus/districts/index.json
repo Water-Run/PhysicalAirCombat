@@ -1,0 +1,464 @@
+[
+  {
+    "id": "varna",
+    "bounds": [
+      27.890781130225818,
+      43.191252999999996,
+      27.92919486977418,
+      43.219253
+    ],
+    "span": [
+      3121.847,
+      3110.709
+    ],
+    "grid": 193,
+    "base": 35,
+    "blocks": 2004,
+    "estimated": 1272,
+    "triangles": 2660,
+    "block_triangles": 49200,
+    "strokes": 2067,
+    "wet_fraction": 0.0,
+    "street_km": 222.4
+  },
+  {
+    "id": "constanta",
+    "bounds": [
+      28.643981536470953,
+      44.156490999999995,
+      28.683018463529045,
+      44.184491
+    ],
+    "span": [
+      3122.024,
+      3111.236
+    ],
+    "grid": 193,
+    "base": 4,
+    "blocks": 404,
+    "estimated": 196,
+    "triangles": 1444,
+    "block_triangles": 8804,
+    "strokes": 545,
+    "wet_fraction": 0.0,
+    "street_km": 56.82
+  },
+  {
+    "id": "chisinau",
+    "bounds": [
+      28.813990070779866,
+      47.012063,
+      28.85506592922013,
+      47.040063
+    ],
+    "span": [
+      3122.546,
+      3112.798
+    ],
+    "grid": 193,
+    "base": 81,
+    "blocks": 1917,
+    "estimated": 1453,
+    "triangles": 1576,
+    "block_triangles": 53919,
+    "strokes": 1903,
+    "wet_fraction": 0.0,
+    "street_km": 183.81
+  },
+  {
+    "id": "istanbul",
+    "bounds": [
+      28.955658597822207,
+      41.011638,
+      28.99277340217779,
+      41.039638000000004
+    ],
+    "span": [
+      3121.451,
+      3109.523
+    ],
+    "grid": 193,
+    "base": 51,
+    "blocks": 1166,
+    "estimated": 1066,
+    "triangles": 624,
+    "block_triangles": 34426,
+    "strokes": 1435,
+    "wet_fraction": 0.0,
+    "street_km": 152.27
+  },
+  {
+    "id": "akkerman",
+    "bounds": [
+      30.33037256611254,
+      46.187099999999994,
+      30.37082743388746,
+      46.2151
+    ],
+    "span": [
+      3122.395,
+      3112.347
+    ],
+    "grid": 193,
+    "base": 18,
+    "blocks": 1098,
+    "estimated": 716,
+    "triangles": 3110,
+    "block_triangles": 26648,
+    "strokes": 344,
+    "wet_fraction": 0.0,
+    "street_km": 52.32
+  },
+  {
+    "id": "odesa",
+    "bounds": [
+      30.72086407574381,
+      46.471475,
+      30.76152992425619,
+      46.499475000000004
+    ],
+    "span": [
+      3122.447,
+      3112.502
+    ],
+    "grid": 193,
+    "base": 49,
+    "blocks": 1234,
+    "estimated": 405,
+    "triangles": 1880,
+    "block_triangles": 33979,
+    "strokes": 2402,
+    "wet_fraction": 0.0,
+    "street_km": 116.0
+  },
+  {
+    "id": "ankara",
+    "bounds": [
+      32.837887686499336,
+      39.872136999999995,
+      32.874378313500664,
+      39.900137
+    ],
+    "span": [
+      3121.245,
+      3108.908
+    ],
+    "grid": 193,
+    "base": 1069,
+    "blocks": 2003,
+    "estimated": 1932,
+    "triangles": 1036,
+    "block_triangles": 28868,
+    "strokes": 1092,
+    "wet_fraction": 0.0,
+    "street_km": 159.96
+  },
+  {
+    "id": "sevastopol",
+    "bounds": [
+      33.47363870083393,
+      44.598102999999995,
+      33.51297129916607,
+      44.626103
+    ],
+    "span": [
+      3122.104,
+      3111.478
+    ],
+    "grid": 193,
+    "base": 17,
+    "blocks": 436,
+    "estimated": 382,
+    "triangles": 722,
+    "block_triangles": 7348,
+    "strokes": 684,
+    "wet_fraction": 0.0,
+    "street_km": 73.06
+  },
+  {
+    "id": "yalta",
+    "bounds": [
+      34.10885387403716,
+      44.416596,
+      34.14806412596284,
+      44.444596000000004
+    ],
+    "span": [
+      3122.071,
+      3111.378
+    ],
+    "grid": 193,
+    "base": 21,
+    "blocks": 150,
+    "estimated": 125,
+    "triangles": 838,
+    "block_triangles": 2325,
+    "strokes": 165,
+    "wet_fraction": 0.0,
+    "street_km": 27.11
+  },
+  {
+    "id": "dnipro",
+    "bounds": [
+      35.032446788974816,
+      48.449889999999996,
+      35.07467321102518,
+      48.47789
+    ],
+    "span": [
+      3122.808,
+      3113.581
+    ],
+    "grid": 193,
+    "base": 62,
+    "blocks": 1675,
+    "estimated": 513,
+    "triangles": 1310,
+    "block_triangles": 31492,
+    "strokes": 1866,
+    "wet_fraction": 0.0,
+    "street_km": 142.37
+  },
+  {
+    "id": "samsun",
+    "bounds": [
+      36.43909928231205,
+      41.213988,
+      36.476328717687956,
+      41.241988000000006
+    ],
+    "span": [
+      3121.487,
+      3109.633
+    ],
+    "grid": 193,
+    "base": 10,
+    "blocks": 70,
+    "estimated": 69,
+    "triangles": 2250,
+    "block_triangles": 964,
+    "strokes": 570,
+    "wet_fraction": 0.0,
+    "street_km": 94.87
+  },
+  {
+    "id": "kerch",
+    "bounds": [
+      36.45611443981797,
+      45.337444999999995,
+      36.49595756018203,
+      45.365445
+    ],
+    "span": [
+      3122.24,
+      3111.882
+    ],
+    "grid": 193,
+    "base": 8,
+    "blocks": 620,
+    "estimated": 296,
+    "triangles": 716,
+    "block_triangles": 10190,
+    "strokes": 418,
+    "wet_fraction": 0.0,
+    "street_km": 62.3
+  },
+  {
+    "id": "krasnodar",
+    "bounds": [
+      39.00948564501716,
+      45.030412999999996,
+      39.04911435498284,
+      45.058413
+    ],
+    "span": [
+      3122.184,
+      3111.714
+    ],
+    "grid": 193,
+    "base": 26,
+    "blocks": 1140,
+    "estimated": 817,
+    "triangles": 2250,
+    "block_triangles": 19048,
+    "strokes": 1771,
+    "wet_fraction": 0.0,
+    "street_km": 175.35
+  },
+  {
+    "id": "trabzon",
+    "bounds": [
+      39.67755894921467,
+      40.989087,
+      39.714661050785324,
+      41.017087000000004
+    ],
+    "span": [
+      3121.447,
+      3109.511
+    ],
+    "grid": 193,
+    "base": 21,
+    "blocks": 1337,
+    "estimated": 1273,
+    "triangles": 736,
+    "block_triangles": 25085,
+    "strokes": 1232,
+    "wet_fraction": 0.0,
+    "street_km": 155.78
+  },
+  {
+    "id": "rostov",
+    "bounds": [
+      39.71719717518441,
+      47.195422,
+      39.75841482481559,
+      47.22342200000001
+    ],
+    "span": [
+      3122.579,
+      3112.898
+    ],
+    "grid": 193,
+    "base": 0,
+    "blocks": 323,
+    "estimated": 230,
+    "triangles": 2250,
+    "block_triangles": 6285,
+    "strokes": 820,
+    "wet_fraction": 0.0,
+    "street_km": 89.67
+  },
+  {
+    "id": "sochi",
+    "bounds": [
+      39.936544856136074,
+      43.388042,
+      39.97508314386392,
+      43.416042000000004
+    ],
+    "span": [
+      3121.883,
+      3110.816
+    ],
+    "grid": 193,
+    "base": 0,
+    "blocks": 420,
+    "estimated": 183,
+    "triangles": 2250,
+    "block_triangles": 8585,
+    "strokes": 783,
+    "wet_fraction": 0.0,
+    "street_km": 91.01
+  },
+  {
+    "id": "batumi",
+    "bounds": [
+      41.620606109490424,
+      41.641966999999994,
+      41.65808189050958,
+      41.669967
+    ],
+    "span": [
+      3121.565,
+      3109.865
+    ],
+    "grid": 193,
+    "base": 5,
+    "blocks": 691,
+    "estimated": 153,
+    "triangles": 3792,
+    "block_triangles": 17576,
+    "strokes": 916,
+    "wet_fraction": 0.0,
+    "street_km": 76.68
+  },
+  {
+    "id": "yerevan",
+    "bounds": [
+      44.496756279893006,
+      40.17201,
+      44.53340772010699,
+      40.200010000000006
+    ],
+    "span": [
+      3121.299,
+      3109.07
+    ],
+    "grid": 193,
+    "base": 1011,
+    "blocks": 1822,
+    "estimated": 627,
+    "triangles": 3400,
+    "block_triangles": 41038,
+    "strokes": 3002,
+    "wet_fraction": 0.0,
+    "street_km": 238.58
+  },
+  {
+    "id": "tbilisi",
+    "bounds": [
+      44.7977879978435,
+      41.683553999999994,
+      44.8352880021565,
+      41.711554
+    ],
+    "span": [
+      3121.573,
+      3109.888
+    ],
+    "grid": 193,
+    "base": 451,
+    "blocks": 1534,
+    "estimated": 925,
+    "triangles": 772,
+    "block_triangles": 58252,
+    "strokes": 2469,
+    "wet_fraction": 0.0,
+    "street_km": 208.05
+  },
+  {
+    "id": "grozny",
+    "bounds": [
+      45.67471161741459,
+      43.303718999999994,
+      45.71319638258541,
+      43.331719
+    ],
+    "span": [
+      3121.868,
+      3110.77
+    ],
+    "grid": 193,
+    "base": 124,
+    "blocks": 1113,
+    "estimated": 745,
+    "triangles": 5260,
+    "block_triangles": 25631,
+    "strokes": 1859,
+    "wet_fraction": 0.0,
+    "street_km": 186.53
+  },
+  {
+    "id": "makhachkala",
+    "bounds": [
+      47.47486694598896,
+      42.955386,
+      47.51313305401104,
+      42.983386
+    ],
+    "span": [
+      3121.804,
+      3110.58
+    ],
+    "grid": 193,
+    "base": 14,
+    "blocks": 1798,
+    "estimated": 1673,
+    "triangles": 4060,
+    "block_triangles": 34139,
+    "strokes": 1637,
+    "wet_fraction": 0.0,
+    "street_km": 195.92
+  }
+]

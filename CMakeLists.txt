@@ -350,7 +350,7 @@ if(BUILD_TESTING)
   if(Python3_Interpreter_FOUND)
     add_test(NAME airframe_xml COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/tools/aircraft.py --check)
-    foreach(name IN ITEMS plan_terrain flightgear gear_support traits shaders operations handbook_text gazetteer region_survey computed_results installations tank_tables wheel_stations transit_contacts inlet_sections skin_audit)
+    foreach(name IN ITEMS plan_terrain flightgear gear_support traits shaders operations handbook_text gazetteer region_survey computed_results installations tank_tables wheel_stations transit_contacts inlet_sections skin_audit caucasus)
       add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${name}.py)
     endforeach()

@@ -1,0 +1,23 @@
+[
+  {"id":"varna","city":"瓦尔纳","name":"圣母安息主教座堂","lat":43.205253,"lon":27.909988,"width":45,"depth":32,"height":38,"yaw":-6,"source":"https://en.wikipedia.org/wiki/Dormition_of_the_Mother_of_God_Cathedral,_Varna"},
+  {"id":"constanta","city":"康斯坦察","name":"海滨赌场","lat":44.170491,"lon":28.6635,"width":55,"depth":33,"height":24,"yaw":-30,"source":"https://en.wikipedia.org/wiki/Constanța_Casino"},
+  {"id":"chisinau","city":"基希讷乌","name":"圣诞主教座堂","lat":47.026063,"lon":28.834528,"width":39,"depth":38,"height":34,"yaw":44,"source":"https://en.wikipedia.org/wiki/Nativity_Cathedral,_Chișinău"},
+  {"id":"istanbul","city":"伊斯坦布尔","name":"加拉塔塔","lat":41.025638,"lon":28.974216,"width":17,"depth":17,"height":67,"yaw":0,"source":"https://en.wikipedia.org/wiki/Galata_Tower"},
+  {"id":"akkerman","city":"别尔哥罗德-德涅斯特罗夫斯基","name":"阿克曼堡","lat":46.2011,"lon":30.3506,"width":174,"depth":169,"height":18,"yaw":0,"source":"https://en.wikipedia.org/wiki/Bilhorod-Dnistrovskyi_fortress","label":"阿克曼堡"},
+  {"id":"odesa","city":"敖德萨","name":"歌剧院","lat":46.485475,"lon":30.741197,"width":82,"depth":88,"height":40,"yaw":7,"source":"https://en.wikipedia.org/wiki/Odesa_Opera_and_Ballet_Theatre"},
+  {"id":"ankara","city":"安卡拉","name":"阿塔库莱塔","lat":39.886137,"lon":32.856133,"width":92,"depth":88,"height":125,"yaw":14,"source":"https://en.wikipedia.org/wiki/Atakule"},
+  {"id":"sevastopol","city":"塞瓦斯托波尔","name":"圣弗拉基米尔主教座堂","lat":44.612103,"lon":33.493305,"width":42,"depth":33,"height":36,"yaw":-41,"source":"https://en.wikipedia.org/wiki/Chersonesus_Cathedral"},
+  {"id":"yalta","city":"雅尔塔","name":"燕子堡","lat":44.430596,"lon":34.128459,"width":24,"depth":11,"height":18,"yaw":12,"source":"https://en.wikipedia.org/wiki/Swallow%27s_Nest_(Crimea)"},
+  {"id":"dnipro","city":"第聂伯罗","name":"梅诺拉中心","lat":48.46389,"lon":35.05356,"width":82,"depth":82,"height":77,"yaw":-9,"source":"https://en.wikipedia.org/wiki/Menorah_Center,_Dnipro"},
+  {"id":"samsun","city":"萨姆松","name":"五月十九日体育场","lat":41.227988,"lon":36.457714,"width":190,"depth":232,"height":39,"yaw":0,"source":"https://en.wikipedia.org/wiki/Samsun_Stadium"},
+  {"id":"kerch","city":"刻赤","name":"施洗者圣约翰教堂","lat":45.351445,"lon":36.476036,"width":32,"depth":27,"height":21,"yaw":-3,"source":"https://en.wikipedia.org/wiki/Church_of_St_John_the_Baptist,_Kerch"},
+  {"id":"krasnodar","city":"克拉斯诺达尔","name":"克拉斯诺达尔体育场","lat":45.044413,"lon":39.0293,"width":185,"depth":221,"height":42,"yaw":5,"source":"https://en.wikipedia.org/wiki/Krasnodar_Stadium"},
+  {"id":"trabzon","city":"特拉布宗","name":"圣索菲亚教堂","lat":41.003087,"lon":39.69611,"width":33,"depth":30,"height":24,"yaw":39,"source":"https://en.wikipedia.org/wiki/Hagia_Sophia,_Trabzon"},
+  {"id":"rostov","city":"顿河畔罗斯托夫","name":"罗斯托夫体育场","lat":47.209422,"lon":39.737806,"width":234,"depth":272,"height":49,"yaw":-18,"source":"https://en.wikipedia.org/wiki/Rostov_Arena"},
+  {"id":"sochi","city":"索契","name":"菲什特体育场","lat":43.402042,"lon":39.955814,"width":305,"depth":327,"height":70,"yaw":28,"source":"https://en.wikipedia.org/wiki/Fisht_Olympic_Stadium"},
+  {"id":"batumi","city":"巴统","name":"字母塔","lat":41.655967,"lon":41.639344,"width":29,"depth":29,"height":130,"yaw":0,"source":"https://en.wikipedia.org/wiki/Alphabetic_Tower"},
+  {"id":"yerevan","city":"埃里温","name":"歌剧院","lat":40.18601,"lon":44.515082,"width":99,"depth":94,"height":39,"yaw":54,"source":"https://en.wikipedia.org/wiki/Yerevan_Opera_Theatre"},
+  {"id":"tbilisi","city":"第比利斯","name":"圣三一主教座堂","lat":41.697554,"lon":44.816538,"width":68,"depth":61,"height":87,"yaw":23,"source":"https://en.wikipedia.org/wiki/Holy_Trinity_Cathedral_of_Tbilisi"},
+  {"id":"grozny","city":"格罗兹尼","name":"车臣之心清真寺","lat":43.317719,"lon":45.693954,"width":63,"depth":74,"height":62,"yaw":16,"source":"https://en.wikipedia.org/wiki/Akhmad_Kadyrov_Mosque"},
+  {"id":"makhachkala","city":"马哈奇卡拉","name":"中央清真寺","lat":42.969386,"lon":47.494,"width":74,"depth":68,"height":47,"yaw":21,"source":"https://en.wikipedia.org/wiki/Grand_Mosque_of_Makhachkala","sea_level":-28}
+]
