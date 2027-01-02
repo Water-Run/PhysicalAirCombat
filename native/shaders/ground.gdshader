@@ -68,6 +68,7 @@ uniform float rim=80.;
 uniform vec3 haze=vec3(.51,.63,.73);
 #include "res://shaders/air.gdshaderinc"
 #define WOOD_FLOOR
+#define STREET_LEVEL
 #include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction=.000026;
 uniform float cloud_floor=2900.;

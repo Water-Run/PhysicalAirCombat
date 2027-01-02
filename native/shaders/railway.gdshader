@@ -16,6 +16,7 @@ uniform vec2 phase;
 uniform float night;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#define STREET_LEVEL
 #include "res://shaders/surface_light.gdshaderinc"
 uniform float extinction;
 varying float range_m;

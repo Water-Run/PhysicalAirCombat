@@ -13,6 +13,7 @@ uniform float rain;
 uniform float extinction;
 uniform vec3 haze;
 #include "res://shaders/air.gdshaderinc"
+#define STREET_LEVEL
 #include "res://shaders/surface_light.gdshaderinc"
 uniform float range_m=10000.;
 uniform float rim=80.;

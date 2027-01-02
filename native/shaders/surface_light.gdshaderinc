@@ -7,7 +7,13 @@ varying float specular_here;
 #ifdef WOOD_FLOOR
 varying float wood_floor; // part of the shade of the crowns that the surface has in its own tone
 #endif
+#ifdef STREET_LEVEL
+#include "res://shaders/town_shade.gdshaderinc"
+varying float street_sun; // direct light that distant buildings leave on the ground
+#define SURFACE_LIGHT RECEIVE_SKY;RECEIVE_REFLECTION;specular_here=SPECULAR;street_sun=town_sun((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xz,-VERTEX.z)
+#else
 #define SURFACE_LIGHT RECEIVE_SKY;RECEIVE_REFLECTION;specular_here=SPECULAR
+#endif
 
 float fresnel_rise(float u){float m=1.-u;return m*m*m*m*m;}
 
@@ -17,6 +23,9 @@ void light(){
         float open=ATTENUATION;
 #ifdef WOOD_FLOOR
         if(LIGHT_IS_DIRECTIONAL)open=mix(open,1.,wood_floor);
+#endif
+#ifdef STREET_LEVEL
+        if(LIGHT_IS_DIRECTIONAL)open*=street_sun;
 #endif
         vec3 lamp=LIGHT_COLOR*open*(LIGHT_IS_DIRECTIONAL?sun_here:vec3(1.));
         float facing=max(dot(NORMAL,VIEW),1e-4);

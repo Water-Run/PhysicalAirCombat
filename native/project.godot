@@ -104,3 +104,15 @@ air_grey={
 "type": "vec4",
 "value": Vector4(0.523, 0.674, 0.79, 0)
 }
+town_walls={
+"type": "sampler2D",
+"value": ""
+}
+town_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+town_fade={
+"type": "vec2",
+"value": Vector2(1e+09, 2e+09)
+}

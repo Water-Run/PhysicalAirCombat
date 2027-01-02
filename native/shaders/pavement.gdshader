@@ -11,6 +11,7 @@ uniform float rain=0.;
 uniform float extinction=.000025;
 uniform vec3 haze=vec3(.57,.71,.85);
 #include "res://shaders/air.gdshaderinc"
+#define STREET_LEVEL
 #include "res://shaders/surface_light.gdshaderinc"
 uniform float night=0.;
 uniform bool ground_ready=false;

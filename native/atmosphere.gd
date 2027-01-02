@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 
+const TOWN_SHADE:=preload("res://town_shade.gd")
 const EPHEMERIS=preload("res://ephemeris.gd")
 const LIGHT=preload("res://sky_light.gd")
 const DECK=preload("res://deck_light.gd")
@@ -479,6 +480,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         share.call("air_clear",Vector4(edge.x,edge.y,edge.z,local_cover))
         edge=_dome_edge(1.)
         share.call("air_grey",Vector4(edge.x,edge.y,edge.z,_level(maxf(0.,focus.alt))))
+        TOWN_SHADE.sync(geo,sun)
     environment.volumetric_fog_albedo=Color("ceddee").lerp(Color("96acbe"),veil)
     cloud.set_shader_parameter("storm",showers)
     environment.volumetric_fog_density=clean*.59*exp(-maxf(0.,focus.alt)/5400.)+.4*curtain
@@ -544,6 +546,7 @@ func _exit_tree()->void:
     for key in ["air_clear","air_grey"]:
         RenderingServer.global_shader_parameter_set(key,Vector4(.523,.674,.79,0.))
     RenderingServer.global_shader_parameter_set("air_climate",RID())
+    TOWN_SHADE.clear()
     RenderingServer.global_shader_parameter_set("air_levels",RID())
 
 # Visibility of 11.6 R^-0.63 km, as in rain.hpp.

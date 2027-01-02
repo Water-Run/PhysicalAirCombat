@@ -2,6 +2,7 @@
 extends MeshInstance3D
 ## Nested grids share edge vertices. Only height and colour pages change
 ## when travelling between sectors. The mesh is never replaced mid-flight.
+const TOWN_SHADE:=preload("res://town_shade.gd")
 const GROUND=preload("res://shaders/ground.gdshader")
 const GEO=preload("res://geo.gd")
 const CIVIL=preload("res://civil_pages.gd")
@@ -224,6 +225,11 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         mask.generate_mipmaps()
         result[region]=photo
         result[region+"_mask"]=mask
+    var walls:=load_map(root+"/surface/city-shade.webp")
+    if walls!=null:
+        walls.convert(Image.FORMAT_R8)
+        if compact:walls.resize(walls.get_width()/2,walls.get_height()/2,Image.INTERPOLATE_BILINEAR)
+        result["walls"]=walls
     var location:=GEO.new()
     location.set_origin(point)
     # The shared map limits are set later, on the main thread.
@@ -315,6 +321,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,_weather:Textur
     ground_material.set_shader_parameter("downtown",city)
     ground_material.set_shader_parameter("atlas",ImageTexture.create_from_image(pages.horizon) if pages.has("horizon") else coarse)
     ground_material.set_shader_parameter("grain",noise)
+    if pages.has("walls"):TOWN_SHADE.install(pages.walls)
     ground_material.set_shader_parameter("rim",float(size_m))
     var crowns:=Image.new()
     var tile:=root+"/surface/canopy.webp"
