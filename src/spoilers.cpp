@@ -19,6 +19,11 @@ const SpoilerSet& spoilers(std::string_view id){
     return none;
 }
 
+double tail_differential(const Airframe& spec){
+    if(const double angle=spoilers(spec.id).tail_roll;angle>0.)return angle;
+    return elevator_stop*(spec.id=="Su-15TM"?.158:spec.twin_fin && spec.role!=Role::transport?.207:0.);
+}
+
 double SpoilerSet::demand(int i,double drop,double lever,bool ground,double sweep,bool direct)const{
     const auto& p=panel[i];
     const double share=saturate((std::abs(drop)-onset)/(full-onset));

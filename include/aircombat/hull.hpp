@@ -18,6 +18,7 @@ struct HullDesign {
     double tail=0.,tail_base=0.;          // station of the pitch control, its spars either side
     double trim=0.,trim_base=0.;          // station of the trimming surface, tail or canard
     double elevator_n=0.;                 // limit load of the tail plane at the manoeuvring speed
+    double tail_twist_nm=0.;              // limit moment about the axis from one side of the trimming surface
     double trim_share=0.;                 // of the lift that it may carry either way
     double fore=0.;                       // centre of the lift of the forward body
     double fin=0.,fin_arm=0.,fin_base=0.; // station and height of the fin load, its spars

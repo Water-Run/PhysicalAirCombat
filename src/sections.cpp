@@ -299,7 +299,6 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
 }
 
 namespace {
-constexpr double elevator_stop=.406;
 // The tailless -5 has two independently loaded elevons per side. Split
 // available travel between symmetric pitch and differential roll. The
 // fractions describe this simulated set of hinges only.
@@ -782,8 +781,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // The full stroke takes the same time on every type, a fit.
         drive(wing.slat,-leading,devices_.nose_stop(),.75*devices_.nose_stop(),root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
-        const double differential=raised.tail_roll>0.?raised.tail_roll/elevator_stop:
-            flagon?.158:spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
+        const double differential=tail_differential(spec_)/elevator_stop;
         // A forward all-moving surface develops a nose-up couple at the
         // opposite incidence to an aft stabilator. Keep its hinge state
         // physical and apply the arm sign when returning pilot authority.

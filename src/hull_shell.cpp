@@ -194,6 +194,15 @@ HullShell size_hull(const HullDesign& d,const std::array<SectionMaterial,3>& met
         shear[c]=std::max(shear[c],ultimate*std::abs(yaw.shear[c]));
         for(const auto& s:spar)if(d.edge[c+1]>d.front && d.edge[c+1]<s.z)twist[c]+=ultimate*s.n*d.fin_arm;
     }
+    // One side of the tail or of a foreplane against the other, at the two
+    // spars. The wings hold the hull against it.
+    for(int c=0;c<cuts;++c){
+        const double z=d.edge[c+1];
+        double turn=0.;
+        for(double at:{d.trim-d.trim_base,d.trim+d.trim_base})
+            if((z>d.front && z<at) || (z<d.rear && z>at))turn+=.5*d.tail_twist_nm;
+        twist[c]=std::max(twist[c],ultimate*turn);
+    }
     // 25.485 lands with drift on half the vertical load, with 0.8 of it to one
     // side under one leg and 0.6 under the other. 25.495 turns on the ground at
     // half a g. Tyres push at the ground, so legs on the body twist it against

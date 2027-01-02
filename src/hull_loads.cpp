@@ -7,6 +7,7 @@
 #include <aircombat/structure.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/shell.hpp>
+#include <aircombat/spoilers.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -722,6 +723,13 @@ HullDesign Structure::hull_design()const{
     if(parts_[StabL].active){
         // Trimming loads up to a twentieth of the lift either way. Fitted.
         spars(StabL,d.trim,d.trim_base);d.trim_share=.05;
+        // 25.427: all of the load on one side, no more than 80% on the other.
+        // 25.349(a): full stick to one side at the manoeuvring speed, where
+        // the wing has a lift coefficient of about 1.2.
+        const auto side=horizontal(spec_,1,{parts_[StabR].center,parts_[StabR].half});
+        const double q=spec_.limit_g*takeoff_mass(spec_)*gravity/(1.2*spec_.area_m2);
+        d.tail_twist_nm=std::abs(side.center.x)*std::max(.2*surface_limit_[StabR],
+            2.*q*side.area*side.slope()*std::sin(tail_differential(spec_)));
         if(!spec_.canard){
             d.tail=d.trim;d.tail_base=d.trim_base;
             // The manoeuvring speed is where the wing stalls at the limit

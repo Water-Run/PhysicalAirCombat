@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every type at the loads it is certified for. The structure must come back
 // whole from the limit load factor, from pushing over, from a full rudder
-// kick at manoeuvring speed and from a landing at 3.05 m/s, and each fuselage
-// section is compared with its own strength.
+// kick and full stick to one side and the other at manoeuvring speed, and from
+// a landing at 3.05 m/s, and each fuselage section is compared with its own strength.
 //   certified_loads ROOT [check|survey] [TYPE,TYPE]
 #include <aircombat/flight.hpp>
 #include <aircombat/terrain.hpp>
@@ -16,8 +16,8 @@
 #include <vector>
 using namespace aircombat;
 namespace {
-enum Kind {pull,push,kick,landing,kinds};
-constexpr const char* names[]{"pull","push","kick","landing"};
+enum Kind {pull,push,kick,roll,landing,kinds};
+constexpr const char* names[]{"pull","push","kick","roll","landing"};
 struct Result {
     std::string type,parts,error;Kind kind=pull;
     double reached=0.,ratio=0.,station=0.,cabin=0.;int cut=-1,links=0;
@@ -52,7 +52,7 @@ Result run(Terrain& ground,const std::string& id,Kind kind,double show=-1.,doubl
         for(double alpha=4.;alpha<=type.critical_aoa_deg;alpha+=1.)best=std::max(best,type.plan.lift(alpha));
         const double mass=type.dry_mass+.6*type.fuel_capacity_kg,height=3000.,rho=.909;
         auto& t=m.test;t.kind=TestConditions::Kind::flight;t.height=height;t.sink=0.;
-        t.speed=std::min(.82*328.,std::sqrt(2.*mass*gravity*type.limit_g*(kind==kick?1.:1.5)/(rho*type.area_m2*best)));
+        t.speed=std::min(.82*328.,std::sqrt(2.*mass*gravity*type.limit_g*(kind==kick || kind==roll?1.:1.5)/(rho*type.area_m2*best)));
         t.power=type.role==Role::fighter?.8:.7;
         const double lift=2.*mass*gravity/(rho*t.speed*t.speed*type.area_m2);
         double alpha=-4.;while(alpha<12. && type.plan.lift(alpha)<lift)alpha+=.1;
@@ -80,21 +80,24 @@ Result run(Terrain& ground,const std::string& id,Kind kind,double show=-1.,doubl
         for(int i=0;i<Structure::hull_cuts;++i)if(const double q=share(a.structure,i);q>r.ratio){r.ratio=q;r.cut=i;r.station=a.structure.hull_shell().cut[i].station;}
         for(int k=0;k<part_count;++k){const auto& p=a.structure.part(k);if(p.active && p.bending_ratio>r.worst){r.worst=p.bending_ratio;r.part=k;}}
     };
-    const double length=kind==landing?3.5:9.;
+    const double length=kind==landing?3.5:kind==roll?3.5:9.;
     for(int k=0;k<int(length*w.hz);++k){
         const double t=double(k)/w.hz;
         if(kind!=landing){
             // A slow ramp to the load factor, held by rate and load feedback.
-            const double want=t<1.5 || kind==kick?1.:1.+(target-1.)*std::min(1.,(t-1.5)/4.);
+            const double want=t<1.5 || kind==kick || kind==roll?1.:1.+(target-1.)*std::min(1.,(t-1.5)/4.);
             const double miss=(want-a.flight.nz)/type.limit_g;
             stick=std::clamp(stick+miss*fixed_dt*1.1,-1.,1.);
             in.touch.pitch=std::clamp(stick+miss*.12-a.flight.q_rad_s*.25+(want-1.)*gravity/std::max(60.,a.flight.tas_mps)*.25,-1.,1.);
             if(kind==kick && t>1.5)in.touch.yaw=std::min(1.,(t-1.5)/.4)*.5;
+            // 14 CFR 25.349(a): the stick goes to its stop at once. It stays
+            // until the roll has settled and comes back to the middle.
+            if(kind==roll)in.touch.roll=t>1.5 && t<2.7?1.:0.;
         }
         a.input=in;w.step();
         if(t<1.45 && t>1. && kind==pull)for(int i=0;i<Structure::hull_cuts;++i)r.cabin=std::max(r.cabin,share(a.structure,i));
         if(kind==landing)r.reached=std::max(r.reached,a.flight.nz);
-        else r.reached=kind==push?std::min(r.reached,a.flight.nz):kind==kick?std::max(r.reached,std::abs(a.flight.beta_deg)):std::max(r.reached,a.flight.nz);
+        else r.reached=kind==push?std::min(r.reached,a.flight.nz):kind==kick?std::max(r.reached,std::abs(a.flight.beta_deg)):kind==roll?std::max(r.reached,std::abs(a.flight.p_rad_s)):std::max(r.reached,a.flight.nz);
         if(show>=0. && (k%18==0 || a.structure.broken_links()>r.links)){
             int top=0;
             const auto worst=[&](int i){

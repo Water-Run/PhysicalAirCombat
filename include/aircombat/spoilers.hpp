@@ -36,6 +36,9 @@ struct SpoilerSet {
 struct SpoilerFit {std::string_view id;SpoilerSet data;};
 // An empty set for a type without panels.
 const SpoilerSet& spoilers(std::string_view id);
+constexpr double elevator_stop=.406; // radians
+// Angle by which full stick turns each side of the tail for roll.
+double tail_differential(const Airframe&);
 
 // What a raised panel does to the section behind and ahead of it.
 struct SpoilerWake {
