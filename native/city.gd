@@ -178,6 +178,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
     materials.set_shared(&"ridge_range",ridge_range)
     materials.set_shared(&"lens_scale",lens_scale)
     materials.set_shared(&"map_height",geo.alt)
+    preload("res://town_shade.gd").houses([3290.,6210.,10500.] if compact else [6450.,12500.,22700.],1.-smoothstep(.20,1.,lens_scale))
     var anchor:=Vector2(geo.lon,geo.lat)
     if anchor!=last_anchor or horizontal.distance_squared_to(last_eye)>128.*128.:
         last_anchor=anchor

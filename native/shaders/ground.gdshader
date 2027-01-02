@@ -707,6 +707,14 @@ void fragment(){
         albedo=mix(albedo,mix(soil,vec3(.014,.011,.008),carbon),carbon);
         embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
     }
+    // Houses too far to be drawn still cover their part of the ground.
+    float town_lit=-1.;
+    if(sea<.99 && d>town_low.x*.99){
+        vec3 region=town_region(xz,ecology.a);
+        vec3 built=albedo;
+        town_lit=town_cover(xz,INV_VIEW_MATRIX[3].xz,clamp(view_w.y,0.,1.),view_w,region,town_sun(xz,-VERTEX.z),built);
+        albedo=mix(built,albedo,sea);
+    }
     ALBEDO=albedo*transmission;
     SPECULAR=mix(.238+.197*wet+.19*wet_sand,(sea_rough>=0.?.25:.28)-.046*froth,sea)*transmission*(1.-crowned);
     float sky_rough=.151+.123*wave_energy+.042*variation.r+.135*froth+.083*(1.-small);
@@ -758,4 +766,5 @@ void fragment(){
         EMISSION+=night*transmission*mix(light*land,vec3(.0018,.0043,.008),sea*.83);
     }
     SURFACE_LIGHT;
+    if(town_lit>=0.)street_sun=town_lit;
 }

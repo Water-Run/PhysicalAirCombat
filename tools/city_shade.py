@@ -38,26 +38,38 @@ def faces(row):
     return 2/np.pi*(row[:, 3]+row[:, 5])*np.maximum(0., row[:, 4])
 
 
+def band(row):
+    """Distance class of a box, as tools/metro_batches.py sorts them. 0 goes first."""
+    return np.where(row[:, 9] == 3, 3, np.where(row[:, 9] != 1, 4,
+                    np.where((row[:, 4] > 28.) | (row[:, 8] < .093), 2,
+                             np.where((row[:, 4] > 14.) | (row[:, 8] < .231), 1, 0))))
+
+
 def gather(city):
+    """Walls per ground of all boxes, and of the two classes that end first."""
     h, w = int(HEIGHT*CELLS), int(WIDTH*CELLS)
-    total = np.zeros(h*w)
+    total = np.zeros((3, h*w))
     count = 0
     for path in sorted(city.glob("*.blocks")):
         (lon, lat, east, north), row = blocks(path)
         u = (lon+row[:, 0]/east-WEST)*CELLS-.5
         v = (NORTH-lat+row[:, 1]/north)*CELLS-.5
         a = faces(row).astype(float)
+        kind = band(row)
         i, j = np.floor(u).astype(int), np.floor(v).astype(int)
         fu, fv = u-i, v-j
         # Shared among the four nearest cells, as the sampler reads them back.
         for di, dj, part in ((0, 0, (1-fu)*(1-fv)), (1, 0, fu*(1-fv)), (0, 1, (1-fu)*fv), (1, 1, fu*fv)):
             x, y = i+di, j+dj
             ok = (x >= 0) & (x < w) & (y >= 0) & (y < h)
-            total += np.bincount(y[ok]*w+x[ok], (a*part)[ok], h*w)
+            total[0] += np.bincount(y[ok]*w+x[ok], (a*part)[ok], h*w)
+            for k in 0, 1:
+                one = ok & (kind == k)
+                total[k+1] += np.bincount(y[one]*w+x[one], (a*part)[one], h*w)
         count += len(row)
     lat = NORTH-(np.arange(h)+.5)/CELLS
     cell = (111320./CELLS)**2*np.cos(np.radians(lat))
-    return total.reshape(h, w)/cell[:, None], count
+    return total.reshape(3, h, w)/cell[:, None], count
 
 
 def hull(p):
@@ -131,8 +143,8 @@ def main():
     from PIL import Image
     walls, count = gather(args.city)
     image = np.round(255*np.sqrt(np.clip(walls/FULL, 0, 1))).astype(np.uint8)
-    Image.fromarray(image).save(args.output, lossless=True, method=6)
-    print(json.dumps(dict(boxes=count, cells=int((image > 0).sum()), largest=round(float(walls.max()), 3),
+    Image.fromarray(np.moveaxis(image, 0, 2)).save(args.output, lossless=True, method=6)
+    print(json.dumps(dict(boxes=count, cells=int((image[0] > 0).sum()), largest=[round(float(v.max()), 3) for v in walls],
                           bytes=args.output.stat().st_size)))
 
 

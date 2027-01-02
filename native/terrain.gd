@@ -227,7 +227,6 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         result[region+"_mask"]=mask
     var walls:=load_map(root+"/surface/city-shade.webp")
     if walls!=null:
-        walls.convert(Image.FORMAT_R8)
         if compact:walls.resize(walls.get_width()/2,walls.get_height()/2,Image.INTERPOLATE_BILINEAR)
         result["walls"]=walls
     var location:=GEO.new()

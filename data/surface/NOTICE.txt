@@ -23,6 +23,7 @@ same terms. One kind of ground per cell of about 440 m.
 
 N29E*.webp provide scenery beyond the northern chart edge during approaches and departures. Source and terms as above.
 
-city-shade.webp is derived from the building outlines and heights under
+city-shade.webp (wall area per ground of all, low and middle buildings) is
+derived from the building outlines and heights under
 data/city by tools/city_shade.py. OpenStreetMap contributors, ODbL 1.0, with
 estimated blocks where nothing is mapped. See data/city/NOTICE.txt.

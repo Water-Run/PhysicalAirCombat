@@ -40,6 +40,20 @@ class Shade(unittest.TestCase):
         box = [float(v) for v in re.search(r"Rect2\(([^)]*)\)", scene)[1].split(",")]
         self.assertEqual(box, [city_shade.WEST, city_shade.NORTH, city_shade.WIDTH, -city_shade.HEIGHT])
 
+    def test_bands(self):
+        row = np.zeros((5, 10), np.float32)
+        row[:, 9] = 1
+        row[:, 8] = (.5, .2, .05, .5, .5)
+        row[:, 4] = (8, 8, 8, 20, 40)
+        self.assertEqual(city_shade.band(row).tolist(), [0, 1, 2, 1, 2])
+        # The ground takes over at the distances where the houses sink.
+        shader = (ROOT/"native/shaders/town_shade.gdshaderinc").read_text("utf8")
+        self.assertIn("vec2(.93,1.49)", shader)
+        index = (ROOT/"native/district_index.gd").read_text("utf8")
+        city = (ROOT/"native/city.gd").read_text("utf8")
+        for ends in re.search(r"lod_distance=\[(.*?)\] if compact else \[(.*?)\]", index).groups():
+            self.assertIn("["+",".join(ends.split(",")[:3])+"]", city)
+
     def test_map(self):
         raw = (ROOT/"data/surface/city-shade.webp").read_bytes()
         self.assertEqual(raw[12:16], b"VP8L")
