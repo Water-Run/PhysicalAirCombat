@@ -72,7 +72,7 @@ function Good($w,$what,$whole){
 }
 try{
   $w=Until {param($w) $w.Framed} 'the launcher opens' $Seconds
-  Start-Sleep 3; Good (Look) 'launcher: frame drawn by the system, really maximised' $true
+  Start-Sleep 3; Good (Look) 'launcher: frame drawn by the system, a window of its own' $false
   # The way in is the button in the lower right corner.
   $c=New-Object PacWindow+Box;[void][PacWindow]::GetClientRect($w.Handle,[ref]$c)
   $at=[IntPtr]([int](($c.r*.86)) -bor ([int]($c.b*.975) -shl 16))

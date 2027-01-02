@@ -71,15 +71,20 @@ func run()->void:
     check(await _until(func():return view.opened,20.),"the launcher opens")
     print("Motion launcher ready after ",Time.get_ticks_msec()-began," ms")
     check((await _corner()).a>.99 and not root.transparent and not root.borderless,"the launcher has an ordinary window")
-    check(root.mode==Window.MODE_MAXIMIZED,"the launcher fills the screen")
+    var space:=DisplayServer.screen_get_usable_rect(root.current_screen)
+    var middle:=Vector2i(Vector2(root.position)+Vector2(root.size)*.5-Vector2(space.get_center()))
+    check(root.mode==Window.MODE_WINDOWED and space.encloses(Rect2i(root.position,root.size)) and middle.length()<40.,
+        "the launcher is a window in the middle of the work space  %s at %s in %s"%[root.size,root.position,space])
     check(not is_instance_valid(view.mark),"the emblem has become the header")
     note="page"
     await _pause(1.2)
     # Music: by lot, off, named, and by lot again.
     var offered:=LIST.offered()
+    # Any installed aircraft does, so that a computer with few of them can run this.
+    var named:String="J-10A" if "J-10A" in offered else str(offered[0])
     var music:Node=view.music
     check(offered.size()>=18 or offered.size()==REG.entries("aircraft").filter(func(row):return row.state!=REG.State.MISSING and SOUND.TITLES.has(row.id)).size(),"installed themes  %d"%offered.size())
-    check(view.playlist.playing in offered and _loud(music,view.playlist.playing),"a theme of an installed aircraft plays  "+view.playlist.playing)
+    check(view.playlist.playing in offered and _loud(music,view.playlist.playing),"a theme of an installed aircraft plays  %s, chosen %s, deck %d, %s"%[view.playlist.playing,music.selected,music.primary,music.decks.map(func(deck):return [deck.playing,deck.get_meta("track","")])])
     note="music"
     view.now.pressed.emit()
     await _pause(.5)
@@ -87,10 +92,10 @@ func run()->void:
     view.panel.switch_.button_pressed=false
     await _pause(1.6)
     check(music.primary<0 and music.levels.max()<.01,"switched off means silence")
-    view.panel.rows.filter(func(row):return row.id=="J-10A")[0].pressed.emit()
+    view.panel.rows.filter(func(row):return row.id==named)[0].pressed.emit()
     await _pause(1.6)
-    check(view.playlist.on and _loud(music,"J-10A"),"a named aircraft plays")
-    check(LIST.new().aircraft=="J-10A","the name is kept")
+    check(view.playlist.on and _loud(music,named),"a named aircraft plays")
+    check(LIST.new().aircraft==named,"the name is kept")
     view.panel.rows[0].pressed.emit()
     check(LIST.new().aircraft.is_empty(),"back to chance")
     var before:String=view.playlist.playing
@@ -101,13 +106,13 @@ func run()->void:
     # Selection, switch and filter change the page in place.
     note="choose"
     var body:Control=view.body
-    var row:Control=view.rows.filter(func(item):return item.entry.id=="J-10A")[0]
+    var row:Control=view.rows.filter(func(item):return item.entry.id==named)[0]
     row.grab_focus()
     await _pause(1.4)
     note="switch"
     row.switched.emit()
     await _pause(.5)
-    check(REG.state("aircraft","J-10A")==REG.State.DISABLED and is_zero_approx(row.turn),"the switch turns off")
+    check(REG.state("aircraft",named)==REG.State.DISABLED and is_zero_approx(row.turn),"the switch turns off")
     note="filter"
     view.filters.tabs[2].pressed.emit()
     await _pause(.6)
@@ -122,7 +127,7 @@ func run()->void:
     view.rows[0].grab_focus()
     await _pause(1.8)
     note="aircraft"
-    view.rows.filter(func(item):return item.entry.id=="F-15C")[0].grab_focus()
+    view.rows.filter(func(item):return item.entry.id==named)[0].grab_focus()
     await _pause(2.2)
     var turned:float=view.preview.azimuth
     await _pause(1.5)

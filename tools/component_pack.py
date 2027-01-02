@@ -97,7 +97,7 @@ def collect(key):
     missing = [name for name, path in files.items() if not path.is_file()]
     if missing:
         raise SystemExit(f"{key} is incomplete, missing {missing[:4]}")
-    manifest = {k: entry[k] for k in ("format", "kind", "id", "name", "version", "core", "seat", "requires", "roles") if k in entry}
+    manifest = {k: entry[k] for k in ("format", "kind", "id", "name", "about", "version", "core", "seat", "requires", "roles") if k in entry}
     manifest["licenses"] = licenses
     return manifest, files, texts
 

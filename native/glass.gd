@@ -29,6 +29,19 @@ static func _page(window:Window)->Rect2i:
     var screen:=_usable(window)
     return Rect2i(screen.position,screen.size-Vector2i(0,1))
 
+# Pixels per design pixel that the desktop asks for, 2 at 200 %.
+static func desktop_scale(screen:int)->float:
+    var scale:=DisplayServer.screen_get_dpi(screen)/96. if OS.get_name()=="Windows" else DisplayServer.screen_get_scale(screen)
+    return clampf(scale,1.,4.)
+
+# A middling window for this desktop, 16 by 9: SIZE at the scale of the desktop,
+# at least three fifths of a large screen, and never more than nine tenths of
+# the space that the task bar leaves.
+static func middling(usable:Vector2i,scale:float)->Vector2i:
+    var wide:=maxf(SIZE.x*scale,.6*usable.x)
+    wide=minf(wide,minf(.9*usable.x,.9*usable.y*SIZE.x/SIZE.y))
+    return Vector2i(roundi(wide),roundi(wide*SIZE.y/SIZE.x))
+
 static func _place(window:Window,rect:Rect2i)->void:
     if window.size!=rect.size:window.size=rect.size
     if window.position!=rect.position:window.position=rect.position
@@ -43,11 +56,16 @@ static func clear(window:Window)->void:
     window.transparent_bg=true
     if whole:_place(window,_page(window))
 
+static func centre(window:Window)->void:
+    var screen:=_usable(window)
+    var extent:=middling(screen.size,desktop_scale(window.current_screen))
+    _place(window,Rect2i(screen.position+(screen.size-extent)/2,extent))
+
 # As large as the page that is about to appear.
 static func spread(window:Window,whole:=true)->void:
     if not window.transparent:return
     var screen:=_page(window)
-    var extent:=screen.size if whole else SIZE.min(screen.size)
+    var extent:=screen.size if whole else middling(_usable(window).size,desktop_scale(window.current_screen))
     _place(window,Rect2i(screen.position+(screen.size-extent)/2,extent))
 
 # Down to the mark, which stays where it is and as large as it is.
@@ -77,7 +95,7 @@ static func solid(window:Window,whole:=false)->void:
     if not whole:return
     window.mode=Window.MODE_MAXIMIZED
     var screen:=_usable(window)
-    var extent:=SIZE.min(screen.size*4/5)
+    var extent:=middling(screen.size,desktop_scale(window.current_screen))
     _frame("set_normal",[Rect2i(screen.position+(screen.size-extent)/2,extent)])
 
 # Full screen and back to what was there before, maximised or not.

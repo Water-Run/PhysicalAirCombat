@@ -59,7 +59,7 @@ func _draw()->void:
     if not quiet and used+14.<room-40.:_line(owner_name,Vector2(46.+slide+used+16.,middle),room-used-16.,15,Color(C.MUTED,entry_share),0)
     var chevron:=PackedVector2Array([Vector2(size.x-26.,middle-2.5),Vector2(size.x-20.,middle+3.5),Vector2(size.x-14.,middle-2.5)])
     draw_polyline(chevron,C.MUTED,1.6,true)
-    if has_focus():draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
+    if has_focus(true):draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
 
 func _line(value:String,at:Vector2,width:float,px:int,ink:Color,weight:int)->void:
     var line:=TextLine.new()

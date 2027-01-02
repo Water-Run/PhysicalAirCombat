@@ -9,6 +9,16 @@ static var outlines:Dictionary={}
 
 # Carbon sets the label at the left edge and the symbol at the right. With
 # no width given the button is only as wide as its content.
+## Whether the last input came from keys or a pad. Only then a frame shows where
+## the focus is. A click or a page that opens leaves no frame.
+static var by_keys:=false
+
+static func heed(event:InputEvent)->void:
+    if event is InputEventKey or event is InputEventJoypadButton:by_keys=true
+    elif event is InputEventMouseButton or event is InputEventScreenTouch:by_keys=false
+
+static func focus(control:Control)->void:control.grab_focus(not by_keys)
+
 static func action(parent:Control,text:String,x:float,y:float,w:float,h:float,fn:Callable,kind:String,symbol:String,px:=17)->Button:
     if w<=0.:w=natural(text,px)
     var b:=C.button(parent,text,x,y,w,h,fn,kind,symbol,px)

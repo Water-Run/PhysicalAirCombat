@@ -28,4 +28,4 @@ func _slide(on:bool)->void:
 
 func _draw()->void:
     PARTS.pill(self,Rect2(0.,(size.y-24.)*.5,48.,24.),turn)
-    if has_focus():draw_rect(Rect2(-4.,(size.y-24.)*.5-4.,56.,32.),C.PALE,false,2.)
+    if has_focus(true):draw_rect(Rect2(-4.,(size.y-24.)*.5-4.,56.,32.),C.PALE,false,2.)

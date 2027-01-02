@@ -68,7 +68,7 @@ class Track extends BaseButton:
         _line(title,left,middle-10.,room,16,C.INK)
         _line(note,left,middle+11.,room,14,C.MUTED)
         if sounding:PARTS.bars(self,Rect2(size.x-40.,middle-8.,20.,16.),levels,C.PALE)
-        if has_focus():draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
+        if has_focus(true):draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
 
 func _ready()->void:
     z_index=90
@@ -144,7 +144,7 @@ func open(corner:Vector2,tallest:float)->void:
         next.accessibility_name=next.tooltip_text
     column.custom_minimum_size.y=ROW*rows.size()+19. if not rows.is_empty() else 60.
     _show()
-    switch_.grab_focus()
+    PARTS.focus(switch_)
     if MOTION.still():return
     MOTION.run(card,&"open",func(t:float):
         card.modulate.a=t

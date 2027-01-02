@@ -15,6 +15,10 @@
   "version": "2026.12.30.3",
   "core": {"min": "2026.12.30.3", "max": ""},
   "requires": {},
+  "about": {
+    "zh_CN": "福建、浙江南部、广东东部和台湾、澎湖、金门、马祖的海陆地景。地面高低取自公开高程，道路、楼房、岸线、桥梁和机场按公开地图绘制。海浪随风变化，河流按地形和流域推算。",
+    "en": "Land and sea around the Taiwan Strait: Fujian, southern Zhejiang, eastern Guangdong, Taiwan, Penghu, Kinmen and Matsu. Relief, roads, buildings, coasts and airfields follow public data. Waves follow the wind, rivers their catchments."
+  },
   "roles": {
     "about": "strait.json",
     "terrain": "terrain/strait.acd",

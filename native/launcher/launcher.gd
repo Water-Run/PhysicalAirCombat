@@ -21,12 +21,12 @@ const SOUND=preload("res://menu_sound.gd")
 const MOTION=preload("res://motion.gd")
 const MARK=preload("res://startup_mark.gd")
 const GLASS=preload("res://glass.gd")
-const TIPS=preload("res://flight_tips.gd")
+const STORY=preload("res://wiki_history.gd")
 const INSTALL=preload("res://installation.gd")
 const SIMULATOR:="res://main.tscn"
 # These only describe the window. Every other argument asks for something
 # inside the simulator and must reach it without stopping here.
-const WINDOW_FLAGS:=["--windowed","--mobile","--offline","--launcher"]
+const WINDOW_FLAGS:=["--windowed","--maximized","--mobile","--offline","--launcher"]
 const HEAD:=57.
 const FOOT:=76.
 const EDGE:=32.
@@ -56,7 +56,6 @@ var nothing:Label
 var crest:Array[Control]=[]
 var now:NOW
 var panel:MUSIC
-var tip:Control
 var enter_button:Button
 var sheet:SHEET
 var scroll:=0
@@ -72,8 +71,6 @@ var playlist:LIST
 var analyser:AudioEffectSpectrumAnalyzerInstance
 var levels:=PackedFloat32Array([.1,.1,.1,.1])
 var rng:=RandomNumberGenerator.new()
-var tips:RefCounted
-var tip_clock:=0.
 
 static func passes(arguments:PackedStringArray,display:String)->bool:
     if arguments.has("--launcher"):return false
@@ -229,18 +226,23 @@ func _fold()->void:
     while ResourceLoader.load_threaded_get_status(SIMULATOR)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await get_tree().process_frame
 
 func _whole(arguments:PackedStringArray)->bool:
-    return not OS.has_feature("mobile") and not arguments.has("--mobile") and not arguments.has("--windowed")
+    return arguments.has("--maximized") and not OS.has_feature("mobile") and not arguments.has("--mobile")
 
 func _window(arguments:PackedStringArray)->void:
+    var window:=get_window()
+    if _whole(arguments):window.mode=Window.MODE_MAXIMIZED
+    elif DisplayServer.get_name()!="headless" and not OS.has_feature("mobile") and not arguments.has("--mobile"):GLASS.centre(window)
     _density()
-    if _whole(arguments):get_window().mode=Window.MODE_MAXIMIZED
 
-# The same design size as the simulator, so nothing jumps when it opens.
+static func design_width(pixels:Vector2i,scale:float)->int:
+    return roundi(clampf(minf(pixels.x,pixels.y*16./9.)/scale,1440.,2000.)/16.)*16
+
+# One design pixel is one of the desktop at its own scale, within what the page
+# needs. In a small window nothing gets smaller than elsewhere on the desktop.
 func _density()->void:
     if not is_inside_tree():return
     var window:=get_window()
-    var ratio:=minf(window.size.x/1600.,window.size.y/900.)
-    var width:=roundi(clampf(1600.*ratio,1600.,2000.)/16.)*16
+    var width:=design_width(window.size,GLASS.desktop_scale(window.current_screen))
     var design:=Vector2i(width,roundi(width*9./16.))
     if window.content_scale_size!=design:window.content_scale_size=design
 
@@ -333,7 +335,7 @@ func _close_music()->void:
     panel=null
     now.opened=false
     now.queue_redraw()
-    now.grab_focus()
+    PARTS.focus(now)
     _dismiss(old)
 
 # Fades out what is already no longer part of the page.
@@ -359,10 +361,11 @@ func _light()->bool:
             if rows is Array and not rows.is_empty():return preload("res://ephemeris.gd").daylight_now(rows[0].lat,rows[0].lon)
     return false
 
+func _input(event:InputEvent)->void:PARTS.heed(event)
+
 func _process(dt:float)->void:
     if not opened:return
     _follow_music(dt)
-    _next_tip(dt)
     if int(preferences.palette)>=2 and Engine.get_process_frames()%60==0 and _light()!=system_light:
         system_light=not system_light
         C.apply_palette(system_light,int(preferences.accent))
@@ -428,9 +431,9 @@ func build()->void:
     _hear()
     var back:Control=body.find_child(focus_name,true,false) if not focus_name.is_empty() else null
     if is_instance_valid(sheet):return
-    if back!=null and back.focus_mode!=Control.FOCUS_NONE:back.grab_focus()
-    elif not enter_button.disabled:enter_button.grab_focus()
-    elif body.find_child("Import",true,false)!=null:(body.find_child("Import",true,false) as Control).grab_focus()
+    if back!=null and back.focus_mode!=Control.FOCUS_NONE:PARTS.focus(back)
+    elif not enter_button.disabled:PARTS.focus(enter_button)
+    elif body.find_child("Import",true,false)!=null:PARTS.focus((body.find_child("Import",true,false) as Control))
 
 func _first()->String:
     for kind in [REG.AIRCRAFT,REG.LANDSCAPE]:
@@ -461,8 +464,12 @@ func _head()->void:
 
 func _columns(width:float)->Dictionary:
     var right:=width-EDGE
-    return {"thumb":EDGE-8.,"name":EDGE+94.,"version":right-542.,"seat":right-419.,
+    var at:={"thumb":EDGE-8.,"name":EDGE+94.,"version":right-542.,"seat":right-419.,
         "size":right-307.,"state":right-184.,"switch":right-52.}
+    # The version also stands beside the picture. A narrow window gives its place
+    # to the name.
+    if width<860.:at.version=at.seat
+    return at
 
 func _table(width:float)->void:
     var y:=HEAD+24.
@@ -478,7 +485,7 @@ func _table(width:float)->void:
     var at:=_columns(width)
     C.divider(body,0.,y,width,36.,C.LAYER)
     C.label(body,WORDS.say("name"),at.name,y,at.version-at.name-8.,36.,15,C.MUTED,1)
-    C.label(body,WORDS.say("version"),at.version,y,at.seat-at.version-8.,36.,15,C.MUTED,1)
+    if at.version<at.seat:C.label(body,WORDS.say("version"),at.version,y,at.seat-at.version-8.,36.,15,C.MUTED,1)
     C.label(body,WORDS.say("seat"),at.seat,y,at.size-at.seat-8.,36.,15,C.MUTED,1)
     C.label(body,WORDS.say("size"),at.size,y,at.state-at.size-28.,36.,15,C.MUTED,1).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     C.label(body,WORDS.say("state"),at.state,y,160.,36.,15,C.MUTED,1)
@@ -603,9 +610,9 @@ func _update()->void:
     var after:=rows.slice(line)+rows.slice(0,line)
     for item:Control in after:
         if item.focus_mode!=Control.FOCUS_NONE:
-            item.grab_focus()
+            PARTS.focus(item)
             return
-    filters.tabs[filters.chosen].grab_focus()
+    PARTS.focus(filters.tabs[filters.chosen])
 
 func current()->Dictionary:
     return REG.entry(chosen.get_slice("/",0),chosen.get_slice("/",1))
@@ -614,7 +621,6 @@ func _preview_height()->float:
     return size.y-HEAD-FOOT-FACTS
 
 func _details(turned:=false)->void:
-    tip=null
     for child in detail.get_children():
         detail.remove_child(child)
         child.queue_free()
@@ -682,7 +688,9 @@ func _details(turned:=false)->void:
         verify.name="Verify"
         verify.disabled=checking!=null
     if row.removable:PARTS.action(detail,WORDS.say("remove"),EDGE+236.,y,0.,48.,_ask_remove,"ghost","trash-can").name="Remove"
-    if row.origin=="bundled" and row.state!=REG.State.MISSING:_tip()
+    # Beside the buttons, where there are any.
+    var free:bool=detail.get_node_or_null("Repair")==null and detail.get_node_or_null("Verify")==null and not row.removable
+    _about(row,EDGE+(0. if free else 372. if row.removable else 244.),top+(196. if free else 222.),free)
     if turned and opened:
         for item:Control in detail.get_children():
             if item!=shade:MOTION.appear(item,MOTION.SHORT)
@@ -713,47 +721,39 @@ func _theme_mark()->void:
     pick.icon=C.icon("checkmark--filled" if used else "volume--up")
     pick.tooltip_text=WORDS.say("theme_used" if used else "theme_use")
 
-# The thousand hints moved here from the loading screen, which shows only
-# the emblem now. They are written in Chinese.
-func _tip()->void:
-    if not WORDS.UI.language.begins_with("zh"):return
-    if tips==null:
-        var fields:Variant=JSON.parse_string(FileAccess.get_file_as_string(REG.ground()+"/airfields.json")) if not REG.ground().is_empty() else null
-        tips=TIPS.new()
-        tips.populate(REG.profiles,fields if fields is Array else [])
-    tip=Control.new()
-    tip.name="Tip"
-    tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    C.place(detail,tip,EDGE,detail.size.y-88.,detail.size.x-EDGE*2.,72.)
-    C.divider(tip,0.,2.,2.,68.,C.PALE)
-    var card:Array=tips.pick()
-    var head:=C.label(tip,"",16.,0.,tip.size.x-16.,22.,14,C.PALE,1)
-    head.name="Head"
-    var words:=C.label(tip,"",16.,23.,tip.size.x-16.,48.,16,C.MUTED)
+# What this component is, in two or three sentences. A package can bring its own
+# words as "about", by language. The bundled types open with their history.
+static func about(row:Dictionary)->Array:
+    var language:=WORDS.UI.language
+    var own:Variant=row.manifest.get("about")
+    if own is Dictionary and not own.is_empty():
+        if language=="zh_TW" and own.has("zh_CN") and not own.has("zh_TW"):return ["",WORDS.UI.SCRIPT.convert(str(own.zh_CN),"zh_TW")]
+        return ["",str(own.get(language,own.get("en",own.values()[0])))]
+    if row.kind!=REG.AIRCRAFT:return []
+    var story:=STORY.aircraft(row.id,language)
+    return story[0] if not story.is_empty() else []
+
+func _about(row:Dictionary,x:float,y:float,headed:bool)->void:
+    var text:=about(row)
+    var room:=detail.size.y-y-14.
+    if text.is_empty():return
+    var box:=Control.new()
+    box.name="About"
+    box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    C.place(detail,box,x,y,detail.size.x-EDGE-x,room)
+    var head:=0. if str(text[0]).is_empty() or not headed else 25.
+    C.divider(box,0.,2.,2.,room-4.,C.PALE)
+    if head>0.:C.label(box,text[0],16.,0.,box.size.x-16.,22.,15,C.PALE,1).name="Head"
+    var px:=16
+    while px>13 and C.font().get_multiline_string_size(text[1],HORIZONTAL_ALIGNMENT_LEFT,box.size.x-16.,px).y>(room-head):px-=1
+    var words:=C.label(box,text[1],16.,head,box.size.x-16.,room-head,px,C.MUTED)
     words.name="Words"
     words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-    words.max_lines_visible=2
+    words.max_lines_visible=maxi(1,floori((room-head+2.)/words.get_line_height()))
     words.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    _fill_tip(card)
-    tip_clock=0.
-
-func _fill_tip(card:Array)->void:
-    var convert:=func(text:String):return WORDS.UI.SCRIPT.convert(text,"zh_TW") if WORDS.UI.language=="zh_TW" else text
-    (tip.get_node("Head") as Label).text=convert.call(card[0])
-    (tip.get_node("Words") as Label).text=convert.call(card[1])
-
-func _next_tip(dt:float)->void:
-    if not is_instance_valid(tip) or MOTION.still() or not get_window().has_focus():return
-    tip_clock+=dt
-    if tip_clock<14.:return
-    tip_clock=0.
-    var held:=tip
-    MOTION.run(held,&"turn",func(t:float):
-        held.modulate.a=1.-t
-        if t<1.:return
-        _fill_tip(tips.pick())
-        MOTION.appear(held,MOTION.MEDIUM),MOTION.SHORT)
+    words.tooltip_text=text[1]
+    words.mouse_filter=Control.MOUSE_FILTER_PASS
 
 func _entry(split:float)->void:
     C.divider(footer,0.,0.,size.x,FOOT,C.PANEL)
@@ -875,7 +875,7 @@ func _sheet_closed(key:String)->void:
     preview.map_id=""
     build()
     var control:Control=body.find_child(place,true,false) if not place.is_empty() else null
-    if control!=null and control.focus_mode!=Control.FOCUS_NONE:control.grab_focus()
+    if control!=null and control.focus_mode!=Control.FOCUS_NONE:PARTS.focus(control)
 
 func open_import(path:String)->void:
     if is_instance_valid(sheet) and sheet.busy():return

@@ -36,7 +36,7 @@ class Tab extends BaseButton:
         var base:=size.y*.5+font.get_ascent(px)*.5-font.get_descent(px)*.5
         draw_string(font,Vector2(12.,base),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,C.INK)
         draw_string(font,Vector2(12.+font.get_string_size(text+"  ",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,base),number,HORIZONTAL_ALIGNMENT_LEFT,-1,px,C.MUTED.lerp(C.INK,pick))
-        if has_focus():draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
+        if has_focus(true):draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
 
 func fill(titles:Array,selected:int)->void:
     chosen=selected

@@ -77,7 +77,7 @@ func _buttons(left:String,left_call:Callable,right:="",right_call:=Callable(),ki
         for side in ["left","top"]:all[i].set("focus_neighbor_"+side,all[i].focus_previous)
         for side in ["right","bottom"]:all[i].set("focus_neighbor_"+side,all[i].focus_next)
     # A destructive step never starts under the return key.
-    (all[-1] if kind!="danger" else a).grab_focus()
+    PARTS.focus(all[-1] if kind!="danger" else a)
 
 func _close()->void:
     if job==null:closed.emit(changed)
@@ -97,7 +97,7 @@ func choose(path:="")->void:
     PARTS.action(card,WORDS.say("i_file"),EDGE,172.,240.,48.,_browse.bind(false),"secondary","document--import").name="File"
     PARTS.action(card,WORDS.say("i_folder"),EDGE+252.,172.,240.,48.,_browse.bind(true),"secondary","folder").name="Folder"
     _buttons(WORDS.say("cancel"),_close)
-    (card.get_node("File") as Control).grab_focus()
+    PARTS.focus(card.get_node("File") as Control)
 
 func _browse(folder:bool)->void:
     if is_instance_valid(dialog):dialog.queue_free()

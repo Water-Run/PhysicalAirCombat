@@ -102,7 +102,7 @@ func _notification(what:int)->void:
 func _gui_input(event:InputEvent)->void:
     if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
         accept_event()
-        grab_focus()
+        grab_focus(true)
         if switchable() and _switch_rect().grow(10.).has_point(event.position):switched.emit()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
@@ -136,7 +136,7 @@ func _draw()->void:
     var note_px:=15
     while note_px>12 and C.font().get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_px).x>note_room:note_px-=1
     _write(note,columns.name,middle+13.,note_room,note_px,C.MUTED)
-    _write("v"+str(entry.version),columns.version,middle,columns.seat-columns.version-8.,14,C.MUTED,2)
+    if columns.version<columns.seat:_write("v"+str(entry.version),columns.version,middle,columns.seat-columns.version-8.,14,C.MUTED,2)
     if entry.kind==REG.AIRCRAFT:_write(WORDS.say("pilot" if entry.seat=="pilot" else "ai"),columns.seat,middle,columns.size-columns.seat-8.,16,C.MUTED if absent or entry.seat!="pilot" else C.INK)
     _write(String.humanize_size(entry.bytes),columns.size,middle,columns.state-columns.size-28.,16,C.MUTED,2,true)
     if absent or not entry.problem.is_empty():_status(entry.state,1.)
@@ -144,7 +144,7 @@ func _draw()->void:
         _status(REG.State.ENABLED,turn)
         _status(REG.State.DISABLED,1.-turn)
     if switchable():PARTS.pill(self,_switch_rect(),turn)
-    if has_focus():draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
+    if has_focus(true):draw_rect(Rect2(1.,1.,size.x-2.,size.y-2.),C.PALE,false,2.)
 
 func _status(state:int,share:float)->void:
     if share<=0.:return

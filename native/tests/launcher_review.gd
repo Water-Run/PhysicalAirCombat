@@ -24,8 +24,7 @@ func _open(language:String,palette:int,pixels:Vector2i)->void:
     if frame!=null:
         frame.queue_free()
         frame=null
-    var ratio:=minf(pixels.x/1600.,pixels.y/900.)
-    var width:=roundi(clampf(1600.*ratio,1600.,2000.)/16.)*16
+    var width:int=preload("res://launcher/launcher.gd").design_width(pixels,maxf(1.,pixels.x/1920.))
     # Off screen, as a desktop may be smaller than the size under review.
     frame=SubViewport.new()
     frame.size=pixels
@@ -75,7 +74,16 @@ func run()->void:
     preload("res://launcher/playlist.gd").path=stamp+"/launcher.cfg"
     REG.configure(base)
     REG.ready()
-    var sizes:={"720":Vector2i(1280,720),"900":Vector2i(1600,900),"1080":Vector2i(1920,1080)}
+    # The window it opens with: on every usual screen in the middle of the work
+    # space, 16 by 9, and with room around it.
+    const GLASS=preload("res://glass.gd")
+    for screen in [[1366,728],[1920,1032],[2560,1392],[3840,2112],[3440,1392],[1920,1152]]:
+        for scale in [1.,1.25,1.5,2.]:
+            var usable:=Vector2i(screen[0],screen[1])
+            var extent:=GLASS.middling(usable,scale)
+            check(extent.x<=.9*usable.x+1. and extent.y<=.9*usable.y+1. and absf(extent.x/float(extent.y)-16./9.)<.01
+                and extent.x>=mini(1152,roundi(.84*usable.x)),"window %s at %.2f is %s"%[usable,scale,extent])
+    var sizes:={"810":Vector2i(1440,810),"720":Vector2i(1280,720),"900":Vector2i(1600,900),"1080":Vector2i(1920,1080)}
     for size in sizes:
         for language in ["zh_CN","en","ru"]:
             await _open(language,1 if language=="en" else 0,sizes[size])
@@ -88,6 +96,32 @@ func run()->void:
         view._open_music()
         await _shot("music-"+language)
         view.panel.close()
+    # Every component tells about itself, and a click leaves no frame.
+    await _open("zh_CN",0,sizes["900"])
+    var told:={}
+    for item in view.rows:
+        view._choose(item.entry.key)
+        var words:=view.detail.get_node_or_null("About/Words") as Label
+        check(words!=null and words.text.length()>50 and not told.has(words.text),"introduction of "+item.entry.key)
+        if words!=null:told[words.text]=true
+    check(told.size()>=20,"introductions of the fleet and the map")
+    var line:Control=view.rows[2]
+    for held in [true,false]:
+        var click:=InputEventMouseButton.new()
+        click.button_index=MOUSE_BUTTON_LEFT
+        click.pressed=held
+        click.position=line.get_global_rect().position+Vector2(200.,30.)
+        click.global_position=click.position
+        frame.push_input(click,true)
+    await process_frame
+    check(line.has_focus() and not line.has_focus(true),"frame after a click")
+    var key:=InputEventAction.new()
+    key.action="ui_down"
+    key.pressed=true
+    frame.push_input(key,true)
+    await process_frame
+    var next:=frame.gui_get_focus_owner()
+    check(next!=null and next!=line and next.has_focus(true),"frame after a key")
     # Landscape page and mixed states.
     for id in ["J-12","Su-15TM"]:REG.set_enabled("aircraft",id,false)
     var lost:=REG.entry("aircraft","J-7G")
@@ -119,7 +153,11 @@ func run()->void:
             await _shot("absent-%s-%d"%[language,palette])
     # Palette that follows daylight at the first airfield of the landscape.
     await _open("zh_TW",3,sizes["900"])
+    view._choose("aircraft/F-CK-1A")
     await _shot("daylight-zh_TW")
+    await _open("en",0,sizes["720"])
+    view._choose("aircraft/F-CK-1A")
+    await _shot("installed-en")
     # Nothing that can start a flight.
     for id in REG.enabled("aircraft"):
         if REG.entry("aircraft",id).seat=="pilot":REG.set_enabled("aircraft",id,false)
