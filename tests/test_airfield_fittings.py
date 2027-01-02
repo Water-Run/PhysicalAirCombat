@@ -77,14 +77,19 @@ class Fittings(unittest.TestCase):
     def test_glide_path_lamps(self):
         # UFC 3-535-01: the inner side 15 m from the edge, up to 3 m more, and 9 m apart within 0.3 m.
         first, apart = numbers(DRAWN, "Vector3(-sign_*(w*.5+", 2)
-        wide = numbers(DRAWN, "blocks.block(at-Vector3.UP*.38,Vector3(")[0]
+        wide = numbers(BREAKS, "constexpr double wide=", 1, "sheet=.002")[0]
+        self.assertEqual(numbers(BREAKS, "slope_offset_m=", 2), [first, apart])
+        self.assertEqual(numbers(DRAWN, "z-sign_*minf(", 2), numbers(BREAKS, "const double out=std::min(", 1)+numbers(BREAKS, "r.length_m*", 1, "across=.5"))
         self.assertGreaterEqual(first-.5*wide, 15.)
         self.assertLessEqual(first-.5*wide, 18.)
         self.assertAlmostEqual(apart, 9., delta=.3)
 
     def test_edge_lamps(self):
         # Annex 14, 5.3.9.4: along the edge or within 3 m of it.
-        self.assertLessEqual(numbers(DRAWN, "var edge:=Vector3(side*(w*.5+")[0], 3.)
+        beside = numbers(DRAWN, "var edge:=Vector3(side*(w*.5+")
+        self.assertLessEqual(beside[0], 3.)
+        self.assertEqual(numbers(BREAKS, "edge_offset_m="), beside)
+        self.assertEqual(numbers(BREAKS, "edge_pitch_m="), numbers(DRAWN, "var count:=int(l/"))
 
     def test_signs_stay_out_of_the_glide_path_lamps(self):
         # The lamps stand to the left of each approach. Below 30 m the lowest beam still meets a sign.

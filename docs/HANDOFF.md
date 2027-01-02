@@ -10,7 +10,7 @@ Claude 主会话统一调度，下面有 Claude 的 1 条子线（机体）和 C
 
 | 谁 | 任务 | 可以改的文件 |
 | --- | --- | --- |
-| Claude 主会话 | 合并、复核与打包。余项：岸浪 U1223，跑道边灯与坡度灯折断 U1310，翔安填地（`reclaim-runways-wip`，只有规则和试算），台海扩图第 2、3 期 U1188（等用户定），福州城市公园与长乐的楼影跳变，`received_light` 一组偶发超限（coast、台风、12 时，画面块 2 由 0.040 到 0.124），`woodland_light` 没有跑完 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
+| Claude 主会话 | 合并、复核与打包。余项：岸浪 U1223，翔安填地（`reclaim-runways-wip`，只有规则和试算），台海扩图第 2、3 期 U1188（等用户定），福州城市公园与长乐的楼影跳变，`received_light` 一组偶发超限（coast、台风、12 时，画面块 2 由 0.040 到 0.124），`woodland_light` 没有跑完 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
 | Claude 操纵与 AI 线（已收工） | 活动件气动 U1295 已合入。三个本机分支留作接手：`tear-2027.01.02`（断口阻力，133 项全过，但安‑22、C‑130H、水轰‑5 断裂后机械能会增加 15 至 192 kJ，要等重心那一支合入后再查），`twist-work`（机翼扭转，只取最后两个提交，不可直接合），`surfaces` 系列已并入。之后是反对称诱导下洗。返航普查见 [AI 返航](ai-return.md)，F‑2A 擦尾未查清 | 接手时按原范围 |
 | Claude 机体线 | 进行中：进气口淹没面积按唇口斜切计算，米格‑29A 进气口面积 0.47 改 0.69 平方米，短舱阻力按网格块重复计约 5 倍，三处要一起改（`pod-drag`、`ditch-intake`、`ditch-stack`）。只改阻力时 `breakup` 的米格‑29A 132 m/s 一例不过。之后是重心高度（`mass-stack`）、米格‑29 与 F‑4E 等安装角（`angle-stack`）、闪电 F.6 起落架（`lightning-gear`）、F‑2A 后机身离地间隙、襟翼后移与后缘铰线 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
 | Claude 子步线（已收工） | U1300、U958 的做法、误差和步率建议见 [步率](time-steps.md)：飞行步率维持 540 Hz，断裂靠内部时钟。`hullsteps-wip-2027.01.02` 里撕裂时钟提到 8640 Hz 后，机身断裂的步率不一致由 5 组降到 0，但 `breakup` 一条缝和 737 在 480 Hz 下入地 0.68 米两处没过。C‑130H 触水破口仍未收敛 | `src/world.cpp` 的调度段，`docs/time-steps.md` |

@@ -10,7 +10,7 @@
 
 namespace aircombat {
 // What stands beside a runway on supports that are made to give way: distance
-// signs, approach lights and wind cones. Every support is a length of tube with
+// signs, edge lights, approach lights, glide path lamps and wind cones. Every support is a length of tube with
 // a section and a material. It bends, yields and parts under the load that it
 // carries, and what it carried goes on with the mass and the motion it has then.
 
@@ -92,7 +92,7 @@ struct Piece {
 
 class Fitting {
 public:
-    enum class Kind:int {board,rack,cone};
+    enum class Kind:int {board,rack,cone,edge,slope};
     Kind kind{};
     int strip=0,row=0;    // place in the tables, for the picture
     Geo foot{};
@@ -105,6 +105,8 @@ public:
     // Level of the lights above the ground at the left, the middle and the right.
     static Fitting rack(int half,double level,std::array<double,3> ground);
     static Fitting cone(const Stock& pole=glass_fibre);
+    static Fitting edge();
+    static Fitting slope(); // one of the four units of a PAPI
     void stand(Geo foot,double heading_deg);
 
     double mass()const;

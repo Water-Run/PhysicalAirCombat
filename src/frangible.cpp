@@ -341,6 +341,62 @@ Fitting Fitting::cone(const Stock& pole){
     return f;
 }
 
+namespace {
+// Two inch conduit in a cast coupling that holds 203 N m and parts before
+// 678 N m, AC 150/5345-46E, 3.4.2.1, the mean of the two. Edge lights and, by
+// AC 150/5345-28H, 3.2.3.1 and 4.7, the legs of a PAPI stand on the same one.
+Joint coupling(){
+    Joint j;
+    j.stock=cast_aluminium;
+    j.body=Section::tube(.0603,.004);
+    j.neck=Section::tube(.0603,Section::wall_for(.0603,.5*(203.+678.),j.stock.flow));
+    j.notch=.006;
+    return j;
+}
+}
+
+Fitting Fitting::edge(){
+    // 0.27 m high, where the same circular allows 0.356 m. The stem is an
+    // aluminium conduit, the head 2.5 kg of casting, glass and lamp: an
+    // estimate. The coupling sits 30 mm up, no more than 38 mm is allowed.
+    constexpr double low=.03,top=.1765,head=.091,wide=.121;
+    Fitting f;
+    f.kind=Kind::edge;
+    Joint j=coupling();
+    j.b=0;j.at={0.,low,0.};j.length=top-low;
+    Load load;
+    const Vec stem{0.,.5*(low+top),0.},tube{.0603,top-low,.0603},lamp{0.,top+.5*head,0.},size{wide,head,wide};
+    load.add(j.body.area*(top-low)*wrought_aluminium.density,stem,tube);
+    load.add(2.5,lamp,size);
+    f.add(load.centre(),load.kg,load.tensor(),j.body,wrought_aluminium,{{stem,tube},{lamp,size}},int(SolidKind::light));
+    f.joints.push_back(j);
+    return f;
+}
+
+Fitting Fitting::slope(){
+    // A light unit weighs 45 kg at most and is no higher than 1 m, AC
+    // 150/5345-28H, 3.2.2. 35 kg, 1 m wide and deep, and a case of 2 mm are
+    // estimates. Three legs, the least that 3.2.3.1 allows, two in front.
+    constexpr double wide=1.,tall=.34,deep=.96,low=.05,top=.49,sheet=.002;
+    Fitting f;
+    f.kind=Kind::slope;
+    Joint j=coupling();
+    Load load;
+    const Vec centre{0.,top+.5*tall,0.},size{wide,tall,deep};
+    load.add(35.,centre,size);
+    std::vector<std::pair<Vec,Vec>> boxes{{centre,size}};
+    j.b=0;j.length=top-low;
+    for(const Vec at:{Vec{-.38,low,.36},Vec{.38,low,.36},Vec{0.,low,-.36}}){
+        const Vec middle{at.x,.5*(low+top),at.z},tube{.0603,top-low,.0603};
+        load.add(j.body.area*(top-low)*wrought_aluminium.density,middle,tube);
+        boxes.push_back({middle,tube});
+        j.at=at;
+        f.joints.push_back(j);
+    }
+    f.add(load.centre(),load.kg,load.tensor(),Section::tube(tall,sheet),wrought_aluminium,std::move(boxes),int(SolidKind::light));
+    return f;
+}
+
 void Fitting::stand(Geo at,double heading_deg){
     foot=at;
     axes=Frame(heading_deg,0.,0.);
@@ -583,7 +639,7 @@ bool Fitting::strike(Motion& body,const std::vector<SkinCell>& skin,double h,con
             // Cut through. What is behind is whole, and a member parts at the
             // joint next to the blow. A panel has a hole and stays on its legs.
             spot->work_j=0.;
-            if(kind==Kind::board)continue;
+            if(kind==Kind::board || kind==Kind::slope)continue;
             Joint* next=nullptr;
             double least=1.e9;
             for(auto& j:joints)if(!j.parted && (j.a==int(i) || j.b==int(i))){
@@ -680,9 +736,14 @@ void Fitting::advance(double h,const Surroundings& around){
     }
 }
 
+namespace {
+// native/airfield.gd puts the same lights at the same places.
+constexpr double edge_pitch_m=52.,edge_offset_m=1.43,slope_offset_m=15.8,slope_pitch_m=9.;
+}
 struct Fittings::Table {
     struct Strip {
-        std::vector<int> sites;
+        std::vector<int> sites; // in the order of their places along the strip
+        double reach=0.;        // of the largest of them about its middle
         double south=90.,north=-90.,west=180.,east=-180.;
     };
     std::vector<Site> sites;
@@ -703,6 +764,7 @@ struct Fittings::Table {
                 strip.south=std::min(strip.south,at.lat);strip.north=std::max(strip.north,at.lat);
                 strip.west=std::min(strip.west,at.lon);strip.east=std::max(strip.east,at.lon);
                 strip.sites.push_back(int(sites.size()));
+                strip.reach=std::max(strip.reach,std::hypot(s.spread,.5*s.height));
                 sites.push_back(s);
             };
             if(const auto* signs=distance_signs(r))for(int k=0;k<5;++k)
@@ -732,6 +794,16 @@ struct Fittings::Table {
                     add({Fitting::Kind::cone,i,k++,cone.at("at").at(0).get<double>(),cone.at("at").at(1).get<double>(),
                          cone.at("ground").at(0).get<double>(),6.85,1.65});
             }
+            // Edge lights 1.43 m outside the edge, about 52 m apart.
+            const int count=int(r.length_m/edge_pitch_m);
+            for(int k=0;k<=count;++k)for(const int side:{0,1})
+                add({Fitting::Kind::edge,i,2*k+side,r.length_m*k/count,(side?1.:-1.)*(.5*r.width_m+edge_offset_m),0.,.27,.09});
+            // Four PAPI units to the left of each approach.
+            for(const int end:{0,1})for(int k=0;k<4;++k){
+                const double out=std::min(326.,r.length_m*.21),across=.5*r.width_m+slope_offset_m+k*slope_pitch_m;
+                add({Fitting::Kind::slope,i,4*end+k,end?r.length_m-out:out,end?across:-across,0.,.83,.7});
+            }
+            std::ranges::stable_sort(strip.sites,{},[&](int k){return sites[std::size_t(k)].along;});
         }
     }
 };
@@ -757,7 +829,11 @@ void Fittings::near(Geo centre,double reach,std::vector<int>& out){
            centre.lon<strip.west-margin || centre.lon>strip.east+margin)continue;
         const auto& r=runways()[i];
         const auto p=r.position(centre);
-        for(const int k:strip.sites){
+        const auto along=[&](int k){return table_->sites[std::size_t(k)].along;};
+        const std::size_t first=out.size();
+        const double far=reach+strip.reach;
+        for(auto at=std::ranges::lower_bound(strip.sites,p.north-far,{},along);at!=strip.sites.end() && along(*at)<=p.north+far;++at){
+            const int k=*at;
             const auto& s=table_->sites[std::size_t(k)];
             const double all=reach+std::hypot(s.spread,.5*s.height);
             const double x=p.east-s.across,z=p.north-s.along,y=p.up-s.foot-.5*s.height;
@@ -765,11 +841,14 @@ void Fittings::near(Geo centre,double reach,std::vector<int>& out){
             out.push_back(k);
             if(active.contains(k))continue;
             auto f=s.kind==Fitting::Kind::board?Fitting::board():
+                   s.kind==Fitting::Kind::edge?Fitting::edge():
+                   s.kind==Fitting::Kind::slope?Fitting::slope():
                    s.kind==Fitting::Kind::rack?Fitting::rack(s.half,s.level,s.ground):Fitting::cone();
             f.strip=s.strip;f.row=s.row;
             f.stand(r.point(s.along,s.across,s.foot),r.heading_deg);
             active.emplace(k,std::move(f));
         }
+        std::ranges::sort(out.begin()+std::ptrdiff_t(first),out.end());
     }
     // Something knocked off its place may lie near while its place is not.
     for(const auto& [k,f]:active)if(f.disturbed && std::find(out.begin(),out.end(),k)==out.end())

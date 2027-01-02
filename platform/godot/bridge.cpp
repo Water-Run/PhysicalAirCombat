@@ -118,8 +118,8 @@ public:
     static Array fitting_shape(int kind,int half,double level,const PackedFloat64Array& ground){
         using aircombat::Fitting;
         Array result;
-        if(kind<0 || kind>2 || (kind==1 && (half<1 || half>40 || ground.size()!=3)))return result;
-        const auto f=kind==0?Fitting::board():kind==2?Fitting::cone():Fitting::rack(half,level,{ground[0],ground[1],ground[2]});
+        if(kind<0 || kind>4 || (kind==1 && (half<1 || half>40 || ground.size()!=3)))return result;
+        const auto f=kind==0?Fitting::board():kind==2?Fitting::cone():kind==3?Fitting::edge():kind==4?Fitting::slope():Fitting::rack(half,level,{ground[0],ground[1],ground[2]});
         for(const auto& p:f.pieces){
             PackedFloat64Array rows;
             for(const auto& cell:p.cells){

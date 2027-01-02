@@ -19,7 +19,7 @@ func _initialize()->void:
     var root_:=ProjectSettings.globalize_path("res://").path_join("../data")
     FIELD.install_approaches(root_)
     var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(root_+"/airfields.json"))
-    var counts:=[0,0,0]
+    var counts:=[0,0,0,0,0]
     for field in fields:
         var surface:=FIELD.new()
         root.add_child(surface)
@@ -32,7 +32,7 @@ func _initialize()->void:
             if which.x!=1:check(shape.size()==surface.stands[which].parts.size(),"lengths of %s"%which)
         if field==fields[0]:_knock(surface)
         surface.free()
-    check(counts[0]>400 and counts[1]>1900 and counts[2]>150,"not all of them are there: %s"%[counts])
+    check(counts[0]>400 and counts[1]>1900 and counts[2]>150 and counts[3]>5000 and counts[4]==8*fields.size(),"not all of them are there: %s"%[counts])
     _flight(root_,fields)
     for text in faults:push_error(text)
     print("fittings ",counts," ","ok" if faults.is_empty() else "FAILED")
@@ -49,7 +49,7 @@ func _pose(surface:Node3D,which:Vector2i,index:int)->Array:
 
 func _knock(surface:Node3D)->void:
     var key:=str(surface.state.id)+"-"+str(surface.state.end)
-    for kind in 3:
+    for kind in 5:
         var which:=Vector2i(kind,0)
         if not surface.stands.has(which):continue
         var last:int=surface.stands[which].parts.size()-1

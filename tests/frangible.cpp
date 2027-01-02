@@ -120,6 +120,15 @@ void standards(){
     const double coupling=strength(low,1,bar,{0.,0.,1.},4.e3)*(bar.y-.06);
     std::cout<<"coupling parts at "<<coupling<<" N m\n";
     check(coupling>203. && coupling<678.,"a coupling that parts at "+std::to_string(coupling)+" N m");
+    // The same for an edge light, pushed at its head.
+    const auto light=Fitting::edge();
+    const double high=light.pieces[0].rest.y;
+    const double stem=strength(light,0,light.pieces[0].rest,{1.,0.,0.},8.e3)*(high-light.joints[0].at.y);
+    std::cout<<"edge light parts at "<<stem<<" N m\n";
+    check(stem>203. && stem<678.,"an edge light that parts at "+std::to_string(stem)+" N m");
+    check(light.joints[0].at.y<=.038 && light.height()<.356,"an edge light too high or with its coupling too high");
+    const auto unit=Fitting::slope();
+    check(unit.mass()<45. && unit.height()<1.,"a glide path unit too heavy or too high");
     // Taller wind cone, AC 150/5345-27F: 890 N at 4.9 m held.
     const double pole=strength(Fitting::cone(),1,{0.,4.85,0.},{1.,0.,0.},4.e3);
     std::cout<<"wind cone parts at "<<pole<<" N at 4.9 m\n";
@@ -169,6 +178,8 @@ void blows(){
     ground("low rack",Fitting::rack(1,.68,{0.,0.,0.}),.52);
     ground("crossbar",Fitting::rack(8,.68,{0.,0.,0.}),.52);
     ground("wind cone",Fitting::cone(),1.);
+    ground("edge light",Fitting::edge(),.22);
+    ground("glide path unit",Fitting::slope(),.66);
 }
 
 void conditions(){
@@ -244,6 +255,8 @@ struct Pass {
     Vec change{},received{},first{}; // first: within 80 ms of the first touch
     double opened=0.,share=0.,mass=0.;
     int events=0;
+    std::vector<Vec> track; // velocity after each step
+    int spell=-1;           // 0.08 s after the first touch
     bool parted=false,down=false;
 };
 Pass pass(Terrain& ground,const std::string& root,int hz,Fitting::Kind kind,double speed,double lateral,double height,bool present=true,int divisions=1){
@@ -276,7 +289,8 @@ Pass pass(Terrain& ground,const std::string& root,int hz,Fitting::Kind kind,doub
         Vec sum{};
         for(const auto& [id,item]:w.fittings.active)sum+=item.ledger.received;
         if(touched<0 && sum.squared()>0.)touched=i;
-        if(touched>=0 && i-touched<=int(.08*hz+.5))out.first=sum;
+        if(touched>=0 && i-touched<=int(.08*hz+.5)){out.first=sum;out.spell=i;}
+        out.track.push_back(w.at(0).velocity());
     }
     out.change=w.at(0).velocity()-before;
     out.mass=w.at(0).flight.mass_kg;
@@ -358,14 +372,18 @@ void world(const std::string& data){
     Terrain ground(data+"/terrain/strait.acd");
     const std::string root=data+"/fdm";
     for(const auto& [name,kind,lateral,height]:{std::tuple{"sign",Fitting::Kind::board,1.2,.5},
-            std::tuple{"rack",Fitting::Kind::rack,1.2,-.2},std::tuple{"wind cone",Fitting::Kind::cone,2.4,-3.4}}){
+            std::tuple{"rack",Fitting::Kind::rack,1.2,-.2},std::tuple{"wind cone",Fitting::Kind::cone,2.4,-3.4},
+            std::tuple{"glide path unit",Fitting::Kind::slope,1.2,.42}}){
         std::vector<Pass> all;
         for(const auto& [hz,parts]:{std::pair{60,1},{120,1},{240,1},{480,1},{120,4}}){
             const auto hit=pass(ground,root,hz,kind,75.,lateral,height,true,parts),clean=pass(ground,root,hz,kind,75.,lateral,height,false,parts);
             const Vec lost=hit.change-clean.change;
             std::cout<<name<<" at "<<hz<<" Hz in "<<parts<<" parts: first "<<hit.first.length()<<" of "<<hit.received.length()<<" N s, aircraft "<<lost.length()<<" m/s, work "<<hit.share
                      <<" J, opened "<<hit.opened<<" m2, events "<<hit.events<<(hit.parted?", parted":", held")<<(hit.down?", down":", up")<<'\n';
-            const double push=hit.received.length(),felt=lost.length()*hit.mass;
+            // Compared as the blow ends. In the half second after it the lift
+            // takes back a fifth of what a blow from below gave upwards, and
+            // an aircraft this low comes down on the strip.
+            const double push=hit.first.length(),felt=hit.spell<0?0.:(hit.track[std::size_t(hit.spell)]-clean.track[std::size_t(hit.spell)]).length()*hit.mass;
             check(std::abs(push-felt)<.1*push+60.,std::string(name)+": the aircraft lost "+std::to_string(felt)+" N s");
             check(hit.events>0 && hit.parted,std::string(name)+" was not struck");
             check(clean.received.length()==0. && clean.events==0,std::string(name)+" struck where nothing stands");

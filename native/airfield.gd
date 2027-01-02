@@ -45,7 +45,7 @@ var stands:Dictionary={}
 var struck:Dictionary={}
 var block_batch:MultiMeshInstance3D
 var lamp_batch:MultiMeshInstance3D
-enum {SIGN,RACK,CONE}
+enum {SIGN,RACK,CONE,EDGE,SLOPE}
 
 func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
@@ -124,13 +124,18 @@ func _edge_lights(l:float,w:float) -> void:
     var blue:=Color("3580ff")
     var red:=Color("ff291a")
     var count:=int(l/52.)
+    var lamp_boxes:Array=shape(EDGE)[0]
+    var unit_boxes:Array=shape(SLOPE)[0]
     for i in count+1:
         var z:float=-l*i/count
         for side in [-1.,1.]:
-            var edge:=Vector3(side*(w*.5+1.43),.222,z)
-            lamps.light(edge,.571,white if -z<l-600. else yellow,1.43)
-            blocks.block(edge-Vector3.UP*.121,Vector3(.127,.209,.127),yellow)
-            blocks.block(edge,Vector3(.121,.091,.121),Color("eeeade"))
+            var edge:=Vector3(side*(w*.5+1.43),0.,z)
+            var part:=_part()
+            part.lamps.append(lamps.transforms.size())
+            lamps.light(edge+lamp_boxes[1][0],.571,white if -z<l-600. else yellow,1.43)
+            _piece(part,edge+lamp_boxes[0][0],lamp_boxes[0][1],yellow)
+            _piece(part,edge+lamp_boxes[1][0],lamp_boxes[1][1],Color("eeeade"))
+            stands[Vector2i(EDGE,2*i+int(side>0.))]={"foot":edge,"parts":[part]}
             if parallel_lane and i>1 and i<count-1:
                 lamps.light(Vector3(133.+side*11.,.23,z),.44,blue,.826)
         for j in 3:
@@ -152,9 +157,14 @@ func _edge_lights(l:float,w:float) -> void:
                 _rack(row,z+sign_*float(row[0]),white,k if sign_>0. else 1000+k)
         for i in 4:
             # The inner side 15 m from the edge, then 9 m apart. UFC 3-535-01.
-            var at:=Vector3(-sign_*(w*.5+15.8+i*9.),.861,z-sign_*minf(326.,l*.21))
-            blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
-            lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
+            var at:=Vector3(-sign_*(w*.5+15.8+i*9.),0.,z-sign_*minf(326.,l*.21))
+            var part:=_part()
+            for k in unit_boxes.size():
+                _piece(part,at+unit_boxes[k][0],unit_boxes[k][1],Color("d3d1bf") if k==0 else Color("787a73"))
+            # Just above the housing, where the sprite is not hidden by it.
+            part.lamps.append(lamps.transforms.size())
+            lamps.light(at+Vector3.UP*.861,1.27,white,3.12,deg_to_rad(2.52+i*.326))
+            stands[Vector2i(SLOPE,i if sign_>0. else 4+i)]={"foot":at,"parts":[part]}
 
 static func _part()->Dictionary:
     return {"blocks":PackedInt32Array(),"lamps":PackedInt32Array(),"nodes":[]}
