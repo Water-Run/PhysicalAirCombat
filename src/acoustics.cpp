@@ -66,7 +66,7 @@ enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
     Switch,Relay,Lock,Ignite,Burst,EscapeJet,
     Tone,Rotor,Pulse,Fracture,Front,Expansion,Drops,Crackle,Turbulence,ModeWave,
-    Rain,JetMix,Rocket,Cannon,HeavyCannon,Count
+    Rain,JetMix,Rocket,Cannon,HeavyCannon,Skid,Count
 };
 constexpr const char* names[]={
     "cold","dry","hot","turbine","starter","radial","fan","wind","buffet","ram",
@@ -95,30 +95,48 @@ struct Clip {
         wave.push_back(wave.front());
     }
     void synth(int which) {
-        if(which==ModeWave || which==Crackle || which==Rain || which==JetMix){wave={0.f,0.f};return;}
+        if(which==ModeWave || which==Crackle || which==Rain || which==JetMix || which==Skid){wave={0.f,0.f};return;}
         if(which==Expansion || which==Front){
             // Unit-shape pressure sources. Duration is set by the measured
             // transit time at emission, not by a named explosion clip.
             const int n=which==Expansion?3072:3840;
             wave.resize(n+1);
             double mean=0.;
+            unsigned seed=0x7a3b19c5u;
+            auto rng=[&]{
+                seed=1664525u*seed+1013904223u;
+                return double(seed)/2147483648.-1.;
+            };
+            double crack_lp=0.;
             for(int i=0;i<n;++i){
                 const double t=double(i)/n;
-                const double value=which==Front?
-                    (1.-2.*t)*std::tanh(180.*t)*std::tanh(180.*(1.-t)):
-                    (1.-12.*t)*std::exp(-12.*t)*std::tanh(520.*t);
+                double value=0.;
+                if(which==Front){
+                    // Atmospheric-turbulence-peaked double N-wave sonic boom:
+                    // sharp bow shock peak, pressure expansion ramp, sharp tail shock peak,
+                    // plus localized supersonic air-crack broadband energy at both edges.
+                    const double nwave=(1.-2.*t)*std::tanh(220.*t)*std::tanh(220.*(1.-t));
+                    const double bow_u=.62*std::exp(-t/.026)*std::tanh(480.*t);
+                    const double tail_u=-.52*std::exp(-(1.-t)/.032)*std::tanh(480.*(1.-t));
+                    const double u=rng();
+                    crack_lp+=.32*(u-crack_lp);
+                    const double bow_crack=std::exp(-t/.018)*std::tanh(600.*t);
+                    const double tail_crack=std::exp(-std::abs(t-.955)/.022)*(t>.92?1.:0.);
+                    const double edge_crack=(bow_crack+.84*tail_crack)*(u-.55*crack_lp)*.82;
+                    value=nwave+bow_u+tail_u+edge_crack;
+                }else{
+                    value=(1.-12.*t)*std::exp(-12.*t)*std::tanh(520.*t);
+                }
                 wave[i]=float(value);mean+=value;
             }
             for(int i=0;i<n;++i)wave[i]-=float(mean/n);
             if(which==Front){
-                // Retain the N-wave transit time and both pressure edges.
-                // Parallel AC coupling makes the edges survive small
-                // speakers without adding a second arrival or a pitched tone.
+                // Retain the N-wave transit time and both shock edges with warm chest punch.
                 float low=0.f;
                 double dc=0.;
                 for(int i=0;i<n;++i){
-                    low+=.011f*(wave[i]-low);
-                    wave[i]=.94f*wave[i]+.69f*(wave[i]-low);
+                    low+=.014f*(wave[i]-low);
+                    wave[i]=std::tanh(1.12f*(.95f*wave[i]+.62f*(wave[i]-low)));
                     dc+=wave[i];
                 }
                 for(int i=0;i<n;++i)wave[i]-=float(dc/n);
@@ -130,31 +148,62 @@ struct Clip {
         // One cycle per nominal second makes read speed the frequency in Hz.
         wave.resize(sample_rate+1);
         if(which==Fracture || which==Drops || which==Turbulence){
-            // A reproducible broadband excitation for many short, irregular
-            // contacts during rupture. No fixed time envelope: the released
-            // joint sets playback speed, radiated amplitude and decay.
+            // Reproducible broadband excitations for metallic abrasion, liquid
+            // droplets and turbulent wakes — pink-weighted with micro-clustered
+            // physical asperities instead of uniform i.i.d. static.
             const int length=6*sample_rate+577;
             wave.resize(length+1);
             unsigned seed=0x52c7123u+unsigned(which)*7919u;
-            double asperity=0.,low=0.,dc=0.,slow=0.,res=0.,prior=0.;
+            double p0=0.,p1=0.,p2=0.,br=0.,lp1=0.,lp2=0.,dc=0.,mod=0.,cluster=0.;
+            double r1=0.,r1p=0.,drop_a=1.86,drop_b=.94;
             for(int i=0;i<length;++i){
                 seed=1664525u*seed+1013904223u;
-                const double x=double(seed)/2147483648.-1.;
-                const double x4=x*x*x*x;
-                const double hit=x*x4*x4;
-                asperity+=.47*(hit-asperity);
-                low+=.19*(asperity-low);
-                dc+=.018*(low-dc);
-                slow+=.004*(dc-slow);
-                if(which==Fracture)wave[i]=float(1.4*(low-dc)+.34*(asperity-low));
-                else if(which==Turbulence)wave[i]=float(6.5*(dc-slow)+1.8*(low-dc));
-                else{
-                    // Random, short droplet impacts excite a lightly damped
-                    // shell. Their rate and transmission come from the rain
-                    // flux, airspeed and canopy in the current snapshot.
-                    const double next=1.902*res-.976*prior+(std::abs(x)>.991?.13*x:0.);
-                    prior=res;res=next;
-                    wave[i]=float(.74*res+.22*hit);
+                const double w=double(seed)/2147483648.-1.;
+                seed=1664525u*seed+1013904223u;
+                const double v=double(seed)/2147483648.-1.;
+                p0=.99765*p0+w*.0990460;
+                p1=.96300*p1+w*.2965164;
+                p2=.57000*p2+w*1.0526913;
+                const double pink=.34*(p0+p1+p2+w*.1848);
+                br=.986*br+.145*w;
+                if(which==Fracture){
+                    // Metallic grinding & shear: clustered micro-stick-slip bursts
+                    // over a warm pink/gritty continuum (no harsh papery x^9 static).
+                    if(std::abs(v)>.984)cluster=std::min(2.2,cluster+.55+.65*std::abs(w));
+                    else cluster*=.9925;
+                    const double bite=std::tanh(2.1*pink*(.48+1.15*cluster));
+                    lp1+=.28*(bite-lp1);
+                    lp2+=.055*(lp1-lp2);
+                    dc+=.006*(lp2-dc);
+                    const double grit=bite-lp1;
+                    const double body=lp1-dc;
+                    // Subtle micro-chatter metallic resonance in mid-high band.
+                    const double m=1.68*r1-.86*r1p+.21*grit*cluster;
+                    r1p=r1;r1=m;
+                    wave[i]=float(std::tanh(.94*(.56*body+.48*grit+.30*r1)));
+                }else if(which==Turbulence){
+                    // Deep organic swirling air/debris turbulence with slow billow.
+                    mod+=.0014*(v-mod);
+                    const double billow=.68+std::min(1.15,18.*std::abs(mod));
+                    lp1+=.085*(pink-lp1);
+                    lp2+=.018*(br-lp2);
+                    dc+=.0025*(lp2-dc);
+                    wave[i]=float(std::tanh(1.15*billow*(1.65*(lp2-dc)+.72*(lp1-lp2))));
+                }else{
+                    // Multi-sized liquid splash drops: varied cavity pitch per drop
+                    // rather than a single constant-pitch ringing tone.
+                    if(std::abs(v)>.989){
+                        const double hz=680.+2900.*std::abs(w)*std::abs(w);
+                        const double rad=tau*hz/sample_rate;
+                        const double dec=std::exp(-(95.+240.*std::abs(w))/sample_rate);
+                        drop_a=2.*std::cos(rad)*dec;
+                        drop_b=dec*dec;
+                        r1+=.28*w;
+                    }
+                    const double next=drop_a*r1-drop_b*r1p;
+                    r1p=r1;r1=next;
+                    lp1+=.35*(pink-lp1);
+                    wave[i]=float(std::tanh(.88*(.58*r1+.32*(pink-lp1)+.26*lp1)));
                 }
             }
             wave.back()=wave.front();
@@ -168,6 +217,242 @@ struct Clip {
                 std::sin(x)+.5*std::sin(3.*x+.72)+.27*std::sin(6.*x+1.19)+.19*std::sin(11.*x);
             wave[i]=float(y*.25);
         }
+    }
+};
+// Deterministic zero-allocation white, pink (-3 dB/oct) and brown (-6 dB/oct) RNG.
+struct Rng {
+    std::uint32_t s=1u;
+    float p0=0.f,p1=0.f,p2=0.f,br=0.f;
+    void seed(std::uint32_t v){s=v|1u;p0=p1=p2=br=0.f;}
+    float uniform(){
+        s^=s<<13;s^=s>>17;s^=s<<5;
+        return float(s>>8)*(1.f/8388608.f)-1.f;
+    }
+    float pink(){
+        const float w=uniform();
+        p0=.99765f*p0+w*.0990460f;
+        p1=.96300f*p1+w*.2965164f;
+        p2=.57000f*p2+w*1.0526913f;
+        return .34f*(p0+p1+p2+w*.1848f);
+    }
+    float brown(){
+        br=.986f*br+.145f*uniform();
+        return br;
+    }
+};
+// Unconditionally stable zero-delay-feedback trapezoidal 2-pole SVF (Cytomic).
+struct Svf {
+    float ic1=0.f,ic2=0.f,g=0.f,k=1.f,a1=0.f,a2=0.f,a3=0.f;
+    void set(double hz,double q=.70710678){
+        const double fc=std::clamp(hz,14.,20500.);
+        g=float(std::tan(std::numbers::pi*fc/sample_rate));
+        k=float(1./std::clamp(q,.35,16.));
+        a1=1.f/(1.f+g*(g+k));
+        a2=g*a1;
+        a3=g*a2;
+    }
+    void step(float x,float& lp,float& bp,float& hp){
+        const float v3=x-ic2;
+        const float v1=a1*ic1+a2*v3;
+        const float v2=ic2+a2*ic1+a3*v3;
+        ic1=2.f*v1-ic1;
+        ic2=2.f*v2-ic2;
+        lp=v2;bp=v1;hp=x-k*v1-v2;
+    }
+    float lowpass(float x){float l,b,h;step(x,l,b,h);return l;}
+    float bandpass(float x){float l,b,h;step(x,l,b,h);return b;}
+    float highpass(float x){float l,b,h;step(x,l,b,h);return h;}
+    void reset(){ic1=ic2=0.f;}
+};
+// 24 dB/oct-style clean dual-SVF bandpass with octave-aware pink/brown RMS calibration.
+// Pink noise has equal power per octave (not per Hz), so calibrating by log2(fh/fl)
+// avoids +15 dB sub-bass blowup that would crush transient headroom.
+struct Band2 {
+    Svf hp,lp;
+    float scale=1.f;
+    void open(double lo,double hi,bool pink_input=true,double q_lp=.70710678){
+        const double fl=std::clamp(lo,16.,18000.);
+        const double fh=std::clamp(std::max(hi,fl*1.24),24.,20200.);
+        hp.set(fl,.70710678);
+        lp.set(fh,q_lp);
+        if(pink_input){
+            const double octaves=std::max(.32,std::log2(fh/fl));
+            scale=float(std::clamp(std::sqrt(2.35/octaves),.65,2.75));
+        }else{
+            const double bw=std::max(18.,fh-fl);
+            scale=float(std::clamp(std::sqrt((sample_rate*.18)/bw),.65,6.5));
+        }
+    }
+    float next(float x){return lp.lowpass(hp.highpass(x))*scale;}
+};
+// Pool of discrete stochastic stereo micro-transients driven by short broadband
+// noise impulses filtered through low-Q resonant SVFs (crisp organic snaps, cracks,
+// gravel drops, shrapnel & mechanical locks — ZERO synthetic sine pings/bloops!).
+struct GrainCloud {
+    struct Grain {
+        Svf body;
+        float env=0.f,dec=0.f,snap_env=0.f,snap_dec=0.f,pan=0.f,amp=0.f;
+        unsigned left=0;
+    };
+    static constexpr int cap=6;
+    std::array<Grain,cap> items{};
+    int cursor=0;
+    void clear(){items={};cursor=0;}
+    void spawn(double hz,double decay_s,double crisp_s,double amp,double crisp_mix,double pan_bias,double q=2.1){
+        if(!(amp>1.e-5))return;
+        auto& g=items[cursor];
+        cursor=(cursor+1)%cap;
+        const double f=std::clamp(hz,75.,14500.);
+        const double d_s=std::clamp(decay_s,.0025,.055);
+        const double c_s=std::clamp(crisp_s,.00035,.009);
+        g.body.reset();
+        g.body.set(f,std::clamp(q,.85,5.2));
+        g.env=1.f;
+        g.dec=float(std::exp(-1./(d_s*sample_rate)));
+        g.snap_env=float(std::clamp(crisp_mix,0.,1.6));
+        g.snap_dec=float(std::exp(-1./(c_s*sample_rate)));
+        g.amp=float(amp);
+        g.pan=float(std::clamp(pan_bias,-.88,.88));
+        g.left=std::min(3200u,unsigned(std::ceil(d_s*4.5*sample_rate))+24u);
+    }
+    Stereo step(Rng& rng,float spread_scale){
+        float l=0.f,r=0.f;
+        for(auto& g:items){
+            if(g.left==0)continue;
+            const float u=rng.uniform();
+            // Short noise-excited filtered resonance + crisp attack impulse.
+            const float exc=g.env*u;
+            const float res=g.body.bandpass(exc)*1.75f;
+            const float snap=g.snap_env*u*.55f;
+            const float v=g.amp*(res+snap);
+            g.env*=g.dec;
+            g.snap_env*=g.snap_dec;
+            const float p=g.pan*spread_scale;
+            l+=v*(.7071f-.48f*p);
+            r+=v*(.7071f+.48f*p);
+            --g.left;
+        }
+        return {l,r};
+    }
+    bool active()const{
+        for(const auto& g:items)if(g.left>0)return true;
+        return false;
+    }
+};
+// High-SPL outdoor diffuse air/terrain acoustic scatter field (4-channel damped
+// Hadamard FDN). Fed ONLY by impulsive high-energy outdoor sources so continuous
+// motors, alarms and quiet taps remain completely clean and tight.
+struct OutdoorField {
+    static constexpr std::array<int,4> lengths{1777,2633,3821,5279};
+    std::array<float,1777> d0{};
+    std::array<float,2633> d1{};
+    std::array<float,3821> d2{};
+    std::array<float,5279> d3{};
+    std::array<int,4> idx{};
+    std::array<float,4> lp{};
+    float activity=0.f;
+    void clear(){
+        d0.fill(0.f);d1.fill(0.f);d2.fill(0.f);d3.fill(0.f);
+        idx={};lp={};activity=0.f;
+    }
+    Stereo process(Stereo in,double seal){
+        const float energy=std::abs(in.left)+std::abs(in.right);
+        activity=std::max(energy,activity*.99993f);
+        if(activity<1.e-7f){
+            if(activity>0.f)clear();
+            return {0.f,0.f};
+        }
+        const float s0=d0[idx[0]],s1=d1[idx[1]],s2=d2[idx[2]],s3=d3[idx[3]];
+        // Air-absorption low-pass damping (~1450 Hz open sky, ~720 Hz sealed cabin).
+        const float damp=float(std::lerp(.173,.090,seal));
+        lp[0]+=damp*(s0-lp[0]);
+        lp[1]+=damp*(s1-lp[1]);
+        lp[2]+=damp*(s2-lp[2]);
+        lp[3]+=damp*(s3-lp[3]);
+        // Orthogonal 4x4 Hadamard matrix with decay -> RT60 ~1.05 s, clean <0.0003 by 2.2 s.
+        constexpr float fb=.51f*.5f;
+        const float x0=lp[0],x1=lp[1],x2=lp[2],x3=lp[3];
+        const float m0=(x0+x1+x2+x3)*fb;
+        const float m1=(x0-x1+x2-x3)*fb;
+        const float m2=(x0+x1-x2-x3)*fb;
+        const float m3=(x0-x1-x2+x3)*fb;
+        const auto flush=[](float v){return std::abs(v)<1.e-18f?0.f:v;};
+        d0[idx[0]]=flush(in.left*.62f+in.right*.18f+m0);
+        d1[idx[1]]=flush(in.right*.62f+in.left*.18f+m1);
+        d2[idx[2]]=flush(in.left*.44f-in.right*.22f+m2);
+        d3[idx[3]]=flush(in.right*.44f-in.left*.22f+m3);
+        for(int i=0;i<4;++i)if(++idx[i]>=lengths[i])idx[i]=0;
+        const float wet=.28f*(1.f-.68f*float(seal));
+        return {wet*(.58f*x0+.42f*x2-.18f*x1),wet*(.58f*x1+.42f*x3-.18f*x0)};
+    }
+};
+// Zero-latency dual-band physical mastering bus:
+// - 22 Hz 2nd-order Butterworth subsonic HPF prevents inaudible DC/infrasound
+//   from triggering gain reduction without delaying sample-0 arrival.
+// - 145 Hz complementary split lets heavy shockwaves saturate warmly into
+//   audible chest-punch harmonics WITHOUT ducking crisp mid/high cracks.
+// - 6 ms attack glue + rational soft ceiling (< 0.896 < 0.904) keeps full punch.
+struct MasterBus {
+    Svf hpf_l,hpf_r;
+    float lo_l=0.f,lo_r=0.f,env_glue=0.f,sub_hp_l=0.f,sub_hp_r=0.f;
+    void reset(){
+        hpf_l.reset();hpf_r.reset();
+        hpf_l.set(22.,.70710678);
+        hpf_r.set(22.,.70710678);
+        lo_l=lo_r=env_glue=sub_hp_l=sub_hp_r=0.f;
+    }
+    static float soft_sat(float x,float knee,float ceiling){
+        const float ax=std::abs(x);
+        if(ax<=knee)return x;
+        const float head=ceiling-knee;
+        const float over=ax-knee;
+        return std::copysign(knee+head*over/(head+over),x);
+    }
+    Stereo process(float l,float r,float& peak_out){
+        if(l==0.f && r==0.f && std::abs(hpf_l.ic1)+std::abs(hpf_l.ic2)+
+           std::abs(hpf_r.ic1)+std::abs(hpf_r.ic2)+std::abs(lo_l)+std::abs(lo_r)<1.e-18f){
+            env_glue*=.999f;
+            return {0.f,0.f};
+        }
+        l=hpf_l.highpass(l);
+        r=hpf_r.highpass(r);
+        constexpr float split=.0188f; // 145 Hz complementary crossover
+        lo_l+=split*(l-lo_l);
+        lo_r+=split*(r-lo_r);
+        float hi_l=l-lo_l,hi_r=r-lo_r;
+        const float lo_amp=std::max(std::abs(lo_l),std::abs(lo_r));
+        if(lo_amp>.38f){
+            const float g=soft_sat(lo_amp,.38f,.60f)/lo_amp;
+            const float drive=std::min(.19f,(lo_amp-.38f)*.12f);
+            const float harm_l=drive*std::tanh(1.8f*lo_l)*std::abs(lo_l);
+            const float harm_r=drive*std::tanh(1.8f*lo_r)*std::abs(lo_r);
+            lo_l*=g;lo_r*=g;
+            sub_hp_l+=.008f*(harm_l-sub_hp_l);
+            sub_hp_r+=.008f*(harm_r-sub_hp_r);
+            hi_l+=harm_l-sub_hp_l;
+            hi_r+=harm_r-sub_hp_r;
+        }
+        const float hi_amp=std::max(std::abs(hi_l),std::abs(hi_r));
+        if(hi_amp>.54f){
+            const float g=soft_sat(hi_amp,.54f,.79f)/hi_amp;
+            hi_l*=g;hi_r*=g;
+        }
+        l=lo_l+hi_l;r=lo_r+hi_r;
+        const float amp=std::max(std::abs(l),std::abs(r));
+        if(amp>env_glue)env_glue+=.0035f*(amp-env_glue);
+        else env_glue+=.0005f*(amp-env_glue);
+        if(env_glue>.62f){
+            const float over=env_glue-.62f;
+            const float g=(.62f+.22f*over/(.22f+over))/env_glue;
+            l*=g;r*=g;
+        }
+        const float p=std::max(std::abs(l),std::abs(r));
+        if(p>.74f){
+            const float g=soft_sat(p,.74f,.895f)/p;
+            l*=g;r*=g;
+            peak_out=std::max(peak_out,p*g);
+        }else peak_out=std::max(peak_out,p);
+        return {l,r};
     }
 };
 // One vibrating body has one propagation path. Solve its independent
@@ -184,12 +469,10 @@ struct Spectrum {
     }
 };
 // Broad-band force fluctuations passing through two first-order poles.
-// Variance compensation keeps the drive comparable as geometry changes.
+// Retained for inlet blade-turbulence scattering where exact spectral calibration exists.
 struct TextureBand {
     float fast=0.,slow=0.,a=0.,b=0.,scale=0.,last=0.;
     bool steep=false;
-    // A force that builds up and dies away has no 6 dB per octave tail. The
-    // second pole keeps small and large pieces apart above their own band.
     void open(double lo,double hi,bool rounded=false) {
         const double l=1.-std::exp(-tau*lo/sample_rate);
         const double h=1.-std::exp(-tau*hi/sample_rate);
@@ -207,84 +490,134 @@ struct TextureBand {
     }
 };
 
-// A continuum of small drops and a sparse train of larger impacts. Both
-// excite broad bands on the surface, with no pitched loop or fixed beat.
-// Drive is calculated on the producer, noise and envelopes on the audio
-// thread. The same two bands model the fine and large eddies of a jet.
+// Continuum + discrete droplet/eddy/stick-slip generator for rain, jet mixing,
+// and tyre skid — pink-weighted with 2nd-order SVF shaping (no harsh white static).
 struct NoiseDrive {
     float body=0.,edge=0.,detail=0.,fraction=0.;
 };
 struct FlowNoise {
-    TextureBand body,edge;
+    Band2 body,edge;
+    Svf skid_a,skid_b;
+    Rng rng;
     std::uint32_t seed=1;
     float chance=0.,scale=0.,detail=0.,flutter=0.,pool=0.,decay=0.;
-    void tune(NoiseDrive d){
-        body.open(.29*d.body,1.94*d.body,true);
-        edge.open(.31*d.edge,1.75*d.edge,true);
+    float drop_y1=0.f,drop_y2=0.f,drop_a=0.f,drop_b=0.f,skid_mod=0.f,skid_hz=900.f;
+    void init_seed(std::uint32_t v){seed=v|1u;rng.seed(seed);}
+    void tune(NoiseDrive d,bool is_skid=false){
+        if(is_skid){
+            skid_hz=std::clamp(d.body,320.f,2400.f);
+            skid_a.set(skid_hz,3.4);
+            skid_b.set(std::min(4800.f,skid_hz*1.72f),2.6);
+            body.open(55.,240.);
+            detail=std::clamp(d.detail,0.f,1.5f);
+            return;
+        }
+        body.open(.28*d.body,1.88*d.body);
+        edge.open(.30*d.edge,1.72*d.edge);
         chance=std::clamp(d.fraction,0.f,.75f);
-        // Below a few large hits per second leave most power in the
-        // continuous spray. Do not amplify isolated drops without bound.
-        decay=float(std::exp(-std::clamp(d.body*.44f,90.f,590.f)/sample_rate));
-        scale=(1.f-decay)/(.00013f+chance);
+        decay=float(std::exp(-std::clamp(d.body*.48f,95.f,620.f)/sample_rate));
+        scale=(1.f-decay)/(.00014f+chance);
         detail=d.detail;
     }
-    float noise(){
-        seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
-        return float(seed>>8)*(1.f/8388608.f)-1.f;
-    }
     float rain(){
-        const float x=noise(),u=noise();
-        // Spread a strike over its local decay. Pressure from incoherent
-        // impacts adds in mean square. At high flux the drops merge into
-        // a shower, at low flux the pane dies away between isolated taps.
+        const float px=rng.pink(),u=rng.uniform();
         pool=pool>1.e-9f?pool*decay:0.f;
         if(std::abs(u)>1.f-chance){
-            const float size=noise();
-            pool+=scale*(.22f+2.34f*size*size);
+            const float size=rng.uniform();
+            const float mag=.24f+2.15f*size*size;
+            pool+=scale*mag;
+            // Excite a tiny short-lived water-cavity droplet transient.
+            const double dh=std::clamp(580.+1850.*std::abs(size),450.,3400.);
+            const double rad=tau*dh/sample_rate;
+            const double dec=std::exp(-(210.+340.*std::abs(size))/sample_rate);
+            drop_a=float(2.*std::cos(rad)*dec);
+            drop_b=float(dec*dec);
+            drop_y1+=.19f*size*std::min(1.8f,std::sqrt(scale*mag+.1f));
         }
+        const float tap=drop_a*drop_y1-drop_b*drop_y2;
+        drop_y2=drop_y1;drop_y1=std::abs(tap)<1.e-15f?0.f:tap;
         const float impact=std::sqrt(pool);
-        return .43f*body.next((.33f+.74f*impact)*x)+detail*edge.next((.43f+.61f*impact)*noise());
+        return .46f*body.next((.38f+.68f*impact)*px)+
+               .78f*detail*edge.next((.36f+.62f*impact)*rng.pink())+
+               (.22f+.38f*detail)*tap;
     }
     float jet(){
-        const float x=noise();
-        flutter+=.0024f*(x-flutter);
-        const float roll=body.next(x);
-        return (.66f*roll+detail*edge.next(noise()))*
-               (1.f+std::clamp(5.8f*flutter+.078f*roll,-.52f,.72f));
+        const float px=rng.pink(),br=rng.brown();
+        flutter+=.0019f*(rng.uniform()-flutter);
+        const float roll=body.next(.55f*px+.45f*br);
+        return (.72f*roll+.85f*detail*edge.next(rng.pink()))*
+               (1.f+std::clamp(5.2f*flutter+.085f*roll,-.48f,.68f));
+    }
+    float skid(){
+        // Physical stick-slip rubber tyre screech: resonant friction noise with
+        // organic chatter modulation + low tread-compression groan (zero pure sine!).
+        const float px=rng.pink(),u=rng.uniform();
+        skid_mod+=.0042f*(u-skid_mod);
+        const float ch=.72f+std::clamp(8.5f*skid_mod,-.42f,.55f);
+        const float s1=skid_a.bandpass(px);
+        const float s2=skid_b.bandpass(rng.pink());
+        const float groan=body.next(rng.brown());
+        return std::tanh(1.35f*(ch*(.68f*s1+.42f*detail*s2)+.34f*groan));
     }
 };
 
-// The pressure front and turbulent continuation share a single position,
-// direction, travel time and priority. The random seed is reproducible
-// but independent across simultaneous contacts. No impact samples.
+// Multi-layer stereo physical transient/blast/crash/thunder/latch synthesizer.
+// Zero heap allocation, fully deterministic, driven solely by BurstField physics.
 struct BurstVoice {
-    TextureBand bulk,wake,cracks,skin;
+    Band2 bulk_l,bulk_r,wake_l,wake_r,cracks,skin;
+    Svf crack_hp,crack_lp,cav_svf,cav_sub;
+    GrainCloud grains;
+    Rng rng;
     BurstField::Source source=BurstField::Source::solid;
-    float span=0.f,roll=0.f,fold=0.f,fold_decay=0.f;
+    float span=0.f,roll1=0.f,roll2=0.f,fold=0.f,fold_decay=0.f;
     unsigned noise=0;
     float phase=0.,step=0.,direct=0.,broad=0.,edge=0.,late=0.;
     float fast=0.,middle=0.,slow=0.,e=1.,m=1.,s=1.,floor=0.,tearing=0.;
     float ring=0.,ringing=0.,rise=1.,push=0.;
+    // Noise+impulse-excited sweeping low-Q resonant SVF shock/cavity punch (NO synth sine sweeps!).
+    float crack_amp=0.f,crack_env=0.f,crack_dec=0.f;
+    float cav_amp=0.f,cav_env=0.f,cav_dec=0.f,cav_q=1.1f;
+    float cav_lo=50.f,cav_hi=120.f,cav_sweep_env=0.f,cav_sweep_dec=1.f;
+    int cav_retune=0;
+    float spread=0.f,rubble_amp=0.f,rubble_env=0.f,rubble_dec=1.f,rubble_hz=600.f,rubble_rate=0.f;
+    float sec_delay=0.f,sec_env=0.f,sec_dec=1.f,sec_amp=0.f;
+    float sample_age=0.f,rubble_start=0.f;
+    int latch_kind=0,latch_stage=0;
+    float latch_t1=0.f,latch_t2=0.f,latch_hard=0.5f;
     void begin(const BurstField& f,unsigned seed,double gain){
         if(f.width<=0. || gain<=0.)return;
         noise=seed|1u;
+        rng.seed(noise);
+        grains.clear();
         tearing=float(f.tearing);
         source=f.source;
+        spread=float(std::clamp(f.spread,0.,.88));
+        sample_age=0.f;
         const bool contact=source==BurstField::Source::solid && f.tear_hz>0.;
+        const bool thunder=source==BurstField::Source::thunder;
+        const bool gas=source==BurstField::Source::gas;
+        const bool ground=source==BurstField::Source::ground;
+        const bool latch=source==BurstField::Source::latch;
         if(contact){
-            span=float(f.texture/sample_rate);
-            fold_decay=float(std::exp(-std::max(145.,f.texture*2.3)/sample_rate));
+            span=float(std::clamp(f.texture,12.,650.)/sample_rate);
+            fold_decay=float(std::exp(-std::max(110.,f.texture*1.85)/sample_rate));
             fold=1.f;
         }else span=float(f.texture*sample_rate);
         rise=f.rise_s>0.?float(1.-std::exp(-1./(f.rise_s*sample_rate))):1.f;
         push=0.f;
-        const bool thunder=source==BurstField::Source::thunder;
-        const bool gas=source==BurstField::Source::gas;
-        bulk.open(.74*f.band_hz,(gas?7.8:thunder?3.3:4.56)*f.band_hz,true);
-        wake.open(.44*f.band_hz,1.63*f.band_hz,true);
-        if(gas || thunder)skin.open(2.4*f.band_hz,15.*f.band_hz,true);
-        cracks.open(contact?std::min(4.2*f.band_hz,.3*f.tear_hz):4.2*f.band_hz,
-                    contact?f.tear_hz:std::clamp(16.*f.band_hz+4.7/f.width,1550.,11700.),true);
+        const double bulk_hi=gas?5.8*f.band_hz:thunder?3.1*f.band_hz:ground?3.2*f.band_hz:4.2*f.band_hz;
+        bulk_l.open(.62*f.band_hz,bulk_hi,true);
+        bulk_r.open(.64*f.band_hz,bulk_hi*1.03,true);
+        wake_l.open(.36*f.band_hz,1.72*f.band_hz,true);
+        wake_r.open(.38*f.band_hz,1.78*f.band_hz,true);
+        if(gas || thunder)skin.open(gas?1.85*f.band_hz:2.2*f.band_hz,gas?10.5*f.band_hz:12.5*f.band_hz,true);
+        cracks.open(contact?std::min(5.2*f.band_hz,.28*f.tear_hz):3.8*f.band_hz,
+                    contact?f.tear_hz:std::clamp(14.*f.band_hz+4.2/f.width,1550.,11800.),true);
+        crack_hp.reset();crack_lp.reset();
+        const double solid_lo=std::clamp(1.75*f.band_hz,72.,480.);
+        const double solid_hi=std::clamp(.55/f.width+5.8*f.band_hz,340.,6400.);
+        crack_hp.set(gas?480.:thunder?580.:ground?65.:contact?solid_lo:420.,.70710678);
+        crack_lp.set(gas?12800.:thunder?9600.:ground?340.:contact?std::min(f.tear_hz,solid_hi):6400.,.70710678);
         ring=0.f;
         if(f.ring>0. && f.ring_s>0.){
             skin.open(f.ring_low,f.ring_high,true);
@@ -296,47 +629,212 @@ struct BurstVoice {
         middle=float(std::exp(-1./(f.body_s*sample_rate)));
         slow=float(std::exp(-1./(f.tail_s*sample_rate)));
         direct=float(f.front);broad=float(f.body);edge=float(f.edge);late=float(f.tail);
-        floor=float(.00018/(gain*std::max(.03,f.tail)));
+        // Supersonic shock-crack / crisp hard-contact transient envelope.
+        crack_amp=float(f.crack);
+        crack_env=crack_amp>0.f?1.f:0.f;
+        const double crack_s=gas?std::clamp(.0024+.22*f.width,.0024,.013):
+                             thunder?std::clamp(.0038+.012*f.crack,.003,.018):
+                             ground?std::clamp(.0045+.16*f.width,.0045,.016):
+                             std::clamp(.0014+.18*f.width,.0014,.009);
+        crack_dec=float(std::exp(-1./(crack_s*sample_rate)));
+        // Sweeping low-Q SVF physical cavity / Sedov-Taylor / seismic shock filter.
+        cav_amp=float(f.cavity);
+        cav_env=cav_amp>0.f?1.f:0.f;
+        cav_lo=float(std::clamp(f.cavity_hz>0.?f.cavity_hz:f.band_hz,24.,240.));
+        cav_hi=float(std::clamp(double(cav_lo)*std::max(1.,f.sweep),double(cav_lo),480.));
+        cav_q=gas?1.25f:ground?1.15f:latch?1.35f:1.05f;
+        cav_sweep_env=1.f;
+        cav_retune=0;
+        cav_svf.reset();cav_svf.set(cav_hi,cav_q);
+        cav_sub.reset();cav_sub.set(std::clamp(double(cav_lo)*1.1,28.,95.),1.05);
+        const double sweep_s=gas?std::clamp(.022+2.4*f.width,.022,.13):
+                             ground?std::clamp(.028+1.8*f.width,.028,.12):
+                             std::clamp(.012+1.2*f.width,.012,.065);
+        cav_sweep_dec=float(std::exp(-1./(sweep_s*sample_rate)));
+        const double cav_s=gas?std::clamp(.048+4.0*f.width,.048,.22):
+                           ground?std::clamp(.075+2.6*f.width,.075,.32):
+                           thunder?std::clamp(.08+.28*f.body_s,.08,.32):
+                           latch?std::clamp(.016+.45*f.body_s,.014,.055):
+                           std::clamp(.018+1.0*f.width,.016,.11);
+        cav_dec=float(std::exp(-1./(cav_s*sample_rate)));
+        // Secondary shock / reflection slap for gas explosions.
+        sec_amp=gas?float(.38*f.cavity):0.f;
+        sec_delay=gas?float((std::clamp(.022+1.65*f.width,.022,.082))*sample_rate):0.f;
+        sec_env=0.f;
+        sec_dec=float(std::exp(-1./(std::clamp(.035+2.2*f.width,.035,.15)*sample_rate)));
+        // Integrated granular debris / rivet-tear / lightning-leader cloud.
+        rubble_amp=float(f.rubble);
+        rubble_env=rubble_amp>0.f?1.f:0.f;
+        rubble_hz=float(std::clamp(f.rubble_hz>0.?f.rubble_hz:800.,110.,5200.));
+        const double rub_s=std::clamp(f.rubble_s>0.?f.rubble_s:f.body_s,.038,1.6);
+        rubble_dec=float(std::exp(-1./(rub_s*sample_rate)));
+        rubble_start=ground?float(std::clamp(.065+.12*rub_s,.055,.22)*sample_rate):
+                     gas?float(.014*sample_rate):0.f;
+        rubble_rate=ground?float(std::clamp(40./std::sqrt(rub_s),16.,76.)/sample_rate):
+                    gas?float(std::clamp(46.+28.*f.crack,28.,95.)/sample_rate):
+                    thunder?float(std::clamp(74.*f.crack,20.,115.)/sample_rate):
+                    float(std::clamp(38.+28.*f.tearing,18.,92.)/sample_rate);
+        // Immediate opening micro-transient for close thunder & hard solid/latch hits.
+        latch_kind=f.latch_kind;
+        latch_stage=0;
+        if(latch){
+            latch_hard=float(std::clamp(f.crack,0.1,1.2));
+            latch_t1=float((latch_kind==0?.011:latch_kind==1?.016:.007)*sample_rate);
+            latch_t2=float((latch_kind==0?.024:latch_kind==1?.032:.016)*sample_rate);
+            if(latch_kind==0){
+                grains.spawn(1780.,0.006,0.0014,0.42*latch_hard,0.85,0.0,2.8);
+            }else if(latch_kind==1){
+                grains.spawn(190.,0.015,0.0035,0.28,0.25,0.0,1.2);
+            }else{
+                grains.spawn(2350.,0.0055,0.0012,0.56*latch_hard,1.05,0.0,3.1);
+            }
+        }else if(thunder && f.crack>.12){
+            grains.spawn(2100.+900.*rng.uniform(),0.008,0.0022,0.72*f.crack,1.3,0.35*rng.uniform(),1.6);
+        }else if(contact && f.crack>.22){
+            grains.spawn(std::clamp(f.tear_hz*.48,680.,3800.),0.0055,0.0014,0.34*f.crack,0.95,0.25*rng.uniform(),2.2);
+        }
+        floor=float(.00018/(gain*std::max(.03,std::max(f.tail,f.rubble*.4))));
     }
-    float random(){
-        noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
-        return float(noise>>8)*(1.f/8388608.f)-1.f;
-    }
-    float next(){
-        const float x=bulk.next(random()),y=wake.next(random()),u=random();
-        // Sparse tearing of metal has a higher crest factor than a gas
-        // jet of the same average intensity. Normalize E[(u^5)^2].
-        const float z=cracks.next(std::lerp(u,1.9148542f*u*u*u*u*u,tearing));
-        push+=rise*(direct*(1.f-phase)*e-push);
-        const float wave=push;
-        // The front outruns entrained gas and loose material. Allow the
-        // coarse turbulence to build during compression then decay more
-        // slowly than the high-frequency fracture/jet noise.
-        float rip=edge*(.51f+.49f*e)*m*z;
-        float moving=(1.f-e)*(broad*m*x+late*s*y*(.82f+.18f*std::abs(x)));
+    Stereo next(float& force_out){
+        const float u1=rng.uniform(),u2=rng.uniform();
+        const float p1=rng.pink(),p2=rng.pink();
+        const float b1=rng.brown(),b2=rng.brown();
+        const float xl=bulk_l.next(source==BurstField::Source::ground?b1:(.62f*p1+.38f*b1));
+        const float xr=bulk_r.next(source==BurstField::Source::ground?b2:(.62f*p2+.38f*b2));
+        const float yl=wake_l.next(.35f*p1+.65f*b1);
+        const float yr=wake_r.next(.35f*p2+.65f*b2);
+        const float z=cracks.next(std::lerp(p1,u1*(.35f+.95f*u1*u1),tearing));
+        // 1. Contact / blast force wave (softened by rise_s on compliant surfaces).
+        const float target_push=direct*(1.f-phase)*e;
+        push+=rise*(target_push-push);
+        // 2. Crisp supersonic shock crack or hard-contact surface snap.
+        float crack_sig=0.f;
+        if(crack_env>1.e-5f){
+            const float raw_c=crack_lp.lowpass(crack_hp.highpass(
+                std::tanh(2.8f*(.74f*u1+.46f*p1+.42f*e))));
+            const float attack=source==BurstField::Source::gas || source==BurstField::Source::thunder?1.f:
+                               std::min(1.f,sample_age*rise*1.6f+.18f);
+            crack_sig=crack_amp*crack_env*attack*raw_c;
+            crack_env*=crack_dec;
+        }
+        // 3. Noise+impulse-excited sweeping low-Q SVF shock/cavity punch (ZERO synth sine tone!).
+        float cav_sig=0.f;
+        if(cav_env>1.e-5f){
+            if(--cav_retune<=0){
+                cav_retune=16;
+                const float inst_hz=cav_lo+(cav_hi-cav_lo)*cav_sweep_env;
+                cav_svf.set(inst_hz,cav_q);
+            }
+            const float attack=source==BurstField::Source::gas?1.f:std::min(1.f,sample_age*rise+.22f);
+            const float exc=cav_env*attack*(.72f*target_push+(.55f*b1+.45f*p1));
+            const float body_p=cav_svf.lowpass(exc)*1.45f;
+            const float sub_p=cav_sub.bandpass(exc)*(source==BurstField::Source::gas || source==BurstField::Source::ground?1.35f:.48f);
+            const float cav_scale=source==BurstField::Source::solid?.80f:1.f;
+            cav_sig=cav_scale*cav_amp*std::tanh(1.25f*(body_p+sub_p));
+            cav_env*=cav_dec;
+            cav_sweep_env*=cav_sweep_dec;
+        }
+        // Secondary shock resurgence behind a gas detonation.
+        if(sec_amp>0.f){
+            if(sample_age>=sec_delay && sec_env==0.f && sample_age<sec_delay+2.f)sec_env=1.f;
+            if(sec_env>1.e-5f){
+                cav_sig+=sec_amp*sec_env*(.65f*yl+.35f*xl);
+                sec_env*=sec_dec;
+            }
+        }
+        // 4. Multi-stage mechanical latches (gear steel double-clack, canopy rubber thump, hook snap).
+        if(source==BurstField::Source::latch){
+            if(latch_stage==0 && sample_age>=latch_t1){
+                latch_stage=1;
+                if(latch_kind==0)grains.spawn(2450.,0.0055,0.0012,0.52*latch_hard,0.95,-0.18,2.9);
+                else if(latch_kind==1)grains.spawn(780.,0.0075,0.0020,0.28*latch_hard,0.55,0.12,1.6);
+                else grains.spawn(3350.,0.0045,0.0010,0.52*latch_hard,1.10,0.15,3.2);
+            }else if(latch_stage==1 && sample_age>=latch_t2){
+                latch_stage=2;
+                if(latch_kind==0)grains.spawn(1220.,0.009,0.0020,0.30*latch_hard,0.62,0.16,2.2);
+                else if(latch_kind==2)grains.spawn(1680.,0.0055,0.0013,0.26*latch_hard,0.72,-0.14,2.4);
+            }
+        }
+        // 5. Stochastic discrete micro-events (rivet snaps, debris/clod rain, shrapnel, thunder leaders).
+        if(rubble_env>1.e-4f){
+            if(sample_age>=rubble_start && .5f*(u2+1.f)<rubble_rate*(.32f+.68f*rubble_env)){
+                const float v1=rng.uniform(),v2=rng.uniform();
+                const float r_pan=v1;
+                if(source==BurstField::Source::ground){
+                    const double gh=rubble_hz*(.48+1.05*std::abs(v2));
+                    const double gd=.0045+.013*(1.-std::abs(v2));
+                    grains.spawn(gh,gd,.0018,rubble_amp*rubble_env*(.32+.62*v2*v2),.58,r_pan,1.5);
+                }else if(source==BurstField::Source::thunder){
+                    if(sample_age<.075f*sample_rate){
+                        const double th=rubble_hz*(.55+1.1*std::abs(v2));
+                        grains.spawn(th,.010,.0028,rubble_amp*rubble_env*(.42+.62*std::abs(v2)),1.25,r_pan,1.4);
+                    }
+                }else if(source==BurstField::Source::gas){
+                    // Modulate explosion grain bursts with billowing fireball surge and span
+                    // three natural physical scales (air-slap, debris, rare shock spark) — no popcorn!
+                    const float surge=.28f+.72f*std::min(1.5f,18.f*std::abs(roll1)+20.f*std::abs(roll2));
+                    const float pick=std::abs(v1);
+                    if(pick<.42f){
+                        const double bh=220.+460.*std::abs(v2);
+                        const double bd=.016+.020*std::abs(v2);
+                        grains.spawn(bh,bd,.0045,rubble_amp*rubble_env*surge*(.38+.48*std::abs(v2)),.45,r_pan,1.05);
+                    }else if(pick<.84f){
+                        const double bh=rubble_hz*(.52+1.20*std::abs(v2));
+                        const double bd=.005+.009*(1.-.5*std::abs(v2));
+                        grains.spawn(bh,bd,.0018,rubble_amp*rubble_env*surge*(.24+.42*v2*v2),.88,r_pan,1.45);
+                    }else{
+                        const double bh=2400.+3800.*std::abs(v2);
+                        const double bd=.0018+.0028*std::abs(v2);
+                        grains.spawn(bh,bd,.0007,rubble_amp*rubble_env*surge*(.22+.36*std::abs(v2)),1.15,r_pan,1.15);
+                    }
+                }else{
+                    const bool frame_snap=(v2<0.f);
+                    const double sh=frame_snap?std::clamp(double(cav_lo)*(2.1+2.4*std::abs(v1)),180.,840.):
+                                               rubble_hz*(.65+1.15*std::abs(v2));
+                    const double sd=frame_snap?(.010+.015*std::abs(v1)):(.0035+.0075*std::abs(v2));
+                    grains.spawn(sh,sd,.0016,rubble_amp*rubble_env*(.30+.54*std::abs(v2)),
+                                 frame_snap?.58:.98,r_pan,frame_snap?1.7:2.5);
+                }
+            }
+            if(sample_age>=rubble_start)rubble_env*=rubble_dec;
+        }
+        const Stereo gr=grains.step(rng,spread);
+        // 6. Broadband turbulent body & wake (decorrelated L/R scaled by physical extent).
+        float rip=edge*(.54f+.46f*e)*m*z;
+        float move_l=(1.f-e)*(broad*m*xl+late*s*yl*(.82f+.18f*std::abs(xl)));
+        float move_r=(1.f-e)*(broad*m*xr+late*s*yr*(.82f+.18f*std::abs(xr)));
         if(fold_decay>0.f){
-            if(.5f*(random()+1.f)<span)fold=.51f+.74f*std::abs(random());
+            if(.5f*(rng.uniform()+1.f)<span)fold=.48f+.78f*std::abs(rng.uniform());
             else fold*=fold_decay;
-            const float texture=.29f+1.31f*fold;
-            rip*=texture;
-            moving*=.8f+.47f*fold;
+            const float texture=.42f+1.18f*fold;
+            // Peak rivet/skin shearing tracks folding velocity squared (m*m) for crisp metallic bite.
+            rip=edge*(.62f*e+.96f*m*m)*z*texture;
+            const float mtex=.82f+.36f*fold;
+            move_l*=mtex;move_r*=mtex;
         }else if(source==BurstField::Source::gas || source==BurstField::Source::thunder){
-            // A rolling pressure field has fluctuating energy over many
-            // eddy lifetimes. Avoid repeating the short rigid-body pulse
-            // at every vertex of a bolt or stretching one hiss over a blast.
             const bool thunder=source==BurstField::Source::thunder;
-            roll+=.0017f*(u-roll);
-            const float peaks=.58f+std::min(1.26f,29.f*std::abs(roll));
-            const float grit=skin.next(random());
-            const float scatter=thunder?.135f:.235f;
-            rip=edge*(.86f*e+.14f*m*m)*z+scatter*m*peaks*grit;
-            moving=(1.f-e)*peaks*(broad*m*x+late*s*y*(.81f+.17f*std::abs(x)));
+            roll1+=.0014f*(u1-roll1);
+            roll2+=.00038f*(u2-roll2);
+            const float peaks=.56f+std::min(1.38f,24.f*std::abs(roll1)+32.f*std::abs(roll2));
+            const float grit=skin.next(p1);
+            const float sc=thunder?.14f:.29f;
+            rip=edge*(.84f*e+.16f*m*m)*z+sc*m*peaks*grit;
+            move_l=(1.f-e)*peaks*(broad*m*xl+late*s*yl*(.80f+.20f*std::abs(xl)));
+            move_r=(1.f-e)*peaks*(broad*m*xr+late*s*yr*(.80f+.20f*std::abs(xr)));
         }
         float shell=0.f;
         if(ring>0.f){
-            shell=ring*(1.f-e)*skin.next(random())*(.68f+.52f*fold);
+            shell=ring*(1.f-.65f*e)*skin.next(p2)*(.74f+.38f*fold);
             ring=ring>1.e-6f?ring*ringing:0.f;
         }
+        const float move_mid=.5f*(move_l+move_r),move_side=.5f*(move_l-move_r);
+        const float m_l=move_mid+spread*move_side;
+        const float m_r=move_mid-spread*move_side;
+        const float wave_w=source==BurstField::Source::gas?.52f:
+                           source==BurstField::Source::ground?.46f:
+                           source==BurstField::Source::latch?.28f:.36f;
+        const float core=wave_w*push+cav_sig+crack_sig+rip+shell;
+        force_out=.55f*push+.95f*crack_sig+.42f*(gr.left+gr.right);
         e=e>1.e-8f?e*fast:0.f;
         if(span>0.f && source==BurstField::Source::thunder)span-=1.f;
         else{
@@ -344,70 +842,101 @@ struct BurstVoice {
             s*=slow;
         }
         phase+=step;
-        if(s<floor)noise=0;
-        return wave+rip+moving+shell;
+        sample_age+=1.f;
+        if(s<floor && rubble_env<.002f && cav_env<.001f && !grains.active())noise=0;
+        return {core+m_l+gr.left,core+m_r+gr.right};
     }
 };
 
-// Independent, non-looping turbulence for each burning pool or piece.
-// Rate includes the source's thermal size, crossflow and Doppler factor.
+// Three-layer physical combustion turbulence for burning fuel pools & plumes:
+// 1. Deep buoyant Kelvin-Helmholtz low-frequency swells (25-150 Hz)
+// 2. Warm turbulent flame-front billowing roar (150-1000 Hz)
+// 3. Sparse true stochastic ember/vapor crackle impulses (1.8-9 kHz)
 struct Flame {
+    Rng rng;
     std::uint32_t noise=1;
-    float core=0.,flow=0.,edge=0.,breath=0.,front=0.,base=0.;
+    Svf sub_lp,mid_bp,pop_hp;
+    float swell1=0.f,swell2=0.f,pop_env=0.f,pop_dec=0.92f,last_rate=-1.f;
+    void init_seed(std::uint32_t v){noise=v|1u;rng.seed(noise);}
     float next(double rate){
-        noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
-        const float u=float(noise>>8)*(1.f/8388608.f)-1.f;
-        const float g=std::clamp(.014f*float(rate),.0004f,.072f);
-        edge+=4.7f*g*(u-edge);
-        flow+=g*(u-flow);
-        core+=.27f*g*(flow-core);
-        base+=1.36f*g*(flow-base);
-        front+=9.1f*g*(edge-front);
-        breath+=.021f*g*(u-breath);
-        const float inv=1.f/std::sqrt(g);
-        const float flicker=.62f+std::min(1.22f,7.2f*std::abs(breath)*inv);
-        // A liquid jet fire has an intermittently corrugated flame front.
-        // Keep the large eddies audible under its short pressure changes.
-        // No broadband impulse independent of source size and mixing rate.
-        const float roar=inv*(.48f*(base-core)+.22f*(flow-base));
-        const float fine=inv*(front-flow);
-        const float wrinkle=.066f+.053f*std::min(1.8f,std::abs(roar)*4.f);
-        return flicker*(roar+wrinkle*fine);
+        if(std::abs(float(rate)-last_rate)>.03f*std::max(.2f,last_rate)){
+            last_rate=float(rate);
+            const double r=std::clamp(rate,.18,4.2);
+            sub_lp.set(std::clamp(88.*r,36.,230.),.74);
+            mid_bp.set(std::clamp(390.*r,175.,1350.),.52);
+            pop_hp.set(std::clamp(2350.*std::sqrt(r),1600.,5400.),.82);
+        }
+        const float u=rng.uniform(),px=rng.pink(),br=rng.brown();
+        const float g=std::clamp(.0022f*float(rate),.00025f,.016f);
+        // Buoyant plume vortex puffing (2-12 Hz irregular low-frequency surges).
+        swell1+=g*(u-swell1);
+        swell2+=.28f*g*(swell1-swell2);
+        const float puff=.68f+std::min(.88f,9.5f*std::abs(swell1-swell2)/std::sqrt(g+.0003f));
+        const float deep=sub_lp.lowpass(.45f*br+.55f*px)*.84f;
+        const float body=mid_bp.bandpass(px)*1.24f;
+        const float shimmer=pop_hp.bandpass(rng.pink())*.26f;
+        // Sparse crisp fuel-droplet / hot-metal crackle pops (NOT continuous white noise).
+        if(std::abs(u)>.9978f){
+            pop_env=std::min(1.4f,pop_env+.48f+.56f*std::abs(rng.uniform()));
+            pop_dec=.86f+.08f*std::abs(rng.uniform());
+        }else pop_env*=pop_dec;
+        const float crackle=pop_env*pop_hp.highpass(rng.uniform())*.36f;
+        return std::tanh(.90f*(puff*(.54f*deep+.68f*body+.12f*shimmer)+crackle));
     }
 };
+// Force-coupled nonlinear modal resonator. Contact force drives the mode
+// organically, while plastic yielding gently relaxes modal frequency over ~22 ms,
+// eliminating the rigid empty-soda-can signature on yielding airframes.
 struct Partial {
-    double a=0.,b=0.,current=0.,previous=0.;
+    double hz=0.,loss=0.,weight=0.,drop=0.,a=0.,b=0.,y1=0.,y2=0.,drive=0.;
+    float glide_env=0.f,glide_dec=1.f;
     unsigned left=0;
-    void excite(PanelMode mode,double gain){
+    void excite(PanelMode mode,double gain,double yield_drop=0.,double rise_s=0.){
         const double level=mode.weight*gain;
-        if(level<=.00015)return;
-        const double omega=tau*mode.hz/sample_rate;
-        const double loss=std::clamp(mode.loss_per_s,1.,3500.);
+        if(level<=.00018 || mode.hz<=0. || mode.hz>=sample_rate*.44)return;
+        hz=mode.hz;
+        loss=std::clamp(mode.loss_per_s,2.,4500.);
+        weight=mode.weight;
+        drop=std::clamp(yield_drop,0.,.32);
         const double decay=std::exp(-loss/sample_rate);
+        const double omega=tau*hz/sample_rate;
         a=2.*std::cos(omega)*decay;
         b=decay*decay;
-        previous=-mode.weight*std::sin(omega)/decay;
-        left=unsigned(std::ceil(sample_rate*std::log(level/.00015)/loss));
+        // Soften instantaneous impulse on compliant/slow contacts and blend force drive.
+        const double impulse=1./std::hypot(1.,tau*hz*std::max(.00014,rise_s));
+        y1=0.;
+        y2=-weight*impulse*std::sin(omega)/(decay*1.45);
+        drive=weight*std::sin(omega)*.38;
+        glide_env=float(drop);
+        glide_dec=float(std::exp(-1./(.022*sample_rate)));
+        left=unsigned(std::ceil(sample_rate*std::log(level/.00018)/loss))+24u;
     }
-    float next(){
-        const double value=current;
-        current=a*current-b*previous;
-        previous=value;
+    float next(float force){
+        if(left==0)return 0.f;
+        double coef=a;
+        if(glide_env>1.e-4f){
+            const double inst=hz*(1.+.28*glide_env-.52*(drop-glide_env));
+            const double w=tau*std::clamp(inst,18.,20000.)/sample_rate;
+            coef=2.*std::cos(w)*std::sqrt(b);
+            glide_env*=glide_dec;
+        }
+        const double y=coef*y1-b*y2+drive*double(force);
+        y2=y1;y1=y;
         --left;
-        return float(value);
+        return float(y);
     }
 };
-// A continuously driven, damped panel. The broadband excitation comes
-// from the moving contact patch, so no work means no steady whistle.
-// Trapezoidal integration avoids ringing instability while a source moves.
+// Continuously driven multi-band damped panel resonator for heavy metal-on-surface
+// scraping: combines primary bay resonance with broader harmonic body and grit so
+// runway sliding sounds like tearing aircraft aluminum instead of a single whistle.
 struct DrivenPanel {
     double g=0.,k=1.,mix=0.,target_g=0.,target_k=1.,target_mix=0.;
-    double i1=0.,i2=0.;
+    double i1=0.,i2=0.,j1=0.,j2=0.;
     void tune(PanelMode m){
         target_mix=m.weight;
         if(m.weight<=0.)return;
-        target_g=std::tan(.5*tau*m.hz/sample_rate);
-        target_k=std::clamp(2.*m.loss_per_s/(tau*m.hz),.025,.65);
+        target_g=std::tan(.5*tau*std::clamp(m.hz,40.,8500.)/sample_rate);
+        target_k=std::clamp(2.*m.loss_per_s/(tau*m.hz),.06,.85);
         if(g==0.){g=target_g;k=target_k;}
     }
     float filter(float x){
@@ -419,11 +948,19 @@ struct DrivenPanel {
         g+=follow*(target_g-g);
         k+=follow*(target_k-k);
         mix+=follow*(target_mix-mix);
-        const double high=(x-(k+g)*i1-i2)/(1.+g*(g+k));
-        const double band=i1+g*high;
-        i1=band+g*high;
-        i2+=2.*g*band;
-        return float(std::lerp(double(x),std::sqrt(k)*band,mix));
+        // Primary bay mode (broader damped Q, avoids hollow whistle).
+        const double k1=std::max(.16,k);
+        const double h1=(x-(k1+g)*i1-i2)/(1.+g*(g+k1));
+        const double b1=i1+g*h1;
+        i1=b1+g*h1;i2+=2.*g*b1;
+        // Secondary staggered panel mode (~1.58x) for realistic riveted hull complexity.
+        const double g2=std::min(2.2,g*1.58);
+        const double k2=std::min(1.1,k1*1.35);
+        const double h2=(x-(k2+g2)*j1-j2)/(1.+g2*(g2+k2));
+        const double b2=j1+g2*h2;
+        j1=b2+g2*h2;j2+=2.*g2*b2;
+        const double resonant=std::tanh(1.18*(.52*std::sqrt(k1)*b1+.42*std::sqrt(k2)*b2+.38*double(x)));
+        return float(std::lerp(double(x),resonant,mix*.78));
     }
 };
 // A fan is not perfectly cyclic in blade pitch. Each blade's upstream
@@ -504,13 +1041,13 @@ struct Stream {
     unsigned delay_samples=0;
     bool once=false,headset=false;
     WaveTail path{};
-    float ring=1.f,decay=1.f;
+    float ring=1.f,decay=1.f,scatter_send=0.f;
     double phase=0,rate=1,next_rate=1;
     float l=0,r=0,tl=0,tr=0;
-    float filter=1,tf=1,low=0;
+    float filter=1,tf=1,low_l=0,low_r=0;
     // Interaural delay approximates a head-sized acoustic path. A small
     // head-shadow shelf further rolls off the ear opposite a close source.
-    std::array<float,64> history{};
+    std::array<float,64> hist_l{},hist_r{};
     int cursor=0;
     float pan=0,position=0,shadow=0;
     std::array<Partial,Spectrum::limit> modes{};
@@ -532,50 +1069,57 @@ struct Stream {
         tf=float(1.-std::exp(-tau*std::clamp(cutoff,90.,21100.)/sample_rate));
         pan=float(balance);
     }
-    bool render(std::span<Stereo> output,const Clip& bank){
+    bool render(std::span<Stereo> output,std::span<Stereo> scatter_out,const Clip& bank){
         const auto& data=bank.wave;
         const double n=double(data.size()-1);
         if(tl==0 && tr==0 && l+r<.00006)return false;
         if(delay_samples>0){
             const auto skip=std::min<std::size_t>(output.size(),delay_samples);
             output=output.subspan(skip);
+            scatter_out=scatter_out.subspan(skip);
             delay_samples-=unsigned(skip);
         }
         const float smooth=once?.019f:.00146f;
-        for(auto& f:output) {
-            float raw=0.f;
-            if(clip==Rain)raw=flow.rain();
-            else if(clip==JetMix)raw=flow.jet();
+        for(std::size_t idx=0;idx<output.size();++idx) {
+            auto& f=output[idx];
+            float raw_l=0.f,raw_r=0.f;
+            if(clip==Rain){raw_l=raw_r=flow.rain();}
+            else if(clip==JetMix){raw_l=raw_r=flow.jet();}
+            else if(clip==Skid){raw_l=raw_r=flow.skid();}
             else if(clip==ModeWave){
+                float force=0.f;
+                if(burst.noise){
+                    const Stereo b=burst.next(force);
+                    raw_l+=b.left;raw_r+=b.right;
+                    ring=std::min(1.f,burst.e+burst.m+burst.s*burst.late+burst.rubble_env*burst.rubble_amp);
+                }else if(partials==0)return false;
+                float modal=0.f;
                 for(unsigned i=0;i<partials;){
                     if(modes[i].left==0)modes[i]=modes[--partials];
-                    else raw+=modes[i++].next();
+                    else modal+=modes[i++].next(force);
                 }
-                if(burst.noise){
-                    raw+=burst.next();
-                    ring=std::min(1.f,burst.e+burst.m+burst.s*burst.late);
-                }else if(partials==0)return false;
+                raw_l+=modal;raw_r+=modal;
             }else if(clip==Expansion && !once){
                 const double change=heat.response*(heat.target-heat.previous);
                 heat.previous+=change;
                 const double pressure=sample_rate*change;
-                raw=float(.81*pressure/(std::abs(pressure)+420.));
+                raw_l=raw_r=float(.81*pressure/(std::abs(pressure)+420.));
             }else if(clip==Crackle){
                 rate+=.00112*(next_rate-rate);
-                raw=flame.next(rate);
+                raw_l=raw_r=flame.next(rate);
             }else{
                 if(phase>=n){
                     if(once && decay>=1.f)return false;
                     phase-=n;
                 }
                 const auto i=static_cast<std::size_t>(phase);
-                raw=std::lerp(data[i],data[i+1],float(phase-double(i)))*ring;
+                float raw=std::lerp(data[i],data[i+1],float(phase-double(i)))*ring;
                 if(fan.pattern){
                     // One phase drives low rotor, blade passage and every
                     // irregular order. Never re-start at sonic crossing.
                     const double x=phase*(InletPattern::length/double(sample_rate));
                     const auto j=std::size_t(x);
-                    const float f=float(x-double(j));
+                    const float frac=float(x-double(j));
                     const auto& p=*fan.pattern;
                     blade+=smooth*(fan.pass-blade);
                     shock+=smooth*(fan.buzz-shock);
@@ -585,11 +1129,11 @@ struct Stream {
                     const float u=float(inlet_seed>>8)*(1.f/8388608.f)-1.f;
                     gust+=.008f*(u-gust);
                     const float scatter=1.f+std::clamp(4.9f*gust,-.49f,.49f);
-                    const float pulse=std::lerp(p.buzz[j],p.buzz[j+1],f);
+                    const float pulse=std::lerp(p.buzz[j],p.buzz[j+1],frac);
                     // Inlet turbulence also scatters off the moving
                     // blades. Its bandwidth scales with passage speed.
                     const float broad=inflow.next(u)*(.24f*blade+.09f*shock);
-                    raw+=.72f*blade*std::lerp(p.pass[j],p.pass[j+1],f)+
+                    raw+=.72f*blade*std::lerp(p.pass[j],p.pass[j+1],frac)+
                          .79f*shock*scatter*pulse+broad*(1.f+.105f*shock*pulse);
                 }
                 if(decay<1.f){
@@ -598,21 +1142,31 @@ struct Stream {
                 }
                 rate+=.00112*(next_rate-rate);
                 phase+=rate;
+                raw_l=raw_r=raw;
             }
-            if(!once && clip==Fracture)raw=panel.filter(raw);
+            if(!once && clip==Fracture){raw_l=raw_r=panel.filter(raw_l);}
             filter+=.0026f*(tf-filter);
-            low+=filter*(raw-low);
+            low_l+=filter*(raw_l-low_l);
+            low_r+=filter*(raw_r-low_r);
             l+=smooth*(tl-l);r+=smooth*(tr-r);
             position+=.0017f*(pan-position);
             const float lag=std::abs(position)*27.3f;
             const int skip=int(lag);
-            history[cursor]=low;
-            const float late=std::lerp(history[(cursor-skip)&63],history[(cursor-skip-1)&63],lag-skip);
+            hist_l[cursor]=low_l;
+            hist_r[cursor]=low_r;
+            const auto& far_hist=position>0?hist_l:hist_r;
+            const float late=std::lerp(far_hist[(cursor-skip)&63],far_hist[(cursor-skip-1)&63],lag-skip);
             cursor=(cursor+1)&63;
             shadow+=.463f*(late-shadow);
             const float quiet=std::lerp(late,shadow,std::abs(position)*.84f);
-            f.left+=l*(position>0?quiet:low);
-            f.right+=r*(position>0?low:quiet);
+            const float out_l=l*(position>0?quiet:low_l);
+            const float out_r=r*(position>0?low_r:quiet);
+            f.left+=out_l;
+            f.right+=out_r;
+            if(scatter_send>0.f){
+                scatter_out[idx].left+=out_l*scatter_send;
+                scatter_out[idx].right+=out_r*scatter_send;
+            }
         }
         return true;
     }
@@ -1006,15 +1560,19 @@ struct Scene::Impl {
     int own=-1,event_tick=-1,event_sequence=-1;
     unsigned excitation=0;
     bool was_inside=false;
-    float envelope=0,hpf[2]{},memory[2]{};
+    float refl_lp[2]{};
     std::array<Stereo,8192> delay{};
     int write=0;
+    OutdoorField outdoor;
+    MasterBus master;
     explicit Impl(const std::string& root) {
         for(int i=0;i<Tone;++i)bank[i].load(root+"/audio/"+names[i]+".wav");
         for(int i=Tone;i<Rocket;++i)bank[i].synth(i);
         bank[Rocket].load(root+"/audio/rocket.wav");
         bank[Cannon].load(root+"/audio/cannon.wav");
         bank[HeavyCannon].load(root+"/audio/cannon-heavy.wav");
+        bank[Skid].synth(Skid);
+        master.reset();
         streams.reserve(voice_limit);
         pending.reserve(384);
     }
@@ -1089,7 +1647,13 @@ struct Scene::Impl {
         s.partials=cmd.modes.count;
         if(cmd.modes.field.width>0.)
             s.burst.begin(cmd.modes.field,++excitation*0x9e3779b9u,cmd.gain);
-        for(unsigned i=0;i<s.partials;++i)s.modes[i].excite(cmd.modes.modes[i],cmd.gain);
+        for(unsigned i=0;i<s.partials;++i)
+            s.modes[i].excite(cmd.modes.modes[i],cmd.gain,cmd.modes.field.yield_drop,cmd.modes.field.rise_s);
+        // Route only high-SPL outdoor impulsive sources into the diffuse atmospheric scatter field.
+        if(cmd.clip==ModeWave)s.scatter_send=float(std::clamp(cmd.modes.field.scatter,0.,1.));
+        else if(cmd.clip==Front)s.scatter_send=.62f;
+        else if(cmd.clip==Cannon || cmd.clip==HeavyCannon)s.scatter_send=.38f;
+        else s.scatter_send=0.f;
         if(cmd.loss>0.)s.decay=float(std::exp(-std::clamp(cmd.loss,.4,3500.)/sample_rate));
         if(cmd.loss>0. && (cmd.clip==Fracture || cmd.clip==Turbulence || cmd.clip==Drops)){
             const auto phase=++excitation*0x9e3779b9u;
@@ -1113,7 +1677,8 @@ struct Scene::Impl {
                 }
             }
             if(clip==Fracture)s.panel.tune(cmd.modes.modes[0]);
-            if(clip==Rain || clip==JetMix)s.flow.tune(cmd.noise);
+            if(clip==Rain || clip==JetMix)s.flow.tune(cmd.noise,false);
+            if(clip==Skid)s.flow.tune(cmd.noise,true);
             if(clip==Expansion){
                 s.heat.target=cmd.heat.target;s.heat.response=cmd.heat.response;
             }
@@ -1125,15 +1690,15 @@ struct Scene::Impl {
         if(!voice)return;
         auto& s=*voice;
         s.key=key;s.clip=clip;s.delay_samples=cmd.offset;s.heat=cmd.heat;
-        tune(s);
-        s.rate=s.next_rate;s.filter=s.tf;s.position=s.pan;
         // Preserve the phase of the existing sample bank as voices are added.
         std::uint32_t x=std::uint32_t(cmd.slot*(ModeWave+1)+clip)*0x9e3779b9u;
         x=(x^(x>>16))*0x85ebca6bu;
         s.phase=(bank[clip].wave.size()-1)*(double(x)/4294967296.);
-        s.flame.noise=x|1u;
-        s.flow.seed=x|1u;
+        s.flame.init_seed(x|1u);
+        s.flow.init_seed(x|1u);
         s.inlet_seed=x|1u;
+        tune(s);
+        s.rate=s.next_rate;s.filter=s.tf;s.position=s.pan;
     }
     unsigned onset(double time)const{
         // Place sub-tick arrivals inside the submitted interval. Do not
@@ -1196,36 +1761,89 @@ struct Scene::Impl {
         auto& room=staging.room;
         room.right=listener.right;
         room.seal=seal;
-        room.reflection=listener.inside?float(.136*seal):
-            float(length<8170. && length>1.?.21*air.radiation()*spread(d+extra)*std::exp(-extra/46.):0.);
+        room.reflection=listener.inside?float(.115*seal):
+            float(length<8170. && length>4.?.16*air.radiation()*spread(d+extra)*std::exp(-extra/46.):0.);
+        // Avoid sub-2 ms metallic comb coloration when aircraft skims near terrain.
+        const double base_delay=listener.inside?std::max(140.,length):std::max(96.,length);
         for(int i=0;i<3;++i){
-            const double travel=listener.inside?length*(1.+.89*i):length+double(i)*(.08*length+19.);
-            room.samples[i]=int(std::clamp(travel,1.,8191.));
+            const double travel=listener.inside?base_delay*(1.+.73*i+.19*i*i):
+                                base_delay+double(i)*(.13*base_delay+53.);
+            room.samples[i]=int(std::clamp(travel,88.,8191.));
         }
     }
     // Blow between parts that stay whole: a lock, a hook or a hood on its
-    // sill. The moving part and the energy it brings set band and decay.
+    // sill. Distinct mechanical stages replace generic thin-sheet ringing.
     static constexpr SectionMaterial hood_stock{1190.,3.1e9,72.e6,.04};
     static constexpr Vec hood_half{.36,.05,.72};
     static constexpr double hood_kg=46.;
     void knock(Vec at,double time,double gain,double work,const SectionMaterial& material,Vec half,
-               double kg,double bay,bool local){
+               double kg,double bay,bool local,int latch_kind=0){
         if(!(work>0. && gain>0.))return;
         BreakResponse energy;
         auto modes=ringing(material,half,{.31*half.x,0.,.42*half.z},kg,0.,work,0.,0.,bay,false,energy);
-        // The lock pushes against a support. The part decelerates into
-        // the mount, while a hard metal stop also excites a short clack.
         const double hard=level_from_power(material.young,18.e9);
         const double load=level_from_power(kg,60.);
+        // Keep only a tiny damped mount hint so locks never ring like an empty can.
+        for(unsigned i=0;i<modes.count;++i){
+            modes.modes[i].weight*=latch_kind==1?.08:latch_kind==0?.18:.24;
+            modes.modes[i].loss_per_s*=latch_kind==1?3.2:2.1;
+        }
         auto& f=modes.field;
-        f.body=.055+.092*load;
-        f.edge=.15*hard;
-        f.tail=.038*load;
-        f.band_hz=std::clamp(.34*f.band_hz+23./(1.+load),38.,120.);
-        f.body_s=.018+.039*load;
-        f.tail_s=.055+.078*load;
-        f.ring*=.75;
-        queue(ModeWave,at,time,gain,1.,0.,14500.,local,modes);
+        f.source=BurstField::Source::latch;
+        f.latch_kind=latch_kind;
+        f.rubble=0.;
+        f.scatter=0.;
+        f.spread=latch_kind==1?.12:.22;
+        if(latch_kind==0){
+            // Heavy gear uplock/downlock: hydraulic deceleration thud + crisp steel jaw double-clack.
+            f.width=.0035;
+            f.rise_s=.0014;
+            f.front=.42;
+            f.cavity=.58+.22*load;
+            f.cavity_hz=std::clamp(92.+34./(1.+load),68.,135.);
+            f.sweep=1.45;
+            f.crack=.52*hard;
+            f.body=.09+.08*load;
+            f.edge=.14*hard;
+            f.tail=.028*load;
+            f.band_hz=std::clamp(58.+30./(1.+load),48.,96.);
+            f.body_s=.024+.028*load;
+            f.tail_s=.048+.052*load;
+            f.ring*=.16;
+        }else if(latch_kind==1){
+            // Canopy hood landing on its rubber seal: muffled pneumatic thud + soft hook latch.
+            f.width=.0075;
+            f.rise_s=.0038;
+            f.front=.38;
+            f.cavity=.66;
+            f.cavity_hz=72.;
+            f.sweep=1.28;
+            f.crack=.18;
+            f.body=.12;
+            f.edge=.045;
+            f.tail=.032;
+            f.band_hz=56.;
+            f.body_s=.032;
+            f.tail_s=.062;
+            f.ring*=.06;
+        }else{
+            // Pylon ejector / latch release: sharp dry steel snap & compact pylon box thump.
+            f.width=.0014;
+            f.rise_s=.00035;
+            f.front=.48;
+            f.cavity=.34;
+            f.cavity_hz=210.;
+            f.sweep=1.35;
+            f.crack=.86*hard;
+            f.body=.065;
+            f.edge=.24*hard;
+            f.tail=.022;
+            f.band_hz=118.;
+            f.body_s=.016;
+            f.tail_s=.036;
+            f.ring*=.22;
+        }
+        queue(ModeWave,at,time,gain,1.,0.,latch_kind==1?4200.:14500.,local,modes);
     }
 
     void mechanical(const Source& prev,const Source& next,bool local,const Airframe* spec) {
@@ -1244,15 +1862,15 @@ struct Scene::Impl {
             // skinned bay around it. Bay size and mass follow the leg, a fit.
             const double h=spec->gear_height_m;
             const double bay=spec->plan.hull_support.width>0.?spec->plan.hull_support.width:.15;
-            knock(next.point(mount),now,2.6*level_from_power(energy,1.8),energy,section_material(*spec,Keel),
-                  {.25*h,.3*h,.4*h},.5*mass,bay,local);
+            knock(next.point(mount),now,2.4*level_from_power(energy,1.8),energy,section_material(*spec,Keel),
+                  {.25*h,.3*h,.4*h},.5*mass,bay,local,0);
         }
         const double dt=next.time-prev.time;
         if((next.canopy==0. || next.canopy==1.) && next.canopy!=prev.canopy){
             const double speed=std::abs(next.canopy-prev.canopy)/dt;
             // A plastic hood in a light frame lands on its seal.
-            knock(next.point(next.seat),now,1.3*level_from_power(speed*speed,.19),.5*hood_kg*speed*speed,
-                  hood_stock,hood_half,hood_kg,0.,local);
+            knock(next.point(next.seat),now,1.35*level_from_power(speed*speed,.19),.5*hood_kg*speed*speed,
+                  hood_stock,hood_half,hood_kg,0.,local,1);
         }
         for(int i=0;i<std::min({next.count,prev.count,spec->engine_count});++i){
             const auto& x=prev.engine[i];const auto& y=next.engine[i];
@@ -1855,8 +2473,8 @@ struct Scene::Impl {
             const double rubbing=slope*slope/(slope*slope+.00058);
             const double flex=active*rubbing*(.068+.22*overload);
             const double shape=std::clamp(std::sqrt(10./span),.46,1.68);
-            bed(Rattle,flex+.054*speed*buffet,shape*(.67+.31*speed),.57,filter*.85);
-            bed(Fracture,flex*.54,shape*(.16+.18*active),.52,940.);
+            bed(Rattle,.52*flex+.048*speed*buffet,shape*(.56+.24*speed),.57,std::min(filter*.65,1650.));
+            bed(Fracture,flex*.72,shape*(.18+.18*active),.52,820.);
 
             // The pressure circuit already meters measured servo and wheel
             // travel. Fall back to actual travel rates for legacy tapes.
@@ -1907,9 +2525,12 @@ struct Scene::Impl {
             const double rub=level_from_power(friction_w,41200.);
             const int channel=i<3?16+i:22+i-3;
             sustain(channel,Rolling,.236*roll*gain,.29+.83*level_from_power(spin,15.),pan,1350.);
-            sustain(channel,Rattle,.172*rub*gain,.49+.92*level_from_power(slip,9.),pan,filter*.72);
+            sustain(channel,Rattle,.115*rub*gain,.44+.68*level_from_power(slip,9.),pan,std::min(filter*.64,2200.));
             sustain(channel,Rotor,.124*roll*gain,2.*spin,pan,880.);
-            sustain(channel,Tone,.064*rub*gain,145.+.38*air.c/radius+2.7*spin,pan,filter*.48);
+            // Stick-slip rubber tyre screech driven by slip velocity & tyre radius (no sine whistle).
+            const double screech_hz=std::clamp(480.+.42*air.c/std::max(.18,radius)+14.*slip,520.,1850.);
+            sustain(channel,Skid,.155*rub*gain,1.,pan,std::min(filter*.78,4200.),0,{},{},{},
+                    {float(screech_hz),0.f,float(.42+.58*level_from_power(slip,8.)),0.f});
         }
         if(s.water_speed>0.){
             const double energy=moving?std::max(0.,s.wet_work-prev->wet_work)/dt:0.;
@@ -2099,16 +2720,17 @@ struct Scene::Impl {
             audible=hz;
         }
         const auto panel=plate_modes(material,half,impact,kg,area,plastic,air,liquid,bay,modes.field.width);
-        // The section is attached along seams. More bays dissipate more
-        // elastic energy in their joints instead of radiating one hard ping.
+        // Built-up riveted skins dissipate energy across joints instead of ringing
+        // like an isolated empty can. Keep modal frequencies physical while letting
+        // force-driven crunch and shell cavity weight dominate heavy structures.
         const double joints=bay>0.?level_from_power(4.*half.squared(),12.*bay*bay):0.;
-        const double transfer=(.65-.23*joints)*energy.coherence;
+        const double transfer=(.34-.15*joints)*energy.coherence;
         for(const auto& m:panel.modes)
-            modes.add(m.hz,m.loss_per_s+energy.loss,transfer*m.weight);
+            modes.add(m.hz,m.loss_per_s+energy.loss*1.35,transfer*m.weight);
         // A decaying sine of unit amplitude carries half the power of the
         // unit noise band.
-        modes.field.ring=transfer*panel.diffuse*std::numbers::sqrt2/2.;
-        modes.field.ring_s=1./std::max(1.,panel.diffuse_loss+energy.loss);
+        modes.field.ring=(.58-.16*joints)*energy.coherence*panel.diffuse*std::numbers::sqrt2/2.;
+        modes.field.ring_s=1./std::max(1.,panel.diffuse_loss+energy.loss*1.15);
         modes.field.ring_low=panel.low_hz;modes.field.ring_high=panel.high_hz;
         status.mode_hz=audible;
         const auto& first=panel.modes.front();
@@ -2173,6 +2795,7 @@ struct Scene::Impl {
             modes.field.ring*=drive(std::sqrt(modes.field.ring_low*modes.field.ring_high));
             modes.field.rise_s=std::hypot(modes.field.rise_s,delay);
             modes.field.edge*=std::sqrt(drive(modes.field.tear_hz));
+            modes.field.crack*=drive(2400.);
         }
         queue(ModeWave,pos,at,energy.gain,1.,0.,14500.,local,modes);
         ++status.contacts;
@@ -2182,8 +2805,9 @@ struct Scene::Impl {
         soil_at=at;soil_gain=soil.gain;
         Spectrum push;
         push.field=soil.field;
-        queue(ModeWave,pos,at,soil.gain,1.,0.,soil.rain_hz,local,push);
-        queue(Turbulence,pos,at+.35*soil.rain_s,soil.rain,.62,1./soil.rain_s,soil.rain_hz,local);
+        // Ground shock now integrates ballistic soil/gravel/clod grains inside BurstVoice
+        // so the seismic impact and falling debris form one cohesive physical event.
+        queue(ModeWave,pos,at,soil.gain,1.,0.,std::clamp(soil.field.rubble_hz*1.25,240.,640.),local,push);
     }
 
     void event(const Json& e,const Json& packet) {
@@ -2244,7 +2868,7 @@ struct Scene::Impl {
             // The sill takes the momentum given to the hood, 10.5 m/s in the
             // escape model. The event carries the mass of the hood.
             const double kg=std::max(5.,val);
-            knock(pos,t,.8+2.4*level_from_power(val,25.),55.6*kg,hood_stock,hood_half,kg,0.,connected);
+            knock(pos,t,.8+2.4*level_from_power(val,25.),55.6*kg,hood_stock,hood_half,kg,0.,connected,1);
         }
         else if(key=="eject")effect(EscapeJet,1.44+.53*level_from_power(val,80.),std::sqrt(air.c/340.));
         else if(key=="seat_release")effect(Relay,.64*level_from_power(val,420.),.83);
@@ -2279,17 +2903,37 @@ struct Scene::Impl {
             const double level=level_from_power(energy+.14*slide,16000.);
             const double scale=std::clamp(std::pow(36000./std::max(1.,energy),.13),.38,1.65);
             if(material=="water"){
-                queue(Drops,pos,t,.84*level,scale,7.*scale,12000.);
-                queue(Turbulence,pos,t,.97*level,.74*scale,9.*scale,1800.);
+                // Liquid cavity slap + rising spray plumes.
+                Spectrum splash;
+                splash.field={.012,.14,.32,78.,.32,.36,.12,.22,.2};
+                splash.field.source=BurstField::Source::ground;
+                splash.field.cavity=.52;splash.field.cavity_hz=85.;splash.field.sweep=2.1;
+                splash.field.crack=.26;splash.field.spread=.55;
+                splash.field.rubble=.42;splash.field.rubble_s=.35;splash.field.rubble_hz=1150.;
+                splash.field.scatter=.22*level;
+                queue(ModeWave,pos,t,.78*level,1.,0.,6800.,false,splash);
+                queue(Drops,pos,t,.72*level,scale,6.5*scale,12000.);
             }else{
                 const double loose=saturate(surface.value("loose",1.));
                 const double hard=1.-loose;
                 const double wet=1.-std::exp(-.14*std::max(0.,surface.value("rain",0.)));
                 const double grain=std::clamp(surface.value("shear",170.)/450.,.45,1.62);
-                queue(Turbulence,pos,t,level*(.41+.72*loose),.68*scale,16.*scale,950.+3340.*hard);
-                queue(Fracture,pos,t,level*hard*(.94-.48*wet),scale*grain,28.*scale,13600.);
+                Spectrum strike;
+                strike.field={.004+.009*loose,.08+.12*loose,.18+.26*loose,62.+42.*hard,
+                              .38+.22*hard,.28+.24*loose,.24*hard,.18+.16*loose,.55*hard};
+                strike.field.source=BurstField::Source::ground;
+                strike.field.crack=(.34+.56*hard)*(1.-.35*wet);
+                strike.field.cavity=.48+.24*loose;
+                strike.field.cavity_hz=std::clamp(58.+48.*hard,48.,125.);
+                strike.field.sweep=1.45+.35*hard;
+                strike.field.spread=.38;
+                strike.field.rubble=.38+.35*loose;
+                strike.field.rubble_s=.16+.28*loose;
+                strike.field.rubble_hz=std::clamp((420.+1650.*hard)*grain*(1.-.4*wet),220.,2800.);
+                strike.field.scatter=.28*level;
+                queue(ModeWave,pos,t,.86*level,1.,0.,2400.+9800.*hard,false,strike);
                 if(material=="metal")queue(Cannon,pos,t,.49*level,1.54*scale,0.,15200.);
-                if(wet>0.)queue(Drops,pos,t,.61*level*wet,scale,14.*scale,7100.);
+                if(wet>0.)queue(Drops,pos,t,.58*level*wet,scale,14.*scale,7100.);
             }
         }else if(key=="impact" || key=="collision" || key=="scrape" || key=="part_impact" ||
                  key=="bridge" || key=="railway" || key=="structure" || key=="fitting" || incoming || key=="inert_exit"){
@@ -2324,7 +2968,7 @@ struct Scene::Impl {
             // Foot mass, stroke speed and pylon box are fits.
             const auto shell=spec?section_material(*spec,WingL):SectionMaterial{2780.,72.4e9,325.e6,.109};
             const double foot=key=="latch"?3.:19.;
-            knock(pos,t,1.25*level_from_power(foot,4.),foot,shell,{.055,.16,.85},38.,.15,connected);
+            knock(pos,t,1.25*level_from_power(foot,4.),foot,shell,{.055,.16,.85},38.,.15,connected,2);
         }else if(key=="gun" && e.contains("muzzleJ")){
             const double bore=std::clamp(e.value("boreMm",20.),10.,45.);
             const double barrels=std::clamp(e.value("barrels",1.),1.,7.);
@@ -2333,12 +2977,19 @@ struct Scene::Impl {
             const double pitch=std::sqrt(22./bore)*air.c/340.;
             const double kick=saturate((bore-17.)/13.);
             const double action=.96+.012*e.value("barrel",0)+.03*std::log(barrels);
+            // Deterministic per-round acoustic micro-variation prevents comb-like
+            // machine-gun repetition on high-rate rotary cannons.
+            std::uint32_t h=std::uint32_t(tick*2654435761u)^std::uint32_t(e.value("seq",0)*2246822519u);
+            h=(h^(h>>15))*0x85ebca6bu;
+            const double jitter=((h&1023u)/511.5-1.);
+            const double round_pitch=1.+.026*jitter;
+            const double round_cut=1.+.08*(((h>>10)&1023u)/511.5-1.);
             // Separate breech vibration from the propellant report. A
             // sealed canopy attenuates the latter. No burst recording
             // imposes an extra rate over the individual feed clock.
-            queue(Cannon,pos,t,gain*(1.09-.51*kick),pitch*action,0.,17200.);
-            queue(HeavyCannon,pos,t,gain*(.21+.84*kick),pitch,0.,4300.,connected);
-            queue(Fracture,pos,t+.003/action,gain*.24,action*(1.+.12*barrels),58.*cadence,8100.,connected);
+            queue(Cannon,pos,t,gain*(1.09-.51*kick),pitch*action*round_pitch,0.,17200.*round_cut);
+            queue(HeavyCannon,pos,t,gain*(.24+.86*kick),pitch*(1.+.018*jitter),0.,4600.*round_cut,connected);
+            queue(Fracture,pos,t+.0028/action,gain*.24,action*(1.+.12*barrels)*round_pitch,58.*cadence,8400.,connected);
         }else if(key=="gun"){
             effect(Burst,.52+.21*saturate(val),air.c/315.);
         }else if(mine && (key=="power" || key=="start" || key.starts_with("engine"))){
@@ -2715,8 +3366,10 @@ struct Scene::Impl {
         const unsigned epoch=generation.load(std::memory_order_acquire);
         if(audio_generation!=epoch){
             streams.clear();
-            envelope=hpf[0]=hpf[1]=memory[0]=memory[1]=0;
+            refl_lp[0]=refl_lp[1]=0.f;
             volume=0;delay.fill({});write=0;excitation=0;audio_generation=epoch;
+            outdoor.clear();
+            master.reset();
             voice_replacements.store(0,std::memory_order_relaxed);
         }
         auto current=tail.load(std::memory_order_relaxed);
@@ -2730,6 +3383,7 @@ struct Scene::Impl {
             if(p.epoch!=audio_generation)continue;
             const bool turn=(space.right-p.room.right).squared()>1.e-14 || space.seal!=p.room.seal;
             space=p.room;
+            if(space.cut)outdoor.clear();
             for(auto& s:streams){
                 if(!s.once)s.tl=s.tr=0;
                 else if(s.path.gain>0.){
@@ -2750,40 +3404,38 @@ struct Scene::Impl {
     // Keep it separate up to the linked output limiter. No allocation on
     // the callback thread, even with a large offline capture buffer.
     std::array<Stereo,1024> headphones{};
+    std::array<Stereo,1024> scatter_buf{};
     float mix_block(std::span<Stereo> buffer){
         const auto direct=std::span(headphones).first(buffer.size());
+        const auto scatter=std::span(scatter_buf).first(buffer.size());
         std::fill(direct.begin(),direct.end(),Stereo{});
+        std::fill(scatter.begin(),scatter.end(),Stereo{});
         std::fill(buffer.begin(),buffer.end(),Stereo{});
         std::erase_if(streams,[&](auto& voice){
-            return !voice.render(voice.headset?direct:buffer,bank[voice.clip]);
+            return !voice.render(voice.headset?direct:buffer,scatter,bank[voice.clip]);
         });
         const float wet=space.reflection;
+        // Damped early reflection filter prevents metallic comb coloration.
+        const float damp=float(std::lerp(.27,.19,space.seal));
         float top=0;
         for(std::size_t i=0;i<buffer.size();++i){
             auto& frame=buffer[i];
             const auto& a=delay[(write-space.samples[0])&8191];
             const auto& b=delay[(write-space.samples[1])&8191];
             const auto& d=delay[(write-space.samples[2])&8191];
-            const Stereo reflection{a.right*.44f+b.left*.37f-d.right*.23f,
-                                    a.left*.46f+b.right*.34f-d.left*.22f};
-            delay[write]={frame.left+.372f*reflection.left,frame.right+.372f*reflection.right};
+            const float rl=a.right*.44f+b.left*.34f-d.right*.22f;
+            const float rr=a.left*.44f+b.right*.34f-d.left*.22f;
+            refl_lp[0]+=damp*(rl-refl_lp[0]);
+            refl_lp[1]+=damp*(rr-refl_lp[1]);
+            const Stereo reflection{std::abs(refl_lp[0])<1.e-18f?0.f:refl_lp[0],
+                                    std::abs(refl_lp[1])<1.e-18f?0.f:refl_lp[1]};
+            delay[write]={frame.left+.16f*reflection.left,frame.right+.16f*reflection.right};
             write=(write+1)&8191;
+            const Stereo sky=outdoor.process(scatter[i],space.seal);
             volume+=.00072*(1.-volume);
-            const auto channel=[&](float x,int index) {
-                hpf[index]=x-memory[index]+.9979f*hpf[index];
-                memory[index]=x;
-                return hpf[index]*float(volume);
-            };
-            float l=channel(frame.left+reflection.left*wet+direct[i].left,0);
-            float r=channel(frame.right+reflection.right*wet+direct[i].right,1);
-            const auto amp=std::max(std::abs(l),std::abs(r));
-            envelope=std::max(amp,envelope*.99979f);
-            // Stereo-linked peak hold prevents a transient pulling the image
-            // to one side. Leave headroom for host mixing and sample conversion.
-            const float over=std::max(0.f,envelope-.51f);
-            const float g=envelope>.51f?(.51f+.393f*over/(.393f+over))/envelope:1.f;
-            frame={l*g,r*g};
-            top=std::max(top,amp*g);
+            const float l_in=(frame.left+reflection.left*wet+sky.left+direct[i].left)*float(volume);
+            const float r_in=(frame.right+reflection.right*wet+sky.right+direct[i].right)*float(volume);
+            frame=master.process(l_in,r_in,top);
         }
         return top;
     }

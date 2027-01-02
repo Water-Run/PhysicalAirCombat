@@ -247,9 +247,21 @@ struct BurstField {
     double rise_s=0.; // a blast front has none, a contact force builds up
     // Panel modes too dense to separate, as one band with a common decay.
     double ring=0.,ring_s=0.,ring_low=0.,ring_high=0.;
-    enum class Source { solid, gas, thunder, ground };
+    enum class Source { solid, gas, thunder, ground, latch };
     Source source=Source::solid;
     double texture=0.; // material folding rate [Hz], or channel arrival span [s]
+    // Physically coupled acoustic texture parameters derived from the same state:
+    double crack=0.;      // supersonic shock-front steepening or hard contact snap
+    double sweep=1.;      // downward cavity-expansion / yielding frequency ratio (>=1)
+    double cavity=0.;     // hollow built-up airframe/hull low-mid thump weight
+    double cavity_hz=0.;  // hull/cavity center frequency [Hz]
+    double yield_drop=0.; // plastic buckling stiffness-drop pitch glide [0..0.35]
+    double spread=0.;     // stereo angular/grain decorrelation width [0..1]
+    double rubble=0.;     // integrated discrete debris/gravel/shrapnel grain weight
+    double rubble_s=0.;   // ballistic scatter decay timescale [s]
+    double rubble_hz=0.;  // mean resonant frequency of scattered grains [Hz]
+    double scatter=0.;    // high-SPL outdoor diffuse air/terrain reflection send [0..1]
+    int latch_kind=0;     // 0=gear steel lock, 1=canopy rubber seal, 2=pylon hook
 };
 struct BreakResponse {
     BurstField field;
@@ -317,8 +329,13 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     const double torn_share=std::max(plastic,yielding);
     // Air and loose ground are thrown out at the closing speed.
     const double thrown=level_from_power(speed*speed,60.);
+    // Hard-contact crisp snap grows with closing speed and stiffness, while
+    // deep hollow hulls (large d[0] and mass) develop a low-mid cavity collapse thump.
+    // Flat sheets and thin wing panels carry far less sub-bass cavity boom than a deep fuselage barrel.
+    const double stiffness=level_from_power(mat.young,24.e9);
+    const double hull=level_from_power(mass,1500.)*level_from_power(d[0],.72);
     BurstField out{width,body,tail,band,(.31+.24*thrown)*std::sqrt(std::min(1.,.0022/width)),
-                   (.23+.14*weight)*thrown,(.055+.33*torn_share)*grain,
+                   (.23+.14*weight)*thrown,(.078+.46*torn_share)*grain*(1.-.38*hull),
                    (.046+.065*damage+.082*weight)*thrown,.36+.64*damage};
     const double gauge=std::min(.5*d[0],kg/(2.*mat.density*(d[0]*d[1]+d[0]*span+area)));
     // Characteristic fold spacing of a thin wall, fitted. Excite the
@@ -326,6 +343,20 @@ inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liqu
     out.texture=std::clamp(speed/(2.8*std::sqrt(d[1]*gauge)),12.,2100.);
     out.tear_hz=std::clamp(8.*band+2.2/width+.84*std::sqrt(acoustic/gauge)*torn_share,560.,11700.);
     out.rise_s=.19*width;
+    out.crack=(.28+.62*thrown)*stiffness*(.35+.65*grain)*std::sqrt(std::min(1.,.0045/width))*(1.-.55*hull);
+    out.cavity=.84*hull*(.42+.58*thrown);
+    out.cavity_hz=std::clamp(air.c/(2.*std::numbers::pi*(.26+.55*std::cbrt(d[0]*d[1]*span))),36.,185.);
+    out.sweep=1.+.45*yielding+.35*hull;
+    // Subtle physical stiffness softening (2-4.5%): breaks sterile sine ring without pitch-bend boing.
+    out.yield_drop=std::clamp(.015+.025*torn_share+.01*damage,0.,.048);
+    out.spread=std::clamp(.08+.62*weight+.16*thrown,0.,.82);
+    // Heavy high-energy impacts shatter frames, bulkheads and fasteners at scales matching body size.
+    out.rubble=(.14+.42*torn_share)*level_from_power(work,25000.)*thrown*(1.-.45*hull);
+    out.rubble_s=std::clamp(.028+.082*weight+.0012*speed,.028,.125);
+    out.rubble_hz=std::clamp(1350./std::pow(std::max(.32,radius),.85)+220.*stiffness*(1.-.72*hull),220.,3800.);
+    // Only massive structural impacts (>>150 kJ) excite a far-field outdoor canyon tail.
+    const double big=work*work/(work*work+3.6e11);
+    out.scatter=std::sqrt(big)*(.15+.85*weight);
     return {out,field,coherent,(1.+2.7*damage)/body};
 }
 
@@ -368,16 +399,28 @@ inline GroundResponse ground_shock(const Medium& air,Vec half,double kg,double w
     const double yielding=std::clamp(firm.density*firm.shear_mps/(soil.density*soil.shear_mps),.2,2.5);
     const double ring=std::clamp(2.*kg/drain,.0,.3);
     out.gain=1.45*yielding*std::sqrt(heavy)*std::min(2.4,std::pow(work/2.e6,.16));
-    out.field={push,std::clamp(.12+ring+.02*std::cbrt(work/1.e5),.12,.6),
-               std::clamp(.34+.3*fall*soil.loose,.34,1.2),band,.62,.52,.0,.34*soil.loose};
+    out.field={push,std::clamp(.15+ring+.024*std::cbrt(work/1.e5),.15,.65),
+               std::clamp(.36+.34*fall*soil.loose,.36,1.25),band,.54,.92,.0,.22+.52*soil.loose};
     out.field.source=BurstField::Source::ground;
     out.field.rise_s=.17*push;
+    // Seismic thump sweeps down as the soil patch yields; firm pavement has sharper surface crack.
+    const double hardness=saturate(soil.shear_mps/firm.shear_mps);
+    out.field.crack=(.08+.22*hardness)*level_from_power(speed*speed,220.);
+    out.field.sweep=1.65+.45*hardness;
+    out.field.cavity=.68;
+    out.field.cavity_hz=std::clamp(band*1.08,24.,76.);
+    out.field.spread=std::clamp(.32+.38*level_from_power(patch,2.2),.25,.78);
     // Lifted soil falls back. Its level follows the impact speed and how
     // much of the surface is loose, not how far the ground gives way.
     out.rain=.5*soil.loose*out.gain/yielding*level_from_power(speed*speed,900.);
     out.rain_s=.55*fall;
     // Wet clods land duller than dry crumbs.
     out.rain_hz=std::clamp(7.*corner*std::min(1.,soil.shear_mps/firm.shear_mps),110.,420.);
+    // Integrate ballistic gravel/clod grains directly into the ground voice (soil band).
+    out.field.rubble=(.18+.68*soil.loose)*level_from_power(speed*speed,480.)/std::max(.5,yielding);
+    out.field.rubble_s=std::clamp(out.rain_s,0.22,1.45);
+    out.field.rubble_hz=std::clamp(out.rain_hz*(.85+.42*hardness),105.,390.);
+    out.field.scatter=std::clamp(.32+.45*std::sqrt(heavy),0.,.82);
     return out;
 }
 
@@ -395,9 +438,21 @@ inline BurstField expansion(const Medium& air,double joules){
     // expansion volume increases. Keep one pressure onset per release.
     const double roll=level_from_power(radius,2.8);
     BurstField out{w,std::clamp(9.*w+.21*turnover,.05,.7),
-              std::clamp(16.*w+.81*turnover,.16,2.65),band,1.25,.39+.10*roll,
-              .28*(1.-.47*roll),.21+.143*roll};
+              std::clamp(16.*w+.81*turnover,.16,2.65),band,1.02,1.15+.42*roll,
+              .32*(1.-.40*roll),.72+.42*roll};
     out.source=BurstField::Source::gas;
+    // Supersonic steepened blast front + Sedov-Taylor downward cavity sweep + wide fireball scatter.
+    // Only multi-hundred-kJ+ blasts excite a long far-field atmospheric canyon scatter tail.
+    const double scale=level_from_power(joules,400000.);
+    out.crack=.82+.68*scale;
+    out.sweep=2.6+.95*roll;
+    out.cavity=.78+.38*roll;
+    out.cavity_hz=std::clamp(band*.95,28.,86.);
+    out.spread=std::clamp(.20+.65*roll,.18,.86);
+    out.rubble=.12+.30*scale;
+    out.rubble_s=std::clamp(.12+.42*turnover,.10,1.35);
+    out.rubble_hz=std::clamp(1850.-720.*roll,720.,2400.);
+    out.scatter=std::clamp(.92*scale*scale,0.,.92);
     return out;
 }
 
@@ -410,10 +465,19 @@ inline BurstField thunder_field(double metres,double sweep,double focus){
     const double band=std::clamp(41.+72.*near,38.,115.);
     const double width=.0014+.004*(1.-near);
     const double body=std::clamp(.064+spread+.23*sweep,.08,.95);
-    BurstField out{width,body,std::clamp(.28+1.6*body,.35,2.2),band,
-        near*focus,.39+.19*focus,near*(.09+.41*focus),.29};
+    BurstField out{width,body,std::clamp(.38+1.8*body,.45,2.4),band,
+        near*focus,.78+.34*focus,near*(.11+.42*focus),.68};
     out.source=BurstField::Source::thunder;
     out.texture=sweep;
+    out.crack=near*near*(.38+.68*focus);
+    out.sweep=1.6+.85*near;
+    out.cavity=.48+.30*near;
+    out.cavity_hz=std::clamp(band*.95,30.,88.);
+    out.spread=std::clamp(.48+.36*(1.-near),.45,.86);
+    out.rubble=near*(.28+.48*focus);
+    out.rubble_s=std::clamp(.09+.28*sweep,.08,.55);
+    out.rubble_hz=std::clamp(950.+2100.*near,700.,3400.);
+    out.scatter=std::clamp(.46+.44*(1.-.3*near),0.,.9);
     return out;
 }
 
