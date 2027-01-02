@@ -86,6 +86,9 @@ public:
     explicit HighLiftWing(const Airframe&);
     bool flapped()const{return data_->flap.slots>=0;}
     bool drooped()const{return data_->nose.kind!=HighLiftData::Nose::none;}
+    // Span over which the leading edge itself turns. Krueger flaps inboard of
+    // it fold out of the lower skin and leave the edge where it is.
+    bool nose_at(double span)const{return drooped() && span>=turning_ && span<data_->nose.outer;}
     const HighLiftData& data()const{return *data_;}
     // Full stroke of the moving nose, radians. A Krueger panel is modelled by
     // the droop that gives the same lift.
@@ -155,7 +158,7 @@ private:
     std::array<double,lift_strips> tail_wash_{};
     double tail_lift_=0.,tail_z_=0.; // lift slope of both tail panels on the wing area, and their station
     HingedPlate tail_{},extended_{},edge_{};
-    double plane_=1.,nose_stop_=0.,carry_=0.,balance_=0.,approach_=0.;
+    double plane_=1.,nose_stop_=0.,turning_=0.,carry_=0.,balance_=0.,approach_=0.;
     double flap_torque_=0.,flap_inertia_=0.,flap_limit_=0.;
 };
 

@@ -22,7 +22,7 @@ import installations from "../../data/installations.json";
 
 const spec=fleet["J-7G"];
 const plan=plans["J-7G"];
-const ROOT_PANEL=.685;
+const ROOT_PANEL=plan.slat_start_m;
 const names=["centre barrel","forward barrel","rear deck","left root","right root","left wing",
   "right wing","WP-13F","reserve motor","left tailplane","right tailplane","vertical tail",
   "ventral reserve","nose strut","left strut","right strut"];

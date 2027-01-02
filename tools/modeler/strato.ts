@@ -218,7 +218,10 @@ function spoiler(owner:T.Group,p:StratofortressFinish,side:number,a:number,b:num
     return [side*x,top(x,z)+.011,z];
   };
   const l=at(a,plan.spoiler.front),r=at(b,plan.spoiler.front);
-  const base=group(owner,"spoiler support",l);
+  // A rigid panel follows the bending wing at its middle. Held at one end,
+  // the other dips below the skin.
+  const mid=at((a+b)/2,plan.spoiler.front);
+  const base=group(owner,"spoiler support",mid);
   base.userData.side=side;base.userData.followsWing=true;
   const panel=group(base,"roll spoiler");
   panel.userData.side=side;
@@ -227,7 +230,7 @@ function spoiler(owner:T.Group,p:StratofortressFinish,side:number,a:number,b:num
   const points:number[]=[],uv:number[]=[],tri:number[]=[];
   for(let j=0;j<=7;j++)for(let k=0;k<=5;k++){
     const q=at(lerp(a,b,j/7),lerp(plan.spoiler.front,plan.spoiler.rear,k/5));
-    points.push(q[0]-l[0],q[1]-l[1],q[2]-l[2]);
+    points.push(q[0]-mid[0],q[1]-mid[1],q[2]-mid[2]);
     uv.push(j/7,k/5);
     if(j&&k){
       const i=j*6+k;

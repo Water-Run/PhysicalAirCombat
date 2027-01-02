@@ -635,8 +635,10 @@ void exercise(const char* id) {
     test(!s.lost() && s.effects().aero.lift==1 && s.broken_links()==0,"spurious damage");
     const auto& panel=s.part(WingL);
     const Vec impact=panel.center+panel.half;
-    // Enough to bend the outer panel: 18 m/s. At 5 m/s the box takes the blow
-    // as a spring. What is left of that swing is the scale for a set.
+    // Enough to bend the outer panel: 20.5 m/s. At 18 m/s the one of the MiG-29,
+    // which starts at the inner end of its aileron, has only begun to yield.
+    // At 5 m/s the box takes the blow as a spring. What is left of that swing
+    // is the scale for a set.
     double spring=0;
     {
         auto mild=s;
@@ -646,7 +648,7 @@ void exercise(const char* id) {
         std::cout<<"left after an elastic blow="<<spring<<'\n';
         test(spring<.0005 && !mild.broken_links() && mild.plastic_work(WingL)<=0.,"elastic response");
     }
-    s.hit(WingL,{impact,{0,1,.26},.75});
+    s.hit(WingL,{impact,{0,1,.26},.8});
     for(int k=0;k<164;k++)s.update(state,sys,flex);
     double permanent=0;
     for(auto d:panel.delta) {

@@ -283,7 +283,7 @@ export class Freedom {
       const panel=(label:string,f:number)=>{
         // The flap starts at the body side, the leading edge where the root
         // extension meets the wing. The stubs inboard stay with the wing.
-        const from=label==="leading edge"?1.135:.708;
+        const from=label==="leading edge"?plan.slat_start_m:plan.flap_start_m;
         const strip=j?rows:ribsBetween(rows,from),begin=strip[0];
         const at:V=[side*begin[0],begin[3],lerp(begin[1],begin[2],f)],g=group(carrier,label,at);
         // No blade enters the inlet: the leading edge stops at the nacelle.

@@ -195,8 +195,8 @@
     {"inner_m": 3.139583, "outer_m": 3.57, "front": 0.4283, "back": 0.507, "depth_fraction": 0.87932, "group": "AFT"},
     {"inner_m": 3.57, "outer_m": 19.6, "front": 0.1562, "back": 0.4257, "depth_fraction": 0.92, "group": "FWD"},
     {"inner_m": 3.57, "outer_m": 5.65, "front": 0.4283, "back": 0.62, "depth_fraction": 0.81983, "group": "AFT"},
-    {"inner_m": 5.65, "outer_m": 19.6, "front": 0.4283, "back": 0.746, "depth_fraction": 0.73901, "group": "AFT"},
-    {"inner_m": 19.6, "outer_m": 25.7, "front": 0.1562, "back": 0.701, "depth_fraction": 0.82433, "group": "OUTER"}],
+    {"inner_m": 5.65, "outer_m": 19.6, "front": 0.4283, "back": 0.743, "depth_fraction": 0.73901, "group": "AFT"},
+    {"inner_m": 19.6, "outer_m": 25.7, "front": 0.1562, "back": 0.701, "depth_fraction": 0.81476, "group": "OUTER"}],
    "root": [
     {"inner_m": 2.82, "outer_m": 3.139583, "front": 0.1562, "back": 0.507, "depth_fraction": 0.89990786}],
    "form": "122942929164ebd0",

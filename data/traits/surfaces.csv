@@ -27,7 +27,7 @@ F-5E,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,sr
 F-5E,slat,full_deflection,24,deg,published,T.O. 1F-5E-1（1978-08-01）扫描件 PDF 第 81、363、386 页，https://archive.org/download/F5EFFlightManual/F-5E-F-Flight-Manual_text.pdf,data/high-lift.json#types.F-5E.nose.deg,前缘襟翼
 F-5E,airbrake,deflection,52.1392,deg,shared,程序常数 0.91 rad,native/rig.gd#node.rotation.x=.91*a[5],
 F-5E,airbrake,hold_pressure,47270,Pa,shared,借用米格-29 手册的 540 KIAS,include/aircombat/jack.hpp#constexpr double hold=47270.;,超过后被气流推回
-MiG-29A,flap,full_deflection,25,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-29A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到
+MiG-29A,flap,full_deflection,25,deg,published,《米格‑29 实用空气动力学》升力曲线图注，转引自 Eagle Dynamics CFD 报告第 3 页，https://www.digitalcombatsimulator.com/upload/medialibrary/2e0/MiG-29%20CFD%20Case%20Study%20EN.pdf,data/fleet.json#full_flap_deg; data/high-lift.json#types.MiG-29A.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，原书未见
 MiG-29A,flap,travel_rate,10.8289,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#wing.flap.drive(,
 MiG-29A,aileron,up,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
 MiG-29A,aileron,down,22.4026,deg,shared,src/ailerons.cpp 全机队常数 0.391 rad,src/ailerons.cpp#shared_travel=.391,
@@ -37,7 +37,7 @@ MiG-29A,stabilator,trailing_edge_down,23.2621,deg,shared,src/sections.cpp 全机
 MiG-29A,stabilator,travel_rate,89.9544,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.elevator,
 MiG-29A,rudder,deflection,23.8923,deg,shared,src/sections.cpp 全机队常数 0.417 rad,src/sections.cpp#rudder_stop=.417,
 MiG-29A,rudder,travel_rate,83.6518,deg/s,shared,src/sections.cpp 全机队常数,src/sections.cpp#drive(wing.rudder,
-MiG-29A,slat,full_deflection,20,deg,unsourced,,data/high-lift.json#types.MiG-29A.nose.deg,前缘襟翼
+MiG-29A,slat,full_deflection,20,deg,published,《米格‑29 实用空气动力学》升力曲线图注，转引自 Eagle Dynamics CFD 报告第 3 页，https://www.digitalcombatsimulator.com/upload/medialibrary/2e0/MiG-29%20CFD%20Case%20Study%20EN.pdf,data/high-lift.json#types.MiG-29A.nose.deg,前缘襟翼
 MiG-29A,airbrake,deflection,53.5716,deg,unsourced,,native/rig.gd#sweep:float=action.extension,两片行程相同
 MiG-29A,airbrake,hold_pressure,47270,Pa,published,GAF T.O. 1F-MIG29-1 第 2 部分扫描件 PDF 第 7 页，https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-2.pdf,include/aircombat/jack.hpp#constexpr double hold=47270.;,540 KIAS 对应的动压，超过后被气流推回
 B707-320B,flap,full_deflection,50,deg,unsourced,,data/fleet.json#full_flap_deg; data/high-lift.json#types.B707-320B.flap.deg,开缝数、弦长和展向范围见 data/high-lift.json，偏角未在原始手册上核到

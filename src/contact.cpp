@@ -449,7 +449,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const int panel=(lo+hi)*.5<.115?0:(lo+hi)*.5<plan.hinge?1:2;
                     const double cut=panel==0?.115:plan.hinge;
                     const double mid=std::lerp(xl,xr,(k+(row+.5)/divisions)/(ring_count-1.));
-                    const double rot=panel==0?(mid<plan.slat_start_m?0.:skin.slat.angle):panel==1?0.:
+                    const double rot=panel==0?structure.leading_angle(side,mid):panel==1?0.:
                                      structure.trailing_angle(side,mid);
                     cell.interval=strip_index;cell.panel=panel;cell.chord_bit=4;
                     for(int bit=0;bit<8;++bit){

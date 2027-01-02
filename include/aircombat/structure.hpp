@@ -406,7 +406,8 @@ public:
     }
     // Speed of the roll surfaces of a wing by their size, rad/s.
     double aileron_rate(int side)const;
-    // Angle of the trailing edge at a span station.
+    // Angles of the edges at a span station. The fixed parts stay at zero.
+    double leading_angle(int side,double span)const;
     double trailing_angle(int side,double span)const;
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);

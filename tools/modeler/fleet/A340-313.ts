@@ -13,11 +13,13 @@ import {smoothLoft} from "../sections";
 import {buildGear, gearPose, type GearSet} from "./gear";
 import {buildWing, finWithRudder, makeParts, onWing, wingCarrier} from "./kit";
 import {parked, type Animate, type JetPose} from "../mechanics";
-import {ELEVATOR, RUDDER, trackFairing} from "../travel";
+import {ELEVATOR, RUDDER, slatEnd, trackFairing} from "../travel";
 import {buildCabin} from "./A340-313.cabin";
 import {fairingFinish, fairingUV, wellFinish} from "./A340-313.finish";
 import gearData from "../../../data/gear/A340-313.json";
 import fleet from "../../../data/fleet.json";
+import rolls from "../../../data/ailerons.json";
+import spoilers from "../../../data/spoilers.json";
 import airframe from "../../../data/shells/A340-313.json";
 
 const spec = fleet["A340-313"];
@@ -781,17 +783,16 @@ export class Model {
 
   wings() {
     const p = this.paint;
-    // Interrupt the slats over both fixed pylons. Breaks at the other
-    // panel stations are fitted to the three-view, not structural data.
+    // Interrupt the slats over both fixed pylons. The other breaks are read
+    // off Airbus figure 2-2-0-991-007-A01, to 0.1 m.
     const [inner, outer] = [spec.engines[0],spec.engines[2]].map(e => Math.abs(e.point[1]));
-    const leading = [[4.6, inner - .32], [inner + .32, 12], [12.018, 15], [15.018, outer - .32],
-      [outer + .32, 22.36], [22.378, 25.8], [25.818, 28.1]].map(([from,to]) => ({from,to}));
+    const leading = [[spec.plan.slat_start_m, inner - .32], [inner + .32, 16.11], [16.128, outer - .32],
+      [outer + .32, 22.57], [22.588, 25.73], [25.748, slatEnd("A340-313")]].map(([from,to]) => ({from,to}));
     buildWing(this.parts, p, {...spec.plan, ribs: plan}, {
       leading, leadingHinge: .14,
-      flaps: [{from: 6.2, to: 9.2}, {from: 9.35, to: 19.5}],
-      // The trailing edge bends at the rib at 20.5 m. A straight hinge line
-      // starts there.
-      ailerons: [{from: 20.5, to: 24.15}, {from: 24.25, to: 28.1}],
+      // The two flaps meet at 9.22 m. All panels stand 0.1 m apart.
+      flaps: [{from: spec.plan.flap_start_m, to: 9.17}, {from: 9.27, to: spec.plan.flap_end_m}],
+      ailerons: rolls.types["A340-313"].segments.map(({span: [from, to]}, i) => ({from: i ? from + .1 : from, to})),
     }, {capTip: false, uvScale: 28.6, travel: "A340-313"});
     const tipRib = plan.at(-1)!;
     for (const side of [-1, 1]) {
@@ -831,19 +832,20 @@ export class Model {
       // Spoilers rotate about a straight hinge in a wing-mounted frame. They lie on the
       // outermost skin, over the lip as well.
       const outer = skinSampler(root, p.wings[side < 0 ? 0 : 1], true, true);
-      for (const [a, b] of [[4.85, 7.6], [9.4, 11.3], [11.5, 14.25], [14.45, 16.75], [16.95, 19.35]]) {
+      for (const {span: [from, to], chord: [front]} of spoilers.types["A340-313"].panels) {
+        const a = from + .01, b = to - .01;
         const at = (x: number, f: number): V => {
           const r = ribAt(x), z = lerp(r[1], r[2], f);
           const y = outer(side * x, z);
           if (!Number.isFinite(y)) throw new Error(`A340-313: unsupported spoiler at x ${x}, z ${z}`);
           return [side * x, y + (a < 13 ? .005 : .006), z];
         };
-        const P0 = at(a, .60), P1 = at(b, .60);
+        const P0 = at(a, front), P1 = at(b, front);
         const nu = 10, nv = 4, pos: number[] = [], uv: number[] = [], idx: number[] = [];
         let rise = 0;
         for (let i = 1; i < nu; ++i) {
           const u = i / nu;
-          rise = Math.max(rise, at(lerp(a, b, u), .60)[1] - lerp(P0[1], P1[1], u));
+          rise = Math.max(rise, at(lerp(a, b, u), front)[1] - lerp(P0[1], P1[1], u));
         }
         P0[1] += rise; P1[1] += rise;
         // rig.gd writes rotation.x on the panel, so it sits under a static frame along the hinge line.
@@ -860,7 +862,7 @@ export class Model {
         g.userData.side = 1;
         const inv = basis.clone().transpose();
         for (let j = 0; j <= nv; ++j) for (let i = 0; i <= nu; ++i) {
-          const x = lerp(a, b, i / nu), q = at(x, lerp(.60, .775, j / nv));
+          const x = lerp(a, b, i / nu), q = at(x, lerp(front, .775, j / nv));
           if (!j) { q[1] = lerp(P0[1], P1[1], i / nu); q[2] = lerp(P0[2], P1[2], i / nu); }
           const v = new T.Vector3(q[0] - P0[0], q[1] - P0[1], q[2] - P0[2]).applyMatrix4(inv);
           pos.push(v.x, v.y, v.z); uv.push(i / nu, j / nv);
@@ -878,7 +880,9 @@ export class Model {
         this.spoilers.push(g);
       }
       // Flap track fairings: long canoes whose tails reach well past the trailing edge.
-      for (const fx of [7.5, 11.3, 14.4, 17.65, 19.3]) {
+      // The figure gives the first four. It has the fifth at 19.63 m, half of it under the
+      // fixed wing beyond the flap. The one drawn turns with the flap and keeps inside its end.
+      for (const fx of [7.46, 10.88, 14.25, 17.65, spec.plan.flap_end_m - .25]) {
         const r = ribAt(fx), z = lerp(r[1], r[2], spec.plan.hinge), at: V = [side * fx, under(fx, z), z];
         const carrier = wingCarrier(this.parts, side, fx);
         const holder = onWing(carrier, "flap actuator", at), aft = group(carrier, "flap", at);

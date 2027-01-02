@@ -435,7 +435,7 @@ export class Firebird {
         const mov=(label:string,hinge:number)=>{
           // The body side is the inner end of the two root panels. The
           // stub that runs on inside it stays with the wing.
-          const from=part!==inner?rows[0][0]:label==="flap"?.89:1.005;
+          const from=part!==inner?rows[0][0]:label==="flap"?wing.flap_start_m:wing.slat_start_m;
           const strip=part===inner?ribsBetween(rows,from):rows;
           if(part===inner)foil(part,material,ribsBetween(rows,rows[0][0],from),side,{...tongue("J-10A",label,hinge),uvScale:4.875,chordUV:true});
           const a=strip[0],b=strip.at(-1)!;

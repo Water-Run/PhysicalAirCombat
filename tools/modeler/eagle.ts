@@ -429,8 +429,8 @@ export class Eagle {
       const stop=j?strip.findIndex(r=>r[0]===plan.aileron_end_m):strip.length-1;
       if(stop<=0)throw new Error("Eagle trailing-edge hinge has no end rib");
       // The tail boom closes the inner end of the flap.
-      const blade=j?strip.slice(0,stop+1):ribsBetween(strip,1.994);
-      if(!j)foil(owner,mat,ribsBetween(strip,first[0],1.994),s,{front:plan.hinge+.001,...tongue("F-15C","flap",plan.hinge),uvScale:span});
+      const blade=j?strip.slice(0,stop+1):ribsBetween(strip,plan.flap_start_m);
+      if(!j)foil(owner,mat,ribsBetween(strip,first[0],plan.flap_start_m),s,{front:plan.hinge+.001,...tongue("F-15C","flap",plan.hinge),uvScale:span});
       const hinge=group(owner,j?"aileron":"flap",at(blade[0],plan.hinge));
       hinge.userData.hinge=plan.hinge;
       hinge.userData.axis=new T.Vector3(...at(blade.at(-1)!,plan.hinge)).sub(hinge.position).normalize().toArray();

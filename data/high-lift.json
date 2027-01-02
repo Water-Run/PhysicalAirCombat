@@ -55,9 +55,11 @@
    },
    "checked": [
     "slots",
-    "nose.kind"
+    "flap.deg",
+    "nose.kind",
+    "nose.deg"
    ],
-   "source": "GAF T.O. 1F-MIG29-1：单开缝后缘襟翼，前缘襟翼随迎角自动放出。25°/20° 未核到。前缘襟翼外端按手册所用 105 号机的照片量得离中线 4.92 m，翼尖一段固定"
+   "source": "GAF T.O. 1F-MIG29-1：单开缝后缘襟翼，前缘襟翼随迎角自动放出。25°/20° 取自《米格‑29 实用空气动力学》升力曲线图注 δз=25°、δнос=−20°，转引自 Eagle Dynamics《MiG-29 CFD Case Study》（2020）第 3 页，未见原书。前缘襟翼外端按手册所用 105 号机的照片量得离中线 4.92 m，翼尖一段固定"
   },
   "B707-320B": {
    "flap": {
@@ -93,16 +95,18 @@
    "flap": {
     "slots": 2,
     "deg": 40,
-    "aft": 0.2
+    "aft": 0.2,
+    "from": 0.1072
    },
    "nose": {
     "kind": "slat",
     "deg": 30,
     "chord": 0.14,
-    "auto": false
+    "auto": false,
+    "from": 0.1072
    },
    "checked": [],
-   "source": "NG 系列改为连续双开缝襟翼，公开资料中的构造说明，偏角未在原始手册上核到。襟翼外端 12.43 m 按实拍照片拟合（docs/aircraft-photographs.md 图 10），记在 data/planforms.json，画面和气动共用，Jenkinson 数据表的襟翼展长比 0.599 折合 10.3 m，两者不一致，没有手册可判"
+   "source": "NG 系列改为连续双开缝襟翼，公开资料中的构造说明，偏角未在原始手册上核到。襟翼外端 12.43 m 按实拍照片拟合（docs/aircraft-photographs.md 图 10），记在 data/planforms.json，画面和气动共用，Jenkinson 数据表的襟翼展长比 0.599 折合 10.3 m，两者不一致，没有手册可判。发动机内侧的克鲁格襟翼没有画出，气动上从机身侧壁算起（nose.from）。内侧襟翼实机也从侧壁起（NASA CR-4746 图 2.6，737-300），画面为让开主轮舱从 3.11 m 起，气动上仍从侧壁算起（flap.from）"
   },
   "B747-400": {
    "flap": {
@@ -172,13 +176,14 @@
     "slots": 1,
     "deg": 32,
     "aft": 0.155,
-    "to": 0.665
+    "from": 0.1091
    },
    "nose": {
     "kind": "slat",
     "deg": 23,
     "chord": 0.165,
-    "auto": false
+    "auto": false,
+    "to": 0.942
    },
    "checked": [
     "slots",
@@ -186,9 +191,9 @@
     "nose.kind",
     "nose.deg",
     "nose.chord",
-    "flap.to"
+    "plan"
    ],
-   "source": "NASA CR-4746（Rudolph，1996）第 2 章：单开缝 32°，缝翼内段 20.6°、外段 24°，弦长比 12% 至 23.5%。后退量同 A320；襟翼外端和面积取 Jenkinson《Civil Jet Aircraft Design》数据表（booksite.elsevier.com/9780340741528/appendices/data-a），无面积"
+   "source": "NASA CR-4746（Rudolph，1996）第 2 章：单开缝 32°，缝翼内段 20.6°、外段 24°，弦长比 12% 至 23.5%。后退量同 A320；各活动面两端取空客《A340-200/-300 Aircraft Characteristics》图 2-2-0-991-007-A01 第 2 页的矢量俯视图，按图上标注的四个襟翼滑轨整流罩站位定比例：襟翼 3.29 至 19.58 m，缝翼 3.72 至 28.40 m，误差约 0.1 m。内侧襟翼画面从 6.2 m 起，让开轮舱，气动上从 3.29 m 算起（flap.from）"
   },
   "C-130H": {
    "flap": {
@@ -1218,7 +1223,8 @@
     "kind": "slat",
     "deg": 17.5,
     "chord": 0.09,
-    "auto": true
+    "auto": true,
+    "to": 0.989
    },
    "checked": [
     "plan"

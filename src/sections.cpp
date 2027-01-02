@@ -11,7 +11,6 @@
 namespace aircombat {
 namespace {
 constexpr int split=ring_count-1;
-constexpr double nose_throw=.246; // of the drawn leading edge, radians
 constexpr double sheet_share=.634;
 
 Horizontal horizontal(const Structure& structure,int side){
@@ -323,7 +322,7 @@ void Structure::initialize_trim(double pitch,double stabilizer_rad,double flaps)
         }else{
             wing.elevator.angle=incidence;
             if(devices_.flapped())wing.flap.angle=saturate(flaps)*spec_.plan.flap_angle*radians;
-            if(devices_.drooped())wing.slat.angle=-nose_throw*std::sqrt(saturate(flaps));
+            if(devices_.drooped())wing.slat.angle=-devices_.nose_stop()*std::sqrt(saturate(flaps));
         }
     }
 }
@@ -496,6 +495,10 @@ double Structure::aileron_rate(int side)const{
     for(int i=0;i<ailerons_.count();++i)total+=ailerons_.segment(i).volume;
     for(int i=0;i<ailerons_.count();++i)rate+=ailerons_.segment(i).volume/total*std::abs(aileron(side,i).rate);
     return rate;
+}
+
+double Structure::leading_angle(int side,double span)const{
+    return devices_.nose_at(span)?lifting_[side].slat.angle:0.;
 }
 
 double Structure::trailing_angle(int side,double span)const{
@@ -776,7 +779,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             wing.aileron_torque[p.outboard]+=hinge.torque;
             roll_watts+=hinge.power;
         }
-        drive(wing.slat,-leading,nose_throw,.184,root*leading_support,.043,.113,supply,-.069*alpha);
+        // The full stroke takes the same time on every type, a fit.
+        drive(wing.slat,-leading,devices_.nose_stop(),.75*devices_.nose_stop(),root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=raised.tail_roll>0.?raised.tail_roll/elevator_stop:
             flagon?.158:spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
@@ -869,7 +873,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // A thin jet reattaches the flap before it adds circulation. The
         // momentum that does so is a fit to trailing edge blowing at 45 deg.
         constexpr double reattaching=.015;
-        const double nose_angle=-wing.slat.angle/nose_throw*devices_.nose_stop();
+        const double nose_angle=-wing.slat.angle;
         const double nose_held=scheduled*devices_.nose_stop();
         std::array<HighLiftWing::Setting,section_count> settings;
         for(int k=0;k<section_count;++k){
@@ -1213,7 +1217,7 @@ void Structure::prune_span(int side,bool reload){
         for(int j=0;j<depth_cells;++j){
             const int cell=row*depth_cells+j;
             const double u=(j+.5)/depth_cells;
-            if(u<.115 && rib.span>=plan.slat_start_m)device[cell]=1;
+            if(u<.115 && devices_.nose_at(rib.span))device[cell]=1;
             if(u>=plan.hinge){
                 // Flaps on either side of the structural seam are separate
                 // panels. One does not hold the other in place.
@@ -1688,7 +1692,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
         for(int j=0;j<depth_cells;++j){
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
-            const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
+            const double deflection=u<.115?leading_angle(side,x):u<plan.hinge?0.:
                                     trailing_angle(side,x);
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection,part<WingL?u:0.);
             // Pressure acts on the face, not only its centre. In

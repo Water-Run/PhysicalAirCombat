@@ -202,7 +202,8 @@ export function powerGroup(parts:T.Group[],p:AnteiFinish){
     }
     propellers(groupNode,p,i);induction(groupNode,p);exhaust(groupNode,p);machine(groupNode,p);
     const fair=group(groupNode,"wing saddle");
-    loft(fair,p.bare,smoothLoft([[3.013,.332,.674,.971],[3.946,.818,.428,1.261],
+    // The front lip starts inside the nacelle's skin.
+    loft(fair,p.bare,smoothLoft([[3.013,.332,.644,.941],[3.946,.818,.428,1.261],
       [4.77,.779,.279,1.375],[5.352,.741,.393,1.212],[6.861,.583,.59,1.181],
       [7.453,.193,.768,1.047]],4),36);
   }

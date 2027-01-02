@@ -725,7 +725,7 @@ export class Boeing {
           // The flap starts at the root fairing. The slats start outboard of
           // the pylon: between body and engine the -800 has Krueger flaps in
           // the lower skin, and the leading edge itself does not move.
-          const first=label==="flap"?3.11:label==="aileron"?start:5.25;
+          const first=label==="flap"?spec.plan.flap_start_m:label==="aileron"?start:spec.plan.slat_start_m;
           const from=Math.min(Math.max(start,first),stop);
           if(from>start){
             const stub=foil(carrier,mat,ribsBetween(slice,slice[0][0],from),side,{...tongue("B737-800",label,fh),uvScale:17.9,chordUV:true});

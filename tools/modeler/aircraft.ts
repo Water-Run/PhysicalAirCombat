@@ -610,7 +610,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const end=plan.hinge,slatLine=mig?.084:.115;
   // Flaps start at the body side, leading edges outboard of the root extension.
   // The foot of the MiG-29 fin stands 30 mm outboard of the wing root.
-  const flapStart=mig?1.724:shark?.835:.815,slatStart=mig?2.60:shark?1.67:1.71;
+  const flapStart=plan.flap_start_m??(shark?.835:shape[0][0]),slatStart=plan.slat_start_m!;
   if(mig)fulcrumShoulder(root,p,side);
   else {
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
@@ -666,8 +666,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     for(const [label,line,from] of [[character,end,flapStart],["leading edge",slatLine,slatStart]] as const){
       // Inboard of the body side or the root extension nothing can turn.
       // That part of the edge belongs to the wing.
-      // Outboard of the last bearing the leading edge is fixed as well.
-      const own=g===root&&from>begin[0],to=label==="leading edge"?Math.min(last[0],slatEnd(p.id)):last[0];
+      // Outboard of the last bearing both edges are fixed as well.
+      const own=g===root&&from>begin[0],to=Math.min(last[0],label==="leading edge"?slatEnd(p.id):label==="aileron"?plan.aileron_end_m??Infinity:Infinity);
       const strip=own||to<last[0]?ribsBetween(ribs,own?from:begin[0],to):ribs,first=strip[0];
       for(const [a,b] of [[begin[0],first[0]],[to,last[0]]])
         if(b>a)foil(g,mat,ribsBetween(ribs,a,b),side,{...tongue(p.id,label,line),uvScale:span});
@@ -683,7 +683,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   }
   // The jacks under the wing end ahead of the cove, clear of the panel. The
   // last ribs only trace the rounded tip and carry none.
-  for(const rib of mig?shape.slice(1,5):[]) {
+  for(const rib of mig?shape.slice(1,6).filter((_,i)=>i!==split-1):[]) {
     // Half of the fairing stands out of the lower skin.
     const z=lerp(rib[1],rib[2],boxEnd(rib,end))-.211;
     const holder=rib[0]<shape[split][0]?root:wing;

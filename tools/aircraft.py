@@ -465,7 +465,10 @@ def high_lift(profiles):
         flap, nose = row["flap"], row["nose"]
         if flap:
             assert 0 <= flap["slots"] <= 3 and 0. < flap["deg"] <= 60. and 0. <= flap["aft"] <= .3
-            inner = max(ribs[0][0], wing.get("flap_start_m", 0.))
+            # Where the drawing starts a panel further out than the aircraft does, to
+            # clear a gear bay, "from" keeps the lift on the full span.
+            inner = flap["from"]*half if "from" in flap else max(ribs[0][0], wing.get("flap_start_m", 0.))
+            assert ribs[0][0] <= inner, name
             # The model and the forces share this station where the wing has it.
             assert not ("to" in flap and "flap_end_m" in wing), name
             outer = flap["to"]*half if "to" in flap else wing.get("flap_end_m", ribs[wing["division"]][0])
@@ -484,7 +487,8 @@ def high_lift(profiles):
             first = "{}"
         if nose:
             assert nose["kind"] in ("slat", "krueger", "droop") and 0. < nose["chord"] < .3 and 0. < nose["deg"] < 90.
-            start = wing.get("slat_start_m", 0.) or ribs[0][0]
+            # Devices that the drawing does not turn, such as Krueger flaps, lift all the same.
+            start = nose["from"]*half if "from" in nose else wing.get("slat_start_m", 0.) or ribs[0][0]
             end = nose["to"]*half if "to" in nose else ribs[-1][0]
             assert ribs[0][0] <= start < end, name+" has no room for its leading edge device"
             second = ("{HighLiftData::Nose::"+nose["kind"]+", "+val(math.radians(nose["deg"]))+", "+val(nose["chord"])+
@@ -852,10 +856,13 @@ def generate():
             split=wing["ribs"][wing["division"]][0]
             if key=="aileron_end_m":
                 assert x==0. or split<x<=wing["ribs"][-1][0]
-            elif key in ("aileron_start_m","flap_end_m"):
-                # The flaps run past the structural seam, up to the ailerons.
+            elif key=="aileron_start_m":
                 assert x==0. or split<x<wing["ribs"][-1][0]
-                if x:assert wing["flap_end_m"]<=wing["aileron_start_m"]<wing["aileron_end_m"]
+            elif key=="flap_end_m":
+                # The flaps run past the structural seam, up to the ailerons, or
+                # stop short of it.
+                assert x==0. or wing["ribs"][0][0]<x<wing["ribs"][-1][0]
+                assert x<=(wing.get("aileron_start_m") or split)<(wing.get("aileron_end_m") or wing["ribs"][-1][0])
             elif key=="slat_start_m":
                 # A fixed leading edge has no exposed span beyond this point.
                 assert x==0. or wing["ribs"][0][0]<=x<=wing["ribs"][-1][0]

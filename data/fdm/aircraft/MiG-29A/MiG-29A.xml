@@ -185,9 +185,9 @@
     </engine>
     <tank type="FUEL" number="0">
       <location unit="IN">
-        <x>24.98948819</x>
-        <y>-119.0838583</y>
-        <z>3.719606299</z>
+        <x>24.98933071</x>
+        <y>-119.0835827</y>
+        <z>3.719645669</z>
       </location>
       <capacity unit="LBS">597.4772241</capacity>
       <contents unit="LBS">448.1079181</contents>
@@ -195,9 +195,9 @@
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
-        <x>24.98948819</x>
-        <y>119.0838583</y>
-        <z>3.719606299</z>
+        <x>24.98933071</x>
+        <y>119.0835827</y>
+        <z>3.719645669</z>
       </location>
       <capacity unit="LBS">597.4772241</capacity>
       <contents unit="LBS">448.1079181</contents>

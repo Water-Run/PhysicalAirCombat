@@ -29,7 +29,8 @@ against the structure and against the panels beside them.
 --check fails when a surface of a listed type overlaps its structure by more
 than 2 mm or leaves a straight sight line wider than 3 mm. The list holds the
 known exceptions with their figures and the part that causes them. A type that
-is not listed is measured and reported only.
+is not listed is measured and reported only. It also fails when a panel of the
+wing is drawn over another span than the one the forces act on.
 
 The wing bends the surface and its bearings together, so the cut is made on
 the unbent wing. Angles come from the table, not from the bake.
@@ -51,6 +52,8 @@ NAMES={"flap":"flap","aileron":"aileron","leading edge":"slat","rudder":"rudder"
        "airbrake":"airbrake","dorsal brake":"airbrake","roll spoiler":"spoiler","spoiler":"spoiler"}
 STATIONS=(.1,.3,.5,.7,.9)
 REACH=.6
+# A panel may stop this short of its station, for the gaps at its ends, metres.
+ENDS=.035
 # Fixed parts this near the hinge, in metres, are tested. The wing root of an
 # airliner is 0.9 m deep.
 AROUND=.9
@@ -463,8 +466,36 @@ def worst(rows,swept=()):
 FREE={"bite":2.,"open":3.}
 
 
-def check(rows,swept):
+def ends(key,profile):
+    """Where the drawn panels of a wing begin and end, and where the forces,
+    the contact hull and the wreck take them from. Metres from the centreline."""
+    plan,half=profile["plan"],profile["span_m"]*.5
+    root,seam,tip=plan["ribs"][0][0],plan["ribs"][plan["division"]][0],plan["ribs"][-1][0]
+    nose=json.loads((ROOT/"data/high-lift.json").read_text("utf8"))["types"].get(key,{}).get("nose")
+    rolls=json.loads((ROOT/"data/ailerons.json").read_text("utf8"))["types"].get(key,{}).get("segments",[])
+    spans=[s["span"] for s in rolls if "span" in s]
+    wanted={"flap":(plan.get("flap_start_m") or root,plan.get("flap_end_m") or seam),
+            "aileron":(min(s[0] for s in spans),max(s[1] for s in spans)) if spans else
+                      (plan.get("aileron_start_m") or seam,plan.get("aileron_end_m") or tip)}
+    if nose:wanted["leading edge"]=(plan.get("slat_start_m") or root,nose["to"]*half if "to" in nose else tip)
+    nodes,movers,solid,_,_=load(key)
+    drawn={}
+    for i in movers:
+        name=nodes[i]["name"]
+        if name not in wanted or i not in solid or "hinge" not in nodes[i]["props"]:continue
+        x=solid[i][...,0]
+        if x.mean()<0:continue
+        a,b=drawn.get(name,(np.inf,-np.inf));drawn[name]=(min(a,float(x.min())),max(b,float(x.max())))
+    return [dict(type=key,surface=name,drawn=drawn[name],core=wanted[name]) for name in drawn]
+
+
+def check(rows,swept,spans=()):
     known=json.loads(LIMITS.read_text("utf8"));bad=0
+    for r in spans:
+        allowed=known.get(r["type"],{}).get(r["surface"],{}).get("ends",[0.,0.])
+        for which,a,b,free in zip(("inner","outer"),r["drawn"],r["core"],allowed):
+            if abs(a-b)>max(ENDS,free+.005):
+                bad+=1;print(f"FAIL {r['type']} {r['surface']}: {which} end drawn at {a:.3f} m, forces end at {b:.3f} m")
     for (key,name),got in worst(rows,swept).items():
         allowed=known.get(key,{}).get(name,{})
         for what,free in FREE.items():
@@ -485,6 +516,7 @@ def record(rows,swept):
         entry={w:round(got[w] if key in fresh else min(got[w],old[w]),1) for w in FREE
                if got[w]>FREE[w] and (key in fresh or w in old)}
         if "bite" in entry:entry["by"]=got["by"]
+        if "ends" in old:entry["ends"]=old["ends"]
         if entry:surfaces[name]=entry
     LIMITS.write_text(json.dumps(dict(sorted(known.items())),ensure_ascii=False,indent=1)+"\n","utf8")
 
@@ -510,4 +542,4 @@ if __name__=="__main__":
             sheet=csv.DictWriter(out,rows[0].keys());sheet.writeheader();sheet.writerows(rows)
     if args.record:record(rows,swept)
     if args.check:
-        bad=check(rows,swept);print(bad,"faults");sys.exit(bad>0)
+        bad=check(rows,swept,[r for k in keys for r in ends(k,fleet[k])]);print(bad,"faults");sys.exit(bad>0)

@@ -199,7 +199,7 @@
     "flap_lift": {
       "clean": 1.31,
       "peak": 1.411,
-      "gain": 0.083
+      "gain": 0.104
     },
     "service": {
       "hours": 4000,
@@ -207,6 +207,7 @@
       "reference": "F-5E design objective used as a family proxy, prototype life unverified"
     },
     "plan": {
+      "slat_start_m": 1.67,
       "division": 2,
       "hinge": 0.709,
       "ribs": [
@@ -488,8 +489,8 @@
     "box_height_m": 1.57,
     "flap_lift": {
       "clean": 1.103,
-      "peak": 1.176,
-      "gain": 0.096
+      "peak": 1.169,
+      "gain": 0.101
     },
     "service": {
       "hours": 4000,
@@ -497,6 +498,8 @@
       "reference": "Northrop fatigue program AD-A032-403"
     },
     "plan": {
+      "slat_start_m": 1.71,
+      "flap_start_m": 0.815,
       "division": 2,
       "hinge": 0.709,
       "ribs": [
@@ -786,8 +789,8 @@
     "box_height_m": 2.07,
     "flap_lift": {
       "clean": 1.42,
-      "peak": 1.798,
-      "gain": 0.468
+      "peak": 1.72,
+      "gain": 0.362
     },
     "service": {
       "hours": 2500,
@@ -795,6 +798,9 @@
       "reference": "Baseline MiG-29 assigned life, Take-Off Aero India 2011 p24"
     },
     "plan": {
+      "slat_start_m": 2.6,
+      "flap_start_m": 1.724,
+      "aileron_end_m": 4.92,
       "division": 3,
       "hinge": 0.734,
       "ribs": [
@@ -818,6 +824,13 @@
           2.712,
           0.065,
           0.18
+        ],
+        [
+          3.69,
+          0.011,
+          2.73,
+          0.059,
+          0.175
         ],
         [
           4.31,
@@ -1455,7 +1468,7 @@
     "flap_lift": {
       "clean": 1.51,
       "peak": 2.989,
-      "gain": 0.946
+      "gain": 0.945
     },
     "service": {
       "hours": 66000,
@@ -1466,6 +1479,8 @@
       "flap_end_m": 12.43,
       "aileron_start_m": 12.43,
       "aileron_end_m": 16.2,
+      "slat_start_m": 5.25,
+      "flap_start_m": 3.11,
       "division": 3,
       "hinge": 0.746,
       "full_wing_fuel_sag_m": 0.1,
@@ -2463,8 +2478,8 @@
     "box_height_m": 4.72,
     "flap_lift": {
       "clean": 1.51,
-      "peak": 2.842,
-      "gain": 0.876
+      "peak": 2.76,
+      "gain": 0.822
     },
     "service": {
       "hours": 80000,
@@ -2472,6 +2487,9 @@
       "reference": "FAA 2010-28363, standard non-enhanced A340-300 excluding WV027 and WV050. Hour-side publication limit used as a proxy"
     },
     "plan": {
+      "slat_start_m": 3.72,
+      "flap_start_m": 6.2,
+      "flap_end_m": 19.58,
       "division": 5,
       "hinge": 0.78,
       "ribs": [
@@ -2511,11 +2529,11 @@
           0.576
         ],
         [
-          20.5,
-          5.407,
-          9.4,
-          1.134,
-          0.417
+          20.17,
+          5.2069,
+          9.2921,
+          1.0996,
+          0.4287
         ],
         [
           24.5,
@@ -4333,8 +4351,8 @@
     ],
     "flap_lift": {
       "clean": 1.51,
-      "peak": 1.707,
-      "gain": 0.276
+      "peak": 1.593,
+      "gain": 0.163
     },
     "service": {
       "hours": 8000,
@@ -4342,6 +4360,7 @@
       "reference": "USAF Air Combat Command, Nellis F-15 flight-hours report, 2017. F-15C extended limit after structural testing"
     },
     "plan": {
+      "flap_start_m": 1.994,
       "division": 3,
       "hinge": 0.768,
       "aileron_end_m": 5.821,
@@ -5586,8 +5605,8 @@
     "box_height_m": 1.596,
     "flap_lift": {
       "clean": 1.29,
-      "peak": 1.434,
-      "gain": 0.237
+      "peak": 1.382,
+      "gain": 0.192
     },
     "service": {
       "hours": 4000,
@@ -5595,6 +5614,8 @@
       "reference": "F-5E design objective used as a family proxy"
     },
     "plan": {
+      "slat_start_m": 1.135,
+      "flap_start_m": 0.708,
       "division": 4,
       "hinge": 0.739,
       "ribs": [
@@ -13802,8 +13823,8 @@
     "box_height_m": 1.59,
     "flap_lift": {
       "clean": 1.292,
-      "peak": 1.404,
-      "gain": 0.139
+      "peak": 1.392,
+      "gain": 0.128
     },
     "service": {
       "hours": 3000,
@@ -13811,6 +13832,8 @@
       "reference": "J-7 family fatigue programme, Aviation News profile of Lu Yingyu, 2005. Family proxy, no G-specific limit"
     },
     "plan": {
+      "slat_start_m": 0.685,
+      "flap_start_m": 0.685,
       "division": 3,
       "hinge": 0.759,
       "ribs": [
@@ -14759,8 +14782,8 @@
     "box_height_m": 1.94,
     "flap_lift": {
       "clean": 1.526,
-      "peak": 1.694,
-      "gain": 0.161
+      "peak": 1.669,
+      "gain": 0.145
     },
     "service": {
       "hours": 4000,
@@ -14768,6 +14791,8 @@
       "reference": "Conservative lower figure from the J-10 family design-life discussion, Sina Military, 2020"
     },
     "plan": {
+      "slat_start_m": 1.005,
+      "flap_start_m": 0.89,
       "division": 4,
       "hinge": 0.806,
       "ribs": [

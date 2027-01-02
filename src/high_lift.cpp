@@ -164,6 +164,7 @@ HighLiftWing::HighLiftWing(const Airframe& spec):spec_(spec),data_(&high_lift(sp
     }
     plane_=std::clamp(slope/(2.*pi),.2,.97);
     balance_=mean_quarter(plan);
+    turning_=std::max(nose.inner,plan.slat_start_m);
     nose_stop_=nose.kind==HighLiftData::Nose::krueger?nose_droop(nose,1.,.1):nose.angle;
     double total=0.;
     for(int k=0;k<lift_strips;++k){

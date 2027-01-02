@@ -98,8 +98,8 @@ struct Planform {
     double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
     double slat_start_m=0.; // fixed inboard leading edge
     double aileron_end_m=0.; // optional fixed tip
-    // Where the structural seam of the wing lies under the flaps. Zero
-    // for flaps that end at the seam, with the ailerons outboard of it.
+    // Where the flaps run past the structural seam of the wing or stop short
+    // of it. Zero for flaps that end at the seam, with the ailerons outboard.
     double aileron_start_m=0.,flap_end_m=0.;
     double seam()const{return ribs[division].span;}
     double aileron_from()const{return aileron_start_m>0.?aileron_start_m:seam();}

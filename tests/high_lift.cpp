@@ -194,6 +194,19 @@ void published(){
     const double model=stall_mps(a,wing,64500.,1.)/knot,real=134./1.23;
     std::printf("  A320-214 at 64.5 t: stall %.0f kt, from the approach speed %.0f kt\n",model,real);
     require(std::abs(model/real-1.)<.07,"A320 stalling speed");
+    // T.O. 1F-15A-1 figure A8-1, flight test, 21 units of incidence with the
+    // flaps up and down: 143 and 130.5 kt at 30,000 lb, 188 and 174.5 kt at
+    // 50,000 lb. Equal incidence leaves the lift of the flaps.
+    const auto& eagle=airframe("F-15C");
+    const HighLiftWing plain(eagle);
+    for(const auto& [pounds,up,down]:{std::array{30000.,143.,130.5},std::array{50000.,188.,174.5}}){
+        const auto lift=[&](double kt){return 2.*pounds*.45359237*gravity/(1.225*eagle.area_m2*std::pow(kt*knot,2));};
+        double alpha=0.;
+        while(alpha<25. && plain.total(alpha,0.)<lift(up))alpha+=.05;
+        const double gain=plain.total(alpha,1.)-plain.total(alpha,0.),flown=lift(down)-lift(up);
+        std::printf("  F-15C at %.0f lb: flaps add %.3f at %.1f deg, flown %.3f\n",pounds,gain,alpha,flown);
+        require(gain>0. && std::abs(gain-flown)<.06,"F-15C flap lift");
+    }
 }
 // Incidence for a load factor at 1.8 times the stalling speed with full flaps.
 double pull(const HighLiftWing& wing,double load){
