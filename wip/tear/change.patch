@@ -1,0 +1,1069 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 99a4141c..a797bf13 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -45,7 +45,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
+ if(AIRCOMBAT_SIM)
+   add_subdirectory(third_party)
+   add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/fuel_balance.cpp src/body_feed.cpp src/wing_feed.cpp src/engine_connections.cpp src/rubbing.cpp src/terrain.cpp src/flex.cpp
+-    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/hull_loads.cpp src/hull_shell.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/high_lift.cpp src/spoilers.cpp src/ailerons.cpp src/lateral_law.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wind_cone.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp src/frangible.cpp
++    src/structure.cpp src/brace_batch.cpp src/frame_jobs.cpp src/material.cpp src/hull_loads.cpp src/hull_shell.cpp src/installations.cpp src/escape.cpp src/sections.cpp src/tears.cpp src/high_lift.cpp src/spoilers.cpp src/ailerons.cpp src/lateral_law.cpp src/motion.cpp src/hydrodynamics.cpp src/contact.cpp src/scenery.cpp src/breakup.cpp src/debris.cpp src/sweep.cpp src/instruments.cpp src/acoustics.cpp src/atmosphere.cpp src/wind_cone.cpp src/wing_wake.cpp src/climate.cpp src/water.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/airborne_fuel.cpp src/stores.cpp src/frangible.cpp
+     src/store_flight.cpp src/receiver.cpp src/store_body.cpp src/store_crossing.cpp src/weapon_effects.cpp src/external_fuel.cpp src/propeller.cpp src/rotor.cpp src/engine_services.cpp src/participants.cpp src/bench.cpp)
+   if(MSVC)
+     target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
+@@ -238,6 +238,7 @@ if(AIRCOMBAT_SIM)
+     add_test(NAME breakup COMMAND impact_checks ${CMAKE_CURRENT_SOURCE_DIR})
+     add_test(NAME encounters COMMAND impact_checks ${CMAKE_CURRENT_SOURCE_DIR} encounters)
+     add_test(NAME cabin COMMAND impact_checks ${CMAKE_CURRENT_SOURCE_DIR} cabin)
++    add_test(NAME crash_energy COMMAND impact_checks ${CMAKE_CURRENT_SOURCE_DIR} slam)
+     add_executable(ground_sweep tests/ground_sweep.cpp)
+     target_link_libraries(ground_sweep PRIVATE aircombat_sim)
+     add_test(NAME ground_sweep COMMAND ground_sweep ${CMAKE_CURRENT_SOURCE_DIR})
+@@ -255,6 +256,9 @@ if(AIRCOMBAT_SIM)
+     add_executable(engine_samples EXCLUDE_FROM_ALL tools/engine_samples.cpp)
+     target_include_directories(engine_samples PRIVATE tests third_party/json)
+     target_link_libraries(engine_samples PRIVATE aircombat_sim aircombat_host)
++    add_executable(torn_sections tests/torn_sections.cpp)
++    target_link_libraries(torn_sections PRIVATE aircombat_sim)
++    add_test(NAME torn_sections COMMAND torn_sections ${CMAKE_CURRENT_SOURCE_DIR})
+     add_executable(tail_authority tests/tail_authority.cpp)
+     target_link_libraries(tail_authority PRIVATE aircombat_sim)
+     add_test(NAME tail_authority COMMAND tail_authority ${CMAKE_CURRENT_SOURCE_DIR})
+diff --git a/docs/physical-world.md b/docs/physical-world.md
+index 57e50862..64f3e775 100644
+--- a/docs/physical-world.md
++++ b/docs/physical-world.md
+@@ -164,6 +164,44 @@ AI 的减速板手柄原来一步到位，拉平时才收回。板会带走升
+ - A380 进近时从一侧 30° 坡度滚到另一侧要 7.9 秒，改前 6.0 秒，当时副翼画到翼尖。副翼偏角没有查到，用的是全机队共用的 22.4°，机翼扭转刚度也偏低，没有为凑滚转率去改。清洁外形 355 节时只有 4.6°/s，这个速度已接近模型里副翼反效的速度，要等扭转刚度改完再测。
+ - 图‑22K 后期机型的襟副翼和 B‑47E 的襟副翼没有查到资料。图‑95MS 和安‑22 的副翼分段但同时偏转，按一段计算。
+ 
++### 断口与缺失翼面的阻力
++
++垂尾、平尾、外翼或翼根断开后，[断口计算](../src/tears.cpp)分三部分求力，每部分都有自己的作用点，力矩由作用点叉乘力得到：
++
++| 部分 | 系数与参考面积 | 依据 |
++| --- | --- | --- |
++| 顺着来流的开口 | 0.02，按开口的平面面积 | [NACA TN 3488](https://authors.library.caltech.edu/records/d4pqs-j5d92/files/ROSnacatn3488.pdf) 第 8 页，光滑矩形空腔，撕裂的断口只会更大 |
++| 断口上残留的梁、肋和蒙皮 | 1.1，按迎风投影面积 | [NACA TN 84](https://archive.org/details/NASA_NTRS_Archive_19930080855) 第 4 页，锐边圆盘垂直于来流 |
++| 迎着来流的开口和压溃的机头 | 0.76 到 0.93，随马赫数 0.3 到 0.9 变化，按机身截面 | [NACA RM L57F25](https://archive.org/details/NASA_NTRS_Archive_19930089886) 图 7，平头与尖拱头的轴向力之差 |
++
++失去的翼面同时减去自己的摩擦阻力，按湍流平板公式和当地雷诺数计算，没有计入厚度带来的压差阻力，所以偏小。
++
++以下是估计，不是测量：
++
++- 残留物伸出半个蒙皮支承间距。没有支承数据的机型取间距 0.15 m。
++- 没有实测截面的机型，平尾和垂尾的相对厚度取 10%。
++- 机头的压溃比例等于结构剩余能力的减少量。
++
++[断口检查](../tests/torn_sections.cpp)对全部机型断开一侧垂尾、平尾和外翼。断垂尾核对全部力和力矩，断平尾核对阻力和偏航，断外翼核对作用点与面积上限。
++
++#### 坠地时的能量核对
++
++[坠地能量账](../tests/energy_ledger.hpp)把机身、断下的部件和碎块的动能、转动能和位能加在一起。无风时，空气、地面和材料破坏只会耗能，能加进来的只有发动机推力，按每步实际推力乘位移累计。飞机本来存着、撞击时放出来的两样也记账：触地桨叶所在转轴减速放出的动能，和接头断开那一步结构网格的相对动能。破箱流走的燃油按油箱内实际油心的速度和高度带走能量。
++
++737‑800 以坡度 36°–56°、俯仰 −9° 至 −17°、120/131/142 m/s 坠向海拔 6 m 的平地，共 243 个姿态，按 120、240、540、720 Hz 各跑一遍，单步和累计都没有超过上面几项。[坠地检查](../tests/impact_checks.cpp)固定其中九个姿态，并确认把一块残骸的速度加大 5% 会被账目查出。
++
++这本账查出三处增能，都按共性修了：
++
++- **同时断下的几块各算各的反冲。** SR‑71 的翼根、外翼和发动机在同一步离开，每块都按机身静止来分能量，实际前一块已经把机身推转了，结构网格给的 15.4 kJ 变成 33.5 kJ。现在几块一起算反冲，共用一份能量。
++- **压在地面以下的残段碎开时，碎块被直接放到地面上。** A380 的一块机头每千克多出约 19 J，相当于抬高约 2 m。现在抬升由碎块自己的动能支付，动能不够就留在坑里。
++- **整块压碎的散开动能没有材料上限。** 仍取压溃功的 10.4%，入水时 2.3%，这两个比例是拟合值，但不再超过材料在屈服点能存的弹性能。
++
++碎块其余的速度取母体在该处的速度，不另加弹射。落地回弹只按法向速度的 0.12–0.28 倍返还。仍用螺栓连着的几块会经接头互相传能，合在一起算。全机队 65 型各取三个坠地姿态，碎块得到的能量都不超过母体失去的。
++
++整机账在全机队 195 例里有 3 例超出，都在高翼机空中断翼的那一步：安‑22 192 kJ，C‑130H 23 kJ，水轰‑5 15 kJ。飞行模型的空机重心高度和各部件合计的重心高度不同，部件按实际位置离开时，合计重心分别跳高约 0.5、0.19、0.22 m。滚转惯量也有同样的差别，SR‑71 飞行模型取 4.0 万 kg·m²，部件合计是 8.5 万。要等重心和惯量都改由部件求出后才能消除。
++
++已知缺口：蒙皮破孔的附加阻力系数 0.26 仍是拟合值，没有力矩。尾段整体断开后的底部吸力没有计算。图‑154 断翼后的滚转比[事故记录](../tests/accident_checks.cpp)慢，去掉原来过大的断口阻力后差得更多，原因还没有查清。
++
+ ## 资料和开源方案
+ 
+ - 当前飞行动力、油箱、支柱接地与发动机使用[固定版本](../third_party/README.md)中的现有实现。优先接入 [FGTank](https://jsbsim-team.github.io/jsbsim/classJSBSim_1_1FGTank.html) 的选择与优先级，保持实际燃油质量有唯一来源。新增参数需要标明测量、公开资料或拟合。
+diff --git a/include/aircombat/breakup.hpp b/include/aircombat/breakup.hpp
+index 9ec35b4d..613cbd58 100644
+--- a/include/aircombat/breakup.hpp
++++ b/include/aircombat/breakup.hpp
+@@ -45,5 +45,6 @@ struct FragmentSet {
+ 
+ FragmentSet disintegrate(const Structure&, const FlightState&,double gear,Vec site,
+                          Vec normal,double work,bool wet,unsigned seed);
+-FragmentSet splinter(const Motion&,Vec half,int part,double work,bool wet,unsigned seed,double fuel=0.);
++FragmentSet splinter(const Motion&,Vec half,int part,double work,bool wet,unsigned seed,double fuel=0.,
++                     double elastic=1.e30); // J that the metal can store
+ } // namespace aircombat
+diff --git a/include/aircombat/structure.hpp b/include/aircombat/structure.hpp
+index f61a2d89..1a70d2bb 100644
+--- a/include/aircombat/structure.hpp
++++ b/include/aircombat/structure.hpp
+@@ -50,6 +50,7 @@ struct SectionMaterial {
+     double toughness=0.;
+     double work_strain()const{return yield*.5/young+ductility;}
+     double specific_work()const{return work_strain()*yield/density;}
++    double elastic_work()const{return .5*yield*yield/(young*density);}
+     // Simply supported rectangular sheet, uniaxial compression. The sheet is
+     // the skin alone; the framed share of the gauge stands on it as
+     // stringers, which keep carrying load after the skin has buckled.
+@@ -508,6 +509,12 @@ public:
+     void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
+                       Actuators&,const AirGradient&,double sweep);
+     const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
++    // Loads left by surfaces that broke away, over dynamic pressure. The part
++    // is the one that carries the open section, or -1 for the absent surface.
++    struct TornLoad {int part=-1;Vec point{},force{};};
++    const std::vector<TornLoad>& torn_loads()const{return torn_;}
++    // Share of a wing, stabilizer or fin still joined to its root.
++    double standing(int id)const;
+     double fin_support(int index)const{
+         const auto support=parts_[index].parent;
+         const double plate=support==StabL || support==StabR?surface_share(support):1.;
+@@ -521,6 +528,9 @@ public:
+     std::vector<Separation> take_detached();
+     unsigned broken_links() const;
+     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
++    // Kinetic energy of the metal against the rigid motion of the aircraft. A
++    // joint that parts gives its share of this to the pieces.
++    double shaking_j() const;
+     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
+     bool lost() const;
+     // Intervals of the lattice per second of flight.
+@@ -740,6 +750,9 @@ private:
+     void count_cycle(Link& link,const Link::Stress& now);
+     std::vector<SkinLoss> skin_loss_;
+     AirGradient wind_gradient_{};
++    std::vector<TornLoad> torn_;
++    void charge(const FlightState&,AeroCondition&,int part,Vec point,Vec force_m2);
++    void weigh_tears(const FlightState&,AeroCondition&,Vec air,Vec angular,const AirGradient&);
+     std::array<double,part_count> gust_normal_{};
+     bool aero_sampled_=false;
+     double last_sweep_=0.;
+diff --git a/src/breakup.cpp b/src/breakup.cpp
+index 8f9aac4f..dc8a4fa5 100644
+--- a/src/breakup.cpp
++++ b/src/breakup.cpp
+@@ -68,7 +68,7 @@ struct Fracture {
+     FragmentSet out;
+     Random random;
+     Vec site,normal;
+-    double pitch=0.,severity=0.,scale=0.;
++    double pitch=0.,severity=0.,scale=0.,elastic=1.e30;
+     std::array<double,part_count> weights{};
+     std::vector<Voxel> voxels;
+     std::vector<Component> components;
+@@ -161,7 +161,9 @@ struct Fracture {
+         const auto spin=tensor.solve(motion.basis.world({motion.inertia.x*motion.omega.x,
+                      motion.inertia.y*motion.omega.y,motion.inertia.z*motion.omega.z}));
+         const double raw=out.energy();
+-        const double available=out.work*(out.wet?.023:.104);
++        // What flies apart is strain the metal still held, never more than it
++        // can hold at its yield point. The rest of the work is heat.
++        const double available=std::min(elastic,out.work*(out.wet?.023:.104));
+         const double multiplier=std::sqrt(available/std::max(1.e-9,raw));
+         for(auto& s:pieces){
+             s.velocity=motion.velocity+spin.cross(s.center)+s.velocity*multiplier;
+@@ -210,8 +212,9 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double
+     return fracture.release(motion,mass);
+ }
+ 
+-FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,unsigned seed,double fuel) {
++FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,unsigned seed,double fuel,double elastic) {
+     Fracture fracture;
++    fracture.elastic=elastic;
+     fracture.random.value=seed;
+     fracture.scale=std::max(.28,half.length());
+     fracture.severity=std::sqrt(work/(body.mass*1650.));
+@@ -307,6 +310,7 @@ void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
+             s.axes.back=s.axes.right.cross(s.axes.up);
+         }
+         double remaining=fixed_dt;
++        const double start=s.center.y;
+         // Sweep the small fragment across the *whole* interval. Advance
+         // to the first crossing, then use the residual time for sliding.
+         if(world && origin.alt+s.center.y<1400.){
+@@ -335,7 +339,10 @@ void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
+                 s.velocity*=1./(1.+fixed_dt*(9.+.34*s.velocity.length()));
+                 if(s.center.y<floor-3.)s.sleeping=true;
+             }else{
+-                s.center.y=floor+radius;
++                // The ground stops it where it was. A splinter of a section
++                // that had dug itself in begins below the surface.
++                const double seat=floor+radius,lift=std::max(0.,seat-std::max(s.center.y,start));
++                s.center.y=seat-lift;
+                 const auto kinetic=[&]{return .5*(s.mass*s.velocity.squared()+s.inertia()*s.omega.squared());};
+                 const double before=kinetic();
+                 const double rebound=.121+.16*s.seed;
+@@ -347,6 +354,13 @@ void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
+                 const double grip=std::max(0.,1.-dv*(.428+.19*s.seed)/std::max(.001,slip));
+                 s.velocity.x*=grip;s.velocity.z*=grip;s.velocity.y+=dv;
+                 s.omega*=grip;
++                // Its own motion pays for the way out of that pit. Setting it on
++                // the surface gave 20 J/kg for two metres of soil.
++                if(lift>0.){
++                    const double own=.5*s.velocity.squared(),climb=std::min(lift,own/gravity);
++                    s.center.y+=climb;
++                    s.velocity*=own>0.?std::sqrt(std::max(0.,1.-climb*gravity/own)):0.;
++                }
+                 if(!s.struck && dv>0.){
+                     s.struck=true;
+                     const auto patch=Vec{s.center.x,floor,s.center.z};
+diff --git a/src/sections.cpp b/src/sections.cpp
+index 798f5fe1..4b7fc263 100644
+--- a/src/sections.cpp
++++ b/src/sections.cpp
+@@ -604,9 +604,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+     const Vec air=Vec{std::sin(beta),-std::sin(alpha)*std::cos(beta),
+                      -std::cos(alpha)*std::cos(beta)}*f.tas_mps;
+     const Vec angular{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
++    torn_.clear();
+     auto& aero=a.aero;
+-    const double system_drag=std::max(0.,aero.drag-.081*(2.-wing_integrity()[0]-wing_integrity()[1]));
+-    const double system_yaw=aero.yaw_bias-.022*(wing_integrity()[0]-wing_integrity()[1]);
+     // The centrebody continues to generate lift after an outer panel
+     // departs. Venting the pressure shell reduces only its own contribution.
+     double body=0.,whole=0.;
+@@ -618,8 +617,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+     }
+     aero.lift=(1.-lift_fraction)*body/std::max(.01,whole);
+     aero.roll_bias=aero.lift_delta=aero.roll_delta=aero.side_delta=0.;
+-    aero.drag=system_drag;
+-    aero.yaw_bias=system_yaw;
+     const double carrier=surface_share(Tail);
+     const double support[2]={carrier*surface_share(StabL),carrier*surface_share(StabR)};
+     if(!elevons)aero.tail=.5*(support[0]+support[1]);
+@@ -824,27 +821,12 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+                 return -.201*ratio*std::tanh((.62*angle+.147*wing.rudder.angle/rudder_stop)/.201);
+             };
+             const double delta=.5*live*(force(free_stream-variation)-force(free_stream));
+-            aero.side_delta+=delta;
+-            aero.roll_delta+=delta*(arm.y-f.mass_center.y)/width;
+-            aero.yaw_bias-=delta*(arm.z-f.mass_center.z)/width;
++            charge(f,aero,-1,arm,{delta*area,0.,0.});
+         }
+         if(removed>0.){
+-            const auto local=free_stream;
+-            const double local_beta=std::atan2(local.x,std::max(1.,std::hypot(local.y,local.z)));
+-            const double ratio=std::clamp(local.squared()/(tas*tas),0.,3.);
+-            const double side_force=.201*std::tanh(.62*local_beta/.201);
+-            const double relief=removed*ratio*side_force;
+-            // The torn edge adds form drag at the original span station.
+-            // Subtract the induced component of the absent surface.
+-            const double base_area=4.*vertical.half.x*vertical.half.z;
+-            const double count=spec_.twin_fin?2.:1.;
+-            const double drag=removed*ratio*(.52*count*base_area/area-
+-                side_force*std::sin(local_beta));
+-            aero.side_delta+=relief;
+-            aero.roll_delta+=relief*arm.y/width;
+-            aero.yaw_bias+=(drag*arm.x-relief*arm.z)/width;
+-            aero.pitch_bias-=drag*arm.y/std::max(.05,plan.mean_chord);
+-            aero.drag+=std::max(0.,drag);
++            const double local_beta=std::atan2(free_stream.x,std::max(1.,std::hypot(free_stream.y,free_stream.z)));
++            const double ratio=std::clamp(free_stream.squared()/(tas*tas),0.,3.);
++            charge(f,aero,-1,arm,{removed*ratio*.201*std::tanh(.62*local_beta/.201)*area,0.,0.});
+         }
+         weighted_flap+=.5*flap*inner;
+         wing.normal=wing.drag=wing.fraction=wing.moment=wing.control=0.;
+@@ -879,6 +861,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+                          left*nose*nose_angle,left*nose_held,jet/reattaching};
+         }
+         const auto bent=devices_.camber(settings,spoiling?&spoiled[side]:nullptr,spoiling?&spoiled[1-side]:nullptr);
++        // Rows of the wing grid still joined to the root.
++        const double held=standing(RootL+side);
++        const double rows=.5*span_cells*(held<1.?held:1.+standing(WingL+side));
+         for(int k=0;k<section_count;++k){
+             auto& strip=wing.strip[k];
+             const bool outboard=k>=split;
+@@ -989,7 +974,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+             // The devices load the quarter chord and turn the section about it.
+             aero.twist_torque_nm[side]-=u*u*((.25-.383)*device_cl-couple)*chord*q*area*lift_weight*scale*flow;
+             const double lift=scale*(cl+local_delta);
+-            const double loss_drag=missing*(.142+.074*std::abs(cl))+
++            // Torn skin that is still there. What has gone has no drag, and
++            // weigh_tears() charges the section it left open.
++            const double gone=std::clamp((k+1)*double(span_cells)/section_count-rows,0.,
++                                         double(span_cells)/section_count)*section_count/span_cells;
++            const double loss_drag=std::max(0.,missing-gone)*(.142+.074*std::abs(cl))+
+                 surviving*(.083*(1.-slope)+.38*twist*twist+.014*separation*loss);
+             const auto flap_air=devices_.load(k,settings[k].flap,incidence,settings[k].blown);
+             double flap_drag=flap_air.drag*flow/area*surviving;
+@@ -1010,7 +999,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+             // The strip centre lies at .285 of the chord, the devices load .25.
+             flap_pitch+=(lift_weight*(scale*flow*couple*chord-
+                          device_load*(center.z-.035*chord+centre_shift-devices_.balance()))
+-                         +flap_drag*center.y)/plan.mean_chord;
++                         +drag*center.y)/plan.mean_chord;
+             root_load[side]=k?root_load[side]:device_load;
+             tail_flow+=.5*devices_.tail_wash(k)*device_load;
+             // The incremental force acts on the deflected trailing edge.
+@@ -1098,6 +1087,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+     aero.pitch_bias+=std::clamp(pitch_shift,-.184,.184)+flap_pitch;
+     aero.induced_scale=1./std::max(.26,(1.-.65*area_loss)*(.45+.55*projection*projection));
+     aero.drag+=.014*(1.-projection)*std::max(.2,1.-f.mach*.63);
++    weigh_tears(f,aero,air,angular,gradient);
+     aero_sampled_=true;
+     last_sweep_=sweep;
+ }
+diff --git a/src/structure.cpp b/src/structure.cpp
+index bc828d04..f03749d4 100644
+--- a/src/structure.cpp
++++ b/src/structure.cpp
+@@ -1092,6 +1092,12 @@ void Structure::distribute_air(const FlightState& f,const ElasticState& flex,con
+             part.air_moment+=(cut.center-part.center).cross(force);
+         }
+     }
++    for(const auto& load:torn_)if(load.part>=0 && !parts_[load.part].detached){
++        auto& part=parts_[load.part];
++        const auto force=load.force*f.qbar_pa;
++        part.air_force+=force;
++        part.air_moment+=(load.point-part.center).cross(force);
++    }
+     Vec residual=f.aero_force;
+     residual.y=f.aero_normal_n;
+     Vec moment{f.aero_pitch_nm,-f.aero_yaw_nm,-f.aero_roll_nm};
+@@ -2334,7 +2340,8 @@ void Structure::refresh() {
+     a.roll=.5*(health(WingL)+health(WingR));
+     a.tail=tail;
+     a.fin=fin;
+-    a.drag=.081*(2.-wings[0]-wings[1])+.097*(1.-health(Nose))+.036*(1.-tail);
++    // The strips charge torn skin of the wing, weigh_tears() the open
++    // sections of whatever broke away, each at its own place.
+     // Exposed cavities add form drag even when a rib is still intact.
+     // Effective cavity coefficient is fitted. Wing pressure loss and its
+     // corresponding drag are resolved by the spanwise solver.
+@@ -2345,7 +2352,6 @@ void Structure::refresh() {
+         }
+     }
+     a.roll_bias=.139*(wings[0]-wings[1]);
+-    a.yaw_bias=.022*(wings[0]-wings[1]);
+     // The residual forebody pressure fit still applies while the nose
+     // is connected. Horizontal-panel loss is resolved from its actual
+     // area and moment arm by the sectional pass, not by this fit.
+@@ -2409,6 +2415,11 @@ std::vector<Separation> Structure::take_detached() {
+     out.swap(debris_);
+     return out;
+ }
++double Structure::shaking_j() const {
++    double sum=0.;
++    for(const auto& n:nodes_)if(n.connected && !parts_[n.part].detached)sum+=.5*n.mass*n.velocity.squared();
++    return sum;
++}
+ bool Structure::lost() const {
+     return section_health(Keel)<.102 || parts_[Tail].detached ||
+            (parts_[RootL].detached && parts_[RootR].detached);
+diff --git a/src/tears.cpp b/src/tears.cpp
+new file mode 100644
+index 00000000..e36d1935
+--- /dev/null
++++ b/src/tears.cpp
+@@ -0,0 +1,210 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Air loads on sections that a break has laid open, and the drag that went
++// with the lost surface. docs/physical-world.md lists the sources.
++#include <aircombat/shell.hpp>
++#include <aircombat/structure.hpp>
++#include <algorithm>
++#include <cmath>
++#include <numbers>
++
++namespace aircombat {
++namespace {
++using Section=ShellProfile::Section;
++// NACA TN 3488, page 8: net drag of a cavity swept by the stream, on the
++// plane area of its mouth. Measured on smooth rectangular cavities.
++constexpr double mouth_drag=.02;
++// NACA TN 84, page 4: sharp-edged discs square to the flow.
++constexpr double plate_drag=1.1;
++
++// NACA RM L57F25, figure 7: axial force of a flat-faced body less that of
++// the same body with a slender ogive, on the frontal area.
++double face_drag(double mach){
++    constexpr double read[]={.76,.77,.80,.81,.85,.885,.93}; // Mach .3 to .9
++    const double at=std::clamp((mach-.3)/.1,0.,6.);
++    const int k=std::min(5,int(at));
++    return std::lerp(read[k],read[k+1],at-k);
++}
++// Turbulent flat plate after Prandtl and Schlichting, one side.
++double friction(double reynolds){
++    return .455/std::pow(std::log10(std::max(1.e5,reynolds)),2.58);
++}
++
++// Fixed or moving surface outside the wing, cut across its span.
++struct Plate {
++    std::array<Section,2> box{};
++    std::span<const Section> rows;
++    bool upright=false;
++    double side=1.;
++    Section at(double station)const{
++        size_t k=1;
++        while(k+1<rows.size() && station>rows[k].station)++k;
++        const auto& a=rows[k-1];const auto& b=rows[k];
++        const double u=saturate((station-a.station)/std::max(1.e-9,b.station-a.station));
++        Section r{};
++        r.station=std::lerp(a.station,b.station,u);r.half=std::lerp(a.half,b.half,u);
++        r.low=std::lerp(a.low,b.low,u);r.high=std::lerp(a.high,b.high,u);r.shift=std::lerp(a.shift,b.shift,u);
++        return r;
++    }
++    Vec middle(const Section& r)const{
++        const double z=.5*(r.low+r.high);
++        return upright?Vec{r.shift*side,r.station,z}:Vec{r.station*side,r.shift,z};
++    }
++};
++// Aerofoil of the skin, ShellProfile::point: area over thickness and chord.
++constexpr double tail_fill=.70;
++// Planform ribs follow sqrt(4u(1-u))(1-.47u) times the rib depth.
++constexpr double wing_fill=.60,wing_crest=.80;
++constexpr double assumed_thickness=.10; // surfaces without measured sections
++}
++
++double Structure::standing(int id)const{
++    const auto& p=parts_.at(id);
++    if(!p.active || p.detached)return 0.;
++    if(id>=RootL && id<=WingR){
++        const int side=(id-RootL)%2;
++        const auto& w=lifting_[side];
++        const int first=id<WingL?0:span_cells/2;
++        if(!w.pierced)return 1.;
++        for(int row=first;row<first+span_cells/2;++row){
++            bool held=false;
++            for(int j=0;j<depth_cells && !held;++j)held=!w.hole(row,j);
++            if(!held)return double(row-first)/(span_cells/2);
++        }
++        return 1.;
++    }
++    const auto& grid=volumes_.at(id);
++    if(!grid.lost)return 1.;
++    const bool upright=id==FinL || id==FinR;
++    const int axis=upright?1:0;
++    const int bands=MaterialGrid::axis(p.half)==axis?MaterialGrid::length:MaterialGrid::across;
++    std::array<bool,MaterialGrid::length> held{};
++    for(int i=0;i<MaterialGrid::size;++i)if(grid.strain[i]<1.f){
++        const auto d=MaterialGrid::point(p,i/16+.5,i/4%4+.5,i%4+.5)-p.center;
++        const double out=upright?d.y/p.half.y:std::copysign(d.x/p.half.x,d.x*p.center.x);
++        held[std::clamp(int(.5*(out+1.)*bands),0,bands-1)]=true;
++    }
++    for(int k=0;k<bands;++k)if(!held[k])return double(k)/bands;
++    return 1.;
++}
++
++// Coefficients act at the model datum. The flight model moves their sum to
++// the centre of gravity, so every arm here is measured from the datum.
++void Structure::charge(const FlightState& f,AeroCondition& aero,int part,Vec point,Vec force){
++    torn_.push_back({part,point,force});
++    const double alpha=f.alpha_deg*radians,beta=f.beta_deg*radians;
++    const double sa=std::sin(alpha),ca=std::cos(alpha),sb=std::sin(beta),cb=std::cos(beta);
++    const Vec load=force/spec_.area_m2;
++    const Vec moment=point.cross(load);
++    aero.drag+=ca*cb*load.z-sb*load.x+sa*cb*load.y;
++    aero.side_delta+=ca*sb*load.z+cb*load.x+sa*sb*load.y;
++    aero.lift_delta+=ca*load.y-sa*load.z;
++    aero.pitch_bias+=moment.x/spec_.plan.mean_chord;
++    aero.yaw_bias-=moment.y/spec_.span_m;
++    aero.roll_delta-=moment.z/spec_.span_m;
++}
++
++void Structure::weigh_tears(const FlightState& f,AeroCondition& aero,Vec air,Vec angular,const AirGradient& gradient){
++    const double tas=std::max(12.,f.tas_mps);
++    const double kelvin=std::max(150.,273.15+f.static_air_c);
++    const double density=f.static_pressure_pa/(287.05*kelvin);
++    const double viscosity=1.458e-6*std::pow(kelvin,1.5)/(kelvin+110.4);
++    const auto stream=[&](Vec at){
++        const auto arm=at-f.mass_center;
++        return -(air+angular.cross(arm)-gradient.at(arm))/tas;
++    };
++    // The mouth drags along the stream it lies in. What faces the stream is
++    // a blunt front and is pressed along its normal. A mouth turned away
++    // from the stream has base suction, which is left out.
++    const auto open=[&](int part,Vec at,Vec normal,double mouth,double ragged){
++        if(parts_[part].detached)return; // the section left with its carrier
++        const auto wind=stream(at);
++        const double speed=wind.length(),facing=-wind.dot(normal);
++        const auto along=wind+normal*facing;
++        Vec force=along*(along.length()*(mouth_drag*mouth+plate_drag*ragged));
++        if(facing>0.)force-=normal*(facing*facing*face_drag(f.mach*speed)*mouth);
++        charge(f,aero,part,at,force);
++    };
++    const auto relieve=[&](Vec at,double surface,double chord){
++        if(surface<=0.)return;
++        const auto wind=stream(at);
++        const double speed=wind.length();
++        charge(f,aero,-1,at,wind*(-2.*speed*surface*friction(density*speed*tas*chord/viscosity)));
++    };
++    // A sheet tears somewhere between two supports, on average half way.
++    const double bay=spec_.plan.wing_support.width>0.?spec_.plan.wing_support.width:.15;
++    const double stub=.5*bay;
++
++    for(int side=0;side<2;++side){
++        const double sign=side?1.:-1.;
++        const auto& plan=spec_.plan;
++        const double root=standing(RootL+side);
++        const double tip=root<1.?0.:standing(WingL+side);
++        if(tip<1.){
++            const double start=plan.ribs[0].span,seam=plan.seam(),end=plan.ribs[plan.count-1].span;
++            const double at=root<1.?std::lerp(start,seam,root):std::lerp(seam,end,tip);
++            constexpr int cuts=8;
++            double surface=0.;
++            Vec first{};
++            for(int k=0;k<cuts;++k){
++                const auto rib=plan.at(std::lerp(at,end,(k+.5)/cuts));
++                const double cell=rib.chord()*(end-at)/cuts;
++                surface+=cell;first+=rib.point(side,.5)*cell;
++            }
++            if(surface>0.)relieve(first/surface,surface,surface/(end-at));
++            const auto rib=plan.at(at);
++            const int carrier=root<=0.?Keel:root<1. || tip<=0.?RootL+side:WingL+side;
++            open(carrier,rib.point(side,.5),{sign,0.,0.},wing_fill*rib.chord()*rib.depth,wing_crest*rib.depth*stub);
++        }
++        for(const int id:{StabL+side,FinL+side}){
++            const auto& part=parts_[id];
++            if(!part.active)continue;
++            const double held=standing(id);
++            if(held>=1.)continue;
++            Plate plate;
++            plate.upright=id==FinL || id==FinR;
++            if(const auto shell=ShellProfile::lookup(spec_,id);shell && shell.rows.size()>1){
++                plate.rows=shell.rows;plate.side=shell.side;
++            }else{
++                const auto& c=part.center;const auto& h=part.half;
++                double chord=2.*h.z,inner=c.y-h.y,outer=c.y+h.y,shift=std::abs(c.x);
++                if(!plate.upright){
++                    const auto tail=horizontal(spec_,side,{c,h});
++                    // A published area runs through the fuselage. The break
++                    // is where the surface leaves it.
++                    chord=tail.area/std::max(.01,tail.outer-tail.inner);
++                    inner=std::max(tail.inner,std::min(.5*tail.outer,parts_[Tail].half.x));
++                    outer=tail.outer;shift=c.y;
++                }
++                for(int k=0;k<2;++k)plate.box[k]={k?outer:inner,.5*assumed_thickness*chord,c.z-.5*chord,c.z+.5*chord,shift};
++                plate.rows=plate.box;plate.side=sign;
++            }
++            const double inner=plate.rows.front().station,outer=plate.rows.back().station;
++            const double at=std::lerp(inner,outer,held);
++            constexpr int cuts=8;
++            double surface=0.;
++            Vec first{};
++            for(int k=0;k<cuts;++k){
++                const auto row=plate.at(std::lerp(at,outer,(k+.5)/cuts));
++                const double cell=(row.high-row.low)*(outer-at)/cuts;
++                surface+=cell;first+=plate.middle(row)*cell;
++            }
++            if(surface>0.)relieve(first/surface,surface,surface/(outer-at));
++            const auto row=plate.at(at);
++            open(held>0.?id:part.parent,plate.middle(row),plate.upright?Vec{0.,1.,0.}:Vec{sign,0.,0.},
++                 tail_fill*2.*row.half*(row.high-row.low),2.*row.half*stub);
++        }
++    }
++    // A crushed nose turns into a blunt front in proportion to what has
++    // collapsed. The proportion is an estimate, the full face is measured.
++    if(const double crushed=1.-surface_share(Nose);crushed>0.){
++        const auto& nose=parts_[Nose];
++        double face=std::numbers::pi*nose.half.x*nose.half.y,height=nose.center.y;
++        if(const auto shell=ShellProfile::lookup(spec_,Nose);shell && shell.axis==ShellProfile::Body){
++            const auto& row=shell.rows.back();
++            face=.25*std::numbers::pi*2.*row.half*(row.high-row.low);
++            height=.5*(row.low+row.high);
++        }
++        open(nose.detached?Keel:Nose,{0.,height,nose.center.z+nose.half.z},{0.,0.,-1.},face*crushed,0.);
++    }
++}
++} // namespace aircombat
+diff --git a/src/world.cpp b/src/world.cpp
+index 71e86d45..580093df 100644
+--- a/src/world.cpp
++++ b/src/world.cpp
+@@ -869,6 +869,42 @@ void World::separate(AircraftSlot& a,double fraction) {
+     const Motion shared=Motion::flight(a.flight);
+     Motion motion=shared;
+     const Vec bias=released.empty()?Vec{}:motion.reduce(joined,rest);
++    // Lattice velocity is relative motion at the joint. Accelerating
++    // the departing object by that full amount AND recoiling the
++    // parent used to create kinetic energy, especially at long arms.
++    // The nodes carry the metal alone. Fuel in its tank takes a share of
++    // that momentum. At the speed of the metal the two wings of a 747
++    // with 65 t each left with 17 MJ out of nothing.
++    // All of them push on one hull at once, so they share one budget. A root,
++    // an outer wing and an engine in turn each took the energy of a hull at
++    // rest, and pushed one that the others had already set turning.
++    const auto push=[&](const Separation& event,double fuel){
++        return frame.world(event.impulse)*(event.mass/std::max(1.e-9,event.mass+fuel));
++    };
++    const auto balance=[&](const Separation& event,double fuel){
++        const auto& part=a.structure.part(event.part);
++        const int tank=event.part==RootL?0:event.part==RootR?1:-1;
++        const double mass=event.mass+fuel,spray=tank>=0?departing_fuel[tank].discharge_kg:0.;
++        const bool loaded=pylon(event.part) && part.payload>0.;
++        return loaded?(a.avionics.mounts[event.part-Pylon0].location-part.center)*(part.payload/mass):
++            fuel>spray?(departing_fuel[tank].carried-event.offset)*((fuel-spray)/(mass-spray)):Vec{};
++    };
++    double yield=1.;
++    if(!released.empty()){
++        auto hull=motion;
++        hull.velocity=hull.omega={};
++        double budget=0.;
++        for(const auto& event:released){
++            const int tank=event.part==RootL?0:event.part==RootR?1:-1;
++            const double fuel=tank<0?0.:a.flight.tanks_kg[tank],mass=event.mass+fuel;
++            if(mass<=1.e-6)continue;
++            const Vec kick=push(event,fuel);
++            const bool uncontained=tank>=0 && event.mass<=1.e-6;
++            hull.apply(uncontained?departing_fuel[tank].carried:event.offset+balance(event,fuel),-kick*mass);
++            budget+=.5*mass*kick.squared();
++        }
++        if(budget>0.)yield=std::sqrt(budget/(budget+hull.kinetic_energy()));
++    }
+     for(const auto& event:released){
+         auto& f=a.flight;
+         const auto& part=a.structure.part(event.part);
+@@ -884,20 +920,11 @@ void World::separate(AircraftSlot& a,double fraction) {
+         // its ribs. An empty former carrier has no second separation.
+         if((event.part==WingL || event.part==WingR) && mass<=1.e-6)continue;
+         Station* carried=pylon(event.part) && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
+-        const auto shift=carried?(carried->location-part.center)*(part.payload/mass):
+-            fuel>spray?(fuel_at-event.offset)*((fuel-spray)/(mass-spray)):Vec{};
++        const auto shift=balance(event,fuel);
+         const auto offset=uncontained?fuel_at:event.offset+shift;
+         const double metal=event.mass-(pylon(event.part)?part.payload:0.);
+         const auto inherited=shared.point_velocity(offset+bias*(metal/std::max(1.e-9,mass)));
+-        // Lattice velocity is relative motion at the joint. Accelerating
+-        // the departing object by that full amount AND recoiling the
+-        // parent used to create kinetic energy, especially at long arms.
+-        // The nodes carry the metal alone. Fuel in its tank takes a share of
+-        // that momentum. At the speed of the metal the two wings of a 747
+-        // with 65 t each left with 17 MJ out of nothing.
+-        const auto kick=frame.world(event.impulse)*(event.mass/std::max(1.e-9,mass));
+-        const double recoil_ratio=mass*motion.inverse_mass(offset,kick.normalized());
+-        const auto separation=kick/std::sqrt(1.+recoil_ratio);
++        const auto separation=push(event,fuel)*yield;
+         Debris piece{a.id,event.part,frame.world(offset).added_to(a.geo()),
+                      inherited+separation,shared.attitude(),event.spin+shared.omega};
+         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
+@@ -1431,7 +1458,9 @@ void World::update_debris(unsigned previous_serial){
+         d.pos=body.pos;d.vel=body.velocity;d.attitude=body.attitude();d.spin=body.omega;
+         const double capacity=d.work_capacity>0.?d.work_capacity:section_material(at(d.owner).spec,Pylon0).specific_work()*d.mass*.17;
+         if(contact && !(d.work_capacity>0.) && d.crush>capacity){
+-            auto cloud=splinter(body,d.half,d.part,d.crush,floor.water,mission.seed+d.serial*51U,d.fuel);
++            const auto metal=section_material(at(d.owner).spec,d.part<0?Pylon0:d.part);
++            auto cloud=splinter(body,d.half,d.part,d.crush,floor.water,mission.seed+d.serial*51U,d.fuel,
++                                metal.elastic_work()*std::max(0.,d.mass-d.fuel));
+             if(!new_strike && patch_work>0.){
+                 record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,d.pos);
+                 history.back().deposited=patch_work;
+diff --git a/tests/energy_ledger.hpp b/tests/energy_ledger.hpp
+new file mode 100644
+index 00000000..e48c6412
+--- /dev/null
++++ b/tests/energy_ledger.hpp
+@@ -0,0 +1,169 @@
++#pragma once
++#include <aircombat/flight.hpp>
++#include <aircombat/motion.hpp>
++#include "../src/aircraft/av90.inc"
++#include <algorithm>
++#include <map>
++#include <numbers>
++#include <vector>
++
++// Mechanical energy of a whole aircraft: what still flies, what broke off and
++// the splinters. In still air the ground, the air and the breaking metal only
++// take from it. The engines are the one source, so a step may add no more than
++// the thrust along the path of each engine. Energy that the aircraft already
++// holds counts when it lets go: contra-rotating propellers, which throw their
++// blades, and the lattice, whose motion becomes that of a piece in the step in
++// which a joint parts. Fuel that sprays out of a torn tank takes along what it
++// had at the centre of the liquid.
++//
++// It also pairs every cloud of splinters with the piece that lost that mass.
++// Pieces still bolted together pass energy through the joint and are one body.
++// A worn piece turns about its measured centre of mass, and its cells lie around
++// another one. Both are known, so their difference in height is taken off.
++struct EnergyLedger {
++    double step=-1.e30,climb=0.,given=0.,spilled=0.; // J, worst step and worst sum
++    double split=-1.e30,excess=-1.e30;                // J/kg gained by splinters, raw and from their own height
++    long long when=0,split_when=0;
++    int splits=0;
++
++    void sample(aircombat::World& w){
++        using namespace aircombat;
++        const auto& a=w.at(0);
++        double now=0.,kg=0.;
++        std::map<unsigned,Tank> full;
++        std::map<unsigned,Body> pieces;
++        const auto joules=[](const Motion& m,Vec centre){
++            return m.kinetic_energy()+m.mass*gravity*(m.pos.alt+m.basis.world(centre).y);
++        };
++        const auto specific=[](const Motion& m,Vec at){
++            return .5*m.point_velocity(at).squared()+gravity*(m.pos.alt+m.basis.world(at).y);
++        };
++        double power=0.,shaft=0.,shaking=0.;
++        if(a.end!=End::shattered && a.flight.mass_kg>1.e-6){
++            const auto body=Motion::flight(a.flight);
++            now+=joules(body,body.mass_center);kg+=body.mass;
++            for(unsigned i=0;i<3;++i){
++                const Vec at=a.dynamics.tank_position(int(i));
++                full[i]={a.flight.tanks_kg[i],specific(body,at)};
++            }
++            shaking=a.structure.shaking_j();
++            for(int k=0;k<a.spec.engine_count;++k){
++                const auto& pod=a.structure.part(engine_part(k));
++                if(a.spec.units[k].paired && !pod.detached){
++                    const double turn=a.flight.engines[k].shaft_rpm*std::numbers::pi/30.;
++                    shaft+=.5*av90::inertia*turn*turn;
++                }
++                if(!pod.detached && !pod.contained)
++                    power-=a.flight.engines[k].thrust_n*body.basis.back.dot(body.point_velocity(pod.center));
++            }
++        }
++        unsigned latest=newest;
++        for(const auto& d:w.debris)if(d.mass>0.){
++            const Motion m{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
++                           d.vel,d.spin,d.inertia(),d.mass};
++            const double j=joules(m,{});
++            now+=j;kg+=d.mass;latest=std::max(latest,d.serial);
++            pieces[d.serial]={j,d.mass,d.pos,d.serial,m.basis.world(metal(d)).y};
++            if(d.rotor.paired)shaft+=.5*d.rotor.inertia*d.rotor.speed*d.rotor.speed;
++            if(d.fuel>0.)full[d.serial+3]={d.fuel,specific(m,d.tank_center-d.removed_center)};
++        }
++        std::vector<Cloud> fresh;
++        for(const auto& c:w.wreckage){
++            Cloud cloud{0.,0.,c.origin};
++            for(const auto& s:c.shards){
++                cloud.joules+=.5*(s.mass*s.velocity.squared()+s.inertia()*s.omega.squared())+
++                    s.mass*gravity*(c.origin.alt+s.center.y);
++                cloud.mass+=s.mass;
++            }
++            now+=cloud.joules;kg+=cloud.mass;latest=std::max(latest,c.serial);
++            if(c.serial>newest && cloud.mass>0.)fresh.push_back(cloud);
++        }
++        if(started){
++            // Liquid can also change hands, from the hull to a wing that
++            // leaves. Only the mass that is gone from every piece is spray.
++            double gone=0.,held=0.;
++            for(const auto& [id,was]:tanks){
++                const auto it=full.find(id);
++                const double kg_lost=was.fuel-(it==full.end()?0.:it->second.fuel);
++                if(kg_lost<=0.)continue;
++                gone+=kg_lost;held+=kg_lost*was.specific;
++            }
++            const double spill=gone>0.?std::max(0.,mass-kg)*held/gone:0.;
++            // Thrust moves between the two ends of the step. Take the larger.
++            const double work=std::max({0.,before,power})*w.step_dt+std::max(0.,turning-shaft)+
++                (w.debris.size()>parts?std::max(0.,stirred-shaking):0.);
++            given+=work;spilled+=spill;
++            const double over=now-total-work+spill;
++            if(over>step){step=over;when=w.tick;}
++            climb=std::max(climb,now-given+spilled-lowest);
++            pair(pieces,fresh,w.tick);
++        }
++        started=true;
++        lowest=std::min(lowest,now-given+spilled);
++        total=now;mass=kg;before=power;turning=shaft;stirred=shaking;parts=w.debris.size();tanks=std::move(full);newest=latest;
++        for(bool more=true;more;){
++            more=false;
++            for(const auto& d:w.debris)if(d.mass>0. && d.carrier && !d.fasteners.empty()){
++                const auto x=pieces.find(d.serial),y=pieces.find(d.carrier);
++                if(x==pieces.end() || y==pieces.end() || x->second.root==y->second.root)continue;
++                x->second.root=y->second.root=std::min(x->second.root,y->second.root);
++                more=true;
++            }
++        }
++        bodies=std::move(pieces);
++    }
++private:
++    struct Tank {double fuel=0.,specific=0.;};
++    struct Body {double joules=0.,mass=0.;aircombat::Geo pos{};unsigned root=0;double lift=0.;};
++    struct Cloud {double joules=0.,mass=0.;aircombat::Geo origin{};};
++    double total=0.,mass=0.,before=0.,turning=0.,stirred=0.,lowest=1.e30;
++    bool started=false;
++    unsigned newest=0;
++    std::size_t parts=0;
++    std::map<unsigned,Tank> tanks;
++    std::map<unsigned,Body> bodies;
++
++    // Centre of the remaining cells from the centre of mass. Splinters leave from
++    // the cells, and the share of the liquid that goes along is counted there.
++    static aircombat::Vec metal(const aircombat::Debris& d){
++        using namespace aircombat;
++        Vec sum{};double count=0.;
++        for(const auto& c:d.cluster){sum+=c.center*c.mass;count+=c.mass;}
++        if(!d.cluster.empty())return sum/count-d.removed_center;
++        PartState box;box.half=d.half;
++        for(int i=0;i<MaterialGrid::size;++i)if(d.material.strain[i]<1.f){
++            sum+=MaterialGrid::point(box,i/16+.5,i/4%4+.5,i%4+.5);++count;
++        }
++        if(count<=0.)return {};
++        return sum/count-d.removed_center;
++    }
++
++    void pair(const std::map<unsigned,Body>& pieces,std::vector<Cloud>& fresh,long long tick){
++        struct Group {double spent=0.,taken=0.,kg=0.,lifted=0.;bool sure=true;};
++        std::map<unsigned,Group> groups;
++        for(const auto& [id,was]:bodies){
++            auto& g=groups[was.root];
++            const auto it=pieces.find(id);
++            g.spent+=was.joules-(it==pieces.end()?0.:it->second.joules);
++            const double lost=was.mass-(it==pieces.end()?0.:it->second.mass);
++            if(lost<1.e-6)continue;
++            double kg=0.;
++            for(auto& c:fresh)if(c.mass>0. && c.mass<=lost*1.0001-kg &&
++                                  aircombat::Vec::between(was.pos,c.origin).length()<1.5){
++                kg+=c.mass;g.taken+=c.joules;c.mass=0.;
++            }
++            g.kg+=kg;g.lifted+=kg*aircombat::gravity*was.lift;
++            // A leak takes mass without leaving splinters. Another cloud that
++            // would fit as well leaves the owner open.
++            if(std::abs(kg-lost)>1.e-3*lost+1.e-3)g.sure=false;
++            for(const auto& c:fresh)if(c.mass>.999*(lost-1.e-3) && c.mass<=lost*1.0001 && kg>0. &&
++                                        aircombat::Vec::between(was.pos,c.origin).length()<1.5)g.sure=false;
++        }
++        for(const auto& [root,g]:groups)if(g.sure && g.kg>0.){
++            ++splits;
++            const double gain=(g.taken-g.spent)/g.kg;
++            if(gain>split){split=gain;split_when=tick;}
++            excess=std::max(excess,gain-g.lifted/g.kg);
++        }
++    }
++};
+diff --git a/tests/impact_checks.cpp b/tests/impact_checks.cpp
+index e8cd2c4a..a9c3558a 100644
+--- a/tests/impact_checks.cpp
++++ b/tests/impact_checks.cpp
+@@ -7,6 +7,7 @@
+ #include <iomanip>
+ #include <iostream>
+ #include <stdexcept>
++#include "energy_ledger.hpp"
+ using namespace aircombat;
+ namespace {
+ void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+@@ -627,7 +628,12 @@ void liner_trial(Terrain& atlas){
+         double peak=0.,spin=0.,initial=a.flight.mass_kg;
+         for(int i=0;i<3*w.hz && a.end!=End::shattered;++i){
+             w.step();
+-            if(a.end==End::wreck && !t.crossing)peak=std::max(peak,a.flight.climb_mps);
++            // The limit of 4 m/s is for a hull that still is one. Since the torn
++            // sections carry their own drag, profile 3 tears down to a keel of 2
++            // per cent, and a scrap that small tumbles up at any speed from 0 to
++            // 8 m/s. slam_trial checks the energy of all pieces instead.
++            if(a.end==End::wreck && !t.crossing && a.flight.mass_kg>=initial/8.)
++                peak=std::max(peak,a.flight.climb_mps);
+             spin=std::max(spin,Motion::flight(a.flight).omega.length());
+         }
+         check(a.flight.mass_kg>=0. && spin<36.,"airliner mass or angular instability");
+@@ -649,6 +655,64 @@ void liner_trial(Terrain& atlas){
+         std::cout<<std::endl;
+     }
+ }
++// A liner strikes flat ground in nine attitudes around profile 3 of
++// liner_trial, fixed by a rule and not picked by result. Whatever is left of it,
++// hull, torn sections and splinters together gain no energy but that of the
++// engines, in any step and over the whole crash.
++void slam_trial(Terrain& atlas){
++    for(int i=0;i<9;++i){
++        Mission m;m.aircraft="B737-800";m.loadout=3;m.weather=Weather::clear;m.physics_hz=live_physics_hz;
++        m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
++        m.measured=true; // no wind, which could do work on the pieces
++        auto& t=m.test;
++        t.kind=TestConditions::Kind::flight;t.offset=-5.;t.height=26.;t.sink=6.;
++        constexpr double speeds[]={120.,131.,142.};
++        t.bank=36.+2.5*i;t.pitch=-9.-(2*i+5)%9;t.speed=speeds[(i+1)%3];
++        World w("data/fdm",atlas,m);
++        auto& a=w.at(0);
++        const double initial=a.flight.mass_kg;
++        EnergyLedger book;
++        double fall=0.,hull=-1.e9,large=-1.e9,rise=-1.e9;
++        bool touched=false,tried=false;
++        for(int k=0;k<3*w.hz;++k){
++            w.step();
++            book.sample(w);
++            touched=touched || a.structure.integrity()<1.;
++            if(const auto heavy=std::max_element(w.debris.begin(),w.debris.end(),[](const auto& x,const auto& y){return x.mass<y.mass;});
++               !tried && heavy!=w.debris.end() && heavy->mass>1000.){
++                // The account notices a piece that gains a twentieth in speed.
++                auto probe=book;
++                const Vec speed=heavy->vel;
++                heavy->vel*=1.05;probe.sample(w);heavy->vel=speed;
++                check(probe.step>0. && probe.climb>0.,"energy account is blind");
++                tried=true;
++            }
++            const bool whole=a.end!=End::shattered && a.flight.mass_kg>1.e-6;
++            if(!touched){fall=-a.flight.climb_mps;continue;}
++            Vec momentum{};double kg=0.;
++            if(whole){
++                hull=std::max(hull,a.flight.climb_mps);
++                if(a.flight.mass_kg>=initial/8.)large=std::max(large,a.flight.climb_mps);
++                momentum+=Motion::flight(a.flight).velocity*a.flight.mass_kg;kg+=a.flight.mass_kg;
++            }
++            for(const auto& d:w.debris){momentum+=d.vel*d.mass;kg+=d.mass;}
++            for(const auto& c:w.wreckage)for(const auto& s:c.shards){
++                if(!s.sleeping)momentum+=s.velocity*s.mass;
++                kg+=s.mass;
++            }
++            rise=std::max(rise,momentum.y/kg);
++        }
++        std::cout<<"slam bank "<<t.bank<<" pitch "<<t.pitch<<" speed "<<t.speed<<" end "<<int(a.end)
++                 <<" left "<<a.flight.mass_kg/initial<<" sink "<<fall<<" centre rises "<<rise
++                 <<" ratio "<<rise/fall<<" hull rises "<<hull<<" worst step J "<<book.step
++                 <<" sum J "<<book.climb<<" engines J "<<book.given<<" splinters J/kg "<<book.split<<" / "<<book.excess
++                 <<" of "<<book.splits<<std::endl;
++        check(touched && tried && a.flight.mass_kg<.8*initial,"liner did not break up on the ground");
++        check(large<4.,"liner recoiled as rigid hull");
++        check(book.step<=0. && book.climb<=0.,"wreck gained more energy than the engines gave");
++        check(book.splits>20 && book.excess<=0.,"splinters took more than the piece lost");
++    }
++}
+ // What comes through the skin beside a seat injures whoever sits there. The
+ // same burst at the tail leaves the crew alone, and so does an intact skin.
+ void cabin_fragments(Terrain& atlas){
+@@ -1317,7 +1381,7 @@ int main(int argc,char** argv){
+         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
+         return 0;
+     }
+-    if(argc>2)for(const auto& [name,fun]:{std::pair{"water",water},std::pair{"ground",ground},std::pair{"pieces",connected_pieces},std::pair{"racks",rack_ground}})
++    if(argc>2)for(const auto& [name,fun]:{std::pair{"water",water},std::pair{"ground",ground},std::pair{"pieces",connected_pieces},std::pair{"racks",rack_ground},std::pair{"slam",slam_trial}})
+         if(std::string_view(argv[2])==name){
+             try{fun(t);}
+             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
+diff --git a/tests/torn_sections.cpp b/tests/torn_sections.cpp
+new file mode 100644
+index 00000000..a8117b44
+--- /dev/null
++++ b/tests/torn_sections.cpp
+@@ -0,0 +1,142 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// A break opens a section and takes a surface away. Whatever drag that makes
++// has one point of action, so the moment is its arm crossed with the force.
++#include <aircombat/flight.hpp>
++#include <cmath>
++#include <filesystem>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++
++using namespace aircombat;
++namespace {
++void check(bool ok,const std::string& text){if(!ok)throw std::runtime_error(text);}
++
++void sever(Structure& s,int id,double share=1.){
++    const auto& p=s.part(id);
++    const auto work=section_material(s.spec(),id).specific_work()*p.mass*s.compressive_fraction(id);
++    s.crush(id,p.center,{},.7*p.half.length(),work*share);
++}
++
++struct Wrench {
++    Vec force{},moment{}; // over dynamic pressure, right up aft, about the datum
++    Wrench operator-(const Wrench& v)const{return {force-v.force,moment-v.moment};}
++};
++// Turn the coefficients the flight model receives back into body axes.
++Wrench applied(const Airframe& a,const FlightState& f,const AeroCondition& c){
++    const double al=f.alpha_deg*radians,be=f.beta_deg*radians;
++    const Vec drag{-std::sin(be),std::sin(al)*std::cos(be),std::cos(al)*std::cos(be)};
++    const Vec lift{0.,std::cos(al),-std::sin(al)};
++    const Vec side=lift.cross(drag);
++    return {(drag*c.drag+side*c.side_delta+lift*c.lift_delta)*a.area_m2,
++            Vec{c.pitch_bias*a.plan.mean_chord,-c.yaw_bias*a.span_m,-c.roll_delta*a.span_m}*a.area_m2};
++}
++
++struct Case {AeroCondition aero;std::vector<Structure::TornLoad> loads;};
++Case run(Structure& s,const FlightState& f){
++    Actuators c;c.aero=s.effects().aero;
++    s.aerodynamics(f,SystemsState{},ElasticState{},c,{},0.);
++    return {c.aero,s.torn_loads()};
++}
++FlightState cruise(const Airframe& a,double alpha,double beta){
++    FlightState f;
++    f.static_air_c=2.;f.static_pressure_pa=79500.;
++    f.tas_mps=f.cas_mps=130.;f.mach=.39;f.qbar_pa=.5*1.007*130.*130.;
++    f.alpha_deg=alpha;f.beta_deg=beta;f.mass_kg=a.dry_mass;
++    f.mass_center={.03,-.11,.02*a.length_m};
++    return f;
++}
++double near(Vec a,Vec b){return (a-b).length();}
++}
++
++int main(int argc,char** argv){
++    std::filesystem::current_path(argc>1?argv[1]:".");
++    int fins=0,tails=0,wings=0;
++    double worst=0.;
++    for(const auto id:airframe_ids()){
++        const auto& a=airframe(id);
++        const std::string name(id);
++        for(const double beta:{0.,7.}){
++            const auto f=cruise(a,4.,beta);
++            Structure whole(a);
++            const auto sound=run(whole,f);
++            check(sound.loads.empty() || beta==0.,name+" intact aircraft carries a torn section");
++            for(const int part:{FinL,StabL,StabR,WingL,WingR}){
++                Structure s(a);
++                if(!s.part(part).active)continue;
++                sever(s,part);
++                check(s.part(part).detached,name+" fixture left the surface on");
++                const auto torn=run(s,f);
++                // Everything the break added went through a load with a place.
++                Wrench sum;
++                double mouth=0.;
++                for(const auto& v:torn.loads){
++                    sum.force+=v.force;sum.moment+=v.point.cross(v.force);
++                    if(v.part<0)continue;
++                    ++(part==FinL?fins:part<StabL?wings:tails);
++                    const auto& p=s.part(part);
++                    const auto d=v.point-p.center;
++                    check(v.point.x*p.center.x>=0. && std::abs(v.point.x)<=std::abs(p.center.x)+1.05*p.half.x+.05 && std::abs(d.y)<=1.05*p.half.y+.3 && std::abs(d.z)<=1.05*p.half.z+.3,
++                          name+" section "+std::to_string(part)+" charged away from the break");
++                    mouth+=v.force.z;
++                    // A mouth in the plane of the stream has a few per cent of
++                    // the drag of a plate of the same size.
++                    check(beta!=0. || (v.force.z>0. && v.force.z<.1*4.*p.half.z*std::min(p.half.x,p.half.y)),
++                          name+" section "+std::to_string(part)+" reference area");
++                }
++                check(!torn.loads.empty() && mouth>0.,name+" break left no open section");
++                const auto change=applied(a,f,torn.aero)-applied(a,f,sound.aero);
++                const auto& stab=s.part(StabL);
++                const bool alone=part==FinL && !s.part(FinL).payload && stab.parent!=FinL && s.part(FinL).parent!=StabL;
++                if(alone){
++                    check(near(change.force,sum.force)<1.e-9*a.area_m2 && near(change.moment,sum.moment)<1.e-9*a.area_m2*a.span_m,
++                          name+" fin: moment is not the arm crossed with the force");
++                }
++                // Lift leaves with a wing or a stabilizer as well, but the drag
++                // and its yawing moment have no other source at zero sideslip.
++                if(part>=StabL && part<FinL && beta==0.){
++                    const auto& x=torn.aero;const auto& y=sound.aero;
++                    Wrench only;
++                    AeroCondition d;d.drag=x.drag-y.drag;d.yaw_bias=x.yaw_bias-y.yaw_bias;
++                    only=applied(a,f,d);
++                    const double al=f.alpha_deg*radians;
++                    const double drag=sum.force.dot({0.,std::sin(al),std::cos(al)});
++                    check(std::abs(d.drag*a.area_m2-drag)<1.e-9*a.area_m2 && std::abs(only.moment.y-sum.moment.y)<1.e-9*a.area_m2*a.span_m,
++                          name+" stabilizer: yaw is not the arm crossed with the drag");
++                }
++                // What has gone carries no air load, and the fuselage is not
++                // billed for it: at zero sideslip the drag that a lost wing
++                // adds is that of its open section alone.
++                FlightState g=f;
++                const auto total=applied(a,f,torn.aero).force*f.qbar_pa;
++                g.aero_force=total;g.aero_normal_n=total.y;g.nz=1.;
++                std::array<bool,part_count> gone{};
++                for(int k=0;k<part_count;++k)gone[k]=s.part(k).detached;
++                s.update(g,SystemsState{},ElasticState{});
++                Vec held{};
++                for(int k=0;k<part_count;++k){
++                    const auto& p=s.part(k);
++                    check(!gone[k] || (p.air_force.length()==0. && p.air_moment.length()==0.),name+" air load on a part that has gone");
++                    if(p.active)held+=p.air_force;
++                }
++                check(near(held,total)<1.e-6*std::max(1.,total.length()),name+" parts do not carry the load of the whole");
++                if(part==WingL || part==WingR){
++                    const auto& wing=s.wing_state(part-WingL);
++                    for(int k=section_count/2;k<section_count;++k)
++                        check(wing.strip[k].normal==0. && wing.strip[k].drag==0.,name+" air load on a lost strip of the wing");
++                    const double al=f.alpha_deg*radians;
++                    const double extra=(torn.aero.drag-sound.aero.drag)*a.area_m2-sum.force.dot({0.,std::sin(al),std::cos(al)});
++                    if(beta==0.){worst=std::max(worst,std::abs(extra)/a.area_m2);
++                        if(argc>2)std::printf("%-13s %2d drag beyond the section %.6f\n",name.c_str(),part,extra/a.area_m2);}
++                }
++                if(argc>2 && beta==0.)std::printf("%-13s %2d dCD %9.5f dCm %9.5f dCn %9.5f mouth %8.4f m2\n",name.c_str(),part,
++                    torn.aero.drag-sound.aero.drag,torn.aero.pitch_bias-sound.aero.pitch_bias,torn.aero.yaw_bias-sound.aero.yaw_bias,mouth);
++            }
++        }
++    }
++    check(fins>=65 && wings>=130,"survey missed a type");
++    // The joint of a lost outer wing also tears skin of the inner one, which
++    // the strips there charge: 0.00033 at most over the fleet.
++    check(worst<5.e-4,"drag beyond the open section of a lost wing "+std::to_string(worst));
++    std::cout<<"open sections charged: fins "<<fins<<", stabilizers "<<tails<<", wings "<<wings<<"\n";
++}

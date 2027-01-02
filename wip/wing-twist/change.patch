@@ -1,0 +1,421 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 99a4141c..5302ae11 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -172,6 +172,8 @@ if(AIRCOMBAT_SIM)
+     target_link_libraries(weight_switch PRIVATE aircombat_sim)
+     add_test(NAME weight_switch COMMAND weight_switch ${CMAKE_CURRENT_SOURCE_DIR})
+     set_tests_properties(weight_switch PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
++    add_executable(wing_reversal tests/wing_reversal.cpp)
++    target_link_libraries(wing_reversal PRIVATE aircombat_sim)
+     add_executable(control_feel tests/control_feel.cpp)
+     target_link_libraries(control_feel PRIVATE aircombat_sim)
+     add_test(NAME control_feel COMMAND control_feel ${CMAKE_CURRENT_SOURCE_DIR} check)
+diff --git a/include/aircombat/ailerons.hpp b/include/aircombat/ailerons.hpp
+index 2a9351e3..24f4ae00 100644
+--- a/include/aircombat/ailerons.hpp
++++ b/include/aircombat/ailerons.hpp
+@@ -39,6 +39,7 @@ class AileronBank {
+ public:
+     struct Segment {
+         double effect=0.;                       // equivalent incidence per unit of deflection
++        double couple=0.;                       // moment about the quarter chord per unit of deflection
+         double volume=0.,torque=0.;             // of the undamaged surface
+         bool outboard=true;                     // mounted beyond the seam of the wing
+         std::array<double,lift_strips> cover{}; // share of each strip
+diff --git a/include/aircombat/flex.hpp b/include/aircombat/flex.hpp
+index 600fcb77..85a9f965 100644
+--- a/include/aircombat/flex.hpp
++++ b/include/aircombat/flex.hpp
+@@ -80,6 +80,13 @@ public:
+     };
+     static TailBox tail_box(const Airframe&);
+ 
++    // Generalized torsional stiffness of one wing for a tip twist spread as
++    // the square of the span, N m/rad.
++    static double torsion(const Airframe&);
++    // Dynamic pressure at which the ailerons no longer turn the aircraft. Zero
++    // without ailerons, where spoilers that lie near the elastic axis turn it.
++    static double reversal(const Airframe&);
++
+ private:
+     void solve(const FlightState&,const Actuators&,std::array<double,2>,bool equilibrium,const ElasticState* measured=nullptr);
+     struct Mode {
+diff --git a/include/aircombat/hull.hpp b/include/aircombat/hull.hpp
+index 1faeba51..4228a7b9 100644
+--- a/include/aircombat/hull.hpp
++++ b/include/aircombat/hull.hpp
+@@ -67,6 +67,9 @@ struct WingCover {
+ };
+ WingCover size_wing(std::span<const Rib> ribs,double limit_moment,double pitch,const SectionMaterial&);
+ WingCover size_wing(const Airframe&);
++// Cover thickness at one station of the wing for the same loads, m, skin and
++// stringers together.
++double wing_gauge(const Airframe&,const Rib&,const SectionMaterial&);
+ // Moment at a share of the exposed span over the one at the root, for the
+ // lift distribution of an ellipse.
+ double outboard_moment(double u);
+diff --git a/src/ailerons.cpp b/src/ailerons.cpp
+index 22105651..a4702c27 100644
+--- a/src/ailerons.cpp
++++ b/src/ailerons.cpp
+@@ -38,6 +38,8 @@ AileronBank::AileronBank(const Airframe& a){
+         const double theta=std::acos(std::clamp(1.-2.*s.hinge,-1.,1.));
+         const double flap_gain=1.-(theta-std::sin(theta))/std::numbers::pi;
+         p.effect=flap_gain/(1.+slope/(std::numbers::pi*(a.span_m*a.span_m/area)));
++        // Camber of the turned surface, which the induced flow leaves alone.
++        p.couple=HingedPlate(1.-s.hinge).couple;
+         for(int k=0;k<lift_strips;++k){
+             const double x=strip_edge(plan,k),y=strip_edge(plan,k+1);
+             p.cover[k]=outline?plan.aileron_share(x,y):saturate((std::min(y,s.outer)-std::max(x,s.inner))/(y-x));
+diff --git a/src/flex.cpp b/src/flex.cpp
+index 39a5d350..1eb74469 100644
+--- a/src/flex.cpp
++++ b/src/flex.cpp
+@@ -56,29 +56,23 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
+             outrigger_arm_[i]=std::copysign(std::max(0.,std::abs(leg->pivot.x)-a.plan.ribs[0].span),leg->pivot.x);
+     }
+     const auto alloy=section_material(a,RootL);
+-    const double shear=alloy.young/(2.*(1.+.33));
+     const double inner=a.plan.ribs[0].span;
+     const double length=a.plan.ribs[a.plan.count-1].span-inner;
+     constexpr int n=24;
+     const double dx=length/n;
+-    double wall_area=0.,bending_per_gauge=0.;
++    double bending=0.;
+     for(int j=0;j<n;++j){
+         const double u=(j+.5)/n;
+         const auto rib=a.plan.at(inner+u*length);
+         const double width=.48*rib.chord(),height=.79*rib.depth;
+-        const double box=width*height,perimeter=2.*(width+height);
+-        wall_area+=dx*perimeter;
+-        const double derivative=2.*u/length;
+-        torsional_stiffness_+=shear*4.*box*box/perimeter*derivative*derivative*dx;
+         // Same thin-walled section, flat caps and the two vertical webs.
+         // The primary shape used by frame_rails is u^2(3-u)/2. Integrate
+         // E I (d^2 shape/dx^2)^2 for its generalized tip stiffness.
+-        const double second_per_gauge=height*height*(.5*width+height/6.);
++        const double second=wing_gauge(a,rib,alloy)*height*height*(.5*width+height/6.);
+         const double curvature=3.*(1.-u)/(length*length);
+-        bending_per_gauge+=alloy.young*second_per_gauge*curvature*curvature*dx;
++        bending+=alloy.young*second*curvature*curvature*dx;
+     }
+-    const double thickness=.32*wing_mass_/(alloy.density*wall_area);
+-    torsional_stiffness_*=thickness;
++    torsional_stiffness_=torsion(a);
+     if(a.plan.moment_per_bend_n>0.){
+         // A tank near the fuselage has very little leverage. Extrapolating
+         // an estimated fuel-only sag to a distributed flight load can make
+@@ -90,10 +84,59 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
+         const double cap_distance=.5*.79*a.plan.ribs[0].depth;
+         const double root_strain=3.*travel*cap_distance/(length*length);
+         if(root_strain>alloy.yield/alloy.young)
+-            bending_=bending_per_gauge*thickness*length/(.212*span_);
++            bending_=bending*length/(.212*span_);
+     }
+ }
+ 
++// Closed box of the covers that carry the bending, src/hull_shell.cpp, and the
++// two spar webs. Stringers take no shear. The webs are as thick as the skin, an
++// estimate.
++double ElasticAirframe::torsion(const Airframe& a){
++    const auto alloy=section_material(a,RootL);
++    const double shear=alloy.young/(2.*(1.+.33)),inner=a.plan.ribs[0].span;
++    const double length=a.plan.ribs[a.plan.count-1].span-inner,skin=1.-a.plan.wing_support.framed;
++    constexpr int n=24;
++    double sum=0.;
++    for(int j=0;j<n;++j){
++        const double u=(j+.5)/n;
++        const auto rib=a.plan.at(inner+u*length);
++        const double width=.48*rib.chord(),height=.79*rib.depth,box=width*height;
++        const double rate=2.*u/length;
++        sum+=shear*4.*box*box*wing_gauge(a,rib,alloy)*skin/(2.*(width+height))*rate*rate*length/n;
++    }
++    return sum;
++}
++
++// An aileron turned by one radian adds lift behind the elastic axis. The wing
++// twists the other way until the box resists, and the twist takes lift away.
++// At reversal the two rolling moments cancel. All terms of the balance are
++// linear in the dynamic pressure and the stiffness, so their ratio is fixed.
++// Same strips, arms and mode as Structure::aerodynamics().
++double ElasticAirframe::reversal(const Airframe& a){
++    const auto& plan=a.plan;
++    if(plan.fixed_tip)return 0.;
++    constexpr int n=96;
++    constexpr double axis=.383;
++    const double inner=plan.ribs[0].span,length=plan.ribs[plan.count-1].span-inner;
++    const double seam=a.elevons()?inner:plan.ribs[plan.division].span;
++    const double slope=(plan.lift(4.)-plan.lift(-4.))/(8.*radians);
++    // Lift at the quarter chord and the moment of the camber about it.
++    const AileronBank bank(a);
++    const auto& surface=bank.segment(bank.last());
++    const double behind=slope*(.25-axis)-surface.couple/surface.effect,ahead=axis-.25;
++    double turning=0.,untwist=0.,washout=0.,divergence=0.;
++    for(int j=0;j<n;++j){
++        const double u=(j+.5)/n,y=inner+u*length,chord=plan.at(y).chord();
++        const double area=chord*length/n,half=.5*length/n;
++        const double moving=y>seam?plan.aileron_share(y-half,y+half):0.;
++        turning+=moving*area*y;
++        untwist+=moving*area*chord*behind*u*u;
++        washout+=area*y*u*u;
++        divergence+=area*chord*ahead*u*u*u*u;
++    }
++    return turning>0.?torsion(a)/(washout*untwist/turning+slope*divergence):0.;
++}
++
+ ElasticAirframe::TailBox ElasticAirframe::tail_box(const Airframe& a){
+     // Sections of the rendered and structural tail. Types without a table use
+     // the plain rectangle of their structural module.
+diff --git a/src/hull_shell.cpp b/src/hull_shell.cpp
+index 61fa6d12..47cbc846 100644
+--- a/src/hull_shell.cpp
++++ b/src/hull_shell.cpp
+@@ -297,6 +297,29 @@ double outboard_moment(double u){
+     const double s=std::sqrt(1.-u*u);
+     return s*s*s-1.5*u*(std::acos(u)-u*s);
+ }
++// Cover thickness at which an intact section of the wing yields at the
++// ultimate load of its own station.
++double wing_gauge(const Airframe& spec,const Rib& rib,const SectionMaterial& mat){
++    constexpr double ultimate=1.5,thinnest=.0010;
++    // The same box as size_joints() gives the root, with its middle at .383 of
++    // the chord and the lift at a quarter of it.
++    constexpr double wide=.48,deep=.79,ahead=.133;
++    const auto& ribs=spec.plan.ribs;
++    const auto& first=ribs[0];const auto& last=ribs[spec.plan.count-1];
++    const double length=std::max(.1,last.span-first.span),u=(rib.span-first.span)/length;
++    const double root=ElasticAirframe::design_moment(spec);
++    // A designer gives every station the metal for bending, shear and twist
++    // at once. Sweep puts the lift outboard of a station behind its box, the
++    // quarter chord puts it ahead.
++    const double moment=root*outboard_moment(u);
++    const double shear=root/length*1.5*(std::acos(saturate(u))-saturate(u)*std::sqrt(1.-saturate(u)*saturate(u)));
++    const double sweep=((last.leading+.25*last.chord())-(first.leading+.25*first.chord()))/length;
++    const double twist=std::abs(moment*sweep-shear*ahead*rib.chord());
++    const double depth=std::max(1.e-3,rib.depth),chord=std::max(1.e-3,rib.chord());
++    const double normal=moment/(depth*chord),across=shear/(2.*depth)+twist/(2.*wide*chord*deep*depth);
++    return std::max(thinnest,ultimate/mat.yield*std::sqrt(normal*normal+3.*across*across));
++}
++
+ WingCover size_wing(const Airframe& spec){
+     return size_wing({spec.plan.ribs.data(),std::size_t(spec.plan.count)},ElasticAirframe::design_moment(spec),
+                      rivet_pitch(spec.body_radius()),section_material(spec,RootL));
+diff --git a/src/sections.cpp b/src/sections.cpp
+index 798f5fe1..a0b3afef 100644
+--- a/src/sections.cpp
++++ b/src/sections.cpp
+@@ -949,14 +949,15 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+             const double inboard_edge=span_at(plan,k),outboard_edge=span_at(plan,k+1);
+             // Equivalent incidence of the trailing edge that moves for roll, the
+             // share of the strip it takes up and where its lift acts.
+-            double turned_rad=0.,moving=0.,hinge_line=plan.hinge;
++            double turned_rad=0.,moving=0.,hinge_line=plan.hinge,camber=0.;
+             if(outboard || !elevons){
+                 double line=0.;
+                 for(int i=0;i<ailerons_.count();++i){
+                     const auto& p=ailerons_.segment(i);
+                     if(p.cover[k]<=0.)continue;
+                     const double actual=i==ailerons_.last()?wing.aileron.angle:wing.inner_aileron[i].angle;
+-                    turned_rad+=p.effect*(actual*(1.-wing.trailing_loss[k])*p.cover[k]);
++                    const double share=actual*(1.-wing.trailing_loss[k])*p.cover[k];
++                    turned_rad+=p.effect*share;camber+=p.couple*share;
+                     moving+=p.cover[k];
+                     line+=p.cover[k]*ailerons_.data().segment[i].hinge;
+                     rolled+=strip.area*strip.span*p.cover[k]*turn[i];
+@@ -964,7 +965,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+                 if(moving>0.)hinge_line=ailerons_.count()==1?ailerons_.data().segment[0].hinge:line/moving;
+             }else{
+                 moving=saturate((outboard_edge-std::max(inboard_edge,plan.flap_start_m))/(outboard_edge-inboard_edge));
+-                turned_rad=ailerons_.segment(0).effect*(wing.flap.angle*(1.-wing.trailing_loss[k])*moving);
++                const double share=wing.flap.angle*(1.-wing.trailing_loss[k])*moving;
++                turned_rad=ailerons_.segment(0).effect*share;camber=ailerons_.segment(0).couple*share;
+             }
+             // Lift that the flap and the nose device add to this section.
+             const double device_cl=devices_.lift(shape,incidence,stall)-clean_cl;
+@@ -984,10 +986,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const
+             // Upward force aft of the shear centre twists the leading edge down.
+             const double u=(strip.span-start)/(tip-start);
+             const double pressure_chord=hinge_line+(1.-hinge_line)/3.;
+-            const double arm=(pressure_chord-.383)*chord;
+-            aero.twist_torque_nm[side]-=u*u*arm*q*area*lift_weight*scale*(flow*control_cl+blowing);
+-            // The devices load the quarter chord and turn the section about it.
+-            aero.twist_torque_nm[side]-=u*u*((.25-.383)*device_cl-couple)*chord*q*area*lift_weight*scale*flow;
++            // Turned surfaces load the quarter chord and bend the section about
++            // it, the jet loads .469. An aileron at a third of its own chord
++            // used to twist the wing more than three times as much.
++            aero.twist_torque_nm[side]-=u*u*chord*q*area*lift_weight*scale*(flow*((.25-.383)*(control_cl+device_cl)-
++                couple-camber*strip.attached)+(.469-.383)*blowing);
+             const double lift=scale*(cl+local_delta);
+             const double loss_drag=missing*(.142+.074*std::abs(cl))+
+                 surviving*(.083*(1.-slope)+.38*twist*twist+.014*separation*loss);
+@@ -1115,28 +1118,7 @@ std::vector<SkinLoss> Structure::take_skin(){
+ 
+ // A local tear can isolate an arbitrary patch on either side of the
+ // nominal inner/outer panel split. Only connected material carries load.
+-// Cover thickness at which an intact section of the wing yields at the
+-// ultimate load of its own station.
+-double Structure::cover_gauge(const Rib& rib,const SectionMaterial& mat)const{
+-    constexpr double ultimate=1.5,thinnest=.0010;
+-    // The same box as size_joints() gives the root, with its middle at .383 of
+-    // the chord and the lift at a quarter of it.
+-    constexpr double wide=.48,deep=.79,ahead=.133;
+-    const auto& ribs=spec_.plan.ribs;
+-    const auto& first=ribs[0];const auto& last=ribs[spec_.plan.count-1];
+-    const double length=std::max(.1,last.span-first.span),u=(rib.span-first.span)/length;
+-    const double root=ElasticAirframe::design_moment(spec_);
+-    // A designer gives every station the metal for bending, shear and twist
+-    // at once. Sweep puts the lift outboard of a station behind its box, the
+-    // quarter chord puts it ahead.
+-    const double moment=root*outboard_moment(u);
+-    const double shear=root/length*1.5*(std::acos(saturate(u))-saturate(u)*std::sqrt(1.-saturate(u)*saturate(u)));
+-    const double sweep=((last.leading+.25*last.chord())-(first.leading+.25*first.chord()))/length;
+-    const double twist=std::abs(moment*sweep-shear*ahead*rib.chord());
+-    const double depth=std::max(1.e-3,rib.depth),chord=std::max(1.e-3,rib.chord());
+-    const double normal=moment/(depth*chord),across=shear/(2.*depth)+twist/(2.*wide*chord*deep*depth);
+-    return std::max(thinnest,ultimate/mat.yield*std::sqrt(normal*normal+3.*across*across));
+-}
++double Structure::cover_gauge(const Rib& rib,const SectionMaterial& mat)const{return wing_gauge(spec_,rib,mat);}
+ 
+ void Structure::prune_span(int side,bool reload){
+     auto& w=lifting_[side];
+diff --git a/tests/wing_beam_trial.cpp b/tests/wing_beam_trial.cpp
+new file mode 100644
+index 00000000..8fb07c3d
+--- /dev/null
++++ b/tests/wing_beam_trial.cpp
+@@ -0,0 +1,60 @@
++// WIP, not in the build. Static swept beam with the covers of wing_gauge(),
++// loaded by one aileron segment at a time: share of the rigid rolling moment
++// left at 150 to 450 kt. NASA CR-114494 gives for the 747 about .78 at 300 kt and
++// .64 at 400 kt for the inboard aileron at sea level (page 5.0-25), and about .80,
++// .68 and .54 at 150, 200 and 250 kt for the outboard one (page 5.0-28), read by
++// eye from the plots. The case "gauge/cos2 bend+twist" gives .80, .70 and .72, .57,
++// .42. The fixed-point iteration diverges for the U-2S.
++#include <aircombat/structure.hpp>
++#include <aircombat/hull.hpp>
++#include <aircombat/flex.hpp>
++#include <aircombat/ailerons.hpp>
++#include <cmath>
++#include <cstdio>
++#include <filesystem>
++using namespace aircombat;
++int main(int,char** argv){
++    std::filesystem::current_path(argv[1]);
++    for(const char* id:{"B747-400","A340-313","A320-214","B737-800","B-47E","B707-320B","F-5E","F-16C","U-2S"}){
++        const auto& a=airframe(id);const auto& plan=a.plan;const auto alloy=section_material(a,RootL);
++        const AileronBank bank(a);
++        const double inner=plan.ribs[0].span,tip=plan.ribs[plan.count-1].span;
++        constexpr int n=80;const double dy=(tip-inner)/n;
++        const double slope=(plan.lift(4.)-plan.lift(-4.))/(8.*radians),G=alloy.young/2.66,skin=1.-plan.wing_support.framed;
++        const auto& r0=plan.ribs[0];const auto& r1=plan.ribs[plan.count-1];
++        const double lam=std::atan(((r1.leading+.383*r1.chord())-(r0.leading+.383*r0.chord()))/(tip-inner)),C=std::cos(lam),S=std::sin(lam);
++        for(int thick=0;thick<2;++thick)for(int bend=0;bend<2;++bend){
++        std::printf("%s sweep %.0f gauge%s %s:",id,lam/radians,thick?"/cos2":"",bend?"bend+twist":"twist only");
++        for(int seg=0;seg<bank.count();++seg){
++            const auto& p=bank.segment(seg);const auto& d=bank.data().segment[seg];
++            std::printf(" | seg%d",seg);
++            for(double kt:{150.,200.,250.,300.,350.,400.,450.}){
++                const double q=.6125*std::pow(kt*.51444,2);
++                std::vector<double> al(n,0.),l(n),t(n);double rigid=0.,roll=0.;
++                for(int it=0;it<400;++it){
++                    rigid=roll=0.;
++                    for(int i=0;i<n;++i){
++                        const double y=inner+(i+.5)*dy,c=plan.at(y).chord();
++                        const double on=y>d.inner&&y<d.outer?1.:0.;
++                        const double lr=q*c*slope*p.effect*on,le=q*c*slope*al[i];
++                        l[i]=lr+le;t[i]=l[i]*c*(.383-.25)+q*c*c*p.couple*on;
++                        rigid+=lr*y*dy;roll+=l[i]*y*dy;
++                    }
++                    double V=0.,M=0.,T=0.;std::vector<double> ms(n),ts(n);
++                    for(int i=n-1;i>=0;--i){const double ds=dy/C;V+=.5*l[i]*dy;M+=V*ds-.5*t[i]*dy*S;T+=.5*t[i]*dy*C;ms[i]=M;ts[i]=T;M-=.5*t[i]*dy*S;V+=.5*l[i]*dy;T+=.5*t[i]*dy*C;}
++                    double th=0.,ph=0.;
++                    for(int i=0;i<n;++i){
++                        const double y=inner+(i+.5)*dy;const auto rib=plan.at(y);
++                        const double w=.48*rib.chord()*C,h=.79*rib.depth,g=wing_gauge(a,rib,alloy)/(thick?C*C:1.);
++                        const double GJ=G*4.*w*w*h*h*g*skin/(2.*(w+h)),EI=alloy.young*g*h*h*(.5*w+h/6.),ds=dy/C;
++                        th+=.5*ts[i]/GJ*ds;ph+=.5*ms[i]/EI*ds;
++                        al[i]+=.25*(th*C-(bend?ph*S:0.)-al[i]);
++                        th+=.5*ts[i]/GJ*ds;ph+=.5*ms[i]/EI*ds;
++                    }
++                }
++                std::printf(" %.2f",roll/rigid);
++            }
++        }
++        std::printf("\n");}
++    }
++}
+diff --git a/tests/wing_reversal.cpp b/tests/wing_reversal.cpp
+new file mode 100644
+index 00000000..9a4edd59
+--- /dev/null
++++ b/tests/wing_reversal.cpp
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Speed at which the ailerons stop turning the flexible wing, from the running
++// strip and wing model, next to the closed form that sizes the wing box.
++#include <aircombat/structure.hpp>
++#include <aircombat/flex.hpp>
++#include <aircombat/dynamics.hpp>
++#include <cmath>
++#include <cstdio>
++#include <filesystem>
++#include <stdexcept>
++#include <string>
++using namespace aircombat;
++namespace {
++constexpr double knot=.514444;
++struct Answer {double roll=0.,angle=0.,twist=0.;};
++Answer answer(const Airframe& a,double eas,double stick,bool rigid=false){
++    Structure body(a);
++    ElasticAirframe flex(a);
++    FlightState f;
++    f.static_air_c=15.;f.static_pressure_pa=101325.;f.tas_mps=f.cas_mps=f.north_mps=eas;f.mach=eas/340.;
++    f.qbar_pa=.5*1.225*eas*eas;f.mass_kg=a.dry_mass;f.nz=1.;
++    f.aero_normal_n=a.dry_mass*gravity;
++    while(f.alpha_deg<12. && a.plan.lift(f.alpha_deg)*f.qbar_pa*a.area_m2<f.aero_normal_n)f.alpha_deg+=.05;
++    SystemsState sys;sys.hydraulic={1.,1.};
++    Answer out;
++    for(int i=0;i<3*default_physics_hz;++i){
++        Actuators c;c.roll=stick;
++        body.aerodynamics(f,sys,rigid?ElasticState{}:flex.state(),c,{},0.);
++        out.roll=c.aero.roll_delta+c.aero.roll_bias*a.plan.lift(f.alpha_deg);
++        f.aero_roll_nm=out.roll*f.qbar_pa*a.area_m2*a.span_m;
++        flex.step(f,c,{1.,1.});
++    }
++    out.angle=body.wing_state(1).aileron.angle;
++    out.twist=.5*(flex.state().wing[0].twist_rad-flex.state().wing[1].twist_rad);
++    return out;
++}
++double share(const Airframe& a,double eas){
++    const double flexible=answer(a,eas,.06).roll-answer(a,eas,-.06).roll;
++    const double rigid=answer(a,eas,.06,true).roll-answer(a,eas,-.06,true).roll;
++    return flexible/rigid;
++}
++// Least speed without a rolling moment from the ailerons, metres per second.
++double reversal(const Airframe& a,double most){
++    double low=60.*knot,high=low;
++    while(high<most && share(a,high)>0.){low=high;high*=1.15;}
++    if(high>=most)return 0.;
++    for(int i=0;i<7;++i){
++        const double middle=.5*(low+high);
++        (share(a,middle)>0.?low:high)=middle;
++    }
++    return .5*(low+high);
++}
++}
++int main(int argc,char** argv){
++    std::filesystem::current_path(argc>1?argv[1]:".");
++    const std::string wanted=argc>2?argv[2]:"";
++    for(const auto id:airframe_ids()){
++        const auto& a=airframe(id);
++        if(!wanted.empty() && (","+wanted+",").find(","+std::string(id)+",")==std::string::npos)continue;
++        const double q=ElasticAirframe::reversal(a);
++        if(q<=0.)continue;
++        const double closed=std::sqrt(2.*q/1.225);
++        const double flown=reversal(a,1200.*knot);
++        std::printf("%-14s cover %5.2f mm  closed form %4.0f kt  flown %4.0f kt\n",std::string(id).c_str(),
++            a.plan.wing_support.gauge*1000.,closed/knot,flown/knot);
++        std::fflush(stdout);
++    }
++}

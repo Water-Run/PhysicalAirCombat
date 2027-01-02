@@ -1,0 +1,454 @@
+diff --git a/docs/runway-centrelines.csv b/docs/runway-centrelines.csv
+new file mode 100644
+index 00000000..c2c41d93
+--- /dev/null
++++ b/docs/runway-centrelines.csv
+@@ -0,0 +1,98 @@
++id,end,name,length,width,threshold,plan,way,ref,way_width,way_length,source,date,version,right_at_start,right_at_end,heading_deg,start_past,end_past,bend
++YIXU,08,福州义序,2400,50,legacy,,45169252,08/26,52,2389,,2026-01-12,5,0.0,-0.0,-0.001,1.1,-1.0,3.9
++ZSAM,05,厦门高崎,3357,45,legacy,,35450592,05/23,45,3400,,2026-11-07,12,0.0,-0.2,-0.003,-38.1,64.4,5.1
++ZSFZ,03,福州长乐,3599,45,legacy,,73464925,03/21,45,3600,GPS;wikipedia,2022-05-29,7,1.7,1.0,-0.011,7.1,1.4,2.9
++ZSFZ,04,福州长乐,3599,45,legacy,,1157089279,04/22,45,3600,,2026-06-19,4,6.5,-0.3,-0.107,-122.2,3.9,0.0
++ZSQZ,03,泉州晋江,2601,50,legacy,,48844152,03/21,50,2600,,2023-06-27,7,4.1,3.4,-0.015,2.7,0.2,1.5
++RCBS,06,金门尚义,2956,45,legacy,,35155068,06/24,45,3004,landsat,2023-05-09,7,-21.6,-3.4,0.352,455.8,17.6,1.8
++RCQC,02,澎湖,2991,45,legacy,,31963840,02/20,45,,Bing,2024-04-15,7,-0.0,-0.0,0.0,-289.6,283.0,6.6
++RCMQ,18,台中,3661,45,legacy,,31963158,18/36,61,3659,,2026-01-19,12,-0.0,-0.1,-0.001,-7.5,-7.9,3.7
++RCTP,05L,桃园,3651,60,legacy,,1360646042,05L/23R,60,3660,,2025-11-02,3,-2.3,2.5,0.076,2.8,4.7,0.0
++RCTP,05R,桃园,3802,60,legacy,,1360646043,05R/23L,60,3800,,2025-02-17,1,0.0,1.6,0.024,70.6,-71.5,0.1
++RCSS,10,台北松山,2623,60,legacy,,678331011,10/28,60,2605,,2025-03-22,4,-15.7,-2.4,0.292,-37.5,-61.2,0.3
++RCKH,09,高雄,3085,60,legacy,,678339274,09/27,60,3150,CAA,2026-07-09,6,6.4,-3.1,-0.176,143.5,-397.4,0.0
++RCYU,03,花莲,2735,45,legacy,,9847313,03/21,45,2751,CAA,2025-01-09,7,-5.4,-13.4,-0.169,-11.7,7.4,0.9
++RCYU,03R,花莲,2765,23,legacy,,,,,,,,,,,,,,
++RCFN,04,台东,2449,45,legacy,,118294911,04/22,45,2438,CAA,2025-01-21,6,0.0,-0.1,-0.003,8.4,-5.3,0.4
++ZSSM,06,三明沙县,2600,45,centered,w432047731,432047731,06/24,45,2600,,2022-06-12,3,-0.0,0.1,0.002,-49.1,50.4,0.0
++ZSWY,03,南平武夷山,2400,45,centered,w50893280,50893280,03/21,45,2400,bing,2022-06-13,5,0.0,0.1,0.002,-0.6,1.6,0.0
++ZSLO,03,龙岩冠豸山,2400,50,centered,w57358005,57358005,03/21,50,2400,Yahoo,2026-04-24,7,-0.0,0.1,0.002,23.9,-23.6,0.0
++ZGMX,04,梅州梅县,2400,45,centered,w54690185,54690185,04/22,45,2400,,2025-11-24,5,-0.0,0.1,0.002,-28.5,28.9,0.5
++ZGOW,04,揭阳潮汕,3200,45,centered,w318031911,318031911,04/22,45,3200,,2024-11-19,10,0.0,0.1,0.002,1.2,-0.8,1.9
++ZSCN,03,南昌昌北,3400,45,centered,w61581502,61581502,03/21,45,3400,bing,2022-06-13,19,0.0,0.2,0.003,-60.7,62.6,4.6
++ZSSR,06,上饶三清山,2400,45,centered,w356321911,356321911,06/24,45,2400,,2025-02-06,7,-0.0,0.0,0.001,8.8,-7.1,0.0
++ZSRJ,07,赣州瑞金,2600,45,centered,w1298887179,1298887179,07/25,,,,2024-12-21,3,-0.0,0.0,0.001,2.8,-1.4,0.0
++ZSYH,03,南昌瑶湖,3600,60,centered,w765284820,765284820,03/21,,3600,,2021-08-05,2,0.0,0.2,0.003,-54.9,56.8,0.1
++ZSJU,06,衢州,2600,45,centered,w52096990,52096990,06/24,45,2600,bing,2022-06-13,7,0.0,0.1,0.002,-170.2,172.1,3.2
++ZSLQ,03,台州路桥,2500,60,centered,w1392400493,1392400493,03/21,60,2500,,2026-04-26,2,-0.0,0.1,0.002,0.6,0.6,0.0
++ZSLI,06,丽水莲都,2800,45,centered,w1344544922,1344544922,06/24,45,2800,,2025-01-08,3,0.0,0.1,0.002,-53.8,55.7,0.0
++ZSWZ,03,温州龙湾,3200,45,published,w299421218,299421218,03/21,45,3200,,2025-03-29,6,-0.9,-0.7,0.003,5.8,-6.2,0.0
++RCNN,18L,台南,3050,45,centered,w108371236,108371236,18L/36R,45,3050,CAA,2015-08-26,7,0.0,0.0,0.001,-275.9,275.9,9.0
++RCNN,18R,台南,3050,45,centered,w108371237,108371237,18R/36L,45,3050,CAA,2016-05-29,7,-0.0,-0.0,-0.0,-177.5,177.5,3.9
++RCKU,18R,嘉义,3050,45,centered,w108371564,108371564,,,,,2026-07-10,4,0.0,-0.0,-0.0,4.7,-4.7,0.0
++RCKW,14,恒春,1700,30,centered,w106309957,106309957,14/32,30,1700,,2015-08-27,4,0.0,0.0,0.001,-92.4,92.4,2.8
++RCFG,03,马祖南竿,1580,30,centered,w39888631,39888631,03/21,30,1579,,2025-01-15,9,0.0,0.1,0.001,-3.9,-7.0,0.0
++RCMT,03,马祖北竿,1150,30,centered,w35894357,35894357,03/21,30,1150,CAA,2025-01-14,5,-0.0,0.0,0.001,-0.5,0.8,3.0
++RCCM,02,七美,783,23,centered,w171006073,171006073,02/20,23,783,CAA,2013-09-24,3,-0.0,0.0,0.001,-27.9,27.7,0.1
++RCWA,02,望安,822,23,centered,w31964001,31964001,02/20,23,822,,2014-10-09,4,-2.1,-2.1,0.001,-46.5,47.3,0.0
++RCGI,17,绿岛,917,23,centered,w80675261,80675261,17/35,23,992,CAA,2026-10-16,8,-0.0,0.0,0.001,-36.7,36.7,0.0
++RCLY,13,兰屿,1132,30,centered,w181016088,181016088,13/31,,,,2014-10-09,2,-0.0,0.0,0.001,-22.3,22.3,0.0
++ROIG,04,新石垣,2000,45,published,w114511749,114511749,04/22,45,1500,Bing,2026-03-23,8,2.7,2.8,0.001,0.7,-4.8,0.0
++ROYN,08,与那国,2000,45,published,w1071332644,1071332644,08/26,45,2000,,2025-01-07,2,-0.4,-0.4,0.0,-1.2,-10.1,2.6
++RORH,03,波照间,800,25,centered,w869114211,869114211,03/21,,,,2024-07-26,2,-0.0,0.0,0.0,-54.5,54.4,1.4
++RORT,18,多良间,1500,45,centered,w869117386,869117386,18/36,,1500,,2021-04-04,2,-0.0,-0.0,0.0,-58.7,58.7,0.0
++XMAA,07,厦门翔安,3800,45,centered,w522140037,522140037,07/25,,,,2025-12-24,6,0.0,0.1,0.001,-1.6,1.8,0.0
++XMAA,06,厦门翔安,3600,45,centered,w1157088819,1157088819,06/24,,,,2024-12-31,2,-0.0,0.1,0.001,38.2,-38.0,0.0
++ZSGZ,07,赣州黄金,2600,45,centered,w50062488,50062488,07/25,45,2600,GPS,2025-02-09,6,-0.0,0.0,0.001,1.0,-0.9,0.0
++ZSGS,08,吉安井冈山,2600,45,centered,w222440314,222440314,08/26,,,landsat,2024-01-21,5,0.0,0.0,0.0,18.4,-18.4,1.0
++ZSYC,06,宜春明月山,2400,45,centered,w245855233,245855233,06/24,45,2400,,2024-05-28,4,0.0,0.1,0.002,0.0,0.1,2.9
++ZGHZ,09,惠州平潭,2400,48,centered,w54364075,54364075,09/27,,2400,Yahoo,2020-09-25,7,-0.0,-0.0,-0.0,14.4,-14.4,2.9
++ZGSZ,15,深圳宝安,3400,45,centered,w539432340,539432340,15/33,45,3400,CAAC,2025-01-25,7,-0.0,0.1,0.002,-0.4,0.3,0.0
++ZGSZ,16L,深圳宝安,3800,60,centered,w156066354,156066354,16L/34R,60,3800,CAAC,2026-11-25,15,0.0,0.2,0.002,0.1,-0.2,0.4
++ZGSZ,16R,深圳宝安,3600,45,centered,w1291861219,1291861219,16R/34L,45,3600,,2026-10-26,8,-0.0,0.2,0.002,-2.0,2.0,0.0
++VHHH,07C,香港赤鱲角,3800,60,published,w4956468,4956468,07C/25C,60,3800,HKCAD,2026-05-23,56,12.3,12.3,0.0,269.0,159.1,0.5
++VHHH,07L,香港赤鱲角,3800,60,published,w775198128,775198128,07L/25R,60,3800,,2023-07-18,11,0.7,0.7,0.0,183.0,-172.5,0.0
++VHHH,07R,香港赤鱲角,3800,60,published,w4956469,4956469,07R/25L,60,3800,HKCAD,2026-05-23,32,-4.6,-4.5,0.0,156.5,-1.9,0.4
++TZGA,03,台州湾新区,800,30,centered,w1244828616,1244828616,03/21,30,800,,2026-12-07,2,-0.0,0.0,0.001,-212.3,212.3,0.0
++RCPO,05,新竹,3631,45,centered,w92375412,92375412,23/05,,,,2014-10-09,3,-0.0,0.2,0.003,0.1,-0.0,3.3
++RCQS,04,台东志航,3370,45,centered,w29196996,29196996,04/22,,,,2021-02-17,2,-0.0,0.1,0.001,-280.6,280.7,5.7
++RCAY,36L,冈山,2444,44,centered,w31963542,31963542,,,,,2016-05-29,2,-0.1,0.1,0.006,-295.7,295.6,0.0
++RCAY,36R,冈山,2266,44,centered,w421595406,421595406,,,,,2016-05-29,1,-0.0,-0.0,-0.0,-215.7,215.7,0.0
++RCDC,09,屏东南,2369,45,centered,w132951737,132951737,09/27,,,,2019-05-12,5,-0.0,0.2,0.006,-0.1,0.1,0.0
++RCSQ,08,屏东北,2442,45,centered,w116853122,116853122,08/26,,,,2018-10-30,4,-0.0,-0.1,-0.001,-206.1,206.1,1.4
++RCDI,04,龙潭,983,30,centered,w132864665,132864665,22/04,,,,2017-09-04,4,-0.0,0.1,0.005,-0.1,0.1,3.2
++XTZY,36L,左营,1076,30,centered,w329864460,329864460,18/36 R,,,,2016-12-30,2,0.0,0.0,0.0,-0.1,0.0,0.0
++XTZY,36R,左营,1202,30,centered,w329864461,329864461,18/36 L,,,,2016-12-30,2,-0.0,0.1,0.003,0.3,-0.3,0.7
++RCWK,17,新社,794,30,centered,w197935236,197935236,17/35,,,,2020-05-11,5,-0.0,0.0,0.004,-0.1,0.2,0.6
++RCXY,18,归仁,984,30,centered,w119334030,119334030,18E/36E,,,,2025-09-26,3,0.0,0.1,0.003,-0.2,0.1,0.2
++ZGXN,15,兴宁,2563,45,centered,w54683705,54683705,15L/33R,,,bing,2022-01-30,3,-0.0,0.0,0.001,-0.0,-0.1,4.1
++XJXT,01,南昌向塘,2503,45,centered,w1466353813,1466353813,01/19,,,,2026-01-12,1,-0.0,-0.0,-0.0,0.2,-0.3,0.0
++XJZS,06,樟树,3672,45,centered,w165618187,165618187,06L/24R,,,landsat,2026-09-05,3,0.1,0.3,0.003,0.2,0.0,6.5
++XJXC,06,大余新城,2208,45,centered,w50115990,50115990,,,,,2010-02-12,1,0.0,-0.0,-0.002,0.2,-0.2,0.0
++XFHA,04,惠安,2505,45,centered,w151874313,151874313,04/22,,,bing,2021-10-10,3,-0.0,0.2,0.004,-0.2,0.2,0.0
++XFLX,09,漳州龙溪,3065,45,centered,w51808054,51808054,09,,,bing,2026-03-08,6,0.0,-0.1,-0.002,-0.2,0.1,0.5
++XFLT,04,福清龙田,2394,45,centered,w51845175,51845175,04/22,,,Yahoo,2024-03-02,6,0.0,0.1,0.001,-0.1,0.3,4.3
++VHSK,11,香港石岗,1884,34,centered,w160073854,160073854,11/29,37,1905,,2020-07-30,9,0.0,0.1,0.003,-3.3,3.3,0.1
++XFSM,11,霞浦水门,2602,45,centered,w205204308,205204308,11/29,,2600,,2026-02-24,5,0.1,0.2,0.002,0.2,-0.3,0.0
++XFZP,07,漳浦,1617,30,centered,w919099959,919099959,,,1700,,2021-07-14,2,-0.0,-0.1,-0.002,-0.1,0.1,3.1
++ZGGG,02L,广州白云,3800,60,centered,w35449797,35449797,02L/20R,60,3800,,2026-01-19,14,-0.0,1.0,0.015,-0.0,-1.4,4.3
++ZGGG,02R,广州白云,3800,60,centered,w434895844,434895844,02R/20L,60,3800,,2025-01-09,10,-0.0,1.1,0.017,-5.4,4.7,4.1
++ZGGG,01R,广州白云,3600,45,centered,w35449798,35449798,01R/19L,45,3600,,2025-01-15,13,-0.0,0.5,0.008,-1.5,0.8,2.5
++ZGGG,01L,广州白云,3400,45,centered,w1205687420,1205687420,01L/19R,45,3400,,2025-02-18,8,-0.0,0.5,0.008,-5.3,4.6,0.0
++ZGGG,03,广州白云,3600,45,centered,w1347919898,1347919898,03/21,45,3600,,2026-04-24,14,-0.1,0.7,0.012,-9.2,8.5,0.0
++VMMC,16,澳门,3360,45,centered,w678328343,678328343,16/34,,3420,,2023-02-28,5,-0.0,-0.9,-0.015,360.6,-366.0,0.0
++ZGSD,05,珠海金湾,4000,45,centered,w140576955,140576955,05/23,,,,2026-11-07,7,-0.0,2.3,0.034,-2.0,2.1,3.3
++ZGFS,01,佛山沙堤,2790,45,centered,w39951879,39951879,01/19,45,2800,Bing,2026-04-27,16,0.1,0.7,0.013,-0.0,-1.5,0.2
++ZGHA,18R,长沙黄花,3200,45,centered,w412477302,412477302,18R/36L,45,3200,,2023-11-21,15,0.0,-0.2,-0.004,0.0,-0.2,0.0
++ZGHA,18L,长沙黄花,3800,60,centered,w472230121,472230121,18L/36R,60,3800,,2023-11-19,8,-0.0,-0.0,-0.0,0.0,-1.4,0.0
++ZGHY,04,衡阳南岳,2600,45,centered,w525117689,525117689,04/22,45,2600,,2026-08-27,6,-0.1,0.7,0.016,0.0,-0.9,0.8
++ZGCZ,07,郴州北湖,2600,45,centered,w616265821,616265821,07/25,45,2600,,2022-06-07,5,-0.0,0.5,0.012,-57.7,59.2,0.0
++ZGSG,15,韶关丹霞,2790,45,centered,w156072201,156072201,15/33,45,2800,bing,2024-10-23,6,-0.0,-0.8,-0.017,0.0,-0.1,2.1
++ZGYJ,17,阳江合山,591,30,centered,w629052096,629052096,17/35,,600,,2021-03-12,3,0.0,-0.2,-0.018,0.0,-0.2,2.4
++XGSJ,01,中山三角,644,23,centered,w1229047365,1229047365,01/19,,700,,2026-03-24,3,-0.0,0.0,0.006,0.0,0.2,0.0
++XGLZ,01,珠海莲洲,896,30,centered,w915352667,915352667,01/19,,,,2021-03-10,1,-0.0,0.2,0.013,-0.1,-0.0,0.0
++XHLS,03,株洲芦淞,914,30,centered,w638265717,638265717,03/21,30,800,,2023-09-20,3,-0.0,0.2,0.015,0.0,-0.1,0.0
++XHDP,18,衡阳大浦,798,30,centered,w1207981082,1207981082,18/36,30,800,,2023-09-20,3,-0.0,0.0,0.003,0.0,-0.1,0.0
++XGCC,14,广州岑村,1795,45,centered,w49214452,49214452,14/32,,,,2019-10-28,6,0.0,-0.6,-0.019,0.0,0.2,0.7
++XGFH,01,三水范湖,794,30,centered,w356956821,356956821,01/19,,,,2024-05-14,2,0.0,0.1,0.007,-0.0,0.2,2.0
++XHLY,04,耒阳,2969,45,centered,w50308691,50308691,,,,bing,2026-11-07,5,0.0,1.1,0.021,0.0,0.5,2.6
+diff --git a/tools/bake_terrain.py b/tools/bake_terrain.py
+index 589fafb6..b4e85cd4 100644
+--- a/tools/bake_terrain.py
++++ b/tools/bake_terrain.py
+@@ -42,46 +42,68 @@ def fetch(block):
+     return path, sha256(path.read_bytes()).hexdigest()
+ 
+ 
++def grading(r, east, north):
++    """Distance from a strip, and its say over the ground there: 0 where it sets
++    the height, 1 where it has none. Linear in between."""
++    theta = math.radians(r["heading"])
++    forward = east*math.sin(theta)+north*math.cos(theta)
++    right = east*math.cos(theta)-north*math.sin(theta)
++    distance = np.hypot(np.maximum(0,np.maximum(-forward,forward-r["length"])), right)
++    # Cover the bilinear interpolation footprint of the wheels. The
++    # smallest strips have no parallel taxiway, and their shoulders
++    # must end before grading turns a nearby channel into dry land.
++    margin, blend = (195., 165.) if r["length"] < 1800 else (320., 440.)
++    plan = PLANS.get(r["id"]+"-"+r["end"], {})
++    margin, blend = plan.get("margin",margin), plan.get("blend",blend)
++    t = np.clip((distance-margin)/blend,0,1)
++    # Older elevation and water surveys predate some mountain cuttings
++    # and reclaimed aprons. Grade the whole fitted footprint. Inside
++    # both intervals the signed distances must be clamped to zero
++    # before taking their norm or a trough forms beneath the apron.
++    for start,end,left,side,apron_blend in plan.get("platforms",[]):
++        along = np.maximum(0,np.maximum(start-forward,forward-end))
++        across = np.maximum(0,np.maximum(left-right,right-side))
++        t = np.minimum(t,np.hypot(along,across)/apron_blend)
++    # A lane that crosses the sea between an island strip and its terminal.
++    for start,near,end,far,half,slope in plan.get("banks",[]):
++        u, v = end-start, far-near
++        part = np.clip(((forward-start)*u+(right-near)*v)/(u*u+v*v),0,1)
++        away = np.hypot(forward-start-part*u,right-near-part*v)
++        t = np.minimum(t,np.maximum(0,away-half)/slope)
++    return distance, t, margin
++
++
++def graded(points):
++    """The least such share of any strip at each point, and the height of the
++    lowest strip that has a say. Reclaimed land must not rise above it."""
++    lon, lat = np.asarray(points, float).T
++    share, level = np.ones(len(lon)), np.full(len(lon), np.inf)
++    for r in AIRFIELDS:
++        s = np.flatnonzero((np.abs(lon-r["lon"]) < .06) & (np.abs(lat-r["lat"]) < .06))
++        if not len(s):
++            continue
++        t = grading(r, (lon[s]-r["lon"])*111320*math.cos(math.radians(r["lat"])), (lat[s]-r["lat"])*110780)[1]
++        share[s] = np.minimum(share[s], t)
++        level[s[t < 1]] = np.minimum(level[s[t < 1]], r["alt"])
++    return share, level
++
++
+ def flatten(h, lon, lat):
+     # Make the narrow wheel-contact strip coplanar with the rendered tarmac.
+     # The transition is outside the runway, taxiway and graded shoulder.
+     for r in AIRFIELDS:
+         if not (lon-.07<r["lon"]<lon+1.07 and lat-.07<r["lat"]<lat+1.07):
+             continue
+-        theta = math.radians(r["heading"])
+         x0, x1 = max(0,int((r["lon"]-lon-.06)*R)), min(R+1,int((r["lon"]-lon+.06)*R)+1)
+         y0, y1 = max(0,int((r["lat"]-lat-.06)*R)), min(R+1,int((r["lat"]-lat+.06)*R)+1)
+         if x1<=x0 or y1<=y0:
+             continue
+         east = (lon + np.arange(x0,x1)/R-r["lon"])*111320*math.cos(math.radians(r["lat"]))
+         north = (lat + np.arange(y0,y1)[:,None]/R-r["lat"])*110780
+-        forward = east*math.sin(theta)+north*math.cos(theta)
+-        right = east*math.cos(theta)-north*math.sin(theta)
+-        distance = np.hypot(np.maximum(0,np.maximum(-forward,forward-r["length"])), right)
+-        # Cover the bilinear interpolation footprint of the wheels. The
+-        # smallest strips have no parallel taxiway, and their shoulders
+-        # must end before grading turns a nearby channel into dry land.
+-        margin, blend = (195., 165.) if r["length"] < 1800 else (320., 440.)
+-        plan = PLANS.get(r["id"]+"-"+r["end"], {})
+-        margin, blend = plan.get("margin",margin), plan.get("blend",blend)
+-        t = np.clip((distance-margin)/blend,0,1)
+-        # Older elevation and water surveys predate some mountain cuttings
+-        # and reclaimed aprons. Grade the whole fitted footprint. Inside
+-        # both intervals the signed distances must be clamped to zero
+-        # before taking their norm or a trough forms beneath the apron.
+-        for start,end,left,side,apron_blend in plan.get("platforms",[]):
+-            along = np.maximum(0,np.maximum(start-forward,forward-end))
+-            across = np.maximum(0,np.maximum(left-right,right-side))
+-            t = np.minimum(t,np.hypot(along,across)/apron_blend)
+-        # A lane that crosses the sea between an island strip and its terminal.
+-        for start,near,end,far,half,slope in plan.get("banks",[]):
+-            u, v = end-start, far-near
+-            part = np.clip(((forward-start)*u+(right-near)*v)/(u*u+v*v),0,1)
+-            away = np.hypot(forward-start-part*u,right-near-part*v)
+-            t = np.minimum(t,np.maximum(0,away-half)/slope)
++        distance, t, margin = grading(r, east, north)
+         window = h[y0:y1,x0:x1]
+         # Outside its own shoulder a strip never pushes the shore out.
+-        if r["length"] < 1800 or "fitted" in plan:
++        if r["length"] < 1800 or "fitted" in PLANS.get(r["id"]+"-"+r["end"], {}):
+             t[(window == SEA) & (distance > margin)] = 1.
+         t = t*t*(3.-2.*t)
+         window[:] = np.rint(r["alt"]*(1-t)+window*t)
+diff --git a/tools/reclaimed.py b/tools/reclaimed.py
+index 1d1939f7..99235331 100644
+--- a/tools/reclaimed.py
++++ b/tools/reclaimed.py
+@@ -2,6 +2,7 @@
+ """Find land that is newer than the land cover and give it a height.
+ 
+ python tools/reclaimed.py [--check] [--banks OLD_SHORE_GRADES] [--leave LIST...]
++python tools/reclaimed.py --why TABLE
+ 
+ The land cover is of 2021. The coastline, the mapped water and the roads are
+ of December 2026. Where they disagree the newer map wins, but not on the word
+@@ -18,6 +19,10 @@ mapped, and one of these holds.
+   These keep one metre like the ponds of strait.low, and the water layer draws
+   them. Rivers, canals, lagoons and harbours stay at the sea.
+ 
++A runway keeps the ground it levels, as wide as bake_terrain.py grades it.
++Around that, as far as the grading still has a say, only roads get a bank, and
++it stays at or below the runway.
++
+ Islands that fall between the nodes stay out. strait_islets.py draws them with
+ their own outline, and a raised node would replace it. It has to have run once
+ with --extract.
+@@ -34,6 +39,9 @@ the city has been seated, deck_steps.py finds those places and --leave keeps
+ the nodes around them in the sea. They are listed as left, and as kept too, so
+ coast_water.py has to run again.
+ 
++--why takes the roads that the installed city still has on the sea and writes
++the first condition that each of them misses.
++
+ Areas are listed as reclaimed_deg in data/strait.json. Map data (c)
+ OpenStreetMap contributors, ODbL 1.0.
+ """
+@@ -45,7 +53,7 @@ import numpy as np
+ from scipy.ndimage import label, uniform_filter
+ from scipy.spatial import cKDTree
+ 
+-from bake_terrain import CACHE, DATA, DEST, EAST, KINDS, R, RECLAIMED, SOUTH, WEST, fetch, grid, strait_sea
++from bake_terrain import CACHE, DATA, DEST, EAST, KINDS, R, RECLAIMED, SOUTH, WEST, fetch, graded, grid, strait_sea
+ 
+ SURVEYED = 1_017_200_000  # first way number of 2022
+ STREETS = {"trunk", "primary", "secondary", "tertiary", "residential", "living_street", "unclassified"}
+@@ -53,6 +61,7 @@ DENSE = 1.5               # km of newer streets on one km2
+ BLOCK = 300               # street cells in a degree, 370 m
+ NEAR, LOW, HIGH = 60., 1, 4
+ DYKE = 60.                # metres from the edge of a pond
++BANKED = 1e-9             # share of the ground that a runway leaves to a road bank
+ DRAWN = -.5               # ground.gdshader draws the sea below this height
+ METRES = np.array([102_500., 110_790.])
+ COLUMNS = (EAST-WEST)*R+1
+@@ -215,15 +224,15 @@ def missed(shapes, archive, corner):
+     return out
+ 
+ 
+-def survey(source, box, keys, db, water, graded, held, left):
++def survey(source, box, keys, db, water, banks, held, left):
+     """Nodes and heights of the blocks, of the roads and of the ponds in one box."""
+     import shapely as sp
+-    from shore_grades import inside, runways
++    from shore_grades import inside
+     from strait_islets import islands
+     w, s, e, n = box
+     archive, corner = heights(box, held)
+     fixed = np.zeros(archive.shape, bool)
+-    gy, gx = graded[0]+SOUTH*R-corner[1], graded[1]+WEST*R-corner[0]
++    gy, gx = banks[0]+SOUTH*R-corner[1], banks[1]+WEST*R-corner[0]
+     here = (gy >= 0) & (gy < len(archive)) & (gx >= 0) & (gx < archive.shape[1])
+     fixed[gy[here], gx[here]] = True
+     # Strictly inside the box. Its edges belong to the sectors next door.
+@@ -243,12 +252,15 @@ def survey(source, box, keys, db, water, graded, held, left):
+     nodes = np.argwhere(open_)[:, ::-1]+corner
+     col, row = ((nodes/R-[w, s])*BLOCK).astype(int).T
+     nodes = nodes[dense[np.minimum(row, len(dense)-1), np.minimum(col, dense.shape[1]-1)] >= DENSE]
+-    def dry(p):
+-        ok = inside(db, p) & ~runways(p)
++    def dry(p, share):
++        ok = inside(db, p) & (graded(p)[0] >= share)
+         ok[water.query(sp.points(p), predicate="intersects")[0]] = False
+         return ok
+-    nodes = nodes[dry(nodes/R)]
+-    filled = np.column_stack((nodes, levels(nodes, clear, height)))
++    def heighten(p):
++        # Beside a runway no higher than the runway, or the grading would leave a dam.
++        return np.column_stack((p, np.maximum(LOW, np.minimum(levels(p, clear, height), graded(p/R)[1])).astype(np.int64)))
++    nodes = nodes[dry(nodes/R, 1.)]
++    filled = heighten(nodes)
+     # Only roads drawn in the sea need a bank. Those on the slope of a shore keep the shoreline they have.
+     field = np.where(fixed, np.maximum(archive, 1), archive).astype(np.float32)
+     # Kept nodes are dry by their own bank or mesh, except those that went back to the sea.
+@@ -257,19 +269,19 @@ def survey(source, box, keys, db, water, graded, held, left):
+     field[gy[here], gx[here]] = archive[gy[here], gx[here]]
+     wet = lambda p: p[afloat(field, p*R-corner)]
+     ground = wet(ground)
+-    bank = supports(np.concatenate((ground[dry(ground)], wet(walls))), look)
+-    bank = bank[~np.isin(numbers(bank), numbers(nodes)) & ~runways(bank/R)]
++    bank = supports(np.concatenate((ground[dry(ground, BANKED)], wet(walls))), look)
++    bank = bank[~np.isin(numbers(bank), numbers(nodes)) & (graded(bank/R)[0] >= BANKED)]
+     # What is left of the ponds around them.
+     basins, others = ponds(source, keys, box)
+     rest = np.argwhere(open_)[:, ::-1]+corner
+-    rest = rest[~np.isin(numbers(rest), np.concatenate((numbers(nodes), numbers(bank)))) & ~runways(rest/R)]
++    rest = rest[~np.isin(numbers(rest), np.concatenate((numbers(nodes), numbers(bank)))) & (graded(rest/R)[0] >= 1.)]
+     at = sp.points(rest/R)
+     beside = np.zeros(len(rest), bool)
+     beside[basins.query(at, predicate="dwithin", distance=DYKE/METRES[0])[0]] = True
+     beside[others.query(at, predicate="intersects")[0]] = False
+     rest = rest[beside]
+     rest = rest[inside(db, rest/R)]
+-    return filled, np.column_stack((bank, levels(bank, clear, height))), np.column_stack((rest, np.full(len(rest), LOW)))
++    return filled, heighten(bank), np.column_stack((rest, np.full(len(rest), LOW)))
+ 
+ 
+ def groups(nodes, least=.3):
+@@ -301,10 +313,10 @@ def within(ids, boxes):
+ 
+ def build(source, keys, boxes, kept, supports, left):
+     from shore_grades import land, mapped_water
+-    db, water, graded, sunk = land(source, keys), mapped_water(source, keys), np.divmod(kept, COLUMNS), np.divmod(left, COLUMNS)
++    db, water, banks, sunk = land(source, keys), mapped_water(source, keys), np.divmod(kept, COLUMNS), np.divmod(left, COLUMNS)
+     record = {name: [] for name in KINDS}
+     for box in boxes:
+-        for name, rows in zip(record, survey(source, box, keys, db, water, graded, supports, sunk)):
++        for name, rows in zip(record, survey(source, box, keys, db, water, banks, supports, sunk)):
+             record[name].append(rows)
+     out = dict(credit=CREDIT, step=R, west=WEST, south=SOUTH, kept=kept.tolist(), left=left.tolist(), supports=supports.tolist())
+     for name, parts in record.items():
+@@ -315,6 +327,30 @@ def build(source, keys, boxes, kept, supports, left):
+     return out
+ 
+ 
++def missing(source, keys, boxes, record, points):
++    """The first condition that a road at sea misses, for longitudes and latitudes."""
++    import shapely as sp
++    from shore_grades import inside, land, mapped_water
++    cell = np.floor(points*R).astype(np.int64)
++    corners = numbers((cell[:, None]+[[0, 0], [1, 0], [0, 1], [1, 1]]).reshape(-1, 2)).reshape(-1, 4)
++    named = lambda key: np.isin(corners, np.array(record.get(key, []), np.int64)).any(axis=1)
++    at, db = sp.points(points), land(source, keys)
++    wet = np.zeros(len(points), bool)
++    wet[mapped_water(source, keys).query(at, predicate="intersects")[0]] = True
++    surveyed = np.zeros(len(points), bool)
++    surveyed[db.query(at, predicate="dwithin", distance=.25)[0]] = True
++    drawn = [roads(source, keys, box)[1] for box in boxes]
++    near = cKDTree(np.concatenate(drawn)*METRES).query(points*METRES)[0] < 60.
++    boxed = np.any([(points[:, 0] > w) & (points[:, 0] < e) & (points[:, 1] > s) & (points[:, 1] < n) for w, s, e, n in boxes], axis=0)
++    why = np.full(len(points), "open", object)
++    for name, misses in reversed((
++            ("outside the area", ~boxed), ("left beside a bridge", named("left")), ("no coastline survey", ~surveyed),
++            ("beyond the coastline", ~inside(db, points)), ("in mapped water", wet), ("levelled for a runway", graded(points)[0] < BANKED),
++            ("no such road on the ground", ~near), ("older bank", named("kept")), ("older footing", named("supports")))):
++        why[misses] = name
++    return why
++
++
+ def main():
+     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     cli.add_argument("--source", type=Path, default=CACHE)
+@@ -322,10 +358,25 @@ def main():
+     cli.add_argument("--banks", type=Path, help="start over, with the shore-grades.bin from before the fill and the installed shore supports. "
+                      "Without it the nodes named in the last list are kept: later banks and supports follow the fill.")
+     cli.add_argument("--leave", type=Path, nargs="+", default=(), help="lists of deck_steps.py with nodes that stay as they were")
++    cli.add_argument("--why", type=Path, help="write what the roads still at sea miss, and nothing else")
++    cli.add_argument("--jobs", type=int, default=4)
+     cli.add_argument("--check", action="store_true")
+     args = cli.parse_args()
+     area = json.loads((DATA/"strait.json").read_text("utf8"))
+     boxes = area.get("reclaimed_deg", [])
++    if args.why:
++        import roads_at_sea
++        points, km = roads_at_sea.places(DATA/"city", args.jobs)
++        why = missing(args.source, args.extracts, boxes, json.loads(RECLAIMED.read_text("utf8")), points)
++        lines = ["km,lat,lon,missing"]
++        for r in roads_at_sea.groups(points, km):
++            for name in sorted(set(why[r]), key=lambda k: -km[r][why[r] == k].sum()):
++                s = r[why[r] == name]
++                lines.append(f"{km[s].sum():.3f},{np.average(points[s, 1], weights=km[s]):.4f},{np.average(points[s, 0], weights=km[s]):.4f},{name}")
++        args.why.write_text("\n".join(lines)+"\n", "utf8", newline="\n")
++        for name in sorted(set(why)):
++            print(f"{km[why == name].sum():6.2f} km {name}")
++        return
+     if args.banks:
+         from coast_water import banks, seated
+         y, x = (np.concatenate(v) for v in zip(banks(args.banks), seated(DATA/"city", area.get("seated_deg", []))))
+diff --git a/tools/roads_at_sea.py b/tools/roads_at_sea.py
+index 2c972e2b..cef11dd1 100644
+--- a/tools/roads_at_sea.py
++++ b/tools/roads_at_sea.py
+@@ -87,7 +87,7 @@ def sector(job):
+     city, key = job
+     with (city/(key+".blocks")).open("rb") as f:
+         _, _, lon, lat, east, north = struct.unpack("<4sI4d", f.read(40))
+-    total, found = 0., Counter()
++    total, found = 0., [np.zeros((0, 3))]
+     path = city/(key+".roads")
+     for head, body, _ in city_regrade.road_pages(street_pages.classic(path.read_bytes())) if path.exists() else ():
+         n = head[2]
+@@ -100,9 +100,38 @@ def sector(job):
+         km, mid = np.hypot(*along.T)*.001, v.mean(axis=1)
+         y, x = lat-mid[:, 2]/north, lon+mid[:, 0]/east
+         total += km.sum()
+-        for i in np.flatnonzero(afloat(bed, y, x, v[:, :, 1].max(axis=1), east, north)):
+-            found[math.floor(y[i]/CELL), math.floor(x[i]/CELL)] += km[i]
+-    return lon, total, found
++        s = afloat(bed, y, x, v[:, :, 1].max(axis=1), east, north)
++        found.append(np.column_stack((y[s], x[s], km[s])))
++    return lon, total, np.concatenate(found)
++
++
++def cell(row):
++    return math.floor(row[0]/CELL), math.floor(row[1]/CELL)
++
++
++def places(city, jobs):
++    """Longitude and latitude of every piece of road at sea, and its kilometres."""
++    rows = json.loads((city/"districts.json").read_text("utf8"))
++    with Pool(jobs, start, (city,)) as pool:
++        found = np.concatenate([r for _, _, r in pool.imap(sector, [(city, r["key"]) for r in rows], 4)])
++    return found[:, [1, 0]], found[:, 2]
++
++
++def groups(points, km):
++    """The pieces of each group of touching cells, longest first."""
++    at = defaultdict(list)
++    for i, (lon, lat) in enumerate(points):
++        at[cell((lat, lon))].append(i)
++    out, left = [], dict(at)
++    while left:
++        todo, group = [next(iter(left))], []
++        while todo:
++            c = todo.pop()
++            if c in left:
++                group += left.pop(c)
++                todo += [(c[0]+i, c[1]+j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
++        out.append(np.array(group))
++    return sorted(out, key=lambda g: -km[g].sum())
+ 
+ 
+ def survey(city, jobs):
+@@ -112,9 +141,9 @@ def survey(city, jobs):
+         for lon, km, found in pool.imap_unordered(sector, [(city, r["key"]) for r in rows], 4):
+             area = next(k for k, (w, e) in AREAS.items() if w <= lon < e)
+             total[area] += km
+-            sea[area] += sum(found.values())
+-            for at, v in found.items():
+-                cells[at] += v
++            sea[area] += found[:, 2].sum()
++            for r in found:
++                cells[cell(r)] += r[2]
+     table = [dict(kind="area", name=k, road_km=f"{total[k]:.0f}", sea_km=f"{sea[k]:.1f}", share_pct=f"{100*sea[k]/max(1., total[k]):.3f}", lat="", lon="") for k in AREAS]
+     for k, g in enumerate(nets(cells)):
+         # The longest of the rest are listed for a look at them, and not checked.

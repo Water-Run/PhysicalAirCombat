@@ -1,0 +1,3725 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 99a4141c..75d4e189 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -204,6 +204,12 @@ if(AIRCOMBAT_SIM)
+     target_link_libraries(runway_strips PRIVATE aircombat_sim)
+     target_include_directories(runway_strips SYSTEM PRIVATE third_party/json)
+     add_test(NAME runway_strips COMMAND runway_strips ${CMAKE_CURRENT_SOURCE_DIR}/data)
++    add_executable(mass_heights tests/mass_heights.cpp)
++    target_link_libraries(mass_heights PRIVATE aircombat_sim)
++    add_test(NAME mass_heights COMMAND mass_heights ${CMAKE_CURRENT_SOURCE_DIR})
++    add_executable(station_mass tests/station_mass.cpp)
++    target_link_libraries(station_mass PRIVATE aircombat_sim)
++    add_test(NAME station_mass COMMAND station_mass ${CMAKE_CURRENT_SOURCE_DIR})
+     add_executable(antei_test tests/antei.cpp)
+     target_link_libraries(antei_test PRIVATE aircombat_sim)
+     add_test(NAME antei_transport COMMAND antei_test ${CMAKE_CURRENT_SOURCE_DIR})
+diff --git a/data/escape_trials.json b/data/escape_trials.json
+index ef143a26..4c6234be 100644
+--- a/data/escape_trials.json
++++ b/data/escape_trials.json
+@@ -9,7 +9,7 @@
+       "peakG": 6.233,
+       "phase": 6,
+       "release": 0.402,
+-      "rise": 20.636,
++      "rise": 20.637,
+       "touchdown": 5.868
+     },
+     {
+@@ -21,7 +21,7 @@
+       "peakG": 9.763,
+       "phase": 5,
+       "release": 0.361,
+-      "rise": 13.438,
++      "rise": 13.459,
+       "touchdown": 0.0
+     },
+     {
+@@ -33,7 +33,7 @@
+       "peakG": 15.145,
+       "phase": 5,
+       "release": 1.124,
+-      "rise": 14.756,
++      "rise": 14.774,
+       "touchdown": 0.0
+     },
+     {
+@@ -45,7 +45,7 @@
+       "peakG": 7.586,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.971,
++      "rise": 12.979,
+       "touchdown": 0.0
+     },
+     {
+@@ -54,11 +54,11 @@
+       "injury": 1.0,
+       "launch": 0.165,
+       "open": -1.0,
+-      "peakG": 10.582,
++      "peakG": 10.602,
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 29.148
++      "touchdown": 29.16
+     }
+   ],
+   "F-15C": [
+@@ -71,7 +71,7 @@
+       "peakG": 6.79,
+       "phase": 6,
+       "release": 0.452,
+-      "rise": 24.745,
++      "rise": 24.749,
+       "touchdown": 5.732
+     },
+     {
+@@ -79,11 +79,11 @@
+       "drogue": 0.0,
+       "injury": 0.0,
+       "launch": 0.204,
+-      "open": 1.781,
+-      "peakG": 9.739,
++      "open": 1.783,
++      "peakG": 9.738,
+       "phase": 5,
+       "release": 0.452,
+-      "rise": 16.132,
++      "rise": 16.178,
+       "touchdown": 0.0
+     },
+     {
+@@ -91,11 +91,11 @@
+       "drogue": 1.0,
+       "injury": 0.005,
+       "launch": 0.139,
+-      "open": 2.511,
+-      "peakG": 15.619,
++      "open": 2.513,
++      "peakG": 15.618,
+       "phase": 5,
+       "release": 1.252,
+-      "rise": 16.149,
++      "rise": 16.194,
+       "touchdown": 0.0
+     },
+     {
+@@ -107,7 +107,7 @@
+       "peakG": 7.825,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 14.14,
++      "rise": 14.162,
+       "touchdown": 0.0
+     },
+     {
+@@ -120,7 +120,7 @@
+       "phase": 7,
+       "release": 0.452,
+       "rise": 0.0,
+-      "touchdown": 34.807
++      "touchdown": 34.819
+     }
+   ],
+   "F-20": [
+@@ -142,10 +142,10 @@
+       "injury": 0.0,
+       "launch": 0.206,
+       "open": 1.198,
+-      "peakG": 9.751,
++      "peakG": 9.752,
+       "phase": 5,
+       "release": 0.381,
+-      "rise": 11.923,
++      "rise": 11.912,
+       "touchdown": 0.0
+     },
+     {
+@@ -157,7 +157,7 @@
+       "peakG": 15.0,
+       "phase": 5,
+       "release": 1.157,
+-      "rise": 13.087,
++      "rise": 13.076,
+       "touchdown": 0.0
+     },
+     {
+@@ -169,7 +169,7 @@
+       "peakG": 7.504,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 11.699,
++      "rise": 11.695,
+       "touchdown": 0.0
+     },
+     {
+@@ -182,7 +182,7 @@
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 27.206
++      "touchdown": 27.205
+     }
+   ],
+   "F-CK-1A": [
+@@ -195,7 +195,7 @@
+       "peakG": 6.523,
+       "phase": 6,
+       "release": 0.417,
+-      "rise": 20.473,
++      "rise": 20.48,
+       "touchdown": 5.907
+     },
+     {
+@@ -216,10 +216,10 @@
+       "injury": 0.003,
+       "launch": 0.137,
+       "open": 2.276,
+-      "peakG": 15.077,
++      "peakG": 15.076,
+       "phase": 5,
+       "release": 1.17,
+-      "rise": 14.11,
++      "rise": 14.137,
+       "touchdown": 0.0
+     },
+     {
+@@ -228,10 +228,10 @@
+       "injury": 0.0,
+       "launch": 0.159,
+       "open": -1.0,
+-      "peakG": 7.547,
++      "peakG": 7.548,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.486,
++      "rise": 12.497,
+       "touchdown": 0.0
+     },
+     {
+@@ -269,7 +269,7 @@
+       "peakG": 9.763,
+       "phase": 5,
+       "release": 0.361,
+-      "rise": 13.25,
++      "rise": 13.248,
+       "touchdown": 0.0
+     },
+     {
+@@ -281,7 +281,7 @@
+       "peakG": 15.14,
+       "phase": 5,
+       "release": 1.124,
+-      "rise": 14.838,
++      "rise": 14.845,
+       "touchdown": 0.0
+     },
+     {
+@@ -293,7 +293,7 @@
+       "peakG": 7.585,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.947,
++      "rise": 12.951,
+       "touchdown": 0.0
+     },
+     {
+@@ -302,11 +302,11 @@
+       "injury": 1.0,
+       "launch": 0.176,
+       "open": -1.0,
+-      "peakG": 10.584,
++      "peakG": 10.604,
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 29.13
++      "touchdown": 29.133
+     }
+   ],
+   "J-10A": [
+@@ -331,7 +331,7 @@
+       "peakG": 9.752,
+       "phase": 5,
+       "release": 0.411,
+-      "rise": 13.606,
++      "rise": 13.603,
+       "touchdown": 0.0
+     },
+     {
+@@ -340,10 +340,10 @@
+       "injury": 0.002,
+       "launch": 0.137,
+       "open": 2.276,
+-      "peakG": 14.948,
++      "peakG": 14.949,
+       "phase": 5,
+       "release": 1.178,
+-      "rise": 14.398,
++      "rise": 14.376,
+       "touchdown": 0.0
+     },
+     {
+@@ -352,10 +352,10 @@
+       "injury": 0.0,
+       "launch": 0.159,
+       "open": -1.0,
+-      "peakG": 7.693,
++      "peakG": 7.692,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.901,
++      "rise": 12.89,
+       "touchdown": 0.0
+     },
+     {
+@@ -368,21 +368,21 @@
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 30.326
++      "touchdown": 30.245
+     }
+   ],
+   "J-12": [
+     {
+       "condition": 1,
+       "drogue": 0.0,
+-      "injury": 0.065,
++      "injury": 0.064,
+       "launch": 0.2,
+       "open": -1.0,
+-      "peakG": 1.638,
++      "peakG": 1.643,
+       "phase": 7,
+       "release": 0.841,
+-      "rise": 10.023,
+-      "touchdown": 11.215
++      "rise": 10.038,
++      "touchdown": 11.2
+     },
+     {
+       "condition": 0,
+@@ -393,7 +393,7 @@
+       "peakG": 9.563,
+       "phase": 5,
+       "release": 0.841,
+-      "rise": 6.843,
++      "rise": 6.85,
+       "touchdown": 0.0
+     },
+     {
+@@ -402,10 +402,10 @@
+       "injury": 0.0,
+       "launch": 0.135,
+       "open": 2.6,
+-      "peakG": 13.39,
++      "peakG": 13.391,
+       "phase": 5,
+       "release": 1.574,
+-      "rise": 7.034,
++      "rise": 7.014,
+       "touchdown": 0.0
+     },
+     {
+@@ -417,7 +417,7 @@
+       "peakG": 6.647,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 6.785,
++      "rise": 6.777,
+       "touchdown": 0.0
+     },
+     {
+@@ -430,7 +430,7 @@
+       "phase": 7,
+       "release": 0.841,
+       "rise": 0.0,
+-      "touchdown": 37.051
++      "touchdown": 37.052
+     }
+   ],
+   "J-7G": [
+@@ -443,7 +443,7 @@
+       "peakG": 6.671,
+       "phase": 6,
+       "release": 0.411,
+-      "rise": 20.839,
++      "rise": 20.84,
+       "touchdown": 5.981
+     },
+     {
+@@ -455,7 +455,7 @@
+       "peakG": 9.753,
+       "phase": 5,
+       "release": 0.411,
+-      "rise": 13.53,
++      "rise": 13.536,
+       "touchdown": 0.0
+     },
+     {
+@@ -464,10 +464,10 @@
+       "injury": 0.002,
+       "launch": 0.137,
+       "open": 2.274,
+-      "peakG": 14.936,
++      "peakG": 14.935,
+       "phase": 5,
+       "release": 1.176,
+-      "rise": 14.574,
++      "rise": 14.586,
+       "touchdown": 0.0
+     },
+     {
+@@ -479,7 +479,7 @@
+       "peakG": 7.689,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.844,
++      "rise": 12.85,
+       "touchdown": 0.0
+     },
+     {
+@@ -492,7 +492,7 @@
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 29.993
++      "touchdown": 30.074
+     }
+   ],
+   "J-8I": [
+@@ -517,7 +517,7 @@
+       "peakG": 9.766,
+       "phase": 5,
+       "release": 0.361,
+-      "rise": 12.807,
++      "rise": 12.805,
+       "touchdown": 0.0
+     },
+     {
+@@ -529,7 +529,7 @@
+       "peakG": 15.134,
+       "phase": 5,
+       "release": 1.124,
+-      "rise": 14.029,
++      "rise": 14.039,
+       "touchdown": 0.0
+     },
+     {
+@@ -541,7 +541,7 @@
+       "peakG": 7.585,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.557,
++      "rise": 12.561,
+       "touchdown": 0.0
+     },
+     {
+@@ -561,14 +561,14 @@
+     {
+       "condition": 1,
+       "drogue": 0.185,
+-      "injury": 0.039,
++      "injury": 0.04,
+       "launch": 0.202,
+       "open": -1.0,
+-      "peakG": 2.074,
++      "peakG": 2.071,
+       "phase": 7,
+       "release": 1.502,
+-      "rise": 11.309,
+-      "touchdown": 10.33
++      "rise": 11.291,
++      "touchdown": 10.37
+     },
+     {
+       "condition": 0,
+@@ -579,7 +579,7 @@
+       "peakG": 9.043,
+       "phase": 5,
+       "release": 1.502,
+-      "rise": 8.076,
++      "rise": 8.053,
+       "touchdown": 0.0
+     },
+     {
+@@ -591,7 +591,7 @@
+       "peakG": 12.611,
+       "phase": 5,
+       "release": 1.644,
+-      "rise": 8.474,
++      "rise": 8.476,
+       "touchdown": 0.0
+     },
+     {
+@@ -616,7 +616,7 @@
+       "phase": 7,
+       "release": -1.0,
+       "rise": 0.0,
+-      "touchdown": 37.987
++      "touchdown": 37.982
+     }
+   ],
+   "MiG-29A": [
+@@ -625,11 +625,11 @@
+       "drogue": 0.0,
+       "injury": 0.0,
+       "launch": 0.202,
+-      "open": 1.43,
++      "open": 1.431,
+       "peakG": 6.658,
+       "phase": 6,
+-      "release": 0.398,
+-      "rise": 23.027,
++      "release": 0.4,
++      "rise": 23.048,
+       "touchdown": 5.668
+     },
+     {
+@@ -641,7 +641,7 @@
+       "peakG": 9.755,
+       "phase": 5,
+       "release": 0.391,
+-      "rise": 15.769,
++      "rise": 15.775,
+       "touchdown": 0.0
+     },
+     {
+@@ -650,10 +650,10 @@
+       "injury": 0.006,
+       "launch": 0.141,
+       "open": 2.428,
+-      "peakG": 15.908,
++      "peakG": 15.907,
+       "phase": 5,
+       "release": 1.381,
+-      "rise": 17.784,
++      "rise": 17.801,
+       "touchdown": 0.0
+     },
+     {
+@@ -665,7 +665,7 @@
+       "peakG": 7.965,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 14.939,
++      "rise": 14.946,
+       "touchdown": 0.0
+     },
+     {
+@@ -678,7 +678,7 @@
+       "phase": 7,
+       "release": 0.407,
+       "rise": 0.0,
+-      "touchdown": 34.388
++      "touchdown": 34.39
+     }
+   ],
+   "Mirage-2000-5": [
+@@ -691,7 +691,7 @@
+       "peakG": 6.233,
+       "phase": 6,
+       "release": 0.402,
+-      "rise": 19.991,
++      "rise": 19.989,
+       "touchdown": 5.868
+     },
+     {
+@@ -699,11 +699,11 @@
+       "drogue": 0.0,
+       "injury": 0.0,
+       "launch": 0.204,
+-      "open": 1.176,
+-      "peakG": 9.763,
++      "open": 1.178,
++      "peakG": 9.764,
+       "phase": 5,
+       "release": 0.361,
+-      "rise": 12.395,
++      "rise": 12.349,
+       "touchdown": 0.0
+     },
+     {
+@@ -715,7 +715,7 @@
+       "peakG": 15.122,
+       "phase": 5,
+       "release": 1.124,
+-      "rise": 13.703,
++      "rise": 13.656,
+       "touchdown": 0.0
+     },
+     {
+@@ -724,23 +724,23 @@
+       "injury": 0.0,
+       "launch": 0.159,
+       "open": -1.0,
+-      "peakG": 7.579,
++      "peakG": 7.578,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 12.191,
++      "rise": 12.168,
+       "touchdown": 0.0
+     },
+     {
+-      "condition": 3,
++      "condition": 2,
+       "drogue": 0.0,
+-      "injury": 1.0,
++      "injury": 0.999,
+       "launch": 0.194,
+       "open": -1.0,
+-      "peakG": 10.584,
++      "peakG": 10.585,
+       "phase": 7,
+       "release": 0.413,
+       "rise": 0.0,
+-      "touchdown": 28.675
++      "touchdown": 28.587
+     }
+   ],
+   "Su-15TM": [
+@@ -753,7 +753,7 @@
+       "peakG": 5.674,
+       "phase": 6,
+       "release": 0.404,
+-      "rise": 19.385,
++      "rise": 19.381,
+       "touchdown": 5.802
+     },
+     {
+@@ -765,7 +765,7 @@
+       "peakG": 9.796,
+       "phase": 5,
+       "release": 0.361,
+-      "rise": 11.849,
++      "rise": 11.844,
+       "touchdown": 0.0
+     },
+     {
+@@ -774,10 +774,10 @@
+       "injury": 0.002,
+       "launch": 0.139,
+       "open": 2.278,
+-      "peakG": 14.809,
++      "peakG": 14.808,
+       "phase": 5,
+       "release": 1.148,
+-      "rise": 12.885,
++      "rise": 12.892,
+       "touchdown": 0.0
+     },
+     {
+@@ -789,7 +789,7 @@
+       "peakG": 7.431,
+       "phase": 3,
+       "release": -1.0,
+-      "rise": 11.632,
++      "rise": 11.634,
+       "touchdown": 0.0
+     },
+     {
+@@ -802,7 +802,7 @@
+       "phase": 7,
+       "release": 0.411,
+       "rise": 0.0,
+-      "touchdown": 27.11
++      "touchdown": 27.109
+     }
+   ]
+ }
+diff --git a/data/fdm/aircraft/A-10A/A-10A.xml b/data/fdm/aircraft/A-10A/A-10A.xml
+index 4037f60e..01109aaf 100644
+--- a/data/fdm/aircraft/A-10A/A-10A.xml
++++ b/data/fdm/aircraft/A-10A/A-10A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>9.401574803</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-135.2268661</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.04527559055</x>
+       <y>0</y>
+-      <z>-1.186220472</z>
++      <z>7.255905512</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01056210506</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/A-4E/A-4E.xml b/data/fdm/aircraft/A-4E/A-4E.xml
+index 3de6e1e6..8f06a325 100644
+--- a/data/fdm/aircraft/A-4E/A-4E.xml
++++ b/data/fdm/aircraft/A-4E/A-4E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.456692913</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-123.6433071</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.2488188976</x>
+       <y>0</y>
+-      <z>-0.8007874016</z>
++      <z>-3.732283465</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009930905638</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/A-7E/A-7E.xml b/data/fdm/aircraft/A-7E/A-7E.xml
+index 32224617..acb62217 100644
+--- a/data/fdm/aircraft/A-7E/A-7E.xml
++++ b/data/fdm/aircraft/A-7E/A-7E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>11.79133858</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-126.3628661</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-4.226771654</x>
+       <y>0</y>
+-      <z>-3.412992126</z>
++      <z>-0.7992125984</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01093158509</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/A320-214/A320-214.xml b/data/fdm/aircraft/A320-214/A320-214.xml
+index 70a22879..c215f1b9 100644
+--- a/data/fdm/aircraft/A320-214/A320-214.xml
++++ b/data/fdm/aircraft/A320-214/A320-214.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-4.559055118</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-494.001126</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-2.552362205</x>
+       <y>0</y>
+-      <z>5.812992126</z>
++      <z>-9.566929134</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -543,6 +543,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01005823002</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/A340-313/A340-313.xml b/data/fdm/aircraft/A340-313/A340-313.xml
+index 5ae49759..1b3f3b6e 100644
+--- a/data/fdm/aircraft/A340-313/A340-313.xml
++++ b/data/fdm/aircraft/A340-313/A340-313.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>25.96456693</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-896.9257087</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-55.33779528</x>
+       <y>0</y>
+-      <z>1.377165354</z>
++      <z>14.18503937</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -737,6 +737,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.0125086773</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/A380-841/A380-841.xml b/data/fdm/aircraft/A380-841/A380-841.xml
+index 40899d11..8f5b02da 100644
+--- a/data/fdm/aircraft/A380-841/A380-841.xml
++++ b/data/fdm/aircraft/A380-841/A380-841.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-1.854330709</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-909.4113386</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>13.09566929</x>
+       <y>0</y>
+-      <z>16.92834646</z>
++      <z>-15.79527559</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -575,6 +575,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00718864954</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/An-22/An-22.xml b/data/fdm/aircraft/An-22/An-22.xml
+index 7aeb8363..cd93653f 100644
+--- a/data/fdm/aircraft/An-22/An-22.xml
++++ b/data/fdm/aircraft/An-22/An-22.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>81.85433071</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-743.3464567</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-37.71929134</x>
+       <y>0</y>
+-      <z>-63.4496063</z>
++      <z>35.26377953</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -791,6 +791,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.02046337407</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B-1B/B-1B.xml b/data/fdm/aircraft/B-1B/B-1B.xml
+index 033e70df..0b547ae1 100644
+--- a/data/fdm/aircraft/B-1B/B-1B.xml
++++ b/data/fdm/aircraft/B-1B/B-1B.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-9.92519685</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-793.6417323</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>8.706299213</x>
+       <y>0</y>
+-      <z>2.115748031</z>
++      <z>-14.51181102</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -575,6 +575,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01145132077</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B-36J/B-36J.xml b/data/fdm/aircraft/B-36J/B-36J.xml
+index aae35bc6..5e2c49be 100644
+--- a/data/fdm/aircraft/B-36J/B-36J.xml
++++ b/data/fdm/aircraft/B-36J/B-36J.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-13.39370079</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-661.2598425</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.3984251969</x>
+       <y>0</y>
+-      <z>23.75866142</z>
++      <z>-8.318897638</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -685,6 +685,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008122632424</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B-47E/B-47E.xml b/data/fdm/aircraft/B-47E/B-47E.xml
+index 0eab8641..8b621320 100644
+--- a/data/fdm/aircraft/B-47E/B-47E.xml
++++ b/data/fdm/aircraft/B-47E/B-47E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-9.984251969</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-543.0720472</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-16.77874016</x>
+       <y>0</y>
+-      <z>3.223622047</z>
++      <z>-10.01574803</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -615,6 +615,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009487993603</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B-52H/B-52H.xml b/data/fdm/aircraft/B-52H/B-52H.xml
+index 1dda7c11..af5a7cf6 100644
+--- a/data/fdm/aircraft/B-52H/B-52H.xml
++++ b/data/fdm/aircraft/B-52H/B-52H.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>31.77952756</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-657.2834646</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-42.32165354</x>
+       <y>0</y>
+-      <z>-50.59448819</z>
++      <z>10.78346457</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -765,6 +765,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009194393475</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B707-320B/B707-320B.xml b/data/fdm/aircraft/B707-320B/B707-320B.xml
+index 1aa71447..7f4da643 100644
+--- a/data/fdm/aircraft/B707-320B/B707-320B.xml
++++ b/data/fdm/aircraft/B707-320B/B707-320B.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.7086614173</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-684.4329843</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-1.736220472</x>
+       <y>0</y>
+-      <z>6.169291339</z>
++      <z>-9.850393701</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -575,6 +575,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007605788119</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B737-200/B737-200.xml b/data/fdm/aircraft/B737-200/B737-200.xml
+index e6e1f8cb..1c6e524f 100644
+--- a/data/fdm/aircraft/B737-200/B737-200.xml
++++ b/data/fdm/aircraft/B737-200/B737-200.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-5.248031496</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-442.5407638</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>3.007480315</x>
+       <y>0</y>
+-      <z>8.761023622</z>
++      <z>-10.01968504</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -543,6 +543,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01211823879</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B737-800/B737-800.xml b/data/fdm/aircraft/B737-800/B737-800.xml
+index bb82168f..583b652a 100644
+--- a/data/fdm/aircraft/B737-800/B737-800.xml
++++ b/data/fdm/aircraft/B737-800/B737-800.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>4.799212598</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-600.4330709</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-15.17755906</x>
+       <y>0</y>
+-      <z>7.288582677</z>
++      <z>-15.35433071</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -543,6 +543,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01456013589</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/B747-400/B747-400.xml b/data/fdm/aircraft/B747-400/B747-400.xml
+index 9c6d5fa9..166d0005 100644
+--- a/data/fdm/aircraft/B747-400/B747-400.xml
++++ b/data/fdm/aircraft/B747-400/B747-400.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-5.940944882</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-966.2035787</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>11.43464567</x>
+       <y>0</y>
+-      <z>18.12913386</z>
++      <z>-16.68110236</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -575,6 +575,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007727738952</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/C-130H/C-130H.xml b/data/fdm/aircraft/C-130H/C-130H.xml
+index 01b2ae40..11d3a583 100644
+--- a/data/fdm/aircraft/C-130H/C-130H.xml
++++ b/data/fdm/aircraft/C-130H/C-130H.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>28.17322835</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-371.7885827</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-6.975984252</x>
+       <y>0</y>
+-      <z>-15.25984252</z>
++      <z>14.77559055</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -587,6 +587,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01307056261</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-100D/F-100D.xml b/data/fdm/aircraft/F-100D/F-100D.xml
+index 2e56566d..de679904 100644
+--- a/data/fdm/aircraft/F-100D/F-100D.xml
++++ b/data/fdm/aircraft/F-100D/F-100D.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.9724409449</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-182</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.007874015748</x>
+       <y>0</y>
+-      <z>-0.4940944882</z>
++      <z>-3.051181102</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007401935484</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-104G/F-104G.xml b/data/fdm/aircraft/F-104G/F-104G.xml
+index 9855f4c2..721acb9c 100644
+--- a/data/fdm/aircraft/F-104G/F-104G.xml
++++ b/data/fdm/aircraft/F-104G/F-104G.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.2834645669</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-193.492126</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.512992126</x>
+       <y>0</y>
+-      <z>0.07283464567</z>
++      <z>-1.688976378</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008048818088</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-105D/F-105D.xml b/data/fdm/aircraft/F-105D/F-105D.xml
+index ed305c60..9aa691c3 100644
+--- a/data/fdm/aircraft/F-105D/F-105D.xml
++++ b/data/fdm/aircraft/F-105D/F-105D.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.5511811024</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-231.8503937</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.06653543307</x>
+       <y>0</y>
+-      <z>0.3842519685</z>
++      <z>-2.18503937</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008730103624</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-111F/F-111F.xml b/data/fdm/aircraft/F-111F/F-111F.xml
+index b13e1f85..77a4de13 100644
+--- a/data/fdm/aircraft/F-111F/F-111F.xml
++++ b/data/fdm/aircraft/F-111F/F-111F.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.291338583</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-238.1102362</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>2.073622047</x>
+       <y>0</y>
+-      <z>-2.677952756</z>
++      <z>-4.003937008</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009365170098</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-117A/F-117A.xml b/data/fdm/aircraft/F-117A/F-117A.xml
+index c663ac11..d9914f60 100644
+--- a/data/fdm/aircraft/F-117A/F-117A.xml
++++ b/data/fdm/aircraft/F-117A/F-117A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-0.3346456693</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-251.5204724</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.08031496063</x>
+       <y>0</y>
+-      <z>0.494488189</z>
++      <z>-0.9803149606</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.004763068666</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-14B/F-14B.xml b/data/fdm/aircraft/F-14B/F-14B.xml
+index 8b8590b0..428cc20a 100644
+--- a/data/fdm/aircraft/F-14B/F-14B.xml
++++ b/data/fdm/aircraft/F-14B/F-14B.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.543307087</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-204.1035433</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.02047244094</x>
+       <y>0</y>
+-      <z>0.1066929134</z>
++      <z>-4.464566929</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009637864684</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-15C/F-15C.xml b/data/fdm/aircraft/F-15C/F-15C.xml
+index d376eec1..d52ced46 100644
+--- a/data/fdm/aircraft/F-15C/F-15C.xml
++++ b/data/fdm/aircraft/F-15C/F-15C.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>13.27952756</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-250.1968504</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>4.363385827</x>
+       <y>0</y>
+-      <z>-3.6</z>
++      <z>5.318897638</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -598,6 +598,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007185186713</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-16C/F-16C.xml b/data/fdm/aircraft/F-16C/F-16C.xml
+index 249ef358..24bde4d4 100644
+--- a/data/fdm/aircraft/F-16C/F-16C.xml
++++ b/data/fdm/aircraft/F-16C/F-16C.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.078740157</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-182.2831299</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>1.67480315</x>
+       <y>0</y>
+-      <z>-1.086614173</z>
++      <z>-2.799212598</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008377617966</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-20/F-20.xml b/data/fdm/aircraft/F-20/F-20.xml
+index 0151dcef..71ca225d 100644
+--- a/data/fdm/aircraft/F-20/F-20.xml
++++ b/data/fdm/aircraft/F-20/F-20.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-3.57480315</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-119.8818898</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>6.067716535</x>
+       <y>0</y>
+-      <z>-0.4614173228</z>
++      <z>-4.913385827</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -545,6 +545,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009670284553</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-2A/F-2A.xml b/data/fdm/aircraft/F-2A/F-2A.xml
+index 1a7420fa..96158b77 100644
+--- a/data/fdm/aircraft/F-2A/F-2A.xml
++++ b/data/fdm/aircraft/F-2A/F-2A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.625984252</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-147.9899213</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-4.553543307</x>
+       <y>0</y>
+-      <z>-2.135826772</z>
++      <z>-2.755905512</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006148645691</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-4E/F-4E.xml b/data/fdm/aircraft/F-4E/F-4E.xml
+index b1515572..532c3977 100644
+--- a/data/fdm/aircraft/F-4E/F-4E.xml
++++ b/data/fdm/aircraft/F-4E/F-4E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>2.614173228</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-212.4094488</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>3.674409449</x>
+       <y>0</y>
+-      <z>-0.9322834646</z>
++      <z>-3.968503937</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006403425549</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-5A/F-5A.xml b/data/fdm/aircraft/F-5A/F-5A.xml
+index 095e02c5..ff98f336 100644
+--- a/data/fdm/aircraft/F-5A/F-5A.xml
++++ b/data/fdm/aircraft/F-5A/F-5A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-3.448818898</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-108.0314961</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>3.335433071</x>
+       <y>0</y>
+-      <z>-2.939370079</z>
++      <z>-3.137795276</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -559,6 +559,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009048684211</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-5E/F-5E.xml b/data/fdm/aircraft/F-5E/F-5E.xml
+index 1f032b6d..1dd81332 100644
+--- a/data/fdm/aircraft/F-5E/F-5E.xml
++++ b/data/fdm/aircraft/F-5E/F-5E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-2.338582677</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-137.007874</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>3.319291339</x>
+       <y>0</y>
+-      <z>-1.546850394</z>
++      <z>-2.578740157</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -550,6 +550,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008781528688</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/F-CK-1A/F-CK-1A.xml b/data/fdm/aircraft/F-CK-1A/F-CK-1A.xml
+index 198e4c13..071ae749 100644
+--- a/data/fdm/aircraft/F-CK-1A/F-CK-1A.xml
++++ b/data/fdm/aircraft/F-CK-1A/F-CK-1A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>4.385826772</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-144.7637795</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-8.096850394</x>
+       <y>0</y>
+-      <z>0.0874015748</z>
++      <z>-1.496062992</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -572,6 +572,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009469801642</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/FA-18A/FA-18A.xml b/data/fdm/aircraft/FA-18A/FA-18A.xml
+index 9974d90a..61581583 100644
+--- a/data/fdm/aircraft/FA-18A/FA-18A.xml
++++ b/data/fdm/aircraft/FA-18A/FA-18A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.330708661</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-176.7484252</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.04566929134</x>
+       <y>0</y>
+-      <z>-0.4720472441</z>
++      <z>-2.716535433</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007921216235</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/H-5/H-5.xml b/data/fdm/aircraft/H-5/H-5.xml
+index aff49844..70c862de 100644
+--- a/data/fdm/aircraft/H-5/H-5.xml
++++ b/data/fdm/aircraft/H-5/H-5.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-6.586614173</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-259.8858268</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>3.994488189</z>
++      <z>-5.523622047</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00969917484</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/H-6K/H-6K.xml b/data/fdm/aircraft/H-6K/H-6K.xml
+index b3fa27cd..999eafcb 100644
+--- a/data/fdm/aircraft/H-6K/H-6K.xml
++++ b/data/fdm/aircraft/H-6K/H-6K.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-9.086614173</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-511.0393701</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.2625984252</x>
+       <y>0</y>
+-      <z>11.14212598</z>
++      <z>-4.854330709</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009515869373</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/H-6N/H-6N.xml b/data/fdm/aircraft/H-6N/H-6N.xml
+index 2b96caf0..81198568 100644
+--- a/data/fdm/aircraft/H-6N/H-6N.xml
++++ b/data/fdm/aircraft/H-6N/H-6N.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.468503937</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-500.511811</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-1.065748031</x>
+       <y>0</y>
+-      <z>4.624015748</z>
++      <z>-2.42519685</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01031894086</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/J-10A/J-10A.xml b/data/fdm/aircraft/J-10A/J-10A.xml
+index 3a6b927d..2fe68960 100644
+--- a/data/fdm/aircraft/J-10A/J-10A.xml
++++ b/data/fdm/aircraft/J-10A/J-10A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-4.232283465</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-191.4173228</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.1291338583</x>
+       <y>0</y>
+-      <z>-0.3224409449</z>
++      <z>0.1417322835</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006386754177</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/J-12/J-12.xml b/data/fdm/aircraft/J-12/J-12.xml
+index 4e85dc93..80bf9483 100644
+--- a/data/fdm/aircraft/J-12/J-12.xml
++++ b/data/fdm/aircraft/J-12/J-12.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-1.271653543</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-121.3779528</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.281496063</x>
+       <y>0</y>
+-      <z>-2.589370079</z>
++      <z>-0.5196850394</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007359026676</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/J-7G/J-7G.xml b/data/fdm/aircraft/J-7G/J-7G.xml
+index d56a9152..75cd7397 100644
+--- a/data/fdm/aircraft/J-7G/J-7G.xml
++++ b/data/fdm/aircraft/J-7G/J-7G.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>4.192913386</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-123.3858268</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-2.935826772</x>
+       <y>0</y>
+-      <z>-0.5799212598</z>
++      <z>1.472440945</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -550,6 +550,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006732121378</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/J-8I/J-8I.xml b/data/fdm/aircraft/J-8I/J-8I.xml
+index 2af9c8c0..e290dfb5 100644
+--- a/data/fdm/aircraft/J-8I/J-8I.xml
++++ b/data/fdm/aircraft/J-8I/J-8I.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.708661417</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-249.5275591</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.08700787402</x>
+       <y>0</y>
+-      <z>-0.004330708661</z>
++      <z>-1.606299213</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -559,6 +559,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00498266129</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/J-8II-PC/J-8II-PC.xml b/data/fdm/aircraft/J-8II-PC/J-8II-PC.xml
+index af2d34f2..f0181eff 100644
+--- a/data/fdm/aircraft/J-8II-PC/J-8II-PC.xml
++++ b/data/fdm/aircraft/J-8II-PC/J-8II-PC.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.5866141732</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-243.1</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.003937007874</x>
+       <y>0</y>
+-      <z>0.4027559055</z>
++      <z>-1.633858268</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.005584924466</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/JH-7A/JH-7A.xml b/data/fdm/aircraft/JH-7A/JH-7A.xml
+index 2a648670..4adfaa07 100644
+--- a/data/fdm/aircraft/JH-7A/JH-7A.xml
++++ b/data/fdm/aircraft/JH-7A/JH-7A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.122047244</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-252.1984252</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.01535433071</x>
+       <y>0</y>
+-      <z>-0.5905511811</z>
++      <z>-3.598425197</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.0071229749</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Lightning-F6/Lightning-F6.xml b/data/fdm/aircraft/Lightning-F6/Lightning-F6.xml
+index c9acffa4..de0900e0 100644
+--- a/data/fdm/aircraft/Lightning-F6/Lightning-F6.xml
++++ b/data/fdm/aircraft/Lightning-F6/Lightning-F6.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.968503937</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-159.7244094</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-5.924015748</x>
+       <y>0</y>
+-      <z>2.551574803</z>
++      <z>-4.031496063</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007929165665</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-21bis/MiG-21bis.xml b/data/fdm/aircraft/MiG-21bis/MiG-21bis.xml
+index c44c6ee2..7da034af 100644
+--- a/data/fdm/aircraft/MiG-21bis/MiG-21bis.xml
++++ b/data/fdm/aircraft/MiG-21bis/MiG-21bis.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.6968503937</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-160.8897638</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.6850393701</x>
+       <y>0</y>
+-      <z>0.8562992126</z>
++      <z>-1.157480315</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00663556251</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-23MLD/MiG-23MLD.xml b/data/fdm/aircraft/MiG-23MLD/MiG-23MLD.xml
+index 7bf01fb4..c492cc7f 100644
+--- a/data/fdm/aircraft/MiG-23MLD/MiG-23MLD.xml
++++ b/data/fdm/aircraft/MiG-23MLD/MiG-23MLD.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>11.30708661</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-184.7519685</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>1.283070866</x>
+       <y>0</y>
+-      <z>-2.198425197</z>
++      <z>0.4488188976</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01103228575</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-25PD/MiG-25PD.xml b/data/fdm/aircraft/MiG-25PD/MiG-25PD.xml
+index 95c9a0b4..b4fcddb9 100644
+--- a/data/fdm/aircraft/MiG-25PD/MiG-25PD.xml
++++ b/data/fdm/aircraft/MiG-25PD/MiG-25PD.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.625984252</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-270.0850394</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.07283464567</x>
+       <y>0</y>
+-      <z>-0.3602362205</z>
++      <z>-3.570866142</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006993797201</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-27K/MiG-27K.xml b/data/fdm/aircraft/MiG-27K/MiG-27K.xml
+index 137f9472..753366bd 100644
+--- a/data/fdm/aircraft/MiG-27K/MiG-27K.xml
++++ b/data/fdm/aircraft/MiG-27K/MiG-27K.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.106299213</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-193.6629921</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.5137795276</x>
+       <y>0</y>
+-      <z>0.337007874</z>
++      <z>-1.826771654</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.0091697808</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-29A/MiG-29A.xml b/data/fdm/aircraft/MiG-29A/MiG-29A.xml
+index 98a754b8..5dcb9691 100644
+--- a/data/fdm/aircraft/MiG-29A/MiG-29A.xml
++++ b/data/fdm/aircraft/MiG-29A/MiG-29A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>5.051181102</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-195.4724409</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>3.256299213</x>
+       <y>0</y>
+-      <z>-2.225984252</z>
++      <z>-0.9763779528</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -560,6 +560,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008085994695</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-29M/MiG-29M.xml b/data/fdm/aircraft/MiG-29M/MiG-29M.xml
+index f37f2879..93fa074c 100644
+--- a/data/fdm/aircraft/MiG-29M/MiG-29M.xml
++++ b/data/fdm/aircraft/MiG-29M/MiG-29M.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.551181102</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-227.7511811</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.06535433071</x>
+       <y>0</y>
+-      <z>-0.3440944882</z>
++      <z>-5.933070866</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00877762533</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-31B/MiG-31B.xml b/data/fdm/aircraft/MiG-31B/MiG-31B.xml
+index 0324b3a8..19b1edc9 100644
+--- a/data/fdm/aircraft/MiG-31B/MiG-31B.xml
++++ b/data/fdm/aircraft/MiG-31B/MiG-31B.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.7480314961</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-261.7389764</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.01653543307</x>
+       <y>0</y>
+-      <z>0.08622047244</z>
++      <z>-3.24015748</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006877824913</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/MiG-35S/MiG-35S.xml b/data/fdm/aircraft/MiG-35S/MiG-35S.xml
+index 7578fb34..ff8b8816 100644
+--- a/data/fdm/aircraft/MiG-35S/MiG-35S.xml
++++ b/data/fdm/aircraft/MiG-35S/MiG-35S.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.767716535</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-227.7511811</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.01023622047</x>
+       <y>0</y>
+-      <z>-0.3822834646</z>
++      <z>-5.917322835</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008421056613</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Mirage-2000-5/Mirage-2000-5.xml b/data/fdm/aircraft/Mirage-2000-5/Mirage-2000-5.xml
+index b7908873..2a7837d1 100644
+--- a/data/fdm/aircraft/Mirage-2000-5/Mirage-2000-5.xml
++++ b/data/fdm/aircraft/Mirage-2000-5/Mirage-2000-5.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-15.53543307</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-158.1889764</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-1.048425197</x>
+       <y>0</y>
+-      <z>3.583464567</z>
++      <z>-10.67716535</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -563,6 +563,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00524401965</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Mirage-2000C/Mirage-2000C.xml b/data/fdm/aircraft/Mirage-2000C/Mirage-2000C.xml
+index 668fb608..16ae0e7a 100644
+--- a/data/fdm/aircraft/Mirage-2000C/Mirage-2000C.xml
++++ b/data/fdm/aircraft/Mirage-2000C/Mirage-2000C.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.279527559</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-182.0440945</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>1.736220472</x>
+       <y>0</y>
+-      <z>-0.544488189</z>
++      <z>-2.279527559</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00536259827</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Q-5A/Q-5A.xml b/data/fdm/aircraft/Q-5A/Q-5A.xml
+index 10e26541..7da3f4d4 100644
+--- a/data/fdm/aircraft/Q-5A/Q-5A.xml
++++ b/data/fdm/aircraft/Q-5A/Q-5A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>0.9291338583</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-171.2874016</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.008267716535</x>
+       <y>0</y>
+-      <z>-0.3366141732</z>
++      <z>-2.181102362</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00796148438</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/SH-5/SH-5.xml b/data/fdm/aircraft/SH-5/SH-5.xml
+index 035f4029..28f583a8 100644
+--- a/data/fdm/aircraft/SH-5/SH-5.xml
++++ b/data/fdm/aircraft/SH-5/SH-5.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>26.77165354</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-540.6181102</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-1.701968504</x>
+       <y>0</y>
+-      <z>-11.03425197</z>
++      <z>20.98031496</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -587,6 +587,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01622484554</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/SR-71A/SR-71A.xml b/data/fdm/aircraft/SR-71A/SR-71A.xml
+index b397a7a9..a92d8435 100644
+--- a/data/fdm/aircraft/SR-71A/SR-71A.xml
++++ b/data/fdm/aircraft/SR-71A/SR-71A.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.909448819</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-435.6740157</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.1590551181</x>
+       <y>0</y>
+-      <z>0.5940944882</z>
++      <z>-1.153543307</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.003367062463</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Su-15TM/Su-15TM.xml b/data/fdm/aircraft/Su-15TM/Su-15TM.xml
+index eef93fff..87b59ae0 100644
+--- a/data/fdm/aircraft/Su-15TM/Su-15TM.xml
++++ b/data/fdm/aircraft/Su-15TM/Su-15TM.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.059055118</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-215.2362205</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>1.45</x>
+       <y>0</y>
+-      <z>1.013385827</z>
++      <z>-2.173228346</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -578,6 +578,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.006521975646</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Su-17M4/Su-17M4.xml b/data/fdm/aircraft/Su-17M4/Su-17M4.xml
+index 24720cb7..a001763e 100644
+--- a/data/fdm/aircraft/Su-17M4/Su-17M4.xml
++++ b/data/fdm/aircraft/Su-17M4/Su-17M4.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.322834646</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-243.1432913</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>2.706692913</x>
+       <y>0</y>
+-      <z>0.6830708661</z>
++      <z>-1.519685039</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009151515152</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Su-22M4/Su-22M4.xml b/data/fdm/aircraft/Su-22M4/Su-22M4.xml
+index 630a1e67..49619202 100644
+--- a/data/fdm/aircraft/Su-22M4/Su-22M4.xml
++++ b/data/fdm/aircraft/Su-22M4/Su-22M4.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.322834646</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-243.1432913</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>2.706692913</x>
+       <y>0</y>
+-      <z>0.6830708661</z>
++      <z>-1.519685039</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -536,6 +536,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009151515152</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Su-27S/Su-27S.xml b/data/fdm/aircraft/Su-27S/Su-27S.xml
+index c9008076..853bc91d 100644
+--- a/data/fdm/aircraft/Su-27S/Su-27S.xml
++++ b/data/fdm/aircraft/Su-27S/Su-27S.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>1.724409449</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-272.0905512</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.1086614173</x>
+       <y>0</y>
+-      <z>-0.2393700787</z>
++      <z>-6.236220472</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.007388167388</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Trident-1E/Trident-1E.xml b/data/fdm/aircraft/Trident-1E/Trident-1E.xml
+index 977bcf58..0bab5b02 100644
+--- a/data/fdm/aircraft/Trident-1E/Trident-1E.xml
++++ b/data/fdm/aircraft/Trident-1E/Trident-1E.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-1.980314961</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-589.0551181</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.2409448819</x>
+       <y>0</y>
+-      <z>13.33503937</z>
++      <z>-3.125984252</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -560,6 +560,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01086191346</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Tu-144D/Tu-144D.xml b/data/fdm/aircraft/Tu-144D/Tu-144D.xml
+index dd85b457..a546b492 100644
+--- a/data/fdm/aircraft/Tu-144D/Tu-144D.xml
++++ b/data/fdm/aircraft/Tu-144D/Tu-144D.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-2.779527559</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-1259.681102</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-1.701181102</x>
+       <y>0</y>
+-      <z>12.88582677</z>
++      <z>-17.29527559</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -583,6 +583,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.003964979744</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Tu-154/Tu-154.xml b/data/fdm/aircraft/Tu-154/Tu-154.xml
+index 9d2c8b8d..3721f83d 100644
+--- a/data/fdm/aircraft/Tu-154/Tu-154.xml
++++ b/data/fdm/aircraft/Tu-154/Tu-154.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-17.36220472</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-817.519685</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-7.461023622</x>
+       <y>0</y>
+-      <z>25.24133858</z>
++      <z>-4.405511811</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -560,6 +560,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.009933469334</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Tu-22K/Tu-22K.xml b/data/fdm/aircraft/Tu-22K/Tu-22K.xml
+index 2de69781..c72f73a7 100644
+--- a/data/fdm/aircraft/Tu-22K/Tu-22K.xml
++++ b/data/fdm/aircraft/Tu-22K/Tu-22K.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-8.07480315</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-710.8031496</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.2543307087</x>
+       <y>0</y>
+-      <z>7.943307087</z>
++      <z>8.877952756</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -551,6 +551,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00670066252</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Tu-22M3/Tu-22M3.xml b/data/fdm/aircraft/Tu-22M3/Tu-22M3.xml
+index b9395215..79428d4e 100644
+--- a/data/fdm/aircraft/Tu-22M3/Tu-22M3.xml
++++ b/data/fdm/aircraft/Tu-22M3/Tu-22M3.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>-8.633858268</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-720.4826772</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>0.2051181102</x>
+       <y>0</y>
+-      <z>6.058661417</z>
++      <z>-6.291338583</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -543,6 +543,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.008962767009</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/Tu-95MS/Tu-95MS.xml b/data/fdm/aircraft/Tu-95MS/Tu-95MS.xml
+index 6a810689..6506eebf 100644
+--- a/data/fdm/aircraft/Tu-95MS/Tu-95MS.xml
++++ b/data/fdm/aircraft/Tu-95MS/Tu-95MS.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>20.31102362</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-682.7909449</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-0.05511811024</x>
+       <y>0</y>
+-      <z>-10.43031496</z>
++      <z>1.87007874</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -587,6 +587,10 @@
+               <property>fcs/speedbrake-cmd-norm</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.01263771192</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/fdm/aircraft/U-2S/U-2S.xml b/data/fdm/aircraft/U-2S/U-2S.xml
+index 923b5771..aa6a0842 100644
+--- a/data/fdm/aircraft/U-2S/U-2S.xml
++++ b/data/fdm/aircraft/U-2S/U-2S.xml
+@@ -14,7 +14,7 @@
+     <location name="AERORP" unit="IN">
+       <x>0</x>
+       <y>0</y>
+-      <z>0</z>
++      <z>3.334645669</z>
+     </location>
+     <location name="EYEPOINT" unit="IN">
+       <x>-184.4409449</x>
+@@ -35,7 +35,7 @@
+     <location name="CG" unit="IN">
+       <x>-5.173622047</x>
+       <y>0</y>
+-      <z>0.1811023622</z>
++      <z>-0.6732283465</z>
+     </location>
+     <pointmass name="station-1">
+       <weight unit="LBS">0</weight>
+@@ -528,6 +528,10 @@
+               <property>ac/pitch-damp</property>
+             </product>
+             <property>ac/pitch-bias</property>
++            <product>
++              <value>-0.00676240606</value>
++              <property>ac/gear-out</property>
++            </product>
+             <product>
+               <table>
+                 <independentVar lookup="row">velocities/mach</independentVar>
+diff --git a/data/station-mass.csv b/data/station-mass.csv
+new file mode 100644
+index 00000000..611b336a
+--- /dev/null
++++ b/data/station-mass.csv
+@@ -0,0 +1,69 @@
++aircraft,station,load_and_rack_kg
++F-20,0,254.8
++F-20,1,254.8
++F-20,2,99.7
++F-20,3,99.7
++F-20,4,107.6
++F-20,5,107.6
++F-5E,0,247.8
++F-5E,1,247.8
++F-5E,2,99.7
++F-5E,3,99.7
++F-5E,4,107.6
++F-5E,5,107.6
++MiG-29A,0,281.8
++MiG-29A,1,281.8
++MiG-29A,2,123.6
++MiG-29A,3,123.6
++MiG-29A,4,123.6
++MiG-29A,5,123.6
++F-15C,0,189.8
++F-15C,1,189.8
++F-15C,2,178.6
++F-15C,3,178.6
++F-15C,4,252.6
++F-15C,5,252.6
++F-15C,6,252.6
++F-15C,7,252.6
++F-5A,2,83.7
++F-5A,3,83.7
++MiG-21bis,0,107.8
++MiG-21bis,1,107.8
++Su-15TM,0,77.8
++Su-15TM,1,77.8
++Su-15TM,2,236.6
++Su-15TM,3,236.6
++Su-15TM,4,167.6
++Su-15TM,5,167.6
++F-CK-1A,0,247.8
++F-CK-1A,1,247.8
++F-CK-1A,2,111.6
++F-CK-1A,3,111.6
++F-CK-1A,4,111.6
++F-CK-1A,5,111.6
++F-CK-1A,6,203.6
++F-CK-1A,7,203.6
++J-7G,0,247.8
++J-7G,1,247.8
++J-7G,2,136.6
++J-7G,3,136.6
++J-8I,0,108.8
++J-8I,1,108.8
++J-8I,2,97.6
++J-8I,3,97.6
++J-10A,0,247.8
++J-10A,1,247.8
++J-10A,2,201.6
++J-10A,3,201.6
++J-10A,4,136.6
++J-10A,5,136.6
++J-12,0,107.8
++J-12,1,107.8
++Lightning-F6,0,190.8
++Lightning-F6,1,190.8
++Mirage-2000-5,0,247.8
++Mirage-2000-5,1,247.8
++Mirage-2000-5,2,133.6
++Mirage-2000-5,3,133.6
++Mirage-2000-5,4,133.6
++Mirage-2000-5,5,133.6
+diff --git a/docs/development-log.md b/docs/development-log.md
+index 0a6c37d1..f578c1f8 100644
+--- a/docs/development-log.md
++++ b/docs/development-log.md
+@@ -6,6 +6,8 @@
+ - 活动面起止 · 前缘和襟翼的内外端各型只写一处，画面、接触、断裂和受力都读它，前缘转角改用各型数据，不再共用 14.1 度。A340 的襟翼、缝翼、副翼、扰流板和滑轨整流罩按空客矢量图重排，米格‑29A 的襟翼与副翼分界按 105 号机照片由 4.31 米移到 3.69 米，F‑15C 襟翼从短舱外侧起。全襟翼最大升力系数 F‑15C 由 1.71 变 1.59，米格‑29A 1.80 变 1.72，A340 2.84 变 2.76，前两型更接近手册。A340 直接法则滚转率离手册更远，登记为已知差距。B‑52H 扰流板的支点移到板中点，弯翼时不再陷入蒙皮。[起止位置、来源和对照](model-verification.md#前缘和襟翼的起止位置)（U1186、U1190、U1193、U1231）。
+ - 设备与骨架 · 新检查 `tools/unit_cuts.py` 用烘焙出来的三角形逐台查设备外壳，20 型里 18 型有设备和骨架、内衬或蒙皮互相穿过。17 型 77 台设备移到同一承载部件内的空位，其中 24 台保持容积改长宽比。米格‑29A、F‑5E、F‑20 共用的骨架改为在设备处断开。现在只登记米格‑29A 本来就外露的红外探头。位置是拟合值，[分类与明细](fuel-fit.md#设备外壳与骨架蒙皮的相交)（U1186、U1190、U1193、U1214）。
+ - 前缘与铰链 · 活动面的圆头和凹弧改为绕真实铰线的圆锥面。原来按翼肋平面里的圆来画，没算后掠和上反的共同影响，偏转 23° 时间隙少约 2%，A340 缝翼最多相交 4.8 毫米。偏转角改读各型自己的数据。F‑20 前缘透缝由 11 毫米降到 9 毫米，轰‑6N 襟翼由 25 毫米降到 12 毫米，没有登记的相交。米格‑29 的前缘襟翼按 105 号机的照片止在离中线 4.92 米，翼尖一段固定，[依据、误差与缺口](model-verification.md#活动面与固定翼面的配合u1186)（U1186、U1190、U1231）。
++- 挂点承载 · 全机队挂点的极限承载不再用两个常数，改为各站位允许挂载的最大质量乘当地过载和 1.5。当地过载取 MIL‑STD‑8591 附录 B。歼‑10A、经国号和苏‑15TM 原来超过额定值的站位因此补足。[式子和出处](mass-heights.md#挂点承载)（U1186，归入根因 1）。
++- 重心高度 · 65 型的空重重心高度改为由部件的质量和位置求出，不再假定四分之三油量时重心在模型原点。安‑22 因此升高 2.5 米，F‑15C 升高 0.2 米，下单翼客机降低约 0.3 到 0.5 米。气动力作用点和起落架阻力的高度一起改正。离地速度变化的中位数是 +3 节。[算法、公布值比较与改前改后](mass-heights.md)（U1099、U1186，归入根因 1、2）。
+ - [双泵与机腹转输](wing-feed.md#双泵与机腹转输) · 737-200 和 737-800 按前后两个增压泵取油，闪电 F.6 接入机腹、主箱与襟翼箱转输，复查上吸口和失重供油。沿用 U211、U1216、U1238。
+ - [前后双路供油](body-feed.md#前后双路供油) · 沿用 U211、U1216、U1238。F-2A、F-16C 的参数飞模改用两只供油箱，经液压分配器等量供油。全队增加按各型设计流量取油的对照。机库范围不变。
+ 
+diff --git a/docs/hull-and-water.md b/docs/hull-and-water.md
+index 313d754c..7c5cc5fe 100644
+--- a/docs/hull-and-water.md
++++ b/docs/hull-and-water.md
+@@ -75,7 +75,7 @@ F‑20 收轮从 0.8 m 高、以 6 m/s 平摔，机身不断，只掉挂载。
+ 
+ 经蒙皮破口的进水量随步率变，是已知缺陷。下沉 1.5 m/s 时，安‑22 机头的进水系数累计值在 120 Hz 下为 3.15，360 Hz 为 0.85，720 Hz 为 0.16，经缝隙的部分三档相同。原因是 `Structure::shear_skin()` 每次调用都扣一遍蒙皮的弹性储能，连续受压时每步重扣。改法是同一处连续受压只扣一次，卸载后才归还，尚未做。
+ 
+-机身质量放在机身轴线上。登记的空重重心高度不是实测值，它按“四分之三油量时全机重心在模型原点”反推，上单翼机会偏低、下单翼机会偏高。安‑22 相差 2.4 米。这一缺口登记在[根因总表](requirements/roots.md)，由机体线重新核定。
++机身质量放在机身轴线上。空重重心高度由部件质量和高度求出，见[重心高度](mass-heights.md)。
+ 
+ 简化：机腹折角和机头尾流对后机身的影响没有计入。波浪见下一节。
+ 
+diff --git a/docs/mass-heights.md b/docs/mass-heights.md
+new file mode 100644
+index 00000000..60bac4f2
+--- /dev/null
++++ b/docs/mass-heights.md
+@@ -0,0 +1,145 @@
++# 重心高度
++
++全机 65 型的重心高度由部件的质量和位置求出（U1099、U1186，归入根因 1、2）。以前的空重重心高度是反推的：先假定四分之三油量时全机重心正好在模型原点，再把差额推给空重。安‑22 因此低了 2.5 米，F‑15C 低了 0.2 米。
++
++## 怎么算
++
++`tools/mass_heights.py` 把空重分给各个部件，再求一阶矩。
++
++| 部件 | 质量 | 高度 |
++| --- | --- | --- |
++| 机翼内外段、尾翼、起落架 | 与 `src/structure.cpp` 的部件份额相同 | 机翼按面积和翼厚的平方根加权，尾翼按面积，起落架在轮轴以上三分之一处 |
++| 发动机 | 登记的干重，没有登记时按份额 | 发动机轴线 |
++| 机内设备 | 各型登记的设备 | 设备自己的位置 |
++| 机身 | 余下的质量 | 机身蒙皮面积的形心，有实测截面的用截面，没有的用拟合圆机身 |
++
++前后位置不变，仍是公布值或原来的拟合值。燃油和外挂按各自的位置另外计入。`tools/mass_heights.py 机型` 列出每个部件。测试 `mass_heights` 用结构程序里的部件质量独立求一次，65 型相差都在容差以内，最大是安‑22 的 4 厘米。
++
++同时改了三处依赖“重心在原点”的计算：
++
++- 气动力的作用点由原点移到升力与废阻力作用高度的中点。升力和诱导阻力作用在机翼上，废阻力按浸润面积分布在机身、机翼、尾翼和短舱上。最大升阻比处两种阻力相等，所以取中点。
++- 起落架阻力作用在起落架腿上，放轮时产生低头力矩。原来它和其他气动力一样作用在机翼附近，737 放轮反而略微抬头。
++- 翼段气动力对同一个作用点取矩，与 JSBSim 的参考点一致。
++
++机身截面载荷仍把机身质量放在机身轴线上，板厚重新计算后与原来相同。
++
++## 与公布值比较
++
++公布值只用来检验，没有输入程序。
++
++| 机型 | 公布 | 模型 | 说明 |
++| --- | --- | --- | --- |
++| F‑4C | 重心在机身中线下约 0.10 米（[NASA CR‑2144](https://ntrs.nasa.gov/citations/19730003312)） | F‑4E 空重 −0.10 米，四分之三油量 −0.06 米 | 相差约 0.04 米。早先算出的 0.25 米差距来自眼位：F‑4E 没有画出座舱，用的是通用眼位，比实机高约 0.28 米 |
++| F/A‑18A | 轻载到重载，重心升高约 0.065 米（NASA TP‑97‑206539、TM‑110216） | 空重 −0.07 米，四分之三油量 −0.04 米 | 变化方向相同，幅度偏小。文件里的水线 100 是约定的参考点，机身中线的水线没有找到，绝对高度无法核对 |
++| CV‑880M | 眼位在重心上方 1.265 米（NASA CR‑2144） | 707‑320B 约 0.97 米 | 两机不是同一型，只作旁证 |
++
++同一份文件里，F‑4C 的推力线在重心上方约 0.11 米，并有 5.25° 安装角。模型的推力线在重心下方约 0.25 米，没有安装角。推力线和发动机安装角这次没有改。
++
++## 改前与改后
++
++四分之三内油、无外挂。停放用半襟翼，抬轮和起飞用满推力、半襟翼、拉满杆，离地前把俯仰保持在 9°。杆位是配平所需的行程比例，正值为拉杆，速度为失速速度的 1.3 倍，近失速为 1.08 倍。出界表示超出 ±0.6。
++
++离地速度变化的中位数是 +3 节，15 型超过 5 节。停放离地高度不变。前轮占比有 5 型变化超过 1.5 个百分点：安‑22、水轰‑5、米格‑35S、B‑36J 和 C‑130H。
++
++| 机型 | 重心高 m | 前轮占比 % | 抬轮 kt | 离地 kt | 光洁杆位 | 放轮杆位 | 全襟翼杆位 | 近失速杆位 |
++| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
++| F-20 | −0.03 → −0.11 | 12.9 → 12.9 | 135 → 149 | 176 → 190 | +0.11 → +0.13 | +0.11 → +0.17 | +0.11 → +0.13 | 出界 → 出界 |
++| F-5E | −0.02 → −0.04 | 18.7 → 18.4 | 149 → 153 | 190 → 194 | +0.11 → +0.11 | +0.10 → +0.15 | +0.13 → +0.14 | 出界 → 出界 |
++| MiG-29A | −0.05 → −0.03 | 13.4 → 13.4 | 60 → 54 | 124 → 120 | +0.18 → +0.19 | +0.17 → +0.21 | +0.09 → +0.09 | +0.20 → +0.21 |
++| B707-320B | −0.06 → −0.30 | 6.4 → 5.9 | 78 → 81 | 110 → 113 | −0.16 → −0.14 | −0.17 → −0.13 | −0.47 → −0.45 | −0.21 → −0.17 |
++| B737-800 | −0.02 → −0.44 | 12.2 → 12.2 | 108 → 121 | 137 → 149 | −0.04 → +0.01 | −0.07 → +0.03 | −0.29 → −0.19 | −0.05 → +0.09 |
++| B747-400 | −0.05 → −0.57 | 6.1 → 6.2 | 72 → 83 | 137 → 138 | +0.01 → +0.03 | −0.01 → +0.04 | −0.14 → −0.09 | +0.02 → +0.08 |
++| A320-214 | −0.06 → −0.35 | 10.5 → 9.9 | 90 → 99 | 128 → 133 | +0.08 → +0.11 | +0.05 → +0.12 | −0.06 → +0.01 | +0.12 → +0.18 |
++| A340-313 | −0.04 → 0.15 | 12.9 → 13.1 | 143 → 143 | 174 → 174 | +0.29 → +0.30 | +0.28 → +0.32 | +0.41 → +0.40 | +0.45 → +0.47 |
++| C-130H | −0.05 → 0.48 | 16.1 → 13.8 | 106 → 101 | 118 → 114 | +0.28 → +0.25 | +0.30 → +0.31 | +0.26 → +0.17 | +0.47 → +0.42 |
++| F-100D | −0.03 → −0.08 | 15.8 → 16.4 | 93 → 97 | 130 → 133 | +0.15 → +0.16 | +0.14 → +0.18 | +0.05 → +0.06 | +0.25 → +0.27 |
++| F-104G | −0.03 → −0.06 | 20.4 → 19.7 | 139 → 143 | 180 → 184 | +0.17 → +0.17 | +0.17 → +0.20 | +0.17 → +0.18 | +0.26 → +0.27 |
++| F-105D | −0.04 → −0.09 | 21.9 → 21.1 | 138 → 142 | 168 → 172 | +0.18 → +0.18 | +0.18 → +0.22 | +0.15 → +0.16 | +0.28 → +0.29 |
++| F-111F | −0.03 → −0.06 | 19.8 → 19.4 | 138 → 140 | 162 → 165 | +0.15 → +0.15 | +0.14 → +0.18 | +0.06 → +0.06 | +0.23 → +0.24 |
++| F-15C | −0.04 → 0.13 | 16.8 → 16.8 | 69 → 41 | 113 → 97 | +0.08 → +0.07 | +0.07 → +0.08 | +0.02 → −0.00 | +0.12 → +0.11 |
++| F-16C | −0.03 → −0.07 | 15.8 → 15.9 | 106 → 113 | 159 → 166 | +0.24 → +0.25 | +0.23 → +0.28 | +0.24 → +0.25 | +0.50 → +0.54 |
++| F-14B | −0.03 → −0.12 | 16.4 → 14.9 | 134 → 143 | 164 → 171 | +0.17 → +0.20 | +0.16 → +0.23 | +0.10 → +0.13 | +0.39 → +0.47 |
++| F-4E | −0.03 → −0.09 | 15.1 → 15.9 | 112 → 116 | 154 → 158 | +0.19 → +0.20 | +0.18 → +0.21 | +0.14 → +0.15 | +0.32 → +0.35 |
++| F-5A | −0.02 → −0.03 | 19.3 → 19.4 | 123 → 126 | 150 → 153 | +0.10 → +0.09 | +0.09 → +0.13 | +0.07 → +0.08 | 出界 → 出界 |
++| A-7E | −0.03 → 0.02 | 21.5 → 22.3 | 95 → 93 | 120 → 119 | +0.30 → +0.29 | +0.29 → +0.32 | +0.25 → +0.19 | +0.44 → +0.45 |
++| A-4E | −0.04 → −0.09 | 17.5 → 17.1 | 66 → 71 | 102 → 106 | +0.14 → +0.15 | +0.13 → +0.18 | −0.00 → −0.01 | +0.20 → +0.23 |
++| A-10A | −0.03 → 0.13 | 7.8 → 9.0 | 144 → 140 | 164 → 162 | +0.33 → +0.31 | +0.36 → +0.38 | +0.29 → +0.26 | 出界 → +0.57 |
++| B-36J | −0.06 → −0.51 | 12.9 → 15.5 | 92 → 95 | 114 → 117 | +0.13 → +0.15 | +0.13 → +0.18 | +0.03 → +0.05 | +0.20 → +0.25 |
++| B-47E | −0.04 → −0.21 | 11.4 → 10.7 | 101 → 106 | 133 → 137 | +0.11 → +0.12 | +0.09 → +0.14 | −0.02 → +0.01 | +0.18 → +0.19 |
++| B-52H | −0.03 → 0.65 | 23.7 → 23.7 | 199 → 193 | 210 → 206 | +0.16 → +0.12 | +0.15 → +0.14 | +0.05 → −0.01 | +0.28 → +0.22 |
++| B-1B | −0.06 → −0.30 | 9.4 → 9.5 | 114 → 124 | 168 → 177 | +0.08 → +0.09 | +0.05 → +0.11 | −0.04 → −0.00 | +0.12 → +0.15 |
++| U-2S | −0.01 → −0.02 | 16.9 → 16.9 | 89 → 89 | 99 → 99 | +0.20 → +0.20 | +0.20 → +0.23 | +0.11 → +0.10 | 出界 → 出界 |
++| SR-71A | −0.03 → −0.05 | 16.8 → 16.8 | 122 → 123 | 206 → 208 | +0.30 → +0.30 | +0.30 → +0.32 | +0.30 → +0.30 | +0.45 → +0.46 |
++| F-117A | −0.03 → −0.06 | 13.0 → 12.7 | 104 → 106 | 186 → 188 | +0.31 → +0.32 | +0.32 → +0.34 | +0.31 → +0.32 | +0.49 → +0.49 |
++| MiG-21bis | −0.02 → −0.06 | 18.7 → 17.8 | 124 → 129 | 174 → 178 | +0.31 → +0.32 | +0.31 → +0.35 | +0.27 → +0.28 | +0.47 → +0.49 |
++| Su-15TM | −0.03 → −0.09 | 13.4 → 13.5 | 109 → 114 | 194 → 199 | +0.18 → +0.19 | +0.18 → +0.21 | +0.16 → +0.17 | +0.30 → +0.32 |
++| Su-27S | −0.04 → −0.14 | 11.7 → 11.8 | 70 → 82 | 130 → 145 | +0.16 → +0.19 | +0.15 → +0.20 | +0.12 → +0.14 | +0.32 → +0.38 |
++| MiG-23MLD | −0.03 → 0.02 | 20.1 → 21.2 | 123 → 120 | 144 → 142 | +0.18 → +0.20 | +0.18 → +0.23 | +0.07 → +0.02 | 出界 → 出界 |
++| MiG-25PD | −0.04 → −0.09 | 16.3 → 15.0 | 121 → 126 | 195 → 199 | +0.19 → +0.20 | +0.19 → +0.22 | +0.15 → +0.16 | +0.29 → +0.31 |
++| MiG-31B | −0.04 → −0.09 | 12.5 → 11.8 | 149 → 154 | 204 → 209 | +0.20 → +0.21 | +0.20 → +0.23 | +0.17 → +0.17 | +0.31 → +0.33 |
++| MiG-27K | −0.03 → −0.07 | 14.4 → 14.2 | 125 → 128 | 147 → 150 | +0.18 → +0.19 | +0.18 → +0.22 | +0.09 → +0.09 | 出界 → 出界 |
++| MiG-35S | −0.04 → −0.14 | 24.1 → 21.3 | 28 → 36 | 100 → 105 | +0.18 → +0.20 | +0.16 → +0.22 | +0.12 → +0.14 | +0.29 → +0.35 |
++| Tu-144D | −0.09 → −0.53 | 14.5 → 14.9 | 64 → 71 | 182 → 185 | +0.15 → +0.17 | +0.14 → +0.17 | +0.15 → +0.17 | +0.23 → +0.26 |
++| Tu-95MS | −0.09 → 0.10 | 16.2 → 15.9 | 117 → 116 | 145 → 145 | +0.15 → +0.15 | +0.15 → +0.19 | +0.04 → +0.01 | +0.25 → +0.26 |
++| Tu-22K | −0.05 → −0.04 | 17.7 → 17.7 | 158 → 160 | 192 → 194 | +0.23 → +0.23 | +0.25 → +0.27 | +0.24 → +0.25 | +0.39 → +0.38 |
++| Tu-22M3 | −0.06 → −0.24 | 13.7 → 13.2 | 120 → 126 | 155 → 159 | +0.14 → +0.15 | +0.14 → +0.18 | +0.13 → +0.16 | +0.23 → +0.24 |
++| Mirage-2000C | −0.03 → −0.06 | 21.6 → 21.3 | 102 → 105 | 162 → 166 | +0.27 → +0.27 | +0.27 → +0.30 | +0.30 → +0.31 | +0.39 → +0.40 |
++| F-CK-1A | −0.03 → −0.06 | 15.9 → 15.9 | 137 → 141 | 174 → 178 | +0.24 → +0.26 | +0.25 → +0.29 | +0.23 → +0.24 | +0.45 → +0.50 |
++| J-7G | −0.03 → 0.01 | 15.3 → 15.3 | 116 → 114 | 165 → 164 | +0.25 → +0.25 | +0.25 → +0.27 | +0.24 → +0.23 | 出界 → 出界 |
++| J-8I | −0.04 → −0.07 | 17.1 → 17.1 | 132 → 135 | 174 → 177 | +0.25 → +0.26 | +0.25 → +0.28 | +0.22 → +0.22 | +0.38 → +0.39 |
++| J-8II-PC | −0.03 → −0.07 | 12.4 → 12.6 | 126 → 130 | 164 → 167 | +0.26 → +0.26 | +0.26 → +0.29 | +0.18 → +0.19 | +0.39 → +0.40 |
++| J-10A | −0.03 → −0.02 | 17.2 → 17.2 | 134 → 136 | 188 → 190 | +0.07 → +0.06 | +0.07 → +0.09 | +0.38 → +0.38 | +0.07 → +0.05 |
++| J-12 | −0.02 → 0.02 | 17.6 → 17.6 | 114 → 111 | 138 → 138 | +0.16 → +0.15 | +0.16 → +0.18 | +0.13 → +0.13 | +0.26 → +0.23 |
++| Q-5A | −0.03 → −0.06 | 15.2 → 15.4 | 100 → 104 | 133 → 137 | +0.16 → +0.17 | +0.16 → +0.20 | +0.07 → +0.07 | +0.25 → +0.27 |
++| JH-7A | −0.04 → −0.09 | 12.6 → 12.4 | 106 → 111 | 139 → 143 | +0.16 → +0.17 | +0.15 → +0.19 | +0.06 → +0.07 | +0.29 → +0.31 |
++| H-5 | −0.04 → −0.21 | 14.8 → 15.6 | 71 → 76 | 93 → 96 | +0.09 → +0.11 | +0.08 → +0.14 | −0.07 → −0.03 | +0.15 → +0.18 |
++| H-6K | −0.06 → −0.29 | 10.2 → 9.3 | 104 → 110 | 136 → 140 | +0.13 → +0.15 | +0.13 → +0.18 | +0.05 → +0.08 | +0.21 → +0.24 |
++| H-6N | −0.05 → −0.15 | 12.6 → 12.6 | 111 → 114 | 150 → 154 | +0.14 → +0.15 | +0.14 → +0.18 | +0.11 → +0.12 | +0.23 → +0.25 |
++| SH-5 | −0.08 → 0.52 | 19.2 → 14.5 | 110 → 106 | 119 → 116 | +0.31 → +0.27 | +0.36 → +0.36 | +0.32 → +0.23 | +0.51 → +0.44 |
++| A380-841 | — → −0.55 | — → 11.6 | — → 109 | — → 141 | +0.03 → +0.05 | +0.01 → +0.06 | −0.14 → −0.10 | +0.06 → +0.11 |
++| B737-200 | −0.03 → −0.36 | 11.2 → 9.8 | 85 → 95 | 114 → 122 | −0.08 → −0.05 | −0.11 → −0.03 | −0.39 → −0.32 | −0.11 → −0.03 |
++| F-2A | −0.02 → −0.03 | 16.3 → 16.5 | 99 → 102 | 156 → 159 | +0.23 → +0.23 | +0.22 → +0.25 | +0.23 → +0.23 | +0.54 → +0.55 |
++| Su-17M4 | −0.03 → −0.08 | 15.6 → 15.1 | 131 → 135 | 165 → 169 | +0.16 → +0.17 | +0.16 → +0.21 | +0.12 → +0.12 | +0.25 → +0.28 |
++| Su-22M4 | −0.03 → −0.08 | 15.6 → 15.1 | 131 → 135 | 165 → 169 | +0.16 → +0.17 | +0.16 → +0.21 | +0.12 → +0.12 | +0.25 → +0.28 |
++| MiG-29M | −0.04 → −0.15 | 25.3 → 24.2 | 29 → 38 | 101 → 106 | +0.17 → +0.20 | +0.16 → +0.22 | +0.11 → +0.14 | +0.28 → +0.35 |
++| FA-18A | −0.03 → −0.08 | 24.9 → 24.1 | 123 → 128 | 163 → 167 | +0.21 → +0.23 | +0.21 → +0.25 | +0.17 → +0.18 | 出界 → 出界 |
++| Trident-1E | −0.04 → −0.32 | 9.4 → 9.2 | 106 → 110 | 130 → 133 | +0.07 → +0.10 | +0.07 → +0.13 | +0.03 → +0.07 | +0.12 → +0.18 |
++| Tu-154 | −0.05 → −0.53 | 9.9 → 10.7 | 122 → 128 | 145 → 150 | +0.14 → +0.17 | +0.14 → +0.21 | +0.15 → +0.21 | +0.23 → +0.28 |
++| Lightning-F6 | −0.04 → −0.17 | 17.0 → 17.0 | 128 → 141 | 194 → 204 | +0.23 → +0.25 | +0.23 → +0.28 | +0.22 → +0.23 | +0.36 → +0.40 |
++| Mirage-2000-5 | −0.03 → −0.31 | 17.1 → 17.0 | 120 → 145 | 167 → 189 | +0.15 → +0.20 | +0.15 → +0.24 | +0.15 → +0.20 | +0.36 → +0.56 |
++| An-22 | −0.04 → 1.52 | 11.5 → 16.0 | 104 → 88 | 125 → 112 | +0.52 → +0.42 | +0.55 → +0.50 | −0.29 → −0.51 | 出界 → 出界 |
++
++A380 起初一放到跑道上就折断前腿。原因在试验：在升力为零时从 2 厘米高处放下，相当于以每秒 3.4 米下沉接地。改为带速滑跑接地后停放正常，每侧主轮承重 1920 千牛，前轮 768 千牛，静压缩 0.585 米。改前没有按这个办法重测，表里记作“—”。
++
++## 完整测试里跟着变的三处
++
++重心移动后，完整测试另有三项的夹具要跟着改。判据没有动。
++
++- `encounters` 的斜向交叉。两机相遇前自由飞 1 秒，F‑15C 现在多抬头 0.36 度、多爬升 0.38 米，同一个偏移量碰到的部位就不同了。夹具改为先在远处空飞一次，量出相遇时的高度差，再按原来的高度差（歼‑12 低 0.687 米、F‑5A 低 1.079 米、737 高 2.472 米）定起点。
++- `sound` 的挂架断裂声。载荷原来按统一的 124 千克挂架取 86 和 165 千克，现在各挂架强度不同，改为按该挂架的强度取，仍在约 19.5 和 10.1 倍重力处断开。
++- `escape_profiles` 的记录 `data/escape_trials.json` 重录。65 次里弹射、分离、开伞的时刻变化都不超过 2 毫秒。阶段全部不变，伤情有一次改变：幻影 2000‑5 倒飞 20 米高度弹射，接地 28.68 变为 28.59 米/秒，伤情值由 1.000 变为 0.999，落到分档线的另一侧。
++
++`encounters` 里还有一处没过：直接命中后断油的发动机没有记到停车。它属于毁伤，本分支没有处理。
++
++## 还没解决
++
++- F‑15C 在 41 节就能抬起前轮，原来是 69 节。模型的推力线在重心下方约 0.46 米，没有找到公布的推力线高度可以核对。机身中段整体抬高时一起查。
++- 米格‑29 系的前轮同样抬得过早，原因是推力线，不是重心高度，见 U1099。
++- 安‑22 全襟翼时配平要推杆 0.51，原来是 0.29。相差的 0.22 来自原来的假力矩：重心定低了 2.5 米，推力线看起来在重心上方很多，推力因此产生低头力矩。重心改正后推力线只高 0.25 米，这部分没有了。余下的抬头力矩来自滑流和襟翼对平尾的下洗。80 节满推力、半襟翼、拉满杆时对主轮触地点取矩，单位千牛·米：重力 −3210，惯性 +2718，推力 −3169，平尾操纵 +519，其余气动力 +3558。襟翼下洗没有安‑22 的公布数据可核对。
++- 襟翼阻力仍作用在整机的气动力作用点，没有放到襟翼自己的高度。
++
++## 挂点承载
++
++重心改后，歼‑10A 内侧两个挂点在限制过载附近屈服，留下约 1.5% 的永久变形。原因是全机队的挂点承载只有两个常数，按 272 千克和 124 千克的外挂拟合，与各站位真正挂多重无关。歼‑10A 的这两个站位连挂架 202 千克，经国号的机腹站位 204 千克，苏‑15TM 的机腹站位 237 千克，都超过了额定值。
++
++现在每个站位的极限承载由一条式子求出：
++
++```text
++极限承载 = 允许挂载里连挂架的最大质量 × 当地过载 × 9.807 × 1.5
++```
++
++- 最大质量由 `station_mass . table` 逐站位量出，写在 `data/station-mass.csv`，不随当前挂载变化。`tools/aircraft.py` 把它写进机体规格。副油箱的鞍座仍按油箱自己的接头计算。
++- 当地过载取 MIL‑STD‑8591 附录 B：B.2.3.1 的式子算出离重心一段距离处的过载，工况取表 B‑II（战斗机和攻击机），角速度和角加速度的峰值不同时出现。翼尖站位因此比机身站位高。表中数值对应 10 g 的飞机，按各型限制过载缩放，这一步是拟合。轰炸机和运输机直接用限制过载。
++- 1.5 是限制载荷到极限载荷的倍数，与该标准相同。
++
++测试 `station_mass` 核对 68 个站位：挂最重的载荷拉到限制过载，承载裕度都不小于 1.49。`certified_loads` 的 65 型四种工况共 260 项全部通过。
+diff --git a/docs/requirements/roots.md b/docs/requirements/roots.md
+index 63b81cec..2f2c4741 100644
+--- a/docs/requirements/roots.md
++++ b/docs/requirements/roots.md
+@@ -111,17 +111,7 @@ U1301 归入根因 12。健康八机从 8 线程增加到 16 线程没有稳定
+ 
+ ### 重心高度补记
+ 
+-归入根因 1、2。登记的空重重心高度不是实测值。`tools/fuel_tanks.py` 假定四分之三油量时全机重心正好在模型原点，再把差额推给空重。下表是登记值与按部件质量算出的值，单位米，原点同为模型原点。
+-
+-| 机型 | 登记 | 按部件 | 机型 | 登记 | 按部件 |
+-| --- | ---: | ---: | --- | ---: | ---: |
+-| 安‑22 | −1.61 | 0.78 | 747‑400 | 0.46 | −0.50 |
+-| B‑52H | −1.29 | 0.25 | A380 | 0.43 | −0.49 |
+-| 水轰‑5 | −0.28 | 0.54 | B‑36J | 0.60 | −0.24 |
+-| C‑130H | −0.39 | 0.33 | 图‑144D | 0.33 | −0.50 |
+-| F‑15C | −0.09 | 0.25 | 图‑154 | 0.64 | −0.08 |
+-
+-其余大多数战斗机相差不到 0.15 米。影响推力线力矩、起落架静载、抬前轮速度和坠地时的惯性载荷。米格‑29 百叶修正后起飞过早离地也由此而来（U1099）。由机体线按部件质量和高度重算，并复验起飞、着陆和轮载。机身截面载荷已先改为把机身质量放在机身轴线上。
++归入根因 1、2。65 型的空重重心高度已改为由部件的质量和高度求出，推力线力矩、起落架静载、抬前轮和坠地时的惯性载荷都随之改变。[算法、公布值比较与改前改后](../mass-heights.md)。米格‑29 的百叶修正后起飞过早离地（U1099）不是重心高度造成的，推力线和安装角另查。
+ 
+ ### 组件地图补记
+ 
+diff --git a/include/aircombat/dynamics.hpp b/include/aircombat/dynamics.hpp
+index 35f7625e..0178bc44 100644
+--- a/include/aircombat/dynamics.hpp
++++ b/include/aircombat/dynamics.hpp
+@@ -177,6 +177,10 @@ struct Airframe {
+     // at the edge of its glove, far outside. Zero leaves it to that rib.
+     double body_radius_m=0.;
+     double nose_m=0.; // station of the nose, zero leaves it to the overall length
++    double aero_y_m=0.; // height of the air forces above the model origin, tools/mass_heights.py
++    // Heaviest load with its rack that the game hangs on each station,
++    // data/station-mass.csv. Zero where nothing is ever carried.
++    std::array<double,max_stations> station_kg{};
+     double body_radius()const{return body_radius_m>0.?body_radius_m:plan.ribs[0].span;}
+     // Part of the weight on the nose leg when standing on three supports.
+     double nose_load(double centre_m)const{return (main_x_m-centre_m)/(main_x_m-nose_x_m);}
+diff --git a/include/aircombat/structure.hpp b/include/aircombat/structure.hpp
+index db907490..a82e7616 100644
+--- a/include/aircombat/structure.hpp
++++ b/include/aircombat/structure.hpp
+@@ -434,6 +434,8 @@ public:
+     double mount_strength(int id)const; // N, with its damage and fire
+     Vec mount_open(int id)const{return mount_slide_[id].open;}
+     double station_strength(int index) const;
++    // Limit load factor at a rack, with the turning of the aircraft.
++    static double station_factor(const Airframe& spec,int index);
+     void age(double condition,double consumed,unsigned seed);
+     struct Opening { Vec center; double radius; double rim_heat=0.; };
+     static constexpr int openings_per_part=14;
+diff --git a/src/hull_loads.cpp b/src/hull_loads.cpp
+index d2cc6205..9c5a5506 100644
+--- a/src/hull_loads.cpp
++++ b/src/hull_loads.cpp
+@@ -124,9 +124,8 @@ void Structure::lay_out_hull(){
+     cover(h.tank,from,to,center);
+     // The published empty centre belongs to the whole aircraft. Equipment
+     // that no part accounts for moves the hull stock until the sums agree.
+-    // Lengthwise only. The height of the empty centre is no measurement: the
+-    // flight model puts the centre with 75% fuel at its origin. To follow it
+-    // the hull of a high winged transport would lie 4 m below its own axis.
++    // Lengthwise only. The height of the empty centre is itself the sum of
++    // the parts, with the body on its own axis: tools/mass_heights.py.
+     Stock dry;
+     for(int id=0;id<part_count;++id){
+         const auto& p=parts_[id];
+diff --git a/src/sections.cpp b/src/sections.cpp
+index 8650890a..5d830aa5 100644
+--- a/src/sections.cpp
++++ b/src/sections.cpp
+@@ -267,11 +267,11 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
+             if(tail.center.z>0.){
+                 if(datum && datum->qbar_pa>1. && datum->tas_mps>1. && tail.area>0.){
+                     // The intact polar combines wing, body and tail. Resolve
+-                    // its last pitch moment at the fixed model datum into
++                    // its last pitch moment at its own fixed reference into
+                     // an equivalent tail setting, once per frozen reference.
+                     // Never trim about the new CG: the surviving forces must
+                     // be free to act with their new moment arms.
+-                    const double pitch=(datum->aero_pitch_nm+datum->mass_center.cross(datum->aero_force).x)/datum->qbar_pa;
++                    const double pitch=(datum->aero_pitch_nm+(datum->mass_center-Vec{0.,spec.aero_y_m,0.}).cross(datum->aero_force).x)/datum->qbar_pa;
+                     const double cl=plan.lift(datum->alpha_deg);
+                     const double required=(-2.*scale*first*cl-pitch)/(2.*tail.area*tail.center.z);
+                     const double local=datum->alpha_deg*radians-datum->q_rad_s*
+diff --git a/src/structure.cpp b/src/structure.cpp
+index bc828d04..5c35160b 100644
+--- a/src/structure.cpp
++++ b/src/structure.cpp
+@@ -448,12 +448,40 @@ double Structure::rack_setback(int index)const{
+     return datum.z<rib.leading?rib.leading+.25*rib.chord()-datum.z:0.;
+ }
+ 
++double Structure::station_factor(const Airframe& spec,int index){
++    // MIL-STD-8591, appendix B: the load factors at a store off the mass
++    // centre (B.2.3.1) in the limit conditions for fighter and attack types
++    // (table B-II). The table pulls up to 10 g. Its accelerations along the
++    // lift are scaled to the limit load factor of the type, which is a fit.
++    struct Case {double ahead,side,up,roll_rate,roll,pitch,yaw;};
++    constexpr Case table[]{
++        {1.5,1.,7.,0.,.25,.5,0.},{1.5,1.,8.5,0.,.5,.5,0.},{1.5,1.,10.,0.,.5,.5,0.},
++        {1.5,.5,7.,5.,11.,3.,2.},{1.5,.25,6.5,4.5,13.,1.,1.},{1.5,.25,6.,4.5,17.,1.,1.},
++        {4.,1.,2.,0.,0.,6.,4.},{1.,1.,4.,0.,0.,4.,2.},{1.5,1.,6.,0.,13.,.5,1.},
++        {1.5,1.5,1.,0.,1.,0.,1.5},{1.5,1.,6.,0.,.5,0.,0.}};
++    if(spec.role!=Role::fighter && spec.role!=Role::attack)return spec.limit_g;
++    const Vec arm=spec.stations.at(index)-Vec{0.,spec.mass_y_m,spec.mass_x_m};
++    const double x=std::abs(arm.x),y=std::abs(arm.y),z=std::abs(arm.z);
++    double most=spec.limit_g;
++    for(const auto& c:table){
++        const double up=c.up*.1*spec.limit_g;
++        // The peaks of the rate and of the acceleration do not coincide.
++        const Vec turning{c.side+(c.roll*y+c.yaw*z)/gravity,up+(c.pitch*z+c.roll*x)/gravity,
++                          c.ahead+(c.yaw*x+c.pitch*y)/gravity};
++        const Vec rolling{c.side+c.roll_rate*c.roll_rate*x/gravity,up+c.roll_rate*c.roll_rate*y/gravity,c.ahead};
++        most=std::max({most,turning.length(),rolling.length()});
++    }
++    return most;
++}
++
+ double Structure::station_strength(int index) const {
+-    // Same fitted limits for flight, runway and wreck contacts. Installed
+-    // mass changes the demand, never the strength of the support.
++    // Same limits for flight, runway and wreck contacts. The rack is made for
++    // the heaviest load it may carry. What hangs on it now changes the
++    // demand, never the strength of the support.
+     const auto& station=parts_.at(Pylon0+index);
+     if(station.lug_area_m2>0.)return section_material(spec_,Pylon0+index).yield*station.lug_area_m2;
+-    return (index<2?272.:124.)*1.5*gravity*spec_.limit_g;
++    if(const double kg=spec_.station_kg[index];kg>0.)return 1.5*kg*gravity*station_factor(spec_,index);
++    return (index<2?272.:124.)*1.5*gravity*spec_.limit_g; // no data, fitted
+ }
+ 
+ double Structure::bearing_capacity(int index)const{
+diff --git a/tests/acoustics_test.cpp b/tests/acoustics_test.cpp
+index 6b45c286..ddb746c2 100644
+--- a/tests/acoustics_test.cpp
++++ b/tests/acoustics_test.cpp
+@@ -167,7 +167,10 @@ void rack_vibration(bool record){
+             return JointPulse{};
+         };
+         load(0.);
+-        const auto light=load(86.),heavy=load(165.);
++        // The rack of each type has its own strength. The light mass pulls it
++        // off at 19.5 g and the heavy one at 10.1 g, both before the wing goes.
++        const double rated=Structure(type).station_strength(2)/gravity;
++        const auto light=load(rated/19.5),heavy=load(rated/10.1);
+         require(heavy.frequency<light.frequency,"supported mass did not lower resonance");
+         std::cout<<id<<" joint resonance "<<light.frequency<<" / "<<heavy.frequency<<" Hz\n";
+         if(std::string_view(id)!="J-7G")continue;
+diff --git a/tests/impact_checks.cpp b/tests/impact_checks.cpp
+index e8cd2c4a..b33391a5 100644
+--- a/tests/impact_checks.cpp
++++ b/tests/impact_checks.cpp
+@@ -726,20 +726,34 @@ void transverse_pass(Terrain& atlas){
+     // the 7 m reference pass and sample a second track across the same
+     // fin. Measure local work: a subsequent nacelle strike must not
+     // count towards the forward section's fracture budget.
+-    struct Track {const char* id;double offset;};
++    // Height of the other aircraft over the Eagle where the two meet, metres.
++    struct Track {const char* id;double offset,level;};
+     // Retain both original reference rates and tracks. Sample the
+     // transition as well: finite panel contact is sensitive to step phase.
+-    constexpr Track tracks[]={{"J-12",6.8},{"J-12",7.},{"J-12",7.3},{"J-12",8.},{"F-5A",7.},{"B737-800",7.}};
++    constexpr Track tracks[]={{"J-12",6.8,-.687},{"J-12",7.,-.687},{"J-12",7.3,-.687},{"J-12",8.,-.687},
++                              {"F-5A",7.,-1.079},{"B737-800",7.,2.472}};
+     for(int rate:{480,live_physics_hz,720}){
+       bool released=false;
+-      for(const auto& [opponent,offset]:tracks){
++      for(const auto& [opponent,offset,level]:tracks){
+         Mission m;
+         m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
+         m.physics_hz=rate; m.assist=false; m.assist_level=0; m.bare_controls=true; m.pilot_tolerance=0.;
+         auto& t=m.test;
+         t.kind=TestConditions::Kind::flight; t.crossing=true;
+-        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=offset;
++        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.;
+         t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
++        {
++            // Both fly free for the second before they meet, and how far each
++            // climbs in it follows its own trim. Fly it once well clear, then
++            // start so that they meet at the height of the reference pass.
++            t.offset=90.;
++            World clear("data/fdm",atlas,m);
++            for(int i=0;i<clear.hz;++i)clear.step();
++            check(clear.at(0).last_collision<0,"the clear pass touched");
++            t.vertical=level-(clear.at(1).flight.altitude_m-clear.at(0).flight.altitude_m);
++            check(std::abs(t.vertical)<2.,"the free second carried the aircraft far apart");
++        }
++        t.offset=offset;
+         World w("data/fdm",atlas,m);
+         auto& a=w.at(0);
+         double spin=0.,forward=1.,gap=0.,loss=0.,n=0.,root=0.,carried=0.,asked=0.;
+diff --git a/tests/mass_heights.cpp b/tests/mass_heights.cpp
+new file mode 100644
+index 00000000..bbb8b1c5
+--- /dev/null
++++ b/tests/mass_heights.cpp
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The empty mass centre stands where the parts put it. The flight model gets
++// its height from tools/mass_heights.py, which reads the tables. Here the same
++// sum runs over the parts of the structure, with the body on the outline that
++// its contact shell has. Name a type after the folder to list them.
++#include <aircombat/shell.hpp>
++#include <aircombat/structure.hpp>
++#include <cmath>
++#include <cstdio>
++#include <filesystem>
++#include <numbers>
++#include <string>
++
++using namespace aircombat;
++
++namespace {
++double girth(const ShellProfile::Section& r){
++    const double a=r.half,b=.5*(r.high-r.low);
++    return std::numbers::pi*(3.*(a+b)-std::sqrt((3.*a+b)*(a+3.*b)));
++}
++}
++
++int main(int argc,char** argv){
++    if(argc>1)std::filesystem::current_path(argv[1]);
++    int faults=0;
++    for(const auto id:airframe_ids()){
++        const auto& a=airframe(id);
++        const Structure s(a);
++        double skin=0.,rise=0.,low=1e9,high=-1e9;
++        for(int k:{Nose,Keel,Tail}){
++            const auto shell=ShellProfile::lookup(a,k);
++            const auto rows=shell?shell.rows:ShellProfile::round_body(a,k);
++            for(std::size_t i=1;i<rows.size();++i){
++                const auto& p=rows[i-1];const auto& q=rows[i];
++                const double area=.5*(girth(p)+girth(q))*(q.station-p.station);
++                skin+=area;rise+=area*.25*(p.low+p.high+q.low+q.high);
++                low=std::min({low,p.low,q.low});high=std::max({high,p.high,q.high});
++            }
++        }
++        const double axis=rise/skin;
++        double mass=0.,moment=0.;
++        for(int k=0;k<part_count;++k){
++            const auto& p=s.part(k);
++            if(!p.active)continue;
++            double y=p.center.y;
++            if(k==Nose || k==Keel || k==Tail)y=axis;
++            // The box of a buried engine also covers its intake trunk.
++            for(int i=0;i<a.engine_count;++i)if(k==engine_part(i))y=engine_box(a,i).center.y;
++            const double own=p.mass-p.payload;
++            mass+=own;moment+=own*y;
++            for(int i=2;i<argc;++i)if(id==argv[i])
++                std::printf("    part %2d %8.0f kg %7.3f m, its box %7.3f m, half %.3f m\n",k,own,y,p.center.y,p.half.y);
++        }
++        const double parts=moment/mass,off=a.mass_y_m-parts;
++        // Cases of equipment belong to no part here, and a leg is one box.
++        const bool good=std::abs(off)<std::max(.06,.03*(high-low)) && a.mass_y_m>low && a.mass_y_m<high;
++        faults+=!good;
++        std::printf("%-14s empty %6.3f m, parts %6.3f m, off %6.3f m, body axis %6.3f, from %5.2f to %5.2f m%s\n",
++                    std::string(id).c_str(),a.mass_y_m,parts,off,axis,low,high,good?"":"  FAULT");
++    }
++    std::printf("%d faults\n",faults);
++    return faults>0;
++}
+diff --git a/tests/station_mass.cpp b/tests/station_mass.cpp
+new file mode 100644
+index 00000000..5425c6c2
+--- /dev/null
++++ b/tests/station_mass.cpp
+@@ -0,0 +1,57 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The heaviest load with its rack on every station, over everything the game
++// can hang there, and the strength of the rack made for it.
++//   station_mass ROOT          data/station-mass.csv is up to date
++//   station_mass ROOT table    the file itself
++#include <aircombat/flight.hpp>
++#include <aircombat/structure.hpp>
++#include <cmath>
++#include <cstdio>
++#include <filesystem>
++#include <fstream>
++#include <sstream>
++#include <string>
++using namespace aircombat;
++namespace {
++std::array<double,max_stations> heaviest(const Airframe& spec){
++    std::array<double,max_stations> most{};
++    for(int i=0;i<spec.carrier_count();++i)for(int w=1;w<int(Weapon::count);++w){
++        if(!Avionics::accepts(spec,i,Weapon(w)))continue;
++        Mission m;m.aircraft=std::string(spec.id);
++        std::array<Weapon,max_stations> fit{};fit.fill(Weapon::none);fit[i]=Weapon(w);m.fit=fit;
++        Avionics board;board.set_loadout(m,spec);
++        // A tank hangs in a saddle of its own, sized with the tank.
++        const double kg=board.mounts[i].tank()?0.:board.suspended()[i];
++        if(kg<=0.)continue;
++        Structure frame(spec);frame.station(i,kg);
++        most[i]=std::max(most[i],frame.part(Pylon0+i).mass);
++    }
++    return most;
++}
++}
++int main(int argc,char** argv){
++    std::filesystem::current_path(argc>1?argv[1]:".");
++    const bool table=argc>2 && std::string(argv[2])=="table";
++    std::ostringstream text;text<<"aircraft,station,load_and_rack_kg\n";
++    int bad=0;
++    for(const auto id:airframe_ids()){
++        const auto& a=airframe(id);const auto most=heaviest(a);
++        for(int i=0;i<max_stations;++i){
++            if(most[i]<=0.)continue;
++            char row[80];std::snprintf(row,sizeof row,"%s,%d,%.1f\n",std::string(id).c_str(),i,most[i]);text<<row;
++            if(table)continue;
++            // Hung there and pulled to the limit, the rack keeps the 1.5.
++            Structure frame(a);frame.station(i,most[i]);
++            const double margin=frame.station_strength(i)/(most[i]*gravity*a.limit_g);
++            std::printf("%-14s station %d  %6.1f kg  local %5.2f g of %4.2f  strength %6.1f kN  margin %.2f\n",std::string(id).c_str(),i,most[i],
++                Structure::station_factor(a,i),a.limit_g,frame.station_strength(i)/1e3,margin);
++            if(margin<1.49){++bad;std::puts("  TOO WEAK");}
++        }
++    }
++    if(table){std::fputs(text.str().c_str(),stdout);return 0;}
++    std::ifstream file("data/station-mass.csv");
++    std::stringstream kept;kept<<file.rdbuf();
++    if(kept.str()!=text.str()){++bad;std::puts("data/station-mass.csv is out of date: write it with station_mass . table, then run tools/aircraft.py");}
++    std::printf("%d faults\n",bad);
++    return bad?1:0;
++}
+diff --git a/tools/aircraft.py b/tools/aircraft.py
+index 36ea6510..88b01b13 100644
+--- a/tools/aircraft.py
++++ b/tools/aircraft.py
+@@ -10,6 +10,7 @@ import csv
+ import math
+ import fleet
+ import fuel_tanks
++import mass_heights
+ import equipment_mounts
+ import cabin_volume
+ import wing_cells
+@@ -28,6 +29,11 @@ ROOT = Path(__file__).resolve().parents[1]
+ DATA = ROOT / "data"
+ MODEL = DATA / "fdm"
+ TANKS = json.loads((DATA / "external-stores.json").read_text("utf-8"))["tanks"]
++# Written by tests/station_mass.cpp from everything a station accepts.
++STATION_KG = {}
++with (DATA/"station-mass.csv").open(encoding="utf8", newline="") as source:
++    for row in csv.DictReader(source):
++        STATION_KG.setdefault(row["aircraft"], [0.]*11)[int(row["station"])] = float(row["load_and_rack_kg"])
+ FT, LB, LBF = 1 / .3048, 1 / .45359237, 1 / 4.4482216152605
+ MACH = "velocities/mach"
+ ALT = "position/h-sl-ft"
+@@ -35,6 +41,9 @@ AOA = "aero/alpha-deg"
+ BETA = "aero/beta-rad"
+ AILERON, ELEVATOR, RUDDER = (f"fcs/{s}-cmd-norm" for s in ("aileron", "elevator", "rudder"))
+ BRAKE = "fcs/speedbrake-cmd-norm"
++# Drag of the extended gear on the wing area. It acts on the legs, far below
++# the reference of the other air forces, and pulls the nose down.
++GEAR_CD = .023
+ P, Q, R = (f"velocities/{axis}-aero-rad_sec" for axis in "pqr")
+ SPAN, CHORD = "metrics/bw-ft", "metrics/cbarw-ft"
+ 
+@@ -213,9 +222,9 @@ def airframe(name, a, legs=None, tanks=None, wing_brakes=False):
+     child(m, "chord", a["chord_m"] * FT, "FT")
+     child(m, "wing_incidence", 0, "DEG")
+     # The skin, stores, engines and gear share the model origin. The empty
+-    # mass centre and the reference of the moment table may lie elsewhere.
++    # mass centre lies elsewhere, and so does the height of the air forces.
+     centre = a.get("mass_x_m",0.)
+-    loc(m, (0, 0, 0), name="AERORP")
++    loc(m, (0, 0, a.get("aero_y_m",0.)), name="AERORP")
+     loc(m, a["eye_m"], name="EYEPOINT")
+     loc(m, (0, 0, 0), name="VRP")
+     balance = child(root, "mass_balance")
+@@ -323,7 +332,7 @@ def airframe(name, a, legs=None, tanks=None, wing_brakes=False):
+                                     (1.2,.023),(1.5,.018),(2,.015),(2.5,.018),(3,.048)])),
+         ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
+                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
+-        ("airframe", add(mul(.023, "ac/gear-out"),
++        ("airframe", add(mul(GEAR_CD, "ac/gear-out"),
+                          *([] if wing_brakes else [mul(.079, BRAKE)]), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
+         ("separation", lookup(AOA,[(-180,.21),(-100,1.42),(-60,.96),(-30,.24),(-15,.032),
+                                    (0,0),(12,.006),(19,.03),(26,.136),(38,.46),(60,1.05),
+@@ -339,6 +348,7 @@ def airframe(name, a, legs=None, tanks=None, wing_brakes=False):
+     terms["PITCH"].append(("longitudinal",add(
+         lookup(AOA, a["pitch_moment"]), mul(-a["pitch_power"],ELEVATOR,"ac/tail-eff",lookup(AOA,TAIL_STALL)),
+         mul(-11.8,c2v,Q,"ac/pitch-damp"), *([] if wing_brakes else [mul(-.012,BRAKE)]), "ac/pitch-bias",
++         mul(-GEAR_CD*(a.get("aero_y_m",0.)-a.get("legs_y_m",0.))/a["chord_m"],"ac/gear-out"),
+         mul(lookup(MACH,[(0,0),(.8,0),(1.08,-.00092),(1.6,-.00052),(2.6,-.00033)]),aoa_abs))))
+     terms["YAW"].append(("directional", add(
+         mul("ac/fin-eff",add(mul(.164,BETA),mul(-a["yaw_power"],RUDDER),mul(-.31,b2v,R))),
+@@ -736,10 +746,12 @@ def generate():
+         if usable<a["fuel_capacity_kg"]:
+             a["rated_fuel_capacity_kg"]=a["fuel_capacity_kg"]
+             a["fuel_capacity_kg"]=usable
+-        centre,height=fuel_tanks.empty_centre(a,tanks[name])
+-        if centre or height:
+-            # The moment table keeps its reference on the model origin.
+-            a["mass_x_m"],a["mass_y_m"]=round(centre,5),round(height,5)
++        # Lengthwise the moment table keeps its reference on the model origin.
++        # The heights come from the parts and the surfaces themselves.
++        a["mass_x_m"]=round(fuel_tanks.empty_centre(a,tanks[name]),5)
++        a["mass_y_m"]=round(mass_heights.empty_height(name,a,supports.get(name)),4)
++        a["aero_y_m"]=round(mass_heights.air_height(name,a),4)
++        a["legs_y_m"]=round(mass_heights.legs_height(name,a,supports.get(name)),4)
+     yield ROOT/"src/aircraft/tanks.inc",fuel_tanks.source(tanks,val)
+     yield ROOT/"src/aircraft/fuel_walls.inc",fuel_tanks.wall_source(tanks)
+     manifold,positions=body_feed.generate(tanks,val)
+@@ -938,6 +950,9 @@ def generate():
+         blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0,0,0,0,0]
+         fit+=blank[len(fit):]
+         fit.append(val(a["nose_m"]))
++        fit.append(val(a["aero_y_m"]))
++        if name in STATION_KG:
++            fit.append("{{"+", ".join(map(val,STATION_KG[name]))+"}}")
+         if not fit[0] and len(fit)==1:fit=[]
+         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
+             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+
+@@ -982,8 +997,9 @@ def generate():
+     yield ROOT/"src/aircraft/catalogue.inc","\n".join(ids)+"\n"
+     for name,a in profiles.items():
+         a["stations"]=racks(name,a)
+-    # The empty mass centre follows from the tanks. It is not a trait of the table.
+-    table={name:{k:v for k,v in a.items() if k not in ("mass_x_m","mass_y_m")} for name,a in profiles.items()}
++    # The empty mass centre follows from the tanks and the parts, the height of
++    # the air forces from the surfaces. They are no traits of the table.
++    table={name:{k:v for k,v in a.items() if k not in ("mass_x_m","mass_y_m","aero_y_m","legs_y_m")} for name,a in profiles.items()}
+     yield DATA/"fleet.json",json.dumps(table,ensure_ascii=False,indent=2)+"\n"
+ 
+     kit=["// SPDX-License-Identifier: GPL-3.0-or-later",
+diff --git a/tools/fuel_tanks.py b/tools/fuel_tanks.py
+index b97d897c..83dcc7d0 100644
+--- a/tools/fuel_tanks.py
++++ b/tools/fuel_tanks.py
+@@ -370,14 +370,15 @@ def pumps(ribs, entry, tanks, panels=()):
+ 
+ 
+ def empty_centre(a, tanks):
+-    """Empty mass centre, metres aft of and above the model origin.
++    """Empty mass centre, metres aft of the model origin.
+ 
+     No empty centre is published for these aircraft. The moment tables and
+     the gear were fitted with the reference fuel and the mass centre on the
+-    origin. Keep that state, so only the travel with fuel is new.
++    origin. Keep that state, so only the travel with fuel is new. The height
++    is another matter: tools/mass_heights.py adds up the parts.
+     """
+     ratio = REFERENCE*a["fuel_capacity_kg"]/a["mass_empty_equipped_kg"]
+-    return -ratio*arm(tanks, REFERENCE), -ratio*arm(tanks, REFERENCE, 1)
++    return -ratio*arm(tanks, REFERENCE)
+ 
+ 
+ def arm(tanks, fill, axis=2):
+@@ -417,7 +418,7 @@ def reference_centre(a, tanks, fill=REFERENCE):
+     fuel = fill*a["fuel_capacity_kg"]
+     moment = fuel*arm(tanks, fill)
+     dry = a["mass_empty_equipped_kg"]
+-    centre = a["mass_x_m"] if "mass_x_m" in a else empty_centre(a, tanks)[0]
++    centre = a["mass_x_m"] if "mass_x_m" in a else empty_centre(a, tanks)
+     return (dry*centre+moment)/(dry+fuel)
+ 
+ 
+diff --git a/tools/mass_heights.py b/tools/mass_heights.py
+new file mode 100644
+index 00000000..a744411b
+--- /dev/null
++++ b/tools/mass_heights.py
+@@ -0,0 +1,229 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++"""Height of the empty mass centre and of the air forces, from the parts.
++
++    python tools/mass_heights.py [KEY..]    every part with its mass and height
++
++No height of the mass centre is published for most of these types. It used to
++be whatever put the aircraft with three quarters of its fuel on the model
++origin, which left the empty An-22 1.6 m below its own body axis. Here it is
++the first moment of the parts. The shares of the empty mass are those of
++Structure::module() in src/structure.cpp, and tests/mass_heights.cpp compares
++the two sums. Lengthwise the published or fitted centre stays as it is.
++
++Heights are metres above the model origin, with the gear down and unloaded.
++"""
++import json
++import math
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++DATA = ROOT/"data"
++
++# Shares of the empty mass, one side where the part has two.
++WING_ROOT, WING_TIP, FIN, TAILPLANE = .053, .023, .013, .014
++NOSE_LEG, MAIN_LEG, ENGINES = .011, .018, .176
++# A wheel with its brake and axle weighs more than the casing and the braces
++# around the trunnion: the centre of a leg stands this far up from the axle.
++LEG_CENTRE = .35
++
++
++def ellipse(half, tall):
++    """Girth of an ellipse with these half axes."""
++    return math.pi*(3.*(half+tall)-math.sqrt((3.*half+tall)*(half+3.*tall)))
++
++
++def load(folder, name):
++    path = DATA/folder/(name+".json")
++    return json.loads(path.read_text("utf8")) if path.is_file() else {}
++
++
++def outline(a, shell):
++    """Body sections [station, half width, low, high]. A type without measured
++    sections has the round body of ShellProfile::round_body(), src/contact.cpp."""
++    if "barrel" in shell:
++        return [r[:4] for r in shell["barrel"]]
++    length = .97*a["length_m"]
++    first = a["nose_m"] if a.get("nose_m", 0.) < 0. else -.587*a["length_m"]
++    body = a.get("body_radius") or a["plan"]["ribs"][0][0]
++    fighter = a["role"] in ("fighter", "attack", "recon")
++    liner = a["role"] in ("liner", "transport")
++    bow = (7., 2.5, -.4) if fighter else (3.2, 2.9, -.35) if liner else (3.6, 2.9, -.2)
++    stern = (3., 2.9, .1) if fighter else (7., 2., .85) if liner else (7., 2.6, .3)
++    rows = []
++    for k in range(41):
++        z = first+length*k/40.
++        ahead = k < 20
++        reach, power, share = bow if ahead else stern
++        u = min(1., max(0., 1.-(z-first if ahead else first+length-z)/(reach*body)))
++        half = max(.08, body*(1.-u**power))
++        middle = share*(body-half)
++        rows.append([z, half, middle-half, middle+half])
++    return rows
++
++
++def body_skin(rows):
++    """Area of the skin and the height of its centre."""
++    area = first = 0.
++    for p, q in zip(rows, rows[1:]):
++        ring = .5*(ellipse(p[1], .5*(p[3]-p[2]))+ellipse(q[1], .5*(q[3]-q[2])))*(q[0]-p[0])
++        area += ring
++        first += ring*.25*(p[2]+p[3]+q[2]+q[3])
++    return area, first/area
++
++
++def panel(rows, span, height, weight=lambda p, q: 1.):
++    """Area and mean height of a lifting surface from its ribs. `span` and
++    `height` give the two coordinates of a rib."""
++    area = total = first = 0.
++    for p, q in zip(rows, rows[1:]):
++        patch = abs(span(q)-span(p))*.5*(p[2]-p[1]+q[2]-q[1])
++        w = patch*weight(p, q)
++        area += patch
++        total += w
++        first += w*.5*(height(p)+height(q))
++    return area, first/total
++
++
++def wing(ribs):
++    # The covers carry the bending and the webs the shear: the metal follows
++    # about the square root of the depth.
++    return panel(ribs, lambda r: r[0], lambda r: r[3], lambda p, q: math.sqrt(.5*(p[4]+q[4])))
++
++
++def tail(a, shell):
++    """Area of both sides and height of the tailplane, or none."""
++    if "tailplane" in shell:
++        area, y = panel(shell["tailplane"], lambda r: r[0], lambda r: r[3])
++        return 2.*area, y
++    if a["form"] in ("mirage", "charger", "nighthawk", "blackbird"):
++        return 0., 0.
++    # TailBox in src/high_lift.cpp: level on fighters, .9 and .8 body radii up
++    # on transports and bombers.
++    body = a.get("body_radius") or a["plan"]["ribs"][0][0]
++    plane = .9 if a["role"] in ("liner", "transport") else .8 if a["role"] == "bomber" else 0.
++    canard = a["form"] in ("firebird",)
++    return .16*a["area_m2"], .43 if canard else .04+plane*body
++
++
++def fins(a, shell):
++    """Number, area of all and height of the vertical tail."""
++    count = 2 if a.get("twin_fin") else 1
++    if "fin" in shell:
++        area, y = panel(shell["fin"], lambda r: r[0], lambda r: r[0])
++        return count, count*area, y
++    return count, .15*a["area_m2"], .732*a["box_height_m"]
++
++
++def legs(a, gear, supports):
++    """Mass share and height of every leg."""
++    out = []
++    height, _, _, _ = a["contact_m"]
++    for i, leg in enumerate(gear.get("legs", [])):
++        top, axle = leg["pivot"][1], leg["axle"][1]
++        share = supports[i]["support"].get("mass_share") if supports and supports[i].get("support") else None
++        out.append((share or (MAIN_LEG if i else NOSE_LEG), axle+LEG_CENTRE*(top-axle)))
++    return out or [(NOSE_LEG, -.6*height), (2.*MAIN_LEG, -.6*height)]
++
++
++def legs_height(name, a, supports=None):
++    """Mean height of the legs, where the drag of the extended gear acts."""
++    rows = legs(a, load("gear", name), supports)
++    return sum(share*y for share, y in rows)/sum(share for share, _ in rows)
++
++
++def cases(name, a):
++    """Kilograms and height of every weighed installation inside the body."""
++    import equipment_mounts as em
++    fitted = json.loads((DATA/"installations.json").read_text("utf8")).get(name, [])
++    drives = em.drive_map(name, a)
++    return [(r[0], em.mount(a, r, *drives.get(r[0], ([], -1)), model=name)["mass_kg"], r[2][1])
++            for r in fitted if r[1] < 3]
++
++
++def parts(name, a, supports=None):
++    """Every part of the empty aircraft: name, kilograms, height."""
++    dry = a["mass_empty_equipped_kg"]
++    shell, gear = load("shells", name), load("gear", name)
++    ribs, cut = a["plan"]["ribs"], a["plan"]["division"]
++    rows = [("wing root", 2.*WING_ROOT*dry, wing(ribs[:cut+1])[1]),
++            ("outer wing", 2.*WING_TIP*dry, wing(ribs[cut:])[1])]
++    area, y = tail(a, shell)
++    if area:
++        rows.append(("tailplane", 2.*TAILPLANE*dry, y))
++    count, _, y = fins(a, shell)
++    rows.append(("fin", count*FIN*dry, y))
++    for unit in a["engines"]:
++        rows.append(("engine", unit.get("core", {}).get("dry_kg") or ENGINES*dry/len(a["engines"]), unit["point"][2]))
++    rows += [("leg", share*dry, y) for share, y in legs(a, gear, supports)]
++    rows += cases(name, a)
++    left = dry-sum(kg for _, kg, _ in rows)
++    assert left > .19*dry, name+": the listed parts leave no body"
++    rows.append(("body", left, body_skin(outline(a, shell))[1]))
++    return rows
++
++
++def empty_height(name, a, supports=None):
++    rows = parts(name, a, supports)
++    return sum(kg*y for _, kg, y in rows)/sum(kg for _, kg, _ in rows)
++
++
++def air_height(name, a):
++    """Height of the one point where the flight model puts the air forces.
++
++    At the best glide the induced and the parasite drag are equal, so the
++    point stands halfway between the two."""
++    return .5*sum(air_heights(name, a))
++
++
++def air_heights(name, a):
++    """Where the lift acts and where the parasite drag acts.
++
++    The lift, and the induced drag with it, belongs to the wing by area. The
++    parasite drag is spread over the wetted surface: body, both sides of the
++    wing and the tail, and the outer pods."""
++    shell = load("shells", name)
++    ribs = a["plan"]["ribs"]
++    exposed, lift = panel(ribs, lambda r: r[0], lambda r: r[3])
++    body, axis = body_skin(outline(a, shell))
++    rows = [(body, axis), (4.*exposed, lift)]
++    area, y = tail(a, shell)
++    rows.append((2.*area, y))
++    _, area, y = fins(a, shell)
++    rows.append((2.*area, y))
++    for unit in a["engines"]:
++        x = abs(unit["point"][1])
++        if a["role"] != "fighter" and x > ribs[0][0]+.02*a["span_m"]:
++            # A nacelle three and a half times as long as wide. The width
++            # grows with the wing: 2.1 m on the 747, 1.7 m on the An-22.
++            d = .09*math.sqrt(a["area_m2"])
++            rows.append((math.pi*3.5*d*d, unit["point"][2]))
++    return lift, sum(s*y for s, y in rows)/sum(s for s, _ in rows)
++
++
++def main():
++    sys.path.insert(0, str(ROOT/"tools"))
++    import fuel_tanks
++    import gear as landing_gear
++    fleet = json.loads((DATA/"fleet.json").read_text("utf8"))
++    for name in sys.argv[1:] or fleet:
++        a = fleet[name]
++        path = DATA/"gear"/(name+".json")
++        struts = [r for _, r in landing_gear.load(path, fleet, with_records=True)] if path.is_file() else None
++        struts = struts if struts and struts[0]["support"] else None
++        rows = parts(name, a, struts)
++        y = empty_height(name, a, struts)
++        lift, drag = air_heights(name, a)
++        store = fuel_tanks.layout(name, a)
++        ratio = .75*a["fuel_capacity_kg"]/a["mass_empty_equipped_kg"]
++        full = (y+ratio*fuel_tanks.arm(store, .75, 1))/(1.+ratio)
++        thrust = sum(u["point"][2] for u in a["engines"])/len(a["engines"])
++        print(f"{name:14} empty {y:6.2f}  3/4 fuel {full:6.2f}  "
++              f"lift {lift:6.2f}  drag {drag:6.2f}  thrust {thrust:6.2f}  above ground {full+a['contact_m'][0]-a['reference_compression_m']:5.2f}")
++        if sys.argv[1:]:
++            for label, kg, at in rows:
++                print(f"    {label:12} {kg:9.1f} kg {at:7.3f} m")
++
++
++if __name__ == "__main__":
++    main()

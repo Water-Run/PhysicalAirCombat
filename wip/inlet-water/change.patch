@@ -1,0 +1,730 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 50104e78..54b55e97 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -404,6 +404,7 @@ if(AIRCOMBAT_SIM)
+     if(Python3_Interpreter_FOUND)
+       add_test(NAME weather_relief COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/weather_relief.py --check)
+       add_test(NAME ground_kinds COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/ground_kind.py --check)
++      add_test(NAME inlet_mouths COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/inlet_mouths.py --check)
+       add_test(NAME low_sun COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/low_sun.py --check)
+     endif()
+     add_executable(strait_checks tests/strait_checks.cpp)
+diff --git a/data/inlet-mouths.json b/data/inlet-mouths.json
+new file mode 100644
+index 00000000..2397e55f
+--- /dev/null
++++ b/data/inlet-mouths.json
+@@ -0,0 +1,26 @@
++{"aircraft":{"F-15C":[
++  {"tall":0.105,"rows":[[-0.229,1.08,0.33,-4.077],[-0.109,1.08,0.33,-4.256],[0.011,1.08,0.33,-4.434],[0.131,1.087,0.323,-4.602],[0.251,1.088,0.307,-4.782],[0.356,1.08,0.3,-4.948],[0.446,1.08,0.3,-5.084],[0.536,1.08,0.3,-5.218],[0.626,1.08,0.3,-5.353],[0.716,1.08,0.29,-5.476]]}],"MiG-29A":[
++  {"tall":0.1,"rows":[[-0.778,0.727,0.244,-2.779],[-0.658,0.814,0.379,-2.901],[-0.538,0.825,0.375,-3.079],[-0.433,0.845,0.385,-3.229],[-0.343,0.816,0.41,-3.364],[-0.253,0.801,0.435,-3.492],[-0.163,0.88,0.38,-3.612],[-0.073,0.921,0.2,-3.704],[0.017,0.713,0.235,-3.939]]}],"J-10A":[
++  {"tall":0.069,"rows":[[-0.679,0.0,0.45,-5.019],[-0.619,0.0,0.57,-5.068],[-0.559,0.0,0.57,-5.122],[-0.499,0.0,0.57,-5.176],[-0.439,0.0,0.57,-5.23],[-0.379,0.0,0.57,-5.285],[-0.259,0.0,0.51,-5.315],[-0.139,0.0,0.48,-4.658],[-0.079,0.0,0.225,-4.903],[-0.034,0.0,0.12,-4.859]]}],"F-20":[
++  {"tall":0.069,"rows":[[-0.478,0.836,0.185,-2.191],[-0.388,0.84,0.21,-2.181],[-0.298,0.84,0.21,-2.192],[-0.223,0.84,0.21,-2.194],[-0.163,0.832,0.217,-2.195],[-0.103,0.825,0.225,-2.2],[-0.043,0.81,0.21,-2.208],[0.017,0.81,0.21,-2.212],[0.077,0.817,0.202,-2.225],[0.137,0.825,0.12,-2.234]]}],"F-5A":[
++  {"tall":0.036,"rows":[[-0.193,0.69,0.105,-2.205],[-0.133,0.683,0.142,-2.207],[-0.088,0.69,0.15,-2.21],[-0.058,0.69,0.15,-2.21],[-0.028,0.69,0.15,-2.218],[0.002,0.69,0.15,-2.218],[0.032,0.69,0.15,-2.21],[0.062,0.675,0.135,-2.205],[0.092,0.69,0.12,-2.205],[0.122,0.69,0.09,-2.205]]}],"F-5E":[
++  {"tall":0.06,"rows":[[-0.313,0.75,0.15,-2.841],[-0.253,0.757,0.202,-2.849],[-0.193,0.75,0.21,-2.844],[-0.133,0.75,0.21,-2.84],[-0.073,0.75,0.21,-2.84],[-0.013,0.75,0.21,-2.842],[0.047,0.75,0.21,-2.843],[0.107,0.75,0.21,-2.847],[0.167,0.735,0.195,-2.85],[0.227,0.74,0.128,-2.837]]}],"J-7G":[
++  {"tall":0.063,"rows":[[-0.247,0.0,0.18,-6.405],[-0.172,0.0,0.255,-6.405],[-0.112,0.0,0.285,-6.405],[-0.052,0.0,0.225,-6.405],[0.008,0.0,0.21,-6.405],[0.068,0.0,0.21,-6.405],[0.128,0.0,0.27,-6.403],[0.188,0.0,0.27,-6.405],[0.248,0.0,0.225,-6.405],[0.308,0.0,0.12,-6.405]]}],"J-8I":[
++  {"tall":0.111,"rows":[[-0.498,0.0,0.217,-9.526],[-0.378,0.0,0.405,-9.524],[-0.258,0.0,0.487,-9.527],[-0.138,0.0,0.532,-9.527],[-0.018,0.0,0.487,-9.529],[0.102,0.0,0.532,-9.528],[0.222,0.0,0.502,-9.527],[0.327,0.0,0.45,-9.528],[0.417,0.0,0.36,-9.527],[0.507,0.0,0.22,-9.529]]}],"J-12":[
++  {"tall":0.069,"rows":[[-0.278,0.0,0.17,-5.668],[-0.188,0.0,0.28,-5.665],[-0.098,0.0,0.27,-5.662],[-0.023,0.0,0.21,-5.667],[0.037,0.0,0.21,-5.662],[0.097,0.0,0.225,-5.664],[0.157,0.0,0.285,-5.662],[0.217,0.0,0.285,-5.665],[0.277,0.0,0.225,-5.662],[0.337,0.0,0.15,-5.668]]}],"F-CK-1A":[
++  {"tall":0.0667,"rows":[[-0.474,0.816,0.13,-2.193],[-0.384,0.841,0.24,-2.184],[-0.309,0.878,0.277,-2.168],[-0.249,0.893,0.292,-2.161],[-0.189,0.907,0.292,-2.154],[-0.129,0.937,0.263,-2.142],[-0.069,0.96,0.225,-2.132],[-0.009,0.886,0.225,-2.122],[0.051,0.75,0.12,-2.068]]}],"Mirage-2000-5":[
++  {"tall":0.075,"rows":[[-0.555,0.634,0.15,-3.373],[-0.465,0.695,0.205,-3.372],[-0.375,0.783,0.18,-3.373],[-0.285,0.85,0.14,-3.371],[-0.195,0.85,0.14,-3.374],[-0.12,0.832,0.158,-3.374],[-0.06,0.705,0.255,-3.374],[-0.0,0.683,0.232,-3.37],[0.06,0.638,0.217,-3.374],[0.12,0.594,0.158,-3.377]]}],"Su-15TM":[
++  {"tall":0.087,"rows":[[-0.43,0.84,0.18,-4.946],[-0.34,0.84,0.18,-4.943],[-0.25,0.825,0.195,-4.948],[-0.16,0.806,0.175,-4.945],[-0.07,0.795,0.165,-4.944],[0.02,0.814,0.145,-4.943],[0.11,0.87,0.18,-4.943],[0.2,0.87,0.18,-4.943],[0.29,0.87,0.18,-4.944],[0.365,0.87,0.18,-4.944]]}],"Lightning-F6":[
++  {"tall":0.105,"rows":[[-0.471,0.0,0.21,-6.78],[-0.351,0.0,0.375,-6.78],[-0.231,0.0,0.277,-6.78],[-0.111,0.0,0.24,-6.779],[0.009,0.0,0.21,-6.78],[0.114,0.0,0.25,-6.775],[0.204,0.0,0.27,-6.777],[0.294,0.0,0.4,-6.78],[0.384,0.0,0.36,-6.78],[0.474,0.0,0.22,-6.78]]}],"H-6N":[
++  {"tall":0.168,"rows":[[-0.814,2.368,0.477,-6.119],[-0.634,2.363,0.647,-6.118],[-0.454,2.363,0.732,-6.117],[-0.274,2.363,0.772,-6.115],[-0.094,2.37,0.78,-6.116],[0.086,2.368,0.777,-6.117],[0.251,2.361,0.753,-6.116],[0.401,2.361,0.705,-6.117],[0.551,2.361,0.615,-6.117],[0.701,2.361,0.447,-6.12]]}],"B737-800":[
++  {"tall":0.15,"rows":[[-2.273,4.821,0.411,-4.513],[-2.123,4.818,0.606,-4.512],[-1.973,4.821,0.699,-4.512],[-1.823,4.821,0.753,-4.512],[-1.673,4.827,0.777,-4.513],[-1.523,4.83,0.78,-4.513],[-1.373,4.821,0.753,-4.513],[-1.223,4.824,0.69,-4.511],[-1.073,4.824,0.576,-4.512],[-0.923,4.821,0.351,-4.513]]}],"B-52H":[
++  {"tall":0.087,"rows":[[-1.363,18.935,0.185,-0.799],[-1.273,18.945,0.315,-0.796],[-1.183,18.935,0.385,-0.797],[-1.093,18.935,0.425,-0.797],[-1.003,18.945,0.435,-0.797],[-0.913,18.945,0.435,-0.796],[-0.823,18.935,0.415,-0.797],[-0.733,18.94,0.37,-0.798],[-0.643,18.934,0.295,-0.796],[-0.568,18.936,0.172,-0.798]]},
++  {"tall":0.087,"rows":[[-1.303,17.453,0.195,-0.795],[-1.213,17.455,0.325,-0.796],[-1.123,17.46,0.38,-0.797],[-1.033,17.46,0.42,-0.796],[-0.943,17.455,0.445,-0.797],[-0.853,17.455,0.435,-0.797],[-0.763,17.455,0.415,-0.798],[-0.673,17.455,0.365,-0.795],[-0.583,17.456,0.295,-0.796],[-0.508,17.46,0.165,-0.796]]},
++  {"tall":0.087,"rows":[[-0.643,11.07,0.19,-6.668],[-0.553,11.07,0.33,-6.665],[-0.463,11.07,0.38,-6.665],[-0.373,11.07,0.42,-6.667],[-0.283,11.07,0.45,-6.667],[-0.193,11.07,0.44,-6.667],[-0.103,11.07,0.41,-6.668],[-0.013,11.07,0.37,-6.665],[0.077,11.07,0.3,-6.667],[0.152,11.07,0.18,-6.664]]},
++  {"tall":0.087,"rows":[[-0.613,9.592,0.18,-6.664],[-0.523,9.585,0.315,-6.665],[-0.433,9.59,0.38,-6.665],[-0.343,9.59,0.42,-6.665],[-0.253,9.585,0.435,-6.663],[-0.163,9.585,0.435,-6.664],[-0.073,9.59,0.42,-6.666],[0.017,9.59,0.37,-6.666],[0.107,9.6,0.3,-6.666],[0.182,9.585,0.195,-6.665]]}],"A340-313":[
++  {"tall":0.186,"rows":[[-2.627,9.3,0.433,-5.646],[-2.417,9.3,0.763,-5.647],[-2.222,9.3,0.845,-5.648],[-2.042,9.3,0.89,-5.645],[-1.862,9.3,0.93,-5.644],[-1.682,9.3,0.925,-5.643],[-1.502,9.3,0.885,-5.643],[-1.322,9.3,0.835,-5.648],[-1.142,9.3,0.735,-5.647],[-0.962,9.3,0.47,-5.647]]},
++  {"tall":0.144,"rows":[[-1.667,19.2,0.378,0.421],[-1.517,19.2,0.63,0.422],[-1.367,19.2,0.774,0.423],[-1.217,19.2,0.84,0.423],[-1.067,19.2,0.876,0.425],[-0.917,19.2,0.918,0.427],[-0.767,19.2,0.93,0.427],[-0.617,19.2,0.924,0.425],[-0.482,19.394,0.705,0.425],[-0.362,19.797,0.247,0.423]]}],"Trident-1E":[
++  {"tall":0.102,"rows":[[-0.943,2.677,0.255,6.43],[-0.823,2.674,0.401,6.431],[-0.703,2.678,0.472,6.432],[-0.583,2.674,0.506,6.433],[-0.478,2.67,0.51,6.43],[-0.388,2.675,0.505,6.432],[-0.298,2.68,0.48,6.431],[-0.208,2.68,0.43,6.431],[-0.118,2.674,0.355,6.433],[-0.028,2.675,0.215,6.434]]},
++  {"tall":0.084,"rows":[[1.802,0.0,0.28,5.366],[1.892,0.0,0.54,5.366],[1.982,0.0,0.54,5.361],[2.072,0.0,0.54,5.362],[2.162,0.0,0.54,5.36],[2.252,0.0,0.53,5.362],[2.342,0.0,0.5,5.363],[2.432,0.0,0.45,5.368],[2.507,0.0,0.36,5.365],[2.567,0.0,0.225,5.363]]}],"Tu-154":[
++  {"tall":0.138,"rows":[[-0.533,3.252,0.324,7.167],[-0.383,3.255,0.525,7.165],[-0.233,3.246,0.63,7.167],[-0.083,3.252,0.684,7.166],[0.067,3.255,0.705,7.167],[0.217,3.252,0.69,7.166],[0.352,3.251,0.649,7.164],[0.472,3.255,0.585,7.166],[0.592,3.255,0.48,7.167],[0.712,3.25,0.304,7.167]]},
++  {"tall":0.147,"rows":[[1.957,0.0,0.462,6.996],[2.107,0.0,0.618,6.996],[2.257,0.0,0.69,6.996],[2.407,0.0,0.732,6.995],[2.557,0.0,0.75,6.995],[2.707,0.0,0.738,6.997],[2.857,0.0,0.708,6.997],[3.007,0.0,0.654,6.995],[3.157,0.0,0.54,6.994],[3.292,0.0,0.345,6.999]]}],"An-22":[]}}
+diff --git a/docs/development-log.md b/docs/development-log.md
+index 029807d4..084236fb 100644
+--- a/docs/development-log.md
++++ b/docs/development-log.md
+@@ -2,6 +2,7 @@
+ 
+ ## 1 月 2 日
+ 
++- 进气口触水（开发分支，未合） · 唇口形状从机体网格量出，斜切唇口逐带触水，先灌水再挡水，短舱阻力只算一次。F‑15C 平缓触水和米格‑29A 高速触水两条判据通过，米格‑29A 不再翻扣。米格‑29A 触水 4 秒后仍有 40 m/s，未达 18 m/s 的判据。全机队保全次数由 146 降到 131，[原因和旁证](hull-and-water.md#进气口触水)（U1276、U1277）。
+ - [机身截面、断裂与水上迫降](hull-and-water.md) · 机身按 35 个截面累加弯矩、剪力和扭矩，板厚由各型认证载荷求出，超过承载才撕开。触水受力逐段计算，水花由交给水的功率给出，不按机型编写。65 型三档下沉率在无浪水面触水 195 次，153 次全部保全。受力与画面读同一张海浪表，迎浪和顺浪触水结果不同，低速时计入兴波阻力。README 迫降图重拍。压力分布仍偏集中（U1276、U1277、U1196、U1224、U1265）。
+ - 活动面起止 · 前缘和襟翼的内外端各型只写一处，画面、接触、断裂和受力都读它，前缘转角改用各型数据，不再共用 14.1 度。A340 的襟翼、缝翼、副翼、扰流板和滑轨整流罩按空客矢量图重排，米格‑29A 的襟翼与副翼分界按 105 号机照片由 4.31 米移到 3.69 米，F‑15C 襟翼从短舱外侧起。全襟翼最大升力系数 F‑15C 由 1.71 变 1.59，米格‑29A 1.80 变 1.72，A340 2.84 变 2.76，前两型更接近手册。A340 直接法则滚转率离手册更远，登记为已知差距。B‑52H 扰流板的支点移到板中点，弯翼时不再陷入蒙皮。[起止位置、来源和对照](model-verification.md#前缘和襟翼的起止位置)（U1186、U1190、U1193、U1231）。
+ - F‑15C 推力线 · 公布图纸里推力线与重心几乎同高，模型原来低约 0.3 米，70 节就能抬起前轮。短舱、进气道、机翼、平尾和肩部整流罩按五张照片反解的水线抬高，挂点、挂架、翼下副油箱和炮口随安装面上移，机翼下反改为 1°。现在 114 节抬前轮，155 节离地，比应有的晚，因为重心高度还没有改。中央油箱按抬高后的管道重新拟合，公布油量不变。[换算、来源和改前改后](eagle-thrust-line.md)（U1099、U1186、U1190）。
+diff --git a/docs/hull-and-water.md b/docs/hull-and-water.md
+index 00360708..6fa42e66 100644
+--- a/docs/hull-and-water.md
++++ b/docs/hull-and-water.md
+@@ -64,17 +64,32 @@ F‑20 收轮从 0.8 m 高、以 6 m/s 平摔，机身不断，只掉挂载。
+ - 入水冲击系数用 Campbell 和 Weynberg（1980）的圆截面测量值。
+ - 汽泡前后沿的速度取沿机身速度的 1.8 倍，来自[全尺寸试验](https://arxiv.org/abs/2408.06952)。
+ - 机翼、平尾和襟翼按滑行平板计算，依据 NACA 1355 号报告。发动机短舱、起落架和断开的残段按开口短筒或钝体阻力计算。
+-- 进气口淹没后，进水受压气机阻挡，在进气道内停住并留下动量。
++- 发动机短舱按整体前后长度取钝体阻力，只算一次，不再每个碰撞块各算一次。
++- 进气口按唇口的实际形状受水，见下面“进气口触水”。
+ - 机身断开后，断口后方是一根敞口管。水从断口灌入，沿管壁摩擦并绕过机内设备，逐段交出动量。遇到低置翼盒或管子末端时全部停住。每一段能承受的推力以它的压溃强度为限。框板只有 1.5 毫米厚，约 20 kPa 就倒伏，挡不住水流，所以不计。壁面摩擦系数 0.01 和设备密度 400 kg/m³ 是估计值。
+ - 板材在水压下超过承载后变形或破裂，破口和缝隙决定进水量。
+ 
+-米格‑29 的进气口在翼下，触水后兜水的阻力作用在重心下方。带坡度触水时，机头可能压到 −30° 以下，随后机体翻成肚皮朝上浮着。72 m/s、坡度 2° 至 15° 的扫描里约一半会翻。F‑20 的进气口在机身两侧，同样条件下机头最低约 −16°，都正浮。F‑86 的水池试验只说明抬头、低速、无外挂时机体保持完整，没有给出是否翻转，所以米格‑29 的这个结果没有实测可比。
++### 进气口触水
++
++`tools/inlet_mouths.py` 从已烘焙的机体上量出进气口。一条从前方射入的视线，若终点四面都有管壁，就是进了进气道。从终点往前退，退到两侧不再有壁的位置就是这一高度的唇口。每个进气口分成最多 10 条水平带，各有高度、宽度和自己的前后位置，所以斜切的唇口逐带触水。19 型由此取得外形，做法相同，不按机型另写。其余机型没有外形数据，仍按发动机段前端的竖直圆唇估计，F‑16C、歼‑10 系以外的机腹进气机型位置可能偏后，待补外形。
++
++- 水先灌进进气道。灌入的水被带到与飞机同速，动量全部留在机上。进气道容积取唇口面积乘唇口到压气机的距离。离水后按孔口流量流出。
++- 灌满后压气机挡住水流，口面像一块平板那样受水。内壁压力的合力等于口面压力乘口面面积，方向沿唇口平面的法线。下唇靠后的进气口因此同时受到向上和向后的推力。平板系数与机翼、平尾共用，依据 NACA 1355 号报告。
++- 发动机进水停车改由同一份水量判断，水到压气机时停车。
++- 管里的积水随机体一起减速，重量和惯性都作用在管壁上。
++- 简化：进气道按等截面算，水在管内的晃动、管壁被水压破以及压气机被推离安装座都没有计入。所以进气口刚入水的减速度可能偏高，F‑5E 算得 21 g。
++- **未完成，不能合入。** 还缺两项强度：进气道管壁能承受的水压，以及压气机和发动机安装座能承受的推力。程序里有一份初稿，只编译过，没有跑出任何结果，本节和下文的数值都来自加入初稿之前。初稿的做法：管壁厚度按最大低空速度下发动机喘振的压力脉冲和环向应力估计，最薄 0.8 毫米；超过破裂压力后水从破口进入机身，机身能给的阻力以蒙皮破裂压力为限；压气机受的推力以安装座承载为限。设计速度、管内马赫数 0.45 和圆管假设都是拟合，没有逐型资料。
++- 下一步：先查初稿里进水量和动量是否守恒，再重跑 195 次触水，目标是全部保全的次数不低于主线的 146 次，不靠调系数。之后复测 45 个起点、`breakup` 的 18 m/s 判据和完整测试。
++
++米格‑29A 以 62 至 74 m/s、俯仰 8° 至 12° 触水的 45 个起点都正浮，机身没有折断，以前登记的翻扣不再出现。F‑20 同样全部正浮，F‑15C 有 4 个起点翻扣。67 m/s 触水时约以 0.8 g 减速，4 秒后还有 40 m/s，滑行 190 至 250 米。[NACA 1347 号报告](https://ntrs.nasa.gov/citations/19930092335)表 20 是发动机装在机身下的战斗机模型，55 至 72 m/s 触水时滑行约 150 至 350 米，平均减速度 0.5 至 1.5 g，量级相同，但不是同一型号，只作旁证。
++
++全机队普查有代价。同一套 195 次触水里，部件和乘员全部保全的由 146 次降到 131 次。变差的主要是进气口位置过去取错的机型：歼‑8I 的机头进气口过去取在机身中部，幻影 2000‑5 取在机翼下。改到真实位置后，进气口入水会把机头压下去，机身在座舱后折断。没有找到这些型号的迫降试验，结果无实测可比。歼‑10A 仍有 42 个起点侧浮或翻扣，一个已知原因是机身条带把机腹进气口的台阶当成实心楔面，尚未修。
+ 
+ 安‑22 在 0.6、1.5 和 3.5 m/s 下沉触水时都没有部件脱落，乘员保全。没有找到安‑22 的迫降试验，这个结果无实测可比。
+ 
+ 图‑154 的三台发动机都在机尾。0.6 和 1.1 m/s 下沉触水后会弹跳，机腹在前几次触水时已被压坏。在 360 Hz 下，0.6 m/s 那例在首次触水后 3.9 秒以 1.6 m/s 再次落下，1.1 m/s 那例在 1.8 秒以 1.1 m/s 再次落下。水面吸力、三台发动机的惯性和满杆平尾的下压叠在一起，超过压坏处剩余的强度，在机翼后方断开。120、240、360、480、540、720 Hz 六档都掉同一段机尾，断口在相邻的两个截面上。断开时刻在 0.6 m/s 时为 2.8 至 3.9 秒，取决于落在第几次弹跳，在 1.1 m/s 时为 1.7 至 1.8 秒。断开后乘员能否保全随步率不同，不能当作结论。本文以前写的 960 和 2160 Hz 两档有误，步率上限是 720 Hz，超出会被压回，那两次实际跑的是 720 Hz。现在超限会打印提示。1.5 m/s 时尾段保住，掉的是两侧外翼。没有找到图‑154 的迫降记录，这个结果无实测可比，检查里只报告、不作要求。
+ 
+-全机队 65 型在无浪水面按 0.6、1.5、3.5 m/s 各跑一次，195 次中 153 次部件和乘员全部保全。有部件脱落的 42 次里，3.5 m/s 占 18 次，1.5 m/s 占 13 次，0.6 m/s 占 11 次。客机里只有 A340 掉发动机、图‑154 掉尾段或外翼，其余在 0.6 和 1.5 m/s 下完好。进气口在机头或下颌的战斗机（F‑100、米格‑21、米格‑27、歼‑10）会扎头，在座舱后方折断。轰炸机多数掉发动机。A320 两次真实迫降的对照里，后机身平均压力算得 22 和 35 kPa，报告为 50 和 104 kPa，偏低。局部最高值算得 172 和 364 kPa，是报告的两倍多。压力分布仍偏集中。
++全机队 65 型在无浪水面按 0.6、1.5、3.5 m/s 各跑一次，195 次中 131 次部件和乘员全部保全。有部件脱落的 64 次里，3.5 m/s 占 28 次，1.5 m/s 和 0.6 m/s 各占 18 次。客机里只有 A340 掉发动机、图‑154 掉尾段或外翼，其余在 0.6 和 1.5 m/s 下完好。进气口在机头或下颌的战斗机（F‑100、米格‑21、米格‑27、歼‑10）会扎头，在座舱后方折断。轰炸机多数掉发动机。A320 两次真实迫降的对照里，后机身平均压力算得 22 和 35 kPa，报告为 50 和 104 kPa，偏低。局部最高值算得 172 和 364 kPa，是报告的两倍多。压力分布仍偏集中。
+ 
+ 经蒙皮破口的进水量原来随步率变，已改正（U1300、U1276）。原因是蒙皮的弹性储能每步都重扣一遍，步长越短，越没有余量去撕开蒙皮。现在同一处连续受压只扣一次，有一步没有受压才算弹回。“同一处”取接触半径以内，是近似。下沉 2 m/s 触水 12 秒后的破口面积：
+ 
+diff --git a/include/aircombat/flight.hpp b/include/aircombat/flight.hpp
+index 821ca8e9..3def9770 100644
+--- a/include/aircombat/flight.hpp
++++ b/include/aircombat/flight.hpp
+@@ -505,6 +505,8 @@ struct Immersion {
+     // Fraction of the floodable volume of each connected section.
+     std::array<double,part_count> fill{};
+     std::array<double,max_engines> ingestion{};
++    std::array<double,max_engines> duct{}; // water standing in the intake of each engine, m3
++    std::array<bool,max_engines> split{};  // its wall has burst
+     double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
+     SeaPatch sea;      // the waves around this aircraft
+     double making=0.,since=1.; // drag of the waves the hull makes over speed squared, and its age, s
+diff --git a/src/aircraft/inlet_mouths.inc b/src/aircraft/inlet_mouths.inc
+new file mode 100644
+index 00000000..35756650
+--- /dev/null
++++ b/src/aircraft/inlet_mouths.inc
+@@ -0,0 +1,55 @@
++// Generated by tools/inlet_mouths.py from data/inlet-mouths.json.
++// Height, centre and half width to the right, station of the lip.
++
++static constexpr MouthRow mouth_0_0[]={{-0.229,1.08,0.33,-4.077},{-0.109,1.08,0.33,-4.256},{0.011,1.08,0.33,-4.434},{0.131,1.087,0.323,-4.602},{0.251,1.088,0.307,-4.782},{0.356,1.08,0.3,-4.948},{0.446,1.08,0.3,-5.084},{0.536,1.08,0.3,-5.218},{0.626,1.08,0.3,-5.353},{0.716,1.08,0.29,-5.476}};
++static constexpr MouthRow mouth_1_0[]={{-0.778,0.727,0.244,-2.779},{-0.658,0.814,0.379,-2.901},{-0.538,0.825,0.375,-3.079},{-0.433,0.845,0.385,-3.229},{-0.343,0.816,0.41,-3.364},{-0.253,0.801,0.435,-3.492},{-0.163,0.88,0.38,-3.612},{-0.073,0.921,0.2,-3.704},{0.017,0.713,0.235,-3.939}};
++static constexpr MouthRow mouth_2_0[]={{-0.679,0,0.45,-5.019},{-0.619,0,0.57,-5.068},{-0.559,0,0.57,-5.122},{-0.499,0,0.57,-5.176},{-0.439,0,0.57,-5.23},{-0.379,0,0.57,-5.285},{-0.259,0,0.51,-5.315},{-0.139,0,0.48,-4.658},{-0.079,0,0.225,-4.903},{-0.034,0,0.12,-4.859}};
++static constexpr MouthRow mouth_3_0[]={{-0.478,0.836,0.185,-2.191},{-0.388,0.84,0.21,-2.181},{-0.298,0.84,0.21,-2.192},{-0.223,0.84,0.21,-2.194},{-0.163,0.832,0.217,-2.195},{-0.103,0.825,0.225,-2.2},{-0.043,0.81,0.21,-2.208},{0.017,0.81,0.21,-2.212},{0.077,0.817,0.202,-2.225},{0.137,0.825,0.12,-2.234}};
++static constexpr MouthRow mouth_4_0[]={{-0.193,0.69,0.105,-2.205},{-0.133,0.683,0.142,-2.207},{-0.088,0.69,0.15,-2.21},{-0.058,0.69,0.15,-2.21},{-0.028,0.69,0.15,-2.218},{0.002,0.69,0.15,-2.218},{0.032,0.69,0.15,-2.21},{0.062,0.675,0.135,-2.205},{0.092,0.69,0.12,-2.205},{0.122,0.69,0.09,-2.205}};
++static constexpr MouthRow mouth_5_0[]={{-0.313,0.75,0.15,-2.841},{-0.253,0.757,0.202,-2.849},{-0.193,0.75,0.21,-2.844},{-0.133,0.75,0.21,-2.84},{-0.073,0.75,0.21,-2.84},{-0.013,0.75,0.21,-2.842},{0.047,0.75,0.21,-2.843},{0.107,0.75,0.21,-2.847},{0.167,0.735,0.195,-2.85},{0.227,0.74,0.128,-2.837}};
++static constexpr MouthRow mouth_6_0[]={{-0.247,0,0.18,-6.405},{-0.172,0,0.255,-6.405},{-0.112,0,0.285,-6.405},{-0.052,0,0.225,-6.405},{0.008,0,0.21,-6.405},{0.068,0,0.21,-6.405},{0.128,0,0.27,-6.403},{0.188,0,0.27,-6.405},{0.248,0,0.225,-6.405},{0.308,0,0.12,-6.405}};
++static constexpr MouthRow mouth_7_0[]={{-0.498,0,0.217,-9.526},{-0.378,0,0.405,-9.524},{-0.258,0,0.487,-9.527},{-0.138,0,0.532,-9.527},{-0.018,0,0.487,-9.529},{0.102,0,0.532,-9.528},{0.222,0,0.502,-9.527},{0.327,0,0.45,-9.528},{0.417,0,0.36,-9.527},{0.507,0,0.22,-9.529}};
++static constexpr MouthRow mouth_8_0[]={{-0.278,0,0.17,-5.668},{-0.188,0,0.28,-5.665},{-0.098,0,0.27,-5.662},{-0.023,0,0.21,-5.667},{0.037,0,0.21,-5.662},{0.097,0,0.225,-5.664},{0.157,0,0.285,-5.662},{0.217,0,0.285,-5.665},{0.277,0,0.225,-5.662},{0.337,0,0.15,-5.668}};
++static constexpr MouthRow mouth_9_0[]={{-0.474,0.816,0.13,-2.193},{-0.384,0.841,0.24,-2.184},{-0.309,0.878,0.277,-2.168},{-0.249,0.893,0.292,-2.161},{-0.189,0.907,0.292,-2.154},{-0.129,0.937,0.263,-2.142},{-0.069,0.96,0.225,-2.132},{-0.009,0.886,0.225,-2.122},{0.051,0.75,0.12,-2.068}};
++static constexpr MouthRow mouth_10_0[]={{-0.555,0.634,0.15,-3.373},{-0.465,0.695,0.205,-3.372},{-0.375,0.783,0.18,-3.373},{-0.285,0.85,0.14,-3.371},{-0.195,0.85,0.14,-3.374},{-0.12,0.832,0.158,-3.374},{-0.06,0.705,0.255,-3.374},{-0,0.683,0.232,-3.37},{0.06,0.638,0.217,-3.374},{0.12,0.594,0.158,-3.377}};
++static constexpr MouthRow mouth_11_0[]={{-0.43,0.84,0.18,-4.946},{-0.34,0.84,0.18,-4.943},{-0.25,0.825,0.195,-4.948},{-0.16,0.806,0.175,-4.945},{-0.07,0.795,0.165,-4.944},{0.02,0.814,0.145,-4.943},{0.11,0.87,0.18,-4.943},{0.2,0.87,0.18,-4.943},{0.29,0.87,0.18,-4.944},{0.365,0.87,0.18,-4.944}};
++static constexpr MouthRow mouth_12_0[]={{-0.471,0,0.21,-6.78},{-0.351,0,0.375,-6.78},{-0.231,0,0.277,-6.78},{-0.111,0,0.24,-6.779},{0.009,0,0.21,-6.78},{0.114,0,0.25,-6.775},{0.204,0,0.27,-6.777},{0.294,0,0.4,-6.78},{0.384,0,0.36,-6.78},{0.474,0,0.22,-6.78}};
++static constexpr MouthRow mouth_13_0[]={{-0.814,2.368,0.477,-6.119},{-0.634,2.363,0.647,-6.118},{-0.454,2.363,0.732,-6.117},{-0.274,2.363,0.772,-6.115},{-0.094,2.37,0.78,-6.116},{0.086,2.368,0.777,-6.117},{0.251,2.361,0.753,-6.116},{0.401,2.361,0.705,-6.117},{0.551,2.361,0.615,-6.117},{0.701,2.361,0.447,-6.12}};
++static constexpr MouthRow mouth_14_0[]={{-2.273,4.821,0.411,-4.513},{-2.123,4.818,0.606,-4.512},{-1.973,4.821,0.699,-4.512},{-1.823,4.821,0.753,-4.512},{-1.673,4.827,0.777,-4.513},{-1.523,4.83,0.78,-4.513},{-1.373,4.821,0.753,-4.513},{-1.223,4.824,0.69,-4.511},{-1.073,4.824,0.576,-4.512},{-0.923,4.821,0.351,-4.513}};
++static constexpr MouthRow mouth_15_0[]={{-1.363,18.935,0.185,-0.799},{-1.273,18.945,0.315,-0.796},{-1.183,18.935,0.385,-0.797},{-1.093,18.935,0.425,-0.797},{-1.003,18.945,0.435,-0.797},{-0.913,18.945,0.435,-0.796},{-0.823,18.935,0.415,-0.797},{-0.733,18.94,0.37,-0.798},{-0.643,18.934,0.295,-0.796},{-0.568,18.936,0.172,-0.798}};
++static constexpr MouthRow mouth_15_1[]={{-1.303,17.453,0.195,-0.795},{-1.213,17.455,0.325,-0.796},{-1.123,17.46,0.38,-0.797},{-1.033,17.46,0.42,-0.796},{-0.943,17.455,0.445,-0.797},{-0.853,17.455,0.435,-0.797},{-0.763,17.455,0.415,-0.798},{-0.673,17.455,0.365,-0.795},{-0.583,17.456,0.295,-0.796},{-0.508,17.46,0.165,-0.796}};
++static constexpr MouthRow mouth_15_2[]={{-0.643,11.07,0.19,-6.668},{-0.553,11.07,0.33,-6.665},{-0.463,11.07,0.38,-6.665},{-0.373,11.07,0.42,-6.667},{-0.283,11.07,0.45,-6.667},{-0.193,11.07,0.44,-6.667},{-0.103,11.07,0.41,-6.668},{-0.013,11.07,0.37,-6.665},{0.077,11.07,0.3,-6.667},{0.152,11.07,0.18,-6.664}};
++static constexpr MouthRow mouth_15_3[]={{-0.613,9.592,0.18,-6.664},{-0.523,9.585,0.315,-6.665},{-0.433,9.59,0.38,-6.665},{-0.343,9.59,0.42,-6.665},{-0.253,9.585,0.435,-6.663},{-0.163,9.585,0.435,-6.664},{-0.073,9.59,0.42,-6.666},{0.017,9.59,0.37,-6.666},{0.107,9.6,0.3,-6.666},{0.182,9.585,0.195,-6.665}};
++static constexpr MouthRow mouth_16_0[]={{-2.627,9.3,0.433,-5.646},{-2.417,9.3,0.763,-5.647},{-2.222,9.3,0.845,-5.648},{-2.042,9.3,0.89,-5.645},{-1.862,9.3,0.93,-5.644},{-1.682,9.3,0.925,-5.643},{-1.502,9.3,0.885,-5.643},{-1.322,9.3,0.835,-5.648},{-1.142,9.3,0.735,-5.647},{-0.962,9.3,0.47,-5.647}};
++static constexpr MouthRow mouth_16_1[]={{-1.667,19.2,0.378,0.421},{-1.517,19.2,0.63,0.422},{-1.367,19.2,0.774,0.423},{-1.217,19.2,0.84,0.423},{-1.067,19.2,0.876,0.425},{-0.917,19.2,0.918,0.427},{-0.767,19.2,0.93,0.427},{-0.617,19.2,0.924,0.425},{-0.482,19.394,0.705,0.425},{-0.362,19.797,0.247,0.423}};
++static constexpr MouthRow mouth_17_0[]={{-0.943,2.677,0.255,6.43},{-0.823,2.674,0.401,6.431},{-0.703,2.678,0.472,6.432},{-0.583,2.674,0.506,6.433},{-0.478,2.67,0.51,6.43},{-0.388,2.675,0.505,6.432},{-0.298,2.68,0.48,6.431},{-0.208,2.68,0.43,6.431},{-0.118,2.674,0.355,6.433},{-0.028,2.675,0.215,6.434}};
++static constexpr MouthRow mouth_17_1[]={{1.802,0,0.28,5.366},{1.892,0,0.54,5.366},{1.982,0,0.54,5.361},{2.072,0,0.54,5.362},{2.162,0,0.54,5.36},{2.252,0,0.53,5.362},{2.342,0,0.5,5.363},{2.432,0,0.45,5.368},{2.507,0,0.36,5.365},{2.567,0,0.225,5.363}};
++static constexpr MouthRow mouth_18_0[]={{-0.533,3.252,0.324,7.167},{-0.383,3.255,0.525,7.165},{-0.233,3.246,0.63,7.167},{-0.083,3.252,0.684,7.166},{0.067,3.255,0.705,7.167},{0.217,3.252,0.69,7.166},{0.352,3.251,0.649,7.164},{0.472,3.255,0.585,7.166},{0.592,3.255,0.48,7.167},{0.712,3.25,0.304,7.167}};
++static constexpr MouthRow mouth_18_1[]={{1.957,0,0.462,6.996},{2.107,0,0.618,6.996},{2.257,0,0.69,6.996},{2.407,0,0.732,6.995},{2.557,0,0.75,6.995},{2.707,0,0.738,6.997},{2.857,0,0.708,6.997},{3.007,0,0.654,6.995},{3.157,0,0.54,6.994},{3.292,0,0.345,6.999}};
++static constexpr MouthShape mouths[]={
++    {"F-15C",0.105,mouth_0_0},
++    {"MiG-29A",0.1,mouth_1_0},
++    {"J-10A",0.069,mouth_2_0},
++    {"F-20",0.069,mouth_3_0},
++    {"F-5A",0.036,mouth_4_0},
++    {"F-5E",0.06,mouth_5_0},
++    {"J-7G",0.063,mouth_6_0},
++    {"J-8I",0.111,mouth_7_0},
++    {"J-12",0.069,mouth_8_0},
++    {"F-CK-1A",0.0667,mouth_9_0},
++    {"Mirage-2000-5",0.075,mouth_10_0},
++    {"Su-15TM",0.087,mouth_11_0},
++    {"Lightning-F6",0.105,mouth_12_0},
++    {"H-6N",0.168,mouth_13_0},
++    {"B737-800",0.15,mouth_14_0},
++    {"B-52H",0.087,mouth_15_0},
++    {"B-52H",0.087,mouth_15_1},
++    {"B-52H",0.087,mouth_15_2},
++    {"B-52H",0.087,mouth_15_3},
++    {"A340-313",0.186,mouth_16_0},
++    {"A340-313",0.144,mouth_16_1},
++    {"Trident-1E",0.102,mouth_17_0},
++    {"Trident-1E",0.084,mouth_17_1},
++    {"Tu-154",0.138,mouth_18_0},
++    {"Tu-154",0.147,mouth_18_1},
++};
+diff --git a/src/hydrodynamics.cpp b/src/hydrodynamics.cpp
+index 7952ab6e..b315978a 100644
+--- a/src/hydrodynamics.cpp
++++ b/src/hydrodynamics.cpp
+@@ -58,6 +58,93 @@ Vec inlet_mouth(const Airframe& spec,const Structure& hull,int i) {
+     const auto& section=hull.part(engine_part(i));
+     return section.center-Vec{0.,0.,section.half.z};
+ }
++namespace {
++struct MouthRow {double height,middle,half,lip;};
++struct MouthShape {std::string_view aircraft;double tall;std::span<const MouthRow> rows;};
++#include "aircraft/inlet_mouths.inc"
++// Opening of an intake, cut into level rows. Each row has the station of its
++// own lip, so a raked intake meets the water as it is built.
++struct IntakeMouth {
++    std::array<MouthRow,10> row{};
++    int count=0,engine=0;
++    double tall=0.,area=0.;
++    Vec at(int k)const{return {row[k].middle,row[k].height,row[k].lip};}
++    // Outward normal of the plane through the lip at this row.
++    Vec normal(int k)const{
++        const int a=std::max(0,k-1),b=std::min(count-1,k+1);
++        const double rise=row[b].height-row[a].height;
++        const double rake=rise>0.?std::clamp((row[b].lip-row[a].lip)/rise,-4.,4.):0.;
++        return Vec{0.,rake,-1.}.normalized();
++    }
++    double face(int k)const{return 2.*row[k].half*tall;} // seen from ahead, m2
++};
++std::vector<IntakeMouth> intake_mouths(const Airframe& spec,const Structure& hull){
++    std::vector<IntakeMouth> out;
++    const auto engine_of=[&](double x){
++        int best=0;
++        for(int i=1;i<spec.engine_count;++i)
++            if(std::abs(spec.units[i].point.x-x)<std::abs(spec.units[best].point.x-x)-1.e-6)best=i;
++        return best;
++    };
++    std::array<bool,max_engines> measured{};
++    for(const auto& shape:mouths){
++        if(shape.aircraft!=spec.id)continue;
++        const bool middle=std::abs(shape.rows[0].middle)<1.e-6;
++        for(const double side:{-1.,1.}){
++            if(middle && side<0.)continue;
++            IntakeMouth m;
++            m.count=int(shape.rows.size());m.tall=shape.tall;
++            for(int k=0;k<m.count;++k){
++                m.row[k]=shape.rows[k];m.row[k].middle=middle?0.:side*shape.rows[k].middle;
++                m.area+=m.face(k);
++            }
++            m.engine=engine_of(m.row[m.count/2].middle);
++            measured[m.engine]=true;
++            // One nose intake feeds both engines.
++            if(middle)for(int i=0;i<spec.engine_count;++i)
++                if(std::abs(spec.units[i].point.x)<1.1)measured[i]=true;
++            out.push_back(m);
++        }
++    }
++    // No outline yet: a round, upright lip ahead of the engine.
++    for(int i=0;i<spec.engine_count;++i){
++        if(measured[i])continue;
++        const Vec at=inlet_mouth(spec,hull,i);
++        const double lip=std::clamp(hull.part(engine_part(i)).half.y*.67,.12,.84);
++        IntakeMouth m;
++        m.count=int(m.row.size());m.tall=2.*lip/m.count;m.engine=i;
++        for(int k=0;k<m.count;++k){
++            const double y=(k+.5)*m.tall-lip;
++            m.row[k]={at.y+y,at.x,std::sqrt(lip*lip-y*y),at.z};m.area+=m.face(k);
++        }
++        out.push_back(m);
++    }
++    return out;
++}
++// Pressure that bursts the wall of an intake duct. The wall is sized like the
++// skin of the cabin, from hoop stress with the same handling gauge, for the
++// pulse that runs forward when the engine surges at the highest speed near the
++// ground: the stream in the duct, at Mach .45, is stopped at once. Equations
++// of a moving shock give 1.82 times its static pressure. Mach 1.1 for a fighter
++// and .51 for the others, and a round wall of the area of the mouth, are fits.
++double duct_burst(const Airframe& spec,const SectionMaterial& metal,double area){
++    constexpr double thinnest=.0008,outside=101325.,stream=.45,pulse=1.82;
++    const auto recovery=[](double mach){return std::pow(1.+.2*mach*mach,3.5);};
++    const bool fast=spec.role==Role::fighter || spec.role==Role::attack || spec.role==Role::recon;
++    const double surge=outside*(recovery(fast?1.1:.51)/recovery(stream)*pulse-1.);
++    const double radius=std::sqrt(area/std::numbers::pi),strength=rupture_ratio*metal.yield;
++    return std::max(1.5*surge,thinnest*strength/radius);
++}
++// Steady flow past a flat face that the water leaves at its edges: Shuford's
++// theory of planing plates (NACA Report 1355), the circulation term and the
++// flow across the face, per unit of dynamic pressure. Near a right angle the
++// latter falls to .88, a plate square to the stream with its wake open.
++double planing(double aspect,double slope){
++    const double level=1.-slope*slope;
++    return .5*std::numbers::pi*aspect/(1.+aspect)*std::asin(slope)*std::sqrt(level)*(1.-slope)+
++        slope*slope*(4./3.*level+.88*slope*slope);
++}
++}
+ DamageEffects AircraftSlot::failures()const {
+     auto condition=structure.effects();
+     for(int i=0;i<spec.engine_count;++i)
+@@ -432,6 +519,8 @@ std::vector<WaterJet> AircraftSlot::water_jets()const{
+ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vector<SkinCell>& cells,
+                                   double h,bool live) {
+     std::array<Wetted,part_count> sum{};
++    const Motion before=body;
++    const auto standing=water.duct;
+     const Vec initial_cabin=body.point_velocity(spec.eye);
+     water.contact=false;
+     water.displaced=water.flooded=water.impact=0.;
+@@ -455,6 +544,14 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+         for(int i=first;i<end;++i)torn[i]=form.edge[end]-form.edge[first];
+         first=std::max(end,first+1);
+     }
++    // Length of each part along the stream. However many cells describe it, a
++    // pod has one front.
++    std::array<double,part_count> fore,rear;
++    fore.fill(1.e9);rear.fill(-1.e9);
++    for(const auto& cell:cells)for(const auto& q:cell.point){
++        fore[cell.bounds.part]=std::min(fore[cell.bounds.part],q.z);
++        rear[cell.bounds.part]=std::max(rear[cell.bounds.part],q.z);
++    }
+     for(const auto& cell:cells){
+         const int id=cell.bounds.part;
+         const auto& piece=structure.part(id);
+@@ -519,18 +616,12 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+             const Vec dir=initial_v.normalized();
+             const double entering=std::max(0.,entry);
+             const double down=-initial_v.dot(normal);
+-            // Steady flow past a flat face that the water leaves at its
+-            // edges, for the aspect ratio of the whole surface: Shuford's
+-            // theory of planing plates (NACA Report 1355), the circulation
+-            // term and the flow across the face. Near a right angle the
+-            // latter falls to .88, a plate square to the stream with its
+-            // wake open. Water reaches the upper face only once that is
+-            // covered too.
++            // planing() for the aspect ratio of the whole surface. Water
++            // reaches the upper face only once that is covered too.
+             const double across=std::min(chord.length()*(panel?3.:1.),2.*(panel?piece.half.x:piece.half.z));
+-            const double slope=std::min(1.,std::abs(down)/std::max(1.e-6,speed)),level_share=1.-slope*slope;
++            const double slope=std::min(1.,std::abs(down)/std::max(1.e-6,speed));
+             const double aspect=panel?spec.span_m*spec.span_m/spec.area_m2:2.*piece.half.x/std::max(.1,2.*piece.half.z);
+-            const double lifting=.5*std::numbers::pi*aspect/(1.+aspect)*std::asin(slope)*std::sqrt(level_share)*(1.-slope)+
+-                slope*slope*(4./3.*level_share+.88*slope*slope);
++            const double lifting=planing(aspect,slope);
+             // The sheet of water above a face under way turns with it and can
+             // push no harder than its own momentum allows.
+             const double sheet=std::max(0.,depth-projected);
+@@ -546,7 +637,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+             const double thin=projected/std::max(.05,across);
+             const double nose=std::abs(body.basis.back.dot(dir));
+             const double lateral=std::abs(body.basis.right.dot(dir));
+-            const double frontal=std::min(1.,projected/std::max(.2,stump>0.?stump:chord.length()));
++            const double frontal=std::min(1.,projected/std::max(.2,stump>0.?stump:solid?rear[id]-fore[id]:chord.length()));
+             // A stump stops the stream like a short open cylinder, end on or
+             // from the side (Hoerner, Fluid-Dynamic Drag, 1965, chapter 3).
+             const double blunt=gear?.61:engine?.104:solid?.053:stump>0.?.8:0.;
+@@ -621,44 +712,132 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+             patch.area+=wetted;
+         }
+     }
+-    const bool shared=spec.id=="F-20";
+-    const auto duct=[&](int k){
+-        const int i=shared?0:k;
+-        const auto at=inlet_mouth(spec,structure,k);
+-        const double lip=spec.id=="MiG-29A"?.385:std::clamp(structure.part(engine_part(i)).half.y*.67,.12,.84);
+-        return std::pair{at,lip};
++    // Water that runs into an open duct is brought to the speed of the aircraft
++    // until the duct is full. From then on the compressor blocks it and the
++    // stream has to pass around the lips. Pressure on the walls of such a
++    // cavity adds up to the pressure across its mouth times the area of the
++    // mouth, along the normal of the lip plane. So the stream meets it like a
++    // plate laid over the opening, wholly or partly under. An intake whose
++    // lower lip stands behind the upper one is pushed up as well as back.
++    const auto openings=intake_mouths(spec,structure);
++    const auto bay_at=[&](double z){
++        const auto& form=structure.hull_form();
++        int bay=0;
++        while(bay+1<HullDesign::bays && z>=form.edge[bay+1])++bay;
++        return bay;
+     };
+-    // The compressor blocks a flooded duct. Water that runs into the intake
+-    // stops there and leaves its momentum.
+-    for(int k=0;k<(shared?2:spec.engine_count);++k){
+-        int id=engine_part(shared?0:k);
+-        if(structure.part(id).detached)continue;
+-        const auto [at,lip]=duct(k);
+-        const auto [level,up,flow]=swell(body,rest,still,at);
+-        const double t=saturate((level-body.basis.world(at).dot(up)+lip)/(2.*lip));
+-        const double ahead=std::max(0.,-(body.point_velocity(at)-flow).dot(body.basis.back));
+-        if(t<=0. || ahead<=0.)continue;
+-        if(sheltered(structure.part(id).center)){
+-            const auto& form=structure.hull_form();
+-            int bay=0;
+-            while(bay+1<HullDesign::bays && at.z>=form.edge[bay+1])++bay;
+-            id=bay<HullDesign::bays/3?Nose:bay<2*HullDesign::bays/3?Keel:Tail;
+-            if(structure.part(id).detached)continue;
++    const auto barrel_at=[&](double z){ // the part of the hull at a station
++        const int bay=bay_at(z);
++        return bay<HullDesign::bays/3?Nose:bay<2*HullDesign::bays/3?Keel:Tail;
++    };
++    std::array<double,max_engines> room{},drowned{}; // volume ahead of the compressor, m3, and wet share
++    for(const auto& mouth:openings){
++        const auto& engine=structure.part(engine_part(mouth.engine));
++        double widest=0.;
++        for(int k=0;k<mouth.count;++k)widest=std::max(widest,mouth.row[k].half);
++        // A fan close behind the lip stands about half a diameter inside.
++        room[mouth.engine]+=mouth.area*std::max(widest,engine.center.z-engine.half.z-mouth.at(mouth.count/2).z);
++    }
++    // What the compressor can take from the stream is what its mounts hold.
++    std::array<Structure::Bearing,max_engines> bearing{};
++    for(const auto& mouth:openings){
++        const int host=engine_part(mouth.engine);
++        if(structure.part(host).detached)continue;
++        const bool inside=sheltered(structure.part(host).center);
++        double widest=0.,length=0.;
++        for(int k=0;k<mouth.count;++k){
++            widest=std::max(widest,2.*mouth.row[k].half);
++            length+=mouth.tall/std::max(.2,-mouth.normal(k).z);
++        }
++        const auto& engine=structure.part(host);
++        const double burst=duct_burst(spec,section_material(spec,Keel),mouth.area);
++        // Share of the stream that the face of the compressor stops. The rest
++        // stands against the wall where the duct narrows.
++        std::array<bool,max_engines> fed{};
++        double faces=0.;
++        for(int i=0;i<spec.engine_count;++i){
++            const auto& other=structure.part(engine_part(i));
++            fed[i]=!other.detached && (i==mouth.engine || (std::abs(mouth.row[0].middle)<1.e-6 && std::abs(spec.units[i].point.x)<1.1));
++            if(fed[i])faces+=std::numbers::pi*std::pow(.67*other.half.y,2);
++        }
++        const double stopped=saturate(faces/mouth.area);
++        for(int k=0;k<mouth.count;++k)for(const double side:{-.5,.5}){
++            const Vec at=mouth.at(k)+Vec{side*mouth.row[k].half,0.,0.},normal=mouth.normal(k);
++            const auto [level,up,flow]=swell(body,rest,still,at);
++            const double stand=std::max(.2,std::abs(body.basis.up.dot(up)))*mouth.tall;
++            const double wet=saturate(.5+(level-body.basis.world(at).dot(up))/stand);
++            if(wet<=0.)continue;
++            drowned[mouth.engine]+=.5*wet*mouth.face(k)/mouth.area;
++            // Doors of the intake, closed on the ground, keep water out.
++            const double open=spec.id=="MiG-29A"?1.-systems.state().intake[mouth.engine].ramp:1.;
++            int id=host;
++            if(inside){
++                id=barrel_at(at.z);
++                if(structure.part(id).detached)continue;
++            }
++            const Vec velocity=body.point_velocity(at)-flow,out=body.basis.world(normal);
++            const double speed=velocity.length(),closing=velocity.dot(out);
++            const double head=std::max(0.,level-body.basis.world(at).dot(up));
++            const double ahead=std::max(0.,-velocity.dot(body.basis.back))+.62*std::sqrt(2.*gravity*head);
++            auto& held=water.duct[mouth.engine];
++            const double offered=.5*wet*mouth.face(k)*ahead*h;
++            const double kept=std::min(open*offered,std::max(0.,room[mouth.engine]-held));
++            held+=kept;
++            // A full duct carries the pressure of the stream it blocks. Once
++            // the wall has split the water runs out through it and the mouth
++            // is no longer blocked.
++            auto& split=water.split[mouth.engine];
++            if(open>0. && held>=room[mouth.engine] && .5*rho*ahead*ahead>burst)split=true;
++            const double taken=split?open*offered:kept;
++            Vec impulse=-velocity*(rho*taken/(1.+rho*taken*body.inverse_mass(at,velocity.normalized())));
++            const double area=.5*wet*mouth.face(k)/-normal.z;
++            if(closing>0.){
++                const double passing=offered>0.?1.-taken/offered:1.;
++                const double force=.5*rho*passing*area*speed*speed*planing(widest/length,std::min(1.,closing/speed))*h;
++                impulse-=out*(force/(1.+force*body.inverse_mass(at,out)/closing));
++            }
++            auto local=body.basis.body(impulse);
++            if(open>0. && local.z>0.){
++                const double against=local.z*stopped;
++                local.z-=against;
++                for(int i=0;i<spec.engine_count;++i)if(fed[i]){
++                    const int unit=engine_part(i);
++                    const auto& body_of=structure.part(unit);
++                    const Vec front{body_of.center.x,body_of.center.y,body_of.center.z-body_of.half.z};
++                    Vec pushed{0.,0.,against*std::numbers::pi*std::pow(.67*body_of.half.y,2)/faces};
++                    pushed*=structure.mount_limit(unit,front,pushed/h,bearing[i],std::max(0.,-velocity.dot(body.basis.back)),h);
++                    body.apply(front,body.basis.world(pushed));
++                    structure.reaction(unit,front,pushed);
++                    structure.water_impulse(unit,front,pushed);
++                    if(live)dynamics.impulse(front,pushed);
++                }
++            }
++            if(split && taken>0.){
++                // Behind the split the skin of the hull is all that turns the
++                // water. It bursts too, and around a pod there is none.
++                double hold=0.;
++                if(inside){
++                    const int station=bay_at(engine.center.z-engine.half.z);
++                    const auto& skin=structure.hull_shell().cut[std::min(station,HullShell::cuts-1)];
++                    hold=structure.hull_left(station)*rupture_ratio*section_material(spec,id).yield*skin.skin/std::max(.1,std::max(skin.half,skin.depth));
++                    const auto volume=8.*structure.part(id).half.x*structure.part(id).half.y*structure.part(id).half.z;
++                    water.fill[id]=saturate(water.fill[id]+(taken-kept)/std::max(.1,volume));
++                }
++                const double most=hold*area*h,size=local.length();
++                if(size>most)local*=most/size;
++            }
++            impulse=body.basis.world(local);
++            body.apply(at,impulse);
++            structure.reaction(id,at,local);
++            structure.water_impulse(id,at,local);
++            if(live)dynamics.impulse(at,local);
++            water.contact=true;
++            const auto& piece=structure.part(id);
++            const int third=std::clamp(int(1.5*((at.z-piece.center.z)/std::max(.01,piece.half.z)+1.)),0,2);
++            auto& patch=sum[id].patches[third*2+int(at.x>piece.center.x)];
++            const double weight=impulse.length();
++            patch.impulse+=local;patch.where+=at*weight;patch.weight+=weight;patch.area+=area;
+         }
+-        const double area=lip*lip*(std::acos(1.-2.*t)-2.*(1.-2.*t)*std::sqrt(t*(1.-t)));
+-        const double stopped=.5*rho*area*ahead*ahead*h;
+-        const Vec impulse=body.basis.back*(stopped/(1.+stopped*body.inverse_mass(at,body.basis.back)/ahead));
+-        body.apply(at,impulse);
+-        const auto local=body.basis.body(impulse);
+-        structure.reaction(id,at,local);
+-        structure.water_impulse(id,at,local);
+-        if(live)dynamics.impulse(at,local);
+-        water.contact=true;
+-        const auto& piece=structure.part(id);
+-        const int third=std::clamp(int(1.5*((at.z-piece.center.z)/std::max(.01,piece.half.z)+1.)),0,2);
+-        auto& patch=sum[id].patches[third*2+int(at.x>piece.center.x)];
+-        const double weight=impulse.length();
+-        patch.impulse+=local;patch.where+=at*weight;patch.weight+=weight;patch.area+=area;
+     }
+     std::vector<HullPatch> strips;
+     water.bed_n.fill(0.);water.bed_m2.fill(0.);
+@@ -684,6 +863,34 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+         patch.work+=transferred;patch.impulse+=local;
+         patch.where+=s.at*weight;patch.weight+=weight;patch.area+=s.area;
+     }
++    // Water held in a duct is carried along, and its weight and inertia act on
++    // the walls. The change of speed that the sea has just forced on the hull,
++    // g*h for one at rest afloat, has to be forced on this water as well.
++    for(const auto& mouth:openings){
++        const int e=mouth.engine;
++        const auto& engine=structure.part(engine_part(e));
++        auto& held=water.duct[e];
++        if(held<=0. || engine.detached)continue;
++        const Vec lip=mouth.at(mouth.count/2);
++        const Vec at{lip.x,.5*(lip.y+engine.center.y),.5*(lip.z+engine.center.z-engine.half.z)};
++        int feeds=0;
++        for(const auto& other:openings)feeds+=other.engine==e;
++        const double carried=rho*std::min(held,standing[e])/feeds;
++        water.displaced-=carried/rho; // net of what stands inside, like a flooded section
++        const Vec change=body.point_velocity(at)-before.point_velocity(at);
++        const double size=change.length();
++        if(size>1.e-9 && carried>0.){
++            const Vec impulse=-change*(carried/(1.+carried*body.inverse_mass(at,change/size)));
++            int id=engine_part(e);
++            if(sheltered(engine.center))id=barrel_at(at.z);
++            const auto local=body.basis.body(impulse);
++            body.apply(at,impulse);
++            structure.reaction(id,at,local);
++            if(live)dynamics.impulse(at,local);
++        }
++        // Clear of the sea it runs out over the lip again.
++        if(drowned[e]<=0.)held=std::max(0.,held-.62*std::sqrt(gravity*mouth.tall*mouth.count)*mouth.area*h);
++    }
+     if(!water.contact)return;
+     water.wet_time+=h;
+     const Vec change=body.point_velocity(spec.eye)-initial_cabin;
+@@ -729,18 +936,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+             structure.crush(id,at,patch.impulse,radius,patch.work,patch.interval,patch.panel);
+         }
+     }
+-    for(int k=0;k<(shared?2:spec.engine_count);++k){
+-        const int i=shared?0:k;
+-        if(structure.part(engine_part(i)).detached || water.ingestion[i]>=1.)continue;
+-        const auto [intake,lip]=duct(k);
+-        const auto [level,up,flow]=swell(body,rest,still,intake);
+-        const double depth=level-body.basis.world(intake).dot(up)+lip;
+-        const double fraction=saturate(depth/(2.*lip));
+-        if(fraction<=0.)continue;
+-        const double inflow=std::max(0.,-body.point_velocity(intake).dot(body.basis.back));
+-        const double demand=saturate(flight.engines[i].n2/100.);
+-        const double opening=spec.id=="MiG-29A"?1.-systems.state().intake[i].ramp:1.;
+-        water.ingestion[i]=saturate(water.ingestion[i]+h*fraction*opening*(.49+3.4*demand+.12*inflow));
++    for(const auto& mouth:openings)for(int i=0;i<spec.engine_count;++i){
++        // A nose intake serves every engine behind it.
++        const bool middle=std::abs(mouth.row[0].middle)<1.e-6;
++        if(i!=mouth.engine && !(middle && std::abs(spec.units[i].point.x)<1.1))continue;
++        if(structure.part(engine_part(i)).detached)continue;
++        // The compressor chokes when the water in the duct has reached it.
++        water.ingestion[i]=std::max(water.ingestion[i],saturate(water.duct[mouth.engine]/room[mouth.engine]));
+         if(water.ingestion[i]>=1.)commands.run[i]=false;
+     }
+     const auto [level,up,flow]=swell(body,rest,still,spec.eye);
+diff --git a/tools/inlet_mouths.py b/tools/inlet_mouths.py
+new file mode 100644
+index 00000000..7d1ab875
+--- /dev/null
++++ b/tools/inlet_mouths.py
+@@ -0,0 +1,170 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++"""Measure the openings of the engine intakes on the baked aircraft.
++
++A ray from ahead that ends in a passage closed on all four sides has gone in
++through an intake. From its end the search walks forward for as long as the
++passage is closed to the left and right. That is the lip at this height. Each
++opening becomes rows of (height, centre, half width, station of the lip), so a
++raked lip keeps its rake.
++
++usage: inlet_mouths.py --measure [TYPE ...]   from local/bake into data/inlet-mouths.json
++       inlet_mouths.py                        data/inlet-mouths.json into src/aircraft/inlet_mouths.inc
++       inlet_mouths.py --check                the two agree and every opening is plausible
++"""
++import argparse
++import json
++from pathlib import Path
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++DATA, CODE = ROOT / "data/inlet-mouths.json", ROOT / "src/aircraft/inlet_mouths.inc"
++STEP, WALL, LEAST, ROWS = .03, 1.7, .06, 10
++STEEP = 3.  # a lip that runs back faster than this is the gap under a strake
++ASIDE = 1.1  # m between the middle of an opening and its engine
++# Openings that do not lead to an engine face.
++OTHER = ("auxiliary", "cool", "apu", "gear bay", "wheel well", "gun", "cockpit")
++
++
++def measure(key):
++    import numpy as np
++    from scipy import ndimage
++    sys.path.insert(0, str(ROOT / "tools"))
++    import skin_audit as skin
++    hull = next(v for v in vars(skin).values() if isinstance(v, type) and hasattr(v, "overlaps"))(key)
++    low, high = hull.xyz.min(0), hull.xyz.max(0)
++
++    def first(points, ray):
++        """Distance to the first surface in one direction, infinite without one."""
++        ray = np.tile(np.asarray(ray, np.float32), (len(points), 1))
++        far = hull.scene.run(np.ascontiguousarray(points, np.float32), ray, query="DISTANCE")
++        return np.where(far < 1e6, far, np.inf)
++
++    def closed(points, rays):
++        return np.all([first(points, r) < WALL for r in rays], axis=0)
++    across, upright = ([1, 0, 0], [-1, 0, 0]), ([0, 1, 0], [0, -1, 0])
++    xs = np.arange(.5 * STEP, high[0], STEP)
++    ys = np.arange(low[1], high[1], STEP)
++    grid = np.stack(np.meshgrid(ys, xs, indexing="ij"), -1)
++    start = np.stack([grid[..., 1].ravel(), grid[..., 0].ravel(), np.full(grid[..., 0].size, low[2] - 1.)], 1)
++    lip = np.full(len(start), np.nan)
++    # Every surface along each ray, one after the other.
++    found, at, index = [], start.copy(), np.arange(len(start))
++    for _ in range(60):
++        k, where, prim = skin.pierce(hull.scene, at, np.tile([0., 0., high[2] + 1. - low[2]], (len(at), 1)))
++        if not len(k):
++            break
++        found.append((index[k], at[k, 2], np.asarray(where)[:, 2], prim))
++        index, at = index[k], np.asarray(where, float) + [0., 0., .002]
++    ray, before, place, face = (np.concatenate(v) for v in zip(*found))
++    order = np.lexsort((place, ray))
++    ray, before, place, face = ray[order], before[order], place[order], face[order]
++    keep = place - before > .1
++    ray, place, face, before = ray[keep], place[keep], face[keep], before[keep]
++    # A wing ahead of the intake hides it from a ray that starts at the nose.
++    # Any stretch that begins in the open air counts.
++    begin = start[ray].copy()
++    begin[:, 2] = before + .05
++    open_air = np.any([~np.isfinite(first(begin, r)) for r in across + upright], axis=0)
++    ray, place, face, before = ray[open_air], place[open_air], face[open_air], before[open_air]
++    end = start[ray].copy()
++    end[:, 2] = place - .03
++    # The passage may end on a wall that the lip itself throws a slant across.
++    inside = np.any([closed(end - [0., 0., back], across + upright) & (place - back - .03 > before)
++                     for back in (0., .07, .2)], axis=0)
++    label = [" ".join(skin.ancestor_names(hull.nodes, hull.owner[f])).lower() for f in face]
++    inside &= np.array([not any(w in n for w in OTHER) for n in label])
++    ray, end = ray[inside], end[inside]
++    hit, one = np.unique(ray, return_index=True)
++    end = end[one]
++    lip[hit] = end[:, 2]
++    going = np.ones(len(hit), bool)
++    for _ in range(400):
++        end[going, 2] -= .025
++        still = closed(end[going], across)
++        index = np.flatnonzero(going)
++        lip[hit[index[still]]] = end[index[still], 2]
++        going[index[~still]] = False
++        if not going.any():
++            break
++    lip = lip.reshape(grid.shape[:2])
++    # Slits and single stray rays are gaps between parts, not an intake. The
++    # grid is mirrored first, so a middle intake is not worn away at the centre.
++    whole = np.concatenate([lip[:, ::-1], lip], 1)
++    clean = ndimage.binary_opening(np.isfinite(whole), np.ones((3, 3)))[:, lip.shape[1]:]
++    lip[~clean] = np.nan
++    zone, count = ndimage.label(ndimage.binary_closing(clean, iterations=2) | clean)
++    units = json.loads((ROOT / "data/fleet.json").read_text("utf8"))[key]["engines"]
++    out = []
++    for k in range(1, count + 1):
++        mask = (zone == k) & np.isfinite(lip)
++        if mask.sum() * STEP * STEP < LEAST:
++            continue
++        lines = np.flatnonzero(mask.any(1))
++        middle = xs[np.flatnonzero(mask.any(0))].mean() if not mask[:, 0].any() else 0.
++        # It leads to an engine that stands behind it and not far to the side.
++        if not any(u["point"][0] > np.nanmin(lip[mask]) and abs(abs(u["point"][1]) - middle) < ASIDE for u in units):
++            continue
++        central, rows = mask[:, 0].any(), []
++        for part in np.array_split(lines, min(ROWS, len(lines))):
++            x = np.broadcast_to(xs, mask[part].shape)[mask[part]]
++            half = len(x) * STEP / len(part) * (1. if central else .5)
++            z = np.median(lip[part][mask[part]])
++            rows.append([round(float(v), 3) for v in (ys[part].mean(), 0. if central else x.mean(), half, z)])
++        while len(rows) > 2 and abs(rows[-1][3] - rows[-2][3]) > STEEP * (rows[-1][0] - rows[-2][0]):
++            lines = lines[:-len(np.array_split(lines, len(rows))[-1])]
++            rows.pop()
++        tall = (ys[lines[-1]] - ys[lines[0]] + STEP) / len(rows)
++        out.append({"tall": round(float(tall), 4), "rows": rows})
++    size = [sum(r[2] for r in m["rows"]) * m["tall"] for m in out]
++    return [m for m, a in zip(out, size) if a > .25 * max(size)]
++
++
++def sane(doc):
++    for key, mouths in doc["aircraft"].items():
++        for m in mouths:
++            heights = [r[0] for r in m["rows"]]
++            assert 2 <= len(heights) <= ROWS and heights == sorted(heights), f"{key}: rows out of order"
++            assert all(r[2] > 0. and r[1] >= 0. for r in m["rows"]), f"{key}: a row without width"
++
++
++def text():
++    doc = json.loads(DATA.read_text("utf8"))
++    sane(doc)
++    text = ["// Generated by tools/inlet_mouths.py from data/inlet-mouths.json.",
++            "// Height, centre and half width to the right, station of the lip.", ""]
++    for n, (key, mouths) in enumerate(doc["aircraft"].items()):
++        for m, mouth in enumerate(mouths):
++            rows = ",".join("{%s}" % ",".join("%g" % v for v in r) for r in mouth["rows"])
++            text.append(f"static constexpr MouthRow mouth_{n}_{m}[]={{{rows}}};")
++    text.append("static constexpr MouthShape mouths[]={")
++    for n, (key, mouths) in enumerate(doc["aircraft"].items()):
++        for m, mouth in enumerate(mouths):
++            text.append(f'    {{"{key}",{mouth["tall"]:g},mouth_{n}_{m}}},')
++    text.append("};")
++    return "\n".join(text) + "\n"
++
++
++def main():
++    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    args.add_argument("--measure", nargs="*")
++    args.add_argument("--check", action="store_true")
++    opts = args.parse_args()
++    if opts.measure is not None:
++        doc = json.loads(DATA.read_text("utf8")) if DATA.exists() else {"aircraft": {}}
++        for key in opts.measure:
++            doc["aircraft"][key] = mouths = measure(key)
++            for m in mouths:
++                r = m["rows"]
++                area = sum(2. * q[2] * m["tall"] for q in r)
++                print(f"{key:14s} area {area:5.2f} x {min(q[1]-q[2] for q in r):5.2f}..{max(q[1]+q[2] for q in r):5.2f} "
++                      f"y {r[0][0]:5.2f}..{r[-1][0]:5.2f} lip z {r[0][3]:6.2f} (low) {r[len(r)//2][3]:6.2f} {r[-1][3]:6.2f} (high)")
++        DATA.write_text(json.dumps(doc, separators=(",", ":")).replace('{"tall"', '\n  {"tall"') + "\n", "utf8")
++    elif opts.check:
++        if CODE.read_text("utf8") != text():
++            sys.exit("src/aircraft/inlet_mouths.inc is stale, run tools/inlet_mouths.py")
++    else:
++        CODE.write_text(text(), "utf8")
++
++
++if __name__ == "__main__":
++    main()
