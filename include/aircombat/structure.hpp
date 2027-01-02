@@ -711,7 +711,12 @@ private:
     // Small openings are located in the reference configuration. Store the
     // exposed area independently of the deeper load-bearing volume.
     std::array<std::vector<Opening>,Pylon0> openings_;
-    double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
+    // Energy that the sheet under a lasting blow already holds as a spring. It
+    // is paid once for the whole blow, in however many steps that comes, and
+    // the sheet springs back when nothing has pressed it for a step.
+    struct Strained {int part;Vec at;double joules=0.;bool pressed=true;};
+    std::vector<Strained> strained_;
+    double shear_skin(int id,Vec hit,Vec impulse,double radius,double work,bool lasting=false);
     double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr,
                        int bearing_cell=-1);
     void prune_span(int side,bool reload=false);

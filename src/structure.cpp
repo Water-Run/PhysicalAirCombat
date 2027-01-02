@@ -2245,6 +2245,8 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     speed_brake_=sys.controls.speed_brake;
     tail_displacement_m_=flex.tail_m;
     pilot_.update(f.nz);
+    std::erase_if(strained_,[](const Strained& s){return !s.pressed;});
+    for(auto& s:strained_)s.pressed=false;
     progress_crush();
     load(f,flex,flow);
     // The flight clock brings the loads, the lattice has an interval of its

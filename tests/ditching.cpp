@@ -31,7 +31,7 @@ struct Result {
     std::string off,error;
     std::array<double,HullDesign::bays> bed{},tear{};
     double aft=0.,aft_n=0.,aft_m2=0.,aft_at=0.;
-    double decel=0.,normal=0.,low=90.,high=-90.,roll=0.,stop=-1.,afloat=0.,under=-1.,health=0.,peak=0.,crush=0.,energy=0.,touch=0.,fill=0.;
+    double decel=0.,normal=0.,low=90.,high=-90.,roll=0.,stop=-1.,afloat=0.,under=-1.,health=0.,peak=0.,crush=0.,energy=0.,touch=0.,fill=0.,opened=0.;
     bool down=false,alive=false,headless=false;int end=0;
 };
 // The A320 was certified for 118 kt at 66 t, 1.13 times its stalling speed.
@@ -193,6 +193,7 @@ Result run(Terrain& atlas,Case c,int trace=0){
     for(int i=1;i<a.crew_count;++i)r.alive&=!a.additional_crew[i-1].dead;
     r.health=a.structure.integrity();
     r.afloat=a.flight.mass_kg>1.?a.water.displaced*1024./a.flight.mass_kg:0.;r.peak=a.water.peak_pa/1000.;r.crush=a.water.crush_work;
+    for(int k=0;k<part_count;++k)r.opened+=a.structure.part(k).opened_m2;
     r.fill=std::max({a.water.fill[Keel],a.water.fill[Nose],a.water.fill[Tail]});
     return r;
 }
@@ -234,6 +235,17 @@ int spray(Terrain& atlas,bool show){
     for(const char* model:{"B737-800","A320-214","C-130H","An-22"}){
         std::array<Thrown,2> t;
         for(int k=0;k<2;++k){Case c{model,1.07};c.hz=k?720:360;t[k]=thrown(atlas,c,show && !k);}
+        // Less than a hundredth of the water leaves in the first second, and
+        // how much follows the exact moment of the touch. The mean of three
+        // neighbouring sink rates is compared.
+        std::array<double,2> early{t[0].early/3.,t[1].early/3.};
+        std::array<std::thread,4> team;std::array<double,4> near{};
+        for(int k=0;k<4;++k)team[k]=std::thread([&,k]{
+            Terrain sea("data/terrain/strait.acd");
+            Case c{model,k%2?1.09:1.05};c.hz=k/2?720:360;near[k]=thrown(sea,c,false).early;
+        });
+        for(auto& x:team)x.join();
+        for(int k=0;k<4;++k)early[k/2]+=near[k]/3.;
         for(const auto& x:t)std::printf("%-10s first second %6.0f  left %7.0f right %7.0f kg  energy %5.1f of %5.1f MJ  fastest %4.1f highest %4.1f m/s  peak %6.0f kg/s  after stop %3.0f kg\n",
             model,x.early,x.left,x.right,x.energy/1e6,x.spent/1e6,x.fast,x.high,x.peak,x.late);
         const double all=t[0].left+t[0].right;
@@ -243,7 +255,7 @@ int spray(Terrain& atlas,bool show){
         expect(std::abs(t[0].left-t[0].right)<.05*all,"a level hull throws alike to both sides");
         // Later on a hull that skips goes its own way. Two per cent more sink
         // then changes the water as much as the step rate does, see "rates".
-        expect(std::abs(t[0].early-t[1].early)<.1*t[0].early,"the same water at twice the step rate");
+        expect(std::abs(early[0]-early[1])<.1*early[0],"the same water at twice the step rate");
         expect(t[0].late<.02*all,"no spray from a floating wreck");
     }
     return bad?1:0;
@@ -334,6 +346,30 @@ int main(int argc,char** argv){
     }
     // How far the first second depends on the step rate and, for scale, on
     // a change of the sink by two per cent.
+    // Skin torn open and water let in, against the step rate. The sheet under
+    // a lasting pressure stores its spring energy once, however many steps the
+    // pressure is cut into. Charged at every step, the An-22 opened eight times
+    // less at 540 Hz than at 120 Hz.
+    if(mode=="opened"){
+        const bool check=argc>3 && std::string(argv[3])=="check";
+        Terrain atlas("data/terrain/strait.acd");
+        int bad=0;
+        for(const char* model:{"An-22","B737-800","C-130H"})for(double sink:{2.,3.}){
+            if(check && (sink>2. || std::string(model)=="C-130H"))continue;
+            std::printf("%-9s sink %.1f ",model,sink);
+            double low=1.e9,high=0.;
+            for(int hz:check?std::vector{120,540}:std::vector{120,240,360,540,720}){
+                Case c{model,sink};c.hz=hz;c.seconds=12.;
+                const auto r=run(atlas,c);
+                low=std::min(low,r.opened);high=std::max(high,r.opened);
+                std::printf("  %d Hz %.2f m2 fill %.2f%s",hz,r.opened,r.fill,r.off.c_str());
+            }
+            const bool same=low>.1 && high<1.25*low;
+            bad+=!same;
+            std::printf("%s\n",check && !same?"  FAILED":"");std::fflush(stdout);
+        }
+        return check && bad?1:0;
+    }
     if(mode=="rates"){
         Terrain atlas("data/terrain/strait.acd");
         for(const char* model:{"C-130H","B737-800"})for(double sink:{1.05,1.07,1.09}){

@@ -167,7 +167,7 @@ double Structure::cycle_damage(int id)const{
 // A thin sheet can tear while the adjacent bulkhead is still carrying
 // load. Fit the areal mass from the stock on the carrier. The shell
 // allowance is part of its original mass, never a second payload.
-double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double work){
+double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double work,bool lasting){
     if(pylon(id) || gear_part_id(id) || work<=0.)return 0.;
     auto& p=parts_[id];
     if(p.detached || !p.active || p.mass<=0.)return 0.;
@@ -181,9 +181,18 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
     // Only deformation past elastic recovery opens the facing. The
     // residual work is resolved by the webs / links underneath.
     const double elastic=stock*footprint*.5*mat.yield*mat.yield/(mat.young*mat.density);
-    if(work<=elastic || stock<=0.)return 0.;
+    if(stock<=0.)return 0.;
     Vec rest=point;
     for(int pass=0;pass<2;++pass)rest+=point-material_point(id,rest);
+    double owed=elastic;
+    if(lasting){
+        auto held=std::ranges::find_if(strained_,[&](const Strained& s){return s.part==id && (s.at-rest).squared()<radius*radius;});
+        if(held==strained_.end())held=strained_.insert(held,{id,rest});
+        held->pressed=true;
+        owed=std::max(0.,elastic-held->joules);
+        held->joules+=std::min(work,owed);
+    }
+    if(work<=owed)return 0.;
     auto& cuts=openings_[id];
     Opening* patch=nullptr;
     double range=radius;
@@ -204,7 +213,7 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
     }
     if(range<=previous)return 0.;
     const double free=std::numbers::pi*(range*range-previous*previous);
-    const double area=std::min({free,(work-elastic)/(stock*strength),
+    const double area=std::min({free,(work-owed)/(stock*strength),
         std::max(0.,surface-p.opened_m2),.12*p.mass/stock});
     if(area<=1.e-6)return 0.;
     const double r=std::sqrt(previous*previous+area/std::numbers::pi);
