@@ -171,7 +171,7 @@ int main()try{
     // has the waves of its own width, in the picture and for a hull.
     {
         const auto blow=breeze(45.,14.);
-        int ponds=0,nangan=0,sea=0,others=0;
+        int ponds=0,nangan=0,sea=0,others=0,salt=0,flats=0;
         double highest=0.,worst=0.;
         for(const auto [west,south]:{std::pair{119,26},{118,24},{120,23}}){
             const auto heights=land.region(west,south,1,1);
@@ -180,12 +180,21 @@ int main()try{
             std::cout<<"Enclosed water, page "<<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()<<" ms\n";
             for(int y=1;y<900;++y)for(int x=1;x<900;++x){
                 const auto n=std::size_t(y)*901+x;
-                if(page[n]==255){sea+=heights[n]<=0.f && (x*7+y)%911==0;continue;}
                 const Geo p{south+y/900.,west+x/900.,0.};
+                if(page[n]==255){
+                    sea+=heights[n]<=0.f && (x*7+y)%911==0;
+                    // Salt water over ground above the sea is still a flat.
+                    if(heights[n]>0.f && land.river(p.lat,p.lon)){
+                        const auto flat=water_surface(blow,land,p,1.);
+                        flats+=flat.body.fresh<.5 && flat.body.depth_m<=flat_depth;
+                    }
+                    continue;
+                }
                 const auto s=water_surface(blow,land,p,1.);
                 if(!s.water || (s.level<=0.)!=(heights[n]<=0.f))continue;
                 const double wide=std::min(10.*std::expm1(page[n]/255.*std::log1p(2000.)),land.water(p.lat,p.lon).room_m);
                 ++ponds;
+                salt+=s.body.fresh<.5 || (s.level>0. && s.body.depth_m<=flat_depth && land.water(p.lat,p.lon).fresh<.5);
                 const bool here=p.lat>26.13 && p.lat<26.18 && p.lon>119.89 && p.lon<119.96;
                 if(here)std::cout<<"  Nangan "<<p.lat<<", "<<p.lon<<": water "<<wide<<" m wide, waves "<<s.significant<<" m\n";
                 nangan+=here;
@@ -198,6 +207,8 @@ int main()try{
         }
         std::cout<<ponds<<" nodes of enclosed water, "<<nangan<<" on Nangan, waves over those of their width "<<highest<<" m in a wind of 14 m/s, page too wide by "<<worst<<" m, nodes of two ponds "<<others<<'\n';
         check(ponds>1000 && nangan>3 && sea>100,"no enclosed water told from the sea");
+        std::cout<<"  "<<salt<<" of them taken for a salt flat, "<<flats<<" nodes of flats joined to the sea\n";
+        check(salt==0 && flats>20,"ponds and tidal flats told apart");
         check(highest<.03,"waves of the sea in enclosed water");
         check(worst<10. && others<ponds/10,"the picture and the hull meet other ponds");
     }

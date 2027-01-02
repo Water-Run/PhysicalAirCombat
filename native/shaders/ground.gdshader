@@ -542,7 +542,7 @@ void fragment(){
         // The table has cells of 200 m. Shoal towards the bank drawn here.
         float off=offshore(real_st);
         // Salt water that the grid of heights takes for land is a flat.
-        float bay=w.fresh<.5?min(w.depth,.35):w.depth;
+        float bay=w.pond>.5?1.5:w.fresh<.5?min(w.depth,.35):w.depth;
         float depth=max(.04,mix(bay*mix(.05,1.,smoothstep(threshold,.95,water_fraction)),
             min(w.depth,beach_depth(off,w.bank)),coast));
         float offered=length(vec2(w.wind_height,w.swell));

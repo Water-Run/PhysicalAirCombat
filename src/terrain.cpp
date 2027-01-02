@@ -345,6 +345,9 @@ bool Terrain::river(double lat,double lon)const{
 struct Terrain::Ponds {
     std::once_flag made;
     std::vector<float> width;
+    std::vector<std::uint32_t> body,row,first,order; // rows by body of water
+    std::mutex mutex;
+    std::unordered_map<std::uint32_t,bool> sea;
 };
 // Joins the wet intervals of neighbouring rows, corners included.
 const std::vector<float>& Terrain::pond_widths()const{
@@ -377,10 +380,17 @@ const std::vector<float>& Terrain::pond_widths()const{
         }
         ponds_->width.resize(count);
         for(std::size_t i=0;i<count;++i)ponds_->width[i]=float(std::sqrt(4.*area[find(std::uint32_t(i))]/std::numbers::pi));
+        auto& p=*ponds_;
+        p.body.resize(count);p.row.resize(count);p.first.assign(count+1,0);p.order.resize(count);
+        for(std::size_t i=0;i<count;++i){p.body[i]=find(std::uint32_t(i));++p.first[p.body[i]+1];}
+        for(std::size_t i=0;i<count;++i)p.first[i+1]+=p.first[i];
+        auto next=p.first;
+        for(std::size_t i=0;i<count;++i)p.order[next[p.body[i]]++]=std::uint32_t(i);
+        for(std::size_t k=0;k+1<water_rows_.size();++k)for(auto i=water_rows_[k]/2;i<water_rows_[k+1]/2;++i)p.row[i]=std::uint32_t(k);
     });
     return ponds_->width;
 }
-double Terrain::pond(double lat,double lon)const{
+double Terrain::pond(double lat,double lon){
     const double none=std::numeric_limits<double>::infinity();
     const double fx=(lon-inland_west_)*inland_step_,fz=(inland_north_-lat)*inland_step_;
     if(water_rows_.empty() || !(fx>=0. && fx<inland_w_ && fz>=0. && fz<inland_h_))return none;
@@ -388,17 +398,35 @@ double Terrain::pond(double lat,double lon)const{
     const auto first=water_edges_.begin()+water_rows_[z],last=water_edges_.begin()+water_rows_[z+1];
     const auto next=std::upper_bound(first,last,static_cast<unsigned>(fx));
     if(((next-first)&1)==0)return none;
-    return pond_widths()[std::size_t(next-water_edges_.begin())/2];
+    const double width=pond_widths()[std::size_t(next-water_edges_.begin())/2];
+    if(width>pond_limit_m)return none;
+    return joined(ponds_->body[std::size_t(next-water_edges_.begin())/2])?none:width;
+}
+bool Terrain::joined(std::uint32_t body){
+    auto& p=*ponds_;
+    {
+        std::lock_guard lock(p.mutex);
+        if(const auto known=p.sea.find(body);known!=p.sea.end())return known->second;
+    }
+    bool sea=false;
+    for(auto k=p.first[body];k<p.first[body+1] && !sea;++k)
+        sea=meets_sea(pond_row(p.order[k]),[this](int x,int y){return node(x,y);});
+    std::lock_guard lock(p.mutex);
+    return p.sea[body]=sea;
+}
+Terrain::PondRow Terrain::pond_row(std::uint32_t i)const{
+    const auto& p=*ponds_;
+    return {inland_north_-(p.row[i]+.5)/inland_step_,inland_west_+water_edges_[2*i]/inland_step_,inland_west_+water_edges_[2*i+1]/inland_step_,1./inland_step_,p.width[i],p.body[i],p.row[i]};
 }
 std::vector<Terrain::PondRow> Terrain::pond_rows(double west,double south,double east,double north)const{
     std::vector<PondRow> out;
     if(water_rows_.empty())return out;
-    const auto& width=pond_widths();
+    pond_widths();
     const int from=std::max(0,int((inland_north_-north)*inland_step_)),to=std::min(int(inland_h_),int((inland_north_-south)*inland_step_)+1);
     for(int z=from;z<to;++z)for(auto i=water_rows_[std::size_t(z)]/2;i<water_rows_[std::size_t(z)+1]/2;++i){
-        const double a=inland_west_+water_edges_[2*i]/inland_step_,b=inland_west_+water_edges_[2*i+1]/inland_step_;
-        if(b<west || a>east)continue;
-        out.push_back({inland_north_-(z+.5)/inland_step_,a,b,1./inland_step_,width[i]});
+        const auto p=pond_row(i);
+        if(p.east<west || p.west>east)continue;
+        out.push_back(p);
     }
     return out;
 }

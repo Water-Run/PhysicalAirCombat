@@ -411,7 +411,7 @@ std::uint8_t room_byte(double width){
 }
 double pond_width(int nodes,double south){return std::sqrt(4.*nodes*node_north*node_width(south)/std::numbers::pi);}
 }
-std::vector<std::uint8_t> shore_room(const Terrain& land,const float* heights,int columns,int rows,double west,double south){
+std::vector<std::uint8_t> shore_room(Terrain& land,const float* heights,int columns,int rows,double west,double south){
     std::vector<std::uint8_t> out(std::size_t(columns)*rows,255),seen(out.size());
     std::vector<int> body;
     for(int start=0;start<int(out.size());++start){
@@ -437,8 +437,18 @@ std::vector<std::uint8_t> shore_room(const Terrain& land,const float* heights,in
     // The four nodes around each wet cell, but not those of the sea. Where two
     // waters share a node it goes to the nearer one.
     std::vector<float> nearest(out.size(),9.f);
-    for(const auto& r:land.pond_rows(west,south,west+double(columns-1)/shore_grid,south+double(rows-1)/shore_grid)){
-        const auto size=room_byte(r.width);
+    const auto ponds=land.pond_rows(west,south,west+double(columns-1)/shore_grid,south+double(rows-1)/shore_grid);
+    const int left=int(std::lround(west*shore_grid)),bottom=int(std::lround(south*shore_grid));
+    const auto height=[&](int x,int y){return double(heights[std::size_t(std::clamp(y-bottom,0,rows-1))*columns+std::clamp(x-left,0,columns-1)]);};
+    std::set<std::uint32_t> tidal;
+    for(const auto& r:ponds)if(!tidal.contains(r.body)){
+        // The page does not hold all of a water that goes on past its edge.
+        const double rim=2./shore_grid,north=south+double(rows-1)/shore_grid,east=west+double(columns-1)/shore_grid;
+        const bool past=r.west<west+rim || r.east>east-rim || r.lat<south+rim || r.lat>north-rim;
+        if(r.width>Terrain::pond_limit_m || (past?land.joined(r.body):Terrain::meets_sea(r,height)))tidal.insert(r.body);
+    }
+    for(const auto& r:ponds){
+        const auto size=tidal.contains(r.body)?std::uint8_t(255):room_byte(r.width);
         const int j=int(std::floor((r.lat-south)*shore_grid));
         const int from=int(std::floor((r.west-west)*shore_grid)),to=int(std::floor((r.east-west)*shore_grid-1.e-6))+1;
         for(int y=std::max(0,j);y<=std::min(rows-1,j+1);++y)for(int x=std::max(0,from);x<=std::min(columns-1,to);++x){
@@ -541,14 +551,23 @@ WaterSurface water_surface(const Mission& mission,Terrain& land,Geo at,double se
     out.water=out.level<=0. || land.river(at.lat,at.lon);
     if(!out.water)return out;
     out.body=land.water(at.lat,at.lon);
+    double cut=20000.; // room of water that land cuts off from the sea
     if(out.level<=0.){
         const double off=offshore(land,at);
         out.body.depth_m=std::min(out.body.depth_m,beach_depth(off,out.body.bank));
-        // Only water near a coast can be cut off.
-        if(off<440.)out.body.room_m=std::min(out.body.room_m,enclosed_room(land,at));
+        // Only water near a coast, or with banks on all sides, can be cut off.
+        if(off<440. || out.body.room_m<2500.)cut=enclosed_room(land,at);
     }
-    else out.body.room_m=std::min(out.body.room_m,land.pond(at.lat,at.lon));
-    if(out.level>0. && out.body.fresh<.5)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
+    else cut=land.pond(at.lat,at.lon);
+    out.body.room_m=std::min(out.body.room_m,cut);
+    if(out.body.fresh<.5){
+        if(cut<=Terrain::pond_limit_m){
+            out.body.east_mps=out.body.north_mps=0.;
+            out.body.fresh=1.;out.body.silt=pond_silt;
+            if(out.level>0.)out.body.depth_m=pond_depth;
+        }
+        else if(out.level>0.)out.body.depth_m=std::min(out.body.depth_m,flat_depth);
+    }
     const auto& waves=sea_waves(mission,land);
     auto sea=waves.at(at.lat,at.lon,out.body);
     sea.wind_height*=mission.sea_share;sea.swell*=mission.sea_share;

@@ -89,7 +89,7 @@ std::vector<std::uint8_t> shore_distance(const float* heights,int columns,int ro
 // per node, on the scale of that table. Dry nodes have that of the water next
 // to them.
 inline constexpr int enclosed_nodes=400;
-std::vector<std::uint8_t> shore_room(const Terrain&,const float* heights,int columns,int rows,double west,double south);
+std::vector<std::uint8_t> shore_room(Terrain&,const float* heights,int columns,int rows,double west,double south);
 // The sea floor rises to the coast at the slope of the body there: a mud flat,
 // a beach, a rocky foot or a sea wall. Within 300 m of the coast this caps the
 // depth of the 200 m table. Without a slope it is a sandy beach.
@@ -99,6 +99,11 @@ inline double beach_depth(double off,double slope=beach_slope){
 }
 // Salt water that the terrain grid takes for land is a flat.
 inline constexpr double flat_depth=.35;
+// Water that land cuts off from the sea has no tide and no salt current, but
+// its cell of 200 m may be one of the sea. Depth as for the idle water of
+// tools/water_body.py, which is dug or dammed. Rain keeps it fresh: an
+// approximation, a salt pan is not.
+inline constexpr double pond_depth=1.5,pond_silt=.02;
 
 // Slopes of 160 short waves on a square that repeats, 10 to 28 lengths across,
 // spread around the first axis. Two bytes per texel, 255 stands for +3

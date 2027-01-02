@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -56,11 +58,32 @@ public:
     double node(int east,int north);
     bool river(double lat_deg,double lon_deg) const;
     // Width of a round pond with the area of the connected inland water at a
-    // place. Infinite where it is dry or the water is large.
-    double pond(double lat_deg,double lon_deg) const;
+    // place. Infinite where it is dry, the water is wider than pond_limit_m or
+    // it meets the sea: that is a flat or the mouth of a river.
+    static constexpr double pond_limit_m=3000.;
+    double pond(double lat_deg,double lon_deg);
+    // Whether a whole body of inland water, PondRow::body, meets the sea.
+    bool joined(std::uint32_t body);
     // Every stretch of small inland water in a window, in rows of the mask.
-    struct PondRow {double lat,west,east,step,width;};
+    // Rows of one body of water share its number.
+    struct PondRow {double lat,west,east,step,width;std::uint32_t body,row;};
     std::vector<PondRow> pond_rows(double west,double south,double east,double north) const;
+    // Whether a row of inland water touches ground below sea level, by the
+    // heights of the nodes, height(east,north).
+    template<class Height> static bool meets_sea(const PondRow& p,Height&& height){
+        const int count=int(std::lround((p.east-p.west)/p.step));
+        for(int j=-1;j<=1;++j){
+            const double y=(p.lat+j*p.step)*900.;
+            const int iy=int(std::floor(y));const double v=y-iy;
+            for(int i=-1;i<=count;++i){
+                const double x=(p.west+(i+.5)*p.step)*900.;
+                const int ix=int(std::floor(x));const double u=x-ix;
+                const double a=height(ix,iy),b=height(ix+1,iy),c=height(ix,iy+1),d=height(ix+1,iy+1);
+                if(std::min({a,b,c,d})<=0. && (1.-v)*((1.-u)*a+u*b)+v*((1.-u)*c+u*d)<=0.)return true;
+            }
+        }
+        return false;
+    }
     // Depth, current and make-up of the water at a wet place. Safe on every
     // thread. See water.hpp, which adds the waves.
     WaterBody water(double lat_deg,double lon_deg) const;
@@ -100,6 +123,7 @@ private:
     struct Ponds;
     std::shared_ptr<Ponds> ponds_;
     const std::vector<float>& pond_widths() const;
+    PondRow pond_row(std::uint32_t) const;
     struct Shoreline;
     std::shared_ptr<const Shoreline> shoreline_;
     std::shared_ptr<const Waters> waters_;
