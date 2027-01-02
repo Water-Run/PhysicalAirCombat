@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 50104e78..54b55e97 100644
+index 78014a61..82b058c3 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -404,6 +404,7 @@ if(AIRCOMBAT_SIM)
+@@ -414,6 +414,7 @@ if(AIRCOMBAT_SIM)
      if(Python3_Interpreter_FOUND)
        add_test(NAME weather_relief COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/weather_relief.py --check)
        add_test(NAME ground_kinds COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/ground_kind.py --check)
@@ -43,22 +43,22 @@ index 00000000..2397e55f
 +  {"tall":0.138,"rows":[[-0.533,3.252,0.324,7.167],[-0.383,3.255,0.525,7.165],[-0.233,3.246,0.63,7.167],[-0.083,3.252,0.684,7.166],[0.067,3.255,0.705,7.167],[0.217,3.252,0.69,7.166],[0.352,3.251,0.649,7.164],[0.472,3.255,0.585,7.166],[0.592,3.255,0.48,7.167],[0.712,3.25,0.304,7.167]]},
 +  {"tall":0.147,"rows":[[1.957,0.0,0.462,6.996],[2.107,0.0,0.618,6.996],[2.257,0.0,0.69,6.996],[2.407,0.0,0.732,6.995],[2.557,0.0,0.75,6.995],[2.707,0.0,0.738,6.997],[2.857,0.0,0.708,6.997],[3.007,0.0,0.654,6.995],[3.157,0.0,0.54,6.994],[3.292,0.0,0.345,6.999]]}],"An-22":[]}}
 diff --git a/docs/development-log.md b/docs/development-log.md
-index 029807d4..084236fb 100644
+index 91fdc562..013b5bb8 100644
 --- a/docs/development-log.md
 +++ b/docs/development-log.md
-@@ -2,6 +2,7 @@
- 
+@@ -3,6 +3,7 @@
  ## 1 月 2 日
  
+ - [尾部离地角](ai-return.md#尾部离地角) · F‑2A 的主轮高度低 0.3 米、机头偏后 0.9 米，按滑行侧照改正，静止擦尾角由 6.8° 变 12.6°，照片为 11.0°。返航 10 个起点全部正常着陆。新检查 `tail_angles` 列出全机队，A320 和 747‑400 比公布值小约 4°，原因是后机身缺上翘段，尚未改（U1190、U1193）。
 +- 进气口触水（开发分支，未合） · 唇口形状从机体网格量出，斜切唇口逐带触水，先灌水再挡水，短舱阻力只算一次。F‑15C 平缓触水和米格‑29A 高速触水两条判据通过，米格‑29A 不再翻扣。米格‑29A 触水 4 秒后仍有 40 m/s，未达 18 m/s 的判据。全机队保全次数由 146 降到 131，[原因和旁证](hull-and-water.md#进气口触水)（U1276、U1277）。
  - [机身截面、断裂与水上迫降](hull-and-water.md) · 机身按 35 个截面累加弯矩、剪力和扭矩，板厚由各型认证载荷求出，超过承载才撕开。触水受力逐段计算，水花由交给水的功率给出，不按机型编写。65 型三档下沉率在无浪水面触水 195 次，153 次全部保全。受力与画面读同一张海浪表，迎浪和顺浪触水结果不同，低速时计入兴波阻力。README 迫降图重拍。压力分布仍偏集中（U1276、U1277、U1196、U1224、U1265）。
  - 活动面起止 · 前缘和襟翼的内外端各型只写一处，画面、接触、断裂和受力都读它，前缘转角改用各型数据，不再共用 14.1 度。A340 的襟翼、缝翼、副翼、扰流板和滑轨整流罩按空客矢量图重排，米格‑29A 的襟翼与副翼分界按 105 号机照片由 4.31 米移到 3.69 米，F‑15C 襟翼从短舱外侧起。全襟翼最大升力系数 F‑15C 由 1.71 变 1.59，米格‑29A 1.80 变 1.72，A340 2.84 变 2.76，前两型更接近手册。A340 直接法则滚转率离手册更远，登记为已知差距。B‑52H 扰流板的支点移到板中点，弯翼时不再陷入蒙皮。[起止位置、来源和对照](model-verification.md#前缘和襟翼的起止位置)（U1186、U1190、U1193、U1231）。
  - F‑15C 推力线 · 公布图纸里推力线与重心几乎同高，模型原来低约 0.3 米，70 节就能抬起前轮。短舱、进气道、机翼、平尾和肩部整流罩按五张照片反解的水线抬高，挂点、挂架、翼下副油箱和炮口随安装面上移，机翼下反改为 1°。现在 114 节抬前轮，155 节离地，比应有的晚，因为重心高度还没有改。中央油箱按抬高后的管道重新拟合，公布油量不变。[换算、来源和改前改后](eagle-thrust-line.md)（U1099、U1186、U1190）。
 diff --git a/docs/hull-and-water.md b/docs/hull-and-water.md
-index 00360708..6fa42e66 100644
+index 3d4f0ce6..77a6a2b2 100644
 --- a/docs/hull-and-water.md
 +++ b/docs/hull-and-water.md
-@@ -64,17 +64,32 @@ F‑20 收轮从 0.8 m 高、以 6 m/s 平摔，机身不断，只掉挂载。
+@@ -64,17 +64,30 @@ F‑20 收轮从 0.8 m 高、以 6 m/s 平摔，机身不断，只掉挂载。
  - 入水冲击系数用 Campbell 和 Weynberg（1980）的圆截面测量值。
  - 汽泡前后沿的速度取沿机身速度的 1.8 倍，来自[全尺寸试验](https://arxiv.org/abs/2408.06952)。
  - 机翼、平尾和襟翼按滑行平板计算，依据 NACA 1355 号报告。发动机短舱、起落架和断开的残段按开口短筒或钝体阻力计算。
@@ -78,8 +78,6 @@ index 00360708..6fa42e66 100644
 +- 发动机进水停车改由同一份水量判断，水到压气机时停车。
 +- 管里的积水随机体一起减速，重量和惯性都作用在管壁上。
 +- 简化：进气道按等截面算，水在管内的晃动、管壁被水压破以及压气机被推离安装座都没有计入。所以进气口刚入水的减速度可能偏高，F‑5E 算得 21 g。
-+- **未完成，不能合入。** 还缺两项强度：进气道管壁能承受的水压，以及压气机和发动机安装座能承受的推力。程序里有一份初稿，只编译过，没有跑出任何结果，本节和下文的数值都来自加入初稿之前。初稿的做法：管壁厚度按最大低空速度下发动机喘振的压力脉冲和环向应力估计，最薄 0.8 毫米；超过破裂压力后水从破口进入机身，机身能给的阻力以蒙皮破裂压力为限；压气机受的推力以安装座承载为限。设计速度、管内马赫数 0.45 和圆管假设都是拟合，没有逐型资料。
-+- 下一步：先查初稿里进水量和动量是否守恒，再重跑 195 次触水，目标是全部保全的次数不低于主线的 146 次，不靠调系数。之后复测 45 个起点、`breakup` 的 18 m/s 判据和完整测试。
 +
 +米格‑29A 以 62 至 74 m/s、俯仰 8° 至 12° 触水的 45 个起点都正浮，机身没有折断，以前登记的翻扣不再出现。F‑20 同样全部正浮，F‑15C 有 4 个起点翻扣。67 m/s 触水时约以 0.8 g 减速，4 秒后还有 40 m/s，滑行 190 至 250 米。[NACA 1347 号报告](https://ntrs.nasa.gov/citations/19930092335)表 20 是发动机装在机身下的战斗机模型，55 至 72 m/s 触水时滑行约 150 至 350 米，平均减速度 0.5 至 1.5 g，量级相同，但不是同一型号，只作旁证。
 +
@@ -95,15 +93,14 @@ index 00360708..6fa42e66 100644
  经蒙皮破口的进水量原来随步率变，已改正（U1300、U1276）。原因是蒙皮的弹性储能每步都重扣一遍，步长越短，越没有余量去撕开蒙皮。现在同一处连续受压只扣一次，有一步没有受压才算弹回。“同一处”取接触半径以内，是近似。下沉 2 m/s 触水 12 秒后的破口面积：
  
 diff --git a/include/aircombat/flight.hpp b/include/aircombat/flight.hpp
-index 821ca8e9..3def9770 100644
+index 821ca8e9..5ee58365 100644
 --- a/include/aircombat/flight.hpp
 +++ b/include/aircombat/flight.hpp
-@@ -505,6 +505,8 @@ struct Immersion {
+@@ -505,6 +505,7 @@ struct Immersion {
      // Fraction of the floodable volume of each connected section.
      std::array<double,part_count> fill{};
      std::array<double,max_engines> ingestion{};
 +    std::array<double,max_engines> duct{}; // water standing in the intake of each engine, m3
-+    std::array<bool,max_engines> split{};  // its wall has burst
      double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
      SeaPatch sea;      // the waves around this aircraft
      double making=0.,since=1.; // drag of the waves the hull makes over speed squared, and its age, s
@@ -169,10 +166,10 @@ index 00000000..35756650
 +    {"Tu-154",0.147,mouth_18_1},
 +};
 diff --git a/src/hydrodynamics.cpp b/src/hydrodynamics.cpp
-index 7952ab6e..b315978a 100644
+index 7952ab6e..168554ce 100644
 --- a/src/hydrodynamics.cpp
 +++ b/src/hydrodynamics.cpp
-@@ -58,6 +58,93 @@ Vec inlet_mouth(const Airframe& spec,const Structure& hull,int i) {
+@@ -58,6 +58,79 @@ Vec inlet_mouth(const Airframe& spec,const Structure& hull,int i) {
      const auto& section=hull.part(engine_part(i));
      return section.center-Vec{0.,0.,section.half.z};
  }
@@ -239,20 +236,6 @@ index 7952ab6e..b315978a 100644
 +    }
 +    return out;
 +}
-+// Pressure that bursts the wall of an intake duct. The wall is sized like the
-+// skin of the cabin, from hoop stress with the same handling gauge, for the
-+// pulse that runs forward when the engine surges at the highest speed near the
-+// ground: the stream in the duct, at Mach .45, is stopped at once. Equations
-+// of a moving shock give 1.82 times its static pressure. Mach 1.1 for a fighter
-+// and .51 for the others, and a round wall of the area of the mouth, are fits.
-+double duct_burst(const Airframe& spec,const SectionMaterial& metal,double area){
-+    constexpr double thinnest=.0008,outside=101325.,stream=.45,pulse=1.82;
-+    const auto recovery=[](double mach){return std::pow(1.+.2*mach*mach,3.5);};
-+    const bool fast=spec.role==Role::fighter || spec.role==Role::attack || spec.role==Role::recon;
-+    const double surge=outside*(recovery(fast?1.1:.51)/recovery(stream)*pulse-1.);
-+    const double radius=std::sqrt(area/std::numbers::pi),strength=rupture_ratio*metal.yield;
-+    return std::max(1.5*surge,thinnest*strength/radius);
-+}
 +// Steady flow past a flat face that the water leaves at its edges: Shuford's
 +// theory of planing plates (NACA Report 1355), the circulation term and the
 +// flow across the face, per unit of dynamic pressure. Near a right angle the
@@ -266,7 +249,30 @@ index 7952ab6e..b315978a 100644
  DamageEffects AircraftSlot::failures()const {
      auto condition=structure.effects();
      for(int i=0;i<spec.engine_count;++i)
-@@ -432,6 +519,8 @@ std::vector<WaterJet> AircraftSlot::water_jets()const{
+@@ -146,9 +219,21 @@ void AircraftSlot::plane_hull(const Motion& body,double level,Vec up,double h,st
+         c.at={a*a*down.x/reach,form.axis[i]+b*b*down.y/reach,.5*(form.edge[i]+form.edge[i+1])};
+     }
+     const Vec aft=body.basis.back;
++    // At an intake under the fuselage the section jumps by the height of the
++    // opening. That front is a hole: interact_water() counts what runs into it.
++    // The keel ahead of it and the floor behind it are two separate faces.
++    std::array<bool,bays> opening{}; // between bay i and the next
++    for(int k=0;k<(spec.id=="F-20"?2:spec.engine_count);++k){
++        if(!sheltered(structure.part(engine_part(spec.id=="F-20"?0:k)).center))continue;
++        for(int i=0;i+1<bays;++i){
++            const double run=cut[i+1].at.z-cut[i].at.z;
++            const double jump=(form.depth[i+1]-form.axis[i+1])-(form.depth[i]-form.axis[i]);
++            opening[i]|=jump>.2*run;
++        }
++    }
+     const auto beside=[&](int i,int step){
+         const int j=i+step;
+-        return j>=0 && j<bays && cut[j].whole?j:i;
++        return j>=0 && j<bays && cut[j].whole && !opening[std::min(i,j)]?j:i;
+     };
+     for(int i=0;i<bays;++i){
+         auto& c=cut[i];
+@@ -432,6 +517,8 @@ std::vector<WaterJet> AircraftSlot::water_jets()const{
  void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vector<SkinCell>& cells,
                                    double h,bool live) {
      std::array<Wetted,part_count> sum{};
@@ -275,7 +281,7 @@ index 7952ab6e..b315978a 100644
      const Vec initial_cabin=body.point_velocity(spec.eye);
      water.contact=false;
      water.displaced=water.flooded=water.impact=0.;
-@@ -455,6 +544,14 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -455,6 +542,14 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
          for(int i=first;i<end;++i)torn[i]=form.edge[end]-form.edge[first];
          first=std::max(end,first+1);
      }
@@ -290,7 +296,7 @@ index 7952ab6e..b315978a 100644
      for(const auto& cell:cells){
          const int id=cell.bounds.part;
          const auto& piece=structure.part(id);
-@@ -519,18 +616,12 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -519,18 +614,12 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
              const Vec dir=initial_v.normalized();
              const double entering=std::max(0.,entry);
              const double down=-initial_v.dot(normal);
@@ -313,7 +319,7 @@ index 7952ab6e..b315978a 100644
              // The sheet of water above a face under way turns with it and can
              // push no harder than its own momentum allows.
              const double sheet=std::max(0.,depth-projected);
-@@ -546,7 +637,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -546,7 +635,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
              const double thin=projected/std::max(.05,across);
              const double nose=std::abs(body.basis.back.dot(dir));
              const double lateral=std::abs(body.basis.right.dot(dir));
@@ -322,7 +328,7 @@ index 7952ab6e..b315978a 100644
              // A stump stops the stream like a short open cylinder, end on or
              // from the side (Hoerner, Fluid-Dynamic Drag, 1965, chapter 3).
              const double blunt=gear?.61:engine?.104:solid?.053:stump>0.?.8:0.;
-@@ -621,44 +712,132 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -621,44 +710,78 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
              patch.area+=wetted;
          }
      }
@@ -340,11 +346,11 @@ index 7952ab6e..b315978a 100644
 +    // plate laid over the opening, wholly or partly under. An intake whose
 +    // lower lip stands behind the upper one is pushed up as well as back.
 +    const auto openings=intake_mouths(spec,structure);
-+    const auto bay_at=[&](double z){
++    const auto barrel_at=[&](double z){ // the part of the hull at a station
 +        const auto& form=structure.hull_form();
 +        int bay=0;
 +        while(bay+1<HullDesign::bays && z>=form.edge[bay+1])++bay;
-+        return bay;
++        return bay<HullDesign::bays/3?Nose:bay<2*HullDesign::bays/3?Keel:Tail;
      };
 -    // The compressor blocks a flooded duct. Water that runs into the intake
 -    // stops there and leaves its momentum.
@@ -362,10 +368,6 @@ index 7952ab6e..b315978a 100644
 -            while(bay+1<HullDesign::bays && at.z>=form.edge[bay+1])++bay;
 -            id=bay<HullDesign::bays/3?Nose:bay<2*HullDesign::bays/3?Keel:Tail;
 -            if(structure.part(id).detached)continue;
-+    const auto barrel_at=[&](double z){ // the part of the hull at a station
-+        const int bay=bay_at(z);
-+        return bay<HullDesign::bays/3?Nose:bay<2*HullDesign::bays/3?Keel:Tail;
-+    };
 +    std::array<double,max_engines> room{},drowned{}; // volume ahead of the compressor, m3, and wet share
 +    for(const auto& mouth:openings){
 +        const auto& engine=structure.part(engine_part(mouth.engine));
@@ -374,8 +376,6 @@ index 7952ab6e..b315978a 100644
 +        // A fan close behind the lip stands about half a diameter inside.
 +        room[mouth.engine]+=mouth.area*std::max(widest,engine.center.z-engine.half.z-mouth.at(mouth.count/2).z);
 +    }
-+    // What the compressor can take from the stream is what its mounts hold.
-+    std::array<Structure::Bearing,max_engines> bearing{};
 +    for(const auto& mouth:openings){
 +        const int host=engine_part(mouth.engine);
 +        if(structure.part(host).detached)continue;
@@ -385,18 +385,6 @@ index 7952ab6e..b315978a 100644
 +            widest=std::max(widest,2.*mouth.row[k].half);
 +            length+=mouth.tall/std::max(.2,-mouth.normal(k).z);
 +        }
-+        const auto& engine=structure.part(host);
-+        const double burst=duct_burst(spec,section_material(spec,Keel),mouth.area);
-+        // Share of the stream that the face of the compressor stops. The rest
-+        // stands against the wall where the duct narrows.
-+        std::array<bool,max_engines> fed{};
-+        double faces=0.;
-+        for(int i=0;i<spec.engine_count;++i){
-+            const auto& other=structure.part(engine_part(i));
-+            fed[i]=!other.detached && (i==mouth.engine || (std::abs(mouth.row[0].middle)<1.e-6 && std::abs(spec.units[i].point.x)<1.1));
-+            if(fed[i])faces+=std::numbers::pi*std::pow(.67*other.half.y,2);
-+        }
-+        const double stopped=saturate(faces/mouth.area);
 +        for(int k=0;k<mouth.count;++k)for(const double side:{-.5,.5}){
 +            const Vec at=mouth.at(k)+Vec{side*mouth.row[k].half,0.,0.},normal=mouth.normal(k);
 +            const auto [level,up,flow]=swell(body,rest,still,at);
@@ -417,14 +405,8 @@ index 7952ab6e..b315978a 100644
 +            const double ahead=std::max(0.,-velocity.dot(body.basis.back))+.62*std::sqrt(2.*gravity*head);
 +            auto& held=water.duct[mouth.engine];
 +            const double offered=.5*wet*mouth.face(k)*ahead*h;
-+            const double kept=std::min(open*offered,std::max(0.,room[mouth.engine]-held));
-+            held+=kept;
-+            // A full duct carries the pressure of the stream it blocks. Once
-+            // the wall has split the water runs out through it and the mouth
-+            // is no longer blocked.
-+            auto& split=water.split[mouth.engine];
-+            if(open>0. && held>=room[mouth.engine] && .5*rho*ahead*ahead>burst)split=true;
-+            const double taken=split?open*offered:kept;
++            const double taken=std::min(open*offered,std::max(0.,room[mouth.engine]-held));
++            held+=taken;
 +            Vec impulse=-velocity*(rho*taken/(1.+rho*taken*body.inverse_mass(at,velocity.normalized())));
 +            const double area=.5*wet*mouth.face(k)/-normal.z;
 +            if(closing>0.){
@@ -432,38 +414,8 @@ index 7952ab6e..b315978a 100644
 +                const double force=.5*rho*passing*area*speed*speed*planing(widest/length,std::min(1.,closing/speed))*h;
 +                impulse-=out*(force/(1.+force*body.inverse_mass(at,out)/closing));
 +            }
-+            auto local=body.basis.body(impulse);
-+            if(open>0. && local.z>0.){
-+                const double against=local.z*stopped;
-+                local.z-=against;
-+                for(int i=0;i<spec.engine_count;++i)if(fed[i]){
-+                    const int unit=engine_part(i);
-+                    const auto& body_of=structure.part(unit);
-+                    const Vec front{body_of.center.x,body_of.center.y,body_of.center.z-body_of.half.z};
-+                    Vec pushed{0.,0.,against*std::numbers::pi*std::pow(.67*body_of.half.y,2)/faces};
-+                    pushed*=structure.mount_limit(unit,front,pushed/h,bearing[i],std::max(0.,-velocity.dot(body.basis.back)),h);
-+                    body.apply(front,body.basis.world(pushed));
-+                    structure.reaction(unit,front,pushed);
-+                    structure.water_impulse(unit,front,pushed);
-+                    if(live)dynamics.impulse(front,pushed);
-+                }
-+            }
-+            if(split && taken>0.){
-+                // Behind the split the skin of the hull is all that turns the
-+                // water. It bursts too, and around a pod there is none.
-+                double hold=0.;
-+                if(inside){
-+                    const int station=bay_at(engine.center.z-engine.half.z);
-+                    const auto& skin=structure.hull_shell().cut[std::min(station,HullShell::cuts-1)];
-+                    hold=structure.hull_left(station)*rupture_ratio*section_material(spec,id).yield*skin.skin/std::max(.1,std::max(skin.half,skin.depth));
-+                    const auto volume=8.*structure.part(id).half.x*structure.part(id).half.y*structure.part(id).half.z;
-+                    water.fill[id]=saturate(water.fill[id]+(taken-kept)/std::max(.1,volume));
-+                }
-+                const double most=hold*area*h,size=local.length();
-+                if(size>most)local*=most/size;
-+            }
-+            impulse=body.basis.world(local);
 +            body.apply(at,impulse);
++            const auto local=body.basis.body(impulse);
 +            structure.reaction(id,at,local);
 +            structure.water_impulse(id,at,local);
 +            if(live)dynamics.impulse(at,local);
@@ -491,7 +443,7 @@ index 7952ab6e..b315978a 100644
      }
      std::vector<HullPatch> strips;
      water.bed_n.fill(0.);water.bed_m2.fill(0.);
-@@ -684,6 +863,34 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -684,6 +807,34 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
          patch.work+=transferred;patch.impulse+=local;
          patch.where+=s.at*weight;patch.weight+=weight;patch.area+=s.area;
      }
@@ -526,7 +478,7 @@ index 7952ab6e..b315978a 100644
      if(!water.contact)return;
      water.wet_time+=h;
      const Vec change=body.point_velocity(spec.eye)-initial_cabin;
-@@ -729,18 +936,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
+@@ -729,18 +880,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
              structure.crush(id,at,patch.impulse,radius,patch.work,patch.interval,patch.panel);
          }
      }
