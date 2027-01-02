@@ -8,7 +8,7 @@
 - **Windows 电脑**：原来的仓库目录停在军械分支，里面有没提交的文件，不要在那里切换分支或拉取主线。它的 `local/main` 是跟踪 main 的单独工作树，进去执行 `git pull --ff-only` 就是最新主线。编译见 [README](../README.md)。
 - **人手**：Claude 的子线都已收工。Codex 额度 1 月 8 日 9:21 恢复，恢复前没有人在做下面的事，直接接手即可，开工前把派工表里对应一行改成自己的名字。
 
-- **分支**：主线工作只在 main。远端还有两条 Codex 分支，`dev/armament-20270101` 已全部合入 main，`dev/new-fleet-20270101` 有 18 个提交没有合入，是五型新机体。Claude 各子线的旧分支没有推送，提交打包在 Windows 电脑的 `local/handoff/unfinished-2027.01.02.bundle`，要查旧做法时用 `git bundle list-heads` 看名字，再 `git fetch 文件 分支名` 取出。能接着做的都已整理成 `wip/` 里的补丁。
+- **分支**：远端只有 main。Codex 的军械分支已全部合入后删除，五型新机体的分支改成补丁 [`wip/new-fleet`](../wip/new-fleet/README.md) 后删除，Windows 电脑上还有同名的本地分支。Claude 各子线的旧分支没有推送，提交打包在 Windows 电脑的 `local/handoff/unfinished-2027.01.02.bundle`，要查旧做法时用 `git bundle list-heads` 看名字，再 `git fetch 文件 分支名` 取出。能接着做的都已整理成 `wip/` 里的补丁。
 
 按这个顺序接：
 
@@ -18,7 +18,7 @@
 4. 机体：747‑400 后机身截面（[量法](ai-return.md#尾部离地角)），闪电 F.6 起落架（[尺寸记录](../wip/lightning-gear/README.md)），米格‑29A 与歼‑10A 平飞触水翻扣。
 5. 环境：福州城市公园和长乐中午的俯冲颜色跳变仍超过限值 4，远处低矮楼房夜里没有窗灯，礁石碎浪没有水花和受力，翔安填地 [`wip/reclaimed`](../wip/reclaimed/README.md)。
 
-等用户定：台海扩图第 2、3 期（U1188），F‑15C 炮口点。五型新机体在 `dev/new-fleet-20270101`，要在主线断裂改动之上变基。
+等用户定：台海扩图第 2、3 期（U1188），F‑15C 炮口点。五型新机体见 [`wip/new-fleet`](../wip/new-fleet/README.md)，要在主线断裂改动之上变基。
 
 ## 正在进行的分工
 
