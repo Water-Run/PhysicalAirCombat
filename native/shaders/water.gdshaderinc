@@ -57,7 +57,7 @@ Water water_at(vec2 st){
     w.pond=pond;
     w.fresh=mix(w.fresh,1.,pond);
     w.silt=mix(w.silt,.02,pond);
-    w.bank=.004*exp(b.b*5.0106353);
+    w.bank=.004*exp(b.b*5.0106353);   // as coast_fall
     w.wind=c.a;
     float near=sqrt(min(water_developed(w.wind),water_growth(w.wind)*2.5*w.room));
     float open=smoothstep(400.,2500.,w.room)*(1.-smoothstep(.75,.97,w.fresh));
@@ -66,6 +66,8 @@ Water water_at(vec2 st){
     w.swell=c.b*open;
     return w;
 }
+// Slope at which the floor leaves the nearest coast, also valid behind it.
+float coast_fall(vec2 st){return .004*exp(textureLod(water_mix,vec2(st.x,3.-st.y)/3.,0.).b*5.0106353);}
 // Distance to the coast, positive at sea, and the depth of the floor there.
 float offshore(vec2 st){return textureLod(shore_map,(st*900.+.5)/2701.,0.).r*510.-60.;}
 float beach_depth(float off,float bank){return max(.05,bank*off)+.5*max(0.,off-300.);}

@@ -492,6 +492,20 @@ void fragment(){
     float mud=max(flats,(1.-smoothstep(.05,.35,ecology.b))*(1.-bank_mask));
     float washed=measured+(.49-detail.b)*.74+(.5-grit.r)*.19;
     float beach_edge=(1.-smoothstep(.84,1.46,washed))*(1.-hill);
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+    // Loose sand lies on gentle slopes only. Where the floor in front of the
+    // coast falls faster than about one in ten, the waves have left rock and
+    // boulders, and one in three is the wall of a quay.
+    if(has_waters && coast_reach>.001 && bank_mask<.999){
+        float fall=coast_fall(real_st);
+        float bare=smoothstep(.05,.11,fall)*(1.-bank_mask);
+        float wall=smoothstep(.24,.34,fall)*smoothstep(.02,.15,settled);
+        sandy*=1.-bare;
+        mud*=1.-bare;
+        beach_edge*=1.-bare;
+        stone=max(stone,bare*(1.-wall));
+    }
+#endif
     float shore_rock=max(stone,smoothstep(.019,.13,1.-world_n.y)*(1.-strand_map));
     float tidal=coast_reach*(1.-smoothstep(.13,.51,settled))*(1.-street)*(1.-apron)*(1.-yard);
     float mapped=bank_mask*(1.-street)*(1.-apron);

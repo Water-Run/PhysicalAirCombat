@@ -10,7 +10,7 @@ Claude 主会话统一调度，下面有 Claude 的 1 条子线（机体）和 C
 
 | 谁 | 任务 | 可以改的文件 |
 | --- | --- | --- |
-| Claude 主会话 | 合并、复核与打包。余项：岸线地面颜色 U1223，翔安填地（`wip/reclaimed`，只有规则和试算），台海扩图第 2、3 期 U1188（等用户定），福州城市公园早晚的楼影跳变（远处平均遮荫已接上，由 7.4 降到 5.2，限值 4），`received_light` 一组偶发超限（coast、台风、12 时，画面块 2 由 0.040 到 0.124），`woodland_light` 没有跑完 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
+| Claude 主会话 | 合并、复核与打包。余项：翔安填地（`wip/reclaimed`，只有规则和试算），台海扩图第 2、3 期 U1188（等用户定），福州城市公园早晚的楼影跳变（远处平均遮荫已接上，由 7.4 降到 5.2，限值 4），`received_light` 一组偶发超限（coast、台风、12 时，画面块 2 由 0.040 到 0.124），`woodland_light` 没有跑完 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
 | Claude 操纵与 AI 线（已收工） | 活动件气动 U1295 已合入。半成品在 [wip](../wip/README.md)：`wip/tear`（断口阻力，133 项全过，但安‑22、C‑130H、水轰‑5 断裂后机械能会增加 15 至 192 kJ，要等重心那一支合入后再查），`wip/wing-twist`（机翼扭转，不可直接合）。之后是反对称诱导下洗。返航普查见 [AI 返航](ai-return.md) | 接手时按原范围 |
 | Claude 机体线（已收工） | F‑2A 起落架高度和全机队尾部离地角已合入。半成品按顺序接：`wip/inlet-water`（进气口触水与进气道强度），`wip/mass-heights`（重心高度），`wip/incidence`（安装角）。之后是闪电 F.6 起落架、襟翼后移与后缘铰线、747‑400 机身截面（擦尾角仍差 4°）、歼‑10A 平飞触水翻扣 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
 | Claude 子步线（已收工） | U1300、U958 的做法、误差和步率建议见 [步率](time-steps.md)：飞行步率维持 540 Hz，断裂靠内部时钟。`wip/tear-clock` 里撕裂时钟提到 8640 Hz 后，机身断裂的步率不一致由 5 组降到 0，但 `breakup` 一条缝和 737 在 480 Hz 下入地 0.68 米两处没过。C‑130H 触水破口仍未收敛 | `src/world.cpp` 的调度段，`docs/time-steps.md` |
@@ -205,7 +205,7 @@ python tools/shell_audit.py --res 360 --strict 机型
 - 机场：志航、惠安各一盏路灯超差，翔安道路与地面最多差 7 米，台中航站区没有滑行道相连，花莲 03R 与地图差 263 米。`waters.bin` 没按新地形重算，向塘、冈山等内陆水塘偏褐。
 - 疏云天气在金门（种子 31）和揭阳（种子 71）30 公里内最大云量只有 0.246 和 0.067，应不低于 0.3。测试通过只是抽样位置变了。
 - 树林俯冲（U1222）在最后一次投影调整前过线，最终代码的 69 组矩阵和新地图复拍都没有做，用 `native/tests/woodland_pass.gd -- <画质> <标签> <地点> 75 --descent` 补。福州城市公园和长乐的城区仍超限：楼影只画到 3,350 米，更远处已接上[平均遮荫](terrain.md)，长乐过线，城市公园早晚仍超限。低矮楼房在 6,450 米外整批不画，没有改。
-- 水面：岸线地面颜色、波面运动矢量未做。小礁石的碎浪只有白沫，没有溅起的水花，也没有受力。
+- 水面：波面运动矢量未做。岸线地面颜色按岸坡估算，没有逐段照片核对。小礁石的碎浪只有白沫，没有溅起的水花，也没有受力。
 - 云图随时间演变没写代码：在 `src/climate.cpp` 加中高云，每约 10 分钟生成前后两张网格，物理与画面在两张之间同样插值。
 
 **界面与回放**
