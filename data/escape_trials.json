@@ -71,7 +71,7 @@
       "peakG": 6.79,
       "phase": 6,
       "release": 0.452,
-      "rise": 24.745,
+      "rise": 24.728,
       "touchdown": 5.732
     },
     {
@@ -80,10 +80,10 @@
       "injury": 0.0,
       "launch": 0.204,
       "open": 1.781,
-      "peakG": 9.739,
+      "peakG": 9.74,
       "phase": 5,
       "release": 0.452,
-      "rise": 16.132,
+      "rise": 16.02,
       "touchdown": 0.0
     },
     {
@@ -92,10 +92,10 @@
       "injury": 0.005,
       "launch": 0.139,
       "open": 2.511,
-      "peakG": 15.619,
+      "peakG": 15.62,
       "phase": 5,
       "release": 1.252,
-      "rise": 16.149,
+      "rise": 16.094,
       "touchdown": 0.0
     },
     {
@@ -104,10 +104,10 @@
       "injury": 0.0,
       "launch": 0.163,
       "open": -1.0,
-      "peakG": 7.825,
+      "peakG": 7.826,
       "phase": 3,
       "release": -1.0,
-      "rise": 14.14,
+      "rise": 14.11,
       "touchdown": 0.0
     },
     {
@@ -116,11 +116,11 @@
       "injury": 1.0,
       "launch": 0.2,
       "open": -1.0,
-      "peakG": 10.581,
+      "peakG": 10.582,
       "phase": 7,
       "release": 0.452,
       "rise": 0.0,
-      "touchdown": 34.807
+      "touchdown": 34.617
     }
   ],
   "F-20": [

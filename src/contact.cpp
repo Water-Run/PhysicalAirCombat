@@ -203,7 +203,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     auto pose=[&](Vec p,bool moving){
         auto q=(pod?p+bearing:structure.material_point(id,p))+load;
         if((id==MotorL || id==MotorR) && structure.spec().id=="F-15C" && p.z<eagle::cowl_pivot.z){
-            const double lower=saturate((.726-p.y)/1.352);
+            const double lower=saturate((eagle::cowl_lipTop-p.y)/eagle::cowl_lipDepth);
             q.z+=eagle::cowl_lipSweep*lower*saturate((-2.89-p.z)/2.615);
             const auto anchor=eagle::cowl_pivot;
             q=anchor+rotate(q-anchor,{1,0,0},-structure.cowl(id-MotorL)*eagle::cowl_travel);

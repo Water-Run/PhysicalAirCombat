@@ -4,6 +4,7 @@
 import * as T from "three";
 import data from "../../data/external-stores.json";
 import fleet from "../../data/fleet.json";
+import eagle from "../../data/shells/F-15C.json";
 import dragonGear from "../../data/gear/J-10A.json";
 import {batch,box,bulb,canvas,color,disc,group,line,loft,mesh,quad,ring,rod,type Station,type V} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
@@ -149,7 +150,14 @@ export function dropTank(id:number){
   return root;
 }
 
+// Height of the surface a wing tank hangs from, above the tank axis. A fixed
+// pylon takes the saddle on its underside, otherwise the wing does.
 function seatDepth(aircraft:string,p:V){
+  if(aircraft==="F-15C"){
+    const rows=eagle.wingPylon,i=rows.findIndex(r=>r[0]>p[2]);
+    const [z0,,b0]=rows[i-1],[z1,,b1]=rows[i];
+    return b0+(b1-b0)*(p[2]-z0)/(z1-z0)+.04-p[1];
+  }
   const ribs=fleet[aircraft as keyof typeof fleet].plan.ribs;
   const x=Math.abs(p[0]);
   let i=1;

@@ -1042,7 +1042,9 @@ class Contract(unittest.TestCase):
                  testAspect=90,testLead=.45,testOffset=-5,assist=False,physicsHz=720)
         path=self.sim.request("trial_path",config=cfg)
         self.assertEqual(path["velocity"],[176,0,130])
-        for above in [0,25]:
+        # The wing of the Eagle lies 0.2 m higher over the model origin than it
+        # did when this pass was set up, so the other aircraft does as well.
+        for above in [.2,25]:
             frame=self.sim.start(**cfg,testVertical=above)
             self.assertEqual(frame["peers"][0]["id"],cfg["testPeer"])
             self.assertAlmostEqual(frame["peers"][0]["position"][2]-frame["own"]["position"][2],above,delta=.1)
@@ -1058,7 +1060,7 @@ class Contract(unittest.TestCase):
                 hits.extend(e for e in frame["events"] if e["key"]=="collision")
                 if hits:
                     break
-            if above:
+            if above>1:
                 self.assertFalse(hits)
             else:
                 self.assertEqual([(e["actor"],e["part"]) for e in hits[:2]],[(0,3),(1,1)])
@@ -1077,7 +1079,7 @@ class Contract(unittest.TestCase):
                     return (east*math.cos(hdg)-north*math.sin(hdg),
                             h-height-along*math.sin(pitch),-along)
                 x,y,z=local_hit(previous["own"],frame["own"],hits[0])
-                self.assertTrue(-2.1<x<-1.55 and .1<y<.46 and -2.45<z<-1.86,(x,y,z))
+                self.assertTrue(-2.1<x<-1.55 and .3<y<.66 and -2.45<z<-1.86,(x,y,z))
                 x,y,z=local_hit(previous["peers"][0],frame["peers"][0],hits[1])
                 self.assertTrue(abs(x)<.18 and -.28<y<-.05 and -9.73<z<-9.37,(x,y,z))
         for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0),

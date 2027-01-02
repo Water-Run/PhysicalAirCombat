@@ -33,16 +33,16 @@
     <izz unit="SLUG*FT2">138587.9278</izz>
     <emptywt unit="LBS">27998.7073</emptywt>
     <location name="CG" unit="IN">
-      <x>4.363385827</x>
+      <x>3.714173228</x>
       <y>0</y>
-      <z>-3.6</z>
+      <z>-5.177952756</z>
     </location>
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
         <x>-53.1496063</x>
         <y>-113.0314961</y>
-        <z>-9.448818898</z>
+        <z>-0.07874015748</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
@@ -50,7 +50,7 @@
       <location unit="IN">
         <x>-53.1496063</x>
         <y>113.0314961</y>
-        <z>-9.448818898</z>
+        <z>-0.07874015748</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
@@ -58,7 +58,7 @@
       <location unit="IN">
         <x>-53.1496063</x>
         <y>-139.2519685</y>
-        <z>-9.448818898</z>
+        <z>-0.07874015748</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
@@ -66,7 +66,7 @@
       <location unit="IN">
         <x>-53.1496063</x>
         <y>139.2519685</y>
-        <z>-9.448818898</z>
+        <z>-0.07874015748</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
@@ -74,7 +74,7 @@
       <location unit="IN">
         <x>64.17322835</x>
         <y>-74.40944882</y>
-        <z>-30.90551181</z>
+        <z>-23.42519685</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
@@ -82,7 +82,7 @@
       <location unit="IN">
         <x>64.17322835</x>
         <y>74.40944882</y>
-        <z>-30.90551181</z>
+        <z>-23.42519685</z>
       </location>
     </pointmass>
     <pointmass name="station-7">
@@ -90,7 +90,7 @@
       <location unit="IN">
         <x>-84.64566929</x>
         <y>-74.40944882</y>
-        <z>-30.90551181</z>
+        <z>-23.42519685</z>
       </location>
     </pointmass>
     <pointmass name="station-8">
@@ -98,7 +98,7 @@
       <location unit="IN">
         <x>-84.64566929</x>
         <y>74.40944882</y>
-        <z>-30.90551181</z>
+        <z>-23.42519685</z>
       </location>
     </pointmass>
     <pointmass name="station-9">
@@ -106,7 +106,7 @@
       <location unit="IN">
         <x>-11.81102362</x>
         <y>-126.1417323</y>
-        <z>-34.33070866</z>
+        <z>-24.96062992</z>
       </location>
     </pointmass>
     <pointmass name="station-10">
@@ -114,7 +114,7 @@
       <location unit="IN">
         <x>-11.81102362</x>
         <y>126.1417323</y>
-        <z>-34.33070866</z>
+        <z>-24.96062992</z>
       </location>
     </pointmass>
     <pointmass name="station-11">
@@ -189,8 +189,8 @@
       <thruster file="axial">
         <location unit="IN">
           <x>204.3307087</x>
-          <y>-32.48031496</y>
-          <z>-13.03149606</z>
+          <y>-27.91338583</y>
+          <z>7.480314961</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -205,8 +205,8 @@
       <thruster file="axial">
         <location unit="IN">
           <x>204.3307087</x>
-          <y>32.48031496</y>
-          <z>-13.03149606</z>
+          <y>27.91338583</y>
+          <z>7.480314961</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -217,9 +217,9 @@
     </engine>
     <tank type="FUEL" number="0">
       <location unit="IN">
-        <x>41.33429134</x>
-        <y>-133.2433071</y>
-        <z>11.79582677</z>
+        <x>41.33362205</x>
+        <y>-133.2425197</y>
+        <z>21.1119685</z>
       </location>
       <capacity unit="LBS">3223.939709</capacity>
       <contents unit="LBS">2417.954782</contents>
@@ -227,9 +227,9 @@
     </tank>
     <tank type="FUEL" number="1">
       <location unit="IN">
-        <x>41.33429134</x>
-        <y>133.2433071</y>
-        <z>11.79582677</z>
+        <x>41.33362205</x>
+        <y>133.2425197</y>
+        <z>21.1119685</z>
       </location>
       <capacity unit="LBS">3223.939709</capacity>
       <contents unit="LBS">2417.954782</contents>
@@ -237,9 +237,9 @@
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>-62.7565748</x>
+        <x>-59.23566929</x>
         <y>0</y>
-        <z>9.028622047</z>
+        <z>9.587637795</z>
       </location>
       <capacity unit="LBS">7006.932442</capacity>
       <contents unit="LBS">5255.199332</contents>

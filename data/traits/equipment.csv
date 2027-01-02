@@ -116,13 +116,13 @@ B737-800,equipment,tank3,"[""tank3"",0,[0.0,-1.5989,-1.2548],[0.155,0.2185,0.155
 F-15C,equipment,radar,"[""radar"",1,[0,0.137,-8.85],[0.436,0.413,0.568]]",m,fitted,机首雷达罩的有效截面，避开座舱和前轮舱,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-15C,equipment,power,"[""power"",1,[0.442,0.137,-5.216],[0.092,0.108,0.276]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-15C,equipment,battery,"[""battery"",1,[-0.441,0.123,-5.287],[0.091,0.122,0.237]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-15C,equipment,hydraulic1,"[""hydraulic1"",3,[-1.934,0.304,0.914],[0.162,0.045,0.693]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-15C,equipment,hydraulic2,"[""hydraulic2"",4,[1.934,0.304,0.914],[0.162,0.045,0.693]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-15C,equipment,generator1,"[""generator1"",7,[-1.56,0.216,3.113],[0.105,0.113,0.336]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-15C,equipment,generator2,"[""generator2"",8,[1.56,0.216,3.113],[0.105,0.113,0.336]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
-F-15C,equipment,tank1,"[""tank1"",3,[-1.6087,0.3798,0.1978],[0.0296,0.0799,1.9028]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#7,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
-F-15C,equipment,tank2,"[""tank2"",4,[1.6087,0.3798,0.1978],[0.0296,0.0799,1.9028]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#8,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
-F-15C,equipment,tank3,"[""tank3"",0,[0.2096,-0.1115,-0.3142],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
+F-15C,equipment,hydraulic1,"[""hydraulic1"",3,[-1.934,0.492,0.914],[0.162,0.045,0.693]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#3,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-15C,equipment,hydraulic2,"[""hydraulic2"",4,[1.934,0.492,0.914],[0.162,0.045,0.693]]",m,fitted,按翼盒剖面、起落架扫掠区、舵面铰线和油箱边界定位,data/installations.json#4,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-15C,equipment,generator1,"[""generator1"",7,[-1.56,0.396,3.113],[0.105,0.113,0.336]]",m,fitted,发动机 1 的附件机匣与转子外缘,data/installations.json#5,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-15C,equipment,generator2,"[""generator2"",8,[1.56,0.396,3.113],[0.105,0.113,0.336]]",m,fitted,发动机 2 的附件机匣与转子外缘,data/installations.json#6,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
+F-15C,equipment,tank1,"[""tank1"",3,[-1.6087,0.5666,0.1978],[0.0296,0.0805,1.9028]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#7,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
+F-15C,equipment,tank2,"[""tank2"",4,[1.6087,0.5666,0.1978],[0.0296,0.0805,1.9028]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#8,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
+F-15C,equipment,tank3,"[""tank3"",0,[0.2252,-0.0855,-0.7317],[0.079,0.1114,0.079]]",m,fitted,对应油箱的吸油口和集油区，按舱壁及最低可用剖面取位,data/installations.json#9,安装尺寸描述集油区，不参与油量计算。质量只计泵与滤网
 F-20,equipment,radar,"[""radar"",1,[0,-0.266,-6.513],[0.242,0.232,0.353]]",m,fitted,机首雷达罩的有效截面，避开座舱和前轮舱,data/installations.json#0,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,power,"[""power"",0,[0.338,-0.083,-2.335],[0.125,0.121,0.249]]",m,fitted,设备舱、座舱地板和进气管道之间的可用剖面,data/installations.json#1,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
 F-20,equipment,battery,"[""battery"",0,[-0.319,-0.115,-2.357],[0.131,0.125,0.234]]",m,fitted,按电子设备舱、座舱、轮舱和进气道的间隙确定支架，电量为等效值,data/installations.json#2,设备、承载部件、中心和半尺寸。位置与尺寸为装机拟合，核对资料见 docs/tank-sources.md
@@ -279,9 +279,9 @@ An-22,equipment,transfer20,"[""transfer20"",0,[3.8898,-2.4573,8.0954],[0.045,0.0
 B-52H,equipment,transfer1,"[""transfer1"",0,[-0.0191,0.3734,-5.0015],[0.075,0.07275,0.075]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#12,滤网、阀体及转输装置。导管延伸至舱顶以下
 B-52H,equipment,transfer2,"[""transfer2"",0,[-0.03,0.3043,-4.4175],[0.0538,0.05219,0.0538]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#13,滤网、阀体及转输装置。导管延伸至舱顶以下
 B-52H,equipment,transfer4,"[""transfer4"",0,[-0.1388,0.3186,4.4013],[0.075,0.07275,0.075]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#14,滤网、阀体及转输装置。导管延伸至舱顶以下
-F-15C,equipment,transfer1,"[""transfer1"",0,[-0.0451,-0.2024,-3.2175],[0.0457,0.04433,0.0457]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#10,滤网、阀体及转输装置。导管延伸至舱顶以下
-F-15C,equipment,transfer2,"[""transfer2"",0,[-0.0471,-0.2338,-2.2613],[0.0459,0.04452,0.0459]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#11,滤网、阀体及转输装置。导管延伸至舱顶以下
-F-15C,equipment,transfer3,"[""transfer3"",0,[-0.2331,-0.1833,-0.1288],[0.0407,0.03948,0.0407]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#12,滤网、阀体及转输装置。导管延伸至舱顶以下
+F-15C,equipment,transfer1,"[""transfer1"",0,[0.0228,-0.2073,-2.8605],[0.045,0.04365,0.045]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#10,滤网、阀体及转输装置。导管延伸至舱顶以下
+F-15C,equipment,transfer2,"[""transfer2"",0,[-0.0086,-0.2211,-2.0523],[0.0455,0.04414,0.0455]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#11,滤网、阀体及转输装置。导管延伸至舱顶以下
+F-15C,equipment,transfer3,"[""transfer3"",0,[-0.4762,-0.1713,0.6296],[0.0418,0.04055,0.0418]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#12,滤网、阀体及转输装置。导管延伸至舱顶以下
 F-20,equipment,transfer2,"[""transfer2"",0,[-0.0771,0.3827,-0.1774],[0.0243,0.02357,0.0243]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#7,滤网、阀体及转输装置。导管延伸至舱顶以下
 F-20,equipment,transfer3,"[""transfer3"",0,[-0.0313,-0.464,-0.5228],[0.0399,0.0387,0.0399]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#8,滤网、阀体及转输装置。导管延伸至舱顶以下
 F-20,equipment,transfer4,"[""transfer4"",0,[-0.056,0.3631,0.5743],[0.0197,0.01911,0.0197]]",m,fitted,按对应分舱的最低可安装剖面和连续液柱拟合,data/installations.json#9,滤网、阀体及转输装置。导管延伸至舱顶以下

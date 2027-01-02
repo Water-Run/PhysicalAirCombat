@@ -200,8 +200,8 @@
     "tanks": "b6c5b2de89323d0f"
   },
   "F-15C": {
-    "exterior": 366809,
-    "inside": 129676,
+    "exterior": 369576,
+    "inside": 130816,
     "cockpit": 215502,
     "pads": 52,
     "panels": 24,
@@ -214,14 +214,14 @@
     },
     "engines": 2,
     "leading": [],
-    "inputs": "5a46de07c2de9a95",
+    "inputs": "d227456c5bfd2326",
     "legs": [
       13,
       14,
       15
     ],
     "missing": [],
-    "tanks": "1938287102d2f4be"
+    "tanks": "913dd9799685e3e8"
   },
   "F-20": {
     "exterior": 195094,

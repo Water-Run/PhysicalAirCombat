@@ -31,15 +31,18 @@ function slopingIntake(m:T.Mesh,end=-2.89){
   const p=m.geometry.getAttribute("position");
   for(let i=0;i<p.count;++i){
     const z=p.getZ(i);
-    const lower=clamp((.726-p.getY(i))/1.352);
+    const lower=clamp((shape.cowl.lipTop-p.getY(i))/shape.cowl.lipDepth);
     p.setZ(i,z+shape.cowl.lipSweep*lower*clamp((end-z)/(end+5.505)));
   }
   m.geometry.computeVertexNormals();
 }
 
+// The collar turns about this height, and its rings shrink towards it.
+const axisY=shape.cowl.hinge[1];
+
 // Tipping the cowl slides the chin back into the fixed nacelle. The rear edge
 // laps 3 to 7 mm inside it, so the two skins never cut each other.
-const lap=(y:number,fair=1)=>1-.008*fair*clamp((.25-y)/.15);
+const lap=(y:number,fair=1)=>1-.008*fair*clamp((axisY+.07-y)/.15);
 
 // The swept collar squeezes two metres of section into the last forearm of
 // the chin. Taking the rings as they come turned a gentle taper into a step
@@ -53,9 +56,9 @@ function fairCollar(m:T.Mesh,end:number,steps=56){
   const axis=rear.reduce((sum,q)=>sum+q[0],0)/n;
   for(let i=0;i<p.count;++i){
     const j=i%n,[x,y,z]=at(i),[x0,y0,z0]=lip[j],u=clamp((z-z0)/(end-z0));
-    const lower=clamp((.726-y0)/1.352),fair=1-(1-u)**1.5;
+    const lower=clamp((shape.cowl.lipTop-y0)/shape.cowl.lipDepth),fair=1-(1-u)**1.5;
     const k=lap(y0+(rear[j][1]-y0)*fair,fair);
-    p.setXYZ(i,axis+(lerp(x,lerp(x0,rear[j][0],fair),lower)-axis)*k,.18+(lerp(y,lerp(y0,rear[j][1],fair),lower)-.18)*k,
+    p.setXYZ(i,axis+(lerp(x,lerp(x0,rear[j][0],fair),lower)-axis)*k,axisY+(lerp(y,lerp(y0,rear[j][1],fair),lower)-axisY)*k,
         z+shape.cowl.lipSweep*lower*(1-u));
   }
   m.geometry.computeVertexNormals();
@@ -65,15 +68,14 @@ function fairCollar(m:T.Mesh,end:number,steps=56){
 // the inner end of the flap.
 function shoulder(s:number):Station[]{
   return [
-    // The photographs have the tip at .65 and the top 0.2 m higher ahead of
-    // z -2.9. The muzzle stands on this surface, so both wait for it.
-    [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
-    [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
-    [-2.467,.455,.221,.66,s*1.508,.612],
-    [-1.873,.52,.123,.71,s*1.528,.569],[.837,.54,.073,.7,s*1.544,.575],
-    [2.785,.455,.072,.62,s*1.553,.652],[3.652,.369,.066,.53,s*1.55,.679],
-    [4.561,.209,.059,.37,s*1.618,.777],[5.416,.146,.056,.28,s*1.662,.859],
-    [6.804,.093,.062,.188,s*1.669,.892],[7.064,.024,.08,.134,s*1.687]];
+    // The tip and the muzzle stand .17 m higher than first fitted, by the photographs.
+    [-4.677,.013,.627,.665,s*1.466],[-4.015,.112,.571,.717,s*1.554,.63],
+    [-3.414,.18,.502,.75,s*1.612,.593],[-2.987,.244,.43,.768,s*1.651,.621],
+    [-2.467,.455,.391,.78,s*1.508,.612],
+    [-1.873,.52,.293,.82,s*1.528,.569],[.837,.54,.243,.81,s*1.544,.575],
+    [2.785,.455,.242,.74,s*1.553,.652],[3.652,.369,.236,.66,s*1.55,.679],
+    [4.561,.209,.229,.54,s*1.618,.777],[5.416,.146,.226,.45,s*1.662,.859],
+    [6.804,.093,.232,.358,s*1.669,.892],[7.064,.024,.25,.304,s*1.687]];
 }
 function nacelle(side:number):Station[]{
   const [z,x,y]=spec.engines[side<0?0:1].point;
@@ -314,13 +316,13 @@ export class Eagle {
     if(seam<1)throw new Error("Unregistered inlet bearing");
     const skin=loft(m,p.intake,rows.slice(seam),56,undefined,undefined,[z0,z1]);
     const joint=station(rows,hinge[2]);
-    const sleeve=(z:number,scale:number):Station=>[z,joint[1]*scale,lerp(.18,joint[2],scale),
-        lerp(.18,joint[3],scale),joint[4],joint[5]];
+    const sleeve=(z:number,scale:number):Station=>[z,joint[1]*scale,lerp(axisY,joint[2],scale),
+        lerp(axisY,joint[3],scale),joint[4],joint[5]];
     // The fixed rub strip under the collar follows the collar's own swept
     // outline. Cut from the joint section alone it stood proud of the chin.
     const strip=(z:number,scale:number):Station=>{
       const r=station(rows,z);
-      return [z,r[1]*scale,lerp(.18,r[2],scale),lerp(.18,r[3],scale),r[4],r[5]];
+      return [z,r[1]*scale,lerp(axisY,r[2],scale),lerp(axisY,r[3],scale),r[4],r[5]];
     };
     slopingIntake(loft(m,p.steel,[strip(-3.81,.951),strip(-3.603,.972),strip(-3.58,1.)],56),hinge[2]);
     const hood=loft(moving,p.intake,rows.slice(0,seam+1),56,undefined,undefined,[z0,z1]);
@@ -330,7 +332,7 @@ export class Eagle {
     const edge=loft(moving,p.steel,[sleeve(-3.581,1.),sleeve(-3.574,.951)],56).geometry.attributes.position;
     for(let j=0;j<edge.count;j++){
       const k=lap(edge.getY(j));
-      edge.setXY(j,joint[4]+(edge.getX(j)-joint[4])*k,.18+(edge.getY(j)-.18)*k);
+      edge.setXY(j,joint[4]+(edge.getX(j)-joint[4])*k,axisY+(edge.getY(j)-axisY)*k);
     }
     this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
     for(const [a,b,from,to] of mainWell)openWell(skin,handed(s,[a,-1.,from],[b,-.104,to]),true);
@@ -384,22 +386,22 @@ export class Eagle {
     // Fair the outboard nacelle into the fin saddle without bridging
     // the stabilator hinge or entering the moving hot sleeve.
     const fairing:Station[]=[
-      [2.474,.234,-.083,.418,s*1.307,.57],
-      [3.239,.401,-.189,.384,s*1.343,.547],
-      [4.18,.419,-.226,.344,s*1.368,.55],
-      [5.138,.346,-.183,.286,s*1.481,.609],
+      [2.474,.234,.087,.588,s*1.307,.57],
+      [3.239,.401,-.019,.554,s*1.343,.547],
+      [4.18,.419,-.056,.514,s*1.368,.55],
+      [5.138,.346,-.013,.456,s*1.481,.609],
       // Aft of the last nacelle ring the inner edge clears the petals and
       // their actuators. The outer edge keeps its line.
-      [5.56,.231,-.146,.262,s*1.596,.594],
-      [5.728,.198,-.127,.251,s*1.628,.59],
-      [6.164,.201,-.093,.236,s*1.631,.586],
-      [6.506,.196,-.069,.229,s*1.634,.524],
-      [6.818,.166,-.033,.216,s*1.657,.633],
-      [7.058,.129,.014,.211,s*1.675,.744],
-      [7.209,.058,.114,.196,s*1.694,.876],
-      [7.242,.012,.151,.163,s*1.703]];
+      [5.56,.231,.024,.432,s*1.596,.594],
+      [5.728,.198,.043,.421,s*1.628,.59],
+      [6.164,.201,.077,.406,s*1.631,.586],
+      [6.506,.196,.101,.399,s*1.634,.524],
+      [6.818,.166,.137,.386,s*1.657,.633],
+      [7.058,.129,.184,.381,s*1.675,.744],
+      [7.209,.058,.284,.366,s*1.694,.876],
+      [7.242,.012,.321,.333,s*1.703]];
     loft(this.parts[2],p.plain,smoothLoft(fairing,3),44);
-    const light=group(tower,"lamp",[s*1.661,.491,-3.283]);
+    const light=group(tower,"lamp",[s*1.661,.661,-3.283]);
     bulb(light,i?p.starboard:p.port,[0,0,0],[.036,.027,.126],16);
 
     // Aft metal sleeve and actuator ring share the engine datum.
@@ -414,6 +416,8 @@ export class Eagle {
       const [q,w,l,h,x]=station(profile,z);
       hoop(m,j%3?p.frame:p.steel,[q,w+.002,l-.002,h+.002,x],.0052,-Math.PI,Math.PI,56);
     }
+    // A firewall ring closes the slots between liner, sleeve and skin.
+    rod(m,p.heat,[nozzle[0],nozzle[1],5.333],[nozzle[0],nozzle[1],5.335],.527,.624,56,true);
     this.animate.push(jetPipe(m,p,s,nozzle));
   }
 
@@ -489,15 +493,14 @@ export class Eagle {
   wingPylon(rack:T.Group,at:V,centre:number){
     const p=this.p,x=centre-at[0],away=Math.sign(-x);
     rack.userData.pylon_station=centre;
-    const row=(z:number,w:number,b:number,t:number):Station=>[z-at[2],w,b-at[1],t-at[1],x,.42];
-    const body=[row(-1.95,.012,-.335,-.235),row(-1.83,.038,-.372,-.176),row(-1.52,.062,-.396,-.043),
-      row(-1.1,.076,-.402,.135),row(-.72,.081,-.402,.286),row(.4,.083,-.402,.282),
-      row(1.55,.08,-.396,.274),row(2.2,.06,-.368,.268),row(2.64,.026,-.33,.262)];
+    const body=(shape.wingPylon as number[][]).map(([z,w,b,t]):Station=>[z-at[2],w,b-at[1],t-at[1],x,.42]);
     const range:[number,number]=away>0?[0,Math.PI]:[-Math.PI,0];
     loft(rack,p.plain,body,28,range).name="pylon cheek";
     const v:number[]=[],uv:number[]=[],index:number[]=[];
+    // The cut faces of the two halves stand 3 mm apart, just inside the skin.
+    const cut=x+away*.0015;
     body.forEach(([z,,b,t],k)=>{
-      v.push(x,b,z,x,t,z);uv.push(k/8,0,k/8,1);
+      v.push(cut,b,z,cut,t,z);uv.push(k/8,0,k/8,1);
       if(!k)return;
       const n=2*k;
       if(away>0)index.push(n-2,n-1,n,n-1,n+1,n);else index.push(n-2,n,n-1,n-1,n,n+1);
@@ -595,11 +598,11 @@ export class Eagle {
     // The outboard edge of the fin saddle must remain inboard of the
     // root rib through pitch, differential control and structural flex.
     // Blend extra width into the nacelle, away from the turning panel.
-    const support:Station[]=[[3.616,.031,.22,.296,s*1.699],
-      [4.45,.146,.138,.614,s*1.686],[5.531,.169,.068,.522,s*1.666],
-      [6.332,.146,.086,.421,s*1.686],[6.821,.128,.074,.395,s*1.701],
-      [7.031,.119,.067,.373,s*1.707],[7.248,.075,.119,.307,s*1.705],
-      [7.35,.008,.194,.221,s*1.715],[7.356,.0002,.207,.2074,s*1.715]];
+    const support:Station[]=[[3.616,.031,.390,.466,s*1.699],
+      [4.45,.146,.308,.784,s*1.686],[5.531,.169,.238,.692,s*1.666],
+      [6.332,.146,.256,.591,s*1.686],[6.821,.128,.244,.565,s*1.701],
+      [7.031,.119,.237,.543,s*1.707],[7.248,.075,.289,.477,s*1.705],
+      [7.35,.008,.364,.391,s*1.715],[7.356,.0002,.377,.377,s*1.715]];
     loft(base,p.plain,smoothLoft(support,4),36);
     const [fraction,bottom,top]=shape.rudder;
     verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71],undefined,RUDDER);
@@ -630,7 +633,7 @@ export class Eagle {
     for(let i=0;i<2;i++){
       const spool=group(this.parts[7+i],"compressor");
       spool.userData.internals=true;
-      const at=(z:number):V=>[spec.engines[i].point[1],.016,z];
+      const at=(z:number):V=>[spec.engines[i].point[1],spec.engines[i].point[2],z];
       for(const [z,r,len] of [[2.012,.344,.42],[2.55,.386,.75],[3.4,.422,.64],[4.17,.456,1.104]])
         rod(spool,z<3?p.steel:p.heat,at(z-len*.48),at(z+len*.48),r,r*.98,28);
       for(let j=0;j<9;j++)ring(spool,p.frame,at(2.266+j*.131),.388,.015,36);

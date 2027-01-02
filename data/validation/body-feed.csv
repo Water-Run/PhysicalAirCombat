@@ -22,10 +22,10 @@ F-100D,BODY,25,0,,2,19.0,-0.7029,,,connected volume fit
 F-104G,BODY,34,0,,2,19.0,-0.5779,,,connected volume fit
 F-105D,BODY,22,0,,2,19.0,-0.8069,,,connected volume fit
 F-111F,BODY,46,0,,2,19.0,-0.9789,,,connected volume fit
-F-15C,1,1,0,FEED-L / FEED-R,1,13.253,-0.23502,,,installed mesh and pump
-F-15C,AUX,1,0,FEED-L / FEED-R,1,13.311,-0.26549,,,installed mesh and pump
-F-15C,FEED-L,1,0,,1,11.803,-0.2203,,,installed mesh and pump
-F-15C,FEED-R,1,0,,1,8.9349,-0.22199,,,installed mesh and pump
+F-15C,1,1,0,FEED-L / FEED-R,1,13.05,-0.23942,,,installed mesh and pump
+F-15C,AUX,1,0,FEED-L / FEED-R,1,13.195,-0.2526,,,installed mesh and pump
+F-15C,FEED-L,1,0,,1,12.122,-0.20484,,,installed mesh and pump
+F-15C,FEED-R,1,0,,1,8.9349,-0.20805,,,installed mesh and pump
 F-16C,FWD,5,0,,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
 F-16C,AFT,5,0,,4,13.178,0.26328,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107
 F-16C,F-2,5,1,FWD,4,13.178,-0.21672,,,https://electronicsandbooks.com/edt/manual/Military/USA/Air%20Force/USAF-F16%20%5B582%5D.pdf#page=107

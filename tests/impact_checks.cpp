@@ -744,20 +744,38 @@ void transverse_pass(Terrain& atlas){
     // the 7 m reference pass and sample a second track across the same
     // fin. Measure local work: a subsequent nacelle strike must not
     // count towards the forward section's fracture budget.
-    struct Track {const char* id;double offset;};
+    // Height of the other aircraft over the Eagle where the two meet, metres.
+    // The Eagle's engines have since gone up by 0.2 m and its nose has not. At
+    // these heights the fin still meets the nose as in the reference pass. On
+    // the 6.8 m track the J-12's body then only grazes the engine that it used
+    // to hit. On the 6 m track it hits it with both aircraft.
+    struct Track {const char* id;double offset,level;};
     // Retain both original reference rates and tracks. Sample the
     // transition as well: finite panel contact is sensitive to step phase.
-    constexpr Track tracks[]={{"J-12",6.8},{"J-12",7.},{"J-12",7.3},{"J-12",8.},{"F-5A",7.},{"B737-800",7.}};
+    constexpr Track tracks[]={{"J-12",6.,-.687},{"J-12",6.8,-.687},{"J-12",7.,-.687},{"J-12",7.3,-.687},
+                              {"J-12",8.,-.687},{"F-5A",7.,-1.079},{"B737-800",7.,2.472}};
     for(int rate:{480,live_physics_hz,720}){
       bool released=false;
-      for(const auto& [opponent,offset]:tracks){
+      for(const auto& [opponent,offset,level]:tracks){
         Mission m;
         m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
         m.physics_hz=rate; m.assist=false; m.assist_level=0; m.bare_controls=true; m.pilot_tolerance=0.;
         auto& t=m.test;
         t.kind=TestConditions::Kind::flight; t.crossing=true;
-        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=offset;
+        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.;
         t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
+        {
+            // Both fly free for the second before they meet, and how far each
+            // climbs in it follows its own trim. Fly it once well clear, then
+            // start so that they meet at the height of the reference pass.
+            t.offset=90.;
+            World clear("data/fdm",atlas,m);
+            for(int i=0;i<clear.hz;++i)clear.step();
+            check(clear.at(0).last_collision<0,"the clear pass touched");
+            t.vertical=level-(clear.at(1).flight.altitude_m-clear.at(0).flight.altitude_m);
+            check(std::abs(t.vertical)<2.,"the free second carried the aircraft far apart");
+        }
+        t.offset=offset;
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
         double spin=0.,forward=1.,gap=0.,loss=0.,n=0.,root=0.,carried=0.,asked=0.;
@@ -788,9 +806,16 @@ void transverse_pass(Terrain& atlas){
             }
         }
         double nose_work=0.,aft_work=0.;
+        int nose_tick=-1,engine_tick=-1,striker=-1,second=-1;
+        for(const auto& e:w.history)if(e.actor==1 && e.name=="collision"){
+            if(striker<0)striker=e.part;
+            else if(second<0 && e.part!=striker)second=e.part;
+        }
         for(const auto& e:w.history)if(e.actor==0 && e.name=="collision"){
             check(e.fraction>=0. && e.fraction<=1.,"reported contact outside parent interval");
             for(const auto& item:e.received){
+                if(item.part==Nose && nose_tick<0)nose_tick=e.tick;
+                if((item.part==MotorL || item.part==MotorR) && engine_tick<0)engine_tick=e.tick;
                 if(item.part==Nose)nose_work+=item.work;
                 else aft_work+=item.work;
             }
@@ -809,11 +834,16 @@ void transverse_pass(Terrain& atlas){
         check(.5*n*gap*gap<=nose_work,"a released nose gained more than the work done on it");
         if(std::string_view(opponent)=="J-12"){
             check(nose_work>0. && loss>0.,"no local damage in oblique pass");
-            // The engine side takes the heavy blow on this track at every
-            // rate. It grows light 0.2 m further out, and where exactly
-            // depends on the contact clock.
-            if(offset==6.8)
-                check(aft_work>nose_work && (!n || asked>rupture_ratio),"aft deposit fractured an unloaded nose");
+            // Fin on nose first, then body on engine, a hundredth of a second
+            // apart. That order held before the engines went up as well.
+            if(offset==6.8){
+                check(striker==FinL && (second==Keel || second==Tail),"another part of the crossing aircraft struck");
+                check(nose_tick>=0 && engine_tick>nose_tick,"the engine was struck before the nose");
+            }
+            // The engine side takes the heavy blow on the first track at every
+            // rate, and on all from 5 to 6.2 m.
+            if(offset==6.)check(aft_work>nose_work,"the engine side was not struck");
+            if(offset<7.)check(!n || asked>rupture_ratio,"aft deposit fractured an unloaded nose");
             // The root of the striking fin yields within 4 ms and lets go.
             // It once held 7.3 times its yield load, hit a second time and
             // cut the nose. The free fin is not resolved against the nose.

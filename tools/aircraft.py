@@ -172,13 +172,13 @@ def racks(name, a):
         # rail on each cheek and the round reaches two metres ahead of the
         # leading edge. The fuselage pairs lie nose to tail in the lower
         # outer corner of the nacelle.
-        rows[0]=[2.871,-.24,-1.35]
-        rows[1]=[3.537,-.24,-1.35]
+        rows[0]=[2.871,-.002,-1.35]
+        rows[1]=[3.537,-.002,-1.35]
         # Keep the two pairs collinear. At the door's largest excursion
         # the inner tip of the fitted Sparrow tail must clear the front leaf.
         corner=1.89
-        rows[2]=[corner,-.785,1.63]
-        rows.append([corner,-.785,-2.15])
+        rows[2]=[corner,-.595,1.63]
+        rows.append([corner,-.595,-2.15])
     result = [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
     if name=="F-CK-1A":
         # The two belly rails are fore and aft, not a lateral pair.

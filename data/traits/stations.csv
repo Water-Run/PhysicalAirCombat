@@ -16,10 +16,10 @@ F-104G,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-105D,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-111F,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-15C,stores,default_loadout,aim120c5 aim120c5 aim9m aim9m aim120c5 aim120c5 aim120c5 aim120c5,,fitted,6 枚 AIM-120 加 2 枚 AIM-9，https://www.104fw.ang.af.mil/About/Fact-Sheets/Article/3409364/f-15-eagle/,src/stores.cpp#Avionics::set_loadout,按挂点编号 0 至 7。选 C-5 代表 2003 年，A、B 仍可自选
-F-15C,stores,station_0_1,"[-2.871, -0.24, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.0,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
-F-15C,stores,station_2_3,"[-3.537, -0.24, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.2,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
-F-15C,stores,station_4_5,"[-1.89, -0.785, 1.63]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.4,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
-F-15C,stores,station_6_7,"[-1.89, -0.785, -2.15]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.6,左侧坐标，右侧对称。按空中实拍量取，误差约 0.2 m
+F-15C,stores,station_0_1,"[-2.871, -0.002, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.0,左侧坐标，右侧对称。前后和左右按空中实拍量取，误差约 0.2 m，高度随机翼下表面和短舱下角
+F-15C,stores,station_2_3,"[-3.537, -0.002, -1.35]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.2,左侧坐标，右侧对称。前后和左右按空中实拍量取，误差约 0.2 m，高度随机翼下表面和短舱下角
+F-15C,stores,station_4_5,"[-1.89, -0.595, 1.63]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.4,左侧坐标，右侧对称。前后和左右按空中实拍量取，误差约 0.2 m，高度随机翼下表面和短舱下角
+F-15C,stores,station_6_7,"[-1.89, -0.595, -2.15]",m,fitted,Wikimedia Commons DF-ST-92-00196、020905-O-9999R-056、AIM-9X F-15C 2002,data/fleet.json#stations.6,左侧坐标，右侧对称。前后和左右按空中实拍量取，误差约 0.2 m，高度随机翼下表面和短舱下角
 F-16C,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-14B,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂
 F-4E,stores,default_loadout,,,missing,,,没有逐型挂载，AI 机空挂

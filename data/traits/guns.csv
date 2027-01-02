@@ -37,7 +37,7 @@ F-105D,gun,model,M61A1 20 mm,,published,https://en.wikipedia.org/wiki/Republic_F
 F-105D,gun,count,1,门,published,https://en.wikipedia.org/wiki/Republic_F-105_Thunderchief,,
 F-111F,gun,rounds,0,发,fitted,https://en.wikipedia.org/wiki/General_Dynamics_F-111_Aardvark,src/stores.cpp#Avionics::gun_capacity,弹舱内可换装 M61A1，很少使用，按不装处理
 F-15C,gun,rounds,940,发,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,src/stores.cpp#Avionics::gun_capacity,
-F-15C,gun,muzzle,"[1.62, 0.602, -3.827]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,右、上、后，按炮口外缘拟合
+F-15C,gun,muzzle,"[1.62, 0.772, -3.827]",m,fitted,tools/modeler/gun_ports.ts 与实拍方位比对，游戏材料坐标,src/stores.cpp#gun_location,右、上、后，按炮口外缘拟合
 F-15C,gun,rate,6000,发/min,shared,按各门模拟循环速率合计,src/stores.cpp#gun_type,
 F-15C,gun,muzzle_speed,740,m/s,shared,游戏拟合，按炮型而非目标机型取值,src/store_flight.cpp#gun_type,
 F-15C,gun,model,M61A1 20 mm,,published,https://man.fas.org/dod-101/sys/ac/equip/m61.htm,,右翼根，进气口后方，见 https://www.gd-ots.com/wp-content/uploads/2017/11/F-15E.pdf 。射速可选 4000
