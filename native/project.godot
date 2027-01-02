@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="PhysicalAirCombat"
-config/version="2027.01.02.2"
+config/version="2027.01.02.3"
 config/build_id="physical-development"
 config/description="FlightGear-based air combat simulator"
 run/main_scene="res://launcher/launcher.tscn"
