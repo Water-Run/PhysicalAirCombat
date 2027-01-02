@@ -454,7 +454,9 @@ void World::decide(AircraftSlot& a){
                 task.behavior="rollout";
                 desired_height=field.threshold.alt;
                 desired_speed=0.;
-                cmd.brake=1;
+                // The brakes pitch the nose down. They wait for its wheel. A
+                // leg that is gone is not waited for once the elevator fades.
+                cmd.brake=f.wheels[0].load_n>0. || f.cas_mps<.6*reference?1.:0.;
                 flare=-1.;
             }else{
                 task.behavior="approach";
@@ -463,6 +465,7 @@ void World::decide(AircraftSlot& a){
                 // What a steady error asks for is held, as with a trim wheel.
                 task.held=std::clamp(task.held+dt*.0018*std::clamp((slope-f.altitude_m)*.1-sink-f.climb_mps,-4.,4.),-.5,.35);
                 hold=task.held;
+                task.lowering=std::max(0.,task.held);
                 // Slow down along the way in, not all at once. A worn wing is
                 // flown faster, by its angle of attack.
                 task.quicker=std::clamp(task.quicker+dt*.25*(f.alpha_deg-10.8),0.,35.);
@@ -593,6 +596,14 @@ void World::decide(AircraftSlot& a){
     if(f.wow) {
         axes.roll=landing?std::clamp(-.03*f.roll_deg,-1.,1.):0.;
         axes.pitch=f.cas_mps>1.1*stall && !cmd.gear_down?.42:0.;
+        // The nose is flown onto the ground, half as fast as it is high and
+        // never at more than 2.5 degrees a second. Let go, it falls: at the
+        // wheel of a long nose six degrees a second are 3 m/s.
+        if(landing && f.wheels[0].load_n<=0.){
+            const double rate=-std::clamp(.5*(f.pitch_deg+1.),.7,2.5)*radians;
+            task.lowering=std::clamp(task.lowering+dt*12.*(rate-f.q_rad_s),-.2,1.);
+            axes.pitch=std::clamp(task.lowering+5.*(rate-f.q_rad_s),-.2,1.);
+        }
         // The pedals ask for the sideways pull that brings the course round
         // in two and a half seconds, as a share of what dry tyres give.
         const double rolling=std::hypot(f.north_mps,f.east_mps);
@@ -603,7 +614,7 @@ void World::decide(AircraftSlot& a){
         // A tyre that brakes with all its grip has none left to steer. The
         // wheels on the outside of the turn let go, those inside keep braking.
         const double eased=saturate((std::abs(axes.yaw)-.1)/.5);
-        cmd.brake=1.-eased;
+        cmd.brake*=1.-eased;
         cmd.pedal[axes.yaw>0.]=1.;
     }
     const double cruise=a.initial.starting_power*.84;

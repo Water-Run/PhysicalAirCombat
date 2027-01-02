@@ -93,7 +93,29 @@ Result fly(Terrain& ground,const std::string& model,const Case& c,double limit,b
     for(double t=0.;t<limit;t+=.25){
         if(int(t*4.)%40==0)w.assign(0,Intent::return_home,60.);
         if(dead>=0)a.commands.run[dead]=false;
-        w.advance(m.physics_hz/4);
+        if(!trace || (!a.flight.wow && a.flight.agl_m>6.))w.advance(m.physics_hz/4);
+        else for(int k=0;k<m.physics_hz/4;++k){
+            // The three frames nearest to their strength, and the legs.
+            w.step();
+            if(!w.history.empty() && w.history.back().name=="scrape" && w.history.back().tick>=w.tick-1){
+                const auto& e=w.history.back();
+                const Vec at=a.frame().body(Vec::between(a.geo(),e.point));
+                std::printf("   scrape of part %d at right %.2f up %.2f back %.2f, pitch %.2f\n",e.part,at.x,at.y,at.z,a.flight.pitch_deg);
+            }
+            std::array<std::pair<double,int>,Structure::hull_cuts> near;
+            for(int i=0;i<Structure::hull_cuts;++i){
+                const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
+                near[i]={std::max({c.moment.x/h.sag,-c.moment.x/h.hog,-c.moment.x/h.sag,std::abs(c.moment.y)/h.side,std::hypot(c.force.x,c.force.y)/h.shear+std::abs(c.moment.z)/h.torque}),i};
+            }
+            std::ranges::sort(near,std::greater{});
+            if(k%10 && near[0].first<.9)continue;
+            std::printf("   %7.3f s nz %5.2f pitch %5.2f q %6.2f stick %5.2f tail %5.2f brake %4.2f %4.2f nose wheel %5.0f kN",t+double(k)/w.hz,a.flight.nz,a.flight.pitch_deg,a.flight.q_rad_s*57.3,a.commands.stick.pitch,a.systems.state().controls.pitch,a.commands.brake,a.systems.state().controls.speed_brake,a.flight.wheels[0].load_n/1e3);
+            for(int n=0;n<2;++n){
+                const int i=near[n].second;const auto& c=a.structure.hull_sections()[i];const auto& h=a.structure.hull_shell().cut[i];
+                std::printf("  cut %2d z %6.2f  F %6.0f %6.0f of %6.0f  M %7.0f %7.0f of %7.0f %7.0f %7.0f  T %6.0f of %6.0f tear %.2f",i,h.station,c.force.x/1e3,c.force.y/1e3,h.shear/1e3,c.moment.x/1e3,c.moment.y/1e3,h.sag/1e3,h.hog/1e3,h.side/1e3,c.moment.z/1e3,h.torque/1e3,a.structure.hull_tears()[i]);
+            }
+            std::printf("\n");
+        }
         r.time=t;r.end=int(a.end);
         if(!a.alive())break;
         const auto& f=a.flight;
@@ -184,7 +206,8 @@ int main(int argc,char** argv){
         {"MiG-31B",10},{"SR-71A",10},
         // Nose-first on a light wing, roll lost to the brakes, slow roll
         // trim, and a run along the runway on one engine.
-        {"SH-5",0},{"B-52H",4},{"F-111F",10},{"Su-15TM",10}};
+        // A long nose that must be flown onto its wheel.
+        {"SH-5",0},{"B-52H",4},{"F-111F",10},{"Su-15TM",10},{"A380-841",8}};
     if(mode=="check")for(const auto& [id,start]:quick)jobs.emplace_back(id,&cases[start]);
     else for(const auto id:airframe_ids())
         if(argc<4 || std::string(argv[3])=="all" || (","+std::string(argv[3])+",").find(","+std::string(id)+",")!=std::string::npos)
