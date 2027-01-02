@@ -99,6 +99,10 @@ func run()->void:
                 air.environment.sky.process_mode=Sky.PROCESS_MODE_REALTIME
                 eye.set_origin(at)
                 await _show(70 if kind==0 and sky_==SKIES[0] else 12)
+                # The sea of this weather is worked out behind the picture. Without
+                # its foam the first stop would be darker than all others.
+                land.settle_sea()
+                await _show(4)
                 var layer:Dictionary=air.local_column(at[1],at[0])
                 var slab:float=layer.top-layer.base
                 # Up through the layer, then level past the clouds.
