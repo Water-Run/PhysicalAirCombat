@@ -13,4 +13,5 @@
 | [tear-clock](tear-clock/README.md) | 机身撕开的时钟由 1440 提到 8640 Hz（U1300、U958），未合 |
 | [mass-heights](mass-heights/README.md) | 空机重心高度由部件质量和高度求出（U1099、U1186、U1276），未合 |
 | [incidence](incidence/README.md) | 米格‑29 等机翼安装角（U1099），未合 |
+| [lightning-gear](lightning-gear/README.md) | 闪电 F.6 起落架、轮舱和主箱的尺寸记录（U1190），没有改代码 |
 | [reclaimed](reclaimed/README.md) | 填海陆地按跑道整平范围退让（U1189、U1254） |
