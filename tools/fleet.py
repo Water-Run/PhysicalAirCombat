@@ -24,6 +24,9 @@ PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.3
 # F-15C nose, fitted: ten photographs put the axle 0.32 m lower in flight than on
 # the ground, give or take 0.04. The lower limit is 84% of this stroke. None is
 # published. Zero leaves the leg to strut_stroke() in gear.hpp.
+# Middle of the tail cone end over the middle of the body, where a planning
+# manual gives it. A320: APU exhaust 5.20 m and body 2.43 to 6.58 m on jacks.
+TAIL_END={"A320-214":.695}
 STROKES={"A320-214":[.43,.4699],"F-15C":[.333,0.]}
 PLAYER_AERO={
  "Su-15TM":dict(
@@ -318,6 +321,7 @@ def generate(original,power):
         a["box_height_m"]=row["box_m"]
         a["contact_m"]=[round(row["parked_m"]+row["static_m"],6),*a["contact_m"][1:]]
         if name in STROKES:a["strut_stroke_m"]=STROKES[name]
+        if name in TAIL_END:a["tail_end_m"]=TAIL_END[name]
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
     service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
     devices=json.loads((DATA/"high-lift.json").read_text(encoding="utf8"))["types"]

@@ -60,12 +60,14 @@ std::span<const ShellProfile::Section> ShellProfile::round_body(const Airframe& 
         const bool fighter=spec.role==Role::fighter || spec.role==Role::attack || spec.role==Role::recon;
         const bool liner=spec.role==Role::liner || spec.role==Role::transport;
         const Taper bow=fighter?Taper{7.,2.5,-.4}:liner?Taper{3.2,2.9,-.35}:Taper{3.6,2.9,-.2};
-        const Taper stern=fighter?Taper{3.,2.9,.1}:liner?Taper{7.,2.,.85}:Taper{7.,2.6,.3};
+        constexpr double tip=.08;
+        Taper stern=fighter?Taper{3.,2.9,.1}:liner?Taper{7.,2.,.85}:Taper{7.,2.6,.3};
+        if(spec.tail_end_m>0.)stern.share=spec.tail_end_m/(body-tip);
         const auto section=[&](double z){
             const bool ahead=z<.5*(first+last);
             const auto& taper=ahead?bow:stern;
             const double u=saturate(1.-(ahead?z-first:last-z)/(taper.length*body));
-            Section s{z,std::max(.08,body*(1.-std::pow(u,taper.power))),0.,0.};
+            Section s{z,std::max(tip,body*(1.-std::pow(u,taper.power))),0.,0.};
             double tall=s.half,middle=taper.share*(body-s.half);
             // A buried engine keeps the body around its case.
             for(int e=0;e<spec.engine_count;++e){

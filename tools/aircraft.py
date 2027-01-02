@@ -938,6 +938,7 @@ def generate():
         blank=[0,.112,0,3,0,"{}","false","false",0,0,0,0,0,0,0,0,0]
         fit+=blank[len(fit):]
         fit.append(val(a["nose_m"]))
+        if "tail_end_m" in a:fit.append(val(a["tail_end_m"]))
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

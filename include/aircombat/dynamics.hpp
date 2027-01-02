@@ -177,6 +177,9 @@ struct Airframe {
     // at the edge of its glove, far outside. Zero leaves it to that rib.
     double body_radius_m=0.;
     double nose_m=0.; // station of the nose, zero leaves it to the overall length
+    // Height of the middle of the tail cone end over the body axis. Zero leaves
+    // it to the outline fitted to the measured types.
+    double tail_end_m=0.;
     double body_radius()const{return body_radius_m>0.?body_radius_m:plan.ribs[0].span;}
     // Part of the weight on the nose leg when standing on three supports.
     double nose_load(double centre_m)const{return (main_x_m-centre_m)/(main_x_m-nose_x_m);}

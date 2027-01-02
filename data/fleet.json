@@ -1102,7 +1102,7 @@
     "body_radius": 1.88,
     "root_chord": 8.85,
     "taper": 0.235,
-    "fin_height": 11.83,
+    "fin_height": 9.29,
     "pitch_moment": [
       [
         -180,
@@ -1411,7 +1411,7 @@
     "body_radius": 1.88,
     "root_chord": 6.96,
     "taper": 0.245,
-    "fin_height": 10.15,
+    "fin_height": 9.37,
     "pitch_moment": [
       [
         -180,
@@ -1943,7 +1943,7 @@
     ],
     "nose_m": -16.19192,
     "contact_m": [
-      3.162,
+      4.414,
       -11.132,
       1.518,
       3.795
@@ -1962,7 +1962,7 @@
         "point": [
           -2.44,
           -5.73,
-          -1.35
+          -2.07
         ],
         "aug": false,
         "rated_kw": 0.0,
@@ -1978,7 +1978,7 @@
         "point": [
           -2.44,
           5.73,
-          -1.35
+          -2.07
         ],
         "aug": false,
         "rated_kw": 0.0,
@@ -2079,7 +2079,7 @@
     "body_radius": 1.975,
     "root_chord": 6.11,
     "taper": 0.273,
-    "fin_height": 8.96,
+    "fin_height": 7.945,
     "pitch_moment": [
       [
         -180,
@@ -2136,6 +2136,7 @@
       0.43,
       0.4699
     ],
+    "tail_end_m": 0.695,
     "flap_lift": {
       "clean": 1.58,
       "peak": 3.0,
@@ -17483,7 +17484,7 @@
     ],
     "nose_m": -14.20195,
     "contact_m": [
-      3.074,
+      3.406,
       -10.242,
       1.138,
       2.615
@@ -17502,7 +17503,7 @@
         "point": [
           0.3,
           -4.6,
-          -1.38
+          -1.593
         ],
         "aug": false,
         "rated_kw": 0.0,
@@ -17518,7 +17519,7 @@
         "point": [
           0.3,
           4.6,
-          -1.38
+          -1.593
         ],
         "aug": false,
         "rated_kw": 0.0,
@@ -17619,7 +17620,7 @@
     "body_radius": 1.88,
     "root_chord": 4.79,
     "taper": 0.334,
-    "fin_height": 8.43,
+    "fin_height": 8.27,
     "pitch_moment": [
       [
         -180,
