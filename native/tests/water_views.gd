@@ -21,6 +21,9 @@ const VIEWS:={
     "beach-storm":[[25.5032,119.8092,57.],314.,-16.,14.2,NORTHEASTER],
     "quay":[[24.4400,118.0245,240.],340.,-24.,14.2,NORTHEASTER],
     "islet-shore":[[25.3300,119.7640,160.],345.,-20.,14.2,NORTHEASTER],
+    "islet-low":[[25.3325,119.7630,28.],345.,-8.,14.2,NORTHEASTER],
+    "islet-breeze":[[25.3325,119.7630,60.],345.,-14.,14.2,BREEZE],
+    "islet-night":[[25.3325,119.7630,60.],345.,-14.,22.,NORTHEASTER],
     "rocks":[[25.6120,119.8300,260.],225.,-30.,14.2,NORTHEASTER],
     "flats":[[24.4640,118.3830,300.],345.,-26.,14.2,NORTHEASTER],
     "islets":[[25.6620,119.8060,260.],340.,-22.,14.2,NORTHEASTER],
@@ -82,6 +85,28 @@ func _gpu(on:bool,seconds:float)->float:
     # Other work on the machine only ever adds time.
     return all[all.size()/10]
 
+## The strip of surf starts on the rock's own water line and leads away from it.
+func _bands()->bool:
+    var seen:=0
+    for node in city.islands.loaded.values():
+        if node.mesh.get_surface_count()<2:continue
+        var band:Array=node.mesh.surface_get_arrays(1)
+        var points:PackedVector3Array=band[Mesh.ARRAY_VERTEX]
+        var away:PackedVector2Array=band[Mesh.ARRAY_TEX_UV]
+        var corners:={}
+        for p in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+            if p.y<=.001:corners[Vector2i(roundi(p.x*50.),roundi(p.z*50.))]=true
+        var n:=points.size()/2
+        for i in n:
+            var out:=points[i+n]-points[i]
+            if away[i].x!=0. or away[i+n].x<=0. or absf(out.y)>.001 or not corners.has(Vector2i(roundi(points[i].x*50.),roundi(points[i].z*50.))) \
+                    or out.dot(band[Mesh.ARRAY_NORMAL][i])<29.9:
+                printerr("Surf band ",node.position," ",points[i])
+                return false
+        seen+=n
+    print("Surf bands ",seen," corners")
+    return seen>0
+
 func run()->void:
     var cli:=OS.get_cmdline_user_args()
     var series:="water" if cli.size()<2 else cli[1]
@@ -132,6 +157,7 @@ func run()->void:
             for k in 4:times.append("%s %.2f"%["new" if k&1 else "old",await _gpu(k&1==1,2.+k)])
             print("  GPU ms at ",scene.size,": ",", ".join(times))
             _place(59./60.)
+        if key.begins_with("islet") and not _bands():quit(5);return
         if key.begins_with("strait"):
             var error:=_agree(plan,at,59./60.)
             print("  drawn against felt, worst ",snappedf(error,.0001)," m")

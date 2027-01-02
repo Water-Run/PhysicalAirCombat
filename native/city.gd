@@ -154,6 +154,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
     crossings.sync(geo,air)
     mouths.sync(geo,air,terrain)
     islands.sync(geo,air)
+    if terrain!=null:islands.wet(terrain.ground_material)
     railway.sync(geo,air,terrain)
     var batch_budget:=5 if compact else 14
     var budget:=1 if compact else 3
