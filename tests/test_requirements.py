@@ -12,6 +12,10 @@ class Coverage(unittest.TestCase):
         self.assertGreaterEqual(len(ids),360)
         self.assertNotIn('codex-clipboard-',txt)
         self.assertNotIn('C:\\Users\\',txt)
+    def test_audit_rows(self):
+        # An ASCII comma in the text splits a cell and shifts the rest.
+        with (DOC/'audit-inputs.csv').open(encoding='utf-8-sig',newline='') as f:rows=list(csv.reader(f))
+        self.assertEqual([r[0] for r in rows if len(r)!=5],[])
     def test_roots(self):
         # Every request belongs to one underlying cause, listed in roots.md.
         txt=(DOC/'inputs.md').read_text('utf8')
