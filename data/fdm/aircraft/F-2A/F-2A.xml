@@ -17,7 +17,7 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-147.9899213</x>
+      <x>-184.2847244</x>
       <y>0</y>
       <z>40.34645669</z>
     </location>
@@ -33,7 +33,7 @@
     <izz unit="SLUG*FT2">84608.11434</izz>
     <emptywt unit="LBS">21003.43972</emptywt>
     <location name="CG" unit="IN">
-      <x>-4.553543307</x>
+      <x>-0.1448818898</x>
       <y>0</y>
       <z>-2.135826772</z>
     </location>
@@ -91,7 +91,7 @@
       <location unit="IN">
         <x>-132.8188976</x>
         <y>0</y>
-        <z>-63.07086614</z>
+        <z>-74.96062992</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -109,7 +109,7 @@
       <location unit="IN">
         <x>26.62992126</x>
         <y>-46.45669291</y>
-        <z>-63.07086614</z>
+        <z>-74.96062992</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -127,7 +127,7 @@
       <location unit="IN">
         <x>26.62992126</x>
         <y>46.45669291</y>
-        <z>-63.07086614</z>
+        <z>-74.96062992</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
@@ -182,7 +182,7 @@
     </tank>
     <tank type="FUEL" number="2">
       <location unit="IN">
-        <x>17.78240157</x>
+        <x>-3.871141732</x>
         <y>0</y>
         <z>11.3246063</z>
       </location>

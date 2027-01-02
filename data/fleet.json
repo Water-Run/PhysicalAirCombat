@@ -17785,13 +17785,13 @@
     "mass_empty_equipped_kg": 9527.0,
     "fuel_capacity_kg": 3710.0,
     "eye_m": [
-      -3.7589439999999996,
+      -4.680832,
       0.0,
       1.0248
     ],
-    "nose_m": -7.98038,
+    "nose_m": -8.90227,
     "contact_m": [
-      1.602,
+      1.904,
       -3.3736,
       0.6764,
       1.18
@@ -17963,7 +17963,7 @@
       ]
     ],
     "reference_compression_m": 0.264,
-    "box_height_m": 1.45,
+    "box_height_m": 1.752,
     "flap_lift": {
       "clean": 1.52,
       "peak": 1.684,

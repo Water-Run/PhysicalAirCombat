@@ -54,7 +54,7 @@
   "SH-5": {"parked_m": 3.808, "static_m": 0.387, "box_m": 3.92, "source": "fitted"},
   "A380-841": {"parked_m": 5.748, "static_m": 0.584, "box_m": 5.86, "source": "fitted"},
   "B737-200": {"parked_m": 2.688, "static_m": 0.386, "box_m": 2.8, "source": "fitted"},
-  "F-2A": {"parked_m": 1.338, "static_m": 0.264, "box_m": 1.45, "source": "fitted"},
+  "F-2A": {"parked_m": 1.64, "static_m": 0.264, "box_m": 1.752, "source": "fitted"},
   "Su-17M4": {"parked_m": 1.738, "static_m": 0.32, "box_m": 1.85, "source": "fitted"},
   "Su-22M4": {"parked_m": 1.738, "static_m": 0.32, "box_m": 1.85, "source": "fitted"},
   "MiG-29M": {"parked_m": 2.078, "static_m": 0.267, "box_m": 2.19, "source": "fitted"},

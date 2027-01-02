@@ -14,7 +14,7 @@ MiG-29M,equipment,radar,"[""radar"",1,[0,0,-9.196],[0.34,0.34,0.374]]",m,fitted,
 Mirage-2000C,equipment,radar,"[""radar"",1,[0,0,-7.277],[0.328,0.328,0.36]]",m,fitted,天线大小借用 RDM 的 0.655 m，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 J-8II-PC,equipment,radar,"[""radar"",1,[0,0,-10.651],[0.368,0.241,0.405]]",m,fitted,天线直径按 https://en.wikipedia.org/wiki/AN/APG-66，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 JH-7A,equipment,radar,"[""radar"",1,[0,0,-11.12],[0.36,0.36,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
-F-2A,equipment,radar,"[""radar"",1,[0,0,-6.598],[0.36,0.33,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
+F-2A,equipment,radar,"[""radar"",1,[0,0,-7.52],[0.36,0.33,0.396]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 FA-18A,equipment,radar,"[""radar"",1,[0,0,-7.837],[0.34,0.34,0.374]]",m,fitted,天线大小按机头截面推算，位置按机头截面推算,data/installations.json#0,依次为名称、所在部件、中心、半尺寸
 A340-313,equipment,ground_power_panel,"[7.01,0,1.98]",m,published,https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,依次为距机头、偏右、离地。外接电源插座
 A340-313,equipment,hydraulic1_panel,"[34.9,-1.34,2.23]",m,published,https://mediaassets.airbus.com/pm_38_947_947439-n8sqa3xb3t.pdf,,依次为距机头、偏右、离地。绿系统维护面板

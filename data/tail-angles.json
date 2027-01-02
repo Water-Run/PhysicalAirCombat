@@ -1,0 +1,18 @@
+{
+  "about": "Pitch at which the tail touches a level runway with the main wheels on it. Extended means struts hanging free, compressed means fully or statically compressed as named. gap_deg is the largest distance between the built shape and the source that is accepted today. It may only be lowered.",
+  "aircraft": {
+    "A320-214": [
+      {"struts": "extended", "deg": 13.5, "gap_deg": 4.1, "kind": "published", "source": "https://www.flightglobal.com/archive/2026/06/wind-shift-and-dual-input-preceded-eurowings-a320-tail-strike/", "note": "Limits quoted from the investigation by the BFU."},
+      {"struts": "full", "deg": 11.7, "gap_deg": 5.4, "kind": "published", "source": "https://assets.publishing.service.gov.uk/media/5768084ced915d622c000052/Airbus_A321-231_G-EUXF_07-16.pdf", "note": "Manufacturer's limit with the oleo fully compressed. The model is measured at its static compression."}
+    ],
+    "B737-800": [
+      {"struts": "extended", "deg": 11.0, "gap_deg": 1.0, "kind": "published", "source": "https://assets.publishing.service.gov.uk/media/62cd75cdd3bf7f3008697add/Boeing_737-8K5_G-TAWY_08-22.pdf", "note": "Flight Crew Training Manual, quoted by the AAIB."}
+    ],
+    "B747-400": [
+      {"struts": "extended", "deg": 12.5, "gap_deg": 4.1, "kind": "published", "source": "https://www.leonardo-in-flight.nl/PDF/Boeing%20AERO%20Tailstrikes%5D.pdf", "note": "Boeing AERO, first quarter of 2007, figure 1, for lift-off."}
+    ],
+    "F-2A": [
+      {"struts": "static", "deg": 11.0, "gap_deg": 1.6, "kind": "photograph", "source": "https://commons.wikimedia.org/wiki/File:JASDF_F-2_at_Andersen_for_Cope_North_2020.jpg", "note": "Public domain. Camera solved from wheelbase, track, length and height. Nozzle rim 1.16 m above the ground, 5.9 m aft of the main wheels, within half a degree."}
+    ]
+  }
+}

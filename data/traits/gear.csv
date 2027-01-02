@@ -831,7 +831,7 @@ F-2A,gear,tyre_pressure,,bar,missing,,,没有逐型起落架表，外形由通�
 F-2A,gear,static_compression,0.264,m,fitted,轮胎下沉加 84% 行程，tools/strut_travel.py,data/fleet.json#reference_compression_m,战斗机没有出处，是外推
 F-2A,gear,wheelbase,4.05,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
 F-2A,gear,wheel_track,2.36,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
-F-2A,gear,nose_to_main,,m,missing,,,公开资料未查到
+F-2A,gear,nose_to_main,9.58,m,fitted,维基共享资源 JASDF F-2 at Andersen for Cope North 2020.jpg（公有领域）,data/fleet.csv#F-2A,按 F-2A 滑行侧照反解相机，轴距、轮距、全长和全高为已知，误差约 0.25 米
 F-2A,gear,parked_height,4.96,m,published,俄文维基《Mitsubishi F-2》版本 155908025，https://ru.wikipedia.org/w/index.php?oldid=155908025,,
 F-2A,gear,nose_static_share,0.167,1,shared,data/fleet.csv 的 nose_load 列，沿用旧的共用比例,tools/fleet.py#nose_load,等待逐型换成实测或公开值
 Su-17M4,gear,moving_speed_limit,128.6,m/s,shared,250 kt，未查到本型限速,include/aircombat/jack.hpp#return 128.6;,作动筒按 2 g 和此速度的风载定大小
