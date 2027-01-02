@@ -2,18 +2,18 @@
 
 ## 正在进行的分工
 
-Claude 主会话统一调度，下面有 Claude 的 3 条子线（操纵与 AI、机体、子步）和 Codex 的各个专项。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
+Claude 主会话统一调度，下面有 Claude 的 1 条子线（机体）和 Codex 的各个专项。操纵与 AI 线、子步线 2027 年 1 月 2 日收工，余项写在下表。开工前先 `git fetch` 并读这一节，按派工做。需要调整或遇到阻塞，写在“留言”里推送，主会话会处理。
 
-> **2027 年 1 月 2 日**　水上迫降与机体断裂（U1276、U1277）、供油与翼油箱分格、活动件阻力、分片扰流板与内外段副翼（U1295）、台海扩图第 1 期（112°–113.75° E）、机场距离牌（U1310）、跑道两侧净空和风向袋都已合入 main。图‑144D 转弯断油停车和 C‑130H 滑跑停车随供油改动消失。Codex 账号额度用完，1 月 8 日 9:21 恢复，军械和机体系统两个对话都停着，恢复前不要把任务挂给它。五型新机体（U1299）在 `dev/new-fleet-20270101`，要在这次断裂改动之上变基。上一个可玩版本是 [2027.01.01.1](requirements/delivery-2027.01.01.1.md)。下表里其余 Codex 各行是暂停前的归属，恢复前由主会话代管，恢复时先看最新提交再接。
+> **2027 年 1 月 2 日**　2027.01.02.0 之后又合入：机身板厚计入横滚与单侧平尾载荷（修掉 B‑1B 等四型折尾）、截面依次断开、蒙皮弹性储能只扣一次、B‑52H 分侧供油、AI 放前轮后再刹车、F‑15C 推力线与机翼高度、旧图幅五级道路、树林与地面受光、音效重构，随 [2027.01.02.1](requirements/delivery-2027.01.02.1.md) 交付。Codex 账号额度用完，1 月 8 日 9:21 恢复，军械和机体系统两个对话都停着，恢复前不要把任务挂给它。五型新机体（U1299）在 `dev/new-fleet-20270101`，要在断裂改动之上变基。
 
 ### 派工
 
 | 谁 | 任务 | 可以改的文件 |
 | --- | --- | --- |
-| Claude 主会话 | 合并、复核与打包。U1276、U1277 已合入，[做法和余项](hull-and-water.md)。2027 年 1 月 2 日起接手环境线和地图线：树林 U1222 在 `air-2027.01.01`，代码定稿，俯冲对照要在最终代码上补跑后才能合。翔安填地在 `reclaim-runways-wip`，只有规则和试算。岸浪 U1223、跑道边灯与坡度灯折断 U1310 未开始 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
-| Claude 操纵与 AI 线 | 活动件气动 U1295。起落架、舱门、襟翼、减速板、轮胎、横滚扰流板、内外两段副翼和 A320、A340 的正常法则都已合入。B‑52H、闪电 F.6、C‑130H 的供油停车和全机队抽油检查已做完，见[翼油箱分格](wing-feed.md)。断口阻力在本机分支 `tear-2027.01.02`，机翼扭转在 `twist-work`，都是未完成的 WIP，这条线 2027 年 1 月 2 日起暂停。之后是反对称诱导下洗。要求是：起落架、舱门、襟翼和减速板的阻力、力矩、铰链载荷按各部件的实际迎风面积、位置、姿态和当地来流计算。用户随后说明，所有类似的物理缺口都要补，所以同一项里继续做[全机队共用的 31 个气动系数](physical-world.md#全机队共用的固定系数)和轮胎摩擦。之后是增稳分档 U1241。便利辅助 U1242、尾流 U1239 已合入主线 | `src/pilot.cpp`、`src/flight.cpp`、`src/sections.cpp`、`src/systems.cpp` 的操纵与起落架段、`include/aircombat/jack.hpp`、`tools/aircraft.py` 的气动系数段及由它生成的 `data/fdm/`、`native/input.gd`、`native/hardware.gd` |
-| Claude 机体线 | 20 型蒙皮、放轮与减速板、乘员与座舱相交已完成 U1190、U1231、U1232。活动面的圆头、凹弧和间隙已做完（U1186），前缘、襟翼、副翼的起止位置已改成各型一份数据。余下襟翼后移、后缘铰线逐肋取值，以及[尺寸核对表](model-verification.md#前缘和襟翼的起止位置)里没有依据的站位 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
-| Claude 子步线 | 不同物理步率下结果一致 U1300，接着 U958。用户要求：“只深究subticks的实现, 目标是不同ticks rate下保持物理一致, 再探讨合适的ticks rate, 不同对性能的区别”。先列出各子系统的推进方式和误差，再修第一处分歧，最后给步率与性能的建议。默认步率不擅自改 | `src/world.cpp` 的调度段，`src/structure.cpp`、`src/contact.cpp` 里与时间推进有关的段落（小步提交，由主会话合并），`docs/time-steps.md` |
+| Claude 主会话 | 合并、复核与打包。余项：岸浪 U1223，跑道边灯与坡度灯折断 U1310，翔安填地（`reclaim-runways-wip`，只有规则和试算），台海扩图第 2、3 期 U1188（等用户定），福州城市公园与长乐的楼影跳变，`received_light` 一组偶发超限（coast、台风、12 时，画面块 2 由 0.040 到 0.124），`woodland_light` 没有跑完 | `src/hydrodynamics.cpp`、`src/hull_loads.cpp`、`src/hull_shell.cpp`、`src/material.cpp`、`data/` 的地形与城市、`native/shaders/` |
+| Claude 操纵与 AI 线（已收工） | 活动件气动 U1295 已合入。三个本机分支留作接手：`tear-2027.01.02`（断口阻力，133 项全过，但安‑22、C‑130H、水轰‑5 断裂后机械能会增加 15 至 192 kJ，要等重心那一支合入后再查），`twist-work`（机翼扭转，只取最后两个提交，不可直接合），`surfaces` 系列已并入。之后是反对称诱导下洗。返航普查见 [AI 返航](ai-return.md)，F‑2A 擦尾未查清 | 接手时按原范围 |
+| Claude 机体线 | 进行中：进气口淹没面积按唇口斜切计算，米格‑29A 进气口面积 0.47 改 0.69 平方米，短舱阻力按网格块重复计约 5 倍，三处要一起改（`pod-drag`、`ditch-intake`、`ditch-stack`）。只改阻力时 `breakup` 的米格‑29A 132 m/s 一例不过。之后是重心高度（`mass-stack`）、米格‑29 与 F‑4E 等安装角（`angle-stack`）、闪电 F.6 起落架（`lightning-gear`）、F‑2A 后机身离地间隙、襟翼后移与后缘铰线 | `tools/modeler/`、`tools/skin*.py`、`tools/crossing.py` 及烘焙出来的机体文件 |
+| Claude 子步线（已收工） | U1300、U958 的做法、误差和步率建议见 [步率](time-steps.md)：飞行步率维持 540 Hz，断裂靠内部时钟。`hullsteps-wip-2027.01.02` 里撕裂时钟提到 8640 Hz 后，机身断裂的步率不一致由 5 组降到 0，但 `breakup` 一条缝和 737 在 480 Hz 下入地 0.68 米两处没过。C‑130H 触水破口仍未收敛 | `src/world.cpp` 的调度段，`docs/time-steps.md` |
 | Codex 机体系统 | **B‑52H、闪电 F.6、C‑130H 的供油停车已由 Claude 操纵线接手，恢复后不要重做。** 内构与油箱 U1214 至 U1216、U1238，部件名称 U1251，已有 5 个提交待合入。之后是擦撞 U1264、残骸的发动机与起火 U1266，并把停车后的转速、排气温度、滑油压力和加力点燃改为按惯量、摩擦、换热和燃油流量计算 | `tools/airframe_baseline.py`、`tools/unit_bays.py`、`tools/fuel_tanks.py`、`tools/tank_bays.py`、`src/aircraft.cpp`、`src/installations.cpp`、`src/breakup.cpp`、`src/systems.cpp` 与 `src/dynamics.cpp` 的燃油与发动机段。`src/structure.cpp`、`src/contact.cpp` 等主会话推送后再动 |
 | Codex 高加索 | 首轮收束，第二张地图、地图解耦和组件地理资料 U1278、U1279、U1284、U1287、U1288 | [范围、地标与复验](caucasus.md)。共用文件已释放，机场实体和可飞场景待后续 |
 | Codex 性能 | [远景与多机复验](performance-2027.01.01.md)首轮收束，U1164、U1195、U1202、U1294，连带 U958、U959、U963、U980。重碰实时性仍未解决。不同外层步率的斜擦分歧转给 Claude 子步线 | 释放航图、地景流式、录制与调度文件。重碰结构求解等主会话推送 U1276、U1277 后再动。树林与地面着色器归环境线。优化前后同一输入的物理结果必须逐字段一致，不降画质和步率换帧率 |
