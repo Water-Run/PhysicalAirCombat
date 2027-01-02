@@ -978,12 +978,12 @@ Mirage-2000-5,elevon,inner_roll_share,0.282,1,unsourced,,src/sections.cpp#delta_
 Mirage-2000-5,elevon,outer_roll_share,0.826,1,unsourced,,src/sections.cpp#delta_inner_roll=.282,
 Mirage-2000-5,fin,root_thickness_ratio,0.0340,1,unsourced,,"data/shells/Mirage-2000-5.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Mirage-2000-5,wing,nose_to_tip_leading,,m,missing,,,
-F-15C,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#double differential=raised.tail_roll,
+F-15C,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/spoilers.cpp#double tail_differential,
 F-15C,fin,root_thickness_ratio,0.0724,1,unsourced,,"data/shells/F-15C.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 F-15C,wing,nose_to_tip_leading,,m,missing,,,
-MiG-29A,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/sections.cpp#double differential=raised.tail_roll,
+MiG-29A,stabilator,differential,11.8602,deg,shared,src/sections.cpp 双垂尾机型常数 0.207 rad,src/spoilers.cpp#double tail_differential,
 MiG-29A,fin,root_thickness_ratio,0.0475,1,unsourced,,"data/shells/MiG-29A.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 MiG-29A,wing,nose_to_tip_leading,,m,missing,,,
-Su-15TM,stabilator,differential,9.0527,deg,unsourced,,src/sections.cpp#double differential=raised.tail_roll,
+Su-15TM,stabilator,differential,9.0527,deg,unsourced,,src/spoilers.cpp#double tail_differential,
 Su-15TM,fin,root_thickness_ratio,0.0641,1,unsourced,,"data/shells/Su-15TM.json#""fin""",垂尾根部最大厚度除以当地弦长，由外形表得出。没有剖面照片或公开翼型
 Su-15TM,wing,nose_to_tip_leading,,m,missing,,,
