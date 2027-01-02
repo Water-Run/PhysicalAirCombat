@@ -103,10 +103,16 @@ std::array<double,Structure::hull_cuts> parting(const char* id,int part,double g
     return when;
 }
 // Two sections can be so close to their strength at once that either may go
-// first. That leaves a few cases open, one in twenty at most. Otherwise a load
-// taken once in a step and a break noted at its end allow for two steps.
+// first. The runs that end otherwise for that reason are named here. The list
+// may only get shorter. In all others a load taken once in a step and a break
+// noted at its end allow for two steps.
+struct Open {std::string_view id;int part;double g;int hz;};
+constexpr std::array undecided{
+    Open{"F-15C",Nose,12.,540},Open{"B-52H",Tail,7.,540},
+    Open{"C-130H",Tail,12.,120},Open{"C-130H",Tail,12.,240},Open{"C-130H",Tail,12.,360}};
 void sequences(){
     int runs=0,open=0,several=0;
+    std::string fresh;
     for(const char* id:{"B737-800","F-15C","Tu-154","B-52H","A320-214","C-130H","J-7G"})
         for(int part:{int(Nose),int(Tail)})for(double g:{4.,7.,12.}){
             const auto fine=parting(id,part,g,720);
@@ -123,13 +129,15 @@ void sequences(){
                 ++runs;
                 if(!other && apart<=2./hz+1.e-9)continue;
                 ++open;
+                if(std::ranges::none_of(undecided,[&](const Open& o){return o.id==id && o.part==part && o.g==g && o.hz==hz;}))
+                    fresh+=std::string(" ")+id+(part==Tail?" tail ":" nose ")+std::to_string(int(g))+" g "+std::to_string(hz)+" Hz;";
                 std::cout<<id<<(part==Tail?" tail ":" nose ")<<g<<" g "<<hz<<" Hz: "<<other<<" of "<<count
                          <<" sections otherwise than at 720 Hz, the rest up to "<<1.e3*apart<<" ms apart\n";
             }
         }
     std::cout<<open<<" of "<<runs<<" runs break otherwise than at 720 Hz, "<<several<<" cases break in several places\n";
     check(several>=10,"too few cases break in several places");
-    check(20*open<=runs,"the step rate decides where a hull breaks");
+    check(fresh.empty(),"the step rate decides where a hull breaks:"+fresh);
 }
 
 // The nose strikes something and breaks off, at its joint or within. What is
